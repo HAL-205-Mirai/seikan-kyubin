@@ -5,6 +5,7 @@
 #include "FlightShipEvents.h"
 #include "FlightShipTestListener.h"
 #include "FlightShipTestWorld.h"
+#include "GameFramework/SpringArmComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -168,6 +169,39 @@ void FFlightShipApiSpec::Define()
 		Input(Raw, 0.001f);
 		TestEqual(TEXT("model roll kept"), Ship->GetTelemetry().VisualRollDeg, RollBefore, 0.5f);
 		TestEqual(TEXT("no reset event"), Listener->ResetCount, 0);
+	});
+
+	It("snaps the camera for the frame after ResetTo and TeleportTo", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		USpringArmComponent* Arm = Ship->FindComponentByClass<USpringArmComponent>();
+		if (!TestNotNull(TEXT("spring arm"), Arm))
+		{
+			return;
+		}
+		// In flight the arm lags; the construction-time state is off until the first tick.
+		Input(FFlightRawInput(), 0.001f);
+		TestTrue(TEXT("location lag in flight"), Arm->bEnableCameraLag);
+		TestTrue(TEXT("rotation lag in flight"), Arm->bEnableCameraRotationLag);
+		// The frame after a reset both lags are off, so the arm's tick snaps it to the new pose.
+		Ship->ResetTo(FTransform(FRotator(0.0, 45.0, 0.0), FVector(100.0, 200.0, 300.0)));
+		Input(FFlightRawInput(), 0.001f);
+		TestFalse(TEXT("location lag off after ResetTo"), Arm->bEnableCameraLag);
+		TestFalse(TEXT("rotation lag off after ResetTo"), Arm->bEnableCameraRotationLag);
+		Input(FFlightRawInput(), 0.001f);
+		TestTrue(TEXT("location lag back after ResetTo"), Arm->bEnableCameraLag);
+		TestTrue(TEXT("rotation lag back after ResetTo"), Arm->bEnableCameraRotationLag);
+		// A teleport snaps the same way and leaves the lag on again the frame after.
+		Ship->TeleportTo(FTransform(FRotator(0.0, 10.0, 0.0), FVector(400.0, 500.0, 600.0)));
+		Input(FFlightRawInput(), 0.001f);
+		TestFalse(TEXT("location lag off after TeleportTo"), Arm->bEnableCameraLag);
+		TestFalse(TEXT("rotation lag off after TeleportTo"), Arm->bEnableCameraRotationLag);
+		Input(FFlightRawInput(), 0.001f);
+		TestTrue(TEXT("location lag back after TeleportTo"), Arm->bEnableCameraLag);
+		TestTrue(TEXT("rotation lag back after TeleportTo"), Arm->bEnableCameraRotationLag);
 	});
 }
 

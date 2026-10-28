@@ -141,7 +141,7 @@ private:
 	/** Silences the fields the gameplay blocks mask (BlockInput): the union of every reason's mask. */
 	FFlightRawInput ApplyInputBlocks(FFlightRawInput Raw) const;
 	void ApplyCameraParams(const FFlightBodyParams& P, const FFlightControlParams& C);
-	void ApplyJetCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner);
+	void ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner);
 	void UpdateTelemetry(float DeltaSeconds, const FFlightCommand& Cmd, const FFlightBodyParams& P, const FFlightControlParams& C);
 
 	UPROPERTY(Transient)
@@ -163,6 +163,10 @@ private:
 
 	/** The afterburner state the last tick reported: OnAfterburnerChanged fires when it changes. */
 	bool bAfterburnerLit = false;
+
+	/** Set by ResetTo and TeleportTo: the next camera update drops the spring arm's lag so it snaps to the new pose
+	 *  in that frame instead of sweeping across the map. */
+	bool bCameraSnapPending = false;
 
 	/** Game thread -> physics thread hand-off, read once per physics step. */
 	struct FPhysicsCommand

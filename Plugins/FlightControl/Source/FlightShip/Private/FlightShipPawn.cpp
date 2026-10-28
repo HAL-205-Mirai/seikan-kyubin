@@ -140,6 +140,9 @@ void AFlightShipPawn::BeginPlay()
 	Body->SetPhysMaterialOverride(PhysMaterial);
 
 	Body->OnComponentHit.AddDynamic(this, &AFlightShipPawn::OnMeshHit);
+	// A ship placed in the level keeps whatever its Blueprint was compiled with; apply the active tuning's camera here
+	// too, so its probe radius and FOV are not stale.
+	ApplyCameraParams(P, GetControlParams());
 
 	// The project settings the ship cannot fly (or keep rebound keys) without. Said once per process per problem, so a
 	// level full of ships reports each one once.
@@ -164,10 +167,12 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	// The gameplay input blocks silence the player's input and the debug override alike, so they sit after the read.
 	const FFlightRawInput Raw = ApplyInputBlocks(ReadRawInput());
 	const FFlightCommand Cmd = Pilot.Update(Raw, DeltaSeconds, P, C);
-	if (Pilot.bAfterburner != bAfterburnerLit)
+	// Latch the change here, but say it at the end of the tick: a handler that resets or teleports the ship must not
+	// have this tick's command and tilt written back over what it set.
+	const bool bAfterburnerChanged = Pilot.bAfterburner != bAfterburnerLit;
+	if (bAfterburnerChanged)
 	{
 		bAfterburnerLit = Pilot.bAfterburner;
-		OnAfterburnerChanged.Broadcast(bAfterburnerLit);
 	}
 	Tilt.Update(Cmd, DeltaSeconds, C);
 	{
@@ -178,7 +183,7 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 		PhysicsCommand.bValid = true;
 	}
 	// The camera hangs on the body, so the model tilt never moves it.
-	ApplyJetCamera(DeltaSeconds, P, C, Pilot.FreeLookOffset, Pilot.bAfterburner);
+	ApplyFlightCamera(DeltaSeconds, P, C, Pilot.FreeLookOffset, Pilot.bAfterburner);
 	// Only the visual root tilts: the body keeps the physics attitude.
 	const FQuat VisualRotation = Tilt.MeshRotation(P);
 	if (!VisualRoot->GetRelativeRotation().Quaternion().Equals(VisualRotation, UE_KINDA_SMALL_NUMBER))
@@ -186,6 +191,10 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 		VisualRoot->SetRelativeRotation(VisualRotation);
 	}
 	UpdateTelemetry(DeltaSeconds, Cmd, P, C);
+	if (bAfterburnerChanged)
+	{
+		OnAfterburnerChanged.Broadcast(bAfterburnerLit);
+	}
 }
 
 void AFlightShipPawn::AsyncPhysicsTickActor(float DeltaTime, float SimTime)
@@ -219,6 +228,11 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
 	Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
 	PrevVelocity = FVector::ZeroVector; // no fake impact from the jump in velocity
+	// The camera follows the jump without lag this frame: the spring arm ticks after this actor, so it snaps to the new
+	// pose instead of sweeping to it. Tick turns the lag back on.
+	bCameraSnapPending = true;
+	SpringArm->bEnableCameraLag = false;
+	SpringArm->bEnableCameraRotationLag = false;
 	// At rest: thrust and afterburner off, the free look centred and the model level.
 	Pilot.Reset();
 	// A physics step can still fly the command stored before the jump until the next Tick: clear the command (the
@@ -239,6 +253,10 @@ void AFlightShipPawn::TeleportTo(const FTransform& Where)
 	SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 	// A teleport leaves whatever state the game chose to keep: only the move is this function's business.
 	Body->SetPhysicsLinearVelocity(Velocity);
+	// Same camera snap as ResetTo: a warp is not a flight the camera should lag behind.
+	bCameraSnapPending = true;
+	SpringArm->bEnableCameraLag = false;
+	SpringArm->bEnableCameraRotationLag = false;
 }
 
 void AFlightShipPawn::AddVelocityImpulse(const FVector& DeltaVelocityMs)
@@ -259,17 +277,20 @@ void AFlightShipPawn::ApplyCameraParams(const FFlightBodyParams& P, const FFligh
 	Camera->SetFieldOfView(C.BaseFOV);
 }
 
-void AFlightShipPawn::ApplyJetCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner)
+void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner)
 {
 	SpringArm->SetRelativeRotation(FlightLookMath::ArmRotation(FreeLookOffset, P.MeshYawOffsetDeg));
 	SpringArm->TargetArmLength = C.ArmLength * FlightCoreMath::CmPerMeter;
 	SpringArm->SocketOffset = FVector(0.0, 0.0, C.CameraHeight * FlightCoreMath::CmPerMeter);
-	SpringArm->bEnableCameraLag = true;
+	// Lag is the camera's normal behaviour in flight; the frame after a reset or teleport drops it so the arm snaps to
+	// the new pose. The arm ticks after its owner, so these values reach that tick in the same frame.
+	SpringArm->bEnableCameraLag = !bCameraSnapPending;
 	SpringArm->CameraLagSpeed = C.CameraLagSpeed;
-	SpringArm->bEnableCameraRotationLag = true;
+	SpringArm->bEnableCameraRotationLag = !bCameraSnapPending;
 	SpringArm->CameraRotationLagSpeed = C.CameraRotationLagSpeed;
 	SpringArm->bDoCollisionTest = C.bCameraCollisionTest;
 	Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C));
+	bCameraSnapPending = false;
 }
 
 void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& Cmd, const FFlightBodyParams& P, const FFlightControlParams& C)
