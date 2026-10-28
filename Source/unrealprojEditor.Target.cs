@@ -11,5 +11,6 @@ public class unrealprojEditorTarget : TargetRules
 		DefaultBuildSettings = BuildSettingsVersion.V6;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_7;
 		ExtraModuleNames.Add("unrealproj");
+		ExtraModuleNames.Add("FCS_OuterWilds");
 	}
 }
