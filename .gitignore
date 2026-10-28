@@ -91,3 +91,10 @@ Plugins/UnrealMcp
 
 # Personal Config
 .local
+
+# Personal AI workflow files (team rule: never tracked)
+.superpowers/
+.claude/
+CLAUDE.md
+# Python bytecode of the editor scripts
+__pycache__/
