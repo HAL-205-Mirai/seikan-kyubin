@@ -96,6 +96,11 @@ Make a Blueprint subclass of `AFlightShipPawn` and set:
 The body is the simulated, collidable root and is hidden in game. `VisualRoot` is its child and carries the visible
 model, which tilts with the stick while the body, collision and camera do not.
 
+The Body's **scale** reaches `VisualRoot` and everything attached to it — the visible model, engine trails, muzzles.
+The sample ship stretches its root to `(4, 2.5, 1)`, so a model copied from it the same way comes out stretched
+4 × 2.5 × 1. Keep the Body unscaled (size the collision mesh asset instead), or give `VisualRoot` a compensating
+relative scale.
+
 ### Showing the ship: two styles
 
 - **`bVisualCopiesBody = true`** (the default): `VisualMesh` shows the body's mesh and materials, so one mesh does
@@ -152,7 +157,7 @@ Input user settings):
 | Throttle | Right trigger | Left Shift | `Jet4_Thrust_Pad`, `Jet4_Thrust_KBM` |
 | Afterburner | A | Space | `Jet4_Afterburner_Pad`, `Jet4_Afterburner_KBM` |
 | Auto level | Y | R | `Jet4_AutoLevel_Pad`, `Jet4_AutoLevel_KBM` |
-| Free look | Right stick, or right mouse held | Right mouse held + mouse | `Jet4_FreeLook_KBM` |
+| Free look | Right stick | Right mouse held + mouse | `Jet4_FreeLook_KBM` |
 | Look | Right stick | Mouse | fixed axes |
 
 The stick axes and the look axes are fixed; the `Jet4_*` names are kept from the source so existing rebinds and
@@ -184,7 +189,9 @@ frame and keeps no save — the game's own settings screen owns persistence:
 ### Events
 
 - `OnContact` — every hit on the body, as `FFlightContactEvent` (impact speed, point, normal, normal impulse, other
-  actor and component). The game decides what counts as damage; the flight only reports.
+  actor and component). It fires on every physics hit, including every frame while the ship rests against something,
+  so gameplay should not treat each event as a new impact. The game decides what counts as damage; the flight only
+  reports.
 - `OnReset` — after `ResetTo`.
 - `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
 
@@ -196,7 +203,9 @@ Ship->TeleportTo(CheckpointTransform);        // keep the world velocity (warps,
 Ship->AddVelocityImpulse(FVector(0, 10, 0));   // change the velocity by 10 m/s along +Y, whatever the mass
 ```
 
-`ResetTo` broadcasts `OnReset`; the other two do not.
+`ResetTo` broadcasts `OnReset`; the other two do not. `TeleportTo(FTransform)` is the plugin's own hook, not the
+engine's `AActor::TeleportTo(FVector, FRotator)` or the Blueprint **Teleport** node: it keeps the world velocity and
+snaps the camera to the new pose.
 
 ### Blocking input
 
