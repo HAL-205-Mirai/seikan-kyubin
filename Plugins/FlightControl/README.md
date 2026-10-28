@@ -254,11 +254,12 @@ bash Plugins/FlightControl/Scripts/run_editor_script.sh \
   Plugins/FlightControl/Scripts/Editor/Smoke/pie_flight_smoke.py FlightTests/pie_flight_smoke.json 1800
 ```
 
-It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship through sixteen timed phases (hover, turn
-in place, pitch in place, full thrust, afterburner, thrust turn, slowing turn, stop, blocked throttle, impulse,
-reset) and checks the measured telemetry and events. The result is `Saved/FlightTests/pie_flight_smoke.json`; all
-sixteen checks must be true. Before PIE it moves `Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it
-back afterwards, so a run never touches the player's saved keys.
+It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship through seventeen timed phases (hover,
+turn in place, pitch in place, full thrust, afterburner, thrust turn, slowing turn, stop, blocked throttle,
+impulse, unblocked thrust, reset) and checks the measured telemetry and events. The result is
+`Saved/FlightTests/pie_flight_smoke.json`; all sixteen checks must be true. Before PIE it moves
+`Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it back afterwards, so a run never touches the
+player's saved keys.
 
 The sample assets (input, tuning, ship, game mode and test map) can be regenerated with
 `setup_flight_assets.py` under `Scripts/Editor/Setup/`; the runner writes its result to

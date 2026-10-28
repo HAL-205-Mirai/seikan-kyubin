@@ -4,10 +4,11 @@ Runs in /FlightControl/Maps/L_FlightTest. The ship spawns 30 m up, at rest, with
 turns with the left stick while standing still (the body turns flat without moving and the model banks) and lets go
 (the turn stops and the model rolls back), pitches with the left stick (the nose stops at MaxPitch in place, the
 model pitching with it) and lets go (the nose levels and the model too), pitches and turns at once (the body stays
-level), accelerates on a full trigger to the top speed and lights the afterburner, turns while thrusting (the
-velocity follows the nose and the body stays flat), lets the trigger go mid-turn with the stick still held (the turn
-goes on while the ship slows), stops (level and at rest, the model level), has its throttle input blocked (the ship
-stays put), takes a velocity impulse (it moves), and resets to the spawn point (back at rest).
+level) and lets go again (the nose and the model level), accelerates on a full trigger to the top speed and lights
+the afterburner, turns while thrusting (the velocity follows the nose and the body stays flat), lets the trigger go
+mid-turn with the stick still held (the turn goes on while the ship slows), stops (level and at rest, the model
+level), has its throttle input blocked (the ship stays put), takes a velocity impulse (it moves), thrusts again
+once the block is lifted, and resets to the spawn point from that speed (back at rest).
 """
 import importlib
 import math
@@ -52,6 +53,7 @@ PHASES = [
     ("stop", 8.0, {}),
     ("blocked_throttle", 2.0, {"throttle": 1.0}),          # BlockInput("smoke", Throttle) at the start, lifted at the end
     ("impulse", 1.0, {}),                                  # AddVelocityImpulse((0, 10, 0)) at the start
+    ("unblocked_thrust", 1.0, {"throttle": 1.0}),         # the block is lifted: the ship moves again before the reset
     ("reset", 1.0, {}),                                    # ResetTo(the spawn transform) at the start
 ]
 
@@ -94,6 +96,8 @@ def on_phase_start(name):
         pawn.add_velocity_impulse(unreal.Vector(0.0, 10.0, 0.0))
     elif name == "reset":
         RESET["travelled"] = (pawn.get_actor_location() - SPAWN["location"]).length()
+        # The body's speed in m/s just before the jump, so the check proves ResetTo stopped a moving ship.
+        RESET["speed_before"] = pawn.get_body().get_physics_linear_velocity().length() / 100.0
         pawn.reset_to(SPAWN["transform"])
         RESET["from_spawn"] = (pawn.get_actor_location() - SPAWN["location"]).length()
 
@@ -171,13 +175,16 @@ def evaluate(state):
         "impulse_moves_the_ship": t["impulse"]["max_speed"] > 5.0,
         "reset_returns_at_rest": RESET.get("travelled", 0.0) > 1000.0
                                  and RESET.get("from_spawn", 1e9) < 100.0
+                                 and RESET.get("speed_before", 0.0) > 5.0
                                  and s["reset"]["speed"] < 0.5 and s["reset"]["throttle"] < 0.01
+                                 and t["reset"]["max_speed"] < 0.5
                                  and EVENTS.get("reset", 0) == 1,
         "stays_airborne_without_contacts": EVENTS.get("contact", 0) == 0
                                            and all(s[p]["alt"] > 5.0 for p in (
                                                "hover", "turn_in_place", "pitch_in_place", "level", "diagonal",
                                                "level_again", "full_thrust", "afterburner", "thrust_turn",
-                                               "turn_slowing", "stop", "blocked_throttle", "impulse")),
+                                               "turn_slowing", "stop", "blocked_throttle", "impulse",
+                                               "unblocked_thrust")),
     }
 
 
