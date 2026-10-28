@@ -155,11 +155,18 @@ void FFlightShipApiSpec::Define()
 		Raw.Turn = 1.f;
 		Input(Raw, 0.5f);
 		const float RollBefore = Ship->GetTelemetry().VisualRollDeg;
+		const FQuat TiltBefore = Ship->GetVisualRoot()->GetRelativeRotation().Quaternion();
 		TestTrue(TEXT("tilted before the move"), RollBefore > 10.f);
+		TestFalse(TEXT("visual root tilted before the move"), TiltBefore.Equals(FQuat::Identity, 1e-3));
 		const FTransform Where(FRotator(0.0, 10.0, 0.0), FVector(400.0, 500.0, 600.0));
 		Ship->TeleportTo(Where);
 		TestTrue(TEXT("moved"), Ship->GetActorLocation().Equals(Where.GetLocation(), 1e-3));
-		TestEqual(TEXT("model tilt kept"), Ship->GetTelemetry().VisualRollDeg, RollBefore);
+		// The visual root is what ResetTo resets at once, so a teleport that touched the model would show here before
+		// the next tick could re-derive it from the tilt state.
+		TestTrue(TEXT("model tilt kept"), Ship->GetVisualRoot()->GetRelativeRotation().Quaternion().Equals(TiltBefore, 1e-6));
+		// One small tick with the stick still held: the roll must carry on from where it was, not restart from level.
+		Input(Raw, 0.001f);
+		TestEqual(TEXT("model roll kept"), Ship->GetTelemetry().VisualRollDeg, RollBefore, 0.5f);
 		TestEqual(TEXT("no reset event"), Listener->ResetCount, 0);
 	});
 }
