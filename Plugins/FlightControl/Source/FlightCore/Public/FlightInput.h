@@ -1,0 +1,55 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "FlightInput.generated.h"
+
+/** The player's raw flight input, before shaping. Fields and comments as the source's FJetRawInput, without Roll. */
+USTRUCT(BlueprintType)
+struct FLIGHTCORE_API FFlightRawInput
+{
+	GENERATED_BODY()
+
+	/** + = nose up (S / left stick pulled back). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	float Pitch = 0.f;
+
+	/** + = turn right (D / left stick right). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	float Turn = 0.f;
+
+	/** + = thrust (Shift / RT); negative values are ignored. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	float Throttle = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	bool bAfterburner = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	bool bAutoLevel = false;
+
+	/** Right mouse button held: the mouse turns the view. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	bool bFreeLook = false;
+
+	/** Mouse delta this frame: X = right, Y = up. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	FVector2D Look = FVector2D::ZeroVector;
+
+	/** Right stick: X = right, Y = up. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	FVector2D LookStick = FVector2D::ZeroVector;
+};
+
+/** What the physics thread flies each step. */
+struct FFlightCommand
+{
+	/** Each in [-1, 1]: + = nose up (invert already applied), turn right. */
+	float Pitch = 0.f;
+	float Turn = 0.f;
+	/** Trigger pull after the trigger deadzone, [0, 1]. */
+	float Thrust = 0.f;
+	/** Held with the trigger pulled; held alone it does nothing. */
+	bool bAfterburner = false;
+	/** The pitch flies back to level: the auto-level button, or the pitch centred. */
+	bool bAutoLevel = false;
+};
