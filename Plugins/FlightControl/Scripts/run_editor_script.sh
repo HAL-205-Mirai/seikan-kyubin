@@ -10,6 +10,10 @@ fi
 SCRIPT="$1"
 RESULT="$2"
 TIMEOUT="${3:-900}"
+if [ ! -f "$SCRIPT" ]; then
+  echo "No such script: $SCRIPT" >&2
+  exit 2
+fi
 PLUGIN_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="$(cd "$PLUGIN_DIR/../.." && pwd)"
 PROJECTS=("$ROOT"/*.uproject)
@@ -67,7 +71,7 @@ except (OSError, ValueError) as error:
     print("NOT OK")
     sys.exit(2)
 # Most smokes write {"checks": {...}, "ok": ...}; some write checks as a list of {"name", "passed"};
-# verify_challenge_record writes its booleans flat.
+# some scripts write their booleans flat.
 checks = data.get("checks")
 if isinstance(checks, list):
     checks = {c.get("name"): c.get("passed") for c in checks}

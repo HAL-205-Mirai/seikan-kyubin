@@ -38,7 +38,7 @@ catch {
     exit 2
 }
 # Most smokes write {"checks": {...}, "ok": ...}; some write checks as a list of {"name", "passed"};
-# verify_challenge_record writes its booleans flat.
+# some scripts write their booleans flat.
 $checks = New-Object 'System.Collections.Generic.Dictionary[string,object]'
 if ($data.checks -is [System.Array]) {
     foreach ($check in $data.checks) { $checks[[string]$check.name] = $check.passed }

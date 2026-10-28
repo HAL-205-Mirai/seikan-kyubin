@@ -17,12 +17,17 @@ UE_CMD="${UE_CMD:-$UE_ROOT/Engine/Binaries/Win64/UnrealEditor-Cmd.exe}"
 OUT="$ROOT/Saved/FlightTests"
 rm -rf "$OUT/report"
 mkdir -p "$OUT"
-"$UE_CMD" "$(cygpath -w "$PROJECT")" \
+# Stop a hung run the way run_tests.ps1 does; the report is parsed below either way.
+timeout "${TEST_TIMEOUT:-3600}" "$UE_CMD" "$(cygpath -w "$PROJECT")" \
   -ExecCmds="Automation RunTests $FILTER" \
   -TestExit="Automation Test Queue Empty" \
   -ReportExportPath="$(cygpath -w "$OUT/report")" \
   -unattended -nullrhi -nosplash -nosound -stdout -FullStdOutLogOutput \
   > "$OUT/run.log" 2>&1
+TEST_EXIT=$?
+if [ "$TEST_EXIT" -eq 124 ]; then
+  echo "TIMEOUT"
+fi
 python - "$OUT/report/index.json" "$OUT/run.log" <<'PY'
 import io, json, sys
 report, log = sys.argv[1], sys.argv[2]
