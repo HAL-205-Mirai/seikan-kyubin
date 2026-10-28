@@ -29,4 +29,20 @@ namespace FlightControlMath
 	 * The sideways pull works like a lift alignment, but no lift cap bounds it.
 	 */
 	FLIGHTCORE_API FVector LinearAccelWorld(const FQuat& ControlWorld, const FVector& VelocityCmS, const FFlightCommand& Cmd, const FFlightControlParams& C, float Dt);
+
+	/**
+	 * TargetAngVelWorld (rad/s) with the part that raises the nose's world pitch slowed to a stop at MaxPitch, and pulled
+	 * back past it, looking ahead by the current pitch rate over ControlInterpSpeed. Only rotation about the level right
+	 * axis changes the world pitch, so a pull in a steep bank (a flat turn) is not held back.
+	 */
+	FLIGHTCORE_API FVector LimitPitch(const FQuat& ControlWorld, const FVector& AngVelWorld, const FVector& TargetAngVelWorld, const FFlightControlParams& C);
+
+	/**
+	 * Commanded world angular velocity, rad/s: Turn x TurnRate about world up, Pitch x PitchRate (or the level-off) about
+	 * the level right axis, the wings rolled back to level, through LimitPitch. The rates do not depend on speed.
+	 */
+	FLIGHTCORE_API FVector TargetAngVelWorld(const FQuat& ControlWorld, const FVector& AngVelWorld, const FFlightCommand& Cmd, const FFlightControlParams& C);
+
+	/** The rotation law: world angular acceleration (rad/s^2), through the rate controller with its own gain and cap, plus the swing the nose's heading turn gives the frame the rates are held in. */
+	FLIGHTCORE_API FVector AngularAccelWorld(const FQuat& ControlWorld, const FVector& AngVelWorld, const FFlightCommand& Cmd, const FFlightControlParams& C);
 }

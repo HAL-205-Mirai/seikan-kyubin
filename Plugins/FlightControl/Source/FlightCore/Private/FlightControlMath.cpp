@@ -5,6 +5,15 @@
 
 namespace FlightControlMath
 {
+	namespace
+	{
+		/** Fastest the wings roll back to level, deg/s: as fast as the default roll rate. */
+		constexpr double WingLevelMaxRateDeg = 140.0;
+
+		/** Nose within ~5.7 deg of vertical: no heading to turn with. */
+		constexpr double MinFlatNoseSq = 1e-2;
+	}
+
 	FFlightCommand ShapeInput(const FFlightRawInput& Raw, const FFlightBodyParams& P, const FFlightControlParams& C)
 	{
 		FFlightCommand Out;
@@ -53,5 +62,60 @@ namespace FlightControlMath
 			AlignRate = FMath::Min(AlignRate, 1.0 / Dt);
 		}
 		return (Nose * ForwardAccel(ForwardSpeed, Cmd, C, Dt) - Across * AlignRate) * FlightCoreMath::CmPerMeter;
+	}
+
+	FVector LimitPitch(const FQuat& ControlWorld, const FVector& AngVelWorld, const FVector& TargetAngVelWorld, const FFlightControlParams& C)
+	{
+		float PitchDeg = 0.f;
+		float RollDeg = 0.f;
+		FlightCoreMath::PitchRollDeg(ControlWorld, PitchDeg, RollDeg);
+		const FVector Right = FlightCoreMath::LevelRight(ControlWorld);
+		// Nose up is negative about the level right axis; rotation about any other axis leaves the world pitch alone.
+		const double Commanded = -FMath::RadiansToDegrees(FVector::DotProduct(TargetAngVelWorld, Right));
+		const double Current = -FMath::RadiansToDegrees(FVector::DotProduct(AngVelWorld, Right));
+		const double Lead = C.ControlInterpSpeed > UE_KINDA_SMALL_NUMBER ? Current / C.ControlInterpSpeed : 0.0;
+		const double MaxPitch = FMath::Clamp<double>(C.MaxPitch, 0.0, FlightCoreLimits::MaxPitch);
+		const double Predicted = PitchDeg + Lead;
+		const double Limited = FMath::Clamp(Commanded, (-MaxPitch - Predicted) * C.PitchLimitGain, (MaxPitch - Predicted) * C.PitchLimitGain);
+		return TargetAngVelWorld - Right * FMath::DegreesToRadians(Limited - Commanded);
+	}
+
+	FVector TargetAngVelWorld(const FQuat& ControlWorld, const FVector& AngVelWorld, const FFlightCommand& Cmd, const FFlightControlParams& C)
+	{
+		float PitchDeg = 0.f;
+		float RollDeg = 0.f;
+		FlightCoreMath::PitchRollDeg(ControlWorld, PitchDeg, RollDeg);
+		const FVector Right = FlightCoreMath::LevelRight(ControlWorld);
+		const double PitchMax = FMath::Max<double>(C.PitchRate, 0.0);
+		// Turn: a flat turn about world up, which leaves pitch and roll alone. Nothing here depends on speed.
+		const double TurnRate = Cmd.Turn * FMath::Max<double>(C.TurnRate, 0.0);
+		// Pitch: nose up is negative about the level right axis.
+		const double PitchRate = Cmd.bAutoLevel ? FMath::Clamp<double>(-PitchDeg * C.AutoLevelGain, -PitchMax, PitchMax) : Cmd.Pitch * PitchMax;
+		// Wings: back to level whatever knocked them; roll right is negative about the nose.
+		const double WingRate = FMath::Clamp<double>(-RollDeg * C.AutoLevelGain, -WingLevelMaxRateDeg, WingLevelMaxRateDeg);
+		// Degrees to radians in double precision, so the commanded rates come back exactly as the tuning gives them.
+		const FVector Target = FVector::UpVector * FMath::DegreesToRadians(TurnRate)
+			- Right * FMath::DegreesToRadians(PitchRate)
+			- ControlWorld.GetForwardVector() * FMath::DegreesToRadians(WingRate);
+		return LimitPitch(ControlWorld, AngVelWorld, Target, C);
+	}
+
+	FVector AngularAccelWorld(const FQuat& ControlWorld, const FVector& AngVelWorld, const FFlightCommand& Cmd, const FFlightControlParams& C)
+	{
+		const FVector Target = TargetAngVelWorld(ControlWorld, AngVelWorld, Cmd, C);
+		const FVector Current = FlightCoreMath::AngVelToPilotRates(ControlWorld.UnrotateVector(AngVelWorld));
+		const FVector TargetRates = FlightCoreMath::AngVelToPilotRates(ControlWorld.UnrotateVector(Target));
+		const FVector Accel = FlightCoreMath::RateControl(Current, TargetRates, C.ControlInterpSpeed, C.MaxAngularAccel);
+		const FVector AccelWorld = ControlWorld.RotateVector(FlightCoreMath::PilotRatesToAngVel(Accel));
+		// The level frame turns with the nose's heading. That is W.Z less what a roll about the pitched nose adds to it:
+		// d(heading)/dt = W.Z - Nose.Z * (W . Flat) / |Flat|^2, Flat the nose flattened onto the ground.
+		const FVector Nose = ControlWorld.GetForwardVector();
+		const FVector Flat(Nose.X, Nose.Y, 0.0);
+		const double FlatSq = Flat.SizeSquared();
+		const double HeadingRate = FlatSq > MinFlatNoseSq ? AngVelWorld.Z - Nose.Z * FVector::DotProduct(Flat, AngVelWorld) / FlatSq : 0.0;
+		// Turn the body's rates with that frame so a lag in pitch stays a pitch lag; the swing itself is capped.
+		const FVector Swing = FVector::CrossProduct(FVector::UpVector * HeadingRate, AngVelWorld)
+			.GetClampedToMaxSize(FMath::DegreesToRadians(FMath::Max<double>(C.MaxAngularAccel, 0.0)));
+		return AccelWorld + Swing;
 	}
 }
