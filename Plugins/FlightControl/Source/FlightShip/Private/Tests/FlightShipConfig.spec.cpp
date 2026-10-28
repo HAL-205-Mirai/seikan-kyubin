@@ -13,9 +13,12 @@ void FFlightShipConfigSpec::Define()
 	It("asks for async physics and user settings when they are off", [this]()
 	{
 		const TArray<FString> Problems = FlightShipConfig::FindConfigProblems(false, false);
-		TestEqual(TEXT("two problems"), Problems.Num(), 2);
-		TestTrue(TEXT("async physics named"), Problems[0].Contains(TEXT("bTickPhysicsAsync=True")));
-		TestTrue(TEXT("user settings named"), Problems[1].Contains(TEXT("bEnableUserSettings=True")));
+		// Only read the entries when there are exactly two: a regression fails here, it does not crash the run.
+		if (TestEqual(TEXT("two problems"), Problems.Num(), 2))
+		{
+			TestTrue(TEXT("async physics named"), Problems[0].Contains(TEXT("bTickPhysicsAsync=True")));
+			TestTrue(TEXT("user settings named"), Problems[1].Contains(TEXT("bEnableUserSettings=True")));
+		}
 	});
 
 	It("finds nothing to fix in a set-up project", [this]()

@@ -167,7 +167,7 @@ void FFlightControlMathSpec::Define()
 
 	Describe("Input", [this]()
 	{
-		It("shapes the sticks like Jet and the trigger through its deadzone, ignoring a negative throttle", [this]()
+		It("shapes the sticks through the stick curve and the trigger through its deadzone, ignoring a negative throttle", [this]()
 		{
 			FFlightRawInput Raw;
 			Raw.Pitch = 1.f;

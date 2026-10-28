@@ -10,7 +10,7 @@
 
 /**
  * The flight-ship specs' shared world setup and helpers: a bare game world and a ship with no mesh (so no physics
- * body), ticked by hand. Task 6's pawn spec and Task 7's API spec both include this.
+ * body), ticked by hand. The pawn and API specs both include this.
  */
 namespace FlightShipTest
 {

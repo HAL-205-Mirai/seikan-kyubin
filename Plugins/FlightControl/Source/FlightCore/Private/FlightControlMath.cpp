@@ -7,7 +7,7 @@ namespace FlightControlMath
 {
 	namespace
 	{
-		/** Fastest the wings roll back to level, deg/s: as fast as the default roll rate. */
+		/** Fastest the wings roll back to level, deg/s: 140 deg/s, the source's default roll rate. */
 		constexpr double WingLevelMaxRateDeg = 140.0;
 
 		/** Nose within ~5.7 deg of vertical: no heading to turn with. */

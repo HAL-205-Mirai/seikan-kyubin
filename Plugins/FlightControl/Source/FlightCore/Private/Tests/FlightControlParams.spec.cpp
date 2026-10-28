@@ -12,7 +12,7 @@ END_DEFINE_SPEC(FFlightControlParamsSpec)
 
 void FFlightControlParamsSpec::Define()
 {
-	It("defaults to the design's Jet4 values", [this]()
+	It("defaults to the design's turn, pitch and visual tilt values", [this]()
 	{
 		const FFlightControlParams C;
 		TestEqual(TEXT("TurnRate"), C.TurnRate, 60.f);

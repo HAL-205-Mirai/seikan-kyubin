@@ -54,8 +54,8 @@ struct FLIGHTCORE_API FFlightControlParams
 	float MaxAngularAccel = 720.f;
 
 	/**
-	 * Auto-level: commanded rate per degree, 1/s; in Jet4 also how fast knocked wings come back to level (0
-	 * leaves a knocked ship banked).
+	 * Auto-level: commanded rate per degree, 1/s; also how fast knocked wings come back to level (0 leaves a
+	 * knocked ship banked).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn", meta = (ClampMin = "0"))
 	float AutoLevelGain = 2.5f;
