@@ -8,6 +8,7 @@
 #include "FlightInput.h"
 #include "FlightInputActions.h"
 #include "FlightPilot.h"
+#include "FlightShipEvents.h"
 #include "FlightTelemetry.h"
 #include "FlightVisualTilt.h"
 #include "GameFramework/Pawn.h"
@@ -69,6 +70,27 @@ public:
 
 	const FFlightInputActions& GetInputActions() const { return InputActions; }
 
+	/** Every hit on the body (the game filters what counts as damage). */
+	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightContactSignature OnContact;
+	/** After ResetTo. */
+	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightResetSignature OnReset;
+	/** When the afterburner lights or goes out. */
+	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightAfterburnerSignature OnAfterburnerChanged;
+
+	/** Puts the ship at Where, at rest: no linear or angular velocity, thrust and afterburner off, view centred, model level; then OnReset. */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void ResetTo(const FTransform& Where);
+	/** Keeps AActor's own TeleportTo overloads visible beside the flight one below. */
+	using APawn::TeleportTo;
+	/** Moves the ship to Where keeping its world velocity (warps, level streaming). */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void TeleportTo(const FTransform& Where);
+	/** Changes the body's velocity by DeltaVelocityMs (m/s, world) at once, whatever its mass. */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void AddVelocityImpulse(const FVector& DeltaVelocityMs);
+	/** Silences Mask's inputs for Reason until UnblockInput(Reason); blocking the same Reason again replaces its mask. */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void BlockInput(FName Reason, UPARAM(meta = (Bitmask, BitmaskEnum = "/Script/FlightShip.EFlightInputMask")) int32 Mask);
+	UFUNCTION(BlueprintCallable, Category = "Flight") void UnblockInput(FName Reason);
+	/** The union of every reason's mask. */
+	UFUNCTION(BlueprintPure, Category = "Flight") int32 GetBlockedInput() const;
+
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
@@ -116,7 +138,7 @@ private:
 
 	const UFlightPlayerSettings* GetPlayerSettings() const;
 	FFlightRawInput ReadRawInput() const;
-	/** Gameplay input blocks: silences the masked fields; the blocks themselves arrive with the gameplay hooks. */
+	/** Silences the fields the gameplay blocks mask (BlockInput): the union of every reason's mask. */
 	FFlightRawInput ApplyInputBlocks(FFlightRawInput Raw) const;
 	void ApplyCameraParams(const FFlightBodyParams& P, const FFlightControlParams& C);
 	void ApplyJetCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner);
@@ -135,6 +157,12 @@ private:
 	double LastHitTime = -1.0e9;
 	bool bDebugOverride = false;
 	FFlightRawInput DebugInput;
+
+	/** Gameplay input blocks by reason; GetBlockedInput is their union. */
+	TMap<FName, int32> InputBlocks;
+
+	/** The afterburner state the last tick reported: OnAfterburnerChanged fires when it changes. */
+	bool bAfterburnerLit = false;
 
 	/** Game thread -> physics thread hand-off, read once per physics step. */
 	struct FPhysicsCommand

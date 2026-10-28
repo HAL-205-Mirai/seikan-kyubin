@@ -3,6 +3,7 @@
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "FlightShipEvents.h"
 #include "FlightShipLog.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
@@ -16,6 +17,59 @@ void AFlightShipPawn::SetDebugInputOverride(bool bEnabled, const FFlightRawInput
 {
 	bDebugOverride = bEnabled;
 	DebugInput = Input;
+}
+
+void AFlightShipPawn::BlockInput(FName Reason, int32 Mask)
+{
+	// One mask per reason: blocking the same reason again replaces it.
+	InputBlocks.Add(Reason, Mask);
+}
+
+void AFlightShipPawn::UnblockInput(FName Reason)
+{
+	InputBlocks.Remove(Reason);
+}
+
+int32 AFlightShipPawn::GetBlockedInput() const
+{
+	int32 Union = 0;
+	for (const TPair<FName, int32>& Block : InputBlocks)
+	{
+		Union |= Block.Value;
+	}
+	return Union;
+}
+
+FFlightRawInput AFlightShipPawn::ApplyInputBlocks(FFlightRawInput Raw) const
+{
+	const int32 Blocked = GetBlockedInput();
+	if ((Blocked & static_cast<int32>(EFlightInputMask::Pitch)) != 0)
+	{
+		Raw.Pitch = 0.f;
+	}
+	if ((Blocked & static_cast<int32>(EFlightInputMask::Turn)) != 0)
+	{
+		Raw.Turn = 0.f;
+	}
+	if ((Blocked & static_cast<int32>(EFlightInputMask::Throttle)) != 0)
+	{
+		Raw.Throttle = 0.f;
+	}
+	if ((Blocked & static_cast<int32>(EFlightInputMask::Afterburner)) != 0)
+	{
+		Raw.bAfterburner = false;
+	}
+	if ((Blocked & static_cast<int32>(EFlightInputMask::AutoLevel)) != 0)
+	{
+		Raw.bAutoLevel = false;
+	}
+	if ((Blocked & static_cast<int32>(EFlightInputMask::FreeLook)) != 0)
+	{
+		Raw.bFreeLook = false;
+		Raw.Look = FVector2D::ZeroVector;
+		Raw.LookStick = FVector2D::ZeroVector;
+	}
+	return Raw;
 }
 
 void AFlightShipPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)

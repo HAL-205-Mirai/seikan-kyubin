@@ -14,6 +14,7 @@
 #include "FlightLookMath.h"
 #include "FlightPlayerSettings.h"
 #include "FlightShipConfig.h"
+#include "FlightShipEvents.h"
 #include "FlightShipLog.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -163,6 +164,11 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	// The gameplay input blocks silence the player's input and the debug override alike, so they sit after the read.
 	const FFlightRawInput Raw = ApplyInputBlocks(ReadRawInput());
 	const FFlightCommand Cmd = Pilot.Update(Raw, DeltaSeconds, P, C);
+	if (Pilot.bAfterburner != bAfterburnerLit)
+	{
+		bAfterburnerLit = Pilot.bAfterburner;
+		OnAfterburnerChanged.Broadcast(bAfterburnerLit);
+	}
 	Tilt.Update(Cmd, DeltaSeconds, C);
 	{
 		FScopeLock Lock(&CommandLock);
@@ -207,6 +213,34 @@ void AFlightShipPawn::AsyncPhysicsTickActor(float DeltaTime, float SimTime)
 	Handle->AddTorque(FlightCoreMath::TorqueForAngularAccel(InertiaWorld, FVector(Handle->I()), AngularAccel));
 }
 
+void AFlightShipPawn::ResetTo(const FTransform& Where)
+{
+	SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+	Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
+	Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+	PrevVelocity = FVector::ZeroVector; // no fake impact from the jump in velocity
+	// At rest: thrust and afterburner off, the free look centred and the model level.
+	Pilot.Reset();
+	Tilt.Reset();
+	// The visible model shows the body again at once; Tick keeps it level from here.
+	VisualRoot->SetRelativeRotation(FQuat::Identity);
+	OnReset.Broadcast();
+}
+
+void AFlightShipPawn::TeleportTo(const FTransform& Where)
+{
+	const FVector Velocity = Body->GetPhysicsLinearVelocity();
+	SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+	// A teleport leaves whatever state the game chose to keep: only the move is this function's business.
+	Body->SetPhysicsLinearVelocity(Velocity);
+}
+
+void AFlightShipPawn::AddVelocityImpulse(const FVector& DeltaVelocityMs)
+{
+	// bVelChange: DeltaVelocityMs is a speed change in m/s, so the body's mass does not scale it.
+	Body->AddImpulse(DeltaVelocityMs * FlightCoreMath::CmPerMeter, NAME_None, /*bVelChange*/ true);
+}
+
 void AFlightShipPawn::ApplyCameraParams(const FFlightBodyParams& P, const FFlightControlParams& C)
 {
 	SpringArm->SetRelativeRotation(FRotator(0.0, P.MeshYawOffsetDeg, 0.0));
@@ -230,11 +264,6 @@ void AFlightShipPawn::ApplyJetCamera(float DeltaSeconds, const FFlightBodyParams
 	SpringArm->CameraRotationLagSpeed = C.CameraRotationLagSpeed;
 	SpringArm->bDoCollisionTest = C.bCameraCollisionTest;
 	Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C));
-}
-
-FFlightRawInput AFlightShipPawn::ApplyInputBlocks(FFlightRawInput Raw) const
-{
-	return Raw;
 }
 
 void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& Cmd, const FFlightBodyParams& P, const FFlightControlParams& C)
@@ -280,4 +309,13 @@ void AFlightShipPawn::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* Other
 		Telemetry.LastImpactMs = Speed;
 		Telemetry.bHasImpact = true;
 	}
+	// Every hit is reported to the game; what counts as damage is the game's rule, not the flight's.
+	FFlightContactEvent Contact;
+	Contact.ImpactSpeedMs = Speed;
+	Contact.ImpactPoint = Hit.ImpactPoint;
+	Contact.ImpactNormal = Hit.ImpactNormal;
+	Contact.NormalImpulse = NormalImpulse;
+	Contact.OtherActor = OtherActor;
+	Contact.OtherComponent = OtherComponent;
+	OnContact.Broadcast(Contact);
 }
