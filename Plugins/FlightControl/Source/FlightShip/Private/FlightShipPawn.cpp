@@ -221,6 +221,12 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	PrevVelocity = FVector::ZeroVector; // no fake impact from the jump in velocity
 	// At rest: thrust and afterburner off, the free look centred and the model level.
 	Pilot.Reset();
+	// A physics step can still fly the command stored before the jump until the next Tick: clear the command (the
+	// parameters stay) so no thrust or stick outlives the reset.
+	{
+		FScopeLock Lock(&CommandLock);
+		PhysicsCommand.Command = FFlightCommand();
+	}
 	Tilt.Reset();
 	// The visible model shows the body again at once; Tick keeps it level from here.
 	VisualRoot->SetRelativeRotation(FQuat::Identity);
