@@ -1,0 +1,90 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "FlightBodyParams.h"
+#include "FlightInputDevice.h"
+#include "FlightTelemetry.generated.h"
+
+/** Read-only flight state shown by the HUD and read by tests. */
+USTRUCT(BlueprintType)
+struct FLIGHTCORE_API FFlightTelemetry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float SpeedMs = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float HSpeedMs = 0.f;
+
+	/** Up = +. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float VSpeedMs = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float AltitudeM = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bHasGround = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float PitchDeg = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float RollDeg = 0.f;
+
+	/** Body rates in deg/s: X = roll right, Y = pitch up, Z = yaw right. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	FVector RatesDeg = FVector::ZeroVector;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bLanded = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bAutoLevel = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float LastImpactMs = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bHasImpact = false;
+
+	/** Throttle setting, 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float Throttle = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bAfterburner = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bFreeLook = false;
+
+	/** Free-look offset, deg: X = yaw right, Y = pitch up. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	FVector2D FreeLookOffset = FVector2D::ZeroVector;
+
+	/** The current max pitch rate, deg/s (depends on speed). */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float MaxPitchRateDeg = 0.f;
+
+	/** The model's roll, deg: + = right wing down. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float VisualRollDeg = 0.f;
+
+	/** The model's pitch, deg: + = nose up. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float VisualPitchDeg = 0.f;
+
+	/** The input device the player used last. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	EFlightInputDevice ActiveDevice = EFlightInputDevice::KeyboardMouse;
+};
+
+/** Telemetry values measured from the ship's body. */
+namespace FlightTelemetry
+{
+	FLIGHTCORE_API void SplitVelocity(const FVector& VelocityCmS, float& OutSpeedMs, float& OutHSpeedMs, float& OutVSpeedMs);
+
+	/** Hull-bottom altitude in m from a downward trace distance measured at the actor origin. */
+	FLIGHTCORE_API float AltitudeFromTrace(float TraceDistanceCm, const FFlightBodyParams& P);
+}
