@@ -1,0 +1,26 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ * Bounds the flight code clamps tuning values to. The ClampMin/ClampMax metadata on the matching
+ * FFlightBodyParams and FFlightControlParams properties repeats them as strings (metadata cannot name a
+ * constant); each params spec checks that the two agree.
+ */
+namespace FlightCoreLimits
+{
+	inline constexpr float MaxDeadzone = 0.95f;
+	inline constexpr float MinStickExponent = 0.1f;
+	inline constexpr float MinCameraFOV = 10.f;
+	inline constexpr float MaxCameraFOV = 170.f;
+	/** The afterburner never slows the ship. */
+	inline constexpr float MinAfterburnerMultiplier = 1.f;
+	inline constexpr float MaxFreeLookYaw = 180.f;
+	inline constexpr float MaxFreeLookPitch = 89.f;
+	/** Ceiling for FFlightControlParams::MaxPitch: the nose must stop short of vertical. */
+	inline constexpr float MaxPitch = 85.f;
+	/** Ceiling for FFlightControlParams::MaxVisualRoll: the model banks at most to vertical. */
+	inline constexpr float MaxVisualRoll = 90.f;
+	/** Ceiling for FFlightControlParams::MaxVisualPitch: the model's extra pitch stays well short of vertical. */
+	inline constexpr float MaxVisualPitch = 45.f;
+}
