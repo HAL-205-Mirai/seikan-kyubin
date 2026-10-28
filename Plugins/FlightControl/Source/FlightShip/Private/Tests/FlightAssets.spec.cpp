@@ -1,0 +1,216 @@
+#include "Misc/AutomationTest.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EnhancedActionKeyMapping.h"
+#include "FlightControlTuning.h"
+#include "FlightShipPawn.h"
+#include "FlightShipTestWorld.h"
+#include "GameFramework/GameModeBase.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "UObject/UnrealType.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+BEGIN_DEFINE_SPEC(FFlightAssetsSpec, "FlightControl.Ship.FlightAssets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	UWorld* World = nullptr;
+	const UInputMappingContext* Context = nullptr;
+	UClass* ShipClass = nullptr;
+	UClass* GameModeClass = nullptr;
+	const UStaticMesh* Cube = nullptr;
+	FFlightInputActions Actions;
+
+	bool RequireAssets()
+	{
+		if (!Context || !ShipClass || !GameModeClass)
+		{
+			AddError(TEXT("the flight assets are missing; run Plugins/FlightControl/Scripts/Editor/Setup/setup_flight_assets.py"));
+			return false;
+		}
+		return true;
+	}
+
+	const FEnhancedActionKeyMapping* Find(const UInputAction* Action, const FKey& Key) const
+	{
+		for (const FEnhancedActionKeyMapping& Mapping : Context->GetMappings())
+		{
+			if (Mapping.Action == Action && Mapping.Key == Key)
+			{
+				return &Mapping;
+			}
+		}
+		return nullptr;
+	}
+
+	/** Runs a mapping's modifiers on a unit press, as Enhanced Input does. */
+	FInputActionValue Press(const UInputAction* Action, const FKey& Key, const FInputActionValue& Unit)
+	{
+		const FEnhancedActionKeyMapping* Mapping = Find(Action, Key);
+		if (!TestNotNull(*FString::Printf(TEXT("mapping for %s"), *Key.ToString()), Mapping))
+		{
+			return FInputActionValue();
+		}
+		FInputActionValue Value = Unit;
+		for (const TObjectPtr<UInputModifier>& Modifier : Mapping->Modifiers)
+		{
+			Value = Modifier->ModifyRaw(nullptr, Value, 0.f);
+		}
+		return Value;
+	}
+
+	void ExpectAxis(const UInputAction* Action, const FKey& Key, float Expected)
+	{
+		TestEqual(*FString::Printf(TEXT("%s press"), *Key.ToString()), Press(Action, Key, FInputActionValue(1.f)).Get<float>(), Expected);
+	}
+
+END_DEFINE_SPEC(FFlightAssetsSpec)
+
+void FFlightAssetsSpec::Define()
+{
+	BeforeEach([this]()
+	{
+		World = FlightShipTest::CreateWorld();
+		Context = LoadObject<UInputMappingContext>(nullptr, TEXT("/FlightControl/Input/IMC_Flight.IMC_Flight"));
+		ShipClass = LoadClass<AFlightShipPawn>(nullptr, TEXT("/FlightControl/Ship/BP_FlightSampleShip.BP_FlightSampleShip_C"));
+		GameModeClass = LoadClass<AGameModeBase>(nullptr, TEXT("/FlightControl/Game/BP_FlightTestGameMode.BP_FlightTestGameMode_C"));
+		Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		Actions = ShipClass ? GetDefault<AFlightShipPawn>(ShipClass)->GetInputActions() : FFlightInputActions();
+	});
+
+	AfterEach([this]()
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		World = nullptr;
+		Context = nullptr;
+		ShipClass = nullptr;
+		GameModeClass = nullptr;
+		Cube = nullptr;
+		Actions = FFlightInputActions();
+	});
+
+	It("maps the flight actions, under the Jet4_ names, with no respawn, roll or shoulder keys", [this]()
+	{
+		if (!RequireAssets())
+		{
+			return;
+		}
+		const TArray<FEnhancedActionKeyMapping>& Mappings = Context->GetMappings();
+		TestEqual(TEXT("mapping count"), Mappings.Num(), 15);
+
+		const TArray<FString> Names = {
+			TEXT("Jet4_Thrust_Pad"), TEXT("Jet4_Afterburner_Pad"), TEXT("Jet4_AutoLevel_Pad"),
+			TEXT("Jet4_PitchUp_KBM"), TEXT("Jet4_PitchDown_KBM"), TEXT("Jet4_TurnRight_KBM"),
+			TEXT("Jet4_TurnLeft_KBM"), TEXT("Jet4_Thrust_KBM"), TEXT("Jet4_Afterburner_KBM"),
+			TEXT("Jet4_AutoLevel_KBM"), TEXT("Jet4_FreeLook_KBM"),
+		};
+		TSet<FString> Named;
+		const TSet<FKey> Forbidden = {
+			EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Q, EKeys::E, EKeys::BackSpace,
+			EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftTriggerAxis, EKeys::LeftControl,
+		};
+		for (const FEnhancedActionKeyMapping& Mapping : Mappings)
+		{
+			if (Mapping.IsPlayerMappable())
+			{
+				Named.Add(Mapping.GetMappingName().ToString());
+			}
+			TestFalse(*FString::Printf(TEXT("%s is a respawn, roll, shoulder or throttle-down key"), *Mapping.Key.ToString()),
+				Forbidden.Contains(Mapping.Key));
+		}
+		TestEqual(TEXT("rebindable mappings"), Named.Num(), Names.Num());
+		for (const FString& Name : Names)
+		{
+			TestTrue(*FString::Printf(TEXT("%s is mapped"), *Name), Named.Contains(Name));
+		}
+	});
+
+	It("turns on the left stick's X and A/D, pitches on Y and W/S, thrusts on RT and Shift", [this]()
+	{
+		if (!RequireAssets())
+		{
+			return;
+		}
+		ExpectAxis(Actions.Turn, EKeys::Gamepad_LeftX, 1.f);
+		ExpectAxis(Actions.Turn, EKeys::D, 1.f);
+		ExpectAxis(Actions.Turn, EKeys::A, -1.f);
+		ExpectAxis(Actions.Pitch, EKeys::Gamepad_LeftY, -1.f);
+		ExpectAxis(Actions.Pitch, EKeys::S, 1.f);
+		ExpectAxis(Actions.Pitch, EKeys::W, -1.f);
+		ExpectAxis(Actions.Throttle, EKeys::Gamepad_RightTriggerAxis, 1.f);
+		ExpectAxis(Actions.Throttle, EKeys::LeftShift, 1.f);
+		// The engine reports the right stick's Y as + down (the left stick's as + up).
+		const FVector2D StickUp = Press(Actions.LookStick, EKeys::Gamepad_Right2D, FInputActionValue(FVector2D(0.3, -1.0))).Get<FVector2D>();
+		TestTrue(*FString::Printf(TEXT("right stick up -> %s"), *StickUp.ToString()), StickUp.Equals(FVector2D(0.3, 1.0), 1e-6));
+	});
+
+	It("shows the sample ship's cube through the visual mesh, materials and shadow included", [this]()
+	{
+		if (!RequireAssets())
+		{
+			return;
+		}
+		AFlightShipPawn* BlueprintShip = World ? World->SpawnActor<AFlightShipPawn>(ShipClass) : nullptr;
+		if (!TestNotNull(TEXT("sample ship spawned"), BlueprintShip))
+		{
+			return;
+		}
+		UStaticMeshComponent* Body = Cast<UStaticMeshComponent>(BlueprintShip->GetRootComponent());
+		UStaticMeshComponent* Visual = BlueprintShip->GetVisualMesh();
+		if (!TestNotNull(TEXT("body"), Body) || !TestNotNull(TEXT("visual mesh"), Visual))
+		{
+			return;
+		}
+		UStaticMesh* BodyMesh = Body->GetStaticMesh();
+		if (TestNotNull(TEXT("body has a static mesh"), BodyMesh) && Cube)
+		{
+			TestEqual(TEXT("body mesh is the engine cube"), BodyMesh->GetPathName(), Cube->GetPathName());
+			TestEqual(TEXT("body mesh path"), BodyMesh->GetPathName(), FString(TEXT("/Engine/BasicShapes/Cube.Cube")));
+		}
+		TestTrue(TEXT("visual mesh shows the body's mesh"), Visual->GetStaticMesh() == BodyMesh);
+		TestEqual(TEXT("material slots"), Visual->GetNumMaterials(), Body->GetNumMaterials());
+		TestTrue(TEXT("materials"), Visual->GetNumMaterials() > 0);
+		for (int32 Index = 0; Index < Body->GetNumMaterials(); ++Index)
+		{
+			TestTrue(*FString::Printf(TEXT("slot %d material"), Index), Visual->GetMaterial(Index) == Body->GetMaterial(Index));
+		}
+		TestTrue(TEXT("visual mesh casts shadows"), Visual->CastShadow);
+		TestTrue(TEXT("visual mesh at the body"), Visual->GetRelativeTransform().Equals(FTransform::Identity, 1e-6));
+		TestTrue(TEXT("body hidden in game"), Body->bHiddenInGame);
+		TestFalse(TEXT("visual mesh shown"), Visual->bHiddenInGame);
+		TestTrue(TEXT("the body is stretched into a ship"), Body->GetRelativeScale3D().Equals(FVector(4.0, 2.5, 1.0), 1e-6));
+
+		const FObjectProperty* TuningProperty = FindFProperty<FObjectProperty>(ShipClass, TEXT("Tuning"));
+		UFlightControlTuning* Tuning = TuningProperty
+			? Cast<UFlightControlTuning>(TuningProperty->GetObjectPropertyValue_InContainer(BlueprintShip)) : nullptr;
+		if (TestNotNull(TEXT("tuning asset"), Tuning))
+		{
+			TestEqual(TEXT("tuning"), Tuning->GetPathName(),
+				FString(TEXT("/FlightControl/Tuning/DA_FlightControlTuning_Default.DA_FlightControlTuning_Default")));
+			TestEqual(TEXT("ground clearance"), Tuning->Body.GroundClearance, 0.5f);
+		}
+	});
+
+	It("spawns the sample ship from the test game mode", [this]()
+	{
+		if (!RequireAssets())
+		{
+			return;
+		}
+		const AGameModeBase* Defaults = GetDefault<AGameModeBase>(GameModeClass);
+		if (TestNotNull(TEXT("game mode defaults"), Defaults) && TestNotNull(TEXT("default pawn class"), Defaults->DefaultPawnClass.Get()))
+		{
+			TestTrue(TEXT("the sample ship"), Defaults->DefaultPawnClass.Get() == ShipClass);
+			TestEqual(TEXT("default pawn"), Defaults->DefaultPawnClass->GetPathName(),
+				FString(TEXT("/FlightControl/Ship/BP_FlightSampleShip.BP_FlightSampleShip_C")));
+		}
+	});
+}
+
+#endif
