@@ -8,6 +8,7 @@ public class FlightShip : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "EnhancedInput", "FlightCore" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "InputCore", "PhysicsCore", "Slate", "SlateCore", "ApplicationCore" });
+		// Chaos: the async physics tick body handle the ship's forces and torques are applied through.
+		PrivateDependencyModuleNames.AddRange(new string[] { "InputCore", "PhysicsCore", "Chaos", "Slate", "SlateCore", "ApplicationCore" });
 	}
 }
