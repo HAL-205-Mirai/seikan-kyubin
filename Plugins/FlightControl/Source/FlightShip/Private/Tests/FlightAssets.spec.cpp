@@ -10,6 +10,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "UObject/UnrealType.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -21,7 +22,6 @@ BEGIN_DEFINE_SPEC(FFlightAssetsSpec, "FlightControl.Ship.FlightAssets",
 	const UInputMappingContext* Context = nullptr;
 	UClass* ShipClass = nullptr;
 	UClass* GameModeClass = nullptr;
-	const UStaticMesh* Cube = nullptr;
 	FFlightInputActions Actions;
 
 	bool RequireAssets()
@@ -77,7 +77,6 @@ void FFlightAssetsSpec::Define()
 		Context = LoadObject<UInputMappingContext>(nullptr, TEXT("/FlightControl/Input/IMC_Flight.IMC_Flight"));
 		ShipClass = LoadClass<AFlightShipPawn>(nullptr, TEXT("/FlightControl/Ship/BP_FlightSampleShip.BP_FlightSampleShip_C"));
 		GameModeClass = LoadClass<AGameModeBase>(nullptr, TEXT("/FlightControl/Game/BP_FlightTestGameMode.BP_FlightTestGameMode_C"));
-		Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		Actions = ShipClass ? GetDefault<AFlightShipPawn>(ShipClass)->GetInputActions() : FFlightInputActions();
 	});
 
@@ -91,7 +90,6 @@ void FFlightAssetsSpec::Define()
 		Context = nullptr;
 		ShipClass = nullptr;
 		GameModeClass = nullptr;
-		Cube = nullptr;
 		Actions = FFlightInputActions();
 	});
 
@@ -150,7 +148,7 @@ void FFlightAssetsSpec::Define()
 		TestTrue(*FString::Printf(TEXT("right stick up -> %s"), *StickUp.ToString()), StickUp.Equals(FVector2D(0.3, 1.0), 1e-6));
 	});
 
-	It("shows the sample ship's cube through the visual mesh, materials and shadow included", [this]()
+	It("shows the sample ship's hull through the visual mesh, materials and shadow included", [this]()
 	{
 		if (!RequireAssets())
 		{
@@ -168,10 +166,31 @@ void FFlightAssetsSpec::Define()
 			return;
 		}
 		UStaticMesh* BodyMesh = Body->GetStaticMesh();
-		if (TestNotNull(TEXT("body has a static mesh"), BodyMesh) && Cube)
+		if (TestNotNull(TEXT("body has a static mesh"), BodyMesh))
 		{
-			TestEqual(TEXT("body mesh is the engine cube"), BodyMesh->GetPathName(), Cube->GetPathName());
-			TestEqual(TEXT("body mesh path"), BodyMesh->GetPathName(), FString(TEXT("/Engine/BasicShapes/Cube.Cube")));
+			TestEqual(TEXT("body mesh path"), BodyMesh->GetPathName(),
+				FString(TEXT("/FlightControl/Ship/SM_FlightSampleHull.SM_FlightSampleHull")));
+			TestTrue(TEXT("body materials"), Body->GetNumMaterials() > 0);
+
+			// The nose (+X) is the long half: 218.75 cm against the tail's 156.25 cm, so the total length is 375 cm.
+			const FBox Bounds = BodyMesh->GetBoundingBox();
+			TestEqual(TEXT("hull nose (+X)"), Bounds.Max.X, 218.75, 0.5);
+			TestEqual(TEXT("hull tail (-X)"), Bounds.Min.X, -156.25, 0.5);
+			TestEqual(TEXT("hull half width (+Y)"), Bounds.Max.Y, 125.0, 0.5);
+			TestEqual(TEXT("hull half width (-Y)"), Bounds.Min.Y, -125.0, 0.5);
+			TestEqual(TEXT("hull half height (+Z)"), Bounds.Max.Z, 50.0, 0.5);
+			TestEqual(TEXT("hull half height (-Z)"), Bounds.Min.Z, -50.0, 0.5);
+
+			const UBodySetup* BodySetup = BodyMesh->GetBodySetup();
+			if (TestNotNull(TEXT("body setup"), BodySetup))
+			{
+				TestEqual(TEXT("convex collision elements"), BodySetup->AggGeom.ConvexElems.Num(), 1);
+				TestEqual(TEXT("simple collision elements"), BodySetup->AggGeom.GetElementCount(), 1);
+				if (BodySetup->AggGeom.ConvexElems.Num() == 1)
+				{
+					TestEqual(TEXT("convex hull vertices"), BodySetup->AggGeom.ConvexElems[0].VertexData.Num(), 6);
+				}
+			}
 		}
 		TestTrue(TEXT("visual mesh shows the body's mesh"), Visual->GetStaticMesh() == BodyMesh);
 		TestEqual(TEXT("material slots"), Visual->GetNumMaterials(), Body->GetNumMaterials());
@@ -184,7 +203,8 @@ void FFlightAssetsSpec::Define()
 		TestTrue(TEXT("visual mesh at the body"), Visual->GetRelativeTransform().Equals(FTransform::Identity, 1e-6));
 		TestTrue(TEXT("body hidden in game"), Body->bHiddenInGame);
 		TestFalse(TEXT("visual mesh shown"), Visual->bHiddenInGame);
-		TestTrue(TEXT("the body is stretched into a ship"), Body->GetRelativeScale3D().Equals(FVector(4.0, 2.5, 1.0), 1e-6));
+		TestTrue(TEXT("the body is unscaled; the hull is sized in its mesh"),
+			Body->GetRelativeScale3D().Equals(FVector::OneVector, 1e-4));
 
 		const FObjectProperty* TuningProperty = FindFProperty<FObjectProperty>(ShipClass, TEXT("Tuning"));
 		UFlightControlTuning* Tuning = TuningProperty
