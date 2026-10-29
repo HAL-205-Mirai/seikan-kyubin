@@ -208,7 +208,9 @@ def _dot(a, b):
 
 
 def _face_normal(face):
-    return _cross(_sub(face[1], face[0]), _sub(face[2], face[0]))
+    # UE's triangle normal is Cross(P2 - P0, P1 - P0) (StaticMeshOperations): the left-handed coordinate system
+    # reverses the usual counter-clockwise cross product.
+    return _cross(_sub(face[2], face[0]), _sub(face[1], face[0]))
 
 
 def _face_centre(face):
@@ -258,7 +260,7 @@ def _make_hull():
     # The slow build derives the vertex normals (with every face's vertices split, they come out flat); the fast
     # one would copy the description's zero normals.
     mesh.build_from_static_mesh_descriptions([description], False, False)
-    mesh.get_num_lods()  # finish the async build before touching the body setup
+    mesh.get_num_lods()  # GetNumLODs reads the render data, which waits for the async build
 
     collisions = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     if not collisions.set_convex_decomposition_collisions(mesh, 1, HULL_CONVEX_VERTICES, HULL_HULL_PRECISION):
@@ -453,7 +455,8 @@ def _map_readback(world):
             "location": _scale(actor.get_actor_location()),
             "scale": _scale(actor.get_actor_scale3d()),
             "mesh": _path(component.get_editor_property("static_mesh")) if component else None,
-            "mobility": str(component.get_editor_property("mobility")) if component else None,
+            "mobility": component.get_editor_property("mobility") if component else None,
+            "material": _path(component.get_material(0)) if component else None,
         })
     readback = {
         "world_game_mode": _path(world.get_world_settings().get_editor_property("default_game_mode")),
@@ -466,7 +469,8 @@ def _map_readback(world):
     }
     rotation = readback["player_starts"][0]["rotation"] if len(starts) == 1 else None
     checks = {
-        "map_template_actors": all(classes.get(name, 0) >= 1 for name in TEMPLATE_CLASSES) and bool(sky_spheres),
+        "map_template_actors": all(classes.get(name, 0) == 1 for name in TEMPLATE_CLASSES)
+                               and len(sky_spheres) == 1,
         "map_no_floor": not floors,
         "map_player_start": len(starts) == 1 and _near(readback["player_starts"][0]["location"], PLAYER_START)
                             and _near(rotation, (0.0, 0.0, 0.0), 0.1),
@@ -476,6 +480,8 @@ def _map_readback(world):
             and _near(planet["location"], [value * 100.0 for value in centre])
             and _near(planet["scale"], [2.0 * radius] * 3, 1e-4)
             and planet["mesh"] == SPHERE
+            and planet["mobility"] == unreal.ComponentMobility.STATIC
+            and planet["material"] == BASIC_MATERIAL
             for planet, (_, centre, radius) in zip(planets, PLANETS)),
     }
     return readback, checks

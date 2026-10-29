@@ -10,6 +10,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "MeshDescription.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "UObject/UnrealType.h"
 
@@ -190,6 +191,29 @@ void FFlightAssetsSpec::Define()
 				{
 					TestEqual(TEXT("convex hull vertices"), BodySetup->AggGeom.ConvexElems[0].VertexData.Num(), 6);
 				}
+			}
+
+			// StaticMeshOperations computes a triangle's normal as Cross(P2 - P0, P1 - P0); every face of the convex
+			// hull must have it pointing away from the pivot, or the single-sided material culls it from outside.
+			const FMeshDescription* Description = BodyMesh->GetMeshDescription(0);
+			if (TestNotNull(TEXT("hull mesh description"), Description))
+			{
+				bool bAllOutward = true;
+				for (const FTriangleID TriangleID : Description->Triangles().GetElementIDs())
+				{
+					const TArrayView<const FVertexID> VertexIDs = Description->GetTriangleVertices(TriangleID);
+					const FVector3f P0 = Description->GetVertexPosition(VertexIDs[0]);
+					const FVector3f P1 = Description->GetVertexPosition(VertexIDs[1]);
+					const FVector3f P2 = Description->GetVertexPosition(VertexIDs[2]);
+					const FVector3f Normal = FVector3f::CrossProduct(P2 - P0, P1 - P0);
+					const FVector3f Centre = (P0 + P1 + P2) / 3.0f;
+					if (FVector3f::DotProduct(Normal, Centre) <= 0.0f)
+					{
+						bAllOutward = false;
+						break;
+					}
+				}
+				TestTrue(TEXT("every hull face's normal points outward"), bAllOutward);
 			}
 		}
 		TestTrue(TEXT("visual mesh shows the body's mesh"), Visual->GetStaticMesh() == BodyMesh);
