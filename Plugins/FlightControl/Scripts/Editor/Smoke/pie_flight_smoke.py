@@ -1,10 +1,12 @@
 """PIE smoke test for the flight control plugin's sample ship; result in Saved/FlightTests/pie_flight_smoke.json.
 
-Runs in /FlightControl/Maps/L_FlightTest. The ship spawns 30 m up, at rest, with no gravity; it hovers with no input,
-turns with the left stick while standing still (the body turns flat without moving and the model banks) and lets go
-(the turn stops and the model rolls back), pitches with the left stick (the nose stops at MaxPitch in place, the
-model pitching with it) and lets go (the nose levels and the model too), pitches and turns at once (the body stays
-level) and lets go again (the nose and the model level), accelerates on a full trigger to the top speed and lights
+Runs in /FlightControl/Maps/L_FlightTest. The map has no floor, so the altitude trace has no ground to find
+(AltitudeM stays 0) and the run must never touch one of its five planet spheres. The ship spawns 30 m up, at rest,
+with no gravity; it hovers with no input, turns with the left stick while standing still (the body turns flat
+without moving and the model banks) and lets go (the turn stops and the model rolls back), pitches with the left
+stick (the nose stops at MaxPitch in place, the model pitching with it) and lets go (the nose levels and the model
+too), pitches and turns at once (the body stays level) and lets go again (the nose and the model level), accelerates
+on a full trigger to the top speed and lights
 the afterburner, turns while thrusting (the velocity follows the nose and the body stays flat), lets the trigger go
 mid-turn with the stick still held (the turn goes on while the ship slows), stops (level and at rest, the model
 level), has its throttle input blocked (the ship stays put), takes a velocity impulse (it moves), thrusts again
@@ -64,7 +66,7 @@ def _on_reset():
 
 def _on_contact(contact):
     EVENTS["contact"] = EVENTS.get("contact", 0) + 1
-    # Where the hit happened, so a failed stays_airborne check can be read without rerunning the smoke.
+    # Where the hit happened, so a failed flies_clear_without_contacts check can be read without rerunning the smoke.
     world = flight_pie.game_world()
     pawn = unreal.GameplayStatics.get_player_pawn(world, 0) if world else None
     forward = flight_pie.nose(pawn) if pawn else None
@@ -179,12 +181,8 @@ def evaluate(state):
                                  and s["reset"]["speed"] < 0.5 and s["reset"]["throttle"] < 0.01
                                  and t["reset"]["max_speed"] < 0.5
                                  and EVENTS.get("reset", 0) == 1,
-        "stays_airborne_without_contacts": EVENTS.get("contact", 0) == 0
-                                           and all(s[p]["alt"] > 5.0 for p in (
-                                               "hover", "turn_in_place", "pitch_in_place", "level", "diagonal",
-                                               "level_again", "full_thrust", "afterburner", "thrust_turn",
-                                               "turn_slowing", "stop", "blocked_throttle", "impulse",
-                                               "unblocked_thrust")),
+        # The map has no floor, so there is no altitude to keep clear of; the ship must simply touch nothing.
+        "flies_clear_without_contacts": EVENTS.get("contact", 0) == 0,
     }
 
 

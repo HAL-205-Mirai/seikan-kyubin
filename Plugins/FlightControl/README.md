@@ -97,9 +97,9 @@ The body is the simulated, collidable root and is hidden in game. `VisualRoot` i
 model, which tilts with the stick while the body, collision and camera do not.
 
 The Body's **scale** reaches `VisualRoot` and everything attached to it — the visible model, engine trails, muzzles.
-The sample ship stretches its root to `(4, 2.5, 1)`, so a model copied from it the same way comes out stretched
-4 × 2.5 × 1. Keep the Body unscaled (size the collision mesh asset instead), or give `VisualRoot` a compensating
-relative scale.
+The sample ship keeps its Body unscaled at `(1, 1, 1)` and sizes the hull in the mesh asset itself, so a model copied
+from it comes out at its mesh size. Keep the Body unscaled (size the collision mesh asset instead), or give
+`VisualRoot` a compensating relative scale.
 
 ### Showing the ship: two styles
 
@@ -119,8 +119,8 @@ looks along the control frame's nose (the mesh's nose), and `GetFlightForward` r
 
 In the tuning asset's **Body** group: the distance, in metres, from the actor origin to the hull's bottom. Altitude
 and the landing detector measure from the hull bottom. For a mesh centred on its origin, set it to the hull's
-half-height — the 1 m sample cube uses `0.5`. The related contact values (`ContactAltitude`, `LandedMaxSpeed`,
-`LandedMaxAngularSpeed`, `LandedHoldTime`, `MinImpactSpeed`) are in the same group.
+half-height — the sample hull is 1 m tall and uses `0.5`. The related contact values (`ContactAltitude`,
+`LandedMaxSpeed`, `LandedMaxAngularSpeed`, `LandedHoldTime`, `MinImpactSpeed`) are in the same group.
 
 ## Tuning
 
@@ -244,8 +244,9 @@ The local MCP plugin used during development (`Plugins/UnrealMcp/`) is not in th
 
 ### Writing an editor script
 
-`run_editor_script` starts a fresh editor with `-ExecutePythonScript`, which quits as soon as the script's top level
-returns. A script that defers work (opening a level, PIE, asset creation) must therefore call
+`run_editor_script` starts a fresh editor with `-ExecutePythonScript -unattended`, so no dialog or crash-report
+prompt can wait for a click, and that editor quits as soon as the script's top level returns. A script that defers
+work (opening a level, PIE, asset creation) must therefore call
 
 ```python
 unreal.EditorPythonScripting.set_keep_python_script_alive(True)
@@ -265,11 +266,25 @@ bash Plugins/FlightControl/Scripts/run_editor_script.sh \
 
 It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship through seventeen timed phases (hover,
 turn in place, pitch in place, full thrust, afterburner, thrust turn, slowing turn, stop, blocked throttle,
-impulse, unblocked thrust, reset) and checks the measured telemetry and events. The result is
-`Saved/FlightTests/pie_flight_smoke.json`; all sixteen checks must be true. Before PIE it moves
-`Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it back afterwards, so a run never touches the
-player's saved keys.
+impulse, unblocked thrust, reset) and checks the measured telemetry and events. The map has no floor, so the
+altitude trace has nothing to find and the last check only asks that the ship touch nothing — one of the five
+planet spheres included. The result is `Saved/FlightTests/pie_flight_smoke.json`; all sixteen checks must be true.
+Before PIE it moves `Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it back afterwards, so a run
+never touches the player's saved keys.
 
-The sample assets (input, tuning, ship, game mode and test map) can be regenerated with
-`setup_flight_assets.py` under `Scripts/Editor/Setup/`; the runner writes its result to
-`Saved/FlightSetup/setup_result.json` when no `FLIGHT_RESULT` is set.
+### Sample content
+
+The setup script builds the sample from engine content only:
+
+- `SM_FlightSampleHull` — an elongated octahedron: 375 cm long, 250 cm wide, 100 cm high, flat shaded, with the
+  longer nose half on +X; one material slot (`BasicShapeMaterial`) and one convex collision element. The design
+  vertices are shifted so the volume centroid sits on the pivot, and `BP_FlightSampleShip` uses it unscaled.
+- `L_FlightTest` — the engine's Basic template (`/Engine/Maps/Templates/Template_Default`), so it has the template's
+  sky and lighting (directional light, sky light, sky atmosphere, volumetric cloud, height fog and sky sphere)
+  unchanged. The template's floor is deleted, its PlayerStart is moved 30 m up facing +X, and five white planet
+  spheres (`/Engine/BasicShapes/Sphere`, `BasicShapeMaterial`) sit at 150 m to 900 m radii as references.
+
+The sample assets (input, tuning, hull and ship, game mode and test map) can be regenerated with
+`setup_flight_assets.py` under `Scripts/Editor/Setup/`; it deletes and recreates the map from the template, so a
+rerun gives the same level. The runner writes its result to `Saved/FlightSetup/setup_result.json` when no
+`FLIGHT_RESULT` is set.
