@@ -244,9 +244,11 @@ The local MCP plugin used during development (`Plugins/UnrealMcp/`) is not in th
 
 ### Writing an editor script
 
-`run_editor_script` starts a fresh editor with `-ExecutePythonScript -unattended`, so no dialog or crash-report
-prompt can wait for a click, and that editor quits as soon as the script's top level returns. A script that defers
-work (opening a level, PIE, asset creation) must therefore call
+`run_editor_script` starts a fresh editor with `-ExecutePythonScript -unattended -UseFixedTimeStep -FPS=120`, so no
+dialog or crash-report prompt can wait for a click and the frame step is a fixed 1/120 s — the async physics step —
+so physics and game time advance in lockstep and a slow machine only stretches wall time. That editor quits as soon
+as the script's top level returns. A script that defers work (opening a level, PIE, asset creation) must therefore
+call
 
 ```python
 unreal.EditorPythonScripting.set_keep_python_script_alive(True)
@@ -267,8 +269,10 @@ bash Plugins/FlightControl/Scripts/run_editor_script.sh \
 It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship through seventeen timed phases (hover,
 turn in place, pitch in place, full thrust, afterburner, thrust turn, slowing turn, stop, blocked throttle,
 impulse, unblocked thrust, reset) and checks the measured telemetry and events. The map has no floor, so the
-altitude trace has nothing to find and the last check only asks that the ship touch nothing — one of the five
-planet spheres included. The result is `Saved/FlightTests/pie_flight_smoke.json`; all sixteen checks must be true.
+altitude trace has nothing to find and one check only asks that the ship touch nothing — one of the five planet
+spheres included. The world delta is recorded on every tick, and a frame longer than 1/30 s fails the
+`frame_time_kept_physics_in_step` guard so a lagging run reports that one check instead of many misleading
+telemetry failures. The result is `Saved/FlightTests/pie_flight_smoke.json`; all seventeen checks must be true.
 Before PIE it moves `Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it back afterwards, so a run
 never touches the player's saved keys.
 
