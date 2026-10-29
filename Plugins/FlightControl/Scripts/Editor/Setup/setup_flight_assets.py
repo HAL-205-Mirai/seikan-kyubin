@@ -412,9 +412,8 @@ def _hull_readback():
         # Each face keeps its own three vertices, so the eight flat-shaded faces come out as 24 render vertices.
         "vertices": mesh.get_num_vertices(0),
         "triangles": mesh.get_num_triangles(0),
-        # Verified on the faces the mesh was built from (the build's normals follow their winding): every normal
-        # points away from the pivot. The design winding is not trusted; _oriented() flips any inward face.
-        "outward_faces": sum(1 for face in (_oriented(face) for face in HULL_FACES) if _outward(face)),
+        # Informational: the faces the builder reversed (the design winding is not trusted). The built asset's
+        # outward normals are checked in FlightAssets.spec.cpp; a Python description read-back is ruled out.
         "flipped_faces": sum(1 for face in HULL_FACES if not _outward(face)),
         "min": _scale(bounds.min),
         "max": _scale(bounds.max),
@@ -455,7 +454,7 @@ def _map_readback(world):
             "location": _scale(actor.get_actor_location()),
             "scale": _scale(actor.get_actor_scale3d()),
             "mesh": _path(component.get_editor_property("static_mesh")) if component else None,
-            "mobility": component.get_editor_property("mobility") if component else None,
+            "mobility": component.get_editor_property("mobility").name if component else None,
             "material": _path(component.get_material(0)) if component else None,
         })
     readback = {
@@ -480,7 +479,7 @@ def _map_readback(world):
             and _near(planet["location"], [value * 100.0 for value in centre])
             and _near(planet["scale"], [2.0 * radius] * 3, 1e-4)
             and planet["mesh"] == SPHERE
-            and planet["mobility"] == unreal.ComponentMobility.STATIC
+            and planet["mobility"] == "STATIC"
             and planet["material"] == BASIC_MATERIAL
             for planet, (_, centre, radius) in zip(planets, PLANETS)),
     }
@@ -524,7 +523,6 @@ def _setup():
         "hull_vertices": ship_hull["vertices"] == 24,
         "hull_faces": ship_hull["triangles"] == 8,
         "hull_bounds": _near(ship_hull["min"], HULL_MIN) and _near(ship_hull["max"], HULL_MAX),
-        "hull_normals_outward": ship_hull["outward_faces"] == 8,
         "hull_convex_element": ship_hull["convex_elems"] == 1 and ship_hull["other_simple_elems"] == 0,
         "hull_material": ship_hull["material"] == BASIC_MATERIAL and ship_hull["material_slots"] == 1,
         "hull_one_lod": ship_hull["lods"] == 1,

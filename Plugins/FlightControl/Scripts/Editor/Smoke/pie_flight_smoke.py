@@ -10,8 +10,9 @@ accelerates on a full trigger to the top speed and lights the afterburner, turns
 follows the nose and the body stays flat), lets the trigger go mid-turn with the stick still held (the turn goes on
 while the ship slows), stops (level and at rest, the model level), has its throttle input blocked (the ship stays
 put), takes a velocity impulse (it moves), thrusts again once the block is lifted, and resets to the spawn point
-from that speed (back at rest). The world's frame time is recorded every tick; a run whose frames exceed 1/30 s
-fails the frame_time_kept_physics_in_step check instead of the phase checks.
+from that speed (back at rest). The world's frame time is recorded every tick; the runner's fixed step makes it
+1/120 s, so the frame_time_kept_physics_in_step check can only fail when that step is missing (an interactive
+editor or dropped flags), alongside the phase checks rather than instead of them.
 """
 import importlib
 import math

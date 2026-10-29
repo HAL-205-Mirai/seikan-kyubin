@@ -245,10 +245,11 @@ The local MCP plugin used during development (`Plugins/UnrealMcp/`) is not in th
 ### Writing an editor script
 
 `run_editor_script` starts a fresh editor with `-ExecutePythonScript -unattended -UseFixedTimeStep -FPS=120`, so no
-dialog or crash-report prompt can wait for a click and the frame step is a fixed 1/120 s — the async physics step —
-so physics and game time advance in lockstep and a slow machine only stretches wall time. That editor quits as soon
-as the script's top level returns. A script that defers work (opening a level, PIE, asset creation) must therefore
-call
+dialog or crash-report prompt can wait for a click and the frame step is a fixed 1/120 s, close to the async
+physics step of 0.008333 s (just under 1/120 s), so game time keeps in step with the physics. A slow machine only
+stretches wall time; with no frame-rate cap a fast machine can run game time faster than real time, so nothing
+should be paced by the wall clock and a run watched on screen looks sped up. That editor quits as soon as the
+script's top level returns. A script that defers work (opening a level, PIE, asset creation) must therefore call
 
 ```python
 unreal.EditorPythonScripting.set_keep_python_script_alive(True)
@@ -270,9 +271,10 @@ It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship throug
 turn in place, pitch in place, full thrust, afterburner, thrust turn, slowing turn, stop, blocked throttle,
 impulse, unblocked thrust, reset) and checks the measured telemetry and events. The map has no floor, so the
 altitude trace has nothing to find and one check only asks that the ship touch nothing — one of the five planet
-spheres included. The world delta is recorded on every tick, and a frame longer than 1/30 s fails the
-`frame_time_kept_physics_in_step` guard so a lagging run reports that one check instead of many misleading
-telemetry failures. The result is `Saved/FlightTests/pie_flight_smoke.json`; all seventeen checks must be true.
+spheres included. The world delta is recorded on every tick; under the runner's fixed step it is always 1/120 s, so
+the `frame_time_kept_physics_in_step` guard can only fail when that fixed step is missing (a smoke started from an
+interactive editor, or the flags dropped), and the phase checks fail alongside it rather than instead of it. The
+result is `Saved/FlightTests/pie_flight_smoke.json`; all seventeen checks must be true.
 Before PIE it moves `Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it back afterwards, so a run
 never touches the player's saved keys.
 
