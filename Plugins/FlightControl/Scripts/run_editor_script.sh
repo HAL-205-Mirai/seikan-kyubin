@@ -55,7 +55,7 @@ rm -f "$OUT"
 FLIGHT_QUIT_WHEN_DONE=1 FLIGHT_RESULT="$(cygpath -w "$OUT")" \
   timeout "$TIMEOUT" "$UE_EDITOR" "$(cygpath -w "$PROJECT")" \
   -ExecutePythonScript="$(cygpath -w "$SCRIPT_ABS")" \
-  -nosplash -windowed -ResX=1280 -ResY=720 -ABSLOG="$(cygpath -w "$LOG")" > /dev/null 2>&1
+  -unattended -nosplash -windowed -ResX=1280 -ResY=720 -ABSLOG="$(cygpath -w "$LOG")" > /dev/null 2>&1
 EDITOR_EXIT=$?
 echo "editor exit=$EDITOR_EXIT"
 if [ "$EDITOR_EXIT" -eq 124 ]; then

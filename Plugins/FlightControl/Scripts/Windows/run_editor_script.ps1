@@ -28,7 +28,7 @@ $env:FLIGHT_RESULT = $out
 $null = Invoke-EditorWithTimeout -Exe $editor -TimeoutSeconds $TimeoutSeconds -Arguments @(
     (Quote $ProjectFile),
     ('-ExecutePythonScript=' + (Quote $scriptPath)),
-    '-nosplash', '-windowed', '-ResX=1280', '-ResY=720',
+    '-unattended', '-nosplash', '-windowed', '-ResX=1280', '-ResY=720',
     ('-ABSLOG=' + (Quote $log)))
 
 try { $data = Get-Content -Raw -Encoding UTF8 $out | ConvertFrom-Json }
