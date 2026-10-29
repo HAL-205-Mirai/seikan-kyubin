@@ -5,12 +5,13 @@ Runs in /FlightControl/Maps/L_FlightTest. The map has no floor, so the altitude 
 with no gravity; it hovers with no input, turns with the left stick while standing still (the body turns flat
 without moving and the model banks) and lets go (the turn stops and the model rolls back), pitches with the left
 stick (the nose stops at MaxPitch in place, the model pitching with it) and lets go (the nose levels and the model
-too), pitches and turns at once (the body stays level) and lets go again (the nose and the model level), accelerates
-on a full trigger to the top speed and lights
-the afterburner, turns while thrusting (the velocity follows the nose and the body stays flat), lets the trigger go
-mid-turn with the stick still held (the turn goes on while the ship slows), stops (level and at rest, the model
-level), has its throttle input blocked (the ship stays put), takes a velocity impulse (it moves), thrusts again
-once the block is lifted, and resets to the spawn point from that speed (back at rest).
+too), pitches and turns at once (the body stays level) and lets go again (the nose and the model level),
+accelerates on a full trigger to the top speed and lights the afterburner, turns while thrusting (the velocity
+follows the nose and the body stays flat), lets the trigger go mid-turn with the stick still held (the turn goes on
+while the ship slows), stops (level and at rest, the model level), has its throttle input blocked (the ship stays
+put), takes a velocity impulse (it moves), thrusts again once the block is lifted, and resets to the spawn point
+from that speed (back at rest). The world's frame time is recorded every tick; a run whose frames exceed 1/30 s
+fails the frame_time_kept_physics_in_step check instead of the phase checks.
 """
 import importlib
 import math
@@ -35,6 +36,8 @@ RESET = {}
 EVENTS = {}
 # The ship's effective tuning, read when the full-thrust phase starts.
 TUNING = {}
+# The world frame time seen during the phases: {"min": ..., "max": ...} seconds.
+FRAME = {}
 # Values seen while a phase runs: phase -> {"max_abs_roll", "max_pitch", "max_speed", "turned", "start_com", "com",
 # "start_speed", "visual_roll", "visual_pitch", "heading"}.
 TRACK = {}
@@ -105,6 +108,11 @@ def on_phase_start(name):
 
 
 def on_tick(name, pawn):
+    world = flight_pie.game_world()
+    if world:
+        delta = unreal.GameplayStatics.get_world_delta_seconds(world)
+        FRAME["min"] = delta if "min" not in FRAME else min(FRAME["min"], delta)
+        FRAME["max"] = max(FRAME.get("max", 0.0), delta)
     t = pawn.get_telemetry()
     com = pawn.get_body().get_center_of_mass()
     track = TRACK.get(name)
@@ -130,6 +138,7 @@ def evaluate(state):
     s["track"] = TRACK  # reported with the samples
     s["tuning"] = TUNING
     s["events"] = EVENTS
+    s["frame_time"] = FRAME
     s["reset_measurements"] = RESET  # not "reset": that is the last phase's end sample
     t = TRACK
     top = TUNING.get("top_speed", math.nan)  # missing: the check fails
@@ -183,6 +192,9 @@ def evaluate(state):
                                  and EVENTS.get("reset", 0) == 1,
         # The map has no floor, so there is no altitude to keep clear of; the ship must simply touch nothing.
         "flies_clear_without_contacts": EVENTS.get("contact", 0) == 0,
+        # The editor runs on a fixed 1/120 s step, so the frame rate only stretches wall time; a longer frame
+        # means the physics and the phases are not in step and the measured flight cannot be trusted.
+        "frame_time_kept_physics_in_step": FRAME.get("max", 1.0) <= 1.0 / 30.0 + 1e-3,
     }
 
 
