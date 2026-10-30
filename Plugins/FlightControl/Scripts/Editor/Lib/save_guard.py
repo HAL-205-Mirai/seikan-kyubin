@@ -3,11 +3,12 @@
 backup() copies each existing slot aside, records its SHA-1 in a manifest and only then deletes the originals. The
 manifest is written to a temporary file and renamed into place, and restore() checks each backup against its
 recorded digest before putting it back, so a truncated manifest or a changed backup fails the run instead of losing
-the player's saves. restore() works through the manifest one slot at a time, rewriting it after each, so a restore
-that stops halfway (a locked file) resumes on the next call and never deletes a save it already put back. During an
-editor run the live files are only written by that run (the runner refuses to start while the project editor is
-open), so restore() does not compare the live contents; the runner restores right after the editor exits. A
-manifest left by a run that died is restored before a new backup starts.
+the player's saves. restore() works through the manifest one slot at a time, rewriting it after each slot while any
+remain and deleting it after the last, so a restore that stops halfway (a locked file) resumes on the next call and
+never deletes a save it already put back. During an editor run the live files are only written by that run (the
+runner refuses to start while the project editor is open), so restore() does not compare the live contents; the
+runner restores right after the editor exits. A manifest left by a run that died is restored before a new backup
+starts.
 
 The command line puts a pending backup back after an editor has exited:
     python save_guard.py restore <save_dir> <backup_dir>
@@ -45,7 +46,10 @@ def _read(path):
         elif len(parts) == 3 and parts[0] and parts[1] == "kept" and _HEX.fullmatch(parts[2]):
             entries.append((parts[0], parts[2]))
         else:
-            raise ValueError(f"{path}: bad line {number}: {line!r}")
+            raise ValueError(
+                f"{path}: bad line {number}: {line!r}. If an older run left this manifest, put any file in "
+                f"Saved/FlightTests/save_backup back into Saved/SaveGames by hand, then delete {path}."
+            )
     return entries
 
 
@@ -90,7 +94,10 @@ def restore(save_dir, backup_dir):
         elif os.path.exists(live):
             os.remove(live)
         entries.pop(0)
-        _write(manifest, entries)
+        # Rewrite only while entries remain: after the last slot the manifest is deleted below, and an empty write
+        # that failed to be removed would strand a 0-byte manifest that every later read rejects.
+        if entries:
+            _write(manifest, entries)
     os.remove(manifest)
 
 
@@ -103,8 +110,14 @@ def backup(save_dir, backup_dir, slots):
         live = os.path.join(save_dir, slot)
         if os.path.exists(live):
             saved = os.path.join(backup_dir, slot)
+            # Compare the original and the copy before the original is deleted: a damaged copy must not become the
+            # player's only save. Nothing is deleted and no manifest is written when they differ; the copy stays.
+            digest = _sha1(live)
             shutil.copy2(live, saved)
-            entries.append((slot, _sha1(saved)))
+            copied = _sha1(saved)
+            if copied != digest:
+                raise ValueError(f"{saved}: digest {copied} does not match the original's {digest}")
+            entries.append((slot, digest))
         else:
             entries.append((slot, None))
     _write(_manifest(backup_dir), entries)  # before the originals go, so a crash can be undone

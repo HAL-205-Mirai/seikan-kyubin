@@ -26,7 +26,7 @@ if (Test-ProjectEditorOpen) {
     exit 3
 }
 
-$scriptPath = (Resolve-Path $Script).Path
+$scriptPath = (Resolve-Path -LiteralPath $Script).Path
 $out = Join-Path $ProjectRoot "Saved\$Result"
 $log = Join-Path $ProjectRoot ('Saved\SmokeLogs\' + [IO.Path]::GetFileNameWithoutExtension($Script) + '.log')
 New-Item -ItemType Directory -Force (Split-Path $out), (Split-Path $log) | Out-Null
@@ -105,7 +105,10 @@ if ($timedOut) {
     Write-Output 'TIMEOUT: the editor did not exit in time'
     exit 1
 }
-if ($saveFailure) { exit 1 }
+if ($saveFailure) {
+    Write-Output "NOT OK (the runner had to restore the player's saves)"
+    exit 1
+}
 if ($noResult) { exit 2 }
 if ($resultOk) { exit 0 }
 exit 1

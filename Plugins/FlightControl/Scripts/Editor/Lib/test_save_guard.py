@@ -2,6 +2,7 @@
 import hashlib
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -172,6 +173,103 @@ class SaveGuardTest(unittest.TestCase):
         self.assertIsNone(before[SLOTS[1]])
         self.write(SLOTS[0], b"b")
         self.assertNotEqual(before, save_guard.digests(self.saves, SLOTS))
+
+    def test_a_failed_manifest_removal_does_not_strand_an_empty_manifest(self):
+        self.write(SLOTS[0], b"player bindings")
+        save_guard.backup(self.saves, self.backup, SLOTS)
+        manifest = os.path.join(self.backup, "manifest.txt")
+        real_remove = os.remove
+
+        def remove_fails_on_the_manifest(path):
+            if path == manifest:
+                raise PermissionError("the indexer holds the just-renamed file")
+            real_remove(path)
+
+        save_guard.os.remove = remove_fails_on_the_manifest
+        try:
+            with self.assertRaises(PermissionError):
+                save_guard.restore(self.saves, self.backup)
+        finally:
+            save_guard.os.remove = real_remove
+        self.assertTrue(save_guard.pending(self.backup))
+        # The manifest still names the last slot instead of being left 0 bytes long; the next call recovers.
+        save_guard.restore(self.saves, self.backup)
+        self.assertEqual(self.read(SLOTS[0]), b"player bindings")
+        self.assertFalse(save_guard.pending(self.backup))
+
+    def test_a_backup_copy_that_differs_from_the_original_is_refused(self):
+        self.write(SLOTS[0], b"player bindings")
+        real_copy = shutil.copy2
+
+        def copy_with_damage(src, dst, *args, **kwargs):
+            real_copy(src, dst, *args, **kwargs)
+            with open(dst, "wb") as f:
+                f.write(b"damaged")
+
+        save_guard.shutil.copy2 = copy_with_damage
+        try:
+            with self.assertRaises(ValueError):
+                save_guard.backup(self.saves, self.backup, SLOTS)
+        finally:
+            save_guard.shutil.copy2 = real_copy
+        self.assertEqual(self.read(SLOTS[0]), b"player bindings")  # the original was not deleted
+        self.assertFalse(save_guard.pending(self.backup))  # no manifest was written
+        self.assertEqual(self.read_backup(SLOTS[0]), b"damaged")  # the stray copy stays
+
+    def test_an_old_manifest_format_reports_how_to_recover(self):
+        self.write("A.sav", b"test bindings")  # what the interrupted run wrote
+        self.write_backup("A.sav", b"player bindings")
+        self.write_manifest(b"A.sav kept\n")  # the previous version wrote no digest
+        with self.assertRaises(ValueError) as raised:
+            save_guard.restore(self.saves, self.backup)
+        self.assertIn("Saved/FlightTests/save_backup", str(raised.exception))
+        self.assertIn("Saved/SaveGames", str(raised.exception))
+        self.assertIn("by hand", str(raised.exception))
+        self.assertEqual(self.read("A.sav"), b"test bindings")  # nothing was touched
+        self.assertEqual(self.read_backup("A.sav"), b"player bindings")
+
+
+class SaveGuardCliTest(unittest.TestCase):
+    """The command line the runner calls: restore <save_dir> <backup_dir>, exit 0 or 1."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.saves = os.path.join(self.root, "SaveGames")
+        self.backup = os.path.join(self.root, "backup")
+        os.makedirs(self.saves)
+
+    def tearDown(self):
+        shutil.rmtree(self.root)
+
+    @staticmethod
+    def run_cli(*args):
+        guard = os.path.join(os.path.dirname(os.path.abspath(__file__)), "save_guard.py")
+        return subprocess.run([sys.executable, "-I", guard, "restore", *args],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+
+    def test_nothing_to_restore_exits_zero(self):
+        result = self.run_cli(self.saves, self.backup)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "NOTHING TO RESTORE")
+
+    def test_restored_exits_zero(self):
+        with open(os.path.join(self.saves, "A.sav"), "wb") as f:
+            f.write(b"player bindings")
+        save_guard.backup(self.saves, self.backup, ("A.sav",))
+        result = self.run_cli(self.saves, self.backup)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "RESTORED")
+        with open(os.path.join(self.saves, "A.sav"), "rb") as f:
+            self.assertEqual(f.read(), b"player bindings")
+
+    def test_an_error_exits_one(self):
+        os.makedirs(self.backup)
+        with open(os.path.join(self.backup, "manifest.txt"), "w", encoding="utf-8") as f:
+            f.write("A.sav kept\n")  # the previous version's format
+        result = self.run_cli(self.saves, self.backup)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("bad line", result.stderr)
+        self.assertIn("by hand", result.stderr)
 
 
 if __name__ == "__main__":

@@ -83,8 +83,9 @@ function Invoke-EditorWithTimeout {
     if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
         Write-Host 'editor exit=124'
         Write-Host 'TIMEOUT'
-        # Kill only the process this runner started: never another editor of this project.
-        $process.Kill()
+        # Kill only the process this runner started: never another editor of this project. The editor may have exited
+        # between the wait timing out and the kill; that is not an error, and it must not skip the caller's restore.
+        try { $process.Kill() } catch [System.InvalidOperationException] { }
         $process.WaitForExit()
         return 124
     }
