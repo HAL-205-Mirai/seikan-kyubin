@@ -19,9 +19,12 @@ namespace FlightControlMath
 		FFlightCommand Out;
 		Out.Pitch = FlightCoreMath::ShapeAxis(Raw.Pitch, P.StickDeadzone, P.StickExponent) * (C.bInvertPitch ? -1.f : 1.f);
 		Out.Turn = FlightCoreMath::ShapeAxis(Raw.Turn, P.StickDeadzone, P.StickExponent);
-		// The pad's A button gives full thrust; the RT+A chord in the mapping context lights the afterburner.
-		Out.Thrust = Raw.bThrustButton ? 1.f : FlightCoreMath::ShapeTrigger(FMath::Max(Raw.Throttle, 0.f), P.TriggerDeadzone);
-		Out.bAfterburner = Raw.bAfterburner && Out.Thrust > 0.f;
+		// The pad's A button gives full thrust. The afterburner still needs the trigger (or Shift) itself, so A alone
+		// flies at full thrust without it. This is decided here rather than with an input chord: UE's chord blocker
+		// would silence the button whenever the trigger is touched.
+		const float Trigger = FlightCoreMath::ShapeTrigger(FMath::Max(Raw.Throttle, 0.f), P.TriggerDeadzone);
+		Out.Thrust = Raw.bThrustButton ? 1.f : Trigger;
+		Out.bAfterburner = Raw.bAfterburner && Trigger > 0.f;
 		// Whether the trigger is pulled makes no difference: a centred pitch levels off whenever it is released.
 		Out.bAutoLevel = Raw.bAutoLevel || FMath::IsNearlyZero(Out.Pitch);
 		return Out;

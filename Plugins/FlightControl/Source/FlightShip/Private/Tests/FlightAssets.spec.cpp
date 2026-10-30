@@ -150,7 +150,7 @@ void FFlightAssetsSpec::Define()
 		TestTrue(*FString::Printf(TEXT("right stick up -> %s"), *StickUp.ToString()), StickUp.Equals(FVector2D(0.3, 1.0), 1e-6));
 	});
 
-	It("thrusts on A and lights the afterburner on A only with the trigger", [this]()
+	It("maps A to the thrust button and the afterburner with no triggers and no chord", [this]()
 	{
 		if (!RequireAssets())
 		{
@@ -158,25 +158,24 @@ void FFlightAssetsSpec::Define()
 		}
 		if (TestNotNull(TEXT("thrust button action"), Actions.ThrustButton.Get()))
 		{
-			TestNotNull(TEXT("A mapped to the thrust button"), Find(Actions.ThrustButton, EKeys::Gamepad_FaceButton_Bottom));
-		}
-		const FEnhancedActionKeyMapping* Afterburner = Find(Actions.Afterburner, EKeys::Gamepad_FaceButton_Bottom);
-		if (!TestNotNull(TEXT("A mapped to the afterburner"), Afterburner))
-		{
-			return;
-		}
-		const UInputTriggerChordAction* Chord = nullptr;
-		for (const TObjectPtr<UInputTrigger>& Trigger : Afterburner->Triggers)
-		{
-			Chord = Cast<UInputTriggerChordAction>(Trigger.Get());
-			if (Chord)
+			const FEnhancedActionKeyMapping* Button = Find(Actions.ThrustButton, EKeys::Gamepad_FaceButton_Bottom);
+			if (TestNotNull(TEXT("A mapped to the thrust button"), Button))
 			{
-				break;
+				TestEqual(TEXT("the thrust button has no triggers"), Button->Triggers.Num(), 0);
 			}
 		}
-		if (TestNotNull(TEXT("the afterburner's A is a chord trigger"), Chord))
+		const FEnhancedActionKeyMapping* Afterburner = Find(Actions.Afterburner, EKeys::Gamepad_FaceButton_Bottom);
+		if (TestNotNull(TEXT("A mapped to the afterburner"), Afterburner))
 		{
-			TestTrue(TEXT("the chord is the throttle"), Chord->ChordAction.Get() == Actions.Throttle.Get());
+			TestEqual(TEXT("the afterburner's A has no triggers"), Afterburner->Triggers.Num(), 0);
+		}
+		for (const FEnhancedActionKeyMapping& Mapping : Context->GetMappings())
+		{
+			for (const TObjectPtr<UInputTrigger>& Trigger : Mapping.Triggers)
+			{
+				TestNull(*FString::Printf(TEXT("%s carries no chord trigger"), *Mapping.Key.ToString()),
+					Cast<UInputTriggerChordAction>(Trigger.Get()));
+			}
 		}
 	});
 

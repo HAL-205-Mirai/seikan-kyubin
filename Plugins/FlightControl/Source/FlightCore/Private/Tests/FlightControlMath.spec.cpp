@@ -199,20 +199,22 @@ void FFlightControlMathSpec::Define()
 			Raw.Throttle = 1.f;
 			TestTrue(TEXT("A with RT"), FlightControlMath::ShapeInput(Raw, P, C).bAfterburner);
 		});
-		It("thrusts fully on the thrust button and lights the afterburner only with it", [this]()
+		It("thrusts fully on the thrust button and lights the afterburner only with the trigger", [this]()
 		{
 			FFlightRawInput Raw;
 			Raw.bThrustButton = true;
-			const FFlightCommand Button = FlightControlMath::ShapeInput(Raw, P, C);
-			TestEqual(TEXT("button thrust"), Button.Thrust, 1.f);
-			TestFalse(TEXT("A alone"), Button.bAfterburner);
-			Raw.bAfterburner = true; // the chord: A with the trigger pulled
-			const FFlightCommand Chord = FlightControlMath::ShapeInput(Raw, P, C);
-			TestEqual(TEXT("chord thrust"), Chord.Thrust, 1.f);
-			TestTrue(TEXT("A with RT"), Chord.bAfterburner);
-			Raw.bAfterburner = false;
+			Raw.bAfterburner = true;
+			const FFlightCommand Alone = FlightControlMath::ShapeInput(Raw, P, C);
+			TestEqual(TEXT("A alone: full thrust"), Alone.Thrust, 1.f);
+			TestFalse(TEXT("A alone: no afterburner"), Alone.bAfterburner);
 			Raw.Throttle = 0.3f;
-			TestEqual(TEXT("button over a light trigger"), FlightControlMath::ShapeInput(Raw, P, C).Thrust, 1.f);
+			const FFlightCommand Pulled = FlightControlMath::ShapeInput(Raw, P, C);
+			TestEqual(TEXT("A with RT: full thrust"), Pulled.Thrust, 1.f);
+			TestTrue(TEXT("A with RT: afterburner"), Pulled.bAfterburner);
+			Raw.Throttle = 0.03f; // inside TriggerDeadzone (0.05)
+			const FFlightCommand Inside = FlightControlMath::ShapeInput(Raw, P, C);
+			TestEqual(TEXT("A with the trigger inside its deadzone: full thrust"), Inside.Thrust, 1.f);
+			TestFalse(TEXT("A with the trigger inside its deadzone: no afterburner"), Inside.bAfterburner);
 		});
 		It("steers with the trigger released and never rolls", [this]()
 		{
