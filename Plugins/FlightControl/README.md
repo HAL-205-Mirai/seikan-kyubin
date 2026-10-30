@@ -91,7 +91,7 @@ Make a Blueprint subclass of `AFlightShipPawn` and set:
 
 - **BodyMesh** — the body's static mesh; it carries the collision, the mass and the camera.
 - **Tuning** — a `UFlightControlTuning` data asset (see *Tuning*); with none set the code defaults are flown.
-- **InputActions** — the eight input actions and the `IMC_Flight` context (see *Input*).
+- **InputActions** — the nine input actions and the `IMC_Flight` context (see *Input*).
 
 The body is the simulated, collidable root and is hidden in game. `VisualRoot` is its child and carries the visible
 model, which tilts with the stick while the body, collision and camera do not.
@@ -152,16 +152,15 @@ Input user settings):
 
 | Action | Gamepad | Keyboard / mouse | Rebindable name |
 | --- | --- | --- | --- |
-| Turn | Left stick X | A / D | `Jet4_TurnLeft_KBM`, `Jet4_TurnRight_KBM` |
-| Pitch | Left stick Y (stick forward = nose down) | W / S (W = nose down) | `Jet4_PitchDown_KBM`, `Jet4_PitchUp_KBM` |
-| Throttle | Right trigger | Left Shift | `Jet4_Thrust_Pad`, `Jet4_Thrust_KBM` |
-| Afterburner | A | Space | `Jet4_Afterburner_Pad`, `Jet4_Afterburner_KBM` |
-| Auto level | Y | R | `Jet4_AutoLevel_Pad`, `Jet4_AutoLevel_KBM` |
-| Free look | Right stick | Right mouse held + mouse | `Jet4_FreeLook_KBM` |
+| Turn | Left stick X | A / D | `Flight_TurnLeft_KBM`, `Flight_TurnRight_KBM` |
+| Pitch | Left stick Y (stick forward = nose down) | W / S (W = nose down) | `Flight_PitchDown_KBM`, `Flight_PitchUp_KBM` |
+| Throttle | Right trigger, or A held (full thrust) | Left Shift | `Flight_Thrust_Pad`, `Flight_ThrustButton_Pad`, `Flight_Thrust_KBM` |
+| Afterburner | A with the right trigger pulled | Space (with Left Shift) | `Flight_Afterburner_Pad`, `Flight_Afterburner_KBM` |
+| Auto level | Y | R | `Flight_AutoLevel_Pad`, `Flight_AutoLevel_KBM` |
+| Free look | Right stick | Right mouse held + mouse | `Flight_FreeLook_KBM` |
 | Look | Right stick | Mouse | fixed axes |
 
-The stick axes and the look axes are fixed; the `Jet4_*` names are kept from the source so existing rebinds and
-settings keep working.
+The stick axes and the look axes are fixed; the layout follows the web prototype.
 
 `InputMappingPriority` on the pawn (default `0`) is the priority its context is added at. A game's own mapping
 contexts go above it (higher priority) so they can take keys from the flight when needed.

@@ -10,6 +10,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "InputTriggers.h"
 #include "MeshDescription.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "UObject/UnrealType.h"
@@ -94,20 +95,20 @@ void FFlightAssetsSpec::Define()
 		Actions = FFlightInputActions();
 	});
 
-	It("maps the flight actions, under the Jet4_ names, with no respawn, roll or shoulder keys", [this]()
+	It("maps the flight actions, under the Flight_ names, with no respawn, roll or shoulder keys", [this]()
 	{
 		if (!RequireAssets())
 		{
 			return;
 		}
 		const TArray<FEnhancedActionKeyMapping>& Mappings = Context->GetMappings();
-		TestEqual(TEXT("mapping count"), Mappings.Num(), 15);
+		TestEqual(TEXT("mapping count"), Mappings.Num(), 16);
 
 		const TArray<FString> Names = {
-			TEXT("Jet4_Thrust_Pad"), TEXT("Jet4_Afterburner_Pad"), TEXT("Jet4_AutoLevel_Pad"),
-			TEXT("Jet4_PitchUp_KBM"), TEXT("Jet4_PitchDown_KBM"), TEXT("Jet4_TurnRight_KBM"),
-			TEXT("Jet4_TurnLeft_KBM"), TEXT("Jet4_Thrust_KBM"), TEXT("Jet4_Afterburner_KBM"),
-			TEXT("Jet4_AutoLevel_KBM"), TEXT("Jet4_FreeLook_KBM"),
+			TEXT("Flight_Thrust_Pad"), TEXT("Flight_ThrustButton_Pad"), TEXT("Flight_Afterburner_Pad"),
+			TEXT("Flight_AutoLevel_Pad"), TEXT("Flight_PitchUp_KBM"), TEXT("Flight_PitchDown_KBM"),
+			TEXT("Flight_TurnRight_KBM"), TEXT("Flight_TurnLeft_KBM"), TEXT("Flight_Thrust_KBM"),
+			TEXT("Flight_Afterburner_KBM"), TEXT("Flight_AutoLevel_KBM"), TEXT("Flight_FreeLook_KBM"),
 		};
 		TSet<FString> Named;
 		const TSet<FKey> Forbidden = {
@@ -147,6 +148,36 @@ void FFlightAssetsSpec::Define()
 		// The engine reports the right stick's Y as + down (the left stick's as + up).
 		const FVector2D StickUp = Press(Actions.LookStick, EKeys::Gamepad_Right2D, FInputActionValue(FVector2D(0.3, -1.0))).Get<FVector2D>();
 		TestTrue(*FString::Printf(TEXT("right stick up -> %s"), *StickUp.ToString()), StickUp.Equals(FVector2D(0.3, 1.0), 1e-6));
+	});
+
+	It("thrusts on A and lights the afterburner on A only with the trigger", [this]()
+	{
+		if (!RequireAssets())
+		{
+			return;
+		}
+		if (TestNotNull(TEXT("thrust button action"), Actions.ThrustButton.Get()))
+		{
+			TestNotNull(TEXT("A mapped to the thrust button"), Find(Actions.ThrustButton, EKeys::Gamepad_FaceButton_Bottom));
+		}
+		const FEnhancedActionKeyMapping* Afterburner = Find(Actions.Afterburner, EKeys::Gamepad_FaceButton_Bottom);
+		if (!TestNotNull(TEXT("A mapped to the afterburner"), Afterburner))
+		{
+			return;
+		}
+		const UInputTriggerChordAction* Chord = nullptr;
+		for (const TObjectPtr<UInputTrigger>& Trigger : Afterburner->Triggers)
+		{
+			Chord = Cast<UInputTriggerChordAction>(Trigger.Get());
+			if (Chord)
+			{
+				break;
+			}
+		}
+		if (TestNotNull(TEXT("the afterburner's A is a chord trigger"), Chord))
+		{
+			TestTrue(TEXT("the chord is the throttle"), Chord->ChordAction.Get() == Actions.Throttle.Get());
+		}
 	});
 
 	It("shows the sample ship's hull through the visual mesh, materials and shadow included", [this]()

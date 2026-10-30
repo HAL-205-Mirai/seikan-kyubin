@@ -21,6 +21,10 @@ struct FLIGHTCORE_API FFlightRawInput
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
 	float Throttle = 0.f;
 
+	/** Gamepad A held: full thrust. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	bool bThrustButton = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
 	bool bAfterburner = false;
 
@@ -46,7 +50,7 @@ struct FFlightCommand
 	/** Each in [-1, 1]: + = nose up (invert already applied), turn right. */
 	float Pitch = 0.f;
 	float Turn = 0.f;
-	/** Trigger pull after the trigger deadzone, [0, 1]. */
+	/** Trigger pull after the trigger deadzone, full on the thrust button: [0, 1]. */
 	float Thrust = 0.f;
 	/** Held with the trigger pulled; held alone it does nothing. */
 	bool bAfterburner = false;

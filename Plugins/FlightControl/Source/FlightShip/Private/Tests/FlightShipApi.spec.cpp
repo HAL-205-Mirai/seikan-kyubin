@@ -85,12 +85,28 @@ void FFlightShipApiSpec::Define()
 		Ship->BlockInput(TEXT("Aim"), static_cast<int32>(EFlightInputMask::Throttle | EFlightInputMask::Afterburner));
 		FFlightRawInput Raw;
 		Raw.Throttle = 1.f;
+		Raw.bThrustButton = true;
 		Raw.bAfterburner = true;
 		Raw.Turn = 1.f;
 		Input(Raw, 0.5f);
 		TestEqual(TEXT("no thrust"), Ship->GetTelemetry().Throttle, 0.f);
 		TestFalse(TEXT("no afterburner"), Ship->GetTelemetry().bAfterburner);
 		TestTrue(TEXT("turn still tilts the model"), Ship->GetTelemetry().VisualRollDeg > 10.f);
+	});
+
+	It("keeps the thrust button's thrust when only the afterburner is blocked", [this]()
+	{
+		if (!Ship || !Listener)
+		{
+			return;
+		}
+		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::Afterburner));
+		FFlightRawInput Raw;
+		Raw.bThrustButton = true;
+		Raw.bAfterburner = true;
+		Input(Raw, 0.5f);
+		TestEqual(TEXT("button thrust"), Ship->GetTelemetry().Throttle, 1.f);
+		TestFalse(TEXT("no afterburner"), Ship->GetTelemetry().bAfterburner);
 	});
 
 	It("keeps each reason's block until that reason lifts it", [this]()

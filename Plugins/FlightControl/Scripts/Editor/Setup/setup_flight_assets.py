@@ -1,7 +1,8 @@
 """Creates the flight's input, tuning, sample ship and test-map assets under /FlightControl.
 
-Creates the ship's input actions and IMC_Flight (the Jet4 key layout: the left stick's X and A/D turn, Y and W/S
-pitch, RT and Shift thrust, under the Jet4_ rebindable names) in /FlightControl/Input; creates
+Creates the ship's input actions and IMC_Flight (the web prototype's layout: the left stick's X and A/D turn, Y and
+W/S pitch, RT or A thrust, A with the trigger pulled for the afterburner, under the Flight_ rebindable names) in
+/FlightControl/Input; creates
 DA_FlightControlTuning_Default with the code defaults and a 0.5 m ground clearance for the sample hull; creates
 SM_FlightSampleHull, an elongated octahedron (375 x 250 x 100 cm, flat shaded, nose +X, one convex collision
 element); creates BP_FlightSampleShip wired to the hull, the tuning and the input assets; creates
@@ -84,6 +85,7 @@ ACTIONS = {
     "pitch": ("IA_FlightPitch", VT.AXIS1D, True),
     "turn": ("IA_FlightTurn", VT.AXIS1D, True),
     "throttle": ("IA_FlightThrottle", VT.AXIS1D, True),
+    "thrust_button": ("IA_FlightThrustButton", VT.BOOLEAN, False),
     "afterburner": ("IA_FlightAfterburner", VT.BOOLEAN, False),
     "auto_level": ("IA_FlightAutoLevel", VT.BOOLEAN, False),
     "free_look": ("IA_FlightFreeLook", VT.BOOLEAN, False),
@@ -91,26 +93,29 @@ ACTIONS = {
     "look_stick": ("IA_FlightLookStick", VT.AXIS2D, False),
 }
 
-# (action field, key, negate (True: every axis, "Y": Y only), player-mappable name or None for a fixed axis).
-# The engine reports the right stick's Y as + down (the left stick's as + up), so "Y" makes pushing it up +Y.
+# (action field, key, negate (True: every axis, "Y": Y only), player-mappable name or None for a fixed axis,
+# chorded action field or None). The engine reports the right stick's Y as + down (the left stick's as + up), so
+# "Y" makes pushing it up +Y.
 FLIGHT_MAPPINGS = [
     # Gamepad
-    ("pitch", "Gamepad_LeftY", True, None),          # stick pushed forward = nose down
-    ("turn", "Gamepad_LeftX", False, None),
-    ("throttle", "Gamepad_RightTriggerAxis", False, "Jet4_Thrust_Pad"),
-    ("afterburner", "Gamepad_FaceButton_Bottom", False, "Jet4_Afterburner_Pad"),
-    ("auto_level", "Gamepad_FaceButton_Top", False, "Jet4_AutoLevel_Pad"),
-    ("look_stick", "Gamepad_Right2D", "Y", None),
+    ("pitch", "Gamepad_LeftY", True, None, None),          # stick pushed forward = nose down
+    ("turn", "Gamepad_LeftX", False, None, None),
+    ("throttle", "Gamepad_RightTriggerAxis", False, "Flight_Thrust_Pad", None),
+    # The prototype's A button: full thrust on its own, the afterburner with the trigger pulled.
+    ("thrust_button", "Gamepad_FaceButton_Bottom", False, "Flight_ThrustButton_Pad", None),
+    ("afterburner", "Gamepad_FaceButton_Bottom", False, "Flight_Afterburner_Pad", "throttle"),
+    ("auto_level", "Gamepad_FaceButton_Top", False, "Flight_AutoLevel_Pad", None),
+    ("look_stick", "Gamepad_Right2D", "Y", None, None),
     # Keyboard / mouse
-    ("pitch", "S", False, "Jet4_PitchUp_KBM"),
-    ("pitch", "W", True, "Jet4_PitchDown_KBM"),
-    ("turn", "D", False, "Jet4_TurnRight_KBM"),
-    ("turn", "A", True, "Jet4_TurnLeft_KBM"),
-    ("throttle", "LeftShift", False, "Jet4_Thrust_KBM"),
-    ("afterburner", "SpaceBar", False, "Jet4_Afterburner_KBM"),
-    ("auto_level", "R", False, "Jet4_AutoLevel_KBM"),
-    ("free_look", "RightMouseButton", False, "Jet4_FreeLook_KBM"),
-    ("look", "Mouse2D", False, None),
+    ("pitch", "S", False, "Flight_PitchUp_KBM", None),
+    ("pitch", "W", True, "Flight_PitchDown_KBM", None),
+    ("turn", "D", False, "Flight_TurnRight_KBM", None),
+    ("turn", "A", True, "Flight_TurnLeft_KBM", None),
+    ("throttle", "LeftShift", False, "Flight_Thrust_KBM", None),
+    ("afterburner", "SpaceBar", False, "Flight_Afterburner_KBM", None),
+    ("auto_level", "R", False, "Flight_AutoLevel_KBM", None),
+    ("free_look", "RightMouseButton", False, "Flight_FreeLook_KBM", None),
+    ("look", "Mouse2D", False, None, None),
 ]
 
 
@@ -139,7 +144,7 @@ def _key(name):
     return key
 
 
-def _mapping(context, action, key_name, negate, mapping_name=None):
+def _mapping(context, action, key_name, negate, mapping_name=None, chord_action=None):
     modifiers = []
     if negate == "Y":
         # A Scalar of (1, -1, 1): Negate's per-axis switches are EditInstanceOnly, which Python cannot set here.
@@ -152,6 +157,21 @@ def _mapping(context, action, key_name, negate, mapping_name=None):
     mapping.set_editor_property("action", action)
     mapping.set_editor_property("key", _key(key_name))
     mapping.set_editor_property("modifiers", modifiers)
+    if chord_action:
+        # The mapping fires only while the chorded action is held (A with the right trigger pulled).
+        # ChordAction is EditInstanceOnly, and UE's Python property access refuses it while the trigger sits
+        # inside an asset; set it transient first, then move the trigger under the context, which also makes it
+        # a subobject the mapping saves inline.
+        trigger = unreal.new_object(unreal.InputTriggerChordAction)
+        trigger.set_editor_property("chord_action", chord_action)
+        name = f"Chord_{chord_action.get_name()}"
+        suffix = 0
+        while unreal.find_object(context, name):
+            suffix += 1
+            name = f"Chord_{chord_action.get_name()}_{suffix}"
+        if not trigger.rename(name, context):
+            raise RuntimeError(f"could not move the chord trigger for {key_name} under {context.get_path_name()}")
+        mapping.set_editor_property("triggers", [trigger])
     if mapping_name:
         # Its own player-mappable name makes this one mapping rebindable through Enhanced Input user settings.
         settings = unreal.new_object(unreal.PlayerMappableKeySettings, outer=context)
@@ -179,8 +199,9 @@ def _make_context(actions):
     context = _load_or_create("IMC_Flight", unreal.InputMappingContext, unreal.InputMappingContext_Factory(),
                               INPUT_DIR)
     data = context.get_editor_property("default_key_mappings")
-    data.set_editor_property("mappings", [_mapping(context, actions[field], key, negate, name)
-                                          for field, key, negate, name in FLIGHT_MAPPINGS])
+    data.set_editor_property("mappings", [_mapping(context, actions[field], key, negate, name,
+                                                   actions[chord] if chord else None)
+                                          for field, key, negate, name, chord in FLIGHT_MAPPINGS])
     context.set_editor_property("default_key_mappings", data)
     return context
 
@@ -375,13 +396,30 @@ def _mapping_name(mapping):
     return str(settings.get_editor_property("name")) if settings else None
 
 
+def _chord_name(mapping):
+    for trigger in mapping.get_editor_property("triggers"):
+        if isinstance(trigger, unreal.InputTriggerChordAction):
+            chord = trigger.get_editor_property("chord_action")
+            return chord.get_name() if chord else None
+    return None
+
+
+def _mapping_row(mapping):
+    row = (f"{mapping.get_editor_property('action').get_name()} "
+           f"{mapping.get_editor_property('key').get_editor_property('key_name')}")
+    name = _mapping_name(mapping)
+    if name:
+        row += f" as {name}"
+    chord = _chord_name(mapping)
+    if chord:
+        row += f" chord {chord}"
+    return row
+
+
 def _mappings_readback(name):
     mappings = unreal.load_asset(f"{INPUT_DIR}/{name}").get_editor_property(
         "default_key_mappings").get_editor_property("mappings")
-    return [
-        f"{m.get_editor_property('action').get_name()} {m.get_editor_property('key').get_editor_property('key_name')}"
-        + (f" as {_mapping_name(m)}" if _mapping_name(m) else "")
-        for m in mappings]
+    return [_mapping_row(mapping) for mapping in mappings]
 
 
 def _ship_readback():
@@ -513,7 +551,9 @@ def _setup():
     map_readback["saved"] = map_saved
     checks = {
         "imc_mappings": len(imc) == len(FLIGHT_MAPPINGS),
-        "imc_named": sum(" as " in row for row in imc) == sum(1 for *_, name in FLIGHT_MAPPINGS if name),
+        "imc_named": sum(" as " in row for row in imc) == sum(1 for *_, name, _ in FLIGHT_MAPPINGS if name),
+        "imc_chord": any(row.startswith("IA_FlightAfterburner Gamepad_FaceButton_Bottom ")
+                         and row.endswith(" chord IA_FlightThrottle") for row in imc),
         "ship_body_mesh": ship["body_mesh"] == f"{HULL_PATH}.{HULL_NAME}",
         "ship_root_scale": _near(ship["root_scale"], SHIP_SCALE, 1e-4),
         "ship_tuning": ship["tuning"] == f"{TUNING_DIR}/{TUNING_NAME}.{TUNING_NAME}",

@@ -28,6 +28,10 @@ struct FLIGHTSHIP_API FFlightInputActions
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> Throttle;
 
+	/** Boolean, held: full thrust. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> ThrustButton;
+
 	/** Boolean, held. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> Afterburner;
@@ -54,6 +58,6 @@ struct FLIGHTSHIP_API FFlightInputActions
 	/** True when every action and the context are assigned. */
 	bool IsComplete() const
 	{
-		return Pitch && Turn && Throttle && Afterburner && AutoLevel && FreeLook && Look && LookStick && Context;
+		return Pitch && Turn && Throttle && ThrustButton && Afterburner && AutoLevel && FreeLook && Look && LookStick && Context;
 	}
 };
