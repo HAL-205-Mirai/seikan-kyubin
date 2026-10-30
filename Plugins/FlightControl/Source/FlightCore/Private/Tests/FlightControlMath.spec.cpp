@@ -361,8 +361,8 @@ void FFlightControlMathSpec::Define()
 			TestEqual(TEXT("at the limit"), LimitedPitchRateDeg(FQuat(FRotator(Lim, 0.0, 0.0)), 65.0), 0.0, 1e-3);
 			TestEqual(TEXT("5 below, down is full rate"), LimitedPitchRateDeg(FQuat(FRotator(Lim - 5.0, 0.0, 0.0)), -65.0), -65.0, 1e-3);
 			TestEqual(TEXT("10 past, idle pulls down"), LimitedPitchRateDeg(FQuat(FRotator(Lim + 10.0, 0.0, 0.0)), 0.0), -25.0, 1e-3);
-			TestEqual(TEXT("-5 below, down"), LimitedPitchRateDeg(FQuat(FRotator(-(Lim - 5.0), 0.0, 0.0)), -65.0), -12.5, 1e-3);
-			TestEqual(TEXT("-10 past, idle pulls up"), LimitedPitchRateDeg(FQuat(FRotator(-(Lim + 10.0), 0.0, 0.0)), 0.0), 25.0, 1e-3);
+			TestEqual(TEXT("5 inside -limit, down"), LimitedPitchRateDeg(FQuat(FRotator(-(Lim - 5.0), 0.0, 0.0)), -65.0), -12.5, 1e-3);
+			TestEqual(TEXT("10 past -limit, idle pulls up"), LimitedPitchRateDeg(FQuat(FRotator(-(Lim + 10.0), 0.0, 0.0)), 0.0), 25.0, 1e-3);
 		});
 
 		It("slows the pitch by PitchLimitGain", [this]()

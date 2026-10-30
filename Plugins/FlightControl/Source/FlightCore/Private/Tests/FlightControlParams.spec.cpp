@@ -17,6 +17,7 @@ void FFlightControlParamsSpec::Define()
 		const FFlightControlParams C;
 		TestEqual(TEXT("TurnRate"), C.TurnRate, 60.f);
 		TestEqual(TEXT("PitchRate"), C.PitchRate, 65.f);
+		TestEqual(TEXT("MaxPitch"), C.MaxPitch, 70.f);
 		TestEqual(TEXT("MaxVisualRoll"), C.MaxVisualRoll, 70.f);
 		TestEqual(TEXT("MaxVisualPitch"), C.MaxVisualPitch, 20.f);
 		TestEqual(TEXT("VisualTiltSpeed"), C.VisualTiltSpeed, 8.f);
@@ -34,7 +35,6 @@ void FFlightControlParamsSpec::Define()
 		TestEqual(TEXT("ControlInterpSpeed"), C.ControlInterpSpeed, 5.f);
 		TestEqual(TEXT("MaxAngularAccel"), C.MaxAngularAccel, 720.f);
 		TestEqual(TEXT("AutoLevelGain"), C.AutoLevelGain, 2.5f);
-		TestEqual(TEXT("MaxPitch"), C.MaxPitch, 70.f);
 		TestEqual(TEXT("PitchLimitGain"), C.PitchLimitGain, 2.5f);
 		TestEqual(TEXT("ArmLength"), C.ArmLength, 14.f);
 		TestEqual(TEXT("CameraHeight"), C.CameraHeight, 2.5f);

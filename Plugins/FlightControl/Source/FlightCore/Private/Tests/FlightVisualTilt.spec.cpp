@@ -88,7 +88,7 @@ void FFlightVisualTiltSpec::Define()
 		// The eased value is held inside the window too: at body 65 the model may add only 5.
 		Tilt.PitchDeg = 20.f;
 		Tilt.Update(Stick(0.f, 1.f), 65.f, 1.f / 120.f, C);
-		TestTrue(TEXT("easing does not pass the limit"), Tilt.PitchDeg <= 5.f + 1e-4f);
+		TestEqual(TEXT("easing does not pass the limit"), Tilt.PitchDeg, 5.f, 1e-4f);
 
 		C.MaxPitch = 40.f;
 		Tilt.Update(Stick(0.f, 1.f), 40.f, 10.f, C);
@@ -98,6 +98,28 @@ void FFlightVisualTiltSpec::Define()
 		C.MaxPitch = 70.f;
 		Tilt.Update(Stick(0.f, 1.f), 100.f, 10.f, C);
 		TestEqual(TEXT("beyond reach: pulls all the way back"), Tilt.PitchDeg, -20.f, 1e-3f);
+
+		// Lower beyond reach (body -100 < -70 - 20): the model gives all it has the other way.
+		Tilt.Update(Stick(0.f, -1.f), -100.f, 10.f, C);
+		TestEqual(TEXT("lower beyond reach: pulls all the way up"), Tilt.PitchDeg, 20.f, 1e-3f);
+
+		// A zero limit leaves no room at all, even level and with the stick up.
+		C.MaxPitch = 0.f;
+		Tilt.Update(Stick(0.f, 1.f), 0.f, 10.f, C);
+		TestEqual(TEXT("MaxPitch 0: no model pitch"), Tilt.PitchDeg, 0.f, 1e-4f);
+
+		// A zero visual pitch means no extra pitch whatever the body does.
+		C.MaxPitch = 70.f;
+		C.MaxVisualPitch = 0.f;
+		Tilt.Update(Stick(0.f, 1.f), 30.f, 10.f, C);
+		TestEqual(TEXT("MaxVisualPitch 0: no extra pitch"), Tilt.PitchDeg, 0.f, 1e-4f);
+
+		// The easing clamp on the negative side: tilt -20 at body -50, then body -65 only allows -5.
+		C.MaxVisualPitch = 20.f;
+		Tilt.Update(Stick(0.f, -1.f), -50.f, 10.f, C);
+		TestEqual(TEXT("body -50: all of it down"), Tilt.PitchDeg, -20.f, 1e-3f);
+		Tilt.Update(Stick(0.f, -1.f), -65.f, 1.f / 120.f, C);
+		TestEqual(TEXT("easing holds the negative side"), Tilt.PitchDeg, -5.f, 1e-4f);
 	});
 
 	It("resets to no tilt", [this]()
