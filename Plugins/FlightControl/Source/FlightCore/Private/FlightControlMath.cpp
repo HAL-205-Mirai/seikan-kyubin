@@ -25,8 +25,9 @@ namespace FlightControlMath
 		const float Trigger = FlightCoreMath::ShapeTrigger(FMath::Max(Raw.Throttle, 0.f), P.TriggerDeadzone);
 		Out.Thrust = Raw.bThrustButton ? 1.f : Trigger;
 		Out.bAfterburner = Raw.bAfterburner && Trigger > 0.f;
-		// Whether the trigger is pulled makes no difference: a centred pitch levels off whenever it is released.
-		Out.bAutoLevel = Raw.bAutoLevel || FMath::IsNearlyZero(Out.Pitch);
+		// Whether the trigger is pulled makes no difference: a centred pitch levels off whenever it is released. A block
+		// can take the level-off away too, so blocking the pitch and auto-level together holds the attitude.
+		Out.bAutoLevel = Raw.bAllowAutoLevel && (Raw.bAutoLevel || FMath::IsNearlyZero(Out.Pitch));
 		return Out;
 	}
 

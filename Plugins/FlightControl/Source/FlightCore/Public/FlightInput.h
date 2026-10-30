@@ -31,6 +31,10 @@ struct FLIGHTCORE_API FFlightRawInput
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
 	bool bAutoLevel = false;
 
+	/** False holds the pitch: neither the button nor a centred stick levels it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	bool bAllowAutoLevel = true;
+
 	/** Right mouse button held: the mouse turns the view. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
 	bool bFreeLook = false;

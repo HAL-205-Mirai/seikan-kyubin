@@ -19,12 +19,14 @@ public:
 	{
 		++ContactCount;
 		LastContact = Contact;
+		EventOrder.Add(TEXT("contact"));
 	}
 
 	UFUNCTION()
 	void OnReset()
 	{
 		++ResetCount;
+		EventOrder.Add(TEXT("reset"));
 	}
 
 	UFUNCTION()
@@ -32,6 +34,7 @@ public:
 	{
 		++AfterburnerCount;
 		AfterburnerStates.Add(bLit);
+		EventOrder.Add(bLit ? TEXT("afterburner lit") : TEXT("afterburner out"));
 	}
 
 	/** Hits the ship's OnContact reported, and the last hit's parameters. */
@@ -46,4 +49,7 @@ public:
 	/** Times the afterburner changed, and each new state in order. */
 	int32 AfterburnerCount = 0;
 	TArray<bool> AfterburnerStates;
+
+	/** The ship's events in the order they fired: "contact", "reset", "afterburner lit" or "afterburner out". */
+	TArray<FString> EventOrder;
 };

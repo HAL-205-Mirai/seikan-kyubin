@@ -228,6 +228,11 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
 	Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
 	PrevVelocity = FVector::ZeroVector; // no fake impact from the jump in velocity
+	// Nothing the ship was touching survives the reset: no contact, impact or landing state from before it.
+	LastHitTime = -1.0e9;
+	Telemetry.bHasImpact = false;
+	Telemetry.LastImpactMs = 0.f;
+	Landing = FFlightLandingDetector();
 	// The camera follows the jump without lag this frame: the spring arm ticks after this actor, so it snaps to the new
 	// pose instead of sweeping to it. Tick turns the lag back on.
 	bCameraSnapPending = true;
@@ -244,6 +249,12 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	Tilt.Reset();
 	// The visible model shows the body again at once; Tick keeps it level from here.
 	VisualRoot->SetRelativeRotation(FQuat::Identity);
+	// An afterburner that was lit goes out as part of the reset, before OnReset, so its handlers see a settled ship.
+	if (bAfterburnerLit)
+	{
+		bAfterburnerLit = false;
+		OnAfterburnerChanged.Broadcast(false);
+	}
 	OnReset.Broadcast();
 }
 
@@ -253,6 +264,8 @@ void AFlightShipPawn::TeleportTo(const FTransform& Where)
 	SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 	// A teleport leaves whatever state the game chose to keep: only the move is this function's business.
 	Body->SetPhysicsLinearVelocity(Velocity);
+	// The hit law measures from the velocity the ship has after the warp; the trajectory into the warp would be fake.
+	PrevVelocity = Velocity;
 	// Same camera snap as ResetTo: a warp is not a flight the camera should lag behind.
 	bCameraSnapPending = true;
 	SpringArm->bEnableCameraLag = false;

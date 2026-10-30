@@ -237,6 +237,15 @@ void FFlightControlMathSpec::Define()
 			Raw.bAutoLevel = true;
 			TestTrue(TEXT("button"), FlightControlMath::ShapeInput(Raw, P, C).bAutoLevel);
 		});
+		It("holds the pitch when auto-level is not allowed", [this]()
+		{
+			FFlightRawInput Raw;
+			Raw.bAllowAutoLevel = false;
+			TestFalse(TEXT("centred stick"), FlightControlMath::ShapeInput(Raw, P, C).bAutoLevel);
+			Raw.bAutoLevel = true;
+			TestFalse(TEXT("button held"), FlightControlMath::ShapeInput(Raw, P, C).bAutoLevel);
+			TestTrue(TEXT("default still levels a centred stick"), FlightControlMath::ShapeInput(FFlightRawInput(), P, C).bAutoLevel);
+		});
 		It("passes the thrust and the afterburner through", [this]()
 		{
 			FFlightRawInput Raw;

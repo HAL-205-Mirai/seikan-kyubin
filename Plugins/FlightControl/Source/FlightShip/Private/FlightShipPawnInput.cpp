@@ -62,7 +62,9 @@ FFlightRawInput AFlightShipPawn::ApplyInputBlocks(FFlightRawInput Raw) const
 	}
 	if ((Blocked & static_cast<int32>(EFlightInputMask::AutoLevel)) != 0)
 	{
+		// The button and the centred-stick level-off go together: a blocked auto-level holds the pitch.
 		Raw.bAutoLevel = false;
+		Raw.bAllowAutoLevel = false;
 	}
 	if ((Blocked & static_cast<int32>(EFlightInputMask::FreeLook)) != 0)
 	{
@@ -79,6 +81,11 @@ void AFlightShipPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent);
 	if (!EnhancedInput)
 	{
+		if (!bWarnedNoEnhancedInput)
+		{
+			bWarnedNoEnhancedInput = true;
+			UE_LOG(LogFlightControl, Warning, TEXT("%s: the Default Input Component Class is not Enhanced Input; the ship ignores player input. Set Project Settings > Engine > Input > Default Classes > Default Input Component Class to EnhancedInputComponent."), *GetName());
+		}
 		return;
 	}
 	if (!InputActions.IsComplete())

@@ -1,6 +1,9 @@
 #include "Misc/AutomationTest.h"
 
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/EngineBaseTypes.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FlightShipEvents.h"
 #include "FlightShipTestListener.h"
@@ -21,6 +24,21 @@ BEGIN_DEFINE_SPEC(FFlightShipApiSpec, "FlightControl.Ship.FlightShipApi",
 		FlightShipTest::Input(Ship, Raw, Seconds);
 	}
 
+	/**
+	 * The bare test ship has no mesh and so no physics body. The engine's cube gives it one, for the tests that set and
+	 * read a velocity (the hit law measures impacts from it).
+	 */
+	bool GiveBodyPhysics()
+	{
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!TestNotNull(TEXT("cube mesh"), Cube) || !Ship || !Ship->GetBody())
+		{
+			return false;
+		}
+		Ship->GetBody()->SetStaticMesh(Cube);
+		return TestTrue(TEXT("body has a physics body"), Ship->GetBody()->HasValidPhysicsState());
+	}
+
 END_DEFINE_SPEC(FFlightShipApiSpec)
 
 void FFlightShipApiSpec::Define()
@@ -28,8 +46,13 @@ void FFlightShipApiSpec::Define()
 	BeforeEach([this]()
 	{
 		// The same bare world as the pawn spec: no game mode, no controller, and a ship without a mesh (so no physics
-		// body). The listener is the object the ship's delegates call.
+		// body). The listener is the object the ship's delegates call. Actors must be initialized for AActor::
+		// ProcessEvent to run a delegate's UFUNCTION (OnMeshHit): without it the hit broadcast silently does nothing.
 		World = FlightShipTest::CreateWorld();
+		if (World)
+		{
+			World->InitializeActorsForPlay(FURL());
+		}
 		Ship = FlightShipTest::SpawnShip(World);
 		if (!TestNotNull(TEXT("ship spawned"), Ship))
 		{
@@ -76,6 +99,51 @@ void FFlightShipApiSpec::Define()
 		TestTrue(TEXT("model level"), FMath::Abs(Ship->GetTelemetry().VisualRollDeg) < 1.f);
 	});
 
+	It("clears the contact, impact, landing and afterburner state on ResetTo", [this]()
+	{
+		if (!Ship || !Listener || !GiveBodyPhysics())
+		{
+			return;
+		}
+		// OnMeshHit is bound in BeginPlay; the bare world has not begun play, so dispatch it by hand.
+		Ship->DispatchBeginPlay();
+		// A 10 m/s approach recorded by the tick, then the hit itself: a recordable impact.
+		Ship->GetBody()->SetPhysicsLinearVelocity(FVector(0.0, 0.0, -1000.0));
+		Input(FFlightRawInput(), 0.001f);
+		FHitResult Hit;
+		Hit.ImpactNormal = FVector::UpVector;
+		Hit.ImpactPoint = Ship->GetActorLocation() - FVector(0.0, 0.0, 100.0);
+		Ship->GetBody()->OnComponentHit.Broadcast(Ship->GetBody(), nullptr, nullptr, FVector::ZeroVector, Hit);
+		TestTrue(TEXT("impact recorded"), Ship->GetTelemetry().bHasImpact);
+		TestEqual(TEXT("impact speed"), Ship->GetTelemetry().LastImpactMs, 10.f, 0.01f);
+
+		// Resting on the floor for longer than LandedHoldTime: landed.
+		Ship->GetBody()->SetPhysicsLinearVelocity(FVector::ZeroVector);
+		Input(FFlightRawInput(), 0.6f);
+		TestTrue(TEXT("landed before the reset"), Ship->GetTelemetry().bLanded);
+
+		// With the afterburner lit, the reset must say it went out before OnReset.
+		FFlightRawInput Lit;
+		Lit.Throttle = 1.f;
+		Lit.bAfterburner = true;
+		Input(Lit, 0.1f);
+		TestTrue(TEXT("afterburner lit before the reset"), Ship->GetTelemetry().bAfterburner);
+
+		Listener->EventOrder.Reset();
+		Ship->ResetTo(FTransform::Identity);
+		TestFalse(TEXT("impact cleared"), Ship->GetTelemetry().bHasImpact);
+		TestEqual(TEXT("impact speed cleared"), Ship->GetTelemetry().LastImpactMs, 0.f);
+		TestEqual(TEXT("reset events"), Listener->EventOrder.Num(), 2);
+		if (Listener->EventOrder.Num() == 2)
+		{
+			TestEqual(TEXT("afterburner first"), Listener->EventOrder[0], FString(TEXT("afterburner out")));
+			TestEqual(TEXT("reset second"), Listener->EventOrder[1], FString(TEXT("reset")));
+		}
+		Input(FFlightRawInput(), 0.001f);
+		TestEqual(TEXT("no second afterburner change"), Listener->AfterburnerCount, 2);
+		TestFalse(TEXT("not landed after the reset"), Ship->GetTelemetry().bLanded);
+	});
+
 	It("silences only the blocked inputs", [this]()
 	{
 		if (!Ship || !Listener)
@@ -92,6 +160,26 @@ void FFlightShipApiSpec::Define()
 		TestEqual(TEXT("no thrust"), Ship->GetTelemetry().Throttle, 0.f);
 		TestFalse(TEXT("no afterburner"), Ship->GetTelemetry().bAfterburner);
 		TestTrue(TEXT("turn still tilts the model"), Ship->GetTelemetry().VisualRollDeg > 10.f);
+	});
+
+	It("levels with the pitch blocked but holds the pitch with auto-level blocked", [this]()
+	{
+		if (!Ship || !Listener)
+		{
+			return;
+		}
+		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::Pitch));
+		FFlightRawInput Held;
+		Held.Pitch = 1.f;
+		Input(Held, 0.5f);
+		TestTrue(TEXT("the blocked pitch still levels off"), Ship->GetTelemetry().bAutoLevel);
+
+		Ship->UnblockInput(TEXT("Dialogue"));
+		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::AutoLevel));
+		FFlightRawInput Button;
+		Button.bAutoLevel = true;
+		Input(Button, 0.5f);
+		TestFalse(TEXT("the blocked auto-level holds the centred pitch"), Ship->GetTelemetry().bAutoLevel);
 	});
 
 	It("keeps the thrust button's thrust when only the afterburner is blocked", [this]()
@@ -185,6 +273,29 @@ void FFlightShipApiSpec::Define()
 		Input(Raw, 0.001f);
 		TestEqual(TEXT("model roll kept"), Ship->GetTelemetry().VisualRollDeg, RollBefore, 0.5f);
 		TestEqual(TEXT("no reset event"), Listener->ResetCount, 0);
+	});
+
+	It("does not report a fake impact after TeleportTo", [this]()
+	{
+		if (!Ship || !Listener || !GiveBodyPhysics())
+		{
+			return;
+		}
+		Ship->DispatchBeginPlay();
+		// The last tick saw a 10 m/s approach; a hit after the warp must not reuse it.
+		Ship->GetBody()->SetPhysicsLinearVelocity(FVector(0.0, 0.0, -1000.0));
+		Input(FFlightRawInput(), 0.001f);
+		TestTrue(TEXT("velocity before the move"), Ship->GetBody()->GetPhysicsLinearVelocity().Equals(FVector(0.0, 0.0, -1000.0), 1.0));
+		// The teleport keeps the velocity it finds; here it finds a ship that stopped.
+		Ship->GetBody()->SetPhysicsLinearVelocity(FVector::ZeroVector);
+		TestTrue(TEXT("stopped before the move"), Ship->GetBody()->GetPhysicsLinearVelocity().IsNearlyZero(1.0));
+		Ship->TeleportTo(FTransform(FRotator::ZeroRotator, FVector(1000.0, 0.0, 0.0)));
+		FHitResult Hit;
+		Hit.ImpactNormal = FVector::UpVector;
+		Hit.ImpactPoint = Ship->GetActorLocation() - FVector(0.0, 0.0, 100.0);
+		Ship->GetBody()->OnComponentHit.Broadcast(Ship->GetBody(), nullptr, nullptr, FVector::ZeroVector, Hit);
+		TestEqual(TEXT("hit reported"), Listener->ContactCount, 1);
+		TestEqual(TEXT("impact speed from the velocity after the move"), Listener->LastContact.ImpactSpeedMs, 0.f);
 	});
 
 	It("snaps the camera for the frame after ResetTo and TeleportTo", [this]()

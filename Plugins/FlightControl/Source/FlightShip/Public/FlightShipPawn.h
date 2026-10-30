@@ -64,8 +64,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Flight")
 	void GetEffectiveControlParams(FFlightControlParams& OutControl) const;
 
-	/** Test and smoke hook: while enabled, Input replaces the player's input (input blocks still apply). */
-	UFUNCTION(BlueprintCallable, Category = "Flight|Debug")
+	/** Test and smoke hook (development builds only): while enabled, Input replaces the player's input (input blocks
+	 *  still apply). */
+	UFUNCTION(BlueprintCallable, Category = "Flight|Debug", meta = (DevelopmentOnly))
 	void SetDebugInputOverride(bool bEnabled, const FFlightRawInput& Input);
 
 	const FFlightInputActions& GetInputActions() const { return InputActions; }
@@ -157,6 +158,8 @@ private:
 	double LastHitTime = -1.0e9;
 	bool bDebugOverride = false;
 	FFlightRawInput DebugInput;
+	/** The missing-Enhanced-Input warning is said once per pawn, however often it is possessed. */
+	bool bWarnedNoEnhancedInput = false;
 
 	/** Gameplay input blocks by reason; GetBlockedInput is their union. */
 	TMap<FName, int32> InputBlocks;

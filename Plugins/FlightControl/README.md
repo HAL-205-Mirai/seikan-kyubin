@@ -203,14 +203,25 @@ Ship->TeleportTo(CheckpointTransform);        // keep the world velocity (warps,
 Ship->AddVelocityImpulse(FVector(0, 10, 0));   // change the velocity by 10 m/s along +Y, whatever the mass
 ```
 
-`ResetTo` broadcasts `OnReset`; the other two do not. `TeleportTo(FTransform)` is the plugin's own hook, not the
-engine's `AActor::TeleportTo(FVector, FRotator)` or the Blueprint **Teleport** node: it keeps the world velocity and
-snaps the camera to the new pose.
+`ResetTo` broadcasts `OnReset`; the other two do not. It also clears the state that would otherwise outlive a
+respawn: the last hit's contact window, `Telemetry.bHasImpact` / `LastImpactMs`, the landing detector and the
+afterburner (an `OnAfterburnerChanged(false)` fires before `OnReset` when it was lit). `TeleportTo(FTransform)` is the
+plugin's own hook, not the engine's `AActor::TeleportTo(FVector, FRotator)` or the Blueprint **Teleport** node: it
+keeps the world velocity and snaps the camera to the new pose. Neither hook reports a contact for the move itself: an
+impact is measured from the velocity the ship has after the jump, never from the trajectory into it.
 
 ### Blocking input
 
 Blocks silence inputs for a named reason until that reason is lifted; they apply to player input and to the debug
 override alike. Blocking the same reason again replaces its mask.
+
+The pitch has two bits, and they do different things:
+
+- `Pitch` zeroes the stick only. A centred pitch still levels off, so a blocked pitch leaves the ship actively
+  flying itself level.
+- `AutoLevel` stops the level-off itself: neither the auto-level button nor a centred stick moves the pitch, so the
+  nose holds the attitude it has.
+- To hold the attitude while the player's stick is silenced, block both: `Pitch | AutoLevel`.
 
 ```cpp
 const int32 DialogueMask = static_cast<int32>(EFlightInputMask::Throttle) | static_cast<int32>(EFlightInputMask::Afterburner);
