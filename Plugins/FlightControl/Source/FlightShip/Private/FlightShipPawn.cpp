@@ -174,7 +174,10 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	{
 		bAfterburnerLit = Pilot.bAfterburner;
 	}
-	Tilt.Update(Cmd, DeltaSeconds, C);
+	float BodyPitchDeg = 0.f;
+	float BodyRollDeg = 0.f;
+	FlightCoreMath::PitchRollDeg(FlightCoreMath::ControlToWorld(GetActorQuat(), P), BodyPitchDeg, BodyRollDeg);
+	Tilt.Update(Cmd, BodyPitchDeg, DeltaSeconds, C);
 	{
 		FScopeLock Lock(&CommandLock);
 		PhysicsCommand.BodyParams = P;

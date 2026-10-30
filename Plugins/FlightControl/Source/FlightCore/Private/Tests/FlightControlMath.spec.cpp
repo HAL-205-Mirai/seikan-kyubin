@@ -356,18 +356,19 @@ void FFlightControlMathSpec::Define()
 	{
 		It("slows the pitch to a stop at MaxPitch and pulls back past it", [this]()
 		{
-			TestEqual(TEXT("75 up"), LimitedPitchRateDeg(FQuat(FRotator(75.0, 0.0, 0.0)), 65.0), 12.5, 1e-3);
-			TestEqual(TEXT("80 up"), LimitedPitchRateDeg(FQuat(FRotator(80.0, 0.0, 0.0)), 65.0), 0.0, 1e-3);
-			TestEqual(TEXT("75 down is full rate"), LimitedPitchRateDeg(FQuat(FRotator(75.0, 0.0, 0.0)), -65.0), -65.0, 1e-3);
-			TestEqual(TEXT("85 idle pulls down"), LimitedPitchRateDeg(FQuat(FRotator(85.0, 0.0, 0.0)), 0.0), -12.5, 1e-3);
-			TestEqual(TEXT("-75 down"), LimitedPitchRateDeg(FQuat(FRotator(-75.0, 0.0, 0.0)), -65.0), -12.5, 1e-3);
-			TestEqual(TEXT("-85 idle pulls up"), LimitedPitchRateDeg(FQuat(FRotator(-85.0, 0.0, 0.0)), 0.0), 12.5, 1e-3);
+			const double Lim = C.MaxPitch;
+			TestEqual(TEXT("5 below the limit"), LimitedPitchRateDeg(FQuat(FRotator(Lim - 5.0, 0.0, 0.0)), 65.0), 12.5, 1e-3);
+			TestEqual(TEXT("at the limit"), LimitedPitchRateDeg(FQuat(FRotator(Lim, 0.0, 0.0)), 65.0), 0.0, 1e-3);
+			TestEqual(TEXT("5 below, down is full rate"), LimitedPitchRateDeg(FQuat(FRotator(Lim - 5.0, 0.0, 0.0)), -65.0), -65.0, 1e-3);
+			TestEqual(TEXT("10 past, idle pulls down"), LimitedPitchRateDeg(FQuat(FRotator(Lim + 10.0, 0.0, 0.0)), 0.0), -25.0, 1e-3);
+			TestEqual(TEXT("-5 below, down"), LimitedPitchRateDeg(FQuat(FRotator(-(Lim - 5.0), 0.0, 0.0)), -65.0), -12.5, 1e-3);
+			TestEqual(TEXT("-10 past, idle pulls up"), LimitedPitchRateDeg(FQuat(FRotator(-(Lim + 10.0), 0.0, 0.0)), 0.0), 25.0, 1e-3);
 		});
 
 		It("slows the pitch by PitchLimitGain", [this]()
 		{
 			C.PitchLimitGain = 1.f;
-			TestEqual(TEXT("75 up"), LimitedPitchRateDeg(FQuat(FRotator(75.0, 0.0, 0.0)), 65.0), 5.0, 1e-3);
+			TestEqual(TEXT("5 below the limit"), LimitedPitchRateDeg(FQuat(FRotator(C.MaxPitch - 5.0, 0.0, 0.0)), 65.0), 5.0, 1e-3);
 		});
 
 		It("floors a negative PitchLimitGain so the limit cannot lock the nose up", [this]()
@@ -379,20 +380,22 @@ void FFlightControlMathSpec::Define()
 
 		It("leads the limit by the current pitch rate over ControlInterpSpeed", [this]()
 		{
+			const double Lim = C.MaxPitch;
 			const FVector Rising(0.0, FMath::DegreesToRadians(-50.0), 0.0);
-			TestEqual(TEXT("60 rising at 50"), LimitedPitchRateDeg(FQuat(FRotator(60.0, 0.0, 0.0)), 65.0, Rising), 25.0, 1e-3);
+			TestEqual(TEXT("20 below, rising at 50"), LimitedPitchRateDeg(FQuat(FRotator(Lim - 20.0, 0.0, 0.0)), 65.0, Rising), 25.0, 1e-3);
 			const FVector Turning(0.0, 0.0, FMath::DegreesToRadians(60.0));
-			TestEqual(TEXT("a flat turn is no pitch rate"), LimitedPitchRateDeg(FQuat(FRotator(75.0, 0.0, 0.0)), 65.0, Turning), 12.5, 1e-3);
+			TestEqual(TEXT("a flat turn is no pitch rate"), LimitedPitchRateDeg(FQuat(FRotator(Lim - 5.0, 0.0, 0.0)), 65.0, Turning), 12.5, 1e-3);
 		});
 
 		It("limits the nose's world pitch, not the body pitch axis, so a pull in a steep bank is not held back", [this]()
 		{
 			// A banked pull turns the nose about its body right axis, which at 90 deg of bank points straight down: the
 			// target has no level right component at all, so the limit leaves the whole pull alone.
-			const FQuat Banked = FQuat(FRotator(78.0, 0.0, 0.0)) * RollRight(90.0);
+			const double Lim = C.MaxPitch;
+			const FQuat Banked = FQuat(FRotator(Lim - 2.0, 0.0, 0.0)) * RollRight(90.0);
 			const FVector Pull = Banked.RotateVector(FlightCoreMath::PilotRatesToAngVel(FVector(0.0, 65.0, 0.0)));
-			ExpectNear(TEXT("banked 90 at 78 up: the full pull"), FlightControlMath::LimitPitch(Banked, FVector::ZeroVector, Pull, C), Pull, 1e-6);
-			TestEqual(TEXT("wings level at 78 up: held back"), LimitedPitchRateDeg(FQuat(FRotator(78.0, 0.0, 0.0)), 65.0), 5.0, 1e-3);
+			ExpectNear(TEXT("banked 90 near the limit: the full pull"), FlightControlMath::LimitPitch(Banked, FVector::ZeroVector, Pull, C), Pull, 1e-6);
+			TestEqual(TEXT("wings level 2 below the limit: held back"), LimitedPitchRateDeg(FQuat(FRotator(Lim - 2.0, 0.0, 0.0)), 65.0), 5.0, 1e-3);
 		});
 
 		It("clamps MaxPitch to FlightCoreLimits::MaxPitch", [this]()
@@ -423,7 +426,7 @@ void FFlightControlMathSpec::Define()
 		It("pitches about the level right axis at PitchRate", [this]()
 		{
 			TestEqual(TEXT("level, full pull"), PitchRateDeg(FQuat::Identity, FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(0.f, 1.f), C)), 65.0, 1e-6);
-			TestEqual(TEXT("78 up: slowed by the pitch limit"), PitchRateDeg(Att(78.0, 0.0), FlightControlMath::TargetAngVelWorld(Att(78.0, 0.0), FVector::ZeroVector, Stick(0.f, 1.f), C)), 5.0, 1e-3);
+			TestEqual(TEXT("2 below the limit: slowed"), PitchRateDeg(Att(C.MaxPitch - 2.0, 0.0), FlightControlMath::TargetAngVelWorld(Att(C.MaxPitch - 2.0, 0.0), FVector::ZeroVector, Stick(0.f, 1.f), C)), 5.0, 1e-3);
 		});
 
 		It("levels the pitch by AutoLevelGain, capped at PitchRate", [this]()
@@ -522,8 +525,8 @@ void FFlightControlMathSpec::Define()
 			double MaxAbsBank = 0.0;
 			double MaxPitch = 0.0;
 			Q = Fly(Q, W, Stick(0.f, 1.f), 4.f, MaxAbsBank, MaxPitch);
-			TestTrue(*FString::Printf(TEXT("peak %.3f does not overshoot"), MaxPitch), MaxPitch < 80.5);
-			TestEqual(TEXT("settles at the limit"), static_cast<double>(PitchOf(Q)), 80.0, 0.5);
+			TestTrue(*FString::Printf(TEXT("peak %.3f does not overshoot"), MaxPitch), MaxPitch < static_cast<double>(C.MaxPitch) + 0.5);
+			TestEqual(TEXT("settles at the limit"), static_cast<double>(PitchOf(Q)), static_cast<double>(C.MaxPitch), 0.5);
 			TestTrue(TEXT("wings level"), MaxAbsBank < 0.1);
 		});
 
@@ -552,7 +555,7 @@ void FFlightControlMathSpec::Define()
 				double MaxPitch = 0.0;
 				Q = Fly(Q, W, Stick(Sign, Sign), 3.f, MaxAbsBank, MaxPitch);
 				TestTrue(*FString::Printf(TEXT("sign %.0f: wings nearly level, %.3f"), Sign, MaxAbsBank), MaxAbsBank < 0.5);
-				TestEqual(*FString::Printf(TEXT("sign %.0f: settles at the limit"), Sign), static_cast<double>(PitchOf(Q)), 80.0 * Sign, 1.0);
+				TestEqual(*FString::Printf(TEXT("sign %.0f: settles at the limit"), Sign), static_cast<double>(PitchOf(Q)), static_cast<double>(C.MaxPitch) * Sign, 1.0);
 			}
 		});
 

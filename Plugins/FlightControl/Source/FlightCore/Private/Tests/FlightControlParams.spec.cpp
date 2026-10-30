@@ -22,7 +22,7 @@ void FFlightControlParamsSpec::Define()
 		TestEqual(TEXT("VisualTiltSpeed"), C.VisualTiltSpeed, 8.f);
 	});
 
-	It("keeps af98902's speed, pitch limit, level-off, controller, camera and free look defaults", [this]()
+	It("keeps af98902's speed, level-off, controller, camera and free look defaults", [this]()
 	{
 		const FFlightControlParams C;
 		TestEqual(TEXT("Acceleration"), C.Acceleration, 20.f);
@@ -34,7 +34,7 @@ void FFlightControlParamsSpec::Define()
 		TestEqual(TEXT("ControlInterpSpeed"), C.ControlInterpSpeed, 5.f);
 		TestEqual(TEXT("MaxAngularAccel"), C.MaxAngularAccel, 720.f);
 		TestEqual(TEXT("AutoLevelGain"), C.AutoLevelGain, 2.5f);
-		TestEqual(TEXT("MaxPitch"), C.MaxPitch, 80.f);
+		TestEqual(TEXT("MaxPitch"), C.MaxPitch, 70.f);
 		TestEqual(TEXT("PitchLimitGain"), C.PitchLimitGain, 2.5f);
 		TestEqual(TEXT("ArmLength"), C.ArmLength, 14.f);
 		TestEqual(TEXT("CameraHeight"), C.CameraHeight, 2.5f);

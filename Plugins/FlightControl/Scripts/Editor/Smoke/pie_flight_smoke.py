@@ -5,8 +5,8 @@ Runs in /FlightControl/Maps/L_FlightTest, whose test game mode brings the test p
 (AltitudeM stays 0) and the run must never touch one of its five planet spheres. The ship spawns 30 m up, at rest,
 with no gravity; it hovers with no input, turns with the left stick while standing still (the body turns flat
 without moving and the model banks) and lets go (the turn stops and the model rolls back), pitches with the left
-stick (the nose stops at MaxPitch in place, the model pitching with it) and lets go (the nose levels and the model
-too), pitches and turns at once (the body stays level) and lets go again (the nose and the model level),
+stick (the nose stops at MaxPitch in place and the model adds no pitch there) and lets go (the nose levels and the
+model too), pitches and turns at once (the body stays level) and lets go again (the nose and the model level),
 accelerates on a full trigger to the top speed and lights the afterburner, turns while thrusting (the velocity
 follows the nose and the body stays flat), lets the trigger go mid-turn with the stick still held (the turn goes on
 while the ship slows), stops (level and at rest, the model level), has its throttle input blocked (the ship stays
@@ -43,8 +43,8 @@ EVENTS = {}
 TUNING = {}
 # The world frame time seen during the phases: {"min": ..., "max": ...} seconds.
 FRAME = {}
-# Values seen while a phase runs: phase -> {"max_abs_roll", "max_pitch", "max_speed", "max_throttle", "turned",
-# "start_com", "com", "start_speed", "visual_roll", "visual_pitch", "heading"}.
+# Values seen while a phase runs: phase -> {"max_abs_roll", "max_pitch", "max_total_pitch", "max_speed",
+# "max_throttle", "turned", "start_com", "com", "start_speed", "visual_roll", "visual_pitch", "heading"}.
 TRACK = {}
 
 PHASES = [
@@ -52,7 +52,7 @@ PHASES = [
     ("hover", 3.0, {}),                                    # spawned 30 m up, at rest, no gravity
     ("turn_in_place", 2.0, {"turn": 1.0}),                 # standing still, no trigger
     ("let_go", 1.5, {}),                                   # the turn stops, the model rolls back
-    ("pitch_in_place", 3.0, {"pitch": 1.0}),               # the nose stops at MaxPitch
+    ("pitch_in_place", 3.0, {"pitch": 1.0}),               # the nose stops at MaxPitch, the model adding none
     ("level", 3.0, {}),                                    # the pitch levels, the model too
     ("diagonal", 2.5, {"turn": 1.0, "pitch": 1.0}),        # pitching and turning at once: the body stays level
     ("level_again", 3.0, {}),
@@ -127,12 +127,15 @@ def on_tick(name, pawn):
     com = pawn.get_body().get_center_of_mass()
     track = TRACK.get(name)
     if track is None:
-        track = TRACK[name] = {"max_abs_roll": 0.0, "max_pitch": -90.0, "max_speed": 0.0, "max_throttle": 0.0,
-                               "turned": 0.0, "start_com": (com.x, com.y, com.z), "start_speed": t.speed_ms,
-                               "visual_roll": t.visual_roll_deg, "visual_pitch": t.visual_pitch_deg, "heading": None}
+        track = TRACK[name] = {"max_abs_roll": 0.0, "max_pitch": -90.0, "max_total_pitch": 0.0, "max_speed": 0.0,
+                               "max_throttle": 0.0, "turned": 0.0, "start_com": (com.x, com.y, com.z),
+                               "start_speed": t.speed_ms, "visual_roll": t.visual_roll_deg,
+                               "visual_pitch": t.visual_pitch_deg, "heading": None}
     track["com"] = (com.x, com.y, com.z)
     track["max_abs_roll"] = max(track["max_abs_roll"], abs(t.roll_deg))
     track["max_pitch"] = max(track["max_pitch"], t.pitch_deg)
+    # The visible nose: the body's pitch plus the model's extra pitch, which the plugin holds inside MaxPitch.
+    track["max_total_pitch"] = max(track["max_total_pitch"], abs(t.pitch_deg + t.visual_pitch_deg))
     track["max_speed"] = max(track["max_speed"], t.speed_ms)
     track["max_throttle"] = max(track["max_throttle"], t.throttle)
     forward = flight_pie.nose(pawn)
@@ -157,7 +160,6 @@ def evaluate(state):
     mult = TUNING.get("afterburner_multiplier", math.nan)
     pitch_limit = TUNING.get("max_pitch", math.nan)
     vis_roll = TUNING.get("max_visual_roll", math.nan)
-    vis_pitch = TUNING.get("max_visual_pitch", math.nan)
 
     def moved(name):
         """Distance the body's centre of mass moved while `name` ran, cm: the body turns about its centre, so the
@@ -181,7 +183,8 @@ def evaluate(state):
         "pitches_in_place": t["pitch_in_place"]["max_pitch"] < pitch_limit + 2.0
                             and abs(s["pitch_in_place"]["pitch"] - pitch_limit) < 2.0
                             and moved("pitch_in_place") < 100.0
-                            and abs(t["pitch_in_place"]["visual_pitch"] - vis_pitch) < 2.0,
+                            and abs(t["pitch_in_place"]["visual_pitch"]) < 2.0
+                            and t["pitch_in_place"]["max_total_pitch"] < pitch_limit + 1.0,
         "centred_stick_levels_pitch_and_model": abs(s["level"]["pitch"]) < 3.0
                                                 and abs(t["level"]["visual_pitch"]) < 2.0,
         "diagonal_stick_keeps_the_wings_level": t["diagonal"]["max_abs_roll"] < 1.0

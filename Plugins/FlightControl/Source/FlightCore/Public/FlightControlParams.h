@@ -62,7 +62,7 @@ struct FLIGHTCORE_API FFlightControlParams
 
 	/** Pitch limit, deg: the nose slows to a stop here, so the ship never goes past vertical and flips over. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn", meta = (ClampMin = "0", ClampMax = "85"))
-	float MaxPitch = 80.f;
+	float MaxPitch = 70.f;
 
 	/** Slows the nose to a stop near MaxPitch (and pulls it back past it): commanded pitch rate per degree, 1/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn", meta = (ClampMin = "0"))

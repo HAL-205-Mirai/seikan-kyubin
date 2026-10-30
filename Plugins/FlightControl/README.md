@@ -4,8 +4,9 @@
 
 Ship flight control ported from FCS_TestDemo's Jet4 mode (commit `af98902`): the left stick turns the ship flat and
 pitches it with the wings held level, the trigger thrusts, the afterburner raises the top speed, and the visible
-model banks and pitches with the stick for show while the physics body does not. The plugin depends only on the
-engine and Enhanced Input; it references no `/Game/` content, and everything it ships lives under `/FlightControl/`.
+model banks and pitches with the stick for show while the physics body does not, its extra pitch held inside
+`MaxPitch`. The plugin depends only on the engine and Enhanced Input; it references no `/Game/` content, and
+everything it ships lives under `/FlightControl/`.
 
 Two modules:
 
@@ -141,8 +142,10 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
   look).
 
 `TurnRate` (flat turn) and `PitchRate` are fixed rates in degrees per second, independent of speed; only the pitch
-limit slows the nose near `MaxPitch`. The values can be edited while flying in PIE, except `Friction` and
-`Restitution`: those two are read once at `BeginPlay` into the body's physical material.
+limit slows the nose near `MaxPitch`. The model's extra pitch is held inside the same limit: body pitch plus model
+pitch never passes `MaxPitch`, the model adding none at the limit and pulling back if the body is past it. The
+values can be edited while flying in PIE, except `Friction` and `Restitution`: those two are read once at
+`BeginPlay` into the body's physical material.
 
 The asset is binary. Tune a copy locally and send the numbers back to the team rather than committing the asset:
 editing `DA_FlightControlTuning_Default` itself makes the asset test fail, which pins it to the code defaults.

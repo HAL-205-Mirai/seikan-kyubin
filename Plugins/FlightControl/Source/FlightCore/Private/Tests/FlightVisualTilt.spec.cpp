@@ -38,23 +38,23 @@ void FFlightVisualTiltSpec::Define()
 	It("follows the stick to MaxVisualRoll and MaxVisualPitch", [this]()
 	{
 		FFlightVisualTilt Tilt;
-		Tilt.Update(Stick(1.f, 1.f), 10.f, C);
+		Tilt.Update(Stick(1.f, 1.f), 0.f, 10.f, C);
 		TestTrue(TEXT("full right, full up"), FMath::IsNearlyEqual(Tilt.RollDeg, 70.f, 1e-3f) && FMath::IsNearlyEqual(Tilt.PitchDeg, 20.f, 1e-3f));
-		Tilt.Update(Stick(-0.5f, -1.f), 10.f, C);
+		Tilt.Update(Stick(-0.5f, -1.f), 0.f, 10.f, C);
 		TestTrue(TEXT("half left, full down"), FMath::IsNearlyEqual(Tilt.RollDeg, -35.f, 1e-3f) && FMath::IsNearlyEqual(Tilt.PitchDeg, -20.f, 1e-3f));
-		Tilt.Update(Stick(0.f, 0.f), 10.f, C);
+		Tilt.Update(Stick(0.f, 0.f), 0.f, 10.f, C);
 		TestTrue(TEXT("released: back to none"), FMath::IsNearlyZero(Tilt.RollDeg, 1e-3f) && FMath::IsNearlyZero(Tilt.PitchDeg, 1e-3f));
 	});
 
 	It("eases at VisualTiltSpeed without passing the target", [this]()
 	{
 		FFlightVisualTilt Tilt;
-		Tilt.Update(Stick(1.f, 0.f), 0.05f, C);
+		Tilt.Update(Stick(1.f, 0.f), 0.f, 0.05f, C);
 		TestEqual(TEXT("0.05 s at 8/s"), Tilt.RollDeg, 28.f, 1e-3f);
-		Tilt.Update(Stick(1.f, 0.f), 1.f, C);
+		Tilt.Update(Stick(1.f, 0.f), 0.f, 1.f, C);
 		TestEqual(TEXT("a long step lands on it"), Tilt.RollDeg, 70.f, 1e-3f);
 		C.VisualTiltSpeed = 0.f;
-		Tilt.Update(Stick(-1.f, 0.f), 0.01f, C);
+		Tilt.Update(Stick(-1.f, 0.f), 0.f, 0.01f, C);
 		TestEqual(TEXT("0: at once"), Tilt.RollDeg, -70.f, 1e-3f);
 	});
 
@@ -62,8 +62,42 @@ void FFlightVisualTiltSpec::Define()
 	{
 		C.MaxVisualRoll = 120.f; C.MaxVisualPitch = 60.f;
 		FFlightVisualTilt Tilt;
-		Tilt.Update(Stick(1.f, 1.f), 10.f, C);
+		Tilt.Update(Stick(1.f, 1.f), 0.f, 10.f, C);
 		TestTrue(TEXT("90 and 45"), FMath::IsNearlyEqual(Tilt.RollDeg, 90.f, 1e-3f) && FMath::IsNearlyEqual(Tilt.PitchDeg, 45.f, 1e-3f));
+	});
+
+	It("never tilts the model past MaxPitch", [this]()
+	{
+		// Defaults: MaxPitch 70, MaxVisualPitch 20. Long steps land on the target.
+		FFlightVisualTilt Tilt;
+		Tilt.Update(Stick(0.f, 1.f), 0.f, 10.f, C);
+		TestEqual(TEXT("body 0, stick up: all of it"), Tilt.PitchDeg, 20.f, 1e-3f);
+		Tilt.Update(Stick(0.f, 1.f), 60.f, 10.f, C);
+		TestEqual(TEXT("body 60 leaves 10"), Tilt.PitchDeg, 10.f, 1e-3f);
+		Tilt.Update(Stick(0.f, 1.f), 70.f, 10.f, C);
+		TestEqual(TEXT("at the limit: none"), Tilt.PitchDeg, 0.f, 1e-3f);
+		Tilt.Update(Stick(0.f, 1.f), 75.f, 10.f, C);
+		TestEqual(TEXT("past the limit: pulls back"), Tilt.PitchDeg, -5.f, 1e-3f);
+		Tilt.Update(Stick(0.f, -1.f), -70.f, 10.f, C);
+		TestEqual(TEXT("at -limit, stick down: none"), Tilt.PitchDeg, 0.f, 1e-3f);
+		Tilt.Update(Stick(0.f, 1.f), -70.f, 10.f, C);
+		TestEqual(TEXT("at -limit, stick up: all of it"), Tilt.PitchDeg, 20.f, 1e-3f);
+		Tilt.Update(Stick(0.f, -1.f), 70.f, 10.f, C);
+		TestEqual(TEXT("at the limit, stick down: all of it"), Tilt.PitchDeg, -20.f, 1e-3f);
+
+		// The eased value is held inside the window too: at body 65 the model may add only 5.
+		Tilt.PitchDeg = 20.f;
+		Tilt.Update(Stick(0.f, 1.f), 65.f, 1.f / 120.f, C);
+		TestTrue(TEXT("easing does not pass the limit"), Tilt.PitchDeg <= 5.f + 1e-4f);
+
+		C.MaxPitch = 40.f;
+		Tilt.Update(Stick(0.f, 1.f), 40.f, 10.f, C);
+		TestEqual(TEXT("custom MaxPitch 40: none at the limit"), Tilt.PitchDeg, 0.f, 1e-3f);
+
+		// Beyond reach (body 100 > 70 + 20): the model gives all it has, pulling the nose back.
+		C.MaxPitch = 70.f;
+		Tilt.Update(Stick(0.f, 1.f), 100.f, 10.f, C);
+		TestEqual(TEXT("beyond reach: pulls all the way back"), Tilt.PitchDeg, -20.f, 1e-3f);
 	});
 
 	It("resets to no tilt", [this]()
@@ -118,7 +152,7 @@ void FFlightVisualTiltSpec::Define()
 	{
 		C.MaxVisualRoll = -30.f; C.MaxVisualPitch = -10.f;
 		FFlightVisualTilt Tilt;
-		Tilt.Update(Stick(1.f, 1.f), 10.f, C);
+		Tilt.Update(Stick(1.f, 1.f), 0.f, 10.f, C);
 		TestTrue(TEXT("none"), FMath::IsNearlyZero(Tilt.RollDeg, 1e-6f) && FMath::IsNearlyZero(Tilt.PitchDeg, 1e-6f));
 	});
 }

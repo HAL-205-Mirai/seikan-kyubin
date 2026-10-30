@@ -9,14 +9,30 @@ void FFlightVisualTilt::Reset()
 	PitchDeg = 0.f;
 }
 
-void FFlightVisualTilt::Update(const FFlightCommand& Cmd, float Dt, const FFlightControlParams& C)
+void FFlightVisualTilt::Update(const FFlightCommand& Cmd, float BodyPitchDeg, float Dt, const FFlightControlParams& C)
 {
+	const float Lim = FMath::Clamp(C.MaxPitch, 0.f, FlightCoreLimits::MaxPitch);
+	const float Vis = FMath::Clamp(C.MaxVisualPitch, 0.f, FlightCoreLimits::MaxVisualPitch);
 	const float TargetRoll = Cmd.Turn * FMath::Clamp(C.MaxVisualRoll, 0.f, FlightCoreLimits::MaxVisualRoll);
-	const float TargetPitch = Cmd.Pitch * FMath::Clamp(C.MaxVisualPitch, 0.f, FlightCoreLimits::MaxVisualPitch);
+
+	// The extra pitch may only carry the body up to +/- Lim: at the limit it is 0, past it pulls back.
+	float Lo = FMath::Max(-Vis, -Lim - BodyPitchDeg);
+	float Hi = FMath::Min(Vis, Lim - BodyPitchDeg);
+	if (BodyPitchDeg > Lim + Vis)
+	{
+		Lo = Hi = -Vis; // beyond reach: nose down as far as the model can
+	}
+	else if (BodyPitchDeg < -Lim - Vis)
+	{
+		Lo = Hi = Vis;
+	}
+	const float TargetPitch = FMath::Clamp(Cmd.Pitch * Vis, Lo, Hi);
 
 	// FInterpTo lands on the target when the speed is not above 0, or the step is long enough to reach it.
 	RollDeg = FMath::FInterpTo(RollDeg, TargetRoll, Dt, C.VisualTiltSpeed);
 	PitchDeg = FMath::FInterpTo(PitchDeg, TargetPitch, Dt, C.VisualTiltSpeed);
+	// The body pitched this tick and moved the window: the eased value must not sit outside it even midway.
+	PitchDeg = FMath::Clamp(PitchDeg, Lo, Hi);
 }
 
 FQuat FFlightVisualTilt::MeshRotation(const FFlightBodyParams& P) const
