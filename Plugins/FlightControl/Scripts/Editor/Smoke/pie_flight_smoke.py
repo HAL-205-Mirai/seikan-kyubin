@@ -1,6 +1,7 @@
 """PIE smoke test for the flight control plugin's sample ship; result in Saved/FlightTests/pie_flight_smoke.json.
 
-Runs in /FlightControl/Maps/L_FlightTest. The map has no floor, so the altitude trace has no ground to find
+Runs in /FlightControl/Maps/L_FlightTest, whose test game mode brings the test player controller and its debug HUD
+(both checked at spawn). The map has no floor, so the altitude trace has no ground to find
 (AltitudeM stays 0) and the run must never touch one of its five planet spheres. The ship spawns 30 m up, at rest,
 with no gravity; it hovers with no input, turns with the left stick while standing still (the body turns flat
 without moving and the model banks) and lets go (the turn stops and the model rolls back), pitches with the left
@@ -31,6 +32,8 @@ importlib.reload(flight_pie)
 MAP = "/FlightControl/Maps/L_FlightTest"
 # The ship's spawn transform and location, read when the spawn phase starts.
 SPAWN = {}
+# The test game mode's player controller and HUD classes, read at spawn.
+DEBUG_TOOLS = {}
 # The distance the ship flew before the reset and how far from the spawn it came back; the reset event count.
 RESET = {}
 # The delegate counts the checks read: "reset", "contact", and where each contact happened in "contacts".
@@ -89,6 +92,11 @@ def on_phase_start(name):
     if name == "spawn":
         SPAWN["transform"] = pawn.get_actor_transform()
         SPAWN["location"] = pawn.get_actor_location()
+        # The test game mode's classes, so a setup that forgot them fails here rather than at a missing reset key.
+        controller = unreal.GameplayStatics.get_player_controller(world, 0) if world else None
+        hud = controller.get_hud() if controller else None
+        DEBUG_TOOLS["controller_class"] = controller.get_class().get_name() if controller else None
+        DEBUG_TOOLS["hud_class"] = hud.get_class().get_name() if hud else None
         pawn.on_reset.add_callable(_on_reset)
         pawn.on_contact.add_callable(_on_contact)
     elif name == "full_thrust":
@@ -140,6 +148,7 @@ def evaluate(state):
     s["tuning"] = TUNING
     s["events"] = EVENTS
     s["frame_time"] = FRAME
+    s["debug_tools"] = DEBUG_TOOLS
     s["reset_measurements"] = RESET  # not "reset": that is the last phase's end sample
     t = TRACK
     top = TUNING.get("top_speed", math.nan)  # missing: the check fails
@@ -157,6 +166,9 @@ def evaluate(state):
 
     return {
         "spawned_sample_ship": s["spawn"]["class_name"] == "BP_FlightSampleShip_C",
+        # The test game mode's own classes: the debug panel and the reset key live there, not on the sample ships.
+        "test_map_has_debug_tools": DEBUG_TOOLS.get("controller_class") == "FlightTestPlayerController"
+                                    and DEBUG_TOOLS.get("hud_class") == "FlightDebugHUD",
         "hovers_without_gravity": s["hover"]["speed"] < 0.5 and abs(s["hover"]["v_speed"]) < 0.5,
         "turns_in_place": t["turn_in_place"]["turned"] > 60.0 and moved("turn_in_place") < 100.0
                           and t["turn_in_place"]["max_abs_roll"] < 1.0

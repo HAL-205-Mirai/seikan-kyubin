@@ -6,9 +6,11 @@ W/S pitch, RT or A thrust, A with the trigger pulled for the afterburner, under 
 DA_FlightControlTuning_Default with the code defaults and a 0.5 m ground clearance for the sample hull; creates
 SM_FlightSampleHull, an elongated octahedron (375 x 250 x 100 cm, flat shaded, nose +X, one convex collision
 element); creates BP_FlightSampleShip wired to the hull, the tuning and the input assets; creates
-BP_FlightTestGameMode, whose default pawn is the sample ship; and creates L_FlightTest from the engine's Basic
-template (/Engine/Maps/Templates/Template_Default): its sky and lighting actors are kept as the template has them,
-its floor is deleted, its PlayerStart is moved 30 m up facing +X, and five planet spheres are added as references.
+BP_FlightTestGameMode, whose default pawn is the sample ship, whose HUD is AFlightDebugHUD and whose player
+controller is AFlightTestPlayerController (the test map's debug panel and its reset key); and creates L_FlightTest
+from the engine's Basic template (/Engine/Maps/Templates/Template_Default): its sky and lighting actors are kept as
+the template has them, its floor is deleted, its PlayerStart is moved 30 m up facing +X, and five planet spheres are
+added as references.
 Idempotent: existing assets are reused and their settings and mappings reset, and the map is recreated from the
 template. Runs on the next Slate post-tick (creating assets or editing levels inside the Python commandlet's call
 stack can crash UE 5.7) and writes FLIGHT_RESULT, or Saved/FlightSetup/setup_result.json, with read-back values.
@@ -295,6 +297,8 @@ def _make_mode(ship_bp):
     mode_bp = _blueprint(MODE_NAME, unreal.GameModeBase, GAME_DIR)
     mode_cdo = unreal.get_default_object(mode_bp.generated_class())
     mode_cdo.set_editor_property("default_pawn_class", ship_bp.generated_class())
+    mode_cdo.set_editor_property("hud_class", unreal.FlightDebugHUD.static_class())
+    mode_cdo.set_editor_property("player_controller_class", unreal.FlightTestPlayerController.static_class())
     unreal.BlueprintEditorLibrary.compile_blueprint(mode_bp)
     return mode_bp
 
@@ -512,7 +516,11 @@ def _setup():
     ship = _ship_readback()
     ship_hull = _hull_readback()
     mode_cdo = unreal.get_default_object(unreal.load_asset(f"{GAME_DIR}/{MODE_NAME}").generated_class())
-    mode = {"default_pawn": _path(mode_cdo.get_editor_property("default_pawn_class"))}
+    mode = {
+        "default_pawn": _path(mode_cdo.get_editor_property("default_pawn_class")),
+        "hud": _path(mode_cdo.get_editor_property("hud_class")),
+        "player_controller": _path(mode_cdo.get_editor_property("player_controller_class")),
+    }
     map_readback, map_checks = _map_readback(world)
     map_readback["saved"] = map_saved
     checks = {
@@ -524,6 +532,8 @@ def _setup():
         "ship_input_actions": ship["input_actions_complete"],
         "tuning_ground_clearance": abs(ship["tuning_ground_clearance"] - 0.5) <= 1e-6,
         "mode_default_pawn": str(mode["default_pawn"]).endswith(f"{SHIP_NAME}_C"),
+        "mode_hud": mode["hud"] == _path(unreal.FlightDebugHUD.static_class()),
+        "mode_player_controller": mode["player_controller"] == _path(unreal.FlightTestPlayerController.static_class()),
         "hull_vertices": ship_hull["vertices"] == 24,
         "hull_faces": ship_hull["triangles"] == 8,
         "hull_bounds": _near(ship_hull["min"], HULL_MIN) and _near(ship_hull["max"], HULL_MAX),

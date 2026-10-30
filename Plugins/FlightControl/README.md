@@ -284,7 +284,7 @@ altitude trace has nothing to find and one check only asks that the ship touch n
 spheres included. The world delta is recorded on every tick; under the runner's fixed step it is always 1/120 s, so
 the `frame_time_kept_physics_in_step` guard can only fail when that fixed step is missing (a smoke started from an
 interactive editor, or the flags dropped), and the phase checks fail alongside it rather than instead of it. The
-result is `Saved/FlightTests/pie_flight_smoke.json`; all seventeen checks must be true.
+result is `Saved/FlightTests/pie_flight_smoke.json`; all eighteen checks must be true.
 Before PIE it moves `Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it back afterwards, so a run
 never touches the player's saved keys.
 
@@ -299,6 +299,11 @@ The setup script builds the sample from engine content only:
   sky and lighting (directional light, sky light, sky atmosphere, volumetric cloud, height fog and sky sphere)
   unchanged. The template's floor is deleted, its PlayerStart is moved 30 m up facing +X, and five white planet
   spheres (`/Engine/BasicShapes/Sphere`, `BasicShapeMaterial`) sit at 150 m to 900 m radii as references.
+- `BP_FlightTestGameMode` — the test map's game mode, with the sample ship as its default pawn and the test map's
+  debug tools: `AFlightDebugHUD` draws the flight telemetry (speed, position, rotation, velocity, rates, throttle,
+  model tilt, free look, ground and device) in the top-left corner, and `AFlightTestPlayerController` toggles it with
+  **Tab** or the pad's **View** button and resets the ship to its spawn with **Backspace** or the pad's **Menu**
+  button. Both classes are only for the test map; a game brings its own HUD and player controller.
 
 The sample assets (input, tuning, hull and ship, game mode and test map) can be regenerated with
 `setup_flight_assets.py` under `Scripts/Editor/Setup/`; it deletes and recreates the map from the template, so a

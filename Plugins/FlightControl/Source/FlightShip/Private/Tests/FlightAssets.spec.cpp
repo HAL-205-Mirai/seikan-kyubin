@@ -4,8 +4,10 @@
 #include "Engine/World.h"
 #include "EnhancedActionKeyMapping.h"
 #include "FlightControlTuning.h"
+#include "FlightDebugHUD.h"
 #include "FlightShipPawn.h"
 #include "FlightShipTestWorld.h"
+#include "FlightTestPlayerController.h"
 #include "GameFramework/GameModeBase.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -283,6 +285,11 @@ void FFlightAssetsSpec::Define()
 			TestTrue(TEXT("the sample ship"), Defaults->DefaultPawnClass.Get() == ShipClass);
 			TestEqual(TEXT("default pawn"), Defaults->DefaultPawnClass->GetPathName(),
 				FString(TEXT("/FlightControl/Ship/BP_FlightSampleShip.BP_FlightSampleShip_C")));
+		}
+		if (Defaults)
+		{
+			TestTrue(TEXT("the debug HUD"), Defaults->HUDClass == AFlightDebugHUD::StaticClass());
+			TestTrue(TEXT("the test player controller"), Defaults->PlayerControllerClass == AFlightTestPlayerController::StaticClass());
 		}
 	});
 }
