@@ -95,9 +95,13 @@ void FFlightTestToolsSpec::Define()
 		const FTransform Where = Spawn();
 		Ship->TeleportTo(Where);
 		Controller->Possess(Ship);
-		Ship->TeleportTo(FTransform(Where.GetRotation(), Where.GetLocation() + FVector(1000.0, 0.0, 0.0)));
+		// Moved and turned away from the spawn (45 deg yaw), so the second possess must keep the first rotation too.
+		const FTransform Moved(FRotator(0.0, 135.0, 0.0), Where.GetLocation() + FVector(1000.0, 0.0, 0.0));
+		Ship->TeleportTo(Moved);
+		TestTrue(TEXT("turned away"), Ship->GetActorRotation().Equals(Moved.GetRotation().Rotator(), 1e-3));
 		Controller->Possess(Ship);
 		TestTrue(TEXT("the first spawn is kept"), Controller->GetSpawnTransform().GetLocation().Equals(Where.GetLocation(), 1e-3));
+		TestTrue(TEXT("the first spawn's heading is kept"), Controller->GetSpawnTransform().GetRotation().Rotator().Equals(Where.GetRotation().Rotator(), 1e-3));
 	});
 
 	It("does nothing without a pawn", [this]()

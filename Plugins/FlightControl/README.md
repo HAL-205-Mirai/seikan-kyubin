@@ -162,9 +162,12 @@ Input user settings):
 | Pitch | Left stick Y (stick forward = nose down) | W / S (W = nose down) | `Flight_PitchDown_KBM`, `Flight_PitchUp_KBM` |
 | Throttle | Right trigger, or A held (full thrust) | Left Shift | `Flight_Thrust_Pad`, `Flight_ThrustButton_Pad`, `Flight_Thrust_KBM` |
 | Afterburner | A with the right trigger pulled | Space (with Left Shift) | `Flight_Afterburner_Pad`, `Flight_Afterburner_KBM` |
-| Auto level | Y | R | `Flight_AutoLevel_Pad`, `Flight_AutoLevel_KBM` |
+| Auto level | Y (hold) | R (hold) | `Flight_AutoLevel_Pad`, `Flight_AutoLevel_KBM` |
 | Free look | Right stick | Right mouse held + mouse | `Flight_FreeLook_KBM` |
-| Look | Right stick | Mouse | fixed axes |
+| Look | Right stick (`IA_FlightLookStick`) | Mouse (`IA_FlightLook`) | fixed axes |
+
+Hold Y or R to level off; the pitch also levels off by itself whenever the pitch stick is centred, so the button is
+only needed to level off while the stick is held away from centre.
 
 The stick axes and the look axes are fixed; the layout follows the web prototype. The pad's A carries two names
 (`Flight_ThrustButton_Pad` and `Flight_Afterburner_Pad`); rebind both together to move it.
@@ -274,7 +277,7 @@ Every timeout counts as a failure: the runner kills the editor it started and pr
 `run_editor_script` also puts the player's saves back if a backup is still pending (a timeout kill, a crash, or a
 failed restore), prints `SAVES RESTORED BY THE RUNNER` and fails the run.
 
-The first editor launch compiles shaders and is slow; give `run_editor_script` 1800 s the first time.
+The default timeout is 900 s; pass 1800 the first time, when shaders compile.
 The local MCP plugin used during development (`Plugins/UnrealMcp/`) is not in the repository.
 
 ### Writing an editor script
@@ -334,3 +337,6 @@ The sample uses engine content only:
 
 The sample assets (input, tuning, hull and ship, game mode and test map) are edited directly in the editor. Share
 tuning changes as numbers rather than committing the changed assets.
+
+The plugin's `Content/` is stored in Git LFS; after cloning the repository, run `git lfs pull` before opening the
+sample.
