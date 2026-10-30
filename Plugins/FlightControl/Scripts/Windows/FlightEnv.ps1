@@ -6,14 +6,27 @@ $ErrorActionPreference = 'Stop'
 # The plugin folder is Scripts\Windows\..\..; the repository root is the plugin folder's parent's parent.
 $PluginRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $ProjectRoot = (Resolve-Path (Join-Path $PluginRoot '..\..')).Path
+$ConfigFile = Join-Path $PluginRoot 'Scripts\testing.config.json'
 $projects = @(Get-ChildItem -File -Filter *.uproject -Path $ProjectRoot)
 if ($projects.Count -ne 1) { throw "Expected exactly one .uproject in $ProjectRoot" }
 $ProjectFile = $projects[0].FullName
 $EditorTarget = [IO.Path]::GetFileNameWithoutExtension($ProjectFile) + 'Editor'
 
-# The engine root (the folder that contains Engine\): UE_ROOT if set, otherwise the Epic Games Launcher
-# install of the engine version named in the .uproject (registry), otherwise the default launcher folder.
+# The engine root (the folder that contains Engine\): the ueRoot in Scripts\testing.config.json if set,
+# otherwise UE_ROOT, otherwise the Epic Games Launcher install of the engine version named in the .uproject
+# (registry), otherwise the default launcher folder.
 function Find-UnrealEngine {
+    if (Test-Path $ConfigFile) {
+        try { $config = Get-Content -Raw -Encoding UTF8 $ConfigFile | ConvertFrom-Json }
+        catch { throw "Could not read $($ConfigFile): $($_.Exception.Message)" }
+        if ($config -and $config.ueRoot) {
+            $ueRoot = [string]$config.ueRoot
+            if (-not (Test-Path (Join-Path $ueRoot 'Engine'))) {
+                throw "ueRoot in $($ConfigFile) is '$ueRoot' but it has no Engine folder."
+            }
+            return $ueRoot
+        }
+    }
     if ($env:UE_ROOT) {
         if (Test-Path (Join-Path $env:UE_ROOT 'Engine')) { return $env:UE_ROOT }
         throw "UE_ROOT is set to '$($env:UE_ROOT)' but it has no Engine folder."

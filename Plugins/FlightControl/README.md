@@ -227,14 +227,26 @@ PR 2 adds physics primitives, a camera modifier stack, a parameter multiplier st
 
 ## Tests and smoke
 
-Every entry point has a bash and a Windows batch form; the batch files call the same logic through
-`Scripts/Windows/*.ps1`.
+The runners are Windows batch files; each one just starts its script under `Scripts/Windows/` with Windows
+PowerShell 5.1. There is no bash version.
 
-| Purpose | bash | Windows |
-| --- | --- | --- |
-| Build the editor target | `bash Plugins/FlightControl/Scripts/build_editor.sh` | `Plugins\FlightControl\Scripts\build_editor.bat` |
-| Run the automation tests | `bash Plugins/FlightControl/Scripts/run_tests.sh [filter]` | `Plugins\FlightControl\Scripts\run_tests.bat [filter]` |
-| Run one editor Python script | `bash Plugins/FlightControl/Scripts/run_editor_script.sh <script.py> <result json, relative to Saved/> [timeout]` | `Plugins\FlightControl\Scripts\run_editor_script.bat <script.py> <result json, relative to Saved\> [timeout]` |
+| Purpose | Command |
+| --- | --- |
+| Build the editor target | `Plugins\FlightControl\Scripts\build_editor.bat` |
+| Run the automation tests | `Plugins\FlightControl\Scripts\run_tests.bat [filter]` |
+| Run one editor Python script | `Plugins\FlightControl\Scripts\run_editor_script.bat <script.py> <result json, relative to Saved\> [timeout]` |
+
+The runners look for the engine root (the folder that contains `Engine\`) in this order:
+
+1. The `ueRoot` in `Plugins/FlightControl/Scripts/testing.config.json`, when that file exists and `ueRoot` is not
+   empty.
+2. The `UE_ROOT` environment variable.
+3. The Epic Games Launcher install registered for the engine version in the `.uproject`.
+4. `%ProgramFiles%\Epic Games\UE_<version>`.
+
+To use an engine outside the Epic Games Launcher, copy `testing.config.json.example` to `testing.config.json` in the
+same folder and set `ueRoot`, escaping the backslashes (`"D:\\Program Files\\Epic Games\\UE_5.7"`). The file is
+personal and is not tracked by git. `UE_BUILD`, `UE_CMD` and `UE_EDITOR` still override the three executables.
 
 Close this project's editor before building: Live Coding holds a lock on the module DLL. The test runner prints one
 line per spec and ends with `RESULT succeeded=N failed=0 notRun=0`.
@@ -263,8 +275,7 @@ true.
 ### The PIE smoke
 
 ```
-bash Plugins/FlightControl/Scripts/run_editor_script.sh \
-  Plugins/FlightControl/Scripts/Editor/Smoke/pie_flight_smoke.py FlightTests/pie_flight_smoke.json 1800
+Plugins\FlightControl\Scripts\run_editor_script.bat Plugins\FlightControl\Scripts\Editor\Smoke\pie_flight_smoke.py FlightTests\pie_flight_smoke.json 1800
 ```
 
 It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship through seventeen timed phases (hover,

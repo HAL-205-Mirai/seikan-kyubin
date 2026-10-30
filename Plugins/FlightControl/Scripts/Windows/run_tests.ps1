@@ -1,5 +1,5 @@
 # Runs the FlightControl automation tests headless against the compiled editor module and prints
-# each test, as run_tests.sh does.
+# each test.
 # Usage: Scripts\run_tests.bat [TestFilter]   (default: FlightControl)
 param([string]$Filter = 'FlightControl')
 . "$PSScriptRoot\FlightEnv.ps1"

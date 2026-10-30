@@ -1,5 +1,5 @@
-# Runs one editor Python script in a fresh editor window and prints its failed checks, as
-# run_editor_script.sh does. The script writes its JSON result and quits the editor itself.
+# Runs one editor Python script in a fresh editor window and prints its failed checks. The script
+# writes its JSON result and quits the editor itself.
 # Usage: Scripts\run_editor_script.bat <script.py> <result json, relative to Saved\> [timeout seconds]
 param([string]$Script, [string]$Result, [int]$TimeoutSeconds = 900)
 . "$PSScriptRoot\FlightEnv.ps1"

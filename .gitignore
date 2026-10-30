@@ -92,6 +92,9 @@ Plugins/UnrealMcp
 # Personal Config
 .local
 
+# Personal test-runner engine path (copy Scripts/testing.config.json.example)
+Plugins/FlightControl/Scripts/testing.config.json
+
 # Personal AI workflow files (team rule: never tracked)
 .superpowers/
 .claude/
