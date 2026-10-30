@@ -93,5 +93,17 @@ function Invoke-EditorWithTimeout {
     return $process.ExitCode
 }
 
+# Puts the player's saves back from a backup the editor left pending: it died or was killed before its own
+# restore. Runs save_guard.py with the engine's bundled Python and returns its exit code (0 also when there was
+# nothing to restore). Its line (RESTORED / NOTHING TO RESTORE) and any error go to the console.
+function Restore-PlayerSaves {
+    $python = Join-Path (Find-UnrealEngine) 'Engine\Binaries\ThirdParty\Python3\Win64\python.exe'
+    $guard = Join-Path $PluginRoot 'Scripts\Editor\Lib\save_guard.py'
+    $saves = Join-Path $ProjectRoot 'Saved\SaveGames'
+    $backup = Join-Path $ProjectRoot 'Saved\FlightTests\save_backup'
+    & $python -I $guard restore $saves $backup | Write-Host
+    return $LASTEXITCODE
+}
+
 # Quotes one command-line argument for Start-Process.
 function Quote([string]$Text) { return '"' + $Text + '"' }

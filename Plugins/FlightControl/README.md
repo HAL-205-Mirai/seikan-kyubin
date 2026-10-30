@@ -252,6 +252,11 @@ and is not tracked by git. `UE_BUILD`, `UE_CMD` and `UE_EDITOR` still override t
 Close this project's editor before building: Live Coding holds a lock on the module DLL. The test runner prints one
 line per spec and ends with `RESULT succeeded=N failed=0 notRun=0`.
 
+Every timeout counts as a failure: the runner kills the editor it started and prints
+`TIMEOUT: the editor did not exit in time`, even when the script already wrote an `OK` result. After the editor exits,
+`run_editor_script` also puts the player's saves back if a backup is still pending (a timeout kill, a crash, or a
+failed restore), prints `SAVES RESTORED BY THE RUNNER` and fails the run.
+
 The first editor launch compiles shaders and is slow; give `run_editor_script` 1800 s the first time.
 The local MCP plugin used during development (`Plugins/UnrealMcp/`) is not in the repository.
 

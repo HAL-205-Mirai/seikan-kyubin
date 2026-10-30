@@ -15,16 +15,21 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $timeout = 3600
 if ($env:TEST_TIMEOUT) { $timeout = [int]$env:TEST_TIMEOUT }
 
-$null = Invoke-EditorWithTimeout -Exe $editorCmd -TimeoutSeconds $timeout -StdOut $log -StdErr (Join-Path $out 'run.err.log') -Arguments @(
+$exitCode = Invoke-EditorWithTimeout -Exe $editorCmd -TimeoutSeconds $timeout -StdOut $log -StdErr (Join-Path $out 'run.err.log') -Arguments @(
     (Quote $ProjectFile),
     ('-ExecCmds="Automation RunTests ' + $Filter + '"'),
     '-TestExit="Automation Test Queue Empty"',
     ('-ReportExportPath=' + (Quote $report)),
     '-unattended', '-nullrhi', '-nosplash', '-nosound', '-stdout', '-FullStdOutLogOutput')
+$timedOut = ($exitCode -eq 124)
 
 try { $data = Get-Content -Raw -Encoding UTF8 (Join-Path $report 'index.json') | ConvertFrom-Json }
 catch {
     Write-Output "NO REPORT ($($_.Exception.Message)) - see $log"
+    if ($timedOut) {
+        Write-Output 'TIMEOUT: the editor did not exit in time'
+        exit 1
+    }
     exit 2
 }
 foreach ($test in $data.tests) {
@@ -39,5 +44,10 @@ $ok = [int]$data.succeeded
 $bad = [int]$data.failed
 $skipped = [int]$data.notRun
 Write-Output ('RESULT succeeded={0} failed={1} notRun={2}' -f $ok, $bad, $skipped)
+# A timeout is reported last and always fails the run, even when every test passed before it hit.
+if ($timedOut) {
+    Write-Output 'TIMEOUT: the editor did not exit in time'
+    exit 1
+}
 if ($ok -gt 0 -and $bad -eq 0 -and $skipped -eq 0) { exit 0 }
 exit 1
