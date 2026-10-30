@@ -58,7 +58,7 @@ AFlightShipPawn::AFlightShipPawn()
 	SpringArm->bInheritRoll = true;
 	SpringArm->bEnableCameraLag = false;
 	SpringArm->bEnableCameraRotationLag = false;
-	SpringArm->bDoCollisionTest = true;
+	SpringArm->bDoCollisionTest = DefaultControlParams.bCameraCollisionTest;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
@@ -283,10 +283,9 @@ void AFlightShipPawn::ApplyCameraParams(const FFlightBodyParams& P, const FFligh
 	SpringArm->SetRelativeRotation(FRotator(0.0, P.MeshYawOffsetDeg, 0.0));
 	SpringArm->TargetArmLength = C.ArmLength * FlightCoreMath::CmPerMeter;
 	SpringArm->SocketOffset = FVector(0.0, 0.0, C.CameraHeight * FlightCoreMath::CmPerMeter);
-	SpringArm->ProbeSize = P.CameraProbeRadius * FlightCoreMath::CmPerMeter;
 	SpringArm->bEnableCameraLag = false;
 	SpringArm->bEnableCameraRotationLag = false;
-	SpringArm->bDoCollisionTest = true;
+	SpringArm->bDoCollisionTest = C.bCameraCollisionTest;
 	Camera->SetFieldOfView(C.BaseFOV);
 }
 
@@ -295,6 +294,8 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	SpringArm->SetRelativeRotation(FlightLookMath::ArmRotation(FreeLookOffset, P.MeshYawOffsetDeg));
 	SpringArm->TargetArmLength = C.ArmLength * FlightCoreMath::CmPerMeter;
 	SpringArm->SocketOffset = FVector(0.0, 0.0, C.CameraHeight * FlightCoreMath::CmPerMeter);
+	// The probe follows the tuning every frame too, so CameraProbeRadius can be edited while flying.
+	SpringArm->ProbeSize = P.CameraProbeRadius * FlightCoreMath::CmPerMeter;
 	// Lag is the camera's normal behaviour in flight; the frame after a reset or teleport drops it so the arm snaps to
 	// the new pose. The arm ticks after its owner, so these values reach that tick in the same frame.
 	SpringArm->bEnableCameraLag = !bCameraSnapPending;

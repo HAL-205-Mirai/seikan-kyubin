@@ -273,6 +273,36 @@ void FFlightAssetsSpec::Define()
 		}
 	});
 
+	It("ships the code defaults in the default tuning asset, with the sample's ground clearance", [this]()
+	{
+		const UFlightControlTuning* Tuning = LoadObject<UFlightControlTuning>(nullptr,
+			TEXT("/FlightControl/Tuning/DA_FlightControlTuning_Default.DA_FlightControlTuning_Default"));
+		if (!TestNotNull(TEXT("tuning asset"), Tuning))
+		{
+			return;
+		}
+		// The asset is binary, so a field changed in the editor leaves no diff: compare every field with the code
+		// default by reflection. GroundClearance is the one value the sample sets itself.
+		const FFlightBodyParams BodyDefaults;
+		for (TFieldIterator<FProperty> Property(FFlightBodyParams::StaticStruct()); Property; ++Property)
+		{
+			if (Property->GetFName() == GET_MEMBER_NAME_CHECKED(FFlightBodyParams, GroundClearance))
+			{
+				continue;
+			}
+			TestTrue(*FString::Printf(TEXT("Body.%s is the code default"), *Property->GetName()),
+				Property->Identical_InContainer(&Tuning->Body, &BodyDefaults));
+		}
+		TestEqual(TEXT("the sample hull's ground clearance"), Tuning->Body.GroundClearance, 0.5f);
+
+		const FFlightControlParams ControlDefaults;
+		for (TFieldIterator<FProperty> Property(FFlightControlParams::StaticStruct()); Property; ++Property)
+		{
+			TestTrue(*FString::Printf(TEXT("Control.%s is the code default"), *Property->GetName()),
+				Property->Identical_InContainer(&Tuning->Control, &ControlDefaults));
+		}
+	});
+
 	It("spawns the sample ship from the test game mode", [this]()
 	{
 		if (!RequireAssets())

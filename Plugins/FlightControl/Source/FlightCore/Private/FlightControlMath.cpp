@@ -34,7 +34,7 @@ namespace FlightControlMath
 	double SpeedLimit(bool bAfterburner, const FFlightControlParams& C)
 	{
 		const double Boost = bAfterburner ? FMath::Max<double>(C.AfterburnerMultiplier, FlightCoreLimits::MinAfterburnerMultiplier) : 1.0;
-		return C.TopSpeed * Boost;
+		return FMath::Max<double>(C.TopSpeed, 0.0) * Boost;
 	}
 
 	double ForwardAccel(double ForwardSpeedMs, const FFlightCommand& Cmd, const FFlightControlParams& C, float Dt)
@@ -81,7 +81,10 @@ namespace FlightControlMath
 		const double Lead = C.ControlInterpSpeed > UE_KINDA_SMALL_NUMBER ? Current / C.ControlInterpSpeed : 0.0;
 		const double MaxPitch = FMath::Clamp<double>(C.MaxPitch, 0.0, FlightCoreLimits::MaxPitch);
 		const double Predicted = PitchDeg + Lead;
-		const double Limited = FMath::Clamp(Commanded, (-MaxPitch - Predicted) * C.PitchLimitGain, (MaxPitch - Predicted) * C.PitchLimitGain);
+		// A negative gain would put the clamp's lower bound above its upper bound and turn the limit into a permanent
+		// nose-up command, the flip it exists to prevent: floor it at 0.
+		const double LimitGain = FMath::Max<double>(C.PitchLimitGain, 0.0);
+		const double Limited = FMath::Clamp(Commanded, (-MaxPitch - Predicted) * LimitGain, (MaxPitch - Predicted) * LimitGain);
 		return TargetAngVelWorld - Right * FMath::DegreesToRadians(Limited - Commanded);
 	}
 
@@ -92,12 +95,14 @@ namespace FlightControlMath
 		FlightCoreMath::PitchRollDeg(ControlWorld, PitchDeg, RollDeg);
 		const FVector Right = FlightCoreMath::LevelRight(ControlWorld);
 		const double PitchMax = FMath::Max<double>(C.PitchRate, 0.0);
+		// A negative gain would level off the wrong way, banking or pitching harder: floor it at 0.
+		const double LevelGain = FMath::Max<double>(C.AutoLevelGain, 0.0);
 		// Turn: a flat turn about world up, which leaves pitch and roll alone. Nothing here depends on speed.
 		const double TurnRate = Cmd.Turn * FMath::Max<double>(C.TurnRate, 0.0);
 		// Pitch: nose up is negative about the level right axis.
-		const double PitchRate = Cmd.bAutoLevel ? FMath::Clamp<double>(-PitchDeg * C.AutoLevelGain, -PitchMax, PitchMax) : Cmd.Pitch * PitchMax;
+		const double PitchRate = Cmd.bAutoLevel ? FMath::Clamp<double>(-PitchDeg * LevelGain, -PitchMax, PitchMax) : Cmd.Pitch * PitchMax;
 		// Wings: back to level whatever knocked them; roll right is negative about the nose.
-		const double WingRate = FMath::Clamp<double>(-RollDeg * C.AutoLevelGain, -WingLevelMaxRateDeg, WingLevelMaxRateDeg);
+		const double WingRate = FMath::Clamp<double>(-RollDeg * LevelGain, -WingLevelMaxRateDeg, WingLevelMaxRateDeg);
 		// Degrees to radians in double precision, so the commanded rates come back exactly as the tuning gives them.
 		const FVector Target = FVector::UpVector * FMath::DegreesToRadians(TurnRate)
 			- Right * FMath::DegreesToRadians(PitchRate)

@@ -73,14 +73,19 @@ lets Enhanced Input keep the player's rebound keys.
 
 ### What `LogFlightControl` reports when something is missing
 
-`AFlightShipPawn::BeginPlay` checks the two project settings and logs one `LogFlightControl` **Error** per problem,
+`AFlightShipPawn::BeginPlay` checks the project settings and logs one `LogFlightControl` **Error** per problem,
 once per process:
 
 - `Project Settings > Engine > Physics > Tick Physics Async is off: the ship will not fly. Set
   [/Script/Engine.PhysicsSettings] bTickPhysicsAsync=True (and AsyncFixedTimeStepSize=0.008333) in
   Config/DefaultEngine.ini.`
+- `The async physics step is not 1/120 s: the flight laws are tuned for it and the ship would fly unevenly. Set
+  [/Script/Engine.PhysicsSettings] AsyncFixedTimeStepSize=0.008333 in Config/DefaultEngine.ini.`
 - `Enhanced Input user settings are off: rebound flight keys will not be kept. Set
   [/Script/EnhancedInput.EnhancedInputDeveloperSettings] bEnableUserSettings=True in Config/DefaultInput.ini.`
+- `Project Settings > Engine > Input > Default Classes > Default Input Component Class is not Enhanced Input: the
+  ship ignores player input. Set [/Script/Engine.InputSettings]
+  DefaultInputComponentClass=/Script/EnhancedInput.EnhancedInputComponent in Config/DefaultInput.ini.`
 
 A ship whose `InputActions` is not fully assigned logs a **Warning** when possessed:
 `<pawn>: InputActions are not all assigned (see the ship Blueprint); the ship ignores player input.`
@@ -136,7 +141,8 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
   look).
 
 `TurnRate` (flat turn) and `PitchRate` are fixed rates in degrees per second, independent of speed; only the pitch
-limit slows the nose near `MaxPitch`. The values can be edited while flying in PIE.
+limit slows the nose near `MaxPitch`. The values can be edited while flying in PIE, except `Friction` and
+`Restitution`: those two are read once at `BeginPlay` into the body's physical material.
 
 The asset is binary. Tune it locally and send the numbers back to the team rather than committing the asset. Before
 pulling, throw local changes away with:

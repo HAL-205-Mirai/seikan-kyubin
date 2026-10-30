@@ -146,6 +146,25 @@ void FFlightShipPawnSpec::Define()
 		TickShip(0.01f);
 		TestEqual(TEXT("MaxPitchRateDeg"), Ship->GetTelemetry().MaxPitchRateDeg, 65.f);
 	});
+
+	It("follows the camera collision setting from construction and OnConstruction on", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		USpringArmComponent* Arm = Ship->FindComponentByClass<USpringArmComponent>();
+		if (!TestNotNull(TEXT("spring arm"), Arm))
+		{
+			return;
+		}
+		// The arm must not wait for the first tick to follow the tuning: it is off by default, and the hard-set the
+		// constructor and OnConstruction used to do turned it on before any camera update could correct it.
+		const bool bCollisionTest = FFlightControlParams().bCameraCollisionTest;
+		TestTrue(TEXT("after construction: follows bCameraCollisionTest"), Arm->bDoCollisionTest == bCollisionTest);
+		Ship->ExecuteConstruction(Ship->GetActorTransform(), nullptr, nullptr);
+		TestTrue(TEXT("after OnConstruction: follows bCameraCollisionTest"), Arm->bDoCollisionTest == bCollisionTest);
+	});
 }
 
 #endif

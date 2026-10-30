@@ -266,6 +266,12 @@ void FFlightControlMathSpec::Define()
 			C.AfterburnerMultiplier = 0.5f;
 			TestEqual(TEXT("never slower"), FlightControlMath::SpeedLimit(true, C), 120.0, 1e-9);
 		});
+		It("floors a negative TopSpeed at 0", [this]()
+		{
+			C.TopSpeed = -10.f;
+			TestEqual(TEXT("normal"), FlightControlMath::SpeedLimit(false, C), 0.0, 1e-9);
+			TestEqual(TEXT("afterburner"), FlightControlMath::SpeedLimit(true, C), 0.0, 1e-9);
+		});
 		It("accelerates by the pull, slows by Deceleration and never passes the target in a step", [this]()
 		{
 			const float Dt = 1.f / 120.f;
@@ -364,6 +370,14 @@ void FFlightControlMathSpec::Define()
 			TestEqual(TEXT("75 up"), LimitedPitchRateDeg(FQuat(FRotator(75.0, 0.0, 0.0)), 65.0), 5.0, 1e-3);
 		});
 
+		It("floors a negative PitchLimitGain so the limit cannot lock the nose up", [this]()
+		{
+			C.PitchLimitGain = -2.5f;
+			const double Limited = LimitedPitchRateDeg(FQuat::Identity, 65.0);
+			TestTrue(*FString::Printf(TEXT("no more than the full pull, %.3f"), Limited), Limited <= 65.0 + 1e-6);
+			TestTrue(*FString::Printf(TEXT("no nose-down, %.3f"), Limited), Limited >= -1e-6);
+		});
+
 		It("leads the limit by the current pitch rate over ControlInterpSpeed", [this]()
 		{
 			const FVector Rising(0.0, FMath::DegreesToRadians(-50.0), 0.0);
@@ -423,6 +437,15 @@ void FFlightControlMathSpec::Define()
 		{
 			TestEqual(TEXT("20 right"), BankRateDeg(Att(0.0, 20.0), FlightControlMath::TargetAngVelWorld(Att(0.0, 20.0), FVector::ZeroVector, Stick(0.f, 0.f), C)), -50.0, 1e-3);
 			TestEqual(TEXT("80 left"), BankRateDeg(Att(0.0, -80.0), FlightControlMath::TargetAngVelWorld(Att(0.0, -80.0), FVector::ZeroVector, Stick(0.f, 0.f), C)), 140.0, 1e-3);
+		});
+
+		It("floors a negative AutoLevelGain so the level-off cannot reverse", [this]()
+		{
+			C.AutoLevelGain = -2.5f;
+			const FQuat Nose = Att(10.0, 0.0);
+			TestEqual(TEXT("pitch rate"), PitchRateDeg(Nose, FlightControlMath::TargetAngVelWorld(Nose, FVector::ZeroVector, Stick(0.f, 0.f, true), C)), 0.0, 1e-6);
+			const FQuat Banked = Att(0.0, 20.0);
+			TestEqual(TEXT("bank rate"), BankRateDeg(Banked, FlightControlMath::TargetAngVelWorld(Banked, FVector::ZeroVector, Stick(0.f, 0.f), C)), 0.0, 1e-6);
 		});
 
 		It("flies the target through the rate controller with its own gain and cap", [this]()

@@ -49,7 +49,7 @@ struct FLIGHTCORE_API FFlightTelemetry
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	bool bHasImpact = false;
 
-	/** Throttle setting, 0..1. */
+	/** Trigger pull after the trigger deadzone, 0..1 (the thrust button gives 1). */
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	float Throttle = 0.f;
 
@@ -63,7 +63,7 @@ struct FLIGHTCORE_API FFlightTelemetry
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	FVector2D FreeLookOffset = FVector2D::ZeroVector;
 
-	/** The current max pitch rate, deg/s (depends on speed). */
+	/** The pitch rate at full stick, deg/s (PitchRate; independent of speed). */
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	float MaxPitchRateDeg = 0.f;
 
