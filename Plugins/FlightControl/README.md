@@ -283,10 +283,11 @@ It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship throug
 turn in place, pitch in place, full thrust, afterburner, thrust turn, slowing turn, stop, blocked throttle,
 impulse, unblocked thrust, reset) and checks the measured telemetry and events. The map has no floor, so the
 altitude trace has nothing to find and one check only asks that the ship touch nothing — one of the five planet
-spheres included. The world delta is recorded on every tick; under the runner's fixed step it is always 1/120 s, so
-the `frame_time_kept_physics_in_step` guard can only fail when that fixed step is missing (a smoke started from an
-interactive editor, or the flags dropped), and the phase checks fail alongside it rather than instead of it. The
-result is `Saved/FlightTests/pie_flight_smoke.json`; all eighteen checks must be true.
+spheres included. The world delta is recorded on every tick; the `frame_time_kept_physics_in_step` guard requires
+both its minimum and maximum to be exactly 1/120 s (within 1e-6), so it fails when the runner's fixed step is
+missing or different (a smoke started from an interactive editor, or the flags dropped), and the phase checks fail
+alongside it rather than instead of it. The result is `Saved/FlightTests/pie_flight_smoke.json`; all eighteen
+checks must be true.
 Before PIE it moves `Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it back afterwards, so a run
 never touches the player's saved keys.
 

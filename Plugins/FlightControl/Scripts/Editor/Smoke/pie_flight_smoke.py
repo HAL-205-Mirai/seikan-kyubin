@@ -11,9 +11,10 @@ accelerates on a full trigger to the top speed and lights the afterburner, turns
 follows the nose and the body stays flat), lets the trigger go mid-turn with the stick still held (the turn goes on
 while the ship slows), stops (level and at rest, the model level), has its throttle input blocked (the ship stays
 put), takes a velocity impulse (it moves), thrusts again once the block is lifted, and resets to the spawn point
-from that speed (back at rest). The world's frame time is recorded every tick; the runner's fixed step makes it
-1/120 s, so the frame_time_kept_physics_in_step check can only fail when that step is missing (an interactive
-editor or dropped flags), alongside the phase checks rather than instead of them.
+from that speed (back at rest). The world's frame time is recorded every tick; the frame_time_kept_physics_in_step
+check requires both its minimum and maximum to be exactly 1/120 s, so it fails unless the runner's fixed step is
+the one the phases were measured on (an interactive editor or dropped flags), alongside the phase checks rather
+than instead of them.
 """
 import importlib
 import math
@@ -42,8 +43,8 @@ EVENTS = {}
 TUNING = {}
 # The world frame time seen during the phases: {"min": ..., "max": ...} seconds.
 FRAME = {}
-# Values seen while a phase runs: phase -> {"max_abs_roll", "max_pitch", "max_speed", "turned", "start_com", "com",
-# "start_speed", "visual_roll", "visual_pitch", "heading"}.
+# Values seen while a phase runs: phase -> {"max_abs_roll", "max_pitch", "max_speed", "max_throttle", "turned",
+# "start_com", "com", "start_speed", "visual_roll", "visual_pitch", "heading"}.
 TRACK = {}
 
 PHASES = [
@@ -93,7 +94,7 @@ def on_phase_start(name):
         SPAWN["transform"] = pawn.get_actor_transform()
         SPAWN["location"] = pawn.get_actor_location()
         # The test game mode's classes, so a setup that forgot them fails here rather than at a missing reset key.
-        controller = unreal.GameplayStatics.get_player_controller(world, 0) if world else None
+        controller = unreal.GameplayStatics.get_player_controller(world, 0)
         hud = controller.get_hud() if controller else None
         DEBUG_TOOLS["controller_class"] = controller.get_class().get_name() if controller else None
         DEBUG_TOOLS["hud_class"] = hud.get_class().get_name() if hud else None
@@ -126,13 +127,14 @@ def on_tick(name, pawn):
     com = pawn.get_body().get_center_of_mass()
     track = TRACK.get(name)
     if track is None:
-        track = TRACK[name] = {"max_abs_roll": 0.0, "max_pitch": -90.0, "max_speed": 0.0, "turned": 0.0,
-                               "start_com": (com.x, com.y, com.z), "start_speed": t.speed_ms,
+        track = TRACK[name] = {"max_abs_roll": 0.0, "max_pitch": -90.0, "max_speed": 0.0, "max_throttle": 0.0,
+                               "turned": 0.0, "start_com": (com.x, com.y, com.z), "start_speed": t.speed_ms,
                                "visual_roll": t.visual_roll_deg, "visual_pitch": t.visual_pitch_deg, "heading": None}
     track["com"] = (com.x, com.y, com.z)
     track["max_abs_roll"] = max(track["max_abs_roll"], abs(t.roll_deg))
     track["max_pitch"] = max(track["max_pitch"], t.pitch_deg)
     track["max_speed"] = max(track["max_speed"], t.speed_ms)
+    track["max_throttle"] = max(track["max_throttle"], t.throttle)
     forward = flight_pie.nose(pawn)
     heading = math.degrees(math.atan2(forward.y, forward.x))
     if track["heading"] is not None:
@@ -183,19 +185,23 @@ def evaluate(state):
         "centred_stick_levels_pitch_and_model": abs(s["level"]["pitch"]) < 3.0
                                                 and abs(t["level"]["visual_pitch"]) < 2.0,
         "diagonal_stick_keeps_the_wings_level": t["diagonal"]["max_abs_roll"] < 1.0
-                                                and t["diagonal"]["turned"] > 60.0,
+                                                and t["diagonal"]["turned"] > 60.0
+                                                and t["diagonal"]["max_pitch"] > 20.0,
         "full_thrust_reaches_top_speed": abs(s["full_thrust"]["speed"] - top) < 0.03 * top,
         "afterburner_goes_faster": top * 1.3 < s["afterburner"]["speed"] <= top * mult * 1.02,
         "thrust_turn_follows_the_nose": t["thrust_turn"]["turned"] > 60.0
+                                        and s["thrust_turn"]["sideslip"] is not None
                                         and s["thrust_turn"]["sideslip"] < 10.0
                                         and t["thrust_turn"]["max_abs_roll"] < 1.0,
         "turns_while_slowing": t["turn_slowing"]["turned"] > 150.0
                                and s["turn_slowing"]["speed"] < t["turn_slowing"]["start_speed"] - 20.0,
         "stops_and_levels": s["stop"]["speed"] < 1.0 and abs(s["stop"]["pitch"]) < 3.0
                             and abs(s["stop"]["roll"]) < 3.0 and s["stop"]["ang_speed"] < 1.0
-                            and abs(t["stop"]["visual_roll"]) < 2.0,
+                            and abs(t["stop"]["visual_roll"]) < 2.0
+                            and abs(t["stop"]["visual_pitch"]) < 2.0,
         "blocked_throttle_holds_still": t["blocked_throttle"]["max_speed"] < 0.5
-                                        and s["blocked_throttle"]["throttle"] < 0.01,
+                                        and s["blocked_throttle"]["throttle"] < 0.01
+                                        and t["blocked_throttle"]["max_throttle"] == 0.0,
         "impulse_moves_the_ship": t["impulse"]["max_speed"] > 5.0,
         "reset_returns_at_rest": RESET.get("travelled", 0.0) > 1000.0
                                  and RESET.get("from_spawn", 1e9) < 100.0
@@ -205,13 +211,14 @@ def evaluate(state):
                                  and EVENTS.get("reset", 0) == 1,
         # The map has no floor, so there is no altitude to keep clear of; the ship must simply touch nothing.
         "flies_clear_without_contacts": EVENTS.get("contact", 0) == 0,
-        # The editor runs on a fixed 1/120 s step, so the frame rate only stretches wall time; a longer frame
-        # means the physics and the phases are not in step and the measured flight cannot be trusted.
-        "frame_time_kept_physics_in_step": FRAME.get("max", 1.0) <= 1.0 / 30.0 + 1e-3,
+        # The runner's fixed step must be exactly 1/120 s: any other step means the physics and the phases are not
+        # in step and the measured flight cannot be trusted. Missing data fails the check.
+        "frame_time_kept_physics_in_step": abs(FRAME.get("min", 0.0) - 1.0 / 120.0) < 1e-6
+                                           and abs(FRAME.get("max", 0.0) - 1.0 / 120.0) < 1e-6,
     }
 
 
 flight_pie.run_phases("flight_smoke", MAP, PHASES, evaluate,
                       flight_pie.saved_path("FlightTests", "pie_flight_smoke.json"),
-                      on_phase_start, on_tick=on_tick)
+                      on_phase_start, on_tick=on_tick, expected_checks=18)
 print("SCHEDULED pie_flight_smoke")

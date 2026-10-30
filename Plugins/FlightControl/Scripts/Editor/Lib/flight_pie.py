@@ -55,8 +55,11 @@ def sample(pawn):
     body = pawn.get_body()  # the physics body, not the visible mesh that only shows the ship
     velocity = body.get_physics_linear_velocity()
     forward = nose(pawn)
-    speed = velocity.length()
-    cos = unreal.MathLibrary.dot_vector_vector(velocity, forward) / speed if speed > 1.0 else 1.0
+    speed = velocity.length()  # cm/s
+    sideslip = None  # no reading below 1 m/s: the velocity direction is noise, not a measurement
+    if speed > 100.0:
+        cos = unreal.MathLibrary.dot_vector_vector(velocity, forward) / speed
+        sideslip = math.degrees(math.acos(max(-1.0, min(1.0, cos))))
     location = pawn.get_actor_location()
     com = body.get_center_of_mass()
     return {
@@ -64,7 +67,7 @@ def sample(pawn):
         "pitch": t.pitch_deg, "roll": t.roll_deg, "landed": t.landed,
         "ang_speed": body.get_physics_angular_velocity_in_degrees().length(),
         "throttle": t.throttle, "max_pitch_rate": t.max_pitch_rate_deg,
-        "sideslip": math.degrees(math.acos(max(-1.0, min(1.0, cos)))),
+        "sideslip": sideslip,
         "heading": math.degrees(math.atan2(forward.y, forward.x)),
         "location": [location.x, location.y, location.z],
         "com": [com.x, com.y, com.z],
@@ -98,9 +101,10 @@ def _set_background_throttle(enabled):
         return None
 
 
-def run_phases(name, map_path, phases, evaluate, result_path, on_phase_start=None, on_finish=None, on_tick=None):
+def run_phases(name, map_path, phases, evaluate, result_path, on_phase_start=None, on_finish=None, on_tick=None,
+               expected_checks=None):
     """Opens map_path, starts PIE and flies phases: [(phase_name, game_seconds, override dict or None)];
-    evaluate(state) -> {check: bool}.
+    evaluate(state) -> {check: bool}; expected_checks, when given, is the number of checks the run must produce.
 
     on_tick(phase_name, pawn) runs on every editor tick while a phase is running, for checks that must hold
     throughout a phase rather than at its end.
@@ -110,19 +114,42 @@ def run_phases(name, map_path, phases, evaluate, result_path, on_phase_start=Non
     back before on_finish runs.
 
     The result goes to the runner's FLIGHT_RESULT when it sets one, else to result_path; with
-    FLIGHT_QUIT_WHEN_DONE=1 the editor quits once it is written.
+    FLIGHT_QUIT_WHEN_DONE=1 the editor quits once it is written. A run that cannot even set the saves aside writes
+    its error at once, so it reports instead of waiting for the runner's timeout.
     """
     unreal.EditorPythonScripting.set_keep_python_script_alive(True)  # the phases run after this script returns
     result_path = os.environ.get("FLIGHT_RESULT") or result_path
-    if os.path.exists(result_path):
-        os.remove(result_path)
+
+    def write_result(out):
+        """Writes the result, and quits the editor when the runner asks for it even if the write fails."""
+        try:
+            directory = os.path.dirname(result_path)
+            if directory:
+                os.makedirs(directory, exist_ok=True)
+            with open(result_path, "w", encoding="utf-8") as f:
+                json.dump(out, f, indent=1, default=str)
+        finally:
+            # Quit even when the result could not be written, so the runner reports NO RESULT instead of a timeout.
+            if os.environ.get("FLIGHT_QUIT_WHEN_DONE") == "1":
+                unreal.SystemLibrary.quit_editor()
+
     save_dir, backup_dir = saved_path("SaveGames"), saved_path("FlightTests", "save_backup")
-    save_guard.backup(save_dir, backup_dir, SAVE_SLOTS)
+    try:
+        if os.path.exists(result_path):
+            os.remove(result_path)
+        save_guard.backup(save_dir, backup_dir, SAVE_SLOTS)
+    except Exception:
+        # Without a tick callback nothing would report or quit, so the run would wait for the runner's timeout.
+        write_result({"ok": False, "error": traceback.format_exc()})
+        return
     # A background editor is throttled to a few fps; phases use game time, this just keeps them fast.
-    state = {"stage": "start", "samples": {}, "index": -1, "ticks": 0,
+    state = {"stage": "start", "samples": {}, "index": -1, "ticks": 0, "done": False,
              "throttle": _set_background_throttle(False)}
 
     def finish(error=None):
+        if state.get("done"):  # evaluate() raising calls finish() again from tick's except
+            return
+        state["done"] = True
         unreal.unregister_slate_post_tick_callback(state["handle"])
         if state["throttle"] is not None:
             _set_background_throttle(state["throttle"])
@@ -141,16 +168,25 @@ def run_phases(name, map_path, phases, evaluate, result_path, on_phase_start=Non
         if error:
             out["error"] = error
         else:
-            out["checks"] = evaluate(state)
-            out["ok"] = all(out["checks"].values())
-        try:
-            os.makedirs(os.path.dirname(result_path), exist_ok=True)
-            with open(result_path, "w", encoding="utf-8") as f:
-                json.dump(out, f, indent=1, default=str)
-        finally:
-            # Quit even when the result could not be written, so the runner reports NO RESULT instead of a timeout.
-            if os.environ.get("FLIGHT_QUIT_WHEN_DONE") == "1":
-                unreal.SystemLibrary.quit_editor()
+            try:
+                checks = evaluate(state)
+            except Exception:
+                out["error"] = traceback.format_exc()
+            else:
+                out["checks"] = checks
+                problems = []
+                if not checks:
+                    problems.append("no checks were evaluated")
+                else:
+                    failed = [check for check, passed in checks.items() if not passed]
+                    if failed:
+                        problems.append("failed checks: " + ", ".join(failed))
+                    if expected_checks is not None and len(checks) != expected_checks:
+                        problems.append("expected %d checks, got %d" % (expected_checks, len(checks)))
+                if problems:
+                    out["error"] = "; ".join(problems)
+                out["ok"] = not problems
+        write_result(out)
 
     def tick(_delta):
         try:
