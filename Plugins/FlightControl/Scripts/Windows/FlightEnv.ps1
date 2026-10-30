@@ -39,7 +39,7 @@ function Find-UnrealEngine {
     }
     $default = Join-Path $env:ProgramFiles "Epic Games\UE_$version"
     if (Test-Path (Join-Path $default 'Engine')) { return $default }
-    throw "Unreal Engine $version not found. Install it with the Epic Games Launcher, or set UE_ROOT to the folder that contains Engine\."
+    throw "Unreal Engine $version not found. Install it with the Epic Games Launcher, or set ueRoot in Scripts\testing.config.json (see testing.config.json.example), or UE_ROOT, to the folder that contains Engine\."
 }
 
 # An engine executable, or the override in the named environment variable (UE_BUILD, UE_CMD, UE_EDITOR).

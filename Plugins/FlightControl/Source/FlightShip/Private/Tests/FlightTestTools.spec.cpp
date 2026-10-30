@@ -75,10 +75,14 @@ void FFlightTestToolsSpec::Define()
 		const FTransform Where = Spawn();
 		Ship->TeleportTo(Where);
 		Controller->Possess(Ship);
-		Ship->TeleportTo(FTransform(Where.GetRotation(), Where.GetLocation() + FVector(1000.0, 0.0, 0.0)));
-		TestTrue(TEXT("moved 10 m away"), Ship->GetActorLocation().Equals(Where.GetLocation() + FVector(1000.0, 0.0, 0.0), 1e-3));
+		// Moved and turned away from the spawn (45 deg yaw), so the reset has to bring the rotation back too.
+		const FTransform Moved(FRotator(0.0, 135.0, 0.0), Where.GetLocation() + FVector(1000.0, 0.0, 0.0));
+		Ship->TeleportTo(Moved);
+		TestTrue(TEXT("moved 10 m away"), Ship->GetActorLocation().Equals(Moved.GetLocation(), 1e-3));
+		TestTrue(TEXT("turned away"), Ship->GetActorRotation().Equals(Moved.GetRotation().Rotator(), 1e-3));
 		Controller->ResetShipToSpawn();
 		TestTrue(TEXT("back at the spawn"), Ship->GetActorLocation().Equals(Where.GetLocation(), 1e-3));
+		TestTrue(TEXT("facing the spawn's way"), Ship->GetActorRotation().Equals(Where.GetRotation().Rotator(), 1e-3));
 		TestEqual(TEXT("reset event"), Listener->ResetCount, 1);
 	});
 

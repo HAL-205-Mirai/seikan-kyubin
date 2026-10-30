@@ -160,7 +160,8 @@ Input user settings):
 | Free look | Right stick | Right mouse held + mouse | `Flight_FreeLook_KBM` |
 | Look | Right stick | Mouse | fixed axes |
 
-The stick axes and the look axes are fixed; the layout follows the web prototype.
+The stick axes and the look axes are fixed; the layout follows the web prototype. The pad's A carries two names
+(`Flight_ThrustButton_Pad` and `Flight_Afterburner_Pad`); rebind both together to move it.
 
 `InputMappingPriority` on the pawn (default `0`) is the priority its context is added at. A game's own mapping
 contexts go above it (higher priority) so they can take keys from the flight when needed.
@@ -244,8 +245,9 @@ The runners look for the engine root (the folder that contains `Engine\`) in thi
 4. `%ProgramFiles%\Epic Games\UE_<version>`.
 
 To use an engine outside the Epic Games Launcher, copy `testing.config.json.example` to `testing.config.json` in the
-same folder and set `ueRoot`, escaping the backslashes (`"D:\\Program Files\\Epic Games\\UE_5.7"`). The file is
-personal and is not tracked by git. `UE_BUILD`, `UE_CMD` and `UE_EDITOR` still override the three executables.
+same folder and set `ueRoot`, escaping the backslashes (`"D:\\Program Files\\Epic Games\\UE_5.7"`); it must be an
+absolute path, since a relative value resolves against the folder the `.bat` was started from. The file is personal
+and is not tracked by git. `UE_BUILD`, `UE_CMD` and `UE_EDITOR` still override the three executables.
 
 Close this project's editor before building: Live Coding holds a lock on the module DLL. The test runner prints one
 line per spec and ends with `RESULT succeeded=N failed=0 notRun=0`.

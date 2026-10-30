@@ -195,9 +195,9 @@ void FFlightControlMathSpec::Define()
 		{
 			FFlightRawInput Raw;
 			Raw.bAfterburner = true;
-			TestFalse(TEXT("A alone"), FlightControlMath::ShapeInput(Raw, P, C).bAfterburner);
+			TestFalse(TEXT("afterburner alone (Space)"), FlightControlMath::ShapeInput(Raw, P, C).bAfterburner);
 			Raw.Throttle = 1.f;
-			TestTrue(TEXT("A with RT"), FlightControlMath::ShapeInput(Raw, P, C).bAfterburner);
+			TestTrue(TEXT("afterburner with the trigger / Shift"), FlightControlMath::ShapeInput(Raw, P, C).bAfterburner);
 		});
 		It("thrusts fully on the thrust button and lights the afterburner only with the trigger", [this]()
 		{

@@ -21,12 +21,12 @@ void AFlightDebugHUD::DrawHUD()
 {
 	Super::DrawHUD();
 
-	const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetOwningPawn());
 	UFont* Font = GEngine ? GEngine->GetSmallFont() : nullptr;
-	if (!bShowFlightDebug || !Ship || !Font || !Canvas)
+	if (!ShouldDrawFlightDebug() || !Font || !Canvas)
 	{
 		return;
 	}
+	const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetOwningPawn());
 
 	const TArray<FString> Lines = FlightDebugText::Lines(
 		Ship->GetTelemetry(), Ship->GetActorLocation(), Ship->GetActorRotation(), Ship->GetFlightVelocity());
