@@ -9,8 +9,9 @@
 #include "FlightShipPawn.h"
 
 /**
- * The flight-ship specs' shared world setup and helpers: a bare game world and a ship with no mesh (so no physics
- * body), ticked by hand. The pawn and API specs both include this.
+ * The flight-ship specs' shared world setup and helpers: a bare game world (with InitializeActorsForPlay for the
+ * specs that dispatch hits) and a ship with no mesh (so no physics body), ticked by hand. The pawn and API specs both
+ * include this.
  */
 namespace FlightShipTest
 {
@@ -18,6 +19,19 @@ namespace FlightShipTest
 	inline UWorld* CreateWorld()
 	{
 		return UWorld::CreateWorld(EWorldType::Game, false);
+	}
+
+	/**
+	 * Initializes the world's actors for play. Without it AActor::ProcessEvent drops a delegate-dispatched UFUNCTION
+	 * call (e.g. the ship's OnMeshHit bound in BeginPlay), so a broadcast hit silently does nothing. The pawn spec
+	 * never dispatches a hit and keeps using the bare world.
+	 */
+	inline void InitializeActorsForPlay(UWorld* World)
+	{
+		if (World)
+		{
+			World->InitializeActorsForPlay(FURL());
+		}
 	}
 
 	/** Spawns the world's ship; nullptr when the world is gone. */

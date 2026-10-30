@@ -265,7 +265,7 @@ void FFlightAssetsSpec::Define()
 		const FObjectProperty* TuningProperty = FindFProperty<FObjectProperty>(ShipClass, TEXT("Tuning"));
 		UFlightControlTuning* Tuning = TuningProperty
 			? Cast<UFlightControlTuning>(TuningProperty->GetObjectPropertyValue_InContainer(BlueprintShip)) : nullptr;
-		if (TestNotNull(TEXT("tuning asset"), Tuning))
+		if (TestNotNull(TEXT("tuning asset (run git lfs pull if missing)"), Tuning))
 		{
 			TestEqual(TEXT("tuning"), Tuning->GetPathName(),
 				FString(TEXT("/FlightControl/Tuning/DA_FlightControlTuning_Default.DA_FlightControlTuning_Default")));
@@ -277,7 +277,7 @@ void FFlightAssetsSpec::Define()
 	{
 		const UFlightControlTuning* Tuning = LoadObject<UFlightControlTuning>(nullptr,
 			TEXT("/FlightControl/Tuning/DA_FlightControlTuning_Default.DA_FlightControlTuning_Default"));
-		if (!TestNotNull(TEXT("tuning asset"), Tuning))
+		if (!TestNotNull(TEXT("tuning asset (run git lfs pull if missing)"), Tuning))
 		{
 			return;
 		}

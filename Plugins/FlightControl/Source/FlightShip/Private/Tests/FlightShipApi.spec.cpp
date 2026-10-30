@@ -45,14 +45,11 @@ void FFlightShipApiSpec::Define()
 {
 	BeforeEach([this]()
 	{
-		// The same bare world as the pawn spec: no game mode, no controller, and a ship without a mesh (so no physics
-		// body). The listener is the object the ship's delegates call. Actors must be initialized for AActor::
-		// ProcessEvent to run a delegate's UFUNCTION (OnMeshHit): without it the hit broadcast silently does nothing.
+		// The same bare world as the pawn spec, with its actors initialized for play: AActor::ProcessEvent only runs a
+		// delegate's UFUNCTION (OnMeshHit) after that, and without it the hit broadcast silently does nothing. The
+		// listener is the object the ship's delegates call.
 		World = FlightShipTest::CreateWorld();
-		if (World)
-		{
-			World->InitializeActorsForPlay(FURL());
-		}
+		FlightShipTest::InitializeActorsForPlay(World);
 		Ship = FlightShipTest::SpawnShip(World);
 		if (!TestNotNull(TEXT("ship spawned"), Ship))
 		{
@@ -133,6 +130,10 @@ void FFlightShipApiSpec::Define()
 		Ship->ResetTo(FTransform::Identity);
 		TestFalse(TEXT("impact cleared"), Ship->GetTelemetry().bHasImpact);
 		TestEqual(TEXT("impact speed cleared"), Ship->GetTelemetry().LastImpactMs, 0.f);
+		// The broadcast handlers see a settled ship, not the telemetry the last tick measured.
+		TestEqual(TEXT("thrust telemetry cleared"), Ship->GetTelemetry().Throttle, 0.f);
+		TestFalse(TEXT("afterburner telemetry cleared"), Ship->GetTelemetry().bAfterburner);
+		TestFalse(TEXT("landed telemetry cleared"), Ship->GetTelemetry().bLanded);
 		TestEqual(TEXT("reset events"), Listener->EventOrder.Num(), 2);
 		if (Listener->EventOrder.Num() == 2)
 		{
@@ -141,6 +142,24 @@ void FFlightShipApiSpec::Define()
 		}
 		Input(FFlightRawInput(), 0.001f);
 		TestEqual(TEXT("no second afterburner change"), Listener->AfterburnerCount, 2);
+		TestFalse(TEXT("not landed after the reset"), Ship->GetTelemetry().bLanded);
+	});
+
+	It("forgets the last hit on ResetTo, so resting afterwards does not land again", [this]()
+	{
+		if (!Ship || !Listener || !GiveBodyPhysics())
+		{
+			return;
+		}
+		Ship->DispatchBeginPlay();
+		// A hit this fresh would keep IsInContact true for the contact window if LastHitTime survived the reset.
+		FHitResult Hit;
+		Hit.ImpactNormal = FVector::UpVector;
+		Hit.ImpactPoint = Ship->GetActorLocation() - FVector(0.0, 0.0, 100.0);
+		Ship->GetBody()->OnComponentHit.Broadcast(Ship->GetBody(), nullptr, nullptr, FVector::ZeroVector, Hit);
+		Ship->ResetTo(Ship->GetActorTransform());
+		// Longer than LandedHoldTime at rest: still in contact would land the ship again.
+		Input(FFlightRawInput(), FFlightBodyParams().LandedHoldTime + 0.1f);
 		TestFalse(TEXT("not landed after the reset"), Ship->GetTelemetry().bLanded);
 	});
 

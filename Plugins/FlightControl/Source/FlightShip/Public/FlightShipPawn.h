@@ -64,8 +64,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Flight")
 	void GetEffectiveControlParams(FFlightControlParams& OutControl) const;
 
-	/** Test and smoke hook (development builds only): while enabled, Input replaces the player's input (input blocks
-	 *  still apply). */
+	/** Test and smoke hook: while enabled, Input replaces the player's input (input blocks still apply). Only the
+	 *  Blueprint node is development-only; C++ calls it in every build. */
 	UFUNCTION(BlueprintCallable, Category = "Flight|Debug", meta = (DevelopmentOnly))
 	void SetDebugInputOverride(bool bEnabled, const FFlightRawInput& Input);
 

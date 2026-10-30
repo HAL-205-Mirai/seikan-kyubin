@@ -82,7 +82,7 @@ namespace FlightControlMath
 		const double MaxPitch = FMath::Clamp<double>(C.MaxPitch, 0.0, FlightCoreLimits::MaxPitch);
 		const double Predicted = PitchDeg + Lead;
 		// A negative gain would put the clamp's lower bound above its upper bound and turn the limit into a permanent
-		// nose-up command, the flip it exists to prevent: floor it at 0.
+		// nose-up command, the flip it exists to prevent: floor it at 0 (0 holds the pitch).
 		const double LimitGain = FMath::Max<double>(C.PitchLimitGain, 0.0);
 		const double Limited = FMath::Clamp(Commanded, (-MaxPitch - Predicted) * LimitGain, (MaxPitch - Predicted) * LimitGain);
 		return TargetAngVelWorld - Right * FMath::DegreesToRadians(Limited - Commanded);

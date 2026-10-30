@@ -31,6 +31,16 @@ void FFlightShipConfigSpec::Define()
 		}
 	});
 
+	It("does not ask for the step when async physics is off", [this]()
+	{
+		const TArray<FString> Problems = FlightShipConfig::FindConfigProblems(false, true, true, 1.f / 60.f);
+		if (TestEqual(TEXT("one problem"), Problems.Num(), 1))
+		{
+			TestTrue(TEXT("the async setting named"), Problems[0].Contains(TEXT("bTickPhysicsAsync=True")));
+			TestFalse(TEXT("the step is not a separate problem"), Problems[0].Contains(TEXT("The async physics step is not 1/120 s")));
+		}
+	});
+
 	It("asks for the 1/120 s async physics step", [this]()
 	{
 		const TArray<FString> Problems = FlightShipConfig::FindConfigProblems(true, true, true, 1.f / 60.f);

@@ -144,8 +144,9 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
 limit slows the nose near `MaxPitch`. The values can be edited while flying in PIE, except `Friction` and
 `Restitution`: those two are read once at `BeginPlay` into the body's physical material.
 
-The asset is binary. Tune it locally and send the numbers back to the team rather than committing the asset. Before
-pulling, throw local changes away with:
+The asset is binary. Tune a copy locally and send the numbers back to the team rather than committing the asset:
+editing `DA_FlightControlTuning_Default` itself makes the asset test fail, which pins it to the code defaults.
+Before pulling, throw local changes away with:
 
 ```
 git checkout -- Plugins/FlightControl/Content/Tuning/DA_FlightControlTuning_Default.uasset
@@ -166,8 +167,8 @@ Input user settings):
 | Free look | Right stick | Right mouse held + mouse | `Flight_FreeLook_KBM` |
 | Look | Right stick (`IA_FlightLookStick`) | Mouse (`IA_FlightLook`) | fixed axes |
 
-Hold Y or R to level off; the pitch also levels off by itself whenever the pitch stick is centred, so the button is
-only needed to level off while the stick is held away from centre.
+Hold Y or R to level off; the pitch also levels off by itself whenever the pitch stick is centred (W / S released),
+so the button is only needed to level off while the stick is held away from centre.
 
 The stick axes and the look axes are fixed; the layout follows the web prototype. The pad's A carries two names
 (`Flight_ThrustButton_Pad` and `Flight_Afterburner_Pad`); rebind both together to move it.
@@ -277,7 +278,8 @@ Every timeout counts as a failure: the runner kills the editor it started and pr
 `run_editor_script` also puts the player's saves back if a backup is still pending (a timeout kill, a crash, or a
 failed restore), prints `SAVES RESTORED BY THE RUNNER` and fails the run.
 
-The default timeout is 900 s; pass 1800 the first time, when shaders compile.
+`run_editor_script`'s default timeout is 900 s; pass 1800 the first time, when shaders compile. `run_tests` waits
+3600 s by default (`TEST_TIMEOUT` overrides it).
 The local MCP plugin used during development (`Plugins/UnrealMcp/`) is not in the repository.
 
 ### Writing an editor script

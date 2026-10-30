@@ -141,7 +141,7 @@ void AFlightShipPawn::BeginPlay()
 
 	Body->OnComponentHit.AddDynamic(this, &AFlightShipPawn::OnMeshHit);
 	// A ship placed in the level keeps whatever its Blueprint was compiled with; apply the active tuning's camera here
-	// too, so its probe radius and FOV are not stale.
+	// too, so its arm, collision test and FOV are not stale.
 	ApplyCameraParams(P, GetControlParams());
 
 	// The project settings the ship cannot fly (or keep rebound keys) without. Said once per process per problem, so a
@@ -232,6 +232,10 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	LastHitTime = -1.0e9;
 	Telemetry.bHasImpact = false;
 	Telemetry.LastImpactMs = 0.f;
+	// Handlers of the broadcasts below see a settled ship, not the state the last tick measured.
+	Telemetry.Throttle = 0.f;
+	Telemetry.bAfterburner = false;
+	Telemetry.bLanded = false;
 	Landing = FFlightLandingDetector();
 	// The camera follows the jump without lag this frame: the spring arm ticks after this actor, so it snaps to the new
 	// pose instead of sweeping to it. Tick turns the lag back on.

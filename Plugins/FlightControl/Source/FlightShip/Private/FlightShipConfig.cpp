@@ -20,7 +20,8 @@ TArray<FString> FlightShipConfig::FindConfigProblems(bool bTickPhysicsAsync, boo
 	{
 		Problems.Add(TEXT("Project Settings > Engine > Physics > Tick Physics Async is off: the ship will not fly. Set [/Script/Engine.PhysicsSettings] bTickPhysicsAsync=True (and AsyncFixedTimeStepSize=0.008333) in Config/DefaultEngine.ini."));
 	}
-	if (!FMath::IsNearlyEqual(AsyncFixedTimeStepSize, ExpectedAsyncFixedTimeStepSize, AsyncFixedTimeStepSizeTolerance))
+	// With async physics off the step is not used at all, and the message above already asks for both settings.
+	if (bTickPhysicsAsync && !FMath::IsNearlyEqual(AsyncFixedTimeStepSize, ExpectedAsyncFixedTimeStepSize, AsyncFixedTimeStepSizeTolerance))
 	{
 		Problems.Add(TEXT("The async physics step is not 1/120 s: the flight laws are tuned for it and the ship would fly unevenly. Set [/Script/Engine.PhysicsSettings] AsyncFixedTimeStepSize=0.008333 in Config/DefaultEngine.ini."));
 	}

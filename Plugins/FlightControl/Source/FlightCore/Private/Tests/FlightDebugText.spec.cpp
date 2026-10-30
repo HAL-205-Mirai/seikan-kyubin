@@ -32,16 +32,16 @@ void FFlightDebugTextSpec::Define()
 		{
 			return;
 		}
-		TestEqual(TEXT("speed"), Lines[0].Text, FString(TEXT("Speed 44 km/h  12.3 m/s (H 12.0, V 2.0)")));
-		TestEqual(TEXT("position"), Lines[1].Text, FString(TEXT("Position 1.0, -2.5, 30.0 m")));
-		TestEqual(TEXT("rotation"), Lines[2].Text, FString(TEXT("Rotation P 10.0  Y 90.0  R 0.0 deg")));
-		TestEqual(TEXT("velocity"), Lines[3].Text, FString(TEXT("Velocity 12.0, 0.0, 2.0 m/s")));
-		TestEqual(TEXT("rates"), Lines[4].Text, FString(TEXT("Rates R 0.0  P 0.0  Y 0.0 deg/s")));
-		TestEqual(TEXT("throttle"), Lines[5].Text, FString(TEXT("Throttle [|||||.....]  50%  Afterburner on  Auto-level off")));
-		TestEqual(TEXT("model"), Lines[6].Text, FString(TEXT("Model roll 0.0  pitch 0.0 deg")));
-		TestEqual(TEXT("free look"), Lines[7].Text, FString(TEXT("Free look off (0, 0 deg)")));
-		TestEqual(TEXT("ground"), Lines[8].Text, FString(TEXT("Altitude no ground  Landed no  Last impact none")));
-		TestEqual(TEXT("device"), Lines[9].Text, FString(TEXT("Device Keyboard/mouse")));
+		TestEqualSensitive(TEXT("speed"), Lines[0].Text, FString(TEXT("Speed 44 km/h  12.3 m/s (H 12.0, V 2.0)")));
+		TestEqualSensitive(TEXT("position"), Lines[1].Text, FString(TEXT("Position 1.0, -2.5, 30.0 m")));
+		TestEqualSensitive(TEXT("rotation"), Lines[2].Text, FString(TEXT("Rotation P 10.0  Y 90.0  R 0.0 deg")));
+		TestEqualSensitive(TEXT("velocity"), Lines[3].Text, FString(TEXT("Velocity 12.0, 0.0, 2.0 m/s")));
+		TestEqualSensitive(TEXT("rates"), Lines[4].Text, FString(TEXT("Rates R 0.0  P 0.0  Y 0.0 deg/s")));
+		TestEqualSensitive(TEXT("throttle"), Lines[5].Text, FString(TEXT("Throttle [|||||.....]  50%  Afterburner on  Auto-level off")));
+		TestEqualSensitive(TEXT("model"), Lines[6].Text, FString(TEXT("Model roll 0.0  pitch 0.0 deg")));
+		TestEqualSensitive(TEXT("free look"), Lines[7].Text, FString(TEXT("Free look off (0, 0 deg)")));
+		TestEqualSensitive(TEXT("ground"), Lines[8].Text, FString(TEXT("Altitude no ground  Landed no  Last impact none")));
+		TestEqualSensitive(TEXT("device"), Lines[9].Text, FString(TEXT("Device Keyboard/mouse")));
 		TestEqual(TEXT("speed colour"), Lines[0].Color, FColor::White);
 		TestEqual(TEXT("position colour"), Lines[1].Color, FColor::White);
 		TestEqual(TEXT("rotation colour"), Lines[2].Color, FColor::White);
@@ -76,12 +76,13 @@ void FFlightDebugTextSpec::Define()
 		{
 			return;
 		}
-		TestEqual(TEXT("rates"), Lines[4].Text, FString(TEXT("Rates R 4.0  P -5.0  Y 6.0 deg/s")));
-		TestEqual(TEXT("throttle"), Lines[5].Text, FString(TEXT("Throttle [..........]  0%  Afterburner off  Auto-level off")));
-		TestEqual(TEXT("model"), Lines[6].Text, FString(TEXT("Model roll -12.0  pitch 8.0 deg")));
-		TestEqual(TEXT("free look"), Lines[7].Text, FString(TEXT("Free look on (30, -20 deg)")));
-		TestEqual(TEXT("ground"), Lines[8].Text, FString(TEXT("Altitude 12.3 m  Landed yes  Last impact 3.0 m/s")));
-		TestEqual(TEXT("device"), Lines[9].Text, FString(TEXT("Device Gamepad")));
+		TestEqualSensitive(TEXT("rates"), Lines[4].Text, FString(TEXT("Rates R 4.0  P -5.0  Y 6.0 deg/s")));
+		TestEqualSensitive(TEXT("throttle"), Lines[5].Text, FString(TEXT("Throttle [..........]  0%  Afterburner off  Auto-level off")));
+		TestEqualSensitive(TEXT("model"), Lines[6].Text, FString(TEXT("Model roll -12.0  pitch 8.0 deg")));
+		TestEqualSensitive(TEXT("free look"), Lines[7].Text, FString(TEXT("Free look on (30, -20 deg)")));
+		TestEqualSensitive(TEXT("ground"), Lines[8].Text,
+			FString::Printf(TEXT("Altitude 12.3 m  Landed yes  Last impact %.1f m/s"), P.ImpactWarnSpeed));
+		TestEqualSensitive(TEXT("device"), Lines[9].Text, FString(TEXT("Device Gamepad")));
 		TestEqual(TEXT("throttle colour without the afterburner"), Lines[5].Color, FColor::Green);
 		TestEqual(TEXT("impact colour at the warn speed"), Lines[8].Color, FColor::Yellow);
 	});
@@ -113,9 +114,9 @@ void FFlightDebugTextSpec::Define()
 
 	It("draws the throttle bar in ten cells", [this]()
 	{
-		TestEqual(TEXT("half rounds to six cells"), FlightDebugText::Bar(0.55f), FString(TEXT("||||||....")));
-		TestEqual(TEXT("clamps below zero"), FlightDebugText::Bar(-1.f), FString(TEXT("..........")));
-		TestEqual(TEXT("clamps above one"), FlightDebugText::Bar(2.f), FString(TEXT("||||||||||")));
+		TestEqualSensitive(TEXT("half rounds to six cells"), FlightDebugText::Bar(0.55f), FString(TEXT("||||||....")));
+		TestEqualSensitive(TEXT("clamps below zero"), FlightDebugText::Bar(-1.f), FString(TEXT("..........")));
+		TestEqualSensitive(TEXT("clamps above one"), FlightDebugText::Bar(2.f), FString(TEXT("||||||||||")));
 	});
 }
 

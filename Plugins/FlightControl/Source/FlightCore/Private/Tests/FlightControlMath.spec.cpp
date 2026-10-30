@@ -373,9 +373,8 @@ void FFlightControlMathSpec::Define()
 		It("floors a negative PitchLimitGain so the limit cannot lock the nose up", [this]()
 		{
 			C.PitchLimitGain = -2.5f;
-			const double Limited = LimitedPitchRateDeg(FQuat::Identity, 65.0);
-			TestTrue(*FString::Printf(TEXT("no more than the full pull, %.3f"), Limited), Limited <= 65.0 + 1e-6);
-			TestTrue(*FString::Printf(TEXT("no nose-down, %.3f"), Limited), Limited >= -1e-6);
+			// A floored gain of 0 clamps every command to 0: the nose holds its pitch.
+			TestEqual(TEXT("0 holds the pitch"), LimitedPitchRateDeg(FQuat::Identity, 65.0), 0.0, 1e-6);
 		});
 
 		It("leads the limit by the current pitch rate over ControlInterpSpeed", [this]()
