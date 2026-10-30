@@ -39,8 +39,8 @@ In the project's `.uproject`:
 ]
 ```
 
-Enhanced Input is enabled by the plugin's own descriptor. The Python Script plugin is only needed to run the setup
-and smoke scripts below.
+Enhanced Input is enabled by the plugin's own descriptor. The Python Script plugin is only needed to run the smoke
+script below.
 
 ### 2. Async physics
 
@@ -290,7 +290,7 @@ never touches the player's saved keys.
 
 ### Sample content
 
-The setup script builds the sample from engine content only:
+The sample uses engine content only:
 
 - `SM_FlightSampleHull` — an elongated octahedron: 375 cm long, 250 cm wide, 100 cm high, flat shaded, with the
   longer nose half on +X; one material slot (`BasicShapeMaterial`) and one convex collision element. The design
@@ -305,7 +305,5 @@ The setup script builds the sample from engine content only:
   **Tab** or the pad's **View** button and resets the ship to its spawn with **Backspace** or the pad's **Menu**
   button. Both classes are only for the test map; a game brings its own HUD and player controller.
 
-The sample assets (input, tuning, hull and ship, game mode and test map) can be regenerated with
-`setup_flight_assets.py` under `Scripts/Editor/Setup/`; it deletes and recreates the map from the template, so a
-rerun gives the same level. The runner writes its result to `Saved/FlightSetup/setup_result.json` when no
-`FLIGHT_RESULT` is set.
+The sample assets (input, tuning, hull and ship, game mode and test map) are edited directly in the editor. Share
+tuning changes as numbers rather than committing the changed assets.

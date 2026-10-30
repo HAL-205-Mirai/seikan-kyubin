@@ -32,7 +32,7 @@ BEGIN_DEFINE_SPEC(FFlightAssetsSpec, "FlightControl.Ship.FlightAssets",
 	{
 		if (!Context || !ShipClass || !GameModeClass)
 		{
-			AddError(TEXT("the flight assets are missing; run Plugins/FlightControl/Scripts/Editor/Setup/setup_flight_assets.py"));
+			AddError(TEXT("the flight assets are missing from Plugins/FlightControl/Content; run git lfs pull"));
 			return false;
 		}
 		return true;
