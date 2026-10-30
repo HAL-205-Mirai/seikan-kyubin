@@ -28,13 +28,13 @@ void AFlightDebugHUD::DrawHUD()
 	}
 	const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetOwningPawn());
 
-	const TArray<FString> Lines = FlightDebugText::Lines(
-		Ship->GetTelemetry(), Ship->GetActorLocation(), Ship->GetActorRotation(), Ship->GetFlightVelocity());
+	const TArray<FFlightDebugLine> Lines = FlightDebugText::Lines(
+		Ship->GetTelemetry(), Ship->GetBodyParams(), Ship->GetActorLocation(), Ship->GetActorRotation(), Ship->GetFlightVelocity());
 	float Y = 16.f;
 	const float LineHeight = Font->GetMaxCharHeight() + 2.f;
-	for (const FString& Line : Lines)
+	for (const FFlightDebugLine& Line : Lines)
 	{
-		FCanvasTextItem Item(FVector2D(16.f, Y), FText::FromString(Line), Font, FLinearColor::White);
+		FCanvasTextItem Item(FVector2D(16.f, Y), FText::FromString(Line.Text), Font, FLinearColor(Line.Color));
 		Item.EnableShadow(FLinearColor::Black);
 		Canvas->DrawItem(Item);
 		Y += LineHeight;
