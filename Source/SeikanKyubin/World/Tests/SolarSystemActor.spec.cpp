@@ -1,0 +1,746 @@
+#include "Misc/AutomationTest.h"
+
+#include "Algo/Reverse.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/Package.h"
+#include "World/OrbitActor.h"
+#include "World/PlanetActor.h"
+#include "World/SolarSystemActor.h"
+#include "World/SolarSystemLayout.h"
+#include "World/SolarSystemPreset.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+BEGIN_DEFINE_SPEC(FSolarSystemActorSpec, "FCS.World.SolarSystemActor",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	static constexpr double PositionTolerance = 1.0;
+	static constexpr int32 PlanetCount = 10;
+	static constexpr int32 OrbitSegmentCount = 256;
+	static constexpr float BodyVisualRadius = 400.f;
+	static constexpr float BodyCollisionRadius = 400.f;
+	static constexpr uint32 LayoutSeed = 12345;
+
+	/** The radii of the scene, written on each orbit directly instead of being generated. */
+	static constexpr float RingRadii[PlanetCount] = {
+		2400.f, 4000.f, 5800.f, 7800.f, 10000.f, 12400.f, 15000.f, 17800.f, 20800.f, 24000.f};
+
+	UWorld* TestWorld = nullptr;
+
+	static FName OrbitId(int32 Index)
+	{
+		return FName(*FString::Printf(TEXT("orbit-%d"), Index));
+	}
+
+	static FName PlanetId(int32 Index)
+	{
+		return FName(*FString::Printf(TEXT("planet-%d"), Index));
+	}
+
+	static FName StarId()
+	{
+		return FName(TEXT("star"));
+	}
+
+	/** A distinct tilt per ring, so the assembly is not accidentally all in one plane. */
+	static FVector OrbitNormalAt(int32 Index)
+	{
+		return FVector(0.15f * Index, 0.25f * (Index % 3), 1.0f).GetSafeNormal();
+	}
+
+	static float AngleDegreesAt(int32 Index)
+	{
+		return 12.f + 33.f * static_cast<float>(Index);
+	}
+
+	static FLinearColor PlanetColorAt(int32 Index)
+	{
+		return FLinearColor(0.1f * (Index + 1), 0.5f, 0.95f - 0.05f * Index);
+	}
+
+	/**
+	 * An authored ring colour. Its RGB and its opacity both differ from the shared default tone, so a
+	 * test that leaves the default in place cannot pass by matching this fixture.
+	 */
+	static FLinearColor RingColor()
+	{
+		return FLinearColor(0.2f, 0.4f, 0.6f, 1.0f);
+	}
+
+	/** The golden layout the scene was built from: the expected positions live here, not in the actor. */
+	static TArray<FPlanetLayout> GeneratedLayout()
+	{
+		return SolarSystemLayout::GenerateSolarSystemLayout(
+			GetDefault<USolarSystemPreset>()->GeneratorDefaults, LayoutSeed);
+	}
+
+	static void WriteOrbit(AOrbitActor& Orbit, int32 Index)
+	{
+		Orbit.SetOrbit(RingRadii[Index], OrbitNormalAt(Index));
+		Orbit.LineColor = RingColor();
+		Orbit.LineSegments = OrbitSegmentCount;
+		Orbit.bDrawLines = true;
+		Orbit.SourceOrbitId = OrbitId(Index);
+	}
+
+	static void WritePlanet(APlanetActor& Planet, int32 Index, AOrbitActor* Orbit)
+	{
+		Planet.Orbit = Orbit;
+		Planet.SourceOrbitId = OrbitId(Index);
+		Planet.SourcePlanetId = PlanetId(Index);
+		Planet.OrbitAngleDegrees = AngleDegreesAt(Index);
+		Planet.VisualRadius = BodyVisualRadius;
+		Planet.CollisionRadius = BodyCollisionRadius;
+		Planet.Color = PlanetColorAt(Index);
+	}
+
+	static void WriteGeneratedOrbit(AOrbitActor& Orbit, const FPlanetLayout& Record)
+	{
+		Orbit.SetOrbit(Record.OrbitRadius, Record.OrbitNormal);
+		Orbit.LineColor = RingColor();
+		Orbit.LineSegments = OrbitSegmentCount;
+		Orbit.bDrawLines = true;
+		Orbit.SourceOrbitId = FName(*Record.Id);
+	}
+
+	static void WriteGeneratedPlanet(APlanetActor& Planet, const FPlanetLayout& Record, AOrbitActor* Orbit)
+	{
+		Planet.Orbit = Orbit;
+		Planet.SourceOrbitId = FName(*Record.Id);
+		Planet.SourcePlanetId = FName(*Record.Id);
+		Planet.OrbitAngleDegrees = Record.OrbitAngleDegrees;
+		Planet.VisualRadius = Record.VisualRadius;
+		Planet.CollisionRadius = Record.CollisionRadius;
+		Planet.Color = Record.Color;
+	}
+
+	ASolarSystemActor* BeginTestWorld()
+	{
+		TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
+		FWorldContext& WorldContext = GEngine->CreateNewWorldContext(EWorldType::Game);
+		WorldContext.SetCurrentWorld(TestWorld);
+		return TestWorld->SpawnActor<ASolarSystemActor>();
+	}
+
+	/**
+	 * The actor assembly the level has: one system actor at the origin, ten orbits, ten planets and
+	 * the star attached to it. Every relation is authored here, so nothing depends on array order.
+	 */
+	ASolarSystemActor* BuildLevelAssembly()
+	{
+		ASolarSystemActor* System = BeginTestWorld();
+		if (!System)
+		{
+			return nullptr;
+		}
+
+		for (int32 Index = 0; Index < PlanetCount; ++Index)
+		{
+			AOrbitActor* Orbit = TestWorld->SpawnActor<AOrbitActor>();
+			Orbit->AttachToActor(System, FAttachmentTransformRules::KeepRelativeTransform);
+			WriteOrbit(*Orbit, Index);
+			System->Orbits.Add(Orbit);
+
+			APlanetActor* Planet = TestWorld->SpawnActor<APlanetActor>();
+			Planet->AttachToActor(System, FAttachmentTransformRules::KeepRelativeTransform);
+			WritePlanet(*Planet, Index, Orbit);
+			System->Planets.Add(Planet);
+		}
+
+		APlanetActor* Star = TestWorld->SpawnActor<APlanetActor>();
+		Star->AttachToActor(System, FAttachmentTransformRules::KeepRelativeTransform);
+		Star->SourcePlanetId = StarId();
+		System->Star = Star;
+
+		System->Rebuild();
+		return System;
+	}
+
+	/**
+	 * The same assembly with the generator's own values written onto the actors, so the expected
+	 * positions come from the golden layout instead of from the orbit math the actors also use.
+	 */
+	ASolarSystemActor* BuildGeneratedAssembly()
+	{
+		ASolarSystemActor* System = BeginTestWorld();
+		if (!System)
+		{
+			return nullptr;
+		}
+
+		for (const FPlanetLayout& Record : GeneratedLayout())
+		{
+			AOrbitActor* Orbit = TestWorld->SpawnActor<AOrbitActor>();
+			Orbit->AttachToActor(System, FAttachmentTransformRules::KeepRelativeTransform);
+			WriteGeneratedOrbit(*Orbit, Record);
+			System->Orbits.Add(Orbit);
+
+			APlanetActor* Planet = TestWorld->SpawnActor<APlanetActor>();
+			Planet->AttachToActor(System, FAttachmentTransformRules::KeepRelativeTransform);
+			WriteGeneratedPlanet(*Planet, Record, Orbit);
+			System->Planets.Add(Planet);
+		}
+
+		APlanetActor* Star = TestWorld->SpawnActor<APlanetActor>();
+		Star->AttachToActor(System, FAttachmentTransformRules::KeepRelativeTransform);
+		Star->SourcePlanetId = StarId();
+		System->Star = Star;
+
+		System->Rebuild();
+		return System;
+	}
+
+	/** A preset that matches the assembly above by id, so ResetToPreset() can restore it. */
+	USolarSystemPreset* BuildPreset()
+	{
+		USolarSystemPreset* Preset = NewObject<USolarSystemPreset>(GetTransientPackage());
+
+		for (int32 Index = 0; Index < PlanetCount; ++Index)
+		{
+			FOrbitPreset& OrbitPreset = Preset->Orbits.AddDefaulted_GetRef();
+			OrbitPreset.OrbitId = OrbitId(Index);
+			OrbitPreset.Radius = RingRadii[Index];
+			OrbitPreset.Normal = OrbitNormalAt(Index);
+			OrbitPreset.LineColor = RingColor();
+			OrbitPreset.LineSegments = OrbitSegmentCount;
+			OrbitPreset.bDrawLines = true;
+
+			FPlanetPreset& PlanetPreset = Preset->Planets.AddDefaulted_GetRef();
+			PlanetPreset.Body.BodyId = PlanetId(Index);
+			PlanetPreset.Body.VisualRadius = BodyVisualRadius;
+			PlanetPreset.Body.CollisionRadius = BodyCollisionRadius;
+			PlanetPreset.Body.Color = PlanetColorAt(Index);
+			PlanetPreset.Body.bIsStar = false;
+			PlanetPreset.OrbitId = OrbitId(Index);
+			PlanetPreset.InitialAngleDegrees = AngleDegreesAt(Index);
+			PlanetPreset.OrbitalSpeedDegreesPerSecond = 0.f;
+		}
+
+		Preset->CentralBody.BodyId = StarId();
+		Preset->CentralBody.VisualRadius = BodyVisualRadius;
+		Preset->CentralBody.CollisionRadius = BodyCollisionRadius;
+		Preset->CentralBody.Color = FLinearColor::White;
+		Preset->CentralBody.bIsStar = true;
+		Preset->bDisableShipGravity = true;
+		return Preset;
+	}
+
+	void DestroyLevelAssembly()
+	{
+		if (!TestWorld)
+		{
+			return;
+		}
+		GEngine->DestroyWorldContext(TestWorld);
+		TestWorld->DestroyWorld(false);
+		TestWorld = nullptr;
+	}
+
+	int32 CountActorsInWorld() const
+	{
+		int32 Count = 0;
+		for (TActorIterator<AActor> It(TestWorld); It; ++It)
+		{
+			++Count;
+		}
+		return Count;
+	}
+
+	TArray<FVector> PlanetLocations(const ASolarSystemActor* System) const
+	{
+		TArray<FVector> Locations;
+		Locations.Reserve(PlanetCount);
+		for (int32 Index = 0; Index < PlanetCount; ++Index)
+		{
+			Locations.Add(System->Planets[Index]->GetActorLocation());
+		}
+		return Locations;
+	}
+
+	const APlanetActor* FindPlanetBySourceId(const ASolarSystemActor* System, FName PlanetId) const
+	{
+		for (const TObjectPtr<APlanetActor>& Planet : System->Planets)
+		{
+			if (Planet && Planet->SourcePlanetId == PlanetId)
+			{
+				return Planet;
+			}
+		}
+		return nullptr;
+	}
+
+	const AOrbitActor* FindOrbitBySourceId(const ASolarSystemActor* System, FName OrbitId) const
+	{
+		for (const TObjectPtr<AOrbitActor>& Orbit : System->Orbits)
+		{
+			if (Orbit && Orbit->SourceOrbitId == OrbitId)
+			{
+				return Orbit;
+			}
+		}
+		return nullptr;
+	}
+
+END_DEFINE_SPEC(FSolarSystemActorSpec)
+
+void FSolarSystemActorSpec::Define()
+{
+	It("places every planet at the point of its own orbit", [this]()
+	{
+		ASolarSystemActor* System = BuildGeneratedAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			const TArray<FPlanetLayout> Layout = GeneratedLayout();
+			if (TestEqual(TEXT("layout count"), Layout.Num(), PlanetCount))
+			{
+				for (const FPlanetLayout& Record : Layout)
+				{
+					// The expectation is the generator's golden Position, so the assertion does not
+					// repeat the orbit math the actors themselves run.
+					const APlanetActor* Planet = FindPlanetBySourceId(System, FName(*Record.Id));
+					if (!TestNotNull(*FString::Printf(TEXT("%s placed"), *Record.Id), Planet))
+					{
+						continue;
+					}
+
+					const FVector Location = Planet->GetActorLocation();
+					TestTrue(*FString::Printf(TEXT("%s at %s, golden says %s"), *Record.Id, *Location.ToString(),
+						*Record.Position.ToString()),
+						Location.Equals(Record.Position, PositionTolerance));
+					TestTrue(*FString::Printf(TEXT("%s at its orbit radius %.1f"), *Record.Id, Record.OrbitRadius),
+						FMath::IsNearlyEqual(FVector::Dist(Location, Planet->Orbit->GetActorLocation()),
+							Record.OrbitRadius, PositionTolerance));
+				}
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("rebuilds derived state without spawning, keeps authored values and follows the system", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			const int32 ActorCountBefore = CountActorsInWorld();
+			const FVector SystemOrigin = System->GetActorLocation();
+
+			// Corrupt one derived transform, one authored radius and one orbit transform, so the
+			// refresh cannot pass by doing nothing.
+			System->Planets[4]->SetActorLocation(FVector(30000.0, 0.0, 0.0));
+			System->Orbits[2]->OrbitRadius = 1.0f;
+			System->Orbits[6]->SetActorRelativeLocation(FVector(1000.0, 0.0, 0.0));
+
+			System->Rebuild();
+
+			TestEqual(TEXT("actor count after the rebuild"), CountActorsInWorld(), ActorCountBefore);
+			for (int32 Index = 0; Index < PlanetCount; ++Index)
+			{
+				const APlanetActor* Planet = System->Planets[Index];
+				TestTrue(*FString::Printf(TEXT("planet-%d back on its orbit"), Index),
+					Planet->GetActorLocation().Equals(Planet->Orbit->GetPointAtAngle(Planet->OrbitAngleDegrees),
+						PositionTolerance));
+				TestEqual(*FString::Printf(TEXT("planet-%d angle unchanged by the rebuild"), Index),
+					Planet->OrbitAngleDegrees, AngleDegreesAt(Index));
+			}
+			TestEqual(TEXT("the rebuild leaves the authored orbit radius alone"), System->Orbits[2]->OrbitRadius, 1.0f);
+
+			// The preset is the only writer of authored values, so it restores what the rebuild keeps.
+			System->Preset = BuildPreset();
+			System->ResetToPreset();
+
+			TestEqual(TEXT("orbit radius restored by the preset"), System->Orbits[2]->OrbitRadius, RingRadii[2]);
+			for (int32 Index = 0; Index < PlanetCount; ++Index)
+			{
+				TestEqual(*FString::Printf(TEXT("orbit-%d radius restored"), Index), System->Orbits[Index]->OrbitRadius,
+					RingRadii[Index]);
+				TestEqual(*FString::Printf(TEXT("planet-%d angle restored"), Index),
+					System->Planets[Index]->OrbitAngleDegrees, AngleDegreesAt(Index));
+			}
+
+			const TArray<FVector> LocationsBeforeOffset = PlanetLocations(System);
+
+			// The planets follow their orbit, not their previous position: an offset on the system
+			// actor moves every planet by exactly that offset and must not change an angle.
+			const FVector SystemOffset(5000.0, 0.0, 0.0);
+			System->SetActorLocation(SystemOrigin + SystemOffset);
+			System->Rebuild();
+
+			for (int32 Index = 0; Index < PlanetCount; ++Index)
+			{
+				const FVector Expected = LocationsBeforeOffset[Index] + SystemOffset;
+				const FVector Location = System->Planets[Index]->GetActorLocation();
+				TestTrue(
+					*FString::Printf(TEXT("planet-%d at %s after the offset, expected %s"), Index,
+						*Location.ToString(), *Expected.ToString()),
+					Location.Equals(Expected, PositionTolerance));
+				TestEqual(*FString::Printf(TEXT("planet-%d angle unchanged by the offset"), Index),
+					System->Planets[Index]->OrbitAngleDegrees, AngleDegreesAt(Index));
+			}
+			TestTrue(TEXT("star moved with the system actor"),
+				System->Star->GetActorLocation().Equals(System->GetActorLocation(), PositionTolerance));
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("draws one ring per orbit with the authored segment count and bounds it to the orbit radius", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			for (int32 Index = 0; Index < PlanetCount; ++Index)
+			{
+				const AOrbitActor* Orbit = System->Orbits[Index];
+				TestEqual(*FString::Printf(TEXT("orbit-%d authored segment count"), Index), Orbit->LineSegments,
+					OrbitSegmentCount);
+				TestEqual(*FString::Printf(TEXT("orbit-%d drawn segment count"), Index), Orbit->GetOrbitLineCount(),
+					Orbit->LineSegments);
+
+				const float BoundsRadius = Orbit->GetOrbitBoundsRadius();
+				TestTrue(
+					*FString::Printf(TEXT("orbit-%d bounds radius %.1f covers radius %.1f"), Index, BoundsRadius,
+						Orbit->OrbitRadius),
+					BoundsRadius >= Orbit->OrbitRadius - PositionTolerance);
+			}
+
+			// The tone the actor ships with: #FFFFFF73, white at the shared 115/255 opacity. The sRGB
+			// table maps 0xFF to exactly 1, so the channels are asserted as plain white.
+			const AOrbitActor* DefaultOrbit = TestWorld->SpawnActor<AOrbitActor>();
+			if (TestNotNull(TEXT("orbit actor with the default ring colour"), DefaultOrbit))
+			{
+				TestEqual(TEXT("default ring red"), DefaultOrbit->LineColor.R, 1.0f, 1.0e-4f);
+				TestEqual(TEXT("default ring green"), DefaultOrbit->LineColor.G, 1.0f, 1.0e-4f);
+				TestEqual(TEXT("default ring blue"), DefaultOrbit->LineColor.B, 1.0f, 1.0e-4f);
+				TestEqual(TEXT("default ring alpha"), DefaultOrbit->LineColor.A, 115.f / 255.f, 1.0e-4f);
+			}
+
+			// A second pass must flush the batch: BatchedLines accumulates otherwise.
+			System->Rebuild();
+			for (int32 Index = 0; Index < PlanetCount; ++Index)
+			{
+				TestEqual(*FString::Printf(TEXT("orbit-%d segment count after a second rebuild"), Index),
+					System->Orbits[Index]->GetOrbitLineCount(), System->Orbits[Index]->LineSegments);
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("touches nothing and logs one warning when a planet has no orbit", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			const TArray<FVector> LocationsBefore = PlanetLocations(System);
+			const FVector StarBefore = System->Star->GetActorLocation();
+
+			System->Planets[3]->Orbit = nullptr;
+			AddExpectedMessagePlain(TEXT("Nothing was updated"), EAutomationExpectedMessageFlags::Contains, 1);
+			System->Rebuild();
+
+			for (int32 Index = 0; Index < PlanetCount; ++Index)
+			{
+				TestTrue(
+					*FString::Printf(TEXT("planet-%d untouched"), Index),
+					System->Planets[Index]->GetActorLocation().Equals(LocationsBefore[Index], 0.0));
+			}
+			TestTrue(TEXT("star untouched"), System->Star->GetActorLocation().Equals(StarBefore, 0.0));
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("places the star at the system origin with the star material", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			const APlanetActor* Star = System->Star;
+			TestNull(TEXT("star orbit"), Star->Orbit);
+			TestTrue(TEXT("star flag"), Star->bIsStar);
+			TestTrue(TEXT("star at the system origin"), Star->GetActorLocation().IsNearlyZero(0.0));
+
+			const UMaterialInterface* StarMaterial = Star->Body->GetMaterial(0);
+			if (TestNotNull(TEXT("star material"), StarMaterial))
+			{
+				TestTrue(
+					*FString::Printf(TEXT("star material asset %s"), *StarMaterial->GetPathName()),
+					StarMaterial->GetPathName().Contains(TEXT("MI_Star")));
+			}
+
+			// The planet path is the colour instance, so the two material choices stay distinguishable.
+			const UMaterialInterface* PlanetMaterial = System->Planets[0]->Body->GetMaterial(0);
+			TestTrue(TEXT("planet material is the colour instance, not the star material"),
+				PlanetMaterial && PlanetMaterial != StarMaterial);
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("keeps every planet in place when the planet array is reordered", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			const TArray<FVector> LocationsBefore = PlanetLocations(System);
+
+			// The capture has to follow the actors through the reordering, not the array indices.
+			TArray<FVector> ReorderedLocations = LocationsBefore;
+			Algo::Reverse(System->Planets);
+			Algo::Reverse(ReorderedLocations);
+
+			System->Rebuild();
+
+			for (int32 Index = 0; Index < PlanetCount; ++Index)
+			{
+				const FVector Location = System->Planets[Index]->GetActorLocation();
+				TestTrue(
+					*FString::Printf(TEXT("planet at index %d stayed at %s, got %s"), Index,
+						*ReorderedLocations[Index].ToString(), *Location.ToString()),
+					Location.Equals(ReorderedLocations[Index], PositionTolerance));
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("keeps each planet's own angle when two planets share an orbit", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			AOrbitActor* SharedOrbit = System->Orbits[0];
+			const float FirstAngle = System->Planets[0]->OrbitAngleDegrees;
+			const float SecondAngle = 200.f;
+
+			APlanetActor* Second = TestWorld->SpawnActor<APlanetActor>();
+			Second->Orbit = SharedOrbit;
+			Second->SourceOrbitId = SharedOrbit->SourceOrbitId;
+			Second->SourcePlanetId = FName(TEXT("planet-shared"));
+			Second->OrbitAngleDegrees = SecondAngle;
+			System->Planets.Add(Second);
+
+			System->Rebuild();
+
+			TestEqual(TEXT("first angle kept"), System->Planets[0]->OrbitAngleDegrees, FirstAngle);
+			TestEqual(TEXT("second angle kept"), Second->OrbitAngleDegrees, SecondAngle);
+
+			const FVector FirstLocation = System->Planets[0]->GetActorLocation();
+			const FVector SecondLocation = Second->GetActorLocation();
+			TestTrue(TEXT("first body on the shared ring"),
+				FirstLocation.Equals(SharedOrbit->GetPointAtAngle(FirstAngle), PositionTolerance));
+			TestTrue(TEXT("second body on the shared ring"),
+				SecondLocation.Equals(SharedOrbit->GetPointAtAngle(SecondAngle), PositionTolerance));
+			TestFalse(TEXT("the two bodies do not stack"), FirstLocation.Equals(SecondLocation, PositionTolerance));
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("keeps the authored transform of a planet that is not constrained to its orbit", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[5];
+			const float AngleBefore = Planet->OrbitAngleDegrees;
+			const FVector FreeLocation = Planet->Orbit->GetActorLocation() + FVector(0.0, 500.0, 3000.0);
+
+			Planet->bConstrainToOrbit = false;
+			Planet->SetActorLocation(FreeLocation);
+			System->Rebuild();
+
+			TestTrue(TEXT("free body stays where the author put it"),
+				Planet->GetActorLocation().Equals(FreeLocation, PositionTolerance));
+			TestEqual(TEXT("free body keeps its angle"), Planet->OrbitAngleDegrees, AngleBefore);
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("keeps a free body in place across repeated refreshes and without an orbit", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[5];
+			const float AngleBefore = Planet->OrbitAngleDegrees;
+			const FVector FreeLocation(1500.0, -2400.0, 700.0);
+
+			Planet->bConstrainToOrbit = false;
+			Planet->SetActorLocation(FreeLocation);
+
+			System->Rebuild();
+			TestTrue(TEXT("free body placed by the author"),
+				Planet->GetActorLocation().Equals(FreeLocation, PositionTolerance));
+
+			// A second pass reads the persisted marker, so it must not pull the body back either.
+			Planet->RefreshDerived();
+			TestTrue(TEXT("free body after a second refresh"),
+				Planet->GetActorLocation().Equals(FreeLocation, PositionTolerance));
+
+			System->Rebuild();
+			TestTrue(TEXT("free body after a second rebuild"),
+				Planet->GetActorLocation().Equals(FreeLocation, PositionTolerance));
+			TestEqual(TEXT("free body keeps its angle"), Planet->OrbitAngleDegrees, AngleBefore);
+
+			// The same rule holds for a free body whose orbit reference was cleared.
+			APlanetActor* Lone = System->Planets[6];
+			const FVector LoneLocation(900.0, 900.0, -400.0);
+			Lone->bConstrainToOrbit = false;
+			Lone->Orbit = nullptr;
+			Lone->SetActorLocation(LoneLocation);
+			Lone->RefreshDerived();
+
+			TestTrue(TEXT("free body without an orbit keeps its transform"),
+				Lone->GetActorLocation().Equals(LoneLocation, PositionTolerance));
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("applies the preset twice without creating a second set of actors", [this]()
+	{
+		ASolarSystemActor* System = BeginTestWorld();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			System->Preset = BuildPreset();
+
+			System->ApplyPreset();
+
+			TestEqual(TEXT("orbit count after the first apply"), System->Orbits.Num(), PlanetCount);
+			TestEqual(TEXT("planet count after the first apply"), System->Planets.Num(), PlanetCount);
+			TestNotNull(TEXT("star created by the first apply"), System->Star.Get());
+
+			const int32 ActorCountAfterFirstApply = CountActorsInWorld();
+
+			System->ApplyPreset();
+
+			TestEqual(TEXT("actor count after the second apply"), CountActorsInWorld(), ActorCountAfterFirstApply);
+			TestEqual(TEXT("orbit count after the second apply"), System->Orbits.Num(), PlanetCount);
+			TestEqual(TEXT("planet count after the second apply"), System->Planets.Num(), PlanetCount);
+
+			for (int32 Index = 0; Index < PlanetCount; ++Index)
+			{
+				const APlanetActor* Planet = System->Planets[Index];
+				TestTrue(*FString::Printf(TEXT("preset planet-%d on its orbit"), Index),
+					Planet->GetActorLocation().Equals(Planet->Orbit->GetPointAtAngle(Planet->OrbitAngleDegrees),
+						PositionTolerance));
+				TestEqual(*FString::Printf(TEXT("preset planet-%d angle"), Index), Planet->OrbitAngleDegrees,
+					AngleDegreesAt(Index));
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("spawns the preset actors at one system offset, not two", [this]()
+	{
+		ASolarSystemActor* System = BeginTestWorld();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			const FVector SystemLocation(5000.0, -3000.0, 250.0);
+			System->SetActorLocation(SystemLocation);
+			System->Preset = BuildPreset();
+
+			System->ApplyPreset();
+
+			for (int32 Index = 0; Index < PlanetCount; ++Index)
+			{
+				// The spawn point is a world transform, so the attachment must not add the system
+				// offset a second time.
+				const AOrbitActor* Orbit = FindOrbitBySourceId(System, OrbitId(Index));
+				if (!TestNotNull(*FString::Printf(TEXT("orbit-%d spawned"), Index), Orbit))
+				{
+					continue;
+				}
+				TestTrue(*FString::Printf(TEXT("orbit-%d at the system location %s, got %s"), Index,
+					*SystemLocation.ToString(), *Orbit->GetActorLocation().ToString()),
+					Orbit->GetActorLocation().Equals(SystemLocation, PositionTolerance));
+
+				const APlanetActor* Planet = FindPlanetBySourceId(System, PlanetId(Index));
+				if (!TestNotNull(*FString::Printf(TEXT("planet-%d spawned"), Index), Planet))
+				{
+					continue;
+				}
+				const FVector RingPoint = SolarSystemLayout::OrbitPointAtAngle(
+					FVector::ZeroVector, RingRadii[Index], OrbitNormalAt(Index), AngleDegreesAt(Index));
+				const FVector Expected = SystemLocation + RingPoint;
+				TestTrue(*FString::Printf(TEXT("planet-%d at %s, expected %s"), Index,
+					*Planet->GetActorLocation().ToString(), *Expected.ToString()),
+					Planet->GetActorLocation().Equals(Expected, PositionTolerance));
+			}
+
+			if (TestNotNull(TEXT("star created by the apply"), System->Star.Get()))
+			{
+				TestTrue(TEXT("star at the system location, not at the world origin"),
+					System->Star->GetActorLocation().Equals(SystemLocation, PositionTolerance));
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("regenerates the procedural layout into the matched actors only", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			System->Preset = BuildPreset();
+			const int32 ActorCountBefore = CountActorsInWorld();
+
+			System->RegenerateProcedural();
+
+			TestEqual(TEXT("no actor created by the regeneration"), CountActorsInWorld(), ActorCountBefore);
+
+			const TArray<FPlanetLayout> Layout = SolarSystemLayout::GenerateSolarSystemLayout(
+				System->Preset->GeneratorDefaults, static_cast<uint32>(System->Preset->Seed));
+			if (TestEqual(TEXT("layout count"), Layout.Num(), PlanetCount))
+			{
+				for (const FPlanetLayout& Record : Layout)
+				{
+					// The generated record is matched to its actor by the same id the preset uses.
+					const APlanetActor* Planet = FindPlanetBySourceId(System, FName(*Record.Id));
+					if (!TestNotNull(*FString::Printf(TEXT("%s generated"), *Record.Id), Planet))
+					{
+						continue;
+					}
+
+					TestEqual(*FString::Printf(TEXT("%s orbit radius"), *Record.Id), Planet->Orbit->OrbitRadius,
+						Record.OrbitRadius);
+					TestEqual(*FString::Printf(TEXT("%s angle"), *Record.Id), Planet->OrbitAngleDegrees,
+						Record.OrbitAngleDegrees);
+					TestTrue(*FString::Printf(TEXT("%s placed at its generated point"), *Record.Id),
+						Planet->GetActorLocation().Equals(
+							Planet->Orbit->GetPointAtAngle(Planet->OrbitAngleDegrees), PositionTolerance));
+				}
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+#if WITH_EDITOR
+	It("derives the angle from a dragged body and puts it back on the orbit plane", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[3];
+			AOrbitActor* Orbit = Planet->Orbit;
+			const float AngleBefore = Planet->OrbitAngleDegrees;
+			const FVector OnRing = Orbit->GetPointAtAngle(AngleBefore + 30.f);
+
+			// A gizmo drag leaves the body off the plane; the derived angle has to project it back.
+			Planet->SetActorLocation(OnRing + FVector(0.0, 0.0, 250.0));
+
+			Planet->CaptureAngleFromWorldLocation();
+			Planet->RefreshDerived();
+
+			const FVector Offset = Planet->GetActorLocation() - Orbit->GetActorLocation();
+			TestTrue(TEXT("body back on the ring"),
+				FMath::IsNearlyEqual(Offset.Size(), Orbit->OrbitRadius, PositionTolerance));
+			TestTrue(TEXT("body back on the orbit plane"),
+				FMath::IsNearlyZero(FVector::DotProduct(Offset, Orbit->GetWorldOrbitNormal()), 1.0));
+			TestFalse(TEXT("the drag wrote a new angle"),
+				FMath::IsNearlyEqual(Planet->OrbitAngleDegrees, AngleBefore, 1.0f));
+		}
+		DestroyLevelAssembly();
+	});
+#endif
+}
+
+#endif
