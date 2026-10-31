@@ -1,5 +1,5 @@
-# Builds the unrealprojEditor target. Close this project's Unreal Editor first: Live Coding holds a
-# global lock and the module DLL is loaded.
+# Builds the project's editor target (named after the .uproject: SeikanKyubinEditor). Close this
+# project's Unreal Editor first: Live Coding holds a global lock and the module DLL is loaded.
 # Usage: Scripts\build_editor.bat
 . "$PSScriptRoot\FlightEnv.ps1"
 

@@ -1,5 +1,6 @@
 @echo off
-rem Builds the unrealprojEditor target. Close this project's Unreal Editor first: it locks the module DLL.
+rem Builds the project's editor target (named after the .uproject: SeikanKyubinEditor).
+rem Close this project's Unreal Editor first: it locks the module DLL.
 rem Usage: Scripts\build_editor.bat      (logic in Windows\build_editor.ps1)
 setlocal
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Windows\build_editor.ps1" %*

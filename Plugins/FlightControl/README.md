@@ -17,9 +17,9 @@ Two modules:
   (events, reset/teleport, impulses, input blocks) and the project-configuration checks. It depends on Enhanced
   Input and Chaos (the async physics tick handle the forces are applied through).
 
-The old flight control in `FCS_OuterWilds` is a separate implementation; this plugin does not include, modify or
-depend on it, and its type, asset and log names are distinct (`FlightCoreMath`, `FlightControlTuning`,
-`LogFlightControl`, …).
+The game module's old flight control (`AShipPawn` in `SeikanKyubin`) is a separate implementation; this plugin
+does not include, modify or depend on it, and its type, asset and log names are distinct (`FlightCoreMath`,
+`FlightControlTuning`, `LogFlightControl`, …).
 
 The plugin's own content has a `Game/` folder (`/FlightControl/Game/BP_FlightTestGameMode`), so a plain
 `grep "/Game/"` matches that path. The precise check that the plugin references none of the project's content is:
