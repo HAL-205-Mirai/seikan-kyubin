@@ -74,3 +74,20 @@ Plugins/**/Intermediate/*
 # Cache files for the editor to use
 DerivedDataCache/*
 DELIVERY_DESIGN_RULES.md
+
+# Jetbrains IDE
+.idea/**
+
+# Agent Harness
+.codegraph
+AGENTS.md
+
+.opencode
+opencode.json
+.agent-stores
+
+# Agent Tools/ Scripts
+Plugins/UnrealMcp
+
+# Personal Config
+.local
