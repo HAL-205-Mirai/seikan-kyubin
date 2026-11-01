@@ -1,0 +1,191 @@
+#include "Misc/AutomationTest.h"
+
+#include "Engine/StaticMesh.h"
+#include "Flight/Game/FCSGameMode.h"
+#include "FlightControlTuning.h"
+#include "GameFramework/GameModeBase.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "Ship/SeikanShipPawn.h"
+#include "UObject/UnrealType.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+BEGIN_DEFINE_SPEC(FSeikanShipAssetsSpec, "SeikanKyubin.Ship.Assets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	/** Reads a UObject-typed property of the Blueprint's class default object; null when it is unset or the wrong type. */
+	template <typename T>
+	static T* DefaultObjectProperty(const UClass* Class, const FName Name)
+	{
+		const FObjectProperty* Property = FindFProperty<FObjectProperty>(Class, Name);
+		return Property ? Cast<T>(Property->GetObjectPropertyValue_InContainer(Class->GetDefaultObject())) : nullptr;
+	}
+
+	static bool DefaultBoolProperty(const UClass* Class, const FName Name, bool& OutValue)
+	{
+		const FBoolProperty* Property = FindFProperty<FBoolProperty>(Class, Name);
+		if (!Property)
+		{
+			return false;
+		}
+		OutValue = Property->GetPropertyValue_InContainer(Class->GetDefaultObject());
+		return true;
+	}
+
+END_DEFINE_SPEC(FSeikanShipAssetsSpec)
+
+void FSeikanShipAssetsSpec::Define()
+{
+	It("makes BP_SeikanShip a Seikan ship with the transport model, the collision sphere and the attach points", [this]()
+	{
+		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
+		if (!TestNotNull(TEXT("BP_SeikanShip (run the setup script)"), ShipClass))
+		{
+			return;
+		}
+		const ASeikanShipPawn* Defaults = GetDefault<ASeikanShipPawn>(ShipClass);
+		if (!TestNotNull(TEXT("BP_SeikanShip defaults"), Defaults))
+		{
+			return;
+		}
+
+		UStaticMesh* BodyMesh = DefaultObjectProperty<UStaticMesh>(ShipClass, TEXT("BodyMesh"));
+		if (TestNotNull(TEXT("body mesh (BodyMesh)"), BodyMesh))
+		{
+			TestEqual(TEXT("the collision sphere is the body"), BodyMesh->GetPathName(),
+				FString(TEXT("/Game/Ship/SM_SeikanShipCollision.SM_SeikanShipCollision")));
+		}
+
+		// The model is its own mesh: VisualMesh stays empty and ShipModel shows the transport.
+		bool bVisualCopiesBody = true;
+		if (TestTrue(TEXT("bVisualCopiesBody property"), DefaultBoolProperty(ShipClass, TEXT("bVisualCopiesBody"), bVisualCopiesBody)))
+		{
+			TestFalse(TEXT("the model is the ship's own meshes, not a copy of the body"), bVisualCopiesBody);
+		}
+
+		UStaticMesh* ModelMesh = Defaults->ShipModelMesh.Get();
+		if (TestNotNull(TEXT("ship model mesh"), ModelMesh))
+		{
+			TestEqual(TEXT("the transport model"), ModelMesh->GetPathName(),
+				FString(TEXT("/Game/PolygonSciFiSpace/Meshes/Vehicles/SM_Ship_Transport_01.SM_Ship_Transport_01")));
+
+			const FTransform ModelTransform = Defaults->ShipModelTransform;
+			TestEqual(TEXT("model yaw turns the nose (+Y) to +X"), ModelTransform.Rotator().Yaw, -90.0, 0.5);
+
+			const FVector Scale = ModelTransform.GetScale3D();
+			TestTrue(*FString::Printf(TEXT("uniform scale %s"), *Scale.ToString()),
+				Scale.X > 0.0 && FMath::IsNearlyEqual(Scale.X, Scale.Y, 1e-4) && FMath::IsNearlyEqual(Scale.X, Scale.Z, 1e-4));
+			// The model is scaled to the collision sphere's 1 m radius, like the prototype's ship.radius.
+			TestEqual(TEXT("the model's bounding sphere is 1 m"), ModelMesh->GetBounds().SphereRadius * Scale.X, 100.0, 5.0);
+		}
+
+		TestTrue(TEXT("cargo muzzle 1.4 m ahead of the body"), Defaults->CargoMuzzleOffset.Equals(FVector(140.0, 0.0, 0.0), 1e-4));
+		TestTrue(*FString::Printf(TEXT("right wing tip out along +Y: %s"), *Defaults->WingTipRightOffset.ToString()),
+			Defaults->WingTipRightOffset.Y > 30.0);
+
+		const UFlightControlTuning* Tuning = DefaultObjectProperty<UFlightControlTuning>(ShipClass, TEXT("Tuning"));
+		if (TestNotNull(TEXT("tuning (Tuning)"), Tuning))
+		{
+			TestEqual(TEXT("the ship's tuning asset"), Tuning->GetPathName(),
+				FString(TEXT("/Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning")));
+		}
+	});
+
+	It("ships a collision mesh centred on the origin with one 1 m collision sphere", [this]()
+	{
+		const UStaticMesh* Collision = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Game/Ship/SM_SeikanShipCollision.SM_SeikanShipCollision"));
+		if (!TestNotNull(TEXT("SM_SeikanShipCollision (run the setup script)"), Collision))
+		{
+			return;
+		}
+
+		TestEqual(TEXT("the mesh's bounding sphere radius"), Collision->GetBounds().SphereRadius, 100.0, 1.0);
+		const UBodySetup* BodySetup = Collision->GetBodySetup();
+		if (!TestNotNull(TEXT("body setup"), BodySetup))
+		{
+			return;
+		}
+		TestEqual(TEXT("one simple collision sphere"), BodySetup->AggGeom.SphereElems.Num(), 1);
+		TestEqual(TEXT("the sphere is the only simple collision"), BodySetup->AggGeom.GetElementCount(), 1);
+		if (BodySetup->AggGeom.SphereElems.Num() == 1)
+		{
+			TestEqual(TEXT("the sphere's radius"), BodySetup->AggGeom.SphereElems[0].Radius, 100.f, 1.f);
+		}
+	});
+
+	It("copies the plugin's default tuning and changes only the prototype's speed, view and size", [this]()
+	{
+		const UFlightControlTuning* Tuning = LoadObject<UFlightControlTuning>(nullptr,
+			TEXT("/Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning"));
+		const UFlightControlTuning* PluginDefault = LoadObject<UFlightControlTuning>(nullptr,
+			TEXT("/FlightControl/Tuning/DA_FlightControlTuning_Default.DA_FlightControlTuning_Default"));
+		if (!TestNotNull(TEXT("DA_SeikanShipTuning (run the setup script)"), Tuning)
+			|| !TestNotNull(TEXT("the plugin's default tuning (run git lfs pull if missing)"), PluginDefault))
+		{
+			return;
+		}
+
+		TestEqual(TEXT("TopSpeed"), Tuning->Control.TopSpeed, 60.f, 0.01f);
+		TestEqual(TEXT("AfterburnerMultiplier"), Tuning->Control.AfterburnerMultiplier, 100.f / 60.f, 0.01f);
+		TestEqual(TEXT("BaseFOV"), Tuning->Control.BaseFOV, 121.28f, 0.01f);
+		TestEqual(TEXT("AfterburnerFOVBonus"), Tuning->Control.AfterburnerFOVBonus, 11.27f, 0.01f);
+		TestEqual(TEXT("MaxVisualRoll"), Tuning->Control.MaxVisualRoll, 60.f, 0.01f);
+		TestEqual(TEXT("GroundClearance (the sphere's centre, 1 m above its bottom)"), Tuning->Body.GroundClearance, 1.f, 0.01f);
+
+		// The mesh is centred on the pivot and turned by ShipModelTransform, so the tuning stays at the plugin's 0.
+		TestEqual(TEXT("MeshYawOffsetDeg stays the plugin's"), Tuning->Body.MeshYawOffsetDeg, PluginDefault->Body.MeshYawOffsetDeg, 0.f);
+		TestEqual(TEXT("MeshYawOffsetDeg is 0"), Tuning->Body.MeshYawOffsetDeg, 0.f, 1e-6f);
+
+		// Every field the brief does not change is the plugin asset's, compared by reflection because the asset is
+		// binary: a value changed in the editor leaves no diff.
+		const TSet<FName> BodyOverrides = {
+			GET_MEMBER_NAME_CHECKED(FFlightBodyParams, GroundClearance),
+		};
+		for (TFieldIterator<FProperty> Property(FFlightBodyParams::StaticStruct()); Property; ++Property)
+		{
+			if (BodyOverrides.Contains(Property->GetFName()))
+			{
+				continue;
+			}
+			TestTrue(*FString::Printf(TEXT("Body.%s is the plugin default"), *Property->GetName()),
+				Property->Identical_InContainer(&Tuning->Body, &PluginDefault->Body));
+		}
+
+		const TSet<FName> ControlOverrides = {
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, TopSpeed),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, AfterburnerMultiplier),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, BaseFOV),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, AfterburnerFOVBonus),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, MaxVisualRoll),
+		};
+		for (TFieldIterator<FProperty> Property(FFlightControlParams::StaticStruct()); Property; ++Property)
+		{
+			if (ControlOverrides.Contains(Property->GetFName()))
+			{
+				continue;
+			}
+			TestTrue(*FString::Printf(TEXT("Control.%s is the plugin default"), *Property->GetName()),
+				Property->Identical_InContainer(&Tuning->Control, &PluginDefault->Control));
+		}
+	});
+
+	It("spawns BP_SeikanShip from the game mode, by Blueprint and by the C++ default", [this]()
+	{
+		UClass* ModeClass = LoadClass<AGameModeBase>(nullptr, TEXT("/Game/Flight/BP_FCSGameMode.BP_FCSGameMode_C"));
+		if (TestNotNull(TEXT("BP_FCSGameMode (run git lfs pull if missing)"), ModeClass))
+		{
+			const UClass* PawnClass = GetDefault<AGameModeBase>(ModeClass)->DefaultPawnClass.Get();
+			if (TestNotNull(TEXT("BP_FCSGameMode's default pawn"), PawnClass))
+			{
+				TestTrue(*FString::Printf(TEXT("default pawn %s"), *PawnClass->GetPathName()),
+					PawnClass->GetPathName().EndsWith(TEXT("BP_SeikanShip_C")));
+			}
+		}
+
+		TestTrue(TEXT("the native game mode spawns the Seikan ship"),
+			GetDefault<AFCSGameMode>()->DefaultPawnClass == ASeikanShipPawn::StaticClass());
+	});
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS
