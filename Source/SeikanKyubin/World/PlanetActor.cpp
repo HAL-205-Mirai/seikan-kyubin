@@ -83,10 +83,8 @@ APlanetActor::APlanetActor()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterialFinder(
 		PlanetActorPrivate::GlowMaterialPath);
 
-	Body->SetStaticMesh(BodyMeshFinder.Object);
-	PlanetActorPrivate::ConfigureGlowShell(*GlowShell, BodyMeshFinder.Object);
-	PlanetActorPrivate::ConfigureGlowShell(*GlowHazeShell, BodyMeshFinder.Object);
-	PlanetBaseMaterial = PlanetMaterialFinder.Object;
+	BodyMesh = BodyMeshFinder.Object;
+	PlanetMaterial = PlanetMaterialFinder.Object;
 	StarMaterial = StarMaterialFinder.Object;
 	GlowMaterial = GlowMaterialFinder.Object;
 
@@ -95,7 +93,7 @@ APlanetActor::APlanetActor()
 		UE_LOG(LogPlanetActor, Warning, TEXT("%s is missing; bodies will render without a mesh."),
 			PlanetActorPrivate::BodyMeshPath);
 	}
-	if (!PlanetBaseMaterial)
+	if (!PlanetMaterial)
 	{
 		UE_LOG(LogPlanetActor, Warning, TEXT("%s is missing; planets keep their mesh material."),
 			PlanetActorPrivate::PlanetMaterialPath);
@@ -263,6 +261,10 @@ void APlanetActor::ApplyAppearance()
 	if (Body)
 	{
 		Body->SetRelativeLocation(FVector::ZeroVector);
+		if (Body->GetStaticMesh() != BodyMesh)
+		{
+			Body->SetStaticMesh(BodyMesh);
+		}
 		Body->SetRelativeScale3D(FVector(UniformScaleForRadius(Body, VisualRadius)));
 		ApplyBodyMaterial();
 	}
@@ -294,7 +296,7 @@ void APlanetActor::ApplyBodyMaterial()
 
 	if (!ColorMaterial)
 	{
-		ColorMaterial = Body->CreateDynamicMaterialInstance(0, PlanetBaseMaterial);
+		ColorMaterial = Body->CreateDynamicMaterialInstance(0, PlanetMaterial);
 		if (ColorMaterial)
 		{
 			// The instance is transient, so the editor-time material stays out of the level package
@@ -319,7 +321,7 @@ void APlanetActor::ApplyBodyMaterial()
 	{
 		bReportedMissingBaseColor = true;
 		UE_LOG(LogPlanetActor, Warning, TEXT("%s has no %s vector parameter; planet colors are not applied."),
-			*GetNameSafe(PlanetBaseMaterial), PlanetActorPrivate::BaseColorParameterName);
+			*GetNameSafe(PlanetMaterial), PlanetActorPrivate::BaseColorParameterName);
 	}
 
 	Body->SetMaterial(0, ColorMaterial);
@@ -360,6 +362,13 @@ void APlanetActor::ApplyGlow()
 	const auto ApplyShell = [this](UStaticMeshComponent& Shell, TObjectPtr<UMaterialInstanceDynamic>& ShellMaterial,
 		const FGlowPreset& Data)
 	{
+		// A shell reuses Body's mesh, so a body mesh changed on the class or a subclass is followed
+		// here before the shell is scaled from its bounds.
+		if (BodyMesh && Shell.GetStaticMesh() != BodyMesh)
+		{
+			PlanetActorPrivate::ConfigureGlowShell(Shell, BodyMesh);
+		}
+
 		if (!Data.bEnabled || Data.Extent <= 0.f)
 		{
 			Shell.SetVisibility(false);

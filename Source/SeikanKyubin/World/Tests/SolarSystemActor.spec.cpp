@@ -133,7 +133,8 @@ BEGIN_DEFINE_SPEC(FSolarSystemActorSpec, "FCS.World.SolarSystemActor",
 		TestWorld = UWorld::CreateWorld(EWorldType::Game, false);
 		FWorldContext& WorldContext = GEngine->CreateNewWorldContext(EWorldType::Game);
 		WorldContext.SetCurrentWorld(TestWorld);
-		return TestWorld->SpawnActor<ASolarSystemActor>();
+		// Construction waits until the assembly is written: an incomplete layout reports a warning.
+		return TestWorld->SpawnActorDeferred<ASolarSystemActor>(ASolarSystemActor::StaticClass(), FTransform::Identity);
 	}
 
 	/**
@@ -166,6 +167,7 @@ BEGIN_DEFINE_SPEC(FSolarSystemActorSpec, "FCS.World.SolarSystemActor",
 		Star->SourcePlanetId = StarId();
 		System->Star = Star;
 
+		System->FinishSpawning(FTransform::Identity);
 		System->Rebuild();
 		return System;
 	}
@@ -200,6 +202,7 @@ BEGIN_DEFINE_SPEC(FSolarSystemActorSpec, "FCS.World.SolarSystemActor",
 		Star->SourcePlanetId = StarId();
 		System->Star = Star;
 
+		System->FinishSpawning(FTransform::Identity);
 		System->Rebuild();
 		return System;
 	}
@@ -392,6 +395,36 @@ void FSolarSystemActorSpec::Define()
 			}
 			TestTrue(TEXT("star moved with the system actor"),
 				System->Star->GetActorLocation().Equals(System->GetActorLocation(), PositionTolerance));
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("keeps the star's authored radii when a preset is assigned and the system is rebuilt", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			System->Preset = BuildPreset();
+
+			// A preset that differs from the authored star, so a refresh that wrote preset radii
+			// again would be visible instead of matching by accident.
+			const float StarVisualRadius = 777.f;
+			const float StarCollisionRadius = 888.f;
+			System->Star->VisualRadius = StarVisualRadius;
+			System->Star->CollisionRadius = StarCollisionRadius;
+
+			System->Rebuild();
+
+			TestEqual(TEXT("star visual radius kept"), System->Star->VisualRadius, StarVisualRadius);
+			TestEqual(TEXT("star collision radius kept"), System->Star->CollisionRadius, StarCollisionRadius);
+
+			// The preset workflow is the only writer, so it is what restores the preset values.
+			System->ResetToPreset();
+
+			TestEqual(TEXT("star visual radius restored by the preset"), System->Star->VisualRadius,
+				System->Preset->CentralBody.VisualRadius);
+			TestEqual(TEXT("star collision radius restored by the preset"), System->Star->CollisionRadius,
+				System->Preset->CentralBody.CollisionRadius);
 		}
 		DestroyLevelAssembly();
 	});
@@ -610,6 +643,9 @@ void FSolarSystemActorSpec::Define()
 		ASolarSystemActor* System = BeginTestWorld();
 		if (TestNotNull(TEXT("solar system actor"), System))
 		{
+			// The assembly stays incomplete until the preset fills it.
+			AddExpectedMessagePlain(TEXT("the assembly needs a star"), EAutomationExpectedMessageFlags::Contains, 1);
+			System->FinishSpawning(FTransform::Identity);
 			System->Preset = BuildPreset();
 
 			System->ApplyPreset();
@@ -644,6 +680,9 @@ void FSolarSystemActorSpec::Define()
 		ASolarSystemActor* System = BeginTestWorld();
 		if (TestNotNull(TEXT("solar system actor"), System))
 		{
+			// The assembly stays incomplete until the preset fills it.
+			AddExpectedMessagePlain(TEXT("the assembly needs a star"), EAutomationExpectedMessageFlags::Contains, 1);
+			System->FinishSpawning(FTransform::Identity);
 			const FVector SystemLocation(5000.0, -3000.0, 250.0);
 			System->SetActorLocation(SystemLocation);
 			System->Preset = BuildPreset();
@@ -897,6 +936,9 @@ void FSolarSystemActorSpec::Define()
 		ASolarSystemActor* System = BeginTestWorld();
 		if (TestNotNull(TEXT("solar system actor"), System))
 		{
+			// The assembly stays incomplete until the preset fills it.
+			AddExpectedMessagePlain(TEXT("the assembly needs a star"), EAutomationExpectedMessageFlags::Contains, 1);
+			System->FinishSpawning(FTransform::Identity);
 			System->Preset = BuildPreset();
 
 			System->ApplyPreset();

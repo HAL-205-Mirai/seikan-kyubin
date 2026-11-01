@@ -78,8 +78,9 @@ private:
 	void DisableShipGravity();
 
 	/**
-	 * Derives the star role from the Star reference: the flag, the radii from the preset when one is
-	 * assigned, and the appearance rebuilt by the star's own refresh. No other body is ever marked.
+	 * Derives the star role from the Star reference: the flag, and the appearance rebuilt by the
+	 * star's own refresh. No other body is ever marked, and the radii are written only by the
+	 * preset workflow.
 	 */
 	void ApplyStarRole();
 

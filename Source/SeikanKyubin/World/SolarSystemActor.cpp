@@ -276,12 +276,8 @@ void ASolarSystemActor::ApplyStarRole()
 
 	Star->bIsStar = true;
 
-	// A preset owns the radii; without one the authored values stay and only the role is derived.
-	if (Preset)
-	{
-		Star->VisualRadius = Preset->CentralBody.VisualRadius;
-		Star->CollisionRadius = Preset->CentralBody.CollisionRadius;
-	}
+	// Only the role is derived here, so a refresh never reverts a radius the author edited; the
+	// preset workflow is the only writer of the radii.
 }
 
 void ASolarSystemActor::ApplyPreset()

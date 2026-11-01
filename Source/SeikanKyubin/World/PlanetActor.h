@@ -10,6 +10,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class USceneComponent;
 class USphereComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 /**
@@ -59,6 +60,14 @@ public:
 	 * or a Blueprint subclass, not to a placed actor, because the shells' material slots are code-owned.
 	 */
 	UPROPERTY(EditDefaultsOnly, Category="Glow") TObjectPtr<UMaterialInterface> GlowMaterial;
+
+	/**
+	 * The body asset and the two body materials belong to the class or a Blueprint subclass, not to a
+	 * placed actor: the mesh scale and the material slots are code-owned.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category="Planet") TObjectPtr<UStaticMesh> BodyMesh;
+	UPROPERTY(EditDefaultsOnly, Category="Planet") TObjectPtr<UMaterialInterface> PlanetMaterial;
+	UPROPERTY(EditDefaultsOnly, Category="Planet") TObjectPtr<UMaterialInterface> StarMaterial;
 
 	/** Set by the preset workflow to match this actor to a preset entry; placement never reads them. */
 	UPROPERTY(VisibleInstanceOnly, AdvancedDisplay, Category="Orbit") FName SourceOrbitId;
@@ -114,8 +123,6 @@ private:
 	/** Binds, scales and shows or hides the two glow shells from Glow and GlowHaze. */
 	void ApplyGlow();
 
-	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> PlanetBaseMaterial;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> StarMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ColorMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GlowShellMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GlowHazeMaterial;
