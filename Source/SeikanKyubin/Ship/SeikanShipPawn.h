@@ -2,9 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "FlightShipPawn.h"
+#include "SeikanShipModuleComponent.h"
 #include "SeikanShipPawn.generated.h"
 
 class ASolarSystemActor;
+class UEnhancedInputComponent;
+class UEnhancedInputLocalPlayerSubsystem;
+class UInputMappingContext;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
@@ -50,6 +54,26 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	USceneComponent* GetWingTipRight() const { return WingTipRight; }
 
+	/**
+	 * Adds a gameplay module to the ship. Ignored when it is already registered. A module that joins a ship that
+	 * already has an enhanced input component is bound at once, and its contexts are added when a local player is
+	 * controlling the ship.
+	 */
+	void RegisterModule(USeikanShipModuleComponent* Module);
+
+	/** Removes a module from the ship and takes its contexts out of the current local player's subsystem. */
+	void UnregisterModule(USeikanShipModuleComponent* Module);
+
+	/** Binds every registered module on Input; SetupPlayerInputComponent calls it after the flight's own bindings. */
+	void BindModuleInput(UEnhancedInputComponent* Input);
+
+	/** Every registered module's mapping contexts, in registration order. */
+	TArray<FSeikanShipInputContext> GetModuleInputContexts() const;
+
+	/** True when the local player's enhanced input subsystem has Context; for probes and debugging. */
+	UFUNCTION(BlueprintPure, Category = "Ship|Input")
+	bool IsInputContextActive(const UInputMappingContext* Context) const;
+
 	/** The visible transport model. Visual only: no collision and no overlap events. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<UStaticMeshComponent> ShipModel;
@@ -83,8 +107,17 @@ public:
 
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void NotifyControllerChanged() override;
 
 private:
+	/** The current controller's enhanced input subsystem, or null when no local player is controlling the ship. */
+	UEnhancedInputLocalPlayerSubsystem* GetLocalPlayerInputSubsystem() const;
+
+	/** The modules registered on this ship. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USeikanShipModuleComponent>> Modules;
+
 	/** The system actor the last GetSystemRadiusM() found; weak, so a streamed-out actor is looked up again. */
 	mutable TWeakObjectPtr<ASolarSystemActor> CachedSolarSystem;
 };
