@@ -74,6 +74,9 @@ private:
 	/** True once a broken assembly reported, so the message is not repeated per construction pass. */
 	bool bReportedIncompleteLayout = false;
 
+	/** The body the last refresh marked as the star, so the flag can be cleared when the reference moves. */
+	UPROPERTY(Transient) TObjectPtr<APlanetActor> PreviousStar;
+
 	bool HasCompleteLayout() const;
 	void DisableShipGravity();
 

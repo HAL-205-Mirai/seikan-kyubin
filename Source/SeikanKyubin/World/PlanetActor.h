@@ -28,9 +28,12 @@ class SEIKANKYUBIN_API APlanetActor : public AActor
 public:
 	APlanetActor();
 
-	/** Derived by the owning system's refresh: the actor its Star reference names keeps the star
-	 * material, and no other body is ever marked. */
-	UPROPERTY(VisibleAnywhere, Category="Planet") bool bIsStar = false;
+	/**
+	 * Derived by the owning system's refresh: the actor its Star reference names keeps the star
+	 * material, and no other body is ever marked. Never saved, because a refresh derives it again
+	 * from the reference.
+	 */
+	UPROPERTY(VisibleAnywhere, Transient, Category="Planet") bool bIsStar = false;
 
 	/** nullptr for the star. This reference, not an array index, decides the orbit. */
 	UPROPERTY(EditInstanceOnly, Category="Orbit") TObjectPtr<AOrbitActor> Orbit;

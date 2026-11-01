@@ -429,6 +429,80 @@ void FSolarSystemActorSpec::Define()
 		DestroyLevelAssembly();
 	});
 
+	It("clears the star flag from the body that stopped being the star", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* OldStar = System->Star;
+			TestTrue(TEXT("the first body is the star"), OldStar->bIsStar);
+
+			System->Star = System->Planets[5];
+			System->Rebuild();
+
+			TestFalse(TEXT("the old star lost the flag"), OldStar->bIsStar);
+			TestTrue(TEXT("the new star carries the flag"), System->Planets[5]->bIsStar);
+			TestFalse(TEXT("no other planet is marked"), System->Planets[0]->bIsStar);
+
+			const UMaterialInterface* OldStarMaterial = OldStar->Body->GetMaterial(0);
+			TestTrue(TEXT("the old star is no longer drawn with the star material"),
+				!OldStarMaterial || !OldStarMaterial->GetPathName().Contains(TEXT("MI_Star")));
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("clears the star flag when the assembly loses its star", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* OldStar = System->Star;
+			TestTrue(TEXT("the body starts as the star"), OldStar->bIsStar);
+
+			AddExpectedMessagePlain(TEXT("the assembly needs a star"), EAutomationExpectedMessageFlags::Contains, 1);
+			System->Star = nullptr;
+			System->Rebuild();
+
+			TestFalse(TEXT("the flag is cleared without a complete layout"), OldStar->bIsStar);
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("detaches the star from its orbit when the preset writes the central body", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			// A planet repointed as the star keeps its orbit parent unless the preset write syncs it.
+			APlanetActor* NewStar = System->Planets[4];
+			AOrbitActor* StarOrbit = NewStar->Orbit;
+			System->Star = NewStar;
+			System->Preset = BuildPreset();
+
+			// The system actor sits off the world origin, so the origin assertions below can tell the
+			// system origin from the world origin.
+			const FVector SystemLocation(5000.0, -3000.0, 250.0);
+			System->SetActorLocation(SystemLocation);
+
+			System->ApplyPreset();
+
+			TestNull(TEXT("central body orbit"), System->Star->Orbit);
+			TestFalse(TEXT("the star is no longer parented to an orbit"),
+				System->Star->GetAttachParentActor() == StarOrbit);
+			TestTrue(TEXT("the star sits at the system origin"),
+				System->Star->GetActorLocation().Equals(System->GetActorLocation(), PositionTolerance));
+
+			// The cleared reference returns the body to the system actor, so a moved system still
+			// carries its star instead of leaving it behind at the world origin.
+			System->SetActorLocation(SystemLocation + FVector(0.0, 4000.0, 1000.0));
+			System->Rebuild();
+
+			TestTrue(TEXT("the star still follows the system actor"),
+				System->Star->GetActorLocation().Equals(System->GetActorLocation(), PositionTolerance));
+		}
+		DestroyLevelAssembly();
+	});
+
 	It("draws one ring per orbit with the authored segment count and bounds it to the orbit radius", [this]()
 	{
 		ASolarSystemActor* System = BuildLevelAssembly();

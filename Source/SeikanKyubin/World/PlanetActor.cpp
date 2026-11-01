@@ -221,10 +221,16 @@ void APlanetActor::SyncParentToOrbit()
 	if (!Orbit)
 	{
 		// A cleared reference must not leave the body riding its old orbit around. Only an orbit
-		// parent is dropped: the central body is parented to the system actor, which still carries it.
-		if (Cast<AOrbitActor>(GetAttachParentActor()))
+		// parent is dropped: the body returns to the system actor, which is the frame the relative
+		// zero of the constrained placement resolves against, so it is never left at the world origin.
+		if (const AOrbitActor* OldOrbit = Cast<AOrbitActor>(GetAttachParentActor()))
 		{
+			AActor* SystemActor = OldOrbit->GetAttachParentActor();
 			DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+			if (SystemActor)
+			{
+				AttachToActor(SystemActor, FAttachmentTransformRules::KeepWorldTransform);
+			}
 		}
 		return;
 	}

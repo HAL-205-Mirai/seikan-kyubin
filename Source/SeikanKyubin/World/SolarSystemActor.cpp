@@ -223,6 +223,12 @@ void ASolarSystemActor::RefreshDerived()
 	// The guard has to clear on every exit, including the incomplete-layout return below.
 	TGuardValue<bool> RefreshScope(bIsRefreshing, true);
 
+	// The star role comes from the reference, not from the preset workflow: a level loaded without
+	// one still renders its central body with the star material. Set before the layout check, so an
+	// assembly that lost its star still clears the stale flag, and before the pass, so a body that
+	// is both the star and a planets entry is drawn as the star by both visits.
+	ApplyStarRole();
+
 	if (!HasCompleteLayout())
 	{
 		// One report site and one level for both construction and an explicit Rebuild(): the level
@@ -238,11 +244,6 @@ void ASolarSystemActor::RefreshDerived()
 		return;
 	}
 	bReportedIncompleteLayout = false;
-
-	// The star role comes from the reference, not from the preset workflow: a level loaded without
-	// one still renders its central body with the star material. Set before the pass so a body that
-	// is both the star and a planets entry is drawn as the star by both visits.
-	ApplyStarRole();
 
 	// One pass per actor and no pairing across the arrays: an orbit redraws itself and any number of
 	// planets may share it.
@@ -267,15 +268,34 @@ void ASolarSystemActor::RefreshDerived()
 
 void ASolarSystemActor::ApplyStarRole()
 {
+	// A body that stopped being the star must lose the flag and the star material even when it is
+	// not in Planets, so the refresh pass will not visit it: it is refreshed here instead. Runs
+	// before the layout check, so an assembly without a star still clears the stale flag.
+	if (PreviousStar && PreviousStar != Star)
+	{
+		PreviousStar->bIsStar = false;
+		PreviousStar->RefreshDerived();
+	}
+	PreviousStar = Star;
+
+	// The reference is the only source of the role, so a planets entry that is not the star never
+	// keeps a flag written by an earlier star.
+	for (const TObjectPtr<APlanetActor>& Planet : Planets)
+	{
+		if (Planet && Planet != Star)
+		{
+			Planet->bIsStar = false;
+		}
+	}
+
 	if (!Star)
 	{
 		return;
 	}
 
-	Star->bIsStar = true;
-
 	// Only the role is derived here, so a refresh never reverts a radius the author edited; the
 	// preset workflow is the only writer of the radii.
+	Star->bIsStar = true;
 }
 
 void ASolarSystemActor::ApplyPreset()
@@ -409,6 +429,8 @@ void ASolarSystemActor::WritePresetToMatchedActors(bool bCreateMissing, const TC
 	{
 		SolarSystemActorPrivate::RecordForUndo(Star);
 		SolarSystemActorPrivate::WriteCentralBodyPreset(*Star, Preset->CentralBody);
+		// The central body has no orbit, so its parent follows the cleared reference.
+		Star->SyncParentToOrbit();
 		++UpdatedCount;
 	}
 	else
@@ -524,7 +546,7 @@ int32 ASolarSystemActor::ReportDuplicateIds() const
 			PlanetIds.Add(Planet->SourcePlanetId);
 		}
 	}
-	if (Star)
+	if (Star && !Planets.Contains(Star))
 	{
 		PlanetIds.Add(Star->SourcePlanetId);
 	}
@@ -563,9 +585,14 @@ int32 ASolarSystemActor::ReportBrokenReferences() const
 		}
 		if (!Planet->Orbit)
 		{
-			++ProblemCount;
-			UE_LOG(LogSolarSystemActor, Warning, TEXT("%s: planet %s has no orbit."), *GetName(),
-				*GetNameSafe(Planet));
+			// The central body is the one body allowed to have no orbit, the same rule
+			// HasCompleteLayout() applies, so it is not a broken reference.
+			if (Planet != Star.Get())
+			{
+				++ProblemCount;
+				UE_LOG(LogSolarSystemActor, Warning, TEXT("%s: planet %s has no orbit."), *GetName(),
+					*GetNameSafe(Planet));
+			}
 			continue;
 		}
 		if (!Orbits.Contains(Planet->Orbit))
