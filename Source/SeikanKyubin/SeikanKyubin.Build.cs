@@ -11,7 +11,9 @@ public class SeikanKyubin : ModuleRules
 		// Lets module files include each other as "Flight/<File>.h".
 		PublicIncludePaths.Add(ModuleDirectory);
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Niagara" });
+		// FlightCore/FlightShip: the ship's public header includes FlightShipPawn.h, so the flight plugin's modules are
+		// part of this module's public interface.
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Niagara", "FlightCore", "FlightShip" });
 
 		// Chaos: async physics tick body handle. PhysicsCore: runtime physical material.
 		// Slate/SlateCore: the pause menu's C++-built widget tree.
