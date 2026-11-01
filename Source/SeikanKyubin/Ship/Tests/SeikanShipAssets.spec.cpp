@@ -4,6 +4,7 @@
 #include "Flight/Game/FCSGameMode.h"
 #include "FlightControlTuning.h"
 #include "GameFramework/GameModeBase.h"
+#include "InputMappingContext.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Ship/SeikanShipPawn.h"
 #include "UObject/UnrealType.h"
@@ -89,6 +90,15 @@ void FSeikanShipAssetsSpec::Define()
 			TestEqual(TEXT("the ship's tuning asset"), Tuning->GetPathName(),
 				FString(TEXT("/Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning")));
 		}
+
+		// Without the nine actions and the context the ship ignores every input, and the plugin only logs a warning.
+		const FFlightInputActions& Wiring = Defaults->GetInputActions();
+		TestTrue(TEXT("every flight action and the mapping context are assigned"), Wiring.IsComplete());
+		if (TestNotNull(TEXT("the flight mapping context"), Wiring.Context.Get()))
+		{
+			TestEqual(TEXT("the plugin's mapping context"), Wiring.Context->GetPathName(),
+				FString(TEXT("/FlightControl/Input/IMC_Flight.IMC_Flight")));
+		}
 	});
 
 	It("ships a collision mesh centred on the origin with one 1 m collision sphere", [this]()
@@ -100,7 +110,11 @@ void FSeikanShipAssetsSpec::Define()
 			return;
 		}
 
-		TestEqual(TEXT("the mesh's bounding sphere radius"), Collision->GetBounds().SphereRadius, 100.0, 1.0);
+		// The radius is measured around the box centre, so the centre must be the pivot too or GroundClearance lies.
+		const FBoxSphereBounds Bounds = Collision->GetBounds();
+		TestTrue(*FString::Printf(TEXT("the mesh's bounding sphere is centred on the pivot: %s"), *Bounds.Origin.ToString()),
+			Bounds.Origin.IsNearlyZero(1.0));
+		TestEqual(TEXT("the mesh's bounding sphere radius"), Bounds.SphereRadius, 100.0, 1.0);
 		const UBodySetup* BodySetup = Collision->GetBodySetup();
 		if (!TestNotNull(TEXT("body setup"), BodySetup))
 		{
@@ -110,7 +124,10 @@ void FSeikanShipAssetsSpec::Define()
 		TestEqual(TEXT("the sphere is the only simple collision"), BodySetup->AggGeom.GetElementCount(), 1);
 		if (BodySetup->AggGeom.SphereElems.Num() == 1)
 		{
-			TestEqual(TEXT("the sphere's radius"), BodySetup->AggGeom.SphereElems[0].Radius, 100.f, 1.f);
+			const FKSphereElem& Sphere = BodySetup->AggGeom.SphereElems[0];
+			TestTrue(*FString::Printf(TEXT("the collision sphere is centred on the pivot: %s"), *Sphere.Center.ToString()),
+				Sphere.Center.IsNearlyZero(1.0));
+			TestEqual(TEXT("the sphere's radius"), Sphere.Radius, 100.f, 1.f);
 		}
 	});
 
