@@ -29,9 +29,9 @@ namespace FlightLookMath
 		return FRotator(FreeLookOffset.Y, MeshYawOffsetDeg + FreeLookOffset.X, 0.0);
 	}
 
-	float UpdateFOV(float CurrentFOV, bool bAfterburner, float Dt, const FFlightControlParams& C)
+	float UpdateFOV(float CurrentFOV, bool bAfterburner, float Dt, const FFlightControlParams& C, TOptional<float> OverrideFOV)
 	{
-		const float Target = FMath::Clamp(C.BaseFOV + (bAfterburner ? C.AfterburnerFOVBonus : 0.f), FlightCoreLimits::MinCameraFOV, FlightCoreLimits::MaxCameraFOV);
-		return FMath::FInterpTo(CurrentFOV, Target, Dt, C.FOVInterpSpeed);
+		const float Target = OverrideFOV.IsSet() ? OverrideFOV.GetValue() : C.BaseFOV + (bAfterburner ? C.AfterburnerFOVBonus : 0.f);
+		return FMath::FInterpTo(CurrentFOV, FMath::Clamp(Target, FlightCoreLimits::MinCameraFOV, FlightCoreLimits::MaxCameraFOV), Dt, C.FOVInterpSpeed);
 	}
 }
