@@ -1,6 +1,7 @@
 #include "World/OrbitActor.h"
 
 #include "Components/LineBatchComponent.h"
+#include "World/PlanetActor.h"
 #include "World/SolarSystemLayout.h"
 #include "World/SolarSystemPreset.h"
 
@@ -125,6 +126,18 @@ void AOrbitActor::RefreshDerived()
 	TGuardValue<bool> RefreshScope(bIsRefreshing, true);
 
 	RedrawLines();
+
+	// The bodies place themselves from this ring, and an edit of the radius or the plane reaches this
+	// actor alone, so its riders are refreshed here.
+	TArray<AActor*> Riders;
+	GetAttachedActors(Riders);
+	for (AActor* Rider : Riders)
+	{
+		if (APlanetActor* Planet = Cast<APlanetActor>(Rider))
+		{
+			Planet->RefreshDerived();
+		}
+	}
 }
 
 void AOrbitActor::OnConstruction(const FTransform& Transform)

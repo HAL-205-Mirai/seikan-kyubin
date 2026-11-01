@@ -709,6 +709,32 @@ void FSolarSystemActorSpec::Define()
 		DestroyLevelAssembly();
 	});
 
+	It("moves its planets when an orbit is edited on its own", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			AOrbitActor* Orbit = System->Orbits[2];
+			APlanetActor* Planet = System->Planets[2];
+
+			// The level attaches a body to its ring through construction. This fixture writes the
+			// orbit reference after the spawn, so the attachment is synced here.
+			Planet->SyncParentToOrbit();
+
+			// A Details edit of the ring reaches the orbit actor alone, with no system-level refresh.
+			Orbit->OrbitRadius = RingRadii[2] * 2.f;
+			Orbit->RefreshDerived();
+
+			TestTrue(TEXT("the planet followed the edited ring"),
+				Planet->GetActorLocation().Equals(Orbit->GetPointAtAngle(Planet->OrbitAngleDegrees),
+					PositionTolerance));
+			TestTrue(TEXT("the planet sits on the new radius"),
+				FMath::IsNearlyEqual(FVector::Dist(Planet->GetActorLocation(), Orbit->GetActorLocation()),
+					Orbit->OrbitRadius, PositionTolerance));
+		}
+		DestroyLevelAssembly();
+	});
+
 	It("keeps a free body in place across repeated refreshes and without an orbit", [this]()
 	{
 		ASolarSystemActor* System = BuildLevelAssembly();
