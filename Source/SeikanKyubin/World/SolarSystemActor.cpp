@@ -77,11 +77,7 @@ namespace SolarSystemActorPrivate
 
 		for (const TObjectPtr<APlanetActor>& Planet : System.Planets)
 		{
-			if (!Planet)
-			{
-				return TEXT("the planet list has an empty slot");
-			}
-			if (!Planet->Orbit && Planet != System.Star)
+			if (Planet && !Planet->Orbit && Planet != System.Star)
 			{
 				return FString::Printf(TEXT("planet %s has no orbit"), *GetNameSafe(Planet.Get()));
 			}
@@ -200,8 +196,10 @@ bool ASolarSystemActor::HasCompleteLayout() const
 
 	for (const TObjectPtr<APlanetActor>& Planet : Planets)
 	{
-		// The central body is the one body without an orbit; every other planet has to resolve one.
-		if (!Planet || (!Planet->Orbit && Planet != Star))
+		// An empty slot is a broken reference that ValidateSystem() reports, so it is skipped here
+		// instead of stopping the refresh for the whole assembly. The central body is the one body
+		// without an orbit; every other planet has to resolve one.
+		if (Planet && !Planet->Orbit && Planet != Star)
 		{
 			return false;
 		}
@@ -312,6 +310,11 @@ void ASolarSystemActor::WritePresetToMatchedActors(bool bCreateMissing, const TC
 	// carry it. The call owns its transaction, so undo restores the previous value.
 	SolarSystemActorPrivate::RecordForUndo(this);
 	bDisableShipGravity = Preset->bDisableShipGravity;
+
+	// A deleted actor leaves a null slot, and the preset can only match real actors, so the empty
+	// entries are dropped before the repair writes the list back.
+	Orbits.RemoveAll([](const TObjectPtr<AOrbitActor>& Orbit) { return !Orbit; });
+	Planets.RemoveAll([](const TObjectPtr<APlanetActor>& Planet) { return !Planet; });
 
 	for (const FOrbitPreset& OrbitPreset : Preset->Orbits)
 	{

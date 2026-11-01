@@ -675,6 +675,46 @@ void FSolarSystemActorSpec::Define()
 		DestroyLevelAssembly();
 	});
 
+	It("repairs a planet list that lost an actor when the preset is applied", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			// A deleted actor leaves a null slot. The surviving planets must still be refreshed, and
+			// the preset write is what repairs the list.
+			System->Planets[3]->Destroy();
+			System->Planets[3] = nullptr;
+			System->Planets[4]->SetActorLocation(FVector(30000.0, 0.0, 0.0));
+			System->Rebuild();
+
+			const APlanetActor* Survivor = System->Planets[4];
+			TestTrue(TEXT("a null slot does not stop the refresh"),
+				Survivor->GetActorLocation().Equals(
+					Survivor->Orbit->GetPointAtAngle(Survivor->OrbitAngleDegrees), PositionTolerance));
+
+			System->Preset = BuildPreset();
+			System->ApplyPreset();
+
+			if (TestEqual(TEXT("planet count after the repair"), System->Planets.Num(), PlanetCount))
+			{
+				for (int32 Index = 0; Index < PlanetCount; ++Index)
+				{
+					const APlanetActor* Planet = FindPlanetBySourceId(System, PlanetId(Index));
+					if (!TestNotNull(*FString::Printf(TEXT("planet-%d rebuilt"), Index), Planet))
+					{
+						continue;
+					}
+					TestTrue(*FString::Printf(TEXT("planet-%d on its orbit"), Index),
+						Planet->GetActorLocation().Equals(Planet->Orbit->GetPointAtAngle(Planet->OrbitAngleDegrees),
+							PositionTolerance));
+					TestEqual(*FString::Printf(TEXT("planet-%d angle"), Index), Planet->OrbitAngleDegrees,
+						AngleDegreesAt(Index));
+				}
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
 	It("spawns the preset actors at one system offset, not two", [this]()
 	{
 		ASolarSystemActor* System = BeginTestWorld();
