@@ -1150,14 +1150,21 @@ void FSolarSystemActorSpec::Define()
 			Planet->RefreshDerived();
 			if (TestNotNull(TEXT("colour instance"), Planet->Body->GetMaterial(0)))
 			{
-				UMaterialInterface* NewParent = UMaterialInstanceDynamic::Create(Planet->PlanetMaterial, Planet);
-				Planet->PlanetMaterial = NewParent;
-				Planet->RefreshDerived();
-
-				const UMaterialInstanceDynamic* Instance = Cast<UMaterialInstanceDynamic>(Planet->Body->GetMaterial(0));
-				if (TestNotNull(TEXT("colour instance after the change"), Instance))
+				UMaterialInterface* NewParent = Planet->GlowMaterial;
+				if (TestNotNull(TEXT("replacement material"), NewParent))
 				{
-					TestEqual(TEXT("the instance follows the new planet material"), Instance->Parent.Get(), NewParent);
+					// The replacement has no BaseColor parameter, which the actor reports once.
+					AddExpectedMessagePlain(TEXT("has no BaseColor vector parameter"),
+						EAutomationExpectedMessageFlags::Contains, 1);
+					Planet->PlanetMaterial = NewParent;
+					Planet->RefreshDerived();
+
+					const UMaterialInstanceDynamic* Instance =
+						Cast<UMaterialInstanceDynamic>(Planet->Body->GetMaterial(0));
+					if (TestNotNull(TEXT("colour instance after the change"), Instance))
+					{
+						TestEqual(TEXT("the instance follows the new planet material"), Instance->Parent.Get(), NewParent);
+					}
 				}
 			}
 		}
