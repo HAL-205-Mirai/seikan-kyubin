@@ -188,6 +188,7 @@ namespace SeikanShipModulePIE
 			Test->TestTrue(TEXT("the session plays L_SolarSystem"), PC->GetWorld()->GetOutermost()->GetName().EndsWith(TEXT("L_SolarSystem")));
 			Test->TestTrue(TEXT("the ship is BP_SeikanShip"),Ship->GetClass()->GetPathName().EndsWith(TEXT("BP_SeikanShip_C")));
 			Test->TestTrue(TEXT("the player controller owns the ship"), Ship->GetController() == PC);
+			Test->TestTrue(TEXT("GetPlayerShip finds the player's ship"), ASeikanShipPawn::GetPlayerShip(PC) == Ship);
 
 			// b. The plugin's flight context is on the controller's subsystem.
 			const UInputMappingContext* const FlightContext = LoadObject<UInputMappingContext>(nullptr, FlightContextPath);

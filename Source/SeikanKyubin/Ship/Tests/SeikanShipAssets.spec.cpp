@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Flight/Game/FCSGameMode.h"
 #include "FlightControlTuning.h"
@@ -55,6 +56,14 @@ void FSeikanShipAssetsSpec::Define()
 		{
 			TestEqual(TEXT("the collision sphere is the body"), BodyMesh->GetPathName(),
 				FString(TEXT("/Game/Ship/SM_SeikanShipCollision.SM_SeikanShipCollision")));
+		}
+
+		// The 1 m collision is the mesh's radius times the Body component's scale, so the Body must stay unscaled.
+		const UStaticMeshComponent* const BodyComponent = ShipDefaults->GetBody();
+		if (TestNotNull(TEXT("the ship's body"), BodyComponent))
+		{
+			TestTrue(*FString::Printf(TEXT("the body is unscaled: %s"), *BodyComponent->GetRelativeScale3D().ToString()),
+				BodyComponent->GetRelativeScale3D().Equals(FVector::OneVector, 1e-4));
 		}
 
 		// The model is its own mesh: VisualMesh stays empty and ShipModel shows the transport.

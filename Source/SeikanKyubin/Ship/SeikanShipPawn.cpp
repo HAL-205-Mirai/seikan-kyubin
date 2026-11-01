@@ -162,6 +162,12 @@ void ASeikanShipPawn::UnregisterModule(USeikanShipModuleComponent* Module)
 	}
 	Modules.Remove(Module);
 
+	// A module that leaves keeps no action bindings, so unregistering and registering again does not double them.
+	if (UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent))
+	{
+		EnhancedInput->ClearBindingsForObject(Module);
+	}
+
 	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = GetLocalPlayerInputSubsystem())
 	{
 		for (const FSeikanShipInputContext& InputContext : Module->InputContexts)

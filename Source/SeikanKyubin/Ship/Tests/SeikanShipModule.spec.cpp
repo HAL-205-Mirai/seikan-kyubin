@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
+#include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Ship/SeikanShipModuleComponent.h"
 #include "Ship/SeikanShipPawn.h"
@@ -100,6 +101,39 @@ void FSeikanShipModuleSpec::Define()
 		Ship->BindModuleInput(Cast<UEnhancedInputComponent>(Ship->InputComponent));
 		TestEqual(TEXT("binding the input binds every module"), First->GetBindCount(), 1);
 		TestEqual(TEXT("binding the input binds every module again"), Second->GetBindCount(), 2);
+
+		// A module that leaves the ship must not keep its action bindings: a module that registers again would bind
+		// a second time, and its handler would fire twice per input.
+		UEnhancedInputComponent* const Input = Cast<UEnhancedInputComponent>(Ship->InputComponent);
+		if (!TestNotNull(TEXT("the ship's enhanced input component"), Input))
+		{
+			return;
+		}
+		const auto CountBindingsFor = [Input](const UObject* Object)
+		{
+			int32 Count = 0;
+			for (const TUniquePtr<FEnhancedInputActionEventBinding>& Binding : Input->GetActionEventBindings())
+			{
+				if (Binding && Binding->IsBoundToObject(Object))
+				{
+					++Count;
+				}
+			}
+			return Count;
+		};
+
+		UInputAction* const Action = NewObject<UInputAction>(Second);
+		Input->BindAction(Action, ETriggerEvent::Started, Second, TEXT("BindShipInput"));
+		TestEqual(TEXT("the module's binding is on the input component"), CountBindingsFor(Second), 1);
+
+		Ship->UnregisterModule(Second);
+		TestEqual(TEXT("unregistering takes the module's bindings off the input component"), CountBindingsFor(Second), 0);
+
+		Input->BindAction(Action, ETriggerEvent::Started, First, TEXT("BindShipInput"));
+		TestEqual(TEXT("the first module's binding is on the input component"), CountBindingsFor(First), 1);
+
+		First->DestroyComponent();
+		TestEqual(TEXT("destroying the module takes its bindings off the input component"), CountBindingsFor(First), 0);
 	});
 
 	It("warns when a module is put on an actor that is not a ship", [this]()

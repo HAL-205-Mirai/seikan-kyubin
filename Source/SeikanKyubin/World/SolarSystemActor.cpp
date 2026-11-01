@@ -279,7 +279,7 @@ void ASolarSystemActor::WritePresetToMatchedActors(bool bCreateMissing, const TC
 	int32 SkippedCount = 0;
 	int32 EmptyIdCount = 0;
 
-	// The call owns its transaction, so undo restores the lists repaired below.
+	// Records this actor for the CallInEditor transaction, so undo restores Orbits, Planets and Star as written below.
 	SolarSystemActorPrivate::RecordForUndo(this);
 
 	// A deleted actor leaves a null slot, and the preset can only match real actors, so the empty

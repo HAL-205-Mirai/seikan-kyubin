@@ -20,7 +20,7 @@ public class SeikanKyubin : ModuleRules
 		// GameplayTags/DeveloperSettings: Enhanced Input's user-settings headers (key rebinding).
 		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "GameplayTags", "DeveloperSettings", "RHI" });
 
-		// UnrealEd: the ship's PIE automation test starts a play session (FStartPIECommand); editor builds only.
+		// UnrealEd: the ship's PIE automation test ends its play session (FEndPlayMapCommand, Tests/AutomationEditorCommon.h); editor builds only.
 		if (Target.bBuildEditor)
 		{
 			PrivateDependencyModuleNames.Add("UnrealEd");

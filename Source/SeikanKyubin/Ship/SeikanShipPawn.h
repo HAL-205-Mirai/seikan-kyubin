@@ -70,7 +70,11 @@ public:
 	/** Every registered module's mapping contexts, in registration order. */
 	TArray<FSeikanShipInputContext> GetModuleInputContexts() const;
 
-	/** True when the local player's enhanced input subsystem has Context; for probes and debugging. */
+	/**
+	 * True when the enhanced input subsystem of the local player controlling the ship has Context; for probes and
+	 * debugging. It reads the ship's current controller's subsystem, so it is always false while the ship is
+	 * unpossessed; to check an old controller, query that controller's subsystem.
+	 */
 	UFUNCTION(BlueprintPure, Category = "Ship|Input")
 	bool IsInputContextActive(const UInputMappingContext* Context) const;
 
