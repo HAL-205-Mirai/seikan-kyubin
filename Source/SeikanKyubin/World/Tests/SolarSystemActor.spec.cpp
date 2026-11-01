@@ -1009,6 +1009,40 @@ void FSolarSystemActorSpec::Define()
 		DestroyLevelAssembly();
 	});
 
+	It("hides the body at a zero visual radius and shows it again at a valid one", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[2];
+			Planet->RefreshDerived();
+			TestTrue(TEXT("body visible at a valid radius"), Planet->Body->IsVisible());
+
+			// Every non-positive radius is reported by UniformScaleForRadius(), which is what the
+			// scale falls back to when a body cannot be scaled.
+			AddExpectedMessagePlain(TEXT("cannot be scaled"), EAutomationExpectedMessageFlags::Contains, 2);
+			Planet->VisualRadius = 0.f;
+			Planet->RefreshDerived();
+			TestFalse(TEXT("body hidden at radius 0"), Planet->Body->IsVisible());
+
+			Planet->VisualRadius = BodyVisualRadius;
+			Planet->RefreshDerived();
+			TestTrue(TEXT("glow shell shown again at a valid radius"), Planet->GlowShell->IsVisible());
+
+			// The code hides the body for a negative radius as well, so zero alone would not cover
+			// the branch a body that cannot be scaled takes.
+			Planet->VisualRadius = -5.f;
+			Planet->RefreshDerived();
+			TestFalse(TEXT("body hidden at a negative radius"), Planet->Body->IsVisible());
+			TestFalse(TEXT("glow shell hidden at a negative radius"), Planet->GlowShell->IsVisible());
+
+			Planet->VisualRadius = BodyVisualRadius;
+			Planet->RefreshDerived();
+			TestTrue(TEXT("body visible again"), Planet->Body->IsVisible());
+		}
+		DestroyLevelAssembly();
+	});
+
 	It("hides both glow shells and reports once when the glow material is missing", [this]()
 	{
 		ASolarSystemActor* System = BuildLevelAssembly();
@@ -1046,6 +1080,9 @@ void FSolarSystemActorSpec::Define()
 			TestTrue(TEXT("core shell visible at a valid radius"), Planet->GlowShell->IsVisible());
 			TestFalse(TEXT("haze shell hidden by the default"), Planet->GlowHazeShell->IsVisible());
 
+			// The zero radius is reported once by UniformScaleForRadius(), which is what the scale
+			// falls back to when a body cannot be scaled.
+			AddExpectedMessagePlain(TEXT("cannot be scaled"), EAutomationExpectedMessageFlags::Contains, 1);
 			Planet->VisualRadius = 0.f;
 			Planet->RefreshDerived();
 			TestFalse(TEXT("core shell hidden at radius 0"), Planet->GlowShell->IsVisible());

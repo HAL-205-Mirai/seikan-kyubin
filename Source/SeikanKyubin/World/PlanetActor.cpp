@@ -271,6 +271,7 @@ void APlanetActor::ApplyAppearance()
 		{
 			Body->SetStaticMesh(BodyMesh);
 		}
+		Body->SetVisibility(VisualRadius > 0.f);
 		Body->SetRelativeScale3D(FVector(UniformScaleForRadius(Body, VisualRadius)));
 		ApplyBodyMaterial();
 	}
