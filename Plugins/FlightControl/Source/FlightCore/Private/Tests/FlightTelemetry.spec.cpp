@@ -44,6 +44,10 @@ void FFlightTelemetrySpec::Define()
 		{
 			TestEqual(TEXT("-1 deg"), FlightTelemetry::HeadingDeg(FRotator(0.0, -1.0, 0.0).Vector(), 0.f), 359.f, 1e-3f);
 			TestEqual(TEXT("360 deg"), FlightTelemetry::HeadingDeg(FRotator(0.0, 360.0, 0.0).Vector(), 0.f), 0.f, 1e-3f);
+			// A hair south of +X: as a float the wrapped angle rounds up to exactly 360, outside the range.
+			const float SubMicro = FlightTelemetry::HeadingDeg(FVector(1.0, -1e-8, 0.0), 0.f);
+			TestTrue(TEXT("not 360"), SubMicro < 360.f);
+			TestTrue(TEXT("not negative"), SubMicro >= 0.f);
 		});
 
 		It("ignores the pitch and keeps the last heading when the nose is nearly vertical", [this]()

@@ -28,11 +28,8 @@ namespace FlightTelemetry
 		{
 			Heading += 360.0;
 		}
-		// A tiny negative angle can round up to exactly 360 here; the range is [0, 360).
-		if (Heading >= 360.0)
-		{
-			Heading = 0.0;
-		}
-		return static_cast<float>(Heading);
+		// Cast first: a tiny negative angle can round up to exactly 360 in float, and the range is [0, 360).
+		const float Result = static_cast<float>(Heading);
+		return Result >= 360.f ? 0.f : Result;
 	}
 }
