@@ -238,7 +238,6 @@ BEGIN_DEFINE_SPEC(FSolarSystemActorSpec, "FCS.World.SolarSystemActor",
 		Preset->CentralBody.CollisionRadius = BodyCollisionRadius;
 		Preset->CentralBody.Color = FLinearColor::White;
 		Preset->CentralBody.bIsStar = true;
-		Preset->bDisableShipGravity = true;
 		return Preset;
 	}
 
