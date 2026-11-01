@@ -96,8 +96,8 @@ public:
 
 	/**
 	 * Syncs the Outliner attachment to the orbit reference. Called from construction, play, a
-	 * property edit and the preset workflow only: attaching opens an undo record on this actor and
-	 * on the old parent, so the refresh path must not run it inside a move or an undo.
+	 * property edit, the preset workflow and the undo path; the move path excludes it because a
+	 * gizmo drag already owns a transaction. RefreshDerived() never calls it.
 	 */
 	void SyncParentToOrbit();
 

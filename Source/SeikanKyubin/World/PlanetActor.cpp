@@ -468,6 +468,10 @@ void APlanetActor::PostEditUndo()
 	{
 		CaptureAngleFromWorldLocation();
 	}
+
+	// The restored reference owns the parent too, otherwise a stale orbit keeps carrying the body.
+	// The sync runs first so the refresh places the body under the parent undo just restored.
+	SyncParentToOrbit();
 	RefreshDerived();
 }
 #endif
