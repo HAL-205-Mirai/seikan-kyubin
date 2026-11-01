@@ -213,6 +213,33 @@ void FSolarSystemLayoutSpec::Define()
 		TestTrue(TEXT("seed 12346 changes node or tilt"), bPlacementDiffers);
 	});
 
+	It("keeps the layout finite when the outer radius is zero", [this]()
+	{
+		FSolarSystemGeneratorDefaults GeneratorDefaults = CdoGeneratorDefaults();
+		GeneratorDefaults.OrbitRadii.Last() = 0.f;
+
+		const TArray<FPlanetLayout> Planets =
+			SolarSystemLayout::GenerateSolarSystemLayout(GeneratorDefaults, LayoutSeed);
+		if (!TestEqual(TEXT("count"), Planets.Num(), CdoGeneratorDefaults().OrbitRadii.Num()))
+		{
+			return;
+		}
+
+		for (int32 Index = 0; Index < Planets.Num(); ++Index)
+		{
+			const FPlanetLayout& Planet = Planets[Index];
+			TestFalse(*FString::Printf(TEXT("planet-%d position is not NaN"), Index), Planet.Position.ContainsNaN());
+			TestTrue(*FString::Printf(TEXT("planet-%d angle is finite"), Index),
+				FMath::IsFinite(Planet.OrbitAngleDegrees));
+			TestTrue(*FString::Printf(TEXT("planet-%d normal X is finite"), Index),
+				FMath::IsFinite(Planet.OrbitNormal.X));
+			TestTrue(*FString::Printf(TEXT("planet-%d normal Y is finite"), Index),
+				FMath::IsFinite(Planet.OrbitNormal.Y));
+			TestTrue(*FString::Printf(TEXT("planet-%d normal Z is finite"), Index),
+				FMath::IsFinite(Planet.OrbitNormal.Z));
+		}
+	});
+
 	It("matches the prototype table for seed 12345", [this]()
 	{
 		// Prototype (X, Y, Z). UE position is (X, Z, Y) * 100.
@@ -252,6 +279,33 @@ void FSolarSystemLayoutSpec::Define()
 		const float Angle = SolarSystemLayout::OrbitAngleAtPoint(
 			FVector::ZeroVector, FVector::UpVector, Point);
 		ExpectNear(TEXT("angle at point"), Angle, 90.0, AngleTolerance);
+	});
+
+	It("pins the orbit basis at the +Z plane", [this]()
+	{
+		// The basis picks Y as the zero-angle axis and X at 90 degrees; the ten orbit angles stored in
+		// the level are only valid while this convention holds.
+		const FVector AtZero = SolarSystemLayout::OrbitPointAtAngle(
+			FVector::ZeroVector, 1000.0, FVector::UpVector, 0.0);
+		const FVector AtNinety = SolarSystemLayout::OrbitPointAtAngle(
+			FVector::ZeroVector, 1000.0, FVector::UpVector, 90.0);
+
+		ExpectNear(TEXT("zero angle X"), AtZero.X, 0.0, PositionTolerance);
+		ExpectNear(TEXT("zero angle Y"), AtZero.Y, -1000.0, PositionTolerance);
+		ExpectNear(TEXT("zero angle Z"), AtZero.Z, 0.0, PositionTolerance);
+		ExpectNear(TEXT("ninety angle X"), AtNinety.X, 1000.0, PositionTolerance);
+		ExpectNear(TEXT("ninety angle Y"), AtNinety.Y, 0.0, PositionTolerance);
+		ExpectNear(TEXT("ninety angle Z"), AtNinety.Z, 0.0, PositionTolerance);
+	});
+
+	It("falls back to the +Z plane for a zero normal", [this]()
+	{
+		const FVector Point = SolarSystemLayout::OrbitPointAtAngle(
+			FVector::ZeroVector, 1000.0, FVector::ZeroVector, 0.0);
+
+		ExpectNear(TEXT("fallback X"), Point.X, 0.0, PositionTolerance);
+		ExpectNear(TEXT("fallback Y"), Point.Y, -1000.0, PositionTolerance);
+		ExpectNear(TEXT("fallback Z"), Point.Z, 0.0, PositionTolerance);
 	});
 }
 

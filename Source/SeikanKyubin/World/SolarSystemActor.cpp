@@ -631,7 +631,8 @@ int32 ASolarSystemActor::ReportGeometryIssues() const
 		{
 			continue;
 		}
-		const double OuterEdge = static_cast<double>(Planet->Orbit->OrbitRadius) + Planet->VisualRadius;
+		const double OuterEdge = static_cast<double>(FMath::Max(Planet->Orbit->OrbitRadius, 0.f))
+			+ FMath::Max(Planet->VisualRadius, Planet->CollisionRadius);
 		if (OuterEdge > Boundary)
 		{
 			++ProblemCount;

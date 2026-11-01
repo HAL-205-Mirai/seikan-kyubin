@@ -54,7 +54,9 @@ FVector AOrbitActor::GetWorldOrbitNormal() const
 
 FVector AOrbitActor::GetPointAtAngle(float AngleDegrees) const
 {
-	return SolarSystemLayout::OrbitPointAtAngle(GetActorLocation(), OrbitRadius, GetWorldOrbitNormal(), AngleDegrees);
+	// The editor does not clamp the authored field, so the read clamps it.
+	return SolarSystemLayout::OrbitPointAtAngle(
+		GetActorLocation(), FMath::Max(OrbitRadius, 0.f), GetWorldOrbitNormal(), AngleDegrees);
 }
 
 int32 AOrbitActor::GetOrbitLineCount() const
@@ -87,12 +89,13 @@ void AOrbitActor::RedrawLines()
 	// ring is built around the actor location instead of being moved by the transform.
 	const FVector Center = GetActorLocation();
 	const FVector Normal = GetWorldOrbitNormal();
+	const float Radius = FMath::Max(OrbitRadius, 0.f);
 	const int32 Segments = FMath::Max(LineSegments, 3);
 
-	auto PointAtSegment = [this, &Center, &Normal, Segments](int32 Segment)
+	auto PointAtSegment = [&Center, &Normal, Radius, Segments](int32 Segment)
 	{
 		const float Angle = 360.f * static_cast<float>(Segment) / static_cast<float>(Segments);
-		return SolarSystemLayout::OrbitPointAtAngle(Center, OrbitRadius, Normal, Angle);
+		return SolarSystemLayout::OrbitPointAtAngle(Center, Radius, Normal, Angle);
 	};
 
 	for (int32 Segment = 0; Segment < Segments; ++Segment)

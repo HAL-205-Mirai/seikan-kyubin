@@ -399,6 +399,27 @@ void FSolarSystemActorSpec::Define()
 		DestroyLevelAssembly();
 	});
 
+	It("reports a planet that reaches past the world boundary", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			// One problem, so the report is exactly one boundary line and one summary line.
+			AddExpectedMessagePlain(TEXT("beyond the world boundary"), EAutomationExpectedMessageFlags::Contains, 1);
+			AddExpectedMessagePlain(TEXT("problems in"), EAutomationExpectedMessageFlags::Contains, 1);
+
+			const float Boundary = GetDefault<USolarSystemPreset>()->GeneratorDefaults.WorldBoundary;
+			System->Orbits[9]->OrbitRadius = Boundary;
+
+			System->ValidateSystem();
+
+			System->Orbits[9]->OrbitRadius = -Boundary;
+			AddExpectedMessagePlain(TEXT("no problems found"), EAutomationExpectedMessageFlags::Contains, 1);
+			System->ValidateSystem();
+		}
+		DestroyLevelAssembly();
+	});
+
 	It("keeps the star's authored radii when a preset is assigned and the system is rebuilt", [this]()
 	{
 		ASolarSystemActor* System = BuildLevelAssembly();
@@ -668,6 +689,22 @@ void FSolarSystemActorSpec::Define()
 			TestTrue(TEXT("free body stays where the author put it"),
 				Planet->GetActorLocation().Equals(FreeLocation, PositionTolerance));
 			TestEqual(TEXT("free body keeps its angle"), Planet->OrbitAngleDegrees, AngleBefore);
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("clamps a negative orbit radius so the body stays at the centre", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			AOrbitActor* Orbit = System->Orbits[2];
+			Orbit->OrbitRadius = -RingRadii[2];
+			System->Rebuild();
+
+			const APlanetActor* Planet = System->Planets[2];
+			TestTrue(TEXT("a negative radius collapses the ring to its centre"),
+				Planet->GetActorLocation().Equals(Orbit->GetActorLocation(), PositionTolerance));
 		}
 		DestroyLevelAssembly();
 	});

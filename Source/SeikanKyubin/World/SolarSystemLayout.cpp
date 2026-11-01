@@ -46,9 +46,12 @@ namespace SolarSystemLayoutPrivate
 FVector SolarSystemLayout::OrbitPointAtAngle(
 	const FVector& Center, double OrbitRadius, const FVector& OrbitNormal, double AngleDegrees)
 {
+	// Both directions share the +Z fallback, so a zero normal still gives a point on that plane.
+	const FVector Normal = SolarSystemLayoutPrivate::PlaneNormalOrUp(OrbitNormal);
+
 	FVector AxisU;
 	FVector AxisV;
-	SolarSystemLayoutPrivate::OrbitBasis(OrbitNormal, AxisU, AxisV);
+	SolarSystemLayoutPrivate::OrbitBasis(Normal, AxisU, AxisV);
 
 	const double Angle = FMath::DegreesToRadians(AngleDegrees);
 	return Center + OrbitRadius * (FMath::Cos(Angle) * AxisU + FMath::Sin(Angle) * AxisV);
@@ -94,7 +97,8 @@ TArray<FPlanetLayout> SolarSystemLayout::GenerateSolarSystemLayout(
 		const double SignValue = AngleStream.Next01();
 
 		const double OrbitRadius = GeneratorDefaults.OrbitRadii[Index];
-		const double Radial = OrbitRadius / OuterRadius;
+		// A zero outer radius has no radial ratio, so the tilt stays flat instead of turning into NaN.
+		const double Radial = OuterRadius > 0.0 ? OrbitRadius / OuterRadius : 0.0;
 		const double Tilt = FMath::DegreesToRadians(static_cast<double>(GeneratorDefaults.TiltMaxDegrees)) * Radial * Radial * LayoutValue;
 		const double Node = 2.0 * UE_DOUBLE_PI * NodeValue;
 		const double Sign = SignValue < 0.5 ? -1.0 : 1.0;
