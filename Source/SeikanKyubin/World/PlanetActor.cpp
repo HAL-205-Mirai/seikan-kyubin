@@ -123,7 +123,6 @@ void APlanetActor::BeginPlay()
 {
 	Super::BeginPlay();
 
-	InitialAngleDegrees = OrbitAngleDegrees;
 	RevolvedSeconds = 0.0;
 
 	// The colour instance is transient, so the appearance is rebuilt here as well as the placement.
@@ -135,16 +134,15 @@ void APlanetActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (!Orbit || OrbitalSpeedDegreesPerSecond == 0.f)
+	if (!bConstrainToOrbit || !Orbit || OrbitalSpeedDegreesPerSecond == 0.f)
 	{
 		return;
 	}
 
-	// The revolution drives the transform only: OrbitAngleDegrees stays the authored angle so a
-	// stop, a save or a preset write never inherits a running clock.
+	// The revolution drives the transform only: the authored angle is read every frame and never
+	// advanced, so a stop, a save or a preset write never inherits a running clock.
 	RevolvedSeconds += DeltaSeconds;
-	const float Angle = InitialAngleDegrees + OrbitalSpeedDegreesPerSecond * static_cast<float>(RevolvedSeconds);
-	SetActorLocation(Orbit->GetPointAtAngle(Angle));
+	SetActorLocation(Orbit->GetPointAtAngle(CurrentOrbitAngleDegrees()));
 }
 
 void APlanetActor::RefreshDerived()
@@ -187,12 +185,17 @@ void APlanetActor::CaptureAngleFromWorldLocation()
 		Center, Orbit->GetWorldOrbitNormal(), GetActorLocation()));
 }
 
+float APlanetActor::CurrentOrbitAngleDegrees() const
+{
+	return OrbitAngleDegrees + OrbitalSpeedDegreesPerSecond * static_cast<float>(RevolvedSeconds);
+}
+
 void APlanetActor::UpdatePlacement()
 {
 	// The orbit supplies the centre, the radius and the plane; the planet owns the angle.
 	if (Orbit)
 	{
-		SetActorLocation(Orbit->GetPointAtAngle(OrbitAngleDegrees));
+		SetActorLocation(Orbit->GetPointAtAngle(CurrentOrbitAngleDegrees()));
 		bHasPlacedOnOrbit = true;
 		LastPlacedWorldLocation = GetActorLocation();
 		return;
@@ -245,7 +248,7 @@ void APlanetActor::SyncParentToOrbit()
 
 void APlanetActor::UpdateTickState()
 {
-	SetActorTickEnabled(Orbit != nullptr && OrbitalSpeedDegreesPerSecond != 0.f);
+	SetActorTickEnabled(bConstrainToOrbit && Orbit != nullptr && OrbitalSpeedDegreesPerSecond != 0.f);
 }
 
 float APlanetActor::UniformScaleForRadius(const UStaticMeshComponent* BodyComponent, float VisualRadius)

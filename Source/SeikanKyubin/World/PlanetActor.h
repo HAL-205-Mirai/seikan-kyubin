@@ -119,6 +119,9 @@ private:
 	/** Places the body from its orbit and angle, or at the system origin without an orbit. */
 	void UpdatePlacement();
 
+	/** The angle the runtime revolution is at: the authored angle plus the elapsed play time. */
+	float CurrentOrbitAngleDegrees() const;
+
 	void UpdateTickState();
 	void ApplyAppearance();
 	void ApplyBodyMaterial();
@@ -146,7 +149,6 @@ private:
 	 * re-logged on every refresh. */
 	bool bReportedMissingGlowMaterial = false;
 
-	/** The angle and elapsed time the runtime speed advances from, fixed at BeginPlay. */
-	float InitialAngleDegrees = 0.f;
+	/** Elapsed play time the runtime speed advances from, restarted at BeginPlay. */
 	double RevolvedSeconds = 0.0;
 };

@@ -712,6 +712,64 @@ void FSolarSystemActorSpec::Define()
 		DestroyLevelAssembly();
 	});
 
+	It("advances a constrained body by its orbital speed when ticked", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[0];
+			Planet->OrbitalSpeedDegreesPerSecond = 90.f;
+			Planet->RefreshDerived();
+
+			static_cast<AActor*>(Planet)->Tick(1.0);
+
+			const float ExpectedAngle = Planet->OrbitAngleDegrees + 90.f;
+			TestTrue(TEXT("the body moved by one second of its speed"),
+				Planet->GetActorLocation().Equals(Planet->Orbit->GetPointAtAngle(ExpectedAngle), PositionTolerance));
+			TestEqual(TEXT("the authored angle is not advanced"), Planet->OrbitAngleDegrees, AngleDegreesAt(0));
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("leaves a released body where it is when ticked", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[0];
+			const FVector ReleasedLocation(1250.0, -2400.0, 600.0);
+			Planet->OrbitalSpeedDegreesPerSecond = 90.f;
+			Planet->bConstrainToOrbit = false;
+			Planet->SetActorLocation(ReleasedLocation);
+			Planet->RefreshDerived();
+
+			static_cast<AActor*>(Planet)->Tick(1.0);
+
+			TestTrue(TEXT("a released body is not pulled back by the tick"),
+				Planet->GetActorLocation().Equals(ReleasedLocation, PositionTolerance));
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("keeps a moving body at its revolution angle across a rebuild", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[1];
+			Planet->OrbitalSpeedDegreesPerSecond = 45.f;
+			Planet->RefreshDerived();
+
+			static_cast<AActor*>(Planet)->Tick(2.0);
+			System->Rebuild();
+
+			const float ExpectedAngle = Planet->OrbitAngleDegrees + 90.f;
+			TestTrue(TEXT("the rebuild keeps the revolution angle"),
+				Planet->GetActorLocation().Equals(Planet->Orbit->GetPointAtAngle(ExpectedAngle), PositionTolerance));
+		}
+		DestroyLevelAssembly();
+	});
+
 	It("applies the preset twice without creating a second set of actors", [this]()
 	{
 		ASolarSystemActor* System = BeginTestWorld();
