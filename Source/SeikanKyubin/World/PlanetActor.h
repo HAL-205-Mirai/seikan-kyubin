@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "World/SolarSystemPreset.h"
 #include "PlanetActor.generated.h"
 
 class AOrbitActor;
@@ -46,6 +47,19 @@ public:
 	UPROPERTY(EditAnywhere, Category="Planet") float CollisionRadius = 400.f;
 	UPROPERTY(EditAnywhere, Category="Planet") FLinearColor Color = FLinearColor::White;
 
+	/**
+	 * The two glow shells, decided by bEnabled and never by bIsStar. A planet tints its core from
+	 * Color; the star carries authored colours on both shells.
+	 */
+	UPROPERTY(EditAnywhere, Category="Glow") FGlowPreset Glow;
+	UPROPERTY(EditAnywhere, Category="Glow") FGlowPreset GlowHaze;
+
+	/**
+	 * The one material both shells instance. EditDefaultsOnly: the glow material belongs to the class
+	 * or a Blueprint subclass, not to a placed actor, because the shells' material slots are code-owned.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category="Glow") TObjectPtr<UMaterialInterface> GlowMaterial;
+
 	/** Set by the preset workflow to match this actor to a preset entry; placement never reads them. */
 	UPROPERTY(VisibleInstanceOnly, AdvancedDisplay, Category="Orbit") FName SourceOrbitId;
 	UPROPERTY(VisibleInstanceOnly, AdvancedDisplay, Category="Planet") FName SourcePlanetId;
@@ -55,8 +69,12 @@ public:
 	UPROPERTY(VisibleAnywhere, Category="Planet") TObjectPtr<USphereComponent> Collider;
 	UPROPERTY(VisibleAnywhere, Category="Planet") TObjectPtr<UStaticMeshComponent> Body;
 
-	// TODO: future effects (glow shell, atmosphere, dust trail) attach under Root here; this pass
-	// draws none of them.
+	/**
+	 * The glow shells are the effects that attach under Root here. ApplyGlow() owns their scale and
+	 * visibility, so the editor eye icon is not the switch: bEnabled on Glow or GlowHaze is.
+	 */
+	UPROPERTY(VisibleAnywhere, Category="Glow") TObjectPtr<UStaticMeshComponent> GlowShell;
+	UPROPERTY(VisibleAnywhere, Category="Glow") TObjectPtr<UStaticMeshComponent> GlowHazeShell;
 
 	/** Recomputes the mesh scale, the material instance and the placement. Writes no authored field. */
 	void RefreshDerived();
@@ -93,9 +111,14 @@ private:
 	void ApplyAppearance();
 	void ApplyBodyMaterial();
 
+	/** Binds, scales and shows or hides the two glow shells from Glow and GlowHaze. */
+	void ApplyGlow();
+
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> PlanetBaseMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> StarMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ColorMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GlowShellMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GlowHazeMaterial;
 
 	/**
 	 * True once this body has an authored placement, so a free body is not pulled back later.
@@ -109,6 +132,9 @@ private:
 	/** True while RefreshDerived() runs, so an editor callback it triggers cannot recurse. */
 	bool bIsRefreshing = false;
 	bool bReportedMissingBaseColor = false;
+	/** One report per actor: a glow material that is missing or cannot build an instance is not
+	 * re-logged on every refresh. */
+	bool bReportedMissingGlowMaterial = false;
 
 	/** The angle and elapsed time the runtime speed advances from, fixed at BeginPlay. */
 	float InitialAngleDegrees = 0.f;

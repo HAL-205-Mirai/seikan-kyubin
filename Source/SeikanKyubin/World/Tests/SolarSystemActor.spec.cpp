@@ -3,8 +3,10 @@
 #include "Algo/Reverse.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/Package.h"
 #include "World/OrbitActor.h"
@@ -116,6 +118,14 @@ BEGIN_DEFINE_SPEC(FSolarSystemActorSpec, "FCS.World.SolarSystemActor",
 		Planet.VisualRadius = Record.VisualRadius;
 		Planet.CollisionRadius = Record.CollisionRadius;
 		Planet.Color = Record.Color;
+	}
+
+	/** The mesh scale ApplyGlow() derives for a shell, from the shell's own mesh bounds. */
+	static float ExpectedGlowScale(const UStaticMeshComponent* Shell, float BodyRadius, float Extent)
+	{
+		const UStaticMesh* Mesh = Shell ? Shell->GetStaticMesh() : nullptr;
+		const float MeshRadius = Mesh ? static_cast<float>(Mesh->GetBounds().SphereRadius) : 0.0f;
+		return MeshRadius > 0.0f ? BodyRadius * Extent / MeshRadius : 0.0f;
 	}
 
 	ASolarSystemActor* BeginTestWorld()
@@ -708,6 +718,227 @@ void FSolarSystemActorSpec::Define()
 						Planet->GetActorLocation().Equals(
 							Planet->Orbit->GetPointAtAngle(Planet->OrbitAngleDegrees), PositionTolerance));
 				}
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("builds both glow shells on the body mesh with reverse culling and no collision or shadow", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			const APlanetActor* Planet = System->Planets[0];
+			const UStaticMeshComponent* Shells[] = {Planet->GlowShell.Get(), Planet->GlowHazeShell.Get()};
+			const TCHAR* const ShellNames[] = {TEXT("glow shell"), TEXT("glow haze shell")};
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				const UStaticMeshComponent* Shell = Shells[Index];
+				if (!TestNotNull(ShellNames[Index], Shell))
+				{
+					continue;
+				}
+
+				TestTrue(*FString::Printf(TEXT("%s reverses culling"), ShellNames[Index]), Shell->IsReverseCulling());
+				TestEqual(*FString::Printf(TEXT("%s collision"), ShellNames[Index]), Shell->GetCollisionEnabled(),
+					ECollisionEnabled::NoCollision);
+				TestFalse(*FString::Printf(TEXT("%s overlap events"), ShellNames[Index]),
+					Shell->GetGenerateOverlapEvents());
+				TestFalse(*FString::Printf(TEXT("%s casts a shadow"), ShellNames[Index]), Shell->CastShadow != 0);
+				TestEqual(*FString::Printf(TEXT("%s bounds scale"), ShellNames[Index]), Shell->BoundsScale, 1.0f);
+				TestTrue(*FString::Printf(TEXT("%s uses the body mesh"), ShellNames[Index]),
+					Shell->GetStaticMesh() == Planet->Body->GetStaticMesh());
+				TestTrue(*FString::Printf(TEXT("%s attached to the root"), ShellNames[Index]),
+					Shell->GetAttachParent() == Planet->Root.Get());
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("scales a glow shell to the visual radius and hides it when the preset disables it", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[0];
+			if (TestNotNull(TEXT("glow shell"), Planet->GlowShell.Get()))
+			{
+				const float ExpectedScale =
+					ExpectedGlowScale(Planet->GlowShell, BodyVisualRadius, Planet->Glow.Extent);
+				TestTrue(TEXT("core shell visible"), Planet->GlowShell->IsVisible());
+				TestEqual(TEXT("core shell scale"), static_cast<float>(Planet->GlowShell->GetRelativeScale3D().X),
+					ExpectedScale, ExpectedScale * 1.0e-4f);
+
+				// A disabled shell hides through the data, and the body it belongs to is untouched.
+				Planet->Glow.bEnabled = false;
+				Planet->RefreshDerived();
+				TestFalse(TEXT("core shell hidden by bEnabled"), Planet->GlowShell->IsVisible());
+				TestTrue(TEXT("body still visible"), Planet->Body->IsVisible());
+
+				Planet->Glow.bEnabled = true;
+				Planet->RefreshDerived();
+				TestTrue(TEXT("core shell shown again"), Planet->GlowShell->IsVisible());
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("reuses one dynamic instance per glow shell across refreshes", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[0];
+			// Both shells bind an instance, so the two identities are compared as well as reused.
+			Planet->GlowHaze.bEnabled = true;
+			Planet->RefreshDerived();
+
+			UMaterialInterface* CoreMaterial = Planet->GlowShell->GetMaterial(0);
+			UMaterialInterface* HazeMaterial = Planet->GlowHazeShell->GetMaterial(0);
+			if (TestNotNull(TEXT("core shell instance"), CoreMaterial)
+				&& TestNotNull(TEXT("haze shell instance"), HazeMaterial))
+			{
+				TestTrue(TEXT("core shell holds a dynamic instance"),
+					Cast<UMaterialInstanceDynamic>(CoreMaterial) != nullptr);
+				TestTrue(TEXT("the two shells hold different instances"), CoreMaterial != HazeMaterial);
+
+				Planet->RefreshDerived();
+
+				TestEqual(TEXT("core shell instance reused"), Planet->GlowShell->GetMaterial(0), CoreMaterial);
+				TestEqual(TEXT("haze shell instance reused"), Planet->GlowHazeShell->GetMaterial(0), HazeMaterial);
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("rebinds the glow instance after the material slot is cleared", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[2];
+			Planet->RefreshDerived();
+
+			UMaterialInterface* Instance = Planet->GlowShell->GetMaterial(0);
+			if (TestNotNull(TEXT("core shell instance"), Instance))
+			{
+				// A Details edit can clear the slot: the instance stays valid but nothing renders it.
+				Planet->GlowShell->SetMaterial(0, nullptr);
+				Planet->RefreshDerived();
+
+				TestEqual(TEXT("the same instance is bound again"), Planet->GlowShell->GetMaterial(0), Instance);
+				TestTrue(TEXT("the shell is visible again"), Planet->GlowShell->IsVisible());
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("hides both glow shells and reports once when the glow material is missing", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[0];
+			Planet->RefreshDerived();
+			UMaterialInterface* BodyMaterial = Planet->Body->GetMaterial(0);
+
+			Planet->GlowMaterial = nullptr;
+
+			AddExpectedMessagePlain(TEXT("the glow shells stay hidden"), EAutomationExpectedMessageFlags::Contains, 1);
+			Planet->RefreshDerived();
+
+			TestFalse(TEXT("core shell hidden"), Planet->GlowShell->IsVisible());
+			TestFalse(TEXT("haze shell hidden"), Planet->GlowHazeShell->IsVisible());
+			TestTrue(TEXT("the core shell never falls back to the body material"),
+				Planet->GlowShell->GetMaterial(0) != BodyMaterial);
+
+			// The report is once per actor, so this pass adds no second warning.
+			Planet->RefreshDerived();
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("hides both glow shells at an invalid radius and restores them at a valid one", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[1];
+			Planet->RefreshDerived();
+
+			const FVector CoreScale = Planet->GlowShell->GetRelativeScale3D();
+			TestTrue(TEXT("core shell visible at a valid radius"), Planet->GlowShell->IsVisible());
+			TestFalse(TEXT("haze shell hidden by the default"), Planet->GlowHazeShell->IsVisible());
+
+			Planet->VisualRadius = 0.f;
+			Planet->RefreshDerived();
+			TestFalse(TEXT("core shell hidden at radius 0"), Planet->GlowShell->IsVisible());
+			TestFalse(TEXT("haze shell hidden at radius 0"), Planet->GlowHazeShell->IsVisible());
+
+			Planet->VisualRadius = BodyVisualRadius;
+			Planet->RefreshDerived();
+			TestTrue(TEXT("core shell visible again"), Planet->GlowShell->IsVisible());
+			TestEqual(TEXT("core shell back at its scale"), Planet->GlowShell->GetRelativeScale3D(), CoreScale, 1.0e-3f);
+			TestFalse(TEXT("haze shell still hidden"), Planet->GlowHazeShell->IsVisible());
+
+			Planet->GlowHaze.bEnabled = true;
+			Planet->GlowHaze.Extent = 6.f;
+			Planet->RefreshDerived();
+			TestTrue(TEXT("haze shell visible once enabled"), Planet->GlowHazeShell->IsVisible());
+			TestEqual(TEXT("haze shell at its own extent"),
+				static_cast<float>(Planet->GlowHazeShell->GetRelativeScale3D().X),
+				ExpectedGlowScale(Planet->GlowHazeShell, BodyVisualRadius, 6.f), 1.0e-3f);
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("writes both glow presets onto the matched actors, with the star's own values", [this]()
+	{
+		ASolarSystemActor* System = BeginTestWorld();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			System->Preset = BuildPreset();
+
+			System->ApplyPreset();
+
+			for (const TObjectPtr<APlanetActor>& Planet : System->Planets)
+			{
+				if (!TestNotNull(TEXT("preset planet"), Planet.Get()))
+				{
+					continue;
+				}
+
+				const FString PlanetName = Planet->SourcePlanetId.ToString();
+				TestEqual(*FString::Printf(TEXT("%s glow extent"), *PlanetName), Planet->Glow.Extent, 1.35f);
+				TestEqual(*FString::Printf(TEXT("%s glow intensity"), *PlanetName), Planet->Glow.Intensity, 0.45f);
+				TestTrue(*FString::Printf(TEXT("%s core tints from the body colour"), *PlanetName),
+					Planet->Glow.bTintFromBodyColor);
+				TestFalse(*FString::Printf(TEXT("%s haze stays off"), *PlanetName), Planet->GlowHaze.bEnabled);
+			}
+
+			const APlanetActor* Star = System->Star;
+			if (TestNotNull(TEXT("preset star"), Star))
+			{
+				// The preset constructor owns the star values, so the apply must not leave the planet
+				// default behind.
+				TestTrue(TEXT("star core enabled"), Star->Glow.bEnabled);
+				TestEqual(TEXT("star core extent"), Star->Glow.Extent, 3.f);
+				TestEqual(TEXT("star core intensity"), Star->Glow.Intensity, 0.9f);
+				TestEqual(TEXT("star core power"), Star->Glow.Power, 2.2f);
+				TestEqual(TEXT("star core inner ratio"), Star->Glow.InnerRatio, 0.f);
+				TestEqual(TEXT("star core fade"), Star->Glow.FadeStrength, 1.f);
+				TestEqual(TEXT("star core colour"), Star->Glow.Color,
+					FLinearColor::FromSRGBColor(FColor(0xFF, 0xB4, 0x5C)));
+				TestFalse(TEXT("star core does not tint from the body colour"), Star->Glow.bTintFromBodyColor);
+
+				TestTrue(TEXT("star haze enabled"), Star->GlowHaze.bEnabled);
+				TestEqual(TEXT("star haze extent"), Star->GlowHaze.Extent, 6.f);
+				TestEqual(TEXT("star haze intensity"), Star->GlowHaze.Intensity, 0.22f);
+				TestEqual(TEXT("star haze power"), Star->GlowHaze.Power, 2.2f);
+				TestEqual(TEXT("star haze fade"), Star->GlowHaze.FadeStrength, 1.f);
+				TestEqual(TEXT("star haze colour"), Star->GlowHaze.Color,
+					FLinearColor::FromSRGBColor(FColor(0xFF, 0x6A, 0x1F)));
+				TestFalse(TEXT("star haze does not tint from the body colour"), Star->GlowHaze.bTintFromBodyColor);
 			}
 		}
 		DestroyLevelAssembly();

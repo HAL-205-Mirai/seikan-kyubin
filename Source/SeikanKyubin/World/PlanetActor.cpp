@@ -19,9 +19,29 @@ namespace PlanetActorPrivate
 	const TCHAR* const StarMaterialPath =
 		TEXT("/Game/Space_Creator_Pro/Star_Creator/StarCreator_Update_1/Materials/Star/MI_Star.MI_Star");
 	const TCHAR* const BaseColorParameterName = TEXT("BaseColor");
+	const TCHAR* const GlowMaterialPath = TEXT("/Game/World/M_PlanetGlow.M_PlanetGlow");
+	const TCHAR* const GlowColorParameterName = TEXT("GlowColor");
+	const TCHAR* const GlowIntensityParameterName = TEXT("GlowIntensity");
+	const TCHAR* const GlowPowerParameterName = TEXT("GlowPower");
+	const TCHAR* const GlowInnerRatioParameterName = TEXT("GlowInnerRatio");
+	const TCHAR* const FadeStrengthParameterName = TEXT("FadeStrength");
 
 	/** Closer than this to the orbit centre, a dragged body has no reliable angle. */
 	constexpr double MinimumRadiusForAngle = 1.0;
+
+	/**
+	 * A glow shell reuses the body mesh, so the mask's sphere assumption holds at the body's own
+	 * tessellation. These flags are set once here rather than on every refresh, so they never churn
+	 * the package.
+	 */
+	void ConfigureGlowShell(UStaticMeshComponent& Shell, UStaticMesh* Mesh)
+	{
+		Shell.SetStaticMesh(Mesh);
+		Shell.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Shell.SetGenerateOverlapEvents(false);
+		Shell.SetCastShadow(false);
+		Shell.SetReverseCulling(true);
+	}
 }
 
 APlanetActor::APlanetActor()
@@ -44,15 +64,31 @@ APlanetActor::APlanetActor()
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetGenerateOverlapEvents(false);
 
+	// The glow shells are Body's siblings: they carry their own scale, which ApplyGlow() derives
+	// from VisualRadius and the glow extent.
+	GlowShell = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GlowShell"));
+	GlowShell->SetupAttachment(Root);
+
+	GlowHazeShell = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GlowHazeShell"));
+	GlowHazeShell->SetupAttachment(Root);
+
+	// Only the star shows a haze; a planet opts in by enabling it on the actor or its preset.
+	GlowHaze.bEnabled = false;
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BodyMeshFinder(PlanetActorPrivate::BodyMeshPath);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PlanetMaterialFinder(
 		PlanetActorPrivate::PlanetMaterialPath);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> StarMaterialFinder(
 		PlanetActorPrivate::StarMaterialPath);
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterialFinder(
+		PlanetActorPrivate::GlowMaterialPath);
 
 	Body->SetStaticMesh(BodyMeshFinder.Object);
+	PlanetActorPrivate::ConfigureGlowShell(*GlowShell, BodyMeshFinder.Object);
+	PlanetActorPrivate::ConfigureGlowShell(*GlowHazeShell, BodyMeshFinder.Object);
 	PlanetBaseMaterial = PlanetMaterialFinder.Object;
 	StarMaterial = StarMaterialFinder.Object;
+	GlowMaterial = GlowMaterialFinder.Object;
 
 	if (!BodyMeshFinder.Object)
 	{
@@ -68,6 +104,11 @@ APlanetActor::APlanetActor()
 	{
 		UE_LOG(LogPlanetActor, Warning, TEXT("%s is missing; the star keeps its mesh material."),
 			PlanetActorPrivate::StarMaterialPath);
+	}
+	if (!GlowMaterial)
+	{
+		UE_LOG(LogPlanetActor, Warning, TEXT("%s is missing; the glow shells stay hidden."),
+			PlanetActorPrivate::GlowMaterialPath);
 	}
 }
 
@@ -231,6 +272,8 @@ void APlanetActor::ApplyAppearance()
 		Collider->SetRelativeLocation(FVector::ZeroVector);
 		Collider->SetSphereRadius(CollisionRadius);
 	}
+
+	ApplyGlow();
 }
 
 void APlanetActor::ApplyBodyMaterial()
@@ -280,6 +323,98 @@ void APlanetActor::ApplyBodyMaterial()
 	}
 
 	Body->SetMaterial(0, ColorMaterial);
+}
+
+void APlanetActor::ApplyGlow()
+{
+	if (!GlowShell || !GlowHazeShell)
+	{
+		return;
+	}
+
+	// Validation runs before any binding: a shell is never shown with a material this actor does not
+	// own, so a missing asset hides the effect instead of leaving the mesh's opaque sphere on screen.
+	if (!GlowMaterial)
+	{
+		GlowShell->SetVisibility(false);
+		GlowHazeShell->SetVisibility(false);
+		if (!bReportedMissingGlowMaterial)
+		{
+			bReportedMissingGlowMaterial = true;
+			UE_LOG(LogPlanetActor, Warning, TEXT("%s is missing; the glow shells stay hidden."),
+				PlanetActorPrivate::GlowMaterialPath);
+		}
+		return;
+	}
+
+	// UniformScaleForRadius() reports a zero radius and returns 1, which would leave the shells at
+	// the scale of the previous refresh. Hiding them here keeps a radius that went to zero from
+	// leaving a glowing shell behind without a body.
+	if (VisualRadius <= 0.f)
+	{
+		GlowShell->SetVisibility(false);
+		GlowHazeShell->SetVisibility(false);
+		return;
+	}
+
+	const auto ApplyShell = [this](UStaticMeshComponent& Shell, TObjectPtr<UMaterialInstanceDynamic>& ShellMaterial,
+		const FGlowPreset& Data)
+	{
+		if (!Data.bEnabled || Data.Extent <= 0.f)
+		{
+			Shell.SetVisibility(false);
+			return;
+		}
+
+		// The material slot belongs to code. CreateDynamicMaterialInstance() overwrites the slot with
+		// its parent argument first and returns a new instance every time, so it runs only when the
+		// instance is missing or its parent changed; otherwise the slot is rebound to the instance
+		// this actor already owns.
+		if (!ShellMaterial || ShellMaterial->Parent != GlowMaterial)
+		{
+			ShellMaterial = Shell.CreateDynamicMaterialInstance(0, GlowMaterial);
+			if (ShellMaterial)
+			{
+				// The instance is transient, so the editor-time material stays out of the level
+				// package and BeginPlay rebuilds it.
+				ShellMaterial->SetFlags(RF_Transient);
+			}
+		}
+		else if (Shell.GetMaterial(0) != ShellMaterial)
+		{
+			Shell.SetMaterial(0, ShellMaterial);
+		}
+
+		if (!ShellMaterial)
+		{
+			Shell.SetVisibility(false);
+			if (!bReportedMissingGlowMaterial)
+			{
+				bReportedMissingGlowMaterial = true;
+				UE_LOG(LogPlanetActor, Warning,
+					TEXT("%s cannot build a glow instance; the glow shells stay hidden."),
+					*GetNameSafe(GlowMaterial));
+			}
+			return;
+		}
+
+		Shell.SetRelativeLocation(FVector::ZeroVector);
+		Shell.SetRelativeScale3D(FVector(UniformScaleForRadius(&Shell, VisualRadius * Data.Extent)));
+
+		ShellMaterial->SetVectorParameterValue(PlanetActorPrivate::GlowColorParameterName,
+			Data.bTintFromBodyColor ? Color : Data.Color);
+		ShellMaterial->SetScalarParameterValue(PlanetActorPrivate::GlowIntensityParameterName, Data.Intensity);
+		ShellMaterial->SetScalarParameterValue(PlanetActorPrivate::GlowPowerParameterName, Data.Power);
+		ShellMaterial->SetScalarParameterValue(PlanetActorPrivate::GlowInnerRatioParameterName, Data.InnerRatio);
+		ShellMaterial->SetScalarParameterValue(PlanetActorPrivate::FadeStrengthParameterName, Data.FadeStrength);
+
+		// Visibility is written last, so a shell is never shown at a stale scale or with the
+		// parameters of the previous data.
+		Shell.SetVisibility(true);
+	};
+
+	ApplyShell(*GlowShell, GlowShellMaterial, Glow);
+	ApplyShell(*GlowHazeShell, GlowHazeMaterial, GlowHaze);
 }
 
 #if WITH_EDITOR

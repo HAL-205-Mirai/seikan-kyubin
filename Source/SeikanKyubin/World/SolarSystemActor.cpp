@@ -48,6 +48,8 @@ namespace SolarSystemActorPrivate
 		Planet.VisualRadius = PlanetPreset.Body.VisualRadius;
 		Planet.CollisionRadius = PlanetPreset.Body.CollisionRadius;
 		Planet.Color = PlanetPreset.Body.Color;
+		Planet.Glow = PlanetPreset.Body.Glow;
+		Planet.GlowHaze = PlanetPreset.Body.GlowHaze;
 	}
 
 	void WriteCentralBodyPreset(APlanetActor& Star, const FBodyPreset& Body)
@@ -61,6 +63,8 @@ namespace SolarSystemActorPrivate
 		Star.VisualRadius = Body.VisualRadius;
 		Star.CollisionRadius = Body.CollisionRadius;
 		Star.Color = Body.Color;
+		Star.Glow = Body.Glow;
+		Star.GlowHaze = Body.GlowHaze;
 	}
 
 	/** The first broken reference, so one message names the same problem for every report site. */

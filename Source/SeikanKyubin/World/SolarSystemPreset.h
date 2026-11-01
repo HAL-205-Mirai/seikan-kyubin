@@ -27,17 +27,37 @@ struct FOrbitPreset
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bDrawLines = true;
 };
 
+/** One glow shell as authored in a preset. Extent is the shell radius over the body radius. */
+USTRUCT(BlueprintType)
+struct FGlowPreset
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bEnabled = true;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Extent = 1.35f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Intensity = 0.45f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float Power = 2.4f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float InnerRatio = 0.7407f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) float FadeStrength = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor Color = FLinearColor::White;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bTintFromBodyColor = true;
+};
+
 /** One body of a preset: the central star or a planet. */
 USTRUCT(BlueprintType)
 struct FBodyPreset
 {
 	GENERATED_BODY()
 
+	FBodyPreset();
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName BodyId;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float VisualRadius = 400.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float CollisionRadius = 400.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FLinearColor Color = FLinearColor::White;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) bool bIsStar = false;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FGlowPreset Glow;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FGlowPreset GlowHaze;
 };
 
 /** One planet of a preset. An empty OrbitId means the body has no orbit, as the star has none. */
