@@ -194,8 +194,10 @@ frame and keeps no save — the game's own settings screen owns persistence:
 
 ### Reading the flight
 
-- `GetTelemetry()` — `FFlightTelemetry`: speed, horizontal and vertical speed, altitude, pitch and roll, body rates,
-  landed, throttle, afterburner, free look, max pitch rate, the model tilt and the active input device.
+- `GetTelemetry()` — `FFlightTelemetry`: speed, horizontal and vertical speed, altitude, pitch, roll and heading, body
+  rates, landed, throttle, afterburner, free look, max pitch rate, the model tilt and the active input device.
+- `HeadingDeg` — the nose's world yaw, deg: 0 = world +X, 90 = world +Y, turning right is positive, range [0, 360);
+  a nearly vertical nose keeps the last heading.
 - `GetFlightForward()` — the control frame's nose in world space (the mesh yawed by `MeshYawOffsetDeg`).
 - `GetFlightVelocity()` — the body's linear velocity, cm/s, world.
 

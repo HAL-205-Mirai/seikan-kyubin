@@ -29,6 +29,29 @@ void FFlightTelemetrySpec::Define()
 		TestEqual(TEXT("above"), FlightTelemetry::AltitudeFromTrace(500.f, P), 2.015f, 1e-4f);
 		TestEqual(TEXT("resting"), FlightTelemetry::AltitudeFromTrace(200.f, P), 0.f, 1e-6f);
 	});
+
+	Describe("HeadingDeg", [this]()
+	{
+		It("reads the flat forward direction as a yaw in degrees", [this]()
+		{
+			TestEqual(TEXT("+X"), FlightTelemetry::HeadingDeg(FVector(1.0, 0.0, 0.0), 0.f), 0.f, 1e-3f);
+			TestEqual(TEXT("+Y"), FlightTelemetry::HeadingDeg(FVector(0.0, 1.0, 0.0), 0.f), 90.f, 1e-3f);
+			TestEqual(TEXT("-X"), FlightTelemetry::HeadingDeg(FVector(-1.0, 0.0, 0.0), 0.f), 180.f, 1e-3f);
+			TestEqual(TEXT("-Y"), FlightTelemetry::HeadingDeg(FVector(0.0, -1.0, 0.0), 0.f), 270.f, 1e-3f);
+		});
+
+		It("wraps a negative yaw and a full turn into [0, 360)", [this]()
+		{
+			TestEqual(TEXT("-1 deg"), FlightTelemetry::HeadingDeg(FRotator(0.0, -1.0, 0.0).Vector(), 0.f), 359.f, 1e-3f);
+			TestEqual(TEXT("360 deg"), FlightTelemetry::HeadingDeg(FRotator(0.0, 360.0, 0.0).Vector(), 0.f), 0.f, 1e-3f);
+		});
+
+		It("ignores the pitch and keeps the last heading when the nose is nearly vertical", [this]()
+		{
+			TestEqual(TEXT("pitched nose"), FlightTelemetry::HeadingDeg(FRotator(60.0, 30.0, 0.0).Vector(), 0.f), 30.f, 1e-3f);
+			TestEqual(TEXT("nearly vertical"), FlightTelemetry::HeadingDeg(FVector(1e-3, 0.0, 1.0), 123.f), 123.f, 1e-3f);
+		});
+	});
 }
 
 #endif

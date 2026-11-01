@@ -356,6 +356,7 @@ void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& 
 
 	const FQuat ControlWorld = FlightCoreMath::ControlToWorld(GetActorQuat(), P);
 	FlightCoreMath::PitchRollDeg(ControlWorld, Telemetry.PitchDeg, Telemetry.RollDeg);
+	Telemetry.HeadingDeg = FlightTelemetry::HeadingDeg(GetFlightForward(), Telemetry.HeadingDeg);
 	Telemetry.RatesDeg = FlightCoreMath::AngVelToPilotRates(ControlWorld.UnrotateVector(Body->GetPhysicsAngularVelocityInRadians()));
 
 	const bool bContact = FlightContact::IsInContact(GetWorld()->GetTimeSeconds() - LastHitTime, Telemetry.bHasGround, Telemetry.AltitudeM, P);

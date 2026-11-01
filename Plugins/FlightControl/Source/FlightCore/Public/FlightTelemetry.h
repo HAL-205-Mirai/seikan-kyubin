@@ -33,6 +33,10 @@ struct FLIGHTCORE_API FFlightTelemetry
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	float RollDeg = 0.f;
 
+	/** The nose's world yaw, deg: 0 = world +X, 90 = world +Y, turning right is positive, range [0, 360). */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float HeadingDeg = 0.f;
+
 	/** Body rates in deg/s: X = roll right, Y = pitch up, Z = yaw right. */
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	FVector RatesDeg = FVector::ZeroVector;
@@ -87,4 +91,10 @@ namespace FlightTelemetry
 
 	/** Hull-bottom altitude in m from a downward trace distance measured at the actor origin. */
 	FLIGHTCORE_API float AltitudeFromTrace(float TraceDistanceCm, const FFlightBodyParams& P);
+
+	/**
+	 * The nose's world yaw in deg: 0 = world +X, 90 = world +Y, turning right is positive, range [0, 360).
+	 * A nearly vertical nose (its flat length squared <= 1e-4, for a unit Forward) keeps PreviousHeadingDeg.
+	 */
+	FLIGHTCORE_API float HeadingDeg(const FVector& Forward, float PreviousHeadingDeg);
 }

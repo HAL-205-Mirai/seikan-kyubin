@@ -349,6 +349,17 @@ void FFlightShipApiSpec::Define()
 		TestTrue(TEXT("location lag back after TeleportTo"), Arm->bEnableCameraLag);
 		TestTrue(TEXT("rotation lag back after TeleportTo"), Arm->bEnableCameraRotationLag);
 	});
+
+	It("puts the nose's world heading in the telemetry", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		Ship->SetActorRotation(FRotator(0.0, 90.0, 0.0));
+		Input(FFlightRawInput(), 0.001f);
+		TestEqual(TEXT("heading"), Ship->GetTelemetry().HeadingDeg, 90.f, 1e-3f);
+	});
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS
