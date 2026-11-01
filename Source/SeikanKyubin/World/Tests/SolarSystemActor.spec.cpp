@@ -986,6 +986,29 @@ void FSolarSystemActorSpec::Define()
 		DestroyLevelAssembly();
 	});
 
+	It("rebuilds the body material when the planet material changes", [this]()
+	{
+		ASolarSystemActor* System = BuildLevelAssembly();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			APlanetActor* Planet = System->Planets[0];
+			Planet->RefreshDerived();
+			if (TestNotNull(TEXT("colour instance"), Planet->Body->GetMaterial(0)))
+			{
+				UMaterialInterface* NewParent = UMaterialInstanceDynamic::Create(Planet->PlanetMaterial, Planet);
+				Planet->PlanetMaterial = NewParent;
+				Planet->RefreshDerived();
+
+				const UMaterialInstanceDynamic* Instance = Cast<UMaterialInstanceDynamic>(Planet->Body->GetMaterial(0));
+				if (TestNotNull(TEXT("colour instance after the change"), Instance))
+				{
+					TestEqual(TEXT("the instance follows the new planet material"), Instance->Parent.Get(), NewParent);
+				}
+			}
+		}
+		DestroyLevelAssembly();
+	});
+
 	It("hides both glow shells and reports once when the glow material is missing", [this]()
 	{
 		ASolarSystemActor* System = BuildLevelAssembly();

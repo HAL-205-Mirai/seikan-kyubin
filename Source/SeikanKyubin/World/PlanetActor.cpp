@@ -300,7 +300,7 @@ void APlanetActor::ApplyBodyMaterial()
 		return;
 	}
 
-	if (!ColorMaterial)
+	if (!ColorMaterial || ColorMaterial->Parent != PlanetMaterial)
 	{
 		ColorMaterial = Body->CreateDynamicMaterialInstance(0, PlanetMaterial);
 		if (ColorMaterial)
