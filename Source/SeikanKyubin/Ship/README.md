@@ -1,0 +1,194 @@
+# Seikan ship
+
+`ASeikanShipPawn` is the game's ship: the FlightControl plugin's ship with the game's transport model, the attach
+points gameplay reads and the distance to the solar system's centre. The plugin owns the flight, the camera and the
+flight input; this page covers what gameplay adds on top. For the flight itself, see
+[the plugin README](../../../Plugins/FlightControl/README.md).
+
+## Getting the ship
+
+Use `ASeikanShipPawn::GetPlayerShip(WorldContextObject)`. It returns player 0's ship, or `nullptr` when there is no
+world, no player controller or no Seikan ship as the pawn, so always check it. Do not `Cast` the pawn yourself: this
+is the one place to change if the ship is replaced.
+
+```cpp
+if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
+{
+	const FFlightTelemetry Telemetry = Ship->GetTelemetry();
+	const float RadiusM = Ship->GetSystemRadiusM();
+	// ...
+}
+```
+
+## Reading the flight
+
+`GetTelemetry()` returns a copy of `FFlightTelemetry`; read it once per frame.
+
+- `SpeedMs`, `HSpeedMs` and `VSpeedMs` are m/s; `AltitudeM` is m; `PitchDeg` and `RollDeg` are deg; `RatesDeg` is
+  deg/s.
+- `HeadingDeg` — the nose's world yaw in degrees: 0 = world +X, 90 = world +Y, turning right is positive, range
+  [0, 360). A nearly vertical nose keeps the previous heading. This is the HUD compass heading.
+- `Throttle` (0–1), `bAfterburner`, `bLanded` and `ActiveDevice` — for the HUD and key prompts.
+- `VisualRollDeg` and `VisualPitchDeg` — the visible model's tilt, for effects that follow the model.
+- `GetFlightForward()` — the control frame's nose in world space; use it for aiming and shot directions.
+- `GetFlightVelocity()` — the body's world velocity in **cm/s**, not m/s like `SpeedMs`.
+- `GetSystemRadiusM()` — the distance from the ship to the solar system's centre in metres: the first
+  `ASolarSystemActor`, or the world origin in a level without one. This is the HUD's RAD readout.
+
+The plugin README's "Reading the flight" section lists the rest of the telemetry.
+
+## Events and input blocks
+
+The plugin's hooks, used as they are:
+
+- `OnContact` — every physics hit on the body, as an `FFlightContactEvent` (impact speed, point, normal, other
+  actor). It also fires each frame while the ship rests against something, so do not treat every event as a new
+  impact; the game decides what counts as damage.
+- `OnReset` — after `ResetTo`.
+- `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
+- `BlockInput(Reason, Mask)` / `UnblockInput(Reason)` — silence flight inputs for a named reason, e.g. while a
+  dialogue is open, using the plugin's `EFlightInputMask` bits. Blocking `Pitch` alone still levels off; block
+  `Pitch | AutoLevel` to hold the attitude.
+
+In Blueprint these are the events and the **Block Input** / **Unblock Input** nodes. The plugin README's "Gameplay
+hooks" section has the details.
+
+## Attach points
+
+- `CargoMuzzle` — on the body, 1.4 m forward of the ship's centre; read it with `GetCargoMuzzleTransform()`. It
+  follows the flight direction, not the model's bank, so cargo leaves where the ship is going.
+- `WingTipLeft` / `WingTipRight` — on the visual root; read them with `GetWingTipLeft()` / `GetWingTipRight()`.
+  They follow the model's bank and extra pitch, so trails and speed effects leave from the visible wings.
+
+**Do not edit `BP_SeikanShip`.** It is a binary asset owned by the ship's owner, and parallel edits conflict.
+Attach your own components in C++ at runtime instead; the ship picks them up when they register.
+
+```cpp
+// ModuleClass is the module's class: the C++ class, or its Blueprint child that sets the context and action.
+UExampleShipModule* Module = NewObject<UExampleShipModule>(Ship, ModuleClass);
+if (Module)
+{
+	Module->RegisterComponent(); // the ship binds it and adds its contexts
+	// later: Module->DestroyComponent(); unregisters it and removes its contexts
+}
+```
+
+Your own effects can also attach to `GetBody()` or `GetVisualRoot()` at runtime. A position the whole team shares
+belongs in C++: add it to `ASeikanShipPawn`, a text file that merges cleanly, rather than to the Blueprint.
+
+## Adding input: ship modules
+
+`USeikanShipModuleComponent` is a component that rides on the ship: it brings its own mapping contexts, binds its
+own actions on the ship's enhanced input component, and needs no change to the ship's Blueprint.
+
+- One component per feature. It joins the ship when the component registers and leaves when it is destroyed.
+  Attaching one after the ship is already possessed takes effect at once, and its contexts follow possession
+  changes.
+- Put one context per module in `InputContexts` at priority 1 or higher. The flight's context is 0, and the game's
+  `IMC_Global` is 1 (equal priorities coexist). A module's own context keeps its keys independent of the other
+  modules.
+- Bind the actions in `BindShipInput`: C++ overrides `BindShipInput_Implementation`, Blueprint overrides the
+  **Bind Ship Input** event. The ship calls it again whenever it binds a new input component, so keep it to
+  bindings, not one-time setup.
+- Free keys: gamepad LT, B and X; keyboard E, F and Q; left mouse. Do not take gamepad R3 or F2 (the debug panel),
+  or Esc, P and Menu (the pause menu) — `AFCSPlayerController` owns them. The plugin README's Input section lists
+  what the flight already uses.
+
+```cpp
+// ExampleShipModule.h — a module with its own context and one action.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Ship/SeikanShipModuleComponent.h"
+#include "ExampleShipModule.generated.h"
+
+class UEnhancedInputComponent;
+class UInputAction;
+class UInputMappingContext;
+
+UCLASS(Blueprintable)
+class SEIKANKYUBIN_API UExampleShipModule : public USeikanShipModuleComponent
+{
+	GENERATED_BODY()
+
+protected:
+	virtual void OnRegister() override;
+	virtual void BindShipInput_Implementation(UEnhancedInputComponent* Input) override;
+
+	/** Set them on a Blueprint child of this component, or load them in the constructor. */
+	UPROPERTY(EditDefaultsOnly, Category = "Ship|Input")
+	TObjectPtr<UInputMappingContext> ModuleContext;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Ship|Input")
+	TObjectPtr<UInputAction> ExampleAction;
+
+private:
+	void OnExampleAction();
+};
+```
+
+```cpp
+// ExampleShipModule.cpp
+#include "ExampleShipModule.h"
+
+#include "EnhancedInputComponent.h"
+#include "InputAction.h"
+
+void UExampleShipModule::OnRegister()
+{
+	// The ship reads InputContexts inside Super::OnRegister (RegisterModule), so add the context before it.
+	if (ModuleContext && !InputContexts.ContainsByPredicate(
+		[this](const FSeikanShipInputContext& Entry) { return Entry.Context == ModuleContext; }))
+	{
+		FSeikanShipInputContext& Entry = InputContexts.AddDefaulted_GetRef();
+		Entry.Context = ModuleContext;
+		Entry.Priority = 1; // above the flight's 0; the game's IMC_Global is also 1
+	}
+
+	Super::OnRegister();
+}
+
+void UExampleShipModule::BindShipInput_Implementation(UEnhancedInputComponent* Input)
+{
+	if (Input && ExampleAction)
+	{
+		Input->BindAction(ExampleAction, ETriggerEvent::Started, this, &UExampleShipModule::OnExampleAction);
+	}
+}
+
+void UExampleShipModule::OnExampleAction()
+{
+}
+```
+
+## Field of view and camera shake
+
+The flight owns the camera's field of view; a gameplay override is set by reason, like an input block:
+
+```cpp
+Ship->SetFOVOverride(TEXT("Aim"), 107.51f); // ease the view to 107.51 deg while aiming
+Ship->ClearFOVOverride(TEXT("Aim"));        // back to the flight's own FOV
+```
+
+- The value is a horizontal field of view in degrees, the unit of `UCameraComponent::FieldOfView`; the view eases
+  toward it at `FOVInterpSpeed`. Several reasons may be active: the one set last wins, and clearing every reason
+  returns to the flight's base FOV plus the afterburner bonus.
+- Aiming uses **107.51**: the prototype's 75° vertical FOV at 16:9, in UE horizontal degrees.
+
+Camera shake needs no ship hook: call `ClientStartCameraShake` on the player controller. The player camera manager
+adds it on top of the flight's spring-arm view.
+
+```cpp
+// ShakeClass is your TSubclassOf<UCameraShakeBase>.
+if (APlayerController* PC = Cast<APlayerController>(Ship->GetController()))
+{
+	PC->ClientStartCameraShake(ShakeClass);
+}
+```
+
+The plugin README's "Camera" section has more.
+
+## Going back to the old ship
+
+The game mode spawns `BP_SeikanShip`. To fly the old ship again, set `BP_FCSGameMode`'s **Default Pawn Class**
+(`/Game/Flight/BP_FCSGameMode`) back to `BP_Ship` (`/Game/Flight/BP_Ship`). No code change is needed.
