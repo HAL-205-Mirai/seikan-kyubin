@@ -44,8 +44,8 @@ void FSeikanShipAssetsSpec::Define()
 		{
 			return;
 		}
-		const ASeikanShipPawn* Defaults = GetDefault<ASeikanShipPawn>(ShipClass);
-		if (!TestNotNull(TEXT("BP_SeikanShip defaults"), Defaults))
+		const ASeikanShipPawn* ShipDefaults = GetDefault<ASeikanShipPawn>(ShipClass);
+		if (!TestNotNull(TEXT("BP_SeikanShip defaults"), ShipDefaults))
 		{
 			return;
 		}
@@ -64,13 +64,13 @@ void FSeikanShipAssetsSpec::Define()
 			TestFalse(TEXT("the model is the ship's own meshes, not a copy of the body"), bVisualCopiesBody);
 		}
 
-		UStaticMesh* ModelMesh = Defaults->ShipModelMesh.Get();
+		UStaticMesh* ModelMesh = ShipDefaults->ShipModelMesh.Get();
 		if (TestNotNull(TEXT("ship model mesh"), ModelMesh))
 		{
 			TestEqual(TEXT("the transport model"), ModelMesh->GetPathName(),
 				FString(TEXT("/Game/PolygonSciFiSpace/Meshes/Vehicles/SM_Ship_Transport_01.SM_Ship_Transport_01")));
 
-			const FTransform ModelTransform = Defaults->ShipModelTransform;
+			const FTransform ModelTransform = ShipDefaults->ShipModelTransform;
 			TestEqual(TEXT("model yaw turns the nose (+Y) to +X"), ModelTransform.Rotator().Yaw, -90.0, 0.5);
 
 			const FVector Scale = ModelTransform.GetScale3D();
@@ -80,9 +80,9 @@ void FSeikanShipAssetsSpec::Define()
 			TestEqual(TEXT("the model's bounding sphere is 1 m"), ModelMesh->GetBounds().SphereRadius * Scale.X, 100.0, 5.0);
 		}
 
-		TestTrue(TEXT("cargo muzzle 1.4 m ahead of the body"), Defaults->CargoMuzzleOffset.Equals(FVector(140.0, 0.0, 0.0), 1e-4));
-		TestTrue(*FString::Printf(TEXT("right wing tip out along +Y: %s"), *Defaults->WingTipRightOffset.ToString()),
-			Defaults->WingTipRightOffset.Y > 30.0);
+		TestTrue(TEXT("cargo muzzle 1.4 m ahead of the body"), ShipDefaults->CargoMuzzleOffset.Equals(FVector(140.0, 0.0, 0.0), 1e-4));
+		TestTrue(*FString::Printf(TEXT("right wing tip out along +Y: %s"), *ShipDefaults->WingTipRightOffset.ToString()),
+			ShipDefaults->WingTipRightOffset.Y > 30.0);
 
 		const UFlightControlTuning* Tuning = DefaultObjectProperty<UFlightControlTuning>(ShipClass, TEXT("Tuning"));
 		if (TestNotNull(TEXT("tuning (Tuning)"), Tuning))
@@ -92,7 +92,7 @@ void FSeikanShipAssetsSpec::Define()
 		}
 
 		// Without the nine actions and the context the ship ignores every input, and the plugin only logs a warning.
-		const FFlightInputActions& Wiring = Defaults->GetInputActions();
+		const FFlightInputActions& Wiring = ShipDefaults->GetInputActions();
 		TestTrue(TEXT("every flight action and the mapping context are assigned"), Wiring.IsComplete());
 		if (TestNotNull(TEXT("the flight mapping context"), Wiring.Context.Get()))
 		{
