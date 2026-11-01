@@ -42,7 +42,10 @@ public:
 	/** Updates the actors the preset matches by id and creates the missing ones. Never deletes. */
 	UFUNCTION(CallInEditor, BlueprintCallable, Category="Solar System") void ApplyPreset();
 
-	/** Writes the preset values over the matched actors only. Creates nothing. */
+	/**
+	 * Writes the preset values over the matched actors only and carries the preset's gravity switch
+	 * onto this actor. Creates nothing.
+	 */
 	UFUNCTION(CallInEditor, BlueprintCallable, Category="Solar System") void ResetToPreset();
 
 	/** Re-runs the generator with the preset seed and writes the result into the matched actors. */

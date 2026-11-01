@@ -884,6 +884,66 @@ void FSolarSystemActorSpec::Define()
 		DestroyLevelAssembly();
 	});
 
+	It("reports a preset that lists one planet id twice", [this]()
+	{
+		ASolarSystemActor* System = BeginTestWorld();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			// The empty assembly warns once, and the repeated id warns once on top of it.
+			AddExpectedMessagePlain(TEXT("the assembly needs a star"), EAutomationExpectedMessageFlags::Contains, 1);
+			AddExpectedMessagePlain(TEXT("preset lists planet id planet-3 twice"), EAutomationExpectedMessageFlags::Contains, 1);
+			System->FinishSpawning(FTransform::Identity);
+
+			System->Preset = BuildPreset();
+			// Copied out first: Add() refuses an element that already lives in the same array.
+			const FPlanetPreset RepeatedPlanet = System->Preset->Planets[3];
+			System->Preset->Planets.Add(RepeatedPlanet);
+			System->ApplyPreset();
+
+			int32 MatchingActors = 0;
+			for (const TObjectPtr<APlanetActor>& Planet : System->Planets)
+			{
+				if (Planet && Planet->SourcePlanetId == PlanetId(3))
+				{
+					++MatchingActors;
+				}
+			}
+			TestEqual(TEXT("one actor carries the repeated id"), MatchingActors, 1);
+			TestEqual(TEXT("planet count"), System->Planets.Num(), PlanetCount);
+		}
+		DestroyLevelAssembly();
+	});
+
+	It("reports a preset that lists one orbit id twice", [this]()
+	{
+		ASolarSystemActor* System = BeginTestWorld();
+		if (TestNotNull(TEXT("solar system actor"), System))
+		{
+			// The empty assembly warns once, and the repeated id warns once on top of it.
+			AddExpectedMessagePlain(TEXT("the assembly needs a star"), EAutomationExpectedMessageFlags::Contains, 1);
+			AddExpectedMessagePlain(TEXT("preset lists orbit id orbit-3 twice"), EAutomationExpectedMessageFlags::Contains, 1);
+			System->FinishSpawning(FTransform::Identity);
+
+			System->Preset = BuildPreset();
+			// Copied out first: Add() refuses an element that already lives in the same array.
+			const FOrbitPreset RepeatedOrbit = System->Preset->Orbits[3];
+			System->Preset->Orbits.Add(RepeatedOrbit);
+			System->ApplyPreset();
+
+			int32 MatchingActors = 0;
+			for (const TObjectPtr<AOrbitActor>& Orbit : System->Orbits)
+			{
+				if (Orbit && Orbit->SourceOrbitId == OrbitId(3))
+				{
+					++MatchingActors;
+				}
+			}
+			TestEqual(TEXT("one actor carries the repeated id"), MatchingActors, 1);
+			TestEqual(TEXT("orbit count"), System->Orbits.Num(), PlanetCount);
+		}
+		DestroyLevelAssembly();
+	});
+
 	It("spawns the preset actors at one system offset, not two", [this]()
 	{
 		ASolarSystemActor* System = BeginTestWorld();

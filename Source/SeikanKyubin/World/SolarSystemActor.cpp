@@ -336,6 +336,32 @@ void ASolarSystemActor::WritePresetToMatchedActors(bool bCreateMissing, const TC
 	Orbits.RemoveAll([](const TObjectPtr<AOrbitActor>& Orbit) { return !Orbit; });
 	Planets.RemoveAll([](const TObjectPtr<APlanetActor>& Planet) { return !Planet; });
 
+	// Two entries with the same id match one actor, so the later entry silently overwrites the
+	// earlier one while the counters still report both.
+	TSet<FName> SeenOrbitIds;
+	for (const FOrbitPreset& OrbitPreset : Preset->Orbits)
+	{
+		if (!OrbitPreset.OrbitId.IsNone() && SeenOrbitIds.Contains(OrbitPreset.OrbitId))
+		{
+			UE_LOG(LogSolarSystemActor, Warning,
+				TEXT("%s: preset lists orbit id %s twice; the later entry overwrites the earlier one."),
+				*GetName(), *OrbitPreset.OrbitId.ToString());
+		}
+		SeenOrbitIds.Add(OrbitPreset.OrbitId);
+	}
+
+	TSet<FName> SeenPlanetIds;
+	for (const FPlanetPreset& PlanetPreset : Preset->Planets)
+	{
+		if (!PlanetPreset.Body.BodyId.IsNone() && SeenPlanetIds.Contains(PlanetPreset.Body.BodyId))
+		{
+			UE_LOG(LogSolarSystemActor, Warning,
+				TEXT("%s: preset lists planet id %s twice; the later entry overwrites the earlier one."),
+				*GetName(), *PlanetPreset.Body.BodyId.ToString());
+		}
+		SeenPlanetIds.Add(PlanetPreset.Body.BodyId);
+	}
+
 	for (const FOrbitPreset& OrbitPreset : Preset->Orbits)
 	{
 		if (OrbitPreset.OrbitId.IsNone())
