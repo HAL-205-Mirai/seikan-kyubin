@@ -33,7 +33,8 @@ if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
 - `GetFlightForward()` — the control frame's nose in world space; use it for aiming and shot directions.
 - `GetFlightVelocity()` — the body's world velocity in **cm/s**, not m/s like `SpeedMs`.
 - `GetSystemRadiusM()` — the distance from the ship to the solar system's centre in metres: the first
-  `ASolarSystemActor`, or the world origin in a level without one. This is the HUD's RAD readout.
+  `ASolarSystemActor`, or the world origin in a level without one. Intended for the HUD's RAD readout (#7; whether
+  #7's "height" means this is still open).
 
 The plugin README's "Reading the flight" section lists the rest of the telemetry.
 
@@ -61,13 +62,14 @@ hooks" section has the details.
   They follow the model's bank and extra pitch, so trails and speed effects leave from the visible wings.
 
 **Do not edit `BP_SeikanShip`.** It is a binary asset owned by the ship's owner, and parallel edits conflict.
-Attach your own components in C++ at runtime instead; the ship picks them up when they register.
+Attach your own components in C++ at runtime instead; a `USeikanShipModuleComponent` joins the ship when it
+registers (see Adding input below).
 
 ```cpp
 // ModuleClass is the module's class: the C++ class, or its Blueprint child that sets the context and action.
-UExampleShipModule* Module = NewObject<UExampleShipModule>(Ship, ModuleClass);
-if (Module)
+if (Ship && ModuleClass)
 {
+	UExampleShipModule* Module = NewObject<UExampleShipModule>(Ship, ModuleClass);
 	Module->RegisterComponent(); // the ship binds it and adds its contexts
 	// later: Module->DestroyComponent(); unregisters it and removes its contexts
 }
@@ -85,11 +87,13 @@ own actions on the ship's enhanced input component, and needs no change to the s
   Attaching one after the ship is already possessed takes effect at once, and its contexts follow possession
   changes.
 - Put one context per module in `InputContexts` at priority 1 or higher. The flight's context is 0, and the game's
-  `IMC_Global` is 1 (equal priorities coexist). A module's own context keeps its keys independent of the other
-  modules.
-- Bind the actions in `BindShipInput`: C++ overrides `BindShipInput_Implementation`, Blueprint overrides the
-  **Bind Ship Input** event. The ship calls it again whenever it binds a new input component, so keep it to
-  bindings, not one-time setup.
+  `IMC_Global` is 1 (equal priorities coexist). List only contexts your module owns: never list shared contexts
+  such as `IMC_Global` or `IMC_Flight`, because unregistering a module removes its listed contexts.
+- Bind the actions in C++ in `BindShipInput_Implementation`; a Blueprint child can set the context and action
+  assets, but it cannot bind them. A Blueprint override of **Bind Ship Input** cannot bind anything (there is no
+  Blueprint-callable `BindAction` on `UEnhancedInputComponent`), and Blueprint Enhanced Input event nodes are not
+  bound for a module attached after possession. The ship calls it again whenever it binds a new input component,
+  so keep it to bindings, not one-time setup.
 - Free keys: gamepad LT, B and X; keyboard E, F and Q; left mouse. Do not take gamepad R3 or F2 (the debug panel),
   or Esc, P and Menu (the pause menu) — `AFCSPlayerController` owns them. The plugin README's Input section lists
   what the flight already uses.
@@ -192,3 +196,5 @@ The plugin README's "Camera" section has more.
 
 The game mode spawns `BP_SeikanShip`. To fly the old ship again, set `BP_FCSGameMode`'s **Default Pawn Class**
 (`/Game/Flight/BP_FCSGameMode`) back to `BP_Ship` (`/Game/Flight/BP_Ship`). No code change is needed.
+
+In `L_SolarSystem` the old ship spawns with gravity on (#3 removed #22's gravity switch); press G to turn it off.

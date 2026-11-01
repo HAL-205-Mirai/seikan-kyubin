@@ -253,16 +253,20 @@ The flight owns the camera's field of view; gameplay can override it by reason, 
 
 ```cpp
 Ship->SetFOVOverride(TEXT("Aim"), 107.51f);  // ease the view to 107.51 deg while aiming
-float FOV;
-Ship->GetFOVOverride(FOV);                   // true while an override is active; FOV gets its value
+float FOV = 0.f;
+if (Ship->GetFOVOverride(FOV))               // true while an override is active; FOV gets its value
+{
+	// FOV is the override's value, before the 10-170 clamp the view applies
+}
 Ship->ClearFOVOverride(TEXT("Aim"));         // back to the flight's own FOV
 ```
 
 The value is a horizontal field of view in degrees, the unit of `UCameraComponent::FieldOfView`. The view eases
-toward it at `FOVInterpSpeed` and clamps it to 10–170. Several reasons can be set at once: the one set last is the
-active one (setting a reason again moves it to the end), and once every reason is cleared the view follows
-`BaseFOV` plus the afterburner bonus again. `ResetTo` and `TeleportTo` keep the overrides, like they keep input
-blocks.
+toward it at `FOVInterpSpeed` and clamps it to 10–170; `GetFOVOverride` returns the value before that clamp, so an
+override of 200 reports 200 while the view shows 170. The sample's 107.51 is 75° vertical at 16:9 in horizontal
+degrees. Several reasons can be set at once: the one set last is the active one (setting a reason again moves it to
+the end), and once every reason is cleared the view follows `BaseFOV` plus the afterburner bonus again. `ResetTo`
+and `TeleportTo` keep the overrides, like they keep input blocks.
 
 Camera shake needs no hook here: the engine's `PlayerCameraManager` adds it on top of the spring-arm view, so
 gameplay calls `ClientStartCameraShake` on the player controller directly.
