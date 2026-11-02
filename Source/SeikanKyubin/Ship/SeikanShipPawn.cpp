@@ -459,9 +459,14 @@ void ASeikanShipPawn::BindModuleInput(UEnhancedInputComponent* Input)
 	{
 		return;
 	}
-	for (const TObjectPtr<USeikanShipModuleComponent>& Module : Modules)
+	// BindForShip is a BlueprintNativeEvent: a module's binding can register or unregister modules and reallocate
+	// Modules, so bind from a copy, the way NotifyControllerChanged's loop reads GetModuleInputContexts(). A module
+	// bound earlier may have unregistered one of the copy's entries; binding it would keep it bound after it left
+	// the ship.
+	const TArray<TObjectPtr<USeikanShipModuleComponent>> Binding = Modules;
+	for (const TObjectPtr<USeikanShipModuleComponent>& Module : Binding)
 	{
-		if (Module)
+		if (Module && Modules.Contains(Module))
 		{
 			Module->BindForShip(Input);
 		}
