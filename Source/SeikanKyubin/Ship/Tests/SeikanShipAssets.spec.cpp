@@ -7,6 +7,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "InputMappingContext.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
 #include "UObject/UnrealType.h"
 
@@ -90,19 +91,29 @@ void FSeikanShipAssetsSpec::Define()
 			// The model is enlarged to read like the old game's ship; the collision sphere it flies on stays 1 m.
 			TestEqual(TEXT("the model's bounding sphere is 2.6 m"), ModelBounds.SphereRadius * Scale.X, 260.0, 5.0);
 
-			// The -90 yaw turns the mesh's X half width onto the ship's Y, where the right wing tip sits.
-			const double HalfWidth = ModelBounds.BoxExtent.X * Scale.X;
-			TestEqual(*FString::Printf(TEXT("right wing tip at the model's half width (%.1f cm)"), HalfWidth),
-				ShipDefaults->WingTipRightOffset.Y, HalfWidth, 0.5);
-			TestEqual(TEXT("right wing tip X"), ShipDefaults->WingTipRightOffset.X, 0.0, 0.5);
-			TestEqual(TEXT("right wing tip Z"), ShipDefaults->WingTipRightOffset.Z, 0.0, 0.5);
-
-			// Cargo leaves 0.4 m ahead of the model's nose (the mesh's Y half axis), as in the prototype.
+			// The anchors follow the model, measured here from the mesh itself: the -90 yaw turns the mesh's Y half axis
+			// into the nose and its X half width into the sides, and the setup centres the model on the ship.
+			const FBox ModelBox = ShipDefaults->GetModelBox();
 			const double NoseX = ModelBounds.BoxExtent.Y * Scale.X;
-			TestEqual(*FString::Printf(TEXT("cargo muzzle 0.4 m ahead of the nose (%.1f cm)"), NoseX + 40.0),
-				ShipDefaults->CargoMuzzleOffset.X, NoseX + 40.0, 0.5);
-			TestEqual(TEXT("cargo muzzle Y"), ShipDefaults->CargoMuzzleOffset.Y, 0.0, 1e-4);
-			TestEqual(TEXT("cargo muzzle Z"), ShipDefaults->CargoMuzzleOffset.Z, 0.0, 1e-4);
+			const double HalfWidth = ModelBounds.BoxExtent.X * Scale.X;
+			const FVector Nose = SeikanAttachPoints::GetAnchorLocation(ESeikanAttachAnchor::Nose, ModelBox);
+			const FVector Right = SeikanAttachPoints::GetAnchorLocation(ESeikanAttachAnchor::Right, ModelBox);
+			const FVector Left = SeikanAttachPoints::GetAnchorLocation(ESeikanAttachAnchor::Left, ModelBox);
+			TestTrue(*FString::Printf(TEXT("nose anchor %s at the model's half length (%.1f cm)"), *Nose.ToString(), NoseX),
+				Nose.Equals(FVector(NoseX, 0.0, 0.0), 0.5));
+			TestTrue(*FString::Printf(TEXT("right anchor %s at the model's half width (%.1f cm)"), *Right.ToString(), HalfWidth),
+				Right.Equals(FVector(0.0, HalfWidth, 0.0), 0.5));
+			TestTrue(*FString::Printf(TEXT("left anchor %s mirrors the right"), *Left.ToString()),
+				Left.Equals(FVector(0.0, -HalfWidth, 0.0), 0.5));
+
+			// Every point the class defaults would build: its anchor on this model plus its table offset.
+			for (const FSeikanAttachPointSpec& Row : SeikanAttachPoints::GetTable())
+			{
+				const FVector Expected = SeikanAttachPoints::GetAnchorLocation(Row.Anchor, ModelBox) + Row.OffsetM * 100.0;
+				const FVector Actual = ShipDefaults->ComputeAttachPointLocation(Row.Point);
+				TestTrue(*FString::Printf(TEXT("%s at %s, expected %s"), *SeikanAttachPoints::GetPointName(Row.Point).ToString(),
+					*Actual.ToString(), *Expected.ToString()), Actual.Equals(Expected, 0.01));
+			}
 		}
 
 		const UFlightControlTuning* Tuning = DefaultObjectProperty<UFlightControlTuning>(ShipClass, TEXT("Tuning"));

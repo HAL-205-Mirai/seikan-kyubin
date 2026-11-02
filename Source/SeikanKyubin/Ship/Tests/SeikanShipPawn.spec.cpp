@@ -4,6 +4,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
 #include "World/SolarSystemActor.h"
 
@@ -70,25 +72,142 @@ void FSeikanShipPawnSpec::Define()
 		TickShip(Ship, 1.0f / 60.0f);
 	});
 
-	It("writes the attach point offsets on construction, mirroring Y for the left wing tip", [this]()
+	It("places every attach point at its anchor plus its table offset, on its row's parent", [this]()
 	{
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!TestNotNull(TEXT("cube mesh"), Cube))
+		{
+			return;
+		}
 		ASeikanShipPawn* Ship = SpawnShipDeferred();
 		if (!TestNotNull(TEXT("ship spawned"), Ship))
 		{
 			return;
 		}
-		Ship->CargoMuzzleOffset = FVector(140.0, 0.0, 0.0);
-		Ship->WingTipRightOffset = FVector(-20.0, 90.0, 5.0);
+		// The engine cube is 100 cm across; at half scale it spans 25 cm each way, whatever the yaw.
+		Ship->ShipModelMesh = Cube;
+		Ship->ShipModelTransform = FTransform(FRotator(0.0, -90.0, 0.0), FVector::ZeroVector, FVector(0.5, 0.5, 0.5));
 		Ship->FinishSpawning(FTransform::Identity);
 
-		TestTrue(TEXT("cargo muzzle offset"), Ship->GetCargoMuzzle()->GetRelativeLocation().Equals(FVector(140.0, 0.0, 0.0), 1e-4));
-		TestTrue(TEXT("right wing tip offset"), Ship->GetWingTipRight()->GetRelativeLocation().Equals(FVector(-20.0, 90.0, 5.0), 1e-4));
-		TestTrue(TEXT("left wing tip offset"), Ship->GetWingTipLeft()->GetRelativeLocation().Equals(FVector(-20.0, -90.0, 5.0), 1e-4));
-		TestTrue(TEXT("cargo muzzle hangs on the body"), Ship->GetCargoMuzzle()->GetAttachParent() == Ship->GetBody());
+		const FBox ModelBox(FVector(-25.0), FVector(25.0));
+		const FBox ShipBox = Ship->GetModelBox();
+		TestTrue(*FString::Printf(TEXT("model box %s"), *ShipBox.ToString()),
+			ShipBox.IsValid && ShipBox.Min.Equals(ModelBox.Min, 1e-3) && ShipBox.Max.Equals(ModelBox.Max, 1e-3));
+
+		for (const FSeikanAttachPointSpec& Row : SeikanAttachPoints::GetTable())
+		{
+			const FString Name = SeikanAttachPoints::GetPointName(Row.Point).ToString();
+			const FVector Expected = SeikanAttachPoints::GetAnchorLocation(Row.Anchor, ModelBox) + Row.OffsetM * 100.0;
+			const USceneComponent* Parent = Row.Parent == ESeikanAttachParent::Body ? Ship->GetBody() : Ship->GetVisualRoot();
+
+			const USceneComponent* Component = Ship->GetAttachPoint(Row.Point);
+			if (TestNotNull(*FString::Printf(TEXT("%s exists"), *Name), Component))
+			{
+				TestEqualSensitive(TEXT("component named after the point"), Component->GetName(), Name);
+				TestTrue(*FString::Printf(TEXT("%s at %s, expected %s"), *Name, *Component->GetRelativeLocation().ToString(),
+					*Expected.ToString()), Component->GetRelativeLocation().Equals(Expected, 1e-3));
+				TestTrue(*FString::Printf(TEXT("%s on its row's parent"), *Name), Component->GetAttachParent() == Parent);
+			}
+
+			if (Row.Mirror != ESeikanAttachPoint::Count)
+			{
+				const FString MirrorName = SeikanAttachPoints::GetPointName(Row.Mirror).ToString();
+				const FVector MirrorExpected(Expected.X, -Expected.Y, Expected.Z);
+				const USceneComponent* Mirror = Ship->GetAttachPoint(Row.Mirror);
+				if (TestNotNull(*FString::Printf(TEXT("%s exists"), *MirrorName), Mirror))
+				{
+					TestEqualSensitive(TEXT("mirror named after the point"), Mirror->GetName(), MirrorName);
+					TestTrue(*FString::Printf(TEXT("%s mirrors Y: %s, expected %s"), *MirrorName,
+						*Mirror->GetRelativeLocation().ToString(), *MirrorExpected.ToString()),
+						Mirror->GetRelativeLocation().Equals(MirrorExpected, 1e-3));
+					TestTrue(*FString::Printf(TEXT("%s on its row's parent"), *MirrorName), Mirror->GetAttachParent() == Parent);
+				}
+			}
+		}
+
 		TestTrue(TEXT("ship model hangs on the visual root"), Ship->GetShipModel()->GetAttachParent() == Ship->GetVisualRoot());
-		TestTrue(TEXT("left wing tip hangs on the visual root"), Ship->GetWingTipLeft()->GetAttachParent() == Ship->GetVisualRoot());
-		TestTrue(TEXT("right wing tip hangs on the visual root"), Ship->GetWingTipRight()->GetAttachParent() == Ship->GetVisualRoot());
+		TestTrue(TEXT("GetCargoMuzzle is the cargo muzzle point"),
+			Ship->GetCargoMuzzle() == Ship->GetAttachPoint(ESeikanAttachPoint::CargoMuzzle));
+		TestTrue(TEXT("GetWingTipLeft is the left wing tip point"),
+			Ship->GetWingTipLeft() == Ship->GetAttachPoint(ESeikanAttachPoint::WingTipLeft));
+		TestTrue(TEXT("GetWingTipRight is the right wing tip point"),
+			Ship->GetWingTipRight() == Ship->GetAttachPoint(ESeikanAttachPoint::WingTipRight));
 	});
+
+	It("has no attach point for Count", [this]()
+	{
+		ASeikanShipPawn* Ship = SpawnShip();
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		TestNull(TEXT("no component for Count"), Ship->GetAttachPoint(ESeikanAttachPoint::Count));
+		TestTrue(TEXT("identity transform for Count"),
+			Ship->GetAttachPointTransform(ESeikanAttachPoint::Count).Equals(FTransform::Identity));
+		TestFalse(TEXT("Count cannot be nudged"), Ship->NudgeAttachPoint(ESeikanAttachPoint::Count, FVector(1.0, 0.0, 0.0)));
+		TestTrue(TEXT("no row for Count"), Ship->DescribeAttachPointRow(ESeikanAttachPoint::Count).IsEmpty());
+	});
+
+	It("nudges a point and its mirror on this ship only and describes the row to paste", [this]()
+	{
+		ASeikanShipPawn* Ship = SpawnShip();
+		ASeikanShipPawn* Other = SpawnShipAt(FVector(1000.0, 0.0, 0.0));
+		const FSeikanAttachPointSpec* Row = SeikanAttachPoints::FindSpec(ESeikanAttachPoint::WingTipRight);
+		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("other ship spawned"), Other)
+			|| !TestNotNull(TEXT("the wing tip row"), Row))
+		{
+			return;
+		}
+		// No model: every anchor is the origin, so a point sits at its offset.
+		const FVector Before = Row->OffsetM * 100.0;
+
+		TestTrue(TEXT("nudge the right wing tip"), Ship->NudgeAttachPoint(ESeikanAttachPoint::WingTipRight, FVector(0.1, 0.2, 0.0)));
+		TestTrue(*FString::Printf(TEXT("right wing tip moved: %s"), *Ship->GetWingTipRight()->GetRelativeLocation().ToString()),
+			Ship->GetWingTipRight()->GetRelativeLocation().Equals(Before + FVector(10.0, 20.0, 0.0), 1e-3));
+		TestTrue(*FString::Printf(TEXT("left wing tip follows, mirrored: %s"), *Ship->GetWingTipLeft()->GetRelativeLocation().ToString()),
+			Ship->GetWingTipLeft()->GetRelativeLocation().Equals(FVector(Before.X + 10.0, -(Before.Y + 20.0), Before.Z), 1e-3));
+		TestTrue(TEXT("the other ship keeps its wing tip"), Other->GetWingTipRight()->GetRelativeLocation().Equals(Before, 1e-3));
+		TestEqualSensitive(TEXT("the row to paste"), Ship->DescribeAttachPointRow(ESeikanAttachPoint::WingTipRight),
+			SeikanAttachPoints::FormatRow(*Row, Row->OffsetM + FVector(0.1, 0.2, 0.0)));
+		TestEqualSensitive(TEXT("the mirror describes its row"), Ship->DescribeAttachPointRow(ESeikanAttachPoint::WingTipLeft),
+			Ship->DescribeAttachPointRow(ESeikanAttachPoint::WingTipRight));
+
+		// Nudging the mirror moves the row's point with Y negated: 0.2 m inward on the left (+Y) takes the right's
+		// +0.2 m back.
+		TestTrue(TEXT("nudge the left wing tip"), Ship->NudgeAttachPoint(ESeikanAttachPoint::WingTipLeft, FVector(0.0, 0.2, 0.0)));
+		TestTrue(*FString::Printf(TEXT("right wing tip back on Y: %s"), *Ship->GetWingTipRight()->GetRelativeLocation().ToString()),
+			Ship->GetWingTipRight()->GetRelativeLocation().Equals(Before + FVector(10.0, 0.0, 0.0), 1e-3));
+	});
+
+#if !UE_BUILD_SHIPPING
+	It("nudges every Seikan ship's point from seikan.NudgeAttachPoint", [this]()
+	{
+		ASeikanShipPawn* Ship = SpawnShip();
+		const FSeikanAttachPointSpec* Row = SeikanAttachPoints::FindSpec(ESeikanAttachPoint::CargoMuzzle);
+		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("the cargo muzzle row"), Row))
+		{
+			return;
+		}
+		TestTrue(TEXT("the console command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("seikan.NudgeAttachPoint cargomuzzle 0.1 0 -0.05"), *GLog, World));
+		TestTrue(*FString::Printf(TEXT("cargo muzzle moved: %s"), *Ship->GetCargoMuzzle()->GetRelativeLocation().ToString()),
+			Ship->GetCargoMuzzle()->GetRelativeLocation().Equals(Row->OffsetM * 100.0 + FVector(10.0, 0.0, -5.0), 1e-3));
+	});
+
+	It("ticks with seikan.ShowAttachPoints on", [this]()
+	{
+		IConsoleVariable* Show = IConsoleManager::Get().FindConsoleVariable(TEXT("seikan.ShowAttachPoints"));
+		ASeikanShipPawn* Ship = SpawnShip();
+		if (!TestNotNull(TEXT("seikan.ShowAttachPoints"), Show) || !TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		const int32 Previous = Show->GetInt();
+		Show->Set(1, ECVF_SetByCode);
+		TickShip(Ship, 1.0f / 60.0f);
+		Show->Set(Previous, ECVF_SetByCode);
+	});
+#endif
 
 	It("writes the model mesh and transform to ShipModel", [this]()
 	{
@@ -120,7 +239,17 @@ void FSeikanShipPawnSpec::Define()
 			return;
 		}
 
-		TestTrue(TEXT("1.4 m ahead of the ship"), Ship->GetCargoMuzzleTransform().GetLocation().Equals(FVector(1000.0, 140.0, 0.0), 0.01));
+		// No model: the nose anchor is the origin, so the muzzle sits at its table offset, turned with the ship.
+		const FSeikanAttachPointSpec* Row = SeikanAttachPoints::FindSpec(ESeikanAttachPoint::CargoMuzzle);
+		if (!TestNotNull(TEXT("the cargo muzzle row"), Row))
+		{
+			return;
+		}
+		const FVector Expected = FVector(1000.0, 0.0, 0.0) + FRotator(0.0, 90.0, 0.0).RotateVector(Row->OffsetM * 100.0);
+		TestTrue(*FString::Printf(TEXT("muzzle at %s, expected %s"), *Ship->GetCargoMuzzleTransform().GetLocation().ToString(),
+			*Expected.ToString()), Ship->GetCargoMuzzleTransform().GetLocation().Equals(Expected, 0.01));
+		TestTrue(TEXT("the same as the attach point's transform"),
+			Ship->GetCargoMuzzleTransform().Equals(Ship->GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle)));
 	});
 
 	It("measures the distance to the solar system's centre in metres", [this]()

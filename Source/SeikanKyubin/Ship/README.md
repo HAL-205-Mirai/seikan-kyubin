@@ -56,11 +56,47 @@ hooks" section has the details.
 
 ## Attach points
 
-- `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 3 m forward of the ship's centre); read it
-  with `GetCargoMuzzleTransform()`. It follows the flight direction, not the model's bank, so cargo leaves where
-  the ship is going.
-- `WingTipLeft` / `WingTipRight` — on the visual root; read them with `GetWingTipLeft()` / `GetWingTipRight()`.
-  They follow the model's bank and extra pitch, so trails and speed effects leave from the visible wings.
+Named places on the ship, one scene component each, read with `GetAttachPoint(ESeikanAttachPoint::...)` (the
+component) or `GetAttachPointTransform(...)` (its world transform); in Blueprint, **Get Attach Point** with a
+dropdown. Attach your effects to the component, or spawn things at its transform.
+
+- `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 3 m forward of the ship's centre); also
+  `GetCargoMuzzleTransform()`. It follows the flight direction, not the model's bank, so cargo leaves where the ship
+  is going.
+- `WingTipLeft` / `WingTipRight` — on the visual root, at the model's sides; also `GetWingTipLeft()` /
+  `GetWingTipRight()`. They follow the model's bank and extra pitch, so trails and speed effects leave from the
+  visible wings.
+
+### The table
+
+Every point is a row in `SeikanShipAttachPoints.cpp`:
+
+```cpp
+// Point                           Parent                       Anchor                     Offset (m)              Mirror
+{ ESeikanAttachPoint::CargoMuzzle,  ESeikanAttachParent::Body,   ESeikanAttachAnchor::Nose,  FVector(0.4, 0.0, 0.0) },
+{ ESeikanAttachPoint::WingTipRight, ESeikanAttachParent::Visual, ESeikanAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESeikanAttachPoint::WingTipLeft },
+```
+
+- **Parent**: `Body` follows the flight direction; `Visual` (the plugin's `VisualRoot`) also follows the model's bank
+  and extra pitch.
+- **Anchor**: a place on the visible model, from its bounding box: `Origin`, `Nose`, `Tail`, `Right`, `Left`, `Top`,
+  `Bottom`. Each lies on the ship's own axis (`Nose` is straight ahead of the centre, `Right` straight to the right),
+  so a new model moves the points with it.
+- **Offset**: metres from the anchor, X forward, Y right, Z up.
+- **Mirror** (optional): a second point the row also makes, with Y negated, so a pair stays symmetric.
+
+**Adding a point**: add its name to `ESeikanAttachPoint` in `SeikanShipAttachPoints.h` (before `Count`), then a row
+to the table. The ship builds the component, named after the point; no Blueprint change. The test
+`SeikanKyubin.Ship.AttachPoints` fails if a name has no row.
+
+**Tuning a point** in PIE, without rebuilding (development builds only):
+
+1. Open the console (`` ` ``) and type `seikan.ShowAttachPoints 1`: every point shows its axes (red forward, green
+   right, blue up) and its name. A `HighResShot` misses them (they last one frame); `Shot showui` keeps them.
+2. `seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0` moves a point by metres (X forward, Y right, Z up) until play ends.
+   Nudging a mirrored point moves its pair. Each nudge prints the point's row with the new offset, e.g.
+   `{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.5, 0.0, 0.0) },`
+3. Paste that row over the old one in `SeikanShipAttachPoints.cpp` and build once.
 
 **Do not edit `BP_SeikanShip`.** It is a binary asset owned by the ship's owner, and parallel edits conflict.
 Attach your own components in C++ at runtime instead; a `USeikanShipModuleComponent` joins the ship when it
@@ -77,7 +113,7 @@ if (Ship && ModuleClass)
 ```
 
 Your own effects can also attach to `GetBody()` or `GetVisualRoot()` at runtime. A position the whole team shares
-belongs in C++: add it to `ASeikanShipPawn`, a text file that merges cleanly, rather than to the Blueprint.
+belongs in the attach point table, a text file that merges cleanly, rather than in the Blueprint.
 
 ## Adding input: ship modules
 

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "FlightShipPawn.h"
+#include "SeikanShipAttachPoints.h"
 #include "SeikanShipModuleComponent.h"
 #include "SeikanShipPawn.generated.h"
 
@@ -15,9 +16,9 @@ class USceneComponent;
 
 /**
  * The game's ship: the flight plugin's ship with the game's visible transport model and the attach points gameplay
- * reads, plus the distance to the solar system's centre the HUD shows. The model and the wing tips hang on the plugin's
- * VisualRoot, so they follow the model tilt; the cargo muzzle hangs on the body, so a cargo shot follows the flight
- * frame and not the model's bank and extra pitch.
+ * reads, plus the distance to the solar system's centre the HUD shows. The attach points come from the table in
+ * SeikanShipAttachPoints.cpp: each is placed on the model (its nose, its sides...) plus an offset, and hangs on the
+ * body (follows the flight direction) or on the plugin's VisualRoot (also follows the model's bank and extra pitch).
  */
 UCLASS(Blueprintable)
 class SEIKANKYUBIN_API ASeikanShipPawn : public AFlightShipPawn
@@ -31,9 +32,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ship", meta = (WorldContext = "WorldContextObject"))
 	static ASeikanShipPawn* GetPlayerShip(const UObject* WorldContextObject);
 
+	/** The attach point's component; null for Count or a point the table does not make. */
+	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
+	USceneComponent* GetAttachPoint(ESeikanAttachPoint Point) const;
+
+	/** The attach point's world transform; identity when the ship does not have it. */
+	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
+	FTransform GetAttachPointTransform(ESeikanAttachPoint Point) const;
+
 	/** The cargo muzzle's world transform: where a cargo shot leaves the ship, and its frame. */
 	UFUNCTION(BlueprintPure, Category = "Ship")
-	FTransform GetCargoMuzzleTransform() const;
+	FTransform GetCargoMuzzleTransform() const { return GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle); }
 
 	/**
 	 * The distance from the ship to the solar system's centre, in metres: the first ASolarSystemActor's location, or
@@ -46,13 +55,35 @@ public:
 	UStaticMeshComponent* GetShipModel() const { return ShipModel; }
 
 	UFUNCTION(BlueprintPure, Category = "Ship")
-	USceneComponent* GetCargoMuzzle() const { return CargoMuzzle; }
+	USceneComponent* GetCargoMuzzle() const { return GetAttachPoint(ESeikanAttachPoint::CargoMuzzle); }
 
 	UFUNCTION(BlueprintPure, Category = "Ship")
-	USceneComponent* GetWingTipLeft() const { return WingTipLeft; }
+	USceneComponent* GetWingTipLeft() const { return GetAttachPoint(ESeikanAttachPoint::WingTipLeft); }
 
 	UFUNCTION(BlueprintPure, Category = "Ship")
-	USceneComponent* GetWingTipRight() const { return WingTipRight; }
+	USceneComponent* GetWingTipRight() const { return GetAttachPoint(ESeikanAttachPoint::WingTipRight); }
+
+	/**
+	 * Where Point sits relative to its parent (the body or the visual root), in cm: its anchor on the model plus its
+	 * table offset and this ship's nudge. Reads only the authored properties, so it works on the class defaults too.
+	 */
+	FVector ComputeAttachPointLocation(ESeikanAttachPoint Point) const;
+
+	/**
+	 * The visible model's bounding box in the ship's frame (cm), at rest: ShipModelMesh's bounds through
+	 * ShipModelTransform. Invalid when there is no model mesh.
+	 */
+	FBox GetModelBox() const;
+
+	/**
+	 * Moves Point by DeltaM metres (X forward, Y right, Z up) on this ship only, for tuning in PIE; nothing is saved.
+	 * A mirrored point moves its row's point, with Y negated, so the pair stays symmetric. False when the ship does
+	 * not have Point.
+	 */
+	bool NudgeAttachPoint(ESeikanAttachPoint Point, const FVector& DeltaM);
+
+	/** Point's table row with this ship's nudged offset, ready to paste into the table; empty without a row. */
+	FString DescribeAttachPointRow(ESeikanAttachPoint Point) const;
 
 	/**
 	 * Adds a gameplay module to the ship. Ignored when it is already registered. A module that joins a ship that
@@ -82,17 +113,6 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<UStaticMeshComponent> ShipModel;
 
-	/** Where cargo leaves the ship: it hangs on the body, not on the model. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
-	TObjectPtr<USceneComponent> CargoMuzzle;
-
-	/** The wing tips follow the model tilt, so trails and effects leave from the visible wings. */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
-	TObjectPtr<USceneComponent> WingTipLeft;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
-	TObjectPtr<USceneComponent> WingTipRight;
-
 	/** The mesh ShipModel shows; left empty, the model shows nothing. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<UStaticMesh> ShipModelMesh;
@@ -101,22 +121,28 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
 	FTransform ShipModelTransform;
 
-	/** CargoMuzzle's location relative to the body, in centimetres. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
-	FVector CargoMuzzleOffset = FVector(140.0, 0.0, 0.0);
-
-	/** WingTipRight's location relative to the visual root, in centimetres; the left wing tip mirrors its Y. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
-	FVector WingTipRightOffset = FVector::ZeroVector;
-
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void NotifyControllerChanged() override;
 
 private:
 	/** The current controller's enhanced input subsystem, or null when no local player is controlling the ship. */
 	UEnhancedInputLocalPlayerSubsystem* GetLocalPlayerInputSubsystem() const;
+
+	/** Writes every attach point's location; construction and the nudges call it. */
+	void ApplyAttachPoints();
+
+	/** Draws every attach point's axes and name for one frame (seikan.ShowAttachPoints). */
+	void DrawAttachPoints() const;
+
+	/** The attach point components, indexed by ESeikanAttachPoint; null where the table makes no such point. */
+	UPROPERTY(VisibleAnywhere, Category = "Ship|Attach Points")
+	TArray<TObjectPtr<USceneComponent>> AttachPoints;
+
+	/** This ship's tuning nudges in metres, by table row point (seikan.NudgeAttachPoint); never saved. */
+	TMap<ESeikanAttachPoint, FVector> AttachPointNudgesM;
 
 	/** The modules registered on this ship. */
 	UPROPERTY(Transient)
