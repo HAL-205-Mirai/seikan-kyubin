@@ -52,8 +52,9 @@ The plugin's hooks, used as they are:
   `Pitch | AutoLevel` to hold the attitude. Take the reason from `Ship/SeikanShipReasons.h`, and add a constant
   there for a new one (e.g. `Dialogue`): C++ callers then get a compile-time check against a typo. Blueprint calls
   type the name by hand, so copy the constant's text exactly. Unblocking a reason that is not blocked logs
-  `UnblockInput: no input block for reason '<Reason>'` under `LogFlightControl`, every time, which is how a typo
-  shows up there; an unblock that lifts a block is silent.
+  `UnblockInput: no input block for reason '<Reason>'` under `LogFlightControl`, once per reason per process (the
+  editor counts as one process, so a later PIE session stays silent), which is how a typo shows up there; an
+  unblock that lifts a block is silent.
 
 In Blueprint these are the events and the **Block Input** / **Unblock Input** nodes. The plugin README's "Gameplay
 hooks" section has the details.
@@ -272,8 +273,9 @@ Ship->ClearFOVOverride(SeikanShipReasons::Aim);        // back to the flight's o
 - Aiming uses **107.51**: the prototype's 75° vertical FOV at 16:9, in UE horizontal degrees.
 - The reason comes from `Ship/SeikanShipReasons.h` (`SeikanShipReasons::Aim`), like an input block's: in C++ a
   literal defeats the compile-time typo check, and a Blueprint call must copy the same text. Clearing a reason that
-  is not set logs `ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl`, every time;
-  clearing an active reason is silent.
+  is not set logs `ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl`, once per reason
+  per process (the editor counts as one process, so a later PIE session stays silent); clearing an active reason is
+  silent.
 
 Camera shake needs no ship hook: call `ClientStartCameraShake` on the player controller. The player camera manager
 adds it on top of the flight's spring-arm view.

@@ -95,17 +95,32 @@ void FFlightShipCameraSpec::Define()
 		TestEqual(TEXT("value after TeleportTo"), OverrideFOV, 75.f);
 	});
 
-	It("logs a clear of a reason that is not set, naming the reason", [this]()
+	It("logs a clear of a reason that is not set once per reason, naming the reason", [this]()
 	{
 		if (!Ship)
 		{
 			return;
 		}
-		// A clear of a reason nobody set changes nothing and says so once, so a typo in the reason shows up in the log.
+		// A clear of a reason nobody set changes nothing and says so the first time, so a typo in the reason shows up in
+		// the log while a clear that runs every frame does not flood it. The log remembers reasons for the whole process,
+		// so these two are unique to this run.
+		const FName Typo = FlightShipTest::UniqueReason(TEXT("Typo"));
+		const FName OtherTypo = FlightShipTest::UniqueReason(TEXT("OtherTypo"));
+		const FString TypoLine = FString::Printf(TEXT("ClearFOVOverride: no FOV override for reason '%s'"), *Typo.ToString());
+		const FString OtherTypoLine = FString::Printf(TEXT("ClearFOVOverride: no FOV override for reason '%s'"), *OtherTypo.ToString());
 		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
-		Ship->ClearFOVOverride(TEXT("Nope"));
-		TestEqual(TEXT("one line for the unknown reason"),
-			Capture.LinesContaining(ELogVerbosity::Log, TEXT("ClearFOVOverride: no FOV override for reason 'Nope'")).Num(), 1);
+
+		Ship->ClearFOVOverride(Typo);
+		TestEqual(TEXT("the first clear logs the line"), Capture.LinesContaining(ELogVerbosity::Log, TypoLine).Num(), 1);
+
+		Ship->ClearFOVOverride(Typo);
+		Ship->ClearFOVOverride(Typo);
+		TestEqual(TEXT("a second and third clear of the same reason log nothing more"),
+			Capture.LinesContaining(ELogVerbosity::Log, TypoLine).Num(), 1);
+
+		Ship->ClearFOVOverride(OtherTypo);
+		TestEqual(TEXT("another reason logs its own line"), Capture.LinesContaining(ELogVerbosity::Log, OtherTypoLine).Num(), 1);
+		TestEqual(TEXT("two lines in all"), Capture.LinesContaining(ELogVerbosity::Log, TEXT("ClearFOVOverride:")).Num(), 2);
 		float OverrideFOV = 0.f;
 		TestFalse(TEXT("no override"), Ship->GetFOVOverride(OverrideFOV));
 	});
@@ -117,16 +132,18 @@ void FFlightShipCameraSpec::Define()
 			return;
 		}
 		Ship->SetFOVOverride(TEXT("Aim"), 75.f);
+		const FName Typo = FlightShipTest::UniqueReason(TEXT("Typo"));
 		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
 		Ship->ClearFOVOverride(TEXT("Aim"));
 		// The unknown clear after it is the positive control: the capture works, and the active clear wrote no
-		// ClearFOVOverride line at all — not merely none naming its reason. A success log in another wording fails.
-		Ship->ClearFOVOverride(TEXT("Nope"));
+		// ClearFOVOverride line at all — not merely none naming its reason. A success log in another wording fails. Its
+		// reason is unique to this run, because the log says each unknown reason once per process.
+		Ship->ClearFOVOverride(Typo);
 		const TArray<FlightShipTest::FLogCapture::FLine> Clears =
 			Capture.LinesContaining(ELogVerbosity::Log, TEXT("ClearFOVOverride:"));
 		TestEqual(TEXT("only the unknown reason wrote a ClearFOVOverride line"), Clears.Num(), 1);
 		TestTrue(TEXT("the one line is the unknown reason's"),
-			Clears.Num() == 1 && Clears[0].Text.Contains(TEXT("reason 'Nope'")));
+			Clears.Num() == 1 && Clears[0].Text.Contains(FString::Printf(TEXT("reason '%s'"), *Typo.ToString())));
 		float OverrideFOV = 0.f;
 		TestFalse(TEXT("no override left"), Ship->GetFOVOverride(OverrideFOV));
 	});

@@ -248,8 +248,10 @@ In Blueprint, call **Block Input** with reason `Dialogue` and the Throttle/After
 **Unblock Input** with the same reason. `GetBlockedInput()` returns the union of every reason's mask.
 
 Unblocking a reason that is not blocked changes nothing and logs
-`UnblockInput: no input block for reason '<Reason>'` under `LogFlightControl` at Log verbosity, every time it happens;
-an unblock that lifts a block logs nothing. A line like this usually means a typo in the reason.
+`UnblockInput: no input block for reason '<Reason>'` under `LogFlightControl` at Log verbosity, once per reason per
+process (the editor counts as one process, so a later PIE session stays silent; a later unblock of the same reason is
+silent too, so a call every frame does not flood the log); an unblock that lifts a block logs nothing. A line like
+this usually means a typo in the reason.
 
 ### Camera
 
@@ -273,8 +275,10 @@ the end), and once every reason is cleared the view follows `BaseFOV` plus the a
 and `TeleportTo` keep the overrides, like they keep input blocks.
 
 Clearing a reason that is not set changes nothing and logs
-`ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl` at Log verbosity, every time it
-happens; clearing an active override logs nothing. A line like this usually means a typo in the reason.
+`ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl` at Log verbosity, once per reason per
+process (the editor counts as one process, so a later PIE session stays silent; a later clear of the same reason is
+silent too, so a call every frame does not flood the log); clearing an active override logs nothing. A line like this
+usually means a typo in the reason.
 
 Camera shake needs no hook here: the engine's `PlayerCameraManager` adds it on top of the spring-arm view, so
 gameplay calls `ClientStartCameraShake` on the player controller directly.

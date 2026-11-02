@@ -8,6 +8,7 @@
 #include "Containers/UnrealString.h"
 #include "HAL/CriticalSection.h"
 #include "Logging/LogVerbosity.h"
+#include "Misc/Guid.h"
 #include "Misc/OutputDevice.h"
 #include "Misc/OutputDeviceRedirector.h"
 #include "Misc/ScopeLock.h"
@@ -25,6 +26,16 @@
  */
 namespace FlightShipTest
 {
+	/**
+	 * A reason name no earlier call, test or run used. ClearFOVOverride and UnblockInput log a reason that was not set
+	 * once per reason per process, so a spec that expects the line needs a reason nobody cleared before it in the same
+	 * editor session.
+	 */
+	inline FName UniqueReason(const TCHAR* Prefix)
+	{
+		return FName(*FString::Printf(TEXT("%s_%s"), Prefix, *FGuid::NewGuid().ToString()));
+	}
+
 	class FLogCapture : public FOutputDevice
 	{
 	public:

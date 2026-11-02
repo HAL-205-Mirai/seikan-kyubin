@@ -107,8 +107,14 @@ void AFlightShipPawn::ClearFOVOverride(FName Reason)
 {
 	if (FOVOverrides.RemoveAll([Reason](const TPair<FName, float>& Override) { return Override.Key == Reason; }) == 0)
 	{
-		// Usually a typo in the reason: say which clear found nothing, every time it happens.
-		UE_LOG(LogFlightControl, Log, TEXT("ClearFOVOverride: no FOV override for reason '%s'"), *Reason.ToString());
+		// Usually a typo in the reason: say which clear found nothing, once per reason per process, so a clear that runs
+		// every frame does not flood the log (as for the project config problems in BeginPlay).
+		static TSet<FName> LoggedClears;
+		if (!LoggedClears.Contains(Reason))
+		{
+			LoggedClears.Add(Reason);
+			UE_LOG(LogFlightControl, Log, TEXT("ClearFOVOverride: no FOV override for reason '%s'"), *Reason.ToString());
+		}
 	}
 }
 
