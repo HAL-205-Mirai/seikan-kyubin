@@ -63,9 +63,9 @@ hooks" section has the details.
 The ship's numbers live in C++, in `USeikanShipTuning`'s constructor in `SeikanShipTuning.cpp`: the flight values
 under `Control.*` (speed, view, model tilt, camera) and the ship's size (`ModelRadiusM`, `ModelYawDeg`,
 `CollisionRadiusM`). Each is one line in the form `seikan.Tune` prints. A ship flies its own `ShipTuning` default
-subobject; a ship whose `Tuning` points at another asset (a teammate's override, or `BP_SeikanShip` before its
-migration) flies that asset's flight values. A plain `UFlightControlTuning` asset has no size values, so the size
-falls back to the `USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size.
+subobject; an empty `Tuning` means the ship's own `ShipTuning`, and to fly other numbers point `Tuning` at an asset
+(a teammate's override). A plain `UFlightControlTuning` asset has no size values, so the size falls back to the
+`USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size.
 
 **Tuning in PIE** (development builds only):
 
@@ -73,7 +73,8 @@ falls back to the `USeikanShipTuning` class defaults; a `USeikanShipTuning` asse
    under a header that names the tuning the Body/Control values come from and where the size comes from.
 2. `seikan.Tune TopSpeed 70` changes one on every Seikan ship that flies its own tuning. The name is a full path
    (`Control.TopSpeed`) or a leaf exactly one value has (`TopSpeed`), ignoring case; a bool takes `true`/`false`/`1`/`0`.
-   A value outside the property's editor limits (`ClampMin`/`ClampMax`) is refused and the limit is named.
+   A value outside the property's editor limits (`ClampMin`/`ClampMax`) is refused and the limit is named; the
+   limits are checked in the editor (PIE) only.
    `Body.GroundClearance` is derived from `CollisionRadiusM` and refused. A ship flying another asset is skipped with a
    message naming it.
 3. It prints the constructor line, e.g. `Control.TopSpeed = 70.f;`. Paste it over the line in

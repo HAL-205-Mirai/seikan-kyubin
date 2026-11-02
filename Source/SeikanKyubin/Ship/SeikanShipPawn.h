@@ -175,9 +175,10 @@ protected:
 
 private:
 	/**
-	 * Points ShipTuning at this object's own default subobject, and Tuning at it too when Tuning is unset or is an
-	 * archetype's built-in tuning. A Blueprint copies plain object pointers from its archetype, so without this a
-	 * Blueprint ship would share the C++ CDO's or the Blueprint CDO's ShipTuning. An asset Tuning is left alone.
+	 * Points ShipTuning at this object's own default subobject, and Tuning at it too when Tuning is unset or is
+	 * another ship's built-in tuning. A Blueprint or a spawn template copies plain object pointers, so without this
+	 * a ship could share the C++ CDO's, the Blueprint CDO's or another ship's ShipTuning. An asset Tuning is left
+	 * alone.
 	 */
 	void NormalizeTuningReferences();
 

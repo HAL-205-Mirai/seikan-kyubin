@@ -529,9 +529,10 @@ void ASeikanShipPawn::PostLoad()
 
 void ASeikanShipPawn::NormalizeTuningReferences()
 {
-	// Only instanced references are remapped from an archetype's subobject to the new object's own. ShipTuning and
-	// Tuning are plain pointers, so they can point at the C++ CDO's or the Blueprint CDO's ShipTuning; the ship must
-	// fly its own. An asset Tuning (a teammate's override) is a real choice and stays.
+	// Only instanced references are remapped from a template's subobject to the new object's own. ShipTuning and
+	// Tuning are plain pointers, so they can point at another ship's ShipTuning (the C++ CDO's, the Blueprint
+	// CDO's, or a ship used as a spawn template); the ship must fly its own. An asset Tuning (a teammate's
+	// override) is a real choice and stays.
 	USeikanShipTuning* Own = Cast<USeikanShipTuning>(GetDefaultSubobjectByName(TEXT("ShipTuning")));
 	if (!Own)
 	{
@@ -539,12 +540,12 @@ void ASeikanShipPawn::NormalizeTuningReferences()
 	}
 	ShipTuning = Own;
 
-	const bool bArchetypeTuning = Tuning && Tuning.Get() != Own
+	const bool bAnotherShipsTuning = Tuning && Tuning.Get() != Own
 		&& Tuning->GetFName() == Own->GetFName()
 		&& Tuning->HasAnyFlags(RF_DefaultSubObject)
-		&& Tuning->GetOuter()->IsA<ASeikanShipPawn>()
-		&& Tuning->GetOuter()->IsTemplate();
-	if (!Tuning || bArchetypeTuning)
+		&& Tuning->GetOuter() != this
+		&& Tuning->GetOuter()->IsA<ASeikanShipPawn>();
+	if (!Tuning || bAnotherShipsTuning)
 	{
 		Tuning = Own;
 	}

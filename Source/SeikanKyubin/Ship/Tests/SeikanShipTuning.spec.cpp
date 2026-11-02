@@ -173,6 +173,28 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(TEXT("GetShipNumbers is the ship's ShipTuning"), Ship->GetShipNumbers() == Ship->ShipTuning);
 	});
 
+	It("gives a ship spawned with another ship as its template its own tuning", [this]()
+	{
+		// A spawn template copies its plain pointers into the new actor, as a Blueprint's archetype does.
+		ASeikanShipPawn* Template = SpawnShip(nullptr, nullptr);
+		if (!TestNotNull(TEXT("the template ship"), Template))
+		{
+			return;
+		}
+		FActorSpawnParameters Parameters;
+		Parameters.Template = Template;
+		ASeikanShipPawn* Ship = World->SpawnActor<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(),
+			FTransform::Identity, Parameters);
+		if (!TestNotNull(TEXT("the spawned ship"), Ship))
+		{
+			return;
+		}
+		TestTrue(TEXT("its ShipTuning is its own"), Ship->ShipTuning && Ship->ShipTuning->GetOuter() == Ship);
+		TestTrue(TEXT("its Tuning is its ShipTuning"), Ship->GetTuning() == Ship->ShipTuning);
+		TestTrue(TEXT("it owns its tuning"), Ship->IsTuningOwnedByShip());
+		TestTrue(TEXT("it does not share the template's ShipTuning"), Ship->ShipTuning != Template->ShipTuning);
+	});
+
 	It("computes the model transform from the mesh bounds, the radius and the yaw", [this]()
 	{
 		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
