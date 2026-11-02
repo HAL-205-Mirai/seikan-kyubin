@@ -3,11 +3,111 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CString.h"
 #include "UObject/UnrealType.h"
 
 #if !UE_BUILD_SHIPPING
 namespace SeikanShipConsole
 {
+	namespace
+	{
+		/**
+		 * Is the token one number and nothing else: an optional sign, digits with an optional fraction, and an
+		 * optional exponent. LexTryParseString reads the leading number and ignores the rest ("7O" becomes 7, and
+		 * the line it prints hides the "O"), so the tail characters are checked here instead.
+		 */
+		bool IsWholeNumberToken(const TCHAR* Text)
+		{
+			if (!Text)
+			{
+				return false;
+			}
+			const TCHAR* Cursor = Text;
+			if (*Cursor == TEXT('+') || *Cursor == TEXT('-'))
+			{
+				++Cursor;
+			}
+			int32 Digits = 0;
+			while (*Cursor >= TEXT('0') && *Cursor <= TEXT('9'))
+			{
+				++Cursor;
+				++Digits;
+			}
+			if (*Cursor == TEXT('.'))
+			{
+				++Cursor;
+				while (*Cursor >= TEXT('0') && *Cursor <= TEXT('9'))
+				{
+					++Cursor;
+					++Digits;
+				}
+			}
+			if (Digits == 0)
+			{
+				// "inf" and "nan" spell letters and are refused here, like their overflow to a non-finite value below.
+				return false;
+			}
+			if (*Cursor == TEXT('e') || *Cursor == TEXT('E'))
+			{
+				++Cursor;
+				if (*Cursor == TEXT('+') || *Cursor == TEXT('-'))
+				{
+					++Cursor;
+				}
+				int32 Exponent = 0;
+				while (*Cursor >= TEXT('0') && *Cursor <= TEXT('9'))
+				{
+					++Cursor;
+					++Exponent;
+				}
+				if (Exponent == 0)
+				{
+					return false; // "1.2e+" has an exponent sign but no digits
+				}
+			}
+			return *Cursor == TEXT('\0');
+		}
+
+		/** Parses the whole token into a finite float; false with a trailing character or an overflow to inf. */
+		bool ParseWholeTokenFloat(const TCHAR* Text, float& Out)
+		{
+			Out = 0.f;
+			if (!IsWholeNumberToken(Text))
+			{
+				return false;
+			}
+			Out = static_cast<float>(FCString::Atod(Text));
+			return FMath::IsFinite(Out);
+		}
+
+		/** Parses the whole token into a finite double; false with a trailing character or an overflow to inf. */
+		bool ParseWholeTokenDouble(const TCHAR* Text, double& Out)
+		{
+			Out = 0.0;
+			if (!IsWholeNumberToken(Text))
+			{
+				return false;
+			}
+			Out = FCString::Atod(Text);
+			return FMath::IsFinite(Out);
+		}
+
+		/** Parses the whole token into an integer; base 10, so "0x10" is refused like a trailing character would be. */
+		bool ParseWholeTokenInt(const TCHAR* Text, int32& Out)
+		{
+			Out = 0;
+			if (!Text || !(*Text == TEXT('+') || *Text == TEXT('-') || (*Text >= TEXT('0') && *Text <= TEXT('9'))))
+			{
+				return false;
+			}
+			// The platform parser reads to the first character it cannot use and names it in End; a full read is
+			// the whole-token check for the integer, whose grammar is the parser's own.
+			TCHAR* End = nullptr;
+			Out = FCString::Strtoi(Text, &End, 10);
+			return End && *End == TEXT('\0');
+		}
+	}
+
 	void NudgeAttachPoint(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
 	{
 		// A nudge lives on the ship until play ends and is never saved, but the write itself would land on a
@@ -20,10 +120,8 @@ namespace SeikanShipConsole
 		ESeikanAttachPoint Point = ESeikanAttachPoint::Count;
 		FVector DeltaM = FVector::ZeroVector;
 		const bool bParsed = Args.Num() == 4 && SeikanAttachPoints::FindPointByName(Args[0], Point)
-			&& LexTryParseString(DeltaM.X, *Args[1]) && LexTryParseString(DeltaM.Y, *Args[2])
-			&& LexTryParseString(DeltaM.Z, *Args[3])
-			// Atod takes "inf" and overflows to it, and a row with inf or nan would not compile when pasted.
-			&& FMath::IsFinite(DeltaM.X) && FMath::IsFinite(DeltaM.Y) && FMath::IsFinite(DeltaM.Z);
+			&& ParseWholeTokenDouble(*Args[1], DeltaM.X) && ParseWholeTokenDouble(*Args[2], DeltaM.Y)
+			&& ParseWholeTokenDouble(*Args[3], DeltaM.Z);
 		if (!bParsed)
 		{
 			FString Names;
@@ -178,8 +276,9 @@ namespace SeikanShipConsole
 		{
 			if (Property.IsA<FFloatProperty>())
 			{
-				// Atod reads "inf" and overflows to it; a value that does not paste back is not a tuning value.
-				if (!LexTryParseString(Out.Float, *Text) || !FMath::IsFinite(Out.Float))
+				// Atod overflows to "inf" for 1e999, and "7O" would apply 7 while printing "TopSpeed = 7.f;": a
+				// value that does not paste back is not a tuning value.
+				if (!ParseWholeTokenFloat(*Text, Out.Float))
 				{
 					OutError = FString::Printf(TEXT("'%s' is not a finite number"), *Text);
 					return false;
@@ -188,7 +287,7 @@ namespace SeikanShipConsole
 			}
 			if (Property.IsA<FDoubleProperty>())
 			{
-				if (!LexTryParseString(Out.Double, *Text) || !FMath::IsFinite(Out.Double))
+				if (!ParseWholeTokenDouble(*Text, Out.Double))
 				{
 					OutError = FString::Printf(TEXT("'%s' is not a finite number"), *Text);
 					return false;
@@ -197,7 +296,7 @@ namespace SeikanShipConsole
 			}
 			if (Property.IsA<FIntProperty>())
 			{
-				if (!LexTryParseString(Out.Int, *Text))
+				if (!ParseWholeTokenInt(*Text, Out.Int))
 				{
 					OutError = FString::Printf(TEXT("'%s' is not an integer"), *Text);
 					return false;

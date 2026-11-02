@@ -626,6 +626,37 @@ void FSeikanShipTuningSpec::Define()
 		TestFalse(TEXT("anything else is refused"), Ship->ShipTuning->Control.bInvertPitch);
 	});
 
+	It("refuses numbers with trailing characters and takes whole scientific notation from seikan.Tune", [this]()
+	{
+		ASeikanShipPawn* Ship = SpawnShip(nullptr, nullptr);
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		const float DefaultSpeed = GetDefault<USeikanShipTuning>()->Control.TopSpeed;
+
+		// A number with trailing characters does not paste back as the value it applies (the "7" of "7O" is not
+		// the "7O" the line would print), so the whole token is required.
+		FStringOutputDevice SevenO;
+		TestTrue(TEXT("the command ran"),
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 7O"), SevenO, World));
+		TestEqual(TEXT("TopSpeed unchanged"), Ship->ShipTuning->Control.TopSpeed, DefaultSpeed, 1e-6f);
+		TestTrue(*FString::Printf(TEXT("names the value: %s"), *SevenO),
+			SevenO.Contains(TEXT("'7O' is not a finite number")));
+
+		FStringOutputDevice Dotted;
+		TestTrue(TEXT("the command ran"),
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 1.2.3"), Dotted, World));
+		TestEqual(TEXT("TopSpeed still unchanged"), Ship->ShipTuning->Control.TopSpeed, DefaultSpeed, 1e-6f);
+		TestTrue(*FString::Printf(TEXT("names the value: %s"), *Dotted),
+			Dotted.Contains(TEXT("'1.2.3' is not a finite number")));
+
+		// One exponent is a proper number: the value it prints is the value it sets.
+		TestTrue(TEXT("the command ran"),
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 1e2"), *GLog, World));
+		TestEqual(TEXT("1e2 sets 100"), Ship->ShipTuning->Control.TopSpeed, 100.f, 1e-4f);
+	});
+
 	It("changes nothing for an unknown name, a bad value, a wrong argument count or a derived value", [this]()
 	{
 		UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));

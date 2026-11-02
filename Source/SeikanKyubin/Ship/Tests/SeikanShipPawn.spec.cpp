@@ -209,7 +209,8 @@ void FSeikanShipPawnSpec::Define()
 		}
 		const FVector Before = Muzzle->GetRelativeLocation();
 		for (const TCHAR* Command : { TEXT("seikan.NudgeAttachPoint CargoMuzzle inf 0 0"),
-			TEXT("seikan.NudgeAttachPoint CargoMuzzle 1e999 0 0"), TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1 0"),
+			TEXT("seikan.NudgeAttachPoint CargoMuzzle 1e999 0 0"), TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1x 0 0"),
+			TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1 0"),
 			TEXT("seikan.NudgeAttachPoint Nope 0.1 0 0"), TEXT("seikan.NudgeAttachPoint Count 0.1 0 0") })
 		{
 			IConsoleManager::Get().ProcessUserConsoleInput(Command, *GLog, World);
