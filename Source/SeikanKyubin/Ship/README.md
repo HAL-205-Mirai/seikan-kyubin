@@ -69,7 +69,8 @@ subobject; an empty `Tuning` means the ship's own `ShipTuning`, and to fly other
 `Body.GroundClearance`: set it to the collision radius the ship actually flies (for a plain asset, the class-default
 1 m). Only the ship's built-in tuning derives GroundClearance from its `CollisionRadiusM`.
 
-**Tuning in PIE** (development builds only):
+**Tuning in PIE** (development builds only, while the game runs; typed in the editor with no game running,
+`seikan.Tune` refuses):
 
 1. Open the console (`` ` ``) and type `seikan.Tune`: it lists every value it can set for the first Seikan ship,
    under a header that names the tuning the Body/Control values come from and where the size comes from.
@@ -95,6 +96,12 @@ position and scale compensate, so only the collision grows. Because the body is 
 owned by `CollisionRadiusM`**: a scale on the spawn transform or on a ship placed in a level is replaced by the
 collision scale. Attach anything a feature owns to an attach point or `GetVisualRoot()`, not to `GetBody()`: the
 body's scale is the collision radius, not 1.
+
+To change the collision radius, change `CollisionRadiusM` (try it with `seikan.Tune CollisionRadiusM 1.5`), never the
+collision mesh: `SM_SeikanShipCollision` stays a 1 m sphere and the body's scale does the rest. In PIE, the console
+command `show collision` draws the sphere as a wireframe; at the default 1 m it sits inside the model, so from the
+chase camera it is hidden until the radius grows past the hull. With the 1 m sphere inside the model (about 5.1 m
+long), the nose sinks about 1.5 m into a planet before `OnContact` fires.
 
 ## Attach points
 
