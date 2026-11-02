@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "FlightBodyParams.h"
+#include "FlightCameraRoll.h"
 #include "FlightContact.h"
 #include "FlightControlParams.h"
 #include "FlightControlTuning.h"
+#include "FlightDriftLink.h"
 #include "FlightDriftState.h"
 #include "FlightInput.h"
 #include "FlightInputActions.h"
@@ -78,6 +80,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightResetSignature OnReset;
 	/** When the afterburner lights or goes out. */
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightAfterburnerSignature OnAfterburnerChanged;
+	/** When the drift starts or ends. */
+	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightDriftSignature OnDriftChanged;
+	/** When releasing the handbrake granted a boost, with its charge (0-1). */
+	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightDriftBoostSignature OnDriftBoost;
 
 	/** Puts the ship at Where, at rest: no linear or angular velocity, thrust and afterburner off, view centred, model level; then OnReset. */
 	UFUNCTION(BlueprintCallable, Category = "Flight") void ResetTo(const FTransform& Where);
@@ -90,6 +96,8 @@ public:
 	/** Silences Mask's inputs for Reason until UnblockInput(Reason); blocking the same Reason again replaces its mask. */
 	UFUNCTION(BlueprintCallable, Category = "Flight") void BlockInput(FName Reason, UPARAM(meta = (Bitmask, BitmaskEnum = "/Script/FlightShip.EFlightInputMask")) int32 Mask);
 	UFUNCTION(BlueprintCallable, Category = "Flight") void UnblockInput(FName Reason);
+	/** Asks the physics thread for at least Seconds of lost grip (knockback, a bounce, ice): shares the impact's timer. */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void SuspendGrip(float Seconds);
 	/** The union of every reason's mask. */
 	UFUNCTION(BlueprintPure, Category = "Flight") int32 GetBlockedInput() const;
 
@@ -170,6 +178,14 @@ private:
 	FFlightLandingDetector Landing;
 	/** The drift's step-to-step state, owned by the physics thread; the game thread never reads it directly. */
 	FFlightDriftState DriftState;
+	/** The flight generation the physics thread's DriftState belongs to; only the physics thread and the link touch it. */
+	uint32 DriftStateGeneration = 0;
+	/** The camera's roll: eased from the body's world yaw rate, shown by the camera component's relative roll alone. */
+	FFlightCameraRoll CameraRoll;
+	/** The drift's reported side: plays each snapshot into the frame's drift and boost events and this frame's telemetry. */
+	FFlightDriftReporter DriftReporter;
+	/** The drift state gameplay has been told: set just before each OnDriftChanged, so a reset closes what it saw. */
+	bool bDriftBroadcast = false;
 	FVector PrevVelocity = FVector::ZeroVector;
 	double LastHitTime = -1.0e9;
 	bool bDebugOverride = false;
@@ -197,8 +213,17 @@ private:
 		FFlightBodyParams BodyParams;
 		FFlightControlParams ControlParams;
 		FFlightCommand Command;
+		/** The handbrake held before the input blocks and not after: the release was the block's, not the player's. */
+		bool bHandbrakeCancelled = false;
 		bool bValid = false;
 	};
 	FCriticalSection CommandLock;
 	FPhysicsCommand PhysicsCommand;
+	/** The drift's thread hand-off, under CommandLock next to the command: gameplay's requests in, one snapshot out. */
+	FFlightDriftRequests DriftRequests;
+	/** The drift's thread hand-off, under CommandLock next to the requests: the physics thread's post-step state. */
+	FFlightDriftSnapshot DriftSnapshot;
+
+	/** The drift spec writes Snapshot and reads Requests under CommandLock; Tick drives the dispatch with no physics. */
+	friend class FFlightShipDriftSpec;
 };

@@ -42,3 +42,5 @@ struct FLIGHTSHIP_API FFlightContactEvent
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFlightContactSignature, const FFlightContactEvent&, Contact);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FFlightResetSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFlightAfterburnerSignature, bool, bLit);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFlightDriftSignature, bool, bDrifting);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFlightDriftBoostSignature, float, Charge);
