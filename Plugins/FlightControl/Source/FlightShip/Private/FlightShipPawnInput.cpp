@@ -82,6 +82,10 @@ FFlightRawInput AFlightShipPawn::ApplyInputBlocks(FFlightRawInput Raw) const
 		Raw.Look = FVector2D::ZeroVector;
 		Raw.LookStick = FVector2D::ZeroVector;
 	}
+	if ((Blocked & static_cast<int32>(EFlightInputMask::Handbrake)) != 0)
+	{
+		Raw.bHandbrake = false;
+	}
 	return Raw;
 }
 
@@ -104,8 +108,9 @@ void AFlightShipPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 		return;
 	}
 	for (const UInputAction* Action : { InputActions.Pitch.Get(), InputActions.Turn.Get(), InputActions.Throttle.Get(),
-			 InputActions.ThrustButton.Get(), InputActions.Afterburner.Get(), InputActions.AutoLevel.Get(),
-			 InputActions.FreeLook.Get(), InputActions.Look.Get(), InputActions.LookStick.Get() })
+			 InputActions.ThrustButton.Get(), InputActions.Afterburner.Get(), InputActions.Handbrake.Get(),
+			 InputActions.AutoLevel.Get(), InputActions.FreeLook.Get(), InputActions.Look.Get(),
+			 InputActions.LookStick.Get() })
 	{
 		EnhancedInput->BindActionValue(Action);
 	}
@@ -152,6 +157,7 @@ FFlightRawInput AFlightShipPawn::ReadRawInput() const
 	Raw.Throttle = EnhancedInput->GetBoundActionValue(InputActions.Throttle).Get<float>();
 	Raw.bThrustButton = EnhancedInput->GetBoundActionValue(InputActions.ThrustButton).Get<bool>();
 	Raw.bAfterburner = EnhancedInput->GetBoundActionValue(InputActions.Afterburner).Get<bool>();
+	Raw.bHandbrake = EnhancedInput->GetBoundActionValue(InputActions.Handbrake).Get<bool>();
 	Raw.bAutoLevel = EnhancedInput->GetBoundActionValue(InputActions.AutoLevel).Get<bool>();
 	Raw.bFreeLook = EnhancedInput->GetBoundActionValue(InputActions.FreeLook).Get<bool>();
 	Raw.Look = EnhancedInput->GetBoundActionValue(InputActions.Look).Get<FVector2D>();

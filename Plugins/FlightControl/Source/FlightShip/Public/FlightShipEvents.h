@@ -19,6 +19,8 @@ enum class EFlightInputMask : uint8
 	AutoLevel = 1 << 4,
 	/** The free-look button, the mouse look and the right stick. */
 	FreeLook = 1 << 5,
+	/** The handbrake button. */
+	Handbrake = 1 << 6,
 };
 ENUM_CLASS_FLAGS(EFlightInputMask);
 

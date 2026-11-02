@@ -137,13 +137,18 @@ void FSeikanShipAssetsSpec::Define()
 			}
 		}
 
-		// Without the nine actions and the context the ship ignores every input, and the plugin only logs a warning.
+		// Without the ten actions and the context the ship ignores every input, and the plugin only logs a warning.
 		const FFlightInputActions& Wiring = ShipDefaults->GetInputActions();
 		TestTrue(TEXT("every flight action and the mapping context are assigned"), Wiring.IsComplete());
 		if (TestNotNull(TEXT("the flight mapping context"), Wiring.Context.Get()))
 		{
 			TestEqual(TEXT("the plugin's mapping context"), Wiring.Context->GetPathName(),
 				FString(TEXT("/FlightControl/Input/IMC_Flight.IMC_Flight")));
+		}
+		if (TestNotNull(TEXT("the handbrake action"), Wiring.Handbrake.Get()))
+		{
+			TestEqualSensitive(TEXT("the plugin's handbrake action"), Wiring.Handbrake->GetPathName(),
+				FString(TEXT("/FlightControl/Input/IA_FlightHandbrake.IA_FlightHandbrake")));
 		}
 	});
 
