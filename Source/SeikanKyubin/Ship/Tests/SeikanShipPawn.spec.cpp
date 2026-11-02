@@ -85,9 +85,10 @@ void FSeikanShipPawnSpec::Define()
 		{
 			return;
 		}
-		// The engine cube is 100 cm across; at half scale it spans 25 cm each way, whatever the yaw.
+		// The engine cube is 100 cm across; the ModelRadiusM that scales its bounds by 0.5 also scales the 100 cm
+		// cube by 0.5, so it spans 25 cm each way, whatever the yaw.
 		Ship->ShipModelMesh = Cube;
-		Ship->ShipModelTransform = FTransform(FRotator(0.0, -90.0, 0.0), FVector::ZeroVector, FVector(0.5, 0.5, 0.5));
+		Ship->ShipTuning->ModelRadiusM = static_cast<float>(0.5 * Cube->GetBounds().SphereRadius / 100.0);
 		Ship->FinishSpawning(FTransform::Identity);
 
 		const FBox ModelBox(FVector(-25.0), FVector(25.0));
@@ -232,7 +233,7 @@ void FSeikanShipPawnSpec::Define()
 	});
 #endif
 
-	It("writes the model mesh and transform to ShipModel", [this]()
+	It("writes the model mesh and its computed transform to ShipModel", [this]()
 	{
 		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		if (!TestNotNull(TEXT("cube mesh"), Cube))
@@ -246,10 +247,11 @@ void FSeikanShipPawnSpec::Define()
 		}
 		const FTransform ModelTransform(FRotator(0.0, -90.0, 0.0), FVector::ZeroVector, FVector(0.5, 0.5, 0.5));
 		Ship->ShipModelMesh = Cube;
-		Ship->ShipModelTransform = ModelTransform;
+		Ship->ShipTuning->ModelRadiusM = static_cast<float>(0.5 * Cube->GetBounds().SphereRadius / 100.0);
 		Ship->FinishSpawning(FTransform::Identity);
 
 		TestTrue(TEXT("model mesh"), Ship->GetShipModel()->GetStaticMesh() == Cube);
+		TestTrue(TEXT("the computed transform"), Ship->ComputeModelTransform().Equals(ModelTransform, 1e-4f));
 		TestTrue(TEXT("model transform"), Ship->GetShipModel()->GetRelativeTransform().Equals(ModelTransform, 1e-4f));
 	});
 

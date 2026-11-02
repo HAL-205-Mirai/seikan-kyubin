@@ -81,7 +81,7 @@ void FSeikanShipAssetsSpec::Define()
 			TestEqual(TEXT("the transport model"), ModelMesh->GetPathName(),
 				FString(TEXT("/Game/PolygonSciFiSpace/Meshes/Vehicles/SM_Ship_Transport_01.SM_Ship_Transport_01")));
 
-			const FTransform ModelTransform = ShipDefaults->ShipModelTransform;
+			const FTransform ModelTransform = ShipDefaults->ComputeModelTransform();
 			TestEqual(TEXT("model yaw turns the nose (+Y) to +X"), ModelTransform.Rotator().Yaw, -90.0, 0.5);
 
 			const FVector Scale = ModelTransform.GetScale3D();
@@ -238,7 +238,7 @@ void FSeikanShipAssetsSpec::Define()
 		TestEqual(TEXT("CameraHeight (brought closer for the larger model)"), Tuning->Control.CameraHeight, 1.f, 0.01f);
 		TestEqual(TEXT("GroundClearance (the sphere's centre, 1 m above its bottom)"), Tuning->Body.GroundClearance, 1.f, 0.01f);
 
-		// The mesh is centred on the pivot and turned by ShipModelTransform, so the tuning stays at the plugin's 0.
+		// The mesh is centred on the pivot and turned by ComputeModelTransform(), so the tuning stays at the plugin's 0.
 		TestEqual(TEXT("MeshYawOffsetDeg stays the plugin's"), Tuning->Body.MeshYawOffsetDeg, PluginDefault->Body.MeshYawOffsetDeg, 0.f);
 		TestEqual(TEXT("MeshYawOffsetDeg is 0"), Tuning->Body.MeshYawOffsetDeg, 0.f, 1e-6f);
 

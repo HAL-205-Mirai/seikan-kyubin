@@ -58,6 +58,30 @@ The plugin's hooks, used as they are:
 In Blueprint these are the events and the **Block Input** / **Unblock Input** nodes. The plugin README's "Gameplay
 hooks" section has the details.
 
+## Tuning the ship
+
+The ship's numbers live in C++, in `USeikanShipTuning`'s constructor in `SeikanShipTuning.cpp`: the flight values
+under `Control.*` (speed, view, model tilt, camera) and the ship's size (`ModelRadiusM`, `ModelYawDeg`,
+`CollisionRadiusM`). Each is one line in the form `seikan.Tune` prints. A ship flies its own `ShipTuning` default
+subobject; a ship whose `Tuning` points at another asset (a teammate's override, or `BP_SeikanShip` before its
+migration) flies that asset instead and falls back to the class defaults for the size.
+
+**Tuning in PIE** (development builds only):
+
+1. Open the console (`` ` ``) and type `seikan.Tune`: it lists every value it can set, from the first Seikan ship.
+2. `seikan.Tune TopSpeed 70` changes one on every Seikan ship that flies its own tuning. The name is a full path
+   (`Control.TopSpeed`) or a leaf exactly one value has (`TopSpeed`), ignoring case; a bool takes `true`/`false`/`1`/`0`.
+   `Body.GroundClearance` is derived from `CollisionRadiusM` and refused. A ship flying another asset is skipped with a
+   message naming it.
+3. It prints the constructor line, e.g. `Control.TopSpeed = 70.f;`. Paste it over the line in
+   `SeikanShipTuning.cpp` and build once. Values set in PIE last until play ends.
+
+**Size and collision.** `ModelRadiusM` is the visible model's bounding-sphere radius in metres: the model is scaled
+until its bounds have it, and `ModelYawDeg` turns its nose onto +X. `CollisionRadiusM` scales the physics body so its
+collision mesh's sphere has that radius; the visible model, the attach points and the camera compensate, so only the
+collision grows. Attach anything a feature owns to an attach point or `GetVisualRoot()`, not to `GetBody()`: the body's
+scale is the collision radius, not 1.
+
 ## Attach points
 
 Named places on the ship, one scene component each, read with `GetAttachPoint(ESeikanAttachPoint::...)` (the
@@ -119,8 +143,10 @@ if (Ship && ModuleClass)
 }
 ```
 
-Your own effects can also attach to `GetBody()` or `GetVisualRoot()` at runtime. A position the whole team shares
-belongs in the attach point table, a text file that merges cleanly, rather than in the Blueprint.
+Your own effects can also attach to `GetVisualRoot()` at runtime: its scale is always 1, and it follows the model's
+bank and extra pitch. Do not attach to `GetBody()`: the collision radius scales it, so a child of the body would grow
+with the hull. A position the whole team shares belongs in the attach point table, a text file that merges cleanly,
+rather than in the Blueprint.
 
 ## Adding input: ship modules
 

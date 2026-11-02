@@ -13,6 +13,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "UObject/UnrealType.h"
 #include "World/SolarSystemActor.h"
 
 namespace
@@ -80,6 +82,302 @@ namespace SeikanShipConsole
 		TEXT("seikan.NudgeAttachPoint <Point> <dX> <dY> <dZ>: moves an attach point of every Seikan ship by metres ")
 		TEXT("(X forward, Y right, Z up) until play ends, and prints its table row to paste into SeikanShipAttachPoints.cpp."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&NudgeAttachPoint));
+
+	namespace
+	{
+		/** Where a tunable value lives: on the tuning, or inside one of the two parameter structs. */
+		enum class ETuningScope : uint8
+		{
+			Ship,
+			Body,
+			Control,
+		};
+
+		/** One value seikan.Tune can set: its full path, its leaf name and the property behind it. */
+		struct FTuningField
+		{
+			FString Path;
+			FString Leaf;
+			FProperty* Property = nullptr;
+			ETuningScope Scope = ETuningScope::Ship;
+		};
+
+		bool IsTunableType(const FProperty& Property)
+		{
+			return Property.IsA<FFloatProperty>() || Property.IsA<FDoubleProperty>()
+				|| Property.IsA<FIntProperty>() || Property.IsA<FBoolProperty>();
+		}
+
+		/** The ship's own numbers first, then Body's, then Control's, each in declaration order. */
+		const TArray<FTuningField>& GetTuningFields()
+		{
+			static const TArray<FTuningField> Fields = []()
+			{
+				TArray<FTuningField> Result;
+				const auto AddStruct = [&Result](const UStruct* Struct, const TCHAR* Prefix, const ETuningScope Scope)
+				{
+					for (TFieldIterator<FProperty> It(Struct, EFieldIteratorFlags::ExcludeSuper); It; ++It)
+					{
+						FProperty* Property = *It;
+						if (!IsTunableType(*Property))
+						{
+							continue;
+						}
+						FTuningField& Field = Result.AddDefaulted_GetRef();
+						Field.Path = Prefix
+							? FString::Printf(TEXT("%s.%s"), Prefix, *Property->GetName())
+							: Property->GetName();
+						Field.Leaf = Property->GetName();
+						Field.Property = Property;
+						Field.Scope = Scope;
+					}
+				};
+				AddStruct(USeikanShipTuning::StaticClass(), nullptr, ETuningScope::Ship);
+				AddStruct(FFlightBodyParams::StaticStruct(), TEXT("Body"), ETuningScope::Body);
+				AddStruct(FFlightControlParams::StaticStruct(), TEXT("Control"), ETuningScope::Control);
+				return Result;
+			}();
+			return Fields;
+		}
+
+		/** GroundClearance is the collision radius by definition, not a number of its own. */
+		bool IsDerivedField(const FTuningField& Field)
+		{
+			return Field.Scope == ETuningScope::Body
+				&& Field.Property->GetFName() == GET_MEMBER_NAME_CHECKED(FFlightBodyParams, GroundClearance);
+		}
+
+		const void* GetFieldContainer(const USeikanShipTuning* Numbers, const ETuningScope Scope)
+		{
+			switch (Scope)
+			{
+			case ETuningScope::Body:
+				return &Numbers->Body;
+			case ETuningScope::Control:
+				return &Numbers->Control;
+			default:
+				return Numbers;
+			}
+		}
+
+		void* GetFieldContainer(USeikanShipTuning* Numbers, const ETuningScope Scope)
+		{
+			return const_cast<void*>(GetFieldContainer(const_cast<const USeikanShipTuning*>(Numbers), Scope));
+		}
+
+		/** A parsed value; only the member for the property's type is meaningful. */
+		struct FTuningValue
+		{
+			float Float = 0.f;
+			double Double = 0.0;
+			int32 Int = 0;
+			bool Bool = false;
+		};
+
+		bool ParseTuningValue(const FProperty& Property, const FString& Text, FTuningValue& Out, FString& OutError)
+		{
+			if (Property.IsA<FFloatProperty>())
+			{
+				// Atod reads "inf" and overflows to it; a value that does not paste back is not a tuning value.
+				if (!LexTryParseString(Out.Float, *Text) || !FMath::IsFinite(Out.Float))
+				{
+					OutError = FString::Printf(TEXT("'%s' is not a finite number"), *Text);
+					return false;
+				}
+				return true;
+			}
+			if (Property.IsA<FDoubleProperty>())
+			{
+				if (!LexTryParseString(Out.Double, *Text) || !FMath::IsFinite(Out.Double))
+				{
+					OutError = FString::Printf(TEXT("'%s' is not a finite number"), *Text);
+					return false;
+				}
+				return true;
+			}
+			if (Property.IsA<FIntProperty>())
+			{
+				if (!LexTryParseString(Out.Int, *Text))
+				{
+					OutError = FString::Printf(TEXT("'%s' is not an integer"), *Text);
+					return false;
+				}
+				return true;
+			}
+			if (Property.IsA<FBoolProperty>())
+			{
+				const FString Lower = Text.ToLower();
+				if (Lower == TEXT("true") || Lower == TEXT("1"))
+				{
+					Out.Bool = true;
+					return true;
+				}
+				if (Lower == TEXT("false") || Lower == TEXT("0"))
+				{
+					Out.Bool = false;
+					return true;
+				}
+				OutError = FString::Printf(TEXT("'%s' is not true, false, 1 or 0"), *Text);
+				return false;
+			}
+			OutError = FString::Printf(TEXT("%s is not a number or a bool"), *Property.GetName());
+			return false;
+		}
+
+		void ApplyTuningValue(void* Container, const FProperty& Property, const FTuningValue& Value)
+		{
+			if (const FFloatProperty* FloatProperty = CastField<FFloatProperty>(&Property))
+			{
+				FloatProperty->SetPropertyValue_InContainer(Container, Value.Float);
+			}
+			else if (const FDoubleProperty* DoubleProperty = CastField<FDoubleProperty>(&Property))
+			{
+				DoubleProperty->SetPropertyValue_InContainer(Container, Value.Double);
+			}
+			else if (const FIntProperty* IntProperty = CastField<FIntProperty>(&Property))
+			{
+				IntProperty->SetPropertyValue_InContainer(Container, Value.Int);
+			}
+			else if (const FBoolProperty* BoolProperty = CastField<FBoolProperty>(&Property))
+			{
+				BoolProperty->SetPropertyValue_InContainer(Container, Value.Bool);
+			}
+		}
+
+		/** A full path, or a leaf name exactly one value has; ignoring case. Null with the reason in OutError. */
+		const FTuningField* FindTuningField(const FString& Name, FString& OutError)
+		{
+			const TArray<FTuningField>& Fields = GetTuningFields();
+			if (Name.Contains(TEXT(".")))
+			{
+				for (const FTuningField& Field : Fields)
+				{
+					if (Field.Path.Equals(Name, ESearchCase::IgnoreCase))
+					{
+						return &Field;
+					}
+				}
+				OutError = FString::Printf(TEXT("no tuning value named '%s'"), *Name);
+				return nullptr;
+			}
+
+			TArray<const FTuningField*> Matches;
+			for (const FTuningField& Field : Fields)
+			{
+				if (Field.Leaf.Equals(Name, ESearchCase::IgnoreCase))
+				{
+					Matches.Add(&Field);
+				}
+			}
+			if (Matches.Num() == 1)
+			{
+				return Matches[0];
+			}
+			if (Matches.IsEmpty())
+			{
+				OutError = FString::Printf(TEXT("no tuning value named '%s'"), *Name);
+				return nullptr;
+			}
+			FString Paths;
+			for (const FTuningField* Field : Matches)
+			{
+				Paths += (Paths.IsEmpty() ? TEXT("") : TEXT(", ")) + Field->Path;
+			}
+			OutError = FString::Printf(TEXT("'%s' is ambiguous; use one of %s"), *Name, *Paths);
+			return nullptr;
+		}
+	}
+
+	void Tune(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
+	{
+		ASeikanShipPawn* FirstShip = nullptr;
+		for (TActorIterator<ASeikanShipPawn> It(World); It; ++It)
+		{
+			FirstShip = *It;
+			break;
+		}
+		if (!FirstShip)
+		{
+			Out.Logf(TEXT("seikan.Tune: no Seikan ship in this world"));
+			return;
+		}
+
+		if (Args.Num() == 0)
+		{
+			// Every value of the first ship, in the form to paste into USeikanShipTuning's constructor.
+			const USeikanShipTuning* Numbers = FirstShip->GetShipNumbers();
+			for (const FTuningField& Field : GetTuningFields())
+			{
+				if (!IsDerivedField(Field))
+				{
+					Out.Logf(TEXT("%s"), *SeikanShipTuningConsole::FormatLine(Field.Path, *Field.Property,
+						GetFieldContainer(Numbers, Field.Scope)));
+				}
+			}
+			return;
+		}
+
+		if (Args.Num() != 2)
+		{
+			Out.Logf(TEXT("Usage: seikan.Tune (lists every value), or seikan.Tune <Name> <Value>. A name is a full path ")
+				TEXT("(Control.TopSpeed) or a leaf exactly one value has (TopSpeed), ignoring case; a bool takes ")
+				TEXT("true/false/1/0. Body.GroundClearance follows CollisionRadiusM and cannot be set."));
+			return;
+		}
+
+		FString Error;
+		const FTuningField* Field = FindTuningField(Args[0], Error);
+		if (!Field)
+		{
+			Out.Logf(TEXT("seikan.Tune: %s"), *Error);
+			return;
+		}
+		if (IsDerivedField(*Field))
+		{
+			Out.Logf(TEXT("seikan.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead"));
+			return;
+		}
+
+		// Parse before changing a ship: a value that does not parse must leave every ship as it was.
+		FTuningValue Value;
+		if (!ParseTuningValue(*Field->Property, Args[1], Value, Error))
+		{
+			Out.Logf(TEXT("seikan.Tune: %s"), *Error);
+			return;
+		}
+
+		int32 Changed = 0;
+		for (TActorIterator<ASeikanShipPawn> It(World); It; ++It)
+		{
+			ASeikanShipPawn* Ship = *It;
+			if (!Ship->IsTuningOwnedByShip())
+			{
+				const UFlightControlTuning* Tuning = Ship->GetTuning();
+				Out.Logf(TEXT("seikan.Tune: %s flies %s, not its own tuning; left unchanged"), *Ship->GetName(),
+					Tuning ? *Tuning->GetPathName() : TEXT("the plugin defaults"));
+				continue;
+			}
+			USeikanShipTuning* Numbers = Ship->ShipTuning;
+			ApplyTuningValue(GetFieldContainer(Numbers, Field->Scope), *Field->Property, Value);
+			Ship->ApplyShipTuning();
+			if (Changed == 0)
+			{
+				Out.Logf(TEXT("%s"), *SeikanShipTuningConsole::FormatLine(Field->Path, *Field->Property,
+					GetFieldContainer(Numbers, Field->Scope)));
+			}
+			++Changed;
+		}
+		if (Changed == 0)
+		{
+			Out.Logf(TEXT("seikan.Tune: no ship with its own tuning in this world; nothing changed"));
+		}
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice TuneCommand(
+		TEXT("seikan.Tune"),
+		TEXT("seikan.Tune [<Name> <Value>]: lists the game ship's numbers, or sets one on every Seikan ship that flies ")
+		TEXT("its own tuning until play ends, and prints the line to paste into SeikanShipTuning.cpp."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&Tune));
 }
 #endif
 
@@ -90,6 +388,11 @@ ASeikanShipPawn::ASeikanShipPawn()
 	// Visual only, like the plugin's VisualMesh: the body carries the collision and the mass.
 	ShipModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShipModel->SetGenerateOverlapEvents(false);
+
+	// The game's numbers live in the ship's own default subobject, so the plugin's Tuning has the prototype's values
+	// without an asset. A Blueprint that points Tuning at another asset overrides them.
+	ShipTuning = CreateDefaultSubobject<USeikanShipTuning>(TEXT("ShipTuning"));
+	Tuning = ShipTuning;
 
 	// One scene component per attach point, named after it, on its row's parent; GetAttachPoint finds it by that
 	// name. Construction places them.
@@ -110,10 +413,94 @@ void ASeikanShipPawn::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
-	// Construction writes the authored model onto ShipModel and places the attach points on it, so a Blueprint only
-	// sets the mesh and its transform.
+	// The model, the collision scale and the attach points all come from the numbers, so a Blueprint only sets the
+	// model mesh; its Tuning keeps the ship's own ShipTuning unless it points at another asset.
+	ApplyShipTuning();
+}
+
+const USeikanShipTuning* ASeikanShipPawn::GetShipNumbers() const
+{
+	// A plain UFlightControlTuning (another team's tuning asset) has none of the size numbers; the game's defaults
+	// are what the ship falls back to until the asset is migrated to a USeikanShipTuning.
+	if (const USeikanShipTuning* Numbers = Cast<USeikanShipTuning>(Tuning))
+	{
+		return Numbers;
+	}
+	return GetDefault<USeikanShipTuning>();
+}
+
+bool ASeikanShipPawn::IsTuningOwnedByShip() const
+{
+	return Tuning.Get() == ShipTuning.Get();
+}
+
+FTransform ASeikanShipPawn::ComputeModelTransform() const
+{
+	const USeikanShipTuning* Numbers = GetShipNumbers();
+	if (!ShipModelMesh || !Numbers)
+	{
+		return FTransform::Identity;
+	}
+
+	const FBoxSphereBounds Bounds = ShipModelMesh->GetBounds();
+	const double Scale = Bounds.SphereRadius > 0.0 && Numbers->ModelRadiusM > 0.f
+		? static_cast<double>(Numbers->ModelRadiusM) * 100.0 / Bounds.SphereRadius // m to the bounds' cm
+		: 1.0;
+	const FRotator Rotation(0.f, Numbers->ModelYawDeg, 0.f);
+	// Turn and scale the bounds' centre onto the pivot, as the setup script did, so the anchors measure the model
+	// where it actually is.
+	const FVector Translation = -Rotation.RotateVector(Bounds.Origin * Scale);
+	return FTransform(Rotation, Translation, FVector(Scale));
+}
+
+float ASeikanShipPawn::ComputeBodyScale() const
+{
+	const USeikanShipTuning* Numbers = GetShipNumbers();
+	const UStaticMesh* Mesh = Body ? Body->GetStaticMesh() : nullptr;
+	if (!Numbers || !Mesh)
+	{
+		return 1.f;
+	}
+
+	double Radius = 0.0;
+	if (const UBodySetup* BodySetup = Mesh->GetBodySetup())
+	{
+		if (BodySetup->AggGeom.SphereElems.Num() > 0)
+		{
+			Radius = BodySetup->AggGeom.SphereElems[0].Radius;
+		}
+	}
+	if (Radius <= 0.0)
+	{
+		// No simple sphere to measure: the whole mesh's bounds are the collision's size.
+		Radius = Mesh->GetBounds().SphereRadius;
+	}
+	if (Radius <= 0.0 || Numbers->CollisionRadiusM <= 0.f)
+	{
+		return 1.f;
+	}
+	return static_cast<float>(static_cast<double>(Numbers->CollisionRadiusM) * 100.0 / Radius);
+}
+
+void ASeikanShipPawn::ApplyShipTuning()
+{
 	ShipModel->SetStaticMesh(ShipModelMesh);
-	ShipModel->SetRelativeTransform(ShipModelTransform);
+
+	const float Scale = ComputeBodyScale();
+	// The body is the physics root: scaling it scales the collision sphere. The visual root and the body-parented
+	// attach points divide the scale back out, so only the collision grows. The plugin's spring arm computes the
+	// camera in world centimetres (USpringArmComponent::UpdateDesiredArmLocation), so the arm length and socket
+	// offset do not scale with the body and need no compensation.
+	Body->SetRelativeScale3D(FVector(Scale));
+	VisualRoot->SetRelativeScale3D(FVector(1.0 / Scale));
+	ShipModel->SetRelativeTransform(ComputeModelTransform());
+
+	if (IsTuningOwnedByShip())
+	{
+		// Derived, never authored: the collision sphere's centre is its radius above the hull's bottom.
+		ShipTuning->Body.GroundClearance = ShipTuning->CollisionRadiusM;
+	}
+
 	ApplyAttachPoints();
 }
 
@@ -149,7 +536,7 @@ FTransform ASeikanShipPawn::GetAttachPointTransform(const ESeikanAttachPoint Poi
 
 FBox ASeikanShipPawn::GetModelBox() const
 {
-	return ShipModelMesh ? ShipModelMesh->GetBounds().GetBox().TransformBy(ShipModelTransform) : FBox(ForceInit);
+	return ShipModelMesh ? ShipModelMesh->GetBounds().GetBox().TransformBy(ComputeModelTransform()) : FBox(ForceInit);
 }
 
 FVector ASeikanShipPawn::ComputeAttachPointLocation(const ESeikanAttachPoint Point) const
@@ -197,13 +584,21 @@ FString ASeikanShipPawn::DescribeAttachPointRow(const ESeikanAttachPoint Point) 
 
 void ASeikanShipPawn::ApplyAttachPoints()
 {
+	const float Scale = ComputeBodyScale();
 	for (int32 Index = 0; Index < static_cast<int32>(ESeikanAttachPoint::Count); ++Index)
 	{
 		const ESeikanAttachPoint Point = static_cast<ESeikanAttachPoint>(Index);
-		if (USceneComponent* Component = GetAttachPoint(Point))
+		USceneComponent* Component = GetAttachPoint(Point);
+		if (!Component)
 		{
-			Component->SetRelativeLocation(ComputeAttachPointLocation(Point));
+			continue;
 		}
+		// ComputeAttachPointLocation measures the ship in its own cm. A point on the scaled body divides that scale
+		// out again (so the point keeps its position and its scale of 1); one on the visual root sits there already.
+		const bool bOnBody = Component->GetAttachParent() == GetBody();
+		const FVector Location = ComputeAttachPointLocation(Point);
+		Component->SetRelativeLocation(bOnBody ? Location / Scale : Location);
+		Component->SetRelativeScale3D(bOnBody ? FVector(1.0 / Scale) : FVector::OneVector);
 	}
 }
 

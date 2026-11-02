@@ -4,6 +4,7 @@
 #include "FlightShipPawn.h"
 #include "SeikanShipAttachPoints.h"
 #include "SeikanShipModuleComponent.h"
+#include "SeikanShipTuning.h"
 #include "SeikanShipPawn.generated.h"
 
 class ASolarSystemActor;
@@ -31,6 +32,44 @@ public:
 	/** Player 0's ship; nullptr without a world, a player controller, or a Seikan ship as the pawn. */
 	UFUNCTION(BlueprintPure, Category = "Ship", meta = (WorldContext = "WorldContextObject"))
 	static ASeikanShipPawn* GetPlayerShip(const UObject* WorldContextObject);
+
+	/**
+	 * The ship's own numbers (SeikanShipTuning.cpp). The constructor makes it the Tuning the ship flies, so a
+	 * Blueprint that leaves Tuning alone uses these; one that points Tuning at another asset overrides them.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USeikanShipTuning> ShipTuning;
+
+	/**
+	 * The numbers this ship flies with: its own ShipTuning, else Tuning when that is a USeikanShipTuning, else
+	 * USeikanShipTuning's class defaults. Never null.
+	 */
+	const USeikanShipTuning* GetShipNumbers() const;
+
+	/** True while the ship flies its own ShipTuning; false when Tuning points at another asset. */
+	bool IsTuningOwnedByShip() const;
+
+	/** The active tuning, the ship's own or the asset Tuning points at; null when Tuning is unset. */
+	const UFlightControlTuning* GetTuning() const { return Tuning; }
+
+	/**
+	 * ShipModel's transform relative to the visual root: the model mesh's bounds scaled to ModelRadiusM, turned by
+	 * ModelYawDeg and centred on the pivot. Identity without a model mesh.
+	 */
+	FTransform ComputeModelTransform() const;
+
+	/**
+	 * The body's uniform scale that makes its collision sphere CollisionRadiusM: the first simple-collision
+	 * sphere's radius, else the mesh's bounds sphere, else 1 (and 1 without a positive radius or radius to set).
+	 */
+	float ComputeBodyScale() const;
+
+	/**
+	 * Writes the numbers onto the components: the model's transform, the body's collision scale with the visual
+	 * root and the body-parented attach points compensating for it, GroundClearance when the ship owns the tuning,
+	 * and the attach points. OnConstruction and seikan.Tune call it.
+	 */
+	void ApplyShipTuning();
 
 	/**
 	 * The attach point's component, found by its name among the ship's default subobjects; null for Count or a point
@@ -75,7 +114,7 @@ public:
 
 	/**
 	 * The visible model's bounding box in the ship's frame (cm), at rest: ShipModelMesh's bounds through
-	 * ShipModelTransform. Invalid when there is no model mesh.
+	 * ComputeModelTransform(). Invalid when there is no model mesh.
 	 */
 	FBox GetModelBox() const;
 
@@ -120,10 +159,6 @@ public:
 	/** The mesh ShipModel shows; left empty, the model shows nothing. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<UStaticMesh> ShipModelMesh;
-
-	/** ShipModel's transform relative to the visual root. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
-	FTransform ShipModelTransform;
 
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
