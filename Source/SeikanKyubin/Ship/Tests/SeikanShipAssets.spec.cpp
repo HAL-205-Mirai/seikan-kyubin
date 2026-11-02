@@ -5,11 +5,14 @@
 #include "Flight/Game/FCSGameMode.h"
 #include "FlightControlTuning.h"
 #include "GameFramework/GameModeBase.h"
+#include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
+#include "Misc/PackageName.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Engine/World.h"
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
+#include "Ship/SeikanShipTuning.h"
 #include "UObject/UnrealType.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -124,13 +127,6 @@ void FSeikanShipAssetsSpec::Define()
 			}
 		}
 
-		const UFlightControlTuning* Tuning = DefaultObjectProperty<UFlightControlTuning>(ShipClass, TEXT("Tuning"));
-		if (TestNotNull(TEXT("tuning (Tuning)"), Tuning))
-		{
-			TestEqual(TEXT("the ship's tuning asset"), Tuning->GetPathName(),
-				FString(TEXT("/Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning")));
-		}
-
 		// Without the nine actions and the context the ship ignores every input, and the plugin only logs a warning.
 		const FFlightInputActions& Wiring = ShipDefaults->GetInputActions();
 		TestTrue(TEXT("every flight action and the mapping context are assigned"), Wiring.IsComplete());
@@ -217,64 +213,62 @@ void FSeikanShipAssetsSpec::Define()
 		}
 	});
 
-	It("copies the plugin's default tuning and changes only the prototype's speed, view and size", [this]()
+	It("makes BP_SeikanShip fly on its own built-in tuning", [this]()
 	{
-		const UFlightControlTuning* Tuning = LoadObject<UFlightControlTuning>(nullptr,
-			TEXT("/Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning"));
-		const UFlightControlTuning* PluginDefault = LoadObject<UFlightControlTuning>(nullptr,
-			TEXT("/FlightControl/Tuning/DA_FlightControlTuning_Default.DA_FlightControlTuning_Default"));
-		if (!TestNotNull(TEXT("DA_SeikanShipTuning (run the setup script)"), Tuning)
-			|| !TestNotNull(TEXT("the plugin's default tuning (run git lfs pull if missing)"), PluginDefault))
+		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
+		if (!TestNotNull(TEXT("BP_SeikanShip (run the setup script)"), ShipClass))
+		{
+			return;
+		}
+		const ASeikanShipPawn* ShipDefaults = GetDefault<ASeikanShipPawn>(ShipClass);
+		const USeikanShipTuning* ClassDefaults = GetDefault<USeikanShipTuning>();
+		if (!TestNotNull(TEXT("BP_SeikanShip defaults"), ShipDefaults)
+			|| !TestNotNull(TEXT("USeikanShipTuning defaults"), ClassDefaults))
 		{
 			return;
 		}
 
-		TestEqual(TEXT("TopSpeed"), Tuning->Control.TopSpeed, 60.f, 0.01f);
-		TestEqual(TEXT("AfterburnerMultiplier"), Tuning->Control.AfterburnerMultiplier, 100.f / 60.f, 0.01f);
-		TestEqual(TEXT("BaseFOV"), Tuning->Control.BaseFOV, 121.28f, 0.01f);
-		TestEqual(TEXT("AfterburnerFOVBonus"), Tuning->Control.AfterburnerFOVBonus, 11.27f, 0.01f);
-		TestEqual(TEXT("MaxVisualRoll"), Tuning->Control.MaxVisualRoll, 60.f, 0.01f);
-		TestEqual(TEXT("ArmLength (brought closer for the larger model)"), Tuning->Control.ArmLength, 5.5f, 0.01f);
-		TestEqual(TEXT("CameraHeight (brought closer for the larger model)"), Tuning->Control.CameraHeight, 1.f, 0.01f);
-		TestEqual(TEXT("GroundClearance (the sphere's centre, 1 m above its bottom)"), Tuning->Body.GroundClearance, 1.f, 0.01f);
-
-		// The mesh is centred on the pivot and turned by ComputeModelTransform(), so the tuning stays at the plugin's 0.
-		TestEqual(TEXT("MeshYawOffsetDeg stays the plugin's"), Tuning->Body.MeshYawOffsetDeg, PluginDefault->Body.MeshYawOffsetDeg, 0.f);
-		TestEqual(TEXT("MeshYawOffsetDeg is 0"), Tuning->Body.MeshYawOffsetDeg, 0.f, 1e-6f);
-
-		// Every field the brief does not change is the plugin asset's, compared by reflection because the asset is
-		// binary: a value changed in the editor leaves no diff.
-		const TSet<FName> BodyOverrides = {
-			GET_MEMBER_NAME_CHECKED(FFlightBodyParams, GroundClearance),
-		};
-		for (TFieldIterator<FProperty> Property(FFlightBodyParams::StaticStruct()); Property; ++Property)
+		// The loaded Blueprint CDO owns its tuning: its Tuning is its own ShipTuning default subobject, not the
+		// C++ CDO's and not a deleted asset. IsTuningOwnedByShip also catches a compile-on-load that left it null.
+		TestTrue(TEXT("the CDO owns its tuning"), ShipDefaults->IsTuningOwnedByShip());
+		TestTrue(TEXT("the CDO's numbers are its ShipTuning"),
+			ShipDefaults->GetShipNumbers() == ShipDefaults->ShipTuning.Get());
+		if (TestNotNull(TEXT("the CDO's ShipTuning"), ShipDefaults->ShipTuning.Get()))
 		{
-			if (BodyOverrides.Contains(Property->GetFName()))
+			TestTrue(TEXT("ShipTuning's outer is the BP CDO"), ShipDefaults->ShipTuning->GetOuter() == ShipDefaults);
+			// Every value is the C++ class default: the game's numbers live in USeikanShipTuning's constructor.
+			for (TFieldIterator<FProperty> Property(USeikanShipTuning::StaticClass()); Property; ++Property)
 			{
-				continue;
+				TestTrue(*FString::Printf(TEXT("%s is the class default"), *Property->GetName()),
+					Property->Identical_InContainer(ShipDefaults->ShipTuning.Get(), ClassDefaults));
 			}
-			TestTrue(*FString::Printf(TEXT("Body.%s is the plugin default"), *Property->GetName()),
-				Property->Identical_InContainer(&Tuning->Body, &PluginDefault->Body));
 		}
 
-		const TSet<FName> ControlOverrides = {
-			GET_MEMBER_NAME_CHECKED(FFlightControlParams, TopSpeed),
-			GET_MEMBER_NAME_CHECKED(FFlightControlParams, AfterburnerMultiplier),
-			GET_MEMBER_NAME_CHECKED(FFlightControlParams, BaseFOV),
-			GET_MEMBER_NAME_CHECKED(FFlightControlParams, AfterburnerFOVBonus),
-			GET_MEMBER_NAME_CHECKED(FFlightControlParams, MaxVisualRoll),
-			GET_MEMBER_NAME_CHECKED(FFlightControlParams, ArmLength),
-			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraHeight),
-		};
-		for (TFieldIterator<FProperty> Property(FFlightControlParams::StaticStruct()); Property; ++Property)
+		// A real instance gets its own ShipTuning, and seikan.Tune changes it, not the Blueprint's template.
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		if (!TestNotNull(TEXT("test world"), World))
 		{
-			if (ControlOverrides.Contains(Property->GetFName()))
-			{
-				continue;
-			}
-			TestTrue(*FString::Printf(TEXT("Control.%s is the plugin default"), *Property->GetName()),
-				Property->Identical_InContainer(&Tuning->Control, &PluginDefault->Control));
+			return;
 		}
+		ASeikanShipPawn* Ship = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
+		if (TestNotNull(TEXT("a BP_SeikanShip instance"), Ship))
+		{
+			TestTrue(TEXT("the instance's ShipTuning is its own"),
+				Ship->ShipTuning && Ship->ShipTuning->GetOuter() == Ship);
+			TestTrue(TEXT("the instance's numbers are its ShipTuning"),
+				Ship->GetShipNumbers() == Ship->ShipTuning.Get());
+			TestTrue(TEXT("the instance owns its tuning"), Ship->IsTuningOwnedByShip());
+
+			TestTrue(TEXT("seikan.Tune runs"), IConsoleManager::Get().ProcessUserConsoleInput(
+				TEXT("seikan.Tune TopSpeed 70"), *GLog, World));
+			TestEqual(TEXT("the instance changed"), Ship->ShipTuning->Control.TopSpeed, 70.f, 1e-4f);
+			TestEqual(TEXT("the BP CDO's ShipTuning did not"), ShipDefaults->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+		}
+		World->DestroyWorld(false);
+
+		// The old tuning asset is retired: the ship's numbers live in C++ now.
+		TestFalse(TEXT("DA_SeikanShipTuning is deleted"),
+			FPackageName::DoesPackageExist(TEXT("/Game/Ship/DA_SeikanShipTuning")));
 	});
 
 	It("spawns BP_SeikanShip from the game mode, by Blueprint and by the C++ default", [this]()
