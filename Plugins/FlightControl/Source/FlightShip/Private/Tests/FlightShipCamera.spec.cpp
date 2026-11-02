@@ -119,12 +119,14 @@ void FFlightShipCameraSpec::Define()
 		Ship->SetFOVOverride(TEXT("Aim"), 75.f);
 		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
 		Ship->ClearFOVOverride(TEXT("Aim"));
-		// The unknown clear after it is the positive control: the capture works, and the active clear added nothing.
+		// The unknown clear after it is the positive control: the capture works, and the active clear wrote no
+		// ClearFOVOverride line at all — not merely none naming its reason. A success log in another wording fails.
 		Ship->ClearFOVOverride(TEXT("Nope"));
-		TestEqual(TEXT("no line for the active reason"),
-			Capture.LinesContaining(ELogVerbosity::Log, TEXT("reason 'Aim'")).Num(), 0);
-		TestEqual(TEXT("one line for the unknown reason"),
-			Capture.LinesContaining(ELogVerbosity::Log, TEXT("reason 'Nope'")).Num(), 1);
+		const TArray<FlightShipTest::FLogCapture::FLine> Clears =
+			Capture.LinesContaining(ELogVerbosity::Log, TEXT("ClearFOVOverride:"));
+		TestEqual(TEXT("only the unknown reason wrote a ClearFOVOverride line"), Clears.Num(), 1);
+		TestTrue(TEXT("the one line is the unknown reason's"),
+			Clears.Num() == 1 && Clears[0].Text.Contains(TEXT("reason 'Nope'")));
 		float OverrideFOV = 0.f;
 		TestFalse(TEXT("no override left"), Ship->GetFOVOverride(OverrideFOV));
 	});

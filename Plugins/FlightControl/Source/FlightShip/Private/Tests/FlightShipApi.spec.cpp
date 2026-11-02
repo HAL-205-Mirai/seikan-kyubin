@@ -256,12 +256,14 @@ void FFlightShipApiSpec::Define()
 		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::Throttle));
 		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
 		Ship->UnblockInput(TEXT("Dialogue"));
-		// The unknown unblock after it is the positive control: the capture works, and the active unblock added nothing.
+		// The unknown unblock after it is the positive control: the capture works, and the active unblock wrote no
+		// UnblockInput line at all — not merely none naming its reason. A success log in another wording would fail.
 		Ship->UnblockInput(TEXT("Nope"));
-		TestEqual(TEXT("no line for the active reason"),
-			Capture.LinesContaining(ELogVerbosity::Log, TEXT("reason 'Dialogue'")).Num(), 0);
-		TestEqual(TEXT("one line for the unknown reason"),
-			Capture.LinesContaining(ELogVerbosity::Log, TEXT("reason 'Nope'")).Num(), 1);
+		const TArray<FlightShipTest::FLogCapture::FLine> Unblocks =
+			Capture.LinesContaining(ELogVerbosity::Log, TEXT("UnblockInput:"));
+		TestEqual(TEXT("only the unknown reason wrote an UnblockInput line"), Unblocks.Num(), 1);
+		TestTrue(TEXT("the one line is the unknown reason's"),
+			Unblocks.Num() == 1 && Unblocks[0].Text.Contains(TEXT("reason 'Nope'")));
 		TestEqual(TEXT("block lifted"), Ship->GetBlockedInput(), 0);
 	});
 

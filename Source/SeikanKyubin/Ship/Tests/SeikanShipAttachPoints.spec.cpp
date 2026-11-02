@@ -53,7 +53,35 @@ void FSeikanShipAttachPointsSpec::Define()
 			TestTrue(TEXT("made as its mirror"), bMirrored);
 		}
 
-		TestNull(TEXT("no row for Count"), SeikanAttachPoints::FindSpec(ESeikanAttachPoint::Count));
+		bool bMissMirrored = true;
+		TestNull(TEXT("no row for Count"), SeikanAttachPoints::FindSpec(ESeikanAttachPoint::Count, &bMissMirrored));
+		TestFalse(TEXT("the out flag is false on a miss"), bMissMirrored);
+	});
+
+	It("pins the game's attach point rows", [this]()
+	{
+		// The one place the table's own values are pinned: a deliberate table change updates this test with it.
+		const FSeikanAttachPointSpec* Muzzle = SeikanAttachPoints::FindSpec(ESeikanAttachPoint::CargoMuzzle);
+		if (TestNotNull(TEXT("the cargo muzzle's row"), Muzzle))
+		{
+			TestEqual(TEXT("muzzle point"), Muzzle->Point, ESeikanAttachPoint::CargoMuzzle);
+			TestEqual(TEXT("muzzle parent"), Muzzle->Parent, ESeikanAttachParent::Body);
+			TestEqual(TEXT("muzzle anchor"), Muzzle->Anchor, ESeikanAttachAnchor::Nose);
+			TestTrue(*FString::Printf(TEXT("muzzle offset: %s"), *Muzzle->OffsetM.ToString()),
+				Muzzle->OffsetM.Equals(FVector(0.4, 0.0, 0.0), 1e-6));
+			TestEqual(TEXT("muzzle is its own row"), Muzzle->Mirror, ESeikanAttachPoint::Count);
+		}
+
+		const FSeikanAttachPointSpec* WingTips = SeikanAttachPoints::FindSpec(ESeikanAttachPoint::WingTipRight);
+		if (TestNotNull(TEXT("the wing tips' row"), WingTips))
+		{
+			TestEqual(TEXT("wing tip point"), WingTips->Point, ESeikanAttachPoint::WingTipRight);
+			TestEqual(TEXT("wing tip parent"), WingTips->Parent, ESeikanAttachParent::Visual);
+			TestEqual(TEXT("wing tip anchor"), WingTips->Anchor, ESeikanAttachAnchor::Right);
+			TestTrue(*FString::Printf(TEXT("wing tip offset: %s"), *WingTips->OffsetM.ToString()),
+				WingTips->OffsetM.Equals(FVector::ZeroVector, 1e-6));
+			TestEqual(TEXT("wing tip mirror"), WingTips->Mirror, ESeikanAttachPoint::WingTipLeft);
+		}
 	});
 
 	It("names each point after its enum value and finds it by name, ignoring case", [this]()
@@ -68,6 +96,7 @@ void FSeikanShipAttachPointsSpec::Define()
 		TestEqual(TEXT("the cargo muzzle"), Point, ESeikanAttachPoint::CargoMuzzle);
 		TestFalse(TEXT("no point named Nope"), SeikanAttachPoints::FindPointByName(TEXT("Nope"), Point));
 		TestFalse(TEXT("Count is not a point"), SeikanAttachPoints::FindPointByName(TEXT("Count"), Point));
+		TestTrue(TEXT("Count has no name"), SeikanAttachPoints::GetPointName(ESeikanAttachPoint::Count).IsNone());
 	});
 
 	It("puts each anchor on the ship's axes at the model box's faces", [this]()

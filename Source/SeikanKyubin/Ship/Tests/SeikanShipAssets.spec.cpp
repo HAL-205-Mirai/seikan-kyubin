@@ -3,7 +3,6 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Flight/Game/FCSGameMode.h"
-#include "FlightControlTuning.h"
 #include "GameFramework/GameModeBase.h"
 #include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
@@ -51,24 +50,33 @@ void FSeikanShipAssetsSpec::Define()
 			return;
 		}
 		const ASeikanShipPawn* ShipDefaults = GetDefault<ASeikanShipPawn>(ShipClass);
-		if (!TestNotNull(TEXT("BP_SeikanShip defaults"), ShipDefaults))
+		const USeikanShipTuning* ClassDefaults = GetDefault<USeikanShipTuning>();
+		if (!TestNotNull(TEXT("BP_SeikanShip defaults"), ShipDefaults)
+			|| !TestNotNull(TEXT("USeikanShipTuning class defaults"), ClassDefaults))
 		{
 			return;
 		}
 
 		UStaticMesh* BodyMesh = DefaultObjectProperty<UStaticMesh>(ShipClass, TEXT("BodyMesh"));
+		float CollisionSphereRadius = 0.f;
 		if (TestNotNull(TEXT("body mesh (BodyMesh)"), BodyMesh))
 		{
 			TestEqual(TEXT("the collision sphere is the body"), BodyMesh->GetPathName(),
 				FString(TEXT("/Game/Ship/SM_SeikanShipCollision.SM_SeikanShipCollision")));
+			const UBodySetup* BodySetup = BodyMesh->GetBodySetup();
+			if (BodySetup && BodySetup->AggGeom.SphereElems.Num() == 1)
+			{
+				CollisionSphereRadius = BodySetup->AggGeom.SphereElems[0].Radius;
+			}
 		}
 
-		// The 1 m collision is the mesh's radius times the Body component's scale, so the Body must stay unscaled.
-		const UStaticMeshComponent* const BodyComponent = ShipDefaults->GetBody();
-		if (TestNotNull(TEXT("the ship's body"), BodyComponent))
+		// Decision 11: the body is scaled until its collision sphere has CollisionRadiusM. On the CDO the Body
+		// component has not been constructed with a mesh yet, so ComputeBodyScale measures the authored BodyMesh.
+		if (TestNotNull(TEXT("the ship's body"), ShipDefaults->GetBody())
+			&& TestTrue(TEXT("the collision mesh's sphere radius"), CollisionSphereRadius > 0.f))
 		{
-			TestTrue(*FString::Printf(TEXT("the body is unscaled: %s"), *BodyComponent->GetRelativeScale3D().ToString()),
-				BodyComponent->GetRelativeScale3D().Equals(FVector::OneVector, 1e-4));
+			TestEqual(TEXT("the collision radius implies the body's scale"), ShipDefaults->ComputeBodyScale(),
+				ClassDefaults->CollisionRadiusM * 100.f / CollisionSphereRadius, 1e-4f);
 		}
 
 		// The model is its own mesh: VisualMesh stays empty and ShipModel shows the transport.
@@ -85,15 +93,17 @@ void FSeikanShipAssetsSpec::Define()
 				FString(TEXT("/Game/PolygonSciFiSpace/Meshes/Vehicles/SM_Ship_Transport_01.SM_Ship_Transport_01")));
 
 			const FTransform ModelTransform = ShipDefaults->ComputeModelTransform();
-			TestEqual(TEXT("model yaw turns the nose (+Y) to +X"), ModelTransform.Rotator().Yaw, -90.0, 0.5);
+			TestEqual(TEXT("model yaw turns the nose (+Y) to +X"), ModelTransform.Rotator().Yaw,
+				static_cast<double>(ClassDefaults->ModelYawDeg), 0.5);
 
 			const FVector Scale = ModelTransform.GetScale3D();
 			TestTrue(*FString::Printf(TEXT("uniform scale %s"), *Scale.ToString()),
 				Scale.X > 0.0 && FMath::IsNearlyEqual(Scale.X, Scale.Y, 1e-4) && FMath::IsNearlyEqual(Scale.X, Scale.Z, 1e-4));
 
 			const FBoxSphereBounds ModelBounds = ModelMesh->GetBounds();
-			// The model is enlarged to read like the old game's ship; the collision sphere it flies on stays 1 m.
-			TestEqual(TEXT("the model's bounding sphere is 2.6 m"), ModelBounds.SphereRadius * Scale.X, 260.0, 5.0);
+			// The model is sized by ModelRadiusM; the tuning spec pins the design value, this one follows the class default.
+			TestEqual(TEXT("the model's bounding sphere is ModelRadiusM"), ModelBounds.SphereRadius * Scale.X,
+				static_cast<double>(ClassDefaults->ModelRadiusM) * 100.0, 5.0);
 
 			// The anchors follow the model, measured here from the mesh itself: the -90 yaw turns the mesh's Y half axis
 			// into the nose and its X half width into the sides, and the setup centres the model on the ship.
@@ -153,13 +163,25 @@ void FSeikanShipAssetsSpec::Define()
 		const ASeikanShipPawn* Spawned = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
 		TestNotNull(TEXT("ship spawned from BP_SeikanShip"), Spawned);
 
-		for (const ASeikanShipPawn* Ship : { ShipDefaults, Spawned })
+		// A second instance with a larger collision radius proves the placement check below does not assume scale 1.
+		ASeikanShipPawn* Scaled = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
+		if (TestNotNull(TEXT("a scaled BP_SeikanShip"), Scaled))
+		{
+			Scaled->ShipTuning->CollisionRadiusM = 2.f * GetDefault<USeikanShipTuning>()->CollisionRadiusM;
+			Scaled->ApplyShipTuning();
+			TestTrue(*FString::Printf(TEXT("the variant's body is scaled: %s"), *Scaled->GetBody()->GetComponentScale().ToString()),
+				Scaled->GetBody()->GetComponentScale().Equals(FVector(Scaled->ComputeBodyScale()), 1e-4));
+			TestTrue(TEXT("the variant is not at scale 1"), Scaled->ComputeBodyScale() > 1.5f);
+		}
+
+		for (const ASeikanShipPawn* Ship : { ShipDefaults, Spawned, static_cast<const ASeikanShipPawn*>(Scaled) })
 		{
 			if (!Ship)
 			{
 				continue;
 			}
-			const TCHAR* Which = Ship == ShipDefaults ? TEXT("defaults") : TEXT("spawned");
+			const TCHAR* Which = Ship == ShipDefaults ? TEXT("defaults")
+				: Ship == Spawned ? TEXT("spawned") : TEXT("scaled");
 			for (int32 Index = 0; Index < static_cast<int32>(ESeikanAttachPoint::Count); ++Index)
 			{
 				const ESeikanAttachPoint Point = static_cast<ESeikanAttachPoint>(Index);
@@ -173,10 +195,14 @@ void FSeikanShipAssetsSpec::Define()
 				TestEqualSensitive(*FString::Printf(TEXT("%s: %s's component name"), Which, *Name), Component->GetName(), Name);
 				const USceneComponent* Parent = Row->Parent == ESeikanAttachParent::Body ? Ship->GetBody() : Ship->GetVisualRoot();
 				TestTrue(*FString::Printf(TEXT("%s: %s on its row's parent"), Which, *Name), Component->GetAttachParent() == Parent);
-				if (Ship == Spawned)
+				if (Ship != ShipDefaults)
 				{
-					TestTrue(*FString::Printf(TEXT("spawned: %s placed"), *Name),
-						Component->GetRelativeLocation().Equals(Ship->ComputeAttachPointLocation(Point), 0.01));
+					// The placed location is in the ship's unscaled frame. A body-parented component's relative
+					// location is divided by the body's collision scale, so measure its world position instead.
+					const FVector Unscaled = FTransform(Ship->GetActorQuat(), Ship->GetActorLocation())
+						.InverseTransformPosition(Component->GetComponentLocation());
+					TestTrue(*FString::Printf(TEXT("%s: %s placed"), Which, *Name),
+						Unscaled.Equals(Ship->ComputeAttachPointLocation(Point), 0.01));
 				}
 			}
 		}
@@ -193,10 +219,17 @@ void FSeikanShipAssetsSpec::Define()
 		}
 
 		// The radius is measured around the box centre, so the centre must be the pivot too or GroundClearance lies.
+		// The mesh is built at the tuning's collision radius; the class default is the design pin.
+		const USeikanShipTuning* ClassDefaults = GetDefault<USeikanShipTuning>();
+		if (!TestNotNull(TEXT("USeikanShipTuning class defaults"), ClassDefaults))
+		{
+			return;
+		}
+		const float ExpectedRadiusCm = ClassDefaults->CollisionRadiusM * 100.f;
 		const FBoxSphereBounds Bounds = Collision->GetBounds();
 		TestTrue(*FString::Printf(TEXT("the mesh's bounding sphere is centred on the pivot: %s"), *Bounds.Origin.ToString()),
 			Bounds.Origin.IsNearlyZero(1.0));
-		TestEqual(TEXT("the mesh's bounding sphere radius"), Bounds.SphereRadius, 100.0, 1.0);
+		TestEqual(TEXT("the mesh's bounding sphere radius"), static_cast<float>(Bounds.SphereRadius), ExpectedRadiusCm, 1.f);
 		const UBodySetup* BodySetup = Collision->GetBodySetup();
 		if (!TestNotNull(TEXT("body setup"), BodySetup))
 		{
@@ -209,7 +242,7 @@ void FSeikanShipAssetsSpec::Define()
 			const FKSphereElem& Sphere = BodySetup->AggGeom.SphereElems[0];
 			TestTrue(*FString::Printf(TEXT("the collision sphere is centred on the pivot: %s"), *Sphere.Center.ToString()),
 				Sphere.Center.IsNearlyZero(1.0));
-			TestEqual(TEXT("the sphere's radius"), Sphere.Radius, 100.f, 1.f);
+			TestEqual(TEXT("the sphere's radius"), Sphere.Radius, ExpectedRadiusCm, 1.f);
 		}
 	});
 
@@ -257,12 +290,24 @@ void FSeikanShipAssetsSpec::Define()
 				Ship->ShipTuning && Ship->ShipTuning->GetOuter() == Ship);
 			TestTrue(TEXT("the instance's numbers are its ShipTuning"),
 				Ship->GetShipNumbers() == Ship->ShipTuning.Get());
-			TestTrue(TEXT("the instance owns its tuning"), Ship->IsTuningOwnedByShip());
-
-			TestTrue(TEXT("seikan.Tune runs"), IConsoleManager::Get().ProcessUserConsoleInput(
-				TEXT("seikan.Tune TopSpeed 70"), *GLog, World));
-			TestEqual(TEXT("the instance changed"), Ship->ShipTuning->Control.TopSpeed, 70.f, 1e-4f);
-			TestEqual(TEXT("the BP CDO's ShipTuning did not"), ShipDefaults->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+			// Run Tune only when the instance really owns its own subobject: on the regression this test exists to
+			// catch, IsTuningOwnedByShip can be true while ShipTuning is the Blueprint CDO's, and the write would
+			// land in the CDO.
+			const bool bRunsOnItsOwn = TestTrue(TEXT("the instance owns its tuning"), Ship->IsTuningOwnedByShip())
+				&& Ship->ShipTuning && Ship->ShipTuning->GetOuter() == Ship;
+			const bool bHasCdosTuning = TestNotNull(TEXT("the BP CDO's ShipTuning"), ShipDefaults->ShipTuning.Get());
+			if (bRunsOnItsOwn && bHasCdosTuning)
+			{
+				// Derive the tuned value from the class default, so a constructor tune does not make this vacuous.
+				const float DefaultTopSpeed = ClassDefaults->Control.TopSpeed;
+				const float TunedTopSpeed = DefaultTopSpeed + 10.f;
+				const FString Command = FString::Printf(TEXT("seikan.Tune TopSpeed %s"),
+					*FString::SanitizeFloat(TunedTopSpeed));
+				TestTrue(TEXT("seikan.Tune runs"), IConsoleManager::Get().ProcessUserConsoleInput(*Command, *GLog, World));
+				TestEqual(TEXT("the instance changed"), Ship->ShipTuning->Control.TopSpeed, TunedTopSpeed, 1e-4f);
+				TestEqual(TEXT("the BP CDO's ShipTuning did not"),
+					ShipDefaults->ShipTuning->Control.TopSpeed, DefaultTopSpeed, 1e-4f);
+			}
 		}
 		World->DestroyWorld(false);
 

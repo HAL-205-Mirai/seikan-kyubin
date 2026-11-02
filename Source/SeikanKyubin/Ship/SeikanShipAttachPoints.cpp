@@ -17,6 +17,11 @@ TConstArrayView<FSeikanAttachPointSpec> SeikanAttachPoints::GetTable()
 
 const FSeikanAttachPointSpec* SeikanAttachPoints::FindSpec(const ESeikanAttachPoint Point, bool* bOutMirrored)
 {
+	// A miss must leave a meaningful value behind: callers may read the flag before checking the pointer.
+	if (bOutMirrored)
+	{
+		*bOutMirrored = false;
+	}
 	if (Point == ESeikanAttachPoint::Count)
 	{
 		return nullptr;
@@ -64,12 +69,13 @@ FVector SeikanAttachPoints::GetAnchorLocation(const ESeikanAttachAnchor Anchor, 
 FName SeikanAttachPoints::GetPointName(const ESeikanAttachPoint Point)
 {
 	// Built once: GetAttachPoint looks components up by these names, possibly every frame. The first call comes from
-	// the ship's class default object, after the module's enums are registered.
+	// the ship's class default object, after the module's enums are registered. Only real points get a name: Count
+	// and out-of-range values return NAME_None, like FindSpec and GetAttachPoint treat them.
 	static const TArray<FName> Names = []()
 	{
 		TArray<FName> Result;
 		const UEnum* Enum = StaticEnum<ESeikanAttachPoint>();
-		for (int32 Index = 0; Index <= static_cast<int32>(ESeikanAttachPoint::Count); ++Index)
+		for (int32 Index = 0; Index < static_cast<int32>(ESeikanAttachPoint::Count); ++Index)
 		{
 			Result.Add(FName(*Enum->GetNameStringByValue(Index)));
 		}

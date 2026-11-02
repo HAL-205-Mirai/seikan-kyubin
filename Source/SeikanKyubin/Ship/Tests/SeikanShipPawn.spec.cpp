@@ -2,9 +2,9 @@
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "DrawDebugHelpers.h" // defines ENABLE_DRAW_DEBUG, which guards the ShowAttachPoints test
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "EngineDefines.h"
 #include "HAL/IConsoleManager.h"
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"

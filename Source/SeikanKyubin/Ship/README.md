@@ -65,7 +65,9 @@ under `Control.*` (speed, view, model tilt, camera) and the ship's size (`ModelR
 `CollisionRadiusM`). Each is one line in the form `seikan.Tune` prints. A ship flies its own `ShipTuning` default
 subobject; an empty `Tuning` means the ship's own `ShipTuning`, and to fly other numbers point `Tuning` at an asset
 (a teammate's override). A plain `UFlightControlTuning` asset has no size values, so the size falls back to the
-`USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size.
+`USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size. An override authors its own
+`Body.GroundClearance`: set it to the collision radius the ship actually flies (for a plain asset, the class-default
+1 m). Only the ship's built-in tuning derives GroundClearance from its `CollisionRadiusM`.
 
 **Tuning in PIE** (development builds only):
 
@@ -74,19 +76,25 @@ subobject; an empty `Tuning` means the ship's own `ShipTuning`, and to fly other
 2. `seikan.Tune TopSpeed 70` changes one on every Seikan ship that flies its own tuning. The name is a full path
    (`Control.TopSpeed`) or a leaf exactly one value has (`TopSpeed`), ignoring case; a bool takes `true`/`false`/`1`/`0`.
    A value outside the property's editor limits (`ClampMin`/`ClampMax`) is refused and the limit is named; the
-   limits are checked in the editor (PIE) only.
-   `Body.GroundClearance` is derived from `CollisionRadiusM` and refused. A ship flying another asset is skipped with a
-   message naming it.
-3. It prints the constructor line, e.g. `Control.TopSpeed = 70.f;`. Paste it over the line in
-   `SeikanShipTuning.cpp` and build once. Values set in PIE last until play ends.
+   limits are checked in the editor (PIE) only. `Body.Friction` and `Body.Restitution` take effect when the ship next
+   spawns (restart PIE): the plugin copies them into its physical material in `BeginPlay`. On the ship's own tuning
+   `Body.GroundClearance` is derived from `CollisionRadiusM` and refused; an override authors it (see above). A ship
+   flying another asset is skipped with a message naming it.
+3. It prints the constructor line, e.g. `Control.TopSpeed = 70.f;`. Paste it into `SeikanShipTuning.cpp` (over its
+   line if it has one, or as a new line in the matching section), update the matching value in
+   `SeikanShipTuning.spec.cpp` ("gives the ship the game's numbers") — and, for a Body/Control value the constructor
+   did not set before, add its name to that spec's `BodyOverrides`/`ControlOverrides` set — then build once. Values
+   set in PIE last until play ends or the ship respawns.
 
-**Size and collision.** `ModelRadiusM` is the visible model's bounding-sphere radius in metres: the model is scaled
-until its bounds have it, and `ModelYawDeg` turns its nose onto +X. `CollisionRadiusM` scales the physics body so its
-collision mesh's sphere has that radius; the visible model, the attach points and the camera's position and scale
-compensate, so only the collision grows. Because the body is the root, **the actor's scale is owned by
-`CollisionRadiusM`**: a scale on the spawn transform or on a ship placed in a level is replaced by the collision scale.
-Attach anything a feature owns to an attach point or `GetVisualRoot()`, not to `GetBody()`: the body's scale is the
-collision radius, not 1.
+**Size and collision.** The visible mesh is `ShipModelMesh` on `BP_SeikanShip` (the ship owner's edit; setting the
+`ShipModel` component's own mesh is overwritten on construction). `ModelRadiusM` is its bounding-sphere radius in
+metres: the model is scaled until its bounds have it, and `ModelYawDeg` turns its nose onto +X; the attach point
+anchors follow its bounds. At runtime, set `ShipModelMesh` and call `ApplyShipTuning()`. `CollisionRadiusM` scales the
+physics body so its collision mesh's sphere has that radius; the visible model, the attach points and the camera's
+position and scale compensate, so only the collision grows. Because the body is the root, **the actor's scale is
+owned by `CollisionRadiusM`**: a scale on the spawn transform or on a ship placed in a level is replaced by the
+collision scale. Attach anything a feature owns to an attach point or `GetVisualRoot()`, not to `GetBody()`: the
+body's scale is the collision radius, not 1.
 
 ## Attach points
 
@@ -133,7 +141,8 @@ others use: its name is the component's name and the value Blueprint pins store,
    the level, until play ends or the ship respawns. Nudging a mirrored point moves its pair. Each nudge prints the
    point's row with the ship's total offset, e.g.
    `{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.5, 0.0, 0.0) },`
-3. Paste that row over the old one in `SeikanShipAttachPoints.cpp` and build once.
+3. Paste that row over the old one in `SeikanShipAttachPoints.cpp`, update the pinned rows in
+   `SeikanShipAttachPoints.spec.cpp` ("pins the game's attach point rows"), and build once.
 
 **Do not edit `BP_SeikanShip`.** It is a binary asset owned by the ship's owner, and parallel edits conflict.
 Attach your own components in C++ at runtime instead; a `USeikanShipModuleComponent` joins the ship when it

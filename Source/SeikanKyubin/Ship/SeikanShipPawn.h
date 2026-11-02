@@ -35,7 +35,7 @@ public:
 
 	/**
 	 * The ship's own numbers (SeikanShipTuning.cpp). The constructor makes it the Tuning the ship flies, so a
-	 * Blueprint that leaves Tuning alone uses these; one that points Tuning at another asset overrides them.
+	 * Blueprint that leaves Tuning alone or empty uses these; one that points Tuning at another asset overrides them.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USeikanShipTuning> ShipTuning;
@@ -90,7 +90,7 @@ public:
 	FTransform GetAttachPointTransform(ESeikanAttachPoint Point) const;
 
 	/** The cargo muzzle's world transform: where a cargo shot leaves the ship, and its frame. */
-	UFUNCTION(BlueprintPure, Category = "Ship")
+	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
 	FTransform GetCargoMuzzleTransform() const { return GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle); }
 
 	/**
@@ -103,13 +103,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	UStaticMeshComponent* GetShipModel() const { return ShipModel; }
 
-	UFUNCTION(BlueprintPure, Category = "Ship")
+	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
 	USceneComponent* GetCargoMuzzle() const { return GetAttachPoint(ESeikanAttachPoint::CargoMuzzle); }
 
-	UFUNCTION(BlueprintPure, Category = "Ship")
+	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
 	USceneComponent* GetWingTipLeft() const { return GetAttachPoint(ESeikanAttachPoint::WingTipLeft); }
 
-	UFUNCTION(BlueprintPure, Category = "Ship")
+	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
 	USceneComponent* GetWingTipRight() const { return GetAttachPoint(ESeikanAttachPoint::WingTipRight); }
 
 	/**

@@ -505,7 +505,47 @@ void FSeikanShipTuningSpec::Define()
 			TestTrue(TEXT("lists the asset's speed"), PlainOutput.Contains(TEXT("Control.TopSpeed = 80.f;")));
 			TestTrue(TEXT("says the size is the class defaults"),
 				PlainOutput.Contains(TEXT("the USeikanShipTuning class defaults")));
+			// An override authors its GroundClearance; it is not derived from the class-default collision radius.
+			TestTrue(TEXT("lists the override's authored GroundClearance"),
+				PlainOutput.Contains(TEXT("Body.GroundClearance = 0.f;")));
 		}
+	});
+
+	It("refuses to tune outside a game world", [this]()
+	{
+		// A placed ship in the editor world owns its tuning; a change there could be saved against the level actor.
+		UWorld* EditorWorld = UWorld::CreateWorld(EWorldType::Editor, false);
+		if (!TestNotNull(TEXT("editor world"), EditorWorld))
+		{
+			return;
+		}
+		FStringOutputDevice Output;
+		TestTrue(TEXT("the command ran"),
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, EditorWorld));
+		TestTrue(*FString::Printf(TEXT("says PIE only: %s"), *Output), Output.Contains(TEXT("PIE or a game world only")));
+		EditorWorld->DestroyWorld(false);
+	});
+
+	It("says Body.Friction and Body.Restitution take effect on the next spawn", [this]()
+	{
+		ASeikanShipPawn* Ship = SpawnShip(nullptr, nullptr);
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		FStringOutputDevice FrictionOutput;
+		TestTrue(TEXT("the friction command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("seikan.Tune Body.Friction 0.2"), FrictionOutput, World));
+		TestEqual(TEXT("the value is set"), Ship->ShipTuning->Body.Friction, 0.2f, 1e-4f);
+		TestTrue(TEXT("prints the constructor line"), FrictionOutput.Contains(TEXT("Body.Friction = 0.2f;")));
+		TestTrue(*FString::Printf(TEXT("says it waits for the next spawn: %s"), *FrictionOutput),
+			FrictionOutput.Contains(TEXT("Body.Friction takes effect when the ship next spawns")));
+
+		FStringOutputDevice RestitutionOutput;
+		TestTrue(TEXT("the restitution command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("seikan.Tune Body.Restitution 0.5"), RestitutionOutput, World));
+		TestTrue(*FString::Printf(TEXT("restitution says the same: %s"), *RestitutionOutput),
+			RestitutionOutput.Contains(TEXT("Body.Restitution takes effect when the ship next spawns")));
 	});
 
 	It("sets a value on a native ship from seikan.Tune and prints its line", [this]()
@@ -685,6 +725,14 @@ void FSeikanShipTuningSpec::Define()
 		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune collisionradiusm 2"), *GLog, World);
 		TestEqual(TEXT("the external tuning keeps its CollisionRadiusM"), External->CollisionRadiusM, 1.f, 1e-4f);
 		TestTrue(TEXT("the body keeps its scale"), Ship->GetBody()->GetComponentScale().Equals(FVector::OneVector, 1e-4));
+
+		// On an override GroundClearance is authored, not derived: the refusal must not claim otherwise.
+		FStringOutputDevice GroundOutput;
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune Body.GroundClearance 3"), GroundOutput, World);
+		TestTrue(*FString::Printf(TEXT("says the asset authors it: %s"), *GroundOutput),
+			GroundOutput.Contains(TEXT("authored by the tuning asset")));
+		TestFalse(TEXT("does not call it derived"), GroundOutput.Contains(TEXT("derived from")));
+		TestEqual(TEXT("the asset keeps its GroundClearance"), External->Body.GroundClearance, 1.f, 1e-4f);
 	});
 
 #if WITH_EDITOR

@@ -73,14 +73,14 @@ namespace SeikanAttachPoints
 
 	/**
 	 * The row that makes Point, as its own point or as its mirror; null when no row does. bOutMirrored, when given,
-	 * says whether Point is the row's mirror.
+	 * says whether Point is the row's mirror, and is set to false when no row makes Point.
 	 */
 	SEIKANKYUBIN_API const FSeikanAttachPointSpec* FindSpec(ESeikanAttachPoint Point, bool* bOutMirrored = nullptr);
 
 	/** Anchor's location (cm, ship's frame) on a model whose bounding box in the ship's frame is ModelBox. */
 	SEIKANKYUBIN_API FVector GetAnchorLocation(ESeikanAttachAnchor Anchor, const FBox& ModelBox);
 
-	/** Point's name: its component's name and the name seikan.NudgeAttachPoint takes. */
+	/** Point's name: its component's name and the name seikan.NudgeAttachPoint takes. NAME_None for Count. */
 	SEIKANKYUBIN_API FName GetPointName(ESeikanAttachPoint Point);
 
 	/** The point called Name, ignoring case; false when there is none. */

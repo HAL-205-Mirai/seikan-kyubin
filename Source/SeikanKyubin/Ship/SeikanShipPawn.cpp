@@ -141,11 +141,19 @@ namespace SeikanShipConsole
 			return Fields;
 		}
 
-		/** GroundClearance is the collision radius by definition, not a number of its own. */
+		/** On a tuning the ship owns, GroundClearance is the collision radius, not a number of its own. */
 		bool IsDerivedField(const FTuningField& Field)
 		{
 			return Field.Scope == ETuningScope::Body
 				&& Field.Property->GetFName() == GET_MEMBER_NAME_CHECKED(FFlightBodyParams, GroundClearance);
+		}
+
+		/** The plugin copies these two into its physical material once, in BeginPlay, so a live write only shows later. */
+		bool AppliesOnNextSpawn(const FTuningField& Field)
+		{
+			return Field.Scope == ETuningScope::Body
+				&& (Field.Property->GetFName() == GET_MEMBER_NAME_CHECKED(FFlightBodyParams, Friction)
+					|| Field.Property->GetFName() == GET_MEMBER_NAME_CHECKED(FFlightBodyParams, Restitution));
 		}
 
 		const void* GetFieldContainer(const USeikanShipTuning* Numbers, const ETuningScope Scope)
@@ -360,6 +368,14 @@ namespace SeikanShipConsole
 
 	void Tune(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
 	{
+		// A placed ship in the editor world owns its tuning too; changing it there and saving the level would store
+		// the value against the level actor, so the command is a play-mode tool only.
+		if (!World || !World->IsGameWorld())
+		{
+			Out.Logf(TEXT("seikan.Tune: PIE or a game world only; start PIE to tune the ship"));
+			return;
+		}
+
 		ASeikanShipPawn* FirstShip = nullptr;
 		for (TActorIterator<ASeikanShipPawn> It(World); It; ++It)
 		{
@@ -407,9 +423,11 @@ namespace SeikanShipConsole
 			Out.Logf(TEXT("seikan.Tune: %s: Body/Control from %s; size from %s"), *FirstShip->GetName(),
 				*TuningName, *SizeName);
 
+			// Only the ship's own tuning derives GroundClearance; an override authors it, so list it there.
+			const bool bOwnTuning = FirstShip->IsTuningOwnedByShip();
 			for (const FTuningField& Field : GetTuningFields())
 			{
-				if (!IsDerivedField(Field))
+				if (!bOwnTuning || !IsDerivedField(Field))
 				{
 					Out.Logf(TEXT("%s"), *SeikanShipTuningConsole::FormatLine(Field.Path, *Field.Property,
 						GetListingContainer(*FirstShip, Field.Scope, Numbers)));
@@ -435,7 +453,15 @@ namespace SeikanShipConsole
 		}
 		if (IsDerivedField(*Field))
 		{
-			Out.Logf(TEXT("seikan.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead"));
+			if (FirstShip->IsTuningOwnedByShip())
+			{
+				Out.Logf(TEXT("seikan.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead"));
+			}
+			else
+			{
+				Out.Logf(TEXT("seikan.Tune: Body.GroundClearance is authored by the tuning asset this ship flies; ")
+					TEXT("this command never writes an asset"));
+			}
 			return;
 		}
 
@@ -472,6 +498,11 @@ namespace SeikanShipConsole
 		if (Changed == 0)
 		{
 			Out.Logf(TEXT("seikan.Tune: no ship with its own tuning in this world; nothing changed"));
+		}
+		else if (AppliesOnNextSpawn(*Field))
+		{
+			// The plugin reads these two only in BeginPlay; say so instead of letting the live preview lie.
+			Out.Logf(TEXT("%s takes effect when the ship next spawns (restart PIE)"), *Field->Path);
 		}
 	}
 
@@ -599,6 +630,11 @@ float ASeikanShipPawn::ComputeBodyScale() const
 {
 	const USeikanShipTuning* Numbers = GetShipNumbers();
 	const UStaticMesh* Mesh = Body ? Body->GetStaticMesh() : nullptr;
+	if (!Mesh)
+	{
+		// A CDO has not run construction, so its Body component has no mesh yet; measure the authored body mesh.
+		Mesh = BodyMesh.Get();
+	}
 	if (!Numbers || !Mesh)
 	{
 		return 1.f;
