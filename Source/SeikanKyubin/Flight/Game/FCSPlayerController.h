@@ -39,6 +39,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Pause")
 	bool IsPauseMenuOpen() const;
 
+	/** The pause menu this controller owns, created on the first OpenPauseMenu; null before it. */
+	UFUNCTION(BlueprintPure, Category = "Pause")
+	UPauseMenuWidget* GetPauseMenu() const { return PauseMenu; }
+
 	/** This player's input settings (language, key overlay, bindings); null without a local player. */
 	UFUNCTION(BlueprintPure, Category = "Flight|Settings")
 	UFlightInputSettings* GetFlightInputSettings() const;

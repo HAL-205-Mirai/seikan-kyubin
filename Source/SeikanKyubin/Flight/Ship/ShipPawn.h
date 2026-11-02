@@ -8,6 +8,7 @@
 #include "Flight/Control/ShipControlMode.h"
 #include "Flight/Control/ShipFlightParams.h"
 #include "Flight/Input/ShipInputActions.h"
+#include "Flight/Ship/FlightShipQuery.h"
 #include "Flight/Ship/RespawnHold.h"
 #include "Flight/Telemetry/ShipContact.h"
 #include "Flight/Telemetry/ShipTelemetry.h"
@@ -38,7 +39,7 @@ class UWarpStreakWidget;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FShipHullDamageEvent,float,Damage);
 
 UCLASS()
-class SEIKANKYUBIN_API AShipPawn : public APawn
+class SEIKANKYUBIN_API AShipPawn : public APawn, public IFlightShipQuery
 {
 	GENERATED_BODY()
 
@@ -87,7 +88,7 @@ public:
     UPROPERTY(BlueprintAssignable, Category="Flight|Hull") FShipHullDamageEvent OnHullDamaged;
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Delivery", meta=(ClampMin="0.05")) float DeliveryOrbitScale=1.4f;
     UPROPERTY(BlueprintReadOnly, Category="Flight") bool bComfortBraking=false;
-    UPROPERTY(BlueprintReadOnly, Category="Delivery") bool bDeliveryHUDActive=false;
+    UPROPERTY(BlueprintReadOnly, Category="Delivery") bool bDeliveryHUDActive=false; // the delivery director drives the HUD: IFlightShipQuery::IsDeliveryHUDActive
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Flight", meta=(ClampMin="10")) float BrakeDecelerationMs=160.0f;
     UFUNCTION(BlueprintCallable, Category="Flight|Debug") void SetBrakeInputOverride(bool bHeld) { bBrakeInputOverride=bHeld; }
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Flight|Hull") float MaxHullHealth = 100.0f;
@@ -112,12 +113,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Flight|Debug")
 	void SetDriveDebugInputOverride(bool bEnabled, const FDriveRawInput& Input);
 
+	/** The prototype's control modes exist on this ship, so the pause menu shows them and switches them. */
+	virtual bool HasControlModes() const override { return true; }
+
+	/** The delivery director drives the HUD while it drives the ship (bDeliveryHUDActive). */
+	virtual bool IsDeliveryHUDActive() const override { return bDeliveryHUDActive; }
+
 	/** Switches the control law, keeping position, velocity and attitude. Selecting the active mode does nothing. */
 	UFUNCTION(BlueprintCallable, Category = "Flight")
-	void SetControlMode(EShipControlMode NewMode);
+	virtual void SetControlMode(EShipControlMode NewMode) override;
 
 	UFUNCTION(BlueprintPure, Category = "Flight")
-	EShipControlMode GetControlMode() const { return ControlMode; }
+	virtual EShipControlMode GetControlMode() const override { return ControlMode; }
 
 	UFUNCTION(BlueprintCallable, Category = "Flight")
 	void SetGravityEnabled(bool bEnabled) { bGravityEnabled = bEnabled; }
@@ -135,7 +142,7 @@ public:
 
 	/** How far the respawn key's hold has come, 0..1 (0 while it is up), for the key overlay's progress bar. */
 	UFUNCTION(BlueprintPure, Category = "Flight")
-	float GetRespawnProgress() const { return RespawnHold.GetProgress(); }
+	virtual float GetRespawnProgress() const override { return RespawnHold.GetProgress(); }
 
 	/** Active tuning: the Tuning asset's values, or the code defaults when none is set. */
 	const FShipFlightParams& GetParams() const;

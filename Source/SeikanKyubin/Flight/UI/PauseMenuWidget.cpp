@@ -15,7 +15,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Flight/Game/FCSPlayerController.h"
 #include "Flight/Input/FlightInputSettings.h"
-#include "Flight/Ship/ShipPawn.h"
+#include "Flight/Ship/FlightShipQuery.h"
 #include "Flight/UI/BindingDisplay.h"
 #include "Flight/UI/FlightWidgets.h"
 #include "Framework/Application/SlateApplication.h"
@@ -70,7 +70,7 @@ void UPauseMenuWidget::NativeOnInitialized()
 	// Settings: a caption and its buttons per row, in the order they are added.
 	UGridPanel* SettingsGrid = WidgetTree->ConstructWidget<UGridPanel>(UGridPanel::StaticClass(), TEXT("Settings"));
 	int32 SettingRows = 0;
-	const auto AddSetting = [this, SettingsGrid, &SettingRows](UTextBlock* Caption, std::initializer_list<UWidget*> Buttons)
+	const auto AddSetting = [this, SettingsGrid, &SettingRows](UTextBlock* Caption, std::initializer_list<UWidget*> Buttons) -> UHorizontalBox*
 	{
 		const int32 Row = SettingRows++;
 		SettingsGrid->AddChildToGrid(Caption, Row, 0)->SetPadding(FMargin(0.f, 4.f, 24.f, 4.f));
@@ -80,12 +80,13 @@ void UPauseMenuWidget::NativeOnInitialized()
 			Box->AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
 		}
 		SettingsGrid->AddChildToGrid(Box, Row, 1)->SetPadding(FMargin(0.f, 4.f));
+		return Box;
 	};
 	ModeCaption = MakeText(FString(), CaptionTextSize);
 	DriveButton = MakeButton(FlightText::ModeName(EShipControlMode::Drive));
 	OuterWildsButton = MakeButton(FlightText::ModeName(EShipControlMode::OuterWilds));
 	JetButton = MakeButton(FlightText::ModeName(EShipControlMode::Jet));
-	AddSetting(ModeCaption, { DriveButton.Get(), OuterWildsButton.Get(), JetButton.Get() });
+	ModeBox = AddSetting(ModeCaption, { DriveButton.Get(), OuterWildsButton.Get(), JetButton.Get() });
 	LanguageCaption = MakeText(FString(), CaptionTextSize);
 	EnglishButton = MakeButton(FlightText::LanguageName(EFlightLanguage::English));
 	JapaneseButton = MakeButton(FlightText::LanguageName(EFlightLanguage::Japanese));
@@ -99,7 +100,7 @@ void UPauseMenuWidget::NativeOnInitialized()
 	UTextBlock* OverlayLabel = nullptr;
 	OverlayButton = MakeButton(FString(), &OverlayLabel);
 	OverlayButtonText = OverlayLabel;
-	AddSetting(OverlayCaption, { OverlayButton.Get() });
+	OverlayBox = AddSetting(OverlayCaption, { OverlayButton.Get() });
 	InvertCaption = MakeText(FString(), CaptionTextSize);
 	UTextBlock* FlightPitchLabel = nullptr;
 	FlightPitchButton = MakeButton(FString(), &FlightPitchLabel);
@@ -107,7 +108,7 @@ void UPauseMenuWidget::NativeOnInitialized()
 	UTextBlock* FreeLookLabel = nullptr;
 	FreeLookButton = MakeButton(FString(), &FreeLookLabel);
 	FreeLookText = FreeLookLabel;
-	AddSetting(InvertCaption, { FlightPitchButton.Get(), FreeLookButton.Get() });
+	InvertBox = AddSetting(InvertCaption, { FlightPitchButton.Get(), FreeLookButton.Get() });
 	SensitivityCaption = MakeText(FString(), CaptionTextSize);
 	SensitivitySlider = WidgetTree->ConstructWidget<USlider>(USlider::StaticClass(), TEXT("MouseSensitivity"));
 	// The slider runs over MouseSensitivityToSlider's 0..1, not over the multiplier itself.
@@ -119,7 +120,7 @@ void UPauseMenuWidget::NativeOnInitialized()
 	SliderBox->SetWidthOverride(220.f);
 	SliderBox->SetContent(SensitivitySlider);
 	SensitivityValue = MakeText(FString(), CaptionTextSize);
-	AddSetting(SensitivityCaption, { SliderBox, SensitivityValue.Get() });
+	SensitivityBox = AddSetting(SensitivityCaption, { SliderBox, SensitivityValue.Get() });
 	GraphicsCaption = MakeText(FString(), CaptionTextSize);
 	UTextBlock* GraphicsLabel = nullptr;
 	GraphicsAutoButton = MakeButton(TEXT("Auto"), &GraphicsLabel);
@@ -140,7 +141,7 @@ void UPauseMenuWidget::NativeOnInitialized()
 
 	TableHeader = MakeText(FString(), CaptionTextSize);
 	AddRow(TableHeader, 6.f);
-	USizeBox* TableBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TableBox"));
+	TableBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TableBox"));
 	TableBox->SetMaxDesiredHeight(MaxTableHeight);
 	UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("TableScroll"));
 	TableBox->SetContent(Scroll);
@@ -264,6 +265,7 @@ void UPauseMenuWidget::Refresh()
 	const EFlightLanguage Language = CurrentLanguage();
 	const UFlightInputSettings* Settings = GetSettings();
 	const bool bOverlay = !Settings || Settings->IsKeyOverlayVisible();
+	const bool bModes = ShowsControlModes();
 	if (!TableMode.IsSet() || TableMode.GetValue() != Mode)
 	{
 		BuildTable(Mode);
@@ -281,6 +283,44 @@ void UPauseMenuWidget::Refresh()
 	FlightPitchButton->SetBackgroundColor(Settings && Settings->IsPitchInverted(Mode) ? ActiveColor : IdleColor);
 	FreeLookButton->SetBackgroundColor(Settings && Settings->IsFreeLookInverted() ? ActiveColor : IdleColor);
 	FreeLookButton->SetVisibility(Mode == EShipControlMode::Jet ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+
+	// A ship without the control modes hides what only tunes them (it does not carry the prototype's settings either):
+	// the mode, key overlay, invert and sensitivity rows, the key table with its header, and the reset button. Shown
+	// again, each goes back to the visibility its class starts with (UMG's horizontal and size boxes are
+	// SelfHitTestInvisible, text and buttons Visible), so the old ship's menu is exactly what it was before the plugin
+	// ship; Visible for all of them would make the boxes hit-testable.
+	for (UWidget* Widget : std::initializer_list<UWidget*>{ ModeCaption.Get(), ModeBox.Get(), OverlayCaption.Get(), OverlayBox.Get(),
+		InvertCaption.Get(), InvertBox.Get(), SensitivityCaption.Get(), SensitivityBox.Get(), TableHeader.Get(), TableBox.Get(),
+		ResetButton.Get() })
+	{
+		Widget->SetVisibility(bModes ? Widget->GetClass()->GetDefaultObject<UWidget>()->GetVisibility() : ESlateVisibility::Collapsed);
+	}
+
+	// Focus follows: without the mode rows the language row leads to graphics and graphics to resume, and graphics go
+	// back up to the language in play; with them, the menu keeps the rules it was built with.
+	if (bModes)
+	{
+		EnglishButton->SetNavigationRuleBase(EUINavigation::Down, EUINavigationRule::Escape);
+		JapaneseButton->SetNavigationRuleBase(EUINavigation::Down, EUINavigationRule::Escape);
+		for (UButton* Button : { GraphicsAutoButton.Get(), GraphicsLowButton.Get(), GraphicsMediumButton.Get(), GraphicsHighButton.Get() })
+		{
+			Button->SetNavigationRuleExplicit(EUINavigation::Up, SensitivitySlider);
+			Button->SetNavigationRuleBase(EUINavigation::Down, EUINavigationRule::Escape);
+		}
+		ResumeButton->SetNavigationRuleBase(EUINavigation::Up, EUINavigationRule::Escape);
+	}
+	else
+	{
+		UButton* const LanguageButton = Language == EFlightLanguage::English ? EnglishButton.Get() : JapaneseButton.Get();
+		EnglishButton->SetNavigationRuleExplicit(EUINavigation::Down, GraphicsAutoButton);
+		JapaneseButton->SetNavigationRuleExplicit(EUINavigation::Down, GraphicsAutoButton);
+		for (UButton* Button : { GraphicsAutoButton.Get(), GraphicsLowButton.Get(), GraphicsMediumButton.Get(), GraphicsHighButton.Get() })
+		{
+			Button->SetNavigationRuleExplicit(EUINavigation::Up, LanguageButton);
+			Button->SetNavigationRuleExplicit(EUINavigation::Down, ResumeButton);
+		}
+		ResumeButton->SetNavigationRuleExplicit(EUINavigation::Up, GraphicsAutoButton);
+	}
 
 	TitleText->SetText(Tr(EFlightText::Paused));
 	ModeCaption->SetText(Tr(EFlightText::ControlMode));
@@ -342,8 +382,18 @@ void UPauseMenuWidget::Refresh()
 	ResumeText->SetText(Tr(EFlightText::Resume));
 }
 
+bool UPauseMenuWidget::ShowsControlModes() const
+{
+	const IFlightShipQuery* Ship = Cast<IFlightShipQuery>(GetOwningPlayerPawn());
+	return Ship && Ship->HasControlModes();
+}
+
 FString UPauseMenuWidget::GetTableText() const
 {
+	if (!ShowsControlModes())
+	{
+		return FString(); // the key table is hidden with the mode rows on a ship without control modes
+	}
 	TArray<FString> Lines;
 	for (int32 Row = 0; Row < RowLabels.Num(); ++Row)
 	{
@@ -406,6 +456,11 @@ FString UPauseMenuWidget::NavigateFocus(EUINavigation Direction)
 
 UWidget* UPauseMenuWidget::GetInitialFocus() const
 {
+	if (!ShowsControlModes())
+	{
+		// The mode rows are hidden: the language row leads the menu instead (see Refresh's focus rules).
+		return CurrentLanguage() == EFlightLanguage::Japanese ? JapaneseButton.Get() : EnglishButton.Get();
+	}
 	switch (CurrentMode())
 	{
 	case EShipControlMode::Jet:
@@ -419,8 +474,9 @@ UWidget* UPauseMenuWidget::GetInitialFocus() const
 
 EShipControlMode UPauseMenuWidget::CurrentMode() const
 {
-	const AShipPawn* Ship = Cast<AShipPawn>(GetOwningPlayerPawn());
-	return Ship ? Ship->GetControlMode() : EShipControlMode::OuterWilds;
+	const IFlightShipQuery* Ship = Cast<IFlightShipQuery>(GetOwningPlayerPawn());
+	// The mode is only meaningful on a ship with control modes; a ship without them reads as the default.
+	return Ship && Ship->HasControlModes() ? Ship->GetControlMode() : EShipControlMode::OuterWilds;
 }
 
 UFlightInputSettings* UPauseMenuWidget::GetSettings() const
@@ -456,7 +512,7 @@ void UPauseMenuWidget::Resume()
 
 void UPauseMenuWidget::SelectMode(EShipControlMode Mode)
 {
-	if (AShipPawn* Ship = Cast<AShipPawn>(GetOwningPlayerPawn()))
+	if (IFlightShipQuery* Ship = Cast<IFlightShipQuery>(GetOwningPlayerPawn()))
 	{
 		Ship->SetControlMode(Mode);
 	}

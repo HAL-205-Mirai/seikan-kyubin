@@ -25,6 +25,7 @@ int32 UDeliveryOverlay::NativePaint(const FPaintArgs& Args,const FGeometry& G,co
         FSlateDrawElement::MakeText(Out,L+1,G.ToPaintGeometry(FVector2D(1,1),FSlateLayoutTransform(P)),S,Font,ESlateDrawEffect::None,Color);
     };
     APlayerController* HullPC=UGameplayStatics::GetPlayerController(this,0);
+    // The damage flash reads the old ship's LastHullDamageTime, AShipPawn state the plugin ship does not have.
     const AShipPawn* HullShip=HullPC ? Cast<AShipPawn>(HullPC->GetPawn()) : nullptr;
     if (HullShip)
     {
