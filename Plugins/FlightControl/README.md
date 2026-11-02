@@ -1,0 +1,347 @@
+# Flight Control
+
+## What it is
+
+Ship flight control ported from FCS_TestDemo's Jet4 mode (commit `af98902`): the left stick turns the ship flat and
+pitches it with the wings held level, the trigger thrusts, the afterburner raises the top speed, and the visible
+model banks and pitches with the stick for show while the physics body does not, its extra pitch held inside
+`MaxPitch`. The plugin depends only on the engine and Enhanced Input; it references no `/Game/` content, and
+everything it ships lives under `/FlightControl/`.
+
+Two modules:
+
+- **FlightCore** — the flight laws and plain data, no actors: input shaping, the translation and rotation laws, the
+  pilot's trigger/afterburner/free-look state, telemetry, contact, the visual tilt, and the tuning structs. Its
+  automation tests run headless.
+- **FlightShip** — `AFlightShipPawn`, the camera and input wiring, `UFlightPlayerSettings`, the gameplay hooks
+  (events, reset/teleport, impulses, input blocks) and the project-configuration checks. It depends on Enhanced
+  Input and Chaos (the async physics tick handle the forces are applied through).
+
+The game module's old flight control (`AShipPawn` in `SeikanKyubin`) is a separate implementation; this plugin
+does not include, modify or depend on it, and its type, asset and log names are distinct (`FlightCoreMath`,
+`FlightControlTuning`, `LogFlightControl`, …).
+
+The plugin's own content has a `Game/` folder (`/FlightControl/Game/BP_FlightTestGameMode`), so a plain
+`grep "/Game/"` matches that path. The precise check that the plugin references none of the project's content is:
+
+```
+grep -rnE "['\"]/Game/" Plugins/FlightControl/Source Plugins/FlightControl/Scripts
+```
+
+## Set up a project
+
+### 1. Enable the plugin
+
+In the project's `.uproject`:
+
+```json
+"Plugins": [
+    { "Name": "FlightControl", "Enabled": true }
+]
+```
+
+Enhanced Input is enabled by the plugin's own descriptor. The Python Script plugin is only needed to run the smoke
+script below.
+
+### 2. Async physics
+
+In `Config/DefaultEngine.ini`:
+
+```ini
+[/Script/Engine.PhysicsSettings]
+bTickPhysicsAsync=True
+AsyncFixedTimeStepSize=0.008333
+```
+
+The flight laws run on `AFlightShipPawn::AsyncPhysicsTickActor` and apply forces and torques through the body's async
+physics handle. With async physics off, that tick never runs and the ship does not fly.
+
+### 3. Enhanced Input
+
+In `Config/DefaultInput.ini`:
+
+```ini
+[/Script/Engine.InputSettings]
+DefaultPlayerInputClass=/Script/EnhancedInput.EnhancedPlayerInput
+DefaultInputComponentClass=/Script/EnhancedInput.EnhancedInputComponent
+
+[/Script/EnhancedInput.EnhancedInputDeveloperSettings]
+bEnableUserSettings=True
+```
+
+Without the first two the pawn is given a plain `UInputComponent` and reads no bound actions. `bEnableUserSettings`
+lets Enhanced Input keep the player's rebound keys.
+
+### What `LogFlightControl` reports when something is missing
+
+`AFlightShipPawn::BeginPlay` checks the project settings and logs one `LogFlightControl` **Error** per problem,
+once per process:
+
+- `Project Settings > Engine > Physics > Tick Physics Async is off: the ship will not fly. Set
+  [/Script/Engine.PhysicsSettings] bTickPhysicsAsync=True (and AsyncFixedTimeStepSize=0.008333) in
+  Config/DefaultEngine.ini.`
+- `The async physics step is not 1/120 s: the flight laws are tuned for it and the ship would fly unevenly. Set
+  [/Script/Engine.PhysicsSettings] AsyncFixedTimeStepSize=0.008333 in Config/DefaultEngine.ini.`
+- `Enhanced Input user settings are off: rebound flight keys will not be kept. Set
+  [/Script/EnhancedInput.EnhancedInputDeveloperSettings] bEnableUserSettings=True in Config/DefaultInput.ini.`
+- `Project Settings > Engine > Input > Default Classes > Default Input Component Class is not Enhanced Input: the
+  ship ignores player input. Set [/Script/Engine.InputSettings]
+  DefaultInputComponentClass=/Script/EnhancedInput.EnhancedInputComponent in Config/DefaultInput.ini.`
+
+A ship whose `InputActions` is not fully assigned logs a **Warning** when possessed:
+`<pawn>: InputActions are not all assigned (see the ship Blueprint); the ship ignores player input.`
+
+## Make a ship
+
+Make a Blueprint subclass of `AFlightShipPawn` and set:
+
+- **BodyMesh** — the body's static mesh; it carries the collision, the mass and the camera.
+- **Tuning** — a `UFlightControlTuning` data asset (see *Tuning*); with none set the code defaults are flown.
+- **InputActions** — the nine input actions and the `IMC_Flight` context (see *Input*).
+
+The body is the simulated, collidable root and is hidden in game. `VisualRoot` is its child and carries the visible
+model, which tilts with the stick while the body, collision and camera do not.
+
+The Body's **scale** reaches `VisualRoot` and everything attached to it — the visible model, engine trails, muzzles.
+The sample ship keeps its Body unscaled at `(1, 1, 1)` and sizes the hull in the mesh asset itself, so a model copied
+from it comes out at its mesh size. Keep the Body unscaled (size the collision mesh asset instead), or give
+`VisualRoot` a compensating relative scale.
+
+### Showing the ship: two styles
+
+- **`bVisualCopiesBody = true`** (the default): `VisualMesh` shows the body's mesh and materials, so one mesh does
+  both jobs.
+- **`bVisualCopiesBody = false`**: `VisualMesh` stays empty; hang your own static (or skeletal) meshes under
+  **`VisualRoot`** and centre them on `VisualRoot`'s origin. The visual root sits at the body's origin, so a model
+  whose centre is not there will swing when the model tilts.
+
+### `MeshYawOffsetDeg`
+
+In the tuning asset's **Body** group: the yaw, in degrees, from the control frame (+X forward) to the body mesh's
+frame. Use `0` for a mesh whose nose points along +X, `90` for one whose nose points along +Y, and so on. The camera
+looks along the control frame's nose (the mesh's nose), and `GetFlightForward` returns that nose in world space.
+
+### `GroundClearance`
+
+In the tuning asset's **Body** group: the distance, in metres, from the actor origin to the hull's bottom. Altitude
+and the landing detector measure from the hull bottom. For a mesh centred on its origin, set it to the hull's
+half-height — the sample hull is 1 m tall and uses `0.5`. The related contact values (`ContactAltitude`,
+`LandedMaxSpeed`, `LandedMaxAngularSpeed`, `LandedHoldTime`, `MinImpactSpeed`) are in the same group.
+
+## Tuning
+
+`/FlightControl/Tuning/DA_FlightControlTuning_Default` is a `UFlightControlTuning` data asset with two structs:
+
+- **Body** (`FFlightBodyParams`) — the mesh frame (`MeshYawOffsetDeg`), input shaping (stick/trigger deadzones and
+  stick curve), the camera probe radius, contact (friction, restitution, contact window/altitude, landed and impact
+  thresholds, `GroundClearance`) and the altitude trace range.
+- **Control** (`FFlightControlParams`) — speed (`Acceleration`, `Deceleration`, `TopSpeed`,
+  `AfterburnerMultiplier`, `AlignGain`), turn (`TurnRate`, `PitchRate`, `bInvertPitch`, `ControlInterpSpeed`,
+  `MaxAngularAccel`, `AutoLevelGain`, `MaxPitch`, `PitchLimitGain`), the model tilt (`MaxVisualRoll`,
+  `MaxVisualPitch`, `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free
+  look).
+
+`TurnRate` (flat turn) and `PitchRate` are fixed rates in degrees per second, independent of speed; only the pitch
+limit slows the nose near `MaxPitch`. The model's extra pitch is held inside the same limit: body pitch plus model
+pitch never passes `MaxPitch`, the model adding none at the limit and pulling back if the body is past it. The
+values can be edited while flying in PIE, except `Friction` and `Restitution`: those two are read once at
+`BeginPlay` into the body's physical material.
+
+The asset is binary. Tune a copy locally and send the numbers back to the team rather than committing the asset:
+editing `DA_FlightControlTuning_Default` itself makes the asset test fail, which pins it to the code defaults.
+Before pulling, throw local changes away with:
+
+```
+git checkout -- Plugins/FlightControl/Content/Tuning/DA_FlightControlTuning_Default.uasset
+```
+
+## Input
+
+`/FlightControl/Input/IMC_Flight` maps the actions as follows (actions with a name can be rebound through Enhanced
+Input user settings):
+
+| Action | Gamepad | Keyboard / mouse | Rebindable name |
+| --- | --- | --- | --- |
+| Turn | Left stick X | A / D | `Flight_TurnLeft_KBM`, `Flight_TurnRight_KBM` |
+| Pitch | Left stick Y (stick forward = nose down) | W / S (W = nose down) | `Flight_PitchDown_KBM`, `Flight_PitchUp_KBM` |
+| Throttle | Right trigger, or A held (full thrust) | Left Shift | `Flight_Thrust_Pad`, `Flight_ThrustButton_Pad`, `Flight_Thrust_KBM` |
+| Afterburner | A with the right trigger pulled | Space (with Left Shift) | `Flight_Afterburner_Pad`, `Flight_Afterburner_KBM` |
+| Auto level | Y (hold) | R (hold) | `Flight_AutoLevel_Pad`, `Flight_AutoLevel_KBM` |
+| Free look | Right stick | Right mouse held + mouse | `Flight_FreeLook_KBM` |
+| Look | Right stick (`IA_FlightLookStick`) | Mouse (`IA_FlightLook`) | fixed axes |
+
+Hold Y or R to level off; the pitch also levels off by itself whenever the pitch stick is centred (W / S released),
+so the button is only needed to level off while the stick is held away from centre.
+
+The stick axes and the look axes are fixed; the layout follows the web prototype. The pad's A carries two names
+(`Flight_ThrustButton_Pad` and `Flight_Afterburner_Pad`); rebind both together to move it.
+
+`InputMappingPriority` on the pawn (default `0`) is the priority its context is added at. A game's own mapping
+contexts go above it (higher priority) so they can take keys from the flight when needed.
+
+### Player settings
+
+`UFlightPlayerSettings` is a `ULocalPlayerSubsystem` (get it from the local player). It applies to the flight every
+frame and keeps no save — the game's own settings screen owns persistence:
+
+- `SetInvertPitch` / `IsPitchInverted` — flips the pitch (stick and keys together).
+- `SetInvertFreeLook` / `IsFreeLookInverted` — flips the free-look pitch.
+- `SetMouseSensitivityScale` (clamped to 0.1–10) / `GetMouseSensitivityScale` — scales the mouse free look, not the
+  stick rate.
+- `GetActiveDevice` — `KeyboardMouse` or `Gamepad`, the device the player used last (for a key overlay).
+
+## Gameplay hooks
+
+### Reading the flight
+
+- `GetTelemetry()` — `FFlightTelemetry`: speed, horizontal and vertical speed, altitude, pitch and roll, body rates,
+  landed, throttle, afterburner, free look, max pitch rate, the model tilt and the active input device.
+- `GetFlightForward()` — the control frame's nose in world space (the mesh yawed by `MeshYawOffsetDeg`).
+- `GetFlightVelocity()` — the body's linear velocity, cm/s, world.
+
+### Events
+
+- `OnContact` — every hit on the body, as `FFlightContactEvent` (impact speed, point, normal, normal impulse, other
+  actor and component). It fires on every physics hit, including every frame while the ship rests against something,
+  so gameplay should not treat each event as a new impact. The game decides what counts as damage; the flight only
+  reports.
+- `OnReset` — after `ResetTo`.
+- `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
+
+### Moving and resetting
+
+```cpp
+Ship->ResetTo(SpawnTransform);                 // at rest: no velocity, thrust and afterburner off, view centred, model level
+Ship->TeleportTo(CheckpointTransform);        // keep the world velocity (warps, level streaming)
+Ship->AddVelocityImpulse(FVector(0, 10, 0));   // change the velocity by 10 m/s along +Y, whatever the mass
+```
+
+`ResetTo` broadcasts `OnReset`; the other two do not. It also clears the state that would otherwise outlive a
+respawn: the last hit's contact window, `Telemetry.bHasImpact` / `LastImpactMs`, the landing detector and the
+afterburner (an `OnAfterburnerChanged(false)` fires before `OnReset` when it was lit). `TeleportTo(FTransform)` is the
+plugin's own hook, not the engine's `AActor::TeleportTo(FVector, FRotator)` or the Blueprint **Teleport** node: it
+keeps the world velocity and snaps the camera to the new pose. Neither hook reports a contact for the move itself: an
+impact is measured from the velocity the ship has after the jump, never from the trajectory into it.
+
+### Blocking input
+
+Blocks silence inputs for a named reason until that reason is lifted; they apply to player input and to the debug
+override alike. Blocking the same reason again replaces its mask.
+
+The pitch has two bits, and they do different things:
+
+- `Pitch` zeroes the stick only. A centred pitch still levels off, so a blocked pitch leaves the ship actively
+  flying itself level.
+- `AutoLevel` stops the level-off itself: neither the auto-level button nor a centred stick moves the pitch, so the
+  nose holds the attitude it has.
+- To hold the attitude while the player's stick is silenced, block both: `Pitch | AutoLevel`.
+
+```cpp
+const int32 DialogueMask = static_cast<int32>(EFlightInputMask::Throttle) | static_cast<int32>(EFlightInputMask::Afterburner);
+Ship->BlockInput(TEXT("Dialogue"), DialogueMask);
+Ship->UnblockInput(TEXT("Dialogue"));
+```
+
+In Blueprint, call **Block Input** with reason `Dialogue` and the Throttle/Afterburner bits set in the mask, then
+**Unblock Input** with the same reason. `GetBlockedInput()` returns the union of every reason's mask.
+
+### Next
+
+PR 2 adds physics primitives, a camera modifier stack, a parameter multiplier stack and a debug panel.
+
+## Tests and smoke
+
+The runners are Windows batch files; each one just starts its script under `Scripts/Windows/` with Windows
+PowerShell 5.1. There is no bash version.
+
+| Purpose | Command |
+| --- | --- |
+| Build the editor target | `Plugins\FlightControl\Scripts\build_editor.bat` |
+| Run the automation tests | `Plugins\FlightControl\Scripts\run_tests.bat [filter]` |
+| Run one editor Python script | `Plugins\FlightControl\Scripts\run_editor_script.bat <script.py> <result json, relative to Saved\> [timeout]` |
+
+The runners look for the engine root (the folder that contains `Engine\`) in this order:
+
+1. The `ueRoot` in `Plugins/FlightControl/Scripts/testing.config.json`, when that file exists and `ueRoot` is not
+   empty.
+2. The `UE_ROOT` environment variable.
+3. The Epic Games Launcher install registered for the engine version in the `.uproject`.
+4. `%ProgramFiles%\Epic Games\UE_<version>`.
+
+To use an engine outside the Epic Games Launcher, copy `testing.config.json.example` to `testing.config.json` in the
+same folder and set `ueRoot`, escaping the backslashes (`"D:\\Program Files\\Epic Games\\UE_5.7"`); it must be an
+absolute path, since a relative value resolves against the folder the `.bat` was started from. The file is personal
+and is not tracked by git. `UE_BUILD`, `UE_CMD` and `UE_EDITOR` still override the three executables.
+
+Close this project's editor before building: Live Coding holds a lock on the module DLL. The test runner prints one
+line per spec and ends with `RESULT succeeded=N failed=0 notRun=0`.
+
+Every timeout counts as a failure: the runner kills the editor it started and prints
+`TIMEOUT: the editor did not exit in time`, even when the script already wrote an `OK` result. After the editor exits,
+`run_editor_script` also puts the player's saves back if a backup is still pending (a timeout kill, a crash, or a
+failed restore), prints `SAVES RESTORED BY THE RUNNER` and fails the run.
+
+`run_editor_script`'s default timeout is 900 s; pass 1800 the first time, when shaders compile. `run_tests` waits
+3600 s by default (`TEST_TIMEOUT` overrides it).
+The local MCP plugin used during development (`Plugins/UnrealMcp/`) is not in the repository.
+
+### Writing an editor script
+
+`run_editor_script` starts a fresh editor with `-ExecutePythonScript -unattended -UseFixedTimeStep -FPS=120`, so no
+dialog or crash-report prompt can wait for a click and the frame step is a fixed 1/120 s, close to the async
+physics step of 0.008333 s (just under 1/120 s), so game time keeps in step with the physics. A slow machine only
+stretches wall time; with no frame-rate cap a fast machine can run game time faster than real time, so nothing
+should be paced by the wall clock and a run watched on screen looks sped up. That editor quits as soon as the
+script's top level returns. A script that defers work (opening a level, PIE, asset creation) must therefore call
+
+```python
+unreal.EditorPythonScripting.set_keep_python_script_alive(True)
+```
+
+before it returns, write its JSON result (the runner exports the output path as `FLIGHT_RESULT`), and, when
+`FLIGHT_QUIT_WHEN_DONE == "1"`, quit the editor itself with `unreal.SystemLibrary.quit_editor()` — in a `finally`,
+so a failure reports instead of waiting for the timeout. The runner prints `OK` only when the result's `ok` is
+true.
+
+### The PIE smoke
+
+```
+Plugins\FlightControl\Scripts\run_editor_script.bat Plugins\FlightControl\Scripts\Editor\Smoke\pie_flight_smoke.py FlightTests\pie_flight_smoke.json 1800
+```
+
+It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship through seventeen timed phases (hover,
+turn in place, pitch in place, full thrust, afterburner, thrust turn, slowing turn, stop, blocked throttle,
+impulse, unblocked thrust, reset) and checks the measured telemetry and events. The map has no floor, so the
+altitude trace has nothing to find and one check only asks that the ship touch nothing — one of the five planet
+spheres included. The world delta is recorded on every tick; the `frame_time_kept_physics_in_step` guard requires
+both its minimum and maximum to be exactly 1/120 s (within 1e-6), so it fails when the runner's fixed step is
+missing or different (a smoke started from an interactive editor, or the flags dropped), and the phase checks fail
+alongside it rather than instead of it. The result is `Saved/FlightTests/pie_flight_smoke.json`; all eighteen
+checks must be true.
+Before PIE it moves `Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it back afterwards, so a run
+never touches the player's saved keys.
+
+### Sample content
+
+The sample uses engine content only:
+
+- `SM_FlightSampleHull` — an elongated octahedron: 375 cm long, 250 cm wide, 100 cm high, flat shaded, with the
+  longer nose half on +X; one material slot (`BasicShapeMaterial`) and one convex collision element. The design
+  vertices are shifted so the volume centroid sits on the pivot, and `BP_FlightSampleShip` uses it unscaled.
+- `L_FlightTest` — the engine's Basic template (`/Engine/Maps/Templates/Template_Default`), so it has the template's
+  sky and lighting (directional light, sky light, sky atmosphere, volumetric cloud, height fog and sky sphere)
+  unchanged. The template's floor is deleted, its PlayerStart is moved 30 m up facing +X, and five white planet
+  spheres (`/Engine/BasicShapes/Sphere`, `BasicShapeMaterial`) sit at 150 m to 900 m radii as references.
+- `BP_FlightTestGameMode` — the test map's game mode, with the sample ship as its default pawn and the test map's
+  debug tools: `AFlightDebugHUD` draws the flight telemetry (speed in km/h, position, rotation, velocity, rates, a
+  ten-cell throttle bar, model tilt, free look, ground and device) in the top-left corner, and
+  `AFlightTestPlayerController` toggles it with **Tab** or the pad's **View** button and resets the ship to its
+  spawn with **Backspace** or the pad's **Menu** button. The throttle line is orange while the afterburner is lit
+  and green otherwise; the impact line is red, yellow or green by severity and silver with no impact; the other
+  lines are white. Both classes are only for the test map; a game brings its own HUD and player controller.
+
+The sample assets (input, tuning, hull and ship, game mode and test map) are edited directly in the editor. Share
+tuning changes as numbers rather than committing the changed assets.
+
+The plugin's `Content/` is stored in Git LFS; after cloning the repository, run `git lfs pull` before opening the
+sample.

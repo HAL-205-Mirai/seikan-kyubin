@@ -1,0 +1,170 @@
+#include "Misc/AutomationTest.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/CollisionProfile.h"
+#include "Engine/World.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "FlightShipTestWorld.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+BEGIN_DEFINE_SPEC(FFlightShipPawnSpec, "FlightControl.Ship.FlightShipPawn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	UWorld* World = nullptr;
+	AFlightShipPawn* Ship = nullptr;
+
+	void TickShip(float Dt)
+	{
+		FlightShipTest::TickShip(Ship, Dt);
+	}
+
+	void Input(const FFlightRawInput& Raw, float Seconds)
+	{
+		FlightShipTest::Input(Ship, Raw, Seconds);
+	}
+
+END_DEFINE_SPEC(FFlightShipPawnSpec)
+
+void FFlightShipPawnSpec::Define()
+{
+	BeforeEach([this]()
+	{
+		// A bare game world: no game mode, no controller, and a ship without a mesh (so no physics body).
+		World = FlightShipTest::CreateWorld();
+		Ship = FlightShipTest::SpawnShip(World);
+		TestNotNull(TEXT("ship spawned"), Ship);
+	});
+
+	AfterEach([this]()
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		World = nullptr;
+		Ship = nullptr;
+	});
+
+	It("shows the ship through a collision-free visual mesh", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UStaticMeshComponent* Visual = Ship->GetVisualMesh();
+		UStaticMeshComponent* Body = Ship->GetBody();
+		if (!TestNotNull(TEXT("visual mesh"), Visual) || !TestNotNull(TEXT("body"), Body))
+		{
+			return;
+		}
+		TestTrue(TEXT("visual mesh under the visual root"), Visual->GetAttachParent() == Ship->GetVisualRoot());
+		TestTrue(TEXT("visual root on the body"), Ship->GetVisualRoot()->GetAttachParent() == Body);
+		TestEqual(TEXT("no collision"), Visual->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		TestTrue(TEXT("body hidden in game"), Body->bHiddenInGame);
+		TestFalse(TEXT("visual shown"), Visual->bHiddenInGame);
+		TestEqual(TEXT("body keeps its collision"), Body->GetCollisionProfileName(), UCollisionProfile::PhysicsActor_ProfileName);
+	});
+
+	It("tilts the model with the left stick, standing still", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		FFlightRawInput Raw;
+		Raw.Turn = 1.f;
+		Raw.Pitch = 1.f;
+		Input(Raw, 1.f);
+		TestEqual(TEXT("roll"), Ship->GetTelemetry().VisualRollDeg, 70.f, 0.5f);
+		TestEqual(TEXT("pitch"), Ship->GetTelemetry().VisualPitchDeg, 20.f, 0.5f);
+		TestFalse(TEXT("mesh turned"), Ship->GetVisualRoot()->GetRelativeRotation().Quaternion().Equals(FQuat::Identity, 1e-3));
+		Input(FFlightRawInput(), 1.f);
+		TestEqual(TEXT("released: roll back"), Ship->GetTelemetry().VisualRollDeg, 0.f, 0.5f);
+	});
+
+	It("applies the rules: steering without thrust, level-off on a centred pitch", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		FFlightRawInput Raw;
+		Raw.Pitch = 1.f;
+		Input(Raw, 0.1f);
+		TestFalse(TEXT("no thrust, pitch held: steering"), Ship->GetTelemetry().bAutoLevel);
+		Raw.Pitch = 0.f;
+		Raw.Turn = 1.f;
+		Input(Raw, 0.1f);
+		TestTrue(TEXT("turning, pitch centred: levelling"), Ship->GetTelemetry().bAutoLevel);
+	});
+
+	It("uses the code's tuning without a tuning asset", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		TestEqual(TEXT("active"), Ship->GetControlParams().TurnRate, 60.f);
+		FFlightControlParams Effective;
+		Ship->GetEffectiveControlParams(Effective);
+		TestEqual(TEXT("effective"), Effective.MaxVisualRoll, 70.f);
+	});
+
+	It("tilts whatever hangs under the visual root, never the body or the camera", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		USceneComponent* Part = NewObject<USceneComponent>(Ship);
+		Part->SetupAttachment(Ship->GetVisualRoot());
+		Part->RegisterComponent();
+		FFlightRawInput Raw;
+		Raw.Turn = 1.f;
+		Input(Raw, 1.f);
+		TestFalse(TEXT("part tilted"), Part->GetComponentQuat().Equals(Ship->GetBody()->GetComponentQuat(), 1e-3));
+		TestTrue(TEXT("body level"), Ship->GetBody()->GetRelativeRotation().Quaternion().Equals(FQuat::Identity, 1e-6));
+		TestTrue(TEXT("camera arm on the body"), Ship->FindComponentByClass<USpringArmComponent>()->GetAttachParent() == Ship->GetBody());
+	});
+
+	It("never lets the engine pull the body down", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		TestFalse(TEXT("no engine gravity"), Ship->GetBody()->BodyInstance.bEnableGravity);
+	});
+
+	It("reports the pitch rate it flies at", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		TickShip(0.01f);
+		TestEqual(TEXT("MaxPitchRateDeg"), Ship->GetTelemetry().MaxPitchRateDeg, 65.f);
+	});
+
+	It("follows the camera collision setting from construction and OnConstruction on", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		USpringArmComponent* Arm = Ship->FindComponentByClass<USpringArmComponent>();
+		if (!TestNotNull(TEXT("spring arm"), Arm))
+		{
+			return;
+		}
+		// The arm must not wait for the first tick to follow the tuning: it is off by default, and the hard-set the
+		// constructor and OnConstruction used to do turned it on before any camera update could correct it.
+		const bool bCollisionTest = FFlightControlParams().bCameraCollisionTest;
+		TestTrue(TEXT("after construction: follows bCameraCollisionTest"), Arm->bDoCollisionTest == bCollisionTest);
+		Ship->ExecuteConstruction(Ship->GetActorTransform(), nullptr, nullptr);
+		TestTrue(TEXT("after OnConstruction: follows bCameraCollisionTest"), Arm->bDoCollisionTest == bCollisionTest);
+	});
+}
+
+#endif

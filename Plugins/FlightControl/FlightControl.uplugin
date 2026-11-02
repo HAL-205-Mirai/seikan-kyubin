@@ -1,0 +1,15 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "Flight Control",
+	"Description": "Ship flight control ported from FCS_TestDemo's Jet4: flat turns and pitch with the wings held level, a visual-only model tilt, and hooks for gameplay.",
+	"Category": "Gameplay",
+	"CanContainContent": true,
+	"IsBetaVersion": true,
+	"Modules": [
+		{ "Name": "FlightCore", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "FlightShip", "Type": "Runtime", "LoadingPhase": "Default" }
+	],
+	"Plugins": [ { "Name": "EnhancedInput", "Enabled": true } ]
+}
