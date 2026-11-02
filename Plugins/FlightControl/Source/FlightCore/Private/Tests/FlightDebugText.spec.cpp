@@ -24,6 +24,7 @@ void FFlightDebugTextSpec::Define()
 		T.bAutoLevel = false;
 		T.bHasGround = false;
 		T.bHasImpact = false;
+		T.HeadingDeg = 123.4f; // apart from the rotation's yaw, so the line shows that the heading comes from the telemetry
 		const FFlightBodyParams P;
 		const TArray<FFlightDebugLine> Lines = FlightDebugText::Lines(
 			T, P, FVector(100.0, -250.0, 3000.0), FRotator(10.0, 90.0, 0.0), FVector(1200.0, 0.0, 200.0));
@@ -34,7 +35,7 @@ void FFlightDebugTextSpec::Define()
 		}
 		TestEqualSensitive(TEXT("speed"), Lines[0].Text, FString(TEXT("Speed 44 km/h  12.3 m/s (H 12.0, V 2.0)")));
 		TestEqualSensitive(TEXT("position"), Lines[1].Text, FString(TEXT("Position 1.0, -2.5, 30.0 m")));
-		TestEqualSensitive(TEXT("rotation"), Lines[2].Text, FString(TEXT("Rotation P 10.0  Y 90.0  R 0.0 deg")));
+		TestEqualSensitive(TEXT("rotation"), Lines[2].Text, FString(TEXT("Rotation P 10.0  Y 90.0  R 0.0 deg  heading 123.4")));
 		TestEqualSensitive(TEXT("velocity"), Lines[3].Text, FString(TEXT("Velocity 12.0, 0.0, 2.0 m/s")));
 		TestEqualSensitive(TEXT("rates"), Lines[4].Text, FString(TEXT("Rates R 0.0  P 0.0  Y 0.0 deg/s")));
 		TestEqualSensitive(TEXT("throttle"), Lines[5].Text, FString(TEXT("Throttle [|||||.....]  50%  Afterburner on  Auto-level off")));

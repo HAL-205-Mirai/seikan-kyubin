@@ -94,7 +94,9 @@ namespace FlightTelemetry
 
 	/**
 	 * The nose's world yaw in deg: 0 = world +X, 90 = world +Y, turning right is positive, range [0, 360).
-	 * A nearly vertical nose (its flat length squared <= 1e-4, for a unit Forward) keeps PreviousHeadingDeg.
+	 * A nearly vertical nose (its flat length squared <= 1e-4, for a unit Forward) keeps PreviousHeadingDeg. A Forward with
+	 * a NaN or infinite component gives 0 (FVector::ContainsNaN catches both). A heading that comes out as -0, or that
+	 * rounds up to 360 in float, is returned as 0, so a display never prints "-0" or "nan".
 	 */
 	FLIGHTCORE_API float HeadingDeg(const FVector& Forward, float PreviousHeadingDeg);
 }

@@ -55,7 +55,7 @@ namespace FlightDebugText
 		return {
 			{ FString::Printf(TEXT("Speed %.0f km/h  %.1f m/s (H %.1f, V %.1f)"), T.SpeedMs * MsToKmh, T.SpeedMs, T.HSpeedMs, T.VSpeedMs) },
 			{ FString::Printf(TEXT("Position %.1f, %.1f, %.1f m"), LocationM.X, LocationM.Y, LocationM.Z) },
-			{ FString::Printf(TEXT("Rotation P %.1f  Y %.1f  R %.1f deg"), Rotation.Pitch, Rotation.Yaw, Rotation.Roll) },
+			{ FString::Printf(TEXT("Rotation P %.1f  Y %.1f  R %.1f deg  heading %.1f"), Rotation.Pitch, Rotation.Yaw, Rotation.Roll, T.HeadingDeg) },
 			{ FString::Printf(TEXT("Velocity %.1f, %.1f, %.1f m/s"), VelocityMs.X, VelocityMs.Y, VelocityMs.Z) },
 			{ FString::Printf(TEXT("Rates R %.1f  P %.1f  Y %.1f deg/s"), T.RatesDeg.X, T.RatesDeg.Y, T.RatesDeg.Z) },
 			{ FString::Printf(TEXT("Throttle [%s]  %.0f%%  Afterburner %s  Auto-level %s"),
