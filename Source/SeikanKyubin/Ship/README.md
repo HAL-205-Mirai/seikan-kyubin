@@ -109,12 +109,12 @@ Named places on the ship, one scene component each, read with `GetAttachPoint(ES
 component) or `GetAttachPointTransform(...)` (its world transform); in Blueprint, **Get Attach Point** with a
 dropdown. Attach your effects to the component, or spawn things at its transform.
 
-- `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 3 m forward of the ship's centre); also
-  `GetCargoMuzzleTransform()`. It follows the flight direction, not the model's bank, so cargo leaves where the ship
-  is going.
-- `WingTipLeft` / `WingTipRight` — on the visual root, at the model's sides; also `GetWingTipLeft()` /
-  `GetWingTipRight()`. They follow the model's bank and extra pitch, so trails and speed effects leave from the
-  visible wings.
+- `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 3 m forward of the ship's centre); cargo
+  leaves at `GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle)`. It follows the flight direction, not the
+  model's bank, so cargo leaves where the ship is going.
+- `WingTipLeft` / `WingTipRight` — on the visual root, at the model's sides, read with
+  `GetAttachPoint(ESeikanAttachPoint::WingTipLeft / WingTipRight)`. They follow the model's bank and extra pitch, so
+  trails and speed effects leave from the visible wings.
 
 ### The table
 

@@ -142,12 +142,6 @@ void FSeikanShipPawnSpec::Define()
 		}
 
 		TestTrue(TEXT("ship model hangs on the visual root"), Ship->GetShipModel()->GetAttachParent() == Ship->GetVisualRoot());
-		TestTrue(TEXT("GetCargoMuzzle is the cargo muzzle point"),
-			Ship->GetCargoMuzzle() == Ship->GetAttachPoint(ESeikanAttachPoint::CargoMuzzle));
-		TestTrue(TEXT("GetWingTipLeft is the left wing tip point"),
-			Ship->GetWingTipLeft() == Ship->GetAttachPoint(ESeikanAttachPoint::WingTipLeft));
-		TestTrue(TEXT("GetWingTipRight is the right wing tip point"),
-			Ship->GetWingTipRight() == Ship->GetAttachPoint(ESeikanAttachPoint::WingTipRight));
 	});
 
 	It("has no attach point for Count", [this]()
@@ -169,8 +163,15 @@ void FSeikanShipPawnSpec::Define()
 		ASeikanShipPawn* Ship = SpawnShip();
 		ASeikanShipPawn* Other = SpawnShipAt(FVector(1000.0, 0.0, 0.0));
 		const FSeikanAttachPointSpec* Row = SeikanAttachPoints::FindSpec(ESeikanAttachPoint::WingTipRight);
+		// The components before the nudges; a missing point is a named failure, not the crash the dereference would be.
+		USceneComponent* const RightTip = Ship ? Ship->GetAttachPoint(ESeikanAttachPoint::WingTipRight) : nullptr;
+		USceneComponent* const LeftTip = Ship ? Ship->GetAttachPoint(ESeikanAttachPoint::WingTipLeft) : nullptr;
+		USceneComponent* const OtherRightTip = Other ? Other->GetAttachPoint(ESeikanAttachPoint::WingTipRight) : nullptr;
 		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("other ship spawned"), Other)
-			|| !TestNotNull(TEXT("the wing tip row"), Row))
+			|| !TestNotNull(TEXT("the wing tip row"), Row)
+			|| !TestNotNull(TEXT("the right wing tip component"), RightTip)
+			|| !TestNotNull(TEXT("the left wing tip component"), LeftTip)
+			|| !TestNotNull(TEXT("the other ship's right wing tip"), OtherRightTip))
 		{
 			return;
 		}
@@ -178,11 +179,11 @@ void FSeikanShipPawnSpec::Define()
 		const FVector Before = Row->OffsetM * 100.0;
 
 		TestTrue(TEXT("nudge the right wing tip"), Ship->NudgeAttachPoint(ESeikanAttachPoint::WingTipRight, FVector(0.1, 0.2, 0.0)));
-		TestTrue(*FString::Printf(TEXT("right wing tip moved: %s"), *Ship->GetWingTipRight()->GetRelativeLocation().ToString()),
-			Ship->GetWingTipRight()->GetRelativeLocation().Equals(Before + FVector(10.0, 20.0, 0.0), 1e-3));
-		TestTrue(*FString::Printf(TEXT("left wing tip follows, mirrored: %s"), *Ship->GetWingTipLeft()->GetRelativeLocation().ToString()),
-			Ship->GetWingTipLeft()->GetRelativeLocation().Equals(FVector(Before.X + 10.0, -(Before.Y + 20.0), Before.Z), 1e-3));
-		TestTrue(TEXT("the other ship keeps its wing tip"), Other->GetWingTipRight()->GetRelativeLocation().Equals(Before, 1e-3));
+		TestTrue(*FString::Printf(TEXT("right wing tip moved: %s"), *RightTip->GetRelativeLocation().ToString()),
+			RightTip->GetRelativeLocation().Equals(Before + FVector(10.0, 20.0, 0.0), 1e-3));
+		TestTrue(*FString::Printf(TEXT("left wing tip follows, mirrored: %s"), *LeftTip->GetRelativeLocation().ToString()),
+			LeftTip->GetRelativeLocation().Equals(FVector(Before.X + 10.0, -(Before.Y + 20.0), Before.Z), 1e-3));
+		TestTrue(TEXT("the other ship keeps its wing tip"), OtherRightTip->GetRelativeLocation().Equals(Before, 1e-3));
 		TestEqualSensitive(TEXT("the row to paste"), Ship->DescribeAttachPointRow(ESeikanAttachPoint::WingTipRight),
 			SeikanAttachPoints::FormatRow(*Row, Row->OffsetM + FVector(0.1, 0.2, 0.0)));
 		TestEqualSensitive(TEXT("the mirror describes its row"), Ship->DescribeAttachPointRow(ESeikanAttachPoint::WingTipLeft),
@@ -191,8 +192,8 @@ void FSeikanShipPawnSpec::Define()
 		// Nudging the mirror moves the row's point with Y negated: 0.2 m inward on the left (+Y) takes the right's
 		// +0.2 m back.
 		TestTrue(TEXT("nudge the left wing tip"), Ship->NudgeAttachPoint(ESeikanAttachPoint::WingTipLeft, FVector(0.0, 0.2, 0.0)));
-		TestTrue(*FString::Printf(TEXT("right wing tip back on Y: %s"), *Ship->GetWingTipRight()->GetRelativeLocation().ToString()),
-			Ship->GetWingTipRight()->GetRelativeLocation().Equals(Before + FVector(10.0, 0.0, 0.0), 1e-3));
+		TestTrue(*FString::Printf(TEXT("right wing tip back on Y: %s"), *RightTip->GetRelativeLocation().ToString()),
+			RightTip->GetRelativeLocation().Equals(Before + FVector(10.0, 0.0, 0.0), 1e-3));
 	});
 
 #if !UE_BUILD_SHIPPING
@@ -323,10 +324,9 @@ void FSeikanShipPawnSpec::Define()
 			return;
 		}
 		const FVector Expected = FVector(1000.0, 0.0, 0.0) + FRotator(0.0, 90.0, 0.0).RotateVector(Row->OffsetM * 100.0);
-		TestTrue(*FString::Printf(TEXT("muzzle at %s, expected %s"), *Ship->GetCargoMuzzleTransform().GetLocation().ToString(),
-			*Expected.ToString()), Ship->GetCargoMuzzleTransform().GetLocation().Equals(Expected, 0.01));
-		TestTrue(TEXT("the same as the attach point's transform"),
-			Ship->GetCargoMuzzleTransform().Equals(Ship->GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle)));
+		const FTransform Muzzle = Ship->GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle);
+		TestTrue(*FString::Printf(TEXT("muzzle at %s, expected %s"), *Muzzle.GetLocation().ToString(),
+			*Expected.ToString()), Muzzle.GetLocation().Equals(Expected, 0.01));
 	});
 
 	It("measures the distance to the solar system's centre in metres", [this]()

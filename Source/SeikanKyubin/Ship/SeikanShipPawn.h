@@ -89,10 +89,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
 	FTransform GetAttachPointTransform(ESeikanAttachPoint Point) const;
 
-	/** The cargo muzzle's world transform: where a cargo shot leaves the ship, and its frame. */
-	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
-	FTransform GetCargoMuzzleTransform() const { return GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle); }
-
 	/**
 	 * The distance from the ship to the solar system's centre, in metres: the first ASolarSystemActor's location, or
 	 * the world origin when the level has no solar system.
@@ -102,15 +98,6 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	UStaticMeshComponent* GetShipModel() const { return ShipModel; }
-
-	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
-	USceneComponent* GetCargoMuzzle() const { return GetAttachPoint(ESeikanAttachPoint::CargoMuzzle); }
-
-	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
-	USceneComponent* GetWingTipLeft() const { return GetAttachPoint(ESeikanAttachPoint::WingTipLeft); }
-
-	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
-	USceneComponent* GetWingTipRight() const { return GetAttachPoint(ESeikanAttachPoint::WingTipRight); }
 
 	/**
 	 * Where Point sits in the ship's unscaled frame (cm): its anchor on the model plus its table offset and this
