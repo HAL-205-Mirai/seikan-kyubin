@@ -248,7 +248,7 @@ void AFlightShipPawn::AsyncPhysicsTickActor(float DeltaTime, float SimTime)
 
 	const FQuat MeshWorld = Handle->R();
 	const FQuat ControlWorld = FlightCoreMath::ControlToWorld(MeshWorld, Cmd.BodyParams);
-	const FVector LinearAccel = FlightControlMath::LinearAccelWorld(ControlWorld, Handle->V(), Cmd.Command, Cmd.ControlParams, DeltaTime);
+	const FVector LinearAccel = FlightControlMath::LinearAccelWorld(DriftState, ControlWorld, Handle->V(), Cmd.Command, false, Cmd.ControlParams, DeltaTime);
 	const FVector AngularAccel = FlightControlMath::AngularAccelWorld(ControlWorld, Handle->W(), Cmd.Command, Cmd.ControlParams);
 
 	// Each law works in accelerations; scale by mass and inertia once, here.

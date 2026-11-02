@@ -5,6 +5,7 @@
 #include "FlightContact.h"
 #include "FlightControlParams.h"
 #include "FlightControlTuning.h"
+#include "FlightDriftState.h"
 #include "FlightInput.h"
 #include "FlightInputActions.h"
 #include "FlightPilot.h"
@@ -167,6 +168,8 @@ private:
 	FFlightVisualTilt Tilt;
 	FFlightTelemetry Telemetry;
 	FFlightLandingDetector Landing;
+	/** The drift's step-to-step state, owned by the physics thread; the game thread never reads it directly. */
+	FFlightDriftState DriftState;
 	FVector PrevVelocity = FVector::ZeroVector;
 	double LastHitTime = -1.0e9;
 	bool bDebugOverride = false;
