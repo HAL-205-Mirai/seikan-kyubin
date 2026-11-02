@@ -5,8 +5,8 @@
 #include "FlightControlParams.generated.h"
 
 /**
- * Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, camera and free look. Ported
- * from FCS_TestDemo's Jet4 (af98902); the wings stay level and the model tilt is visual only.
+ * Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free
+ * look. Ported from FCS_TestDemo's Jet4 (af98902); the wings stay level and the model tilt is visual only.
  */
 USTRUCT(BlueprintType)
 struct FLIGHTCORE_API FFlightControlParams
@@ -32,6 +32,54 @@ struct FLIGHTCORE_API FFlightControlParams
 	/** How hard the velocity is pulled back onto the nose: acceleration per m/s of sideways speed, 1/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
 	float AlignGain = 8.f;
+
+	/** Seconds without grip after a hull impact, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
+	float ContactGripLossSeconds = 0.35f;
+
+	/** Yaw rate multiplier with the handbrake held: 60 x 1.5 = 90 deg/s at the defaults. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftTurnMultiplier = 1.5f;
+
+	/** Rate the velocity's heading swings toward the nose with the handbrake at full turn, deg/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftSteerRate = 40.f;
+
+	/** Grip that turns the velocity back onto the nose while the handbrake is held, 1/s (0 = the drift keeps its slip). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftAlignGain = 0.f;
+
+	/** How fast the release boost charges while drifting and thrusting, 1/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftChargeRate = 1.f;
+
+	/** Drifting needs more than this; also the least speed a release boosts at, m/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftMinSpeed = 16.f;
+
+	/** Speed cap with the handbrake held; the afterburner does not raise it, m/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftMaxSpeed = 80.f;
+
+	/** Sideslip angle at which the held handbrake counts as a drift, deg. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0", ClampMax = "90"))
+	float DriftMinSlip = 10.f;
+
+	/** Least charge a released handbrake grants its boost from, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0", ClampMax = "1"))
+	float DriftBoostMinCharge = 0.15f;
+
+	/** How long a release boost runs, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftBoostSeconds = 0.6f;
+
+	/** Release boost: speed gained per second at full boost power, m/s^2. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftBoostAccel = 360.f;
+
+	/** Speed cap during a release boost, m/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftBoostSpeed = 240.f;
 
 	/** Horizontal turn rate at full left-stick turn, deg/s; independent of speed. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Turn", meta = (ClampMin = "0"))
@@ -70,7 +118,7 @@ struct FLIGHTCORE_API FFlightControlParams
 
 	/** Model roll at full left-stick turn, deg: the visible ship banks, the body does not. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Model", meta = (ClampMin = "0", ClampMax = "90"))
-	float MaxVisualRoll = 70.f;
+	float MaxVisualRoll = 60.f;
 
 	/** Extra model pitch at full left-stick pitch, deg, on top of the body's own pitch. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Model", meta = (ClampMin = "0", ClampMax = "45"))
@@ -134,4 +182,16 @@ struct FLIGHTCORE_API FFlightControlParams
 	/** Shaped right stick deflection that counts as looking around. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "1"))
 	float StickLookEngageThreshold = 0.05f;
+
+	/** Camera roll at a full TurnRate yaw, deg: + = right side down, like the model's VisualRollDeg. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "45"))
+	float CameraRollMax = 15.f;
+
+	/** Deadzone on the yaw rate's share of TurnRate under which the camera does not roll, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "1"))
+	float CameraRollDeadzone = 0.1f;
+
+	/** How fast the camera roll eases toward its target, 1/s (0 = at once). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float CameraRollInterpSpeed = 3.f;
 };

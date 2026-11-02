@@ -18,9 +18,34 @@ void FFlightControlParamsSpec::Define()
 		TestEqual(TEXT("TurnRate"), C.TurnRate, 60.f);
 		TestEqual(TEXT("PitchRate"), C.PitchRate, 65.f);
 		TestEqual(TEXT("MaxPitch"), C.MaxPitch, 70.f);
-		TestEqual(TEXT("MaxVisualRoll"), C.MaxVisualRoll, 70.f);
+		TestEqual(TEXT("MaxVisualRoll"), C.MaxVisualRoll, 60.f);
 		TestEqual(TEXT("MaxVisualPitch"), C.MaxVisualPitch, 20.f);
 		TestEqual(TEXT("VisualTiltSpeed"), C.VisualTiltSpeed, 8.f);
+	});
+
+	It("defaults to the design's drift, release-boost and grip-loss values", [this]()
+	{
+		const FFlightControlParams C;
+		TestEqual(TEXT("DriftTurnMultiplier"), C.DriftTurnMultiplier, 1.5f);
+		TestEqual(TEXT("DriftSteerRate"), C.DriftSteerRate, 40.f);
+		TestEqual(TEXT("DriftAlignGain"), C.DriftAlignGain, 0.f);
+		TestEqual(TEXT("DriftChargeRate"), C.DriftChargeRate, 1.f);
+		TestEqual(TEXT("DriftMinSpeed"), C.DriftMinSpeed, 16.f);
+		TestEqual(TEXT("DriftMaxSpeed"), C.DriftMaxSpeed, 80.f);
+		TestEqual(TEXT("DriftMinSlip"), C.DriftMinSlip, 10.f);
+		TestEqual(TEXT("DriftBoostMinCharge"), C.DriftBoostMinCharge, 0.15f);
+		TestEqual(TEXT("DriftBoostSeconds"), C.DriftBoostSeconds, 0.6f);
+		TestEqual(TEXT("DriftBoostAccel"), C.DriftBoostAccel, 360.f);
+		TestEqual(TEXT("DriftBoostSpeed"), C.DriftBoostSpeed, 240.f);
+		TestEqual(TEXT("ContactGripLossSeconds"), C.ContactGripLossSeconds, 0.35f);
+	});
+
+	It("defaults to the design's camera roll values", [this]()
+	{
+		const FFlightControlParams C;
+		TestEqual(TEXT("CameraRollMax"), C.CameraRollMax, 15.f);
+		TestEqual(TEXT("CameraRollDeadzone"), C.CameraRollDeadzone, 0.1f);
+		TestEqual(TEXT("CameraRollInterpSpeed"), C.CameraRollInterpSpeed, 3.f);
 	});
 
 	It("keeps af98902's speed, level-off, controller, camera and free look defaults", [this]()
@@ -78,6 +103,25 @@ void FFlightControlParamsSpec::Define()
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, BaseFOV), TEXT("ClampMax"), FlightCoreLimits::MaxCameraFOV);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, FreeLookYawLimit), TEXT("ClampMax"), FlightCoreLimits::MaxFreeLookYaw);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, FreeLookPitchLimit), TEXT("ClampMax"), FlightCoreLimits::MaxFreeLookPitch);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSlip), TEXT("ClampMax"), FlightCoreLimits::MaxDriftMinSlip);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollMax), TEXT("ClampMax"), FlightCoreLimits::MaxCameraRoll);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostMinCharge), TEXT("ClampMax"), 1.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollDeadzone), TEXT("ClampMax"), 1.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSlip), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollMax), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostMinCharge), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollDeadzone), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftTurnMultiplier), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftSteerRate), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftAlignGain), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftChargeRate), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSpeed), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMaxSpeed), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostSeconds), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostAccel), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostSpeed), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, ContactGripLossSeconds), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollInterpSpeed), TEXT("ClampMin"), 0.f);
 	});
 #endif
 }

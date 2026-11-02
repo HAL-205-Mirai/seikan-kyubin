@@ -255,6 +255,34 @@ void FFlightControlMathSpec::Define()
 			TestEqual(TEXT("thrust"), Out.Thrust, 0.5f, 1e-5f);
 			TestTrue(TEXT("afterburner"), Out.bAfterburner);
 		});
+		It("passes the handbrake through and keeps the afterburner dark while it is held", [this]()
+		{
+			FFlightRawInput Raw;
+			Raw.bHandbrake = true;
+			const FFlightCommand Held = FlightControlMath::ShapeInput(Raw, P, C);
+			TestTrue(TEXT("C / pad B passes through"), Held.bHandbrake);
+			Raw.bAfterburner = true;
+			Raw.Throttle = 1.f;
+			const FFlightCommand Pulled = FlightControlMath::ShapeInput(Raw, P, C);
+			TestFalse(TEXT("trigger pulled: afterburner stays dark"), Pulled.bAfterburner);
+			TestTrue(TEXT("handbrake still held"), Pulled.bHandbrake);
+			TestEqual(TEXT("the thrust itself is untouched"), Pulled.Thrust, 1.f);
+		});
+		It("changes nothing else in the command with the handbrake", [this]()
+		{
+			FFlightRawInput Raw;
+			Raw.Pitch = 0.7f;
+			Raw.Turn = -0.4f;
+			Raw.Throttle = 0.525f; // shaped to 0.5
+			const FFlightCommand Without = FlightControlMath::ShapeInput(Raw, P, C);
+			Raw.bHandbrake = true;
+			const FFlightCommand With = FlightControlMath::ShapeInput(Raw, P, C);
+			TestEqual(TEXT("pitch"), With.Pitch, Without.Pitch, 1e-6f);
+			TestEqual(TEXT("turn"), With.Turn, Without.Turn, 1e-6f);
+			TestEqual(TEXT("thrust"), With.Thrust, Without.Thrust, 1e-6f);
+			TestTrue(TEXT("afterburner unchanged"), With.bAfterburner == Without.bAfterburner);
+			TestTrue(TEXT("auto-level unchanged"), With.bAutoLevel == Without.bAutoLevel);
+		});
 	});
 
 	Describe("Translation", [this]()
@@ -414,6 +442,22 @@ void FFlightControlMathSpec::Define()
 			TestTrue(TEXT("only about world up"), FVector(T.X, T.Y, 0.0).IsNearlyZero(1e-9));
 		});
 
+		It("turns at TurnRate x DriftTurnMultiplier with the handbrake, TurnRate without", [this]()
+		{
+			FFlightCommand Held = Stick(1.f, 0.f);
+			Held.bHandbrake = true;
+			TestEqual(TEXT("with the handbrake: 60 x 1.5"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Held, C)), 90.0, 1e-6);
+			TestEqual(TEXT("without"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C)), 60.0, 1e-6);
+		});
+
+		It("floors a negative DriftTurnMultiplier at no turn, not a reversed one", [this]()
+		{
+			C.DriftTurnMultiplier = -2.f;
+			FFlightCommand Held = Stick(1.f, 0.f);
+			Held.bHandbrake = true;
+			TestEqual(TEXT("no turn"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Held, C)), 0.0, 1e-9);
+		});
+
 		It("turns flat with the nose up", [this]()
 		{
 			const FQuat Q = Att(40.0, 0.0);
@@ -492,6 +536,24 @@ void FFlightControlMathSpec::Define()
 				const double Expected = C.TurnRate * 2.0 - C.TurnRate * (1.0 / C.ControlInterpSpeed - Dt);
 				TestEqual(*FString::Printf(TEXT("%.0f Hz: heading"), 1.f / Dt), Turned, Expected, 0.5);
 				TestTrue(*FString::Printf(TEXT("%.0f Hz: wings level, %.4f"), 1.f / Dt, MaxAbsBank), MaxAbsBank < 0.1);
+				TestTrue(*FString::Printf(TEXT("%.0f Hz: pitch %.4f"), 1.f / Dt, PitchOf(Q)), FMath::Abs(PitchOf(Q)) < 0.1);
+			}
+		});
+
+		It("with the handbrake the yaw rate reaches up to TurnRate x DriftTurnMultiplier and the wings stay level", [this]()
+		{
+			for (const float Dt : { 1.f / 120.f, 1.f / 30.f })
+			{
+				FFlightCommand Held = Stick(1.f, 0.f);
+				Held.bHandbrake = true;
+				FQuat Q = FQuat::Identity;
+				FVector W = FVector::ZeroVector;
+				double MaxAbsBank = 0.0;
+				double MaxPitch = 0.0;
+				Q = Fly(Q, W, Held, 2.f, MaxAbsBank, MaxPitch, Dt);
+				TestEqual(*FString::Printf(TEXT("%.0f Hz: yaw rate %.4f"), 1.f / Dt, YawRateDeg(W)), YawRateDeg(W),
+					C.TurnRate * static_cast<double>(C.DriftTurnMultiplier), 1.0);
+				TestTrue(*FString::Printf(TEXT("%.0f Hz: wings level, %.4f"), 1.f / Dt, MaxAbsBank), MaxAbsBank < 1.0);
 				TestTrue(*FString::Printf(TEXT("%.0f Hz: pitch %.4f"), 1.f / Dt, PitchOf(Q)), FMath::Abs(PitchOf(Q)) < 0.1);
 			}
 		});

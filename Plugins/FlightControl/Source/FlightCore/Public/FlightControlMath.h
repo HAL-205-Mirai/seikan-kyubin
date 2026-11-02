@@ -13,8 +13,8 @@ namespace FlightControlMath
 {
 	/**
 	 * Sticks through FlightCoreMath::ShapeAxis, the throttle through the trigger deadzone, the pitch inverted by
-	 * bInvertPitch; the afterburner only with the trigger pulled; the level-off with the button or a centred pitch.
-	 * Steering never waits for the trigger.
+	 * bInvertPitch; the afterburner only with the trigger pulled and never with the handbrake held; the handbrake passes
+	 * through; the level-off with the button or a centred pitch. Steering never waits for the trigger.
 	 */
 	FLIGHTCORE_API FFlightCommand ShapeInput(const FFlightRawInput& Raw, const FFlightBodyParams& P, const FFlightControlParams& C);
 
@@ -38,8 +38,9 @@ namespace FlightControlMath
 	FLIGHTCORE_API FVector LimitPitch(const FQuat& ControlWorld, const FVector& AngVelWorld, const FVector& TargetAngVelWorld, const FFlightControlParams& C);
 
 	/**
-	 * Commanded world angular velocity, rad/s: Turn x TurnRate about world up, Pitch x PitchRate (or the level-off) about
-	 * the level right axis, the wings rolled back to level, through LimitPitch. The rates do not depend on speed.
+	 * Commanded world angular velocity, rad/s: Turn x TurnRate (times DriftTurnMultiplier with the handbrake) about
+	 * world up, Pitch x PitchRate (or the level-off) about the level right axis, the wings rolled back to level, through
+	 * LimitPitch. The rates do not depend on speed.
 	 */
 	FLIGHTCORE_API FVector TargetAngVelWorld(const FQuat& ControlWorld, const FVector& AngVelWorld, const FFlightCommand& Cmd, const FFlightControlParams& C);
 

@@ -24,7 +24,10 @@ namespace FlightControlMath
 		// would silence the button whenever the trigger is touched.
 		const float Trigger = FlightCoreMath::ShapeTrigger(FMath::Max(Raw.Throttle, 0.f), P.TriggerDeadzone);
 		Out.Thrust = Raw.bThrustButton ? 1.f : Trigger;
-		Out.bAfterburner = Raw.bAfterburner && Trigger > 0.f;
+		Out.bHandbrake = Raw.bHandbrake;
+		// The handbrake holds the afterburner dark: the drift's speed cap ignores the afterburner anyway, and lighting
+		// it would fire its FOV bonus and events for nothing.
+		Out.bAfterburner = Raw.bAfterburner && Trigger > 0.f && !Raw.bHandbrake;
 		// Whether the trigger is pulled makes no difference: a centred pitch levels off whenever it is released. A block
 		// can take the level-off away too, so blocking the pitch and auto-level together holds the attitude.
 		Out.bAutoLevel = Raw.bAllowAutoLevel && (Raw.bAutoLevel || FMath::IsNearlyZero(Out.Pitch));
@@ -97,8 +100,13 @@ namespace FlightControlMath
 		const double PitchMax = FMath::Max<double>(C.PitchRate, 0.0);
 		// A negative gain would level off the wrong way, banking or pitching harder: floor it at 0.
 		const double LevelGain = FMath::Max<double>(C.AutoLevelGain, 0.0);
-		// Turn: a flat turn about world up, which leaves pitch and roll alone. Nothing here depends on speed.
-		const double TurnRate = Cmd.Turn * FMath::Max<double>(C.TurnRate, 0.0);
+		// Turn: a flat turn about world up, which leaves pitch and roll alone. Nothing here depends on speed. The
+		// handbrake multiplies it, floored at 0 so a negative multiplier is no turn, never a reversed one.
+		double TurnRate = Cmd.Turn * FMath::Max<double>(C.TurnRate, 0.0);
+		if (Cmd.bHandbrake)
+		{
+			TurnRate *= FMath::Max<double>(C.DriftTurnMultiplier, 0.0);
+		}
 		// Pitch: nose up is negative about the level right axis.
 		const double PitchRate = Cmd.bAutoLevel ? FMath::Clamp<double>(-PitchDeg * LevelGain, -PitchMax, PitchMax) : Cmd.Pitch * PitchMax;
 		// Wings: back to level whatever knocked them; roll right is negative about the nose.
