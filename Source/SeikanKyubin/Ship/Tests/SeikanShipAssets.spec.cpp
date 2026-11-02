@@ -219,13 +219,9 @@ void FSeikanShipAssetsSpec::Define()
 		}
 
 		// The radius is measured around the box centre, so the centre must be the pivot too or GroundClearance lies.
-		// The mesh is built at the tuning's collision radius; the class default is the design pin.
-		const USeikanShipTuning* ClassDefaults = GetDefault<USeikanShipTuning>();
-		if (!TestNotNull(TEXT("USeikanShipTuning class defaults"), ClassDefaults))
-		{
-			return;
-		}
-		const float ExpectedRadiusCm = ClassDefaults->CollisionRadiusM * 100.f;
+		// The mesh is a fixed 1 m sphere: the ship reaches CollisionRadiusM by scaling its body (decision 11), so tuning
+		// the radius never changes this asset.
+		constexpr float ExpectedRadiusCm = 100.f;
 		const FBoxSphereBounds Bounds = Collision->GetBounds();
 		TestTrue(*FString::Printf(TEXT("the mesh's bounding sphere is centred on the pivot: %s"), *Bounds.Origin.ToString()),
 			Bounds.Origin.IsNearlyZero(1.0));

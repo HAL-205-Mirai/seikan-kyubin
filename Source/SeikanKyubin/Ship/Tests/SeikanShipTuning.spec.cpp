@@ -212,7 +212,8 @@ void FSeikanShipTuningSpec::Define()
 		// so the bounds' centre lands on the pivot.
 		const FBoxSphereBounds Bounds = Cube->GetBounds();
 		const double ExpectedScale = 50.0 / Bounds.SphereRadius; // 0.5 m, in cm
-		const FRotator ExpectedRotation(0.0, -90.0, 0.0);
+		const double DefaultYaw = GetDefault<USeikanShipTuning>()->ModelYawDeg;
+		const FRotator ExpectedRotation(0.0, DefaultYaw, 0.0);
 		const FVector ExpectedTranslation = -ExpectedRotation.RotateVector(Bounds.Origin * ExpectedScale);
 		const FTransform Expected(ExpectedRotation, ExpectedTranslation, FVector(ExpectedScale));
 
@@ -221,7 +222,7 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(*FString::Printf(TEXT("uniform scale 50 / 86.6: %s"), *Scale.ToString()),
 			FMath::IsNearlyEqual(Scale.X, ExpectedScale, 1e-4) && FMath::IsNearlyEqual(Scale.Y, ExpectedScale, 1e-4)
 				&& FMath::IsNearlyEqual(Scale.Z, ExpectedScale, 1e-4));
-		TestEqual(TEXT("the yaw is ModelYawDeg"), Actual.Rotator().Yaw, -90.0, 1e-4);
+		TestEqual(TEXT("the yaw is ModelYawDeg"), Actual.Rotator().Yaw, FRotator::NormalizeAxis(DefaultYaw), 1e-4);
 		TestTrue(*FString::Printf(TEXT("the translation centres the bounds origin: %s"), *Actual.GetTranslation().ToString()),
 			Actual.GetTranslation().Equals(ExpectedTranslation, 1e-3));
 		TestTrue(TEXT("ShipModel shows the transform"), Ship->GetShipModel()->GetRelativeTransform().Equals(Expected, 1e-3));
@@ -434,6 +435,8 @@ void FSeikanShipTuningSpec::Define()
 			FormatLine(TEXT("Control.TopSpeed"), FFlightControlParams::StaticStruct(), TEXT("TopSpeed"), &Numbers->Control),
 			FString(TEXT("Control.TopSpeed = 70.f;")));
 
+		Numbers->Control.AfterburnerMultiplier = 100.f / 60.f;
+		Numbers->Control.BaseFOV = 121.28f;
 		TestEqualSensitive(TEXT("six decimals at most"), FormatLine(TEXT("Control.AfterburnerMultiplier"),
 			FFlightControlParams::StaticStruct(), TEXT("AfterburnerMultiplier"), &Numbers->Control),
 			FString(TEXT("Control.AfterburnerMultiplier = 1.666667f;")));
@@ -484,11 +487,20 @@ void FSeikanShipTuningSpec::Define()
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune"), Output, World));
 		TestTrue(TEXT("names its own tuning"), Output.Contains(TEXT("its own ShipTuning")));
-		TestTrue(TEXT("lists the speed with its value"), Output.Contains(TEXT("Control.TopSpeed = 60.f;")));
-		TestTrue(TEXT("lists the model radius"), Output.Contains(TEXT("ModelRadiusM = 2.6f;")));
-		TestTrue(TEXT("lists the camera"), Output.Contains(TEXT("Control.ArmLength = 5.5f;")));
+		// The expected lines are the class defaults in the command's own format; SeikanShipTuning's first spec pins
+		// the values themselves.
+		const USeikanShipTuning* Defaults = GetDefault<USeikanShipTuning>();
+		const FString SpeedLine = FormatLine(TEXT("Control.TopSpeed"), FFlightControlParams::StaticStruct(), TEXT("TopSpeed"),
+			&Defaults->Control);
+		const FString RadiusLine = FormatLine(TEXT("ModelRadiusM"), USeikanShipTuning::StaticClass(), TEXT("ModelRadiusM"),
+			Defaults);
+		const FString ArmLine = FormatLine(TEXT("Control.ArmLength"), FFlightControlParams::StaticStruct(), TEXT("ArmLength"),
+			&Defaults->Control);
+		TestTrue(*FString::Printf(TEXT("lists the speed with its value (%s)"), *SpeedLine), Output.Contains(SpeedLine));
+		TestTrue(*FString::Printf(TEXT("lists the model radius (%s)"), *RadiusLine), Output.Contains(RadiusLine));
+		TestTrue(*FString::Printf(TEXT("lists the camera (%s)"), *ArmLine), Output.Contains(ArmLine));
 		TestFalse(TEXT("does not list the derived GroundClearance"), Output.Contains(TEXT("Body.GroundClearance")));
-		TestEqual(TEXT("TopSpeed unchanged"), Ship->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+		TestEqual(TEXT("TopSpeed unchanged"), Ship->ShipTuning->Control.TopSpeed, Defaults->Control.TopSpeed, 1e-4f);
 
 		// A teammate's plain tuning asset is what the ship flies, so Body/Control come from the asset and the size
 		// from the class defaults; the header says both.
@@ -715,15 +727,20 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(TEXT("the ship numbers come from the external tuning"), Ship->GetShipNumbers() == External);
 		TestTrue(TEXT("the ship's own ShipTuning is still there"), Ship->ShipTuning != External);
 
+		const USeikanShipTuning* Defaults = GetDefault<USeikanShipTuning>();
 		FStringOutputDevice Output;
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(
+			*FString::Printf(TEXT("seikan.Tune TopSpeed %g"), Defaults->Control.TopSpeed + 10.f), Output, World);
 		TestTrue(*FString::Printf(TEXT("names the external tuning: %s"), *Output),
 			Output.Contains(External->GetPathName()));
-		TestEqual(TEXT("the external tuning keeps its TopSpeed"), External->Control.TopSpeed, 60.f, 1e-4f);
-		TestEqual(TEXT("the ship's own tuning keeps its TopSpeed"), Ship->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+		TestEqual(TEXT("the external tuning keeps its TopSpeed"), External->Control.TopSpeed, Defaults->Control.TopSpeed, 1e-4f);
+		TestEqual(TEXT("the ship's own tuning keeps its TopSpeed"), Ship->ShipTuning->Control.TopSpeed,
+			Defaults->Control.TopSpeed, 1e-4f);
 
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune collisionradiusm 2"), *GLog, World);
-		TestEqual(TEXT("the external tuning keeps its CollisionRadiusM"), External->CollisionRadiusM, 1.f, 1e-4f);
+		IConsoleManager::Get().ProcessUserConsoleInput(
+			*FString::Printf(TEXT("seikan.Tune collisionradiusm %g"), Defaults->CollisionRadiusM * 2.f), *GLog, World);
+		TestEqual(TEXT("the external tuning keeps its CollisionRadiusM"), External->CollisionRadiusM, Defaults->CollisionRadiusM,
+			1e-4f);
 		TestTrue(TEXT("the body keeps its scale"), Ship->GetBody()->GetComponentScale().Equals(FVector::OneVector, 1e-4));
 
 		// On an override GroundClearance is authored, not derived: the refusal must not claim otherwise.
@@ -732,7 +749,8 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(*FString::Printf(TEXT("says the asset authors it: %s"), *GroundOutput),
 			GroundOutput.Contains(TEXT("authored by the tuning asset")));
 		TestFalse(TEXT("does not call it derived"), GroundOutput.Contains(TEXT("derived from")));
-		TestEqual(TEXT("the asset keeps its GroundClearance"), External->Body.GroundClearance, 1.f, 1e-4f);
+		TestEqual(TEXT("the asset keeps its GroundClearance"), External->Body.GroundClearance,
+			Defaults->Body.GroundClearance, 1e-4f);
 	});
 
 #if WITH_EDITOR
@@ -788,16 +806,18 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(TEXT("the instance owns its tuning"), First->IsTuningOwnedByShip());
 		TestTrue(TEXT("the instance does not share the CDO's ShipTuning"), First->ShipTuning != CDO->ShipTuning);
 
+		const float DefaultSpeed = GetDefault<USeikanShipTuning>()->Control.TopSpeed;
+		const float TunedSpeed = DefaultSpeed + 10.f;
 		TestTrue(TEXT("seikan.Tune runs"), IConsoleManager::Get().ProcessUserConsoleInput(
-			TEXT("seikan.Tune TopSpeed 70"), *GLog, World));
-		TestEqual(TEXT("the instance changed"), First->ShipTuning->Control.TopSpeed, 70.f, 1e-4f);
-		TestEqual(TEXT("the Blueprint CDO did not"), CDO->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+			*FString::Printf(TEXT("seikan.Tune TopSpeed %g"), TunedSpeed), *GLog, World));
+		TestEqual(TEXT("the instance changed"), First->ShipTuning->Control.TopSpeed, TunedSpeed, 1e-4f);
+		TestEqual(TEXT("the Blueprint CDO did not"), CDO->ShipTuning->Control.TopSpeed, DefaultSpeed, 1e-4f);
 
 		// An instance spawned later starts from the Blueprint's numbers, not from the first instance's tune.
 		ASeikanShipPawn* Second = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
 		if (TestNotNull(TEXT("second instance"), Second))
 		{
-			TestEqual(TEXT("the second instance keeps 60"), Second->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+			TestEqual(TEXT("the second instance keeps the default"), Second->ShipTuning->Control.TopSpeed, DefaultSpeed, 1e-4f);
 			TestTrue(TEXT("the second instance owns its tuning"), Second->IsTuningOwnedByShip());
 		}
 
