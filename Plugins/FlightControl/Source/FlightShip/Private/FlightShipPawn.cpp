@@ -248,7 +248,9 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	// ship leaves a settled ship. The afterburner's change first, then the drift edges and the one boost the batch
 	// carried. The generation is read before the first broadcast: ResetTo from inside any of these handlers bumps
 	// the reporter's generation, and the rest of the frame's queued events are stale then (the reset closed what
-	// gameplay saw) and are not sent.
+	// gameplay saw) and are not sent. The whole block is one broadcast scope: a reset from a handler queues its
+	// notifications until the block is over, so every listener of the event being sent still gets it first.
+	EnterBroadcast();
 	const uint32 DispatchedGeneration = DriftReporter.Generation;
 	if (bAfterburnerChanged)
 	{
@@ -270,6 +272,7 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 			OnDriftChanged.Broadcast(Event.bDrifting);
 		}
 	}
+	LeaveBroadcast();
 }
 
 void AFlightShipPawn::AsyncPhysicsTickActor(float DeltaTime, float SimTime)
@@ -336,6 +339,7 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	{
 		FScopeLock Lock(&CommandLock);
 		PhysicsCommand.Command = FFlightCommand();
+		PhysicsCommand.bHandbrakeCancelled = false;
 		NewGeneration = FlightDriftLink::RequestReset(DriftRequests);
 	}
 	Tilt.Reset();
@@ -357,18 +361,55 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	DriftReporter.Reset(NewGeneration);
 	const bool bReportedDrifting = bDriftBroadcast;
 	bDriftBroadcast = false;
-	// An afterburner that was lit goes out as part of the reset, before OnReset, so its handlers see a settled ship.
+	// Everything above is done at once; the notifications go out at once only from outside a broadcast (see
+	// EnterBroadcast), otherwise the outermost broadcast sends them in this order when it closes. An afterburner that
+	// was lit goes out as part of the reset, before OnReset, so its handlers see a settled ship; a drifting gameplay
+	// timer closes the same way, with the drift gone from the readout too.
+	EnterBroadcast();
 	if (bAfterburnerLit)
 	{
 		bAfterburnerLit = false;
-		OnAfterburnerChanged.Broadcast(false);
+		PendingResetNotifications.Add(EResetNotification::AfterburnerOut);
 	}
-	// A drifting gameplay timer closes the same way, with the drift gone from the readout too, before OnReset.
 	if (bReportedDrifting)
 	{
-		OnDriftChanged.Broadcast(false);
+		PendingResetNotifications.Add(EResetNotification::DriftOff);
 	}
-	OnReset.Broadcast();
+	PendingResetNotifications.Add(EResetNotification::Reset);
+	LeaveBroadcast();
+}
+
+void AFlightShipPawn::EnterBroadcast()
+{
+	++BroadcastDepth;
+}
+
+void AFlightShipPawn::LeaveBroadcast()
+{
+	if (--BroadcastDepth > 0)
+	{
+		return;
+	}
+	// The outermost broadcast is over: send what the resets inside it queued, in order. The flush is itself inside a
+	// scope, so a reset a flushed handler asks for queues behind the rest, and the loop runs until nothing is left.
+	++BroadcastDepth;
+	for (int32 Index = 0; Index < PendingResetNotifications.Num(); ++Index)
+	{
+		switch (PendingResetNotifications[Index])
+		{
+		case EResetNotification::AfterburnerOut:
+			OnAfterburnerChanged.Broadcast(false);
+			break;
+		case EResetNotification::DriftOff:
+			OnDriftChanged.Broadcast(false);
+			break;
+		case EResetNotification::Reset:
+			OnReset.Broadcast();
+			break;
+		}
+	}
+	PendingResetNotifications.Reset();
+	--BroadcastDepth;
 }
 
 void AFlightShipPawn::TeleportTo(const FTransform& Where)

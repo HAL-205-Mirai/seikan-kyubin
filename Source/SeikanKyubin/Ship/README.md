@@ -50,7 +50,9 @@ The plugin's hooks, used as they are:
 - `OnContact` — every physics hit on the body, as an `FFlightContactEvent` (impact speed, point, normal, other
   actor). It also fires each frame while the ship rests against something, so do not treat every event as a new
   impact; the game decides what counts as damage.
-- `OnReset` — after `ResetTo`.
+- `OnReset` — after `ResetTo`. A `ResetTo` called from inside an `OnAfterburnerChanged`, `OnDriftChanged` or
+  `OnDriftBoost` handler moves the ship at once, but its `OnDriftChanged(false)` and `OnReset` arrive after the current
+  broadcast has reached every listener, in order, so no listener sees them before the event it was being told.
 - `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
 - `OnDriftChanged(bool bDrifting)` — the drift started or ended. Time a drifting run from these events (score #8):
   add the time between `OnDriftChanged(true)` and the next `OnDriftChanged(false)`, and settle it when the drift
@@ -59,8 +61,9 @@ The plugin's hooks, used as they are:
   once for that boost, even when the boost began and ended within the same frame.
 - `SuspendGrip(Seconds)` — asks the flight to do without grip for at least `Seconds`: while the wait lasts, the
   velocity is not pulled back onto the nose. It shares the impact's own timer: the two merge into one wait, the
-  larger wins (an impact asks for `ContactGripLossSeconds`), and only passing time shortens it. Call it for gameplay
-  knock-backs and bounce-offs so the ship keeps its outgoing velocity.
+  larger wins (an impact asks for `ContactGripLossSeconds`); passing time shortens it, and `ResetTo` clears it (both
+  the waiting request and the running wait). Call it for gameplay knock-backs and bounce-offs so the ship keeps its
+  outgoing velocity.
 - `BlockInput(Reason, Mask)` / `UnblockInput(Reason)` — silence flight inputs for a named reason, e.g. while a
   dialogue is open, using the plugin's `EFlightInputMask` bits. Blocking `Pitch` alone still levels off; block
   `Pitch | AutoLevel` to hold the attitude. Take the reason from `Ship/SeikanShipReasons.h`, and add a constant
@@ -206,9 +209,10 @@ own actions on the ship's enhanced input component, and needs no change to the s
   Blueprint-callable `BindAction` on `UEnhancedInputComponent`), and Blueprint Enhanced Input event nodes are not
   bound for a module attached after possession. The ship calls it again whenever it binds a new input component,
   so keep it to bindings, not one-time setup.
-- Free keys: gamepad LT, B and X; keyboard E, F and Q; left mouse. Do not take gamepad R3 or F2 (the debug panel),
-  or Esc, P and Menu (the pause menu) — `AFCSPlayerController` owns them. The plugin README's Input section lists
-  what the flight already uses.
+- Free keys: gamepad LT and X; keyboard E, F and Q; left mouse. Gamepad B is the handbrake
+  (`Flight_Handbrake_Pad`), and it also closes the pause menu: do not take it. Do not take gamepad R3 or F2 (the
+  debug panel), or Esc, P and Menu (the pause menu) — `AFCSPlayerController` owns them. The plugin README's Input
+  section lists what the flight already uses.
 
 ```cpp
 // ExampleShipModule.h — a module with its own context and one action.

@@ -41,7 +41,8 @@ struct FFlightDriftEvent
 
 /**
  * The game thread's drift bookkeeping: replays each same-generation snapshot into ordered drift and boost events and
- * keeps the latest charge, boost seconds and boost power for the pawn's HUD. Callers hold the pawn's lock.
+ * keeps the latest charge, boost seconds and boost power for the pawn's HUD. Game thread only, used without the
+ * pawn's lock: the pawn copies the snapshot out under the lock first (only the requests and the snapshot are locked).
  */
 struct FLIGHTCORE_API FFlightDriftReporter
 {

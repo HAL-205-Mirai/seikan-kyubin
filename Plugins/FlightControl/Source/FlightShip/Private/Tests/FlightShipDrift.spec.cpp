@@ -55,6 +55,13 @@ BEGIN_DEFINE_SPEC(FFlightShipDriftSpec, "FlightControl.Ship.Drift",
 		return Ship->DriftRequests.PendingGripLossSeconds;
 	}
 
+	/** Whether the command the physics thread will fly says the handbrake's release was a block's, read under the lock. */
+	bool HandbrakeCancelled()
+	{
+		FScopeLock Lock(&Ship->CommandLock);
+		return Ship->PhysicsCommand.bHandbrakeCancelled;
+	}
+
 	/**
 	 * The bare test ship has no mesh and so no physics body. The engine's cube gives it one, so the body's velocity
 	 * and yaw rate (the slip's and the camera roll's inputs) can be set and read without physics.
@@ -83,15 +90,39 @@ BEGIN_DEFINE_SPEC(FFlightShipDriftSpec, "FlightControl.Ship.Drift",
 		return true;
 	}
 
-	/** The events in the order they fired against Expected. */
-	void ExpectEventOrder(const TCHAR* What, const std::initializer_list<FString>& Expected)
+	/** Binds all five of the ship's events to Observer. */
+	void BindListener(UFlightShipTestListener* Observer)
+	{
+		Ship->OnContact.AddDynamic(Observer, &UFlightShipTestListener::OnContact);
+		Ship->OnReset.AddDynamic(Observer, &UFlightShipTestListener::OnReset);
+		Ship->OnAfterburnerChanged.AddDynamic(Observer, &UFlightShipTestListener::OnAfterburnerChanged);
+		Ship->OnDriftChanged.AddDynamic(Observer, &UFlightShipTestListener::OnDriftChanged);
+		Ship->OnDriftBoost.AddDynamic(Observer, &UFlightShipTestListener::OnDriftBoost);
+	}
+
+	/** A second observer of the ship, bound after the spec's own Listener (so called after it). */
+	UFlightShipTestListener* AddObserver()
+	{
+		UFlightShipTestListener* Observer = NewObject<UFlightShipTestListener>(Ship);
+		BindListener(Observer);
+		return Observer;
+	}
+
+	/** The events Observer received, in the order they fired, against Expected. */
+	void ExpectEventOrder(const TCHAR* What, const UFlightShipTestListener& Observer, const std::initializer_list<FString>& Expected)
 	{
 		const TArray<FString> ExpectedEvents = Expected;
-		TestEqual(*FString::Printf(TEXT("%s: event count"), What), Listener->EventOrder.Num(), ExpectedEvents.Num());
-		for (int32 Index = 0; Index < ExpectedEvents.Num() && Index < Listener->EventOrder.Num(); ++Index)
+		TestEqual(*FString::Printf(TEXT("%s: event count"), What), Observer.EventOrder.Num(), ExpectedEvents.Num());
+		for (int32 Index = 0; Index < ExpectedEvents.Num() && Index < Observer.EventOrder.Num(); ++Index)
 		{
-			TestEqualSensitive(*FString::Printf(TEXT("%s: event %d"), What, Index), Listener->EventOrder[Index], ExpectedEvents[Index]);
+			TestEqualSensitive(*FString::Printf(TEXT("%s: event %d"), What, Index), Observer.EventOrder[Index], ExpectedEvents[Index]);
 		}
+	}
+
+	/** The spec's own Listener's events in the order they fired against Expected. */
+	void ExpectEventOrder(const TCHAR* What, const std::initializer_list<FString>& Expected)
+	{
+		ExpectEventOrder(What, *Listener, Expected);
 	}
 
 	/** One injected transition ticked in: gameplay has received OnDriftChanged(true), and nothing else is pending. */
@@ -119,11 +150,7 @@ void FFlightShipDriftSpec::Define()
 			return;
 		}
 		Listener = NewObject<UFlightShipTestListener>(Ship);
-		Ship->OnContact.AddDynamic(Listener, &UFlightShipTestListener::OnContact);
-		Ship->OnReset.AddDynamic(Listener, &UFlightShipTestListener::OnReset);
-		Ship->OnAfterburnerChanged.AddDynamic(Listener, &UFlightShipTestListener::OnAfterburnerChanged);
-		Ship->OnDriftChanged.AddDynamic(Listener, &UFlightShipTestListener::OnDriftChanged);
-		Ship->OnDriftBoost.AddDynamic(Listener, &UFlightShipTestListener::OnDriftBoost);
+		BindListener(Listener);
 	});
 
 	AfterEach([this]()
@@ -237,6 +264,70 @@ void FFlightShipDriftSpec::Define()
 		TestEqual(TEXT("the boost's charge"), Listener->LastBoostCharge, 0.9f);
 	});
 
+	It("a drift handler's reset reaches every observer as true, false, reset, and nothing after", [this]()
+	{
+		if (!Ship || !Listener)
+		{
+			return;
+		}
+		UFlightShipTestListener* Other = AddObserver();
+		// The first observer resets the ship when told the drift began; the second is called after it, in the same
+		// broadcast, so it must still hear the true before the reset's false.
+		Listener->ResetTarget = Ship;
+		Listener->bResetOnDriftChanged = true;
+		const auto ExpectBoth = [this, Other](const TCHAR* When)
+		{
+			ExpectEventOrder(*FString::Printf(TEXT("the resetting observer %s"), When), *Listener,
+				{ TEXT("drift on"), TEXT("drift off"), TEXT("reset") });
+			ExpectEventOrder(*FString::Printf(TEXT("the second observer %s"), When), *Other,
+				{ TEXT("drift on"), TEXT("drift off"), TEXT("reset") });
+		};
+
+		InjectSnapshot(0, 1);
+		TickShip(0.016f);
+		ExpectBoth(TEXT("after the tick"));
+		TestFalse(TEXT("the reset closed the drift in the readout"), Ship->GetTelemetry().bDrifting);
+
+		// The old-generation snapshot is still waiting: it must give no event, so the drift stays closed.
+		TickShip(0.016f);
+		ExpectBoth(TEXT("after one more tick"));
+	});
+
+	It("a reset from the handler of ResetTo's own afterburner-out still closes the drift before either reset", [this]()
+	{
+		if (!Ship || !Listener)
+		{
+			return;
+		}
+		GivenReportedDrift();
+		FFlightRawInput Raw;
+		Raw.Throttle = 1.f;
+		Raw.bAfterburner = true;
+		Input(Raw, 0.016f);
+		TestTrue(TEXT("the afterburner is lit"), Listener->AfterburnerStates.Num() == 1 && Listener->AfterburnerStates[0]);
+		// The input stays off from here, so no tick relights the afterburner.
+		Ship->SetDebugInputOverride(false, FFlightRawInput());
+
+		UFlightShipTestListener* Other = AddObserver();
+		Listener->EventOrder.Reset();
+		// Told the afterburner went out, the first observer resets the ship once more, from inside the first reset.
+		Listener->ResetTarget = Ship;
+		Listener->bResetOnAfterburner = true;
+		const auto ExpectBoth = [this, Other](const TCHAR* When)
+		{
+			ExpectEventOrder(*FString::Printf(TEXT("the resetting observer %s"), When), *Listener,
+				{ TEXT("afterburner out"), TEXT("drift off"), TEXT("reset"), TEXT("reset") });
+			ExpectEventOrder(*FString::Printf(TEXT("the second observer %s"), When), *Other,
+				{ TEXT("afterburner out"), TEXT("drift off"), TEXT("reset"), TEXT("reset") });
+		};
+
+		Ship->ResetTo(FTransform::Identity);
+		ExpectBoth(TEXT("after the reset"));
+
+		TickShip(0.016f);
+		ExpectBoth(TEXT("after one more tick"));
+	});
+
 	It("ResetTo on a drifting ship closes with drift(false) before OnReset and old snapshots give nothing", [this]()
 	{
 		if (!Ship || !Listener)
@@ -321,6 +412,73 @@ void FFlightShipDriftSpec::Define()
 		Ship->GetBody()->OnComponentHit.Broadcast(Ship->GetBody(), nullptr, nullptr, FVector::ZeroVector, Hit);
 		TestEqual(TEXT("the contact's grip loss pending"), PendingGripLossSeconds(),
 			Ship->GetControlParams().ContactGripLossSeconds, 1e-4f);
+	});
+
+	It("a body hit whose handler resets the ship leaves no grip loss pending", [this]()
+	{
+		if (!Ship || !Listener)
+		{
+			return;
+		}
+		Ship->DispatchBeginPlay();
+		// OnMeshHit asks for the grip loss before it tells the game, so the handler's reset takes the request back; asked
+		// after the broadcast, the fresh life would start with the contact's grip loss.
+		Listener->ResetTarget = Ship;
+		Listener->bResetOnContact = true;
+		FHitResult Hit;
+		Hit.ImpactNormal = FVector::UpVector;
+		Hit.ImpactPoint = Ship->GetActorLocation() - FVector(0.0, 0.0, 100.0);
+		Ship->GetBody()->OnComponentHit.Broadcast(Ship->GetBody(), nullptr, nullptr, FVector::ZeroVector, Hit);
+		ExpectEventOrder(TEXT("the hit's reset"), { TEXT("contact"), TEXT("reset") });
+		TestEqual(TEXT("no grip loss pending after the reset"), PendingGripLossSeconds(), 0.f);
+	});
+
+	It("ResetTo drops the grip loss SuspendGrip asked for", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		Ship->SuspendGrip(1.f);
+		TestEqual(TEXT("one second pending"), PendingGripLossSeconds(), 1.f);
+		Ship->ResetTo(FTransform::Identity);
+		TestEqual(TEXT("nothing pending after the reset"), PendingGripLossSeconds(), 0.f);
+	});
+
+	It("the command says the handbrake was cancelled while a block drops a held handbrake", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		FFlightRawInput Raw;
+		Raw.bHandbrake = true;
+		Input(Raw, 0.1f);
+		TestFalse(TEXT("held and not blocked: not cancelled"), HandbrakeCancelled());
+
+		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::Handbrake));
+		Input(Raw, 0.1f);
+		TestTrue(TEXT("held and blocked: cancelled"), HandbrakeCancelled());
+
+		Ship->UnblockInput(TEXT("Dialogue"));
+		Input(Raw, 0.1f);
+		TestFalse(TEXT("held again once unblocked: not cancelled"), HandbrakeCancelled());
+	});
+
+	It("ResetTo clears the cancelled flag with the rest of the stored command", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		FFlightRawInput Raw;
+		Raw.bHandbrake = true;
+		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::Handbrake));
+		Input(Raw, 0.1f);
+		TestTrue(TEXT("cancelled before the reset"), HandbrakeCancelled());
+
+		Ship->ResetTo(FTransform::Identity);
+		TestFalse(TEXT("not cancelled after the reset"), HandbrakeCancelled());
 	});
 
 	It("the drift telemetry starts at zero", [this]()

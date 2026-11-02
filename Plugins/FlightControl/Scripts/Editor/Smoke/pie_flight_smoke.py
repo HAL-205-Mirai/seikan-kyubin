@@ -307,10 +307,14 @@ def evaluate(state):
                             and abs(s["stop"]["roll"]) < 3.0 and s["stop"]["ang_speed"] < 1.0
                             and abs(t["stop"]["visual_roll"]) < 2.0
                             and abs(t["stop"]["visual_pitch"]) < 2.0,
+        # A boost was due (the charge cleared DriftBoostMinCharge, 0.15, while drifting) and the block took it away: one
+        # drift end and no new boost across the blocked phase, the charge dropped and the handbrake silenced.
         "blocked_handbrake_cancels_the_drift_without_a_boost": s["drift_for_block"]["drifting"]
+                                                                and s["drift_for_block"]["drift_charge"] > 0.15
                                                                 and ends.get("drift_blocked", {}).get("drift_off", 0)
                                                                     - ends.get("drift_for_block", {}).get("drift_off", 0) == 1
-                                                                and ends.get("drift_blocked", {}).get("boost", 0) == 1
+                                                                and ends.get("drift_blocked", {}).get("boost", 0)
+                                                                    - ends.get("drift_for_block", {}).get("boost", 0) == 0
                                                                 and s["drift_blocked"]["drift_charge"] == 0.0
                                                                 and not s["drift_blocked"]["handbrake"],
         "drift_block_settle_returns_to_top_speed": abs(s["drift_block_settle"]["speed"] - top) <= 0.03 * top,
@@ -330,8 +334,13 @@ def evaluate(state):
                                  and len(order) >= 3 and order_kinds()[-3:] == ["drift_on", "drift_off", "reset"]
                                  and order[-2] == ["drift_off", order[-1][1]],
         # One binding per delegate, and every delivery recorded as it came: a repeated pair of the same kind at the
-        # same tick can only mean the plugin broadcast one event twice.
-        "events_delivered_once_each": not _repeated_deliveries(),
+        # same tick can only mean the plugin broadcast one event twice. And the run's final totals are the flown
+        # phases' own, so a stray drift pair or a second boost outside the handbrake phases fails here: three drifts
+        # (drift, drift_for_block, drift_before_reset) each ended once (the release, the block, the reset), one boost
+        # (the release) and one reset.
+        "events_delivered_once_each": not _repeated_deliveries()
+                                      and (EVENTS.get("drift_on", 0), EVENTS.get("drift_off", 0),
+                                           EVENTS.get("boost", 0), EVENTS.get("reset", 0)) == (3, 3, 1, 1),
         # The map has no floor, so there is no altitude to keep clear of; the ship must simply touch nothing.
         "flies_clear_without_contacts": EVENTS.get("contact", 0) == 0,
         # The runner's fixed step must be exactly 1/120 s: any other step means the physics and the phases are not

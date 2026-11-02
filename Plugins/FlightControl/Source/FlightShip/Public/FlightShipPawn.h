@@ -167,6 +167,13 @@ private:
 	void ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner);
 	void UpdateTelemetry(float DeltaSeconds, const FFlightCommand& Cmd, const FFlightBodyParams& P, const FFlightControlParams& C);
 
+	/** What a ResetTo tells gameplay, in the order it is told. */
+	enum class EResetNotification : uint8 { AfterburnerOut, DriftOff, Reset };
+	/** A multicast cannot be cut short, so a reset inside an event broadcast does its state work at once but queues its
+	 *  notifications; the outermost broadcast sends them when it closes (the flush is a broadcast too). */
+	void EnterBroadcast();
+	void LeaveBroadcast();
+
 	UPROPERTY(Transient)
 	TObjectPtr<UPhysicalMaterial> PhysMaterial;
 
@@ -180,12 +187,17 @@ private:
 	FFlightDriftState DriftState;
 	/** The flight generation the physics thread's DriftState belongs to; only the physics thread and the link touch it. */
 	uint32 DriftStateGeneration = 0;
-	/** The camera's roll: eased from the body's world yaw rate, shown by the camera component's relative roll alone. */
+	/** The camera's roll: eased from the body's world yaw rate, shown by the camera component's relative roll. The plugin
+	 *  owns that component's whole relative rotation (it is set every tick), so a ship that wants a camera pitch or yaw
+	 *  sets it on the spring arm. */
 	FFlightCameraRoll CameraRoll;
 	/** The drift's reported side: plays each snapshot into the frame's drift and boost events and this frame's telemetry. */
 	FFlightDriftReporter DriftReporter;
 	/** The drift state gameplay has been told: set just before each OnDriftChanged, so a reset closes what it saw. */
 	bool bDriftBroadcast = false;
+	/** The event broadcasts running now (Tick's and ResetTo's), and the reset notifications waiting for them to end. */
+	int32 BroadcastDepth = 0;
+	TArray<EResetNotification> PendingResetNotifications;
 	FVector PrevVelocity = FVector::ZeroVector;
 	double LastHitTime = -1.0e9;
 	bool bDebugOverride = false;

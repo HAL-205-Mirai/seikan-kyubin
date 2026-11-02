@@ -233,8 +233,9 @@ void FFlightDriftLinkSpec::Define()
 
 		const uint32 NewGen = FlightDriftLink::RequestReset(R);
 		Rep.Reset(NewGen);
+		Events.Reset();
 		Rep.Collect(Snap, Events);
-		TestEqual(TEXT("stale drift edge yields nothing"), Events.Num(), 1);
+		TestEqual(TEXT("stale drift edge yields nothing"), Events.Num(), 0);
 
 		FlightDriftLink::BeginStep(S, StateGen, R);
 		TestEqual(TEXT("state generation adopted"), StateGen, 1u);
@@ -243,19 +244,21 @@ void FFlightDriftLinkSpec::Define()
 		TestEqual(TEXT("boosts restart"), S.BoostCount, 0);
 
 		FlightDriftLink::EndStep(S, StateGen, Snap);
+		Events.Reset();
 		Rep.Collect(Snap, Events);
-		TestEqual(TEXT("fresh generation yields nothing"), Events.Num(), 1);
+		TestEqual(TEXT("fresh generation yields nothing"), Events.Num(), 0);
 
 		// A later boost reports exactly once, even though the last generation already had one.
 		S.BoostCount = 1;
 		S.LastBoostCharge = 0.9f;
 		FlightDriftLink::EndStep(S, StateGen, Snap);
+		Events.Reset();
 		Rep.Collect(Snap, Events);
-		TestEqual(TEXT("one later boost"), Events.Num(), 2);
-		if (Events.Num() == 2)
+		TestEqual(TEXT("one later boost"), Events.Num(), 1);
+		if (Events.Num() == 1)
 		{
-			TestTrue(TEXT("is the later boost"), Events[1].bIsBoost);
-			TestEqual(TEXT("later boost charge"), Events[1].Charge, 0.9f);
+			TestTrue(TEXT("is the later boost"), Events[0].bIsBoost);
+			TestEqual(TEXT("later boost charge"), Events[0].Charge, 0.9f);
 		}
 	});
 

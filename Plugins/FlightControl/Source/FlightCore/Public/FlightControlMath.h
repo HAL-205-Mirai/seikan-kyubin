@@ -7,8 +7,9 @@
 #include "FlightInput.h"
 
 /**
- * The flight input shaping, its rules and the translation law. Pure functions, no UObjects: safe to call from
- * the physics thread.
+ * The flight input shaping, its rules and the translation law. No UObjects: safe to call from the physics thread. The
+ * shaping and the rotation law are pure; the drift functions (UpdateDrift, NextVelocityMs, LinearAccelWorld) step
+ * FFlightDriftState in place.
  */
 namespace FlightControlMath
 {
@@ -19,7 +20,7 @@ namespace FlightControlMath
 	 */
 	FLIGHTCORE_API FFlightCommand ShapeInput(const FFlightRawInput& Raw, const FFlightBodyParams& P, const FFlightControlParams& C);
 
-	/** Most forward speed, m/s: TopSpeed, times AfterburnerMultiplier (floored at MinAfterburnerMultiplier) with the afterburner. */
+	/** The speed cap (the velocity's length), m/s: TopSpeed, times AfterburnerMultiplier (floored at MinAfterburnerMultiplier) with the afterburner. */
 	FLIGHTCORE_API double SpeedLimit(bool bAfterburner, const FFlightControlParams& C);
 
 	/**
@@ -33,10 +34,11 @@ namespace FlightControlMath
 	/**
 	 * The drift translation law (design 4.2 with 15.5), velocity in m/s in, the next step's velocity out. A backward
 	 * velocity (V . Nose < 0) without the handbrake splits: the backward part brakes to a stop and the sideways part
-	 * turns onto the nose at the align gain; no thrust, no boost. Otherwise the speed is carried along the nose until
-	 * its cap (DriftMaxSpeed with the handbrake, TopSpeed without), the handbrake steers the path by the stick, the
-	 * grip turns the velocity onto the nose without losing speed, and a live boost scales the speed toward
-	 * DriftBoostSpeed while the slip stays a headwind's or less. Dt <= 0 returns the input velocity.
+	 * turns onto the nose at the align gain; no thrust, no boost. Otherwise the thrust adds speed along the nose (along
+	 * the velocity with the handbrake) until the cap (DriftMaxSpeed with the handbrake, TopSpeed times the afterburner
+	 * without), the handbrake steers the path by the stick, the grip turns the velocity onto the nose without losing
+	 * speed, and a live boost scales the speed toward DriftBoostSpeed while the slip is at most 90 deg. Dt <= 0 returns
+	 * the input velocity.
 	 */
 	FLIGHTCORE_API FVector NextVelocityMs(FFlightDriftState& S, const FVector& VelocityMs, const FVector& Nose, const FFlightCommand& Cmd, const FFlightControlParams& C, float Dt);
 

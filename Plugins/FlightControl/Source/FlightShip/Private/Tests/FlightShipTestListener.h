@@ -21,6 +21,7 @@ public:
 		++ContactCount;
 		LastContact = Contact;
 		EventOrder.Add(TEXT("contact"));
+		ResetIf(bResetOnContact);
 	}
 
 	UFUNCTION()
@@ -88,6 +89,7 @@ public:
 	bool bResetOnAfterburner = false;
 	bool bResetOnDriftChanged = false;
 	bool bResetOnBoost = false;
+	bool bResetOnContact = false;
 
 private:
 	void ResetIf(bool bReset)
@@ -97,6 +99,7 @@ private:
 			bResetOnAfterburner = false;
 			bResetOnDriftChanged = false;
 			bResetOnBoost = false;
+			bResetOnContact = false;
 			if (AFlightShipPawn* Target = ResetTarget.Get())
 			{
 				Target->ResetTo(Target->GetActorTransform());

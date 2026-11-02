@@ -13,7 +13,7 @@ struct FLIGHTCORE_API FFlightControlParams
 {
 	GENERATED_BODY()
 
-	/** Thrust along the nose at full trigger pull, m/s^2; the pull scales it linearly. */
+	/** Thrust at full trigger pull, m/s^2; the pull scales it linearly. Along the nose; along the velocity with the handbrake held. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
 	float Acceleration = 20.f;
 
@@ -21,7 +21,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
 	float Deceleration = 20.f;
 
-	/** Cap on the speed along the nose, m/s; the afterburner multiplies it. */
+	/** Cap on the speed (the velocity's length), m/s; the afterburner multiplies it. With the handbrake held DriftMaxSpeed caps instead. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
 	float TopSpeed = 120.f;
 
@@ -29,7 +29,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "1"))
 	float AfterburnerMultiplier = 1.8f;
 
-	/** How hard the velocity is pulled back onto the nose: acceleration per m/s of sideways speed, 1/s. */
+	/** How fast the velocity's direction turns onto the nose without losing speed: each step closes 1 - e^(-AlignGain x Dt) of the angle, 1/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
 	float AlignGain = 8.f;
 

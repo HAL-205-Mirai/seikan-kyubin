@@ -172,6 +172,7 @@ void FFlightControlMathSpec::Define()
 	{
 		P = FFlightBodyParams();
 		C = FFlightControlParams();
+		ResetDrift();
 	});
 
 	Describe("Input", [this]()
@@ -447,7 +448,7 @@ void FFlightControlMathSpec::Define()
 			TestEqual(TEXT("power gone"), Drift.BoostPower, 0.f);
 			TestTrue(*FString::Printf(TEXT("still backward, V.X %.4f"), V.X), V.X < 0.0);
 		});
-		It("leaves no stale boost power from a zero-second boost", [this]()
+		It("grants no boost, and counts none, for a zero-second boost", [this]()
 		{
 			C.DriftBoostSeconds = 0.f;
 			ResetDrift();
@@ -456,9 +457,11 @@ void FFlightControlMathSpec::Define()
 			const FVector Sliding = Fly(FVector(0.0, 80.0, 0.0), Held, 0.5f, nullptr, nullptr, 1.f / 120.f);
 			TestTrue(*FString::Printf(TEXT("charge %.4f built"), Drift.Charge), Drift.Charge >= C.DriftBoostMinCharge);
 			Fly(Sliding, Cmd(1.f), 1.f / 120.f, nullptr, nullptr, 1.f / 120.f);
-			TestEqual(TEXT("boost counted"), Drift.BoostCount, 1);
+			// A boost with no seconds never runs, so the release must not report one to the game either.
+			TestEqual(TEXT("no boost counted"), Drift.BoostCount, 0);
 			TestEqual(TEXT("no time"), Drift.BoostRemaining, 0.f);
-			TestEqual(TEXT("no stale power"), Drift.BoostPower, 0.f);
+			TestEqual(TEXT("no power"), Drift.BoostPower, 0.f);
+			TestEqual(TEXT("the charge is spent anyway"), Drift.Charge, 0.f);
 		});
 		It("has no gravity", [this]()
 		{

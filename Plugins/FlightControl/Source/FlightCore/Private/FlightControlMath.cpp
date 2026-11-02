@@ -146,12 +146,13 @@ namespace FlightControlMath
 		else
 		{
 			// Off the handbrake the ship is not drifting, and the charge is spent: granted as a boost on the
-			// held-to-released edge alone, dropped otherwise (a cancelled or conditionless release discards it).
+			// held-to-released edge alone, dropped otherwise (a cancelled or conditionless release discards it). A boost
+			// with no seconds never runs, so it is neither granted, counted nor reported.
 			bDrifting = false;
 			if (S.bHandbrakeHeld && S.Charge > 0.f && static_cast<double>(S.Charge) >= C.DriftBoostMinCharge && bThrusting
-				&& Speed > DriftSteering::SpeedCap(C.DriftMinSpeed) && !bHandbrakeCancelled)
+				&& Speed > DriftSteering::SpeedCap(C.DriftMinSpeed) && !bHandbrakeCancelled && C.DriftBoostSeconds > 0.f)
 			{
-				S.BoostRemaining = FMath::Max(C.DriftBoostSeconds, 0.f);
+				S.BoostRemaining = C.DriftBoostSeconds;
 				S.BoostPower = S.Charge;
 				S.LastBoostCharge = S.Charge;
 				++S.BoostCount;
@@ -201,7 +202,8 @@ namespace FlightControlMath
 			// steering, the grip turn and the backward-slip sweep.
 			const double Cap = Cmd.bHandbrake ? DriftSteering::SpeedCap(C.DriftMaxSpeed) : SpeedLimit(Cmd.bAfterburner, C);
 			const double DecelRate = DriftSteering::RatePerSecond(C.Deceleration);
-			const FVector Direction = Cmd.bHandbrake && Speed > 0.0 ? VelocityMs / Speed : UnitNose;
+			// A speed the slip and the turns call rest has no direction to follow: the thrust goes along the nose.
+			const FVector Direction = Cmd.bHandbrake && Speed > DriftSteering::RestSpeedMs ? VelocityMs / Speed : UnitNose;
 			if (Cmd.Thrust <= 0.f)
 			{
 				if (Speed > 0.0)
@@ -222,8 +224,8 @@ namespace FlightControlMath
 					Next = Next * (Cap / NextSpeed);
 				}
 			}
-			// The boost scales the speed toward DriftBoostSpeed, only while the slip stays at a headwind's side or
-			// less (12.4): a bounce back can meet a live boost, and only the forward-looking speed may use it.
+			// The boost scales the speed toward DriftBoostSpeed, only while the slip is at most 90 deg
+			// (12.4): a bounce back can meet a live boost, and only the forward-looking speed may use it.
 			if (S.BoostRemaining > 0.f)
 			{
 				const double NextSpeed = Next.Size();

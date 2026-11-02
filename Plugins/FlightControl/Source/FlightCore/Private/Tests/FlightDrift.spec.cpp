@@ -89,7 +89,9 @@ BEGIN_DEFINE_SPEC(FFlightDriftSpec, "FlightControl.Core.FlightDrift",
 		const double Slip = SlipDeg();
 		const double SlipTop = Dt > 0.0125f ? 92.0 : 91.0;
 		const FString What = FString::Printf(TEXT("%.0f Hz: "), 1.f / Dt);
-		TestTrue(*(What + FString::Printf(TEXT("slip %.4f in [85, %.0f]"), Slip, SlipTop)), Slip >= 85.0 && Slip <= SlipTop);
+		// Past a right angle (V . Nose < 0) is the premise of the release tests: the release step then takes the
+		// backward split, which a slide that topped out under 90 deg would never exercise.
+		TestTrue(*(What + FString::Printf(TEXT("slip %.4f in (90, %.0f]"), Slip, SlipTop)), Slip > 90.0 && Slip <= SlipTop);
 		TestTrue(*(What + TEXT("drifting")), Drift.bDrifting);
 		TestTrue(*(What + FString::Printf(TEXT("charge %.4f > 0.9"), Drift.Charge)), Drift.Charge > 0.9f);
 		TestTrue(*(What + FString::Printf(TEXT("speed %.4f in (70, 80.5]"), SpeedMs())), SpeedMs() > 70.0 && SpeedMs() <= 80.5);
@@ -306,6 +308,40 @@ void FFlightDriftSpec::Define()
 			}
 		});
 
+		It("a release with a charge under DriftBoostMinCharge boosts nothing and spends the charge", [this]()
+		{
+			for (const float Dt : { 1.f / 120.f, 1.f / 60.f })
+			{
+				ResetShip(120.f);
+				Drift.bHandbrakeHeld = true;
+				Drift.bDrifting = true;
+				Drift.Charge = 0.10f;
+				Step(Cmd(1.f, 0.f, false), Dt);
+				const FString What = HzLabel(Dt);
+				TestTrue(*(What + TEXT("the charge was under the threshold")), 0.10f < C.DriftBoostMinCharge);
+				TestEqual(*(What + TEXT("boost count")), Drift.BoostCount, 0);
+				TestEqual(*(What + TEXT("no boost timer")), Drift.BoostRemaining, 0.f);
+				TestEqual(*(What + TEXT("charge cleared")), Drift.Charge, 0.f);
+			}
+		});
+
+		It("a release with exactly DriftBoostMinCharge boosts", [this]()
+		{
+			for (const float Dt : { 1.f / 120.f, 1.f / 60.f })
+			{
+				ResetShip(120.f);
+				Drift.bHandbrakeHeld = true;
+				Drift.bDrifting = true;
+				Drift.Charge = C.DriftBoostMinCharge;
+				Step(Cmd(1.f, 0.f, false), Dt);
+				const FString What = HzLabel(Dt);
+				TestEqual(*(What + TEXT("boost count")), Drift.BoostCount, 1);
+				TestTrue(*(What + FString::Printf(TEXT("boost timer %.5f running"), Drift.BoostRemaining)), Drift.BoostRemaining > 0.f);
+				TestEqual(*(What + TEXT("boost power is the charge")), Drift.BoostPower, C.DriftBoostMinCharge);
+				TestEqual(*(What + TEXT("charge cleared")), Drift.Charge, 0.f);
+			}
+		});
+
 		It("a cancelled release throws the charge away and gives no boost", [this]()
 		{
 			SlideAndRelease(1.f / 120.f, 1.f, /*bCancelled=*/true);
@@ -318,6 +354,22 @@ void FFlightDriftSpec::Define()
 
 	Describe("General flight", [this]()
 	{
+		It("thrusts along the nose, not along the noise, from a near-rest velocity with the handbrake held", [this]()
+		{
+			for (const float Dt : { 1.f / 120.f, 1.f / 60.f })
+			{
+				ResetShip(0.f);
+				// Residual speed from contact jitter or a stop's rounding: under the file's rest threshold, so the slip
+				// and every turn already treat it as rest, and the thrust must too.
+				V = FVector(1e-6, 1e-6, 0.0);
+				Run(1.f, 0.f, true, 1.0f, Dt);
+				const FString What = HzLabel(Dt);
+				TestTrue(*(What + FString::Printf(TEXT("accelerating, speed %.4f"), SpeedMs())), SpeedMs() > 1.0);
+				TestTrue(*(What + FString::Printf(TEXT("heading %.5f along the nose"), VelHeadingDeg())), FMath::Abs(VelHeadingDeg()) < 1.0);
+				TestTrue(*(What + FString::Printf(TEXT("slip %.5f under 1"), SlipDeg())), SlipDeg() < 1.0);
+			}
+		});
+
 		It("keeps the speed through a full-thrust turn", [this]()
 		{
 			for (const float Dt : { 1.f / 120.f, 1.f / 60.f })
