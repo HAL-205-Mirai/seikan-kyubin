@@ -1,5 +1,6 @@
 #include "Ship/SeikanShipPawn.h"
 
+#include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -165,6 +166,21 @@ namespace SeikanShipConsole
 			return const_cast<void*>(GetFieldContainer(const_cast<const USeikanShipTuning*>(Numbers), Scope));
 		}
 
+		/** The listing reads Body/Control from the tuning the ship flies, and the sizes from GetShipNumbers(). */
+		const void* GetListingContainer(const ASeikanShipPawn& Ship, const ETuningScope Scope,
+			const USeikanShipTuning* Numbers)
+		{
+			switch (Scope)
+			{
+			case ETuningScope::Body:
+				return &Ship.GetBodyParams();
+			case ETuningScope::Control:
+				return &Ship.GetControlParams();
+			default:
+				return Numbers;
+			}
+		}
+
 		/** A parsed value; only the member for the property's type is meaningful. */
 		struct FTuningValue
 		{
@@ -222,6 +238,60 @@ namespace SeikanShipConsole
 			}
 			OutError = FString::Printf(TEXT("%s is not a number or a bool"), *Property.GetName());
 			return false;
+		}
+
+		/** Refuses a value outside the property's ClampMin/ClampMax metadata, naming the limit. */
+		bool CheckTuningLimits(const FProperty& Property, const FString& Path, const FTuningValue& Value, FString& OutError)
+		{
+#if WITH_METADATA
+			double Number = 0.0;
+			if (Property.IsA<FFloatProperty>())
+			{
+				Number = Value.Float;
+			}
+			else if (Property.IsA<FDoubleProperty>())
+			{
+				Number = Value.Double;
+			}
+			else if (Property.IsA<FIntProperty>())
+			{
+				Number = Value.Int;
+			}
+			else
+			{
+				return true; // a bool has no limits
+			}
+
+			if (Property.HasMetaData(TEXT("ClampMin")))
+			{
+				const double Min = Property.GetFloatMetaData(TEXT("ClampMin"));
+				if (Number < Min)
+				{
+					OutError = FString::Printf(TEXT("%s must be at least %s"), *Path,
+						*Property.GetMetaData(TEXT("ClampMin")));
+					return false;
+				}
+			}
+			if (Property.HasMetaData(TEXT("ClampMax")))
+			{
+				const double Max = Property.GetFloatMetaData(TEXT("ClampMax"));
+				if (Number > Max)
+				{
+					OutError = FString::Printf(TEXT("%s must be at most %s"), *Path,
+						*Property.GetMetaData(TEXT("ClampMax")));
+					return false;
+				}
+			}
+			return true;
+#else
+			// ClampMin/ClampMax are editor-only metadata; a non-editor build cannot read them. seikan.Tune is a
+			// PIE tool, so the editor build enforces the limits.
+			(void)Property;
+			(void)Path;
+			(void)Value;
+			(void)OutError;
+			return true;
+#endif
 		}
 
 		void ApplyTuningValue(void* Container, const FProperty& Property, const FTuningValue& Value)
@@ -304,14 +374,45 @@ namespace SeikanShipConsole
 
 		if (Args.Num() == 0)
 		{
-			// Every value of the first ship, in the form to paste into USeikanShipTuning's constructor.
+			// Body and Control are the tuning the ship actually flies; the sizes are GetShipNumbers' (its own
+			// tuning, a USeikanShipTuning override, or the class defaults when the tuning is a plain asset).
 			const USeikanShipTuning* Numbers = FirstShip->GetShipNumbers();
+			const UFlightControlTuning* ActiveTuning = FirstShip->GetTuning();
+			FString TuningName;
+			if (!ActiveTuning)
+			{
+				TuningName = TEXT("no tuning asset (the plugin's code defaults)");
+			}
+			else if (ActiveTuning == FirstShip->ShipTuning.Get())
+			{
+				TuningName = TEXT("its own ShipTuning");
+			}
+			else
+			{
+				TuningName = ActiveTuning->GetPathName();
+			}
+			FString SizeName;
+			if (Numbers == GetDefault<USeikanShipTuning>())
+			{
+				SizeName = TEXT("the USeikanShipTuning class defaults");
+			}
+			else if (Numbers == FirstShip->ShipTuning.Get())
+			{
+				SizeName = TEXT("its own ShipTuning");
+			}
+			else
+			{
+				SizeName = Numbers->GetPathName();
+			}
+			Out.Logf(TEXT("seikan.Tune: %s: Body/Control from %s; size from %s"), *FirstShip->GetName(),
+				*TuningName, *SizeName);
+
 			for (const FTuningField& Field : GetTuningFields())
 			{
 				if (!IsDerivedField(Field))
 				{
 					Out.Logf(TEXT("%s"), *SeikanShipTuningConsole::FormatLine(Field.Path, *Field.Property,
-						GetFieldContainer(Numbers, Field.Scope)));
+						GetListingContainer(*FirstShip, Field.Scope, Numbers)));
 				}
 			}
 			return;
@@ -338,9 +439,10 @@ namespace SeikanShipConsole
 			return;
 		}
 
-		// Parse before changing a ship: a value that does not parse must leave every ship as it was.
+		// Parse and check before changing a ship: a bad value must leave every ship as it was.
 		FTuningValue Value;
-		if (!ParseTuningValue(*Field->Property, Args[1], Value, Error))
+		if (!ParseTuningValue(*Field->Property, Args[1], Value, Error)
+			|| !CheckTuningLimits(*Field->Property, Field->Path, Value, Error))
 		{
 			Out.Logf(TEXT("seikan.Tune: %s"), *Error);
 			return;
@@ -409,6 +511,45 @@ ASeikanShipPawn::ASeikanShipPawn()
 	}
 }
 
+void ASeikanShipPawn::PostInitProperties()
+{
+	Super::PostInitProperties();
+	// A Blueprint CDO and its instances copy plain object pointers from the archetype after the constructor ran,
+	// so the pointers must be straightened again once the copy is done.
+	NormalizeTuningReferences();
+}
+
+void ASeikanShipPawn::PostLoad()
+{
+	Super::PostLoad();
+	// A level instance saved before this code existed may carry the archetype's tuning subobject in its saved
+	// properties (the delta serialisation omits values equal to the archetype).
+	NormalizeTuningReferences();
+}
+
+void ASeikanShipPawn::NormalizeTuningReferences()
+{
+	// Only instanced references are remapped from an archetype's subobject to the new object's own. ShipTuning and
+	// Tuning are plain pointers, so they can point at the C++ CDO's or the Blueprint CDO's ShipTuning; the ship must
+	// fly its own. An asset Tuning (a teammate's override) is a real choice and stays.
+	USeikanShipTuning* Own = Cast<USeikanShipTuning>(GetDefaultSubobjectByName(TEXT("ShipTuning")));
+	if (!Own)
+	{
+		return;
+	}
+	ShipTuning = Own;
+
+	const bool bArchetypeTuning = Tuning && Tuning.Get() != Own
+		&& Tuning->GetFName() == Own->GetFName()
+		&& Tuning->HasAnyFlags(RF_DefaultSubObject)
+		&& Tuning->GetOuter()->IsA<ASeikanShipPawn>()
+		&& Tuning->GetOuter()->IsTemplate();
+	if (!Tuning || bArchetypeTuning)
+	{
+		Tuning = Own;
+	}
+}
+
 void ASeikanShipPawn::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
@@ -431,7 +572,7 @@ const USeikanShipTuning* ASeikanShipPawn::GetShipNumbers() const
 
 bool ASeikanShipPawn::IsTuningOwnedByShip() const
 {
-	return Tuning.Get() == ShipTuning.Get();
+	return ShipTuning && Tuning.Get() == ShipTuning.Get();
 }
 
 FTransform ASeikanShipPawn::ComputeModelTransform() const
@@ -487,12 +628,14 @@ void ASeikanShipPawn::ApplyShipTuning()
 	ShipModel->SetStaticMesh(ShipModelMesh);
 
 	const float Scale = ComputeBodyScale();
-	// The body is the physics root: scaling it scales the collision sphere. The visual root and the body-parented
-	// attach points divide the scale back out, so only the collision grows. The plugin's spring arm computes the
-	// camera in world centimetres (USpringArmComponent::UpdateDesiredArmLocation), so the arm length and socket
-	// offset do not scale with the body and need no compensation.
+	// The body is the physics root: scaling it scales the collision sphere. The visual root, the camera and the
+	// body-parented attach points divide the scale back out, so only the collision grows. The plugin's spring arm
+	// computes the camera in world centimetres (USpringArmComponent::UpdateDesiredArmLocation), so the arm length
+	// and socket offset do not scale with the body; the camera's own relative scale keeps its world scale at 1.
+	// The body is the root, so this scale is the actor's: a spawn or level scale is replaced.
 	Body->SetRelativeScale3D(FVector(Scale));
 	VisualRoot->SetRelativeScale3D(FVector(1.0 / Scale));
+	Camera->SetRelativeScale3D(FVector(1.0 / Scale));
 	ShipModel->SetRelativeTransform(ComputeModelTransform());
 
 	if (IsTuningOwnedByShip())

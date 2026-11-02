@@ -20,7 +20,7 @@ public:
 	USeikanShipTuning();
 
 	/** The visible model's bounding-sphere radius, m: ShipModel is scaled until its bounds have this radius. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
 	float ModelRadiusM = 2.6f;
 
 	/** Yaw from the control frame (+X forward) to the model's own frame, deg: -90 turns the transport's +Y nose to +X. */
@@ -28,7 +28,7 @@ public:
 	float ModelYawDeg = -90.f;
 
 	/** The collision sphere's radius, m: the body is scaled so its collision mesh's sphere has this radius. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
 	float CollisionRadiusM = 1.f;
 };
 

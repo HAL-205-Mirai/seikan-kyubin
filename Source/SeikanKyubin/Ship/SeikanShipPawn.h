@@ -41,10 +41,13 @@ public:
 	TObjectPtr<USeikanShipTuning> ShipTuning;
 
 	/**
-	 * The numbers this ship flies with: its own ShipTuning, else Tuning when that is a USeikanShipTuning, else
+	 * The numbers this ship flies with: Tuning when it is a USeikanShipTuning (its own or an asset), else
 	 * USeikanShipTuning's class defaults. Never null.
 	 */
 	const USeikanShipTuning* GetShipNumbers() const;
+
+	virtual void PostInitProperties() override;
+	virtual void PostLoad() override;
 
 	/** True while the ship flies its own ShipTuning; false when Tuning points at another asset. */
 	bool IsTuningOwnedByShip() const;
@@ -66,8 +69,11 @@ public:
 
 	/**
 	 * Writes the numbers onto the components: the model's transform, the body's collision scale with the visual
-	 * root and the body-parented attach points compensating for it, GroundClearance when the ship owns the tuning,
-	 * and the attach points. OnConstruction and seikan.Tune call it.
+	 * root, the camera and the body-parented attach points compensating for it, GroundClearance when the ship owns
+	 * the tuning, and the attach points. OnConstruction and seikan.Tune call it.
+	 *
+	 * The actor's scale is owned by CollisionRadiusM: the body is the root, so a scale on the spawn transform or on
+	 * a placed ship is replaced by the collision scale.
 	 */
 	void ApplyShipTuning();
 
@@ -107,8 +113,9 @@ public:
 	USceneComponent* GetWingTipRight() const { return GetAttachPoint(ESeikanAttachPoint::WingTipRight); }
 
 	/**
-	 * Where Point sits relative to its parent (the body or the visual root), in cm: its anchor on the model plus its
-	 * table offset and this ship's nudge. Reads only the authored properties, so it works on the class defaults too.
+	 * Where Point sits in the ship's unscaled frame (cm): its anchor on the model plus its table offset and this
+	 * ship's nudge. A body-parented component's relative location is this divided by the body's collision scale
+	 * (ApplyAttachPoints does that). Reads only the authored properties, so it works on the class defaults too.
 	 */
 	FVector ComputeAttachPointLocation(ESeikanAttachPoint Point) const;
 
@@ -167,6 +174,13 @@ protected:
 	virtual void NotifyControllerChanged() override;
 
 private:
+	/**
+	 * Points ShipTuning at this object's own default subobject, and Tuning at it too when Tuning is unset or is an
+	 * archetype's built-in tuning. A Blueprint copies plain object pointers from its archetype, so without this a
+	 * Blueprint ship would share the C++ CDO's or the Blueprint CDO's ShipTuning. An asset Tuning is left alone.
+	 */
+	void NormalizeTuningReferences();
+
 	/** The current controller's enhanced input subsystem, or null when no local player is controlling the ship. */
 	UEnhancedInputLocalPlayerSubsystem* GetLocalPlayerInputSubsystem() const;
 

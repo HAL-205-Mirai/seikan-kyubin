@@ -64,13 +64,16 @@ The ship's numbers live in C++, in `USeikanShipTuning`'s constructor in `SeikanS
 under `Control.*` (speed, view, model tilt, camera) and the ship's size (`ModelRadiusM`, `ModelYawDeg`,
 `CollisionRadiusM`). Each is one line in the form `seikan.Tune` prints. A ship flies its own `ShipTuning` default
 subobject; a ship whose `Tuning` points at another asset (a teammate's override, or `BP_SeikanShip` before its
-migration) flies that asset instead and falls back to the class defaults for the size.
+migration) flies that asset's flight values. A plain `UFlightControlTuning` asset has no size values, so the size
+falls back to the `USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size.
 
 **Tuning in PIE** (development builds only):
 
-1. Open the console (`` ` ``) and type `seikan.Tune`: it lists every value it can set, from the first Seikan ship.
+1. Open the console (`` ` ``) and type `seikan.Tune`: it lists every value it can set for the first Seikan ship,
+   under a header that names the tuning the Body/Control values come from and where the size comes from.
 2. `seikan.Tune TopSpeed 70` changes one on every Seikan ship that flies its own tuning. The name is a full path
    (`Control.TopSpeed`) or a leaf exactly one value has (`TopSpeed`), ignoring case; a bool takes `true`/`false`/`1`/`0`.
+   A value outside the property's editor limits (`ClampMin`/`ClampMax`) is refused and the limit is named.
    `Body.GroundClearance` is derived from `CollisionRadiusM` and refused. A ship flying another asset is skipped with a
    message naming it.
 3. It prints the constructor line, e.g. `Control.TopSpeed = 70.f;`. Paste it over the line in
@@ -78,9 +81,11 @@ migration) flies that asset instead and falls back to the class defaults for the
 
 **Size and collision.** `ModelRadiusM` is the visible model's bounding-sphere radius in metres: the model is scaled
 until its bounds have it, and `ModelYawDeg` turns its nose onto +X. `CollisionRadiusM` scales the physics body so its
-collision mesh's sphere has that radius; the visible model, the attach points and the camera compensate, so only the
-collision grows. Attach anything a feature owns to an attach point or `GetVisualRoot()`, not to `GetBody()`: the body's
-scale is the collision radius, not 1.
+collision mesh's sphere has that radius; the visible model, the attach points and the camera's position and scale
+compensate, so only the collision grows. Because the body is the root, **the actor's scale is owned by
+`CollisionRadiusM`**: a scale on the spawn transform or on a ship placed in a level is replaced by the collision scale.
+Attach anything a feature owns to an attach point or `GetVisualRoot()`, not to `GetBody()`: the body's scale is the
+collision radius, not 1.
 
 ## Attach points
 

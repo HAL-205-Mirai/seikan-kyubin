@@ -5,7 +5,8 @@
 USeikanShipTuning::USeikanShipTuning()
 {
 	// The game's numbers, one per line in the form seikan.Tune prints: tune one in PIE and paste its line here.
-	// Prototype maxSpeed 60 m/s and afterburnerMultiplier 100/60 (100 m/s).
+	// Prototype maxSpeed 60 m/s and afterburnerMultiplier 100/60 (100 m/s). Keep the expression: the printed
+	// 1.666667f is a few ulps off and would move the afterburner top speed by about 0.00002 m/s.
 	Control.TopSpeed = 60.f;
 	Control.AfterburnerMultiplier = 100.f / 60.f;
 	// The prototype's 90 deg / 104 deg vertical FOV at 16:9, in UE's horizontal degrees.

@@ -9,11 +9,19 @@
 #include "EngineDefines.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "PhysicsEngine/BodyInstance.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
 #include "Ship/SeikanShipTuning.h"
 #include "UObject/UnrealType.h"
+
+#if WITH_EDITOR
+#include "Engine/Blueprint.h"
+#include "Engine/BlueprintGeneratedClass.h"
+#include "Kismet2/KismetEditorUtilities.h"
+#include "UObject/Package.h"
+#endif
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -233,6 +241,21 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(*FString::Printf(TEXT("the scaled visual root undoes it: %s"),
 			*Scaled->GetVisualRoot()->GetComponentScale().ToString()),
 			Scaled->GetVisualRoot()->GetComponentScale().Equals(FVector::OneVector, 1e-4));
+
+		// The collision itself is twice as big, not only the component's scale: the physics body's scale and the
+		// body's world-space collision bounds grow with it.
+		const FBodyInstance* TwinBody = Twin->GetBody()->GetBodyInstance();
+		const FBodyInstance* ScaledBody = Scaled->GetBody()->GetBodyInstance();
+		if (TestNotNull(TEXT("the twin's body instance"), TwinBody)
+			&& TestNotNull(TEXT("the scaled body instance"), ScaledBody))
+		{
+			TestTrue(*FString::Printf(TEXT("the twin's physics scale: %s"), *TwinBody->Scale3D.ToString()),
+				TwinBody->Scale3D.Equals(FVector::OneVector, 1e-3));
+			TestTrue(*FString::Printf(TEXT("the scaled physics scale: %s"), *ScaledBody->Scale3D.ToString()),
+				ScaledBody->Scale3D.Equals(FVector(2.0, 2.0, 2.0), 1e-3));
+		}
+		TestEqual(TEXT("the scaled body's collision bounds"), Scaled->GetBody()->Bounds.SphereRadius,
+			2.0 * RadiusCm, 0.5);
 		TestTrue(TEXT("the model's world transform is the twin's"),
 			Scaled->GetShipModel()->GetComponentTransform().Equals(Twin->GetShipModel()->GetComponentTransform(), 1e-3));
 
@@ -277,6 +300,8 @@ void FSeikanShipTuningSpec::Define()
 			const FVector FromShip = Camera->GetComponentLocation() - Scaled->GetActorLocation();
 			TestTrue(*FString::Printf(TEXT("5.5 m back and 1 m up, not scaled: %s"), *FromShip.ToString()),
 				FromShip.Equals(FVector(-550.0, 0.0, 100.0), 1e-2));
+			TestTrue(*FString::Printf(TEXT("the camera's world scale is 1: %s"), *Camera->GetComponentScale().ToString()),
+				Camera->GetComponentScale().Equals(FVector::OneVector, 1e-3));
 		}
 	});
 
@@ -307,6 +332,48 @@ void FSeikanShipTuningSpec::Define()
 		Ship->TeleportTo(FTransform(FRotator(0.0, -30.0, 0.0), FVector(-500.0, 0.0, 200.0)));
 		TestTrue(TEXT("TeleportTo keeps the body's scale"),
 			Ship->GetBody()->GetComponentScale().Equals(FVector(2.0, 2.0, 2.0), 1e-4));
+	});
+
+	It("never scales the body by a non-positive collision radius", [this]()
+	{
+		UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		if (!TestNotNull(TEXT("body mesh"), Sphere))
+		{
+			return;
+		}
+		const float RadiusCm = SphereRadiusCm(Sphere);
+		if (!TestTrue(*FString::Printf(TEXT("%s has one simple collision sphere"), *Sphere->GetPathName()), RadiusCm > 0.f))
+		{
+			return;
+		}
+
+		ASeikanShipPawn* Ship = SpawnShip(Sphere, nullptr, 2.6f, RadiusCm / 100.f);
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		TestEqual(TEXT("the unit radius leaves the body at scale 1"), Ship->ComputeBodyScale(), 1.f, 1e-4f);
+		Ship->ShipTuning->CollisionRadiusM = 2.f;
+		TestEqual(TEXT("a positive radius scales the body"), Ship->ComputeBodyScale(), 200.f / RadiusCm, 1e-4f);
+
+		// A bad value can only come from a hand-edited or corrupt tuning; seikan.Tune refuses it (ClampMin 0.01).
+		Ship->ShipTuning->CollisionRadiusM = 0.f;
+		TestEqual(TEXT("zero keeps the body unscaled"), Ship->ComputeBodyScale(), 1.f, 0.f);
+		Ship->ApplyShipTuning();
+		TestTrue(TEXT("the zero-radius body is unscaled"),
+			Ship->GetBody()->GetComponentScale().Equals(FVector::OneVector, 1e-4));
+
+		Ship->ShipTuning->CollisionRadiusM = -1.f;
+		TestEqual(TEXT("a negative radius keeps the body unscaled"), Ship->ComputeBodyScale(), 1.f, 0.f);
+		Ship->ApplyShipTuning();
+		TestTrue(TEXT("the negative-radius body is unscaled"),
+			Ship->GetBody()->GetComponentScale().Equals(FVector::OneVector, 1e-4));
+
+		ASeikanShipPawn* NoBody = SpawnShip(nullptr, nullptr);
+		if (TestNotNull(TEXT("a ship without a body mesh"), NoBody))
+		{
+			TestEqual(TEXT("no body mesh keeps the body unscaled"), NoBody->ComputeBodyScale(), 1.f, 0.f);
+		}
 	});
 
 	It("has no leaf name in more than one place, so a leaf names one value", [this]()
@@ -394,11 +461,29 @@ void FSeikanShipTuningSpec::Define()
 		}
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune"), Output, World));
+		TestTrue(TEXT("names its own tuning"), Output.Contains(TEXT("its own ShipTuning")));
 		TestTrue(TEXT("lists the speed with its value"), Output.Contains(TEXT("Control.TopSpeed = 60.f;")));
 		TestTrue(TEXT("lists the model radius"), Output.Contains(TEXT("ModelRadiusM = 2.6f;")));
 		TestTrue(TEXT("lists the camera"), Output.Contains(TEXT("Control.ArmLength = 5.5f;")));
 		TestFalse(TEXT("does not list the derived GroundClearance"), Output.Contains(TEXT("Body.GroundClearance")));
 		TestEqual(TEXT("TopSpeed unchanged"), Ship->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+
+		// A teammate's plain tuning asset is what the ship flies, so Body/Control come from the asset and the size
+		// from the class defaults; the header says both.
+		UFlightControlTuning* Plain = NewObject<UFlightControlTuning>();
+		FObjectProperty* TuningProperty = FindFProperty<FObjectProperty>(AFlightShipPawn::StaticClass(), TEXT("Tuning"));
+		if (TestNotNull(TEXT("a plain tuning"), Plain) && TestNotNull(TEXT("the Tuning property"), TuningProperty))
+		{
+			Plain->Control.TopSpeed = 80.f;
+			TuningProperty->SetObjectPropertyValue_InContainer(Ship, Plain);
+			FStringOutputDevice PlainOutput;
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune"), PlainOutput, World);
+			TestTrue(*FString::Printf(TEXT("names the asset: %s"), *PlainOutput),
+				PlainOutput.Contains(Plain->GetPathName()));
+			TestTrue(TEXT("lists the asset's speed"), PlainOutput.Contains(TEXT("Control.TopSpeed = 80.f;")));
+			TestTrue(TEXT("says the size is the class defaults"),
+				PlainOutput.Contains(TEXT("the USeikanShipTuning class defaults")));
+		}
 	});
 
 	It("sets a value on a native ship from seikan.Tune and prints its line", [this]()
@@ -441,6 +526,13 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(*FString::Printf(TEXT("the body is scaled to a 2 m sphere: %s"),
 			*Ship->GetBody()->GetComponentScale().ToString()),
 			Ship->GetBody()->GetComponentScale().Equals(FVector(200.0 / RadiusCm), 1e-4));
+		const FBodyInstance* BodyInstance = Ship->GetBody()->GetBodyInstance();
+		if (TestNotNull(TEXT("the body instance"), BodyInstance))
+		{
+			TestTrue(*FString::Printf(TEXT("the physics body is scaled too: %s"), *BodyInstance->Scale3D.ToString()),
+				BodyInstance->Scale3D.Equals(FVector(200.0 / RadiusCm), 1e-3));
+		}
+		TestEqual(TEXT("the body's collision bounds"), Ship->GetBody()->Bounds.SphereRadius, 200.0, 0.5);
 		TestEqual(TEXT("GroundClearance is the new radius"), Ship->ShipTuning->Body.GroundClearance, 2.f, 1e-4f);
 		TestTrue(TEXT("the model does not move"), Ship->GetShipModel()->GetComponentTransform().Equals(ModelBefore, 1e-3));
 	});
@@ -481,13 +573,20 @@ void FSeikanShipTuningSpec::Define()
 		const float TopSpeed = Ship->ShipTuning->Control.TopSpeed;
 		const float CollisionRadius = Ship->ShipTuning->CollisionRadiusM;
 		const float GroundClearance = Ship->ShipTuning->Body.GroundClearance;
+		const float MaxPitch = Ship->ShipTuning->Control.MaxPitch;
+		const float AfterburnerMultiplier = Ship->ShipTuning->Control.AfterburnerMultiplier;
+		const float BaseFOV = Ship->ShipTuning->Control.BaseFOV;
 		const FVector BodyScale = Ship->GetBody()->GetComponentScale();
 		const FTransform Model = Ship->GetShipModel()->GetComponentTransform();
 
 		for (const TCHAR* Command : { TEXT("seikan.Tune Nope 1"), TEXT("seikan.Tune TopSpeed inf"),
 			TEXT("seikan.Tune TopSpeed 1e999"), TEXT("seikan.Tune CollisionRadiusM nan"), TEXT("seikan.Tune TopSpeed"),
 			TEXT("seikan.Tune TopSpeed 70 extra"), TEXT("seikan.Tune Body.GroundClearance 3"),
-			TEXT("seikan.Tune GroundClearance 3") })
+			TEXT("seikan.Tune GroundClearance 3"),
+			// Outside the metadata's ClampMin/ClampMax.
+			TEXT("seikan.Tune CollisionRadiusM 0.001"), TEXT("seikan.Tune ModelRadiusM 0"),
+			TEXT("seikan.Tune MaxPitch 90"), TEXT("seikan.Tune AfterburnerMultiplier 0.5"),
+			TEXT("seikan.Tune BaseFOV 200") })
 		{
 			TestTrue(*FString::Printf(TEXT("the command ran: %s"), Command),
 				IConsoleManager::Get().ProcessUserConsoleInput(Command, *GLog, World));
@@ -497,11 +596,28 @@ void FSeikanShipTuningSpec::Define()
 				Ship->ShipTuning->CollisionRadiusM, CollisionRadius, 1e-6f);
 			TestEqual(*FString::Printf(TEXT("GroundClearance unchanged after: %s"), Command),
 				Ship->ShipTuning->Body.GroundClearance, GroundClearance, 1e-6f);
+			TestEqual(*FString::Printf(TEXT("MaxPitch unchanged after: %s"), Command),
+				Ship->ShipTuning->Control.MaxPitch, MaxPitch, 1e-6f);
+			TestEqual(*FString::Printf(TEXT("AfterburnerMultiplier unchanged after: %s"), Command),
+				Ship->ShipTuning->Control.AfterburnerMultiplier, AfterburnerMultiplier, 1e-6f);
+			TestEqual(*FString::Printf(TEXT("BaseFOV unchanged after: %s"), Command),
+				Ship->ShipTuning->Control.BaseFOV, BaseFOV, 1e-6f);
 			TestTrue(*FString::Printf(TEXT("body scale unchanged after: %s"), Command),
 				Ship->GetBody()->GetComponentScale().Equals(BodyScale, 1e-6));
 			TestTrue(*FString::Printf(TEXT("the model unchanged after: %s"), Command),
 				Ship->GetShipModel()->GetComponentTransform().Equals(Model, 1e-6));
 		}
+
+		// The refusals name the limit.
+		FStringOutputDevice MinOutput;
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune CollisionRadiusM 0.001"), MinOutput, World);
+		TestTrue(TEXT("names the minimum"), MinOutput.Contains(TEXT("0.01")));
+		FStringOutputDevice MaxOutput;
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune MaxPitch 90"), MaxOutput, World);
+		TestTrue(TEXT("names the maximum"), MaxOutput.Contains(TEXT("85")));
+		// A value inside the limits is accepted.
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune MaxPitch 80"), *GLog, World);
+		TestEqual(TEXT("an in-range value is set"), Ship->ShipTuning->Control.MaxPitch, 80.f, 1e-4f);
 	});
 
 	It("leaves a ship whose Tuning is another asset alone", [this]()
@@ -548,6 +664,89 @@ void FSeikanShipTuningSpec::Define()
 		TestEqual(TEXT("the external tuning keeps its CollisionRadiusM"), External->CollisionRadiusM, 1.f, 1e-4f);
 		TestTrue(TEXT("the body keeps its scale"), Ship->GetBody()->GetComponentScale().Equals(FVector::OneVector, 1e-4));
 	});
+
+#if WITH_EDITOR
+	It("gives a Blueprint ship its own ShipTuning however its Tuning was saved", [this]()
+	{
+		// A transient Blueprint subclass, like BP_SeikanShip after Task 2's migration. The unique name lets the
+		// test run again in the same editor process.
+		const FName Name = MakeUniqueObjectName(GetTransientPackage(), UBlueprint::StaticClass(),
+			TEXT("BP_SeikanShipTuningTest"));
+		UBlueprint* Blueprint = FKismetEditorUtilities::CreateBlueprint(ASeikanShipPawn::StaticClass(),
+			GetTransientPackage(), Name, BPTYPE_Normal, UBlueprint::StaticClass(),
+			UBlueprintGeneratedClass::StaticClass(), NAME_None);
+		if (!TestNotNull(TEXT("the transient Blueprint"), Blueprint))
+		{
+			return;
+		}
+		UClass* ShipClass = Blueprint->GeneratedClass;
+		UBlueprintGeneratedClass* const BPClass = Cast<UBlueprintGeneratedClass>(ShipClass);
+		ASeikanShipPawn* CDO = BPClass ? Cast<ASeikanShipPawn>(BPClass->GetDefaultObject()) : nullptr;
+		FObjectProperty* TuningProperty = FindFProperty<FObjectProperty>(AFlightShipPawn::StaticClass(), TEXT("Tuning"));
+		if (!TestNotNull(TEXT("the generated class"), ShipClass) || !TestNotNull(TEXT("its type"), BPClass)
+			|| !TestNotNull(TEXT("its CDO"), CDO) || !TestNotNull(TEXT("the Tuning property"), TuningProperty))
+		{
+			Blueprint->MarkAsGarbage();
+			return;
+		}
+
+		// The Blueprint CDO is built from the C++ CDO; PostInitProperties has already put both pointers on its own
+		// subobject rather than the parent's.
+		TestTrue(TEXT("the CDO's ShipTuning is its own"), CDO->ShipTuning && CDO->ShipTuning->GetOuter() == CDO);
+		TestTrue(TEXT("the CDO's Tuning is its ShipTuning"), CDO->GetTuning() == CDO->ShipTuning);
+		TestTrue(TEXT("the CDO owns its tuning"), CDO->IsTuningOwnedByShip());
+
+		// Task 2's write: Tuning is null on the Blueprint's CDO, so instances inherit null.
+		TuningProperty->SetObjectPropertyValue_InContainer(CDO, nullptr);
+		BPClass->UpdateCustomPropertyListForPostConstruction();
+
+		// Both pointers now differ from the C++ CDO's, which is what puts them on the list each instance copies from
+		// the Blueprint CDO after the native constructor ran.
+		const ASeikanShipPawn* NativeDefaults = GetDefault<ASeikanShipPawn>();
+		TestNull(TEXT("the CDO's Tuning is null before the instances"), CDO->GetTuning());
+		TestTrue(TEXT("the CDO's ShipTuning differs from the C++ CDO's"),
+			CDO->ShipTuning != NativeDefaults->ShipTuning);
+
+		ASeikanShipPawn* First = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
+		if (!TestNotNull(TEXT("first instance"), First))
+		{
+			Blueprint->MarkAsGarbage();
+			return;
+		}
+		TestTrue(TEXT("the instance's ShipTuning is its own"), First->ShipTuning && First->ShipTuning->GetOuter() == First);
+		TestTrue(TEXT("the instance's Tuning is its ShipTuning"), First->GetTuning() == First->ShipTuning);
+		TestTrue(TEXT("the instance owns its tuning"), First->IsTuningOwnedByShip());
+		TestTrue(TEXT("the instance does not share the CDO's ShipTuning"), First->ShipTuning != CDO->ShipTuning);
+
+		TestTrue(TEXT("seikan.Tune runs"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("seikan.Tune TopSpeed 70"), *GLog, World));
+		TestEqual(TEXT("the instance changed"), First->ShipTuning->Control.TopSpeed, 70.f, 1e-4f);
+		TestEqual(TEXT("the Blueprint CDO did not"), CDO->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+
+		// An instance spawned later starts from the Blueprint's numbers, not from the first instance's tune.
+		ASeikanShipPawn* Second = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
+		if (TestNotNull(TEXT("second instance"), Second))
+		{
+			TestEqual(TEXT("the second instance keeps 60"), Second->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+			TestTrue(TEXT("the second instance owns its tuning"), Second->IsTuningOwnedByShip());
+		}
+
+		// The other way Task 2 could write it: the CDO's Tuning points at the CDO's own subobject. An instance
+		// inherits that pointer and must still end up on its own subobject.
+		TuningProperty->SetObjectPropertyValue_InContainer(CDO, CDO->ShipTuning);
+		BPClass->UpdateCustomPropertyListForPostConstruction();
+		ASeikanShipPawn* Third = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
+		if (TestNotNull(TEXT("third instance"), Third))
+		{
+			TestTrue(TEXT("the third instance's ShipTuning is its own"),
+				Third->ShipTuning && Third->ShipTuning->GetOuter() == Third);
+			TestTrue(TEXT("the third instance's Tuning is its ShipTuning"), Third->GetTuning() == Third->ShipTuning);
+			TestTrue(TEXT("the third instance owns its tuning"), Third->IsTuningOwnedByShip());
+		}
+
+		Blueprint->MarkAsGarbage();
+	});
+#endif
 #endif
 }
 
