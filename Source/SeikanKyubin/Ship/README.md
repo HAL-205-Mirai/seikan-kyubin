@@ -15,7 +15,7 @@ is the one place to change if the ship is replaced.
 if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
 {
 	const FFlightTelemetry Telemetry = Ship->GetTelemetry();
-	const float RadiusM = Ship->GetSystemRadiusM();
+	const float DistanceToCentreM = Ship->GetDistanceToSystemCentreM();
 	// ...
 }
 ```
@@ -32,7 +32,7 @@ if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
 - `VisualRollDeg` and `VisualPitchDeg` — the visible model's tilt, for effects that follow the model.
 - `GetFlightForward()` — the control frame's nose in world space; use it for aiming and shot directions.
 - `GetFlightVelocity()` — the body's world velocity in **cm/s**, not m/s like `SpeedMs`.
-- `GetSystemRadiusM()` — the distance from the ship to the solar system's centre in metres: the first
+- `GetDistanceToSystemCentreM()` — the distance from the ship to the solar system's centre in metres: the first
   `ASolarSystemActor`, or the world origin in a level without one. Intended for the HUD's RAD readout (#7; whether
   #7's "height" means this is still open).
 

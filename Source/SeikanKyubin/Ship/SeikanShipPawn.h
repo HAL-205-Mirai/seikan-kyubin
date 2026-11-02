@@ -98,7 +98,7 @@ public:
 	 * the world origin when the level has no solar system.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Ship")
-	float GetSystemRadiusM() const;
+	float GetDistanceToSystemCentreM() const;
 
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	UStaticMeshComponent* GetShipModel() const { return ShipModel; }
@@ -198,6 +198,6 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USeikanShipModuleComponent>> Modules;
 
-	/** The system actor the last GetSystemRadiusM() found; weak, so a streamed-out actor is looked up again. */
+	/** The system actor the last GetDistanceToSystemCentreM() found; weak, so a streamed-out actor is looked up again. */
 	mutable TWeakObjectPtr<ASolarSystemActor> CachedSolarSystem;
 };

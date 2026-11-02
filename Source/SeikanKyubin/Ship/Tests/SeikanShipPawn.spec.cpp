@@ -335,7 +335,7 @@ void FSeikanShipPawnSpec::Define()
 			return;
 		}
 
-		TestEqual(TEXT("6 m from the system"), Ship->GetSystemRadiusM(), 6.0f, 1e-4f);
+		TestEqual(TEXT("6 m from the system"), Ship->GetDistanceToSystemCentreM(), 6.0f, 1e-4f);
 	});
 
 	It("measures to the world origin when the level has no solar system", [this]()
@@ -346,7 +346,7 @@ void FSeikanShipPawnSpec::Define()
 			return;
 		}
 
-		TestEqual(TEXT("5 m from the origin"), Ship->GetSystemRadiusM(), 5.0f, 1e-4f);
+		TestEqual(TEXT("5 m from the origin"), Ship->GetDistanceToSystemCentreM(), 5.0f, 1e-4f);
 	});
 
 	It("finds no player ship without a world context or a player controller", [this]()

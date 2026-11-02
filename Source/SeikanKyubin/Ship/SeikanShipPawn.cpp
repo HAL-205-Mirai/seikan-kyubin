@@ -343,7 +343,7 @@ ASeikanShipPawn* ASeikanShipPawn::GetPlayerShip(const UObject* WorldContextObjec
 	return PlayerController ? Cast<ASeikanShipPawn>(PlayerController->GetPawn()) : nullptr;
 }
 
-float ASeikanShipPawn::GetSystemRadiusM() const
+float ASeikanShipPawn::GetDistanceToSystemCentreM() const
 {
 	ASolarSystemActor* SolarSystem = CachedSolarSystem.Get();
 	if (!IsValid(SolarSystem))
