@@ -227,6 +227,7 @@ void FFlightAssetsSpec::Define()
 
 			// StaticMeshOperations computes a triangle's normal as Cross(P2 - P0, P1 - P0); every face of the convex
 			// hull must have it pointing away from the pivot, or the single-sided material culls it from outside.
+#if WITH_EDITOR
 			const FMeshDescription* Description = BodyMesh->GetMeshDescription(0);
 			if (TestNotNull(TEXT("hull mesh description"), Description))
 			{
@@ -247,6 +248,7 @@ void FFlightAssetsSpec::Define()
 				}
 				TestTrue(TEXT("every hull face's normal points outward"), bAllOutward);
 			}
+#endif
 		}
 		TestTrue(TEXT("visual mesh shows the body's mesh"), Visual->GetStaticMesh() == BodyMesh);
 		TestEqual(TEXT("material slots"), Visual->GetNumMaterials(), Body->GetNumMaterials());
