@@ -106,6 +106,9 @@ def run_phases(name, map_path, phases, evaluate, result_path, on_phase_start=Non
     """Opens map_path, starts PIE and flies phases: [(phase_name, game_seconds, override dict or None)];
     evaluate(state) -> {check: bool}; expected_checks, when given, is the number of checks the run must produce.
 
+    The phases start once the pawn exists and the PIE world has ticked at least once: before that tick the world's
+    game time and delta are 0, so a phase started there would record a zero frame on its first tick.
+
     on_tick(phase_name, pawn) runs on every editor tick while a phase is running, for checks that must hold
     throughout a phase rather than at its end.
 
@@ -204,7 +207,9 @@ def run_phases(name, map_path, phases, evaluate, result_path, on_phase_start=Non
             world = game_world()
             pawn = _pawn(world)
             if state["stage"] == "wait_pawn":
-                if pawn is not None:
+                # A world that has not ticked yet reports game time 0 (and delta 0): starting the phases there makes
+                # the smoke record a zero frame on its first tick, so wait for the world's first tick too.
+                if pawn is not None and unreal.GameplayStatics.get_time_seconds(world) > 0.0:
                     state.update(stage="phases", pawn_class=pawn.get_class().get_name())
                 elif time.time() - state["wall"] > PAWN_TIMEOUT_S:
                     raise RuntimeError("PIE pawn did not appear within %.0f s" % PAWN_TIMEOUT_S)
