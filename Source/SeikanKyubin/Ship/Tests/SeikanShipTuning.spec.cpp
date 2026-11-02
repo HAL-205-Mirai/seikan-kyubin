@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #include "Camera/CameraComponent.h"
+#include "Misc/StringOutputDevice.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -384,16 +385,34 @@ void FSeikanShipTuningSpec::Define()
 	});
 
 #if !UE_BUILD_SHIPPING
-	It("sets a value on a native ship from seikan.Tune", [this]()
+	It("lists every value from seikan.Tune and changes nothing", [this]()
 	{
 		ASeikanShipPawn* Ship = SpawnShip(nullptr, nullptr);
 		if (!TestNotNull(TEXT("ship spawned"), Ship))
 		{
 			return;
 		}
+		FStringOutputDevice Output;
+		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune"), Output, World));
+		TestTrue(TEXT("lists the speed with its value"), Output.Contains(TEXT("Control.TopSpeed = 60.f;")));
+		TestTrue(TEXT("lists the model radius"), Output.Contains(TEXT("ModelRadiusM = 2.6f;")));
+		TestTrue(TEXT("lists the camera"), Output.Contains(TEXT("Control.ArmLength = 5.5f;")));
+		TestFalse(TEXT("does not list the derived GroundClearance"), Output.Contains(TEXT("Body.GroundClearance")));
+		TestEqual(TEXT("TopSpeed unchanged"), Ship->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
+	});
+
+	It("sets a value on a native ship from seikan.Tune and prints its line", [this]()
+	{
+		ASeikanShipPawn* Ship = SpawnShip(nullptr, nullptr);
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), *GLog, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World));
 		TestEqual(TEXT("TopSpeed"), Ship->ShipTuning->Control.TopSpeed, 70.f, 1e-4f);
+		TestTrue(TEXT("prints the constructor line"), Output.Contains(TEXT("Control.TopSpeed = 70.f;")));
 	});
 
 	It("rescales the body from seikan.Tune CollisionRadiusM", [this]()
@@ -518,7 +537,10 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(TEXT("the ship numbers come from the external tuning"), Ship->GetShipNumbers() == External);
 		TestTrue(TEXT("the ship's own ShipTuning is still there"), Ship->ShipTuning != External);
 
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), *GLog, World);
+		FStringOutputDevice Output;
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World);
+		TestTrue(*FString::Printf(TEXT("names the external tuning: %s"), *Output),
+			Output.Contains(External->GetPathName()));
 		TestEqual(TEXT("the external tuning keeps its TopSpeed"), External->Control.TopSpeed, 60.f, 1e-4f);
 		TestEqual(TEXT("the ship's own tuning keeps its TopSpeed"), Ship->ShipTuning->Control.TopSpeed, 60.f, 1e-4f);
 
