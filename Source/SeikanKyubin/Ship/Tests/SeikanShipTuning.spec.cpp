@@ -489,18 +489,18 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(TEXT("names its own tuning"), Output.Contains(TEXT("its own ShipTuning")));
 		// The expected lines are the class defaults in the command's own format; SeikanShipTuning's first spec pins
 		// the values themselves.
-		const USeikanShipTuning* Defaults = GetDefault<USeikanShipTuning>();
+		const USeikanShipTuning* TuningDefaults = GetDefault<USeikanShipTuning>();
 		const FString SpeedLine = FormatLine(TEXT("Control.TopSpeed"), FFlightControlParams::StaticStruct(), TEXT("TopSpeed"),
-			&Defaults->Control);
+			&TuningDefaults->Control);
 		const FString RadiusLine = FormatLine(TEXT("ModelRadiusM"), USeikanShipTuning::StaticClass(), TEXT("ModelRadiusM"),
-			Defaults);
+			TuningDefaults);
 		const FString ArmLine = FormatLine(TEXT("Control.ArmLength"), FFlightControlParams::StaticStruct(), TEXT("ArmLength"),
-			&Defaults->Control);
+			&TuningDefaults->Control);
 		TestTrue(*FString::Printf(TEXT("lists the speed with its value (%s)"), *SpeedLine), Output.Contains(SpeedLine));
 		TestTrue(*FString::Printf(TEXT("lists the model radius (%s)"), *RadiusLine), Output.Contains(RadiusLine));
 		TestTrue(*FString::Printf(TEXT("lists the camera (%s)"), *ArmLine), Output.Contains(ArmLine));
 		TestFalse(TEXT("does not list the derived GroundClearance"), Output.Contains(TEXT("Body.GroundClearance")));
-		TestEqual(TEXT("TopSpeed unchanged"), Ship->ShipTuning->Control.TopSpeed, Defaults->Control.TopSpeed, 1e-4f);
+		TestEqual(TEXT("TopSpeed unchanged"), Ship->ShipTuning->Control.TopSpeed, TuningDefaults->Control.TopSpeed, 1e-4f);
 
 		// A teammate's plain tuning asset is what the ship flies, so Body/Control come from the asset and the size
 		// from the class defaults; the header says both.
@@ -727,19 +727,19 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(TEXT("the ship numbers come from the external tuning"), Ship->GetShipNumbers() == External);
 		TestTrue(TEXT("the ship's own ShipTuning is still there"), Ship->ShipTuning != External);
 
-		const USeikanShipTuning* Defaults = GetDefault<USeikanShipTuning>();
+		const USeikanShipTuning* TuningDefaults = GetDefault<USeikanShipTuning>();
 		FStringOutputDevice Output;
 		IConsoleManager::Get().ProcessUserConsoleInput(
-			*FString::Printf(TEXT("seikan.Tune TopSpeed %g"), Defaults->Control.TopSpeed + 10.f), Output, World);
+			*FString::Printf(TEXT("seikan.Tune TopSpeed %g"), TuningDefaults->Control.TopSpeed + 10.f), Output, World);
 		TestTrue(*FString::Printf(TEXT("names the external tuning: %s"), *Output),
 			Output.Contains(External->GetPathName()));
-		TestEqual(TEXT("the external tuning keeps its TopSpeed"), External->Control.TopSpeed, Defaults->Control.TopSpeed, 1e-4f);
+		TestEqual(TEXT("the external tuning keeps its TopSpeed"), External->Control.TopSpeed, TuningDefaults->Control.TopSpeed, 1e-4f);
 		TestEqual(TEXT("the ship's own tuning keeps its TopSpeed"), Ship->ShipTuning->Control.TopSpeed,
-			Defaults->Control.TopSpeed, 1e-4f);
+			TuningDefaults->Control.TopSpeed, 1e-4f);
 
 		IConsoleManager::Get().ProcessUserConsoleInput(
-			*FString::Printf(TEXT("seikan.Tune collisionradiusm %g"), Defaults->CollisionRadiusM * 2.f), *GLog, World);
-		TestEqual(TEXT("the external tuning keeps its CollisionRadiusM"), External->CollisionRadiusM, Defaults->CollisionRadiusM,
+			*FString::Printf(TEXT("seikan.Tune collisionradiusm %g"), TuningDefaults->CollisionRadiusM * 2.f), *GLog, World);
+		TestEqual(TEXT("the external tuning keeps its CollisionRadiusM"), External->CollisionRadiusM, TuningDefaults->CollisionRadiusM,
 			1e-4f);
 		TestTrue(TEXT("the body keeps its scale"), Ship->GetBody()->GetComponentScale().Equals(FVector::OneVector, 1e-4));
 
@@ -750,7 +750,7 @@ void FSeikanShipTuningSpec::Define()
 			GroundOutput.Contains(TEXT("authored by the tuning asset")));
 		TestFalse(TEXT("does not call it derived"), GroundOutput.Contains(TEXT("derived from")));
 		TestEqual(TEXT("the asset keeps its GroundClearance"), External->Body.GroundClearance,
-			Defaults->Body.GroundClearance, 1e-4f);
+			TuningDefaults->Body.GroundClearance, 1e-4f);
 	});
 
 #if WITH_EDITOR
