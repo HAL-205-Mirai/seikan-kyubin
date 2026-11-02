@@ -4,9 +4,13 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Containers/Array.h"
+#include "Containers/UnrealString.h"
 #include "HAL/CriticalSection.h"
 #include "Logging/LogVerbosity.h"
+#include "Misc/OutputDevice.h"
 #include "Misc/OutputDeviceRedirector.h"
+#include "Misc/ScopeLock.h"
 #include "UObject/NameTypes.h"
 
 /**
@@ -16,7 +20,8 @@
  * records (AutomationTest.cpp), so AddExpectedMessage at Log verbosity records no occurrence.
  *
  * The device removes itself from GLog in its destructor, so an early return or a failed TestX never leaves it
- * attached. Lines() flushes the log first, because the redirector may hand records to devices later.
+ * attached. Both its constructor and Lines() deliver the threaded log first, because the redirector may hand records
+ * to devices later and a record queued by an earlier test must not land in this capture.
  */
 namespace FlightShipTest
 {
@@ -32,6 +37,8 @@ namespace FlightShipTest
 		explicit FLogCapture(const FName InCategory)
 			: Category(InCategory)
 		{
+			// Deliver what an earlier test queued before this device exists, so it cannot land in this capture.
+			GLog->FlushThreadedLogs();
 			GLog->AddOutputDevice(this);
 		}
 
@@ -43,10 +50,10 @@ namespace FlightShipTest
 		FLogCapture(const FLogCapture&) = delete;
 		FLogCapture& operator=(const FLogCapture&) = delete;
 
-		/** Every line captured so far, after asking the log to flush what it still holds. */
+		/** Every line captured so far, after delivering what the log still holds. */
 		TArray<FLine> Lines()
 		{
-			GLog->Flush();
+			GLog->FlushThreadedLogs();
 			FScopeLock Lock(&LinesGuard);
 			return Captured;
 		}

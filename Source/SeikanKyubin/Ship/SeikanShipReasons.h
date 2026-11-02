@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CoreMinimal.h"
+#include "UObject/NameTypes.h"
 
 /**
  * The reasons gameplay gives the ship's FOV overrides and input blocks.
