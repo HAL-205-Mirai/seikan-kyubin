@@ -85,13 +85,25 @@ void FSeikanShipAssetsSpec::Define()
 			const FVector Scale = ModelTransform.GetScale3D();
 			TestTrue(*FString::Printf(TEXT("uniform scale %s"), *Scale.ToString()),
 				Scale.X > 0.0 && FMath::IsNearlyEqual(Scale.X, Scale.Y, 1e-4) && FMath::IsNearlyEqual(Scale.X, Scale.Z, 1e-4));
-			// The model is scaled to the collision sphere's 1 m radius, like the prototype's ship.radius.
-			TestEqual(TEXT("the model's bounding sphere is 1 m"), ModelMesh->GetBounds().SphereRadius * Scale.X, 100.0, 5.0);
-		}
 
-		TestTrue(TEXT("cargo muzzle 1.4 m ahead of the body"), ShipDefaults->CargoMuzzleOffset.Equals(FVector(140.0, 0.0, 0.0), 1e-4));
-		TestTrue(*FString::Printf(TEXT("right wing tip out along +Y: %s"), *ShipDefaults->WingTipRightOffset.ToString()),
-			ShipDefaults->WingTipRightOffset.Y > 30.0);
+			const FBoxSphereBounds ModelBounds = ModelMesh->GetBounds();
+			// The model is enlarged to read like the old game's ship; the collision sphere it flies on stays 1 m.
+			TestEqual(TEXT("the model's bounding sphere is 2.6 m"), ModelBounds.SphereRadius * Scale.X, 260.0, 5.0);
+
+			// The -90 yaw turns the mesh's X half width onto the ship's Y, where the right wing tip sits.
+			const double HalfWidth = ModelBounds.BoxExtent.X * Scale.X;
+			TestEqual(*FString::Printf(TEXT("right wing tip at the model's half width (%.1f cm)"), HalfWidth),
+				ShipDefaults->WingTipRightOffset.Y, HalfWidth, 0.5);
+			TestEqual(TEXT("right wing tip X"), ShipDefaults->WingTipRightOffset.X, 0.0, 0.5);
+			TestEqual(TEXT("right wing tip Z"), ShipDefaults->WingTipRightOffset.Z, 0.0, 0.5);
+
+			// Cargo leaves 0.4 m ahead of the model's nose (the mesh's Y half axis), as in the prototype.
+			const double NoseX = ModelBounds.BoxExtent.Y * Scale.X;
+			TestEqual(*FString::Printf(TEXT("cargo muzzle 0.4 m ahead of the nose (%.1f cm)"), NoseX + 40.0),
+				ShipDefaults->CargoMuzzleOffset.X, NoseX + 40.0, 0.5);
+			TestEqual(TEXT("cargo muzzle Y"), ShipDefaults->CargoMuzzleOffset.Y, 0.0, 1e-4);
+			TestEqual(TEXT("cargo muzzle Z"), ShipDefaults->CargoMuzzleOffset.Z, 0.0, 1e-4);
+		}
 
 		const UFlightControlTuning* Tuning = DefaultObjectProperty<UFlightControlTuning>(ShipClass, TEXT("Tuning"));
 		if (TestNotNull(TEXT("tuning (Tuning)"), Tuning))
@@ -157,6 +169,8 @@ void FSeikanShipAssetsSpec::Define()
 		TestEqual(TEXT("BaseFOV"), Tuning->Control.BaseFOV, 121.28f, 0.01f);
 		TestEqual(TEXT("AfterburnerFOVBonus"), Tuning->Control.AfterburnerFOVBonus, 11.27f, 0.01f);
 		TestEqual(TEXT("MaxVisualRoll"), Tuning->Control.MaxVisualRoll, 60.f, 0.01f);
+		TestEqual(TEXT("ArmLength (brought closer for the larger model)"), Tuning->Control.ArmLength, 5.5f, 0.01f);
+		TestEqual(TEXT("CameraHeight (brought closer for the larger model)"), Tuning->Control.CameraHeight, 1.f, 0.01f);
 		TestEqual(TEXT("GroundClearance (the sphere's centre, 1 m above its bottom)"), Tuning->Body.GroundClearance, 1.f, 0.01f);
 
 		// The mesh is centred on the pivot and turned by ShipModelTransform, so the tuning stays at the plugin's 0.
@@ -184,6 +198,8 @@ void FSeikanShipAssetsSpec::Define()
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, BaseFOV),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, AfterburnerFOVBonus),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, MaxVisualRoll),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, ArmLength),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraHeight),
 		};
 		for (TFieldIterator<FProperty> Property(FFlightControlParams::StaticStruct()); Property; ++Property)
 		{

@@ -56,8 +56,9 @@ hooks" section has the details.
 
 ## Attach points
 
-- `CargoMuzzle` — on the body, 1.4 m forward of the ship's centre; read it with `GetCargoMuzzleTransform()`. It
-  follows the flight direction, not the model's bank, so cargo leaves where the ship is going.
+- `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 3 m forward of the ship's centre); read it
+  with `GetCargoMuzzleTransform()`. It follows the flight direction, not the model's bank, so cargo leaves where
+  the ship is going.
 - `WingTipLeft` / `WingTipRight` — on the visual root; read them with `GetWingTipLeft()` / `GetWingTipRight()`.
   They follow the model's bank and extra pitch, so trails and speed effects leave from the visible wings.
 
