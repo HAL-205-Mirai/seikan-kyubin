@@ -206,11 +206,13 @@ faster than `DriftMinSpeed` (16 m/s) and slips at least `DriftMinSlip` (10 deg);
 
 Thrusting (the trigger, or the pad's A) while drifting charges the release boost at `DriftChargeRate` (1 /s) × sin(slip) ×
 min(speed / `TopSpeed`, 1), capped at 1 — about 0.7 /s at the cap on the sample ship. Releasing the handbrake with
-at least `DriftBoostMinCharge` (0.15) charged and thrust still held (the trigger, or the pad's A) starts the
+at least `DriftBoostMinCharge` (0.15) charged — the charge must sit above 0 as well, so even a threshold of 0
+boosts nothing from a handbrake that never charged — and thrust still held (the trigger, or the pad's A) starts the
 release boost: `DriftBoostAccel` (360 m/s²) toward `DriftBoostSpeed` (240 m/s) for `DriftBoostSeconds` (0.6 s),
 and `OnDriftBoost` carries the charge it was granted with. A release without the charge, without thrust or below
-the drift's minimum speed grants nothing, and neither does a handbrake taken away from the player: blocking the
-input (`EFlightInputMask::Handbrake`) cancels the drift and drops its charge, without a boost. The afterburner
+the drift's minimum speed grants nothing, and neither does any release while gameplay keeps the handbrake blocked:
+as long as a block holds `EFlightInputMask::Handbrake`, every release — the block's or the player's — cancels the
+drift and drops its charge, so no boost can follow. The afterburner
 never lights while the handbrake is held, and it does not raise the drift's speed cap either.
 
 | Param | Value |
@@ -239,8 +241,10 @@ the nose keeping its speed — no thrust and no boost accelerate through a backw
 
 `SuspendGrip(Seconds)` (a knockback, a bounce, ice) asks the physics thread for Seconds of lost grip: for that long
 the turns that pull the velocity onto the nose stop (`AlignGain` and `DriftAlignGain`, and the backward split's
-sideways turn), while the drift detection, the charge and a running boost keep working. The wait is shared with a
-hull impact's own `ContactGripLossSeconds` (0.35 s); whichever asked for longer, lasts longer.
+sideways turn), while the drift detection, the charge, a running boost and the held handbrake's own slide steering
+(`DriftSteerRate`) keep working. The wait is shared with a
+hull impact's own `ContactGripLossSeconds` (0.35 s); whichever asked for longer, lasts longer, and a `ResetTo` ends
+the shared wait.
 
 The camera banks with a flat turn now: its roll eases (`CameraRollInterpSpeed`, 3 /s) toward the world yaw rate's
 share of `TurnRate` times `CameraRollMax` (15 deg at the full 60 deg/s turn, and a drift's 90 deg/s pins it there),
@@ -290,12 +294,13 @@ Ship->AddVelocityImpulse(FVector(0, 10, 0));   // change the velocity by 10 m/s 
 respawn: the last hit's contact window, `Telemetry.bHasImpact` / `LastImpactMs`, the landing detector, the
 afterburner (an `OnAfterburnerChanged(false)` fires before `OnReset` when it was lit) and the drift (its readouts go
 to 0, and an `OnDriftChanged(false)` fires before `OnReset` when a drift was running, never a boost). Called from inside an
-`OnAfterburnerChanged`, `OnDriftChanged` or `OnDriftBoost` handler, `ResetTo` moves the ship at once, but its
+`OnContact`, `OnAfterburnerChanged`, `OnDriftChanged` or `OnDriftBoost` handler, `ResetTo` moves the ship at once, but its
 `OnAfterburnerChanged(false)`, `OnDriftChanged(false)` and `OnReset` arrive after the current broadcast has reached every
 listener, in that order: no listener sees the reset's events before the one it was being told. `TeleportTo(FTransform)` is the
 plugin's own hook, not the engine's `AActor::TeleportTo(FVector, FRotator)` or the Blueprint **Teleport** node: it
-keeps the world velocity and snaps the camera to the new pose. Neither hook reports a contact for the move itself: an
-impact is measured from the velocity the ship has after the jump, never from the trajectory into it.
+keeps the world velocity and snaps the camera to the new pose. The drift keeps running across the warp — its
+charge with it, so a later release there still boosts; only the camera roll levels. Neither hook reports a contact
+for the move itself: an impact is measured from the velocity the ship has after the jump, never from the trajectory into it.
 
 ### Blocking input
 

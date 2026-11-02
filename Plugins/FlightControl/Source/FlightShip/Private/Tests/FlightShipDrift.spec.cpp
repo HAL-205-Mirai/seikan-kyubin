@@ -5,6 +5,8 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "FlightControlMath.h"
+#include "FlightCoreMath.h"
 #include "FlightDriftLink.h"
 #include "FlightShipEvents.h"
 #include "FlightShipTestListener.h"
@@ -60,6 +62,13 @@ BEGIN_DEFINE_SPEC(FFlightShipDriftSpec, "FlightControl.Ship.Drift",
 	{
 		FScopeLock Lock(&Ship->CommandLock);
 		return Ship->PhysicsCommand.bHandbrakeCancelled;
+	}
+
+	/** The whole hand-off the physics thread will fly next, copied under the lock as physics copies it. */
+	AFlightShipPawn::FPhysicsCommand StoredCommand()
+	{
+		FScopeLock Lock(&Ship->CommandLock);
+		return Ship->PhysicsCommand;
 	}
 
 	/**
@@ -433,6 +442,39 @@ void FFlightShipDriftSpec::Define()
 		TestEqual(TEXT("no grip loss pending after the reset"), PendingGripLossSeconds(), 0.f);
 	});
 
+	It("a contact handler's reset reaches every observer as contact, drift off, reset, and nothing after", [this]()
+	{
+		if (!Ship || !Listener)
+		{
+			return;
+		}
+		Ship->DispatchBeginPlay();
+		GivenReportedDrift();
+		UFlightShipTestListener* Other = AddObserver();
+		// The first listener resets the ship when told of the contact; the second, bound after it, is called in the
+		// same OnContact broadcast, so it must hear the hit before the reset's drift-off and reset.
+		Listener->ResetTarget = Ship;
+		Listener->bResetOnContact = true;
+		const auto ExpectBoth = [this, Other](const TCHAR* When)
+		{
+			ExpectEventOrder(*FString::Printf(TEXT("the resetting listener %s"), When), *Listener,
+				{ TEXT("contact"), TEXT("drift off"), TEXT("reset") });
+			ExpectEventOrder(*FString::Printf(TEXT("the second listener %s"), When), *Other,
+				{ TEXT("contact"), TEXT("drift off"), TEXT("reset") });
+		};
+
+		FHitResult Hit;
+		Hit.ImpactNormal = FVector::UpVector;
+		Hit.ImpactPoint = Ship->GetActorLocation() - FVector(0.0, 0.0, 100.0);
+		Ship->GetBody()->OnComponentHit.Broadcast(Ship->GetBody(), nullptr, nullptr, FVector::ZeroVector, Hit);
+		ExpectBoth(TEXT("after the hit"));
+		TestEqual(TEXT("no grip loss pending after the reset"), PendingGripLossSeconds(), 0.f);
+
+		// The reset's notifications are flushed and the old-generation snapshot has nothing left: no more events.
+		TickShip(0.016f);
+		ExpectBoth(TEXT("after one more tick"));
+	});
+
 	It("ResetTo drops the grip loss SuspendGrip asked for", [this]()
 	{
 		if (!Ship)
@@ -445,7 +487,7 @@ void FFlightShipDriftSpec::Define()
 		TestEqual(TEXT("nothing pending after the reset"), PendingGripLossSeconds(), 0.f);
 	});
 
-	It("the command says the handbrake was cancelled while a block drops a held handbrake", [this]()
+	It("the command says the handbrake was cancelled while a block holds it, held or released", [this]()
 	{
 		if (!Ship)
 		{
@@ -460,9 +502,15 @@ void FFlightShipDriftSpec::Define()
 		Input(Raw, 0.1f);
 		TestTrue(TEXT("held and blocked: cancelled"), HandbrakeCancelled());
 
+		// The player's thumb off the button changes nothing while the block stays: the block is the whole rule, not
+		// the held-then-dropped edge of the raw input.
+		Raw.bHandbrake = false;
+		Input(Raw, 0.1f);
+		TestTrue(TEXT("released and blocked: cancelled"), HandbrakeCancelled());
+
 		Ship->UnblockInput(TEXT("Dialogue"));
 		Input(Raw, 0.1f);
-		TestFalse(TEXT("held again once unblocked: not cancelled"), HandbrakeCancelled());
+		TestFalse(TEXT("released again once unblocked: not cancelled"), HandbrakeCancelled());
 	});
 
 	It("ResetTo clears the cancelled flag with the rest of the stored command", [this]()
@@ -479,6 +527,66 @@ void FFlightShipDriftSpec::Define()
 
 		Ship->ResetTo(FTransform::Identity);
 		TestFalse(TEXT("not cancelled after the reset"), HandbrakeCancelled());
+	});
+
+	It("a blocked handbrake's release is still cancelled after two ticks, and the law grants no boost for it", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		// The race the pawn can fly while the game ticks faster than the 120 Hz physics: the held-and-blocked tick
+		// publishes the cancellation, the player releases before the next tick, and the second tick overwrites what
+		// physics has not read yet. Both ticks land before anything reads the hand-off, as the race does.
+		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::Handbrake));
+		FFlightRawInput Raw;
+		Raw.bHandbrake = true;
+		Raw.Throttle = 1.f;
+		Input(Raw, 0.016f);
+		Raw.bHandbrake = false;
+		Input(Raw, 0.016f);
+
+		const AFlightShipPawn::FPhysicsCommand Stored = StoredCommand();
+		TestTrue(TEXT("the release the block is still on is cancelled after both ticks"), Stored.bHandbrakeCancelled);
+		TestFalse(TEXT("the stored command released the handbrake"), Stored.Command.bHandbrake);
+		TestTrue(TEXT("the stored command thrusts on"), Stored.Command.Thrust > 0.f);
+
+		// The real law on exactly the hand-off physics would fly: a drift caught mid-hold with a charge and speed
+		// meets the release as cancelled, so its charge is dropped -- not counted as a boost -- and nothing drifts on.
+		FFlightDriftState State;
+		State.bDrifting = true;
+		State.DriftTransitions = 1;
+		State.bHandbrakeHeld = true;
+		State.Charge = 0.5f;
+		FlightControlMath::LinearAccelWorld(State, FQuat::Identity, FVector(0.0, 30.0, 0.0) * FlightCoreMath::CmPerMeter,
+			Stored.Command, Stored.bHandbrakeCancelled, Stored.ControlParams, 1.f / 120.f);
+		TestEqual(TEXT("no boost counted"), State.BoostCount, 0);
+		TestEqual(TEXT("the charge is gone"), State.Charge, 0.f, 1e-6f);
+		TestFalse(TEXT("the drift is off"), State.bDrifting);
+	});
+
+	It("a block that lands between two ticks cancels the release the second tick stores", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		// The block arrives after a tick has read the held handbrake and the player releases before the next one:
+		// no tick ever sees the raw held-then-dropped edge, so only the block itself can mark the release cancelled.
+		FFlightRawInput Raw;
+		Raw.bHandbrake = true;
+		Raw.Throttle = 1.f;
+		Input(Raw, 0.016f);
+		TestFalse(TEXT("held and not yet blocked: not cancelled"), HandbrakeCancelled());
+
+		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::Handbrake));
+		Raw.bHandbrake = false;
+		Input(Raw, 0.016f);
+		TestTrue(TEXT("the release under the fresh block is cancelled"), HandbrakeCancelled());
+
+		Ship->UnblockInput(TEXT("Dialogue"));
+		Input(Raw, 0.016f);
+		TestFalse(TEXT("not cancelled once the block is gone"), HandbrakeCancelled());
 	});
 
 	It("the drift telemetry starts at zero", [this]()

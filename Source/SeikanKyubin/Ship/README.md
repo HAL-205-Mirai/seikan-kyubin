@@ -37,7 +37,8 @@ if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
   #7's "height" means this is still open).
 - The handbrake and the drift: `bHandbrake` is the handbrake held, `bDrifting` says the ship is drifting (its speed
   and slip are past the drift thresholds) and `DriftCharge` is the boost charge a released handbrake grants (0–1; a
-  boost needs at least `DriftBoostMinCharge`, 0.15, with the throttle held); `SlipDeg` is the angle between the
+  boost needs a charge above 0 and at least `DriftBoostMinCharge`, 0.15, with the throttle held); `SlipDeg` is the
+  angle between the
   velocity and the nose; `BoostRemaining` (s) and `BoostPower` (0–1) describe the running release boost;
   `CameraRollDeg` is the camera's roll, + = the camera's right side down, the way `VisualRollDeg` is the model's.
 
@@ -50,9 +51,10 @@ The plugin's hooks, used as they are:
 - `OnContact` — every physics hit on the body, as an `FFlightContactEvent` (impact speed, point, normal, other
   actor). It also fires each frame while the ship rests against something, so do not treat every event as a new
   impact; the game decides what counts as damage.
-- `OnReset` — after `ResetTo`. A `ResetTo` called from inside an `OnAfterburnerChanged`, `OnDriftChanged` or
-  `OnDriftBoost` handler moves the ship at once, but its `OnDriftChanged(false)` and `OnReset` arrive after the current
-  broadcast has reached every listener, in order, so no listener sees them before the event it was being told.
+- `OnReset` — after `ResetTo`. A `ResetTo` called from inside an `OnContact`, `OnAfterburnerChanged`, `OnDriftChanged` or
+  `OnDriftBoost` handler moves the ship at once, but its `OnAfterburnerChanged(false)`, `OnDriftChanged(false)` and
+  `OnReset` arrive after the current broadcast has reached every listener, in that order, so no listener sees them
+  before the event it was being told.
 - `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
 - `OnDriftChanged(bool bDrifting)` — the drift started or ended. Time a drifting run from these events (score #8):
   add the time between `OnDriftChanged(true)` and the next `OnDriftChanged(false)`, and settle it when the drift
@@ -60,7 +62,9 @@ The plugin's hooks, used as they are:
 - `OnDriftBoost(float Charge)` — releasing the handbrake granted a release boost, with its charge (0–1). It fires
   once for that boost, even when the boost began and ended within the same frame.
 - `SuspendGrip(Seconds)` — asks the flight to do without grip for at least `Seconds`: while the wait lasts, the
-  velocity is not pulled back onto the nose. It shares the impact's own timer: the two merge into one wait, the
+  grip pulls stop (`AlignGain`, `DriftAlignGain`, and the backward split's sideways turn), and the velocity keeps its
+  outgoing heading — except that a held handbrake's own slide steering keeps working during the wait and still
+  bends the path toward the nose. It shares the impact's own timer: the two merge into one wait, the
   larger wins (an impact asks for `ContactGripLossSeconds`); passing time shortens it, and `ResetTo` clears it (both
   the waiting request and the running wait). Call it for gameplay knock-backs and bounce-offs so the ship keeps its
   outgoing velocity.

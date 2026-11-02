@@ -199,9 +199,12 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	// The gameplay input blocks silence the player's input and the debug override alike, so they sit after the read.
 	const FFlightRawInput RawUnblocked = ReadRawInput();
 	const FFlightRawInput Raw = ApplyInputBlocks(RawUnblocked);
-	// A handbrake the player still holds but a block dropped: the drift law treats that release as cancelled, not a
-	// player's, and discards the charge without a boost.
-	const bool bHandbrakeCancelled = RawUnblocked.bHandbrake && !Raw.bHandbrake;
+	// A release while the handbrake is blocked is the block's work, not the player's: the drift law treats it as
+	// cancelled and discards the charge without a boost. Cancelled is read off the block mask, not the raw input's
+	// held-then-dropped edge, because the flag must survive every game tick until physics reads it: a later tick
+	// that sees only the released button would overwrite a raw-edge flag with false before physics consumed it, and
+	// physics would pay the blocked handbrake's charge out as a player release.
+	const bool bHandbrakeCancelled = (GetBlockedInput() & static_cast<int32>(EFlightInputMask::Handbrake)) != 0;
 	const FFlightCommand Cmd = Pilot.Update(Raw, DeltaSeconds, P, C);
 	// Latch the change here, but say it at the end of the tick: a handler that resets or teleports the ship must not
 	// have this tick's command and tilt written back over what it set.
@@ -557,5 +560,9 @@ void AFlightShipPawn::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* Other
 	Contact.NormalImpulse = NormalImpulse;
 	Contact.OtherActor = OtherActor;
 	Contact.OtherComponent = OtherComponent;
+	// The contact is a broadcast scope like the tick's: a handler's ResetTo queues its notifications until the
+	// contact has reached every listener, so a listener bound later hears the hit before the reset caused by it.
+	EnterBroadcast();
 	OnContact.Broadcast(Contact);
+	LeaveBroadcast();
 }

@@ -195,7 +195,7 @@ private:
 	FFlightDriftReporter DriftReporter;
 	/** The drift state gameplay has been told: set just before each OnDriftChanged, so a reset closes what it saw. */
 	bool bDriftBroadcast = false;
-	/** The event broadcasts running now (Tick's and ResetTo's), and the reset notifications waiting for them to end. */
+	/** The event broadcasts running now (Tick's, ResetTo's and OnContact's), and the reset notifications waiting for them to end. */
 	int32 BroadcastDepth = 0;
 	TArray<EResetNotification> PendingResetNotifications;
 	FVector PrevVelocity = FVector::ZeroVector;
@@ -225,7 +225,8 @@ private:
 		FFlightBodyParams BodyParams;
 		FFlightControlParams ControlParams;
 		FFlightCommand Command;
-		/** The handbrake held before the input blocks and not after: the release was the block's, not the player's. */
+		/** True while the handbrake is blocked (GetBlockedInput's mask bit): any release physics sees during the block
+		 *  discards the charge instead of boosting. */
 		bool bHandbrakeCancelled = false;
 		bool bValid = false;
 	};

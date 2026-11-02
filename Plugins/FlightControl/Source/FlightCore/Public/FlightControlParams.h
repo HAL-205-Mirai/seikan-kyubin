@@ -53,7 +53,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
 	float DriftChargeRate = 1.f;
 
-	/** Drifting needs more than this; also the least speed a release boosts at, m/s. */
+	/** Drifting needs more than this; a release boosts only above it, m/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
 	float DriftMinSpeed = 16.f;
 
@@ -65,7 +65,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0", ClampMax = "90"))
 	float DriftMinSlip = 10.f;
 
-	/** Least charge a released handbrake grants its boost from, 0-1. */
+	/** Least charge a released handbrake grants its boost from, 0-1; a release still needs a charge above 0, so 0 grants none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0", ClampMax = "1"))
 	float DriftBoostMinCharge = 0.15f;
 
