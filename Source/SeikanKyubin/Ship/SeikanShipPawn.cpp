@@ -24,20 +24,27 @@ namespace
 	}
 }
 
-#if !UE_BUILD_SHIPPING
+#if ENABLE_DRAW_DEBUG
 namespace SeikanShipConsole
 {
 	TAutoConsoleVariable<int32> CVarShowAttachPoints(
 		TEXT("seikan.ShowAttachPoints"), 0,
 		TEXT("1: draws every Seikan ship's attach points (axes and names) each frame."));
+}
+#endif
 
+#if !UE_BUILD_SHIPPING
+namespace SeikanShipConsole
+{
 	void NudgeAttachPoint(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
 	{
 		ESeikanAttachPoint Point = ESeikanAttachPoint::Count;
 		FVector DeltaM = FVector::ZeroVector;
 		const bool bParsed = Args.Num() == 4 && SeikanAttachPoints::FindPointByName(Args[0], Point)
 			&& LexTryParseString(DeltaM.X, *Args[1]) && LexTryParseString(DeltaM.Y, *Args[2])
-			&& LexTryParseString(DeltaM.Z, *Args[3]);
+			&& LexTryParseString(DeltaM.Z, *Args[3])
+			// Atod takes "inf" and overflows to it, and a row with inf or nan would not compile when pasted.
+			&& FMath::IsFinite(DeltaM.X) && FMath::IsFinite(DeltaM.Y) && FMath::IsFinite(DeltaM.Z);
 		if (!bParsed)
 		{
 			FString Names;
@@ -84,9 +91,9 @@ ASeikanShipPawn::ASeikanShipPawn()
 	ShipModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShipModel->SetGenerateOverlapEvents(false);
 
-	// One scene component per attach point, named after it, on its row's parent. Construction places them.
-	AttachPoints.SetNum(static_cast<int32>(ESeikanAttachPoint::Count));
-	for (int32 Index = 0; Index < AttachPoints.Num(); ++Index)
+	// One scene component per attach point, named after it, on its row's parent; GetAttachPoint finds it by that
+	// name. Construction places them.
+	for (int32 Index = 0; Index < static_cast<int32>(ESeikanAttachPoint::Count); ++Index)
 	{
 		const ESeikanAttachPoint Point = static_cast<ESeikanAttachPoint>(Index);
 		const FSeikanAttachPointSpec* Spec = SeikanAttachPoints::FindSpec(Point);
@@ -96,7 +103,6 @@ ASeikanShipPawn::ASeikanShipPawn()
 		}
 		USceneComponent* Component = CreateDefaultSubobject<USceneComponent>(SeikanAttachPoints::GetPointName(Point));
 		Component->SetupAttachment(Spec->Parent == ESeikanAttachParent::Body ? GetBody() : GetVisualRoot());
-		AttachPoints[Index] = Component;
 	}
 }
 
@@ -115,7 +121,7 @@ void ASeikanShipPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-#if !UE_BUILD_SHIPPING
+#if ENABLE_DRAW_DEBUG
 	if (SeikanShipConsole::CVarShowAttachPoints.GetValueOnGameThread() != 0)
 	{
 		DrawAttachPoints();
@@ -125,8 +131,14 @@ void ASeikanShipPawn::Tick(float DeltaSeconds)
 
 USceneComponent* ASeikanShipPawn::GetAttachPoint(const ESeikanAttachPoint Point) const
 {
-	const int32 Index = static_cast<int32>(Point);
-	return AttachPoints.IsValidIndex(Index) ? AttachPoints[Index].Get() : nullptr;
+	if (Point >= ESeikanAttachPoint::Count)
+	{
+		return nullptr;
+	}
+	// A hash lookup by the point's name: the components are default subobjects, so the name is their identity in the
+	// Blueprint's data and on every spawned ship.
+	return Cast<USceneComponent>(
+		const_cast<ASeikanShipPawn*>(this)->GetDefaultSubobjectByName(SeikanAttachPoints::GetPointName(Point)));
 }
 
 FTransform ASeikanShipPawn::GetAttachPointTransform(const ESeikanAttachPoint Point) const
@@ -185,11 +197,12 @@ FString ASeikanShipPawn::DescribeAttachPointRow(const ESeikanAttachPoint Point) 
 
 void ASeikanShipPawn::ApplyAttachPoints()
 {
-	for (int32 Index = 0; Index < AttachPoints.Num(); ++Index)
+	for (int32 Index = 0; Index < static_cast<int32>(ESeikanAttachPoint::Count); ++Index)
 	{
-		if (USceneComponent* Component = AttachPoints[Index])
+		const ESeikanAttachPoint Point = static_cast<ESeikanAttachPoint>(Index);
+		if (USceneComponent* Component = GetAttachPoint(Point))
 		{
-			Component->SetRelativeLocation(ComputeAttachPointLocation(static_cast<ESeikanAttachPoint>(Index)));
+			Component->SetRelativeLocation(ComputeAttachPointLocation(Point));
 		}
 	}
 }
@@ -202,13 +215,14 @@ void ASeikanShipPawn::DrawAttachPoints() const
 	{
 		return;
 	}
-	for (int32 Index = 0; Index < AttachPoints.Num(); ++Index)
+	for (int32 Index = 0; Index < static_cast<int32>(ESeikanAttachPoint::Count); ++Index)
 	{
-		if (const USceneComponent* Component = AttachPoints[Index])
+		if (const USceneComponent* Component = GetAttachPoint(static_cast<ESeikanAttachPoint>(Index)))
 		{
 			const FVector Location = Component->GetComponentLocation();
 			// Red X forward, green Y right, blue Z up, 40 cm long, over the model. Drawn for this frame only: the
 			// viewport clears them after drawing, so a HighResShot (a second draw) misses them; Shot keeps them.
+			// Drawn from Tick, before physics moves the body, so on a moving ship they trail by speed / frame rate.
 			DrawDebugCoordinateSystem(World, Location, Component->GetComponentRotation(), 40.0f, false, -1.0f,
 				SDPG_Foreground, 2.0f);
 			// The name goes through the player's HUD. Duration 0 shows it for one frame; -1 would keep every frame's

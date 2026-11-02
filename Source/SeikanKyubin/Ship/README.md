@@ -72,8 +72,8 @@ dropdown. Attach your effects to the component, or spawn things at its transform
 Every point is a row in `SeikanShipAttachPoints.cpp`:
 
 ```cpp
-// Point                           Parent                       Anchor                     Offset (m)              Mirror
-{ ESeikanAttachPoint::CargoMuzzle,  ESeikanAttachParent::Body,   ESeikanAttachAnchor::Nose,  FVector(0.4, 0.0, 0.0) },
+// { Point, Parent, Anchor, Offset (m)[, Mirror] },
+{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.4, 0.0, 0.0) },
 { ESeikanAttachPoint::WingTipRight, ESeikanAttachParent::Visual, ESeikanAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESeikanAttachPoint::WingTipLeft },
 ```
 
@@ -85,16 +85,19 @@ Every point is a row in `SeikanShipAttachPoints.cpp`:
 - **Offset**: metres from the anchor, X forward, Y right, Z up.
 - **Mirror** (optional): a second point the row also makes, with Y negated, so a pair stays symmetric.
 
-**Adding a point**: add its name to `ESeikanAttachPoint` in `SeikanShipAttachPoints.h` (before `Count`), then a row
-to the table. The ship builds the component, named after the point; no Blueprint change. The test
-`SeikanKyubin.Ship.AttachPoints` fails if a name has no row.
+**Adding a point**: add its name to `ESeikanAttachPoint` in `SeikanShipAttachPoints.h` (anywhere before `Count`),
+then a row to the table. The ship builds the component, named after the point, and finds it by that name; no
+Blueprint change. The test `SeikanKyubin.Ship.AttachPoints` fails if a name has no row. **Do not rename a point**
+others use: its name is the component's name and the value Blueprint pins store, so add a new point instead.
 
 **Tuning a point** in PIE, without rebuilding (development builds only):
 
 1. Open the console (`` ` ``) and type `seikan.ShowAttachPoints 1`: every point shows its axes (red forward, green
-   right, blue up) and its name. A `HighResShot` misses them (they last one frame); `Shot showui` keeps them.
-2. `seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0` moves a point by metres (X forward, Y right, Z up) until play ends.
-   Nudging a mirrored point moves its pair. Each nudge prints the point's row with the new offset, e.g.
+   right, blue up) and its name. Judge positions with the ship at rest: in flight the drawing trails the ship by
+   speed / frame rate. A `HighResShot` misses them (they last one frame); `Shot showui` keeps them.
+2. `seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0` moves a point by metres (X forward, Y right, Z up) on the ships in
+   the level, until play ends or the ship respawns. Nudging a mirrored point moves its pair. Each nudge prints the
+   point's row with the ship's total offset, e.g.
    `{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.5, 0.0, 0.0) },`
 3. Paste that row over the old one in `SeikanShipAttachPoints.cpp` and build once.
 

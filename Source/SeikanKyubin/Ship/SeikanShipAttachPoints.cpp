@@ -7,6 +7,7 @@ TConstArrayView<FSeikanAttachPointSpec> SeikanAttachPoints::GetTable()
 	// seikan.ShowAttachPoints 1 and seikan.NudgeAttachPoint, then paste the row it prints over the old one
 	// (Source/SeikanKyubin/Ship/README.md, "Attach points").
 	static const FSeikanAttachPointSpec Table[] = {
+		// { Point, Parent, Anchor, Offset (m)[, Mirror] },
 		// Cargo leaves 0.4 m ahead of the nose, as in the prototype (cargo.spawnOffset 1.4 u: nose at 1 u + 0.4 u).
 		{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.4, 0.0, 0.0) },
 		{ ESeikanAttachPoint::WingTipRight, ESeikanAttachParent::Visual, ESeikanAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESeikanAttachPoint::WingTipLeft },
@@ -79,28 +80,24 @@ bool SeikanAttachPoints::FindPointByName(const FString& Name, ESeikanAttachPoint
 	return false;
 }
 
-namespace SeikanAttachPointsFormat
+FString SeikanAttachPoints::FormatRow(const FSeikanAttachPointSpec& Spec, const FVector& OffsetM)
 {
-	/** Metres for a table row: up to three decimals, at least one, and no negative zero. */
-	FString Metres(const double Value)
+	// Metres to the micrometre, so pasting a row keeps the values nobody nudged; trailing zeros trimmed down to one
+	// decimal, and no negative zero.
+	const auto Metres = [](const double Value)
 	{
-		FString Text = FString::Printf(TEXT("%.3f"), Value);
+		FString Text = FString::Printf(TEXT("%.6f"), Value);
 		while (Text.EndsWith(TEXT("0")) && !Text.EndsWith(TEXT(".0")))
 		{
 			Text.LeftChopInline(1);
 		}
 		return Text == TEXT("-0.0") ? FString(TEXT("0.0")) : Text;
-	}
-
-	FString EnumValue(const UEnum* Enum, const int64 Value)
+	};
+	const auto EnumValue = [](const UEnum* Enum, const int64 Value)
 	{
 		return FString::Printf(TEXT("%s::%s"), *Enum->GetName(), *Enum->GetNameStringByValue(Value));
-	}
-}
+	};
 
-FString SeikanAttachPoints::FormatRow(const FSeikanAttachPointSpec& Spec, const FVector& OffsetM)
-{
-	using namespace SeikanAttachPointsFormat;
 	const UEnum* PointEnum = StaticEnum<ESeikanAttachPoint>();
 	FString Row = FString::Printf(TEXT("{ %s, %s, %s, FVector(%s, %s, %s)"),
 		*EnumValue(PointEnum, static_cast<int64>(Spec.Point)),

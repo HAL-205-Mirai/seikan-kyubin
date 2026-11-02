@@ -32,7 +32,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ship", meta = (WorldContext = "WorldContextObject"))
 	static ASeikanShipPawn* GetPlayerShip(const UObject* WorldContextObject);
 
-	/** The attach point's component; null for Count or a point the table does not make. */
+	/**
+	 * The attach point's component, found by its name among the ship's default subobjects; null for Count or a point
+	 * the table does not make. Nothing maps points to components in saved data, so adding, reordering or removing
+	 * points never needs a Blueprint resave.
+	 */
 	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
 	USceneComponent* GetAttachPoint(ESeikanAttachPoint Point) const;
 
@@ -136,10 +140,6 @@ private:
 
 	/** Draws every attach point's axes and name for one frame (seikan.ShowAttachPoints). */
 	void DrawAttachPoints() const;
-
-	/** The attach point components, indexed by ESeikanAttachPoint; null where the table makes no such point. */
-	UPROPERTY(VisibleAnywhere, Category = "Ship|Attach Points")
-	TArray<TObjectPtr<USceneComponent>> AttachPoints;
 
 	/** This ship's tuning nudges in metres, by table row point (seikan.NudgeAttachPoint); never saved. */
 	TMap<ESeikanAttachPoint, FVector> AttachPointNudgesM;

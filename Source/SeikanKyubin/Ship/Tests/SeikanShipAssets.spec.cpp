@@ -7,6 +7,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "InputMappingContext.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Engine/World.h"
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
 #include "UObject/UnrealType.h"
@@ -106,13 +107,20 @@ void FSeikanShipAssetsSpec::Define()
 			TestTrue(*FString::Printf(TEXT("left anchor %s mirrors the right"), *Left.ToString()),
 				Left.Equals(FVector(0.0, -HalfWidth, 0.0), 0.5));
 
-			// Every point the class defaults would build: its anchor on this model plus its table offset.
+			// Every point the Blueprint would place: its anchor on this model (pinned above) plus its table offset, and
+			// its mirror with Y negated.
 			for (const FSeikanAttachPointSpec& Row : SeikanAttachPoints::GetTable())
 			{
 				const FVector Expected = SeikanAttachPoints::GetAnchorLocation(Row.Anchor, ModelBox) + Row.OffsetM * 100.0;
 				const FVector Actual = ShipDefaults->ComputeAttachPointLocation(Row.Point);
 				TestTrue(*FString::Printf(TEXT("%s at %s, expected %s"), *SeikanAttachPoints::GetPointName(Row.Point).ToString(),
 					*Actual.ToString(), *Expected.ToString()), Actual.Equals(Expected, 0.01));
+				if (Row.Mirror != ESeikanAttachPoint::Count)
+				{
+					const FVector Mirror = ShipDefaults->ComputeAttachPointLocation(Row.Mirror);
+					TestTrue(*FString::Printf(TEXT("%s mirrors it: %s"), *SeikanAttachPoints::GetPointName(Row.Mirror).ToString(),
+						*Mirror.ToString()), Mirror.Equals(FVector(Expected.X, -Expected.Y, Expected.Z), 0.01));
+				}
 			}
 		}
 
@@ -131,6 +139,52 @@ void FSeikanShipAssetsSpec::Define()
 			TestEqual(TEXT("the plugin's mapping context"), Wiring.Context->GetPathName(),
 				FString(TEXT("/FlightControl/Input/IMC_Flight.IMC_Flight")));
 		}
+	});
+
+	It("gives BP_SeikanShip, and a ship spawned from it, a named component on its row's parent for every attach point", [this]()
+	{
+		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
+		if (!TestNotNull(TEXT("BP_SeikanShip (run the setup script)"), ShipClass))
+		{
+			return;
+		}
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		if (!TestNotNull(TEXT("test world"), World))
+		{
+			return;
+		}
+		const ASeikanShipPawn* ShipDefaults = GetDefault<ASeikanShipPawn>(ShipClass);
+		const ASeikanShipPawn* Spawned = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
+		TestNotNull(TEXT("ship spawned from BP_SeikanShip"), Spawned);
+
+		for (const ASeikanShipPawn* Ship : { ShipDefaults, Spawned })
+		{
+			if (!Ship)
+			{
+				continue;
+			}
+			const TCHAR* Which = Ship == ShipDefaults ? TEXT("defaults") : TEXT("spawned");
+			for (int32 Index = 0; Index < static_cast<int32>(ESeikanAttachPoint::Count); ++Index)
+			{
+				const ESeikanAttachPoint Point = static_cast<ESeikanAttachPoint>(Index);
+				const FString Name = SeikanAttachPoints::GetPointName(Point).ToString();
+				const FSeikanAttachPointSpec* Row = SeikanAttachPoints::FindSpec(Point);
+				const USceneComponent* Component = Ship->GetAttachPoint(Point);
+				if (!TestNotNull(*FString::Printf(TEXT("%s: %s exists"), Which, *Name), Component) || !Row)
+				{
+					continue;
+				}
+				TestEqualSensitive(*FString::Printf(TEXT("%s: %s's component name"), Which, *Name), Component->GetName(), Name);
+				const USceneComponent* Parent = Row->Parent == ESeikanAttachParent::Body ? Ship->GetBody() : Ship->GetVisualRoot();
+				TestTrue(*FString::Printf(TEXT("%s: %s on its row's parent"), Which, *Name), Component->GetAttachParent() == Parent);
+				if (Ship == Spawned)
+				{
+					TestTrue(*FString::Printf(TEXT("spawned: %s placed"), *Name),
+						Component->GetRelativeLocation().Equals(Ship->ComputeAttachPointLocation(Point), 0.01));
+				}
+			}
+		}
+		World->DestroyWorld(false);
 	});
 
 	It("ships a collision mesh centred on the origin with one 1 m collision sphere", [this]()

@@ -194,6 +194,26 @@ void FSeikanShipPawnSpec::Define()
 			Ship->GetCargoMuzzle()->GetRelativeLocation().Equals(Row->OffsetM * 100.0 + FVector(10.0, 0.0, -5.0), 1e-3));
 	});
 
+	It("rejects a nudge that is not four finite numbers after a point's name", [this]()
+	{
+		ASeikanShipPawn* Ship = SpawnShip();
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		const FVector Before = Ship->GetCargoMuzzle()->GetRelativeLocation();
+		for (const TCHAR* Command : { TEXT("seikan.NudgeAttachPoint CargoMuzzle inf 0 0"),
+			TEXT("seikan.NudgeAttachPoint CargoMuzzle 1e999 0 0"), TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1 0"),
+			TEXT("seikan.NudgeAttachPoint Nope 0.1 0 0"), TEXT("seikan.NudgeAttachPoint Count 0.1 0 0") })
+		{
+			IConsoleManager::Get().ProcessUserConsoleInput(Command, *GLog, World);
+			TestTrue(*FString::Printf(TEXT("muzzle unmoved after: %s"), Command),
+				Ship->GetCargoMuzzle()->GetRelativeLocation().Equals(Before, 1e-6));
+		}
+	});
+#endif
+
+#if ENABLE_DRAW_DEBUG
 	It("ticks with seikan.ShowAttachPoints on", [this]()
 	{
 		IConsoleVariable* Show = IConsoleManager::Get().FindConsoleVariable(TEXT("seikan.ShowAttachPoints"));
@@ -202,10 +222,12 @@ void FSeikanShipPawnSpec::Define()
 		{
 			return;
 		}
+		// SetByConsole: a value typed in the console earlier in the session outranks SetByCode.
 		const int32 Previous = Show->GetInt();
-		Show->Set(1, ECVF_SetByCode);
+		Show->Set(1, ECVF_SetByConsole);
+		TestEqual(TEXT("drawing on"), Show->GetInt(), 1);
 		TickShip(Ship, 1.0f / 60.0f);
-		Show->Set(Previous, ECVF_SetByCode);
+		Show->Set(Previous, ECVF_SetByConsole);
 	});
 #endif
 

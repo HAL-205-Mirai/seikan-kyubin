@@ -108,9 +108,9 @@ void FSeikanShipAttachPointsSpec::Define()
 		Tip.Parent = ESeikanAttachParent::Visual;
 		Tip.Anchor = ESeikanAttachAnchor::Right;
 		Tip.Mirror = ESeikanAttachPoint::WingTipLeft;
-		TestEqualSensitive(TEXT("a mirrored row, with a negative zero and a long fraction"),
-			SeikanAttachPoints::FormatRow(Tip, FVector(-0.0, 1.0, 0.33333)),
-			FString(TEXT("{ ESeikanAttachPoint::WingTipRight, ESeikanAttachParent::Visual, ESeikanAttachAnchor::Right, FVector(0.0, 1.0, 0.333), ESeikanAttachPoint::WingTipLeft },")));
+		TestEqualSensitive(TEXT("a mirrored row, with a negative zero, a long fraction and float noise"),
+			SeikanAttachPoints::FormatRow(Tip, FVector(-0.0, 0.1 + 0.2, 0.4125)),
+			FString(TEXT("{ ESeikanAttachPoint::WingTipRight, ESeikanAttachParent::Visual, ESeikanAttachAnchor::Right, FVector(0.0, 0.3, 0.4125), ESeikanAttachPoint::WingTipLeft },")));
 	});
 }
 
