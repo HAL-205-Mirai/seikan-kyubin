@@ -49,7 +49,10 @@ The plugin's hooks, used as they are:
 - `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
 - `BlockInput(Reason, Mask)` / `UnblockInput(Reason)` — silence flight inputs for a named reason, e.g. while a
   dialogue is open, using the plugin's `EFlightInputMask` bits. Blocking `Pitch` alone still levels off; block
-  `Pitch | AutoLevel` to hold the attitude.
+  `Pitch | AutoLevel` to hold the attitude. Take the reason from `Ship/SeikanShipReasons.h`
+  (`SeikanShipReasons::Aim`), never a literal: the constants catch a typo at compile time. Unblocking a reason that
+  is not blocked logs `UnblockInput: no input block for reason '<Reason>'` under `LogFlightControl`, every time;
+  an unblock that lifts a block is silent.
 
 In Blueprint these are the events and the **Block Input** / **Unblock Input** nodes. The plugin README's "Gameplay
 hooks" section has the details.
@@ -210,14 +213,18 @@ void UExampleShipModule::OnExampleAction()
 The flight owns the camera's field of view; a gameplay override is set by reason, like an input block:
 
 ```cpp
-Ship->SetFOVOverride(TEXT("Aim"), 107.51f); // ease the view to 107.51 deg while aiming
-Ship->ClearFOVOverride(TEXT("Aim"));        // back to the flight's own FOV
+Ship->SetFOVOverride(SeikanShipReasons::Aim, 107.51f); // ease the view to 107.51 deg while aiming
+Ship->ClearFOVOverride(SeikanShipReasons::Aim);        // back to the flight's own FOV
 ```
 
 - The value is a horizontal field of view in degrees, the unit of `UCameraComponent::FieldOfView`; the view eases
   toward it at `FOVInterpSpeed`. Several reasons may be active: the one set last wins, and clearing every reason
   returns to the flight's base FOV plus the afterburner bonus.
 - Aiming uses **107.51**: the prototype's 75° vertical FOV at 16:9, in UE horizontal degrees.
+- The reason comes from `Ship/SeikanShipReasons.h` (`SeikanShipReasons::Aim`), like an input block's; a literal
+  defeats the typo check. Clearing a reason that is not set logs
+  `ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl`, every time; clearing an active
+  reason is silent.
 
 Camera shake needs no ship hook: call `ClientStartCameraShake` on the player controller. The player camera manager
 adds it on top of the flight's spring-arm view.

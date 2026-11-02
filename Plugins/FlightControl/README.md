@@ -247,6 +247,10 @@ Ship->UnblockInput(TEXT("Dialogue"));
 In Blueprint, call **Block Input** with reason `Dialogue` and the Throttle/Afterburner bits set in the mask, then
 **Unblock Input** with the same reason. `GetBlockedInput()` returns the union of every reason's mask.
 
+Unblocking a reason that is not blocked changes nothing and logs
+`UnblockInput: no input block for reason '<Reason>'` under `LogFlightControl` at Log verbosity, every time it happens;
+an unblock that lifts a block logs nothing. A line like this usually means a typo in the reason.
+
 ### Camera
 
 The flight owns the camera's field of view; gameplay can override it by reason, like it blocks input:
@@ -267,6 +271,10 @@ override of 200 reports 200 while the view shows 170. The sample's 107.51 is 75Â
 degrees. Several reasons can be set at once: the one set last is the active one (setting a reason again moves it to
 the end), and once every reason is cleared the view follows `BaseFOV` plus the afterburner bonus again. `ResetTo`
 and `TeleportTo` keep the overrides, like they keep input blocks.
+
+Clearing a reason that is not set changes nothing and logs
+`ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl` at Log verbosity, every time it
+happens; clearing an active override logs nothing. A line like this usually means a typo in the reason.
 
 Camera shake needs no hook here: the engine's `PlayerCameraManager` adds it on top of the spring-arm view, so
 gameplay calls `ClientStartCameraShake` on the player controller directly.

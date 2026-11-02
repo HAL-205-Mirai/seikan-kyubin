@@ -2,6 +2,7 @@
 
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
+#include "FlightShipTestLogCapture.h"
 #include "FlightShipTestWorld.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -92,6 +93,40 @@ void FFlightShipCameraSpec::Define()
 		Ship->TeleportTo(FTransform(FRotator::ZeroRotator, FVector(1000.f, 0.f, 0.f)));
 		TestTrue(TEXT("kept across TeleportTo"), Ship->GetFOVOverride(OverrideFOV));
 		TestEqual(TEXT("value after TeleportTo"), OverrideFOV, 75.f);
+	});
+
+	It("logs a clear of a reason that is not set, naming the reason", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		// A clear of a reason nobody set changes nothing and says so once, so a typo in the reason shows up in the log.
+		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
+		Ship->ClearFOVOverride(TEXT("Nope"));
+		TestEqual(TEXT("one line for the unknown reason"),
+			Capture.LinesContaining(ELogVerbosity::Log, TEXT("ClearFOVOverride: no FOV override for reason 'Nope'")).Num(), 1);
+		float OverrideFOV = 0.f;
+		TestFalse(TEXT("no override"), Ship->GetFOVOverride(OverrideFOV));
+	});
+
+	It("says nothing when a clear lifts an active override", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		Ship->SetFOVOverride(TEXT("Aim"), 75.f);
+		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
+		Ship->ClearFOVOverride(TEXT("Aim"));
+		// The unknown clear after it is the positive control: the capture works, and the active clear added nothing.
+		Ship->ClearFOVOverride(TEXT("Nope"));
+		TestEqual(TEXT("no line for the active reason"),
+			Capture.LinesContaining(ELogVerbosity::Log, TEXT("reason 'Aim'")).Num(), 0);
+		TestEqual(TEXT("one line for the unknown reason"),
+			Capture.LinesContaining(ELogVerbosity::Log, TEXT("reason 'Nope'")).Num(), 1);
+		float OverrideFOV = 0.f;
+		TestFalse(TEXT("no override left"), Ship->GetFOVOverride(OverrideFOV));
 	});
 }
 

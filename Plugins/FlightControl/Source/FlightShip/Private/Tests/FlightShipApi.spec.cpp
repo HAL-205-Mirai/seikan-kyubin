@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "FlightShipEvents.h"
 #include "FlightShipTestListener.h"
+#include "FlightShipTestLogCapture.h"
 #include "FlightShipTestWorld.h"
 #include "GameFramework/SpringArmComponent.h"
 
@@ -230,6 +231,38 @@ void FFlightShipApiSpec::Define()
 		TestEqual(TEXT("same reason replaces"), Ship->GetBlockedInput(), static_cast<int32>(EFlightInputMask::Pitch));
 		Ship->UnblockInput(TEXT("Mining"));
 		TestEqual(TEXT("all lifted"), Ship->GetBlockedInput(), 0);
+	});
+
+	It("logs an unblock of a reason that is not blocked, naming the reason", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		// An unblock of a reason nobody blocked changes nothing and says so once, so a typo in the reason shows up.
+		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
+		Ship->UnblockInput(TEXT("Nope"));
+		TestEqual(TEXT("one line for the unknown reason"),
+			Capture.LinesContaining(ELogVerbosity::Log, TEXT("UnblockInput: no input block for reason 'Nope'")).Num(), 1);
+		TestEqual(TEXT("nothing blocked"), Ship->GetBlockedInput(), 0);
+	});
+
+	It("says nothing when an unblock lifts an active block", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::Throttle));
+		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
+		Ship->UnblockInput(TEXT("Dialogue"));
+		// The unknown unblock after it is the positive control: the capture works, and the active unblock added nothing.
+		Ship->UnblockInput(TEXT("Nope"));
+		TestEqual(TEXT("no line for the active reason"),
+			Capture.LinesContaining(ELogVerbosity::Log, TEXT("reason 'Dialogue'")).Num(), 0);
+		TestEqual(TEXT("one line for the unknown reason"),
+			Capture.LinesContaining(ELogVerbosity::Log, TEXT("reason 'Nope'")).Num(), 1);
+		TestEqual(TEXT("block lifted"), Ship->GetBlockedInput(), 0);
 	});
 
 	It("silences the free look's button, mouse and stick together", [this]()
