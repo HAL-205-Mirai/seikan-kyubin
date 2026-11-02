@@ -9,6 +9,12 @@ USeikanShipTuning::USeikanShipTuning()
 	// 1.666667f is a few ulps off and would move the afterburner top speed by about 0.00002 m/s.
 	Control.TopSpeed = 60.f;
 	Control.AfterburnerMultiplier = 100.f / 60.f;
+	// The drift's prototype numbers (game.ts ship.driftMinSpeed / driftMaxSpeed / driftBoostAccel / driftBoostSpeed;
+	// decision 2 of #3, design 15.1 item 2: the game ship keeps the prototype's drift values).
+	Control.DriftMinSpeed = 8.f;
+	Control.DriftMaxSpeed = 40.f;
+	Control.DriftBoostAccel = 180.f;
+	Control.DriftBoostSpeed = 120.f;
 	// The prototype's 90 deg / 104 deg vertical FOV at 16:9, in UE's horizontal degrees.
 	Control.BaseFOV = 121.28f;
 	Control.AfterburnerFOVBonus = 11.27f;

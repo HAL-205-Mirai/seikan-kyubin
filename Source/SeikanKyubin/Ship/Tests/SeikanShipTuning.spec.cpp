@@ -116,6 +116,14 @@ void FSeikanShipTuningSpec::Define()
 		TestEqual(TEXT("ArmLength"), Numbers->Control.ArmLength, 5.5f, 1e-4f);
 		TestEqual(TEXT("CameraHeight"), Numbers->Control.CameraHeight, 1.f, 1e-4f);
 
+		// The drift's prototype numbers: game.ts ship.driftMinSpeed 8, driftMaxSpeed 40, driftBoostAccel 180 and
+		// driftBoostSpeed 120 — decision 2 of #3, design 15.1 item 2 (the game ship keeps the prototype's drift
+		// values); every other drift parameter already matches the plugin's defaults.
+		TestEqual(TEXT("DriftMinSpeed"), Numbers->Control.DriftMinSpeed, 8.f, 1e-4f);
+		TestEqual(TEXT("DriftMaxSpeed"), Numbers->Control.DriftMaxSpeed, 40.f, 1e-4f);
+		TestEqual(TEXT("DriftBoostAccel"), Numbers->Control.DriftBoostAccel, 180.f, 1e-4f);
+		TestEqual(TEXT("DriftBoostSpeed"), Numbers->Control.DriftBoostSpeed, 120.f, 1e-4f);
+
 		// The ship's size: the model's 2.6 m bounding sphere, the transport's -90 yaw and the 1 m collision.
 		TestEqual(TEXT("ModelRadiusM"), Numbers->ModelRadiusM, 2.6f, 1e-4f);
 		TestEqual(TEXT("ModelYawDeg"), Numbers->ModelYawDeg, -90.f, 1e-4f);
@@ -148,6 +156,10 @@ void FSeikanShipTuningSpec::Define()
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, MaxVisualRoll),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, ArmLength),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraHeight),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSpeed),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMaxSpeed),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostAccel),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostSpeed),
 		};
 		for (TFieldIterator<FProperty> Property(FFlightControlParams::StaticStruct()); Property; ++Property)
 		{

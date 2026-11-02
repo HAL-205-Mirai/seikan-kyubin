@@ -35,6 +35,11 @@ if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
 - `GetDistanceToSystemCentreM()` — the distance from the ship to the solar system's centre in metres: the first
   `ASolarSystemActor`, or the world origin in a level without one. Intended for the HUD's RAD readout (#7; whether
   #7's "height" means this is still open).
+- The handbrake and the drift: `bHandbrake` is the handbrake held, `bDrifting` says the ship is drifting (its speed
+  and slip are past the drift thresholds) and `DriftCharge` is the boost charge a released handbrake grants (0–1; a
+  boost needs at least `DriftBoostMinCharge`, 0.15, with the throttle held); `SlipDeg` is the angle between the
+  velocity and the nose; `BoostRemaining` (s) and `BoostPower` (0–1) describe the running release boost;
+  `CameraRollDeg` is the camera's roll, + = the camera's right side down, the way `VisualRollDeg` is the model's.
 
 The plugin README's "Reading the flight" section lists the rest of the telemetry.
 
@@ -47,6 +52,15 @@ The plugin's hooks, used as they are:
   impact; the game decides what counts as damage.
 - `OnReset` — after `ResetTo`.
 - `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
+- `OnDriftChanged(bool bDrifting)` — the drift started or ended. Time a drifting run from these events (score #8):
+  add the time between `OnDriftChanged(true)` and the next `OnDriftChanged(false)`, and settle it when the drift
+  ends, the way the prototype settles a drift at its end.
+- `OnDriftBoost(float Charge)` — releasing the handbrake granted a release boost, with its charge (0–1). It fires
+  once for that boost, even when the boost began and ended within the same frame.
+- `SuspendGrip(Seconds)` — asks the flight to do without grip for at least `Seconds`: while the wait lasts, the
+  velocity is not pulled back onto the nose. It shares the impact's own timer: the two merge into one wait, the
+  larger wins (an impact asks for `ContactGripLossSeconds`), and only passing time shortens it. Call it for gameplay
+  knock-backs and bounce-offs so the ship keeps its outgoing velocity.
 - `BlockInput(Reason, Mask)` / `UnblockInput(Reason)` — silence flight inputs for a named reason, e.g. while a
   dialogue is open, using the plugin's `EFlightInputMask` bits. Blocking `Pitch` alone still levels off; block
   `Pitch | AutoLevel` to hold the attitude. Take the reason from `Ship/SeikanShipReasons.h`, and add a constant
@@ -56,19 +70,24 @@ The plugin's hooks, used as they are:
   editor counts as one process, so a later PIE session stays silent), which is how a typo shows up there; an
   unblock that lifts a block is silent.
 
-In Blueprint these are the events and the **Block Input** / **Unblock Input** nodes. The plugin README's "Gameplay
-hooks" section has the details.
+In Blueprint these are the events and the **Block Input** / **Unblock Input** / **Suspend Grip** nodes. The plugin
+README's "Gameplay hooks" section has the details.
 
 ## Tuning the ship
 
 The ship's numbers live in C++, in `USeikanShipTuning`'s constructor in `SeikanShipTuning.cpp`: the flight values
-under `Control.*` (speed, view, model tilt, camera) and the ship's size (`ModelRadiusM`, `ModelYawDeg`,
+under `Control.*` (speed, view, model tilt, drift, camera) and the ship's size (`ModelRadiusM`, `ModelYawDeg`,
 `CollisionRadiusM`). Each is one line in the form `seikan.Tune` prints. A ship flies its own `ShipTuning` default
 subobject; an empty `Tuning` means the ship's own `ShipTuning`, and to fly other numbers point `Tuning` at an asset
 (a teammate's override). A plain `UFlightControlTuning` asset has no size values, so the size falls back to the
 `USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size. An override authors its own
 `Body.GroundClearance`: set it to the collision radius the ship actually flies (for a plain asset, the class-default
 1 m). Only the ship's built-in tuning derives GroundClearance from its `CollisionRadiusM`.
+
+The drift's numbers are the prototype's (decision 2 of #3): `DriftMinSpeed` 8, `DriftMaxSpeed` 40, `DriftBoostAccel`
+180 and `DriftBoostSpeed` 120. With the ship's 60 m/s top speed the plugin's ×2 defaults would be wrong: the drift
+speed cap would sit above it, so entering a drift would speed the ship up. They are ordinary `Control.*` values, so
+tuning in PIE reaches them the same way, e.g. `seikan.Tune DriftMaxSpeed 45`.
 
 **Tuning in PIE** (development builds only, while the game runs; typed in the editor with no game running,
 `seikan.Tune` refuses):
