@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineDefines.h"
 #include "HAL/IConsoleManager.h"
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"

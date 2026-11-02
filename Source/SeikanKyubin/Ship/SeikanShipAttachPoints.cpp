@@ -63,7 +63,20 @@ FVector SeikanAttachPoints::GetAnchorLocation(const ESeikanAttachAnchor Anchor, 
 
 FName SeikanAttachPoints::GetPointName(const ESeikanAttachPoint Point)
 {
-	return FName(*StaticEnum<ESeikanAttachPoint>()->GetNameStringByValue(static_cast<int64>(Point)));
+	// Built once: GetAttachPoint looks components up by these names, possibly every frame. The first call comes from
+	// the ship's class default object, after the module's enums are registered.
+	static const TArray<FName> Names = []()
+	{
+		TArray<FName> Result;
+		const UEnum* Enum = StaticEnum<ESeikanAttachPoint>();
+		for (int32 Index = 0; Index <= static_cast<int32>(ESeikanAttachPoint::Count); ++Index)
+		{
+			Result.Add(FName(*Enum->GetNameStringByValue(Index)));
+		}
+		return Result;
+	}();
+	const int32 Index = static_cast<int32>(Point);
+	return Names.IsValidIndex(Index) ? Names[Index] : NAME_None;
 }
 
 bool SeikanAttachPoints::FindPointByName(const FString& Name, ESeikanAttachPoint& OutPoint)

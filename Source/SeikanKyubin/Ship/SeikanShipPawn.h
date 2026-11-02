@@ -34,8 +34,8 @@ public:
 
 	/**
 	 * The attach point's component, found by its name among the ship's default subobjects; null for Count or a point
-	 * the table does not make. Nothing maps points to components in saved data, so adding, reordering or removing
-	 * points never needs a Blueprint resave.
+	 * the table does not make. Nothing maps points to components in saved data, so adding or reordering points
+	 * never needs a Blueprint resave.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
 	USceneComponent* GetAttachPoint(ESeikanAttachPoint Point) const;
