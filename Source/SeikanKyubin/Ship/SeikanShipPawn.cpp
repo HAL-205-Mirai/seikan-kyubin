@@ -40,6 +40,9 @@ ASeikanShipPawn::ASeikanShipPawn()
 {
 	ShipModel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShipModel"));
 	ShipModel->SetupAttachment(GetVisualRoot());
+	// The game ship hangs its own model on the visual root, so the body's 1 m sphere is not drawn over it: the
+	// plugin's VisualMesh copy stays empty (bVisualCopiesBody) and new Blueprints of this pawn start without it.
+	bVisualCopiesBody = false;
 	// Visual only, like the plugin's VisualMesh: the body carries the collision and the mass.
 	ShipModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShipModel->SetGenerateOverlapEvents(false);

@@ -9,6 +9,7 @@
 #include "Misc/StringOutputDevice.h"
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
+#include "UObject/UnrealType.h"
 #include "World/SolarSystemActor.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -41,6 +42,18 @@ BEGIN_DEFINE_SPEC(FSeikanShipPawnSpec, "SeikanKyubin.Ship.SeikanShipPawn",
 		{
 			static_cast<AActor*>(Ship)->Tick(Dt);
 		}
+	}
+
+	/** Reads the bool property of Class's CDO; false when there is no such property, so callers test that too. */
+	static bool DefaultBoolProperty(const UClass* Class, const FName Name, bool& OutValue)
+	{
+		const FBoolProperty* Property = FindFProperty<FBoolProperty>(Class, Name);
+		if (!Property)
+		{
+			return false;
+		}
+		OutValue = Property->GetPropertyValue_InContainer(Class->GetDefaultObject());
+		return true;
 	}
 
 END_DEFINE_SPEC(FSeikanShipPawnSpec)
@@ -355,6 +368,18 @@ void FSeikanShipPawnSpec::Define()
 		ASeikanShipPawn* Ship = SpawnShip();
 		TestNotNull(TEXT("ship spawned"), Ship);
 		TestNull(TEXT("no player controller"), ASeikanShipPawn::GetPlayerShip(World));
+	});
+
+	It("draws no sphere over a new Blueprint's model", [this]()
+	{
+		// The base pawn copies the body's mesh onto VisualMesh (bVisualCopiesBody); the game ship has its own model,
+		// so its constructor turns the copy off and a new Blueprint starts without the 1 m sphere drawn over it.
+		bool bVisualCopiesBody = true;
+		if (TestTrue(TEXT("bVisualCopiesBody property"),
+			DefaultBoolProperty(ASeikanShipPawn::StaticClass(), TEXT("bVisualCopiesBody"), bVisualCopiesBody)))
+		{
+			TestFalse(TEXT("the native CDO copies no body mesh to the visual"), bVisualCopiesBody);
+		}
 	});
 }
 
