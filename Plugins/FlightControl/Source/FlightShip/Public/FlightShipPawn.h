@@ -92,6 +92,19 @@ public:
 	/** The union of every reason's mask. */
 	UFUNCTION(BlueprintPure, Category = "Flight") int32 GetBlockedInput() const;
 
+	/**
+	 * Eases the view toward FOVDeg (deg, horizontal, the unit of UCameraComponent::FieldOfView) until
+	 * ClearFOVOverride(Reason). Several reasons can be set at once: the one set last is the active one, and setting a
+	 * reason again makes it the last.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Flight|Camera") void SetFOVOverride(FName Reason, float FOVDeg);
+	UFUNCTION(BlueprintCallable, Category = "Flight|Camera") void ClearFOVOverride(FName Reason);
+	/**
+	 * True while any reason's override is active. OutFOVDeg is the value of the reason set last, the one the view eases
+	 * toward (deg, horizontal, before the limits' clamp).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Flight|Camera") bool GetFOVOverride(float& OutFOVDeg) const;
+
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
@@ -163,6 +176,10 @@ private:
 
 	/** Gameplay input blocks by reason; GetBlockedInput is their union. */
 	TMap<FName, int32> InputBlocks;
+
+	/** Gameplay FOV overrides by reason, in setting order: the last one is the one that applies. ResetTo and
+	 *  TeleportTo keep them, like they keep InputBlocks. */
+	TArray<TPair<FName, float>> FOVOverrides;
 
 	/** The afterburner state the last tick reported: OnAfterburnerChanged fires when it changes. */
 	bool bAfterburnerLit = false;

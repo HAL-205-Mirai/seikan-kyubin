@@ -194,8 +194,10 @@ frame and keeps no save — the game's own settings screen owns persistence:
 
 ### Reading the flight
 
-- `GetTelemetry()` — `FFlightTelemetry`: speed, horizontal and vertical speed, altitude, pitch and roll, body rates,
-  landed, throttle, afterburner, free look, max pitch rate, the model tilt and the active input device.
+- `GetTelemetry()` — `FFlightTelemetry`: speed, horizontal and vertical speed, altitude, pitch, roll and heading, body
+  rates, landed, throttle, afterburner, free look, max pitch rate, the model tilt and the active input device.
+- `HeadingDeg` — the nose's world yaw, deg: 0 = world +X, 90 = world +Y, turning right is positive, range [0, 360);
+  a nearly vertical nose keeps the last heading.
 - `GetFlightForward()` — the control frame's nose in world space (the mesh yawed by `MeshYawOffsetDeg`).
 - `GetFlightVelocity()` — the body's linear velocity, cm/s, world.
 
@@ -244,6 +246,42 @@ Ship->UnblockInput(TEXT("Dialogue"));
 
 In Blueprint, call **Block Input** with reason `Dialogue` and the Throttle/Afterburner bits set in the mask, then
 **Unblock Input** with the same reason. `GetBlockedInput()` returns the union of every reason's mask.
+
+Unblocking a reason that is not blocked changes nothing and logs
+`UnblockInput: no input block for reason '<Reason>'` under `LogFlightControl` at Log verbosity, once per reason per
+process (the editor counts as one process, so a later PIE session stays silent; a later unblock of the same reason is
+silent too, so a call every frame does not flood the log); an unblock that lifts a block logs nothing. A line like
+this usually means a typo in the reason.
+
+### Camera
+
+The flight owns the camera's field of view; gameplay can override it by reason, like it blocks input:
+
+```cpp
+Ship->SetFOVOverride(TEXT("Aim"), 107.51f);  // ease the view to 107.51 deg while aiming
+float FOV = 0.f;
+if (Ship->GetFOVOverride(FOV))               // true while an override is active; FOV gets its value
+{
+	// FOV is the override's value, before the 10-170 clamp the view applies
+}
+Ship->ClearFOVOverride(TEXT("Aim"));         // back to the flight's own FOV
+```
+
+The value is a horizontal field of view in degrees, the unit of `UCameraComponent::FieldOfView`. The view eases
+toward it at `FOVInterpSpeed` and clamps it to 10–170; `GetFOVOverride` returns the value before that clamp, so an
+override of 200 reports 200 while the view shows 170. The sample's 107.51 is 75° vertical at 16:9 in horizontal
+degrees. Several reasons can be set at once: the one set last is the active one (setting a reason again moves it to
+the end), and once every reason is cleared the view follows `BaseFOV` plus the afterburner bonus again. `ResetTo`
+and `TeleportTo` keep the overrides, like they keep input blocks.
+
+Clearing a reason that is not set changes nothing and logs
+`ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl` at Log verbosity, once per reason per
+process (the editor counts as one process, so a later PIE session stays silent; a later clear of the same reason is
+silent too, so a call every frame does not flood the log); clearing an active override logs nothing. A line like this
+usually means a typo in the reason.
+
+Camera shake needs no hook here: the engine's `PlayerCameraManager` adds it on top of the spring-arm view, so
+gameplay calls `ClientStartCameraShake` on the player controller directly.
 
 ### Next
 

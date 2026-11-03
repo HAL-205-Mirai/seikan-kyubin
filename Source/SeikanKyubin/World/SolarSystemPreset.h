@@ -102,5 +102,4 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layout") TArray<FOrbitPreset> Orbits;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layout") TArray<FPlanetPreset> Planets;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layout") FBodyPreset CentralBody;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="System") bool bDisableShipGravity = true;
 };

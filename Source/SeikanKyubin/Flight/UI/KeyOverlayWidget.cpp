@@ -12,7 +12,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/LocalPlayer.h"
 #include "Flight/Input/FlightInputSettings.h"
-#include "Flight/Ship/ShipPawn.h"
+#include "Flight/Ship/FlightShipQuery.h"
 #include "Flight/UI/BindingDisplay.h"
 #include "Flight/UI/FlightWidgets.h"
 
@@ -81,8 +81,10 @@ void UKeyOverlayWidget::Refresh()
 	}
 	const ULocalPlayer* Player = GetOwningLocalPlayer();
 	const UFlightInputSettings* Settings = Player ? Player->GetSubsystem<UFlightInputSettings>() : nullptr;
-	const AShipPawn* Ship = Cast<AShipPawn>(GetOwningPlayerPawn());
-	if (!Settings || !Ship || Ship->bDeliveryHUDActive || !Settings->IsKeyOverlayVisible())
+	const IFlightShipQuery* Ship = Cast<IFlightShipQuery>(GetOwningPlayerPawn());
+	// Hidden with no ship, on a ship without control modes (the plugin ship: the overlay lists the prototype's keys),
+	// while the delivery HUD drives the screen, and when the overlay is switched off.
+	if (!Settings || !Ship || !Ship->HasControlModes() || Ship->IsDeliveryHUDActive() || !Settings->IsKeyOverlayVisible())
 	{
 		Panel->SetVisibility(ESlateVisibility::Collapsed);
 		ShownText.Reset();

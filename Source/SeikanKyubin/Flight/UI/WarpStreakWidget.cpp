@@ -2,7 +2,7 @@
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "Engine/World.h"
-#include "Flight/Ship/ShipPawn.h"
+#include "Flight/Ship/FlightShipQuery.h"
 
 int32 UWarpStreakWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
 	FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const
@@ -31,7 +31,7 @@ int32 UWarpStreakWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Ge
 				ESlateDrawEffect::None, FLinearColor(1.0f, 0.35f, 0.65f, Alpha), true, 1.0f + Amount);
 		}
 	}
-	if (const AShipPawn* Ship=Cast<AShipPawn>(GetOwningPlayerPawn()); Ship && Ship->bDeliveryHUDActive) return Base+2;
+	if (const IFlightShipQuery* Ship=Cast<IFlightShipQuery>(GetOwningPlayerPawn()); Ship && Ship->IsDeliveryHUDActive()) return Base+2;
 	static const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", 14);
 	const FString Status = Amount > 0.001f ? FString::Printf(TEXT("WARP %d%%  |  SPACE: EXIT"), FMath::RoundToInt(Amount * 100.0f)) : TEXT("HOLD SPACE: WARP | Q: NAV | Z: STOP");
 	FSlateDrawElement::MakeText(Elements, Base + 2, Geometry.ToPaintGeometry(FVector2D(360, 28), FSlateLayoutTransform(FVector2D(24, Size.Y - 44))),

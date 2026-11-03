@@ -12,8 +12,8 @@ class UTextBlock;
 
 /**
  * The live key list in the top-right corner: the current mode's keys for the device used last, in the chosen
- * language. Rebuilds itself when any of those change; hidden when the overlay is switched off or there is no ship.
- * Created by AFCSPlayerController; builds its widget tree in C++.
+ * language. Rebuilds itself when any of those change; hidden when the overlay is switched off, there is no ship, or
+ * the ship has no control modes (the plugin ship). Created by AFCSPlayerController; builds its widget tree in C++.
  */
 UCLASS()
 class SEIKANKYUBIN_API UKeyOverlayWidget : public UUserWidget

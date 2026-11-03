@@ -1,0 +1,317 @@
+# Seikan ship
+
+`ASeikanShipPawn` is the game's ship: the FlightControl plugin's ship with the game's transport model, the attach
+points gameplay reads and the distance to the solar system's centre. The plugin owns the flight, the camera and the
+flight input; this page covers what gameplay adds on top. For the flight itself, see
+[the plugin README](../../../Plugins/FlightControl/README.md).
+
+## Getting the ship
+
+Use `ASeikanShipPawn::GetPlayerShip(WorldContextObject)`. It returns player 0's ship, or `nullptr` when there is no
+world, no player controller or no Seikan ship as the pawn, so always check it. Do not `Cast` the pawn yourself: this
+is the one place to change if the ship is replaced.
+
+```cpp
+if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
+{
+	const FFlightTelemetry Telemetry = Ship->GetTelemetry();
+	const float DistanceToCentreM = Ship->GetDistanceToSystemCentreM();
+	// ...
+}
+```
+
+## Reading the flight
+
+`GetTelemetry()` returns a copy of `FFlightTelemetry`; read it once per frame.
+
+- `SpeedMs`, `HSpeedMs` and `VSpeedMs` are m/s; `AltitudeM` is m; `PitchDeg` and `RollDeg` are deg; `RatesDeg` is
+  deg/s.
+- `HeadingDeg` — the nose's world yaw in degrees: 0 = world +X, 90 = world +Y, turning right is positive, range
+  [0, 360). A nearly vertical nose keeps the previous heading. This is the HUD compass heading.
+- `Throttle` (0–1), `bAfterburner`, `bLanded` and `ActiveDevice` — for the HUD and key prompts.
+- `VisualRollDeg` and `VisualPitchDeg` — the visible model's tilt, for effects that follow the model.
+- `GetFlightForward()` — the control frame's nose in world space; use it for aiming and shot directions.
+- `GetFlightVelocity()` — the body's world velocity in **cm/s**, not m/s like `SpeedMs`.
+- `GetDistanceToSystemCentreM()` — the distance from the ship to the solar system's centre in metres: the first
+  `ASolarSystemActor`, or the world origin in a level without one. Intended for the HUD's RAD readout (#7; whether
+  #7's "height" means this is still open).
+
+The plugin README's "Reading the flight" section lists the rest of the telemetry.
+
+## Events and input blocks
+
+The plugin's hooks, used as they are:
+
+- `OnContact` — every physics hit on the body, as an `FFlightContactEvent` (impact speed, point, normal, other
+  actor). It also fires each frame while the ship rests against something, so do not treat every event as a new
+  impact; the game decides what counts as damage.
+- `OnReset` — after `ResetTo`.
+- `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
+- `BlockInput(Reason, Mask)` / `UnblockInput(Reason)` — silence flight inputs for a named reason, e.g. while a
+  dialogue is open, using the plugin's `EFlightInputMask` bits. Blocking `Pitch` alone still levels off; block
+  `Pitch | AutoLevel` to hold the attitude. Take the reason from `Ship/SeikanShipReasons.h`, and add a constant
+  there for a new one (e.g. `Dialogue`): C++ callers then get a compile-time check against a typo. Blueprint calls
+  type the name by hand, so copy the constant's text exactly. Unblocking a reason that is not blocked logs
+  `UnblockInput: no input block for reason '<Reason>'` under `LogFlightControl`, once per reason per process (the
+  editor counts as one process, so a later PIE session stays silent), which is how a typo shows up there; an
+  unblock that lifts a block is silent.
+
+In Blueprint these are the events and the **Block Input** / **Unblock Input** nodes. The plugin README's "Gameplay
+hooks" section has the details.
+
+## Tuning the ship
+
+The ship's numbers live in C++, in `USeikanShipTuning`'s constructor in `SeikanShipTuning.cpp`: the flight values
+under `Control.*` (speed, view, model tilt, camera) and the ship's size (`ModelRadiusM`, `ModelYawDeg`,
+`CollisionRadiusM`). Each is one line in the form `seikan.Tune` prints. A ship flies its own `ShipTuning` default
+subobject; an empty `Tuning` means the ship's own `ShipTuning`, and to fly other numbers point `Tuning` at an asset
+(a teammate's override). A plain `UFlightControlTuning` asset has no size values, so the size falls back to the
+`USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size. An override authors its own
+`Body.GroundClearance`: set it to the collision radius the ship actually flies (for a plain asset, the class-default
+1 m). Only the ship's built-in tuning derives GroundClearance from its `CollisionRadiusM`.
+
+**Tuning in PIE** (development builds only, while the game runs; typed in the editor with no game running,
+`seikan.Tune` refuses):
+
+1. Open the console (`` ` ``) and type `seikan.Tune`: it lists every value it can set for the first Seikan ship,
+   under a header that names the tuning the Body/Control values come from and where the size comes from.
+2. `seikan.Tune TopSpeed 70` changes one on every Seikan ship that flies its own tuning. The name is a full path
+   (`Control.TopSpeed`) or a leaf exactly one value has (`TopSpeed`), ignoring case; a bool takes `true`/`false`/`1`/`0`.
+   A value outside the property's editor limits (`ClampMin`/`ClampMax`) is refused and the limit is named; the
+   limits are checked in the editor (PIE) only. `Body.Friction` and `Body.Restitution` take effect when the ship next
+   spawns (restart PIE): the plugin copies them into its physical material in `BeginPlay`. On the ship's own tuning
+   `Body.GroundClearance` is derived from `CollisionRadiusM` and refused; an override authors it (see above). A ship
+   flying another asset is skipped with a message naming it.
+3. It prints the constructor line, e.g. `Control.TopSpeed = 70.f;`. Paste it into `SeikanShipTuning.cpp` (over its
+   line if it has one, or as a new line in the matching section), update the matching value in
+   `SeikanShipTuning.spec.cpp` ("gives the ship the game's numbers") — and, for a Body/Control value the constructor
+   did not set before, add its name to that spec's `BodyOverrides`/`ControlOverrides` set — then build once. Values
+   set in PIE last until play ends or the ship respawns.
+
+**Size and collision.** The visible mesh is `ShipModelMesh` on `BP_SeikanShip` (the ship owner's edit; setting the
+`ShipModel` component's own mesh is overwritten on construction). `ModelRadiusM` is its bounding-sphere radius in
+metres: the model is scaled until its bounds have it, and `ModelYawDeg` turns its nose onto +X; the attach point
+anchors follow its bounds. At runtime, set `ShipModelMesh` and call `ApplyShipTuning()`. `CollisionRadiusM` scales the
+physics body so its collision mesh's sphere has that radius; the visible model, the attach points and the camera's
+position and scale compensate, so only the collision grows. Because the body is the root, **the actor's scale is
+owned by `CollisionRadiusM`**: a scale on the spawn transform or on a ship placed in a level is replaced by the
+collision scale. Attach anything a feature owns to an attach point or `GetVisualRoot()`, not to `GetBody()`: the
+body's scale is the collision radius, not 1.
+
+To change the collision radius, change `CollisionRadiusM` (try it with `seikan.Tune CollisionRadiusM 1.5`), never the
+collision mesh: `SM_SeikanShipCollision` stays a 1 m sphere and the body's scale does the rest. In PIE, the console
+command `show collision` draws the sphere as a wireframe; at the default 1 m it sits inside the model, so from the
+chase camera it is hidden until the radius grows past the hull. With the 1 m sphere inside the model (about 5.1 m
+long), the nose sinks about 1.5 m into a planet before `OnContact` fires.
+
+## Attach points
+
+Named places on the ship, one scene component each, read with `GetAttachPoint(ESeikanAttachPoint::...)` (the
+component) or `GetAttachPointTransform(...)` (its world transform); in Blueprint, **Get Attach Point** with a
+dropdown. Attach your effects to the component, or spawn things at its transform.
+
+- `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 3 m forward of the ship's centre); cargo
+  leaves at `GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle)`. It follows the flight direction, not the
+  model's bank, so cargo leaves where the ship is going.
+- `WingTipLeft` / `WingTipRight` — on the visual root, at the model's sides, read with
+  `GetAttachPoint(ESeikanAttachPoint::WingTipLeft / WingTipRight)`. They follow the model's bank and extra pitch, so
+  trails and speed effects leave from the visible wings.
+
+### The table
+
+Every point is a row in `SeikanShipAttachPoints.cpp`:
+
+```cpp
+// { Point, Parent, Anchor, Offset (m)[, Mirror] },
+{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.4, 0.0, 0.0) },
+{ ESeikanAttachPoint::WingTipRight, ESeikanAttachParent::Visual, ESeikanAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESeikanAttachPoint::WingTipLeft },
+```
+
+- **Parent**: `Body` follows the flight direction; `Visual` (the plugin's `VisualRoot`) also follows the model's bank
+  and extra pitch.
+- **Anchor**: a place on the visible model, from its bounding box: `Origin`, `Nose`, `Tail`, `Right`, `Left`, `Top`,
+  `Bottom`. Each lies on the ship's own axis (`Nose` is straight ahead of the centre, `Right` straight to the right),
+  so a new model moves the points with it.
+- **Offset**: metres from the anchor, X forward, Y right, Z up.
+- **Mirror** (optional): a second point the row also makes, with Y negated, so a pair stays symmetric.
+
+**Adding a point**: add its name to `ESeikanAttachPoint` in `SeikanShipAttachPoints.h` (anywhere before `Count`),
+then a row to the table. The ship builds the component, named after the point, and finds it by that name; no
+Blueprint change. The test `SeikanKyubin.Ship.AttachPoints` fails if a name has no row. **Do not rename a point**
+others use: its name is the component's name and the value Blueprint pins store, so add a new point instead.
+
+**Tuning a point** in PIE, without rebuilding (development builds only):
+
+1. Open the console (`` ` ``) and type `seikan.ShowAttachPoints 1`: every point shows its axes (red forward, green
+   right, blue up) and its name. Judge positions with the ship at rest: in flight the drawing trails the ship by
+   speed / frame rate. A `HighResShot` misses them (they last one frame); `Shot showui` keeps them.
+2. `seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0` moves a point by metres (X forward, Y right, Z up) on the ships in
+   the level, until play ends or the ship respawns. Nudging a mirrored point moves its pair. Each nudge prints the
+   point's row with the ship's total offset, e.g.
+   `{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.5, 0.0, 0.0) },`
+3. Paste that row over the old one in `SeikanShipAttachPoints.cpp`, update the pinned rows in
+   `SeikanShipAttachPoints.spec.cpp` ("pins the game's attach point rows"), and build once.
+
+**Do not edit `BP_SeikanShip`.** It is a binary asset owned by the ship's owner, and parallel edits conflict.
+Attach your own components in C++ at runtime instead; a `USeikanShipModuleComponent` joins the ship when it
+registers (see Adding input below).
+
+```cpp
+// ModuleClass is the module's class: the C++ class, or its Blueprint child that sets the context and action.
+if (Ship && ModuleClass)
+{
+	UExampleShipModule* Module = NewObject<UExampleShipModule>(Ship, ModuleClass);
+	Module->RegisterComponent(); // the ship binds it and adds its contexts
+	// later: Module->DestroyComponent(); unregisters it and removes its contexts
+}
+```
+
+Your own effects can also attach to `GetVisualRoot()` at runtime: its scale is always 1, and it follows the model's
+bank and extra pitch. Do not attach to `GetBody()`: the collision radius scales it, so a child of the body would grow
+with the hull. A position the whole team shares belongs in the attach point table, a text file that merges cleanly,
+rather than in the Blueprint.
+
+## Adding input: ship modules
+
+`USeikanShipModuleComponent` is a component that rides on the ship: it brings its own mapping contexts, binds its
+own actions on the ship's enhanced input component, and needs no change to the ship's Blueprint.
+
+- One component per feature. It joins the ship when the component registers and leaves when it is destroyed.
+  Attaching one after the ship is already possessed takes effect at once, and its contexts follow possession
+  changes.
+- Put one context per module in `InputContexts` at priority 1 or higher. The flight's context is 0, and the game's
+  `IMC_Global` is 1 (equal-priority order is unstable). List only contexts your module owns: never list shared contexts
+  such as `IMC_Global` or `IMC_Flight`, because unregistering a module removes its listed contexts.
+- Bind the actions in C++ in `BindShipInput_Implementation`; a Blueprint child can set the context and action
+  assets, but it cannot bind them. A Blueprint override of **Bind Ship Input** cannot bind anything (there is no
+  Blueprint-callable `BindAction` on `UEnhancedInputComponent`), and Blueprint Enhanced Input event nodes are not
+  bound for a module attached after possession. The ship calls it again whenever it binds a new input component,
+  so keep it to bindings, not one-time setup.
+- Free keys: gamepad LT, B and X; keyboard E, F and Q; left mouse. Do not take gamepad R3 or F2 (the debug panel),
+  or Esc, P and Menu (the pause menu) — `AFCSPlayerController` owns them. The plugin README's Input section lists
+  what the flight already uses.
+
+```cpp
+// ExampleShipModule.h — a module with its own context and one action.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Ship/SeikanShipModuleComponent.h"
+#include "ExampleShipModule.generated.h"
+
+class UEnhancedInputComponent;
+class UInputAction;
+class UInputMappingContext;
+
+UCLASS(Blueprintable)
+class SEIKANKYUBIN_API UExampleShipModule : public USeikanShipModuleComponent
+{
+	GENERATED_BODY()
+
+protected:
+	virtual void OnRegister() override;
+	virtual void BindShipInput_Implementation(UEnhancedInputComponent* Input) override;
+
+	/** Set them on a Blueprint child of this component, or load them in the constructor. */
+	UPROPERTY(EditDefaultsOnly, Category = "Ship|Input")
+	TObjectPtr<UInputMappingContext> ModuleContext;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Ship|Input")
+	TObjectPtr<UInputAction> ExampleAction;
+
+private:
+	void OnExampleAction();
+};
+```
+
+```cpp
+// ExampleShipModule.cpp
+#include "ExampleShipModule.h"
+
+#include "EnhancedInputComponent.h"
+#include "InputAction.h"
+
+void UExampleShipModule::OnRegister()
+{
+	// The ship reads InputContexts inside Super::OnRegister (RegisterModule), so add the context before it.
+	if (ModuleContext && !InputContexts.ContainsByPredicate(
+		[this](const FSeikanShipInputContext& Entry) { return Entry.Context == ModuleContext; }))
+	{
+		FSeikanShipInputContext& Entry = InputContexts.AddDefaulted_GetRef();
+		Entry.Context = ModuleContext;
+		Entry.Priority = 1; // above the flight's 0; the game's IMC_Global is also 1
+	}
+
+	Super::OnRegister();
+}
+
+void UExampleShipModule::BindShipInput_Implementation(UEnhancedInputComponent* Input)
+{
+	if (Input && ExampleAction)
+	{
+		Input->BindAction(ExampleAction, ETriggerEvent::Started, this, &UExampleShipModule::OnExampleAction);
+	}
+}
+
+void UExampleShipModule::OnExampleAction()
+{
+}
+```
+
+## Field of view and camera shake
+
+The flight owns the camera's field of view; a gameplay override is set by reason, like an input block:
+
+```cpp
+Ship->SetFOVOverride(SeikanShipReasons::Aim, 107.51f); // ease the view to 107.51 deg while aiming
+Ship->ClearFOVOverride(SeikanShipReasons::Aim);        // back to the flight's own FOV
+```
+
+- The value is a horizontal field of view in degrees, the unit of `UCameraComponent::FieldOfView`; the view eases
+  toward it at `FOVInterpSpeed`. Several reasons may be active: the one set last wins, and clearing every reason
+  returns to the flight's base FOV plus the afterburner bonus.
+- Aiming uses **107.51**: the prototype's 75° vertical FOV at 16:9, in UE horizontal degrees.
+- The reason comes from `Ship/SeikanShipReasons.h` (`SeikanShipReasons::Aim`), like an input block's: in C++ a
+  literal defeats the compile-time typo check, and a Blueprint call must copy the same text. Clearing a reason that
+  is not set logs `ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl`, once per reason
+  per process (the editor counts as one process, so a later PIE session stays silent); clearing an active reason is
+  silent.
+
+Camera shake needs no ship hook: call `ClientStartCameraShake` on the player controller. The player camera manager
+adds it on top of the flight's spring-arm view.
+
+```cpp
+// ShakeClass is your TSubclassOf<UCameraShakeBase>.
+if (APlayerController* PC = Cast<APlayerController>(Ship->GetController()))
+{
+	PC->ClientStartCameraShake(ShakeClass);
+}
+```
+
+The plugin README's "Camera" section has more.
+
+## Going back to the old ship
+
+The game mode spawns `BP_SeikanShip`. To fly the old ship again, set `BP_FCSGameMode`'s **Default Pawn Class**
+(`/Game/Flight/BP_FCSGameMode`) back to `BP_Ship` (`/Game/Flight/BP_Ship`), then move the pawn pin in
+`SeikanShipAssets.spec.cpp`'s "spawns BP_SeikanShip from the game mode, by Blueprint and by the C++ default" spec
+to the same class, and change `FCSGameMode.cpp`'s `DefaultPawnClass` when the native default moves too. The two PIE
+specs, `Tests/SeikanShipModulePIE.spec.cpp` and `Tests/SeikanShipPauseMenuPIE.spec.cpp`, expect the plugin ship in
+`L_SolarSystem` (they cast the pawn to `ASeikanShipPawn`, and the pause menu one also expects the plugin ship's
+menu), so they fail while the old ship is the default pawn: skip them for that run.
+
+In `L_SolarSystem` the old ship spawns with gravity on (#3 removed #22's gravity switch); press G to turn it off.
+
+### The old systems on the new ship
+
+`BP_SeikanShip` answers the ships' shared `IFlightShipQuery` with "no prototype control modes", and the game's UI
+hides what only the old ship's systems use:
+
+- The pause menu shows the title, the language, the graphics quality and resume rows only. The control mode, key
+  overlay, invert Y and mouse sensitivity rows, the key table with its header, and the reset button stay hidden, and
+  it opens focused on the active language's button, leading down through graphics to resume.
+- The key overlay (the top-right key list with the respawn bar) is hidden; it shows again on the old ship.
+- The F2 prototype debug panel still opens, but its ship rows read the old ship's `Gamepad*` tuning, so they show
+  the code defaults, and its speed line reads 0 (its `NativeTick` reads the old ship only).
+- The delivery director, its HUD and the warp streak readout drive the old ship only; they are not in
+  `L_SolarSystem`.

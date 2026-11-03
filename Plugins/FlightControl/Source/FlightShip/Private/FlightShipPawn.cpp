@@ -96,6 +96,38 @@ FVector AFlightShipPawn::GetFlightVelocity() const
 	return Body->GetPhysicsLinearVelocity();
 }
 
+void AFlightShipPawn::SetFOVOverride(FName Reason, float FOVDeg)
+{
+	// One value per reason: setting the same reason again updates it and makes it the last one, so it wins.
+	FOVOverrides.RemoveAll([Reason](const TPair<FName, float>& Override) { return Override.Key == Reason; });
+	FOVOverrides.Emplace(Reason, FOVDeg);
+}
+
+void AFlightShipPawn::ClearFOVOverride(FName Reason)
+{
+	if (FOVOverrides.RemoveAll([Reason](const TPair<FName, float>& Override) { return Override.Key == Reason; }) == 0)
+	{
+		// Usually a typo in the reason: say which clear found nothing, once per reason per process, so a clear that runs
+		// every frame does not flood the log (as for the project config problems in BeginPlay).
+		static TSet<FName> LoggedClears;
+		if (!LoggedClears.Contains(Reason))
+		{
+			LoggedClears.Add(Reason);
+			UE_LOG(LogFlightControl, Log, TEXT("ClearFOVOverride: no FOV override for reason '%s'"), *Reason.ToString());
+		}
+	}
+}
+
+bool AFlightShipPawn::GetFOVOverride(float& OutFOVDeg) const
+{
+	if (FOVOverrides.IsEmpty())
+	{
+		return false;
+	}
+	OutFOVDeg = FOVOverrides.Last().Value;
+	return true;
+}
+
 const UFlightPlayerSettings* AFlightShipPawn::GetPlayerSettings() const
 {
 	const APlayerController* PC = Cast<APlayerController>(Controller);
@@ -310,7 +342,13 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	SpringArm->bEnableCameraRotationLag = !bCameraSnapPending;
 	SpringArm->CameraRotationLagSpeed = C.CameraRotationLagSpeed;
 	SpringArm->bDoCollisionTest = C.bCameraCollisionTest;
-	Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C));
+	// The last override set is the active one; without any, the FOV follows the flight's own rule.
+	TOptional<float> OverrideFOV;
+	if (!FOVOverrides.IsEmpty())
+	{
+		OverrideFOV = FOVOverrides.Last().Value;
+	}
+	Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C, OverrideFOV));
 	bCameraSnapPending = false;
 }
 
@@ -328,6 +366,7 @@ void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& 
 
 	const FQuat ControlWorld = FlightCoreMath::ControlToWorld(GetActorQuat(), P);
 	FlightCoreMath::PitchRollDeg(ControlWorld, Telemetry.PitchDeg, Telemetry.RollDeg);
+	Telemetry.HeadingDeg = FlightTelemetry::HeadingDeg(GetFlightForward(), Telemetry.HeadingDeg);
 	Telemetry.RatesDeg = FlightCoreMath::AngVelToPilotRates(ControlWorld.UnrotateVector(Body->GetPhysicsAngularVelocityInRadians()));
 
 	const bool bContact = FlightContact::IsInContact(GetWorld()->GetTimeSeconds() - LastHitTime, Telemetry.bHasGround, Telemetry.AltitudeM, P);

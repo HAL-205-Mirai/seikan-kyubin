@@ -1,0 +1,102 @@
+#include "Ship/SeikanShipTuning.h"
+
+#include "UObject/UnrealType.h"
+
+USeikanShipTuning::USeikanShipTuning()
+{
+	// The game's numbers, one per line in the form seikan.Tune prints: tune one in PIE and paste its line here.
+	// Prototype maxSpeed 60 m/s and afterburnerMultiplier 100/60 (100 m/s). Keep the expression: the printed
+	// 1.666667f is a few ulps off and would move the afterburner top speed by about 0.00002 m/s.
+	Control.TopSpeed = 60.f;
+	Control.AfterburnerMultiplier = 100.f / 60.f;
+	// The prototype's 90 deg / 104 deg vertical FOV at 16:9, in UE's horizontal degrees.
+	Control.BaseFOV = 121.28f;
+	Control.AfterburnerFOVBonus = 11.27f;
+	Control.MaxVisualRoll = 60.f; // prototype visualRollMax
+	// Decision 9: the enlarged model is read from 5.5 m back and 1.0 m up, not the plugin's sample camera.
+	Control.ArmLength = 5.5f;
+	Control.CameraHeight = 1.f;
+	// Decision 9: the transport model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
+	ModelRadiusM = 2.6f;
+	ModelYawDeg = -90.f;
+	// Prototype ship.radius: the collision sphere's radius, which is also its centre's height above the hull.
+	CollisionRadiusM = 1.f;
+	Body.GroundClearance = CollisionRadiusM;
+}
+
+namespace
+{
+	/** A number the way the constructor and seikan.Tune write it: 70.f, 121.28f, 1.666667f, -0.5f. */
+	FString FormatTuningNumber(const double Value, const bool bIsFloat)
+	{
+		double Normalized = Value;
+		if (FMath::RoundToDouble(Normalized * 1.0e6) == 0.0)
+		{
+			Normalized = 0.0; // no negative zero, and nothing smaller than the printed precision
+		}
+
+		FString Text;
+		if (Normalized == FMath::TruncToDouble(Normalized))
+		{
+			// Integer-valued: 70.f, or 70. for a double (the same without the f).
+			Text = FString::Printf(TEXT("%.0f."), Normalized);
+		}
+		else
+		{
+			// At most six decimals. Take the shortest that reads back as the value, so a float such as 121.28f
+			// prints 121.28 and not the 121.279999 its binary form really holds; a value needing all six (100/60)
+			// keeps them, 1.666667.
+			bool bFound = false;
+			for (int32 Decimals = 1; Decimals <= 6 && !bFound; ++Decimals)
+			{
+				const FString Candidate = FString::Printf(TEXT("%.*f"), Decimals, Normalized);
+				double Parsed = 0.0;
+				LexTryParseString(Parsed, *Candidate);
+				const bool bSame = bIsFloat
+					? static_cast<float>(Parsed) == static_cast<float>(Normalized)
+					: Parsed == Normalized;
+				if (bSame)
+				{
+					Text = Candidate;
+					bFound = true;
+				}
+			}
+			if (!bFound)
+			{
+				Text = FString::Printf(TEXT("%.6f"), Normalized);
+			}
+			while (Text.EndsWith(TEXT("0")))
+			{
+				Text.LeftChopInline(1);
+			}
+		}
+		return bIsFloat ? Text + TEXT("f") : Text;
+	}
+}
+
+FString SeikanShipTuningConsole::FormatLine(const FString& Path, const FProperty& Property, const void* Container)
+{
+	FString Value;
+	if (const FFloatProperty* FloatProperty = CastField<FFloatProperty>(&Property))
+	{
+		Value = FormatTuningNumber(FloatProperty->GetPropertyValue_InContainer(Container), true);
+	}
+	else if (const FDoubleProperty* DoubleProperty = CastField<FDoubleProperty>(&Property))
+	{
+		Value = FormatTuningNumber(DoubleProperty->GetPropertyValue_InContainer(Container), false);
+	}
+	else if (const FIntProperty* IntProperty = CastField<FIntProperty>(&Property))
+	{
+		Value = FString::FromInt(IntProperty->GetPropertyValue_InContainer(Container));
+	}
+	else if (const FBoolProperty* BoolProperty = CastField<FBoolProperty>(&Property))
+	{
+		Value = BoolProperty->GetPropertyValue_InContainer(Container) ? TEXT("true") : TEXT("false");
+	}
+
+	if (Value.IsEmpty())
+	{
+		return FString();
+	}
+	return FString::Printf(TEXT("%s = %s;"), *Path, *Value);
+}

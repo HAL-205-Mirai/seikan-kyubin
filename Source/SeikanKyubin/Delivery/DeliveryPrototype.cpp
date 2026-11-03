@@ -375,6 +375,8 @@ void ADeliveryPrototype::Tick(float Dt)
     UpdateCargoAudio();
     APlayerController* PC=UGameplayStatics::GetPlayerController(this,0);
     if (!PC || !Planet) return;
+    // The director drives the old ship only: hull damage events, warp destination and upgrades are AShipPawn state
+    // the plugin ship does not have, and the director is not in the new ship's level.
     AShipPawn* Current=Cast<AShipPawn>(PC->GetPawn());
     if (Current!=Ship)
     {

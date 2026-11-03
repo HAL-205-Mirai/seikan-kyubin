@@ -2,10 +2,6 @@
 
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
-#include "Flight/Ship/ShipPawn.h"
-#include "Kismet/GameplayStatics.h"
-#include "TimerManager.h"
 #include "World/OrbitActor.h"
 #include "World/PlanetActor.h"
 #include "World/SolarSystemLayout.h"
@@ -142,49 +138,6 @@ void ASolarSystemActor::BeginPlay()
 
 	// BatchedLines is not a UPROPERTY, so the orbit rings are never serialized with the level.
 	RefreshDerived();
-
-	if (bDisableShipGravity)
-	{
-		// The handler fires right after the pawn spawns and before its first tick, so no physics
-		// step ever applies gravity. The lambda must capture nothing: the world owns the handler,
-		// so EndPlay needs no unregister. A future change that needs `this` must unregister it.
-		GetWorld()->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateLambda(
-			[](AActor* SpawnedActor)
-			{
-				if (AShipPawn* Ship = Cast<AShipPawn>(SpawnedActor))
-				{
-					Ship->SetGravityEnabled(false);
-				}
-			}));
-
-		// A pawn that already exists predates the handler, so it is switched off here rather than
-		// on the next tick: every physics step it runs with gravity on leaves velocity behind.
-		bool bDisabledAnyPawn = false;
-		for (TActorIterator<AShipPawn> It(GetWorld()); It; ++It)
-		{
-			It->SetGravityEnabled(false);
-			bDisabledAnyPawn = true;
-		}
-
-		// The backstop only runs when the sweep above found no pawn. A pawn spawned later is
-		// already covered by the OnActorSpawned handler.
-		if (!bDisabledAnyPawn)
-		{
-			GetWorldTimerManager().SetTimerForNextTick(this, &ASolarSystemActor::DisableShipGravity);
-		}
-	}
-}
-
-void ASolarSystemActor::DisableShipGravity()
-{
-	AShipPawn* Ship = Cast<AShipPawn>(UGameplayStatics::GetPlayerPawn(this, 0));
-	if (!Ship)
-	{
-		UE_LOG(LogSolarSystemActor, Warning, TEXT("%s: no player pawn to disable gravity on."), *GetName());
-		return;
-	}
-
-	Ship->SetGravityEnabled(false);
 }
 
 bool ASolarSystemActor::HasCompleteLayout() const
@@ -326,10 +279,8 @@ void ASolarSystemActor::WritePresetToMatchedActors(bool bCreateMissing, const TC
 	int32 SkippedCount = 0;
 	int32 EmptyIdCount = 0;
 
-	// The gravity switch belongs to the preset as much as the geometry does, so both preset writes
-	// carry it. The call owns its transaction, so undo restores the previous value.
+	// Records this actor for the CallInEditor transaction, so undo restores Orbits, Planets and Star as written below.
 	SolarSystemActorPrivate::RecordForUndo(this);
-	bDisableShipGravity = Preset->bDisableShipGravity;
 
 	// A deleted actor leaves a null slot, and the preset can only match real actors, so the empty
 	// entries are dropped before the repair writes the list back.

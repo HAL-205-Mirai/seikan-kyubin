@@ -18,6 +18,9 @@ namespace FlightLookMath
 	/** Spring-arm relative rotation: the free-look offset on top of the arm's MeshYawOffsetDeg yaw. */
 	FLIGHTCORE_API FRotator ArmRotation(const FVector2D& FreeLookOffset, float MeshYawOffsetDeg);
 
-	/** Field of view after one frame, easing toward BaseFOV (+ AfterburnerFOVBonus while the afterburner is lit). */
-	FLIGHTCORE_API float UpdateFOV(float CurrentFOV, bool bAfterburner, float Dt, const FFlightControlParams& C);
+	/**
+	 * Field of view after one frame, easing toward OverrideFOV when one is given, otherwise toward BaseFOV
+	 * (+ AfterburnerFOVBonus while the afterburner is lit). Either target is clamped to the camera limits.
+	 */
+	FLIGHTCORE_API float UpdateFOV(float CurrentFOV, bool bAfterburner, float Dt, const FFlightControlParams& C, TOptional<float> OverrideFOV = TOptional<float>());
 }

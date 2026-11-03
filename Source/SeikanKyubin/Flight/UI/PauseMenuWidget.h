@@ -14,6 +14,8 @@
 
 class UFlightInputSettings;
 class UGridPanel;
+class UHorizontalBox;
+class USizeBox;
 class USlider;
 class UTextBlock;
 
@@ -48,10 +50,23 @@ public:
 	/** Re-reads the ship's mode and the settings: highlights, key table and texts. Safe before the tree is built. */
 	void Refresh();
 
-	/** The widget to focus on open: the active mode's button (null before the tree is built). */
+	/**
+	 * True while the pawn answers IFlightShipQuery with the prototype's control modes; a ship without them (the
+	 * plugin ship) hides the mode, key overlay, invert and sensitivity rows, the key table and the reset button.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Pause")
+	bool ShowsControlModes() const;
+
+	/**
+	 * The widget to focus on open: the active mode's button when the control modes show, the active language's button
+	 * when they are hidden (null before the tree is built).
+	 */
 	UWidget* GetInitialFocus() const;
 
-	/** The key table as shown, one "label | keyboard/mouse | gamepad" line per row (empty before the tree is built). */
+	/**
+	 * The key table as shown, one "label | keyboard/mouse | gamepad" line per row (empty before the tree is built, and
+	 * while the table is hidden because the control modes are).
+	 */
 	UFUNCTION(BlueprintPure, Category = "Pause")
 	FString GetTableText() const;
 
@@ -236,6 +251,23 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UGridPanel> KeyTable;
+
+	/** The mode, key overlay, invert and sensitivity rows' boxes: hidden with their captions when the ship has no control modes. */
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> ModeBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> OverlayBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> InvertBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> SensitivityBox;
+
+	/** The key table's size box: hidden with its header on a ship without control modes. */
+	UPROPERTY(Transient)
+	TObjectPtr<USizeBox> TableBox;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> KeyboardMouseHeader;

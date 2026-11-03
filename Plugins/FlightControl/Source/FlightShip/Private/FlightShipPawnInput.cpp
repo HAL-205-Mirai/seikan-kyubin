@@ -27,7 +27,17 @@ void AFlightShipPawn::BlockInput(FName Reason, int32 Mask)
 
 void AFlightShipPawn::UnblockInput(FName Reason)
 {
-	InputBlocks.Remove(Reason);
+	if (InputBlocks.Remove(Reason) == 0)
+	{
+		// Usually a typo in the reason: say which unblock found nothing, once per reason per process, so an unblock that
+		// runs every frame does not flood the log.
+		static TSet<FName> LoggedUnblocks;
+		if (!LoggedUnblocks.Contains(Reason))
+		{
+			LoggedUnblocks.Add(Reason);
+			UE_LOG(LogFlightControl, Log, TEXT("UnblockInput: no input block for reason '%s'"), *Reason.ToString());
+		}
+	}
 }
 
 int32 AFlightShipPawn::GetBlockedInput() const

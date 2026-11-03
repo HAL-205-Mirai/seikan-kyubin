@@ -1,10 +1,10 @@
 #include "Flight/Game/FCSGameMode.h"
 
 #include "Flight/Game/FCSPlayerController.h"
-#include "Flight/Ship/ShipPawn.h"
+#include "Ship/SeikanShipPawn.h"
 
 AFCSGameMode::AFCSGameMode()
 {
-	DefaultPawnClass = AShipPawn::StaticClass();
+	DefaultPawnClass = ASeikanShipPawn::StaticClass();
 	PlayerControllerClass = AFCSPlayerController::StaticClass();
 }

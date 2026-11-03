@@ -22,9 +22,6 @@ class SEIKANKYUBIN_API ASolarSystemActor : public AActor
 public:
 	ASolarSystemActor();
 
-	/** Turns off gravity on the player ship as it spawns, before its first physics step. */
-	UPROPERTY(EditAnywhere, Category="Solar System") bool bDisableShipGravity = true;
-
 	/** The preset the editor workflow reads. No code path applies it on its own. */
 	UPROPERTY(EditAnywhere, Category="Solar System") TObjectPtr<USolarSystemPreset> Preset;
 
@@ -43,8 +40,7 @@ public:
 	UFUNCTION(CallInEditor, BlueprintCallable, Category="Solar System") void ApplyPreset();
 
 	/**
-	 * Writes the preset values over the matched actors only and carries the preset's gravity switch
-	 * onto this actor. Creates nothing.
+	 * Writes the preset values over the matched actors only. Creates nothing.
 	 */
 	UFUNCTION(CallInEditor, BlueprintCallable, Category="Solar System") void ResetToPreset();
 
@@ -81,7 +77,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<APlanetActor> PreviousStar;
 
 	bool HasCompleteLayout() const;
-	void DisableShipGravity();
 
 	/**
 	 * Derives the star role from the Star reference: the flag, and the appearance rebuilt by the

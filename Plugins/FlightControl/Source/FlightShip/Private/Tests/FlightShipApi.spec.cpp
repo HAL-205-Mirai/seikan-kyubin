@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "FlightShipEvents.h"
 #include "FlightShipTestListener.h"
+#include "FlightShipTestLogCapture.h"
 #include "FlightShipTestWorld.h"
 #include "GameFramework/SpringArmComponent.h"
 
@@ -232,6 +233,57 @@ void FFlightShipApiSpec::Define()
 		TestEqual(TEXT("all lifted"), Ship->GetBlockedInput(), 0);
 	});
 
+	It("logs an unblock of a reason that is not blocked once per reason, naming the reason", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		// An unblock of a reason nobody blocked changes nothing and says so the first time, so a typo in the reason shows
+		// up while an unblock that runs every frame does not flood the log. The log remembers reasons for the whole
+		// process, so these two are unique to this run.
+		const FName Typo = FlightShipTest::UniqueReason(TEXT("Typo"));
+		const FName OtherTypo = FlightShipTest::UniqueReason(TEXT("OtherTypo"));
+		const FString TypoLine = FString::Printf(TEXT("UnblockInput: no input block for reason '%s'"), *Typo.ToString());
+		const FString OtherTypoLine = FString::Printf(TEXT("UnblockInput: no input block for reason '%s'"), *OtherTypo.ToString());
+		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
+
+		Ship->UnblockInput(Typo);
+		TestEqual(TEXT("the first unblock logs the line"), Capture.LinesContaining(ELogVerbosity::Log, TypoLine).Num(), 1);
+
+		Ship->UnblockInput(Typo);
+		Ship->UnblockInput(Typo);
+		TestEqual(TEXT("a second and third unblock of the same reason log nothing more"),
+			Capture.LinesContaining(ELogVerbosity::Log, TypoLine).Num(), 1);
+
+		Ship->UnblockInput(OtherTypo);
+		TestEqual(TEXT("another reason logs its own line"), Capture.LinesContaining(ELogVerbosity::Log, OtherTypoLine).Num(), 1);
+		TestEqual(TEXT("two lines in all"), Capture.LinesContaining(ELogVerbosity::Log, TEXT("UnblockInput:")).Num(), 2);
+		TestEqual(TEXT("nothing blocked"), Ship->GetBlockedInput(), 0);
+	});
+
+	It("says nothing when an unblock lifts an active block", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		Ship->BlockInput(TEXT("Dialogue"), static_cast<int32>(EFlightInputMask::Throttle));
+		const FName Typo = FlightShipTest::UniqueReason(TEXT("Typo"));
+		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
+		Ship->UnblockInput(TEXT("Dialogue"));
+		// The unknown unblock after it is the positive control: the capture works, and the active unblock wrote no
+		// UnblockInput line at all — not merely none naming its reason. A success log in another wording would fail. Its
+		// reason is unique to this run, because the log says each unknown reason once per process.
+		Ship->UnblockInput(Typo);
+		const TArray<FlightShipTest::FLogCapture::FLine> Unblocks =
+			Capture.LinesContaining(ELogVerbosity::Log, TEXT("UnblockInput:"));
+		TestEqual(TEXT("only the unknown reason wrote an UnblockInput line"), Unblocks.Num(), 1);
+		TestTrue(TEXT("the one line is the unknown reason's"),
+			Unblocks.Num() == 1 && Unblocks[0].Text.Contains(FString::Printf(TEXT("reason '%s'"), *Typo.ToString())));
+		TestEqual(TEXT("block lifted"), Ship->GetBlockedInput(), 0);
+	});
+
 	It("silences the free look's button, mouse and stick together", [this]()
 	{
 		if (!Ship || !Listener)
@@ -348,6 +400,17 @@ void FFlightShipApiSpec::Define()
 		Input(FFlightRawInput(), 0.001f);
 		TestTrue(TEXT("location lag back after TeleportTo"), Arm->bEnableCameraLag);
 		TestTrue(TEXT("rotation lag back after TeleportTo"), Arm->bEnableCameraRotationLag);
+	});
+
+	It("puts the nose's world heading in the telemetry", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		Ship->SetActorRotation(FRotator(0.0, 90.0, 0.0));
+		Input(FFlightRawInput(), 0.001f);
+		TestEqual(TEXT("heading"), Ship->GetTelemetry().HeadingDeg, 90.f, 1e-3f);
 	});
 }
 

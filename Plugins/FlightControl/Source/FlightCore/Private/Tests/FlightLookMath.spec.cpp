@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "FlightCoreLimits.h"
 #include "FlightLookMath.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -53,6 +54,20 @@ void FFlightLookMathSpec::Define()
 			TestEqual(TEXT("an eighth of a second"), FlightLookMath::UpdateFOV(90.f, true, 0.125f, C), 97.f, 1e-4f);
 			C.BaseFOV = 500.f;
 			TestEqual(TEXT("clamped"), FlightLookMath::UpdateFOV(90.f, false, 10.f, C), 170.f, 1e-4f);
+		});
+		It("leaves the FOV rule alone without an override", [this]()
+		{
+			TestEqual(TEXT("the afterburner rule still says 97"), FlightLookMath::UpdateFOV(90.f, true, 0.125f, C), 97.f, 1e-4f);
+		});
+		It("eases the FOV toward a gameplay override, past the afterburner bonus", [this]()
+		{
+			const float From90 = FlightLookMath::UpdateFOV(90.f, true, 0.125f, C, 75.f);
+			TestEqual(TEXT("an eighth of a second toward 75"), From90, 82.5f, 1e-4f);
+		});
+		It("clamps an override to the camera limits", [this]()
+		{
+			TestEqual(TEXT("below the minimum"), FlightLookMath::UpdateFOV(90.f, false, 10.f, C, 5.f), FlightCoreLimits::MinCameraFOV, 1e-4f);
+			TestEqual(TEXT("above the maximum"), FlightLookMath::UpdateFOV(90.f, false, 10.f, C, 200.f), FlightCoreLimits::MaxCameraFOV, 1e-4f);
 		});
 	});
 }

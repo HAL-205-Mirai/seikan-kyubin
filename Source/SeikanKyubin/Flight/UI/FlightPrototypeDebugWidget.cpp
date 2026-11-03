@@ -57,6 +57,7 @@ void UFlightPrototypeDebugWidget::NativeOnInitialized()
 }
 float UFlightPrototypeDebugWidget::GetDebugValue(int32 I) const
 {
+    // The pad rows read the Gamepad* tuning, AShipPawn state the plugin ship does not have; they fall to the defaults.
     const auto* Ship=Cast<AShipPawn>(GetOwningPlayerPawn());const auto* D=Director(this);
     switch(I) {
         case 0:return Ship ? Ship->GamepadAccelerationMs : Defaults[I];case 1:return Ship ? Ship->GamepadDecelerationMs : Defaults[I];
@@ -68,6 +69,7 @@ float UFlightPrototypeDebugWidget::GetDebugValue(int32 I) const
 void UFlightPrototypeDebugWidget::SetDebugValue(int32 I,float V)
 {
     if (bRefreshing || I<0 || I>=8) return;V=FMath::Clamp(V,Low[I],High[I]);
+    // The pad rows write the Gamepad* tuning on AShipPawn only; the plugin ship does not carry it and is left alone.
     auto* Ship=Cast<AShipPawn>(GetOwningPlayerPawn());auto* D=Director(this);
     if (Ship) switch(I) {case 0:Ship->GamepadAccelerationMs=V;break;case 1:Ship->GamepadDecelerationMs=V;break;case 2:Ship->GamepadMaxSpeedMs=V;break;case 3:Ship->GamepadViewSpeedDeg=V;break;}
     if (D) switch(I) {case 4:D->ForwardCargoSpeedMs=V;break;case 5:D->ForwardCargoAccelerationMs=V;break;case 6:D->ForwardCargoSizeM=V/FMath::Clamp(D->CargoVisualMultiplier,1.0f,8.0f);break;case 7:D->ForwardCargoSpinDeg=V;break;}
@@ -77,6 +79,7 @@ void UFlightPrototypeDebugWidget::ResetDefaults() { for(int32 I=0;I<8;++I) SetDe
 void UFlightPrototypeDebugWidget::ClosePanel() { if (auto* PC=Cast<AFCSPlayerController>(GetOwningPlayer())) PC->TogglePrototypeDebug(); }
 void UFlightPrototypeDebugWidget::NativeTick(const FGeometry& Geometry,float Dt)
 {
+    // The panel prototypes the old ship (the Gamepad* rows above), so it reads the AShipPawn pawn only.
     Super::NativeTick(Geometry,Dt);const auto* Ship=Cast<AShipPawn>(GetOwningPlayerPawn());const auto* D=Director(this);
     if (Status) Status->SetText(FText::FromString(FString::Printf(TEXT("Speed %.1f m/s | Cargo: %s"),Ship ? Ship->GetVelocity().Size()/100 : 0,D && D->ForwardCargoMode ? TEXT("ACCELERATING") : TEXT("CONSTANT"))));
 }
