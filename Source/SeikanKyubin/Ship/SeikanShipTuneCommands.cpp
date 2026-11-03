@@ -10,6 +10,13 @@ namespace SeikanShipConsole
 {
 	void NudgeAttachPoint(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
 	{
+		// A nudge lives on the ship until play ends and is never saved, but the write itself would land on a
+		// placed ship's level data; the command is a play-mode tool, like Tune.
+		if (!World || !World->IsGameWorld())
+		{
+			Out.Logf(TEXT("seikan.NudgeAttachPoint: PIE or a game world only; start PIE to move the point"));
+			return;
+		}
 		ESeikanAttachPoint Point = ESeikanAttachPoint::Count;
 		FVector DeltaM = FVector::ZeroVector;
 		const bool bParsed = Args.Num() == 4 && SeikanAttachPoints::FindPointByName(Args[0], Point)
@@ -447,7 +454,9 @@ namespace SeikanShipConsole
 		for (TActorIterator<ASeikanShipPawn> It(World); It; ++It)
 		{
 			ASeikanShipPawn* Ship = *It;
-			if (!Ship->IsTuningOwnedByShip())
+			// IsTuningOwnedByShip compares pointers, which cannot tell the ship's own subobject from a Blueprint
+			// CDO's copy of it; the outer names the object's owner again.
+			if (!Ship->IsTuningOwnedByShip() || !Ship->ShipTuning || Ship->ShipTuning->GetOuter() != Ship)
 			{
 				const UFlightControlTuning* Tuning = Ship->GetTuning();
 				Out.Logf(TEXT("seikan.Tune: %s flies %s, not its own tuning; left unchanged"), *Ship->GetName(),

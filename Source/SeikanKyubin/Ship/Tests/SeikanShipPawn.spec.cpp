@@ -6,6 +6,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/StringOutputDevice.h"
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
 #include "World/SolarSystemActor.h"
@@ -186,32 +187,69 @@ void FSeikanShipPawnSpec::Define()
 	{
 		ASeikanShipPawn* Ship = SpawnShip();
 		const FSeikanAttachPointSpec* Row = SeikanAttachPoints::FindSpec(ESeikanAttachPoint::CargoMuzzle);
-		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("the cargo muzzle row"), Row))
+		USceneComponent* Muzzle = Ship ? Ship->GetAttachPoint(ESeikanAttachPoint::CargoMuzzle) : nullptr;
+		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("the cargo muzzle row"), Row)
+			|| !TestNotNull(TEXT("the cargo muzzle component"), Muzzle))
 		{
 			return;
 		}
 		TestTrue(TEXT("the console command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
 			TEXT("seikan.NudgeAttachPoint cargomuzzle 0.1 0 -0.05"), *GLog, World));
-		TestTrue(*FString::Printf(TEXT("cargo muzzle moved: %s"), *Ship->GetCargoMuzzle()->GetRelativeLocation().ToString()),
-			Ship->GetCargoMuzzle()->GetRelativeLocation().Equals(Row->OffsetM * 100.0 + FVector(10.0, 0.0, -5.0), 1e-3));
+		TestTrue(*FString::Printf(TEXT("cargo muzzle moved: %s"), *Muzzle->GetRelativeLocation().ToString()),
+			Muzzle->GetRelativeLocation().Equals(Row->OffsetM * 100.0 + FVector(10.0, 0.0, -5.0), 1e-3));
 	});
 
 	It("rejects a nudge that is not four finite numbers after a point's name", [this]()
 	{
 		ASeikanShipPawn* Ship = SpawnShip();
-		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		USceneComponent* Muzzle = Ship ? Ship->GetAttachPoint(ESeikanAttachPoint::CargoMuzzle) : nullptr;
+		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("the cargo muzzle component"), Muzzle))
 		{
 			return;
 		}
-		const FVector Before = Ship->GetCargoMuzzle()->GetRelativeLocation();
+		const FVector Before = Muzzle->GetRelativeLocation();
 		for (const TCHAR* Command : { TEXT("seikan.NudgeAttachPoint CargoMuzzle inf 0 0"),
 			TEXT("seikan.NudgeAttachPoint CargoMuzzle 1e999 0 0"), TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1 0"),
 			TEXT("seikan.NudgeAttachPoint Nope 0.1 0 0"), TEXT("seikan.NudgeAttachPoint Count 0.1 0 0") })
 		{
 			IConsoleManager::Get().ProcessUserConsoleInput(Command, *GLog, World);
 			TestTrue(*FString::Printf(TEXT("muzzle unmoved after: %s"), Command),
-				Ship->GetCargoMuzzle()->GetRelativeLocation().Equals(Before, 1e-6));
+				Muzzle->GetRelativeLocation().Equals(Before, 1e-6));
 		}
+	});
+
+	It("refuses a nudge outside a game world", [this]()
+	{
+		// A placed ship in the editor world owns its attach points; a nudge there would rewrite the level with no
+		// transaction. The command is a play-mode tool, like seikan.Tune.
+		UWorld* EditorWorld = UWorld::CreateWorld(EWorldType::Editor, false);
+		if (!TestNotNull(TEXT("editor world"), EditorWorld))
+		{
+			return;
+		}
+		ASeikanShipPawn* Ship = EditorWorld->SpawnActor<ASeikanShipPawn>(ASeikanShipPawn::StaticClass());
+		USceneComponent* Muzzle = Ship ? Ship->GetAttachPoint(ESeikanAttachPoint::CargoMuzzle) : nullptr;
+		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("the cargo muzzle component"), Muzzle))
+		{
+			EditorWorld->DestroyWorld(false);
+			return;
+		}
+		const FVector Before = Muzzle->GetRelativeLocation();
+		FStringOutputDevice Output;
+		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0"), Output, EditorWorld));
+		TestTrue(*FString::Printf(TEXT("says PIE or a game world only: %s"), *Output),
+			Output.Contains(TEXT("PIE or a game world only")));
+		TestTrue(*FString::Printf(TEXT("muzzle unmoved: %s"), *Muzzle->GetRelativeLocation().ToString()),
+			Muzzle->GetRelativeLocation().Equals(Before, 1e-6));
+
+		// Without any world the same refusal comes back and nothing crashes.
+		FStringOutputDevice NullWorldOutput;
+		TestTrue(TEXT("the command ran without a world"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0"), NullWorldOutput, nullptr));
+		TestTrue(*FString::Printf(TEXT("says PIE or a game world only without a world: %s"), *NullWorldOutput),
+			NullWorldOutput.Contains(TEXT("PIE or a game world only")));
+		EditorWorld->DestroyWorld(false);
 	});
 #endif
 
