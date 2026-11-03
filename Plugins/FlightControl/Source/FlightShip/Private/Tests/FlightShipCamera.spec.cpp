@@ -83,12 +83,20 @@ void FFlightShipCameraSpec::Define()
 		{
 			return;
 		}
+		UCameraComponent* Camera = Ship->FindComponentByClass<UCameraComponent>();
+		if (!TestNotNull(TEXT("camera"), Camera))
+		{
+			return;
+		}
 		Ship->SetFOVOverride(TEXT("Aim"), 75.f);
 
 		Ship->ResetTo(FTransform::Identity);
 		float OverrideFOV = 0.f;
 		TestTrue(TEXT("kept across ResetTo"), Ship->GetFOVOverride(OverrideFOV));
 		TestEqual(TEXT("value after ResetTo"), OverrideFOV, 75.f);
+		// The kept override must also reach the view, not only be reported.
+		TickShip(2.f);
+		TestEqual(TEXT("the component FOV after ResetTo"), Camera->FieldOfView, 75.f, 0.5f);
 
 		Ship->TeleportTo(FTransform(FRotator::ZeroRotator, FVector(1000.f, 0.f, 0.f)));
 		TestTrue(TEXT("kept across TeleportTo"), Ship->GetFOVOverride(OverrideFOV));

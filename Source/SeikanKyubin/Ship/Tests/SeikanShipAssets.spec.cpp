@@ -45,7 +45,7 @@ void FSeikanShipAssetsSpec::Define()
 	It("makes BP_SeikanShip a Seikan ship with the transport model, the collision sphere and the attach points", [this]()
 	{
 		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
-		if (!TestNotNull(TEXT("BP_SeikanShip (run the setup script)"), ShipClass))
+		if (!TestNotNull(TEXT("BP_SeikanShip (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), ShipClass))
 		{
 			return;
 		}
@@ -150,7 +150,7 @@ void FSeikanShipAssetsSpec::Define()
 	It("gives BP_SeikanShip, and a ship spawned from it, a named component on its row's parent for every attach point", [this]()
 	{
 		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
-		if (!TestNotNull(TEXT("BP_SeikanShip (run the setup script)"), ShipClass))
+		if (!TestNotNull(TEXT("BP_SeikanShip (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), ShipClass))
 		{
 			return;
 		}
@@ -164,8 +164,11 @@ void FSeikanShipAssetsSpec::Define()
 		TestNotNull(TEXT("ship spawned from BP_SeikanShip"), Spawned);
 
 		// A second instance with a larger collision radius proves the placement check below does not assume scale 1.
+		// ShipTuning can be a Blueprint CDO's subobject (the regression the tuning tests watch for); writing it then
+		// would pollute the CDO for the rest of the session, so write only on an owned subobject.
 		ASeikanShipPawn* Scaled = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
-		if (TestNotNull(TEXT("a scaled BP_SeikanShip"), Scaled))
+		if (TestNotNull(TEXT("a scaled BP_SeikanShip"), Scaled)
+			&& TestTrue(TEXT("the scaled ship owns its tuning"), Scaled->ShipTuning && Scaled->ShipTuning->GetOuter() == Scaled))
 		{
 			Scaled->ShipTuning->CollisionRadiusM = 2.f * GetDefault<USeikanShipTuning>()->CollisionRadiusM;
 			Scaled->ApplyShipTuning();
@@ -213,7 +216,7 @@ void FSeikanShipAssetsSpec::Define()
 	{
 		const UStaticMesh* Collision = LoadObject<UStaticMesh>(nullptr,
 			TEXT("/Game/Ship/SM_SeikanShipCollision.SM_SeikanShipCollision"));
-		if (!TestNotNull(TEXT("SM_SeikanShipCollision (run the setup script)"), Collision))
+		if (!TestNotNull(TEXT("SM_SeikanShipCollision (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), Collision))
 		{
 			return;
 		}
@@ -245,7 +248,7 @@ void FSeikanShipAssetsSpec::Define()
 	It("makes BP_SeikanShip fly on its own built-in tuning", [this]()
 	{
 		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
-		if (!TestNotNull(TEXT("BP_SeikanShip (run the setup script)"), ShipClass))
+		if (!TestNotNull(TEXT("BP_SeikanShip (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), ShipClass))
 		{
 			return;
 		}
@@ -321,7 +324,8 @@ void FSeikanShipAssetsSpec::Define()
 			if (TestNotNull(TEXT("BP_FCSGameMode's default pawn"), PawnClass))
 			{
 				TestTrue(*FString::Printf(TEXT("default pawn %s"), *PawnClass->GetPathName()),
-					PawnClass->GetPathName().EndsWith(TEXT("BP_SeikanShip_C")));
+					PawnClass->GetPathName().EndsWith(TEXT("BP_SeikanShip_C"))
+					&& PawnClass->IsChildOf(ASeikanShipPawn::StaticClass()));
 			}
 		}
 

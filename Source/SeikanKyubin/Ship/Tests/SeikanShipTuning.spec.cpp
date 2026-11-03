@@ -219,7 +219,7 @@ void FSeikanShipTuningSpec::Define()
 
 		const FTransform Actual = Ship->ComputeModelTransform();
 		const FVector Scale = Actual.GetScale3D();
-		TestTrue(*FString::Printf(TEXT("uniform scale 50 / 86.6: %s"), *Scale.ToString()),
+		TestTrue(*FString::Printf(TEXT("uniform scale %s: %s"), *FString::SanitizeFloat(ExpectedScale), *Scale.ToString()),
 			FMath::IsNearlyEqual(Scale.X, ExpectedScale, 1e-4) && FMath::IsNearlyEqual(Scale.Y, ExpectedScale, 1e-4)
 				&& FMath::IsNearlyEqual(Scale.Z, ExpectedScale, 1e-4));
 		TestEqual(TEXT("the yaw is ModelYawDeg"), Actual.Rotator().Yaw, FRotator::NormalizeAxis(DefaultYaw), 1e-4);
@@ -401,26 +401,48 @@ void FSeikanShipTuningSpec::Define()
 
 	It("has no leaf name in more than one place, so a leaf names one value", [this]()
 	{
-		// If this ever fails, seikan.Tune refuses that leaf and lists its full paths instead; this spec then needs a
-		// case for that refusal (see SeikanShipPawn.cpp, FindTuningField).
-		TSet<FString> Leaves;
-		const auto AddLeaves = [this, &Leaves](const UStruct* Struct)
+		// If this ever fails, seikan.Tune refuses that leaf and lists its full paths instead (SeikanShipTuneCommands.cpp,
+		// FindTuningField); this spec then needs a case for that refusal. The leaves are read from the command's own
+		// listing, so the check covers what the command can be called with, not an enumeration of its own. The device
+		// must end each message with a line: FStringOutputDevice adds no terminators unless asked.
+		struct FTerminatedOutputDevice : public FStringOutputDevice
 		{
-			for (TFieldIterator<FProperty> Property(Struct); Property; ++Property)
+			FTerminatedOutputDevice()
 			{
-				if (!Property->IsA<FFloatProperty>() && !Property->IsA<FDoubleProperty>()
-					&& !Property->IsA<FIntProperty>() && !Property->IsA<FBoolProperty>())
-				{
-					continue;
-				}
-				TestFalse(*FString::Printf(TEXT("%s names one value only"), *Property->GetName()),
-					Leaves.Contains(Property->GetName()));
-				Leaves.Add(Property->GetName());
+				bAutoEmitLineTerminator = true;
 			}
 		};
-		AddLeaves(USeikanShipTuning::StaticClass());
-		AddLeaves(FFlightBodyParams::StaticStruct());
-		AddLeaves(FFlightControlParams::StaticStruct());
+		ASeikanShipPawn* Ship = SpawnShip(nullptr, nullptr);
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		FTerminatedOutputDevice Output;
+		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune"), Output, World));
+		TSet<FString> Leaves;
+		TArray<FString> Lines;
+		Output.ParseIntoArrayLines(Lines);
+		for (const FString& Line : Lines)
+		{
+			FString Path;
+			FString Value;
+			if (!Line.Split(TEXT(" = "), &Path, &Value))
+			{
+				continue;
+			}
+			FString Leaf;
+			if (!Path.Split(TEXT("."), nullptr, &Leaf, ESearchCase::CaseSensitive, ESearchDir::FromEnd))
+			{
+				Leaf = Path; // The ship's own numbers print without a prefix.
+			}
+			TestFalse(*FString::Printf(TEXT("%s names one value only"), *Leaf), Leaves.Contains(Leaf));
+			Leaves.Add(Leaf);
+		}
+		// The derived GroundClearance has no line of its own on the ship's own tuning; the parse still has to have
+		// collected the values the first spec pins.
+		TestTrue(*FString::Printf(TEXT("the listing names %d leaves"), Leaves.Num()),
+			Leaves.Contains(TEXT("ModelRadiusM")) && Leaves.Contains(TEXT("ModelYawDeg"))
+				&& Leaves.Contains(TEXT("CollisionRadiusM")) && Leaves.Contains(TEXT("TopSpeed")));
 	});
 
 	It("writes the constructor line seikan.Tune prints", [this]()
@@ -484,14 +506,16 @@ void FSeikanShipTuningSpec::Define()
 		{
 			return;
 		}
+		// A listing writes nowhere only if the command cannot touch a value that was already set; give it one that
+		// would show up if the listing applied its own output.
+		Ship->ShipTuning->Control.TopSpeed = 61.f;
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune"), Output, World));
 		TestTrue(TEXT("names its own tuning"), Output.Contains(TEXT("its own ShipTuning")));
-		// The expected lines are the class defaults in the command's own format; SeikanShipTuning's first spec pins
-		// the values themselves.
+		// The expected lines are in the command's own format; SeikanShipTuning's first spec pins the values.
 		const USeikanShipTuning* TuningDefaults = GetDefault<USeikanShipTuning>();
 		const FString SpeedLine = FormatLine(TEXT("Control.TopSpeed"), FFlightControlParams::StaticStruct(), TEXT("TopSpeed"),
-			&TuningDefaults->Control);
+			&Ship->ShipTuning->Control);
 		const FString RadiusLine = FormatLine(TEXT("ModelRadiusM"), USeikanShipTuning::StaticClass(), TEXT("ModelRadiusM"),
 			TuningDefaults);
 		const FString ArmLine = FormatLine(TEXT("Control.ArmLength"), FFlightControlParams::StaticStruct(), TEXT("ArmLength"),
@@ -500,7 +524,8 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(*FString::Printf(TEXT("lists the model radius (%s)"), *RadiusLine), Output.Contains(RadiusLine));
 		TestTrue(*FString::Printf(TEXT("lists the camera (%s)"), *ArmLine), Output.Contains(ArmLine));
 		TestFalse(TEXT("does not list the derived GroundClearance"), Output.Contains(TEXT("Body.GroundClearance")));
-		TestEqual(TEXT("TopSpeed unchanged"), Ship->ShipTuning->Control.TopSpeed, TuningDefaults->Control.TopSpeed, 1e-4f);
+		TestEqual(TEXT("TopSpeed still 61"), Ship->ShipTuning->Control.TopSpeed, 61.f, 1e-4f);
+		TestTrue(TEXT("the list shows 61"), Output.Contains(TEXT("TopSpeed = 61.f")));
 
 		// A teammate's plain tuning asset is what the ship flies, so Body/Control come from the asset and the size
 		// from the class defaults; the header says both.
@@ -622,8 +647,15 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(TEXT("1 is true"), Ship->ShipTuning->Control.bInvertPitch);
 		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune control.BinvertPitch false"), *GLog, World);
 		TestFalse(TEXT("false, by full path and ignoring case"), Ship->ShipTuning->Control.bInvertPitch);
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch yes"), *GLog, World);
-		TestFalse(TEXT("anything else is refused"), Ship->ShipTuning->Control.bInvertPitch);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch 1"), *GLog, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch 0"), *GLog, World);
+		TestFalse(TEXT("0 is false"), Ship->ShipTuning->Control.bInvertPitch);
+		// The refusal check needs the value to start true, or a parse of "false" would pass the same assertion.
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch 1"), *GLog, World);
+		FStringOutputDevice Output;
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch yes"), Output, World);
+		TestTrue(TEXT("anything else is refused; the true stays"), Ship->ShipTuning->Control.bInvertPitch);
+		TestTrue(TEXT("the refusal names the value"), Output.Contains(TEXT("'yes' is not true, false, 1 or 0")));
 	});
 
 	It("refuses numbers with trailing characters and takes whole scientific notation from seikan.Tune", [this]()

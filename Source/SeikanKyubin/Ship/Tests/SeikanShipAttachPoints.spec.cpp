@@ -14,6 +14,11 @@ void FSeikanShipAttachPointsSpec::Define()
 	{
 		const TConstArrayView<FSeikanAttachPointSpec> Table = SeikanAttachPoints::GetTable();
 		const int32 Count = static_cast<int32>(ESeikanAttachPoint::Count);
+		// GetPointName and the guards below take their bound from Count, so an enumerator added past Count would get
+		// the NAME_None GetPointName returns and stay out of every check here. The enum's registration appends a
+		// synthetic _MAX sentinel (UEnum::SetEnums), so the registered list is Count + 2 long exactly while Count is
+		// the last real enumerator.
+		TestEqual(TEXT("Count is the last enumerator"), StaticEnum<ESeikanAttachPoint>()->NumEnums() - 2, Count);
 		TArray<int32> Made;
 		Made.SetNumZeroed(Count);
 		for (const FSeikanAttachPointSpec& Row : Table)
@@ -26,7 +31,10 @@ void FSeikanShipAttachPointsSpec::Define()
 			if (Row.Mirror != ESeikanAttachPoint::Count)
 			{
 				TestNotEqual(TEXT("a row does not mirror itself"), Row.Mirror, Row.Point);
-				++Made[static_cast<int32>(Row.Mirror)];
+				if (TestTrue(TEXT("a row mirrors a real point"), static_cast<int32>(Row.Mirror) < Count))
+				{
+					++Made[static_cast<int32>(Row.Mirror)];
+				}
 			}
 		}
 		for (int32 Point = 0; Point < Count; ++Point)
