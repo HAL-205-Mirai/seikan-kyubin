@@ -9,7 +9,8 @@ class UInputMappingContext;
 
 /**
  * One mapping context a ship module adds to the ship it rides on. The flight plugin's context sits at 0, so a
- * module's context goes above it; the game's global context is also 1, and equal priorities coexist.
+ * module's context goes above it; the game's global context is also 1, and equal-priority order is unstable, so a
+ * module must not take Esc or P, which IMC_Global owns.
  */
 USTRUCT(BlueprintType)
 struct SEIKANKYUBIN_API FSeikanShipInputContext
@@ -19,7 +20,7 @@ struct SEIKANKYUBIN_API FSeikanShipInputContext
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TObjectPtr<UInputMappingContext> Context;
 
-	/** Above the flight plugin's 0; the game's IMC_Global is also 1. */
+	/** Above the flight plugin's 0; IMC_Global is also 1, so do not bind Esc or P here. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 Priority = 1;
 };

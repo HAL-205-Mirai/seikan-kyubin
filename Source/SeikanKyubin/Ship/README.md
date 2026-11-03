@@ -179,7 +179,7 @@ own actions on the ship's enhanced input component, and needs no change to the s
   Attaching one after the ship is already possessed takes effect at once, and its contexts follow possession
   changes.
 - Put one context per module in `InputContexts` at priority 1 or higher. The flight's context is 0, and the game's
-  `IMC_Global` is 1 (equal priorities coexist). List only contexts your module owns: never list shared contexts
+  `IMC_Global` is 1 (equal-priority order is unstable). List only contexts your module owns: never list shared contexts
   such as `IMC_Global` or `IMC_Flight`, because unregistering a module removes its listed contexts.
 - Bind the actions in C++ in `BindShipInput_Implementation`; a Blueprint child can set the context and action
   assets, but it cannot bind them. A Blueprint override of **Bind Ship Input** cannot bind anything (there is no

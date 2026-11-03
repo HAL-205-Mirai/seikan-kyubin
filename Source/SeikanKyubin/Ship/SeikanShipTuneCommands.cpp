@@ -367,8 +367,8 @@ namespace SeikanShipConsole
 			}
 			return true;
 #else
-			// ClampMin/ClampMax are editor-only metadata; a non-editor build cannot read them. seikan.Tune is a
-			// PIE tool, so the editor build enforces the limits.
+			// ClampMin/ClampMax are editor-only metadata; a packaged Development build runs seikan.Tune but cannot
+			// read them, so only the editor enforces the limits.
 			(void)Property;
 			(void)Path;
 			(void)Value;

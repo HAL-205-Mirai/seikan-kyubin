@@ -21,15 +21,19 @@ public:
 
 	/** The visible model's bounding-sphere radius, m: ShipModel is scaled until its bounds have this radius. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
-	float ModelRadiusM = 2.6f;
+	float ModelRadiusM;
 
 	/** Yaw from the control frame (+X forward) to the model's own frame, deg: -90 turns the transport's +Y nose to +X. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship")
-	float ModelYawDeg = -90.f;
+	float ModelYawDeg;
 
-	/** The collision sphere's radius, m: the body is scaled so its collision mesh's sphere has this radius. */
+	/**
+	 * The collision sphere's radius, m: the body is scaled so its collision mesh's sphere has this radius. Only the
+	 * ship's built-in tuning derives Body.GroundClearance from it (ApplyShipTuning); a `USeikanShipTuning` asset
+	 * authors its own GroundClearance, so edit the two together there (README, "Tuning the ship").
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
-	float CollisionRadiusM = 1.f;
+	float CollisionRadiusM;
 };
 
 /** The numbers in the form seikan.Tune prints them: a constructor line to paste into SeikanShipTuning.cpp. */

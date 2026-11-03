@@ -99,7 +99,10 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Flight|Camera") void SetFOVOverride(FName Reason, float FOVDeg);
 	UFUNCTION(BlueprintCallable, Category = "Flight|Camera") void ClearFOVOverride(FName Reason);
-	/** True while a reason's override is active; OutFOVDeg is its value (deg, horizontal, before the limits' clamp). */
+	/**
+	 * True while any reason's override is active. OutFOVDeg is the value of the reason set last, the one the view eases
+	 * toward (deg, horizontal, before the limits' clamp).
+	 */
 	UFUNCTION(BlueprintPure, Category = "Flight|Camera") bool GetFOVOverride(float& OutFOVDeg) const;
 
 protected:
