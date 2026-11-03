@@ -15,6 +15,7 @@
 #include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Ship/SeikanShipLog.h"
 #include "World/SolarSystemActor.h"
 
 namespace
@@ -171,7 +172,17 @@ float ASeikanShipPawn::ComputeBodyScale() const
 	}
 	if (Radius <= 0.0)
 	{
-		// No simple sphere to measure: the whole mesh's bounds are the collision's size.
+		// No simple sphere to measure: the whole mesh's bounds are the collision's size. The bounds sphere encloses the
+		// whole mesh, not the collision shape, so CollisionRadiusM and the derived GroundClearance do not match the
+		// hull; say so once per ship (ApplyShipTuning reads the scale twice per construction, so unguarded this would
+		// warn on every call).
+		if (!bWarnedNoCollisionSphere)
+		{
+			bWarnedNoCollisionSphere = true;
+			UE_LOG(LogSeikanShip, Warning,
+				TEXT("%s: no collision sphere on the body mesh; the body is scaled by the mesh bounds, so CollisionRadiusM and GroundClearance do not match the hull"),
+				*GetName());
+		}
 		Radius = Mesh->GetBounds().SphereRadius;
 	}
 	if (Radius <= 0.0 || Numbers->CollisionRadiusM <= 0.f)

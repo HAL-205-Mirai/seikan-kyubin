@@ -200,4 +200,7 @@ private:
 
 	/** The system actor the last GetDistanceToSystemCentreM() found; weak, so a streamed-out actor is looked up again. */
 	mutable TWeakObjectPtr<ASolarSystemActor> CachedSolarSystem;
+
+	/** Said once per ship: the body mesh has no simple sphere, so the collision's numbers do not match the hull. */
+	mutable bool bWarnedNoCollisionSphere = false;
 };
