@@ -44,11 +44,13 @@ public:
 	UFUNCTION(BlueprintNativeEvent, Category = "Ship|Input")
 	void BindShipInput(UEnhancedInputComponent* Input);
 
-	/** The ship calls this when it binds input for its modules: counts the call and then calls BindShipInput. */
+	/** The ship calls this when it binds input for its modules; the specs watch it through GetBindCount. */
 	void BindForShip(UEnhancedInputComponent* Input);
 
-	/** How many times the ship has bound this module; for tests, kept in every build. */
+#if WITH_DEV_AUTOMATION_TESTS
+	/** How many times the ship has bound this module; the specs read it to catch a binding missed or doubled. */
 	int32 GetBindCount() const { return BindCount; }
+#endif
 
 protected:
 	virtual void OnRegister() override;
@@ -58,6 +60,8 @@ private:
 	/** Says once per component that it is not on a ship, so registering and unregistering log a single line. */
 	void WarnNotAShip();
 
+#if WITH_DEV_AUTOMATION_TESTS
 	int32 BindCount = 0;
+#endif
 	bool bWarnedNotAShip = false;
 };

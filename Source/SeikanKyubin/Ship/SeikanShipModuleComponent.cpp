@@ -1,6 +1,9 @@
 #include "Ship/SeikanShipModuleComponent.h"
 
+#include "Ship/SeikanShipLog.h"
 #include "Ship/SeikanShipPawn.h"
+
+DEFINE_LOG_CATEGORY(LogSeikanShip);
 
 void USeikanShipModuleComponent::OnRegister()
 {
@@ -32,7 +35,9 @@ void USeikanShipModuleComponent::OnUnregister()
 
 void USeikanShipModuleComponent::BindForShip(UEnhancedInputComponent* Input)
 {
+#if WITH_DEV_AUTOMATION_TESTS
 	++BindCount;
+#endif
 	BindShipInput(Input);
 }
 
@@ -47,7 +52,7 @@ void USeikanShipModuleComponent::WarnNotAShip()
 		return;
 	}
 	bWarnedNotAShip = true;
-	UE_LOG(LogTemp, Warning,
+	UE_LOG(LogSeikanShip, Warning,
 		TEXT("%s: the owner %s is not a SeikanShipPawn; the module's input contexts and bindings are not used. Attach the module to an ASeikanShipPawn."),
 		*GetName(), *GetNameSafe(GetOwner()));
 }
