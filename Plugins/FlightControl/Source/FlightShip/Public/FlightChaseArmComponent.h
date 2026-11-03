@@ -1,0 +1,49 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "FlightBodyParams.h"
+#include "FlightChaseCamera.h"
+#include "FlightControlParams.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "FlightChaseArmComponent.generated.h"
+
+/**
+ * The ship's camera arm. With the chase camera off it is the engine's spring arm. With it on (SetChase), it flies
+ * FFlightChaseCamera instead: the camera's own position lags behind its boom point and the camera always looks at the
+ * ship. It runs in the spring arm's post-physics tick, so it reads the body where physics left it this frame; a frame
+ * with the arm's location lag off (the ship's ResetTo / TeleportTo snap) snaps the chase camera too.
+ */
+UCLASS(ClassGroup = Camera)
+class FLIGHTSHIP_API UFlightChaseArmComponent : public USpringArmComponent
+{
+	GENERATED_BODY()
+
+public:
+	/**
+	 * Set by the ship every tick, before the arm's own tick: whether to fly the chase camera, the tuning it flies (the
+	 * body's for the nose, the control's for the camera) and the free look's yaw (X) and pitch (Y), deg. Turning it off
+	 * resets the chase camera, so turning it back on snaps.
+	 */
+	void SetChase(bool bInChase, const FFlightBodyParams& InBody, const FFlightControlParams& InControl, const FVector2D& InFreeLookDeg);
+
+	/** Whether the arm flies the chase camera. */
+	bool IsChasing() const { return bChase; }
+
+	/** The chase camera's state: its lagged location and tilt. */
+	const FFlightChaseCamera& GetChaseCamera() const { return Chase; }
+
+	/** A world origin shift moves the chase camera's lagged location too. */
+	virtual void ApplyWorldOffset(const FVector& InOffset, bool bWorldShift) override;
+
+protected:
+	virtual void UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag, bool bDoRotationLag, float DeltaTime) override;
+
+private:
+	bool bChase = false;
+	/** The last update flew the chase camera: the next spring-arm update reseeds the spring arm's lag state. */
+	bool bWasChasing = false;
+	FFlightBodyParams Body;
+	FFlightControlParams Control;
+	FVector2D FreeLookDeg = FVector2D::ZeroVector;
+	FFlightChaseCamera Chase;
+};

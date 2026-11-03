@@ -9,6 +9,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
+#include "FlightChaseArmComponent.h"
+#include "FlightChaseCamera.h"
 #include "FlightControlMath.h"
 #include "FlightCoreMath.h"
 #include "FlightLookMath.h"
@@ -50,7 +52,7 @@ AFlightShipPawn::AFlightShipPawn()
 	VisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); // visual only: no mass, no contacts
 	VisualMesh->SetGenerateOverlapEvents(false);
 
-	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
+	SpringArm = CreateDefaultSubobject<UFlightChaseArmComponent>(TEXT("SpringArm"));
 	SpringArm->SetupAttachment(Body);
 	SpringArm->bUsePawnControlRotation = false;
 	SpringArm->bInheritPitch = true;
@@ -479,7 +481,30 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	{
 		OverrideFOV = FOVOverrides.Last().Value;
 	}
-	Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C, OverrideFOV));
+	// The chase camera (bChaseCamera) flies in the arm's own post-physics tick; the arm takes this tick's tuning and
+	// free look here. Its FOV widens with the speed rather than with the lit afterburner.
+	UFlightChaseArmComponent* ChaseArm = Cast<UFlightChaseArmComponent>(SpringArm);
+	const bool bChase = C.bChaseCamera && ChaseArm;
+	if (ChaseArm)
+	{
+		ChaseArm->SetChase(bChase, P, C, FreeLookOffset);
+	}
+	else if (C.bChaseCamera && !bWarnedNoChaseArm)
+	{
+		// A subclass that swapped the arm's class cannot chase: say so once per pawn rather than fly the spring arm silently.
+		bWarnedNoChaseArm = true;
+		UE_LOG(LogFlightControl, Warning, TEXT("%s: bChaseCamera is set, but the SpringArm is a %s, not a UFlightChaseArmComponent; the ship keeps the spring arm."),
+			*GetName(), *GetNameSafe(SpringArm ? SpringArm->GetClass() : nullptr));
+	}
+	if (bChase)
+	{
+		const double SpeedMs = Body->GetPhysicsLinearVelocity().Size() / FlightCoreMath::CmPerMeter;
+		Camera->SetFieldOfView(FFlightChaseCamera::UpdateFOV(Camera->FieldOfView, SpeedMs, DeltaSeconds, C, OverrideFOV));
+	}
+	else
+	{
+		Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C, OverrideFOV));
+	}
 	// The camera's roll is its own relative roll. FRotator roll + is clockwise looking forward, i.e. the camera's
 	// right side down for a right turn — the same sense as CameraRollDeg; it is FlightVisualTilt's quaternion form
 	// that negates there. The spec's world-space check pins the sign, and ResetTo and TeleportTo set the roll level.

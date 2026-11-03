@@ -128,19 +128,40 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Model", meta = (ClampMin = "0"))
 	float VisualTiltSpeed = 8.f;
 
-	/** Spring arm length, m. */
+	/** The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float ArmLength = 14.f;
 
-	/** Camera height above the arm end, m. */
+	/** Camera height above the arm end (the chase camera's boom end), m. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	float CameraHeight = 2.5f;
 
+	/** How fast the camera catches up, 1/s: the spring arm's lagged origin, or the chase camera's own position (1 - e^(-speed x Dt) per step; 0 = no lag). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraLagSpeed = 10.f;
 
+	/** How fast the spring arm's rotation catches up, 1/s; the chase camera has no rotation lag. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraRotationLagSpeed = 12.f;
+
+	/**
+	 * The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength
+	 * behind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns
+	 * the boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still
+	 * banks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with
+	 * the speed's share of the afterburner's top speed. It reads the tuning, not the spring arm's own properties: no
+	 * collision probe, no rotation lag, no TargetOffset. Off: the spring arm, and the FOV widens with the lit afterburner.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
+	bool bChaseCamera = false;
+
+	/** Chase camera: the view's upward tilt at the afterburner's top speed, deg; the ship sits that much below the centre. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "30"))
+	float CameraSpeedTiltDeg = 2.f;
+
+	/** Chase camera: how fast the tilt eases toward its target, 1/s (0 = at once). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float CameraTiltInterpSpeed = 6.f;
 
 	/** Spring arm collision probe. Off, as in FCS_Jet: with it on the view jitters against the hull. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
@@ -150,7 +171,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "10", ClampMax = "170"))
 	float BaseFOV = 90.f;
 
-	/** Extra field of view while the afterburner is lit, deg. */
+	/** Extra field of view, deg: while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float AfterburnerFOVBonus = 14.f;
 

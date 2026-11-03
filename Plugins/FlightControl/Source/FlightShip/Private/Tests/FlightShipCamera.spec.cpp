@@ -2,6 +2,8 @@
 
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
+#include "FlightChaseArmComponent.h"
+#include "FlightControlTuning.h"
 #include "FlightShipTestLogCapture.h"
 #include "FlightShipTestWorld.h"
 
@@ -16,6 +18,45 @@ BEGIN_DEFINE_SPEC(FFlightShipCameraSpec, "FlightControl.Ship.FlightShipCamera",
 	void TickShip(float Dt)
 	{
 		FlightShipTest::TickShip(Ship, Dt);
+	}
+
+	/** Ticks the ship, then its arm (the arm's own tick comes after its owner's in a running world). */
+	void TickShipAndArm(float Dt)
+	{
+		TickShip(Dt);
+		if (USpringArmComponent* Arm = Ship->FindComponentByClass<USpringArmComponent>())
+		{
+			Arm->TickComponent(Dt, LEVELTICK_All, nullptr);
+		}
+	}
+
+	/** Gives the ship a tuning asset (its Tuning is protected) with the plugin's numbers and the chase camera set. */
+	UFlightControlTuning* GiveTuning(bool bChaseCamera)
+	{
+		UFlightControlTuning* Tuning = NewObject<UFlightControlTuning>();
+		Tuning->Control.bChaseCamera = bChaseCamera;
+		FObjectProperty* TuningProperty = FindFProperty<FObjectProperty>(AFlightShipPawn::StaticClass(), TEXT("Tuning"));
+		TuningProperty->SetObjectPropertyValue_InContainer(Ship, Tuning);
+		return Tuning;
+	}
+
+	/** The camera's offset from the ship, cm. */
+	FVector CameraOffset() const
+	{
+		const UCameraComponent* Camera = Ship->FindComponentByClass<UCameraComponent>();
+		return Camera->GetComponentLocation() - Ship->GetActorLocation();
+	}
+
+	/** The camera's view direction. */
+	FVector CameraForward() const
+	{
+		return Ship->FindComponentByClass<UCameraComponent>()->GetForwardVector();
+	}
+
+	/** The angle between two directions, deg. */
+	static double AngleDeg(const FVector& A, const FVector& B)
+	{
+		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(A.GetSafeNormal() | B.GetSafeNormal(), -1.0, 1.0)));
 	}
 
 END_DEFINE_SPEC(FFlightShipCameraSpec)
@@ -37,6 +78,156 @@ void FFlightShipCameraSpec::Define()
 		}
 		World = nullptr;
 		Ship = nullptr;
+	});
+
+	It("keeps the spring arm without bChaseCamera: 14 m back, 2.5 m up, looking along the nose", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		if (!TestNotNull(TEXT("the ship's arm is the chase arm"), Arm))
+		{
+			return;
+		}
+		TickShipAndArm(1.f / 60.f);
+		TestFalse(TEXT("not chasing"), Arm->IsChasing());
+		TestTrue(*FString::Printf(TEXT("offset %s"), *CameraOffset().ToString()), CameraOffset().Equals(FVector(-1400.0, 0.0, 250.0), 1e-2));
+		TestEqual(TEXT("the spring arm looks along the nose"), AngleDeg(CameraForward(), Ship->GetFlightForward()), 0.0, 1e-3);
+	});
+
+	It("flies the chase camera with bChaseCamera: 14 m back, 2.5 m up, looking at the ship", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		if (!TestNotNull(TEXT("chase arm"), Arm))
+		{
+			return;
+		}
+		GiveTuning(true);
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(TEXT("chasing"), Arm->IsChasing());
+		TestTrue(*FString::Printf(TEXT("offset %s"), *CameraOffset().ToString()), CameraOffset().Equals(FVector(-1400.0, 0.0, 250.0), 1e-2));
+		// At rest there is no tilt: the ship is dead centre, the view 10.1 deg down at it.
+		TestEqual(TEXT("looks at the ship"), AngleDeg(CameraForward(), -CameraOffset()), 0.0, 1e-3);
+		TestEqual(TEXT("10.1 deg down"), CameraForward().Rotation().Pitch, -FMath::RadiansToDegrees(FMath::Atan2(250.0, 1400.0)), 1e-3);
+	});
+
+	It("snaps the chase camera to the new pose on ResetTo", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		GiveTuning(true);
+		TickShipAndArm(1.f / 60.f);
+		Ship->ResetTo(FTransform(FRotator(0.0, 90.0, 0.0), FVector(100000.0, 0.0, 0.0)));
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(*FString::Printf(TEXT("14 m behind the turned nose at once: %s"), *CameraOffset().ToString()),
+			CameraOffset().Equals(FVector(0.0, -1400.0, 250.0), 1e-2));
+		TestEqual(TEXT("looks at the ship"), AngleDeg(CameraForward(), -CameraOffset()), 0.0, 1e-3);
+	});
+
+	It("goes back to the spring arm when bChaseCamera is turned off", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		if (!TestNotNull(TEXT("chase arm"), Arm))
+		{
+			return;
+		}
+		UFlightControlTuning* Tuning = GiveTuning(true);
+		TickShipAndArm(1.f / 60.f);
+		Tuning->Control.bChaseCamera = false;
+		TickShipAndArm(1.f / 60.f);
+		TestFalse(TEXT("not chasing"), Arm->IsChasing());
+		TestFalse(TEXT("the chase camera resets, so turning it on again snaps"), Arm->GetChaseCamera().bStarted);
+		TestEqual(TEXT("the spring arm looks along the nose again"), AngleDeg(CameraForward(), Ship->GetFlightForward()), 0.0, 1e-3);
+	});
+
+	It("snaps the spring arm onto the ship when bChaseCamera is turned off after the ship has moved", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		// While chasing, the spring arm's own lag state is never updated: turning the switch off must not ease the camera
+		// in from wherever the spring arm last ran (here the spawn, 1 km behind).
+		UFlightControlTuning* Tuning = GiveTuning(true);
+		TickShipAndArm(1.f / 60.f);
+		Ship->ResetTo(FTransform(FVector(100000.0, 0.0, 0.0)));
+		TickShipAndArm(1.f / 60.f);
+		Tuning->Control.bChaseCamera = false;
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(*FString::Printf(TEXT("the spring arm's 14 m back, 2.5 m up at once: %s"), *CameraOffset().ToString()),
+			CameraOffset().Equals(FVector(-1400.0, 0.0, 250.0), 1.0));
+		TestEqual(TEXT("looking along the nose"), AngleDeg(CameraForward(), Ship->GetFlightForward()), 0.0, 1e-2);
+		// And it lags again from the next frame: a 1 m move is only partly followed.
+		const FVector Before = Ship->GetActorLocation();
+		Ship->SetActorLocation(Before + FVector(100.0, 0.0, 0.0));
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(*FString::Printf(TEXT("lagging again: %s"), *CameraOffset().ToString()), CameraOffset().X < -1400.0 - 1.0);
+	});
+
+	It("turns the chase camera's boom with the free look", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		GiveTuning(true);
+		// Full right stick for 90 / FreeLookStickRate s: the free look's yaw is 90 deg, and the camera swings to the left.
+		FFlightRawInput Raw;
+		Raw.LookStick = FVector2D(1.0, 0.0);
+		const float Dt = 90.f / Ship->GetControlParams().FreeLookStickRate;
+		FlightShipTest::Input(Ship, Raw, Dt);
+		if (USpringArmComponent* Arm = Ship->FindComponentByClass<USpringArmComponent>())
+		{
+			Arm->TickComponent(Dt, LEVELTICK_All, nullptr);
+		}
+		TestTrue(*FString::Printf(TEXT("on the left, still 2.5 m up: %s"), *CameraOffset().ToString()),
+			CameraOffset().Equals(FVector(0.0, -1400.0, 250.0), 0.5));
+		TestEqual(TEXT("looks at the ship"), AngleDeg(CameraForward(), -CameraOffset()), 0.0, 1e-2);
+	});
+
+	It("snaps the chase camera to the new pose on TeleportTo", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		GiveTuning(true);
+		TickShipAndArm(1.f / 60.f);
+		Ship->TeleportTo(FTransform(FRotator(0.0, 180.0, 0.0), FVector(-50000.0, 0.0, 0.0)));
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(*FString::Printf(TEXT("14 m behind the reversed nose at once: %s"), *CameraOffset().ToString()),
+			CameraOffset().Equals(FVector(1400.0, 0.0, 250.0), 1e-2));
+	});
+
+	It("moves the chase camera with a world origin shift", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		if (!TestNotNull(TEXT("chase arm"), Arm))
+		{
+			return;
+		}
+		GiveTuning(true);
+		TickShipAndArm(1.f / 60.f);
+		const FVector Before = Arm->GetChaseCamera().LocationCm;
+		Arm->ApplyWorldOffset(FVector(1000.0, -2000.0, 300.0), false);
+		TestTrue(TEXT("the lagged location moves with the world"),
+			Arm->GetChaseCamera().LocationCm.Equals(Before + FVector(1000.0, -2000.0, 300.0), 1e-6));
 	});
 
 	It("eases the camera FOV toward the last override and back to the flight's own FOV", [this]()

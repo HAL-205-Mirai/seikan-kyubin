@@ -140,8 +140,9 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
   `ControlInterpSpeed`, `MaxAngularAccel`, `AutoLevelGain`, `MaxPitch`, `PitchLimitGain`), the drift (the `Drift…`
   values: turn multiplier, steer rate, align gain, charge rate, min and max speed, min slip, boost charge, seconds,
   acceleration and speed — listed in [Drift](#drift)), the model tilt (`MaxVisualRoll`, `MaxVisualPitch`,
-  `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free look, and the
-  camera roll: `CameraRollMax`, `CameraRollDeadzone`, `CameraRollInterpSpeed`).
+  `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free look, the chase
+  camera: `bChaseCamera`, `CameraSpeedTiltDeg`, `CameraTiltInterpSpeed`, and the camera roll: `CameraRollMax`,
+  `CameraRollDeadzone`, `CameraRollInterpSpeed`).
 
 `TurnRate` (flat turn) and `PitchRate` are fixed rates in degrees per second, independent of speed; only the pitch
 limit slows the nose near `MaxPitch`. The model's extra pitch is held inside the same limit: body pitch plus model
@@ -250,8 +251,9 @@ The camera banks with a flat turn now: its roll eases (`CameraRollInterpSpeed`, 
 share of `TurnRate` times `CameraRollMax` (15 deg at the full 60 deg/s turn, and a drift's 90 deg/s pins it there),
 staying level inside `CameraRollDeadzone` (0.1). + is the right side down, like the model's `VisualRollDeg`.
 `Telemetry.CameraRollDeg` is the readout. The plugin owns the camera component's relative rotation (it sets it every
-tick: the roll, otherwise level); a ship that wants a camera pitch or yaw sets it on the spring arm. `ResetTo` /
-`TeleportTo` level the camera at once.
+tick: the roll, otherwise level); a ship that wants a camera pitch or yaw sets it on the spring arm (with the chase
+camera on, the arm's own rotation is not used: the camera looks at the ship). `ResetTo` / `TeleportTo` level the camera
+at once.
 
 The drift state is on the telemetry too: `bHandbrake` (held, after input blocks), `bDrifting`, `DriftCharge`
 (0-1), `SlipDeg` (the velocity's angle against the nose), `BoostRemaining` / `BoostPower` (the running release
@@ -332,6 +334,27 @@ this usually means a typo in the reason.
 
 ### Camera
 
+The ship's `SpringArm` is a `UFlightChaseArmComponent`. By default it is the engine's spring arm: `ArmLength` back
+and `CameraHeight` up, its origin lagging at `CameraLagSpeed` and its rotation at `CameraRotationLagSpeed`, the view
+along the arm. With `bChaseCamera` it flies the prototype's chase camera instead (`FFlightChaseCamera`):
+
+- The camera's own position follows a boom point `ArmLength` behind and `CameraHeight` above the ship, in the ship's
+  level frame (the nose's yaw and pitch, no roll). The free look turns the boom the way it turns the spring arm.
+- The position lags by 1 - e^(-`CameraLagSpeed` × Dt) per step (0 = no lag), so the camera falls further behind at
+  speed: with the defaults at 60 fps, about 14.2 m at rest, 19.7 m at 60 m/s and 23.3 m at 100 m/s (a little less at a
+  lower frame rate, a little more at a higher one).
+- The camera always looks at the ship with the horizon level, so the ship stays centred in turns and drifts; the
+  camera roll still banks it in turns, as with the spring arm. The view tilts up by `CameraSpeedTiltDeg` (2°) at the
+  afterburner's top speed, easing at `CameraTiltInterpSpeed`.
+- The FOV widens with the speed, not with the lit afterburner: `BaseFOV` plus `AfterburnerFOVBonus` × the speed's
+  share of the afterburner's top speed. An override still wins.
+- It reads the tuning (`ArmLength`, `CameraHeight`, `CameraLagSpeed`), not the spring arm's own properties:
+  `TargetOffset`, `TargetArmLength`, `SocketOffset`, `CameraLagMaxDistance`, the lag substepping, the collision probe
+  and the rotation lag do nothing while it is on. `ResetTo` and `TeleportTo` snap it to the new pose (at speed, that
+  snaps it in to the rest distance), and turning it off snaps the spring arm onto the ship.
+
+The plugin's ships keep the spring arm; the game ship turns the chase camera on.
+
 The flight owns the camera's field of view; gameplay can override it by reason, like it blocks input:
 
 ```cpp
@@ -348,7 +371,8 @@ The value is a horizontal field of view in degrees, the unit of `UCameraComponen
 toward it at `FOVInterpSpeed` and clamps it to 10–170; `GetFOVOverride` returns the value before that clamp, so an
 override of 200 reports 200 while the view shows 170. The sample's 107.51 is 75° vertical at 16:9 in horizontal
 degrees. Several reasons can be set at once: the one set last is the active one (setting a reason again moves it to
-the end), and once every reason is cleared the view follows `BaseFOV` plus the afterburner bonus again. `ResetTo`
+the end), and once every reason is cleared the view follows the flight's own FOV again (`BaseFOV` plus the afterburner
+bonus, by the lit afterburner or, with the chase camera, by the speed). `ResetTo`
 and `TeleportTo` keep the overrides, like they keep input blocks.
 
 Clearing a reason that is not set changes nothing and logs

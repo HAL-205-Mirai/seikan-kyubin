@@ -65,6 +65,9 @@ void FFlightControlParamsSpec::Define()
 		TestEqual(TEXT("CameraHeight"), C.CameraHeight, 2.5f);
 		TestEqual(TEXT("CameraLagSpeed"), C.CameraLagSpeed, 10.f);
 		TestEqual(TEXT("CameraRotationLagSpeed"), C.CameraRotationLagSpeed, 12.f);
+		TestFalse(TEXT("bChaseCamera: the plugin's ships keep the spring arm"), C.bChaseCamera);
+		TestEqual(TEXT("CameraSpeedTiltDeg"), C.CameraSpeedTiltDeg, 2.f);
+		TestEqual(TEXT("CameraTiltInterpSpeed"), C.CameraTiltInterpSpeed, 6.f);
 		TestFalse(TEXT("bCameraCollisionTest"), C.bCameraCollisionTest);
 		TestEqual(TEXT("BaseFOV"), C.BaseFOV, 90.f);
 		TestEqual(TEXT("AfterburnerFOVBonus"), C.AfterburnerFOVBonus, 14.f);
@@ -105,6 +108,7 @@ void FFlightControlParamsSpec::Define()
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, FreeLookPitchLimit), TEXT("ClampMax"), FlightCoreLimits::MaxFreeLookPitch);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSlip), TEXT("ClampMax"), FlightCoreLimits::MaxDriftMinSlip);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollMax), TEXT("ClampMax"), FlightCoreLimits::MaxCameraRoll);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraSpeedTiltDeg), TEXT("ClampMax"), FlightCoreLimits::MaxCameraSpeedTilt);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostMinCharge), TEXT("ClampMax"), 1.f);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollDeadzone), TEXT("ClampMax"), 1.f);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSlip), TEXT("ClampMin"), 0.f);

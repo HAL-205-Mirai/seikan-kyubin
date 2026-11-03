@@ -131,6 +131,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> VisualMesh;
 
+	/** The camera's arm, a UFlightChaseArmComponent: the engine's spring arm, or the chase camera with bChaseCamera. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USpringArmComponent> SpringArm;
 
@@ -204,6 +205,8 @@ private:
 	FFlightRawInput DebugInput;
 	/** The missing-Enhanced-Input warning is said once per pawn, however often it is possessed. */
 	bool bWarnedNoEnhancedInput = false;
+	/** The chase camera's no-chase-arm warning is said once per pawn. */
+	bool bWarnedNoChaseArm = false;
 
 	/** Gameplay input blocks by reason; GetBlockedInput is their union. */
 	TMap<FName, int32> InputBlocks;
