@@ -19,9 +19,11 @@ USeikanShipTuning::USeikanShipTuning()
 	Control.BaseFOV = 121.28f;
 	Control.AfterburnerFOVBonus = 11.27f;
 	Control.MaxVisualRoll = 60.f; // prototype visualRollMax
-	// Decision 9: the enlarged model is read from 5.5 m back and 1.0 m up, not the plugin's sample camera.
-	Control.ArmLength = 5.5f;
-	Control.CameraHeight = 1.f;
+	// The prototype's chase camera at its distances (camera.behind 14, camera.above 2.5): the team's choice of
+	// 2026-11-03, in place of decision 9's spring arm 5.5 m back and 1.0 m up.
+	Control.bChaseCamera = true;
+	Control.ArmLength = 14.f;
+	Control.CameraHeight = 2.5f;
 	// Decision 9: the transport model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;

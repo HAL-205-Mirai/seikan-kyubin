@@ -96,6 +96,11 @@ The drift's numbers are the prototype's (decision 2 of #3): `DriftMinSpeed` 8, `
 speed cap would sit above it, so entering a drift would speed the ship up. They are ordinary `Control.*` values, so
 tuning in PIE reaches them the same way, e.g. `seikan.Tune DriftMaxSpeed 45`.
 
+The camera is the plugin's chase camera at the prototype's distances: `bChaseCamera` on, `ArmLength` 14 m behind and
+`CameraHeight` 2.5 m above (the team's choice of 2026-11-03, replacing decision 9's spring arm at 5.5 m / 1 m). The
+camera lags further behind at speed and always looks at the ship; the plugin README's Camera section has the
+details. Try other distances in PIE with `seikan.Tune ArmLength 20`, or the spring arm with `seikan.Tune bChaseCamera false`.
+
 **Tuning in PIE** (development builds only, while the game runs; typed in the editor with no game running,
 `seikan.Tune` refuses):
 
