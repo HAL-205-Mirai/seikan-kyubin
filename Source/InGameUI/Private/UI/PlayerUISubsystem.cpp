@@ -68,6 +68,10 @@ void UPlayerUISubsystem::CreateRootFor(APlayerController* PlayerController)
 		return;
 	}
 	// TODO(remove): the mock fallback, once every map runs with a game data source.
+	if (DataSourceClass.IsNull())
+	{
+		UE_LOG(LogInGameUI, Warning, TEXT("DataSourceClass is unset in [/Script/InGameUI.PlayerUISubsystem]; the HUD is driven by the PIE mock feed."));
+	}
 	const TSubclassOf<UHudDataSource> SourceClass = DataSourceClass.IsNull() ? UHudMockDataSource::StaticClass() : DataSourceClass.LoadSynchronous();
 	if (SourceClass)
 	{
