@@ -60,9 +60,10 @@ TArray<FVector2f> HudLineJoin::StrokeEdges(const TArray<FVector2f>& Points, bool
 	return Edges;
 }
 
-FHudPainter::FHudPainter(FSlateWindowElementList& InElements, const FGeometry& InGeo)
+FHudPainter::FHudPainter(FSlateWindowElementList& InElements, const FGeometry& InGeo, const FLinearColor& InTint)
 	: Elements(InElements)
 	, Geo(InGeo)
+	, Tint(InTint)
 {
 }
 
@@ -80,7 +81,7 @@ void FHudPainter::Lines(uint32 Layer, TArray<FVector2f> Points, const FLinearCol
 	// MakeLines takes screenspace pixels and the batcher divides by the paint geometry's DrawScale, so the drawn
 	// width is Thickness * DrawScale; handing it the local width keeps a design unit's weight at every resolution.
 	const FPaintGeometry PaintGeometry = Geo.ToPaintGeometry();
-	FSlateDrawElement::MakeLines(Elements, Layer, PaintGeometry, MoveTemp(Points), ESlateDrawEffect::None, Color, true,
+	FSlateDrawElement::MakeLines(Elements, Layer, PaintGeometry, MoveTemp(Points), ESlateDrawEffect::None, ApplyTint(Color), true,
 		Thickness * PaintGeometry.DrawScale);
 }
 
@@ -136,7 +137,7 @@ void FHudPainter::Mesh(uint32 Layer, const TArray<FVector2f>& Points, const TArr
 	const FSlateResourceHandle White = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Brush);
 
 	const FSlateRenderTransform& Transform = Geo.GetAccumulatedRenderTransform();
-	const FColor VertexColor = Color.ToFColor(true);
+	const FColor VertexColor = ApplyTint(Color).ToFColor(true);
 
 	TArray<FSlateVertex> Verts;
 	Verts.Reserve(Points.Num());
@@ -155,6 +156,11 @@ void FHudPainter::Rect(uint32 Layer, const FVector2f& Min, const FVector2f& Max,
 float FHudPainter::LayoutScale() const
 {
 	return FMath::Max(Geo.GetAccumulatedLayoutTransform().GetScale(), KINDA_SMALL_NUMBER);
+}
+
+FLinearColor FHudPainter::ApplyTint(const FLinearColor& Color) const
+{
+	return Color * Tint;
 }
 
 FShapedGlyphSequenceRef FHudPainter::Shape(const FString& Text, const FSlateFontInfo& Font, float TextScale) const
@@ -181,8 +187,9 @@ void FHudPainter::DrawShaped(uint32 Layer, const FShapedGlyphSequenceRef& Shaped
 	}
 	// Shaped glyphs are pre-scaled pixels; the batcher divides by this paint geometry's scale.
 	const FVector2f Size = ShapedSize(Shaped) / TextScale;
-	const FLinearColor Outline = Font.OutlineSettings.OutlineColor.CopyWithNewOpacity(Font.OutlineSettings.OutlineColor.A * Color.A);
-	FSlateDrawElement::MakeShapedText(Elements, Layer + 1, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(TextScale, TopLeft)), Shaped, ESlateDrawEffect::None, Color, Outline);
+	const FLinearColor Fill = ApplyTint(Color);
+	const FLinearColor Outline = Font.OutlineSettings.OutlineColor.CopyWithNewOpacity(Font.OutlineSettings.OutlineColor.A * Fill.A);
+	FSlateDrawElement::MakeShapedText(Elements, Layer + 1, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(TextScale, TopLeft)), Shaped, ESlateDrawEffect::None, Fill, Outline);
 }
 
 void FHudPainter::Text(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& TopLeft, const FLinearColor& Color, float TextScale) const

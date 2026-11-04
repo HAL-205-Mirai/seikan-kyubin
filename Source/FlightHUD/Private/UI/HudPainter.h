@@ -31,7 +31,7 @@ namespace HudLineJoin
 class FHudPainter
 {
 public:
-	FHudPainter(FSlateWindowElementList& InElements, const FGeometry& InGeo);
+	FHudPainter(FSlateWindowElementList& InElements, const FGeometry& InGeo, const FLinearColor& InTint = FLinearColor::White);
 
 	/** Half of a line's drawn width, in local units. */
 	float LineHalfWidth(float Thickness) const;
@@ -71,8 +71,13 @@ private:
 	void DrawShaped(uint32 Layer, const FShapedGlyphSequenceRef& Shaped, const FSlateFontInfo& Font, const FVector2f& TopLeft, const FLinearColor& Color, float TextScale) const;
 
 	float LayoutScale() const;
+
+	/** Every colour leaves through here, so the widget style's tint and opacity reach hand-drawn shapes too. */
+	FLinearColor ApplyTint(const FLinearColor& Color) const;
+
 	void Mesh(uint32 Layer, const TArray<FVector2f>& Points, const TArray<SlateIndex>& Indexes, const FLinearColor& Color) const;
 
 	FSlateWindowElementList& Elements;
 	const FGeometry& Geo;
+	const FLinearColor Tint;
 };
