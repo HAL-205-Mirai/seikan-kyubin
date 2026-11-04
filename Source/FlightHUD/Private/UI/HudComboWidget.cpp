@@ -37,11 +37,14 @@ void UHudComboWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pai
 {
 	const FHudFrameInput& Frame = Hud.GetFrame();
 	const FHudComboState& Combo = Hud.GetCombo();
-	if (!Frame.bComboActive && !Combo.bGhost)
+
+	// The rows outlive the combo row, so only a frame with nothing at all to draw returns here.
+	const bool bDrawRow = Frame.bComboActive && !Combo.bGhost;
+	if (!bDrawRow && !Combo.bGhost && Combo.Events.IsEmpty() && Combo.PendingEvents.IsEmpty())
 	{
 		return;
 	}
-	if (!Combo.bGhost)
+	if (bDrawRow)
 	{
 		// One centred run of pool, separator and mult; the mult grows from its own centre.
 		const FSlateFontInfo Font = ResolveFont(Hud, ComboFont);
