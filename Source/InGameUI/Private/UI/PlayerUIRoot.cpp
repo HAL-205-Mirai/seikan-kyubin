@@ -18,6 +18,7 @@ void UPlayerUIRoot::AddLayer(UUserWidget* Widget, int32 ZOrder)
 {
 	if (!Canvas || !Widget)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("PlayerUIRoot::AddLayer called without a canvas or a widget."));
 		return;
 	}
 
@@ -25,6 +26,7 @@ void UPlayerUIRoot::AddLayer(UUserWidget* Widget, int32 ZOrder)
 	UCanvasPanelSlot* LayerSlot = Canvas->AddChildToCanvas(Widget);
 	if (!LayerSlot)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("PlayerUIRoot::AddLayer could not add %s to the canvas."), *GetNameSafe(Widget));
 		return;
 	}
 	LayerSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));

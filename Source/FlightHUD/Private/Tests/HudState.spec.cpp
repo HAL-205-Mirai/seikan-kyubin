@@ -109,16 +109,18 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	// The guards the fix series added, pinned so they stay.
 	TestEqual(TEXT("a non-finite projection falls back to the ring floor"), FHudAimState::Radius(std::numeric_limits<float>::quiet_NaN()), 12.f, 0.001f);
 	{
-		FHudComboState Combo;
-		Combo.Tuning.TimerBlinkPeriod = 0.f;
-		TestEqual(TEXT("no blink period leaves the timer bar at full alpha"), Combo.TimerAlpha(0.f), 1.f, 0.001f);
+		FHudComboState NoBlink;
+		NoBlink.Tuning.TimerBlinkPeriod = 0.f;
+		TestEqual(TEXT("no blink period leaves the timer bar at full alpha"), NoBlink.TimerAlpha(0.f), 1.f, 0.001f);
 	}
 	{
 		FHudAimState IdentityLess;
 		const FHudAimRing First{ INDEX_NONE, FVector2f(10.f, 10.f), 4.f, 0.f };
-		IdentityLess.Update(0.f, { First });
-		IdentityLess.Update(1.f, { First });
-		TestEqual(TEXT("an identity-less ring keeps aging"), IdentityLess.Rings[0].Age, 1.f, 0.001f);
+		const FHudAimRing Second{ INDEX_NONE, FVector2f(30.f, 10.f), 4.f, 0.5f };
+		IdentityLess.Update(0.f, { First, Second });
+		IdentityLess.Update(1.f, { First, Second });
+		TestEqual(TEXT("the first identity-less ring ages on its own"), IdentityLess.Rings[0].Age, 1.f, 0.001f);
+		TestEqual(TEXT("the second identity-less ring does not inherit the first's age"), IdentityLess.Rings[1].Age, 1.5f, 0.001f);
 	}
 
 	return true;
