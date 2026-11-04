@@ -326,9 +326,12 @@ void FHudAimState::Update(float Dt, TConstArrayView<FHudAimRing> Feed)
 {
 	TArray<FHudAimRing> Next;
 	Next.Reserve(Feed.Num());
-	for (const FHudAimRing& Incoming : Feed)
+	for (int32 FeedIndex = 0; FeedIndex < Feed.Num(); ++FeedIndex)
 	{
-		const FHudAimRing* Existing = Rings.FindByPredicate([&Incoming](const FHudAimRing& Ring) { return Ring.Id == Incoming.Id; });
+		const FHudAimRing& Incoming = Feed[FeedIndex];
+		const FHudAimRing* Existing = Incoming.Id != INDEX_NONE
+			? Rings.FindByPredicate([&Incoming](const FHudAimRing& Ring) { return Ring.Id == Incoming.Id; })
+			: (Rings.IsValidIndex(FeedIndex) && Rings[FeedIndex].Id == INDEX_NONE ? &Rings[FeedIndex] : nullptr);
 		FHudAimRing Ring = Incoming;
 		Ring.Age = Existing ? Existing->Age + Dt : Incoming.Age;
 		Next.Add(MoveTemp(Ring));

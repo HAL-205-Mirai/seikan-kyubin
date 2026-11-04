@@ -127,7 +127,8 @@ struct FHudSettle
 /** A tracked target already projected to screen pixels by the feeding system. */
 struct FHudAimRing
 {
-	int32 Id = 0;
+	/** Unique per frame. INDEX_NONE means "no identity": the ring is matched to the feed slot instead. */
+	int32 Id = INDEX_NONE;
 	FVector2f ScreenPos = FVector2f::ZeroVector;
 	float ProjectedRadiusPx = 0.f;
 
