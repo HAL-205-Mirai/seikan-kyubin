@@ -46,18 +46,20 @@ void UPlayerUISubsystem::CreateRootFor(APlayerController* PlayerController)
 		return;
 	}
 
+	if (!PlayerController->GetLocalPlayer())
+	{
+		UE_LOG(LogInGameUI, Error, TEXT("No local player for %s; no in-game UI is shown."), *PlayerController->GetName());
+		return;
+	}
+
 	Root = CreateWidget<UPlayerUIRoot>(PlayerController, LoadedRootClass);
 	if (!Root)
 	{
 		UE_LOG(LogInGameUI, Error, TEXT("Failed to create UI root %s for %s."), *LoadedRootClass->GetName(), *PlayerController->GetName());
 		return;
 	}
-	if (!Root->AddToPlayerScreen(RootViewportZOrder))
-	{
-		UE_LOG(LogInGameUI, Error, TEXT("Failed to add UI root %s to the player screen for %s."), *LoadedRootClass->GetName(), *PlayerController->GetName());
-		RemoveRoot();
-		return;
-	}
+	// Returns false only without an owning local player, which was checked above; the engine logs the rest.
+	Root->AddToPlayerScreen(RootViewportZOrder);
 	UFlightHUDWidget* const Hud = CreateWidget<UFlightHUDWidget>(PlayerController, LoadedHudClass);
 	if (!Hud)
 	{
