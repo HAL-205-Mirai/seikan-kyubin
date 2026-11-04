@@ -57,17 +57,27 @@ struct FHudComboEvent
 	/** Slot from the top, 0 = newest. Its y chases the slot so a shift glides. */
 	int32 Index = 0;
 	float Y = 452.8f;
-
-	static float Scale(float Age);
-	static float Offset(float Age);
-	static float Opacity(float Age);
 };
 
-/** The score layer: the displayed total, the combo row's punch, the event list, the settle ghost. */
+/** A number shown counting from its previous value to a new one, easing out over Duration. */
+struct FHudCountUp
+{
+	float Duration = 0.5f;
+	float From = 0.f;
+	float To = 0.f;
+	float Age = 0.f;
+
+	float Value() const;
+
+	/** Counts up to a larger target from the value shown now; a smaller one is shown at once. */
+	void Retarget(float Target);
+	void Snap(float Target);
+};
+
+/** The score layer: the counted pool and total, the combo row's punch, the event list, the settle ghost. */
 struct FHudComboState
 {
-	static constexpr int32 MaxEvents = 3;
-	static constexpr float EventLife = 1.5f;
+	/** Layout of the event list, in design units. */
 	static constexpr float EventTop = 452.8f;
 	static constexpr float EventStep = 12.f;
 
@@ -75,46 +85,66 @@ struct FHudComboState
 	static constexpr float RowX = 474.75f;
 	static constexpr float RowY = 426.1f;
 
-	/** Right edge the ghost flies to, and the y it lands on. */
-	static constexpr float ScoreRight = 777.2f;
-	static constexpr float GhostLandY = 127.f;
-
-	static constexpr float GhostFlyStart = 0.4f;
-	static constexpr float GhostLife = 0.7f;
-	static constexpr float SettleHold = 0.7f;
-	static constexpr float PunchTime = 0.15f;
+	/** A game rule, not a look. */
 	static constexpr float MultCap = 5.f;
 
-	float DisplayTotal = 0.f;
+	/** The ghost counts from the pool to the settled score, holds, then flies to the total, which counts up after it lands. */
+	FHudComboTuning Tuning;
+
+	FHudCountUp Pool;
+	FHudCountUp Total;
+	FHudCountUp GhostCount;
 	float TotalHold = 0.f;
 	float Punch = 0.f;
 	float Blink = 0.f;
 	float LastMult = 1.f;
 
 	TArray<FHudComboEvent> Events;
+	TArray<FHudEventLine> PendingEvents;
+	float EventCooldown = 0.f;
 
 	bool bGhost = false;
 	float GhostAge = 0.f;
-	float GhostScore = 0.f;
 	bool bGhostInterrupt = false;
 
 	void Reset();
 
-	/** Newest first; the fourth one pushes the oldest out without a fade. */
+	/** Queues the line; Update shows one queued line every EventInterval. */
 	void Push(const FHudEventLine& Line);
 
-	/** Freezes the total for SettleHold and sends a ghost to the score. */
+	/** Stops the shown rows at the end of their entry, so the designer can hold them still. */
+	void HoldEventsEntered();
+
+	/** Freezes the total until the ghost lands and sends a ghost counting from the pool shown now to InScore. */
 	void Settle(float InScore, bool bInterrupt);
 
-	void Update(float Dt, float TotalScore, float Mult);
+	void Update(float Dt, float TotalScore, float InPool, float Mult);
+
+	float DisplayTotal() const { return Total.Value(); }
+	float DisplayPool() const { return Pool.Value(); }
+	float GhostValue() const { return GhostCount.Value(); }
+
+	/** A row's entry and fade, combined with its slot on the ladder. */
+	float EventScale(const FHudComboEvent& Event) const;
+	float EventOffset(const FHudComboEvent& Event) const;
+	float EventOpacity(const FHudComboEvent& Event) const;
+
+	float PunchScale() const { return 1.f + Tuning.PunchScale * Punch; }
+
+	/** Alpha of the timer bar's fill: dimmed on the off beats once the time left is short. */
+	float TimerAlpha(float TimeLeft) const;
 
 	/** 0 before GhostFlyStart, 1 at GhostLife. */
 	float GhostFly() const;
 	float GhostOpacity() const;
-	float GhostY() const;
 
-	/** Design-space x of the ghost's left edge; HalfWidthDesign is the measured text width. */
-	float GhostX(float HalfWidthDesign) const;
+	/** Horizontal design-unit jitter of an interrupt ghost during its first InterruptShakeTime. */
+	float GhostShake() const;
+
+private:
+	/** Newest first; the fourth one pushes the oldest out without a fade. */
+	void ShowEvent(const FHudEventLine& Line);
+	void ShowNextPendingEvent(float Dt);
 };
 
 /** The target rings and their acquisition animation. */

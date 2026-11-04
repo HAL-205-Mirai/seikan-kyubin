@@ -2,20 +2,91 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Containers/StaticArray.h"
 #include "Fonts/SlateFontInfo.h"
 #include "UI/HudState.h"
-#include "UI/HudStyle.h"
 #include "UI/HudTypes.h"
 #include "FlightHUDWidget.generated.h"
 
-class FHudPainter;
-class UFontFace;
+class UHudAnimationConfig;
+
+class UFont;
+class UHudDataSource;
+class UHudScoreWidget;
+class UTextBlock;
+
+/** What drives the HUD in the UMG designer and in a Widget Preview. Ignored in PIE and in the game. */
+UENUM()
+enum class EHudPreviewSource : uint8
+{
+	/** The 18 s demo loop: flight, combo, settle, interrupt, full cargo, aiming, free cam. */
+	Cycle,
+	/** The values in Preview Frame, held still. */
+	Fixed,
+};
+
+/** What the radius column reads when the data source feeds the HUD. */
+UENUM(BlueprintType)
+enum class EHudHeightMode : uint8
+{
+	/** The ship's world Z plus HeightOffsetM. */
+	Offset,
+	/** The distance to the solar system's centre, in DistanceUnitM. */
+	SystemCentreDistance,
+};
+
+/** Values the HUD shows while Preview Source is Fixed. */
+USTRUCT()
+struct FHudPreviewFrame
+{
+	GENERATED_BODY()
+
+	/** Aiming shows the crosshair, the TRACK frame and two demo rings. */
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	EHudMode Mode = EHudMode::Aiming;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	float HeadingDeg = 26.f;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	float Speed = 50.f;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	float Distance = 180.f;
+
+	UPROPERTY(EditAnywhere, Category = "HUD", meta = (ClampMin = 0, ClampMax = 1, UIMin = 0, UIMax = 1))
+	float Energy01 = 0.6f;
+
+	UPROPERTY(EditAnywhere, Category = "HUD", meta = (ClampMin = 0))
+	int32 CargoCount = 3;
+
+	UPROPERTY(EditAnywhere, Category = "HUD", meta = (ClampMin = 0))
+	int32 CargoMax = 5;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	bool bCargoFull = false;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	float Score = 12000.f;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	bool bComboActive = true;
+
+	UPROPERTY(EditAnywhere, Category = "HUD", meta = (ClampMin = 0))
+	int32 Pool = 300;
+
+	UPROPERTY(EditAnywhere, Category = "HUD", meta = (ClampMin = 1, ClampMax = 5))
+	float Mult = 1.5f;
+
+	UPROPERTY(EditAnywhere, Category = "HUD", meta = (ClampMin = 0, ClampMax = 3))
+	float ComboTimeLeft = 2.f;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	FString Status = TEXT("PREVIEW");
+};
 
 /**
- * The delivery HUD. Every pixel is drawn in NativePaint: no control tree, no text blocks, no borders, so the whole
- * screen costs one draw pass and one font cache. NativeTick owns all mutable state; NativePaint only reads it,
- * which is why the two are separate functions rather than one.
+ * The delivery HUD root. It owns the frame data, the animation state and the font every element shares.
+ * The elements are UHudElementWidgets placed in this widget's tree; they paint and read, this widget ticks.
  */
 UCLASS()
 class FLIGHTHUD_API UFlightHUDWidget : public UUserWidget
@@ -27,47 +98,111 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Flight|HUD")
 	void ResetHud();
 
+	/** Where the frame data comes from; without one the HUD shows its stub values. */
+	UFUNCTION(BlueprintCallable, Category = "Flight|HUD")
+	void SetDataSource(UHudDataSource* InDataSource);
+
+	// Widget Preview shows these as buttons and runs them on its live instance; events enter through the frame input like game events.
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewEventSharpTurn();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewEventDelivery();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewEventNearMiss();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewSettle();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewInterrupt();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewReset();
+
+	/** Turns on or off a 6 s sweep: heading through 360, each column's value across its scale and 10 % past both ends. */
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewSweepReadouts();
+
+	/** 0 to 1 and back while the preview sweep runs; unset otherwise and always in PIE and the game. */
+	TOptional<float> GetPreviewSweep() const;
+
+	const FHudFrameInput& GetFrame() const { return Frame; }
+	const FHudComboState& GetCombo() const { return Combo; }
+	const FHudInstrumentState& GetInstrument() const { return Instrument; }
+	const FHudAimState& GetAim() const { return Aim; }
+	const FHudMetrics& GetMetrics() const { return Metrics; }
+	const UHudScoreWidget* GetScoreWidget() const { return Score; }
+
+	/** FontInfo with the HUD font as its family; the engine font when Font is not set. */
+	FSlateFontInfo WithHudFace(FSlateFontInfo FontInfo) const;
+
+	/** The UMG designer never ticks a widget (Widget.h:1032), so the elements call this from their paint; it runs once a frame. */
+	void TickInDesigner();
+
 protected:
-	virtual void NativeOnInitialized() override;
+	virtual void NativePreConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
-	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
 private:
-	void LoadFont();
-	void BuildFonts();
-	const FSlateFontInfo& Font(EHudFont Id) const { return Fonts[int32(Id)]; }
+	void TickHud(const FGeometry& Geometry, float DeltaTime);
+	void ApplyFontToTextBlocks();
+	void UpdateTextBlocks();
 
-	/** This frame's values: the demo cycle when seikan.HudDemo is on, the stub otherwise. */
-	FHudFrameInput GatherFrameInput() const;
+	/** The designer's Fixed preview holds three event rows still under the combo row. */
+	void ShowStillDesignerEvents();
 
-	void PaintGrid(FHudPainter& Painter, uint32 Layer) const;
-	void PaintInstruments(FHudPainter& Painter, uint32 Layer) const;
-	void PaintScore(FHudPainter& Painter, uint32 Layer) const;
-	void PaintCrosshair(FHudPainter& Painter, uint32 Layer) const;
-	void PaintTrackFrame(FHudPainter& Painter, uint32 Layer) const;
-	void PaintRings(FHudPainter& Painter, uint32 Layer) const;
-	void PaintCargo(FHudPainter& Painter, uint32 Layer) const;
-	void PaintMode(FHudPainter& Painter, uint32 Layer) const;
-	void PaintStatus(FHudPainter& Painter, uint32 Layer) const;
+	/** The UMG designer or a Widget Preview, never PIE or the game. */
+	bool IsPreview() const;
+	bool UsesDemoCycle() const;
 
-	/** Read on initialise; unset or unloadable falls back to the UHudStyle class defaults. */
-	UPROPERTY(EditDefaultsOnly, Category = "HUD")
-	TSoftObjectPtr<UHudStyle> StyleAsset;
+	/** This frame's values: the preview or the demo cycle, else the data source, else the stub. */
+	FHudFrameInput GatherFrameInput(float DeltaTime);
+	FHudFrameInput GatherDemoInput() const;
+	FHudFrameInput GatherFixedPreviewInput() const;
+	void AddDemoRings(FHudFrameInput& In) const;
+
+	void QueuePreviewEvent(const FHudEventLine& Line);
+	void QueuePreviewSettle(bool bInterrupt);
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Theme")
+	TObjectPtr<UFont> Font;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Height")
+	EHudHeightMode HeightMode = EHudHeightMode::Offset;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Height", meta = (EditCondition = "HeightMode == EHudHeightMode::Offset", Units = "m"))
+	float HeightOffsetM = 500.f;
+
+	/** Metres per displayed unit in SystemCentreDistance mode. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Height", meta = (EditCondition = "HeightMode == EHudHeightMode::SystemCentreDistance", ClampMin = "0.001"))
+	float DistanceUnitM = 1.f;
+
+	/** Read every frame, so edits to the asset show at once; empty uses the built-in timing. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Animation")
+	TObjectPtr<UHudAnimationConfig> AnimationConfig;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Preview")
+	EHudPreviewSource PreviewSource = EHudPreviewSource::Fixed;
+
+	/** Read from the class defaults every frame, so a Widget Preview follows edits made in the designer without a compile. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Preview", meta = (EditCondition = "PreviewSource == EHudPreviewSource::Fixed"))
+	FHudPreviewFrame PreviewFrame;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHudScoreWidget> Score;
+
+	/** Size and colour are set on the text block; its family is replaced with the HUD font. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ModeText;
+
+	/** Size and colour are set on the text block; its family is replaced with the HUD font. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> StatusText;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UHudStyle> Style;
-
-	/** The style only holds the face softly; without this the GC would free it under the composite font. */
-	UPROPERTY(Transient)
-	TObjectPtr<UFontFace> FontFace;
-
-	/** Kept alive by this widget: FSlateFontInfo only refers to it, and Slate reads it while drawing. */
-	TSharedPtr<const FCompositeFont> CompositeFont;
-
-	TStaticArray<FSlateFontInfo, int32(EHudFont::Count)> Fonts;
-
-	/** The S the fonts were built for; a resize rebuilds them. */
-	float FontScale = 0.f;
+	TObjectPtr<UHudDataSource> DataSource;
 
 	FHudMetrics Metrics;
 	FHudFrameInput Frame;
@@ -78,4 +213,15 @@ private:
 
 	float DemoTime = 0.f;
 	float LastDemoTime = 0.f;
+	uint64 LastDesignerTickFrame = 0;
+
+	/** Preview button state: a small combo of its own, added on top of Preview Frame. */
+	TArray<FHudEventLine> PendingPreviewEvents;
+	TOptional<FHudSettle> PendingPreviewSettle;
+	float PreviewPool = 0.f;
+	float PreviewMult = 1.f;
+	float PreviewComboTimeLeft = 0.f;
+	float PreviewBankedScore = 0.f;
+	bool bPreviewSweep = false;
+	float PreviewSweepTime = 0.f;
 };

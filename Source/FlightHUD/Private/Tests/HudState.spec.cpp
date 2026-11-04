@@ -30,25 +30,60 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("compass -45"), FHudFormat::Compass(-45.f), FString(TEXT("NW")));
 	TestEqual(TEXT("compass 405"), FHudFormat::Compass(405.f), FString(TEXT("NE")));
 
-	// The settle ghost: still, then flying, then gone.
+	// Three count-ups in turn: the pool, the ghost from the pool to the settled score, the total once the ghost lands.
 	FHudComboState Combo;
-	Combo.Settle(400.f, false);
-	Combo.Update(0.4f, 850.f, 1.f);
-	TestTrue(TEXT("ghost is still on the row at 0.4"), Combo.bGhost);
-	TestEqual(TEXT("ghost is opaque at 0.4"), Combo.GhostOpacity(), 1.f, 0.001f);
-	TestEqual(TEXT("ghost has not moved at 0.4"), Combo.GhostY(), FHudComboState::RowY, 0.001f);
+	Combo.Update(0.f, 0.f, 700.f, 1.5f);
+	TestEqual(TEXT("the pool counts from zero"), Combo.DisplayPool(), 0.f, 0.001f);
+	Combo.Update(Combo.Tuning.PoolCountTime * 0.5f, 0.f, 700.f, 1.5f);
+	TestTrue(TEXT("the pool is counting"), Combo.DisplayPool() > 0.f && Combo.DisplayPool() < 700.f);
+	Combo.Update(Combo.Tuning.PoolCountTime * 0.5f, 0.f, 700.f, 1.5f);
+	TestEqual(TEXT("the pool reaches its value"), Combo.DisplayPool(), 700.f, 0.01f);
 
-	Combo.Update(0.15f, 850.f, 1.f);
-	TestTrue(TEXT("ghost is flying at 0.55"), Combo.GhostFly() > 0.f && Combo.GhostFly() < 1.f);
-	TestTrue(TEXT("ghost has faded at 0.55"), Combo.GhostOpacity() < 1.f);
-	TestTrue(TEXT("ghost has risen at 0.55"), Combo.GhostY() < FHudComboState::RowY);
+	Combo.Settle(1050.f, false);
+	TestEqual(TEXT("the ghost starts at the pool"), Combo.GhostValue(), 700.f, 0.01f);
+	Combo.Update(Combo.Tuning.GhostCountTime, 1050.f, 0.f, 1.f);
+	TestEqual(TEXT("the ghost reaches the settled score"), Combo.GhostValue(), 1050.f, 0.01f);
+	TestEqual(TEXT("the pool drops at once when the combo ends"), Combo.DisplayPool(), 0.f, 0.001f);
+	TestEqual(TEXT("the ghost holds on the row after counting"), Combo.GhostFly(), 0.f, 0.001f);
+	TestEqual(TEXT("the total waits for the ghost"), Combo.DisplayTotal(), 0.f, 0.001f);
 
-	Combo.Update(0.15f, 850.f, 1.f);
-	TestFalse(TEXT("ghost is gone at 0.7"), Combo.bGhost);
+	Combo.Update(0.35f, 1050.f, 0.f, 1.f);
+	TestTrue(TEXT("ghost is flying at 0.75"), Combo.GhostFly() > 0.f && Combo.GhostFly() < 1.f);
+	TestTrue(TEXT("ghost has faded at 0.75"), Combo.GhostOpacity() < 1.f);
+	TestEqual(TEXT("the total waits while the ghost flies"), Combo.DisplayTotal(), 0.f, 0.001f);
 
-	const float Before = Combo.DisplayTotal;
-	Combo.Update(0.1f, 1250.f, 1.f);
-	TestTrue(TEXT("the total chases the score once the ghost has landed"), Combo.DisplayTotal > Before);
+	Combo.Update(0.15f, 1050.f, 0.f, 1.f);
+	TestFalse(TEXT("ghost is gone at 0.9"), Combo.bGhost);
+	Combo.Update(Combo.Tuning.TotalCountTime * 0.5f, 1050.f, 0.f, 1.f);
+	TestTrue(TEXT("the total is counting after the landing"), Combo.DisplayTotal() > 0.f && Combo.DisplayTotal() < 1050.f);
+	Combo.Update(Combo.Tuning.TotalCountTime * 0.5f, 1050.f, 0.f, 1.f);
+	TestEqual(TEXT("the total reaches the score"), Combo.DisplayTotal(), 1050.f, 0.01f);
+
+	// A burst of five events in one frame is shown one row per interval, three rows at most, newest on top.
+	FHudComboState Burst;
+	for (int32 Number = 1; Number <= 5; ++Number)
+	{
+		Burst.Push({ FString::Printf(TEXT("E%d"), Number), 100.f, EHudEventKind::NearMiss, 1 });
+	}
+	Burst.Update(0.f, 0.f, 0.f, 1.f);
+	TestEqual(TEXT("a burst shows one row at first"), Burst.Events.Num(), 1);
+	for (int32 Interval = 0; Interval < 4; ++Interval)
+	{
+		Burst.Update(Burst.Tuning.EventInterval, 0.f, 0.f, 1.f);
+	}
+	TestEqual(TEXT("the burst never shows more than three rows"), Burst.Events.Num(), 3);
+	TestTrue(TEXT("the last of the burst is on top"), Burst.Events[0].Text.StartsWith(TEXT("E5")));
+	TestTrue(TEXT("older rows are smaller"), Burst.EventScale(Burst.Events[2]) < Burst.EventScale(Burst.Events[1]));
+
+	// The timing comes from the tuning, so a config asset can change it.
+	FHudComboState Slow;
+	Slow.Tuning.GhostLife = 2.f;
+	Slow.Settle(100.f, false);
+	Slow.Update(1.f, 100.f, 0.f, 1.f);
+	TestTrue(TEXT("a longer ghost life keeps the ghost"), Slow.bGhost);
+	TestEqual(TEXT("a longer ghost life keeps the total waiting"), Slow.DisplayTotal(), 0.f, 0.001f);
+	Slow.Update(1.f, 100.f, 0.f, 1.f);
+	TestFalse(TEXT("the ghost lands at the tuned life"), Slow.bGhost);
 
 	// The energy bar takes one time constant to cover 63.2% of a full jump.
 	FHudInstrumentState Energy;

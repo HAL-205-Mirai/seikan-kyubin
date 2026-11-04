@@ -1,17 +1,74 @@
 #include "UI/HudPainter.h"
 
 #include "Styling/SlateBrush.h"
-#include "Fonts/FontMeasure.h"
+#include "Fonts/FontCache.h"
 #include "Fonts/SlateFontInfo.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
 #include "Rendering/SlateResourceHandle.h"
 #include "Styling/CoreStyle.h"
 
+namespace
+{
+	FVector2f Perpendicular(const FVector2f& V)
+	{
+		return FVector2f(-V.Y, V.X);
+	}
+}
+
+float HudLineJoin::LocalHalfWidth(float ThicknessPx, float Scale)
+{
+	return 0.5f * ThicknessPx / FMath::Max(Scale, KINDA_SMALL_NUMBER);
+}
+
+TArray<FVector2f> HudLineJoin::WithoutRepeats(TArray<FVector2f> Points)
+{
+	TArray<FVector2f> Kept;
+	Kept.Reserve(Points.Num());
+	for (const FVector2f& Point : Points)
+	{
+		if (Kept.IsEmpty() || !Kept.Last().Equals(Point, 0.01f))
+		{
+			Kept.Add(Point);
+		}
+	}
+	return Kept;
+}
+
+TArray<FVector2f> HudLineJoin::StrokeEdges(const TArray<FVector2f>& Points, bool bClosed, float HalfWidth)
+{
+	const int32 Count = Points.Num();
+	TArray<FVector2f> Edges;
+	Edges.Reserve(Count * 2);
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const bool bHasPrev = bClosed || Index > 0;
+		const bool bHasNext = bClosed || Index + 1 < Count;
+		const FVector2f& Point = Points[Index];
+		const FVector2f InDir = bHasPrev ? (Point - Points[(Index + Count - 1) % Count]).GetSafeNormal() : FVector2f::ZeroVector;
+		const FVector2f OutDir = bHasNext ? (Points[(Index + 1) % Count] - Point).GetSafeNormal() : FVector2f::ZeroVector;
+
+		// The mitre runs along the bisector of the two edge normals, long enough to keep each edge HalfWidth away.
+		const FVector2f InNormal = Perpendicular(bHasPrev ? InDir : OutDir);
+		const FVector2f OutNormal = Perpendicular(bHasNext ? OutDir : InDir);
+		const FVector2f Sum = InNormal + OutNormal;
+		const FVector2f Bisector = Sum.SizeSquared() > SMALL_NUMBER ? Sum.GetSafeNormal() : InNormal;
+		const float Length = FMath::Min(HalfWidth / FMath::Max(FVector2f::DotProduct(Bisector, InNormal), KINDA_SMALL_NUMBER), MitreLimit * HalfWidth);
+		Edges.Add(Point + Bisector * Length);
+		Edges.Add(Point - Bisector * Length);
+	}
+	return Edges;
+}
+
 FHudPainter::FHudPainter(FSlateWindowElementList& InElements, const FGeometry& InGeo)
 	: Elements(InElements)
 	, Geo(InGeo)
 {
+}
+
+float FHudPainter::LineHalfWidth(float ThicknessPx) const
+{
+	return HudLineJoin::LocalHalfWidth(ThicknessPx, LayoutScale());
 }
 
 void FHudPainter::Lines(uint32 Layer, TArray<FVector2f> Points, const FLinearColor& Color, float Thickness) const
@@ -23,12 +80,48 @@ void FHudPainter::Lines(uint32 Layer, TArray<FVector2f> Points, const FLinearCol
 	FSlateDrawElement::MakeLines(Elements, Layer, Geo.ToPaintGeometry(), MoveTemp(Points), ESlateDrawEffect::None, Color, true, Thickness);
 }
 
+void FHudPainter::Stroke(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float ThicknessPx, bool bClosed) const
+{
+	TArray<FVector2f> Kept = HudLineJoin::WithoutRepeats(Points);
+	if (bClosed && Kept.Num() > 2 && Kept.Last().Equals(Kept[0], 0.01f))
+	{
+		Kept.Pop();
+	}
+	const int32 Count = Kept.Num();
+	if (Count < 2)
+	{
+		return;
+	}
+	// Each edge point pair (2i, 2i+1) joins the next pair with one quad; a closed stroke also joins the last pair to the first.
+	const int32 Quads = bClosed ? Count : Count - 1;
+	TArray<SlateIndex> Indexes;
+	Indexes.Reserve(Quads * 6);
+	for (int32 Quad = 0; Quad < Quads; ++Quad)
+	{
+		const SlateIndex A = SlateIndex(2 * Quad);
+		const SlateIndex B = SlateIndex(2 * ((Quad + 1) % Count));
+		Indexes.Append({ A, SlateIndex(A + 1), B, B, SlateIndex(A + 1), SlateIndex(B + 1) });
+	}
+	Mesh(Layer, HudLineJoin::StrokeEdges(Kept, bClosed, LineHalfWidth(ThicknessPx)), Indexes, Color);
+}
+
 void FHudPainter::Fill(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color) const
 {
 	if (Points.Num() < 3)
 	{
 		return;
 	}
+	TArray<SlateIndex> Indexes;
+	Indexes.Reserve((Points.Num() - 2) * 3);
+	for (SlateIndex Index = 1; Index + 1 < SlateIndex(Points.Num()); ++Index)
+	{
+		Indexes.Append({ 0, Index, SlateIndex(Index + 1) });
+	}
+	Mesh(Layer, Points, Indexes, Color);
+}
+
+void FHudPainter::Mesh(uint32 Layer, const TArray<FVector2f>& Points, const TArray<SlateIndex>& Indexes, const FLinearColor& Color) const
+{
 	// Filled shapes go through the vertex path: Slate has no polygon element, and a box brush would only give a rect.
 	const FSlateBrush* const Brush = FCoreStyle::Get().GetBrush("GenericWhiteBox");
 	if (!Brush)
@@ -47,16 +140,6 @@ void FHudPainter::Fill(uint32 Layer, const TArray<FVector2f>& Points, const FLin
 	{
 		Verts.Add(FSlateVertex::Make(Transform, Point, FVector2f(0.5f, 0.5f), VertexColor));
 	}
-
-	TArray<SlateIndex> Indexes;
-	Indexes.Reserve((Points.Num() - 2) * 3);
-	for (SlateIndex Index = 1; Index + 1 < SlateIndex(Points.Num()); ++Index)
-	{
-		Indexes.Add(0);
-		Indexes.Add(Index);
-		Indexes.Add(Index + 1);
-	}
-
 	FSlateDrawElement::MakeCustomVerts(Elements, Layer, White, Verts, Indexes, nullptr, 0, 0);
 }
 
@@ -65,9 +148,21 @@ void FHudPainter::Rect(uint32 Layer, const FVector2f& Min, const FVector2f& Max,
 	Fill(Layer, { Min, FVector2f(Max.X, Min.Y), Max, FVector2f(Min.X, Max.Y) }, Color);
 }
 
+float FHudPainter::LayoutScale() const
+{
+	return Geo.GetAccumulatedLayoutTransform().GetScale();
+}
+
+FShapedGlyphSequenceRef FHudPainter::Shape(const FString& Text, const FSlateFontInfo& Font, float TextScale) const
+{
+	return FSlateApplication::Get().GetRenderer()->GetFontCache()->ShapeBidirectionalText(
+		Text, Font, LayoutScale() * TextScale, TextBiDi::ETextDirection::LeftToRight, ETextShapingMethod::Auto);
+}
+
 FVector2f FHudPainter::Measure(const FString& Text, const FSlateFontInfo& Font) const
 {
-	return FVector2f(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font));
+	const FShapedGlyphSequenceRef Shaped = Shape(Text, Font, 1.f);
+	return FVector2f(float(Shaped->GetMeasuredWidth()), float(Shaped->GetMaxTextHeight())) / LayoutScale();
 }
 
 void FHudPainter::Text(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& TopLeft, const FLinearColor& Color, float TextScale) const
@@ -76,6 +171,39 @@ void FHudPainter::Text(uint32 Layer, const FString& Text, const FSlateFontInfo& 
 	{
 		return;
 	}
+	const FShapedGlyphSequenceRef Shaped = Shape(Text, Font, TextScale);
+	if (Shaped->GetGlyphsToRender().IsEmpty())
+	{
+		return;
+	}
+	// Shaped glyphs are pre-scaled pixels; the batcher divides by this paint geometry's scale.
+	const FVector2f Size = FVector2f(float(Shaped->GetMeasuredWidth()), float(Shaped->GetMaxTextHeight())) / (LayoutScale() * TextScale);
+	const FLinearColor Outline = Font.OutlineSettings.OutlineColor.CopyWithNewOpacity(Font.OutlineSettings.OutlineColor.A * Color.A);
+	FSlateDrawElement::MakeShapedText(Elements, Layer + 1, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(TextScale, TopLeft)), Shaped, ESlateDrawEffect::None, Color, Outline);
+}
+
+void FHudPainter::TextCenter(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& Center, const FLinearColor& Color, float TextScale) const
+{
+	this->Text(Layer, Text, Font, Center - Measure(Text, Font) * TextScale * 0.5f, Color, TextScale);
+}
+
+void FHudPainter::TextRightTop(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& RightTop, const FLinearColor& Color) const
+{
+	this->Text(Layer, Text, Font, RightTop - FVector2f(Measure(Text, Font).X, 0.f), Color);
+}
+
+void FHudPainter::TextRightCenter(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& RightCenter, const FLinearColor& Color) const
+{
 	const FVector2f Size = Measure(Text, Font);
-	FSlateDrawElement::MakeText(Elements, Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(TextScale, TopLeft)), Text, Font, ESlateDrawEffect::None, Color);
+	this->Text(Layer, Text, Font, RightCenter - FVector2f(Size.X, Size.Y * 0.5f), Color);
+}
+
+void FHudPainter::TextLeftCenter(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& LeftCenter, const FLinearColor& Color) const
+{
+	this->Text(Layer, Text, Font, LeftCenter - FVector2f(0.f, Measure(Text, Font).Y * 0.5f), Color);
+}
+
+void FHudPainter::ClosedLoop(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float ThicknessPx) const
+{
+	Stroke(Layer, Points, Color, ThicknessPx, true);
 }

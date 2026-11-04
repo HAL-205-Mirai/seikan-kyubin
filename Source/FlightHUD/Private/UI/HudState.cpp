@@ -121,36 +121,83 @@ void FHudInstrumentState::Update(float Ratio01, float Dt)
 	}
 }
 
-float FHudComboEvent::Scale(float Age)
+namespace
 {
-	return FMath::Lerp(1.5f, 1.f, FHudEase::CubicOut(Age / 0.2f));
+	float LadderStep(const TArray<float>& Ladder, int32 Index)
+	{
+		return Ladder.IsEmpty() ? 1.f : Ladder[FMath::Clamp(Index, 0, Ladder.Num() - 1)];
+	}
 }
 
-float FHudComboEvent::Offset(float Age)
+float FHudCountUp::Value() const
 {
-	return FMath::Lerp(12.f, 0.f, FHudEase::CubicOut(Age / 0.2f));
+	return FMath::Lerp(From, To, FHudEase::CubicOut(Duration > 0.f ? Age / Duration : 1.f));
 }
 
-float FHudComboEvent::Opacity(float Age)
+void FHudCountUp::Retarget(float Target)
 {
-	return 1.f - FMath::Clamp((Age - 1.2f) / 0.3f, 0.f, 1.f);
+	if (Target < To)
+	{
+		Snap(Target);
+	}
+	else if (Target > To)
+	{
+		From = Value();
+		To = Target;
+		Age = 0.f;
+	}
+}
+
+void FHudCountUp::Snap(float Target)
+{
+	From = Target;
+	To = Target;
+	Age = 0.f;
 }
 
 void FHudComboState::Reset()
 {
-	DisplayTotal = 0.f;
+	Pool.Snap(0.f);
+	Total.Snap(0.f);
+	GhostCount.Snap(0.f);
 	TotalHold = 0.f;
 	Punch = 0.f;
 	Blink = 0.f;
 	LastMult = 1.f;
 	Events.Reset();
+	PendingEvents.Reset();
+	EventCooldown = 0.f;
 	bGhost = false;
 	GhostAge = 0.f;
-	GhostScore = 0.f;
 	bGhostInterrupt = false;
 }
 
 void FHudComboState::Push(const FHudEventLine& Line)
+{
+	PendingEvents.Add(Line);
+}
+
+void FHudComboState::HoldEventsEntered()
+{
+	for (FHudComboEvent& Event : Events)
+	{
+		Event.Age = Tuning.EventEntryTime;
+		Event.Y = EventTop + Event.Index * EventStep;
+	}
+}
+
+void FHudComboState::ShowNextPendingEvent(float Dt)
+{
+	EventCooldown = FMath::Max(0.f, EventCooldown - Dt);
+	if (EventCooldown <= 0.f && !PendingEvents.IsEmpty())
+	{
+		ShowEvent(PendingEvents[0]);
+		PendingEvents.RemoveAt(0);
+		EventCooldown = Tuning.EventInterval;
+	}
+}
+
+void FHudComboState::ShowEvent(const FHudEventLine& Line)
 {
 	for (FHudComboEvent& Existing : Events)
 	{
@@ -160,7 +207,7 @@ void FHudComboState::Push(const FHudEventLine& Line)
 	Event.Text = FHudFormat::EventLine(Line);
 	Event.Index = 0;
 	Event.Y = EventTop;
-	while (Events.Num() > MaxEvents)
+	while (Events.Num() > FMath::Max(1, Tuning.MaxEvents))
 	{
 		Events.RemoveAt(Events.Num() - 1);
 	}
@@ -170,14 +217,23 @@ void FHudComboState::Settle(float InScore, bool bInterrupt)
 {
 	bGhost = true;
 	GhostAge = 0.f;
-	GhostScore = InScore;
+	GhostCount.Duration = Tuning.GhostCountTime;
+	GhostCount.Snap(Pool.Value());
+	GhostCount.Retarget(InScore);
 	bGhostInterrupt = bInterrupt;
-	TotalHold = SettleHold;
+	TotalHold = Tuning.GhostLife;
 }
 
-void FHudComboState::Update(float Dt, float TotalScore, float Mult)
+void FHudComboState::Update(float Dt, float TotalScore, float InPool, float Mult)
 {
-	// The hold eats the frame's time first, so a settle keeps the total still while the ghost flies.
+	Pool.Duration = Tuning.PoolCountTime;
+	Total.Duration = Tuning.TotalCountTime;
+	GhostCount.Duration = Tuning.GhostCountTime;
+
+	Pool.Retarget(InPool);
+	Pool.Age += Dt;
+
+	// The hold eats the frame's time first, so the total starts counting only once the ghost has landed.
 	float Remaining = Dt;
 	if (TotalHold > 0.f)
 	{
@@ -185,30 +241,27 @@ void FHudComboState::Update(float Dt, float TotalScore, float Mult)
 		TotalHold -= Used;
 		Remaining -= Used;
 	}
-	if (Remaining > 0.f && TotalScore > DisplayTotal)
+	if (TotalScore < Total.To || TotalHold <= 0.f)
 	{
-		DisplayTotal += (TotalScore - DisplayTotal) * (1.f - FMath::Exp(-Remaining / 0.1f));
-		if (TotalScore - DisplayTotal < 1.f)
-		{
-			DisplayTotal = TotalScore;
-		}
+		Total.Retarget(TotalScore);
 	}
-	DisplayTotal = FMath::Min(DisplayTotal, TotalScore);
+	Total.Age += Remaining;
 
 	if (Mult > LastMult + KINDA_SMALL_NUMBER)
 	{
 		Punch = 1.f;
 	}
 	LastMult = Mult;
-	Punch = FMath::Max(0.f, Punch - Dt / PunchTime);
+	Punch = Tuning.PunchTime > 0.f ? FMath::Max(0.f, Punch - Dt / Tuning.PunchTime) : 0.f;
 
 	Blink += Dt;
 
+	ShowNextPendingEvent(Dt);
 	for (int32 Index = Events.Num() - 1; Index >= 0; --Index)
 	{
 		FHudComboEvent& Event = Events[Index];
 		Event.Age += Dt;
-		if (Event.Age >= EventLife)
+		if (Event.Age >= Tuning.EventLife)
 		{
 			Events.RemoveAt(Index);
 		}
@@ -216,18 +269,43 @@ void FHudComboState::Update(float Dt, float TotalScore, float Mult)
 	for (FHudComboEvent& Event : Events)
 	{
 		const float Target = EventTop + Event.Index * EventStep;
-		Event.Y += (Target - Event.Y) * (1.f - FMath::Exp(-Dt / 0.0667f));
+		Event.Y += (Target - Event.Y) * (1.f - FMath::Exp(-Dt / Tuning.EventSlideTime));
 	}
 
 	if (bGhost)
 	{
 		GhostAge += Dt;
-		if (GhostAge >= GhostLife)
+		GhostCount.Age += Dt;
+		if (GhostAge >= Tuning.GhostLife)
 		{
 			bGhost = false;
 			GhostAge = 0.f;
 		}
 	}
+}
+
+float FHudComboState::EventScale(const FHudComboEvent& Event) const
+{
+	const float Entry = FMath::Lerp(Tuning.EventEntryScale, 1.f, FHudEase::CubicOut(Event.Age / Tuning.EventEntryTime));
+	return Entry * LadderStep(Tuning.LadderScale, Event.Index);
+}
+
+float FHudComboState::EventOffset(const FHudComboEvent& Event) const
+{
+	return FMath::Lerp(Tuning.EventEntryOffset, 0.f, FHudEase::CubicOut(Event.Age / Tuning.EventEntryTime));
+}
+
+float FHudComboState::EventOpacity(const FHudComboEvent& Event) const
+{
+	const float FadeStart = Tuning.EventLife - Tuning.EventFadeTime;
+	const float Fade = 1.f - FMath::Clamp((Event.Age - FadeStart) / Tuning.EventFadeTime, 0.f, 1.f);
+	return Fade * LadderStep(Tuning.LadderOpacity, Event.Index);
+}
+
+float FHudComboState::TimerAlpha(float TimeLeft) const
+{
+	const bool bBlinkOn = FMath::Fmod(Blink, Tuning.TimerBlinkPeriod) < Tuning.TimerBlinkPeriod * 0.5f;
+	return TimeLeft < Tuning.TimerBlinkBelow && !bBlinkOn ? Tuning.TimerBlinkOffAlpha : 1.f;
 }
 
 float FHudComboState::GhostFly() const
@@ -236,7 +314,8 @@ float FHudComboState::GhostFly() const
 	{
 		return 0.f;
 	}
-	return FMath::Clamp((GhostAge - GhostFlyStart) / (GhostLife - GhostFlyStart), 0.f, 1.f);
+	const float FlyTime = Tuning.GhostLife - Tuning.GhostFlyStart;
+	return FlyTime > 0.f ? FMath::Clamp((GhostAge - Tuning.GhostFlyStart) / FlyTime, 0.f, 1.f) : float(GhostAge >= Tuning.GhostFlyStart);
 }
 
 float FHudComboState::GhostOpacity() const
@@ -244,19 +323,14 @@ float FHudComboState::GhostOpacity() const
 	return 1.f - GhostFly();
 }
 
-float FHudComboState::GhostY() const
+float FHudComboState::GhostShake() const
 {
-	return FMath::Lerp(RowY, GhostLandY, GhostFly());
-}
-
-float FHudComboState::GhostX(float HalfWidthDesign) const
-{
-	float X = FMath::Lerp(RowX, ScoreRight - HalfWidthDesign, GhostFly());
-	if (bGhostInterrupt && GhostAge < 0.2f)
+	if (!bGhostInterrupt || GhostAge >= Tuning.InterruptShakeTime)
 	{
-		X += FMath::Sin(GhostAge * 2.f * PI * 25.f) * 3.f * (1.f - GhostAge / 0.2f);
+		return 0.f;
 	}
-	return X;
+	const float Decay = 1.f - GhostAge / Tuning.InterruptShakeTime;
+	return FMath::Sin(GhostAge * 2.f * PI * Tuning.InterruptShakeHz) * Tuning.InterruptShakeAmplitude * Decay;
 }
 
 void FHudAimState::Update(float Dt, TConstArrayView<FHudAimRing> Feed)

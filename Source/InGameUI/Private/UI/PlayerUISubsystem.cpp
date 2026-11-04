@@ -2,6 +2,7 @@
 
 #include "GameFramework/PlayerController.h"
 #include "UI/FlightHUDWidget.h"
+#include "UI/HudMockDataSource.h"
 #include "UI/PlayerUIRoot.h"
 
 namespace
@@ -47,7 +48,18 @@ void UPlayerUISubsystem::CreateRootFor(APlayerController* PlayerController)
 
 	Root = CreateWidget<UPlayerUIRoot>(PlayerController, LoadedRootClass);
 	Root->AddToPlayerScreen(RootViewportZOrder);
-	Root->AddLayer(CreateWidget<UFlightHUDWidget>(PlayerController, LoadedHudClass), HudLayerZOrder);
+	UFlightHUDWidget* const Hud = CreateWidget<UFlightHUDWidget>(PlayerController, LoadedHudClass);
+	// TODO(remove): the mock fallback, once every map runs with a game data source.
+	const TSubclassOf<UHudDataSource> SourceClass = DataSourceClass.IsNull() ? UHudMockDataSource::StaticClass() : DataSourceClass.LoadSynchronous();
+	if (SourceClass)
+	{
+		Hud->SetDataSource(NewObject<UHudDataSource>(Hud, SourceClass));
+	}
+	else
+	{
+		UE_LOG(LogInGameUI, Error, TEXT("DataSourceClass '%s' does not load; the HUD shows stub values."), *DataSourceClass.ToString());
+	}
+	Root->AddLayer(Hud, HudLayerZOrder);
 	UE_LOG(LogInGameUI, Log, TEXT("UI root %s with HUD %s created for %s."), *LoadedRootClass->GetName(), *LoadedHudClass->GetName(), *PlayerController->GetName());
 }
 

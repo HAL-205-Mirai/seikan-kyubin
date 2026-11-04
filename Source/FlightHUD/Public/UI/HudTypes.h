@@ -2,8 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "Layout/Geometry.h"
+#include "HudTypes.generated.h"
 
 /** What the camera and the ship are doing; decides which HUD layers draw. */
+UENUM(BlueprintType)
 enum class EHudMode : uint8
 {
 	Flight,
@@ -17,6 +19,94 @@ enum class EHudEventKind : uint8
 	Delivery,
 	NearMiss,
 	Interrupt,
+};
+
+/** Timing and motion of the combo row, the event list and the settle ghost. Times are seconds. */
+USTRUCT(BlueprintType)
+struct FHudComboTuning
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Combo Row", meta = (ClampMin = 0))
+	float PoolCountTime = 0.3f;
+
+	/** How long the mult punch takes to settle after the mult rises. */
+	UPROPERTY(EditAnywhere, Category = "Combo Row", meta = (ClampMin = 0))
+	float PunchTime = 0.15f;
+
+	/** Extra mult scale at the start of a punch: 0.25 draws it 25 % larger. */
+	UPROPERTY(EditAnywhere, Category = "Combo Row", meta = (ClampMin = 0))
+	float PunchScale = 0.25f;
+
+	/** The timer bar blinks once its time left is below this. */
+	UPROPERTY(EditAnywhere, Category = "Combo Row", meta = (ClampMin = 0))
+	float TimerBlinkBelow = 1.f;
+
+	/** One on beat plus one off beat. */
+	UPROPERTY(EditAnywhere, Category = "Combo Row", meta = (ClampMin = 0.01))
+	float TimerBlinkPeriod = 0.25f;
+
+	UPROPERTY(EditAnywhere, Category = "Combo Row", meta = (ClampMin = 0, ClampMax = 1))
+	float TimerBlinkOffAlpha = 0.2f;
+
+	/** Gap between two queued events appearing. */
+	UPROPERTY(EditAnywhere, Category = "Event List", meta = (ClampMin = 0))
+	float EventInterval = 0.25f;
+
+	UPROPERTY(EditAnywhere, Category = "Event List", meta = (ClampMin = 0.01))
+	float EventEntryTime = 0.2f;
+
+	/** A new row starts this much larger and shrinks to 1 over the entry. */
+	UPROPERTY(EditAnywhere, Category = "Event List", meta = (ClampMin = 0))
+	float EventEntryScale = 1.5f;
+
+	/** A new row starts this far below its slot, in design units. */
+	UPROPERTY(EditAnywhere, Category = "Event List")
+	float EventEntryOffset = 12.f;
+
+	/** A row is removed this long after it appears; it fades out over the last EventFadeTime. */
+	UPROPERTY(EditAnywhere, Category = "Event List", meta = (ClampMin = 0))
+	float EventLife = 1.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Event List", meta = (ClampMin = 0.01))
+	float EventFadeTime = 0.3f;
+
+	/** Time constant of a row gliding to its new slot. */
+	UPROPERTY(EditAnywhere, Category = "Event List", meta = (ClampMin = 0.001))
+	float EventSlideTime = 0.0667f;
+
+	UPROPERTY(EditAnywhere, Category = "Event List", meta = (ClampMin = 1))
+	int32 MaxEvents = 3;
+
+	/** Per slot from the newest; slots past the end use the last entry. */
+	UPROPERTY(EditAnywhere, Category = "Event List")
+	TArray<float> LadderScale = { 1.f, 0.85f, 0.7f };
+
+	UPROPERTY(EditAnywhere, Category = "Event List")
+	TArray<float> LadderOpacity = { 1.f, 0.7f, 0.45f };
+
+	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
+	float GhostCountTime = 0.4f;
+
+	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
+	float GhostFlyStart = 0.6f;
+
+	/** The ghost lands now; the total starts counting only then. */
+	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
+	float GhostLife = 0.9f;
+
+	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
+	float TotalCountTime = 0.6f;
+
+	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
+	float InterruptShakeTime = 0.2f;
+
+	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
+	float InterruptShakeHz = 25.f;
+
+	/** In design units. */
+	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
+	float InterruptShakeAmplitude = 3.f;
 };
 
 /** One score event as handed to the HUD. The HUD only formats it; it never scores. */
@@ -56,6 +146,11 @@ struct FHudFrameInput
 	float HeadingDeg = 0.f;
 	float Speed = 0.f;
 	float Distance = 18.f;
+
+	/** The ship's world Z in metres: not AltitudeM, which is above the ground. The HUD turns it into Distance. */
+	float ShipWorldZM = 0.f;
+	float DistanceToSystemCentreM = 0.f;
+
 	float Energy01 = 1.f;
 	int32 CargoCount = 5;
 	int32 CargoMax = 5;

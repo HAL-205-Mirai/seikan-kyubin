@@ -13,12 +13,16 @@
 #include "InputAction.h"
 #include "InputKeyEventArgs.h"
 #include "InputMappingContext.h"
+#include "Ship/SeikanShipPawn.h"
 
 namespace
 {
 	/** Viewport z-orders: the key overlay stays under the pause menu. */
 	constexpr int32 KeyOverlayZOrder = 10;
 	constexpr int32 PauseMenuZOrder = 100;
+
+	/** The HUD's combo timer bar is drawn for a 3 s window. */
+	constexpr double HudComboWindowSeconds = 3.0;
 }
 
 AFCSPlayerController::AFCSPlayerController()
@@ -90,6 +94,48 @@ void AFCSPlayerController::SetupInputComponent()
 	{
 		EnhancedInput->BindAction(PauseAction, ETriggerEvent::Started, this, &AFCSPlayerController::TogglePauseMenu);
 	}
+	if (EnhancedInput && AimAction)
+	{
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Started, this, &AFCSPlayerController::StartAim);
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Completed, this, &AFCSPlayerController::StopAim);
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Canceled, this, &AFCSPlayerController::StopAim);
+	}
+}
+
+void AFCSPlayerController::PushHudScoreEvent(const FString& Label, int32 Score)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now >= HudComboEndTime)
+	{
+		HudComboPool = 0;
+	}
+	HudComboPool += Score;
+	HudComboEndTime = Now + HudComboWindowSeconds;
+	PendingHudEvents.Add({ Label, float(Score) });
+}
+
+void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
+{
+	Out.Mode = bAimHeld ? EHudMode::Aiming : EHudMode::Flight;
+	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
+	{
+		const FFlightTelemetry Telemetry = Ship->GetTelemetry();
+		Out.HeadingDeg = Telemetry.HeadingDeg;
+		Out.Speed = Telemetry.SpeedMs;
+		Out.ShipWorldZM = float(Ship->GetActorLocation().Z / 100.0);
+	}
+	if (const ASeikanShipPawn* SeikanShip = Cast<ASeikanShipPawn>(GetPawn()))
+	{
+		Out.DistanceToSystemCentreM = SeikanShip->GetDistanceToSystemCentreM();
+	}
+
+	const double ComboTimeLeft = HudComboEndTime - GetWorld()->GetTimeSeconds();
+	Out.bComboActive = ComboTimeLeft > 0.0;
+	Out.Pool = Out.bComboActive ? HudComboPool : 0;
+	Out.Mult = 1.f;
+	Out.ComboTimeLeft = float(FMath::Max(0.0, ComboTimeLeft));
+	Out.NewEvents = MoveTemp(PendingHudEvents);
+	PendingHudEvents.Reset();
 }
 
 void AFCSPlayerController::TogglePauseMenu()

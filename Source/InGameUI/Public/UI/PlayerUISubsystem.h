@@ -5,6 +5,7 @@
 #include "PlayerUISubsystem.generated.h"
 
 class UFlightHUDWidget;
+class UHudDataSource;
 class UPlayerUIRoot;
 
 /** Owns the local player's UI root and the layers in it; the root follows the player's current controller. */
@@ -26,6 +27,10 @@ private:
 
 	UPROPERTY(Config)
 	TSoftClassPtr<UFlightHUDWidget> HudClass;
+
+	/** What feeds the HUD; unset uses the PIE mock. */
+	UPROPERTY(Config)
+	TSoftClassPtr<UHudDataSource> DataSourceClass;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPlayerUIRoot> Root;

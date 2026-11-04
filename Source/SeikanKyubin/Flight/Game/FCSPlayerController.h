@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "UI/HudTypes.h"
 #include "FCSPlayerController.generated.h"
 
 class UFlightInputSettings;
@@ -23,6 +24,14 @@ class SEIKANKYUBIN_API AFCSPlayerController : public APlayerController
 
 public:
     AFCSPlayerController();
+
+	/** Shows Label +Score on the HUD and starts or extends a x1 combo; no score is kept. */
+	UFUNCTION(BlueprintCallable, Category = "HUD")
+	void PushHudScoreEvent(const FString& Label, int32 Score);
+
+	/** This frame's HUD values: ship telemetry, aim and the pending events. UFlightHudDataSource calls it. */
+	void GatherHudFrame(FHudFrameInput& Out);
+
     UFUNCTION(BlueprintCallable, Category="Flight|Debug") void TogglePrototypeDebug();
     UFUNCTION(BlueprintPure, Category="Flight|Debug") bool IsPrototypeDebugOpen() const;
     UFUNCTION(BlueprintPure, Category="Flight|Debug") UFlightPrototypeDebugWidget* GetPrototypeDebug() const { return PrototypeDebug; }
@@ -70,6 +79,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> PauseAction;
 
+	/** IA_Aim: right mouse, LT. Held = HUD aiming. It does not consume input, so right mouse still free looks. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> AimAction;
+
 	/** IMC_Global, added above the ship's mapping contexts. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> GlobalContext;
@@ -82,6 +95,13 @@ protected:
 
 private:
 	void TogglePauseMenu();
+	void StartAim() { bAimHeld = true; }
+	void StopAim() { bAimHeld = false; }
+
+	bool bAimHeld = false;
+	TArray<FHudEventLine> PendingHudEvents;
+	int32 HudComboPool = 0;
+	double HudComboEndTime = 0.0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPauseMenuWidget> PauseMenu;
