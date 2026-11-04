@@ -117,7 +117,17 @@ void AFCSPlayerController::SetupInputComponent()
 
 void AFCSPlayerController::PushHudScoreEvent(const FString& Label, int32 Score)
 {
-	const double Now = GetWorld()->GetTimeSeconds();
+	if (Score <= 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("PushHudScoreEvent('%s'): %d is not a score; ignored."), *Label, Score);
+		return;
+	}
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
 	if (Now >= HudComboEndTime)
 	{
 		HudComboPool = 0;
