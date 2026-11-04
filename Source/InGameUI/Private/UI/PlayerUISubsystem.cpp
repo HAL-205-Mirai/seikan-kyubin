@@ -1,0 +1,61 @@
+#include "UI/PlayerUISubsystem.h"
+
+#include "GameFramework/PlayerController.h"
+#include "UI/FlightHUDWidget.h"
+#include "UI/PlayerUIRoot.h"
+
+namespace
+{
+	DEFINE_LOG_CATEGORY_STATIC(LogInGameUI, Log, All);
+
+	/** Under the key overlay (10) and the pause menu (100), which the player controller adds to the viewport. */
+	constexpr int32 RootViewportZOrder = 5;
+	constexpr int32 HudLayerZOrder = 0;
+}
+
+void UPlayerUISubsystem::Deinitialize()
+{
+	RemoveRoot();
+	Super::Deinitialize();
+}
+
+void UPlayerUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerController)
+{
+	Super::PlayerControllerChanged(NewPlayerController);
+
+	if (Root && Root->GetOwningPlayer() == NewPlayerController)
+	{
+		return;
+	}
+	RemoveRoot();
+	if (NewPlayerController)
+	{
+		CreateRootFor(NewPlayerController);
+	}
+}
+
+void UPlayerUISubsystem::CreateRootFor(APlayerController* PlayerController)
+{
+	const TSubclassOf<UPlayerUIRoot> LoadedRootClass = RootClass.LoadSynchronous();
+	const TSubclassOf<UFlightHUDWidget> LoadedHudClass = HudClass.LoadSynchronous();
+	if (!LoadedRootClass || !LoadedHudClass)
+	{
+		UE_LOG(LogInGameUI, Error, TEXT("RootClass '%s' or HudClass '%s' in [/Script/InGameUI.PlayerUISubsystem] does not load; no in-game UI is shown."),
+			*RootClass.ToString(), *HudClass.ToString());
+		return;
+	}
+
+	Root = CreateWidget<UPlayerUIRoot>(PlayerController, LoadedRootClass);
+	Root->AddToPlayerScreen(RootViewportZOrder);
+	Root->AddLayer(CreateWidget<UFlightHUDWidget>(PlayerController, LoadedHudClass), HudLayerZOrder);
+	UE_LOG(LogInGameUI, Log, TEXT("UI root %s with HUD %s created for %s."), *LoadedRootClass->GetName(), *LoadedHudClass->GetName(), *PlayerController->GetName());
+}
+
+void UPlayerUISubsystem::RemoveRoot()
+{
+	if (Root)
+	{
+		Root->RemoveFromParent();
+		Root = nullptr;
+	}
+}
