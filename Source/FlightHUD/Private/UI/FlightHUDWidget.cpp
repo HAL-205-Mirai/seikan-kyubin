@@ -86,8 +86,11 @@ void UFlightHUDWidget::NativePreConstruct()
 
 	ApplyFontToTextBlocks();
 
-	// Ticking needs nothing else; a collapsed widget would stop ticking, so it stays on and click-through.
-	SetVisibility(ESlateVisibility::HitTestInvisible);
+	// A collapsed widget stops ticking, so only lift a visibility that can still be hit; Collapsed stays as set.
+	if (GetVisibility() != ESlateVisibility::Collapsed)
+	{
+		SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
 }
 
 void UFlightHUDWidget::ApplyFontToTextBlocks()
@@ -206,15 +209,18 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 
 	LastDemoTime = DemoTime;
-	const float AdvancedDemoTime = FMath::Fmod(DemoTime + InDeltaTime, DemoCycle);
-	if (AdvancedDemoTime < DemoTime && UsesDemoCycle())
+	if (UsesDemoCycle())
 	{
-		// A new cycle starts from nothing: without this the total drops from its peak and old rows cross the seam.
-		ResetHud();
-	}
-	else
-	{
-		DemoTime = AdvancedDemoTime;
+		const float AdvancedDemoTime = FMath::Fmod(DemoTime + InDeltaTime, DemoCycle);
+		if (AdvancedDemoTime < DemoTime)
+		{
+			// A new cycle starts from nothing: without this the total drops from its peak and old rows cross the seam.
+			ResetHud();
+		}
+		else
+		{
+			DemoTime = AdvancedDemoTime;
+		}
 	}
 
 	Frame = GatherFrameInput(InDeltaTime);
@@ -276,6 +282,8 @@ void UFlightHUDWidget::ResetHud()
 
 	PendingPreviewEvents.Reset();
 	PendingPreviewSettle.Reset();
+	bPreviewSweep = false;
+	PreviewSweepTime = 0.f;
 	PreviewPool = 0.f;
 	PreviewMult = 1.f;
 	PreviewComboTimeLeft = 0.f;
@@ -297,7 +305,7 @@ FHudFrameInput UFlightHUDWidget::GatherFrameInput(float DeltaTime)
 	else if (DataSource)
 	{
 		DataSource->Gather(In, DeltaTime);
-		In.Distance = HeightMode == EHudHeightMode::Offset ? In.ShipWorldZM + HeightOffsetM : In.DistanceToSystemCentreM / DistanceUnitM;
+		In.Distance = HeightMode == EHudHeightMode::Offset ? In.ShipWorldZM + HeightOffsetM : In.DistanceToSystemCentreM / FMath::Max(DistanceUnitM, KINDA_SMALL_NUMBER);
 	}
 	else
 	{
@@ -312,7 +320,6 @@ FHudFrameInput UFlightHUDWidget::GatherFrameInput(float DeltaTime)
 	}
 
 	In.NewEvents.Append(MoveTemp(PendingPreviewEvents));
-	PendingPreviewEvents.Reset();
 	if (PendingPreviewSettle)
 	{
 		In.bSettle = true;
@@ -338,7 +345,8 @@ FHudFrameInput UFlightHUDWidget::GatherFixedPreviewInput() const
 	In.Score = P.Score + PreviewBankedScore;
 	In.Status = P.Status;
 
-	const bool bButtonCombo = PreviewPool > 0.f;
+	// The preview combo lapses with its own window, as the game's does.
+	const bool bButtonCombo = PreviewPool > 0.f && PreviewComboTimeLeft > 0.f;
 	In.bComboActive = P.bComboActive || bButtonCombo;
 	In.Pool = bButtonCombo ? int32(PreviewPool) : P.Pool;
 	In.Mult = bButtonCombo ? PreviewMult : P.Mult;
