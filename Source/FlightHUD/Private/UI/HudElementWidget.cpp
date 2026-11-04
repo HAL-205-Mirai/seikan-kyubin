@@ -1,5 +1,6 @@
 #include "UI/HudElementWidget.h"
 
+#include "Engine/World.h"
 #include "UI/FlightHUDWidget.h"
 #include "UI/HudColors.h"
 #include "UI/HudPainter.h"
@@ -8,6 +9,12 @@
 void UHudElementWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	// Nothing this HUD paints can change while the world is paused; the root freezes its state.
+	if (const UWorld* World = GetWorld(); World && World->IsPaused())
+	{
+		return;
+	}
 
 	// SObjectWidget does not repaint a widget that only paints, so the next frame has to be asked for.
 	Invalidate(EInvalidateWidgetReason::Paint);
