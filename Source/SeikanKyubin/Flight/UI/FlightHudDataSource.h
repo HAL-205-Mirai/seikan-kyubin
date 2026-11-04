@@ -12,4 +12,8 @@ class SEIKANKYUBIN_API UFlightHudDataSource : public UHudDataSource
 
 public:
 	virtual void Gather(FHudFrameInput& Out, float DeltaTime) override;
+
+private:
+	/** One warning per source; otherwise every frame it cannot reach its controller would log. */
+	bool bWarnedNoController = false;
 };

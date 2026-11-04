@@ -268,7 +268,11 @@ void UFlightHUDWidget::UpdateTextBlocks()
 		}
 	};
 	SetIfChanged(ModeText, Frame.Mode == EHudMode::FreeCam ? TEXT("FREE CAM / SHIP PARKED") : TEXT("NAV / CARGO DELIVERY"));
-	SetIfChanged(StatusText, Frame.Status);
+	// A source with no status line must not wipe the text the designer authored.
+	if (!Frame.Status.IsEmpty())
+	{
+		SetIfChanged(StatusText, Frame.Status);
+	}
 }
 
 void UFlightHUDWidget::ResetHud()

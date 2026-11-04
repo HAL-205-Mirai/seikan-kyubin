@@ -3,12 +3,21 @@
 #include "Blueprint/UserWidget.h"
 #include "Flight/Game/FCSPlayerController.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogFlightHudData, Log, All);
+
 void UFlightHudDataSource::Gather(FHudFrameInput& Out, float DeltaTime)
 {
 	// The UI subsystem creates the source inside the HUD widget it feeds.
 	const UUserWidget* Hud = Cast<UUserWidget>(GetOuter());
-	if (AFCSPlayerController* Controller = Hud ? Cast<AFCSPlayerController>(Hud->GetOwningPlayer()) : nullptr)
+	AFCSPlayerController* Controller = Hud ? Cast<AFCSPlayerController>(Hud->GetOwningPlayer()) : nullptr;
+	if (!Controller)
 	{
-		Controller->GatherHudFrame(Out);
+		if (!bWarnedNoController)
+		{
+			bWarnedNoController = true;
+			UE_LOG(LogFlightHudData, Warning, TEXT("%s cannot reach an AFCSPlayerController (outer %s); the HUD keeps its default values."), *GetName(), *GetNameSafe(GetOuter()));
+		}
+		return;
 	}
+	Controller->GatherHudFrame(Out);
 }
