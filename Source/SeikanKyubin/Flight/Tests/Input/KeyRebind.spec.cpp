@@ -121,14 +121,14 @@ void FKeyRebindSpec::Define()
 	It("swaps with the mapping of the same mode and device that had the key", [this]()
 	{
 		ExpectPlan(TEXT("E"), KeyRebind::PlanRebind(TEXT("Jet_Afterburner_KBM"), EKeys::E, Defaults), ERebindOutcome::Swapped,
-			{ { TEXT("Jet_Afterburner_KBM"), EKeys::E }, { TEXT("Jet_YawRight_KBM"), EKeys::SpaceBar } }, TEXT("Jet_YawRight_KBM"));
+			{ { TEXT("Jet_Afterburner_KBM"), EKeys::E }, { TEXT("Jet_YawRight_KBM"), EKeys::LeftAlt } }, TEXT("Jet_YawRight_KBM"));
 		ExpectPlan(TEXT("Y"), KeyRebind::PlanRebind(TEXT("Jet_Afterburner_Pad"), EKeys::Gamepad_FaceButton_Top, Defaults), ERebindOutcome::Swapped,
 			{ { TEXT("Jet_Afterburner_Pad"), EKeys::Gamepad_FaceButton_Top }, { TEXT("Jet_AutoLevel_Pad"), EKeys::Gamepad_FaceButton_Bottom } }, TEXT("Jet_AutoLevel_Pad"));
 	});
 
 	It("does not swap across modes", [this]()
 	{
-		// E and Q are Jet keys only: the Outer Wilds mappings take them without touching Jet.
+		// E is a Jet key only, so the Outer Wilds mappings take it without touching Jet; Q is bound to nothing.
 		ExpectPlan(TEXT("E"), KeyRebind::PlanRebind(TEXT("OW_Up_KBM"), EKeys::E, Defaults), ERebindOutcome::Assigned, { { TEXT("OW_Up_KBM"), EKeys::E } });
 		ExpectPlan(TEXT("Q"), KeyRebind::PlanRebind(TEXT("OW_AutoLevel_KBM"), EKeys::Q, Defaults), ERebindOutcome::Assigned, { { TEXT("OW_AutoLevel_KBM"), EKeys::Q } });
 	});
@@ -141,7 +141,7 @@ void FKeyRebindSpec::Define()
 
 	It("leaves a mapping that already has the key alone", [this]()
 	{
-		ExpectPlan(TEXT("Space"), KeyRebind::PlanRebind(TEXT("Jet_Afterburner_KBM"), EKeys::SpaceBar, Defaults), ERebindOutcome::Unchanged, {});
+		ExpectPlan(TEXT("Left Alt"), KeyRebind::PlanRebind(TEXT("Jet_Afterburner_KBM"), EKeys::LeftAlt, Defaults), ERebindOutcome::Unchanged, {});
 	});
 
 	It("rejects keys the cell cannot take", [this]()

@@ -153,7 +153,7 @@ void FShipInputActionsSpec::Define()
 		Expect2D(EKeys::S, FVector2D(0.0, -1.0));
 		Expect2D(EKeys::D, FVector2D(1.0, 0.0));
 		Expect2D(EKeys::A, FVector2D(-1.0, 0.0));
-		TestNotNull(TEXT("Space"), Find(Actions.ThrustUp, EKeys::SpaceBar));
+		TestNotNull(TEXT("Left Alt"), Find(Actions.ThrustUp, EKeys::LeftAlt));
 		TestNotNull(TEXT("Left Ctrl"), Find(Actions.ThrustDown, EKeys::LeftControl));
 		TestNotNull(TEXT("R"), Find(Actions.AutoLevel, EKeys::R));
 		TestNotNull(TEXT("F"), Find(Actions.Brake, EKeys::F));

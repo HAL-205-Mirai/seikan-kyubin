@@ -193,7 +193,7 @@ void FFlightInputSettingsSpec::Define()
 	It("falls back to the default keys when rebinding is unavailable", [this]()
 	{
 		TestFalse(TEXT("cannot rebind"), Settings->CanRebind());
-		TestEqual(TEXT("default key"), Settings->GetKey(TEXT("Jet_Afterburner_KBM")).ToString(), EKeys::SpaceBar.ToString());
+		TestEqual(TEXT("default key"), Settings->GetKey(TEXT("Jet_Afterburner_KBM")).ToString(), EKeys::LeftAlt.ToString());
 		TestFalse(TEXT("unknown mapping"), Settings->GetKey(TEXT("Nope")).IsValid());
 		const TMap<FName, FKey> Keys = Settings->GetCurrentKeys();
 		TestEqual(TEXT("every mapping"), Keys.Num(), BindingCatalog::Entries().Num());
