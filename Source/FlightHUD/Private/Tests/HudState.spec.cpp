@@ -29,6 +29,8 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("wrap -180 stays positive"), FHudMath::Wrap180(-180.f), 180.f, 0.001f);
 	TestEqual(TEXT("compass -45"), FHudFormat::Compass(-45.f), FString(TEXT("NW")));
 	TestEqual(TEXT("compass 405"), FHudFormat::Compass(405.f), FString(TEXT("NE")));
+	TestEqual(TEXT("compass 80 rounds to east"), FHudFormat::Compass(80.f), FString(TEXT("E")));
+	TestEqual(TEXT("compass 359 rounds to north"), FHudFormat::Compass(359.f), FString(TEXT("N")));
 
 	// Three count-ups in turn: the pool, the ghost from the pool to the settled score, the total once the ghost lands.
 	FHudComboState Combo;

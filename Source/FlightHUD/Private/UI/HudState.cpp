@@ -107,7 +107,8 @@ FString FHudFormat::MergeEvents(TConstArrayView<FHudEventLine> Lines)
 FString FHudFormat::Compass(float Deg)
 {
 	static const TCHAR* const Names[] = { TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW") };
-	const int32 Index = ((FMath::RoundToInt(Deg) / 45) % 8 + 8) % 8;
+	// Round the quotient, not the degrees: the sector boundaries are at ±22.5, ±67.5, ...
+	const int32 Index = ((FMath::RoundToInt(Deg / 45.f) % 8) + 8) % 8;
 	return Names[Index];
 }
 
