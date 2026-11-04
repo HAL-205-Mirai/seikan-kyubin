@@ -3,6 +3,7 @@
 #include "UI/FlightHUDWidget.h"
 #include "UI/HudColors.h"
 #include "UI/HudPainter.h"
+#include "UI/HudScaleSteps.h"
 #include "UI/HudState.h"
 
 namespace
@@ -52,7 +53,7 @@ UHudScaleColumnWidget::UHudScaleColumnWidget()
 void UHudScaleColumnWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry, const FPlacement& Place) const
 {
 	const FHudFrameInput& Frame = Hud.GetFrame();
-	if (Frame.Mode == EHudMode::FreeCam || Max <= Min)
+	if (Frame.Mode == EHudMode::FreeCam || Max <= Min || !HudScaleStepsValid(MinorStep, MajorStep))
 	{
 		return;
 	}
@@ -65,7 +66,8 @@ void UHudScaleColumnWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainte
 	const float FrameHalfWidth = Painter.LineHalfWidth(FrameThickness);
 	const float ScaleTopY = Place(0.f, FrameTop).Y + FrameHalfWidth + TickTopGap;
 	const float ScaleBottomY = Place(0.f, FrameBottom).Y - FrameHalfWidth - TickBottomGap;
-	const auto ScaleY = [&](float Value) { return FMath::Lerp(ScaleBottomY, ScaleTopY, FMath::Clamp((Value - Min) / float(Max - Min), 0.f, 1.f)); };
+	const float Range = float(int64(Max) - int64(Min));
+	const auto ScaleY = [&](float Value) { return FMath::Lerp(ScaleBottomY, ScaleTopY, FMath::Clamp((Value - Min) / Range, 0.f, 1.f)); };
 	const auto OnScale = [&](float FromFrame, float Value) { return FVector2f(At(FromFrame, 0.f).X, ScaleY(Value)); };
 	const auto TextOutward = [&](const FString& Text, const FSlateFontInfo& Font, const FVector2f& NearEdge, const FLinearColor& Color)
 	{
@@ -97,21 +99,13 @@ void UHudScaleColumnWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainte
 	};
 	if (ScaleBottomY > ScaleTopY)
 	{
-		for (int32 Value = Min; Value <= Max; Value += MinorStep)
-		{
-			Tick(Value, (Value - Min) % MajorStep == 0 || (bLabelMax && Value == Max));
-		}
-		if (bLabelMax && (Max - Min) % MinorStep != 0)
-		{
-			Tick(Max, true);
-		}
+		HudForEachScaleTick(Min, Max, MinorStep, MajorStep, bLabelMax, Tick);
 	}
 
 	TextOutward(Caption.ToString(), ResolveFont(Hud, CaptionFont), At(CaptionX, CaptionY), CaptionColor);
 
 	// The box keeps its shape when the slot stretches: its tip follows the scale and the major ticks' far end.
 	const bool bSpeed = Readout == EHudColumnReadout::Speed;
-	const float Range = float(Max - Min);
 	const TOptional<float> Sweep = Hud.GetPreviewSweep();
 	const float Value = Sweep ? FMath::Lerp(Min - Range * SweepOvershoot, Max + Range * SweepOvershoot, *Sweep) : (bSpeed ? Frame.Speed : Frame.Distance);
 	const FVector2f Tip = OnScale(TickGap + MajorTickLength + ReadoutGap, Value);
