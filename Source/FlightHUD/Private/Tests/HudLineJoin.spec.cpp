@@ -25,10 +25,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudLineJoinTest, "FlightHUD.Hud.LineJoin",
 
 bool FHudLineJoinTest::RunTest(const FString& Parameters)
 {
-	// Thickness is in screen pixels, so the local half width shrinks as the layout scale grows.
-	TestEqual(TEXT("half width at scale 0.5"), HudLineJoin::LocalHalfWidth(6.f, 0.5f), 6.f, 0.001f);
-	TestEqual(TEXT("half width at scale 1"), HudLineJoin::LocalHalfWidth(6.f, 1.f), 3.f, 0.001f);
-	TestEqual(TEXT("half width at scale 2.25"), HudLineJoin::LocalHalfWidth(6.f, 2.25f), 6.f / 4.5f, 0.001f);
+	// Thickness is in local units, so a straight 6 is 3 wide on either side at every layout scale.
+	TestEqual(TEXT("half width"), HudLineJoin::LocalHalfWidth(6.f), 3.f, 0.001f);
 
 	const TArray<FVector2f> Kept = HudLineJoin::WithoutRepeats({ FVector2f(0.f, 0.f), FVector2f(0.f, 0.f), FVector2f(5.f, 0.f), FVector2f(5.f, 0.001f), FVector2f(5.f, 5.f) });
 	TestEqual(TEXT("repeats dropped"), Kept.Num(), 3);
@@ -54,8 +52,8 @@ bool FHudLineJoinTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("20 degrees is clamped"), MitreRatio(20.f, 2.f), HudLineJoin::MitreLimit, 0.001f);
 
 	// A segment shorter than the line is wide still mitres exactly; only the geometry, not a split rule, decides.
-	const TArray<FVector2f> Short = HudLineJoin::StrokeEdges(MakeCorner(135.f, 1.f), false, HudLineJoin::LocalHalfWidth(8.f, 0.5f));
-	TestEqual(TEXT("short segment mitre"), Short[2].Size(), 8.f / FMath::Sin(FMath::DegreesToRadians(67.5f)), 0.001f);
+	const TArray<FVector2f> Short = HudLineJoin::StrokeEdges(MakeCorner(135.f, 1.f), false, HudLineJoin::LocalHalfWidth(8.f));
+	TestEqual(TEXT("short segment mitre"), Short[2].Size(), 4.f / FMath::Sin(FMath::DegreesToRadians(67.5f)), 0.001f);
 
 	return true;
 }

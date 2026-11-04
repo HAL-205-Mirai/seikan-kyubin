@@ -23,10 +23,11 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo LabelFont;
 
+	/** Design units; the design scale applies, the slot's stretch does not. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float EdgeThickness = 1.f;
 
-	/** Outline width of the full-load glow rings. */
+	/** Outline width of the full-load glow rings, in design units; the design scale applies, the slot's stretch does not. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float GlowThickness = 2.f;
 

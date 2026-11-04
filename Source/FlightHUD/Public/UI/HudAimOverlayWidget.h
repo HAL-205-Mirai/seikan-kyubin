@@ -42,7 +42,7 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Crosshair", meta = (ClampMin = 0, EditCondition = "CrosshairStyle == EHudCrosshairStyle::Circle"))
 	float CrosshairRadius = 7.f;
 
-	/** Bar or circle line, in design units. */
+	/** Design units. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Crosshair", meta = (ClampMin = 0))
 	float CrosshairThickness = 1.5f;
 
@@ -50,11 +50,11 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo TrackLabelFont;
 
-	/** Screen pixels. */
+	/** Screen pixels; the overlay does not sit inside the design scale. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float TrackFrameThickness = 1.2f;
 
-	/** Screen pixels. */
+	/** Screen pixels; the overlay does not sit inside the design scale. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float RingThickness = 1.2f;
 

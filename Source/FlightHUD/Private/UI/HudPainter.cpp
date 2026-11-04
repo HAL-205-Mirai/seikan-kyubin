@@ -16,9 +16,9 @@ namespace
 	}
 }
 
-float HudLineJoin::LocalHalfWidth(float ThicknessPx, float Scale)
+float HudLineJoin::LocalHalfWidth(float Thickness)
 {
-	return 0.5f * ThicknessPx / FMath::Max(Scale, KINDA_SMALL_NUMBER);
+	return 0.5f * Thickness;
 }
 
 TArray<FVector2f> HudLineJoin::WithoutRepeats(TArray<FVector2f> Points)
@@ -66,9 +66,9 @@ FHudPainter::FHudPainter(FSlateWindowElementList& InElements, const FGeometry& I
 {
 }
 
-float FHudPainter::LineHalfWidth(float ThicknessPx) const
+float FHudPainter::LineHalfWidth(float Thickness) const
 {
-	return HudLineJoin::LocalHalfWidth(ThicknessPx, LayoutScale());
+	return HudLineJoin::LocalHalfWidth(Thickness);
 }
 
 void FHudPainter::Lines(uint32 Layer, TArray<FVector2f> Points, const FLinearColor& Color, float Thickness) const
@@ -77,7 +77,11 @@ void FHudPainter::Lines(uint32 Layer, TArray<FVector2f> Points, const FLinearCol
 	{
 		return;
 	}
-	FSlateDrawElement::MakeLines(Elements, Layer, Geo.ToPaintGeometry(), MoveTemp(Points), ESlateDrawEffect::None, Color, true, Thickness);
+	// MakeLines takes screenspace pixels and the batcher divides by the paint geometry's DrawScale, so the drawn
+	// width is Thickness * DrawScale; handing it the local width keeps a design unit's weight at every resolution.
+	const FPaintGeometry PaintGeometry = Geo.ToPaintGeometry();
+	FSlateDrawElement::MakeLines(Elements, Layer, PaintGeometry, MoveTemp(Points), ESlateDrawEffect::None, Color, true,
+		Thickness * PaintGeometry.DrawScale);
 }
 
 void FHudPainter::Stroke(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float ThicknessPx, bool bClosed) const
@@ -150,7 +154,7 @@ void FHudPainter::Rect(uint32 Layer, const FVector2f& Min, const FVector2f& Max,
 
 float FHudPainter::LayoutScale() const
 {
-	return Geo.GetAccumulatedLayoutTransform().GetScale();
+	return FMath::Max(Geo.GetAccumulatedLayoutTransform().GetScale(), KINDA_SMALL_NUMBER);
 }
 
 FShapedGlyphSequenceRef FHudPainter::Shape(const FString& Text, const FSlateFontInfo& Font, float TextScale) const

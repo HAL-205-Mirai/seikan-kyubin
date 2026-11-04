@@ -114,15 +114,19 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo ReadoutFont;
 
+	/** Design units; the design scale applies, the slot's stretch does not. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float FrameThickness = 1.2f;
 
+	/** Design units; the design scale applies, the slot's stretch does not. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float MinorTickThickness = 1.1f;
 
+	/** Design units; the design scale applies, the slot's stretch does not. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float MajorTickThickness = 1.1f;
 
+	/** Design units; the design scale applies, the slot's stretch does not. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float BoxThickness = 1.5f;
 

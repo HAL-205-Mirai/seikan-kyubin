@@ -42,9 +42,11 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Scale")
 	float CompassLabelGap = 2.f;
 
+	/** Design units; the design scale applies, the slot's stretch does not. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float TickThickness = 1.f;
 
+	/** Design units; the design scale applies, the slot's stretch does not. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float CaretThickness = 1.5f;
 

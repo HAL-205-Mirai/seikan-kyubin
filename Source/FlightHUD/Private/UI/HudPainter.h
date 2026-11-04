@@ -9,8 +9,8 @@ struct FSlateFontInfo;
 /** Stroke geometry for sharp corners; pure, so it is testable without a renderer. */
 namespace HudLineJoin
 {
-	/** MakeLines thickness is in screen pixels; Scale is the paint geometry's layout scale. */
-	float LocalHalfWidth(float ThicknessPx, float Scale);
+	/** Thickness is in local units; Lines() converts it to the screenspace width MakeLines takes. */
+	float LocalHalfWidth(float Thickness);
 
 	/** A zero-length segment has no direction, so repeated points are dropped first. */
 	TArray<FVector2f> WithoutRepeats(TArray<FVector2f> Points);
@@ -34,7 +34,7 @@ public:
 	FHudPainter(FSlateWindowElementList& InElements, const FGeometry& InGeo);
 
 	/** Half of a line's drawn width, in local units. */
-	float LineHalfWidth(float ThicknessPx) const;
+	float LineHalfWidth(float Thickness) const;
 
 	/** Antialiased; Slate splits corners sharper than about 103 degrees, so sharp shapes use Stroke. */
 	void Lines(uint32 Layer, TArray<FVector2f> Points, const FLinearColor& Color, float Thickness) const;
