@@ -13,8 +13,11 @@ class FLIGHTHUD_API UHudScoreWidget : public UHudElementWidget
 public:
 	UHudScoreWidget();
 
-	/** Window-space absolute position the settle ghost lands on: the total's right edge, its vertical middle. */
-	FVector2f GetGhostLandingAbsolute() const;
+	/** True once the score has painted once, so the landing point is known. */
+	bool HasGhostLanding() const { return GhostLandingLocal.IsSet(); }
+
+	/** Window-space absolute position the settle ghost lands on: the total's right edge, its vertical middle; unset until the score first paints. */
+	TOptional<FVector2f> GetGhostLandingAbsolute() const;
 
 protected:
 	virtual void PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry, const FPlacement& Place) const override;
@@ -39,6 +42,6 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Color")
 	FLinearColor ValueColor;
 
-	/** Written by the last paint: the total's right edge, its vertical middle. */
-	mutable FVector2f GhostLandingLocal = FVector2f::ZeroVector;
+	/** Written by the last paint: the total's right edge, its vertical middle. Unset until the score has painted once. */
+	mutable TOptional<FVector2f> GhostLandingLocal;
 };

@@ -90,9 +90,9 @@ void UHudComboWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pai
 
 		// The ghost lands with its right edge on the score's, wherever the score widget has been placed.
 		FVector2f Landing = Start;
-		if (const UHudScoreWidget* const Score = Hud.GetScoreWidget())
+		if (const UHudScoreWidget* const Score = Hud.GetScoreWidget(); Score && Score->HasGhostLanding())
 		{
-			Landing = FVector2f(Geometry.AbsoluteToLocal(FVector2D(Score->GetGhostLandingAbsolute())));
+			Landing = FVector2f(Geometry.AbsoluteToLocal(FVector2D(*Score->GetGhostLandingAbsolute())));
 			Landing.X -= Painter.Measure(GhostText, Font).X * 0.5f;
 		}
 

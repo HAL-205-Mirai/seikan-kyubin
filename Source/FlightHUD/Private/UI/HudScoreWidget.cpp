@@ -24,10 +24,14 @@ UHudScoreWidget::UHudScoreWidget()
 	ValueColor = Palette.Hot;
 }
 
-FVector2f UHudScoreWidget::GetGhostLandingAbsolute() const
+TOptional<FVector2f> UHudScoreWidget::GetGhostLandingAbsolute() const
 {
+	if (!GhostLandingLocal.IsSet())
+	{
+		return {};
+	}
 	// Window space, the same space HudComboWidget converts back from with its paint geometry.
-	return FVector2f(GetPaintSpaceGeometry().LocalToAbsolute(FVector2D(GhostLandingLocal)));
+	return FVector2f(GetPaintSpaceGeometry().LocalToAbsolute(FVector2D(*GhostLandingLocal)));
 }
 
 void UHudScoreWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry, const FPlacement& Place) const
