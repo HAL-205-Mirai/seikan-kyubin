@@ -47,8 +47,24 @@ void UPlayerUISubsystem::CreateRootFor(APlayerController* PlayerController)
 	}
 
 	Root = CreateWidget<UPlayerUIRoot>(PlayerController, LoadedRootClass);
-	Root->AddToPlayerScreen(RootViewportZOrder);
+	if (!Root)
+	{
+		UE_LOG(LogInGameUI, Error, TEXT("Failed to create UI root %s for %s."), *LoadedRootClass->GetName(), *PlayerController->GetName());
+		return;
+	}
+	if (!Root->AddToPlayerScreen(RootViewportZOrder))
+	{
+		UE_LOG(LogInGameUI, Error, TEXT("Failed to add UI root %s to the player screen for %s."), *LoadedRootClass->GetName(), *PlayerController->GetName());
+		RemoveRoot();
+		return;
+	}
 	UFlightHUDWidget* const Hud = CreateWidget<UFlightHUDWidget>(PlayerController, LoadedHudClass);
+	if (!Hud)
+	{
+		UE_LOG(LogInGameUI, Error, TEXT("Failed to create HUD %s for %s."), *LoadedHudClass->GetName(), *PlayerController->GetName());
+		RemoveRoot();
+		return;
+	}
 	// TODO(remove): the mock fallback, once every map runs with a game data source.
 	const TSubclassOf<UHudDataSource> SourceClass = DataSourceClass.IsNull() ? UHudMockDataSource::StaticClass() : DataSourceClass.LoadSynchronous();
 	if (SourceClass)
