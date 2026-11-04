@@ -13,12 +13,11 @@ enum class EHudMode : uint8
 	FreeCam,
 };
 
-/** Flavour of a score event: only a delivery shows its chain count, and an interrupt tints the settle ghost. */
+/** Flavour of a score event: only a delivery shows its chain count. A combo interrupt travels in FHudSettle::bInterrupt. */
 enum class EHudEventKind : uint8
 {
 	Delivery,
 	NearMiss,
-	Interrupt,
 };
 
 /** Timing and motion of the combo row, the event list and the settle ghost. Times are seconds. */

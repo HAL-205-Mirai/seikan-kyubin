@@ -18,12 +18,6 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("delivery chain"), FHudFormat::EventLine({ TEXT("納品"), 200.f, EHudEventKind::Delivery, 3 }), FString(TEXT("納品 +200 ×3")));
 	TestEqual(TEXT("a single delivery has no chain"), FHudFormat::EventLine({ TEXT("納品"), 200.f, EHudEventKind::Delivery, 1 }), FString(TEXT("納品 +200")));
 
-	const TArray<FHudEventLine> Merged = {
-		{ TEXT("納品"), 200.f, EHudEventKind::Delivery, 1 },
-		{ TEXT("ニアミス"), 200.f, EHudEventKind::NearMiss, 1 },
-	};
-	TestEqual(TEXT("merged events join labels then sum"), FHudFormat::MergeEvents(Merged), FString(TEXT("納品 + ニアミス +400")));
-
 	// Wrapping and the compass index.
 	TestEqual(TEXT("wrap 190"), FHudMath::Wrap180(190.f), -170.f, 0.001f);
 	TestEqual(TEXT("wrap -180 stays positive"), FHudMath::Wrap180(-180.f), 180.f, 0.001f);

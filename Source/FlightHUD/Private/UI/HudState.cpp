@@ -88,22 +88,6 @@ FString FHudFormat::EventLine(const FHudEventLine& Line)
 	return FString::Printf(TEXT("%s %s"), *Line.Label, *Base);
 }
 
-FString FHudFormat::MergeEvents(TConstArrayView<FHudEventLine> Lines)
-{
-	if (Lines.IsEmpty())
-	{
-		return FString();
-	}
-	FString Labels;
-	float Total = 0.f;
-	for (const FHudEventLine& Line : Lines)
-	{
-		Labels += Labels.IsEmpty() ? Line.Label : FString::Printf(TEXT(" + %s"), *Line.Label);
-		Total += Line.Base;
-	}
-	return FString::Printf(TEXT("%s +%s"), *Labels, *Thousands(Floored(Total)));
-}
-
 FString FHudFormat::Compass(float Deg)
 {
 	static const TCHAR* const Names[] = { TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW") };
@@ -305,6 +289,10 @@ float FHudComboState::EventOpacity(const FHudComboEvent& Event) const
 
 float FHudComboState::TimerAlpha(float TimeLeft) const
 {
+	if (Tuning.TimerBlinkPeriod <= 0.f)
+	{
+		return 1.f; // No period, no blink; FMath::Fmod would ensure and return 0 every frame.
+	}
 	const bool bBlinkOn = FMath::Fmod(Blink, Tuning.TimerBlinkPeriod) < Tuning.TimerBlinkPeriod * 0.5f;
 	return TimeLeft < Tuning.TimerBlinkBelow && !bBlinkOn ? Tuning.TimerBlinkOffAlpha : 1.f;
 }
@@ -321,7 +309,7 @@ float FHudComboState::GhostFly() const
 
 float FHudComboState::GhostOpacity() const
 {
-	return 1.f - GhostFly();
+	return bGhost ? 1.f - GhostFly() : 0.f;
 }
 
 float FHudComboState::GhostShake() const

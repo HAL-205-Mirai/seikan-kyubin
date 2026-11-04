@@ -30,9 +30,6 @@ namespace FHudFormat
 	/** "納品 +200 ×3": chain only for a delivery of two or more. */
 	FString EventLine(const FHudEventLine& Line);
 
-	/** "納品 + ニアミス +400": labels joined, then the summed base. */
-	FString MergeEvents(TConstArrayView<FHudEventLine> Lines);
-
 	/** N NE E SE S SW W NW for a heading. */
 	FString Compass(float Deg);
 }
@@ -56,7 +53,12 @@ struct FHudComboEvent
 
 	/** Slot from the top, 0 = newest. Its y chases the slot so a shift glides. */
 	int32 Index = 0;
-	float Y = 452.8f;
+
+	/** Layout of the event list, in design units; FHudComboState repeats them for its callers. */
+	static constexpr float EventTop = 452.8f;
+	static constexpr float EventStep = 12.f;
+
+	float Y = EventTop;
 };
 
 /** A number shown counting from its previous value to a new one, easing out over Duration. */
@@ -78,8 +80,8 @@ struct FHudCountUp
 struct FHudComboState
 {
 	/** Layout of the event list, in design units. */
-	static constexpr float EventTop = 452.8f;
-	static constexpr float EventStep = 12.f;
+	static constexpr float EventTop = FHudComboEvent::EventTop;
+	static constexpr float EventStep = FHudComboEvent::EventStep;
 
 	/** Where the combo row and the ghost start, in design units. */
 	static constexpr float RowX = 474.75f;
@@ -136,6 +138,7 @@ struct FHudComboState
 
 	/** 0 before GhostFlyStart, 1 at GhostLife. */
 	float GhostFly() const;
+	/** 1 while the ghost is drawn and fading as it lands; 0 when no ghost is up. */
 	float GhostOpacity() const;
 
 	/** Horizontal design-unit jitter of an interrupt ghost during its first InterruptShakeTime. */
@@ -157,8 +160,11 @@ struct FHudAimState
 	/** Ages the rings still tracked, adds the new ones at their feed age, drops the rest. */
 	void Update(float Dt, TConstArrayView<FHudAimRing> Feed);
 
-	/** Screen-pixel radius drawn for a projected target. */
-	static float Radius(float ProjectedRadiusPx) { return FMath::Max(12.f, ProjectedRadiusPx + 6.f); }
+	/** Screen-pixel radius drawn for a projected target; a non-finite projection falls back to the floor. */
+	static float Radius(float ProjectedRadiusPx)
+	{
+		return FMath::IsFinite(ProjectedRadiusPx) ? FMath::Max(12.f, ProjectedRadiusPx + 6.f) : 12.f;
+	}
 
 	static float Scale(float Age);
 	static float Opacity(float Age);
