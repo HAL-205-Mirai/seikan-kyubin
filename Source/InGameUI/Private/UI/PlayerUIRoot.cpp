@@ -16,6 +16,11 @@ void UPlayerUIRoot::NativeOnInitialized()
 
 void UPlayerUIRoot::AddLayer(UUserWidget* Widget, int32 ZOrder)
 {
+	if (!Canvas || !Widget)
+	{
+		return;
+	}
+
 	// A paint-only layer has zero desired size, so it must be stretched rather than sized to content.
 	UCanvasPanelSlot* LayerSlot = Canvas->AddChildToCanvas(Widget);
 	LayerSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));

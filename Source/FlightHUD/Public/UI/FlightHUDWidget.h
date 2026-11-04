@@ -36,7 +36,7 @@ enum class EHudHeightMode : uint8
 
 /** Values the HUD shows while Preview Source is Fixed. */
 USTRUCT()
-struct FHudPreviewFrame
+struct FLIGHTHUD_API FHudPreviewFrame
 {
 	GENERATED_BODY()
 

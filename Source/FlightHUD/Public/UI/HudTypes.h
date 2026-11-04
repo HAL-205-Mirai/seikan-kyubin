@@ -22,7 +22,7 @@ enum class EHudEventKind : uint8
 
 /** Timing and motion of the combo row, the event list and the settle ghost. Times are seconds. */
 USTRUCT(BlueprintType)
-struct FHudComboTuning
+struct FLIGHTHUD_API FHudComboTuning
 {
 	GENERATED_BODY()
 

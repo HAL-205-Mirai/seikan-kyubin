@@ -1,8 +1,7 @@
 // TODO(remove): PIE visual mock until the game data source exists.
 #include "UI/HudMockDataSource.h"
 
-#include "Engine/Engine.h"
-#include "Engine/GameViewportClient.h"
+#include "Blueprint/UserWidget.h"
 
 namespace
 {
@@ -12,14 +11,10 @@ namespace
 	constexpr float AimFrom = 5.5f;
 
 	/** Ring positions are viewport pixels, the space ProjectWorldToScreen returns; the HUD root must fill the viewport. */
-	void AddMockRings(FHudFrameInput& Out)
+	void AddMockRings(FHudFrameInput& Out, const UUserWidget* Hud)
 	{
-		FVector2D ViewportSize = FVector2D::ZeroVector;
-		if (GEngine && GEngine->GameViewport)
-		{
-			GEngine->GameViewport->GetViewportSize(ViewportSize);
-		}
-		const FVector2f Size(ViewportSize);
+		// The HUD widget the source lives inside: its size is the owning player's viewport, not the whole window.
+		const FVector2f Size = Hud ? FVector2f(Hud->GetCachedGeometry().GetAbsoluteSize()) : FVector2f::ZeroVector;
 		const float S = FMath::Min(Size.X / FHudMetrics::DesignW, Size.Y / FHudMetrics::DesignH);
 		if (S <= 0.f)
 		{
@@ -99,7 +94,7 @@ void UHudMockDataSource::Gather(FHudFrameInput& Out, float DeltaTime)
 	if (CycleTime >= AimFrom)
 	{
 		Out.Mode = EHudMode::Aiming;
-		AddMockRings(Out);
+		AddMockRings(Out, Cast<UUserWidget>(GetOuter()));
 	}
 
 	LastCycleTime = CycleTime;
