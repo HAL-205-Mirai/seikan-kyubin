@@ -8,6 +8,11 @@
       "Name": "SeikanKyubin",
       "Type": "Runtime",
       "LoadingPhase": "Default"
+    },
+    {
+      "Name": "FlightHUD",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
     }
   ],
   "Plugins": [

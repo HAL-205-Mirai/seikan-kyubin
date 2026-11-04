@@ -1,0 +1,65 @@
+#include "Misc/AutomationTest.h"
+#include "UI/HudTypes.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	/** A geometry whose absolute size is W x H, the way the viewport slot hands it over at a given Slate scale. */
+	FGeometry MakeViewport(float W, float H, float Scale = 1.f)
+	{
+		return FGeometry().MakeChild(FVector2f(W, H) / Scale, FSlateLayoutTransform(Scale));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudMetricsTest, "FlightHUD.Hud.Metrics",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FHudMetricsTest::RunTest(const FString& Parameters)
+{
+	struct FCase
+	{
+		float W;
+		float H;
+		float S;
+		float OffsetX;
+		float OffsetY;
+	};
+
+	const FCase Cases[] = {
+		{ 1280.f, 720.f, 4.f / 3.f, 0.f, 0.f },
+		{ 1280.f, 800.f, 4.f / 3.f, 0.f, 40.f },
+		{ 1920.f, 1080.f, 2.f, 0.f, 0.f },
+		{ 2560.f, 1440.f, 8.f / 3.f, 0.f, 0.f },
+		{ 3440.f, 1440.f, 8.f / 3.f, 440.f, 0.f },
+	};
+
+	for (const FCase& Case : Cases)
+	{
+		FHudMetrics Metrics;
+		Metrics.Update(MakeViewport(Case.W, Case.H));
+
+		const FString Name = FString::Printf(TEXT("%.0fx%.0f"), Case.W, Case.H);
+		TestEqual(*FString::Printf(TEXT("%s s"), *Name), Metrics.S, Case.S, 0.001f);
+		TestEqual(*FString::Printf(TEXT("%s offsetX"), *Name), Metrics.Offset.X, Case.OffsetX, 0.001f);
+		TestEqual(*FString::Printf(TEXT("%s offsetY"), *Name), Metrics.Offset.Y, Case.OffsetY, 0.001f);
+	}
+
+	// 1920 x 1080 at a Slate scale of 1 is exactly twice the design space, so 480 270 lands on 960 540.
+	FHudMetrics Unscaled;
+	Unscaled.Update(MakeViewport(1920.f, 1080.f));
+	const FVector2f Center = Unscaled.FromDesign(480.f, 270.f);
+	TestEqual(TEXT("design centre x"), Center.X, 960.f, 0.001f);
+	TestEqual(TEXT("design centre y"), Center.Y, 540.f, 0.001f);
+
+	// The same viewport at a Slate scale of 2 halves every local unit: geometry is local, not pixels.
+	FHudMetrics Scaled;
+	Scaled.Update(MakeViewport(1920.f, 1080.f, 2.f));
+	TestEqual(TEXT("scaled centre x"), Scaled.FromDesign(480.f, 270.f).X, 480.f, 0.001f);
+	TestEqual(TEXT("scaled font size"), Scaled.FontSize(22.f), 22.f * 2.f / 2.f, 0.001f);
+	TestEqual(TEXT("scaled screen length"), Scaled.ScreenLen(10.f), 10.f / 2.f, 0.001f);
+
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS
