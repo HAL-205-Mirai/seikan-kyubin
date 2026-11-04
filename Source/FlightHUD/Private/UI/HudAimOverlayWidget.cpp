@@ -131,6 +131,10 @@ void UHudAimOverlayWidget::PaintRings(const UFlightHUDWidget& Hud, FHudPainter& 
 
 	for (const FHudAimRing& Ring : Hud.GetAim().Rings)
 	{
+		if (!FMath::IsFinite(Ring.ScreenPos.X) || !FMath::IsFinite(Ring.ScreenPos.Y))
+		{
+			continue;
+		}
 		const FVector2f Center = ScreenToLocal(Geometry, Ring.ScreenPos.X, Ring.ScreenPos.Y);
 		const float Radius = M.ScreenLen(FHudAimState::Radius(Ring.ProjectedRadiusPx)) * FHudAimState::Scale(Ring.Age);
 		const float Spin = FHudAimState::Spin(Ring.Age);

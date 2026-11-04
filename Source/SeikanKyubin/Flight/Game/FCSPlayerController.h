@@ -101,6 +101,7 @@ private:
 	void StopAim() { bAimHeld = false; }
 
 	bool bAimHeld = false;
+	bool bWarnedNonPositiveScore = false;
 	TArray<FHudEventLine> PendingHudEvents;
 	int32 HudComboPool = 0;
 	double HudComboEndTime = 0.0;

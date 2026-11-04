@@ -1,6 +1,8 @@
 #include "Misc/AutomationTest.h"
 #include "UI/HudState.h"
 
+#include <limits>
+
 #if WITH_DEV_AUTOMATION_TESTS
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudStateTest, "FlightHUD.Hud.State",
@@ -103,6 +105,21 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a tracked ring ages"), Aim.Rings[0].Age, 0.5f, 0.001f);
 	Aim.Update(0.5f, TConstArrayView<FHudAimRing>());
 	TestTrue(TEXT("rings the feed no longer lists are dropped"), Aim.Rings.IsEmpty());
+
+	// The guards the fix series added, pinned so they stay.
+	TestEqual(TEXT("a non-finite projection falls back to the ring floor"), FHudAimState::Radius(std::numeric_limits<float>::quiet_NaN()), 12.f, 0.001f);
+	{
+		FHudComboState Combo;
+		Combo.Tuning.TimerBlinkPeriod = 0.f;
+		TestEqual(TEXT("no blink period leaves the timer bar at full alpha"), Combo.TimerAlpha(0.f), 1.f, 0.001f);
+	}
+	{
+		FHudAimState IdentityLess;
+		const FHudAimRing First{ INDEX_NONE, FVector2f(10.f, 10.f), 4.f, 0.f };
+		IdentityLess.Update(0.f, { First });
+		IdentityLess.Update(1.f, { First });
+		TestEqual(TEXT("an identity-less ring keeps aging"), IdentityLess.Rings[0].Age, 1.f, 0.001f);
+	}
 
 	return true;
 }

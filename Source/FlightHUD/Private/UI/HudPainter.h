@@ -56,9 +56,9 @@ public:
 	void TextLeftCenter(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& LeftCenter, const FLinearColor& Color) const;
 
 	/** One solid mesh mitred at every corner: no seam and no overlap, so a translucent colour stays even; not antialiased. */
-	void Stroke(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float ThicknessPx, bool bClosed = false) const;
+	void Stroke(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float Thickness, bool bClosed = false) const;
 
-	void ClosedLoop(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float ThicknessPx) const;
+	void ClosedLoop(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float Thickness) const;
 
 private:
 	/** MakeText ignores letter spacing; only the shaper applies it. */

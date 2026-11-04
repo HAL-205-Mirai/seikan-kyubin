@@ -58,8 +58,13 @@ void UPlayerUISubsystem::CreateRootFor(APlayerController* PlayerController)
 		UE_LOG(LogInGameUI, Error, TEXT("Failed to create UI root %s for %s."), *LoadedRootClass->GetName(), *PlayerController->GetName());
 		return;
 	}
-	// Returns false only without an owning local player, which was checked above; the engine logs the rest.
-	Root->AddToPlayerScreen(RootViewportZOrder);
+	if (!Root->AddToPlayerScreen(RootViewportZOrder))
+	{
+		// No owning local player was checked above, so this is a missing game viewport or layer manager.
+		UE_LOG(LogInGameUI, Warning, TEXT("UI root %s was not added to the player screen for %s."), *LoadedRootClass->GetName(), *PlayerController->GetName());
+		RemoveRoot();
+		return;
+	}
 	UFlightHUDWidget* const Hud = CreateWidget<UFlightHUDWidget>(PlayerController, LoadedHudClass);
 	if (!Hud)
 	{

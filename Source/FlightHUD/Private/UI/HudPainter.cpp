@@ -85,7 +85,7 @@ void FHudPainter::Lines(uint32 Layer, TArray<FVector2f> Points, const FLinearCol
 		Thickness * PaintGeometry.DrawScale);
 }
 
-void FHudPainter::Stroke(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float ThicknessPx, bool bClosed) const
+void FHudPainter::Stroke(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float Thickness, bool bClosed) const
 {
 	TArray<FVector2f> Kept = HudLineJoin::WithoutRepeats(Points);
 	if (bClosed && Kept.Num() > 2 && Kept.Last().Equals(Kept[0], 0.01f))
@@ -107,7 +107,7 @@ void FHudPainter::Stroke(uint32 Layer, const TArray<FVector2f>& Points, const FL
 		const SlateIndex B = SlateIndex(2 * ((Quad + 1) % Count));
 		Indexes.Append({ A, SlateIndex(A + 1), B, B, SlateIndex(A + 1), SlateIndex(B + 1) });
 	}
-	Mesh(Layer, HudLineJoin::StrokeEdges(Kept, bClosed, LineHalfWidth(ThicknessPx)), Indexes, Color);
+	Mesh(Layer, HudLineJoin::StrokeEdges(Kept, bClosed, LineHalfWidth(Thickness)), Indexes, Color);
 }
 
 void FHudPainter::Fill(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color) const
@@ -226,7 +226,7 @@ void FHudPainter::TextLeftCenter(uint32 Layer, const FString& Text, const FSlate
 	DrawShaped(Layer, Shaped, Font, LeftCenter - FVector2f(0.f, ShapedSize(Shaped).Y * 0.5f), Color, 1.f);
 }
 
-void FHudPainter::ClosedLoop(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float ThicknessPx) const
+void FHudPainter::ClosedLoop(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float Thickness) const
 {
-	Stroke(Layer, Points, Color, ThicknessPx, true);
+	Stroke(Layer, Points, Color, Thickness, true);
 }

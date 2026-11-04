@@ -119,7 +119,11 @@ void AFCSPlayerController::PushHudScoreEvent(const FString& Label, int32 Score)
 {
 	if (Score <= 0)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("PushHudScoreEvent('%s'): %d is not a score; ignored."), *Label, Score);
+		if (!bWarnedNonPositiveScore)
+		{
+			bWarnedNonPositiveScore = true;
+			UE_LOG(LogTemp, Warning, TEXT("PushHudScoreEvent('%s'): %d is not a score; ignored. This warning is logged once."), *Label, Score);
+		}
 		return;
 	}
 	const UWorld* World = GetWorld();
@@ -139,6 +143,11 @@ void AFCSPlayerController::PushHudScoreEvent(const FString& Label, int32 Score)
 
 void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 {
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
 	Out.Mode = bAimHeld ? EHudMode::Aiming : EHudMode::Flight;
 	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
@@ -152,7 +161,7 @@ void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 		Out.DistanceToSystemCentreM = SeikanShip->GetDistanceToSystemCentreM();
 	}
 
-	const double ComboTimeLeft = HudComboEndTime - GetWorld()->GetTimeSeconds();
+	const double ComboTimeLeft = HudComboEndTime - World->GetTimeSeconds();
 	Out.bComboActive = ComboTimeLeft > 0.0;
 	Out.Pool = Out.bComboActive ? HudComboPool : 0;
 	Out.Mult = 1.f;

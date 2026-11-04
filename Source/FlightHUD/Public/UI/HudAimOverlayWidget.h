@@ -42,7 +42,7 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Crosshair", meta = (ClampMin = 0, EditCondition = "CrosshairStyle == EHudCrosshairStyle::Circle"))
 	float CrosshairRadius = 7.f;
 
-	/** Design units. */
+	/** Bar or circle line, in design units. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Crosshair", meta = (ClampMin = 0))
 	float CrosshairThickness = 1.5f;
 
