@@ -163,10 +163,26 @@ FShapedGlyphSequenceRef FHudPainter::Shape(const FString& Text, const FSlateFont
 		Text, Font, LayoutScale() * TextScale, TextBiDi::ETextDirection::LeftToRight, ETextShapingMethod::Auto);
 }
 
+FVector2f FHudPainter::ShapedSize(const FShapedGlyphSequenceRef& Shaped) const
+{
+	return FVector2f(float(Shaped->GetMeasuredWidth()), float(Shaped->GetMaxTextHeight())) / LayoutScale();
+}
+
 FVector2f FHudPainter::Measure(const FString& Text, const FSlateFontInfo& Font) const
 {
-	const FShapedGlyphSequenceRef Shaped = Shape(Text, Font, 1.f);
-	return FVector2f(float(Shaped->GetMeasuredWidth()), float(Shaped->GetMaxTextHeight())) / LayoutScale();
+	return ShapedSize(Shape(Text, Font, 1.f));
+}
+
+void FHudPainter::DrawShaped(uint32 Layer, const FShapedGlyphSequenceRef& Shaped, const FSlateFontInfo& Font, const FVector2f& TopLeft, const FLinearColor& Color, float TextScale) const
+{
+	if (Shaped->GetGlyphsToRender().IsEmpty())
+	{
+		return;
+	}
+	// Shaped glyphs are pre-scaled pixels; the batcher divides by this paint geometry's scale.
+	const FVector2f Size = ShapedSize(Shaped) / TextScale;
+	const FLinearColor Outline = Font.OutlineSettings.OutlineColor.CopyWithNewOpacity(Font.OutlineSettings.OutlineColor.A * Color.A);
+	FSlateDrawElement::MakeShapedText(Elements, Layer + 1, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(TextScale, TopLeft)), Shaped, ESlateDrawEffect::None, Color, Outline);
 }
 
 void FHudPainter::Text(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& TopLeft, const FLinearColor& Color, float TextScale) const
@@ -175,36 +191,32 @@ void FHudPainter::Text(uint32 Layer, const FString& Text, const FSlateFontInfo& 
 	{
 		return;
 	}
-	const FShapedGlyphSequenceRef Shaped = Shape(Text, Font, TextScale);
-	if (Shaped->GetGlyphsToRender().IsEmpty())
-	{
-		return;
-	}
-	// Shaped glyphs are pre-scaled pixels; the batcher divides by this paint geometry's scale.
-	const FVector2f Size = FVector2f(float(Shaped->GetMeasuredWidth()), float(Shaped->GetMaxTextHeight())) / (LayoutScale() * TextScale);
-	const FLinearColor Outline = Font.OutlineSettings.OutlineColor.CopyWithNewOpacity(Font.OutlineSettings.OutlineColor.A * Color.A);
-	FSlateDrawElement::MakeShapedText(Elements, Layer + 1, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(TextScale, TopLeft)), Shaped, ESlateDrawEffect::None, Color, Outline);
+	DrawShaped(Layer, Shape(Text, Font, TextScale), Font, TopLeft, Color, TextScale);
 }
 
 void FHudPainter::TextCenter(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& Center, const FLinearColor& Color, float TextScale) const
 {
-	this->Text(Layer, Text, Font, Center - Measure(Text, Font) * TextScale * 0.5f, Color, TextScale);
+	const FShapedGlyphSequenceRef Shaped = Shape(Text, Font, TextScale);
+	DrawShaped(Layer, Shaped, Font, Center - ShapedSize(Shaped) * 0.5f, Color, TextScale);
 }
 
 void FHudPainter::TextRightTop(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& RightTop, const FLinearColor& Color) const
 {
-	this->Text(Layer, Text, Font, RightTop - FVector2f(Measure(Text, Font).X, 0.f), Color);
+	const FShapedGlyphSequenceRef Shaped = Shape(Text, Font, 1.f);
+	DrawShaped(Layer, Shaped, Font, RightTop - FVector2f(ShapedSize(Shaped).X, 0.f), Color, 1.f);
 }
 
 void FHudPainter::TextRightCenter(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& RightCenter, const FLinearColor& Color) const
 {
-	const FVector2f Size = Measure(Text, Font);
-	this->Text(Layer, Text, Font, RightCenter - FVector2f(Size.X, Size.Y * 0.5f), Color);
+	const FShapedGlyphSequenceRef Shaped = Shape(Text, Font, 1.f);
+	const FVector2f Size = ShapedSize(Shaped);
+	DrawShaped(Layer, Shaped, Font, RightCenter - FVector2f(Size.X, Size.Y * 0.5f), Color, 1.f);
 }
 
 void FHudPainter::TextLeftCenter(uint32 Layer, const FString& Text, const FSlateFontInfo& Font, const FVector2f& LeftCenter, const FLinearColor& Color) const
 {
-	this->Text(Layer, Text, Font, LeftCenter - FVector2f(0.f, Measure(Text, Font).Y * 0.5f), Color);
+	const FShapedGlyphSequenceRef Shaped = Shape(Text, Font, 1.f);
+	DrawShaped(Layer, Shaped, Font, LeftCenter - FVector2f(0.f, ShapedSize(Shaped).Y * 0.5f), Color, 1.f);
 }
 
 void FHudPainter::ClosedLoop(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float ThicknessPx) const

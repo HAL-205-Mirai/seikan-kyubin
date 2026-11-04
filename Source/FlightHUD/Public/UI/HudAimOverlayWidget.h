@@ -27,9 +27,9 @@ protected:
 	virtual void PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry, const FPlacement& Place) const override;
 
 private:
-	void PaintCrosshair(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer) const;
-	void PaintTrackFrame(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer) const;
-	void PaintRings(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer) const;
+	void PaintCrosshair(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry) const;
+	void PaintTrackFrame(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry) const;
+	void PaintRings(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry) const;
 
 	UPROPERTY(EditAnywhere, Category = "HUD|Crosshair")
 	EHudCrosshairStyle CrosshairStyle = EHudCrosshairStyle::Cross;

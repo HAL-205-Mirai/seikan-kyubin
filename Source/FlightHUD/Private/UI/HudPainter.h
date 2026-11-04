@@ -63,6 +63,13 @@ public:
 private:
 	/** MakeText ignores letter spacing; only the shaper applies it. */
 	FShapedGlyphSequenceRef Shape(const FString& Text, const FSlateFontInfo& Font, float TextScale) const;
+
+	/** Size of an already-shaped run in local units; the run's own scale counts. */
+	FVector2f ShapedSize(const FShapedGlyphSequenceRef& Shaped) const;
+
+	/** Draws an already-shaped run at a top left; its box and glyphs both carry TextScale from there. */
+	void DrawShaped(uint32 Layer, const FShapedGlyphSequenceRef& Shaped, const FSlateFontInfo& Font, const FVector2f& TopLeft, const FLinearColor& Color, float TextScale) const;
+
 	float LayoutScale() const;
 	void Mesh(uint32 Layer, const TArray<FVector2f>& Points, const TArray<SlateIndex>& Indexes, const FLinearColor& Color) const;
 

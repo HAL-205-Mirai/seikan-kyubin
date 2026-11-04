@@ -7,6 +7,12 @@
 
 namespace
 {
+	/** Screen pixels are absolute space; AbsoluteToLocal also removes this slot's own offset. */
+	FVector2f ScreenToLocal(const FGeometry& Geometry, float X, float Y)
+	{
+		return FVector2f(Geometry.AbsoluteToLocal(FVector2D(X, Y)));
+	}
+
 	FVector2f Polar(const FVector2f& Center, float Radius, float Degrees)
 	{
 		const float Radians = FMath::DegreesToRadians(Degrees);
@@ -45,15 +51,15 @@ void UHudAimOverlayWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter
 	{
 		return;
 	}
-	PaintCrosshair(Hud, Painter, Layer);
-	PaintTrackFrame(Hud, Painter, Layer);
-	PaintRings(Hud, Painter, Layer);
+	PaintCrosshair(Hud, Painter, Layer, Geometry);
+	PaintTrackFrame(Hud, Painter, Layer, Geometry);
+	PaintRings(Hud, Painter, Layer, Geometry);
 }
 
-void UHudAimOverlayWidget::PaintCrosshair(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer) const
+void UHudAimOverlayWidget::PaintCrosshair(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry) const
 {
 	const FHudMetrics& M = Hud.GetMetrics();
-	const FVector2f Center = M.FromScreen(M.ViewportPx.X * 0.5f, M.ViewportPx.Y * 0.5f);
+	const FVector2f Center = ScreenToLocal(Geometry, M.ViewportPx.X * 0.5f, M.ViewportPx.Y * 0.5f);
 	const float Thickness = FMath::Max(M.DesignLen(CrosshairThickness), M.ScreenLen(1.f));
 	const FVector2f Shadow(0.f, M.ScreenLen(1.f));
 
@@ -85,13 +91,13 @@ void UHudAimOverlayWidget::PaintCrosshair(const UFlightHUDWidget& Hud, FHudPaint
 	Painter.Rect(Layer, Center - FVector2f(HalfThickness, HalfWidth), Center + FVector2f(HalfThickness, HalfWidth), CrosshairColor);
 }
 
-void UHudAimOverlayWidget::PaintTrackFrame(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer) const
+void UHudAimOverlayWidget::PaintTrackFrame(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry) const
 {
 	const FHudMetrics& M = Hud.GetMetrics();
 	const FLinearColor& Color = TrackFrameColor;
 	const float Thickness = M.ScreenLen(TrackFrameThickness);
 
-	const FVector2f Center = M.FromScreen(M.ViewportPx.X * 0.5f, M.ViewportPx.Y * 0.5f);
+	const FVector2f Center = ScreenToLocal(Geometry, M.ViewportPx.X * 0.5f, M.ViewportPx.Y * 0.5f);
 	const float Left = Center.X - M.DesignLen(180.f);
 	const float Right = Center.X + M.DesignLen(180.f);
 	const float Top = Center.Y - M.DesignLen(101.25f);
@@ -118,14 +124,14 @@ void UHudAimOverlayWidget::PaintTrackFrame(const UFlightHUDWidget& Hud, FHudPain
 	Painter.TextCenter(Layer, TEXT("TRACK"), Label, FVector2f(Center.X, Center.Y - M.DesignLen(89.25f)), TrackLabelColor);
 }
 
-void UHudAimOverlayWidget::PaintRings(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer) const
+void UHudAimOverlayWidget::PaintRings(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry) const
 {
 	const FHudMetrics& M = Hud.GetMetrics();
 	const float Thickness = M.ScreenLen(RingThickness);
 
 	for (const FHudAimRing& Ring : Hud.GetAim().Rings)
 	{
-		const FVector2f Center = M.FromScreen(Ring.ScreenPos.X, Ring.ScreenPos.Y);
+		const FVector2f Center = ScreenToLocal(Geometry, Ring.ScreenPos.X, Ring.ScreenPos.Y);
 		const float Radius = M.ScreenLen(FHudAimState::Radius(Ring.ProjectedRadiusPx)) * FHudAimState::Scale(Ring.Age);
 		const float Spin = FHudAimState::Spin(Ring.Age);
 		const FLinearColor& Base = FHudAimState::IsLocked(Ring.Age) ? RingLockedColor : RingAcquiringColor;
