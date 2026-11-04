@@ -17,7 +17,7 @@ struct FLIGHTCORE_API FFlightDebugLine
  */
 namespace FlightDebugText
 {
-	/** Ten lines: speed, position, rotation, velocity, rates, throttle, model, free look, ground, device. */
+	/** Eleven lines: speed, position, rotation, velocity, rates, throttle, model, drift, free look, ground, device. */
 	FLIGHTCORE_API TArray<FFlightDebugLine> Lines(const FFlightTelemetry& T, const FFlightBodyParams& P, const FVector& LocationCm, const FRotator& Rotation, const FVector& VelocityCmS);
 
 	/** A ten-cell bar: a '|' per filled tenth (rounded), the rest '.', the fraction clamped to 0-1. */

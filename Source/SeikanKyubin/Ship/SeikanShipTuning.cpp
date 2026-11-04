@@ -9,13 +9,21 @@ USeikanShipTuning::USeikanShipTuning()
 	// 1.666667f is a few ulps off and would move the afterburner top speed by about 0.00002 m/s.
 	Control.TopSpeed = 60.f;
 	Control.AfterburnerMultiplier = 100.f / 60.f;
+	// The drift's prototype numbers (game.ts ship.driftMinSpeed / driftMaxSpeed / driftBoostAccel / driftBoostSpeed;
+	// decision 2 of #3, design 15.1 item 2: the game ship keeps the prototype's drift values).
+	Control.DriftMinSpeed = 8.f;
+	Control.DriftMaxSpeed = 40.f;
+	Control.DriftBoostAccel = 180.f;
+	Control.DriftBoostSpeed = 120.f;
 	// The prototype's 90 deg / 104 deg vertical FOV at 16:9, in UE's horizontal degrees.
 	Control.BaseFOV = 121.28f;
 	Control.AfterburnerFOVBonus = 11.27f;
 	Control.MaxVisualRoll = 60.f; // prototype visualRollMax
-	// Decision 9: the enlarged model is read from 5.5 m back and 1.0 m up, not the plugin's sample camera.
-	Control.ArmLength = 5.5f;
-	Control.CameraHeight = 1.f;
+	// The prototype's chase camera at its distances (camera.behind 14, camera.above 2.5): the team's choice of
+	// 2026-11-03, in place of decision 9's spring arm 5.5 m back and 1.0 m up.
+	Control.bChaseCamera = true;
+	Control.ArmLength = 14.f;
+	Control.CameraHeight = 2.5f;
 	// Decision 9: the transport model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;

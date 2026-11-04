@@ -201,9 +201,10 @@ void ASeikanShipPawn::ApplyShipTuning()
 
 	const float Scale = ComputeBodyScale();
 	// The body is the physics root: scaling it scales the collision sphere. The visual root, the camera and the
-	// body-parented attach points divide the scale back out, so only the collision grows. The plugin's spring arm
-	// computes the camera in world centimetres (USpringArmComponent::UpdateDesiredArmLocation), so the arm length
-	// and socket offset do not scale with the body; the camera's own relative scale keeps its world scale at 1.
+	// body-parented attach points divide the scale back out, so only the collision grows. The plugin's camera arm
+	// computes the camera in world centimetres (the spring arm's UpdateDesiredArmLocation, and the chase camera's
+	// override of it), so the arm length and height do not scale with the body; the camera's own relative scale
+	// keeps its world scale at 1.
 	// The body is the root, so this scale is the actor's: a spawn or level scale is replaced.
 	Body->SetRelativeScale3D(FVector(Scale));
 	VisualRoot->SetRelativeScale3D(FVector(1.0 / Scale));

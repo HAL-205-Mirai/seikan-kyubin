@@ -9,6 +9,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
+#include "FlightChaseArmComponent.h"
+#include "FlightChaseCamera.h"
 #include "FlightControlMath.h"
 #include "FlightCoreMath.h"
 #include "FlightLookMath.h"
@@ -50,7 +52,7 @@ AFlightShipPawn::AFlightShipPawn()
 	VisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); // visual only: no mass, no contacts
 	VisualMesh->SetGenerateOverlapEvents(false);
 
-	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
+	SpringArm = CreateDefaultSubobject<UFlightChaseArmComponent>(TEXT("SpringArm"));
 	SpringArm->SetupAttachment(Body);
 	SpringArm->bUsePawnControlRotation = false;
 	SpringArm->bInheritPitch = true;
@@ -197,7 +199,14 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	GetEffectiveControlParams(C);
 
 	// The gameplay input blocks silence the player's input and the debug override alike, so they sit after the read.
-	const FFlightRawInput Raw = ApplyInputBlocks(ReadRawInput());
+	const FFlightRawInput RawUnblocked = ReadRawInput();
+	const FFlightRawInput Raw = ApplyInputBlocks(RawUnblocked);
+	// A release while the handbrake is blocked is the block's work, not the player's: the drift law treats it as
+	// cancelled and discards the charge without a boost. Cancelled is read off the block mask, not the raw input's
+	// held-then-dropped edge, because the flag must survive every game tick until physics reads it: a later tick
+	// that sees only the released button would overwrite a raw-edge flag with false before physics consumed it, and
+	// physics would pay the blocked handbrake's charge out as a player release.
+	const bool bHandbrakeCancelled = (GetBlockedInput() & static_cast<int32>(EFlightInputMask::Handbrake)) != 0;
 	const FFlightCommand Cmd = Pilot.Update(Raw, DeltaSeconds, P, C);
 	// Latch the change here, but say it at the end of the tick: a handler that resets or teleports the ship must not
 	// have this tick's command and tilt written back over what it set.
@@ -215,9 +224,13 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 		PhysicsCommand.BodyParams = P;
 		PhysicsCommand.ControlParams = C;
 		PhysicsCommand.Command = Cmd;
+		PhysicsCommand.bHandbrakeCancelled = bHandbrakeCancelled;
 		PhysicsCommand.bValid = true;
 	}
-	// The camera hangs on the body, so the model tilt never moves it.
+	// The camera hangs on the body, so the model tilt never moves it. Its roll follows the body's actual world yaw
+	// rate (the stick's amount understates it in a drift); the spring arm keeps the free look's own rotation, so the
+	// roll is always about the axis the view looks along, and the model's tilt never reaches it.
+	CameraRoll.Update(Body->GetPhysicsAngularVelocityInDegrees().Z, DeltaSeconds, C);
 	ApplyFlightCamera(DeltaSeconds, P, C, Pilot.FreeLookOffset, Pilot.bAfterburner);
 	// Only the visual root tilts: the body keeps the physics attitude.
 	const FQuat VisualRotation = Tilt.MeshRotation(P);
@@ -225,36 +238,81 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	{
 		VisualRoot->SetRelativeRotation(VisualRotation);
 	}
+	// The drift's snapshot arrives under the lock; the reporter (game thread alone) plays it into the frame's
+	// telemetry and queued events. Events and telemetry run at most one frame behind the physics, by the link's
+	// design.
+	FFlightDriftSnapshot SnapCopy;
+	{
+		FScopeLock Lock(&CommandLock);
+		SnapCopy = DriftSnapshot;
+	}
+	TArray<FFlightDriftEvent> DriftEvents;
+	DriftReporter.Collect(SnapCopy, DriftEvents);
 	UpdateTelemetry(DeltaSeconds, Cmd, P, C);
+	// The tick's writes are all done; the broadcasts go last and in order, so a handler resetting or teleporting the
+	// ship leaves a settled ship. The afterburner's change first, then the drift edges and the one boost the batch
+	// carried. The generation is read before the first broadcast: ResetTo from inside any of these handlers bumps
+	// the reporter's generation, and the rest of the frame's queued events are stale then (the reset closed what
+	// gameplay saw) and are not sent. The whole block is one broadcast scope: a reset from a handler queues its
+	// notifications until the block is over, so every listener of the event being sent still gets it first.
+	EnterBroadcast();
+	const uint32 DispatchedGeneration = DriftReporter.Generation;
 	if (bAfterburnerChanged)
 	{
 		OnAfterburnerChanged.Broadcast(bAfterburnerLit);
 	}
+	for (const FFlightDriftEvent& Event : DriftEvents)
+	{
+		if (DriftReporter.Generation != DispatchedGeneration)
+		{
+			break;
+		}
+		if (Event.bIsBoost)
+		{
+			OnDriftBoost.Broadcast(Event.Charge);
+		}
+		else
+		{
+			bDriftBroadcast = Event.bDrifting;
+			OnDriftChanged.Broadcast(Event.bDrifting);
+		}
+	}
+	LeaveBroadcast();
 }
 
 void AFlightShipPawn::AsyncPhysicsTickActor(float DeltaTime, float SimTime)
 {
 	// Deliberately not calling Super: it only forwards to a Blueprint event, which should not run on the physics thread.
+	FBodyInstanceAsyncPhysicsTickHandle Handle = Body->GetBodyInstanceAsyncPhysicsTickHandle();
 	FPhysicsCommand Cmd;
 	{
+		// Atomic on purpose: a ResetTo between the command copy and the generation adoption would fly the stale
+		// pre-reset command into a freshly reset state, and the no-physics spec cannot exercise that race.
 		FScopeLock Lock(&CommandLock);
 		Cmd = PhysicsCommand;
+		if (Cmd.bValid && Handle)
+		{
+			FlightDriftLink::BeginStep(DriftState, DriftStateGeneration, DriftRequests);
+		}
 	}
-	FBodyInstanceAsyncPhysicsTickHandle Handle = Body->GetBodyInstanceAsyncPhysicsTickHandle();
 	if (!Cmd.bValid || !Handle)
 	{
 		return;
 	}
-
 	const FQuat MeshWorld = Handle->R();
 	const FQuat ControlWorld = FlightCoreMath::ControlToWorld(MeshWorld, Cmd.BodyParams);
-	const FVector LinearAccel = FlightControlMath::LinearAccelWorld(ControlWorld, Handle->V(), Cmd.Command, Cmd.ControlParams, DeltaTime);
+	const FVector LinearAccel = FlightControlMath::LinearAccelWorld(DriftState, ControlWorld, Handle->V(), Cmd.Command, Cmd.bHandbrakeCancelled, Cmd.ControlParams, DeltaTime);
 	const FVector AngularAccel = FlightControlMath::AngularAccelWorld(ControlWorld, Handle->W(), Cmd.Command, Cmd.ControlParams);
 
 	// Each law works in accelerations; scale by mass and inertia once, here.
 	Handle->AddForce(LinearAccel * Handle->M());
 	const FQuat InertiaWorld = MeshWorld * Handle->RotationOfMass();
 	Handle->AddTorque(FlightCoreMath::TorqueForAngularAccel(InertiaWorld, FVector(Handle->I()), AngularAccel));
+	// After the law, under the lock: publish the post-step drift state with its generation for the game thread.
+	{
+		FScopeLock Lock(&CommandLock);
+		FlightDriftLink::EndStep(DriftState, DriftStateGeneration, DriftSnapshot);
+	}
 }
 
 void AFlightShipPawn::ResetTo(const FTransform& Where)
@@ -280,21 +338,83 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	// At rest: thrust and afterburner off, the free look centred and the model level.
 	Pilot.Reset();
 	// A physics step can still fly the command stored before the jump until the next Tick: clear the command (the
-	// parameters stay) so no thrust or stick outlives the reset.
+	// parameters stay) so no thrust or stick outlives the reset. The flight generation changes with it: the physics
+	// thread zeroes the drift state on its next step, and the reporter drops the old generation's unseen events.
+	uint32 NewGeneration = 0;
 	{
 		FScopeLock Lock(&CommandLock);
 		PhysicsCommand.Command = FFlightCommand();
+		PhysicsCommand.bHandbrakeCancelled = false;
+		NewGeneration = FlightDriftLink::RequestReset(DriftRequests);
 	}
 	Tilt.Reset();
 	// The visible model shows the body again at once; Tick keeps it level from here.
 	VisualRoot->SetRelativeRotation(FQuat::Identity);
-	// An afterburner that was lit goes out as part of the reset, before OnReset, so its handlers see a settled ship.
+	// The flight's camera roll ends with the flight: the camera is level at once, and the readout says so from here.
+	CameraRoll.Reset();
+	Telemetry.bHandbrake = false;
+	Telemetry.bDrifting = false;
+	Telemetry.DriftCharge = 0.f;
+	Telemetry.SlipDeg = 0.f;
+	Telemetry.BoostRemaining = 0.f;
+	Telemetry.BoostPower = 0.f;
+	Telemetry.CameraRollDeg = 0.f;
+	Camera->SetRelativeRotation(FRotator::ZeroRotator);
+	// The reporter starts the new generation's bookkeeping clean; what gameplay was told is bDriftBroadcast's, not
+	// the reporter's cursor, so a reset from inside a Tick's dispatch closes a drift whose closing event was still
+	// queued.
+	DriftReporter.Reset(NewGeneration);
+	const bool bReportedDrifting = bDriftBroadcast;
+	bDriftBroadcast = false;
+	// Everything above is done at once; the notifications go out at once only from outside a broadcast (see
+	// EnterBroadcast), otherwise the outermost broadcast sends them in this order when it closes. An afterburner that
+	// was lit goes out as part of the reset, before OnReset, so its handlers see a settled ship; a drifting gameplay
+	// timer closes the same way, with the drift gone from the readout too.
+	EnterBroadcast();
 	if (bAfterburnerLit)
 	{
 		bAfterburnerLit = false;
-		OnAfterburnerChanged.Broadcast(false);
+		PendingResetNotifications.Add(EResetNotification::AfterburnerOut);
 	}
-	OnReset.Broadcast();
+	if (bReportedDrifting)
+	{
+		PendingResetNotifications.Add(EResetNotification::DriftOff);
+	}
+	PendingResetNotifications.Add(EResetNotification::Reset);
+	LeaveBroadcast();
+}
+
+void AFlightShipPawn::EnterBroadcast()
+{
+	++BroadcastDepth;
+}
+
+void AFlightShipPawn::LeaveBroadcast()
+{
+	if (--BroadcastDepth > 0)
+	{
+		return;
+	}
+	// The outermost broadcast is over: send what the resets inside it queued, in order. The flush is itself inside a
+	// scope, so a reset a flushed handler asks for queues behind the rest, and the loop runs until nothing is left.
+	++BroadcastDepth;
+	for (int32 Index = 0; Index < PendingResetNotifications.Num(); ++Index)
+	{
+		switch (PendingResetNotifications[Index])
+		{
+		case EResetNotification::AfterburnerOut:
+			OnAfterburnerChanged.Broadcast(false);
+			break;
+		case EResetNotification::DriftOff:
+			OnDriftChanged.Broadcast(false);
+			break;
+		case EResetNotification::Reset:
+			OnReset.Broadcast();
+			break;
+		}
+	}
+	PendingResetNotifications.Reset();
+	--BroadcastDepth;
 }
 
 void AFlightShipPawn::TeleportTo(const FTransform& Where)
@@ -309,12 +429,25 @@ void AFlightShipPawn::TeleportTo(const FTransform& Where)
 	bCameraSnapPending = true;
 	SpringArm->bEnableCameraLag = false;
 	SpringArm->bEnableCameraRotationLag = false;
+	// The warp ends a flight's roll: the camera is level at once, in the readout from here. The drift state, and
+	// every event flight would have made, stay untouched.
+	CameraRoll.Reset();
+	Telemetry.CameraRollDeg = 0.f;
+	Camera->SetRelativeRotation(FRotator::ZeroRotator);
 }
 
 void AFlightShipPawn::AddVelocityImpulse(const FVector& DeltaVelocityMs)
 {
 	// bVelChange: DeltaVelocityMs is a speed change in m/s, so the body's mass does not scale it.
 	Body->AddImpulse(DeltaVelocityMs * FlightCoreMath::CmPerMeter, NAME_None, /*bVelChange*/ true);
+}
+
+void AFlightShipPawn::SuspendGrip(float Seconds)
+{
+	// Shared with the impact's timer: the physics thread keeps the larger of the two waitings (the link merges by
+	// max, and ignores what is not a finite positive number of seconds).
+	FScopeLock Lock(&CommandLock);
+	FlightDriftLink::RequestGripLoss(DriftRequests, Seconds);
 }
 
 void AFlightShipPawn::ApplyCameraParams(const FFlightBodyParams& P, const FFlightControlParams& C)
@@ -348,7 +481,34 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	{
 		OverrideFOV = FOVOverrides.Last().Value;
 	}
-	Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C, OverrideFOV));
+	// The chase camera (bChaseCamera) flies in the arm's own post-physics tick; the arm takes this tick's tuning and
+	// free look here. Its FOV widens with the speed rather than with the lit afterburner.
+	UFlightChaseArmComponent* ChaseArm = Cast<UFlightChaseArmComponent>(SpringArm);
+	const bool bChase = C.bChaseCamera && ChaseArm;
+	if (ChaseArm)
+	{
+		ChaseArm->SetChase(bChase, P, C, FreeLookOffset);
+	}
+	else if (C.bChaseCamera && !bWarnedNoChaseArm)
+	{
+		// A subclass that swapped the arm's class cannot chase: say so once per pawn rather than fly the spring arm silently.
+		bWarnedNoChaseArm = true;
+		UE_LOG(LogFlightControl, Warning, TEXT("%s: bChaseCamera is set, but the SpringArm is a %s, not a UFlightChaseArmComponent; the ship keeps the spring arm."),
+			*GetName(), *GetNameSafe(SpringArm ? SpringArm->GetClass() : nullptr));
+	}
+	if (bChase)
+	{
+		const double SpeedMs = Body->GetPhysicsLinearVelocity().Size() / FlightCoreMath::CmPerMeter;
+		Camera->SetFieldOfView(FFlightChaseCamera::UpdateFOV(Camera->FieldOfView, SpeedMs, DeltaSeconds, C, OverrideFOV));
+	}
+	else
+	{
+		Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C, OverrideFOV));
+	}
+	// The camera's roll is its own relative roll. FRotator roll + is clockwise looking forward, i.e. the camera's
+	// right side down for a right turn — the same sense as CameraRollDeg; it is FlightVisualTilt's quaternion form
+	// that negates there. The spec's world-space check pins the sign, and ResetTo and TeleportTo set the roll level.
+	Camera->SetRelativeRotation(FRotator(0.0, 0.0, CameraRoll.RollDeg));
 	bCameraSnapPending = false;
 }
 
@@ -380,6 +540,21 @@ void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& 
 	Telemetry.MaxPitchRateDeg = C.PitchRate;
 	Telemetry.VisualRollDeg = Tilt.RollDeg;
 	Telemetry.VisualPitchDeg = Tilt.PitchDeg;
+	// The drift's side is the reporter's: the replayed snapshot's state, at most one frame behind the physics. The
+	// handbrake is the shaped command's (the input blocks already took their share).
+	Telemetry.bHandbrake = Cmd.bHandbrake;
+	Telemetry.bDrifting = DriftReporter.bDrifting;
+	Telemetry.DriftCharge = DriftReporter.Charge;
+	Telemetry.BoostRemaining = DriftReporter.BoostRemaining;
+	Telemetry.BoostPower = DriftReporter.BoostPower;
+	Telemetry.CameraRollDeg = CameraRoll.RollDeg;
+	// The slip is the velocity's angle against the flight's nose, in degrees; under 0.1 m/s the readout is 0.
+	Telemetry.SlipDeg = 0.f;
+	if (Telemetry.SpeedMs >= 0.1f)
+	{
+		const float CosSlip = static_cast<float>(FVector::DotProduct(Velocity, GetFlightForward())) / (Telemetry.SpeedMs * FlightCoreMath::CmPerMeter);
+		Telemetry.SlipDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(CosSlip, -1.f, 1.f)));
+	}
 	if (const UFlightPlayerSettings* Settings = GetPlayerSettings())
 	{
 		Telemetry.ActiveDevice = Settings->GetActiveDevice();
@@ -389,6 +564,12 @@ void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& 
 
 void AFlightShipPawn::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit)
 {
+	// This impact costs grip: the drift law runs without it for ContactGripLossSeconds, sharing one timer over the
+	// thread hand-off with SuspendGrip's calls. Said before the broadcast, before a handler teleports the ship away.
+	{
+		FScopeLock Lock(&CommandLock);
+		FlightDriftLink::RequestGripLoss(DriftRequests, GetControlParams().ContactGripLossSeconds);
+	}
 	LastHitTime = GetWorld()->GetTimeSeconds();
 	const float Speed = FlightContact::ImpactSpeedMs(PrevVelocity, Hit.ImpactNormal, GetActorLocation(), Hit.ImpactPoint);
 	if (FlightContact::IsRecordableImpact(Speed, GetBodyParams()))
@@ -404,5 +585,9 @@ void AFlightShipPawn::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* Other
 	Contact.NormalImpulse = NormalImpulse;
 	Contact.OtherActor = OtherActor;
 	Contact.OtherComponent = OtherComponent;
+	// The contact is a broadcast scope like the tick's: a handler's ResetTo queues its notifications until the
+	// contact has reached every listener, so a listener bound later hears the hit before the reset caused by it.
+	EnterBroadcast();
 	OnContact.Broadcast(Contact);
+	LeaveBroadcast();
 }

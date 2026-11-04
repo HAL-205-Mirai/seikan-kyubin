@@ -76,7 +76,7 @@ void FFlightShipPawnSpec::Define()
 		Raw.Turn = 1.f;
 		Raw.Pitch = 1.f;
 		Input(Raw, 1.f);
-		TestEqual(TEXT("roll"), Ship->GetTelemetry().VisualRollDeg, 70.f, 0.5f);
+		TestEqual(TEXT("roll"), Ship->GetTelemetry().VisualRollDeg, Ship->GetControlParams().MaxVisualRoll, 0.5f);
 		TestEqual(TEXT("pitch"), Ship->GetTelemetry().VisualPitchDeg, 20.f, 0.5f);
 		TestFalse(TEXT("mesh turned"), Ship->GetVisualRoot()->GetRelativeRotation().Quaternion().Equals(FQuat::Identity, 1e-3));
 		Input(FFlightRawInput(), 1.f);
@@ -108,7 +108,7 @@ void FFlightShipPawnSpec::Define()
 		TestEqual(TEXT("active"), Ship->GetControlParams().TurnRate, 60.f);
 		FFlightControlParams Effective;
 		Ship->GetEffectiveControlParams(Effective);
-		TestEqual(TEXT("effective"), Effective.MaxVisualRoll, 70.f);
+		TestEqual(TEXT("effective"), Effective.MaxVisualRoll, FFlightControlParams().MaxVisualRoll);
 	});
 
 	It("tilts whatever hangs under the visual root, never the body or the camera", [this]()

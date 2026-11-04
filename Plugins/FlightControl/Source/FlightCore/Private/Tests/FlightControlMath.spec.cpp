@@ -2,6 +2,7 @@
 #include "FlightInput.h"
 #include "FlightControlMath.h"
 #include "FlightCoreMath.h"
+#include "FlightDriftState.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -10,6 +11,8 @@ BEGIN_DEFINE_SPEC(FFlightControlMathSpec, "FlightControl.Core.FlightControlMath"
 
 	FFlightBodyParams P;
 	FFlightControlParams C;
+	/** The drift state the translation flights carry through their steps (physics-thread state, stepped). */
+	FFlightDriftState Drift;
 
 	static FFlightCommand Cmd(float Thrust, bool bAfterburner = false)
 	{
@@ -19,16 +22,22 @@ BEGIN_DEFINE_SPEC(FFlightControlMathSpec, "FlightControl.Core.FlightControlMath"
 		return Out;
 	}
 
+	/** The translation law carries state across its steps (the handbrake edge, the boost timers); clear it. */
+	void ResetDrift()
+	{
+		Drift = FFlightDriftState();
+	}
+
 	/**
 	 * Translation only, 120 Hz by default, nose fixed at +X; returns the final velocity in m/s and records the
 	 * lowest and highest forward speed seen along the way.
 	 */
-	FVector Fly(FVector VelocityMs, const FFlightCommand& Command, float Seconds, double* MinForward = nullptr, double* MaxForward = nullptr, float Dt = 1.f / 120.f) const
+	FVector Fly(FVector VelocityMs, const FFlightCommand& Command, float Seconds, double* MinForward = nullptr, double* MaxForward = nullptr, float Dt = 1.f / 120.f)
 	{
 		const int32 Steps = FMath::RoundToInt(Seconds / Dt);
 		for (int32 Step = 0; Step < Steps; ++Step)
 		{
-			VelocityMs += FlightControlMath::LinearAccelWorld(FQuat::Identity, VelocityMs * FlightCoreMath::CmPerMeter, Command, C, Dt) / FlightCoreMath::CmPerMeter * Dt;
+			VelocityMs += FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, VelocityMs * FlightCoreMath::CmPerMeter, Command, false, C, Dt) / FlightCoreMath::CmPerMeter * Dt;
 			if (MinForward)
 			{
 				*MinForward = FMath::Min(*MinForward, VelocityMs.X);
@@ -163,6 +172,7 @@ void FFlightControlMathSpec::Define()
 	{
 		P = FFlightBodyParams();
 		C = FFlightControlParams();
+		ResetDrift();
 	});
 
 	Describe("Input", [this]()
@@ -255,6 +265,34 @@ void FFlightControlMathSpec::Define()
 			TestEqual(TEXT("thrust"), Out.Thrust, 0.5f, 1e-5f);
 			TestTrue(TEXT("afterburner"), Out.bAfterburner);
 		});
+		It("passes the handbrake through and keeps the afterburner dark while it is held", [this]()
+		{
+			FFlightRawInput Raw;
+			Raw.bHandbrake = true;
+			const FFlightCommand Held = FlightControlMath::ShapeInput(Raw, P, C);
+			TestTrue(TEXT("C / pad B passes through"), Held.bHandbrake);
+			Raw.bAfterburner = true;
+			Raw.Throttle = 1.f;
+			const FFlightCommand Pulled = FlightControlMath::ShapeInput(Raw, P, C);
+			TestFalse(TEXT("trigger pulled: afterburner stays dark"), Pulled.bAfterburner);
+			TestTrue(TEXT("handbrake still held"), Pulled.bHandbrake);
+			TestEqual(TEXT("the thrust itself is untouched"), Pulled.Thrust, 1.f);
+		});
+		It("changes nothing else in the command with the handbrake", [this]()
+		{
+			FFlightRawInput Raw;
+			Raw.Pitch = 0.7f;
+			Raw.Turn = -0.4f;
+			Raw.Throttle = 0.525f; // shaped to 0.5
+			const FFlightCommand Without = FlightControlMath::ShapeInput(Raw, P, C);
+			Raw.bHandbrake = true;
+			const FFlightCommand With = FlightControlMath::ShapeInput(Raw, P, C);
+			TestEqual(TEXT("pitch"), With.Pitch, Without.Pitch, 1e-6f);
+			TestEqual(TEXT("turn"), With.Turn, Without.Turn, 1e-6f);
+			TestEqual(TEXT("thrust"), With.Thrust, Without.Thrust, 1e-6f);
+			TestTrue(TEXT("afterburner unchanged"), With.bAfterburner == Without.bAfterburner);
+			TestTrue(TEXT("auto-level unchanged"), With.bAutoLevel == Without.bAutoLevel);
+		});
 	});
 
 	Describe("Translation", [this]()
@@ -272,69 +310,209 @@ void FFlightControlMathSpec::Define()
 			TestEqual(TEXT("normal"), FlightControlMath::SpeedLimit(false, C), 0.0, 1e-9);
 			TestEqual(TEXT("afterburner"), FlightControlMath::SpeedLimit(true, C), 0.0, 1e-9);
 		});
-		It("accelerates by the pull, slows by Deceleration and never passes the target in a step", [this]()
+		It("reaches TopSpeed at full thrust in 6 s, give or take a step, and holds it", [this]()
 		{
+			ResetDrift();
 			const float Dt = 1.f / 120.f;
-			TestEqual(TEXT("full from rest"), FlightControlMath::ForwardAccel(0.0, Cmd(1.f), C, Dt), 20.0, 1e-6);
-			TestEqual(TEXT("half from rest"), FlightControlMath::ForwardAccel(0.0, Cmd(0.5f), C, Dt), 10.0, 1e-6);
-			TestEqual(TEXT("at the top"), FlightControlMath::ForwardAccel(120.0, Cmd(1.f), C, Dt), 0.0, 1e-6);
-			TestEqual(TEXT("just under the top"), FlightControlMath::ForwardAccel(119.9, Cmd(1.f), C, Dt), 12.0, 1e-3);
-			TestEqual(TEXT("over the top"), FlightControlMath::ForwardAccel(200.0, Cmd(1.f), C, Dt), -20.0, 1e-6);
-			TestEqual(TEXT("released"), FlightControlMath::ForwardAccel(50.0, Cmd(0.f), C, Dt), -20.0, 1e-6);
-			TestEqual(TEXT("released near rest"), FlightControlMath::ForwardAccel(0.05, Cmd(0.f), C, Dt), -6.0, 1e-3);
-			TestEqual(TEXT("released, drifting backward"), FlightControlMath::ForwardAccel(-30.0, Cmd(0.f), C, Dt), 20.0, 1e-6);
-			TestEqual(TEXT("no step, no bound"), FlightControlMath::ForwardAccel(0.05, Cmd(0.f), C, 0.f), -20.0, 1e-6);
-		});
-		It("stops a backward drift at least as hard with a light pull as with the trigger released", [this]()
-		{
-			const float Dt = 1.f / 120.f;
-			TestEqual(TEXT("light pull"), FlightControlMath::ForwardAccel(-30.0, Cmd(0.05f), C, Dt), 20.0, 1e-6);
-			TestEqual(TEXT("full pull"), FlightControlMath::ForwardAccel(-30.0, Cmd(1.f), C, Dt), 20.0, 1e-6);
-		});
-		It("reaches TopSpeed at full thrust in TopSpeed / Acceleration and holds it", [this]()
-		{
+			const double JustBefore = Fly(FVector::ZeroVector, Cmd(1.f), 719 * Dt, nullptr, nullptr, Dt).X;
+			TestTrue(*FString::Printf(TEXT("not yet at the top, %.5f"), JustBefore), JustBefore < 120.0 - 1e-4);
+			ResetDrift();
+			TestEqual(TEXT("at the top one step past 6 s"), Fly(FVector::ZeroVector, Cmd(1.f), 721 * Dt, nullptr, nullptr, Dt).X, 120.0, 1e-3);
+			ResetDrift();
 			double Max = 0.0;
-			TestEqual(TEXT("5.9 s"), Fly(FVector::ZeroVector, Cmd(1.f), 5.9f).X, 118.0, 0.2);
-			TestEqual(TEXT("8 s"), Fly(FVector::ZeroVector, Cmd(1.f), 8.f, nullptr, &Max).X, 120.0, 1e-3);
+			TestEqual(TEXT("held"), Fly(FVector::ZeroVector, Cmd(1.f), 8.f, nullptr, &Max, Dt).X, 120.0, 1e-3);
 			TestTrue(*FString::Printf(TEXT("never over, max %.4f"), Max), Max <= 120.0 + 1e-3);
 		});
 		It("takes twice as long at half thrust, to the same top speed", [this]()
 		{
+			ResetDrift();
 			TestEqual(TEXT("6 s"), Fly(FVector::ZeroVector, Cmd(0.5f), 6.f).X, 60.0, 0.1);
+			ResetDrift();
 			TestEqual(TEXT("13 s"), Fly(FVector::ZeroVector, Cmd(0.5f), 13.f).X, 120.0, 1e-3);
 		});
 		It("slows to a stop and hovers once the trigger is released", [this]()
 		{
+			ResetDrift();
 			double Min = 1e9;
 			TestEqual(TEXT("stopped"), Fly(FVector(120.0, 0.0, 0.0), Cmd(0.f), 6.5f, &Min).X, 0.0, 1e-4);
 			TestTrue(*FString::Printf(TEXT("never backward, min %.6f"), Min), Min >= -1e-6);
 		});
 		It("raises the top speed on afterburner and slows back at Deceleration when it is let go", [this]()
 		{
+			ResetDrift();
 			const FVector Burning = Fly(FVector(120.0, 0.0, 0.0), Cmd(1.f, true), 6.f);
 			TestEqual(TEXT("afterburner top"), Burning.X, 216.0, 1e-3);
 			double Min = 1e9;
 			TestEqual(TEXT("back to the top"), Fly(Burning, Cmd(1.f), 5.f, &Min).X, 120.0, 1e-3);
 			TestTrue(TEXT("not below the top"), Min >= 120.0 - 1e-3);
 		});
-		It("pulls sideslip back onto the nose without reversing it", [this]()
+		It("turns a right-angle slip back onto the nose, the speed falling only by Deceleration", [this]()
 		{
-			const FVector V = Fly(FVector(0.0, 30.0, 0.0), Cmd(0.f), 1.f);
-			TestTrue(*FString::Printf(TEXT("sideslip gone, %.5f"), V.Y), V.Y >= 0.0 && V.Y < 0.02);
-			C.AlignGain = 1000.f;
-			TestEqual(TEXT("one 30 Hz step"), Fly(FVector(0.0, 30.0, 0.0), Cmd(0.f), 1.f / 30.f, nullptr, nullptr, 1.f / 30.f).Y, 0.0, 1e-6);
+			ResetDrift();
+			const FVector V = Fly(FVector(0.0, 120.0, 0.0), Cmd(0.f), 1.f);
+			const double Slip = FMath::RadiansToDegrees(FMath::Abs(FMath::Atan2(V.Y, V.X)));
+			TestTrue(*FString::Printf(TEXT("slip %.5f < 0.5"), Slip), Slip < 0.5);
+			TestEqual(TEXT("speed"), V.Size(), 100.0, 0.1);
 		});
-		It("brings a backward drift to rest without passing zero", [this]()
+		It("loses grip after an impact, then realigns onto the nose", [this]()
 		{
+			ResetDrift();
+			Drift.GripLossRemaining = C.ContactGripLossSeconds;
+			const FVector AfterLoss = Fly(FVector(0.0, 60.0, 0.0), Cmd(0.f), 0.3f);
+			const double SlipHold = FMath::RadiansToDegrees(FMath::Atan2(AfterLoss.Y, AfterLoss.X));
+			TestTrue(*FString::Printf(TEXT("slip %.4f held at the right angle"), SlipHold), SlipHold > 89.9);
+			const FVector Back = Fly(AfterLoss, Cmd(0.f), 0.3f);
+			const double SlipBack = FMath::RadiansToDegrees(FMath::Atan2(Back.Y, Back.X));
+			TestTrue(*FString::Printf(TEXT("slip %.4f back under 20"), SlipBack), SlipBack < 20.0);
+			TestEqual(TEXT("speed"), Back.Size(), 48.0, 0.1);
+			TestEqual(TEXT("grip loss spent"), Drift.GripLossRemaining, 0.f);
+		});
+		It("brakes a backward ship to rest in 1.5 s plus a step, without ever passing stationary", [this]()
+		{
+			// 30 m/s backward under 20 m/s^2 of braking is at rest right at 1.5 s: one step more, at the latest.
+			ResetDrift();
 			double Max = -1e9;
-			TestEqual(TEXT("stopped"), Fly(FVector(-30.0, 0.0, 0.0), Cmd(0.f), 1.6f, nullptr, &Max).X, 0.0, 1e-4);
-			TestTrue(TEXT("never forward"), Max <= 1e-6);
+			const float Dt = 1.f / 120.f;
+			TestEqual(TEXT("stopped"), Fly(FVector(-30.0, 0.0, 0.0), Cmd(0.f), 181 * Dt, nullptr, &Max).X, 0.0, 1e-4);
+			TestTrue(*FString::Printf(TEXT("never forward, max %.6f"), Max), Max <= 1e-3);
+		});
+		It("brakes a backward ship no slower with a light pull than with no pull", [this]()
+		{
+			ResetDrift();
+			TestEqual(TEXT("light pull"), Fly(FVector(-30.0, 0.0, 0.0), Cmd(0.25f), 0.75f).X, -15.0, 1e-3);
+			ResetDrift();
+			TestEqual(TEXT("no pull"), Fly(FVector(-30.0, 0.0, 0.0), Cmd(0.f), 0.75f).X, -15.0, 1e-3);
+		});
+		It("bounces an oblique backward slide sideways instead of flipping it forward", [this]()
+		{
+			ResetDrift();
+			FVector V(30.0 * FMath::Cos(FMath::DegreesToRadians(135.0)), 30.0 * FMath::Sin(FMath::DegreesToRadians(135.0)), 0.0);
+			double MaxForward = -1e9;
+			const int32 Steps = FMath::RoundToInt(0.6f * 120.f);
+			for (int32 Index = 0; Index < Steps; ++Index)
+			{
+				V += FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, V * FlightCoreMath::CmPerMeter, Cmd(0.f), false, C, 1.f / 120.f) / FlightCoreMath::CmPerMeter * (1.f / 120.f);
+				MaxForward = FMath::Max(MaxForward, V.X);
+			}
+			TestTrue(*FString::Printf(TEXT("V.X peaks at %.4f, inside the sideways band (10, 21.3]"), MaxForward), MaxForward > 10.0 && MaxForward <= 21.3);
+		});
+		It("keeps a live boost from speeding a backward bounce and lets it grip back on", [this]()
+		{
+			ResetDrift();
+			Drift.BoostRemaining = C.DriftBoostSeconds;
+			Drift.BoostPower = 1.f;
+			Drift.GripLossRemaining = C.ContactGripLossSeconds;
+			const FVector Nose = FVector::ForwardVector;
+			FVector V(30.0 * FMath::Cos(FMath::DegreesToRadians(135.0)), 30.0 * FMath::Sin(FMath::DegreesToRadians(135.0)), 0.0);
+			const float Dt = 1.f / 120.f;
+			double LastSpeed = V.Size();
+			bool GrewWhileBackward = false;
+			const int32 Steps = FMath::RoundToInt(0.6f / Dt);
+			for (int32 Index = 0; Index < Steps; ++Index)
+			{
+				const double Backward = FVector::DotProduct(V, Nose);
+				V += FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, V * FlightCoreMath::CmPerMeter, Cmd(1.f), false, C, Dt) / FlightCoreMath::CmPerMeter * Dt;
+				const double NewSpeed = V.Size();
+				if (Backward < 0.0 && NewSpeed > LastSpeed + 1e-9)
+				{
+					GrewWhileBackward = true;
+				}
+				LastSpeed = NewSpeed;
+			}
+			TestFalse(*FString::Printf(TEXT("final speed %.4f never grew while backward"), LastSpeed), GrewWhileBackward);
+			TestTrue(*FString::Printf(TEXT("0.6 s speed %.4f under DriftBoostSpeed"), LastSpeed), LastSpeed < static_cast<double>(C.DriftBoostSpeed));
+			TestTrue(TEXT("but the boost did its work after the nose came round"), LastSpeed > 70.0);
+		});
+		It("never speeds a backward ship with a live boost, and runs the boost out on time", [this]()
+		{
+			ResetDrift();
+			Drift.BoostRemaining = C.DriftBoostSeconds;
+			Drift.BoostPower = 1.f;
+			FVector V(-50.0, 0.0, 0.0);
+			const float Dt = 1.f / 120.f;
+			double LastSpeed = V.Size();
+			bool Grew = false;
+			const int32 Steps = FMath::RoundToInt(0.6f / Dt);
+			for (int32 Index = 0; Index < Steps; ++Index)
+			{
+				V += FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, V * FlightCoreMath::CmPerMeter, Cmd(1.f), false, C, Dt) / FlightCoreMath::CmPerMeter * Dt;
+				const double NewSpeed = V.Size();
+				if (NewSpeed > LastSpeed + 1e-9)
+				{
+					Grew = true;
+				}
+				LastSpeed = NewSpeed;
+			}
+			TestFalse(TEXT("never grows backward"), Grew);
+			TestEqual(TEXT("boost ran out"), Drift.BoostRemaining, 0.f);
+			TestEqual(TEXT("power gone"), Drift.BoostPower, 0.f);
+			TestTrue(*FString::Printf(TEXT("still backward, V.X %.4f"), V.X), V.X < 0.0);
+		});
+		It("grants no boost, and counts none, for a zero-second boost", [this]()
+		{
+			C.DriftBoostSeconds = 0.f;
+			ResetDrift();
+			FFlightCommand Held = Cmd(1.f);
+			Held.bHandbrake = true;
+			const FVector Sliding = Fly(FVector(0.0, 80.0, 0.0), Held, 0.5f, nullptr, nullptr, 1.f / 120.f);
+			TestTrue(*FString::Printf(TEXT("charge %.4f built"), Drift.Charge), Drift.Charge >= C.DriftBoostMinCharge);
+			Fly(Sliding, Cmd(1.f), 1.f / 120.f, nullptr, nullptr, 1.f / 120.f);
+			// A boost with no seconds never runs, so the release must not report one to the game either.
+			TestEqual(TEXT("no boost counted"), Drift.BoostCount, 0);
+			TestEqual(TEXT("no time"), Drift.BoostRemaining, 0.f);
+			TestEqual(TEXT("no power"), Drift.BoostPower, 0.f);
+			TestEqual(TEXT("the charge is spent anyway"), Drift.Charge, 0.f);
 		});
 		It("has no gravity", [this]()
 		{
+			ResetDrift();
 			TestTrue(TEXT("at rest stays at rest"), Fly(FVector::ZeroVector, Cmd(0.f), 3.f).IsNearlyZero(1e-9));
 		});
-		It("stays finite with edge tuning", [this]()
+		It("does nothing at Dt 0 and leaves the drift state alone", [this]()
+		{
+			ResetDrift();
+			Drift.Charge = 0.5f;
+			Drift.bDrifting = true;
+			Drift.BoostRemaining = 0.3f;
+			Drift.BoostPower = 0.4f;
+			Drift.GripLossRemaining = 0.2f;
+			Drift.DriftTransitions = 2;
+			Drift.BoostCount = 1;
+			Drift.bHandbrakeHeld = true;
+			const FVector Out = FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, FVector(50.0, 40.0, -10.0) * FlightCoreMath::CmPerMeter, Cmd(1.f), false, C, 0.f);
+			TestTrue(TEXT("no accel"), Out.IsNearlyZero());
+			TestTrue(TEXT("state untouched"), Drift.Charge == 0.5f && Drift.bDrifting && Drift.BoostRemaining == 0.3f && Drift.BoostPower == 0.4f
+				&& Drift.GripLossRemaining == 0.2f && Drift.DriftTransitions == 2 && Drift.BoostCount == 1 && Drift.bHandbrakeHeld);
+		});
+		It("charges at the full rate when TopSpeed is zero, without a NaN", [this]()
+		{
+			C.TopSpeed = 0.f;
+			ResetDrift();
+			FFlightCommand Held = Cmd(1.f);
+			Held.bHandbrake = true;
+			Fly(FVector(0.0, 80.0, 0.0), Held, 0.5f, nullptr, nullptr, 1.f / 120.f);
+			TestTrue(*FString::Printf(TEXT("charge %.5f finite and above 0.4"), Drift.Charge), FMath::IsFinite(Drift.Charge) && Drift.Charge > 0.4f);
+		});
+		It("clamps DriftMinSlip at 90", [this]()
+		{
+			C.DriftMinSlip = 120.f;
+			ResetDrift();
+			FFlightCommand Held = Cmd(1.f);
+			Held.bHandbrake = true;
+			Fly(FVector(0.0, 80.0, 0.0), Held, 0.2f);
+			TestTrue(TEXT("drifting at a right-angle slip"), Drift.bDrifting);
+			TestTrue(*FString::Printf(TEXT("charging, %.4f"), Drift.Charge), Drift.Charge > 0.1f);
+		});
+		It("grants no boost on plain flight with a zero charge threshold", [this]()
+		{
+			C.DriftBoostMinCharge = 0.f;
+			ResetDrift();
+			Fly(FVector(120.0, 0.0, 0.0), Cmd(1.f), 1.f);
+			TestEqual(TEXT("no boost"), Drift.BoostCount, 0);
+			TestEqual(TEXT("no timer"), Drift.BoostRemaining, 0.f);
+			TestEqual(TEXT("no charge"), Drift.Charge, 0.f);
+		});
+		It("stays finite with degenerate and negative tuning", [this]()
 		{
 			C.Acceleration = 0.f;
 			C.Deceleration = 0.f;
@@ -345,9 +523,37 @@ void FFlightControlMathSpec::Define()
 			{
 				for (const double Speed : { -50.0, 0.0, 50.0 })
 				{
-					TestFalse(TEXT("forward finite"), FMath::IsNaN(FlightControlMath::ForwardAccel(Speed, Cmd(1.f, true), C, Dt)));
-					TestFalse(TEXT("world finite"), FlightControlMath::LinearAccelWorld(FQuat::Identity, FVector(Speed, 40.0, -10.0) * 100.0, Cmd(1.f, true), C, Dt).ContainsNaN());
+					ResetDrift();
+					const FVector Out = FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, FVector(Speed, 40.0, -10.0) * FlightCoreMath::CmPerMeter, Cmd(1.f, true), false, C, Dt);
+					TestFalse(TEXT("zero-tuning finite"), Out.ContainsNaN());
 				}
+			}
+			C.Acceleration = -20.f; C.Deceleration = -20.f; C.TopSpeed = -120.f; C.AlignGain = -8.f;
+			C.AfterburnerMultiplier = -0.5f;
+			C.DriftChargeRate = -1.f; C.DriftSteerRate = -40.f; C.DriftTurnMultiplier = -1.5f; C.DriftAlignGain = -1.f;
+			C.DriftBoostAccel = -360.f; C.DriftBoostSpeed = -240.f; C.DriftMaxSpeed = -80.f; C.DriftMinSpeed = -16.f;
+			C.ContactGripLossSeconds = -0.35f; C.DriftBoostMinCharge = -0.5f; C.DriftBoostSeconds = -0.6f;
+			for (const float Dt : { 0.f, 1.f / 120.f })
+			{
+				for (const double Speed : { -50.0, 0.0, 50.0 })
+				{
+					ResetDrift();
+					const FVector Out = FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, FVector(Speed - 30.0, 40.0, -10.0) * FlightCoreMath::CmPerMeter, Cmd(1.f, true), false, C, Dt);
+					TestFalse(TEXT("negative-tuning finite"), Out.ContainsNaN());
+					TestFalse(TEXT("charge finite"), FMath::IsNaN(Drift.Charge));
+					TestFalse(TEXT("boost finite"), FMath::IsNaN(Drift.BoostRemaining));
+				}
+			}
+			// And a drifting flight across both branches, several steps.
+			ResetDrift();
+			FVector V(-50.0, 40.0, -10.0);
+			FFlightCommand DriftCmd = Cmd(1.f);
+			DriftCmd.Turn = 1.f;
+			DriftCmd.bHandbrake = true;
+			for (int32 Index = 0; Index < 20; ++Index)
+			{
+				V += FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, V * FlightCoreMath::CmPerMeter, DriftCmd, false, C, 1.f / 120.f) / FlightCoreMath::CmPerMeter * (1.f / 120.f);
+				TestFalse(*FString::Printf(TEXT("drifting step %d finite, V %s"), Index, *V.ToString()), V.ContainsNaN());
 			}
 		});
 	});
@@ -412,6 +618,22 @@ void FFlightControlMathSpec::Define()
 			const FVector T = FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C);
 			TestEqual(TEXT("yaw"), YawRateDeg(T), 60.0, 1e-6);
 			TestTrue(TEXT("only about world up"), FVector(T.X, T.Y, 0.0).IsNearlyZero(1e-9));
+		});
+
+		It("turns at TurnRate x DriftTurnMultiplier with the handbrake, TurnRate without", [this]()
+		{
+			FFlightCommand Held = Stick(1.f, 0.f);
+			Held.bHandbrake = true;
+			TestEqual(TEXT("with the handbrake: 60 x 1.5"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Held, C)), 90.0, 1e-6);
+			TestEqual(TEXT("without"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C)), 60.0, 1e-6);
+		});
+
+		It("floors a negative DriftTurnMultiplier at no turn, not a reversed one", [this]()
+		{
+			C.DriftTurnMultiplier = -2.f;
+			FFlightCommand Held = Stick(1.f, 0.f);
+			Held.bHandbrake = true;
+			TestEqual(TEXT("no turn"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Held, C)), 0.0, 1e-9);
 		});
 
 		It("turns flat with the nose up", [this]()
@@ -496,11 +718,30 @@ void FFlightControlMathSpec::Define()
 			}
 		});
 
+		It("with the handbrake the yaw rate reaches up to TurnRate x DriftTurnMultiplier and the wings stay level", [this]()
+		{
+			for (const float Dt : { 1.f / 120.f, 1.f / 30.f })
+			{
+				FFlightCommand Held = Stick(1.f, 0.f);
+				Held.bHandbrake = true;
+				FQuat Q = FQuat::Identity;
+				FVector W = FVector::ZeroVector;
+				double MaxAbsBank = 0.0;
+				double MaxPitch = 0.0;
+				Q = Fly(Q, W, Held, 2.f, MaxAbsBank, MaxPitch, Dt);
+				TestEqual(*FString::Printf(TEXT("%.0f Hz: yaw rate %.4f"), 1.f / Dt, YawRateDeg(W)), YawRateDeg(W),
+					C.TurnRate * static_cast<double>(C.DriftTurnMultiplier), 1.0);
+				TestTrue(*FString::Printf(TEXT("%.0f Hz: wings level, %.4f"), 1.f / Dt, MaxAbsBank), MaxAbsBank < 1.0);
+				TestTrue(*FString::Printf(TEXT("%.0f Hz: pitch %.4f"), 1.f / Dt, PitchOf(Q)), FMath::Abs(PitchOf(Q)) < 0.1);
+			}
+		});
+
 		It("turns in place without moving", [this]()
 		{
 			FQuat Q = FQuat::Identity;
 			FVector W = FVector::ZeroVector;
 			FVector VelocityMs = FVector::ZeroVector;
+			ResetDrift();
 			double MaxAbsBank = 0.0;
 			double MaxPitch = 0.0;
 			const FFlightCommand Command = Stick(1.f, 0.f);
@@ -510,7 +751,7 @@ void FFlightControlMathSpec::Define()
 			{
 				W += FlightControlMath::AngularAccelWorld(Q, W, Command, C) * Dt;
 				Q = FlightCoreMath::IntegrateRotation(Q, W, Dt);
-				VelocityMs += FlightControlMath::LinearAccelWorld(Q, VelocityMs * FlightCoreMath::CmPerMeter, Command, C, Dt) / FlightCoreMath::CmPerMeter * Dt;
+				VelocityMs += FlightControlMath::LinearAccelWorld(Drift, Q, VelocityMs * FlightCoreMath::CmPerMeter, Command, false, C, Dt) / FlightCoreMath::CmPerMeter * Dt;
 				MaxAbsBank = FMath::Max(MaxAbsBank, FMath::Abs(static_cast<double>(RollOf(Q))));
 				MaxPitch = FMath::Max(MaxPitch, FMath::Abs(static_cast<double>(PitchOf(Q))));
 			}

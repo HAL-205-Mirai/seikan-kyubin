@@ -2,9 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "FlightBodyParams.h"
+#include "FlightCameraRoll.h"
 #include "FlightContact.h"
 #include "FlightControlParams.h"
 #include "FlightControlTuning.h"
+#include "FlightDriftLink.h"
+#include "FlightDriftState.h"
 #include "FlightInput.h"
 #include "FlightInputActions.h"
 #include "FlightPilot.h"
@@ -77,6 +80,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightResetSignature OnReset;
 	/** When the afterburner lights or goes out. */
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightAfterburnerSignature OnAfterburnerChanged;
+	/** When the drift starts or ends. */
+	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightDriftSignature OnDriftChanged;
+	/** When releasing the handbrake granted a boost, with its charge (0-1). */
+	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightDriftBoostSignature OnDriftBoost;
 
 	/** Puts the ship at Where, at rest: no linear or angular velocity, thrust and afterburner off, view centred, model level; then OnReset. */
 	UFUNCTION(BlueprintCallable, Category = "Flight") void ResetTo(const FTransform& Where);
@@ -89,6 +96,8 @@ public:
 	/** Silences Mask's inputs for Reason until UnblockInput(Reason); blocking the same Reason again replaces its mask. */
 	UFUNCTION(BlueprintCallable, Category = "Flight") void BlockInput(FName Reason, UPARAM(meta = (Bitmask, BitmaskEnum = "/Script/FlightShip.EFlightInputMask")) int32 Mask);
 	UFUNCTION(BlueprintCallable, Category = "Flight") void UnblockInput(FName Reason);
+	/** Asks the physics thread for at least Seconds of lost grip (knockback, a bounce, ice): shares the impact's timer. */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void SuspendGrip(float Seconds);
 	/** The union of every reason's mask. */
 	UFUNCTION(BlueprintPure, Category = "Flight") int32 GetBlockedInput() const;
 
@@ -122,6 +131,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> VisualMesh;
 
+	/** The camera's arm, a UFlightChaseArmComponent: the engine's spring arm, or the chase camera with bChaseCamera. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USpringArmComponent> SpringArm;
 
@@ -158,6 +168,13 @@ private:
 	void ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner);
 	void UpdateTelemetry(float DeltaSeconds, const FFlightCommand& Cmd, const FFlightBodyParams& P, const FFlightControlParams& C);
 
+	/** What a ResetTo tells gameplay, in the order it is told. */
+	enum class EResetNotification : uint8 { AfterburnerOut, DriftOff, Reset };
+	/** A multicast cannot be cut short, so a reset inside an event broadcast does its state work at once but queues its
+	 *  notifications; the outermost broadcast sends them when it closes (the flush is a broadcast too). */
+	void EnterBroadcast();
+	void LeaveBroadcast();
+
 	UPROPERTY(Transient)
 	TObjectPtr<UPhysicalMaterial> PhysMaterial;
 
@@ -167,12 +184,29 @@ private:
 	FFlightVisualTilt Tilt;
 	FFlightTelemetry Telemetry;
 	FFlightLandingDetector Landing;
+	/** The drift's step-to-step state, owned by the physics thread; the game thread never reads it directly. */
+	FFlightDriftState DriftState;
+	/** The flight generation the physics thread's DriftState belongs to; only the physics thread and the link touch it. */
+	uint32 DriftStateGeneration = 0;
+	/** The camera's roll: eased from the body's world yaw rate, shown by the camera component's relative roll. The plugin
+	 *  owns that component's whole relative rotation (it is set every tick), so a ship that wants a camera pitch or yaw
+	 *  sets it on the spring arm. */
+	FFlightCameraRoll CameraRoll;
+	/** The drift's reported side: plays each snapshot into the frame's drift and boost events and this frame's telemetry. */
+	FFlightDriftReporter DriftReporter;
+	/** The drift state gameplay has been told: set just before each OnDriftChanged, so a reset closes what it saw. */
+	bool bDriftBroadcast = false;
+	/** The event broadcasts running now (Tick's, ResetTo's and OnContact's), and the reset notifications waiting for them to end. */
+	int32 BroadcastDepth = 0;
+	TArray<EResetNotification> PendingResetNotifications;
 	FVector PrevVelocity = FVector::ZeroVector;
 	double LastHitTime = -1.0e9;
 	bool bDebugOverride = false;
 	FFlightRawInput DebugInput;
 	/** The missing-Enhanced-Input warning is said once per pawn, however often it is possessed. */
 	bool bWarnedNoEnhancedInput = false;
+	/** The chase camera's no-chase-arm warning is said once per pawn. */
+	bool bWarnedNoChaseArm = false;
 
 	/** Gameplay input blocks by reason; GetBlockedInput is their union. */
 	TMap<FName, int32> InputBlocks;
@@ -194,8 +228,18 @@ private:
 		FFlightBodyParams BodyParams;
 		FFlightControlParams ControlParams;
 		FFlightCommand Command;
+		/** True while the handbrake is blocked (GetBlockedInput's mask bit): any release physics sees during the block
+		 *  discards the charge instead of boosting. */
+		bool bHandbrakeCancelled = false;
 		bool bValid = false;
 	};
 	FCriticalSection CommandLock;
 	FPhysicsCommand PhysicsCommand;
+	/** The drift's thread hand-off, under CommandLock next to the command: gameplay's requests in, one snapshot out. */
+	FFlightDriftRequests DriftRequests;
+	/** The drift's thread hand-off, under CommandLock next to the requests: the physics thread's post-step state. */
+	FFlightDriftSnapshot DriftSnapshot;
+
+	/** The drift spec writes Snapshot and reads Requests under CommandLock; Tick drives the dispatch with no physics. */
+	friend class FFlightShipDriftSpec;
 };

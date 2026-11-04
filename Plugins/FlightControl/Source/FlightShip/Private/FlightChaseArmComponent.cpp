@@ -1,0 +1,58 @@
+#include "FlightChaseArmComponent.h"
+
+#include "Components/PrimitiveComponent.h"
+#include "FlightCoreMath.h"
+
+void UFlightChaseArmComponent::SetChase(bool bInChase, const FFlightBodyParams& InBody, const FFlightControlParams& InControl,
+	const FVector2D& InFreeLookDeg)
+{
+	if (bChase && !bInChase)
+	{
+		Chase.Reset();
+	}
+	bChase = bInChase;
+	Body = InBody;
+	Control = InControl;
+	FreeLookDeg = InFreeLookDeg;
+}
+
+void UFlightChaseArmComponent::ApplyWorldOffset(const FVector& InOffset, bool bWorldShift)
+{
+	Super::ApplyWorldOffset(InOffset, bWorldShift);
+	// The chase camera's lagged location is in world space, like the spring arm's own lag state the engine shifts.
+	if (Chase.bStarted)
+	{
+		Chase.LocationCm += InOffset;
+	}
+}
+
+void UFlightChaseArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag, bool bDoRotationLag, float DeltaTime)
+{
+	if (!bChase)
+	{
+		// The chase camera never runs the spring arm's update, so the spring arm's lag state is where it last ran
+		// (maybe the spawn): its first frame back runs without lag, which reseeds that state on the ship's pose.
+		const bool bReseed = bWasChasing;
+		bWasChasing = false;
+		Super::UpdateDesiredArmLocation(bDoTrace, bDoLocationLag && !bReseed, bDoRotationLag && !bReseed, DeltaTime);
+		return;
+	}
+	bWasChasing = true;
+
+	// The ship is the arm's parent, the body: its location, its nose (the control frame's, as GetFlightForward reads
+	// it) and its speed, all as physics left them this frame.
+	USceneComponent* Parent = GetAttachParent();
+	const FTransform ShipTransform = Parent ? Parent->GetComponentTransform() : GetComponentTransform();
+	const FVector Nose = FlightCoreMath::ControlToWorld(ShipTransform.GetRotation(), Body).GetForwardVector();
+	UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Parent);
+	const double SpeedMs = Primitive ? Primitive->GetPhysicsLinearVelocity().Size() / FlightCoreMath::CmPerMeter : 0.0;
+	const FQuat Rotation = Chase.Update(ShipTransform.GetLocation(), Nose, FreeLookDeg, SpeedMs, DeltaTime, !bDoLocationLag, Control);
+
+	// The camera hangs on the arm's socket: hand it the chase camera's world transform the way the spring arm does.
+	bIsCameraFixed = false;
+	UnfixedCameraPosition = Chase.LocationCm;
+	const FTransform Relative = FTransform(Rotation, Chase.LocationCm).GetRelativeTransform(GetComponentTransform());
+	RelativeSocketLocation = Relative.GetLocation();
+	RelativeSocketRotation = Relative.GetRotation();
+	UpdateChildTransforms();
+}

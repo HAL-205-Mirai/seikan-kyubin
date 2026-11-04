@@ -113,8 +113,18 @@ void FSeikanShipTuningSpec::Define()
 		TestEqual(TEXT("BaseFOV"), Numbers->Control.BaseFOV, 121.28f, 1e-4f);
 		TestEqual(TEXT("AfterburnerFOVBonus"), Numbers->Control.AfterburnerFOVBonus, 11.27f, 1e-4f);
 		TestEqual(TEXT("MaxVisualRoll"), Numbers->Control.MaxVisualRoll, 60.f, 1e-4f);
-		TestEqual(TEXT("ArmLength"), Numbers->Control.ArmLength, 5.5f, 1e-4f);
-		TestEqual(TEXT("CameraHeight"), Numbers->Control.CameraHeight, 1.f, 1e-4f);
+		// The prototype's chase camera at its distances (the team's choice of 2026-11-03, replacing decision 9's 5.5 / 1).
+		TestTrue(TEXT("bChaseCamera"), Numbers->Control.bChaseCamera);
+		TestEqual(TEXT("ArmLength"), Numbers->Control.ArmLength, 14.f, 1e-4f);
+		TestEqual(TEXT("CameraHeight"), Numbers->Control.CameraHeight, 2.5f, 1e-4f);
+
+		// The drift's prototype numbers: game.ts ship.driftMinSpeed 8, driftMaxSpeed 40, driftBoostAccel 180 and
+		// driftBoostSpeed 120 — decision 2 of #3, design 15.1 item 2 (the game ship keeps the prototype's drift
+		// values); every other drift parameter already matches the plugin's defaults.
+		TestEqual(TEXT("DriftMinSpeed"), Numbers->Control.DriftMinSpeed, 8.f, 1e-4f);
+		TestEqual(TEXT("DriftMaxSpeed"), Numbers->Control.DriftMaxSpeed, 40.f, 1e-4f);
+		TestEqual(TEXT("DriftBoostAccel"), Numbers->Control.DriftBoostAccel, 180.f, 1e-4f);
+		TestEqual(TEXT("DriftBoostSpeed"), Numbers->Control.DriftBoostSpeed, 120.f, 1e-4f);
 
 		// The ship's size: the model's 2.6 m bounding sphere, the transport's -90 yaw and the 1 m collision.
 		TestEqual(TEXT("ModelRadiusM"), Numbers->ModelRadiusM, 2.6f, 1e-4f);
@@ -148,6 +158,11 @@ void FSeikanShipTuningSpec::Define()
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, MaxVisualRoll),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, ArmLength),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraHeight),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, bChaseCamera),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSpeed),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMaxSpeed),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostAccel),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostSpeed),
 		};
 		for (TFieldIterator<FProperty> Property(FFlightControlParams::StaticStruct()); Property; ++Property)
 		{
@@ -303,8 +318,8 @@ void FSeikanShipTuningSpec::Define()
 			2.f * OneMetreM, 1e-4f);
 		TestEqual(TEXT("the twin's GroundClearance"), Twin->ShipTuning->Body.GroundClearance, OneMetreM, 1e-4f);
 
-		// The camera hangs on the body through the plugin's spring arm, which computes in world cm: tick each ship
-		// once to write the arm's values, then its arm, and compare where the camera ends up.
+		// The camera hangs on the body through the plugin's camera arm (the chase camera here), which computes in world
+		// cm: tick each ship once to write the arm's values, then its arm, and compare where the camera ends up.
 		for (ASeikanShipPawn* Ship : { Twin, Scaled })
 		{
 			TickShip(Ship, 1.0f / 120.0f);
@@ -321,8 +336,10 @@ void FSeikanShipTuningSpec::Define()
 				*Camera->GetComponentLocation().ToString(), *TwinCamera->GetComponentLocation().ToString()),
 				Camera->GetComponentLocation().Equals(TwinCamera->GetComponentLocation(), 1e-2));
 			const FVector FromShip = Camera->GetComponentLocation() - Scaled->GetActorLocation();
-			TestTrue(*FString::Printf(TEXT("5.5 m back and 1 m up, not scaled: %s"), *FromShip.ToString()),
-				FromShip.Equals(FVector(-550.0, 0.0, 100.0), 1e-2));
+			TestTrue(*FString::Printf(TEXT("14 m back and 2.5 m up, not scaled: %s"), *FromShip.ToString()),
+				FromShip.Equals(FVector(-1400.0, 0.0, 250.0), 1e-2));
+			TestTrue(TEXT("the chase camera looks at the ship"),
+				(Camera->GetForwardVector() | (-FromShip).GetSafeNormal()) > 1.0 - 1e-6);
 			TestTrue(*FString::Printf(TEXT("the camera's world scale is 1: %s"), *Camera->GetComponentScale().ToString()),
 				Camera->GetComponentScale().Equals(FVector::OneVector, 1e-3));
 		}

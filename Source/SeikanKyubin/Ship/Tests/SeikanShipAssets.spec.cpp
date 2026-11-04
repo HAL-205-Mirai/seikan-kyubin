@@ -9,6 +9,8 @@
 #include "Misc/PackageName.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Engine/World.h"
+#include "FlightChaseArmComponent.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
 #include "Ship/SeikanShipTuning.h"
@@ -137,13 +139,18 @@ void FSeikanShipAssetsSpec::Define()
 			}
 		}
 
-		// Without the nine actions and the context the ship ignores every input, and the plugin only logs a warning.
+		// Without the ten actions and the context the ship ignores every input, and the plugin only logs a warning.
 		const FFlightInputActions& Wiring = ShipDefaults->GetInputActions();
 		TestTrue(TEXT("every flight action and the mapping context are assigned"), Wiring.IsComplete());
 		if (TestNotNull(TEXT("the flight mapping context"), Wiring.Context.Get()))
 		{
 			TestEqual(TEXT("the plugin's mapping context"), Wiring.Context->GetPathName(),
 				FString(TEXT("/FlightControl/Input/IMC_Flight.IMC_Flight")));
+		}
+		if (TestNotNull(TEXT("the handbrake action"), Wiring.Handbrake.Get()))
+		{
+			TestEqualSensitive(TEXT("the plugin's handbrake action"), Wiring.Handbrake->GetPathName(),
+				FString(TEXT("/FlightControl/Input/IA_FlightHandbrake.IA_FlightHandbrake")));
 		}
 	});
 
@@ -243,6 +250,34 @@ void FSeikanShipAssetsSpec::Define()
 				Sphere.Center.IsNearlyZero(1.0));
 			TestEqual(TEXT("the sphere's radius"), Sphere.Radius, ExpectedRadiusCm, 1.f);
 		}
+	});
+
+	It("gives BP_SeikanShip the chase arm, chasing after a tick", [this]()
+	{
+		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
+		if (!TestNotNull(TEXT("BP_SeikanShip (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), ShipClass))
+		{
+			return;
+		}
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		if (!TestNotNull(TEXT("test world"), World))
+		{
+			return;
+		}
+		ASeikanShipPawn* Ship = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
+		if (TestNotNull(TEXT("a BP_SeikanShip instance"), Ship))
+		{
+			// The Blueprint was saved when the arm was a plain USpringArmComponent; loading keeps the native subclass.
+			USpringArmComponent* Arm = Ship->FindComponentByClass<USpringArmComponent>();
+			UFlightChaseArmComponent* ChaseArm = Cast<UFlightChaseArmComponent>(Arm);
+			if (TestNotNull(TEXT("the arm is a UFlightChaseArmComponent"), ChaseArm))
+			{
+				static_cast<AActor*>(Ship)->Tick(1.f / 60.f);
+				ChaseArm->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
+				TestTrue(TEXT("the game ship chases"), ChaseArm->IsChasing());
+			}
+		}
+		World->DestroyWorld(false);
 	});
 
 	It("makes BP_SeikanShip fly on its own built-in tuning", [this]()

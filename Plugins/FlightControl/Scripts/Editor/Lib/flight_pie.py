@@ -67,6 +67,9 @@ def sample(pawn):
         "pitch": t.pitch_deg, "roll": t.roll_deg, "landed": t.landed,
         "ang_speed": body.get_physics_angular_velocity_in_degrees().length(),
         "throttle": t.throttle, "max_pitch_rate": t.max_pitch_rate_deg,
+        "handbrake": t.handbrake, "drifting": t.drifting, "drift_charge": t.drift_charge,
+        "slip_deg": t.slip_deg, "boost_remaining": t.boost_remaining, "boost_power": t.boost_power,
+        "camera_roll": t.camera_roll_deg,
         "sideslip": sideslip,
         "heading": math.degrees(math.atan2(forward.y, forward.x)),
         "location": [location.x, location.y, location.z],
@@ -102,7 +105,7 @@ def _set_background_throttle(enabled):
 
 
 def run_phases(name, map_path, phases, evaluate, result_path, on_phase_start=None, on_finish=None, on_tick=None,
-               expected_checks=None):
+               expected_checks=None, on_phase_end=None):
     """Opens map_path, starts PIE and flies phases: [(phase_name, game_seconds, override dict or None)];
     evaluate(state) -> {check: bool}; expected_checks, when given, is the number of checks the run must produce.
 
@@ -111,6 +114,9 @@ def run_phases(name, map_path, phases, evaluate, result_path, on_phase_start=Non
 
     on_tick(phase_name, pawn) runs on every editor tick while a phase is running, for checks that must hold
     throughout a phase rather than at its end.
+
+    on_phase_end(phase_name, pawn) runs once, in the tick that samples a finished phase, just before sample() —
+    a check reading event counts "when this phase ended" reads what it just recorded, not the run's final counts.
 
     on_finish() runs once PIE end has been requested, before evaluate (clean-up whose result evaluate may check).
     The player's saved settings (SAVE_SLOTS) are set aside first, so every run flies with the defaults, and put
@@ -223,6 +229,8 @@ def run_phases(name, map_path, phases, evaluate, result_path, on_phase_start=Non
                     on_tick(phases[index][0], pawn)
                 return
             if index >= 0:
+                if on_phase_end:
+                    on_phase_end(phases[index][0], pawn)
                 state["samples"][phases[index][0]] = sample(pawn)
             index += 1
             if index == len(phases):

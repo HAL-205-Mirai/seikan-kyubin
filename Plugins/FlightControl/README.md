@@ -97,7 +97,7 @@ Make a Blueprint subclass of `AFlightShipPawn` and set:
 
 - **BodyMesh** — the body's static mesh; it carries the collision, the mass and the camera.
 - **Tuning** — a `UFlightControlTuning` data asset (see *Tuning*); with none set the code defaults are flown.
-- **InputActions** — the nine input actions and the `IMC_Flight` context (see *Input*).
+- **InputActions** — the ten input actions and the `IMC_Flight` context (see *Input*).
 
 The body is the simulated, collidable root and is hidden in game. `VisualRoot` is its child and carries the visible
 model, which tilts with the stick while the body, collision and camera do not.
@@ -136,10 +136,13 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
   stick curve), the camera probe radius, contact (friction, restitution, contact window/altitude, landed and impact
   thresholds, `GroundClearance`) and the altitude trace range.
 - **Control** (`FFlightControlParams`) — speed (`Acceleration`, `Deceleration`, `TopSpeed`,
-  `AfterburnerMultiplier`, `AlignGain`), turn (`TurnRate`, `PitchRate`, `bInvertPitch`, `ControlInterpSpeed`,
-  `MaxAngularAccel`, `AutoLevelGain`, `MaxPitch`, `PitchLimitGain`), the model tilt (`MaxVisualRoll`,
-  `MaxVisualPitch`, `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free
-  look).
+  `AfterburnerMultiplier`, `AlignGain`, `ContactGripLossSeconds`), turn (`TurnRate`, `PitchRate`, `bInvertPitch`,
+  `ControlInterpSpeed`, `MaxAngularAccel`, `AutoLevelGain`, `MaxPitch`, `PitchLimitGain`), the drift (the `Drift…`
+  values: turn multiplier, steer rate, align gain, charge rate, min and max speed, min slip, boost charge, seconds,
+  acceleration and speed — listed in [Drift](#drift)), the model tilt (`MaxVisualRoll`, `MaxVisualPitch`,
+  `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free look, the chase
+  camera: `bChaseCamera`, `CameraSpeedTiltDeg`, `CameraTiltInterpSpeed`, and the camera roll: `CameraRollMax`,
+  `CameraRollDeadzone`, `CameraRollInterpSpeed`).
 
 `TurnRate` (flat turn) and `PitchRate` are fixed rates in degrees per second, independent of speed; only the pitch
 limit slows the nose near `MaxPitch`. The model's extra pitch is held inside the same limit: body pitch plus model
@@ -166,6 +169,7 @@ Input user settings):
 | Pitch | Left stick Y (stick forward = nose down) | W / S (W = nose down) | `Flight_PitchDown_KBM`, `Flight_PitchUp_KBM` |
 | Throttle | Right trigger, or A held (full thrust) | Left Shift | `Flight_Thrust_Pad`, `Flight_ThrustButton_Pad`, `Flight_Thrust_KBM` |
 | Afterburner | A with the right trigger pulled | Space (with Left Shift) | `Flight_Afterburner_Pad`, `Flight_Afterburner_KBM` |
+| Handbrake | B | C | `Flight_Handbrake_Pad`, `Flight_Handbrake_KBM` |
 | Auto level | Y (hold) | R (hold) | `Flight_AutoLevel_Pad`, `Flight_AutoLevel_KBM` |
 | Free look | Right stick | Right mouse held + mouse | `Flight_FreeLook_KBM` |
 | Look | Right stick (`IA_FlightLookStick`) | Mouse (`IA_FlightLook`) | fixed axes |
@@ -190,12 +194,80 @@ frame and keeps no save — the game's own settings screen owns persistence:
   stick rate.
 - `GetActiveDevice` — `KeyboardMouse` or `Gamepad`, the device the player used last (for a key overlay).
 
+## Drift
+
+The handbrake — **C** on the keyboard, **B** on the pad; both keys are rebindable as `Flight_Handbrake_KBM` /
+`Flight_Handbrake_Pad` — makes the ship slide. Holding it acts at once, drifting or not: the nose turns
+`DriftTurnMultiplier` (1.5) times faster than the stick's `TurnRate`, the velocity swings toward the nose at up to
+`DriftSteerRate` (40 deg/s with the stick at full turn), and the speed is capped at `DriftMaxSpeed` (80 m/s),
+braking down to the cap when the ship is over it. The thrust follows the velocity, not the nose, while the handbrake
+is held: it speeds the slide up along its path (from a standstill, along the nose). The ship counts as *drifting* on top of all that once it moves
+faster than `DriftMinSpeed` (16 m/s) and slips at least `DriftMinSlip` (10 deg); drifting is what fires
+`OnDriftChanged` and fills the charge.
+
+Thrusting (the trigger, or the pad's A) while drifting charges the release boost at `DriftChargeRate` (1 /s) × sin(slip) ×
+min(speed / `TopSpeed`, 1), capped at 1 — about 0.7 /s at the cap on the sample ship. Releasing the handbrake with
+at least `DriftBoostMinCharge` (0.15) charged — the charge must sit above 0 as well, so even a threshold of 0
+boosts nothing from a handbrake that never charged — and thrust still held (the trigger, or the pad's A) starts the
+release boost: `DriftBoostAccel` (360 m/s²) toward `DriftBoostSpeed` (240 m/s) for `DriftBoostSeconds` (0.6 s),
+and `OnDriftBoost` carries the charge it was granted with. A release without the charge, without thrust or below
+the drift's minimum speed grants nothing, and neither does any release while gameplay keeps the handbrake blocked:
+as long as a block holds `EFlightInputMask::Handbrake`, every release — the block's or the player's — cancels the
+drift and drops its charge, so no boost can follow. The afterburner
+never lights while the handbrake is held, and it does not raise the drift's speed cap either.
+
+| Param | Value |
+| --- | --- |
+| `DriftTurnMultiplier` | 1.5 |
+| `DriftSteerRate` | 40 deg/s |
+| `DriftAlignGain` | 0 /s |
+| `DriftChargeRate` | 1 /s |
+| `DriftMinSpeed` | 16 m/s |
+| `DriftMaxSpeed` | 80 m/s |
+| `DriftMinSlip` | 10 deg |
+| `DriftBoostMinCharge` | 0.15 |
+| `DriftBoostSeconds` | 0.6 s |
+| `DriftBoostAccel` | 360 m/s² |
+| `DriftBoostSpeed` | 240 m/s |
+| `ContactGripLossSeconds` | 0.35 s |
+| `CameraRollMax` | 15 deg |
+| `CameraRollDeadzone` | 0.1 |
+| `CameraRollInterpSpeed` | 3 /s |
+
+`DriftAlignGain` 0 means a drift keeps its slip: without the handbrake the grip turns the velocity onto the nose
+at `AlignGain`. Grip keeps the speed in every turn now: a full-stick thrust turn holds its speed while the
+velocity swings onto the nose, and braking is the trigger's job, not the turn's. A backward velocity without
+the handbrake is split instead (design 15.5): its backward part brakes to a stop and its sideways part turns onto
+the nose keeping its speed — no thrust and no boost accelerate through a backward slip.
+
+`SuspendGrip(Seconds)` (a knockback, a bounce, ice) asks the physics thread for Seconds of lost grip: for that long
+the turns that pull the velocity onto the nose stop (`AlignGain` and `DriftAlignGain`, and the backward split's
+sideways turn), while the drift detection, the charge, a running boost and the held handbrake's own slide steering
+(`DriftSteerRate`) keep working. The wait is shared with a
+hull impact's own `ContactGripLossSeconds` (0.35 s); whichever asked for longer, lasts longer, and a `ResetTo` ends
+the shared wait.
+
+The camera banks with a flat turn now: its roll eases (`CameraRollInterpSpeed`, 3 /s) toward the world yaw rate's
+share of `TurnRate` times `CameraRollMax` (15 deg at the full 60 deg/s turn, and a drift's 90 deg/s pins it there),
+staying level inside `CameraRollDeadzone` (0.1). + is the right side down, like the model's `VisualRollDeg`.
+`Telemetry.CameraRollDeg` is the readout. The plugin owns the camera component's relative rotation (it sets it every
+tick: the roll, otherwise level); a ship that wants a camera pitch or yaw sets it on the spring arm (with the chase
+camera on, the arm's own rotation is not used: the camera looks at the ship). `ResetTo` / `TeleportTo` level the camera
+at once.
+
+The drift state is on the telemetry too: `bHandbrake` (held, after input blocks), `bDrifting`, `DriftCharge`
+(0-1), `SlipDeg` (the velocity's angle against the nose), `BoostRemaining` / `BoostPower` (the running release
+boost) and `CameraRollDeg`. The events are `OnDriftChanged(bool bDrifting)` on every drift start and end and
+`OnDriftBoost(float Charge)` when the release boost fires. `ResetTo` closes a running drift as part of the reset:
+an `OnDriftChanged(false)` before `OnReset`, and never a boost.
+
 ## Gameplay hooks
 
 ### Reading the flight
 
 - `GetTelemetry()` — `FFlightTelemetry`: speed, horizontal and vertical speed, altitude, pitch, roll and heading, body
-  rates, landed, throttle, afterburner, free look, max pitch rate, the model tilt and the active input device.
+  rates, landed, throttle, afterburner, free look, max pitch rate, the model tilt and the active input device, the
+  handbrake and the drift (held, drifting, the charge, the slip, the boost left and its power) and the camera's roll.
 - `HeadingDeg` — the nose's world yaw, deg: 0 = world +X, 90 = world +Y, turning right is positive, range [0, 360);
   a nearly vertical nose keeps the last heading.
 - `GetFlightForward()` — the control frame's nose in world space (the mesh yawed by `MeshYawOffsetDeg`).
@@ -209,6 +281,8 @@ frame and keeps no save — the game's own settings screen owns persistence:
   reports.
 - `OnReset` — after `ResetTo`.
 - `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
+- `OnDriftChanged(bool bDrifting)` — the drift started or ended.
+- `OnDriftBoost(float Charge)` — the handbrake's release boost fired, `Charge` the charge it was granted with.
 
 ### Moving and resetting
 
@@ -219,11 +293,16 @@ Ship->AddVelocityImpulse(FVector(0, 10, 0));   // change the velocity by 10 m/s 
 ```
 
 `ResetTo` broadcasts `OnReset`; the other two do not. It also clears the state that would otherwise outlive a
-respawn: the last hit's contact window, `Telemetry.bHasImpact` / `LastImpactMs`, the landing detector and the
-afterburner (an `OnAfterburnerChanged(false)` fires before `OnReset` when it was lit). `TeleportTo(FTransform)` is the
+respawn: the last hit's contact window, `Telemetry.bHasImpact` / `LastImpactMs`, the landing detector, the
+afterburner (an `OnAfterburnerChanged(false)` fires before `OnReset` when it was lit) and the drift (its readouts go
+to 0, and an `OnDriftChanged(false)` fires before `OnReset` when a drift was running, never a boost). Called from inside an
+`OnContact`, `OnAfterburnerChanged`, `OnDriftChanged` or `OnDriftBoost` handler, `ResetTo` moves the ship at once, but its
+`OnAfterburnerChanged(false)`, `OnDriftChanged(false)` and `OnReset` arrive after the current broadcast has reached every
+listener, in that order: no listener sees the reset's events before the one it was being told. `TeleportTo(FTransform)` is the
 plugin's own hook, not the engine's `AActor::TeleportTo(FVector, FRotator)` or the Blueprint **Teleport** node: it
-keeps the world velocity and snaps the camera to the new pose. Neither hook reports a contact for the move itself: an
-impact is measured from the velocity the ship has after the jump, never from the trajectory into it.
+keeps the world velocity and snaps the camera to the new pose. The drift keeps running across the warp — its
+charge with it, so a later release there still boosts; only the camera roll levels. Neither hook reports a contact
+for the move itself: an impact is measured from the velocity the ship has after the jump, never from the trajectory into it.
 
 ### Blocking input
 
@@ -255,6 +334,27 @@ this usually means a typo in the reason.
 
 ### Camera
 
+The ship's `SpringArm` is a `UFlightChaseArmComponent`. By default it is the engine's spring arm: `ArmLength` back
+and `CameraHeight` up, its origin lagging at `CameraLagSpeed` and its rotation at `CameraRotationLagSpeed`, the view
+along the arm. With `bChaseCamera` it flies the prototype's chase camera instead (`FFlightChaseCamera`):
+
+- The camera's own position follows a boom point `ArmLength` behind and `CameraHeight` above the ship, in the ship's
+  level frame (the nose's yaw and pitch, no roll). The free look turns the boom the way it turns the spring arm.
+- The position lags by 1 - e^(-`CameraLagSpeed` × Dt) per step (0 = no lag), so the camera falls further behind at
+  speed: with the defaults at 60 fps, about 14.2 m at rest, 19.7 m at 60 m/s and 23.3 m at 100 m/s (a little less at a
+  lower frame rate, a little more at a higher one).
+- The camera always looks at the ship with the horizon level, so the ship stays centred in turns and drifts; the
+  camera roll still banks it in turns, as with the spring arm. The view tilts up by `CameraSpeedTiltDeg` (2°) at the
+  afterburner's top speed, easing at `CameraTiltInterpSpeed`.
+- The FOV widens with the speed, not with the lit afterburner: `BaseFOV` plus `AfterburnerFOVBonus` × the speed's
+  share of the afterburner's top speed. An override still wins.
+- It reads the tuning (`ArmLength`, `CameraHeight`, `CameraLagSpeed`), not the spring arm's own properties:
+  `TargetOffset`, `TargetArmLength`, `SocketOffset`, `CameraLagMaxDistance`, the lag substepping, the collision probe
+  and the rotation lag do nothing while it is on. `ResetTo` and `TeleportTo` snap it to the new pose (at speed, that
+  snaps it in to the rest distance), and turning it off snaps the spring arm onto the ship.
+
+The plugin's ships keep the spring arm; the game ship turns the chase camera on.
+
 The flight owns the camera's field of view; gameplay can override it by reason, like it blocks input:
 
 ```cpp
@@ -271,7 +371,8 @@ The value is a horizontal field of view in degrees, the unit of `UCameraComponen
 toward it at `FOVInterpSpeed` and clamps it to 10–170; `GetFOVOverride` returns the value before that clamp, so an
 override of 200 reports 200 while the view shows 170. The sample's 107.51 is 75° vertical at 16:9 in horizontal
 degrees. Several reasons can be set at once: the one set last is the active one (setting a reason again moves it to
-the end), and once every reason is cleared the view follows `BaseFOV` plus the afterburner bonus again. `ResetTo`
+the end), and once every reason is cleared the view follows the flight's own FOV again (`BaseFOV` plus the afterburner
+bonus, by the lit afterburner or, with the chase camera, by the speed). `ResetTo`
 and `TeleportTo` keep the overrides, like they keep input blocks.
 
 Clearing a reason that is not set changes nothing and logs
@@ -347,14 +448,15 @@ true.
 Plugins\FlightControl\Scripts\run_editor_script.bat Plugins\FlightControl\Scripts\Editor\Smoke\pie_flight_smoke.py FlightTests\pie_flight_smoke.json 1800
 ```
 
-It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship through seventeen timed phases (hover,
-turn in place, pitch in place, full thrust, afterburner, thrust turn, slowing turn, stop, blocked throttle,
-impulse, unblocked thrust, reset) and checks the measured telemetry and events. The map has no floor, so the
-altitude trace has nothing to find and one check only asks that the ship touch nothing — one of the five planet
+It opens `/FlightControl/Maps/L_FlightTest` itself, flies the sample ship through twenty-five timed phases (hover,
+turn in place, pitch in place, full thrust, the straight handbrake brake, the drift, the release boost, the
+drift settles, the handbrake blocked mid-drift, afterburner, thrust turn, slowing turn, stop, blocked throttle,
+impulse, unblocked thrust, the drift into the reset) and checks the measured telemetry and events. The map has no
+floor, so the altitude trace has nothing to find and one check only asks that the ship touch nothing — one of the five planet
 spheres included. The world delta is recorded on every tick; the `frame_time_kept_physics_in_step` guard requires
 both its minimum and maximum to be exactly 1/120 s (within 1e-6), so it fails when the runner's fixed step is
 missing or different (a smoke started from an interactive editor, or the flags dropped), and the phase checks fail
-alongside it rather than instead of it. The result is `Saved/FlightTests/pie_flight_smoke.json`; all eighteen
+alongside it rather than instead of it. The result is `Saved/FlightTests/pie_flight_smoke.json`; all twenty-five
 checks must be true.
 Before PIE it moves `Saved/SaveGames/EnhancedInputUserSettings.sav` aside and puts it back afterwards, so a run
 never touches the player's saved keys.

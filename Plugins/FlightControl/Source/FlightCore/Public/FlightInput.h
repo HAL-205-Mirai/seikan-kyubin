@@ -28,6 +28,10 @@ struct FLIGHTCORE_API FFlightRawInput
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
 	bool bAfterburner = false;
 
+	/** C / pad B held. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	bool bHandbrake = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
 	bool bAutoLevel = false;
 
@@ -56,8 +60,10 @@ struct FFlightCommand
 	float Turn = 0.f;
 	/** Trigger pull after the trigger deadzone, full on the thrust button: [0, 1]. */
 	float Thrust = 0.f;
-	/** Held with the trigger pulled; held alone it does nothing. */
+	/** Lit while the trigger is pulled and the handbrake is not held; held alone it does nothing. */
 	bool bAfterburner = false;
+	/** The handbrake (C / pad B) is held; the shaping keeps the afterburner dark with it. */
+	bool bHandbrake = false;
 	/** The pitch flies back to level: the auto-level button, or the pitch centred. */
 	bool bAutoLevel = false;
 };

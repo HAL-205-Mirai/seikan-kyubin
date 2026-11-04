@@ -104,13 +104,14 @@ void FFlightAssetsSpec::Define()
 			return;
 		}
 		const TArray<FEnhancedActionKeyMapping>& Mappings = Context->GetMappings();
-		TestEqual(TEXT("mapping count"), Mappings.Num(), 16);
+		TestEqual(TEXT("mapping count"), Mappings.Num(), 18);
 
 		const TArray<FString> Names = {
 			TEXT("Flight_Thrust_Pad"), TEXT("Flight_ThrustButton_Pad"), TEXT("Flight_Afterburner_Pad"),
-			TEXT("Flight_AutoLevel_Pad"), TEXT("Flight_PitchUp_KBM"), TEXT("Flight_PitchDown_KBM"),
-			TEXT("Flight_TurnRight_KBM"), TEXT("Flight_TurnLeft_KBM"), TEXT("Flight_Thrust_KBM"),
-			TEXT("Flight_Afterburner_KBM"), TEXT("Flight_AutoLevel_KBM"), TEXT("Flight_FreeLook_KBM"),
+			TEXT("Flight_Handbrake_Pad"), TEXT("Flight_AutoLevel_Pad"), TEXT("Flight_PitchUp_KBM"),
+			TEXT("Flight_PitchDown_KBM"), TEXT("Flight_TurnRight_KBM"), TEXT("Flight_TurnLeft_KBM"),
+			TEXT("Flight_Thrust_KBM"), TEXT("Flight_Afterburner_KBM"), TEXT("Flight_Handbrake_KBM"),
+			TEXT("Flight_AutoLevel_KBM"), TEXT("Flight_FreeLook_KBM"),
 		};
 		TSet<FString> Named;
 		const TSet<FKey> Forbidden = {
@@ -179,6 +180,38 @@ void FFlightAssetsSpec::Define()
 					Cast<UInputTriggerChordAction>(Trigger.Get()));
 			}
 		}
+	});
+
+	It("maps C and pad B to the handbrake with no triggers", [this]()
+	{
+		if (!RequireAssets())
+		{
+			return;
+		}
+		if (TestNotNull(TEXT("handbrake action (run the asset script)"), Actions.Handbrake.Get()))
+		{
+			TestEqualSensitive(TEXT("the handbrake action"), Actions.Handbrake->GetPathName(),
+				FString(TEXT("/FlightControl/Input/IA_FlightHandbrake.IA_FlightHandbrake")));
+			const FEnhancedActionKeyMapping* Pad = Find(Actions.Handbrake.Get(), EKeys::Gamepad_FaceButton_Right);
+			if (TestNotNull(TEXT("pad B mapped to the handbrake"), Pad))
+			{
+				TestEqual(TEXT("the handbrake's pad B has no triggers"), Pad->Triggers.Num(), 0);
+			}
+			const FEnhancedActionKeyMapping* Key = Find(Actions.Handbrake.Get(), EKeys::C);
+			if (TestNotNull(TEXT("C mapped to the handbrake"), Key))
+			{
+				TestEqual(TEXT("the handbrake's C has no triggers"), Key->Triggers.Num(), 0);
+			}
+		}
+	});
+
+	It("assigns every flight action to the sample ship", [this]()
+	{
+		if (!RequireAssets())
+		{
+			return;
+		}
+		TestTrue(TEXT("the sample ship's input actions are complete"), Actions.IsComplete());
 	});
 
 	It("shows the sample ship's hull through the visual mesh, materials and shadow included", [this]()

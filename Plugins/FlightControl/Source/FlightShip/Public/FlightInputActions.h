@@ -36,6 +36,10 @@ struct FLIGHTSHIP_API FFlightInputActions
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> Afterburner;
 
+	/** Boolean, held: the handbrake (C / pad B). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> Handbrake;
+
 	/** Boolean, held. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> AutoLevel;
@@ -58,6 +62,7 @@ struct FLIGHTSHIP_API FFlightInputActions
 	/** True when every action and the context are assigned. */
 	bool IsComplete() const
 	{
-		return Pitch && Turn && Throttle && ThrustButton && Afterburner && AutoLevel && FreeLook && Look && LookStick && Context;
+		return Pitch && Turn && Throttle && ThrustButton && Afterburner && Handbrake && AutoLevel && FreeLook
+			&& Look && LookStick && Context;
 	}
 };

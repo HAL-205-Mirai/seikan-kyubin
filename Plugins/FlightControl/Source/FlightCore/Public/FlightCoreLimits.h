@@ -23,4 +23,10 @@ namespace FlightCoreLimits
 	inline constexpr float MaxVisualRoll = 90.f;
 	/** Ceiling for FFlightControlParams::MaxVisualPitch: the model's extra pitch stays well short of vertical. */
 	inline constexpr float MaxVisualPitch = 45.f;
+	/** Ceiling for FFlightControlParams::DriftMinSlip: the drift's slip threshold is at most a right angle. */
+	inline constexpr float MaxDriftMinSlip = 90.f;
+	/** Ceiling for FFlightControlParams::CameraRollMax: the camera banks at most to 45. */
+	inline constexpr float MaxCameraRoll = 45.f;
+	/** Ceiling for FFlightControlParams::CameraSpeedTiltDeg: the chase camera's speed tilt keeps the ship in view. */
+	inline constexpr float MaxCameraSpeedTilt = 30.f;
 }

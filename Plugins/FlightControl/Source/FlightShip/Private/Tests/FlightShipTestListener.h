@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "FlightShipEvents.h"
+#include "FlightShipPawn.h"
 #include "FlightShipTestListener.generated.h"
 
 /**
@@ -20,6 +21,7 @@ public:
 		++ContactCount;
 		LastContact = Contact;
 		EventOrder.Add(TEXT("contact"));
+		ResetIf(bResetOnContact);
 	}
 
 	UFUNCTION()
@@ -35,6 +37,25 @@ public:
 		++AfterburnerCount;
 		AfterburnerStates.Add(bLit);
 		EventOrder.Add(bLit ? TEXT("afterburner lit") : TEXT("afterburner out"));
+		ResetIf(bResetOnAfterburner);
+	}
+
+	UFUNCTION()
+	void OnDriftChanged(bool bDrifting)
+	{
+		++DriftCount;
+		DriftStates.Add(bDrifting);
+		EventOrder.Add(bDrifting ? TEXT("drift on") : TEXT("drift off"));
+		ResetIf(bResetOnDriftChanged);
+	}
+
+	UFUNCTION()
+	void OnDriftBoost(float Charge)
+	{
+		++BoostCount;
+		LastBoostCharge = Charge;
+		EventOrder.Add(TEXT("boost"));
+		ResetIf(bResetOnBoost);
 	}
 
 	/** Hits the ship's OnContact reported, and the last hit's parameters. */
@@ -50,6 +71,39 @@ public:
 	int32 AfterburnerCount = 0;
 	TArray<bool> AfterburnerStates;
 
-	/** The ship's events in the order they fired: "contact", "reset", "afterburner lit" or "afterburner out". */
+	/** Times OnDriftChanged fired, and each new state in order. */
+	int32 DriftCount = 0;
+	TArray<bool> DriftStates;
+
+	/** Times OnDriftBoost fired, and the last charge it reported. */
+	int32 BoostCount = 0;
+	float LastBoostCharge = 0.f;
+
+	/** The ship's events in the order they fired: "contact", "reset", "afterburner lit" or "afterburner out",
+	 *  "drift on" or "drift off", or "boost". */
 	TArray<FString> EventOrder;
+
+	/** "Reset this ship from the handler of event X": the ship to reset, and the event that triggers it. The setting
+	 *  disarms itself when it fires, so the handler resets exactly once however the events continue. */
+	TWeakObjectPtr<AFlightShipPawn> ResetTarget;
+	bool bResetOnAfterburner = false;
+	bool bResetOnDriftChanged = false;
+	bool bResetOnBoost = false;
+	bool bResetOnContact = false;
+
+private:
+	void ResetIf(bool bReset)
+	{
+		if (bReset)
+		{
+			bResetOnAfterburner = false;
+			bResetOnDriftChanged = false;
+			bResetOnBoost = false;
+			bResetOnContact = false;
+			if (AFlightShipPawn* Target = ResetTarget.Get())
+			{
+				Target->ResetTo(Target->GetActorTransform());
+			}
+		}
+	}
 };

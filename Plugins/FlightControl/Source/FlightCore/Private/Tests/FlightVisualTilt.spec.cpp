@@ -39,9 +39,9 @@ void FFlightVisualTiltSpec::Define()
 	{
 		FFlightVisualTilt Tilt;
 		Tilt.Update(Stick(1.f, 1.f), 0.f, 10.f, C);
-		TestTrue(TEXT("full right, full up"), FMath::IsNearlyEqual(Tilt.RollDeg, 70.f, 1e-3f) && FMath::IsNearlyEqual(Tilt.PitchDeg, 20.f, 1e-3f));
+		TestTrue(TEXT("full right, full up"), FMath::IsNearlyEqual(Tilt.RollDeg, C.MaxVisualRoll, 1e-3f) && FMath::IsNearlyEqual(Tilt.PitchDeg, 20.f, 1e-3f));
 		Tilt.Update(Stick(-0.5f, -1.f), 0.f, 10.f, C);
-		TestTrue(TEXT("half left, full down"), FMath::IsNearlyEqual(Tilt.RollDeg, -35.f, 1e-3f) && FMath::IsNearlyEqual(Tilt.PitchDeg, -20.f, 1e-3f));
+		TestTrue(TEXT("half left, full down"), FMath::IsNearlyEqual(Tilt.RollDeg, -0.5f * C.MaxVisualRoll, 1e-3f) && FMath::IsNearlyEqual(Tilt.PitchDeg, -20.f, 1e-3f));
 		Tilt.Update(Stick(0.f, 0.f), 0.f, 10.f, C);
 		TestTrue(TEXT("released: back to none"), FMath::IsNearlyZero(Tilt.RollDeg, 1e-3f) && FMath::IsNearlyZero(Tilt.PitchDeg, 1e-3f));
 	});
@@ -50,12 +50,13 @@ void FFlightVisualTiltSpec::Define()
 	{
 		FFlightVisualTilt Tilt;
 		Tilt.Update(Stick(1.f, 0.f), 0.f, 0.05f, C);
-		TestEqual(TEXT("0.05 s at 8/s"), Tilt.RollDeg, 28.f, 1e-3f);
+		// FInterpTo's clamped linear factor: 0.05 s at 8/s is 0.4 of the target.
+		TestEqual(TEXT("0.05 s at 8/s"), Tilt.RollDeg, 0.4f * C.MaxVisualRoll, 1e-3f);
 		Tilt.Update(Stick(1.f, 0.f), 0.f, 1.f, C);
-		TestEqual(TEXT("a long step lands on it"), Tilt.RollDeg, 70.f, 1e-3f);
+		TestEqual(TEXT("a long step lands on it"), Tilt.RollDeg, C.MaxVisualRoll, 1e-3f);
 		C.VisualTiltSpeed = 0.f;
 		Tilt.Update(Stick(-1.f, 0.f), 0.f, 0.01f, C);
-		TestEqual(TEXT("0: at once"), Tilt.RollDeg, -70.f, 1e-3f);
+		TestEqual(TEXT("0: at once"), Tilt.RollDeg, -C.MaxVisualRoll, 1e-3f);
 	});
 
 	It("clamps the tilt to FlightCoreLimits", [this]()

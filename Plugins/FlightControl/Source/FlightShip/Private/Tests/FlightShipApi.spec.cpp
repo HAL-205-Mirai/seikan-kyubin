@@ -300,6 +300,18 @@ void FFlightShipApiSpec::Define()
 		TestTrue(TEXT("view centred"), Ship->GetTelemetry().FreeLookOffset.IsNearlyZero(1e-6));
 	});
 
+	It("gives the handbrake its own mask bit, which a reason blocks alone", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		TestEqual(TEXT("the handbrake mask bit"), static_cast<int32>(EFlightInputMask::Handbrake), 1 << 6);
+		Ship->BlockInput(TEXT("Drift"), static_cast<int32>(EFlightInputMask::Handbrake));
+		TestEqual(TEXT("the handbrake shows alone"),
+			Ship->GetBlockedInput(), static_cast<int32>(EFlightInputMask::Handbrake));
+	});
+
 	It("tells when the afterburner lights and goes out", [this]()
 	{
 		if (!Ship || !Listener)

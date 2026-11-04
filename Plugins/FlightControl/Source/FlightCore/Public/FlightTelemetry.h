@@ -79,6 +79,34 @@ struct FLIGHTCORE_API FFlightTelemetry
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	float VisualPitchDeg = 0.f;
 
+	/** The handbrake is held (after the input blocks took theirs away). */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bHandbrake = false;
+
+	/** The ship is drifting (the handbrake has it over the speed and slip thresholds). */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	bool bDrifting = false;
+
+	/** The released handbrake's boost charge, 0-1. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float DriftCharge = 0.f;
+
+	/** The velocity's angle against the nose, deg; 0 under 0.1 m/s. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float SlipDeg = 0.f;
+
+	/** The release boost's seconds left, s. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float BoostRemaining = 0.f;
+
+	/** The running release boost's charge, 0-1. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float BoostPower = 0.f;
+
+	/** The camera's roll, deg: + = the camera's right side down (turning right). */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float CameraRollDeg = 0.f;
+
 	/** The input device the player used last. */
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	EFlightInputDevice ActiveDevice = EFlightInputDevice::KeyboardMouse;
