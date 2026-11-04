@@ -169,10 +169,7 @@ void UFlightHUDWidget::QueuePreviewSettle(bool bInterrupt)
 {
 	const float Settled = PreviewPool * PreviewMult;
 	PendingPreviewSettle = FHudSettle{ Settled, bInterrupt };
-	if (!bInterrupt)
-	{
-		PreviewBankedScore += Settled;
-	}
+	PreviewBankedScore += Settled;
 	PreviewPool = 0.f;
 	PreviewMult = 1.f;
 	PreviewComboTimeLeft = 0.f;

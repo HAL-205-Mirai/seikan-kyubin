@@ -13,7 +13,7 @@ class FLIGHTHUD_API UHudScoreWidget : public UHudElementWidget
 public:
 	UHudScoreWidget();
 
-	/** Absolute position the settle ghost lands on: the total's right edge, its vertical middle. */
+	/** Window-space absolute position the settle ghost lands on: the total's right edge, its vertical middle. */
 	FVector2f GetGhostLandingAbsolute() const;
 
 protected:

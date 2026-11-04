@@ -118,7 +118,7 @@ struct FHudEventLine
 	int32 Chain = 1;
 };
 
-/** A settle worth showing: the score that arrived, and whether it was a failed delivery. */
+/** A settle worth showing: the score that arrived, and whether a planet collision interrupted the combo. The score is paid either way. */
 struct FHudSettle
 {
 	float Score = 0.f;
