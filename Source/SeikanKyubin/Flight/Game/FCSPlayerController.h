@@ -74,6 +74,8 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
+	virtual void OnPossess(APawn* InPawn) override;
+	virtual void OnUnPossess() override;
 
 	/** IA_Pause: Esc, P, gamepad Menu. Assigned on BP_FCSPlayerController. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")

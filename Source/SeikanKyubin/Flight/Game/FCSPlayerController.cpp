@@ -84,6 +84,19 @@ void AFCSPlayerController::BeginPlay()
 	}
 }
 
+void AFCSPlayerController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	// The pawn that held IA_Aim is gone with its release event, so the latch starts clear.
+	bAimHeld = false;
+}
+
+void AFCSPlayerController::OnUnPossess()
+{
+	Super::OnUnPossess();
+	bAimHeld = false;
+}
+
 void AFCSPlayerController::SetupInputComponent()
 {
     Super::SetupInputComponent();
@@ -152,6 +165,8 @@ void AFCSPlayerController::TogglePauseMenu()
 
 void AFCSPlayerController::OpenPauseMenu()
 {
+	// The menu takes the cursor, so IA_Aim's release may never reach the action.
+	bAimHeld = false;
     if (IsPrototypeDebugOpen()) TogglePrototypeDebug();
 	if (IsPauseMenuOpen())
 	{
@@ -195,6 +210,8 @@ void AFCSPlayerController::ClosePauseMenu()
 
 bool AFCSPlayerController::IsPrototypeDebugOpen() const { return PrototypeDebug && PrototypeDebug->IsInViewport(); }
 void AFCSPlayerController::TogglePrototypeDebug() {
+    // The debug widget takes the cursor, so IA_Aim's release may never reach the action.
+    bAimHeld = false;
     if (IsPauseMenuOpen()) return;
     if (IsPrototypeDebugOpen()) {
         PrototypeDebug->RemoveFromParent();SetInputMode(FInputModeGameOnly());SetShowMouseCursor(false);return;
