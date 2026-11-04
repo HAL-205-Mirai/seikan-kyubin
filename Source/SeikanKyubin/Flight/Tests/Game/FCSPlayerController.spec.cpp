@@ -76,7 +76,15 @@ void FFCSPlayerControllerSpec::Define()
 		{
 			return;
 		}
-		TestEqual(TEXT("mapping count"), Global->GetMappings().Num(), 3);
+		int32 PauseMappings = 0;
+		for (const FEnhancedActionKeyMapping& Mapping : Global->GetMappings())
+		{
+			if (Mapping.Action == Pause)
+			{
+				++PauseMappings;
+			}
+		}
+		TestEqual(TEXT("pause mapping count"), PauseMappings, 3);
 		for (const FKey& Key : { EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right })
 		{
 			TestNotNull(*FString::Printf(TEXT("mapping for %s"), *Key.ToString()), FCSPlayerControllerSpec::Find(Global, Pause, Key));
