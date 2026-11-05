@@ -5,6 +5,15 @@
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 
+namespace
+{
+	/** The share of the remaining gap a lag of LagS closes in DeltaSeconds; frame-rate independent. */
+	float GetLagFollowAlpha(const float LagS, const float DeltaSeconds)
+	{
+		return LagS > 0.f ? 1.f - FMath::Exp(-DeltaSeconds / LagS) : 1.f;
+	}
+}
+
 ACargoRing::ACargoRing()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -114,6 +123,7 @@ void ACargoRing::StepRing(const float DeltaSeconds)
 {
 	DropDestroyedCargo();
 	ApplyCargoScaleIfChanged();
+	FollowAttachParentWithLag(DeltaSeconds);
 
 	SpinDeg = FMath::Fmod(SpinDeg + OrbitSpeedDegS * DeltaSeconds, 360.f);
 	const FQuat Spin(FVector::UpVector, FMath::DegreesToRadians(SpinDeg));
@@ -143,6 +153,32 @@ void ACargoRing::ApplyCargoScaleIfChanged()
 	{
 		Slot.Cargo->SetDefinition(Slot.Cargo->GetDefinition(), AppliedCargoScale);
 	}
+}
+
+void ACargoRing::FollowAttachParentWithLag(const float DeltaSeconds)
+{
+	const USceneComponent* AttachParent = Root->GetAttachParent();
+	const AActor* Ship = GetAttachParentActor();
+	if (!AttachParent || !Ship || !Ship->GetRootComponent())
+	{
+		return;
+	}
+	// The flight direction is the ship's root; the tilt is the attach point against it (the visual's bank and pitch).
+	// The tilt never passes 90 degrees, so its Euler angles lag one by one without gimbal trouble.
+	const FQuat FlightDirection = Ship->GetRootComponent()->GetComponentQuat();
+	const FRotator Tilt = (FlightDirection.Inverse() * AttachParent->GetComponentQuat()).Rotator();
+	if (!LaggedFlightDirection)
+	{
+		LaggedFlightDirection = FlightDirection;
+		LaggedPitchDeg = Tilt.Pitch;
+		LaggedRollDeg = Tilt.Roll;
+	}
+	LaggedFlightDirection = FQuat::Slerp(*LaggedFlightDirection, FlightDirection,
+		GetLagFollowAlpha(FlightDirectionLagS, DeltaSeconds));
+	LaggedPitchDeg += FMath::FindDeltaAngleDegrees(LaggedPitchDeg, Tilt.Pitch) * GetLagFollowAlpha(PitchLagS, DeltaSeconds);
+	LaggedRollDeg += FMath::FindDeltaAngleDegrees(LaggedRollDeg, Tilt.Roll) * GetLagFollowAlpha(RollLagS, DeltaSeconds);
+
+	SetActorRotation(*LaggedFlightDirection * FRotator(LaggedPitchDeg, Tilt.Yaw, LaggedRollDeg).Quaternion());
 }
 
 float ACargoRing::GetRespaceAlpha() const

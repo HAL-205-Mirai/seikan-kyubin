@@ -66,6 +66,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring", meta = (ClampMin = "0.01"))
 	float CargoScale = 1.f;
 
+	/**
+	 * Seconds the ring's turn takes to follow the ship's flight direction (a time constant: 63% of the way after one);
+	 * 0 follows at once. Only the turn lags: the ring stays on its attach point.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "s"))
+	float FlightDirectionLagS = 0.f;
+
+	/** Seconds the ring takes to follow the ship visual's extra pitch; 0 follows at once. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "s"))
+	float PitchLagS = 0.15f;
+
+	/** Seconds the ring takes to follow the ship visual's bank; 0 follows at once. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "s"))
+	float RollLagS = 0.15f;
+
 	/** Adds up to Count cargo, never past Capacity; returns how many were added. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	int32 AddCargo(int32 Count = 1);
@@ -92,7 +107,7 @@ public:
 	/** FromDeg plus the shortest turn to TargetDeg, so a slide across 0 degrees never goes the long way round. */
 	static float GetShortestTargetDeg(float FromDeg, float TargetDeg);
 
-	/** One frame of spin and re-spacing; Tick runs it, and so do the specs. */
+	/** One frame of lag, spin and re-spacing; Tick runs it, and so do the specs. */
 	void StepRing(float DeltaSeconds);
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -108,6 +123,7 @@ private:
 	void PlaceCargoOnRing();
 	void DropDestroyedCargo();
 	void ApplyCargoScaleIfChanged();
+	void FollowAttachParentWithLag(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Cargo|Ring")
 	TObjectPtr<USceneComponent> Root;
@@ -121,4 +137,9 @@ private:
 	float SpinDeg = 0.f;
 	float RespaceElapsedS = 0.f;
 	float AppliedCargoScale = 1.f;
+
+	/** Unset until the first step on a parent, so the ring starts aligned instead of swinging in. */
+	TOptional<FQuat> LaggedFlightDirection;
+	float LaggedPitchDeg = 0.f;
+	float LaggedRollDeg = 0.f;
 };

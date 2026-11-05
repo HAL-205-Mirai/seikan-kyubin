@@ -45,6 +45,24 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 			FMath::Abs(FMath::FindDeltaAngleDegrees(Actual, Expected)) < 0.01f);
 	}
 
+	ASeikanShipPawn* Ship = nullptr;
+	static constexpr float ShipYawDeg = 45.f;
+
+	ACargoRing* SetRingLags(const float FlightDirectionLagS, const float PitchLagS, const float RollLagS)
+	{
+		ACargoRing* Ring = Ship->GetCargoRing();
+		Ring->FlightDirectionLagS = FlightDirectionLagS;
+		Ring->PitchLagS = PitchLagS;
+		Ring->RollLagS = RollLagS;
+		return Ring;
+	}
+
+	/** The ring's rotation against the ship's flight direction. */
+	FRotator GetRingTilt(const ACargoRing* Ring) const
+	{
+		return (Ship->GetActorQuat().Inverse() * Ring->GetActorQuat()).Rotator();
+	}
+
 END_DEFINE_SPEC(FCargoRingSpec)
 
 void FCargoRingSpec::Define()
@@ -282,6 +300,70 @@ void FCargoRingSpec::Define()
 			Ship->Destroy();
 			TestTrue(TEXT("ring gone"), !IsValid(Ring));
 			TestTrue(TEXT("cargo gone"), !Cargo.IsValid());
+		});
+
+		Describe("lag", [this]()
+		{
+			const FRotator Tilt(20.0, 0.0, 60.0);
+			const float OneOverE = FMath::Exp(-1.f);
+
+			BeforeEach([this]()
+			{
+				const FTransform At(FRotator(0.0, ShipYawDeg, 0.0), FVector(1000.0, 500.0, -200.0));
+				Ship = World->SpawnActorDeferred<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(), At);
+				Ship->CargoRingClass = ACargoRing::StaticClass();
+				Ship->FinishSpawning(At);
+				Ship->DispatchBeginPlay();
+			});
+
+			It("follows the attach point at once when every lag is 0", [this, Tilt]()
+			{
+				ACargoRing* Ring = SetRingLags(0.f, 0.f, 0.f);
+				Ship->GetVisualRoot()->SetRelativeRotation(Tilt);
+				Ring->StepRing(0.1f);
+				const USceneComponent* Point = Ship->GetAttachPoint(ESeikanAttachPoint::CargoRing);
+				TestTrue(TEXT("world rotation matches the point"), Ring->GetActorQuat().Equals(Point->GetComponentQuat(), 1.e-4f));
+			});
+
+			It("starts aligned instead of swinging in", [this, Tilt]()
+			{
+				Ship->GetVisualRoot()->SetRelativeRotation(Tilt);
+				ACargoRing* Ring = SetRingLags(1.f, 1.f, 1.f);
+				Ring->StepRing(0.1f);
+				TestAngle(TEXT("pitch"), GetRingTilt(Ring).Pitch, Tilt.Pitch);
+				TestAngle(TEXT("roll"), GetRingTilt(Ring).Roll, Tilt.Roll);
+			});
+
+			It("lags the roll alone", [this, Tilt, OneOverE]()
+			{
+				ACargoRing* Ring = SetRingLags(0.f, 0.f, 1.f);
+				Ring->StepRing(0.f);
+				Ship->GetVisualRoot()->SetRelativeRotation(Tilt);
+				Ring->StepRing(1.f);
+				TestAngle(TEXT("pitch"), GetRingTilt(Ring).Pitch, Tilt.Pitch);
+				TestAngle(TEXT("roll"), GetRingTilt(Ring).Roll, Tilt.Roll * (1.f - OneOverE));
+			});
+
+			It("lags the pitch alone", [this, Tilt, OneOverE]()
+			{
+				ACargoRing* Ring = SetRingLags(0.f, 1.f, 0.f);
+				Ring->StepRing(0.f);
+				Ship->GetVisualRoot()->SetRelativeRotation(Tilt);
+				Ring->StepRing(1.f);
+				TestAngle(TEXT("pitch"), GetRingTilt(Ring).Pitch, Tilt.Pitch * (1.f - OneOverE));
+				TestAngle(TEXT("roll"), GetRingTilt(Ring).Roll, Tilt.Roll);
+			});
+
+			It("lags the flight direction and stays on the attach point", [this, OneOverE]()
+			{
+				ACargoRing* Ring = SetRingLags(1.f, 0.f, 0.f);
+				Ring->StepRing(0.f);
+				Ship->SetActorRotation(FRotator(0.0, ShipYawDeg + 90.0, 0.0));
+				Ring->StepRing(1.f);
+				TestAngle(TEXT("yaw"), Ring->GetActorRotation().Yaw, ShipYawDeg + 90.f * (1.f - OneOverE));
+				const USceneComponent* Point = Ship->GetAttachPoint(ESeikanAttachPoint::CargoRing);
+				TestTrue(TEXT("location stays on the point"), Ring->GetActorLocation().Equals(Point->GetComponentLocation(), 0.01));
+			});
 		});
 
 		It("spawns no ring without a CargoRingClass", [this]()

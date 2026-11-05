@@ -453,6 +453,8 @@ void ASeikanShipPawn::SpawnCargoRing()
 	CargoRing = GetWorld()->SpawnActor<ACargoRing>(CargoRingClass, Point->GetComponentTransform(), Params);
 	CargoRing->AttachToComponent(Point, FAttachmentTransformRules::KeepRelativeTransform);
 	CargoRing->SetActorRelativeTransform(FTransform::Identity);
+	// The ring's lag reads this frame's bank and pitch, so it ticks after the ship.
+	CargoRing->AddTickPrerequisiteActor(this);
 }
 
 const USeikanShipTuning* ASeikanShipPawn::GetShipNumbers() const
