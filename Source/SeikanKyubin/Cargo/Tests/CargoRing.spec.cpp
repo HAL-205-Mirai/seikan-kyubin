@@ -41,11 +41,12 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 		Ring->StepRing(Ring->RespaceS + 0.01f);
 	}
 
-	/** The world direction of AngleDeg in the ring's untilted orbit plane, before the spin. */
+	/** The world direction of AngleDeg in the ring's tilted orbit plane, before the spin. */
 	FVector GetRingDirection(const ACargoRing* Ring, const float AngleDeg) const
 	{
 		const float AngleRad = FMath::DegreesToRadians(AngleDeg);
-		return Ring->GetActorQuat().RotateVector(FVector(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.0));
+		const FQuat Plane = Ring->GetActorQuat() * Ring->OrbitPlaneRotation.Quaternion();
+		return Plane.RotateVector(FVector(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.0));
 	}
 
 	FVector GetAimAtRingDeg(const ACargoRing* Ring, const float AngleDeg) const
@@ -371,6 +372,19 @@ void FCargoRingSpec::Define()
 			TestTrue(TEXT("from where it was"), GetDirectionFromCentre(Ring, Nearest).Equals(GetRingDirection(Ring, 0.f), 1.e-3));
 		});
 
+		It("measures the aim's direction in the tilted orbit plane", [this]()
+		{
+			// Unturned by the actor alone, the 60 degree tilt would read the aim at 40 degrees as 59, nearer slot 1.
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->OrbitSpeedDegS = 90.f;
+			Ring->OrbitPlaneRotation = FRotator(60.0, 0.0, 0.0);
+			ACargoActor* Nearest = Ring->GetCargoAt(0);
+			Ring->QueueLaunch(GetAimAtRingDeg(Ring, 40.f));
+			Ring->StepRing(0.f);
+			TestTrue(TEXT("the cargo at 0 degrees left"), Nearest->GetState() == ECargoState::Flying);
+			TestTrue(TEXT("from the tilted ring"), GetDirectionFromCentre(Ring, Nearest).Equals(GetRingDirection(Ring, 0.f), 1.e-3));
+		});
+
 		It("breaks a tie towards the cargo the spin carries to the aim's direction", [this]()
 		{
 			// The aim at 45 degrees is as near slot 0 (0) as slot 1 (90).
@@ -440,9 +454,25 @@ void FCargoRingSpec::Define()
 			TestEqual(TEXT("held after add"), Ring->GetHeldCount(), 5);
 			TestTrue(TEXT("remove ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoRemoveAt 1"), *GLog, World));
 			TestEqual(TEXT("held after remove"), Ring->GetHeldCount(), 4);
+		});
+
+		It("launches from seikan.CargoLaunch only for a ring on a ship with a CargoLaunchModule", [this]()
+		{
+			ACargoRing* Loose = SpawnRing(3);
+			const FTransform At(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0));
+			ASeikanShipPawn* Launcher = World->SpawnActorDeferred<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(), At);
+			Launcher->CargoRingClass = ACargoRing::StaticClass();
+			Launcher->FinishSpawning(At);
+			Launcher->DispatchBeginPlay();
+			NewObject<UCargoLaunchModule>(Launcher)->RegisterComponent();
+			ACargoRing* OnShip = Launcher->GetCargoRing();
+			OnShip->AddCargo(3);
+
 			TestTrue(TEXT("launch ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoLaunch"), *GLog, World));
-			Ring->StepRing(0.01f);
-			TestEqual(TEXT("held after launch"), Ring->GetHeldCount(), 3);
+			Loose->StepRing(0.01f);
+			OnShip->StepRing(0.01f);
+			TestEqual(TEXT("the loose ring keeps its cargo"), Loose->GetHeldCount(), 3);
+			TestEqual(TEXT("the ship's ring launched one"), OnShip->GetHeldCount(), 2);
 		});
 
 		It("changes nothing for a malformed or out-of-range command", [this]()
