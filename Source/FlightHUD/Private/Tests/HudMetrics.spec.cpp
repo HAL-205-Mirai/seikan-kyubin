@@ -62,6 +62,17 @@ bool FHudMetricsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("scaled screen length"), Scaled.ScreenLen(10.f), 10.f / 2.f, 0.001f);
 	TestEqual(TEXT("font screen size is unchanged by Slate scale"), Scaled.FontSize(22.f) * Scaled.SlateScale, Unscaled.FontSize(22.f) * Unscaled.SlateScale, 0.001f);
 
+	// A PIE viewport sits inside the editor window, so its absolute origin is not zero.
+	const FVector2f OriginPx(300.f, 150.f);
+	const FGeometry OffsetRoot = FGeometry().MakeChild(FVector2f(1920.f, 1080.f) / 1.5f, FSlateLayoutTransform(1.5f, OriginPx));
+	const FGeometry Overlay = OffsetRoot.MakeChild(OffsetRoot.GetLocalSize(), FSlateLayoutTransform());
+	FHudMetrics Offset;
+	Offset.Update(OffsetRoot);
+	const FVector2f ViewportCentre = FVector2f(Overlay.AbsoluteToLocal(Offset.ScreenToAbsolute(960.f, 540.f)));
+	const FVector2f LocalCentre = FVector2f(Overlay.GetLocalSize()) * 0.5f;
+	TestEqual(TEXT("offset viewport centre x"), ViewportCentre.X, LocalCentre.X, 0.001f);
+	TestEqual(TEXT("offset viewport centre y"), ViewportCentre.Y, LocalCentre.Y, 0.001f);
+
 	TestTrue(TEXT("positive tick steps are valid"), HudScaleStepsValid(10, 50));
 	TestFalse(TEXT("zero minor tick step is invalid"), HudScaleStepsValid(0, 50));
 	TestFalse(TEXT("negative minor tick step is invalid"), HudScaleStepsValid(-1, 50));

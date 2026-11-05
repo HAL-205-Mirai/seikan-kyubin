@@ -7,10 +7,10 @@
 
 namespace
 {
-	/** Screen pixels are absolute space; AbsoluteToLocal also removes this slot's own offset. */
-	FVector2f ScreenToLocal(const FGeometry& Geometry, float X, float Y)
+	/** AbsoluteToLocal also removes this slot's own offset inside the HUD. */
+	FVector2f ScreenToLocal(const FGeometry& Geometry, const FHudMetrics& M, float X, float Y)
 	{
-		return FVector2f(Geometry.AbsoluteToLocal(FVector2D(X, Y)));
+		return FVector2f(Geometry.AbsoluteToLocal(M.ScreenToAbsolute(X, Y)));
 	}
 
 	FVector2f Polar(const FVector2f& Center, float Radius, float Degrees)
@@ -59,7 +59,7 @@ void UHudAimOverlayWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter
 void UHudAimOverlayWidget::PaintCrosshair(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry) const
 {
 	const FHudMetrics& M = Hud.GetMetrics();
-	const FVector2f Center = ScreenToLocal(Geometry, M.ViewportPx.X * 0.5f, M.ViewportPx.Y * 0.5f);
+	const FVector2f Center = ScreenToLocal(Geometry, M, M.ViewportPx.X * 0.5f, M.ViewportPx.Y * 0.5f);
 	const float Thickness = FMath::Max(M.DesignLen(CrosshairThickness), M.ScreenLen(1.f));
 	const FVector2f Shadow(0.f, M.ScreenLen(1.f));
 
@@ -97,7 +97,7 @@ void UHudAimOverlayWidget::PaintTrackFrame(const UFlightHUDWidget& Hud, FHudPain
 	const FLinearColor& Color = TrackFrameColor;
 	const float Thickness = M.ScreenLen(TrackFrameThickness);
 
-	const FVector2f Center = ScreenToLocal(Geometry, M.ViewportPx.X * 0.5f, M.ViewportPx.Y * 0.5f);
+	const FVector2f Center = ScreenToLocal(Geometry, M, M.ViewportPx.X * 0.5f, M.ViewportPx.Y * 0.5f);
 	const float Left = Center.X - M.DesignLen(180.f);
 	const float Right = Center.X + M.DesignLen(180.f);
 	const float Top = Center.Y - M.DesignLen(101.25f);
@@ -135,7 +135,7 @@ void UHudAimOverlayWidget::PaintRings(const UFlightHUDWidget& Hud, FHudPainter& 
 		{
 			continue;
 		}
-		const FVector2f Center = ScreenToLocal(Geometry, Ring.ScreenPos.X, Ring.ScreenPos.Y);
+		const FVector2f Center = ScreenToLocal(Geometry, M, Ring.ScreenPos.X, Ring.ScreenPos.Y);
 		const float Radius = M.ScreenLen(FHudAimState::Radius(Ring.ProjectedRadiusPx)) * FHudAimState::Scale(Ring.Age);
 		const float Spin = FHudAimState::Spin(Ring.Age);
 		const FLinearColor& Base = FHudAimState::IsLocked(Ring.Age) ? RingLockedColor : RingAcquiringColor;

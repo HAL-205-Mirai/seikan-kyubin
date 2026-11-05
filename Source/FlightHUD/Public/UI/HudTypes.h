@@ -194,10 +194,14 @@ struct FHudMetrics
 
 	FVector2f Offset = FVector2f::ZeroVector;
 
+	/** Absolute position of the HUD root; absolute space is the desktop, so a PIE viewport does not start at zero. */
+	FVector2f ViewportOriginPx = FVector2f::ZeroVector;
+
 	void Update(const FGeometry& Geo)
 	{
 		const FVector2f Size(Geo.GetAbsoluteSize());
 		ViewportPx = Size;
+		ViewportOriginPx = FVector2f(Geo.GetAbsolutePosition());
 		SlateScale = FMath::Max(Geo.GetAccumulatedLayoutTransform().GetScale(), KINDA_SMALL_NUMBER);
 		S = FMath::Min(Size.X / DesignW, Size.Y / DesignH);
 		Offset = (Size - FVector2f(DesignW, DesignH) * S) * 0.5f;
@@ -205,6 +209,8 @@ struct FHudMetrics
 
 	FVector2f FromDesign(float X, float Y) const { return (Offset + FVector2f(X, Y) * S) / SlateScale; }
 	FVector2f FromScreen(float X, float Y) const { return FVector2f(X, Y) / SlateScale; }
+	/** Viewport pixels to absolute space, for FGeometry::AbsoluteToLocal. */
+	FVector2D ScreenToAbsolute(float X, float Y) const { return FVector2D(ViewportOriginPx + FVector2f(X, Y)); }
 	float DesignLen(float Units) const { return Units * S / SlateScale; }
 	float ScreenLen(float Px) const { return Px / SlateScale; }
 	float FontSize(float DesignPx) const { return DesignPx * S / SlateScale; }
