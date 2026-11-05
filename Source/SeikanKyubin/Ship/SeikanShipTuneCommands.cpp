@@ -645,5 +645,31 @@ namespace SeikanShipConsole
 		TEXT("seikan.CargoRemoveAt"),
 		TEXT("seikan.CargoRemoveAt <Index>: removes the cargo at Index from every cargo ring; the rest re-space."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CargoRemoveAt));
+
+	void CargoLaunch(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
+	{
+		if (!Args.IsEmpty())
+		{
+			Out.Logf(TEXT("Usage: seikan.CargoLaunch"));
+			return;
+		}
+		if (!World || !World->IsGameWorld())
+		{
+			Out.Logf(TEXT("seikan.CargoLaunch: PIE or a game world only"));
+			return;
+		}
+		constexpr double AimDistanceCm = 5000.0;
+		for (TActorIterator<ACargoRing> It(World); It; ++It)
+		{
+			const AActor* Aim = It->GetAttachParentActor() ? It->GetAttachParentActor() : *It;
+			It->QueueLaunch(Aim->GetActorLocation() + Aim->GetActorForwardVector() * AimDistanceCm);
+			Out.Logf(TEXT("%s: launch queued, holds %d"), *It->GetName(), It->GetHeldCount());
+		}
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice CargoLaunchCommand(
+		TEXT("seikan.CargoLaunch"),
+		TEXT("seikan.CargoLaunch: every cargo ring launches one cargo at 50 m ahead of its ship on its next step."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CargoLaunch));
 }
 #endif

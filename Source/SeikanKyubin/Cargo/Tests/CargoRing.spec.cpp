@@ -328,6 +328,59 @@ void FCargoRingSpec::Define()
 			TestTrue(TEXT("first launch"), Cargo->Launch(FVector(5000.0, 0.0, 0.0), FVector::ZeroVector));
 			TestFalse(TEXT("second launch"), Cargo->Launch(FVector(5000.0, 0.0, 0.0), FVector::ZeroVector));
 		});
+
+		It("launches the cargo on the aim's side from a still ring and keeps it alive off the ring", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(3);
+			ACargoActor* Ahead = Ring->GetCargoAt(0);
+			Ring->QueueLaunch(Ring->GetActorLocation() + Ring->GetActorForwardVector() * 5000.0);
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 2);
+			TestTrue(TEXT("the cargo at 0 degrees left"), IsValid(Ahead) && Ahead->GetState() == ECargoState::Flying);
+			TestNull(TEXT("off the ring"), Ahead->GetRootComponent()->GetAttachParent());
+			FinishRespace(Ring);
+			TestAngle(TEXT("the rest re-space"), AngleOf(Ring, 1), 180.f);
+		});
+
+		It("launches the cargo moving towards the aim from a spinning ring", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->OrbitSpeedDegS = 90.f;
+			// Slot 3 sits at 270 degrees; turning the positive way it moves along the ring's forward axis.
+			ACargoActor* Moving = Ring->GetCargoAt(3);
+			Ring->QueueLaunch(Ring->GetActorLocation() + Ring->GetActorForwardVector() * 5000.0);
+			Ring->StepRing(0.f);
+			TestTrue(TEXT("the cargo at 270 degrees left"), Moving->GetState() == ECargoState::Flying);
+		});
+
+		It("merges requests in one step and drops requests during the cooldown", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->LaunchCooldownS = 0.3f;
+			const FVector AimPoint = Ring->GetActorLocation() + Ring->GetActorForwardVector() * 5000.0;
+			Ring->QueueLaunch(AimPoint);
+			Ring->QueueLaunch(AimPoint);
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("one launch for two requests"), Ring->GetHeldCount(), 3);
+
+			Ring->QueueLaunch(AimPoint);
+			Ring->StepRing(0.1f);
+			TestEqual(TEXT("dropped during the cooldown"), Ring->GetHeldCount(), 3);
+			Ring->StepRing(0.25f);
+			TestEqual(TEXT("not kept for after the cooldown"), Ring->GetHeldCount(), 3);
+
+			Ring->QueueLaunch(AimPoint);
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("launches after the cooldown"), Ring->GetHeldCount(), 2);
+		});
+
+		It("does nothing on an empty ring", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(0);
+			Ring->QueueLaunch(FVector(5000.0, 0.0, 0.0));
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 0);
+		});
 	});
 
 #if !UE_BUILD_SHIPPING
@@ -340,6 +393,9 @@ void FCargoRingSpec::Define()
 			TestEqual(TEXT("held after add"), Ring->GetHeldCount(), 5);
 			TestTrue(TEXT("remove ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoRemoveAt 1"), *GLog, World));
 			TestEqual(TEXT("held after remove"), Ring->GetHeldCount(), 4);
+			TestTrue(TEXT("launch ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoLaunch"), *GLog, World));
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("held after launch"), Ring->GetHeldCount(), 3);
 		});
 
 		It("changes nothing for a malformed or out-of-range command", [this]()

@@ -133,6 +133,59 @@ void ACargoRing::StepRing(const float DeltaSeconds)
 
 	RespaceElapsedS += DeltaSeconds;
 	PlaceCargoOnRing();
+	LaunchPendingIfReady(DeltaSeconds);
+}
+
+void ACargoRing::QueueLaunch(const FVector& AimPoint)
+{
+	PendingAimPoint = AimPoint;
+}
+
+void ACargoRing::LaunchPendingIfReady(const float DeltaSeconds)
+{
+	LaunchCooldownLeftS = FMath::Max(0.f, LaunchCooldownLeftS - DeltaSeconds);
+	const TOptional<FVector> AimPoint = PendingAimPoint;
+	PendingAimPoint.Reset();
+	if (!AimPoint || LaunchCooldownLeftS > 0.f)
+	{
+		return;
+	}
+	const int32 Index = FindLaunchIndex(*AimPoint);
+	if (Index == INDEX_NONE)
+	{
+		return;
+	}
+	const AActor* Ship = GetAttachParentActor();
+	if (!Slots[Index].Cargo->Launch(*AimPoint, Ship ? Ship->GetVelocity() : FVector::ZeroVector))
+	{
+		return;
+	}
+	Slots.RemoveAt(Index);
+	Respace();
+	PlaceCargoOnRing();
+	LaunchCooldownLeftS = LaunchCooldownS;
+}
+
+int32 ACargoRing::FindLaunchIndex(const FVector& AimPoint) const
+{
+	// A spinning ring throws the cargo moving towards the aim; a still one throws the cargo on the aim's side.
+	const FVector Centre = OrbitRoot->GetComponentLocation();
+	const FVector Axis = OrbitRoot->GetUpVector();
+	int32 BestIndex = INDEX_NONE;
+	double BestScore = -TNumericLimits<double>::Max();
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		const FVector Location = Slots[Index].Cargo->GetActorLocation();
+		const FVector Radial = (Location - Centre).GetSafeNormal();
+		const FVector WayOnRing = OrbitSpeedDegS == 0.f ? Radial : FMath::Sign(OrbitSpeedDegS) * FVector::CrossProduct(Axis, Radial);
+		const double Score = FVector::DotProduct(WayOnRing, (AimPoint - Location).GetSafeNormal());
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			BestIndex = Index;
+		}
+	}
+	return BestIndex;
 }
 
 void ACargoRing::DropDestroyedCargo()
