@@ -8,6 +8,7 @@
 #include "SeikanShipTuning.h"
 #include "SeikanShipPawn.generated.h"
 
+class ASeikanCargoRing;
 class ASolarSystemActor;
 class FWorldBoundaryCallback;
 class UMaterialInterface;
@@ -93,6 +94,14 @@ public:
 	/** The attach point's world transform; identity when the ship does not have it. */
 	UFUNCTION(BlueprintPure, Category = "Ship|Attach Points")
 	FTransform GetAttachPointTransform(ESeikanAttachPoint Point) const;
+
+	/** Spawned on the CargoRing attach point when play begins; unset flies without held cargo. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo")
+	TSubclassOf<ASeikanCargoRing> CargoRingClass;
+
+	/** Null without a CargoRingClass, or before play begins. */
+	UFUNCTION(BlueprintPure, Category = "Cargo")
+	ASeikanCargoRing* GetCargoRing() const { return CargoRing; }
 
 	/**
 	 * The distance from the ship to the solar system's centre, in metres: the first ASolarSystemActor's location, or
@@ -207,6 +216,15 @@ private:
 	TWeakObjectPtr<ASolarSystemActor> BoundarySystem;
 	TWeakObjectPtr<UMaterialInterface> ActiveBoundaryMaterial;
 	UPROPERTY(Transient) TObjectPtr<UWorldBoundaryVisualComponent> BoundaryVisual;
+
+	void SpawnCargoRing();
+
+#if !UE_BUILD_SHIPPING
+	/** Debug keys: '=' adds one cargo, '-' removes the last one. */
+	void DebugAddCargo();
+	void DebugRemoveLastCargo();
+#endif
+
 	/**
 	 * Points ShipTuning at this object's own default subobject, and Tuning at it too when Tuning is unset or is
 	 * another ship's built-in tuning. A Blueprint or a spawn template copies plain object pointers, so without this
@@ -230,6 +248,9 @@ private:
 	/** The modules registered on this ship. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USeikanShipModuleComponent>> Modules;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ASeikanCargoRing> CargoRing;
 
 	/** The system actor the last GetDistanceToSystemCentreM() found; weak, so a streamed-out actor is looked up again. */
 	mutable TWeakObjectPtr<ASolarSystemActor> CachedSolarSystem;

@@ -1,5 +1,6 @@
 #include "Ship/SeikanShipPawn.h"
 
+#include "Cargo/SeikanCargoRing.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
@@ -588,5 +589,61 @@ namespace SeikanShipConsole
 		TEXT("seikan.Tune [<Name> <Value>]: lists the game ship's numbers, or sets one on every Seikan ship that flies ")
 		TEXT("its own tuning until play ends, and prints the line to paste into SeikanShipTuning.cpp."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&Tune));
+
+	void CargoAdd(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
+	{
+		int32 Count = 1;
+		if (Args.Num() > 1 || (Args.Num() == 1 && !ParseWholeTokenInt(*Args[0], Count)))
+		{
+			Out.Logf(TEXT("Usage: seikan.CargoAdd [Count=1]"));
+			return;
+		}
+		if (!World || !World->IsGameWorld())
+		{
+			Out.Logf(TEXT("seikan.CargoAdd: PIE or a game world only"));
+			return;
+		}
+		for (TActorIterator<ASeikanCargoRing> It(World); It; ++It)
+		{
+			const int32 Added = It->AddCargo(Count);
+			Out.Logf(TEXT("%s: added %d, holds %d of %d"), *It->GetName(), Added, It->GetHeldCount(), It->GetCapacity());
+		}
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice CargoAddCommand(
+		TEXT("seikan.CargoAdd"),
+		TEXT("seikan.CargoAdd [Count=1]: adds cargo to every cargo ring, never past its capacity."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CargoAdd));
+
+	void CargoRemoveAt(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
+	{
+		int32 Index = INDEX_NONE;
+		if (Args.Num() != 1 || !ParseWholeTokenInt(*Args[0], Index))
+		{
+			Out.Logf(TEXT("Usage: seikan.CargoRemoveAt <Index>"));
+			return;
+		}
+		if (!World || !World->IsGameWorld())
+		{
+			Out.Logf(TEXT("seikan.CargoRemoveAt: PIE or a game world only"));
+			return;
+		}
+		for (TActorIterator<ASeikanCargoRing> It(World); It; ++It)
+		{
+			if (It->RemoveCargoAt(Index))
+			{
+				Out.Logf(TEXT("%s: removed %d, holds %d of %d"), *It->GetName(), Index, It->GetHeldCount(), It->GetCapacity());
+			}
+			else
+			{
+				Out.Logf(TEXT("%s: no cargo at %d (holds %d)"), *It->GetName(), Index, It->GetHeldCount());
+			}
+		}
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice CargoRemoveAtCommand(
+		TEXT("seikan.CargoRemoveAt"),
+		TEXT("seikan.CargoRemoveAt <Index>: removes the cargo at Index from every cargo ring; the rest re-space."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CargoRemoveAt));
 }
 #endif
