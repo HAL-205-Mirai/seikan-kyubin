@@ -1,6 +1,9 @@
 #include "Ship/SeikanShipPawn.h"
 
 #include "Camera/CameraComponent.h"
+#include "Chaos/PhysicsObjectInternalInterface.h"
+#include "Chaos/PBDRigidsEvolution.h"
+#include "Chaos/SimCallbackObject.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -14,10 +17,156 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/ScopeLock.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Physics/Experimental/PhysScene_Chaos.h"
+#include "PBDRigidsSolver.h"
 #include "Score/SeikanScoreComponent.h"
 #include "Ship/SeikanShipLog.h"
+#include "UObject/ConstructorHelpers.h"
 #include "World/SolarSystemActor.h"
+#include "World/SolarSystemPreset.h"
+#include "World/WorldBoundaryMath.h"
+#include "World/WorldBoundaryVisualComponent.h"
+
+struct FWorldBoundaryInput : Chaos::FSimCallbackInput
+{
+	mutable Chaos::FConstPhysicsObjectHandle Object = nullptr;
+	WorldBoundaryMath::FBoundary Boundary;
+	FVector SphereOffset = FVector::ZeroVector;
+	double Radius = 0.0;
+	uint32 Generation = 0;
+	void Reset() { Object = nullptr; }
+};
+
+struct FWorldBoundaryOutput : Chaos::FSimCallbackOutput
+{
+	void Reset() {}
+};
+
+struct FWorldBoundaryContact
+{
+	FVector Point;
+	double SimTime;
+};
+
+class FWorldBoundaryCallback : public Chaos::TSimCallbackObject<FWorldBoundaryInput, FWorldBoundaryOutput,
+	Chaos::ESimCallbackOptions::Presimulate | Chaos::ESimCallbackOptions::PostSolve | Chaos::ESimCallbackOptions::PhysicsObjectUnregister>
+{
+	FWorldBoundaryInput State;
+	FWorldBoundaryInput ExternalState;
+	WorldBoundaryMath::FContactState Contact;
+	FCriticalSection ContactLock;
+	TArray<FWorldBoundaryContact> PendingContacts;
+	uint32 Generation = 0;
+
+	void WriteInput()
+	{
+		FWorldBoundaryInput* Input = GetProducerInputData_External();
+		Input->Object = ExternalState.Object;
+		Input->Boundary = ExternalState.Boundary;
+		Input->SphereOffset = ExternalState.SphereOffset;
+		Input->Radius = ExternalState.Radius;
+		Input->Generation = Generation;
+	}
+
+public:
+	void Initialize(Chaos::FConstPhysicsObjectHandle Object, const WorldBoundaryMath::FBoundary& Boundary,
+		const FVector& SphereOffset, double Radius)
+	{
+		ExternalState.Object = Object;
+		ExternalState.Boundary = Boundary;
+		ExternalState.SphereOffset = SphereOffset;
+		ExternalState.Radius = Radius;
+		WriteInput();
+	}
+
+	bool Matches(Chaos::FConstPhysicsObjectHandle Object, const WorldBoundaryMath::FBoundary& Boundary,
+		const FVector& SphereOffset, double Radius) const
+	{
+		const auto& Previous = ExternalState.Boundary;
+		return ExternalState.Object == Object && ExternalState.Radius == Radius && ExternalState.SphereOffset == SphereOffset
+			&& Previous.Shape == Boundary.Shape && Previous.Centre == Boundary.Centre
+			&& Previous.Rotation == Boundary.Rotation && Previous.Extent == Boundary.Extent;
+	}
+
+	void InvalidateContacts()
+	{
+		{
+			FScopeLock Lock(&ContactLock);
+			++Generation;
+			PendingContacts.Reset();
+		}
+		WriteInput();
+	}
+
+	void ConsumeContacts(TArray<FWorldBoundaryContact>& OutContacts)
+	{
+		FScopeLock Lock(&ContactLock);
+		Swap(OutContacts, PendingContacts);
+	}
+
+private:
+	virtual FName GetFNameForStatId() const override { return FName(TEXT("WorldBoundary")); }
+
+	virtual void OnPreSimulate_Internal() override
+	{
+		if (const FWorldBoundaryInput* Input = GetConsumerInput_Internal())
+		{
+			State.Object = Input->Object;
+			State.Boundary = Input->Boundary;
+			State.SphereOffset = Input->SphereOffset;
+			State.Radius = Input->Radius;
+			if (State.Generation != Input->Generation)
+			{
+				State.Generation = Input->Generation;
+				Contact.Reset();
+			}
+		}
+	}
+
+	virtual void OnPhysicsObjectUnregistered_Internal(Chaos::FConstPhysicsObjectHandle Object) override
+	{
+		if (State.Object == Object) State.Object = nullptr;
+		if (const FWorldBoundaryInput* Input = GetConsumerInput_Internal(); Input && Input->Object == Object) Input->Object = nullptr;
+	}
+
+	virtual void OnPostSolve_Internal() override
+	{
+		if (!State.Object) return;
+		auto Interface = Chaos::FPhysicsObjectInternalInterface::GetRead();
+		Chaos::FPBDRigidParticleHandle* Particle = Interface.GetRigidParticle(State.Object);
+		if (!Particle || !Particle->IsDynamic() || Particle->Disabled()) return;
+		FVector Position = Particle->GetP();
+		FVector Velocity = Particle->GetV();
+		const FVector Centre = Position + Particle->GetQ().RotateVector(State.SphereOffset);
+		if (WorldBoundaryMath::ConstrainBody(State.Boundary, State.Radius, State.SphereOffset,
+			Particle->CenterOfMass(), Particle->GetQ(), Particle->GetW(), Position, Velocity))
+		{
+			FVector Point;
+			if (Contact.Sample(State.Boundary, State.Radius, Centre, Point))
+			{
+				FScopeLock Lock(&ContactLock);
+				if (State.Generation == Generation)
+				{
+					if (PendingContacts.Num() == 32) PendingContacts.RemoveAt(0);
+					PendingContacts.Add({Point, GetSimTime_Internal()});
+				}
+			}
+			if (Position != Particle->GetP() || Velocity != Particle->GetV())
+			{
+				auto* Evolution = static_cast<Chaos::FPBDRigidsSolver*>(GetSolver())->GetEvolution();
+				Evolution->GetParticles().MarkTransientDirtyParticle(Particle);
+				Evolution->WakeParticle(Particle);
+				Particle->SetP(Position);
+				Particle->SetV(Velocity);
+				Particle->UpdateWorldSpaceState(Chaos::FRigidTransform3(Particle->GetP(), Particle->GetQ()), Chaos::FVec3(0));
+				Evolution->DirtyParticle(*Particle);
+			}
+		}
+	}
+};
 
 namespace
 {
@@ -39,6 +188,9 @@ namespace SeikanShipConsole
 
 ASeikanShipPawn::ASeikanShipPawn()
 {
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BoundaryMaterial(TEXT("/Game/World/Materials/MI_WorldBoundary.MI_WorldBoundary"));
+	WorldBoundaryMaterial = BoundaryMaterial.Object;
+
 	ShipModel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShipModel"));
 	ShipModel->SetupAttachment(GetVisualRoot());
 	// The game ship hangs its own model on the visual root, so the body's 1 m sphere is not drawn over it: the
@@ -68,6 +220,167 @@ ASeikanShipPawn::ASeikanShipPawn()
 		}
 		USceneComponent* Component = CreateDefaultSubobject<USceneComponent>(SeikanAttachPoints::GetPointName(Point));
 		Component->SetupAttachment(Spec->Parent == ESeikanAttachParent::Body ? GetBody() : GetVisualRoot());
+	}
+}
+
+void ASeikanShipPawn::BeginPlay()
+{
+	Super::BeginPlay();
+	RefreshWorldBoundary();
+}
+
+void ASeikanShipPawn::RefreshWorldBoundary()
+{
+	FPhysScene* Scene = GetWorld()->GetPhysicsScene();
+	Chaos::FPhysicsSolver* Solver = Scene ? Scene->GetSolver() : nullptr;
+	if (!Solver) return;
+	if (!BoundaryCallback)
+	{
+		BoundaryCallback = Solver->CreateAndRegisterSimCallbackObject_External<FWorldBoundaryCallback>();
+	}
+	const auto DisableBoundary = [this]()
+	{
+		if (BoundaryVisual) BoundaryVisual->DestroyComponent();
+		BoundaryVisual = nullptr;
+		BoundarySystem.Reset();
+		ActiveBoundaryMaterial.Reset();
+		const WorldBoundaryMath::FBoundary Empty;
+		if (!BoundaryCallback->Matches(nullptr, Empty, FVector::ZeroVector, 0.0))
+		{
+			BoundaryCallback->Initialize(nullptr, Empty, FVector::ZeroVector, 0.0);
+			BoundaryCallback->InvalidateContacts();
+		}
+	};
+	const auto ReportInvalid = [this](const TCHAR* Reason)
+	{
+		if (!bBoundaryErrorReported)
+		{
+			UE_LOG(LogSeikanShip, Error, TEXT("%s: %s"), *GetName(), Reason);
+			bBoundaryErrorReported = true;
+		}
+	};
+	ASolarSystemActor* System = nullptr;
+	for (TActorIterator<ASolarSystemActor> It(GetWorld()); It; ++It)
+	{
+		if (System)
+		{
+			ReportInvalid(TEXT("multiple solar systems; world boundary ownership is ambiguous"));
+			DisableBoundary();
+			return;
+		}
+		System = *It;
+	}
+	if (!System || !System->HasActorBegunPlay())
+	{
+		DisableBoundary();
+		return;
+	}
+	if (!System->GetActorScale3D().Equals(FVector::OneVector, KINDA_SMALL_NUMBER))
+	{
+		ReportInvalid(TEXT("scaled solar system is unsupported by the world boundary"));
+		DisableBoundary();
+		return;
+	}
+	const UStaticMesh* Mesh = Body->GetStaticMesh();
+	const UBodySetup* Setup = Mesh ? Mesh->GetBodySetup() : nullptr;
+	const FVector Scale = Body->GetComponentScale();
+	if (!Setup || Setup->AggGeom.GetElementCount() != 1 || Setup->AggGeom.SphereElems.Num() != 1
+		|| Setup->CollisionTraceFlag == CTF_UseComplexAsSimple || !Body->IsSimulatingPhysics()
+		|| Scale.ContainsNaN() || Scale.X <= 0.0 || !FMath::IsNearlyEqual(Scale.X, Scale.Y) || !FMath::IsNearlyEqual(Scale.X, Scale.Z))
+	{
+		ReportInvalid(TEXT("world boundary requires a uniformly scaled simulated body with one simple sphere"));
+		DisableBoundary();
+		return;
+	}
+	const USolarSystemPreset* Preset = System->Preset ? System->Preset.Get() : GetDefault<USolarSystemPreset>();
+	WorldBoundaryMath::FBoundary Boundary;
+	Boundary.Centre = System->GetActorLocation();
+	Boundary.Rotation = System->GetActorQuat();
+	Boundary.Extent = Preset->GeneratorDefaults.WorldBoundary;
+	const EWorldBoundaryShape Shape = Preset->GeneratorDefaults.WorldBoundaryShape;
+	if (Shape != EWorldBoundaryShape::Sphere && Shape != EWorldBoundaryShape::Box)
+	{
+		ReportInvalid(TEXT("invalid world boundary shape"));
+		DisableBoundary();
+		return;
+	}
+	Boundary.Shape = Shape == EWorldBoundaryShape::Box ? WorldBoundaryMath::EShape::Box : WorldBoundaryMath::EShape::Sphere;
+	const FKSphereElem& Sphere = Setup->AggGeom.SphereElems[0];
+	if (Sphere.GetCollisionEnabled() == ECollisionEnabled::NoCollision || Sphere.GetCollisionEnabled() == ECollisionEnabled::QueryOnly)
+	{
+		ReportInvalid(TEXT("world boundary collision sphere has no physics collision"));
+		DisableBoundary();
+		return;
+	}
+	const double Radius = Sphere.Radius * Scale.X;
+	FVector Centre = Body->GetComponentTransform().TransformPosition(Sphere.Center);
+	FVector Velocity = FVector::ZeroVector;
+	if (!WorldBoundaryMath::Constrain(Boundary, Radius, Centre, Velocity) || Sphere.Center.ContainsNaN())
+	{
+		ReportInvalid(TEXT("invalid world boundary or collision sphere"));
+		DisableBoundary();
+		return;
+	}
+	Chaos::FPhysicsObjectHandle Object = Body->GetPhysicsObjectByName(NAME_None);
+	if (!Object)
+	{
+		ReportInvalid(TEXT("world boundary could not access the physics body"));
+		DisableBoundary();
+		return;
+	}
+	const FVector Offset = Sphere.Center * Scale.X;
+	const bool bChanged = !BoundaryCallback->Matches(Object, Boundary, Offset, Radius) || BoundarySystem.Get() != System;
+	BoundaryCallback->Initialize(Object, Boundary, Offset, Radius);
+	if (bChanged) BoundaryCallback->InvalidateContacts();
+	if (bChanged || ActiveBoundaryMaterial.Get() != WorldBoundaryMaterial.Get())
+	{
+		if (BoundaryVisual) BoundaryVisual->DestroyComponent();
+		BoundaryVisual = nullptr;
+		BoundarySystem = System;
+		ActiveBoundaryMaterial = WorldBoundaryMaterial;
+		if (WorldBoundaryMaterial)
+		{
+			BoundaryVisual = NewObject<UWorldBoundaryVisualComponent>(this);
+			BoundaryVisual->RegisterComponent();
+			if (!BoundaryVisual->InitializeBoundary(Boundary, this, WorldBoundaryMaterial))
+			{
+				BoundaryVisual->DestroyComponent();
+				BoundaryVisual = nullptr;
+				UE_LOG(LogSeikanShip, Error, TEXT("%s: world boundary visual initialization failed"), *GetName());
+			}
+		}
+	}
+	bBoundaryErrorReported = false;
+}
+
+void ASeikanShipPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (BoundaryVisual) BoundaryVisual->DestroyComponent();
+	BoundaryVisual = nullptr;
+	if (BoundaryCallback)
+	{
+		if (FPhysScene* Scene = GetWorld()->GetPhysicsScene())
+		{
+			if (Chaos::FPhysicsSolver* Solver = Scene->GetSolver())
+			{
+				Solver->UnregisterAndFreeSimCallbackObject_External(BoundaryCallback);
+			}
+		}
+		BoundaryCallback = nullptr;
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ASeikanShipPawn::OnFlightRelocated()
+{
+	Super::OnFlightRelocated();
+	if (!BoundaryCallback) return;
+	BoundaryCallback->InvalidateContacts();
+	if (BoundaryVisual && WorldBoundaryMaterial)
+	{
+		BoundaryVisual->DestroyComponent();
+		BoundaryVisual = nullptr;
+		ActiveBoundaryMaterial.Reset();
 	}
 }
 
@@ -222,11 +535,22 @@ void ASeikanShipPawn::ApplyShipTuning()
 	}
 
 	ApplyAttachPoints();
+	if (HasActorBegunPlay()) RefreshWorldBoundary();
 }
 
 void ASeikanShipPawn::Tick(float DeltaSeconds)
 {
+	RefreshWorldBoundary();
 	Super::Tick(DeltaSeconds);
+	if (BoundaryCallback)
+	{
+		TArray<FWorldBoundaryContact> Contacts;
+		BoundaryCallback->ConsumeContacts(Contacts);
+		if (BoundaryVisual)
+		{
+			for (const FWorldBoundaryContact& Contact : Contacts) BoundaryVisual->StartRipple(Contact.Point);
+		}
+	}
 
 #if ENABLE_DRAW_DEBUG
 	if (SeikanShipConsole::CVarShowAttachPoints.GetValueOnGameThread() != 0)

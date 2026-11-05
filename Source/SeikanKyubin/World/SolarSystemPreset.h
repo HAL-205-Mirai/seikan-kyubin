@@ -72,6 +72,13 @@ struct FPlanetPreset
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float OrbitalSpeedDegreesPerSecond = 0.f;
 };
 
+UENUM(BlueprintType)
+enum class EWorldBoundaryShape : uint8
+{
+	Sphere,
+	Box
+};
+
 /** Inputs of the procedural generator; the shipped values equal the constants it used before presets. */
 USTRUCT(BlueprintType)
 struct FSolarSystemGeneratorDefaults
@@ -84,6 +91,7 @@ struct FSolarSystemGeneratorDefaults
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float VisualRadius = 400.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float StarRadius = 400.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float WorldBoundary = 26000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) EWorldBoundaryShape WorldBoundaryShape = EWorldBoundaryShape::Sphere;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) int32 GeneratorVersion = 1;
 };
 
