@@ -51,6 +51,23 @@ public:
 	UPROPERTY(EditAnywhere, Category="Planet") float CollisionRadius = 400.f;
 	UPROPERTY(EditAnywhere, Category="Planet") FLinearColor Color = FLinearColor::White;
 
+	/** A launched cargo that enters this sphere is pulled into the planet. The star never captures. */
+	UPROPERTY(EditAnywhere, Category="Capture", meta=(ClampMin="0")) float CaptureRadius = 600.f;
+
+	/** Seconds a captured cargo takes to reach the centre. */
+	UPROPERTY(EditAnywhere, Category="Capture", meta=(ClampMin="0.01")) float AbsorbDurationS = 0.8f;
+
+	/** Draws the capture sphere, in the editor and in play; seikan.Planet.ShowCaptureSphere 1 also draws it in play. */
+	UPROPERTY(EditAnywhere, Category="Capture") bool bDrawCaptureSphere = false;
+
+	bool CanCapture() const { return !bIsStar && CaptureRadius > 0.f; }
+
+	/** Called when a captured cargo reaches the centre; HitDirection points from the centre to where it entered. */
+	void PlayImpulse(const FVector& HitDirection);
+
+	/** Shows CaptureSphere when bDrawCaptureSphere or the console variable asks for it. */
+	void ApplyCaptureSphereVisibility();
+
 	/**
 	 * The two glow shells, decided by bEnabled and never by bIsStar. A planet tints its core from
 	 * Color; the star carries authored colours on both shells.
@@ -80,6 +97,8 @@ public:
 	/** Scale stays 1, so SetSphereRadius takes world units directly. */
 	UPROPERTY(VisibleAnywhere, Category="Planet") TObjectPtr<USphereComponent> Collider;
 	UPROPERTY(VisibleAnywhere, Category="Planet") TObjectPtr<UStaticMeshComponent> Body;
+	/** Shape and gizmo only: no collision. A flying cargo tests itself against CaptureRadius. */
+	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<USphereComponent> CaptureSphere;
 
 	/**
 	 * The glow shells are the effects that attach under Root here. ApplyGlow() owns their scale and

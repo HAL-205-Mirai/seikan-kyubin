@@ -5,8 +5,10 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
+#include "World/PlanetActor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCargoActor, Log, All);
 
@@ -101,6 +103,7 @@ bool ACargoActor::Launch(const FVector& AimPoint, const FVector& ShipVelocity)
 	PhysicsRoot->SetPhysicsLinearVelocity(Direction * Speed);
 
 	State = ECargoState::Flying;
+	LastFlyingLocation = GetActorLocation();
 	SetLifeSpan(Numbers.LaunchLifeSpanS);
 	return true;
 }
@@ -158,13 +161,78 @@ void ACargoActor::Settle()
 	StartFloating(StayHere);
 }
 
+APlanetActor* ACargoActor::FindCapturingPlanet() const
+{
+	// ponytail: walks every planet per flying cargo per tick; planets are few. Cache them in a subsystem if that grows.
+	for (APlanetActor* Planet : TActorRange<APlanetActor>(GetWorld()))
+	{
+		if (Planet->CanCapture() && FMath::PointDistToSegment(Planet->GetActorLocation(), LastFlyingLocation,
+			GetActorLocation()) <= Planet->CaptureRadius)
+		{
+			return Planet;
+		}
+	}
+	return nullptr;
+}
+
+void ACargoActor::BeginAbsorb(APlanetActor& Planet)
+{
+	PhysicsRoot->SetSimulatePhysics(false);
+	PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetLifeSpan(0.f);
+
+	State = ECargoState::Absorbed;
+	AbsorbingPlanet = &Planet;
+	AbsorbElapsedS = 0.f;
+	AbsorbHitDirection = (GetActorLocation() - Planet.GetActorLocation()).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	// The planet may be orbiting, so the pull runs in its frame.
+	AttachToComponent(Planet.GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
+	AbsorbFromRelativeLocation = GetRootComponent()->GetRelativeLocation();
+	AbsorbFromMeshScale = Mesh->GetRelativeScale3D();
+}
+
+void ACargoActor::TickAbsorb(const float DeltaSeconds)
+{
+	APlanetActor* Planet = AbsorbingPlanet.Get();
+	if (!Planet)
+	{
+		Destroy();
+		return;
+	}
+	AbsorbElapsedS = FMath::Min(AbsorbElapsedS + DeltaSeconds, Planet->AbsorbDurationS);
+	const float Alpha = AbsorbElapsedS / Planet->AbsorbDurationS;
+	// Ease-in: slow at the rim, fast at the core, so the cargo reads as dragged in rather than flown in.
+	SetActorRelativeLocation(FMath::Lerp(AbsorbFromRelativeLocation, FVector::ZeroVector, double(FMath::Pow(Alpha, 3.f))));
+	Mesh->SetRelativeScale3D(FMath::Lerp(AbsorbFromMeshScale, FVector::ZeroVector, double(Alpha)));
+	SelfSpinDeg = FMath::Fmod(SelfSpinDeg + GetDefinitionOrDefault().SelfSpinDegS * (1.f + 3.f * Alpha) * DeltaSeconds, 360.f);
+	Mesh->SetRelativeRotation(FRotator(0.f, SelfSpinDeg, 0.f));
+
+	if (Alpha >= 1.f)
+	{
+		Planet->PlayImpulse(AbsorbHitDirection);
+		Destroy();
+	}
+}
+
 void ACargoActor::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (State == ECargoState::Flying
-		&& PhysicsRoot->GetPhysicsLinearVelocity().Size() < GetDefinitionOrDefault().SettleSpeedCmS)
+	if (State == ECargoState::Flying)
 	{
-		Settle();
+		if (APlanetActor* Planet = FindCapturingPlanet())
+		{
+			BeginAbsorb(*Planet);
+		}
+		else if (PhysicsRoot->GetPhysicsLinearVelocity().Size() < GetDefinitionOrDefault().SettleSpeedCmS)
+		{
+			Settle();
+		}
+		LastFlyingLocation = GetActorLocation();
+	}
+	if (State == ECargoState::Absorbed)
+	{
+		TickAbsorb(DeltaSeconds);
+		return;
 	}
 	if (State != ECargoState::Floating)
 	{

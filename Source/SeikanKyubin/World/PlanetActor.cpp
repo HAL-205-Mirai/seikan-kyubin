@@ -3,9 +3,11 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
+#include "UObject/UObjectIterator.h"
 #include "World/OrbitActor.h"
 #include "World/SolarSystemLayout.h"
 
@@ -42,6 +44,21 @@ namespace PlanetActorPrivate
 		Shell.SetCastShadow(false);
 		Shell.SetReverseCulling(true);
 	}
+
+#if !UE_BUILD_SHIPPING
+	// Planets rarely tick, so the change callback, not a per-frame read, applies the new value.
+	int32 ShowCaptureSphere = 0;
+	FAutoConsoleVariableRef CVarShowCaptureSphere(
+		TEXT("seikan.Planet.ShowCaptureSphere"), ShowCaptureSphere,
+		TEXT("1: draws every planet's cargo capture sphere in play."),
+		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
+		{
+			for (TObjectIterator<APlanetActor> It; It; ++It)
+			{
+				It->ApplyCaptureSphereVisibility();
+			}
+		}));
+#endif
 }
 
 APlanetActor::APlanetActor()
@@ -63,6 +80,16 @@ APlanetActor::APlanetActor()
 	Body->SetupAttachment(Root);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetGenerateOverlapEvents(false);
+
+	CaptureSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CaptureSphere"));
+	CaptureSphere->SetupAttachment(Root);
+	CaptureSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CaptureSphere->SetGenerateOverlapEvents(false);
+	CaptureSphere->SetCanEverAffectNavigation(false);
+	CaptureSphere->SetHiddenInGame(false);
+	// The default thin, dim line is near invisible against space after exposure.
+	CaptureSphere->ShapeColor = FColor::Orange;
+	CaptureSphere->SetLineThickness(5.f);
 
 	// The glow shells are Body's siblings: they carry their own scale, which ApplyGlow() derives
 	// from VisualRadius and the glow extent.
@@ -285,7 +312,31 @@ void APlanetActor::ApplyAppearance()
 		Collider->SetSphereRadius(CollisionRadius);
 	}
 
+	if (CaptureSphere)
+	{
+		CaptureSphere->SetRelativeLocation(FVector::ZeroVector);
+		CaptureSphere->SetSphereRadius(CanCapture() ? CaptureRadius : 0.f);
+		ApplyCaptureSphereVisibility();
+	}
+
 	ApplyGlow();
+}
+
+void APlanetActor::ApplyCaptureSphereVisibility()
+{
+	if (!CaptureSphere)
+	{
+		return;
+	}
+	bool bShow = bDrawCaptureSphere;
+#if !UE_BUILD_SHIPPING
+	bShow |= PlanetActorPrivate::ShowCaptureSphere != 0;
+#endif
+	CaptureSphere->SetVisibility(bShow && CanCapture());
+}
+
+void APlanetActor::PlayImpulse(const FVector& HitDirection)
+{
 }
 
 void APlanetActor::ApplyBodyMaterial()

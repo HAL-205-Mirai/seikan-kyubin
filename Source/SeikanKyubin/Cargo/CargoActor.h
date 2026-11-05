@@ -7,6 +7,7 @@
 class UCargoDefinition;
 class USphereComponent;
 class UStaticMeshComponent;
+class APlanetActor;
 
 UENUM(BlueprintType)
 enum class ECargoState : uint8
@@ -17,6 +18,8 @@ enum class ECargoState : uint8
 	Flying,
 	/** Free in space on its own great circle; the cargo moves itself. */
 	Floating,
+	/** Pulled into a planet's centre; destroyed when it arrives. */
+	Absorbed,
 };
 
 /**
@@ -186,6 +189,14 @@ private:
 	/** Stops the physics and hands the cargo to the nearest cargo field, which puts it on an orbit. */
 	void Settle();
 
+	/** The capturing planet whose capture sphere this tick's flight segment touched, or null. */
+	APlanetActor* FindCapturingPlanet() const;
+
+	/** Stops the flight and rides the planet while TickAbsorb pulls the cargo to its centre. */
+	void BeginAbsorb(APlanetActor& Planet);
+
+	void TickAbsorb(float DeltaSeconds);
+
 	UPROPERTY(VisibleAnywhere, Category = "Cargo")
 	TObjectPtr<USphereComponent> PhysicsRoot;
 
@@ -220,4 +231,14 @@ private:
 	FQuat JoinFromMeshRotation = FQuat::Identity;
 	FVector JoinFromMeshScale = FVector::OneVector;
 	FVector JoinToMeshScale = FVector::OneVector;
+
+	/** Where the cargo was last tick while flying, so a fast flight cannot step over a capture sphere. */
+	FVector LastFlyingLocation = FVector::ZeroVector;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	TWeakObjectPtr<APlanetActor> AbsorbingPlanet;
+	float AbsorbElapsedS = 0.f;
+	FVector AbsorbFromRelativeLocation = FVector::ZeroVector;
+	FVector AbsorbFromMeshScale = FVector::OneVector;
+	FVector AbsorbHitDirection = FVector::UpVector;
 };
