@@ -193,6 +193,59 @@ void ACargoField::DrawLiveOrbits() const
 	}
 }
 
+ACargoField* ACargoField::FindNearest(const UWorld* World, const FVector& Point)
+{
+	ACargoField* Nearest = nullptr;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (TActorIterator<ACargoField> It(World); It; ++It)
+	{
+		const double DistanceToCentre = FVector::Dist(Point, It->GetCentre());
+		const double DistanceToShell = FMath::Abs(DistanceToCentre - FMath::Clamp<double>(DistanceToCentre, It->MinRadiusCm, It->MaxRadiusCm));
+		if (DistanceToShell < NearestCm)
+		{
+			Nearest = *It;
+			NearestCm = DistanceToShell;
+		}
+	}
+	return Nearest;
+}
+
+void ACargoField::AdoptCargo(ACargoActor& NewCargo, const FVector& Velocity)
+{
+	using namespace CargoFieldPrivate;
+
+	FRandomStream Stream(FMath::Rand());
+	const FVector Offset = NewCargo.GetActorLocation() - GetCentre();
+
+	FCargoOrbit Orbit;
+	Orbit.CentreActor = OrbitCentre;
+	Orbit.CentreCm = GetCentre();
+	Orbit.StartAxis = Offset.GetSafeNormal();
+	Orbit.RadiusCm = Offset.Size();
+	const FVector AroundCentre = FVector::VectorPlaneProject(Velocity, Orbit.StartAxis);
+	double Turn = 1.0;
+	if (AroundCentre.IsNearlyZero())
+	{
+		const FQuat Tilt(Orbit.StartAxis, Stream.FRandRange(0.0, UE_TWO_PI));
+		Orbit.TangentAxis = Tilt.RotateVector(GetAnyPerpendicular(Orbit.StartAxis));
+		Turn = Stream.FRand() < 0.5f ? -1.0 : 1.0;
+	}
+	else
+	{
+		Orbit.TangentAxis = AroundCentre.GetSafeNormal();
+	}
+	const double TargetSpeedCmS = Stream.FRandRange(MinSpeedCmS, MaxSpeedCmS);
+	const bool bHasRadius = Orbit.RadiusCm > UE_KINDA_SMALL_NUMBER;
+	Orbit.AngularSpeedRadS = bHasRadius ? Turn * AroundCentre.Size() / Orbit.RadiusCm : 0.0;
+	const double TargetAngularSpeedRadS = bHasRadius ? Turn * TargetSpeedCmS / Orbit.RadiusCm : 0.0;
+
+	FCargoSpin Spin = RollSpin(Stream);
+	Spin.StartRotation = NewCargo.GetMesh()->GetRelativeRotation().Quaternion();
+
+	NewCargo.StartFloating(Orbit, Spin, TargetAngularSpeedRadS);
+	Cargo.Add(&NewCargo);
+}
+
 FVector ACargoField::GetCentre() const
 {
 	return OrbitCentre ? OrbitCentre->GetActorLocation() : GetActorLocation();

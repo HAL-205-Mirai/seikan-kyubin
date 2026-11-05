@@ -308,6 +308,53 @@ void FCargoFieldSpec::Define()
 			TestEqual(TEXT("radius about the moved centre"), FVector::Dist(Cargo->GetActorLocation(), Moved), Cargo->GetOrbit().RadiusCm, 0.01);
 		});
 	});
+
+	Describe("settling", [this]()
+	{
+		It("adopts a stopped cargo on an orbit through it, along its velocity round the centre", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			const FVector Stopped = FieldLocation + FVector(10000.0, 0.0, 0.0);
+			ACargoActor* Cargo = World->SpawnActor<ACargoActor>(Stopped, FRotator::ZeroRotator);
+			const FQuat RotationBefore = Cargo->GetMesh()->GetRelativeRotation().Quaternion();
+
+			Field->AdoptCargo(*Cargo, FVector(40.0, 50.0, 0.0));
+			const FCargoOrbit& Orbit = Cargo->GetOrbit();
+			TestTrue(TEXT("floating"), Cargo->GetState() == ECargoState::Floating);
+			TestTrue(TEXT("in the field's cargo"), Field->GetCargo().Contains(Cargo));
+			TestTrue(TEXT("orbit passes through the stop point"), Orbit.GetPoint().Equals(Stopped, 0.01));
+			TestTrue(TEXT("tangent along the velocity round the centre"), Orbit.TangentAxis.Equals(FVector(0.0, 1.0, 0.0), 1e-6));
+			TestEqual(TEXT("starts at the residual speed"), Orbit.AngularSpeedRadS * Orbit.RadiusCm, 50.0, 0.01);
+			const double AngleOffRad = Cargo->GetMesh()->GetRelativeRotation().Quaternion().AngularDistance(RotationBefore);
+			TestTrue(TEXT("rotation kept"), AngleOffRad < 1e-3);
+
+			for (int32 Step = 0; Step < 10; ++Step)
+			{
+				static_cast<AActor*>(Cargo)->Tick(1.f);
+			}
+			const double SpeedCmS = Cargo->GetOrbit().AngularSpeedRadS * Cargo->GetOrbit().RadiusCm;
+			TestTrue(TEXT("ramped to a speed in range, same direction"), SpeedCmS >= Field->MinSpeedCmS - 0.01 && SpeedCmS <= Field->MaxSpeedCmS + 0.01);
+		});
+
+		It("picks a random plane for a velocity straight out from the centre", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			ACargoActor* Cargo = World->SpawnActor<ACargoActor>(FieldLocation + FVector(10000.0, 0.0, 0.0), FRotator::ZeroRotator);
+			Field->AdoptCargo(*Cargo, FVector(50.0, 0.0, 0.0));
+			const FCargoOrbit& Orbit = Cargo->GetOrbit();
+			TestEqual(TEXT("tangent unit"), Orbit.TangentAxis.Size(), 1.0, 1e-6);
+			TestEqual(TEXT("perpendicular"), FVector::DotProduct(Orbit.StartAxis, Orbit.TangentAxis), 0.0, 1e-6);
+		});
+
+		It("finds the field whose shell is nearest", [this]()
+		{
+			SpawnField();
+			ACargoField* Far = SpawnField();
+			const FVector FarCentre(100000.0, 0.0, 0.0);
+			Far->OrbitCentre = SpawnCentre(FarCentre);
+			TestTrue(TEXT("inside the far shell"), ACargoField::FindNearest(World, FarCentre + FVector(10000.0, 0.0, 0.0)) == Far);
+		});
+	});
 }
 
 #endif

@@ -113,6 +113,15 @@ public:
 
 	const TArray<TObjectPtr<ACargoActor>>& GetCargo() const { return Cargo; }
 
+	/** The field whose shell is closest to Point; a point inside a shell is at distance 0. Null without a field. */
+	static ACargoField* FindNearest(const UWorld* World, const FVector& Point);
+
+	/**
+	 * Makes a stopped cargo free cargo of this field: an orbit through where it is now, along the part of Velocity
+	 * round the centre, ramping to a speed in this field's range, and a tumble that starts from its present rotation.
+	 */
+	void AdoptCargo(ACargoActor& NewCargo, const FVector& Velocity);
+
 	UInstancedStaticMeshComponent* GetPreview() const { return Preview; }
 
 	ULineBatchComponent* GetEditorLines() const { return EditorLines; }

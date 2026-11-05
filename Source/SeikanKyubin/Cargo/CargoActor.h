@@ -142,8 +142,10 @@ public:
 	/**
 	 * Puts the cargo on Orbit now; from then on each tick moves it along the circle and turns its mesh by NewSpin.
 	 * A cargo that is not floating spins about its mesh's up axis at its definition's SelfSpinDegS instead.
+	 * A set TargetAngularSpeedRadS ramps the orbit's speed to it over the definition's SettleRampS.
 	 */
-	void StartFloating(const FCargoOrbit& NewOrbit, const FCargoSpin& NewSpin = FCargoSpin());
+	void StartFloating(const FCargoOrbit& NewOrbit, const FCargoSpin& NewSpin = FCargoSpin(),
+		TOptional<double> TargetAngularSpeedRadS = {});
 
 	const FCargoOrbit& GetOrbit() const { return Orbit; }
 
@@ -155,6 +157,9 @@ public:
 
 private:
 	const UCargoDefinition& GetDefinitionOrDefault() const;
+
+	/** Stops the physics and hands the cargo to the nearest cargo field, which puts it on an orbit. */
+	void Settle();
 
 	UPROPERTY(VisibleAnywhere, Category = "Cargo")
 	TObjectPtr<USphereComponent> PhysicsRoot;
@@ -173,4 +178,7 @@ private:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
 	FCargoSpin Spin;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	double TargetAngularSpeedRadS = 0.0;
 };

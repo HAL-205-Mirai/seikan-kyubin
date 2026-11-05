@@ -1,8 +1,11 @@
 #include "Cargo/CargoActor.h"
 
 #include "Cargo/CargoDefinition.h"
+#include "Cargo/CargoField.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogCargoActor, Log, All);
 
 ACargoActor::ACargoActor()
 {
@@ -60,23 +63,49 @@ bool ACargoActor::Launch(const FVector& AimPoint, const FVector& ShipVelocity)
 	return true;
 }
 
-void ACargoActor::StartFloating(const FCargoOrbit& NewOrbit, const FCargoSpin& NewSpin)
+void ACargoActor::StartFloating(const FCargoOrbit& NewOrbit, const FCargoSpin& NewSpin,
+	const TOptional<double> NewTargetAngularSpeedRadS)
 {
 	Orbit = NewOrbit;
 	Spin = NewSpin;
+	TargetAngularSpeedRadS = NewTargetAngularSpeedRadS.Get(Orbit.AngularSpeedRadS);
 	State = ECargoState::Floating;
 	SetActorLocation(Orbit.GetPoint());
 	Mesh->SetRelativeRotation(Spin.GetRotation());
 }
 
+void ACargoActor::Settle()
+{
+	const FVector Velocity = PhysicsRoot->GetPhysicsLinearVelocity();
+	PhysicsRoot->SetSimulatePhysics(false);
+	PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	if (ACargoField* Field = ACargoField::FindNearest(GetWorld(), GetActorLocation()))
+	{
+		Field->AdoptCargo(*this, Velocity);
+		return;
+	}
+	UE_LOG(LogCargoActor, Warning, TEXT("%s: no cargo field to settle in; stays where it stopped."), *GetName());
+	FCargoOrbit StayHere;
+	StayHere.CentreCm = GetActorLocation();
+	StartFloating(StayHere);
+}
+
 void ACargoActor::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (State == ECargoState::Flying
+		&& PhysicsRoot->GetPhysicsLinearVelocity().Size() < GetDefinitionOrDefault().SettleSpeedCmS)
+	{
+		Settle();
+	}
 	if (State != ECargoState::Floating)
 	{
 		Mesh->AddLocalRotation(FRotator(0.f, GetDefinitionOrDefault().SelfSpinDegS * DeltaSeconds, 0.f));
 		return;
 	}
+	const double RampRate = FMath::Abs(TargetAngularSpeedRadS) / GetDefinitionOrDefault().SettleRampS;
+	Orbit.AngularSpeedRadS = FMath::FInterpConstantTo(Orbit.AngularSpeedRadS, TargetAngularSpeedRadS, double(DeltaSeconds), RampRate);
 	Orbit.AngleRad = FMath::Fmod(Orbit.AngleRad + Orbit.AngularSpeedRadS * DeltaSeconds, UE_TWO_PI);
 	SetActorLocation(Orbit.GetPoint());
 	Spin.Advance(DeltaSeconds);

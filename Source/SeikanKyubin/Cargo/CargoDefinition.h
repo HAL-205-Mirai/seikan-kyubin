@@ -48,6 +48,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "s"))
 	float LaunchLifeSpanS = 0.f;
 
+	/** A flying cargo slower than this joins the nearest cargo field as free cargo. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "cm/s"))
+	float SettleSpeedCmS = 100.f;
+
+	/** After settling, the time the orbit speed takes to go from 0 to the field's speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0.01", Units = "s"))
+	float SettleRampS = 3.f;
+
 	/** Puts the mesh, its scale and the material on Target. Leaves Target as it was when Mesh is unset. */
 	void ApplyTo(UStaticMeshComponent& Target, float SizeScale = 1.f) const;
 };
