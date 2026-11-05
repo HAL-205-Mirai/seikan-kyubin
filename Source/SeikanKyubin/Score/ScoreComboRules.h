@@ -1,0 +1,121 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Score/ScoreComboParams.h"
+
+/** One body the near-miss check can score, in rules units: position and radius in metres. */
+struct FScoreBody
+{
+	int32 Id = 0;
+	FVector PositionM = FVector::ZeroVector;
+	float RadiusM = 0.f;
+};
+
+/** Everything one rules step reads, in metres, m/s, degrees and seconds. */
+struct FScoreStepInput
+{
+	FVector FromM = FVector::ZeroVector;
+	FVector ToM = FVector::ZeroVector;
+	/** False: this step's movement is a jump, skip the geometric near-miss check. */
+	bool bSweepValid = true;
+	float ShipRadiusM = 1.f;
+	float SpeedMs = 0.f;
+	bool bBurning = false;
+	bool bDrifting = false;
+	float TurnAmountDeg = 0.f;
+	float TurnRateRatio = 0.f;
+	int32 Deliveries = 0;
+	bool bPlanetHit = false;
+	TArrayView<const FScoreBody> Bodies;
+	/** Bodies touched this step. */
+	TArrayView<const int32> LatchBodyIds;
+};
+
+/** One score event the HUD can show, with the pool and multiplier right after it. */
+struct FScoreEvent
+{
+	ESeikanScoreEventKind Kind = ESeikanScoreEventKind::NearMiss;
+	FString Label;
+	float Base = 0.f;
+	float MultStep = 0.f;
+	int32 Chain = 0;
+	double PoolAfter = 0.0;
+	float MultAfter = 1.f;
+};
+
+/** One payout of a combo. */
+struct FScoreSettle
+{
+	ESeikanSettleKind Kind = ESeikanSettleKind::Auto;
+	double Score = 0.0;
+
+	/** The pool the payout was computed from, before the settle cleared it. */
+	double PoolBefore = 0.0;
+
+	/** The multiplier the payout was computed from, before the settle reset it. */
+	float MultBefore = 1.f;
+};
+
+/** What one rules step produced. */
+struct FScoreFrame
+{
+	TArray<FScoreEvent> Events;
+	TArray<FScoreSettle> Settles;
+	bool bWindowRefreshed = false;
+};
+
+/** The combo's whole mutable state. Plain data, so the rules need no UObject. */
+struct FScoreComboState
+{
+	double TotalScore = 0.0;
+	double Energy = 0.0;
+	double Pool = 0.0;
+	float Mult = 1.f;
+	float ComboTimer = 0.f;
+	bool bComboActive = false;
+	int32 ChainCount = 0;
+	float DriftSeconds = 0.f;
+	bool bDriftActive = false;
+	float SharpTurnAccumDeg = 0.f;
+	float SharpTurnCooldown = 0.f;
+	TSet<int32> LatchedBodyIds;
+};
+
+/**
+ * The score and combo rules, a port of the prototype's scoring.ts. Pure functions over plain data: no UObject,
+ * world or HUD type, so the rules run and test without an engine world.
+ */
+namespace ScoreCombo
+{
+	/** One step in the order of 04 §4.4. Dt <= 0 returns an empty frame and changes nothing. */
+	SEIKANKYUBIN_API FScoreFrame Step(FScoreComboState& State, const FScoreStepInput& Input, float Dt,
+		const FSeikanScoreParams& Params);
+
+	/** Pays out an open combo. Nothing when the combo is closed. */
+	SEIKANKYUBIN_API TOptional<FScoreSettle> Settle(FScoreComboState& State, ESeikanSettleKind Kind,
+		const FSeikanScoreParams& Params);
+
+	/** Development hook: applies one event outside a step, as the console commands need. */
+	SEIKANKYUBIN_API FScoreEvent EmitForDebug(FScoreComboState& State, ESeikanScoreEventKind Kind,
+		bool bBurning, const FSeikanScoreParams& Params);
+
+	/** Restores every field to its default, including the latch set. */
+	SEIKANKYUBIN_API void Reset(FScoreComboState& State);
+
+	/** Flight points per second at SpeedMs; reads speed only, never bBurning. */
+	SEIKANKYUBIN_API float FlightRate(float SpeedMs, const FSeikanScoreParams& Params);
+
+	// Shared with the near-miss detector.
+
+	/** HUD text for one event kind; burning only changes a near miss. */
+	SEIKANKYUBIN_API FString LabelFor(ESeikanScoreEventKind Kind, bool bBurning);
+
+	/** The one place an event changes the state and appends to the frame. */
+	SEIKANKYUBIN_API void ApplyEvent(FScoreComboState& State, FScoreFrame& Frame,
+		ESeikanScoreEventKind Kind, const FString& Label, float Base,
+		const FSeikanScoreEventParams& EventParams, int32 Chain, const FSeikanScoreParams& Params);
+
+	/** Geometric near-miss check. Defined in ScoreNearMiss.cpp. */
+	SEIKANKYUBIN_API void DetectNearMiss(FScoreComboState& State, const FScoreStepInput& Input,
+		const FSeikanScoreParams& Params, FScoreFrame& Frame);
+}
