@@ -141,8 +141,8 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
   values: turn multiplier, steer rate, align gain, charge rate, min and max speed, min slip, boost charge, seconds,
   acceleration and speed — listed in [Drift](#drift)), the model tilt (`MaxVisualRoll`, `MaxVisualPitch`,
   `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free look, the chase
-  camera: `bChaseCamera`, `CameraSpeedTiltDeg`, `CameraTiltInterpSpeed`, and the camera roll: `CameraRollMax`,
-  `CameraRollDeadzone`, `CameraRollInterpSpeed`).
+  camera: `bChaseCamera`, `CameraSpeedTiltDeg`, `CameraTiltInterpSpeed`, the shake (`CameraShakeAmplitude`,
+  `CameraBurnShakeAmplitude`), and the camera roll: `CameraRollMax`, `CameraRollDeadzone`, `CameraRollInterpSpeed`).
 
 `TurnRate` (flat turn) and `PitchRate` are fixed rates in degrees per second, independent of speed; only the pitch
 limit slows the nose near `MaxPitch`. The model's extra pitch is held inside the same limit: body pitch plus model
@@ -346,6 +346,10 @@ along the arm. With `bChaseCamera` it flies the prototype's chase camera instead
 - The camera always looks at the ship with the horizon level, so the ship stays centred in turns and drifts; the
   camera roll still banks it in turns, as with the spring arm. The view tilts up by `CameraSpeedTiltDeg` (2°) at the
   afterburner's top speed, easing at `CameraTiltInterpSpeed`.
+- The camera shakes continuously along the view's right and up: slow sines at `CameraShakeAmplitude` × the speed's
+  share of the afterburner's top speed, and fast ones at `CameraBurnShakeAmplitude` × how far the speed is from
+  `TopSpeed` to there. Both are 0 by default, so the plugin's own ships do not shake. The offset moves only what the
+  camera shows, never `LocationCm`, so the lag stays smooth and the camera stays aimed at the ship.
 - The FOV widens with the speed, not with the lit afterburner: `BaseFOV` plus `AfterburnerFOVBonus` × the speed's
   share of the afterburner's top speed. An override still wins.
 - It reads the tuning (`ArmLength`, `CameraHeight`, `CameraLagSpeed`), not the spring arm's own properties:

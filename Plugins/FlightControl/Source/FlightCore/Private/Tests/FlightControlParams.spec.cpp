@@ -68,6 +68,8 @@ void FFlightControlParamsSpec::Define()
 		TestFalse(TEXT("bChaseCamera: the plugin's ships keep the spring arm"), C.bChaseCamera);
 		TestEqual(TEXT("CameraSpeedTiltDeg"), C.CameraSpeedTiltDeg, 2.f);
 		TestEqual(TEXT("CameraTiltInterpSpeed"), C.CameraTiltInterpSpeed, 6.f);
+		TestEqual(TEXT("CameraShakeAmplitude: the plugin's ships do not shake"), C.CameraShakeAmplitude, 0.f);
+		TestEqual(TEXT("CameraBurnShakeAmplitude: the plugin's ships do not shake"), C.CameraBurnShakeAmplitude, 0.f);
 		TestFalse(TEXT("bCameraCollisionTest"), C.bCameraCollisionTest);
 		TestEqual(TEXT("BaseFOV"), C.BaseFOV, 90.f);
 		TestEqual(TEXT("AfterburnerFOVBonus"), C.AfterburnerFOVBonus, 14.f);

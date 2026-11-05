@@ -49,9 +49,11 @@ void UFlightChaseArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoL
 	const FQuat Rotation = Chase.Update(ShipTransform.GetLocation(), Nose, FreeLookDeg, SpeedMs, DeltaTime, !bDoLocationLag, Control);
 
 	// The camera hangs on the arm's socket: hand it the chase camera's world transform the way the spring arm does.
+	// The shake moves only what the camera shows: LocationCm stays on the smooth lagged path.
+	const FVector ShownCm = Chase.LocationCm + Rotation.RotateVector(FFlightChaseCamera::ShakeOffsetCm(Chase.ShakeSeconds, SpeedMs, Control));
 	bIsCameraFixed = false;
-	UnfixedCameraPosition = Chase.LocationCm;
-	const FTransform Relative = FTransform(Rotation, Chase.LocationCm).GetRelativeTransform(GetComponentTransform());
+	UnfixedCameraPosition = ShownCm;
+	const FTransform Relative = FTransform(Rotation, ShownCm).GetRelativeTransform(GetComponentTransform());
 	RelativeSocketLocation = Relative.GetLocation();
 	RelativeSocketRotation = Relative.GetRotation();
 	UpdateChildTransforms();

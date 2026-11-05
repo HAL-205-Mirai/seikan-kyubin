@@ -12,6 +12,12 @@ namespace
 	/** A view this close to vertical (|Z| of the unit view) has no horizon to keep level against world up. */
 	constexpr double MaxLevelViewZ = 0.999;
 
+	/** The shake's rates, rad/s: the prototype's slow sines along the view's right and up, then its fast ones. */
+	constexpr double ChaseShakeRightRate = 7.1;
+	constexpr double ChaseShakeUpRate = 11.3;
+	constexpr double ChaseBurnRightRate = 31.0;
+	constexpr double ChaseBurnUpRate = 47.0;
+
 	/** The share of the way an exponential ease covers in Dt at Rate (all of it at Rate 0). */
 	double EaseAlpha(double Rate, double Dt)
 	{
@@ -32,6 +38,10 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 	const float TiltTarget = FMath::Clamp(C.CameraSpeedTiltDeg, 0.f, FlightCoreLimits::MaxCameraSpeedTilt)
 		* static_cast<float>(SpeedRatio(SpeedMs, C));
 	const double LagSpeed = FMath::Max<double>(C.CameraLagSpeed, 0.0);
+	if (Dt > 0.f)
+	{
+		ShakeSeconds += Dt;
+	}
 	if (!bStarted || bSnap)
 	{
 		LocationCm = Desired;
@@ -75,6 +85,22 @@ double FFlightChaseCamera::SpeedRatio(double SpeedMs, const FFlightControlParams
 {
 	const double Top = FlightControlMath::SpeedLimit(true, C);
 	return Top > 0.0 ? FMath::Clamp(SpeedMs / Top, 0.0, 1.0) : 0.0;
+}
+
+double FFlightChaseCamera::BurnRatio(double SpeedMs, const FFlightControlParams& C)
+{
+	const double Cruise = FlightControlMath::SpeedLimit(false, C);
+	const double Top = FlightControlMath::SpeedLimit(true, C);
+	return Top > Cruise ? FMath::Clamp((SpeedMs - Cruise) / (Top - Cruise), 0.0, 1.0) : 0.0;
+}
+
+FVector FFlightChaseCamera::ShakeOffsetCm(double Seconds, double SpeedMs, const FFlightControlParams& C)
+{
+	const double Slow = FMath::Max<double>(C.CameraShakeAmplitude, 0.0) * FlightCoreMath::CmPerMeter * SpeedRatio(SpeedMs, C);
+	const double Fast = FMath::Max<double>(C.CameraBurnShakeAmplitude, 0.0) * FlightCoreMath::CmPerMeter * BurnRatio(SpeedMs, C);
+	return FVector(0.0,
+		FMath::Sin(Seconds * ChaseShakeRightRate) * Slow + FMath::Sin(Seconds * ChaseBurnRightRate) * Fast,
+		FMath::Sin(Seconds * ChaseShakeUpRate) * Slow + FMath::Sin(Seconds * ChaseBurnUpRate) * Fast);
 }
 
 float FFlightChaseCamera::TargetFOV(double SpeedMs, const FFlightControlParams& C, const TOptional<float>& OverrideFOV)

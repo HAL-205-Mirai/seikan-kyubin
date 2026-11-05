@@ -180,6 +180,71 @@ void FFlightChaseCameraSpec::Define()
 		TestEqual(TEXT("FOVInterpSpeed 0 is at once"), FFlightChaseCamera::UpdateFOV(90.f, 216.0, 0.1f, C, {}), 104.f, 1e-4f);
 	});
 
+	Describe("shake", [this]()
+	{
+		BeforeEach([this]()
+		{
+			// The prototype's numbers: 60 m/s top speed, 100 m/s with the afterburner, shake 0.03 m, buzz 0.05 m.
+			C.TopSpeed = 60.f;
+			C.AfterburnerMultiplier = 100.f / 60.f;
+			C.CameraShakeAmplitude = 0.03f;
+			C.CameraBurnShakeAmplitude = 0.05f;
+		});
+
+		// The expected numbers below are hand-derived at t = 1 s, in cm: sin(7.1) = 0.728969, sin(11.3) = -0.954019,
+		// sin(31) = -0.404038, sin(47) = 0.123573.
+		It("shakes nothing with the plugin's default amplitudes", [this]()
+		{
+			const FFlightControlParams Defaults;
+			TestTrue(TEXT("no shake at any speed"), FFlightChaseCamera::ShakeOffsetCm(1.0, 500.0, Defaults).IsZero());
+		});
+
+		It("shakes nothing at rest", [this]()
+		{
+			TestTrue(TEXT("no shake at 0 m/s"), FFlightChaseCamera::ShakeOffsetCm(1.0, 0.0, C).IsZero());
+		});
+
+		It("shakes along the view's right and up by the slow sines below TopSpeed", [this]()
+		{
+			const FVector Half = FFlightChaseCamera::ShakeOffsetCm(1.0, 50.0, C);
+			TestEqual(TEXT("never along the view"), Half.X, 0.0, 1e-9);
+			TestEqual(TEXT("right: 3 cm x 0.5 x sin(7.1)"), Half.Y, 1.093454, 1e-4);
+			TestEqual(TEXT("up: 3 cm x 0.5 x sin(11.3)"), Half.Z, -1.431029, 1e-4);
+		});
+
+		It("adds the fast sines from TopSpeed to the afterburner's top speed", [this]()
+		{
+			const FVector Burn = FFlightChaseCamera::ShakeOffsetCm(1.0, 80.0, C);
+			TestEqual(TEXT("right: 3 x 0.8 x sin(7.1) + 5 x 0.5 x sin(31)"), Burn.Y, 0.739432, 1e-4);
+			TestEqual(TEXT("up: 3 x 0.8 x sin(11.3) + 5 x 0.5 x sin(47)"), Burn.Z, -1.980713, 1e-4);
+			const FVector Top = FFlightChaseCamera::ShakeOffsetCm(1.0, 100.0, C);
+			TestEqual(TEXT("right at the top"), Top.Y, 0.166719, 1e-4);
+			TestEqual(TEXT("up at the top"), Top.Z, -2.244192, 1e-4);
+			TestTrue(TEXT("a drift boost past the top shakes no harder"),
+				FFlightChaseCamera::ShakeOffsetCm(1.0, 120.0, C).Equals(Top, 1e-6));
+		});
+
+		It("measures the burn from TopSpeed to the afterburner's top speed", [this]()
+		{
+			TestEqual(TEXT("below TopSpeed"), FFlightChaseCamera::BurnRatio(30.0, C), 0.0, 1e-9);
+			TestEqual(TEXT("at TopSpeed"), FFlightChaseCamera::BurnRatio(60.0, C), 0.0, 1e-6);
+			TestEqual(TEXT("halfway"), FFlightChaseCamera::BurnRatio(80.0, C), 0.5, 1e-6);
+			TestEqual(TEXT("at the top"), FFlightChaseCamera::BurnRatio(100.0, C), 1.0, 1e-6);
+			TestEqual(TEXT("past the top"), FFlightChaseCamera::BurnRatio(300.0, C), 1.0, 1e-9);
+			C.AfterburnerMultiplier = 1.f;
+			TestEqual(TEXT("an afterburner that adds nothing has no burn"), FFlightChaseCamera::BurnRatio(300.0, C), 0.0, 1e-9);
+		});
+
+		It("runs its clock with the updates and holds it on a step without time", [this]()
+		{
+			FFlightChaseCamera Chase;
+			Chase.Update(FVector::ZeroVector, FVector::ForwardVector, FVector2D::ZeroVector, 0.0, 0.25f, false, C);
+			Chase.Update(FVector::ZeroVector, FVector::ForwardVector, FVector2D::ZeroVector, 0.0, 0.25f, false, C);
+			Chase.Update(FVector::ZeroVector, FVector::ForwardVector, FVector2D::ZeroVector, 0.0, 0.f, false, C);
+			TestEqual(TEXT("0.25 + 0.25 + 0"), Chase.ShakeSeconds, 0.5, 1e-9);
+		});
+	});
+
 	It("keeps a valid look when the camera is straight above the ship", [this]()
 	{
 		FFlightChaseCamera Chase;

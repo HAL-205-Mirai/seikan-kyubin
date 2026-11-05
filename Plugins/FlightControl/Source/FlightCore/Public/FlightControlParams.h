@@ -163,6 +163,14 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraTiltInterpSpeed = 6.f;
 
+	/** Chase camera: the slow shake along the view's right and up at the afterburner's top speed, m, scaled by the speed's share of it. 0 = none. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float CameraShakeAmplitude = 0.f;
+
+	/** Chase camera: the fast buzz along the view's right and up at the afterburner's top speed, m, scaled by how far the speed is from TopSpeed to there. 0 = none. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float CameraBurnShakeAmplitude = 0.f;
+
 	/** Spring arm collision probe. Off, as in FCS_Jet: with it on the view jitters against the hull. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraCollisionTest = false;

@@ -22,6 +22,9 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	/** False until the first update, which snaps. */
 	bool bStarted = false;
 
+	/** The shake's clock, s: it runs with the updates, so the shake holds still while the game is paused. */
+	double ShakeSeconds = 0.0;
+
 	/** The next update snaps: the location onto its boom point and the tilt onto its target. */
 	void Reset();
 
@@ -43,6 +46,16 @@ struct FLIGHTCORE_API FFlightChaseCamera
 
 	/** The speed's share of the afterburner's top speed, 0-1; 0 when that top speed is 0. */
 	static double SpeedRatio(double SpeedMs, const FFlightControlParams& C);
+
+	/** How far the speed is from TopSpeed to the afterburner's top speed, 0-1; 0 when the afterburner adds nothing. */
+	static double BurnRatio(double SpeedMs, const FFlightControlParams& C);
+
+	/**
+	 * The shake at Seconds on the shake's clock, cm, in the view's frame (Y right, Z up, X always 0): the slow sines at
+	 * CameraShakeAmplitude x SpeedRatio plus the fast sines at CameraBurnShakeAmplitude x BurnRatio. It is added to what
+	 * the camera shows only, never to LocationCm, so the lag stays smooth and the rotation stays on the ship.
+	 */
+	static FVector ShakeOffsetCm(double Seconds, double SpeedMs, const FFlightControlParams& C);
 
 	/** The FOV the chase camera eases toward: the override, else BaseFOV plus AfterburnerFOVBonus x SpeedRatio, clamped to 10-170. */
 	static float TargetFOV(double SpeedMs, const FFlightControlParams& C, const TOptional<float>& OverrideFOV);
