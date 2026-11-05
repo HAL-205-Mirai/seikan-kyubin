@@ -17,6 +17,8 @@ namespace
 ACargoRing::ACargoRing()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	// The ship's body turns in async physics; reading it before that sync made the flight direction lag jitter.
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
 	CargoClass = ACargoActor::StaticClass();
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));

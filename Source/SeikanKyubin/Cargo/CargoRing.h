@@ -68,7 +68,8 @@ public:
 
 	/**
 	 * Seconds the ring's turn takes to follow the ship's flight direction (a time constant: 63% of the way after one);
-	 * 0 follows at once. Only the turn lags: the ring stays on its attach point.
+	 * 0 follows at once. Only the turn lags: the ring stays on its attach point. It shows on a climb, a dive or a body
+	 * roll; a yaw lag only turns the round ring about its own axis.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "s"))
 	float FlightDirectionLagS = 0.f;
