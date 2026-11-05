@@ -2,6 +2,7 @@
 
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoDefinition.h"
+#include "Cargo/CargoLaunchModule.h"
 #include "Cargo/CargoRing.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineBaseTypes.h"
@@ -575,6 +576,19 @@ void FCargoRingSpec::Define()
 				FlyShip(Ring, FVector::ZeroVector, 300);
 				TestTrue(FString::Printf(TEXT("back: %.3f cm"), GetRingDistanceFromPoint(Ring)), GetRingDistanceFromPoint(Ring) < 1.0);
 			});
+		});
+
+		It("aims a launch 50 m ahead of the visual nose, with its pitch, when not aiming", [this]()
+		{
+			const FTransform At(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0));
+			ASeikanShipPawn* Launcher = World->SpawnActor<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(), At);
+			Launcher->GetVisualRoot()->SetRelativeRotation(FRotator(20.0, 0.0, 30.0));
+			UCargoLaunchModule* Module = NewObject<UCargoLaunchModule>(Launcher);
+			Module->RegisterComponent();
+			const USceneComponent* Visual = Launcher->GetVisualRoot();
+			TestFalse(TEXT("the visual nose is not the body's"), Visual->GetForwardVector().Equals(Launcher->GetActorForwardVector(), 1.e-3));
+			const FVector Expected = Visual->GetComponentLocation() + Visual->GetForwardVector() * 5000.0;
+			TestTrue(FString::Printf(TEXT("aim point %s"), *Module->GetAimPoint().ToString()), Module->GetAimPoint().Equals(Expected, 0.01));
 		});
 
 		It("spawns no ring without a CargoRingClass", [this]()
