@@ -3,11 +3,21 @@
 #include "CoreMinimal.h"
 #include "Cargo/CargoActor.h"
 #include "GameFramework/Actor.h"
+#include "Math/Interval.h"
 #include "CargoField.generated.h"
 
 class UCargoDefinition;
 class UInstancedStaticMeshComponent;
 class ULineBatchComponent;
+struct FRandomStream;
+
+/** One generated cargo: where it floats, how it tumbles, and its size as a multiple of the field's CargoScale. */
+struct FFieldCargo
+{
+	FCargoOrbit Orbit;
+	FCargoSpin Spin;
+	float Scale = 1.f;
+};
 
 /**
  * Free cargo scattered in a shell around OrbitCentre. Each cargo floats on its own great circle through its start
@@ -63,6 +73,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0.01"))
 	float CargoScale = 1.f;
 
+	/** Each cargo's size is CargoScale times a value in this range. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Look")
+	FFloatInterval ScaleRange = FFloatInterval(0.7f, 1.5f);
+
+	/** The main spin's speed about a random axis; the direction is random too. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Look")
+	FFloatInterval SpinDegSRange = FFloatInterval(20.f, 120.f);
+
+	/** How fast the spin axis itself turns about a second random axis; 0 to 0 spins about one axis only. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Look")
+	FFloatInterval WobbleDegSRange = FFloatInterval(0.f, 30.f);
+
 	/** Cargo farther than this from the camera are not drawn, in the editor preview and in play; 0 draws them all. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm"))
 	float MaxDrawDistanceCm = 0.f;
@@ -83,8 +105,11 @@ public:
 	UFUNCTION(CallInEditor, Category = "Cargo|Field|Debug")
 	void RefreshPreview();
 
-	/** The orbits for this field's settings, each with its start point outside every obstacle grown by ClearanceCm. */
-	TArray<FCargoOrbit> GenerateOrbits(const TArray<FSphere>& Obstacles) const;
+	/**
+	 * The cargo for this field's settings, each starting outside every obstacle grown by ClearanceCm. The look draws
+	 * from its own stream, so a change to the look ranges never moves an orbit.
+	 */
+	TArray<FFieldCargo> GenerateCargo(const TArray<FSphere>& Obstacles) const;
 
 	const TArray<TObjectPtr<ACargoActor>>& GetCargo() const { return Cargo; }
 
@@ -107,8 +132,9 @@ private:
 	FVector GetCentre() const;
 	TArray<FSphere> GatherObstacles() const;
 	bool IsClear(const FVector& Point, const TArray<FSphere>& Obstacles) const;
-	void DrawPreviewCargo(const TArray<FCargoOrbit>& Orbits);
-	void DrawEditorLines(const TArray<FCargoOrbit>& Orbits);
+	FCargoSpin RollSpin(FRandomStream& Stream) const;
+	void DrawPreviewCargo(const TArray<FFieldCargo>& Generated);
+	void DrawEditorLines(const TArray<FFieldCargo>& Generated);
 	void DrawLiveOrbits() const;
 
 	/** Editor only: the start points, drawn with the cargo's look. Kept out of the Details panel. */

@@ -65,6 +65,52 @@ struct FCargoOrbit
 };
 
 /**
+ * A tumble made of two turns: the spin about SpinAxis, while SpinAxis itself turns slower about WobbleAxis.
+ * A negative speed turns the other way.
+ */
+USTRUCT(BlueprintType)
+struct FCargoSpin
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	FQuat StartRotation = FQuat::Identity;
+
+	/** Unit length. */
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	FVector SpinAxis = FVector::UpVector;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	float SpinDegS = 0.f;
+
+	/** Unit length. */
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	FVector WobbleAxis = FVector::UpVector;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	float WobbleDegS = 0.f;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	float SpinDeg = 0.f;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	float WobbleDeg = 0.f;
+
+	void Advance(const float DeltaSeconds)
+	{
+		SpinDeg = FMath::Fmod(SpinDeg + SpinDegS * DeltaSeconds, 360.f);
+		WobbleDeg = FMath::Fmod(WobbleDeg + WobbleDegS * DeltaSeconds, 360.f);
+	}
+
+	FQuat GetRotation() const
+	{
+		const FQuat Wobble(WobbleAxis, FMath::DegreesToRadians(WobbleDeg));
+		const FQuat Spin(SpinAxis, FMath::DegreesToRadians(SpinDeg));
+		return Wobble * Spin * StartRotation;
+	}
+};
+
+/**
  * One cargo. While held, the ring owns the actor's transform; the cargo only turns its mesh about its own centre, so
  * the actor's transform stays free for the ring and, after launch, for the physics root.
  */
@@ -93,10 +139,15 @@ public:
 	 */
 	bool Launch(const FVector& AimPoint, const FVector& ShipVelocity);
 
-	/** Puts the cargo on Orbit now; from then on each tick moves it along the circle. */
-	void StartFloating(const FCargoOrbit& NewOrbit);
+	/**
+	 * Puts the cargo on Orbit now; from then on each tick moves it along the circle and turns its mesh by NewSpin.
+	 * A cargo that is not floating spins about its mesh's up axis at its definition's SelfSpinDegS instead.
+	 */
+	void StartFloating(const FCargoOrbit& NewOrbit, const FCargoSpin& NewSpin = FCargoSpin());
 
 	const FCargoOrbit& GetOrbit() const { return Orbit; }
+
+	const FCargoSpin& GetSpin() const { return Spin; }
 
 	UStaticMeshComponent* GetMesh() const { return Mesh; }
 
@@ -119,4 +170,7 @@ private:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
 	FCargoOrbit Orbit;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	FCargoSpin Spin;
 };

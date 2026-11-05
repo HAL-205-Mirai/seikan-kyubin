@@ -1,7 +1,9 @@
 #include "Misc/AutomationTest.h"
 
 #include "Cargo/CargoActor.h"
+#include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoField.h"
+#include "Engine/StaticMesh.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LineBatchComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -24,6 +26,16 @@ BEGIN_DEFINE_SPEC(FCargoFieldSpec, "SeikanKyubin.Cargo.Field",
 	ATargetPoint* SpawnCentre(const FVector& Location)
 	{
 		return World->SpawnActor<ATargetPoint>(Location, FRotator::ZeroRotator);
+	}
+
+	static TArray<FCargoOrbit> OrbitsOf(const ACargoField* Field, const TArray<FSphere>& Obstacles)
+	{
+		TArray<FCargoOrbit> Orbits;
+		for (const FFieldCargo& One : Field->GenerateCargo(Obstacles))
+		{
+			Orbits.Add(One.Orbit);
+		}
+		return Orbits;
 	}
 
 	bool IsSameStart(const FCargoOrbit& A, const FCargoOrbit& B) const
@@ -64,13 +76,13 @@ void FCargoFieldSpec::Define()
 		It("makes Count orbits when nothing is in the way", [this]()
 		{
 			const ACargoField* Field = SpawnField();
-			TestEqual(TEXT("count"), Field->GenerateOrbits({}).Num(), Field->Count);
+			TestEqual(TEXT("count"), OrbitsOf(Field,{}).Num(), Field->Count);
 		});
 
 		It("starts every cargo in the shell, with unit perpendicular axes and a speed in range", [this]()
 		{
 			const ACargoField* Field = SpawnField();
-			for (const FCargoOrbit& Orbit : Field->GenerateOrbits({}))
+			for (const FCargoOrbit& Orbit : OrbitsOf(Field,{}))
 			{
 				const double Distance = FVector::Dist(Orbit.GetPoint(), FieldLocation);
 				TestTrue(TEXT("in the shell"), Distance >= Field->MinRadiusCm - 0.01 && Distance <= Field->MaxRadiusCm + 0.01);
@@ -86,23 +98,23 @@ void FCargoFieldSpec::Define()
 		{
 			ACargoField* Field = SpawnField();
 			Field->Count = 10;
-			const TArray<FCargoOrbit> Fewer = Field->GenerateOrbits({});
+			const TArray<FCargoOrbit> Fewer = OrbitsOf(Field,{});
 			Field->Count = 20;
-			const TArray<FCargoOrbit> More = Field->GenerateOrbits({});
+			const TArray<FCargoOrbit> More = OrbitsOf(Field,{});
 			for (int32 Index = 0; Index < Fewer.Num(); ++Index)
 			{
 				TestTrue(FString::Printf(TEXT("cargo %d unchanged"), Index), IsSameStart(Fewer[Index], More[Index]));
 			}
 			Field->Seed += 1;
-			TestFalse(TEXT("another seed moves cargo 0"), IsSameStart(Fewer[0], Field->GenerateOrbits({})[0]));
+			TestFalse(TEXT("another seed moves cargo 0"), IsSameStart(Fewer[0], OrbitsOf(Field,{})[0]));
 		});
 
 		It("moves a start point off an obstacle", [this]()
 		{
 			const ACargoField* Field = SpawnField();
-			const FVector Blocked = Field->GenerateOrbits({})[0].GetPoint();
+			const FVector Blocked = OrbitsOf(Field,{})[0].GetPoint();
 			const FSphere Obstacle(Blocked, 2000.0);
-			const FVector Moved = Field->GenerateOrbits({ Obstacle })[0].GetPoint();
+			const FVector Moved = OrbitsOf(Field,{ Obstacle })[0].GetPoint();
 			TestTrue(TEXT("outside the obstacle and clearance"), FVector::Dist(Moved, Blocked) >= Obstacle.W + Field->ClearanceCm);
 		});
 
@@ -111,9 +123,47 @@ void FCargoFieldSpec::Define()
 			ACargoField* Field = SpawnField();
 			const FVector CentreLocation(-40000.0, 20000.0, 0.0);
 			Field->OrbitCentre = SpawnCentre(CentreLocation);
-			const FCargoOrbit Orbit = Field->GenerateOrbits({})[0];
+			const FCargoOrbit Orbit = OrbitsOf(Field,{})[0];
 			const double Distance = FVector::Dist(Orbit.GetPoint(), CentreLocation);
 			TestTrue(TEXT("in the shell round the centre"), Distance >= Field->MinRadiusCm - 0.01 && Distance <= Field->MaxRadiusCm + 0.01);
+		});
+	});
+
+	Describe("look", [this]()
+	{
+		It("rolls each cargo's size and speeds inside the ranges, with unit axes", [this]()
+		{
+			const ACargoField* Field = SpawnField();
+			for (const FFieldCargo& One : Field->GenerateCargo({}))
+			{
+				TestTrue(TEXT("scale in range"), One.Scale >= Field->ScaleRange.Min && One.Scale <= Field->ScaleRange.Max);
+				const float Spin = FMath::Abs(One.Spin.SpinDegS);
+				TestTrue(TEXT("spin in range"), Spin >= Field->SpinDegSRange.Min && Spin <= Field->SpinDegSRange.Max);
+				const float Wobble = FMath::Abs(One.Spin.WobbleDegS);
+				TestTrue(TEXT("wobble in range"), Wobble >= Field->WobbleDegSRange.Min && Wobble <= Field->WobbleDegSRange.Max);
+				TestEqual(TEXT("spin axis unit"), One.Spin.SpinAxis.Size(), 1.0, 1e-6);
+				TestEqual(TEXT("wobble axis unit"), One.Spin.WobbleAxis.Size(), 1.0, 1e-6);
+			}
+		});
+
+		It("gives different cargo different spin axes", [this]()
+		{
+			const TArray<FFieldCargo> Generated = SpawnField()->GenerateCargo({});
+			TestFalse(TEXT("cargo 0 and 1 differ"), Generated[0].Spin.SpinAxis.Equals(Generated[1].Spin.SpinAxis));
+		});
+
+		It("never moves an orbit when only the look ranges change", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			const TArray<FCargoOrbit> Before = OrbitsOf(Field, {});
+			Field->ScaleRange = FFloatInterval(3.f, 4.f);
+			Field->SpinDegSRange = FFloatInterval(500.f, 600.f);
+			Field->WobbleDegSRange = FFloatInterval(100.f, 200.f);
+			const TArray<FCargoOrbit> After = OrbitsOf(Field, {});
+			for (int32 Index = 0; Index < Before.Num(); ++Index)
+			{
+				TestTrue(FString::Printf(TEXT("orbit %d unchanged"), Index), IsSameStart(Before[Index], After[Index]));
+			}
 		});
 	});
 
@@ -217,6 +267,30 @@ void FCargoFieldSpec::Define()
 			static_cast<AActor*>(Cargo)->Tick(5.f);
 			TestFalse(TEXT("moved"), Cargo->GetActorLocation().Equals(Before));
 			TestEqual(TEXT("radius kept"), FVector::Dist(Cargo->GetActorLocation(), FieldLocation), Cargo->GetOrbit().RadiusCm, 0.01);
+		});
+
+		It("tumbles the mesh by its spin and wobble, and sizes it by its rolled scale", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			Field->Count = 1;
+			Field->ScaleRange = FFloatInterval(2.f, 2.f);
+			Field->SpinDegSRange = FFloatInterval(90.f, 90.f);
+			Field->WobbleDegSRange = FFloatInterval(10.f, 10.f);
+			Field->DispatchBeginPlay();
+
+			ACargoActor* Cargo = Field->GetCargo()[0];
+			const UStaticMeshComponent* Mesh = Cargo->GetMesh();
+			const double EdgeCm = Mesh->GetStaticMesh()->GetBoundingBox().GetSize().GetMax() * Mesh->GetRelativeScale3D().GetMax();
+			const double DefaultEdgeCm = GetDefault<UCargoDefinition>()->DisplayEdgeCm;
+			TestEqual(TEXT("edge is twice the definition's"), EdgeCm, DefaultEdgeCm * 2.0, 0.01);
+
+			static_cast<AActor*>(Cargo)->Tick(0.5f);
+			FCargoSpin Expected = Cargo->GetSpin();
+			TestEqual(TEXT("spin advanced 45 degrees"), FMath::Abs(Expected.SpinDeg), 45.f, 0.01f);
+			TestEqual(TEXT("wobble advanced 5 degrees"), FMath::Abs(Expected.WobbleDeg), 5.f, 0.01f);
+			// The relative rotation is stored as an FRotator, so the read-back carries its rounding.
+			const double AngleOffRad = Mesh->GetRelativeRotation().Quaternion().AngularDistance(Expected.GetRotation());
+			TestTrue(*FString::Printf(TEXT("mesh turned by the spin (off by %f rad)"), AngleOffRad), AngleOffRad < 1e-3);
 		});
 
 		It("follows OrbitCentre when it moves", [this]()

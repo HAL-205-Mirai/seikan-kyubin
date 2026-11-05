@@ -75,12 +75,13 @@ void ACargoField::BeginPlay()
 	FActorSpawnParameters Params;
 	Params.Owner = this;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	for (const FCargoOrbit& Orbit : GenerateOrbits(GatherObstacles()))
+	for (const FFieldCargo& Generated : GenerateCargo(GatherObstacles()))
 	{
-		ACargoActor* NewCargo = GetWorld()->SpawnActor<ACargoActor>(CargoClass, FTransform(Orbit.GetPoint()), Params);
-		NewCargo->SetDefinition(Definition, CargoScale);
+		ACargoActor* NewCargo =
+			GetWorld()->SpawnActor<ACargoActor>(CargoClass, FTransform(Generated.Orbit.GetPoint()), Params);
+		NewCargo->SetDefinition(Definition, CargoScale * Generated.Scale);
 		NewCargo->GetMesh()->SetCachedMaxDrawDistance(MaxDrawDistanceCm);
-		NewCargo->StartFloating(Orbit);
+		NewCargo->StartFloating(Generated.Orbit, Generated.Spin);
 		Cargo.Add(NewCargo);
 	}
 }
@@ -126,13 +127,13 @@ void ACargoField::RefreshPreview()
 	{
 		return;
 	}
-	const bool bNeedOrbits = bDrawPreview || bDrawOrbits;
-	const TArray<FCargoOrbit> Orbits = bNeedOrbits ? GenerateOrbits(GatherObstacles()) : TArray<FCargoOrbit>();
-	DrawPreviewCargo(Orbits);
-	DrawEditorLines(Orbits);
+	const bool bNeedCargo = bDrawPreview || bDrawOrbits;
+	const TArray<FFieldCargo> Generated = bNeedCargo ? GenerateCargo(GatherObstacles()) : TArray<FFieldCargo>();
+	DrawPreviewCargo(Generated);
+	DrawEditorLines(Generated);
 }
 
-void ACargoField::DrawPreviewCargo(const TArray<FCargoOrbit>& Orbits)
+void ACargoField::DrawPreviewCargo(const TArray<FFieldCargo>& Generated)
 {
 	Preview->ClearInstances();
 	Preview->SetVisibility(bDrawPreview);
@@ -144,14 +145,15 @@ void ACargoField::DrawPreviewCargo(const TArray<FCargoOrbit>& Orbits)
 	const UCargoDefinition* Look = Definition ? Definition.Get() : GetDefault<UCargoDefinition>();
 	Look->ApplyTo(*Preview, CargoScale);
 	Preview->SetCullDistances(0, FMath::RoundToInt(MaxDrawDistanceCm));
-	const FVector InstanceScale = Preview->GetRelativeScale3D();
-	for (const FCargoOrbit& Orbit : Orbits)
+	const FVector BaseScale = Preview->GetRelativeScale3D();
+	for (const FFieldCargo& One : Generated)
 	{
-		Preview->AddInstance(FTransform(FQuat::Identity, Orbit.GetPoint(), InstanceScale), true);
+		Preview->AddInstance(
+			FTransform(One.Spin.GetRotation(), One.Orbit.GetPoint(), BaseScale * One.Scale), true);
 	}
 }
 
-void ACargoField::DrawEditorLines(const TArray<FCargoOrbit>& Orbits)
+void ACargoField::DrawEditorLines(const TArray<FFieldCargo>& Generated)
 {
 	using namespace CargoFieldPrivate;
 
@@ -165,8 +167,9 @@ void ACargoField::DrawEditorLines(const TArray<FCargoOrbit>& Orbits)
 	}
 	if (bDrawOrbits)
 	{
-		for (const FCargoOrbit& Orbit : Orbits)
+		for (const FFieldCargo& One : Generated)
 		{
+			const FCargoOrbit& Orbit = One.Orbit;
 			EditorLines->DrawCircle(Orbit.GetCentre(), Orbit.StartAxis, Orbit.TangentAxis, OrbitColour,
 				static_cast<float>(Orbit.RadiusCm), OrbitSides, SDPG_World);
 		}
@@ -220,15 +223,33 @@ bool ACargoField::IsClear(const FVector& Point, const TArray<FSphere>& Obstacles
 	});
 }
 
-TArray<FCargoOrbit> ACargoField::GenerateOrbits(const TArray<FSphere>& Obstacles) const
+FCargoSpin ACargoField::RollSpin(FRandomStream& Stream) const
+{
+	const auto RollSigned = [&Stream](const FFloatInterval& Range)
+	{
+		const float Speed = FMath::Lerp(Range.Min, Range.Max, Stream.FRand());
+		return Stream.FRand() < 0.5f ? -Speed : Speed;
+	};
+
+	FCargoSpin Spin;
+	Spin.StartRotation = FQuat(Stream.VRand(), Stream.FRandRange(0.0, UE_TWO_PI));
+	Spin.SpinAxis = Stream.VRand();
+	Spin.SpinDegS = RollSigned(SpinDegSRange);
+	Spin.WobbleAxis = Stream.VRand();
+	Spin.WobbleDegS = RollSigned(WobbleDegSRange);
+	return Spin;
+}
+
+TArray<FFieldCargo> ACargoField::GenerateCargo(const TArray<FSphere>& Obstacles) const
 {
 	using namespace CargoFieldPrivate;
 
 	const FVector Centre = GetCentre();
-	TArray<FCargoOrbit> Orbits;
+	TArray<FFieldCargo> Generated;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
-		FRandomStream Stream(static_cast<int32>(HashCombine(GetTypeHash(Seed), GetTypeHash(Index))));
+		const uint32 CargoHash = HashCombine(GetTypeHash(Seed), GetTypeHash(Index));
+		FRandomStream Stream(static_cast<int32>(CargoHash));
 		FVector Offset;
 		int32 Tries = 0;
 		do
@@ -253,7 +274,12 @@ TArray<FCargoOrbit> ACargoField::GenerateOrbits(const TArray<FSphere>& Obstacles
 		const double Speed = Stream.FRandRange(MinSpeedCmS, MaxSpeedCmS);
 		const double Turn = Stream.FRand() < 0.5f ? -1.0 : 1.0;
 		Orbit.AngularSpeedRadS = Orbit.RadiusCm > UE_KINDA_SMALL_NUMBER ? Turn * Speed / Orbit.RadiusCm : 0.0;
-		Orbits.Add(Orbit);
+
+		FRandomStream LookStream(static_cast<int32>(HashCombine(CargoHash, GetTypeHash(1))));
+		FFieldCargo& One = Generated.AddDefaulted_GetRef();
+		One.Orbit = Orbit;
+		One.Scale = FMath::Lerp(ScaleRange.Min, ScaleRange.Max, LookStream.FRand());
+		One.Spin = RollSpin(LookStream);
 	}
-	return Orbits;
+	return Generated;
 }
