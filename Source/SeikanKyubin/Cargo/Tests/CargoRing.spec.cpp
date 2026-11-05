@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #include "Cargo/CargoActor.h"
+#include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoRing.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineBaseTypes.h"
@@ -284,6 +285,48 @@ void FCargoRingSpec::Define()
 			TestEqual(TEXT("held"), Ring->GetHeldCount(), 2);
 			FinishRespace(Ring);
 			TestAngle(TEXT("slot 1"), AngleOf(Ring, 1), 180.f);
+		});
+	});
+
+	Describe("launch", [this]()
+	{
+		const UCargoDefinition* Numbers = GetDefault<UCargoDefinition>();
+
+		It("flies a held cargo straight at the aim point at LaunchSpeed, off the ring", [this, Numbers]()
+		{
+			ACargoActor* Cargo = World->SpawnActor<ACargoActor>(FVector(100.0, 0.0, 0.0), FRotator::ZeroRotator);
+			const FVector AimPoint(100.0, 5000.0, 300.0);
+			const FVector Direction = (AimPoint - Cargo->GetActorLocation()).GetSafeNormal();
+			TestTrue(TEXT("launched"), Cargo->Launch(AimPoint, FVector::ZeroVector));
+			TestTrue(TEXT("flying"), Cargo->GetState() == ECargoState::Flying);
+			TestTrue(TEXT("simulating"), Cargo->GetRootComponent()->IsSimulatingPhysics());
+			TestTrue(FString::Printf(TEXT("velocity %s"), *Cargo->GetVelocity().ToString()),
+				Cargo->GetVelocity().Equals(Direction * Numbers->LaunchSpeed, 1.0));
+		});
+
+		It("keeps only the ship's velocity along the aim line", [this, Numbers]()
+		{
+			const FVector AimPoint(5000.0, 0.0, 0.0);
+			ACargoActor* Sideways = World->SpawnActor<ACargoActor>();
+			Sideways->Launch(AimPoint, FVector(0.0, 3000.0, 0.0));
+			TestTrue(TEXT("sideways ship velocity is dropped"), Sideways->GetVelocity().Equals(FVector(Numbers->LaunchSpeed, 0.0, 0.0), 1.0));
+
+			ACargoActor* Forward = World->SpawnActor<ACargoActor>();
+			Forward->Launch(AimPoint, FVector(1000.0, 3000.0, 0.0));
+			TestTrue(TEXT("forward ship velocity is added"), Forward->GetVelocity().Equals(FVector(Numbers->LaunchSpeed + 1000.0, 0.0, 0.0), 1.0));
+
+			ACargoActor* Backward = World->SpawnActor<ACargoActor>();
+			Backward->Launch(AimPoint, FVector(-1.e5, 0.0, 0.0));
+			TestTrue(TEXT("never below MinimumLaunchSpeed"), Backward->GetVelocity().Equals(FVector(Numbers->MinimumLaunchSpeed, 0.0, 0.0), 1.0));
+		});
+
+		It("refuses a second launch and an aim point on the cargo", [this]()
+		{
+			ACargoActor* Cargo = World->SpawnActor<ACargoActor>();
+			TestFalse(TEXT("aim on the cargo"), Cargo->Launch(Cargo->GetActorLocation(), FVector::ZeroVector));
+			TestTrue(TEXT("still held"), Cargo->GetState() == ECargoState::Held);
+			TestTrue(TEXT("first launch"), Cargo->Launch(FVector(5000.0, 0.0, 0.0), FVector::ZeroVector));
+			TestFalse(TEXT("second launch"), Cargo->Launch(FVector(5000.0, 0.0, 0.0), FVector::ZeroVector));
 		});
 	});
 

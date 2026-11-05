@@ -32,6 +32,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo", meta = (Units = "deg/s"))
 	float SelfSpinDegS = 90.f;
 
+	/** S in the launch speed: the speed towards the aim point before the ship's velocity along that line is added. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "cm/s"))
+	float LaunchSpeed = 8000.f;
+
+	/** The launch speed never drops below this, however fast the ship flies away from the aim point. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "cm/s"))
+	float MinimumLaunchSpeed = 6000.f;
+
+	/** Chaos linear damping after launch. The cargo stops after about speed / damping, so 6000 cm/s at 1 flies ~60 m. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0"))
+	float LinearDamping = 1.f;
+
+	/** Seconds from launch until the cargo destroys itself; 0 keeps it forever. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "s"))
+	float LaunchLifeSpanS = 0.f;
+
 	/** Puts the mesh, its scale and the material on Target. Leaves Target as it was when Mesh is unset. */
 	void ApplyTo(UStaticMeshComponent& Target, float SizeScale = 1.f) const;
 };
