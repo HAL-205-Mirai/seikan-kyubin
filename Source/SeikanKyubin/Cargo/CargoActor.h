@@ -15,6 +15,53 @@ enum class ECargoState : uint8
 	Held,
 	/** Launched; Chaos moves the physics root. */
 	Flying,
+	/** Free in space on its own great circle; the cargo moves itself. */
+	Floating,
+};
+
+/**
+ * A circle about the centre in the plane of StartAxis and TangentAxis; the cargo is at StartAxis when AngleRad is 0.
+ * The centre is CentreActor's location now, so the circle moves with it, or CentreCm without one.
+ */
+USTRUCT(BlueprintType)
+struct FCargoOrbit
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	TWeakObjectPtr<AActor> CentreActor;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	FVector CentreCm = FVector::ZeroVector;
+
+	/** Unit length. */
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	FVector StartAxis = FVector::ForwardVector;
+
+	/** Unit length and perpendicular to StartAxis. */
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	FVector TangentAxis = FVector::RightVector;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	double RadiusCm = 0.0;
+
+	/** The sign picks the direction round the circle. */
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	double AngularSpeedRadS = 0.0;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	double AngleRad = 0.0;
+
+	FVector GetCentre() const
+	{
+		const AActor* Actor = CentreActor.Get();
+		return Actor ? Actor->GetActorLocation() : CentreCm;
+	}
+
+	FVector GetPoint() const
+	{
+		return GetCentre() + RadiusCm * (FMath::Cos(AngleRad) * StartAxis + FMath::Sin(AngleRad) * TangentAxis);
+	}
 };
 
 /**
@@ -46,6 +93,11 @@ public:
 	 */
 	bool Launch(const FVector& AimPoint, const FVector& ShipVelocity);
 
+	/** Puts the cargo on Orbit now; from then on each tick moves it along the circle. */
+	void StartFloating(const FCargoOrbit& NewOrbit);
+
+	const FCargoOrbit& GetOrbit() const { return Orbit; }
+
 	UStaticMeshComponent* GetMesh() const { return Mesh; }
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -64,4 +116,7 @@ private:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
 	ECargoState State = ECargoState::Held;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
+	FCargoOrbit Orbit;
 };

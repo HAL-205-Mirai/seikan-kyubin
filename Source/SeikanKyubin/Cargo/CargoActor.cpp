@@ -60,8 +60,20 @@ bool ACargoActor::Launch(const FVector& AimPoint, const FVector& ShipVelocity)
 	return true;
 }
 
+void ACargoActor::StartFloating(const FCargoOrbit& NewOrbit)
+{
+	Orbit = NewOrbit;
+	State = ECargoState::Floating;
+	SetActorLocation(Orbit.GetPoint());
+}
+
 void ACargoActor::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (State == ECargoState::Floating)
+	{
+		Orbit.AngleRad = FMath::Fmod(Orbit.AngleRad + Orbit.AngularSpeedRadS * DeltaSeconds, UE_TWO_PI);
+		SetActorLocation(Orbit.GetPoint());
+	}
 	Mesh->AddLocalRotation(FRotator(0.f, GetDefinitionOrDefault().SelfSpinDegS * DeltaSeconds, 0.f));
 }
