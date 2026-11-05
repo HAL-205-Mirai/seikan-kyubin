@@ -45,11 +45,11 @@ void FBindingDisplaySpec::Define()
 	It("shows a cell's current key, its default or its fixed key", [this, En, Ja]()
 	{
 		const FBindingCell Afterburner{ TEXT("Jet_Afterburner_KBM"), FKey() };
-		TestEqual(TEXT("default"), BindingDisplay::CellText(Afterburner, {}, En), FString(TEXT("Space")));
+		TestEqual(TEXT("default"), BindingDisplay::CellText(Afterburner, {}, En), FString(TEXT("L-Alt")));
 		TMap<FName, FKey> Rebound = Defaults;
 		Rebound.Add(TEXT("Jet_Afterburner_KBM"), EKeys::F);
 		TestEqual(TEXT("rebound"), BindingDisplay::CellText(Afterburner, Rebound, En), FString(TEXT("F")));
-		TestEqual(TEXT("japanese"), BindingDisplay::CellText(Afterburner, Defaults, Ja), FString(TEXT("スペース")));
+		TestEqual(TEXT("japanese"), BindingDisplay::CellText(Afterburner, Defaults, Ja), FString(TEXT("左Alt")));
 		TestEqual(TEXT("fixed"), BindingDisplay::CellText(FBindingCell{ NAME_None, EKeys::Gamepad_Left2D }, Defaults, En), FString(TEXT("Left stick")));
 		TestEqual(TEXT("empty"), BindingDisplay::CellText(FBindingCell(), Defaults, En), FString(TEXT("—")));
 	});
@@ -59,9 +59,9 @@ void FBindingDisplaySpec::Define()
 		ExpectLines(TEXT("Jet keyboard/mouse"), BindingDisplay::OverlayLines(Jet, KBM, Defaults, En), {
 			{ TEXT("Nose down / up"), TEXT("W / S") },
 			{ TEXT("Roll left / right"), TEXT("A / D") },
-			{ TEXT("Yaw left / right"), TEXT("Q / E") },
+			{ TEXT("Yaw left / right"), TEXT("C / E") },
 			{ TEXT("Throttle up / down"), TEXT("L-Shift / L-Ctrl") },
-			{ TEXT("Afterburner"), TEXT("Space") },
+			{ TEXT("Afterburner"), TEXT("L-Alt") },
 			{ TEXT("Auto-level"), TEXT("R") },
 			{ TEXT("Free look (hold)"), TEXT("RMB") },
 			{ TEXT("Gravity"), TEXT("G") },
@@ -89,7 +89,7 @@ void FBindingDisplaySpec::Define()
 	{
 		ExpectLines(TEXT("Outer Wilds keyboard/mouse"), BindingDisplay::OverlayLines(OW, KBM, Defaults, En), {
 			{ TEXT("Move"), TEXT("W / S / A / D") },
-			{ TEXT("Up / down"), TEXT("Space / L-Ctrl") },
+			{ TEXT("Up / down"), TEXT("L-Alt / L-Ctrl") },
 			{ TEXT("Look"), TEXT("Mouse") },
 			{ TEXT("Auto-level"), TEXT("R") },
 			{ TEXT("Brake (hold)"), TEXT("F") },
@@ -116,7 +116,7 @@ void FBindingDisplaySpec::Define()
 			{ TEXT("Forward / back"), TEXT("W / S") },
 			{ TEXT("Turn left / right"), TEXT("A / D") },
 			{ TEXT("Throttle up / down"), TEXT("L-Shift / L-Ctrl") },
-			{ TEXT("Afterburner"), TEXT("Space") },
+			{ TEXT("Afterburner"), TEXT("L-Alt") },
 			{ TEXT("Aim"), TEXT("Mouse") },
 			{ TEXT("Gravity"), TEXT("G") },
 			{ TEXT("Respawn (hold)"), TEXT("Backspace") },
@@ -168,7 +168,7 @@ void FBindingDisplaySpec::Define()
 		{
 			TestEqual(TEXT("pitch label"), Lines[0].Key, FString(TEXT("機首下げ / 上げ")));
 			TestEqual(TEXT("afterburner label"), Lines[4].Key, FString(TEXT("アフターバーナー")));
-			TestEqual(TEXT("afterburner key"), Lines[4].Value, FString(TEXT("スペース")));
+			TestEqual(TEXT("afterburner key"), Lines[4].Value, FString(TEXT("左Alt")));
 			TestEqual(TEXT("respawn"), Lines[8].Key, FString(TEXT("リスポーン（長押し）")));
 			TestEqual(TEXT("pause"), Lines[9].Key, FString(TEXT("一時停止")));
 		}
@@ -205,7 +205,7 @@ void FBindingDisplaySpec::Define()
 	{
 		const FString Text = BindingDisplay::OverlayText(Jet, KBM, Defaults, En);
 		TestTrue(TEXT("title first"), Text.StartsWith(TEXT("JET · Keyboard/Mouse\n")));
-		TestTrue(TEXT("afterburner line"), Text.Contains(TEXT("\nAfterburner  Space\n")));
+		TestTrue(TEXT("afterburner line"), Text.Contains(TEXT("\nAfterburner  L-Alt\n")));
 		TestTrue(TEXT("pause last"), Text.EndsWith(TEXT("\nPause  Esc / P")));
 	});
 }

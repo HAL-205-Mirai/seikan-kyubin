@@ -1,0 +1,17 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "UI/HudTypes.h"
+#include "HudAnimationConfig.generated.h"
+
+/** The HUD's animation timing; the HUD root references one, and edits show at once in the designer and in PIE. */
+UCLASS(BlueprintType)
+class FLIGHTHUD_API UHudAnimationConfig : public UDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	FHudComboTuning Combo;
+};

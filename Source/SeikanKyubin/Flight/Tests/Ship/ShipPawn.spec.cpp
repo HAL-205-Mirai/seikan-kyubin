@@ -259,7 +259,7 @@ void FShipPawnSpec::Define()
 		ThrottleUp(0.5f);
 		TestEqual(TEXT("throttle untouched"), Ship->GetTelemetry().Throttle, 0.f, 1e-6f);
 	});
-	It("charges on toggle, sustains warp, exits smoothly and resets on respawn", [this]()
+	It("charges on toggle, sustains warp, exits at once and resets on respawn", [this]()
 	{
 		if (!Ship) return;
 		Ship->ToggleWarp();
@@ -268,10 +268,9 @@ void FShipPawnSpec::Define()
 		for (int32 I = 0; I < 60; ++I) TickShip(0.1f);
 		TestEqual(TEXT("sustained warp"), Ship->GetWarpAmount(), 1.f);
 		Ship->ToggleWarp();
+		TestEqual(TEXT("exits at once"), Ship->GetWarpAmount(), 0.f);
 		TickShip(0.5f);
-		TestTrue(TEXT("exit ramps down"), Ship->GetWarpAmount() > 0.f && Ship->GetWarpAmount() < 1.f);
-		for (int32 I = 0; I < 30; ++I) TickShip(0.1f);
-		TestEqual(TEXT("fully exited"), Ship->GetWarpAmount(), 0.f);
+		TestEqual(TEXT("stays out"), Ship->GetWarpAmount(), 0.f);
 		Ship->ToggleWarp();
 		for (int32 I = 0; I < 40; ++I) TickShip(0.1f);
 		Ship->RespawnNow();

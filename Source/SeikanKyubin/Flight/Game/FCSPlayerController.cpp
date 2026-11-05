@@ -13,12 +13,16 @@
 #include "InputAction.h"
 #include "InputKeyEventArgs.h"
 #include "InputMappingContext.h"
+#include "Ship/SeikanShipPawn.h"
 
 namespace
 {
 	/** Viewport z-orders: the key overlay stays under the pause menu. */
 	constexpr int32 KeyOverlayZOrder = 10;
 	constexpr int32 PauseMenuZOrder = 100;
+
+	/** The HUD's combo timer bar is drawn for a 3 s window. */
+	constexpr double HudComboWindowSeconds = 3.0;
 }
 
 AFCSPlayerController::AFCSPlayerController()
@@ -80,6 +84,19 @@ void AFCSPlayerController::BeginPlay()
 	}
 }
 
+void AFCSPlayerController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	// The pawn that held IA_Aim is gone with its release event, so the latch starts clear.
+	bAimHeld = false;
+}
+
+void AFCSPlayerController::OnUnPossess()
+{
+	Super::OnUnPossess();
+	bAimHeld = false;
+}
+
 void AFCSPlayerController::SetupInputComponent()
 {
     Super::SetupInputComponent();
@@ -90,6 +107,67 @@ void AFCSPlayerController::SetupInputComponent()
 	{
 		EnhancedInput->BindAction(PauseAction, ETriggerEvent::Started, this, &AFCSPlayerController::TogglePauseMenu);
 	}
+	if (EnhancedInput && AimAction)
+	{
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Started, this, &AFCSPlayerController::StartAim);
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Completed, this, &AFCSPlayerController::StopAim);
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Canceled, this, &AFCSPlayerController::StopAim);
+	}
+}
+
+void AFCSPlayerController::PushHudScoreEvent(const FString& Label, int32 Score)
+{
+	if (Score <= 0)
+	{
+		if (!bWarnedNonPositiveScore)
+		{
+			bWarnedNonPositiveScore = true;
+			UE_LOG(LogTemp, Warning, TEXT("PushHudScoreEvent('%s'): %d is not a score; ignored. This warning is logged once."), *Label, Score);
+		}
+		return;
+	}
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	if (Now >= HudComboEndTime)
+	{
+		HudComboPool = 0;
+	}
+	HudComboPool += Score;
+	HudComboEndTime = Now + HudComboWindowSeconds;
+	PendingHudEvents.Add({ Label, float(Score) });
+}
+
+void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	Out.Mode = bAimHeld ? EHudMode::Aiming : EHudMode::Flight;
+	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
+	{
+		const FFlightTelemetry Telemetry = Ship->GetTelemetry();
+		Out.HeadingDeg = Telemetry.HeadingDeg;
+		Out.Speed = Telemetry.SpeedMs;
+		Out.ShipWorldZM = float(Ship->GetActorLocation().Z / 100.0);
+	}
+	if (const ASeikanShipPawn* SeikanShip = Cast<ASeikanShipPawn>(GetPawn()))
+	{
+		Out.DistanceToSystemCentreM = SeikanShip->GetDistanceToSystemCentreM();
+	}
+
+	const double ComboTimeLeft = HudComboEndTime - World->GetTimeSeconds();
+	Out.bComboActive = ComboTimeLeft > 0.0;
+	Out.Pool = Out.bComboActive ? HudComboPool : 0;
+	Out.Mult = 1.f;
+	Out.ComboTimeLeft = float(FMath::Max(0.0, ComboTimeLeft));
+	Out.NewEvents = MoveTemp(PendingHudEvents);
+	PendingHudEvents.Reset();
 }
 
 void AFCSPlayerController::TogglePauseMenu()
@@ -106,6 +184,8 @@ void AFCSPlayerController::TogglePauseMenu()
 
 void AFCSPlayerController::OpenPauseMenu()
 {
+	// The menu takes the cursor, so IA_Aim's release may never reach the action.
+	bAimHeld = false;
     if (IsPrototypeDebugOpen()) TogglePrototypeDebug();
 	if (IsPauseMenuOpen())
 	{
@@ -149,6 +229,8 @@ void AFCSPlayerController::ClosePauseMenu()
 
 bool AFCSPlayerController::IsPrototypeDebugOpen() const { return PrototypeDebug && PrototypeDebug->IsInViewport(); }
 void AFCSPlayerController::TogglePrototypeDebug() {
+    // The debug widget takes the cursor, so IA_Aim's release may never reach the action.
+    bAimHeld = false;
     if (IsPauseMenuOpen()) return;
     if (IsPrototypeDebugOpen()) {
         PrototypeDebug->RemoveFromParent();SetInputMode(FInputModeGameOnly());SetShowMouseCursor(false);return;

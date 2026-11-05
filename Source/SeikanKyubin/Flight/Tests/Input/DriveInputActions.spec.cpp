@@ -147,7 +147,7 @@ void FDriveInputActionsSpec::Define()
 		TestTrue(*FString::Printf(TEXT("mouse up -> %s"), *MouseUp.ToString()), MouseUp.Equals(FVector2D(0.0, 1.0), 1e-6));
 		ExpectThrottle(EKeys::LeftShift, 1.f);
 		ExpectThrottle(EKeys::LeftControl, -1.f);
-		ExpectMapped(Jet.Afterburner, EKeys::SpaceBar);
+		ExpectMapped(Jet.Afterburner, EKeys::LeftAlt);
 		ExpectMapped(Ship.ToggleGravity, EKeys::G);
 		ExpectMapped(Ship.Respawn, EKeys::BackSpace);
 	});

@@ -161,10 +161,10 @@ void FJetInputActionsSpec::Define()
 		ExpectAxis(Jet.Roll, EKeys::D, 1.f);
 		ExpectAxis(Jet.Roll, EKeys::A, -1.f);
 		ExpectAxis(Jet.Yaw, EKeys::E, 1.f);
-		ExpectAxis(Jet.Yaw, EKeys::Q, -1.f);
+		ExpectAxis(Jet.Yaw, EKeys::C, -1.f);
 		ExpectAxis(Jet.Throttle, EKeys::LeftShift, 1.f);
 		ExpectAxis(Jet.Throttle, EKeys::LeftControl, -1.f);
-		ExpectMapped(Jet.Afterburner, EKeys::SpaceBar);
+		ExpectMapped(Jet.Afterburner, EKeys::LeftAlt);
 		ExpectMapped(Ship.AutoLevel, EKeys::R);
 		ExpectMapped(Jet.FreeLook, EKeys::RightMouseButton);
 		ExpectMapped(Jet.Look, EKeys::Mouse2D);
