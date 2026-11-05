@@ -3,6 +3,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Score/SeikanScoreCommands.h"
 #include "Ship/SeikanShipPawn.h"
 #include "World/PlanetActor.h"
 
@@ -110,6 +111,8 @@ void USeikanScoreComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 
 	StepWithSample(Sample, DeltaTime);
+
+	SeikanScoreDebug::DrawIfEnabled(*this);
 }
 
 FSeikanScoreSnapshot USeikanScoreComponent::GetSnapshot() const
