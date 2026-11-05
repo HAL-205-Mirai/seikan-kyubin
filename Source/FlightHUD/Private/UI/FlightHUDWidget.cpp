@@ -224,6 +224,11 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 
 	Frame = GatherFrameInput(InDeltaTime);
+	if (Frame.bReset)
+	{
+		// ResetHud would wipe the frame just gathered and fill the energy bar from the default.
+		HudResetForNewSession(Combo, Aim, Instrument, Frame.Energy01);
+	}
 	Combo.Tuning = AnimationConfig ? AnimationConfig->Combo : FHudComboTuning();
 
 	Instrument.Update(Frame.Energy01, InDeltaTime);

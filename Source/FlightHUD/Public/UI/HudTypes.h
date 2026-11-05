@@ -13,7 +13,7 @@ enum class EHudMode : uint8
 	FreeCam,
 };
 
-/** Flavour of a score event: only a delivery shows its chain count. A combo interrupt travels in FHudSettle::bInterrupt. */
+/** Flavour of a score event: only a delivery shows its chain count, and NearMiss means any non-delivery event. A combo interrupt travels in FHudSettle::bInterrupt. */
 enum class EHudEventKind : uint8
 {
 	Delivery,
@@ -163,6 +163,16 @@ struct FHudFrameInput
 	float Mult = 1.f;
 	float ComboTimeLeft = 0.f;
 	bool bComboActive = false;
+
+	/** The combo window the timer bar fills against; a game rule, fed with the other score values. */
+	float ComboWindowSeconds = 3.f;
+
+	/** Highest mult the rules allow; the row shows the mult at cap when it reaches this. */
+	float MultMax = 5.f;
+
+	/** A new session: the combo row, the rows, the ghost, the rings and the energy bar start over from Energy01. */
+	bool bReset = false;
+
 	FString Status;
 
 	TArray<FHudEventLine> NewEvents;

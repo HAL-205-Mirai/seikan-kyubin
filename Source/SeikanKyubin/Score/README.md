@@ -94,7 +94,17 @@ if (USeikanScoreComponent* Score = Ship->GetScoreComponent())
 - `OnScoreReset()` — the ship's `ResetTo`.
 
 They fire after the step's state is final and in the rules' order (events, then settles), so a listener cannot
-reorder or change what the rules did.
+reorder or change what the rules did. For the HUD, `SeikanScoreHud::FillFrame` is the single consumer of
+`TakeNotices()`: it reads `TakeNotices().Snapshot` together with the ordered queue of events/settles/resets up to the
+first settle or reset (so a lagging HUD stays coherent). `TakeNotices` has one consumer, so a second gather would
+steal notices; scoring never depends on the HUD. The queue starts with one reset notice, with no `OnScoreReset`
+broadcast, so the HUD takes the real values (the energy bar among them) on its first gather instead of its own
+defaults.
+
+A combo that opens while a settle's ghost is on screen scores as usual but does not show. `FHudComboState` and
+`UHudComboWidget` hide its row and timer until the ghost lands, then show its current values with no count-up, and
+they drop the event rows it fires in the meantime. So a delivery behind a ghost still counts and shows no event row.
+The prototype re-shows the row under the ghost; this differs on purpose.
 
 ## Adding an event kind
 

@@ -13,6 +13,8 @@
 #include "InputAction.h"
 #include "InputKeyEventArgs.h"
 #include "InputMappingContext.h"
+#include "Score/SeikanScoreComponent.h"
+#include "Score/SeikanScoreHud.h"
 #include "Ship/SeikanShipPawn.h"
 
 namespace
@@ -20,9 +22,6 @@ namespace
 	/** Viewport z-orders: the key overlay stays under the pause menu. */
 	constexpr int32 KeyOverlayZOrder = 10;
 	constexpr int32 PauseMenuZOrder = 100;
-
-	/** The HUD's combo timer bar is drawn for a 3 s window. */
-	constexpr double HudComboWindowSeconds = 3.0;
 }
 
 AFCSPlayerController::AFCSPlayerController()
@@ -115,39 +114,8 @@ void AFCSPlayerController::SetupInputComponent()
 	}
 }
 
-void AFCSPlayerController::PushHudScoreEvent(const FString& Label, int32 Score)
-{
-	if (Score <= 0)
-	{
-		if (!bWarnedNonPositiveScore)
-		{
-			bWarnedNonPositiveScore = true;
-			UE_LOG(LogTemp, Warning, TEXT("PushHudScoreEvent('%s'): %d is not a score; ignored. This warning is logged once."), *Label, Score);
-		}
-		return;
-	}
-	const UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-	const double Now = World->GetTimeSeconds();
-	if (Now >= HudComboEndTime)
-	{
-		HudComboPool = 0;
-	}
-	HudComboPool += Score;
-	HudComboEndTime = Now + HudComboWindowSeconds;
-	PendingHudEvents.Add({ Label, float(Score) });
-}
-
 void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 {
-	const UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
 	Out.Mode = bAimHeld ? EHudMode::Aiming : EHudMode::Flight;
 	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
@@ -159,15 +127,13 @@ void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 	if (const ASeikanShipPawn* SeikanShip = Cast<ASeikanShipPawn>(GetPawn()))
 	{
 		Out.DistanceToSystemCentreM = SeikanShip->GetDistanceToSystemCentreM();
+		if (USeikanScoreComponent* Score = SeikanShip->GetScoreComponent())
+		{
+			// The queue's single consumer: it never changes the score, which runs whether or not a HUD gathers it.
+			// An old-ship pawn keeps the defaults.
+			SeikanScoreHud::FillFrame(*Score, Out);
+		}
 	}
-
-	const double ComboTimeLeft = HudComboEndTime - World->GetTimeSeconds();
-	Out.bComboActive = ComboTimeLeft > 0.0;
-	Out.Pool = Out.bComboActive ? HudComboPool : 0;
-	Out.Mult = 1.f;
-	Out.ComboTimeLeft = float(FMath::Max(0.0, ComboTimeLeft));
-	Out.NewEvents = MoveTemp(PendingHudEvents);
-	PendingHudEvents.Reset();
 }
 
 void AFCSPlayerController::TogglePauseMenu()

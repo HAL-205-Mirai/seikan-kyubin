@@ -87,7 +87,7 @@ struct FHudComboState
 	static constexpr float RowX = 474.75f;
 	static constexpr float RowY = 426.1f;
 
-	/** A game rule, not a look. */
+	/** Caps the demo and preview mults; the game's cap arrives as FHudFrameInput::MultMax. */
 	static constexpr float MultCap = 5.f;
 
 	/** The ghost counts from the pool to the settled score, holds, then flies to the total, which counts up after it lands. */
@@ -111,13 +111,19 @@ struct FHudComboState
 
 	void Reset();
 
-	/** Queues the line; Update shows one queued line every EventInterval. */
+	/**
+	 * Queues the line; Update shows one queued line every EventInterval. A line pushed while a ghost is up is
+	 * dropped: the next combo shows from its current state at the landing.
+	 */
 	void Push(const FHudEventLine& Line);
 
 	/** Stops the shown rows at the end of their entry, so the designer can hold them still. */
 	void HoldEventsEntered();
 
-	/** Freezes the total until the ghost lands and sends a ghost counting from the pool shown now to InScore. */
+	/**
+	 * Clears the event rows, freezes the total until the ghost lands and sends a ghost counting from the pool's
+	 * current display value, hidden or not, to InScore.
+	 */
 	void Settle(float InScore, bool bInterrupt);
 
 	void Update(float Dt, float TotalScore, float InPool, float Mult);
@@ -171,3 +177,6 @@ struct FHudAimState
 	static float Spin(float Age);
 	static bool IsLocked(float Age);
 };
+
+/** A new session starts from nothing: the combo row, its rows and ghost, and the rings go; the energy bar starts at Energy01. */
+void HudResetForNewSession(FHudComboState& Combo, FHudAimState& Aim, FHudInstrumentState& Instrument, float Energy01);

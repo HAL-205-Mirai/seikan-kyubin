@@ -12,7 +12,6 @@ namespace
 	constexpr float TimerWidth = 92.f;
 	constexpr float TimerTop = 436.f;
 	constexpr float TimerBottom = 438.f;
-	constexpr float ComboTime = 3.f;
 }
 
 UHudComboWidget::UHudComboWidget()
@@ -62,13 +61,15 @@ void UHudComboWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pai
 		Painter.Text(Layer, PoolText, Font, FVector2f(Left, Top), ComboColor);
 		Painter.Text(Layer, SeparatorText, Font, FVector2f(Left + PoolWidth, Top), ComboColor);
 
-		const bool bAtCap = Frame.Mult >= FHudComboState::MultCap - KINDA_SMALL_NUMBER;
+		const bool bAtCap = Frame.Mult >= Frame.MultMax - KINDA_SMALL_NUMBER;
 		const float MultScale = Combo.PunchScale();
 		const FVector2f MultCenter(Left + PoolWidth + SeparatorWidth + MultSize.X * 0.5f, Row.Y);
 		Painter.Text(Layer, MultText, Font, MultCenter - MultSize * MultScale * 0.5f, bAtCap ? MultAtCapColor : ComboColor, MultScale);
 
 		Painter.Rect(Layer, Place(TimerLeft, TimerTop), Place(TimerLeft + TimerWidth, TimerBottom), TimerTrackColor);
-		const float Filled = FMath::Clamp(Frame.ComboTimeLeft / ComboTime, 0.f, 1.f);
+		const float Filled = Frame.ComboWindowSeconds > 0.f
+			? FMath::Clamp(Frame.ComboTimeLeft / Frame.ComboWindowSeconds, 0.f, 1.f)
+			: 0.f;
 		if (Filled > 0.f)
 		{
 			const float Alpha = Combo.TimerAlpha(Frame.ComboTimeLeft);

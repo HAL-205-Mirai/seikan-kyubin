@@ -25,11 +25,10 @@ class SEIKANKYUBIN_API AFCSPlayerController : public APlayerController
 public:
     AFCSPlayerController();
 
-	/** Shows Label +Score on the HUD and starts or extends a x1 combo; no score is kept. */
-	UFUNCTION(BlueprintCallable, Category = "HUD")
-	void PushHudScoreEvent(const FString& Label, int32 Score);
-
-	/** This frame's HUD values: ship telemetry, aim and the pending events. UFlightHudDataSource calls it. */
+	/**
+	 * This frame's HUD values: ship telemetry, aim and, when the ship has a score component, its snapshot and
+	 * notices. UFlightHudDataSource calls it.
+	 */
 	void GatherHudFrame(FHudFrameInput& Out);
 
     UFUNCTION(BlueprintCallable, Category="Flight|Debug") void TogglePrototypeDebug();
@@ -101,10 +100,6 @@ private:
 	void StopAim() { bAimHeld = false; }
 
 	bool bAimHeld = false;
-	bool bWarnedNonPositiveScore = false;
-	TArray<FHudEventLine> PendingHudEvents;
-	int32 HudComboPool = 0;
-	double HudComboEndTime = 0.0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPauseMenuWidget> PauseMenu;
