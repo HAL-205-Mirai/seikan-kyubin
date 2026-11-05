@@ -13,6 +13,7 @@ class ASolarSystemActor;
 class FWorldBoundaryCallback;
 class UMaterialInterface;
 class UWorldBoundaryVisualComponent;
+class USphereComponent;
 class UEnhancedInputComponent;
 class UEnhancedInputLocalPlayerSubsystem;
 class UInputMappingContext;
@@ -102,6 +103,14 @@ public:
 	/** Null without a CargoRingClass, or before play begins. */
 	UFUNCTION(BlueprintPure, Category = "Cargo")
 	ACargoRing* GetCargoRing() const { return CargoRing; }
+
+	/** Free cargo inside this sphere joins the cargo ring. It hangs on the body and keeps a world scale of 1, so its radius is in cm. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo|Pickup")
+	TObjectPtr<USphereComponent> PickupSphere;
+
+	/** Draws the pickup sphere, in the editor and in play; seikan.Cargo.ShowPickupSphere 1 also draws it in play. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Pickup|Debug")
+	bool bDrawPickupSphere = false;
 
 	/**
 	 * The distance from the ship to the solar system's centre, in metres: the first ASolarSystemActor's location, or
@@ -218,6 +227,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UWorldBoundaryVisualComponent> BoundaryVisual;
 
 	void SpawnCargoRing();
+
+	/** Hands every free cargo inside PickupSphere to the cargo ring, until the ring is full. */
+	void PickUpCargoInSphere();
 
 #if !UE_BUILD_SHIPPING
 	/** Debug keys: '=' adds one cargo, '-' removes the last one. */

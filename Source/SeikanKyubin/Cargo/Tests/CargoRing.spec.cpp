@@ -6,6 +6,7 @@
 #include "Cargo/CargoRing.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -120,6 +121,33 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 			Farthest = FMath::Max(Farthest, GetRingDistanceFromPoint(Ring));
 		}
 		return Farthest;
+	}
+
+	/** A free cargo at Location, twice the default size, tumbled off its held rotation. */
+	ACargoActor* SpawnFreeCargo(const FVector& Location)
+	{
+		ACargoActor* Free = World->SpawnActor<ACargoActor>(Location, FRotator::ZeroRotator);
+		Free->SetDefinition(nullptr, 2.f);
+		FCargoOrbit StayHere;
+		StayHere.CentreCm = Location;
+		FCargoSpin Tumble;
+		Tumble.SpinAxis = FVector::ForwardVector;
+		Tumble.SpinDeg = 70.f;
+		Free->StartFloating(StayHere, Tumble);
+		return Free;
+	}
+
+	TArray<AActor*> FindCargoInBox(const FVector& Centre, const double HalfEdgeCm) const
+	{
+		TArray<FOverlapResult> Overlaps;
+		World->OverlapMultiByObjectType(Overlaps, Centre, FQuat::Identity,
+			FCollisionObjectQueryParams(ACargoActor::CollisionChannel), FCollisionShape::MakeBox(FVector(HalfEdgeCm)));
+		TArray<AActor*> Found;
+		for (const FOverlapResult& Overlap : Overlaps)
+		{
+			Found.AddUnique(Overlap.GetActor());
+		}
+		return Found;
 	}
 
 END_DEFINE_SPEC(FCargoRingSpec)
@@ -441,6 +469,70 @@ void FCargoRingSpec::Define()
 			Ring->QueueLaunch(FVector(5000.0, 0.0, 0.0));
 			Ring->StepRing(0.01f);
 			TestEqual(TEXT("held"), Ring->GetHeldCount(), 0);
+		});
+	});
+
+	Describe("pickup", [this]()
+	{
+		It("blends a free cargo into the last slot, the held size and the held spin while the ring spins", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(2);
+			Ring->OrbitSpeedDegS = 90.f;
+			const FVector HeldScale = Ring->GetCargoAt(0)->GetMesh()->GetRelativeScale3D();
+			const FVector Start(3000.0, 0.0, 0.0);
+			ACargoActor* Free = SpawnFreeCargo(Start);
+			TestFalse(TEXT("starts larger than held"), Free->GetMesh()->GetRelativeScale3D().Equals(HeldScale));
+
+			TestTrue(TEXT("picked up"), Ring->PickUp(*Free));
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 3);
+			TestTrue(TEXT("held state"), Free->GetState() == ECargoState::Held);
+			TestTrue(TEXT("on the orbit root"), Free->GetRootComponent()->GetAttachParent() == Ring->GetOrbitRoot());
+			TestTrue(TEXT("no jump on pickup"), Free->GetActorLocation().Equals(Start, 0.01));
+
+			constexpr int32 Frames = 60;
+			const float StepS = (FMath::Max(Ring->PickupBlendS, Ring->RespaceS) + 0.1f) / Frames;
+			static_cast<AActor*>(Free)->Tick(StepS);
+			Ring->StepRing(StepS);
+			const double FirstStepCm = FVector::Dist(Free->GetActorLocation(), Start);
+			TestTrue(FString::Printf(TEXT("first step %.2f cm is a small part of the way"), FirstStepCm), FirstStepCm < 100.0);
+			for (int32 Frame = 1; Frame < Frames; ++Frame)
+			{
+				static_cast<AActor*>(Free)->Tick(StepS);
+				Ring->StepRing(StepS);
+			}
+
+			const FTransform Relative = Free->GetRootComponent()->GetRelativeTransform();
+			const double AngleRad = FMath::DegreesToRadians(240.0);
+			const FVector Slot(Ring->RadiusCm * FMath::Cos(AngleRad), Ring->RadiusCm * FMath::Sin(AngleRad), 0.0);
+			TestTrue(FString::Printf(TEXT("at slot 2: %s"), *Relative.GetLocation().ToString()), Relative.GetLocation().Equals(Slot, 0.01));
+			TestTrue(TEXT("actor unturned on the ring"), Relative.GetRotation().Equals(FQuat::Identity, 1.e-4));
+			TestTrue(TEXT("held size"), Free->GetMesh()->GetRelativeScale3D().Equals(HeldScale, 1.e-4));
+			const FRotator MeshRotation = Free->GetMesh()->GetRelativeRotation();
+			TestTrue(FString::Printf(TEXT("held spin only: %s"), *MeshRotation.ToString()),
+				FMath::IsNearlyZero(MeshRotation.Pitch, 0.01) && FMath::IsNearlyZero(MeshRotation.Roll, 0.01));
+			TestFalse(TEXT("the ring kept spinning"), Ring->GetOrbitRoot()->GetRelativeRotation().IsNearlyZero());
+		});
+
+		It("leaves a free cargo floating when the ring is full", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(5, 5);
+			ACargoActor* Free = SpawnFreeCargo(FVector(3000.0, 0.0, 0.0));
+			TestTrue(TEXT("full"), Ring->IsFull());
+			TestFalse(TEXT("refused"), Ring->PickUp(*Free));
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 5);
+			TestTrue(TEXT("still floating"), Free->GetState() == ECargoState::Floating);
+			TestNull(TEXT("not attached"), Free->GetRootComponent()->GetAttachParent());
+		});
+
+		It("finds floating cargo with a Cargo object query, and not once it is held", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(1);
+			const FVector At(3000.0, 0.0, 0.0);
+			ACargoActor* Free = SpawnFreeCargo(At);
+			TestTrue(TEXT("floating cargo found"), FindCargoInBox(At, 100.0).Contains(Free));
+			TestEqual(TEXT("held cargo not found"), FindCargoInBox(Ring->GetCargoAt(0)->GetActorLocation(), 100.0).Num(), 0);
+			Ring->PickUp(*Free);
+			TestFalse(TEXT("picked-up cargo not found"), FindCargoInBox(At, 100.0).Contains(Free));
 		});
 	});
 

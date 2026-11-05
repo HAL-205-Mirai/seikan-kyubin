@@ -122,6 +122,9 @@ class SEIKANKYUBIN_API ACargoActor : public AActor
 public:
 	ACargoActor();
 
+	/** Floating cargo's object type, so a pickup query finds the free cargo only; DefaultEngine.ini names it Cargo. */
+	static constexpr ECollisionChannel CollisionChannel = ECC_GameTraceChannel1;
+
 	/** Null keeps the class default look (a cube with its own material). SizeScale multiplies DisplayEdgeCm. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo")
 	void SetDefinition(const UCargoDefinition* NewDefinition, float SizeScale = 1.f);
@@ -146,6 +149,15 @@ public:
 	 */
 	void StartFloating(const FCargoOrbit& NewOrbit, const FCargoSpin& NewSpin = FCargoSpin(),
 		TOptional<double> TargetAngularSpeedRadS = {});
+
+	/**
+	 * Makes the cargo Held for a ring that places it. Over DurationS the mesh scales to TargetMeshScale and turns from
+	 * its tumble into the held self-spin; the ring reads GetJoinAlpha to blend the position the same way.
+	 */
+	void BeginJoinRing(const FVector& TargetMeshScale, float DurationS);
+
+	/** Smoothed 0 to 1 over the join; 1 once it is done, or for a cargo that never joined. */
+	float GetJoinAlpha() const;
 
 	const FCargoOrbit& GetOrbit() const { return Orbit; }
 
@@ -181,4 +193,12 @@ private:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
 	double TargetAngularSpeedRadS = 0.0;
+
+	float SelfSpinDeg = 0.f;
+	bool bJoiningRing = false;
+	float JoinDurationS = 0.f;
+	float JoinElapsedS = 0.f;
+	FQuat JoinFromMeshRotation = FQuat::Identity;
+	FVector JoinFromMeshScale = FVector::OneVector;
+	FVector JoinToMeshScale = FVector::OneVector;
 };

@@ -243,7 +243,7 @@ void ACargoField::AdoptCargo(ACargoActor& NewCargo, const FVector& Velocity)
 	Spin.StartRotation = NewCargo.GetMesh()->GetRelativeRotation().Quaternion();
 
 	NewCargo.StartFloating(Orbit, Spin, TargetAngularSpeedRadS);
-	Cargo.Add(&NewCargo);
+	Cargo.AddUnique(&NewCargo);
 }
 
 FVector ACargoField::GetCentre() const

@@ -70,8 +70,28 @@ void ACargoActor::StartFloating(const FCargoOrbit& NewOrbit, const FCargoSpin& N
 	Spin = NewSpin;
 	TargetAngularSpeedRadS = NewTargetAngularSpeedRadS.Get(Orbit.AngularSpeedRadS);
 	State = ECargoState::Floating;
+	PhysicsRoot->SetCollisionObjectType(CollisionChannel);
+	PhysicsRoot->SetCollisionResponseToAllChannels(ECR_Ignore);
+	PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	SetActorLocation(Orbit.GetPoint());
 	Mesh->SetRelativeRotation(Spin.GetRotation());
+}
+
+void ACargoActor::BeginJoinRing(const FVector& TargetMeshScale, const float DurationS)
+{
+	State = ECargoState::Held;
+	PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	bJoiningRing = true;
+	JoinDurationS = DurationS;
+	JoinElapsedS = 0.f;
+	JoinFromMeshRotation = Mesh->GetRelativeRotation().Quaternion();
+	JoinFromMeshScale = Mesh->GetRelativeScale3D();
+	JoinToMeshScale = TargetMeshScale;
+}
+
+float ACargoActor::GetJoinAlpha() const
+{
+	return JoinDurationS > 0.f ? FMath::SmoothStep(0.f, 1.f, JoinElapsedS / JoinDurationS) : 1.f;
 }
 
 void ACargoActor::Settle()
@@ -101,7 +121,15 @@ void ACargoActor::Tick(const float DeltaSeconds)
 	}
 	if (State != ECargoState::Floating)
 	{
-		Mesh->AddLocalRotation(FRotator(0.f, GetDefinitionOrDefault().SelfSpinDegS * DeltaSeconds, 0.f));
+		SelfSpinDeg = FMath::Fmod(SelfSpinDeg + GetDefinitionOrDefault().SelfSpinDegS * DeltaSeconds, 360.f);
+		JoinElapsedS = FMath::Min(JoinElapsedS + DeltaSeconds, JoinDurationS);
+		const float Alpha = GetJoinAlpha();
+		Mesh->SetRelativeRotation(FQuat::Slerp(JoinFromMeshRotation, FRotator(0.f, SelfSpinDeg, 0.f).Quaternion(), Alpha));
+		if (bJoiningRing)
+		{
+			Mesh->SetRelativeScale3D(FMath::Lerp(JoinFromMeshScale, JoinToMeshScale, double(Alpha)));
+			bJoiningRing = Alpha < 1.f;
+		}
 		return;
 	}
 	const double RampRate = FMath::Abs(TargetAngularSpeedRadS) / GetDefinitionOrDefault().SettleRampS;
