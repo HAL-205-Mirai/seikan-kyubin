@@ -138,7 +138,6 @@ void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 		{
 			Out.CargoCount = Ring->GetHeldCount();
 			Out.CargoMax = Ring->GetCapacity();
-			Out.bCargoFull = Out.CargoCount == Out.CargoMax;
 		}
 	}
 }
