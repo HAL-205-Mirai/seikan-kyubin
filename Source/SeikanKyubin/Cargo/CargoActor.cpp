@@ -4,8 +4,16 @@
 #include "Cargo/CargoField.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCargoActor, Log, All);
+
+namespace CargoActorPrivate
+{
+	constexpr int32 GlowFadeDataIndex = 0;
+}
 
 ACargoActor::ACargoActor()
 {
@@ -25,6 +33,20 @@ ACargoActor::ACargoActor()
 	Mesh->SetGenerateOverlapEvents(false);
 	Mesh->SetCanEverAffectNavigation(false);
 
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterial(TEXT("/Game/Cargo/MI_CargoGlow.MI_CargoGlow"));
+	GlowShell = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GlowShell"));
+	GlowShell->SetupAttachment(PhysicsRoot);
+	GlowShell->SetStaticMesh(Sphere.Object);
+	GlowShell->SetMaterial(0, GlowMaterial.Object);
+	GlowShell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GlowShell->SetGenerateOverlapEvents(false);
+	GlowShell->SetCanEverAffectNavigation(false);
+	GlowShell->SetCastShadow(false);
+	// Only the far side is drawn: the halo stays with the camera inside the shell and is never added twice.
+	GlowShell->SetReverseCulling(true);
+	GlowShell->SetVisibility(false);
+
 	GetDefault<UCargoDefinition>()->ApplyTo(*Mesh);
 }
 
@@ -32,6 +54,26 @@ void ACargoActor::SetDefinition(const UCargoDefinition* NewDefinition, const flo
 {
 	Definition = NewDefinition;
 	GetDefinitionOrDefault().ApplyTo(*Mesh, SizeScale);
+}
+
+void ACargoActor::FitGlowShell()
+{
+	const UStaticMesh* CargoMesh = Mesh->GetStaticMesh();
+	const UStaticMesh* ShellMesh = GlowShell->GetStaticMesh();
+	if (!CargoMesh || !ShellMesh)
+	{
+		return;
+	}
+	const double CargoRadiusCm = CargoMesh->GetBounds().SphereRadius * Mesh->GetRelativeScale3D().GetMax();
+	GlowShell->SetRelativeScale3D(FVector(GlowExtent * CargoRadiusCm / ShellMesh->GetBounds().SphereRadius));
+}
+
+float ACargoActor::GetGlowFade() const
+{
+	const double TargetSpeed = FMath::Abs(TargetAngularSpeedRadS);
+	return TargetSpeed > UE_KINDA_SMALL_NUMBER
+		? float(FMath::Clamp(FMath::Abs(Orbit.AngularSpeedRadS) / TargetSpeed, 0.0, 1.0))
+		: 1.f;
 }
 
 const UCargoDefinition& ACargoActor::GetDefinitionOrDefault() const
@@ -75,12 +117,17 @@ void ACargoActor::StartFloating(const FCargoOrbit& NewOrbit, const FCargoSpin& N
 	PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	SetActorLocation(Orbit.GetPoint());
 	Mesh->SetRelativeRotation(Spin.GetRotation());
+
+	FitGlowShell();
+	GlowShell->SetCustomPrimitiveDataFloat(CargoActorPrivate::GlowFadeDataIndex, GetGlowFade());
+	GlowShell->SetVisibility(true);
 }
 
 void ACargoActor::BeginJoinRing(const FVector& TargetMeshScale, const float DurationS)
 {
 	State = ECargoState::Held;
 	PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GlowShell->SetVisibility(false);
 	bJoiningRing = true;
 	JoinDurationS = DurationS;
 	JoinElapsedS = 0.f;
@@ -135,6 +182,7 @@ void ACargoActor::Tick(const float DeltaSeconds)
 	const double RampRate = FMath::Abs(TargetAngularSpeedRadS) / GetDefinitionOrDefault().SettleRampS;
 	Orbit.AngularSpeedRadS = FMath::FInterpConstantTo(Orbit.AngularSpeedRadS, TargetAngularSpeedRadS, double(DeltaSeconds), RampRate);
 	Orbit.AngleRad = FMath::Fmod(Orbit.AngleRad + Orbit.AngularSpeedRadS * DeltaSeconds, UE_TWO_PI);
+	GlowShell->SetCustomPrimitiveDataFloat(CargoActorPrivate::GlowFadeDataIndex, GetGlowFade());
 	SetActorLocation(Orbit.GetPoint());
 	Spin.Advance(DeltaSeconds);
 	Mesh->SetRelativeRotation(Spin.GetRotation());

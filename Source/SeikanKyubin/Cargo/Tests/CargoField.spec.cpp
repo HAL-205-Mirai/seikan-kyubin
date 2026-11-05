@@ -233,6 +233,7 @@ void FCargoFieldSpec::Define()
 			TestEqual(TEXT("preview cull"), Field->GetPreview()->InstanceEndCullDistance, 5000);
 			Field->DispatchBeginPlay();
 			TestEqual(TEXT("cargo cull"), Field->GetCargo()[0]->GetMesh()->CachedMaxDrawDistance, 5000.f);
+			TestEqual(TEXT("glow cull"), Field->GetCargo()[0]->GetGlowShell()->CachedMaxDrawDistance, 5000.f);
 		});
 	});
 
@@ -267,6 +268,8 @@ void FCargoFieldSpec::Define()
 			static_cast<AActor*>(Cargo)->Tick(5.f);
 			TestFalse(TEXT("moved"), Cargo->GetActorLocation().Equals(Before));
 			TestEqual(TEXT("radius kept"), FVector::Dist(Cargo->GetActorLocation(), FieldLocation), Cargo->GetOrbit().RadiusCm, 0.01);
+			TestTrue(TEXT("glow shown"), Cargo->GetGlowShell()->IsVisible());
+			TestEqual(TEXT("full glow from the start"), Cargo->GetGlowShell()->GetCustomPrimitiveData().Data[0], 1.f);
 		});
 
 		It("tumbles the mesh by its spin and wobble, and sizes it by its rolled scale", [this]()
@@ -334,6 +337,24 @@ void FCargoFieldSpec::Define()
 			}
 			const double SpeedCmS = Cargo->GetOrbit().AngularSpeedRadS * Cargo->GetOrbit().RadiusCm;
 			TestTrue(TEXT("ramped to a speed in range, same direction"), SpeedCmS >= Field->MinSpeedCmS - 0.01 && SpeedCmS <= Field->MaxSpeedCmS + 0.01);
+		});
+
+		It("fades the glow in over the settle ramp", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			ACargoActor* Cargo = World->SpawnActor<ACargoActor>(FieldLocation + FVector(10000.0, 0.0, 0.0), FRotator::ZeroRotator);
+			TestFalse(TEXT("no glow before it floats"), Cargo->GetGlowShell()->IsVisible());
+
+			Field->AdoptCargo(*Cargo, FVector(0.0, 1.0, 0.0));
+			const auto GlowFade = [Cargo] { return Cargo->GetGlowShell()->GetCustomPrimitiveData().Data[0]; };
+			TestTrue(TEXT("glow shown"), Cargo->GetGlowShell()->IsVisible());
+			TestTrue(*FString::Printf(TEXT("starts dark (%f)"), GlowFade()), GlowFade() < 0.1f);
+
+			const float RampS = GetDefault<UCargoDefinition>()->SettleRampS;
+			static_cast<AActor*>(Cargo)->Tick(RampS * 0.5f);
+			TestTrue(*FString::Printf(TEXT("half way (%f)"), GlowFade()), GlowFade() > 0.3f && GlowFade() < 0.7f);
+			static_cast<AActor*>(Cargo)->Tick(RampS);
+			TestEqual(TEXT("full glow"), GlowFade(), 1.f);
 		});
 
 		It("picks a random plane for a velocity straight out from the centre", [this]()

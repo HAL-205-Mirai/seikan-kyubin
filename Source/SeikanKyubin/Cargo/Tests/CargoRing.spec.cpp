@@ -486,6 +486,7 @@ void FCargoRingSpec::Define()
 			TestTrue(TEXT("picked up"), Ring->PickUp(*Free));
 			TestEqual(TEXT("held"), Ring->GetHeldCount(), 3);
 			TestTrue(TEXT("held state"), Free->GetState() == ECargoState::Held);
+			TestFalse(TEXT("glow hidden once held"), Free->GetGlowShell()->IsVisible());
 			TestTrue(TEXT("on the orbit root"), Free->GetRootComponent()->GetAttachParent() == Ring->GetOrbitRoot());
 			TestTrue(TEXT("no jump on pickup"), Free->GetActorLocation().Equals(Start, 0.01));
 

@@ -165,10 +165,23 @@ public:
 
 	UStaticMeshComponent* GetMesh() const { return Mesh; }
 
+	/** The additive halo round a floating cargo; its custom primitive data 0 is the fade, 0 to 1. */
+	UStaticMeshComponent* GetGlowShell() const { return GlowShell; }
+
+	/** The glow shell's radius as a multiple of the mesh's bounding sphere radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Glow", meta = (ClampMin = "1"))
+	float GlowExtent = 1.6f;
+
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
 	const UCargoDefinition& GetDefinitionOrDefault() const;
+
+	/** Fits the glow shell round the mesh at its current scale. */
+	void FitGlowShell();
+
+	/** 1 once the orbit speed reaches its target; during the settle ramp it rises with the speed. */
+	float GetGlowFade() const;
 
 	/** Stops the physics and hands the cargo to the nearest cargo field, which puts it on an orbit. */
 	void Settle();
@@ -178,6 +191,10 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Cargo")
 	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	/** On the root, not on Mesh, so the halo stays still while the mesh tumbles. */
+	UPROPERTY(VisibleAnywhere, Category = "Cargo")
+	TObjectPtr<UStaticMeshComponent> GlowShell;
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
 	TObjectPtr<const UCargoDefinition> Definition;

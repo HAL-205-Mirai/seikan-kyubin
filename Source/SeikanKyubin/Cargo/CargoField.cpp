@@ -81,6 +81,7 @@ void ACargoField::BeginPlay()
 			GetWorld()->SpawnActor<ACargoActor>(CargoClass, FTransform(Generated.Orbit.GetPoint()), Params);
 		NewCargo->SetDefinition(Definition, CargoScale * Generated.Scale);
 		NewCargo->GetMesh()->SetCachedMaxDrawDistance(MaxDrawDistanceCm);
+		NewCargo->GetGlowShell()->SetCachedMaxDrawDistance(MaxDrawDistanceCm);
 		NewCargo->StartFloating(Generated.Orbit, Generated.Spin);
 		Cargo.Add(NewCargo);
 	}
