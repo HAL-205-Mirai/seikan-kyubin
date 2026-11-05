@@ -11,6 +11,7 @@ TConstArrayView<FSeikanAttachPointSpec> SeikanAttachPoints::GetTable()
 		// Cargo leaves 0.4 m ahead of the nose, as in the prototype (cargo.spawnOffset 1.4 u: nose at 1 u + 0.4 u).
 		{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.4, 0.0, 0.0) },
 		{ ESeikanAttachPoint::WingTipRight, ESeikanAttachParent::Visual, ESeikanAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESeikanAttachPoint::WingTipLeft },
+		{ ESeikanAttachPoint::CargoRing, ESeikanAttachParent::Visual, ESeikanAttachAnchor::Origin, FVector(0.0, 0.0, 0.0) },
 	};
 	return Table;
 }
