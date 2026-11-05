@@ -133,6 +133,23 @@ namespace SeikanScoreTest
 		OutBoundsRadiusCm = Mesh->Bounds.SphereRadius;
 		return Actor;
 	}
+
+	/** One more sphere mesh on an actor from SpawnTaggedSphere, scaled so a test can choose which one is the largest. */
+	inline UStaticMeshComponent* AddTaggedSphereMesh(AActor* Actor, const FVector& OffsetCm, float Scale)
+	{
+		UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		if (!Actor || !Sphere || !Actor->GetRootComponent())
+		{
+			return nullptr;
+		}
+		UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Actor);
+		Mesh->SetStaticMesh(Sphere);
+		Mesh->SetupAttachment(Actor->GetRootComponent());
+		Mesh->SetRelativeLocation(OffsetCm);
+		Mesh->SetRelativeScale3D(FVector(Scale));
+		Mesh->RegisterComponent();
+		return Mesh;
+	}
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

@@ -6,6 +6,8 @@
 #include "Score/SeikanScoreTuning.h"
 #include "SeikanScoreComponent.generated.h"
 
+class UPrimitiveComponent;
+
 DECLARE_LOG_CATEGORY_EXTERN(LogSeikanScore, Log, All);
 
 namespace SeikanScoreTags
@@ -105,6 +107,15 @@ struct FSeikanScoreDrain
 	FSeikanScoreSnapshot Snapshot;
 };
 
+/** One near-miss body from the last scan. */
+struct FSeikanScoreTarget
+{
+	TWeakObjectPtr<AActor> Actor;
+
+	/** A tagged actor's largest primitive, whose bounds are read every step. Unset for a planet, which has a radius. */
+	TWeakObjectPtr<const UPrimitiveComponent> Primitive;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FiveParams(FSeikanScoreEventSignature, ESeikanScoreEventKind, Kind, float, Base,
 	double, PoolAfter, float, MultAfter, int32, Chain);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FSeikanScoreSettledSignature, ESeikanSettleKind, Kind, double, Score);
@@ -174,6 +185,8 @@ public:
 	void ReloadTuningForTest(const TSoftObjectPtr<USeikanScoreTuning>& Path);
 
 	const TSoftObjectPtr<USeikanScoreTuning>& GetTuningAssetForTest() const;
+
+	const TSet<int32>& GetLatchedBodyIdsForTest() const { return State.LatchedBodyIds; }
 #endif
 
 protected:
@@ -203,7 +216,10 @@ private:
 
 	FSeikanScoreSnapshot MakeSnapshot() const;
 
-	/** Rescans every APlanetActor and every actor tagged NearMissTarget; it holds them weakly. */
+	/**
+	 * Rescans every APlanetActor and every actor tagged NearMissTarget, holding them weakly, chooses each tagged
+	 * actor's primitive, and drops the latch of any body that has left the list.
+	 */
 	void ScanTargets();
 
 	/** Reads the current target positions, in rules units, for this step. */
@@ -264,7 +280,7 @@ private:
 	FVector PreviousPositionM = FVector::ZeroVector;
 
 	float TimeSinceTargetScan = 1.f;
-	TArray<TWeakObjectPtr<AActor>> TargetActors;
+	TArray<FSeikanScoreTarget> Targets;
 
 	int32 EventCount = 0;
 	int32 SettleCount = 0;

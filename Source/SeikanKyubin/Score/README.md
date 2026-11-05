@@ -61,10 +61,11 @@ no caller yet; the race flow will call it.
 ## Near-miss targets
 
 Every `APlanetActor` (stars included) is a near-miss body; the body's radius comes from its `CollisionRadius`, and a
-tagged actor is measured from its largest primitive's bounds sphere. Tag any other actor — debris, cargo, a race gate
-— with `NearMissTarget` (the tag is `SeikanScoreTags::NearMissTarget` in `SeikanScoreComponent.h`) to make it a
-target. Contact with a target latches it, so the pass that follows the touch cannot score; a tagged target never
-interrupts the combo.
+tagged actor is measured from the bounds sphere of its largest primitive, chosen at each rescan. Tag any other actor —
+debris, cargo, a race gate — with `NearMissTarget` (the tag is `SeikanScoreTags::NearMissTarget` in
+`SeikanScoreComponent.h`) to make it a target. Contact with a target latches it, so the pass that follows the touch
+cannot score; a tagged target never interrupts the combo. A target that is destroyed or untagged drops its latch at
+the next rescan.
 
 ## Audio and effects
 
@@ -123,7 +124,8 @@ Development builds only (`#if !UE_BUILD_SHIPPING`):
 - `seikan.ScoreEvent nearMiss|sharpTurn|drift|delivery` fires one event by hand on the first Seikan ship, for trying
   the HUD and the rules without flying the trick.
 - `seikan.ScoreSettle auto|interrupt|matchEnd` settles the open combo as that kind.
-- `seikan.ScoreReset` resets the first Seikan ship through its own `ResetTo`, which also clears the score and combo;
-  it is also how the HUD's reset path is reached until the ship gets a reset key.
+- `seikan.ScoreReset` resets the first Seikan ship through its own `ResetTo`, which clears the score and combo and also
+  stops the ship where it is: velocity, drift, throttle and afterburner all go. It is how the HUD's reset path is
+  reached until the ship gets a reset key.
 - `LogSeikanScore` logs every event (game time, base, pool, multiplier, chain) and every settle (kind, game time, pool,
   multiplier, score, total); the queue and the snapshot are what the HUD reads.

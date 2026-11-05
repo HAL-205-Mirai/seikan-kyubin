@@ -24,6 +24,24 @@ namespace
 		}
 		return TEXT("Unknown");
 	}
+
+	/** What a tagged body is measured from: its largest primitive by bounds, colliding or not. */
+	const UPrimitiveComponent* FindLargestPrimitive(const AActor& Actor)
+	{
+		const UPrimitiveComponent* Largest = nullptr;
+		float LargestRadius = -1.f;
+		TInlineComponentArray<UPrimitiveComponent*> Primitives;
+		Actor.GetComponents(Primitives);
+		for (const UPrimitiveComponent* Primitive : Primitives)
+		{
+			if (Primitive->Bounds.SphereRadius > LargestRadius)
+			{
+				LargestRadius = Primitive->Bounds.SphereRadius;
+				Largest = Primitive;
+			}
+		}
+		return Largest;
+	}
 }
 
 USeikanScoreComponent::USeikanScoreComponent()
@@ -379,7 +397,7 @@ FSeikanScoreSnapshot USeikanScoreComponent::MakeSnapshot() const
 
 void USeikanScoreComponent::ScanTargets()
 {
-	TargetActors.Reset();
+	Targets.Reset();
 
 	UWorld* World = GetWorld();
 	if (!World)
@@ -387,25 +405,36 @@ void USeikanScoreComponent::ScanTargets()
 		return;
 	}
 
+	TSet<int32> LiveIds;
 	for (TActorIterator<APlanetActor> It(World); It; ++It)
 	{
-		TargetActors.Add(*It);
+		FSeikanScoreTarget& Target = Targets.AddDefaulted_GetRef();
+		Target.Actor = *It;
+		LiveIds.Add(It->GetUniqueID());
 	}
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
 		AActor* Actor = *It;
-		if (Actor->ActorHasTag(SeikanScoreTags::NearMissTarget))
+		// A tagged planet is on the list already, and is measured from its own radius.
+		if (Actor->ActorHasTag(SeikanScoreTags::NearMissTarget) && !Actor->IsA<APlanetActor>())
 		{
-			TargetActors.AddUnique(Actor);
+			FSeikanScoreTarget& Target = Targets.AddDefaulted_GetRef();
+			Target.Actor = Actor;
+			Target.Primitive = FindLargestPrimitive(*Actor);
+			LiveIds.Add(Actor->GetUniqueID());
 		}
 	}
+
+	// A body that left the list never reaches the rules' rearm check again, so its latch would stay until a reset.
+	// Only those go: a live body keeps its state, latched or free to score.
+	State.LatchedBodyIds = State.LatchedBodyIds.Intersect(LiveIds);
 }
 
 void USeikanScoreComponent::BuildBodies(TArray<FScoreBody>& OutBodies) const
 {
-	for (const TWeakObjectPtr<AActor>& WeakActor : TargetActors)
+	for (const FSeikanScoreTarget& Target : Targets)
 	{
-		const AActor* Actor = WeakActor.Get();
+		const AActor* Actor = Target.Actor.Get();
 		if (!Actor)
 		{
 			continue;
@@ -422,25 +451,18 @@ void USeikanScoreComponent::BuildBodies(TArray<FScoreBody>& OutBodies) const
 			continue;
 		}
 
-		// A tagged body is measured from its largest primitive's bounds, colliding or not.
-		const UPrimitiveComponent* Largest = nullptr;
-		float LargestRadius = -1.f;
-		TInlineComponentArray<UPrimitiveComponent*> Primitives;
-		Actor->GetComponents(Primitives);
-		for (const UPrimitiveComponent* Primitive : Primitives)
+		// The primitive the last scan chose; only if it has gone since is the actor searched again.
+		const UPrimitiveComponent* Primitive = Target.Primitive.Get();
+		if (!Primitive)
 		{
-			if (Primitive->Bounds.SphereRadius > LargestRadius)
-			{
-				LargestRadius = Primitive->Bounds.SphereRadius;
-				Largest = Primitive;
-			}
+			Primitive = FindLargestPrimitive(*Actor);
 		}
-		if (!Largest)
+		if (!Primitive)
 		{
 			continue;
 		}
-		Body.PositionM = Largest->Bounds.Origin / 100.0;
-		Body.RadiusM = Largest->Bounds.SphereRadius / 100.f;
+		Body.PositionM = Primitive->Bounds.Origin / 100.0;
+		Body.RadiusM = Primitive->Bounds.SphereRadius / 100.f;
 		OutBodies.Add(Body);
 	}
 }

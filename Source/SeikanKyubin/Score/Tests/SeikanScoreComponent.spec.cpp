@@ -958,6 +958,130 @@ void FSeikanScoreComponentSpec::Define()
 				TestEqual(TEXT("the near miss's base"), Listener->EventBases[0], 200.f, 1e-3f);
 			}
 		});
+
+		It("forgets the latch of a tagged target that is destroyed or untagged", [this]()
+		{
+			USeikanScoreComponent* Component = Score();
+			USeikanScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+			{
+				return;
+			}
+
+			float BoundsRadiusCm = 0.f;
+			AActor* Destroyed = SeikanScoreTest::SpawnTaggedSphere(World, FVector::ZeroVector, FVector(0.0, 400.0, 0.0), BoundsRadiusCm);
+			AActor* Untagged = SeikanScoreTest::SpawnTaggedSphere(World, FVector::ZeroVector, FVector(0.0, -400.0, 0.0), BoundsRadiusCm);
+			if (!TestNotNull(TEXT("target to destroy"), Destroyed) || !TestNotNull(TEXT("target to untag"), Untagged))
+			{
+				return;
+			}
+			const int32 DestroyedId = Destroyed->GetUniqueID();
+			const int32 UntaggedId = Untagged->GetUniqueID();
+
+			// One pass between the two, then both leave the list before a later step could free their latches.
+			Step(Sample(FVector(-1000.0, 0.0, 0.0), 40.f), 1.f / 60.f);
+			Step(Sample(FVector(1000.0, 0.0, 0.0), 40.f), 0.5f);
+			TestEqual(TEXT("the pass scores both"), Listener->CountEvents(ESeikanScoreEventKind::NearMiss), 2);
+			TestTrue(TEXT("the pass latches one"), Component->GetLatchedBodyIdsForTest().Contains(DestroyedId));
+			TestTrue(TEXT("the pass latches the other"), Component->GetLatchedBodyIdsForTest().Contains(UntaggedId));
+
+			// The spec's bare world has no world context, which DestroyActor warns about.
+			AddExpectedMessage(TEXT("World has no context"), ELogVerbosity::Warning,
+				EAutomationExpectedMessageFlags::Contains, 1);
+			Destroyed->Destroy();
+			Untagged->Tags.Remove(SeikanScoreTags::NearMissTarget);
+			Step(Sample(FVector(1000.0, 0.0, 0.0)), 1.f);
+			TestFalse(TEXT("a destroyed target's latch goes at the next scan"),
+				Component->GetLatchedBodyIdsForTest().Contains(DestroyedId));
+			TestFalse(TEXT("an untagged target's latch goes at the next scan"),
+				Component->GetLatchedBodyIdsForTest().Contains(UntaggedId));
+		});
+
+		It("neither latches a live body nor frees a latched one at a scan", [this]()
+		{
+			USeikanScoreComponent* Component = Score();
+			USeikanScoreTestListener* Listener = Listen(Component);
+			APlanetActor* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(0.0, 700.0, 0.0), 400.f);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
+				|| !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+
+			// The planet is 7 m off the path: 7.2 m clear at x = -10 m, 3.6 m at x = -5 m, 2 m at x = 0.
+			Step(Sample(FVector(-2000.0, 0.0, 0.0), 40.f), 1.f / 60.f);
+			Step(Sample(FVector(-1000.0, 0.0, 0.0), 40.f), 0.25f);
+
+			// This step's scan lands with the ship inside the 4.5 m rearm distance, approaching but not yet in the band.
+			Step(Sample(FVector(-500.0, 0.0, 0.0), 40.f), 0.76f);
+			TestFalse(TEXT("the scan does not latch a body it was given no reason to"),
+				Component->GetLatchedBodyIdsForTest().Contains(Planet->GetUniqueID()));
+
+			Step(Sample(FVector(500.0, 0.0, 0.0), 40.f), 0.25f);
+			TestEqual(TEXT("so the pass that follows still scores"), Listener->CountEvents(ESeikanScoreEventKind::NearMiss), 1);
+
+			// A scan with the ship still in the band keeps that latch, so the same pass cannot score twice.
+			Step(Sample(FVector(-500.0, 0.0, 0.0), 40.f), 1.f);
+			TestEqual(TEXT("and a scan during the pass does not score it again"),
+				Listener->CountEvents(ESeikanScoreEventKind::NearMiss), 1);
+		});
+
+		It("measures a tagged body from the primitive its last scan chose", [this]()
+		{
+			USeikanScoreComponent* Component = Score();
+			USeikanScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+			{
+				return;
+			}
+
+			float BoundsRadiusCm = 0.f;
+			AActor* Tagged = SeikanScoreTest::SpawnTaggedSphere(World, FVector::ZeroVector, FVector(0.0, 400.0, 0.0), BoundsRadiusCm);
+			if (!TestNotNull(TEXT("tagged sphere actor"), Tagged))
+			{
+				return;
+			}
+			Step(Sample(FVector(-1000.0, 0.0, 0.0), 40.f), 1.f / 60.f);
+
+			// A larger primitive far off the path, added after the scan: the pass is still measured from the old one.
+			UStaticMeshComponent* Larger = SeikanScoreTest::AddTaggedSphereMesh(Tagged, FVector(0.0, 10000.0, 0.0), 3.f);
+			if (!TestNotNull(TEXT("larger primitive"), Larger))
+			{
+				return;
+			}
+			Step(Sample(FVector(1000.0, 0.0, 0.0), 40.f), 0.5f);
+			TestEqual(TEXT("between scans the chosen primitive stays"), Listener->CountEvents(ESeikanScoreEventKind::NearMiss), 1);
+			TestTrue(TEXT("the pass latched it"), Component->GetLatchedBodyIdsForTest().Contains(Tagged->GetUniqueID()));
+
+			// The next scan chooses the larger one, 100 m away. Back abreast of the small one, 2.5 m clear, only that
+			// choice frees the latch.
+			Step(Sample(FVector::ZeroVector, 40.f), 0.5f);
+			TestFalse(TEXT("the next scan chooses the largest"), Component->GetLatchedBodyIdsForTest().Contains(Tagged->GetUniqueID()));
+		});
+
+		It("falls back to the largest primitive left when the chosen one is destroyed", [this]()
+		{
+			USeikanScoreComponent* Component = Score();
+			USeikanScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+			{
+				return;
+			}
+
+			// The scan chooses the large sphere 100 m away; destroying it leaves only the one 4 m off the path.
+			float BoundsRadiusCm = 0.f;
+			AActor* Tagged = SeikanScoreTest::SpawnTaggedSphere(World, FVector::ZeroVector, FVector(0.0, 400.0, 0.0), BoundsRadiusCm);
+			UStaticMeshComponent* Larger = SeikanScoreTest::AddTaggedSphereMesh(Tagged, FVector(0.0, 10000.0, 0.0), 3.f);
+			if (!TestNotNull(TEXT("tagged sphere actor"), Tagged) || !TestNotNull(TEXT("larger primitive"), Larger))
+			{
+				return;
+			}
+			Step(Sample(FVector(-1000.0, 0.0, 0.0), 40.f), 1.f / 60.f);
+			Larger->DestroyComponent();
+
+			Step(Sample(FVector(1000.0, 0.0, 0.0), 40.f), 0.5f);
+			TestEqual(TEXT("the pass is measured from what is left"), Listener->CountEvents(ESeikanScoreEventKind::NearMiss), 1);
+		});
 	});
 }
 

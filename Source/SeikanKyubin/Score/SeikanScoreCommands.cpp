@@ -172,7 +172,8 @@ namespace
 			return;
 		}
 		// The new ship has no reset key, and the HUD's reset path needs a way to be reached: ResetTo the current pose
-		// clears the score through OnReset and keeps the ship where it is.
+		// clears the score through OnReset and keeps the ship where it is, but stopped: it also zeroes the velocity,
+		// ends a drift and clears the throttle and the afterburner.
 		Ship->ResetTo(Ship->GetActorTransform());
 		Out.Logf(TEXT("seikan.ScoreReset: %s"), *Ship->GetName());
 	}
@@ -190,8 +191,8 @@ namespace
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice ScoreResetConsoleCommand(
 		TEXT("seikan.ScoreReset"),
-		TEXT("seikan.ScoreReset: resets the first Seikan ship's score through its own ResetTo, which also clears the ")
-		TEXT("score and combo."),
+		TEXT("seikan.ScoreReset: resets the first Seikan ship through its own ResetTo, which clears the score and combo ")
+		TEXT("and also stops the ship where it is."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&ScoreResetCommand));
 }
 
