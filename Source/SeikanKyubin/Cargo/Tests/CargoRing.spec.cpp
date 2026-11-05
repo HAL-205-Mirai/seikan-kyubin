@@ -48,10 +48,10 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 	ASeikanShipPawn* Ship = nullptr;
 	static constexpr float ShipYawDeg = 45.f;
 
-	ACargoRing* SetRingLags(const float FlightDirectionLagS, const float PitchLagS, const float RollLagS)
+	ACargoRing* SetRingLags(const float PositionLagS, const float PitchLagS, const float RollLagS)
 	{
 		ACargoRing* Ring = Ship->GetCargoRing();
-		Ring->FlightDirectionLagS = FlightDirectionLagS;
+		Ring->PositionLagS = PositionLagS;
 		Ring->PitchLagS = PitchLagS;
 		Ring->RollLagS = RollLagS;
 		return Ring;
@@ -61,6 +61,45 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 	FRotator GetRingTilt(const ACargoRing* Ring) const
 	{
 		return (Ship->GetActorQuat().Inverse() * Ring->GetActorQuat()).Rotator();
+	}
+
+	FVector GetPointLocation() const
+	{
+		return Ship->GetAttachPoint(ESeikanAttachPoint::CargoRing)->GetComponentLocation();
+	}
+
+	double GetRingDistanceFromPoint(const ACargoRing* Ring) const
+	{
+		return FVector::Dist(Ring->GetActorLocation(), GetPointLocation());
+	}
+
+	/**
+	 * Flies the ship at Velocity for Frames frames of 1/60 s, stepping the ring after each; 0 frames only steps the ring
+	 * once with no time. The test world never steps physics, so the ship moves by hand at the velocity its body reports.
+	 * Returns the ring's farthest distance from its point.
+	 */
+	double FlyShip(ACargoRing* Ring, const FVector& Velocity, const int32 Frames)
+	{
+		// The bare ship's body has no mesh and so no physics body to hold a velocity; the engine's cube gives it one.
+		if (!Ship->GetBody()->HasValidPhysicsState())
+		{
+			Ship->GetBody()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		}
+		Ship->GetBody()->SetPhysicsLinearVelocity(Velocity);
+		TestTrue(FString::Printf(TEXT("ship velocity %s"), *Ship->GetVelocity().ToString()), Ship->GetVelocity().Equals(Velocity));
+		if (Frames == 0)
+		{
+			Ring->StepRing(0.f);
+			return GetRingDistanceFromPoint(Ring);
+		}
+		double Farthest = 0.0;
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			Ship->AddActorWorldOffset(Velocity / 60.0);
+			Ring->StepRing(1.f / 60.f);
+			Farthest = FMath::Max(Farthest, GetRingDistanceFromPoint(Ring));
+		}
+		return Farthest;
 	}
 
 END_DEFINE_SPEC(FCargoRingSpec)
@@ -323,6 +362,7 @@ void FCargoRingSpec::Define()
 				Ring->StepRing(0.1f);
 				const USceneComponent* Point = Ship->GetAttachPoint(ESeikanAttachPoint::CargoRing);
 				TestTrue(TEXT("world rotation matches the point"), Ring->GetActorQuat().Equals(Point->GetComponentQuat(), 1.e-4f));
+				TestTrue(TEXT("on the point"), GetRingDistanceFromPoint(Ring) < 0.01);
 			});
 
 			It("starts aligned instead of swinging in", [this, Tilt]()
@@ -332,6 +372,7 @@ void FCargoRingSpec::Define()
 				Ring->StepRing(0.1f);
 				TestAngle(TEXT("pitch"), GetRingTilt(Ring).Pitch, Tilt.Pitch);
 				TestAngle(TEXT("roll"), GetRingTilt(Ring).Roll, Tilt.Roll);
+				TestTrue(TEXT("on the point"), GetRingDistanceFromPoint(Ring) < 0.01);
 			});
 
 			It("lags the roll alone", [this, Tilt, OneOverE]()
@@ -354,15 +395,85 @@ void FCargoRingSpec::Define()
 				TestAngle(TEXT("roll"), GetRingTilt(Ring).Roll, Tilt.Roll);
 			});
 
-			It("lags the flight direction and stays on the attach point", [this, OneOverE]()
+			It("stays on the point at a steady velocity", [this]()
 			{
-				ACargoRing* Ring = SetRingLags(1.f, 0.f, 0.f);
-				Ring->StepRing(0.f);
-				Ship->SetActorRotation(FRotator(0.0, ShipYawDeg + 90.0, 0.0));
-				Ring->StepRing(1.f);
-				TestAngle(TEXT("yaw"), Ring->GetActorRotation().Yaw, ShipYawDeg + 90.f * (1.f - OneOverE));
-				const USceneComponent* Point = Ship->GetAttachPoint(ESeikanAttachPoint::CargoRing);
-				TestTrue(TEXT("location stays on the point"), Ring->GetActorLocation().Equals(Point->GetComponentLocation(), 0.01));
+				const FVector Velocity(1000.0, 500.0, 0.0);
+				ACargoRing* Ring = SetRingLags(0.5f, 0.f, 0.f);
+				FlyShip(Ring, Velocity, 0);
+				const double Farthest = FlyShip(Ring, Velocity, 120);
+				TestTrue(FString::Printf(TEXT("farthest from the point: %.3f cm"), Farthest), Farthest < 0.1);
+			});
+
+			It("falls behind at the start of a flight, outruns the ship to catch up and rides on the centre", [this]()
+			{
+				const FVector Velocity(1000.0, 0.0, 0.0);
+				ACargoRing* Ring = SetRingLags(0.5f, 0.f, 0.f);
+				FlyShip(Ring, FVector::ZeroVector, 0);
+				FlyShip(Ring, Velocity, 1);
+				const FVector Behind = Ring->GetActorLocation() - GetPointLocation();
+				TestTrue(FString::Printf(TEXT("behind after one frame: %s"), *Behind.ToString()), Behind.X < -1.0);
+				double FastestCmS = 0.0;
+				for (int32 Frame = 0; Frame < 300; ++Frame)
+				{
+					const FVector Before = Ring->GetActorLocation();
+					FlyShip(Ring, Velocity, 1);
+					FastestCmS = FMath::Max(FastestCmS, FVector::Dist(Before, Ring->GetActorLocation()) * 60.0);
+				}
+				TestTrue(FString::Printf(TEXT("fastest %.1f cm/s outruns the ship"), FastestCmS), FastestCmS > Velocity.Size() + 1.0);
+				TestTrue(FString::Printf(TEXT("settled: %.3f cm"), GetRingDistanceFromPoint(Ring)), GetRingDistanceFromPoint(Ring) < 1.0);
+			});
+
+			It("flies straight at the ship's centre, not along its path", [this]()
+			{
+				ACargoRing* Ring = SetRingLags(0.5f, 0.f, 0.f);
+				FlyShip(Ring, FVector::ZeroVector, 0);
+				FlyShip(Ring, FVector(1000.0, 0.0, 0.0), 10);
+				// Recorded before the move: the attached ring rides along until its step puts it back where it lags.
+				const FVector Before = Ring->GetActorLocation();
+				Ship->AddActorWorldOffset(FVector(0.0, 50.0, 0.0));
+				const FVector ToCentre = (GetPointLocation() - Before).GetSafeNormal();
+				Ring->StepRing(1.f / 60.f);
+				const FVector Moved = (Ring->GetActorLocation() - Before).GetSafeNormal();
+				TestTrue(FString::Printf(TEXT("moved %s towards %s"), *Moved.ToString(), *ToCentre.ToString()), Moved.Equals(ToCentre, 1.e-3));
+			});
+
+			It("never passes the centre when the ship stops", [this]()
+			{
+				const FVector Velocity(1000.0, 0.0, 0.0);
+				ACargoRing* Ring = SetRingLags(0.5f, 0.f, 0.f);
+				FlyShip(Ring, Velocity, 0);
+				for (int32 Frame = 0; Frame < 60; ++Frame)
+				{
+					FlyShip(Ring, FVector::ZeroVector, 1);
+					const double AheadCm = (Ring->GetActorLocation() - GetPointLocation()).X;
+					if (!TestTrue(FString::Printf(TEXT("frame %d ahead by %.3f cm"), Frame, AheadCm), AheadCm <= 0.01))
+					{
+						return;
+					}
+				}
+			});
+
+			It("falls at most MaxPositionLagCm behind and still catches up", [this]()
+			{
+				const FVector Velocity(1.e5, 0.0, 0.0);
+				ACargoRing* Ring = SetRingLags(0.5f, 0.f, 0.f);
+				FlyShip(Ring, FVector::ZeroVector, 0);
+				const double Farthest = FlyShip(Ring, Velocity, 30);
+				TestTrue(FString::Printf(TEXT("farthest: %.2f cm"), Farthest), Farthest <= Ring->MaxPositionLagCm + 0.01);
+				FlyShip(Ring, Velocity, 300);
+				TestTrue(FString::Printf(TEXT("caught up: %.3f cm"), GetRingDistanceFromPoint(Ring)), GetRingDistanceFromPoint(Ring) < 1.0);
+			});
+
+			It("comes back from MaxPositionLagCm after a teleport", [this]()
+			{
+				ACargoRing* Ring = SetRingLags(0.5f, 0.f, 0.f);
+				FlyShip(Ring, FVector::ZeroVector, 0);
+				Ship->AddActorWorldOffset(FVector(100000.0, 0.0, 0.0));
+				Ring->StepRing(1.f / 60.f);
+				TestTrue(FString::Printf(TEXT("at the limit: %.2f cm"), GetRingDistanceFromPoint(Ring)),
+					FMath::IsNearlyEqual(GetRingDistanceFromPoint(Ring), double(Ring->MaxPositionLagCm), 0.01));
+				FlyShip(Ring, FVector::ZeroVector, 300);
+				TestTrue(FString::Printf(TEXT("back: %.3f cm"), GetRingDistanceFromPoint(Ring)), GetRingDistanceFromPoint(Ring) < 1.0);
 			});
 		});
 

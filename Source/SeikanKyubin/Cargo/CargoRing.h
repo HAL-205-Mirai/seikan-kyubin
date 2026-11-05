@@ -67,14 +67,17 @@ public:
 	float CargoScale = 1.f;
 
 	/**
-	 * Seconds the ring's turn takes to follow the ship's flight direction (a time constant: 63% of the way after one);
-	 * 0 follows at once. Only the turn lags: the ring stays on its attach point. It shows on a climb, a dive or a body
-	 * roll; a yaw lag only turns the round ring about its own axis.
+	 * How slowly the ring's centre chases its attach point, straight at it: it flies at the ship's speed lagged by this
+	 * time, plus the gap over this time. A start of flight leaves it behind until it catches up; 0 follows at once.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "s"))
-	float FlightDirectionLagS = 0.f;
+	float PositionLagS = 0.f;
 
-	/** Seconds the ring takes to follow the ship visual's extra pitch; 0 follows at once. */
+	/** The farthest the centre falls behind: there it is dragged along, and it still chases on to the point. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "cm"))
+	float MaxPositionLagCm = 200.f;
+
+	/** Seconds the ring takes to follow the ship visual's extra pitch (a time constant); 0 follows at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "s"))
 	float PitchLagS = 0.15f;
 
@@ -125,6 +128,8 @@ private:
 	void DropDestroyedCargo();
 	void ApplyCargoScaleIfChanged();
 	void FollowAttachParentWithLag(float DeltaSeconds);
+	/** One step of the ring's centre flying from From straight at Target, never past it; updates LaggedSpeed. */
+	FVector PursueTarget(const FVector& From, const FVector& Target, float ShipSpeed, float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Cargo|Ring")
 	TObjectPtr<USceneComponent> Root;
@@ -140,7 +145,8 @@ private:
 	float AppliedCargoScale = 1.f;
 
 	/** Unset until the first step on a parent, so the ring starts aligned instead of swinging in. */
-	TOptional<FQuat> LaggedFlightDirection;
+	TOptional<FVector> LaggedLocation;
+	float LaggedSpeed = 0.f;
 	float LaggedPitchDeg = 0.f;
 	float LaggedRollDeg = 0.f;
 };
