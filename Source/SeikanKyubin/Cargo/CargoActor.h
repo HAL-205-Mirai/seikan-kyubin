@@ -192,6 +192,8 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Cargo")
 	TObjectPtr<UStaticMeshComponent> Mesh;
 
+	// TODO: Temporary approach. Each shell is its own translucent draw call, so around 1000 cargo the draw calls may
+	// cost frame time. Consider one ISM on ACargoField instead; additive needs no sorting, so one draw covers every glow.
 	/** On the root, not on Mesh, so the halo stays still while the mesh tumbles. */
 	UPROPERTY(VisibleAnywhere, Category = "Cargo")
 	TObjectPtr<UStaticMeshComponent> GlowShell;
