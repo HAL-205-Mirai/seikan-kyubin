@@ -117,6 +117,28 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(TEXT("bChaseCamera"), Numbers->Control.bChaseCamera);
 		TestEqual(TEXT("ArmLength"), Numbers->Control.ArmLength, 14.f, 1e-4f);
 		TestEqual(TEXT("CameraHeight"), Numbers->Control.CameraHeight, 2.5f, 1e-4f);
+		// The prototype's shake (game.ts camera.shakeAmplitude, burnShakeAmplitude).
+		TestEqual(TEXT("CameraShakeAmplitude"), Numbers->Control.CameraShakeAmplitude, 0.03f, 1e-5f);
+		TestEqual(TEXT("CameraBurnShakeAmplitude"), Numbers->Control.CameraBurnShakeAmplitude, 0.05f, 1e-5f);
+
+		// The prototype's speed effects (game.ts trail, speedDust; speedDust.ts caps the flow at driftBoostSpeed x 1.5).
+		TestEqual(TEXT("TrailMinSpeedMs"), Numbers->TrailMinSpeedMs, 40.f, 1e-4f);
+		TestEqual(TEXT("TrailLifetimeS"), Numbers->TrailLifetimeS, 0.8f, 1e-5f);
+		TestEqual(TEXT("TrailMaxLengthM"), Numbers->TrailMaxLengthM, 20.f, 1e-4f);
+		TestEqual(TEXT("TrailJumpResetM"), Numbers->TrailJumpResetM, 40.f, 1e-4f);
+		TestEqual(TEXT("TrailStartWidthM"), Numbers->TrailStartWidthM, 0.06f, 1e-5f);
+		TestEqual(TEXT("TrailEndWidthM"), Numbers->TrailEndWidthM, 0.45f, 1e-5f);
+		TestEqual(TEXT("TrailAlpha"), Numbers->TrailAlpha, 0.35f, 1e-5f);
+		TestEqual(TEXT("DustMinSpeedMs"), Numbers->DustMinSpeedMs, 60.f, 1e-4f);
+		TestEqual(TEXT("DustMaxFlowMs"), Numbers->DustMaxFlowMs, 180.f, 1e-4f);
+		TestEqual(TEXT("DustFollowRate"), Numbers->DustFollowRate, 6.f, 1e-4f);
+		TestEqual(TEXT("DustMaxPerSecond"), Numbers->DustMaxPerSecond, 4000.f, 1e-3f);
+		TestEqual(TEXT("DustLifetimeS"), Numbers->DustLifetimeS, 0.6f, 1e-5f);
+		TestEqual(TEXT("DustNearM"), Numbers->DustNearM, 4.f, 1e-4f);
+		TestEqual(TEXT("DustFarM"), Numbers->DustFarM, 55.f, 1e-4f);
+		TestEqual(TEXT("DustStreakS"), Numbers->DustStreakS, 0.045f, 1e-5f);
+		TestEqual(TEXT("DustLineWidthM"), Numbers->DustLineWidthM, 0.05f, 1e-5f);
+		TestEqual(TEXT("DustAlpha"), Numbers->DustAlpha, 0.5f, 1e-5f);
 
 		// The drift's prototype numbers: game.ts ship.driftMinSpeed 8, driftMaxSpeed 40, driftBoostAccel 180 and
 		// driftBoostSpeed 120 — decision 2 of #3, design 15.1 item 2 (the game ship keeps the prototype's drift
@@ -159,6 +181,8 @@ void FSeikanShipTuningSpec::Define()
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, ArmLength),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraHeight),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, bChaseCamera),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraShakeAmplitude),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraBurnShakeAmplitude),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSpeed),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMaxSpeed),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostAccel),

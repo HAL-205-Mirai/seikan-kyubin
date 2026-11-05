@@ -8,8 +8,9 @@ class FProperty;
 
 /**
  * The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the
- * size of the visible model and of the collision sphere. The values live in the constructor in SeikanShipTuning.cpp,
- * one line per value in the form seikan.Tune prints; tune them in PIE and paste the printed line back.
+ * size of the visible model and of the collision sphere, plus the speed effects' numbers (Trail* and Dust*). The
+ * values live in the constructor in SeikanShipTuning.cpp, one line per value in the form seikan.Tune prints; tune
+ * them in PIE and paste the printed line back.
  */
 UCLASS()
 class SEIKANKYUBIN_API USeikanShipTuning : public UFlightControlTuning
@@ -34,6 +35,74 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
 	float CollisionRadiusM;
+
+	/** Wing tip trails: below this ship speed the tips lay no new trail, m/s; within 0.05 m/s under it counts as at it (a drift sits a hair under its cap). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float TrailMinSpeedMs;
+
+	/** Wing tip trails: how long a trail point lives at most, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0.01"))
+	float TrailLifetimeS;
+
+	/** Wing tip trails: how long a trail gets, m. A point's life is shortened so the trail stops about here at speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0.01"))
+	float TrailMaxLengthM;
+
+	/** Wing tip trails: a tip moving further than this in one step (a reset, a warp) drops the trail, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float TrailJumpResetM;
+
+	/** Wing tip trails: the width where a trail leaves the tip, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float TrailStartWidthM;
+
+	/** Wing tip trails: the width at a trail's far end, m; the ribbon's real width, which M_ShipTrail narrows toward the tip. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0.01"))
+	float TrailEndWidthM;
+
+	/** Wing tip trails: the opacity where a trail leaves the tip, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0", ClampMax = "1"))
+	float TrailAlpha;
+
+	/** Speed lines: below this camera speed there are none, m/s; they are all lit at the afterburner's top speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float DustMinSpeedMs;
+
+	/** Speed lines: the fastest flow a line is drawn from, m/s; it caps a line's length and nothing else — the lines stay put in the world, so the camera passes them at its own speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float DustMaxFlowMs;
+
+	/** Speed lines: how fast their strength follows the camera's speed, 1/s (0 = at once). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float DustFollowRate;
+
+	/** Speed lines: new lines a second at full strength. About a third of the box they start in is in view. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float DustMaxPerSecond;
+
+	/** Speed lines: how long a line lives, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0.01"))
+	float DustLifetimeS;
+
+	/** Speed lines: where the box they start in begins ahead of the camera, m; M_SpeedDust fades them from here x 2.5 down to here. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0.01"))
+	float DustNearM;
+
+	/** Speed lines: where that box ends, m; its width and height are the view's at 60 percent of here (a box as wide as the view out here would put most lines outside it where they show). M_SpeedDust fades them from here x 0.55 out to here. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0.01"))
+	float DustFarM;
+
+	/** Speed lines: a line's length as the seconds of flow it covers, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float DustStreakS;
+
+	/** Speed lines: a line's width, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float DustLineWidthM;
+
+	/** Speed lines: the opacity of the brightest line, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0", ClampMax = "1"))
+	float DustAlpha;
 };
 
 /** The numbers in the form seikan.Tune prints them: a constructor line to paste into SeikanShipTuning.cpp. */

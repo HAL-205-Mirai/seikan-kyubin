@@ -87,13 +87,14 @@ README's "Gameplay hooks" section has the details.
 ## Tuning the ship
 
 The ship's numbers live in C++, in `USeikanShipTuning`'s constructor in `SeikanShipTuning.cpp`: the flight values
-under `Control.*` (speed, view, model tilt, drift, camera) and the ship's size (`ModelRadiusM`, `ModelYawDeg`,
-`CollisionRadiusM`). Each is one line in the form `seikan.Tune` prints. A ship flies its own `ShipTuning` default
-subobject; an empty `Tuning` means the ship's own `ShipTuning`, and to fly other numbers point `Tuning` at an asset
-(a teammate's override). A plain `UFlightControlTuning` asset has no size values, so the size falls back to the
-`USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size. An override authors its own
-`Body.GroundClearance`: set it to the collision radius the ship actually flies (for a plain asset, the class-default
-1 m). Only the ship's built-in tuning derives GroundClearance from its `CollisionRadiusM`.
+under `Control.*` (speed, view, model tilt, drift, camera), the ship's size (`ModelRadiusM`, `ModelYawDeg`,
+`CollisionRadiusM`) and the speed effects' values (`Trail*` for the wing tip trails, `Dust*` for the speed lines;
+[Speed effects](#speed-effects) below). Each is one line in the form `seikan.Tune` prints. A ship flies its own
+`ShipTuning` default subobject; an empty `Tuning` means the ship's own `ShipTuning`, and to fly other numbers point
+`Tuning` at an asset (a teammate's override). A plain `UFlightControlTuning` asset has no size values, so the size
+falls back to the `USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size. An override
+authors its own `Body.GroundClearance`: set it to the collision radius the ship actually flies (for a plain asset, the
+class-default 1 m). Only the ship's built-in tuning derives GroundClearance from its `CollisionRadiusM`.
 
 The drift's numbers are the prototype's (decision 2 of #3): `DriftMinSpeed` 8, `DriftMaxSpeed` 40, `DriftBoostAccel`
 180 and `DriftBoostSpeed` 120. With the ship's 60 m/s top speed the plugin's ×2 defaults would be wrong: the drift
@@ -314,7 +315,10 @@ Ship->ClearFOVOverride(SeikanShipReasons::Aim);        // back to the flight's o
   silent.
 
 Camera shake needs no ship hook: call `ClientStartCameraShake` on the player controller. The player camera manager
-adds it on top of the flight's spring-arm view.
+adds that one-off shake on top of the view. The chase camera also shakes continuously, from
+`Control.CameraShakeAmplitude` (0.03 m here) and `Control.CameraBurnShakeAmplitude` (0.05 m): a slow shake that
+grows with the speed's share of the afterburner's top speed, and a fast one that grows from `TopSpeed` to that top
+speed. `ClientStartCameraShake` still works on top of it.
 
 ```cpp
 // ShakeClass is your TSubclassOf<UCameraShakeBase>.
@@ -325,6 +329,51 @@ if (APlayerController* PC = Cast<APlayerController>(Ship->GetController()))
 ```
 
 The plugin README's "Camera" section has more.
+
+## Speed effects
+
+`USeikanSpeedFxComponent` (the ship's `SpeedFx`) flies two effects: a white ribbon on each wing tip and the lines
+that stream past the camera. `FSeikanSpeedFx` (`SeikanSpeedFx.h`) holds the rules and `USeikanShipTuning` the
+numbers; the component measures the ship and the camera each frame and hands the result to Niagara. Only a locally
+controlled ship shows them: on any other ship the trails lay no new points and the lines' strength fades out. It
+builds its Niagara components at `BeginPlay` — the ribbons on `WingTipLeft`/`WingTipRight`, the lines on the ship's
+camera — so `BP_SeikanShip` needs no resave.
+
+**Wing tip trails.** The ribbons lay 60 points a second while the ship's speed is at `TrailMinSpeedMs` (40 m/s) or
+more — within 0.05 m/s under it counts as at it, where a drift's speed sits. A point lives at most `TrailLifetimeS`
+(0.8 s), shortened so the ribbon is about `TrailMaxLengthM` (20 m) long at speed. A ribbon leaves its tip at
+`TrailStartWidthM` (0.06 m), reaches `TrailEndWidthM` (0.45 m) at its far end, and fades from `TrailAlpha` (0.35) to
+nothing along its life. The ribbon's age fade reads the share of the current speed, so after a speed change its fade
+is off for up to a point's life (0.8 s). A tip that jumps more than `TrailJumpResetM` (40 m) in one step — a reset, a
+warp — drops both ribbons instead of stretching them across the jump. At the default numbers the drift's speed cap is
+the trail threshold itself, so the trails keep running through a drift.
+
+**Speed lines.** Thin blue-white lines that stream past the camera. Their strength is the camera speed's share of the
+way from `DustMinSpeedMs` (60 m/s) to the afterburner's top speed, eased at `DustFollowRate` (6 /s): they spawn at
+that share of `DustMaxPerSecond` (4000 /s) and live `DustLifetimeS` (0.6 s). The flow is the camera's own motion,
+capped at `DustMaxFlowMs` (180 m/s) to set a line's direction and length; the lines stay in the world where they were
+born, so the camera passes them at its own speed. A line lies along the flow, is as long as the flow covers in
+`DustStreakS` (0.045 s), is `DustLineWidthM` (0.05 m) wide and shows at `DustAlpha` (0.5) opacity. A line keeps the
+length it was born with, so one out during a speed change keeps its old length until its life ends (under 0.6 s).
+They start in a box from `DustNearM` (4 m) to `DustFarM` (55 m) ahead of the camera, as wide and high as the view at
+60 percent of `DustFarM`. Because the flow is the camera's, the lines lie sideways in a drift. Their strength comes
+from the camera's motion alone, with no afterburner or drift flag: straight cruise sits at the default 60 m/s
+threshold, the afterburner or a drift's release normally carries the camera above it, and any camera motion past it
+shows the lines too. A camera that moves more than `TrailJumpResetM` in one step lights no line in a burst either —
+the same rule that drops the ribbons — and a camera that stops leaves the last lines lying their old way while they
+fade.
+
+The tuning values above are `USeikanShipTuning` properties, one each, so they tune in PIE by name, e.g.
+`seikan.Tune DustMinSpeedMs 55` or `seikan.Tune TrailMinSpeedMs 35`; paste the printed line back into
+`SeikanShipTuning.cpp` (see above). The assets are in `Content/FX/Speed/`: `NS_ShipTrail` and `NS_SpeedDust` use
+stock Niagara modules only, and `M_ShipTrail` and `M_SpeedDust` hold the fades. The start box is placed by
+`NS_SpeedDust`'s `ShapeLocation`: its `Offset Mode`, its local offset space (bound to `User.BoxCenter`) and its
+rotation following the camera are load-bearing, so leave its module settings alone — resetting them silently
+misplaces every line, and the recipe rebuilds them. A new Niagara user parameter an asset
+uses needs its name in `SeikanSpeedFxParams` (`SeikanSpeedFxComponent.h`) and its name and type in the matching list
+of `SeikanKyubin.Ship.SpeedFxComponent`'s spec — `TrailParams` for `NS_ShipTrail`, `DustParams` for `NS_SpeedDust`,
+the shared parameters in both. The spec checks each system's listed names, and a name an asset lacks silently does
+nothing.
 
 ## Going back to the old ship
 

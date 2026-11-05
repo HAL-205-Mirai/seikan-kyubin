@@ -29,6 +29,7 @@
 #include "PBDRigidsSolver.h"
 #include "Score/SeikanScoreComponent.h"
 #include "Ship/SeikanShipLog.h"
+#include "Ship/SeikanSpeedFxComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/SolarSystemActor.h"
 #include "World/SolarSystemPreset.h"
@@ -231,6 +232,8 @@ ASeikanShipPawn::ASeikanShipPawn()
 	// The default thin, dim line is near invisible against space after exposure.
 	PickupSphere->ShapeColor = FColor::Cyan;
 	PickupSphere->SetLineThickness(5.f);
+
+	SpeedFx = CreateDefaultSubobject<USeikanSpeedFxComponent>(TEXT("SpeedFx"));
 
 	// One scene component per attach point, named after it, on its row's parent; GetAttachPoint finds it by that
 	// name. Construction places them.

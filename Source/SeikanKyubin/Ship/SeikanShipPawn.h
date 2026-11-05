@@ -22,6 +22,7 @@ class USeikanScoreComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
+class USeikanSpeedFxComponent;
 
 /**
  * The game's ship: the flight plugin's ship with the game's visible transport model and the attach points gameplay
@@ -47,6 +48,10 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USeikanShipTuning> ShipTuning;
+
+	/** The wing tip trails and the speed lines. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USeikanSpeedFxComponent> SpeedFx;
 
 	/**
 	 * The numbers this ship flies with: Tuning when it is a USeikanShipTuning (its own or an asset), else
