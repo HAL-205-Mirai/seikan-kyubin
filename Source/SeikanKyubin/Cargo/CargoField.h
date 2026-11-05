@@ -7,6 +7,7 @@
 
 class UCargoDefinition;
 class UInstancedStaticMeshComponent;
+class ULineBatchComponent;
 
 /**
  * Free cargo scattered in a shell around OrbitCentre. Each cargo floats on its own great circle through its start
@@ -62,9 +63,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0.01"))
 	float CargoScale = 1.f;
 
+	/** Cargo farther than this from the camera are not drawn, in the editor preview and in play; 0 draws them all. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm"))
+	float MaxDrawDistanceCm = 0.f;
+
 	/** Draws the start points in the editor; play never shows them. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Preview")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Debug")
 	bool bDrawPreview = true;
+
+	/** Draws the shell's inner and outer spheres in the editor. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Debug")
+	bool bDrawRange = true;
+
+	/** Draws each cargo's orbit in the editor. In play, seikan.CargoField.ShowOrbits 1 draws them instead. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Debug")
+	bool bDrawOrbits = false;
+
+	/** Rebuilds the preview and the lines, for a change the editor does not report, such as a planet moving. */
+	UFUNCTION(CallInEditor, Category = "Cargo|Field|Debug")
+	void RefreshPreview();
 
 	/** The orbits for this field's settings, each with its start point outside every obstacle grown by ClearanceCm. */
 	TArray<FCargoOrbit> GenerateOrbits(const TArray<FSphere>& Obstacles) const;
@@ -73,7 +90,15 @@ public:
 
 	UInstancedStaticMeshComponent* GetPreview() const { return Preview; }
 
+	ULineBatchComponent* GetEditorLines() const { return EditorLines; }
+
 	virtual void OnConstruction(const FTransform& Transform) override;
+
+	virtual void Tick(float DeltaSeconds) override;
+
+#if WITH_EDITOR
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+#endif
 
 protected:
 	virtual void BeginPlay() override;
@@ -82,11 +107,17 @@ private:
 	FVector GetCentre() const;
 	TArray<FSphere> GatherObstacles() const;
 	bool IsClear(const FVector& Point, const TArray<FSphere>& Obstacles) const;
-	void RefreshPreview();
+	void DrawPreviewCargo(const TArray<FCargoOrbit>& Orbits);
+	void DrawEditorLines(const TArray<FCargoOrbit>& Orbits);
+	void DrawLiveOrbits() const;
 
 	/** Editor only: the start points, drawn with the cargo's look. Kept out of the Details panel. */
 	UPROPERTY()
 	TObjectPtr<UInstancedStaticMeshComponent> Preview;
+
+	/** Editor only: the range spheres and the orbits. Kept out of the Details panel. */
+	UPROPERTY()
+	TObjectPtr<ULineBatchComponent> EditorLines;
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo|Field")
 	TArray<TObjectPtr<ACargoActor>> Cargo;

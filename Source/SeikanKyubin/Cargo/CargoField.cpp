@@ -2,8 +2,11 @@
 
 #include "Cargo/CargoDefinition.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/LineBatchComponent.h"
+#include "DrawDebugHelpers.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
+#include "HAL/IConsoleManager.h"
 #include "Math/RandomStream.h"
 #include "World/PlanetActor.h"
 
@@ -11,6 +14,15 @@ DEFINE_LOG_CATEGORY_STATIC(LogCargoField, Log, All);
 
 namespace CargoFieldPrivate
 {
+	TAutoConsoleVariable<int32> CVarShowOrbits(
+		TEXT("seikan.CargoField.ShowOrbits"), 0,
+		TEXT("1: draws the orbit of every floating cargo of every cargo field each frame."));
+
+	const FLinearColor RangeColour(0.2f, 0.8f, 1.f);
+	const FLinearColor OrbitColour(0.4f, 1.f, 0.4f);
+	constexpr int32 RangeSegments = 24;
+	constexpr int32 OrbitSides = 64;
+
 	FVector GetAnyPerpendicular(const FVector& Axis)
 	{
 		const FVector Helper = FMath::Abs(Axis.Z) < 0.99 ? FVector::UpVector : FVector::ForwardVector;
@@ -28,6 +40,7 @@ namespace CargoFieldPrivate
 
 ACargoField::ACargoField()
 {
+	PrimaryActorTick.bCanEverTick = true;
 	CargoClass = ACargoActor::StaticClass();
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 
@@ -38,6 +51,15 @@ ACargoField::ACargoField()
 	Preview->SetCanEverAffectNavigation(false);
 	Preview->SetHiddenInGame(true);
 	Preview->bIsEditorOnly = true;
+
+	EditorLines = CreateDefaultSubobject<ULineBatchComponent>(TEXT("EditorLines"));
+	EditorLines->SetupAttachment(GetRootComponent());
+	EditorLines->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	EditorLines->SetGenerateOverlapEvents(false);
+	EditorLines->SetCastShadow(false);
+	EditorLines->SetHiddenInGame(true);
+	EditorLines->PrimaryComponentTick.bCanEverTick = false;
+	EditorLines->bIsEditorOnly = true;
 }
 
 void ACargoField::OnConstruction(const FTransform& Transform)
@@ -57,18 +79,61 @@ void ACargoField::BeginPlay()
 	{
 		ACargoActor* NewCargo = GetWorld()->SpawnActor<ACargoActor>(CargoClass, FTransform(Orbit.GetPoint()), Params);
 		NewCargo->SetDefinition(Definition, CargoScale);
+		NewCargo->GetMesh()->SetCachedMaxDrawDistance(MaxDrawDistanceCm);
 		NewCargo->StartFloating(Orbit);
 		Cargo.Add(NewCargo);
 	}
 }
 
+void ACargoField::Tick(const float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (CargoFieldPrivate::CVarShowOrbits.GetValueOnGameThread() != 0)
+	{
+		DrawLiveOrbits();
+	}
+}
+
+#if WITH_EDITOR
+void ACargoField::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	// Clamped before Super, which reruns construction and so draws with the clamped values.
+	const FName Changed = PropertyChangedEvent.GetMemberPropertyName();
+	if (Changed == GET_MEMBER_NAME_CHECKED(ACargoField, MinRadiusCm))
+	{
+		MinRadiusCm = FMath::Min(MinRadiusCm, MaxRadiusCm);
+	}
+	else if (Changed == GET_MEMBER_NAME_CHECKED(ACargoField, MaxRadiusCm))
+	{
+		MaxRadiusCm = FMath::Max(MaxRadiusCm, MinRadiusCm);
+	}
+	else if (Changed == GET_MEMBER_NAME_CHECKED(ACargoField, MinSpeedCmS))
+	{
+		MinSpeedCmS = FMath::Min(MinSpeedCmS, MaxSpeedCmS);
+	}
+	else if (Changed == GET_MEMBER_NAME_CHECKED(ACargoField, MaxSpeedCmS))
+	{
+		MaxSpeedCmS = FMath::Max(MaxSpeedCmS, MinSpeedCmS);
+	}
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+#endif
+
 void ACargoField::RefreshPreview()
 {
-	// An editor-only component is stripped from cooked builds.
-	if (!Preview)
+	// Editor-only components are stripped from cooked builds.
+	if (!Preview || !EditorLines)
 	{
 		return;
 	}
+	const bool bNeedOrbits = bDrawPreview || bDrawOrbits;
+	const TArray<FCargoOrbit> Orbits = bNeedOrbits ? GenerateOrbits(GatherObstacles()) : TArray<FCargoOrbit>();
+	DrawPreviewCargo(Orbits);
+	DrawEditorLines(Orbits);
+}
+
+void ACargoField::DrawPreviewCargo(const TArray<FCargoOrbit>& Orbits)
+{
 	Preview->ClearInstances();
 	Preview->SetVisibility(bDrawPreview);
 	if (!bDrawPreview)
@@ -78,10 +143,50 @@ void ACargoField::RefreshPreview()
 
 	const UCargoDefinition* Look = Definition ? Definition.Get() : GetDefault<UCargoDefinition>();
 	Look->ApplyTo(*Preview, CargoScale);
+	Preview->SetCullDistances(0, FMath::RoundToInt(MaxDrawDistanceCm));
 	const FVector InstanceScale = Preview->GetRelativeScale3D();
-	for (const FCargoOrbit& Orbit : GenerateOrbits(GatherObstacles()))
+	for (const FCargoOrbit& Orbit : Orbits)
 	{
 		Preview->AddInstance(FTransform(FQuat::Identity, Orbit.GetPoint(), InstanceScale), true);
+	}
+}
+
+void ACargoField::DrawEditorLines(const TArray<FCargoOrbit>& Orbits)
+{
+	using namespace CargoFieldPrivate;
+
+	// Flush first: BatchedLines accumulates and would otherwise grow on every rebuild.
+	EditorLines->Flush();
+	if (bDrawRange)
+	{
+		const FVector Centre = GetCentre();
+		EditorLines->DrawSphere(Centre, MinRadiusCm, RangeSegments, RangeColour, 0.f, SDPG_World, 0.f);
+		EditorLines->DrawSphere(Centre, MaxRadiusCm, RangeSegments, RangeColour, 0.f, SDPG_World, 0.f);
+	}
+	if (bDrawOrbits)
+	{
+		for (const FCargoOrbit& Orbit : Orbits)
+		{
+			EditorLines->DrawCircle(Orbit.GetCentre(), Orbit.StartAxis, Orbit.TangentAxis, OrbitColour,
+				static_cast<float>(Orbit.RadiusCm), OrbitSides, SDPG_World);
+		}
+	}
+	// DrawLine does not recompute bounds, so without this the proxy is culled once the actor is out of view.
+	EditorLines->UpdateBounds();
+}
+
+void ACargoField::DrawLiveOrbits() const
+{
+	for (const ACargoActor* Floating : Cargo)
+	{
+		if (!IsValid(Floating) || Floating->GetState() != ECargoState::Floating)
+		{
+			continue;
+		}
+		const FCargoOrbit& Orbit = Floating->GetOrbit();
+		DrawDebugCircle(GetWorld(), Orbit.GetCentre(), Orbit.RadiusCm, CargoFieldPrivate::OrbitSides,
+			CargoFieldPrivate::OrbitColour.ToFColor(true), false, -1.f, SDPG_World, 0.f, Orbit.StartAxis,
+			Orbit.TangentAxis, false);
 	}
 }
 

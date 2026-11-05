@@ -3,6 +3,8 @@
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoField.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/LineBatchComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 
@@ -29,6 +31,14 @@ BEGIN_DEFINE_SPEC(FCargoFieldSpec, "SeikanKyubin.Cargo.Field",
 		return A.StartAxis.Equals(B.StartAxis) && A.TangentAxis.Equals(B.TangentAxis) && A.RadiusCm == B.RadiusCm
 			&& A.AngularSpeedRadS == B.AngularSpeedRadS;
 	}
+
+#if WITH_EDITOR
+	void EditField(ACargoField* Field, const FName PropertyName)
+	{
+		FPropertyChangedEvent Event(FindFProperty<FProperty>(ACargoField::StaticClass(), PropertyName));
+		Field->PostEditChangeProperty(Event);
+	}
+#endif
 
 END_DEFINE_SPEC(FCargoFieldSpec)
 
@@ -132,7 +142,66 @@ void FCargoFieldSpec::Define()
 			TestEqual(TEXT("instances on"), Field->GetPreview()->GetInstanceCount(), 7);
 			TestTrue(TEXT("visible on"), Field->GetPreview()->GetVisibleFlag());
 		});
+
+		It("draws the range spheres only while bDrawRange is on", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			Field->bDrawOrbits = false;
+			Field->bDrawRange = true;
+			Field->OnConstruction(Field->GetActorTransform());
+			TestTrue(TEXT("lines with the range"), Field->GetEditorLines()->BatchedLines.Num() > 0);
+
+			Field->bDrawRange = false;
+			Field->OnConstruction(Field->GetActorTransform());
+			TestEqual(TEXT("lines without the range"), Field->GetEditorLines()->BatchedLines.Num(), 0);
+		});
+
+		It("draws one orbit per cargo only while bDrawOrbits is on", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			Field->bDrawRange = false;
+			Field->bDrawOrbits = true;
+			Field->Count = 3;
+			Field->OnConstruction(Field->GetActorTransform());
+			const int32 ThreeOrbits = Field->GetEditorLines()->BatchedLines.Num();
+			Field->Count = 6;
+			Field->OnConstruction(Field->GetActorTransform());
+			TestTrue(TEXT("lines for three orbits"), ThreeOrbits > 0);
+			TestEqual(TEXT("six orbits draw twice the lines"), Field->GetEditorLines()->BatchedLines.Num(), ThreeOrbits * 2);
+
+			Field->bDrawOrbits = false;
+			Field->OnConstruction(Field->GetActorTransform());
+			TestEqual(TEXT("lines without orbits"), Field->GetEditorLines()->BatchedLines.Num(), 0);
+		});
+
+		It("culls the preview and the spawned cargo at MaxDrawDistanceCm", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			Field->Count = 2;
+			Field->MaxDrawDistanceCm = 5000.f;
+			Field->OnConstruction(Field->GetActorTransform());
+			TestEqual(TEXT("preview cull"), Field->GetPreview()->InstanceEndCullDistance, 5000);
+			Field->DispatchBeginPlay();
+			TestEqual(TEXT("cargo cull"), Field->GetCargo()[0]->GetMesh()->CachedMaxDrawDistance, 5000.f);
+		});
 	});
+
+#if WITH_EDITOR
+	Describe("editing", [this]()
+	{
+		It("keeps each minimum at or below its maximum", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			Field->MinRadiusCm = Field->MaxRadiusCm + 500.f;
+			EditField(Field, GET_MEMBER_NAME_CHECKED(ACargoField, MinRadiusCm));
+			TestEqual(TEXT("min radius clamped"), Field->MinRadiusCm, Field->MaxRadiusCm);
+
+			Field->MaxSpeedCmS = Field->MinSpeedCmS - 100.f;
+			EditField(Field, GET_MEMBER_NAME_CHECKED(ACargoField, MaxSpeedCmS));
+			TestEqual(TEXT("max speed clamped"), Field->MaxSpeedCmS, Field->MinSpeedCmS);
+		});
+	});
+#endif
 
 	Describe("floating", [this]()
 	{
