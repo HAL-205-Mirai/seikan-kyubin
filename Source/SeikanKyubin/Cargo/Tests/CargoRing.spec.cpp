@@ -41,6 +41,23 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 		Ring->StepRing(Ring->RespaceS + 0.01f);
 	}
 
+	/** The world direction of AngleDeg in the ring's untilted orbit plane, before the spin. */
+	FVector GetRingDirection(const ACargoRing* Ring, const float AngleDeg) const
+	{
+		const float AngleRad = FMath::DegreesToRadians(AngleDeg);
+		return Ring->GetActorQuat().RotateVector(FVector(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.0));
+	}
+
+	FVector GetAimAtRingDeg(const ACargoRing* Ring, const float AngleDeg) const
+	{
+		return Ring->GetOrbitRoot()->GetComponentLocation() + GetRingDirection(Ring, AngleDeg) * 5000.0;
+	}
+
+	FVector GetDirectionFromCentre(const ACargoRing* Ring, const ACargoActor* Cargo) const
+	{
+		return (Cargo->GetActorLocation() - Ring->GetOrbitRoot()->GetComponentLocation()).GetSafeNormal();
+	}
+
 	void TestAngle(const TCHAR* What, const float Actual, const float Expected)
 	{
 		TestTrue(FString::Printf(TEXT("%s: %.3f is %.3f"), What, Actual, Expected),
@@ -343,15 +360,44 @@ void FCargoRingSpec::Define()
 			TestAngle(TEXT("the rest re-space"), AngleOf(Ring, 1), 180.f);
 		});
 
-		It("launches the cargo moving towards the aim from a spinning ring", [this]()
+		It("launches the cargo nearest the aim's direction from where it is", [this]()
 		{
 			ACargoRing* Ring = SpawnRing(4);
 			Ring->OrbitSpeedDegS = 90.f;
-			// Slot 3 sits at 270 degrees; turning the positive way it moves along the ring's forward axis.
-			ACargoActor* Moving = Ring->GetCargoAt(3);
-			Ring->QueueLaunch(Ring->GetActorLocation() + Ring->GetActorForwardVector() * 5000.0);
+			ACargoActor* Nearest = Ring->GetCargoAt(0);
+			Ring->QueueLaunch(GetAimAtRingDeg(Ring, 30.f));
 			Ring->StepRing(0.f);
-			TestTrue(TEXT("the cargo at 270 degrees left"), Moving->GetState() == ECargoState::Flying);
+			TestTrue(TEXT("the cargo at 0 degrees left"), Nearest->GetState() == ECargoState::Flying);
+			TestTrue(TEXT("from where it was"), GetDirectionFromCentre(Ring, Nearest).Equals(GetRingDirection(Ring, 0.f), 1.e-3));
+		});
+
+		It("breaks a tie towards the cargo the spin carries to the aim's direction", [this]()
+		{
+			// The aim at 45 degrees is as near slot 0 (0) as slot 1 (90).
+			ACargoRing* Clockwise = SpawnRing(4);
+			Clockwise->OrbitSpeedDegS = 90.f;
+			ACargoActor* Left = Clockwise->GetCargoAt(0);
+			Clockwise->QueueLaunch(GetAimAtRingDeg(Clockwise, 45.f));
+			Clockwise->StepRing(0.f);
+			TestTrue(TEXT("clockwise launches slot 0"), Left->GetState() == ECargoState::Flying);
+
+			ACargoRing* Anticlockwise = SpawnRing(4);
+			Anticlockwise->OrbitSpeedDegS = -90.f;
+			ACargoActor* Right = Anticlockwise->GetCargoAt(1);
+			Anticlockwise->QueueLaunch(GetAimAtRingDeg(Anticlockwise, 45.f));
+			Anticlockwise->StepRing(0.f);
+			TestTrue(TEXT("anticlockwise launches slot 1"), Right->GetState() == ECargoState::Flying);
+		});
+
+		It("launches from behind the ship for an aim behind it, away from the ship", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->OrbitSpeedDegS = 90.f;
+			ACargoActor* Behind = Ring->GetCargoAt(2);
+			Ring->QueueLaunch(GetAimAtRingDeg(Ring, 180.f));
+			Ring->StepRing(0.f);
+			TestTrue(TEXT("the cargo behind left"), Behind->GetState() == ECargoState::Flying);
+			TestTrue(TEXT("flies away from the ship"), FVector::DotProduct(Behind->GetVelocity(), Ring->GetActorForwardVector()) < 0.0);
 		});
 
 		It("merges requests in one step and drops requests during the cooldown", [this]()

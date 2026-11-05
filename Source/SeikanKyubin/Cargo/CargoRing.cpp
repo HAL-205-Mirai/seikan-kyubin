@@ -168,18 +168,18 @@ void ACargoRing::LaunchPendingIfReady(const float DeltaSeconds)
 
 int32 ACargoRing::FindLaunchIndex(const FVector& AimPoint) const
 {
-	// A spinning ring throws the cargo moving towards the aim; a still one throws the cargo on the aim's side.
-	const FVector Centre = OrbitRoot->GetComponentLocation();
-	const FVector Axis = OrbitRoot->GetUpVector();
+	// The cargo nearest the aim's direction on the ring sits on the side facing the aim, so it never flies through the
+	// ship. Of two equally near, the one the spin carries towards that direction wins.
+	constexpr float SpinSideTieDeg = 0.01f;
+	const FVector AimInPlane = (Root->GetComponentQuat() * OrbitPlaneRotation.Quaternion()).UnrotateVector(AimPoint - OrbitRoot->GetComponentLocation());
+	const float AimDeg = FMath::RadiansToDegrees(FMath::Atan2(AimInPlane.Y, AimInPlane.X));
 	int32 BestIndex = INDEX_NONE;
-	double BestScore = -TNumericLimits<double>::Max();
+	float BestScore = TNumericLimits<float>::Max();
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
-		const FVector Location = Slots[Index].Cargo->GetActorLocation();
-		const FVector Radial = (Location - Centre).GetSafeNormal();
-		const FVector WayOnRing = OrbitSpeedDegS == 0.f ? Radial : FMath::Sign(OrbitSpeedDegS) * FVector::CrossProduct(Axis, Radial);
-		const double Score = FVector::DotProduct(WayOnRing, (AimPoint - Location).GetSafeNormal());
-		if (Score > BestScore)
+		const float ToAimDeg = FMath::FindDeltaAngleDegrees(SpinDeg + GetDrawnAngleDeg(Slots[Index]), AimDeg);
+		const float Score = FMath::Abs(ToAimDeg) - (ToAimDeg * OrbitSpeedDegS > 0.f ? SpinSideTieDeg : 0.f);
+		if (Score < BestScore)
 		{
 			BestScore = Score;
 			BestIndex = Index;

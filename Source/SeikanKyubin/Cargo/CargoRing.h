@@ -142,7 +142,7 @@ private:
 	/** One step of the ring's centre flying from From straight at Target, never past it; updates LaggedSpeed. */
 	FVector PursueTarget(const FVector& From, const FVector& Target, float ShipSpeed, float DeltaSeconds);
 	void LaunchPendingIfReady(float DeltaSeconds);
-	/** The held cargo whose way of travel on the ring points most at AimPoint; INDEX_NONE when none is held. */
+	/** The held cargo nearest AimPoint's direction on the ring; INDEX_NONE when none is held. */
 	int32 FindLaunchIndex(const FVector& AimPoint) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cargo|Ring")
