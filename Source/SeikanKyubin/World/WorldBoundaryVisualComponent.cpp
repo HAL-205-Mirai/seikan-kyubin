@@ -8,12 +8,6 @@
 
 namespace
 {
-constexpr int32 BoundaryExtentIndex = 0;
-constexpr int32 IsSphereIndex = 1;
-constexpr int32 RippleAgeIndex = 2;
-constexpr int32 ShipPositionIndex = 3;
-constexpr int32 ContactPositionIndex = 7;
-
 void BuildSurface(UProceduralMeshComponent* Surface, bool bSphere, double Extent)
 {
 	TArray<FVector> Vertices;

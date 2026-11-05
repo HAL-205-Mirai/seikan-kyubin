@@ -15,6 +15,13 @@ class SEIKANKYUBIN_API UWorldBoundaryVisualComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	// Custom Primitive Data contract with MI_WorldBoundary; the indices must match the material asset.
+	static constexpr int32 BoundaryExtentIndex = 0;
+	static constexpr int32 IsSphereIndex = 1;
+	static constexpr int32 RippleAgeIndex = 2;
+	static constexpr int32 ShipPositionIndex = 3;
+	static constexpr int32 ContactPositionIndex = 7;
+
 	UWorldBoundaryVisualComponent();
 	bool InitializeBoundary(const WorldBoundaryMath::FBoundary& Boundary, AActor* Ship, UMaterialInterface* Material);
 	void StartRipple(const FVector& ContactPoint);
