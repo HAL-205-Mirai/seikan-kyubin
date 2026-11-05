@@ -19,10 +19,10 @@ ACargoActor::ACargoActor()
 	GetDefault<UCargoDefinition>()->ApplyTo(*Mesh);
 }
 
-void ACargoActor::SetDefinition(const UCargoDefinition* NewDefinition)
+void ACargoActor::SetDefinition(const UCargoDefinition* NewDefinition, const float SizeScale)
 {
 	Definition = NewDefinition;
-	(Definition ? Definition.Get() : GetDefault<UCargoDefinition>())->ApplyTo(*Mesh);
+	(Definition ? Definition.Get() : GetDefault<UCargoDefinition>())->ApplyTo(*Mesh, SizeScale);
 }
 
 void ACargoActor::Tick(const float DeltaSeconds)

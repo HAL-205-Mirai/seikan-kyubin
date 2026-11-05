@@ -11,7 +11,7 @@ UCargoDefinition::UCargoDefinition()
 	Mesh = Cube.Object;
 }
 
-void UCargoDefinition::ApplyTo(UStaticMeshComponent& Target) const
+void UCargoDefinition::ApplyTo(UStaticMeshComponent& Target, const float SizeScale) const
 {
 	if (!Mesh)
 	{
@@ -19,8 +19,9 @@ void UCargoDefinition::ApplyTo(UStaticMeshComponent& Target) const
 	}
 	Target.SetStaticMesh(Mesh);
 
+	const double EdgeCm = DisplayEdgeCm * SizeScale;
 	const double LongestSideCm = Mesh->GetBoundingBox().GetSize().GetMax();
-	Target.SetRelativeScale3D(FVector(LongestSideCm > UE_KINDA_SMALL_NUMBER ? DisplayEdgeCm / LongestSideCm : 1.0));
+	Target.SetRelativeScale3D(FVector(LongestSideCm > UE_KINDA_SMALL_NUMBER ? EdgeCm / LongestSideCm : 1.0));
 
 	Target.EmptyOverrideMaterials();
 	if (Material)

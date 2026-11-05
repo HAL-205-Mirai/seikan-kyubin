@@ -1,24 +1,25 @@
 #include "Misc/AutomationTest.h"
 
 #include "Cargo/CargoActor.h"
-#include "Cargo/SeikanCargoRing.h"
+#include "Cargo/CargoRing.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Ship/SeikanShipPawn.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSeikanCargoRingSpec, "SeikanKyubin.Cargo.Ring",
+BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;
 
 	/** A bare test world does not begin play on its own, so the ring's BeginPlay is dispatched here. */
-	ASeikanCargoRing* SpawnRing(const int32 InitialCount, const int32 Capacity = 5)
+	ACargoRing* SpawnRing(const int32 InitialCount, const int32 Capacity = 5)
 	{
-		ASeikanCargoRing* Ring = World->SpawnActor<ASeikanCargoRing>(FVector(300.0, -200.0, 50.0), FRotator(0.0, 30.0, 0.0));
+		ACargoRing* Ring = World->SpawnActor<ACargoRing>(FVector(300.0, -200.0, 50.0), FRotator(0.0, 30.0, 0.0));
 		Ring->InitialCount = InitialCount;
 		Ring->Capacity = Capacity;
 		Ring->OrbitSpeedDegS = 0.f;
@@ -26,14 +27,14 @@ BEGIN_DEFINE_SPEC(FSeikanCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 		return Ring;
 	}
 
-	float AngleOf(const ASeikanCargoRing* Ring, const int32 Index)
+	float AngleOf(const ACargoRing* Ring, const int32 Index)
 	{
 		float Deg = -1.f;
 		TestTrue(FString::Printf(TEXT("slot %d is valid"), Index), Ring->GetSlotAngleDeg(Index, Deg));
 		return Deg;
 	}
 
-	void FinishRespace(ASeikanCargoRing* Ring)
+	void FinishRespace(ACargoRing* Ring)
 	{
 		Ring->StepRing(Ring->RespaceS + 0.01f);
 	}
@@ -44,9 +45,9 @@ BEGIN_DEFINE_SPEC(FSeikanCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 			FMath::Abs(FMath::FindDeltaAngleDegrees(Actual, Expected)) < 0.01f);
 	}
 
-END_DEFINE_SPEC(FSeikanCargoRingSpec)
+END_DEFINE_SPEC(FCargoRingSpec)
 
-void FSeikanCargoRingSpec::Define()
+void FCargoRingSpec::Define()
 {
 	BeforeEach([this]()
 	{
@@ -77,7 +78,7 @@ void FSeikanCargoRingSpec::Define()
 
 		It("adds only up to Capacity and returns how many were added", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(3, 5);
+			ACargoRing* Ring = SpawnRing(3, 5);
 			TestEqual(TEXT("added"), Ring->AddCargo(4), 2);
 			TestEqual(TEXT("held"), Ring->GetHeldCount(), 5);
 			TestEqual(TEXT("added when full"), Ring->AddCargo(1), 0);
@@ -88,7 +89,7 @@ void FSeikanCargoRingSpec::Define()
 	{
 		It("spreads three cargo at 0, 120 and 240 degrees", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(3);
+			ACargoRing* Ring = SpawnRing(3);
 			TestAngle(TEXT("slot 0"), AngleOf(Ring, 0), 0.f);
 			TestAngle(TEXT("slot 1"), AngleOf(Ring, 1), 120.f);
 			TestAngle(TEXT("slot 2"), AngleOf(Ring, 2), 240.f);
@@ -96,7 +97,7 @@ void FSeikanCargoRingSpec::Define()
 
 		It("re-spaces the rest to 0 and 180 degrees after the middle one leaves", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(3);
+			ACargoRing* Ring = SpawnRing(3);
 			TestTrue(TEXT("removed"), Ring->RemoveCargoAt(1));
 			TestAngle(TEXT("slot 1 before the slide"), AngleOf(Ring, 1), 240.f);
 			FinishRespace(Ring);
@@ -106,7 +107,7 @@ void FSeikanCargoRingSpec::Define()
 
 		It("continues from the drawn angle when a cargo leaves in the middle of a slide", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(4);
+			ACargoRing* Ring = SpawnRing(4);
 			Ring->RemoveCargoAt(3);
 			Ring->StepRing(Ring->RespaceS * 0.5f);
 			const float Slot2Drawn = AngleOf(Ring, 2);
@@ -120,13 +121,13 @@ void FSeikanCargoRingSpec::Define()
 
 		It("turns the short way across 0 degrees", [this]()
 		{
-			TestEqual(TEXT("350 to 10"), ASeikanCargoRing::GetShortestTargetDeg(350.f, 10.f), 370.f, 0.01f);
-			TestEqual(TEXT("10 to 350"), ASeikanCargoRing::GetShortestTargetDeg(10.f, 350.f), -10.f, 0.01f);
+			TestEqual(TEXT("350 to 10"), ACargoRing::GetShortestTargetDeg(350.f, 10.f), 370.f, 0.01f);
+			TestEqual(TEXT("10 to 350"), ACargoRing::GetShortestTargetDeg(10.f, 350.f), -10.f, 0.01f);
 		});
 
 		It("puts each cargo at its angle on the radius, unturned and unscaled", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(4);
+			ACargoRing* Ring = SpawnRing(4);
 			const ACargoActor* Cargo = Ring->GetCargoAt(1);
 			TestNotNull(TEXT("cargo 1"), Cargo);
 			TestTrue(TEXT("on the orbit root"), Cargo->GetRootComponent()->GetAttachParent() == Ring->GetOrbitRoot());
@@ -141,7 +142,7 @@ void FSeikanCargoRingSpec::Define()
 	{
 		It("refuses to remove below 0 or past the last cargo and changes nothing", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(3);
+			ACargoRing* Ring = SpawnRing(3);
 			TestFalse(TEXT("remove -1"), Ring->RemoveCargoAt(-1));
 			TestFalse(TEXT("remove 3"), Ring->RemoveCargoAt(3));
 			TestEqual(TEXT("held"), Ring->GetHeldCount(), 3);
@@ -150,7 +151,7 @@ void FSeikanCargoRingSpec::Define()
 
 		It("has no angle and no cargo for an invalid index", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(2);
+			ACargoRing* Ring = SpawnRing(2);
 			float Deg = 0.f;
 			TestFalse(TEXT("angle -1"), Ring->GetSlotAngleDeg(-1, Deg));
 			TestFalse(TEXT("angle 2"), Ring->GetSlotAngleDeg(2, Deg));
@@ -162,7 +163,7 @@ void FSeikanCargoRingSpec::Define()
 	{
 		It("turns the orbit root, not the slots, and only the cargo's mesh spins", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(2);
+			ACargoRing* Ring = SpawnRing(2);
 			Ring->OrbitSpeedDegS = 90.f;
 			Ring->StepRing(0.5f);
 			TestEqual(TEXT("orbit yaw"), Ring->GetOrbitRoot()->GetRelativeRotation().Yaw, 45.0, 0.01);
@@ -173,13 +174,54 @@ void FSeikanCargoRingSpec::Define()
 			TestFalse(TEXT("mesh turned"), Cargo->GetMesh()->GetRelativeRotation().IsNearlyZero());
 			TestTrue(TEXT("actor unturned"), Cargo->GetRootComponent()->GetRelativeRotation().IsNearlyZero());
 		});
+
+		It("turns the other way for a negative speed", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(2);
+			Ring->OrbitSpeedDegS = -90.f;
+			Ring->StepRing(0.5f);
+			TestEqual(TEXT("orbit yaw"), Ring->GetOrbitRoot()->GetRelativeRotation().Yaw, -45.0, 0.01);
+		});
+	});
+
+	Describe("tuning", [this]()
+	{
+		It("moves the held cargo to a new radius on the next step", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->RadiusCm = 300.f;
+			Ring->StepRing(0.01f);
+			const FVector Location = Ring->GetCargoAt(1)->GetRootComponent()->GetRelativeLocation();
+			TestTrue(*FString::Printf(TEXT("cargo 1 at %s"), *Location.ToString()), Location.Equals(FVector(0.0, 300.0, 0.0), 0.01));
+		});
+
+		It("scales the cargo's edge by CargoScale", [this]()
+		{
+			ACargoRing* Ring = World->SpawnActor<ACargoRing>();
+			Ring->InitialCount = 1;
+			Ring->CargoScale = 2.f;
+			Ring->DispatchBeginPlay();
+			const UStaticMeshComponent* Mesh = Ring->GetCargoAt(0)->GetMesh();
+			const double LongestSideCm = Mesh->GetStaticMesh()->GetBoundingBox().GetSize().GetMax() * Mesh->GetComponentScale().GetMax();
+			TestEqual(TEXT("longest side"), LongestSideCm, 100.0, 0.01);
+		});
+
+		It("re-applies a changed CargoScale to the held cargo on the next step", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(2);
+			Ring->CargoScale = 3.f;
+			Ring->StepRing(0.01f);
+			const UStaticMeshComponent* Mesh = Ring->GetCargoAt(1)->GetMesh();
+			const double LongestSideCm = Mesh->GetStaticMesh()->GetBoundingBox().GetSize().GetMax() * Mesh->GetComponentScale().GetMax();
+			TestEqual(TEXT("longest side"), LongestSideCm, 150.0, 0.01);
+		});
 	});
 
 	Describe("destroyed cargo", [this]()
 	{
 		It("drops a cargo destroyed from outside and re-spaces the rest instead of crashing", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(3);
+			ACargoRing* Ring = SpawnRing(3);
 			Ring->GetCargoAt(1)->Destroy();
 			Ring->StepRing(0.01f);
 			TestEqual(TEXT("held"), Ring->GetHeldCount(), 2);
@@ -193,7 +235,7 @@ void FSeikanCargoRingSpec::Define()
 	{
 		It("adds and removes cargo from seikan.CargoAdd and seikan.CargoRemoveAt", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(3);
+			ACargoRing* Ring = SpawnRing(3);
 			TestTrue(TEXT("add ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoAdd 2"), *GLog, World));
 			TestEqual(TEXT("held after add"), Ring->GetHeldCount(), 5);
 			TestTrue(TEXT("remove ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoRemoveAt 1"), *GLog, World));
@@ -202,7 +244,7 @@ void FSeikanCargoRingSpec::Define()
 
 		It("changes nothing for a malformed or out-of-range command", [this]()
 		{
-			ASeikanCargoRing* Ring = SpawnRing(3);
+			ACargoRing* Ring = SpawnRing(3);
 			for (const TCHAR* Command : { TEXT("seikan.CargoAdd 1x"), TEXT("seikan.CargoAdd 1 2"),
 				TEXT("seikan.CargoRemoveAt"), TEXT("seikan.CargoRemoveAt 9"), TEXT("seikan.CargoRemoveAt -1") })
 			{
@@ -221,11 +263,11 @@ void FSeikanCargoRingSpec::Define()
 			World->InitializeActorsForPlay(FURL());
 			ASeikanShipPawn* Ship = World->SpawnActorDeferred<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(),
 				FTransform(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0)));
-			Ship->CargoRingClass = ASeikanCargoRing::StaticClass();
+			Ship->CargoRingClass = ACargoRing::StaticClass();
 			Ship->FinishSpawning(FTransform(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0)));
 			Ship->DispatchBeginPlay();
 
-			ASeikanCargoRing* Ring = Ship->GetCargoRing();
+			ACargoRing* Ring = Ship->GetCargoRing();
 			TestNotNull(TEXT("ring"), Ring);
 			if (!Ring)
 			{

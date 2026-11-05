@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "SeikanCargoRing.generated.h"
+#include "CargoRing.generated.h"
 
 class ACargoActor;
 class UCargoDefinition;
@@ -26,16 +26,17 @@ struct FCargoRingSlot
  * slide from where they are drawn to their new even spacing over RespaceS.
  */
 UCLASS(Blueprintable)
-class SEIKANKYUBIN_API ASeikanCargoRing : public AActor
+class SEIKANKYUBIN_API ACargoRing : public AActor
 {
 	GENERATED_BODY()
 
 public:
-	ASeikanCargoRing();
+	ACargoRing();
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring", meta = (ClampMin = "0", Units = "cm"))
 	float RadiusCm = 200.f;
 
+	/** Positive turns clockwise seen from above (+Z), negative counter-clockwise. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring", meta = (Units = "deg/s"))
 	float OrbitSpeedDegS = 60.f;
 
@@ -60,6 +61,10 @@ public:
 	/** Unset keeps ACargoActor's default look. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring")
 	TObjectPtr<UCargoDefinition> DefaultDefinition;
+
+	/** Times the definition's DisplayEdgeCm; a change while playing applies to the held cargo on the next step. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring", meta = (ClampMin = "0.01"))
+	float CargoScale = 1.f;
 
 	/** Adds up to Count cargo, never past Capacity; returns how many were added. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
@@ -102,6 +107,7 @@ private:
 	void Respace();
 	void PlaceCargoOnRing();
 	void DropDestroyedCargo();
+	void ApplyCargoScaleIfChanged();
 
 	UPROPERTY(VisibleAnywhere, Category = "Cargo|Ring")
 	TObjectPtr<USceneComponent> Root;
@@ -114,4 +120,5 @@ private:
 
 	float SpinDeg = 0.f;
 	float RespaceElapsedS = 0.f;
+	float AppliedCargoScale = 1.f;
 };

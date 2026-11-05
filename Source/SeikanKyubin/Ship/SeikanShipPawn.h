@@ -8,7 +8,7 @@
 #include "SeikanShipTuning.h"
 #include "SeikanShipPawn.generated.h"
 
-class ASeikanCargoRing;
+class ACargoRing;
 class ASolarSystemActor;
 class FWorldBoundaryCallback;
 class UMaterialInterface;
@@ -97,11 +97,11 @@ public:
 
 	/** Spawned on the CargoRing attach point when play begins; unset flies without held cargo. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo")
-	TSubclassOf<ASeikanCargoRing> CargoRingClass;
+	TSubclassOf<ACargoRing> CargoRingClass;
 
 	/** Null without a CargoRingClass, or before play begins. */
 	UFUNCTION(BlueprintPure, Category = "Cargo")
-	ASeikanCargoRing* GetCargoRing() const { return CargoRing; }
+	ACargoRing* GetCargoRing() const { return CargoRing; }
 
 	/**
 	 * The distance from the ship to the solar system's centre, in metres: the first ASolarSystemActor's location, or
@@ -250,7 +250,7 @@ private:
 	TArray<TObjectPtr<USeikanShipModuleComponent>> Modules;
 
 	UPROPERTY(Transient)
-	TObjectPtr<ASeikanCargoRing> CargoRing;
+	TObjectPtr<ACargoRing> CargoRing;
 
 	/** The system actor the last GetDistanceToSystemCentreM() found; weak, so a streamed-out actor is looked up again. */
 	mutable TWeakObjectPtr<ASolarSystemActor> CachedSolarSystem;

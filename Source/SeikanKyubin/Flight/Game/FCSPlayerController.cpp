@@ -15,7 +15,7 @@
 #include "InputMappingContext.h"
 #include "Score/SeikanScoreComponent.h"
 #include "Score/SeikanScoreHud.h"
-#include "Cargo/SeikanCargoRing.h"
+#include "Cargo/CargoRing.h"
 #include "Ship/SeikanShipPawn.h"
 
 namespace
@@ -134,7 +134,7 @@ void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 			// An old-ship pawn keeps the defaults.
 			SeikanScoreHud::FillFrame(*Score, Out);
 		}
-		if (const ASeikanCargoRing* Ring = SeikanShip->GetCargoRing())
+		if (const ACargoRing* Ring = SeikanShip->GetCargoRing())
 		{
 			Out.CargoCount = Ring->GetHeldCount();
 			Out.CargoMax = Ring->GetCapacity();

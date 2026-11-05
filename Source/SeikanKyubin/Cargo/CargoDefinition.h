@@ -33,5 +33,5 @@ public:
 	float SelfSpinDegS = 90.f;
 
 	/** Puts the mesh, its scale and the material on Target. Leaves Target as it was when Mesh is unset. */
-	void ApplyTo(UStaticMeshComponent& Target) const;
+	void ApplyTo(UStaticMeshComponent& Target, float SizeScale = 1.f) const;
 };

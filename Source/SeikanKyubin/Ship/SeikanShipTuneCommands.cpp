@@ -1,6 +1,6 @@
 #include "Ship/SeikanShipPawn.h"
 
-#include "Cargo/SeikanCargoRing.h"
+#include "Cargo/CargoRing.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
@@ -603,7 +603,7 @@ namespace SeikanShipConsole
 			Out.Logf(TEXT("seikan.CargoAdd: PIE or a game world only"));
 			return;
 		}
-		for (TActorIterator<ASeikanCargoRing> It(World); It; ++It)
+		for (TActorIterator<ACargoRing> It(World); It; ++It)
 		{
 			const int32 Added = It->AddCargo(Count);
 			Out.Logf(TEXT("%s: added %d, holds %d of %d"), *It->GetName(), Added, It->GetHeldCount(), It->GetCapacity());
@@ -628,7 +628,7 @@ namespace SeikanShipConsole
 			Out.Logf(TEXT("seikan.CargoRemoveAt: PIE or a game world only"));
 			return;
 		}
-		for (TActorIterator<ASeikanCargoRing> It(World); It; ++It)
+		for (TActorIterator<ACargoRing> It(World); It; ++It)
 		{
 			if (It->RemoveCargoAt(Index))
 			{

@@ -19,9 +19,9 @@ class SEIKANKYUBIN_API ACargoActor : public AActor
 public:
 	ACargoActor();
 
-	/** Null keeps the class default look (a cube with its own material). */
+	/** Null keeps the class default look (a cube with its own material). SizeScale multiplies DisplayEdgeCm. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo")
-	void SetDefinition(const UCargoDefinition* NewDefinition);
+	void SetDefinition(const UCargoDefinition* NewDefinition, float SizeScale = 1.f);
 
 	UFUNCTION(BlueprintPure, Category = "Cargo")
 	const UCargoDefinition* GetDefinition() const { return Definition; }

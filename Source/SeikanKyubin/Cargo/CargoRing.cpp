@@ -1,11 +1,11 @@
-#include "Cargo/SeikanCargoRing.h"
+#include "Cargo/CargoRing.h"
 
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoDefinition.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 
-ASeikanCargoRing::ASeikanCargoRing()
+ACargoRing::ACargoRing()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	CargoClass = ACargoActor::StaticClass();
@@ -17,13 +17,14 @@ ASeikanCargoRing::ASeikanCargoRing()
 	OrbitRoot->SetupAttachment(Root);
 }
 
-void ASeikanCargoRing::BeginPlay()
+void ACargoRing::BeginPlay()
 {
 	Super::BeginPlay();
+	AppliedCargoScale = CargoScale;
 	AddCargo(FMath::Clamp(InitialCount, 0, Capacity));
 }
 
-void ASeikanCargoRing::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void ACargoRing::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	for (const FCargoRingSlot& Slot : Slots)
 	{
@@ -36,13 +37,13 @@ void ASeikanCargoRing::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void ASeikanCargoRing::Tick(const float DeltaSeconds)
+void ACargoRing::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	StepRing(DeltaSeconds);
 }
 
-int32 ASeikanCargoRing::AddCargo(const int32 Count)
+int32 ACargoRing::AddCargo(const int32 Count)
 {
 	UWorld* World = GetWorld();
 	const int32 ToAdd = FMath::Clamp(Count, 0, Capacity - Slots.Num());
@@ -58,7 +59,7 @@ int32 ASeikanCargoRing::AddCargo(const int32 Count)
 	for (int32 Added = 0; Added < ToAdd; ++Added)
 	{
 		ACargoActor* Cargo = World->SpawnActor<ACargoActor>(CargoClass, OrbitRoot->GetComponentTransform(), Params);
-		Cargo->SetDefinition(DefaultDefinition);
+		Cargo->SetDefinition(DefaultDefinition, AppliedCargoScale);
 		Cargo->AttachToComponent(OrbitRoot, FAttachmentTransformRules::KeepRelativeTransform);
 		Slots.Add({ Cargo });
 	}
@@ -73,7 +74,7 @@ int32 ASeikanCargoRing::AddCargo(const int32 Count)
 	return ToAdd;
 }
 
-bool ASeikanCargoRing::RemoveCargoAt(const int32 Index)
+bool ACargoRing::RemoveCargoAt(const int32 Index)
 {
 	if (!Slots.IsValidIndex(Index))
 	{
@@ -89,7 +90,7 @@ bool ASeikanCargoRing::RemoveCargoAt(const int32 Index)
 	return true;
 }
 
-bool ASeikanCargoRing::GetSlotAngleDeg(const int32 Index, float& OutDeg) const
+bool ACargoRing::GetSlotAngleDeg(const int32 Index, float& OutDeg) const
 {
 	if (!Slots.IsValidIndex(Index))
 	{
@@ -99,33 +100,30 @@ bool ASeikanCargoRing::GetSlotAngleDeg(const int32 Index, float& OutDeg) const
 	return true;
 }
 
-ACargoActor* ASeikanCargoRing::GetCargoAt(const int32 Index) const
+ACargoActor* ACargoRing::GetCargoAt(const int32 Index) const
 {
 	return Slots.IsValidIndex(Index) ? Slots[Index].Cargo.Get() : nullptr;
 }
 
-float ASeikanCargoRing::GetShortestTargetDeg(const float FromDeg, const float TargetDeg)
+float ACargoRing::GetShortestTargetDeg(const float FromDeg, const float TargetDeg)
 {
 	return FromDeg + FMath::FindDeltaAngleDegrees(FromDeg, TargetDeg);
 }
 
-void ASeikanCargoRing::StepRing(const float DeltaSeconds)
+void ACargoRing::StepRing(const float DeltaSeconds)
 {
 	DropDestroyedCargo();
+	ApplyCargoScaleIfChanged();
 
 	SpinDeg = FMath::Fmod(SpinDeg + OrbitSpeedDegS * DeltaSeconds, 360.f);
 	const FQuat Spin(FVector::UpVector, FMath::DegreesToRadians(SpinDeg));
 	OrbitRoot->SetRelativeRotation(OrbitPlaneRotation.Quaternion() * Spin);
 
-	const bool bWasSliding = GetRespaceAlpha() < 1.f;
 	RespaceElapsedS += DeltaSeconds;
-	if (bWasSliding)
-	{
-		PlaceCargoOnRing();
-	}
+	PlaceCargoOnRing();
 }
 
-void ASeikanCargoRing::DropDestroyedCargo()
+void ACargoRing::DropDestroyedCargo()
 {
 	// A Blueprint compile while playing replaces this ring and destroys the old one's cargo under the copied slots.
 	if (Slots.RemoveAll([](const FCargoRingSlot& Slot) { return !IsValid(Slot.Cargo); }) > 0)
@@ -134,17 +132,30 @@ void ASeikanCargoRing::DropDestroyedCargo()
 	}
 }
 
-float ASeikanCargoRing::GetRespaceAlpha() const
+void ACargoRing::ApplyCargoScaleIfChanged()
+{
+	if (AppliedCargoScale == CargoScale)
+	{
+		return;
+	}
+	AppliedCargoScale = CargoScale;
+	for (const FCargoRingSlot& Slot : Slots)
+	{
+		Slot.Cargo->SetDefinition(Slot.Cargo->GetDefinition(), AppliedCargoScale);
+	}
+}
+
+float ACargoRing::GetRespaceAlpha() const
 {
 	return RespaceS > 0.f ? FMath::Clamp(RespaceElapsedS / RespaceS, 0.f, 1.f) : 1.f;
 }
 
-float ASeikanCargoRing::GetDrawnAngleDeg(const FCargoRingSlot& Slot) const
+float ACargoRing::GetDrawnAngleDeg(const FCargoRingSlot& Slot) const
 {
 	return FMath::Lerp(Slot.FromDeg, Slot.ToDeg, FMath::SmoothStep(0.f, 1.f, GetRespaceAlpha()));
 }
 
-void ASeikanCargoRing::Respace()
+void ACargoRing::Respace()
 {
 	// Every slide starts from where the cargo is drawn now, so a change in the middle of a slide never jumps.
 	const int32 Count = Slots.Num();
@@ -158,7 +169,7 @@ void ASeikanCargoRing::Respace()
 	RespaceElapsedS = 0.f;
 }
 
-void ASeikanCargoRing::PlaceCargoOnRing()
+void ACargoRing::PlaceCargoOnRing()
 {
 	for (const FCargoRingSlot& Slot : Slots)
 	{

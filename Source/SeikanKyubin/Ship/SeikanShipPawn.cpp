@@ -4,7 +4,7 @@
 #include "Chaos/PhysicsObjectInternalInterface.h"
 #include "Chaos/PBDRigidsEvolution.h"
 #include "Chaos/SimCallbackObject.h"
-#include "Cargo/SeikanCargoRing.h"
+#include "Cargo/CargoRing.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -450,7 +450,7 @@ void ASeikanShipPawn::SpawnCargoRing()
 	FActorSpawnParameters Params;
 	Params.Owner = this;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	CargoRing = GetWorld()->SpawnActor<ASeikanCargoRing>(CargoRingClass, Point->GetComponentTransform(), Params);
+	CargoRing = GetWorld()->SpawnActor<ACargoRing>(CargoRingClass, Point->GetComponentTransform(), Params);
 	CargoRing->AttachToComponent(Point, FAttachmentTransformRules::KeepRelativeTransform);
 	CargoRing->SetActorRelativeTransform(FTransform::Identity);
 }
