@@ -8,10 +8,11 @@
 
 namespace
 {
-FLinearColor PositionParameter(const FVector& Position)
-{
-	return FLinearColor(Position.X, Position.Y, Position.Z, 0.0f);
-}
+constexpr int32 BoundaryExtentIndex = 0;
+constexpr int32 IsSphereIndex = 1;
+constexpr int32 RippleAgeIndex = 2;
+constexpr int32 ShipPositionIndex = 3;
+constexpr int32 ContactPositionIndex = 7;
 
 void BuildSurface(UProceduralMeshComponent* Surface, bool bSphere, double Extent)
 {
@@ -106,20 +107,21 @@ bool UWorldBoundaryVisualComponent::InitializeBoundary(const WorldBoundaryMath::
 	}
 	ShipActor = Ship;
 	RippleStartTime = -1.0;
-	DynamicMaterial->SetScalarParameterValue(TEXT("BoundaryExtentCm"), Boundary.Extent);
-	DynamicMaterial->SetScalarParameterValue(TEXT("IsSphere"), bSphere ? 1.0f : 0.0f);
-	DynamicMaterial->SetScalarParameterValue(TEXT("RippleAgeSeconds"), -1.0f);
-	DynamicMaterial->SetVectorParameterValue(TEXT("ShipPosition"), PositionParameter(Ship->GetActorLocation()));
+	Surface->SetCustomPrimitiveDataFloat(BoundaryExtentIndex, Boundary.Extent);
+	Surface->SetCustomPrimitiveDataFloat(IsSphereIndex, bSphere ? 1.0f : 0.0f);
+	Surface->SetCustomPrimitiveDataFloat(RippleAgeIndex, -1.0f);
+	Surface->SetCustomPrimitiveDataVector4(ShipPositionIndex, FVector4(Ship->GetActorLocation(), 0.0));
+	Surface->SetCustomPrimitiveDataVector4(ContactPositionIndex, FVector4(0.0, 0.0, 0.0, 0.0));
 	return true;
 }
 
 void UWorldBoundaryVisualComponent::StartRipple(const FVector& ContactPoint)
 {
-	if (DynamicMaterial && GetWorld() && !ContactPoint.ContainsNaN())
+	if (Surface && GetWorld() && !ContactPoint.ContainsNaN())
 	{
 		RippleStartTime = GetWorld()->GetTimeSeconds();
-		DynamicMaterial->SetVectorParameterValue(TEXT("ContactPosition"), PositionParameter(ContactPoint));
-		DynamicMaterial->SetScalarParameterValue(TEXT("RippleAgeSeconds"), 0.0f);
+		Surface->SetCustomPrimitiveDataVector4(ContactPositionIndex, FVector4(ContactPoint, 0.0));
+		Surface->SetCustomPrimitiveDataFloat(RippleAgeIndex, 0.0f);
 	}
 }
 
@@ -127,16 +129,16 @@ void UWorldBoundaryVisualComponent::TickComponent(float DeltaTime, ELevelTick Ti
 	FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (!DynamicMaterial || !GetWorld()) return;
+	if (!Surface || !GetWorld()) return;
 	if (const AActor* Ship = ShipActor.Get())
 	{
-		DynamicMaterial->SetVectorParameterValue(TEXT("ShipPosition"), PositionParameter(Ship->GetActorLocation()));
+		Surface->SetCustomPrimitiveDataVector4(ShipPositionIndex, FVector4(Ship->GetActorLocation(), 0.0));
 	}
-	else if (Surface)
+	else
 	{
 		Surface->SetVisibility(false);
 	}
-	DynamicMaterial->SetScalarParameterValue(TEXT("RippleAgeSeconds"),
+	Surface->SetCustomPrimitiveDataFloat(RippleAgeIndex,
 		WorldBoundaryVisualMath::RippleAge(RippleStartTime, GetWorld()->GetTimeSeconds()));
 }
 
