@@ -441,7 +441,8 @@ void FCargoRingSpec::Define()
 			{
 				const FVector Velocity(1000.0, 0.0, 0.0);
 				ACargoRing* Ring = SetRingLags(0.5f, 0.f, 0.f);
-				FlyShip(Ring, Velocity, 0);
+				FlyShip(Ring, FVector::ZeroVector, 0);
+				FlyShip(Ring, Velocity, 30);
 				for (int32 Frame = 0; Frame < 60; ++Frame)
 				{
 					FlyShip(Ring, FVector::ZeroVector, 1);

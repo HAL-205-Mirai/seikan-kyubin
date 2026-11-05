@@ -32,7 +32,7 @@ void ACargoRing::BeginPlay()
 {
 	Super::BeginPlay();
 	AppliedCargoScale = CargoScale;
-	AddCargo(FMath::Clamp(InitialCount, 0, Capacity));
+	AddCargo(InitialCount);
 }
 
 void ACargoRing::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -229,6 +229,10 @@ void ACargoRing::PlaceCargoOnRing()
 {
 	for (const FCargoRingSlot& Slot : Slots)
 	{
+		if (!IsValid(Slot.Cargo))
+		{
+			continue;
+		}
 		const float AngleRad = FMath::DegreesToRadians(GetDrawnAngleDeg(Slot));
 		const FVector OnRing(RadiusCm * FMath::Cos(AngleRad), RadiusCm * FMath::Sin(AngleRad), 0.0);
 		Slot.Cargo->SetActorRelativeTransform(FTransform(FQuat::Identity, OnRing));
