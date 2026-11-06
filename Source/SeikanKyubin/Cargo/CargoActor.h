@@ -8,6 +8,7 @@ class UCargoDefinition;
 class USphereComponent;
 class UStaticMeshComponent;
 class APlanetActor;
+class UNiagaraComponent;
 
 UENUM(BlueprintType)
 enum class ECargoState : uint8
@@ -18,7 +19,7 @@ enum class ECargoState : uint8
 	Flying,
 	/** Free in space on its own great circle; the cargo moves itself. */
 	Floating,
-	/** Pulled into a planet's centre; destroyed when it arrives. */
+	/** Flying straight into a planet; destroyed on its surface. */
 	Absorbed,
 };
 
@@ -192,7 +193,7 @@ private:
 	/** The capturing planet whose capture sphere this tick's flight segment touched, or null. */
 	APlanetActor* FindCapturingPlanet() const;
 
-	/** Stops the flight and rides the planet while TickAbsorb pulls the cargo to its centre. */
+	/** Stops the physics and starts the planet's beam; TickAbsorb flies the cargo into the planet at its own speed. */
 	void BeginAbsorb(APlanetActor& Planet);
 
 	void TickAbsorb(float DeltaSeconds);
@@ -237,8 +238,9 @@ private:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
 	TWeakObjectPtr<APlanetActor> AbsorbingPlanet;
-	float AbsorbElapsedS = 0.f;
-	FVector AbsorbFromRelativeLocation = FVector::ZeroVector;
+	double AbsorbSpeedCmS = 0.0;
+	double AbsorbFromDistanceCm = 0.0;
 	FVector AbsorbFromMeshScale = FVector::OneVector;
 	FVector AbsorbHitDirection = FVector::UpVector;
+	TWeakObjectPtr<UNiagaraComponent> AbsorbBeam;
 };

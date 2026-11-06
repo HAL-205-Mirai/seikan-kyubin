@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
+#include "NiagaraComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/PlanetActor.h"
 
@@ -167,7 +168,7 @@ APlanetActor* ACargoActor::FindCapturingPlanet() const
 	for (APlanetActor* Planet : TActorRange<APlanetActor>(GetWorld()))
 	{
 		if (Planet->CanCapture() && FMath::PointDistToSegment(Planet->GetActorLocation(), LastFlyingLocation,
-			GetActorLocation()) <= Planet->CaptureRadius)
+			GetActorLocation()) <= Planet->GetCaptureRadius())
 		{
 			return Planet;
 		}
@@ -177,18 +178,18 @@ APlanetActor* ACargoActor::FindCapturingPlanet() const
 
 void ACargoActor::BeginAbsorb(APlanetActor& Planet)
 {
+	AbsorbSpeedCmS = PhysicsRoot->GetPhysicsLinearVelocity().Size();
 	PhysicsRoot->SetSimulatePhysics(false);
 	PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SetLifeSpan(0.f);
 
 	State = ECargoState::Absorbed;
 	AbsorbingPlanet = &Planet;
-	AbsorbElapsedS = 0.f;
-	AbsorbHitDirection = (GetActorLocation() - Planet.GetActorLocation()).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-	// The planet may be orbiting, so the pull runs in its frame.
-	AttachToComponent(Planet.GetRootComponent(), FAttachmentTransformRules::KeepWorldTransform);
-	AbsorbFromRelativeLocation = GetRootComponent()->GetRelativeLocation();
+	const FVector FromCentre = GetActorLocation() - Planet.GetActorLocation();
+	AbsorbFromDistanceCm = FromCentre.Size();
+	AbsorbHitDirection = FromCentre.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	AbsorbFromMeshScale = Mesh->GetRelativeScale3D();
+	AbsorbBeam = Planet.StartAbsorbBeam(AbsorbHitDirection);
 }
 
 void ACargoActor::TickAbsorb(const float DeltaSeconds)
@@ -199,17 +200,26 @@ void ACargoActor::TickAbsorb(const float DeltaSeconds)
 		Destroy();
 		return;
 	}
-	AbsorbElapsedS = FMath::Min(AbsorbElapsedS + DeltaSeconds, Planet->AbsorbDurationS);
-	const float Alpha = AbsorbElapsedS / Planet->AbsorbDurationS;
-	// Ease-in: slow at the rim, fast at the core, so the cargo reads as dragged in rather than flown in.
-	SetActorRelativeLocation(FMath::Lerp(AbsorbFromRelativeLocation, FVector::ZeroVector, double(FMath::Pow(Alpha, 3.f))));
-	Mesh->SetRelativeScale3D(FMath::Lerp(AbsorbFromMeshScale, FVector::ZeroVector, double(Alpha)));
-	SelfSpinDeg = FMath::Fmod(SelfSpinDeg + GetDefinitionOrDefault().SelfSpinDegS * (1.f + 3.f * Alpha) * DeltaSeconds, 360.f);
+	const FPlanetCaptureTuning Tuning = Planet->GetCaptureTuning();
+	AbsorbSpeedCmS = FMath::Max(AbsorbSpeedCmS + Tuning.AccelerationCmS2 * DeltaSeconds, double(Tuning.MinimumSpeedCmS));
+
+	// Measured from where the planet is now, so an orbiting planet carries the pull with it.
+	const FVector Centre = Planet->GetActorLocation();
+	const FVector FromCentre = GetActorLocation() - Centre;
+	const double DistanceCm = FMath::Max(FromCentre.Size() - AbsorbSpeedCmS * DeltaSeconds, 0.0);
+	SetActorLocation(Centre + FromCentre.GetSafeNormal(UE_SMALL_NUMBER, AbsorbHitDirection) * DistanceCm);
+
+	const double SurfaceCm = Planet->VisualRadius;
+	const double Progress = FMath::Clamp(
+		(AbsorbFromDistanceCm - DistanceCm) / FMath::Max(AbsorbFromDistanceCm - SurfaceCm, 1.0), 0.0, 1.0);
+	Mesh->SetRelativeScale3D(FMath::Lerp(AbsorbFromMeshScale, FVector::ZeroVector, Progress));
+	SelfSpinDeg = FMath::Fmod(SelfSpinDeg + GetDefinitionOrDefault().SelfSpinDegS * (1.f + 3.f * Progress) * DeltaSeconds, 360.f);
 	Mesh->SetRelativeRotation(FRotator(0.f, SelfSpinDeg, 0.f));
 
-	if (Alpha >= 1.f)
+	if (DistanceCm <= SurfaceCm)
 	{
 		Planet->PlayImpulse(AbsorbHitDirection);
+		Planet->StopAbsorbBeam(AbsorbBeam.Get());
 		Destroy();
 	}
 }

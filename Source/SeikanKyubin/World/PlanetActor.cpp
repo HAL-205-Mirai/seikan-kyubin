@@ -6,6 +6,10 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/UObjectIterator.h"
 #include "World/OrbitActor.h"
@@ -27,6 +31,8 @@ namespace PlanetActorPrivate
 	const TCHAR* const GlowPowerParameterName = TEXT("GlowPower");
 	const TCHAR* const GlowInnerRatioParameterName = TEXT("GlowInnerRatio");
 	const TCHAR* const FadeStrengthParameterName = TEXT("FadeStrength");
+	const TCHAR* const AbsorbEffectPath = TEXT("/Game/Cargo/NS_CargoAbsorb.NS_CargoAbsorb");
+	const TCHAR* const CaptureSettingsPath = TEXT("/Game/World/DA_PlanetCapture.DA_PlanetCapture");
 
 	/** Closer than this to the orbit centre, a dragged body has no reliable angle. */
 	constexpr double MinimumRadiusForAngle = 1.0;
@@ -109,6 +115,11 @@ APlanetActor::APlanetActor()
 		PlanetActorPrivate::StarMaterialPath);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterialFinder(
 		PlanetActorPrivate::GlowMaterialPath);
+	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> AbsorbEffectFinder(PlanetActorPrivate::AbsorbEffectPath);
+	AbsorbEffect = AbsorbEffectFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UPlanetCaptureSettings> CaptureSettingsFinder(
+		PlanetActorPrivate::CaptureSettingsPath);
+	CaptureSettings = CaptureSettingsFinder.Object;
 
 	BodyMesh = BodyMeshFinder.Object;
 	PlanetMaterial = PlanetMaterialFinder.Object;
@@ -315,7 +326,7 @@ void APlanetActor::ApplyAppearance()
 	if (CaptureSphere)
 	{
 		CaptureSphere->SetRelativeLocation(FVector::ZeroVector);
-		CaptureSphere->SetSphereRadius(CanCapture() ? CaptureRadius : 0.f);
+		CaptureSphere->SetSphereRadius(GetCaptureRadius());
 		ApplyCaptureSphereVisibility();
 	}
 
@@ -333,6 +344,64 @@ void APlanetActor::ApplyCaptureSphereVisibility()
 	bShow |= PlanetActorPrivate::ShowCaptureSphere != 0;
 #endif
 	CaptureSphere->SetVisibility(bShow && CanCapture());
+}
+
+FPlanetCaptureTuning APlanetActor::GetCaptureTuning() const
+{
+	const UPlanetCaptureSettings* Shared = CaptureSettings ? CaptureSettings.Get() : GetDefault<UPlanetCaptureSettings>();
+	return CaptureOverrides.ApplyTo(Shared->Tuning);
+}
+
+float APlanetActor::GetCaptureRadius() const
+{
+	return bIsStar ? 0.f : VisualRadius * GetCaptureTuning().CaptureRadiusScale;
+}
+
+UNiagaraComponent* APlanetActor::StartAbsorbBeam(const FVector& HitDirection)
+{
+	if (!AbsorbEffect)
+	{
+		return nullptr;
+	}
+	const FPlanetCaptureTuning Tuning = GetCaptureTuning();
+	const FVector OuterEnd = GetActorLocation() + HitDirection * (VisualRadius + Tuning.BeamLengthCm);
+	UNiagaraComponent* Beam = UNiagaraFunctionLibrary::SpawnSystemAttached(AbsorbEffect, Root, NAME_None, OuterEnd,
+		(-HitDirection).Rotation(), EAttachLocation::KeepWorldPosition, true, false);
+	if (!Beam)
+	{
+		return nullptr;
+	}
+	// A ring covers the beam in its lifetime, so it fades out on the surface. The values are set before Activate,
+	// because the system's warmup runs there with them and fills the beam before the first frame.
+	const float RingLifetimeS = Tuning.BeamLengthCm / Tuning.RingSpeedCmS;
+	Beam->SetVariableVec3(TEXT("User.RingVelocity"), FVector(Tuning.RingSpeedCmS, 0.0, 0.0));
+	Beam->SetVariableFloat(TEXT("User.RingLifetime"), RingLifetimeS);
+	Beam->SetVariableFloat(TEXT("User.RingSpawnRate"), Tuning.RingLayers / RingLifetimeS);
+	// The sprite size is a full width; the radii are half widths.
+	Beam->SetVariableVec2(TEXT("User.RingSpriteSize"), FVector2D(2.f * Tuning.RingBaseRadiusCm * Tuning.OuterRingScale));
+	Beam->SetVariableFloat(TEXT("User.RingInnerScale"), Tuning.InnerRingScale / Tuning.OuterRingScale);
+	Beam->SetVariableFloat(TEXT("User.RingFadeInS"), Tuning.RingFadeInS);
+	Beam->SetVariableFloat(TEXT("User.RingFadeOutS"), Tuning.RingFadeOutS);
+	Beam->SetVariableFloat(TEXT("User.BeamFadeInS"), Tuning.BeamFadeInS);
+	Beam->Activate();
+	return Beam;
+}
+
+void APlanetActor::StopAbsorbBeam(UNiagaraComponent* Beam)
+{
+	if (!Beam)
+	{
+		return;
+	}
+	const float StopDelayS = GetCaptureTuning().EffectStopDelayS;
+	if (StopDelayS <= 0.f)
+	{
+		Beam->Deactivate();
+		return;
+	}
+	FTimerHandle StopTimer;
+	GetWorldTimerManager().SetTimer(StopTimer, FTimerDelegate::CreateWeakLambda(Beam, [Beam]() { Beam->Deactivate(); }),
+		StopDelayS, false);
 }
 
 void APlanetActor::PlayImpulse(const FVector& HitDirection)

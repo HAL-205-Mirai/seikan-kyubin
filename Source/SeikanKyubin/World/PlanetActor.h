@@ -2,11 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "World/PlanetCaptureSettings.h"
 #include "World/SolarSystemPreset.h"
 #include "PlanetActor.generated.h"
 
 class AOrbitActor;
 class UMaterialInstanceDynamic;
+class UNiagaraComponent;
+class UNiagaraSystem;
 class UMaterialInterface;
 class USceneComponent;
 class USphereComponent;
@@ -51,18 +54,33 @@ public:
 	UPROPERTY(EditAnywhere, Category="Planet") float CollisionRadius = 400.f;
 	UPROPERTY(EditAnywhere, Category="Planet") FLinearColor Color = FLinearColor::White;
 
-	/** A launched cargo that enters this sphere is pulled into the planet. The star never captures. */
-	UPROPERTY(EditAnywhere, Category="Capture", meta=(ClampMin="0")) float CaptureRadius = 600.f;
+	/** The capture tuning this planet shares with others; null uses the class defaults of FPlanetCaptureTuning. */
+	UPROPERTY(EditAnywhere, Category="Capture") TObjectPtr<UPlanetCaptureSettings> CaptureSettings;
 
-	/** Seconds a captured cargo takes to reach the centre. */
-	UPROPERTY(EditAnywhere, Category="Capture", meta=(ClampMin="0.01")) float AbsorbDurationS = 0.8f;
+	/** Values of CaptureSettings this planet replaces; only the ticked ones apply. */
+	UPROPERTY(EditAnywhere, Category="Capture") FPlanetCaptureOverrides CaptureOverrides;
+
+	/** CaptureSettings with CaptureOverrides applied. */
+	FPlanetCaptureTuning GetCaptureTuning() const;
+
+	/** VisualRadius times the tuning's CaptureRadiusScale; 0 for the star, which never captures. */
+	float GetCaptureRadius() const;
+
+	bool CanCapture() const { return GetCaptureRadius() > 0.f; }
 
 	/** Draws the capture sphere, in the editor and in play; seikan.Planet.ShowCaptureSphere 1 also draws it in play. */
 	UPROPERTY(EditAnywhere, Category="Capture") bool bDrawCaptureSphere = false;
 
-	bool CanCapture() const { return !bIsStar && CaptureRadius > 0.f; }
+	/** The beam's rings. Its local +X must point along the flow; it must loop and warm up to fill the beam. */
+	UPROPERTY(EditDefaultsOnly, Category="Capture") TObjectPtr<UNiagaraSystem> AbsorbEffect;
 
-	/** Called when a captured cargo reaches the centre; HitDirection points from the centre to where it entered. */
+	/** Starts the beam on the surface at HitDirection from the centre, already full of rings; null without an asset. */
+	UNiagaraComponent* StartAbsorbBeam(const FVector& HitDirection);
+
+	/** Stops the beam making rings after the tuning's EffectStopDelayS; the rings in flight finish their path. */
+	void StopAbsorbBeam(UNiagaraComponent* Beam);
+
+	/** Called when a captured cargo reaches the surface; HitDirection points from the centre to where it hit. */
 	void PlayImpulse(const FVector& HitDirection);
 
 	/** Shows CaptureSphere when bDrawCaptureSphere or the console variable asks for it. */

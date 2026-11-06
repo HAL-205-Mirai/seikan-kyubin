@@ -16,8 +16,10 @@ BEGIN_DEFINE_SPEC(FPlanetCaptureSpec, "SeikanKyubin.World.PlanetCapture",
 	{
 		APlanetActor* Planet = World->SpawnActor<APlanetActor>(FVector::ZeroVector, FRotator::ZeroRotator);
 		Planet->bIsStar = bIsStar;
-		Planet->CaptureRadius = 600.f;
-		Planet->AbsorbDurationS = 0.5f;
+		// Off the shared asset, so a retuned DA_PlanetCapture cannot move these numbers.
+		Planet->CaptureSettings = nullptr;
+		Planet->CaptureOverrides.bOverride_CaptureRadiusScale = true;
+		Planet->CaptureOverrides.CaptureRadiusScale = 600.f / Planet->VisualRadius;
 		return Planet;
 	}
 
@@ -53,20 +55,38 @@ void FPlanetCaptureSpec::Define()
 		World = nullptr;
 	});
 
-	It("pulls a launched cargo inside the capture sphere to the centre, then destroys it", [this]()
+	It("flies a launched cargo into the planet at its launch speed and destroys it on the surface", [this]()
 	{
-		APlanetActor* Planet = SpawnPlanet(false);
+		SpawnPlanet(false);
 		ACargoActor* Cargo = LaunchCargoAt(FVector(500.0, 0.0, 0.0), FVector::ZeroVector);
+		const double LaunchSpeed = Cargo->GetVelocity().Size();
 
 		TickActor(Cargo, 0.f);
 		TestTrue(TEXT("absorbed"), Cargo->GetState() == ECargoState::Absorbed);
 
-		TickActor(Cargo, Planet->AbsorbDurationS * 0.5f);
-		TestTrue(TEXT("halfway is closer than the start"), Cargo->GetActorLocation().Size() < 500.0);
+		TickActor(Cargo, 0.005f);
+		TestEqual(TEXT("moved at the launch speed"), Cargo->GetActorLocation().X, 500.0 - LaunchSpeed * 0.005, 1.0);
 		TestTrue(TEXT("mesh shrinks"), Cargo->GetMesh()->GetRelativeScale3D().X < 1.0);
 
-		TickActor(Cargo, Planet->AbsorbDurationS);
-		TestTrue(TEXT("destroyed on arrival"), !IsValid(Cargo));
+		TickActor(Cargo, 1.f);
+		TestTrue(TEXT("destroyed on the surface"), !IsValid(Cargo));
+	});
+
+	It("slows a cargo no further than the minimum speed, so it still reaches the surface", [this]()
+	{
+		APlanetActor* Planet = SpawnPlanet(false);
+		Planet->CaptureOverrides.bOverride_AccelerationCmS2 = true;
+		Planet->CaptureOverrides.AccelerationCmS2 = -1.e6f;
+		Planet->CaptureOverrides.bOverride_MinimumSpeedCmS = true;
+		Planet->CaptureOverrides.MinimumSpeedCmS = 300.f;
+		ACargoActor* Cargo = LaunchCargoAt(FVector(500.0, 0.0, 0.0), FVector::ZeroVector);
+
+		TickActor(Cargo, 0.f);
+		TickActor(Cargo, 0.1f);
+		TestEqual(TEXT("moved at the minimum speed"), Cargo->GetActorLocation().X, 500.0 - 300.0 * 0.1, 1.0);
+
+		TickActor(Cargo, 0.3f);
+		TestTrue(TEXT("destroyed on the surface"), !IsValid(Cargo));
 	});
 
 	It("catches a flight segment that steps over the sphere in one tick", [this]()
@@ -89,6 +109,31 @@ void FPlanetCaptureSpec::Define()
 
 		TickActor(Free, 0.1f);
 		TestTrue(TEXT("still floating"), Free->GetState() == ECargoState::Floating);
+	});
+
+	It("scales the capture radius with the planet radius", [this]()
+	{
+		APlanetActor* Planet = World->SpawnActor<APlanetActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+		Planet->CaptureSettings = nullptr;
+		Planet->VisualRadius = 1000.f;
+		TestEqual(TEXT("radius"), Planet->GetCaptureRadius(),
+			1000.f * GetDefault<UPlanetCaptureSettings>()->Tuning.CaptureRadiusScale, 0.01f);
+	});
+
+	It("replaces only the ticked values of the shared settings", [this]()
+	{
+		UPlanetCaptureSettings* Shared = NewObject<UPlanetCaptureSettings>();
+		Shared->Tuning.BeamLengthCm = 500.f;
+		Shared->Tuning.RingLayers = 7.f;
+		APlanetActor* Planet = World->SpawnActor<APlanetActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+		Planet->CaptureSettings = Shared;
+		Planet->CaptureOverrides.bOverride_RingLayers = true;
+		Planet->CaptureOverrides.RingLayers = 2.f;
+		Planet->CaptureOverrides.BeamLengthCm = 9999.f;
+
+		const FPlanetCaptureTuning Tuning = Planet->GetCaptureTuning();
+		TestEqual(TEXT("ticked value replaced"), Tuning.RingLayers, 2.f);
+		TestEqual(TEXT("unticked value shared"), Tuning.BeamLengthCm, 500.f);
 	});
 
 	It("never captures with the star", [this]()
