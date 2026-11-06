@@ -295,7 +295,9 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	}
 
 	// The guards the fix series added, pinned so they stay.
-	TestEqual(TEXT("a non-finite projection falls back to the ring floor"), FHudAimState::Radius(std::numeric_limits<float>::quiet_NaN()), 12.f, 0.001f);
+	TestEqual(TEXT("a non-finite projection falls back to the ring floor"), FHudAimState::Radius(std::numeric_limits<float>::quiet_NaN(), 2.f), 12.f, 0.001f);
+	TestEqual(TEXT("the ring is the planet's size times the ratio, plus the clearance"), FHudAimState::Radius(50.f, 2.f), 106.f, 0.001f);
+	TestEqual(TEXT("a far planet's ring keeps the floor"), FHudAimState::Radius(2.f, 2.f), 12.f, 0.001f);
 	{
 		FHudComboState NoBlink;
 		NoBlink.Tuning.TimerBlinkPeriod = 0.f;

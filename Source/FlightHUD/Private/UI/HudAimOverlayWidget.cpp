@@ -138,7 +138,7 @@ void UHudAimOverlayWidget::PaintRings(const UFlightHUDWidget& Hud, FHudPainter& 
 		const FVector2f Center = ScreenToLocal(Geometry, M, Ring.ScreenPos.X, Ring.ScreenPos.Y);
 		// The whole reticle scales together, as one group; only the line width stays.
 		const float AcquireScale = FHudAimState::Scale(Ring.Age);
-		const float Radius = M.ScreenLen(FHudAimState::Radius(Ring.ProjectedRadiusPx)) * AcquireScale;
+		const float Radius = M.ScreenLen(FHudAimState::Radius(Ring.ProjectedRadiusPx, RingSizeRatio)) * AcquireScale;
 		const float SpikeHalf = M.ScreenLen(10.f) * AcquireScale;
 		const float Spin = FHudAimState::Spin(Ring.Age);
 		const FLinearColor& Base = FHudAimState::IsLocked(Ring.Age) ? RingLockedColor : RingAcquiringColor;
