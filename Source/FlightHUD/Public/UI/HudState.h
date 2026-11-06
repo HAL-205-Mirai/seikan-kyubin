@@ -163,8 +163,8 @@ struct FHudAimState
 
 	void Reset() { Rings.Reset(); }
 
-	/** Ages the rings still tracked, adds the new ones at their feed age, drops the rest. */
-	void Update(float Dt, TConstArrayView<FHudAimRing> Feed);
+	/** Shows the feed as it is: the feed owns every ring's age. */
+	void Update(TConstArrayView<FHudAimRing> Feed) { Rings = TArray<FHudAimRing>(Feed); }
 
 	/** Screen-pixel radius drawn for a projected target; a non-finite projection falls back to the floor. */
 	static float Radius(float ProjectedRadiusPx)

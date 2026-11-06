@@ -11,7 +11,7 @@ namespace
 	constexpr float AimFrom = 5.5f;
 
 	/** Ring positions are viewport pixels, the space ProjectWorldToScreen returns; the HUD root must fill the viewport. */
-	void AddMockRings(FHudFrameInput& Out, const UUserWidget* Hud)
+	void AddMockRings(FHudFrameInput& Out, const UUserWidget* Hud, float AcquiringAge)
 	{
 		// The HUD widget the source lives inside: its size is the owning player's viewport, not the whole window.
 		const FVector2f Size = Hud ? FVector2f(Hud->GetCachedGeometry().GetAbsoluteSize()) : FVector2f::ZeroVector;
@@ -21,8 +21,8 @@ namespace
 			return;
 		}
 		const FVector2f Center = Size * 0.5f;
-		Out.Rings.Add(FHudAimRing{ 1, Center + FVector2f(-150.f, -40.f) * S, 46.f * S, 1.2f });
-		Out.Rings.Add(FHudAimRing{ 2, Center + FVector2f(170.f, 50.f) * S, 28.f * S, 0.f });
+		Out.Rings.Add(FHudAimRing{ Center + FVector2f(-150.f, -40.f) * S, 46.f * S, 1.2f });
+		Out.Rings.Add(FHudAimRing{ Center + FVector2f(170.f, 50.f) * S, 28.f * S, AcquiringAge });
 	}
 
 	struct FMockEvent
@@ -94,7 +94,7 @@ void UHudMockDataSource::Gather(FHudFrameInput& Out, float DeltaTime)
 	if (CycleTime >= AimFrom)
 	{
 		Out.Mode = EHudMode::Aiming;
-		AddMockRings(Out, Cast<UUserWidget>(GetOuter()));
+		AddMockRings(Out, Cast<UUserWidget>(GetOuter()), CycleTime - AimFrom);
 	}
 
 	LastCycleTime = CycleTime;

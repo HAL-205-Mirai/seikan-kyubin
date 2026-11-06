@@ -341,23 +341,6 @@ float FHudComboState::GhostShake() const
 	return FMath::Sin(GhostAge * 2.f * PI * Tuning.InterruptShakeHz) * Tuning.InterruptShakeAmplitude * Decay;
 }
 
-void FHudAimState::Update(float Dt, TConstArrayView<FHudAimRing> Feed)
-{
-	TArray<FHudAimRing> Next;
-	Next.Reserve(Feed.Num());
-	for (int32 FeedIndex = 0; FeedIndex < Feed.Num(); ++FeedIndex)
-	{
-		const FHudAimRing& Incoming = Feed[FeedIndex];
-		const FHudAimRing* Existing = Incoming.Id != INDEX_NONE
-			? Rings.FindByPredicate([&Incoming](const FHudAimRing& Ring) { return Ring.Id == Incoming.Id; })
-			: (Rings.IsValidIndex(FeedIndex) && Rings[FeedIndex].Id == INDEX_NONE ? &Rings[FeedIndex] : nullptr);
-		FHudAimRing Ring = Incoming;
-		Ring.Age = Existing ? Existing->Age + Dt : Incoming.Age;
-		Next.Add(MoveTemp(Ring));
-	}
-	Rings = MoveTemp(Next);
-}
-
 float FHudAimState::Scale(float Age)
 {
 	const float T = FMath::Clamp(Age, 0.f, 1.f);

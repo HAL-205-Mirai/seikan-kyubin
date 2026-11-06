@@ -161,7 +161,7 @@ private:
 	FHudFrameInput GatherFrameInput(float DeltaTime);
 	FHudFrameInput GatherDemoInput() const;
 	FHudFrameInput GatherFixedPreviewInput() const;
-	void AddDemoRings(FHudFrameInput& In) const;
+	void AddDemoRings(FHudFrameInput& In, float AcquiringAge) const;
 
 	void QueuePreviewEvent(const FHudEventLine& Line);
 	void QueuePreviewSettle(bool bInterrupt);

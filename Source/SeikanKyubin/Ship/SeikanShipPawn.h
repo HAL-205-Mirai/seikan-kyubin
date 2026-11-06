@@ -10,6 +10,7 @@
 
 class ACargoRing;
 class ASolarSystemActor;
+class UCargoTargetingComponent;
 class FWorldBoundaryCallback;
 class UMaterialInterface;
 class UWorldBoundaryVisualComponent;
@@ -119,6 +120,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	float GetDistanceToSystemCentreM() const;
 
+	/** The level's first ASolarSystemActor, cached weakly; null when the level has none. */
+	ASolarSystemActor* GetSolarSystem() const;
+
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	UStaticMeshComponent* GetShipModel() const { return ShipModel; }
 
@@ -189,6 +193,12 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	USeikanScoreComponent* GetScoreComponent() const { return ScoreComponent; }
+
+	/** The planets framed while aim is held, and their lock. Every Seikan ship has one. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<UCargoTargetingComponent> TargetingComponent;
+
+	UCargoTargetingComponent* GetTargetingComponent() const { return TargetingComponent; }
 
 	/**
 	 * The plugin ship reports itself without the prototype's control modes (FlightShipQuery): the pause menu hides
@@ -264,7 +274,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<ACargoRing> CargoRing;
 
-	/** The system actor the last GetDistanceToSystemCentreM() found; weak, so a streamed-out actor is looked up again. */
+	/** The system actor the last GetSolarSystem() found; weak, so a streamed-out actor is looked up again. */
 	mutable TWeakObjectPtr<ASolarSystemActor> CachedSolarSystem;
 
 	/** Said once per ship: the body mesh has no simple sphere, so the collision's numbers do not match the hull. */

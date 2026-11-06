@@ -98,11 +98,11 @@ void UHudAimOverlayWidget::PaintTrackFrame(const UFlightHUDWidget& Hud, FHudPain
 	const float Thickness = M.ScreenLen(TrackFrameThickness);
 
 	const FVector2f Center = ScreenToLocal(Geometry, M, M.ViewportPx.X * 0.5f, M.ViewportPx.Y * 0.5f);
-	const float Left = Center.X - M.DesignLen(180.f);
-	const float Right = Center.X + M.DesignLen(180.f);
-	const float Top = Center.Y - M.DesignLen(101.25f);
-	const float Bottom = Center.Y + M.DesignLen(101.25f);
-	const float Corner = M.DesignLen(14.f);
+	const float Left = Center.X - M.DesignLen(FHudAimFrame::HalfWidth);
+	const float Right = Center.X + M.DesignLen(FHudAimFrame::HalfWidth);
+	const float Top = Center.Y - M.DesignLen(FHudAimFrame::HalfHeight);
+	const float Bottom = Center.Y + M.DesignLen(FHudAimFrame::HalfHeight);
+	const float Corner = M.DesignLen(FHudAimFrame::Corner);
 
 	// Only the two side brackets: a top corner, a straight edge, a bottom corner.
 	TArray<FVector2f> LeftBracket = { FVector2f(Left + 2.f * Corner, Top), FVector2f(Left + Corner, Top) };

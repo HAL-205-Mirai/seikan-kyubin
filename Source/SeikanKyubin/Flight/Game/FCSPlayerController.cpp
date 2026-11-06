@@ -16,6 +16,7 @@
 #include "Score/SeikanScoreComponent.h"
 #include "Score/SeikanScoreHud.h"
 #include "Cargo/CargoRing.h"
+#include "Cargo/CargoTargetingComponent.h"
 #include "Ship/SeikanShipPawn.h"
 
 namespace
@@ -138,6 +139,10 @@ void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 		{
 			Out.CargoCount = Ring->GetHeldCount();
 			Out.CargoMax = Ring->GetCapacity();
+		}
+		for (const FCargoTarget& Target : SeikanShip->GetTargetingComponent()->GetTargets())
+		{
+			Out.Rings.Add(FHudAimRing{ Target.ScreenPos, Target.ProjectedRadiusPx, Target.AgeS });
 		}
 	}
 }

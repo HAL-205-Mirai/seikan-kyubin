@@ -6,6 +6,7 @@
 #include "Chaos/SimCallbackObject.h"
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoRing.h"
+#include "Cargo/CargoTargetingComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -215,6 +216,8 @@ ASeikanShipPawn::ASeikanShipPawn()
 
 	// The score and combo system rides on every Seikan ship; it finds its tuning through the game config.
 	ScoreComponent = CreateDefaultSubobject<USeikanScoreComponent>(TEXT("ScoreComponent"));
+
+	TargetingComponent = CreateDefaultSubobject<UCargoTargetingComponent>(TEXT("TargetingComponent"));
 
 	// Only a shape for the pickup query and its gizmo; the absolute scale keeps the extent free of the body's scale.
 	PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
@@ -755,7 +758,7 @@ ASeikanShipPawn* ASeikanShipPawn::GetPlayerShip(const UObject* WorldContextObjec
 	return PlayerController ? Cast<ASeikanShipPawn>(PlayerController->GetPawn()) : nullptr;
 }
 
-float ASeikanShipPawn::GetDistanceToSystemCentreM() const
+ASolarSystemActor* ASeikanShipPawn::GetSolarSystem() const
 {
 	ASolarSystemActor* SolarSystem = CachedSolarSystem.Get();
 	if (!IsValid(SolarSystem))
@@ -771,6 +774,12 @@ float ASeikanShipPawn::GetDistanceToSystemCentreM() const
 		}
 		CachedSolarSystem = SolarSystem;
 	}
+	return SolarSystem;
+}
+
+float ASeikanShipPawn::GetDistanceToSystemCentreM() const
+{
+	const ASolarSystemActor* SolarSystem = GetSolarSystem();
 
 	// The HUD reads metres, like the rest of the gameplay-facing values; the world is in centimetres.
 	const FVector Centre = SolarSystem ? SolarSystem->GetActorLocation() : FVector::ZeroVector;
