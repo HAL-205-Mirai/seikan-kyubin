@@ -131,6 +131,7 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a full age ring is at its size"), FHudAimState::Scale(1.f), 1.f, 0.001f);
 	TestFalse(TEXT("a ring is not locked before one second"), FHudAimState::IsLocked(0.9f));
 	TestTrue(TEXT("a ring locks at one second"), FHudAimState::IsLocked(1.f));
+	TestEqual(TEXT("a locked ring holds its angle"), FHudAimState::Spin(2.f), 180.f, 0.001f);
 
 	FHudAimState Aim;
 	const FHudAimRing Ring{ FVector2f(100.f, 100.f), 20.f, 0.3f };

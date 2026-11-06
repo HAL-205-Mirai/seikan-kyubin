@@ -136,7 +136,10 @@ void UHudAimOverlayWidget::PaintRings(const UFlightHUDWidget& Hud, FHudPainter& 
 			continue;
 		}
 		const FVector2f Center = ScreenToLocal(Geometry, M, Ring.ScreenPos.X, Ring.ScreenPos.Y);
-		const float Radius = M.ScreenLen(FHudAimState::Radius(Ring.ProjectedRadiusPx)) * FHudAimState::Scale(Ring.Age);
+		// The whole reticle scales together, as one group; only the line width stays.
+		const float AcquireScale = FHudAimState::Scale(Ring.Age);
+		const float Radius = M.ScreenLen(FHudAimState::Radius(Ring.ProjectedRadiusPx)) * AcquireScale;
+		const float SpikeHalf = M.ScreenLen(10.f) * AcquireScale;
 		const float Spin = FHudAimState::Spin(Ring.Age);
 		const FLinearColor& Base = FHudAimState::IsLocked(Ring.Age) ? RingLockedColor : RingAcquiringColor;
 		const FLinearColor Color = Base.CopyWithNewOpacity(Base.A * FHudAimState::Opacity(Ring.Age));
@@ -154,10 +157,10 @@ void UHudAimOverlayWidget::PaintRings(const UFlightHUDWidget& Hud, FHudPainter& 
 		for (int32 Spike = 0; Spike < 4; ++Spike)
 		{
 			const float Degrees = 45.f * (2 * Spike + 1) + Spin;
-			Painter.Lines(Layer, { Polar(Center, Radius - M.ScreenLen(10.f), Degrees), Polar(Center, Radius + M.ScreenLen(10.f), Degrees) }, Color, Thickness);
+			Painter.Lines(Layer, { Polar(Center, Radius - SpikeHalf, Degrees), Polar(Center, Radius + SpikeHalf, Degrees) }, Color, Thickness);
 		}
 
-		const float Cross = M.ScreenLen(5.f);
+		const float Cross = M.ScreenLen(5.f) * AcquireScale;
 		Painter.Lines(Layer, { Center - FVector2f(Cross, 0.f), Center + FVector2f(Cross, 0.f) }, Color, Thickness);
 		Painter.Lines(Layer, { Center - FVector2f(0.f, Cross), Center + FVector2f(0.f, Cross) }, Color, Thickness);
 	}

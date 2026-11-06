@@ -356,7 +356,8 @@ float FHudAimState::Opacity(float Age)
 
 float FHudAimState::Spin(float Age)
 {
-	return Age * 180.f;
+	// Spin only while acquiring, so a locked ring holds its angle.
+	return FMath::Min(Age, 1.f) * 180.f;
 }
 
 bool FHudAimState::IsLocked(float Age)
