@@ -197,6 +197,9 @@ private:
 
 	void TickAbsorb(float DeltaSeconds);
 
+	/** Counts a delivery on the score of the pawn that launched this cargo, if it has one. */
+	void NotifyLauncherOfDelivery() const;
+
 	UPROPERTY(VisibleAnywhere, Category = "Cargo")
 	TObjectPtr<USphereComponent> PhysicsRoot;
 

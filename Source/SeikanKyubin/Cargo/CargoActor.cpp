@@ -6,7 +6,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
 #include "Materials/MaterialInterface.h"
+#include "Score/SeikanScoreComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/PlanetActor.h"
 
@@ -190,6 +192,15 @@ void ACargoActor::BeginAbsorb(APlanetActor& Planet)
 	AbsorbFromMeshScale = Mesh->GetRelativeScale3D();
 }
 
+void ACargoActor::NotifyLauncherOfDelivery() const
+{
+	const APawn* Launcher = GetInstigator();
+	if (USeikanScoreComponent* Score = Launcher ? Launcher->FindComponentByClass<USeikanScoreComponent>() : nullptr)
+	{
+		Score->NotifyDelivery();
+	}
+}
+
 void ACargoActor::TickAbsorb(const float DeltaSeconds)
 {
 	APlanetActor* Planet = AbsorbingPlanet.Get();
@@ -217,6 +228,7 @@ void ACargoActor::TickAbsorb(const float DeltaSeconds)
 	if (DistanceCm <= SurfaceCm)
 	{
 		Planet->PlayImpulse(AbsorbHitDirection);
+		NotifyLauncherOfDelivery();
 		Destroy();
 	}
 }

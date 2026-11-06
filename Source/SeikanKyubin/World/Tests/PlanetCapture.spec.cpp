@@ -1,8 +1,10 @@
 #include "Misc/AutomationTest.h"
 
+#include "Algo/Count.h"
 #include "Cargo/CargoActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "Score/Tests/ScoreTestWorld.h"
 #include "World/PlanetActor.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -151,6 +153,29 @@ void FPlanetCaptureSpec::Define()
 			TestEqual(TEXT("hit direction Y"), Data[1], 1.f);
 			TestEqual(TEXT("max angle in radians"), Data[5], FMath::DegreesToRadians(30.f), 1.e-4f);
 		}
+	});
+
+	It("counts one delivery on the launching ship's score when the cargo reaches the surface", [this]()
+	{
+		SpawnPlanet(false);
+		ASeikanShipPawn* Ship = World->SpawnActor<ASeikanShipPawn>(FVector(100000.0, 0.0, 0.0), FRotator::ZeroRotator);
+		USeikanScoreComponent* Score = Ship->GetScoreComponent();
+		Score->SetTuningForTest(SeikanScoreTest::MakeTestTuning(Ship));
+		ACargoActor* Cargo = World->SpawnActor<ACargoActor>(FVector(500.0, 0.0, 0.0), FRotator::ZeroRotator);
+		Cargo->SetInstigator(Ship);
+		TestTrue(TEXT("launched"), Cargo->Launch(FVector::ZeroVector, FVector::ZeroVector));
+
+		TickActor(Cargo, 0.f);
+		TickActor(Cargo, 1.f);
+		TestTrue(TEXT("destroyed on the surface"), !IsValid(Cargo));
+
+		Score->StepForTest(SeikanScoreTest::MakeSample(Ship->GetActorLocation()), 0.1f);
+		const FSeikanScoreDrain Drain = Score->TakeNotices();
+		const int32 Deliveries = Algo::CountIf(Drain.Notices, [](const FSeikanScoreNotice& Notice)
+		{
+			return Notice.Type == FSeikanScoreNotice::EType::Event && Notice.Event.Kind == ESeikanScoreEventKind::Delivery;
+		});
+		TestEqual(TEXT("one delivery"), Deliveries, 1);
 	});
 
 	It("never captures with the star", [this]()

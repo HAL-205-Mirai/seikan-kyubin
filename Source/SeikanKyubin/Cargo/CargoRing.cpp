@@ -5,6 +5,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 
 namespace
 {
@@ -181,6 +182,8 @@ void ACargoRing::LaunchPendingIfReady(const float DeltaSeconds)
 		return;
 	}
 	const AActor* Ship = GetAttachParentActor();
+	// The ship that launched it gets the delivery when the cargo reaches a planet.
+	Slots[Index].Cargo->SetInstigator(Cast<APawn>(GetOwner()));
 	if (!Slots[Index].Cargo->Launch(*AimPoint, Ship ? Ship->GetVelocity() : FVector::ZeroVector))
 	{
 		return;
