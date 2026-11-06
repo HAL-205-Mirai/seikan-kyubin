@@ -16,6 +16,10 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("radius pads to three digits"), FHudFormat::Radius(18.f), FString(TEXT("018")));
 	TestEqual(TEXT("score has thousands separators"), FHudFormat::Score(1250.f), FString(TEXT("1,250")));
 	TestEqual(TEXT("mult keeps one decimal"), FHudFormat::Mult(2.549f), FString(TEXT("2.5")));
+	TestEqual(TEXT("mult rounds 1.25 up"), FHudFormat::Mult(1.25f), FString(TEXT("1.3")));
+	TestEqual(TEXT("mult rounds 2.25 up"), FHudFormat::Mult(2.25f), FString(TEXT("2.3")));
+	TestEqual(TEXT("mult rounds 1.75 up"), FHudFormat::Mult(1.75f), FString(TEXT("1.8")));
+	TestEqual(TEXT("mult shows the cap as 5.0"), FHudFormat::Mult(5.f), FString(TEXT("5.0")));
 	TestEqual(TEXT("ghost is signed and grouped"), FHudFormat::Ghost(1200.f), FString(TEXT("+1,200")));
 	TestEqual(TEXT("delivery chain"), FHudFormat::EventLine({ TEXT("納品"), 200.f, EHudEventKind::Delivery, 3 }), FString(TEXT("納品 +200 ×3")));
 	TestEqual(TEXT("a single delivery has no chain"), FHudFormat::EventLine({ TEXT("納品"), 200.f, EHudEventKind::Delivery, 1 }), FString(TEXT("納品 +200")));
@@ -73,6 +77,37 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the last of the burst is on top"), Burst.Events[0].Text.StartsWith(TEXT("E5")));
 	TestTrue(TEXT("older rows are smaller"), Burst.EventScale(Burst.Events[2]) < Burst.EventScale(Burst.Events[1]));
 
+	// A settle ends the rows the combo belonged to; rows pushed while its ghost is up are dropped.
+	FHudComboState Settled;
+	for (int32 Number = 1; Number <= 3; ++Number)
+	{
+		Settled.Push({ FString::Printf(TEXT("E%d"), Number), 100.f, EHudEventKind::NearMiss, 1 });
+	}
+	Settled.Update(0.f, 0.f, 300.f, 1.f);
+	TestEqual(TEXT("one row is shown before the settle"), Settled.Events.Num(), 1);
+	Settled.Settle(300.f, false);
+	TestTrue(TEXT("a settle raises the ghost"), Settled.bGhost);
+	TestTrue(TEXT("a settle clears the shown rows"), Settled.Events.IsEmpty());
+	TestTrue(TEXT("a settle clears the queued rows"), Settled.PendingEvents.IsEmpty());
+	TestEqual(TEXT("a settle clears the row cooldown"), Settled.EventCooldown, 0.f, 0.001f);
+	Settled.Push({ TEXT("NEW"), 100.f, EHudEventKind::NearMiss, 1 });
+	Settled.Update(0.f, 300.f, 0.f, 1.f);
+	TestTrue(TEXT("a row pushed during the ghost does not show"), Settled.Events.IsEmpty());
+	TestTrue(TEXT("a row pushed during the ghost is not queued"), Settled.PendingEvents.IsEmpty());
+	Settled.Update(Settled.Tuning.GhostLife, 300.f, 0.f, 1.f);
+	TestFalse(TEXT("the ghost lands"), Settled.bGhost);
+	Settled.Update(0.f, 300.f, 0.f, 1.f);
+	TestTrue(TEXT("no row shows after the landing"), Settled.Events.IsEmpty());
+	Settled.Update(Settled.Tuning.EventInterval, 300.f, 0.f, 1.f);
+	TestTrue(TEXT("no row follows later either"), Settled.Events.IsEmpty());
+
+	Settled.Push({ TEXT("AFTER"), 100.f, EHudEventKind::NearMiss, 1 });
+	Settled.Update(0.f, 300.f, 0.f, 1.f);
+	if (TestEqual(TEXT("a row pushed after the landing shows at once"), Settled.Events.Num(), 1))
+	{
+		TestTrue(TEXT("the row shown after the landing is the new one"), Settled.Events[0].Text.StartsWith(TEXT("AFTER")));
+	}
+
 	// The timing comes from the tuning, so a config asset can change it.
 	FHudComboState Slow;
 	Slow.Tuning.GhostLife = 2.f;
@@ -105,6 +140,158 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a tracked ring ages"), Aim.Rings[0].Age, 0.5f, 0.001f);
 	Aim.Update(0.5f, TConstArrayView<FHudAimRing>());
 	TestTrue(TEXT("rings the feed no longer lists are dropped"), Aim.Rings.IsEmpty());
+
+	// A new session restarts the HUD from the frame's energy and forgets the old combo, rows, ghost and rings.
+	FHudAimState OldAim;
+	const FHudAimRing Locked{ 1, FVector2f(10.f, 10.f), 4.f, 0.f };
+	OldAim.Update(1.f, TConstArrayView<FHudAimRing>(&Locked, 1));
+	FHudInstrumentState OldInstrument;
+	OldInstrument.DisplayEnergy = 0.9f;
+
+	// A ghost: the reset clears it.
+	FHudComboState GhostSession;
+	GhostSession.Settle(100.f, false);
+	GhostSession.Update(0.f, 100.f, 0.f, 1.f);
+	TestTrue(TEXT("the reset test has a ghost to clear"), GhostSession.bGhost);
+	HudResetForNewSession(GhostSession, OldAim, OldInstrument, 0.2f);
+	TestFalse(TEXT("a new session has no ghost"), GhostSession.bGhost);
+	TestTrue(TEXT("a new session has no rows"), GhostSession.Events.IsEmpty());
+	TestTrue(TEXT("a new session has no queued rows"), GhostSession.PendingEvents.IsEmpty());
+
+	// No ghost, one row shown and one queued: the reset clears both lists.
+	FHudComboState RowSession;
+	RowSession.Push({ TEXT("SHOWN"), 100.f, EHudEventKind::NearMiss, 1 });
+	RowSession.Push({ TEXT("QUEUED"), 100.f, EHudEventKind::NearMiss, 1 });
+	RowSession.Update(0.f, 0.f, 0.f, 1.f);
+	TestTrue(TEXT("the reset test has a shown row to clear"), !RowSession.Events.IsEmpty());
+	TestTrue(TEXT("the reset test has a queued row to clear"), !RowSession.PendingEvents.IsEmpty());
+	HudResetForNewSession(RowSession, OldAim, OldInstrument, 0.2f);
+	TestFalse(TEXT("a new session has no ghost"), RowSession.bGhost);
+	TestTrue(TEXT("a new session has no rows"), RowSession.Events.IsEmpty());
+	TestTrue(TEXT("a new session has no queued rows"), RowSession.PendingEvents.IsEmpty());
+	TestEqual(TEXT("a new session has no row cooldown"), RowSession.EventCooldown, 0.f, 0.001f);
+
+	TestTrue(TEXT("a new session has no rings"), OldAim.Rings.IsEmpty());
+	TestEqual(TEXT("a new session starts the energy from the frame"), OldInstrument.DisplayEnergy, 0.2f, 0.001f);
+
+	// A combo opened behind a ghost is not on screen yet: its pool stays current, its event rows are dropped,
+	// and the landing shows the current state. Scoring is untouched; only the HUD's display waits.
+	{
+		FHudComboState GhostPoolCurrent;
+		GhostPoolCurrent.Settle(100.f, false);
+		GhostPoolCurrent.Update(0.1f, 100.f, 300.f, 2.f);
+		TestEqual(TEXT("the hidden combo's pool is current at once"),
+			GhostPoolCurrent.DisplayPool(), 300.f, 0.001f);
+	}
+	{
+		FHudComboState GhostRowsDropped;
+		GhostRowsDropped.Settle(100.f, false);
+		GhostRowsDropped.Push({ TEXT("A"), 100.f, EHudEventKind::NearMiss, 1 });
+		GhostRowsDropped.Push({ TEXT("B"), 100.f, EHudEventKind::NearMiss, 1 });
+		GhostRowsDropped.Update(0.1f, 100.f, 0.f, 1.f);
+		TestTrue(TEXT("no row shows while the ghost is up"), GhostRowsDropped.Events.IsEmpty());
+		TestTrue(TEXT("no row waits while the ghost is up"), GhostRowsDropped.PendingEvents.IsEmpty());
+		GhostRowsDropped.Update(GhostRowsDropped.Tuning.GhostLife, 100.f, 0.f, 1.f);
+		TestFalse(TEXT("the ghost lands"), GhostRowsDropped.bGhost);
+		TestTrue(TEXT("the dropped rows never show at the landing"), GhostRowsDropped.Events.IsEmpty());
+		TestTrue(TEXT("the dropped rows are never queued"), GhostRowsDropped.PendingEvents.IsEmpty());
+	}
+	{
+		// The widget pushes this frame's events before it settles; the settle clears what was pushed that frame.
+		FHudComboState GhostSettleOrder;
+		GhostSettleOrder.Push({ TEXT("BEFORE"), 100.f, EHudEventKind::NearMiss, 1 });
+		GhostSettleOrder.Settle(100.f, false);
+		GhostSettleOrder.Update(0.f, 100.f, 0.f, 1.f);
+		TestTrue(TEXT("a row pushed before the settle never shows"), GhostSettleOrder.Events.IsEmpty());
+		TestTrue(TEXT("a row pushed before the settle is not queued"), GhostSettleOrder.PendingEvents.IsEmpty());
+	}
+	{
+		FHudComboState GhostLandingRow;
+		GhostLandingRow.Settle(100.f, false);
+		GhostLandingRow.Update(GhostLandingRow.Tuning.GhostLife - 0.05f, 100.f, 0.f, 1.f);
+		TestTrue(TEXT("the ghost is still up before the landing"), GhostLandingRow.bGhost);
+		GhostLandingRow.Push({ TEXT("LANDING"), 100.f, EHudEventKind::NearMiss, 1 });
+		TestTrue(TEXT("a row pushed on the landing frame is dropped"), GhostLandingRow.PendingEvents.IsEmpty());
+		GhostLandingRow.Update(0.05f, 100.f, 0.f, 1.f);
+		TestFalse(TEXT("the ghost lands on that frame"), GhostLandingRow.bGhost);
+		TestTrue(TEXT("the landing-frame row never shows"), GhostLandingRow.Events.IsEmpty());
+	}
+	{
+		FHudComboState GhostLandingPool;
+		GhostLandingPool.Settle(100.f, false);
+		GhostLandingPool.Update(GhostLandingPool.Tuning.GhostLife - 0.05f, 100.f, 0.f, 1.f);
+		TestTrue(TEXT("the ghost is still up just before the landing"), GhostLandingPool.bGhost);
+		GhostLandingPool.Update(0.05f, 100.f, 500.f, 1.f);
+		TestFalse(TEXT("the ghost lands on that frame"), GhostLandingPool.bGhost);
+		TestEqual(TEXT("the landing frame shows the current pool"),
+			GhostLandingPool.DisplayPool(), 500.f, 0.001f);
+
+		GhostLandingPool.Update(GhostLandingPool.Tuning.PoolCountTime * 0.5f, 100.f, 700.f, 1.f);
+		const float GhostLandingPoolValue = GhostLandingPool.DisplayPool();
+		TestTrue(TEXT("the pool counts up again after the landing"),
+			GhostLandingPoolValue > 500.f && GhostLandingPoolValue < 700.f);
+	}
+	{
+		FHudComboState GhostHiddenSettle;
+		GhostHiddenSettle.Settle(100.f, false);
+		GhostHiddenSettle.Update(0.1f, 100.f, 300.f, 1.f);
+		GhostHiddenSettle.Push({ TEXT("HIDDEN"), 100.f, EHudEventKind::NearMiss, 1 });
+		GhostHiddenSettle.Settle(600.f, false);
+		TestEqual(TEXT("the new ghost counts from the hidden combo's pool"),
+			GhostHiddenSettle.GhostValue(), 300.f, 0.001f);
+		TestTrue(TEXT("the hidden combo leaves no row behind"), GhostHiddenSettle.PendingEvents.IsEmpty());
+		GhostHiddenSettle.Update(GhostHiddenSettle.Tuning.GhostLife, 600.f, 0.f, 1.f);
+		TestFalse(TEXT("the hidden combo's ghost lands"), GhostHiddenSettle.bGhost);
+		GhostHiddenSettle.Update(0.f, 600.f, 0.f, 1.f);
+		TestTrue(TEXT("no row appears from the hidden combo"), GhostHiddenSettle.Events.IsEmpty());
+	}
+	{
+		// One ghost has a hidden combo running behind it, the other has none; the ghost itself must not change.
+		FHudComboState GhostComboTiming;
+		FHudComboState GhostPlainTiming;
+		GhostComboTiming.Settle(1000.f, true);
+		GhostPlainTiming.Settle(1000.f, true);
+		GhostComboTiming.Push({ TEXT("HIDDEN"), 100.f, EHudEventKind::NearMiss, 1 });
+		GhostComboTiming.Update(0.25f, 1000.f, 300.f, 2.f);
+		GhostPlainTiming.Update(0.25f, 1000.f, 0.f, 1.f);
+		GhostComboTiming.Update(0.25f, 1000.f, 300.f, 2.f);
+		GhostPlainTiming.Update(0.25f, 1000.f, 0.f, 1.f);
+		TestTrue(TEXT("the hidden combo really changes the pool"),
+			FMath::Abs(GhostComboTiming.DisplayPool() - GhostPlainTiming.DisplayPool()) > 1.f);
+		TestTrue(TEXT("the hidden combo's row was dropped"), GhostComboTiming.PendingEvents.IsEmpty());
+		TestTrue(TEXT("the hidden combo's row is not shown either"), GhostComboTiming.Events.IsEmpty());
+
+		TestEqual(TEXT("the hidden combo's ghost fly at 0.5"),
+			GhostComboTiming.GhostFly(), GhostPlainTiming.GhostFly(), 0.001f);
+		TestEqual(TEXT("the hidden combo's ghost opacity at 0.5"),
+			GhostComboTiming.GhostOpacity(), GhostPlainTiming.GhostOpacity(), 0.001f);
+		TestEqual(TEXT("the hidden combo's ghost count at 0.5"),
+			GhostComboTiming.GhostValue(), GhostPlainTiming.GhostValue(), 0.001f);
+		TestEqual(TEXT("the hidden combo's total hold at 0.5"),
+			GhostComboTiming.TotalHold, GhostPlainTiming.TotalHold, 0.001f);
+
+		GhostComboTiming.Update(0.25f, 1000.f, 300.f, 1.f);
+		GhostPlainTiming.Update(0.25f, 1000.f, 0.f, 1.f);
+		TestEqual(TEXT("the hidden combo's ghost fly at 0.75"),
+			GhostComboTiming.GhostFly(), GhostPlainTiming.GhostFly(), 0.001f);
+		TestEqual(TEXT("the hidden combo's ghost opacity at 0.75"),
+			GhostComboTiming.GhostOpacity(), GhostPlainTiming.GhostOpacity(), 0.001f);
+		TestEqual(TEXT("the hidden combo's ghost count at 0.75"),
+			GhostComboTiming.GhostValue(), GhostPlainTiming.GhostValue(), 0.001f);
+		TestEqual(TEXT("the hidden combo's total hold at 0.75"),
+			GhostComboTiming.TotalHold, GhostPlainTiming.TotalHold, 0.001f);
+
+		GhostComboTiming.Update(1.f, 1000.f, 300.f, 1.f);
+		GhostPlainTiming.Update(1.f, 1000.f, 0.f, 1.f);
+		TestEqual(TEXT("the hidden combo's ghost fly after the landing"),
+			GhostComboTiming.GhostFly(), GhostPlainTiming.GhostFly(), 0.001f);
+		TestEqual(TEXT("the hidden combo's ghost opacity after the landing"),
+			GhostComboTiming.GhostOpacity(), GhostPlainTiming.GhostOpacity(), 0.001f);
+		TestEqual(TEXT("the hidden combo's ghost count after the landing"),
+			GhostComboTiming.GhostValue(), GhostPlainTiming.GhostValue(), 0.001f);
+		TestEqual(TEXT("the hidden combo's total hold after the landing"),
+			GhostComboTiming.TotalHold, GhostPlainTiming.TotalHold, 0.001f);
+	}
 
 	// The guards the fix series added, pinned so they stay.
 	TestEqual(TEXT("a non-finite projection falls back to the ring floor"), FHudAimState::Radius(std::numeric_limits<float>::quiet_NaN()), 12.f, 0.001f);

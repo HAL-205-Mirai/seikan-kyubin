@@ -15,6 +15,7 @@
 #include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Score/SeikanScoreComponent.h"
 #include "Ship/SeikanShipLog.h"
 #include "World/SolarSystemActor.h"
 
@@ -51,6 +52,9 @@ ASeikanShipPawn::ASeikanShipPawn()
 	// without an asset. A Blueprint that points Tuning at another asset overrides them.
 	ShipTuning = CreateDefaultSubobject<USeikanShipTuning>(TEXT("ShipTuning"));
 	Tuning = ShipTuning;
+
+	// The score and combo system rides on every Seikan ship; it finds its tuning through the game config.
+	ScoreComponent = CreateDefaultSubobject<USeikanScoreComponent>(TEXT("ScoreComponent"));
 
 	// One scene component per attach point, named after it, on its row's parent; GetAttachPoint finds it by that
 	// name. Construction places them.

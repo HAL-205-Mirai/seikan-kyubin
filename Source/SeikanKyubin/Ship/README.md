@@ -20,6 +20,10 @@ if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
 }
 ```
 
+The ship also carries the score and combo system: `GetScoreComponent()` returns its `USeikanScoreComponent`. See
+[the score README](../Score/README.md) for the rules, the tuning asset, the delivery and match-end hooks, the
+`NearMissTarget` tag, the audio delegates and the debug commands.
+
 ## Reading the flight
 
 `GetTelemetry()` returns a copy of `FFlightTelemetry`; read it once per frame.

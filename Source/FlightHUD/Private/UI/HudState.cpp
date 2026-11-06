@@ -70,7 +70,8 @@ FString FHudFormat::Score(float Value)
 
 FString FHudFormat::Mult(float Value)
 {
-	return FString::Printf(TEXT("%.1f"), Value);
+	// Printf breaks exact ties to even (1.25 prints 1.2), so round to the shown tenth first, as the prototype does.
+	return FString::Printf(TEXT("%.1f"), FMath::RoundToFloat(Value * 10.f) / 10.f);
 }
 
 FString FHudFormat::Ghost(float Value)
@@ -159,6 +160,11 @@ void FHudComboState::Reset()
 
 void FHudComboState::Push(const FHudEventLine& Line)
 {
+	// A combo opened behind a ghost shows from its current state at the landing; its events are not shown.
+	if (bGhost)
+	{
+		return;
+	}
 	PendingEvents.Add(Line);
 }
 
@@ -200,6 +206,11 @@ void FHudComboState::ShowEvent(const FHudEventLine& Line)
 
 void FHudComboState::Settle(float InScore, bool bInterrupt)
 {
+	// The rows belong to the combo that ends here; a new combo starts a fresh list.
+	Events.Reset();
+	PendingEvents.Reset();
+	EventCooldown = 0.f;
+
 	bGhost = true;
 	GhostAge = 0.f;
 	GhostCount.Duration = Tuning.GhostCountTime;
@@ -215,8 +226,16 @@ void FHudComboState::Update(float Dt, float TotalScore, float InPool, float Mult
 	Total.Duration = Tuning.TotalCountTime;
 	GhostCount.Duration = Tuning.GhostCountTime;
 
-	Pool.Retarget(InPool);
-	Pool.Age += Dt;
+	// A combo opened behind a ghost is not on screen yet, so it shows its current pool at the landing.
+	if (bGhost)
+	{
+		Pool.Snap(InPool);
+	}
+	else
+	{
+		Pool.Retarget(InPool);
+		Pool.Age += Dt;
+	}
 
 	// The hold eats the frame's time first, so the total starts counting only once the ghost has landed.
 	float Remaining = Dt;
@@ -360,4 +379,11 @@ float FHudAimState::Spin(float Age)
 bool FHudAimState::IsLocked(float Age)
 {
 	return Age >= 1.f;
+}
+
+void HudResetForNewSession(FHudComboState& Combo, FHudAimState& Aim, FHudInstrumentState& Instrument, float Energy01)
+{
+	Combo.Reset();
+	Aim.Reset();
+	Instrument.Reset(Energy01);
 }

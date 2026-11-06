@@ -12,6 +12,7 @@ class ASolarSystemActor;
 class UEnhancedInputComponent;
 class UEnhancedInputLocalPlayerSubsystem;
 class UInputMappingContext;
+class USeikanScoreComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
@@ -154,6 +155,16 @@ public:
 	/** The mesh ShipModel shows; left empty, the model shows nothing. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<UStaticMesh> ShipModelMesh;
+
+	/**
+	 * The score and combo system: it reads this ship's telemetry and flight events, runs the rules and publishes the
+	 * results for the HUD and audio. Every Seikan ship has one; nothing has to be set in a Blueprint.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USeikanScoreComponent> ScoreComponent;
+
+	UFUNCTION(BlueprintPure, Category = "Ship")
+	USeikanScoreComponent* GetScoreComponent() const { return ScoreComponent; }
 
 	/**
 	 * The plugin ship reports itself without the prototype's control modes (FlightShipQuery): the pause menu hides
