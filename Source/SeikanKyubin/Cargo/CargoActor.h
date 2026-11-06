@@ -8,7 +8,6 @@ class UCargoDefinition;
 class USphereComponent;
 class UStaticMeshComponent;
 class APlanetActor;
-class UNiagaraComponent;
 
 UENUM(BlueprintType)
 enum class ECargoState : uint8
@@ -193,7 +192,7 @@ private:
 	/** The capturing planet whose capture sphere this tick's flight segment touched, or null. */
 	APlanetActor* FindCapturingPlanet() const;
 
-	/** Stops the physics and starts the planet's beam; TickAbsorb flies the cargo into the planet at its own speed. */
+	/** Stops the physics; TickAbsorb flies the cargo into the planet at its own speed. */
 	void BeginAbsorb(APlanetActor& Planet);
 
 	void TickAbsorb(float DeltaSeconds);
@@ -242,5 +241,4 @@ private:
 	double AbsorbFromDistanceCm = 0.0;
 	FVector AbsorbFromMeshScale = FVector::OneVector;
 	FVector AbsorbHitDirection = FVector::UpVector;
-	TWeakObjectPtr<UNiagaraComponent> AbsorbBeam;
 };

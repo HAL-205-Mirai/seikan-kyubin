@@ -6,9 +6,6 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
-#include "NiagaraComponent.h"
-#include "NiagaraFunctionLibrary.h"
-#include "NiagaraSystem.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/UObjectIterator.h"
@@ -31,8 +28,18 @@ namespace PlanetActorPrivate
 	const TCHAR* const GlowPowerParameterName = TEXT("GlowPower");
 	const TCHAR* const GlowInnerRatioParameterName = TEXT("GlowInnerRatio");
 	const TCHAR* const FadeStrengthParameterName = TEXT("FadeStrength");
-	const TCHAR* const AbsorbEffectPath = TEXT("/Game/Cargo/NS_CargoAbsorb.NS_CargoAbsorb");
 	const TCHAR* const CaptureSettingsPath = TEXT("/Game/World/DA_PlanetCapture.DA_PlanetCapture");
+	const TCHAR* const ImpulseMaterialPath = TEXT("/Game/World/M_PlanetImpulse.M_PlanetImpulse");
+
+	/** The impulse shell sits just outside the body, so it draws over the surface without fighting it for depth. */
+	constexpr float ImpulseShellExtent = 1.01f;
+
+	/** Custom primitive data slots M_PlanetImpulse reads. */
+	constexpr int32 ImpulseHitDirectionIndex = 0;
+	constexpr int32 ImpulseStartTimeIndex = 3;
+	constexpr int32 ImpulseDurationIndex = 4;
+	constexpr int32 ImpulseMaxAngleIndex = 5;
+	constexpr int32 ImpulseWidthIndex = 6;
 
 	/** Closer than this to the orbit centre, a dragged body has no reliable angle. */
 	constexpr double MinimumRadiusForAngle = 1.0;
@@ -115,11 +122,21 @@ APlanetActor::APlanetActor()
 		PlanetActorPrivate::StarMaterialPath);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterialFinder(
 		PlanetActorPrivate::GlowMaterialPath);
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> AbsorbEffectFinder(PlanetActorPrivate::AbsorbEffectPath);
-	AbsorbEffect = AbsorbEffectFinder.Object;
 	static ConstructorHelpers::FObjectFinder<UPlanetCaptureSettings> CaptureSettingsFinder(
 		PlanetActorPrivate::CaptureSettingsPath);
 	CaptureSettings = CaptureSettingsFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ImpulseMaterialFinder(
+		PlanetActorPrivate::ImpulseMaterialPath);
+	ImpulseShell = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ImpulseShell"));
+	ImpulseShell->SetupAttachment(Root);
+	ImpulseShell->SetStaticMesh(BodyMeshFinder.Object);
+	ImpulseShell->SetMaterial(0, ImpulseMaterialFinder.Object);
+	ImpulseShell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ImpulseShell->SetGenerateOverlapEvents(false);
+	ImpulseShell->SetCanEverAffectNavigation(false);
+	ImpulseShell->SetCastShadow(false);
+	ImpulseShell->SetVisibility(false);
 
 	BodyMesh = BodyMeshFinder.Object;
 	PlanetMaterial = PlanetMaterialFinder.Object;
@@ -323,6 +340,18 @@ void APlanetActor::ApplyAppearance()
 		Collider->SetSphereRadius(CollisionRadius);
 	}
 
+	// A body that cannot be scaled has no surface for the impulse, and UniformScaleForRadius() already reported it.
+	if (ImpulseShell && VisualRadius > 0.f)
+	{
+		if (BodyMesh && ImpulseShell->GetStaticMesh() != BodyMesh)
+		{
+			ImpulseShell->SetStaticMesh(BodyMesh);
+		}
+		ImpulseShell->SetRelativeLocation(FVector::ZeroVector);
+		ImpulseShell->SetRelativeScale3D(
+			FVector(UniformScaleForRadius(ImpulseShell, VisualRadius * PlanetActorPrivate::ImpulseShellExtent)));
+	}
+
 	if (CaptureSphere)
 	{
 		CaptureSphere->SetRelativeLocation(FVector::ZeroVector);
@@ -357,55 +386,33 @@ float APlanetActor::GetCaptureRadius() const
 	return bIsStar ? 0.f : VisualRadius * GetCaptureTuning().CaptureRadiusScale;
 }
 
-UNiagaraComponent* APlanetActor::StartAbsorbBeam(const FVector& HitDirection)
-{
-	if (!AbsorbEffect)
-	{
-		return nullptr;
-	}
-	const FPlanetCaptureTuning Tuning = GetCaptureTuning();
-	const FVector OuterEnd = GetActorLocation() + HitDirection * (VisualRadius + Tuning.BeamLengthCm);
-	UNiagaraComponent* Beam = UNiagaraFunctionLibrary::SpawnSystemAttached(AbsorbEffect, Root, NAME_None, OuterEnd,
-		(-HitDirection).Rotation(), EAttachLocation::KeepWorldPosition, true, false);
-	if (!Beam)
-	{
-		return nullptr;
-	}
-	// A ring covers the beam in its lifetime, so it fades out on the surface. The values are set before Activate,
-	// because the system's warmup runs there with them and fills the beam before the first frame.
-	const float RingLifetimeS = Tuning.BeamLengthCm / Tuning.RingSpeedCmS;
-	Beam->SetVariableVec3(TEXT("User.RingVelocity"), FVector(Tuning.RingSpeedCmS, 0.0, 0.0));
-	Beam->SetVariableFloat(TEXT("User.RingLifetime"), RingLifetimeS);
-	Beam->SetVariableFloat(TEXT("User.RingSpawnRate"), Tuning.RingLayers / RingLifetimeS);
-	// The sprite size is a full width; the radii are half widths.
-	Beam->SetVariableVec2(TEXT("User.RingSpriteSize"), FVector2D(2.f * Tuning.RingBaseRadiusCm * Tuning.OuterRingScale));
-	Beam->SetVariableFloat(TEXT("User.RingInnerScale"), Tuning.InnerRingScale / Tuning.OuterRingScale);
-	Beam->SetVariableFloat(TEXT("User.RingFadeInS"), Tuning.RingFadeInS);
-	Beam->SetVariableFloat(TEXT("User.RingFadeOutS"), Tuning.RingFadeOutS);
-	Beam->SetVariableFloat(TEXT("User.BeamFadeInS"), Tuning.BeamFadeInS);
-	Beam->Activate();
-	return Beam;
-}
-
-void APlanetActor::StopAbsorbBeam(UNiagaraComponent* Beam)
-{
-	if (!Beam)
-	{
-		return;
-	}
-	const float StopDelayS = GetCaptureTuning().EffectStopDelayS;
-	if (StopDelayS <= 0.f)
-	{
-		Beam->Deactivate();
-		return;
-	}
-	FTimerHandle StopTimer;
-	GetWorldTimerManager().SetTimer(StopTimer, FTimerDelegate::CreateWeakLambda(Beam, [Beam]() { Beam->Deactivate(); }),
-		StopDelayS, false);
-}
 
 void APlanetActor::PlayImpulse(const FVector& HitDirection)
 {
+	if (!ImpulseShell || !GetWorld())
+	{
+		return;
+	}
+	// ponytail: one impulse per planet at a time; a newer hit restarts it. Add custom data slots for overlapping hits.
+	const FPlanetCaptureTuning Tuning = GetCaptureTuning();
+	ImpulseShell->SetCustomPrimitiveDataVector3(PlanetActorPrivate::ImpulseHitDirectionIndex, HitDirection);
+	// The material's Time node reads the world's time, so the start time is on the same clock.
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetActorPrivate::ImpulseStartTimeIndex, GetWorld()->GetTimeSeconds());
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetActorPrivate::ImpulseDurationIndex, Tuning.ImpulseDurationS);
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetActorPrivate::ImpulseMaxAngleIndex,
+		FMath::DegreesToRadians(Tuning.ImpulseMaxAngleDeg));
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetActorPrivate::ImpulseWidthIndex,
+		FMath::DegreesToRadians(Tuning.ImpulseWidthDeg));
+	ImpulseShell->SetVisibility(true);
+
+	TWeakObjectPtr<UStaticMeshComponent> Shell = ImpulseShell;
+	GetWorldTimerManager().SetTimer(ImpulseHideTimer, FTimerDelegate::CreateWeakLambda(this, [Shell]()
+	{
+		if (Shell.IsValid())
+		{
+			Shell->SetVisibility(false);
+		}
+	}), Tuning.ImpulseDurationS, false);
 }
 
 void APlanetActor::ApplyBodyMaterial()

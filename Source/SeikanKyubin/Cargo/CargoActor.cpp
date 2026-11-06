@@ -7,7 +7,6 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
-#include "NiagaraComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/PlanetActor.h"
 
@@ -189,7 +188,6 @@ void ACargoActor::BeginAbsorb(APlanetActor& Planet)
 	AbsorbFromDistanceCm = FromCentre.Size();
 	AbsorbHitDirection = FromCentre.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 	AbsorbFromMeshScale = Mesh->GetRelativeScale3D();
-	AbsorbBeam = Planet.StartAbsorbBeam(AbsorbHitDirection);
 }
 
 void ACargoActor::TickAbsorb(const float DeltaSeconds)
@@ -219,7 +217,6 @@ void ACargoActor::TickAbsorb(const float DeltaSeconds)
 	if (DistanceCm <= SurfaceCm)
 	{
 		Planet->PlayImpulse(AbsorbHitDirection);
-		Planet->StopAbsorbBeam(AbsorbBeam.Get());
 		Destroy();
 	}
 }

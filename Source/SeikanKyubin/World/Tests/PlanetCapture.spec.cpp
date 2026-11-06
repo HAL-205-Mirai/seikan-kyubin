@@ -123,17 +123,34 @@ void FPlanetCaptureSpec::Define()
 	It("replaces only the ticked values of the shared settings", [this]()
 	{
 		UPlanetCaptureSettings* Shared = NewObject<UPlanetCaptureSettings>();
-		Shared->Tuning.BeamLengthCm = 500.f;
-		Shared->Tuning.RingLayers = 7.f;
+		Shared->Tuning.ImpulseDurationS = 3.f;
+		Shared->Tuning.ImpulseWidthDeg = 7.f;
 		APlanetActor* Planet = World->SpawnActor<APlanetActor>(FVector::ZeroVector, FRotator::ZeroRotator);
 		Planet->CaptureSettings = Shared;
-		Planet->CaptureOverrides.bOverride_RingLayers = true;
-		Planet->CaptureOverrides.RingLayers = 2.f;
-		Planet->CaptureOverrides.BeamLengthCm = 9999.f;
+		Planet->CaptureOverrides.bOverride_ImpulseWidthDeg = true;
+		Planet->CaptureOverrides.ImpulseWidthDeg = 2.f;
+		Planet->CaptureOverrides.ImpulseDurationS = 9.f;
 
 		const FPlanetCaptureTuning Tuning = Planet->GetCaptureTuning();
-		TestEqual(TEXT("ticked value replaced"), Tuning.RingLayers, 2.f);
-		TestEqual(TEXT("unticked value shared"), Tuning.BeamLengthCm, 500.f);
+		TestEqual(TEXT("ticked value replaced"), Tuning.ImpulseWidthDeg, 2.f);
+		TestEqual(TEXT("unticked value shared"), Tuning.ImpulseDurationS, 3.f);
+	});
+
+	It("shows the surface impulse at the hit direction with the tuning's numbers", [this]()
+	{
+		APlanetActor* Planet = SpawnPlanet(false);
+		Planet->CaptureOverrides.bOverride_ImpulseMaxAngleDeg = true;
+		Planet->CaptureOverrides.ImpulseMaxAngleDeg = 30.f;
+		Planet->PlayImpulse(FVector(0.0, 1.0, 0.0));
+
+		const TArray<float>& Data = Planet->ImpulseShell->GetCustomPrimitiveData().Data;
+		TestTrue(TEXT("shown"), Planet->ImpulseShell->IsVisible());
+		TestTrue(TEXT("seven data slots"), Data.Num() >= 7);
+		if (Data.Num() >= 7)
+		{
+			TestEqual(TEXT("hit direction Y"), Data[1], 1.f);
+			TestEqual(TEXT("max angle in radians"), Data[5], FMath::DegreesToRadians(30.f), 1.e-4f);
+		}
 	});
 
 	It("never captures with the star", [this]()

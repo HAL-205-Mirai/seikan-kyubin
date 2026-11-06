@@ -8,8 +8,6 @@
 
 class AOrbitActor;
 class UMaterialInstanceDynamic;
-class UNiagaraComponent;
-class UNiagaraSystem;
 class UMaterialInterface;
 class USceneComponent;
 class USphereComponent;
@@ -71,15 +69,6 @@ public:
 	/** Draws the capture sphere, in the editor and in play; seikan.Planet.ShowCaptureSphere 1 also draws it in play. */
 	UPROPERTY(EditAnywhere, Category="Capture") bool bDrawCaptureSphere = false;
 
-	/** The beam's rings. Its local +X must point along the flow; it must loop and warm up to fill the beam. */
-	UPROPERTY(EditDefaultsOnly, Category="Capture") TObjectPtr<UNiagaraSystem> AbsorbEffect;
-
-	/** Starts the beam on the surface at HitDirection from the centre, already full of rings; null without an asset. */
-	UNiagaraComponent* StartAbsorbBeam(const FVector& HitDirection);
-
-	/** Stops the beam making rings after the tuning's EffectStopDelayS; the rings in flight finish their path. */
-	void StopAbsorbBeam(UNiagaraComponent* Beam);
-
 	/** Called when a captured cargo reaches the surface; HitDirection points from the centre to where it hit. */
 	void PlayImpulse(const FVector& HitDirection);
 
@@ -115,6 +104,8 @@ public:
 	/** Scale stays 1, so SetSphereRadius takes world units directly. */
 	UPROPERTY(VisibleAnywhere, Category="Planet") TObjectPtr<USphereComponent> Collider;
 	UPROPERTY(VisibleAnywhere, Category="Planet") TObjectPtr<UStaticMeshComponent> Body;
+	/** A shell just outside the body that draws the surface impulse; hidden until PlayImpulse. */
+	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<UStaticMeshComponent> ImpulseShell;
 	/** Shape and gizmo only: no collision. A flying cargo tests itself against CaptureRadius. */
 	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<USphereComponent> CaptureSphere;
 
@@ -185,6 +176,8 @@ private:
 	/** One report per actor: a glow material that is missing or cannot build an instance is not
 	 * re-logged on every refresh. */
 	bool bReportedMissingGlowMaterial = false;
+
+	FTimerHandle ImpulseHideTimer;
 
 	/** Elapsed play time the runtime speed advances from, restarted at BeginPlay. */
 	double RevolvedSeconds = 0.0;
