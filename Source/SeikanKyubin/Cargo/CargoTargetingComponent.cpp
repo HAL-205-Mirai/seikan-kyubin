@@ -142,10 +142,14 @@ void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controlle
 		}
 		const CargoTargeting::FSphere Target = CargoTargetingPrivate::SphereOf(*Planet);
 		const FVector ViewPos = ViewRotation.UnrotateVector(Target.Centre - Eye);
-		FVector2D ScreenPx;
+		FVector2D CentrePx;
 		if (ViewPos.X <= Target.Radius + GNearClippingPlane
-			|| !UGameplayStatics::ProjectWorldToScreen(&Controller, Target.Centre, ScreenPx, true)
-			|| !CargoTargeting::IsInsideAimFrame(FVector2f(ScreenPx), ViewportPx)
+			|| !UGameplayStatics::ProjectWorldToScreen(&Controller, Target.Centre, CentrePx, true))
+		{
+			continue;
+		}
+		const FVector2f RingCentrePx = CargoTargeting::SilhouetteCentrePx(FVector2f(CentrePx), ViewportPx, ViewPos, Target.Radius);
+		if (!CargoTargeting::IsInsideAimFrame(RingCentrePx, ViewportPx)
 			|| CargoTargeting::IsOccluded(Eye, Target, CargoTargetingPrivate::CollectOccluders(System, *Planet)))
 		{
 			continue;
@@ -154,7 +158,7 @@ void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controlle
 		Next.Add({
 			Planet,
 			Tracked ? Tracked->AgeS + DeltaTime : StartAgeS,
-			CargoTargeting::SilhouetteCentrePx(FVector2f(ScreenPx), ViewportPx, ViewPos, Target.Radius),
+			RingCentrePx,
 			CargoTargeting::ProjectedRadiusPx(ViewPos, Target.Radius, FovDeg, ViewportPx.X) });
 	}
 	Targets = MoveTemp(Next);

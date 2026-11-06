@@ -92,7 +92,7 @@ void FCargoTargetingSpec::Define()
 		});
 	});
 
-	It(TEXT("ticks after the camera manager updates"), [this]()
+	It(TEXT("is configured to tick in PostUpdateWork"), [this]()
 	{
 		TestTrue(TEXT("TG_PostUpdateWork"), GetDefault<UCargoTargetingComponent>()->PrimaryComponentTick.TickGroup == TG_PostUpdateWork);
 	});

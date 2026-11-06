@@ -18,14 +18,13 @@
 #include "Cargo/CargoRing.h"
 #include "Cargo/CargoTargetingComponent.h"
 #include "Ship/SeikanShipPawn.h"
+#include "Ship/SeikanShipReasons.h"
 
 namespace
 {
 	/** Viewport z-orders: the key overlay stays under the pause menu. */
 	constexpr int32 KeyOverlayZOrder = 10;
 	constexpr int32 PauseMenuZOrder = 100;
-
-	const FName AimFOVReason(TEXT("Aim"));
 }
 
 AFCSPlayerController::AFCSPlayerController()
@@ -106,7 +105,7 @@ void AFCSPlayerController::StartAim()
 	bAimHeld = true;
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
-		Ship->SetFOVOverride(AimFOVReason, AimFOVDeg);
+		Ship->SetFOVOverride(SeikanShipReasons::Aim, AimFOVDeg);
 	}
 }
 
@@ -119,7 +118,7 @@ void AFCSPlayerController::StopAim()
 	bAimHeld = false;
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
-		Ship->ClearFOVOverride(AimFOVReason);
+		Ship->ClearFOVOverride(SeikanShipReasons::Aim);
 	}
 }
 
@@ -187,7 +186,7 @@ void AFCSPlayerController::TogglePauseMenu()
 void AFCSPlayerController::OpenPauseMenu()
 {
 	// The menu takes the cursor, so IA_Aim's release may never reach the action.
-	bAimHeld = false;
+	StopAim();
     if (IsPrototypeDebugOpen()) TogglePrototypeDebug();
 	if (IsPauseMenuOpen())
 	{
@@ -232,7 +231,7 @@ void AFCSPlayerController::ClosePauseMenu()
 bool AFCSPlayerController::IsPrototypeDebugOpen() const { return PrototypeDebug && PrototypeDebug->IsInViewport(); }
 void AFCSPlayerController::TogglePrototypeDebug() {
     // The debug widget takes the cursor, so IA_Aim's release may never reach the action.
-    bAimHeld = false;
+    StopAim();
     if (IsPauseMenuOpen()) return;
     if (IsPrototypeDebugOpen()) {
         PrototypeDebug->RemoveFromParent();SetInputMode(FInputModeGameOnly());SetShowMouseCursor(false);return;

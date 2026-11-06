@@ -27,14 +27,10 @@ TArray<FVector> UCargoLaunchModule::GetVolleyAimPoints() const
 {
 	const ASeikanShipPawn* Ship = Cast<ASeikanShipPawn>(GetOwner());
 	TArray<FCargoTarget> Targets = Ship ? Ship->GetTargetingComponent()->GetTargets() : TArray<FCargoTarget>();
-	if (Targets.IsEmpty())
-	{
-		return { GetAimPoint() };
-	}
 	Targets.StableSort([](const FCargoTarget& A, const FCargoTarget& B) { return A.IsLocked() && !B.IsLocked(); });
 
 	// The cone is about the ship's line to the planet; the cargo leaves from the ring a few metres off, close enough.
-	const FVector Origin = Ship->GetActorLocation();
+	const FVector Origin = Ship ? Ship->GetActorLocation() : FVector::ZeroVector;
 	const float SpreadHalfAngleRad = FMath::DegreesToRadians(AcquiringSpreadDeg);
 	TArray<FVector> AimPoints;
 	for (const FCargoTarget& Target : Targets)
@@ -47,6 +43,10 @@ TArray<FVector> UCargoLaunchModule::GetVolleyAimPoints() const
 				? Centre
 				: Origin + FMath::VRandCone(ToCentre.GetSafeNormal(), SpreadHalfAngleRad) * ToCentre.Size());
 		}
+	}
+	if (AimPoints.IsEmpty())
+	{
+		return { GetAimPoint() };
 	}
 	return AimPoints;
 }

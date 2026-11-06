@@ -176,7 +176,6 @@ void ACargoRing::LaunchPendingIfReady(const float DeltaSeconds)
 {
 	LaunchCooldownLeftS = FMath::Max(0.f, LaunchCooldownLeftS - DeltaSeconds);
 	const TArray<FVector> AimPoints = MoveTemp(PendingAimPoints);
-	PendingAimPoints.Reset();
 	if (LaunchCooldownLeftS > 0.f)
 	{
 		return;

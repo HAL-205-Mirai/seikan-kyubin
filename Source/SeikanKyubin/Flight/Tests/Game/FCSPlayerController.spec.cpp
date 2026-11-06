@@ -1,8 +1,11 @@
 #include "Misc/AutomationTest.h"
 #include "EnhancedActionKeyMapping.h"
+#include "Engine/World.h"
 #include "Flight/Game/FCSPlayerController.h"
+#include "FlightShipPawn.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
+#include "Misc/ScopeExit.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -89,6 +92,28 @@ void FFCSPlayerControllerSpec::Define()
 		{
 			TestNotNull(*FString::Printf(TEXT("mapping for %s"), *Key.ToString()), FCSPlayerControllerSpec::Find(Global, Pause, Key));
 		}
+	});
+
+	It("clears the aim view override when the pause menu takes the cursor", [this]()
+	{
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		AFlightShipPawn* Ship = World->SpawnActor<AFlightShipPawn>();
+		AFCSPlayerController* Controller = World->SpawnActor<AFCSPlayerController>();
+		if (!TestNotNull(TEXT("ship"), Ship) || !TestNotNull(TEXT("controller"), Controller))
+		{
+			return;
+		}
+		Controller->Possess(Ship);
+		Controller->StartAim();
+		float FOVDeg = 0.f;
+		TestTrue(TEXT("aiming sets the override"), Ship->GetFOVOverride(FOVDeg));
+
+		// A bare world has no local player, so the menu widget is refused after the aim is released.
+		AddExpectedError(TEXT("Only Local Player Controllers can be assigned to widgets"), EAutomationExpectedErrorFlags::Contains, 1);
+		Controller->OpenPauseMenu();
+		TestFalse(TEXT("aim released"), Controller->IsAimHeld());
+		TestFalse(TEXT("override cleared"), Ship->GetFOVOverride(FOVDeg));
 	});
 }
 

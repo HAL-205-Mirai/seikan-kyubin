@@ -29,7 +29,10 @@ namespace CargoTargeting
 	 */
 	SEIKANKYUBIN_API float ProjectedRadiusPx(const FVector& ViewPos, double Radius, float HorizontalFovDeg, float ViewportWidthPx);
 
-	/** The silhouette ellipse's centre, from the projection of the sphere's centre: off the axis it lies farther out. */
+	/**
+	 * The silhouette ellipse's centre, from the projection of the sphere's centre: off the axis it lies farther out.
+	 * ViewPos.X must exceed Radius.
+	 */
 	SEIKANKYUBIN_API FVector2f SilhouetteCentrePx(const FVector2f& CentrePx, const FVector2f& ViewportPx, const FVector& ViewPos, double Radius);
 }
 
@@ -47,8 +50,8 @@ struct FCargoTarget
 };
 
 /**
- * Tracks the planets the player frames while aim is held: each one inside the TRACK frame and in clear view gains age,
- * and locks at FCargoTarget::LockAgeS. One that leaves the frame or is hidden is dropped and starts over.
+ * Tracks the planets the player frames while aim is held: each one whose ring centre is inside the TRACK frame and in
+ * clear view gains age, and locks at FCargoTarget::LockAgeS. One that leaves the frame or is hidden is dropped and starts over.
  */
 UCLASS(ClassGroup = (Ship))
 class SEIKANKYUBIN_API UCargoTargetingComponent : public UActorComponent
