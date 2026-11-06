@@ -339,22 +339,29 @@ controlled ship shows them: on any other ship the trails lay no new points and t
 builds its Niagara components at `BeginPlay` — the ribbons on `WingTipLeft`/`WingTipRight`, the lines on the ship's
 camera — so `BP_SeikanShip` needs no resave.
 
-**Wing tip trails.** The ribbons lay 60 points a second while the ship's speed is at `TrailMinSpeedMs` (40 m/s) or
-more — within 0.05 m/s under it counts as at it, where a drift's speed sits. A point lives at most `TrailLifetimeS`
-(0.8 s), shortened so the ribbon is about `TrailMaxLengthM` (20 m) long at speed. A ribbon leaves its tip at
-`TrailStartWidthM` (0.06 m), reaches `TrailEndWidthM` (0.45 m) at its far end, and fades from `TrailAlpha` (0.35) to
-nothing along its life. The ribbon's age fade reads the share of the current speed, so after a speed change its fade
-is off for up to a point's life (0.8 s). A tip that jumps more than `TrailJumpResetM` (40 m) in one step — a reset, a
-warp — drops both ribbons instead of stretching them across the jump. At the default numbers the drift's speed cap is
-the trail threshold itself, so the trails keep running through a drift.
+**Wing tip trails.** The ribbons lay 60 points a second. A new point's opacity is `TrailAlpha` (0.3) times a strength:
+the ship speed's share of the way from `TrailMinSpeedMs` (20 m/s) to `TrailFullSpeedMs` (60 m/s), eased at
+`TrailFollowRate` (10 /s). A point keeps the opacity it was born with. The tips lay points for as long as the strength
+is above 0, so a slowing or stopping ship's trail thins out to nothing instead of ending in a flat cut, and a drift's
+40 m/s shows half the strength. A point lives at most `TrailLifetimeS` (0.8 s), shortened so the ribbon is about
+`TrailMaxLengthM` (20 m) long at speed. A ribbon leaves its tip at `TrailStartWidthM` (0.06 m), reaches `TrailEndWidthM`
+(0.45 m) at its far end, and fades with age to nothing at 90 percent of a point's life, so the oldest live point is dark
+too. `M_ShipTrail` raises the result to the power 1.1 so the tail falls away faster: a material's output is linear
+light, where the prototype's numbers went straight to the screen. The ribbon's age fade reads the share of the current
+speed, so after a speed change its fade is off for up to a point's life (0.8 s). A tip that jumps more than
+`TrailJumpResetM` (40 m) in one step — a reset, a warp — drops both ribbons instead of stretching them across the jump.
 
-**Speed lines.** Thin blue-white lines that stream past the camera. Their strength is the camera speed's share of the
+**Speed lines.** Thin white lines that stream past the camera. Their strength is the camera speed's share of the
 way from `DustMinSpeedMs` (60 m/s) to the afterburner's top speed, eased at `DustFollowRate` (6 /s): they spawn at
-that share of `DustMaxPerSecond` (4000 /s) and live `DustLifetimeS` (0.6 s). The flow is the camera's own motion,
+that share of `DustMaxPerSecond` (1000 /s) and live `DustLifetimeS` (0.6 s). The flow is the camera's own motion,
 capped at `DustMaxFlowMs` (180 m/s) to set a line's direction and length; the lines stay in the world where they were
 born, so the camera passes them at its own speed. A line lies along the flow, is as long as the flow covers in
-`DustStreakS` (0.045 s), is `DustLineWidthM` (0.05 m) wide and shows at `DustAlpha` (0.5) opacity. A line keeps the
-length it was born with, so one out during a speed change keeps its old length until its life ends (under 0.6 s).
+`DustStreakS` (0.045 s) and shows at `DustAlpha` (0.5) opacity, in a colour from the prototype's blue-white at
+`DustWhiteness` 0 to white at 1 (the default). `M_SpeedDust` draws it one pixel thin at any distance, inside a sprite
+`DustLineWidthM` (0.15 m) wide, and draws after TSR: TSR has no motion for a translucent sprite, so it smears and dims
+thin fast lines. It also keeps the middle of the screen clear around the ship: no line inside 35 percent of the way from
+the centre to the screen's edge, all of it from 70 percent out. A line keeps the length it was born with, so one out
+during a speed change keeps its old length until its life ends (under 0.6 s).
 They start in a box from `DustNearM` (4 m) to `DustFarM` (55 m) ahead of the camera, as wide and high as the view at
 60 percent of `DustFarM`. Because the flow is the camera's, the lines lie sideways in a drift. Their strength comes
 from the camera's motion alone, with no afterburner or drift flag: straight cruise sits at the default 60 m/s

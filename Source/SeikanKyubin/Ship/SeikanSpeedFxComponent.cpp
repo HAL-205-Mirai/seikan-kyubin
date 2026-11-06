@@ -16,8 +16,8 @@ namespace
 	/** The trail's points a second while it lays trail: the prototype's trail.sampleHz. */
 	constexpr float TrailPointsPerSecond = 60.f;
 
-	/** The speed lines' colour: the prototype's speedDust.ts. */
-	const FVector3f DustTint(0.78f, 0.88f, 1.f);
+	/** The speed lines' colour at DustWhiteness 0: the prototype's speedDust.ts. */
+	const FLinearColor DustBlueWhite(0.78f, 0.88f, 1.f);
 
 	/**
 	 * The box the lines start in is as wide and high as the view at this share of DustFarM. The lines fade out toward
@@ -126,7 +126,7 @@ void USeikanSpeedFxComponent::ApplyFrame(const FSeikanSpeedFxFrame& Frame, const
 		}
 		Trail->SetVariableFloat(SeikanSpeedFxParams::SpawnRate, Frame.bTrailEmit ? TrailPointsPerSecond : 0.f);
 		Trail->SetVariableFloat(SeikanSpeedFxParams::Lifetime, Frame.TrailLifetimeS);
-		Trail->SetVariableLinearColor(SeikanSpeedFxParams::Color, FLinearColor(1.f, 1.f, 1.f, Numbers.TrailAlpha));
+		Trail->SetVariableLinearColor(SeikanSpeedFxParams::Color, FLinearColor(1.f, 1.f, 1.f, Numbers.TrailAlpha * Frame.TrailStrength));
 		Trail->SetVariableFloat(SeikanSpeedFxParams::TrailWidth, CmFromM(Numbers.TrailEndWidthM));
 		Trail->SetVariableFloat(SeikanSpeedFxParams::TrailWidthShare, Numbers.TrailStartWidthM / FMath::Max(Numbers.TrailEndWidthM, UE_KINDA_SMALL_NUMBER));
 		Trail->SetVariableFloat(SeikanSpeedFxParams::TrailLifeShare, Frame.TrailLifetimeS / FMath::Max(Numbers.TrailLifetimeS, UE_KINDA_SMALL_NUMBER));
@@ -142,7 +142,9 @@ void USeikanSpeedFxComponent::ApplyFrame(const FSeikanSpeedFxFrame& Frame, const
 		const float FarCm = CmFromM(Numbers.DustFarM);
 		Dust->SetVariableFloat(SeikanSpeedFxParams::SpawnRate, Frame.DustStrength * Numbers.DustMaxPerSecond);
 		Dust->SetVariableFloat(SeikanSpeedFxParams::Lifetime, Numbers.DustLifetimeS);
-		Dust->SetVariableLinearColor(SeikanSpeedFxParams::Color, FLinearColor(DustTint.X, DustTint.Y, DustTint.Z, Numbers.DustAlpha));
+		FLinearColor DustColor = FMath::Lerp(DustBlueWhite, FLinearColor::White, Numbers.DustWhiteness);
+		DustColor.A = Numbers.DustAlpha;
+		Dust->SetVariableLinearColor(SeikanSpeedFxParams::Color, DustColor);
 		Dust->SetVariableVec2(SeikanSpeedFxParams::DustSpriteSize, FVector2D(CmFromM(Numbers.DustLineWidthM),
 			Frame.FlowMs.Size() * Numbers.DustStreakS * FlightCoreMath::CmPerMeter));
 		Dust->SetVariableVec3(SeikanSpeedFxParams::DustBoxCenter, FVector((NearCm + FarCm) * 0.5, 0.0, 0.0));

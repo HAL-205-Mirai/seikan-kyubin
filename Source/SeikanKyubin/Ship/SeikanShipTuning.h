@@ -36,9 +36,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
 	float CollisionRadiusM;
 
-	/** Wing tip trails: below this ship speed the tips lay no new trail, m/s; within 0.05 m/s under it counts as at it (a drift sits a hair under its cap). */
+	/** Wing tip trails: at this ship speed a new point is fully transparent, and once the opacity has faded out the tips lay none, m/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
 	float TrailMinSpeedMs;
+
+	/** Wing tip trails: from this ship speed up a new point has all of TrailAlpha, m/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float TrailFullSpeedMs;
+
+	/** Wing tip trails: how fast a new point's opacity follows the ship's speed, 1/s (0 = at once); a crash still fades out over a few frames. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
+	float TrailFollowRate;
 
 	/** Wing tip trails: how long a trail point lives at most, s. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0.01"))
@@ -60,7 +68,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0.01"))
 	float TrailEndWidthM;
 
-	/** Wing tip trails: the opacity where a trail leaves the tip, 0-1. */
+	/** Wing tip trails: the opacity where a trail leaves the tip, 0-1, at full strength. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0", ClampMax = "1"))
 	float TrailAlpha;
 
@@ -96,13 +104,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
 	float DustStreakS;
 
-	/** Speed lines: a line's width, m. */
+	/** Speed lines: the sprite a line is drawn in, m wide. M_SpeedDust draws the line a fixed number of pixels thin inside it, so this only has to stay wider than that out to where the lines fade. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
 	float DustLineWidthM;
 
 	/** Speed lines: the opacity of the brightest line, 0-1. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0", ClampMax = "1"))
 	float DustAlpha;
+
+	/** Speed lines: how white they are, 0-1: 0 is the prototype's blue-white, 1 is pure white. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0", ClampMax = "1"))
+	float DustWhiteness;
 };
 
 /** The numbers in the form seikan.Tune prints them: a constructor line to paste into SeikanShipTuning.cpp. */

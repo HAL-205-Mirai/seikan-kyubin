@@ -30,6 +30,8 @@ struct FSeikanSpeedFxFrame
 	float DustStrength = 0.f;
 	/** The wing tips lay new trail. */
 	bool bTrailEmit = false;
+	/** How opaque a new trail point is, 0-1: its share of TrailAlpha. A point keeps the value it was born with. */
+	float TrailStrength = 0.f;
 	/** How long a new trail point lives, s. */
 	float TrailLifetimeS = 0.f;
 	/** A wing tip jumped this step (a reset, a warp): drop the trails, or they stretch across the jump. */

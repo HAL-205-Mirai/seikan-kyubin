@@ -40,7 +40,9 @@ void FSeikanSpeedFxSpec::Define()
 	{
 		Fx = FSeikanSpeedFx();
 		Numbers = NewObject<USeikanShipTuning>();
-		Numbers->TrailMinSpeedMs = 40.f;
+		Numbers->TrailMinSpeedMs = 30.f;
+		Numbers->TrailFullSpeedMs = 60.f;
+		Numbers->TrailFollowRate = 0.f; // at once
 		Numbers->TrailLifetimeS = 0.8f;
 		Numbers->TrailMaxLengthM = 20.f;
 		Numbers->TrailJumpResetM = 40.f;
@@ -128,16 +130,49 @@ void FSeikanSpeedFxSpec::Define()
 
 	Describe("the trails", [this]()
 	{
-		It("are laid from TrailMinSpeedMs up", [this]()
+		It("are laid above TrailMinSpeedMs", [this]()
 		{
-			TestFalse(TEXT("39.9 m/s"), Fx.Step(AtShipSpeed(39.9), *Numbers).bTrailEmit);
-			TestTrue(TEXT("40 m/s"), Fx.Step(AtShipSpeed(40.0), *Numbers).bTrailEmit);
+			TestFalse(TEXT("30 m/s"), Fx.Step(AtShipSpeed(30.0), *Numbers).bTrailEmit);
+			TestTrue(TEXT("31 m/s"), Fx.Step(AtShipSpeed(31.0), *Numbers).bTrailEmit);
 		});
 
-		It("are still laid down to 0.05 m/s under TrailMinSpeedMs, where a drift's speed sits", [this]()
+		It("make new points as opaque as the speed's share from TrailMinSpeedMs to TrailFullSpeedMs", [this]()
 		{
-			TestTrue(TEXT("39.9999 m/s, the drift's telemetry"), Fx.Step(AtShipSpeed(39.9999), *Numbers).bTrailEmit);
-			TestTrue(TEXT("39.96 m/s, within the tolerance"), Fx.Step(AtShipSpeed(39.96), *Numbers).bTrailEmit);
+			TestEqual(TEXT("30 m/s"), Fx.Step(AtShipSpeed(30.0), *Numbers).TrailStrength, 0.f);
+			TestEqual(TEXT("a third at a drift's 40 m/s"), Fx.Step(AtShipSpeed(40.0), *Numbers).TrailStrength, 1.f / 3.f, 1e-5f);
+			TestEqual(TEXT("60 m/s"), Fx.Step(AtShipSpeed(60.0), *Numbers).TrailStrength, 1.f, 1e-5f);
+			TestEqual(TEXT("100 m/s"), Fx.Step(AtShipSpeed(100.0), *Numbers).TrailStrength, 1.f, 1e-5f);
+		});
+
+		It("ease the opacity toward the speed's share at TrailFollowRate", [this]()
+		{
+			Numbers->TrailFollowRate = 10.f;
+			// One 0.1 s step at 10/s covers 1 - e^-1 of the way.
+			TestEqual(TEXT("1 - e^-1"), Fx.Step(AtShipSpeed(60.0), *Numbers).TrailStrength, 0.632121f, 1e-4f);
+		});
+
+		It("keep laying while a sudden stop fades the new points out, so the trail ends transparent", [this]()
+		{
+			Fx.Step(AtShipSpeed(60.0), *Numbers);
+			Numbers->TrailFollowRate = 10.f;
+			const FSeikanSpeedFxFrame First = Fx.Step(AtShipSpeed(0.0), *Numbers);
+			TestTrue(TEXT("still laying"), First.bTrailEmit);
+			TestEqual(TEXT("e^-1"), First.TrailStrength, 0.367879f, 1e-4f);
+			FSeikanSpeedFxFrame Last;
+			for (int32 Step = 0; Step < 4; ++Step)
+			{
+				Last = Fx.Step(AtShipSpeed(0.0), *Numbers);
+			}
+			// e^-1 per step: 5 steps leave 0.67 percent, under the 1 percent floor.
+			TestEqual(TEXT("exactly 0"), Last.TrailStrength, 0.f);
+			TestFalse(TEXT("stopped laying"), Last.bTrailEmit);
+		});
+
+		It("treat a TrailFullSpeedMs at or under TrailMinSpeedMs as a switch at TrailMinSpeedMs", [this]()
+		{
+			Numbers->TrailFullSpeedMs = 30.f;
+			TestEqual(TEXT("30 m/s"), Fx.Step(AtShipSpeed(30.0), *Numbers).TrailStrength, 0.f);
+			TestEqual(TEXT("31 m/s"), Fx.Step(AtShipSpeed(31.0), *Numbers).TrailStrength, 1.f);
 		});
 
 		It("shorten a point's life at speed so a trail stays TrailMaxLengthM long", [this]()
@@ -212,9 +247,17 @@ void FSeikanSpeedFxSpec::Define()
 			FSeikanSpeedFxInput In = AtShipSpeed(100.0);
 			In.bActive = false;
 			TestFalse(TEXT("no new trail"), Fx.Step(In, *Numbers).bTrailEmit);
-			In = AtShipSpeed(39.9999);
-			In.bActive = false;
-			TestFalse(TEXT("none within the tolerance either"), Fx.Step(In, *Numbers).bTrailEmit);
+		});
+
+		It("stops laying trail at once when the player leaves, even with opacity left to fade", [this]()
+		{
+			Numbers->TrailFollowRate = 10.f;
+			TestTrue(TEXT("laying"), Fx.Step(AtShipSpeed(100.0), *Numbers).bTrailEmit);
+			FSeikanSpeedFxInput Left = AtShipSpeed(100.0);
+			Left.bActive = false;
+			const FSeikanSpeedFxFrame Frame = Fx.Step(Left, *Numbers);
+			TestFalse(TEXT("no new trail"), Frame.bTrailEmit);
+			TestTrue(TEXT("opacity still fading"), Frame.TrailStrength > 0.f);
 		});
 
 		It("fades the lines out", [this]()

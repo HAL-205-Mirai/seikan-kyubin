@@ -187,13 +187,37 @@ void FSeikanSpeedFxComponentSpec::Define()
 		Numbers->TrailAlpha = 0.2f;
 		FSeikanSpeedFxFrame Frame;
 		Frame.TrailLifetimeS = 0.2f;
+		Frame.TrailStrength = 0.5f;
 		SpeedFx->ApplyFrame(Frame, *Numbers, FVector2D(1.0, 1.0));
 		const UNiagaraComponent* Trail = SpeedFx->GetTrail(false);
 		TestEqual(TEXT("40 cm wide"), FloatParam(Trail, SeikanSpeedFxParams::TrailWidth), 40.f, 1e-3f);
 		TestEqual(TEXT("the tip's width is a quarter of that"), FloatParam(Trail, SeikanSpeedFxParams::TrailWidthShare), 0.25f, 1e-5f);
 		TestEqual(TEXT("a point lives 0.2 s"), FloatParam(Trail, SeikanSpeedFxParams::Lifetime), 0.2f, 1e-5f);
 		TestEqual(TEXT("a quarter of the longest life"), FloatParam(Trail, SeikanSpeedFxParams::TrailLifeShare), 0.25f, 1e-5f);
-		TestEqual(TEXT("the colour carries TrailAlpha"), ColorParam(Trail, SeikanSpeedFxParams::Color).A, 0.2f, 1e-5f);
+		TestEqual(TEXT("the colour carries TrailAlpha x the strength"), ColorParam(Trail, SeikanSpeedFxParams::Color).A, 0.1f, 1e-5f);
+	});
+
+	It("colours the lines from the prototype's blue-white to white by DustWhiteness", [this]()
+	{
+		if (!SpeedFx)
+		{
+			return;
+		}
+		StartShip();
+		USeikanShipTuning* Numbers = Ship->ShipTuning;
+		Numbers->DustAlpha = 0.7f;
+		Numbers->DustWhiteness = 0.f;
+		SpeedFx->ApplyFrame(FSeikanSpeedFxFrame(), *Numbers, FVector2D(1.0, 1.0));
+		const FLinearColor BlueWhite = ColorParam(SpeedFx->GetDust(), SeikanSpeedFxParams::Color);
+		TestEqual(TEXT("0: the prototype's red"), BlueWhite.R, 0.78f, 1e-5f);
+		TestEqual(TEXT("0: the prototype's blue"), BlueWhite.B, 1.f, 1e-5f);
+		TestEqual(TEXT("the alpha is DustAlpha"), BlueWhite.A, 0.7f, 1e-5f);
+		Numbers->DustWhiteness = 1.f;
+		SpeedFx->ApplyFrame(FSeikanSpeedFxFrame(), *Numbers, FVector2D(1.0, 1.0));
+		const FLinearColor White = ColorParam(SpeedFx->GetDust(), SeikanSpeedFxParams::Color);
+		TestEqual(TEXT("1: white's red"), White.R, 1.f, 1e-5f);
+		TestEqual(TEXT("1: white's green"), White.G, 1.f, 1e-5f);
+		TestEqual(TEXT("the alpha is still DustAlpha"), White.A, 0.7f, 1e-5f);
 	});
 
 	It("spawns the lines by strength, each as long as the flow's seconds and lying along it", [this]()

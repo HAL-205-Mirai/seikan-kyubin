@@ -5,18 +5,23 @@
 
 namespace
 {
-	/** Fading out, the lines' strength lands on 0 below this. */
-	constexpr float DustStrengthFloor = 0.01f;
+	/** Fading out, an effect's strength lands on 0 below this. */
+	constexpr float SpeedFxStrengthFloor = 0.01f;
 
-	/** A ship speed this far under TrailMinSpeedMs counts as at it, m/s: in a drift physics leaves the speed a hair under the cap. */
-	constexpr double TrailMinSpeedToleranceMs = 0.05;
-
-	/** The share of the lit lines the camera's speed asks for, 0-1. */
-	double DustTarget(const double CameraSpeedMs, const double MinSpeedMs, const double TopSpeedMs)
+	/** How far a speed is from MinSpeedMs to FullSpeedMs, 0-1; a switch at MinSpeedMs when they leave no room between them. */
+	double SpeedFxShare(const double SpeedMs, const double MinSpeedMs, const double FullSpeedMs)
 	{
-		return TopSpeedMs > MinSpeedMs
-			? FMath::Clamp((CameraSpeedMs - MinSpeedMs) / (TopSpeedMs - MinSpeedMs), 0.0, 1.0)
-			: (CameraSpeedMs > MinSpeedMs ? 1.0 : 0.0);
+		return FullSpeedMs > MinSpeedMs
+			? FMath::Clamp((SpeedMs - MinSpeedMs) / (FullSpeedMs - MinSpeedMs), 0.0, 1.0)
+			: (SpeedMs > MinSpeedMs ? 1.0 : 0.0);
+	}
+
+	/** A strength moved toward Target at Rate per second (0 = at once). */
+	float SpeedFxEase(const float Strength, const float Target, const float Rate, const float Dt)
+	{
+		const float Ease = Rate > 0.f ? 1.f - FMath::Exp(-Rate * Dt) : 1.f;
+		const float Eased = Strength + (Target - Strength) * Ease;
+		return Target == 0.f && Eased < SpeedFxStrengthFloor ? 0.f : Eased;
 	}
 }
 
@@ -60,15 +65,13 @@ FSeikanSpeedFxFrame FSeikanSpeedFx::Step(const FSeikanSpeedFxInput& In, const US
 	FSeikanSpeedFxFrame Frame;
 	Frame.FlowMs = VelocityMs * FlowScale;
 
-	const float Target = In.bActive ? static_cast<float>(DustTarget(CameraSpeedMs, Numbers.DustMinSpeedMs, In.TopSpeedMs)) : 0.f;
-	const float Ease = Numbers.DustFollowRate > 0.f ? 1.f - FMath::Exp(-Numbers.DustFollowRate * In.Dt) : 1.f;
-	Frame.DustStrength = Last.DustStrength + (Target - Last.DustStrength) * Ease;
-	if (Target == 0.f && Frame.DustStrength < DustStrengthFloor)
-	{
-		Frame.DustStrength = 0.f;
-	}
+	const float DustGoal = In.bActive ? static_cast<float>(SpeedFxShare(CameraSpeedMs, Numbers.DustMinSpeedMs, In.TopSpeedMs)) : 0.f;
+	Frame.DustStrength = SpeedFxEase(Last.DustStrength, DustGoal, Numbers.DustFollowRate, In.Dt);
 
-	Frame.bTrailEmit = In.bActive && In.ShipSpeedMs >= Numbers.TrailMinSpeedMs - TrailMinSpeedToleranceMs;
+	// New points fade out before the tips stop laying them, so a trail never ends in a bright flat cut.
+	const float TrailGoal = In.bActive ? static_cast<float>(SpeedFxShare(In.ShipSpeedMs, Numbers.TrailMinSpeedMs, Numbers.TrailFullSpeedMs)) : 0.f;
+	Frame.TrailStrength = SpeedFxEase(Last.TrailStrength, TrailGoal, Numbers.TrailFollowRate, In.Dt);
+	Frame.bTrailEmit = In.bActive && Frame.TrailStrength > 0.f;
 	Frame.TrailLifetimeS = In.ShipSpeedMs > 0.0
 		? FMath::Min(Numbers.TrailLifetimeS, static_cast<float>(Numbers.TrailMaxLengthM / In.ShipSpeedMs))
 		: Numbers.TrailLifetimeS;
