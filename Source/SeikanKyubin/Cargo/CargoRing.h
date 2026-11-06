@@ -99,6 +99,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	void QueueLaunch(const FVector& AimPoint);
 
+	/**
+	 * QueueLaunch for several aim points at once: one cargo each, in order, all on the same step and under one cooldown.
+	 * Aim points past the held count are dropped.
+	 */
+	void QueueVolley(TArray<FVector> AimPoints);
+
 	/** Adds up to Count cargo, never past Capacity; returns how many were added. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	int32 AddCargo(int32 Count = 1);
@@ -158,6 +164,8 @@ private:
 	/** One step of the ring's centre flying from From straight at Target, never past it; updates LaggedSpeed. */
 	FVector PursueTarget(const FVector& From, const FVector& Target, float ShipSpeed, float DeltaSeconds);
 	void LaunchPendingIfReady(float DeltaSeconds);
+	/** Launches the held cargo nearest AimPoint's direction; false when none is held or the launch is refused. */
+	bool LaunchOneAt(const FVector& AimPoint);
 	/** The held cargo nearest AimPoint's direction on the ring; INDEX_NONE when none is held. */
 	int32 FindLaunchIndex(const FVector& AimPoint) const;
 
@@ -180,6 +188,6 @@ private:
 	float LaggedPitchDeg = 0.f;
 	float LaggedRollDeg = 0.f;
 
-	TOptional<FVector> PendingAimPoint;
+	TArray<FVector> PendingAimPoints;
 	float LaunchCooldownLeftS = 0.f;
 };

@@ -164,34 +164,52 @@ void ACargoRing::StepRing(const float DeltaSeconds)
 
 void ACargoRing::QueueLaunch(const FVector& AimPoint)
 {
-	PendingAimPoint = AimPoint;
+	QueueVolley({ AimPoint });
+}
+
+void ACargoRing::QueueVolley(TArray<FVector> AimPoints)
+{
+	PendingAimPoints = MoveTemp(AimPoints);
 }
 
 void ACargoRing::LaunchPendingIfReady(const float DeltaSeconds)
 {
 	LaunchCooldownLeftS = FMath::Max(0.f, LaunchCooldownLeftS - DeltaSeconds);
-	const TOptional<FVector> AimPoint = PendingAimPoint;
-	PendingAimPoint.Reset();
-	if (!AimPoint || LaunchCooldownLeftS > 0.f)
+	const TArray<FVector> AimPoints = MoveTemp(PendingAimPoints);
+	PendingAimPoints.Reset();
+	if (LaunchCooldownLeftS > 0.f)
 	{
 		return;
 	}
-	const int32 Index = FindLaunchIndex(*AimPoint);
+	bool bLaunchedAny = false;
+	for (const FVector& AimPoint : AimPoints)
+	{
+		bLaunchedAny |= LaunchOneAt(AimPoint);
+	}
+	if (bLaunchedAny)
+	{
+		LaunchCooldownLeftS = LaunchCooldownS;
+	}
+}
+
+bool ACargoRing::LaunchOneAt(const FVector& AimPoint)
+{
+	const int32 Index = FindLaunchIndex(AimPoint);
 	if (Index == INDEX_NONE)
 	{
-		return;
+		return false;
 	}
 	const AActor* Ship = GetAttachParentActor();
 	// The ship that launched it gets the delivery when the cargo reaches a planet.
 	Slots[Index].Cargo->SetInstigator(Cast<APawn>(GetOwner()));
-	if (!Slots[Index].Cargo->Launch(*AimPoint, Ship ? Ship->GetVelocity() : FVector::ZeroVector))
+	if (!Slots[Index].Cargo->Launch(AimPoint, Ship ? Ship->GetVelocity() : FVector::ZeroVector))
 	{
-		return;
+		return false;
 	}
 	Slots.RemoveAt(Index);
 	Respace();
 	PlaceCargoOnRing();
-	LaunchCooldownLeftS = LaunchCooldownS;
+	return true;
 }
 
 int32 ACargoRing::FindLaunchIndex(const FVector& AimPoint) const
