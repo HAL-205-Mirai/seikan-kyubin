@@ -24,6 +24,8 @@ namespace
 	/** Viewport z-orders: the key overlay stays under the pause menu. */
 	constexpr int32 KeyOverlayZOrder = 10;
 	constexpr int32 PauseMenuZOrder = 100;
+
+	const FName AimFOVReason(TEXT("Aim"));
 }
 
 AFCSPlayerController::AFCSPlayerController()
@@ -94,8 +96,31 @@ void AFCSPlayerController::OnPossess(APawn* InPawn)
 
 void AFCSPlayerController::OnUnPossess()
 {
+	// Before Super, while GetPawn() is still the ship whose view has the aim override.
+	StopAim();
 	Super::OnUnPossess();
+}
+
+void AFCSPlayerController::StartAim()
+{
+	bAimHeld = true;
+	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
+	{
+		Ship->SetFOVOverride(AimFOVReason, AimFOVDeg);
+	}
+}
+
+void AFCSPlayerController::StopAim()
+{
+	if (!bAimHeld)
+	{
+		return;
+	}
 	bAimHeld = false;
+	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
+	{
+		Ship->ClearFOVOverride(AimFOVReason);
+	}
 }
 
 void AFCSPlayerController::SetupInputComponent()

@@ -70,7 +70,7 @@ public:
 
 	TSubclassOf<UKeyOverlayWidget> GetKeyOverlayClass() const { return KeyOverlayClass; }
 
-	/** IA_Aim is held (right mouse, LT): the HUD shows aiming and a cargo launch aims at the camera's centre. */
+	/** IA_Aim is held (right mouse, LT): the HUD shows aiming, the view narrows to AimFOVDeg and a cargo launch aims at the camera's centre. */
 	bool IsAimHeld() const { return bAimHeld; }
 
 protected:
@@ -87,6 +87,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> AimAction;
 
+	/** The ship's view while aiming; horizontal, like UCameraComponent::FieldOfView. 107.5 is 75 degrees vertical at 16:9. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (ClampMin = "5", ClampMax = "170", Units = "deg"))
+	float AimFOVDeg = 107.5f;
+
 	/** IMC_Global, added above the ship's mapping contexts. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> GlobalContext;
@@ -99,8 +103,8 @@ protected:
 
 private:
 	void TogglePauseMenu();
-	void StartAim() { bAimHeld = true; }
-	void StopAim() { bAimHeld = false; }
+	void StartAim();
+	void StopAim();
 
 	bool bAimHeld = false;
 
