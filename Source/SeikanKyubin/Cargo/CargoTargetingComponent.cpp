@@ -85,16 +85,25 @@ bool CargoTargeting::IsOccluded(const FVector& Eye, const FSphere& Target, TCons
 
 float CargoTargeting::ProjectedRadiusPx(const FVector& ViewPos, const double Radius, const float HorizontalFovDeg, const float ViewportWidthPx)
 {
-	const double Depth = ViewPos.X;
 	const double FocalPx = 0.5 * ViewportWidthPx / FMath::Tan(FMath::DegreesToRadians(0.5 * HorizontalFovDeg));
-	// The sphere's silhouette stretches away from the axis; this factor keeps the ring round it off centre too.
-	const double OffAxisStretch = FMath::Sqrt(1.0 + (FMath::Square(ViewPos.Y) + FMath::Square(ViewPos.Z)) / FMath::Square(Depth));
-	return static_cast<float>(FocalPx * Radius / (Depth - Radius) * OffAxisStretch);
+	const double RadiusSquared = FMath::Square(Radius);
+	return static_cast<float>(FocalPx * Radius * FMath::Sqrt(ViewPos.SizeSquared() - RadiusSquared)
+		/ (FMath::Square(ViewPos.X) - RadiusSquared));
+}
+
+FVector2f CargoTargeting::SilhouetteCentrePx(const FVector2f& CentrePx, const FVector2f& ViewportPx, const FVector& ViewPos, const double Radius)
+{
+	const double DepthSquared = FMath::Square(ViewPos.X);
+	const float OutwardScale = static_cast<float>(DepthSquared / (DepthSquared - FMath::Square(Radius)));
+	const FVector2f ViewportCentre = ViewportPx * 0.5f;
+	return ViewportCentre + (CentrePx - ViewportCentre) * OutwardScale;
 }
 
 UCargoTargetingComponent::UCargoTargetingComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+	// The camera manager updates between TG_PostPhysics and this group, so the rings use the view this frame renders.
+	PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
 }
 
 void UCargoTargetingComponent::TickComponent(const float DeltaTime, const ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -114,8 +123,6 @@ void UCargoTargetingComponent::TickComponent(const float DeltaTime, const ELevel
 
 void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controller, const ASolarSystemActor& System, const float DeltaTime)
 {
-	// ponytail: the camera cache is last frame's (the camera manager updates after every tick group), so rings trail the
-	// view by one frame; re-project in the HUD gather if that ever shows.
 	const APlayerCameraManager& Camera = *Controller.PlayerCameraManager;
 	const FVector Eye = Camera.GetCameraLocation();
 	const FRotator ViewRotation = Camera.GetCameraRotation();
@@ -147,7 +154,7 @@ void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controlle
 		Next.Add({
 			Planet,
 			Tracked ? Tracked->AgeS + DeltaTime : StartAgeS,
-			FVector2f(ScreenPx),
+			CargoTargeting::SilhouetteCentrePx(FVector2f(ScreenPx), ViewportPx, ViewPos, Target.Radius),
 			CargoTargeting::ProjectedRadiusPx(ViewPos, Target.Radius, FovDeg, ViewportPx.X) });
 	}
 	Targets = MoveTemp(Next);

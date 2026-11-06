@@ -23,10 +23,14 @@ namespace CargoTargeting
 	SEIKANKYUBIN_API bool IsOccluded(const FVector& Eye, const FSphere& Target, TConstArrayView<FSphere> Occluders);
 
 	/**
-	 * A screen radius that covers the sphere's silhouette. ViewPos is in UE view axes (X depth, Y right, Z up) and must be
-	 * deeper than Radius; HorizontalFovDeg is a UE camera's FOV, which is horizontal.
+	 * The semi-major axis of the sphere's silhouette ellipse, so a circle of this radius round SilhouetteCentrePx just
+	 * covers it. ViewPos is in UE view axes (X depth, Y right, Z up) and must be deeper than Radius; HorizontalFovDeg is a
+	 * UE camera's FOV, which is horizontal.
 	 */
 	SEIKANKYUBIN_API float ProjectedRadiusPx(const FVector& ViewPos, double Radius, float HorizontalFovDeg, float ViewportWidthPx);
+
+	/** The silhouette ellipse's centre, from the projection of the sphere's centre: off the axis it lies farther out. */
+	SEIKANKYUBIN_API FVector2f SilhouetteCentrePx(const FVector2f& CentrePx, const FVector2f& ViewportPx, const FVector& ViewPos, double Radius);
 }
 
 struct FCargoTarget
@@ -35,6 +39,7 @@ struct FCargoTarget
 
 	TWeakObjectPtr<APlanetActor> Planet;
 	float AgeS = 0.f;
+	/** The ring's centre, viewport pixels: the silhouette's centre, not the projection of the planet's centre. */
 	FVector2f ScreenPos = FVector2f::ZeroVector;
 	float ProjectedRadiusPx = 0.f;
 
