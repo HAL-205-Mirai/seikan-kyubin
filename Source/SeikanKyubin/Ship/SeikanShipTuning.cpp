@@ -24,6 +24,14 @@ USeikanShipTuning::USeikanShipTuning()
 	Control.bChaseCamera = true;
 	Control.ArmLength = 14.f;
 	Control.CameraHeight = 2.5f;
+	// Inertia on top of the prototype's camera, which has none: the leader asked for it on #18 and #26, with the ship
+	// near the centre most of the time. The position keeps the prototype's distances; the view runs ahead of a turn, so
+	// the ship swings to the outside by at most a ship's width or so, and comes back once the turn ends.
+	Control.CameraPositionDamping = 0.6f;
+	Control.CameraLookLagSpeed = 12.f;
+	Control.CameraLookDamping = 0.6f;
+	Control.CameraLookMaxOffsetDeg = 8.f;
+	Control.bCameraLookLeads = true;
 	// The prototype's shake (game.ts camera.shakeAmplitude, burnShakeAmplitude).
 	Control.CameraShakeAmplitude = 0.03f;
 	Control.CameraBurnShakeAmplitude = 0.05f;

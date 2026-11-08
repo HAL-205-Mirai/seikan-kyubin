@@ -253,9 +253,13 @@ void FFlightShipCameraSpec::Define()
 		GiveTuning(true);
 		TickShipAndArm(1.f / 60.f);
 		const FVector Before = Arm->GetChaseCamera().LocationCm;
+		const FVector BoomBefore = Arm->GetChaseCamera().PreviousBoomPointCm;
+		TestTrue(TEXT("the first update set the spring's target"), BoomBefore.Equals(Before, 1e-6));
 		Arm->ApplyWorldOffset(FVector(1000.0, -2000.0, 300.0), false);
 		TestTrue(TEXT("the lagged location moves with the world"),
 			Arm->GetChaseCamera().LocationCm.Equals(Before + FVector(1000.0, -2000.0, 300.0), 1e-6));
+		TestTrue(TEXT("so does the spring's target, or the shift would read as a huge speed"),
+			Arm->GetChaseCamera().PreviousBoomPointCm.Equals(BoomBefore + FVector(1000.0, -2000.0, 300.0), 1e-6));
 	});
 
 	It("eases the camera FOV toward the last override and back to the flight's own FOV", [this]()

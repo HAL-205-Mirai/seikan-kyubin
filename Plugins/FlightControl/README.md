@@ -141,7 +141,8 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
   values: turn multiplier, steer rate, align gain, charge rate, min and max speed, min slip, boost charge, seconds,
   acceleration and speed — listed in [Drift](#drift)), the model tilt (`MaxVisualRoll`, `MaxVisualPitch`,
   `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free look, the chase
-  camera: `bChaseCamera`, `CameraSpeedTiltDeg`, `CameraTiltInterpSpeed`, the shake (`CameraShakeAmplitude`,
+  camera: `bChaseCamera`, the inertia (`CameraPositionDamping`, `CameraLookLagSpeed`, `CameraLookDamping`,
+  `CameraLookMaxOffsetDeg`, `bCameraLookLeads`), `CameraSpeedTiltDeg`, `CameraTiltInterpSpeed`, the shake (`CameraShakeAmplitude`,
   `CameraBurnShakeAmplitude`), and the camera roll: `CameraRollMax`, `CameraRollDeadzone`, `CameraRollInterpSpeed`).
 
 `TurnRate` (flat turn) and `PitchRate` are fixed rates in degrees per second, independent of speed; only the pitch
@@ -343,9 +344,19 @@ along the arm. With `bChaseCamera` it flies the prototype's chase camera instead
 - The position lags by 1 - e^(-`CameraLagSpeed` × Dt) per step (0 = no lag), so the camera falls further behind at
   speed: with the defaults at 60 fps, about 14.2 m at rest, 19.7 m at 60 m/s and 23.3 m at 100 m/s (a little less at a
   lower frame rate, a little more at a higher one).
-- The camera always looks at the ship with the horizon level, so the ship stays centred in turns and drifts; the
-  camera roll still banks it in turns, as with the spring arm. The view tilts up by `CameraSpeedTiltDeg` (2°) at the
-  afterburner's top speed, easing at `CameraTiltInterpSpeed`.
+- `CameraPositionDamping` above 0 gives the position inertia: it has its own velocity on a spring and a damper, so it
+  starts and stops softly and overshoots a little, the more the lower the value (0.6 overshoots about 16 percent of
+  the distance when the ship stops dead). It still settles speed / `CameraLagSpeed` behind, now at any frame rate. 0,
+  the default, is the plain lag above.
+- By default the camera always looks at the ship with the horizon level, so the ship stays centred in turns and drifts;
+  the camera roll still banks it in turns, as with the spring arm. The view tilts up by `CameraSpeedTiltDeg` (2°) at
+  the afterburner's top speed, easing at `CameraTiltInterpSpeed`.
+- `CameraLookLagSpeed` and `CameraLookMaxOffsetDeg` above 0 let the view trail the ship: while the view turns the ship
+  leads the centre by the turn rate / `CameraLookLagSpeed`, never further than `CameraLookMaxOffsetDeg`, and it returns
+  to the centre once the turn ends, so a steady flight or a steady slide stays centred. `CameraLookDamping` is its
+  damping ratio, as for the position; 0 is a plain lag with no overshoot. With `bCameraLookLeads` the view runs as far
+  ahead of the turn instead, so the ship swings to the outside, as if its inertia carried it on. A wide view shows
+  little of either: at a 128° FOV, 8° is 7 percent of the way from the centre to the screen's edge.
 - The camera shakes continuously along the view's right and up: slow sines at `CameraShakeAmplitude` × the speed's
   share of the afterburner's top speed, and fast ones at `CameraBurnShakeAmplitude` × how far the speed is from
   `TopSpeed` to there. Both are 0 by default, so the plugin's own ships do not shake. The offset moves only what the
@@ -354,7 +365,7 @@ along the arm. With `bChaseCamera` it flies the prototype's chase camera instead
   share of the afterburner's top speed. An override still wins.
 - It reads the tuning (`ArmLength`, `CameraHeight`, `CameraLagSpeed`), not the spring arm's own properties:
   `TargetOffset`, `TargetArmLength`, `SocketOffset`, `CameraLagMaxDistance`, the lag substepping, the collision probe
-  and the rotation lag do nothing while it is on. `ResetTo` and `TeleportTo` snap it to the new pose (at speed, that
+  and `CameraRotationLagSpeed` do nothing while it is on. `ResetTo` and `TeleportTo` snap it to the new pose (at speed, that
   snaps it in to the rest distance), and turning it off snaps the spring arm onto the ship.
 
 The plugin's ships keep the spring arm; the game ship turns the chase camera on.

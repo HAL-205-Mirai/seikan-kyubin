@@ -6,15 +6,34 @@
 /**
  * The prototype's chase camera (FFlightControlParams::bChaseCamera). The camera's own position follows a boom point
  * ArmLength behind and CameraHeight above the ship, in the ship's level frame (the nose's yaw and pitch, no roll)
- * turned by the free look, with an exponential lag at CameraLagSpeed; it always looks at the ship with the horizon
- * level (the ship's camera roll banks it on top), and the view tilts up by CameraSpeedTiltDeg with the speed's share of
- * the afterburner's top speed. The lag is per step, so its distances depend a little on the frame rate. Plain C++,
- * no UObjects: lengths in cm (world units), speeds in m/s, angles in degrees.
+ * turned by the free look, with an exponential lag at CameraLagSpeed, or with inertia at a CameraPositionDamping above
+ * 0; it looks at the ship with the horizon level (the ship's camera roll banks it on top), trailing a turn when
+ * CameraLookLagSpeed and CameraLookMaxOffsetDeg are set, and the view tilts up by CameraSpeedTiltDeg with the speed's
+ * share of the afterburner's top speed. The plain lag is per step, so its distances depend a little on the frame rate.
+ * Plain C++, no UObjects: lengths in cm (world units), speeds in m/s, angles in degrees.
  */
 struct FLIGHTCORE_API FFlightChaseCamera
 {
 	/** The camera's world location, cm. */
 	FVector LocationCm = FVector::ZeroVector;
+
+	/** The camera's own velocity, cm/s. */
+	FVector VelocityCmS = FVector::ZeroVector;
+
+	/** The boom point at the last step, cm: the spring's target moves from here to the new one over a step. */
+	FVector PreviousBoomPointCm = FVector::ZeroVector;
+
+	/**
+	 * A unit vector that trails the ship with CameraLookLagSpeed: the direction the view looks before the tilt, or with
+	 * bCameraLookLeads its mirror across the line to the ship.
+	 */
+	FVector LookDirection = FVector::ForwardVector;
+
+	/** How fast LookDirection moves, 1/s. */
+	FVector LookVelocity = FVector::ZeroVector;
+
+	/** The direction from the camera to the ship at the last step: a unit vector. */
+	FVector PreviousToShip = FVector::ForwardVector;
 
 	/** The view's upward tilt, deg. */
 	float TiltDeg = 0.f;
@@ -29,11 +48,15 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	void Reset();
 
 	/**
-	 * Moves the camera one step and returns its world rotation: the look from LocationCm at the ship, then the tilt.
-	 * The first update, bSnap and a CameraLagSpeed of 0 put the location on the boom point at once; otherwise it moves
-	 * 1 - e^(-CameraLagSpeed x Dt) of the way there. The tilt eases the same way at CameraTiltInterpSpeed toward
-	 * CameraSpeedTiltDeg (clamped to [0, FlightCoreLimits::MaxCameraSpeedTilt]) times SpeedRatio, and snaps with the
-	 * location. Dt <= 0 moves nothing but the first update or a snap.
+	 * Moves the camera one step and returns its world rotation: the look from LocationCm toward the ship, then the tilt.
+	 * The first update, bSnap and a CameraLagSpeed of 0 put the location on the boom point at once. Otherwise, at a
+	 * CameraPositionDamping of 0 it moves 1 - e^(-CameraLagSpeed x Dt) of the way there; above 0 it follows on a spring
+	 * and a damper, settling the same speed / CameraLagSpeed behind whatever the frame rate. LookDirection follows the
+	 * ship the same way at CameraLookLagSpeed and CameraLookDamping, never further off than CameraLookMaxOffsetDeg; it
+	 * stays on the ship when either of those two is 0. The view looks along it, or with bCameraLookLeads as far to the
+	 * other side of the ship, ahead of the turn. The tilt eases at CameraTiltInterpSpeed toward CameraSpeedTiltDeg
+	 * (clamped to [0, FlightCoreLimits::MaxCameraSpeedTilt]) times SpeedRatio. A snap does all of them at once, with no
+	 * velocity left over. Dt <= 0 moves nothing but the first update or a snap.
 	 */
 	FQuat Update(const FVector& ShipCm, const FVector& Nose, const FVector2D& FreeLookDeg, double SpeedMs, float Dt,
 		bool bSnap, const FFlightControlParams& C);
@@ -62,4 +85,8 @@ struct FLIGHTCORE_API FFlightChaseCamera
 
 	/** One FOV step toward TargetFOV, 1 - e^(-FOVInterpSpeed x Dt) of the way (at once at FOVInterpSpeed 0); Dt <= 0 holds. */
 	static float UpdateFOV(float CurrentFOV, double SpeedMs, float Dt, const FFlightControlParams& C, const TOptional<float>& OverrideFOV);
+
+private:
+	/** One step of LookDirection toward ToShip, the unit direction from the camera to the ship. */
+	void UpdateLook(const FVector& ToShip, float Dt, bool bSnapNow, const FFlightControlParams& C);
 };

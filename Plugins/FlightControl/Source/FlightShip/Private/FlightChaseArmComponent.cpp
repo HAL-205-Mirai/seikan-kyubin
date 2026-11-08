@@ -23,6 +23,7 @@ void UFlightChaseArmComponent::ApplyWorldOffset(const FVector& InOffset, bool bW
 	if (Chase.bStarted)
 	{
 		Chase.LocationCm += InOffset;
+		Chase.PreviousBoomPointCm += InOffset;
 	}
 }
 

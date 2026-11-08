@@ -180,6 +180,220 @@ void FFlightChaseCameraSpec::Define()
 		TestEqual(TEXT("FOVInterpSpeed 0 is at once"), FFlightChaseCamera::UpdateFOV(90.f, 216.0, 0.1f, C, {}), 104.f, 1e-4f);
 	});
 
+	Describe("position inertia", [this]()
+	{
+		BeforeEach([this]()
+		{
+			C.CameraPositionDamping = 0.6f; // with CameraLagSpeed 10: 12 rad/s, damped to 9.6 rad/s
+		});
+
+		It("settles speed / CameraLagSpeed behind a steady ship at any frame rate", [this]()
+		{
+			for (const float Dt : { 1.f / 30.f, 1.f / 120.f })
+			{
+				FFlightChaseCamera Chase;
+				FVector Ship = FVector::ZeroVector;
+				const int32 Steps = FMath::RoundToInt(3.f / Dt);
+				for (int32 Step = 0; Step < Steps; ++Step)
+				{
+					Ship.X += 6000.0 * Dt;
+					Chase.Update(Ship, FVector::ForwardVector, FVector2D::ZeroVector, 60.0, Dt, false, C);
+				}
+				TestEqual(*FString::Printf(TEXT("14 m + 60 m/s / 10 at %.0f Hz"), 1.f / Dt), Ship.X - Chase.LocationCm.X, 2000.0, 0.01);
+			}
+		});
+
+		It("starts from rest with inertia, where the plain lag moves at once", [this]()
+		{
+			const float Dt = 1.f / 60.f;
+			FFlightChaseCamera Chase;
+			Chase.Update(FVector::ZeroVector, FVector::ForwardVector, FVector2D::ZeroVector, 0.0, Dt, false, C);
+			Chase.Update(FVector(100.0, 0.0, 0.0), FVector::ForwardVector, FVector2D::ZeroVector, 0.0, Dt, false, C);
+			// The plain lag covers 1 - e^(-10 / 60) = 15.4 cm of this 1 m move in the same step.
+			const double Moved = Chase.LocationCm.X + 1400.0;
+			TestTrue(*FString::Printf(TEXT("moved %.3f cm"), Moved), Moved > 0.0 && Moved < 5.0);
+		});
+
+		It("overshoots the rest distance when the ship stops dead, then comes back to it", [this]()
+		{
+			const float Dt = 1.f / 120.f;
+			FFlightChaseCamera Chase;
+			FVector Ship = FVector::ZeroVector;
+			for (int32 Step = 0; Step < 360; ++Step)
+			{
+				Ship.X += 6000.0 * Dt;
+				Chase.Update(Ship, FVector::ForwardVector, FVector2D::ZeroVector, 60.0, Dt, false, C);
+			}
+			double Closest = TNumericLimits<double>::Max();
+			for (int32 Step = 0; Step < 360; ++Step)
+			{
+				Chase.Update(Ship, FVector::ForwardVector, FVector2D::ZeroVector, 0.0, Dt, false, C);
+				Closest = FMath::Min(Closest, Ship.X - Chase.LocationCm.X);
+			}
+			// e^(-7.2 t) (-600 cos 9.6 t + 175 sin 9.6 t) peaks at t = 0.231 s, 95 cm past the rest distance.
+			TestEqual(TEXT("closest"), Closest, 1400.0 - 95.0, 1.0);
+			TestEqual(TEXT("back at the rest distance"), Ship.X - Chase.LocationCm.X, 1400.0, 0.1);
+		});
+
+		It("stops dead on a snap, with no velocity left over", [this]()
+		{
+			const float Dt = 1.f / 60.f;
+			FFlightChaseCamera Chase;
+			FVector Ship = FVector::ZeroVector;
+			for (int32 Step = 0; Step < 60; ++Step)
+			{
+				Ship.X += 6000.0 * Dt;
+				Chase.Update(Ship, FVector::ForwardVector, FVector2D::ZeroVector, 60.0, Dt, false, C);
+			}
+			Chase.Update(Ship, FVector::ForwardVector, FVector2D::ZeroVector, 0.0, Dt, true, C);
+			Chase.Update(Ship, FVector::ForwardVector, FVector2D::ZeroVector, 0.0, Dt, false, C);
+			TestEqual(TEXT("still on the boom point"), Ship.X - Chase.LocationCm.X, 1400.0, 1e-6);
+		});
+	});
+
+	Describe("view lag", [this]()
+	{
+		/** Runs Seconds of a steady yaw at RateDeg, from YawDeg; returns the view's signed offset from the ship at each step, deg (+ = the ship is on the view's right). */
+		const auto TurnFor = [this](FFlightChaseCamera& Chase, double& YawDeg, double RateDeg, double Seconds, float Dt)
+		{
+			TArray<double> Offsets;
+			const int32 Steps = FMath::RoundToInt(Seconds / Dt);
+			for (int32 Step = 0; Step < Steps; ++Step)
+			{
+				YawDeg += RateDeg * Dt;
+				const FQuat View = Chase.Update(FVector::ZeroVector, FRotator(0.0, YawDeg, 0.0).Vector(), FVector2D::ZeroVector, 0.0, Dt, false, C);
+				const FVector ToShip = (FVector::ZeroVector - Chase.LocationCm).GetSafeNormal();
+				Offsets.Add(FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(ToShip | View.GetRightVector(), -1.0, 1.0))));
+			}
+			return Offsets;
+		};
+
+		BeforeEach([this]()
+		{
+			// No position lag and a level boom: the view turns exactly as fast as the nose.
+			C.CameraLagSpeed = 0.f;
+			C.CameraHeight = 0.f;
+			C.CameraLookLagSpeed = 10.f;
+			C.CameraLookDamping = 0.6f;
+			C.CameraLookMaxOffsetDeg = 30.f;
+		});
+
+		It("trails a steady turn by the turn rate / CameraLookLagSpeed, the ship leading into the turn", [this, TurnFor]()
+		{
+			FFlightChaseCamera Chase;
+			double Yaw = 0.0;
+			const TArray<double> Offsets = TurnFor(Chase, Yaw, 60.0, 2.0, 1.f / 120.f);
+			// 60 deg/s is 1.047 rad/s: atan(1.047 / 10) = 5.98 deg.
+			TestEqual(TEXT("the ship right of the centre in a right turn"), Offsets.Last(), 5.98, 0.1);
+		});
+
+		It("with bCameraLookLeads runs ahead of a turn by as much, the ship swinging to the outside, and comes back", [this, TurnFor]()
+		{
+			C.bCameraLookLeads = true;
+			FFlightChaseCamera Chase;
+			double Yaw = 0.0;
+			const TArray<double> During = TurnFor(Chase, Yaw, 60.0, 2.0, 1.f / 120.f);
+			TestEqual(TEXT("the ship left of the centre in a right turn"), During.Last(), -5.98, 0.1);
+			const TArray<double> After = TurnFor(Chase, Yaw, 0.0, 2.0, 1.f / 120.f);
+			TestTrue(*FString::Printf(TEXT("it swings past the centre the other way: %.3f deg"), FMath::Max(After)), FMath::Max(After) > 0.1);
+			TestEqual(TEXT("dead centre in the end"), After.Last(), 0.0, 1e-3);
+		});
+
+		It("with bCameraLookLeads still stops at CameraLookMaxOffsetDeg", [this, TurnFor]()
+		{
+			C.bCameraLookLeads = true;
+			C.CameraLookMaxOffsetDeg = 8.f;
+			FFlightChaseCamera Chase;
+			double Yaw = 0.0;
+			TestEqual(TEXT("at the limit, outside the turn"), TurnFor(Chase, Yaw, 360.0, 2.0, 1.f / 60.f).Last(), -8.0, 1e-3);
+		});
+
+		It("never trails further than CameraLookMaxOffsetDeg", [this, TurnFor]()
+		{
+			C.CameraLookMaxOffsetDeg = 8.f;
+			FFlightChaseCamera Chase;
+			double Yaw = 0.0;
+			const TArray<double> Offsets = TurnFor(Chase, Yaw, 360.0, 2.0, 1.f / 60.f);
+			double Largest = 0.0;
+			for (const double Offset : Offsets)
+			{
+				Largest = FMath::Max(Largest, FMath::Abs(Offset));
+			}
+			TestEqual(TEXT("up against the limit"), Largest, 8.0, 1e-3);
+			TestEqual(TEXT("still there at the end"), Offsets.Last(), 8.0, 1e-3);
+		});
+
+		It("overshoots when the turn ends, then settles with the ship on the centre", [this, TurnFor]()
+		{
+			FFlightChaseCamera Chase;
+			double Yaw = 0.0;
+			TurnFor(Chase, Yaw, 60.0, 2.0, 1.f / 120.f);
+			const TArray<double> After = TurnFor(Chase, Yaw, 0.0, 2.0, 1.f / 120.f);
+			TestTrue(*FString::Printf(TEXT("the view swings past the ship: %.3f deg"), FMath::Min(After)), FMath::Min(After) < -0.1);
+			TestEqual(TEXT("dead centre in the end"), After.Last(), 0.0, 1e-3);
+		});
+
+		It("does not overshoot at CameraLookDamping 0", [this, TurnFor]()
+		{
+			C.CameraLookDamping = 0.f;
+			FFlightChaseCamera Chase;
+			double Yaw = 0.0;
+			const TArray<double> During = TurnFor(Chase, Yaw, 60.0, 2.0, 1.f / 120.f);
+			TestTrue(*FString::Printf(TEXT("it still trails: %.3f deg"), During.Last()), During.Last() > 5.0);
+			const TArray<double> After = TurnFor(Chase, Yaw, 0.0, 2.0, 1.f / 120.f);
+			TestTrue(*FString::Printf(TEXT("never past the ship: %.5f deg"), FMath::Min(After)), FMath::Min(After) > -1e-3);
+		});
+
+		It("gives the same trail at any frame rate", [this, TurnFor]()
+		{
+			FFlightChaseCamera Fast;
+			FFlightChaseCamera Slow;
+			double FastYaw = 0.0;
+			double SlowYaw = 0.0;
+			const double FastOffset = TurnFor(Fast, FastYaw, 60.0, 2.0, 1.f / 240.f).Last();
+			const double SlowOffset = TurnFor(Slow, SlowYaw, 60.0, 2.0, 1.f / 30.f).Last();
+			TestEqual(TEXT("the trail itself"), FastOffset, 5.98, 0.1);
+			TestEqual(TEXT("30 Hz against 240 Hz"), SlowOffset, FastOffset, 0.05);
+		});
+
+		It("keeps the horizon level while it trails", [this]()
+		{
+			FFlightChaseCamera Chase;
+			FQuat View = FQuat::Identity;
+			double Yaw = 0.0;
+			for (int32 Step = 0; Step < 120; ++Step)
+			{
+				Yaw += 1.0;
+				View = Chase.Update(FVector::ZeroVector, FRotator(0.0, Yaw, 0.0).Vector(), FVector2D::ZeroVector, 0.0, 1.f / 120.f, false, C);
+			}
+			TestEqual(TEXT("no roll"), View.GetRightVector().Z, 0.0, 1e-6);
+			TestFalse(TEXT("no NaN"), View.ContainsNaN());
+		});
+
+		It("snaps onto the ship and holds on a step without time", [this, TurnFor]()
+		{
+			FFlightChaseCamera Chase;
+			double Yaw = 0.0;
+			TurnFor(Chase, Yaw, 60.0, 1.0, 1.f / 120.f);
+			const FVector Before = Chase.LookDirection;
+			TestEqual(TEXT("it was trailing"), AngleDeg(Before, -Chase.LocationCm), 5.98, 0.2);
+			Chase.Update(FVector::ZeroVector, FRotator(0.0, Yaw, 0.0).Vector(), FVector2D::ZeroVector, 0.0, 0.f, false, C);
+			TestTrue(TEXT("no time, no move"), Chase.LookDirection.Equals(Before, 1e-9));
+
+			const FQuat View = Chase.Update(FVector::ZeroVector, FRotator(0.0, Yaw, 0.0).Vector(), FVector2D::ZeroVector, 0.0, 1.f / 120.f, true, C);
+			TestEqual(TEXT("the snap looks straight at the ship"), AngleDeg(View.GetForwardVector(), -Chase.LocationCm), 0.0, 1e-4);
+			TestTrue(TEXT("no velocity left over"), Chase.LookVelocity.IsNearlyZero(1e-9));
+		});
+
+		It("stays on the ship with no limit", [this, TurnFor]()
+		{
+			C.CameraLookMaxOffsetDeg = 0.f;
+			FFlightChaseCamera Chase;
+			double Yaw = 0.0;
+			TestEqual(TEXT("no trail"), TurnFor(Chase, Yaw, 60.0, 1.0, 1.f / 120.f).Last(), 0.0, 1e-4);
+		});
+	});
+
 	Describe("shake", [this]()
 	{
 		BeforeEach([this]()

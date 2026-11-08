@@ -103,8 +103,12 @@ tuning in PIE reaches them the same way, e.g. `seikan.Tune DriftMaxSpeed 45`.
 
 The camera is the plugin's chase camera at the prototype's distances: `bChaseCamera` on, `ArmLength` 14 m behind and
 `CameraHeight` 2.5 m above (the team's choice of 2026-11-03, replacing decision 9's spring arm at 5.5 m / 1 m). The
-camera lags further behind at speed and always looks at the ship; the plugin README's Camera section has the
-details. Try other distances in PIE with `seikan.Tune ArmLength 20`, or the spring arm with `seikan.Tune bChaseCamera false`.
+camera lags further behind at speed: about 20.2 m at 60 m/s and 24.1 m at 100 m/s. It has inertia, which the prototype's
+does not: `CameraPositionDamping` 0.6 on the position, and a view that runs ahead of turns (`bCameraLookLeads`) at
+`CameraLookLagSpeed` 12 with `CameraLookDamping` 0.6, at most `CameraLookMaxOffsetDeg` 8°. Flown, the ship swings to the
+outside of a hard turn by about 4 percent of the way to the screen's edge, 6 to 7 in a drift, and it is back on the
+centre once the turn ends. `seikan.Tune bCameraLookLeads false` gives the other way, the ship leading into the turn. The
+plugin README's Camera section has the details. Try other distances in PIE with `seikan.Tune ArmLength 20`, or the spring arm with `seikan.Tune bChaseCamera false`.
 
 **Tuning in PIE** (development builds only, while the game runs; typed in the editor with no game running,
 `seikan.Tune` refuses):

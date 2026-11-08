@@ -117,6 +117,12 @@ void FSeikanShipTuningSpec::Define()
 		TestTrue(TEXT("bChaseCamera"), Numbers->Control.bChaseCamera);
 		TestEqual(TEXT("ArmLength"), Numbers->Control.ArmLength, 14.f, 1e-4f);
 		TestEqual(TEXT("CameraHeight"), Numbers->Control.CameraHeight, 2.5f, 1e-4f);
+		// The camera's inertia, which the prototype does not have.
+		TestEqual(TEXT("CameraPositionDamping"), Numbers->Control.CameraPositionDamping, 0.6f, 1e-5f);
+		TestEqual(TEXT("CameraLookLagSpeed"), Numbers->Control.CameraLookLagSpeed, 12.f, 1e-4f);
+		TestEqual(TEXT("CameraLookDamping"), Numbers->Control.CameraLookDamping, 0.6f, 1e-5f);
+		TestEqual(TEXT("CameraLookMaxOffsetDeg"), Numbers->Control.CameraLookMaxOffsetDeg, 8.f, 1e-4f);
+		TestTrue(TEXT("bCameraLookLeads: the ship swings to the outside of a turn"), Numbers->Control.bCameraLookLeads);
 		// The prototype's shake (game.ts camera.shakeAmplitude, burnShakeAmplitude).
 		TestEqual(TEXT("CameraShakeAmplitude"), Numbers->Control.CameraShakeAmplitude, 0.03f, 1e-5f);
 		TestEqual(TEXT("CameraBurnShakeAmplitude"), Numbers->Control.CameraBurnShakeAmplitude, 0.05f, 1e-5f);
@@ -184,6 +190,11 @@ void FSeikanShipTuningSpec::Define()
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, ArmLength),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraHeight),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, bChaseCamera),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraPositionDamping),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraLookLagSpeed),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraLookDamping),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraLookMaxOffsetDeg),
+			GET_MEMBER_NAME_CHECKED(FFlightControlParams, bCameraLookLeads),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraShakeAmplitude),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraBurnShakeAmplitude),
 			GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSpeed),

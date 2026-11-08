@@ -23,6 +23,37 @@ namespace
 	{
 		return Rate > 0.0 ? 1.0 - FMath::Exp(-Rate * Dt) : 1.0;
 	}
+
+	/**
+	 * One step after a target moving evenly from From to To over Dt > 0, at LagSpeed > 0. Damping > 0 has inertia: a spring
+	 * to the target and a damper on the state's own velocity, x'' = w^2 (target - x) - 2 z w x', with z = Damping (at most
+	 * 1) and w = 2 z LagSpeed, solved exactly so it does not depend on the frame rate. Either way a steady target leaves
+	 * the state behind by its velocity / LagSpeed. Damping 0 is the plain exponential lag, velocity reported for a switch.
+	 */
+	void StepFollow(FVector& X, FVector& V, const FVector& From, const FVector& To, double LagSpeed, double Damping, double Dt)
+	{
+		if (Damping <= 0.0)
+		{
+			const FVector Last = X;
+			X = FMath::Lerp(X, To, EaseAlpha(LagSpeed, Dt));
+			V = (X - Last) / Dt;
+			return;
+		}
+		const double Z = FMath::Min(Damping, 1.0);
+		const double W = 2.0 * Z * LagSpeed;
+		const double ZW = Z * W;
+		const FVector TargetV = (To - From) / Dt;
+		// Measured from where the state settles, the motion is a plain damped oscillation.
+		const FVector Settled = TargetV / LagSpeed;
+		const FVector D0 = X - From + Settled;
+		const FVector DV0 = V - TargetV;
+		const double DampedW = W * FMath::Sqrt(FMath::Max(1.0 - Z * Z, 0.0));
+		const double Decay = FMath::Exp(-ZW * Dt);
+		const double Cosine = FMath::Cos(DampedW * Dt);
+		const double SineOverW = DampedW > UE_DOUBLE_KINDA_SMALL_NUMBER ? FMath::Sin(DampedW * Dt) / DampedW : Dt;
+		X = To - Settled + (D0 * Cosine + (DV0 + D0 * ZW) * SineOverW) * Decay;
+		V = TargetV + (DV0 * Cosine - (DV0 * ZW + D0 * (W * W)) * SineOverW) * Decay;
+	}
 }
 
 void FFlightChaseCamera::Reset()
@@ -42,30 +73,79 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 	{
 		ShakeSeconds += Dt;
 	}
-	if (!bStarted || bSnap)
+	const bool bSnapNow = !bStarted || bSnap;
+	if (bSnapNow)
 	{
 		LocationCm = Desired;
+		VelocityCmS = FVector::ZeroVector;
+		PreviousBoomPointCm = Desired;
 		TiltDeg = TiltTarget;
 		bStarted = true;
 	}
 	else if (Dt > 0.f)
 	{
-		LocationCm = LagSpeed > 0.0 ? FMath::Lerp(LocationCm, Desired, EaseAlpha(LagSpeed, Dt)) : Desired;
+		if (LagSpeed > 0.0)
+		{
+			StepFollow(LocationCm, VelocityCmS, PreviousBoomPointCm, Desired, LagSpeed, C.CameraPositionDamping, Dt);
+		}
+		else
+		{
+			LocationCm = Desired;
+			VelocityCmS = FVector::ZeroVector;
+		}
+		PreviousBoomPointCm = Desired;
 		TiltDeg += (TiltTarget - TiltDeg) * static_cast<float>(EaseAlpha(FMath::Max<double>(C.CameraTiltInterpSpeed, 0.0), Dt));
 	}
 
-	// Aim from the lagged position so the ship stays centred, the horizon level against world up; a view straight up
-	// or down levels against the boom's right instead. Then lift the view by the tilt.
+	// Aim from the lagged position, the horizon level against world up; a view straight up or down levels against the
+	// boom's right instead. Then lift the view by the tilt.
 	FVector View = ShipCm - LocationCm;
 	if (View.IsNearlyZero())
 	{
 		View = Boom.Vector();
 	}
-	const FVector ViewDir = View.GetSafeNormal();
+	const FVector ToShip = View.GetSafeNormal();
+	UpdateLook(ToShip, Dt, bSnapNow, C);
+	// Leading is the trail mirrored across the line to the ship: as far ahead of the turn as the trail is behind it.
+	const FVector Shown = C.bCameraLookLeads
+		? (ToShip * (2.0 * (LookDirection | ToShip)) - LookDirection).GetSafeNormal()
+		: LookDirection;
+	const FVector ViewDir = Shown.IsZero() ? ToShip : Shown;
 	const FQuat Look = FMath::Abs(ViewDir.Z) < MaxLevelViewZ
 		? FRotationMatrix::MakeFromXZ(ViewDir, FVector::UpVector).ToQuat()
 		: FRotationMatrix::MakeFromXY(ViewDir, FRotationMatrix(Boom).GetUnitAxis(EAxis::Y)).ToQuat();
 	return Look * FRotator(TiltDeg, 0.0, 0.0).Quaternion();
+}
+
+void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapNow, const FFlightControlParams& C)
+{
+	const double LagSpeed = FMath::Max<double>(C.CameraLookLagSpeed, 0.0);
+	const double MaxOffsetRad = FMath::DegreesToRadians(FMath::Max<double>(C.CameraLookMaxOffsetDeg, 0.0));
+	if (bSnapNow || LagSpeed <= 0.0 || MaxOffsetRad <= 0.0)
+	{
+		LookDirection = ToShip;
+		LookVelocity = FVector::ZeroVector;
+		PreviousToShip = ToShip;
+		return;
+	}
+	if (Dt <= 0.f)
+	{
+		return;
+	}
+
+	StepFollow(LookDirection, LookVelocity, PreviousToShip, ToShip, LagSpeed, C.CameraLookDamping, Dt);
+	const FVector Unit = LookDirection.GetSafeNormal();
+	LookDirection = Unit.IsZero() ? ToShip : Unit;
+
+	// Past the limit the view rides the limit at the ship's own pace, with no speed built up to carry it further.
+	const double Along = LookDirection | ToShip;
+	if (Along < FMath::Cos(MaxOffsetRad))
+	{
+		const FVector Side = (LookDirection - ToShip * Along).GetSafeNormal();
+		LookDirection = Side.IsZero() ? ToShip : (ToShip * FMath::Cos(MaxOffsetRad) + Side * FMath::Sin(MaxOffsetRad));
+		LookVelocity = (ToShip - PreviousToShip) / Dt;
+	}
+	PreviousToShip = ToShip;
 }
 
 FRotator FFlightChaseCamera::BoomRotation(const FVector& Nose, const FVector2D& FreeLookDeg)
