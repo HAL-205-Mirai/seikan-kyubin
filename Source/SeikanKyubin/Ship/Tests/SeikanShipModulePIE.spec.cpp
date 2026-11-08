@@ -198,6 +198,9 @@ namespace SeikanShipModulePIE
 			}
 			Test->TestTrue(TEXT("IMC_Flight is active after the first possession"), HasContext(PC, FlightContext));
 
+			// The ship's own modules (BP_SeikanShip has a CargoLaunchModule) already list their contexts.
+			const int32 ContextsBefore = Ship->GetModuleInputContexts().Num();
+
 			// c. A module that joins the possessed ship binds and adds its context at once.
 			UInputMappingContext* const Context = NewObject<UInputMappingContext>(GetTransientPackage(), TEXT("IMC_ModuleProbe"), RF_Transient);
 			USeikanShipModuleComponent* const Module = NewObject<USeikanShipModuleComponent>(Ship, TEXT("ModuleProbe"), RF_Transient);
@@ -231,7 +234,7 @@ namespace SeikanShipModulePIE
 			Module->DestroyComponent();
 			Test->TestFalse(TEXT("the module's context is off the controller after the module is destroyed"), HasContext(PC, Context));
 			Test->TestFalse(TEXT("the ship reports the context inactive after the module is destroyed"), Ship->IsInputContextActive(Context));
-			Test->TestEqual(TEXT("the ship lists no module context after the module is destroyed"), Ship->GetModuleInputContexts().Num(), 0);
+			Test->TestEqual(TEXT("the ship lists only its own modules' contexts after the probe module is destroyed"), Ship->GetModuleInputContexts().Num(), ContextsBefore);
 			Test->TestTrue(TEXT("IMC_Flight survives the module"), HasContext(PC, FlightContext));
 		}
 
