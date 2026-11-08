@@ -106,6 +106,14 @@ bool ACargoActor::Launch(const FVector& AimPoint, const FVector& ShipVelocity)
 
 	State = ECargoState::Flying;
 	LastFlyingLocation = GetActorLocation();
+	PlanetsAroundLaunch.Reset();
+	for (APlanetActor* Planet : TActorRange<APlanetActor>(GetWorld()))
+	{
+		if (Planet->CanCapture() && FVector::Dist(Planet->GetActorLocation(), LastFlyingLocation) <= Planet->GetCaptureRadius())
+		{
+			PlanetsAroundLaunch.Add(Planet);
+		}
+	}
 	SetLifeSpan(Numbers.LaunchLifeSpanS);
 	return true;
 }
@@ -168,8 +176,9 @@ APlanetActor* ACargoActor::FindCapturingPlanet() const
 	// ponytail: walks every planet per flying cargo per tick; planets are few. Cache them in a subsystem if that grows.
 	for (APlanetActor* Planet : TActorRange<APlanetActor>(GetWorld()))
 	{
+		const float Radius = PlanetsAroundLaunch.Contains(Planet) ? Planet->VisualRadius : Planet->GetCaptureRadius();
 		if (Planet->CanCapture() && FMath::PointDistToSegment(Planet->GetActorLocation(), LastFlyingLocation,
-			GetActorLocation()) <= Planet->GetCaptureRadius())
+			GetActorLocation()) <= Radius)
 		{
 			return Planet;
 		}

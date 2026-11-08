@@ -238,6 +238,9 @@ private:
 	/** Where the cargo was last tick while flying, so a fast flight cannot step over a capture sphere. */
 	FVector LastFlyingLocation = FVector::ZeroVector;
 
+	/** Planets whose capture sphere held the launch point; they capture this cargo only when it reaches their body. */
+	TArray<TWeakObjectPtr<APlanetActor>> PlanetsAroundLaunch;
+
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
 	TWeakObjectPtr<APlanetActor> AbsorbingPlanet;
 	double AbsorbSpeedCmS = 0.0;
