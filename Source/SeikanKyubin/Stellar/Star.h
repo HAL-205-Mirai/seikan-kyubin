@@ -5,6 +5,7 @@
 #include "Star.generated.h"
 
 class USceneComponent;
+class USphereComponent;
 class UStaticMeshComponent;
 
 struct FStarSpawnParams
@@ -35,6 +36,7 @@ protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<USceneComponent> Root;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<USphereComponent> Collision;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<UStaticMeshComponent> PrimaryMesh;
 
 private:

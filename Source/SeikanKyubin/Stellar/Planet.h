@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "UObject/PropertyText.h"
+#include "World/PlanetCaptureSettings.h"
 #include "Planet.generated.h"
 
 class AStellarOrbitActor;
@@ -63,6 +64,34 @@ public:
 	UPROPERTY(VisibleInstanceOnly, Category="Transform") float Scale = 1.f;
 	UPROPERTY(VisibleInstanceOnly, Category="Collision") float CollisionScale = 1.f;
 
+	/** The capture tuning this planet shares with others; null uses the class defaults of FPlanetCaptureTuning. */
+	UPROPERTY(EditAnywhere, Category="Capture") TObjectPtr<UPlanetCaptureSettings> CaptureSettings;
+
+	/** Values of CaptureSettings this planet replaces; only the ticked ones apply. */
+	UPROPERTY(EditAnywhere, Category="Capture") FPlanetCaptureOverrides CaptureOverrides;
+
+	/** Draws the capture sphere, in the editor and in play; seikan.Stellar.ShowCaptureSphere 1 also draws it in play. */
+	UPROPERTY(EditAnywhere, Category="Capture") bool bDrawCaptureSphere = false;
+
+	/** CaptureSettings with CaptureOverrides applied. */
+	FPlanetCaptureTuning GetCaptureTuning() const;
+
+	/** GetBodyRadiusCm() times the tuning's CaptureRadiusScale; a scale of 0 turns the capture off. */
+	float GetCaptureRadius() const;
+
+	bool CanCapture() const { return GetCaptureRadius() > 0.f; }
+
+	/** Called when a captured cargo reaches the surface; HitDirection points from the centre to where it hit. */
+	void PlayImpulse(const FVector& HitDirection);
+
+	/** Shows CaptureSphere when bDrawCaptureSphere or the console variable asks for it. */
+	void ApplyCaptureSphereVisibility();
+
+	/** A shell just outside the body that draws the surface impulse; hidden until PlayImpulse. Not spun. */
+	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<UStaticMeshComponent> ImpulseShell;
+	/** Shape and gizmo only: no collision. A flying cargo tests itself against GetCaptureRadius(). */
+	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<USphereComponent> CaptureSphere;
+
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
@@ -85,4 +114,5 @@ private:
 	double ElapsedS = 0.0;
 	bool bReportedMissingMesh = false;
 	bool bReportedMissingVisual = false;
+	FTimerHandle ImpulseHideTimer;
 };

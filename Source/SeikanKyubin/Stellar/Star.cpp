@@ -1,6 +1,7 @@
 #include "Stellar/Star.h"
 
 #include "Components/SceneComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Stellar/StellarOrbitMath.h"
@@ -12,6 +13,10 @@ AStar::AStar()
 	PrimaryActorTick.bCanEverTick = false;
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
+	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
+	Collision->SetupAttachment(Root);
+	Collision->SetCollisionProfileName(TEXT("BlockAll"));
+	Collision->SetGenerateOverlapEvents(false);
 	PrimaryMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PrimaryMesh"));
 	PrimaryMesh->SetupAttachment(Root);
 	PrimaryMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -45,6 +50,8 @@ void AStar::ApplyScaleAndCollision()
 	const UStaticMesh* Mesh = PrimaryMesh->GetStaticMesh();
 	PrimaryMesh->SetRelativeLocation(Mesh
 		? StellarOrbitMath::CenteredMeshOffset(Mesh->GetBounds().Origin, Scale) : FVector::ZeroVector);
+	Collision->SetRelativeScale3D(FVector::OneVector);
+	Collision->SetSphereRadius(GetBodyRadiusCm());
 	if (!Mesh && !bReportedMissingMesh)
 	{
 		bReportedMissingMesh = true;

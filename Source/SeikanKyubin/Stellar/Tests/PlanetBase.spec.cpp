@@ -133,6 +133,34 @@ void FStellarPlanetBaseSpec::Define()
 		TestEqual(TEXT("mesh scale"), Mesh->GetRelativeScale3D(), FVector(3.f));
 		TestEqual(TEXT("mesh parent"), Mesh->GetAttachParent(), Star->GetRootComponent());
 		TestTrue(TEXT("mesh centered"), Mesh->Bounds.Origin.Equals(Star->GetActorLocation(), 0.01));
+		const USphereComponent* Collision = Star->FindComponentByClass<USphereComponent>();
+		TestEqual(TEXT("star collision radius"), Collision->GetScaledSphereRadius(), Star->GetBodyRadiusCm());
+		TestEqual(TEXT("star collision profile"), Collision->GetCollisionProfileName(), FName(TEXT("BlockAll")));
+		TestEqual(TEXT("star collision parent"), Collision->GetAttachParent(), Star->GetRootComponent());
+	});
+
+	It("sizes the capture sphere and impulse shell from the body, outside the spin pivot", [this]()
+	{
+		if (!Sphere) return;
+		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
+		Planet->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(Sphere);
+		Planet->CaptureOverrides.bOverride_CaptureRadiusScale = true;
+		Planet->CaptureOverrides.CaptureRadiusScale = 1.5f;
+		FPlanetSpawnParams Params;
+		Params.Scale = 2.f;
+		Params.SpinSpeedDegS = 90.f;
+		Planet->InitializeFromSystem(Params);
+		Planet->FinishSpawning(FTransform::Identity);
+		const float BodyRadius = Planet->GetBodyRadiusCm();
+		TestEqual(TEXT("capture radius"), Planet->GetCaptureRadius(), 1.5f * BodyRadius);
+		TestEqual(TEXT("capture sphere radius"), Planet->CaptureSphere->GetScaledSphereRadius(), 1.5f * BodyRadius);
+		TestEqual(TEXT("capture sphere parent"), Planet->CaptureSphere->GetAttachParent(), Planet->GetRootComponent());
+		TestTrue(TEXT("impulse mesh is the body mesh"), Planet->ImpulseShell->GetStaticMesh() == Sphere);
+		TestEqual(TEXT("impulse shell parent"), Planet->ImpulseShell->GetAttachParent(), Planet->GetRootComponent());
+		TestEqual(TEXT("impulse shell scale"), Planet->ImpulseShell->GetRelativeScale3D(), FVector(2.f * 1.01f));
+		TestFalse(TEXT("impulse hidden until a hit"), Planet->ImpulseShell->IsVisible());
+		Planet->CaptureOverrides.CaptureRadiusScale = 0.f;
+		TestFalse(TEXT("a zero scale turns the capture off"), Planet->CanCapture());
 	});
 
 	It("centers an offset mesh independently of an engine asset pivot", [this]()

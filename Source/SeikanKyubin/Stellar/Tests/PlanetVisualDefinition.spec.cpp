@@ -28,6 +28,7 @@ namespace PlanetVisualDefinitionTest
 	{
 		TArray<UStaticMeshComponent*> Components;
 		Planet.GetComponents(Components);
+		Components.Remove(Planet.ImpulseShell);
 		return Components;
 	}
 

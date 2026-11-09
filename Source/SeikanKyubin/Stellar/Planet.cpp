@@ -4,16 +4,48 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Stellar/PlanetVisualDefinition.h"
 #include "Stellar/StellarOrbitActor.h"
 #include "Stellar/StellarOrbitMath.h"
+#include "TimerManager.h"
+#include "UObject/ConstructorHelpers.h"
+#include "UObject/UObjectIterator.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogStellarPlanet, Log, All);
 
 namespace PlanetPrivate
 {
+	const TCHAR* const CaptureSettingsPath = TEXT("/Game/World/DA_PlanetCapture.DA_PlanetCapture");
+	const TCHAR* const ImpulseMaterialPath = TEXT("/Game/World/M_PlanetImpulse.M_PlanetImpulse");
+
+	/** The impulse shell sits just outside the body, so it draws over the surface without fighting it for depth. */
+	constexpr float ImpulseShellExtent = 1.01f;
+
+	/** Custom primitive data slots M_PlanetImpulse reads. */
+	constexpr int32 ImpulseHitDirectionIndex = 0;
+	constexpr int32 ImpulseStartTimeIndex = 3;
+	constexpr int32 ImpulseDurationIndex = 4;
+	constexpr int32 ImpulseMaxAngleIndex = 5;
+	constexpr int32 ImpulseWidthIndex = 6;
+
+#if !UE_BUILD_SHIPPING
+	// Planets rarely tick, so the change callback, not a per-frame read, applies the new value.
+	int32 ShowCaptureSphere = 0;
+	FAutoConsoleVariableRef CVarShowCaptureSphere(
+		TEXT("seikan.Stellar.ShowCaptureSphere"), ShowCaptureSphere,
+		TEXT("1: draws every planet's cargo capture sphere in play."),
+		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
+		{
+			for (TObjectIterator<APlanet> It; It; ++It)
+			{
+				It->ApplyCaptureSphereVisibility();
+			}
+		}));
+#endif
+
 	void FitCentered(UStaticMeshComponent& Component, float ComponentScale)
 	{
 		Component.SetRelativeScale3D(FVector(ComponentScale));
@@ -39,6 +71,29 @@ APlanet::APlanet()
 	PrimaryMesh->SetupAttachment(RotationPivot);
 	PrimaryMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PrimaryMesh->SetGenerateOverlapEvents(false);
+
+	CaptureSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CaptureSphere"));
+	CaptureSphere->SetupAttachment(Root);
+	CaptureSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CaptureSphere->SetGenerateOverlapEvents(false);
+	CaptureSphere->SetCanEverAffectNavigation(false);
+	CaptureSphere->SetHiddenInGame(false);
+	// The default thin, dim line is near invisible against space after exposure.
+	CaptureSphere->ShapeColor = FColor::Orange;
+	CaptureSphere->SetLineThickness(5.f);
+
+	static ConstructorHelpers::FObjectFinder<UPlanetCaptureSettings> CaptureSettingsFinder(PlanetPrivate::CaptureSettingsPath);
+	CaptureSettings = CaptureSettingsFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ImpulseMaterialFinder(PlanetPrivate::ImpulseMaterialPath);
+	ImpulseShell = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ImpulseShell"));
+	ImpulseShell->SetupAttachment(Root);
+	ImpulseShell->SetMaterial(0, ImpulseMaterialFinder.Object);
+	ImpulseShell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ImpulseShell->SetGenerateOverlapEvents(false);
+	ImpulseShell->SetCanEverAffectNavigation(false);
+	ImpulseShell->SetCastShadow(false);
+	ImpulseShell->SetVisibility(false);
 }
 
 void APlanet::InitializeFromSystem(const FPlanetSpawnParams& Params)
@@ -74,6 +129,52 @@ TOptional<float> APlanet::GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetCl
 	const APlanet* Defaults = PlanetClass ? PlanetClass->GetDefaultObject<APlanet>() : nullptr;
 	return Defaults && Defaults->VisualDefinition
 		? Defaults->VisualDefinition->LoadBodyRadiusCm(Defaults->VisualId) : TOptional<float>();
+}
+
+FPlanetCaptureTuning APlanet::GetCaptureTuning() const
+{
+	const UPlanetCaptureSettings* Shared = CaptureSettings ? CaptureSettings.Get() : GetDefault<UPlanetCaptureSettings>();
+	return CaptureOverrides.ApplyTo(Shared->Tuning);
+}
+
+float APlanet::GetCaptureRadius() const
+{
+	return GetBodyRadiusCm() * GetCaptureTuning().CaptureRadiusScale;
+}
+
+void APlanet::ApplyCaptureSphereVisibility()
+{
+	bool bShow = bDrawCaptureSphere;
+#if !UE_BUILD_SHIPPING
+	bShow |= PlanetPrivate::ShowCaptureSphere != 0;
+#endif
+	CaptureSphere->SetVisibility(bShow && CanCapture());
+}
+
+void APlanet::PlayImpulse(const FVector& HitDirection)
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+	// ponytail: one impulse per planet at a time; a newer hit restarts it. Add custom data slots for overlapping hits.
+	const FPlanetCaptureTuning Tuning = GetCaptureTuning();
+	ImpulseShell->SetCustomPrimitiveDataVector3(PlanetPrivate::ImpulseHitDirectionIndex, HitDirection);
+	// The material's Time node reads the world's time, so the start time is on the same clock.
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetPrivate::ImpulseStartTimeIndex, GetWorld()->GetTimeSeconds());
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetPrivate::ImpulseDurationIndex, Tuning.ImpulseDurationS);
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetPrivate::ImpulseMaxAngleIndex, FMath::DegreesToRadians(Tuning.ImpulseMaxAngleDeg));
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetPrivate::ImpulseWidthIndex, FMath::DegreesToRadians(Tuning.ImpulseWidthDeg));
+	ImpulseShell->SetVisibility(true);
+
+	TWeakObjectPtr<UStaticMeshComponent> Shell = ImpulseShell;
+	GetWorldTimerManager().SetTimer(ImpulseHideTimer, FTimerDelegate::CreateWeakLambda(this, [Shell]()
+	{
+		if (Shell.IsValid())
+		{
+			Shell->SetVisibility(false);
+		}
+	}), Tuning.ImpulseDurationS, false);
 }
 
 TArray<FPropertyTextFName> APlanet::GetVisualIdOptions() const
@@ -184,6 +285,14 @@ void APlanet::ApplyScaleAndCollision()
 	}
 	Collision->SetRelativeScale3D(FVector::OneVector);
 	Collision->SetSphereRadius(GetCollisionRadiusCm());
+	// The material's mask assumes the shell's mesh is the body's own.
+	if (UStaticMesh* BodyMesh = PrimaryMesh->GetStaticMesh(); ImpulseShell->GetStaticMesh() != BodyMesh)
+	{
+		ImpulseShell->SetStaticMesh(BodyMesh);
+	}
+	PlanetPrivate::FitCentered(*ImpulseShell, Scale * PlanetPrivate::ImpulseShellExtent);
+	CaptureSphere->SetSphereRadius(GetCaptureRadius());
+	ApplyCaptureSphereVisibility();
 	if (!PrimaryMesh->GetStaticMesh() && !bReportedMissingMesh)
 	{
 		bReportedMissingMesh = true;
