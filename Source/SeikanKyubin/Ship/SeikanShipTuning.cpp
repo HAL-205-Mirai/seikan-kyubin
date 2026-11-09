@@ -49,13 +49,14 @@ USeikanShipTuning::USeikanShipTuning()
 	// The prototype's speed lines (game.ts speedDust; speedDust.ts caps the flow at driftBoostSpeed x 1.5). Its 320 lines
 	// stay in view for good. These live 0.6 s (the leader's proposal: 0.4-0.8 s) and show for about half of that, and
 	// about a third of the box they start in is in view: 320 / 0.6 / 0.5 / 0.3 is about 3500 a second to see as many.
-	// Drawn sharp, that many proved too dense in flight, hence 1000.
+	// Drawn sharp, that many proved too dense in flight; the leader picked 2000 on PR #40, and 40 m/s, so straight cruise
+	// at the top speed already shows a third of them.
 	// The prototype draws one-pixel lines. So does M_SpeedDust, inside a sprite that stays over a pixel wide out to where
 	// the lines fade: 15 cm is about 1.5 pixels at 30 m, 1280 wide at the game's 128 degree view.
-	DustMinSpeedMs = 60.f;
+	DustMinSpeedMs = 40.f;
 	DustMaxFlowMs = 180.f;
 	DustFollowRate = 6.f;
-	DustMaxPerSecond = 1000.f;
+	DustMaxPerSecond = 2000.f;
 	DustLifetimeS = 0.6f;
 	DustNearM = 4.f;
 	DustFarM = 55.f;

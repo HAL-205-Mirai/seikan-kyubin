@@ -137,10 +137,10 @@ void FSeikanShipTuningSpec::Define()
 		TestEqual(TEXT("TrailStartWidthM"), Numbers->TrailStartWidthM, 0.06f, 1e-5f);
 		TestEqual(TEXT("TrailEndWidthM"), Numbers->TrailEndWidthM, 0.45f, 1e-5f);
 		TestEqual(TEXT("TrailAlpha"), Numbers->TrailAlpha, 0.3f, 1e-5f);
-		TestEqual(TEXT("DustMinSpeedMs"), Numbers->DustMinSpeedMs, 60.f, 1e-4f);
+		TestEqual(TEXT("DustMinSpeedMs"), Numbers->DustMinSpeedMs, 40.f, 1e-4f);
 		TestEqual(TEXT("DustMaxFlowMs"), Numbers->DustMaxFlowMs, 180.f, 1e-4f);
 		TestEqual(TEXT("DustFollowRate"), Numbers->DustFollowRate, 6.f, 1e-4f);
-		TestEqual(TEXT("DustMaxPerSecond"), Numbers->DustMaxPerSecond, 1000.f, 1e-3f);
+		TestEqual(TEXT("DustMaxPerSecond"), Numbers->DustMaxPerSecond, 2000.f, 1e-3f);
 		TestEqual(TEXT("DustLifetimeS"), Numbers->DustLifetimeS, 0.6f, 1e-5f);
 		TestEqual(TEXT("DustNearM"), Numbers->DustNearM, 4.f, 1e-4f);
 		TestEqual(TEXT("DustFarM"), Numbers->DustFarM, 55.f, 1e-4f);
