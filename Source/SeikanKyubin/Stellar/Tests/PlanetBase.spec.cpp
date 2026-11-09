@@ -1,0 +1,158 @@
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "Components/SceneComponent.h"
+#include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Stellar/Planet.h"
+#include "Stellar/Star.h"
+#include "Stellar/StellarOrbitActor.h"
+#include "Stellar/StellarOrbitMath.h"
+#include "Stellar/StellarSystemDefinition.h"
+
+BEGIN_DEFINE_SPEC(FStellarPlanetBaseSpec, "SeikanKyubin.Stellar.PlanetBase",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+	UWorld* World = nullptr;
+	UStaticMesh* Sphere = nullptr;
+END_DEFINE_SPEC(FStellarPlanetBaseSpec)
+
+void FStellarPlanetBaseSpec::Define()
+{
+	BeforeEach([this]()
+	{
+		World = UWorld::CreateWorld(EWorldType::Game, false);
+		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+		Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		TestNotNull(TEXT("engine sphere fixture"), Sphere);
+	});
+
+	AfterEach([this]()
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+		World = nullptr;
+		Sphere = nullptr;
+	});
+
+	It("keeps collision outside the scaled mesh and applies world radii once", [this]()
+	{
+		if (!Sphere) return;
+		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
+		UStaticMeshComponent* Mesh = Planet->FindComponentByClass<UStaticMeshComponent>();
+		USphereComponent* Collision = Planet->FindComponentByClass<USphereComponent>();
+		Mesh->SetStaticMesh(Sphere);
+		FPlanetSpawnParams Params;
+		Params.PlanetId = TEXT("planet-5");
+		Params.Scale = 2.f;
+		Params.CollisionScale = 1.5f;
+		Params.TimeScale = 3.f;
+		Params.OrbitalSpeedDegS = 7.f;
+		Params.SpinAxis = FVector::RightVector;
+		Params.SpinSpeedDegS = -12.f;
+		Planet->InitializeFromSystem(Params);
+		Planet->FinishSpawning(FTransform::Identity);
+		const float Radius = static_cast<float>(Sphere->GetBounds().SphereRadius);
+		TestEqual(TEXT("identity"), Planet->PlanetId, Params.PlanetId);
+		TestEqual(TEXT("time scale"), Planet->TimeScale, Params.TimeScale);
+		TestEqual(TEXT("orbital speed"), Planet->OrbitalSpeedDegS, Params.OrbitalSpeedDegS);
+		TestEqual(TEXT("spin axis"), Planet->SpinAxis, Params.SpinAxis);
+		TestEqual(TEXT("spin speed"), Planet->SpinSpeedDegS, Params.SpinSpeedDegS);
+		TestEqual(TEXT("body radius"), Planet->GetBodyRadiusCm(), 2.f * Radius);
+		TestEqual(TEXT("collision radius"), Planet->GetCollisionRadiusCm(), 3.f * Radius);
+		TestEqual(TEXT("physical collision radius"), Collision->GetScaledSphereRadius(), 3.f * Radius);
+		TestEqual(TEXT("collision parent"), Collision->GetAttachParent(), Planet->GetRootComponent());
+		TestEqual(TEXT("pivot parent"), Mesh->GetAttachParent()->GetAttachParent(), Planet->GetRootComponent());
+		TestEqual(TEXT("pivot name"), Mesh->GetAttachParent()->GetFName(), FName(TEXT("RotationPivot")));
+		TestEqual(TEXT("mesh scale"), Mesh->GetRelativeScale3D(), FVector(2.f));
+		TestEqual(TEXT("collision scale"), Collision->GetComponentScale(), FVector::OneVector);
+		TestEqual(TEXT("profile"), Collision->GetCollisionProfileName(), FName(TEXT("BlockAll")));
+		TestFalse(TEXT("no overlaps"), Collision->GetGenerateOverlapEvents());
+		TestEqual(TEXT("visual mesh has no collision"), Mesh->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		TestTrue(TEXT("mesh bounds centered"), Mesh->Bounds.Origin.Equals(Planet->GetActorLocation(), 0.01));
+	});
+
+	It("restores orbit placement scale and collision after construction reruns", [this]()
+	{
+		if (!Sphere) return;
+		AStellarOrbitActor* Orbit = World->SpawnActor<AStellarOrbitActor>(FVector(300, -800, 400), FRotator(30, 20, 10));
+		FOrbitDefinition Definition;
+		Definition.Shape = EStellarOrbitShape::Ellipse;
+		Definition.SemiMajorAxis = 4000.f;
+		Definition.SemiMinorAxis = 2000.f;
+		Orbit->InitializeFromDefinition(Definition);
+		const FTransform SpawnTransform(FRotator(10, 40, 20), FVector(1, 2, 3), FVector(5.f));
+		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), SpawnTransform);
+		UStaticMeshComponent* Mesh = Planet->FindComponentByClass<UStaticMeshComponent>();
+		Mesh->SetStaticMesh(Sphere);
+		FPlanetSpawnParams Params;
+		Params.Orbit = Orbit;
+		Params.InitialPhaseDeg = 73.f;
+		Params.Scale = 2.f;
+		Params.CollisionScale = 1.5f;
+		Planet->InitializeFromSystem(Params);
+		const FVector Expected = Orbit->GetOrbitPosition(73.f);
+		TestTrue(TEXT("initial placement"), Planet->GetActorLocation().Equals(Expected, 0.01));
+		Planet->FinishSpawning(SpawnTransform);
+		TestTrue(TEXT("placement survives finish spawning"), Planet->GetActorLocation().Equals(Expected, 0.01));
+		Planet->SetActorLocation(FVector(-900, 200, 600));
+		Planet->SetActorScale3D(FVector(4.f));
+		Planet->RerunConstructionScripts();
+		USphereComponent* Collision = Planet->FindComponentByClass<USphereComponent>();
+		Mesh = Planet->FindComponentByClass<UStaticMeshComponent>();
+		TestEqual(TEXT("orbit retained"), Planet->Orbit.Get(), Orbit);
+		TestTrue(TEXT("reconstructed placement"), Planet->GetActorLocation().Equals(Expected, 0.01));
+		TestEqual(TEXT("actor scale fixed"), Planet->GetActorScale3D(), FVector::OneVector);
+		TestEqual(TEXT("reconstructed mesh scale"), Mesh->GetRelativeScale3D(), FVector(2.f));
+		TestEqual(TEXT("reconstructed radius"), Collision->GetScaledSphereRadius(),
+			3.f * static_cast<float>(Sphere->GetBounds().SphereRadius));
+		TestTrue(TEXT("rotated mesh centered"), Mesh->Bounds.Origin.Equals(Expected, 0.01));
+	});
+
+	It("scales a star while preserving its system supplied location and rotation", [this]()
+	{
+		if (!Sphere) return;
+		const FTransform Transform(FRotator(20, 35, 10), FVector(900, 800, 700), FVector(4.f));
+		AStar* Star = World->SpawnActorDeferred<AStar>(AStar::StaticClass(), Transform);
+		UStaticMeshComponent* Mesh = Star->FindComponentByClass<UStaticMeshComponent>();
+		Mesh->SetStaticMesh(Sphere);
+		FStarSpawnParams Params;
+		Params.StarId = TEXT("star-2");
+		Params.Scale = 3.f;
+		Star->InitializeFromSystem(Params);
+		Star->FinishSpawning(Transform);
+		Star->RerunConstructionScripts();
+		Mesh = Star->FindComponentByClass<UStaticMeshComponent>();
+		TestEqual(TEXT("identity"), Star->StarId, Params.StarId);
+		TestEqual(TEXT("body radius"), Star->GetBodyRadiusCm(), 3.f * static_cast<float>(Sphere->GetBounds().SphereRadius));
+		TestTrue(TEXT("location retained"), Star->GetActorLocation().Equals(Transform.GetLocation(), 0.01));
+		TestTrue(TEXT("rotation retained"), Star->GetActorQuat().Equals(Transform.GetRotation(), 0.001));
+		TestEqual(TEXT("actor scale fixed"), Star->GetActorScale3D(), FVector::OneVector);
+		TestEqual(TEXT("mesh scale"), Mesh->GetRelativeScale3D(), FVector(3.f));
+		TestEqual(TEXT("mesh parent"), Mesh->GetAttachParent(), Star->GetRootComponent());
+		TestTrue(TEXT("mesh centered"), Mesh->Bounds.Origin.Equals(Star->GetActorLocation(), 0.01));
+	});
+
+	It("centers an offset mesh independently of an engine asset pivot", [this]()
+	{
+		TestEqual(TEXT("scaled offset"), StellarOrbitMath::CenteredMeshOffset(FVector(10, 0, -5), 2.f), FVector(-20, 0, 10));
+	});
+
+	It("returns zero radii without a mesh and preserves unbound planet placement", [this]()
+	{
+		APlanet* Planet = World->SpawnActor<APlanet>(FVector(100, 200, 300), FRotator::ZeroRotator);
+		Planet->InitializeFromSystem(FPlanetSpawnParams());
+		Planet->RerunConstructionScripts();
+		TestEqual(TEXT("body radius"), Planet->GetBodyRadiusCm(), 0.f);
+		TestEqual(TEXT("collision radius"), Planet->GetCollisionRadiusCm(), 0.f);
+		TestEqual(TEXT("physical radius"), Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 0.f);
+		TestEqual(TEXT("unbound location"), Planet->GetActorLocation(), FVector(100, 200, 300));
+		AStar* Star = World->SpawnActor<AStar>();
+		Star->InitializeFromSystem(FStarSpawnParams());
+		TestEqual(TEXT("star radius"), Star->GetBodyRadiusCm(), 0.f);
+	});
+}
+
+#endif

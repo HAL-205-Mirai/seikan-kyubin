@@ -2,6 +2,11 @@
 
 #include "Stellar/StellarSystemDefinition.h"
 
+FVector StellarOrbitMath::CenteredMeshOffset(const FVector& BoundsOrigin, float Scale)
+{
+	return -BoundsOrigin * Scale;
+}
+
 float StellarOrbitMath::SemiMinorAxisOf(const FOrbitDefinition& Orbit)
 {
 	return Orbit.Shape == EStellarOrbitShape::Circle ? Orbit.SemiMajorAxis : Orbit.SemiMinorAxis;
