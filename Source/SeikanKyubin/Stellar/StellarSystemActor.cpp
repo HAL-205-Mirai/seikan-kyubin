@@ -1,0 +1,188 @@
+#include "Stellar/StellarSystemActor.h"
+
+#include "Components/SceneComponent.h"
+#include "Engine/World.h"
+#include "Stellar/Planet.h"
+#include "Stellar/Star.h"
+#include "Stellar/StellarOrbitActor.h"
+#include "Stellar/StellarOrbitMath.h"
+#include "Stellar/StellarSystemDefinition.h"
+#include "Stellar/StellarValidation.h"
+#include "UObject/UnrealType.h"
+
+namespace StellarSystemActorPrivate
+{
+	void FinishBody(AActor* Body, const FTransform& Transform, AActor* Parent, FName Id)
+	{
+		Body->ClearFlags(RF_Transactional);
+		Body->FinishSpawning(Transform);
+		Body->AttachToActor(Parent, FAttachmentTransformRules::KeepWorldTransform);
+#if WITH_EDITOR
+		if (Body->GetWorld()->WorldType == EWorldType::Editor)
+		{
+			Body->SetActorLabel(Body->GetOwner()->GetActorLabel() + TEXT("_") + Id.ToString(), false);
+			Body->SetLockLocation(true);
+		}
+#endif
+	}
+
+	template <typename BodyType>
+	void DestroyRegistry(TMap<FName, TObjectPtr<BodyType>>& Registry)
+	{
+		const TMap<FName, TObjectPtr<BodyType>> Bodies = MoveTemp(Registry);
+		Registry.Reset();
+		for (const auto& Entry : Bodies)
+		{
+			if (IsValid(Entry.Value) && !Entry.Value->IsActorBeingDestroyed())
+			{
+				Entry.Value->Destroy(false, false);
+			}
+		}
+	}
+}
+
+AStellarSystemActor::AStellarSystemActor()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+}
+
+void AStellarSystemActor::RebuildBodies()
+{
+	if (bRebuilding) return;
+	TGuardValue<bool> RebuildScope(bRebuilding, true);
+	DestroyBodies();
+	UWorld* World = GetWorld();
+	if (!Definition || !World || World->bIsTearingDown) return;
+	const FStellarBuildPlan Plan = StellarValidation::BuildPlan(*Definition);
+	const FTransform RigidTransform(GetActorRotation(), GetActorLocation());
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.OverrideLevel = GetLevel();
+	SpawnParams.ObjectFlags = RF_Transient | RF_DuplicateTransient | RF_TextExportTransient;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	SpawnParams.bDeferConstruction = true;
+
+	for (int32 Index : Plan.ValidOrbitIndices)
+	{
+		const FOrbitDefinition& Entry = Definition->Orbits[Index];
+		const FTransform Transform = StellarOrbitMath::OrbitLocalTransform(Entry) * RigidTransform;
+		AStellarOrbitActor* Orbit = World->SpawnActor<AStellarOrbitActor>(AStellarOrbitActor::StaticClass(), Transform, SpawnParams);
+		if (!Orbit) continue;
+		Orbit->InitializeFromDefinition(Entry);
+		StellarSystemActorPrivate::FinishBody(Orbit, Transform, this, Entry.OrbitId);
+		OrbitsById.Add(Entry.OrbitId, Orbit);
+	}
+	for (int32 Index : Plan.ValidStarIndices)
+	{
+		const FStarDefinition& Entry = Definition->Stars[Index];
+		UClass* Class = Entry.StarClass.LoadSynchronous();
+		if (!Class || !Class->IsChildOf(AStar::StaticClass()) || Class->HasAnyClassFlags(CLASS_Abstract)) continue;
+		const FTransform LocalTransform(Entry.InitialTransform.GetRotation(), Entry.InitialTransform.GetLocation());
+		const FTransform Transform = LocalTransform * RigidTransform;
+		AStar* Star = World->SpawnActor<AStar>(Class, Transform, SpawnParams);
+		if (!Star) continue;
+		FStarSpawnParams Params;
+		Params.StarId = Entry.StarId;
+		Params.Scale = Entry.Scale;
+		Star->InitializeFromSystem(Params);
+		StellarSystemActorPrivate::FinishBody(Star, Transform, this, Entry.StarId);
+		StarsById.Add(Entry.StarId, Star);
+	}
+	for (int32 Index : Plan.ValidPlanetIndices)
+	{
+		const FPlanetDefinition& Entry = Definition->Planets[Index];
+		AStellarOrbitActor* Orbit = FindOrbit(Entry.OrbitId);
+		UClass* Class = Entry.PlanetClass.LoadSynchronous();
+		if (!Orbit || !Class || !Class->IsChildOf(APlanet::StaticClass()) || Class->HasAnyClassFlags(CLASS_Abstract)) continue;
+		const FTransform Transform(Orbit->GetActorQuat(), Orbit->GetOrbitPosition(Entry.InitialPhaseDeg));
+		APlanet* Planet = World->SpawnActor<APlanet>(Class, Transform, SpawnParams);
+		if (!Planet) continue;
+		FPlanetSpawnParams Params;
+		Params.PlanetId = Entry.PlanetId;
+		Params.Orbit = Orbit;
+		Params.TimeScale = Definition->TimeScale;
+		Params.InitialPhaseDeg = Entry.InitialPhaseDeg;
+		Params.OrbitalSpeedDegS = Entry.OrbitalSpeedDegS;
+		Params.SpinAxis = Entry.SpinAxis;
+		Params.SpinSpeedDegS = Entry.SpinSpeedDegS;
+		Params.Scale = Entry.Scale;
+		Params.CollisionScale = Entry.CollisionScale;
+		Planet->InitializeFromSystem(Params);
+		StellarSystemActorPrivate::FinishBody(Planet, Transform, Orbit, Entry.PlanetId);
+		PlanetsById.Add(Entry.PlanetId, Planet);
+		Orbit->Planets.Add(Planet);
+	}
+}
+
+void AStellarSystemActor::DestroyBodies()
+{
+	StellarSystemActorPrivate::DestroyRegistry(PlanetsById);
+	StellarSystemActorPrivate::DestroyRegistry(OrbitsById);
+	StellarSystemActorPrivate::DestroyRegistry(StarsById);
+}
+
+APlanet* AStellarSystemActor::FindPlanet(FName PlanetId) const
+{
+	const TObjectPtr<APlanet>* Planet = PlanetsById.Find(PlanetId);
+	return Planet ? Planet->Get() : nullptr;
+}
+
+AStellarOrbitActor* AStellarSystemActor::FindOrbit(FName OrbitId) const
+{
+	const TObjectPtr<AStellarOrbitActor>* Orbit = OrbitsById.Find(OrbitId);
+	return Orbit ? Orbit->Get() : nullptr;
+}
+
+AStar* AStellarSystemActor::FindStar(FName StarId) const
+{
+	const TObjectPtr<AStar>* Star = StarsById.Find(StarId);
+	return Star ? Star->Get() : nullptr;
+}
+
+void AStellarSystemActor::PostRegisterAllComponents()
+{
+	Super::PostRegisterAllComponents();
+	if (GetWorld() && GetWorld()->WorldType == EWorldType::Editor)
+	{
+		RebuildBodies();
+	}
+}
+
+void AStellarSystemActor::UnregisterAllComponents(bool bForReregister)
+{
+	DestroyBodies();
+	Super::UnregisterAllComponents(bForReregister);
+}
+
+#if WITH_EDITOR
+void AStellarSystemActor::PostEditChangeProperty(FPropertyChangedEvent& Event)
+{
+	Super::PostEditChangeProperty(Event);
+	if (GetWorld() && GetWorld()->WorldType == EWorldType::Editor &&
+		!(Event.ChangeType & EPropertyChangeType::Interactive) &&
+		Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(AStellarSystemActor, Definition))
+	{
+		RebuildBodies();
+	}
+}
+
+void AStellarSystemActor::PostEditUndo()
+{
+	Super::PostEditUndo();
+	if (GetWorld() && GetWorld()->WorldType == EWorldType::Editor)
+	{
+		RebuildBodies();
+	}
+}
+
+void AStellarSystemActor::PostEditMove(bool bFinished)
+{
+	Super::PostEditMove(bFinished);
+	// Orbit lines store world endpoints, and attachment alone cannot apply the rigid-transform rule.
+	if (bFinished && GetWorld() && GetWorld()->WorldType == EWorldType::Editor)
+	{
+		RebuildBodies();
+	}
+}
+#endif

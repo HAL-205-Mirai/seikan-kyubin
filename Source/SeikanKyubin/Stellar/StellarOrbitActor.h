@@ -5,6 +5,7 @@
 #include "StellarOrbitActor.generated.h"
 
 class ULineBatchComponent;
+class APlanet;
 class USceneComponent;
 struct FOrbitDefinition;
 
@@ -22,6 +23,7 @@ public:
 	UFUNCTION(BlueprintPure, Category="Orbit") FVector GetOrbitPosition(float PhaseDeg) const;
 
 	UPROPERTY(VisibleAnywhere, Category="Orbit") FName OrbitId;
+	UPROPERTY(Transient, DuplicateTransient, VisibleInstanceOnly, Category="Orbit") TArray<TObjectPtr<APlanet>> Planets;
 	UPROPERTY(VisibleAnywhere, Category="Orbit") float SemiMajorAxis = 0.f;
 	UPROPERTY(VisibleAnywhere, Category="Orbit") float SemiMinorAxis = 0.f;
 	UPROPERTY(EditAnywhere, Category="Orbit|Lines") FLinearColor LineColor;
