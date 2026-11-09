@@ -31,7 +31,7 @@ BEGIN_DEFINE_SPEC(FStellarPotentialCollisionSpec, "SeikanKyubin.Stellar.Potentia
 
 	TArray<FStellarPotentialCollision> Find() const
 	{
-		return StellarValidation::FindPotentialCollisions(*Definition);
+		return StellarValidation::Validate(*Definition).PotentialCollisions;
 	}
 END_DEFINE_SPEC(FStellarPotentialCollisionSpec)
 
@@ -91,7 +91,7 @@ void FStellarPotentialCollisionSpec::Define()
 		AddPlanet(TEXT("planet-1"), TEXT("outer"), 300.f);
 		PlanetVisual.Reset();
 		TestEqual(TEXT("not reported as a collision"), Find().Num(), 0);
-		const TArray<FStellarValidationIssue> Issues = StellarValidation::ValidateAll(*Definition);
+		const TArray<FStellarValidationIssue> Issues = StellarValidation::Validate(*Definition).Issues;
 		TestEqual(TEXT("both reported as errors"), Issues.FilterByPredicate([](const FStellarValidationIssue& Issue)
 		{
 			return Issue.Severity == EStellarIssueSeverity::Error;

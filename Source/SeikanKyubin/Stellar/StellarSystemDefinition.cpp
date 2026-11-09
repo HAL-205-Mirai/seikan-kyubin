@@ -62,8 +62,9 @@ void UStellarSystemDefinition::PostEditChangeChainProperty(FPropertyChangedChain
 	if (!(Event.ChangeType & EPropertyChangeType::Interactive))
 	{
 		AssignMissingIds();
-		Issues = StellarValidation::ValidateAll(*this);
-		PotentialCollisions = StellarValidation::FindPotentialCollisions(*this);
+		FStellarValidationResult Validation = StellarValidation::Validate(*this);
+		Issues = MoveTemp(Validation.Issues);
+		PotentialCollisions = MoveTemp(Validation.PotentialCollisions);
 	}
 	RefreshDerivedPeriods();
 	Super::PostEditChangeChainProperty(Event);
@@ -72,7 +73,8 @@ void UStellarSystemDefinition::PostEditChangeChainProperty(FPropertyChangedChain
 EDataValidationResult UStellarSystemDefinition::IsDataValid(FDataValidationContext& Context) const
 {
 	EDataValidationResult Result = CombineDataValidationResults(Super::IsDataValid(Context), EDataValidationResult::Valid);
-	for (const FStellarValidationIssue& Issue : StellarValidation::ValidateAll(*this))
+	const FStellarValidationResult Validation = StellarValidation::Validate(*this);
+	for (const FStellarValidationIssue& Issue : Validation.Issues)
 	{
 		if (Issue.Severity == EStellarIssueSeverity::Error)
 		{
@@ -84,7 +86,7 @@ EDataValidationResult UStellarSystemDefinition::IsDataValid(FDataValidationConte
 			Context.AddWarning(FText::FromString(Issue.Message));
 		}
 	}
-	for (const FStellarPotentialCollision& Collision : StellarValidation::FindPotentialCollisions(*this))
+	for (const FStellarPotentialCollision& Collision : Validation.PotentialCollisions)
 	{
 		Context.AddWarning(FText::FromString(FString::Printf(
 			TEXT("[Planet %s] may collide with %s: orbits %s and %s come within %.0f cm, threshold %.0f cm."),

@@ -16,7 +16,7 @@ BEGIN_DEFINE_SPEC(FStellarValidationSpec, "SeikanKyubin.Stellar.Validation",
 
 	void ExpectOnlyIssue(EStellarIssueSeverity Severity, const TCHAR* Context)
 	{
-		const TArray<FStellarValidationIssue> Issues = StellarValidation::ValidateAll(*Definition);
+		const TArray<FStellarValidationIssue> Issues = StellarValidation::Validate(*Definition).Issues;
 		if (!TestEqual(TEXT("one issue"), Issues.Num(), 1)) return;
 		TestTrue(TEXT("severity"), Issues[0].Severity == Severity);
 		TestTrue(TEXT("context"), Issues[0].Message.StartsWith(Context));
@@ -61,7 +61,7 @@ void FStellarValidationSpec::Define()
 
 	It("reports nothing for a complete definition", [this]()
 	{
-		TestEqual(TEXT("no issues"), StellarValidation::ValidateAll(*Definition).Num(), 0);
+		TestEqual(TEXT("no issues"), StellarValidation::Validate(*Definition).Issues.Num(), 0);
 	});
 
 	It("skips a star whose class is not a star", [this]()
@@ -97,7 +97,7 @@ void FStellarValidationSpec::Define()
 	It("skips an orbit without a positive axis and the planets on it", [this]()
 	{
 		Definition->Orbits[0].SemiMajorAxis = 0.f;
-		TArray<FStellarValidationIssue> Issues = StellarValidation::ValidateAll(*Definition);
+		TArray<FStellarValidationIssue> Issues = StellarValidation::Validate(*Definition).Issues;
 		const FStellarBuildPlan Plan = StellarValidation::BuildPlan(*Definition);
 		TestEqual(TEXT("orbit skipped"), Plan.ValidOrbitIndices.Num(), 0);
 		TestEqual(TEXT("planet skipped"), Plan.ValidPlanetIndices.Num(), 0);

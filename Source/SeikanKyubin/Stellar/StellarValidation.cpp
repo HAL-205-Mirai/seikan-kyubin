@@ -47,6 +47,9 @@ namespace StellarValidationPrivate
 	{
 		return APlanet::GetBaseRadiusCmFromClass(Planet.PlanetClass.LoadSynchronous());
 	}
+
+	TArray<FStellarValidationIssue> CheckBuiltEntries(const UStellarSystemDefinition& Definition, const FStellarBuildPlan& Plan);
+	TArray<FStellarPotentialCollision> FindPotentialCollisions(const UStellarSystemDefinition& Definition, const FStellarBuildPlan& Plan);
 }
 
 FStellarBuildPlan StellarValidation::BuildPlan(const UStellarSystemDefinition& Definition)
@@ -121,10 +124,14 @@ FStellarBuildPlan StellarValidation::BuildPlan(const UStellarSystemDefinition& D
 	return Plan;
 }
 
-TArray<FStellarValidationIssue> StellarValidation::ValidateAll(const UStellarSystemDefinition& Definition)
+FStellarValidationResult StellarValidation::Validate(const UStellarSystemDefinition& Definition)
 {
-	using namespace StellarValidationPrivate;
 	const FStellarBuildPlan Plan = BuildPlan(Definition);
+	return {StellarValidationPrivate::CheckBuiltEntries(Definition, Plan), StellarValidationPrivate::FindPotentialCollisions(Definition, Plan)};
+}
+
+TArray<FStellarValidationIssue> StellarValidationPrivate::CheckBuiltEntries(const UStellarSystemDefinition& Definition, const FStellarBuildPlan& Plan)
+{
 	TArray<FStellarValidationIssue> Issues = Plan.Issues;
 	if (Definition.TimeScale < 0.f)
 	{
@@ -164,49 +171,56 @@ TArray<FStellarValidationIssue> StellarValidation::ValidateAll(const UStellarSys
 	return Issues;
 }
 
-TArray<FStellarPotentialCollision> StellarValidation::FindPotentialCollisions(const UStellarSystemDefinition& Definition)
+TArray<FStellarPotentialCollision> StellarValidationPrivate::FindPotentialCollisions(const UStellarSystemDefinition& Definition, const FStellarBuildPlan& Plan)
 {
-	using namespace StellarValidationPrivate;
 	struct FCheckedPlanet
 	{
 		const FPlanetDefinition* Planet;
-		const FOrbitDefinition* Orbit;
 		float CollisionRadiusCm;
 	};
 
-	TArray<FCheckedPlanet> Planets;
-	for (int32 Index : BuildPlan(Definition).ValidPlanetIndices)
+	TMap<FName, TArray<FCheckedPlanet>> PlanetsByOrbit;
+	for (int32 Index : Plan.ValidPlanetIndices)
 	{
 		const FPlanetDefinition& Planet = Definition.Planets[Index];
 		const TOptional<float> BaseRadius = BaseRadiusOf(Planet);
 		if (!BaseRadius.IsSet() || BaseRadius.GetValue() <= 0.f) continue;
-		const FOrbitDefinition* Orbit = Definition.Orbits.FindByPredicate(
-			[&Planet](const FOrbitDefinition& Entry) { return Entry.OrbitId == Planet.OrbitId; });
-		Planets.Add({&Planet, Orbit, BaseRadius.GetValue() * Planet.Scale * Planet.CollisionScale});
+		PlanetsByOrbit.FindOrAdd(Planet.OrbitId).Add({&Planet, BaseRadius.GetValue() * Planet.Scale * Planet.CollisionScale});
 	}
 
 	TArray<FStellarPotentialCollision> Collisions;
-	TMap<TPair<FName, FName>, double> DistanceByOrbitPair;
-	for (int32 I = 0; I < Planets.Num(); ++I)
+	const auto ReportIfWithinThreshold = [&Definition, &Collisions](FCheckedPlanet A, FCheckedPlanet B, double DistanceCm)
 	{
-		for (int32 J = I + 1; J < Planets.Num(); ++J)
+		const float Threshold = A.CollisionRadiusCm + B.CollisionRadiusCm + Definition.SafetyMarginCm;
+		if (DistanceCm > Threshold) return;
+		if (B.Planet < A.Planet) Swap(A, B);
+		FStellarPotentialCollision& Collision = Collisions.AddDefaulted_GetRef();
+		Collision.PlanetA = A.Planet->PlanetId;
+		Collision.PlanetB = B.Planet->PlanetId;
+		Collision.OrbitIdA = A.Planet->OrbitId;
+		Collision.OrbitIdB = B.Planet->OrbitId;
+		Collision.MinimumDistanceCm = static_cast<float>(DistanceCm);
+		Collision.CollisionThresholdCm = Threshold;
+	};
+
+	for (int32 I = 0; I < Plan.ValidOrbitIndices.Num(); ++I)
+	{
+		const FOrbitDefinition& OrbitA = Definition.Orbits[Plan.ValidOrbitIndices[I]];
+		const TArray<FCheckedPlanet>* PlanetsA = PlanetsByOrbit.Find(OrbitA.OrbitId);
+		if (!PlanetsA) continue;
+		for (int32 J = I + 1; J < Plan.ValidOrbitIndices.Num(); ++J)
 		{
-			const FCheckedPlanet& A = Planets[I];
-			const FCheckedPlanet& B = Planets[J];
-			if (A.Orbit->OrbitId == B.Orbit->OrbitId) continue;
-			const TPair<FName, FName> OrbitPair(A.Orbit->OrbitId, B.Orbit->OrbitId);
-			const double* Cached = DistanceByOrbitPair.Find(OrbitPair);
-			const double Distance = Cached ? *Cached : DistanceByOrbitPair.Add(OrbitPair,
-				StellarOrbitDistance::MinimumDistance(CurveOf(*A.Orbit), CurveOf(*B.Orbit)).MinDistanceCm);
-			const float Threshold = A.CollisionRadiusCm + B.CollisionRadiusCm + Definition.SafetyMarginCm;
-			if (Distance > Threshold) continue;
-			FStellarPotentialCollision& Collision = Collisions.AddDefaulted_GetRef();
-			Collision.PlanetA = A.Planet->PlanetId;
-			Collision.PlanetB = B.Planet->PlanetId;
-			Collision.OrbitIdA = A.Orbit->OrbitId;
-			Collision.OrbitIdB = B.Orbit->OrbitId;
-			Collision.MinimumDistanceCm = static_cast<float>(Distance);
-			Collision.CollisionThresholdCm = Threshold;
+			const FOrbitDefinition& OrbitB = Definition.Orbits[Plan.ValidOrbitIndices[J]];
+			const TArray<FCheckedPlanet>* PlanetsB = PlanetsByOrbit.Find(OrbitB.OrbitId);
+			if (!PlanetsB) continue;
+			const double DistanceCm = StellarOrbitDistance::MinimumDistance(CurveOf(OrbitA), CurveOf(OrbitB)).MinDistanceCm;
+			for (const FCheckedPlanet& A : *PlanetsA)
+			{
+				for (const FCheckedPlanet& B : *PlanetsB)
+				{
+					ReportIfWithinThreshold(A, B, DistanceCm);
+				}
+			}
 		}
 	}
 	Collisions.Sort([](const FStellarPotentialCollision& L, const FStellarPotentialCollision& R)

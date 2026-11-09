@@ -50,13 +50,17 @@ struct FStellarBuildPlan
 	TArray<FStellarValidationIssue> Issues;
 };
 
+struct FStellarValidationResult
+{
+	TArray<FStellarValidationIssue> Issues;
+	TArray<FStellarPotentialCollision> PotentialCollisions;
+};
+
 namespace StellarValidation
 {
 	// Structural checks that decide which entries are built.
 	SEIKANKYUBIN_API FStellarBuildPlan BuildPlan(const UStellarSystemDefinition& Definition);
 
-	// BuildPlan issues plus checks that do not stop an entry from being built; loads classes and meshes.
-	SEIKANKYUBIN_API TArray<FStellarValidationIssue> ValidateAll(const UStellarSystemDefinition& Definition);
-
-	SEIKANKYUBIN_API TArray<FStellarPotentialCollision> FindPotentialCollisions(const UStellarSystemDefinition& Definition);
+	// BuildPlan issues, checks that do not stop an entry from being built, and potential collisions; loads classes and meshes.
+	SEIKANKYUBIN_API FStellarValidationResult Validate(const UStellarSystemDefinition& Definition);
 }
