@@ -104,3 +104,36 @@ FOrbitDistanceResult StellarOrbitDistance::MinimumDistance(const FOrbitCurve& A,
 	Best.PhaseBDeg = StellarOrbitMath::PhaseAt(Best.PhaseBDeg, 0.0, 0.0);
 	return Best;
 }
+
+double StellarOrbitDistance::MinimumDistanceAtPhaseGap(const FOrbitCurve& Curve, double PhaseGapDeg)
+{
+	using namespace StellarOrbitDistancePrivate;
+	const auto GapAt = [&Curve, PhaseGapDeg](double PhaseDeg)
+	{
+		return FVector::Dist(Curve.PointAt(PhaseDeg), Curve.PointAt(PhaseDeg + PhaseGapDeg));
+	};
+	double Best = TNumericLimits<double>::Max();
+	for (int32 I = 0; I < GridSteps; ++I)
+	{
+		double PhaseDeg = I * GridStepDeg;
+		double Distance = GapAt(PhaseDeg);
+		if (GapAt(PhaseDeg - GridStepDeg) < Distance || GapAt(PhaseDeg + GridStepDeg) < Distance) continue;
+		double Step = GridStepDeg;
+		while (Step >= MinRefineStepDeg)
+		{
+			const double Lower = GapAt(PhaseDeg - Step);
+			const double Upper = GapAt(PhaseDeg + Step);
+			if (FMath::Min(Lower, Upper) < Distance)
+			{
+				PhaseDeg += Lower < Upper ? -Step : Step;
+				Distance = FMath::Min(Lower, Upper);
+			}
+			else
+			{
+				Step *= 0.5;
+			}
+		}
+		Best = FMath::Min(Best, Distance);
+	}
+	return Best;
+}

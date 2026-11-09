@@ -89,7 +89,7 @@ EDataValidationResult UStellarSystemDefinition::IsDataValid(FDataValidationConte
 	for (const FStellarPotentialCollision& Collision : Validation.PotentialCollisions)
 	{
 		Context.AddWarning(FText::FromString(FString::Printf(
-			TEXT("[Planet %s] may collide with %s: orbits %s and %s come within %.0f cm, threshold %.0f cm."),
+			TEXT("[Planet %s] may collide with %s (orbits %s, %s): they can come within %.0f cm, threshold %.0f cm."),
 			*Collision.PlanetA.ToString(), *Collision.PlanetB.ToString(), *Collision.OrbitIdA.ToString(),
 			*Collision.OrbitIdB.ToString(), Collision.MinimumDistanceCm, Collision.CollisionThresholdCm)));
 	}

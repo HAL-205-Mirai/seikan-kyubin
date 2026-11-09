@@ -48,6 +48,15 @@ namespace StellarValidationPrivate
 		return APlanet::GetBaseRadiusCmFromClass(Planet.PlanetClass.LoadSynchronous());
 	}
 
+	// On one orbit, planets at different speeds meet sooner or later; at one speed their phase gap never changes.
+	double SharedOrbitDistanceCm(const UStellarSystemDefinition& Definition, const FOrbitDefinition& Orbit,
+		const FPlanetDefinition& A, const FPlanetDefinition& B)
+	{
+		const float TimeScale = FMath::Max(Definition.TimeScale, 0.f);
+		if (!FMath::IsNearlyEqual(A.OrbitalSpeedDegS * TimeScale, B.OrbitalSpeedDegS * TimeScale)) return 0.0;
+		return StellarOrbitDistance::MinimumDistanceAtPhaseGap(CurveOf(Orbit), B.InitialPhaseDeg - A.InitialPhaseDeg);
+	}
+
 	TArray<FStellarValidationIssue> CheckBuiltEntries(const UStellarSystemDefinition& Definition, const FStellarBuildPlan& Plan);
 	TArray<FStellarPotentialCollision> FindPotentialCollisions(const UStellarSystemDefinition& Definition, const FStellarBuildPlan& Plan);
 }
@@ -208,6 +217,15 @@ TArray<FStellarPotentialCollision> StellarValidationPrivate::FindPotentialCollis
 		const FOrbitDefinition& OrbitA = Definition.Orbits[Plan.ValidOrbitIndices[I]];
 		const TArray<FCheckedPlanet>* PlanetsA = PlanetsByOrbit.Find(OrbitA.OrbitId);
 		if (!PlanetsA) continue;
+		for (int32 P = 0; P < PlanetsA->Num(); ++P)
+		{
+			for (int32 Q = P + 1; Q < PlanetsA->Num(); ++Q)
+			{
+				const FCheckedPlanet& A = (*PlanetsA)[P];
+				const FCheckedPlanet& B = (*PlanetsA)[Q];
+				ReportIfWithinThreshold(A, B, SharedOrbitDistanceCm(Definition, OrbitA, *A.Planet, *B.Planet));
+			}
+		}
 		for (int32 J = I + 1; J < Plan.ValidOrbitIndices.Num(); ++J)
 		{
 			const FOrbitDefinition& OrbitB = Definition.Orbits[Plan.ValidOrbitIndices[J]];

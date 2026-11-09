@@ -78,11 +78,50 @@ void FStellarPotentialCollisionSpec::Define()
 		TestEqual(TEXT("margin closes the gap"), Find().Num(), 1);
 	});
 
-	It("never compares planets that share an orbit", [this]()
+	It("reports planets that share an orbit at different speeds, since they meet sooner or later", [this]()
+	{
+		AddPlanet(TEXT("planet-0"), TEXT("inner"), 100.f);
+		AddPlanet(TEXT("planet-1"), TEXT("inner"), 100.f);
+		Definition->Planets[1].InitialPhaseDeg = 180.f;
+		Definition->Planets[1].OrbitalSpeedDegS = 5.f;
+		const TArray<FStellarPotentialCollision> Collisions = Find();
+		if (!TestEqual(TEXT("one collision"), Collisions.Num(), 1)) return;
+		TestEqual(TEXT("orbit a"), Collisions[0].OrbitIdA, FName(TEXT("inner")));
+		TestEqual(TEXT("orbit b"), Collisions[0].OrbitIdB, FName(TEXT("inner")));
+		TestEqual(TEXT("they meet"), Collisions[0].MinimumDistanceCm, 0.f);
+		Definition->TimeScale = 0.f;
+		TestEqual(TEXT("a paused system keeps them apart"), Find().Num(), 0);
+	});
+
+	It("measures planets that share an orbit at one speed by their constant phase gap", [this]()
 	{
 		AddPlanet(TEXT("planet-0"), TEXT("inner"), 900.f);
 		AddPlanet(TEXT("planet-1"), TEXT("inner"), 900.f);
-		TestEqual(TEXT("no collision"), Find().Num(), 0);
+		Definition->Planets[1].InitialPhaseDeg = 180.f;
+		TestEqual(TEXT("opposite sides of a 1000 cm circle are 2000 cm apart"), Find().Num(), 0);
+		Definition->SafetyMarginCm = 200.f;
+		TArray<FStellarPotentialCollision> Collisions = Find();
+		if (!TestEqual(TEXT("the margin reaches them"), Collisions.Num(), 1)) return;
+		TestEqual(TEXT("circle gap"), Collisions[0].MinimumDistanceCm, 2000.f, 0.5f);
+		Definition->Planets[1].InitialPhaseDeg = 60.f;
+		Collisions = Find();
+		if (!TestEqual(TEXT("closer gap"), Collisions.Num(), 1)) return;
+		TestEqual(TEXT("chord of 60 degrees"), Collisions[0].MinimumDistanceCm, 1000.f, 0.5f);
+	});
+
+	It("finds the closest a constant phase gap gets on an ellipse", [this]()
+	{
+		FOrbitDefinition& Orbit = Definition->Orbits.AddDefaulted_GetRef();
+		Orbit.OrbitId = TEXT("ellipse");
+		Orbit.Shape = EStellarOrbitShape::Ellipse;
+		Orbit.SemiMajorAxis = 3000.f;
+		Orbit.SemiMinorAxis = 1000.f;
+		AddPlanet(TEXT("planet-0"), TEXT("ellipse"), 1100.f);
+		AddPlanet(TEXT("planet-1"), TEXT("ellipse"), 1100.f);
+		Definition->Planets[1].InitialPhaseDeg = 180.f;
+		const TArray<FStellarPotentialCollision> Collisions = Find();
+		if (!TestEqual(TEXT("one collision"), Collisions.Num(), 1)) return;
+		TestEqual(TEXT("opposite points are closest across the minor axis"), Collisions[0].MinimumDistanceCm, 2000.f, 0.5f);
 	});
 
 	It("leaves planets without a verifiable radius to the validation errors", [this]()
@@ -109,6 +148,8 @@ void FStellarPotentialCollisionSpec::Define()
 		AddPlanet(TEXT("planet-2"), TEXT("a"), 175.f);
 		AddPlanet(TEXT("planet-3"), TEXT("b"), 175.f);
 		AddPlanet(TEXT("planet-1"), TEXT("b"), 175.f);
+		Definition->Planets[2].InitialPhaseDeg = 180.f;
+		Definition->Planets[4].InitialPhaseDeg = 180.f;
 		TArray<FString> Order;
 		for (const FStellarPotentialCollision& Collision : Find())
 		{

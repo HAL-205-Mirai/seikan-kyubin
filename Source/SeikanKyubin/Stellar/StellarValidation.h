@@ -36,7 +36,7 @@ struct SEIKANKYUBIN_API FStellarPotentialCollision
 	UPROPERTY(VisibleAnywhere, Category="Validation") FName OrbitIdA;
 	/** Orbit of PlanetB. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") FName OrbitIdB;
-	/** Closest distance between the two orbit paths, in cm. */
+	/** Closest the two planets can come, in cm: between two orbit paths, or on a shared orbit from their speeds and phases. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") float MinimumDistanceCm = 0.f;
 	/** Sum of both collision radii plus SafetyMarginCm, in cm; reported when MinimumDistanceCm is not larger. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") float CollisionThresholdCm = 0.f;
