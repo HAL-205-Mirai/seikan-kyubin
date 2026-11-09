@@ -1,6 +1,7 @@
 #include "Stellar/StellarSystemActor.h"
 
 #include "Components/SceneComponent.h"
+#include "CoreGlobals.h"
 #include "Engine/World.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
@@ -51,6 +52,10 @@ void AStellarSystemActor::RebuildBodies()
 {
 	if (bRebuilding) return;
 	TGuardValue<bool> RebuildScope(bRebuilding, true);
+#if WITH_EDITOR
+	// SpawnActor records the level in GUndo even for transient actors; only the definition is undoable.
+	TGuardValue<ITransaction*> SuppressTransaction(GUndo, nullptr);
+#endif
 	DestroyBodies();
 	UWorld* World = GetWorld();
 	if (!Definition || !World || World->bIsTearingDown) return;
@@ -117,6 +122,9 @@ void AStellarSystemActor::RebuildBodies()
 
 void AStellarSystemActor::DestroyBodies()
 {
+#if WITH_EDITOR
+	TGuardValue<ITransaction*> SuppressTransaction(GUndo, nullptr);
+#endif
 	StellarSystemActorPrivate::DestroyRegistry(PlanetsById);
 	StellarSystemActorPrivate::DestroyRegistry(OrbitsById);
 	StellarSystemActorPrivate::DestroyRegistry(StarsById);
@@ -170,9 +178,14 @@ void AStellarSystemActor::PostEditChangeProperty(FPropertyChangedEvent& Event)
 void AStellarSystemActor::PostEditUndo()
 {
 	Super::PostEditUndo();
-	if (GetWorld() && GetWorld()->WorldType == EWorldType::Editor)
+	if (!GetWorld() || GetWorld()->WorldType != EWorldType::Editor) return;
+	if (IsValid(this))
 	{
 		RebuildBodies();
+	}
+	else
+	{
+		DestroyBodies();
 	}
 }
 

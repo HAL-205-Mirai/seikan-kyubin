@@ -37,8 +37,8 @@ protected:
 
 private:
 	// A duplicated system must never destroy bodies referenced by the original system's registry.
-	UPROPERTY(Transient, DuplicateTransient, VisibleInstanceOnly, Category="Bodies") TMap<FName, TObjectPtr<APlanet>> PlanetsById;
-	UPROPERTY(Transient, DuplicateTransient, VisibleInstanceOnly, Category="Bodies") TMap<FName, TObjectPtr<AStellarOrbitActor>> OrbitsById;
-	UPROPERTY(Transient, DuplicateTransient, VisibleInstanceOnly, Category="Bodies") TMap<FName, TObjectPtr<AStar>> StarsById;
+	UPROPERTY(Transient, DuplicateTransient, NonTransactional, VisibleInstanceOnly, Category="Bodies") TMap<FName, TObjectPtr<APlanet>> PlanetsById;
+	UPROPERTY(Transient, DuplicateTransient, NonTransactional, VisibleInstanceOnly, Category="Bodies") TMap<FName, TObjectPtr<AStellarOrbitActor>> OrbitsById;
+	UPROPERTY(Transient, DuplicateTransient, NonTransactional, VisibleInstanceOnly, Category="Bodies") TMap<FName, TObjectPtr<AStar>> StarsById;
 	bool bRebuilding = false;
 };
