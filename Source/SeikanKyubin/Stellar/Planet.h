@@ -5,7 +5,9 @@
 #include "Planet.generated.h"
 
 class AStellarOrbitActor;
+class UMaterialInterface;
 class UPlanetVisualDefinition;
+struct FPlanetVisualLayer;
 class USceneComponent;
 class USphereComponent;
 class UStaticMesh;
@@ -30,7 +32,7 @@ struct FPlanetVisualMesh
 	GENERATED_BODY()
 
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh;
-	// A body layer scale relative to the planet scale, or a glow extent relative to the body radius.
+	// Relative to the planet scale: a layer scale, or a layer scale times a glow extent.
 	float RelativeSize = 1.f;
 };
 
@@ -76,7 +78,7 @@ protected:
 
 private:
 	void ApplyVisualDefinition();
-	void ApplyGlowShells(UStaticMesh* ShellMesh);
+	void AddGlowShells(const FPlanetVisualLayer& Layer, UStaticMesh* LayerMesh, UMaterialInterface* GlowMaterial);
 	void DestroyVisualComponents();
 	UStaticMeshComponent* AddVisualMesh(UStaticMesh* Mesh);
 	void ApplyScaleAndCollision();

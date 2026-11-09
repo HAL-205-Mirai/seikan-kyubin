@@ -105,7 +105,7 @@ void FPlanetVisualDefinitionSpec::Define()
 		TestEqual(TEXT("largest scaled layer"), Visual->LoadBodyRadiusCm().Get(0.f), 2.f * Radius);
 		Visual->Layers[1].bEnabled = false;
 		TestEqual(TEXT("disabled layer ignored"), Visual->LoadBodyRadiusCm().Get(0.f), Radius);
-		Visual->GlowShells.AddDefaulted_GetRef().Extent = 5.f;
+		Visual->Layers[0].GlowShells.AddDefaulted_GetRef().Extent = 5.f;
 		TestEqual(TEXT("glow ignored"), Visual->LoadBodyRadiusCm().Get(0.f), Radius);
 		Visual->Layers[0].Mesh.Reset();
 		TestFalse(TEXT("cleared mesh discards prior radius"), Visual->LoadBodyRadiusCm().IsSet());
@@ -140,22 +140,31 @@ void FPlanetVisualDefinitionSpec::Define()
 			Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 1.5f * BodyRadius);
 	});
 
-	It("draws enabled glow shells outside the body radius and collision", [this]()
+	It("draws each layer's enabled glow shells from that layer, outside the body radius and collision", [this]()
 	{
-		if (!Sphere) return;
-		Visual->Layers.Add(MakeLayer(Sphere));
+		if (!Sphere || !Cube) return;
+		Visual->Layers.Add(MakeLayer(Cube));
+		FPlanetVisualLayer& GlowingLayer = Visual->Layers.Add_GetRef(MakeLayer(Sphere, nullptr, 2.f));
+		GlowingLayer.GlowShells.AddDefaulted_GetRef().Extent = 3.f;
+		GlowingLayer.GlowShells.AddDefaulted_GetRef().bEnabled = false;
 		Visual->GlowMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
-		Visual->GlowShells.AddDefaulted_GetRef().Extent = 3.f;
-		Visual->GlowShells.AddDefaulted_GetRef().bEnabled = false;
 		APlanet* Planet = SpawnPlanet(2.f, 1.5f);
-		const float BodyRadius = 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
+		const float SphereLayerRadius = 2.f * 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
+		const float BodyRadius = FMath::Max(SphereLayerRadius, 2.f * static_cast<float>(Cube->GetBounds().SphereRadius));
 		TestEqual(TEXT("body radius excludes glow"), Planet->GetBodyRadiusCm(), BodyRadius);
 		TestEqual(TEXT("collision excludes glow"),
 			Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 1.5f * BodyRadius);
 		const TArray<UStaticMeshComponent*> Meshes = MeshComponents(*Planet);
-		if (!TestEqual(TEXT("body and one enabled glow"), Meshes.Num(), 2)) return;
-		UStaticMeshComponent* Glow = Meshes[0]->GetFName() == TEXT("PrimaryMesh") ? Meshes[1] : Meshes[0];
-		TestEqual(TEXT("glow extent over body radius"), static_cast<float>(Glow->Bounds.SphereRadius), 3.f * BodyRadius, 0.01f);
+		if (!TestEqual(TEXT("two layers and the one enabled glow"), Meshes.Num(), 3)) return;
+		UStaticMeshComponent* Glow = nullptr;
+		for (UStaticMeshComponent* Mesh : Meshes)
+		{
+			Glow = Mesh->bReverseCulling ? Mesh : Glow;
+		}
+		if (!TestNotNull(TEXT("glow shell"), Glow)) return;
+		TestEqual(TEXT("glow uses its layer mesh"), Glow->GetStaticMesh().Get(), Sphere);
+		TestEqual(TEXT("glow extent over its layer radius"), static_cast<float>(Glow->Bounds.SphereRadius),
+			3.f * SphereLayerRadius, 0.01f);
 		TestFalse(TEXT("glow casts no shadow"), Glow->CastShadow);
 		TestTrue(TEXT("glow reverse culled"), Glow->bReverseCulling);
 		TestEqual(TEXT("glow has no collision"), Glow->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
@@ -170,12 +179,11 @@ void FPlanetVisualDefinitionSpec::Define()
 		Visual->Layers.Add(MakeLayer(Sphere, MakeMaterial()));
 		Visual->Layers.Add(MakeLayer(Sphere, nullptr, 2.f));
 		Visual->GlowMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
-		Visual->GlowShells.AddDefaulted();
+		Visual->Layers[0].GlowShells.AddDefaulted();
 		APlanet* Planet = SpawnPlanet(2.f, 1.5f);
 		const TArray<UStaticMeshComponent*> Before = MeshComponents(*Planet);
 		TestEqual(TEXT("two layers and one glow"), Before.Num(), 3);
 		Visual->Layers = {MakeLayer(Cube)};
-		Visual->GlowShells.Reset();
 		Planet->RerunConstructionScripts();
 		const TArray<UStaticMeshComponent*> After = MeshComponents(*Planet);
 		if (!TestEqual(TEXT("only the primary mesh remains"), After.Num(), 1)) return;

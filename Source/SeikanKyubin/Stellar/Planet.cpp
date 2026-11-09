@@ -1,6 +1,5 @@
 #include "Stellar/Planet.h"
 
-#include "Algo/MaxElement.h"
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -100,6 +99,7 @@ void APlanet::ApplyVisualDefinition()
 	}
 	PrimaryMesh->SetStaticMesh(nullptr);
 	PrimaryMesh->EmptyOverrideMaterials();
+	UMaterialInterface* GlowMaterial = VisualDefinition->GlowMaterial.LoadSynchronous();
 	bool bPrimaryMeshUsed = false;
 	for (const FPlanetVisualLayer& Layer : VisualDefinition->Layers)
 	{
@@ -119,29 +119,23 @@ void APlanet::ApplyVisualDefinition()
 			bPrimaryMeshUsed = true;
 		}
 		BodyMeshes.Last().Mesh->SetMaterial(0, Layer.Material.LoadSynchronous());
+		AddGlowShells(Layer, Mesh, GlowMaterial);
 	}
-	const FPlanetVisualMesh* LargestBody = Algo::MaxElementBy(BodyMeshes, [](const FPlanetVisualMesh& Body)
-	{
-		const UStaticMesh* Mesh = Body.Mesh->GetStaticMesh();
-		return Mesh ? Mesh->GetBounds().SphereRadius * Body.RelativeSize : 0.0;
-	});
-	ApplyGlowShells(LargestBody->Mesh->GetStaticMesh());
 }
 
-void APlanet::ApplyGlowShells(UStaticMesh* ShellMesh)
+void APlanet::AddGlowShells(const FPlanetVisualLayer& Layer, UStaticMesh* LayerMesh, UMaterialInterface* GlowMaterial)
 {
-	UMaterialInterface* GlowMaterial = VisualDefinition->GlowMaterial.LoadSynchronous();
-	if (!ShellMesh || !GlowMaterial)
+	if (!LayerMesh || !GlowMaterial)
 	{
 		return;
 	}
-	for (const FPlanetGlowShell& Shell : VisualDefinition->GlowShells)
+	for (const FPlanetGlowShell& Shell : Layer.GlowShells)
 	{
 		if (!Shell.bEnabled || Shell.Extent <= 0.f)
 		{
 			continue;
 		}
-		UStaticMeshComponent* Component = AddVisualMesh(ShellMesh);
+		UStaticMeshComponent* Component = AddVisualMesh(LayerMesh);
 		Component->SetCastShadow(false);
 		Component->SetReverseCulling(true);
 		UMaterialInstanceDynamic* Material = Component->CreateDynamicMaterialInstance(0, GlowMaterial);
@@ -150,7 +144,7 @@ void APlanet::ApplyGlowShells(UStaticMesh* ShellMesh)
 		Material->SetScalarParameterValue(TEXT("GlowPower"), Shell.Power);
 		Material->SetScalarParameterValue(TEXT("GlowInnerRatio"), Shell.InnerRatio);
 		Material->SetScalarParameterValue(TEXT("FadeStrength"), Shell.FadeStrength);
-		GlowMeshes.Add({Component, Shell.Extent});
+		GlowMeshes.Add({Component, Layer.Scale * Shell.Extent});
 	}
 }
 
@@ -191,12 +185,11 @@ void APlanet::ApplyScaleAndCollision()
 	{
 		PlanetPrivate::FitCentered(*Body.Mesh, Scale * Body.RelativeSize);
 	}
-	const float BodyRadiusCm = GetBodyRadiusCm();
 	for (const FPlanetVisualMesh& Glow : GlowMeshes)
 	{
-		const float ShellMeshRadiusCm = static_cast<float>(Glow.Mesh->GetStaticMesh()->GetBounds().SphereRadius);
-		PlanetPrivate::FitCentered(*Glow.Mesh, Glow.RelativeSize * BodyRadiusCm / ShellMeshRadiusCm);
+		PlanetPrivate::FitCentered(*Glow.Mesh, Scale * Glow.RelativeSize);
 	}
+	const float BodyRadiusCm = GetBodyRadiusCm();
 	Collision->SetRelativeScale3D(FVector::OneVector);
 	Collision->SetSphereRadius(GetCollisionRadiusCm());
 	if (BodyRadiusCm <= 0.f && !bReportedMissingMesh)
