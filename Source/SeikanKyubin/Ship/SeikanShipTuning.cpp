@@ -24,6 +24,46 @@ USeikanShipTuning::USeikanShipTuning()
 	Control.bChaseCamera = true;
 	Control.ArmLength = 14.f;
 	Control.CameraHeight = 2.5f;
+	// Inertia on top of the prototype's camera, which has none: the leader asked for it on #18 and #26, with the ship
+	// near the centre most of the time. The position keeps the prototype's distances; the view runs ahead of a turn, so
+	// the ship swings to the outside by at most a ship's width or so, and comes back once the turn ends.
+	Control.CameraPositionDamping = 0.6f;
+	Control.CameraLookLagSpeed = 12.f;
+	Control.CameraLookDamping = 0.6f;
+	Control.CameraLookMaxOffsetDeg = 8.f;
+	Control.bCameraLookLeads = true;
+	// The prototype's shake (game.ts camera.shakeAmplitude, burnShakeAmplitude).
+	Control.CameraShakeAmplitude = 0.03f;
+	Control.CameraBurnShakeAmplitude = 0.05f;
+	// The prototype's wing tip trails (game.ts trail), except that the prototype's hard stop at 40 m/s is a fade from 60 to
+	// 20, so a slowing ship leaves no flat cut and a drift's 40 m/s shows a fainter trail.
+	TrailMinSpeedMs = 20.f;
+	TrailFullSpeedMs = 60.f;
+	TrailFollowRate = 10.f;
+	TrailLifetimeS = 0.8f;
+	TrailMaxLengthM = 20.f;
+	TrailJumpResetM = 40.f;
+	TrailStartWidthM = 0.06f;
+	TrailEndWidthM = 0.45f;
+	TrailAlpha = 0.3f;
+	// The prototype's speed lines (game.ts speedDust; speedDust.ts caps the flow at driftBoostSpeed x 1.5). Its 320 lines
+	// stay in view for good. These live 0.6 s (the leader's proposal: 0.4-0.8 s) and show for about half of that, and
+	// about a third of the box they start in is in view: 320 / 0.6 / 0.5 / 0.3 is about 3500 a second to see as many.
+	// Drawn sharp, that many proved too dense in flight; the leader picked 2000 on PR #40, and 40 m/s, so straight cruise
+	// at the top speed already shows a third of them.
+	// The prototype draws one-pixel lines. So does M_SpeedDust, inside a sprite that stays over a pixel wide out to where
+	// the lines fade: 15 cm is about 1.5 pixels at 30 m, 1280 wide at the game's 128 degree view.
+	DustMinSpeedMs = 40.f;
+	DustMaxFlowMs = 180.f;
+	DustFollowRate = 6.f;
+	DustMaxPerSecond = 2000.f;
+	DustLifetimeS = 0.6f;
+	DustNearM = 4.f;
+	DustFarM = 55.f;
+	DustStreakS = 0.045f;
+	DustLineWidthM = 0.15f;
+	DustAlpha = 0.5f;
+	DustWhiteness = 1.f;
 	// Decision 9: the transport model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;

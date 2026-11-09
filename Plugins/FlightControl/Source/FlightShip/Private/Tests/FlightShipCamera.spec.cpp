@@ -117,6 +117,34 @@ void FFlightShipCameraSpec::Define()
 		TestEqual(TEXT("10.1 deg down"), CameraForward().Rotation().Pitch, -FMath::RadiansToDegrees(FMath::Atan2(250.0, 1400.0)), 1e-3);
 	});
 
+	It("adds the shake to what the camera shows, along its right and up, and keeps it out of the lagged location", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!TestNotNull(TEXT("chase arm"), Arm) || !TestNotNull(TEXT("cube mesh"), Cube))
+		{
+			return;
+		}
+		// The arm reads the speed from the body, which needs a physics body to have a velocity.
+		Ship->GetBody()->SetStaticMesh(Cube);
+		UFlightControlTuning* Tuning = GiveTuning(true);
+		Tuning->Control.CameraShakeAmplitude = 0.5f;
+		Ship->GetBody()->SetPhysicsLinearVelocity(FVector(21600.0, 0.0, 0.0)); // the plugin's afterburner top speed, 216 m/s
+		TickShipAndArm(1.f / 60.f);
+
+		const UCameraComponent* Camera = Ship->FindComponentByClass<UCameraComponent>();
+		const FVector Shake = Camera->GetComponentQuat().UnrotateVector(Camera->GetComponentLocation() - Arm->GetChaseCamera().LocationCm);
+		TestEqual(TEXT("nothing along the view"), Shake.X, 0.0, 1e-3);
+		TestEqual(TEXT("right: 50 cm x sin(7.1 / 60)"), Shake.Y, 5.903, 1e-2);
+		TestEqual(TEXT("up: 50 cm x sin(11.3 / 60)"), Shake.Z, 9.361, 1e-2);
+		TestTrue(*FString::Printf(TEXT("the lagged location stays on the boom point: %s"), *(Arm->GetChaseCamera().LocationCm - Ship->GetActorLocation()).ToString()),
+			(Arm->GetChaseCamera().LocationCm - Ship->GetActorLocation()).Equals(FVector(-1400.0, 0.0, 250.0), 1e-2));
+	});
+
 	It("snaps the chase camera to the new pose on ResetTo", [this]()
 	{
 		if (!Ship)
@@ -225,9 +253,13 @@ void FFlightShipCameraSpec::Define()
 		GiveTuning(true);
 		TickShipAndArm(1.f / 60.f);
 		const FVector Before = Arm->GetChaseCamera().LocationCm;
+		const FVector BoomBefore = Arm->GetChaseCamera().PreviousBoomPointCm;
+		TestTrue(TEXT("the first update set the spring's target"), BoomBefore.Equals(Before, 1e-6));
 		Arm->ApplyWorldOffset(FVector(1000.0, -2000.0, 300.0), false);
 		TestTrue(TEXT("the lagged location moves with the world"),
 			Arm->GetChaseCamera().LocationCm.Equals(Before + FVector(1000.0, -2000.0, 300.0), 1e-6));
+		TestTrue(TEXT("so does the spring's target, or the shift would read as a huge speed"),
+			Arm->GetChaseCamera().PreviousBoomPointCm.Equals(BoomBefore + FVector(1000.0, -2000.0, 300.0), 1e-6));
 	});
 
 	It("eases the camera FOV toward the last override and back to the flight's own FOV", [this]()

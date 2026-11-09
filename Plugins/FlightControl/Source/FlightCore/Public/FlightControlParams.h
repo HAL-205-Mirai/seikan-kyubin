@@ -140,7 +140,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraLagSpeed = 10.f;
 
-	/** How fast the spring arm's rotation catches up, 1/s; the chase camera has no rotation lag. */
+	/** How fast the spring arm's rotation catches up, 1/s; the chase camera has CameraLookLagSpeed instead. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraRotationLagSpeed = 12.f;
 
@@ -150,10 +150,42 @@ struct FLIGHTCORE_API FFlightControlParams
 	 * the boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still
 	 * banks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with
 	 * the speed's share of the afterburner's top speed. It reads the tuning, not the spring arm's own properties: no
-	 * collision probe, no rotation lag, no TargetOffset. Off: the spring arm, and the FOV widens with the lit afterburner.
+	 * collision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit
+	 * afterburner.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bChaseCamera = false;
+
+	/**
+	 * Chase camera: the position's damping ratio, 0-1. Above 0 the camera has its own velocity on a spring and a damper:
+	 * it still settles speed / CameraLagSpeed behind, but it starts and stops with inertia and overshoots a little, the
+	 * more the lower this is. 0 = the plain exponential lag.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "1"))
+	float CameraPositionDamping = 0.f;
+
+	/**
+	 * Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's
+	 * centre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float CameraLookLagSpeed = 0.f;
+
+	/** Chase camera: the view direction's damping ratio, 0-1: like CameraPositionDamping, at CameraLookLagSpeed. 0 = a plain exponential lag, no overshoot. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "1"))
+	float CameraLookDamping = 0.f;
+
+	/** Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. 0 = the view is always on the ship. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "45"))
+	float CameraLookMaxOffsetDeg = 0.f;
+
+	/**
+	 * Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so
+	 * the ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.
+	 * Off: the view trails and the ship leads into the turn.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
+	bool bCameraLookLeads = false;
 
 	/** Chase camera: the view's upward tilt at the afterburner's top speed, deg; the ship sits that much below the centre. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "30"))
@@ -162,6 +194,14 @@ struct FLIGHTCORE_API FFlightControlParams
 	/** Chase camera: how fast the tilt eases toward its target, 1/s (0 = at once). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraTiltInterpSpeed = 6.f;
+
+	/** Chase camera: the slow shake along the view's right and up at the afterburner's top speed, m, scaled by the speed's share of it. 0 = none. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float CameraShakeAmplitude = 0.f;
+
+	/** Chase camera: the fast buzz along the view's right and up at the afterburner's top speed, m, scaled by how far the speed is from TopSpeed to there. 0 = none. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float CameraBurnShakeAmplitude = 0.f;
 
 	/** Spring arm collision probe. Off, as in FCS_Jet: with it on the view jitters against the hull. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")

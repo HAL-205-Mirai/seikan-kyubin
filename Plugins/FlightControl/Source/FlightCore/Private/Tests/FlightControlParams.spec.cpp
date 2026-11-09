@@ -66,8 +66,15 @@ void FFlightControlParamsSpec::Define()
 		TestEqual(TEXT("CameraLagSpeed"), C.CameraLagSpeed, 10.f);
 		TestEqual(TEXT("CameraRotationLagSpeed"), C.CameraRotationLagSpeed, 12.f);
 		TestFalse(TEXT("bChaseCamera: the plugin's ships keep the spring arm"), C.bChaseCamera);
+		TestEqual(TEXT("CameraPositionDamping: the plugin's ships have the plain lag"), C.CameraPositionDamping, 0.f);
+		TestEqual(TEXT("CameraLookLagSpeed: the plugin's ships look straight at the ship"), C.CameraLookLagSpeed, 0.f);
+		TestEqual(TEXT("CameraLookDamping"), C.CameraLookDamping, 0.f);
+		TestEqual(TEXT("CameraLookMaxOffsetDeg"), C.CameraLookMaxOffsetDeg, 0.f);
+		TestFalse(TEXT("bCameraLookLeads"), C.bCameraLookLeads);
 		TestEqual(TEXT("CameraSpeedTiltDeg"), C.CameraSpeedTiltDeg, 2.f);
 		TestEqual(TEXT("CameraTiltInterpSpeed"), C.CameraTiltInterpSpeed, 6.f);
+		TestEqual(TEXT("CameraShakeAmplitude: the plugin's ships do not shake"), C.CameraShakeAmplitude, 0.f);
+		TestEqual(TEXT("CameraBurnShakeAmplitude: the plugin's ships do not shake"), C.CameraBurnShakeAmplitude, 0.f);
 		TestFalse(TEXT("bCameraCollisionTest"), C.bCameraCollisionTest);
 		TestEqual(TEXT("BaseFOV"), C.BaseFOV, 90.f);
 		TestEqual(TEXT("AfterburnerFOVBonus"), C.AfterburnerFOVBonus, 14.f);
