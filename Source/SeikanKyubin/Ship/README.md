@@ -86,20 +86,47 @@ README's "Gameplay hooks" section has the details.
 
 ## Tuning the ship
 
-The ship's numbers live in C++, in `USeikanShipTuning`'s constructor in `SeikanShipTuning.cpp`: the flight values
-under `Control.*` (speed, view, model tilt, drift, camera), the ship's size (`ModelRadiusM`, `ModelYawDeg`,
-`CollisionRadiusM`) and the speed effects' values (`Trail*` for the wing tip trails, `Dust*` for the speed lines;
-[Speed effects](#speed-effects) below). Each is one line in the form `seikan.Tune` prints. A ship flies its own
-`ShipTuning` default subobject; an empty `Tuning` means the ship's own `ShipTuning`, and to fly other numbers point
-`Tuning` at an asset (a teammate's override). A plain `UFlightControlTuning` asset has no size values, so the size
-falls back to the `USeikanShipTuning` class defaults; a `USeikanShipTuning` asset supplies its own size. An override
-authors its own `Body.GroundClearance`: set it to the collision radius the ship actually flies (for a plain asset, the
-class-default 1 m). Only the ship's built-in tuning derives GroundClearance from its `CollisionRadiusM`.
+The ship's numbers are one data asset: `/Game/Ship/DA_SeikanShipTuning`, a `USeikanShipTuning`. `BP_SeikanShip`'s
+`Tuning` points at it, and every ship spawned from the Blueprint flies it. A tuning pass edits the asset, not C++.
 
-The drift's numbers are the prototype's (decision 2 of #3): `DriftMinSpeed` 8, `DriftMaxSpeed` 40, `DriftBoostAccel`
+**The asset and the C++ defaults.** `USeikanShipTuning`'s class defaults are the game's numbers: the constructor in
+`SeikanShipTuning.cpp` assigns the game's own values (the prototype's speed, view, drift and camera numbers, and the
+sizes `ModelRadiusM`, `ModelYawDeg` and `CollisionRadiusM`); every other `Control.*` and `Body.*` field follows the
+plugin structs' member initialisers. `seikan.Tune` prints a field as `Path = value`, e.g. `Control.TopSpeed = 60`.
+These class defaults are what an asset's unedited fields follow, and UE saves only the fields of an asset that
+differ from them, so:
+
+- a freshly created asset stores nothing and flies exactly the C++ numbers;
+- a field a designer changes is stored in the asset, and the asset keeps that value;
+- putting a field back to its default makes it follow C++ again.
+
+Changing a C++ default therefore changes every asset that leaves that field unedited. The test
+`SeikanKyubin.Ship.TuningDefaults` in `Tests/SeikanShipTuningDefaults.spec.cpp` pins every class default in one
+table; a changed default fails it with the field's path and the old and new values, and a new tunable field fails
+it until it has a row. When either change is intended, update that table in the same commit — never to silence a
+failure you did not mean.
+
+**The details panel.** The asset's details panel groups the fields, in this order:
+
+- **Size** — `ModelRadiusM`, `ModelYawDeg`, `CollisionRadiusM`.
+- **Flight and Camera** — the plugin's `Control.*` values, in the subgroups Speed, Turning, Drift, Visual Tilt and
+  Camera.
+- **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`).
+- **Body** — the plugin's `Body.*` values, in the subgroups Frame, Input, Camera Probe and Contact.
+
+A field the layout has not learned yet still shows: on the ship, in its group's **Other** subgroup; on the score,
+in one final **Other** group. `Body.GroundClearance` is read-only and always equals `CollisionRadiusM`: tune the
+collision radius instead. The score asset (`/Game/Score/DA_ScoreTuning`) is laid out in Combo, Speed Income, Near
+Miss, Sharp Turn, Drift, Delivery, Energy and Other, and [the score README](../Score/README.md) has its numbers.
+
+In a game world, a ship with an empty `Tuning` (a pure C++ ship) flies the `USeikanShipTuning` class defaults and
+warns once in PIE. A plain `UFlightControlTuning` asset, the plugin's own class, is flown for `Body` and `Control`
+while the size (and, later, the effects) stay the class defaults; the ship warns once about that too.
+
+The drift values are the prototype's (decision 2 of #3): `DriftMinSpeed` 8, `DriftMaxSpeed` 40, `DriftBoostAccel`
 180 and `DriftBoostSpeed` 120. With the ship's 60 m/s top speed the plugin's ×2 defaults would be wrong: the drift
-speed cap would sit above it, so entering a drift would speed the ship up. They are ordinary `Control.*` values, so
-tuning in PIE reaches them the same way, e.g. `seikan.Tune DriftMaxSpeed 45`.
+speed cap would sit above it, so entering a drift would speed the ship up. They are ordinary `Control.*` values,
+so a PIE edit reaches them like any other, e.g. `seikan.Tune DriftMaxSpeed 45`.
 
 The camera is the plugin's chase camera at the prototype's distances: `bChaseCamera` on, `ArmLength` 14 m behind and
 `CameraHeight` 2.5 m above (the team's choice of 2026-11-03, replacing decision 9's spring arm at 5.5 m / 1 m). The
@@ -110,23 +137,69 @@ outside of a hard turn by about 4 percent of the way to the screen's edge, 6 to 
 centre once the turn ends. `seikan.Tune bCameraLookLeads false` gives the other way, the ship leading into the turn. The
 plugin README's Camera section has the details. Try other distances in PIE with `seikan.Tune ArmLength 20`, or the spring arm with `seikan.Tune bChaseCamera false`.
 
-**Tuning in PIE** (development builds only, while the game runs; typed in the editor with no game running,
-`seikan.Tune` refuses):
+**Editing in PIE.** Open the asset's details panel, start PIE and change a value. The flight and the camera read
+the numbers every frame, and a size edit re-applies at once to every ship flying the asset: the model's transform,
+the collision scale, the camera compensation and the attach points. `Body.Friction` and `Body.Restitution` are the
+exception: the plugin copies them into the ship's physical material in `BeginPlay`, so they take effect when the
+ship next spawns — restart PIE for those two. In the editor viewport, not playing, a change need not show until
+the next PIE.
 
-1. Open the console (`` ` ``) and type `seikan.Tune`: it lists every value it can set for the first Seikan ship,
-   under a header that names the tuning the Body/Control values come from and where the size comes from.
-2. `seikan.Tune TopSpeed 70` changes one on every Seikan ship that flies its own tuning. The name is a full path
-   (`Control.TopSpeed`) or a leaf exactly one value has (`TopSpeed`), ignoring case; a bool takes `true`/`false`/`1`/`0`.
-   A value outside the property's editor limits (`ClampMin`/`ClampMax`) is refused and the limit is named; the
-   limits are checked in the editor (PIE) only. `Body.Friction` and `Body.Restitution` take effect when the ship next
-   spawns (restart PIE): the plugin copies them into its physical material in `BeginPlay`. On the ship's own tuning
-   `Body.GroundClearance` is derived from `CollisionRadiusM` and refused; an override authors it (see above). A ship
-   flying another asset is skipped with a message naming it.
-3. It prints the constructor line, e.g. `Control.TopSpeed = 70.f;`. Paste it into `SeikanShipTuning.cpp` (over its
-   line if it has one, or as a new line in the matching section), update the matching value in
-   `SeikanShipTuning.spec.cpp` ("gives the ship the game's numbers") — and, for a Body/Control value the constructor
-   did not set before, add its name to that spec's `BodyOverrides`/`ControlOverrides` set — then build once. Values
-   set in PIE last until play ends or the ship respawns.
+Stop PIE and the edit is still there: the asset keeps it in memory and shows as unsaved. Save the asset (Ctrl+S) to
+keep it. To discard it, undo the edit (Ctrl+Z) while it is still in the undo history (Edit → Undo History shows what
+is left), or close the editor without saving the asset. Stopping PIE wipes the undo history if any PIE object got into
+it, so Ctrl+Z can fail after Stop; closing without saving always discards. To drop the in-memory edit while the editor
+stays open, right-click the asset in the Content Browser and choose **Advanced → Reload**: it reloads the asset from
+the file on disk, and when the asset has unsaved changes it asks first and then reverts them (it is not available while
+PIE is running). Nothing reaches your teammates until the asset is saved and committed. The
+asset is one binary file with no file lock, so let one person edit it at a time and pull the latest before starting.
+
+**`seikan.Tune`.** In a development build, with the game running (PIE, or a packaged Development build; the command
+refuses a world that is not a game world), the console command lists and sets the same values:
+
+1. Open the console (`` ` ``) and type `seikan.Tune`: it lists the first Seikan ship's values. On a plain plugin
+   tuning the listing also shows the size rows, which the command cannot set (explained below).
+   Its header names the ship and the tuning it flies, e.g.
+   `seikan.Tune: <Ship>: flies /Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning`; each row is one `Path = value`
+   line, e.g. `Control.TopSpeed = 60`, `Control.AfterburnerMultiplier = 1.666667` or
+   `Control.bChaseCamera = true`. A ship with no tuning asset says `flies the USeikanShipTuning class defaults`,
+   and a plain plugin tuning adds `seikan.Tune: size values from the USeikanShipTuning class defaults` and lists
+   its own `Body.GroundClearance` (it authors it).
+2. `seikan.Tune TopSpeed 70` writes the value into every distinct tuning asset the Seikan ships fly, once per
+   asset, and prints one line per asset:
+   `/Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning: Control.TopSpeed = 70 (1 ship; marked unsaved, save the asset to keep it)`.
+   Two ships on one asset print `(2 ships; ...)` and change together. The name is a full path
+   (`Control.TopSpeed`) or a leaf exactly one value has (`TopSpeed`), ignoring case; a bool takes
+   `true`/`false`/`1`/`0`. A value outside the property's editor limits (`ClampMin`/`ClampMax`) is refused and the
+   limit is named; the limits are checked in the editor only. A Tune is one undo step, like a details-panel edit:
+   Ctrl+Z reverts it and the ships re-apply. In a packaged Development build there is no asset to save, so the line
+   ends `(1 ship; changed in memory only)`.
+
+   A ship on the class defaults is left alone:
+   `seikan.Tune: <Ship> flies the class defaults (no tuning asset); left unchanged`. The size fields exist only on
+   a `USeikanShipTuning`, so a plain plugin tuning refuses them:
+   `seikan.Tune: ModelRadiusM is only on a USeikanShipTuning asset; <asset> is not one`. `Body.GroundClearance` is
+   always refused: on a `USeikanShipTuning`,
+   `seikan.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead`; on a plain
+   tuning,
+   `seikan.Tune: Body.GroundClearance belongs to a plain tuning; only a USeikanShipTuning derives it from CollisionRadiusM`.
+   Setting `Body.Friction` or `Body.Restitution` adds `<Path> takes effect when the ship next spawns (restart PIE)`,
+   e.g. `Body.Restitution takes effect when the ship next spawns (restart PIE)`.
+3. The output is for reading the result back; there is no constructor line to paste. A value you want in C++ is a
+   deliberate default change: edit `SeikanShipTuning.cpp` and update `SeikanShipTuningDefaults.spec.cpp`, per the
+   tripwire above.
+
+**Japanese field names and tooltips.** The details panel is localized in the editor only, through three editor
+localization targets: `SeikanEditorPropertyNames` (field names), `SeikanEditorToolTips` (tooltips) and
+`SeikanEditorText` (the group names and the overridden tooltips in the `SeikanKyubinEditor` module). Their configs
+are in `Config/Localization/`, their text is under `Content/Localization/<Target>/` with the Japanese in the `ja`
+`.po` files, and they are registered in `Config/DefaultEditor.ini`. They are editor-only: not part of the game's
+localization, never staged. C++ stays ASCII; Japanese lives in the `.po` files and the READMEs.
+
+After adding or renaming a field, changing a tooltip or a group name, run
+`Tools/Localization/update_editor_text.bat` from the repository root: it gathers the text, imports the `ja` `.po`
+files, compiles the localization, exports the `.po` files, and lists every entry that has no Japanese yet. It
+never invents Japanese: write the missing entries in the `ja` `.po` files and run it again. An open editor shows
+newly compiled text only after a restart. Designers work in the Japanese editor; their guide is below.
 
 **Size and collision.** The visible mesh is `ShipModelMesh` on `BP_SeikanShip` (the ship owner's edit; setting the
 `ShipModel` component's own mesh is overwritten on construction). `ModelRadiusM` is its bounding-sphere radius in
@@ -138,11 +211,49 @@ owned by `CollisionRadiusM`**: a scale on the spawn transform or on a ship place
 collision scale. Attach anything a feature owns to an attach point or `GetVisualRoot()`, not to `GetBody()`: the
 body's scale is the collision radius, not 1.
 
-To change the collision radius, change `CollisionRadiusM` (try it with `seikan.Tune CollisionRadiusM 1.5`), never the
-collision mesh: `SM_SeikanShipCollision` stays a 1 m sphere and the body's scale does the rest. In PIE, the console
-command `show collision` draws the sphere as a wireframe; at the default 1 m it sits inside the model, so from the
-chase camera it is hidden until the radius grows past the hull. With the 1 m sphere inside the model (about 5.1 m
-long), the nose sinks about 1.5 m into a planet before `OnContact` fires.
+To change the collision radius, change `CollisionRadiusM` in the asset (try it with
+`seikan.Tune CollisionRadiusM 1.5`), never the collision mesh: `SM_SeikanShipCollision` stays a 1 m sphere and the
+body's scale does the rest. In PIE, the console command `show collision` draws the sphere as a wireframe; at the
+default 1 m it sits inside the model, so from the chase camera it is hidden until the radius grows past the hull.
+With the 1 m sphere inside the model (about 5.1 m long), the nose sinks about 1.5 m into a planet before
+`OnContact` fires.
+
+## 日本語の使い方
+
+この節は、C++ を触らないプランナー向けです。船とスコアの数値は、エディタで開けるアセットで変えます。
+
+- 船: `Content/Ship/DA_SeikanShipTuning`
+- スコア: `Content/Score/DA_ScoreTuning`
+
+Content Browser の検索でアセット名を入力すると開けます。数値を変えるのはこの2つのアセットだけで、C++ は触りません。
+
+### エディタを日本語にする
+
+メニューの Edit → Editor Preferences を開き、General → Region & Language を選んで、**Editor Language** を「日本語」にします。
+
+同じ画面の **Use Localized Property Names** は初期設定でオンです。オフにしていると項目名が英語のままになるので、オンに戻してください。
+
+### PIE で数値を変える
+
+1. アセットをダブルクリックして開き、詳細（Details）パネルを表示します。
+2. PIE を開始し、詳細パネルで数値を変えます。飛行とカメラはその場で変わり、サイズ（見た目の大きさと当たり判定）もその場で変わります。エフェクト（翼端の軌跡とスピードライン）も同じです。
+3. **摩擦（Friction）** と **反発（Restitution）** だけは、次に PIE を開始したとき（船が生まれ直すとき）に反映されます。
+4. PIE を停止しても変更は残ります。アセットは未保存になります。残したいときは Ctrl+S で保存します。いらないときは、変更が取り消し履歴に残っている間に Ctrl+Z を押すか、保存せずにエディタを閉じます。PIE を停止すると、PIE のオブジェクトが履歴に入っていた場合は取り消し履歴ごと消えることがあります。エディタを開いたまま変更を捨てたいときは、Content Browser でアセットを右クリックして **Advanced → Reload** を選びます。ディスク上のファイルから読み直し、未保存の変更があれば確認のうえ破棄します（PIE 中は使えません）。
+5. PIE をしていないエディタの画面では、変更がすぐ見た目に反映されないことがあります。確認は PIE で行ってください。
+
+### 項目の並び
+
+- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）とスピードライン（Speed Lines）に分かれます。
+- スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
+- まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。
+- 「原点から船底までの距離」の項目は編集できません。衝突半径に連動しています。
+
+単位は項目の説明に書いてあります（m、m/s、度、秒、倍率など）。
+
+### 気をつけること
+
+- アセットは1つのバイナリファイルで、ファイルロックはありません。同じアセットを同時に2人で編集すると競合し、片方の変更を失うおそれがあります。**一度に1人だけ**が編集し、編集を始める前に最新を pull してください。
+- 保存しただけでは他の人には届きません。保存したアセットをコミットして共有します。Git の操作がわからないときは、保存してから担当のプログラマーに声をかけてください。
 
 ## Attach points
 

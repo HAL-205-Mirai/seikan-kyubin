@@ -9,6 +9,7 @@
 #include "Ship/SeikanShipPawn.h"
 #include "Ship/SeikanShipTuning.h"
 #include "Ship/SeikanSpeedFxComponent.h"
+#include "Ship/Tests/SeikanShipTestTuning.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,6 +19,10 @@ BEGIN_DEFINE_SPEC(FSeikanSpeedFxComponentSpec, "SeikanKyubin.Ship.SpeedFxCompone
 	UWorld* World = nullptr;
 	ASeikanShipPawn* Ship = nullptr;
 	USeikanSpeedFxComponent* SpeedFx = nullptr;
+
+	/** The temp numbers the ship flies: tests edit this, never the real DA_SeikanShipTuning (spec 4.8). */
+	FSeikanShipTempTunings TempTunings;
+	USeikanShipTuning* Numbers = nullptr;
 
 	/** The value a user parameter of Type has been given; Fallback when it has none. */
 	template <typename T>
@@ -66,11 +71,19 @@ void FSeikanSpeedFxComponentSpec::Define()
 		World = UWorld::CreateWorld(EWorldType::Game, false);
 		Ship = World ? World->SpawnActor<ASeikanShipPawn>() : nullptr;
 		SpeedFx = Ship ? Ship->FindComponentByClass<USeikanSpeedFxComponent>() : nullptr;
+		Numbers = TempTunings.Make(TEXT("SpeedFxComponent"));
+		if (Ship && Numbers)
+		{
+			SetShipTuning(Ship, Numbers);
+		}
 		TestNotNull(TEXT("the ship has its speed effects"), SpeedFx);
+		TestNotNull(TEXT("the ship flies a temp tuning"), Numbers);
 	});
 
 	AfterEach([this]()
 	{
+		TempTunings.DiscardAll();
+		Numbers = nullptr;
 		if (World)
 		{
 			World->DestroyWorld(false);
@@ -164,11 +177,11 @@ void FSeikanSpeedFxComponentSpec::Define()
 		StartShip();
 		FSeikanSpeedFxFrame Frame;
 		Frame.bTrailEmit = true;
-		SpeedFx->ApplyFrame(Frame, *Ship->ShipTuning, FVector2D(1.0, 1.0));
+		SpeedFx->ApplyFrame(Frame, *Numbers, FVector2D(1.0, 1.0));
 		TestEqual(TEXT("laying, left"), FloatParam(SpeedFx->GetTrail(true), SeikanSpeedFxParams::SpawnRate), 60.f);
 		TestEqual(TEXT("laying, right"), FloatParam(SpeedFx->GetTrail(false), SeikanSpeedFxParams::SpawnRate), 60.f);
 		Frame.bTrailEmit = false;
-		SpeedFx->ApplyFrame(Frame, *Ship->ShipTuning, FVector2D(1.0, 1.0));
+		SpeedFx->ApplyFrame(Frame, *Numbers, FVector2D(1.0, 1.0));
 		TestEqual(TEXT("not laying, left"), FloatParam(SpeedFx->GetTrail(true), SeikanSpeedFxParams::SpawnRate), 0.f);
 		TestEqual(TEXT("not laying, right"), FloatParam(SpeedFx->GetTrail(false), SeikanSpeedFxParams::SpawnRate), 0.f);
 	});
@@ -180,7 +193,6 @@ void FSeikanSpeedFxComponentSpec::Define()
 			return;
 		}
 		StartShip();
-		USeikanShipTuning* Numbers = Ship->ShipTuning;
 		Numbers->TrailStartWidthM = 0.1f;
 		Numbers->TrailEndWidthM = 0.4f;
 		Numbers->TrailLifetimeS = 0.8f;
@@ -204,7 +216,6 @@ void FSeikanSpeedFxComponentSpec::Define()
 			return;
 		}
 		StartShip();
-		USeikanShipTuning* Numbers = Ship->ShipTuning;
 		Numbers->DustAlpha = 0.7f;
 		Numbers->DustWhiteness = 0.f;
 		SpeedFx->ApplyFrame(FSeikanSpeedFxFrame(), *Numbers, FVector2D(1.0, 1.0));
@@ -227,7 +238,6 @@ void FSeikanSpeedFxComponentSpec::Define()
 			return;
 		}
 		StartShip();
-		USeikanShipTuning* Numbers = Ship->ShipTuning;
 		Numbers->DustMaxPerSecond = 1000.f;
 		Numbers->DustStreakS = 0.05f;
 		Numbers->DustLineWidthM = 0.02f;
@@ -255,9 +265,9 @@ void FSeikanSpeedFxComponentSpec::Define()
 		StartShip();
 		FSeikanSpeedFxFrame Frame;
 		Frame.FlowMs = FVector(0.0, 100.0, 0.0);
-		SpeedFx->ApplyFrame(Frame, *Ship->ShipTuning, FVector2D(1.0, 1.0));
+		SpeedFx->ApplyFrame(Frame, *Numbers, FVector2D(1.0, 1.0));
 		Frame.FlowMs = FVector::ZeroVector;
-		SpeedFx->ApplyFrame(Frame, *Ship->ShipTuning, FVector2D(1.0, 1.0));
+		SpeedFx->ApplyFrame(Frame, *Numbers, FVector2D(1.0, 1.0));
 		TestTrue(TEXT("still to the right"), VectorParam(SpeedFx->GetDust(), SeikanSpeedFxParams::DustFlowDirection).Equals(FVector3f(0.f, 1.f, 0.f), 1e-5f));
 	});
 
@@ -268,7 +278,6 @@ void FSeikanSpeedFxComponentSpec::Define()
 			return;
 		}
 		StartShip();
-		USeikanShipTuning* Numbers = Ship->ShipTuning;
 		Numbers->DustNearM = 10.f;
 		Numbers->DustFarM = 50.f;
 		SpeedFx->ApplyFrame(FSeikanSpeedFxFrame(), *Numbers, FVector2D(2.0, 1.0));
@@ -288,7 +297,6 @@ void FSeikanSpeedFxComponentSpec::Define()
 		{
 			return;
 		}
-		USeikanShipTuning* Numbers = Ship->ShipTuning;
 		Numbers->DustMinSpeedMs = 60.f;
 		Numbers->DustFollowRate = 6.f;
 		Numbers->DustMaxPerSecond = 4000.f;

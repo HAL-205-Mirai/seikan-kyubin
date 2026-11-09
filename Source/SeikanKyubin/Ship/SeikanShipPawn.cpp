@@ -210,10 +210,8 @@ ASeikanShipPawn::ASeikanShipPawn()
 	ShipModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShipModel->SetGenerateOverlapEvents(false);
 
-	// The game's numbers live in the ship's own default subobject, so the plugin's Tuning has the prototype's values
-	// without an asset. A Blueprint that points Tuning at another asset overrides them.
-	ShipTuning = CreateDefaultSubobject<USeikanShipTuning>(TEXT("ShipTuning"));
-	Tuning = ShipTuning;
+	// The numbers live in the USeikanShipTuning asset that Tuning points at; the game's class defaults are the
+	// fallback a game-world ship gets when Tuning is empty (ResolveTuningFallback).
 
 	// The score and combo system rides on every Seikan ship; it finds its tuning through the game config.
 	ScoreComponent = CreateDefaultSubobject<USeikanScoreComponent>(TEXT("ScoreComponent"));
@@ -252,7 +250,11 @@ ASeikanShipPawn::ASeikanShipPawn()
 
 void ASeikanShipPawn::BeginPlay()
 {
+	// Before the plugin's BeginPlay first reads Body and Control: a ship spawned without construction must still
+	// fly the game's numbers rather than the plugin's code defaults.
+	ResolveTuningFallback();
 	Super::BeginPlay();
+	RefreshTuningIfChanged();
 	RefreshWorldBoundary();
 	SpawnCargoRing();
 }
@@ -417,52 +419,70 @@ void ASeikanShipPawn::OnFlightRelocated()
 	}
 }
 
-void ASeikanShipPawn::PostInitProperties()
-{
-	Super::PostInitProperties();
-	// A Blueprint CDO and its instances copy plain object pointers from the archetype after the constructor ran,
-	// so the pointers must be straightened again once the copy is done.
-	NormalizeTuningReferences();
-}
-
 void ASeikanShipPawn::PostLoad()
 {
 	Super::PostLoad();
-	// A level instance saved before this code existed may carry the archetype's tuning subobject in its saved
-	// properties (the delta serialisation omits values equal to the archetype).
-	NormalizeTuningReferences();
+	// A Blueprint saved before the tuning asset still carries its built-in tuning subobject, and its Tuning points at
+	// it: loading brings the subobject back as an orphan outside any package, and the ship would fly it silently.
+	if (Tuning && !Tuning->IsAsset() && Tuning.Get() != GetDefault<USeikanShipTuning>())
+	{
+		UE_LOG(LogSeikanShip, Warning,
+			TEXT("%s: Tuning is %s, not an asset (a Blueprint saved before the tuning asset?); point it at DA_SeikanShipTuning"),
+			*GetName(), *Tuning->GetPathName());
+	}
 }
 
-void ASeikanShipPawn::NormalizeTuningReferences()
+void ASeikanShipPawn::ResolveTuningFallback()
 {
-	// Only instanced references are remapped from a template's subobject to the new object's own. ShipTuning and
-	// Tuning are plain pointers, so they can point at another ship's ShipTuning (the C++ CDO's, the Blueprint
-	// CDO's, or a ship used as a spawn template); the ship must fly its own. An asset Tuning (a teammate's
-	// override) is a real choice and stays.
-	USeikanShipTuning* Own = Cast<USeikanShipTuning>(GetDefaultSubobjectByName(TEXT("ShipTuning")));
-	if (!Own)
+	const UWorld* World = GetWorld();
+	// Only a game-world instance: writing Tuning on a CDO, an archetype or an editor-world actor would save the
+	// fallback pointer into the asset or the level.
+	if (!World || !World->IsGameWorld() || IsTemplate())
 	{
 		return;
 	}
-	ShipTuning = Own;
 
-	const bool bAnotherShipsTuning = Tuning && Tuning.Get() != Own
-		&& Tuning->GetFName() == Own->GetFName()
-		&& Tuning->HasAnyFlags(RF_DefaultSubObject)
-		&& Tuning->GetOuter() != this
-		&& Tuning->GetOuter()->IsA<ASeikanShipPawn>();
-	if (!Tuning || bAnotherShipsTuning)
+	if (!Tuning)
 	{
-		Tuning = Own;
+		// The plugin's own DefaultBodyParams/DefaultControlParams are private, so the game falls back by pointing
+		// Tuning at its class defaults; the plugin then reads the game's numbers.
+		Tuning = GetMutableDefault<USeikanShipTuning>();
+		if (!bWarnedNoTuning)
+		{
+			bWarnedNoTuning = true;
+			if (World->WorldType == EWorldType::PIE)
+			{
+				UE_LOG(LogSeikanShip, Warning,
+					TEXT("%s has no Tuning asset; flying the USeikanShipTuning class defaults"), *GetName());
+			}
+			else
+			{
+				UE_LOG(LogSeikanShip, Log,
+					TEXT("%s has no Tuning asset; flying the USeikanShipTuning class defaults"), *GetName());
+			}
+		}
+		return;
+	}
+
+	// A teammate's plain UFlightControlTuning is flown for Body and Control, but it has none of the game's size
+	// numbers (or effects): those stay the class defaults.
+	if (!Tuning->IsA<USeikanShipTuning>() && !bWarnedNotASeikanTuning)
+	{
+		bWarnedNotASeikanTuning = true;
+		UE_LOG(LogSeikanShip, Warning,
+			TEXT("%s flies %s, which is not a USeikanShipTuning: size and effects use the class defaults"),
+			*GetName(), *Tuning->GetPathName());
 	}
 }
 
 void ASeikanShipPawn::OnConstruction(const FTransform& Transform)
 {
+	// Before the plugin's construction reads Body and Control: a ship with no tuning must fly the game's numbers.
+	ResolveTuningFallback();
 	Super::OnConstruction(Transform);
 
 	// The model, the collision scale and the attach points all come from the numbers, so a Blueprint only sets the
-	// model mesh; its Tuning keeps the ship's own ShipTuning unless it points at another asset.
+	// model mesh; its Tuning asset (or the class-default fallback) supplies the rest.
 	ApplyShipTuning();
 	PickupSphere->SetVisibility(bDrawPickupSphere);
 }
@@ -495,9 +515,36 @@ const USeikanShipTuning* ASeikanShipPawn::GetShipNumbers() const
 	return GetDefault<USeikanShipTuning>();
 }
 
-bool ASeikanShipPawn::IsTuningOwnedByShip() const
+UFlightControlTuning* ASeikanShipPawn::GetTuningForEdit() const
 {
-	return ShipTuning && Tuning.Get() == ShipTuning.Get();
+	// Class defaults (the fallback or any other CDO/archetype) are read-only. A tuning that is not an asset can only
+	// be a pre-#28 Blueprint's orphan subobject: writing it would dirty the Blueprint's package, not the tuning asset
+	// (PostLoad warns about it). Only a real asset is offered to seikan.Tune.
+	if (!Tuning || IsFlyingClassDefaults() || Tuning->IsTemplate() || !Tuning->IsAsset())
+	{
+		return nullptr;
+	}
+	return Tuning.Get();
+}
+
+bool ASeikanShipPawn::IsFlyingClassDefaults() const
+{
+	return Tuning.Get() == GetDefault<USeikanShipTuning>();
+}
+
+bool ASeikanShipPawn::RefreshTuningIfChanged()
+{
+	// A game-world ship's Tuning can be cleared at runtime (a probe, a Blueprint); restore the class-default
+	// fallback before comparing, or the plugin would fly its own Body/Control defaults while the sizes stay game ones.
+	ResolveTuningFallback();
+	const USeikanShipTuning* Numbers = Cast<USeikanShipTuning>(Tuning.Get());
+	const uint32 Version = Numbers ? Numbers->GetEditVersion() : 0;
+	if (AppliedTuning.Get() == Tuning.Get() && AppliedEditVersion == Version)
+	{
+		return false;
+	}
+	ApplyShipTuning();
+	return true;
 }
 
 FTransform ASeikanShipPawn::ComputeModelTransform() const
@@ -579,18 +626,22 @@ void ASeikanShipPawn::ApplyShipTuning()
 	Camera->SetRelativeScale3D(FVector(1.0 / Scale));
 	ShipModel->SetRelativeTransform(ComputeModelTransform());
 
-	if (IsTuningOwnedByShip())
-	{
-		// Derived, never authored: the collision sphere's centre is its radius above the hull's bottom.
-		ShipTuning->Body.GroundClearance = ShipTuning->CollisionRadiusM;
-	}
-
 	ApplyAttachPoints();
+
+	// What was applied just now, so Tick's RefreshTuningIfChanged notices an asset edit or a swap. USeikanShipTuning
+	// owns GroundClearance itself (it follows CollisionRadiusM), so the ship never writes it.
+	AppliedTuning = Tuning.Get();
+	const USeikanShipTuning* Numbers = Cast<USeikanShipTuning>(Tuning.Get());
+	AppliedEditVersion = Numbers ? Numbers->GetEditVersion() : 0;
+
 	if (HasActorBegunPlay()) RefreshWorldBoundary();
 }
 
 void ASeikanShipPawn::Tick(float DeltaSeconds)
 {
+	// Before the flight reads this frame's numbers and the camera: an asset edit (details panel, undo, Tune) bumps
+	// its edit version, and the size values are only read here.
+	RefreshTuningIfChanged();
 	RefreshWorldBoundary();
 	Super::Tick(DeltaSeconds);
 	if (BoundaryCallback)

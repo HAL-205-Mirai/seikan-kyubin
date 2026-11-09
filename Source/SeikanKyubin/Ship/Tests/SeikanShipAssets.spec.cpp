@@ -4,9 +4,7 @@
 #include "Engine/StaticMesh.h"
 #include "Flight/Game/FCSGameMode.h"
 #include "GameFramework/GameModeBase.h"
-#include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
-#include "Misc/PackageName.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Engine/World.h"
 #include "FlightChaseArmComponent.h"
@@ -14,12 +12,22 @@
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
 #include "Ship/SeikanShipTuning.h"
+#include "Ship/Tests/SeikanShipTestTuning.h"
 #include "UObject/UnrealType.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 BEGIN_DEFINE_SPEC(FSeikanShipAssetsSpec, "SeikanKyubin.Ship.Assets",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	/** The temp tunings this test made; AfterEach discards them. */
+	FSeikanShipTempTunings TempTunings;
+
+	/** A USeikanShipTuning asset in /Temp, never the designers' asset (spec 4.8). */
+	USeikanShipTuning* MakeTuning()
+	{
+		return TempTunings.Make(TEXT("AssetsTuning"));
+	}
 
 	/** Reads a UObject-typed property of the Blueprint's class default object; null when it is unset or the wrong type. */
 	template <typename T>
@@ -44,6 +52,11 @@ END_DEFINE_SPEC(FSeikanShipAssetsSpec)
 
 void FSeikanShipAssetsSpec::Define()
 {
+	AfterEach([this]()
+	{
+		TempTunings.DiscardAll();
+	});
+
 	It("makes BP_SeikanShip a Seikan ship with the transport model, the collision sphere and the attach points", [this]()
 	{
 		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
@@ -52,9 +65,14 @@ void FSeikanShipAssetsSpec::Define()
 			return;
 		}
 		const ASeikanShipPawn* ShipDefaults = GetDefault<ASeikanShipPawn>(ShipClass);
-		const USeikanShipTuning* ClassDefaults = GetDefault<USeikanShipTuning>();
-		if (!TestNotNull(TEXT("BP_SeikanShip defaults"), ShipDefaults)
-			|| !TestNotNull(TEXT("USeikanShipTuning class defaults"), ClassDefaults))
+		if (!TestNotNull(TEXT("BP_SeikanShip defaults"), ShipDefaults))
+		{
+			return;
+		}
+		// The Blueprint's numbers come from the asset it flies, so a value the designers change there does not need a
+		// test edit: only the structural relations below are checked against them (spec 4.8).
+		const USeikanShipTuning* ShipNumbers = ShipDefaults->GetShipNumbers();
+		if (!TestNotNull(TEXT("the numbers BP_SeikanShip flies"), ShipNumbers))
 		{
 			return;
 		}
@@ -78,7 +96,7 @@ void FSeikanShipAssetsSpec::Define()
 			&& TestTrue(TEXT("the collision mesh's sphere radius"), CollisionSphereRadius > 0.f))
 		{
 			TestEqual(TEXT("the collision radius implies the body's scale"), ShipDefaults->ComputeBodyScale(),
-				ClassDefaults->CollisionRadiusM * 100.f / CollisionSphereRadius, 1e-4f);
+				ShipNumbers->CollisionRadiusM * 100.f / CollisionSphereRadius, 1e-4f);
 		}
 
 		// The model is its own mesh: VisualMesh stays empty and ShipModel shows the transport.
@@ -95,47 +113,83 @@ void FSeikanShipAssetsSpec::Define()
 				FString(TEXT("/Game/PolygonSciFiSpace/Meshes/Vehicles/SM_Ship_Transport_01.SM_Ship_Transport_01")));
 
 			const FTransform ModelTransform = ShipDefaults->ComputeModelTransform();
-			TestEqual(TEXT("model yaw turns the nose (+Y) to +X"), ModelTransform.Rotator().Yaw,
-				static_cast<double>(ClassDefaults->ModelYawDeg), 0.5);
+			// The transform stores the rotation as a quaternion, so its rotator comes back wrapped: compare the shortest
+			// angular difference, or a designer's equivalent angle (270 for -90) would fail the test (review R2).
+			const double YawDelta = FMath::FindDeltaAngleDegrees(
+				static_cast<double>(ModelTransform.Rotator().Yaw), static_cast<double>(ShipNumbers->ModelYawDeg));
+			TestTrue(*FString::Printf(TEXT("the model turns by the tuning's yaw (shortest delta %.3f deg)"), YawDelta),
+				FMath::Abs(YawDelta) <= 0.5);
 
 			const FVector Scale = ModelTransform.GetScale3D();
 			TestTrue(*FString::Printf(TEXT("uniform scale %s"), *Scale.ToString()),
 				Scale.X > 0.0 && FMath::IsNearlyEqual(Scale.X, Scale.Y, 1e-4) && FMath::IsNearlyEqual(Scale.X, Scale.Z, 1e-4));
 
 			const FBoxSphereBounds ModelBounds = ModelMesh->GetBounds();
-			// The model is sized by ModelRadiusM; the tuning spec pins the design value, this one follows the class default.
+			// The model is sized by ModelRadiusM; the tuning spec pins the design value, this one follows the asset.
 			TestEqual(TEXT("the model's bounding sphere is ModelRadiusM"), ModelBounds.SphereRadius * Scale.X,
-				static_cast<double>(ClassDefaults->ModelRadiusM) * 100.0, 5.0);
+				static_cast<double>(ShipNumbers->ModelRadiusM) * 100.0, 5.0);
 
-			// The anchors follow the model, measured here from the mesh itself: the -90 yaw turns the mesh's Y half axis
-			// into the nose and its X half width into the sides, and the setup centres the model on the ship.
-			const FBox ModelBox = ShipDefaults->GetModelBox();
-			const double NoseX = ModelBounds.BoxExtent.Y * Scale.X;
-			const double HalfWidth = ModelBounds.BoxExtent.X * Scale.X;
-			const FVector Nose = SeikanAttachPoints::GetAnchorLocation(ESeikanAttachAnchor::Nose, ModelBox);
-			const FVector Right = SeikanAttachPoints::GetAnchorLocation(ESeikanAttachAnchor::Right, ModelBox);
-			const FVector Left = SeikanAttachPoints::GetAnchorLocation(ESeikanAttachAnchor::Left, ModelBox);
-			TestTrue(*FString::Printf(TEXT("nose anchor %s at the model's half length (%.1f cm)"), *Nose.ToString(), NoseX),
-				Nose.Equals(FVector(NoseX, 0.0, 0.0), 0.5));
-			TestTrue(*FString::Printf(TEXT("right anchor %s at the model's half width (%.1f cm)"), *Right.ToString(), HalfWidth),
-				Right.Equals(FVector(0.0, HalfWidth, 0.0), 0.5));
-			TestTrue(*FString::Printf(TEXT("left anchor %s mirrors the right"), *Left.ToString()),
-				Left.Equals(FVector(0.0, -HalfWidth, 0.0), 0.5));
-
-			// Every point the Blueprint would place: its anchor on this model (pinned above) plus its table offset, and
-			// its mirror with Y negated.
-			for (const FSeikanAttachPointSpec& Row : SeikanAttachPoints::GetTable())
+			// The anchors follow the model's own half axes: the -90 yaw turns the mesh's Y half axis into the nose and
+			// its X half width into the sides. That needs a known orientation and size, so this part flies a temp
+			// asset with explicit values instead of assuming what the designers' asset holds (spec 4.8).
+			UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+			ASeikanShipPawn* GeometryShip = World
+				? World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity)
+				: nullptr;
+			USeikanShipTuning* GeometryTuning = MakeTuning();
+			if (TestNotNull(TEXT("test world"), World)
+				&& TestNotNull(TEXT("a BP_SeikanShip for the geometry"), GeometryShip)
+				&& TestNotNull(TEXT("a temp tuning with an explicit yaw and size"), GeometryTuning))
 			{
-				const FVector Expected = SeikanAttachPoints::GetAnchorLocation(Row.Anchor, ModelBox) + Row.OffsetM * 100.0;
-				const FVector Actual = ShipDefaults->ComputeAttachPointLocation(Row.Point);
-				TestTrue(*FString::Printf(TEXT("%s at %s, expected %s"), *SeikanAttachPoints::GetPointName(Row.Point).ToString(),
-					*Actual.ToString(), *Expected.ToString()), Actual.Equals(Expected, 0.01));
-				if (Row.Mirror != ESeikanAttachPoint::Count)
+				GeometryTuning->ModelYawDeg = -90.f;
+				GeometryTuning->ModelRadiusM = 2.6f;
+				GeometryTuning->NotifyEdited();
+				SetShipTuning(GeometryShip, GeometryTuning);
+				GeometryShip->ApplyShipTuning();
+
+				const FBox ModelBox = GeometryShip->GetModelBox();
+				const FVector GeometryScale = GeometryShip->ComputeModelTransform().GetScale3D();
+				const double NoseX = ModelBounds.BoxExtent.Y * GeometryScale.X;
+				const double HalfWidth = ModelBounds.BoxExtent.X * GeometryScale.X;
+				const FVector Nose = SeikanAttachPoints::GetAnchorLocation(ESeikanAttachAnchor::Nose, ModelBox);
+				const FVector Right = SeikanAttachPoints::GetAnchorLocation(ESeikanAttachAnchor::Right, ModelBox);
+				const FVector Left = SeikanAttachPoints::GetAnchorLocation(ESeikanAttachAnchor::Left, ModelBox);
+				TestTrue(*FString::Printf(TEXT("nose anchor %s at the model's half length (%.1f cm)"), *Nose.ToString(), NoseX),
+					Nose.Equals(FVector(NoseX, 0.0, 0.0), 0.5));
+				TestTrue(*FString::Printf(TEXT("right anchor %s at the model's half width (%.1f cm)"), *Right.ToString(), HalfWidth),
+					Right.Equals(FVector(0.0, HalfWidth, 0.0), 0.5));
+				TestTrue(*FString::Printf(TEXT("left anchor %s mirrors the right"), *Left.ToString()),
+					Left.Equals(FVector(0.0, -HalfWidth, 0.0), 0.5));
+
+				// Every point the Blueprint would place: its anchor on this model (pinned above) plus its table offset, and
+				// its mirror with Y negated.
+				for (const FSeikanAttachPointSpec& Row : SeikanAttachPoints::GetTable())
 				{
-					const FVector Mirror = ShipDefaults->ComputeAttachPointLocation(Row.Mirror);
-					TestTrue(*FString::Printf(TEXT("%s mirrors it: %s"), *SeikanAttachPoints::GetPointName(Row.Mirror).ToString(),
-						*Mirror.ToString()), Mirror.Equals(FVector(Expected.X, -Expected.Y, Expected.Z), 0.01));
+					const FVector Expected = SeikanAttachPoints::GetAnchorLocation(Row.Anchor, ModelBox) + Row.OffsetM * 100.0;
+					const FVector Actual = GeometryShip->ComputeAttachPointLocation(Row.Point);
+					TestTrue(*FString::Printf(TEXT("%s at %s, expected %s"), *SeikanAttachPoints::GetPointName(Row.Point).ToString(),
+						*Actual.ToString(), *Expected.ToString()), Actual.Equals(Expected, 0.01));
+					if (Row.Mirror != ESeikanAttachPoint::Count)
+					{
+						const FVector Mirror = GeometryShip->ComputeAttachPointLocation(Row.Mirror);
+						TestTrue(*FString::Printf(TEXT("%s mirrors it: %s"), *SeikanAttachPoints::GetPointName(Row.Mirror).ToString(),
+							*Mirror.ToString()), Mirror.Equals(FVector(Expected.X, -Expected.Y, Expected.Z), 0.01));
+					}
 				}
+
+				// An equivalent angle must turn the model the same way: a designer may enter 270 instead of -90, and the
+				// real-asset check above compares the shortest delta (review R2).
+				GeometryTuning->ModelYawDeg = 270.f;
+				GeometryTuning->NotifyEdited();
+				GeometryShip->ApplyShipTuning();
+				const double EquivalentYawDelta = FMath::FindDeltaAngleDegrees(
+					static_cast<double>(GeometryShip->ComputeModelTransform().Rotator().Yaw), -90.0);
+				TestTrue(*FString::Printf(TEXT("an equivalent yaw (270) turns the model like -90 (shortest delta %.3f deg)"),
+					EquivalentYawDelta), FMath::Abs(EquivalentYawDelta) <= 0.5);
+			}
+			if (World)
+			{
+				World->DestroyWorld(false);
 			}
 		}
 
@@ -152,6 +206,41 @@ void FSeikanShipAssetsSpec::Define()
 			TestEqualSensitive(TEXT("the plugin's handbrake action"), Wiring.Handbrake->GetPathName(),
 				FString(TEXT("/FlightControl/Input/IA_FlightHandbrake.IA_FlightHandbrake")));
 		}
+	});
+
+	It("makes BP_SeikanShip fly DA_SeikanShipTuning", [this]()
+	{
+		// The designers' asset, read-only here (spec 4.8). A Blueprint saved before #28 keeps its built-in ShipTuning
+		// subobject and points Tuning at it, so this is the guard that catches one (Review Focus 3).
+		USeikanShipTuning* Tuning = LoadObject<USeikanShipTuning>(nullptr,
+			TEXT("/Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning"));
+		if (!TestNotNull(TEXT("DA_SeikanShipTuning (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), Tuning))
+		{
+			return;
+		}
+
+		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
+		const ASeikanShipPawn* ShipDefaults = ShipClass ? GetDefault<ASeikanShipPawn>(ShipClass) : nullptr;
+		if (!TestNotNull(TEXT("BP_SeikanShip (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), ShipClass)
+			|| !TestNotNull(TEXT("BP_SeikanShip defaults"), ShipDefaults))
+		{
+			return;
+		}
+		TestTrue(TEXT("the CDO's Tuning is DA_SeikanShipTuning"), ShipDefaults->GetTuning() == Tuning);
+
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		if (!TestNotNull(TEXT("test world"), World))
+		{
+			return;
+		}
+		ASeikanShipPawn* Ship = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
+		if (TestNotNull(TEXT("a BP_SeikanShip instance"), Ship))
+		{
+			TestTrue(TEXT("the spawned ship's Tuning is DA_SeikanShipTuning"), Ship->GetTuning() == Tuning);
+		}
+		World->DestroyWorld(false);
+
+		TestTrue(TEXT("DA_SeikanShipTuning is an asset"), Tuning->IsAsset());
 	});
 
 	It("gives BP_SeikanShip, and a ship spawned from it, a named component on its row's parent for every attach point", [this]()
@@ -171,13 +260,16 @@ void FSeikanShipAssetsSpec::Define()
 		TestNotNull(TEXT("ship spawned from BP_SeikanShip"), Spawned);
 
 		// A second instance with a larger collision radius proves the placement check below does not assume scale 1.
-		// ShipTuning can be a Blueprint CDO's subobject (the regression the tuning tests watch for); writing it then
-		// would pollute the CDO for the rest of the session, so write only on an owned subobject.
+		// The Blueprint flies the designers' DA_SeikanShipTuning, which the test never writes: it gives the instance a
+		// temp asset of its own (spec 4.8).
 		ASeikanShipPawn* Scaled = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
+		USeikanShipTuning* ScaledTuning = MakeTuning();
 		if (TestNotNull(TEXT("a scaled BP_SeikanShip"), Scaled)
-			&& TestTrue(TEXT("the scaled ship owns its tuning"), Scaled->ShipTuning && Scaled->ShipTuning->GetOuter() == Scaled))
+			&& TestNotNull(TEXT("the scaled ship's tuning"), ScaledTuning))
 		{
-			Scaled->ShipTuning->CollisionRadiusM = 2.f * GetDefault<USeikanShipTuning>()->CollisionRadiusM;
+			ScaledTuning->CollisionRadiusM = 2.f * GetDefault<USeikanShipTuning>()->CollisionRadiusM;
+			ScaledTuning->NotifyEdited();
+			SetShipTuning(Scaled, ScaledTuning);
 			Scaled->ApplyShipTuning();
 			TestTrue(*FString::Printf(TEXT("the variant's body is scaled: %s"), *Scaled->GetBody()->GetComponentScale().ToString()),
 				Scaled->GetBody()->GetComponentScale().Equals(FVector(Scaled->ComputeBodyScale()), 1e-4));
@@ -252,7 +344,7 @@ void FSeikanShipAssetsSpec::Define()
 		}
 	});
 
-	It("gives BP_SeikanShip the chase arm, chasing after a tick", [this]()
+	It("gives BP_SeikanShip the chase arm, chasing exactly when the flown tuning asks", [this]()
 	{
 		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
 		if (!TestNotNull(TEXT("BP_SeikanShip (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), ShipClass))
@@ -272,82 +364,35 @@ void FSeikanShipAssetsSpec::Define()
 			UFlightChaseArmComponent* ChaseArm = Cast<UFlightChaseArmComponent>(Arm);
 			if (TestNotNull(TEXT("the arm is a UFlightChaseArmComponent"), ChaseArm))
 			{
-				static_cast<AActor*>(Ship)->Tick(1.f / 60.f);
-				ChaseArm->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
-				TestTrue(TEXT("the game ship chases"), ChaseArm->IsChasing());
+				// The real Blueprint flies the designers' asset; ChaseArm follows that asset's bChaseCamera, which
+				// the README invites the designers to change, so the test never assumes a constant (spec 4.8).
+				const USeikanShipTuning* FlownNumbers = Ship->GetShipNumbers();
+				if (TestNotNull(TEXT("the numbers BP_SeikanShip flies"), FlownNumbers))
+				{
+					static_cast<AActor*>(Ship)->Tick(1.f / 60.f);
+					TestEqual(TEXT("the real BP chases exactly when its asset asks"),
+						ChaseArm->IsChasing(), FlownNumbers->Control.bChaseCamera);
+				}
+
+				// Both modes on explicit temp assets, so a designer's edit cannot hide a broken chase wiring.
+				for (const bool bChase : { true, false })
+				{
+					USeikanShipTuning* Tuning = MakeTuning();
+					if (!TestNotNull(TEXT("a temp tuning for the chase mode"), Tuning))
+					{
+						break;
+					}
+					Tuning->Control.bChaseCamera = bChase;
+					Tuning->NotifyEdited();
+					SetShipTuning(Ship, Tuning);
+					Ship->RefreshTuningIfChanged();
+					static_cast<AActor*>(Ship)->Tick(1.f / 60.f);
+					TestEqual(*FString::Printf(TEXT("the ship chases when the asset says %s"),
+						bChase ? TEXT("true") : TEXT("false")), ChaseArm->IsChasing(), bChase);
+				}
 			}
 		}
 		World->DestroyWorld(false);
-	});
-
-	It("makes BP_SeikanShip fly on its own built-in tuning", [this]()
-	{
-		UClass* ShipClass = LoadClass<ASeikanShipPawn>(nullptr, TEXT("/Game/Ship/BP_SeikanShip.BP_SeikanShip_C"));
-		if (!TestNotNull(TEXT("BP_SeikanShip (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), ShipClass))
-		{
-			return;
-		}
-		const ASeikanShipPawn* ShipDefaults = GetDefault<ASeikanShipPawn>(ShipClass);
-		const USeikanShipTuning* ClassDefaults = GetDefault<USeikanShipTuning>();
-		if (!TestNotNull(TEXT("BP_SeikanShip defaults"), ShipDefaults)
-			|| !TestNotNull(TEXT("USeikanShipTuning defaults"), ClassDefaults))
-		{
-			return;
-		}
-
-		// The loaded Blueprint CDO owns its tuning: its Tuning is its own ShipTuning default subobject, not the
-		// C++ CDO's and not a deleted asset. IsTuningOwnedByShip also catches a compile-on-load that left it null.
-		TestTrue(TEXT("the CDO owns its tuning"), ShipDefaults->IsTuningOwnedByShip());
-		TestTrue(TEXT("the CDO's numbers are its ShipTuning"),
-			ShipDefaults->GetShipNumbers() == ShipDefaults->ShipTuning.Get());
-		if (TestNotNull(TEXT("the CDO's ShipTuning"), ShipDefaults->ShipTuning.Get()))
-		{
-			TestTrue(TEXT("ShipTuning's outer is the BP CDO"), ShipDefaults->ShipTuning->GetOuter() == ShipDefaults);
-			// Every value is the C++ class default: the game's numbers live in USeikanShipTuning's constructor.
-			for (TFieldIterator<FProperty> Property(USeikanShipTuning::StaticClass()); Property; ++Property)
-			{
-				TestTrue(*FString::Printf(TEXT("%s is the class default"), *Property->GetName()),
-					Property->Identical_InContainer(ShipDefaults->ShipTuning.Get(), ClassDefaults));
-			}
-		}
-
-		// A real instance gets its own ShipTuning, and seikan.Tune changes it, not the Blueprint's template.
-		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
-		if (!TestNotNull(TEXT("test world"), World))
-		{
-			return;
-		}
-		ASeikanShipPawn* Ship = World->SpawnActor<ASeikanShipPawn>(ShipClass, FTransform::Identity);
-		if (TestNotNull(TEXT("a BP_SeikanShip instance"), Ship))
-		{
-			TestTrue(TEXT("the instance's ShipTuning is its own"),
-				Ship->ShipTuning && Ship->ShipTuning->GetOuter() == Ship);
-			TestTrue(TEXT("the instance's numbers are its ShipTuning"),
-				Ship->GetShipNumbers() == Ship->ShipTuning.Get());
-			// Run Tune only when the instance really owns its own subobject: on the regression this test exists to
-			// catch, IsTuningOwnedByShip can be true while ShipTuning is the Blueprint CDO's, and the write would
-			// land in the CDO.
-			const bool bRunsOnItsOwn = TestTrue(TEXT("the instance owns its tuning"), Ship->IsTuningOwnedByShip())
-				&& Ship->ShipTuning && Ship->ShipTuning->GetOuter() == Ship;
-			const bool bHasCdosTuning = TestNotNull(TEXT("the BP CDO's ShipTuning"), ShipDefaults->ShipTuning.Get());
-			if (bRunsOnItsOwn && bHasCdosTuning)
-			{
-				// Derive the tuned value from the class default, so a constructor tune does not make this vacuous.
-				const float DefaultTopSpeed = ClassDefaults->Control.TopSpeed;
-				const float TunedTopSpeed = DefaultTopSpeed + 10.f;
-				const FString Command = FString::Printf(TEXT("seikan.Tune TopSpeed %s"),
-					*FString::SanitizeFloat(TunedTopSpeed));
-				TestTrue(TEXT("seikan.Tune runs"), IConsoleManager::Get().ProcessUserConsoleInput(*Command, *GLog, World));
-				TestEqual(TEXT("the instance changed"), Ship->ShipTuning->Control.TopSpeed, TunedTopSpeed, 1e-4f);
-				TestEqual(TEXT("the BP CDO's ShipTuning did not"),
-					ShipDefaults->ShipTuning->Control.TopSpeed, DefaultTopSpeed, 1e-4f);
-			}
-		}
-		World->DestroyWorld(false);
-
-		// The old tuning asset is retired: the ship's numbers live in C++ now.
-		TestFalse(TEXT("DA_SeikanShipTuning is deleted"),
-			FPackageName::DoesPackageExist(TEXT("/Game/Ship/DA_SeikanShipTuning")));
 	});
 
 	It("spawns BP_SeikanShip from the game mode, by Blueprint and by the C++ default", [this]()

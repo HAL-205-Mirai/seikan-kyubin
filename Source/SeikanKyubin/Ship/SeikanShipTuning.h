@@ -5,12 +5,18 @@
 #include "SeikanShipTuning.generated.h"
 
 class FProperty;
+#if WITH_EDITOR
+struct FPropertyChangedEvent;
+#endif
 
 /**
  * The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the
- * size of the visible model and of the collision sphere, plus the speed effects' numbers (Trail* and Dust*). The
- * values live in the constructor in SeikanShipTuning.cpp, one line per value in the form seikan.Tune prints; tune
- * them in PIE and paste the printed line back.
+ * size of the visible model and of the collision sphere, plus the speed effects' numbers (Trail* and Dust*).
+ *
+ * A USeikanShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest
+ * of Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's
+ * unedited fields follow: Unreal saves only the fields that differ from them. Changing one therefore changes every
+ * asset that leaves that field unedited, so update the table in SeikanShipTuningDefaults.spec.cpp in the same change.
  */
 UCLASS()
 class SEIKANKYUBIN_API USeikanShipTuning : public UFlightControlTuning
@@ -19,6 +25,26 @@ class SEIKANKYUBIN_API USeikanShipTuning : public UFlightControlTuning
 
 public:
 	USeikanShipTuning();
+
+	/** How many edits this tuning has had; ships re-apply when it changes. Transient: not saved, 0 on every load. */
+	uint32 GetEditVersion() const;
+
+	/**
+	 * Records an edit: restores the derived values, then bumps the edit version. Every writer outside the editor's
+	 * property system calls this (seikan.Tune); the property system reaches PostEditChangeProperty instead.
+	 */
+	void NotifyEdited();
+
+	/** Restores the derived values on load, without counting an edit: an asset saved out of step is corrected. */
+	virtual void PostLoad() override;
+
+#if WITH_EDITOR
+	/** A details-panel edit, including a nested one (which arrives through PostEditChangeChainProperty). */
+	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
+
+	/** Undo or redo: the base call dispatches to PostEditChangeProperty, which normalizes and counts one edit. */
+	virtual void PostEditUndo() override;
+#endif
 
 	/** The visible model's bounding-sphere radius, m: ShipModel is scaled until its bounds have this radius. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
@@ -29,9 +55,8 @@ public:
 	float ModelYawDeg;
 
 	/**
-	 * The collision sphere's radius, m: the body is scaled so its collision mesh's sphere has this radius. Only the
-	 * ship's built-in tuning derives Body.GroundClearance from it (ApplyShipTuning); a `USeikanShipTuning` asset
-	 * authors its own GroundClearance, so edit the two together there (README, "Tuning the ship").
+	 * The collision sphere's radius, m: the body is scaled so its collision mesh's sphere has this radius.
+	 * Body.GroundClearance always follows it.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
 	float CollisionRadiusM;
@@ -76,7 +101,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
 	float DustMinSpeedMs;
 
-	/** Speed lines: the fastest flow a line is drawn from, m/s; it caps a line's length and nothing else — the lines stay put in the world, so the camera passes them at its own speed. */
+	/** Speed lines: the fastest flow a line is drawn from, m/s; it caps a line's length and nothing else - the lines stay put in the world, so the camera passes them at its own speed. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
 	float DustMaxFlowMs;
 
@@ -115,15 +140,21 @@ public:
 	/** Speed lines: how white they are, 0-1: 0 is the prototype's blue-white, 1 is pure white. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0", ClampMax = "1"))
 	float DustWhiteness;
+private:
+	/** Keeps the derived values in step: Body.GroundClearance = CollisionRadiusM. */
+	void NormalizeGroundClearance();
+
+	/** Edit count; transient, so it is not a UPROPERTY and never saves. */
+	uint32 EditVersion = 0;
 };
 
-/** The numbers in the form seikan.Tune prints them: a constructor line to paste into SeikanShipTuning.cpp. */
+/** The numbers in the form seikan.Tune prints them: "Path = value", with no f suffix and no semicolon. */
 namespace SeikanShipTuningConsole
 {
 	/**
-	 * Property's value, read from Container (the instance that holds it), as a line a constructor can use:
-	 * "Path = value;". Floats print as 60.f, 121.28f or 1.666667f (six decimals at most, trailing zeros trimmed,
-	 * negative zero as 0.f); doubles alike without the f; ints plain; bools true/false.
+	 * Property's value, read from Container (the instance that holds it), as seikan.Tune prints it: "Path = value".
+	 * Floats print as 60, 121.28 or 1.666667 (six decimals at most, trailing zeros trimmed, negative zero as 0);
+	 * doubles alike, ints plain, bools true/false.
 	 */
 	SEIKANKYUBIN_API FString FormatLine(const FString& Path, const FProperty& Property, const void* Container);
 }

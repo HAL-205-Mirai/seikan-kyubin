@@ -42,31 +42,41 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ship", meta = (WorldContext = "WorldContextObject"))
 	static ASeikanShipPawn* GetPlayerShip(const UObject* WorldContextObject);
 
-	/**
-	 * The ship's own numbers (SeikanShipTuning.cpp). The constructor makes it the Tuning the ship flies, so a
-	 * Blueprint that leaves Tuning alone or empty uses these; one that points Tuning at another asset overrides them.
-	 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
-	TObjectPtr<USeikanShipTuning> ShipTuning;
-
 	/** The wing tip trails and the speed lines. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USeikanSpeedFxComponent> SpeedFx;
 
 	/**
-	 * The numbers this ship flies with: Tuning when it is a USeikanShipTuning (its own or an asset), else
-	 * USeikanShipTuning's class defaults. Never null.
+	 * The game tuning this ship flies with: Tuning when it is a USeikanShipTuning, else USeikanShipTuning's class
+	 * defaults (the size and effects numbers; a plain UFlightControlTuning still supplies Body and Control). Never
+	 * null.
 	 */
 	const USeikanShipTuning* GetShipNumbers() const;
 
-	virtual void PostInitProperties() override;
-	virtual void PostLoad() override;
-
-	/** True while the ship flies its own ShipTuning; false when Tuning points at another asset. */
-	bool IsTuningOwnedByShip() const;
-
-	/** The active tuning, the ship's own or the asset Tuning points at; null when Tuning is unset. */
+	/**
+	 * The active tuning pointer: the asset (or plain tuning) Tuning points at, or the USeikanShipTuning class-default
+	 * fallback; null when Tuning is unset.
+	 */
 	const UFlightControlTuning* GetTuning() const { return Tuning; }
+
+	/**
+	 * Tuning as something to write, or null when it must not be written: Tuning is unset, is the class-default
+	 * fallback, is any other class default or archetype, or is not an asset (a pre-#28 Blueprint's orphan subobject).
+	 * seikan.Tune writes this, never a class default and never a package that would be the Blueprint.
+	 */
+	UFlightControlTuning* GetTuningForEdit() const;
+
+	/** True while Tuning is the USeikanShipTuning class-default fallback (no tuning asset was set). */
+	bool IsFlyingClassDefaults() const;
+
+	/**
+	 * Restores the class-default fallback when Tuning was cleared at runtime, then applies the numbers again when
+	 * Tuning's pointer or its edit version differs from what was applied last, and says whether it applied.
+	 * Tick calls it first, before the flight reads this frame's numbers.
+	 */
+	bool RefreshTuningIfChanged();
+
+	virtual void PostLoad() override;
 
 	/**
 	 * ShipModel's transform relative to the visual root: the model mesh's bounds scaled to ModelRadiusM, turned by
@@ -82,8 +92,8 @@ public:
 
 	/**
 	 * Writes the numbers onto the components: the model's transform, the body's collision scale with the visual
-	 * root, the camera and the body-parented attach points compensating for it, GroundClearance when the ship owns
-	 * the tuning, and the attach points. OnConstruction and seikan.Tune call it.
+	 * root, the camera and the body-parented attach points compensating for it, and the attach points.
+	 * OnConstruction, BeginPlay and Tick (through RefreshTuningIfChanged) call it.
 	 *
 	 * The actor's scale is owned by CollisionRadiusM: the body is the root, so a scale on the spawn transform or on
 	 * a placed ship is replaced by the collision scale.
@@ -253,12 +263,12 @@ private:
 #endif
 
 	/**
-	 * Points ShipTuning at this object's own default subobject, and Tuning at it too when Tuning is unset or is
-	 * another ship's built-in tuning. A Blueprint or a spawn template copies plain object pointers, so without this
-	 * a ship could share the C++ CDO's, the Blueprint CDO's or another ship's ShipTuning. An asset Tuning is left
-	 * alone.
+	 * On a game-world instance (not a CDO or an archetype), points an empty Tuning at the USeikanShipTuning class
+	 * defaults, so the plugin reads the game's numbers rather than its own; and says once per ship when Tuning is
+	 * not a USeikanShipTuning. The pointer must not be written outside a game world: it would be saved into an asset
+	 * or a level.
 	 */
-	void NormalizeTuningReferences();
+	void ResolveTuningFallback();
 
 	/** The current controller's enhanced input subsystem, or null when no local player is controlling the ship. */
 	UEnhancedInputLocalPlayerSubsystem* GetLocalPlayerInputSubsystem() const;
@@ -284,4 +294,14 @@ private:
 
 	/** Said once per ship: the body mesh has no simple sphere, so the collision's numbers do not match the hull. */
 	mutable bool bWarnedNoCollisionSphere = false;
+
+	/** What ApplyShipTuning last applied, so Tick notices a swapped asset or an edit (GetEditVersion). */
+	TWeakObjectPtr<UFlightControlTuning> AppliedTuning;
+	uint32 AppliedEditVersion = 0;
+
+	/** Said once per ship: Tuning was empty, so it flies the USeikanShipTuning class defaults. */
+	bool bWarnedNoTuning = false;
+
+	/** Said once per ship: Tuning is set but is not a USeikanShipTuning, so size and effects are the class defaults. */
+	bool bWarnedNotASeikanTuning = false;
 };
