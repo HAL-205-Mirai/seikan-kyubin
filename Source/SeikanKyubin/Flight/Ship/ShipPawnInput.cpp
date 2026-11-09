@@ -1,7 +1,5 @@
 #include "Flight/Ship/ShipPawn.h"
 #include "Flight/Input/FlightInputSettings.h"
-#include "Delivery/DeliveryPrototype.h"
-#include "Kismet/GameplayStatics.h"
 
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputComponent.h"
@@ -230,13 +228,10 @@ bool AShipPawn::IsRespawnKeyHeld() const
 
 void AShipPawn::FireForwardCargo() {
     if (ControlMode!=EShipControlMode::Drive) return;
-    if (auto* D=Cast<ADeliveryPrototype>(UGameplayStatics::GetActorOfClass(this,ADeliveryPrototype::StaticClass()))) D->FireForwardCargo();
 }
 void AShipPawn::SelectConstantCargo() {
     if (ControlMode!=EShipControlMode::Drive) return;
-    if (auto* D=Cast<ADeliveryPrototype>(UGameplayStatics::GetActorOfClass(this,ADeliveryPrototype::StaticClass()))) D->SelectForwardCargoMode(0);
 }
 void AShipPawn::SelectAcceleratingCargo() {
     if (ControlMode!=EShipControlMode::Drive) return;
-    if (auto* D=Cast<ADeliveryPrototype>(UGameplayStatics::GetActorOfClass(this,ADeliveryPrototype::StaticClass()))) D->SelectForwardCargoMode(1);
 }

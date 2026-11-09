@@ -11,7 +11,6 @@ class UInputAction;
 class UInputMappingContext;
 class UKeyOverlayWidget;
 class UPauseMenuWidget;
-class UFlightPrototypeDebugWidget;
 
 /**
  * Owns the pause menu. IA_Pause (in IMC_Global, above the ship's contexts) toggles it; while it is open
@@ -30,11 +29,6 @@ public:
 	 * notices. UFlightHudDataSource calls it.
 	 */
 	void GatherHudFrame(FHudFrameInput& Out);
-
-    UFUNCTION(BlueprintCallable, Category="Flight|Debug") void TogglePrototypeDebug();
-    UFUNCTION(BlueprintPure, Category="Flight|Debug") bool IsPrototypeDebugOpen() const;
-    UFUNCTION(BlueprintPure, Category="Flight|Debug") UFlightPrototypeDebugWidget* GetPrototypeDebug() const { return PrototypeDebug; }
-    UPROPERTY(Transient) TObjectPtr<UFlightPrototypeDebugWidget> PrototypeDebug;
 
 	/** Pauses the game and shows the menu. Does nothing if it is already open. */
 	UFUNCTION(BlueprintCallable, Category = "Pause")

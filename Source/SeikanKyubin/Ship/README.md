@@ -338,10 +338,10 @@ own actions on the ship's enhanced input component, and needs no change to the s
   Blueprint-callable `BindAction` on `UEnhancedInputComponent`), and Blueprint Enhanced Input event nodes are not
   bound for a module attached after possession. The ship calls it again whenever it binds a new input component,
   so keep it to bindings, not one-time setup.
-- Free keys: gamepad LT and X; keyboard E, F and Q; left mouse. Gamepad B is the handbrake
-  (`Flight_Handbrake_Pad`), and it also closes the pause menu: do not take it. Do not take gamepad R3 or F2 (the
-  debug panel), or Esc, P and Menu (the pause menu) — `AFCSPlayerController` owns them. The plugin README's Input
-  section lists what the flight already uses.
+- Free keys: gamepad R3; keyboard E, F, F2 and Q. Gamepad LT and right mouse are aiming (`IA_Aim` in `IMC_Global`),
+  and gamepad X and left mouse are the cargo launch (`IA_CargoLaunch` in `IMC_Cargo`). Gamepad B is the handbrake
+  (`Flight_Handbrake_Pad`), and it also closes the pause menu: do not take it. Do not take Esc, P and Menu (the pause
+  menu) — `AFCSPlayerController` owns them. The plugin README's Input section lists what the flight already uses.
 
 ```cpp
 // ExampleShipModule.h — a module with its own context and one action.
@@ -518,7 +518,4 @@ hides what only the old ship's systems use:
   overlay, invert Y and mouse sensitivity rows, the key table with its header, and the reset button stay hidden, and
   it opens focused on the active language's button, leading down through graphics to resume.
 - The key overlay (the top-right key list with the respawn bar) is hidden; it shows again on the old ship.
-- The F2 prototype debug panel still opens, but its ship rows read the old ship's `Gamepad*` tuning, so they show
-  the code defaults, and its speed line reads 0 (its `NativeTick` reads the old ship only).
-- The delivery director, its HUD and the warp streak readout drive the old ship only; they are not in
-  `L_SolarSystem`.
+- The warp streak readout drives the old ship only; it is not in `L_SolarSystem`.

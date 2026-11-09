@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "Components/InputComponent.h"
 #include "EnhancedActionKeyMapping.h"
 #include "Engine/World.h"
 #include "Flight/Game/FCSPlayerController.h"
@@ -114,6 +115,37 @@ void FFCSPlayerControllerSpec::Define()
 		Controller->OpenPauseMenu();
 		TestFalse(TEXT("aim released"), Controller->IsAimHeld());
 		TestFalse(TEXT("override cleared"), Ship->GetFOVOverride(FOVDeg));
+	});
+
+	It("binds nothing to F2 or the gamepad right thumbstick", [this]()
+	{
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		AFCSPlayerController* Controller = World->SpawnActor<AFCSPlayerController>();
+		if (!TestNotNull(TEXT("controller"), Controller))
+		{
+			return;
+		}
+		// A bare controller has no input system yet; this creates PlayerInput and runs SetupInputComponent.
+		Controller->InitInputSystem();
+		UInputComponent* Input = Controller->InputComponent;
+		if (!TestNotNull(TEXT("input component"), Input))
+		{
+			return;
+		}
+		for (const FKey& Key : { EKeys::F2, EKeys::Gamepad_RightThumbstick })
+		{
+			bool bBound = false;
+			for (const FInputKeyBinding& Binding : Input->KeyBindings)
+			{
+				if (Binding.Chord.Key == Key)
+				{
+					bBound = true;
+					break;
+				}
+			}
+			TestFalse(*FString::Printf(TEXT("nothing bound to %s"), *Key.ToString()), bBound);
+		}
 	});
 }
 

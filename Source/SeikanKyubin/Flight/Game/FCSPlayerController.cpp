@@ -1,5 +1,4 @@
 #include "Flight/Game/FCSPlayerController.h"
-#include "Flight/UI/FlightPrototypeDebugWidget.h"
 
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameInstance.h"
@@ -125,8 +124,6 @@ void AFCSPlayerController::StopAim()
 void AFCSPlayerController::SetupInputComponent()
 {
     Super::SetupInputComponent();
-    InputComponent->BindKey(EKeys::F2,IE_Pressed,this,&AFCSPlayerController::TogglePrototypeDebug);
-    InputComponent->BindKey(EKeys::Gamepad_RightThumbstick,IE_Pressed,this,&AFCSPlayerController::TogglePrototypeDebug);
 	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
 	if (EnhancedInput && PauseAction)
 	{
@@ -187,7 +184,6 @@ void AFCSPlayerController::OpenPauseMenu()
 {
 	// The menu takes the cursor, so IA_Aim's release may never reach the action.
 	StopAim();
-    if (IsPrototypeDebugOpen()) TogglePrototypeDebug();
 	if (IsPauseMenuOpen())
 	{
 		return;
@@ -226,18 +222,4 @@ void AFCSPlayerController::ClosePauseMenu()
 	SetPause(false);
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
-}
-
-bool AFCSPlayerController::IsPrototypeDebugOpen() const { return PrototypeDebug && PrototypeDebug->IsInViewport(); }
-void AFCSPlayerController::TogglePrototypeDebug() {
-    // The debug widget takes the cursor, so IA_Aim's release may never reach the action.
-    StopAim();
-    if (IsPauseMenuOpen()) return;
-    if (IsPrototypeDebugOpen()) {
-        PrototypeDebug->RemoveFromParent();SetInputMode(FInputModeGameOnly());SetShowMouseCursor(false);return;
-    }
-    if (!PrototypeDebug) PrototypeDebug=CreateWidget<UFlightPrototypeDebugWidget>(this);
-    PrototypeDebug->RefreshValues();PrototypeDebug->AddToViewport(50);
-    FInputModeGameAndUI Mode;Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);Mode.SetHideCursorDuringCapture(false);
-    Mode.SetWidgetToFocus(PrototypeDebug->TakeWidget());SetInputMode(Mode);SetShowMouseCursor(true);
 }
