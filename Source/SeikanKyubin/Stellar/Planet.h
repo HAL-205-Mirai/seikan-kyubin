@@ -28,7 +28,8 @@ struct FPlanetSpawnParams
 	float CollisionScale = 1.f;
 };
 
-UCLASS(Blueprintable)
+// Bodies are transient and rebuilt from the system definition, so actor-level settings would never persist.
+UCLASS(Blueprintable, HideCategories=(Rendering, Actor, Replication, Networking, Input, Physics, Game, HLOD, Cooking, DataLayers, WorldPartition, LevelInstance, Tick))
 class SEIKANKYUBIN_API APlanet : public AActor
 {
 	GENERATED_BODY()
@@ -46,7 +47,9 @@ public:
 
 	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass);
 
+	/** The visual catalogue this planet takes its mesh, material and glow from. */
 	UPROPERTY(EditDefaultsOnly, Category="Visual") TObjectPtr<UPlanetVisualDefinition> VisualDefinition;
+	/** The look in VisualDefinition; its mesh sets the body radius. */
 	UPROPERTY(EditDefaultsOnly, Category="Visual", meta=(GetOptions="GetVisualIdOptions")) FName VisualId;
 
 	UFUNCTION() TArray<FPropertyTextFName> GetVisualIdOptions() const;
@@ -65,13 +68,13 @@ public:
 	UPROPERTY(VisibleInstanceOnly, Category="Collision") float CollisionScale = 1.f;
 
 	/** The capture tuning this planet shares with others; null uses the class defaults of FPlanetCaptureTuning. */
-	UPROPERTY(EditAnywhere, Category="Capture") TObjectPtr<UPlanetCaptureSettings> CaptureSettings;
+	UPROPERTY(EditDefaultsOnly, Category="Capture") TObjectPtr<UPlanetCaptureSettings> CaptureSettings;
 
 	/** Values of CaptureSettings this planet replaces; only the ticked ones apply. */
-	UPROPERTY(EditAnywhere, Category="Capture") FPlanetCaptureOverrides CaptureOverrides;
+	UPROPERTY(EditDefaultsOnly, Category="Capture") FPlanetCaptureOverrides CaptureOverrides;
 
 	/** Draws the capture sphere, in the editor and in play; seikan.Stellar.ShowCaptureSphere 1 also draws it in play. */
-	UPROPERTY(EditAnywhere, Category="Capture") bool bDrawCaptureSphere = false;
+	UPROPERTY(EditDefaultsOnly, Category="Capture") bool bDrawCaptureSphere = false;
 
 	/** CaptureSettings with CaptureOverrides applied. */
 	FPlanetCaptureTuning GetCaptureTuning() const;

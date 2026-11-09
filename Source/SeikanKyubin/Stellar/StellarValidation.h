@@ -17,7 +17,9 @@ struct SEIKANKYUBIN_API FStellarValidationIssue
 {
 	GENERATED_BODY()
 
+	/** Error: the entry is not built, or the asset fails validation. Warning: the entry is still built. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") EStellarIssueSeverity Severity = EStellarIssueSeverity::Error;
+	/** [Kind Id] followed by the problem. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") FString Message;
 };
 
@@ -26,11 +28,17 @@ struct SEIKANKYUBIN_API FStellarPotentialCollision
 {
 	GENERATED_BODY()
 
+	/** First planet of the pair. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") FName PlanetA;
+	/** Second planet of the pair. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") FName PlanetB;
+	/** Orbit of PlanetA. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") FName OrbitIdA;
+	/** Orbit of PlanetB. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") FName OrbitIdB;
+	/** Closest distance between the two orbit paths, in cm. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") float MinimumDistanceCm = 0.f;
+	/** Sum of both collision radii plus SafetyMarginCm, in cm; reported when MinimumDistanceCm is not larger. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") float CollisionThresholdCm = 0.f;
 };
 

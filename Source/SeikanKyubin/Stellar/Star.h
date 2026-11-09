@@ -14,7 +14,8 @@ struct FStarSpawnParams
 	float Scale = 1.f;
 };
 
-UCLASS(Blueprintable)
+// Bodies are transient and rebuilt from the system definition, so actor-level settings would never persist.
+UCLASS(Blueprintable, HideCategories=(Rendering, Actor, Replication, Networking, Input, Physics, Game, HLOD, Cooking, DataLayers, WorldPartition, LevelInstance, Tick))
 class SEIKANKYUBIN_API AStar : public AActor
 {
 	GENERATED_BODY()

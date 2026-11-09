@@ -13,13 +13,19 @@ struct FPlanetGlow
 {
 	GENERATED_BODY()
 
+	/** Draws the glow shell around the body. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") bool bEnabled = true;
-	// Glow radius over the body radius; never part of the collision.
+	/** Glow shell radius over the body radius; 0 hides the glow. Never part of the collision. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow", meta=(ClampMin="0.0")) float Extent = 1.35f;
+	/** Emissive colour of the glow. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") FLinearColor Color = FLinearColor::White;
+	/** Emissive brightness multiplier of the glow. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") float Intensity = 0.45f;
+	/** Falloff exponent from the body edge to the shell edge; higher fades out faster. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") float Power = 2.4f;
+	/** Where the glow starts, over the shell radius; set it to 1 / Extent so it starts at the body edge. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") float InnerRatio = 0.7407f;
+	/** 0 keeps the glow when the camera is close; 1 fades it out within 1.25 times the shell radius. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") float FadeStrength = 0.f;
 };
 
@@ -28,11 +34,15 @@ struct FPlanetVisual
 {
 	GENERATED_BODY()
 
+	/** Assigned automatically; a planet Blueprint selects its visual by this ID. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Identity") FName VisualId;
+	/** Name shown next to the ID in the planet's VisualId list. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Identity") FString DisplayName;
-	// Defines the body radius and collision.
+	/** Body mesh; its bounds radius sets the body and collision radius, and it is centred on the planet. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visual") TSoftObjectPtr<UStaticMesh> Mesh;
+	/** Material of the body mesh's first slot. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visual") TSoftObjectPtr<UMaterialInstance> Material;
+	/** Glow shell drawn with the definition's GlowMaterial. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") FPlanetGlow Glow;
 };
 
@@ -42,8 +52,9 @@ class SEIKANKYUBIN_API UPlanetVisualDefinition : public UDataAsset
 	GENERATED_BODY()
 
 public:
-	// Parent of every glow; each glow writes its own parameters.
+	/** Parent material of every glow; each visual's Glow writes its own parameters. Empty hides all glows. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") TSoftObjectPtr<UMaterialInstance> GlowMaterial;
+	/** The looks a planet Blueprint can choose from by VisualId. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visual") TArray<FPlanetVisual> Visuals;
 
 	const FPlanetVisual* FindVisual(FName VisualId) const;

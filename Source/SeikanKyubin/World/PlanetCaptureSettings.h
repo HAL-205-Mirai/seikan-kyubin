@@ -10,7 +10,7 @@ struct FPlanetCaptureTuning
 {
 	GENERATED_BODY()
 
-	/** The capture sphere's radius over the planet's VisualRadius; a larger sphere starts the capture earlier. */
+	/** The capture sphere's radius over the planet's body radius; a larger sphere starts the capture earlier. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta=(ClampMin="0")) float CaptureRadiusScale = 1.1f;
 
 	/** cm/s² on a captured cargo's speed: 0 keeps the speed it came in with, above 0 speeds it up, below slows it. */
