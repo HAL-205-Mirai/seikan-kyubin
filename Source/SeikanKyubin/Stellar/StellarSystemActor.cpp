@@ -11,8 +11,32 @@
 #include "Stellar/StellarValidation.h"
 #include "UObject/UnrealType.h"
 
+#if WITH_EDITOR
+#include "Editor.h"
+#endif
+
 namespace StellarSystemActorPrivate
 {
+	// AActor::Destroy leaves the editor selection's element handles alive, and the next GC then
+	// asserts in TypedElementRegistry; UUnrealEdEngine::DeleteActors deselects first for the same reason.
+	void DeselectInEditor(AActor& Body)
+	{
+#if WITH_EDITOR
+		if (!GEditor || Body.GetWorld()->WorldType != EWorldType::Editor) return;
+		for (UActorComponent* Component : Body.GetComponents())
+		{
+			if (Component && Component->IsSelected())
+			{
+				GEditor->SelectComponent(Component, false, true);
+			}
+		}
+		if (Body.IsSelected())
+		{
+			GEditor->SelectActor(&Body, false, true);
+		}
+#endif
+	}
+
 	void FinishBody(AActor* Body, const FTransform& Transform, AActor* Parent, FName Id)
 	{
 		Body->ClearFlags(RF_Transactional);
@@ -36,6 +60,7 @@ namespace StellarSystemActorPrivate
 		{
 			if (IsValid(Entry.Value) && !Entry.Value->IsActorBeingDestroyed())
 			{
+				DeselectInEditor(*Entry.Value);
 				Entry.Value->Destroy(false, false);
 			}
 		}

@@ -200,6 +200,23 @@ void FStellarSystemActorSpec::Define()
 		TestTrue(TEXT("undo position"), System->FindPlanet(TEXT("planet-0"))->GetActorLocation().Equals(FVector(5000, 0, 0), 0.01));
 	});
 
+	It("leaves weak references to old bodies null after a rebuild and finds the new bodies by ID", [this]()
+	{
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
+		const TWeakObjectPtr<APlanet> OldPlanet = System->FindPlanet(TEXT("planet-0"));
+		const TWeakObjectPtr<AStellarOrbitActor> OldOrbit = System->FindOrbit(TEXT("orbit-0"));
+		const TWeakObjectPtr<AStar> OldStar = System->FindStar(TEXT("star-0"));
+		if (!TestTrue(TEXT("bodies before rebuild"), OldPlanet.IsValid() && OldOrbit.IsValid() && OldStar.IsValid())) return;
+		StellarSystemActorTest::NotifyDefinition(Definition);
+		TestFalse(TEXT("old planet"), OldPlanet.IsValid());
+		TestFalse(TEXT("old orbit"), OldOrbit.IsValid());
+		TestFalse(TEXT("old star"), OldStar.IsValid());
+		APlanet* Planet = System->FindPlanet(TEXT("planet-0"));
+		if (!TestNotNull(TEXT("new planet"), Planet)) return;
+		TestTrue(TEXT("new planet orbit"), Planet->Orbit == System->FindOrbit(TEXT("orbit-0")));
+		TestNotNull(TEXT("new star"), System->FindStar(TEXT("star-0")));
+	});
+
 	It("filters definition notifications and keeps shared systems independent", [this]()
 	{
 		AStellarSystemActor* A = StellarSystemActorTest::MakeSystem(World, Definition);
