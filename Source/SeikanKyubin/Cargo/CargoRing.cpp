@@ -3,7 +3,9 @@
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoDefinition.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 
 namespace
 {
@@ -85,6 +87,30 @@ int32 ACargoRing::AddCargo(const int32 Count)
 	return ToAdd;
 }
 
+bool ACargoRing::PickUp(ACargoActor& FreeCargo)
+{
+	if (IsFull())
+	{
+		return false;
+	}
+	UStaticMeshComponent* Mesh = FreeCargo.GetMesh();
+	const FVector FloatingScale = Mesh->GetRelativeScale3D();
+	FreeCargo.SetDefinition(FreeCargo.GetDefinition(), AppliedCargoScale);
+	const FVector HeldScale = Mesh->GetRelativeScale3D();
+	Mesh->SetRelativeScale3D(FloatingScale);
+	FreeCargo.BeginJoinRing(HeldScale, PickupBlendS);
+
+	const FTransform JoinFrom = FreeCargo.GetActorTransform();
+	FreeCargo.AttachToComponent(OrbitRoot, FAttachmentTransformRules::KeepWorldTransform);
+	Slots.Add({ &FreeCargo });
+	Respace();
+	FCargoRingSlot& Joined = Slots.Last();
+	Joined.FromDeg = Joined.ToDeg;
+	Joined.JoinFrom = JoinFrom;
+	PlaceCargoOnRing();
+	return true;
+}
+
 bool ACargoRing::RemoveCargoAt(const int32 Index)
 {
 	if (!Slots.IsValidIndex(Index))
@@ -156,6 +182,8 @@ void ACargoRing::LaunchPendingIfReady(const float DeltaSeconds)
 		return;
 	}
 	const AActor* Ship = GetAttachParentActor();
+	// The ship that launched it gets the delivery when the cargo reaches a planet.
+	Slots[Index].Cargo->SetInstigator(Cast<APawn>(GetOwner()));
 	if (!Slots[Index].Cargo->Launch(*AimPoint, Ship ? Ship->GetVelocity() : FVector::ZeroVector))
 	{
 		return;
@@ -280,14 +308,28 @@ void ACargoRing::Respace()
 
 void ACargoRing::PlaceCargoOnRing()
 {
-	for (const FCargoRingSlot& Slot : Slots)
+	for (FCargoRingSlot& Slot : Slots)
 	{
 		if (!IsValid(Slot.Cargo))
 		{
 			continue;
 		}
 		const float AngleRad = FMath::DegreesToRadians(GetDrawnAngleDeg(Slot));
-		const FVector OnRing(RadiusCm * FMath::Cos(AngleRad), RadiusCm * FMath::Sin(AngleRad), 0.0);
-		Slot.Cargo->SetActorRelativeTransform(FTransform(FQuat::Identity, OnRing));
+		const FTransform OnRing(FQuat::Identity,
+			FVector(RadiusCm * FMath::Cos(AngleRad), RadiusCm * FMath::Sin(AngleRad), 0.0));
+		if (!Slot.JoinFrom)
+		{
+			Slot.Cargo->SetActorRelativeTransform(OnRing);
+			continue;
+		}
+		// The target is read again every frame, so the cargo homes in on its place while the ring spins and flies.
+		const FTransform Target = OnRing * OrbitRoot->GetComponentTransform();
+		const double Alpha = Slot.Cargo->GetJoinAlpha();
+		Slot.Cargo->SetActorLocationAndRotation(FMath::Lerp(Slot.JoinFrom->GetLocation(), Target.GetLocation(), Alpha),
+			FQuat::Slerp(Slot.JoinFrom->GetRotation(), Target.GetRotation(), Alpha));
+		if (Alpha >= 1.0)
+		{
+			Slot.JoinFrom.Reset();
+		}
 	}
 }

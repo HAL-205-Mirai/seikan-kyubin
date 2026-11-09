@@ -4,12 +4,15 @@
 #include "Chaos/PhysicsObjectInternalInterface.h"
 #include "Chaos/PBDRigidsEvolution.h"
 #include "Chaos/SimCallbackObject.h"
+#include "Cargo/CargoActor.h"
 #include "Cargo/CargoRing.h"
 #include "Components/SceneComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -184,6 +187,10 @@ namespace SeikanShipConsole
 	TAutoConsoleVariable<int32> CVarShowAttachPoints(
 		TEXT("seikan.ShowAttachPoints"), 0,
 		TEXT("1: draws every Seikan ship's attach points (axes and names) each frame."));
+
+	TAutoConsoleVariable<int32> CVarShowPickupSphere(
+		TEXT("seikan.Cargo.ShowPickupSphere"), 0,
+		TEXT("1: draws every Seikan ship's cargo pickup sphere in play."));
 }
 #endif
 
@@ -208,6 +215,19 @@ ASeikanShipPawn::ASeikanShipPawn()
 
 	// The score and combo system rides on every Seikan ship; it finds its tuning through the game config.
 	ScoreComponent = CreateDefaultSubobject<USeikanScoreComponent>(TEXT("ScoreComponent"));
+
+	// Only a shape for the pickup query and its gizmo; the absolute scale keeps the extent free of the body's scale.
+	PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
+	PickupSphere->SetupAttachment(GetBody());
+	PickupSphere->SetUsingAbsoluteScale(true);
+	PickupSphere->InitSphereRadius(2000.f);
+	PickupSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PickupSphere->SetGenerateOverlapEvents(false);
+	PickupSphere->SetCanEverAffectNavigation(false);
+	PickupSphere->SetHiddenInGame(false);
+	// The default thin, dim line is near invisible against space after exposure.
+	PickupSphere->ShapeColor = FColor::Cyan;
+	PickupSphere->SetLineThickness(5.f);
 
 	// One scene component per attach point, named after it, on its row's parent; GetAttachPoint finds it by that
 	// name. Construction places them.
@@ -438,6 +458,7 @@ void ASeikanShipPawn::OnConstruction(const FTransform& Transform)
 	// The model, the collision scale and the attach points all come from the numbers, so a Blueprint only sets the
 	// model mesh; its Tuning keeps the ship's own ShipTuning unless it points at another asset.
 	ApplyShipTuning();
+	PickupSphere->SetVisibility(bDrawPickupSphere);
 }
 
 void ASeikanShipPawn::SpawnCargoRing()
@@ -575,13 +596,37 @@ void ASeikanShipPawn::Tick(float DeltaSeconds)
 			for (const FWorldBoundaryContact& Contact : Contacts) BoundaryVisual->StartRipple(Contact.Point);
 		}
 	}
+	PickUpCargoInSphere();
 
 #if ENABLE_DRAW_DEBUG
 	if (SeikanShipConsole::CVarShowAttachPoints.GetValueOnGameThread() != 0)
 	{
 		DrawAttachPoints();
 	}
+	PickupSphere->SetVisibility(bDrawPickupSphere || SeikanShipConsole::CVarShowPickupSphere.GetValueOnGameThread() != 0);
+#else
+	PickupSphere->SetVisibility(bDrawPickupSphere);
 #endif
+}
+
+void ASeikanShipPawn::PickUpCargoInSphere()
+{
+	if (!CargoRing || CargoRing->IsFull())
+	{
+		return;
+	}
+	TArray<FOverlapResult> Overlaps;
+	GetWorld()->OverlapMultiByObjectType(Overlaps, PickupSphere->GetComponentLocation(), FQuat::Identity,
+		FCollisionObjectQueryParams(ACargoActor::CollisionChannel),
+		FCollisionShape::MakeSphere(PickupSphere->GetScaledSphereRadius()));
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		ACargoActor* FreeCargo = Cast<ACargoActor>(Overlap.GetActor());
+		if (FreeCargo && FreeCargo->GetState() == ECargoState::Floating && !CargoRing->PickUp(*FreeCargo))
+		{
+			return;
+		}
+	}
 }
 
 USceneComponent* ASeikanShipPawn::GetAttachPoint(const ESeikanAttachPoint Point) const

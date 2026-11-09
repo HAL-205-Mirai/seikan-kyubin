@@ -18,6 +18,9 @@ struct FCargoRingSlot
 
 	float FromDeg = 0.f;
 	float ToDeg = 0.f;
+
+	/** Where a picked-up cargo was when it joined; it slides from here to its place while the cargo's join runs. */
+	TOptional<FTransform> JoinFrom;
 };
 
 /**
@@ -100,6 +103,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	int32 AddCargo(int32 Count = 1);
 
+	/** Seconds a picked-up cargo takes to slide, scale and turn into its place on the ring. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Pickup", meta = (ClampMin = "0", Units = "s"))
+	float PickupBlendS = 0.5f;
+
+	/**
+	 * Takes a free cargo onto the ring: it joins as the last slot and blends from where it is over PickupBlendS, while
+	 * the ring keeps spinning. False, and nothing changed, when the ring is full.
+	 */
+	bool PickUp(ACargoActor& FreeCargo);
+
 	/** Destroys the cargo at Index and re-spaces the rest; false, and nothing changed, for an invalid index. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	bool RemoveCargoAt(int32 Index);
@@ -109,6 +122,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
 	int32 GetCapacity() const { return Capacity; }
+
+	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
+	bool IsFull() const { return Slots.Num() >= Capacity; }
 
 	/** The cargo's angle on the ring now, in [0, 360), without the ring's spin; false for an invalid index. */
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")

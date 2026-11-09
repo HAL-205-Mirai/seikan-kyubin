@@ -3,9 +3,12 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+#include "UObject/UObjectIterator.h"
 #include "World/OrbitActor.h"
 #include "World/SolarSystemLayout.h"
 
@@ -25,6 +28,18 @@ namespace PlanetActorPrivate
 	const TCHAR* const GlowPowerParameterName = TEXT("GlowPower");
 	const TCHAR* const GlowInnerRatioParameterName = TEXT("GlowInnerRatio");
 	const TCHAR* const FadeStrengthParameterName = TEXT("FadeStrength");
+	const TCHAR* const CaptureSettingsPath = TEXT("/Game/World/DA_PlanetCapture.DA_PlanetCapture");
+	const TCHAR* const ImpulseMaterialPath = TEXT("/Game/World/M_PlanetImpulse.M_PlanetImpulse");
+
+	/** The impulse shell sits just outside the body, so it draws over the surface without fighting it for depth. */
+	constexpr float ImpulseShellExtent = 1.01f;
+
+	/** Custom primitive data slots M_PlanetImpulse reads. */
+	constexpr int32 ImpulseHitDirectionIndex = 0;
+	constexpr int32 ImpulseStartTimeIndex = 3;
+	constexpr int32 ImpulseDurationIndex = 4;
+	constexpr int32 ImpulseMaxAngleIndex = 5;
+	constexpr int32 ImpulseWidthIndex = 6;
 
 	/** Closer than this to the orbit centre, a dragged body has no reliable angle. */
 	constexpr double MinimumRadiusForAngle = 1.0;
@@ -42,6 +57,21 @@ namespace PlanetActorPrivate
 		Shell.SetCastShadow(false);
 		Shell.SetReverseCulling(true);
 	}
+
+#if !UE_BUILD_SHIPPING
+	// Planets rarely tick, so the change callback, not a per-frame read, applies the new value.
+	int32 ShowCaptureSphere = 0;
+	FAutoConsoleVariableRef CVarShowCaptureSphere(
+		TEXT("seikan.Planet.ShowCaptureSphere"), ShowCaptureSphere,
+		TEXT("1: draws every planet's cargo capture sphere in play."),
+		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
+		{
+			for (TObjectIterator<APlanetActor> It; It; ++It)
+			{
+				It->ApplyCaptureSphereVisibility();
+			}
+		}));
+#endif
 }
 
 APlanetActor::APlanetActor()
@@ -64,6 +94,16 @@ APlanetActor::APlanetActor()
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetGenerateOverlapEvents(false);
 
+	CaptureSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CaptureSphere"));
+	CaptureSphere->SetupAttachment(Root);
+	CaptureSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CaptureSphere->SetGenerateOverlapEvents(false);
+	CaptureSphere->SetCanEverAffectNavigation(false);
+	CaptureSphere->SetHiddenInGame(false);
+	// The default thin, dim line is near invisible against space after exposure.
+	CaptureSphere->ShapeColor = FColor::Orange;
+	CaptureSphere->SetLineThickness(5.f);
+
 	// The glow shells are Body's siblings: they carry their own scale, which ApplyGlow() derives
 	// from VisualRadius and the glow extent.
 	GlowShell = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GlowShell"));
@@ -82,6 +122,21 @@ APlanetActor::APlanetActor()
 		PlanetActorPrivate::StarMaterialPath);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterialFinder(
 		PlanetActorPrivate::GlowMaterialPath);
+	static ConstructorHelpers::FObjectFinder<UPlanetCaptureSettings> CaptureSettingsFinder(
+		PlanetActorPrivate::CaptureSettingsPath);
+	CaptureSettings = CaptureSettingsFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ImpulseMaterialFinder(
+		PlanetActorPrivate::ImpulseMaterialPath);
+	ImpulseShell = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ImpulseShell"));
+	ImpulseShell->SetupAttachment(Root);
+	ImpulseShell->SetStaticMesh(BodyMeshFinder.Object);
+	ImpulseShell->SetMaterial(0, ImpulseMaterialFinder.Object);
+	ImpulseShell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ImpulseShell->SetGenerateOverlapEvents(false);
+	ImpulseShell->SetCanEverAffectNavigation(false);
+	ImpulseShell->SetCastShadow(false);
+	ImpulseShell->SetVisibility(false);
 
 	BodyMesh = BodyMeshFinder.Object;
 	PlanetMaterial = PlanetMaterialFinder.Object;
@@ -285,7 +340,79 @@ void APlanetActor::ApplyAppearance()
 		Collider->SetSphereRadius(CollisionRadius);
 	}
 
+	// A body that cannot be scaled has no surface for the impulse, and UniformScaleForRadius() already reported it.
+	if (ImpulseShell && VisualRadius > 0.f)
+	{
+		if (BodyMesh && ImpulseShell->GetStaticMesh() != BodyMesh)
+		{
+			ImpulseShell->SetStaticMesh(BodyMesh);
+		}
+		ImpulseShell->SetRelativeLocation(FVector::ZeroVector);
+		ImpulseShell->SetRelativeScale3D(
+			FVector(UniformScaleForRadius(ImpulseShell, VisualRadius * PlanetActorPrivate::ImpulseShellExtent)));
+	}
+
+	if (CaptureSphere)
+	{
+		CaptureSphere->SetRelativeLocation(FVector::ZeroVector);
+		CaptureSphere->SetSphereRadius(GetCaptureRadius());
+		ApplyCaptureSphereVisibility();
+	}
+
 	ApplyGlow();
+}
+
+void APlanetActor::ApplyCaptureSphereVisibility()
+{
+	if (!CaptureSphere)
+	{
+		return;
+	}
+	bool bShow = bDrawCaptureSphere;
+#if !UE_BUILD_SHIPPING
+	bShow |= PlanetActorPrivate::ShowCaptureSphere != 0;
+#endif
+	CaptureSphere->SetVisibility(bShow && CanCapture());
+}
+
+FPlanetCaptureTuning APlanetActor::GetCaptureTuning() const
+{
+	const UPlanetCaptureSettings* Shared = CaptureSettings ? CaptureSettings.Get() : GetDefault<UPlanetCaptureSettings>();
+	return CaptureOverrides.ApplyTo(Shared->Tuning);
+}
+
+float APlanetActor::GetCaptureRadius() const
+{
+	return bIsStar ? 0.f : VisualRadius * GetCaptureTuning().CaptureRadiusScale;
+}
+
+
+void APlanetActor::PlayImpulse(const FVector& HitDirection)
+{
+	if (!ImpulseShell || !GetWorld())
+	{
+		return;
+	}
+	// ponytail: one impulse per planet at a time; a newer hit restarts it. Add custom data slots for overlapping hits.
+	const FPlanetCaptureTuning Tuning = GetCaptureTuning();
+	ImpulseShell->SetCustomPrimitiveDataVector3(PlanetActorPrivate::ImpulseHitDirectionIndex, HitDirection);
+	// The material's Time node reads the world's time, so the start time is on the same clock.
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetActorPrivate::ImpulseStartTimeIndex, GetWorld()->GetTimeSeconds());
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetActorPrivate::ImpulseDurationIndex, Tuning.ImpulseDurationS);
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetActorPrivate::ImpulseMaxAngleIndex,
+		FMath::DegreesToRadians(Tuning.ImpulseMaxAngleDeg));
+	ImpulseShell->SetCustomPrimitiveDataFloat(PlanetActorPrivate::ImpulseWidthIndex,
+		FMath::DegreesToRadians(Tuning.ImpulseWidthDeg));
+	ImpulseShell->SetVisibility(true);
+
+	TWeakObjectPtr<UStaticMeshComponent> Shell = ImpulseShell;
+	GetWorldTimerManager().SetTimer(ImpulseHideTimer, FTimerDelegate::CreateWeakLambda(this, [Shell]()
+	{
+		if (Shell.IsValid())
+		{
+			Shell->SetVisibility(false);
+		}
+	}), Tuning.ImpulseDurationS, false);
 }
 
 void APlanetActor::ApplyBodyMaterial()

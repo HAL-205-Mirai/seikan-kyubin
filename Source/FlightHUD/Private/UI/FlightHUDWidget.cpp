@@ -197,6 +197,8 @@ void UFlightHUDWidget::TickInDesigner()
 void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Metrics.Update(MyGeometry);
+	// Tick space starts at the desktop and paint space at the window; the overlays convert in paint space.
+	Metrics.ViewportOriginPx = FVector2f(GetPaintSpaceGeometry().GetAbsolutePosition());
 	if (Metrics.S <= 0.f)
 	{
 		return; // not laid out yet

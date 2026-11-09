@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "World/PlanetCaptureSettings.h"
 #include "World/SolarSystemPreset.h"
 #include "PlanetActor.generated.h"
 
@@ -51,6 +52,29 @@ public:
 	UPROPERTY(EditAnywhere, Category="Planet") float CollisionRadius = 400.f;
 	UPROPERTY(EditAnywhere, Category="Planet") FLinearColor Color = FLinearColor::White;
 
+	/** The capture tuning this planet shares with others; null uses the class defaults of FPlanetCaptureTuning. */
+	UPROPERTY(EditAnywhere, Category="Capture") TObjectPtr<UPlanetCaptureSettings> CaptureSettings;
+
+	/** Values of CaptureSettings this planet replaces; only the ticked ones apply. */
+	UPROPERTY(EditAnywhere, Category="Capture") FPlanetCaptureOverrides CaptureOverrides;
+
+	/** CaptureSettings with CaptureOverrides applied. */
+	FPlanetCaptureTuning GetCaptureTuning() const;
+
+	/** VisualRadius times the tuning's CaptureRadiusScale; 0 for the star, which never captures. */
+	float GetCaptureRadius() const;
+
+	bool CanCapture() const { return GetCaptureRadius() > 0.f; }
+
+	/** Draws the capture sphere, in the editor and in play; seikan.Planet.ShowCaptureSphere 1 also draws it in play. */
+	UPROPERTY(EditAnywhere, Category="Capture") bool bDrawCaptureSphere = false;
+
+	/** Called when a captured cargo reaches the surface; HitDirection points from the centre to where it hit. */
+	void PlayImpulse(const FVector& HitDirection);
+
+	/** Shows CaptureSphere when bDrawCaptureSphere or the console variable asks for it. */
+	void ApplyCaptureSphereVisibility();
+
 	/**
 	 * The two glow shells, decided by bEnabled and never by bIsStar. A planet tints its core from
 	 * Color; the star carries authored colours on both shells.
@@ -80,6 +104,10 @@ public:
 	/** Scale stays 1, so SetSphereRadius takes world units directly. */
 	UPROPERTY(VisibleAnywhere, Category="Planet") TObjectPtr<USphereComponent> Collider;
 	UPROPERTY(VisibleAnywhere, Category="Planet") TObjectPtr<UStaticMeshComponent> Body;
+	/** A shell just outside the body that draws the surface impulse; hidden until PlayImpulse. */
+	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<UStaticMeshComponent> ImpulseShell;
+	/** Shape and gizmo only: no collision. A flying cargo tests itself against CaptureRadius. */
+	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<USphereComponent> CaptureSphere;
 
 	/**
 	 * The glow shells are the effects that attach under Root here. ApplyGlow() owns their scale and
@@ -148,6 +176,8 @@ private:
 	/** One report per actor: a glow material that is missing or cannot build an instance is not
 	 * re-logged on every refresh. */
 	bool bReportedMissingGlowMaterial = false;
+
+	FTimerHandle ImpulseHideTimer;
 
 	/** Elapsed play time the runtime speed advances from, restarted at BeginPlay. */
 	double RevolvedSeconds = 0.0;
