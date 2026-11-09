@@ -21,7 +21,9 @@ The numbers are a `USeikanScoreTuning` asset, `/Game/Score/DA_ScoreTuning`, foun
 (`[/Script/SeikanKyubin.SeikanScoreComponent] TuningAsset=`). The component reads the asset every step, so an edit in
 the editor applies on the next step of a running PIE session; a missing or failed load logs one error under
 `LogSeikanScore` and falls back to `FSeikanScoreParams`' C++ defaults. Edit the asset, not the C++ defaults, for a
-tuning pass.
+tuning pass. The details panel groups its fields as Combo, Speed Income, Near Miss, Sharp Turn, Drift, Delivery,
+Energy (then Other), and [the Japanese designers' guide in the ship README](../Ship/README.md#日本語の使い方) covers
+this asset too.
 
 Three numbers stay in `SeikanScoreComponent.cpp`, because they guard the input rather than shape the feel: a step's
 movement counts as a jump, and skips the near-miss sweep, past `max(2 x speed x dt, 1 m)`, and near-miss targets,
