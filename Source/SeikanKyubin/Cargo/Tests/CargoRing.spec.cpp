@@ -1,6 +1,8 @@
 #include "Misc/AutomationTest.h"
 
 #include "Cargo/CargoActor.h"
+#include "Cargo/CargoDefinition.h"
+#include "Cargo/CargoLaunchModule.h"
 #include "Cargo/CargoRing.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineBaseTypes.h"
@@ -37,6 +39,24 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 	void FinishRespace(ACargoRing* Ring)
 	{
 		Ring->StepRing(Ring->RespaceS + 0.01f);
+	}
+
+	/** The world direction of AngleDeg in the ring's tilted orbit plane, before the spin. */
+	FVector GetRingDirection(const ACargoRing* Ring, const float AngleDeg) const
+	{
+		const float AngleRad = FMath::DegreesToRadians(AngleDeg);
+		const FQuat Plane = Ring->GetActorQuat() * Ring->OrbitPlaneRotation.Quaternion();
+		return Plane.RotateVector(FVector(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.0));
+	}
+
+	FVector GetAimAtRingDeg(const ACargoRing* Ring, const float AngleDeg) const
+	{
+		return Ring->GetOrbitRoot()->GetComponentLocation() + GetRingDirection(Ring, AngleDeg) * 5000.0;
+	}
+
+	FVector GetDirectionFromCentre(const ACargoRing* Ring, const ACargoActor* Cargo) const
+	{
+		return (Cargo->GetActorLocation() - Ring->GetOrbitRoot()->GetComponentLocation()).GetSafeNormal();
 	}
 
 	void TestAngle(const TCHAR* What, const float Actual, const float Expected)
@@ -287,6 +307,143 @@ void FCargoRingSpec::Define()
 		});
 	});
 
+	Describe("launch", [this]()
+	{
+		const UCargoDefinition* Numbers = GetDefault<UCargoDefinition>();
+
+		It("flies a held cargo straight at the aim point at LaunchSpeed, off the ring", [this, Numbers]()
+		{
+			ACargoActor* Cargo = World->SpawnActor<ACargoActor>(FVector(100.0, 0.0, 0.0), FRotator::ZeroRotator);
+			const FVector AimPoint(100.0, 5000.0, 300.0);
+			const FVector Direction = (AimPoint - Cargo->GetActorLocation()).GetSafeNormal();
+			TestTrue(TEXT("launched"), Cargo->Launch(AimPoint, FVector::ZeroVector));
+			TestTrue(TEXT("flying"), Cargo->GetState() == ECargoState::Flying);
+			TestTrue(TEXT("simulating"), Cargo->GetRootComponent()->IsSimulatingPhysics());
+			TestTrue(FString::Printf(TEXT("velocity %s"), *Cargo->GetVelocity().ToString()),
+				Cargo->GetVelocity().Equals(Direction * Numbers->LaunchSpeed, 1.0));
+		});
+
+		It("keeps only the ship's velocity along the aim line", [this, Numbers]()
+		{
+			const FVector AimPoint(5000.0, 0.0, 0.0);
+			ACargoActor* Sideways = World->SpawnActor<ACargoActor>();
+			Sideways->Launch(AimPoint, FVector(0.0, 3000.0, 0.0));
+			TestTrue(TEXT("sideways ship velocity is dropped"), Sideways->GetVelocity().Equals(FVector(Numbers->LaunchSpeed, 0.0, 0.0), 1.0));
+
+			ACargoActor* Forward = World->SpawnActor<ACargoActor>();
+			Forward->Launch(AimPoint, FVector(1000.0, 3000.0, 0.0));
+			TestTrue(TEXT("forward ship velocity is added"), Forward->GetVelocity().Equals(FVector(Numbers->LaunchSpeed + 1000.0, 0.0, 0.0), 1.0));
+
+			ACargoActor* Backward = World->SpawnActor<ACargoActor>();
+			Backward->Launch(AimPoint, FVector(-1.e5, 0.0, 0.0));
+			TestTrue(TEXT("never below MinimumLaunchSpeed"), Backward->GetVelocity().Equals(FVector(Numbers->MinimumLaunchSpeed, 0.0, 0.0), 1.0));
+		});
+
+		It("refuses a second launch and an aim point on the cargo", [this]()
+		{
+			ACargoActor* Cargo = World->SpawnActor<ACargoActor>();
+			TestFalse(TEXT("aim on the cargo"), Cargo->Launch(Cargo->GetActorLocation(), FVector::ZeroVector));
+			TestTrue(TEXT("still held"), Cargo->GetState() == ECargoState::Held);
+			TestTrue(TEXT("first launch"), Cargo->Launch(FVector(5000.0, 0.0, 0.0), FVector::ZeroVector));
+			TestFalse(TEXT("second launch"), Cargo->Launch(FVector(5000.0, 0.0, 0.0), FVector::ZeroVector));
+		});
+
+		It("launches the cargo on the aim's side from a still ring and keeps it alive off the ring", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(3);
+			ACargoActor* Ahead = Ring->GetCargoAt(0);
+			Ring->QueueLaunch(Ring->GetActorLocation() + Ring->GetActorForwardVector() * 5000.0);
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 2);
+			TestTrue(TEXT("the cargo at 0 degrees left"), IsValid(Ahead) && Ahead->GetState() == ECargoState::Flying);
+			TestNull(TEXT("off the ring"), Ahead->GetRootComponent()->GetAttachParent());
+			FinishRespace(Ring);
+			TestAngle(TEXT("the rest re-space"), AngleOf(Ring, 1), 180.f);
+		});
+
+		It("launches the cargo nearest the aim's direction from where it is", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->OrbitSpeedDegS = 90.f;
+			ACargoActor* Nearest = Ring->GetCargoAt(0);
+			Ring->QueueLaunch(GetAimAtRingDeg(Ring, 30.f));
+			Ring->StepRing(0.f);
+			TestTrue(TEXT("the cargo at 0 degrees left"), Nearest->GetState() == ECargoState::Flying);
+			TestTrue(TEXT("from where it was"), GetDirectionFromCentre(Ring, Nearest).Equals(GetRingDirection(Ring, 0.f), 1.e-3));
+		});
+
+		It("measures the aim's direction in the tilted orbit plane", [this]()
+		{
+			// Unturned by the actor alone, the 60 degree tilt would read the aim at 40 degrees as 59, nearer slot 1.
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->OrbitSpeedDegS = 90.f;
+			Ring->OrbitPlaneRotation = FRotator(60.0, 0.0, 0.0);
+			ACargoActor* Nearest = Ring->GetCargoAt(0);
+			Ring->QueueLaunch(GetAimAtRingDeg(Ring, 40.f));
+			Ring->StepRing(0.f);
+			TestTrue(TEXT("the cargo at 0 degrees left"), Nearest->GetState() == ECargoState::Flying);
+			TestTrue(TEXT("from the tilted ring"), GetDirectionFromCentre(Ring, Nearest).Equals(GetRingDirection(Ring, 0.f), 1.e-3));
+		});
+
+		It("breaks a tie towards the cargo the spin carries to the aim's direction", [this]()
+		{
+			// The aim at 45 degrees is as near slot 0 (0) as slot 1 (90).
+			ACargoRing* Clockwise = SpawnRing(4);
+			Clockwise->OrbitSpeedDegS = 90.f;
+			ACargoActor* Left = Clockwise->GetCargoAt(0);
+			Clockwise->QueueLaunch(GetAimAtRingDeg(Clockwise, 45.f));
+			Clockwise->StepRing(0.f);
+			TestTrue(TEXT("clockwise launches slot 0"), Left->GetState() == ECargoState::Flying);
+
+			ACargoRing* Anticlockwise = SpawnRing(4);
+			Anticlockwise->OrbitSpeedDegS = -90.f;
+			ACargoActor* Right = Anticlockwise->GetCargoAt(1);
+			Anticlockwise->QueueLaunch(GetAimAtRingDeg(Anticlockwise, 45.f));
+			Anticlockwise->StepRing(0.f);
+			TestTrue(TEXT("anticlockwise launches slot 1"), Right->GetState() == ECargoState::Flying);
+		});
+
+		It("launches from behind the ship for an aim behind it, away from the ship", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->OrbitSpeedDegS = 90.f;
+			ACargoActor* Behind = Ring->GetCargoAt(2);
+			Ring->QueueLaunch(GetAimAtRingDeg(Ring, 180.f));
+			Ring->StepRing(0.f);
+			TestTrue(TEXT("the cargo behind left"), Behind->GetState() == ECargoState::Flying);
+			TestTrue(TEXT("flies away from the ship"), FVector::DotProduct(Behind->GetVelocity(), Ring->GetActorForwardVector()) < 0.0);
+		});
+
+		It("merges requests in one step and drops requests during the cooldown", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->LaunchCooldownS = 0.3f;
+			const FVector AimPoint = Ring->GetActorLocation() + Ring->GetActorForwardVector() * 5000.0;
+			Ring->QueueLaunch(AimPoint);
+			Ring->QueueLaunch(AimPoint);
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("one launch for two requests"), Ring->GetHeldCount(), 3);
+
+			Ring->QueueLaunch(AimPoint);
+			Ring->StepRing(0.1f);
+			TestEqual(TEXT("dropped during the cooldown"), Ring->GetHeldCount(), 3);
+			Ring->StepRing(0.25f);
+			TestEqual(TEXT("not kept for after the cooldown"), Ring->GetHeldCount(), 3);
+
+			Ring->QueueLaunch(AimPoint);
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("launches after the cooldown"), Ring->GetHeldCount(), 2);
+		});
+
+		It("does nothing on an empty ring", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(0);
+			Ring->QueueLaunch(FVector(5000.0, 0.0, 0.0));
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 0);
+		});
+	});
+
 #if !UE_BUILD_SHIPPING
 	Describe("console", [this]()
 	{
@@ -297,6 +454,25 @@ void FCargoRingSpec::Define()
 			TestEqual(TEXT("held after add"), Ring->GetHeldCount(), 5);
 			TestTrue(TEXT("remove ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoRemoveAt 1"), *GLog, World));
 			TestEqual(TEXT("held after remove"), Ring->GetHeldCount(), 4);
+		});
+
+		It("launches from seikan.CargoLaunch only for a ring on a ship with a CargoLaunchModule", [this]()
+		{
+			ACargoRing* Loose = SpawnRing(3);
+			const FTransform At(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0));
+			ASeikanShipPawn* Launcher = World->SpawnActorDeferred<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(), At);
+			Launcher->CargoRingClass = ACargoRing::StaticClass();
+			Launcher->FinishSpawning(At);
+			Launcher->DispatchBeginPlay();
+			NewObject<UCargoLaunchModule>(Launcher)->RegisterComponent();
+			ACargoRing* OnShip = Launcher->GetCargoRing();
+			OnShip->AddCargo(3);
+
+			TestTrue(TEXT("launch ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoLaunch"), *GLog, World));
+			Loose->StepRing(0.01f);
+			OnShip->StepRing(0.01f);
+			TestEqual(TEXT("the loose ring keeps its cargo"), Loose->GetHeldCount(), 3);
+			TestEqual(TEXT("the ship's ring launched one"), OnShip->GetHeldCount(), 2);
 		});
 
 		It("changes nothing for a malformed or out-of-range command", [this]()
@@ -476,6 +652,19 @@ void FCargoRingSpec::Define()
 				FlyShip(Ring, FVector::ZeroVector, 300);
 				TestTrue(FString::Printf(TEXT("back: %.3f cm"), GetRingDistanceFromPoint(Ring)), GetRingDistanceFromPoint(Ring) < 1.0);
 			});
+		});
+
+		It("aims a launch 50 m ahead of the visual nose, with its pitch, when not aiming", [this]()
+		{
+			const FTransform At(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0));
+			ASeikanShipPawn* Launcher = World->SpawnActor<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(), At);
+			Launcher->GetVisualRoot()->SetRelativeRotation(FRotator(20.0, 0.0, 30.0));
+			UCargoLaunchModule* Module = NewObject<UCargoLaunchModule>(Launcher);
+			Module->RegisterComponent();
+			const USceneComponent* Visual = Launcher->GetVisualRoot();
+			TestFalse(TEXT("the visual nose is not the body's"), Visual->GetForwardVector().Equals(Launcher->GetActorForwardVector(), 1.e-3));
+			const FVector Expected = Visual->GetComponentLocation() + Visual->GetForwardVector() * 5000.0;
+			TestTrue(FString::Printf(TEXT("aim point %s"), *Module->GetAimPoint().ToString()), Module->GetAimPoint().Equals(Expected, 0.01));
 		});
 
 		It("spawns no ring without a CargoRingClass", [this]()

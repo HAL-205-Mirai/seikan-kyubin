@@ -70,6 +70,9 @@ public:
 
 	TSubclassOf<UKeyOverlayWidget> GetKeyOverlayClass() const { return KeyOverlayClass; }
 
+	/** IA_Aim is held (right mouse, LT): the HUD shows aiming and a cargo launch aims at the camera's centre. */
+	bool IsAimHeld() const { return bAimHeld; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;

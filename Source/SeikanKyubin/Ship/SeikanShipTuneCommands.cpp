@@ -1,5 +1,6 @@
 #include "Ship/SeikanShipPawn.h"
 
+#include "Cargo/CargoLaunchModule.h"
 #include "Cargo/CargoRing.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -645,5 +646,36 @@ namespace SeikanShipConsole
 		TEXT("seikan.CargoRemoveAt"),
 		TEXT("seikan.CargoRemoveAt <Index>: removes the cargo at Index from every cargo ring; the rest re-space."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CargoRemoveAt));
+
+	void CargoLaunch(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
+	{
+		if (!Args.IsEmpty())
+		{
+			Out.Logf(TEXT("Usage: seikan.CargoLaunch"));
+			return;
+		}
+		if (!World || !World->IsGameWorld())
+		{
+			Out.Logf(TEXT("seikan.CargoLaunch: PIE or a game world only"));
+			return;
+		}
+		for (TActorIterator<ACargoRing> It(World); It; ++It)
+		{
+			const AActor* Ship = It->GetAttachParentActor();
+			const UCargoLaunchModule* Module = Ship ? Ship->FindComponentByClass<UCargoLaunchModule>() : nullptr;
+			if (!Module)
+			{
+				Out.Logf(TEXT("%s: no CargoLaunchModule on its ship, nothing queued"), *It->GetName());
+				continue;
+			}
+			It->QueueLaunch(Module->GetAimPoint());
+			Out.Logf(TEXT("%s: launch queued, holds %d"), *It->GetName(), It->GetHeldCount());
+		}
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice CargoLaunchCommand(
+		TEXT("seikan.CargoLaunch"),
+		TEXT("seikan.CargoLaunch: every cargo ring on a ship with a CargoLaunchModule launches one cargo at the module's aim point on its next step."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CargoLaunch));
 }
 #endif

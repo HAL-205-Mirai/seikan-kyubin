@@ -133,6 +133,59 @@ void ACargoRing::StepRing(const float DeltaSeconds)
 
 	RespaceElapsedS += DeltaSeconds;
 	PlaceCargoOnRing();
+	LaunchPendingIfReady(DeltaSeconds);
+}
+
+void ACargoRing::QueueLaunch(const FVector& AimPoint)
+{
+	PendingAimPoint = AimPoint;
+}
+
+void ACargoRing::LaunchPendingIfReady(const float DeltaSeconds)
+{
+	LaunchCooldownLeftS = FMath::Max(0.f, LaunchCooldownLeftS - DeltaSeconds);
+	const TOptional<FVector> AimPoint = PendingAimPoint;
+	PendingAimPoint.Reset();
+	if (!AimPoint || LaunchCooldownLeftS > 0.f)
+	{
+		return;
+	}
+	const int32 Index = FindLaunchIndex(*AimPoint);
+	if (Index == INDEX_NONE)
+	{
+		return;
+	}
+	const AActor* Ship = GetAttachParentActor();
+	if (!Slots[Index].Cargo->Launch(*AimPoint, Ship ? Ship->GetVelocity() : FVector::ZeroVector))
+	{
+		return;
+	}
+	Slots.RemoveAt(Index);
+	Respace();
+	PlaceCargoOnRing();
+	LaunchCooldownLeftS = LaunchCooldownS;
+}
+
+int32 ACargoRing::FindLaunchIndex(const FVector& AimPoint) const
+{
+	// The cargo nearest the aim's direction on the ring sits on the side facing the aim, so it never flies through the
+	// ship. Of two equally near, the one the spin carries towards that direction wins.
+	constexpr float SpinSideTieDeg = 0.01f;
+	const FVector AimInPlane = (Root->GetComponentQuat() * OrbitPlaneRotation.Quaternion()).UnrotateVector(AimPoint - OrbitRoot->GetComponentLocation());
+	const float AimDeg = FMath::RadiansToDegrees(FMath::Atan2(AimInPlane.Y, AimInPlane.X));
+	int32 BestIndex = INDEX_NONE;
+	float BestScore = TNumericLimits<float>::Max();
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		const float ToAimDeg = FMath::FindDeltaAngleDegrees(SpinDeg + GetDrawnAngleDeg(Slots[Index]), AimDeg);
+		const float Score = FMath::Abs(ToAimDeg) - (ToAimDeg * OrbitSpeedDegS > 0.f ? SpinSideTieDeg : 0.f);
+		if (Score < BestScore)
+		{
+			BestScore = Score;
+			BestIndex = Index;
+		}
+	}
+	return BestIndex;
 }
 
 void ACargoRing::DropDestroyedCargo()

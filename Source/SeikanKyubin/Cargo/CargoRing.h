@@ -85,6 +85,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "s"))
 	float RollLagS = 0.15f;
 
+	/** Seconds after a launch before the next one; a request in that time is dropped, so a held key fires at this rate. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Launch", meta = (ClampMin = "0", Units = "s"))
+	float LaunchCooldownS = 0.3f;
+
+	/**
+	 * Asks for one launch at AimPoint on the next step, which picks the cargo and launches it once the cargo are placed
+	 * for this frame. Requests before that step merge into the latest one.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
+	void QueueLaunch(const FVector& AimPoint);
+
 	/** Adds up to Count cargo, never past Capacity; returns how many were added. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	int32 AddCargo(int32 Count = 1);
@@ -130,6 +141,9 @@ private:
 	void FollowAttachParentWithLag(float DeltaSeconds);
 	/** One step of the ring's centre flying from From straight at Target, never past it; updates LaggedSpeed. */
 	FVector PursueTarget(const FVector& From, const FVector& Target, float ShipSpeed, float DeltaSeconds);
+	void LaunchPendingIfReady(float DeltaSeconds);
+	/** The held cargo nearest AimPoint's direction on the ring; INDEX_NONE when none is held. */
+	int32 FindLaunchIndex(const FVector& AimPoint) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cargo|Ring")
 	TObjectPtr<USceneComponent> Root;
@@ -149,4 +163,7 @@ private:
 	float LaggedSpeed = 0.f;
 	float LaggedPitchDeg = 0.f;
 	float LaggedRollDeg = 0.f;
+
+	TOptional<FVector> PendingAimPoint;
+	float LaunchCooldownLeftS = 0.f;
 };
