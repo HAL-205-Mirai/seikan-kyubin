@@ -50,6 +50,20 @@ void FWorldBoundaryMathSpec::Define()
 		TestEqual(TEXT("keeps sliding"), Velocity.Z, 200.0, 1e-6);
 	});
 
+	It("stops the outward part of a hit on the flattened shoulder and keeps the slide", [this]()
+	{
+		const double Squash = Spheroid.Extent / Spheroid.Height;
+		const double SphereDistance = Spheroid.Extent - Radius + 100.0;
+		const double Diagonal = UE_INV_SQRT_2;
+		FVector Centre = Spheroid.Centre + FVector(Diagonal * SphereDistance, 0.0, Diagonal * SphereDistance / Squash);
+		const FVector Outward = FVector(1.0, 0.0, Squash).GetSafeNormal();
+		const FVector Along = FVector(-Squash, 0.0, 1.0).GetSafeNormal();
+		const FVector Slide = Along * 200.0 + FVector(0.0, 80.0, 0.0);
+		FVector Velocity = Outward * 500.0 + Slide;
+		TestTrue(TEXT("valid"), WorldBoundaryMath::Constrain(Spheroid, Radius, Centre, Velocity));
+		TestTrue(TEXT("velocity"), Velocity.Equals(Slide, 1e-6));
+	});
+
 	It("refuses a body taller than the spheroid", [this]()
 	{
 		FVector Centre = Spheroid.Centre;

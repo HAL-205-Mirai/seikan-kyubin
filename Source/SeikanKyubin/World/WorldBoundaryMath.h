@@ -112,12 +112,16 @@ inline bool Constrain(const FBoundary& Boundary, double Radius, FVector& Centre,
 		const double Distance = Offset.Size();
 		if (Distance >= Limit)
 		{
-			// Tangents survive the squash, so the velocity left after removing the outward part still slides along the surface.
 			const FVector Normal = Distance > 0.0 ? Offset / Distance : FVector::ForwardVector;
-			FVector SphereVelocity = ToSphereSpace(Boundary, Velocity);
-			SphereVelocity -= Normal * FMath::Max(0.0, FVector::DotProduct(SphereVelocity, Normal));
 			Centre = Boundary.Centre + FromSphereSpace(Boundary, Normal * Limit);
-			Velocity = FromSphereSpace(Boundary, SphereVelocity);
+			FVector SurfaceNormal = Normal;
+			if (Boundary.Shape == EWorldBoundaryShape::Spheroid)
+			{
+				// A normal scales inversely to the squash; removing the sphere-space normal instead would speed up the slide.
+				SurfaceNormal.Z *= Boundary.Extent / Boundary.Height;
+				SurfaceNormal = Boundary.Rotation.RotateVector(SurfaceNormal).GetSafeNormal();
+			}
+			Velocity -= SurfaceNormal * FMath::Max(0.0, FVector::DotProduct(Velocity, SurfaceNormal));
 		}
 	}
 	else
