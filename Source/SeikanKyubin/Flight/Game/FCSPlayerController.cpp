@@ -15,6 +15,7 @@
 #include "InputMappingContext.h"
 #include "Score/SeikanScoreComponent.h"
 #include "Score/SeikanScoreHud.h"
+#include "Cargo/CargoRing.h"
 #include "Ship/SeikanShipPawn.h"
 
 namespace
@@ -132,6 +133,11 @@ void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 			// The queue's single consumer: it never changes the score, which runs whether or not a HUD gathers it.
 			// An old-ship pawn keeps the defaults.
 			SeikanScoreHud::FillFrame(*Score, Out);
+		}
+		if (const ACargoRing* Ring = SeikanShip->GetCargoRing())
+		{
+			Out.CargoCount = Ring->GetHeldCount();
+			Out.CargoMax = Ring->GetCapacity();
 		}
 	}
 }

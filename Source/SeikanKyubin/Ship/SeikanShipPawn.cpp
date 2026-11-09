@@ -4,6 +4,7 @@
 #include "Chaos/PhysicsObjectInternalInterface.h"
 #include "Chaos/PBDRigidsEvolution.h"
 #include "Chaos/SimCallbackObject.h"
+#include "Cargo/CargoRing.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -227,6 +228,7 @@ void ASeikanShipPawn::BeginPlay()
 {
 	Super::BeginPlay();
 	RefreshWorldBoundary();
+	SpawnCargoRing();
 }
 
 void ASeikanShipPawn::RefreshWorldBoundary()
@@ -368,6 +370,11 @@ void ASeikanShipPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		}
 		BoundaryCallback = nullptr;
 	}
+	if (IsValid(CargoRing))
+	{
+		CargoRing->Destroy();
+	}
+	CargoRing = nullptr;
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -431,6 +438,23 @@ void ASeikanShipPawn::OnConstruction(const FTransform& Transform)
 	// The model, the collision scale and the attach points all come from the numbers, so a Blueprint only sets the
 	// model mesh; its Tuning keeps the ship's own ShipTuning unless it points at another asset.
 	ApplyShipTuning();
+}
+
+void ASeikanShipPawn::SpawnCargoRing()
+{
+	USceneComponent* Point = GetAttachPoint(ESeikanAttachPoint::CargoRing);
+	if (!CargoRingClass || !Point)
+	{
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	CargoRing = GetWorld()->SpawnActor<ACargoRing>(CargoRingClass, Point->GetComponentTransform(), Params);
+	CargoRing->AttachToComponent(Point, FAttachmentTransformRules::KeepRelativeTransform);
+	CargoRing->SetActorRelativeTransform(FTransform::Identity);
+	// The ring's lag reads this frame's bank and pitch, so it ticks after the ship.
+	CargoRing->AddTickPrerequisiteActor(this);
 }
 
 const USeikanShipTuning* ASeikanShipPawn::GetShipNumbers() const
@@ -715,7 +739,30 @@ void ASeikanShipPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	// The plugin binds the flight on this component first; the modules go on top, so their contexts can take
 	// keys the flight does not use or take keys from it.
 	BindModuleInput(Cast<UEnhancedInputComponent>(PlayerInputComponent));
+
+#if !UE_BUILD_SHIPPING
+	PlayerInputComponent->BindKey(EKeys::Hyphen, IE_Pressed, this, &ASeikanShipPawn::DebugRemoveLastCargo);
+	PlayerInputComponent->BindKey(EKeys::Equals, IE_Pressed, this, &ASeikanShipPawn::DebugAddCargo);
+#endif
 }
+
+#if !UE_BUILD_SHIPPING
+void ASeikanShipPawn::DebugAddCargo()
+{
+	if (CargoRing)
+	{
+		CargoRing->AddCargo(1);
+	}
+}
+
+void ASeikanShipPawn::DebugRemoveLastCargo()
+{
+	if (CargoRing)
+	{
+		CargoRing->RemoveCargoAt(CargoRing->GetHeldCount() - 1);
+	}
+}
+#endif
 
 void ASeikanShipPawn::NotifyControllerChanged()
 {

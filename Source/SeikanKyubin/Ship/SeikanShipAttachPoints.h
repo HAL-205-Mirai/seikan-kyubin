@@ -16,6 +16,8 @@ enum class ESeikanAttachPoint : uint8
 	/** The visible wing tips, for trails (#18). On the visual root: they follow the model's bank and extra pitch. */
 	WingTipLeft,
 	WingTipRight,
+	/** The centre of the held cargo ring. On the visual root: the ring follows the model's bank and extra pitch. */
+	CargoRing,
 
 	Count UMETA(Hidden)
 };
