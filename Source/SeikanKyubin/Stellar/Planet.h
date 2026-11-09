@@ -8,6 +8,7 @@ class AStellarOrbitActor;
 class UPlanetVisualDefinition;
 class USceneComponent;
 class USphereComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 struct FPlanetSpawnParams
@@ -21,6 +22,16 @@ struct FPlanetSpawnParams
 	float SpinSpeedDegS = 0.f;
 	float Scale = 1.f;
 	float CollisionScale = 1.f;
+};
+
+USTRUCT()
+struct FPlanetVisualMesh
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh;
+	// A body layer scale relative to the planet scale, or a glow extent relative to the body radius.
+	float RelativeSize = 1.f;
 };
 
 UCLASS(Blueprintable)
@@ -65,7 +76,14 @@ protected:
 
 private:
 	void ApplyVisualDefinition();
+	void ApplyGlowShells(UStaticMesh* ShellMesh);
+	void DestroyVisualComponents();
+	UStaticMeshComponent* AddVisualMesh(UStaticMesh* Mesh);
 	void ApplyScaleAndCollision();
 	void PlaceAtInitialPhase();
+
+	// PrimaryMesh first, then one component per further enabled layer.
+	UPROPERTY(Transient) TArray<FPlanetVisualMesh> BodyMeshes;
+	UPROPERTY(Transient) TArray<FPlanetVisualMesh> GlowMeshes;
 	bool bReportedMissingMesh = false;
 };

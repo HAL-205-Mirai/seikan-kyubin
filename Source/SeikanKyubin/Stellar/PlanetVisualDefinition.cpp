@@ -2,8 +2,16 @@
 
 #include "Engine/StaticMesh.h"
 
-TOptional<FBoxSphereBounds> UPlanetVisualDefinition::LoadMeshBounds() const
+TOptional<float> UPlanetVisualDefinition::LoadBodyRadiusCm() const
 {
-	const UStaticMesh* Mesh = PrimaryMesh.LoadSynchronous();
-	return Mesh ? TOptional<FBoxSphereBounds>(Mesh->GetBounds()) : TOptional<FBoxSphereBounds>();
+	TOptional<float> Radius;
+	for (const FPlanetVisualLayer& Layer : Layers)
+	{
+		const UStaticMesh* Mesh = Layer.bEnabled ? Layer.Mesh.LoadSynchronous() : nullptr;
+		if (Mesh)
+		{
+			Radius = FMath::Max(Radius.Get(0.f), static_cast<float>(Mesh->GetBounds().SphereRadius) * Layer.Scale);
+		}
+	}
+	return Radius;
 }
