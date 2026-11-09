@@ -116,12 +116,20 @@ void FStellarValidationSpec::Define()
 		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Error, TEXT("[System"));
 	});
 
-	It("warns about an ellipse whose minor axis is the longer one", [this]()
+	It("skips an ellipse whose minor axis is longer than its major axis, and the planets on it", [this]()
 	{
 		Definition->Orbits[0].Shape = EStellarOrbitShape::Ellipse;
 		Definition->Orbits[0].SemiMajorAxis = 1000.f;
 		Definition->Orbits[0].SemiMinorAxis = 2000.f;
-		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Warning, TEXT("[Orbit orbit-0]"));
+		const FStellarBuildPlan Plan = StellarValidation::BuildPlan(*Definition);
+		TestEqual(TEXT("orbit skipped"), Plan.ValidOrbitIndices.Num(), 0);
+		TestEqual(TEXT("planet skipped"), Plan.ValidPlanetIndices.Num(), 0);
+		const TArray<FStellarValidationIssue> Issues = StellarValidation::Validate(*Definition).Issues;
+		if (!TestEqual(TEXT("orbit and dependent planet errors"), Issues.Num(), 2)) return;
+		TestTrue(TEXT("orbit error"), Issues[0].Severity == EStellarIssueSeverity::Error
+			&& Issues[0].Message.StartsWith(TEXT("[Orbit orbit-0] SemiMinorAxis must not exceed")));
+		Definition->Orbits[0].SemiMinorAxis = 1000.f;
+		TestEqual(TEXT("equal axes are built"), StellarValidation::BuildPlan(*Definition).ValidOrbitIndices.Num(), 1);
 	});
 
 	It("warns about a zero spin axis", [this]()

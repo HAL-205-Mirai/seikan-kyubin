@@ -44,7 +44,7 @@ struct SEIKANKYUBIN_API FOrbitDefinition
 	UPROPERTY(EditAnywhere, Category="Shape") FVector CenterOffset = FVector::ZeroVector;
 	/** Half the orbit's length along its local X axis, in cm; the radius of a circle. */
 	UPROPERTY(EditAnywhere, Category="Shape", meta=(ClampMin="0")) float SemiMajorAxis = 5000.f;
-	/** Half the orbit's length along its local Y axis, in cm; ellipse only. */
+	/** Half the orbit's length along its local Y axis, in cm; ellipse only, and at most SemiMajorAxis. */
 	UPROPERTY(EditAnywhere, Category="Shape", meta=(ClampMin="0", EditCondition="Shape==EStellarOrbitShape::Ellipse")) float SemiMinorAxis = 5000.f;
 	/** Tilt of the orbit plane; zero lies flat on the system actor's XY plane. */
 	UPROPERTY(EditAnywhere, Category="Shape") FRotator PlaneOrientation = FRotator::ZeroRotator;

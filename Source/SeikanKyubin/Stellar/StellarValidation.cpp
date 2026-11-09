@@ -99,6 +99,12 @@ FStellarBuildPlan StellarValidation::BuildPlan(const UStellarSystemDefinition& D
 			AddError(Plan, TEXT("Orbit"), Orbit.OrbitId, TEXT("SemiMinorAxis must be > 0."));
 			continue;
 		}
+		if (Orbit.Shape == EStellarOrbitShape::Ellipse && Orbit.SemiMinorAxis > Orbit.SemiMajorAxis)
+		{
+			AddError(Plan, TEXT("Orbit"), Orbit.OrbitId,
+				TEXT("SemiMinorAxis must not exceed SemiMajorAxis; turn PlaneOrientation 90 degrees in yaw to lay the long axis along Y."));
+			continue;
+		}
 		ValidOrbitIds.Add(Orbit.OrbitId);
 		Plan.ValidOrbitIndices.Add(Index);
 	}
@@ -149,15 +155,6 @@ TArray<FStellarValidationIssue> StellarValidationPrivate::CheckBuiltEntries(cons
 	if (Definition.Stars.IsEmpty())
 	{
 		AddIssue(Issues, EStellarIssueSeverity::Warning, TEXT("System"), Definition.GetFName(), TEXT("The system has no star."));
-	}
-	for (int32 Index : Plan.ValidOrbitIndices)
-	{
-		const FOrbitDefinition& Orbit = Definition.Orbits[Index];
-		if (Orbit.Shape == EStellarOrbitShape::Ellipse && Orbit.SemiMinorAxis > Orbit.SemiMajorAxis)
-		{
-			AddIssue(Issues, EStellarIssueSeverity::Warning, TEXT("Orbit"), Orbit.OrbitId,
-				TEXT("SemiMinorAxis is larger than SemiMajorAxis; the long axis lies along V."));
-		}
 	}
 	for (int32 Index : Plan.ValidPlanetIndices)
 	{
