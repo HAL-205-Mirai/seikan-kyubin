@@ -17,6 +17,7 @@ class SEIKANKYUBIN_API AStellarSystemActor : public AActor
 public:
 	AStellarSystemActor();
 
+	/** The data the bodies are derived from. A game world builds them once, before BeginPlay; set this before FinishSpawning when spawning at runtime. */
 	UPROPERTY(EditAnywhere, Category="Stellar System") TObjectPtr<UStellarSystemDefinition> Definition;
 
 	void RebuildBodies();
@@ -28,6 +29,7 @@ public:
 
 protected:
 	virtual void PostRegisterAllComponents() override;
+	virtual void PreInitializeComponents() override;
 	virtual void UnregisterAllComponents(bool bForReregister = false) override;
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& Event) override;

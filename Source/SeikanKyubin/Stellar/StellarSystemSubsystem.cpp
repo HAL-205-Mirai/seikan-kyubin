@@ -10,18 +10,15 @@
 
 bool UStellarSystemSubsystem::DoesSupportWorldType(EWorldType::Type WorldType) const
 {
-	return WorldType == EWorldType::Editor || WorldType == EWorldType::PIE || WorldType == EWorldType::Game;
+	return WorldType == EWorldType::Editor;
 }
 
 void UStellarSystemSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 #if WITH_EDITOR
-	if (GetWorld()->WorldType == EWorldType::Editor)
-	{
-		PropertyChangedHandle = FCoreUObjectDelegates::OnObjectPropertyChanged.AddUObject(
-			this, &UStellarSystemSubsystem::HandleObjectPropertyChanged);
-	}
+	PropertyChangedHandle = FCoreUObjectDelegates::OnObjectPropertyChanged.AddUObject(
+		this, &UStellarSystemSubsystem::HandleObjectPropertyChanged);
 #endif
 }
 
@@ -32,18 +29,6 @@ void UStellarSystemSubsystem::Deinitialize()
 	PropertyChangedHandle.Reset();
 #endif
 	Super::Deinitialize();
-}
-
-void UStellarSystemSubsystem::OnWorldBeginPlay(UWorld& InWorld)
-{
-	Super::OnWorldBeginPlay(InWorld);
-	if (InWorld.IsGameWorld())
-	{
-		for (TActorIterator<AStellarSystemActor> It(&InWorld); It; ++It)
-		{
-			It->RebuildBodies();
-		}
-	}
 }
 
 #if WITH_EDITOR

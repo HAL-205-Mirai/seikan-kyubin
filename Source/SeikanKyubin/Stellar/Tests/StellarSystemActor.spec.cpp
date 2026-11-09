@@ -70,8 +70,9 @@ namespace StellarSystemActorTest
 	AStellarSystemActor* MakeSystem(UWorld* World, UStellarSystemDefinition* Definition,
 		const FTransform& Transform = FTransform::Identity)
 	{
-		AStellarSystemActor* System = World->SpawnActor<AStellarSystemActor>(AStellarSystemActor::StaticClass(), Transform);
+		AStellarSystemActor* System = World->SpawnActorDeferred<AStellarSystemActor>(AStellarSystemActor::StaticClass(), Transform);
 		System->Definition = Definition;
+		System->FinishSpawning(Transform);
 		if (World->WorldType == EWorldType::Editor)
 		{
 			FPropertyChangedEvent Event(FindFProperty<FProperty>(AStellarSystemActor::StaticClass(),
@@ -87,6 +88,17 @@ namespace StellarSystemActorTest
 			.ShouldSimulatePhysics(false).EnableTraceCollision(true).CreateNavigation(false).CreateAISystem(false);
 		UWorld* World = UWorld::CreateWorld(Type, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
 		GEngine->CreateNewWorldContext(Type).SetCurrentWorld(World);
+		return World;
+	}
+
+	UWorld* MakeGameWorld()
+	{
+		UWorld* World = MakeWorld(EWorldType::Game);
+		UGameInstance* GameInstance = NewObject<UGameInstance>(GEngine);
+		World->SetGameInstance(GameInstance);
+		GEngine->GetWorldContextFromWorldChecked(World).OwningGameInstance = GameInstance;
+		World->GetWorldSettings()->DefaultGameMode = AGameModeBase::StaticClass();
+		World->SetGameMode(FURL());
 		return World;
 	}
 }
@@ -291,21 +303,30 @@ void FStellarSystemActorSpec::Define()
 		TestNotNull(TEXT("unrelated orbit retained"), System->FindOrbit(TEXT("orbit-1")));
 	});
 
-	It("builds game bodies before the first observing actor begins play", [this]()
+	It("builds game bodies when the level's actors initialize, before the first observing actor begins play", [this]()
 	{
-		UWorld* GameWorld = StellarSystemActorTest::MakeWorld(EWorldType::Game);
-		UGameInstance* GameInstance = NewObject<UGameInstance>(GEngine);
-		GameWorld->SetGameInstance(GameInstance);
-		GEngine->GetWorldContextFromWorldChecked(GameWorld).OwningGameInstance = GameInstance;
-		GameWorld->GetWorldSettings()->DefaultGameMode = AGameModeBase::StaticClass();
-		GameWorld->SetGameMode(FURL());
+		UWorld* GameWorld = StellarSystemActorTest::MakeGameWorld();
 		AStellarBeginPlayProbe* Probe = GameWorld->SpawnActor<AStellarBeginPlayProbe>();
 		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(GameWorld, Definition);
+		TestEqual(TEXT("no bodies before the actors initialize"), System->GetPlanets().Num(), 0);
 		GameWorld->InitializeActorsForPlay(FURL());
-		TestEqual(TEXT("no bodies before begin play"), System->GetPlanets().Num(), 0);
-		GameWorld->BeginPlay();
 		TestEqual(TEXT("game registry"), System->GetPlanets().Num(), 3);
+		GameWorld->BeginPlay();
 		TestEqual(TEXT("probe saw all planets in BeginPlay"), Probe->PlanetCountAtBeginPlay, 3);
+		GEngine->DestroyWorldContext(GameWorld);
+		GameWorld->DestroyWorld(false);
+	});
+
+	It("builds the bodies of a system spawned after the game world began play", [this]()
+	{
+		UWorld* GameWorld = StellarSystemActorTest::MakeGameWorld();
+		GameWorld->SpawnActor<AStellarBeginPlayProbe>();
+		GameWorld->InitializeActorsForPlay(FURL());
+		GameWorld->BeginPlay();
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(GameWorld, Definition);
+		TestEqual(TEXT("late system registry"), System->GetPlanets().Num(), 3);
+		APlanet* Planet = System->FindPlanet(TEXT("planet-0"));
+		TestTrue(TEXT("late bodies began play"), Planet && Planet->HasActorBegunPlay());
 		GEngine->DestroyWorldContext(GameWorld);
 		GameWorld->DestroyWorld(false);
 	});

@@ -179,6 +179,16 @@ void AStellarSystemActor::PostRegisterAllComponents()
 	}
 }
 
+void AStellarSystemActor::PreInitializeComponents()
+{
+	Super::PreInitializeComponents();
+	// Level load, level streaming and runtime spawns all pass here before any actor of the level begins play.
+	if (GetWorld()->IsGameWorld())
+	{
+		RebuildBodies();
+	}
+}
+
 void AStellarSystemActor::UnregisterAllComponents(bool bForReregister)
 {
 	DestroyBodies();
