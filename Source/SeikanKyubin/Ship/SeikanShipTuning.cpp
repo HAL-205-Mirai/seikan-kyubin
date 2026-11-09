@@ -4,7 +4,8 @@
 
 USeikanShipTuning::USeikanShipTuning()
 {
-	// The game's numbers, one per line in the form seikan.Tune prints: tune one in PIE and paste its line here.
+	// The game's numbers, one per line as seikan.Tune prints them. These are the values an asset follows for the
+	// fields it leaves unedited; SeikanShipTuningDefaults.spec.cpp pins them, so update its table with any change.
 	// Prototype maxSpeed 60 m/s and afterburnerMultiplier 100/60 (100 m/s). Keep the expression: the printed
 	// 1.666667f is a few ulps off and would move the afterburner top speed by about 0.00002 m/s.
 	Control.TopSpeed = 60.f;
@@ -69,12 +70,50 @@ USeikanShipTuning::USeikanShipTuning()
 	ModelYawDeg = -90.f;
 	// Prototype ship.radius: the collision sphere's radius, which is also its centre's height above the hull.
 	CollisionRadiusM = 1.f;
+	NormalizeGroundClearance();
+}
+
+uint32 USeikanShipTuning::GetEditVersion() const
+{
+	return EditVersion;
+}
+
+void USeikanShipTuning::NotifyEdited()
+{
+	NormalizeGroundClearance();
+	++EditVersion;
+}
+
+void USeikanShipTuning::PostLoad()
+{
+	Super::PostLoad();
+	NormalizeGroundClearance();
+}
+
+#if WITH_EDITOR
+void USeikanShipTuning::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	// Normalize and count the edit before the base broadcast, so observers see the corrected clearance and version.
+	NotifyEdited();
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
+void USeikanShipTuning::PostEditUndo()
+{
+	// The base calls PostEditChange(), which dispatches to PostEditChangeProperty and counts the undo as one edit;
+	// calling NotifyEdited here as well would count it twice.
+	Super::PostEditUndo();
+}
+#endif
+
+void USeikanShipTuning::NormalizeGroundClearance()
+{
 	Body.GroundClearance = CollisionRadiusM;
 }
 
 namespace
 {
-	/** A number the way the constructor and seikan.Tune write it: 70.f, 121.28f, 1.666667f, -0.5f. */
+	/** A number the way seikan.Tune prints it: 70, 121.28, 1.666667, -0.5. */
 	FString FormatTuningNumber(const double Value, const bool bIsFloat)
 	{
 		double Normalized = Value;
@@ -83,42 +122,41 @@ namespace
 			Normalized = 0.0; // no negative zero, and nothing smaller than the printed precision
 		}
 
-		FString Text;
 		if (Normalized == FMath::TruncToDouble(Normalized))
 		{
-			// Integer-valued: 70.f, or 70. for a double (the same without the f).
-			Text = FString::Printf(TEXT("%.0f."), Normalized);
+			return FString::Printf(TEXT("%.0f"), Normalized);
 		}
-		else
+
+		// At most six decimals. Take the shortest that reads back as the value, so a float such as 121.28 prints
+		// 121.28 and not the 121.279999 its binary form really holds; a value needing all six (100/60) keeps them.
+		FString Text;
+		for (int32 Decimals = 1; Decimals <= 6; ++Decimals)
 		{
-			// At most six decimals. Take the shortest that reads back as the value, so a float such as 121.28f
-			// prints 121.28 and not the 121.279999 its binary form really holds; a value needing all six (100/60)
-			// keeps them, 1.666667.
-			bool bFound = false;
-			for (int32 Decimals = 1; Decimals <= 6 && !bFound; ++Decimals)
+			const FString Candidate = FString::Printf(TEXT("%.*f"), Decimals, Normalized);
+			double Parsed = 0.0;
+			LexTryParseString(Parsed, *Candidate);
+			const bool bSame = bIsFloat
+				? static_cast<float>(Parsed) == static_cast<float>(Normalized)
+				: Parsed == Normalized;
+			if (bSame)
 			{
-				const FString Candidate = FString::Printf(TEXT("%.*f"), Decimals, Normalized);
-				double Parsed = 0.0;
-				LexTryParseString(Parsed, *Candidate);
-				const bool bSame = bIsFloat
-					? static_cast<float>(Parsed) == static_cast<float>(Normalized)
-					: Parsed == Normalized;
-				if (bSame)
-				{
-					Text = Candidate;
-					bFound = true;
-				}
-			}
-			if (!bFound)
-			{
-				Text = FString::Printf(TEXT("%.6f"), Normalized);
-			}
-			while (Text.EndsWith(TEXT("0")))
-			{
-				Text.LeftChopInline(1);
+				Text = Candidate;
+				break;
 			}
 		}
-		return bIsFloat ? Text + TEXT("f") : Text;
+		if (Text.IsEmpty())
+		{
+			Text = FString::Printf(TEXT("%.6f"), Normalized);
+		}
+		while (Text.EndsWith(TEXT("0")))
+		{
+			Text.LeftChopInline(1);
+		}
+		if (Text.EndsWith(TEXT(".")))
+		{
+			Text.LeftChopInline(1);
+		}
+		return Text;
 	}
 }
 
@@ -146,5 +184,5 @@ FString SeikanShipTuningConsole::FormatLine(const FString& Path, const FProperty
 	{
 		return FString();
 	}
-	return FString::Printf(TEXT("%s = %s;"), *Path, *Value);
+	return FString::Printf(TEXT("%s = %s"), *Path, *Value);
 }

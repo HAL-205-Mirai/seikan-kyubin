@@ -2,6 +2,8 @@
 
 #include "Ship/SeikanShipTuning.h"
 #include "Ship/SeikanSpeedFx.h"
+#include "Ship/Tests/SeikanShipTestTuning.h"
+#include "Ship/Tests/SeikanShipTestTuning.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -10,6 +12,7 @@ BEGIN_DEFINE_SPEC(FSeikanSpeedFxSpec, "SeikanKyubin.Ship.SpeedFx",
 
 	/** The numbers the expectations below are worked out from, written out here so they do not move with the game's. */
 	USeikanShipTuning* Numbers = nullptr;
+	int32 TempTuningCount = 0;
 	FSeikanSpeedFx Fx;
 
 	/** A step with the camera at CameraM (metres) and the wing tips 5 m to its sides, so they move together. */
@@ -39,7 +42,7 @@ void FSeikanSpeedFxSpec::Define()
 	BeforeEach([this]()
 	{
 		Fx = FSeikanSpeedFx();
-		Numbers = NewObject<USeikanShipTuning>();
+		Numbers = NewTempShipTuning(*MakeTempShipTuningName(TEXT("SpeedFx"), TempTuningCount));
 		Numbers->TrailMinSpeedMs = 30.f;
 		Numbers->TrailFullSpeedMs = 60.f;
 		Numbers->TrailFollowRate = 0.f; // at once
@@ -49,6 +52,12 @@ void FSeikanSpeedFxSpec::Define()
 		Numbers->DustMinSpeedMs = 60.f;
 		Numbers->DustMaxFlowMs = 180.f;
 		Numbers->DustFollowRate = 6.f;
+	});
+
+	AfterEach([this]()
+	{
+		DiscardTempShipTuning(Numbers);
+		Numbers = nullptr;
 	});
 
 	Describe("the flow", [this]()

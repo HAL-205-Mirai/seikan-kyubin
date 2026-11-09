@@ -1,115 +1,17 @@
 #include "Ship/SeikanShipPawn.h"
+#include "Ship/SeikanShipTuneTokens.h"
+#include "Ship/SeikanShipTuningEdit.h"
 
 #include "Cargo/CargoLaunchModule.h"
 #include "Cargo/CargoRing.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
-#include "Misc/CString.h"
 #include "UObject/UnrealType.h"
 
 #if !UE_BUILD_SHIPPING
 namespace SeikanShipConsole
 {
-	namespace
-	{
-		/**
-		 * Is the token one number and nothing else: an optional sign, digits with an optional fraction, and an
-		 * optional exponent. LexTryParseString reads the leading number and ignores the rest ("7O" becomes 7, and
-		 * the line it prints hides the "O"), so the tail characters are checked here instead.
-		 */
-		bool IsWholeNumberToken(const TCHAR* Text)
-		{
-			if (!Text)
-			{
-				return false;
-			}
-			const TCHAR* Cursor = Text;
-			if (*Cursor == TEXT('+') || *Cursor == TEXT('-'))
-			{
-				++Cursor;
-			}
-			int32 Digits = 0;
-			while (*Cursor >= TEXT('0') && *Cursor <= TEXT('9'))
-			{
-				++Cursor;
-				++Digits;
-			}
-			if (*Cursor == TEXT('.'))
-			{
-				++Cursor;
-				while (*Cursor >= TEXT('0') && *Cursor <= TEXT('9'))
-				{
-					++Cursor;
-					++Digits;
-				}
-			}
-			if (Digits == 0)
-			{
-				// "inf" and "nan" spell letters and are refused here, like their overflow to a non-finite value below.
-				return false;
-			}
-			if (*Cursor == TEXT('e') || *Cursor == TEXT('E'))
-			{
-				++Cursor;
-				if (*Cursor == TEXT('+') || *Cursor == TEXT('-'))
-				{
-					++Cursor;
-				}
-				int32 Exponent = 0;
-				while (*Cursor >= TEXT('0') && *Cursor <= TEXT('9'))
-				{
-					++Cursor;
-					++Exponent;
-				}
-				if (Exponent == 0)
-				{
-					return false; // "1.2e+" has an exponent sign but no digits
-				}
-			}
-			return *Cursor == TEXT('\0');
-		}
-
-		/** Parses the whole token into a finite float; false with a trailing character or an overflow to inf. */
-		bool ParseWholeTokenFloat(const TCHAR* Text, float& Out)
-		{
-			Out = 0.f;
-			if (!IsWholeNumberToken(Text))
-			{
-				return false;
-			}
-			Out = static_cast<float>(FCString::Atod(Text));
-			return FMath::IsFinite(Out);
-		}
-
-		/** Parses the whole token into a finite double; false with a trailing character or an overflow to inf. */
-		bool ParseWholeTokenDouble(const TCHAR* Text, double& Out)
-		{
-			Out = 0.0;
-			if (!IsWholeNumberToken(Text))
-			{
-				return false;
-			}
-			Out = FCString::Atod(Text);
-			return FMath::IsFinite(Out);
-		}
-
-		/** Parses the whole token into an integer; base 10, so "0x10" is refused like a trailing character would be. */
-		bool ParseWholeTokenInt(const TCHAR* Text, int32& Out)
-		{
-			Out = 0;
-			if (!Text || !(*Text == TEXT('+') || *Text == TEXT('-') || (*Text >= TEXT('0') && *Text <= TEXT('9'))))
-			{
-				return false;
-			}
-			// The platform parser reads to the first character it cannot use and names it in End; a full read is
-			// the whole-token check for the integer, whose grammar is the parser's own.
-			TCHAR* End = nullptr;
-			Out = FCString::Strtoi(Text, &End, 10);
-			return End && *End == TEXT('\0');
-		}
-	}
-
 	void NudgeAttachPoint(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
 	{
 		// A nudge lives on the ship until play ends and is never saved, but the write itself would land on a
@@ -217,11 +119,30 @@ namespace SeikanShipConsole
 			return Fields;
 		}
 
-		/** On a tuning the ship owns, GroundClearance is the collision radius, not a number of its own. */
+		/** On a USeikanShipTuning, GroundClearance is the collision radius, not a number of its own. */
 		bool IsDerivedField(const FTuningField& Field)
 		{
 			return Field.Scope == ETuningScope::Body
 				&& Field.Property->GetFName() == GET_MEMBER_NAME_CHECKED(FFlightBodyParams, GroundClearance);
+		}
+
+		/** Where a value lives on the tuning that owns it; a Ship-scope field exists only on a USeikanShipTuning. */
+		const void* GetFieldContainer(const UFlightControlTuning* Tuning, const ETuningScope Scope)
+		{
+			switch (Scope)
+			{
+			case ETuningScope::Body:
+				return &Tuning->Body;
+			case ETuningScope::Control:
+				return &Tuning->Control;
+			default:
+				return Tuning;
+			}
+		}
+
+		void* GetFieldContainer(UFlightControlTuning* Tuning, const ETuningScope Scope)
+		{
+			return const_cast<void*>(GetFieldContainer(const_cast<const UFlightControlTuning*>(Tuning), Scope));
 		}
 
 		/** The plugin copies these two into its physical material once, in BeginPlay, so a live write only shows later. */
@@ -230,24 +151,6 @@ namespace SeikanShipConsole
 			return Field.Scope == ETuningScope::Body
 				&& (Field.Property->GetFName() == GET_MEMBER_NAME_CHECKED(FFlightBodyParams, Friction)
 					|| Field.Property->GetFName() == GET_MEMBER_NAME_CHECKED(FFlightBodyParams, Restitution));
-		}
-
-		const void* GetFieldContainer(const USeikanShipTuning* Numbers, const ETuningScope Scope)
-		{
-			switch (Scope)
-			{
-			case ETuningScope::Body:
-				return &Numbers->Body;
-			case ETuningScope::Control:
-				return &Numbers->Control;
-			default:
-				return Numbers;
-			}
-		}
-
-		void* GetFieldContainer(USeikanShipTuning* Numbers, const ETuningScope Scope)
-		{
-			return const_cast<void*>(GetFieldContainer(const_cast<const USeikanShipTuning*>(Numbers), Scope));
 		}
 
 		/** The listing reads Body/Control from the tuning the ship flies, and the sizes from GetShipNumbers(). */
@@ -278,8 +181,8 @@ namespace SeikanShipConsole
 		{
 			if (Property.IsA<FFloatProperty>())
 			{
-				// Atod overflows to "inf" for 1e999, and "7O" would apply 7 while printing "TopSpeed = 7.f;": a
-				// value that does not paste back is not a tuning value.
+				// Atod overflows to "inf" for 1e999, and "7O" would apply 7 while printing "Control.TopSpeed = 7":
+				// a value that does not read back as the line it prints is not a tuning value.
 				if (!ParseWholeTokenFloat(*Text, Out.Float))
 				{
 					OutError = FString::Printf(TEXT("'%s' is not a finite number"), *Text);
@@ -445,8 +348,7 @@ namespace SeikanShipConsole
 
 	void Tune(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
 	{
-		// A placed ship in the editor world owns its tuning too; changing it there and saving the level would store
-		// the value against the level actor, so the command is a play-mode tool only.
+		// A play-mode tool: it is for tuning with the game running, not for editing assets from the editor world.
 		if (!World || !World->IsGameWorld())
 		{
 			Out.Logf(TEXT("seikan.Tune: PIE or a game world only; start PIE to tune the ship"));
@@ -467,44 +369,35 @@ namespace SeikanShipConsole
 
 		if (Args.Num() == 0)
 		{
-			// Body and Control are the tuning the ship actually flies; the sizes are GetShipNumbers' (its own
-			// tuning, a USeikanShipTuning override, or the class defaults when the tuning is a plain asset).
+			// Body and Control are the tuning the ship actually flies; the sizes are GetShipNumbers' (a
+			// USeikanShipTuning asset, or the class defaults when the tuning is a plain asset).
 			const USeikanShipTuning* Numbers = FirstShip->GetShipNumbers();
 			const UFlightControlTuning* ActiveTuning = FirstShip->GetTuning();
 			FString TuningName;
-			if (!ActiveTuning)
+			if (FirstShip->IsFlyingClassDefaults())
 			{
-				TuningName = TEXT("no tuning asset (the plugin's code defaults)");
+				TuningName = TEXT("the USeikanShipTuning class defaults");
 			}
-			else if (ActiveTuning == FirstShip->ShipTuning.Get())
-			{
-				TuningName = TEXT("its own ShipTuning");
-			}
-			else
+			else if (ActiveTuning)
 			{
 				TuningName = ActiveTuning->GetPathName();
 			}
-			FString SizeName;
-			if (Numbers == GetDefault<USeikanShipTuning>())
-			{
-				SizeName = TEXT("the USeikanShipTuning class defaults");
-			}
-			else if (Numbers == FirstShip->ShipTuning.Get())
-			{
-				SizeName = TEXT("its own ShipTuning");
-			}
 			else
 			{
-				SizeName = Numbers->GetPathName();
+				TuningName = TEXT("no tuning asset");
 			}
-			Out.Logf(TEXT("seikan.Tune: %s: Body/Control from %s; size from %s"), *FirstShip->GetName(),
-				*TuningName, *SizeName);
+			Out.Logf(TEXT("seikan.Tune: %s: flies %s"), *FirstShip->GetName(), *TuningName);
+			if (!FirstShip->IsFlyingClassDefaults() && Numbers == GetDefault<USeikanShipTuning>())
+			{
+				// A plain plugin tuning has none of the size rows: they still come from the class defaults.
+				Out.Logf(TEXT("seikan.Tune: size values from the USeikanShipTuning class defaults"));
+			}
 
-			// Only the ship's own tuning derives GroundClearance; an override authors it, so list it there.
-			const bool bOwnTuning = FirstShip->IsTuningOwnedByShip();
+			// A USeikanShipTuning derives GroundClearance from CollisionRadiusM; only a plain tuning authors it.
+			const bool bDerivedClearance = ActiveTuning && ActiveTuning->IsA<USeikanShipTuning>();
 			for (const FTuningField& Field : GetTuningFields())
 			{
-				if (!bOwnTuning || !IsDerivedField(Field))
+				if (!bDerivedClearance || !IsDerivedField(Field))
 				{
 					Out.Logf(TEXT("%s"), *SeikanShipTuningConsole::FormatLine(Field.Path, *Field.Property,
 						GetListingContainer(*FirstShip, Field.Scope, Numbers)));
@@ -517,7 +410,8 @@ namespace SeikanShipConsole
 		{
 			Out.Logf(TEXT("Usage: seikan.Tune (lists every value), or seikan.Tune <Name> <Value>. A name is a full path ")
 				TEXT("(Control.TopSpeed) or a leaf exactly one value has (TopSpeed), ignoring case; a bool takes ")
-				TEXT("true/false/1/0. Body.GroundClearance follows CollisionRadiusM and cannot be set."));
+				TEXT("true/false/1/0. The value is written to the tuning asset like a details-panel edit. ")
+				TEXT("Body.GroundClearance follows CollisionRadiusM and cannot be set."));
 			return;
 		}
 
@@ -530,19 +424,37 @@ namespace SeikanShipConsole
 		}
 		if (IsDerivedField(*Field))
 		{
-			if (FirstShip->IsTuningOwnedByShip())
+			// The explanation covers every kind of tuning the ships fly, not only the first ship's: a world can mix a
+			// plain plugin tuning with USeikanShipTuning assets.
+			bool bAnySeikanTuning = false;
+			bool bAnyPlainTuning = false;
+			for (TActorIterator<ASeikanShipPawn> It(World); It; ++It)
 			{
+				const UFlightControlTuning* Tuning = It->GetTuning();
+				if (Tuning && Tuning->IsA<USeikanShipTuning>())
+				{
+					bAnySeikanTuning = true;
+				}
+				else if (Tuning)
+				{
+					bAnyPlainTuning = true;
+				}
+			}
+			if (bAnySeikanTuning || !bAnyPlainTuning)
+			{
+				// Also the answer for a ship whose Tuning is not resolved yet: it will fly the class defaults, which
+				// are a USeikanShipTuning and derive the clearance too.
 				Out.Logf(TEXT("seikan.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead"));
 			}
-			else
+			if (bAnyPlainTuning)
 			{
-				Out.Logf(TEXT("seikan.Tune: Body.GroundClearance is authored by the tuning asset this ship flies; ")
-					TEXT("this command never writes an asset"));
+				Out.Logf(TEXT("seikan.Tune: Body.GroundClearance belongs to a plain tuning; ")
+					TEXT("only a USeikanShipTuning derives it from CollisionRadiusM"));
 			}
 			return;
 		}
 
-		// Parse and check before changing a ship: a bad value must leave every ship as it was.
+		// Parse and check before changing anything: a bad value must leave every asset and ship as it was.
 		FTuningValue Value;
 		if (!ParseTuningValue(*Field->Property, Args[1], Value, Error)
 			|| !CheckTuningLimits(*Field->Property, Field->Path, Value, Error))
@@ -551,32 +463,81 @@ namespace SeikanShipConsole
 			return;
 		}
 
-		int32 Changed = 0;
+		// Every distinct asset the ships fly, each written once by pointer. A ship on the class defaults is never
+		// written: the class defaults are shared by everything and must stay read-only. A tuning that is not an asset
+		// (a pre-#28 Blueprint's orphan subobject) is never written either: its outer package is the Blueprint, which
+		// must not be dirtied (the ship warns about that on load).
+		bool bRefused = false;
+		TMap<UFlightControlTuning*, int32> ShipsPerTuning;
 		for (TActorIterator<ASeikanShipPawn> It(World); It; ++It)
 		{
 			ASeikanShipPawn* Ship = *It;
-			// IsTuningOwnedByShip compares pointers, which cannot tell the ship's own subobject from a Blueprint
-			// CDO's copy of it; the outer names the object's owner again.
-			if (!Ship->IsTuningOwnedByShip() || !Ship->ShipTuning || Ship->ShipTuning->GetOuter() != Ship)
+			UFlightControlTuning* Target = Ship->GetTuningForEdit();
+			if (!Target)
 			{
-				const UFlightControlTuning* Tuning = Ship->GetTuning();
-				Out.Logf(TEXT("seikan.Tune: %s flies %s, not its own tuning; left unchanged"), *Ship->GetName(),
-					Tuning ? *Tuning->GetPathName() : TEXT("the plugin defaults"));
+				if (const UFlightControlTuning* Tuning = Ship->GetTuning(); Tuning && !Ship->IsFlyingClassDefaults())
+				{
+					bRefused = true;
+					Out.Logf(TEXT("seikan.Tune: %s flies %s, which is not an asset (a Blueprint saved before the tuning asset?); ")
+						TEXT("left unchanged. Point it at DA_SeikanShipTuning; the load warning names it too."),
+						*Ship->GetName(), *Tuning->GetPathName());
+				}
+				else
+				{
+					Out.Logf(TEXT("seikan.Tune: %s flies the class defaults (no tuning asset); left unchanged"),
+						*Ship->GetName());
+				}
 				continue;
 			}
-			USeikanShipTuning* Numbers = Ship->ShipTuning;
-			ApplyTuningValue(GetFieldContainer(Numbers, Field->Scope), *Field->Property, Value);
-			Ship->ApplyShipTuning();
-			if (Changed == 0)
+			++ShipsPerTuning.FindOrAdd(Target);
+		}
+
+		int32 Changed = 0;
+		for (const TPair<UFlightControlTuning*, int32>& Pair : ShipsPerTuning)
+		{
+			UFlightControlTuning* Target = Pair.Key;
+			USeikanShipTuning* Numbers = Cast<USeikanShipTuning>(Target);
+			if (Field->Scope == ETuningScope::Ship && !Numbers)
 			{
-				Out.Logf(TEXT("%s"), *SeikanShipTuningConsole::FormatLine(Field->Path, *Field->Property,
-					GetFieldContainer(Numbers, Field->Scope)));
+				bRefused = true;
+				Out.Logf(TEXT("seikan.Tune: %s is only on a USeikanShipTuning asset; %s is not one"),
+					*Field->Path, *Target->GetPathName());
+				continue;
 			}
+			void* Container = Field->Scope == ETuningScope::Ship
+				? static_cast<void*>(Numbers)
+				: GetFieldContainer(Target, Field->Scope);
+
+			// A Tune is one undo step of its own, like a details-panel edit: the transaction records the asset (and
+			// only the asset; never a PIE actor) before the value changes, so Ctrl+Z restores it and PostEditUndo
+			// re-applies it. In a packaged build this does nothing.
+			const bool bMarkedUnsaved = [&Target, &Container, &Field, &Value]()
+			{
+				const SeikanShipTuningEdit::FScopedTuneTransaction Transaction(*Target);
+				ApplyTuningValue(Container, *Field->Property, Value);
+				return SeikanShipTuningEdit::CommitEdit(*Target);
+			}();
+			Out.Logf(TEXT("%s: %s (%d %s; %s)"), *Target->GetPathName(),
+				*SeikanShipTuningConsole::FormatLine(Field->Path, *Field->Property, Container),
+				Pair.Value, Pair.Value == 1 ? TEXT("ship") : TEXT("ships"),
+				bMarkedUnsaved ? TEXT("marked unsaved, save the asset to keep it") : TEXT("changed in memory only"));
 			++Changed;
 		}
-		if (Changed == 0)
+
+		// Re-apply now, so the size fields change in this frame: an edited USeikanShipTuning bumped its version.
+		for (TActorIterator<ASeikanShipPawn> It(World); It; ++It)
 		{
-			Out.Logf(TEXT("seikan.Tune: no ship with its own tuning in this world; nothing changed"));
+			It->RefreshTuningIfChanged();
+		}
+
+		if (Changed == 0 && bRefused)
+		{
+			// A refusal above already said why; "no ship with a tuning asset" would contradict it.
+			Out.Logf(TEXT("seikan.Tune: nothing was written"));
+		}
+		else if (Changed == 0)
+		{
+			Out.Logf(TEXT("seikan.Tune: no ship with a tuning asset in this world; nothing changed"));
 		}
 		else if (AppliesOnNextSpawn(*Field))
 		{
@@ -587,8 +548,9 @@ namespace SeikanShipConsole
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice TuneCommand(
 		TEXT("seikan.Tune"),
-		TEXT("seikan.Tune [<Name> <Value>]: lists the game ship's numbers, or sets one on every Seikan ship that flies ")
-		TEXT("its own tuning until play ends, and prints the line to paste into SeikanShipTuning.cpp."),
+		TEXT("seikan.Tune [<Name> <Value>]: lists the game ship's numbers, or sets one in each tuning asset the Seikan ")
+		TEXT("ships fly, like a details-panel edit (each asset once; in the editor the asset turns unsaved). A ship on ")
+		TEXT("the class defaults is left alone."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&Tune));
 
 	void CargoAdd(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)

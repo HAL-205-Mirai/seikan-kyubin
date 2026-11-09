@@ -21,8 +21,8 @@ public class SeikanKyubin : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "GameplayTags", "DeveloperSettings", "RHI", "ProceduralMeshComponent" });
 
 		// UnrealEd: the ship's PIE automation tests (SeikanShipModulePIE and SeikanShipPauseMenuPIE) end their play session
-		// (FEndPlayMapCommand, Tests/AutomationEditorCommon.h), and SeikanShipTuning.spec.cpp:22 pulls
-		// KismetEditorUtilities under WITH_EDITOR; editor builds only.
+		// (FEndPlayMapCommand, Tests/AutomationEditorCommon.h), and seikan.Tune records an editor undo step
+		// (FScopedTransaction); editor builds only.
 		if (Target.bBuildEditor)
 		{
 			PrivateDependencyModuleNames.Add("UnrealEd");

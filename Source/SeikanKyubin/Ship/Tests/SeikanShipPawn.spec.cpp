@@ -1,16 +1,21 @@
 #include "Misc/AutomationTest.h"
 
+#include "Cargo/CargoRing.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h" // defines ENABLE_DRAW_DEBUG, which guards the ShowAttachPoints test
+#include "Engine/EngineBaseTypes.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/StringOutputDevice.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Ship/SeikanShipAttachPoints.h"
 #include "Ship/SeikanShipPawn.h"
+#include "Ship/Tests/SeikanShipTestTuning.h"
 #include "UObject/UnrealType.h"
 #include "World/SolarSystemActor.h"
+#include "World/WorldBoundaryVisualComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,6 +23,15 @@ BEGIN_DEFINE_SPEC(FSeikanShipPawnSpec, "SeikanKyubin.Ship.SeikanShipPawn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;
+
+	/** The temp tunings this test made; AfterEach discards them. */
+	FSeikanShipTempTunings TempTunings;
+
+	/** A USeikanShipTuning asset in /Temp, never the designers' asset (spec 4.8). */
+	USeikanShipTuning* MakeTuning()
+	{
+		return TempTunings.Make(TEXT("PawnTuning"));
+	}
 
 	ASeikanShipPawn* SpawnShip(const FTransform& Where = FTransform::Identity)
 	{
@@ -42,6 +56,15 @@ BEGIN_DEFINE_SPEC(FSeikanShipPawnSpec, "SeikanKyubin.Ship.SeikanShipPawn",
 		{
 			static_cast<AActor*>(Ship)->Tick(Dt);
 		}
+	}
+
+	/** The mesh's first simple-collision sphere radius in cm, or -1 when it has none. */
+	static float SphereRadiusCm(const UStaticMesh* Mesh)
+	{
+		const UBodySetup* BodySetup = Mesh ? Mesh->GetBodySetup() : nullptr;
+		return BodySetup && BodySetup->AggGeom.SphereElems.Num() > 0
+			? BodySetup->AggGeom.SphereElems[0].Radius
+			: -1.f;
 	}
 
 	/** Reads the bool property of Class's CDO; false when there is no such property, so callers test that too. */
@@ -69,6 +92,7 @@ void FSeikanShipPawnSpec::Define()
 
 	AfterEach([this]()
 	{
+		TempTunings.DiscardAll();
 		if (World)
 		{
 			World->DestroyWorld(false);
@@ -87,6 +111,40 @@ void FSeikanShipPawnSpec::Define()
 		TickShip(Ship, 1.0f / 60.0f);
 	});
 
+	It("points only game-world ships at the class defaults and warns once per ship", [this]()
+	{
+		// The fallback pointer must never be written on a CDO: a saved Blueprint or level would then carry it.
+		TestNull(TEXT("the native CDO's Tuning"), GetDefault<ASeikanShipPawn>()->GetTuning());
+
+		// An editor-world ship is not a game-world instance; its Tuning must stay as authored.
+		UWorld* EditorWorld = UWorld::CreateWorld(EWorldType::Editor, false);
+		if (TestNotNull(TEXT("editor world"), EditorWorld))
+		{
+			ASeikanShipPawn* EditorShip = EditorWorld->SpawnActor<ASeikanShipPawn>(ASeikanShipPawn::StaticClass());
+			if (TestNotNull(TEXT("an editor-world ship"), EditorShip))
+			{
+				TestNull(TEXT("the editor-world ship keeps Tuning unset"), EditorShip->GetTuning());
+			}
+			EditorWorld->DestroyWorld(false);
+		}
+
+		// Construction and the tick both resolve the fallback; the "no Tuning asset" message must still be said once.
+		// The PIE world type makes it a Warning, the level the automation log capture checks (a bare Game world logs
+		// it at Log level, which the expected-message filter does not see).
+		AddExpectedMessagePlain(TEXT("has no Tuning asset"), EAutomationExpectedMessageFlags::Contains, 1);
+		TGuardValue<TEnumAsByte<EWorldType::Type>> PIEPlayInEditorWorld(World->WorldType, EWorldType::PIE);
+		ASeikanShipPawn* Ship = SpawnShip();
+		if (TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			TickShip(Ship, 1.0f / 60.0f);
+			TickShip(Ship, 1.0f / 60.0f);
+			TestTrue(TEXT("the ship flies the class defaults"),
+				Ship->GetTuning() == GetDefault<USeikanShipTuning>());
+			TestTrue(TEXT("GetShipNumbers is the class defaults"),
+				Ship->GetShipNumbers() == GetDefault<USeikanShipTuning>());
+		}
+	});
+
 	It("places every attach point at its anchor plus its table offset, on its row's parent", [this]()
 	{
 		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -101,8 +159,14 @@ void FSeikanShipPawnSpec::Define()
 		}
 		// The engine cube is 100 cm across; the ModelRadiusM that scales its bounds by 0.5 also scales the 100 cm
 		// cube by 0.5, so it spans 25 cm each way, whatever the yaw.
+		USeikanShipTuning* Tuning = MakeTuning();
+		if (!TestNotNull(TEXT("the temp tuning"), Tuning))
+		{
+			return;
+		}
+		Tuning->ModelRadiusM = static_cast<float>(0.5 * Cube->GetBounds().SphereRadius / 100.0);
 		Ship->ShipModelMesh = Cube;
-		Ship->ShipTuning->ModelRadiusM = static_cast<float>(0.5 * Cube->GetBounds().SphereRadius / 100.0);
+		SetShipTuning(Ship, Tuning);
 		Ship->FinishSpawning(FTransform::Identity);
 
 		const FBox ModelBox(FVector(-25.0), FVector(25.0));
@@ -299,8 +363,14 @@ void FSeikanShipPawnSpec::Define()
 			return;
 		}
 		const FTransform ModelTransform(FRotator(0.0, -90.0, 0.0), FVector::ZeroVector, FVector(0.5, 0.5, 0.5));
+		USeikanShipTuning* Tuning = MakeTuning();
+		if (!TestNotNull(TEXT("the temp tuning"), Tuning))
+		{
+			return;
+		}
+		Tuning->ModelRadiusM = static_cast<float>(0.5 * Cube->GetBounds().SphereRadius / 100.0);
 		Ship->ShipModelMesh = Cube;
-		Ship->ShipTuning->ModelRadiusM = static_cast<float>(0.5 * Cube->GetBounds().SphereRadius / 100.0);
+		SetShipTuning(Ship, Tuning);
 		Ship->FinishSpawning(FTransform::Identity);
 
 		TestTrue(TEXT("model mesh"), Ship->GetShipModel()->GetStaticMesh() == Cube);
@@ -327,6 +397,137 @@ void FSeikanShipPawnSpec::Define()
 		const FTransform Muzzle = Ship->GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle);
 		TestTrue(*FString::Printf(TEXT("muzzle at %s, expected %s"), *Muzzle.GetLocation().ToString(),
 			*Expected.ToString()), Muzzle.GetLocation().Equals(Expected, 0.01));
+	});
+
+	It("re-applies a size edit to the sphere the world boundary constrains", [this]()
+	{
+		UStaticMesh* Collision = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Game/Ship/SM_SeikanShipCollision.SM_SeikanShipCollision"));
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!TestNotNull(TEXT("the 1 m collision sphere (run git lfs pull)"), Collision)
+			|| !TestNotNull(TEXT("model mesh"), Cube))
+		{
+			return;
+		}
+		const float RadiusCm = SphereRadiusCm(Collision);
+		if (!TestTrue(*FString::Printf(TEXT("%s has one simple collision sphere"), *Collision->GetPathName()), RadiusCm > 0.f))
+		{
+			return;
+		}
+		USeikanShipTuning* Tuning = MakeTuning();
+		if (!TestNotNull(TEXT("the temp tuning"), Tuning))
+		{
+			return;
+		}
+
+		// The boundary needs begun-play actors and a registered physics body.
+		World->InitializeActorsForPlay(FURL());
+		AddExpectedMessagePlain(TEXT("the assembly needs a star"), EAutomationExpectedMessageFlags::Contains, 1);
+		ASolarSystemActor* System = World->SpawnActor<ASolarSystemActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!TestNotNull(TEXT("solar system"), System))
+		{
+			return;
+		}
+		System->DispatchBeginPlay();
+
+		ASeikanShipPawn* Ship = SpawnShipDeferred();
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		Ship->GetBody()->SetStaticMesh(Collision);
+		Ship->ShipModelMesh = Cube;
+		SetShipTuning(Ship, Tuning);
+		Ship->FinishSpawning(FTransform::Identity);
+		Ship->DispatchBeginPlay();
+
+		// RefreshWorldBoundary builds its visual on the first begun-play refresh. The radius it hands the sim callback
+		// is the body's world sphere radius, Sphere.Radius x the collision scale, i.e. CollisionRadiusM in cm.
+		TWeakObjectPtr<UWorldBoundaryVisualComponent> Before = Ship->FindComponentByClass<UWorldBoundaryVisualComponent>();
+		if (!TestTrue(TEXT("the world boundary was set up at BeginPlay"), Before.IsValid()))
+		{
+			return;
+		}
+		TestEqual(TEXT("the boundary starts on the asset's collision radius"),
+			SphereRadiusCm(Collision) * Ship->GetBody()->GetComponentScale().X,
+			static_cast<double>(Tuning->CollisionRadiusM) * 100.0, 1e-2);
+
+		Tuning->CollisionRadiusM = 2.f;
+		Tuning->NotifyEdited();
+		TickShip(Ship, 1.0f / 120.0f);
+
+		const double ExpectedScale = 200.0 / RadiusCm;
+		TestTrue(*FString::Printf(TEXT("the body is scaled to 2 m: %s"), *Ship->GetBody()->GetComponentScale().ToString()),
+			Ship->GetBody()->GetComponentScale().Equals(FVector(ExpectedScale), 1e-4));
+		TestEqual(TEXT("the boundary's radius is now 2 m"),
+			SphereRadiusCm(Collision) * Ship->GetBody()->GetComponentScale().X, 200.0, 1e-2);
+		// A changed radius makes RefreshWorldBoundary rebuild the visual: the old one is gone and a new one replaced it.
+		TWeakObjectPtr<UWorldBoundaryVisualComponent> After = Ship->FindComponentByClass<UWorldBoundaryVisualComponent>();
+		TestTrue(TEXT("the boundary rebuilt when its radius changed"),
+			After.IsValid() && After != Before && !Before.IsValid());
+	});
+
+	It("moves the wing tips with a model resize, keeps a nudge, and the cargo ring stays on its point", [this]()
+	{
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!TestNotNull(TEXT("model mesh"), Cube))
+		{
+			return;
+		}
+		USeikanShipTuning* Tuning = MakeTuning();
+		if (!TestNotNull(TEXT("the temp tuning"), Tuning))
+		{
+			return;
+		}
+		ASeikanShipPawn* Ship = SpawnShipDeferred();
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		Ship->ShipModelMesh = Cube;
+		Ship->CargoRingClass = ACargoRing::StaticClass();
+		SetShipTuning(Ship, Tuning);
+		Ship->FinishSpawning(FTransform::Identity);
+		Ship->DispatchBeginPlay();
+
+		ACargoRing* Ring = Ship->GetCargoRing();
+		USceneComponent* RightTip = Ship->GetAttachPoint(ESeikanAttachPoint::WingTipRight);
+		USceneComponent* RingPoint = Ship->GetAttachPoint(ESeikanAttachPoint::CargoRing);
+		if (!TestNotNull(TEXT("the cargo ring"), Ring) || !TestNotNull(TEXT("the right wing tip"), RightTip)
+			|| !TestNotNull(TEXT("the cargo ring attach point"), RingPoint))
+		{
+			return;
+		}
+		// Follow at once: the ring's lag would otherwise hide where the resize put it.
+		Ring->PositionLagS = 0.f;
+		Ring->PitchLagS = 0.f;
+		Ring->RollLagS = 0.f;
+		Ring->StepRing(0.f);
+
+		TestTrue(TEXT("nudge the right wing tip"), Ship->NudgeAttachPoint(ESeikanAttachPoint::WingTipRight, FVector(0.1, 0.2, 0.0)));
+		const FVector RightTipBefore = RightTip->GetRelativeLocation();
+		const FVector RingPointBefore = RingPoint->GetComponentLocation();
+		const FVector RingBefore = Ring->GetActorLocation();
+		TestTrue(TEXT("the ring starts on its point"), RingBefore.Equals(RingPointBefore, 0.01));
+
+		Tuning->ModelRadiusM *= 2.f;
+		Tuning->NotifyEdited();
+		TickShip(Ship, 1.0f / 120.0f);
+		Ring->StepRing(0.f);
+
+		// The right tip's anchor is the model box's right edge, so a bigger model moves it out; the nudge rides along.
+		const FBox ModelBox = Ship->GetModelBox();
+		const FVector ExpectedTip(0.1 * 100.0, ModelBox.Max.Y + 0.2 * 100.0, 0.0);
+		TestTrue(*FString::Printf(TEXT("the right tip followed the model: %s, expected %s"),
+			*RightTip->GetRelativeLocation().ToString(), *ExpectedTip.ToString()),
+			RightTip->GetRelativeLocation().Equals(ExpectedTip, 1e-2));
+		TestFalse(TEXT("the right tip moved out from where it was"),
+			RightTip->GetRelativeLocation().Equals(RightTipBefore, 1e-2));
+
+		// The ring's point is the model's centre; the ring still rides on it after the re-apply.
+		TestTrue(*FString::Printf(TEXT("the cargo ring followed its point: %s vs %s"),
+			*Ring->GetActorLocation().ToString(), *RingPoint->GetComponentLocation().ToString()),
+			Ring->GetActorLocation().Equals(RingPoint->GetComponentLocation(), 0.01));
 	});
 
 	It("measures the distance to the solar system's centre in metres", [this]()
