@@ -2,9 +2,6 @@
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputDeveloperSettings.h"
-#include "Flight/Control/Drive/DriveControlParams.h"
-#include "Flight/Control/Jet/JetControlParams.h"
-#include "Flight/Control/ShipFlightParams.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/Input/FlightSettingsSave.h"
 
@@ -63,41 +60,6 @@ void FFlightInputSettingsSpec::Define()
 		TestFalse(TEXT("Outer Wilds still untouched"), Settings->IsPitchInverted(EShipControlMode::OuterWilds));
 		Settings->SetFreeLookInverted(true);
 		TestTrue(TEXT("free look on"), Settings->IsFreeLookInverted());
-	});
-
-	It("flips each mode's tuned direction with that mode's switch only", [this]()
-	{
-		FShipFlightParams P;
-		FJetControlParams J;
-		FDriveControlParams D;
-		Settings->ApplyToTuning(P, J, D);
-		TestFalse(TEXT("off: Outer Wilds pitch as tuned"), P.bInvertPitch);
-		TestFalse(TEXT("off: Jet pitch as tuned"), J.bInvertPitch);
-		TestFalse(TEXT("off: Drive pitch as tuned"), D.bInvertPitch);
-		TestFalse(TEXT("off: free look as tuned"), J.bInvertFreeLookPitch);
-
-		Settings->SetPitchInverted(EShipControlMode::Jet, true);
-		P = FShipFlightParams();
-		J = FJetControlParams();
-		D = FDriveControlParams();
-		Settings->ApplyToTuning(P, J, D);
-		TestTrue(TEXT("Jet flipped"), J.bInvertPitch);
-		TestFalse(TEXT("Outer Wilds as tuned"), P.bInvertPitch);
-		TestFalse(TEXT("Drive as tuned"), D.bInvertPitch);
-
-		Settings->SetPitchInverted(EShipControlMode::OuterWilds, true);
-		Settings->SetPitchInverted(EShipControlMode::Drive, true);
-		Settings->SetFreeLookInverted(true);
-		FShipFlightParams TunedP;
-		TunedP.bInvertPitch = true;
-		FJetControlParams TunedJ;
-		TunedJ.bInvertFreeLookPitch = true;
-		FDriveControlParams TunedD;
-		TunedD.bInvertPitch = true;
-		Settings->ApplyToTuning(TunedP, TunedJ, TunedD);
-		TestFalse(TEXT("a tuned Outer Wilds inversion is flipped back"), TunedP.bInvertPitch);
-		TestFalse(TEXT("a tuned Drive inversion is flipped back"), TunedD.bInvertPitch);
-		TestFalse(TEXT("a tuned free-look inversion is flipped back"), TunedJ.bInvertFreeLookPitch);
 	});
 
 	It("reads a save from before the per-mode switches as Outer Wilds and Jet inverted, Drive not", [this]()
@@ -163,21 +125,6 @@ void FFlightInputSettingsSpec::Define()
 		Settings->WriteTo(*New);
 		TestEqual(TEXT("written as the current version"), New->SaveVersion, UFlightSettingsSave::CurrentVersion);
 		TestEqual(TEXT("new 3x"), New->GetMouseSensitivityScale(), 3.f, 1e-6f);
-	});
-
-	It("scales every mode's mouse sensitivity and leaves the sticks alone", [this]()
-	{
-		FShipFlightParams P;
-		FJetControlParams J;
-		FDriveControlParams D;
-		const FShipFlightParams TunedP;
-		const FJetControlParams TunedJ;
-		Settings->SetMouseSensitivityScale(2.f, false);
-		Settings->ApplyToTuning(P, J, D); // Drive aims with the Outer Wilds mouse sensitivity
-		TestEqual(TEXT("Outer Wilds mouse look"), P.MouseSensitivity, TunedP.MouseSensitivity * 2.f, 1e-6f);
-		TestEqual(TEXT("Jet mouse free look"), J.FreeLookSensitivity, TunedJ.FreeLookSensitivity * 2.f, 1e-6f);
-		TestEqual(TEXT("Jet stick free look"), J.FreeLookStickRate, TunedJ.FreeLookStickRate);
-		TestEqual(TEXT("Outer Wilds stick"), P.MaxPitchRate, TunedP.MaxPitchRate);
 	});
 
 	It("follows the device used last", [this]()

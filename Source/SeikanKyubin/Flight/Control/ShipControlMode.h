@@ -4,10 +4,8 @@
 #include "ShipControlMode.generated.h"
 
 /**
- * Which control law flies the ship; picked in the pause menu. Each mode's code carries its name (OuterWildsMath,
- * JetMath, DriveMath, FJetRawInput, FDriveControlParams). The Outer Wilds mode came first, so its reflected names
- * say Ship or nothing instead (FShipRawInput, FShipInputActions, AShipPawn::InputActions, IMC_Ship, IA_Translate):
- * BP_Ship and the editor scripts refer to them by name, so renaming them would take redirects.
+ * Which control law the ship flies. The Outer Wilds mode came first, so its reflected names say Ship or nothing
+ * instead.
  */
 UENUM(BlueprintType)
 enum class EShipControlMode : uint8

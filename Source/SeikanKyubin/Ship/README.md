@@ -496,26 +496,3 @@ uses needs its name in `SeikanSpeedFxParams` (`SeikanSpeedFxComponent.h`) and it
 of `SeikanKyubin.Ship.SpeedFxComponent`'s spec — `TrailParams` for `NS_ShipTrail`, `DustParams` for `NS_SpeedDust`,
 the shared parameters in both. The spec checks each system's listed names, and a name an asset lacks silently does
 nothing.
-
-## Going back to the old ship
-
-The game mode spawns `BP_SeikanShip`. To fly the old ship again, set `BP_FCSGameMode`'s **Default Pawn Class**
-(`/Game/Flight/BP_FCSGameMode`) back to `BP_Ship` (`/Game/Flight/BP_Ship`), then move the pawn pin in
-`SeikanShipAssets.spec.cpp`'s "spawns BP_SeikanShip from the game mode, by Blueprint and by the C++ default" spec
-to the same class, and change `FCSGameMode.cpp`'s `DefaultPawnClass` when the native default moves too. The two PIE
-specs, `Tests/SeikanShipModulePIE.spec.cpp` and `Tests/SeikanShipPauseMenuPIE.spec.cpp`, expect the plugin ship in
-`L_SolarSystem` (they cast the pawn to `ASeikanShipPawn`, and the pause menu one also expects the plugin ship's
-menu), so they fail while the old ship is the default pawn: skip them for that run.
-
-In `L_SolarSystem` the old ship spawns with gravity on (#3 removed #22's gravity switch); press G to turn it off.
-
-### The old systems on the new ship
-
-`BP_SeikanShip` answers the ships' shared `IFlightShipQuery` with "no prototype control modes", and the game's UI
-hides what only the old ship's systems use:
-
-- The pause menu shows the title, the language, the graphics quality and resume rows only. The control mode, key
-  overlay, invert Y and mouse sensitivity rows, the key table with its header, and the reset button stay hidden, and
-  it opens focused on the active language's button, leading down through graphics to resume.
-- The key overlay (the top-right key list with the respawn bar) is hidden; it shows again on the old ship.
-- The warp streak readout drives the old ship only; it is not in `L_SolarSystem`.

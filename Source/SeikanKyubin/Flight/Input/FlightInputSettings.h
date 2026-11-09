@@ -12,9 +12,6 @@
 class UEnhancedInputUserSettings;
 class UFlightSettingsSave;
 class UInputAction;
-struct FDriveControlParams;
-struct FJetControlParams;
-struct FShipFlightParams;
 
 /**
  * The player's input settings: the UI language, the key overlay switch, the device used last, and the ship's key
@@ -82,13 +79,6 @@ public:
 	/** Sets the multiplier, clamped to its bounds; applies at once. bSave: also write the save (not while dragging). */
 	UFUNCTION(BlueprintCallable, Category = "Flight|Settings")
 	void SetMouseSensitivityScale(float Scale, bool bSave = true);
-
-	/**
-	 * Applies the player's settings on top of the tuning: each mode's invert switch that is on flips that mode's tuned
-	 * direction, and the mouse sensitivity multiplier scales every mode's mouse sensitivity (Drive uses the Outer
-	 * Wilds value).
-	 */
-	void ApplyToTuning(FShipFlightParams& Params, FJetControlParams& JetParams, FDriveControlParams& DriveParams) const;
 
 	/** The device the player used last (keyboard/mouse until a gamepad is used). */
 	UFUNCTION(BlueprintPure, Category = "Flight|Settings")

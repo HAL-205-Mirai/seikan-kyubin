@@ -11,7 +11,7 @@
 
 namespace
 {
-	/** Two fixed keys, away from FlightReadout's 100..118: the engine updates each line in place. */
+	/** Two fixed keys: the engine updates each line in place. */
 	constexpr int32 SeikanScoreDebugLineKey = 120;
 	constexpr int32 SeikanScoreDebugTimerKey = 121;
 

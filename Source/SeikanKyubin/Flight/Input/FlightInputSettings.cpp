@@ -2,9 +2,6 @@
 
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputSubsystems.h"
-#include "Flight/Control/Drive/DriveControlParams.h"
-#include "Flight/Control/Jet/JetControlParams.h"
-#include "Flight/Control/ShipFlightParams.h"
 #include "Flight/Input/FlightSettingsSave.h"
 #include "Flight/Input/InputDeviceTracker.h"
 #include "GameplayTagContainer.h"
@@ -110,16 +107,6 @@ void UFlightInputSettings::SetMouseSensitivityScale(float Scale, bool bSave)
 	{
 		SaveSettings();
 	}
-}
-
-void UFlightInputSettings::ApplyToTuning(FShipFlightParams& Params, FJetControlParams& JetParams, FDriveControlParams& DriveParams) const
-{
-	Params.bInvertPitch = Params.bInvertPitch != bInvertOuterWildsPitch;
-	JetParams.bInvertPitch = JetParams.bInvertPitch != bInvertJetPitch;
-	DriveParams.bInvertPitch = DriveParams.bInvertPitch != bInvertDrivePitch;
-	JetParams.bInvertFreeLookPitch = JetParams.bInvertFreeLookPitch != bInvertFreeLook;
-	Params.MouseSensitivity *= MouseSensitivityScale;
-	JetParams.FreeLookSensitivity *= MouseSensitivityScale;
 }
 
 void UFlightInputSettings::ReportInput(FKey Key, float Amount)

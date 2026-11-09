@@ -5,9 +5,8 @@
 #include "FlightShipQuery.generated.h"
 
 /**
- * What the game's HUD and pause menu ask of the player's ship, whichever ship flies: AShipPawn carries the
- * prototype's systems and ASeikanShipPawn (the plugin ship) does not, so the UI reads the answers instead of
- * Cast<AShipPawn>, which silently returned null on the plugin ship.
+ * What the game's HUD and pause menu ask of the player's ship, so the UI can hide the systems a ship does not
+ * implement.
  */
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))
 class UFlightShipQuery : public UInterface

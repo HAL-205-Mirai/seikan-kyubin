@@ -95,6 +95,19 @@ void FFCSPlayerControllerSpec::Define()
 		}
 	});
 
+	It("leaves the pause keys fixed", [this]()
+	{
+		const UClass* PCClass = LoadClass<AFCSPlayerController>(nullptr, TEXT("/Game/Flight/BP_FCSPlayerController.BP_FCSPlayerController_C"));
+		const UInputMappingContext* Global = PCClass ? GetDefault<AFCSPlayerController>(PCClass)->GetGlobalContext() : nullptr;
+		if (TestNotNull(TEXT("IMC_Global"), Global))
+		{
+			for (const FEnhancedActionKeyMapping& Mapping : Global->GetMappings())
+			{
+				TestFalse(*FString::Printf(TEXT("%s is not rebindable"), *Mapping.Key.ToString()), Mapping.IsPlayerMappable());
+			}
+		}
+	});
+
 	It("clears the aim view override when the pause menu takes the cursor", [this]()
 	{
 		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
