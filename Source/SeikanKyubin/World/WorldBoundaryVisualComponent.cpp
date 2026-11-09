@@ -11,7 +11,8 @@ namespace
 {
 TAutoConsoleVariable<int32> CVarShowAll(
 	TEXT("seikan.WorldBoundary.ShowAll"), 0,
-	TEXT("1: lights the whole world boundary grid in play, not only the part near the ship."));
+	TEXT("1: lights the whole world boundary grid in play, not only the part near the ship."),
+	ECVF_Cheat);
 
 const FName FullDistanceParameter(TEXT("FullDistanceCm"));
 // Beyond any distance in a level, so the material's proximity fade stays at full brightness everywhere.
