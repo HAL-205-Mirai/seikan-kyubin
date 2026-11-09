@@ -7,7 +7,8 @@ UENUM(BlueprintType)
 enum class EWorldBoundaryShape : uint8
 {
 	Sphere,
-	Box
+	Box,
+	Spheroid
 };
 
 namespace WorldBoundaryMath
@@ -18,7 +19,26 @@ struct FBoundary
 	FVector Centre = FVector::ZeroVector;
 	FQuat Rotation = FQuat::Identity;
 	double Extent = 26000.0;
+	// Spheroid only: the half height along the local Z axis; Extent is the equator's radius.
+	double Height = 26000.0;
 };
+
+// A spheroid squashed along its local Z by Extent / Height is a sphere of radius Extent; a sphere passes unchanged.
+// ponytail: the ship's radius is squashed too, so its clearance at the poles shrinks by Height / Extent.
+inline FVector ToSphereSpace(const FBoundary& Boundary, const FVector& Vector)
+{
+	if (Boundary.Shape != EWorldBoundaryShape::Spheroid) return Vector;
+	FVector Local = Boundary.Rotation.UnrotateVector(Vector);
+	Local.Z *= Boundary.Extent / Boundary.Height;
+	return Local;
+}
+
+inline FVector FromSphereSpace(const FBoundary& Boundary, FVector Vector)
+{
+	if (Boundary.Shape != EWorldBoundaryShape::Spheroid) return Vector;
+	Vector.Z *= Boundary.Height / Boundary.Extent;
+	return Boundary.Rotation.RotateVector(Vector);
+}
 
 struct FContactState
 {
@@ -33,8 +53,9 @@ struct FContactState
 		FVector Offset = Centre - Boundary.Centre;
 		double Distance;
 		FVector Normal;
-		if (Boundary.Shape == EWorldBoundaryShape::Sphere)
+		if (Boundary.Shape != EWorldBoundaryShape::Box)
 		{
+			Offset = ToSphereSpace(Boundary, Offset);
 			Distance = Offset.Size();
 			Normal = Offset.GetSafeNormal();
 		}
@@ -55,9 +76,9 @@ struct FContactState
 		}
 		if (Distance < Limit || !bArmed) return false;
 		bArmed = false;
-		if (Boundary.Shape == EWorldBoundaryShape::Sphere)
+		if (Boundary.Shape != EWorldBoundaryShape::Box)
 		{
-			SurfacePoint = Boundary.Centre + Normal * Boundary.Extent;
+			SurfacePoint = Boundary.Centre + FromSphereSpace(Boundary, Normal * Boundary.Extent);
 		}
 		else
 		{
@@ -76,7 +97,8 @@ struct FContactState
 inline bool Constrain(const FBoundary& Boundary, double Radius, FVector& Centre, FVector& Velocity)
 {
 	if (Boundary.Centre.ContainsNaN() || Centre.ContainsNaN() || Velocity.ContainsNaN()
-		|| (Boundary.Shape == EWorldBoundaryShape::Box && (Boundary.Rotation.ContainsNaN() || !Boundary.Rotation.IsNormalized()))
+		|| (Boundary.Shape != EWorldBoundaryShape::Sphere && (Boundary.Rotation.ContainsNaN() || !Boundary.Rotation.IsNormalized()))
+		|| (Boundary.Shape == EWorldBoundaryShape::Spheroid && (!FMath::IsFinite(Boundary.Height) || Radius >= Boundary.Height))
 		|| !FMath::IsFinite(Boundary.Extent) || !FMath::IsFinite(Radius)
 		|| Radius < 0.0 || Radius >= Boundary.Extent)
 	{
@@ -84,15 +106,18 @@ inline bool Constrain(const FBoundary& Boundary, double Radius, FVector& Centre,
 	}
 
 	const double Limit = Boundary.Extent - Radius;
-	if (Boundary.Shape == EWorldBoundaryShape::Sphere)
+	if (Boundary.Shape != EWorldBoundaryShape::Box)
 	{
-		const FVector Offset = Centre - Boundary.Centre;
+		const FVector Offset = ToSphereSpace(Boundary, Centre - Boundary.Centre);
 		const double Distance = Offset.Size();
 		if (Distance >= Limit)
 		{
+			// Tangents survive the squash, so the velocity left after removing the outward part still slides along the surface.
 			const FVector Normal = Distance > 0.0 ? Offset / Distance : FVector::ForwardVector;
-			Centre = Boundary.Centre + Normal * Limit;
-			Velocity -= Normal * FMath::Max(0.0, FVector::DotProduct(Velocity, Normal));
+			FVector SphereVelocity = ToSphereSpace(Boundary, Velocity);
+			SphereVelocity -= Normal * FMath::Max(0.0, FVector::DotProduct(SphereVelocity, Normal));
+			Centre = Boundary.Centre + FromSphereSpace(Boundary, Normal * Limit);
+			Velocity = FromSphereSpace(Boundary, SphereVelocity);
 		}
 	}
 	else

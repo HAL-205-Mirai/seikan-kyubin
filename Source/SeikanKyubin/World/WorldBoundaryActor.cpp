@@ -37,5 +37,6 @@ WorldBoundaryMath::FBoundary AWorldBoundaryActor::GetBoundary() const
 	Boundary.Centre = GetActorLocation();
 	Boundary.Rotation = GetActorQuat();
 	Boundary.Extent = ExtentCm;
+	Boundary.Height = HeightCm;
 	return Boundary;
 }

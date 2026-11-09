@@ -94,7 +94,7 @@ public:
 		const auto& Previous = ExternalState.Boundary;
 		return ExternalState.Object == Object && ExternalState.Radius == Radius && ExternalState.SphereOffset == SphereOffset
 			&& Previous.Shape == Boundary.Shape && Previous.Centre == Boundary.Centre
-			&& Previous.Rotation == Boundary.Rotation && Previous.Extent == Boundary.Extent;
+			&& Previous.Rotation == Boundary.Rotation && Previous.Extent == Boundary.Extent && Previous.Height == Boundary.Height;
 	}
 
 	void InvalidateContacts()

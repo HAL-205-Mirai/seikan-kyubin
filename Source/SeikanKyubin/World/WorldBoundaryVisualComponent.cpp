@@ -82,7 +82,8 @@ bool UWorldBoundaryVisualComponent::InitializeBoundary(const WorldBoundaryMath::
 		return false;
 	}
 
-	const bool bSphere = Boundary.Shape == EWorldBoundaryShape::Sphere;
+	const bool bSphere = Boundary.Shape != EWorldBoundaryShape::Box;
+	const bool bSpheroid = Boundary.Shape == EWorldBoundaryShape::Spheroid;
 	if (Surface) Surface->DestroyComponent();
 	DynamicMaterial = nullptr;
 	Surface = NewObject<UProceduralMeshComponent>(GetOwner());
@@ -90,7 +91,9 @@ bool UWorldBoundaryVisualComponent::InitializeBoundary(const WorldBoundaryMath::
 	Surface->SetCastShadow(false);
 	BuildSurface(Surface, bSphere, Boundary.Extent);
 	Surface->RegisterComponent();
-	Surface->SetWorldTransform(FTransform(bSphere ? FQuat::Identity : Boundary.Rotation, Boundary.Centre));
+	// The material draws its grid in local space, so a spheroid is the sphere surface scaled along its up axis.
+	Surface->SetWorldTransform(FTransform(Boundary.Shape == EWorldBoundaryShape::Sphere ? FQuat::Identity : Boundary.Rotation,
+		Boundary.Centre, FVector(1.0, 1.0, bSpheroid ? Boundary.Height / Boundary.Extent : 1.0)));
 	DynamicMaterial = Surface->CreateDynamicMaterialInstance(0, Material);
 	if (!DynamicMaterial)
 	{

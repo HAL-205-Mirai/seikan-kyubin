@@ -57,10 +57,12 @@ void FWorldBoundaryActorSpec::Define()
 		const FTransform Where(FRotator(0.0, 30.0, 0.0), FVector(100.0, 200.0, 300.0));
 		AWorldBoundaryActor* Actor = World->SpawnActor<AWorldBoundaryActor>(AWorldBoundaryActor::StaticClass(), Where);
 		Actor->ExtentCm = 5000.f;
-		Actor->Shape = EWorldBoundaryShape::Box;
+		Actor->HeightCm = 1500.f;
+		Actor->Shape = EWorldBoundaryShape::Spheroid;
 		const WorldBoundaryMath::FBoundary Boundary = Actor->GetBoundary();
-		TestTrue(TEXT("box"), Boundary.Shape == EWorldBoundaryShape::Box);
+		TestTrue(TEXT("spheroid"), Boundary.Shape == EWorldBoundaryShape::Spheroid);
 		TestEqual(TEXT("extent"), Boundary.Extent, 5000.0);
+		TestEqual(TEXT("height"), Boundary.Height, 1500.0);
 		TestEqual(TEXT("centre"), Boundary.Centre, Where.GetLocation());
 		TestTrue(TEXT("rotation"), Boundary.Rotation.Equals(Where.GetRotation(), 1e-6));
 	});

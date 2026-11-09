@@ -14,9 +14,12 @@ class SEIKANKYUBIN_API AWorldBoundaryActor : public AActor
 public:
 	AWorldBoundaryActor();
 
-	/** The sphere's radius, or the box's half size, in cm. */
+	/** The sphere's radius, the spheroid's equator radius, or the box's half size, in cm. */
 	UPROPERTY(EditAnywhere, Category="Boundary", meta=(ClampMin="1")) float ExtentCm = 26000.f;
 	UPROPERTY(EditAnywhere, Category="Boundary") EWorldBoundaryShape Shape = EWorldBoundaryShape::Sphere;
+	/** The spheroid's half height along the actor's up axis, in cm; below ExtentCm flattens it. */
+	UPROPERTY(EditAnywhere, Category="Boundary", meta=(ClampMin="1", EditCondition="Shape==EWorldBoundaryShape::Spheroid", EditConditionHides))
+	float HeightCm = 26000.f;
 
 	/** The level's one boundary actor; null when there is none, and null with OutError when there are several or it is scaled. */
 	static AWorldBoundaryActor* FindSingle(UWorld& World, const TCHAR*& OutError);
