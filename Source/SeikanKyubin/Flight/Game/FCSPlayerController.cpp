@@ -16,7 +16,9 @@
 #include "Score/SeikanScoreComponent.h"
 #include "Score/SeikanScoreHud.h"
 #include "Cargo/CargoRing.h"
+#include "Cargo/CargoTargetingComponent.h"
 #include "Ship/SeikanShipPawn.h"
+#include "Ship/SeikanShipReasons.h"
 
 namespace
 {
@@ -93,8 +95,31 @@ void AFCSPlayerController::OnPossess(APawn* InPawn)
 
 void AFCSPlayerController::OnUnPossess()
 {
+	// Before Super, while GetPawn() is still the ship whose view has the aim override.
+	StopAim();
 	Super::OnUnPossess();
+}
+
+void AFCSPlayerController::StartAim()
+{
+	bAimHeld = true;
+	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
+	{
+		Ship->SetFOVOverride(SeikanShipReasons::Aim, AimFOVDeg);
+	}
+}
+
+void AFCSPlayerController::StopAim()
+{
+	if (!bAimHeld)
+	{
+		return;
+	}
 	bAimHeld = false;
+	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
+	{
+		Ship->ClearFOVOverride(SeikanShipReasons::Aim);
+	}
 }
 
 void AFCSPlayerController::SetupInputComponent()
@@ -139,6 +164,10 @@ void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 			Out.CargoCount = Ring->GetHeldCount();
 			Out.CargoMax = Ring->GetCapacity();
 		}
+		for (const FCargoTarget& Target : SeikanShip->GetTargetingComponent()->GetTargets())
+		{
+			Out.Rings.Add(FHudAimRing{ Target.ScreenPos, Target.ProjectedRadiusPx, Target.AgeS });
+		}
 	}
 }
 
@@ -157,7 +186,7 @@ void AFCSPlayerController::TogglePauseMenu()
 void AFCSPlayerController::OpenPauseMenu()
 {
 	// The menu takes the cursor, so IA_Aim's release may never reach the action.
-	bAimHeld = false;
+	StopAim();
     if (IsPrototypeDebugOpen()) TogglePrototypeDebug();
 	if (IsPauseMenuOpen())
 	{
@@ -202,7 +231,7 @@ void AFCSPlayerController::ClosePauseMenu()
 bool AFCSPlayerController::IsPrototypeDebugOpen() const { return PrototypeDebug && PrototypeDebug->IsInViewport(); }
 void AFCSPlayerController::TogglePrototypeDebug() {
     // The debug widget takes the cursor, so IA_Aim's release may never reach the action.
-    bAimHeld = false;
+    StopAim();
     if (IsPauseMenuOpen()) return;
     if (IsPrototypeDebugOpen()) {
         PrototypeDebug->RemoveFromParent();SetInputMode(FInputModeGameOnly());SetShowMouseCursor(false);return;

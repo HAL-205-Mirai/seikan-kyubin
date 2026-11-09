@@ -131,20 +131,21 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a full age ring is at its size"), FHudAimState::Scale(1.f), 1.f, 0.001f);
 	TestFalse(TEXT("a ring is not locked before one second"), FHudAimState::IsLocked(0.9f));
 	TestTrue(TEXT("a ring locks at one second"), FHudAimState::IsLocked(1.f));
+	TestEqual(TEXT("a locked ring holds its angle"), FHudAimState::Spin(2.f), 180.f, 0.001f);
 
 	FHudAimState Aim;
-	const FHudAimRing Ring{ 7, FVector2f(100.f, 100.f), 20.f, 0.f };
-	Aim.Update(0.5f, TConstArrayView<FHudAimRing>(&Ring, 1));
-	TestEqual(TEXT("a new ring starts at zero"), Aim.Rings[0].Age, 0.f, 0.001f);
-	Aim.Update(0.5f, TConstArrayView<FHudAimRing>(&Ring, 1));
-	TestEqual(TEXT("a tracked ring ages"), Aim.Rings[0].Age, 0.5f, 0.001f);
-	Aim.Update(0.5f, TConstArrayView<FHudAimRing>());
+	const FHudAimRing Ring{ FVector2f(100.f, 100.f), 20.f, 0.3f };
+	Aim.Update(TConstArrayView<FHudAimRing>(&Ring, 1));
+	TestEqual(TEXT("a ring shows the feed's age"), Aim.Rings[0].Age, 0.3f, 0.001f);
+	Aim.Update(TConstArrayView<FHudAimRing>(&Ring, 1));
+	TestEqual(TEXT("the HUD does not age a ring on its own"), Aim.Rings[0].Age, 0.3f, 0.001f);
+	Aim.Update(TConstArrayView<FHudAimRing>());
 	TestTrue(TEXT("rings the feed no longer lists are dropped"), Aim.Rings.IsEmpty());
 
 	// A new session restarts the HUD from the frame's energy and forgets the old combo, rows, ghost and rings.
 	FHudAimState OldAim;
-	const FHudAimRing Locked{ 1, FVector2f(10.f, 10.f), 4.f, 0.f };
-	OldAim.Update(1.f, TConstArrayView<FHudAimRing>(&Locked, 1));
+	const FHudAimRing Locked{ FVector2f(10.f, 10.f), 4.f, 1.f };
+	OldAim.Update(TConstArrayView<FHudAimRing>(&Locked, 1));
 	FHudInstrumentState OldInstrument;
 	OldInstrument.DisplayEnergy = 0.9f;
 
@@ -294,20 +295,13 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	}
 
 	// The guards the fix series added, pinned so they stay.
-	TestEqual(TEXT("a non-finite projection falls back to the ring floor"), FHudAimState::Radius(std::numeric_limits<float>::quiet_NaN()), 12.f, 0.001f);
+	TestEqual(TEXT("a non-finite projection falls back to the ring floor"), FHudAimState::Radius(std::numeric_limits<float>::quiet_NaN(), 2.f), 12.f, 0.001f);
+	TestEqual(TEXT("the ring is the planet's size times the ratio, plus the clearance"), FHudAimState::Radius(50.f, 2.f), 106.f, 0.001f);
+	TestEqual(TEXT("a far planet's ring keeps the floor"), FHudAimState::Radius(2.f, 2.f), 12.f, 0.001f);
 	{
 		FHudComboState NoBlink;
 		NoBlink.Tuning.TimerBlinkPeriod = 0.f;
 		TestEqual(TEXT("no blink period leaves the timer bar at full alpha"), NoBlink.TimerAlpha(0.f), 1.f, 0.001f);
-	}
-	{
-		FHudAimState IdentityLess;
-		const FHudAimRing First{ INDEX_NONE, FVector2f(10.f, 10.f), 4.f, 0.f };
-		const FHudAimRing Second{ INDEX_NONE, FVector2f(30.f, 10.f), 4.f, 0.5f };
-		IdentityLess.Update(0.f, { First, Second });
-		IdentityLess.Update(1.f, { First, Second });
-		TestEqual(TEXT("the first identity-less ring ages on its own"), IdentityLess.Rings[0].Age, 1.f, 0.001f);
-		TestEqual(TEXT("the second identity-less ring does not inherit the first's age"), IdentityLess.Rings[1].Age, 1.5f, 0.001f);
 	}
 
 	return true;

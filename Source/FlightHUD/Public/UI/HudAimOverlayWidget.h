@@ -58,6 +58,10 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float RingThickness = 1.2f;
 
+	/** The ring's radius over the planet's on-screen radius, before the 6 px clearance; 2 is twice the planet's size. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Ring", meta = (ClampMin = 1))
+	float RingSizeRatio = 2.f;
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Color")
 	FLinearColor CrosshairColor;
 

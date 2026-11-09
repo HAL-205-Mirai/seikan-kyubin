@@ -463,6 +463,30 @@ void FCargoRingSpec::Define()
 			TestEqual(TEXT("launches after the cooldown"), Ring->GetHeldCount(), 2);
 		});
 
+		It("launches one cargo per volley aim point on one step, under one cooldown", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(4);
+			Ring->LaunchCooldownS = 0.3f;
+			const FVector Forward = Ring->GetActorLocation() + Ring->GetActorForwardVector() * 5000.0;
+			const FVector Right = Ring->GetActorLocation() + Ring->GetActorRightVector() * 5000.0;
+			Ring->QueueVolley({ Forward, Right, Forward });
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("three launched at once"), Ring->GetHeldCount(), 1);
+
+			Ring->QueueVolley({ Forward });
+			Ring->StepRing(0.1f);
+			TestEqual(TEXT("the volley's cooldown drops the next request"), Ring->GetHeldCount(), 1);
+		});
+
+		It("drops volley aim points past the held count", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(2);
+			const FVector AimPoint = Ring->GetActorLocation() + Ring->GetActorForwardVector() * 5000.0;
+			Ring->QueueVolley({ AimPoint, AimPoint, AimPoint });
+			Ring->StepRing(0.01f);
+			TestEqual(TEXT("both held cargo launched"), Ring->GetHeldCount(), 0);
+		});
+
 		It("does nothing on an empty ring", [this]()
 		{
 			ACargoRing* Ring = SpawnRing(0);

@@ -33,6 +33,14 @@ BEGIN_DEFINE_SPEC(FPlanetCaptureSpec, "SeikanKyubin.World.PlanetCapture",
 		return Cargo;
 	}
 
+	/** Launched outside the 600 cm capture sphere at the centre, then put at Location as if it had flown there. */
+	ACargoActor* FlyCargoInto(const FVector& Location)
+	{
+		ACargoActor* Cargo = LaunchCargoAt(FVector(700.0, 0.0, 0.0), FVector::ZeroVector);
+		Cargo->SetActorLocation(Location);
+		return Cargo;
+	}
+
 	void TickActor(AActor* Actor, const float DeltaSeconds)
 	{
 		Actor->Tick(DeltaSeconds);
@@ -60,7 +68,7 @@ void FPlanetCaptureSpec::Define()
 	It("flies a launched cargo into the planet at its launch speed and destroys it on the surface", [this]()
 	{
 		SpawnPlanet(false);
-		ACargoActor* Cargo = LaunchCargoAt(FVector(500.0, 0.0, 0.0), FVector::ZeroVector);
+		ACargoActor* Cargo = FlyCargoInto(FVector(500.0, 0.0, 0.0));
 		const double LaunchSpeed = Cargo->GetVelocity().Size();
 
 		TickActor(Cargo, 0.f);
@@ -81,7 +89,7 @@ void FPlanetCaptureSpec::Define()
 		Planet->CaptureOverrides.AccelerationCmS2 = -1.e6f;
 		Planet->CaptureOverrides.bOverride_MinimumSpeedCmS = true;
 		Planet->CaptureOverrides.MinimumSpeedCmS = 300.f;
-		ACargoActor* Cargo = LaunchCargoAt(FVector(500.0, 0.0, 0.0), FVector::ZeroVector);
+		ACargoActor* Cargo = FlyCargoInto(FVector(500.0, 0.0, 0.0));
 
 		TickActor(Cargo, 0.f);
 		TickActor(Cargo, 0.1f);
@@ -96,6 +104,29 @@ void FPlanetCaptureSpec::Define()
 		SpawnPlanet(false);
 		ACargoActor* Cargo = LaunchCargoAt(FVector(-2000.0, 0.0, 0.0), FVector(2000.0, 0.0, 0.0));
 		Cargo->SetActorLocation(FVector(2000.0, 0.0, 0.0));
+
+		TickActor(Cargo, 0.f);
+		TestTrue(TEXT("absorbed"), Cargo->GetState() == ECargoState::Absorbed);
+	});
+
+	It("does not capture a cargo launched inside the capture sphere that flies past the body", [this]()
+	{
+		SpawnPlanet(false);
+		ACargoActor* Cargo = LaunchCargoAt(FVector(500.0, 0.0, 0.0), FVector(500.0, 1000.0, 0.0));
+
+		TickActor(Cargo, 0.f);
+		TestTrue(TEXT("not absorbed at the launch point"), Cargo->GetState() != ECargoState::Absorbed);
+
+		Cargo->SetActorLocation(FVector(500.0, 1000.0, 0.0));
+		TickActor(Cargo, 0.f);
+		TestTrue(TEXT("not absorbed after flying past"), Cargo->GetState() != ECargoState::Absorbed);
+	});
+
+	It("captures a cargo launched inside the capture sphere once it reaches the body", [this]()
+	{
+		SpawnPlanet(false);
+		ACargoActor* Cargo = LaunchCargoAt(FVector(500.0, 0.0, 0.0), FVector::ZeroVector);
+		Cargo->SetActorLocation(FVector(300.0, 0.0, 0.0));
 
 		TickActor(Cargo, 0.f);
 		TestTrue(TEXT("absorbed"), Cargo->GetState() == ECargoState::Absorbed);
@@ -161,9 +192,10 @@ void FPlanetCaptureSpec::Define()
 		ASeikanShipPawn* Ship = World->SpawnActor<ASeikanShipPawn>(FVector(100000.0, 0.0, 0.0), FRotator::ZeroRotator);
 		USeikanScoreComponent* Score = Ship->GetScoreComponent();
 		Score->SetTuningForTest(SeikanScoreTest::MakeTestTuning(Ship));
-		ACargoActor* Cargo = World->SpawnActor<ACargoActor>(FVector(500.0, 0.0, 0.0), FRotator::ZeroRotator);
+		ACargoActor* Cargo = World->SpawnActor<ACargoActor>(FVector(700.0, 0.0, 0.0), FRotator::ZeroRotator);
 		Cargo->SetInstigator(Ship);
 		TestTrue(TEXT("launched"), Cargo->Launch(FVector::ZeroVector, FVector::ZeroVector));
+		Cargo->SetActorLocation(FVector(500.0, 0.0, 0.0));
 
 		TickActor(Cargo, 0.f);
 		TickActor(Cargo, 1.f);

@@ -249,7 +249,7 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 
 	const TConstArrayView<FHudAimRing> Feed = Frame.Mode == EHudMode::FreeCam ? TConstArrayView<FHudAimRing>() : TConstArrayView<FHudAimRing>(Frame.Rings);
-	Aim.Update(InDeltaTime, Feed);
+	Aim.Update(Feed);
 
 	UpdateTextBlocks();
 }
@@ -365,17 +365,18 @@ FHudFrameInput UFlightHUDWidget::GatherFixedPreviewInput() const
 
 	if (In.Mode == EHudMode::Aiming)
 	{
-		AddDemoRings(In);
+		// A still frame shows the acquiring ring halfway in, not at its invisible first frame.
+		AddDemoRings(In, 0.5f);
 	}
 	return In;
 }
 
-void UFlightHUDWidget::AddDemoRings(FHudFrameInput& In) const
+void UFlightHUDWidget::AddDemoRings(FHudFrameInput& In, float AcquiringAge) const
 {
-	// One target that has been held long enough to lock, one that has just appeared.
+	// One target that has been held long enough to lock, one that is still being acquired.
 	const FVector2f Center = Metrics.ViewportPx * 0.5f;
-	In.Rings.Add(FHudAimRing{ 1, Center + FVector2f(-150.f, -40.f) * Metrics.S, 46.f * Metrics.S, 1.2f });
-	In.Rings.Add(FHudAimRing{ 2, Center + FVector2f(170.f, 50.f) * Metrics.S, 28.f * Metrics.S, 0.f });
+	In.Rings.Add(FHudAimRing{ Center + FVector2f(-150.f, -40.f) * Metrics.S, 46.f * Metrics.S, 1.2f });
+	In.Rings.Add(FHudAimRing{ Center + FVector2f(170.f, 50.f) * Metrics.S, 28.f * Metrics.S, AcquiringAge });
 }
 
 FHudFrameInput UFlightHUDWidget::GatherDemoInput() const
@@ -406,7 +407,7 @@ FHudFrameInput UFlightHUDWidget::GatherDemoInput() const
 	}
 	if (In.Mode == EHudMode::Aiming)
 	{
-		AddDemoRings(In);
+		AddDemoRings(In, Time - DemoAimStart);
 		In.Status = TEXT("TARGETING / 2 目標");
 	}
 	if (In.Mode == EHudMode::FreeCam)

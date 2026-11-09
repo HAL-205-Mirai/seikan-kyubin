@@ -127,13 +127,19 @@ struct FHudSettle
 /** A tracked target already projected to screen pixels by the feeding system. */
 struct FHudAimRing
 {
-	/** Unique per frame. INDEX_NONE means "no identity": the ring is matched to the feed slot instead. */
-	int32 Id = INDEX_NONE;
 	FVector2f ScreenPos = FVector2f::ZeroVector;
 	float ProjectedRadiusPx = 0.f;
 
-	/** A new ring starts at 0; a feed may start it later so the demo can show an already locked target. */
+	/** Seconds since the target was acquired; the feed owns it, so the ring shows the same lock the gameplay fires on. */
 	float Age = 0.f;
+};
+
+/** The TRACK frame round the viewport centre, in design units; targeting and the overlay share it. */
+struct FHudAimFrame
+{
+	static constexpr float HalfWidth = 180.f;
+	static constexpr float HalfHeight = 101.25f;
+	static constexpr float Corner = 14.f;
 };
 
 /**
