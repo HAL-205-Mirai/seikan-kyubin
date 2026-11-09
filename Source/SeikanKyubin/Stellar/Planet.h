@@ -48,7 +48,7 @@ public:
 
 	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass);
 
-	/** The visual catalogue this planet takes its mesh, material and glow from. */
+	/** The only source of this planet's mesh, material and glow; without it the planet has no mesh. */
 	UPROPERTY(EditDefaultsOnly, Category="Visual") TObjectPtr<UPlanetVisualDefinition> VisualDefinition;
 	/** The look in VisualDefinition; its mesh sets the body radius. */
 	UPROPERTY(EditDefaultsOnly, Category="Visual", meta=(GetOptions="GetVisualIdOptions")) FName VisualId;

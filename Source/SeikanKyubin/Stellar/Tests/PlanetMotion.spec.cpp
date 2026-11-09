@@ -8,17 +8,19 @@
 #include "Stellar/Planet.h"
 #include "Stellar/StellarOrbitActor.h"
 #include "Stellar/StellarSystemDefinition.h"
+#include "Stellar/Tests/StellarScopedPlanetVisual.h"
 
 BEGIN_DEFINE_SPEC(FStellarPlanetMotionSpec, "SeikanKyubin.Stellar.Motion",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UWorld* World = nullptr;
 	UStaticMesh* Sphere = nullptr;
 	AStellarOrbitActor* Orbit = nullptr;
+	TUniquePtr<FStellarScopedPlanetVisual> PlanetVisual;
 
 	APlanet* BeginPlanet(float InitialPhaseDeg, float OrbitalSpeedDegS, float TimeScale)
 	{
 		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
-		Planet->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(Sphere);
+		PlanetVisual->ApplyTo(*Planet);
 		FPlanetSpawnParams Params;
 		Params.Orbit = Orbit;
 		Params.TimeScale = TimeScale;
@@ -44,6 +46,7 @@ void FStellarPlanetMotionSpec::Define()
 		World = UWorld::CreateWorld(EWorldType::Game, false);
 		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
 		Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		PlanetVisual = MakeUnique<FStellarScopedPlanetVisual>(Sphere);
 		Orbit = World->SpawnActor<AStellarOrbitActor>(FVector(300, -800, 400), FRotator(30, 20, 10));
 		FOrbitDefinition Definition;
 		Definition.Shape = EStellarOrbitShape::Ellipse;
@@ -57,6 +60,7 @@ void FStellarPlanetMotionSpec::Define()
 		GEngine->DestroyWorldContext(World);
 		World->DestroyWorld(false);
 		World = nullptr;
+		PlanetVisual.Reset();
 		Sphere = nullptr;
 		Orbit = nullptr;
 	});

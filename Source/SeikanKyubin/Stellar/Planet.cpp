@@ -218,12 +218,12 @@ bool APlanet::HasMotion() const
 void APlanet::ApplyVisualDefinition()
 {
 	DestroyGlow();
+	PrimaryMesh->SetStaticMesh(nullptr);
+	PrimaryMesh->EmptyOverrideMaterials();
 	if (!VisualDefinition)
 	{
 		return;
 	}
-	PrimaryMesh->SetStaticMesh(nullptr);
-	PrimaryMesh->EmptyOverrideMaterials();
 	const FPlanetVisual* Visual = VisualDefinition->FindVisual(VisualId);
 	if (!Visual)
 	{

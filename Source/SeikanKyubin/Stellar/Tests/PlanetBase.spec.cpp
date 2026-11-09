@@ -12,11 +12,13 @@
 #include "Stellar/StellarOrbitActor.h"
 #include "Stellar/StellarOrbitMath.h"
 #include "Stellar/StellarSystemDefinition.h"
+#include "Stellar/Tests/StellarScopedPlanetVisual.h"
 
 BEGIN_DEFINE_SPEC(FStellarPlanetBaseSpec, "SeikanKyubin.Stellar.PlanetBase",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UWorld* World = nullptr;
 	UStaticMesh* Sphere = nullptr;
+	TUniquePtr<FStellarScopedPlanetVisual> PlanetVisual;
 END_DEFINE_SPEC(FStellarPlanetBaseSpec)
 
 void FStellarPlanetBaseSpec::Define()
@@ -27,6 +29,7 @@ void FStellarPlanetBaseSpec::Define()
 		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
 		Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 		TestNotNull(TEXT("engine sphere fixture"), Sphere);
+		PlanetVisual = MakeUnique<FStellarScopedPlanetVisual>(Sphere);
 	});
 
 	AfterEach([this]()
@@ -34,6 +37,7 @@ void FStellarPlanetBaseSpec::Define()
 		GEngine->DestroyWorldContext(World);
 		World->DestroyWorld(false);
 		World = nullptr;
+		PlanetVisual.Reset();
 		Sphere = nullptr;
 	});
 
@@ -43,7 +47,7 @@ void FStellarPlanetBaseSpec::Define()
 		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
 		UStaticMeshComponent* Mesh = Planet->FindComponentByClass<UStaticMeshComponent>();
 		USphereComponent* Collision = Planet->FindComponentByClass<USphereComponent>();
-		Mesh->SetStaticMesh(Sphere);
+		PlanetVisual->ApplyTo(*Planet);
 		FPlanetSpawnParams Params;
 		Params.PlanetId = TEXT("planet-5");
 		Params.Scale = 2.f;
@@ -85,8 +89,7 @@ void FStellarPlanetBaseSpec::Define()
 		Orbit->InitializeFromDefinition(Definition);
 		const FTransform SpawnTransform(FRotator(10, 40, 20), FVector(1, 2, 3), FVector(5.f));
 		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), SpawnTransform);
-		UStaticMeshComponent* Mesh = Planet->FindComponentByClass<UStaticMeshComponent>();
-		Mesh->SetStaticMesh(Sphere);
+		PlanetVisual->ApplyTo(*Planet);
 		FPlanetSpawnParams Params;
 		Params.Orbit = Orbit;
 		Params.InitialPhaseDeg = 73.f;
@@ -100,7 +103,7 @@ void FStellarPlanetBaseSpec::Define()
 		Planet->SetActorScale3D(FVector(4.f));
 		Planet->RerunConstructionScripts();
 		USphereComponent* Collision = Planet->FindComponentByClass<USphereComponent>();
-		Mesh = Planet->FindComponentByClass<UStaticMeshComponent>();
+		const UStaticMeshComponent* Mesh = Planet->FindComponentByClass<UStaticMeshComponent>();
 		TestEqual(TEXT("orbit retained"), Planet->Orbit.Get(), Orbit);
 		TestTrue(TEXT("reconstructed placement"), Planet->GetActorLocation().Equals(Expected, 0.01));
 		TestEqual(TEXT("actor scale fixed"), Planet->GetActorScale3D(), FVector::OneVector);
@@ -142,7 +145,7 @@ void FStellarPlanetBaseSpec::Define()
 	{
 		if (!Sphere) return;
 		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
-		Planet->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(Sphere);
+		PlanetVisual->ApplyTo(*Planet);
 		Planet->CaptureOverrides.bOverride_CaptureRadiusScale = true;
 		Planet->CaptureOverrides.CaptureRadiusScale = 1.5f;
 		FPlanetSpawnParams Params;
@@ -167,11 +170,14 @@ void FStellarPlanetBaseSpec::Define()
 		TestEqual(TEXT("scaled offset"), StellarOrbitMath::CenteredMeshOffset(FVector(10, 0, -5), 2.f), FVector(-20, 0, 10));
 	});
 
-	It("returns zero radii without a mesh and preserves unbound planet placement", [this]()
+	It("drops a mesh not taken from a visual definition, returns zero radii, and preserves unbound placement", [this]()
 	{
 		APlanet* Planet = World->SpawnActor<APlanet>(FVector(100, 200, 300), FRotator::ZeroRotator);
+		Planet->VisualDefinition = nullptr;
+		Planet->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(Sphere);
 		Planet->InitializeFromSystem(FPlanetSpawnParams());
 		Planet->RerunConstructionScripts();
+		TestNull(TEXT("no mesh"), Planet->FindComponentByClass<UStaticMeshComponent>()->GetStaticMesh());
 		TestEqual(TEXT("body radius"), Planet->GetBodyRadiusCm(), 0.f);
 		TestEqual(TEXT("collision radius"), Planet->GetCollisionRadiusCm(), 0.f);
 		TestEqual(TEXT("physical radius"), Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 0.f);
