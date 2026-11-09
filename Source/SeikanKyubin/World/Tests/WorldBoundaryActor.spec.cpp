@@ -59,7 +59,7 @@ void FWorldBoundaryActorSpec::Define()
 		Actor->ExtentCm = 5000.f;
 		Actor->Shape = EWorldBoundaryShape::Box;
 		const WorldBoundaryMath::FBoundary Boundary = Actor->GetBoundary();
-		TestTrue(TEXT("box"), Boundary.Shape == WorldBoundaryMath::EShape::Box);
+		TestTrue(TEXT("box"), Boundary.Shape == EWorldBoundaryShape::Box);
 		TestEqual(TEXT("extent"), Boundary.Extent, 5000.0);
 		TestEqual(TEXT("centre"), Boundary.Centre, Where.GetLocation());
 		TestTrue(TEXT("rotation"), Boundary.Rotation.Equals(Where.GetRotation(), 1e-6));

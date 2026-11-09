@@ -77,13 +77,12 @@ bool UWorldBoundaryVisualComponent::InitializeBoundary(const WorldBoundaryMath::
 	AActor* Ship, UMaterialInterface* Material)
 {
 	if (!GetOwner() || !Ship || !Material || !FMath::IsFinite(Boundary.Extent) || Boundary.Extent <= 0.0
-		|| Boundary.Centre.ContainsNaN() || Boundary.Rotation.ContainsNaN() || !Boundary.Rotation.IsNormalized()
-		|| (Boundary.Shape != WorldBoundaryMath::EShape::Sphere && Boundary.Shape != WorldBoundaryMath::EShape::Box))
+		|| Boundary.Centre.ContainsNaN() || Boundary.Rotation.ContainsNaN() || !Boundary.Rotation.IsNormalized())
 	{
 		return false;
 	}
 
-	const bool bSphere = Boundary.Shape == WorldBoundaryMath::EShape::Sphere;
+	const bool bSphere = Boundary.Shape == EWorldBoundaryShape::Sphere;
 	if (Surface) Surface->DestroyComponent();
 	DynamicMaterial = nullptr;
 	Surface = NewObject<UProceduralMeshComponent>(GetOwner());

@@ -1,18 +1,20 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "WorldBoundaryMath.generated.h"
 
-namespace WorldBoundaryMath
-{
-enum class EShape : uint8
+UENUM(BlueprintType)
+enum class EWorldBoundaryShape : uint8
 {
 	Sphere,
 	Box
 };
 
+namespace WorldBoundaryMath
+{
 struct FBoundary
 {
-	EShape Shape = EShape::Sphere;
+	EWorldBoundaryShape Shape = EWorldBoundaryShape::Sphere;
 	FVector Centre = FVector::ZeroVector;
 	FQuat Rotation = FQuat::Identity;
 	double Extent = 26000.0;
@@ -31,7 +33,7 @@ struct FContactState
 		FVector Offset = Centre - Boundary.Centre;
 		double Distance;
 		FVector Normal;
-		if (Boundary.Shape == EShape::Sphere)
+		if (Boundary.Shape == EWorldBoundaryShape::Sphere)
 		{
 			Distance = Offset.Size();
 			Normal = Offset.GetSafeNormal();
@@ -53,7 +55,7 @@ struct FContactState
 		}
 		if (Distance < Limit || !bArmed) return false;
 		bArmed = false;
-		if (Boundary.Shape == EShape::Sphere)
+		if (Boundary.Shape == EWorldBoundaryShape::Sphere)
 		{
 			SurfacePoint = Boundary.Centre + Normal * Boundary.Extent;
 		}
@@ -73,9 +75,8 @@ struct FContactState
 // Centre is the world-space centre of the actual collision sphere, not the actor origin.
 inline bool Constrain(const FBoundary& Boundary, double Radius, FVector& Centre, FVector& Velocity)
 {
-	if ((Boundary.Shape != EShape::Sphere && Boundary.Shape != EShape::Box)
-		|| Boundary.Centre.ContainsNaN() || Centre.ContainsNaN() || Velocity.ContainsNaN()
-		|| (Boundary.Shape == EShape::Box && (Boundary.Rotation.ContainsNaN() || !Boundary.Rotation.IsNormalized()))
+	if (Boundary.Centre.ContainsNaN() || Centre.ContainsNaN() || Velocity.ContainsNaN()
+		|| (Boundary.Shape == EWorldBoundaryShape::Box && (Boundary.Rotation.ContainsNaN() || !Boundary.Rotation.IsNormalized()))
 		|| !FMath::IsFinite(Boundary.Extent) || !FMath::IsFinite(Radius)
 		|| Radius < 0.0 || Radius >= Boundary.Extent)
 	{
@@ -83,7 +84,7 @@ inline bool Constrain(const FBoundary& Boundary, double Radius, FVector& Centre,
 	}
 
 	const double Limit = Boundary.Extent - Radius;
-	if (Boundary.Shape == EShape::Sphere)
+	if (Boundary.Shape == EWorldBoundaryShape::Sphere)
 	{
 		const FVector Offset = Centre - Boundary.Centre;
 		const double Distance = Offset.Size();

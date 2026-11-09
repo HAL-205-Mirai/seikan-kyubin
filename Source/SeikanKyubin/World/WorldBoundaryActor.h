@@ -5,13 +5,6 @@
 #include "World/WorldBoundaryMath.h"
 #include "WorldBoundaryActor.generated.h"
 
-UENUM(BlueprintType)
-enum class EWorldBoundaryShape : uint8
-{
-	Sphere,
-	Box
-};
-
 /** The level's play area: centred on this actor and turned with it. A level holds at most one. */
 UCLASS()
 class SEIKANKYUBIN_API AWorldBoundaryActor : public AActor

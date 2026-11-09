@@ -33,7 +33,7 @@ AWorldBoundaryActor* AWorldBoundaryActor::FindSingle(UWorld& World, const TCHAR*
 WorldBoundaryMath::FBoundary AWorldBoundaryActor::GetBoundary() const
 {
 	WorldBoundaryMath::FBoundary Boundary;
-	Boundary.Shape = Shape == EWorldBoundaryShape::Box ? WorldBoundaryMath::EShape::Box : WorldBoundaryMath::EShape::Sphere;
+	Boundary.Shape = Shape;
 	Boundary.Centre = GetActorLocation();
 	Boundary.Rotation = GetActorQuat();
 	Boundary.Extent = ExtentCm;
