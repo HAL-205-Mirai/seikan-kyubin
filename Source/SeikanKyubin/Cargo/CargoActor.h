@@ -7,7 +7,7 @@
 class UCargoDefinition;
 class USphereComponent;
 class UStaticMeshComponent;
-class APlanetActor;
+class APlanet;
 
 UENUM(BlueprintType)
 enum class ECargoState : uint8
@@ -190,10 +190,10 @@ private:
 	void Settle();
 
 	/** The capturing planet whose capture sphere this tick's flight segment touched, or null. */
-	APlanetActor* FindCapturingPlanet() const;
+	APlanet* FindCapturingPlanet() const;
 
 	/** Stops the physics; TickAbsorb flies the cargo into the planet at its own speed. */
-	void BeginAbsorb(APlanetActor& Planet);
+	void BeginAbsorb(APlanet& Planet);
 
 	void TickAbsorb(float DeltaSeconds);
 
@@ -239,10 +239,10 @@ private:
 	FVector LastFlyingLocation = FVector::ZeroVector;
 
 	/** Planets whose capture sphere held the launch point; they capture this cargo only when it reaches their body. */
-	TArray<TWeakObjectPtr<APlanetActor>> PlanetsAroundLaunch;
+	TArray<TWeakObjectPtr<APlanet>> PlanetsAroundLaunch;
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
-	TWeakObjectPtr<APlanetActor> AbsorbingPlanet;
+	TWeakObjectPtr<APlanet> AbsorbingPlanet;
 	double AbsorbSpeedCmS = 0.0;
 	double AbsorbFromDistanceCm = 0.0;
 	FVector AbsorbFromMeshScale = FVector::OneVector;

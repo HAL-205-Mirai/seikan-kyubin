@@ -14,6 +14,7 @@
 #include "Ship/SeikanShipPawn.h"
 #include "Ship/Tests/SeikanShipTestTuning.h"
 #include "UObject/UnrealType.h"
+#include "Stellar/StellarSystemActor.h"
 #include "World/SolarSystemActor.h"
 #include "World/WorldBoundaryVisualComponent.h"
 
@@ -530,26 +531,23 @@ void FSeikanShipPawnSpec::Define()
 			Ring->GetActorLocation().Equals(RingPoint->GetComponentLocation(), 0.01));
 	});
 
-	It("measures the distance to the solar system's centre in metres", [this]()
+	It("measures the distance to the nearest stellar system's centre in metres", [this]()
 	{
 		if (!World)
 		{
 			return;
 		}
-		// An empty assembly is all this test needs: the actor's location. It reports its missing star on spawn.
-		AddExpectedMessagePlain(TEXT("the assembly needs a star"), EAutomationExpectedMessageFlags::Contains, 1);
-		ASolarSystemActor* System = World->SpawnActor<ASolarSystemActor>(FVector(1000.0, 0.0, 0.0), FRotator::ZeroRotator);
-		if (!TestNotNull(TEXT("system spawned"), System))
-		{
-			return;
-		}
+		// A system without a definition is all this test needs: the actor's location.
+		AStellarSystemActor* Near = World->SpawnActor<AStellarSystemActor>(FVector(1000.0, 0.0, 0.0), FRotator::ZeroRotator);
+		AStellarSystemActor* Far = World->SpawnActor<AStellarSystemActor>(FVector(-5000.0, 0.0, 0.0), FRotator::ZeroRotator);
 		ASeikanShipPawn* Ship = SpawnShipAt(FVector(1000.0, 600.0, 0.0));
-		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		if (!TestNotNull(TEXT("near system"), Near) || !TestNotNull(TEXT("far system"), Far) || !TestNotNull(TEXT("ship"), Ship))
 		{
 			return;
 		}
 
-		TestEqual(TEXT("6 m from the system"), Ship->GetDistanceToSystemCentreM(), 6.0f, 1e-4f);
+		TestTrue(TEXT("the nearest system"), Ship->GetNearestStellarSystem() == Near);
+		TestEqual(TEXT("6 m from the nearest system"), Ship->GetDistanceToSystemCentreM(), 6.0f, 1e-4f);
 	});
 
 	It("measures to the world origin when the level has no solar system", [this]()

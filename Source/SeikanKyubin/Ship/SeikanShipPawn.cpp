@@ -30,6 +30,7 @@
 #include "Score/SeikanScoreComponent.h"
 #include "Ship/SeikanShipLog.h"
 #include "Ship/SeikanSpeedFxComponent.h"
+#include "Stellar/StellarSystemActor.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/SolarSystemActor.h"
 #include "World/SolarSystemPreset.h"
@@ -812,31 +813,29 @@ ASeikanShipPawn* ASeikanShipPawn::GetPlayerShip(const UObject* WorldContextObjec
 	return PlayerController ? Cast<ASeikanShipPawn>(PlayerController->GetPawn()) : nullptr;
 }
 
-ASolarSystemActor* ASeikanShipPawn::GetSolarSystem() const
+AStellarSystemActor* ASeikanShipPawn::GetNearestStellarSystem() const
 {
-	ASolarSystemActor* SolarSystem = CachedSolarSystem.Get();
-	if (!IsValid(SolarSystem))
+	// ponytail: scans every system per call; a level holds a few. Keep a registry if that grows.
+	AStellarSystemActor* Nearest = nullptr;
+	double NearestDistanceSq = TNumericLimits<double>::Max();
+	for (AStellarSystemActor* System : TActorRange<AStellarSystemActor>(GetWorld()))
 	{
-		SolarSystem = nullptr;
-		if (UWorld* World = GetWorld())
+		const double DistanceSq = FVector::DistSquared(GetActorLocation(), System->GetActorLocation());
+		if (DistanceSq < NearestDistanceSq)
 		{
-			for (TActorIterator<ASolarSystemActor> It(World); It; ++It)
-			{
-				SolarSystem = *It;
-				break;
-			}
+			Nearest = System;
+			NearestDistanceSq = DistanceSq;
 		}
-		CachedSolarSystem = SolarSystem;
 	}
-	return SolarSystem;
+	return Nearest;
 }
 
 float ASeikanShipPawn::GetDistanceToSystemCentreM() const
 {
-	const ASolarSystemActor* SolarSystem = GetSolarSystem();
+	const AStellarSystemActor* System = GetNearestStellarSystem();
 
 	// The HUD reads metres, like the rest of the gameplay-facing values; the world is in centimetres.
-	const FVector Centre = SolarSystem ? SolarSystem->GetActorLocation() : FVector::ZeroVector;
+	const FVector Centre = System ? System->GetActorLocation() : FVector::ZeroVector;
 	return static_cast<float>(FVector::Dist(GetActorLocation(), Centre) / 100.0);
 }
 

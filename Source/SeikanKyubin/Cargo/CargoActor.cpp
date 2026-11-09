@@ -10,7 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Score/SeikanScoreComponent.h"
 #include "UObject/ConstructorHelpers.h"
-#include "World/PlanetActor.h"
+#include "Stellar/Planet.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCargoActor, Log, All);
 
@@ -107,7 +107,7 @@ bool ACargoActor::Launch(const FVector& AimPoint, const FVector& ShipVelocity)
 	State = ECargoState::Flying;
 	LastFlyingLocation = GetActorLocation();
 	PlanetsAroundLaunch.Reset();
-	for (APlanetActor* Planet : TActorRange<APlanetActor>(GetWorld()))
+	for (APlanet* Planet : TActorRange<APlanet>(GetWorld()))
 	{
 		if (Planet->CanCapture() && FVector::Dist(Planet->GetActorLocation(), LastFlyingLocation) <= Planet->GetCaptureRadius())
 		{
@@ -171,12 +171,12 @@ void ACargoActor::Settle()
 	StartFloating(StayHere);
 }
 
-APlanetActor* ACargoActor::FindCapturingPlanet() const
+APlanet* ACargoActor::FindCapturingPlanet() const
 {
 	// ponytail: walks every planet per flying cargo per tick; planets are few. Cache them in a subsystem if that grows.
-	for (APlanetActor* Planet : TActorRange<APlanetActor>(GetWorld()))
+	for (APlanet* Planet : TActorRange<APlanet>(GetWorld()))
 	{
-		const float Radius = PlanetsAroundLaunch.Contains(Planet) ? Planet->VisualRadius : Planet->GetCaptureRadius();
+		const float Radius = PlanetsAroundLaunch.Contains(Planet) ? Planet->GetBodyRadiusCm() : Planet->GetCaptureRadius();
 		if (Planet->CanCapture() && FMath::PointDistToSegment(Planet->GetActorLocation(), LastFlyingLocation,
 			GetActorLocation()) <= Radius)
 		{
@@ -186,7 +186,7 @@ APlanetActor* ACargoActor::FindCapturingPlanet() const
 	return nullptr;
 }
 
-void ACargoActor::BeginAbsorb(APlanetActor& Planet)
+void ACargoActor::BeginAbsorb(APlanet& Planet)
 {
 	AbsorbSpeedCmS = PhysicsRoot->GetPhysicsLinearVelocity().Size();
 	PhysicsRoot->SetSimulatePhysics(false);
@@ -212,7 +212,7 @@ void ACargoActor::NotifyLauncherOfDelivery() const
 
 void ACargoActor::TickAbsorb(const float DeltaSeconds)
 {
-	APlanetActor* Planet = AbsorbingPlanet.Get();
+	APlanet* Planet = AbsorbingPlanet.Get();
 	if (!Planet)
 	{
 		Destroy();
@@ -227,7 +227,7 @@ void ACargoActor::TickAbsorb(const float DeltaSeconds)
 	const double DistanceCm = FMath::Max(FromCentre.Size() - AbsorbSpeedCmS * DeltaSeconds, 0.0);
 	SetActorLocation(Centre + FromCentre.GetSafeNormal(UE_SMALL_NUMBER, AbsorbHitDirection) * DistanceCm);
 
-	const double SurfaceCm = Planet->VisualRadius;
+	const double SurfaceCm = Planet->GetBodyRadiusCm();
 	const double Progress = FMath::Clamp(
 		(AbsorbFromDistanceCm - DistanceCm) / FMath::Max(AbsorbFromDistanceCm - SurfaceCm, 1.0), 0.0, 1.0);
 	Mesh->SetRelativeScale3D(FMath::Lerp(AbsorbFromMeshScale, FVector::ZeroVector, Progress));
@@ -247,7 +247,7 @@ void ACargoActor::Tick(const float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (State == ECargoState::Flying)
 	{
-		if (APlanetActor* Planet = FindCapturingPlanet())
+		if (APlanet* Planet = FindCapturingPlanet())
 		{
 			BeginAbsorb(*Planet);
 		}

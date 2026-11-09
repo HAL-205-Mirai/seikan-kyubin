@@ -5,7 +5,7 @@
 #include "EnhancedInputComponent.h"
 #include "Flight/Game/FCSPlayerController.h"
 #include "Ship/SeikanShipPawn.h"
-#include "World/PlanetActor.h"
+#include "Stellar/Planet.h"
 
 FVector UCargoLaunchModule::GetAimPoint() const
 {
@@ -35,7 +35,7 @@ TArray<FVector> UCargoLaunchModule::GetVolleyAimPoints() const
 	TArray<FVector> AimPoints;
 	for (const FCargoTarget& Target : Targets)
 	{
-		if (const APlanetActor* Planet = Target.Planet.Get())
+		if (const APlanet* Planet = Target.Planet.Get())
 		{
 			const FVector Centre = Planet->GetActorLocation();
 			const FVector ToCentre = Centre - Origin;

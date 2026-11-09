@@ -4,9 +4,8 @@
 #include "Components/ActorComponent.h"
 #include "CargoTargetingComponent.generated.h"
 
-class APlanetActor;
+class APlanet;
 class APlayerController;
-class ASolarSystemActor;
 
 namespace CargoTargeting
 {
@@ -40,7 +39,7 @@ struct FCargoTarget
 {
 	static constexpr float LockAgeS = 1.f;
 
-	TWeakObjectPtr<APlanetActor> Planet;
+	TWeakObjectPtr<APlanet> Planet;
 	float AgeS = 0.f;
 	/** The ring's centre, viewport pixels: the silhouette's centre, not the projection of the planet's centre. */
 	FVector2f ScreenPos = FVector2f::ZeroVector;
@@ -69,7 +68,7 @@ public:
 	const TArray<FCargoTarget>& GetTargets() const { return Targets; }
 
 private:
-	void RefreshTargets(const APlayerController& Controller, const ASolarSystemActor& System, float DeltaTime);
+	void RefreshTargets(const APlayerController& Controller, float DeltaTime);
 
 	TArray<FCargoTarget> Targets;
 };

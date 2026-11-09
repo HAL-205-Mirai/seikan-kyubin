@@ -8,7 +8,8 @@
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Math/RandomStream.h"
-#include "World/PlanetActor.h"
+#include "Stellar/Planet.h"
+#include "Stellar/Star.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCargoField, Log, All);
 
@@ -255,12 +256,20 @@ FVector ACargoField::GetCentre() const
 TArray<FSphere> ACargoField::GatherObstacles() const
 {
 	TArray<FSphere> Obstacles;
-	for (TActorIterator<APlanetActor> It(GetWorld()); It; ++It)
+	const auto AddBodyBounds = [&Obstacles](const AActor& Body)
 	{
 		FVector Origin;
 		FVector Extent;
-		It->GetActorBounds(false, Origin, Extent);
+		Body.GetActorBounds(false, Origin, Extent);
 		Obstacles.Emplace(Origin, Extent.GetMax());
+	};
+	for (const APlanet* Planet : TActorRange<APlanet>(GetWorld()))
+	{
+		AddBodyBounds(*Planet);
+	}
+	for (const AStar* Star : TActorRange<AStar>(GetWorld()))
+	{
+		AddBodyBounds(*Star);
 	}
 	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
 	{

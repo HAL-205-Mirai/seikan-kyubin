@@ -12,7 +12,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogSeikanScore, Log, All);
 
 namespace SeikanScoreTags
 {
-	/** The actor tag that makes a body a near-miss target besides every APlanetActor. */
+	/** The actor tag that makes a body a near-miss target besides every APlanet and AStar. */
 	const FName NearMissTarget = TEXT("NearMissTarget");
 }
 
@@ -217,7 +217,7 @@ private:
 	FSeikanScoreSnapshot MakeSnapshot() const;
 
 	/**
-	 * Rescans every APlanetActor and every actor tagged NearMissTarget, holding them weakly, chooses each tagged
+	 * Rescans every APlanet, AStar and actor tagged NearMissTarget, holding them weakly, chooses each tagged
 	 * actor's primitive, and drops the latch of any body that has left the list.
 	 */
 	void ScanTargets();

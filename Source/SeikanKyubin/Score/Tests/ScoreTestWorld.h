@@ -14,7 +14,9 @@
 #include "Score/SeikanScoreTuning.h"
 #include "Score/Tests/ScoreTestParams.h"
 #include "Ship/SeikanShipPawn.h"
-#include "World/PlanetActor.h"
+#include "Stellar/Planet.h"
+#include "Stellar/PlanetVisualDefinition.h"
+#include "Stellar/Star.h"
 
 /**
  * The score component spec's shared world setup and helpers. The bare game world and the manual BeginPlay follow the
@@ -72,26 +74,49 @@ namespace SeikanScoreTest
 		return Contact;
 	}
 
-	/**
-	 * A planet at LocationCm with CollisionRadiusCm. Unconstrained, because a constrained body without an orbit snaps
-	 * to the system origin (PlanetActor.cpp, UpdatePlacement).
-	 */
-	inline APlanetActor* SpawnScoreTestPlanet(UWorld* World, const FVector& LocationCm, float CollisionRadiusCm)
+	inline UStaticMesh* LoadEngineSphere()
 	{
-		if (!World)
+		return LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	}
+
+	/** A planet with no orbit at LocationCm: the engine sphere scaled so its body and collision radius are RadiusCm. */
+	inline APlanet* SpawnScoreTestPlanet(UWorld* World, const FVector& LocationCm, float RadiusCm)
+	{
+		UStaticMesh* Sphere = LoadEngineSphere();
+		if (!World || !Sphere)
 		{
 			return nullptr;
 		}
-		APlanetActor* Planet = World->SpawnActorDeferred<APlanetActor>(APlanetActor::StaticClass(),
-			FTransform(LocationCm));
-		if (!Planet)
-		{
-			return nullptr;
-		}
-		Planet->bConstrainToOrbit = false;
-		Planet->CollisionRadius = CollisionRadiusCm;
-		Planet->FinishSpawning(FTransform(LocationCm));
+		UPlanetVisualDefinition* Visual = NewObject<UPlanetVisualDefinition>(World);
+		Visual->Visuals.AddDefaulted_GetRef().Mesh = Sphere;
+		Visual->AssignMissingIds();
+		const FTransform Where(LocationCm);
+		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), Where);
+		Planet->VisualDefinition = Visual;
+		Planet->VisualId = TEXT("visual-0");
+		FPlanetSpawnParams Params;
+		Params.Scale = RadiusCm / static_cast<float>(Sphere->GetBounds().SphereRadius);
+		Planet->InitializeFromSystem(Params);
+		Planet->FinishSpawning(Where);
 		return Planet;
+	}
+
+	/** A star at LocationCm: the engine sphere scaled so its body radius is RadiusCm. */
+	inline AStar* SpawnScoreTestStar(UWorld* World, const FVector& LocationCm, float RadiusCm)
+	{
+		UStaticMesh* Sphere = LoadEngineSphere();
+		if (!World || !Sphere)
+		{
+			return nullptr;
+		}
+		const FTransform Where(LocationCm);
+		AStar* Star = World->SpawnActorDeferred<AStar>(AStar::StaticClass(), Where);
+		Star->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(Sphere);
+		FStarSpawnParams Params;
+		Params.Scale = RadiusCm / static_cast<float>(Sphere->GetBounds().SphereRadius);
+		Star->InitializeFromSystem(Params);
+		Star->FinishSpawning(Where);
+		return Star;
 	}
 
 	/** A plain actor tagged as a near-miss target; its primitive components are added by the caller. */

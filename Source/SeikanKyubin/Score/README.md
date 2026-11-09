@@ -62,8 +62,8 @@ no caller yet; the race flow will call it.
 
 ## Near-miss targets
 
-Every `APlanetActor` (stars included) is a near-miss body; the body's radius comes from its `CollisionRadius`, and a
-tagged actor is measured from the bounds sphere of its largest primitive, chosen at each rescan. Tag any other actor —
+Every `APlanet` and `AStar` is a near-miss body; a planet's radius is `GetCollisionRadiusCm()`, a star's is
+`GetBodyRadiusCm()` (not its glow), and a tagged actor is measured from the bounds sphere of its largest primitive, chosen at each rescan. Tag any other actor —
 debris, cargo, a race gate — with `NearMissTarget` (the tag is `SeikanScoreTags::NearMissTarget` in
 `SeikanScoreComponent.h`) to make it a target. Contact with a target latches it, so the pass that follows the touch
 cannot score; a tagged target never interrupts the combo. A target that is destroyed or untagged drops its latch at
