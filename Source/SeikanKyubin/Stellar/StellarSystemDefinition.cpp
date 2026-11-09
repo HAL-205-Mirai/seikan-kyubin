@@ -1,5 +1,6 @@
 #include "Stellar/StellarSystemDefinition.h"
 
+#include "Misc/DataValidation.h"
 #include "Stellar/StellarIds.h"
 #include "UObject/UnrealType.h"
 
@@ -43,7 +44,34 @@ void UStellarSystemDefinition::PostEditChangeChainProperty(FPropertyChangedChain
 	if (!(Event.ChangeType & EPropertyChangeType::Interactive))
 	{
 		AssignMissingIds();
+		Issues = StellarValidation::ValidateAll(*this);
+		PotentialCollisions = StellarValidation::FindPotentialCollisions(*this);
 	}
 	Super::PostEditChangeChainProperty(Event);
+}
+
+EDataValidationResult UStellarSystemDefinition::IsDataValid(FDataValidationContext& Context) const
+{
+	EDataValidationResult Result = CombineDataValidationResults(Super::IsDataValid(Context), EDataValidationResult::Valid);
+	for (const FStellarValidationIssue& Issue : StellarValidation::ValidateAll(*this))
+	{
+		if (Issue.Severity == EStellarIssueSeverity::Error)
+		{
+			Context.AddError(FText::FromString(Issue.Message));
+			Result = EDataValidationResult::Invalid;
+		}
+		else
+		{
+			Context.AddWarning(FText::FromString(Issue.Message));
+		}
+	}
+	for (const FStellarPotentialCollision& Collision : StellarValidation::FindPotentialCollisions(*this))
+	{
+		Context.AddWarning(FText::FromString(FString::Printf(
+			TEXT("[Planet %s] may collide with %s: orbits %s and %s come within %.0f cm, threshold %.0f cm."),
+			*Collision.PlanetA.ToString(), *Collision.PlanetB.ToString(), *Collision.OrbitIdA.ToString(),
+			*Collision.OrbitIdB.ToString(), Collision.MinimumDistanceCm, Collision.CollisionThresholdCm)));
+	}
+	return Result;
 }
 #endif

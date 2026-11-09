@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "UObject/PropertyText.h"
+#include "Stellar/StellarValidation.h"
 #include "StellarSystemDefinition.generated.h"
 
 class APlanet;
@@ -67,11 +68,17 @@ public:
 	UPROPERTY(EditAnywhere, Category="Bodies") TArray<FOrbitDefinition> Orbits;
 	UPROPERTY(EditAnywhere, Category="Bodies") TArray<FPlanetDefinition> Planets;
 
+	// Validation only; gameplay collision is unaffected.
+	UPROPERTY(EditAnywhere, Category="Validation", meta=(ClampMin="0")) float SafetyMarginCm = 200.f;
+	UPROPERTY(VisibleAnywhere, Transient, Category="Validation") TArray<FStellarValidationIssue> Issues;
+	UPROPERTY(VisibleAnywhere, Transient, Category="Validation") TArray<FStellarPotentialCollision> PotentialCollisions;
+
 	UFUNCTION() TArray<FPropertyTextFName> GetOrbitIdOptions() const;
 
 	void AssignMissingIds();
 
 #if WITH_EDITOR
 	virtual void PostEditChangeChainProperty(FPropertyChangedChainEvent& Event) override;
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
 #endif
 };

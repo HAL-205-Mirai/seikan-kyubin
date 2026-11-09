@@ -81,11 +81,9 @@ void AStellarSystemActor::RebuildBodies()
 	for (int32 Index : Plan.ValidStarIndices)
 	{
 		const FStarDefinition& Entry = Definition->Stars[Index];
-		UClass* Class = Entry.StarClass.LoadSynchronous();
-		if (!Class || !Class->IsChildOf(AStar::StaticClass()) || Class->HasAnyClassFlags(CLASS_Abstract)) continue;
 		const FTransform LocalTransform(Entry.InitialTransform.GetRotation(), Entry.InitialTransform.GetLocation());
 		const FTransform Transform = LocalTransform * RigidTransform;
-		AStar* Star = World->SpawnActor<AStar>(Class, Transform, SpawnParams);
+		AStar* Star = World->SpawnActor<AStar>(Entry.StarClass.LoadSynchronous(), Transform, SpawnParams);
 		if (!Star) continue;
 		FStarSpawnParams Params;
 		Params.StarId = Entry.StarId;
@@ -98,15 +96,14 @@ void AStellarSystemActor::RebuildBodies()
 	{
 		const FPlanetDefinition& Entry = Definition->Planets[Index];
 		AStellarOrbitActor* Orbit = FindOrbit(Entry.OrbitId);
-		UClass* Class = Entry.PlanetClass.LoadSynchronous();
-		if (!Orbit || !Class || !Class->IsChildOf(APlanet::StaticClass()) || Class->HasAnyClassFlags(CLASS_Abstract)) continue;
+		if (!Orbit) continue;
 		const FTransform Transform(Orbit->GetActorQuat(), Orbit->GetOrbitPosition(Entry.InitialPhaseDeg));
-		APlanet* Planet = World->SpawnActor<APlanet>(Class, Transform, SpawnParams);
+		APlanet* Planet = World->SpawnActor<APlanet>(Entry.PlanetClass.LoadSynchronous(), Transform, SpawnParams);
 		if (!Planet) continue;
 		FPlanetSpawnParams Params;
 		Params.PlanetId = Entry.PlanetId;
 		Params.Orbit = Orbit;
-		Params.TimeScale = Definition->TimeScale;
+		Params.TimeScale = FMath::Max(Definition->TimeScale, 0.f);
 		Params.InitialPhaseDeg = Entry.InitialPhaseDeg;
 		Params.OrbitalSpeedDegS = Entry.OrbitalSpeedDegS;
 		Params.SpinAxis = Entry.SpinAxis;

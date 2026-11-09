@@ -1,26 +1,169 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Engine/StaticMesh.h"
+#include "Misc/DataValidation.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarSystemDefinition.h"
 #include "Stellar/StellarValidation.h"
+#include "Stellar/Tests/StellarScopedPlanetVisual.h"
 
 BEGIN_DEFINE_SPEC(FStellarValidationSpec, "SeikanKyubin.Stellar.Validation",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UStellarSystemDefinition* Definition = nullptr;
+	TUniquePtr<FStellarScopedPlanetVisual> PlanetVisual;
+
+	void ExpectOnlyIssue(EStellarIssueSeverity Severity, const TCHAR* Context)
+	{
+		const TArray<FStellarValidationIssue> Issues = StellarValidation::ValidateAll(*Definition);
+		if (!TestEqual(TEXT("one issue"), Issues.Num(), 1)) return;
+		TestTrue(TEXT("severity"), Issues[0].Severity == Severity);
+		TestTrue(TEXT("context"), Issues[0].Message.StartsWith(Context));
+	}
+
+	void ExpectSkippedWithOneError(const TCHAR* Context, int32 Stars, int32 Orbits, int32 Planets)
+	{
+		const FStellarBuildPlan Plan = StellarValidation::BuildPlan(*Definition);
+		TestEqual(TEXT("stars built"), Plan.ValidStarIndices.Num(), Stars);
+		TestEqual(TEXT("orbits built"), Plan.ValidOrbitIndices.Num(), Orbits);
+		TestEqual(TEXT("planets built"), Plan.ValidPlanetIndices.Num(), Planets);
+		ExpectOnlyIssue(EStellarIssueSeverity::Error, Context);
+	}
+
+	void ExpectBuiltWithOnlyIssue(EStellarIssueSeverity Severity, const TCHAR* Context)
+	{
+		const FStellarBuildPlan Plan = StellarValidation::BuildPlan(*Definition);
+		TestEqual(TEXT("planet still built"), Plan.ValidPlanetIndices.Num(), 1);
+		ExpectOnlyIssue(Severity, Context);
+	}
 END_DEFINE_SPEC(FStellarValidationSpec)
 
 void FStellarValidationSpec::Define()
 {
 	BeforeEach([this]()
 	{
+		UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		TestNotNull(TEXT("engine sphere fixture"), Sphere);
+		PlanetVisual = MakeUnique<FStellarScopedPlanetVisual>(Sphere);
 		Definition = NewObject<UStellarSystemDefinition>();
 		Definition->Stars.AddDefaulted_GetRef().StarClass = AStar::StaticClass();
 		Definition->Orbits.AddDefaulted();
 		Definition->Planets.AddDefaulted_GetRef().PlanetClass = APlanet::StaticClass();
 		Definition->AssignMissingIds();
 	});
+
+	AfterEach([this]()
+	{
+		PlanetVisual.Reset();
+		Definition = nullptr;
+	});
+
+	It("reports nothing for a complete definition", [this]()
+	{
+		TestEqual(TEXT("no issues"), StellarValidation::ValidateAll(*Definition).Num(), 0);
+	});
+
+	It("skips a star whose class is not a star", [this]()
+	{
+		Definition->Stars[0].StarClass = TSoftClassPtr<AStar>(FSoftObjectPath(APlanet::StaticClass()));
+		ExpectSkippedWithOneError(TEXT("[Star star-0]"), 0, 1, 1);
+	});
+
+	It("skips a planet whose class is not a planet", [this]()
+	{
+		Definition->Planets[0].PlanetClass = TSoftClassPtr<APlanet>(FSoftObjectPath(AStar::StaticClass()));
+		ExpectSkippedWithOneError(TEXT("[Planet planet-0]"), 1, 1, 0);
+	});
+
+	It("skips a star with a non-positive scale", [this]()
+	{
+		Definition->Stars[0].Scale = 0.f;
+		ExpectSkippedWithOneError(TEXT("[Star star-0]"), 0, 1, 1);
+	});
+
+	It("skips a planet with a non-positive scale", [this]()
+	{
+		Definition->Planets[0].Scale = 0.f;
+		ExpectSkippedWithOneError(TEXT("[Planet planet-0]"), 1, 1, 0);
+	});
+
+	It("skips a planet with a non-positive collision scale", [this]()
+	{
+		Definition->Planets[0].CollisionScale = -1.f;
+		ExpectSkippedWithOneError(TEXT("[Planet planet-0]"), 1, 1, 0);
+	});
+
+	It("skips an orbit without a positive axis and the planets on it", [this]()
+	{
+		Definition->Orbits[0].SemiMajorAxis = 0.f;
+		TArray<FStellarValidationIssue> Issues = StellarValidation::ValidateAll(*Definition);
+		const FStellarBuildPlan Plan = StellarValidation::BuildPlan(*Definition);
+		TestEqual(TEXT("orbit skipped"), Plan.ValidOrbitIndices.Num(), 0);
+		TestEqual(TEXT("planet skipped"), Plan.ValidPlanetIndices.Num(), 0);
+		if (!TestEqual(TEXT("orbit and dependent planet errors"), Issues.Num(), 2)) return;
+		TestTrue(TEXT("orbit error first"), Issues[0].Message.StartsWith(TEXT("[Orbit orbit-0]")));
+
+		Definition->Orbits[0].SemiMajorAxis = 1000.f;
+		Definition->Orbits[0].Shape = EStellarOrbitShape::Ellipse;
+		Definition->Orbits[0].SemiMinorAxis = 0.f;
+		TestEqual(TEXT("ellipse minor axis"), StellarValidation::BuildPlan(*Definition).ValidOrbitIndices.Num(), 0);
+	});
+
+	It("reports a negative time scale as an error without skipping bodies", [this]()
+	{
+		Definition->TimeScale = -1.f;
+		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Error, TEXT("[System"));
+	});
+
+	It("warns about an ellipse whose minor axis is the longer one", [this]()
+	{
+		Definition->Orbits[0].Shape = EStellarOrbitShape::Ellipse;
+		Definition->Orbits[0].SemiMajorAxis = 1000.f;
+		Definition->Orbits[0].SemiMinorAxis = 2000.f;
+		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Warning, TEXT("[Orbit orbit-0]"));
+	});
+
+	It("warns about a zero spin axis", [this]()
+	{
+		Definition->Planets[0].SpinAxis = FVector::ZeroVector;
+		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Warning, TEXT("[Planet planet-0]"));
+	});
+
+	It("warns about a system without a star", [this]()
+	{
+		Definition->Stars.Reset();
+		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Warning, TEXT("[System"));
+	});
+
+	It("reports a planet class without a verifiable radius as an error but still builds it", [this]()
+	{
+		PlanetVisual.Reset();
+		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Error, TEXT("[Planet planet-0]"));
+	});
+
+	It("reports a planet class with a zero radius as an error but still builds it", [this]()
+	{
+		PlanetVisual.Reset();
+		PlanetVisual = MakeUnique<FStellarScopedPlanetVisual>(NewObject<UStaticMesh>());
+		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Error, TEXT("[Planet planet-0]"));
+	});
+
+#if WITH_EDITOR
+	It("fails data validation only for errors", [this]()
+	{
+		FDataValidationContext WarningContext;
+		Definition->Planets[0].SpinAxis = FVector::ZeroVector;
+		TestTrue(TEXT("warnings stay valid"), Definition->IsDataValid(WarningContext) == EDataValidationResult::Valid);
+		TestEqual(TEXT("one warning"), static_cast<int32>(WarningContext.GetNumWarnings()), 1);
+
+		FDataValidationContext ErrorContext;
+		Definition->TimeScale = -1.f;
+		Definition->Planets[0].Scale = 0.f;
+		TestTrue(TEXT("errors are invalid"), Definition->IsDataValid(ErrorContext) == EDataValidationResult::Invalid);
+		TestEqual(TEXT("one context error per issue error"), static_cast<int32>(ErrorContext.GetNumErrors()), 2);
+	});
+#endif
 
 	It("accepts every structurally valid entry without modifying the definition", [this]()
 	{
