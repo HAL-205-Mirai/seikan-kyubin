@@ -8,7 +8,7 @@
 class AStellarOrbitActor;
 class UMaterialInterface;
 class UPlanetVisualDefinition;
-struct FPlanetVisualLayer;
+struct FPlanetGlow;
 class USceneComponent;
 class USphereComponent;
 class UStaticMesh;
@@ -25,16 +25,6 @@ struct FPlanetSpawnParams
 	float SpinSpeedDegS = 0.f;
 	float Scale = 1.f;
 	float CollisionScale = 1.f;
-};
-
-USTRUCT()
-struct FPlanetVisualMesh
-{
-	GENERATED_BODY()
-
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh;
-	// Relative to the planet scale: a layer scale, or a layer scale times a glow extent.
-	float RelativeSize = 1.f;
 };
 
 UCLASS(Blueprintable)
@@ -82,15 +72,13 @@ protected:
 
 private:
 	void ApplyVisualDefinition();
-	void AddGlowShells(const FPlanetVisualLayer& Layer, UStaticMesh* LayerMesh, UMaterialInterface* GlowMaterial);
-	void DestroyVisualComponents();
-	UStaticMeshComponent* AddVisualMesh(UStaticMesh* Mesh);
+	void ApplyGlow(const FPlanetGlow& Glow, UStaticMesh* BodyMesh, UMaterialInterface* GlowMaterial);
+	void DestroyGlow();
 	void ApplyScaleAndCollision();
 	void PlaceAtInitialPhase();
 
-	// Every enabled layer after the primary one, and every glow shell.
-	UPROPERTY(Transient) TArray<FPlanetVisualMesh> VisualMeshes;
-	float PrimaryLayerScale = 1.f;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> GlowMesh;
+	float GlowExtent = 1.f;
 	bool bReportedMissingMesh = false;
 	bool bReportedMissingVisual = false;
 };

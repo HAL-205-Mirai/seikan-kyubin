@@ -60,7 +60,7 @@ void APlanet::InitializeFromSystem(const FPlanetSpawnParams& Params)
 float APlanet::GetBodyRadiusCm() const
 {
 	const UStaticMesh* Mesh = PrimaryMesh->GetStaticMesh();
-	return Mesh ? static_cast<float>(Mesh->GetBounds().SphereRadius) * PrimaryLayerScale * Scale : 0.f;
+	return Mesh ? static_cast<float>(Mesh->GetBounds().SphereRadius) * Scale : 0.f;
 }
 
 float APlanet::GetCollisionRadiusCm() const
@@ -90,8 +90,7 @@ void APlanet::OnConstruction(const FTransform& Transform)
 
 void APlanet::ApplyVisualDefinition()
 {
-	DestroyVisualComponents();
-	PrimaryLayerScale = 1.f;
+	DestroyGlow();
 	if (!VisualDefinition)
 	{
 		return;
@@ -109,89 +108,54 @@ void APlanet::ApplyVisualDefinition()
 		}
 		return;
 	}
-	UMaterialInterface* GlowMaterial = VisualDefinition->GlowMaterial.LoadSynchronous();
-	for (int32 Index = 0; Index < Visual->Layers.Num(); ++Index)
-	{
-		const FPlanetVisualLayer& Layer = Visual->Layers[Index];
-		if (!Layer.bEnabled)
-		{
-			continue;
-		}
-		UStaticMesh* Mesh = Layer.Mesh.LoadSynchronous();
-		UStaticMeshComponent* Component = PrimaryMesh;
-		if (Index == 0)
-		{
-			PrimaryMesh->SetStaticMesh(Mesh);
-			PrimaryLayerScale = Layer.Scale;
-		}
-		else
-		{
-			Component = AddVisualMesh(Mesh);
-			VisualMeshes.Add({Component, Layer.Scale});
-		}
-		Component->SetMaterial(0, Layer.Material.LoadSynchronous());
-		AddGlowShells(Layer, Mesh, GlowMaterial);
-	}
+	UStaticMesh* Mesh = Visual->Mesh.LoadSynchronous();
+	PrimaryMesh->SetStaticMesh(Mesh);
+	PrimaryMesh->SetMaterial(0, Visual->Material.LoadSynchronous());
+	ApplyGlow(Visual->Glow, Mesh, VisualDefinition->GlowMaterial.LoadSynchronous());
 }
 
-void APlanet::AddGlowShells(const FPlanetVisualLayer& Layer, UStaticMesh* LayerMesh, UMaterialInterface* GlowMaterial)
+void APlanet::ApplyGlow(const FPlanetGlow& Glow, UStaticMesh* BodyMesh, UMaterialInterface* GlowMaterial)
 {
-	if (!LayerMesh || !GlowMaterial)
+	if (!Glow.bEnabled || Glow.Extent <= 0.f || !BodyMesh || !GlowMaterial)
 	{
 		return;
 	}
-	for (const FPlanetGlowShell& Shell : Layer.GlowShells)
-	{
-		if (!Shell.bEnabled || Shell.Extent <= 0.f)
-		{
-			continue;
-		}
-		UStaticMeshComponent* Component = AddVisualMesh(LayerMesh);
-		Component->SetCastShadow(false);
-		Component->SetReverseCulling(true);
-		UMaterialInstanceDynamic* Material = Component->CreateDynamicMaterialInstance(0, GlowMaterial);
-		Material->SetVectorParameterValue(TEXT("GlowColor"), Shell.Color);
-		Material->SetScalarParameterValue(TEXT("GlowIntensity"), Shell.Intensity);
-		Material->SetScalarParameterValue(TEXT("GlowPower"), Shell.Power);
-		Material->SetScalarParameterValue(TEXT("GlowInnerRatio"), Shell.InnerRatio);
-		Material->SetScalarParameterValue(TEXT("FadeStrength"), Shell.FadeStrength);
-		VisualMeshes.Add({Component, Layer.Scale * Shell.Extent});
-	}
-}
-
-void APlanet::DestroyVisualComponents()
-{
-	for (const FPlanetVisualMesh& Visual : VisualMeshes)
-	{
-		if (IsValid(Visual.Mesh))
-		{
-			Visual.Mesh->DestroyComponent();
-		}
-	}
-	VisualMeshes.Reset();
-}
-
-UStaticMeshComponent* APlanet::AddVisualMesh(UStaticMesh* Mesh)
-{
-	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
-	Component->SetupAttachment(RotationPivot);
-	Component->SetStaticMesh(Mesh);
-	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Component->SetGenerateOverlapEvents(false);
+	GlowMesh = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+	GlowMesh->SetupAttachment(RotationPivot);
+	GlowMesh->SetStaticMesh(BodyMesh);
+	GlowMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GlowMesh->SetGenerateOverlapEvents(false);
+	GlowMesh->SetCastShadow(false);
+	GlowMesh->SetReverseCulling(true);
+	UMaterialInstanceDynamic* Material = GlowMesh->CreateDynamicMaterialInstance(0, GlowMaterial);
+	Material->SetVectorParameterValue(TEXT("GlowColor"), Glow.Color);
+	Material->SetScalarParameterValue(TEXT("GlowIntensity"), Glow.Intensity);
+	Material->SetScalarParameterValue(TEXT("GlowPower"), Glow.Power);
+	Material->SetScalarParameterValue(TEXT("GlowInnerRatio"), Glow.InnerRatio);
+	Material->SetScalarParameterValue(TEXT("FadeStrength"), Glow.FadeStrength);
+	GlowExtent = Glow.Extent;
 	if (RotationPivot->IsRegistered())
 	{
-		Component->RegisterComponent();
+		GlowMesh->RegisterComponent();
 	}
-	return Component;
+}
+
+void APlanet::DestroyGlow()
+{
+	if (IsValid(GlowMesh))
+	{
+		GlowMesh->DestroyComponent();
+	}
+	GlowMesh = nullptr;
 }
 
 void APlanet::ApplyScaleAndCollision()
 {
 	SetActorScale3D(FVector::OneVector);
-	PlanetPrivate::FitCentered(*PrimaryMesh, Scale * PrimaryLayerScale);
-	for (const FPlanetVisualMesh& Visual : VisualMeshes)
+	PlanetPrivate::FitCentered(*PrimaryMesh, Scale);
+	if (GlowMesh)
 	{
-		PlanetPrivate::FitCentered(*Visual.Mesh, Scale * Visual.RelativeSize);
+		PlanetPrivate::FitCentered(*GlowMesh, Scale * GlowExtent);
 	}
 	Collision->SetRelativeScale3D(FVector::OneVector);
 	Collision->SetSphereRadius(GetCollisionRadiusCm());

@@ -11,13 +11,8 @@ const FPlanetVisual* UPlanetVisualDefinition::FindVisual(FName VisualId) const
 TOptional<float> UPlanetVisualDefinition::LoadBodyRadiusCm(FName VisualId) const
 {
 	const FPlanetVisual* Visual = FindVisual(VisualId);
-	if (!Visual || Visual->Layers.IsEmpty() || !Visual->Layers[0].bEnabled)
-	{
-		return {};
-	}
-	const FPlanetVisualLayer& Primary = Visual->Layers[0];
-	const UStaticMesh* Mesh = Primary.Mesh.LoadSynchronous();
-	return Mesh ? TOptional<float>(static_cast<float>(Mesh->GetBounds().SphereRadius) * Primary.Scale) : TOptional<float>();
+	const UStaticMesh* Mesh = Visual ? Visual->Mesh.LoadSynchronous() : nullptr;
+	return Mesh ? TOptional<float>(static_cast<float>(Mesh->GetBounds().SphereRadius)) : TOptional<float>();
 }
 
 TArray<FPropertyTextFName> UPlanetVisualDefinition::GetVisualIdOptions() const
