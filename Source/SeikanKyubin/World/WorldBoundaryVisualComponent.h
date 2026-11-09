@@ -37,4 +37,6 @@ private:
 
 	TWeakObjectPtr<AActor> ShipActor;
 	double RippleStartTime = -1.0;
+	float DefaultFullDistanceCm = 0.f;
+	bool bShowingAll = false;
 };

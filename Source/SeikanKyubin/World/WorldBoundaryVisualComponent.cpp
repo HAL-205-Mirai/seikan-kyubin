@@ -2,12 +2,21 @@
 
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "World/WorldBoundaryVisualMath.h"
 
 namespace
 {
+TAutoConsoleVariable<int32> CVarShowAll(
+	TEXT("seikan.WorldBoundary.ShowAll"), 0,
+	TEXT("1: lights the whole world boundary grid in play, not only the part near the ship."));
+
+const FName FullDistanceParameter(TEXT("FullDistanceCm"));
+// Beyond any distance in a level, so the material's proximity fade stays at full brightness everywhere.
+constexpr float ShowAllFullDistanceCm = 1.0e8f;
+
 void BuildSurface(UProceduralMeshComponent* Surface, bool bSphere, double Extent)
 {
 	TArray<FVector> Vertices;
@@ -101,6 +110,8 @@ bool UWorldBoundaryVisualComponent::InitializeBoundary(const WorldBoundaryMath::
 		Surface = nullptr;
 		return false;
 	}
+	DynamicMaterial->GetScalarParameterValue(FMaterialParameterInfo(FullDistanceParameter), DefaultFullDistanceCm);
+	bShowingAll = false;
 	ShipActor = Ship;
 	RippleStartTime = -1.0;
 	Surface->SetCustomPrimitiveDataFloat(BoundaryExtentIndex, Boundary.Extent);
@@ -126,6 +137,12 @@ void UWorldBoundaryVisualComponent::TickComponent(float DeltaTime, ELevelTick Ti
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (!Surface || !GetWorld()) return;
+	const bool bShowAll = CVarShowAll.GetValueOnGameThread() != 0;
+	if (DynamicMaterial && bShowAll != bShowingAll)
+	{
+		bShowingAll = bShowAll;
+		DynamicMaterial->SetScalarParameterValue(FullDistanceParameter, bShowAll ? ShowAllFullDistanceCm : DefaultFullDistanceCm);
+	}
 	if (const AActor* Ship = ShipActor.Get())
 	{
 		Surface->SetCustomPrimitiveDataVector4(ShipPositionIndex, FVector4(Ship->GetActorLocation(), 0.0));
