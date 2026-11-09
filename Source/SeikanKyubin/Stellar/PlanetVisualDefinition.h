@@ -2,10 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "UObject/PropertyText.h"
 #include "PlanetVisualDefinition.generated.h"
 
 class UMaterialInstance;
-class UMaterialInterface;
 class UStaticMesh;
 
 USTRUCT(BlueprintType)
@@ -37,17 +37,34 @@ struct FPlanetVisualLayer
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer") TArray<FPlanetGlowShell> GlowShells;
 };
 
+USTRUCT(BlueprintType)
+struct FPlanetVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Identity") FName VisualId;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Identity") FString DisplayName;
+	// Layers[0] is the primary mesh, the only layer that defines the body radius and collision.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visual") TArray<FPlanetVisualLayer> Layers;
+};
+
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API UPlanetVisualDefinition : public UDataAsset
 {
 	GENERATED_BODY()
 
 public:
-	// Enabled layers define the body radius.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visual") TArray<FPlanetVisualLayer> Layers;
 	// Parent of every glow shell; each shell writes its own parameters.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") TSoftObjectPtr<UMaterialInterface> GlowMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") TSoftObjectPtr<UMaterialInstance> GlowMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visual") TArray<FPlanetVisual> Visuals;
 
-	// Largest enabled layer bounds radius times its layer scale; unset when no enabled layer has a mesh.
-	TOptional<float> LoadBodyRadiusCm() const;
+	const FPlanetVisual* FindVisual(FName VisualId) const;
+	// Primary layer bounds radius times its layer scale; unset when the visual or its primary mesh is missing.
+	TOptional<float> LoadBodyRadiusCm(FName VisualId) const;
+	TArray<FPropertyTextFName> GetVisualIdOptions() const;
+	void AssignMissingIds();
+
+#if WITH_EDITOR
+	virtual void PostEditChangeChainProperty(FPropertyChangedChainEvent& Event) override;
+#endif
 };

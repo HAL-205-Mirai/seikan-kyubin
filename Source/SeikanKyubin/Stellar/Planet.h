@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "UObject/PropertyText.h"
 #include "Planet.generated.h"
 
 class AStellarOrbitActor;
@@ -54,6 +55,9 @@ public:
 	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass);
 
 	UPROPERTY(EditDefaultsOnly, Category="Visual") TObjectPtr<UPlanetVisualDefinition> VisualDefinition;
+	UPROPERTY(EditDefaultsOnly, Category="Visual", meta=(GetOptions="GetVisualIdOptions")) FName VisualId;
+
+	UFUNCTION() TArray<FPropertyTextFName> GetVisualIdOptions() const;
 
 	UFUNCTION(BlueprintImplementableEvent, Category="Planet")
 	void OnInitializedFromSystem();
@@ -84,8 +88,9 @@ private:
 	void ApplyScaleAndCollision();
 	void PlaceAtInitialPhase();
 
-	// PrimaryMesh first, then one component per further enabled layer.
-	UPROPERTY(Transient) TArray<FPlanetVisualMesh> BodyMeshes;
-	UPROPERTY(Transient) TArray<FPlanetVisualMesh> GlowMeshes;
+	// Every enabled layer after the primary one, and every glow shell.
+	UPROPERTY(Transient) TArray<FPlanetVisualMesh> VisualMeshes;
+	float PrimaryLayerScale = 1.f;
 	bool bReportedMissingMesh = false;
+	bool bReportedMissingVisual = false;
 };

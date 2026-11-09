@@ -59,15 +59,8 @@ void APlanet::InitializeFromSystem(const FPlanetSpawnParams& Params)
 
 float APlanet::GetBodyRadiusCm() const
 {
-	float Radius = 0.f;
-	for (const FPlanetVisualMesh& Body : BodyMeshes)
-	{
-		if (const UStaticMesh* Mesh = Body.Mesh->GetStaticMesh())
-		{
-			Radius = FMath::Max(Radius, static_cast<float>(Mesh->GetBounds().SphereRadius) * Body.RelativeSize);
-		}
-	}
-	return Radius * Scale;
+	const UStaticMesh* Mesh = PrimaryMesh->GetStaticMesh();
+	return Mesh ? static_cast<float>(Mesh->GetBounds().SphereRadius) * PrimaryLayerScale * Scale : 0.f;
 }
 
 float APlanet::GetCollisionRadiusCm() const
@@ -78,7 +71,13 @@ float APlanet::GetCollisionRadiusCm() const
 TOptional<float> APlanet::GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass)
 {
 	const APlanet* Defaults = PlanetClass ? PlanetClass->GetDefaultObject<APlanet>() : nullptr;
-	return Defaults && Defaults->VisualDefinition ? Defaults->VisualDefinition->LoadBodyRadiusCm() : TOptional<float>();
+	return Defaults && Defaults->VisualDefinition
+		? Defaults->VisualDefinition->LoadBodyRadiusCm(Defaults->VisualId) : TOptional<float>();
+}
+
+TArray<FPropertyTextFName> APlanet::GetVisualIdOptions() const
+{
+	return VisualDefinition ? VisualDefinition->GetVisualIdOptions() : TArray<FPropertyTextFName>();
 }
 
 void APlanet::OnConstruction(const FTransform& Transform)
@@ -92,33 +91,45 @@ void APlanet::OnConstruction(const FTransform& Transform)
 void APlanet::ApplyVisualDefinition()
 {
 	DestroyVisualComponents();
-	BodyMeshes.Add({PrimaryMesh, 1.f});
+	PrimaryLayerScale = 1.f;
 	if (!VisualDefinition)
 	{
 		return;
 	}
 	PrimaryMesh->SetStaticMesh(nullptr);
 	PrimaryMesh->EmptyOverrideMaterials();
-	UMaterialInterface* GlowMaterial = VisualDefinition->GlowMaterial.LoadSynchronous();
-	bool bPrimaryMeshUsed = false;
-	for (const FPlanetVisualLayer& Layer : VisualDefinition->Layers)
+	const FPlanetVisual* Visual = VisualDefinition->FindVisual(VisualId);
+	if (!Visual)
 	{
+		if (!bReportedMissingVisual)
+		{
+			bReportedMissingVisual = true;
+			UE_LOG(LogStellarPlanet, Warning, TEXT("%s: visual %s is not in %s."),
+				*GetName(), *VisualId.ToString(), *VisualDefinition->GetName());
+		}
+		return;
+	}
+	UMaterialInterface* GlowMaterial = VisualDefinition->GlowMaterial.LoadSynchronous();
+	for (int32 Index = 0; Index < Visual->Layers.Num(); ++Index)
+	{
+		const FPlanetVisualLayer& Layer = Visual->Layers[Index];
 		if (!Layer.bEnabled)
 		{
 			continue;
 		}
 		UStaticMesh* Mesh = Layer.Mesh.LoadSynchronous();
-		if (bPrimaryMeshUsed)
+		UStaticMeshComponent* Component = PrimaryMesh;
+		if (Index == 0)
 		{
-			BodyMeshes.Add({AddVisualMesh(Mesh), Layer.Scale});
+			PrimaryMesh->SetStaticMesh(Mesh);
+			PrimaryLayerScale = Layer.Scale;
 		}
 		else
 		{
-			PrimaryMesh->SetStaticMesh(Mesh);
-			BodyMeshes[0].RelativeSize = Layer.Scale;
-			bPrimaryMeshUsed = true;
+			Component = AddVisualMesh(Mesh);
+			VisualMeshes.Add({Component, Layer.Scale});
 		}
-		BodyMeshes.Last().Mesh->SetMaterial(0, Layer.Material.LoadSynchronous());
+		Component->SetMaterial(0, Layer.Material.LoadSynchronous());
 		AddGlowShells(Layer, Mesh, GlowMaterial);
 	}
 }
@@ -144,24 +155,20 @@ void APlanet::AddGlowShells(const FPlanetVisualLayer& Layer, UStaticMesh* LayerM
 		Material->SetScalarParameterValue(TEXT("GlowPower"), Shell.Power);
 		Material->SetScalarParameterValue(TEXT("GlowInnerRatio"), Shell.InnerRatio);
 		Material->SetScalarParameterValue(TEXT("FadeStrength"), Shell.FadeStrength);
-		GlowMeshes.Add({Component, Layer.Scale * Shell.Extent});
+		VisualMeshes.Add({Component, Layer.Scale * Shell.Extent});
 	}
 }
 
 void APlanet::DestroyVisualComponents()
 {
-	for (const TArray<FPlanetVisualMesh>* Meshes : {&BodyMeshes, &GlowMeshes})
+	for (const FPlanetVisualMesh& Visual : VisualMeshes)
 	{
-		for (const FPlanetVisualMesh& Visual : *Meshes)
+		if (IsValid(Visual.Mesh))
 		{
-			if (Visual.Mesh != PrimaryMesh && IsValid(Visual.Mesh))
-			{
-				Visual.Mesh->DestroyComponent();
-			}
+			Visual.Mesh->DestroyComponent();
 		}
 	}
-	BodyMeshes.Reset();
-	GlowMeshes.Reset();
+	VisualMeshes.Reset();
 }
 
 UStaticMeshComponent* APlanet::AddVisualMesh(UStaticMesh* Mesh)
@@ -181,21 +188,17 @@ UStaticMeshComponent* APlanet::AddVisualMesh(UStaticMesh* Mesh)
 void APlanet::ApplyScaleAndCollision()
 {
 	SetActorScale3D(FVector::OneVector);
-	for (const FPlanetVisualMesh& Body : BodyMeshes)
+	PlanetPrivate::FitCentered(*PrimaryMesh, Scale * PrimaryLayerScale);
+	for (const FPlanetVisualMesh& Visual : VisualMeshes)
 	{
-		PlanetPrivate::FitCentered(*Body.Mesh, Scale * Body.RelativeSize);
+		PlanetPrivate::FitCentered(*Visual.Mesh, Scale * Visual.RelativeSize);
 	}
-	for (const FPlanetVisualMesh& Glow : GlowMeshes)
-	{
-		PlanetPrivate::FitCentered(*Glow.Mesh, Scale * Glow.RelativeSize);
-	}
-	const float BodyRadiusCm = GetBodyRadiusCm();
 	Collision->SetRelativeScale3D(FVector::OneVector);
 	Collision->SetSphereRadius(GetCollisionRadiusCm());
-	if (BodyRadiusCm <= 0.f && !bReportedMissingMesh)
+	if (!PrimaryMesh->GetStaticMesh() && !bReportedMissingMesh)
 	{
 		bReportedMissingMesh = true;
-		UE_LOG(LogStellarPlanet, Warning, TEXT("%s has no body mesh; body and collision radii are zero."), *GetName());
+		UE_LOG(LogStellarPlanet, Warning, TEXT("%s has no primary mesh; body and collision radii are zero."), *GetName());
 	}
 }
 

@@ -3,37 +3,11 @@
 #include "Stellar/StellarIds.h"
 #include "UObject/UnrealType.h"
 
-namespace StellarSystemDefinitionPrivate
-{
-	template <typename DefinitionType>
-	void AssignIds(TArray<DefinitionType>& Definitions, FName DefinitionType::* IdMember, const TCHAR* Prefix)
-	{
-		TSet<FName> ReservedIds;
-		for (const DefinitionType& Definition : Definitions)
-		{
-			ReservedIds.Add(Definition.*IdMember);
-		}
-
-		// Reserve later entries too, so filling a gap never renames an existing identity.
-		TSet<FName> SeenIds;
-		for (DefinitionType& Definition : Definitions)
-		{
-			FName& Id = Definition.*IdMember;
-			if (Id.IsNone() || SeenIds.Contains(Id))
-			{
-				Id = StellarIds::NextFreeId(Prefix, ReservedIds);
-				ReservedIds.Add(Id);
-			}
-			SeenIds.Add(Id);
-		}
-	}
-}
-
 void UStellarSystemDefinition::AssignMissingIds()
 {
-	StellarSystemDefinitionPrivate::AssignIds(Stars, &FStarDefinition::StarId, TEXT("star"));
-	StellarSystemDefinitionPrivate::AssignIds(Orbits, &FOrbitDefinition::OrbitId, TEXT("orbit"));
-	StellarSystemDefinitionPrivate::AssignIds(Planets, &FPlanetDefinition::PlanetId, TEXT("planet"));
+	StellarIds::AssignMissing(Stars, &FStarDefinition::StarId, TEXT("star"));
+	StellarIds::AssignMissing(Orbits, &FOrbitDefinition::OrbitId, TEXT("orbit"));
+	StellarIds::AssignMissing(Planets, &FPlanetDefinition::PlanetId, TEXT("planet"));
 
 	if (!Orbits.IsEmpty())
 	{

@@ -8,6 +8,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Stellar/Planet.h"
 #include "Stellar/PlanetVisualDefinition.h"
@@ -23,6 +24,14 @@ namespace PlanetVisualDefinitionTest
 		return Layer;
 	}
 
+	FPlanetVisual& AddVisual(UPlanetVisualDefinition& Definition, TArray<FPlanetVisualLayer> Layers)
+	{
+		FPlanetVisual& Visual = Definition.Visuals.AddDefaulted_GetRef();
+		Visual.Layers = MoveTemp(Layers);
+		Definition.AssignMissingIds();
+		return Definition.Visuals.Last();
+	}
+
 	TArray<UStaticMeshComponent*> MeshComponents(const APlanet& Planet)
 	{
 		TArray<UStaticMeshComponent*> Components;
@@ -34,7 +43,7 @@ namespace PlanetVisualDefinitionTest
 	{
 		for (UStaticMeshComponent* Component : MeshComponents(Planet))
 		{
-			if (Component->GetStaticMesh() == Mesh)
+			if (Component->GetStaticMesh() == Mesh && !Component->bReverseCulling)
 			{
 				return Component;
 			}
@@ -49,14 +58,16 @@ BEGIN_DEFINE_SPEC(FPlanetVisualDefinitionSpec, "SeikanKyubin.Stellar.VisualDefin
 	UStaticMesh* Sphere = nullptr;
 	UStaticMesh* Cube = nullptr;
 	UPlanetVisualDefinition* Visual = nullptr;
-	APlanet* SpawnPlanet(float Scale, float CollisionScale, const FTransform& Transform = FTransform::Identity);
+	APlanet* SpawnPlanet(FName VisualId, float Scale, float CollisionScale, const FTransform& Transform = FTransform::Identity);
 	UMaterialInstance* MakeMaterial();
+	UMaterialInstance* MakeConstantMaterial();
 END_DEFINE_SPEC(FPlanetVisualDefinitionSpec)
 
-APlanet* FPlanetVisualDefinitionSpec::SpawnPlanet(float Scale, float CollisionScale, const FTransform& Transform)
+APlanet* FPlanetVisualDefinitionSpec::SpawnPlanet(FName VisualId, float Scale, float CollisionScale, const FTransform& Transform)
 {
 	APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), Transform);
 	Planet->VisualDefinition = Visual;
+	Planet->VisualId = VisualId;
 	FPlanetSpawnParams Params;
 	Params.Scale = Scale;
 	Params.CollisionScale = CollisionScale;
@@ -68,6 +79,13 @@ APlanet* FPlanetVisualDefinitionSpec::SpawnPlanet(float Scale, float CollisionSc
 UMaterialInstance* FPlanetVisualDefinitionSpec::MakeMaterial()
 {
 	return UMaterialInstanceDynamic::Create(UMaterial::GetDefaultMaterial(MD_Surface), Visual);
+}
+
+UMaterialInstance* FPlanetVisualDefinitionSpec::MakeConstantMaterial()
+{
+	UMaterialInstanceConstant* Material = NewObject<UMaterialInstanceConstant>(Visual);
+	Material->SetParentEditorOnly(UMaterial::GetDefaultMaterial(MD_Surface));
+	return Material;
 }
 
 void FPlanetVisualDefinitionSpec::Define()
@@ -95,33 +113,52 @@ void FPlanetVisualDefinitionSpec::Define()
 		Visual = nullptr;
 	});
 
-	It("loads the body radius from the largest enabled layer without a cache", [this]()
+	It("assigns stable visual ids and lists them with their display names", [this]()
+	{
+		Visual->Visuals.AddDefaulted(2);
+		Visual->Visuals[1].DisplayName = TEXT("Blue");
+		Visual->AssignMissingIds();
+		TestEqual(TEXT("first id"), Visual->Visuals[0].VisualId, FName(TEXT("visual-0")));
+		TestEqual(TEXT("second id"), Visual->Visuals[1].VisualId, FName(TEXT("visual-1")));
+		const TArray<FPropertyTextFName> Options = Visual->GetVisualIdOptions();
+		if (!TestEqual(TEXT("one option per visual"), Options.Num(), 2)) return;
+		TestEqual(TEXT("option value"), Options[1].ValueString, FName(TEXT("visual-1")));
+		TestEqual(TEXT("option label"), Options[1].DisplayName.ToString(), FString(TEXT("visual-1 (Blue)")));
+		TestEqual(TEXT("unnamed label"), Options[0].DisplayName.ToString(), FString(TEXT("visual-0")));
+		Visual->Visuals.RemoveAt(0);
+		Visual->Visuals.AddDefaulted();
+		Visual->AssignMissingIds();
+		TestEqual(TEXT("existing id kept"), Visual->Visuals[0].VisualId, FName(TEXT("visual-1")));
+		TestEqual(TEXT("gap reused"), Visual->Visuals[1].VisualId, FName(TEXT("visual-0")));
+		APlanet* Defaults = GetMutableDefault<APlanet>();
+		TGuardValue<TObjectPtr<UPlanetVisualDefinition>> VisualScope(Defaults->VisualDefinition, Visual);
+		TestEqual(TEXT("planet dropdown reads its definition"), Defaults->GetVisualIdOptions().Num(), 2);
+	});
+
+	It("loads the body radius from the selected visual's primary layer only", [this]()
 	{
 		if (!Sphere) return;
 		const float Radius = static_cast<float>(Sphere->GetBounds().SphereRadius);
-		TestFalse(TEXT("no layer has no radius"), Visual->LoadBodyRadiusCm().IsSet());
-		Visual->Layers.Add(MakeLayer(Sphere));
-		Visual->Layers.Add(MakeLayer(Sphere, nullptr, 2.f));
-		TestEqual(TEXT("largest scaled layer"), Visual->LoadBodyRadiusCm().Get(0.f), 2.f * Radius);
-		Visual->Layers[1].bEnabled = false;
-		TestEqual(TEXT("disabled layer ignored"), Visual->LoadBodyRadiusCm().Get(0.f), Radius);
-		Visual->Layers[0].GlowShells.AddDefaulted_GetRef().Extent = 5.f;
-		TestEqual(TEXT("glow ignored"), Visual->LoadBodyRadiusCm().Get(0.f), Radius);
-		Visual->Layers[0].Mesh.Reset();
-		TestFalse(TEXT("cleared mesh discards prior radius"), Visual->LoadBodyRadiusCm().IsSet());
+		FPlanetVisual& Planet = AddVisual(*Visual, {MakeLayer(Sphere, nullptr, 2.f), MakeLayer(Sphere, nullptr, 5.f)});
+		Planet.Layers[0].GlowShells.AddDefaulted_GetRef().Extent = 4.f;
+		AddVisual(*Visual, {MakeLayer(Sphere, nullptr, 3.f)});
+		TestEqual(TEXT("primary layer only"), Visual->LoadBodyRadiusCm(TEXT("visual-0")).Get(0.f), 2.f * Radius);
+		TestEqual(TEXT("selected visual"), Visual->LoadBodyRadiusCm(TEXT("visual-1")).Get(0.f), 3.f * Radius);
+		TestFalse(TEXT("unknown visual"), Visual->LoadBodyRadiusCm(TEXT("visual-9")).IsSet());
+		Visual->Visuals[0].Layers[0].bEnabled = false;
+		TestFalse(TEXT("disabled primary has no radius"), Visual->LoadBodyRadiusCm(TEXT("visual-0")).IsSet());
 	});
 
-	It("applies every enabled layer as its own mesh and material", [this]()
+	It("applies only the selected visual, each layer as its own mesh and material", [this]()
 	{
 		if (!Sphere || !Cube) return;
 		UMaterialInstance* SphereMaterial = MakeMaterial();
 		UMaterialInstance* CubeMaterial = MakeMaterial();
-		Visual->Layers.Add(MakeLayer(Sphere, SphereMaterial));
-		Visual->Layers.Add(MakeLayer(Cube, CubeMaterial, 2.f));
-		FPlanetVisualLayer& Disabled = Visual->Layers.Add_GetRef(MakeLayer(Cube));
-		Disabled.bEnabled = false;
+		FPlanetVisual& Layered = AddVisual(*Visual, {MakeLayer(Sphere, SphereMaterial), MakeLayer(Cube, CubeMaterial, 2.f)});
+		Layered.Layers.Add_GetRef(MakeLayer(Cube)).bEnabled = false;
+		AddVisual(*Visual, {MakeLayer(Cube)});
 		const FTransform Transform(FRotator(10, 20, 30), FVector(600, -300, 900));
-		APlanet* Planet = SpawnPlanet(2.f, 1.5f, Transform);
+		APlanet* Planet = SpawnPlanet(TEXT("visual-0"), 2.f, 1.5f, Transform);
 		TestEqual(TEXT("one component per enabled layer"), MeshComponents(*Planet).Num(), 2);
 		UStaticMeshComponent* SphereMesh = FindMeshWith(*Planet, Sphere);
 		UStaticMeshComponent* CubeMesh = FindMeshWith(*Planet, Cube);
@@ -133,28 +170,31 @@ void FPlanetVisualDefinitionSpec::Define()
 		TestEqual(TEXT("layer spins with the body"), CubeMesh->GetAttachParent(), SphereMesh->GetAttachParent());
 		TestEqual(TEXT("layer has no collision"), CubeMesh->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
 		TestTrue(TEXT("layer bounds centered"), CubeMesh->Bounds.Origin.Equals(Planet->GetActorLocation(), 0.01));
-		const float BodyRadius = 2.f * FMath::Max(static_cast<float>(Sphere->GetBounds().SphereRadius),
-			2.f * static_cast<float>(Cube->GetBounds().SphereRadius));
-		TestEqual(TEXT("body radius from largest layer"), Planet->GetBodyRadiusCm(), BodyRadius);
+		const float BodyRadius = 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
+		TestEqual(TEXT("larger layer does not enlarge the body"), Planet->GetBodyRadiusCm(), BodyRadius);
 		TestEqual(TEXT("physical collision radius"),
 			Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 1.5f * BodyRadius);
+		APlanet* Other = SpawnPlanet(TEXT("visual-1"), 2.f, 1.5f);
+		TestEqual(TEXT("other visual has its own layers"), MeshComponents(*Other).Num(), 1);
+		const UStaticMeshComponent* OtherPrimary = FindMeshWith(*Other, Cube);
+		TestTrue(TEXT("other visual draws its cube as the primary mesh"),
+			OtherPrimary && OtherPrimary->GetFName() == TEXT("PrimaryMesh"));
 	});
 
 	It("draws each layer's enabled glow shells from that layer, outside the body radius and collision", [this]()
 	{
 		if (!Sphere || !Cube) return;
-		Visual->Layers.Add(MakeLayer(Cube));
-		FPlanetVisualLayer& GlowingLayer = Visual->Layers.Add_GetRef(MakeLayer(Sphere, nullptr, 2.f));
-		GlowingLayer.GlowShells.AddDefaulted_GetRef().Extent = 3.f;
-		GlowingLayer.GlowShells.AddDefaulted_GetRef().bEnabled = false;
-		Visual->GlowMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
-		APlanet* Planet = SpawnPlanet(2.f, 1.5f);
+		FPlanetVisual& Planet = AddVisual(*Visual, {MakeLayer(Cube), MakeLayer(Sphere, nullptr, 2.f)});
+		Planet.Layers[1].GlowShells.AddDefaulted_GetRef().Extent = 3.f;
+		Planet.Layers[1].GlowShells.AddDefaulted_GetRef().bEnabled = false;
+		Visual->GlowMaterial = MakeConstantMaterial();
+		APlanet* Actor = SpawnPlanet(TEXT("visual-0"), 2.f, 1.5f);
+		const float BodyRadius = 2.f * static_cast<float>(Cube->GetBounds().SphereRadius);
 		const float SphereLayerRadius = 2.f * 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
-		const float BodyRadius = FMath::Max(SphereLayerRadius, 2.f * static_cast<float>(Cube->GetBounds().SphereRadius));
-		TestEqual(TEXT("body radius excludes glow"), Planet->GetBodyRadiusCm(), BodyRadius);
+		TestEqual(TEXT("body radius excludes other layers and glow"), Actor->GetBodyRadiusCm(), BodyRadius);
 		TestEqual(TEXT("collision excludes glow"),
-			Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 1.5f * BodyRadius);
-		const TArray<UStaticMeshComponent*> Meshes = MeshComponents(*Planet);
+			Actor->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 1.5f * BodyRadius);
+		const TArray<UStaticMeshComponent*> Meshes = MeshComponents(*Actor);
 		if (!TestEqual(TEXT("two layers and the one enabled glow"), Meshes.Num(), 3)) return;
 		UStaticMeshComponent* Glow = nullptr;
 		for (UStaticMeshComponent* Mesh : Meshes)
@@ -166,7 +206,6 @@ void FPlanetVisualDefinitionSpec::Define()
 		TestEqual(TEXT("glow extent over its layer radius"), static_cast<float>(Glow->Bounds.SphereRadius),
 			3.f * SphereLayerRadius, 0.01f);
 		TestFalse(TEXT("glow casts no shadow"), Glow->CastShadow);
-		TestTrue(TEXT("glow reverse culled"), Glow->bReverseCulling);
 		TestEqual(TEXT("glow has no collision"), Glow->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
 		const UMaterialInstanceDynamic* GlowMaterial = Cast<UMaterialInstanceDynamic>(Glow->GetMaterial(0));
 		TestTrue(TEXT("glow material instance of the definition"),
@@ -176,16 +215,15 @@ void FPlanetVisualDefinitionSpec::Define()
 	It("removes obsolete layers, glow and material overrides on reconstruction", [this]()
 	{
 		if (!Sphere || !Cube) return;
-		Visual->Layers.Add(MakeLayer(Sphere, MakeMaterial()));
-		Visual->Layers.Add(MakeLayer(Sphere, nullptr, 2.f));
-		Visual->GlowMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
-		Visual->Layers[0].GlowShells.AddDefaulted();
-		APlanet* Planet = SpawnPlanet(2.f, 1.5f);
-		const TArray<UStaticMeshComponent*> Before = MeshComponents(*Planet);
+		FPlanetVisual& Planet = AddVisual(*Visual, {MakeLayer(Sphere, MakeMaterial()), MakeLayer(Sphere, nullptr, 2.f)});
+		Planet.Layers[0].GlowShells.AddDefaulted();
+		Visual->GlowMaterial = MakeConstantMaterial();
+		APlanet* Actor = SpawnPlanet(TEXT("visual-0"), 2.f, 1.5f);
+		const TArray<UStaticMeshComponent*> Before = MeshComponents(*Actor);
 		TestEqual(TEXT("two layers and one glow"), Before.Num(), 3);
-		Visual->Layers = {MakeLayer(Cube)};
-		Planet->RerunConstructionScripts();
-		const TArray<UStaticMeshComponent*> After = MeshComponents(*Planet);
+		Visual->Visuals[0].Layers = {MakeLayer(Cube)};
+		Actor->RerunConstructionScripts();
+		const TArray<UStaticMeshComponent*> After = MeshComponents(*Actor);
 		if (!TestEqual(TEXT("only the primary mesh remains"), After.Num(), 1)) return;
 		for (UStaticMeshComponent* Old : Before)
 		{
@@ -193,31 +231,33 @@ void FPlanetVisualDefinitionSpec::Define()
 		}
 		TestEqual(TEXT("replacement mesh"), After[0]->GetStaticMesh().Get(), Cube);
 		TestTrue(TEXT("old material override removed"), After[0]->GetMaterial(0) == Cube->GetMaterial(0));
-		TestEqual(TEXT("updated physical radius"), Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(),
+		TestEqual(TEXT("updated physical radius"), Actor->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(),
 			3.f * static_cast<float>(Cube->GetBounds().SphereRadius));
-		Visual->Layers.Reset();
-		Planet->RerunConstructionScripts();
-		TestNull(TEXT("no layer clears previous mesh"), After[0]->GetStaticMesh().Get());
-		TestEqual(TEXT("no stale radius"), Planet->GetCollisionRadiusCm(), 0.f);
+		Actor->VisualId = TEXT("visual-9");
+		Actor->RerunConstructionScripts();
+		TestNull(TEXT("missing visual clears previous mesh"), After[0]->GetStaticMesh().Get());
+		TestEqual(TEXT("no stale radius"), Actor->GetCollisionRadiusCm(), 0.f);
 	});
 
-	It("reads an unscaled class radius without creating an actor", [this]()
+	It("reads the selected visual's unscaled class radius without creating an actor", [this]()
 	{
 		if (!Sphere) return;
+		AddVisual(*Visual, {MakeLayer(Sphere)});
+		AddVisual(*Visual, {MakeLayer(Sphere, nullptr, 3.f)});
 		APlanet* Defaults = GetMutableDefault<APlanet>();
 		TGuardValue<TObjectPtr<UPlanetVisualDefinition>> VisualScope(Defaults->VisualDefinition, Visual);
+		TGuardValue<FName> VisualIdScope(Defaults->VisualId, TEXT("visual-1"));
 		TGuardValue<float> ScaleScope(Defaults->Scale, 9.f);
-		Visual->Layers.Add(MakeLayer(Sphere, nullptr, 3.f));
 		const int32 ActorCount = World->GetCurrentLevel()->Actors.Num();
 		const TOptional<float> Radius = APlanet::GetBaseRadiusCmFromClass(APlanet::StaticClass());
 		if (TestTrue(TEXT("class radius available"), Radius.IsSet()))
 		{
-			TestEqual(TEXT("base radius excludes actor scale"), Radius.GetValue(),
+			TestEqual(TEXT("selected visual, actor scale excluded"), Radius.GetValue(),
 				3.f * static_cast<float>(Sphere->GetBounds().SphereRadius));
 		}
 		TestEqual(TEXT("actor count unchanged"), World->GetCurrentLevel()->Actors.Num(), ActorCount);
-		Visual->Layers.Reset();
-		TestFalse(TEXT("class without layers is unverifiable"),
+		Defaults->VisualId = TEXT("visual-9");
+		TestFalse(TEXT("class with an unknown visual is unverifiable"),
 			APlanet::GetBaseRadiusCmFromClass(APlanet::StaticClass()).IsSet());
 	});
 
