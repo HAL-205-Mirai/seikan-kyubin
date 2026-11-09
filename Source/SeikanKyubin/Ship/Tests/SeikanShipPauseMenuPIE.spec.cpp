@@ -3,6 +3,9 @@
 // The test plays the map in the editor (PIE), which only an editor build has; FEndPlayMapCommand lives in UnrealEd.
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Flight/Game/FCSPlayerController.h"
@@ -13,6 +16,7 @@
 #include "Ship/SeikanShipPawn.h"
 #include "Tests/AutomationCommon.h"
 #include "Tests/AutomationEditorCommon.h"
+#include "Widgets/SWidget.h"
 
 namespace SeikanShipPauseMenuPIE
 {
@@ -50,6 +54,19 @@ namespace SeikanShipPauseMenuPIE
 			}
 		}
 		return nullptr;
+	}
+
+	/** True when Widget and every widget above it is visible: a hidden row hides everything it holds. */
+	bool IsShownInMenu(const UWidget* Widget)
+	{
+		for (const UWidget* Current = Widget; Current; Current = Current->GetParent())
+		{
+			if (!Current->IsVisible())
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Waits for the PIE world's first player controller to own a pawn, within a wall-clock bound. */
@@ -170,7 +187,7 @@ namespace SeikanShipPauseMenuPIE
 		bool bOpened = false;
 	};
 
-	/** The plugin ship's menu: mode rows, key table and reset hidden, focus on the language row. */
+	/** The plugin ship's menu: language, graphics and resume only, focus on the language row. */
 	class FCheckPluginShipMenuCommand : public IAutomationLatentCommand
 	{
 	public:
@@ -203,11 +220,7 @@ namespace SeikanShipPauseMenuPIE
 			}
 			Test->TestTrue(TEXT("the session plays L_SolarSystem"), PC->GetWorld()->GetOutermost()->GetName().EndsWith(TEXT("L_SolarSystem")));
 
-			// a. The plugin ship has no control modes: the mode-driven rows and the key table are gone.
-			Test->TestFalse(TEXT("the plugin ship's menu hides the control rows"), Menu->ShowsControlModes());
-			Test->TestTrue(TEXT("the plugin ship's menu has no key table"), Menu->GetTableText().IsEmpty());
-
-			// b. The menu opens on the language in play, and its d-pad steps go language, graphics, resume and back.
+			// a. The menu opens on the language in play, and its d-pad steps go language, Auto, resume and back.
 			const UFlightInputSettings* const Settings = PC->GetFlightInputSettings();
 			if (!Test->TestNotNull(TEXT("the flight input settings"), Settings))
 			{
@@ -219,16 +232,70 @@ namespace SeikanShipPauseMenuPIE
 			const TArray<FString> GraphicsLabels = bJapanese
 				? TArray<FString>{TEXT("自動"), TEXT("低"), TEXT("中"), TEXT("高")}
 				: TArray<FString>{TEXT("Auto"), TEXT("Low"), TEXT("Medium"), TEXT("High")};
-			const FString FirstDown = Menu->NavigateFocus(EUINavigation::Down);
-			Test->TestTrue(*FString::Printf(TEXT("down from the language reaches a graphics row (got '%s')"), *FirstDown),
-				GraphicsLabels.Contains(FirstDown));
+			Test->TestEqualSensitive(TEXT("down from the language reaches Auto"), Menu->NavigateFocus(EUINavigation::Down), GraphicsLabels[0]);
 			Test->TestEqualSensitive(TEXT("down again reaches resume"), Menu->NavigateFocus(EUINavigation::Down),
 				FlightText::Get(EFlightText::Resume, Language));
-			const FString BackUp = Menu->NavigateFocus(EUINavigation::Up);
-			Test->TestTrue(*FString::Printf(TEXT("up from resume reaches a graphics row (got '%s')"), *BackUp),
-				GraphicsLabels.Contains(BackUp));
+			Test->TestEqualSensitive(TEXT("up from resume reaches Auto"), Menu->NavigateFocus(EUINavigation::Up), GraphicsLabels[0]);
 			Test->TestEqualSensitive(TEXT("up again reaches the language in play"), Menu->NavigateFocus(EUINavigation::Up),
 				FlightText::LanguageName(Language));
+
+			// b. Every effectively visible widget, walked in layout order: a widget counts only when it and every
+			// ancestor are visible, and its Slate widget is what actually takes focus. Exactly the two language
+			// buttons, the four graphics buttons and Resume can take focus; the title is a text block that cannot.
+			const FString Title = FlightText::Get(EFlightText::Paused, Language);
+			TArray<FString> FocusableLabels;
+			UWidget* TitleWidget = nullptr;
+			int32 TitleCount = 0;
+			bool bEveryShownWidgetBuilt = true;
+			Menu->WidgetTree->ForEachWidget([&](UWidget* Widget)
+			{
+				if (!IsShownInMenu(Widget))
+				{
+					return;
+				}
+				const TSharedPtr<SWidget> SlateWidget = Widget->GetCachedWidget();
+				if (!SlateWidget.IsValid())
+				{
+					bEveryShownWidgetBuilt = false;
+					return;
+				}
+				if (SlateWidget->SupportsKeyboardFocus())
+				{
+					const UButton* Button = Cast<UButton>(Widget);
+					const UTextBlock* Label = Button ? Cast<UTextBlock>(Button->GetContent()) : nullptr;
+					FocusableLabels.Add(Label ? Label->GetText().ToString() : Widget->GetClass()->GetName());
+				}
+				if (const UTextBlock* Text = Cast<UTextBlock>(Widget))
+				{
+					if (!Cast<UButton>(Text->GetParent()) && Text->GetText().ToString() == Title)
+					{
+						TitleWidget = Widget; // a button's own label is not a separate control
+						++TitleCount;
+					}
+				}
+			});
+			Test->TestTrue(TEXT("every shown widget has a Slate widget"), bEveryShownWidgetBuilt);
+
+			const TArray<FString> ExpectedFocusable = {
+				FlightText::LanguageName(EFlightLanguage::English),
+				FlightText::LanguageName(EFlightLanguage::Japanese),
+				GraphicsLabels[0], GraphicsLabels[1], GraphicsLabels[2], GraphicsLabels[3],
+				FlightText::Get(EFlightText::Resume, Language),
+			};
+			Test->TestEqual(TEXT("the focusable control count"), FocusableLabels.Num(), ExpectedFocusable.Num());
+			for (int32 Index = 0; Index < FMath::Min(FocusableLabels.Num(), ExpectedFocusable.Num()); ++Index)
+			{
+				Test->TestEqualSensitive(*FString::Printf(TEXT("focusable control %d in layout order"), Index),
+					FocusableLabels[Index], ExpectedFocusable[Index]);
+			}
+
+			Test->TestEqual(TEXT("the title shows once, as text"), TitleCount, 1);
+			if (Test->TestNotNull(TEXT("the title is a shown text block"), TitleWidget))
+			{
+				const TSharedPtr<SWidget> TitleSlate = TitleWidget->GetCachedWidget();
+				Test->TestTrue(TEXT("the title has a Slate widget"), TitleSlate.IsValid());
+				Test->TestFalse(TEXT("the title cannot take focus"), TitleSlate.IsValid() && TitleSlate->SupportsKeyboardFocus());
+			}
 		}
 
 		FAutomationTestBase* Test;

@@ -35,7 +35,7 @@ BEGIN_DEFINE_SPEC(FFCSPlayerControllerSpec, "FCS.Flight.Game.FCSPlayerController
 	{
 		if (!Pause || !Global)
 		{
-			AddError(TEXT("BP_FCSPlayerController pause input is missing; run Scripts/Editor/Setup/setup_input_assets.py"));
+			AddError(TEXT("BP_FCSPlayerController pause input is missing: /Game/Flight/Input/IA_Pause and /Game/Flight/Input/IMC_Global"));
 			return false;
 		}
 		return true;

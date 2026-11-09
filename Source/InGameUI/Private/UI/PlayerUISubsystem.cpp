@@ -9,7 +9,7 @@ namespace
 {
 	DEFINE_LOG_CATEGORY_STATIC(LogInGameUI, Log, All);
 
-	/** Under the key overlay (10) and the pause menu (100), which the player controller adds to the viewport. */
+	/** Under the pause menu (100), which the player controller adds to the viewport. */
 	constexpr int32 RootViewportZOrder = 5;
 	constexpr int32 HudLayerZOrder = 0;
 }

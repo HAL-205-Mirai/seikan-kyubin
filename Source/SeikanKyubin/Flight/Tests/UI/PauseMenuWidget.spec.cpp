@@ -16,8 +16,6 @@ void FPauseMenuWidgetSpec::Define()
 		TestNull(TEXT("nothing to focus yet"), Menu->GetInitialFocus());
 		TestTrue(TEXT("nothing focused"), Menu->GetFocusedLabel().IsEmpty());
 		TestTrue(TEXT("navigating without a player is a no-op"), Menu->NavigateFocus(EUINavigation::Down).IsEmpty());
-		TestTrue(TEXT("no key table yet"), Menu->GetTableText().IsEmpty());
-		TestFalse(TEXT("nothing clipped yet"), Menu->IsKeyTableClipped());
 	});
 }
 

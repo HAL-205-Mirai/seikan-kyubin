@@ -7,10 +7,8 @@
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/Graphics/FlightGraphicsSettings.h"
 #include "Flight/Input/ShipInputActions.h"
-#include "Flight/UI/KeyOverlayWidget.h"
 #include "Flight/UI/PauseMenuWidget.h"
 #include "InputAction.h"
-#include "InputKeyEventArgs.h"
 #include "InputMappingContext.h"
 #include "Score/SeikanScoreComponent.h"
 #include "Score/SeikanScoreHud.h"
@@ -21,15 +19,13 @@
 
 namespace
 {
-	/** Viewport z-orders: the key overlay stays under the pause menu. */
-	constexpr int32 KeyOverlayZOrder = 10;
+	/** Viewport z-order: the pause menu stays above the HUD. */
 	constexpr int32 PauseMenuZOrder = 100;
 }
 
 AFCSPlayerController::AFCSPlayerController()
 {
 	PauseMenuClass = UPauseMenuWidget::StaticClass();
-	KeyOverlayClass = UKeyOverlayWidget::StaticClass();
 }
 
 bool AFCSPlayerController::IsPauseMenuOpen() const
@@ -49,15 +45,6 @@ UFlightGraphicsSettings* AFCSPlayerController::GetFlightGraphicsSettings() const
 	return GameInstance ? GameInstance->GetSubsystem<UFlightGraphicsSettings>() : nullptr;
 }
 
-bool AFCSPlayerController::InputKey(const FInputKeyEventArgs& Params)
-{
-	if (UFlightInputSettings* Settings = GetFlightInputSettings())
-	{
-		Settings->ReportInput(Params.Key, Params.AmountDepressed);
-	}
-	return Super::InputKey(Params);
-}
-
 void AFCSPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
@@ -68,11 +55,6 @@ void AFCSPlayerController::BeginPlay()
 	if (UFlightGraphicsSettings* Graphics = GetFlightGraphicsSettings())
 	{
 		Graphics->EnsureApplied();
-	}
-	KeyOverlay = CreateWidget<UKeyOverlayWidget>(this, KeyOverlayClass ? KeyOverlayClass.Get() : UKeyOverlayWidget::StaticClass());
-	if (KeyOverlay)
-	{
-		KeyOverlay->AddToViewport(KeyOverlayZOrder);
 	}
 	if (!PauseAction || !GlobalContext)
 	{
@@ -153,7 +135,7 @@ void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 		if (USeikanScoreComponent* Score = SeikanShip->GetScoreComponent())
 		{
 			// The queue's single consumer: it never changes the score, which runs whether or not a HUD gathers it.
-			// An old-ship pawn keeps the defaults.
+			// A ship without a score component keeps the defaults.
 			SeikanScoreHud::FillFrame(*Score, Out);
 		}
 		if (const ACargoRing* Ring = SeikanShip->GetCargoRing())

@@ -17,8 +17,8 @@ public class SeikanKyubin : ModuleRules
 
 		// Chaos: async physics tick body handle. PhysicsCore: runtime physical material.
 		// Slate/SlateCore: the pause menu's C++-built widget tree.
-		// GameplayTags/DeveloperSettings: Enhanced Input's user-settings headers (key rebinding).
-		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "GameplayTags", "DeveloperSettings", "RHI", "ProceduralMeshComponent" });
+		// DeveloperSettings: the FlightInputSettings spec's EnhancedInputDeveloperSettings.h include.
+		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "DeveloperSettings", "RHI", "ProceduralMeshComponent" });
 
 		// UnrealEd: the ship's PIE automation tests (SeikanShipModulePIE and SeikanShipPauseMenuPIE) end their play session
 		// (FEndPlayMapCommand, Tests/AutomationEditorCommon.h), and seikan.Tune records an editor undo step

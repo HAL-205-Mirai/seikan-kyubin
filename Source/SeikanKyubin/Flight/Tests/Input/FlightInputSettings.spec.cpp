@@ -4,6 +4,8 @@
 #include "EnhancedInputDeveloperSettings.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/Input/FlightSettingsSave.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Base64.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,6 +18,39 @@ END_DEFINE_SPEC(FFlightInputSettingsSpec)
 
 void FFlightInputSettingsSpec::Define()
 {
+	// A save written by UE 5.7 (++UE5+Release-5.7) with Language = Japanese and every field this cleanup removed set
+	// to a non-default value (the overlay off, every invert switch on, mouse sensitivity 2.5x, SaveVersion 1).
+	// Language is serialized before the removed fields, so the case below shows that an old save whose trailing tags
+	// are unknown still loads its language.
+	// SHA-1 of the 2327 save bytes: B642AC5999427EDA413170C0B41812E2F17020ED.
+	const TCHAR* const RemovedFieldsSaveBase64 =
+		TEXT("R1ZBUwMAAAAKAgAA+gMAAAUABwAEAEbAEQMSAAAAKytVRTUrUmVsZWFzZS01LjcAAwAAAFQAAAAi1VScvk8mqEYHIZTQgrRhLAAAAKNckWL3S44cxxIOo/ed")
+		TEXT("IcgrAAAAJA1AzHtO6eCDovmbJ8DA3AAAAADkMtiwDU+JH7d+z6yiSv02CgAAAChDxuFTTSyiho5so4y9F2QAAAAAPMFeN/tI5AbwhAC1fnEqJgQAAADtaLDk")
+		TEXT("6UKU9AvaMaJBu0YuKAAAAD90/M+ARLBD3xSRk3MgHRclAAAAtUkrsOlEILu3MgSjYAPkUgMAAABcEOSktUmhWcRAxafu335UAAAAAMkxyDncR+ZaF5xEmnyO")
+		TEXT("HD4AAAAAMxvweJhP6uvqhLS5olq5zBQAAAAPODFm4ENNLSfPCYBaqVZpAAAAAJ+L+BL8SnWIDNl8pim9OjgxAAAATOdaexBMcNKYV1ipWiohCw0AAAAYaSnX")
+		TEXT("3UvWHahk4p2EOME8AwAAAHhSocL+Sue//5AXbFX3HVMBAAAA1KOsbsFM7EDti4a3xY9CCQMAAADddeUpJ0aj4HbSEJ3q3CwjEQAAAF2mQ69HSdN/jj5zmAW7")
+		TEXT("wdkPAAAA7Gwma49Lxx7Z5AujB/xCCQEAAABhPfcN6kc/oumJJ7eaSUEMAQAAAIYYHWCET2Ss3tMWqtbH6g3hAAAAWyy8jeBDp1S7/GinYJCifQgAAAC3Bkxb")
+		TEXT("+EpjJHC/W4Dd0PXNDwAAAGhjCOdYTCNrcBs5hJFeJhYRAAAA1rz/nVgBT0mCEiHiiKiSPAsAAACs0K7yb0H+mn+qZIb81ib6AQAAAAsfTxelRca06C4/sX2R")
+		TEXT("+9AKAAAAg0r5NWxAWOL1CRijfCQQlikAAABuwY+24kIbi1whU7T+RIgFAQAAAAaF4bLCz3NCu/ROpQe6i3UBAAAANon1ZLpCG/2Jcpa6TvrQ1QEAAACB1X1p")
+		TEXT("q0FP5uxRSqootre+eQAAAEJem9hGTb0kqKwShHkXZN89AAAAUl3aWUhJMhJ4WXi4i+m4cAkAAAAn2A5vlUgJpo2ZkZykDhiQAgAAAOOL1TCCQuqVWbHjpmqw")
+		TEXT("69gBAAAA555/cTpJsOkykbOIB4E4GxYAAACqHB7iXkJHr9Rqv4m7qERMAAAAAH4VShOjSeLVPIROjTGe/pgDAAAA/AnEaIZIlXDSrGOJg1GGxAMAAAAuIBOV")
+		TEXT("ebKh67rlf/Hyw5CrBAAAALPcfY67R9qAokbTn/ZNmJMBAAAAQ4xzkpxNiCm+mz2awJ//bgMAAACWUZar/AjYRY0i17eeVq14AQAAAM2wisveS4znkxNiqGLv")
+		TEXT("6RQAAAAA8gpo+6NL71m1Gai6PUTIcwIAAACRhuCvUkkNOjtnc7YeLfJ8AgAAAL39tS4QTawBj/M2gdqlkzMFAAAATzWdUC9J5vayhUmnHGM8BwAAAADqt2Kk")
+		TEXT("Ok6Z9B/swZmy4SSCBAAAABlNDENwSVRxaZtph+WwkN8PAAAAvTL+qhRMlVMlXmq23dEyEAEAAAB4VjQSeFY0EnhWNBJ4VjQSBQAAAI7hryNYTuFMUsJhjbe+")
+		TEXT("U7kLAAAAHBvjtuwRn9KFn36F4nCZbwEAAABA61ZK3BH1EH4005LnasmyAwAAAIqZF4TsQ8C7GdGzgSInLQcTAAAAAEqK15dGWOi1Gai6tEZ9SBIAAACG+HlV")
+		TEXT("H0w6k3sIuoMvuWFjAgAAAFK+L2ELQFPakU8NkXyFsZ8BAAAAAVPSefhBr0fnEM+tFlxBlwIAAAA2eiOkyUHqyvgYoo/zG2hYBQAAAHU/ToBJS4hwBozWpNy2")
+		TEXT("fjwFAAAA9EjQHmhMLi+kU9CJLRCP8QEAAAApI6V2tUUjCUHYrpjYai/PBQAAAAdpvF+uQMhVhPFnjj/x/14BAAAA83q7JINPRlbCLS8f/5atSQUAAAD6evX8")
+		TEXT("g0J2UFjmqbkyLaD/XQAAAOejBGNZT1kAvSH8jE79IXcAAAAADrdQmRdOGrQN+sy71n+BVwEAAACblUnc503AU4jqVpE5XXxeEwAAAPsMgqdZQ6cgFCxUjFDP")
+		TEXT("I5YoAAAARy6dtgNAqOKkGHe/mdjEkgEAAABiAyfBHwojqzbHHsurXydxAQAAAO0KMRFhTVUuo5pnrywIocURAAAAquHtk3VzyhAoivlNoFexSQ4AAAAxE+Io")
+		TEXT("I0cfUGT6EIEe2hDqEgAAAN7wxGA0TCaLAXKTqswJ/10BAAAAJ8ImVLJFMUsf7ZubJrF/MgEAAAB4u9/25KBQu024GEAjr8tgCwAAAJi9552yRdRnc50OjGfj")
+		TEXT("4f0AAAAATnzngqVDIzPFE2u08w0xlwAAAAAoAAAAL1NjcmlwdC9TZWlrYW5LeXViaW4uRmxpZ2h0U2V0dGluZ3NTYXZlAAAMAAAAU2F2ZVZlcnNpb24ADAAA")
+		TEXT("AEludFByb3BlcnR5AAAAAAAEAAAAAAEAAAAJAAAATGFuZ3VhZ2UADQAAAEVudW1Qcm9wZXJ0eQACAAAAEAAAAEVGbGlnaHRMYW5ndWFnZQABAAAAFQAAAC9T")
+		TEXT("Y3JpcHQvU2Vpa2FuS3l1YmluAAAAAAANAAAAQnl0ZVByb3BlcnR5AAAAAAAeAAAAABoAAABFRmxpZ2h0TGFuZ3VhZ2U6OkphcGFuZXNlABAAAABiU2hvd0tl")
+		TEXT("eU92ZXJsYXkADQAAAEJvb2xQcm9wZXJ0eQAAAAAAAAAAAAATAAAAYkludmVydEZsaWdodFBpdGNoAA0AAABCb29sUHJvcGVydHkAAAAAAAAAAAAQFwAAAGJJ")
+		TEXT("bnZlcnRPdXRlcldpbGRzUGl0Y2gADQAAAEJvb2xQcm9wZXJ0eQAAAAAAAAAAABAQAAAAYkludmVydEpldFBpdGNoAA0AAABCb29sUHJvcGVydHkAAAAAAAAA")
+		TEXT("AAAQEgAAAGJJbnZlcnREcml2ZVBpdGNoAA0AAABCb29sUHJvcGVydHkAAAAAAAAAAAAQEAAAAGJJbnZlcnRGcmVlTG9vawANAAAAQm9vbFByb3BlcnR5AAAA")
+		TEXT("AAAAAAAAEBYAAABNb3VzZVNlbnNpdGl2aXR5U2NhbGUADgAAAEZsb2F0UHJvcGVydHkAAAAAAAQAAAAAAAAgQAUAAABOb25lAAAAAAA=");
+
 	BeforeEach([this]()
 	{
 		// A bare local player: no Enhanced Input subsystem, and Initialize is never called, so no save slot is touched.
@@ -23,133 +58,40 @@ void FFlightInputSettingsSpec::Define()
 		Settings = NewObject<UFlightInputSettings>(Player);
 	});
 
+	It("reads the language from a settings save that still has the removed fields", [this, RemovedFieldsSaveBase64]()
+	{
+		TArray<uint8> Bytes;
+		TestTrue(TEXT("the fixture decodes"), FBase64::Decode(FString(RemovedFieldsSaveBase64), Bytes));
+		UFlightSettingsSave* Save = Cast<UFlightSettingsSave>(UGameplayStatics::LoadGameFromMemory(Bytes));
+		if (TestNotNull(TEXT("the save loads"), Save))
+		{
+			TestTrue(TEXT("japanese"), Save->Language == EFlightLanguage::Japanese);
+		}
+	});
+
+	It("writes the language and the current version", [this]()
+	{
+		Settings->SetLanguage(EFlightLanguage::Japanese);
+		UFlightSettingsSave* Save = NewObject<UFlightSettingsSave>();
+		Settings->WriteTo(*Save);
+		TestEqual(TEXT("language"), Save->Language, EFlightLanguage::Japanese);
+		TestEqual(TEXT("version"), Save->SaveVersion, UFlightSettingsSave::CurrentVersion);
+	});
+
 	It("turns on Enhanced Input user settings for the project", [this]()
 	{
 		TestTrue(TEXT("bEnableUserSettings"), GetDefault<UEnhancedInputDeveloperSettings>()->bEnableUserSettings != 0);
 	});
 
-	It("starts in English with the overlay on and keyboard/mouse active", [this]()
+	It("starts in English", [this]()
 	{
 		TestTrue(TEXT("english"), Settings->GetLanguage() == EFlightLanguage::English);
-		TestTrue(TEXT("overlay on"), Settings->IsKeyOverlayVisible());
-		TestTrue(TEXT("keyboard/mouse"), Settings->GetActiveDevice() == EBindingDevice::KeyboardMouse);
 	});
 
-	It("changes the language and the overlay switch", [this]()
+	It("changes the language", [this]()
 	{
 		Settings->SetLanguage(EFlightLanguage::Japanese);
 		TestTrue(TEXT("japanese"), Settings->GetLanguage() == EFlightLanguage::Japanese);
-		Settings->SetKeyOverlayVisible(false);
-		TestFalse(TEXT("overlay off"), Settings->IsKeyOverlayVisible());
-	});
-
-	It("starts with no invert switch on and changes each mode's on its own", [this]()
-	{
-		for (const EShipControlMode Mode : { EShipControlMode::OuterWilds, EShipControlMode::Jet, EShipControlMode::Drive })
-		{
-			TestFalse(*FString::Printf(TEXT("%s pitch off"), *UEnum::GetValueAsString(Mode)), Settings->IsPitchInverted(Mode));
-		}
-		TestFalse(TEXT("free look"), Settings->IsFreeLookInverted());
-		Settings->SetPitchInverted(EShipControlMode::Jet, true);
-		TestTrue(TEXT("Jet on"), Settings->IsPitchInverted(EShipControlMode::Jet));
-		TestFalse(TEXT("Outer Wilds untouched"), Settings->IsPitchInverted(EShipControlMode::OuterWilds));
-		TestFalse(TEXT("Drive untouched"), Settings->IsPitchInverted(EShipControlMode::Drive));
-		TestFalse(TEXT("free look untouched"), Settings->IsFreeLookInverted());
-		Settings->SetPitchInverted(EShipControlMode::Drive, true);
-		TestTrue(TEXT("Drive on"), Settings->IsPitchInverted(EShipControlMode::Drive));
-		TestFalse(TEXT("Outer Wilds still untouched"), Settings->IsPitchInverted(EShipControlMode::OuterWilds));
-		Settings->SetFreeLookInverted(true);
-		TestTrue(TEXT("free look on"), Settings->IsFreeLookInverted());
-	});
-
-	It("reads a save from before the per-mode switches as Outer Wilds and Jet inverted, Drive not", [this]()
-	{
-		UFlightSettingsSave* Old = NewObject<UFlightSettingsSave>();
-		Old->bInvertFlightPitch = true; // what the shared "Flight pitch" switch wrote
-		TestTrue(TEXT("Outer Wilds"), Old->IsPitchInverted(EShipControlMode::OuterWilds));
-		TestTrue(TEXT("Jet"), Old->IsPitchInverted(EShipControlMode::Jet));
-		TestFalse(TEXT("Drive"), Old->IsPitchInverted(EShipControlMode::Drive));
-
-		UFlightSettingsSave* New = NewObject<UFlightSettingsSave>();
-		New->SetPitchInverted(EShipControlMode::Drive, true);
-		TestFalse(TEXT("new: Outer Wilds"), New->IsPitchInverted(EShipControlMode::OuterWilds));
-		TestFalse(TEXT("new: Jet"), New->IsPitchInverted(EShipControlMode::Jet));
-		TestTrue(TEXT("new: Drive"), New->IsPitchInverted(EShipControlMode::Drive));
-		TestFalse(TEXT("new saves never write the shared switch"), New->bInvertFlightPitch);
-	});
-
-	It("keeps the mouse sensitivity between 0.01x and 10x, 1x by default", [this]()
-	{
-		TestEqual(TEXT("default"), Settings->GetMouseSensitivityScale(), 1.f);
-		Settings->SetMouseSensitivityScale(2.5f, false);
-		TestEqual(TEXT("set"), Settings->GetMouseSensitivityScale(), 2.5f);
-		Settings->SetMouseSensitivityScale(0.f, false);
-		TestEqual(TEXT("floor"), Settings->GetMouseSensitivityScale(), UFlightInputSettings::MinMouseSensitivityScale);
-		Settings->SetMouseSensitivityScale(20.f, false);
-		TestEqual(TEXT("ceiling"), Settings->GetMouseSensitivityScale(), UFlightInputSettings::MaxMouseSensitivityScale);
-		TestEqual(TEXT("lower bound"), UFlightInputSettings::MinMouseSensitivityScale, 0.01f);
-		TestEqual(TEXT("upper bound"), UFlightInputSettings::MaxMouseSensitivityScale, 10.f);
-	});
-
-	It("maps the slider logarithmically: 0.01x at the left end, 1x two thirds along, 10x at the right end", [this]()
-	{
-		TestEqual(TEXT("0.01x"), UFlightInputSettings::MouseSensitivityToSlider(0.01f), 0.f, 1e-6f);
-		TestEqual(TEXT("1x"), UFlightInputSettings::MouseSensitivityToSlider(1.f), 2.f / 3.f, 1e-6f);
-		TestEqual(TEXT("10x"), UFlightInputSettings::MouseSensitivityToSlider(10.f), 1.f, 1e-6f);
-		TestEqual(TEXT("left end"), UFlightInputSettings::MouseSensitivityFromSlider(0.f), 0.01f, 1e-6f);
-		TestEqual(TEXT("two thirds"), UFlightInputSettings::MouseSensitivityFromSlider(2.f / 3.f), 1.f, 1e-5f);
-		TestEqual(TEXT("right end"), UFlightInputSettings::MouseSensitivityFromSlider(1.f), 10.f, 1e-4f);
-		TestEqual(TEXT("middle"), UFlightInputSettings::MouseSensitivityFromSlider(0.5f), 0.316228f, 1e-5f);
-		TestEqual(TEXT("past the ends"), UFlightInputSettings::MouseSensitivityFromSlider(1.5f), 10.f, 1e-4f);
-		TestEqual(TEXT("out of bounds"), UFlightInputSettings::MouseSensitivityToSlider(0.f), 0.f, 1e-6f);
-		for (const float Position : { 0.1f, 0.25f, 0.9f })
-		{
-			TestEqual(*FString::Printf(TEXT("round trip %.2f"), Position),
-				UFlightInputSettings::MouseSensitivityToSlider(UFlightInputSettings::MouseSensitivityFromSlider(Position)), Position, 1e-5f);
-		}
-	});
-
-	It("reads a save from before the new scale: a picked 3x is today's 1x, the untouched default today's default", [this]()
-	{
-		TestEqual(TEXT("a save with no version is from before"), GetDefault<UFlightSettingsSave>()->SaveVersion, 0);
-		UFlightSettingsSave* Old = NewObject<UFlightSettingsSave>();
-		Old->MouseSensitivityScale = 3.f;
-		TestEqual(TEXT("old 3x"), Old->GetMouseSensitivityScale(), 1.f, 1e-6f);
-		Old->MouseSensitivityScale = 0.3f;
-		TestEqual(TEXT("old 0.3x"), Old->GetMouseSensitivityScale(), 0.1f, 1e-6f);
-		Old->MouseSensitivityScale = 1.f;
-		TestEqual(TEXT("old default"), Old->GetMouseSensitivityScale(), 1.f, 1e-6f);
-
-		UFlightSettingsSave* New = NewObject<UFlightSettingsSave>();
-		Settings->SetMouseSensitivityScale(3.f, false);
-		Settings->WriteTo(*New);
-		TestEqual(TEXT("written as the current version"), New->SaveVersion, UFlightSettingsSave::CurrentVersion);
-		TestEqual(TEXT("new 3x"), New->GetMouseSensitivityScale(), 3.f, 1e-6f);
-	});
-
-	It("follows the device used last", [this]()
-	{
-		Settings->ReportInput(EKeys::Gamepad_LeftX, 0.1f);
-		TestTrue(TEXT("stick noise"), Settings->GetActiveDevice() == EBindingDevice::KeyboardMouse);
-		Settings->ReportInput(EKeys::Gamepad_FaceButton_Bottom, 1.f);
-		TestTrue(TEXT("gamepad"), Settings->GetActiveDevice() == EBindingDevice::Gamepad);
-		Settings->ReportInput(EKeys::MouseX, 10.f);
-		TestTrue(TEXT("mouse"), Settings->GetActiveDevice() == EBindingDevice::KeyboardMouse);
-	});
-
-	It("falls back to the default keys when rebinding is unavailable", [this]()
-	{
-		TestFalse(TEXT("cannot rebind"), Settings->CanRebind());
-		TestEqual(TEXT("default key"), Settings->GetKey(TEXT("Jet_Afterburner_KBM")).ToString(), EKeys::LeftAlt.ToString());
-		TestFalse(TEXT("unknown mapping"), Settings->GetKey(TEXT("Nope")).IsValid());
-		const TMap<FName, FKey> Keys = Settings->GetCurrentKeys();
-		TestEqual(TEXT("every mapping"), Keys.Num(), BindingCatalog::Entries().Num());
-		TestTrue(TEXT("all defaults"), Keys.OrderIndependentCompareEqual(BindingCatalog::DefaultKeys()));
-		FName SwappedWith = TEXT("Stale");
-		TestTrue(TEXT("rebind unavailable"), Settings->Rebind(TEXT("Jet_Afterburner_KBM"), EKeys::F, SwappedWith) == ERebindOutcome::Unavailable);
-		TestTrue(TEXT("nothing swapped"), SwappedWith.IsNone());
-		Settings->ResetMode(EShipControlMode::Jet);
-		TestTrue(TEXT("no live keys"), Settings->GetLiveKeys(nullptr).IsEmpty());
 	});
 }
 
