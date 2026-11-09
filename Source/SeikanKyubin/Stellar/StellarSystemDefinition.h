@@ -51,8 +51,10 @@ struct SEIKANKYUBIN_API FPlanetDefinition
 	UPROPERTY(EditAnywhere, Category="Orbit", meta=(GetOptions="GetOrbitIdOptions")) FName OrbitId;
 	UPROPERTY(EditAnywhere, Category="Orbit") float InitialPhaseDeg = 0.f;
 	UPROPERTY(EditAnywhere, Category="Orbit") float OrbitalSpeedDegS = 30.f;
+	UPROPERTY(VisibleAnywhere, Transient, Category="Orbit") FString OrbitPeriod;
 	UPROPERTY(EditAnywhere, Category="Rotation") FVector SpinAxis = FVector::UpVector;
 	UPROPERTY(EditAnywhere, Category="Rotation") float SpinSpeedDegS = 90.f;
+	UPROPERTY(VisibleAnywhere, Transient, Category="Rotation") FString SpinPeriod;
 	UPROPERTY(EditAnywhere, Category="Transform", meta=(ClampMin="0.001")) float Scale = 1.f;
 	UPROPERTY(EditAnywhere, Category="Collision", meta=(ClampMin="0.001")) float CollisionScale = 1.f;
 };
@@ -76,7 +78,9 @@ public:
 	UFUNCTION() TArray<FPropertyTextFName> GetOrbitIdOptions() const;
 
 	void AssignMissingIds();
+	void RefreshDerivedPeriods();
 
+	virtual void PostLoad() override;
 #if WITH_EDITOR
 	virtual void PostEditChangeChainProperty(FPropertyChangedChainEvent& Event) override;
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;

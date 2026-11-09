@@ -2,6 +2,7 @@
 
 #include "Misc/DataValidation.h"
 #include "Stellar/StellarIds.h"
+#include "Stellar/StellarOrbitMath.h"
 #include "UObject/UnrealType.h"
 
 void UStellarSystemDefinition::AssignMissingIds()
@@ -20,6 +21,23 @@ void UStellarSystemDefinition::AssignMissingIds()
 			}
 		}
 	}
+}
+
+void UStellarSystemDefinition::RefreshDerivedPeriods()
+{
+	// Same clamp as the runtime, so a negative TimeScale reads as Stopped.
+	const double EffectiveTimeScale = FMath::Max(TimeScale, 0.f);
+	for (FPlanetDefinition& Planet : Planets)
+	{
+		Planet.OrbitPeriod = StellarOrbitMath::FormatPeriod(StellarOrbitMath::PeriodSeconds(Planet.OrbitalSpeedDegS, EffectiveTimeScale));
+		Planet.SpinPeriod = StellarOrbitMath::FormatPeriod(StellarOrbitMath::PeriodSeconds(Planet.SpinSpeedDegS, EffectiveTimeScale));
+	}
+}
+
+void UStellarSystemDefinition::PostLoad()
+{
+	Super::PostLoad();
+	RefreshDerivedPeriods();
 }
 
 TArray<FPropertyTextFName> UStellarSystemDefinition::GetOrbitIdOptions() const
@@ -47,6 +65,7 @@ void UStellarSystemDefinition::PostEditChangeChainProperty(FPropertyChangedChain
 		Issues = StellarValidation::ValidateAll(*this);
 		PotentialCollisions = StellarValidation::FindPotentialCollisions(*this);
 	}
+	RefreshDerivedPeriods();
 	Super::PostEditChangeChainProperty(Event);
 }
 

@@ -34,3 +34,14 @@ FQuat StellarOrbitMath::SpinAt(const FVector& SpinAxis, double SpinSpeedDegS, do
 	const double AngleDeg = FMath::Fmod(SpinSpeedDegS * ElapsedS, 360.0);
 	return FQuat(SpinAxis.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector), FMath::DegreesToRadians(AngleDeg));
 }
+
+TOptional<double> StellarOrbitMath::PeriodSeconds(double SpeedDegS, double TimeScale)
+{
+	const double EffectiveSpeedDegS = FMath::Abs(SpeedDegS * TimeScale);
+	return EffectiveSpeedDegS < KINDA_SMALL_NUMBER ? TOptional<double>() : TOptional<double>(360.0 / EffectiveSpeedDegS);
+}
+
+FString StellarOrbitMath::FormatPeriod(TOptional<double> Seconds)
+{
+	return Seconds ? FString::Printf(TEXT("%.1f s"), *Seconds) : FString(TEXT("Stopped"));
+}
