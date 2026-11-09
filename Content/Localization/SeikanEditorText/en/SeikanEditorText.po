@@ -1,0 +1,225 @@
+﻿# SeikanEditorText English translation.
+# Fill out your copyright notice in the Description page of Project Settings.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: SeikanEditorText\n"
+"POT-Creation-Date: 2026-11-09 01:52\n"
+"PO-Revision-Date: 2026-11-09 01:52\n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. Key:	Size
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(221)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(221)
+msgctxt "SeikanTuningLayout,Size"
+msgid "Size"
+msgstr "Size"
+
+#. Key:	FlightAndCamera
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(225)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(225)
+msgctxt "SeikanTuningLayout,FlightAndCamera"
+msgid "Flight and Camera"
+msgstr "Flight and Camera"
+
+#. Key:	Effects
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(229)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(229)
+msgctxt "SeikanTuningLayout,Effects"
+msgid "Effects"
+msgstr "Effects"
+
+#. Key:	Body
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(233)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(233)
+msgctxt "SeikanTuningLayout,Body"
+msgid "Body"
+msgstr "Body"
+
+#. Key:	Other
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(242)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(242)
+msgctxt "SeikanTuningLayout,Other"
+msgid "Other"
+msgstr "Other"
+
+#. Key:	Speed
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(248)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(248)
+msgctxt "SeikanTuningLayout,Speed"
+msgid "Speed"
+msgstr "Speed"
+
+#. Key:	Turning
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(252)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(252)
+msgctxt "SeikanTuningLayout,Turning"
+msgid "Turning"
+msgstr "Turning"
+
+#. Key:	Drift
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(256)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(256)
+msgctxt "SeikanTuningLayout,Drift"
+msgid "Drift"
+msgstr "Drift"
+
+#. Key:	VisualTilt
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(260)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(260)
+msgctxt "SeikanTuningLayout,VisualTilt"
+msgid "Visual Tilt"
+msgstr "Visual Tilt"
+
+#. Key:	Camera
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(264)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(264)
+msgctxt "SeikanTuningLayout,Camera"
+msgid "Camera"
+msgstr "Camera"
+
+#. Key:	Frame
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(271)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(271)
+msgctxt "SeikanTuningLayout,Frame"
+msgid "Frame"
+msgstr "Frame"
+
+#. Key:	Input
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(275)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(275)
+msgctxt "SeikanTuningLayout,Input"
+msgid "Input"
+msgstr "Input"
+
+#. Key:	CameraProbe
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(279)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(279)
+msgctxt "SeikanTuningLayout,CameraProbe"
+msgid "Camera Probe"
+msgstr "Camera Probe"
+
+#. Key:	Contact
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(283)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(283)
+msgctxt "SeikanTuningLayout,Contact"
+msgid "Contact"
+msgstr "Contact"
+
+#. Key:	Trail
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(290)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(290)
+msgctxt "SeikanTuningLayout,Trail"
+msgid "Trail"
+msgstr "Trail"
+
+#. Key:	SpeedLines
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(294)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(294)
+msgctxt "SeikanTuningLayout,SpeedLines"
+msgid "Speed Lines"
+msgstr "Speed Lines"
+
+#. Key:	Combo
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(304)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(304)
+msgctxt "SeikanTuningLayout,Combo"
+msgid "Combo"
+msgstr "Combo"
+
+#. Key:	SpeedIncome
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(308)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(308)
+msgctxt "SeikanTuningLayout,SpeedIncome"
+msgid "Speed Income"
+msgstr "Speed Income"
+
+#. Key:	NearMiss
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(312)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(312)
+msgctxt "SeikanTuningLayout,NearMiss"
+msgid "Near Miss"
+msgstr "Near Miss"
+
+#. Key:	SharpTurn
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(316)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(316)
+msgctxt "SeikanTuningLayout,SharpTurn"
+msgid "Sharp Turn"
+msgstr "Sharp Turn"
+
+#. Key:	ScoreDrift
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(320)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(320)
+msgctxt "SeikanTuningLayout,ScoreDrift"
+msgid "Drift"
+msgstr "Drift"
+
+#. Key:	Delivery
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(324)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(324)
+msgctxt "SeikanTuningLayout,Delivery"
+msgid "Delivery"
+msgstr "Delivery"
+
+#. Key:	Energy
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(328)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(328)
+msgctxt "SeikanTuningLayout,Energy"
+msgid "Energy"
+msgstr "Energy"
+
+#. Key:	ScoreOther
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(332)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(332)
+msgctxt "SeikanTuningLayout,ScoreOther"
+msgid "Other"
+msgstr "Other"
+
+#. Key:	GroundClearanceToolTip
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(347)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(347)
+msgctxt "SeikanTuningLayout,GroundClearanceToolTip"
+msgid "Follows Collision Radius: the collision sphere's centre is its radius above the hull's bottom."
+msgstr "Follows Collision Radius: the collision sphere's centre is its radius above the hull's bottom."
+
+#. Key:	FrictionToolTip
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(351)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(351)
+msgctxt "SeikanTuningLayout,FrictionToolTip"
+msgid "Surface friction of the hull; applies when the ship next spawns."
+msgstr "Surface friction of the hull; applies when the ship next spawns."
+
+#. Key:	RestitutionToolTip
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(355)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(355)
+msgctxt "SeikanTuningLayout,RestitutionToolTip"
+msgid "Bounciness of the hull's collisions, 0-1; applies when the ship next spawns."
+msgstr "Bounciness of the hull's collisions, 0-1; applies when the ship next spawns."
+
+#. Key:	FreeLookYawLimitToolTip
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(359)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(359)
+msgctxt "SeikanTuningLayout,FreeLookYawLimitToolTip"
+msgid "Free look: how far the view may turn left or right from centre, deg."
+msgstr "Free look: how far the view may turn left or right from centre, deg."
+
+#. Key:	FreeLookPitchLimitToolTip
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(363)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(363)
+msgctxt "SeikanTuningLayout,FreeLookPitchLimitToolTip"
+msgid "Free look: how far the view may tilt up or down from centre, deg."
+msgstr "Free look: how far the view may tilt up or down from centre, deg."
+
+#. Key:	InvertFreeLookPitchToolTip
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(367)
+#: Source/SeikanKyubinEditor/Private/SeikanTuningLayout.cpp(367)
+msgctxt "SeikanTuningLayout,InvertFreeLookPitchToolTip"
+msgid "Reverses the free-look pitch input: pushing forward looks up."
+msgstr "Reverses the free-look pitch input: pushing forward looks up."
+
