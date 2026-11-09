@@ -32,8 +32,7 @@
 #include "Ship/SeikanSpeedFxComponent.h"
 #include "Stellar/StellarSystemActor.h"
 #include "UObject/ConstructorHelpers.h"
-#include "World/SolarSystemActor.h"
-#include "World/SolarSystemPreset.h"
+#include "World/WorldBoundaryActor.h"
 #include "World/WorldBoundaryMath.h"
 #include "World/WorldBoundaryVisualComponent.h"
 
@@ -273,7 +272,7 @@ void ASeikanShipPawn::RefreshWorldBoundary()
 	{
 		if (BoundaryVisual) BoundaryVisual->DestroyComponent();
 		BoundaryVisual = nullptr;
-		BoundarySystem.Reset();
+		BoundaryOwner.Reset();
 		ActiveBoundaryMaterial.Reset();
 		const WorldBoundaryMath::FBoundary Empty;
 		if (!BoundaryCallback->Matches(nullptr, Empty, FVector::ZeroVector, 0.0))
@@ -290,25 +289,16 @@ void ASeikanShipPawn::RefreshWorldBoundary()
 			bBoundaryErrorReported = true;
 		}
 	};
-	ASolarSystemActor* System = nullptr;
-	for (TActorIterator<ASolarSystemActor> It(GetWorld()); It; ++It)
+	const TCHAR* OwnerError = nullptr;
+	AWorldBoundaryActor* BoundaryActor = AWorldBoundaryActor::FindSingle(*GetWorld(), OwnerError);
+	if (OwnerError)
 	{
-		if (System)
-		{
-			ReportInvalid(TEXT("multiple solar systems; world boundary ownership is ambiguous"));
-			DisableBoundary();
-			return;
-		}
-		System = *It;
-	}
-	if (!System || !System->HasActorBegunPlay())
-	{
+		ReportInvalid(OwnerError);
 		DisableBoundary();
 		return;
 	}
-	if (!System->GetActorScale3D().Equals(FVector::OneVector, KINDA_SMALL_NUMBER))
+	if (!BoundaryActor || !BoundaryActor->HasActorBegunPlay())
 	{
-		ReportInvalid(TEXT("scaled solar system is unsupported by the world boundary"));
 		DisableBoundary();
 		return;
 	}
@@ -323,19 +313,7 @@ void ASeikanShipPawn::RefreshWorldBoundary()
 		DisableBoundary();
 		return;
 	}
-	const USolarSystemPreset* Preset = System->Preset ? System->Preset.Get() : GetDefault<USolarSystemPreset>();
-	WorldBoundaryMath::FBoundary Boundary;
-	Boundary.Centre = System->GetActorLocation();
-	Boundary.Rotation = System->GetActorQuat();
-	Boundary.Extent = Preset->GeneratorDefaults.WorldBoundary;
-	const EWorldBoundaryShape Shape = Preset->GeneratorDefaults.WorldBoundaryShape;
-	if (Shape != EWorldBoundaryShape::Sphere && Shape != EWorldBoundaryShape::Box)
-	{
-		ReportInvalid(TEXT("invalid world boundary shape"));
-		DisableBoundary();
-		return;
-	}
-	Boundary.Shape = Shape == EWorldBoundaryShape::Box ? WorldBoundaryMath::EShape::Box : WorldBoundaryMath::EShape::Sphere;
+	const WorldBoundaryMath::FBoundary Boundary = BoundaryActor->GetBoundary();
 	const FKSphereElem& Sphere = Setup->AggGeom.SphereElems[0];
 	if (Sphere.GetCollisionEnabled() == ECollisionEnabled::NoCollision || Sphere.GetCollisionEnabled() == ECollisionEnabled::QueryOnly)
 	{
@@ -360,14 +338,14 @@ void ASeikanShipPawn::RefreshWorldBoundary()
 		return;
 	}
 	const FVector Offset = Sphere.Center * Scale.X;
-	const bool bChanged = !BoundaryCallback->Matches(Object, Boundary, Offset, Radius) || BoundarySystem.Get() != System;
+	const bool bChanged = !BoundaryCallback->Matches(Object, Boundary, Offset, Radius) || BoundaryOwner.Get() != BoundaryActor;
 	BoundaryCallback->Initialize(Object, Boundary, Offset, Radius);
 	if (bChanged) BoundaryCallback->InvalidateContacts();
 	if (bChanged || ActiveBoundaryMaterial.Get() != WorldBoundaryMaterial.Get())
 	{
 		if (BoundaryVisual) BoundaryVisual->DestroyComponent();
 		BoundaryVisual = nullptr;
-		BoundarySystem = System;
+		BoundaryOwner = BoundaryActor;
 		ActiveBoundaryMaterial = WorldBoundaryMaterial;
 		if (WorldBoundaryMaterial)
 		{

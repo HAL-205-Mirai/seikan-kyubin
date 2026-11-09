@@ -15,7 +15,7 @@
 #include "Ship/Tests/SeikanShipTestTuning.h"
 #include "UObject/UnrealType.h"
 #include "Stellar/StellarSystemActor.h"
-#include "World/SolarSystemActor.h"
+#include "World/WorldBoundaryActor.h"
 #include "World/WorldBoundaryVisualComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -423,13 +423,12 @@ void FSeikanShipPawnSpec::Define()
 
 		// The boundary needs begun-play actors and a registered physics body.
 		World->InitializeActorsForPlay(FURL());
-		AddExpectedMessagePlain(TEXT("the assembly needs a star"), EAutomationExpectedMessageFlags::Contains, 1);
-		ASolarSystemActor* System = World->SpawnActor<ASolarSystemActor>(FVector::ZeroVector, FRotator::ZeroRotator);
-		if (!TestNotNull(TEXT("solar system"), System))
+		AWorldBoundaryActor* Boundary = World->SpawnActor<AWorldBoundaryActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!TestNotNull(TEXT("world boundary"), Boundary))
 		{
 			return;
 		}
-		System->DispatchBeginPlay();
+		Boundary->DispatchBeginPlay();
 
 		ASeikanShipPawn* Ship = SpawnShipDeferred();
 		if (!TestNotNull(TEXT("ship spawned"), Ship))

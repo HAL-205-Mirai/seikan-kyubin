@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "World/WorldBoundaryActor.h"
 #include "SolarSystemPreset.generated.h"
 
 /** The single ring tone of the scene, #FFFFFF73, shared by the actor and the preset. */
@@ -70,13 +71,6 @@ struct FPlanetPreset
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName OrbitId;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float InitialAngleDegrees = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) float OrbitalSpeedDegreesPerSecond = 0.f;
-};
-
-UENUM(BlueprintType)
-enum class EWorldBoundaryShape : uint8
-{
-	Sphere,
-	Box
 };
 
 /** Inputs of the procedural generator; the shipped values equal the constants it used before presets. */

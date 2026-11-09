@@ -8,8 +8,8 @@
 #include "SeikanShipPawn.generated.h"
 
 class ACargoRing;
-class ASolarSystemActor;
 class AStellarSystemActor;
+class AWorldBoundaryActor;
 class UCargoTargetingComponent;
 class FWorldBoundaryCallback;
 class UMaterialInterface;
@@ -228,7 +228,7 @@ private:
 	FWorldBoundaryCallback* BoundaryCallback = nullptr;
 	void RefreshWorldBoundary();
 	bool bBoundaryErrorReported = false;
-	TWeakObjectPtr<ASolarSystemActor> BoundarySystem;
+	TWeakObjectPtr<AWorldBoundaryActor> BoundaryOwner;
 	TWeakObjectPtr<UMaterialInterface> ActiveBoundaryMaterial;
 	UPROPERTY(Transient) TObjectPtr<UWorldBoundaryVisualComponent> BoundaryVisual;
 
