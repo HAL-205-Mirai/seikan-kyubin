@@ -35,6 +35,7 @@ class SEIKANKYUBIN_API APlanet : public AActor
 public:
 	APlanet();
 	void InitializeFromSystem(const FPlanetSpawnParams& Params);
+	virtual void Tick(float DeltaSeconds) override;
 
 	UFUNCTION(BlueprintPure, Category="Planet")
 	float GetBodyRadiusCm() const;
@@ -64,6 +65,7 @@ public:
 
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<USphereComponent> Collision;
@@ -76,9 +78,11 @@ private:
 	void DestroyGlow();
 	void ApplyScaleAndCollision();
 	void PlaceAtInitialPhase();
+	bool HasMotion() const;
 
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> GlowMesh;
 	float GlowExtent = 1.f;
+	double ElapsedS = 0.0;
 	bool bReportedMissingMesh = false;
 	bool bReportedMissingVisual = false;
 };

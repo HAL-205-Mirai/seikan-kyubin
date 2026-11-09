@@ -25,8 +25,9 @@ namespace PlanetPrivate
 
 APlanet::APlanet()
 {
-	PrimaryActorTick.bCanEverTick = false;
-	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	Root =CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
 	Collision->SetupAttachment(Root);
@@ -86,6 +87,30 @@ void APlanet::OnConstruction(const FTransform& Transform)
 	ApplyVisualDefinition();
 	ApplyScaleAndCollision();
 	PlaceAtInitialPhase();
+}
+
+void APlanet::BeginPlay()
+{
+	Super::BeginPlay();
+	ElapsedS = 0.0;
+	SetActorTickEnabled(HasMotion());
+}
+
+void APlanet::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	ElapsedS += DeltaSeconds;
+	if (Orbit)
+	{
+		const double PhaseDeg = StellarOrbitMath::PhaseAt(InitialPhaseDeg, OrbitalSpeedDegS * TimeScale, ElapsedS);
+		SetActorLocation(Orbit->GetOrbitPosition(static_cast<float>(PhaseDeg)));
+	}
+	RotationPivot->SetRelativeRotation(StellarOrbitMath::SpinAt(SpinAxis, SpinSpeedDegS * TimeScale, ElapsedS));
+}
+
+bool APlanet::HasMotion() const
+{
+	return TimeScale != 0.f && (OrbitalSpeedDegS != 0.f || SpinSpeedDegS != 0.f);
 }
 
 void APlanet::ApplyVisualDefinition()

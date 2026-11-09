@@ -56,6 +56,21 @@ void FStellarOrbitMathSpec::Define()
 		TestTrue(TEXT("world point"), World.TransformPosition(StellarOrbitMath::LocalPointAtPhase(1000, 1000, 0))
 			.Equals(FVector(500, 1300, 300), 0.01));
 	});
+
+	It("advances the orbital phase by speed and wraps it into one turn", [this]()
+	{
+		TestEqual(TEXT("advance"), StellarOrbitMath::PhaseAt(10, 30, 2), 70.0);
+		TestEqual(TEXT("wrap forward"), StellarOrbitMath::PhaseAt(350, 30, 1), 20.0);
+		TestEqual(TEXT("wrap backward"), StellarOrbitMath::PhaseAt(10, -30, 1), 340.0);
+	});
+
+	It("spins around the normalized axis, falling back to up for a zero axis", [this]()
+	{
+		TestTrue(TEXT("quarter turn"), StellarOrbitMath::SpinAt(FVector(0, 0, 5), 90, 1)
+			.RotateVector(FVector::ForwardVector).Equals(FVector::RightVector, 0.0001));
+		TestTrue(TEXT("zero axis"), StellarOrbitMath::SpinAt(FVector::ZeroVector, 90, 1)
+			.RotateVector(FVector::ForwardVector).Equals(FVector::RightVector, 0.0001));
+	});
 }
 
 #endif
