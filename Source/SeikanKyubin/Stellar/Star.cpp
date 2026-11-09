@@ -27,8 +27,7 @@ void AStar::InitializeFromSystem(const FStarSpawnParams& Params)
 {
 	StarId = Params.StarId;
 	Scale = Params.Scale;
-	OnInitializedFromSystem();
-	ApplyScaleAndCollision();
+	bInitializedFromSystem = true;
 }
 
 float AStar::GetBodyRadiusCm() const
@@ -41,6 +40,10 @@ void AStar::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	ApplyScaleAndCollision();
+	if (bInitializedFromSystem)
+	{
+		OnInitializedFromSystem();
+	}
 }
 
 void AStar::ApplyScaleAndCollision()

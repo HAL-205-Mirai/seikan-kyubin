@@ -36,6 +36,7 @@ class SEIKANKYUBIN_API APlanet : public AActor
 
 public:
 	APlanet();
+	/** Stores the system's params; call it between SpawnActorDeferred and FinishSpawning, whose construction applies them. */
 	void InitializeFromSystem(const FPlanetSpawnParams& Params);
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -54,6 +55,7 @@ public:
 
 	UFUNCTION() TArray<FPropertyTextFName> GetVisualIdOptions() const;
 
+	/** Runs after each construction that applied the system's params: visual, radii, collision and orbit position are set. */
 	UFUNCTION(BlueprintImplementableEvent, Category="Planet")
 	void OnInitializedFromSystem();
 
@@ -115,6 +117,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> GlowMesh;
 	float GlowExtent = 1.f;
 	double ElapsedS = 0.0;
+	bool bInitializedFromSystem = false;
 	bool bReportedMissingMesh = false;
 	bool bReportedMissingVisual = false;
 	FTimerHandle ImpulseHideTimer;

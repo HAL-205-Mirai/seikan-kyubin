@@ -107,10 +107,7 @@ void APlanet::InitializeFromSystem(const FPlanetSpawnParams& Params)
 	SpinSpeedDegS = Params.SpinSpeedDegS;
 	Scale = Params.Scale;
 	CollisionScale = Params.CollisionScale;
-	OnInitializedFromSystem();
-	ApplyVisualDefinition();
-	ApplyScaleAndCollision();
-	PlaceAtInitialPhase();
+	bInitializedFromSystem = true;
 }
 
 float APlanet::GetBodyRadiusCm() const
@@ -188,6 +185,10 @@ void APlanet::OnConstruction(const FTransform& Transform)
 	ApplyVisualDefinition();
 	ApplyScaleAndCollision();
 	PlaceAtInitialPhase();
+	if (bInitializedFromSystem)
+	{
+		OnInitializedFromSystem();
+	}
 }
 
 void APlanet::BeginPlay()

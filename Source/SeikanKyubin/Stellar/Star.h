@@ -22,11 +22,13 @@ class SEIKANKYUBIN_API AStar : public AActor
 
 public:
 	AStar();
+	/** Stores the system's params; call it between SpawnActorDeferred and FinishSpawning, whose construction applies them. */
 	void InitializeFromSystem(const FStarSpawnParams& Params);
 
 	UFUNCTION(BlueprintPure, Category="Star")
 	float GetBodyRadiusCm() const;
 
+	/** Runs after each construction that applied the system's params: radius and collision are set. */
 	UFUNCTION(BlueprintImplementableEvent, Category="Star")
 	void OnInitializedFromSystem();
 
@@ -42,5 +44,6 @@ protected:
 
 private:
 	void ApplyScaleAndCollision();
+	bool bInitializedFromSystem = false;
 	bool bReportedMissingMesh = false;
 };

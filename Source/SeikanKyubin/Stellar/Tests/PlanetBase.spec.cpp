@@ -94,9 +94,8 @@ void FStellarPlanetBaseSpec::Define()
 		Params.CollisionScale = 1.5f;
 		Planet->InitializeFromSystem(Params);
 		const FVector Expected = Orbit->GetOrbitPosition(73.f);
-		TestTrue(TEXT("initial placement"), Planet->GetActorLocation().Equals(Expected, 0.01));
 		Planet->FinishSpawning(SpawnTransform);
-		TestTrue(TEXT("placement survives finish spawning"), Planet->GetActorLocation().Equals(Expected, 0.01));
+		TestTrue(TEXT("placed on the orbit by construction"), Planet->GetActorLocation().Equals(Expected, 0.01));
 		Planet->SetActorLocation(FVector(-900, 200, 600));
 		Planet->SetActorScale3D(FVector(4.f));
 		Planet->RerunConstructionScripts();
