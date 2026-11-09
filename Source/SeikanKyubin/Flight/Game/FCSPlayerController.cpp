@@ -6,7 +6,6 @@
 #include "EnhancedInputSubsystems.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/Graphics/FlightGraphicsSettings.h"
-#include "Flight/Input/ShipInputActions.h"
 #include "Flight/UI/PauseMenuWidget.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -21,6 +20,12 @@ namespace
 {
 	/** Viewport z-order: the pause menu stays above the HUD. */
 	constexpr int32 PauseMenuZOrder = 100;
+
+	/** Enhanced Input mapping context priorities: the global (pause) context sits above the ship's. */
+	namespace InputPriority
+	{
+		constexpr int32 Global = 1;
+	}
 }
 
 AFCSPlayerController::AFCSPlayerController()
