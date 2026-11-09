@@ -320,6 +320,7 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 	Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
 	Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+	OnFlightRelocated();
 	PrevVelocity = FVector::ZeroVector; // no fake impact from the jump in velocity
 	// Nothing the ship was touching survives the reset: no contact, impact or landing state from before it.
 	LastHitTime = -1.0e9;
@@ -423,6 +424,7 @@ void AFlightShipPawn::TeleportTo(const FTransform& Where)
 	SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 	// A teleport leaves whatever state the game chose to keep: only the move is this function's business.
 	Body->SetPhysicsLinearVelocity(Velocity);
+	OnFlightRelocated();
 	// The hit law measures from the velocity the ship has after the warp; the trajectory into the warp would be fake.
 	PrevVelocity = Velocity;
 	// Same camera snap as ResetTo: a warp is not a flight the camera should lag behind.

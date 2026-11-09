@@ -9,6 +9,9 @@
 #include "SeikanShipPawn.generated.h"
 
 class ASolarSystemActor;
+class FWorldBoundaryCallback;
+class UMaterialInterface;
+class UWorldBoundaryVisualComponent;
 class UEnhancedInputComponent;
 class UEnhancedInputLocalPlayerSubsystem;
 class UInputMappingContext;
@@ -156,6 +159,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<UStaticMesh> ShipModelMesh;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Boundary")
+	TObjectPtr<UMaterialInterface> WorldBoundaryMaterial;
+
 	/**
 	 * The score and combo system: it reads this ship's telemetry and flight events, runs the rules and publishes the
 	 * results for the HUD and audio. Every Seikan ship has one; nothing has to be set in a Blueprint.
@@ -186,12 +192,21 @@ public:
 	virtual float GetRespawnProgress() const override { return 0.f; }
 
 protected:
+	virtual void OnFlightRelocated() override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void NotifyControllerChanged() override;
 
 private:
+	FWorldBoundaryCallback* BoundaryCallback = nullptr;
+	void RefreshWorldBoundary();
+	bool bBoundaryErrorReported = false;
+	TWeakObjectPtr<ASolarSystemActor> BoundarySystem;
+	TWeakObjectPtr<UMaterialInterface> ActiveBoundaryMaterial;
+	UPROPERTY(Transient) TObjectPtr<UWorldBoundaryVisualComponent> BoundaryVisual;
 	/**
 	 * Points ShipTuning at this object's own default subobject, and Tuning at it too when Tuning is unset or is
 	 * another ship's built-in tuning. A Blueprint or a spawn template copies plain object pointers, so without this

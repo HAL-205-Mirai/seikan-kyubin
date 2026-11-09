@@ -115,6 +115,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Flight|Camera") bool GetFOVOverride(float& OutFOVDeg) const;
 
 protected:
+	virtual void OnFlightRelocated() {}
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
