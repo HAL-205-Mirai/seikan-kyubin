@@ -5,6 +5,7 @@
 #include "Planet.generated.h"
 
 class AStellarOrbitActor;
+class UPlanetVisualDefinition;
 class USceneComponent;
 class USphereComponent;
 class UStaticMeshComponent;
@@ -37,6 +38,10 @@ public:
 	UFUNCTION(BlueprintPure, Category="Collision")
 	float GetCollisionRadiusCm() const;
 
+	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass);
+
+	UPROPERTY(EditDefaultsOnly, Category="Visual") TObjectPtr<UPlanetVisualDefinition> VisualDefinition;
+
 	UFUNCTION(BlueprintImplementableEvent, Category="Planet")
 	void OnInitializedFromSystem();
 
@@ -59,6 +64,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<UStaticMeshComponent> PrimaryMesh;
 
 private:
+	void ApplyVisualDefinition();
 	void ApplyScaleAndCollision();
 	void PlaceAtInitialPhase();
 	bool bReportedMissingMesh = false;

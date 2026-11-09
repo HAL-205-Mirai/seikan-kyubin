@@ -4,6 +4,8 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstance.h"
+#include "Stellar/PlanetVisualDefinition.h"
 #include "Stellar/StellarOrbitActor.h"
 #include "Stellar/StellarOrbitMath.h"
 
@@ -38,6 +40,7 @@ void APlanet::InitializeFromSystem(const FPlanetSpawnParams& Params)
 	Scale = Params.Scale;
 	CollisionScale = Params.CollisionScale;
 	OnInitializedFromSystem();
+	ApplyVisualDefinition();
 	ApplyScaleAndCollision();
 	PlaceAtInitialPhase();
 }
@@ -53,11 +56,41 @@ float APlanet::GetCollisionRadiusCm() const
 	return GetBodyRadiusCm() * CollisionScale;
 }
 
+TOptional<float> APlanet::GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass)
+{
+	const APlanet* Defaults = PlanetClass ? PlanetClass->GetDefaultObject<APlanet>() : nullptr;
+	if (Defaults && Defaults->VisualDefinition)
+	{
+		const TOptional<FBoxSphereBounds> Bounds = Defaults->VisualDefinition->LoadMeshBounds();
+		if (Bounds.IsSet())
+		{
+			return static_cast<float>(Bounds->SphereRadius);
+		}
+	}
+	return {};
+}
+
 void APlanet::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
+	ApplyVisualDefinition();
 	ApplyScaleAndCollision();
 	PlaceAtInitialPhase();
+}
+
+void APlanet::ApplyVisualDefinition()
+{
+	if (!VisualDefinition)
+	{
+		return;
+	}
+	PrimaryMesh->SetStaticMesh(VisualDefinition->PrimaryMesh.LoadSynchronous());
+	// Replacing a definition with fewer slots must not retain the previous material overrides.
+	PrimaryMesh->EmptyOverrideMaterials();
+	for (int32 Slot = 0; Slot < VisualDefinition->Materials.Num(); ++Slot)
+	{
+		PrimaryMesh->SetMaterial(Slot, VisualDefinition->Materials[Slot].LoadSynchronous());
+	}
 }
 
 void APlanet::ApplyScaleAndCollision()
