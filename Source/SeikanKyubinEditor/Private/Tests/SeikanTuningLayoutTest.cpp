@@ -528,6 +528,69 @@ void FSeikanTuningLayoutSpec::Define()
 		TestTrue(TEXT("the Energy category is still generated"),
 			Rows.CategoryNames.Contains(FName(TEXT("Energy"))));
 	});
+
+	It("keeps the default layout when the score handle is invalid", [this]()
+	{
+		// The customization must not hide anything before it knows the Score handle is usable: with an invalid
+		// handle the default (ungrouped) layout is all the planner has, and hiding it would show an empty panel.
+		AddExpectedErrorPlain(
+			TEXT("Score tuning layout: no handle for USeikanScoreTuning.Score; the score rows are missing."),
+			EAutomationExpectedErrorFlags::Contains, 1);
+
+		USeikanTuningLayoutNoScoreTuning* Tuning =
+			NewObject<USeikanTuningLayoutNoScoreTuning>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the missing-Score test tuning"), Tuning))
+		{
+			return;
+		}
+
+		FSeikanGeneratedRows Rows;
+		// A missing layout is the defect: the assertions below then fail with the expected counts.
+		BuildSeikanGeneratedRows(*this, Tuning, USeikanTuningLayoutNoScoreTuning::StaticClass(),
+			FOnGetDetailCustomizationInstance::CreateStatic(&FSeikanScoreTuningCustomization::MakeInstance), Rows);
+
+		TestTrue(TEXT("the default category is still generated"),
+			Rows.CategoryNames.Contains(FName(TEXT("TestDefault"))));
+		TestEqual(TEXT("the default field is generated exactly once"), Rows.Count(FName(TEXT("DefaultValue"))), 1);
+		for (const FName& Group : SeikanTuningLayout::GetScoreGroups())
+		{
+			TestFalse(*FString::Printf(TEXT("the %s group is not created"), *Group.ToString()),
+				Rows.CategoryNames.Contains(Group));
+		}
+	});
+
+	It("keeps the default layout when the ship handles are invalid", [this]()
+	{
+		// Control and Body are both required: the customization re-adds every nested row through their handles,
+		// so with either invalid the default (ungrouped) layout must stay, not a panel with whole groups missing.
+		AddExpectedErrorPlain(
+			TEXT("Ship tuning layout: no handle for UFlightControlTuning.Control; the Flight and Camera rows are missing."),
+			EAutomationExpectedErrorFlags::Contains, 1);
+		AddExpectedErrorPlain(
+			TEXT("Ship tuning layout: no handle for UFlightControlTuning.Body; the Body rows are missing."),
+			EAutomationExpectedErrorFlags::Contains, 1);
+
+		USeikanTuningLayoutNoStructsTuning* Tuning =
+			NewObject<USeikanTuningLayoutNoStructsTuning>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the missing-structs test tuning"), Tuning))
+		{
+			return;
+		}
+
+		FSeikanGeneratedRows Rows;
+		// A missing layout is the defect: the assertions below then fail with the expected counts.
+		BuildSeikanGeneratedRows(*this, Tuning, USeikanTuningLayoutNoStructsTuning::StaticClass(),
+			FOnGetDetailCustomizationInstance::CreateStatic(&FSeikanShipTuningCustomization::MakeInstance), Rows);
+
+		TestTrue(TEXT("the default category is still generated"),
+			Rows.CategoryNames.Contains(FName(TEXT("TestDefault"))));
+		TestEqual(TEXT("the default field is generated exactly once"), Rows.Count(FName(TEXT("DefaultValue"))), 1);
+		for (const FName& Category : SeikanTuningLayout::GetShipCategories())
+		{
+			TestFalse(*FString::Printf(TEXT("the %s category is not created"), *Category.ToString()),
+				Rows.CategoryNames.Contains(Category));
+		}
+	});
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

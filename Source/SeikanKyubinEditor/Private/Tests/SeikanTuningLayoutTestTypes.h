@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
 #include "Score/SeikanScoreTuning.h"
 #include "Ship/SeikanShipTuning.h"
 #include "SeikanTuningLayoutTestTypes.generated.h"
@@ -66,4 +67,34 @@ class USeikanTuningLayoutScoreCollisionTuning : public USeikanScoreTuning
 public:
 	UPROPERTY(EditAnywhere, Category = "Combo")
 	float CollidingComboValue = 1.f;
+};
+
+/**
+ * Test-only tuning that lacks the Score struct: the score customization's required handle is invalid. The
+ * customization must log and leave the default layout alone, so this field keeps its default row.
+ */
+UCLASS()
+class USeikanTuningLayoutNoScoreTuning : public UDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	/** The default row the score layout must not hide when its required handle is invalid. */
+	UPROPERTY(EditAnywhere, Category = "TestDefault")
+	float DefaultValue = 1.f;
+};
+
+/**
+ * Test-only tuning that lacks the Control and Body structs: the ship customization's required handles are invalid.
+ * The customization must log and leave the default layout alone, so this field keeps its default row.
+ */
+UCLASS()
+class USeikanTuningLayoutNoStructsTuning : public UDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	/** The default row the ship layout must not hide when its required handles are invalid. */
+	UPROPERTY(EditAnywhere, Category = "TestDefault")
+	float DefaultValue = 1.f;
 };

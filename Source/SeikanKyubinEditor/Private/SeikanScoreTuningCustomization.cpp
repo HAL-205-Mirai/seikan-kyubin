@@ -25,6 +25,19 @@ TSharedRef<IDetailCustomization> FSeikanScoreTuningCustomization::MakeInstance()
 
 void FSeikanScoreTuningCustomization::CustomizeDetails(IDetailLayoutBuilder& DetailBuilder)
 {
+	// Score is declared on USeikanScoreTuning, not on a subclass that is being customized: ask through the
+	// declaring class (the same requirement S2 found for the ship's inherited structs). Fetch the handle first:
+	// when it is invalid no row can be re-added, so the default (ungrouped) layout must stay rather than be hidden
+	// into an empty panel.
+	const TSharedRef<IPropertyHandle> ScoreHandle = DetailBuilder.GetProperty(
+		GET_MEMBER_NAME_CHECKED(USeikanScoreTuning, Score), USeikanScoreTuning::StaticClass());
+	if (!ScoreHandle->IsValidHandle())
+	{
+		UE_LOG(LogSeikanKyubinEditor, Error,
+			TEXT("Score tuning layout: no handle for USeikanScoreTuning.Score; the score rows are missing."));
+		return;
+	}
+
 	// Every row is re-added below through a real child handle, so hide the default categories. Never hide an
 	// output group name: a future field whose original Category is Combo (and so on) would put that name in the
 	// forced-hidden set and the rebuilt group with it would disappear. Adding a row marks the property hidden by
@@ -39,17 +52,6 @@ void FSeikanScoreTuningCustomization::CustomizeDetails(IDetailLayoutBuilder& Det
 		{
 			DetailBuilder.HideCategory(CategoryName);
 		}
-	}
-
-	// Score is declared on USeikanScoreTuning, not on a subclass that is being customized: ask through the
-	// declaring class (the same requirement S2 found for the ship's inherited structs).
-	const TSharedRef<IPropertyHandle> ScoreHandle = DetailBuilder.GetProperty(
-		GET_MEMBER_NAME_CHECKED(USeikanScoreTuning, Score), USeikanScoreTuning::StaticClass());
-	if (!ScoreHandle->IsValidHandle())
-	{
-		UE_LOG(LogSeikanKyubinEditor, Error,
-			TEXT("Score tuning layout: no handle for USeikanScoreTuning.Score; the score rows are missing."));
-		return;
 	}
 
 	// The groups are created in display order at one priority: the details view keeps categories of the same

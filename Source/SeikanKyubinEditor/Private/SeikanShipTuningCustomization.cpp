@@ -181,6 +181,33 @@ TSharedRef<IDetailCustomization> FSeikanShipTuningCustomization::MakeInstance()
 
 void FSeikanShipTuningCustomization::CustomizeDetails(IDetailLayoutBuilder& DetailBuilder)
 {
+	// Control and Body are declared on the plugin's UFlightControlTuning, not on USeikanShipTuning: the
+	// layout's property map is keyed by the declaring class, so ask for them through it. Without the class the
+	// handle is invalid and every nested row silently disappears (S2). Fetch both handles first: while either is
+	// invalid no row of that struct can be re-added, so the default (ungrouped) layout must stay rather than be
+	// hidden into a panel with whole groups missing.
+	const TSharedRef<IPropertyHandle> ControlHandle = DetailBuilder.GetProperty(
+		GET_MEMBER_NAME_CHECKED(UFlightControlTuning, Control), UFlightControlTuning::StaticClass());
+	const TSharedRef<IPropertyHandle> BodyHandle = DetailBuilder.GetProperty(
+		GET_MEMBER_NAME_CHECKED(UFlightControlTuning, Body), UFlightControlTuning::StaticClass());
+
+	const bool bControlHandleValid = ControlHandle->IsValidHandle();
+	const bool bBodyHandleValid = BodyHandle->IsValidHandle();
+	if (!bControlHandleValid)
+	{
+		UE_LOG(LogSeikanKyubinEditor, Error,
+			TEXT("Ship tuning layout: no handle for UFlightControlTuning.Control; the Flight and Camera rows are missing."));
+	}
+	if (!bBodyHandleValid)
+	{
+		UE_LOG(LogSeikanKyubinEditor, Error,
+			TEXT("Ship tuning layout: no handle for UFlightControlTuning.Body; the Body rows are missing."));
+	}
+	if (!bControlHandleValid || !bBodyHandleValid)
+	{
+		return;
+	}
+
 	// The plugin's ShowOnlyInnerProperties structs push their children into top-level categories of their own
 	// (Speed, Turn, Drift, Model, Camera, Frame, Input, Contact) and the ship's three fields are in Ship. Every
 	// row is re-added below, so hide whatever the default layout built. Never hide an output category name: a
@@ -198,25 +225,6 @@ void FSeikanShipTuningCustomization::CustomizeDetails(IDetailLayoutBuilder& Deta
 		}
 	}
 
-	// Control and Body are declared on the plugin's UFlightControlTuning, not on USeikanShipTuning: the
-	// layout's property map is keyed by the declaring class, so ask for them through it. Without the class the
-	// handle is invalid and every nested row silently disappears (S2).
-	const TSharedRef<IPropertyHandle> ControlHandle = DetailBuilder.GetProperty(
-		GET_MEMBER_NAME_CHECKED(UFlightControlTuning, Control), UFlightControlTuning::StaticClass());
-	const TSharedRef<IPropertyHandle> BodyHandle = DetailBuilder.GetProperty(
-		GET_MEMBER_NAME_CHECKED(UFlightControlTuning, Body), UFlightControlTuning::StaticClass());
-
-	if (!ControlHandle->IsValidHandle())
-	{
-		UE_LOG(LogSeikanKyubinEditor, Error,
-			TEXT("Ship tuning layout: no handle for UFlightControlTuning.Control; the Flight and Camera rows are missing."));
-	}
-	if (!BodyHandle->IsValidHandle())
-	{
-		UE_LOG(LogSeikanKyubinEditor, Error,
-			TEXT("Ship tuning layout: no handle for UFlightControlTuning.Body; the Body rows are missing."));
-	}
-
 	// The fields the ship class declares are read from the object's own class, so a subclass's fields show too.
 	UClass* ShipClass = USeikanShipTuning::StaticClass();
 	TArray<TWeakObjectPtr<UObject>> ObjectsBeingCustomized;
@@ -232,16 +240,10 @@ void FSeikanShipTuningCustomization::CustomizeDetails(IDetailLayoutBuilder& Deta
 
 	FSeikanShipRowsByCategory RowsByCategory;
 	CollectSeikanShipOwnFields(RowsByCategory, DetailBuilder, ShipClass);
-	if (ControlHandle->IsValidHandle())
-	{
-		CollectSeikanShipNestedFields(
-			RowsByCategory, ControlHandle, FFlightControlParams::StaticStruct(), SeikanTuningLayout::ControlStructMember);
-	}
-	if (BodyHandle->IsValidHandle())
-	{
-		CollectSeikanShipNestedFields(
-			RowsByCategory, BodyHandle, FFlightBodyParams::StaticStruct(), SeikanTuningLayout::BodyStructMember);
-	}
+	CollectSeikanShipNestedFields(
+		RowsByCategory, ControlHandle, FFlightControlParams::StaticStruct(), SeikanTuningLayout::ControlStructMember);
+	CollectSeikanShipNestedFields(
+		RowsByCategory, BodyHandle, FFlightBodyParams::StaticStruct(), SeikanTuningLayout::BodyStructMember);
 
 	// The priorities fix the required order Size, Flight and Camera, Effects, Body. ECategoryPriority is the
 	// documented ordering mechanism; explicit SortCategories overrides dropped a category in UE 5.7 (S2).
