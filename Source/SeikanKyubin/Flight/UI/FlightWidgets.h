@@ -4,10 +4,10 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/TextBlock.h"
 
-/** Helpers for the C++-built widget trees (pause menu, key overlay). */
+/** Helpers for the C++-built widget tree (the pause menu). */
 namespace FlightWidgets
 {
-	/** The UI's orange: the pause menu's lit buttons and hint, the key overlay's title and respawn bar. */
+	/** The UI's orange: the pause menu's lit buttons. */
 	inline const FLinearColor AccentColor(1.f, 0.55f, 0.1f, 1.f);
 
 	/** A text block in Tree: the default font (with its CJK fallback) at Size points. */

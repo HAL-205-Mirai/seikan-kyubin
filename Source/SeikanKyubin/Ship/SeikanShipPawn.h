@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "FlightShipPawn.h"
-#include "Flight/Ship/FlightShipQuery.h"
 #include "SeikanShipAttachPoints.h"
 #include "SeikanShipModuleComponent.h"
 #include "SeikanShipTuning.h"
@@ -31,7 +30,7 @@ class USeikanSpeedFxComponent;
  * body (follows the flight direction) or on the plugin's VisualRoot (also follows the model's bank and extra pitch).
  */
 UCLASS(Blueprintable)
-class SEIKANKYUBIN_API ASeikanShipPawn : public AFlightShipPawn, public IFlightShipQuery
+class SEIKANKYUBIN_API ASeikanShipPawn : public AFlightShipPawn
 {
 	GENERATED_BODY()
 
@@ -214,25 +213,6 @@ public:
 	TObjectPtr<UCargoTargetingComponent> TargetingComponent;
 
 	UCargoTargetingComponent* GetTargetingComponent() const { return TargetingComponent; }
-
-	/**
-	 * The plugin ship reports itself without the prototype's control modes (FlightShipQuery): the pause menu hides
-	 * its mode, key overlay, invert and sensitivity rows, key table and reset button, and the key overlay stays off.
-	 * The plugin owns the flight input instead.
-	 */
-	virtual bool HasControlModes() const override { return false; }
-
-	/** Only meaningful on a ship with control modes; the modeless ship answers the prototype's Jet for its slot. */
-	virtual EShipControlMode GetControlMode() const override { return EShipControlMode::Jet; }
-
-	/** Does nothing: the mode belongs to the plugin's input, not to the prototype's pause menu. */
-	virtual void SetControlMode(EShipControlMode Mode) override { }
-
-	/** The delivery director drives the old ship's HUD; this ship does not carry it. */
-	virtual bool IsDeliveryHUDActive() const override { return false; }
-
-	/** The plugin ship has no hold-to-respawn (the plugin offers ResetTo, not a key), so there is no progress to show. */
-	virtual float GetRespawnProgress() const override { return 0.f; }
 
 protected:
 	virtual void OnFlightRelocated() override;

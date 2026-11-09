@@ -9,9 +9,7 @@ class UFlightInputSettings;
 class UFlightGraphicsSettings;
 class UInputAction;
 class UInputMappingContext;
-class UKeyOverlayWidget;
 class UPauseMenuWidget;
-class UFlightPrototypeDebugWidget;
 
 /**
  * Owns the pause menu. IA_Pause (in IMC_Global, above the ship's contexts) toggles it; while it is open
@@ -31,11 +29,6 @@ public:
 	 */
 	void GatherHudFrame(FHudFrameInput& Out);
 
-    UFUNCTION(BlueprintCallable, Category="Flight|Debug") void TogglePrototypeDebug();
-    UFUNCTION(BlueprintPure, Category="Flight|Debug") bool IsPrototypeDebugOpen() const;
-    UFUNCTION(BlueprintPure, Category="Flight|Debug") UFlightPrototypeDebugWidget* GetPrototypeDebug() const { return PrototypeDebug; }
-    UPROPERTY(Transient) TObjectPtr<UFlightPrototypeDebugWidget> PrototypeDebug;
-
 	/** Pauses the game and shows the menu. Does nothing if it is already open. */
 	UFUNCTION(BlueprintCallable, Category = "Pause")
 	void OpenPauseMenu();
@@ -51,24 +44,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Pause")
 	UPauseMenuWidget* GetPauseMenu() const { return PauseMenu; }
 
-	/** This player's input settings (language, key overlay, bindings); null without a local player. */
+	/** This player's input settings (the language); null without a local player. */
 	UFUNCTION(BlueprintPure, Category = "Flight|Settings")
 	UFlightInputSettings* GetFlightInputSettings() const;
 
 	UFUNCTION(BlueprintPure, Category = "Flight|Graphics")
 	UFlightGraphicsSettings* GetFlightGraphicsSettings() const;
 
-	/** Every key and axis event, also while paused: reported to the device tracking, then handled as usual. */
-	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
-
 	const UInputAction* GetPauseAction() const { return PauseAction; }
 	const UInputMappingContext* GetGlobalContext() const { return GlobalContext; }
-
-	/** The top-right key overlay (null before BeginPlay and on non-local controllers). */
-	UFUNCTION(BlueprintPure, Category = "Flight|Overlay")
-	UKeyOverlayWidget* GetKeyOverlay() const { return KeyOverlay; }
-
-	TSubclassOf<UKeyOverlayWidget> GetKeyOverlayClass() const { return KeyOverlayClass; }
 
 	/** IA_Aim is held (right mouse, LT): the HUD shows aiming, the view narrows to AimFOVDeg and a cargo launch aims at the camera's centre. */
 	bool IsAimHeld() const { return bAimHeld; }
@@ -104,9 +88,6 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pause")
 	TSubclassOf<UPauseMenuWidget> PauseMenuClass;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flight|Overlay")
-	TSubclassOf<UKeyOverlayWidget> KeyOverlayClass;
-
 private:
 	void TogglePauseMenu();
 
@@ -114,7 +95,4 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPauseMenuWidget> PauseMenu;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UKeyOverlayWidget> KeyOverlay;
 };

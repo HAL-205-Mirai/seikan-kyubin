@@ -4,28 +4,24 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Blueprint/WidgetTree.h"
-#include "Components/HorizontalBox.h"
-#include "Components/SizeBox.h"
+#include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Flight/Game/FCSPlayerController.h"
 #include "Flight/Input/FlightInputSettings.h"
-#include "Flight/Ship/ShipPawn.h"
 #include "Flight/UI/FlightText.h"
 #include "Flight/UI/PauseMenuWidget.h"
 #include "GameFramework/PlayerController.h"
 #include "Ship/SeikanShipPawn.h"
 #include "Tests/AutomationCommon.h"
 #include "Tests/AutomationEditorCommon.h"
+#include "Widgets/SWidget.h"
 
 namespace SeikanShipPauseMenuPIE
 {
 	/** The map the game starts on; the test plays it as it ships. */
 	const TCHAR* const MapPath = TEXT("/Game/World/L_SolarSystem");
-
-	/** The old ship, spawned to check its menu still shows the control rows. */
-	const TCHAR* const OldShipPath = TEXT("/Game/Flight/BP_Ship.BP_Ship_C");
 
 	/** Wall-clock bounds of the waits, in seconds. */
 	constexpr double PieStartTimeoutSeconds = 60.0;
@@ -38,7 +34,6 @@ namespace SeikanShipPauseMenuPIE
 		TWeakObjectPtr<AFCSPlayerController> Controller;
 		TWeakObjectPtr<ASeikanShipPawn> Ship;
 		TWeakObjectPtr<UPauseMenuWidget> Menu;
-		TWeakObjectPtr<AShipPawn> OldShip;
 
 		/** Set when the wait gave up; the checks then have nothing to look at. */
 		bool bGaveUp = false;
@@ -59,6 +54,19 @@ namespace SeikanShipPauseMenuPIE
 			}
 		}
 		return nullptr;
+	}
+
+	/** True when Widget and every widget above it is visible: a hidden row hides everything it holds. */
+	bool IsShownInMenu(const UWidget* Widget)
+	{
+		for (const UWidget* Current = Widget; Current; Current = Current->GetParent())
+		{
+			if (!Current->IsVisible())
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Waits for the PIE world's first player controller to own a pawn, within a wall-clock bound. */
@@ -179,7 +187,7 @@ namespace SeikanShipPauseMenuPIE
 		bool bOpened = false;
 	};
 
-	/** The plugin ship's menu: mode rows, key table and reset hidden, focus on the language row; then the old ship. */
+	/** The plugin ship's menu: language, graphics and resume only, focus on the language row. */
 	class FCheckPluginShipMenuCommand : public IAutomationLatentCommand
 	{
 	public:
@@ -212,11 +220,7 @@ namespace SeikanShipPauseMenuPIE
 			}
 			Test->TestTrue(TEXT("the session plays L_SolarSystem"), PC->GetWorld()->GetOutermost()->GetName().EndsWith(TEXT("L_SolarSystem")));
 
-			// a. The plugin ship has no control modes: the mode-driven rows and the key table are gone.
-			Test->TestFalse(TEXT("the plugin ship's menu hides the control rows"), Menu->ShowsControlModes());
-			Test->TestTrue(TEXT("the plugin ship's menu has no key table"), Menu->GetTableText().IsEmpty());
-
-			// b. The menu opens on the language in play, and its d-pad steps go language, graphics, resume and back.
+			// a. The menu opens on the language in play, and its d-pad steps go language, Auto, resume and back.
 			const UFlightInputSettings* const Settings = PC->GetFlightInputSettings();
 			if (!Test->TestNotNull(TEXT("the flight input settings"), Settings))
 			{
@@ -228,101 +232,70 @@ namespace SeikanShipPauseMenuPIE
 			const TArray<FString> GraphicsLabels = bJapanese
 				? TArray<FString>{TEXT("自動"), TEXT("低"), TEXT("中"), TEXT("高")}
 				: TArray<FString>{TEXT("Auto"), TEXT("Low"), TEXT("Medium"), TEXT("High")};
-			const FString FirstDown = Menu->NavigateFocus(EUINavigation::Down);
-			Test->TestTrue(*FString::Printf(TEXT("down from the language reaches a graphics row (got '%s')"), *FirstDown),
-				GraphicsLabels.Contains(FirstDown));
+			Test->TestEqualSensitive(TEXT("down from the language reaches Auto"), Menu->NavigateFocus(EUINavigation::Down), GraphicsLabels[0]);
 			Test->TestEqualSensitive(TEXT("down again reaches resume"), Menu->NavigateFocus(EUINavigation::Down),
 				FlightText::Get(EFlightText::Resume, Language));
-			const FString BackUp = Menu->NavigateFocus(EUINavigation::Up);
-			Test->TestTrue(*FString::Printf(TEXT("up from resume reaches a graphics row (got '%s')"), *BackUp),
-				GraphicsLabels.Contains(BackUp));
+			Test->TestEqualSensitive(TEXT("up from resume reaches Auto"), Menu->NavigateFocus(EUINavigation::Up), GraphicsLabels[0]);
 			Test->TestEqualSensitive(TEXT("up again reaches the language in play"), Menu->NavigateFocus(EUINavigation::Up),
 				FlightText::LanguageName(Language));
 
-			// c. Swap to the old ship; its menu must show the control rows again.
-			PC->ClosePauseMenu();
-			UClass* const OldShipClass = LoadClass<APawn>(nullptr, OldShipPath);
-			if (!Test->TestNotNull(TEXT("BP_Ship loads"), OldShipClass))
+			// b. Every effectively visible widget, walked in layout order: a widget counts only when it and every
+			// ancestor are visible, and its Slate widget is what actually takes focus. Exactly the two language
+			// buttons, the four graphics buttons and Resume can take focus; the title is a text block that cannot.
+			const FString Title = FlightText::Get(EFlightText::Paused, Language);
+			TArray<FString> FocusableLabels;
+			UWidget* TitleWidget = nullptr;
+			int32 TitleCount = 0;
+			bool bEveryShownWidgetBuilt = true;
+			Menu->WidgetTree->ForEachWidget([&](UWidget* Widget)
 			{
-				return;
-			}
-			AShipPawn* const Old = Cast<AShipPawn>(PC->GetWorld()->SpawnActor<APawn>(OldShipClass,
-				FTransform(Ship->GetActorLocation() + FVector(0.0, 0.0, 5000.0))));
-			if (!Test->TestNotNull(TEXT("the old ship spawns 50 m above the plugin ship"), Old))
-			{
-				return;
-			}
-			PC->Possess(Old);
-			Run->OldShip = Old;
-			Test->TestTrue(TEXT("the controller owns the old ship"), PC->GetPawn() == Old);
-		}
-
-		FAutomationTestBase* Test;
-		TSharedRef<FRun> Run;
-	};
-
-	/** The old ship's menu: the control rows and the key table show again, focused on the ship's mode. */
-	class FCheckOldShipMenuCommand : public IAutomationLatentCommand
-	{
-	public:
-		FCheckOldShipMenuCommand(FAutomationTestBase* InTest, TSharedRef<FRun> InRun)
-			: Test(InTest)
-			, Run(InRun)
-		{
-		}
-
-		virtual bool Update() override
-		{
-			if (!Run->bGaveUp)
-			{
-				Check();
-			}
-			return true;
-		}
-
-	private:
-		void Check()
-		{
-			AFCSPlayerController* const PC = Run->Controller.Get();
-			UPauseMenuWidget* const Menu = Run->Menu.Get();
-			AShipPawn* const OldShip = Run->OldShip.Get();
-			if (!Test->TestNotNull(TEXT("the first player controller"), PC)
-				|| !Test->TestNotNull(TEXT("the pause menu opened on the old ship"), Menu)
-				|| !Test->TestNotNull(TEXT("the old ship is possessed"), OldShip))
-			{
-				return;
-			}
-			Test->TestTrue(TEXT("the old ship's menu shows the control rows"), Menu->ShowsControlModes());
-			Test->TestFalse(TEXT("the old ship's menu shows its key table"), Menu->GetTableText().IsEmpty());
-			Test->TestEqualSensitive(TEXT("the menu opens on the old ship's mode"), Menu->GetFocusedLabel(),
-				FlightText::ModeName(OldShip->GetControlMode()));
-
-			// The rows were collapsed on the plugin ship a moment ago; showing them again must give every widget back
-			// its own default, so the old ship's menu is as it was before the plugin ship: UMG's horizontal and size
-			// boxes are SelfHitTestInvisible (not Visible), its text blocks Visible.
-			TArray<UWidget*> Widgets;
-			Menu->WidgetTree->GetAllWidgets(Widgets);
-			int32 Boxes = 0;
-			int32 Texts = 0;
-			for (const UWidget* Widget : Widgets)
-			{
-				if (Widget->IsA<UHorizontalBox>() || Widget->IsA<USizeBox>())
+				if (!IsShownInMenu(Widget))
 				{
-					++Boxes;
-					Test->TestTrue(*FString::Printf(TEXT("%s is SelfHitTestInvisible again (is %d)"), *Widget->GetName(),
-						static_cast<int32>(Widget->GetVisibility())),
-						Widget->GetVisibility() == ESlateVisibility::SelfHitTestInvisible);
+					return;
 				}
-				else if (Widget->IsA<UTextBlock>())
+				const TSharedPtr<SWidget> SlateWidget = Widget->GetCachedWidget();
+				if (!SlateWidget.IsValid())
 				{
-					++Texts;
-					Test->TestTrue(*FString::Printf(TEXT("%s is Visible again (is %d)"), *Widget->GetName(),
-						static_cast<int32>(Widget->GetVisibility())),
-						Widget->GetVisibility() == ESlateVisibility::Visible);
+					bEveryShownWidgetBuilt = false;
+					return;
 				}
+				if (SlateWidget->SupportsKeyboardFocus())
+				{
+					const UButton* Button = Cast<UButton>(Widget);
+					const UTextBlock* Label = Button ? Cast<UTextBlock>(Button->GetContent()) : nullptr;
+					FocusableLabels.Add(Label ? Label->GetText().ToString() : Widget->GetClass()->GetName());
+				}
+				if (const UTextBlock* Text = Cast<UTextBlock>(Widget))
+				{
+					if (!Cast<UButton>(Text->GetParent()) && Text->GetText().ToString() == Title)
+					{
+						TitleWidget = Widget; // a button's own label is not a separate control
+						++TitleCount;
+					}
+				}
+			});
+			Test->TestTrue(TEXT("every shown widget has a Slate widget"), bEveryShownWidgetBuilt);
+
+			const TArray<FString> ExpectedFocusable = {
+				FlightText::LanguageName(EFlightLanguage::English),
+				FlightText::LanguageName(EFlightLanguage::Japanese),
+				GraphicsLabels[0], GraphicsLabels[1], GraphicsLabels[2], GraphicsLabels[3],
+				FlightText::Get(EFlightText::Resume, Language),
+			};
+			Test->TestEqual(TEXT("the focusable control count"), FocusableLabels.Num(), ExpectedFocusable.Num());
+			for (int32 Index = 0; Index < FMath::Min(FocusableLabels.Num(), ExpectedFocusable.Num()); ++Index)
+			{
+				Test->TestEqualSensitive(*FString::Printf(TEXT("focusable control %d in layout order"), Index),
+					FocusableLabels[Index], ExpectedFocusable[Index]);
 			}
-			Test->TestTrue(TEXT("the check found the four setting rows, the table box and the text"), Boxes >= 5 && Texts >= 10);
-			PC->ClosePauseMenu();
+
+			Test->TestEqual(TEXT("the title shows once, as text"), TitleCount, 1);
+			if (Test->TestNotNull(TEXT("the title is a shown text block"), TitleWidget))
+			{
+				const TSharedPtr<SWidget> TitleSlate = TitleWidget->GetCachedWidget();
+				Test->TestTrue(TEXT("the title has a Slate widget"), TitleSlate.IsValid());
+				Test->TestFalse(TEXT("the title cannot take focus"), TitleSlate.IsValid() && TitleSlate->SupportsKeyboardFocus());
+			}
 		}
 
 		FAutomationTestBase* Test;
@@ -349,8 +322,6 @@ bool FSeikanShipPauseMenuInPIETest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitForShipCommand(this, Run));
 	ADD_LATENT_AUTOMATION_COMMAND(FOpenMenuCommand(this, Run));
 	ADD_LATENT_AUTOMATION_COMMAND(FCheckPluginShipMenuCommand(this, Run));
-	ADD_LATENT_AUTOMATION_COMMAND(FOpenMenuCommand(this, Run));
-	ADD_LATENT_AUTOMATION_COMMAND(FCheckOldShipMenuCommand(this, Run));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitForPieEndCommand(this));
 	return true;

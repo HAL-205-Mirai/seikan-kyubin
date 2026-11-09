@@ -338,10 +338,10 @@ own actions on the ship's enhanced input component, and needs no change to the s
   Blueprint-callable `BindAction` on `UEnhancedInputComponent`), and Blueprint Enhanced Input event nodes are not
   bound for a module attached after possession. The ship calls it again whenever it binds a new input component,
   so keep it to bindings, not one-time setup.
-- Free keys: gamepad LT and X; keyboard E, F and Q; left mouse. Gamepad B is the handbrake
-  (`Flight_Handbrake_Pad`), and it also closes the pause menu: do not take it. Do not take gamepad R3 or F2 (the
-  debug panel), or Esc, P and Menu (the pause menu) — `AFCSPlayerController` owns them. The plugin README's Input
-  section lists what the flight already uses.
+- Free keys: gamepad R3; keyboard E, F, F2 and Q. Gamepad LT and right mouse are aiming (`IA_Aim` in `IMC_Global`),
+  and gamepad X and left mouse are the cargo launch (`IA_CargoLaunch` in `IMC_Cargo`). Gamepad B is the handbrake
+  (`Flight_Handbrake_Pad`), and it also closes the pause menu: do not take it. Do not take Esc, P and Menu (the pause
+  menu) — `AFCSPlayerController` owns them. The plugin README's Input section lists what the flight already uses.
 
 ```cpp
 // ExampleShipModule.h — a module with its own context and one action.
@@ -496,29 +496,3 @@ uses needs its name in `SeikanSpeedFxParams` (`SeikanSpeedFxComponent.h`) and it
 of `SeikanKyubin.Ship.SpeedFxComponent`'s spec — `TrailParams` for `NS_ShipTrail`, `DustParams` for `NS_SpeedDust`,
 the shared parameters in both. The spec checks each system's listed names, and a name an asset lacks silently does
 nothing.
-
-## Going back to the old ship
-
-The game mode spawns `BP_SeikanShip`. To fly the old ship again, set `BP_FCSGameMode`'s **Default Pawn Class**
-(`/Game/Flight/BP_FCSGameMode`) back to `BP_Ship` (`/Game/Flight/BP_Ship`), then move the pawn pin in
-`SeikanShipAssets.spec.cpp`'s "spawns BP_SeikanShip from the game mode, by Blueprint and by the C++ default" spec
-to the same class, and change `FCSGameMode.cpp`'s `DefaultPawnClass` when the native default moves too. The two PIE
-specs, `Tests/SeikanShipModulePIE.spec.cpp` and `Tests/SeikanShipPauseMenuPIE.spec.cpp`, expect the plugin ship in
-`L_SolarSystem` (they cast the pawn to `ASeikanShipPawn`, and the pause menu one also expects the plugin ship's
-menu), so they fail while the old ship is the default pawn: skip them for that run.
-
-In `L_SolarSystem` the old ship spawns with gravity on (#3 removed #22's gravity switch); press G to turn it off.
-
-### The old systems on the new ship
-
-`BP_SeikanShip` answers the ships' shared `IFlightShipQuery` with "no prototype control modes", and the game's UI
-hides what only the old ship's systems use:
-
-- The pause menu shows the title, the language, the graphics quality and resume rows only. The control mode, key
-  overlay, invert Y and mouse sensitivity rows, the key table with its header, and the reset button stay hidden, and
-  it opens focused on the active language's button, leading down through graphics to resume.
-- The key overlay (the top-right key list with the respawn bar) is hidden; it shows again on the old ship.
-- The F2 prototype debug panel still opens, but its ship rows read the old ship's `Gamepad*` tuning, so they show
-  the code defaults, and its speed line reads 0 (its `NativeTick` reads the old ship only).
-- The delivery director, its HUD and the warp streak readout drive the old ship only; they are not in
-  `L_SolarSystem`.

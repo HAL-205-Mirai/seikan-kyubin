@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "Components/InputComponent.h"
 #include "EnhancedActionKeyMapping.h"
 #include "Engine/World.h"
 #include "Flight/Game/FCSPlayerController.h"
@@ -34,7 +35,7 @@ BEGIN_DEFINE_SPEC(FFCSPlayerControllerSpec, "FCS.Flight.Game.FCSPlayerController
 	{
 		if (!Pause || !Global)
 		{
-			AddError(TEXT("BP_FCSPlayerController pause input is missing; run Scripts/Editor/Setup/setup_input_assets.py"));
+			AddError(TEXT("BP_FCSPlayerController pause input is missing: /Game/Flight/Input/IA_Pause and /Game/Flight/Input/IMC_Global"));
 			return false;
 		}
 		return true;
@@ -94,6 +95,19 @@ void FFCSPlayerControllerSpec::Define()
 		}
 	});
 
+	It("leaves the pause keys fixed", [this]()
+	{
+		const UClass* PCClass = LoadClass<AFCSPlayerController>(nullptr, TEXT("/Game/Flight/BP_FCSPlayerController.BP_FCSPlayerController_C"));
+		const UInputMappingContext* Global = PCClass ? GetDefault<AFCSPlayerController>(PCClass)->GetGlobalContext() : nullptr;
+		if (TestNotNull(TEXT("IMC_Global"), Global))
+		{
+			for (const FEnhancedActionKeyMapping& Mapping : Global->GetMappings())
+			{
+				TestFalse(*FString::Printf(TEXT("%s is not rebindable"), *Mapping.Key.ToString()), Mapping.IsPlayerMappable());
+			}
+		}
+	});
+
 	It("clears the aim view override when the pause menu takes the cursor", [this]()
 	{
 		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
@@ -114,6 +128,37 @@ void FFCSPlayerControllerSpec::Define()
 		Controller->OpenPauseMenu();
 		TestFalse(TEXT("aim released"), Controller->IsAimHeld());
 		TestFalse(TEXT("override cleared"), Ship->GetFOVOverride(FOVDeg));
+	});
+
+	It("binds nothing to F2 or the gamepad right thumbstick", [this]()
+	{
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		AFCSPlayerController* Controller = World->SpawnActor<AFCSPlayerController>();
+		if (!TestNotNull(TEXT("controller"), Controller))
+		{
+			return;
+		}
+		// A bare controller has no input system yet; this creates PlayerInput and runs SetupInputComponent.
+		Controller->InitInputSystem();
+		UInputComponent* Input = Controller->InputComponent;
+		if (!TestNotNull(TEXT("input component"), Input))
+		{
+			return;
+		}
+		for (const FKey& Key : { EKeys::F2, EKeys::Gamepad_RightThumbstick })
+		{
+			bool bBound = false;
+			for (const FInputKeyBinding& Binding : Input->KeyBindings)
+			{
+				if (Binding.Chord.Key == Key)
+				{
+					bBound = true;
+					break;
+				}
+			}
+			TestFalse(*FString::Printf(TEXT("nothing bound to %s"), *Key.ToString()), bBound);
+		}
 	});
 }
 
