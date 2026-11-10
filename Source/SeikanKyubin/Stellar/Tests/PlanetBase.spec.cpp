@@ -14,7 +14,7 @@
 #include "Stellar/StellarSystemDefinition.h"
 #include "Stellar/Tests/StellarScopedPlanetVisual.h"
 
-BEGIN_DEFINE_SPEC(FStellarPlanetBaseSpec, "SeikanKyubin.Stellar.PlanetBase",
+BEGIN_DEFINE_SPEC(FStellarPlanetBaseSpec, "SKKB.Stellar.PlanetBase",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UWorld* World = nullptr;
 	UStaticMesh* Sphere = nullptr;

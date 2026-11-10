@@ -16,7 +16,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBScoreComponentSpec, "SeikanKyubin.Score.Component",
+BEGIN_DEFINE_SPEC(FSKKBScoreComponentSpec, "SKKB.Score.Component",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;

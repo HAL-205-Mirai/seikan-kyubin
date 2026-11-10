@@ -9,7 +9,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBShipTuningDataSpec, "SeikanKyubin.Ship.TuningData",
+BEGIN_DEFINE_SPEC(FSKKBShipTuningDataSpec, "SKKB.Ship.TuningData",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	/** A USKKBShipTuning in /Temp, so a test never writes the designers' asset. */

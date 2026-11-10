@@ -9,7 +9,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBShipModuleSpec, "SeikanKyubin.Ship.SKKBShipModule",
+BEGIN_DEFINE_SPEC(FSKKBShipModuleSpec, "SKKB.Ship.SKKBShipModule",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;

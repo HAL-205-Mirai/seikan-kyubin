@@ -25,7 +25,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBShipTuneCommandSpec, "SeikanKyubin.Ship.TuneCommand",
+BEGIN_DEFINE_SPEC(FSKKBShipTuneCommandSpec, "SKKB.Ship.TuneCommand",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;

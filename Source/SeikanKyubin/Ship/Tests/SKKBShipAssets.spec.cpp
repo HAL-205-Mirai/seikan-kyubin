@@ -17,7 +17,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBShipAssetsSpec, "SeikanKyubin.Ship.Assets",
+BEGIN_DEFINE_SPEC(FSKKBShipAssetsSpec, "SKKB.Ship.Assets",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	/** The temp tunings this test made; AfterEach discards them. */

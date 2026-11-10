@@ -10,7 +10,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FPlanetCaptureSpec, "SeikanKyubin.Stellar.PlanetCapture",
+BEGIN_DEFINE_SPEC(FPlanetCaptureSpec, "SKKB.Stellar.PlanetCapture",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;

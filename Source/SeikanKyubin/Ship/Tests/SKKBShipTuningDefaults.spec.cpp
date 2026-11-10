@@ -307,7 +307,7 @@ namespace
 	}
 }
 
-BEGIN_DEFINE_SPEC(FSKKBShipTuningDefaultsSpec, "SeikanKyubin.Ship.TuningDefaults",
+BEGIN_DEFINE_SPEC(FSKKBShipTuningDefaultsSpec, "SKKB.Ship.TuningDefaults",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 END_DEFINE_SPEC(FSKKBShipTuningDefaultsSpec)
 

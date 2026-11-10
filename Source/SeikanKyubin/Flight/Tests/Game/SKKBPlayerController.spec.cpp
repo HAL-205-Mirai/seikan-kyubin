@@ -25,7 +25,7 @@ namespace SKKBPlayerControllerSpec
 	}
 }
 
-BEGIN_DEFINE_SPEC(FSKKBPlayerControllerSpec, "FCS.Flight.Game.SKKBPlayerController",
+BEGIN_DEFINE_SPEC(FSKKBPlayerControllerSpec, "SKKB.Flight.Game.SKKBPlayerController",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	const UInputAction* Pause = nullptr;

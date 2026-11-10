@@ -13,7 +13,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBSpeedFxComponentSpec, "SeikanKyubin.Ship.SpeedFxComponent",
+BEGIN_DEFINE_SPEC(FSKKBSpeedFxComponentSpec, "SKKB.Ship.SpeedFxComponent",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;

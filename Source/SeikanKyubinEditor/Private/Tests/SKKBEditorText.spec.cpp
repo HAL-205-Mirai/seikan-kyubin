@@ -224,7 +224,7 @@ namespace
 	}
 }
 
-BEGIN_DEFINE_SPEC(FSKKBEditorTextSpec, "SeikanKyubin.Editor.Text",
+BEGIN_DEFINE_SPEC(FSKKBEditorTextSpec, "SKKB.Editor.Text",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	/** The whole culture state (language, locale and asset-group overrides) the suite found. */

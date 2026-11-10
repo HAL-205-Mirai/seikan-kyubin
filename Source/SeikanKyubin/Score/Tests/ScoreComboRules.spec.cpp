@@ -5,7 +5,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FScoreComboRulesSpec, "SeikanKyubin.Score.Rules",
+BEGIN_DEFINE_SPEC(FScoreComboRulesSpec, "SKKB.Score.Rules",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	FSKKBScoreParams P;

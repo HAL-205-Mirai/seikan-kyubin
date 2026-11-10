@@ -8,7 +8,7 @@
 #include "Stellar/StellarOrbitMath.h"
 #include "Stellar/StellarSystemDefinition.h"
 
-BEGIN_DEFINE_SPEC(FStellarOrbitActorSpec, "SeikanKyubin.Stellar.OrbitActor",
+BEGIN_DEFINE_SPEC(FStellarOrbitActorSpec, "SKKB.Stellar.OrbitActor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UWorld* World = nullptr;
 	AStellarOrbitActor* Orbit = nullptr;

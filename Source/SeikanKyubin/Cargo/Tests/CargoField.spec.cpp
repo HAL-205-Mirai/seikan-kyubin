@@ -15,7 +15,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FCargoFieldSpec, "SeikanKyubin.Cargo.Field",
+BEGIN_DEFINE_SPEC(FCargoFieldSpec, "SKKB.Cargo.Field",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;

@@ -7,7 +7,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBSpeedFxSpec, "SeikanKyubin.Ship.SpeedFx",
+BEGIN_DEFINE_SPEC(FSKKBSpeedFxSpec, "SKKB.Ship.SpeedFx",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	/** The numbers the expectations below are worked out from, written out here so they do not move with the game's. */

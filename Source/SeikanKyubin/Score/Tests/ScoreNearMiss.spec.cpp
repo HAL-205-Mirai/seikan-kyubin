@@ -5,7 +5,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FScoreNearMissSpec, "SeikanKyubin.Score.NearMiss",
+BEGIN_DEFINE_SPEC(FScoreNearMissSpec, "SKKB.Score.NearMiss",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	FSKKBScoreParams P;

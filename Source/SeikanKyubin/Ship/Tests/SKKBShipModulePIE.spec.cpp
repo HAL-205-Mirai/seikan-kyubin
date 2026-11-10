@@ -243,7 +243,7 @@ namespace SKKBShipModulePIE
 	};
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSKKBShipModulesInPIETest, "SeikanKyubin.Ship.ModulesInPIE",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSKKBShipModulesInPIETest, "SKKB.Ship.ModulesInPIE",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 bool FSKKBShipModulesInPIETest::RunTest(const FString& Parameters)

@@ -9,7 +9,7 @@
 #include "Stellar/StellarValidation.h"
 #include "Stellar/Tests/StellarScopedPlanetVisual.h"
 
-BEGIN_DEFINE_SPEC(FStellarValidationSpec, "SeikanKyubin.Stellar.Validation",
+BEGIN_DEFINE_SPEC(FStellarValidationSpec, "SKKB.Stellar.Validation",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UStellarSystemDefinition* Definition = nullptr;
 	TUniquePtr<FStellarScopedPlanetVisual> PlanetVisual;

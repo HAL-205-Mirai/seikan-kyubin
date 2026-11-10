@@ -4,7 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBShipAttachPointsSpec, "SeikanKyubin.Ship.AttachPoints",
+BEGIN_DEFINE_SPEC(FSKKBShipAttachPointsSpec, "SKKB.Ship.AttachPoints",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 END_DEFINE_SPEC(FSKKBShipAttachPointsSpec)
 

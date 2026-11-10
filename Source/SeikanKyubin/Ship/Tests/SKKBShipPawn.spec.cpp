@@ -20,7 +20,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBShipPawnSpec, "SeikanKyubin.Ship.SKKBShipPawn",
+BEGIN_DEFINE_SPEC(FSKKBShipPawnSpec, "SKKB.Ship.SKKBShipPawn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;

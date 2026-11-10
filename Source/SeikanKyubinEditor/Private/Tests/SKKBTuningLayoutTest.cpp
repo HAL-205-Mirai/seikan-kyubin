@@ -379,7 +379,7 @@ namespace
 	}
 }
 
-BEGIN_DEFINE_SPEC(FSKKBTuningLayoutSpec, "SeikanKyubin.Editor.TuningLayout",
+BEGIN_DEFINE_SPEC(FSKKBTuningLayoutSpec, "SKKB.Editor.TuningLayout",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 END_DEFINE_SPEC(FSKKBTuningLayoutSpec)
 

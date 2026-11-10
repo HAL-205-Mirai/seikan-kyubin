@@ -6,7 +6,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWorldBoundaryCustomPrimitiveDataTest,
-	"SeikanKyubin.World.WorldBoundaryCustomPrimitiveData",
+	"SKKB.World.WorldBoundaryCustomPrimitiveData",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 bool FWorldBoundaryCustomPrimitiveDataTest::RunTest(const FString& Parameters)

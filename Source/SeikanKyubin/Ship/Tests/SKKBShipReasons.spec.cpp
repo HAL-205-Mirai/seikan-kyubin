@@ -4,7 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBShipReasonsSpec, "SeikanKyubin.Ship.Reasons",
+BEGIN_DEFINE_SPEC(FSKKBShipReasonsSpec, "SKKB.Ship.Reasons",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 END_DEFINE_SPEC(FSKKBShipReasonsSpec)
 

@@ -10,7 +10,7 @@
 #include "Stellar/StellarSystemDefinition.h"
 #include "Stellar/Tests/StellarScopedPlanetVisual.h"
 
-BEGIN_DEFINE_SPEC(FStellarPlanetMotionSpec, "SeikanKyubin.Stellar.Motion",
+BEGIN_DEFINE_SPEC(FStellarPlanetMotionSpec, "SKKB.Stellar.Motion",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UWorld* World = nullptr;
 	UStaticMesh* Sphere = nullptr;

@@ -14,7 +14,7 @@ namespace StellarOrbitDistanceTest
 	}
 }
 
-BEGIN_DEFINE_SPEC(FStellarOrbitDistanceSpec, "SeikanKyubin.Stellar.OrbitDistance",
+BEGIN_DEFINE_SPEC(FStellarOrbitDistanceSpec, "SKKB.Stellar.OrbitDistance",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 	void ExpectDistance(const TCHAR* What, const FOrbitCurve& A, const FOrbitCurve& B, double Expected)

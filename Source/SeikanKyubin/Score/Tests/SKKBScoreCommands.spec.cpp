@@ -10,7 +10,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBScoreCommandsSpec, "SeikanKyubin.Score.Commands",
+BEGIN_DEFINE_SPEC(FSKKBScoreCommandsSpec, "SKKB.Score.Commands",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;

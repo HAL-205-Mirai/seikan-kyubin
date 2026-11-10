@@ -7,7 +7,7 @@
 #include "Stellar/StellarValidation.h"
 #include "Stellar/Tests/StellarScopedPlanetVisual.h"
 
-BEGIN_DEFINE_SPEC(FStellarPotentialCollisionSpec, "SeikanKyubin.Stellar.PotentialCollision",
+BEGIN_DEFINE_SPEC(FStellarPotentialCollisionSpec, "SKKB.Stellar.PotentialCollision",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UStellarSystemDefinition* Definition = nullptr;
 	TUniquePtr<FStellarScopedPlanetVisual> PlanetVisual;

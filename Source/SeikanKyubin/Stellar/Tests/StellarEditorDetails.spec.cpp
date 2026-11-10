@@ -9,7 +9,7 @@
 #include "Stellar/StellarValidation.h"
 #include "UObject/UnrealType.h"
 
-BEGIN_DEFINE_SPEC(FStellarEditorDetailsSpec, "SeikanKyubin.Stellar.EditorDetails",
+BEGIN_DEFINE_SPEC(FStellarEditorDetailsSpec, "SKKB.Stellar.EditorDetails",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 END_DEFINE_SPEC(FStellarEditorDetailsSpec)
 

@@ -241,7 +241,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 		const FSKKBAttachPointSpec* Spec = SKKBAttachPoints::FindSpec(Point);
 		if (!Spec)
 		{
-			continue; // SeikanKyubin.Ship.AttachPoints reports a point without a row
+			continue; // SKKB.Ship.AttachPoints reports a point without a row
 		}
 		USceneComponent* Component = CreateDefaultSubobject<USceneComponent>(SKKBAttachPoints::GetPointName(Point));
 		Component->SetupAttachment(Spec->Parent == ESKKBAttachParent::Body ? GetBody() : GetVisualRoot());

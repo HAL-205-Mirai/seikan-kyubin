@@ -101,7 +101,7 @@ differ from them, so:
 - putting a field back to its default makes it follow C++ again.
 
 Changing a C++ default therefore changes every asset that leaves that field unedited. The test
-`SeikanKyubin.Ship.TuningDefaults` in `Tests/SKKBShipTuningDefaults.spec.cpp` pins every class default in one
+`SKKB.Ship.TuningDefaults` in `Tests/SKKBShipTuningDefaults.spec.cpp` pins every class default in one
 table; a changed default fails it with the field's path and the old and new values, and a new tunable field fails
 it until it has a row. When either change is intended, update that table in the same commit — never to silence a
 failure you did not mean.
@@ -288,7 +288,7 @@ Every point is a row in `SKKBShipAttachPoints.cpp`:
 
 **Adding a point**: add its name to `ESKKBAttachPoint` in `SKKBShipAttachPoints.h` (anywhere before `Count`),
 then a row to the table. The ship builds the component, named after the point, and finds it by that name; no
-Blueprint change. The test `SeikanKyubin.Ship.AttachPoints` fails if a name has no row. **Do not rename a point**
+Blueprint change. The test `SKKB.Ship.AttachPoints` fails if a name has no row. **Do not rename a point**
 others use: its name is the component's name and the value Blueprint pins store, so add a new point instead.
 
 **Tuning a point** in PIE, without rebuilding (development builds only):
@@ -493,6 +493,6 @@ stock Niagara modules only, and `M_ShipTrail` and `M_SpeedDust` hold the fades. 
 rotation following the camera are load-bearing, so leave its module settings alone — resetting them silently
 misplaces every line, and the recipe rebuilds them. A new Niagara user parameter an asset
 uses needs its name in `SKKBSpeedFxParams` (`SKKBSpeedFxComponent.h`) and its name and type in the matching list
-of `SeikanKyubin.Ship.SpeedFxComponent`'s spec — `TrailParams` for `NS_ShipTrail`, `DustParams` for `NS_SpeedDust`,
+of `SKKB.Ship.SpeedFxComponent`'s spec — `TrailParams` for `NS_ShipTrail`, `DustParams` for `NS_SpeedDust`,
 the shared parameters in both. The spec checks each system's listed names, and a name an asset lacks silently does
 nothing.

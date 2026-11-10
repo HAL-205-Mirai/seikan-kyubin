@@ -3,7 +3,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FFlightTextSpec, "FCS.Flight.UI.FlightText",
+BEGIN_DEFINE_SPEC(FFlightTextSpec, "SKKB.Flight.UI.FlightText",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 END_DEFINE_SPEC(FFlightTextSpec)
 

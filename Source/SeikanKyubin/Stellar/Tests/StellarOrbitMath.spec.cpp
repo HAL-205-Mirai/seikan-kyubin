@@ -4,7 +4,7 @@
 #include "Stellar/StellarOrbitMath.h"
 #include "Stellar/StellarSystemDefinition.h"
 
-BEGIN_DEFINE_SPEC(FStellarOrbitMathSpec, "SeikanKyubin.Stellar.OrbitMath",
+BEGIN_DEFINE_SPEC(FStellarOrbitMathSpec, "SKKB.Stellar.OrbitMath",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 END_DEFINE_SPEC(FStellarOrbitMathSpec)
 

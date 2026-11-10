@@ -3,7 +3,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FPauseMenuWidgetSpec, "FCS.Flight.UI.PauseMenuWidget",
+BEGIN_DEFINE_SPEC(FPauseMenuWidgetSpec, "SKKB.Flight.UI.PauseMenuWidget",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 END_DEFINE_SPEC(FPauseMenuWidgetSpec)
 

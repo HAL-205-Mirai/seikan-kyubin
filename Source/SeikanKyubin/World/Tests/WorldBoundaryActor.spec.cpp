@@ -4,7 +4,7 @@
 #include "Engine/World.h"
 #include "World/WorldBoundaryActor.h"
 
-BEGIN_DEFINE_SPEC(FWorldBoundaryActorSpec, "SeikanKyubin.World.WorldBoundaryActor",
+BEGIN_DEFINE_SPEC(FWorldBoundaryActorSpec, "SKKB.World.WorldBoundaryActor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 	UWorld* World = nullptr;
 	const TCHAR* Error = nullptr;

@@ -303,7 +303,7 @@ namespace SKKBShipPauseMenuPIE
 	};
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSKKBShipPauseMenuInPIETest, "SeikanKyubin.Ship.PauseMenuPIE",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSKKBShipPauseMenuInPIETest, "SKKB.Ship.PauseMenuPIE",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 bool FSKKBShipPauseMenuInPIETest::RunTest(const FString& Parameters)

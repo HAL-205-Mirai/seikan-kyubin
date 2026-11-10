@@ -7,7 +7,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FSKKBGameModeSpec, "FCS.Flight.Game.SKKBGameMode",
+BEGIN_DEFINE_SPEC(FSKKBGameModeSpec, "SKKB.Flight.Game.SKKBGameMode",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 END_DEFINE_SPEC(FSKKBGameModeSpec)
 
