@@ -14,7 +14,7 @@
 namespace CargoTargetingPrivate
 {
 	TAutoConsoleVariable<int32> CVarInstantLock(
-		TEXT("seikan.Aim.InstantLock"), 0,
+		TEXT("skkb.Aim.InstantLock"), 0,
 		TEXT("1: a planet that enters the TRACK frame is locked at once, without the one-second acquisition."));
 
 	template <typename TBody>

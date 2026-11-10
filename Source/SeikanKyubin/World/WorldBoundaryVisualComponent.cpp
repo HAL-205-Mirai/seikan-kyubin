@@ -10,7 +10,7 @@
 namespace
 {
 TAutoConsoleVariable<int32> CVarShowAll(
-	TEXT("seikan.WorldBoundary.ShowAll"), 0,
+	TEXT("skkb.WorldBoundary.ShowAll"), 0,
 	TEXT("1: lights the whole world boundary grid in play, not only the part near the ship."),
 	ECVF_Cheat);
 

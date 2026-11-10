@@ -187,11 +187,11 @@ namespace
 namespace SKKBShipConsole
 {
 	TAutoConsoleVariable<int32> CVarShowAttachPoints(
-		TEXT("seikan.ShowAttachPoints"), 0,
+		TEXT("skkb.ShowAttachPoints"), 0,
 		TEXT("1: draws every SKKB ship's attach points (axes and names) each frame."));
 
 	TAutoConsoleVariable<int32> CVarShowPickupSphere(
-		TEXT("seikan.Cargo.ShowPickupSphere"), 0,
+		TEXT("skkb.Cargo.ShowPickupSphere"), 0,
 		TEXT("1: draws every SKKB ship's cargo pickup sphere in play."));
 }
 #endif
@@ -498,7 +498,7 @@ UFlightControlTuning* ASKKBShipPawn::GetTuningForEdit() const
 {
 	// Class defaults (the fallback or any other CDO/archetype) are read-only. A tuning that is not an asset can only
 	// be a pre-#28 Blueprint's orphan subobject: writing it would dirty the Blueprint's package, not the tuning asset
-	// (PostLoad warns about it). Only a real asset is offered to seikan.Tune.
+	// (PostLoad warns about it). Only a real asset is offered to skkb.Tune.
 	if (!Tuning || IsFlyingClassDefaults() || Tuning->IsTemplate() || !Tuning->IsAsset())
 	{
 		return nullptr;

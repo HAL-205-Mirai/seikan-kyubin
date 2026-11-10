@@ -21,7 +21,7 @@ public class SeikanKyubin : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "DeveloperSettings", "RHI", "ProceduralMeshComponent" });
 
 		// UnrealEd: the ship's PIE automation tests (SKKBShipModulePIE and SKKBShipPauseMenuPIE) end their play session
-		// (FEndPlayMapCommand, Tests/AutomationEditorCommon.h), and seikan.Tune records an editor undo step
+		// (FEndPlayMapCommand, Tests/AutomationEditorCommon.h), and skkb.Tune records an editor undo step
 		// (FScopedTransaction); editor builds only.
 		if (Target.bBuildEditor)
 		{

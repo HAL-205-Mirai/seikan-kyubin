@@ -6,14 +6,14 @@ class FScopedTransaction;
 class UFlightControlTuning;
 
 /**
- * Announces a write seikan.Tune made outside the editor's property system so the editor treats it like a
+ * Announces a write skkb.Tune made outside the editor's property system so the editor treats it like a
  * details-panel edit (spec 4.7). The editor's property system is not involved in the write, so nothing would
  * otherwise normalise the derived values, count the edit, refresh open details panels or mark the asset unsaved.
  */
 namespace SKKBShipTuningEdit
 {
 	/**
-	 * The undo step one seikan.Tune write runs in. In the editor it opens one transaction named "seikan.Tune" and
+	 * The undo step one skkb.Tune write runs in. In the editor it opens one transaction named "skkb.Tune" and
 	 * records Tuning before the caller writes to it, so Ctrl+Z restores the value and the asset re-applies through
 	 * PostEditUndo (one more edit, one more version bump). Only the tuning is modified; PIE actors never are (the PIE
 	 * undo buffer is wiped at PIE end). A no-op outside the editor and for a tuning whose package cannot be saved.

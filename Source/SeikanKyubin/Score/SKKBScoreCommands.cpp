@@ -16,12 +16,12 @@ namespace
 	constexpr int32 SKKBScoreDebugTimerKey = 121;
 
 	TAutoConsoleVariable<int32> CVarSKKBScoreDebug(
-		TEXT("seikan.ScoreDebug"),
+		TEXT("skkb.ScoreDebug"),
 		0,
 		TEXT("1 draws the score, pool, multiplier, combo timer, chain count and energy on screen; 0 draws nothing."),
 		ECVF_Default);
 
-	/** The first SKKB ship the world's actor list yields, like seikan.Tune; null without one. */
+	/** The first SKKB ship the world's actor list yields, like skkb.Tune; null without one. */
 	ASKKBShipPawn* FirstSKKBShip(UWorld* World)
 	{
 		for (TActorIterator<ASKKBShipPawn> It(World); It; ++It)
@@ -117,19 +117,19 @@ namespace
 	{
 		if (!IsGameWorld(World))
 		{
-			Out.Logf(TEXT("seikan.ScoreEvent: PIE or a game world only; start PIE to fire a score event"));
+			Out.Logf(TEXT("skkb.ScoreEvent: PIE or a game world only; start PIE to fire a score event"));
 			return;
 		}
 		ESKKBScoreEventKind Kind = ESKKBScoreEventKind::NearMiss;
 		if (Args.Num() != 1 || !ParseSKKBScoreEventKind(Args[0], Kind))
 		{
-			Out.Logf(TEXT("Usage: seikan.ScoreEvent nearMiss|sharpTurn|drift|delivery"));
+			Out.Logf(TEXT("Usage: skkb.ScoreEvent nearMiss|sharpTurn|drift|delivery"));
 			return;
 		}
-		if (USKKBScoreComponent* Score = FirstSKKBScore(World, Out, TEXT("seikan.ScoreEvent")))
+		if (USKKBScoreComponent* Score = FirstSKKBScore(World, Out, TEXT("skkb.ScoreEvent")))
 		{
 			Score->EmitEventForDebug(Kind);
-			Out.Logf(TEXT("seikan.ScoreEvent: %s"), SKKBScoreEventKindName(Kind));
+			Out.Logf(TEXT("skkb.ScoreEvent: %s"), SKKBScoreEventKindName(Kind));
 		}
 	}
 
@@ -137,19 +137,19 @@ namespace
 	{
 		if (!IsGameWorld(World))
 		{
-			Out.Logf(TEXT("seikan.ScoreSettle: PIE or a game world only; start PIE to settle the combo"));
+			Out.Logf(TEXT("skkb.ScoreSettle: PIE or a game world only; start PIE to settle the combo"));
 			return;
 		}
 		ESKKBSettleKind Kind = ESKKBSettleKind::Auto;
 		if (Args.Num() != 1 || !ParseSKKBScoreSettleKind(Args[0], Kind))
 		{
-			Out.Logf(TEXT("Usage: seikan.ScoreSettle auto|interrupt|matchEnd"));
+			Out.Logf(TEXT("Usage: skkb.ScoreSettle auto|interrupt|matchEnd"));
 			return;
 		}
-		if (USKKBScoreComponent* Score = FirstSKKBScore(World, Out, TEXT("seikan.ScoreSettle")))
+		if (USKKBScoreComponent* Score = FirstSKKBScore(World, Out, TEXT("skkb.ScoreSettle")))
 		{
 			Score->SettleForDebug(Kind);
-			Out.Logf(TEXT("seikan.ScoreSettle: %s"), SKKBScoreSettleKindName(Kind));
+			Out.Logf(TEXT("skkb.ScoreSettle: %s"), SKKBScoreSettleKindName(Kind));
 		}
 	}
 
@@ -157,41 +157,41 @@ namespace
 	{
 		if (!IsGameWorld(World))
 		{
-			Out.Logf(TEXT("seikan.ScoreReset: PIE or a game world only; start PIE to reset the score"));
+			Out.Logf(TEXT("skkb.ScoreReset: PIE or a game world only; start PIE to reset the score"));
 			return;
 		}
 		if (!Args.IsEmpty())
 		{
-			Out.Logf(TEXT("Usage: seikan.ScoreReset"));
+			Out.Logf(TEXT("Usage: skkb.ScoreReset"));
 			return;
 		}
 		ASKKBShipPawn* Ship = FirstSKKBShip(World);
 		if (!Ship)
 		{
-			Out.Logf(TEXT("seikan.ScoreReset: no SKKB ship in this world"));
+			Out.Logf(TEXT("skkb.ScoreReset: no SKKB ship in this world"));
 			return;
 		}
 		// The new ship has no reset key, and the HUD's reset path needs a way to be reached: ResetTo the current pose
 		// clears the score through OnReset and keeps the ship where it is, but stopped: it also zeroes the velocity,
 		// ends a drift and clears the throttle and the afterburner.
 		Ship->ResetTo(Ship->GetActorTransform());
-		Out.Logf(TEXT("seikan.ScoreReset: %s"), *Ship->GetName());
+		Out.Logf(TEXT("skkb.ScoreReset: %s"), *Ship->GetName());
 	}
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice ScoreEventConsoleCommand(
-		TEXT("seikan.ScoreEvent"),
-		TEXT("seikan.ScoreEvent nearMiss|sharpTurn|drift|delivery: fires one score event on the first SKKB ship, ")
+		TEXT("skkb.ScoreEvent"),
+		TEXT("skkb.ScoreEvent nearMiss|sharpTurn|drift|delivery: fires one score event on the first SKKB ship, ")
 		TEXT("for trying the rules without flying the trick."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&ScoreEventCommand));
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice ScoreSettleConsoleCommand(
-		TEXT("seikan.ScoreSettle"),
-		TEXT("seikan.ScoreSettle auto|interrupt|matchEnd: settles the open combo on the first SKKB ship as that kind."),
+		TEXT("skkb.ScoreSettle"),
+		TEXT("skkb.ScoreSettle auto|interrupt|matchEnd: settles the open combo on the first SKKB ship as that kind."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&ScoreSettleCommand));
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice ScoreResetConsoleCommand(
-		TEXT("seikan.ScoreReset"),
-		TEXT("seikan.ScoreReset: resets the first SKKB ship through its own ResetTo, which clears the score and combo ")
+		TEXT("skkb.ScoreReset"),
+		TEXT("skkb.ScoreReset: resets the first SKKB ship through its own ResetTo, which clears the score and combo ")
 		TEXT("and also stops the ship where it is."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&ScoreResetCommand));
 }

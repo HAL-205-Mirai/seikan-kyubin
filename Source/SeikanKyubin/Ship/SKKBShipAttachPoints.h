@@ -82,7 +82,7 @@ namespace SKKBAttachPoints
 	/** Anchor's location (cm, ship's frame) on a model whose bounding box in the ship's frame is ModelBox. */
 	SEIKANKYUBIN_API FVector GetAnchorLocation(ESKKBAttachAnchor Anchor, const FBox& ModelBox);
 
-	/** Point's name: its component's name and the name seikan.NudgeAttachPoint takes. NAME_None for Count. */
+	/** Point's name: its component's name and the name skkb.NudgeAttachPoint takes. NAME_None for Count. */
 	SEIKANKYUBIN_API FName GetPointName(ESKKBAttachPoint Point);
 
 	/** The point called Name, ignoring case; false when there is none. */

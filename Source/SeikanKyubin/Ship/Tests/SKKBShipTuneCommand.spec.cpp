@@ -73,7 +73,7 @@ BEGIN_DEFINE_SPEC(FSKKBShipTuneCommandSpec, "SKKB.Ship.TuneCommand",
 			: -1.f;
 	}
 
-	/** The line seikan.Tune prints for one property of Container. */
+	/** The line skkb.Tune prints for one property of Container. */
 	static FString FormatLine(const TCHAR* Path, const UStruct* Struct, const TCHAR* PropertyName, const void* Container)
 	{
 		const FProperty* Property = FindFProperty<FProperty>(Struct, FName(PropertyName));
@@ -103,7 +103,7 @@ void FSKKBShipTuneCommandSpec::Define()
 
 	It("has no leaf name in more than one place, so a leaf names one value", [this]()
 	{
-		// If this ever fails, seikan.Tune refuses that leaf and lists its full paths instead (SKKBShipTuneCommands.cpp,
+		// If this ever fails, skkb.Tune refuses that leaf and lists its full paths instead (SKKBShipTuneCommands.cpp,
 		// FindTuningField); this spec then needs a case for that refusal. The leaves are read from the command's own
 		// listing, so the check covers what the command can be called with, not an enumeration of its own. The device
 		// must end each message with a line: FStringOutputDevice adds no terminators unless asked.
@@ -120,7 +120,7 @@ void FSKKBShipTuneCommandSpec::Define()
 			return;
 		}
 		FTerminatedOutputDevice Output;
-		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune"), Output, World));
+		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune"), Output, World));
 		TSet<FString> Leaves;
 		TArray<FString> Lines;
 		Output.ParseIntoArrayLines(Lines);
@@ -219,7 +219,7 @@ void FSKKBShipTuneCommandSpec::Define()
 	});
 
 #if !UE_BUILD_SHIPPING
-	It("lists every value from seikan.Tune and changes nothing", [this]()
+	It("lists every value from skkb.Tune and changes nothing", [this]()
 	{
 		USKKBShipTuning* Tuning = MakeTuning();
 		if (!TestNotNull(TEXT("the temp tuning"), Tuning))
@@ -243,11 +243,11 @@ void FSKKBShipTuneCommandSpec::Define()
 		};
 		Tuning->Control.TopSpeed = 61.f;
 		FTerminatedOutputDevice Output;
-		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune"), Output, World));
+		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune"), Output, World));
 		TestTrue(*FString::Printf(TEXT("names the asset (%s)"), *Tuning->GetPathName()),
 			Output.Contains(Tuning->GetPathName()));
 		TestTrue(*FString::Printf(TEXT("the header names the ship and its asset: %s"), *Output),
-			Output.Contains(FString::Printf(TEXT("seikan.Tune: %s: flies %s"), *Ship->GetName(), *Tuning->GetPathName())));
+			Output.Contains(FString::Printf(TEXT("skkb.Tune: %s: flies %s"), *Ship->GetName(), *Tuning->GetPathName())));
 		// The expected lines are in the command's own format; SKKBShipTuningDefaults.spec.cpp pins the values.
 		const FString SpeedLine = FormatLine(TEXT("Control.TopSpeed"), FFlightControlParams::StaticStruct(), TEXT("TopSpeed"),
 			&Tuning->Control);
@@ -317,7 +317,7 @@ void FSKKBShipTuneCommandSpec::Define()
 			Plain->Control.TopSpeed = 80.f;
 			SetShipTuning(Ship, Plain);
 			FStringOutputDevice PlainOutput;
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune"), PlainOutput, World);
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune"), PlainOutput, World);
 			TestTrue(*FString::Printf(TEXT("names the asset: %s"), *PlainOutput),
 				PlainOutput.Contains(Plain->GetPathName()));
 			TestTrue(TEXT("lists the asset's speed"), PlainOutput.Contains(TEXT("Control.TopSpeed = 80")));
@@ -338,7 +338,7 @@ void FSKKBShipTuneCommandSpec::Define()
 		}
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, EditorWorld));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 70"), Output, EditorWorld));
 		TestTrue(*FString::Printf(TEXT("says PIE only: %s"), *Output), Output.Contains(TEXT("PIE or a game world only")));
 		EditorWorld->DestroyWorld(false);
 	});
@@ -357,7 +357,7 @@ void FSKKBShipTuneCommandSpec::Define()
 		}
 		FStringOutputDevice FrictionOutput;
 		TestTrue(TEXT("the friction command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
-			TEXT("seikan.Tune Body.Friction 0.2"), FrictionOutput, World));
+			TEXT("skkb.Tune Body.Friction 0.2"), FrictionOutput, World));
 		TestEqual(TEXT("the value is set"), Tuning->Body.Friction, 0.2f, 1e-4f);
 		TestTrue(TEXT("prints the line"), FrictionOutput.Contains(TEXT("Body.Friction = 0.2")));
 		TestTrue(*FString::Printf(TEXT("says it waits for the next spawn: %s"), *FrictionOutput),
@@ -365,12 +365,12 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		FStringOutputDevice RestitutionOutput;
 		TestTrue(TEXT("the restitution command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
-			TEXT("seikan.Tune Body.Restitution 0.5"), RestitutionOutput, World));
+			TEXT("skkb.Tune Body.Restitution 0.5"), RestitutionOutput, World));
 		TestTrue(*FString::Printf(TEXT("restitution says the same: %s"), *RestitutionOutput),
 			RestitutionOutput.Contains(TEXT("Body.Restitution takes effect when the ship next spawns")));
 	});
 
-	It("sets a value in the ship's tuning asset from seikan.Tune and prints its line", [this]()
+	It("sets a value in the ship's tuning asset from skkb.Tune and prints its line", [this]()
 	{
 		USKKBShipTuning* Tuning = MakeTuning();
 		if (!TestNotNull(TEXT("the temp tuning"), Tuning))
@@ -384,7 +384,7 @@ void FSKKBShipTuneCommandSpec::Define()
 		}
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 70"), Output, World));
 		TestEqual(TEXT("TopSpeed"), Tuning->Control.TopSpeed, 70.f, 1e-4f);
 		TestTrue(*FString::Printf(TEXT("prints the asset, the line and the count: %s"), *Output),
 			Output.Contains(FString::Printf(TEXT("%s: Control.TopSpeed = 70 (1 ship;"), *Tuning->GetPathName())));
@@ -417,7 +417,7 @@ void FSKKBShipTuneCommandSpec::Define()
 		{
 			TGuardValue<bool> InPIE(GIsPlayInEditorWorld, true);
 			TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
-				TEXT("seikan.Tune TopSpeed 70"), Output, World));
+				TEXT("skkb.Tune TopSpeed 70"), Output, World));
 		}
 
 		TestEqual(TEXT("TopSpeed"), Tuning->Control.TopSpeed, 70.f, 1e-4f);
@@ -453,12 +453,12 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 70"), Output, World));
 		TestEqual(TEXT("the value is set"), Tuning->Control.TopSpeed, 70.f, 1e-4f);
 
 		// A Tune is one undo step of its own, named like the command (F3).
-		TestEqualSensitive(TEXT("the undo step is named seikan.Tune"),
-			Trans->GetUndoContext().Title.ToString(), FString(TEXT("seikan.Tune")));
+		TestEqualSensitive(TEXT("the undo step is named skkb.Tune"),
+			Trans->GetUndoContext().Title.ToString(), FString(TEXT("skkb.Tune")));
 
 		TestTrue(TEXT("undo runs"), Trans->Undo());
 		TestEqual(TEXT("the value is restored"), Tuning->Control.TopSpeed, Before, 1e-4f);
@@ -490,7 +490,7 @@ void FSKKBShipTuneCommandSpec::Define()
 			TGuardValue<bool> Transacting(GIsTransacting, true);
 			FStringOutputDevice Output;
 			TestTrue(TEXT("the command ran"),
-				IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World));
+				IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 70"), Output, World));
 			TestTrue(*FString::Printf(TEXT("says the edit is memory-only: %s"), *Output),
 				Output.Contains(TEXT("changed in memory only")));
 		}
@@ -502,7 +502,7 @@ void FSKKBShipTuneCommandSpec::Define()
 		{
 			FStringOutputDevice Output;
 			TestTrue(TEXT("the command ran"),
-				IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 71"), Output, World));
+				IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 71"), Output, World));
 			TestTrue(*FString::Printf(TEXT("says the edit is memory-only: %s"), *Output),
 				Output.Contains(TEXT("changed in memory only")));
 		}
@@ -536,7 +536,7 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 70"), Output, World));
 		TestTrue(*FString::Printf(TEXT("says it is not an asset: %s"), *Output),
 			Output.Contains(TEXT("not an asset")));
 		TestEqual(TEXT("TopSpeed unchanged"), Tuning->Control.TopSpeed,
@@ -577,7 +577,7 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 70"), Output, World));
 		TestTrue(*FString::Printf(TEXT("says it is not an asset: %s"), *Output),
 			Output.Contains(TEXT("not an asset")));
 		TestEqual(TEXT("TopSpeed unchanged"), Tuning->Control.TopSpeed,
@@ -619,7 +619,7 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune CollisionRadiusM 2"), Output, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune CollisionRadiusM 2"), Output, World));
 		TestEqual(TEXT("the one asset has the value"), Tuning->CollisionRadiusM, 2.f, 1e-4f);
 		TestEqual(TEXT("the shared asset was edited once"), static_cast<int64>(Tuning->GetEditVersion()),
 			static_cast<int64>(Version + 1));
@@ -646,7 +646,7 @@ void FSKKBShipTuneCommandSpec::Define()
 			Second->GetBody()->GetComponentScale().Equals(ExpectedScale, 1e-4));
 	});
 
-	It("rescales the body from seikan.Tune CollisionRadiusM", [this]()
+	It("rescales the body from skkb.Tune CollisionRadiusM", [this]()
 	{
 		UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -674,7 +674,7 @@ void FSKKBShipTuneCommandSpec::Define()
 		const FTransform ModelBefore = Ship->GetShipModel()->GetComponentTransform();
 
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune collisionradiusm 2"), *GLog, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune collisionradiusm 2"), *GLog, World));
 		TestEqual(TEXT("CollisionRadiusM"), Tuning->CollisionRadiusM, 2.f, 1e-4f);
 		TestTrue(*FString::Printf(TEXT("the body is scaled to a 2 m sphere: %s"),
 			*Ship->GetBody()->GetComponentScale().ToString()),
@@ -690,7 +690,7 @@ void FSKKBShipTuneCommandSpec::Define()
 		TestTrue(TEXT("the model does not move"), Ship->GetShipModel()->GetComponentTransform().Equals(ModelBefore, 1e-3));
 	});
 
-	It("takes true/false/1/0 for a bool from seikan.Tune", [this]()
+	It("takes true/false/1/0 for a bool from skkb.Tune", [this]()
 	{
 		USKKBShipTuning* Tuning = MakeTuning();
 		if (!TestNotNull(TEXT("the temp tuning"), Tuning))
@@ -702,22 +702,22 @@ void FSKKBShipTuneCommandSpec::Define()
 		{
 			return;
 		}
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch 1"), *GLog, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune bInvertPitch 1"), *GLog, World);
 		TestTrue(TEXT("1 is true"), Tuning->Control.bInvertPitch);
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune control.BinvertPitch false"), *GLog, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune control.BinvertPitch false"), *GLog, World);
 		TestFalse(TEXT("false, by full path and ignoring case"), Tuning->Control.bInvertPitch);
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch 1"), *GLog, World);
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch 0"), *GLog, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune bInvertPitch 1"), *GLog, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune bInvertPitch 0"), *GLog, World);
 		TestFalse(TEXT("0 is false"), Tuning->Control.bInvertPitch);
 		// The refusal check needs the value to start true, or a parse of "false" would pass the same assertion.
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch 1"), *GLog, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune bInvertPitch 1"), *GLog, World);
 		FStringOutputDevice Output;
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune bInvertPitch yes"), Output, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune bInvertPitch yes"), Output, World);
 		TestTrue(TEXT("anything else is refused; the true stays"), Tuning->Control.bInvertPitch);
 		TestTrue(TEXT("the refusal names the value"), Output.Contains(TEXT("'yes' is not true, false, 1 or 0")));
 	});
 
-	It("refuses numbers with trailing characters and takes whole scientific notation from seikan.Tune", [this]()
+	It("refuses numbers with trailing characters and takes whole scientific notation from skkb.Tune", [this]()
 	{
 		USKKBShipTuning* Tuning = MakeTuning();
 		if (!TestNotNull(TEXT("the temp tuning"), Tuning))
@@ -735,21 +735,21 @@ void FSKKBShipTuneCommandSpec::Define()
 		// "7O" the line would print), so the whole token is required.
 		FStringOutputDevice SevenO;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 7O"), SevenO, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 7O"), SevenO, World));
 		TestEqual(TEXT("TopSpeed unchanged"), Tuning->Control.TopSpeed, DefaultSpeed, 1e-6f);
 		TestTrue(*FString::Printf(TEXT("names the value: %s"), *SevenO),
 			SevenO.Contains(TEXT("'7O' is not a finite number")));
 
 		FStringOutputDevice Dotted;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 1.2.3"), Dotted, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 1.2.3"), Dotted, World));
 		TestEqual(TEXT("TopSpeed still unchanged"), Tuning->Control.TopSpeed, DefaultSpeed, 1e-6f);
 		TestTrue(*FString::Printf(TEXT("names the value: %s"), *Dotted),
 			Dotted.Contains(TEXT("'1.2.3' is not a finite number")));
 
 		// One exponent is a proper number: the value it prints is the value it sets.
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 1e2"), *GLog, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 1e2"), *GLog, World));
 		TestEqual(TEXT("1e2 sets 100"), Tuning->Control.TopSpeed, 100.f, 1e-4f);
 	});
 
@@ -787,14 +787,14 @@ void FSKKBShipTuneCommandSpec::Define()
 		const FVector BodyScale = Ship->GetBody()->GetComponentScale();
 		const FTransform Model = Ship->GetShipModel()->GetComponentTransform();
 
-		for (const TCHAR* Command : { TEXT("seikan.Tune Nope 1"), TEXT("seikan.Tune TopSpeed inf"),
-			TEXT("seikan.Tune TopSpeed 1e999"), TEXT("seikan.Tune CollisionRadiusM nan"), TEXT("seikan.Tune TopSpeed"),
-			TEXT("seikan.Tune TopSpeed 70 extra"), TEXT("seikan.Tune Body.GroundClearance 3"),
-			TEXT("seikan.Tune GroundClearance 3"),
+		for (const TCHAR* Command : { TEXT("skkb.Tune Nope 1"), TEXT("skkb.Tune TopSpeed inf"),
+			TEXT("skkb.Tune TopSpeed 1e999"), TEXT("skkb.Tune CollisionRadiusM nan"), TEXT("skkb.Tune TopSpeed"),
+			TEXT("skkb.Tune TopSpeed 70 extra"), TEXT("skkb.Tune Body.GroundClearance 3"),
+			TEXT("skkb.Tune GroundClearance 3"),
 			// Outside the metadata's ClampMin/ClampMax.
-			TEXT("seikan.Tune CollisionRadiusM 0.001"), TEXT("seikan.Tune ModelRadiusM 0"),
-			TEXT("seikan.Tune MaxPitch 90"), TEXT("seikan.Tune AfterburnerMultiplier 0.5"),
-			TEXT("seikan.Tune BaseFOV 200") })
+			TEXT("skkb.Tune CollisionRadiusM 0.001"), TEXT("skkb.Tune ModelRadiusM 0"),
+			TEXT("skkb.Tune MaxPitch 90"), TEXT("skkb.Tune AfterburnerMultiplier 0.5"),
+			TEXT("skkb.Tune BaseFOV 200") })
 		{
 			TestTrue(*FString::Printf(TEXT("the command ran: %s"), Command),
 				IConsoleManager::Get().ProcessUserConsoleInput(Command, *GLog, World));
@@ -818,13 +818,13 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		// The refusals name the limit.
 		FStringOutputDevice MinOutput;
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune CollisionRadiusM 0.001"), MinOutput, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune CollisionRadiusM 0.001"), MinOutput, World);
 		TestTrue(TEXT("names the minimum"), MinOutput.Contains(TEXT("0.01")));
 		FStringOutputDevice MaxOutput;
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune MaxPitch 90"), MaxOutput, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune MaxPitch 90"), MaxOutput, World);
 		TestTrue(TEXT("names the maximum"), MaxOutput.Contains(TEXT("85")));
 		// A value inside the limits is accepted.
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune MaxPitch 80"), *GLog, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune MaxPitch 80"), *GLog, World);
 		TestEqual(TEXT("an in-range value is set"), Tuning->Control.MaxPitch, 80.f, 1e-4f);
 	});
 
@@ -844,7 +844,7 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune Body.GroundClearance 3"), Output, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune Body.GroundClearance 3"), Output, World));
 		TestEqual(TEXT("the derived clearance is unchanged"), Tuning->Body.GroundClearance, Clearance, 0.f);
 		TestTrue(*FString::Printf(TEXT("names the field: %s"), *Output),
 			Output.Contains(TEXT("Body.GroundClearance")));
@@ -873,7 +873,7 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune Body.GroundClearance 3"), Output, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune Body.GroundClearance 3"), Output, World));
 		TestTrue(*FString::Printf(TEXT("names the plain tuning's reason: %s"), *Output),
 			Output.Contains(TEXT("belongs to a plain tuning")));
 		TestTrue(*FString::Printf(TEXT("names the derived reason: %s"), *Output),
@@ -899,7 +899,7 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 70"), Output, World));
 		TestTrue(*FString::Printf(TEXT("says it is left alone: %s"), *Output),
 			Output.Contains(TEXT("flies the class defaults (no tuning asset); left unchanged")));
 		TestEqual(TEXT("the class defaults keep their TopSpeed"), ClassDefaults->Control.TopSpeed, DefaultSpeed, 1e-6f);
@@ -907,7 +907,7 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		// A ship number must not reach the class defaults either.
 		FStringOutputDevice RadiusOutput;
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune CollisionRadiusM 2"), RadiusOutput, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune CollisionRadiusM 2"), RadiusOutput, World);
 		TestTrue(*FString::Printf(TEXT("says it is left alone: %s"), *RadiusOutput),
 			RadiusOutput.Contains(TEXT("flies the class defaults (no tuning asset); left unchanged")));
 		TestEqual(TEXT("the class defaults keep their CollisionRadiusM"), ClassDefaults->CollisionRadiusM, DefaultRadius, 1e-6f);
@@ -930,7 +930,7 @@ void FSKKBShipTuneCommandSpec::Define()
 		// Body and Control are the plain tuning's own fields, so the command writes them.
 		FStringOutputDevice SpeedOutput;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 80"), SpeedOutput, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 80"), SpeedOutput, World));
 		TestEqual(TEXT("the plain tuning changed"), Plain->Control.TopSpeed, 80.f, 1e-4f);
 		TestEqual(TEXT("the ship reads the plain tuning"), Ship->GetControlParams().TopSpeed, 80.f, 1e-4f);
 
@@ -938,7 +938,7 @@ void FSKKBShipTuneCommandSpec::Define()
 		const float DefaultRadius = GetDefault<USKKBShipTuning>()->CollisionRadiusM;
 		FStringOutputDevice SizeOutput;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune CollisionRadiusM 2"), SizeOutput, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune CollisionRadiusM 2"), SizeOutput, World));
 		TestTrue(*FString::Printf(TEXT("names what is missing: %s"), *SizeOutput),
 			SizeOutput.Contains(TEXT("is only on a USKKBShipTuning asset")));
 		TestEqual(TEXT("the class defaults keep their CollisionRadiusM"),
@@ -990,7 +990,7 @@ void FSKKBShipTuneCommandSpec::Define()
 			FStringOutputDevice Output;
 			TestTrue(*FString::Printf(TEXT("the command ran for %s"), *Property->GetName()),
 				IConsoleManager::Get().ProcessUserConsoleInput(
-					*FString::Printf(TEXT("seikan.Tune %s %s"), *Property->GetName(), *Value), Output, World));
+					*FString::Printf(TEXT("skkb.Tune %s %s"), *Property->GetName(), *Value), Output, World));
 			TestTrue(*FString::Printf(TEXT("%s is refused: %s"), *Property->GetName(), *Output),
 				Output.Contains(TEXT("is only on a USKKBShipTuning asset")));
 			++Fields;
@@ -999,7 +999,7 @@ void FSKKBShipTuneCommandSpec::Define()
 
 		// A per-asset refusal must not be followed by "no ship with a tuning asset": the ship does have an asset.
 		FStringOutputDevice SummaryOutput;
-		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune ModelRadiusM 2"), SummaryOutput, World);
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune ModelRadiusM 2"), SummaryOutput, World);
 		TestTrue(*FString::Printf(TEXT("the last line says nothing was written: %s"), *SummaryOutput),
 			SummaryOutput.Contains(TEXT("nothing was written")));
 		TestFalse(TEXT("the last line does not claim no ship has a tuning asset"),

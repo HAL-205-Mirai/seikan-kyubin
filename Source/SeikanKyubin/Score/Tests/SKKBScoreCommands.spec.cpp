@@ -81,7 +81,7 @@ void FSKKBScoreCommandsSpec::Define()
 		Ship = nullptr;
 	});
 
-	It("changes the snapshot from seikan.ScoreEvent", [this]()
+	It("changes the snapshot from skkb.ScoreEvent", [this]()
 	{
 		USKKBScoreComponent* Component = Score();
 		USKKBScoreTestListener* Listener = Listen(Component);
@@ -91,7 +91,7 @@ void FSKKBScoreCommandsSpec::Define()
 		}
 
 		FStringOutputDevice DeliveryOutput;
-		TestTrue(TEXT("the delivery command ran"), Run(TEXT("seikan.ScoreEvent delivery"), DeliveryOutput));
+		TestTrue(TEXT("the delivery command ran"), Run(TEXT("skkb.ScoreEvent delivery"), DeliveryOutput));
 		const FSKKBScoreSnapshot AfterDelivery = Component->GetSnapshot();
 		TestEqual(TEXT("one event"), AfterDelivery.EventCount, 1);
 		TestEqual(TEXT("the delivery base"), AfterDelivery.Pool, 400.0, 1e-6);
@@ -100,16 +100,16 @@ void FSKKBScoreCommandsSpec::Define()
 		TestTrue(TEXT("the delivery opens the combo"), AfterDelivery.bComboActive);
 
 		FStringOutputDevice NearMissOutput;
-		TestTrue(TEXT("the near-miss command ran"), Run(TEXT("seikan.ScoreEvent nearMiss"), NearMissOutput));
+		TestTrue(TEXT("the near-miss command ran"), Run(TEXT("skkb.ScoreEvent nearMiss"), NearMissOutput));
 		const FSKKBScoreSnapshot AfterNearMiss = Component->GetSnapshot();
 		TestEqual(TEXT("two events"), AfterNearMiss.EventCount, 2);
 		TestEqual(TEXT("the near-miss base"), AfterNearMiss.Pool, 600.0, 1e-6);
 		TestEqual(TEXT("the near-miss's mult step"), AfterNearMiss.Mult, 1.75f, 1e-4f);
 
 		FStringOutputDevice SharpTurnOutput;
-		TestTrue(TEXT("the sharp-turn command ran"), Run(TEXT("seikan.ScoreEvent sharpTurn"), SharpTurnOutput));
+		TestTrue(TEXT("the sharp-turn command ran"), Run(TEXT("skkb.ScoreEvent sharpTurn"), SharpTurnOutput));
 		FStringOutputDevice DriftOutput;
-		TestTrue(TEXT("the drift command ran"), Run(TEXT("seikan.ScoreEvent drift"), DriftOutput));
+		TestTrue(TEXT("the drift command ran"), Run(TEXT("skkb.ScoreEvent drift"), DriftOutput));
 		const FSKKBScoreSnapshot AfterAll = Component->GetSnapshot();
 		TestEqual(TEXT("four events"), AfterAll.EventCount, 4);
 		TestEqual(TEXT("the debug events' bases"), Listener->EventBases.Num(), 4);
@@ -131,8 +131,8 @@ void FSKKBScoreCommandsSpec::Define()
 			return;
 		}
 
-		RunQuietly(TEXT("seikan.ScoreEvent delivery"));
-		RunQuietly(TEXT("seikan.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
 		const FSKKBScoreSnapshot Snapshot = Component->GetSnapshot();
 		TestEqual(TEXT("two deliveries"), Snapshot.EventCount, 2);
 		TestEqual(TEXT("the chain is 2"), Snapshot.ChainCount, 2);
@@ -147,7 +147,7 @@ void FSKKBScoreCommandsSpec::Define()
 		}
 	});
 
-	It("closes the combo from seikan.ScoreSettle and pays it out", [this]()
+	It("closes the combo from skkb.ScoreSettle and pays it out", [this]()
 	{
 		USKKBScoreComponent* Component = Score();
 		USKKBScoreTestListener* Listener = Listen(Component);
@@ -156,10 +156,10 @@ void FSKKBScoreCommandsSpec::Define()
 			return;
 		}
 
-		RunQuietly(TEXT("seikan.ScoreEvent delivery"));
-		RunQuietly(TEXT("seikan.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
 		FStringOutputDevice AutoOutput;
-		TestTrue(TEXT("the auto settle ran"), Run(TEXT("seikan.ScoreSettle auto"), AutoOutput));
+		TestTrue(TEXT("the auto settle ran"), Run(TEXT("skkb.ScoreSettle auto"), AutoOutput));
 		const FSKKBScoreSnapshot AfterAuto = Component->GetSnapshot();
 		TestFalse(TEXT("the combo is closed"), AfterAuto.bComboActive);
 		TestEqual(TEXT("1200 x 2.0 was paid out"), AfterAuto.TotalScore, 2400.0, 1e-6);
@@ -172,22 +172,22 @@ void FSKKBScoreCommandsSpec::Define()
 			2400.0, 1e-6);
 
 		// matchEnd and interrupt are the same command with another kind.
-		RunQuietly(TEXT("seikan.ScoreEvent nearMiss"));
+		RunQuietly(TEXT("skkb.ScoreEvent nearMiss"));
 		FStringOutputDevice MatchEndOutput;
-		TestTrue(TEXT("the match-end settle ran"), Run(TEXT("seikan.ScoreSettle matchEnd"), MatchEndOutput));
+		TestTrue(TEXT("the match-end settle ran"), Run(TEXT("skkb.ScoreSettle matchEnd"), MatchEndOutput));
 		TestEqual(TEXT("the recorded match end"), Listener->CountSettles(ESKKBSettleKind::MatchEnd), 1);
-		RunQuietly(TEXT("seikan.ScoreEvent nearMiss"));
+		RunQuietly(TEXT("skkb.ScoreEvent nearMiss"));
 		FStringOutputDevice InterruptOutput;
-		TestTrue(TEXT("the interrupt settle ran"), Run(TEXT("seikan.ScoreSettle interrupt"), InterruptOutput));
+		TestTrue(TEXT("the interrupt settle ran"), Run(TEXT("skkb.ScoreSettle interrupt"), InterruptOutput));
 		TestEqual(TEXT("the recorded interrupt"), Listener->CountSettles(ESKKBSettleKind::Interrupt), 1);
 
 		// A closed combo does not settle again.
 		const int32 SettlesBefore = Component->GetSnapshot().SettleCount;
-		RunQuietly(TEXT("seikan.ScoreSettle auto"));
+		RunQuietly(TEXT("skkb.ScoreSettle auto"));
 		TestEqual(TEXT("no settle on a closed combo"), Component->GetSnapshot().SettleCount, SettlesBefore);
 	});
 
-	It("zeroes the score from seikan.ScoreReset and keeps the ship where it is", [this]()
+	It("zeroes the score from skkb.ScoreReset and keeps the ship where it is", [this]()
 	{
 		USKKBScoreComponent* Component = Score();
 		if (!TestNotNull(TEXT("score component"), Component))
@@ -204,10 +204,10 @@ void FSKKBScoreCommandsSpec::Define()
 			return;
 		}
 
-		RunQuietly(TEXT("seikan.ScoreEvent delivery"));
-		RunQuietly(TEXT("seikan.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
 		FStringOutputDevice ResetOutput;
-		TestTrue(TEXT("the reset command ran"), Run(TEXT("seikan.ScoreReset"), ResetOutput));
+		TestTrue(TEXT("the reset command ran"), Run(TEXT("skkb.ScoreReset"), ResetOutput));
 		const FSKKBScoreSnapshot Snapshot = Component->GetSnapshot();
 		TestEqual(TEXT("the total is zero"), Snapshot.TotalScore, 0.0, 1e-9);
 		TestEqual(TEXT("the pool is zero"), Snapshot.Pool, 0.0, 1e-9);
@@ -221,7 +221,7 @@ void FSKKBScoreCommandsSpec::Define()
 		TestTrue(TEXT("the ship keeps its rotation"), Ship->GetActorRotation().Equals(FRotator(0.0, 45.0, 0.0), 1e-3));
 
 		// The reset cleared the chain too, so the next delivery starts it again at 1.
-		RunQuietly(TEXT("seikan.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
 		TestEqual(TEXT("the chain starts again"), Component->GetSnapshot().ChainCount, 1);
 	});
 
@@ -232,30 +232,30 @@ void FSKKBScoreCommandsSpec::Define()
 		{
 			return;
 		}
-		RunQuietly(TEXT("seikan.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
 		const FSKKBScoreSnapshot Before = Component->GetSnapshot();
 
 		FStringOutputDevice EventOutput;
-		TestTrue(TEXT("the bad event command ran"), Run(TEXT("seikan.ScoreEvent nope"), EventOutput));
+		TestTrue(TEXT("the bad event command ran"), Run(TEXT("skkb.ScoreEvent nope"), EventOutput));
 		TestTrue(*FString::Printf(TEXT("names the event usage: %s"), *EventOutput),
-			EventOutput.Contains(TEXT("Usage: seikan.ScoreEvent nearMiss|sharpTurn|drift|delivery")));
+			EventOutput.Contains(TEXT("Usage: skkb.ScoreEvent nearMiss|sharpTurn|drift|delivery")));
 
 		FStringOutputDevice SettleOutput;
-		TestTrue(TEXT("the bad settle command ran"), Run(TEXT("seikan.ScoreSettle nope"), SettleOutput));
+		TestTrue(TEXT("the bad settle command ran"), Run(TEXT("skkb.ScoreSettle nope"), SettleOutput));
 		TestTrue(*FString::Printf(TEXT("names the settle usage: %s"), *SettleOutput),
-			SettleOutput.Contains(TEXT("Usage: seikan.ScoreSettle auto|interrupt|matchEnd")));
+			SettleOutput.Contains(TEXT("Usage: skkb.ScoreSettle auto|interrupt|matchEnd")));
 
 		FStringOutputDevice MissingEventOutput;
-		Run(TEXT("seikan.ScoreEvent"), MissingEventOutput);
-		TestTrue(TEXT("no argument is the same usage"), MissingEventOutput.Contains(TEXT("Usage: seikan.ScoreEvent")));
+		Run(TEXT("skkb.ScoreEvent"), MissingEventOutput);
+		TestTrue(TEXT("no argument is the same usage"), MissingEventOutput.Contains(TEXT("Usage: skkb.ScoreEvent")));
 
 		FStringOutputDevice MissingSettleOutput;
-		Run(TEXT("seikan.ScoreSettle"), MissingSettleOutput);
-		TestTrue(TEXT("no argument is the settle usage"), MissingSettleOutput.Contains(TEXT("Usage: seikan.ScoreSettle")));
+		Run(TEXT("skkb.ScoreSettle"), MissingSettleOutput);
+		TestTrue(TEXT("no argument is the settle usage"), MissingSettleOutput.Contains(TEXT("Usage: skkb.ScoreSettle")));
 
 		FStringOutputDevice ResetOutput;
-		TestTrue(TEXT("the reset usage ran"), Run(TEXT("seikan.ScoreReset extra"), ResetOutput));
-		TestTrue(TEXT("the reset takes no argument"), ResetOutput.Contains(TEXT("Usage: seikan.ScoreReset")));
+		TestTrue(TEXT("the reset usage ran"), Run(TEXT("skkb.ScoreReset extra"), ResetOutput));
+		TestTrue(TEXT("the reset takes no argument"), ResetOutput.Contains(TEXT("Usage: skkb.ScoreReset")));
 
 		const FSKKBScoreSnapshot After = Component->GetSnapshot();
 		TestEqual(TEXT("the bad names did not event"), After.EventCount, Before.EventCount);
@@ -273,8 +273,8 @@ void FSKKBScoreCommandsSpec::Define()
 		{
 			return;
 		}
-		for (const TCHAR* Command : { TEXT("seikan.ScoreEvent nearMiss"), TEXT("seikan.ScoreSettle auto"),
-			TEXT("seikan.ScoreReset") })
+		for (const TCHAR* Command : { TEXT("skkb.ScoreEvent nearMiss"), TEXT("skkb.ScoreSettle auto"),
+			TEXT("skkb.ScoreReset") })
 		{
 			FStringOutputDevice Output;
 			TestTrue(*FString::Printf(TEXT("the command ran: %s"), Command),

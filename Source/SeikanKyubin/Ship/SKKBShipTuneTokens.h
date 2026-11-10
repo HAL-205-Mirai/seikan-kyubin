@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /**
- * The number tokens seikan.Tune and seikan.NudgeAttachPoint accept: one complete number and nothing else.
+ * The number tokens skkb.Tune and skkb.NudgeAttachPoint accept: one complete number and nothing else.
  *
  * The console's own parsers read the leading number and ignore the rest ("7O" becomes 7), so each token is checked
  * here first; a value that does not read back as the number it prints is not a tuning value.

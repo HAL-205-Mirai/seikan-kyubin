@@ -262,7 +262,7 @@ void FSKKBShipPawnSpec::Define()
 	});
 
 #if !UE_BUILD_SHIPPING
-	It("nudges every SKKB ship's point from seikan.NudgeAttachPoint", [this]()
+	It("nudges every SKKB ship's point from skkb.NudgeAttachPoint", [this]()
 	{
 		ASKKBShipPawn* Ship = SpawnShip();
 		const FSKKBAttachPointSpec* Row = SKKBAttachPoints::FindSpec(ESKKBAttachPoint::CargoMuzzle);
@@ -273,7 +273,7 @@ void FSKKBShipPawnSpec::Define()
 			return;
 		}
 		TestTrue(TEXT("the console command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
-			TEXT("seikan.NudgeAttachPoint cargomuzzle 0.1 0 -0.05"), *GLog, World));
+			TEXT("skkb.NudgeAttachPoint cargomuzzle 0.1 0 -0.05"), *GLog, World));
 		TestTrue(*FString::Printf(TEXT("cargo muzzle moved: %s"), *Muzzle->GetRelativeLocation().ToString()),
 			Muzzle->GetRelativeLocation().Equals(Row->OffsetM * 100.0 + FVector(10.0, 0.0, -5.0), 1e-3));
 	});
@@ -287,10 +287,10 @@ void FSKKBShipPawnSpec::Define()
 			return;
 		}
 		const FVector Before = Muzzle->GetRelativeLocation();
-		for (const TCHAR* Command : { TEXT("seikan.NudgeAttachPoint CargoMuzzle inf 0 0"),
-			TEXT("seikan.NudgeAttachPoint CargoMuzzle 1e999 0 0"), TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1x 0 0"),
-			TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1 0"),
-			TEXT("seikan.NudgeAttachPoint Nope 0.1 0 0"), TEXT("seikan.NudgeAttachPoint Count 0.1 0 0") })
+		for (const TCHAR* Command : { TEXT("skkb.NudgeAttachPoint CargoMuzzle inf 0 0"),
+			TEXT("skkb.NudgeAttachPoint CargoMuzzle 1e999 0 0"), TEXT("skkb.NudgeAttachPoint CargoMuzzle 0.1x 0 0"),
+			TEXT("skkb.NudgeAttachPoint CargoMuzzle 0.1 0"),
+			TEXT("skkb.NudgeAttachPoint Nope 0.1 0 0"), TEXT("skkb.NudgeAttachPoint Count 0.1 0 0") })
 		{
 			IConsoleManager::Get().ProcessUserConsoleInput(Command, *GLog, World);
 			TestTrue(*FString::Printf(TEXT("muzzle unmoved after: %s"), Command),
@@ -301,7 +301,7 @@ void FSKKBShipPawnSpec::Define()
 	It("refuses a nudge outside a game world", [this]()
 	{
 		// A placed ship in the editor world owns its attach points; a nudge there would rewrite the level with no
-		// transaction. The command is a play-mode tool, like seikan.Tune.
+		// transaction. The command is a play-mode tool, like skkb.Tune.
 		UWorld* EditorWorld = UWorld::CreateWorld(EWorldType::Editor, false);
 		if (!TestNotNull(TEXT("editor world"), EditorWorld))
 		{
@@ -317,7 +317,7 @@ void FSKKBShipPawnSpec::Define()
 		const FVector Before = Muzzle->GetRelativeLocation();
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
-			TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0"), Output, EditorWorld));
+			TEXT("skkb.NudgeAttachPoint CargoMuzzle 0.1 0 0"), Output, EditorWorld));
 		TestTrue(*FString::Printf(TEXT("says PIE or a game world only: %s"), *Output),
 			Output.Contains(TEXT("PIE or a game world only")));
 		TestTrue(*FString::Printf(TEXT("muzzle unmoved: %s"), *Muzzle->GetRelativeLocation().ToString()),
@@ -326,7 +326,7 @@ void FSKKBShipPawnSpec::Define()
 		// Without any world the same refusal comes back and nothing crashes.
 		FStringOutputDevice NullWorldOutput;
 		TestTrue(TEXT("the command ran without a world"), IConsoleManager::Get().ProcessUserConsoleInput(
-			TEXT("seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0"), NullWorldOutput, nullptr));
+			TEXT("skkb.NudgeAttachPoint CargoMuzzle 0.1 0 0"), NullWorldOutput, nullptr));
 		TestTrue(*FString::Printf(TEXT("says PIE or a game world only without a world: %s"), *NullWorldOutput),
 			NullWorldOutput.Contains(TEXT("PIE or a game world only")));
 		EditorWorld->DestroyWorld(false);
@@ -334,11 +334,11 @@ void FSKKBShipPawnSpec::Define()
 #endif
 
 #if ENABLE_DRAW_DEBUG
-	It("ticks with seikan.ShowAttachPoints on", [this]()
+	It("ticks with skkb.ShowAttachPoints on", [this]()
 	{
-		IConsoleVariable* Show = IConsoleManager::Get().FindConsoleVariable(TEXT("seikan.ShowAttachPoints"));
+		IConsoleVariable* Show = IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.ShowAttachPoints"));
 		ASKKBShipPawn* Ship = SpawnShip();
-		if (!TestNotNull(TEXT("seikan.ShowAttachPoints"), Show) || !TestNotNull(TEXT("ship spawned"), Ship))
+		if (!TestNotNull(TEXT("skkb.ShowAttachPoints"), Show) || !TestNotNull(TEXT("ship spawned"), Ship))
 		{
 			return;
 		}

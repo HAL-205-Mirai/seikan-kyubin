@@ -120,13 +120,13 @@ not handle; and the name and parse lists and the usage and help strings in `SKKB
 
 Development builds only (`#if !UE_BUILD_SHIPPING`):
 
-- `seikan.ScoreDebug 1` draws the two prototype lines for the ship each frame (04 §6.3):
-  `SCORE <total> POOL <pool> MULT <mult>` and `TIMER <combo timer> CHAIN <chain> ENERGY <energy>`. `seikan.ScoreDebug 0`
+- `skkb.ScoreDebug 1` draws the two prototype lines for the ship each frame (04 §6.3):
+  `SCORE <total> POOL <pool> MULT <mult>` and `TIMER <combo timer> CHAIN <chain> ENERGY <energy>`. `skkb.ScoreDebug 0`
   hides them.
-- `seikan.ScoreEvent nearMiss|sharpTurn|drift|delivery` fires one event by hand on the first SKKB ship, for trying
+- `skkb.ScoreEvent nearMiss|sharpTurn|drift|delivery` fires one event by hand on the first SKKB ship, for trying
   the HUD and the rules without flying the trick.
-- `seikan.ScoreSettle auto|interrupt|matchEnd` settles the open combo as that kind.
-- `seikan.ScoreReset` resets the first SKKB ship through its own `ResetTo`, which clears the score and combo and also
+- `skkb.ScoreSettle auto|interrupt|matchEnd` settles the open combo as that kind.
+- `skkb.ScoreReset` resets the first SKKB ship through its own `ResetTo`, which clears the score and combo and also
   stops the ship where it is: velocity, drift, throttle and afterburner all go. It is how the HUD's reset path is
   reached until the ship gets a reset key.
 - `LogSKKBScore` logs every event (game time, base, pool, multiplier, chain) and every settle (kind, game time, pool,

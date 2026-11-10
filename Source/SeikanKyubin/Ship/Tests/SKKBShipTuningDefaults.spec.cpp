@@ -28,7 +28,7 @@ namespace
 	 * Every tunable field's C++ default. The values are the numbers the ship flies at upstream master 26de80e (the PIE
 	 * listing in verify/baseline-26de80e/tune-listing.json; before #40 they were the same as the 0ae3e64 baseline): a
 	 * USKKBShipTuning asset stores only the fields that differ from these, so changing one here changes every asset
-	 * that leaves that field unedited. Body.GroundClearance is missing from that listing (seikan.Tune hid the derived
+	 * that leaves that field unedited. Body.GroundClearance is missing from that listing (skkb.Tune hid the derived
 	 * value); its default is the collision radius, 1 m.
 	 */
 	const FSKKBShipTunableNumberDefault GSKKBShipTunableNumberDefaults[] =
@@ -148,7 +148,7 @@ namespace
 		const void* Container = nullptr;
 	};
 
-	/** The property types seikan.Tune lists, and the ones an asset's unedited fields follow: float, double, int, bool. */
+	/** The property types skkb.Tune lists, and the ones an asset's unedited fields follow: float, double, int, bool. */
 	bool IsSKKBShipTunableType(const FProperty& Property)
 	{
 		return Property.IsA<FFloatProperty>() || Property.IsA<FDoubleProperty>()

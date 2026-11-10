@@ -75,7 +75,7 @@ public:
 	/** Values of CaptureSettings this planet replaces; only the ticked ones apply. */
 	UPROPERTY(EditDefaultsOnly, Category="Capture") FPlanetCaptureOverrides CaptureOverrides;
 
-	/** Draws the capture sphere, in the editor and in play; seikan.Stellar.ShowCaptureSphere 1 also draws it in play. */
+	/** Draws the capture sphere, in the editor and in play; skkb.Stellar.ShowCaptureSphere 1 also draws it in play. */
 	UPROPERTY(EditDefaultsOnly, Category="Capture") bool bDrawCaptureSphere = false;
 
 	/** CaptureSettings with CaptureOverrides applied. */

@@ -62,7 +62,7 @@ public:
 	/**
 	 * Tuning as something to write, or null when it must not be written: Tuning is unset, is the class-default
 	 * fallback, is any other class default or archetype, or is not an asset (a pre-#28 Blueprint's orphan subobject).
-	 * seikan.Tune writes this, never a class default and never a package that would be the Blueprint.
+	 * skkb.Tune writes this, never a class default and never a package that would be the Blueprint.
 	 */
 	UFlightControlTuning* GetTuningForEdit() const;
 
@@ -124,7 +124,7 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo|Pickup")
 	TObjectPtr<USphereComponent> PickupSphere;
 
-	/** Draws the pickup sphere, in the editor and in play; seikan.Cargo.ShowPickupSphere 1 also draws it in play. */
+	/** Draws the pickup sphere, in the editor and in play; skkb.Cargo.ShowPickupSphere 1 also draws it in play. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Pickup|Debug")
 	bool bDrawPickupSphere = false;
 
@@ -257,10 +257,10 @@ private:
 	/** Writes every attach point's location; construction and the nudges call it. */
 	void ApplyAttachPoints();
 
-	/** Draws every attach point's axes and name for one frame (seikan.ShowAttachPoints). */
+	/** Draws every attach point's axes and name for one frame (skkb.ShowAttachPoints). */
 	void DrawAttachPoints() const;
 
-	/** This ship's tuning nudges in metres, by table row point (seikan.NudgeAttachPoint); never saved. */
+	/** This ship's tuning nudges in metres, by table row point (skkb.NudgeAttachPoint); never saved. */
 	TMap<ESKKBAttachPoint, FVector> AttachPointNudgesM;
 
 	/** The modules registered on this ship. */

@@ -199,7 +199,7 @@ void FSKKBShipTuningSpec::Define()
 		TestTrue(TEXT("the body starts at the asset's radius"),
 			Ship->GetBody()->GetComponentScale().Equals(FVector(Tuning->CollisionRadiusM * 100.f / RadiusCm), 1e-4));
 
-		// A nudge seikan.NudgeAttachPoint made must survive the re-apply.
+		// A nudge skkb.NudgeAttachPoint made must survive the re-apply.
 		TestTrue(TEXT("CargoMuzzle nudged"),
 			Ship->NudgeAttachPoint(ESKKBAttachPoint::CargoMuzzle, FVector(0.1, 0.2, 0.3)));
 		const FVector MuzzleBefore = Ship->GetAttachPointTransform(ESKKBAttachPoint::CargoMuzzle).GetLocation();
@@ -362,7 +362,7 @@ void FSKKBShipTuningSpec::Define()
 		AddExpectedMessagePlain(TEXT("not an asset"), EAutomationExpectedMessageFlags::Contains, 1);
 		Ship->PostLoad();
 
-		// The ship still flies it, but seikan.Tune must never write it: its package is the Blueprint's (F11).
+		// The ship still flies it, but skkb.Tune must never write it: its package is the Blueprint's (F11).
 		TestTrue(TEXT("the ship still flies it"), Ship->GetShipNumbers() == Subobject);
 		TestNull(TEXT("Tune will not write a subobject"), Ship->GetTuningForEdit());
 	});
@@ -385,7 +385,7 @@ void FSKKBShipTuningSpec::Define()
 
 		FStringOutputDevice Output;
 		TestTrue(TEXT("the command ran"),
-			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.Tune TopSpeed 70"), Output, World));
+			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Tune TopSpeed 70"), Output, World));
 		TestTrue(*FString::Printf(TEXT("says it is not an asset: %s"), *Output),
 			Output.Contains(TEXT("not an asset")));
 		TestTrue(*FString::Printf(TEXT("points at the load warning: %s"), *Output),
@@ -614,7 +614,7 @@ void FSKKBShipTuningSpec::Define()
 		Tuning->CollisionRadiusM = 2.f;
 		TestEqual(TEXT("a positive radius scales the body"), Ship->ComputeBodyScale(), 200.f / RadiusCm, 1e-4f);
 
-		// A bad value can only come from a hand-edited or corrupt tuning; seikan.Tune refuses it (ClampMin 0.01).
+		// A bad value can only come from a hand-edited or corrupt tuning; skkb.Tune refuses it (ClampMin 0.01).
 		Tuning->CollisionRadiusM = 0.f;
 		TestEqual(TEXT("zero keeps the body unscaled"), Ship->ComputeBodyScale(), 1.f, 0.f);
 		Ship->ApplyShipTuning();

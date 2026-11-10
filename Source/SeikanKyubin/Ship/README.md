@@ -92,7 +92,7 @@ The ship's numbers are one data asset: `/Game/Ship/DA_SKKBShipTuning`, a `USKKBS
 **The asset and the C++ defaults.** `USKKBShipTuning`'s class defaults are the game's numbers: the constructor in
 `SKKBShipTuning.cpp` assigns the game's own values (the prototype's speed, view, drift and camera numbers, and the
 sizes `ModelRadiusM`, `ModelYawDeg` and `CollisionRadiusM`); every other `Control.*` and `Body.*` field follows the
-plugin structs' member initialisers. `seikan.Tune` prints a field as `Path = value`, e.g. `Control.TopSpeed = 60`.
+plugin structs' member initialisers. `skkb.Tune` prints a field as `Path = value`, e.g. `Control.TopSpeed = 60`.
 These class defaults are what an asset's unedited fields follow, and UE saves only the fields of an asset that
 differ from them, so:
 
@@ -126,7 +126,7 @@ while the size (and, later, the effects) stay the class defaults; the ship warns
 The drift values are the prototype's (decision 2 of #3): `DriftMinSpeed` 8, `DriftMaxSpeed` 40, `DriftBoostAccel`
 180 and `DriftBoostSpeed` 120. With the ship's 60 m/s top speed the plugin's ×2 defaults would be wrong: the drift
 speed cap would sit above it, so entering a drift would speed the ship up. They are ordinary `Control.*` values,
-so a PIE edit reaches them like any other, e.g. `seikan.Tune DriftMaxSpeed 45`.
+so a PIE edit reaches them like any other, e.g. `skkb.Tune DriftMaxSpeed 45`.
 
 The camera is the plugin's chase camera at the prototype's distances: `bChaseCamera` on, `ArmLength` 14 m behind and
 `CameraHeight` 2.5 m above (the team's choice of 2026-11-03, replacing decision 9's spring arm at 5.5 m / 1 m). The
@@ -134,8 +134,8 @@ camera lags further behind at speed: about 20.2 m at 60 m/s and 24.1 m at 100 m/
 does not: `CameraPositionDamping` 0.6 on the position, and a view that runs ahead of turns (`bCameraLookLeads`) at
 `CameraLookLagSpeed` 12 with `CameraLookDamping` 0.6, at most `CameraLookMaxOffsetDeg` 8°. Flown, the ship swings to the
 outside of a hard turn by about 4 percent of the way to the screen's edge, 6 to 7 in a drift, and it is back on the
-centre once the turn ends. `seikan.Tune bCameraLookLeads false` gives the other way, the ship leading into the turn. The
-plugin README's Camera section has the details. Try other distances in PIE with `seikan.Tune ArmLength 20`, or the spring arm with `seikan.Tune bChaseCamera false`.
+centre once the turn ends. `skkb.Tune bCameraLookLeads false` gives the other way, the ship leading into the turn. The
+plugin README's Camera section has the details. Try other distances in PIE with `skkb.Tune ArmLength 20`, or the spring arm with `skkb.Tune bChaseCamera false`.
 
 **Editing in PIE.** Open the asset's details panel, start PIE and change a value. The flight and the camera read
 the numbers every frame, and a size edit re-applies at once to every ship flying the asset: the model's transform,
@@ -153,18 +153,18 @@ the file on disk, and when the asset has unsaved changes it asks first and then 
 PIE is running). Nothing reaches your teammates until the asset is saved and committed. The
 asset is one binary file with no file lock, so let one person edit it at a time and pull the latest before starting.
 
-**`seikan.Tune`.** In a development build, with the game running (PIE, or a packaged Development build; the command
+**`skkb.Tune`.** In a development build, with the game running (PIE, or a packaged Development build; the command
 refuses a world that is not a game world), the console command lists and sets the same values:
 
-1. Open the console (`` ` ``) and type `seikan.Tune`: it lists the first SKKB ship's values. On a plain plugin
+1. Open the console (`` ` ``) and type `skkb.Tune`: it lists the first SKKB ship's values. On a plain plugin
    tuning the listing also shows the size rows, which the command cannot set (explained below).
    Its header names the ship and the tuning it flies, e.g.
-   `seikan.Tune: <Ship>: flies /Game/Ship/DA_SKKBShipTuning.DA_SKKBShipTuning`; each row is one `Path = value`
+   `skkb.Tune: <Ship>: flies /Game/Ship/DA_SKKBShipTuning.DA_SKKBShipTuning`; each row is one `Path = value`
    line, e.g. `Control.TopSpeed = 60`, `Control.AfterburnerMultiplier = 1.666667` or
    `Control.bChaseCamera = true`. A ship with no tuning asset says `flies the USKKBShipTuning class defaults`,
-   and a plain plugin tuning adds `seikan.Tune: size values from the USKKBShipTuning class defaults` and lists
+   and a plain plugin tuning adds `skkb.Tune: size values from the USKKBShipTuning class defaults` and lists
    its own `Body.GroundClearance` (it authors it).
-2. `seikan.Tune TopSpeed 70` writes the value into every distinct tuning asset the SKKB ships fly, once per
+2. `skkb.Tune TopSpeed 70` writes the value into every distinct tuning asset the SKKB ships fly, once per
    asset, and prints one line per asset:
    `/Game/Ship/DA_SKKBShipTuning.DA_SKKBShipTuning: Control.TopSpeed = 70 (1 ship; marked unsaved, save the asset to keep it)`.
    Two ships on one asset print `(2 ships; ...)` and change together. The name is a full path
@@ -175,13 +175,13 @@ refuses a world that is not a game world), the console command lists and sets th
    ends `(1 ship; changed in memory only)`.
 
    A ship on the class defaults is left alone:
-   `seikan.Tune: <Ship> flies the class defaults (no tuning asset); left unchanged`. The size fields exist only on
+   `skkb.Tune: <Ship> flies the class defaults (no tuning asset); left unchanged`. The size fields exist only on
    a `USKKBShipTuning`, so a plain plugin tuning refuses them:
-   `seikan.Tune: ModelRadiusM is only on a USKKBShipTuning asset; <asset> is not one`. `Body.GroundClearance` is
+   `skkb.Tune: ModelRadiusM is only on a USKKBShipTuning asset; <asset> is not one`. `Body.GroundClearance` is
    always refused: on a `USKKBShipTuning`,
-   `seikan.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead`; on a plain
+   `skkb.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead`; on a plain
    tuning,
-   `seikan.Tune: Body.GroundClearance belongs to a plain tuning; only a USKKBShipTuning derives it from CollisionRadiusM`.
+   `skkb.Tune: Body.GroundClearance belongs to a plain tuning; only a USKKBShipTuning derives it from CollisionRadiusM`.
    Setting `Body.Friction` or `Body.Restitution` adds `<Path> takes effect when the ship next spawns (restart PIE)`,
    e.g. `Body.Restitution takes effect when the ship next spawns (restart PIE)`.
 3. The output is for reading the result back; there is no constructor line to paste. A value you want in C++ is a
@@ -212,7 +212,7 @@ collision scale. Attach anything a feature owns to an attach point or `GetVisual
 body's scale is the collision radius, not 1.
 
 To change the collision radius, change `CollisionRadiusM` in the asset (try it with
-`seikan.Tune CollisionRadiusM 1.5`), never the collision mesh: `SM_SKKBShipCollision` stays a 1 m sphere and the
+`skkb.Tune CollisionRadiusM 1.5`), never the collision mesh: `SM_SKKBShipCollision` stays a 1 m sphere and the
 body's scale does the rest. In PIE, the console command `show collision` draws the sphere as a wireframe; at the
 default 1 m it sits inside the model, so from the chase camera it is hidden until the radius grows past the hull.
 With the 1 m sphere inside the model (about 5.1 m long), the nose sinks about 1.5 m into a planet before
@@ -293,10 +293,10 @@ others use: its name is the component's name and the value Blueprint pins store,
 
 **Tuning a point** in PIE, without rebuilding (development builds only):
 
-1. Open the console (`` ` ``) and type `seikan.ShowAttachPoints 1`: every point shows its axes (red forward, green
+1. Open the console (`` ` ``) and type `skkb.ShowAttachPoints 1`: every point shows its axes (red forward, green
    right, blue up) and its name. Judge positions with the ship at rest: in flight the drawing trails the ship by
    speed / frame rate. A `HighResShot` misses them (they last one frame); `Shot showui` keeps them.
-2. `seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0` moves a point by metres (X forward, Y right, Z up) on the ships in
+2. `skkb.NudgeAttachPoint CargoMuzzle 0.1 0 0` moves a point by metres (X forward, Y right, Z up) on the ships in
    the level, until play ends or the ship respawns. Nudging a mirrored point moves its pair. Each nudge prints the
    point's row with the ship's total offset, e.g.
    `{ ESKKBAttachPoint::CargoMuzzle, ESKKBAttachParent::Body, ESKKBAttachAnchor::Nose, FVector(0.5, 0.0, 0.0) },`
@@ -486,7 +486,7 @@ the same rule that drops the ribbons — and a camera that stops leaves the last
 fade.
 
 The tuning values above are `USKKBShipTuning` properties, one each, so they tune in PIE by name, e.g.
-`seikan.Tune DustMinSpeedMs 55` or `seikan.Tune TrailMinSpeedMs 35`; paste the printed line back into
+`skkb.Tune DustMinSpeedMs 55` or `skkb.Tune TrailMinSpeedMs 35`; paste the printed line back into
 `SKKBShipTuning.cpp` (see above). The assets are in `Content/FX/Speed/`: `NS_ShipTrail` and `NS_SpeedDust` use
 stock Niagara modules only, and `M_ShipTrail` and `M_SpeedDust` hold the fades. The start box is placed by
 `NS_SpeedDust`'s `ShapeLocation`: its `Offset Mode`, its local offset space (bound to `User.BoxCenter`) and its

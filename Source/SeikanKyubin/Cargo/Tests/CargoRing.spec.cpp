@@ -564,16 +564,16 @@ void FCargoRingSpec::Define()
 #if !UE_BUILD_SHIPPING
 	Describe("console", [this]()
 	{
-		It("adds and removes cargo from seikan.CargoAdd and seikan.CargoRemoveAt", [this]()
+		It("adds and removes cargo from skkb.CargoAdd and skkb.CargoRemoveAt", [this]()
 		{
 			ACargoRing* Ring = SpawnRing(3);
-			TestTrue(TEXT("add ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoAdd 2"), *GLog, World));
+			TestTrue(TEXT("add ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.CargoAdd 2"), *GLog, World));
 			TestEqual(TEXT("held after add"), Ring->GetHeldCount(), 5);
-			TestTrue(TEXT("remove ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoRemoveAt 1"), *GLog, World));
+			TestTrue(TEXT("remove ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.CargoRemoveAt 1"), *GLog, World));
 			TestEqual(TEXT("held after remove"), Ring->GetHeldCount(), 4);
 		});
 
-		It("launches from seikan.CargoLaunch only for a ring on a ship with a CargoLaunchModule", [this]()
+		It("launches from skkb.CargoLaunch only for a ring on a ship with a CargoLaunchModule", [this]()
 		{
 			ACargoRing* Loose = SpawnRing(3);
 			const FTransform At(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0));
@@ -585,7 +585,7 @@ void FCargoRingSpec::Define()
 			ACargoRing* OnShip = Launcher->GetCargoRing();
 			OnShip->AddCargo(3);
 
-			TestTrue(TEXT("launch ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("seikan.CargoLaunch"), *GLog, World));
+			TestTrue(TEXT("launch ran"), IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.CargoLaunch"), *GLog, World));
 			Loose->StepRing(0.01f);
 			OnShip->StepRing(0.01f);
 			TestEqual(TEXT("the loose ring keeps its cargo"), Loose->GetHeldCount(), 3);
@@ -595,8 +595,8 @@ void FCargoRingSpec::Define()
 		It("changes nothing for a malformed or out-of-range command", [this]()
 		{
 			ACargoRing* Ring = SpawnRing(3);
-			for (const TCHAR* Command : { TEXT("seikan.CargoAdd 1x"), TEXT("seikan.CargoAdd 1 2"),
-				TEXT("seikan.CargoRemoveAt"), TEXT("seikan.CargoRemoveAt 9"), TEXT("seikan.CargoRemoveAt -1") })
+			for (const TCHAR* Command : { TEXT("skkb.CargoAdd 1x"), TEXT("skkb.CargoAdd 1 2"),
+				TEXT("skkb.CargoRemoveAt"), TEXT("skkb.CargoRemoveAt 9"), TEXT("skkb.CargoRemoveAt -1") })
 			{
 				IConsoleManager::Get().ProcessUserConsoleInput(Command, *GLog, World);
 				TestEqual(*FString::Printf(TEXT("held after: %s"), Command), Ring->GetHeldCount(), 3);

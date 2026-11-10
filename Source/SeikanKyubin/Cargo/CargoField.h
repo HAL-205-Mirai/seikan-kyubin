@@ -97,7 +97,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Debug")
 	bool bDrawRange = true;
 
-	/** Draws each cargo's orbit in the editor. In play, seikan.CargoField.ShowOrbits 1 draws them instead. */
+	/** Draws each cargo's orbit in the editor. In play, skkb.CargoField.ShowOrbits 1 draws them instead. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Debug")
 	bool bDrawOrbits = false;
 

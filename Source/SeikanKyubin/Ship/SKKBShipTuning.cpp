@@ -4,7 +4,7 @@
 
 USKKBShipTuning::USKKBShipTuning()
 {
-	// The game's numbers, one per line as seikan.Tune prints them. These are the values an asset follows for the
+	// The game's numbers, one per line as skkb.Tune prints them. These are the values an asset follows for the
 	// fields it leaves unedited; SKKBShipTuningDefaults.spec.cpp pins them, so update its table with any change.
 	// Prototype maxSpeed 60 m/s and afterburnerMultiplier 100/60 (100 m/s). Keep the expression: the printed
 	// 1.666667f is a few ulps off and would move the afterburner top speed by about 0.00002 m/s.
@@ -113,7 +113,7 @@ void USKKBShipTuning::NormalizeGroundClearance()
 
 namespace
 {
-	/** A number the way seikan.Tune prints it: 70, 121.28, 1.666667, -0.5. */
+	/** A number the way skkb.Tune prints it: 70, 121.28, 1.666667, -0.5. */
 	FString FormatTuningNumber(const double Value, const bool bIsFloat)
 	{
 		double Normalized = Value;

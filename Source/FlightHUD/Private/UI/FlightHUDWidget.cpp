@@ -16,7 +16,7 @@ namespace
 	DEFINE_LOG_CATEGORY_STATIC(LogFlightHUD, Log, All);
 
 	static TAutoConsoleVariable<int32> CVarHudDemo(
-		TEXT("seikan.HudDemo"),
+		TEXT("skkb.HudDemo"),
 		0,
 		TEXT("1 = drive the HUD from its own demo feed, 18 s a cycle: 0-3 normal flight, 3-6 combo build, ")
 		TEXT("6-8 auto settle, 8-10 interrupt settle, 10-12 full cargo, 12-15 aiming, 15-18 free cam."),

@@ -31,7 +31,7 @@ public:
 
 	/**
 	 * Records an edit: restores the derived values, then bumps the edit version. Every writer outside the editor's
-	 * property system calls this (seikan.Tune); the property system reaches PostEditChangeProperty instead.
+	 * property system calls this (skkb.Tune); the property system reaches PostEditChangeProperty instead.
 	 */
 	void NotifyEdited();
 
@@ -148,11 +148,11 @@ private:
 	uint32 EditVersion = 0;
 };
 
-/** The numbers in the form seikan.Tune prints them: "Path = value", with no f suffix and no semicolon. */
+/** The numbers in the form skkb.Tune prints them: "Path = value", with no f suffix and no semicolon. */
 namespace SKKBShipTuningConsole
 {
 	/**
-	 * Property's value, read from Container (the instance that holds it), as seikan.Tune prints it: "Path = value".
+	 * Property's value, read from Container (the instance that holds it), as skkb.Tune prints it: "Path = value".
 	 * Floats print as 60, 121.28 or 1.666667 (six decimals at most, trailing zeros trimmed, negative zero as 0);
 	 * doubles alike, ints plain, bools true/false.
 	 */

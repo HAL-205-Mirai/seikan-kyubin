@@ -35,7 +35,7 @@ namespace PlanetPrivate
 	// Planets rarely tick, so the change callback, not a per-frame read, applies the new value.
 	int32 ShowCaptureSphere = 0;
 	FAutoConsoleVariableRef CVarShowCaptureSphere(
-		TEXT("seikan.Stellar.ShowCaptureSphere"), ShowCaptureSphere,
+		TEXT("skkb.Stellar.ShowCaptureSphere"), ShowCaptureSphere,
 		TEXT("1: draws every planet's cargo capture sphere in play."),
 		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
 		{

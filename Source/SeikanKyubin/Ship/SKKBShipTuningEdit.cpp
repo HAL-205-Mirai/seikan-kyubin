@@ -57,7 +57,7 @@ SKKBShipTuningEdit::FScopedTuneTransaction::FScopedTuneTransaction(UFlightContro
 	// FScopedTransaction ensures !GIsTransacting; check the same conditions first so a refusal never opens one.
 	if (GIsEditor && GEditor && GEditor->CanTransact() && !GIsTransacting && IsSaveablePackage(Tuning, Package))
 	{
-		Transaction = MakeUnique<FScopedTransaction>(FText::FromString(TEXT("seikan.Tune")));
+		Transaction = MakeUnique<FScopedTransaction>(FText::FromString(TEXT("skkb.Tune")));
 		// Record the asset as it is before the caller writes: that snapshot is what Ctrl+Z restores. false: the
 		// dirty flag is CommitEdit's job, below.
 		Tuning.Modify(false);
@@ -95,7 +95,7 @@ bool SKKBShipTuningEdit::CommitEdit(UFlightControlTuning& Tuning)
 	}
 #endif
 
-	// A packaged Development build can run seikan.Tune but has no asset to save: bumping the edit version is what
+	// A packaged Development build can run skkb.Tune but has no asset to save: bumping the edit version is what
 	// makes the ships re-apply the numbers.
 	if (USKKBShipTuning* Numbers = Cast<USKKBShipTuning>(&Tuning))
 	{

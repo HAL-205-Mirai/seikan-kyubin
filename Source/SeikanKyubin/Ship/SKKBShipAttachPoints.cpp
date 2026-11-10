@@ -4,7 +4,7 @@ TConstArrayView<FSKKBAttachPointSpec> SKKBAttachPoints::GetTable()
 {
 	// The ship's attach points. Offsets are metres from the anchor, in the ship's frame: X forward, Y right, Z up.
 	// To add a point: add its name to ESKKBAttachPoint, then a row here. To tune one, fly in PIE with
-	// seikan.ShowAttachPoints 1 and seikan.NudgeAttachPoint, then paste the row it prints over the old one
+	// skkb.ShowAttachPoints 1 and skkb.NudgeAttachPoint, then paste the row it prints over the old one
 	// (Source/SeikanKyubin/Ship/README.md, "Attach points").
 	static const FSKKBAttachPointSpec Table[] = {
 		// { Point, Parent, Anchor, Offset (m)[, Mirror] },

@@ -42,7 +42,7 @@ inline void DiscardTempShipTuning(USKKBShipTuning* Tuning)
 
 /**
  * A plain UFlightControlTuning (the plugin's own class) asset in /Temp, for the compatibility path. It has to be a
- * real asset: seikan.Tune writes only assets, and a transient object would not be one (spec 4.8).
+ * real asset: skkb.Tune writes only assets, and a transient object would not be one (spec 4.8).
  */
 inline UFlightControlTuning* NewTempPlainShipTuning(const TCHAR* Name)
 {

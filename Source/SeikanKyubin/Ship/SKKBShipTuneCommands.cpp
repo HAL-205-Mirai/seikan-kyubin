@@ -18,7 +18,7 @@ namespace SKKBShipConsole
 		// placed ship's level data; the command is a play-mode tool, like Tune.
 		if (!World || !World->IsGameWorld())
 		{
-			Out.Logf(TEXT("seikan.NudgeAttachPoint: PIE or a game world only; start PIE to move the point"));
+			Out.Logf(TEXT("skkb.NudgeAttachPoint: PIE or a game world only; start PIE to move the point"));
 			return;
 		}
 		ESKKBAttachPoint Point = ESKKBAttachPoint::Count;
@@ -34,7 +34,7 @@ namespace SKKBShipConsole
 				Names += (Names.IsEmpty() ? TEXT("") : TEXT(", "))
 					+ SKKBAttachPoints::GetPointName(static_cast<ESKKBAttachPoint>(Index)).ToString();
 			}
-			Out.Logf(TEXT("Usage: seikan.NudgeAttachPoint <Point> <dX> <dY> <dZ> (metres: X forward, Y right, Z up). Points: %s"),
+			Out.Logf(TEXT("Usage: skkb.NudgeAttachPoint <Point> <dX> <dY> <dZ> (metres: X forward, Y right, Z up). Points: %s"),
 				*Names);
 			return;
 		}
@@ -51,14 +51,14 @@ namespace SKKBShipConsole
 		}
 		if (Ships == 0)
 		{
-			Out.Logf(TEXT("seikan.NudgeAttachPoint: no SKKB ship with %s in this world"),
+			Out.Logf(TEXT("skkb.NudgeAttachPoint: no SKKB ship with %s in this world"),
 				*SKKBAttachPoints::GetPointName(Point).ToString());
 		}
 	}
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice NudgeAttachPointCommand(
-		TEXT("seikan.NudgeAttachPoint"),
-		TEXT("seikan.NudgeAttachPoint <Point> <dX> <dY> <dZ>: moves an attach point of every SKKB ship by metres ")
+		TEXT("skkb.NudgeAttachPoint"),
+		TEXT("skkb.NudgeAttachPoint <Point> <dX> <dY> <dZ>: moves an attach point of every SKKB ship by metres ")
 		TEXT("(X forward, Y right, Z up) until play ends, and prints its table row to paste into SKKBShipAttachPoints.cpp."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&NudgeAttachPoint));
 
@@ -72,7 +72,7 @@ namespace SKKBShipConsole
 			Control,
 		};
 
-		/** One value seikan.Tune can set: its full path, its leaf name and the property behind it. */
+		/** One value skkb.Tune can set: its full path, its leaf name and the property behind it. */
 		struct FTuningField
 		{
 			FString Path;
@@ -272,7 +272,7 @@ namespace SKKBShipConsole
 			}
 			return true;
 #else
-			// ClampMin/ClampMax are editor-only metadata; a packaged Development build runs seikan.Tune but cannot
+			// ClampMin/ClampMax are editor-only metadata; a packaged Development build runs skkb.Tune but cannot
 			// read them, so only the editor enforces the limits.
 			(void)Property;
 			(void)Path;
@@ -351,7 +351,7 @@ namespace SKKBShipConsole
 		// A play-mode tool: it is for tuning with the game running, not for editing assets from the editor world.
 		if (!World || !World->IsGameWorld())
 		{
-			Out.Logf(TEXT("seikan.Tune: PIE or a game world only; start PIE to tune the ship"));
+			Out.Logf(TEXT("skkb.Tune: PIE or a game world only; start PIE to tune the ship"));
 			return;
 		}
 
@@ -363,7 +363,7 @@ namespace SKKBShipConsole
 		}
 		if (!FirstShip)
 		{
-			Out.Logf(TEXT("seikan.Tune: no SKKB ship in this world"));
+			Out.Logf(TEXT("skkb.Tune: no SKKB ship in this world"));
 			return;
 		}
 
@@ -386,11 +386,11 @@ namespace SKKBShipConsole
 			{
 				TuningName = TEXT("no tuning asset");
 			}
-			Out.Logf(TEXT("seikan.Tune: %s: flies %s"), *FirstShip->GetName(), *TuningName);
+			Out.Logf(TEXT("skkb.Tune: %s: flies %s"), *FirstShip->GetName(), *TuningName);
 			if (!FirstShip->IsFlyingClassDefaults() && Numbers == GetDefault<USKKBShipTuning>())
 			{
 				// A plain plugin tuning has none of the size rows: they still come from the class defaults.
-				Out.Logf(TEXT("seikan.Tune: size values from the USKKBShipTuning class defaults"));
+				Out.Logf(TEXT("skkb.Tune: size values from the USKKBShipTuning class defaults"));
 			}
 
 			// A USKKBShipTuning derives GroundClearance from CollisionRadiusM; only a plain tuning authors it.
@@ -408,7 +408,7 @@ namespace SKKBShipConsole
 
 		if (Args.Num() != 2)
 		{
-			Out.Logf(TEXT("Usage: seikan.Tune (lists every value), or seikan.Tune <Name> <Value>. A name is a full path ")
+			Out.Logf(TEXT("Usage: skkb.Tune (lists every value), or skkb.Tune <Name> <Value>. A name is a full path ")
 				TEXT("(Control.TopSpeed) or a leaf exactly one value has (TopSpeed), ignoring case; a bool takes ")
 				TEXT("true/false/1/0. The value is written to the tuning asset like a details-panel edit. ")
 				TEXT("Body.GroundClearance follows CollisionRadiusM and cannot be set."));
@@ -419,7 +419,7 @@ namespace SKKBShipConsole
 		const FTuningField* Field = FindTuningField(Args[0], Error);
 		if (!Field)
 		{
-			Out.Logf(TEXT("seikan.Tune: %s"), *Error);
+			Out.Logf(TEXT("skkb.Tune: %s"), *Error);
 			return;
 		}
 		if (IsDerivedField(*Field))
@@ -444,11 +444,11 @@ namespace SKKBShipConsole
 			{
 				// Also the answer for a ship whose Tuning is not resolved yet: it will fly the class defaults, which
 				// are a USKKBShipTuning and derive the clearance too.
-				Out.Logf(TEXT("seikan.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead"));
+				Out.Logf(TEXT("skkb.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead"));
 			}
 			if (bAnyPlainTuning)
 			{
-				Out.Logf(TEXT("seikan.Tune: Body.GroundClearance belongs to a plain tuning; ")
+				Out.Logf(TEXT("skkb.Tune: Body.GroundClearance belongs to a plain tuning; ")
 					TEXT("only a USKKBShipTuning derives it from CollisionRadiusM"));
 			}
 			return;
@@ -459,7 +459,7 @@ namespace SKKBShipConsole
 		if (!ParseTuningValue(*Field->Property, Args[1], Value, Error)
 			|| !CheckTuningLimits(*Field->Property, Field->Path, Value, Error))
 		{
-			Out.Logf(TEXT("seikan.Tune: %s"), *Error);
+			Out.Logf(TEXT("skkb.Tune: %s"), *Error);
 			return;
 		}
 
@@ -478,13 +478,13 @@ namespace SKKBShipConsole
 				if (const UFlightControlTuning* Tuning = Ship->GetTuning(); Tuning && !Ship->IsFlyingClassDefaults())
 				{
 					bRefused = true;
-					Out.Logf(TEXT("seikan.Tune: %s flies %s, which is not an asset (a Blueprint saved before the tuning asset?); ")
+					Out.Logf(TEXT("skkb.Tune: %s flies %s, which is not an asset (a Blueprint saved before the tuning asset?); ")
 						TEXT("left unchanged. Point it at DA_SKKBShipTuning; the load warning names it too."),
 						*Ship->GetName(), *Tuning->GetPathName());
 				}
 				else
 				{
-					Out.Logf(TEXT("seikan.Tune: %s flies the class defaults (no tuning asset); left unchanged"),
+					Out.Logf(TEXT("skkb.Tune: %s flies the class defaults (no tuning asset); left unchanged"),
 						*Ship->GetName());
 				}
 				continue;
@@ -500,7 +500,7 @@ namespace SKKBShipConsole
 			if (Field->Scope == ETuningScope::Ship && !Numbers)
 			{
 				bRefused = true;
-				Out.Logf(TEXT("seikan.Tune: %s is only on a USKKBShipTuning asset; %s is not one"),
+				Out.Logf(TEXT("skkb.Tune: %s is only on a USKKBShipTuning asset; %s is not one"),
 					*Field->Path, *Target->GetPathName());
 				continue;
 			}
@@ -533,11 +533,11 @@ namespace SKKBShipConsole
 		if (Changed == 0 && bRefused)
 		{
 			// A refusal above already said why; "no ship with a tuning asset" would contradict it.
-			Out.Logf(TEXT("seikan.Tune: nothing was written"));
+			Out.Logf(TEXT("skkb.Tune: nothing was written"));
 		}
 		else if (Changed == 0)
 		{
-			Out.Logf(TEXT("seikan.Tune: no ship with a tuning asset in this world; nothing changed"));
+			Out.Logf(TEXT("skkb.Tune: no ship with a tuning asset in this world; nothing changed"));
 		}
 		else if (AppliesOnNextSpawn(*Field))
 		{
@@ -547,8 +547,8 @@ namespace SKKBShipConsole
 	}
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice TuneCommand(
-		TEXT("seikan.Tune"),
-		TEXT("seikan.Tune [<Name> <Value>]: lists the game ship's numbers, or sets one in each tuning asset the SKKB ")
+		TEXT("skkb.Tune"),
+		TEXT("skkb.Tune [<Name> <Value>]: lists the game ship's numbers, or sets one in each tuning asset the SKKB ")
 		TEXT("ships fly, like a details-panel edit (each asset once; in the editor the asset turns unsaved). A ship on ")
 		TEXT("the class defaults is left alone."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&Tune));
@@ -558,12 +558,12 @@ namespace SKKBShipConsole
 		int32 Count = 1;
 		if (Args.Num() > 1 || (Args.Num() == 1 && !ParseWholeTokenInt(*Args[0], Count)))
 		{
-			Out.Logf(TEXT("Usage: seikan.CargoAdd [Count=1]"));
+			Out.Logf(TEXT("Usage: skkb.CargoAdd [Count=1]"));
 			return;
 		}
 		if (!World || !World->IsGameWorld())
 		{
-			Out.Logf(TEXT("seikan.CargoAdd: PIE or a game world only"));
+			Out.Logf(TEXT("skkb.CargoAdd: PIE or a game world only"));
 			return;
 		}
 		for (TActorIterator<ACargoRing> It(World); It; ++It)
@@ -574,8 +574,8 @@ namespace SKKBShipConsole
 	}
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice CargoAddCommand(
-		TEXT("seikan.CargoAdd"),
-		TEXT("seikan.CargoAdd [Count=1]: adds cargo to every cargo ring, never past its capacity."),
+		TEXT("skkb.CargoAdd"),
+		TEXT("skkb.CargoAdd [Count=1]: adds cargo to every cargo ring, never past its capacity."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CargoAdd));
 
 	void CargoRemoveAt(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
@@ -583,12 +583,12 @@ namespace SKKBShipConsole
 		int32 Index = INDEX_NONE;
 		if (Args.Num() != 1 || !ParseWholeTokenInt(*Args[0], Index))
 		{
-			Out.Logf(TEXT("Usage: seikan.CargoRemoveAt <Index>"));
+			Out.Logf(TEXT("Usage: skkb.CargoRemoveAt <Index>"));
 			return;
 		}
 		if (!World || !World->IsGameWorld())
 		{
-			Out.Logf(TEXT("seikan.CargoRemoveAt: PIE or a game world only"));
+			Out.Logf(TEXT("skkb.CargoRemoveAt: PIE or a game world only"));
 			return;
 		}
 		for (TActorIterator<ACargoRing> It(World); It; ++It)
@@ -605,20 +605,20 @@ namespace SKKBShipConsole
 	}
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice CargoRemoveAtCommand(
-		TEXT("seikan.CargoRemoveAt"),
-		TEXT("seikan.CargoRemoveAt <Index>: removes the cargo at Index from every cargo ring; the rest re-space."),
+		TEXT("skkb.CargoRemoveAt"),
+		TEXT("skkb.CargoRemoveAt <Index>: removes the cargo at Index from every cargo ring; the rest re-space."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CargoRemoveAt));
 
 	void CargoLaunch(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
 	{
 		if (!Args.IsEmpty())
 		{
-			Out.Logf(TEXT("Usage: seikan.CargoLaunch"));
+			Out.Logf(TEXT("Usage: skkb.CargoLaunch"));
 			return;
 		}
 		if (!World || !World->IsGameWorld())
 		{
-			Out.Logf(TEXT("seikan.CargoLaunch: PIE or a game world only"));
+			Out.Logf(TEXT("skkb.CargoLaunch: PIE or a game world only"));
 			return;
 		}
 		for (TActorIterator<ACargoRing> It(World); It; ++It)
@@ -636,8 +636,8 @@ namespace SKKBShipConsole
 	}
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice CargoLaunchCommand(
-		TEXT("seikan.CargoLaunch"),
-		TEXT("seikan.CargoLaunch: every cargo ring on a ship with a CargoLaunchModule launches one cargo at the module's aim point on its next step."),
+		TEXT("skkb.CargoLaunch"),
+		TEXT("skkb.CargoLaunch: every cargo ring on a ship with a CargoLaunchModule launches one cargo at the module's aim point on its next step."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&CargoLaunch));
 }
 #endif
