@@ -1,0 +1,911 @@
+﻿# SKKBEditorToolTips English translation.
+# Fill out your copyright notice in the Description page of Project Settings.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: SKKBEditorToolTips\n"
+"POT-Creation-Date: 2026-11-10 10:12\n"
+"PO-Revision-Date: 2026-11-10 10:12\n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. Key:	FlightControlParams:Acceleration
+#. SourceLocation:	Meta-data for key ToolTip of member Acceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member Acceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:Acceleration"
+msgid "Thrust at full trigger pull, m/s^2; the pull scales it linearly. Along the nose; along the velocity with the handbrake held."
+msgstr "Thrust at full trigger pull, m/s^2; the pull scales it linearly. Along the nose; along the velocity with the handbrake held."
+
+#. Key:	SKKBScoreParams:AfterburnerEnergyCost
+#. SourceLocation:	Meta-data for key ToolTip of member AfterburnerEnergyCost in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member AfterburnerEnergyCost in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:AfterburnerEnergyCost"
+msgid "Energy spent per second while burning, energy points/s."
+msgstr "Energy spent per second while burning, energy points/s."
+
+#. Key:	FlightControlParams:AfterburnerFOVBonus
+#. SourceLocation:	Meta-data for key ToolTip of member AfterburnerFOVBonus in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member AfterburnerFOVBonus in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:AfterburnerFOVBonus"
+msgid "Extra field of view, deg: while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it)."
+msgstr "Extra field of view, deg: while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it)."
+
+#. Key:	FlightControlParams:AfterburnerMultiplier
+#. SourceLocation:	Meta-data for key ToolTip of member AfterburnerMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member AfterburnerMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:AfterburnerMultiplier"
+msgid "The afterburner multiplies the top speed by this."
+msgstr "The afterburner multiplies the top speed by this."
+
+#. Key:	FlightControlParams:AlignGain
+#. SourceLocation:	Meta-data for key ToolTip of member AlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member AlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:AlignGain"
+msgid "How fast the velocity's direction turns onto the nose without losing speed: each step closes 1 - e^(-AlignGain x Dt) of the angle, 1/s."
+msgstr "How fast the velocity's direction turns onto the nose without losing speed: each step closes 1 - e^(-AlignGain x Dt) of the angle, 1/s."
+
+#. Key:	FlightBodyParams:AltitudeTraceRange
+#. SourceLocation:	Meta-data for key ToolTip of member AltitudeTraceRange in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member AltitudeTraceRange in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:AltitudeTraceRange"
+msgid "Downward trace length for ALT, m."
+msgstr "Downward trace length for ALT, m."
+
+#. Key:	FlightControlParams:ArmLength
+#. SourceLocation:	Meta-data for key ToolTip of member ArmLength in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member ArmLength in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:ArmLength"
+msgid "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom."
+msgstr "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom."
+
+#. Key:	FlightControlParams:AutoLevelGain
+#. SourceLocation:	Meta-data for key ToolTip of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:AutoLevelGain"
+msgid "Auto-level: commanded rate per degree, 1/s; also how fast knocked wings come back to level (0 leaves a\nknocked ship banked)."
+msgstr "Auto-level: commanded rate per degree, 1/s; also how fast knocked wings come back to level (0 leaves a\nknocked ship banked)."
+
+#. Key:	FlightControlParams:BaseFOV
+#. SourceLocation:	Meta-data for key ToolTip of member BaseFOV in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member BaseFOV in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:BaseFOV"
+msgid "Horizontal field of view, deg."
+msgstr "Horizontal field of view, deg."
+
+#. Key:	SKKBScoreEventParams:BasePoints
+#. SourceLocation:	Meta-data for key ToolTip of member BasePoints in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
+#: Meta-data for key ToolTip of member BasePoints in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
+msgctxt "UObjectToolTips,SKKBScoreEventParams:BasePoints"
+msgid "Points added to the pool and energy by one event."
+msgstr "Points added to the pool and energy by one event."
+
+#. Key:	FlightControlParams:bCameraCollisionTest
+#. SourceLocation:	Meta-data for key ToolTip of member bCameraCollisionTest in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bCameraCollisionTest in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bCameraCollisionTest"
+msgid "Spring arm collision probe. Off, as in FCS_Jet: with it on the view jitters against the hull."
+msgstr "Spring arm collision probe. Off, as in FCS_Jet: with it on the view jitters against the hull."
+
+#. Key:	FlightControlParams:bCameraLookLeads
+#. SourceLocation:	Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bCameraLookLeads"
+msgid "Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so\nthe ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.\nOff: the view trails and the ship leads into the turn."
+msgstr "Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so\nthe ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.\nOff: the view trails and the ship leads into the turn."
+
+#. Key:	FlightControlParams:bChaseCamera
+#. SourceLocation:	Meta-data for key ToolTip of member bChaseCamera in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bChaseCamera in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bChaseCamera"
+msgid "The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength\nbehind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns\nthe boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still\nbanks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with\nthe speed's share of the afterburner's top speed. It reads the tuning, not the spring arm's own properties: no\ncollision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit\nafterburner."
+msgstr "The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength\nbehind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns\nthe boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still\nbanks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with\nthe speed's share of the afterburner's top speed. It reads the tuning, not the spring arm's own properties: no\ncollision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit\nafterburner."
+
+#. Key:	FlightControlParams:bInvertPitch
+#. SourceLocation:	Meta-data for key ToolTip of member bInvertPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bInvertPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bInvertPitch"
+msgid "Reverses the pitch input (stick and keys together): pushing forward raises the nose."
+msgstr "Reverses the pitch input (stick and keys together): pushing forward raises the nose."
+
+#. Key:	SKKBScoreEventParams:bRefreshesWindow
+#. SourceLocation:	Meta-data for key ToolTip of member bRefreshesWindow in SKKBScoreEventParams (type: BoolProperty, owner: SKKBScoreEventParams)
+#: Meta-data for key ToolTip of member bRefreshesWindow in SKKBScoreEventParams (type: BoolProperty, owner: SKKBScoreEventParams)
+msgctxt "UObjectToolTips,SKKBScoreEventParams:bRefreshesWindow"
+msgid "Whether one event resets the combo window to ComboWindowSeconds."
+msgstr "Whether one event resets the combo window to ComboWindowSeconds."
+
+#. Key:	FlightControlParams:CameraBurnShakeAmplitude
+#. SourceLocation:	Meta-data for key ToolTip of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraBurnShakeAmplitude"
+msgid "Chase camera: the fast buzz along the view's right and up at the afterburner's top speed, m, scaled by how far the speed is from TopSpeed to there. 0 = none."
+msgstr "Chase camera: the fast buzz along the view's right and up at the afterburner's top speed, m, scaled by how far the speed is from TopSpeed to there. 0 = none."
+
+#. Key:	FlightControlParams:CameraHeight
+#. SourceLocation:	Meta-data for key ToolTip of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraHeight"
+msgid "Camera height above the arm end (the chase camera's boom end), m."
+msgstr "Camera height above the arm end (the chase camera's boom end), m."
+
+#. Key:	FlightControlParams:CameraLagSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLagSpeed"
+msgid "How fast the camera catches up, 1/s: the spring arm's lagged origin, or the chase camera's own position (1 - e^(-speed x Dt) per step; 0 = no lag)."
+msgstr "How fast the camera catches up, 1/s: the spring arm's lagged origin, or the chase camera's own position (1 - e^(-speed x Dt) per step; 0 = no lag)."
+
+#. Key:	FlightControlParams:CameraLookDamping
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLookDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLookDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLookDamping"
+msgid "Chase camera: the view direction's damping ratio, 0-1: like CameraPositionDamping, at CameraLookLagSpeed. 0 = a plain exponential lag, no overshoot."
+msgstr "Chase camera: the view direction's damping ratio, 0-1: like CameraPositionDamping, at CameraLookLagSpeed. 0 = a plain exponential lag, no overshoot."
+
+#. Key:	FlightControlParams:CameraLookLagSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLookLagSpeed"
+msgid "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship."
+msgstr "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship."
+
+#. Key:	FlightControlParams:CameraLookMaxOffsetDeg
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLookMaxOffsetDeg"
+msgid "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. 0 = the view is always on the ship."
+msgstr "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. 0 = the view is always on the ship."
+
+#. Key:	FlightControlParams:CameraPositionDamping
+#. SourceLocation:	Meta-data for key ToolTip of member CameraPositionDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraPositionDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraPositionDamping"
+msgid "Chase camera: the position's damping ratio, 0-1. Above 0 the camera has its own velocity on a spring and a damper:\nit still settles speed / CameraLagSpeed behind, but it starts and stops with inertia and overshoots a little, the\nmore the lower this is. 0 = the plain exponential lag."
+msgstr "Chase camera: the position's damping ratio, 0-1. Above 0 the camera has its own velocity on a spring and a damper:\nit still settles speed / CameraLagSpeed behind, but it starts and stops with inertia and overshoots a little, the\nmore the lower this is. 0 = the plain exponential lag."
+
+#. Key:	FlightBodyParams:CameraProbeRadius
+#. SourceLocation:	Meta-data for key ToolTip of member CameraProbeRadius in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member CameraProbeRadius in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:CameraProbeRadius"
+msgid "Spring arm collision probe radius, m."
+msgstr "Spring arm collision probe radius, m."
+
+#. Key:	FlightControlParams:CameraRollDeadzone
+#. SourceLocation:	Meta-data for key ToolTip of member CameraRollDeadzone in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraRollDeadzone in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraRollDeadzone"
+msgid "Deadzone on the yaw rate's share of TurnRate under which the camera does not roll, 0-1."
+msgstr "Deadzone on the yaw rate's share of TurnRate under which the camera does not roll, 0-1."
+
+#. Key:	FlightControlParams:CameraRollInterpSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member CameraRollInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraRollInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraRollInterpSpeed"
+msgid "How fast the camera roll eases toward its target, 1/s (0 = at once)."
+msgstr "How fast the camera roll eases toward its target, 1/s (0 = at once)."
+
+#. Key:	FlightControlParams:CameraRollMax
+#. SourceLocation:	Meta-data for key ToolTip of member CameraRollMax in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraRollMax in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraRollMax"
+msgid "Camera roll at a full TurnRate yaw, deg: + = right side down, like the model's VisualRollDeg."
+msgstr "Camera roll at a full TurnRate yaw, deg: + = right side down, like the model's VisualRollDeg."
+
+#. Key:	FlightControlParams:CameraRotationLagSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member CameraRotationLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraRotationLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraRotationLagSpeed"
+msgid "How fast the spring arm's rotation catches up, 1/s; the chase camera has CameraLookLagSpeed instead."
+msgstr "How fast the spring arm's rotation catches up, 1/s; the chase camera has CameraLookLagSpeed instead."
+
+#. Key:	FlightControlParams:CameraShakeAmplitude
+#. SourceLocation:	Meta-data for key ToolTip of member CameraShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraShakeAmplitude"
+msgid "Chase camera: the slow shake along the view's right and up at the afterburner's top speed, m, scaled by the speed's share of it. 0 = none."
+msgstr "Chase camera: the slow shake along the view's right and up at the afterburner's top speed, m, scaled by the speed's share of it. 0 = none."
+
+#. Key:	FlightControlParams:CameraSpeedTiltDeg
+#. SourceLocation:	Meta-data for key ToolTip of member CameraSpeedTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraSpeedTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraSpeedTiltDeg"
+msgid "Chase camera: the view's upward tilt at the afterburner's top speed, deg; the ship sits that much below the centre."
+msgstr "Chase camera: the view's upward tilt at the afterburner's top speed, deg; the ship sits that much below the centre."
+
+#. Key:	FlightControlParams:CameraTiltInterpSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member CameraTiltInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraTiltInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraTiltInterpSpeed"
+msgid "Chase camera: how fast the tilt eases toward its target, 1/s (0 = at once)."
+msgstr "Chase camera: how fast the tilt eases toward its target, 1/s (0 = at once)."
+
+#. Key:	SKKBShipTuning:CollisionRadiusM
+#. SourceLocation:	Meta-data for key ToolTip of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:CollisionRadiusM"
+msgid "The collision sphere's radius, m: the body is scaled so its collision mesh's sphere has this radius.\nBody.GroundClearance always follows it."
+msgstr "The collision sphere's radius, m: the body is scaled so its collision mesh's sphere has this radius.\nBody.GroundClearance always follows it."
+
+#. Key:	SKKBScoreParams:ComboWindowSeconds
+#. SourceLocation:	Meta-data for key ToolTip of member ComboWindowSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member ComboWindowSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:ComboWindowSeconds"
+msgid "Time after the last event before the combo settles by itself, seconds."
+msgstr "Time after the last event before the combo settles by itself, seconds."
+
+#. Key:	FlightBodyParams:ContactAltitude
+#. SourceLocation:	Meta-data for key ToolTip of member ContactAltitude in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member ContactAltitude in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:ContactAltitude"
+msgid "Altitude at or below which the ship counts as in contact, m."
+msgstr "Altitude at or below which the ship counts as in contact, m."
+
+#. Key:	FlightControlParams:ContactGripLossSeconds
+#. SourceLocation:	Meta-data for key ToolTip of member ContactGripLossSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member ContactGripLossSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:ContactGripLossSeconds"
+msgid "Seconds without grip after a hull impact, s."
+msgstr "Seconds without grip after a hull impact, s."
+
+#. Key:	FlightBodyParams:ContactWindow
+#. SourceLocation:	Meta-data for key ToolTip of member ContactWindow in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member ContactWindow in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:ContactWindow"
+msgid "A hit within this many seconds counts as contact."
+msgstr "A hit within this many seconds counts as contact."
+
+#. Key:	FlightControlParams:ControlInterpSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member ControlInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member ControlInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:ControlInterpSpeed"
+msgid "Rate controller gain, 1/s: how fast the rates follow their targets."
+msgstr "Rate controller gain, 1/s: how fast the rates follow their targets."
+
+#. Key:	FlightControlParams:Deceleration
+#. SourceLocation:	Meta-data for key ToolTip of member Deceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member Deceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:Deceleration"
+msgid "Deceleration once the trigger is released, and while over the top speed, m/s^2."
+msgstr "Deceleration once the trigger is released, and while over the top speed, m/s^2."
+
+#. Key:	SKKBScoreParams:Delivery
+#. SourceLocation:	Meta-data for key ToolTip of member Delivery in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member Delivery in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:Delivery"
+msgid "Delivery: BasePoints is points times the chain count n, plus its multiplier step and window refresh."
+msgstr "Delivery: BasePoints is points times the chain count n, plus its multiplier step and window refresh."
+
+#. Key:	SKKBScoreParams:Drift
+#. SourceLocation:	Meta-data for key ToolTip of member Drift in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member Drift in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:Drift"
+msgid "Drift: BasePoints is points per second of drift, plus its multiplier step and window refresh."
+msgstr "Drift: BasePoints is points per second of drift, plus its multiplier step and window refresh."
+
+#. Key:	FlightControlParams:DriftAlignGain
+#. SourceLocation:	Meta-data for key ToolTip of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftAlignGain"
+msgid "Grip that turns the velocity back onto the nose while the handbrake is held, 1/s (0 = the drift keeps its slip)."
+msgstr "Grip that turns the velocity back onto the nose while the handbrake is held, 1/s (0 = the drift keeps its slip)."
+
+#. Key:	FlightControlParams:DriftBoostAccel
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftBoostAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftBoostAccel"
+msgid "Release boost: speed gained per second at full boost power, m/s^2."
+msgstr "Release boost: speed gained per second at full boost power, m/s^2."
+
+#. Key:	FlightControlParams:DriftBoostMinCharge
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftBoostMinCharge"
+msgid "Least charge a released handbrake grants its boost from, 0-1; a release still needs a charge above 0, so 0 grants none."
+msgstr "Least charge a released handbrake grants its boost from, 0-1; a release still needs a charge above 0, so 0 grants none."
+
+#. Key:	FlightControlParams:DriftBoostSeconds
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftBoostSeconds"
+msgid "How long a release boost runs, s."
+msgstr "How long a release boost runs, s."
+
+#. Key:	FlightControlParams:DriftBoostSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftBoostSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftBoostSpeed"
+msgid "Speed cap during a release boost, m/s."
+msgstr "Speed cap during a release boost, m/s."
+
+#. Key:	FlightControlParams:DriftChargeRate
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftChargeRate"
+msgid "How fast the release boost charges while drifting and thrusting, 1/s."
+msgstr "How fast the release boost charges while drifting and thrusting, 1/s."
+
+#. Key:	FlightControlParams:DriftMaxSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftMaxSpeed"
+msgid "Speed cap with the handbrake held; the afterburner does not raise it, m/s."
+msgstr "Speed cap with the handbrake held; the afterburner does not raise it, m/s."
+
+#. Key:	FlightControlParams:DriftMinSlip
+#. SourceLocation:	Meta-data for key ToolTip of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftMinSlip"
+msgid "Sideslip angle at which the held handbrake counts as a drift, deg."
+msgstr "Sideslip angle at which the held handbrake counts as a drift, deg."
+
+#. Key:	FlightControlParams:DriftMinSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftMinSpeed"
+msgid "Drifting needs more than this; a release boosts only above it, m/s."
+msgstr "Drifting needs more than this; a release boosts only above it, m/s."
+
+#. Key:	FlightControlParams:DriftSteerRate
+#. SourceLocation:	Meta-data for key ToolTip of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftSteerRate"
+msgid "Rate the velocity's heading swings toward the nose with the handbrake at full turn, deg/s."
+msgstr "Rate the velocity's heading swings toward the nose with the handbrake at full turn, deg/s."
+
+#. Key:	FlightControlParams:DriftTurnMultiplier
+#. SourceLocation:	Meta-data for key ToolTip of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftTurnMultiplier"
+msgid "Yaw rate multiplier with the handbrake held: 60 x 1.5 = 90 deg/s at the defaults."
+msgstr "Yaw rate multiplier with the handbrake held: 60 x 1.5 = 90 deg/s at the defaults."
+
+#. Key:	SKKBShipTuning:DustAlpha
+#. SourceLocation:	Meta-data for key ToolTip of member DustAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustAlpha"
+msgid "Speed lines: the opacity of the brightest line, 0-1."
+msgstr "Speed lines: the opacity of the brightest line, 0-1."
+
+#. Key:	SKKBShipTuning:DustFarM
+#. SourceLocation:	Meta-data for key ToolTip of member DustFarM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustFarM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustFarM"
+msgid "Speed lines: where that box ends, m; its width and height are the view's at 60 percent of here (a box as wide as the view out here would put most lines outside it where they show). M_SpeedDust fades them from here x 0.55 out to here."
+msgstr "Speed lines: where that box ends, m; its width and height are the view's at 60 percent of here (a box as wide as the view out here would put most lines outside it where they show). M_SpeedDust fades them from here x 0.55 out to here."
+
+#. Key:	SKKBShipTuning:DustFollowRate
+#. SourceLocation:	Meta-data for key ToolTip of member DustFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustFollowRate"
+msgid "Speed lines: how fast their strength follows the camera's speed, 1/s (0 = at once)."
+msgstr "Speed lines: how fast their strength follows the camera's speed, 1/s (0 = at once)."
+
+#. Key:	SKKBShipTuning:DustLifetimeS
+#. SourceLocation:	Meta-data for key ToolTip of member DustLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustLifetimeS"
+msgid "Speed lines: how long a line lives, s."
+msgstr "Speed lines: how long a line lives, s."
+
+#. Key:	SKKBShipTuning:DustLineWidthM
+#. SourceLocation:	Meta-data for key ToolTip of member DustLineWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustLineWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustLineWidthM"
+msgid "Speed lines: the sprite a line is drawn in, m wide. M_SpeedDust draws the line a fixed number of pixels thin inside it, so this only has to stay wider than that out to where the lines fade."
+msgstr "Speed lines: the sprite a line is drawn in, m wide. M_SpeedDust draws the line a fixed number of pixels thin inside it, so this only has to stay wider than that out to where the lines fade."
+
+#. Key:	SKKBShipTuning:DustMaxFlowMs
+#. SourceLocation:	Meta-data for key ToolTip of member DustMaxFlowMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustMaxFlowMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustMaxFlowMs"
+msgid "Speed lines: the fastest flow a line is drawn from, m/s; it caps a line's length and nothing else - the lines stay put in the world, so the camera passes them at its own speed."
+msgstr "Speed lines: the fastest flow a line is drawn from, m/s; it caps a line's length and nothing else - the lines stay put in the world, so the camera passes them at its own speed."
+
+#. Key:	SKKBShipTuning:DustMaxPerSecond
+#. SourceLocation:	Meta-data for key ToolTip of member DustMaxPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustMaxPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustMaxPerSecond"
+msgid "Speed lines: new lines a second at full strength. About a third of the box they start in is in view."
+msgstr "Speed lines: new lines a second at full strength. About a third of the box they start in is in view."
+
+#. Key:	SKKBShipTuning:DustMinSpeedMs
+#. SourceLocation:	Meta-data for key ToolTip of member DustMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustMinSpeedMs"
+msgid "Speed lines: below this camera speed there are none, m/s; they are all lit at the afterburner's top speed."
+msgstr "Speed lines: below this camera speed there are none, m/s; they are all lit at the afterburner's top speed."
+
+#. Key:	SKKBShipTuning:DustNearM
+#. SourceLocation:	Meta-data for key ToolTip of member DustNearM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustNearM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustNearM"
+msgid "Speed lines: where the box they start in begins ahead of the camera, m; M_SpeedDust fades them from here x 2.5 down to here."
+msgstr "Speed lines: where the box they start in begins ahead of the camera, m; M_SpeedDust fades them from here x 2.5 down to here."
+
+#. Key:	SKKBShipTuning:DustStreakS
+#. SourceLocation:	Meta-data for key ToolTip of member DustStreakS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustStreakS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustStreakS"
+msgid "Speed lines: a line's length as the seconds of flow it covers, s."
+msgstr "Speed lines: a line's length as the seconds of flow it covers, s."
+
+#. Key:	SKKBShipTuning:DustWhiteness
+#. SourceLocation:	Meta-data for key ToolTip of member DustWhiteness in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DustWhiteness in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DustWhiteness"
+msgid "Speed lines: how white they are, 0-1: 0 is the prototype's blue-white, 1 is pure white."
+msgstr "Speed lines: how white they are, 0-1: 0 is the prototype's blue-white, 1 is pure white."
+
+#. Key:	SKKBScoreParams:EnergyMax
+#. SourceLocation:	Meta-data for key ToolTip of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:EnergyMax"
+msgid "Energy held at most, energy points."
+msgstr "Energy held at most, energy points."
+
+#. Key:	ESKKBScoreEventKind
+#. SourceLocation:	Meta-data for key ToolTip of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)
+#: Meta-data for key ToolTip of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)
+msgctxt "UObjectToolTips,ESKKBScoreEventKind"
+msgid "Which trick produced a score event."
+msgstr "Which trick produced a score event."
+
+#. Key:	ESKKBSettleKind
+#. SourceLocation:	Meta-data for key ToolTip of member ESKKBSettleKind in None (type: Enum, owner: <null>)
+#: Meta-data for key ToolTip of member ESKKBSettleKind in None (type: Enum, owner: <null>)
+msgctxt "UObjectToolTips,ESKKBSettleKind"
+msgid "Why a combo was settled."
+msgstr "Why a combo was settled."
+
+#. Key:	FlightBodyParams
+#. SourceLocation:	Meta-data for key ToolTip of member FlightBodyParams in None (type: ScriptStruct, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member FlightBodyParams in None (type: ScriptStruct, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams"
+msgid "The ship's tunables the flight code shares: the mesh frame, input shaping, the camera probe and contact.\nAuthored in SI units (m, s, deg); code converts to Unreal units (cm) at the boundary. Plain data only, so the\nphysics thread can copy it safely."
+msgstr "The ship's tunables the flight code shares: the mesh frame, input shaping, the camera probe and contact.\nAuthored in SI units (m, s, deg); code converts to Unreal units (cm) at the boundary. Plain data only, so the\nphysics thread can copy it safely."
+
+#. Key:	FlightControlParams
+#. SourceLocation:	Meta-data for key ToolTip of member FlightControlParams in None (type: ScriptStruct, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FlightControlParams in None (type: ScriptStruct, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams"
+msgid "Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free\nlook. Ported from FCS_TestDemo's Jet4 (af98902); the wings stay level and the model tilt is visual only."
+msgstr "Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free\nlook. Ported from FCS_TestDemo's Jet4 (af98902); the wings stay level and the model tilt is visual only."
+
+#. Key:	FlightControlParams:FOVInterpSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FOVInterpSpeed"
+msgid "How fast the field of view eases toward its target, 1/s."
+msgstr "How fast the field of view eases toward its target, 1/s."
+
+#. Key:	FlightControlParams:FreeLookReturnSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member FreeLookReturnSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FreeLookReturnSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FreeLookReturnSpeed"
+msgid "How fast the view recentres after free look is released, 1/s."
+msgstr "How fast the view recentres after free look is released, 1/s."
+
+#. Key:	FlightControlParams:FreeLookSensitivity
+#. SourceLocation:	Meta-data for key ToolTip of member FreeLookSensitivity in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FreeLookSensitivity in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FreeLookSensitivity"
+msgid "Free look: degrees per unit of mouse delta, at the player's 1x."
+msgstr "Free look: degrees per unit of mouse delta, at the player's 1x."
+
+#. Key:	FlightControlParams:FreeLookStickRate
+#. SourceLocation:	Meta-data for key ToolTip of member FreeLookStickRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FreeLookStickRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FreeLookStickRate"
+msgid "Free look: right stick rate at full deflection, deg/s; the requirement's view rotation speed."
+msgstr "Free look: right stick rate at full deflection, deg/s; the requirement's view rotation speed."
+
+#. Key:	FlightBodyParams:GroundClearance
+#. SourceLocation:	Meta-data for key ToolTip of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:GroundClearance"
+msgid "Actor origin to the hull bottom, m; the altitude is measured from the hull bottom."
+msgstr "Actor origin to the hull bottom, m; the altitude is measured from the hull bottom."
+
+#. Key:	FlightBodyParams:ImpactDangerSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:ImpactDangerSpeed"
+msgid "LAST IMPACT turns red at this speed, m/s."
+msgstr "LAST IMPACT turns red at this speed, m/s."
+
+#. Key:	FlightBodyParams:ImpactWarnSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member ImpactWarnSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member ImpactWarnSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:ImpactWarnSpeed"
+msgid "LAST IMPACT turns yellow at this speed, m/s."
+msgstr "LAST IMPACT turns yellow at this speed, m/s."
+
+#. Key:	SKKBScoreParams:InterruptPayoutRatio
+#. SourceLocation:	Meta-data for key ToolTip of member InterruptPayoutRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member InterruptPayoutRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:InterruptPayoutRatio"
+msgid "Share of the pool paid out by an interrupt settle, fraction 0..1."
+msgstr "Share of the pool paid out by an interrupt settle, fraction 0..1."
+
+#. Key:	FlightBodyParams:LandedHoldTime
+#. SourceLocation:	Meta-data for key ToolTip of member LandedHoldTime in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member LandedHoldTime in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:LandedHoldTime"
+msgid "How long the landed conditions must hold, s."
+msgstr "How long the landed conditions must hold, s."
+
+#. Key:	FlightBodyParams:LandedMaxAngularSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member LandedMaxAngularSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member LandedMaxAngularSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:LandedMaxAngularSpeed"
+msgid "Max angular speed for LANDED, deg/s."
+msgstr "Max angular speed for LANDED, deg/s."
+
+#. Key:	FlightBodyParams:LandedMaxSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member LandedMaxSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member LandedMaxSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:LandedMaxSpeed"
+msgid "Max linear speed for LANDED, m/s."
+msgstr "Max linear speed for LANDED, m/s."
+
+#. Key:	FlightControlParams:MaxAngularAccel
+#. SourceLocation:	Meta-data for key ToolTip of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:MaxAngularAccel"
+msgid "Cap on the controller's angular acceleration per axis, deg/s^2."
+msgstr "Cap on the controller's angular acceleration per axis, deg/s^2."
+
+#. Key:	FlightControlParams:MaxPitch
+#. SourceLocation:	Meta-data for key ToolTip of member MaxPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member MaxPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:MaxPitch"
+msgid "Pitch limit, deg: the nose slows to a stop here, so the ship never goes past vertical and flips over."
+msgstr "Pitch limit, deg: the nose slows to a stop here, so the ship never goes past vertical and flips over."
+
+#. Key:	FlightControlParams:MaxVisualPitch
+#. SourceLocation:	Meta-data for key ToolTip of member MaxVisualPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member MaxVisualPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:MaxVisualPitch"
+msgid "Extra model pitch at full left-stick pitch, deg, on top of the body's own pitch."
+msgstr "Extra model pitch at full left-stick pitch, deg, on top of the body's own pitch."
+
+#. Key:	FlightControlParams:MaxVisualRoll
+#. SourceLocation:	Meta-data for key ToolTip of member MaxVisualRoll in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member MaxVisualRoll in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:MaxVisualRoll"
+msgid "Model roll at full left-stick turn, deg: the visible ship banks, the body does not."
+msgstr "Model roll at full left-stick turn, deg: the visible ship banks, the body does not."
+
+#. Key:	FlightBodyParams:MeshYawOffsetDeg
+#. SourceLocation:	Meta-data for key ToolTip of member MeshYawOffsetDeg in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member MeshYawOffsetDeg in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:MeshYawOffsetDeg"
+msgid "Yaw from the control frame (+X forward) to the mesh frame: 0 for a model whose nose is +X, 90 for one whose nose is +Y."
+msgstr "Yaw from the control frame (+X forward) to the mesh frame: 0 for a model whose nose is +X, 90 for one whose nose is +Y."
+
+#. Key:	FlightBodyParams:MinImpactSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member MinImpactSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member MinImpactSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:MinImpactSpeed"
+msgid "Impacts slower than this are treated as resting contact, m/s."
+msgstr "Impacts slower than this are treated as resting contact, m/s."
+
+#. Key:	SKKBShipTuning:ModelRadiusM
+#. SourceLocation:	Meta-data for key ToolTip of member ModelRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ModelRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ModelRadiusM"
+msgid "The visible model's bounding-sphere radius, m: ShipModel is scaled until its bounds have this radius."
+msgstr "The visible model's bounding-sphere radius, m: ShipModel is scaled until its bounds have this radius."
+
+#. Key:	SKKBShipTuning:ModelYawDeg
+#. SourceLocation:	Meta-data for key ToolTip of member ModelYawDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ModelYawDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ModelYawDeg"
+msgid "Yaw from the control frame (+X forward) to the model's own frame, deg: -90 turns the transport's +Y nose to +X."
+msgstr "Yaw from the control frame (+X forward) to the model's own frame, deg: -90 turns the transport's +Y nose to +X."
+
+#. Key:	SKKBScoreParams:MultMax
+#. SourceLocation:	Meta-data for key ToolTip of member MultMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member MultMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:MultMax"
+msgid "Highest combo multiplier, dimensionless."
+msgstr "Highest combo multiplier, dimensionless."
+
+#. Key:	SKKBScoreEventParams:MultStep
+#. SourceLocation:	Meta-data for key ToolTip of member MultStep in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
+#: Meta-data for key ToolTip of member MultStep in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
+msgctxt "UObjectToolTips,SKKBScoreEventParams:MultStep"
+msgid "Combo multiplier added by one event, dimensionless."
+msgstr "Combo multiplier added by one event, dimensionless."
+
+#. Key:	SKKBScoreParams:NearMiss
+#. SourceLocation:	Meta-data for key ToolTip of member NearMiss in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member NearMiss in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:NearMiss"
+msgid "Near miss: points, multiplier step and window refresh."
+msgstr "Near miss: points, multiplier step and window refresh."
+
+#. Key:	SKKBScoreParams:NearMissBurnBase
+#. SourceLocation:	Meta-data for key ToolTip of member NearMissBurnBase in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member NearMissBurnBase in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:NearMissBurnBase"
+msgid "Near miss while burning, points."
+msgstr "Near miss while burning, points."
+
+#. Key:	SKKBScoreParams:NearMissClearanceM
+#. SourceLocation:	Meta-data for key ToolTip of member NearMissClearanceM in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member NearMissClearanceM in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:NearMissClearanceM"
+msgid "Surface distance of the near-miss band, metres."
+msgstr "Surface distance of the near-miss band, metres."
+
+#. Key:	SKKBScoreParams:NearMissMinSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member NearMissMinSpeed in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member NearMissMinSpeed in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:NearMissMinSpeed"
+msgid "Lowest speed for a near miss, m/s."
+msgstr "Lowest speed for a near miss, m/s."
+
+#. Key:	SKKBScoreParams:NearMissRearmScale
+#. SourceLocation:	Meta-data for key ToolTip of member NearMissRearmScale in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member NearMissRearmScale in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:NearMissRearmScale"
+msgid "The band must open to this multiple of NearMissClearanceM before a body can score again, factor."
+msgstr "The band must open to this multiple of NearMissClearanceM before a body can score again, factor."
+
+#. Key:	FlightControlParams:PitchLimitGain
+#. SourceLocation:	Meta-data for key ToolTip of member PitchLimitGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member PitchLimitGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:PitchLimitGain"
+msgid "Slows the nose to a stop near MaxPitch (and pulls it back past it): commanded pitch rate per degree, 1/s."
+msgstr "Slows the nose to a stop near MaxPitch (and pulls it back past it): commanded pitch rate per degree, 1/s."
+
+#. Key:	FlightControlParams:PitchRate
+#. SourceLocation:	Meta-data for key ToolTip of member PitchRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member PitchRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:PitchRate"
+msgid "Pitch rate at full left-stick pitch, deg/s; independent of speed."
+msgstr "Pitch rate at full left-stick pitch, deg/s; independent of speed."
+
+#. Key:	SKKBScoreParams:PlanetContactRearmSeconds
+#. SourceLocation:	Meta-data for key ToolTip of member PlanetContactRearmSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member PlanetContactRearmSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:PlanetContactRearmSeconds"
+msgid "Time with no planet contact before a contact counts as new, seconds."
+msgstr "Time with no planet contact before a contact counts as new, seconds."
+
+#. Key:	SKKBScoreParams:RateBurn
+#. SourceLocation:	Meta-data for key ToolTip of member RateBurn in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member RateBurn in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:RateBurn"
+msgid "Flight rate at the burn tier, points/s (also energy points/s when not burning)."
+msgstr "Flight rate at the burn tier, points/s (also energy points/s when not burning)."
+
+#. Key:	SKKBScoreParams:RateHigh
+#. SourceLocation:	Meta-data for key ToolTip of member RateHigh in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member RateHigh in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:RateHigh"
+msgid "Flight rate at the high tier, points/s (also energy points/s when not burning)."
+msgstr "Flight rate at the high tier, points/s (also energy points/s when not burning)."
+
+#. Key:	SKKBScoreParams:RateMid
+#. SourceLocation:	Meta-data for key ToolTip of member RateMid in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member RateMid in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:RateMid"
+msgid "Flight rate at the mid tier, points/s (also energy points/s when not burning)."
+msgstr "Flight rate at the mid tier, points/s (also energy points/s when not burning)."
+
+#. Key:	SKKBScoreParams:RateMove
+#. SourceLocation:	Meta-data for key ToolTip of member RateMove in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member RateMove in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:RateMove"
+msgid "Flight rate at the move tier, points/s (also energy points/s when not burning)."
+msgstr "Flight rate at the move tier, points/s (also energy points/s when not burning)."
+
+#. Key:	SKKBScoreParams:SharpTurn
+#. SourceLocation:	Meta-data for key ToolTip of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:SharpTurn"
+msgid "Sharp turn: points, multiplier step and window refresh."
+msgstr "Sharp turn: points, multiplier step and window refresh."
+
+#. Key:	SKKBScoreParams:SharpTurnAngleDeg
+#. SourceLocation:	Meta-data for key ToolTip of member SharpTurnAngleDeg in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SharpTurnAngleDeg in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:SharpTurnAngleDeg"
+msgid "Turn angle a sharp turn needs, degrees."
+msgstr "Turn angle a sharp turn needs, degrees."
+
+#. Key:	SKKBScoreParams:SharpTurnCooldownSeconds
+#. SourceLocation:	Meta-data for key ToolTip of member SharpTurnCooldownSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SharpTurnCooldownSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:SharpTurnCooldownSeconds"
+msgid "Wait after a sharp turn before the next one, seconds."
+msgstr "Wait after a sharp turn before the next one, seconds."
+
+#. Key:	SKKBScoreParams:SharpTurnMinSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member SharpTurnMinSpeed in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SharpTurnMinSpeed in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:SharpTurnMinSpeed"
+msgid "Lowest speed for a sharp turn, m/s."
+msgstr "Lowest speed for a sharp turn, m/s."
+
+#. Key:	SKKBScoreParams:SharpTurnRateRatio
+#. SourceLocation:	Meta-data for key ToolTip of member SharpTurnRateRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SharpTurnRateRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:SharpTurnRateRatio"
+msgid "Lowest turn rate ratio for a sharp turn, ratio of the reachable rate."
+msgstr "Lowest turn rate ratio for a sharp turn, ratio of the reachable rate."
+
+#. Key:	SKKBScoreEventParams
+#. SourceLocation:	Meta-data for key ToolTip of member SKKBScoreEventParams in None (type: ScriptStruct, owner: SKKBScoreEventParams)
+#: Meta-data for key ToolTip of member SKKBScoreEventParams in None (type: ScriptStruct, owner: SKKBScoreEventParams)
+msgctxt "UObjectToolTips,SKKBScoreEventParams"
+msgid "One event type's payout and combo behaviour."
+msgstr "One event type's payout and combo behaviour."
+
+#. Key:	SKKBScoreParams
+#. SourceLocation:	Meta-data for key ToolTip of member SKKBScoreParams in None (type: ScriptStruct, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SKKBScoreParams in None (type: ScriptStruct, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams"
+msgid "Every number of the score and combo rules, authored in metres, m/s, degrees and seconds."
+msgstr "Every number of the score and combo rules, authored in metres, m/s, degrees and seconds."
+
+#. Key:	SKKBScoreTuning
+#. SourceLocation:	Meta-data for key ToolTip of member SKKBScoreTuning in None (type: Class, owner: SKKBScoreTuning)
+#: Meta-data for key ToolTip of member SKKBScoreTuning in None (type: Class, owner: SKKBScoreTuning)
+msgctxt "UObjectToolTips,SKKBScoreTuning"
+msgid "The score and combo's numbers as an asset, so tuning them needs no rebuild: the component reads Score every step,\nso an edit in the editor applies on the next step. The C++ defaults of FSKKBScoreParams are the fallback when the\nasset fails to load; a tuning pass edits the asset, so the two may differ."
+msgstr "The score and combo's numbers as an asset, so tuning them needs no rebuild: the component reads Score every step,\nso an edit in the editor applies on the next step. The C++ defaults of FSKKBScoreParams are the fallback when the\nasset fails to load; a tuning pass edits the asset, so the two may differ."
+
+#. Key:	SKKBShipTuning
+#. SourceLocation:	Meta-data for key ToolTip of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning"
+msgid "The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the\nsize of the visible model and of the collision sphere, plus the speed effects' numbers (Trail* and Dust*).\n\nA USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest\nof Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's\nunedited fields follow: Unreal saves only the fields that differ from them. Changing one therefore changes every\nasset that leaves that field unedited, so update the table in SKKBShipTuningDefaults.spec.cpp in the same change."
+msgstr "The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the\nsize of the visible model and of the collision sphere, plus the speed effects' numbers (Trail* and Dust*).\n\nA USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest\nof Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's\nunedited fields follow: Unreal saves only the fields that differ from them. Changing one therefore changes every\nasset that leaves that field unedited, so update the table in SKKBShipTuningDefaults.spec.cpp in the same change."
+
+#. Key:	SKKBScoreParams:SpeedBurnTier
+#. SourceLocation:	Meta-data for key ToolTip of member SpeedBurnTier in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SpeedBurnTier in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:SpeedBurnTier"
+msgid "Lowest speed of the burn tier, m/s; reads speed only, never bBurning."
+msgstr "Lowest speed of the burn tier, m/s; reads speed only, never bBurning."
+
+#. Key:	SKKBScoreParams:SpeedHigh
+#. SourceLocation:	Meta-data for key ToolTip of member SpeedHigh in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SpeedHigh in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:SpeedHigh"
+msgid "Lowest speed of the high tier, m/s."
+msgstr "Lowest speed of the high tier, m/s."
+
+#. Key:	SKKBScoreParams:SpeedMid
+#. SourceLocation:	Meta-data for key ToolTip of member SpeedMid in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SpeedMid in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:SpeedMid"
+msgid "Lowest speed of the mid tier, m/s."
+msgstr "Lowest speed of the mid tier, m/s."
+
+#. Key:	SKKBScoreParams:SpeedMoveMin
+#. SourceLocation:	Meta-data for key ToolTip of member SpeedMoveMin in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key ToolTip of member SpeedMoveMin in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectToolTips,SKKBScoreParams:SpeedMoveMin"
+msgid "Lowest speed of the move tier, m/s."
+msgstr "Lowest speed of the move tier, m/s."
+
+#. Key:	FlightBodyParams:StickDeadzone
+#. SourceLocation:	Meta-data for key ToolTip of member StickDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member StickDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:StickDeadzone"
+msgid "Radial stick deadzone, fraction of full deflection."
+msgstr "Radial stick deadzone, fraction of full deflection."
+
+#. Key:	FlightBodyParams:StickExponent
+#. SourceLocation:	Meta-data for key ToolTip of member StickExponent in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member StickExponent in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:StickExponent"
+msgid "Stick response curve exponent (1 = linear)."
+msgstr "Stick response curve exponent (1 = linear)."
+
+#. Key:	FlightControlParams:StickLookEngageThreshold
+#. SourceLocation:	Meta-data for key ToolTip of member StickLookEngageThreshold in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member StickLookEngageThreshold in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:StickLookEngageThreshold"
+msgid "Shaped right stick deflection that counts as looking around."
+msgstr "Shaped right stick deflection that counts as looking around."
+
+#. Key:	FlightControlParams:TopSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member TopSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member TopSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:TopSpeed"
+msgid "Cap on the speed (the velocity's length), m/s; the afterburner multiplies it. With the handbrake held DriftMaxSpeed caps instead."
+msgstr "Cap on the speed (the velocity's length), m/s; the afterburner multiplies it. With the handbrake held DriftMaxSpeed caps instead."
+
+#. Key:	SKKBShipTuning:TrailAlpha
+#. SourceLocation:	Meta-data for key ToolTip of member TrailAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member TrailAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:TrailAlpha"
+msgid "Wing tip trails: the opacity where a trail leaves the tip, 0-1, at full strength."
+msgstr "Wing tip trails: the opacity where a trail leaves the tip, 0-1, at full strength."
+
+#. Key:	SKKBShipTuning:TrailEndWidthM
+#. SourceLocation:	Meta-data for key ToolTip of member TrailEndWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member TrailEndWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:TrailEndWidthM"
+msgid "Wing tip trails: the width at a trail's far end, m; the ribbon's real width, which M_ShipTrail narrows toward the tip."
+msgstr "Wing tip trails: the width at a trail's far end, m; the ribbon's real width, which M_ShipTrail narrows toward the tip."
+
+#. Key:	SKKBShipTuning:TrailFollowRate
+#. SourceLocation:	Meta-data for key ToolTip of member TrailFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member TrailFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:TrailFollowRate"
+msgid "Wing tip trails: how fast a new point's opacity follows the ship's speed, 1/s (0 = at once); a crash still fades out over a few frames."
+msgstr "Wing tip trails: how fast a new point's opacity follows the ship's speed, 1/s (0 = at once); a crash still fades out over a few frames."
+
+#. Key:	SKKBShipTuning:TrailFullSpeedMs
+#. SourceLocation:	Meta-data for key ToolTip of member TrailFullSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member TrailFullSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:TrailFullSpeedMs"
+msgid "Wing tip trails: from this ship speed up a new point has all of TrailAlpha, m/s."
+msgstr "Wing tip trails: from this ship speed up a new point has all of TrailAlpha, m/s."
+
+#. Key:	SKKBShipTuning:TrailJumpResetM
+#. SourceLocation:	Meta-data for key ToolTip of member TrailJumpResetM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member TrailJumpResetM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:TrailJumpResetM"
+msgid "Wing tip trails: a tip moving further than this in one step (a reset, a warp) drops the trail, m."
+msgstr "Wing tip trails: a tip moving further than this in one step (a reset, a warp) drops the trail, m."
+
+#. Key:	SKKBShipTuning:TrailLifetimeS
+#. SourceLocation:	Meta-data for key ToolTip of member TrailLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member TrailLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:TrailLifetimeS"
+msgid "Wing tip trails: how long a trail point lives at most, s."
+msgstr "Wing tip trails: how long a trail point lives at most, s."
+
+#. Key:	SKKBShipTuning:TrailMaxLengthM
+#. SourceLocation:	Meta-data for key ToolTip of member TrailMaxLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member TrailMaxLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:TrailMaxLengthM"
+msgid "Wing tip trails: how long a trail gets, m. A point's life is shortened so the trail stops about here at speed."
+msgstr "Wing tip trails: how long a trail gets, m. A point's life is shortened so the trail stops about here at speed."
+
+#. Key:	SKKBShipTuning:TrailMinSpeedMs
+#. SourceLocation:	Meta-data for key ToolTip of member TrailMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member TrailMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:TrailMinSpeedMs"
+msgid "Wing tip trails: at this ship speed a new point is fully transparent, and once the opacity has faded out the tips lay none, m/s."
+msgstr "Wing tip trails: at this ship speed a new point is fully transparent, and once the opacity has faded out the tips lay none, m/s."
+
+#. Key:	SKKBShipTuning:TrailStartWidthM
+#. SourceLocation:	Meta-data for key ToolTip of member TrailStartWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member TrailStartWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:TrailStartWidthM"
+msgid "Wing tip trails: the width where a trail leaves the tip, m."
+msgstr "Wing tip trails: the width where a trail leaves the tip, m."
+
+#. Key:	FlightBodyParams:TriggerDeadzone
+#. SourceLocation:	Meta-data for key ToolTip of member TriggerDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key ToolTip of member TriggerDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectToolTips,FlightBodyParams:TriggerDeadzone"
+msgid "Trigger deadzone, fraction of full pull."
+msgstr "Trigger deadzone, fraction of full pull."
+
+#. Key:	FlightControlParams:TurnRate
+#. SourceLocation:	Meta-data for key ToolTip of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:TurnRate"
+msgid "Horizontal turn rate at full left-stick turn, deg/s; independent of speed."
+msgstr "Horizontal turn rate at full left-stick turn, deg/s; independent of speed."
+
+#. Key:	FlightControlParams:VisualTiltSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member VisualTiltSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member VisualTiltSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:VisualTiltSpeed"
+msgid "How fast the model's roll and pitch follow the stick, 1/s (0 = at once)."
+msgstr "How fast the model's roll and pitch follow the stick, 1/s (0 = at once)."
+

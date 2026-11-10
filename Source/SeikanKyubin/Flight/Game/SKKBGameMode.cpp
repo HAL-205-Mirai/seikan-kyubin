@@ -1,10 +1,10 @@
 #include "Flight/Game/SKKBGameMode.h"
 
 #include "Flight/Game/SKKBPlayerController.h"
-#include "Ship/SeikanShipPawn.h"
+#include "Ship/SKKBShipPawn.h"
 
 ASKKBGameMode::ASKKBGameMode()
 {
-	DefaultPawnClass = ASeikanShipPawn::StaticClass();
+	DefaultPawnClass = ASKKBShipPawn::StaticClass();
 	PlayerControllerClass = ASKKBPlayerController::StaticClass();
 }

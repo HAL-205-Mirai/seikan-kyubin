@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\..\Plugins\FlightControl\Scripts\Windows\FlightEnv.ps1')
 
 # One commandlet run, three configs: the semicolon-separated list is what GatherTextCommandlet splits.
-$targets = @('SeikanEditorPropertyNames', 'SeikanEditorToolTips', 'SeikanEditorText')
+$targets = @('SKKBEditorPropertyNames', 'SKKBEditorToolTips', 'SKKBEditorText')
 $configs = @()
 foreach ($target in $targets) {
     $config = Join-Path $ProjectRoot "Config\Localization\$target.ini"

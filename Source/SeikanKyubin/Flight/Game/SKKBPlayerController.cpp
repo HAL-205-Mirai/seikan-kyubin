@@ -9,12 +9,12 @@
 #include "Flight/UI/PauseMenuWidget.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
-#include "Score/SeikanScoreComponent.h"
-#include "Score/SeikanScoreHud.h"
+#include "Score/SKKBScoreComponent.h"
+#include "Score/SKKBScoreHud.h"
 #include "Cargo/CargoRing.h"
 #include "Cargo/CargoTargetingComponent.h"
-#include "Ship/SeikanShipPawn.h"
-#include "Ship/SeikanShipReasons.h"
+#include "Ship/SKKBShipPawn.h"
+#include "Ship/SKKBShipReasons.h"
 
 namespace
 {
@@ -91,7 +91,7 @@ void ASKKBPlayerController::StartAim()
 	bAimHeld = true;
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
-		Ship->SetFOVOverride(SeikanShipReasons::Aim, AimFOVDeg);
+		Ship->SetFOVOverride(SKKBShipReasons::Aim, AimFOVDeg);
 	}
 }
 
@@ -104,7 +104,7 @@ void ASKKBPlayerController::StopAim()
 	bAimHeld = false;
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
-		Ship->ClearFOVOverride(SeikanShipReasons::Aim);
+		Ship->ClearFOVOverride(SKKBShipReasons::Aim);
 	}
 }
 
@@ -134,21 +134,21 @@ void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 		Out.Speed = Telemetry.SpeedMs;
 		Out.ShipWorldZM = float(Ship->GetActorLocation().Z / 100.0);
 	}
-	if (const ASeikanShipPawn* SeikanShip = Cast<ASeikanShipPawn>(GetPawn()))
+	if (const ASKKBShipPawn* SKKBShip = Cast<ASKKBShipPawn>(GetPawn()))
 	{
-		Out.DistanceToSystemCentreM = SeikanShip->GetDistanceToSystemCentreM();
-		if (USeikanScoreComponent* Score = SeikanShip->GetScoreComponent())
+		Out.DistanceToSystemCentreM = SKKBShip->GetDistanceToSystemCentreM();
+		if (USKKBScoreComponent* Score = SKKBShip->GetScoreComponent())
 		{
 			// The queue's single consumer: it never changes the score, which runs whether or not a HUD gathers it.
 			// A ship without a score component keeps the defaults.
-			SeikanScoreHud::FillFrame(*Score, Out);
+			SKKBScoreHud::FillFrame(*Score, Out);
 		}
-		if (const ACargoRing* Ring = SeikanShip->GetCargoRing())
+		if (const ACargoRing* Ring = SKKBShip->GetCargoRing())
 		{
 			Out.CargoCount = Ring->GetHeldCount();
 			Out.CargoMax = Ring->GetCapacity();
 		}
-		for (const FCargoTarget& Target : SeikanShip->GetTargetingComponent()->GetTargets())
+		for (const FCargoTarget& Target : SKKBShip->GetTargetingComponent()->GetTargets())
 		{
 			Out.Rings.Add(FHudAimRing{ Target.ScreenPos, Target.ProjectedRadiusPx, Target.AgeS });
 		}

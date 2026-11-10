@@ -4,7 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "SKKBGameMode.generated.h"
 
-/** Spawns the flight plugin's ship with the pause-menu player controller; the Blueprint child points them at BP_SeikanShip and BP_SKKBPlayerController. */
+/** Spawns the flight plugin's ship with the pause-menu player controller; the Blueprint child points them at BP_SKKBShip and BP_SKKBPlayerController. */
 UCLASS()
 class SEIKANKYUBIN_API ASKKBGameMode : public AGameModeBase
 {

@@ -295,7 +295,7 @@ void FCargoFieldSpec::Define()
 			AStellarOrbitActor* PlanetOrbit = World->SpawnActor<AStellarOrbitActor>(FieldLocation, FRotator::ZeroRotator);
 			PlanetOrbit->SemiMajorAxis = OrbitRadiusCm;
 			PlanetOrbit->SemiMinorAxis = OrbitRadiusCm;
-			APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, PlanetOrbit->GetOrbitPosition(0.f), BodyRadiusCm);
+			APlanet* Planet = SKKBScoreTest::SpawnScoreTestPlanet(World, PlanetOrbit->GetOrbitPosition(0.f), BodyRadiusCm);
 			Planet->Orbit = PlanetOrbit;
 			Planet->OrbitalSpeedDegS = 10.f;
 

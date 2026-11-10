@@ -10,7 +10,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
-#include "Ship/SeikanShipPawn.h"
+#include "Ship/SKKBShipPawn.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -66,7 +66,7 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 			FMath::Abs(FMath::FindDeltaAngleDegrees(Actual, Expected)) < 0.01f);
 	}
 
-	ASeikanShipPawn* Ship = nullptr;
+	ASKKBShipPawn* Ship = nullptr;
 	static constexpr float ShipYawDeg = 45.f;
 
 	ACargoRing* SetRingLags(const float PositionLagS, const float PitchLagS, const float RollLagS)
@@ -86,7 +86,7 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SeikanKyubin.Cargo.Ring",
 
 	FVector GetPointLocation() const
 	{
-		return Ship->GetAttachPoint(ESeikanAttachPoint::CargoRing)->GetComponentLocation();
+		return Ship->GetAttachPoint(ESKKBAttachPoint::CargoRing)->GetComponentLocation();
 	}
 
 	double GetRingDistanceFromPoint(const ACargoRing* Ring) const
@@ -577,7 +577,7 @@ void FCargoRingSpec::Define()
 		{
 			ACargoRing* Loose = SpawnRing(3);
 			const FTransform At(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0));
-			ASeikanShipPawn* Launcher = World->SpawnActorDeferred<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(), At);
+			ASKKBShipPawn* Launcher = World->SpawnActorDeferred<ASKKBShipPawn>(ASKKBShipPawn::StaticClass(), At);
 			Launcher->CargoRingClass = ACargoRing::StaticClass();
 			Launcher->FinishSpawning(At);
 			Launcher->DispatchBeginPlay();
@@ -611,7 +611,7 @@ void FCargoRingSpec::Define()
 		{
 			// Without initialised actors, RouteEndPlay skips EndPlay, so Destroy would not take the ring with the ship.
 			World->InitializeActorsForPlay(FURL());
-			ASeikanShipPawn* Ship = World->SpawnActorDeferred<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(),
+			ASKKBShipPawn* Ship = World->SpawnActorDeferred<ASKKBShipPawn>(ASKKBShipPawn::StaticClass(),
 				FTransform(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0)));
 			Ship->CargoRingClass = ACargoRing::StaticClass();
 			Ship->FinishSpawning(FTransform(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0)));
@@ -623,7 +623,7 @@ void FCargoRingSpec::Define()
 			{
 				return;
 			}
-			const USceneComponent* Point = Ship->GetAttachPoint(ESeikanAttachPoint::CargoRing);
+			const USceneComponent* Point = Ship->GetAttachPoint(ESKKBAttachPoint::CargoRing);
 			TestTrue(TEXT("on the attach point"), Ring->GetRootComponent()->GetAttachParent() == Point);
 			TestTrue(TEXT("identity relative"), Ring->GetRootComponent()->GetRelativeTransform().Equals(FTransform::Identity));
 			TestTrue(TEXT("world matches the point"), Ring->GetActorTransform().Equals(Point->GetComponentTransform(), 0.01));
@@ -642,7 +642,7 @@ void FCargoRingSpec::Define()
 			BeforeEach([this]()
 			{
 				const FTransform At(FRotator(0.0, ShipYawDeg, 0.0), FVector(1000.0, 500.0, -200.0));
-				Ship = World->SpawnActorDeferred<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(), At);
+				Ship = World->SpawnActorDeferred<ASKKBShipPawn>(ASKKBShipPawn::StaticClass(), At);
 				Ship->CargoRingClass = ACargoRing::StaticClass();
 				Ship->FinishSpawning(At);
 				Ship->DispatchBeginPlay();
@@ -653,7 +653,7 @@ void FCargoRingSpec::Define()
 				ACargoRing* Ring = SetRingLags(0.f, 0.f, 0.f);
 				Ship->GetVisualRoot()->SetRelativeRotation(Tilt);
 				Ring->StepRing(0.1f);
-				const USceneComponent* Point = Ship->GetAttachPoint(ESeikanAttachPoint::CargoRing);
+				const USceneComponent* Point = Ship->GetAttachPoint(ESKKBAttachPoint::CargoRing);
 				TestTrue(TEXT("world rotation matches the point"), Ring->GetActorQuat().Equals(Point->GetComponentQuat(), 1.e-4f));
 				TestTrue(TEXT("on the point"), GetRingDistanceFromPoint(Ring) < 0.01);
 			});
@@ -774,7 +774,7 @@ void FCargoRingSpec::Define()
 		It("aims a launch 50 m ahead of the visual nose, with its pitch, when not aiming", [this]()
 		{
 			const FTransform At(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 500.0, -200.0));
-			ASeikanShipPawn* Launcher = World->SpawnActor<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(), At);
+			ASKKBShipPawn* Launcher = World->SpawnActor<ASKKBShipPawn>(ASKKBShipPawn::StaticClass(), At);
 			Launcher->GetVisualRoot()->SetRelativeRotation(FRotator(20.0, 0.0, 30.0));
 			UCargoLaunchModule* Module = NewObject<UCargoLaunchModule>(Launcher);
 			Module->RegisterComponent();
@@ -786,7 +786,7 @@ void FCargoRingSpec::Define()
 
 		It("spawns no ring without a CargoRingClass", [this]()
 		{
-			ASeikanShipPawn* Ship = World->SpawnActor<ASeikanShipPawn>(ASeikanShipPawn::StaticClass());
+			ASKKBShipPawn* Ship = World->SpawnActor<ASKKBShipPawn>(ASKKBShipPawn::StaticClass());
 			Ship->DispatchBeginPlay();
 			TestNull(TEXT("ring"), Ship->GetCargoRing());
 		});

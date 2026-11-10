@@ -1,0 +1,1016 @@
+﻿# SKKBEditorPropertyNames English translation.
+# Fill out your copyright notice in the Description page of Project Settings.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: SKKBEditorPropertyNames\n"
+"POT-Creation-Date: 2026-11-10 10:12\n"
+"PO-Revision-Date: 2026-11-10 10:12\n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. Key:	ESKKBSettleKind.Auto
+#. SourceLocation:	Meta-data for key DisplayName of enum value Auto of enum ESKKBSettleKind in None
+#: Meta-data for key DisplayName of enum value Auto of enum ESKKBSettleKind in None
+msgctxt "UObjectDisplayNames,ESKKBSettleKind.Auto"
+msgid "Auto"
+msgstr "Auto"
+
+#. Key:	ESKKBScoreEventKind.Delivery
+#. SourceLocation:	Meta-data for key DisplayName of enum value Delivery of enum ESKKBScoreEventKind in None
+#: Meta-data for key DisplayName of enum value Delivery of enum ESKKBScoreEventKind in None
+msgctxt "UObjectDisplayNames,ESKKBScoreEventKind.Delivery"
+msgid "Delivery"
+msgstr "Delivery"
+
+#. Key:	ESKKBScoreEventKind.Drift
+#. SourceLocation:	Meta-data for key DisplayName of enum value Drift of enum ESKKBScoreEventKind in None
+#: Meta-data for key DisplayName of enum value Drift of enum ESKKBScoreEventKind in None
+msgctxt "UObjectDisplayNames,ESKKBScoreEventKind.Drift"
+msgid "Drift"
+msgstr "Drift"
+
+#. Key:	ESKKBScoreEventKind.ESKKBScoreEventKind_MAX
+#. SourceLocation:	Meta-data for key DisplayName of enum value ESKKBScoreEventKind_MAX of enum ESKKBScoreEventKind in None
+#: Meta-data for key DisplayName of enum value ESKKBScoreEventKind_MAX of enum ESKKBScoreEventKind in None
+msgctxt "UObjectDisplayNames,ESKKBScoreEventKind.ESKKBScoreEventKind_MAX"
+msgid "ESKKBScore Event Kind MAX"
+msgstr "ESKKBScore Event Kind MAX"
+
+#. Key:	ESKKBSettleKind.ESKKBSettleKind_MAX
+#. SourceLocation:	Meta-data for key DisplayName of enum value ESKKBSettleKind_MAX of enum ESKKBSettleKind in None
+#: Meta-data for key DisplayName of enum value ESKKBSettleKind_MAX of enum ESKKBSettleKind in None
+msgctxt "UObjectDisplayNames,ESKKBSettleKind.ESKKBSettleKind_MAX"
+msgid "ESKKBSettle Kind MAX"
+msgstr "ESKKBSettle Kind MAX"
+
+#. Key:	ESKKBSettleKind.Interrupt
+#. SourceLocation:	Meta-data for key DisplayName of enum value Interrupt of enum ESKKBSettleKind in None
+#: Meta-data for key DisplayName of enum value Interrupt of enum ESKKBSettleKind in None
+msgctxt "UObjectDisplayNames,ESKKBSettleKind.Interrupt"
+msgid "Interrupt"
+msgstr "Interrupt"
+
+#. Key:	ESKKBSettleKind.MatchEnd
+#. SourceLocation:	Meta-data for key DisplayName of enum value MatchEnd of enum ESKKBSettleKind in None
+#: Meta-data for key DisplayName of enum value MatchEnd of enum ESKKBSettleKind in None
+msgctxt "UObjectDisplayNames,ESKKBSettleKind.MatchEnd"
+msgid "Match End"
+msgstr "Match End"
+
+#. Key:	ESKKBScoreEventKind.NearMiss
+#. SourceLocation:	Meta-data for key DisplayName of enum value NearMiss of enum ESKKBScoreEventKind in None
+#: Meta-data for key DisplayName of enum value NearMiss of enum ESKKBScoreEventKind in None
+msgctxt "UObjectDisplayNames,ESKKBScoreEventKind.NearMiss"
+msgid "Near Miss"
+msgstr "Near Miss"
+
+#. Key:	ESKKBScoreEventKind.SharpTurn
+#. SourceLocation:	Meta-data for key DisplayName of enum value SharpTurn of enum ESKKBScoreEventKind in None
+#: Meta-data for key DisplayName of enum value SharpTurn of enum ESKKBScoreEventKind in None
+msgctxt "UObjectDisplayNames,ESKKBScoreEventKind.SharpTurn"
+msgid "Sharp Turn"
+msgstr "Sharp Turn"
+
+#. Key:	FlightControlParams:Acceleration
+#. SourceLocation:	Meta-data for key DisplayName of member Acceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member Acceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:Acceleration"
+msgid "Acceleration"
+msgstr "Acceleration"
+
+#. Key:	SKKBScoreParams:AfterburnerEnergyCost
+#. SourceLocation:	Meta-data for key DisplayName of member AfterburnerEnergyCost in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member AfterburnerEnergyCost in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:AfterburnerEnergyCost"
+msgid "Afterburner Energy Cost"
+msgstr "Afterburner Energy Cost"
+
+#. Key:	FlightControlParams:AfterburnerFOVBonus
+#. SourceLocation:	Meta-data for key DisplayName of member AfterburnerFOVBonus in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member AfterburnerFOVBonus in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:AfterburnerFOVBonus"
+msgid "Afterburner FOVBonus"
+msgstr "Afterburner FOVBonus"
+
+#. Key:	FlightControlParams:AfterburnerMultiplier
+#. SourceLocation:	Meta-data for key DisplayName of member AfterburnerMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member AfterburnerMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:AfterburnerMultiplier"
+msgid "Afterburner Multiplier"
+msgstr "Afterburner Multiplier"
+
+#. Key:	FlightControlParams:AlignGain
+#. SourceLocation:	Meta-data for key DisplayName of member AlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member AlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:AlignGain"
+msgid "Align Gain"
+msgstr "Align Gain"
+
+#. Key:	FlightBodyParams:AltitudeTraceRange
+#. SourceLocation:	Meta-data for key DisplayName of member AltitudeTraceRange in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member AltitudeTraceRange in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:AltitudeTraceRange"
+msgid "Altitude Trace Range"
+msgstr "Altitude Trace Range"
+
+#. Key:	FlightControlParams:ArmLength
+#. SourceLocation:	Meta-data for key DisplayName of member ArmLength in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member ArmLength in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:ArmLength"
+msgid "Arm Length"
+msgstr "Arm Length"
+
+#. Key:	FlightControlParams:AutoLevelGain
+#. SourceLocation:	Meta-data for key DisplayName of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:AutoLevelGain"
+msgid "Auto Level Gain"
+msgstr "Auto Level Gain"
+
+#. Key:	FlightControlParams:BaseFOV
+#. SourceLocation:	Meta-data for key DisplayName of member BaseFOV in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member BaseFOV in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:BaseFOV"
+msgid "Base FOV"
+msgstr "Base FOV"
+
+#. Key:	SKKBScoreEventParams:BasePoints
+#. SourceLocation:	Meta-data for key DisplayName of member BasePoints in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
+#: Meta-data for key DisplayName of member BasePoints in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
+msgctxt "UObjectDisplayNames,SKKBScoreEventParams:BasePoints"
+msgid "Base Points"
+msgstr "Base Points"
+
+#. Key:	FlightControlParams:bCameraCollisionTest
+#. SourceLocation:	Meta-data for key DisplayName of member bCameraCollisionTest in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member bCameraCollisionTest in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:bCameraCollisionTest"
+msgid "Camera Collision Test"
+msgstr "Camera Collision Test"
+
+#. Key:	FlightControlParams:bCameraLookLeads
+#. SourceLocation:	Meta-data for key DisplayName of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:bCameraLookLeads"
+msgid "Camera Look Leads"
+msgstr "Camera Look Leads"
+
+#. Key:	FlightControlParams:bChaseCamera
+#. SourceLocation:	Meta-data for key DisplayName of member bChaseCamera in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member bChaseCamera in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:bChaseCamera"
+msgid "Chase Camera"
+msgstr "Chase Camera"
+
+#. Key:	FlightControlParams:bInvertFreeLookPitch
+#. SourceLocation:	Meta-data for key DisplayName of member bInvertFreeLookPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member bInvertFreeLookPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:bInvertFreeLookPitch"
+msgid "Invert Free Look Pitch"
+msgstr "Invert Free Look Pitch"
+
+#. Key:	FlightControlParams:bInvertPitch
+#. SourceLocation:	Meta-data for key DisplayName of member bInvertPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member bInvertPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:bInvertPitch"
+msgid "Invert Pitch"
+msgstr "Invert Pitch"
+
+#. Key:	SKKBScoreEventParams:bRefreshesWindow
+#. SourceLocation:	Meta-data for key DisplayName of member bRefreshesWindow in SKKBScoreEventParams (type: BoolProperty, owner: SKKBScoreEventParams)
+#: Meta-data for key DisplayName of member bRefreshesWindow in SKKBScoreEventParams (type: BoolProperty, owner: SKKBScoreEventParams)
+msgctxt "UObjectDisplayNames,SKKBScoreEventParams:bRefreshesWindow"
+msgid "Refreshes Window"
+msgstr "Refreshes Window"
+
+#. Key:	FlightControlParams:CameraBurnShakeAmplitude
+#. SourceLocation:	Meta-data for key DisplayName of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraBurnShakeAmplitude"
+msgid "Camera Burn Shake Amplitude"
+msgstr "Camera Burn Shake Amplitude"
+
+#. Key:	FlightControlParams:CameraHeight
+#. SourceLocation:	Meta-data for key DisplayName of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraHeight"
+msgid "Camera Height"
+msgstr "Camera Height"
+
+#. Key:	FlightControlParams:CameraLagSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member CameraLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraLagSpeed"
+msgid "Camera Lag Speed"
+msgstr "Camera Lag Speed"
+
+#. Key:	FlightControlParams:CameraLookDamping
+#. SourceLocation:	Meta-data for key DisplayName of member CameraLookDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraLookDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraLookDamping"
+msgid "Camera Look Damping"
+msgstr "Camera Look Damping"
+
+#. Key:	FlightControlParams:CameraLookLagSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraLookLagSpeed"
+msgid "Camera Look Lag Speed"
+msgstr "Camera Look Lag Speed"
+
+#. Key:	FlightControlParams:CameraLookMaxOffsetDeg
+#. SourceLocation:	Meta-data for key DisplayName of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraLookMaxOffsetDeg"
+msgid "Camera Look Max Offset Deg"
+msgstr "Camera Look Max Offset Deg"
+
+#. Key:	FlightControlParams:CameraPositionDamping
+#. SourceLocation:	Meta-data for key DisplayName of member CameraPositionDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraPositionDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraPositionDamping"
+msgid "Camera Position Damping"
+msgstr "Camera Position Damping"
+
+#. Key:	FlightBodyParams:CameraProbeRadius
+#. SourceLocation:	Meta-data for key DisplayName of member CameraProbeRadius in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member CameraProbeRadius in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:CameraProbeRadius"
+msgid "Camera Probe Radius"
+msgstr "Camera Probe Radius"
+
+#. Key:	FlightControlParams:CameraRollDeadzone
+#. SourceLocation:	Meta-data for key DisplayName of member CameraRollDeadzone in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraRollDeadzone in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraRollDeadzone"
+msgid "Camera Roll Deadzone"
+msgstr "Camera Roll Deadzone"
+
+#. Key:	FlightControlParams:CameraRollInterpSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member CameraRollInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraRollInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraRollInterpSpeed"
+msgid "Camera Roll Interp Speed"
+msgstr "Camera Roll Interp Speed"
+
+#. Key:	FlightControlParams:CameraRollMax
+#. SourceLocation:	Meta-data for key DisplayName of member CameraRollMax in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraRollMax in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraRollMax"
+msgid "Camera Roll Max"
+msgstr "Camera Roll Max"
+
+#. Key:	FlightControlParams:CameraRotationLagSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member CameraRotationLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraRotationLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraRotationLagSpeed"
+msgid "Camera Rotation Lag Speed"
+msgstr "Camera Rotation Lag Speed"
+
+#. Key:	FlightControlParams:CameraShakeAmplitude
+#. SourceLocation:	Meta-data for key DisplayName of member CameraShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraShakeAmplitude"
+msgid "Camera Shake Amplitude"
+msgstr "Camera Shake Amplitude"
+
+#. Key:	FlightControlParams:CameraSpeedTiltDeg
+#. SourceLocation:	Meta-data for key DisplayName of member CameraSpeedTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraSpeedTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraSpeedTiltDeg"
+msgid "Camera Speed Tilt Deg"
+msgstr "Camera Speed Tilt Deg"
+
+#. Key:	FlightControlParams:CameraTiltInterpSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member CameraTiltInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraTiltInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraTiltInterpSpeed"
+msgid "Camera Tilt Interp Speed"
+msgstr "Camera Tilt Interp Speed"
+
+#. Key:	SKKBShipTuning:CollisionRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:CollisionRadiusM"
+msgid "Collision Radius M"
+msgstr "Collision Radius M"
+
+#. Key:	SKKBScoreParams:ComboWindowSeconds
+#. SourceLocation:	Meta-data for key DisplayName of member ComboWindowSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member ComboWindowSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:ComboWindowSeconds"
+msgid "Combo Window Seconds"
+msgstr "Combo Window Seconds"
+
+#. Key:	FlightBodyParams:ContactAltitude
+#. SourceLocation:	Meta-data for key DisplayName of member ContactAltitude in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member ContactAltitude in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:ContactAltitude"
+msgid "Contact Altitude"
+msgstr "Contact Altitude"
+
+#. Key:	FlightControlParams:ContactGripLossSeconds
+#. SourceLocation:	Meta-data for key DisplayName of member ContactGripLossSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member ContactGripLossSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:ContactGripLossSeconds"
+msgid "Contact Grip Loss Seconds"
+msgstr "Contact Grip Loss Seconds"
+
+#. Key:	FlightBodyParams:ContactWindow
+#. SourceLocation:	Meta-data for key DisplayName of member ContactWindow in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member ContactWindow in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:ContactWindow"
+msgid "Contact Window"
+msgstr "Contact Window"
+
+#. Key:	FlightControlParams:ControlInterpSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member ControlInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member ControlInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:ControlInterpSpeed"
+msgid "Control Interp Speed"
+msgstr "Control Interp Speed"
+
+#. Key:	FlightControlParams:Deceleration
+#. SourceLocation:	Meta-data for key DisplayName of member Deceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member Deceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:Deceleration"
+msgid "Deceleration"
+msgstr "Deceleration"
+
+#. Key:	SKKBScoreParams:Delivery
+#. SourceLocation:	Meta-data for key DisplayName of member Delivery in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member Delivery in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:Delivery"
+msgid "Delivery"
+msgstr "Delivery"
+
+#. Key:	SKKBScoreParams:Drift
+#. SourceLocation:	Meta-data for key DisplayName of member Drift in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member Drift in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:Drift"
+msgid "Drift"
+msgstr "Drift"
+
+#. Key:	FlightControlParams:DriftAlignGain
+#. SourceLocation:	Meta-data for key DisplayName of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftAlignGain"
+msgid "Drift Align Gain"
+msgstr "Drift Align Gain"
+
+#. Key:	FlightControlParams:DriftBoostAccel
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftBoostAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostAccel"
+msgid "Drift Boost Accel"
+msgstr "Drift Boost Accel"
+
+#. Key:	FlightControlParams:DriftBoostMinCharge
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostMinCharge"
+msgid "Drift Boost Min Charge"
+msgstr "Drift Boost Min Charge"
+
+#. Key:	FlightControlParams:DriftBoostSeconds
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostSeconds"
+msgid "Drift Boost Seconds"
+msgstr "Drift Boost Seconds"
+
+#. Key:	FlightControlParams:DriftBoostSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftBoostSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostSpeed"
+msgid "Drift Boost Speed"
+msgstr "Drift Boost Speed"
+
+#. Key:	FlightControlParams:DriftChargeRate
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftChargeRate"
+msgid "Drift Charge Rate"
+msgstr "Drift Charge Rate"
+
+#. Key:	FlightControlParams:DriftMaxSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftMaxSpeed"
+msgid "Drift Max Speed"
+msgstr "Drift Max Speed"
+
+#. Key:	FlightControlParams:DriftMinSlip
+#. SourceLocation:	Meta-data for key DisplayName of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftMinSlip"
+msgid "Drift Min Slip"
+msgstr "Drift Min Slip"
+
+#. Key:	FlightControlParams:DriftMinSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftMinSpeed"
+msgid "Drift Min Speed"
+msgstr "Drift Min Speed"
+
+#. Key:	FlightControlParams:DriftSteerRate
+#. SourceLocation:	Meta-data for key DisplayName of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftSteerRate"
+msgid "Drift Steer Rate"
+msgstr "Drift Steer Rate"
+
+#. Key:	FlightControlParams:DriftTurnMultiplier
+#. SourceLocation:	Meta-data for key DisplayName of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftTurnMultiplier"
+msgid "Drift Turn Multiplier"
+msgstr "Drift Turn Multiplier"
+
+#. Key:	SKKBShipTuning:DustAlpha
+#. SourceLocation:	Meta-data for key DisplayName of member DustAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustAlpha"
+msgid "Dust Alpha"
+msgstr "Dust Alpha"
+
+#. Key:	SKKBShipTuning:DustFarM
+#. SourceLocation:	Meta-data for key DisplayName of member DustFarM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustFarM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustFarM"
+msgid "Dust Far M"
+msgstr "Dust Far M"
+
+#. Key:	SKKBShipTuning:DustFollowRate
+#. SourceLocation:	Meta-data for key DisplayName of member DustFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustFollowRate"
+msgid "Dust Follow Rate"
+msgstr "Dust Follow Rate"
+
+#. Key:	SKKBShipTuning:DustLifetimeS
+#. SourceLocation:	Meta-data for key DisplayName of member DustLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustLifetimeS"
+msgid "Dust Lifetime S"
+msgstr "Dust Lifetime S"
+
+#. Key:	SKKBShipTuning:DustLineWidthM
+#. SourceLocation:	Meta-data for key DisplayName of member DustLineWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustLineWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustLineWidthM"
+msgid "Dust Line Width M"
+msgstr "Dust Line Width M"
+
+#. Key:	SKKBShipTuning:DustMaxFlowMs
+#. SourceLocation:	Meta-data for key DisplayName of member DustMaxFlowMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustMaxFlowMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustMaxFlowMs"
+msgid "Dust Max Flow Ms"
+msgstr "Dust Max Flow Ms"
+
+#. Key:	SKKBShipTuning:DustMaxPerSecond
+#. SourceLocation:	Meta-data for key DisplayName of member DustMaxPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustMaxPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustMaxPerSecond"
+msgid "Dust Max Per Second"
+msgstr "Dust Max Per Second"
+
+#. Key:	SKKBShipTuning:DustMinSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member DustMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustMinSpeedMs"
+msgid "Dust Min Speed Ms"
+msgstr "Dust Min Speed Ms"
+
+#. Key:	SKKBShipTuning:DustNearM
+#. SourceLocation:	Meta-data for key DisplayName of member DustNearM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustNearM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustNearM"
+msgid "Dust Near M"
+msgstr "Dust Near M"
+
+#. Key:	SKKBShipTuning:DustStreakS
+#. SourceLocation:	Meta-data for key DisplayName of member DustStreakS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustStreakS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustStreakS"
+msgid "Dust Streak S"
+msgstr "Dust Streak S"
+
+#. Key:	SKKBShipTuning:DustWhiteness
+#. SourceLocation:	Meta-data for key DisplayName of member DustWhiteness in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DustWhiteness in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DustWhiteness"
+msgid "Dust Whiteness"
+msgstr "Dust Whiteness"
+
+#. Key:	SKKBScoreParams:EnergyMax
+#. SourceLocation:	Meta-data for key DisplayName of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:EnergyMax"
+msgid "Energy Max"
+msgstr "Energy Max"
+
+#. Key:	ESKKBScoreEventKind
+#. SourceLocation:	Meta-data for key DisplayName of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)
+#: Meta-data for key DisplayName of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)
+msgctxt "UObjectDisplayNames,ESKKBScoreEventKind"
+msgid "ESKKBScore Event Kind"
+msgstr "ESKKBScore Event Kind"
+
+#. Key:	ESKKBSettleKind
+#. SourceLocation:	Meta-data for key DisplayName of member ESKKBSettleKind in None (type: Enum, owner: <null>)
+#: Meta-data for key DisplayName of member ESKKBSettleKind in None (type: Enum, owner: <null>)
+msgctxt "UObjectDisplayNames,ESKKBSettleKind"
+msgid "ESKKBSettle Kind"
+msgstr "ESKKBSettle Kind"
+
+#. Key:	FlightBodyParams
+#. SourceLocation:	Meta-data for key DisplayName of member FlightBodyParams in None (type: ScriptStruct, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member FlightBodyParams in None (type: ScriptStruct, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams"
+msgid "Flight Body Params"
+msgstr "Flight Body Params"
+
+#. Key:	FlightControlParams
+#. SourceLocation:	Meta-data for key DisplayName of member FlightControlParams in None (type: ScriptStruct, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FlightControlParams in None (type: ScriptStruct, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams"
+msgid "Flight Control Params"
+msgstr "Flight Control Params"
+
+#. Key:	FlightControlParams:FOVInterpSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:FOVInterpSpeed"
+msgid "FOVInterp Speed"
+msgstr "FOVInterp Speed"
+
+#. Key:	FlightControlParams:FreeLookPitchLimit
+#. SourceLocation:	Meta-data for key DisplayName of member FreeLookPitchLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FreeLookPitchLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:FreeLookPitchLimit"
+msgid "Free Look Pitch Limit"
+msgstr "Free Look Pitch Limit"
+
+#. Key:	FlightControlParams:FreeLookReturnSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member FreeLookReturnSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FreeLookReturnSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:FreeLookReturnSpeed"
+msgid "Free Look Return Speed"
+msgstr "Free Look Return Speed"
+
+#. Key:	FlightControlParams:FreeLookSensitivity
+#. SourceLocation:	Meta-data for key DisplayName of member FreeLookSensitivity in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FreeLookSensitivity in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:FreeLookSensitivity"
+msgid "Free Look Sensitivity"
+msgstr "Free Look Sensitivity"
+
+#. Key:	FlightControlParams:FreeLookStickRate
+#. SourceLocation:	Meta-data for key DisplayName of member FreeLookStickRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FreeLookStickRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:FreeLookStickRate"
+msgid "Free Look Stick Rate"
+msgstr "Free Look Stick Rate"
+
+#. Key:	FlightControlParams:FreeLookYawLimit
+#. SourceLocation:	Meta-data for key DisplayName of member FreeLookYawLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FreeLookYawLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:FreeLookYawLimit"
+msgid "Free Look Yaw Limit"
+msgstr "Free Look Yaw Limit"
+
+#. Key:	FlightBodyParams:Friction
+#. SourceLocation:	Meta-data for key DisplayName of member Friction in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member Friction in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:Friction"
+msgid "Friction"
+msgstr "Friction"
+
+#. Key:	FlightBodyParams:GroundClearance
+#. SourceLocation:	Meta-data for key DisplayName of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:GroundClearance"
+msgid "Ground Clearance"
+msgstr "Ground Clearance"
+
+#. Key:	FlightBodyParams:ImpactDangerSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:ImpactDangerSpeed"
+msgid "Impact Danger Speed"
+msgstr "Impact Danger Speed"
+
+#. Key:	FlightBodyParams:ImpactWarnSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member ImpactWarnSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member ImpactWarnSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:ImpactWarnSpeed"
+msgid "Impact Warn Speed"
+msgstr "Impact Warn Speed"
+
+#. Key:	SKKBScoreParams:InterruptPayoutRatio
+#. SourceLocation:	Meta-data for key DisplayName of member InterruptPayoutRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member InterruptPayoutRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:InterruptPayoutRatio"
+msgid "Interrupt Payout Ratio"
+msgstr "Interrupt Payout Ratio"
+
+#. Key:	FlightBodyParams:LandedHoldTime
+#. SourceLocation:	Meta-data for key DisplayName of member LandedHoldTime in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member LandedHoldTime in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:LandedHoldTime"
+msgid "Landed Hold Time"
+msgstr "Landed Hold Time"
+
+#. Key:	FlightBodyParams:LandedMaxAngularSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member LandedMaxAngularSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member LandedMaxAngularSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:LandedMaxAngularSpeed"
+msgid "Landed Max Angular Speed"
+msgstr "Landed Max Angular Speed"
+
+#. Key:	FlightBodyParams:LandedMaxSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member LandedMaxSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member LandedMaxSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:LandedMaxSpeed"
+msgid "Landed Max Speed"
+msgstr "Landed Max Speed"
+
+#. Key:	FlightControlParams:MaxAngularAccel
+#. SourceLocation:	Meta-data for key DisplayName of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:MaxAngularAccel"
+msgid "Max Angular Accel"
+msgstr "Max Angular Accel"
+
+#. Key:	FlightControlParams:MaxPitch
+#. SourceLocation:	Meta-data for key DisplayName of member MaxPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member MaxPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:MaxPitch"
+msgid "Max Pitch"
+msgstr "Max Pitch"
+
+#. Key:	FlightControlParams:MaxVisualPitch
+#. SourceLocation:	Meta-data for key DisplayName of member MaxVisualPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member MaxVisualPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:MaxVisualPitch"
+msgid "Max Visual Pitch"
+msgstr "Max Visual Pitch"
+
+#. Key:	FlightControlParams:MaxVisualRoll
+#. SourceLocation:	Meta-data for key DisplayName of member MaxVisualRoll in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member MaxVisualRoll in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:MaxVisualRoll"
+msgid "Max Visual Roll"
+msgstr "Max Visual Roll"
+
+#. Key:	FlightBodyParams:MeshYawOffsetDeg
+#. SourceLocation:	Meta-data for key DisplayName of member MeshYawOffsetDeg in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member MeshYawOffsetDeg in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:MeshYawOffsetDeg"
+msgid "Mesh Yaw Offset Deg"
+msgstr "Mesh Yaw Offset Deg"
+
+#. Key:	FlightBodyParams:MinImpactSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member MinImpactSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member MinImpactSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:MinImpactSpeed"
+msgid "Min Impact Speed"
+msgstr "Min Impact Speed"
+
+#. Key:	SKKBShipTuning:ModelRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member ModelRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ModelRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ModelRadiusM"
+msgid "Model Radius M"
+msgstr "Model Radius M"
+
+#. Key:	SKKBShipTuning:ModelYawDeg
+#. SourceLocation:	Meta-data for key DisplayName of member ModelYawDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ModelYawDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ModelYawDeg"
+msgid "Model Yaw Deg"
+msgstr "Model Yaw Deg"
+
+#. Key:	SKKBScoreParams:MultMax
+#. SourceLocation:	Meta-data for key DisplayName of member MultMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member MultMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:MultMax"
+msgid "Mult Max"
+msgstr "Mult Max"
+
+#. Key:	SKKBScoreEventParams:MultStep
+#. SourceLocation:	Meta-data for key DisplayName of member MultStep in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
+#: Meta-data for key DisplayName of member MultStep in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
+msgctxt "UObjectDisplayNames,SKKBScoreEventParams:MultStep"
+msgid "Mult Step"
+msgstr "Mult Step"
+
+#. Key:	SKKBScoreParams:NearMiss
+#. SourceLocation:	Meta-data for key DisplayName of member NearMiss in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member NearMiss in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:NearMiss"
+msgid "Near Miss"
+msgstr "Near Miss"
+
+#. Key:	SKKBScoreParams:NearMissBurnBase
+#. SourceLocation:	Meta-data for key DisplayName of member NearMissBurnBase in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member NearMissBurnBase in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:NearMissBurnBase"
+msgid "Near Miss Burn Base"
+msgstr "Near Miss Burn Base"
+
+#. Key:	SKKBScoreParams:NearMissClearanceM
+#. SourceLocation:	Meta-data for key DisplayName of member NearMissClearanceM in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member NearMissClearanceM in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:NearMissClearanceM"
+msgid "Near Miss Clearance M"
+msgstr "Near Miss Clearance M"
+
+#. Key:	SKKBScoreParams:NearMissMinSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member NearMissMinSpeed in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member NearMissMinSpeed in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:NearMissMinSpeed"
+msgid "Near Miss Min Speed"
+msgstr "Near Miss Min Speed"
+
+#. Key:	SKKBScoreParams:NearMissRearmScale
+#. SourceLocation:	Meta-data for key DisplayName of member NearMissRearmScale in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member NearMissRearmScale in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:NearMissRearmScale"
+msgid "Near Miss Rearm Scale"
+msgstr "Near Miss Rearm Scale"
+
+#. Key:	FlightControlParams:PitchLimitGain
+#. SourceLocation:	Meta-data for key DisplayName of member PitchLimitGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member PitchLimitGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:PitchLimitGain"
+msgid "Pitch Limit Gain"
+msgstr "Pitch Limit Gain"
+
+#. Key:	FlightControlParams:PitchRate
+#. SourceLocation:	Meta-data for key DisplayName of member PitchRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member PitchRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:PitchRate"
+msgid "Pitch Rate"
+msgstr "Pitch Rate"
+
+#. Key:	SKKBScoreParams:PlanetContactRearmSeconds
+#. SourceLocation:	Meta-data for key DisplayName of member PlanetContactRearmSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member PlanetContactRearmSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:PlanetContactRearmSeconds"
+msgid "Planet Contact Rearm Seconds"
+msgstr "Planet Contact Rearm Seconds"
+
+#. Key:	SKKBScoreParams:RateBurn
+#. SourceLocation:	Meta-data for key DisplayName of member RateBurn in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member RateBurn in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:RateBurn"
+msgid "Rate Burn"
+msgstr "Rate Burn"
+
+#. Key:	SKKBScoreParams:RateHigh
+#. SourceLocation:	Meta-data for key DisplayName of member RateHigh in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member RateHigh in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:RateHigh"
+msgid "Rate High"
+msgstr "Rate High"
+
+#. Key:	SKKBScoreParams:RateMid
+#. SourceLocation:	Meta-data for key DisplayName of member RateMid in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member RateMid in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:RateMid"
+msgid "Rate Mid"
+msgstr "Rate Mid"
+
+#. Key:	SKKBScoreParams:RateMove
+#. SourceLocation:	Meta-data for key DisplayName of member RateMove in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member RateMove in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:RateMove"
+msgid "Rate Move"
+msgstr "Rate Move"
+
+#. Key:	FlightBodyParams:Restitution
+#. SourceLocation:	Meta-data for key DisplayName of member Restitution in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member Restitution in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:Restitution"
+msgid "Restitution"
+msgstr "Restitution"
+
+#. Key:	SKKBScoreTuning:Score
+#. SourceLocation:	Meta-data for key DisplayName of member Score in SKKBScoreTuning (type: StructProperty, owner: SKKBScoreTuning)
+#: Meta-data for key DisplayName of member Score in SKKBScoreTuning (type: StructProperty, owner: SKKBScoreTuning)
+msgctxt "UObjectDisplayNames,SKKBScoreTuning:Score"
+msgid "Score"
+msgstr "Score"
+
+#. Key:	SKKBScoreParams:SharpTurn
+#. SourceLocation:	Meta-data for key DisplayName of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurn"
+msgid "Sharp Turn"
+msgstr "Sharp Turn"
+
+#. Key:	SKKBScoreParams:SharpTurnAngleDeg
+#. SourceLocation:	Meta-data for key DisplayName of member SharpTurnAngleDeg in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SharpTurnAngleDeg in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurnAngleDeg"
+msgid "Sharp Turn Angle Deg"
+msgstr "Sharp Turn Angle Deg"
+
+#. Key:	SKKBScoreParams:SharpTurnCooldownSeconds
+#. SourceLocation:	Meta-data for key DisplayName of member SharpTurnCooldownSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SharpTurnCooldownSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurnCooldownSeconds"
+msgid "Sharp Turn Cooldown Seconds"
+msgstr "Sharp Turn Cooldown Seconds"
+
+#. Key:	SKKBScoreParams:SharpTurnMinSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member SharpTurnMinSpeed in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SharpTurnMinSpeed in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurnMinSpeed"
+msgid "Sharp Turn Min Speed"
+msgstr "Sharp Turn Min Speed"
+
+#. Key:	SKKBScoreParams:SharpTurnRateRatio
+#. SourceLocation:	Meta-data for key DisplayName of member SharpTurnRateRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SharpTurnRateRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurnRateRatio"
+msgid "Sharp Turn Rate Ratio"
+msgstr "Sharp Turn Rate Ratio"
+
+#. Key:	SKKBScoreEventParams
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBScoreEventParams in None (type: ScriptStruct, owner: SKKBScoreEventParams)
+#: Meta-data for key DisplayName of member SKKBScoreEventParams in None (type: ScriptStruct, owner: SKKBScoreEventParams)
+msgctxt "UObjectDisplayNames,SKKBScoreEventParams"
+msgid "SKKBScore Event Params"
+msgstr "SKKBScore Event Params"
+
+#. Key:	SKKBScoreParams
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBScoreParams in None (type: ScriptStruct, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SKKBScoreParams in None (type: ScriptStruct, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams"
+msgid "SKKBScore Params"
+msgstr "SKKBScore Params"
+
+#. Key:	SKKBScoreTuning
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBScoreTuning in None (type: Class, owner: SKKBScoreTuning)
+#: Meta-data for key DisplayName of member SKKBScoreTuning in None (type: Class, owner: SKKBScoreTuning)
+msgctxt "UObjectDisplayNames,SKKBScoreTuning"
+msgid "SKKBScore Tuning"
+msgstr "SKKBScore Tuning"
+
+#. Key:	SKKBShipTuning
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning"
+msgid "SKKBShip Tuning"
+msgstr "SKKBShip Tuning"
+
+#. Key:	SKKBScoreParams:SpeedBurnTier
+#. SourceLocation:	Meta-data for key DisplayName of member SpeedBurnTier in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SpeedBurnTier in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:SpeedBurnTier"
+msgid "Speed Burn Tier"
+msgstr "Speed Burn Tier"
+
+#. Key:	SKKBScoreParams:SpeedHigh
+#. SourceLocation:	Meta-data for key DisplayName of member SpeedHigh in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SpeedHigh in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:SpeedHigh"
+msgid "Speed High"
+msgstr "Speed High"
+
+#. Key:	SKKBScoreParams:SpeedMid
+#. SourceLocation:	Meta-data for key DisplayName of member SpeedMid in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SpeedMid in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:SpeedMid"
+msgid "Speed Mid"
+msgstr "Speed Mid"
+
+#. Key:	SKKBScoreParams:SpeedMoveMin
+#. SourceLocation:	Meta-data for key DisplayName of member SpeedMoveMin in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member SpeedMoveMin in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:SpeedMoveMin"
+msgid "Speed Move Min"
+msgstr "Speed Move Min"
+
+#. Key:	FlightBodyParams:StickDeadzone
+#. SourceLocation:	Meta-data for key DisplayName of member StickDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member StickDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:StickDeadzone"
+msgid "Stick Deadzone"
+msgstr "Stick Deadzone"
+
+#. Key:	FlightBodyParams:StickExponent
+#. SourceLocation:	Meta-data for key DisplayName of member StickExponent in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member StickExponent in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:StickExponent"
+msgid "Stick Exponent"
+msgstr "Stick Exponent"
+
+#. Key:	FlightControlParams:StickLookEngageThreshold
+#. SourceLocation:	Meta-data for key DisplayName of member StickLookEngageThreshold in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member StickLookEngageThreshold in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:StickLookEngageThreshold"
+msgid "Stick Look Engage Threshold"
+msgstr "Stick Look Engage Threshold"
+
+#. Key:	FlightControlParams:TopSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member TopSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member TopSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:TopSpeed"
+msgid "Top Speed"
+msgstr "Top Speed"
+
+#. Key:	SKKBShipTuning:TrailAlpha
+#. SourceLocation:	Meta-data for key DisplayName of member TrailAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member TrailAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:TrailAlpha"
+msgid "Trail Alpha"
+msgstr "Trail Alpha"
+
+#. Key:	SKKBShipTuning:TrailEndWidthM
+#. SourceLocation:	Meta-data for key DisplayName of member TrailEndWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member TrailEndWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:TrailEndWidthM"
+msgid "Trail End Width M"
+msgstr "Trail End Width M"
+
+#. Key:	SKKBShipTuning:TrailFollowRate
+#. SourceLocation:	Meta-data for key DisplayName of member TrailFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member TrailFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:TrailFollowRate"
+msgid "Trail Follow Rate"
+msgstr "Trail Follow Rate"
+
+#. Key:	SKKBShipTuning:TrailFullSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member TrailFullSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member TrailFullSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:TrailFullSpeedMs"
+msgid "Trail Full Speed Ms"
+msgstr "Trail Full Speed Ms"
+
+#. Key:	SKKBShipTuning:TrailJumpResetM
+#. SourceLocation:	Meta-data for key DisplayName of member TrailJumpResetM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member TrailJumpResetM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:TrailJumpResetM"
+msgid "Trail Jump Reset M"
+msgstr "Trail Jump Reset M"
+
+#. Key:	SKKBShipTuning:TrailLifetimeS
+#. SourceLocation:	Meta-data for key DisplayName of member TrailLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member TrailLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:TrailLifetimeS"
+msgid "Trail Lifetime S"
+msgstr "Trail Lifetime S"
+
+#. Key:	SKKBShipTuning:TrailMaxLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member TrailMaxLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member TrailMaxLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:TrailMaxLengthM"
+msgid "Trail Max Length M"
+msgstr "Trail Max Length M"
+
+#. Key:	SKKBShipTuning:TrailMinSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member TrailMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member TrailMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:TrailMinSpeedMs"
+msgid "Trail Min Speed Ms"
+msgstr "Trail Min Speed Ms"
+
+#. Key:	SKKBShipTuning:TrailStartWidthM
+#. SourceLocation:	Meta-data for key DisplayName of member TrailStartWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member TrailStartWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:TrailStartWidthM"
+msgid "Trail Start Width M"
+msgstr "Trail Start Width M"
+
+#. Key:	FlightBodyParams:TriggerDeadzone
+#. SourceLocation:	Meta-data for key DisplayName of member TriggerDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+#: Meta-data for key DisplayName of member TriggerDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
+msgctxt "UObjectDisplayNames,FlightBodyParams:TriggerDeadzone"
+msgid "Trigger Deadzone"
+msgstr "Trigger Deadzone"
+
+#. Key:	FlightControlParams:TurnRate
+#. SourceLocation:	Meta-data for key DisplayName of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:TurnRate"
+msgid "Turn Rate"
+msgstr "Turn Rate"
+
+#. Key:	FlightControlParams:VisualTiltSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member VisualTiltSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member VisualTiltSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:VisualTiltSpeed"
+msgid "Visual Tilt Speed"
+msgstr "Visual Tilt Speed"
+

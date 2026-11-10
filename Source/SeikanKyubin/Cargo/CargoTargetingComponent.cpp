@@ -5,7 +5,7 @@
 #include "Flight/Game/SKKBPlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
-#include "Ship/SeikanShipPawn.h"
+#include "Ship/SKKBShipPawn.h"
 #include "UI/HudTypes.h"
 #include "EngineUtils.h"
 #include "Stellar/Planet.h"
@@ -113,7 +113,7 @@ void UCargoTargetingComponent::TickComponent(const float DeltaTime, const ELevel
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	const ASeikanShipPawn* Ship = Cast<ASeikanShipPawn>(GetOwner());
+	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
 	const ASKKBPlayerController* Controller = Ship ? Cast<ASKKBPlayerController>(Ship->GetController()) : nullptr;
 	if (!Controller || !Controller->IsAimHeld() || !Controller->PlayerCameraManager)
 	{

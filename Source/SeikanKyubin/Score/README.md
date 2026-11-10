@@ -1,6 +1,6 @@
 # Score and combo
 
-`USeikanScoreComponent` lives on every Seikan ship (`ASeikanShipPawn::GetScoreComponent()`), ticks after the ship so
+`USKKBScoreComponent` lives on every SKKB ship (`ASKKBShipPawn::GetScoreComponent()`), ticks after the ship so
 it reads that frame's flight, and runs the score and combo rules of
 [issue #8](https://github.com/HAL-205-Mirai/seikan-kyubin/issues/8): flight income follows the speed tier (nothing
 under 5 m/s, then 5, 15, 40 and 60 points/s at 5, 50, 80 and 95 m/s) straight into the total and the energy (the same
@@ -17,15 +17,15 @@ decisions made beyond them are listed in the pull request that closed the issue.
 
 ## Tuning
 
-The numbers are a `USeikanScoreTuning` asset, `/Game/Score/DA_ScoreTuning`, found through `Config/DefaultGame.ini`
-(`[/Script/SeikanKyubin.SeikanScoreComponent] TuningAsset=`). The component reads the asset every step, so an edit in
+The numbers are a `USKKBScoreTuning` asset, `/Game/Score/DA_ScoreTuning`, found through `Config/DefaultGame.ini`
+(`[/Script/SeikanKyubin.SKKBScoreComponent] TuningAsset=`). The component reads the asset every step, so an edit in
 the editor applies on the next step of a running PIE session; a missing or failed load logs one error under
-`LogSeikanScore` and falls back to `FSeikanScoreParams`' C++ defaults. Edit the asset, not the C++ defaults, for a
+`LogSKKBScore` and falls back to `FSKKBScoreParams`' C++ defaults. Edit the asset, not the C++ defaults, for a
 tuning pass. The details panel groups its fields as Combo, Speed Income, Near Miss, Sharp Turn, Drift, Delivery,
 Energy (then Other), and [the Japanese designers' guide in the ship README](../Ship/README.md#日本語の使い方) covers
 this asset too.
 
-Three numbers stay in `SeikanScoreComponent.cpp`, because they guard the input rather than shape the feel: a step's
+Three numbers stay in `SKKBScoreComponent.cpp`, because they guard the input rather than shape the feel: a step's
 movement counts as a jump, and skips the near-miss sweep, past `max(2 x speed x dt, 1 m)`, and near-miss targets,
 planets and tagged actors alike, are rescanned once a second.
 
@@ -49,7 +49,7 @@ applied at the next step, where each one pays `Delivery.BasePoints x n` with `n`
 resets.
 
 ```cpp
-if (USeikanScoreComponent* Score = Ship->GetScoreComponent())
+if (USKKBScoreComponent* Score = Ship->GetScoreComponent())
 {
 	Score->NotifyDelivery();
 }
@@ -64,8 +64,8 @@ no caller yet; the race flow will call it.
 
 Every `APlanet` and `AStar` is a near-miss body; a planet's radius is `GetCollisionRadiusCm()`, a star's is
 `GetBodyRadiusCm()` (not its glow), and a tagged actor is measured from the bounds sphere of its largest primitive, chosen at each rescan. Tag any other actor —
-debris, cargo, a race gate — with `NearMissTarget` (the tag is `SeikanScoreTags::NearMissTarget` in
-`SeikanScoreComponent.h`) to make it a target. Contact with a target latches it, so the pass that follows the touch
+debris, cargo, a race gate — with `NearMissTarget` (the tag is `SKKBScoreTags::NearMissTarget` in
+`SKKBScoreComponent.h`) to make it a target. Contact with a target latches it, so the pass that follows the touch
 cannot score; a tagged target never interrupts the combo. A target that is destroyed or untagged drops its latch at
 the next rescan.
 
@@ -77,14 +77,14 @@ A C++ listener binds them with a `UFUNCTION` handler:
 ```cpp
 // UMyAudioComponent.h
 UFUNCTION()
-void HandleScoreEvent(ESeikanScoreEventKind Kind, float Base, double PoolAfter, float MultAfter, int32 Chain);
+void HandleScoreEvent(ESKKBScoreEventKind Kind, float Base, double PoolAfter, float MultAfter, int32 Chain);
 UFUNCTION()
-void HandleScoreSettled(ESeikanSettleKind Kind, double Score);
+void HandleScoreSettled(ESKKBSettleKind Kind, double Score);
 UFUNCTION()
 void HandleScoreReset();
 
 // UMyAudioComponent.cpp
-if (USeikanScoreComponent* Score = Ship->GetScoreComponent())
+if (USKKBScoreComponent* Score = Ship->GetScoreComponent())
 {
 	Score->OnScoreEvent.AddDynamic(this, &UMyAudioComponent::HandleScoreEvent);
 	Score->OnScoreSettled.AddDynamic(this, &UMyAudioComponent::HandleScoreSettled);
@@ -97,7 +97,7 @@ if (USeikanScoreComponent* Score = Ship->GetScoreComponent())
 - `OnScoreReset()` — the ship's `ResetTo`.
 
 They fire after the step's state is final and in the rules' order (events, then settles), so a listener cannot
-reorder or change what the rules did. For the HUD, `SeikanScoreHud::FillFrame` is the single consumer of
+reorder or change what the rules did. For the HUD, `SKKBScoreHud::FillFrame` is the single consumer of
 `TakeNotices()`: it reads `TakeNotices().Snapshot` together with the ordered queue of events/settles/resets up to the
 first settle or reset (so a lagging HUD stays coherent). `TakeNotices` has one consumer, so a second gather would
 steal notices; scoring never depends on the HUD. The queue starts with one reset notice, with no `OnScoreReset`
@@ -111,10 +111,10 @@ The prototype re-shows the row under the ghost; this differs on purpose.
 
 ## Adding an event kind
 
-The combo, the settle and the HUD need nothing. The new kind needs: a value in `ESeikanScoreEventKind` and a row in
-`FSeikanScoreParams` (then the asset, `MakeScoreTestParams()` and the spec that pins the defaults); a detector and a
+The combo, the settle and the HUD need nothing. The new kind needs: a value in `ESKKBScoreEventKind` and a row in
+`FSKKBScoreParams` (then the asset, `MakeScoreTestParams()` and the spec that pins the defaults); a detector and a
 line in `ScoreCombo::Step`; a label in `LabelFor`; a case in `EmitForDebug`, whose `Last()` trips on a kind it does
-not handle; and the name and parse lists and the usage and help strings in `SeikanScoreCommands.cpp`.
+not handle; and the name and parse lists and the usage and help strings in `SKKBScoreCommands.cpp`.
 
 ## Debug tools
 
@@ -123,11 +123,11 @@ Development builds only (`#if !UE_BUILD_SHIPPING`):
 - `seikan.ScoreDebug 1` draws the two prototype lines for the ship each frame (04 §6.3):
   `SCORE <total> POOL <pool> MULT <mult>` and `TIMER <combo timer> CHAIN <chain> ENERGY <energy>`. `seikan.ScoreDebug 0`
   hides them.
-- `seikan.ScoreEvent nearMiss|sharpTurn|drift|delivery` fires one event by hand on the first Seikan ship, for trying
+- `seikan.ScoreEvent nearMiss|sharpTurn|drift|delivery` fires one event by hand on the first SKKB ship, for trying
   the HUD and the rules without flying the trick.
 - `seikan.ScoreSettle auto|interrupt|matchEnd` settles the open combo as that kind.
-- `seikan.ScoreReset` resets the first Seikan ship through its own `ResetTo`, which clears the score and combo and also
+- `seikan.ScoreReset` resets the first SKKB ship through its own `ResetTo`, which clears the score and combo and also
   stops the ship where it is: velocity, drift, throttle and afterburner all go. It is how the HUD's reset path is
   reached until the ship gets a reset key.
-- `LogSeikanScore` logs every event (game time, base, pool, multiplier, chain) and every settle (kind, game time, pool,
+- `LogSKKBScore` logs every event (game time, base, pool, multiplier, chain) and every settle (kind, game time, pool,
   multiplier, score, total); the queue and the snapshot are what the HUD reads.

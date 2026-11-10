@@ -1,0 +1,596 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "FlightBodyParams.h"
+#include "FlightControlParams.h"
+#include "IDetailTreeNode.h"
+#include "IPropertyRowGenerator.h"
+#include "Modules/ModuleManager.h"
+#include "PropertyEditorDelegates.h"
+#include "PropertyEditorModule.h"
+#include "Score/ScoreComboParams.h"
+#include "SKKBScoreTuningCustomization.h"
+#include "SKKBShipTuningCustomization.h"
+#include "SKKBTuningLayout.h"
+#include "Ship/SKKBShipTuning.h"
+#include "Tests/SKKBTuningLayoutTestTypes.h"
+#include "UObject/UnrealType.h"
+
+namespace
+{
+	/** One field's expected slot. Subgroup is null when the row sits directly in the category. */
+	struct FSKKBExpectedSlot
+	{
+		const TCHAR* Name;
+		const TCHAR* Group;
+		const TCHAR* Subgroup;
+	};
+
+	/**
+	 * Every field of USKKBShipTuning that the class declares itself. Fields added later fail the tests below
+	 * until they have a row here (the tripwire from the plan's review focus 5).
+	 */
+	const FSKKBExpectedSlot GSKKBTuningLayoutShipOwnRows[] =
+	{
+		{ TEXT("ModelRadiusM"), TEXT("Size"), nullptr },
+		{ TEXT("ModelYawDeg"), TEXT("Size"), nullptr },
+		{ TEXT("CollisionRadiusM"), TEXT("Size"), nullptr },
+		// The speed effects (#40): the wing tip trails, then the speed lines.
+		{ TEXT("TrailMinSpeedMs"), TEXT("Effects"), TEXT("Trail") },
+		{ TEXT("TrailFullSpeedMs"), TEXT("Effects"), TEXT("Trail") },
+		{ TEXT("TrailFollowRate"), TEXT("Effects"), TEXT("Trail") },
+		{ TEXT("TrailLifetimeS"), TEXT("Effects"), TEXT("Trail") },
+		{ TEXT("TrailMaxLengthM"), TEXT("Effects"), TEXT("Trail") },
+		{ TEXT("TrailJumpResetM"), TEXT("Effects"), TEXT("Trail") },
+		{ TEXT("TrailStartWidthM"), TEXT("Effects"), TEXT("Trail") },
+		{ TEXT("TrailEndWidthM"), TEXT("Effects"), TEXT("Trail") },
+		{ TEXT("TrailAlpha"), TEXT("Effects"), TEXT("Trail") },
+		{ TEXT("DustMinSpeedMs"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustMaxFlowMs"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustFollowRate"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustMaxPerSecond"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustLifetimeS"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustNearM"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustFarM"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustStreakS"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustLineWidthM"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustAlpha"), TEXT("Effects"), TEXT("SpeedLines") },
+		{ TEXT("DustWhiteness"), TEXT("Effects"), TEXT("SpeedLines") },
+	};
+
+	/** Every field of FFlightControlParams, in the groups the layout puts it in. */
+	const FSKKBExpectedSlot GSKKBTuningLayoutControlRows[] =
+	{
+		{ TEXT("Acceleration"), TEXT("FlightAndCamera"), TEXT("Speed") },
+		{ TEXT("Deceleration"), TEXT("FlightAndCamera"), TEXT("Speed") },
+		{ TEXT("TopSpeed"), TEXT("FlightAndCamera"), TEXT("Speed") },
+		{ TEXT("AfterburnerMultiplier"), TEXT("FlightAndCamera"), TEXT("Speed") },
+		{ TEXT("AlignGain"), TEXT("FlightAndCamera"), TEXT("Speed") },
+		{ TEXT("ContactGripLossSeconds"), TEXT("FlightAndCamera"), TEXT("Speed") },
+		{ TEXT("DriftTurnMultiplier"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftSteerRate"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftAlignGain"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftChargeRate"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftMinSpeed"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftMaxSpeed"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftMinSlip"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftBoostMinCharge"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftBoostSeconds"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftBoostAccel"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftBoostSpeed"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("TurnRate"), TEXT("FlightAndCamera"), TEXT("Turning") },
+		{ TEXT("PitchRate"), TEXT("FlightAndCamera"), TEXT("Turning") },
+		{ TEXT("bInvertPitch"), TEXT("FlightAndCamera"), TEXT("Turning") },
+		{ TEXT("ControlInterpSpeed"), TEXT("FlightAndCamera"), TEXT("Turning") },
+		{ TEXT("MaxAngularAccel"), TEXT("FlightAndCamera"), TEXT("Turning") },
+		{ TEXT("AutoLevelGain"), TEXT("FlightAndCamera"), TEXT("Turning") },
+		{ TEXT("MaxPitch"), TEXT("FlightAndCamera"), TEXT("Turning") },
+		{ TEXT("PitchLimitGain"), TEXT("FlightAndCamera"), TEXT("Turning") },
+		{ TEXT("MaxVisualRoll"), TEXT("FlightAndCamera"), TEXT("VisualTilt") },
+		{ TEXT("MaxVisualPitch"), TEXT("FlightAndCamera"), TEXT("VisualTilt") },
+		{ TEXT("VisualTiltSpeed"), TEXT("FlightAndCamera"), TEXT("VisualTilt") },
+		{ TEXT("ArmLength"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraHeight"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraLagSpeed"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraRotationLagSpeed"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("bChaseCamera"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraPositionDamping"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraLookLagSpeed"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraLookDamping"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraLookMaxOffsetDeg"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("bCameraLookLeads"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraShakeAmplitude"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraBurnShakeAmplitude"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraSpeedTiltDeg"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraTiltInterpSpeed"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("bCameraCollisionTest"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("BaseFOV"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("AfterburnerFOVBonus"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("FOVInterpSpeed"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("FreeLookSensitivity"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("FreeLookStickRate"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("FreeLookReturnSpeed"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("FreeLookYawLimit"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("FreeLookPitchLimit"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("bInvertFreeLookPitch"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("StickLookEngageThreshold"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraRollMax"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraRollDeadzone"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraRollInterpSpeed"), TEXT("FlightAndCamera"), TEXT("Camera") },
+	};
+
+	/** Every field of FFlightBodyParams. */
+	const FSKKBExpectedSlot GSKKBTuningLayoutBodyRows[] =
+	{
+		{ TEXT("MeshYawOffsetDeg"), TEXT("SKKBBody"), TEXT("Frame") },
+		{ TEXT("StickDeadzone"), TEXT("SKKBBody"), TEXT("Input") },
+		{ TEXT("StickExponent"), TEXT("SKKBBody"), TEXT("Input") },
+		{ TEXT("TriggerDeadzone"), TEXT("SKKBBody"), TEXT("Input") },
+		{ TEXT("CameraProbeRadius"), TEXT("SKKBBody"), TEXT("CameraProbe") },
+		{ TEXT("Friction"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("Restitution"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("ContactWindow"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("ContactAltitude"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("LandedMaxSpeed"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("LandedMaxAngularSpeed"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("LandedHoldTime"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("MinImpactSpeed"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("ImpactWarnSpeed"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("ImpactDangerSpeed"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("GroundClearance"), TEXT("SKKBBody"), TEXT("Contact") },
+		{ TEXT("AltitudeTraceRange"), TEXT("SKKBBody"), TEXT("Contact") },
+	};
+
+	/** Every field of FSKKBScoreParams, in the named group it belongs to. */
+	const FSKKBExpectedSlot GSKKBTuningLayoutScoreRows[] =
+	{
+		{ TEXT("ComboWindowSeconds"), TEXT("Combo"), nullptr },
+		{ TEXT("MultMax"), TEXT("Combo"), nullptr },
+		{ TEXT("InterruptPayoutRatio"), TEXT("Combo"), nullptr },
+		{ TEXT("PlanetContactRearmSeconds"), TEXT("Combo"), nullptr },
+		{ TEXT("RateMove"), TEXT("SpeedIncome"), nullptr },
+		{ TEXT("RateMid"), TEXT("SpeedIncome"), nullptr },
+		{ TEXT("RateHigh"), TEXT("SpeedIncome"), nullptr },
+		{ TEXT("RateBurn"), TEXT("SpeedIncome"), nullptr },
+		{ TEXT("SpeedMoveMin"), TEXT("SpeedIncome"), nullptr },
+		{ TEXT("SpeedMid"), TEXT("SpeedIncome"), nullptr },
+		{ TEXT("SpeedHigh"), TEXT("SpeedIncome"), nullptr },
+		{ TEXT("SpeedBurnTier"), TEXT("SpeedIncome"), nullptr },
+		{ TEXT("NearMiss"), TEXT("NearMiss"), nullptr },
+		{ TEXT("NearMissBurnBase"), TEXT("NearMiss"), nullptr },
+		{ TEXT("NearMissClearanceM"), TEXT("NearMiss"), nullptr },
+		{ TEXT("NearMissRearmScale"), TEXT("NearMiss"), nullptr },
+		{ TEXT("NearMissMinSpeed"), TEXT("NearMiss"), nullptr },
+		{ TEXT("SharpTurn"), TEXT("SharpTurn"), nullptr },
+		{ TEXT("SharpTurnAngleDeg"), TEXT("SharpTurn"), nullptr },
+		{ TEXT("SharpTurnRateRatio"), TEXT("SharpTurn"), nullptr },
+		{ TEXT("SharpTurnMinSpeed"), TEXT("SharpTurn"), nullptr },
+		{ TEXT("SharpTurnCooldownSeconds"), TEXT("SharpTurn"), nullptr },
+		{ TEXT("Drift"), TEXT("Drift"), nullptr },
+		{ TEXT("Delivery"), TEXT("Delivery"), nullptr },
+		{ TEXT("EnergyMax"), TEXT("Energy"), nullptr },
+		{ TEXT("AfterburnerEnergyCost"), TEXT("Energy"), nullptr },
+	};
+
+	FString DescribeSKKBSlotSubgroup(const FSKKBTuningSlot& Slot)
+	{
+		return Slot.Subgroup.IsNone() ? FString(TEXT("None")) : Slot.Subgroup.ToString();
+	}
+
+	const FSKKBExpectedSlot* FindSKKBExpectedSlot(
+		const FSKKBExpectedSlot* Rows, int32 RowCount, FName FieldName)
+	{
+		for (int32 RowIndex = 0; RowIndex < RowCount; ++RowIndex)
+		{
+			if (FName(Rows[RowIndex].Name) == FieldName)
+			{
+				return &Rows[RowIndex];
+			}
+		}
+		return nullptr;
+	}
+
+	/**
+	 * Whether a table row names a field of Struct: any field in the chain normally, or (for the own-fields table) only
+	 * a field Struct declares itself. FindPropertyByName searches the super chain, so without the owner check an
+	 * own-fields row for an inherited field would pass the table check while the classification loop skipped it.
+	 */
+	bool DoesSKKBRowMatchStruct(UStruct& Struct, const TCHAR* Name, bool bOwnFieldsOnly)
+	{
+		const FProperty* Found = Struct.FindPropertyByName(FName(Name));
+		return Found != nullptr && (!bOwnFieldsOnly || Found->GetOwnerStruct() == &Struct);
+	}
+
+	/** Checks one ship struct's every field against its table, and the table against the struct. */
+	void CheckSKKBShipFields(
+		FAutomationTestBase& Test,
+		UStruct* Struct,
+		FName StructMember,
+		const FSKKBExpectedSlot* Rows,
+		int32 RowCount,
+		bool bOwnFieldsOnly)
+	{
+		for (TFieldIterator<FProperty> PropertyIt(Struct); PropertyIt; ++PropertyIt)
+		{
+			if (bOwnFieldsOnly && PropertyIt->GetOwnerStruct() != Struct)
+			{
+				continue;
+			}
+			// A field the details view makes no row for is not part of the layout; it needs no table row.
+			if (!SKKBTuningLayout::IsDetailsRow(**PropertyIt))
+			{
+				continue;
+			}
+
+			const FSKKBExpectedSlot* Row = FindSKKBExpectedSlot(Rows, RowCount, PropertyIt->GetFName());
+			if (Row == nullptr)
+			{
+				Test.AddError(FString::Printf(
+					TEXT("%s.%s has no row in this test's table; add it to SKKBTuningLayout and to this test."),
+					*Struct->GetName(), *PropertyIt->GetName()));
+				continue;
+			}
+
+			const FSKKBTuningSlot Slot = SKKBTuningLayout::ClassifyShipField(**PropertyIt, StructMember);
+			const FString Label = FString::Printf(TEXT("%s.%s"), *Struct->GetName(), *PropertyIt->GetName());
+			Test.TestEqualSensitive(*FString::Printf(TEXT("%s group"), *Label),
+				Slot.Group.ToString(), FString(Row->Group));
+			Test.TestEqualSensitive(*FString::Printf(TEXT("%s subgroup"), *Label),
+				DescribeSKKBSlotSubgroup(Slot),
+				Row->Subgroup == nullptr ? FString(TEXT("None")) : FString(Row->Subgroup));
+		}
+
+		for (int32 RowIndex = 0; RowIndex < RowCount; ++RowIndex)
+		{
+			if (!DoesSKKBRowMatchStruct(*Struct, Rows[RowIndex].Name, bOwnFieldsOnly))
+			{
+				Test.AddError(FString::Printf(
+					TEXT("%s.%s is in this test's table but not in the struct; remove its row."),
+					*Struct->GetName(), Rows[RowIndex].Name));
+			}
+		}
+	}
+
+	/** Checks every FSKKBScoreParams field against its table; every field must have a named group. */
+	void CheckSKKBScoreFields(
+		FAutomationTestBase& Test,
+		const FSKKBExpectedSlot* Rows,
+		int32 RowCount)
+	{
+		UStruct* Struct = FSKKBScoreParams::StaticStruct();
+		for (TFieldIterator<FProperty> PropertyIt(Struct); PropertyIt; ++PropertyIt)
+		{
+			// A field the details view makes no row for is not part of the layout; it needs no table row.
+			if (!SKKBTuningLayout::IsDetailsRow(**PropertyIt))
+			{
+				continue;
+			}
+
+			const FSKKBExpectedSlot* Row = FindSKKBExpectedSlot(Rows, RowCount, PropertyIt->GetFName());
+			if (Row == nullptr)
+			{
+				Test.AddError(FString::Printf(
+					TEXT("%s.%s has no row in this test's table; add it to SKKBTuningLayout and to this test."),
+					*Struct->GetName(), *PropertyIt->GetName()));
+				continue;
+			}
+
+			const FSKKBTuningSlot Slot = SKKBTuningLayout::ClassifyScoreField(**PropertyIt);
+			const FString Label = FString::Printf(TEXT("%s.%s"), *Struct->GetName(), *PropertyIt->GetName());
+			Test.TestEqualSensitive(*FString::Printf(TEXT("%s group"), *Label),
+				Slot.Group.ToString(), FString(Row->Group));
+			Test.TestTrue(*FString::Printf(TEXT("%s must not fall into Other"), *Label),
+				Slot.Group != SKKBTuningLayout::ScoreOtherGroup && !Slot.Group.IsNone());
+		}
+
+		for (int32 RowIndex = 0; RowIndex < RowCount; ++RowIndex)
+		{
+			if (Struct->FindPropertyByName(FName(Rows[RowIndex].Name)) == nullptr)
+			{
+				Test.AddError(FString::Printf(
+					TEXT("%s.%s is in this test's table but not in the struct; remove its row."),
+					*Struct->GetName(), Rows[RowIndex].Name));
+			}
+		}
+	}
+
+	/** The rows the real details layout generated for one object: count and innermost group per property. */
+	struct FSKKBGeneratedRows
+	{
+		TMap<FName, int32> CountByProperty;
+		TMap<FName, FName> GroupByProperty;
+		TSet<FName> CategoryNames;
+
+		int32 Count(FName PropertyName) const
+		{
+			const int32* Found = CountByProperty.Find(PropertyName);
+			return Found ? *Found : 0;
+		}
+	};
+
+	void CollectSKKBGeneratedRows(
+		const TSharedRef<IDetailTreeNode>& Node, FName Category, FName Group, FSKKBGeneratedRows& OutRows)
+	{
+		const EDetailNodeType NodeType = Node->GetNodeType();
+		const FName NodeName = Node->GetNodeName();
+		if (NodeType == EDetailNodeType::Category && !NodeName.IsNone())
+		{
+			if (Category.IsNone())
+			{
+				Category = NodeName;
+				OutRows.CategoryNames.Add(NodeName);
+			}
+			else
+			{
+				Group = NodeName;
+			}
+		}
+		else if (NodeType == EDetailNodeType::Item)
+		{
+			if (Node->GetRow().IsValid())
+			{
+				OutRows.CountByProperty.FindOrAdd(NodeName)++;
+				OutRows.GroupByProperty.Add(NodeName, Group);
+			}
+			else
+			{
+				// A group's header row: the group name that its child property rows belong to.
+				Group = NodeName;
+			}
+		}
+
+		TArray<TSharedRef<IDetailTreeNode>> Children;
+		Node->GetChildren(Children, true);
+		for (const TSharedRef<IDetailTreeNode>& Child : Children)
+		{
+			CollectSKKBGeneratedRows(Child, Category, Group, OutRows);
+		}
+	}
+
+	/**
+	 * Generates the real details layout for Object through the property row generator the details panel uses,
+	 * with Customization registered for CustomizedClass. Unlike the classifier tests, this catches a category
+	 * the customization loses after classification.
+	 */
+	bool BuildSKKBGeneratedRows(
+		FAutomationTestBase& Test,
+		UObject* Object,
+		UStruct* CustomizedClass,
+		const FOnGetDetailCustomizationInstance& Customization,
+		FSKKBGeneratedRows& OutRows)
+	{
+		FPropertyEditorModule& PropertyEditor = FModuleManager::LoadModuleChecked<FPropertyEditorModule>(TEXT("PropertyEditor"));
+		const TSharedRef<IPropertyRowGenerator> Generator = PropertyEditor.CreatePropertyRowGenerator(FPropertyRowGeneratorArgs());
+		Generator->RegisterInstancedCustomPropertyLayout(CustomizedClass, Customization);
+		Generator->SetObjects(TArray<UObject*>{ Object });
+
+		const TArray<TSharedRef<IDetailTreeNode>>& Roots = Generator->GetRootTreeNodes();
+		if (Roots.Num() == 0)
+		{
+			Test.AddError(FString::Printf(TEXT("No details layout was generated for %s"), *Object->GetClass()->GetName()));
+			return false;
+		}
+		for (const TSharedRef<IDetailTreeNode>& Root : Roots)
+		{
+			CollectSKKBGeneratedRows(Root, NAME_None, NAME_None, OutRows);
+		}
+		return true;
+	}
+}
+
+BEGIN_DEFINE_SPEC(FSKKBTuningLayoutSpec, "SeikanKyubin.Editor.TuningLayout",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+END_DEFINE_SPEC(FSKKBTuningLayoutSpec)
+
+void FSKKBTuningLayoutSpec::Define()
+{
+	It("classifies every field the ship class declares", [this]()
+	{
+		CheckSKKBShipFields(*this, USKKBShipTuning::StaticClass(), NAME_None,
+			GSKKBTuningLayoutShipOwnRows, UE_ARRAY_COUNT(GSKKBTuningLayoutShipOwnRows), true);
+	});
+
+	It("treats only fields a details view can show as layout rows", [this]()
+	{
+		UClass* TuningClass = USKKBTuningLayoutSizeCollisionTuning::StaticClass();
+		const auto Check = [this, TuningClass](const TCHAR* FieldName, bool bExpectedRow)
+		{
+			const FProperty* Property = FindFProperty<FProperty>(TuningClass, FName(FieldName));
+			if (!TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property))
+			{
+				return;
+			}
+			TestEqual(*FString::Printf(TEXT("%s is %sa details row"), FieldName, bExpectedRow ? TEXT("") : TEXT("not ")),
+				SKKBTuningLayout::IsDetailsRow(*Property), bExpectedRow);
+		};
+
+		Check(TEXT("ModelRadiusM"), true);
+		Check(TEXT("CollidingSizeValue"), true);
+		// Not editable, hidden on an instance, and an inline edit condition: the property editor makes no row for any
+		// of them, so the layout must skip them instead of reporting a missing handle.
+		Check(TEXT("NotEditableValue"), false);
+		Check(TEXT("HiddenOnInstanceValue"), false);
+		Check(TEXT("bEnableSomething"), false);
+	});
+
+	It("rejects an own-fields row that names an inherited field", [this]()
+	{
+		UStruct* Struct = USKKBShipTuning::StaticClass();
+		// Control is inherited from UFlightControlTuning: FindPropertyByName finds it, so without the owner check an
+		// own-fields row for it would pass the table check while the classification loop skipped it.
+		TestTrue(TEXT("Control is in the class's chain"), Struct->FindPropertyByName(FName(TEXT("Control"))) != nullptr);
+		TestFalse(TEXT("Control is not an own field"),
+			DoesSKKBRowMatchStruct(*Struct, TEXT("Control"), true));
+		TestTrue(TEXT("Control is a field of the chain"),
+			DoesSKKBRowMatchStruct(*Struct, TEXT("Control"), false));
+		TestTrue(TEXT("ModelRadiusM is an own field"),
+			DoesSKKBRowMatchStruct(*Struct, TEXT("ModelRadiusM"), true));
+	});
+
+	It("classifies every Control field", [this]()
+	{
+		CheckSKKBShipFields(*this, FFlightControlParams::StaticStruct(), SKKBTuningLayout::ControlStructMember,
+			GSKKBTuningLayoutControlRows, UE_ARRAY_COUNT(GSKKBTuningLayoutControlRows), false);
+	});
+
+	It("classifies every Body field", [this]()
+	{
+		CheckSKKBShipFields(*this, FFlightBodyParams::StaticStruct(), SKKBTuningLayout::BodyStructMember,
+			GSKKBTuningLayoutBodyRows, UE_ARRAY_COUNT(GSKKBTuningLayoutBodyRows), false);
+	});
+
+	It("classifies the Speed Effects and unknown categories", [this]()
+	{
+		UStruct* TestStruct = FSKKBTuningLayoutTestParams::StaticStruct();
+		const auto Check = [this, TestStruct](const TCHAR* FieldName, FName StructMember, const TCHAR* ExpectedGroup, const TCHAR* ExpectedSubgroup)
+		{
+			const FProperty* Property = TestStruct->FindPropertyByName(FName(FieldName));
+			if (Property == nullptr)
+			{
+				AddError(FString::Printf(TEXT("FSKKBTuningLayoutTestParams.%s is missing"), FieldName));
+				return;
+			}
+
+			const FSKKBTuningSlot Slot = SKKBTuningLayout::ClassifyShipField(*Property, StructMember);
+			TestEqualSensitive(*FString::Printf(TEXT("%s group"), FieldName),
+				Slot.Group.ToString(), FString(ExpectedGroup));
+			TestEqualSensitive(*FString::Printf(TEXT("%s subgroup"), FieldName),
+				DescribeSKKBSlotSubgroup(Slot), FString(ExpectedSubgroup));
+		};
+
+		Check(TEXT("TrailWidthM"), NAME_None, TEXT("Effects"), TEXT("Trail"));
+		Check(TEXT("DustWidthM"), NAME_None, TEXT("Effects"), TEXT("SpeedLines"));
+		Check(TEXT("SparkleValue"), NAME_None, TEXT("Effects"), TEXT("Other"));
+		Check(TEXT("UnlistedValue"), NAME_None, TEXT("Size"), TEXT("Other"));
+		Check(TEXT("UnlistedValue"), SKKBTuningLayout::ControlStructMember, TEXT("FlightAndCamera"), TEXT("Other"));
+		Check(TEXT("UnlistedValue"), SKKBTuningLayout::BodyStructMember, TEXT("SKKBBody"), TEXT("Other"));
+	});
+
+	It("classifies every score field into a named group", [this]()
+	{
+		CheckSKKBScoreFields(*this, GSKKBTuningLayoutScoreRows, UE_ARRAY_COUNT(GSKKBTuningLayoutScoreRows));
+	});
+
+	It("keeps the Size category when a field's original Category is Size", [this]()
+	{
+		USKKBTuningLayoutSizeCollisionTuning* Tuning =
+			NewObject<USKKBTuningLayoutSizeCollisionTuning>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the collision test tuning"), Tuning))
+		{
+			return;
+		}
+
+		FSKKBGeneratedRows Rows;
+		if (!BuildSKKBGeneratedRows(*this, Tuning, USKKBShipTuning::StaticClass(),
+			FOnGetDetailCustomizationInstance::CreateStatic(&FSKKBShipTuningCustomization::MakeInstance), Rows))
+		{
+			return;
+		}
+
+		TestTrue(TEXT("the Size category is still generated"),
+			Rows.CategoryNames.Contains(FName(TEXT("Size"))));
+		TestEqual(TEXT("ModelRadiusM is generated exactly once"), Rows.Count(FName(TEXT("ModelRadiusM"))), 1);
+		TestEqual(TEXT("ModelYawDeg is generated exactly once"), Rows.Count(FName(TEXT("ModelYawDeg"))), 1);
+		TestEqual(TEXT("CollisionRadiusM is generated exactly once"), Rows.Count(FName(TEXT("CollisionRadiusM"))), 1);
+		TestEqual(TEXT("the colliding field is generated exactly once"), Rows.Count(FName(TEXT("CollidingSizeValue"))), 1);
+
+		// The fields the details view cannot show get no row (and no "missing handle" error).
+		TestEqual(TEXT("an uneditable field is not generated"), Rows.Count(FName(TEXT("NotEditableValue"))), 0);
+		TestEqual(TEXT("an instance-hidden field is not generated"), Rows.Count(FName(TEXT("HiddenOnInstanceValue"))), 0);
+		TestEqual(TEXT("an inline edit condition is not generated"), Rows.Count(FName(TEXT("bEnableSomething"))), 0);
+
+		const FName* CollidingGroup = Rows.GroupByProperty.Find(FName(TEXT("CollidingSizeValue")));
+		TestTrue(TEXT("the colliding field is in the Other group"),
+			CollidingGroup != nullptr && *CollidingGroup == FName(TEXT("Other")));
+	});
+
+	It("keeps the Combo category when a field's original Category is Combo", [this]()
+	{
+		USKKBTuningLayoutScoreCollisionTuning* Tuning =
+			NewObject<USKKBTuningLayoutScoreCollisionTuning>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the score collision test tuning"), Tuning))
+		{
+			return;
+		}
+
+		FSKKBGeneratedRows Rows;
+		if (!BuildSKKBGeneratedRows(*this, Tuning, USKKBScoreTuning::StaticClass(),
+			FOnGetDetailCustomizationInstance::CreateStatic(&FSKKBScoreTuningCustomization::MakeInstance), Rows))
+		{
+			return;
+		}
+
+		TestTrue(TEXT("the Combo category is still generated"),
+			Rows.CategoryNames.Contains(FName(TEXT("Combo"))));
+		TestEqual(TEXT("ComboWindowSeconds is generated exactly once"), Rows.Count(FName(TEXT("ComboWindowSeconds"))), 1);
+		TestEqual(TEXT("the colliding field is generated exactly once"), Rows.Count(FName(TEXT("CollidingComboValue"))), 1);
+		TestTrue(TEXT("the Energy category is still generated"),
+			Rows.CategoryNames.Contains(FName(TEXT("Energy"))));
+	});
+
+	It("keeps the default layout when the score handle is invalid", [this]()
+	{
+		// The customization must not hide anything before it knows the Score handle is usable: with an invalid
+		// handle the default (ungrouped) layout is all the planner has, and hiding it would show an empty panel.
+		AddExpectedErrorPlain(
+			TEXT("Score tuning layout: no handle for USKKBScoreTuning.Score; the score rows are missing."),
+			EAutomationExpectedErrorFlags::Contains, 1);
+
+		USKKBTuningLayoutNoScoreTuning* Tuning =
+			NewObject<USKKBTuningLayoutNoScoreTuning>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the missing-Score test tuning"), Tuning))
+		{
+			return;
+		}
+
+		FSKKBGeneratedRows Rows;
+		// A missing layout is the defect: the assertions below then fail with the expected counts.
+		BuildSKKBGeneratedRows(*this, Tuning, USKKBTuningLayoutNoScoreTuning::StaticClass(),
+			FOnGetDetailCustomizationInstance::CreateStatic(&FSKKBScoreTuningCustomization::MakeInstance), Rows);
+
+		TestTrue(TEXT("the default category is still generated"),
+			Rows.CategoryNames.Contains(FName(TEXT("TestDefault"))));
+		TestEqual(TEXT("the default field is generated exactly once"), Rows.Count(FName(TEXT("DefaultValue"))), 1);
+		for (const FName& Group : SKKBTuningLayout::GetScoreGroups())
+		{
+			TestFalse(*FString::Printf(TEXT("the %s group is not created"), *Group.ToString()),
+				Rows.CategoryNames.Contains(Group));
+		}
+	});
+
+	It("keeps the default layout when the ship handles are invalid", [this]()
+	{
+		// Control and Body are both required: the customization re-adds every nested row through their handles,
+		// so with either invalid the default (ungrouped) layout must stay, not a panel with whole groups missing.
+		AddExpectedErrorPlain(
+			TEXT("Ship tuning layout: no handle for UFlightControlTuning.Control; the Flight and Camera rows are missing."),
+			EAutomationExpectedErrorFlags::Contains, 1);
+		AddExpectedErrorPlain(
+			TEXT("Ship tuning layout: no handle for UFlightControlTuning.Body; the Body rows are missing."),
+			EAutomationExpectedErrorFlags::Contains, 1);
+
+		USKKBTuningLayoutNoStructsTuning* Tuning =
+			NewObject<USKKBTuningLayoutNoStructsTuning>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the missing-structs test tuning"), Tuning))
+		{
+			return;
+		}
+
+		FSKKBGeneratedRows Rows;
+		// A missing layout is the defect: the assertions below then fail with the expected counts.
+		BuildSKKBGeneratedRows(*this, Tuning, USKKBTuningLayoutNoStructsTuning::StaticClass(),
+			FOnGetDetailCustomizationInstance::CreateStatic(&FSKKBShipTuningCustomization::MakeInstance), Rows);
+
+		TestTrue(TEXT("the default category is still generated"),
+			Rows.CategoryNames.Contains(FName(TEXT("TestDefault"))));
+		TestEqual(TEXT("the default field is generated exactly once"), Rows.Count(FName(TEXT("DefaultValue"))), 1);
+		for (const FName& Category : SKKBTuningLayout::GetShipCategories())
+		{
+			TestFalse(*FString::Printf(TEXT("the %s category is not created"), *Category.ToString()),
+				Rows.CategoryNames.Contains(Category));
+		}
+	});
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

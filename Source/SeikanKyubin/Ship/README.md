@@ -1,18 +1,18 @@
-# Seikan ship
+# SKKB ship
 
-`ASeikanShipPawn` is the game's ship: the FlightControl plugin's ship with the game's transport model, the attach
+`ASKKBShipPawn` is the game's ship: the FlightControl plugin's ship with the game's transport model, the attach
 points gameplay reads and the distance to the solar system's centre. The plugin owns the flight, the camera and the
 flight input; this page covers what gameplay adds on top. For the flight itself, see
 [the plugin README](../../../Plugins/FlightControl/README.md).
 
 ## Getting the ship
 
-Use `ASeikanShipPawn::GetPlayerShip(WorldContextObject)`. It returns player 0's ship, or `nullptr` when there is no
-world, no player controller or no Seikan ship as the pawn, so always check it. Do not `Cast` the pawn yourself: this
+Use `ASKKBShipPawn::GetPlayerShip(WorldContextObject)`. It returns player 0's ship, or `nullptr` when there is no
+world, no player controller or no SKKB ship as the pawn, so always check it. Do not `Cast` the pawn yourself: this
 is the one place to change if the ship is replaced.
 
 ```cpp
-if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
+if (ASKKBShipPawn* Ship = ASKKBShipPawn::GetPlayerShip(this))
 {
 	const FFlightTelemetry Telemetry = Ship->GetTelemetry();
 	const float DistanceToCentreM = Ship->GetDistanceToSystemCentreM();
@@ -20,7 +20,7 @@ if (ASeikanShipPawn* Ship = ASeikanShipPawn::GetPlayerShip(this))
 }
 ```
 
-The ship also carries the score and combo system: `GetScoreComponent()` returns its `USeikanScoreComponent`. See
+The ship also carries the score and combo system: `GetScoreComponent()` returns its `USKKBScoreComponent`. See
 [the score README](../Score/README.md) for the rules, the tuning asset, the delivery and match-end hooks, the
 `NearMissTarget` tag, the audio delegates and the debug commands.
 
@@ -74,7 +74,7 @@ The plugin's hooks, used as they are:
   outgoing velocity.
 - `BlockInput(Reason, Mask)` / `UnblockInput(Reason)` — silence flight inputs for a named reason, e.g. while a
   dialogue is open, using the plugin's `EFlightInputMask` bits. Blocking `Pitch` alone still levels off; block
-  `Pitch | AutoLevel` to hold the attitude. Take the reason from `Ship/SeikanShipReasons.h`, and add a constant
+  `Pitch | AutoLevel` to hold the attitude. Take the reason from `Ship/SKKBShipReasons.h`, and add a constant
   there for a new one (e.g. `Dialogue`): C++ callers then get a compile-time check against a typo. Blueprint calls
   type the name by hand, so copy the constant's text exactly. Unblocking a reason that is not blocked logs
   `UnblockInput: no input block for reason '<Reason>'` under `LogFlightControl`, once per reason per process (the
@@ -86,11 +86,11 @@ README's "Gameplay hooks" section has the details.
 
 ## Tuning the ship
 
-The ship's numbers are one data asset: `/Game/Ship/DA_SeikanShipTuning`, a `USeikanShipTuning`. `BP_SeikanShip`'s
+The ship's numbers are one data asset: `/Game/Ship/DA_SKKBShipTuning`, a `USKKBShipTuning`. `BP_SKKBShip`'s
 `Tuning` points at it, and every ship spawned from the Blueprint flies it. A tuning pass edits the asset, not C++.
 
-**The asset and the C++ defaults.** `USeikanShipTuning`'s class defaults are the game's numbers: the constructor in
-`SeikanShipTuning.cpp` assigns the game's own values (the prototype's speed, view, drift and camera numbers, and the
+**The asset and the C++ defaults.** `USKKBShipTuning`'s class defaults are the game's numbers: the constructor in
+`SKKBShipTuning.cpp` assigns the game's own values (the prototype's speed, view, drift and camera numbers, and the
 sizes `ModelRadiusM`, `ModelYawDeg` and `CollisionRadiusM`); every other `Control.*` and `Body.*` field follows the
 plugin structs' member initialisers. `seikan.Tune` prints a field as `Path = value`, e.g. `Control.TopSpeed = 60`.
 These class defaults are what an asset's unedited fields follow, and UE saves only the fields of an asset that
@@ -101,7 +101,7 @@ differ from them, so:
 - putting a field back to its default makes it follow C++ again.
 
 Changing a C++ default therefore changes every asset that leaves that field unedited. The test
-`SeikanKyubin.Ship.TuningDefaults` in `Tests/SeikanShipTuningDefaults.spec.cpp` pins every class default in one
+`SeikanKyubin.Ship.TuningDefaults` in `Tests/SKKBShipTuningDefaults.spec.cpp` pins every class default in one
 table; a changed default fails it with the field's path and the old and new values, and a new tunable field fails
 it until it has a row. When either change is intended, update that table in the same commit — never to silence a
 failure you did not mean.
@@ -119,7 +119,7 @@ in one final **Other** group. `Body.GroundClearance` is read-only and always equ
 collision radius instead. The score asset (`/Game/Score/DA_ScoreTuning`) is laid out in Combo, Speed Income, Near
 Miss, Sharp Turn, Drift, Delivery, Energy and Other, and [the score README](../Score/README.md) has its numbers.
 
-In a game world, a ship with an empty `Tuning` (a pure C++ ship) flies the `USeikanShipTuning` class defaults and
+In a game world, a ship with an empty `Tuning` (a pure C++ ship) flies the `USKKBShipTuning` class defaults and
 warns once in PIE. A plain `UFlightControlTuning` asset, the plugin's own class, is flown for `Body` and `Control`
 while the size (and, later, the effects) stay the class defaults; the ship warns once about that too.
 
@@ -156,17 +156,17 @@ asset is one binary file with no file lock, so let one person edit it at a time 
 **`seikan.Tune`.** In a development build, with the game running (PIE, or a packaged Development build; the command
 refuses a world that is not a game world), the console command lists and sets the same values:
 
-1. Open the console (`` ` ``) and type `seikan.Tune`: it lists the first Seikan ship's values. On a plain plugin
+1. Open the console (`` ` ``) and type `seikan.Tune`: it lists the first SKKB ship's values. On a plain plugin
    tuning the listing also shows the size rows, which the command cannot set (explained below).
    Its header names the ship and the tuning it flies, e.g.
-   `seikan.Tune: <Ship>: flies /Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning`; each row is one `Path = value`
+   `seikan.Tune: <Ship>: flies /Game/Ship/DA_SKKBShipTuning.DA_SKKBShipTuning`; each row is one `Path = value`
    line, e.g. `Control.TopSpeed = 60`, `Control.AfterburnerMultiplier = 1.666667` or
-   `Control.bChaseCamera = true`. A ship with no tuning asset says `flies the USeikanShipTuning class defaults`,
-   and a plain plugin tuning adds `seikan.Tune: size values from the USeikanShipTuning class defaults` and lists
+   `Control.bChaseCamera = true`. A ship with no tuning asset says `flies the USKKBShipTuning class defaults`,
+   and a plain plugin tuning adds `seikan.Tune: size values from the USKKBShipTuning class defaults` and lists
    its own `Body.GroundClearance` (it authors it).
-2. `seikan.Tune TopSpeed 70` writes the value into every distinct tuning asset the Seikan ships fly, once per
+2. `seikan.Tune TopSpeed 70` writes the value into every distinct tuning asset the SKKB ships fly, once per
    asset, and prints one line per asset:
-   `/Game/Ship/DA_SeikanShipTuning.DA_SeikanShipTuning: Control.TopSpeed = 70 (1 ship; marked unsaved, save the asset to keep it)`.
+   `/Game/Ship/DA_SKKBShipTuning.DA_SKKBShipTuning: Control.TopSpeed = 70 (1 ship; marked unsaved, save the asset to keep it)`.
    Two ships on one asset print `(2 ships; ...)` and change together. The name is a full path
    (`Control.TopSpeed`) or a leaf exactly one value has (`TopSpeed`), ignoring case; a bool takes
    `true`/`false`/`1`/`0`. A value outside the property's editor limits (`ClampMin`/`ClampMax`) is refused and the
@@ -176,21 +176,21 @@ refuses a world that is not a game world), the console command lists and sets th
 
    A ship on the class defaults is left alone:
    `seikan.Tune: <Ship> flies the class defaults (no tuning asset); left unchanged`. The size fields exist only on
-   a `USeikanShipTuning`, so a plain plugin tuning refuses them:
-   `seikan.Tune: ModelRadiusM is only on a USeikanShipTuning asset; <asset> is not one`. `Body.GroundClearance` is
-   always refused: on a `USeikanShipTuning`,
+   a `USKKBShipTuning`, so a plain plugin tuning refuses them:
+   `seikan.Tune: ModelRadiusM is only on a USKKBShipTuning asset; <asset> is not one`. `Body.GroundClearance` is
+   always refused: on a `USKKBShipTuning`,
    `seikan.Tune: Body.GroundClearance is derived from CollisionRadiusM; set CollisionRadiusM instead`; on a plain
    tuning,
-   `seikan.Tune: Body.GroundClearance belongs to a plain tuning; only a USeikanShipTuning derives it from CollisionRadiusM`.
+   `seikan.Tune: Body.GroundClearance belongs to a plain tuning; only a USKKBShipTuning derives it from CollisionRadiusM`.
    Setting `Body.Friction` or `Body.Restitution` adds `<Path> takes effect when the ship next spawns (restart PIE)`,
    e.g. `Body.Restitution takes effect when the ship next spawns (restart PIE)`.
 3. The output is for reading the result back; there is no constructor line to paste. A value you want in C++ is a
-   deliberate default change: edit `SeikanShipTuning.cpp` and update `SeikanShipTuningDefaults.spec.cpp`, per the
+   deliberate default change: edit `SKKBShipTuning.cpp` and update `SKKBShipTuningDefaults.spec.cpp`, per the
    tripwire above.
 
 **Japanese field names and tooltips.** The details panel is localized in the editor only, through three editor
-localization targets: `SeikanEditorPropertyNames` (field names), `SeikanEditorToolTips` (tooltips) and
-`SeikanEditorText` (the group names and the overridden tooltips in the `SeikanKyubinEditor` module). Their configs
+localization targets: `SKKBEditorPropertyNames` (field names), `SKKBEditorToolTips` (tooltips) and
+`SKKBEditorText` (the group names and the overridden tooltips in the `SeikanKyubinEditor` module). Their configs
 are in `Config/Localization/`, their text is under `Content/Localization/<Target>/` with the Japanese in the `ja`
 `.po` files, and they are registered in `Config/DefaultEditor.ini`. They are editor-only: not part of the game's
 localization, never staged. C++ stays ASCII; Japanese lives in the `.po` files and the READMEs.
@@ -201,7 +201,7 @@ files, compiles the localization, exports the `.po` files, and lists every entry
 never invents Japanese: write the missing entries in the `ja` `.po` files and run it again. An open editor shows
 newly compiled text only after a restart. Designers work in the Japanese editor; their guide is below.
 
-**Size and collision.** The visible mesh is `ShipModelMesh` on `BP_SeikanShip` (the ship owner's edit; setting the
+**Size and collision.** The visible mesh is `ShipModelMesh` on `BP_SKKBShip` (the ship owner's edit; setting the
 `ShipModel` component's own mesh is overwritten on construction). `ModelRadiusM` is its bounding-sphere radius in
 metres: the model is scaled until its bounds have it, and `ModelYawDeg` turns its nose onto +X; the attach point
 anchors follow its bounds. At runtime, set `ShipModelMesh` and call `ApplyShipTuning()`. `CollisionRadiusM` scales the
@@ -212,7 +212,7 @@ collision scale. Attach anything a feature owns to an attach point or `GetVisual
 body's scale is the collision radius, not 1.
 
 To change the collision radius, change `CollisionRadiusM` in the asset (try it with
-`seikan.Tune CollisionRadiusM 1.5`), never the collision mesh: `SM_SeikanShipCollision` stays a 1 m sphere and the
+`seikan.Tune CollisionRadiusM 1.5`), never the collision mesh: `SM_SKKBShipCollision` stays a 1 m sphere and the
 body's scale does the rest. In PIE, the console command `show collision` draws the sphere as a wireframe; at the
 default 1 m it sits inside the model, so from the chase camera it is hidden until the radius grows past the hull.
 With the 1 m sphere inside the model (about 5.1 m long), the nose sinks about 1.5 m into a planet before
@@ -222,7 +222,7 @@ With the 1 m sphere inside the model (about 5.1 m long), the nose sinks about 1.
 
 この節は、C++ を触らないプランナー向けです。船とスコアの数値は、エディタで開けるアセットで変えます。
 
-- 船: `Content/Ship/DA_SeikanShipTuning`
+- 船: `Content/Ship/DA_SKKBShipTuning`
 - スコア: `Content/Score/DA_ScoreTuning`
 
 Content Browser の検索でアセット名を入力すると開けます。数値を変えるのはこの2つのアセットだけで、C++ は触りません。
@@ -257,25 +257,25 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 
 ## Attach points
 
-Named places on the ship, one scene component each, read with `GetAttachPoint(ESeikanAttachPoint::...)` (the
+Named places on the ship, one scene component each, read with `GetAttachPoint(ESKKBAttachPoint::...)` (the
 component) or `GetAttachPointTransform(...)` (its world transform); in Blueprint, **Get Attach Point** with a
 dropdown. Attach your effects to the component, or spawn things at its transform.
 
 - `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 3 m forward of the ship's centre); cargo
-  leaves at `GetAttachPointTransform(ESeikanAttachPoint::CargoMuzzle)`. It follows the flight direction, not the
+  leaves at `GetAttachPointTransform(ESKKBAttachPoint::CargoMuzzle)`. It follows the flight direction, not the
   model's bank, so cargo leaves where the ship is going.
 - `WingTipLeft` / `WingTipRight` — on the visual root, at the model's sides, read with
-  `GetAttachPoint(ESeikanAttachPoint::WingTipLeft / WingTipRight)`. They follow the model's bank and extra pitch, so
+  `GetAttachPoint(ESKKBAttachPoint::WingTipLeft / WingTipRight)`. They follow the model's bank and extra pitch, so
   trails and speed effects leave from the visible wings.
 
 ### The table
 
-Every point is a row in `SeikanShipAttachPoints.cpp`:
+Every point is a row in `SKKBShipAttachPoints.cpp`:
 
 ```cpp
 // { Point, Parent, Anchor, Offset (m)[, Mirror] },
-{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.4, 0.0, 0.0) },
-{ ESeikanAttachPoint::WingTipRight, ESeikanAttachParent::Visual, ESeikanAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESeikanAttachPoint::WingTipLeft },
+{ ESKKBAttachPoint::CargoMuzzle, ESKKBAttachParent::Body, ESKKBAttachAnchor::Nose, FVector(0.4, 0.0, 0.0) },
+{ ESKKBAttachPoint::WingTipRight, ESKKBAttachParent::Visual, ESKKBAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESKKBAttachPoint::WingTipLeft },
 ```
 
 - **Parent**: `Body` follows the flight direction; `Visual` (the plugin's `VisualRoot`) also follows the model's bank
@@ -286,7 +286,7 @@ Every point is a row in `SeikanShipAttachPoints.cpp`:
 - **Offset**: metres from the anchor, X forward, Y right, Z up.
 - **Mirror** (optional): a second point the row also makes, with Y negated, so a pair stays symmetric.
 
-**Adding a point**: add its name to `ESeikanAttachPoint` in `SeikanShipAttachPoints.h` (anywhere before `Count`),
+**Adding a point**: add its name to `ESKKBAttachPoint` in `SKKBShipAttachPoints.h` (anywhere before `Count`),
 then a row to the table. The ship builds the component, named after the point, and finds it by that name; no
 Blueprint change. The test `SeikanKyubin.Ship.AttachPoints` fails if a name has no row. **Do not rename a point**
 others use: its name is the component's name and the value Blueprint pins store, so add a new point instead.
@@ -299,12 +299,12 @@ others use: its name is the component's name and the value Blueprint pins store,
 2. `seikan.NudgeAttachPoint CargoMuzzle 0.1 0 0` moves a point by metres (X forward, Y right, Z up) on the ships in
    the level, until play ends or the ship respawns. Nudging a mirrored point moves its pair. Each nudge prints the
    point's row with the ship's total offset, e.g.
-   `{ ESeikanAttachPoint::CargoMuzzle, ESeikanAttachParent::Body, ESeikanAttachAnchor::Nose, FVector(0.5, 0.0, 0.0) },`
-3. Paste that row over the old one in `SeikanShipAttachPoints.cpp`, update the pinned rows in
-   `SeikanShipAttachPoints.spec.cpp` ("pins the game's attach point rows"), and build once.
+   `{ ESKKBAttachPoint::CargoMuzzle, ESKKBAttachParent::Body, ESKKBAttachAnchor::Nose, FVector(0.5, 0.0, 0.0) },`
+3. Paste that row over the old one in `SKKBShipAttachPoints.cpp`, update the pinned rows in
+   `SKKBShipAttachPoints.spec.cpp` ("pins the game's attach point rows"), and build once.
 
-**Do not edit `BP_SeikanShip`.** It is a binary asset owned by the ship's owner, and parallel edits conflict.
-Attach your own components in C++ at runtime instead; a `USeikanShipModuleComponent` joins the ship when it
+**Do not edit `BP_SKKBShip`.** It is a binary asset owned by the ship's owner, and parallel edits conflict.
+Attach your own components in C++ at runtime instead; a `USKKBShipModuleComponent` joins the ship when it
 registers (see Adding input below).
 
 ```cpp
@@ -324,7 +324,7 @@ rather than in the Blueprint.
 
 ## Adding input: ship modules
 
-`USeikanShipModuleComponent` is a component that rides on the ship: it brings its own mapping contexts, binds its
+`USKKBShipModuleComponent` is a component that rides on the ship: it brings its own mapping contexts, binds its
 own actions on the ship's enhanced input component, and needs no change to the ship's Blueprint.
 
 - One component per feature. It joins the ship when the component registers and leaves when it is destroyed.
@@ -348,7 +348,7 @@ own actions on the ship's enhanced input component, and needs no change to the s
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Ship/SeikanShipModuleComponent.h"
+#include "Ship/SKKBShipModuleComponent.h"
 #include "ExampleShipModule.generated.h"
 
 class UEnhancedInputComponent;
@@ -356,7 +356,7 @@ class UInputAction;
 class UInputMappingContext;
 
 UCLASS(Blueprintable)
-class SEIKANKYUBIN_API UExampleShipModule : public USeikanShipModuleComponent
+class SEIKANKYUBIN_API UExampleShipModule : public USKKBShipModuleComponent
 {
 	GENERATED_BODY()
 
@@ -387,9 +387,9 @@ void UExampleShipModule::OnRegister()
 {
 	// The ship reads InputContexts inside Super::OnRegister (RegisterModule), so add the context before it.
 	if (ModuleContext && !InputContexts.ContainsByPredicate(
-		[this](const FSeikanShipInputContext& Entry) { return Entry.Context == ModuleContext; }))
+		[this](const FSKKBShipInputContext& Entry) { return Entry.Context == ModuleContext; }))
 	{
-		FSeikanShipInputContext& Entry = InputContexts.AddDefaulted_GetRef();
+		FSKKBShipInputContext& Entry = InputContexts.AddDefaulted_GetRef();
 		Entry.Context = ModuleContext;
 		Entry.Priority = 1; // above the flight's 0; the game's IMC_Global is also 1
 	}
@@ -415,15 +415,15 @@ void UExampleShipModule::OnExampleAction()
 The flight owns the camera's field of view; a gameplay override is set by reason, like an input block:
 
 ```cpp
-Ship->SetFOVOverride(SeikanShipReasons::Aim, 107.51f); // ease the view to 107.51 deg while aiming
-Ship->ClearFOVOverride(SeikanShipReasons::Aim);        // back to the flight's own FOV
+Ship->SetFOVOverride(SKKBShipReasons::Aim, 107.51f); // ease the view to 107.51 deg while aiming
+Ship->ClearFOVOverride(SKKBShipReasons::Aim);        // back to the flight's own FOV
 ```
 
 - The value is a horizontal field of view in degrees, the unit of `UCameraComponent::FieldOfView`; the view eases
   toward it at `FOVInterpSpeed`. Several reasons may be active: the one set last wins, and clearing every reason
   returns to the flight's base FOV plus the afterburner bonus.
 - Aiming uses **107.51**: the prototype's 75° vertical FOV at 16:9, in UE horizontal degrees.
-- The reason comes from `Ship/SeikanShipReasons.h` (`SeikanShipReasons::Aim`), like an input block's: in C++ a
+- The reason comes from `Ship/SKKBShipReasons.h` (`SKKBShipReasons::Aim`), like an input block's: in C++ a
   literal defeats the compile-time typo check, and a Blueprint call must copy the same text. Clearing a reason that
   is not set logs `ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl`, once per reason
   per process (the editor counts as one process, so a later PIE session stays silent); clearing an active reason is
@@ -447,12 +447,12 @@ The plugin README's "Camera" section has more.
 
 ## Speed effects
 
-`USeikanSpeedFxComponent` (the ship's `SpeedFx`) flies two effects: a white ribbon on each wing tip and the lines
-that stream past the camera. `FSeikanSpeedFx` (`SeikanSpeedFx.h`) holds the rules and `USeikanShipTuning` the
+`USKKBSpeedFxComponent` (the ship's `SpeedFx`) flies two effects: a white ribbon on each wing tip and the lines
+that stream past the camera. `FSKKBSpeedFx` (`SKKBSpeedFx.h`) holds the rules and `USKKBShipTuning` the
 numbers; the component measures the ship and the camera each frame and hands the result to Niagara. Only a locally
 controlled ship shows them: on any other ship the trails lay no new points and the lines' strength fades out. It
 builds its Niagara components at `BeginPlay` — the ribbons on `WingTipLeft`/`WingTipRight`, the lines on the ship's
-camera — so `BP_SeikanShip` needs no resave.
+camera — so `BP_SKKBShip` needs no resave.
 
 **Wing tip trails.** The ribbons lay 60 points a second. A new point's opacity is `TrailAlpha` (0.3) times a strength:
 the ship speed's share of the way from `TrailMinSpeedMs` (20 m/s) to `TrailFullSpeedMs` (60 m/s), eased at
@@ -485,14 +485,14 @@ A camera that moves more than `TrailJumpResetM` in one step lights no line in a 
 the same rule that drops the ribbons — and a camera that stops leaves the last lines lying their old way while they
 fade.
 
-The tuning values above are `USeikanShipTuning` properties, one each, so they tune in PIE by name, e.g.
+The tuning values above are `USKKBShipTuning` properties, one each, so they tune in PIE by name, e.g.
 `seikan.Tune DustMinSpeedMs 55` or `seikan.Tune TrailMinSpeedMs 35`; paste the printed line back into
-`SeikanShipTuning.cpp` (see above). The assets are in `Content/FX/Speed/`: `NS_ShipTrail` and `NS_SpeedDust` use
+`SKKBShipTuning.cpp` (see above). The assets are in `Content/FX/Speed/`: `NS_ShipTrail` and `NS_SpeedDust` use
 stock Niagara modules only, and `M_ShipTrail` and `M_SpeedDust` hold the fades. The start box is placed by
 `NS_SpeedDust`'s `ShapeLocation`: its `Offset Mode`, its local offset space (bound to `User.BoxCenter`) and its
 rotation following the camera are load-bearing, so leave its module settings alone — resetting them silently
 misplaces every line, and the recipe rebuilds them. A new Niagara user parameter an asset
-uses needs its name in `SeikanSpeedFxParams` (`SeikanSpeedFxComponent.h`) and its name and type in the matching list
+uses needs its name in `SKKBSpeedFxParams` (`SKKBSpeedFxComponent.h`) and its name and type in the matching list
 of `SeikanKyubin.Ship.SpeedFxComponent`'s spec — `TrailParams` for `NS_ShipTrail`, `DustParams` for `NS_SpeedDust`,
 the shared parameters in both. The spec checks each system's listed names, and a name an asset lacks silently does
 nothing.

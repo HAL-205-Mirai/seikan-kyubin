@@ -34,7 +34,7 @@ struct FScoreStepInput
 /** One score event the HUD can show, with the pool and multiplier right after it. */
 struct FScoreEvent
 {
-	ESeikanScoreEventKind Kind = ESeikanScoreEventKind::NearMiss;
+	ESKKBScoreEventKind Kind = ESKKBScoreEventKind::NearMiss;
 	FString Label;
 	float Base = 0.f;
 	float MultStep = 0.f;
@@ -46,7 +46,7 @@ struct FScoreEvent
 /** One payout of a combo. */
 struct FScoreSettle
 {
-	ESeikanSettleKind Kind = ESeikanSettleKind::Auto;
+	ESKKBSettleKind Kind = ESKKBSettleKind::Auto;
 	double Score = 0.0;
 
 	/** The pool the payout was computed from, before the settle cleared it. */
@@ -89,33 +89,33 @@ namespace ScoreCombo
 {
 	/** One step in the order of 04 §4.4. Dt <= 0 returns an empty frame and changes nothing. */
 	SEIKANKYUBIN_API FScoreFrame Step(FScoreComboState& State, const FScoreStepInput& Input, float Dt,
-		const FSeikanScoreParams& Params);
+		const FSKKBScoreParams& Params);
 
 	/** Pays out an open combo. Nothing when the combo is closed. */
-	SEIKANKYUBIN_API TOptional<FScoreSettle> Settle(FScoreComboState& State, ESeikanSettleKind Kind,
-		const FSeikanScoreParams& Params);
+	SEIKANKYUBIN_API TOptional<FScoreSettle> Settle(FScoreComboState& State, ESKKBSettleKind Kind,
+		const FSKKBScoreParams& Params);
 
 	/** Development hook: applies one event outside a step, as the console commands need. */
-	SEIKANKYUBIN_API FScoreEvent EmitForDebug(FScoreComboState& State, ESeikanScoreEventKind Kind,
-		bool bBurning, const FSeikanScoreParams& Params);
+	SEIKANKYUBIN_API FScoreEvent EmitForDebug(FScoreComboState& State, ESKKBScoreEventKind Kind,
+		bool bBurning, const FSKKBScoreParams& Params);
 
 	/** Restores every field to its default, including the latch set. */
 	SEIKANKYUBIN_API void Reset(FScoreComboState& State);
 
 	/** Flight points per second at SpeedMs; reads speed only, never bBurning. */
-	SEIKANKYUBIN_API float FlightRate(float SpeedMs, const FSeikanScoreParams& Params);
+	SEIKANKYUBIN_API float FlightRate(float SpeedMs, const FSKKBScoreParams& Params);
 
 	// Shared with the near-miss detector.
 
 	/** HUD text for one event kind; burning only changes a near miss. */
-	SEIKANKYUBIN_API FString LabelFor(ESeikanScoreEventKind Kind, bool bBurning);
+	SEIKANKYUBIN_API FString LabelFor(ESKKBScoreEventKind Kind, bool bBurning);
 
 	/** The one place an event changes the state and appends to the frame. */
 	SEIKANKYUBIN_API void ApplyEvent(FScoreComboState& State, FScoreFrame& Frame,
-		ESeikanScoreEventKind Kind, const FString& Label, float Base,
-		const FSeikanScoreEventParams& EventParams, int32 Chain, const FSeikanScoreParams& Params);
+		ESKKBScoreEventKind Kind, const FString& Label, float Base,
+		const FSKKBScoreEventParams& EventParams, int32 Chain, const FSKKBScoreParams& Params);
 
 	/** Geometric near-miss check. Defined in ScoreNearMiss.cpp. */
 	SEIKANKYUBIN_API void DetectNearMiss(FScoreComboState& State, const FScoreStepInput& Input,
-		const FSeikanScoreParams& Params, FScoreFrame& Frame);
+		const FSKKBScoreParams& Params, FScoreFrame& Frame);
 }

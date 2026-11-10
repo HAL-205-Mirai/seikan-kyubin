@@ -8,7 +8,7 @@
 BEGIN_DEFINE_SPEC(FScoreNearMissSpec, "SeikanKyubin.Score.NearMiss",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
-	FSeikanScoreParams P;
+	FSKKBScoreParams P;
 
 	/** A body at PositionM with a 4 m radius, the radius the table's clearance values assume. */
 	static FScoreBody MakeBody(int32 Id, const FVector& PositionM, float RadiusM = 4.f)
@@ -29,12 +29,12 @@ BEGIN_DEFINE_SPEC(FScoreNearMissSpec, "SeikanKyubin.Score.NearMiss",
 		return Input;
 	}
 
-	void ExpectEventKind(const TCHAR* What, ESeikanScoreEventKind Actual, ESeikanScoreEventKind Expected)
+	void ExpectEventKind(const TCHAR* What, ESKKBScoreEventKind Actual, ESKKBScoreEventKind Expected)
 	{
 		TestEqual(What, static_cast<int32>(Actual), static_cast<int32>(Expected));
 	}
 
-	void ExpectSettleKind(const TCHAR* What, ESeikanSettleKind Actual, ESeikanSettleKind Expected)
+	void ExpectSettleKind(const TCHAR* What, ESKKBSettleKind Actual, ESKKBSettleKind Expected)
 	{
 		TestEqual(What, static_cast<int32>(Actual), static_cast<int32>(Expected));
 	}
@@ -60,7 +60,7 @@ void FScoreNearMissSpec::Define()
 		ScoreCombo::DetectNearMiss(State, Input, P, First);
 		if (TestEqual(TEXT("one event"), First.Events.Num(), 1))
 		{
-			ExpectEventKind(TEXT("event kind"), First.Events[0].Kind, ESeikanScoreEventKind::NearMiss);
+			ExpectEventKind(TEXT("event kind"), First.Events[0].Kind, ESKKBScoreEventKind::NearMiss);
 			TestEqual(TEXT("base"), First.Events[0].Base, 200.f, 1e-6f);
 			TestEqual(TEXT("mult step"), First.Events[0].MultStep, 0.25f, 1e-6f);
 			TestEqualSensitive(TEXT("label"), First.Events[0].Label, FString(TEXT("ニアミス")));
@@ -89,7 +89,7 @@ void FScoreNearMissSpec::Define()
 		ScoreCombo::DetectNearMiss(State, Input, P, Frame);
 		if (TestEqual(TEXT("one event"), Frame.Events.Num(), 1))
 		{
-			ExpectEventKind(TEXT("event kind"), Frame.Events[0].Kind, ESeikanScoreEventKind::NearMiss);
+			ExpectEventKind(TEXT("event kind"), Frame.Events[0].Kind, ESKKBScoreEventKind::NearMiss);
 			TestEqual(TEXT("burning base"), Frame.Events[0].Base, 300.f, 1e-6f);
 			TestEqual(TEXT("mult step"), Frame.Events[0].MultStep, 0.25f, 1e-6f);
 			TestEqualSensitive(TEXT("burning label"), Frame.Events[0].Label,
@@ -279,8 +279,8 @@ void FScoreNearMissSpec::Define()
 		ScoreCombo::DetectNearMiss(State, Input, P, Frame);
 		if (TestEqual(TEXT("two events"), Frame.Events.Num(), 2))
 		{
-			ExpectEventKind(TEXT("first kind"), Frame.Events[0].Kind, ESeikanScoreEventKind::NearMiss);
-			ExpectEventKind(TEXT("second kind"), Frame.Events[1].Kind, ESeikanScoreEventKind::NearMiss);
+			ExpectEventKind(TEXT("first kind"), Frame.Events[0].Kind, ESKKBScoreEventKind::NearMiss);
+			ExpectEventKind(TEXT("second kind"), Frame.Events[1].Kind, ESKKBScoreEventKind::NearMiss);
 			TestEqual(TEXT("first base"), Frame.Events[0].Base, 200.f, 1e-6f);
 			TestEqual(TEXT("second base"), Frame.Events[1].Base, 200.f, 1e-6f);
 		}
@@ -322,7 +322,7 @@ void FScoreNearMissSpec::Define()
 				if (TestEqual(TEXT("one settle"), Frame.Settles.Num(), 1))
 				{
 					ExpectSettleKind(TEXT("interrupt settle"), Frame.Settles[0].Kind,
-						ESeikanSettleKind::Interrupt);
+						ESKKBSettleKind::Interrupt);
 					TestEqual(TEXT("interrupt pays the pool and mult"), Frame.Settles[0].Score, 250.0, 1e-9);
 				}
 			}
@@ -364,9 +364,9 @@ void FScoreNearMissSpec::Define()
 		const FScoreFrame Frame = ScoreCombo::Step(State, Input, 1.f / 60.f, P);
 		if (TestEqual(TEXT("two events"), Frame.Events.Num(), 2))
 		{
-			ExpectEventKind(TEXT("near miss first"), Frame.Events[0].Kind, ESeikanScoreEventKind::NearMiss);
+			ExpectEventKind(TEXT("near miss first"), Frame.Events[0].Kind, ESKKBScoreEventKind::NearMiss);
 			ExpectEventKind(TEXT("sharp turn second"), Frame.Events[1].Kind,
-				ESeikanScoreEventKind::SharpTurn);
+				ESKKBScoreEventKind::SharpTurn);
 		}
 	});
 }

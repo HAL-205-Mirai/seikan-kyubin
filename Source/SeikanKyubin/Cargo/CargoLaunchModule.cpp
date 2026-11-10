@@ -4,7 +4,7 @@
 #include "Cargo/CargoTargetingComponent.h"
 #include "EnhancedInputComponent.h"
 #include "Flight/Game/SKKBPlayerController.h"
-#include "Ship/SeikanShipPawn.h"
+#include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
 
 FVector UCargoLaunchModule::GetAimPoint() const
@@ -25,7 +25,7 @@ FVector UCargoLaunchModule::GetAimPoint() const
 
 TArray<FVector> UCargoLaunchModule::GetVolleyAimPoints() const
 {
-	const ASeikanShipPawn* Ship = Cast<ASeikanShipPawn>(GetOwner());
+	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
 	TArray<FCargoTarget> Targets = Ship ? Ship->GetTargetingComponent()->GetTargets() : TArray<FCargoTarget>();
 	Targets.StableSort([](const FCargoTarget& A, const FCargoTarget& B) { return A.IsLocked() && !B.IsLocked(); });
 
@@ -61,7 +61,7 @@ void UCargoLaunchModule::BindShipInput_Implementation(UEnhancedInputComponent* I
 
 void UCargoLaunchModule::QueueVolley()
 {
-	const ASeikanShipPawn* Ship = Cast<ASeikanShipPawn>(GetOwner());
+	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
 	if (ACargoRing* Ring = Ship ? Ship->GetCargoRing() : nullptr)
 	{
 		Ring->QueueVolley(GetVolleyAimPoints());

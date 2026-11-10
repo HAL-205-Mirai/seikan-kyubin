@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Ship/SeikanShipModuleComponent.h"
+#include "Ship/SKKBShipModuleComponent.h"
 #include "CargoLaunchModule.generated.h"
 
 class UInputAction;
@@ -12,7 +12,7 @@ class UInputAction;
  * one cargo at GetAimPoint().
  */
 UCLASS(Blueprintable, ClassGroup = (Ship), meta = (BlueprintSpawnableComponent))
-class SEIKANKYUBIN_API UCargoLaunchModule : public USeikanShipModuleComponent
+class SEIKANKYUBIN_API UCargoLaunchModule : public USKKBShipModuleComponent
 {
 	GENERATED_BODY()
 

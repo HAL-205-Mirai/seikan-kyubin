@@ -20,7 +20,7 @@ public class SeikanKyubin : ModuleRules
 		// DeveloperSettings: the FlightInputSettings spec's EnhancedInputDeveloperSettings.h include.
 		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "DeveloperSettings", "RHI", "ProceduralMeshComponent" });
 
-		// UnrealEd: the ship's PIE automation tests (SeikanShipModulePIE and SeikanShipPauseMenuPIE) end their play session
+		// UnrealEd: the ship's PIE automation tests (SKKBShipModulePIE and SKKBShipPauseMenuPIE) end their play session
 		// (FEndPlayMapCommand, Tests/AutomationEditorCommon.h), and seikan.Tune records an editor undo step
 		// (FScopedTransaction); editor builds only.
 		if (Target.bBuildEditor)
