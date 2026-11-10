@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-10 10:12\n"
-"PO-Revision-Date: 2026-11-10 10:12\n"
+"POT-Creation-Date: 2026-11-10 11:04\n"
+"PO-Revision-Date: 2026-11-10 11:04\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -87,8 +87,8 @@ msgstr "Points added to the pool and energy by one event."
 #. SourceLocation:	Meta-data for key ToolTip of member bCameraCollisionTest in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member bCameraCollisionTest in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:bCameraCollisionTest"
-msgid "Spring arm collision probe. Off, as in FCS_Jet: with it on the view jitters against the hull."
-msgstr "Spring arm collision probe. Off, as in FCS_Jet: with it on the view jitters against the hull."
+msgid "Spring arm collision probe. Off, as in the Jet prototype: with it on the view jitters against the hull."
+msgstr "Spring arm collision probe. Off, as in the Jet prototype: with it on the view jitters against the hull."
 
 #. Key:	FlightControlParams:bCameraLookLeads
 #. SourceLocation:	Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -472,8 +472,8 @@ msgstr "The ship's tunables the flight code shares: the mesh frame, input shapin
 #. SourceLocation:	Meta-data for key ToolTip of member FlightControlParams in None (type: ScriptStruct, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member FlightControlParams in None (type: ScriptStruct, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams"
-msgid "Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free\nlook. Ported from FCS_TestDemo's Jet4 (af98902); the wings stay level and the model tilt is visual only."
-msgstr "Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free\nlook. Ported from FCS_TestDemo's Jet4 (af98902); the wings stay level and the model tilt is visual only."
+msgid "Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free\nlook. Ported from the Jet4 prototype (af98902); the wings stay level and the model tilt is visual only."
+msgstr "Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free\nlook. Ported from the Jet4 prototype (af98902); the wings stay level and the model tilt is visual only."
 
 #. Key:	FlightControlParams:FOVInterpSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-10 10:12\n"
-"PO-Revision-Date: 2026-11-10 10:12\n"
+"POT-Creation-Date: 2026-11-10 11:04\n"
+"PO-Revision-Date: 2026-11-10 11:04\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -87,8 +87,8 @@ msgstr "1回のイベントでプールとエネルギーに加算される点�
 #. SourceLocation:	Meta-data for key ToolTip of member bCameraCollisionTest in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member bCameraCollisionTest in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:bCameraCollisionTest"
-msgid "Spring arm collision probe. Off, as in FCS_Jet: with it on the view jitters against the hull."
-msgstr "スプリングアームの衝突判定です。FCS_Jet と同じくオフにしています。オンにすると船体との接触で視点が揺れます。"
+msgid "Spring arm collision probe. Off, as in the Jet prototype: with it on the view jitters against the hull."
+msgstr "スプリングアームの衝突判定です。Jet プロトタイプと同じくオフにしています。オンにすると船体との接触で視点が揺れます。"
 
 #. Key:	FlightControlParams:bCameraLookLeads
 #. SourceLocation:	Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -472,8 +472,8 @@ msgstr "飛行コードが共有する船の設定値：メッシュの向き、
 #. SourceLocation:	Meta-data for key ToolTip of member FlightControlParams in None (type: ScriptStruct, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member FlightControlParams in None (type: ScriptStruct, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams"
-msgid "Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free\nlook. Ported from FCS_TestDemo's Jet4 (af98902); the wings stay level and the model tilt is visual only."
-msgstr "飛行操作の設定値一式：速度、水平旋回とピッチ、モデルの見た目の傾き、ドリフト、カメラとフリールックです。FCS_TestDemo の Jet4（af98902）から移植しました。翼は水平のままで、モデルの傾きは見た目だけです。"
+msgid "Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free\nlook. Ported from the Jet4 prototype (af98902); the wings stay level and the model tilt is visual only."
+msgstr "飛行操作の設定値一式：速度、水平旋回とピッチ、モデルの見た目の傾き、ドリフト、カメラとフリールックです。Jet4 プロトタイプ（af98902）から移植しました。翼は水平のままで、モデルの傾きは見た目だけです。"
 
 #. Key:	FlightControlParams:FOVInterpSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

@@ -25,7 +25,7 @@ class UStaticMeshComponent;
 class UFlightPlayerSettings;
 
 /**
- * A ship flown by the flight laws (ported from FCS_TestDemo's Jet4): the left stick turns flat and pitches with the
+ * A ship flown by the flight laws (ported from the Jet4 prototype): the left stick turns flat and pitches with the
  * wings held level, the trigger thrusts, and the visual root tilts with the stick for show. The body is the simulated,
  * collidable root and is hidden in game; VisualRoot (child of the body) carries the visible model: VisualMesh copies
  * the body's mesh by default, or a game hangs its own meshes under VisualRoot. The camera hangs on the body. Make a
