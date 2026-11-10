@@ -1,7 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #include "Engine/World.h"
-#include "Flight/Game/FCSPlayerController.h"
+#include "Flight/Game/SKKBPlayerController.h"
 #include "Score/SeikanScoreComponent.h"
 #include "Score/SeikanScoreHud.h"
 #include "Score/Tests/ScoreTestWorld.h"
@@ -244,7 +244,7 @@ void FSeikanScoreHudSpec::Define()
 		{
 			return;
 		}
-		AFCSPlayerController* Controller = World ? World->SpawnActor<AFCSPlayerController>() : nullptr;
+		ASKKBPlayerController* Controller = World ? World->SpawnActor<ASKKBPlayerController>() : nullptr;
 		if (!TestNotNull(TEXT("controller"), Controller))
 		{
 			return;

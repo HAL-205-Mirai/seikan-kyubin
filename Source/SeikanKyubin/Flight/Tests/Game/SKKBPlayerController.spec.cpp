@@ -2,7 +2,7 @@
 #include "Components/InputComponent.h"
 #include "EnhancedActionKeyMapping.h"
 #include "Engine/World.h"
-#include "Flight/Game/FCSPlayerController.h"
+#include "Flight/Game/SKKBPlayerController.h"
 #include "FlightShipPawn.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -10,7 +10,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-namespace FCSPlayerControllerSpec
+namespace SKKBPlayerControllerSpec
 {
 	const FEnhancedActionKeyMapping* Find(const UInputMappingContext* Context, const UInputAction* Action, const FKey& Key)
 	{
@@ -25,7 +25,7 @@ namespace FCSPlayerControllerSpec
 	}
 }
 
-BEGIN_DEFINE_SPEC(FFCSPlayerControllerSpec, "FCS.Flight.Game.FCSPlayerController",
+BEGIN_DEFINE_SPEC(FSKKBPlayerControllerSpec, "FCS.Flight.Game.SKKBPlayerController",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	const UInputAction* Pause = nullptr;
@@ -35,28 +35,28 @@ BEGIN_DEFINE_SPEC(FFCSPlayerControllerSpec, "FCS.Flight.Game.FCSPlayerController
 	{
 		if (!Pause || !Global)
 		{
-			AddError(TEXT("BP_FCSPlayerController pause input is missing: /Game/Flight/Input/IA_Pause and /Game/Flight/Input/IMC_Global"));
+			AddError(TEXT("BP_SKKBPlayerController pause input is missing: /Game/Flight/Input/IA_Pause and /Game/Flight/Input/IMC_Global"));
 			return false;
 		}
 		return true;
 	}
 
-END_DEFINE_SPEC(FFCSPlayerControllerSpec)
+END_DEFINE_SPEC(FSKKBPlayerControllerSpec)
 
-void FFCSPlayerControllerSpec::Define()
+void FSKKBPlayerControllerSpec::Define()
 {
 	BeforeEach([this]()
 	{
 		Pause = nullptr;
 		Global = nullptr;
-		if (const UClass* PCClass = LoadClass<AFCSPlayerController>(nullptr, TEXT("/Game/Flight/BP_FCSPlayerController.BP_FCSPlayerController_C")))
+		if (const UClass* PCClass = LoadClass<ASKKBPlayerController>(nullptr, TEXT("/Game/Flight/BP_SKKBPlayerController.BP_SKKBPlayerController_C")))
 		{
-			Pause = GetDefault<AFCSPlayerController>(PCClass)->GetPauseAction();
-			Global = GetDefault<AFCSPlayerController>(PCClass)->GetGlobalContext();
+			Pause = GetDefault<ASKKBPlayerController>(PCClass)->GetPauseAction();
+			Global = GetDefault<ASKKBPlayerController>(PCClass)->GetGlobalContext();
 		}
 	});
 
-	It("wires IA_Pause and IMC_Global on BP_FCSPlayerController", [this]()
+	It("wires IA_Pause and IMC_Global on BP_SKKBPlayerController", [this]()
 	{
 		if (RequireAssets())
 		{
@@ -91,14 +91,14 @@ void FFCSPlayerControllerSpec::Define()
 		TestEqual(TEXT("pause mapping count"), PauseMappings, 3);
 		for (const FKey& Key : { EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right })
 		{
-			TestNotNull(*FString::Printf(TEXT("mapping for %s"), *Key.ToString()), FCSPlayerControllerSpec::Find(Global, Pause, Key));
+			TestNotNull(*FString::Printf(TEXT("mapping for %s"), *Key.ToString()), SKKBPlayerControllerSpec::Find(Global, Pause, Key));
 		}
 	});
 
 	It("leaves the pause keys fixed", [this]()
 	{
-		const UClass* PCClass = LoadClass<AFCSPlayerController>(nullptr, TEXT("/Game/Flight/BP_FCSPlayerController.BP_FCSPlayerController_C"));
-		const UInputMappingContext* Global = PCClass ? GetDefault<AFCSPlayerController>(PCClass)->GetGlobalContext() : nullptr;
+		const UClass* PCClass = LoadClass<ASKKBPlayerController>(nullptr, TEXT("/Game/Flight/BP_SKKBPlayerController.BP_SKKBPlayerController_C"));
+		const UInputMappingContext* Global = PCClass ? GetDefault<ASKKBPlayerController>(PCClass)->GetGlobalContext() : nullptr;
 		if (TestNotNull(TEXT("IMC_Global"), Global))
 		{
 			for (const FEnhancedActionKeyMapping& Mapping : Global->GetMappings())
@@ -113,7 +113,7 @@ void FFCSPlayerControllerSpec::Define()
 		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
 		ON_SCOPE_EXIT { World->DestroyWorld(false); };
 		AFlightShipPawn* Ship = World->SpawnActor<AFlightShipPawn>();
-		AFCSPlayerController* Controller = World->SpawnActor<AFCSPlayerController>();
+		ASKKBPlayerController* Controller = World->SpawnActor<ASKKBPlayerController>();
 		if (!TestNotNull(TEXT("ship"), Ship) || !TestNotNull(TEXT("controller"), Controller))
 		{
 			return;
@@ -134,7 +134,7 @@ void FFCSPlayerControllerSpec::Define()
 	{
 		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
 		ON_SCOPE_EXIT { World->DestroyWorld(false); };
-		AFCSPlayerController* Controller = World->SpawnActor<AFCSPlayerController>();
+		ASKKBPlayerController* Controller = World->SpawnActor<ASKKBPlayerController>();
 		if (!TestNotNull(TEXT("controller"), Controller))
 		{
 			return;

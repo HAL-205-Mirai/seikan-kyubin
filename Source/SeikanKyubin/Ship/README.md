@@ -341,7 +341,7 @@ own actions on the ship's enhanced input component, and needs no change to the s
 - Free keys: gamepad R3; keyboard E, F, F2 and Q. Gamepad LT and right mouse are aiming (`IA_Aim` in `IMC_Global`),
   and gamepad X and left mouse are the cargo launch (`IA_CargoLaunch` in `IMC_Cargo`). Gamepad B is the handbrake
   (`Flight_Handbrake_Pad`), and it also closes the pause menu: do not take it. Do not take Esc, P and Menu (the pause
-  menu) — `AFCSPlayerController` owns them. The plugin README's Input section lists what the flight already uses.
+  menu) — `ASKKBPlayerController` owns them. The plugin README's Input section lists what the flight already uses.
 
 ```cpp
 // ExampleShipModule.h — a module with its own context and one action.

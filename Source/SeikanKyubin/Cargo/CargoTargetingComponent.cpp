@@ -2,7 +2,7 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "CoreGlobals.h"
-#include "Flight/Game/FCSPlayerController.h"
+#include "Flight/Game/SKKBPlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Ship/SeikanShipPawn.h"
@@ -114,7 +114,7 @@ void UCargoTargetingComponent::TickComponent(const float DeltaTime, const ELevel
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
 	const ASeikanShipPawn* Ship = Cast<ASeikanShipPawn>(GetOwner());
-	const AFCSPlayerController* Controller = Ship ? Cast<AFCSPlayerController>(Ship->GetController()) : nullptr;
+	const ASKKBPlayerController* Controller = Ship ? Cast<ASKKBPlayerController>(Ship->GetController()) : nullptr;
 	if (!Controller || !Controller->IsAimHeld() || !Controller->PlayerCameraManager)
 	{
 		Targets.Reset();

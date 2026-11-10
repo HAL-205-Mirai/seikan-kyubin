@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "UI/HudTypes.h"
-#include "FCSPlayerController.generated.h"
+#include "SKKBPlayerController.generated.h"
 
 class UFlightInputSettings;
 class UFlightGraphicsSettings;
@@ -16,12 +16,12 @@ class UPauseMenuWidget;
  * the game is paused, the cursor is shown and only IA_Pause still triggers.
  */
 UCLASS()
-class SEIKANKYUBIN_API AFCSPlayerController : public APlayerController
+class SEIKANKYUBIN_API ASKKBPlayerController : public APlayerController
 {
 	GENERATED_BODY()
 
 public:
-    AFCSPlayerController();
+    ASKKBPlayerController();
 
 	/**
 	 * This frame's HUD values: ship telemetry, aim and, when the ship has a score component, its snapshot and
@@ -69,7 +69,7 @@ protected:
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
 
-	/** IA_Pause: Esc, P, gamepad Menu. Assigned on BP_FCSPlayerController. */
+	/** IA_Pause: Esc, P, gamepad Menu. Assigned on BP_SKKBPlayerController. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> PauseAction;
 

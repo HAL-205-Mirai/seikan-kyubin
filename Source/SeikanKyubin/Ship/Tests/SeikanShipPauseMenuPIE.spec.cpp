@@ -8,7 +8,7 @@
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
-#include "Flight/Game/FCSPlayerController.h"
+#include "Flight/Game/SKKBPlayerController.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/UI/FlightText.h"
 #include "Flight/UI/PauseMenuWidget.h"
@@ -31,7 +31,7 @@ namespace SeikanShipPauseMenuPIE
 	/** What the latent commands pass to each other; weak, because PIE tears its objects down. */
 	struct FRun
 	{
-		TWeakObjectPtr<AFCSPlayerController> Controller;
+		TWeakObjectPtr<ASKKBPlayerController> Controller;
 		TWeakObjectPtr<ASeikanShipPawn> Ship;
 		TWeakObjectPtr<UPauseMenuWidget> Menu;
 
@@ -96,7 +96,7 @@ namespace SeikanShipPauseMenuPIE
 				APlayerController* Controller = World->GetFirstPlayerController();
 				if (Controller && Controller->GetPawn())
 				{
-					Run->Controller = Cast<AFCSPlayerController>(Controller);
+					Run->Controller = Cast<ASKKBPlayerController>(Controller);
 					Run->Ship = Cast<ASeikanShipPawn>(Controller->GetPawn());
 					return true;
 				}
@@ -173,7 +173,7 @@ namespace SeikanShipPauseMenuPIE
 				return true;
 			}
 			bOpened = true;
-			if (AFCSPlayerController* const PC = Run->Controller.Get())
+			if (ASKKBPlayerController* const PC = Run->Controller.Get())
 			{
 				PC->OpenPauseMenu();
 				Run->Menu = PC->GetPauseMenu();
@@ -209,7 +209,7 @@ namespace SeikanShipPauseMenuPIE
 	private:
 		void Check()
 		{
-			AFCSPlayerController* const PC = Run->Controller.Get();
+			ASKKBPlayerController* const PC = Run->Controller.Get();
 			ASeikanShipPawn* const Ship = Run->Ship.Get();
 			UPauseMenuWidget* const Menu = Run->Menu.Get();
 			if (!Test->TestNotNull(TEXT("the first player controller"), PC)

@@ -4,7 +4,7 @@
 #include "UI/HudDataSource.h"
 #include "FlightHudDataSource.generated.h"
 
-/** Feeds the HUD from its owning AFCSPlayerController. Named by DataSourceClass in [/Script/InGameUI.PlayerUISubsystem]. */
+/** Feeds the HUD from its owning ASKKBPlayerController. Named by DataSourceClass in [/Script/InGameUI.PlayerUISubsystem]. */
 UCLASS()
 class SEIKANKYUBIN_API UFlightHudDataSource : public UHudDataSource
 {

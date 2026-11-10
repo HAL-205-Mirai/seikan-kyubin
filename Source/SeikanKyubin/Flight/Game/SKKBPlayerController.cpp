@@ -1,4 +1,4 @@
-#include "Flight/Game/FCSPlayerController.h"
+#include "Flight/Game/SKKBPlayerController.h"
 
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameInstance.h"
@@ -28,29 +28,29 @@ namespace
 	}
 }
 
-AFCSPlayerController::AFCSPlayerController()
+ASKKBPlayerController::ASKKBPlayerController()
 {
 	PauseMenuClass = UPauseMenuWidget::StaticClass();
 }
 
-bool AFCSPlayerController::IsPauseMenuOpen() const
+bool ASKKBPlayerController::IsPauseMenuOpen() const
 {
 	return PauseMenu && PauseMenu->IsInViewport();
 }
 
-UFlightInputSettings* AFCSPlayerController::GetFlightInputSettings() const
+UFlightInputSettings* ASKKBPlayerController::GetFlightInputSettings() const
 {
 	const ULocalPlayer* LocalPlayer = GetLocalPlayer();
 	return LocalPlayer ? LocalPlayer->GetSubsystem<UFlightInputSettings>() : nullptr;
 }
 
-UFlightGraphicsSettings* AFCSPlayerController::GetFlightGraphicsSettings() const
+UFlightGraphicsSettings* ASKKBPlayerController::GetFlightGraphicsSettings() const
 {
 	const UGameInstance* GameInstance = GetGameInstance();
 	return GameInstance ? GameInstance->GetSubsystem<UFlightGraphicsSettings>() : nullptr;
 }
 
-void AFCSPlayerController::BeginPlay()
+void ASKKBPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 	if (!IsLocalController())
@@ -63,7 +63,7 @@ void AFCSPlayerController::BeginPlay()
 	}
 	if (!PauseAction || !GlobalContext)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("%s: PauseAction or GlobalContext is not assigned (see BP_FCSPlayerController); the pause menu cannot be opened."), *GetName());
+		UE_LOG(LogTemp, Warning, TEXT("%s: PauseAction or GlobalContext is not assigned (see BP_SKKBPlayerController); the pause menu cannot be opened."), *GetName());
 		return;
 	}
 	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
@@ -72,21 +72,21 @@ void AFCSPlayerController::BeginPlay()
 	}
 }
 
-void AFCSPlayerController::OnPossess(APawn* InPawn)
+void ASKKBPlayerController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 	// The pawn that held IA_Aim is gone with its release event, so the latch starts clear.
 	bAimHeld = false;
 }
 
-void AFCSPlayerController::OnUnPossess()
+void ASKKBPlayerController::OnUnPossess()
 {
 	// Before Super, while GetPawn() is still the ship whose view has the aim override.
 	StopAim();
 	Super::OnUnPossess();
 }
 
-void AFCSPlayerController::StartAim()
+void ASKKBPlayerController::StartAim()
 {
 	bAimHeld = true;
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
@@ -95,7 +95,7 @@ void AFCSPlayerController::StartAim()
 	}
 }
 
-void AFCSPlayerController::StopAim()
+void ASKKBPlayerController::StopAim()
 {
 	if (!bAimHeld)
 	{
@@ -108,23 +108,23 @@ void AFCSPlayerController::StopAim()
 	}
 }
 
-void AFCSPlayerController::SetupInputComponent()
+void ASKKBPlayerController::SetupInputComponent()
 {
     Super::SetupInputComponent();
 	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
 	if (EnhancedInput && PauseAction)
 	{
-		EnhancedInput->BindAction(PauseAction, ETriggerEvent::Started, this, &AFCSPlayerController::TogglePauseMenu);
+		EnhancedInput->BindAction(PauseAction, ETriggerEvent::Started, this, &ASKKBPlayerController::TogglePauseMenu);
 	}
 	if (EnhancedInput && AimAction)
 	{
-		EnhancedInput->BindAction(AimAction, ETriggerEvent::Started, this, &AFCSPlayerController::StartAim);
-		EnhancedInput->BindAction(AimAction, ETriggerEvent::Completed, this, &AFCSPlayerController::StopAim);
-		EnhancedInput->BindAction(AimAction, ETriggerEvent::Canceled, this, &AFCSPlayerController::StopAim);
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Started, this, &ASKKBPlayerController::StartAim);
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Completed, this, &ASKKBPlayerController::StopAim);
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Canceled, this, &ASKKBPlayerController::StopAim);
 	}
 }
 
-void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
+void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 {
 	Out.Mode = bAimHeld ? EHudMode::Aiming : EHudMode::Flight;
 	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
@@ -155,7 +155,7 @@ void AFCSPlayerController::GatherHudFrame(FHudFrameInput& Out)
 	}
 }
 
-void AFCSPlayerController::TogglePauseMenu()
+void ASKKBPlayerController::TogglePauseMenu()
 {
 	if (IsPauseMenuOpen())
 	{
@@ -167,7 +167,7 @@ void AFCSPlayerController::TogglePauseMenu()
 	}
 }
 
-void AFCSPlayerController::OpenPauseMenu()
+void ASKKBPlayerController::OpenPauseMenu()
 {
 	// The menu takes the cursor, so IA_Aim's release may never reach the action.
 	StopAim();
@@ -199,7 +199,7 @@ void AFCSPlayerController::OpenPauseMenu()
 	SetShowMouseCursor(true);
 }
 
-void AFCSPlayerController::ClosePauseMenu()
+void ASKKBPlayerController::ClosePauseMenu()
 {
 	if (!IsPauseMenuOpen())
 	{

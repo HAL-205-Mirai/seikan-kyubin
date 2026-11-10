@@ -10,7 +10,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/LocalPlayer.h"
-#include "Flight/Game/FCSPlayerController.h"
+#include "Flight/Game/SKKBPlayerController.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/UI/FlightWidgets.h"
 #include "Framework/Application/SlateApplication.h"
@@ -223,7 +223,7 @@ UFlightInputSettings* UPauseMenuWidget::GetSettings() const
 
 UFlightGraphicsSettings* UPauseMenuWidget::GetGraphicsSettings() const
 {
-	const AFCSPlayerController* PC = Cast<AFCSPlayerController>(GetOwningPlayer());
+	const ASKKBPlayerController* PC = Cast<ASKKBPlayerController>(GetOwningPlayer());
 	return PC ? PC->GetFlightGraphicsSettings() : nullptr;
 }
 
@@ -235,7 +235,7 @@ EFlightLanguage UPauseMenuWidget::CurrentLanguage() const
 
 void UPauseMenuWidget::Resume()
 {
-	if (AFCSPlayerController* PC = Cast<AFCSPlayerController>(GetOwningPlayer()))
+	if (ASKKBPlayerController* PC = Cast<ASKKBPlayerController>(GetOwningPlayer()))
 	{
 		PC->ClosePauseMenu();
 	}

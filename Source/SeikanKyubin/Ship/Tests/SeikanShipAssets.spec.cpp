@@ -2,7 +2,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Flight/Game/FCSGameMode.h"
+#include "Flight/Game/SKKBGameMode.h"
 #include "GameFramework/GameModeBase.h"
 #include "InputMappingContext.h"
 #include "PhysicsEngine/BodySetup.h"
@@ -397,11 +397,11 @@ void FSeikanShipAssetsSpec::Define()
 
 	It("spawns BP_SeikanShip from the game mode, by Blueprint and by the C++ default", [this]()
 	{
-		UClass* ModeClass = LoadClass<AGameModeBase>(nullptr, TEXT("/Game/Flight/BP_FCSGameMode.BP_FCSGameMode_C"));
-		if (TestNotNull(TEXT("BP_FCSGameMode (run git lfs pull if missing)"), ModeClass))
+		UClass* ModeClass = LoadClass<AGameModeBase>(nullptr, TEXT("/Game/Flight/BP_SKKBGameMode.BP_SKKBGameMode_C"));
+		if (TestNotNull(TEXT("BP_SKKBGameMode (run git lfs pull if missing)"), ModeClass))
 		{
 			const UClass* PawnClass = GetDefault<AGameModeBase>(ModeClass)->DefaultPawnClass.Get();
-			if (TestNotNull(TEXT("BP_FCSGameMode's default pawn"), PawnClass))
+			if (TestNotNull(TEXT("BP_SKKBGameMode's default pawn"), PawnClass))
 			{
 				TestTrue(*FString::Printf(TEXT("default pawn %s"), *PawnClass->GetPathName()),
 					PawnClass->GetPathName().EndsWith(TEXT("BP_SeikanShip_C"))
@@ -410,7 +410,7 @@ void FSeikanShipAssetsSpec::Define()
 		}
 
 		TestTrue(TEXT("the native game mode spawns the Seikan ship"),
-			GetDefault<AFCSGameMode>()->DefaultPawnClass == ASeikanShipPawn::StaticClass());
+			GetDefault<ASKKBGameMode>()->DefaultPawnClass == ASeikanShipPawn::StaticClass());
 	});
 }
 
