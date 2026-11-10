@@ -9,6 +9,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
+#include "Score/Tests/ScoreTestWorld.h"
+#include "Stellar/Planet.h"
+#include "Stellar/StellarOrbitActor.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,10 +31,11 @@ BEGIN_DEFINE_SPEC(FCargoFieldSpec, "SeikanKyubin.Cargo.Field",
 		return World->SpawnActor<ATargetPoint>(Location, FRotator::ZeroRotator);
 	}
 
-	static TArray<FCargoOrbit> OrbitsOf(const ACargoField* Field, const TArray<FSphere>& Obstacles)
+	static TArray<FCargoOrbit> OrbitsOf(const ACargoField* Field, const TArray<FSphere>& Obstacles,
+		const TArray<TInterval<double>>& SweptRadii = TArray<TInterval<double>>())
 	{
 		TArray<FCargoOrbit> Orbits;
-		for (const FFieldCargo& One : Field->GenerateCargo(Obstacles))
+		for (const FFieldCargo& One : Field->GenerateCargo(Obstacles, SweptRadii))
 		{
 			Orbits.Add(One.Orbit);
 		}
@@ -116,6 +120,18 @@ void FCargoFieldSpec::Define()
 			const FSphere Obstacle(Blocked, 2000.0);
 			const FVector Moved = OrbitsOf(Field,{ Obstacle })[0].GetPoint();
 			TestTrue(TEXT("outside the obstacle and clearance"), FVector::Dist(Moved, Blocked) >= Obstacle.W + Field->ClearanceCm);
+		});
+
+		It("keeps every orbit's radius out of a swept interval", [this]()
+		{
+			const ACargoField* Field = SpawnField();
+			const TInterval<double> Swept(10000.0, 20000.0);
+			const TArray<FCargoOrbit> Orbits = OrbitsOf(Field, {}, { Swept });
+			TestEqual(TEXT("count"), Orbits.Num(), Field->Count);
+			for (const FCargoOrbit& Orbit : Orbits)
+			{
+				TestFalse(TEXT("outside the swept interval"), Swept.Contains(Orbit.RadiusCm));
+			}
 		});
 
 		It("centres the shell on OrbitCentre", [this]()
@@ -270,6 +286,27 @@ void FCargoFieldSpec::Define()
 			TestEqual(TEXT("radius kept"), FVector::Dist(Cargo->GetActorLocation(), FieldLocation), Cargo->GetOrbit().RadiusCm, 0.01);
 			TestTrue(TEXT("glow shown"), Cargo->GetGlowShell()->IsVisible());
 			TestEqual(TEXT("full glow from the start"), Cargo->GetGlowShell()->GetCustomPrimitiveData().Data[0], 1.f);
+		});
+
+		It("spawns no cargo on a radius that a moving planet passes through", [this]()
+		{
+			const float OrbitRadiusCm = 15000.f;
+			const float BodyRadiusCm = 500.f;
+			AStellarOrbitActor* PlanetOrbit = World->SpawnActor<AStellarOrbitActor>(FieldLocation, FRotator::ZeroRotator);
+			PlanetOrbit->SemiMajorAxis = OrbitRadiusCm;
+			PlanetOrbit->SemiMinorAxis = OrbitRadiusCm;
+			APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, PlanetOrbit->GetOrbitPosition(0.f), BodyRadiusCm);
+			Planet->Orbit = PlanetOrbit;
+			Planet->OrbitalSpeedDegS = 10.f;
+
+			ACargoField* Field = SpawnField();
+			Field->DispatchBeginPlay();
+			TestEqual(TEXT("spawned"), Field->GetCargo().Num(), Field->Count);
+			for (const ACargoActor* Cargo : Field->GetCargo())
+			{
+				const double GapCm = FMath::Abs(Cargo->GetOrbit().RadiusCm - OrbitRadiusCm);
+				TestTrue(TEXT("clear of the planet's path"), GapCm >= BodyRadiusCm + Field->ClearanceCm);
+			}
 		});
 
 		It("tumbles the mesh by its spin and wobble, and sizes it by its rolled scale", [this]()
