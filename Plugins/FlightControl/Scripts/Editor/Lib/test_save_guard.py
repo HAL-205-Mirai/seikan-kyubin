@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import save_guard  # noqa: E402
 
-SLOTS = ("EnhancedInputUserSettings.sav", "FCSSettings.sav")
+SLOTS = ("EnhancedInputUserSettings.sav", "SKKBSettings.sav")
 
 
 class SaveGuardTest(unittest.TestCase):

@@ -4,7 +4,7 @@
 #include "HAL/PlatformMisc.h"
 #include "Kismet/GameplayStatics.h"
 
-const FString UFlightInputSettings::SaveSlot = TEXT("FCSSettings");
+const FString UFlightInputSettings::SaveSlot = TEXT("SKKBSettings");
 
 namespace
 {

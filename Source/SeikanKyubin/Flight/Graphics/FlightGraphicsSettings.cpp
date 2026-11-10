@@ -6,9 +6,10 @@
 #include "Kismet/GameplayStatics.h"
 #include "RHIStats.h"
 
+const FString UFlightGraphicsSettings::GraphicsSaveSlot = TEXT("SKKBGraphics");
+
 namespace
 {
-	const FString GraphicsSaveSlot = TEXT("FCSGraphics");
 	constexpr int32 GraphicsSaveUserIndex = 0;
 	constexpr int32 GraphicsSaveVersion = 1;
 
