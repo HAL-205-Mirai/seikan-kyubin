@@ -1,0 +1,247 @@
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+
+#include "Misc/AutomationTest.h"
+#include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/Level.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceConstant.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Stellar/Planet.h"
+#include "Stellar/PlanetVisualDefinition.h"
+
+namespace PlanetVisualDefinitionTest
+{
+	FPlanetVisual& AddVisual(UPlanetVisualDefinition& Definition, UStaticMesh* Mesh, UMaterialInstance* Material = nullptr)
+	{
+		FPlanetVisual& Visual = Definition.Visuals.AddDefaulted_GetRef();
+		Visual.Mesh = Mesh;
+		Visual.Material = Material;
+		Definition.AssignMissingIds();
+		return Definition.Visuals.Last();
+	}
+
+	TArray<UStaticMeshComponent*> MeshComponents(const APlanet& Planet)
+	{
+		TArray<UStaticMeshComponent*> Components;
+		Planet.GetComponents(Components);
+		Components.Remove(Planet.ImpulseShell);
+		return Components;
+	}
+
+	UStaticMeshComponent* FindGlow(const APlanet& Planet)
+	{
+		for (UStaticMeshComponent* Component : MeshComponents(Planet))
+		{
+			if (Component->bReverseCulling)
+			{
+				return Component;
+			}
+		}
+		return nullptr;
+	}
+}
+
+BEGIN_DEFINE_SPEC(FPlanetVisualDefinitionSpec, "SeikanKyubin.Stellar.VisualDefinition",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+	UWorld* World = nullptr;
+	UStaticMesh* Sphere = nullptr;
+	UStaticMesh* Cube = nullptr;
+	UPlanetVisualDefinition* Visual = nullptr;
+	APlanet* SpawnPlanet(FName VisualId, float Scale, float CollisionScale, const FTransform& Transform = FTransform::Identity);
+	UMaterialInstance* MakeMaterial();
+	UMaterialInstance* MakeConstantMaterial();
+END_DEFINE_SPEC(FPlanetVisualDefinitionSpec)
+
+APlanet* FPlanetVisualDefinitionSpec::SpawnPlanet(FName VisualId, float Scale, float CollisionScale, const FTransform& Transform)
+{
+	APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), Transform);
+	Planet->VisualDefinition = Visual;
+	Planet->VisualId = VisualId;
+	FPlanetSpawnParams Params;
+	Params.Scale = Scale;
+	Params.CollisionScale = CollisionScale;
+	Planet->InitializeFromSystem(Params);
+	Planet->FinishSpawning(Transform);
+	return Planet;
+}
+
+UMaterialInstance* FPlanetVisualDefinitionSpec::MakeMaterial()
+{
+	return UMaterialInstanceDynamic::Create(UMaterial::GetDefaultMaterial(MD_Surface), Visual);
+}
+
+UMaterialInstance* FPlanetVisualDefinitionSpec::MakeConstantMaterial()
+{
+	UMaterialInstanceConstant* Material = NewObject<UMaterialInstanceConstant>(Visual);
+	Material->SetParentEditorOnly(UMaterial::GetDefaultMaterial(MD_Surface));
+	return Material;
+}
+
+void FPlanetVisualDefinitionSpec::Define()
+{
+	using namespace PlanetVisualDefinitionTest;
+
+	BeforeEach([this]()
+	{
+		World = UWorld::CreateWorld(EWorldType::Game, false);
+		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+		Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		TestNotNull(TEXT("engine sphere fixture"), Sphere);
+		TestNotNull(TEXT("engine cube fixture"), Cube);
+		Visual = NewObject<UPlanetVisualDefinition>();
+	});
+
+	AfterEach([this]()
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+		World = nullptr;
+		Sphere = nullptr;
+		Cube = nullptr;
+		Visual = nullptr;
+	});
+
+	It("assigns stable visual ids and lists them with their display names", [this]()
+	{
+		Visual->Visuals.AddDefaulted(2);
+		Visual->Visuals[1].DisplayName = TEXT("Blue");
+		Visual->AssignMissingIds();
+		TestEqual(TEXT("first id"), Visual->Visuals[0].VisualId, FName(TEXT("visual-0")));
+		TestEqual(TEXT("second id"), Visual->Visuals[1].VisualId, FName(TEXT("visual-1")));
+		const TArray<FPropertyTextFName> Options = Visual->GetVisualIdOptions();
+		if (!TestEqual(TEXT("one option per visual"), Options.Num(), 2)) return;
+		TestEqual(TEXT("option value"), Options[1].ValueString, FName(TEXT("visual-1")));
+		TestEqual(TEXT("option label"), Options[1].DisplayName.ToString(), FString(TEXT("visual-1 (Blue)")));
+		TestEqual(TEXT("unnamed label"), Options[0].DisplayName.ToString(), FString(TEXT("visual-0")));
+		Visual->Visuals.RemoveAt(0);
+		Visual->Visuals.AddDefaulted();
+		Visual->AssignMissingIds();
+		TestEqual(TEXT("existing id kept"), Visual->Visuals[0].VisualId, FName(TEXT("visual-1")));
+		TestEqual(TEXT("gap reused"), Visual->Visuals[1].VisualId, FName(TEXT("visual-0")));
+		APlanet* Defaults = GetMutableDefault<APlanet>();
+		TGuardValue<TObjectPtr<UPlanetVisualDefinition>> VisualScope(Defaults->VisualDefinition, Visual);
+		TestEqual(TEXT("planet dropdown reads its definition"), Defaults->GetVisualIdOptions().Num(), 2);
+	});
+
+	It("loads the body radius from the selected visual's mesh, never from its glow", [this]()
+	{
+		if (!Sphere || !Cube) return;
+		AddVisual(*Visual, Sphere).Glow.Extent = 4.f;
+		AddVisual(*Visual, Cube);
+		TestEqual(TEXT("mesh radius"), Visual->LoadBodyRadiusCm(TEXT("visual-0")).Get(0.f),
+			static_cast<float>(Sphere->GetBounds().SphereRadius));
+		TestEqual(TEXT("selected visual"), Visual->LoadBodyRadiusCm(TEXT("visual-1")).Get(0.f),
+			static_cast<float>(Cube->GetBounds().SphereRadius));
+		TestFalse(TEXT("unknown visual"), Visual->LoadBodyRadiusCm(TEXT("visual-9")).IsSet());
+		Visual->Visuals[0].Mesh.Reset();
+		TestFalse(TEXT("visual without mesh has no radius"), Visual->LoadBodyRadiusCm(TEXT("visual-0")).IsSet());
+	});
+
+	It("applies only the selected visual's mesh and material to the primary mesh", [this]()
+	{
+		if (!Sphere || !Cube) return;
+		UMaterialInstance* SphereMaterial = MakeMaterial();
+		AddVisual(*Visual, Sphere, SphereMaterial);
+		AddVisual(*Visual, Cube);
+		const FTransform Transform(FRotator(10, 20, 30), FVector(600, -300, 900));
+		APlanet* Planet = SpawnPlanet(TEXT("visual-0"), 2.f, 1.5f, Transform);
+		const TArray<UStaticMeshComponent*> Meshes = MeshComponents(*Planet);
+		if (!TestEqual(TEXT("primary mesh only without a glow material"), Meshes.Num(), 1)) return;
+		TestEqual(TEXT("primary mesh"), Meshes[0]->GetFName(), FName(TEXT("PrimaryMesh")));
+		TestEqual(TEXT("visual mesh"), Meshes[0]->GetStaticMesh().Get(), Sphere);
+		TestTrue(TEXT("visual material"), Meshes[0]->GetMaterial(0) == SphereMaterial);
+		TestTrue(TEXT("mesh bounds centered"), Meshes[0]->Bounds.Origin.Equals(Planet->GetActorLocation(), 0.01));
+		const float BodyRadius = 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
+		TestEqual(TEXT("body radius"), Planet->GetBodyRadiusCm(), BodyRadius);
+		TestEqual(TEXT("physical collision radius"),
+			Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 1.5f * BodyRadius);
+		APlanet* Other = SpawnPlanet(TEXT("visual-1"), 2.f, 1.5f);
+		TestEqual(TEXT("other visual mesh"), MeshComponents(*Other)[0]->GetStaticMesh().Get(), Cube);
+	});
+
+	It("draws an enabled glow from the body mesh, outside the body radius and collision", [this]()
+	{
+		if (!Sphere) return;
+		AddVisual(*Visual, Sphere).Glow.Extent = 3.f;
+		AddVisual(*Visual, Sphere).Glow.bEnabled = false;
+		Visual->GlowMaterial = MakeConstantMaterial();
+		APlanet* Planet = SpawnPlanet(TEXT("visual-0"), 2.f, 1.5f);
+		const float BodyRadius = 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
+		TestEqual(TEXT("body radius excludes glow"), Planet->GetBodyRadiusCm(), BodyRadius);
+		TestEqual(TEXT("collision excludes glow"),
+			Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 1.5f * BodyRadius);
+		TestEqual(TEXT("body and glow"), MeshComponents(*Planet).Num(), 2);
+		UStaticMeshComponent* Glow = FindGlow(*Planet);
+		if (!TestNotNull(TEXT("glow"), Glow)) return;
+		TestEqual(TEXT("glow uses the body mesh"), Glow->GetStaticMesh().Get(), Sphere);
+		TestEqual(TEXT("glow extent over body radius"), static_cast<float>(Glow->Bounds.SphereRadius), 3.f * BodyRadius, 0.01f);
+		TestFalse(TEXT("glow casts no shadow"), Glow->CastShadow);
+		TestEqual(TEXT("glow has no collision"), Glow->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		const UMaterialInstanceDynamic* GlowMaterial = Cast<UMaterialInstanceDynamic>(Glow->GetMaterial(0));
+		TestTrue(TEXT("glow material instance of the definition"),
+			GlowMaterial && GlowMaterial->Parent == Visual->GlowMaterial.Get());
+		TestNull(TEXT("disabled glow draws nothing"), FindGlow(*SpawnPlanet(TEXT("visual-1"), 2.f, 1.5f)));
+	});
+
+	It("removes the obsolete glow and material override on reconstruction", [this]()
+	{
+		if (!Sphere || !Cube) return;
+		AddVisual(*Visual, Sphere, MakeMaterial());
+		Visual->GlowMaterial = MakeConstantMaterial();
+		APlanet* Planet = SpawnPlanet(TEXT("visual-0"), 2.f, 1.5f);
+		UStaticMeshComponent* OldGlow = FindGlow(*Planet);
+		TestNotNull(TEXT("glow before"), OldGlow);
+		Visual->Visuals[0].Mesh = Cube;
+		Visual->Visuals[0].Material.Reset();
+		Visual->Visuals[0].Glow.bEnabled = false;
+		Planet->RerunConstructionScripts();
+		const TArray<UStaticMeshComponent*> After = MeshComponents(*Planet);
+		if (!TestEqual(TEXT("only the primary mesh remains"), After.Num(), 1)) return;
+		TestFalse(TEXT("old glow destroyed"), IsValid(OldGlow));
+		TestEqual(TEXT("replacement mesh"), After[0]->GetStaticMesh().Get(), Cube);
+		TestTrue(TEXT("old material override removed"), After[0]->GetMaterial(0) == Cube->GetMaterial(0));
+		TestEqual(TEXT("updated physical radius"), Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(),
+			3.f * static_cast<float>(Cube->GetBounds().SphereRadius));
+		Planet->VisualId = TEXT("visual-9");
+		Planet->RerunConstructionScripts();
+		TestNull(TEXT("missing visual clears previous mesh"), After[0]->GetStaticMesh().Get());
+		TestEqual(TEXT("no stale radius"), Planet->GetCollisionRadiusCm(), 0.f);
+	});
+
+	It("reads the selected visual's unscaled class radius without creating an actor", [this]()
+	{
+		if (!Sphere || !Cube) return;
+		AddVisual(*Visual, Sphere);
+		AddVisual(*Visual, Cube);
+		APlanet* Defaults = GetMutableDefault<APlanet>();
+		TGuardValue<TObjectPtr<UPlanetVisualDefinition>> VisualScope(Defaults->VisualDefinition, Visual);
+		TGuardValue<FName> VisualIdScope(Defaults->VisualId, TEXT("visual-1"));
+		TGuardValue<float> ScaleScope(Defaults->Scale, 9.f);
+		const int32 ActorCount = World->GetCurrentLevel()->Actors.Num();
+		const TOptional<float> Radius = APlanet::GetBaseRadiusCmFromClass(APlanet::StaticClass());
+		if (TestTrue(TEXT("class radius available"), Radius.IsSet()))
+		{
+			TestEqual(TEXT("selected visual, actor scale excluded"), Radius.GetValue(),
+				static_cast<float>(Cube->GetBounds().SphereRadius));
+		}
+		TestEqual(TEXT("actor count unchanged"), World->GetCurrentLevel()->Actors.Num(), ActorCount);
+		Defaults->VisualId = TEXT("visual-9");
+		TestFalse(TEXT("class with an unknown visual is unverifiable"),
+			APlanet::GetBaseRadiusCmFromClass(APlanet::StaticClass()).IsSet());
+	});
+
+	It("leaves classes without a visual definition unverifiable", [this]()
+	{
+		APlanet* Defaults = GetMutableDefault<APlanet>();
+		TGuardValue<TObjectPtr<UPlanetVisualDefinition>> VisualScope(Defaults->VisualDefinition, nullptr);
+		TestFalse(TEXT("no visual definition"), APlanet::GetBaseRadiusCmFromClass(APlanet::StaticClass()).IsSet());
+		TestFalse(TEXT("no class"), APlanet::GetBaseRadiusCmFromClass(nullptr).IsSet());
+	});
+}
+
+#endif

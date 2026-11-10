@@ -3,7 +3,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWorldBoundaryVisualMathTest, "FCS.World.WorldBoundaryVisualMath",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWorldBoundaryVisualMathTest, "SeikanKyubin.World.WorldBoundaryVisualMath",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 bool FWorldBoundaryVisualMathTest::RunTest(const FString& Parameters)

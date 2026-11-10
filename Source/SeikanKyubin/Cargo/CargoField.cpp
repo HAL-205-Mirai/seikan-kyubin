@@ -8,7 +8,9 @@
 #include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Math/RandomStream.h"
-#include "World/PlanetActor.h"
+#include "Stellar/Planet.h"
+#include "Stellar/Star.h"
+#include "Stellar/StellarOrbitActor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCargoField, Log, All);
 
@@ -22,6 +24,7 @@ namespace CargoFieldPrivate
 	const FLinearColor OrbitColour(0.4f, 1.f, 0.4f);
 	constexpr int32 RangeSegments = 24;
 	constexpr int32 OrbitSides = 64;
+	constexpr int32 SweptOrbitSamples = 64;
 
 	FVector GetAnyPerpendicular(const FVector& Axis)
 	{
@@ -75,7 +78,7 @@ void ACargoField::BeginPlay()
 	FActorSpawnParameters Params;
 	Params.Owner = this;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	for (const FFieldCargo& Generated : GenerateCargo(GatherObstacles()))
+	for (const FFieldCargo& Generated : GenerateCargo(GatherObstacles(), GatherSweptRadii()))
 	{
 		ACargoActor* NewCargo =
 			GetWorld()->SpawnActor<ACargoActor>(CargoClass, FTransform(Generated.Orbit.GetPoint()), Params);
@@ -129,7 +132,8 @@ void ACargoField::RefreshPreview()
 		return;
 	}
 	const bool bNeedCargo = bDrawPreview || bDrawOrbits;
-	const TArray<FFieldCargo> Generated = bNeedCargo ? GenerateCargo(GatherObstacles()) : TArray<FFieldCargo>();
+	const TArray<FFieldCargo> Generated =
+		bNeedCargo ? GenerateCargo(GatherObstacles(), GatherSweptRadii()) : TArray<FFieldCargo>();
 	DrawPreviewCargo(Generated);
 	DrawEditorLines(Generated);
 }
@@ -255,18 +259,49 @@ FVector ACargoField::GetCentre() const
 TArray<FSphere> ACargoField::GatherObstacles() const
 {
 	TArray<FSphere> Obstacles;
-	for (TActorIterator<APlanetActor> It(GetWorld()); It; ++It)
+	const auto AddBodyBounds = [&Obstacles](const AActor& Body)
 	{
 		FVector Origin;
 		FVector Extent;
-		It->GetActorBounds(false, Origin, Extent);
+		Body.GetActorBounds(false, Origin, Extent);
 		Obstacles.Emplace(Origin, Extent.GetMax());
+	};
+	for (const APlanet* Planet : TActorRange<APlanet>(GetWorld()))
+	{
+		AddBodyBounds(*Planet);
+	}
+	for (const AStar* Star : TActorRange<AStar>(GetWorld()))
+	{
+		AddBodyBounds(*Star);
 	}
 	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
 	{
 		Obstacles.Emplace(It->GetActorLocation(), 0.0);
 	}
 	return Obstacles;
+}
+
+TArray<TInterval<double>> ACargoField::GatherSweptRadii() const
+{
+	// ponytail: measured from where the centre is now; a field that circles a moving planet needs this per tick.
+	const FVector Centre = GetCentre();
+	TArray<TInterval<double>> SweptRadii;
+	for (const APlanet* Planet : TActorRange<APlanet>(GetWorld()))
+	{
+		if (!Planet->Orbit || Planet->OrbitalSpeedDegS * Planet->TimeScale == 0.f)
+		{
+			continue;
+		}
+		TInterval<double> Swept;
+		for (int32 Sample = 0; Sample < CargoFieldPrivate::SweptOrbitSamples; ++Sample)
+		{
+			const float PhaseDeg = 360.f * Sample / CargoFieldPrivate::SweptOrbitSamples;
+			Swept.Include(FVector::Dist(Centre, Planet->Orbit->GetOrbitPosition(PhaseDeg)));
+		}
+		Swept.Expand(Planet->GetBodyRadiusCm() + ClearanceCm);
+		SweptRadii.Add(Swept);
+	}
+	return SweptRadii;
 }
 
 bool ACargoField::IsClear(const FVector& Point, const TArray<FSphere>& Obstacles) const
@@ -294,11 +329,19 @@ FCargoSpin ACargoField::RollSpin(FRandomStream& Stream) const
 	return Spin;
 }
 
-TArray<FFieldCargo> ACargoField::GenerateCargo(const TArray<FSphere>& Obstacles) const
+TArray<FFieldCargo> ACargoField::GenerateCargo(const TArray<FSphere>& Obstacles,
+	const TArray<TInterval<double>>& SweptRadii) const
 {
 	using namespace CargoFieldPrivate;
 
 	const FVector Centre = GetCentre();
+	// An orbit keeps its radius, so one whose radius is outside every swept interval never meets that planet.
+	const auto IsFree = [&](const FVector& Offset)
+	{
+		const double RadiusCm = Offset.Size();
+		return IsClear(Centre + Offset, Obstacles) && !SweptRadii.ContainsByPredicate(
+			[RadiusCm](const TInterval<double>& Swept) { return Swept.Contains(RadiusCm); });
+	};
 	TArray<FFieldCargo> Generated;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
@@ -311,8 +354,8 @@ TArray<FFieldCargo> ACargoField::GenerateCargo(const TArray<FSphere>& Obstacles)
 			Offset = Stream.VRand() * GetShellRadius(Stream, MinRadiusCm, MaxRadiusCm);
 			++Tries;
 		}
-		while (!IsClear(Centre + Offset, Obstacles) && Tries < MaxPlacementTries);
-		if (!IsClear(Centre + Offset, Obstacles))
+		while (!IsFree(Offset) && Tries < MaxPlacementTries);
+		if (!IsFree(Offset))
 		{
 			UE_LOG(LogCargoField, Warning, TEXT("%s: no free start point for cargo %d; left out."), *GetName(), Index);
 			continue;

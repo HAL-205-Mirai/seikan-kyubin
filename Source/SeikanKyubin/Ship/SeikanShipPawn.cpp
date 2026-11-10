@@ -30,9 +30,9 @@
 #include "Score/SeikanScoreComponent.h"
 #include "Ship/SeikanShipLog.h"
 #include "Ship/SeikanSpeedFxComponent.h"
+#include "Stellar/StellarSystemActor.h"
 #include "UObject/ConstructorHelpers.h"
-#include "World/SolarSystemActor.h"
-#include "World/SolarSystemPreset.h"
+#include "World/WorldBoundaryActor.h"
 #include "World/WorldBoundaryMath.h"
 #include "World/WorldBoundaryVisualComponent.h"
 
@@ -94,7 +94,7 @@ public:
 		const auto& Previous = ExternalState.Boundary;
 		return ExternalState.Object == Object && ExternalState.Radius == Radius && ExternalState.SphereOffset == SphereOffset
 			&& Previous.Shape == Boundary.Shape && Previous.Centre == Boundary.Centre
-			&& Previous.Rotation == Boundary.Rotation && Previous.Extent == Boundary.Extent;
+			&& Previous.Rotation == Boundary.Rotation && Previous.Extent == Boundary.Extent && Previous.Height == Boundary.Height;
 	}
 
 	void InvalidateContacts()
@@ -272,7 +272,7 @@ void ASeikanShipPawn::RefreshWorldBoundary()
 	{
 		if (BoundaryVisual) BoundaryVisual->DestroyComponent();
 		BoundaryVisual = nullptr;
-		BoundarySystem.Reset();
+		BoundaryOwner.Reset();
 		ActiveBoundaryMaterial.Reset();
 		const WorldBoundaryMath::FBoundary Empty;
 		if (!BoundaryCallback->Matches(nullptr, Empty, FVector::ZeroVector, 0.0))
@@ -289,25 +289,16 @@ void ASeikanShipPawn::RefreshWorldBoundary()
 			bBoundaryErrorReported = true;
 		}
 	};
-	ASolarSystemActor* System = nullptr;
-	for (TActorIterator<ASolarSystemActor> It(GetWorld()); It; ++It)
+	const TCHAR* OwnerError = nullptr;
+	AWorldBoundaryActor* BoundaryActor = AWorldBoundaryActor::FindSingle(*GetWorld(), OwnerError);
+	if (OwnerError)
 	{
-		if (System)
-		{
-			ReportInvalid(TEXT("multiple solar systems; world boundary ownership is ambiguous"));
-			DisableBoundary();
-			return;
-		}
-		System = *It;
-	}
-	if (!System || !System->HasActorBegunPlay())
-	{
+		ReportInvalid(OwnerError);
 		DisableBoundary();
 		return;
 	}
-	if (!System->GetActorScale3D().Equals(FVector::OneVector, KINDA_SMALL_NUMBER))
+	if (!BoundaryActor || !BoundaryActor->HasActorBegunPlay())
 	{
-		ReportInvalid(TEXT("scaled solar system is unsupported by the world boundary"));
 		DisableBoundary();
 		return;
 	}
@@ -322,19 +313,7 @@ void ASeikanShipPawn::RefreshWorldBoundary()
 		DisableBoundary();
 		return;
 	}
-	const USolarSystemPreset* Preset = System->Preset ? System->Preset.Get() : GetDefault<USolarSystemPreset>();
-	WorldBoundaryMath::FBoundary Boundary;
-	Boundary.Centre = System->GetActorLocation();
-	Boundary.Rotation = System->GetActorQuat();
-	Boundary.Extent = Preset->GeneratorDefaults.WorldBoundary;
-	const EWorldBoundaryShape Shape = Preset->GeneratorDefaults.WorldBoundaryShape;
-	if (Shape != EWorldBoundaryShape::Sphere && Shape != EWorldBoundaryShape::Box)
-	{
-		ReportInvalid(TEXT("invalid world boundary shape"));
-		DisableBoundary();
-		return;
-	}
-	Boundary.Shape = Shape == EWorldBoundaryShape::Box ? WorldBoundaryMath::EShape::Box : WorldBoundaryMath::EShape::Sphere;
+	const WorldBoundaryMath::FBoundary Boundary = BoundaryActor->GetBoundary();
 	const FKSphereElem& Sphere = Setup->AggGeom.SphereElems[0];
 	if (Sphere.GetCollisionEnabled() == ECollisionEnabled::NoCollision || Sphere.GetCollisionEnabled() == ECollisionEnabled::QueryOnly)
 	{
@@ -359,14 +338,14 @@ void ASeikanShipPawn::RefreshWorldBoundary()
 		return;
 	}
 	const FVector Offset = Sphere.Center * Scale.X;
-	const bool bChanged = !BoundaryCallback->Matches(Object, Boundary, Offset, Radius) || BoundarySystem.Get() != System;
+	const bool bChanged = !BoundaryCallback->Matches(Object, Boundary, Offset, Radius) || BoundaryOwner.Get() != BoundaryActor;
 	BoundaryCallback->Initialize(Object, Boundary, Offset, Radius);
 	if (bChanged) BoundaryCallback->InvalidateContacts();
 	if (bChanged || ActiveBoundaryMaterial.Get() != WorldBoundaryMaterial.Get())
 	{
 		if (BoundaryVisual) BoundaryVisual->DestroyComponent();
 		BoundaryVisual = nullptr;
-		BoundarySystem = System;
+		BoundaryOwner = BoundaryActor;
 		ActiveBoundaryMaterial = WorldBoundaryMaterial;
 		if (WorldBoundaryMaterial)
 		{
@@ -812,31 +791,29 @@ ASeikanShipPawn* ASeikanShipPawn::GetPlayerShip(const UObject* WorldContextObjec
 	return PlayerController ? Cast<ASeikanShipPawn>(PlayerController->GetPawn()) : nullptr;
 }
 
-ASolarSystemActor* ASeikanShipPawn::GetSolarSystem() const
+AStellarSystemActor* ASeikanShipPawn::GetNearestStellarSystem() const
 {
-	ASolarSystemActor* SolarSystem = CachedSolarSystem.Get();
-	if (!IsValid(SolarSystem))
+	// ponytail: scans every system per call; a level holds a few. Keep a registry if that grows.
+	AStellarSystemActor* Nearest = nullptr;
+	double NearestDistanceSq = TNumericLimits<double>::Max();
+	for (AStellarSystemActor* System : TActorRange<AStellarSystemActor>(GetWorld()))
 	{
-		SolarSystem = nullptr;
-		if (UWorld* World = GetWorld())
+		const double DistanceSq = FVector::DistSquared(GetActorLocation(), System->GetActorLocation());
+		if (DistanceSq < NearestDistanceSq)
 		{
-			for (TActorIterator<ASolarSystemActor> It(World); It; ++It)
-			{
-				SolarSystem = *It;
-				break;
-			}
+			Nearest = System;
+			NearestDistanceSq = DistanceSq;
 		}
-		CachedSolarSystem = SolarSystem;
 	}
-	return SolarSystem;
+	return Nearest;
 }
 
 float ASeikanShipPawn::GetDistanceToSystemCentreM() const
 {
-	const ASolarSystemActor* SolarSystem = GetSolarSystem();
+	const AStellarSystemActor* System = GetNearestStellarSystem();
 
 	// The HUD reads metres, like the rest of the gameplay-facing values; the world is in centimetres.
-	const FVector Centre = SolarSystem ? SolarSystem->GetActorLocation() : FVector::ZeroVector;
+	const FVector Centre = System ? System->GetActorLocation() : FVector::ZeroVector;
 	return static_cast<float>(FVector::Dist(GetActorLocation(), Centre) / 100.0);
 }
 

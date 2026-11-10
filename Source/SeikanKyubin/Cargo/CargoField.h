@@ -55,7 +55,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm/s"))
 	float MaxSpeedCmS = 1000.f;
 
-	/** The least gap between a start point and a planet's bounds or a player start. */
+	/** The least gap between a start point and a planet's bounds or a player start, and between an orbit and a moving planet's path. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm"))
 	float ClearanceCm = 1000.f;
 
@@ -106,10 +106,12 @@ public:
 	void RefreshPreview();
 
 	/**
-	 * The cargo for this field's settings, each starting outside every obstacle grown by ClearanceCm. The look draws
-	 * from its own stream, so a change to the look ranges never moves an orbit.
+	 * The cargo for this field's settings, each starting outside every obstacle grown by ClearanceCm and orbiting at
+	 * a radius outside every interval of SweptRadii. The look draws from its own stream, so a change to the look
+	 * ranges never moves an orbit.
 	 */
-	TArray<FFieldCargo> GenerateCargo(const TArray<FSphere>& Obstacles) const;
+	TArray<FFieldCargo> GenerateCargo(const TArray<FSphere>& Obstacles,
+		const TArray<TInterval<double>>& SweptRadii = TArray<TInterval<double>>()) const;
 
 	const TArray<TObjectPtr<ACargoActor>>& GetCargo() const { return Cargo; }
 
@@ -140,6 +142,8 @@ protected:
 private:
 	FVector GetCentre() const;
 	TArray<FSphere> GatherObstacles() const;
+	/** The distances from the centre that each moving planet's body passes through, grown by ClearanceCm. */
+	TArray<TInterval<double>> GatherSweptRadii() const;
 	bool IsClear(const FVector& Point, const TArray<FSphere>& Obstacles) const;
 	FCargoSpin RollSpin(FRandomStream& Stream) const;
 	void DrawPreviewCargo(const TArray<FFieldCargo>& Generated);

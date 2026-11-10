@@ -2,12 +2,22 @@
 
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "World/WorldBoundaryVisualMath.h"
 
 namespace
 {
+TAutoConsoleVariable<int32> CVarShowAll(
+	TEXT("seikan.WorldBoundary.ShowAll"), 0,
+	TEXT("1: lights the whole world boundary grid in play, not only the part near the ship."),
+	ECVF_Cheat);
+
+const FName FullDistanceParameter(TEXT("FullDistanceCm"));
+// Beyond any distance in a level, so the material's proximity fade stays at full brightness everywhere.
+constexpr float ShowAllFullDistanceCm = 1.0e8f;
+
 void BuildSurface(UProceduralMeshComponent* Surface, bool bSphere, double Extent)
 {
 	TArray<FVector> Vertices;
@@ -77,13 +87,13 @@ bool UWorldBoundaryVisualComponent::InitializeBoundary(const WorldBoundaryMath::
 	AActor* Ship, UMaterialInterface* Material)
 {
 	if (!GetOwner() || !Ship || !Material || !FMath::IsFinite(Boundary.Extent) || Boundary.Extent <= 0.0
-		|| Boundary.Centre.ContainsNaN() || Boundary.Rotation.ContainsNaN() || !Boundary.Rotation.IsNormalized()
-		|| (Boundary.Shape != WorldBoundaryMath::EShape::Sphere && Boundary.Shape != WorldBoundaryMath::EShape::Box))
+		|| Boundary.Centre.ContainsNaN() || Boundary.Rotation.ContainsNaN() || !Boundary.Rotation.IsNormalized())
 	{
 		return false;
 	}
 
-	const bool bSphere = Boundary.Shape == WorldBoundaryMath::EShape::Sphere;
+	const bool bSphere = Boundary.Shape != EWorldBoundaryShape::Box;
+	const bool bSpheroid = Boundary.Shape == EWorldBoundaryShape::Spheroid;
 	if (Surface) Surface->DestroyComponent();
 	DynamicMaterial = nullptr;
 	Surface = NewObject<UProceduralMeshComponent>(GetOwner());
@@ -91,7 +101,9 @@ bool UWorldBoundaryVisualComponent::InitializeBoundary(const WorldBoundaryMath::
 	Surface->SetCastShadow(false);
 	BuildSurface(Surface, bSphere, Boundary.Extent);
 	Surface->RegisterComponent();
-	Surface->SetWorldTransform(FTransform(bSphere ? FQuat::Identity : Boundary.Rotation, Boundary.Centre));
+	// The material draws its grid in local space, so a spheroid is the sphere surface scaled along its up axis.
+	Surface->SetWorldTransform(FTransform(Boundary.Shape == EWorldBoundaryShape::Sphere ? FQuat::Identity : Boundary.Rotation,
+		Boundary.Centre, FVector(1.0, 1.0, bSpheroid ? Boundary.Height / Boundary.Extent : 1.0)));
 	DynamicMaterial = Surface->CreateDynamicMaterialInstance(0, Material);
 	if (!DynamicMaterial)
 	{
@@ -99,6 +111,8 @@ bool UWorldBoundaryVisualComponent::InitializeBoundary(const WorldBoundaryMath::
 		Surface = nullptr;
 		return false;
 	}
+	DynamicMaterial->GetScalarParameterValue(FMaterialParameterInfo(FullDistanceParameter), DefaultFullDistanceCm);
+	bShowingAll = false;
 	ShipActor = Ship;
 	RippleStartTime = -1.0;
 	Surface->SetCustomPrimitiveDataFloat(BoundaryExtentIndex, Boundary.Extent);
@@ -124,6 +138,12 @@ void UWorldBoundaryVisualComponent::TickComponent(float DeltaTime, ELevelTick Ti
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (!Surface || !GetWorld()) return;
+	const bool bShowAll = CVarShowAll.GetValueOnGameThread() != 0;
+	if (DynamicMaterial && bShowAll != bShowingAll)
+	{
+		bShowingAll = bShowAll;
+		DynamicMaterial->SetScalarParameterValue(FullDistanceParameter, bShowAll ? ShowAllFullDistanceCm : DefaultFullDistanceCm);
+	}
 	if (const AActor* Ship = ShipActor.Get())
 	{
 		Surface->SetCustomPrimitiveDataVector4(ShipPositionIndex, FVector4(Ship->GetActorLocation(), 0.0));

@@ -36,9 +36,9 @@ The ship also carries the score and combo system: `GetScoreComponent()` returns 
 - `VisualRollDeg` and `VisualPitchDeg` — the visible model's tilt, for effects that follow the model.
 - `GetFlightForward()` — the control frame's nose in world space; use it for aiming and shot directions.
 - `GetFlightVelocity()` — the body's world velocity in **cm/s**, not m/s like `SpeedMs`.
-- `GetDistanceToSystemCentreM()` — the distance from the ship to the solar system's centre in metres: the first
-  `ASolarSystemActor`, or the world origin in a level without one. Intended for the HUD's RAD readout (#7; whether
-  #7's "height" means this is still open).
+- `GetDistanceToSystemCentreM()` — the distance from the ship to the nearest stellar system's centre in metres: the
+  closest `AStellarSystemActor` (`GetNearestStellarSystem()`), or the world origin in a level without one. Intended
+  for the HUD's RAD readout (#7; whether #7's "height" means this is still open).
 - The handbrake and the drift: `bHandbrake` is the handbrake held, `bDrifting` says the ship is drifting (its speed
   and slip are past the drift thresholds) and `DriftCharge` is the boost charge a released handbrake grants (0–1; a
   boost needs a charge above 0 and at least `DriftBoostMinCharge`, 0.15, with the throttle held); `SlipDeg` is the

@@ -5,7 +5,8 @@
 #include "EngineUtils.h"
 #include "Score/SeikanScoreCommands.h"
 #include "Ship/SeikanShipPawn.h"
-#include "World/PlanetActor.h"
+#include "Stellar/Planet.h"
+#include "Stellar/Star.h"
 
 DEFINE_LOG_CATEGORY(LogSeikanScore);
 
@@ -245,7 +246,7 @@ void USeikanScoreComponent::HandleContact(const FFlightContactEvent& Contact)
 	}
 
 	// The actor itself, not the target list, which is only rescanned once a second.
-	const bool bPlanet = Cast<APlanetActor>(Other) != nullptr;
+	const bool bPlanet = Other->IsA<APlanet>() || Other->IsA<AStar>();
 	if (bPlanet)
 	{
 		const FSeikanScoreParams Params = GetParams();
@@ -406,17 +407,16 @@ void USeikanScoreComponent::ScanTargets()
 	}
 
 	TSet<int32> LiveIds;
-	for (TActorIterator<APlanetActor> It(World); It; ++It)
-	{
-		FSeikanScoreTarget& Target = Targets.AddDefaulted_GetRef();
-		Target.Actor = *It;
-		LiveIds.Add(It->GetUniqueID());
-	}
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
 		AActor* Actor = *It;
-		// A tagged planet is on the list already, and is measured from its own radius.
-		if (Actor->ActorHasTag(SeikanScoreTags::NearMissTarget) && !Actor->IsA<APlanetActor>())
+		// A planet or a star is measured from its own radius, not its largest primitive: a star's glow is far wider.
+		if (Actor->IsA<APlanet>() || Actor->IsA<AStar>())
+		{
+			Targets.AddDefaulted_GetRef().Actor = Actor;
+			LiveIds.Add(Actor->GetUniqueID());
+		}
+		else if (Actor->ActorHasTag(SeikanScoreTags::NearMissTarget))
 		{
 			FSeikanScoreTarget& Target = Targets.AddDefaulted_GetRef();
 			Target.Actor = Actor;
@@ -443,10 +443,17 @@ void USeikanScoreComponent::BuildBodies(TArray<FScoreBody>& OutBodies) const
 		FScoreBody Body;
 		Body.Id = Actor->GetUniqueID();
 
-		if (const APlanetActor* Planet = Cast<APlanetActor>(Actor))
+		if (const APlanet* Planet = Cast<APlanet>(Actor))
 		{
 			Body.PositionM = Planet->GetActorLocation() / 100.0;
-			Body.RadiusM = Planet->CollisionRadius / 100.f;
+			Body.RadiusM = Planet->GetCollisionRadiusCm() / 100.f;
+			OutBodies.Add(Body);
+			continue;
+		}
+		if (const AStar* Star = Cast<AStar>(Actor))
+		{
+			Body.PositionM = Star->GetActorLocation() / 100.0;
+			Body.RadiusM = Star->GetBodyRadiusCm() / 100.f;
 			OutBodies.Add(Body);
 			continue;
 		}

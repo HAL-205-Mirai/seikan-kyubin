@@ -11,7 +11,8 @@
 #include "Score/Tests/ScoreTestWorld.h"
 #include "Score/Tests/SeikanScoreTestListener.h"
 #include "Ship/SeikanShipPawn.h"
-#include "World/PlanetActor.h"
+#include "Stellar/Planet.h"
+#include "Stellar/Star.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -193,7 +194,7 @@ void FSeikanScoreComponentSpec::Define()
 	It("interrupts once for a contact held against a planet", [this]()
 	{
 		USeikanScoreComponent* Component = Score();
-		APlanetActor* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(1000.0, 0.0, 0.0), 400.f);
+		APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(1000.0, 0.0, 0.0), 400.f);
 		USeikanScoreTestListener* Listener = Listen(Component);
 		if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("planet"), Planet)
 			|| !TestNotNull(TEXT("listener"), Listener))
@@ -270,7 +271,7 @@ void FSeikanScoreComponentSpec::Define()
 	It("lets a reset beat everything pending", [this]()
 	{
 		USeikanScoreComponent* Component = Score();
-		APlanetActor* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(1000.0, 0.0, 0.0), 400.f);
+		APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(1000.0, 0.0, 0.0), 400.f);
 		USeikanScoreTestListener* Listener = Listen(Component);
 		if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("planet"), Planet)
 			|| !TestNotNull(TEXT("listener"), Listener))
@@ -847,7 +848,7 @@ void FSeikanScoreComponentSpec::Define()
 		{
 			USeikanScoreComponent* Component = Score();
 			USeikanScoreTestListener* Listener = Listen(Component);
-			APlanetActor* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(0.0, 700.0, 0.0), 400.f);
+			APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(0.0, 700.0, 0.0), 400.f);
 			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
 				|| !TestNotNull(TEXT("planet"), Planet))
 			{
@@ -869,7 +870,7 @@ void FSeikanScoreComponentSpec::Define()
 			USeikanScoreComponent* Component = Score();
 			USeikanScoreTestListener* Listener = Listen(Component);
 			const FVector PlanetLocationCm(0.0, 700.0, 0.0);
-			APlanetActor* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, PlanetLocationCm, 400.f);
+			APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, PlanetLocationCm, 400.f);
 			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
 				|| !TestNotNull(TEXT("planet"), Planet))
 			{
@@ -916,7 +917,7 @@ void FSeikanScoreComponentSpec::Define()
 		{
 			USeikanScoreComponent* Component = Score();
 			USeikanScoreTestListener* Listener = Listen(Component);
-			APlanetActor* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(0.0, 700.0, 0.0), 400.f);
+			APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(0.0, 700.0, 0.0), 400.f);
 			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
 				|| !TestNotNull(TEXT("planet"), Planet))
 			{
@@ -927,6 +928,32 @@ void FSeikanScoreComponentSpec::Define()
 			Step(Sample(FVector(-1000.0, 0.0, 0.0), 40.f), 1.f / 60.f);
 			Step(Sample(FVector(1000.0, 0.0, 0.0), 40.f), 0.5f);
 			if (TestEqual(TEXT("the pass by the planet scores once"),
+				Listener->CountEvents(ESeikanScoreEventKind::NearMiss), 1))
+			{
+				TestEqual(TEXT("the near miss's base"), Listener->EventBases[0], 200.f, 1e-3f);
+			}
+		});
+
+		It("measures a star from its body radius, not its wider glow", [this]()
+		{
+			USeikanScoreComponent* Component = Score();
+			USeikanScoreTestListener* Listener = Listen(Component);
+			AStar* Star = SeikanScoreTest::SpawnScoreTestStar(World, FVector(0.0, 700.0, 0.0), 400.f);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
+				|| !TestNotNull(TEXT("star"), Star))
+			{
+				return;
+			}
+			UStaticMeshComponent* Glow = NewObject<UStaticMeshComponent>(Star);
+			Glow->SetStaticMesh(SeikanScoreTest::LoadEngineSphere());
+			Glow->SetupAttachment(Star->GetRootComponent());
+			Glow->SetRelativeScale3D(FVector(6.f * Star->Scale));
+			Glow->RegisterComponent();
+
+			// Clearance 7 - 1 - 4 = 2 m from the body; the 24 m glow would put the ship inside.
+			Step(Sample(FVector(-1000.0, 0.0, 0.0), 40.f), 1.f / 60.f);
+			Step(Sample(FVector(1000.0, 0.0, 0.0), 40.f), 0.5f);
+			if (TestEqual(TEXT("the pass by the star scores once"),
 				Listener->CountEvents(ESeikanScoreEventKind::NearMiss), 1))
 			{
 				TestEqual(TEXT("the near miss's base"), Listener->EventBases[0], 200.f, 1e-3f);
@@ -1001,7 +1028,7 @@ void FSeikanScoreComponentSpec::Define()
 		{
 			USeikanScoreComponent* Component = Score();
 			USeikanScoreTestListener* Listener = Listen(Component);
-			APlanetActor* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(0.0, 700.0, 0.0), 400.f);
+			APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector(0.0, 700.0, 0.0), 400.f);
 			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
 				|| !TestNotNull(TEXT("planet"), Planet))
 			{

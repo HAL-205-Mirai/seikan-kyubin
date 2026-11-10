@@ -8,7 +8,8 @@
 #include "SeikanShipPawn.generated.h"
 
 class ACargoRing;
-class ASolarSystemActor;
+class AStellarSystemActor;
+class AWorldBoundaryActor;
 class UCargoTargetingComponent;
 class FWorldBoundaryCallback;
 class UMaterialInterface;
@@ -128,14 +129,14 @@ public:
 	bool bDrawPickupSphere = false;
 
 	/**
-	 * The distance from the ship to the solar system's centre, in metres: the first ASolarSystemActor's location, or
-	 * the world origin when the level has no solar system.
+	 * The distance from the ship to the nearest stellar system's centre, in metres, or to the world origin when the
+	 * level has no stellar system.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	float GetDistanceToSystemCentreM() const;
 
-	/** The level's first ASolarSystemActor, cached weakly; null when the level has none. */
-	ASolarSystemActor* GetSolarSystem() const;
+	/** The stellar system whose actor is closest to the ship; null when the level has none. */
+	AStellarSystemActor* GetNearestStellarSystem() const;
 
 	UFUNCTION(BlueprintPure, Category = "Ship")
 	UStaticMeshComponent* GetShipModel() const { return ShipModel; }
@@ -227,7 +228,7 @@ private:
 	FWorldBoundaryCallback* BoundaryCallback = nullptr;
 	void RefreshWorldBoundary();
 	bool bBoundaryErrorReported = false;
-	TWeakObjectPtr<ASolarSystemActor> BoundarySystem;
+	TWeakObjectPtr<AWorldBoundaryActor> BoundaryOwner;
 	TWeakObjectPtr<UMaterialInterface> ActiveBoundaryMaterial;
 	UPROPERTY(Transient) TObjectPtr<UWorldBoundaryVisualComponent> BoundaryVisual;
 
@@ -268,9 +269,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<ACargoRing> CargoRing;
-
-	/** The system actor the last GetSolarSystem() found; weak, so a streamed-out actor is looked up again. */
-	mutable TWeakObjectPtr<ASolarSystemActor> CachedSolarSystem;
 
 	/** Said once per ship: the body mesh has no simple sphere, so the collision's numbers do not match the hull. */
 	mutable bool bWarnedNoCollisionSphere = false;

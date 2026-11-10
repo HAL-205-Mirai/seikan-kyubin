@@ -7,8 +7,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "Ship/SeikanShipPawn.h"
 #include "UI/HudTypes.h"
-#include "World/PlanetActor.h"
-#include "World/SolarSystemActor.h"
+#include "EngineUtils.h"
+#include "Stellar/Planet.h"
+#include "Stellar/Star.h"
 
 namespace CargoTargetingPrivate
 {
@@ -16,21 +17,23 @@ namespace CargoTargetingPrivate
 		TEXT("seikan.Aim.InstantLock"), 0,
 		TEXT("1: a planet that enters the TRACK frame is locked at once, without the one-second acquisition."));
 
-	CargoTargeting::FSphere SphereOf(const APlanetActor& Body)
+	template <typename TBody>
+	CargoTargeting::FSphere SphereOf(const TBody& Body)
 	{
-		return { Body.GetActorLocation(), Body.VisualRadius };
+		return { Body.GetActorLocation(), Body.GetBodyRadiusCm() };
 	}
 
-	TArray<CargoTargeting::FSphere> CollectOccluders(const ASolarSystemActor& System, const APlanetActor& Target)
+	// ponytail: every body of every system, rebuilt per target; planets are few. Collect once per frame if that grows.
+	TArray<CargoTargeting::FSphere> CollectOccluders(UWorld* World, const APlanet& Target)
 	{
 		TArray<CargoTargeting::FSphere> Occluders;
-		if (IsValid(System.Star))
+		for (const AStar* Star : TActorRange<AStar>(World))
 		{
-			Occluders.Add(SphereOf(*System.Star));
+			Occluders.Add(SphereOf(*Star));
 		}
-		for (const APlanetActor* Planet : System.Planets)
+		for (const APlanet* Planet : TActorRange<APlanet>(World))
 		{
-			if (IsValid(Planet) && Planet != &Target)
+			if (Planet != &Target)
 			{
 				Occluders.Add(SphereOf(*Planet));
 			}
@@ -112,16 +115,15 @@ void UCargoTargetingComponent::TickComponent(const float DeltaTime, const ELevel
 
 	const ASeikanShipPawn* Ship = Cast<ASeikanShipPawn>(GetOwner());
 	const AFCSPlayerController* Controller = Ship ? Cast<AFCSPlayerController>(Ship->GetController()) : nullptr;
-	const ASolarSystemActor* System = Ship ? Ship->GetSolarSystem() : nullptr;
-	if (!Controller || !Controller->IsAimHeld() || !Controller->PlayerCameraManager || !System)
+	if (!Controller || !Controller->IsAimHeld() || !Controller->PlayerCameraManager)
 	{
 		Targets.Reset();
 		return;
 	}
-	RefreshTargets(*Controller, *System, DeltaTime);
+	RefreshTargets(*Controller, DeltaTime);
 }
 
-void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controller, const ASolarSystemActor& System, const float DeltaTime)
+void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controller, const float DeltaTime)
 {
 	const APlayerCameraManager& Camera = *Controller.PlayerCameraManager;
 	const FVector Eye = Camera.GetCameraLocation();
@@ -134,11 +136,11 @@ void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controlle
 	const float StartAgeS = CargoTargetingPrivate::CVarInstantLock.GetValueOnGameThread() != 0 ? FCargoTarget::LockAgeS : 0.f;
 
 	TArray<FCargoTarget> Next;
-	for (APlanetActor* Planet : System.Planets)
+	for (APlanet* Planet : TActorRange<APlanet>(GetWorld()))
 	{
-		if (!IsValid(Planet) || Next.Num() >= MaxTargets)
+		if (Next.Num() >= MaxTargets)
 		{
-			continue;
+			break;
 		}
 		const CargoTargeting::FSphere Target = CargoTargetingPrivate::SphereOf(*Planet);
 		const FVector ViewPos = ViewRotation.UnrotateVector(Target.Centre - Eye);
@@ -150,7 +152,7 @@ void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controlle
 		}
 		const FVector2f RingCentrePx = CargoTargeting::SilhouetteCentrePx(FVector2f(CentrePx), ViewportPx, ViewPos, Target.Radius);
 		if (!CargoTargeting::IsInsideAimFrame(RingCentrePx, ViewportPx)
-			|| CargoTargeting::IsOccluded(Eye, Target, CargoTargetingPrivate::CollectOccluders(System, *Planet)))
+			|| CargoTargeting::IsOccluded(Eye, Target, CargoTargetingPrivate::CollectOccluders(GetWorld(), *Planet)))
 		{
 			continue;
 		}
