@@ -13,7 +13,7 @@ void AStellarBeginPlayProbe::BeginPlay()
 	}
 }
 
-#if WITH_DEV_AUTOMATION_TESTS
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
 #include "Components/LineBatchComponent.h"
