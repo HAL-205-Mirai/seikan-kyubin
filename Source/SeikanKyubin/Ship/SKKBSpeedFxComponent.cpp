@@ -1,6 +1,7 @@
 #include "Ship/SKKBSpeedFxComponent.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "FlightControlMath.h"
 #include "FlightCoreMath.h"
 #include "GameFramework/PlayerController.h"
@@ -90,7 +91,9 @@ void USKKBSpeedFxComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	Ship->GetEffectiveControlParams(Control);
 
 	FSKKBSpeedFxInput In;
-	In.CameraCm = Camera->GetComponentLocation();
+	// The body's physics velocity, the one the telemetry's speed comes from.
+	UStaticMeshComponent* Body = Ship->GetBody();
+	In.ShipVelocityMs = Body ? Body->GetPhysicsLinearVelocity() / FlightCoreMath::CmPerMeter : FVector::ZeroVector;
 	In.TipLeftCm = Ship->GetAttachPointTransform(ESKKBAttachPoint::WingTipLeft).GetLocation();
 	In.TipRightCm = Ship->GetAttachPointTransform(ESKKBAttachPoint::WingTipRight).GetLocation();
 	In.ShipSpeedMs = Ship->GetTelemetry().SpeedMs;

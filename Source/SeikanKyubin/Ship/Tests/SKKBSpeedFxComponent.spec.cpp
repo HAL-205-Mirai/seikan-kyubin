@@ -1,6 +1,8 @@
 #include "Misc/AutomationTest.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FlightTestPlayerController.h"
 #include "NiagaraComponent.h"
@@ -60,6 +62,36 @@ BEGIN_DEFINE_SPEC(FSKKBSpeedFxComponentSpec, "SKKB.Ship.SpeedFxComponent",
 		{
 			Ship->DispatchBeginPlay();
 		}
+	}
+
+	/** Gives the ship a local player; true when it then reads as locally controlled. */
+	bool PossessShip()
+	{
+		AFlightTestPlayerController* Controller = World ? World->SpawnActor<AFlightTestPlayerController>() : nullptr;
+		if (!Controller || !Ship)
+		{
+			return false;
+		}
+		// A bare world has no game mode to spawn a player's controller, and no net driver: APlayerController's
+		// IsLocalController (PlayerController.cpp) then counts only a controller with a ULocalPlayer. Mark it local the
+		// way GameModeBase does, or the ship reads as not locally controlled and the lines stay dark.
+		Controller->SetAsLocalPlayerController();
+		Controller->Possess(Ship);
+		return Ship->IsLocallyControlled();
+	}
+
+	/** Sets the ship flying at VelocityCmS; true when its body then has that velocity. A velocity needs a physics body, so the body gets a cube. */
+	bool FlyShip(const FVector& VelocityCmS)
+	{
+		UStaticMeshComponent* Body = Ship ? Ship->GetBody() : nullptr;
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!Body || !Cube)
+		{
+			return false;
+		}
+		Body->SetStaticMesh(Cube);
+		Body->SetPhysicsLinearVelocity(VelocityCmS);
+		return Body->GetPhysicsLinearVelocity().Equals(VelocityCmS, 1.0);
 	}
 
 END_DEFINE_SPEC(FSKKBSpeedFxComponentSpec)
@@ -291,7 +323,7 @@ void FSKKBSpeedFxComponentSpec::Define()
 		TestEqual(TEXT("far, for the material"), FloatParam(Dust, SKKBSpeedFxParams::DustFar), 5000.f, 1e-2f);
 	});
 
-	It("feeds TickComponent the camera's move and the afterburner's top speed", [this]()
+	It("feeds TickComponent the ship's velocity and the afterburner's top speed", [this]()
 	{
 		if (!SpeedFx)
 		{
@@ -303,31 +335,22 @@ void FSKKBSpeedFxComponentSpec::Define()
 		Numbers->Control.TopSpeed = 60.f;
 		Numbers->Control.AfterburnerMultiplier = 100.f / 60.f;
 
-		AFlightTestPlayerController* Controller = World ? World->SpawnActor<AFlightTestPlayerController>() : nullptr;
-		if (!TestNotNull(TEXT("a player controller"), Controller))
+		if (!TestTrue(TEXT("the ship is locally controlled"), PossessShip()))
 		{
 			return;
 		}
-		// A bare world has no game mode to spawn a player's controller, and no net driver: APlayerController's
-		// IsLocalController (PlayerController.cpp) then counts only a controller with a ULocalPlayer. Mark it local the
-		// way GameModeBase does, or the ship reads as not locally controlled and the lines stay dark.
-		Controller->SetAsLocalPlayerController();
-		Controller->Possess(Ship);
-		TestTrue(TEXT("the ship is locally controlled"), Ship->IsLocallyControlled());
 		StartShip();
-		UCameraComponent* Camera = Ship->FindComponentByClass<UCameraComponent>();
 		const UNiagaraComponent* Dust = SpeedFx->GetDust();
-		if (!TestNotNull(TEXT("the camera"), Camera) || !TestNotNull(TEXT("lines"), Dust))
+		if (!TestNotNull(TEXT("lines"), Dust))
 		{
 			return;
 		}
-
-		// The camera is moved by hand: the chase arm never ticks in this bare world, so nothing re-places it between
-		// these ticks (and no other component moves the ship).
-		const FVector Start = Camera->GetComponentLocation();
-		Camera->SetWorldLocation(Start + FVector(600.0, 0.0, 0.0)); // 6 m in 0.1 s: 60 m/s
-		SpeedFx->TickComponent(0.1f, LEVELTICK_All, nullptr);
-		Camera->SetWorldLocation(Start + FVector(1500.0, 0.0, 0.0)); // 9 m more in 0.1 s: 90 m/s
+		// Sideways, with the camera left where it is: the lines follow the ship, not the camera. The chase arm never
+		// ticks in this bare world, so nothing moves the camera.
+		if (!TestTrue(TEXT("the ship flies 90 m/s to the right"), FlyShip(FVector(0.0, 9000.0, 0.0))))
+		{
+			return;
+		}
 		SpeedFx->TickComponent(0.1f, LEVELTICK_All, nullptr);
 
 		// The burner's top speed is 60 x 100/60 = 100 m/s (SpeedLimit(true)); without it, 60. DustMinSpeedMs is
@@ -336,6 +359,37 @@ void FSKKBSpeedFxComponentSpec::Define()
 		// second. Had TopSpeedMs used SpeedLimit(false), the top speed would be 60, the at-or-under-the-minimum
 		// switch would light them fully instead, and the rate would be 0.451188 x 4000 = 1804.753: this fails.
 		TestEqual(TEXT("the lines' spawn rate"), FloatParam(Dust, SKKBSpeedFxParams::SpawnRate), 1353.565f, 0.01f);
+		TestTrue(*FString::Printf(TEXT("lying along the ship's flight: %s"), *VectorParam(Dust, SKKBSpeedFxParams::DustFlowDirection).ToString()),
+			VectorParam(Dust, SKKBSpeedFxParams::DustFlowDirection).Equals(FVector3f(0.f, 1.f, 0.f), 1e-4f));
+	});
+
+	It("lights no line while only the camera moves, as when looking around a ship at rest (#56)", [this]()
+	{
+		if (!SpeedFx)
+		{
+			return;
+		}
+		if (!TestTrue(TEXT("the ship is locally controlled"), PossessShip()))
+		{
+			return;
+		}
+		StartShip();
+		UCameraComponent* Camera = Ship->FindComponentByClass<UCameraComponent>();
+		const UNiagaraComponent* Dust = SpeedFx->GetDust();
+		if (!TestNotNull(TEXT("the camera"), Camera) || !TestNotNull(TEXT("lines"), Dust))
+		{
+			return;
+		}
+		// A free look swings the camera around the ship: 9 m every 0.1 s is 90 m/s, well past DustMinSpeedMs, while the
+		// ship itself stays put.
+		const FVector Start = Camera->GetComponentLocation();
+		for (int32 Step = 1; Step <= 5; ++Step)
+		{
+			Camera->SetWorldLocation(Start + FVector(0.0, 900.0 * Step, 0.0));
+			SpeedFx->TickComponent(0.1f, LEVELTICK_All, nullptr);
+		}
+		TestEqual(TEXT("the ship is at rest"), Ship->GetBody()->GetPhysicsLinearVelocity().Size(), 0.0, 1e-3);
+		TestEqual(TEXT("no lines"), FloatParam(Dust, SKKBSpeedFxParams::SpawnRate), 0.f);
 	});
 
 	It("lights no line or ribbon on a ship no player possesses", [this]()
@@ -348,17 +402,15 @@ void FSKKBSpeedFxComponentSpec::Define()
 		const UNiagaraComponent* Left = SpeedFx->GetTrail(true);
 		const UNiagaraComponent* Right = SpeedFx->GetTrail(false);
 		const UNiagaraComponent* Dust = SpeedFx->GetDust();
-		UCameraComponent* Camera = Ship->FindComponentByClass<UCameraComponent>();
-		if (!TestNotNull(TEXT("left ribbon"), Left) || !TestNotNull(TEXT("right ribbon"), Right) || !TestNotNull(TEXT("lines"), Dust)
-			|| !TestNotNull(TEXT("the camera"), Camera))
+		if (!TestNotNull(TEXT("left ribbon"), Left) || !TestNotNull(TEXT("right ribbon"), Right) || !TestNotNull(TEXT("lines"), Dust))
 		{
 			return;
 		}
-
-		const FVector Start = Camera->GetComponentLocation();
-		Camera->SetWorldLocation(Start + FVector(600.0, 0.0, 0.0)); // 60 m/s
+		if (!TestTrue(TEXT("the ship flies 90 m/s"), FlyShip(FVector(9000.0, 0.0, 0.0))))
+		{
+			return;
+		}
 		SpeedFx->TickComponent(0.1f, LEVELTICK_All, nullptr);
-		Camera->SetWorldLocation(Start + FVector(1500.0, 0.0, 0.0)); // 90 m/s
 		SpeedFx->TickComponent(0.1f, LEVELTICK_All, nullptr);
 
 		TestFalse(TEXT("no controller"), Ship->IsLocallyControlled());
