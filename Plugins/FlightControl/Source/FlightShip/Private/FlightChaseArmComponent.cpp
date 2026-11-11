@@ -4,7 +4,7 @@
 #include "FlightCoreMath.h"
 
 void UFlightChaseArmComponent::SetChase(bool bInChase, const FFlightBodyParams& InBody, const FFlightControlParams& InControl,
-	const FVector2D& InFreeLookDeg)
+	const FQuat& InFreeLook)
 {
 	if (bChase && !bInChase)
 	{
@@ -13,7 +13,7 @@ void UFlightChaseArmComponent::SetChase(bool bInChase, const FFlightBodyParams& 
 	bChase = bInChase;
 	Body = InBody;
 	Control = InControl;
-	FreeLookDeg = InFreeLookDeg;
+	FreeLook = InFreeLook;
 }
 
 void UFlightChaseArmComponent::ApplyWorldOffset(const FVector& InOffset, bool bWorldShift)
@@ -23,6 +23,7 @@ void UFlightChaseArmComponent::ApplyWorldOffset(const FVector& InOffset, bool bW
 	if (Chase.bStarted)
 	{
 		Chase.LocationCm += InOffset;
+		Chase.CameraLocationCm += InOffset;
 		Chase.PreviousBoomPointCm += InOffset;
 	}
 }
@@ -47,11 +48,11 @@ void UFlightChaseArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoL
 	const FVector Nose = FlightCoreMath::ControlToWorld(ShipTransform.GetRotation(), Body).GetForwardVector();
 	UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Parent);
 	const double SpeedMs = Primitive ? Primitive->GetPhysicsLinearVelocity().Size() / FlightCoreMath::CmPerMeter : 0.0;
-	const FQuat Rotation = Chase.Update(ShipTransform.GetLocation(), Nose, FreeLookDeg, SpeedMs, DeltaTime, !bDoLocationLag, Control);
+	const FQuat Rotation = Chase.Update(ShipTransform.GetLocation(), Nose, FreeLook, SpeedMs, DeltaTime, !bDoLocationLag, Control);
 
 	// The camera hangs on the arm's socket: hand it the chase camera's world transform the way the spring arm does.
-	// The shake moves only what the camera shows: LocationCm stays on the smooth lagged path.
-	const FVector ShownCm = Chase.LocationCm + Rotation.RotateVector(FFlightChaseCamera::ShakeOffsetCm(Chase.ShakeSeconds, SpeedMs, Control));
+	// The shake moves only what the camera shows: the camera's own location stays on the smooth lagged path.
+	const FVector ShownCm = Chase.CameraLocationCm + Rotation.RotateVector(FFlightChaseCamera::ShakeOffsetCm(Chase.ShakeSeconds, SpeedMs, Control));
 	bIsCameraFixed = false;
 	UnfixedCameraPosition = ShownCm;
 	const FTransform Relative = FTransform(Rotation, ShownCm).GetRelativeTransform(GetComponentTransform());

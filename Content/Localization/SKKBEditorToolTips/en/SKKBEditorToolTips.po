@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-10 11:04\n"
-"PO-Revision-Date: 2026-11-10 11:04\n"
+"POT-Creation-Date: 2026-11-11 06:36\n"
+"PO-Revision-Date: 2026-11-11 06:36\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -482,12 +482,19 @@ msgctxt "UObjectToolTips,FlightControlParams:FOVInterpSpeed"
 msgid "How fast the field of view eases toward its target, 1/s."
 msgstr "How fast the field of view eases toward its target, 1/s."
 
+#. Key:	FlightControlParams:FreeLookPitchLimit
+#. SourceLocation:	Meta-data for key ToolTip of member FreeLookPitchLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FreeLookPitchLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FreeLookPitchLimit"
+msgid "Free look: how far the view may tilt up or down from centre, deg; 180 = no limit. With both limits at 180 the view orbits freely, over the top too."
+msgstr "Free look: how far the view may tilt up or down from centre, deg; 180 = no limit. With both limits at 180 the view orbits freely, over the top too."
+
 #. Key:	FlightControlParams:FreeLookReturnSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member FreeLookReturnSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member FreeLookReturnSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:FreeLookReturnSpeed"
-msgid "How fast the view recentres after free look is released, 1/s."
-msgstr "How fast the view recentres after free look is released, 1/s."
+msgid "How fast the view comes back to centre once the free look is let go, 1/s (0 = at once).\nIt starts softly unless the stick was still turning, and settles in about 6.6 / this many seconds."
+msgstr "How fast the view comes back to centre once the free look is let go, 1/s (0 = at once).\nIt starts softly unless the stick was still turning, and settles in about 6.6 / this many seconds."
 
 #. Key:	FlightControlParams:FreeLookSensitivity
 #. SourceLocation:	Meta-data for key ToolTip of member FreeLookSensitivity in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -502,6 +509,13 @@ msgstr "Free look: degrees per unit of mouse delta, at the player's 1x."
 msgctxt "UObjectToolTips,FlightControlParams:FreeLookStickRate"
 msgid "Free look: right stick rate at full deflection, deg/s; the requirement's view rotation speed."
 msgstr "Free look: right stick rate at full deflection, deg/s; the requirement's view rotation speed."
+
+#. Key:	FlightControlParams:FreeLookYawLimit
+#. SourceLocation:	Meta-data for key ToolTip of member FreeLookYawLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FreeLookYawLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FreeLookYawLimit"
+msgid "Free look: how far the view may turn left or right from centre, deg; 180 = no limit. With both limits at 180 the view orbits freely, over the top too."
+msgstr "Free look: how far the view may turn left or right from centre, deg; 180 = no limit. With both limits at 180 the view orbits freely, over the top too."
 
 #. Key:	FlightBodyParams:GroundClearance
 #. SourceLocation:	Meta-data for key ToolTip of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)

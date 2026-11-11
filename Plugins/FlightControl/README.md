@@ -174,6 +174,15 @@ Input user settings):
 Hold Y or R to level off; the pitch also levels off by itself whenever the pitch stick is centred (W / S released),
 so the button is only needed to level off while the stick is held away from centre.
 
+The free look stops at `FreeLookYawLimit` (170) left and right and `FreeLookPitchLimit` (80) up and down from centre;
+a limit of 180 is no limit, and that axis turns all the way round. With both at 180 the view orbits freely: each push
+turns it about its own up and right, so the picture pans the way the input pushes, over the top and upside down too.
+The frame follows the ship's pitch as the camera lags it, so the picture pans on a climb or dive as well; looking
+sideways on a climb, the horizon tilts with the ship, as it does on the spring arm. Let go, the view comes back to centre the shorter way on a critically damped
+spring at `FreeLookReturnSpeed`: from a held view or the mouse it starts softly, a stick's swing carries on a little
+before it turns back (so a stick crossing its dead zone does not jerk), and it lands exactly on centre (in about
+0.8 s at the default 8). A limit changed while flying keeps where the view looks.
+
 The stick axes and the look axes are fixed; the layout follows the web prototype. The pad's A carries two names
 (`Flight_ThrustButton_Pad` and `Flight_Afterburner_Pad`); rebind both together to move it.
 
@@ -247,7 +256,10 @@ the shared wait.
 The camera banks with a flat turn now: its roll eases (`CameraRollInterpSpeed`, 3 /s) toward the world yaw rate's
 share of `TurnRate` times `CameraRollMax` (15 deg at the full 60 deg/s turn, and a drift's 90 deg/s pins it there),
 staying level inside `CameraRollDeadzone` (0.1). + is the right side down, like the model's `VisualRollDeg`.
-`Telemetry.CameraRollDeg` is the readout. The plugin owns the camera component's relative rotation (it sets it every
+With the free look turned, the picture banks the way the ship does: the roll is scaled by how far the view looks
+along the ship's nose (`FlightLookMath::CameraRollShare`), so it is whole looking forward, none looking straight
+across, up or down, and reversed looking back, upside down too.
+`Telemetry.CameraRollDeg` is the readout (the unscaled roll). The plugin owns the camera component's relative rotation (it sets it every
 tick: the roll, otherwise level); a ship that wants a camera pitch or yaw sets it on the spring arm (with the chase
 camera on, the arm's own rotation is not used: the camera looks at the ship). `ResetTo` / `TeleportTo` level the camera
 at once.
@@ -336,7 +348,14 @@ and `CameraHeight` up, its origin lagging at `CameraLagSpeed` and its rotation a
 along the arm. With `bChaseCamera` it flies the prototype's chase camera instead (`FFlightChaseCamera`):
 
 - The camera's own position follows a boom point `ArmLength` behind and `CameraHeight` above the ship, in the ship's
-  level frame (the nose's yaw and pitch, no roll). The free look turns the boom the way it turns the spring arm.
+  level frame (the nose's yaw and pitch, no roll).
+- The free look comes last: it turns that whole camera about the ship, the way it turns the spring arm, in the frame
+  of the lagged boom the view sees: the view's own heading, and its pitch less the camera's look down at the ship
+  (level flying level, pitched with the ship on a climb or dive). From centre a left-right push turns about that
+  frame's up and an up-down push about its level right; in the free orbit each push then turns about the view's own
+  up and right in that frame. It acts at once, so a fast swing keeps the camera at its distance and the ship in the middle, and the lag and the look below
+  only ever follow the ship's own motion; a pitched free look keeps the horizon level while the view trails a turn.
+  In the free orbit the camera goes over the top and the view turns upside down with it, never flipping.
 - The position lags by 1 - e^(-`CameraLagSpeed` × Dt) per step (0 = no lag), so the camera falls further behind at
   speed: with the defaults at 60 fps, about 14.2 m at rest, 19.7 m at 60 m/s and 23.3 m at 100 m/s (a little less at a
   lower frame rate, a little more at a higher one).

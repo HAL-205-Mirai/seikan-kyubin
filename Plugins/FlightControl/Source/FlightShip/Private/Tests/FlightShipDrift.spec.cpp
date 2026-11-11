@@ -11,6 +11,7 @@
 #include "FlightShipEvents.h"
 #include "FlightShipTestListener.h"
 #include "FlightShipTestWorld.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Misc/ScopeLock.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -690,6 +691,49 @@ void FFlightShipDriftSpec::Define()
 		// camera's right side low in world space (the model banks the same way), not an assumption.
 		TestTrue(TEXT("rolled past 13 deg"), Ship->GetTelemetry().CameraRollDeg > 13.f);
 		TestTrue(TEXT("the camera's right side down"), Camera->GetRightVector().Z < 0.f);
+	});
+
+	It("banks the picture the way the ship banks, wherever the free look turns the view", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UCameraComponent* Camera = Ship->FindComponentByClass<UCameraComponent>();
+		USpringArmComponent* Arm = Ship->FindComponentByClass<USpringArmComponent>();
+		if (!TestNotNull(TEXT("camera"), Camera) || !TestNotNull(TEXT("arm"), Arm) || !GiveBodyPhysics())
+		{
+			return;
+		}
+		Ship->DispatchBeginPlay();
+		// The stick turns the view YawDeg further right and the arm settles on it; then the mouse button holds the view
+		// through a 3 s right turn at the tuning's yaw rate, settled at CameraRollMax. Returns the camera's right, world.
+		const auto TurnThenRoll = [this, Camera, Arm](double YawDeg)
+		{
+			FFlightRawInput Look;
+			Look.LookStick = FVector2D(1.0, 0.0);
+			const float LookSeconds = static_cast<float>(YawDeg / Ship->GetControlParams().FreeLookStickRate);
+			FlightShipTest::Input(Ship, Look, LookSeconds);
+			// The arm's rotation lag trails a moving target (one long tick ramps it): a few long ticks settle it.
+			for (int32 Tick = 0; Tick < 4; ++Tick)
+			{
+				Arm->TickComponent(3.f, LEVELTICK_All, nullptr);
+			}
+			FFlightRawInput Hold;
+			Hold.bFreeLook = true;
+			Ship->GetBody()->SetPhysicsAngularVelocityInDegrees(FVector(0.0, 0.0, Ship->GetControlParams().TurnRate));
+			FlightShipTest::Input(Ship, Hold, 3.f);
+			return Camera->GetRightVector();
+		};
+		// The ship's right wing goes down. On the picture that is the right side looking forward (the spec above), no
+		// side looking straight across, and the left side looking back, where the ship's right is the picture's left.
+		const FVector Across = TurnThenRoll(90.0);
+		TestTrue(*FString::Printf(TEXT("looking across, the picture stays level: right %s"), *Across.ToString()), FMath::Abs(Across.Z) < 1e-3);
+		// 90 more stops at the yaw limit, 170 by default.
+		const FVector Back = TurnThenRoll(90.0);
+		const double BackBankDeg = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Back.Z, -1.0, 1.0)));
+		TestTrue(*FString::Printf(TEXT("looking back, the picture's right side goes up by about the whole roll: %.2f deg"), BackBankDeg),
+			BackBankDeg > 12.5);
 	});
 }
 

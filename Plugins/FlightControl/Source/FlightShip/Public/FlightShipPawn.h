@@ -166,7 +166,7 @@ private:
 	/** Silences the fields the gameplay blocks mask (BlockInput): the union of every reason's mask. */
 	FFlightRawInput ApplyInputBlocks(FFlightRawInput Raw) const;
 	void ApplyCameraParams(const FFlightBodyParams& P, const FFlightControlParams& C);
-	void ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner);
+	void ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FQuat& FreeLook, bool bAfterburner);
 	void UpdateTelemetry(float DeltaSeconds, const FFlightCommand& Cmd, const FFlightBodyParams& P, const FFlightControlParams& C);
 
 	/** What a ResetTo tells gameplay, in the order it is told. */

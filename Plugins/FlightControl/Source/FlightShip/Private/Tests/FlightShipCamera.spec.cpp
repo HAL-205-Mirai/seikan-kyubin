@@ -225,6 +225,30 @@ void FFlightShipCameraSpec::Define()
 		TestEqual(TEXT("looks at the ship"), AngleDeg(CameraForward(), -CameraOffset()), 0.0, 1e-2);
 	});
 
+	It("turns the chase camera all the way round with free look limits of 180", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightControlTuning* Tuning = GiveTuning(true);
+		Tuning->Control.FreeLookYawLimit = 180.f;
+		Tuning->Control.FreeLookPitchLimit = 180.f;
+		// Full right stick for 270 / FreeLookStickRate s: 270 deg right is 90 left, and the camera ends on the right.
+		FFlightRawInput Raw;
+		Raw.LookStick = FVector2D(1.0, 0.0);
+		const float Dt = 270.f / Ship->GetControlParams().FreeLookStickRate;
+		FlightShipTest::Input(Ship, Raw, Dt);
+		if (USpringArmComponent* Arm = Ship->FindComponentByClass<USpringArmComponent>())
+		{
+			Arm->TickComponent(Dt, LEVELTICK_All, nullptr);
+		}
+		TestEqual(TEXT("the free look reads -90"), Ship->GetTelemetry().FreeLookOffset.X, -90.0, 1e-2);
+		TestTrue(*FString::Printf(TEXT("on the right, still 2.5 m up: %s"), *CameraOffset().ToString()),
+			CameraOffset().Equals(FVector(0.0, 1400.0, 250.0), 0.5));
+		TestEqual(TEXT("looks at the ship"), AngleDeg(CameraForward(), -CameraOffset()), 0.0, 1e-2);
+	});
+
 	It("snaps the chase camera to the new pose on TeleportTo", [this]()
 	{
 		if (!Ship)
@@ -254,12 +278,15 @@ void FFlightShipCameraSpec::Define()
 		TickShipAndArm(1.f / 60.f);
 		const FVector Before = Arm->GetChaseCamera().LocationCm;
 		const FVector BoomBefore = Arm->GetChaseCamera().PreviousBoomPointCm;
+		const FVector CameraBefore = Arm->GetChaseCamera().CameraLocationCm;
 		TestTrue(TEXT("the first update set the spring's target"), BoomBefore.Equals(Before, 1e-6));
 		Arm->ApplyWorldOffset(FVector(1000.0, -2000.0, 300.0), false);
 		TestTrue(TEXT("the lagged location moves with the world"),
 			Arm->GetChaseCamera().LocationCm.Equals(Before + FVector(1000.0, -2000.0, 300.0), 1e-6));
 		TestTrue(TEXT("so does the spring's target, or the shift would read as a huge speed"),
 			Arm->GetChaseCamera().PreviousBoomPointCm.Equals(BoomBefore + FVector(1000.0, -2000.0, 300.0), 1e-6));
+		TestTrue(TEXT("and the camera's own, free-looked location"),
+			Arm->GetChaseCamera().CameraLocationCm.Equals(CameraBefore + FVector(1000.0, -2000.0, 300.0), 1e-6));
 	});
 
 	It("eases the camera FOV toward the last override and back to the flight's own FOV", [this]()

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-10 11:04\n"
-"PO-Revision-Date: 2026-11-10 11:04\n"
+"POT-Creation-Date: 2026-11-11 06:36\n"
+"PO-Revision-Date: 2026-11-11 06:36\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -482,12 +482,19 @@ msgctxt "UObjectToolTips,FlightControlParams:FOVInterpSpeed"
 msgid "How fast the field of view eases toward its target, 1/s."
 msgstr "視野角が目標値へ近づく速さ（1/秒）。"
 
+#. Key:	FlightControlParams:FreeLookPitchLimit
+#. SourceLocation:	Meta-data for key ToolTip of member FreeLookPitchLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FreeLookPitchLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FreeLookPitchLimit"
+msgid "Free look: how far the view may tilt up or down from centre, deg; 180 = no limit. With both limits at 180 the view orbits freely, over the top too."
+msgstr "フリールック：視点を正面から上下に傾けられる最大角度（度）。180 で制限なし。左右・上下とも 180 にすると、視点は真上・真下も越えて船の周りを自由に回ります。"
+
 #. Key:	FlightControlParams:FreeLookReturnSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member FreeLookReturnSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member FreeLookReturnSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:FreeLookReturnSpeed"
-msgid "How fast the view recentres after free look is released, 1/s."
-msgstr "フリールックを離したあと視点が正面へ戻る速さ（1/秒）。"
+msgid "How fast the view comes back to centre once the free look is let go, 1/s (0 = at once).\nIt starts softly unless the stick was still turning, and settles in about 6.6 / this many seconds."
+msgstr "フリールックを離したあと視点が正面へ戻る速さ（1/秒、0 で即座に戻る）。\nスティックで回している最中に離したとき以外はゆっくり動き出し、約 6.6 ÷ この値 秒で落ち着きます。"
 
 #. Key:	FlightControlParams:FreeLookSensitivity
 #. SourceLocation:	Meta-data for key ToolTip of member FreeLookSensitivity in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -502,6 +509,13 @@ msgstr "フリールック：マウス移動量1あたりの角度（度）。�
 msgctxt "UObjectToolTips,FlightControlParams:FreeLookStickRate"
 msgid "Free look: right stick rate at full deflection, deg/s; the requirement's view rotation speed."
 msgstr "フリールック：右スティックをいっぱいに倒したときの速さ（度/秒）。要件の視点回転速度です。"
+
+#. Key:	FlightControlParams:FreeLookYawLimit
+#. SourceLocation:	Meta-data for key ToolTip of member FreeLookYawLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FreeLookYawLimit in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FreeLookYawLimit"
+msgid "Free look: how far the view may turn left or right from centre, deg; 180 = no limit. With both limits at 180 the view orbits freely, over the top too."
+msgstr "フリールック：視点を正面から左右に振れる最大角度（度）。180 で制限なし。左右・上下とも 180 にすると、視点は真上・真下も越えて船の周りを自由に回ります。"
 
 #. Key:	FlightBodyParams:GroundClearance
 #. SourceLocation:	Meta-data for key ToolTip of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)

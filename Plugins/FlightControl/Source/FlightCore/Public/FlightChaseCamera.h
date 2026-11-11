@@ -5,17 +5,21 @@
 
 /**
  * The prototype's chase camera (FFlightControlParams::bChaseCamera). The camera's own position follows a boom point
- * ArmLength behind and CameraHeight above the ship, in the ship's level frame (the nose's yaw and pitch, no roll)
- * turned by the free look, with an exponential lag at CameraLagSpeed, or with inertia at a CameraPositionDamping above
- * 0; it looks at the ship with the horizon level (the ship's camera roll banks it on top), trailing a turn when
- * CameraLookLagSpeed and CameraLookMaxOffsetDeg are set, and the view tilts up by CameraSpeedTiltDeg with the speed's
- * share of the afterburner's top speed. The plain lag is per step, so its distances depend a little on the frame rate.
+ * ArmLength behind and CameraHeight above the ship, in the ship's level frame (the nose's yaw and pitch, no roll), with
+ * an exponential lag at CameraLagSpeed, or with inertia at a CameraPositionDamping above 0; it looks at the ship with
+ * the horizon level (the ship's camera roll banks it on top), trailing a turn when CameraLookLagSpeed and
+ * CameraLookMaxOffsetDeg are set, and the view tilts up by CameraSpeedTiltDeg with the speed's share of the
+ * afterburner's top speed. The free look then turns that whole camera about the ship (FreeLookTurn): at once, on its
+ * sphere, over the top too. The plain lag is per step, so its distances depend a little on the frame rate.
  * Plain C++, no UObjects: lengths in cm (world units), speeds in m/s, angles in degrees.
  */
 struct FLIGHTCORE_API FFlightChaseCamera
 {
-	/** The camera's world location, cm. */
+	/** The camera's world location before the free look, cm: the lag follows the ship's own motion here. */
 	FVector LocationCm = FVector::ZeroVector;
+
+	/** Where the camera is, cm: LocationCm turned about the ship by the free look. */
+	FVector CameraLocationCm = FVector::ZeroVector;
 
 	/** The camera's own velocity, cm/s. */
 	FVector VelocityCmS = FVector::ZeroVector;
@@ -48,7 +52,12 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	void Reset();
 
 	/**
-	 * Moves the camera one step and returns its world rotation: the look from LocationCm toward the ship, then the tilt.
+	 * Moves the camera one step and returns its world rotation: the look from LocationCm toward the ship, then the tilt,
+	 * all turned about the ship by FreeLookTurn, which also takes LocationCm to CameraLocationCm. FreeLook is the free
+	 * look's rotation (FFlightFreeLook::Rotation), in the frame of the lagged boom the view sees: the view's own heading,
+	 * and its pitch less the camera's look down at the ship (atan of CameraHeight over the lagged distance), so the frame
+	 * is level flying level and pitched with the ship climbing or diving; the boom's own frame when the view is straight
+	 * up or down. The lag and the look below follow the ship's own boom and never see the free look.
 	 * The first update, bSnap and a CameraLagSpeed of 0 put the location on the boom point at once. Otherwise, at a
 	 * CameraPositionDamping of 0 it moves 1 - e^(-CameraLagSpeed x Dt) of the way there; above 0 it follows on a spring
 	 * and a damper, settling the same speed / CameraLagSpeed behind whatever the frame rate. LookDirection follows the
@@ -58,11 +67,19 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	 * (clamped to [0, FlightCoreLimits::MaxCameraSpeedTilt]) times SpeedRatio. A snap does all of them at once, with no
 	 * velocity left over. Dt <= 0 moves nothing but the first update or a snap.
 	 */
-	FQuat Update(const FVector& ShipCm, const FVector& Nose, const FVector2D& FreeLookDeg, double SpeedMs, float Dt,
+	FQuat Update(const FVector& ShipCm, const FVector& Nose, const FQuat& FreeLook, double SpeedMs, float Dt,
 		bool bSnap, const FFlightControlParams& C);
 
-	/** The boom's rotation: the nose's yaw and pitch with no roll, plus the free look's yaw (X) and pitch (Y), the pitch kept within +-89 deg. */
-	static FRotator BoomRotation(const FVector& Nose, const FVector2D& FreeLookDeg);
+	/** The boom's rotation: the nose's yaw and pitch with no roll, the pitch kept within +-89 deg. */
+	static FRotator BoomRotation(const FVector& Nose);
+
+	/**
+	 * The rotation the free look adds about the ship: FreeLook, given in Frame (X along it, Z its up; a yaw and a pitch,
+	 * no roll), turned into the world, and exactly none when FreeLook is identity. From centre a yaw turns the camera
+	 * about the frame's up and a pitch about its right, which is level, so a view that looks along the frame keeps its
+	 * horizon level under a pitch: the way the free look turns the spring arm in the ship's frame.
+	 */
+	static FQuat FreeLookTurn(const FRotator& Frame, const FQuat& FreeLook);
 
 	/** The boom point, cm: ArmLength back along the boom and CameraHeight up its own up axis from the ship. */
 	static FVector BoomPoint(const FVector& ShipCm, const FRotator& Boom, const FFlightControlParams& C);

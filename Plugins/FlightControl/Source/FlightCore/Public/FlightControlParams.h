@@ -227,14 +227,19 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float FreeLookStickRate = 140.f;
 
-	/** How fast the view recentres after free look is released, 1/s. */
+	/**
+	 * How fast the view comes back to centre once the free look is let go, 1/s (0 = at once).
+	 * It starts softly unless the stick was still turning, and settles in about 6.6 / this many seconds.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float FreeLookReturnSpeed = 8.f;
 
+	/** Free look: how far the view may turn left or right from centre, deg; 180 = no limit. With both limits at 180 the view orbits freely, over the top too. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "180"))
 	float FreeLookYawLimit = 170.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "89"))
+	/** Free look: how far the view may tilt up or down from centre, deg; 180 = no limit. With both limits at 180 the view orbits freely, over the top too. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "180"))
 	float FreeLookPitchLimit = 80.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
