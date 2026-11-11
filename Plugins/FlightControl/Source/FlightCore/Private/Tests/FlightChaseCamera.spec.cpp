@@ -402,6 +402,28 @@ void FFlightChaseCameraSpec::Define()
 			TestEqual(TEXT("back at the rest distance"), Ship.X - Chase.LocationCm.X, 1400.0, 0.1);
 		});
 
+		It("follows with the plain lag while its inertia is blocked: no overshoot when the ship stops dead", [this]()
+		{
+			const float Dt = 1.f / 120.f;
+			FFlightChaseCamera Chase;
+			Chase.bInertiaBlocked = true;
+			FVector Ship = FVector::ZeroVector;
+			for (int32 Step = 0; Step < 360; ++Step)
+			{
+				Ship.X += 6000.0 * Dt;
+				Chase.Update(Ship, FVector::ForwardVector, FQuat::Identity, 60.0, Dt, false, C);
+			}
+			double Closest = TNumericLimits<double>::Max();
+			for (int32 Step = 0; Step < 360; ++Step)
+			{
+				Chase.Update(Ship, FVector::ForwardVector, FQuat::Identity, 0.0, Dt, false, C);
+				Closest = FMath::Min(Closest, Ship.X - Chase.LocationCm.X);
+			}
+			// The spring comes 95 cm past the rest distance (above); the plain lag only closes in on it.
+			TestTrue(*FString::Printf(TEXT("never past the rest distance: closest %.4f cm"), Closest), Closest > 1400.0 - 1e-3);
+			TestEqual(TEXT("back at the rest distance"), Ship.X - Chase.LocationCm.X, 1400.0, 0.1);
+		});
+
 		It("stops dead on a snap, with no velocity left over", [this]()
 		{
 			const float Dt = 1.f / 60.f;
@@ -558,6 +580,56 @@ void FFlightChaseCameraSpec::Define()
 			FFlightChaseCamera Chase;
 			double Yaw = 0.0;
 			TestEqual(TEXT("no trail"), TurnFor(Chase, Yaw, 60.0, 1.0, 1.f / 120.f).Last(), 0.0, 1e-4);
+		});
+
+		Describe("with its inertia blocked", [this, TurnFor]()
+		{
+			BeforeEach([this]()
+			{
+				// The game ship's look: ahead of the turn, at most 8 deg off.
+				C.bCameraLookLeads = true;
+				C.CameraLookMaxOffsetDeg = 8.f;
+			});
+
+			It("keeps the ship on the centre through a turn, from its first update", [this, TurnFor]()
+			{
+				FFlightChaseCamera Chase;
+				Chase.bInertiaBlocked = true;
+				double Yaw = 0.0;
+				double Largest = 0.0;
+				for (const double Offset : TurnFor(Chase, Yaw, 60.0, 2.0, 1.f / 120.f))
+				{
+					Largest = FMath::Max(Largest, FMath::Abs(Offset));
+				}
+				TestTrue(*FString::Printf(TEXT("at most %.5f deg off the ship"), Largest), Largest < 1e-3);
+			});
+
+			It("eases the view back to the ship when blocked in a turn, the limit shrinking by e^(-CameraLookLagSpeed x t)", [this, TurnFor]()
+			{
+				FFlightChaseCamera Chase;
+				double Yaw = 0.0;
+				TestEqual(TEXT("ahead of the turn first"), TurnFor(Chase, Yaw, 60.0, 2.0, 1.f / 120.f).Last(), -5.98, 0.1);
+				Chase.bInertiaBlocked = true;
+				const TArray<double> After = TurnFor(Chase, Yaw, 60.0, 1.0, 1.f / 120.f);
+				// 8 deg x e^(-10 t) stays above the 5.98 deg offset for the first 0.029 s, so the first step does not jump.
+				TestEqual(TEXT("no jump on the first step"), After[0], -5.98, 0.1);
+				const double Limit = 8.0 * FMath::Exp(-2.5);
+				TestTrue(*FString::Printf(TEXT("0.25 s in: %.4f deg, within %.4f"), After[29], Limit), FMath::Abs(After[29]) <= Limit + 1e-6);
+				TestTrue(*FString::Printf(TEXT("centred after 1 s: %.5f deg"), After.Last()), FMath::Abs(After.Last()) < 1e-3);
+			});
+
+			It("runs ahead of the turn again once unblocked, easing out from the centre", [this, TurnFor]()
+			{
+				FFlightChaseCamera Chase;
+				Chase.bInertiaBlocked = true;
+				double Yaw = 0.0;
+				TestEqual(TEXT("centred while blocked"), TurnFor(Chase, Yaw, 60.0, 1.0, 1.f / 120.f).Last(), 0.0, 1e-3);
+				Chase.bInertiaBlocked = false;
+				const TArray<double> After = TurnFor(Chase, Yaw, 60.0, 2.0, 1.f / 120.f);
+				const double FirstLimit = 8.0 * (1.0 - FMath::Exp(-10.0 / 120.0));
+				TestTrue(*FString::Printf(TEXT("no jump on the first step: %.4f deg, within %.4f"), After[0], FirstLimit), FMath::Abs(After[0]) <= FirstLimit + 1e-6);
+				TestEqual(TEXT("ahead of the turn again"), After.Last(), -5.98, 0.1);
+			});
 		});
 	});
 

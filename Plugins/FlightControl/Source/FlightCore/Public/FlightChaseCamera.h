@@ -48,6 +48,20 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	/** The shake's clock, s: it runs with the updates, so the shake holds still while the game is paused. */
 	double ShakeSeconds = 0.0;
 
+	/**
+	 * No inertia while true; the owner sets it before each update (AFlightShipPawn::BlockCameraInertia). The location
+	 * follows with the plain lag whatever CameraPositionDamping, and the view's offset from the ship eases away (see
+	 * LookOffsetScale). Clearing it brings both back.
+	 */
+	bool bInertiaBlocked = false;
+
+	/**
+	 * The share of CameraLookMaxOffsetDeg the view may be off the ship, 0-1. It eases toward 0 while bInertiaBlocked, else
+	 * toward 1, by 1 - e^(-CameraLookLagSpeed x Dt) a step, so the view comes back to the ship without a jump; a snap sets
+	 * it at once.
+	 */
+	double LookOffsetScale = 1.0;
+
 	/** The next update snaps: the location onto its boom point and the tilt onto its target. */
 	void Reset();
 
@@ -59,13 +73,14 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	 * is level flying level and pitched with the ship climbing or diving; the boom's own frame when the view is straight
 	 * up or down. The lag and the look below follow the ship's own boom and never see the free look.
 	 * The first update, bSnap and a CameraLagSpeed of 0 put the location on the boom point at once. Otherwise, at a
-	 * CameraPositionDamping of 0 it moves 1 - e^(-CameraLagSpeed x Dt) of the way there; above 0 it follows on a spring
-	 * and a damper, settling the same speed / CameraLagSpeed behind whatever the frame rate. LookDirection follows the
-	 * ship the same way at CameraLookLagSpeed and CameraLookDamping, never further off than CameraLookMaxOffsetDeg; it
-	 * stays on the ship when either of those two is 0. The view looks along it, or with bCameraLookLeads as far to the
-	 * other side of the ship, ahead of the turn. The tilt eases at CameraTiltInterpSpeed toward CameraSpeedTiltDeg
-	 * (clamped to [0, FlightCoreLimits::MaxCameraSpeedTilt]) times SpeedRatio. A snap does all of them at once, with no
-	 * velocity left over. Dt <= 0 moves nothing but the first update or a snap.
+	 * CameraPositionDamping of 0 (or with bInertiaBlocked) it moves 1 - e^(-CameraLagSpeed x Dt) of the way there; above 0
+	 * it follows on a spring and a damper, settling the same speed / CameraLagSpeed behind whatever the frame rate.
+	 * LookDirection follows the ship the same way at CameraLookLagSpeed and CameraLookDamping, never further off than
+	 * CameraLookMaxOffsetDeg x LookOffsetScale; it stays on the ship when CameraLookLagSpeed or CameraLookMaxOffsetDeg is
+	 * 0. The view looks along it, or with bCameraLookLeads as far to the other side of the ship, ahead of the turn. The tilt eases at
+	 * CameraTiltInterpSpeed toward CameraSpeedTiltDeg (clamped to [0, FlightCoreLimits::MaxCameraSpeedTilt]) times
+	 * SpeedRatio. A snap does all of them at once, with no velocity left over. Dt <= 0 moves nothing but the first
+	 * update or a snap.
 	 */
 	FQuat Update(const FVector& ShipCm, const FVector& Nose, const FQuat& FreeLook, double SpeedMs, float Dt,
 		bool bSnap, const FFlightControlParams& C);

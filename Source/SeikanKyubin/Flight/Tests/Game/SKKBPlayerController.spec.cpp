@@ -130,6 +130,28 @@ void FSKKBPlayerControllerSpec::Define()
 		TestFalse(TEXT("override cleared"), Ship->GetFOVOverride(FOVDeg));
 	});
 
+	It("takes the chase camera's inertia away while aiming, and gives it back on release or unpossess", [this]()
+	{
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		AFlightShipPawn* Ship = World->SpawnActor<AFlightShipPawn>();
+		ASKKBPlayerController* Controller = World->SpawnActor<ASKKBPlayerController>();
+		if (!TestNotNull(TEXT("ship"), Ship) || !TestNotNull(TEXT("controller"), Controller))
+		{
+			return;
+		}
+		Controller->Possess(Ship);
+		TestFalse(TEXT("inertia before aiming"), Ship->IsCameraInertiaBlocked());
+		Controller->StartAim();
+		TestTrue(TEXT("no inertia while aiming"), Ship->IsCameraInertiaBlocked());
+		Controller->StopAim();
+		TestFalse(TEXT("inertia back on release"), Ship->IsCameraInertiaBlocked());
+
+		Controller->StartAim();
+		Controller->UnPossess();
+		TestFalse(TEXT("inertia back when the controller lets the ship go mid-aim"), Ship->IsCameraInertiaBlocked());
+	});
+
 	It("binds nothing to F2 or the gamepad right thumbstick", [this]()
 	{
 		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);

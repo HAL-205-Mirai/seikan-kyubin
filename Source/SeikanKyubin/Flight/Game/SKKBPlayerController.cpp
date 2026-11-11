@@ -92,6 +92,8 @@ void ASKKBPlayerController::StartAim()
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
 		Ship->SetFOVOverride(SKKBShipReasons::Aim, AimFOVDeg);
+		// The crosshair is the view's centre, where a launch goes: without inertia it does not swing past the aim.
+		Ship->BlockCameraInertia(SKKBShipReasons::Aim);
 	}
 }
 
@@ -105,6 +107,7 @@ void ASKKBPlayerController::StopAim()
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
 		Ship->ClearFOVOverride(SKKBShipReasons::Aim);
+		Ship->UnblockCameraInertia(SKKBShipReasons::Aim);
 	}
 }
 

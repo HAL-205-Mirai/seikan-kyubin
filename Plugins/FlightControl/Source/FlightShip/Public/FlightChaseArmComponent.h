@@ -26,6 +26,9 @@ public:
 	 */
 	void SetChase(bool bInChase, const FFlightBodyParams& InBody, const FFlightControlParams& InControl, const FQuat& InFreeLook);
 
+	/** Set by the ship every tick, before the arm's own tick: the chase camera flies without inertia (FFlightChaseCamera::bInertiaBlocked). */
+	void SetInertiaBlocked(bool bBlocked) { Chase.bInertiaBlocked = bBlocked; }
+
 	/** Whether the arm flies the chase camera. */
 	bool IsChasing() const { return bChase; }
 

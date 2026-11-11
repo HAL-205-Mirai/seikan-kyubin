@@ -130,6 +130,30 @@ bool AFlightShipPawn::GetFOVOverride(float& OutFOVDeg) const
 	return true;
 }
 
+void AFlightShipPawn::BlockCameraInertia(FName Reason)
+{
+	CameraInertiaBlocks.Add(Reason);
+}
+
+void AFlightShipPawn::UnblockCameraInertia(FName Reason)
+{
+	if (CameraInertiaBlocks.Remove(Reason) == 0)
+	{
+		// As for ClearFOVOverride: an unknown reason is usually a typo, said once per reason per process.
+		static TSet<FName> LoggedUnblocks;
+		if (!LoggedUnblocks.Contains(Reason))
+		{
+			LoggedUnblocks.Add(Reason);
+			UE_LOG(LogFlightControl, Log, TEXT("UnblockCameraInertia: no camera inertia block for reason '%s'"), *Reason.ToString());
+		}
+	}
+}
+
+bool AFlightShipPawn::IsCameraInertiaBlocked() const
+{
+	return !CameraInertiaBlocks.IsEmpty();
+}
+
 const UFlightPlayerSettings* AFlightShipPawn::GetPlayerSettings() const
 {
 	const APlayerController* PC = Cast<APlayerController>(Controller);
@@ -490,6 +514,7 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	if (ChaseArm)
 	{
 		ChaseArm->SetChase(bChase, P, C, FreeLook);
+		ChaseArm->SetInertiaBlocked(IsCameraInertiaBlocked());
 	}
 	else if (C.bChaseCamera && !bWarnedNoChaseArm)
 	{

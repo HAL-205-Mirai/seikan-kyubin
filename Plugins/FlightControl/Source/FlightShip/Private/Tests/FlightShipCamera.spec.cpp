@@ -353,6 +353,64 @@ void FFlightShipCameraSpec::Define()
 		TestEqual(TEXT("value after TeleportTo"), OverrideFOV, 75.f);
 	});
 
+	It("flies the chase camera without inertia while any reason blocks it, across ResetTo and TeleportTo", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		if (!TestNotNull(TEXT("chase arm"), Arm))
+		{
+			return;
+		}
+		GiveTuning(true);
+		TickShipAndArm(1.f / 60.f);
+		TestFalse(TEXT("inertia by default"), Arm->GetChaseCamera().bInertiaBlocked);
+
+		// Aim twice: one unblock lifts it, as for the other reasons.
+		Ship->BlockCameraInertia(TEXT("Aim"));
+		Ship->BlockCameraInertia(TEXT("Menu"));
+		Ship->BlockCameraInertia(TEXT("Aim"));
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(TEXT("blocked"), Ship->IsCameraInertiaBlocked());
+		TestTrue(TEXT("the chase camera flies without inertia"), Arm->GetChaseCamera().bInertiaBlocked);
+
+		Ship->ResetTo(FTransform::Identity);
+		Ship->TeleportTo(FTransform(FRotator::ZeroRotator, FVector(1000.f, 0.f, 0.f)));
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(TEXT("kept across ResetTo and TeleportTo"), Arm->GetChaseCamera().bInertiaBlocked);
+
+		Ship->UnblockCameraInertia(TEXT("Aim"));
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(TEXT("still blocked by the other reason"), Arm->GetChaseCamera().bInertiaBlocked);
+
+		Ship->UnblockCameraInertia(TEXT("Menu"));
+		TickShipAndArm(1.f / 60.f);
+		TestFalse(TEXT("unblocked"), Ship->IsCameraInertiaBlocked());
+		TestFalse(TEXT("the chase camera has its inertia back"), Arm->GetChaseCamera().bInertiaBlocked);
+	});
+
+	It("logs an unblock of a camera inertia reason that is not set once per reason, and nothing for an active one", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		const FName Typo = FlightShipTest::UniqueReason(TEXT("Typo"));
+		const FString TypoLine = FString::Printf(TEXT("UnblockCameraInertia: no camera inertia block for reason '%s'"), *Typo.ToString());
+		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
+
+		Ship->UnblockCameraInertia(Typo);
+		Ship->UnblockCameraInertia(Typo);
+		TestEqual(TEXT("two unblocks of the same unknown reason log one line"), Capture.LinesContaining(ELogVerbosity::Log, TypoLine).Num(), 1);
+
+		Ship->BlockCameraInertia(TEXT("Aim"));
+		Ship->UnblockCameraInertia(TEXT("Aim"));
+		TestEqual(TEXT("lifting an active block logs nothing"), Capture.LinesContaining(ELogVerbosity::Log, TEXT("UnblockCameraInertia:")).Num(), 1);
+		TestFalse(TEXT("no block left"), Ship->IsCameraInertiaBlocked());
+	});
+
 	It("logs a clear of a reason that is not set once per reason, naming the reason", [this]()
 	{
 		if (!Ship)

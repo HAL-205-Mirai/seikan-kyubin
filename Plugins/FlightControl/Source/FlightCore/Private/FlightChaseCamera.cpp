@@ -89,7 +89,11 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 	{
 		if (LagSpeed > 0.0)
 		{
-			StepFollow(LocationCm, VelocityCmS, PreviousBoomPointCm, Desired, LagSpeed, C.CameraPositionDamping, Dt);
+			// Blocked inertia drops the spring at once rather than easing its damping down: a smaller damping is a weaker
+			// spring that swings further, not a gentler one. The plain lag keeps the velocity, so the spring takes over
+			// smoothly when the block ends.
+			const double Damping = bInertiaBlocked ? 0.0 : static_cast<double>(C.CameraPositionDamping);
+			StepFollow(LocationCm, VelocityCmS, PreviousBoomPointCm, Desired, LagSpeed, Damping, Dt);
 		}
 		else
 		{
@@ -146,8 +150,10 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapN
 {
 	const double LagSpeed = FMath::Max<double>(C.CameraLookLagSpeed, 0.0);
 	const double MaxOffsetRad = FMath::DegreesToRadians(FMath::Max<double>(C.CameraLookMaxOffsetDeg, 0.0));
+	const double ScaleTarget = bInertiaBlocked ? 0.0 : 1.0;
 	if (bSnapNow || LagSpeed <= 0.0 || MaxOffsetRad <= 0.0)
 	{
+		LookOffsetScale = ScaleTarget;
 		LookDirection = ToShip;
 		LookVelocity = FVector::ZeroVector;
 		PreviousToShip = ToShip;
@@ -158,16 +164,21 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapN
 		return;
 	}
 
+	// Blocking the inertia shrinks the limit rather than cutting it, so the view swings back onto the ship instead of
+	// jumping there, and grows it again after.
+	LookOffsetScale += (ScaleTarget - LookOffsetScale) * EaseAlpha(LagSpeed, Dt);
+	const double LimitRad = MaxOffsetRad * LookOffsetScale;
+
 	StepFollow(LookDirection, LookVelocity, PreviousToShip, ToShip, LagSpeed, C.CameraLookDamping, Dt);
 	const FVector Unit = LookDirection.GetSafeNormal();
 	LookDirection = Unit.IsZero() ? ToShip : Unit;
 
 	// Past the limit the view rides the limit at the ship's own pace, with no speed built up to carry it further.
 	const double Along = LookDirection | ToShip;
-	if (Along < FMath::Cos(MaxOffsetRad))
+	if (Along < FMath::Cos(LimitRad))
 	{
 		const FVector Side = (LookDirection - ToShip * Along).GetSafeNormal();
-		LookDirection = Side.IsZero() ? ToShip : (ToShip * FMath::Cos(MaxOffsetRad) + Side * FMath::Sin(MaxOffsetRad));
+		LookDirection = Side.IsZero() ? ToShip : (ToShip * FMath::Cos(LimitRad) + Side * FMath::Sin(LimitRad));
 		LookVelocity = (ToShip - PreviousToShip) / Dt;
 	}
 	PreviousToShip = ToShip;

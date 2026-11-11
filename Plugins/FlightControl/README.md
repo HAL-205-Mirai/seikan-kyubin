@@ -411,6 +411,22 @@ process (the editor counts as one process, so a later PIE session stays silent; 
 silent too, so a call every frame does not flood the log); clearing an active override logs nothing. A line like this
 usually means a typo in the reason.
 
+Gameplay can also take the chase camera's inertia away by reason, e.g. while aiming, where the view's centre is the
+crosshair and should not swing past the aim:
+
+```cpp
+Ship->BlockCameraInertia(TEXT("Aim"));    // no inertia until every reason is lifted
+Ship->IsCameraInertiaBlocked();           // true while any reason blocks it
+Ship->UnblockCameraInertia(TEXT("Aim"));  // the inertia comes back
+```
+
+While blocked, the position follows with the plain lag whatever `CameraPositionDamping`, and the view's offset from
+the ship eases back to the centre: its limit shrinks from `CameraLookMaxOffsetDeg` by e^(-`CameraLookLagSpeed` × t),
+about 0.25 s to 5 percent at 12, rather than jumping there, and grows back the same way once the block ends. Blocking
+a reason twice still takes one unblock; `ResetTo` and `TeleportTo` keep the blocks. Unblocking a reason that is not
+set logs `UnblockCameraInertia: no camera inertia block for reason '<Reason>'` once per reason per process, as for
+`ClearFOVOverride`. The spring arm has no inertia of its own, so a block changes nothing without `bChaseCamera`.
+
 Camera shake needs no hook here: the engine's `PlayerCameraManager` adds it on top of the spring-arm view, so
 gameplay calls `ClientStartCameraShake` on the player controller directly.
 
