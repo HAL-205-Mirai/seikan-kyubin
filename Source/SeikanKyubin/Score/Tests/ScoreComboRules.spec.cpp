@@ -5,10 +5,10 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FScoreComboRulesSpec, "SeikanKyubin.Score.Rules",
+BEGIN_DEFINE_SPEC(FScoreComboRulesSpec, "SKKB.Score.Rules",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
-	FSeikanScoreParams P;
+	FSKKBScoreParams P;
 
 	/** An input with every field at zero: stationary, not burning, not drifting, no bodies. */
 	static FScoreStepInput MakeInput()
@@ -16,12 +16,12 @@ BEGIN_DEFINE_SPEC(FScoreComboRulesSpec, "SeikanKyubin.Score.Rules",
 		return FScoreStepInput();
 	}
 
-	void ExpectEventKind(const TCHAR* What, ESeikanScoreEventKind Actual, ESeikanScoreEventKind Expected)
+	void ExpectEventKind(const TCHAR* What, ESKKBScoreEventKind Actual, ESKKBScoreEventKind Expected)
 	{
 		TestEqual(What, static_cast<int32>(Actual), static_cast<int32>(Expected));
 	}
 
-	void ExpectSettleKind(const TCHAR* What, ESeikanSettleKind Actual, ESeikanSettleKind Expected)
+	void ExpectSettleKind(const TCHAR* What, ESKKBSettleKind Actual, ESKKBSettleKind Expected)
 	{
 		TestEqual(What, static_cast<int32>(Actual), static_cast<int32>(Expected));
 	}
@@ -37,7 +37,7 @@ void FScoreComboRulesSpec::Define()
 
 	It("pins the default numbers", [this]()
 	{
-		const FSeikanScoreParams D;
+		const FSKKBScoreParams D;
 
 		TestEqual(TEXT("ComboWindowSeconds"), D.ComboWindowSeconds, 3.f, 1e-6f);
 		TestEqual(TEXT("MultMax"), D.MultMax, 5.f, 1e-6f);
@@ -74,7 +74,7 @@ void FScoreComboRulesSpec::Define()
 		TestEqual(TEXT("PlanetContactRearmSeconds"), D.PlanetContactRearmSeconds, 0.35f, 1e-6f);
 		TestEqual(TEXT("InterruptPayoutRatio"), D.InterruptPayoutRatio, 1.f, 1e-6f);
 
-		const FSeikanScoreEventParams E;
+		const FSKKBScoreEventParams E;
 		TestEqual(TEXT("BasePoints default"), E.BasePoints, 0.f, 1e-6f);
 		TestEqual(TEXT("MultStep default"), E.MultStep, 0.f, 1e-6f);
 		TestTrue(TEXT("bRefreshesWindow default"), E.bRefreshesWindow);
@@ -155,7 +155,7 @@ void FScoreComboRulesSpec::Define()
 	It("settles once after the window", [this]()
 	{
 		FScoreComboState State;
-		const FScoreEvent Event = ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::NearMiss, false, P);
+		const FScoreEvent Event = ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::NearMiss, false, P);
 
 		TestEqual(TEXT("pool"), State.Pool, 200.0, 1e-9);
 		TestEqual(TEXT("mult"), State.Mult, 1.25f, 1e-6f);
@@ -167,7 +167,7 @@ void FScoreComboRulesSpec::Define()
 		const FScoreFrame Frame = ScoreCombo::Step(State, MakeInput(), 3.f, P);
 		if (TestEqual(TEXT("one settle"), Frame.Settles.Num(), 1))
 		{
-			ExpectSettleKind(TEXT("settle kind"), Frame.Settles[0].Kind, ESeikanSettleKind::Auto);
+			ExpectSettleKind(TEXT("settle kind"), Frame.Settles[0].Kind, ESKKBSettleKind::Auto);
 			TestEqual(TEXT("settle score"), Frame.Settles[0].Score, 250.0, 1e-9);
 		}
 		TestEqual(TEXT("total"), State.TotalScore, 250.0, 1e-9);
@@ -186,14 +186,14 @@ void FScoreComboRulesSpec::Define()
 		FScoreComboState State;
 		for (int32 Index = 0; Index < 20; ++Index)
 		{
-			ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::NearMiss, false, P);
+			ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::NearMiss, false, P);
 		}
 
 		TestEqual(TEXT("mult"), State.Mult, 5.f, 1e-6f);
 		TestEqual(TEXT("pool"), State.Pool, 4000.0, 1e-9);
 		TestEqual(TEXT("energy capped"), State.Energy, 1000.0, 1e-9);
 
-		const TOptional<FScoreSettle> Settled = ScoreCombo::Settle(State, ESeikanSettleKind::Auto, P);
+		const TOptional<FScoreSettle> Settled = ScoreCombo::Settle(State, ESKKBSettleKind::Auto, P);
 		TestTrue(TEXT("settled"), Settled.IsSet());
 		if (Settled.IsSet())
 		{
@@ -204,8 +204,8 @@ void FScoreComboRulesSpec::Define()
 	It("chains deliveries", [this]()
 	{
 		FScoreComboState State;
-		const FScoreEvent First = ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::Delivery, false, P);
-		const FScoreEvent Second = ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::Delivery, false, P);
+		const FScoreEvent First = ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::Delivery, false, P);
+		const FScoreEvent Second = ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::Delivery, false, P);
 
 		TestEqual(TEXT("first base"), First.Base, 400.f, 1e-6f);
 		TestEqual(TEXT("first chain"), First.Chain, 1);
@@ -215,7 +215,7 @@ void FScoreComboRulesSpec::Define()
 		TestEqual(TEXT("pool"), State.Pool, 1200.0, 1e-9);
 		TestEqual(TEXT("mult"), State.Mult, 2.f, 1e-6f);
 
-		const TOptional<FScoreSettle> Settled = ScoreCombo::Settle(State, ESeikanSettleKind::Auto, P);
+		const TOptional<FScoreSettle> Settled = ScoreCombo::Settle(State, ESKKBSettleKind::Auto, P);
 		TestTrue(TEXT("settled"), Settled.IsSet());
 		if (Settled.IsSet())
 		{
@@ -240,7 +240,7 @@ void FScoreComboRulesSpec::Define()
 		const FScoreFrame Frame = ScoreCombo::Step(State, Input, 1.f / 60.f, P);
 		if (TestEqual(TEXT("one drift event"), Frame.Events.Num(), 1))
 		{
-			ExpectEventKind(TEXT("drift kind"), Frame.Events[0].Kind, ESeikanScoreEventKind::Drift);
+			ExpectEventKind(TEXT("drift kind"), Frame.Events[0].Kind, ESKKBScoreEventKind::Drift);
 			TestEqual(TEXT("drift base"), Frame.Events[0].Base, 50.f, 1e-6f);
 			TestEqualSensitive(TEXT("drift label"), Frame.Events[0].Label, FString(TEXT("ドリフト")));
 		}
@@ -271,7 +271,7 @@ void FScoreComboRulesSpec::Define()
 		TestEqual(TEXT("pool"), State.Pool, 50.0, 1e-9);
 		TestEqual(TEXT("mult"), State.Mult, 1.25f, 1e-6f);
 
-		const TOptional<FScoreSettle> Settled = ScoreCombo::Settle(State, ESeikanSettleKind::Auto, P);
+		const TOptional<FScoreSettle> Settled = ScoreCombo::Settle(State, ESKKBSettleKind::Auto, P);
 		TestTrue(TEXT("settled"), Settled.IsSet());
 		if (Settled.IsSet())
 		{
@@ -282,8 +282,8 @@ void FScoreComboRulesSpec::Define()
 	It("carries the pool and mult a settle paid from", [this]()
 	{
 		FScoreComboState Auto;
-		ScoreCombo::EmitForDebug(Auto, ESeikanScoreEventKind::NearMiss, false, P);
-		const TOptional<FScoreSettle> AutoSettled = ScoreCombo::Settle(Auto, ESeikanSettleKind::Auto, P);
+		ScoreCombo::EmitForDebug(Auto, ESKKBScoreEventKind::NearMiss, false, P);
+		const TOptional<FScoreSettle> AutoSettled = ScoreCombo::Settle(Auto, ESKKBSettleKind::Auto, P);
 		if (TestTrue(TEXT("the auto settle is set"), AutoSettled.IsSet()))
 		{
 			TestEqual(TEXT("the auto settle's pool before"), AutoSettled->PoolBefore, 200.0, 1e-9);
@@ -294,9 +294,9 @@ void FScoreComboRulesSpec::Define()
 		TestEqual(TEXT("the auto settle resets the mult"), Auto.Mult, 1.f, 1e-6f);
 
 		FScoreComboState Interrupt;
-		ScoreCombo::EmitForDebug(Interrupt, ESeikanScoreEventKind::NearMiss, false, P);
+		ScoreCombo::EmitForDebug(Interrupt, ESKKBScoreEventKind::NearMiss, false, P);
 		const TOptional<FScoreSettle> InterruptSettled =
-			ScoreCombo::Settle(Interrupt, ESeikanSettleKind::Interrupt, P);
+			ScoreCombo::Settle(Interrupt, ESKKBSettleKind::Interrupt, P);
 		if (TestTrue(TEXT("the interrupt settle is set"), InterruptSettled.IsSet()))
 		{
 			TestEqual(TEXT("the interrupt settle's pool before"), InterruptSettled->PoolBefore, 200.0, 1e-9);
@@ -304,12 +304,12 @@ void FScoreComboRulesSpec::Define()
 			TestEqual(TEXT("the interrupt settle's score"), InterruptSettled->Score, 250.0, 1e-9);
 		}
 
-		FSeikanScoreParams HalfPayout = MakeScoreTestParams();
+		FSKKBScoreParams HalfPayout = MakeScoreTestParams();
 		HalfPayout.InterruptPayoutRatio = 0.5f;
 		FScoreComboState Half;
-		ScoreCombo::EmitForDebug(Half, ESeikanScoreEventKind::NearMiss, false, HalfPayout);
+		ScoreCombo::EmitForDebug(Half, ESKKBScoreEventKind::NearMiss, false, HalfPayout);
 		const TOptional<FScoreSettle> HalfSettled =
-			ScoreCombo::Settle(Half, ESeikanSettleKind::Interrupt, HalfPayout);
+			ScoreCombo::Settle(Half, ESKKBSettleKind::Interrupt, HalfPayout);
 		if (TestTrue(TEXT("the half-payout settle is set"), HalfSettled.IsSet()))
 		{
 			TestEqual(TEXT("the half payout still reports the pool before"), HalfSettled->PoolBefore, 200.0, 1e-9);
@@ -402,14 +402,14 @@ void FScoreComboRulesSpec::Define()
 	It("interrupts on a hit and keeps the score", [this]()
 	{
 		FScoreComboState State;
-		ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::NearMiss, false, P);
+		ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::NearMiss, false, P);
 
 		FScoreStepInput Input = MakeInput();
 		Input.bPlanetHit = true;
 		const FScoreFrame Frame = ScoreCombo::Step(State, Input, 1.f / 60.f, P);
 		if (TestEqual(TEXT("one settle"), Frame.Settles.Num(), 1))
 		{
-			ExpectSettleKind(TEXT("interrupt settle"), Frame.Settles[0].Kind, ESeikanSettleKind::Interrupt);
+			ExpectSettleKind(TEXT("interrupt settle"), Frame.Settles[0].Kind, ESKKBSettleKind::Interrupt);
 			TestEqual(TEXT("interrupt score"), Frame.Settles[0].Score, 250.0, 1e-9);
 		}
 		TestEqual(TEXT("total"), State.TotalScore, 250.0, 1e-9);
@@ -430,7 +430,7 @@ void FScoreComboRulesSpec::Define()
 		TestEqual(TEXT("one event"), Frame.Events.Num(), 1);
 		if (TestEqual(TEXT("one settle"), Frame.Settles.Num(), 1))
 		{
-			ExpectSettleKind(TEXT("interrupt settle"), Frame.Settles[0].Kind, ESeikanSettleKind::Interrupt);
+			ExpectSettleKind(TEXT("interrupt settle"), Frame.Settles[0].Kind, ESKKBSettleKind::Interrupt);
 			TestEqual(TEXT("delivery then interrupt"), Frame.Settles[0].Score, 600.0, 1e-9);
 		}
 	});
@@ -438,14 +438,14 @@ void FScoreComboRulesSpec::Define()
 	It("survives a long frame", [this]()
 	{
 		FScoreComboState State;
-		ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::NearMiss, false, P);
+		ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::NearMiss, false, P);
 
 		FScoreStepInput Input = MakeInput();
 		Input.SpeedMs = 95.f;
 		const FScoreFrame Frame = ScoreCombo::Step(State, Input, 100.f, P);
 		if (TestEqual(TEXT("one settle"), Frame.Settles.Num(), 1))
 		{
-			ExpectSettleKind(TEXT("settle kind"), Frame.Settles[0].Kind, ESeikanSettleKind::Auto);
+			ExpectSettleKind(TEXT("settle kind"), Frame.Settles[0].Kind, ESKKBSettleKind::Auto);
 			TestEqual(TEXT("settle score"), Frame.Settles[0].Score, 250.0, 1e-9);
 		}
 		TestEqual(TEXT("total"), State.TotalScore, 6250.0, 1e-9);
@@ -461,7 +461,7 @@ void FScoreComboRulesSpec::Define()
 	It("lets an expiry-step delivery extend the chain", [this]()
 	{
 		FScoreComboState State;
-		ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::Delivery, false, P);
+		ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::Delivery, false, P);
 
 		const FScoreFrame Waiting = ScoreCombo::Step(State, MakeInput(), 2.99f, P);
 		TestEqual(TEXT("no settle before the expiry step"), Waiting.Settles.Num(), 0);
@@ -475,7 +475,7 @@ void FScoreComboRulesSpec::Define()
 		TestEqual(TEXT("pool"), State.Pool, 1200.0, 1e-9);
 		TestEqual(TEXT("mult"), State.Mult, 2.f, 1e-6f);
 
-		const TOptional<FScoreSettle> Settled = ScoreCombo::Settle(State, ESeikanSettleKind::Auto, P);
+		const TOptional<FScoreSettle> Settled = ScoreCombo::Settle(State, ESKKBSettleKind::Auto, P);
 		TestTrue(TEXT("settled"), Settled.IsSet());
 		if (Settled.IsSet())
 		{
@@ -486,7 +486,7 @@ void FScoreComboRulesSpec::Define()
 	It("does not spend the window on an event step", [this]()
 	{
 		FScoreComboState State;
-		ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::NearMiss, false, P);
+		ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::NearMiss, false, P);
 
 		FScoreStepInput Input = MakeInput();
 		Input.SpeedMs = 20.f;
@@ -515,7 +515,7 @@ void FScoreComboRulesSpec::Define()
 	It("clears everything on reset", [this]()
 	{
 		FScoreComboState State;
-		ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::Delivery, false, P);
+		ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::Delivery, false, P);
 		FScoreStepInput Input = MakeInput();
 		Input.SpeedMs = 60.f;
 		Input.bDrifting = true;
@@ -541,11 +541,11 @@ void FScoreComboRulesSpec::Define()
 
 	It("knob: a sharp turn that does not refresh", [this]()
 	{
-		FSeikanScoreParams Knob = MakeScoreTestParams();
+		FSKKBScoreParams Knob = MakeScoreTestParams();
 		Knob.SharpTurn.bRefreshesWindow = false;
 
 		FScoreComboState State;
-		ScoreCombo::EmitForDebug(State, ESeikanScoreEventKind::NearMiss, false, Knob);
+		ScoreCombo::EmitForDebug(State, ESKKBScoreEventKind::NearMiss, false, Knob);
 		FScoreStepInput Input = MakeInput();
 		Input.SpeedMs = 20.f;
 		Input.TurnAmountDeg = 30.f;
@@ -559,7 +559,7 @@ void FScoreComboRulesSpec::Define()
 		TestEqual(TEXT("the old window expires"), WindowFrame.Settles.Num(), 1);
 		if (WindowFrame.Settles.Num() == 1)
 		{
-			ExpectSettleKind(TEXT("settle kind"), WindowFrame.Settles[0].Kind, ESeikanSettleKind::Auto);
+			ExpectSettleKind(TEXT("settle kind"), WindowFrame.Settles[0].Kind, ESKKBSettleKind::Auto);
 		}
 
 		FScoreComboState Closed;
@@ -570,11 +570,11 @@ void FScoreComboRulesSpec::Define()
 
 	It("knob: interrupt payout", [this]()
 	{
-		FSeikanScoreParams Knob = MakeScoreTestParams();
+		FSKKBScoreParams Knob = MakeScoreTestParams();
 		Knob.InterruptPayoutRatio = 0.5f;
 
 		FScoreComboState Hit;
-		ScoreCombo::EmitForDebug(Hit, ESeikanScoreEventKind::NearMiss, false, Knob);
+		ScoreCombo::EmitForDebug(Hit, ESKKBScoreEventKind::NearMiss, false, Knob);
 		FScoreStepInput Input = MakeInput();
 		Input.bPlanetHit = true;
 		const FScoreFrame HitFrame = ScoreCombo::Step(Hit, Input, 1.f / 60.f, Knob);
@@ -584,7 +584,7 @@ void FScoreComboRulesSpec::Define()
 		}
 
 		FScoreComboState Expired;
-		ScoreCombo::EmitForDebug(Expired, ESeikanScoreEventKind::NearMiss, false, Knob);
+		ScoreCombo::EmitForDebug(Expired, ESKKBScoreEventKind::NearMiss, false, Knob);
 		const FScoreFrame WindowFrame = ScoreCombo::Step(Expired, MakeInput(), 3.f, Knob);
 		if (TestEqual(TEXT("one auto settle"), WindowFrame.Settles.Num(), 1))
 		{
@@ -611,13 +611,13 @@ void FScoreComboRulesSpec::Define()
 
 		if (TestEqual(TEXT("three events"), Frame.Events.Num(), 3))
 		{
-			ExpectEventKind(TEXT("drift first"), Frame.Events[0].Kind, ESeikanScoreEventKind::Drift);
-			ExpectEventKind(TEXT("sharp turn second"), Frame.Events[1].Kind, ESeikanScoreEventKind::SharpTurn);
-			ExpectEventKind(TEXT("delivery third"), Frame.Events[2].Kind, ESeikanScoreEventKind::Delivery);
+			ExpectEventKind(TEXT("drift first"), Frame.Events[0].Kind, ESKKBScoreEventKind::Drift);
+			ExpectEventKind(TEXT("sharp turn second"), Frame.Events[1].Kind, ESKKBScoreEventKind::SharpTurn);
+			ExpectEventKind(TEXT("delivery third"), Frame.Events[2].Kind, ESKKBScoreEventKind::Delivery);
 		}
 		if (TestEqual(TEXT("one settle"), Frame.Settles.Num(), 1))
 		{
-			ExpectSettleKind(TEXT("interrupt settle"), Frame.Settles[0].Kind, ESeikanSettleKind::Interrupt);
+			ExpectSettleKind(TEXT("interrupt settle"), Frame.Settles[0].Kind, ESKKBSettleKind::Interrupt);
 			TestEqual(TEXT("the settle pays all three events"), Frame.Settles[0].Score, 1050.0, 1e-9);
 		}
 	});

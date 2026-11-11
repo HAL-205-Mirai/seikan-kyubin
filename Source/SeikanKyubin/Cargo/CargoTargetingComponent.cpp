@@ -2,10 +2,10 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "CoreGlobals.h"
-#include "Flight/Game/FCSPlayerController.h"
+#include "Flight/Game/SKKBPlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
-#include "Ship/SeikanShipPawn.h"
+#include "Ship/SKKBShipPawn.h"
 #include "UI/HudTypes.h"
 #include "EngineUtils.h"
 #include "Stellar/Planet.h"
@@ -14,7 +14,7 @@
 namespace CargoTargetingPrivate
 {
 	TAutoConsoleVariable<int32> CVarInstantLock(
-		TEXT("seikan.Aim.InstantLock"), 0,
+		TEXT("skkb.Aim.InstantLock"), 0,
 		TEXT("1: a planet that enters the TRACK frame is locked at once, without the one-second acquisition."));
 
 	template <typename TBody>
@@ -113,8 +113,8 @@ void UCargoTargetingComponent::TickComponent(const float DeltaTime, const ELevel
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	const ASeikanShipPawn* Ship = Cast<ASeikanShipPawn>(GetOwner());
-	const AFCSPlayerController* Controller = Ship ? Cast<AFCSPlayerController>(Ship->GetController()) : nullptr;
+	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
+	const ASKKBPlayerController* Controller = Ship ? Cast<ASKKBPlayerController>(Ship->GetController()) : nullptr;
 	if (!Controller || !Controller->IsAimHeld() || !Controller->PlayerCameraManager)
 	{
 		Targets.Reset();

@@ -4,11 +4,11 @@
 
 /**
  * The rule numbers the score specs run with: the C++ defaults written out field by field, so that only the one
- * spec that pins FSeikanScoreParams{} fails when a default is tuned.
+ * spec that pins FSKKBScoreParams{} fails when a default is tuned.
  */
-inline FSeikanScoreParams MakeScoreTestParams()
+inline FSKKBScoreParams MakeScoreTestParams()
 {
-	FSeikanScoreParams P;
+	FSKKBScoreParams P;
 	P.ComboWindowSeconds = 3.f;
 	P.MultMax = 5.f;
 	P.EnergyMax = 1000.f;

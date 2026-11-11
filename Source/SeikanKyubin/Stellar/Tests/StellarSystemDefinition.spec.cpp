@@ -8,7 +8,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UnrealType.h"
 
-BEGIN_DEFINE_SPEC(FStellarSystemDefinitionSpec, "SeikanKyubin.Stellar.Definition",
+BEGIN_DEFINE_SPEC(FStellarSystemDefinitionSpec, "SKKB.Stellar.Definition",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	TStrongObjectPtr<UStellarSystemDefinition> Definition;
 END_DEFINE_SPEC(FStellarSystemDefinitionSpec)

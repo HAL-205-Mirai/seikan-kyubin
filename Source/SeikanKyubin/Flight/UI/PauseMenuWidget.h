@@ -14,7 +14,7 @@ class UTextBlock;
 
 /**
  * The pause menu: choose the language and the graphics quality, then resume. Builds its widget tree in C++
- * (no widget Blueprint). Opened and closed by AFCSPlayerController.
+ * (no widget Blueprint). Opened and closed by ASKKBPlayerController.
  */
 UCLASS()
 class SEIKANKYUBIN_API UPauseMenuWidget : public UUserWidget

@@ -103,7 +103,7 @@ namespace StellarSystemActorTest
 	}
 }
 
-BEGIN_DEFINE_SPEC(FStellarSystemActorSpec, "SeikanKyubin.Stellar.SystemActor",
+BEGIN_DEFINE_SPEC(FStellarSystemActorSpec, "SKKB.Stellar.SystemActor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UWorld* World = nullptr;
 	UStellarSystemDefinition* Definition = nullptr;

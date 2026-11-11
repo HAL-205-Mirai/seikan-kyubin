@@ -4,7 +4,7 @@
 #include "World/WorldBoundaryMath.h"
 #include <limits>
 
-BEGIN_DEFINE_SPEC(FWorldBoundaryMathSpec, "SeikanKyubin.World.WorldBoundaryMath",
+BEGIN_DEFINE_SPEC(FWorldBoundaryMathSpec, "SKKB.World.WorldBoundaryMath",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 	WorldBoundaryMath::FBoundary Spheroid;
 	static constexpr double Radius = 30.0;

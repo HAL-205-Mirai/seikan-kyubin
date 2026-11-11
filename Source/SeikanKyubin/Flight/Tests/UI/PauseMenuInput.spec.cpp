@@ -4,7 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FPauseMenuInputSpec, "FCS.Flight.UI.PauseMenuInput",
+BEGIN_DEFINE_SPEC(FPauseMenuInputSpec, "SKKB.Flight.UI.PauseMenuInput",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 END_DEFINE_SPEC(FPauseMenuInputSpec)
 

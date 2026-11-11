@@ -1,0 +1,289 @@
+#include "Misc/AutomationTest.h"
+
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/StringOutputDevice.h"
+#include "Score/SKKBScoreComponent.h"
+#include "Score/Tests/ScoreTestWorld.h"
+#include "Score/Tests/SKKBScoreTestListener.h"
+#include "Ship/SKKBShipPawn.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+BEGIN_DEFINE_SPEC(FSKKBScoreCommandsSpec, "SKKB.Score.Commands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	UWorld* World = nullptr;
+	ASKKBShipPawn* Ship = nullptr;
+
+	USKKBScoreComponent* Score() const
+	{
+		return Ship ? Ship->GetScoreComponent() : nullptr;
+	}
+
+	/** Runs Command against the test world; false when the console manager does not know it. */
+	bool Run(const TCHAR* Command, FStringOutputDevice& Out)
+	{
+		return IConsoleManager::Get().ProcessUserConsoleInput(Command, Out, World);
+	}
+
+	/** Runs a command whose output no test reads. */
+	void RunQuietly(const TCHAR* Command)
+	{
+		IConsoleManager::Get().ProcessUserConsoleInput(Command, *GLog, World);
+	}
+
+	/** Binds every score delegate to a fresh listener owned by the ship. */
+	USKKBScoreTestListener* Listen(USKKBScoreComponent* Component)
+	{
+		if (!Component || !Ship)
+		{
+			return nullptr;
+		}
+		USKKBScoreTestListener* Listener = NewObject<USKKBScoreTestListener>(Ship);
+		Component->OnScoreEvent.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreEvent);
+		Component->OnScoreSettled.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreSettled);
+		Component->OnScoreReset.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreReset);
+		return Listener;
+	}
+
+END_DEFINE_SPEC(FSKKBScoreCommandsSpec)
+
+void FSKKBScoreCommandsSpec::Define()
+{
+	BeforeEach([this]()
+	{
+		World = SKKBScoreTest::CreateWorld();
+		if (!TestNotNull(TEXT("test world"), World))
+		{
+			return;
+		}
+		SKKBScoreTest::InitializeActorsForPlay(World);
+		Ship = SKKBScoreTest::SpawnShip(World);
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+		Ship->DispatchBeginPlay();
+		if (USKKBScoreComponent* Component = Score())
+		{
+			Component->SetTuningForTest(SKKBScoreTest::MakeTestTuning(Ship));
+		}
+	});
+
+	AfterEach([this]()
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		World = nullptr;
+		Ship = nullptr;
+	});
+
+	It("changes the snapshot from skkb.ScoreEvent", [this]()
+	{
+		USKKBScoreComponent* Component = Score();
+		USKKBScoreTestListener* Listener = Listen(Component);
+		if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+		{
+			return;
+		}
+
+		FStringOutputDevice DeliveryOutput;
+		TestTrue(TEXT("the delivery command ran"), Run(TEXT("skkb.ScoreEvent delivery"), DeliveryOutput));
+		const FSKKBScoreSnapshot AfterDelivery = Component->GetSnapshot();
+		TestEqual(TEXT("one event"), AfterDelivery.EventCount, 1);
+		TestEqual(TEXT("the delivery base"), AfterDelivery.Pool, 400.0, 1e-6);
+		TestEqual(TEXT("the delivery's mult step"), AfterDelivery.Mult, 1.5f, 1e-4f);
+		TestEqual(TEXT("the first chain"), AfterDelivery.ChainCount, 1);
+		TestTrue(TEXT("the delivery opens the combo"), AfterDelivery.bComboActive);
+
+		FStringOutputDevice NearMissOutput;
+		TestTrue(TEXT("the near-miss command ran"), Run(TEXT("skkb.ScoreEvent nearMiss"), NearMissOutput));
+		const FSKKBScoreSnapshot AfterNearMiss = Component->GetSnapshot();
+		TestEqual(TEXT("two events"), AfterNearMiss.EventCount, 2);
+		TestEqual(TEXT("the near-miss base"), AfterNearMiss.Pool, 600.0, 1e-6);
+		TestEqual(TEXT("the near-miss's mult step"), AfterNearMiss.Mult, 1.75f, 1e-4f);
+
+		FStringOutputDevice SharpTurnOutput;
+		TestTrue(TEXT("the sharp-turn command ran"), Run(TEXT("skkb.ScoreEvent sharpTurn"), SharpTurnOutput));
+		FStringOutputDevice DriftOutput;
+		TestTrue(TEXT("the drift command ran"), Run(TEXT("skkb.ScoreEvent drift"), DriftOutput));
+		const FSKKBScoreSnapshot AfterAll = Component->GetSnapshot();
+		TestEqual(TEXT("four events"), AfterAll.EventCount, 4);
+		TestEqual(TEXT("the debug events' bases"), Listener->EventBases.Num(), 4);
+		if (Listener->EventBases.Num() == 4)
+		{
+			TestEqual(TEXT("the delivery base is its parameter"), Listener->EventBases[0], 400.f, 1e-4f);
+			TestEqual(TEXT("the near-miss base is its parameter"), Listener->EventBases[1], 200.f, 1e-4f);
+			TestEqual(TEXT("the sharp-turn base is its parameter"), Listener->EventBases[2], 100.f, 1e-4f);
+			TestEqual(TEXT("the drift base is its parameter"), Listener->EventBases[3], 50.f, 1e-4f);
+		}
+	});
+
+	It("gives the second delivery chain 2", [this]()
+	{
+		USKKBScoreComponent* Component = Score();
+		USKKBScoreTestListener* Listener = Listen(Component);
+		if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+		{
+			return;
+		}
+
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		const FSKKBScoreSnapshot Snapshot = Component->GetSnapshot();
+		TestEqual(TEXT("two deliveries"), Snapshot.EventCount, 2);
+		TestEqual(TEXT("the chain is 2"), Snapshot.ChainCount, 2);
+		TestEqual(TEXT("400 then 800 in the pool"), Snapshot.Pool, 1200.0, 1e-6);
+		TestEqual(TEXT("two mult steps"), Snapshot.Mult, 2.f, 1e-4f);
+		if (TestEqual(TEXT("two recorded events"), Listener->EventBases.Num(), 2))
+		{
+			TestEqual(TEXT("the first delivery is 400"), Listener->EventBases[0], 400.f, 1e-4f);
+			TestEqual(TEXT("the second delivery is 800"), Listener->EventBases[1], 800.f, 1e-4f);
+			TestEqual(TEXT("the first chain"), Listener->EventChains[0], 1);
+			TestEqual(TEXT("the second chain"), Listener->EventChains[1], 2);
+		}
+	});
+
+	It("closes the combo from skkb.ScoreSettle and pays it out", [this]()
+	{
+		USKKBScoreComponent* Component = Score();
+		USKKBScoreTestListener* Listener = Listen(Component);
+		if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+		{
+			return;
+		}
+
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		FStringOutputDevice AutoOutput;
+		TestTrue(TEXT("the auto settle ran"), Run(TEXT("skkb.ScoreSettle auto"), AutoOutput));
+		const FSKKBScoreSnapshot AfterAuto = Component->GetSnapshot();
+		TestFalse(TEXT("the combo is closed"), AfterAuto.bComboActive);
+		TestEqual(TEXT("1200 x 2.0 was paid out"), AfterAuto.TotalScore, 2400.0, 1e-6);
+		TestEqual(TEXT("the pool is empty"), AfterAuto.Pool, 0.0, 1e-6);
+		TestEqual(TEXT("the mult is back to 1"), AfterAuto.Mult, 1.f, 1e-4f);
+		TestEqual(TEXT("the chain is back to 0"), AfterAuto.ChainCount, 0);
+		TestEqual(TEXT("one settle"), AfterAuto.SettleCount, 1);
+		TestEqual(TEXT("the recorded settle kind"), Listener->CountSettles(ESKKBSettleKind::Auto), 1);
+		TestEqual(TEXT("the recorded payout"), Listener->SettleScores.Num() == 1 ? Listener->SettleScores[0] : -1.0,
+			2400.0, 1e-6);
+
+		// matchEnd and interrupt are the same command with another kind.
+		RunQuietly(TEXT("skkb.ScoreEvent nearMiss"));
+		FStringOutputDevice MatchEndOutput;
+		TestTrue(TEXT("the match-end settle ran"), Run(TEXT("skkb.ScoreSettle matchEnd"), MatchEndOutput));
+		TestEqual(TEXT("the recorded match end"), Listener->CountSettles(ESKKBSettleKind::MatchEnd), 1);
+		RunQuietly(TEXT("skkb.ScoreEvent nearMiss"));
+		FStringOutputDevice InterruptOutput;
+		TestTrue(TEXT("the interrupt settle ran"), Run(TEXT("skkb.ScoreSettle interrupt"), InterruptOutput));
+		TestEqual(TEXT("the recorded interrupt"), Listener->CountSettles(ESKKBSettleKind::Interrupt), 1);
+
+		// A closed combo does not settle again.
+		const int32 SettlesBefore = Component->GetSnapshot().SettleCount;
+		RunQuietly(TEXT("skkb.ScoreSettle auto"));
+		TestEqual(TEXT("no settle on a closed combo"), Component->GetSnapshot().SettleCount, SettlesBefore);
+	});
+
+	It("zeroes the score from skkb.ScoreReset and keeps the ship where it is", [this]()
+	{
+		USKKBScoreComponent* Component = Score();
+		if (!TestNotNull(TEXT("score component"), Component))
+		{
+			return;
+		}
+
+		// Put the ship somewhere other than the spawn pose; the listener is made after it, so only the command's
+		// reset is recorded.
+		Ship->ResetTo(FTransform(FRotator(0.0, 45.0, 0.0), FVector(1000.0, 2000.0, 3000.0)));
+		USKKBScoreTestListener* Listener = Listen(Component);
+		if (!TestNotNull(TEXT("listener"), Listener))
+		{
+			return;
+		}
+
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		FStringOutputDevice ResetOutput;
+		TestTrue(TEXT("the reset command ran"), Run(TEXT("skkb.ScoreReset"), ResetOutput));
+		const FSKKBScoreSnapshot Snapshot = Component->GetSnapshot();
+		TestEqual(TEXT("the total is zero"), Snapshot.TotalScore, 0.0, 1e-9);
+		TestEqual(TEXT("the pool is zero"), Snapshot.Pool, 0.0, 1e-9);
+		TestEqual(TEXT("the energy is zero"), Snapshot.Energy, 0.f, 1e-6f);
+		TestEqual(TEXT("the mult is 1"), Snapshot.Mult, 1.f, 1e-4f);
+		TestEqual(TEXT("the chain is 0"), Snapshot.ChainCount, 0);
+		TestEqual(TEXT("the events are cleared"), Snapshot.EventCount, 0);
+		TestFalse(TEXT("the combo is closed"), Snapshot.bComboActive);
+		TestEqual(TEXT("one OnScoreReset"), Listener->ResetCount, 1);
+		TestTrue(TEXT("the ship stays where it was"), Ship->GetActorLocation().Equals(FVector(1000.0, 2000.0, 3000.0), 1e-3));
+		TestTrue(TEXT("the ship keeps its rotation"), Ship->GetActorRotation().Equals(FRotator(0.0, 45.0, 0.0), 1e-3));
+
+		// The reset cleared the chain too, so the next delivery starts it again at 1.
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		TestEqual(TEXT("the chain starts again"), Component->GetSnapshot().ChainCount, 1);
+	});
+
+	It("prints usage for a bad name and changes nothing", [this]()
+	{
+		USKKBScoreComponent* Component = Score();
+		if (!TestNotNull(TEXT("score component"), Component))
+		{
+			return;
+		}
+		RunQuietly(TEXT("skkb.ScoreEvent delivery"));
+		const FSKKBScoreSnapshot Before = Component->GetSnapshot();
+
+		FStringOutputDevice EventOutput;
+		TestTrue(TEXT("the bad event command ran"), Run(TEXT("skkb.ScoreEvent nope"), EventOutput));
+		TestTrue(*FString::Printf(TEXT("names the event usage: %s"), *EventOutput),
+			EventOutput.Contains(TEXT("Usage: skkb.ScoreEvent nearMiss|sharpTurn|drift|delivery")));
+
+		FStringOutputDevice SettleOutput;
+		TestTrue(TEXT("the bad settle command ran"), Run(TEXT("skkb.ScoreSettle nope"), SettleOutput));
+		TestTrue(*FString::Printf(TEXT("names the settle usage: %s"), *SettleOutput),
+			SettleOutput.Contains(TEXT("Usage: skkb.ScoreSettle auto|interrupt|matchEnd")));
+
+		FStringOutputDevice MissingEventOutput;
+		Run(TEXT("skkb.ScoreEvent"), MissingEventOutput);
+		TestTrue(TEXT("no argument is the same usage"), MissingEventOutput.Contains(TEXT("Usage: skkb.ScoreEvent")));
+
+		FStringOutputDevice MissingSettleOutput;
+		Run(TEXT("skkb.ScoreSettle"), MissingSettleOutput);
+		TestTrue(TEXT("no argument is the settle usage"), MissingSettleOutput.Contains(TEXT("Usage: skkb.ScoreSettle")));
+
+		FStringOutputDevice ResetOutput;
+		TestTrue(TEXT("the reset usage ran"), Run(TEXT("skkb.ScoreReset extra"), ResetOutput));
+		TestTrue(TEXT("the reset takes no argument"), ResetOutput.Contains(TEXT("Usage: skkb.ScoreReset")));
+
+		const FSKKBScoreSnapshot After = Component->GetSnapshot();
+		TestEqual(TEXT("the bad names did not event"), After.EventCount, Before.EventCount);
+		TestEqual(TEXT("the bad names did not settle"), After.SettleCount, Before.SettleCount);
+		TestEqual(TEXT("the pool is unchanged"), After.Pool, Before.Pool, 1e-9);
+		TestEqual(TEXT("the mult is unchanged"), After.Mult, Before.Mult, 1e-6f);
+		TestEqual(TEXT("the chain is unchanged"), After.ChainCount, Before.ChainCount);
+	});
+
+	It("refuses outside a game world", [this]()
+	{
+		// A placed ship in the editor world owns its state; the commands are play-mode tools only.
+		UWorld* EditorWorld = UWorld::CreateWorld(EWorldType::Editor, false);
+		if (!TestNotNull(TEXT("editor world"), EditorWorld))
+		{
+			return;
+		}
+		for (const TCHAR* Command : { TEXT("skkb.ScoreEvent nearMiss"), TEXT("skkb.ScoreSettle auto"),
+			TEXT("skkb.ScoreReset") })
+		{
+			FStringOutputDevice Output;
+			TestTrue(*FString::Printf(TEXT("the command ran: %s"), Command),
+				IConsoleManager::Get().ProcessUserConsoleInput(Command, Output, EditorWorld));
+			TestTrue(*FString::Printf(TEXT("refuses %s: %s"), Command, *Output),
+				Output.Contains(TEXT("PIE or a game world only")));
+		}
+		EditorWorld->DestroyWorld(false);
+	});
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

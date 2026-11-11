@@ -45,7 +45,7 @@ namespace PlanetVisualDefinitionTest
 	}
 }
 
-BEGIN_DEFINE_SPEC(FPlanetVisualDefinitionSpec, "SeikanKyubin.Stellar.VisualDefinition",
+BEGIN_DEFINE_SPEC(FPlanetVisualDefinitionSpec, "SKKB.Stellar.VisualDefinition",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UWorld* World = nullptr;
 	UStaticMesh* Sphere = nullptr;

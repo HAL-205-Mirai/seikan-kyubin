@@ -10,10 +10,10 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Score/ScoreComboRules.h"
-#include "Score/SeikanScoreComponent.h"
-#include "Score/SeikanScoreTuning.h"
+#include "Score/SKKBScoreComponent.h"
+#include "Score/SKKBScoreTuning.h"
 #include "Score/Tests/ScoreTestParams.h"
-#include "Ship/SeikanShipPawn.h"
+#include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
 #include "Stellar/PlanetVisualDefinition.h"
 #include "Stellar/Star.h"
@@ -23,7 +23,7 @@
  * flight plugin's own specs (FlightShipTestWorld.h): the world runs no async physics, so every step's sample is
  * injected through StepForTest.
  */
-namespace SeikanScoreTest
+namespace SKKBScoreTest
 {
 	/** A bare game world: no game mode and no player controller. The spec destroys it in AfterEach. */
 	inline UWorld* CreateWorld()
@@ -44,23 +44,23 @@ namespace SeikanScoreTest
 	}
 
 	/** Spawns the game ship; nullptr when the world is gone. */
-	inline ASeikanShipPawn* SpawnShip(UWorld* World)
+	inline ASKKBShipPawn* SpawnShip(UWorld* World)
 	{
-		return World ? World->SpawnActor<ASeikanShipPawn>(ASeikanShipPawn::StaticClass(), FTransform::Identity) : nullptr;
+		return World ? World->SpawnActor<ASKKBShipPawn>(ASKKBShipPawn::StaticClass(), FTransform::Identity) : nullptr;
 	}
 
 	/** A transient tuning asset holding the rule numbers the specs run with. */
-	inline USeikanScoreTuning* MakeTestTuning(UObject* Outer)
+	inline USKKBScoreTuning* MakeTestTuning(UObject* Outer)
 	{
-		USeikanScoreTuning* Tuning = NewObject<USeikanScoreTuning>(Outer);
+		USKKBScoreTuning* Tuning = NewObject<USKKBScoreTuning>(Outer);
 		Tuning->Score = MakeScoreTestParams();
 		return Tuning;
 	}
 
 	/** One sample of the ship's state, as TickComponent would fill it. */
-	inline FSeikanScoreSample MakeSample(const FVector& LocationCm, float SpeedMs = 0.f)
+	inline FSKKBScoreSample MakeSample(const FVector& LocationCm, float SpeedMs = 0.f)
 	{
-		FSeikanScoreSample Sample;
+		FSKKBScoreSample Sample;
 		Sample.ShipLocationCm = LocationCm;
 		Sample.SpeedMs = SpeedMs;
 		return Sample;
@@ -125,7 +125,7 @@ namespace SeikanScoreTest
 		AActor* Actor = World ? World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(LocationCm)) : nullptr;
 		if (Actor)
 		{
-			Actor->Tags.Add(SeikanScoreTags::NearMissTarget);
+			Actor->Tags.Add(SKKBScoreTags::NearMissTarget);
 		}
 		return Actor;
 	}
@@ -143,7 +143,7 @@ namespace SeikanScoreTest
 		{
 			return nullptr;
 		}
-		Actor->Tags.Add(SeikanScoreTags::NearMissTarget);
+		Actor->Tags.Add(SKKBScoreTags::NearMissTarget);
 
 		USceneComponent* Root = NewObject<USceneComponent>(Actor, TEXT("Root"));
 		Actor->SetRootComponent(Root);

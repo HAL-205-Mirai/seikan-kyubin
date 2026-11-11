@@ -4,7 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FCargoTargetingSpec, "SeikanKyubin.Cargo.Targeting",
+BEGIN_DEFINE_SPEC(FCargoTargetingSpec, "SKKB.Cargo.Targeting",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	/** 1920 x 1080 is twice the 960 x 540 design size: the frame is 360 x 202.5 px each side, corner 28 px. */

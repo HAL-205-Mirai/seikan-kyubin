@@ -1,7 +1,7 @@
 #include "Score/ScoreComboRules.h"
 
 void ScoreCombo::DetectNearMiss(FScoreComboState& State, const FScoreStepInput& Input,
-	const FSeikanScoreParams& Params, FScoreFrame& Frame)
+	const FSKKBScoreParams& Params, FScoreFrame& Frame)
 {
 	// A contact this step latches its body even when the sweep itself is skipped as a jump.
 	for (const int32 BodyId : Input.LatchBodyIds)
@@ -48,8 +48,8 @@ void ScoreCombo::DetectNearMiss(FScoreComboState& State, const FScoreStepInput& 
 		}
 
 		State.LatchedBodyIds.Add(Body.Id);
-		ApplyEvent(State, Frame, ESeikanScoreEventKind::NearMiss,
-			LabelFor(ESeikanScoreEventKind::NearMiss, Input.bBurning),
+		ApplyEvent(State, Frame, ESKKBScoreEventKind::NearMiss,
+			LabelFor(ESKKBScoreEventKind::NearMiss, Input.bBurning),
 			Input.bBurning ? Params.NearMissBurnBase : Params.NearMiss.BasePoints, Params.NearMiss, 0, Params);
 	}
 }

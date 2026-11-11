@@ -6,7 +6,7 @@
 
 /**
  * Every flight-control tunable: speed, flat turn and pitch, the visual model tilt, the drift and the camera and free
- * look. Ported from FCS_TestDemo's Jet4 (af98902); the wings stay level and the model tilt is visual only.
+ * look. Ported from the Jet4 prototype (af98902); the wings stay level and the model tilt is visual only.
  */
 USTRUCT(BlueprintType)
 struct FLIGHTCORE_API FFlightControlParams
@@ -203,7 +203,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraBurnShakeAmplitude = 0.f;
 
-	/** Spring arm collision probe. Off, as in FCS_Jet: with it on the view jitters against the hull. */
+	/** Spring arm collision probe. Off, as in the Jet prototype: with it on the view jitters against the hull. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraCollisionTest = false;
 

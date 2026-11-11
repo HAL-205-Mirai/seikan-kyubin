@@ -9,7 +9,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FFlightInputSettingsSpec, "FCS.Flight.Input.FlightInputSettings",
+BEGIN_DEFINE_SPEC(FFlightInputSettingsSpec, "SKKB.Flight.Input.FlightInputSettings",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UFlightInputSettings* Settings = nullptr;

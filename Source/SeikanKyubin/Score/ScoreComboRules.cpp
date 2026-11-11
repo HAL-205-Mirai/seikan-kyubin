@@ -4,7 +4,7 @@ namespace
 {
 	/** Runs the sharp-turn cooldown down and adds this step's turn to the accumulator, or clears it. */
 	void AccumulateSharpTurn(FScoreComboState& State, const FScoreStepInput& Input, float Dt,
-		const FSeikanScoreParams& Params)
+		const FSKKBScoreParams& Params)
 	{
 		State.SharpTurnCooldown = FMath::Max(0.f, State.SharpTurnCooldown - Dt);
 		if (Input.SpeedMs >= Params.SharpTurnMinSpeed && Input.TurnRateRatio >= Params.SharpTurnRateRatio)
@@ -19,7 +19,7 @@ namespace
 	}
 
 	/** Decides whether the accumulator holds a full sharp turn, and spends it when it does. */
-	bool DetectSharpTurn(FScoreComboState& State, const FSeikanScoreParams& Params)
+	bool DetectSharpTurn(FScoreComboState& State, const FSKKBScoreParams& Params)
 	{
 		if (State.SharpTurnCooldown > 0.f || State.SharpTurnAccumDeg < Params.SharpTurnAngleDeg)
 		{
@@ -32,7 +32,7 @@ namespace
 
 	/** Tracks the drift, and returns its payout when the drift ends this step. */
 	TOptional<float> DetectDriftEnd(FScoreComboState& State, const FScoreStepInput& Input, float Dt,
-		const FSeikanScoreParams& Params)
+		const FSKKBScoreParams& Params)
 	{
 		if (Input.bDrifting)
 		{
@@ -52,18 +52,18 @@ namespace
 	}
 
 	/** Applies one delivery at the next chain count and returns the event it added. */
-	FScoreEvent ApplyDelivery(FScoreComboState& State, FScoreFrame& Frame, const FSeikanScoreParams& Params)
+	FScoreEvent ApplyDelivery(FScoreComboState& State, FScoreFrame& Frame, const FSKKBScoreParams& Params)
 	{
 		State.ChainCount += 1;
-		ScoreCombo::ApplyEvent(State, Frame, ESeikanScoreEventKind::Delivery,
-			ScoreCombo::LabelFor(ESeikanScoreEventKind::Delivery, false),
+		ScoreCombo::ApplyEvent(State, Frame, ESKKBScoreEventKind::Delivery,
+			ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false),
 			Params.Delivery.BasePoints * State.ChainCount, Params.Delivery, State.ChainCount, Params);
 		return Frame.Events.Last();
 	}
 }
 
 FScoreFrame ScoreCombo::Step(FScoreComboState& State, const FScoreStepInput& Input, float Dt,
-	const FSeikanScoreParams& Params)
+	const FSKKBScoreParams& Params)
 {
 	FScoreFrame Frame;
 	if (Dt <= 0.f)
@@ -90,7 +90,7 @@ FScoreFrame ScoreCombo::Step(FScoreComboState& State, const FScoreStepInput& Inp
 	// 3. Drift continues, or ends and pays once.
 	if (const TOptional<float> DriftBase = DetectDriftEnd(State, Input, Dt, Params))
 	{
-		ApplyEvent(State, Frame, ESeikanScoreEventKind::Drift, LabelFor(ESeikanScoreEventKind::Drift, false),
+		ApplyEvent(State, Frame, ESKKBScoreEventKind::Drift, LabelFor(ESKKBScoreEventKind::Drift, false),
 			*DriftBase, Params.Drift, 0, Params);
 	}
 
@@ -100,8 +100,8 @@ FScoreFrame ScoreCombo::Step(FScoreComboState& State, const FScoreStepInput& Inp
 	// 5. Sharp turn: at most one per step.
 	if (DetectSharpTurn(State, Params))
 	{
-		ApplyEvent(State, Frame, ESeikanScoreEventKind::SharpTurn,
-			LabelFor(ESeikanScoreEventKind::SharpTurn, false), Params.SharpTurn.BasePoints, Params.SharpTurn, 0,
+		ApplyEvent(State, Frame, ESKKBScoreEventKind::SharpTurn,
+			LabelFor(ESKKBScoreEventKind::SharpTurn, false), Params.SharpTurn.BasePoints, Params.SharpTurn, 0,
 			Params);
 	}
 
@@ -114,7 +114,7 @@ FScoreFrame ScoreCombo::Step(FScoreComboState& State, const FScoreStepInput& Inp
 	// 7. A planet hit settles the combo immediately and ends the step.
 	if (Input.bPlanetHit)
 	{
-		if (const TOptional<FScoreSettle> Settled = Settle(State, ESeikanSettleKind::Interrupt, Params))
+		if (const TOptional<FScoreSettle> Settled = Settle(State, ESKKBSettleKind::Interrupt, Params))
 		{
 			Frame.Settles.Add(*Settled);
 		}
@@ -127,7 +127,7 @@ FScoreFrame ScoreCombo::Step(FScoreComboState& State, const FScoreStepInput& Inp
 		State.ComboTimer = FMath::Max(0.f, State.ComboTimer - Dt);
 		if (State.bComboActive && State.ComboTimer <= 0.f)
 		{
-			if (const TOptional<FScoreSettle> Settled = Settle(State, ESeikanSettleKind::Auto, Params))
+			if (const TOptional<FScoreSettle> Settled = Settle(State, ESKKBSettleKind::Auto, Params))
 			{
 				Frame.Settles.Add(*Settled);
 			}
@@ -137,15 +137,15 @@ FScoreFrame ScoreCombo::Step(FScoreComboState& State, const FScoreStepInput& Inp
 	return Frame;
 }
 
-TOptional<FScoreSettle> ScoreCombo::Settle(FScoreComboState& State, ESeikanSettleKind Kind,
-	const FSeikanScoreParams& Params)
+TOptional<FScoreSettle> ScoreCombo::Settle(FScoreComboState& State, ESKKBSettleKind Kind,
+	const FSKKBScoreParams& Params)
 {
 	if (!State.bComboActive)
 	{
 		return TOptional<FScoreSettle>();
 	}
 
-	const double PayoutRatio = Kind == ESeikanSettleKind::Interrupt ? Params.InterruptPayoutRatio : 1.0;
+	const double PayoutRatio = Kind == ESKKBSettleKind::Interrupt ? Params.InterruptPayoutRatio : 1.0;
 	const double Score = FMath::RoundToDouble(State.Pool * State.Mult * PayoutRatio);
 	// The settle carries the numbers its payout used, so take them before the state is cleared.
 	const FScoreSettle Settled{ Kind, Score, State.Pool, State.Mult };
@@ -158,25 +158,25 @@ TOptional<FScoreSettle> ScoreCombo::Settle(FScoreComboState& State, ESeikanSettl
 	return TOptional<FScoreSettle>(Settled);
 }
 
-FScoreEvent ScoreCombo::EmitForDebug(FScoreComboState& State, ESeikanScoreEventKind Kind, bool bBurning,
-	const FSeikanScoreParams& Params)
+FScoreEvent ScoreCombo::EmitForDebug(FScoreComboState& State, ESKKBScoreEventKind Kind, bool bBurning,
+	const FSKKBScoreParams& Params)
 {
 	FScoreFrame Frame;
 	switch (Kind)
 	{
-	case ESeikanScoreEventKind::NearMiss:
+	case ESKKBScoreEventKind::NearMiss:
 		ApplyEvent(State, Frame, Kind, LabelFor(Kind, bBurning),
 			bBurning ? Params.NearMissBurnBase : Params.NearMiss.BasePoints, Params.NearMiss, 0, Params);
 		break;
-	case ESeikanScoreEventKind::SharpTurn:
+	case ESKKBScoreEventKind::SharpTurn:
 		ApplyEvent(State, Frame, Kind, LabelFor(Kind, bBurning), Params.SharpTurn.BasePoints, Params.SharpTurn,
 			0, Params);
 		break;
-	case ESeikanScoreEventKind::Drift:
+	case ESKKBScoreEventKind::Drift:
 		ApplyEvent(State, Frame, Kind, LabelFor(Kind, bBurning), Params.Drift.BasePoints, Params.Drift, 0,
 			Params);
 		break;
-	case ESeikanScoreEventKind::Delivery:
+	case ESKKBScoreEventKind::Delivery:
 		return ApplyDelivery(State, Frame, Params);
 	}
 	return Frame.Events.Last();
@@ -187,7 +187,7 @@ void ScoreCombo::Reset(FScoreComboState& State)
 	State = FScoreComboState();
 }
 
-float ScoreCombo::FlightRate(float SpeedMs, const FSeikanScoreParams& Params)
+float ScoreCombo::FlightRate(float SpeedMs, const FSKKBScoreParams& Params)
 {
 	if (SpeedMs >= Params.SpeedBurnTier)
 	{
@@ -208,25 +208,25 @@ float ScoreCombo::FlightRate(float SpeedMs, const FSeikanScoreParams& Params)
 	return 0.f;
 }
 
-FString ScoreCombo::LabelFor(ESeikanScoreEventKind Kind, bool bBurning)
+FString ScoreCombo::LabelFor(ESKKBScoreEventKind Kind, bool bBurning)
 {
 	switch (Kind)
 	{
-	case ESeikanScoreEventKind::NearMiss:
+	case ESKKBScoreEventKind::NearMiss:
 		return bBurning ? TEXT("ブーストニアミス") : TEXT("ニアミス");
-	case ESeikanScoreEventKind::SharpTurn:
+	case ESKKBScoreEventKind::SharpTurn:
 		return TEXT("急旋回");
-	case ESeikanScoreEventKind::Drift:
+	case ESKKBScoreEventKind::Drift:
 		return TEXT("ドリフト");
-	case ESeikanScoreEventKind::Delivery:
+	case ESKKBScoreEventKind::Delivery:
 		return TEXT("納品");
 	}
 	return FString();
 }
 
-void ScoreCombo::ApplyEvent(FScoreComboState& State, FScoreFrame& Frame, ESeikanScoreEventKind Kind,
-	const FString& Label, float Base, const FSeikanScoreEventParams& EventParams, int32 Chain,
-	const FSeikanScoreParams& Params)
+void ScoreCombo::ApplyEvent(FScoreComboState& State, FScoreFrame& Frame, ESKKBScoreEventKind Kind,
+	const FString& Label, float Base, const FSKKBScoreEventParams& EventParams, int32 Chain,
+	const FSKKBScoreParams& Params)
 {
 	const bool bWasClosed = !State.bComboActive;
 	State.Energy = FMath::Min(static_cast<double>(Params.EnergyMax), State.Energy + Base);

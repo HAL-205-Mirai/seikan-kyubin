@@ -5,7 +5,7 @@
 
 /** Which trick produced a score event. */
 UENUM(BlueprintType)
-enum class ESeikanScoreEventKind : uint8
+enum class ESKKBScoreEventKind : uint8
 {
 	NearMiss,
 	SharpTurn,
@@ -15,7 +15,7 @@ enum class ESeikanScoreEventKind : uint8
 
 /** Why a combo was settled. */
 UENUM(BlueprintType)
-enum class ESeikanSettleKind : uint8
+enum class ESKKBSettleKind : uint8
 {
 	Auto,
 	Interrupt,
@@ -24,7 +24,7 @@ enum class ESeikanSettleKind : uint8
 
 /** One event type's payout and combo behaviour. */
 USTRUCT(BlueprintType)
-struct SEIKANKYUBIN_API FSeikanScoreEventParams
+struct SEIKANKYUBIN_API FSKKBScoreEventParams
 {
 	GENERATED_BODY()
 
@@ -40,9 +40,9 @@ struct SEIKANKYUBIN_API FSeikanScoreEventParams
 	UPROPERTY(EditAnywhere)
 	bool bRefreshesWindow = true;
 
-	FSeikanScoreEventParams() = default;
+	FSKKBScoreEventParams() = default;
 
-	FSeikanScoreEventParams(float InBasePoints, float InMultStep, bool bInRefreshesWindow)
+	FSKKBScoreEventParams(float InBasePoints, float InMultStep, bool bInRefreshesWindow)
 		: BasePoints(InBasePoints)
 		, MultStep(InMultStep)
 		, bRefreshesWindow(bInRefreshesWindow)
@@ -52,7 +52,7 @@ struct SEIKANKYUBIN_API FSeikanScoreEventParams
 
 /** Every number of the score and combo rules, authored in metres, m/s, degrees and seconds. */
 USTRUCT(BlueprintType)
-struct SEIKANKYUBIN_API FSeikanScoreParams
+struct SEIKANKYUBIN_API FSKKBScoreParams
 {
 	GENERATED_BODY()
 
@@ -106,7 +106,7 @@ struct SEIKANKYUBIN_API FSeikanScoreParams
 
 	/** Near miss: points, multiplier step and window refresh. */
 	UPROPERTY(EditAnywhere)
-	FSeikanScoreEventParams NearMiss{ 200.f, 0.25f, true };
+	FSKKBScoreEventParams NearMiss{ 200.f, 0.25f, true };
 
 	/** Near miss while burning, points. */
 	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
@@ -114,15 +114,15 @@ struct SEIKANKYUBIN_API FSeikanScoreParams
 
 	/** Sharp turn: points, multiplier step and window refresh. */
 	UPROPERTY(EditAnywhere)
-	FSeikanScoreEventParams SharpTurn{ 100.f, 0.25f, true };
+	FSKKBScoreEventParams SharpTurn{ 100.f, 0.25f, true };
 
 	/** Drift: BasePoints is points per second of drift, plus its multiplier step and window refresh. */
 	UPROPERTY(EditAnywhere)
-	FSeikanScoreEventParams Drift{ 50.f, 0.25f, true };
+	FSKKBScoreEventParams Drift{ 50.f, 0.25f, true };
 
 	/** Delivery: BasePoints is points times the chain count n, plus its multiplier step and window refresh. */
 	UPROPERTY(EditAnywhere)
-	FSeikanScoreEventParams Delivery{ 400.f, 0.5f, true };
+	FSKKBScoreEventParams Delivery{ 400.f, 0.5f, true };
 
 	/** Surface distance of the near-miss band, metres. */
 	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))

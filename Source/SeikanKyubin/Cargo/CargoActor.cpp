@@ -8,7 +8,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInterface.h"
-#include "Score/SeikanScoreComponent.h"
+#include "Score/SKKBScoreComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Stellar/Planet.h"
 
@@ -204,7 +204,7 @@ void ACargoActor::BeginAbsorb(APlanet& Planet)
 void ACargoActor::NotifyLauncherOfDelivery() const
 {
 	const APawn* Launcher = GetInstigator();
-	if (USeikanScoreComponent* Score = Launcher ? Launcher->FindComponentByClass<USeikanScoreComponent>() : nullptr)
+	if (USKKBScoreComponent* Score = Launcher ? Launcher->FindComponentByClass<USKKBScoreComponent>() : nullptr)
 	{
 		Score->NotifyDelivery();
 	}

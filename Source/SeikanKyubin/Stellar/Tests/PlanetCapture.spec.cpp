@@ -10,7 +10,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-BEGIN_DEFINE_SPEC(FPlanetCaptureSpec, "SeikanKyubin.Stellar.PlanetCapture",
+BEGIN_DEFINE_SPEC(FPlanetCaptureSpec, "SKKB.Stellar.PlanetCapture",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	UWorld* World = nullptr;
@@ -18,7 +18,7 @@ BEGIN_DEFINE_SPEC(FPlanetCaptureSpec, "SeikanKyubin.Stellar.PlanetCapture",
 	/** A 400 cm planet at the origin with a 600 cm capture sphere. */
 	APlanet* SpawnPlanet()
 	{
-		APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector::ZeroVector, 400.f);
+		APlanet* Planet = SKKBScoreTest::SpawnScoreTestPlanet(World, FVector::ZeroVector, 400.f);
 		// Off the shared asset, so a retuned DA_PlanetCapture cannot move these numbers.
 		Planet->CaptureSettings = nullptr;
 		Planet->CaptureOverrides.bOverride_CaptureRadiusScale = true;
@@ -147,7 +147,7 @@ void FPlanetCaptureSpec::Define()
 
 	It("scales the capture radius with the planet radius", [this]()
 	{
-		APlanet* Planet = SeikanScoreTest::SpawnScoreTestPlanet(World, FVector::ZeroVector, 1000.f);
+		APlanet* Planet = SKKBScoreTest::SpawnScoreTestPlanet(World, FVector::ZeroVector, 1000.f);
 		Planet->CaptureSettings = nullptr;
 		TestEqual(TEXT("radius"), Planet->GetCaptureRadius(),
 			1000.f * GetDefault<UPlanetCaptureSettings>()->Tuning.CaptureRadiusScale, 0.01f);
@@ -189,9 +189,9 @@ void FPlanetCaptureSpec::Define()
 	It("counts one delivery on the launching ship's score when the cargo reaches the surface", [this]()
 	{
 		SpawnPlanet();
-		ASeikanShipPawn* Ship = World->SpawnActor<ASeikanShipPawn>(FVector(100000.0, 0.0, 0.0), FRotator::ZeroRotator);
-		USeikanScoreComponent* Score = Ship->GetScoreComponent();
-		Score->SetTuningForTest(SeikanScoreTest::MakeTestTuning(Ship));
+		ASKKBShipPawn* Ship = World->SpawnActor<ASKKBShipPawn>(FVector(100000.0, 0.0, 0.0), FRotator::ZeroRotator);
+		USKKBScoreComponent* Score = Ship->GetScoreComponent();
+		Score->SetTuningForTest(SKKBScoreTest::MakeTestTuning(Ship));
 		ACargoActor* Cargo = World->SpawnActor<ACargoActor>(FVector(700.0, 0.0, 0.0), FRotator::ZeroRotator);
 		Cargo->SetInstigator(Ship);
 		TestTrue(TEXT("launched"), Cargo->Launch(FVector::ZeroVector, FVector::ZeroVector));
@@ -201,18 +201,18 @@ void FPlanetCaptureSpec::Define()
 		TickActor(Cargo, 1.f);
 		TestTrue(TEXT("destroyed on the surface"), !IsValid(Cargo));
 
-		Score->StepForTest(SeikanScoreTest::MakeSample(Ship->GetActorLocation()), 0.1f);
-		const FSeikanScoreDrain Drain = Score->TakeNotices();
-		const int32 Deliveries = Algo::CountIf(Drain.Notices, [](const FSeikanScoreNotice& Notice)
+		Score->StepForTest(SKKBScoreTest::MakeSample(Ship->GetActorLocation()), 0.1f);
+		const FSKKBScoreDrain Drain = Score->TakeNotices();
+		const int32 Deliveries = Algo::CountIf(Drain.Notices, [](const FSKKBScoreNotice& Notice)
 		{
-			return Notice.Type == FSeikanScoreNotice::EType::Event && Notice.Event.Kind == ESeikanScoreEventKind::Delivery;
+			return Notice.Type == FSKKBScoreNotice::EType::Event && Notice.Event.Kind == ESKKBScoreEventKind::Delivery;
 		});
 		TestEqual(TEXT("one delivery"), Deliveries, 1);
 	});
 
 	It("never captures with a star", [this]()
 	{
-		SeikanScoreTest::SpawnScoreTestStar(World, FVector::ZeroVector, 400.f);
+		SKKBScoreTest::SpawnScoreTestStar(World, FVector::ZeroVector, 400.f);
 		ACargoActor* Cargo = LaunchCargoAt(FVector(500.0, 0.0, 0.0), FVector::ZeroVector);
 
 		TickActor(Cargo, 0.f);

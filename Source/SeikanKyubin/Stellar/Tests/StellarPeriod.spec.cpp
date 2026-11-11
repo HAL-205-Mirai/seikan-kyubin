@@ -6,7 +6,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UnrealType.h"
 
-BEGIN_DEFINE_SPEC(FStellarPeriodSpec, "SeikanKyubin.Stellar.Period",
+BEGIN_DEFINE_SPEC(FStellarPeriodSpec, "SKKB.Stellar.Period",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	TStrongObjectPtr<UStellarSystemDefinition> Definition;
 #if WITH_EDITOR

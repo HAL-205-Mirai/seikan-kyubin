@@ -17,7 +17,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogCargoField, Log, All);
 namespace CargoFieldPrivate
 {
 	TAutoConsoleVariable<int32> CVarShowOrbits(
-		TEXT("seikan.CargoField.ShowOrbits"), 0,
+		TEXT("skkb.CargoField.ShowOrbits"), 0,
 		TEXT("1: draws the orbit of every floating cargo of every cargo field each frame."));
 
 	const FLinearColor RangeColour(0.2f, 0.8f, 1.f);

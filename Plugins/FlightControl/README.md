@@ -2,7 +2,7 @@
 
 ## What it is
 
-Ship flight control ported from FCS_TestDemo's Jet4 mode (commit `af98902`): the left stick turns the ship flat and
+Ship flight control ported from the Jet4 prototype (commit `af98902`): the left stick turns the ship flat and
 pitches it with the wings held level, the trigger thrusts, the afterburner raises the top speed, and the visible
 model banks and pitches with the stick for show while the physics body does not, its extra pitch held inside
 `MaxPitch`. The plugin depends only on the engine and Enhanced Input; it references no `/Game/` content, and

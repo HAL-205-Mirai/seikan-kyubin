@@ -35,6 +35,9 @@ class SEIKANKYUBIN_API UFlightGraphicsSettings : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	/** Save slot of the graphics preset. */
+	static const FString GraphicsSaveSlot;
+
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
 	/** Applies once after the local controller starts, including PIE, without saving transient render settings. */
