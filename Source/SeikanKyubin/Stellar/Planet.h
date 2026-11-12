@@ -110,6 +110,7 @@ private:
 	void ApplyVisualDefinition();
 	void ApplyGlow(const FPlanetGlow& Glow, UStaticMesh* BodyMesh, UMaterialInterface* GlowMaterial);
 	void DestroyGlow();
+	void ApplySurfacePoleAxis();
 	void ApplyScaleAndCollision();
 	void PlaceAtInitialPhase();
 	bool HasMotion() const;

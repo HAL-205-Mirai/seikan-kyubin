@@ -1,0 +1,340 @@
+# Planet 材質
+
+這個檔案說明 `Content/Stellar/Planet/` 內的 material、Material Function（MF）及相關 shader 檔案，令讀者不需要打開 binary 資產。
+
+- 更新規則：建立或修改 MF、material、`.ush` 的同一個 commit 內更新這個檔案。
+- 兩者不一致時以資產為準，並立即修正這個檔案。
+- Editor 不識別 `.md`：這個檔案不會出現在 Content Browser，cook 時亦不會打包。
+
+## 1. 結構
+
+```
+Shaders/
+├─ PlanetNoise.ush      simplex noise、fBM、domain warp
+└─ PlanetSurface.ush    height ramp、polar cap、AO、normal、anti-aliased step、clouds、stylize
+                        （內部 include PlanetNoise.ush）
+Content/Stellar/Planet/
+├─ Functions/           MF：每個 MF 是一個 Custom node，呼叫 .ush 內的一個函數
+├─ M_Planet_Terrain     master material（Default Lit、Opaque、world-space normal）
+└─ MI_Planet_KawaiiTerra
+```
+
+- 邏輯放在 `.ush`（文字檔，可以 diff 及 review）；MF 只是 material graph 的介面。
+- Custom node 以 `Include File Paths` 引用 `/Project/PlanetNoise.ush` 或 `/Project/PlanetSurface.ush`。Engine 在啟動時把專案的 `Shaders/` 資料夾 mapping 為 `/Project`。
+- 修改 `.ush` 後，如果 material 沒有自動重新編譯，在 Material Editor 按 Apply，或執行 console command `recompileshaders changed`。
+
+## 2. 資料流（`M_Planet_Terrain`）
+
+```
+MF_PlanetCoords ─ UnitPosition ─→ × NoiseScale + Seed ─→ P
+                                   P ─→ MF_DomainWarp(P, Time × FlowSpeed) ─→ × Warp ─→ + P
+                                                                             └→ MF_FBM3D(·, Detail) ─→ × 0.8 + 0.5 ─→ saturate = Terrain
+Terrain ─→ MF_PlanetHeightRamp ─→ Color, Roughness, ReliefHeight
+           └→ MF_PlanetPolarCap(Latitude, Terrain) ─→ Color, Roughness, ReliefMask
+              └→ [static switch Clouds] MF_PlanetClouds(UnitPosition, PoleAxis, MF_SunDir.Direction)
+                 ─→ Color → Base Color
+                    Roughness → Roughness
+                    ReliefMask
+ReliefHeight, Bump × ReliefMask ─→ MF_HeightToNormal ─→ Normal
+ReliefHeight, ReliefMask, HeightAO ─→ MF_HeightAO ─→ Ambient Occlusion
+Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
+```
+
+- `Clouds` 關閉時，`MF_PlanetPolarCap` 的輸出直接使用，雲的計算不會編譯進 shader。
+
+- 高度來源（Terrain）是這個 family 專用；之後的 ramp、cap、normal、AO 是所有 family 共用。
+- `MF_FBM3D` 是唯一的 noise 入口。日後改用 Volume Texture 或烘焙貼圖時，只需要修改這個 MF 及 `MF_DomainWarp`。
+
+## 3. Material Functions
+
+所有 MF 在 Material Function library 的 `Planet` 分類。預設值一欄為空，表示必須連接。
+
+### MF_PlanetCoords
+
+- 用途：提供星球表面 pixel 的球面座標。
+- 使用者：`M_Planet_Terrain`。
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `UnitPosition` | V3 | Mesh space 內由球心指向 pixel 的方向，長度 1。跟隨星球自轉 |
+| `PoleAxis` | V3 | Mesh space 的自轉軸，長度 1 |
+| `Latitude` | S | `dot(UnitPosition, PoleAxis)`：南極 -1，赤道 0，北極 1 |
+
+- 行為：
+  - `UnitPosition = normalize(World Position 轉為 Local)`。
+  - `PoleAxis` 讀取 Custom Primitive Data slot 0–2（vector parameter `PoleAxis`，佔用 slot 0–3）。
+  - 長度平方小於 0.5 時改用 +Z。原因：沒有設定 Custom Primitive Data 的 primitive 讀到的是 0，不是 parameter 的預設值（例如 Material Editor 的 preview）。
+- 限制：mesh 必須是以 pivot 為中心的球體。沒有輸入。
+
+### MF_FBM3D
+
+- 用途：在 3D 位置取 fractal simplex noise。
+- `.ush`：`PlanetFbm3D`（`PlanetNoise.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `Position` | V3 |  | 取樣位置；1 單位是一個 noise cell |
+| `Octaves` | S | 3 | Octave 數目，1 至 6 |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Noise` | S | 約 -1 至 1 |
+
+- 行為：每個 octave 的振幅是上一個的一半（由 0.5 開始），位置為 `p × 2.03 + 11.7`。
+- 成本：每個 octave 一次 simplex 計算。
+- 原型對應：`src/shaders/planet.ts` 的 `planetFbm`。
+
+### MF_DomainWarp
+
+- 用途：產生三個互不相關的 noise 值，用來偏移取樣位置。
+- `.ush`：`PlanetDomainWarp`（`PlanetNoise.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `Position` | V3 |  | 取樣位置 |
+| `FlowOffset` | S | 0 | `Time × FlowSpeed`；0 是靜止 |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Warp` | V3 | 每個 channel 約 -1 至 1。乘以 warp 強度後加到位置 |
+
+- 成本：三次 simplex 計算。
+- 原型對應：`planetHeight` 開頭的 `warp`。
+
+### MF_AAStep
+
+- 用途：有 anti-aliasing 的 step。
+- `.ush`：`PlanetAAStep`（`PlanetSurface.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `Value` | S |  | 要切割的數值，必須逐 pixel 變化 |
+| `Edge` | S | 0.5 | 切割位置 |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Mask` | S | 低於 `Edge` 為 0，高於為 1；過渡寬度約一個 pixel |
+
+- 行為：`smoothstep(Edge - w, Edge + w, Value)`，`w = |ddx(Value)| + |ddy(Value)| + 0.001`。
+- 限制：只可以在 pixel shader 使用。
+- 備註：`MF_PlanetHeightRamp` 在 `.ush` 內直接呼叫 `PlanetAAStep`，沒有經過這個 MF。這個 MF 供 material graph 使用。
+
+### MF_PlanetHeightRamp
+
+- 用途：由一個高度值得出海及陸地的顏色、roughness、陸地 mask 及 relief 高度。
+- `.ush`：`PlanetHeightRamp`（`PlanetSurface.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `Height` | S |  | 表面高度 0 至 1 |
+| `SeaLevel` | S | 0.5 | 低於這個高度是海。0 = 沒有海 |
+| `Terrace` | S | 0 | 0：陸地顏色平滑過渡。1：三個平面色階 |
+| `TerraceCuts` | V2 | (0.42, 0.6) | 兩個色階分界的陸地高度（海面以上 0 至 1） |
+| `ShallowBandWidth` | S | 0.12 | 海面以下由深色過渡到淺色的高度範圍 |
+| `DeepColor`、`ShallowColor` | V3 |  | 深海、淺海 |
+| `LowColor`、`MidColor`、`HighColor` | V3 |  | 陸地三個色階 |
+| `OceanRoughness` | S | 0.12 |  |
+| `LandRoughness` | S | 0.7 |  |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Color` | V3 |  |
+| `Roughness` | S |  |
+| `Land` | S | 海 0，陸地 1，有 anti-aliasing |
+| `ReliefHeight` | S | 供 normal 及 AO 使用的高度 |
+
+- 行為：
+  - `LandHeight = saturate((Height - SeaLevel) / (1 - SeaLevel))`。
+  - `Terrace = 0`：`Low → Mid` 用 `smoothstep(0, 0.5)`，`Mid → High` 用 `smoothstep(0.5, 1)`。
+  - `Terrace = 1`：在 `TerraceCuts` 的兩個位置以 `PlanetAAStep` 切割。
+  - `ReliefHeight`：`Terrace = 0` 時是 `max(Height, SeaLevel)`（海面是平的）；`Terrace = 1` 時是兩級軟階梯（每級 ±0.04）加 `Height × 0.3`。
+- 原型對應：`PLANET_ALBEDO` 的「Ocean and land height ramps」。
+
+### MF_PlanetPolarCap
+
+- 用途：在兩極覆蓋冰冠，邊緣由 terrain 打散。
+- `.ush`：`PlanetPolarCap`（`PlanetSurface.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `Color` | V3 |  | 冰冠之下的顏色 |
+| `Roughness` | S |  | 冰冠之下的 roughness |
+| `Latitude` | S |  | 來自 `MF_PlanetCoords` |
+| `Terrain` | S | 0.5 | 0 至 1 的 noise；0.5 = 邊緣是直線 |
+| `Amount` | S | 0.18 | 冰冠沿極軸的大小。0 = 沒有冰冠 |
+| `CapColor` | V3 | (0.9, 0.95, 1) |  |
+| `CapRoughness` | S | 0.35 |  |
+| `EdgeNoise` | S | 0.3 | `Terrain` 移動邊緣的幅度 |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Color` | V3 |  |
+| `Roughness` | S |  |
+| `ReliefMask` | S | 冰冠外 1，冰冠上 0.3 |
+| `Ice` | S | 冰冠外 0，冰冠上 1 |
+
+- 行為：`Ice = smoothstep(1 - Amount, 1.04 - Amount, |Latitude| + (Terrain - 0.5) × EdgeNoise)`。
+- 原型對應：`PLANET_ALBEDO` 的「Polar ice caps」。原型的 `CapRoughness` 及 `EdgeNoise` 是固定值，這裏改為輸入。
+
+### MF_HeightToNormal
+
+- 用途：以高度值傾斜 world-space normal，不需要 normal map。
+- `.ush`：`PlanetHeightToNormal`（`PlanetSurface.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `Height` | S |  | Relief 高度 0 至 1。`Bump = 1` 時整個範圍是星球半徑的 5% |
+| `Bump` | S | 1 | 起伏強度。傳入前先乘以 relief mask |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Normal` | V3 | World space |
+
+- 行為：以 `ddx`／`ddy` 計算 surface gradient（Mikkelsen），不需要額外取樣高度。MF 內部讀取 camera-relative World Position、`VertexNormalWS` 及 `ObjectRadius`。傾斜量的長度上限是 1.5。
+- 限制：
+  - 只可以在 pixel shader 使用。
+  - Material 的 `Tangent Space Normal` 必須關閉。
+  - 以 2×2 pixel 為單位計算，貼近時可能有方塊感。
+- 原型對應：`PLANET_NORMAL`。
+
+### MF_HeightAO
+
+- 用途：由 relief 高度得出 ambient occlusion：低處較暗。
+- `.ush`：`PlanetHeightAO`（`PlanetSurface.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `ReliefHeight` | S |  | 來自 `MF_PlanetHeightRamp` |
+| `ReliefMask` | S | 1 | 沒有起伏的位置為 0 |
+| `Strength` | S | 0.75 | 0 = 關閉 |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `AmbientOcclusion` | S | 1 = 沒有遮蔽 |
+
+- 行為：`lerp(1, saturate(0.3 + ReliefHeight × 1.3), Strength × ReliefMask)`。
+- 限制：Material 的 Ambient Occlusion 只影響間接光（Sky Light、Lumen），不影響 directional light。
+
+### MF_SunDir
+
+- 用途：提供 level 主光源（directional light）的方向及照度。所有需要光源方向的 MF 由這裏取得，日後改變來源時只需要修改這個 MF。
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Direction` | V3 | World space，由表面指向光源，長度 1 |
+| `Illuminance` | V3 | 光源顏色 × 強度（lux） |
+
+- 行為：包裝 `SkyAtmosphereLightDirection` 及 `SkyAtmosphereLightIlluminanceOnGround` node。Level 不需要 Sky Atmosphere component。
+- 限制：
+  - 只讀取一個光源：`Atmosphere Sun Light` 開啟（預設）而且最亮的 directional light。
+  - 方向是整個 level 相同，與恆星位置無關。
+
+### MF_PlanetClouds
+
+- 用途：在表面之上加一層漂移的雲，並在雲之下的地面加軟陰影。
+- `.ush`：`PlanetApplyClouds`、`PlanetCloudCoverage`（`PlanetSurface.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `Color` | V3 |  | 雲之下的顏色 |
+| `Roughness` | S |  |  |
+| `ReliefMask` | S | 1 |  |
+| `UnitPosition` | V3 |  | 來自 `MF_PlanetCoords` |
+| `PoleAxis` | V3 |  | 來自 `MF_PlanetCoords`；雲繞這個軸漂移 |
+| `SunDirection` | V3 |  | World space，來自 `MF_SunDir` |
+| `Seed` | S | 0 |  |
+| `Octaves` | S | 3 | 上限 4；陰影固定用 2 |
+| `Cover` | S | 0.4 | 0 = 沒有雲，1 = 全部覆蓋 |
+| `Softness` | S | 0.08 | 雲邊緣的寬度；數值小 = 卡通式硬邊 |
+| `Scale` | S | 2.5 | 數值大 = 雲較細 |
+| `SpeedDegPerSec` | S | 3 | 相對地面的漂移速度 |
+| `CloudColor` | V3 | (1, 1, 1) |  |
+| `Shadow` | S | 0.5 | 雲影的深度；0 = 不計算雲影 |
+| `ShadowOffset` | S | 0.06 | 雲影與雲的距離（星球半徑） |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Color` | V3 |  |
+| `Roughness` | S | 雲之下為 1 |
+| `ReliefMask` | S | 輸入的 mask；雲之下為 0 |
+| `Cloud` | S | 雲的覆蓋率 0 至 1 |
+
+- 行為：
+  - 雲的位置 = `UnitPosition` 繞 `PoleAxis` 旋轉 `Time × SpeedDegPerSec`，再乘以 `Scale`。
+  - 覆蓋率 = `smoothstep(1 - Cover, 1 - Cover + Softness, fBM)`。
+  - 雲影 = 在 `UnitPosition + SunDirection × ShadowOffset` 再取樣一次覆蓋率；只在受光面出現；`Color × (1 - Shadow × 0.75 × 雲影 × (1 - Cloud))`。
+  - MF 內部把 `SunDirection` 由 world space 轉為 mesh space。
+- 成本：`Octaves = 3` 時 4 次 simplex；雲影再加 3 次。
+- 原型對應：`planetClouds` 及 `PLANET_ALBEDO` 的雲段落。原型固定繞 Y 軸漂移，這裏改為繞 `PoleAxis`；`ShadowOffset` 在原型是固定值。
+
+### MF_NPR_Stylized
+
+- 用途：Default Lit 沒有的風格化光照：背光面的色調（shade）及輪廓光（rim）。
+- `.ush`：`PlanetStylizeEmissive`（`PlanetSurface.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `Albedo` | V3 |  | 表面的 Base Color；shade 會乘以它 |
+| `AmbientOcclusion` | S | 1 | 令低處的 shade 變暗 |
+| `Normal` | V3 |  | World-space shading normal |
+| `SunDirection` | V3 |  | 來自 `MF_SunDir` |
+| `SunIlluminance` | V3 | (3, 3, 3) | 來自 `MF_SunDir`；只使用亮度 |
+| `ShadeColor` | V3 |  | 背光面的色調 |
+| `ShadeStrength` | S | 0.4 | 0 = 關閉 |
+| `RimColor` | V3 |  |  |
+| `RimIntensity` | S | 0.5 | 0 = 關閉 |
+| `RimWidth` | S | 0.25 | Rim 由輪廓向內延伸的範圍，0 至 1 |
+| `RimSoftness` | S | 0.1 | Rim 內側邊緣的寬度 |
+| `RimLightSide` | S | 0.6 | 1 = 只在受光面，-1 = 只在背光面，0 = 整圈 |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Emissive` | V3 | 連接到 Emissive Color |
+
+- 行為：
+  - `Shade = Albedo × ShadeColor × ShadeStrength × AO × (1 - saturate(N·L))`。
+  - `Rim = RimColor × RimIntensity × smoothstep(1 - RimWidth, 1 - RimWidth + RimSoftness, 1 - N·V)`，再按 `RimLightSide` 偏向受光面或背光面。
+  - 結果乘以 `光源亮度 ÷ 3`。3 lux 是原型的光源強度；光源變亮或變暗時，shade 及 rim 與受光面保持比例。
+- 限制：由 Emissive 輸出，所以不受 cast shadow 影響；其他星球的陰影不會令 shade 及 rim 變暗。
+- 原型對應：`src/shaders/stylized.ts` 的 `STYLIZED_POST_LIGHTS`。toon、terminator、gradient、outline 未移植。
+
+## 4. Materials
+
+### M_Planet_Terrain
+
+- 設定：Surface、Opaque、Default Lit、`Tangent Space Normal` 關閉。
+- Static switch：`Clouds`（預設開啟）。Graph 內有三個同名的 switch node（Color、Roughness、ReliefMask），它們是同一個參數；Monolith `validate_material` 的 `duplicate_parameter_name` 警告是預期的。
+- 輸出：Base Color、Roughness、Normal、Ambient Occlusion、Emissive Color。
+- Custom Primitive Data（由 `APlanet::ApplySurfacePoleAxis` 寫入 `PrimaryMesh`）：
+
+| Slot | 內容 |
+|---|---|
+| 0–2 | 極軸：已 normalise 的 `SpinAxis`，mesh space |
+| 3 | 保留（vector parameter 佔用四個 slot） |
+
+- 參數（括號內是 Kawaii Terra 的數值，亦是 material 的預設值）：
+
+| Group | 參數 |
+|---|---|
+| 01 Noise | `Seed` (0)、`NoiseScale` (1.2)、`Warp` (0.25)、`Detail` (3)、`FlowSpeed` (0) |
+| 02 Terrain | `SeaLevel` (0.52)、`Terrace` (1)、`TerraceCutLow` (0.42)、`TerraceCutHigh` (0.6)、`ShallowBandWidth` (0.12)、`Bump` (1)、`HeightAO` (0.75) |
+| 03 Colors | `DeepColor` (#4a5cff)、`ShallowColor` (#6fe3ff)、`LowColor` (#8fe08a)、`MidColor` (#f7e08a)、`HighColor` (#ff9ec7) |
+| 04 Surface | `OceanRoughness` (0.12)、`LandRoughness` (0.7) |
+| 05 Polar Cap | `PolarCapAmount` (0.18)、`PolarCapColor` (#f4f8ff)、`PolarCapRoughness` (0.35)、`PolarCapEdgeNoise` (0.3) |
+| 06 Clouds | `Clouds`（switch，開）、`CloudCover` (0.4)、`CloudSoftness` (0.08)、`CloudScale` (2.5)、`CloudSpeedDegPerSec` (3)、`CloudColor` (#ffffff)、`CloudShadow` (0.5)、`CloudShadowOffset` (0.06) |
+| 07 Stylize | `ShadeColor` (#7b5cff)、`ShadeStrength` (0.4)、`RimColor` (#9fe8ff)、`RimIntensity` (0.5)、`RimWidth` (0.25)、`RimSoftness` (0.1)、`RimLightSide` (0.6) |
+
+- `FlowSpeed` 是 0：地形是固定圖案，只有雲會移動。原型的 Kawaii Terra 是 0.03（地形緩慢流動），這裏刻意不跟隨。只在液態或氣態外觀的 MI 內提高這個數值。
+- 顏色的 hex 是 sRGB；material 內儲存的是 linear 數值。
+- 雲使用地形的 `Seed` 及 `Detail`。
+- 成本：`Detail = 3` 時每個 pixel 有 13 次 simplex 計算（warp 3、地形 3、雲 4、雲影 3）。`Clouds` 關閉時是 6 次。Pixel shader instructions：1465（`Clouds` 開啟）。
+
+### MI_Planet_KawaiiTerra
+
+- Parent：`M_Planet_Terrain`。現在沒有 override：全部使用 parent 的預設值。
+
+## 5. 光源
+
+- 光照由 Default Lit 處理。
+- 雲影及 stylize 需要光源方向，由 `MF_SunDir` 提供（見第 3 節）。沒有 Material Parameter Collection，亦沒有 C++ 寫入光源資料。
+- Stylize 的強度以 3 lux 的 directional light 為基準（`PlanetSurface.ush` 的 `PlanetStylizeReferenceIlluminance`）。

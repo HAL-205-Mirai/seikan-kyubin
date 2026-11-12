@@ -1,0 +1,190 @@
+// Surface shading steps shared by the planet materials. Include it from a Custom node as "/Project/PlanetSurface.ush".
+// Pixel shader only: the anti-aliased steps and the normal use screen-space derivatives.
+#pragma once
+
+#include "/Project/PlanetNoise.ush"
+
+/** Sun illuminance, in lux, at which the stylize terms have the strength of the prototype. */
+static const float PlanetStylizeReferenceIlluminance = 3.0;
+
+/** Bump = 1 gives a relief of this fraction of the planet radius. */
+static const float PlanetBumpReliefRatio = 0.05;
+/** Half width, in land height, of the soft relief step at each terrace cut. */
+static const float PlanetTerraceReliefHalfWidth = 0.04;
+
+/** 0 below Edge and 1 above it; the step is about one pixel wide. */
+float PlanetAAStep(float Value, float Edge)
+{
+	const float Width = abs(ddx(Value)) + abs(ddy(Value)) + 1e-3;
+	return smoothstep(Edge - Width, Edge + Width, Value);
+}
+
+struct FPlanetHeightRamp
+{
+	float3 Color;
+	float Roughness;
+	float Land;
+	float ReliefHeight;
+};
+
+/** Sea and land colours from one height. Terrace = 1 cuts the land into three flat tones at TerraceCuts. */
+FPlanetHeightRamp PlanetHeightRamp(
+	float Height, float SeaLevel, float Terrace, float2 TerraceCuts, float ShallowBandWidth,
+	float3 DeepColor, float3 ShallowColor, float3 LowColor, float3 MidColor, float3 HighColor,
+	float OceanRoughness, float LandRoughness)
+{
+	FPlanetHeightRamp Ramp;
+	Ramp.Land = PlanetAAStep(Height, SeaLevel);
+	const float LandHeight = saturate((Height - SeaLevel) / max(1.0 - SeaLevel, 1e-3));
+
+	const float LowToMid = lerp(smoothstep(0.0, 0.5, LandHeight), PlanetAAStep(LandHeight, TerraceCuts.x), Terrace);
+	const float MidToHigh = lerp(smoothstep(0.5, 1.0, LandHeight), PlanetAAStep(LandHeight, TerraceCuts.y), Terrace);
+	const float3 LandColor = lerp(lerp(LowColor, MidColor, LowToMid), HighColor, MidToHigh);
+	const float3 SeaColor = lerp(DeepColor, ShallowColor,
+		smoothstep(SeaLevel - max(ShallowBandWidth, 1e-4), SeaLevel, Height));
+	Ramp.Color = lerp(SeaColor, LandColor, Ramp.Land);
+	Ramp.Roughness = lerp(OceanRoughness, LandRoughness, Ramp.Land);
+
+	// The sea is flat. Terraced land rises in two soft steps instead of following the height.
+	const float2 TerraceSteps = smoothstep(
+		TerraceCuts - PlanetTerraceReliefHalfWidth, TerraceCuts + PlanetTerraceReliefHalfWidth, LandHeight);
+	const float TerracedRelief = (TerraceSteps.x + TerraceSteps.y) * 0.2 + Height * 0.3;
+	Ramp.ReliefHeight = lerp(max(Height, SeaLevel), TerracedRelief, Terrace);
+	return Ramp;
+}
+
+struct FPlanetPolarCap
+{
+	float3 Color;
+	float Roughness;
+	float ReliefMask;
+	float Ice;
+};
+
+/** Covers both poles; Latitude is the unit position along the pole axis, Terrain breaks up the edge. */
+FPlanetPolarCap PlanetPolarCap(
+	float3 Color, float Roughness, float Latitude, float Terrain,
+	float Amount, float3 CapColor, float CapRoughness, float EdgeNoise)
+{
+	FPlanetPolarCap Cap;
+	const float NoisyLatitude = abs(clamp(Latitude, -1.0, 1.0)) + (Terrain - 0.5) * EdgeNoise;
+	Cap.Ice = Amount > 0.0 ? smoothstep(1.0 - Amount, 1.04 - Amount, NoisyLatitude) : 0.0;
+	Cap.Color = lerp(Color, CapColor, Cap.Ice);
+	Cap.Roughness = lerp(Roughness, CapRoughness, Cap.Ice);
+	Cap.ReliefMask = 1.0 - 0.7 * Cap.Ice;
+	return Cap;
+}
+
+/** Cavities are occluded: low relief darkens the ambient light. */
+float PlanetHeightAO(float ReliefHeight, float ReliefMask, float Strength)
+{
+	return lerp(1.0, saturate(0.3 + ReliefHeight * 1.3), Strength * ReliefMask);
+}
+
+/**
+ * Tilts Normal against the height gradient. Surface gradient from screen-space derivatives (Mikkelsen),
+ * so it needs no extra height samples and its strength does not change with distance.
+ * Position and Normal share one space; RadiusInPositionUnits converts the height from planet radii.
+ */
+float3 PlanetHeightToNormal(float3 Position, float3 Normal, float Height, float Bump, float RadiusInPositionUnits)
+{
+	const float3 PositionDdx = ddx(Position);
+	const float3 PositionDdy = ddy(Position);
+	const float3 R1 = cross(PositionDdy, Normal);
+	const float3 R2 = cross(Normal, PositionDdx);
+	const float Determinant = dot(PositionDdx, R1);
+	const float3 SurfaceGradient = (ddx(Height) * R1 + ddy(Height) * R2)
+		* (sign(Determinant) / max(abs(Determinant), 1e-12));
+	float3 Tilt = SurfaceGradient * (Bump * PlanetBumpReliefRatio * RadiusInPositionUnits);
+	// Steep pixels must not turn the normal away from the viewer.
+	const float TiltLength = length(Tilt);
+	if (TiltLength > 1.5)
+	{
+		Tilt *= 1.5 / TiltLength;
+	}
+	return normalize(Normal - Tilt);
+}
+
+float3 PlanetRotateAroundAxis(float3 Position, float3 UnitAxis, float AngleRadians)
+{
+	float AngleSin;
+	float AngleCos;
+	sincos(AngleRadians, AngleSin, AngleCos);
+	return Position * AngleCos + cross(UnitAxis, Position) * AngleSin
+		+ UnitAxis * (dot(UnitAxis, Position) * (1.0 - AngleCos));
+}
+
+struct FPlanetCloudShape
+{
+	float3 PoleAxis;
+	float Time;
+	float SpeedDegPerSec;
+	float Scale;
+	float Seed;
+	float Cover;
+	float Softness;
+};
+
+/** Cloud coverage 0..1 at a unit position; the layer drifts around the pole axis relative to the ground. */
+float PlanetCloudCoverage(float3 UnitPosition, FPlanetCloudShape Shape, float Octaves)
+{
+	const float3 CloudPosition = PlanetRotateAroundAxis(
+		UnitPosition, Shape.PoleAxis, radians(Shape.Time * Shape.SpeedDegPerSec)) * Shape.Scale + Shape.Seed + 31.7;
+	const float Billow = PlanetSimplex3D(CloudPosition * 0.5 + Shape.Time * 0.05);
+	const float Density = saturate(PlanetFbm3D(CloudPosition + Billow * 0.5, Octaves) * 0.8 + 0.5);
+	return smoothstep(1.0 - Shape.Cover, 1.0 - Shape.Cover + Shape.Softness + 1e-3, Density);
+}
+
+struct FPlanetClouds
+{
+	float3 Color;
+	float Roughness;
+	float ReliefMask;
+	float Cloud;
+};
+
+/**
+ * Lays a cloud layer over the surface and darkens the ground under it.
+ * The shadow is a second, cheaper coverage sample moved towards the sun; SunDirection is in mesh space.
+ */
+FPlanetClouds PlanetApplyClouds(
+	float3 Color, float Roughness, float ReliefMask, float3 UnitPosition, float3 SunDirection,
+	FPlanetCloudShape Shape, float Octaves, float3 CloudColor, float Shadow, float ShadowOffset)
+{
+	FPlanetClouds Clouds;
+	Clouds.Cloud = PlanetCloudCoverage(UnitPosition, Shape, min(Octaves, 4.0));
+	if (Shadow > 0.0)
+	{
+		const float DaySide = smoothstep(-0.1, 0.2, dot(UnitPosition, SunDirection));
+		const float Shade = PlanetCloudCoverage(UnitPosition + SunDirection * ShadowOffset, Shape, 2.0) * DaySide;
+		Color *= 1.0 - Shadow * 0.75 * Shade * (1.0 - Clouds.Cloud);
+	}
+	Clouds.Color = lerp(Color, CloudColor, Clouds.Cloud);
+	Clouds.Roughness = lerp(Roughness, 1.0, Clouds.Cloud);
+	Clouds.ReliefMask = ReliefMask * (1.0 - Clouds.Cloud);
+	return Clouds;
+}
+
+/**
+ * Stylized light that the lit shading model does not give: a tint on the side away from the sun and a rim.
+ * The result is emitted, so cast shadows do not darken it. Directions are unit vectors in one space;
+ * ViewDirection points from the surface to the camera.
+ */
+float3 PlanetStylizeEmissive(
+	float3 Albedo, float AmbientOcclusion, float3 Normal, float3 ViewDirection, float3 SunDirection,
+	float3 SunIlluminance, float3 ShadeColor, float ShadeStrength,
+	float3 RimColor, float RimIntensity, float RimWidth, float RimSoftness, float RimLightSide)
+{
+	const float SunFacing = dot(Normal, SunDirection);
+	const float3 Shade = Albedo * ShadeColor * (ShadeStrength * AmbientOcclusion * (1.0 - saturate(SunFacing)));
+
+	const float Grazing = 1.0 - saturate(dot(Normal, ViewDirection));
+	const float RimEdge = smoothstep(1.0 - RimWidth, 1.0 - RimWidth + RimSoftness + 1e-3, Grazing);
+	// RimLightSide > 0 keeps the rim on the lit side, < 0 on the dark side, 0 all around.
+	const float RimSide = RimLightSide >= 0.0 ? saturate(SunFacing * 0.5 + 0.5) : saturate(0.5 - SunFacing * 0.5);
+	const float3 Rim = RimColor * (RimIntensity * RimEdge * lerp(1.0, RimSide, abs(RimLightSide)));
+
+	// Only the brightness of the sun scales the terms; its colour must not tint them.
+	const float SunLuminance = dot(SunIlluminance, float3(0.2126, 0.7152, 0.0722));
+	return (Shade + Rim) * (SunLuminance / PlanetStylizeReferenceIlluminance);
+}

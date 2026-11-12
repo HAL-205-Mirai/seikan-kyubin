@@ -31,6 +31,9 @@ namespace PlanetPrivate
 	constexpr int32 ImpulseMaxAngleIndex = 5;
 	constexpr int32 ImpulseWidthIndex = 6;
 
+	/** Custom primitive data slot the planet surface materials read as the pole axis, in mesh space. */
+	constexpr int32 SurfacePoleAxisIndex = 0;
+
 #if !UE_BUILD_SHIPPING
 	// Planets rarely tick, so the change callback, not a per-frame read, applies the new value.
 	int32 ShowCaptureSphere = 0;
@@ -183,6 +186,7 @@ void APlanet::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	ApplyVisualDefinition();
+	ApplySurfacePoleAxis();
 	ApplyScaleAndCollision();
 	PlaceAtInitialPhase();
 	if (bInitializedFromSystem)
@@ -239,6 +243,13 @@ void APlanet::ApplyVisualDefinition()
 	PrimaryMesh->SetStaticMesh(Mesh);
 	PrimaryMesh->SetMaterial(0, Visual->Material.LoadSynchronous());
 	ApplyGlow(Visual->Glow, Mesh, VisualDefinition->GlowMaterial.LoadSynchronous());
+}
+
+void APlanet::ApplySurfacePoleAxis()
+{
+	// The mesh spins around SpinAxis under RotationPivot, so the axis is constant in mesh space.
+	PrimaryMesh->SetCustomPrimitiveDataVector3(PlanetPrivate::SurfacePoleAxisIndex,
+		SpinAxis.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector));
 }
 
 void APlanet::ApplyGlow(const FPlanetGlow& Glow, UStaticMesh* BodyMesh, UMaterialInterface* GlowMaterial)
