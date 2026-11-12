@@ -124,7 +124,13 @@ void FSKKBPlayerControllerSpec::Define()
 		TestTrue(TEXT("aiming sets the override"), Ship->GetFOVOverride(FOVDeg));
 
 		// A bare world has no local player, so the menu widget is refused after the aim is released.
-		AddExpectedError(TEXT("Only Local Player Controllers can be assigned to widgets"), EAutomationExpectedErrorFlags::Contains, 1);
+		// The engine words that error in the editor's language: expect its own text (UserWidget.cpp, UMG/NotLocalPlayer).
+		FFormatNamedArguments NotLocalPlayerArgs;
+		NotLocalPlayerArgs.Add(TEXT("PlayerController"), FText::FromName(Controller->GetFName()));
+		const FText NotLocalPlayerError = FText::Format(FText::AsLocalizable_Advanced(TEXT("UMG"), TEXT("NotLocalPlayer"),
+			TEXT("Only Local Player Controllers can be assigned to widgets. {PlayerController} is not a Local Player Controller.")),
+			NotLocalPlayerArgs);
+		AddExpectedErrorPlain(NotLocalPlayerError.ToString(), EAutomationExpectedErrorFlags::Contains, 1);
 		Controller->OpenPauseMenu();
 		TestFalse(TEXT("aim released"), Controller->IsAimHeld());
 		TestFalse(TEXT("override cleared"), Ship->GetFOVOverride(FOVDeg));
