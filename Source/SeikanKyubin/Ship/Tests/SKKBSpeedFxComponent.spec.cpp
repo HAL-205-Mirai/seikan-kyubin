@@ -288,7 +288,7 @@ void FSKKBSpeedFxComponentSpec::Define()
 			VectorParam(Dust, SKKBSpeedFxParams::DustFlowDirection).Equals(FVector3f(0.f, 0.8f, 0.6f), 1e-5f));
 	});
 
-	It("keeps the lines lying the way they last did when the camera stops", [this]()
+	It("keeps the lines lying the way they last did when the ship stops", [this]()
 	{
 		if (!SpeedFx)
 		{

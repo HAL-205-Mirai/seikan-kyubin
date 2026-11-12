@@ -78,12 +78,12 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraComponent> Dust;
 
-	/** The ship's camera: the lines hang on it and lie along its motion. */
+	/** The ship's camera: the lines hang on it, and it places the box they start in. */
 	UPROPERTY(Transient)
 	TObjectPtr<UCameraComponent> Camera;
 
 	FSKKBSpeedFx Fx;
 
-	/** The way the lines last lay: a camera that stops has no direction of its own, and the last lines are still fading. */
+	/** The way the lines last lay: a ship that stops has no direction of its own, and the last lines are still fading. */
 	FVector LastFlowDirection = FVector::ForwardVector;
 };

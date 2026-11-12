@@ -9,9 +9,8 @@ struct FSKKBSpeedFxInput
 {
 	FVector TipLeftCm = FVector::ZeroVector;
 	FVector TipRightCm = FVector::ZeroVector;
-	/** The ship's velocity in the world, m/s: the speed lines' strength, direction and length. */
+	/** The ship's velocity in the world, m/s: the speed lines' strength, direction and length, and its size the trails'. */
 	FVector ShipVelocityMs = FVector::ZeroVector;
-	double ShipSpeedMs = 0.0;
 	/** The afterburner's top speed, m/s: the speed lines are all lit here. */
 	double TopSpeedMs = 0.0;
 	float Dt = 0.f;

@@ -21,7 +21,6 @@ BEGIN_DEFINE_SPEC(FSKKBSpeedFxSpec, "SKKB.Ship.SpeedFx",
 		In.TipLeftCm = FVector(0.0, -500.0, 0.0);
 		In.TipRightCm = FVector(0.0, 500.0, 0.0);
 		In.ShipVelocityMs = VelocityMs;
-		In.ShipSpeedMs = VelocityMs.Size();
 		In.TopSpeedMs = 100.0;
 		In.Dt = Dt;
 		return In;
@@ -131,6 +130,21 @@ void FSKKBSpeedFxSpec::Define()
 
 	Describe("the trails", [this]()
 	{
+		It("read the ship's speed from its velocity, the same as the lines", [this]()
+		{
+			// Only the velocity is given: there is no second speed to fill in, or to forget.
+			FSKKBSpeedFxInput In;
+			In.TipLeftCm = FVector(0.0, -500.0, 0.0);
+			In.TipRightCm = FVector(0.0, 500.0, 0.0);
+			In.ShipVelocityMs = FVector(0.0, 36.0, 48.0); // 60 m/s
+			In.TopSpeedMs = 100.0;
+			In.Dt = 0.1f;
+			const FSKKBSpeedFxFrame Frame = Fx.Step(In, *Numbers);
+			TestTrue(TEXT("laying"), Frame.bTrailEmit);
+			TestEqual(TEXT("full at 60 m/s"), Frame.TrailStrength, 1.f, 1e-5f);
+			TestEqual(TEXT("20 m at 60 m/s"), Frame.TrailLifetimeS, 1.f / 3.f, 1e-5f);
+		});
+
 		It("are laid above TrailMinSpeedMs", [this]()
 		{
 			TestFalse(TEXT("30 m/s"), Fx.Step(AtShipSpeed(30.0), *Numbers).bTrailEmit);

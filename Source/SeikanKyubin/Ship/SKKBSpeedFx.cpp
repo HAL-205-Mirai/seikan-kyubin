@@ -43,8 +43,9 @@ FSKKBSpeedFxFrame FSKKBSpeedFx::Step(const FSKKBSpeedFxInput& In, const USKKBShi
 	PreviousTipRightCm = In.TipRightCm;
 	bHasPreviousTips = true;
 
-	// The lines show the ship's own flight: a camera that only swings around the ship (a free look, its lag) lights
-	// none (#56). The physics velocity has no spike at a reset or a warp, so a jump needs no special case here.
+	// Both effects show the ship's own flight, at one speed: a camera that only swings around the ship (a free look,
+	// its lag) lights no line (#56). The physics velocity has no spike at a reset or a warp, so a jump needs no special
+	// case here.
 	const double ShipSpeedMs = In.ShipVelocityMs.Size();
 	const double MaxFlowMs = FMath::Max<double>(Numbers.DustMaxFlowMs, 0.0);
 	const double FlowScale = ShipSpeedMs > MaxFlowMs ? MaxFlowMs / ShipSpeedMs : 1.0;
@@ -56,11 +57,11 @@ FSKKBSpeedFxFrame FSKKBSpeedFx::Step(const FSKKBSpeedFxInput& In, const USKKBShi
 	Frame.DustStrength = SpeedFxEase(Last.DustStrength, DustGoal, Numbers.DustFollowRate, In.Dt);
 
 	// New points fade out before the tips stop laying them, so a trail never ends in a bright flat cut.
-	const float TrailGoal = In.bActive ? static_cast<float>(SpeedFxShare(In.ShipSpeedMs, Numbers.TrailMinSpeedMs, Numbers.TrailFullSpeedMs)) : 0.f;
+	const float TrailGoal = In.bActive ? static_cast<float>(SpeedFxShare(ShipSpeedMs, Numbers.TrailMinSpeedMs, Numbers.TrailFullSpeedMs)) : 0.f;
 	Frame.TrailStrength = SpeedFxEase(Last.TrailStrength, TrailGoal, Numbers.TrailFollowRate, In.Dt);
 	Frame.bTrailEmit = In.bActive && Frame.TrailStrength > 0.f;
-	Frame.TrailLifetimeS = In.ShipSpeedMs > 0.0
-		? FMath::Min(Numbers.TrailLifetimeS, static_cast<float>(Numbers.TrailMaxLengthM / In.ShipSpeedMs))
+	Frame.TrailLifetimeS = ShipSpeedMs > 0.0
+		? FMath::Min(Numbers.TrailLifetimeS, static_cast<float>(Numbers.TrailMaxLengthM / ShipSpeedMs))
 		: Numbers.TrailLifetimeS;
 	Frame.bTrailJumped = bTipJumped;
 
