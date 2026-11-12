@@ -29,6 +29,7 @@ namespace PlanetVisualDefinitionTest
 		TArray<UStaticMeshComponent*> Components;
 		Planet.GetComponents(Components);
 		Components.Remove(Planet.ImpulseShell);
+		Components.Remove(Planet.GetAtmosphereShell());
 		return Components;
 	}
 
@@ -186,6 +187,43 @@ void FPlanetVisualDefinitionSpec::Define()
 		TestTrue(TEXT("glow material instance of the definition"),
 			GlowMaterial && GlowMaterial->Parent == Visual->GlowMaterial.Get());
 		TestNull(TEXT("disabled glow draws nothing"), FindGlow(*SpawnPlanet(TEXT("visual-1"), 2.f, 1.5f)));
+	});
+
+	It("draws an atmosphere shell with the visual's own material and the body radius, apart from the glow", [this]()
+	{
+		if (!Sphere) return;
+		FPlanetVisual& WithAtmosphere = AddVisual(*Visual, Sphere);
+		UMaterialInstance* AtmosphereMaterial = MakeConstantMaterial();
+		WithAtmosphere.Atmosphere.Material = AtmosphereMaterial;
+		WithAtmosphere.Atmosphere.ShellExtent = 1.5f;
+		AddVisual(*Visual, Sphere);
+		Visual->GlowMaterial = MakeConstantMaterial();
+		APlanet* Planet = SpawnPlanet(TEXT("visual-0"), 2.f, 1.5f);
+		const float BodyRadius = 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
+		TestEqual(TEXT("body radius excludes atmosphere"), Planet->GetBodyRadiusCm(), BodyRadius);
+		TestEqual(TEXT("collision excludes atmosphere"),
+			Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 1.5f * BodyRadius);
+		TestNotNull(TEXT("glow still drawn"), FindGlow(*Planet));
+		UStaticMeshComponent* Shell = Planet->GetAtmosphereShell();
+		if (!TestNotNull(TEXT("atmosphere shell"), Shell)) return;
+		TestEqual(TEXT("shell uses the body mesh"), Shell->GetStaticMesh().Get(), Sphere);
+		TestEqual(TEXT("shell extent over body radius"), static_cast<float>(Shell->Bounds.SphereRadius), 1.5f * BodyRadius, 0.01f);
+		TestTrue(TEXT("shell centred on the planet"), Shell->Bounds.Origin.Equals(Planet->GetActorLocation(), 0.01));
+		TestTrue(TEXT("shell uses the visual's material as it is"), Shell->GetMaterial(0) == AtmosphereMaterial);
+		TestEqual(TEXT("shell is not spun"), Shell->GetAttachParent(), Planet->GetRootComponent());
+		TestTrue(TEXT("shell stays visible from inside"), Shell->bReverseCulling);
+		TestFalse(TEXT("shell casts no shadow"), Shell->CastShadow);
+		TestEqual(TEXT("shell has no collision"), Shell->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		const TArray<float>& Data = Shell->GetCustomPrimitiveData().Data;
+		if (TestTrue(TEXT("body radius given to the material"), Data.Num() >= 1))
+		{
+			TestEqual(TEXT("body radius in world units"), Data[0], BodyRadius);
+		}
+		TestNull(TEXT("no material draws no atmosphere"), SpawnPlanet(TEXT("visual-1"), 2.f, 1.5f)->GetAtmosphereShell());
+		Visual->Visuals[0].Atmosphere.Material.Reset();
+		Planet->RerunConstructionScripts();
+		TestFalse(TEXT("old shell destroyed"), IsValid(Shell));
+		TestNull(TEXT("atmosphere removed on reconstruction"), Planet->GetAtmosphereShell());
 	});
 
 	It("removes the obsolete glow and material override on reconstruction", [this]()

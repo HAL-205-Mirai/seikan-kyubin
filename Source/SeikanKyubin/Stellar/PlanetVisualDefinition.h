@@ -30,6 +30,17 @@ struct FPlanetGlow
 };
 
 USTRUCT(BlueprintType)
+struct FPlanetAtmosphere
+{
+	GENERATED_BODY()
+
+	/** Material of the atmosphere shell; it reads the body radius from custom primitive data. Empty draws no atmosphere. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Atmosphere") TSoftObjectPtr<UMaterialInstance> Material;
+	/** Shell radius over the body radius; the atmosphere is drawn only inside the shell. Never part of the collision. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Atmosphere", meta=(ClampMin="1.0")) float ShellExtent = 1.4f;
+};
+
+USTRUCT(BlueprintType)
 struct FPlanetVisual
 {
 	GENERATED_BODY()
@@ -44,6 +55,8 @@ struct FPlanetVisual
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visual") TSoftObjectPtr<UMaterialInstance> Material;
 	/** Glow shell drawn with the definition's GlowMaterial. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") FPlanetGlow Glow;
+	/** Atmosphere shell drawn with its own material; independent of the glow. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Atmosphere") FPlanetAtmosphere Atmosphere;
 };
 
 UCLASS(BlueprintType)

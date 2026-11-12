@@ -34,6 +34,9 @@ namespace PlanetPrivate
 	/** Custom primitive data slot the planet surface materials read as the pole axis, in mesh space. */
 	constexpr int32 SurfacePoleAxisIndex = 0;
 
+	/** Custom primitive data slot the atmosphere materials read as the body radius, in world units. */
+	constexpr int32 AtmosphereBodyRadiusIndex = 0;
+
 #if !UE_BUILD_SHIPPING
 	// Planets rarely tick, so the change callback, not a per-frame read, applies the new value.
 	int32 ShowCaptureSphere = 0;
@@ -222,6 +225,7 @@ bool APlanet::HasMotion() const
 void APlanet::ApplyVisualDefinition()
 {
 	DestroyGlow();
+	DestroyAtmosphere();
 	PrimaryMesh->SetStaticMesh(nullptr);
 	PrimaryMesh->EmptyOverrideMaterials();
 	if (!VisualDefinition)
@@ -243,6 +247,7 @@ void APlanet::ApplyVisualDefinition()
 	PrimaryMesh->SetStaticMesh(Mesh);
 	PrimaryMesh->SetMaterial(0, Visual->Material.LoadSynchronous());
 	ApplyGlow(Visual->Glow, Mesh, VisualDefinition->GlowMaterial.LoadSynchronous());
+	ApplyAtmosphere(Visual->Atmosphere, Mesh);
 }
 
 void APlanet::ApplySurfacePoleAxis()
@@ -287,6 +292,39 @@ void APlanet::DestroyGlow()
 	GlowMesh = nullptr;
 }
 
+void APlanet::ApplyAtmosphere(const FPlanetAtmosphere& Atmosphere, UStaticMesh* BodyMesh)
+{
+	UMaterialInterface* Material = Atmosphere.Material.LoadSynchronous();
+	if (!Material || !BodyMesh)
+	{
+		return;
+	}
+	AtmosphereShell = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+	AtmosphereShell->SetupAttachment(Root);
+	AtmosphereShell->SetStaticMesh(BodyMesh);
+	AtmosphereShell->SetMaterial(0, Material);
+	AtmosphereShell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AtmosphereShell->SetGenerateOverlapEvents(false);
+	AtmosphereShell->SetCanEverAffectNavigation(false);
+	AtmosphereShell->SetCastShadow(false);
+	// Back faces stay on screen when the camera is inside the shell; the material ignores the depth test.
+	AtmosphereShell->SetReverseCulling(true);
+	AtmosphereShellExtent = Atmosphere.ShellExtent;
+	if (Root->IsRegistered())
+	{
+		AtmosphereShell->RegisterComponent();
+	}
+}
+
+void APlanet::DestroyAtmosphere()
+{
+	if (IsValid(AtmosphereShell))
+	{
+		AtmosphereShell->DestroyComponent();
+	}
+	AtmosphereShell = nullptr;
+}
+
 void APlanet::ApplyScaleAndCollision()
 {
 	SetActorScale3D(FVector::OneVector);
@@ -294,6 +332,11 @@ void APlanet::ApplyScaleAndCollision()
 	if (GlowMesh)
 	{
 		PlanetPrivate::FitCentered(*GlowMesh, Scale * GlowExtent);
+	}
+	if (AtmosphereShell)
+	{
+		PlanetPrivate::FitCentered(*AtmosphereShell, Scale * AtmosphereShellExtent);
+		AtmosphereShell->SetCustomPrimitiveDataFloat(PlanetPrivate::AtmosphereBodyRadiusIndex, GetBodyRadiusCm());
 	}
 	Collision->SetRelativeScale3D(FVector::OneVector);
 	Collision->SetSphereRadius(GetCollisionRadiusCm());

@@ -13,10 +13,13 @@ Shaders/
 ├─ PlanetNoise.ush      simplex noise、fBM、domain warp
 └─ PlanetSurface.ush    height ramp、polar cap、AO、normal、anti-aliased step、clouds、stylize
                         （內部 include PlanetNoise.ush）
+└─ PlanetAtmosphere.ush 大氣的 ray march
 Content/Stellar/Planet/
 ├─ Functions/           MF：每個 MF 是一個 Custom node，呼叫 .ush 內的一個函數
-├─ M_Planet_Terrain     master material（Default Lit、Opaque、world-space normal）
-└─ MI_Planet_KawaiiTerra
+├─ M_Planet_Terrain     表面的 master material（Default Lit、Opaque、world-space normal）
+├─ MI_Planet_KawaiiTerra
+├─ M_PlanetAtmosphere   大氣外殼的 master material（Unlit、Additive、不做 depth test）
+└─ MI_PlanetAtmosphere_KawaiiTerra
 ```
 
 - 邏輯放在 `.ush`（文字檔，可以 diff 及 review）；MF 只是 material graph 的介面。
@@ -333,8 +336,55 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 
 - Parent：`M_Planet_Terrain`。現在沒有 override：全部使用 parent 的預設值。
 
+### M_PlanetAtmosphere
+
+- 用途：畫在星球之外的大氣外殼。外殼由 `APlanet::ApplyAtmosphere` 建立：`DA_PlanetVisuals` 的 `Visuals[n].Atmosphere.Material` 有設定時才出現，大小是星球的 `ShellExtent` 倍。它與舊的 `Glow` 外殼互相獨立。
+- 設定：Surface、Unlit、Additive、`Disable Depth Test` 開啟。
+- `.ush`：`PlanetAtmosphereScattering`（`PlanetAtmosphere.ush`）。沒有獨立的 MF；光源來自 `MF_SunDir`。
+- 外殼的 component 設定（由 C++ 設定，不在 material 內）：
+  - Reverse culling：只畫外殼的背面，所以鏡頭進入外殼之後大氣仍然可見。
+  - 因為背面在星球之後，material 不做 depth test，遮擋由 shader 自己處理（見「行為」）。
+- Custom Primitive Data（由 `APlanet::ApplyScaleAndCollision` 寫入外殼）：
+
+| Slot | 內容 |
+|---|---|
+| 0 | 星球半徑（world units）。讀到小於 1 時（例如 Material Editor 的 preview）改用 `ObjectRadius × 0.714`，即假設外殼是星球的 1.4 倍 |
+
+- 參數（括號內是 Kawaii Terra 的數值，亦是 material 的預設值）：
+
+| Group | 參數 | 說明 |
+|---|---|---|
+| 01 Look | `Color` (#7fd8ff) | 日間一側的散射顏色 |
+| | `Intensity` (1.2) | 光學厚度飽和時的亮度，以 3 lux 的光源為基準 |
+| | `Thickness` (0.12) | 大氣在表面之上的可見厚度（星球半徑）。`ShellExtent` 要大於 `1 + 3 × Thickness` |
+| | `Density` (0.06) | 霧氣飽和的速度：數值大 = 正面看的霧較亮 |
+| | `ScaleHeightRatio` (0.35) | 密度下降的高度 ÷ `Thickness`：數值小 = 大氣較貼近表面 |
+| 02 Sunset | `SunsetColor` (#ff8a5a) | 晨昏線及逆光光環的顏色 |
+| | `Sunset` (1) | 0 = 關閉晨昏色帶及光環 |
+| | `TwilightWidth` (0.2) | 晨昏色帶的寬度 |
+| | `ForwardScatterPower` (6) | 逆光光環的集中程度 |
+| | `ForwardScatterStrength` (0.5) | 逆光光環的強度 |
+
+- 行為：
+  - 所有長度以星球半徑為單位，位置以球心為原點（`ObjectPosition`）。Ray 由鏡頭出發，方向是 `-CameraVector`。
+  - Ray 的範圍：進入外殼的位置，至以下三者最近的一個：離開外殼、碰到星球本體（單位球的解析式，邊緣沒有鋸齒）、scene depth（飛船等不透明物件）。
+  - 沿 ray 最多 24 步。步長是 `max(高度 × 0.5, 0.8 × scale height)`，越接近表面越短。起點以 pixel 位置的 noise 偏移，把分層變成細微雜訊。
+  - 每一步：密度 `exp(-高度 ÷ scale height)`；受光程度 `smoothstep(-0.25, 0.15, N·L)`；在晨昏線附近由 `Color` 過渡到 `SunsetColor`。
+  - 逆光：`SunsetColor × 光學厚度 × pow(saturate(ray·L), ForwardScatterPower)`。
+  - 亮度 = `(1 - exp(-光學厚度 × Density)) × Intensity × 光源亮度 ÷ 3`。
+- 限制：
+  - 只支援球體，星球必須以 pivot 為中心。
+  - 不受其他星球的陰影影響。
+  - 半透明物件與大氣之間沒有排序處理。
+- 成本：238 個 pixel shader instructions（迴圈以一次計算）；只有掠過星球邊緣的 ray 會用盡 24 步。
+- 原型對應：`ATMOSPHERE_FRAGMENT`。原型以 SDF 及最多 64 步支援任何形狀，這裏只支援球體，改用解析式相交。`TwilightWidth`、`ScaleHeightRatio`、`Density`、`ForwardScatter*` 在原型是固定值。
+
+### MI_PlanetAtmosphere_KawaiiTerra
+
+- Parent：`M_PlanetAtmosphere`。現在沒有 override。
+
 ## 5. 光源
 
 - 光照由 Default Lit 處理。
 - 雲影及 stylize 需要光源方向，由 `MF_SunDir` 提供（見第 3 節）。沒有 Material Parameter Collection，亦沒有 C++ 寫入光源資料。
-- Stylize 的強度以 3 lux 的 directional light 為基準（`PlanetSurface.ush` 的 `PlanetStylizeReferenceIlluminance`）。
+- Stylize 及大氣的強度以 3 lux 的 directional light 為基準（`PlanetSurface.ush` 的 `PlanetStylizeReferenceIlluminance`、`PlanetAtmosphere.ush` 的 `PlanetAtmosphereReferenceIlluminance`）。兩個數值要保持相同。

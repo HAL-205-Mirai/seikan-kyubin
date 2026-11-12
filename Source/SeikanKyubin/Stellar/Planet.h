@@ -9,6 +9,7 @@
 class AStellarOrbitActor;
 class UMaterialInterface;
 class UPlanetVisualDefinition;
+struct FPlanetAtmosphere;
 struct FPlanetGlow;
 class USceneComponent;
 class USphereComponent;
@@ -92,6 +93,9 @@ public:
 	/** Shows CaptureSphere when bDrawCaptureSphere or the console variable asks for it. */
 	void ApplyCaptureSphereVisibility();
 
+	/** The shell that draws the visual's atmosphere; null when the visual has none. Not spun. */
+	UStaticMeshComponent* GetAtmosphereShell() const { return AtmosphereShell; }
+
 	/** A shell just outside the body that draws the surface impulse; hidden until PlayImpulse. Not spun. */
 	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<UStaticMeshComponent> ImpulseShell;
 	/** Shape and gizmo only: no collision. A flying cargo tests itself against GetCaptureRadius(). */
@@ -110,6 +114,8 @@ private:
 	void ApplyVisualDefinition();
 	void ApplyGlow(const FPlanetGlow& Glow, UStaticMesh* BodyMesh, UMaterialInterface* GlowMaterial);
 	void DestroyGlow();
+	void ApplyAtmosphere(const FPlanetAtmosphere& Atmosphere, UStaticMesh* BodyMesh);
+	void DestroyAtmosphere();
 	void ApplySurfacePoleAxis();
 	void ApplyScaleAndCollision();
 	void PlaceAtInitialPhase();
@@ -117,6 +123,8 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> GlowMesh;
 	float GlowExtent = 1.f;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> AtmosphereShell;
+	float AtmosphereShellExtent = 1.f;
 	double ElapsedS = 0.0;
 	bool bInitializedFromSystem = false;
 	bool bReportedMissingMesh = false;
