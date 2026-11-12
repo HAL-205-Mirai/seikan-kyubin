@@ -1,0 +1,140 @@
+// Planet ring: the ring's own surface, and the shadow it casts on its planet.
+// Include it from a Custom node as "/Project/PlanetRing.ush". Pixel shader only.
+#pragma once
+
+/** Width, in planet radii, of the soft edge of the ring shadow on the planet. */
+static const float PlanetRingShadowEdge = 0.04;
+
+/**
+ * Shadow 0..1 of a ring in the equator plane at a point of the planet surface: the ray towards the sun
+ * crosses that plane between the two radii. All vectors share one space; the radii are in planet radii.
+ */
+float PlanetRingShadowOnPlanet(
+	float3 UnitPosition, float3 PoleAxis, float3 SunDirection, float InnerRadius, float OuterRadius)
+{
+	if (OuterRadius <= InnerRadius)
+	{
+		return 0.0;
+	}
+	const float SunAlongAxis = dot(SunDirection, PoleAxis);
+	const float DistanceToPlane = -dot(UnitPosition, PoleAxis) / (abs(SunAlongAxis) > 1e-3 ? SunAlongAxis : 1e-3);
+	const float CrossingRadius = length(UnitPosition + SunDirection * DistanceToPlane);
+	return smoothstep(InnerRadius, InnerRadius + PlanetRingShadowEdge, CrossingRadius)
+		* (1.0 - smoothstep(OuterRadius - PlanetRingShadowEdge, OuterRadius, CrossingRadius))
+		* step(0.0, DistanceToPlane);
+}
+
+struct FPlanetRingLook
+{
+	float3 InnerColor;
+	float3 OuterColor;
+	float Opacity;
+	float Seed;
+	/** Centre and half width of the one dark gap, as a fraction of the ring width. */
+	float GapPosition;
+	float GapWidth;
+	/** How much of the sunlight the planet's shadow takes away. */
+	float PlanetShadow;
+};
+
+/** The ring as a volume: a slab across RingAxis, between two radii around the planet centre. Lengths in world units. */
+struct FPlanetRingShape
+{
+	float3 RingAxis;
+	float BodyRadius;
+	/** In planet radii. */
+	float InnerRadius;
+	float OuterRadius;
+	float Thickness;
+};
+
+/**
+ * Colour (rgb) of the ring material at a position relative to the planet centre, and in a the opacity of the whole
+ * thickness seen straight through. The ring is lit from both sides, and the planet's shadow is the closest approach
+ * of the ray towards the sun to the planet centre.
+ */
+float4 PlanetRingMaterial(
+	float3 PositionFromCentre, FPlanetRingShape Shape, float3 SunDirection, float3 SunIlluminance, FPlanetRingLook Look)
+{
+	const float3 AcrossAxis = PositionFromCentre - Shape.RingAxis * dot(PositionFromCentre, Shape.RingAxis);
+	const float Radius = length(AcrossAxis) / Shape.BodyRadius;
+	const float Across = (Radius - Shape.InnerRadius) / max(Shape.OuterRadius - Shape.InnerRadius, 1e-4);
+	const float InsideRing = smoothstep(0.0, 0.04, Across) * (1.0 - smoothstep(0.92, 1.0, Across));
+	// A few soft bands; narrower grooves would shimmer at a distance.
+	const float Density = 0.72 + 0.2 * sin(Across * 26.0 + Look.Seed) + 0.08 * sin(Across * 61.0 + Look.Seed * 2.3);
+	const float OutsideGap = smoothstep(0.0, max(Look.GapWidth, 1e-3), abs(Across - Look.GapPosition));
+	const float3 Albedo = lerp(Look.InnerColor, Look.OuterColor, smoothstep(0.15, 0.95, Across));
+
+	const float TowardsSun = dot(PositionFromCentre, SunDirection);
+	const float RayToCentre = length(PositionFromCentre - SunDirection * TowardsSun);
+	const float Lit = TowardsSun < 0.0
+		? smoothstep(Shape.BodyRadius * 0.95, Shape.BodyRadius * 1.02, RayToCentre) : 1.0;
+	const float Facing = 0.6 + 0.4 * abs(dot(Shape.RingAxis, SunDirection));
+	const float3 Color = Albedo * SunIlluminance * (Facing * lerp(1.0 - Look.PlanetShadow, 1.0, Lit) / PI);
+	return float4(Color, saturate(Density) * OutsideGap * InsideRing * Look.Opacity);
+}
+
+/**
+ * The stretch of a ray, as distances (x from, y to), inside the slab and inside the outer radius; x >= y misses.
+ * RayOrigin is relative to the planet centre.
+ */
+float2 PlanetRingRaySpan(float3 RayOrigin, float3 RayDirection, FPlanetRingShape Shape)
+{
+	const float HalfThickness = 0.5 * Shape.Thickness * Shape.BodyRadius;
+	const float OriginAlongAxis = dot(RayOrigin, Shape.RingAxis);
+	const float DirectionAlongAxis = dot(RayDirection, Shape.RingAxis);
+	// A ray along the slab never crosses its faces; the tiny slope stands for that without a divide by zero.
+	const float SafeAlongAxis = abs(DirectionAlongAxis) > 1e-5 ? DirectionAlongAxis : 1e-5;
+	const float ToLowerFace = (-HalfThickness - OriginAlongAxis) / SafeAlongAxis;
+	const float ToUpperFace = (HalfThickness - OriginAlongAxis) / SafeAlongAxis;
+	float2 Span = float2(min(ToLowerFace, ToUpperFace), max(ToLowerFace, ToUpperFace));
+
+	const float3 OriginAcross = RayOrigin - Shape.RingAxis * OriginAlongAxis;
+	const float3 DirectionAcross = RayDirection - Shape.RingAxis * DirectionAlongAxis;
+	const float OuterRadius = Shape.OuterRadius * Shape.BodyRadius;
+	const float A = max(dot(DirectionAcross, DirectionAcross), 1e-8);
+	const float B = dot(OriginAcross, DirectionAcross);
+	const float C = dot(OriginAcross, OriginAcross) - OuterRadius * OuterRadius;
+	const float Discriminant = B * B - A * C;
+	if (Discriminant <= 0.0)
+	{
+		return 0.0;
+	}
+	const float Root = sqrt(Discriminant);
+	Span.x = max(Span.x, (-B - Root) / A);
+	Span.y = min(Span.y, (-B + Root) / A);
+	return Span;
+}
+
+static const int PlanetRingStepCount = 16;
+
+/**
+ * Colour (rgb) and opacity (a) of a ring with thickness along a view ray from the camera, marched through the slab.
+ * The march stops at SceneDistance, the distance along the ray to the opaque scene, so the ring needs no depth test.
+ * Dither (0..1) shifts the steps per pixel; without it a long path along the ring shows the steps as bands.
+ */
+float4 PlanetRingVolume(
+	float3 CameraFromCentre, float3 RayDirection, float SceneDistance, float Dither, FPlanetRingShape Shape,
+	float3 SunDirection, float3 SunIlluminance, FPlanetRingLook Look)
+{
+	float2 Span = PlanetRingRaySpan(CameraFromCentre, RayDirection, Shape);
+	Span = float2(max(Span.x, 0.0), min(Span.y, SceneDistance));
+	if (Span.x >= Span.y)
+	{
+		return 0.0;
+	}
+	const float StepLength = (Span.y - Span.x) / PlanetRingStepCount;
+	const float StepOverThickness = StepLength / (Shape.Thickness * Shape.BodyRadius);
+	float3 Color = 0.0;
+	float Opacity = 0.0;
+	for (int Step = 0; Step < PlanetRingStepCount; ++Step)
+	{
+		const float3 Position = CameraFromCentre + RayDirection * (Span.x + (Step + Dither) * StepLength);
+		const float4 Material = PlanetRingMaterial(Position, Shape, SunDirection, SunIlluminance, Look);
+		// The material's opacity is for the whole thickness; a step takes the share of its own length.
+		const float StepOpacity = 1.0 - pow(1.0 - min(Material.a, 0.999), StepOverThickness);
+		Color += (1.0 - Opacity) * StepOpacity * Material.rgb;
+		Opacity += (1.0 - Opacity) * StepOpacity;
+	}
+	return float4(Color / max(Opacity, 1e-4), Opacity);
+}

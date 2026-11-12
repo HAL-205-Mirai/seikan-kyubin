@@ -12,6 +12,7 @@ class UMaterialInterface;
 class UPlanetVisualDefinition;
 struct FPlanetAtmosphere;
 struct FPlanetGlow;
+struct FPlanetRing;
 class USceneComponent;
 class USphereComponent;
 class UStaticMesh;
@@ -98,6 +99,9 @@ public:
 	/** The shell that draws the visual's atmosphere; null when the visual has none. Not spun. */
 	UStaticMeshComponent* GetAtmosphereShell() const { return AtmosphereShell; }
 
+	/** The flat cylinder that draws the visual's ring across the spin axis; null when the visual has none. Not spun. */
+	UStaticMeshComponent* GetRing() const { return RingMesh; }
+
 	/** A shell just outside the body that draws the surface impulse; hidden until PlayImpulse. Not spun. */
 	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<UStaticMeshComponent> ImpulseShell;
 	/** Shape and gizmo only: no collision. A flying cargo tests itself against GetCaptureRadius(). */
@@ -118,6 +122,8 @@ private:
 	void DestroyGlow();
 	void ApplyAtmosphere(const FPlanetAtmosphere& Atmosphere, UStaticMesh* BodyMesh);
 	void DestroyAtmosphere();
+	void ApplyRing(const FPlanetRing& Ring);
+	void DestroyRing();
 	void ApplySurfacePoleAxis();
 	void ApplySunLight();
 	void ApplyScaleAndCollision();
@@ -128,6 +134,11 @@ private:
 	float GlowExtent = 1.f;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> AtmosphereShell;
 	float AtmosphereShellExtent = 1.f;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> RingMesh;
+	// Over the body radius; both 0 without a ring, which the surface material reads as no ring shadow.
+	float RingInnerRadius = 0.f;
+	float RingOuterRadius = 0.f;
+	float RingThickness = 0.f;
 	TArray<FStarLightSource> Stars;
 	double ElapsedS = 0.0;
 	bool bInitializedFromSystem = false;

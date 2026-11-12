@@ -13,7 +13,8 @@ Shaders/
 ├─ PlanetNoise.ush      simplex noise、fBM、domain warp
 └─ PlanetSurface.ush    height ramp、craters、gas bands、storm、polar cap、AO、normal、anti-aliased step、clouds、stylize
                         （內部 include PlanetNoise.ush）
-└─ PlanetAtmosphere.ush 大氣的 ray march
+├─ PlanetAtmosphere.ush 大氣的 ray march
+└─ PlanetRing.ush       光環的表面，以及光環投在星球上的陰影
 Content/Stellar/Planet/
 ├─ Functions/           MF：每個 MF 是一個 Custom node，呼叫 .ush 內的一個函數
 ├─ M_Planet_Terrain     表面的 master material（Default Lit、Opaque、world-space normal）
@@ -22,12 +23,14 @@ Content/Stellar/Planet/
 │  └─ MI_Planet_Mercury、MI_Planet_Venus、MI_Planet_Mars（parent 是 MI_Planet_MochiMoon）
 ├─ M_Planet_GasGiant    氣體巨星表面的 master material（設定與 M_Planet_Terrain 相同）
 ├─ MI_Planet_GasGiant
-│  └─ MI_Planet_Jupiter（parent 是 MI_Planet_GasGiant）
+│  └─ MI_Planet_Jupiter、MI_Planet_Saturn（parent 是 MI_Planet_GasGiant）
+├─ M_PlanetRing         光環的 master material（Unlit、Translucent、不做 depth test）
+├─ MI_PlanetRing_Saturn
 ├─ M_PlanetAtmosphere   大氣外殼的 master material（Unlit、Additive、不做 depth test）
 ├─ MI_PlanetAtmosphere_KawaiiTerra
 ├─ MI_PlanetAtmosphere_MochiMoon
 ├─ MI_PlanetAtmosphere_Venus、MI_PlanetAtmosphere_Mars
-└─ MI_PlanetAtmosphere_Jupiter
+└─ MI_PlanetAtmosphere_Jupiter、MI_PlanetAtmosphere_Saturn
 ```
 
 - 邏輯放在 `.ush`（文字檔，可以 diff 及 review）；MF 只是 material graph 的介面。
@@ -197,6 +200,26 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 - 限制：只可以在 pixel shader 使用。只有一個風暴。`StormTwist` 太大時螺旋的條紋會小於一個 pixel。
 - 成本：風暴範圍外 4 次 simplex（warp 1、noise 3）；範圍內 8 次。
 - 原型對應：`planetHeight` 的「Gas-giant bands」（`sin` 條紋）及 `planetRecipe.ts` recipe 2（每條色帶以 hash 選色、一個單色橢圓的 storm）。色帶合併為一條公式；風暴改為扭曲取樣位置。差速自轉及 `bandTwist` 沒有移植。
+
+### MF_PlanetRingShadow
+
+- 用途：光環投在星球表面的陰影。
+- `.ush`：`PlanetRingShadowOnPlanet`（`PlanetRing.ush`）。
+- 使用者：`M_Planet_GasGiant`。
+
+| 輸入 | 類型 | 說明 |
+|---|---|---|
+| `UnitPosition`、`PoleAxis` | V3 | 來自 `MF_PlanetCoords`。光環在垂直於 `PoleAxis` 的平面上 |
+| `SunDirection` | V3 | World space，來自 `MF_SunDir`；MF 內部轉為 mesh space |
+| `InnerRadius`、`OuterRadius` | S | 光環的內、外半徑（星球半徑）。`OuterRadius` 不大於 `InnerRadius` = 沒有光環，輸出 0 |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Shadow` | S | 陰影內 1，陰影外 0；邊緣闊 0.04 個星球半徑 |
+
+- 行為：由表面的點向太陽畫一條 ray，計算它穿過赤道平面的位置；位置在兩個半徑之間就是陰影。只是一次 ray 與平面的相交，沒有 shadow map。
+- 限制：陰影不反映光環的環縫及透明度；整個光環的陰影深度相同。
+- 原型對應：`planetRingShadow`。
 
 ### MF_AAStep
 
@@ -490,7 +513,8 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 ```
 MF_PlanetCoords ─ UnitPosition, PoleAxis ─→ MF_PlanetGasSurface(Time, 01 Noise、02 Bands、06 Storm 的參數) ─→ Height, StormTint, Noise
 Height ─→ MF_PlanetHeightRamp(SeaLevel = 0) ─→ Color, Roughness, ReliefHeight
-   └→ MF_PlanetPolarCap(Terrain = Noise) ─→ Color ─→ lerp(·, StormColor, StormTint) ─→ Base Color
+   └→ MF_PlanetPolarCap(Terrain = Noise) ─→ Color ─→ lerp(·, StormColor, StormTint)
+      ─→ × (1 − MF_PlanetRingShadow × RingShadow) ─→ Base Color
 ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_Stylized ─→ Emissive Color
 ```
 
@@ -506,11 +530,13 @@ ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_S
 | 06 Storm | `StormAmount` (0，關閉)、`StormLatitudeDeg` (-22)、`StormLongitudeDeg` (0)、`StormSizeEast` (0.25)、`StormSizeNorth` (0.12)、`StormColor` (#d9564a)、`StormTwist` (7)、`StormInfluence` (2)、`StormEdgeSoftness` (0.3)、`StormRimDarkness` (0.5)、`StormSpinDegPerSec` (10) |
 | 07 Stylize | `ShadeColor` (#7a6fb8)、`ShadeStrength` (0.4)、`RimColor` (#ffe6f0)、`RimIntensity` (0.6)、`RimWidth` (0.3)、`RimSoftness` (0.1)、`RimLightSide` (0) |
 
+| 08 Ring | `RingShadow` (0.7)：光環陰影的深度。光環的半徑不在 MI：由 `APlanet` 寫入 Custom Primitive Data slot 12（內）、13（外），沒有光環時是 0 |
+
 - `FlowSpeed` 0.02：色帶的擾動緩慢變化。原型的差速自轉（赤道快、兩極慢）沒有移植：旋轉角度隨時間無限增加，圖案會被持續拉長成細線。
 - `Terrace` 1 時 `MF_PlanetHeightRamp` 把顏色切成三個平面色階（原型 `Pastel Ring Giant` 的做法）。
-- 成本：風暴範圍外 4 次 simplex，範圍內 8 次（見 `MF_PlanetGasSurface`）。Pixel shader instructions：1084；這個數字把分支的兩邊都計算在內，不是每個 pixel 實際執行的數目。GPU 時間未量度。
+- 成本：風暴範圍外 4 次 simplex，範圍內 8 次（見 `MF_PlanetGasSurface`）。Pixel shader instructions：1109；這個數字把分支的兩邊都計算在內，不是每個 pixel 實際執行的數目。GPU 時間未量度。
 - `StormSpinDegPerSec` 10：約 11.5 秒完成一個週期（2 radians）。
-- 原型的 fuzz、clear coat、anisotropy 沒有移植（需要 Default Lit 以外的 shading model）。光環尚未製作。
+- 原型的 fuzz、clear coat、anisotropy 沒有移植（需要 Default Lit 以外的 shading model）。
 
 ### MI_Planet_GasGiant
 
@@ -522,9 +548,79 @@ ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_S
 - Override：`BandFrequency` 7、`BandSoftness` 0.2、`StormAmount` 1、`StormLatitudeDeg` -22（與預設值相同）。
 - 數值是初始值，供之後在 MI 調整。
 
-### MI_PlanetAtmosphere_Jupiter
+### MI_Planet_Saturn
 
-- Parent：`M_PlanetAtmosphere`。Override：`Color` #ffd9b0、`Intensity` 0.8。
+- Parent：`MI_Planet_GasGiant`。`DA_PlanetVisuals` 的 `visual-7`；`BP_Planet_Saturn` 選用它。
+- Override：`BandFrequency` 9、`BandTurbulence` 0.3、`BandSoftness` 0.5、`BandStreaks` 0.15、`LowColor` #c9a86a、`MidColor` #ecd9a8、`HighColor` #fff6dc。沒有風暴。
+- 數值是初始值，供之後在 MI 調整。
+
+### MI_PlanetAtmosphere_Jupiter、MI_PlanetAtmosphere_Saturn
+
+- Parent：`M_PlanetAtmosphere`。
+- Jupiter：`Color` #ffd9b0、`Intensity` 0.8。
+- Saturn：`Color` #f2e2bc、`Intensity` 0.8。
+
+### M_PlanetRing
+
+- 用途：星球的光環。`APlanet::ApplyRing` 在 `DA_PlanetVisuals` 的 `Visuals[n].Ring.Material` 有設定時建立它；與 `Glow` 及 `Atmosphere` 互相獨立。
+- 設定：Surface、Unlit、Translucent、`Disable Depth Test` 開啟，不是 Two Sided。
+- `.ush`：`PlanetRingVolume`（`PlanetRing.ush`）。沒有獨立的 MF；光源來自 `MF_SunDir`。
+- Mesh：引擎的 `/Engine/BasicShapes/Cylinder`，壓扁成薄圓柱。它只是 ray march 的範圍；material 按半徑把它裁成環形，所以不需要環形的 mesh。圓柱中央（星球所在的位置）是透明的，但仍然執行 shader。
+- Component 的設定（由 C++ 設定）：
+  - 大小：圓柱的半徑 = 星球半徑 × `Ring.OuterRadius`；高度 = 星球半徑 × `Ring.Thickness`。
+  - 方向：圓柱的軸對準 `SpinAxis`，所以光環在赤道平面上。光環不跟隨自轉。
+  - `SetReverseCulling(true)`：只畫背面。鏡頭在光環內部時，正面在鏡頭之後，背面仍然在畫面上。
+  - `TranslucentSortPriority` 1：光環與大氣外殼的中心相同，engine 不能按距離排序；光環在大氣之後繪製，蓋過大氣的光。
+  - 沒有 collision，不投射陰影。
+- `DA_PlanetVisuals` 的欄位：
+
+| 欄位 | 預設值 | 說明 |
+|---|---|---|
+| `Ring.Material` | 空 | 留空 = 沒有光環 |
+| `Ring.InnerRadius` | 1.35 | 內半徑 ÷ 星球半徑 |
+| `Ring.OuterRadius` | 2.15 | 外半徑 ÷ 星球半徑。不大於 `InnerRadius` 時不建立光環 |
+| `Ring.Thickness` | 0.06 | 厚度（下表面至上表面）÷ 星球半徑 |
+
+- Custom Primitive Data（由 `APlanet::ApplyScaleAndCollision` 及 `ApplySunLight` 寫入光環）：
+
+| Slot | 內容 |
+|---|---|
+| 0 | 星球半徑（world units）。小於 1 時（Material Editor 的 preview）改用預設的光環：1.35 至 2.15，厚度 0.3 |
+| 4–6、8–10 | 太陽方向及照度，見 `MF_SunDir` |
+| 12、13 | 光環的內、外半徑（星球半徑）。同樣的數值亦寫入星球表面的 slot 12、13，供 `MF_PlanetRingShadow` 使用 |
+| 14 | 光環的厚度（星球半徑） |
+
+- 參數（括號內是預設值，亦是 `MI_PlanetRing_Saturn` 的數值）：
+
+| Group | 參數 | 說明 |
+|---|---|---|
+| 01 Look | `InnerColor` (#f2e2bc)、`OuterColor` (#cdb48a) | 由內至外的顏色 |
+| | `Opacity` (0.8) | 最密的位置的不透明度 |
+| | `Seed` (0) | 移動疏密條紋的位置 |
+| | `GapPosition` (0.62)、`GapWidth` (0.025) | 一條環縫的位置及半闊度，以光環闊度的比例計算 |
+| | `PlanetShadow` (0.7) | 星球的陰影減去的光量 |
+
+- 行為：
+  - Ray march（`PlanetRingVolume`）：
+    - `PlanetRingRaySpan` 計算視線在薄板（兩個表面之間）及外半徑之內的一段。
+    - 這一段分為 16 步；每一步以 `PlanetRingMaterial` 取得該位置的顏色及密度，由近至遠累加。
+    - `Opacity` 是垂直穿過整個厚度時的不透明度；每一步按它的長度佔厚度的比例取一份。所以由正上方看與沒有厚度時相同，視角愈低，穿過的路程愈長，光環愈不透明。
+    - 每個 pixel 以 `InterleavedGradientNoise` 把取樣位置錯開，再由 TAA 平均；沒有它，側面的長路程會顯示取樣的條紋。
+  - 遮擋：material 不做 depth test。取樣在 `SceneDepth`（不透明物件的深度）的距離停止，所以星球、飛船及其他不透明物件正確地遮擋光環。
+  - 光環闊度方向的位置 `Across`（內緣 0，外緣 1）決定顏色、疏密（兩個 `sin` 相加）及環縫。
+  - 光照：`albedo × 照度 ÷ π × (0.6 + 0.4 × |N·L|)`。兩面都受光，對比度低。
+  - 星球的陰影：由取樣位置向太陽畫一條 ray，量度它與星球中心的最近距離；小於星球半徑就是在陰影內。
+- 限制：
+  - 光環內部沒有自身的陰影。
+  - 其他 translucent 物件（特效）與光環之間沒有深度排序。
+  - 光環投在星球上的陰影（`MF_PlanetRingShadow`）不考慮厚度。
+  - 不受其他星球的陰影影響。
+- 成本：301 個 pixel shader instructions（迴圈只計算一次；實際是 16 次 `PlanetRingMaterial`）；沒有 noise texture。
+- 原型對應：`RING_FRAGMENT`。`GapPosition`、`GapWidth`、`PlanetShadow` 在原型是固定值；原型另外加的固定環境光沒有移植。厚度及 ray march 是原型沒有的。
+
+### MI_PlanetRing_Saturn
+
+- Parent：`M_PlanetRing`。沒有 override。`DA_PlanetVisuals` 的 `visual-7`：`InnerRadius` 1.35、`OuterRadius` 2.15、`Thickness` 0.06。
 
 ### M_PlanetAtmosphere
 

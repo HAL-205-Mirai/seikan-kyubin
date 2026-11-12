@@ -41,6 +41,21 @@ struct FPlanetAtmosphere
 };
 
 USTRUCT(BlueprintType)
+struct FPlanetRing
+{
+	GENERATED_BODY()
+
+	/** Material of the flat ring around the equator; it reads the radii from custom primitive data. Empty draws no ring. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring") TSoftObjectPtr<UMaterialInstance> Material;
+	/** Inner edge over the body radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring", meta=(ClampMin="1.0")) float InnerRadius = 1.35f;
+	/** Outer edge over the body radius. Never part of the collision. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring", meta=(ClampMin="1.0")) float OuterRadius = 2.15f;
+	/** From the lower face to the upper face, over the body radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring", meta=(ClampMin="0.001")) float Thickness = 0.06f;
+};
+
+USTRUCT(BlueprintType)
 struct FPlanetVisual
 {
 	GENERATED_BODY()
@@ -57,6 +72,8 @@ struct FPlanetVisual
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") FPlanetGlow Glow;
 	/** Atmosphere shell drawn with its own material; independent of the glow. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Atmosphere") FPlanetAtmosphere Atmosphere;
+	/** Flat ring in the equator plane, drawn with its own material. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring") FPlanetRing Ring;
 };
 
 UCLASS(BlueprintType)

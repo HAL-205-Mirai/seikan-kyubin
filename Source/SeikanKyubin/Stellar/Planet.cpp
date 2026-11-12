@@ -37,9 +37,18 @@ namespace PlanetPrivate
 	/** Custom primitive data slot the atmosphere materials read as the body radius, in world units. */
 	constexpr int32 AtmosphereBodyRadiusIndex = 0;
 
-	/** Custom primitive data slots MF_SunDir reads, on the surface and on the atmosphere shell alike. */
+	/** Custom primitive data slots MF_SunDir reads, on the surface, the atmosphere shell and the ring alike. */
 	constexpr int32 SunDirectionIndex = 4;
 	constexpr int32 SunIlluminanceIndex = 8;
+
+	/** The ring is a flat cylinder the material marches through and cuts to its two radii, so it needs no mesh of its own. */
+	const TCHAR* const RingMeshPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+
+	/** Custom primitive data slots of the ring: the body radius and thickness on the ring, the radii on the ring and on the surface. */
+	constexpr int32 RingBodyRadiusIndex = 0;
+	constexpr int32 RingInnerRadiusIndex = 12;
+	constexpr int32 RingOuterRadiusIndex = 13;
+	constexpr int32 RingThicknessIndex = 14;
 
 #if !UE_BUILD_SHIPPING
 	// Planets rarely tick, so the change callback, not a per-frame read, applies the new value.
@@ -233,6 +242,7 @@ void APlanet::ApplyVisualDefinition()
 {
 	DestroyGlow();
 	DestroyAtmosphere();
+	DestroyRing();
 	PrimaryMesh->SetStaticMesh(nullptr);
 	PrimaryMesh->EmptyOverrideMaterials();
 	if (!VisualDefinition)
@@ -255,6 +265,10 @@ void APlanet::ApplyVisualDefinition()
 	PrimaryMesh->SetMaterial(0, Visual->Material.LoadSynchronous());
 	ApplyGlow(Visual->Glow, Mesh, VisualDefinition->GlowMaterial.LoadSynchronous());
 	ApplyAtmosphere(Visual->Atmosphere, Mesh);
+	if (Mesh)
+	{
+		ApplyRing(Visual->Ring);
+	}
 }
 
 void APlanet::ApplySurfacePoleAxis()
@@ -273,6 +287,11 @@ void APlanet::ApplySunLight()
 	{
 		AtmosphereShell->SetCustomPrimitiveDataVector3(PlanetPrivate::SunDirectionIndex, Sun.Direction);
 		AtmosphereShell->SetCustomPrimitiveDataVector3(PlanetPrivate::SunIlluminanceIndex, Sun.Illuminance);
+	}
+	if (RingMesh)
+	{
+		RingMesh->SetCustomPrimitiveDataVector3(PlanetPrivate::SunDirectionIndex, Sun.Direction);
+		RingMesh->SetCustomPrimitiveDataVector3(PlanetPrivate::SunIlluminanceIndex, Sun.Illuminance);
 	}
 }
 
@@ -344,6 +363,45 @@ void APlanet::DestroyAtmosphere()
 	AtmosphereShell = nullptr;
 }
 
+void APlanet::ApplyRing(const FPlanetRing& Ring)
+{
+	UMaterialInterface* Material = Ring.Material.LoadSynchronous();
+	if (!Material || Ring.OuterRadius <= Ring.InnerRadius)
+	{
+		return;
+	}
+	RingMesh = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+	RingMesh->SetupAttachment(Root);
+	RingMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, PlanetPrivate::RingMeshPath));
+	RingMesh->SetMaterial(0, Material);
+	RingMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RingMesh->SetGenerateOverlapEvents(false);
+	RingMesh->SetCanEverAffectNavigation(false);
+	RingMesh->SetCastShadow(false);
+	// Back faces stay on screen when the camera is inside the ring; the material ignores the depth test.
+	RingMesh->SetReverseCulling(true);
+	// The ring and the atmosphere shell share one centre, so distance cannot order them; the ring covers the shell's glow.
+	RingMesh->SetTranslucentSortPriority(1);
+	RingInnerRadius = Ring.InnerRadius;
+	RingOuterRadius = Ring.OuterRadius;
+	RingThickness = Ring.Thickness;
+	if (Root->IsRegistered())
+	{
+		RingMesh->RegisterComponent();
+	}
+}
+
+void APlanet::DestroyRing()
+{
+	if (IsValid(RingMesh))
+	{
+		RingMesh->DestroyComponent();
+	}
+	RingMesh = nullptr;
+	RingInnerRadius = 0.f;
+	RingOuterRadius = 0.f;
+}
+
 void APlanet::ApplyScaleAndCollision()
 {
 	SetActorScale3D(FVector::OneVector);
@@ -356,6 +414,22 @@ void APlanet::ApplyScaleAndCollision()
 	{
 		PlanetPrivate::FitCentered(*AtmosphereShell, Scale * AtmosphereShellExtent);
 		AtmosphereShell->SetCustomPrimitiveDataFloat(PlanetPrivate::AtmosphereBodyRadiusIndex, GetBodyRadiusCm());
+	}
+	PrimaryMesh->SetCustomPrimitiveDataFloat(PlanetPrivate::RingInnerRadiusIndex, RingInnerRadius);
+	PrimaryMesh->SetCustomPrimitiveDataFloat(PlanetPrivate::RingOuterRadiusIndex, RingOuterRadius);
+	if (RingMesh)
+	{
+		const UStaticMesh* Cylinder = RingMesh->GetStaticMesh();
+		const FVector CylinderExtent = Cylinder ? Cylinder->GetBounds().BoxExtent : FVector::OneVector;
+		const double AcrossScale = GetBodyRadiusCm() * RingOuterRadius / CylinderExtent.X;
+		const double AlongAxisScale = GetBodyRadiusCm() * RingThickness * 0.5 / CylinderExtent.Z;
+		RingMesh->SetRelativeScale3D(FVector(AcrossScale, AcrossScale, AlongAxisScale));
+		RingMesh->SetRelativeRotation(FQuat::FindBetweenNormals(
+			FVector::UpVector, SpinAxis.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector)));
+		RingMesh->SetCustomPrimitiveDataFloat(PlanetPrivate::RingBodyRadiusIndex, GetBodyRadiusCm());
+		RingMesh->SetCustomPrimitiveDataFloat(PlanetPrivate::RingInnerRadiusIndex, RingInnerRadius);
+		RingMesh->SetCustomPrimitiveDataFloat(PlanetPrivate::RingOuterRadiusIndex, RingOuterRadius);
+		RingMesh->SetCustomPrimitiveDataFloat(PlanetPrivate::RingThicknessIndex, RingThickness);
 	}
 	Collision->SetRelativeScale3D(FVector::OneVector);
 	Collision->SetSphereRadius(GetCollisionRadiusCm());

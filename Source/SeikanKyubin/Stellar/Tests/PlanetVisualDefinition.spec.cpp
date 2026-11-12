@@ -30,6 +30,7 @@ namespace PlanetVisualDefinitionTest
 		Planet.GetComponents(Components);
 		Components.Remove(Planet.ImpulseShell);
 		Components.Remove(Planet.GetAtmosphereShell());
+		Components.Remove(Planet.GetRing());
 		return Components;
 	}
 
@@ -224,6 +225,65 @@ void FPlanetVisualDefinitionSpec::Define()
 		Planet->RerunConstructionScripts();
 		TestFalse(TEXT("old shell destroyed"), IsValid(Shell));
 		TestNull(TEXT("atmosphere removed on reconstruction"), Planet->GetAtmosphereShell());
+	});
+
+	It("draws a ring across the spin axis with the visual's own material and gives both materials its radii", [this]()
+	{
+		if (!Sphere) return;
+		FPlanetVisual& WithRing = AddVisual(*Visual, Sphere);
+		UMaterialInstance* RingMaterial = MakeConstantMaterial();
+		WithRing.Ring.Material = RingMaterial;
+		WithRing.Ring.InnerRadius = 1.5f;
+		WithRing.Ring.OuterRadius = 2.5f;
+		WithRing.Ring.Thickness = 0.2f;
+		AddVisual(*Visual, Sphere);
+		const FVector TiltedAxis = FVector(1., 0., 1.).GetSafeNormal();
+		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
+		Planet->VisualDefinition = Visual;
+		Planet->VisualId = TEXT("visual-0");
+		FPlanetSpawnParams Params;
+		Params.Scale = 2.f;
+		Params.SpinAxis = TiltedAxis;
+		Planet->InitializeFromSystem(Params);
+		Planet->FinishSpawning(FTransform::Identity);
+		const float BodyRadius = 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
+		TestEqual(TEXT("body radius excludes the ring"), Planet->GetBodyRadiusCm(), BodyRadius);
+		UStaticMeshComponent* Ring = Planet->GetRing();
+		if (!TestNotNull(TEXT("ring"), Ring)) return;
+		TestTrue(TEXT("ring uses the visual's material as it is"), Ring->GetMaterial(0) == RingMaterial);
+		TestEqual(TEXT("ring is not spun"), Ring->GetAttachParent(), Planet->GetRootComponent());
+		TestTrue(TEXT("ring lies across the spin axis"), Ring->GetUpVector().Equals(TiltedAxis, 0.001));
+		TestTrue(TEXT("ring centred on the planet"), Ring->Bounds.Origin.Equals(Planet->GetActorLocation(), 0.01));
+		const FVector RingExtent = Ring->GetStaticMesh()->GetBounds().BoxExtent * Ring->GetRelativeScale3D();
+		TestEqual(TEXT("ring volume reaches the outer radius"),
+			static_cast<float>(RingExtent.X), 2.5f * BodyRadius, 0.01f * BodyRadius);
+		TestEqual(TEXT("ring volume is as thick as the ring"),
+			static_cast<float>(RingExtent.Z), 0.1f * BodyRadius, 0.001f * BodyRadius);
+		TestTrue(TEXT("ring stays on screen with the camera inside it"), Ring->bReverseCulling);
+		TestFalse(TEXT("ring casts no shadow"), Ring->CastShadow);
+		TestEqual(TEXT("ring has no collision"), Ring->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		const TArray<float>& RingData = Ring->GetCustomPrimitiveData().Data;
+		if (TestTrue(TEXT("shape given to the ring material"), RingData.Num() >= 15))
+		{
+			TestEqual(TEXT("body radius in world units"), RingData[0], BodyRadius);
+			TestEqual(TEXT("ring inner radius"), RingData[12], 1.5f);
+			TestEqual(TEXT("ring outer radius"), RingData[13], 2.5f);
+			TestEqual(TEXT("ring thickness"), RingData[14], 0.2f);
+		}
+		const UStaticMeshComponent* Surface = MeshComponents(*Planet)[0];
+		const TArray<float>& SurfaceData = Surface->GetCustomPrimitiveData().Data;
+		if (TestTrue(TEXT("radii given to the surface material for the ring shadow"), SurfaceData.Num() >= 14))
+		{
+			TestEqual(TEXT("surface inner radius"), SurfaceData[12], 1.5f);
+			TestEqual(TEXT("surface outer radius"), SurfaceData[13], 2.5f);
+		}
+		TestNull(TEXT("no material draws no ring"), SpawnPlanet(TEXT("visual-1"), 2.f, 1.5f)->GetRing());
+		Visual->Visuals[0].Ring.Material.Reset();
+		Planet->RerunConstructionScripts();
+		TestFalse(TEXT("old ring destroyed"), IsValid(Ring));
+		TestNull(TEXT("ring removed on reconstruction"), Planet->GetRing());
+		const TArray<float>& ClearedData = Surface->GetCustomPrimitiveData().Data;
+		TestTrue(TEXT("ring shadow removed with the ring"), ClearedData.Num() < 14 || ClearedData[13] == 0.f);
 	});
 
 	It("removes the obsolete glow and material override on reconstruction", [this]()
