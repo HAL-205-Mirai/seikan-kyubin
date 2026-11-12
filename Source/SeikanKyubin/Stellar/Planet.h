@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Stellar/StarLight.h"
 #include "UObject/PropertyText.h"
 #include "World/PlanetCaptureSettings.h"
 #include "Planet.generated.h"
@@ -27,6 +28,7 @@ struct FPlanetSpawnParams
 	float SpinSpeedDegS = 0.f;
 	float Scale = 1.f;
 	float CollisionScale = 1.f;
+	TArray<FStarLightSource> Stars;
 };
 
 // Bodies are transient and rebuilt from the system definition, so actor-level settings would never persist.
@@ -117,6 +119,7 @@ private:
 	void ApplyAtmosphere(const FPlanetAtmosphere& Atmosphere, UStaticMesh* BodyMesh);
 	void DestroyAtmosphere();
 	void ApplySurfacePoleAxis();
+	void ApplySunLight();
 	void ApplyScaleAndCollision();
 	void PlaceAtInitialPhase();
 	bool HasMotion() const;
@@ -125,6 +128,7 @@ private:
 	float GlowExtent = 1.f;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> AtmosphereShell;
 	float AtmosphereShellExtent = 1.f;
+	TArray<FStarLightSource> Stars;
 	double ElapsedS = 0.0;
 	bool bInitializedFromSystem = false;
 	bool bReportedMissingMesh = false;

@@ -220,17 +220,27 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 
 ### MF_SunDir
 
-- 用途：提供 level 主光源（directional light）的方向及照度。所有需要光源方向的 MF 由這裏取得，日後改變來源時只需要修改這個 MF。
+- 用途：提供星球的太陽方向及照度。所有需要光源方向的 MF 由這裏取得，改變來源時只需要修改這個 MF。
 
 | 輸出 | 類型 | 說明 |
 |---|---|---|
-| `Direction` | V3 | World space，由表面指向光源，長度 1 |
-| `Illuminance` | V3 | 光源顏色 × 強度（lux） |
+| `Direction` | V3 | World space，由星球指向太陽，長度 1 |
+| `Illuminance` | V3 | 光源顏色 × 強度 |
 
-- 行為：包裝 `SkyAtmosphereLightDirection` 及 `SkyAtmosphereLightIlluminanceOnGround` node。Level 不需要 Sky Atmosphere component。
+- 行為：
+  - 讀取 Custom Primitive Data（由 `APlanet::ApplySunLight` 寫入星球表面及大氣外殼，兩者使用相同的 slot）：
+
+    | Slot | Parameter | 內容 |
+    |---|---|---|
+    | 4–6 | `SunDirection` | 太陽方向，world space |
+    | 8–10 | `SunIlluminance` | 星系內各恆星的 `Light.Color × Light.Intensity` 的總和 |
+
+  - `SunDirection` 的長度平方小於 0.5 時（Material Editor 的 preview、不屬於星系的星球、沒有恆星的星系），改用 level 的 directional light：`SkyAtmosphereLightDirection` 及 `SkyAtmosphereLightIlluminanceOnGround`。
 - 限制：
-  - 只讀取一個光源：`Atmosphere Sun Light` 開啟（預設）而且最亮的 directional light。
-  - 方向是整個 level 相同，與恆星位置無關。
+  - Material 只處理一個太陽。星系有多於一顆恆星時，方向是各恆星方向按亮度加權的總和（`StarLightMath::CombinedSunLight`）。
+  - 方向以星球中心計算，整個星球相同。
+  - 照度不包括 Point Light 的距離衰減（見第 5 節）。在最內的軌道差異少於 1%；在最外的軌道，material 自行計算的部分比 Point Light 的實際亮度高最多 23%。
+  - Fallback 只讀取一個光源：`Atmosphere Sun Light` 開啟（預設）而且最亮的 directional light。
 
 ### MF_PlanetClouds
 
@@ -314,6 +324,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 |---|---|
 | 0–2 | 極軸：已 normalise 的 `SpinAxis`，mesh space |
 | 3 | 保留（vector parameter 佔用四個 slot） |
+| 4–6、8–10 | 太陽方向及照度，見 `MF_SunDir` |
 
 - 參數（括號內是 Kawaii Terra 的數值，亦是 material 的預設值）：
 
@@ -330,7 +341,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 - `FlowSpeed` 是 0：地形是固定圖案，只有雲會移動。原型的 Kawaii Terra 是 0.03（地形緩慢流動），這裏刻意不跟隨。只在液態或氣態外觀的 MI 內提高這個數值。
 - 顏色的 hex 是 sRGB；material 內儲存的是 linear 數值。
 - 雲使用地形的 `Seed` 及 `Detail`。
-- 成本：`Detail = 3` 時每個 pixel 有 13 次 simplex 計算（warp 3、地形 3、雲 4、雲影 3）。`Clouds` 關閉時是 6 次。Pixel shader instructions：1465（`Clouds` 開啟）。
+- 成本：`Detail = 3` 時每個 pixel 有 13 次 simplex 計算（warp 3、地形 3、雲 4、雲影 3）。`Clouds` 關閉時是 6 次。Pixel shader instructions：1476（`Clouds` 開啟）。
 
 ### MI_Planet_KawaiiTerra
 
@@ -349,6 +360,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 | Slot | 內容 |
 |---|---|
 | 0 | 星球半徑（world units）。讀到小於 1 時（例如 Material Editor 的 preview）改用 `ObjectRadius × 0.714`，即假設外殼是星球的 1.4 倍 |
+| 4–6、8–10 | 太陽方向及照度，見 `MF_SunDir` |
 
 - 參數（括號內是 Kawaii Terra 的數值，亦是 material 的預設值）：
 
@@ -376,7 +388,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
   - 只支援球體，星球必須以 pivot 為中心。
   - 不受其他星球的陰影影響。
   - 半透明物件與大氣之間沒有排序處理。
-- 成本：238 個 pixel shader instructions（迴圈以一次計算）；只有掠過星球邊緣的 ray 會用盡 24 步。
+- 成本：248 個 pixel shader instructions（迴圈以一次計算）；只有掠過星球邊緣的 ray 會用盡 24 步。
 - 原型對應：`ATMOSPHERE_FRAGMENT`。原型以 SDF 及最多 64 步支援任何形狀，這裏只支援球體，改用解析式相交。`TwilightWidth`、`ScaleHeightRatio`、`Density`、`ForwardScatter*` 在原型是固定值。
 
 ### MI_PlanetAtmosphere_KawaiiTerra
@@ -385,6 +397,28 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 
 ## 5. 光源
 
-- 光照由 Default Lit 處理。
-- 雲影及 stylize 需要光源方向，由 `MF_SunDir` 提供（見第 3 節）。沒有 Material Parameter Collection，亦沒有 C++ 寫入光源資料。
-- Stylize 及大氣的強度以 3 lux 的 directional light 為基準（`PlanetSurface.ush` 的 `PlanetStylizeReferenceIlluminance`、`PlanetAtmosphere.ush` 的 `PlanetAtmosphereReferenceIlluminance`）。兩個數值要保持相同。
+- 光源是恆星：每個 `AStar` 有一個 Point Light（`LightSource`，Movable）。數值在星系 DataAsset 的 `Stars[n].Light`：
+
+  | 欄位 | 說明 |
+  |---|---|
+  | `Color` | 光的顏色 |
+  | `Intensity` | 在恆星位置、面向恆星的表面的亮度。3 相當於 3 lux 的 directional light |
+  | `AttenuationRadius` | 超出這個距離（cm）完全不受光。最遠的軌道應在半徑的 55% 以內（該處仍有約 70% 以上的亮度） |
+  | `bCastShadows` | Point Light 的陰影要畫六個方向；關閉可節省成本 |
+
+- 光度不使用平方反比：亮度是 `Intensity × (1 − (距離 ÷ AttenuationRadius)²)`（`Star.cpp` 的 `FalloffExponent` = 1）。原因：固定曝光之下，平方反比令內圈與外圈的星球相差數十倍。
+- 相鄰星系的半徑互相重疊 20,000–50,000 cm，令星系之間的航線有光；三個半徑沒有共同的重疊區。兩個光源在重疊區相加後仍然低於星系內的亮度。
+
+  | 星系 | `Intensity` | `AttenuationRadius` (cm) | 最外軌道的亮度 |
+  |---|---|---|---|
+  | Home | 3.0 | 170,000 | 86% |
+  | Dense（2 顆） | 各 1.5 | 各 115,000 | 92% |
+  | Sparse | 3.5 | 230,000 | 77% |
+
+  - 航線上最暗的位置（計算值）：Home–Dense 0.76、Home–Sparse 1.33、Dense–Sparse 0.86。
+  - 修改半徑或星系位置後要重新計算：重疊的寬度是兩個半徑的總和減去星系之間的距離。
+- 恆星自己的 mesh 不投射陰影，否則會擋住在中心的光源。
+- Default Lit 的部分（表面的 diffuse 及 specular、飛船、貨物）由引擎以 Point Light 計算。
+- 雲影、stylize 及大氣需要太陽方向及照度，由 `MF_SunDir` 提供（見第 3 節）。`APlanet` 在 construction 及每次沿軌道移動後寫入 Custom Primitive Data。沒有 Material Parameter Collection。
+- Level 的 `DirectionalLight_0` 保留為 0.2 lux 的補光；在所有恆星的半徑之外只有它及 Sky Light。
+- Stylize 及大氣的強度以照度 3 為基準（`PlanetSurface.ush` 的 `PlanetStylizeReferenceIlluminance`、`PlanetAtmosphere.ush` 的 `PlanetAtmosphereReferenceIlluminance`）。兩個數值要保持相同。

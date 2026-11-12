@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "UObject/PropertyText.h"
+#include "Stellar/StarLight.h"
 #include "Stellar/StellarValidation.h"
 #include "StellarSystemDefinition.generated.h"
 
@@ -29,6 +30,8 @@ struct SEIKANKYUBIN_API FStarDefinition
 	UPROPERTY(EditAnywhere, Category="Transform") FTransform InitialTransform = FTransform::Identity;
 	/** Mesh scale; the body and collision radius is the mesh bounds radius times this value. */
 	UPROPERTY(EditAnywhere, Category="Transform", meta=(ClampMin="0.001")) float Scale = 1.f;
+	/** The light the star gives its system; the planets' materials take their sun from it. */
+	UPROPERTY(EditAnywhere, Category="Light") FStarLight Light;
 };
 
 USTRUCT(BlueprintType)

@@ -2,8 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Stellar/StarLight.h"
 #include "Star.generated.h"
 
+class UPointLightComponent;
 class USceneComponent;
 class USphereComponent;
 class UStaticMeshComponent;
@@ -12,6 +14,7 @@ struct FStarSpawnParams
 {
 	FName StarId;
 	float Scale = 1.f;
+	FStarLight Light;
 };
 
 // Bodies are transient and rebuilt from the system definition, so actor-level settings would never persist.
@@ -34,6 +37,7 @@ public:
 
 	UPROPERTY(VisibleInstanceOnly, Category="Star") FName StarId;
 	UPROPERTY(VisibleInstanceOnly, Category="Transform") float Scale = 1.f;
+	UPROPERTY(VisibleInstanceOnly, Category="Light") FStarLight Light;
 
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
@@ -41,9 +45,11 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<USphereComponent> Collision;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<UStaticMeshComponent> PrimaryMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<UPointLightComponent> LightSource;
 
 private:
 	void ApplyScaleAndCollision();
+	void ApplyLight();
 	bool bInitializedFromSystem = false;
 	bool bReportedMissingMesh = false;
 };

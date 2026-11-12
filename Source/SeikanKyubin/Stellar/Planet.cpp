@@ -37,6 +37,10 @@ namespace PlanetPrivate
 	/** Custom primitive data slot the atmosphere materials read as the body radius, in world units. */
 	constexpr int32 AtmosphereBodyRadiusIndex = 0;
 
+	/** Custom primitive data slots MF_SunDir reads, on the surface and on the atmosphere shell alike. */
+	constexpr int32 SunDirectionIndex = 4;
+	constexpr int32 SunIlluminanceIndex = 8;
+
 #if !UE_BUILD_SHIPPING
 	// Planets rarely tick, so the change callback, not a per-frame read, applies the new value.
 	int32 ShowCaptureSphere = 0;
@@ -113,6 +117,7 @@ void APlanet::InitializeFromSystem(const FPlanetSpawnParams& Params)
 	SpinSpeedDegS = Params.SpinSpeedDegS;
 	Scale = Params.Scale;
 	CollisionScale = Params.CollisionScale;
+	Stars = Params.Stars;
 	bInitializedFromSystem = true;
 }
 
@@ -192,6 +197,7 @@ void APlanet::OnConstruction(const FTransform& Transform)
 	ApplySurfacePoleAxis();
 	ApplyScaleAndCollision();
 	PlaceAtInitialPhase();
+	ApplySunLight();
 	if (bInitializedFromSystem)
 	{
 		OnInitializedFromSystem();
@@ -213,6 +219,7 @@ void APlanet::Tick(float DeltaSeconds)
 	{
 		const double PhaseDeg = StellarOrbitMath::PhaseAt(InitialPhaseDeg, OrbitalSpeedDegS * TimeScale, ElapsedS);
 		SetActorLocation(Orbit->GetOrbitPosition(static_cast<float>(PhaseDeg)));
+		ApplySunLight();
 	}
 	RotationPivot->SetRelativeRotation(StellarOrbitMath::SpinAt(SpinAxis, SpinSpeedDegS * TimeScale, ElapsedS));
 }
@@ -255,6 +262,18 @@ void APlanet::ApplySurfacePoleAxis()
 	// The mesh spins around SpinAxis under RotationPivot, so the axis is constant in mesh space.
 	PrimaryMesh->SetCustomPrimitiveDataVector3(PlanetPrivate::SurfacePoleAxisIndex,
 		SpinAxis.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector));
+}
+
+void APlanet::ApplySunLight()
+{
+	const FPlanetSunLight Sun = StarLightMath::CombinedSunLight(GetActorLocation(), Stars);
+	PrimaryMesh->SetCustomPrimitiveDataVector3(PlanetPrivate::SunDirectionIndex, Sun.Direction);
+	PrimaryMesh->SetCustomPrimitiveDataVector3(PlanetPrivate::SunIlluminanceIndex, Sun.Illuminance);
+	if (AtmosphereShell)
+	{
+		AtmosphereShell->SetCustomPrimitiveDataVector3(PlanetPrivate::SunDirectionIndex, Sun.Direction);
+		AtmosphereShell->SetCustomPrimitiveDataVector3(PlanetPrivate::SunIlluminanceIndex, Sun.Illuminance);
+	}
 }
 
 void APlanet::ApplyGlow(const FPlanetGlow& Glow, UStaticMesh* BodyMesh, UMaterialInterface* GlowMaterial)
