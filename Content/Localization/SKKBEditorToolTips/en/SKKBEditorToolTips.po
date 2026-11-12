@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-11 06:36\n"
-"PO-Revision-Date: 2026-11-11 06:36\n"
+"POT-Creation-Date: 2026-11-12 06:33\n"
+"PO-Revision-Date: 2026-11-12 06:33\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -381,8 +381,8 @@ msgstr "Speed lines: where that box ends, m; its width and height are the view's
 #. SourceLocation:	Meta-data for key ToolTip of member DustFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member DustFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:DustFollowRate"
-msgid "Speed lines: how fast their strength follows the camera's speed, 1/s (0 = at once)."
-msgstr "Speed lines: how fast their strength follows the camera's speed, 1/s (0 = at once)."
+msgid "Speed lines: how fast their strength follows the ship's speed, 1/s (0 = at once)."
+msgstr "Speed lines: how fast their strength follows the ship's speed, 1/s (0 = at once)."
 
 #. Key:	SKKBShipTuning:DustLifetimeS
 #. SourceLocation:	Meta-data for key ToolTip of member DustLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -416,8 +416,8 @@ msgstr "Speed lines: new lines a second at full strength. About a third of the b
 #. SourceLocation:	Meta-data for key ToolTip of member DustMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member DustMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:DustMinSpeedMs"
-msgid "Speed lines: below this camera speed there are none, m/s; they are all lit at the afterburner's top speed."
-msgstr "Speed lines: below this camera speed there are none, m/s; they are all lit at the afterburner's top speed."
+msgid "Speed lines: below this ship speed there are none, m/s; they are all lit at the afterburner's top speed."
+msgstr "Speed lines: below this ship speed there are none, m/s; they are all lit at the afterburner's top speed."
 
 #. Key:	SKKBShipTuning:DustNearM
 #. SourceLocation:	Meta-data for key ToolTip of member DustNearM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

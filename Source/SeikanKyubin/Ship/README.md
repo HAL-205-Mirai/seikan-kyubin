@@ -484,9 +484,9 @@ light, where the prototype's numbers went straight to the screen. The ribbon's a
 speed, so after a speed change its fade is off for up to a point's life (0.8 s). A tip that jumps more than
 `TrailJumpResetM` (40 m) in one step — a reset, a warp — drops both ribbons instead of stretching them across the jump.
 
-**Speed lines.** Thin white lines that stream past the camera. Their strength is the camera speed's share of the
+**Speed lines.** Thin white lines that stream past the camera. Their strength is the ship speed's share of the
 way from `DustMinSpeedMs` (40 m/s) to the afterburner's top speed, eased at `DustFollowRate` (6 /s): they spawn at
-that share of `DustMaxPerSecond` (2000 /s) and live `DustLifetimeS` (0.6 s). The flow is the camera's own motion,
+that share of `DustMaxPerSecond` (2000 /s) and live `DustLifetimeS` (0.6 s). The flow is the ship's own velocity,
 capped at `DustMaxFlowMs` (180 m/s) to set a line's direction and length; the lines stay in the world where they were
 born, so the camera passes them at its own speed. A line lies along the flow, is as long as the flow covers in
 `DustStreakS` (0.045 s) and shows at `DustAlpha` (0.5) opacity, in a colour from the prototype's blue-white at
@@ -496,12 +496,12 @@ thin fast lines. It also keeps the middle of the screen clear around the ship: n
 the centre to the screen's edge, all of it from 70 percent out. A line keeps the length it was born with, so one out
 during a speed change keeps its old length until its life ends (under 0.6 s).
 They start in a box from `DustNearM` (4 m) to `DustFarM` (55 m) ahead of the camera, as wide and high as the view at
-60 percent of `DustFarM`. Because the flow is the camera's, the lines lie sideways in a drift. Their strength comes
-from the camera's motion alone, with no afterburner or drift flag: straight cruise at the top speed (60 m/s) shows a
-third of their strength, the afterburner's 100 m/s all of it, and any camera motion past 40 m/s shows the lines too.
-A camera that moves more than `TrailJumpResetM` in one step lights no line in a burst either —
-the same rule that drops the ribbons — and a camera that stops leaves the last lines lying their old way while they
-fade.
+60 percent of `DustFarM`. Because the flow is the ship's velocity, the lines lie along the slide in a drift, sideways
+to the view. Their strength comes from the ship's speed alone, with no afterburner or drift flag: straight cruise at
+the top speed (60 m/s) shows a third of their strength, the afterburner's 100 m/s all of it. The camera's own motion
+never lights them: looking around a ship at rest, or the camera swinging in a turn, shows no line (#56). The velocity
+is the body's physics velocity, which a reset or a warp does not spike. A ship that stops leaves the last lines lying
+their old way while they fade.
 
 The tuning values above are `USKKBShipTuning` properties, one each, so they tune in PIE by name, e.g.
 `skkb.Tune DustMinSpeedMs 55` or `skkb.Tune TrailMinSpeedMs 35`; paste the printed line back into

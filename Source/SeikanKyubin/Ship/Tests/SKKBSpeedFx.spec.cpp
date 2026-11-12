@@ -3,7 +3,6 @@
 #include "Ship/SKKBShipTuning.h"
 #include "Ship/SKKBSpeedFx.h"
 #include "Ship/Tests/SKKBShipTestTuning.h"
-#include "Ship/Tests/SKKBShipTestTuning.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -15,23 +14,30 @@ BEGIN_DEFINE_SPEC(FSKKBSpeedFxSpec, "SKKB.Ship.SpeedFx",
 	int32 TempTuningCount = 0;
 	FSKKBSpeedFx Fx;
 
-	/** A step with the camera at CameraM (metres) and the wing tips 5 m to its sides, so they move together. */
-	static FSKKBSpeedFxInput AtCamera(const FVector& CameraM, const float Dt = 0.1f)
+	/** A step with the ship flying at VelocityMs (m/s, world) and its wing tips 5 m to each side of the origin. */
+	static FSKKBSpeedFxInput AtShipVelocity(const FVector& VelocityMs, const float Dt = 0.1f)
 	{
 		FSKKBSpeedFxInput In;
-		In.CameraCm = CameraM * 100.0;
-		In.TipLeftCm = In.CameraCm - FVector(0.0, 500.0, 0.0);
-		In.TipRightCm = In.CameraCm + FVector(0.0, 500.0, 0.0);
+		In.TipLeftCm = FVector(0.0, -500.0, 0.0);
+		In.TipRightCm = FVector(0.0, 500.0, 0.0);
+		In.ShipVelocityMs = VelocityMs;
 		In.TopSpeedMs = 100.0;
 		In.Dt = Dt;
 		return In;
 	}
 
-	/** A step at ShipSpeedMs with the camera at rest. */
+	/** A step at ShipSpeedMs straight ahead. */
 	static FSKKBSpeedFxInput AtShipSpeed(const double ShipSpeedMs)
 	{
-		FSKKBSpeedFxInput In = AtCamera(FVector::ZeroVector);
-		In.ShipSpeedMs = ShipSpeedMs;
+		return AtShipVelocity(FVector(ShipSpeedMs, 0.0, 0.0));
+	}
+
+	/** A step at rest with both wing tips moved by OffsetCm: a reset or a warp when it is far. */
+	static FSKKBSpeedFxInput WithTipsMoved(const FVector& OffsetCm, const float Dt = 0.1f)
+	{
+		FSKKBSpeedFxInput In = AtShipVelocity(FVector::ZeroVector, Dt);
+		In.TipLeftCm += OffsetCm;
+		In.TipRightCm += OffsetCm;
 		return In;
 	}
 
@@ -62,61 +68,49 @@ void FSKKBSpeedFxSpec::Define()
 
 	Describe("the flow", [this]()
 	{
-		It("is zero on the first step, with nothing to measure from", [this]()
+		It("is the ship's velocity in the world, m/s, from the first step", [this]()
 		{
-			const FSKKBSpeedFxFrame Frame = Fx.Step(AtCamera(FVector(500.0, 0.0, 0.0)), *Numbers);
-			TestTrue(TEXT("no flow"), Frame.FlowMs.IsZero());
-		});
-
-		It("is the camera's motion in the world, m/s", [this]()
-		{
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-			const FSKKBSpeedFxFrame Frame = Fx.Step(AtCamera(FVector(8.0, -6.0, 0.0)), *Numbers);
-			TestTrue(*FString::Printf(TEXT("8 m and -6 m in 0.1 s: %s"), *Frame.FlowMs.ToString()), Frame.FlowMs.Equals(FVector(80.0, -60.0, 0.0), 1e-3));
+			const FSKKBSpeedFxFrame Frame = Fx.Step(AtShipVelocity(FVector(80.0, -60.0, 0.0)), *Numbers);
+			TestTrue(*FString::Printf(TEXT("80 and -60 m/s: %s"), *Frame.FlowMs.ToString()), Frame.FlowMs.Equals(FVector(80.0, -60.0, 0.0), 1e-3));
 		});
 
 		It("stops at DustMaxFlowMs in the same direction", [this]()
 		{
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-			const FSKKBSpeedFxFrame Frame = Fx.Step(AtCamera(FVector(0.0, 30.0, 0.0)), *Numbers);
+			const FSKKBSpeedFxFrame Frame = Fx.Step(AtShipVelocity(FVector(0.0, 300.0, 0.0)), *Numbers);
 			TestTrue(*FString::Printf(TEXT("300 m/s flows at 180: %s"), *Frame.FlowMs.ToString()), Frame.FlowMs.Equals(FVector(0.0, 180.0, 0.0), 1e-3));
 		});
 	});
 
 	Describe("the lines' strength", [this]()
 	{
-		It("eases toward the camera speed's share between DustMinSpeedMs and the top speed", [this]()
+		It("eases toward the ship speed's share between DustMinSpeedMs and the top speed", [this]()
 		{
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-			const FSKKBSpeedFxFrame Frame = Fx.Step(AtCamera(FVector(8.0, 0.0, 0.0)), *Numbers);
+			const FSKKBSpeedFxFrame Frame = Fx.Step(AtShipVelocity(FVector(0.0, 80.0, 0.0)), *Numbers);
 			// 80 m/s is halfway from 60 to 100; one 0.1 s step at 6/s covers 1 - e^-0.6 of the way there.
 			TestEqual(TEXT("0.5 x (1 - e^-0.6)"), Frame.DustStrength, 0.225594f, 1e-4f);
 		});
 
 		It("stays dark at DustMinSpeedMs", [this]()
 		{
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-			TestEqual(TEXT("60 m/s"), Fx.Step(AtCamera(FVector(6.0, 0.0, 0.0)), *Numbers).DustStrength, 0.f);
+			TestEqual(TEXT("60 m/s"), Fx.Step(AtShipSpeed(60.0), *Numbers).DustStrength, 0.f);
 		});
 
 		It("reaches 1 at the top speed and holds there beyond it", [this]()
 		{
 			Numbers->DustFollowRate = 0.f; // at once
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-			TestEqual(TEXT("100 m/s"), Fx.Step(AtCamera(FVector(10.0, 0.0, 0.0)), *Numbers).DustStrength, 1.f, 1e-4f);
-			TestEqual(TEXT("200 m/s"), Fx.Step(AtCamera(FVector(30.0, 0.0, 0.0)), *Numbers).DustStrength, 1.f, 1e-4f);
+			TestEqual(TEXT("100 m/s"), Fx.Step(AtShipSpeed(100.0), *Numbers).DustStrength, 1.f, 1e-4f);
+			TestEqual(TEXT("200 m/s"), Fx.Step(AtShipSpeed(200.0), *Numbers).DustStrength, 1.f, 1e-4f);
 		});
 
 		It("lands on exactly 0 once it has faded below 1 percent", [this]()
 		{
 			Numbers->DustFollowRate = 0.f;
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-			Fx.Step(AtCamera(FVector(10.0, 0.0, 0.0)), *Numbers);
+			Fx.Step(AtShipSpeed(100.0), *Numbers);
 			Numbers->DustFollowRate = 6.f;
 			float Strength = 1.f;
 			for (int32 Step = 0; Step < 8; ++Step)
 			{
-				Strength = Fx.Step(AtCamera(FVector(10.0, 0.0, 0.0)), *Numbers).DustStrength;
+				Strength = Fx.Step(AtShipSpeed(0.0), *Numbers).DustStrength;
 			}
 			// e^-0.6 per step: 8 steps leave 0.8 percent, under the 1 percent floor.
 			TestEqual(TEXT("exactly 0"), Strength, 0.f);
@@ -125,13 +119,10 @@ void FSKKBSpeedFxSpec::Define()
 		It("treats a top speed at or under DustMinSpeedMs as a switch at DustMinSpeedMs", [this]()
 		{
 			Numbers->DustFollowRate = 0.f;
-			FSKKBSpeedFxInput Start = AtCamera(FVector::ZeroVector);
-			Start.TopSpeedMs = 50.0;
-			Fx.Step(Start, *Numbers);
-			FSKKBSpeedFxInput Below = AtCamera(FVector(4.0, 0.0, 0.0));
+			FSKKBSpeedFxInput Below = AtShipSpeed(40.0);
 			Below.TopSpeedMs = 50.0;
 			TestEqual(TEXT("40 m/s is dark"), Fx.Step(Below, *Numbers).DustStrength, 0.f);
-			FSKKBSpeedFxInput Above = AtCamera(FVector(12.0, 0.0, 0.0));
+			FSKKBSpeedFxInput Above = AtShipSpeed(80.0);
 			Above.TopSpeedMs = 50.0;
 			TestEqual(TEXT("80 m/s is lit"), Fx.Step(Above, *Numbers).DustStrength, 1.f);
 		});
@@ -139,6 +130,21 @@ void FSKKBSpeedFxSpec::Define()
 
 	Describe("the trails", [this]()
 	{
+		It("read the ship's speed from its velocity, the same as the lines", [this]()
+		{
+			// Only the velocity is given: there is no second speed to fill in, or to forget.
+			FSKKBSpeedFxInput In;
+			In.TipLeftCm = FVector(0.0, -500.0, 0.0);
+			In.TipRightCm = FVector(0.0, 500.0, 0.0);
+			In.ShipVelocityMs = FVector(0.0, 36.0, 48.0); // 60 m/s
+			In.TopSpeedMs = 100.0;
+			In.Dt = 0.1f;
+			const FSKKBSpeedFxFrame Frame = Fx.Step(In, *Numbers);
+			TestTrue(TEXT("laying"), Frame.bTrailEmit);
+			TestEqual(TEXT("full at 60 m/s"), Frame.TrailStrength, 1.f, 1e-5f);
+			TestEqual(TEXT("20 m at 60 m/s"), Frame.TrailLifetimeS, 1.f / 3.f, 1e-5f);
+		});
+
 		It("are laid above TrailMinSpeedMs", [this]()
 		{
 			TestFalse(TEXT("30 m/s"), Fx.Step(AtShipSpeed(30.0), *Numbers).bTrailEmit);
@@ -198,9 +204,9 @@ void FSKKBSpeedFxSpec::Define()
 
 		It("report a jump past TrailJumpResetM on either tip, and not at it", [this]()
 		{
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
+			Fx.Step(AtShipSpeed(0.0), *Numbers);
 
-			FSKKBSpeedFxInput AtLimit = AtCamera(FVector::ZeroVector);
+			FSKKBSpeedFxInput AtLimit = AtShipSpeed(0.0);
 			AtLimit.TipLeftCm += FVector(4000.0, 0.0, 0.0);
 			TestFalse(TEXT("exactly 40 m"), Fx.Step(AtLimit, *Numbers).bTrailJumped);
 
@@ -214,39 +220,6 @@ void FSKKBSpeedFxSpec::Define()
 
 			TestFalse(TEXT("the next step has not jumped"), Fx.Step(RightJump, *Numbers).bTrailJumped);
 		});
-	});
-
-	It("does not read a jump as flow", [this]()
-	{
-		Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-		const FSKKBSpeedFxFrame Frame = Fx.Step(AtCamera(FVector(5000.0, 0.0, 0.0)), *Numbers);
-		TestTrue(TEXT("jumped"), Frame.bTrailJumped);
-		TestTrue(*FString::Printf(TEXT("no flow: %s"), *Frame.FlowMs.ToString()), Frame.FlowMs.IsZero());
-		TestEqual(TEXT("no lines"), Frame.DustStrength, 0.f);
-	});
-
-	It("does not read a camera cut as flow when the tips stay put", [this]()
-	{
-		FSKKBSpeedFxInput Start = AtCamera(FVector::ZeroVector);
-		Fx.Step(Start, *Numbers);
-		FSKKBSpeedFxInput Cut = Start;
-		Cut.CameraCm += FVector(5000.0, 0.0, 0.0); // 50 m in 0.1 s
-		const FSKKBSpeedFxFrame Frame = Fx.Step(Cut, *Numbers);
-		TestTrue(*FString::Printf(TEXT("no flow: %s"), *Frame.FlowMs.ToString()), Frame.FlowMs.IsZero());
-		TestEqual(TEXT("no lines"), Frame.DustStrength, 0.f);
-		TestFalse(TEXT("the tips did not jump"), Frame.bTrailJumped);
-	});
-
-	It("still reads a camera move of exactly TrailJumpResetM as flow", [this]()
-	{
-		FSKKBSpeedFxInput Start = AtCamera(FVector::ZeroVector);
-		Fx.Step(Start, *Numbers);
-		FSKKBSpeedFxInput AtLimit = Start;
-		AtLimit.CameraCm += FVector(4000.0, 0.0, 0.0); // 40 m in 0.1 s
-		const FSKKBSpeedFxFrame Frame = Fx.Step(AtLimit, *Numbers);
-		TestTrue(*FString::Printf(TEXT("400 m/s flows at the cap: %s"), *Frame.FlowMs.ToString()),
-			Frame.FlowMs.Equals(FVector(180.0, 0.0, 0.0), 1e-3));
-		TestFalse(TEXT("the tips did not jump"), Frame.bTrailJumped);
 	});
 
 	Describe("while no player flies the ship", [this]()
@@ -272,51 +245,36 @@ void FSKKBSpeedFxSpec::Define()
 		It("fades the lines out", [this]()
 		{
 			Numbers->DustFollowRate = 0.f;
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-			TestEqual(TEXT("lit"), Fx.Step(AtCamera(FVector(10.0, 0.0, 0.0)), *Numbers).DustStrength, 1.f, 1e-4f);
-			FSKKBSpeedFxInput In = AtCamera(FVector(20.0, 0.0, 0.0));
+			TestEqual(TEXT("lit"), Fx.Step(AtShipSpeed(100.0), *Numbers).DustStrength, 1.f, 1e-4f);
+			FSKKBSpeedFxInput In = AtShipSpeed(100.0);
 			In.bActive = false;
 			TestEqual(TEXT("dark at 100 m/s"), Fx.Step(In, *Numbers).DustStrength, 0.f);
 		});
 
-		It("does not read the camera's move while it was away as flow on the way back", [this]()
-		{
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-			FSKKBSpeedFxInput Away = AtCamera(FVector(1.0, 0.0, 0.0));
-			Away.bActive = false;
-			Fx.Step(Away, *Numbers);
-			TestTrue(TEXT("no flow on the first step back"), Fx.Step(AtCamera(FVector(4.0, 0.0, 0.0)), *Numbers).FlowMs.IsZero());
-		});
-
 		It("reports a tip jump made across a change of possession", [this]()
 		{
-			Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-			FSKKBSpeedFxInput Away = AtCamera(FVector(50.0, 0.0, 0.0));
+			Fx.Step(AtShipSpeed(0.0), *Numbers);
+			FSKKBSpeedFxInput Away = WithTipsMoved(FVector(5000.0, 0.0, 0.0));
 			Away.bActive = false;
 			const FSKKBSpeedFxFrame Frame = Fx.Step(Away, *Numbers);
 			TestTrue(TEXT("the tips jumped 50 m in the same step possession changed"), Frame.bTrailJumped);
-			TestTrue(*FString::Printf(TEXT("no flow: %s"), *Frame.FlowMs.ToString()), Frame.FlowMs.IsZero());
 		});
 	});
 
 	It("changes nothing on a step without time", [this]()
 	{
-		Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-		const FSKKBSpeedFxFrame Before = Fx.Step(AtCamera(FVector(8.0, 0.0, 0.0)), *Numbers);
-		const FSKKBSpeedFxFrame Paused = Fx.Step(AtCamera(FVector(99.0, 0.0, 0.0), 0.f), *Numbers);
+		const FSKKBSpeedFxFrame Before = Fx.Step(AtShipSpeed(80.0), *Numbers);
+		const FSKKBSpeedFxFrame Paused = Fx.Step(AtShipVelocity(FVector(0.0, 990.0, 0.0), 0.f), *Numbers);
 		TestTrue(TEXT("the same flow"), Paused.FlowMs.Equals(Before.FlowMs, 1e-9));
 		TestEqual(TEXT("the same strength"), Paused.DustStrength, Before.DustStrength);
-		const FSKKBSpeedFxFrame After = Fx.Step(AtCamera(FVector(16.0, 0.0, 0.0)), *Numbers);
-		TestTrue(*FString::Printf(TEXT("still measured from the last real step: %s"), *After.FlowMs.ToString()),
-			After.FlowMs.Equals(FVector(80.0, 0.0, 0.0), 1e-3));
 	});
 
 	It("does not report the same jump again on a step without time", [this]()
 	{
-		Fx.Step(AtCamera(FVector::ZeroVector), *Numbers);
-		const FSKKBSpeedFxFrame Jumped = Fx.Step(AtCamera(FVector(50.0, 0.0, 0.0)), *Numbers);
+		Fx.Step(AtShipSpeed(0.0), *Numbers);
+		const FSKKBSpeedFxFrame Jumped = Fx.Step(WithTipsMoved(FVector(5000.0, 0.0, 0.0)), *Numbers);
 		TestTrue(TEXT("the tips jumped"), Jumped.bTrailJumped);
-		const FSKKBSpeedFxFrame Paused = Fx.Step(AtCamera(FVector(99.0, 0.0, 0.0), 0.f), *Numbers);
+		const FSKKBSpeedFxFrame Paused = Fx.Step(WithTipsMoved(FVector(9900.0, 0.0, 0.0), 0.f), *Numbers);
 		TestFalse(TEXT("a zero-time step repeats no jump"), Paused.bTrailJumped);
 		TestTrue(TEXT("the same flow"), Paused.FlowMs.Equals(Jumped.FlowMs, 1e-9));
 		TestEqual(TEXT("the same strength"), Paused.DustStrength, Jumped.DustStrength);

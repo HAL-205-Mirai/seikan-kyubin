@@ -7,10 +7,10 @@ class USKKBShipTuning;
 /** What the speed effects read in one step. Locations are world, cm. */
 struct FSKKBSpeedFxInput
 {
-	FVector CameraCm = FVector::ZeroVector;
 	FVector TipLeftCm = FVector::ZeroVector;
 	FVector TipRightCm = FVector::ZeroVector;
-	double ShipSpeedMs = 0.0;
+	/** The ship's velocity in the world, m/s: the speed lines' strength, direction and length, and its size the trails'. */
+	FVector ShipVelocityMs = FVector::ZeroVector;
 	/** The afterburner's top speed, m/s: the speed lines are all lit here. */
 	double TopSpeedMs = 0.0;
 	float Dt = 0.f;
@@ -22,7 +22,7 @@ struct FSKKBSpeedFxInput
 struct FSKKBSpeedFxFrame
 {
 	/**
-	 * The camera's motion in the world, m/s, capped at DustMaxFlowMs: it sets the lines' direction and length, not how
+	 * The ship's velocity in the world, m/s, capped at DustMaxFlowMs: it sets the lines' direction and length, not how
 	 * fast the camera passes them (the lines stay in the world). The speed lines lie along it.
 	 */
 	FVector FlowMs = FVector::ZeroVector;
@@ -40,9 +40,9 @@ struct FSKKBSpeedFxFrame
 
 /**
  * The speed effects' rules, the prototype's speedDust.ts and trail.ts: when the wing tips lay trail and how strong the
- * speed lines are and which way they lie. The flow is the camera's own motion, not the ship's, so the lines lie sideways
- * in a drift and the camera's lag shows in them. Plain C++ apart from reading the numbers; USKKBSpeedFxComponent hands
- * the result to Niagara.
+ * speed lines are and which way they lie. Both come from the ship's own flight, never from the camera's motion, so a
+ * camera that only looks around the ship lights no line, and in a drift the lines lie along the slide, not the nose.
+ * Plain C++ apart from reading the numbers; USKKBSpeedFxComponent hands the result to Niagara.
  */
 struct SEIKANKYUBIN_API FSKKBSpeedFx
 {
@@ -54,12 +54,8 @@ struct SEIKANKYUBIN_API FSKKBSpeedFx
 
 private:
 	FSKKBSpeedFxFrame Last;
-	FVector PreviousCameraCm = FVector::ZeroVector;
 	FVector PreviousTipLeftCm = FVector::ZeroVector;
 	FVector PreviousTipRightCm = FVector::ZeroVector;
-	/** The camera's history: false makes the next step's camera motion flow, whatever the tips did. */
-	bool bHasPreviousCamera = false;
 	/** The tips' history: kept across a change of possession, so a jump in that step is still reported. */
 	bool bHasPreviousTips = false;
-	bool bWasActive = false;
 };

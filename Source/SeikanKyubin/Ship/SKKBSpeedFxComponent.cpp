@@ -55,7 +55,7 @@ void USKKBSpeedFxComponent::BeginPlay()
 	Camera = Ship->FindComponentByClass<UCameraComponent>();
 	if (!Camera)
 	{
-		// Without a camera the lines have nowhere to hang and no motion to follow: build nothing.
+		// Without a camera the lines have nowhere to hang: the camera places the box they start in. Build nothing.
 		return;
 	}
 	TrailLeft = MakeEffect(TrailSystem, Ship->GetAttachPoint(ESKKBAttachPoint::WingTipLeft), TEXT("SpeedFxTrailLeft"));
@@ -90,10 +90,10 @@ void USKKBSpeedFxComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	Ship->GetEffectiveControlParams(Control);
 
 	FSKKBSpeedFxInput In;
-	In.CameraCm = Camera->GetComponentLocation();
+	// The body's physics velocity, the one the telemetry's speed comes from.
+	In.ShipVelocityMs = Ship->GetFlightVelocity() / FlightCoreMath::CmPerMeter;
 	In.TipLeftCm = Ship->GetAttachPointTransform(ESKKBAttachPoint::WingTipLeft).GetLocation();
 	In.TipRightCm = Ship->GetAttachPointTransform(ESKKBAttachPoint::WingTipRight).GetLocation();
-	In.ShipSpeedMs = Ship->GetTelemetry().SpeedMs;
 	In.TopSpeedMs = FlightControlMath::SpeedLimit(true, Control);
 	In.Dt = DeltaTime;
 	In.bActive = Ship->IsLocallyControlled();

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-11 06:36\n"
-"PO-Revision-Date: 2026-11-11 06:36\n"
+"POT-Creation-Date: 2026-11-12 06:33\n"
+"PO-Revision-Date: 2026-11-12 06:33\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -381,8 +381,8 @@ msgstr "スピードライン：線が発生する箱の終端までの距離（
 #. SourceLocation:	Meta-data for key ToolTip of member DustFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member DustFollowRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:DustFollowRate"
-msgid "Speed lines: how fast their strength follows the camera's speed, 1/s (0 = at once)."
-msgstr "スピードライン：濃さがカメラの速度に追従する速さ（1/秒、0 で即座に反映）。"
+msgid "Speed lines: how fast their strength follows the ship's speed, 1/s (0 = at once)."
+msgstr "スピードライン：濃さが船速に追従する速さ（1/秒、0 で即座に反映）。"
 
 #. Key:	SKKBShipTuning:DustLifetimeS
 #. SourceLocation:	Meta-data for key ToolTip of member DustLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -416,8 +416,8 @@ msgstr "スピードライン：全力時に1秒あたりに発生する線の�
 #. SourceLocation:	Meta-data for key ToolTip of member DustMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member DustMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:DustMinSpeedMs"
-msgid "Speed lines: below this camera speed there are none, m/s; they are all lit at the afterburner's top speed."
-msgstr "スピードライン：このカメラ速度未満では線が出ません（m/s）。アフターバーナー時の最高速度で最大になります。"
+msgid "Speed lines: below this ship speed there are none, m/s; they are all lit at the afterburner's top speed."
+msgstr "スピードライン：この船速未満では線が出ません（m/s）。アフターバーナー時の最高速度で最大になります。"
 
 #. Key:	SKKBShipTuning:DustNearM
 #. SourceLocation:	Meta-data for key ToolTip of member DustNearM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

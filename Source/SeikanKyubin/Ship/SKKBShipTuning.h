@@ -97,7 +97,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0", ClampMax = "1"))
 	float TrailAlpha;
 
-	/** Speed lines: below this camera speed there are none, m/s; they are all lit at the afterburner's top speed. */
+	/** Speed lines: below this ship speed there are none, m/s; they are all lit at the afterburner's top speed. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
 	float DustMinSpeedMs;
 
@@ -105,7 +105,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
 	float DustMaxFlowMs;
 
-	/** Speed lines: how fast their strength follows the camera's speed, 1/s (0 = at once). */
+	/** Speed lines: how fast their strength follows the ship's speed, 1/s (0 = at once). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))
 	float DustFollowRate;
 

@@ -34,46 +34,34 @@ FSKKBSpeedFxFrame FSKKBSpeedFx::Step(const FSKKBSpeedFxInput& In, const USKKBShi
 		return Last;
 	}
 
-	// Coming back to the ship: what the camera did while away is not flow. The tips keep their history, so a jump
-	// made in the same step as the change of possession is still reported.
-	if (In.bActive != bWasActive)
-	{
-		bHasPreviousCamera = false;
-		bWasActive = In.bActive;
-	}
-
+	// The tips keep their history across a change of possession, so a jump made in that step is still reported.
 	const double JumpCm = static_cast<double>(Numbers.TrailJumpResetM) * FlightCoreMath::CmPerMeter;
 	const bool bTipJumped = bHasPreviousTips
 		&& (FVector::DistSquared(In.TipLeftCm, PreviousTipLeftCm) > FMath::Square(JumpCm)
 			|| FVector::DistSquared(In.TipRightCm, PreviousTipRightCm) > FMath::Square(JumpCm));
-
-	// A tip's jump or a camera cut is not flow: it would light every line for one frame.
-	const bool bCameraCut = bHasPreviousCamera
-		&& FVector::DistSquared(In.CameraCm, PreviousCameraCm) > FMath::Square(JumpCm);
-	const FVector DeltaCm = bHasPreviousCamera && !bTipJumped && !bCameraCut ? In.CameraCm - PreviousCameraCm : FVector::ZeroVector;
-	PreviousCameraCm = In.CameraCm;
 	PreviousTipLeftCm = In.TipLeftCm;
 	PreviousTipRightCm = In.TipRightCm;
-	bHasPreviousCamera = true;
 	bHasPreviousTips = true;
 
-	const FVector VelocityMs = DeltaCm / (static_cast<double>(In.Dt) * FlightCoreMath::CmPerMeter);
-	const double CameraSpeedMs = VelocityMs.Size();
+	// Both effects show the ship's own flight, at one speed: a camera that only swings around the ship (a free look,
+	// its lag) lights no line (#56). The physics velocity has no spike at a reset or a warp, so a jump needs no special
+	// case here.
+	const double ShipSpeedMs = In.ShipVelocityMs.Size();
 	const double MaxFlowMs = FMath::Max<double>(Numbers.DustMaxFlowMs, 0.0);
-	const double FlowScale = CameraSpeedMs > MaxFlowMs ? MaxFlowMs / CameraSpeedMs : 1.0;
+	const double FlowScale = ShipSpeedMs > MaxFlowMs ? MaxFlowMs / ShipSpeedMs : 1.0;
 
 	FSKKBSpeedFxFrame Frame;
-	Frame.FlowMs = VelocityMs * FlowScale;
+	Frame.FlowMs = In.ShipVelocityMs * FlowScale;
 
-	const float DustGoal = In.bActive ? static_cast<float>(SpeedFxShare(CameraSpeedMs, Numbers.DustMinSpeedMs, In.TopSpeedMs)) : 0.f;
+	const float DustGoal = In.bActive ? static_cast<float>(SpeedFxShare(ShipSpeedMs, Numbers.DustMinSpeedMs, In.TopSpeedMs)) : 0.f;
 	Frame.DustStrength = SpeedFxEase(Last.DustStrength, DustGoal, Numbers.DustFollowRate, In.Dt);
 
 	// New points fade out before the tips stop laying them, so a trail never ends in a bright flat cut.
-	const float TrailGoal = In.bActive ? static_cast<float>(SpeedFxShare(In.ShipSpeedMs, Numbers.TrailMinSpeedMs, Numbers.TrailFullSpeedMs)) : 0.f;
+	const float TrailGoal = In.bActive ? static_cast<float>(SpeedFxShare(ShipSpeedMs, Numbers.TrailMinSpeedMs, Numbers.TrailFullSpeedMs)) : 0.f;
 	Frame.TrailStrength = SpeedFxEase(Last.TrailStrength, TrailGoal, Numbers.TrailFollowRate, In.Dt);
 	Frame.bTrailEmit = In.bActive && Frame.TrailStrength > 0.f;
-	Frame.TrailLifetimeS = In.ShipSpeedMs > 0.0
-		? FMath::Min(Numbers.TrailLifetimeS, static_cast<float>(Numbers.TrailMaxLengthM / In.ShipSpeedMs))
+	Frame.TrailLifetimeS = ShipSpeedMs > 0.0
+		? FMath::Min(Numbers.TrailLifetimeS, static_cast<float>(Numbers.TrailMaxLengthM / ShipSpeedMs))
 		: Numbers.TrailLifetimeS;
 	Frame.bTrailJumped = bTipJumped;
 
