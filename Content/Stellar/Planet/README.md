@@ -23,14 +23,15 @@ Content/Stellar/Planet/
 │  └─ MI_Planet_Mercury、MI_Planet_Venus、MI_Planet_Mars（parent 是 MI_Planet_MochiMoon）
 ├─ M_Planet_GasGiant    氣體巨星表面的 master material（設定與 M_Planet_Terrain 相同）
 ├─ MI_Planet_GasGiant
-│  └─ MI_Planet_Jupiter、MI_Planet_Saturn（parent 是 MI_Planet_GasGiant）
+│  └─ MI_Planet_Jupiter、MI_Planet_Saturn、MI_Planet_Uranus、MI_Planet_Neptune（parent 是 MI_Planet_GasGiant）
 ├─ M_PlanetRing         光環的 master material（Unlit、Translucent、不做 depth test）
-├─ MI_PlanetRing_Saturn
+├─ MI_PlanetRing_Saturn、MI_PlanetRing_Uranus、MI_PlanetRing_Neptune
 ├─ M_PlanetAtmosphere   大氣外殼的 master material（Unlit、Additive、不做 depth test）
 ├─ MI_PlanetAtmosphere_KawaiiTerra
 ├─ MI_PlanetAtmosphere_MochiMoon
 ├─ MI_PlanetAtmosphere_Venus、MI_PlanetAtmosphere_Mars
-└─ MI_PlanetAtmosphere_Jupiter、MI_PlanetAtmosphere_Saturn
+├─ MI_PlanetAtmosphere_Jupiter、MI_PlanetAtmosphere_Saturn
+└─ MI_PlanetAtmosphere_Uranus、MI_PlanetAtmosphere_Neptune
 ```
 
 - 邏輯放在 `.ush`（文字檔，可以 diff 及 review）；MF 只是 material graph 的介面。
@@ -554,11 +555,45 @@ ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_S
 - Override：`BandFrequency` 9、`BandTurbulence` 0.3、`BandSoftness` 0.5、`BandStreaks` 0.15、`LowColor` #c9a86a、`MidColor` #ecd9a8、`HighColor` #fff6dc。沒有風暴。
 - 數值是初始值，供之後在 MI 調整。
 
-### MI_PlanetAtmosphere_Jupiter、MI_PlanetAtmosphere_Saturn
+### MI_Planet_Uranus
+
+- Parent：`MI_Planet_GasGiant`。`DA_PlanetVisuals` 的 `visual-8`；`BP_Planet_Uranus` 選用它。
+- 外觀：平滑、低對比。色帶少而且邊緣完全混合，三個顏色接近，所以看到的是霧狀的漸層；兩極以 `PolarCap` 加一層淺色的霧。沒有風暴。
+- Override：
+
+| Group | Override |
+|---|---|
+| 01 Noise | `FlowSpeed` 0.005 |
+| 02 Bands | `BandFrequency` 3、`BandTurbulence` 0.1、`BandVariation` 0.3、`BandSoftness` 0.5、`BandStreaks` 0.03 |
+| 03 Colors | `LowColor` #8fd6d9、`MidColor` #a9e4e2、`HighColor` #c8f1ec |
+| 05 Polar Cap | `PolarCapAmount` 0.3、`PolarCapColor` #dff7f2、`PolarCapEdgeNoise` 0.05 |
+| 07 Stylize | `ShadeColor` #5f7fb8、`RimColor` #e6fffb |
+| 08 Ring | `RingShadow` 0.1 |
+
+### MI_Planet_Neptune
+
+- Parent：`MI_Planet_GasGiant`。`DA_PlanetVisuals` 的 `visual-9`；`BP_Planet_Neptune` 選用它。
+- 外觀：對比較高的條紋，擾動及流動比其他氣體巨星強。風暴用深色的 `StormColor`，成為大黑斑。
+- Override：
+
+| Group | Override |
+|---|---|
+| 01 Noise | `FlowSpeed` 0.06 |
+| 02 Bands | `BandFrequency` 8、`BandTurbulence` 1.0、`BandSoftness` 0.2、`BandStreaks` 0.4 |
+| 03 Colors | `LowColor` #1f3fae、`MidColor` #3f74e0、`HighColor` #9fd0ff |
+| 06 Storm | `StormAmount` 1、`StormLatitudeDeg` -20、`StormSizeEast` 0.22、`StormSizeNorth` 0.14、`StormColor` #0d1b5e、`StormTwist` 8、`StormSpinDegPerSec` 20 |
+| 07 Stylize | `ShadeColor` #3a2f9a、`RimColor` #bfe0ff |
+| 08 Ring | `RingShadow` 0 |
+
+- 兩個 MI 的數值是初始值，供之後在 MI 調整。
+
+### MI_PlanetAtmosphere_Jupiter、MI_PlanetAtmosphere_Saturn、MI_PlanetAtmosphere_Uranus、MI_PlanetAtmosphere_Neptune
 
 - Parent：`M_PlanetAtmosphere`。
 - Jupiter：`Color` #ffd9b0、`Intensity` 0.8。
 - Saturn：`Color` #f2e2bc、`Intensity` 0.8。
+- Uranus：`Color` #a8ece8、`Intensity` 1.0、`Thickness` 0.13、`Density` 0.1、`SunsetColor` #d0f0ff、`Sunset` 0.3。`Thickness` 0.13 需要 `ShellExtent` 1.39，現在是 1.4。
+- Neptune：`Color` #4f8cff、`Intensity` 1.0、`SunsetColor` #9a8cff。
 
 ### M_PlanetRing
 
@@ -599,6 +634,20 @@ ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_S
 | | `Seed` (0) | 移動疏密條紋的位置 |
 | | `GapPosition` (0.62)、`GapWidth` (0.025) | 一條環縫的位置及半闊度，以光環闊度的比例計算 |
 | | `PlanetShadow` (0.7) | 星球的陰影減去的光量 |
+| 02 Ringlets | `RingletCount` (0) | 細環的數目。0 = 一個連續的光環（上面的疏密條紋）；1 或以上 = 多條細環，之間是空的 |
+| | `RingletWidth` (0.25) | 細環的闊度佔一格（光環闊度 ÷ `RingletCount`）的比例 |
+| | `RingletVariation` (0.6) | 每條細環的位置、闊度及亮度按 `Seed` 隨機變化的幅度。0 = 等距而且相同 |
+| 03 Arcs | `ArcCount` (0) | 最外的細環上環弧的數目。0 = 該細環是完整的 |
+| | `ArcLengthDeg` (8)、`ArcGapDeg` (4) | 每段環弧的長度，以及兩段之間的間隔（繞星球的角度）。各段相鄰排列，集中在圓周的一邊 |
+| | `ArcFaintness` (0.3) | 最外的細環在環弧之外的不透明度，以環弧的比例計算 |
+| | `ArcSpeedDegPerSec` (0) | 環弧繞星球移動的速度 |
+
+- 行為（細環及環弧，`PlanetRingletOpacity`）：
+  - 光環的闊度分成 `RingletCount` 格，每格一條細環。位置、闊度、亮度來自每格一次的整數 hash（`PlanetHashCell`）。
+  - 細環模式沒有疏密條紋，亦沒有內外邊緣的淡出；`GapWidth` 應設為 0。
+  - 取樣的過濾：每個取樣代表半徑方向的一段距離（這一步沿視線跨過的半徑變化，與一個 pixel 的大小，取較大者）。細環比這段距離窄時，輸出的是覆蓋的比例，不是隨機的有或無；這段距離達到一格時，輸出是細環的平均覆蓋率。所以遠距離及低視角時細環淡化成均勻的環，不會閃爍。
+  - 環弧只影響最外的一條細環，而且該細環的亮度不受 `RingletVariation` 影響。角度以 `atan2` 在兩個垂直於光環軸的方向上量度；起點是任意但固定的方向。環弧兩端的過渡闊 1.5°（`PlanetRingArcEdgeDeg`）。
+  - 環弧沒有按角度過濾：短於一個 pixel 的環弧會閃爍。
 
 - 行為：
   - Ray march（`PlanetRingVolume`）：
@@ -615,12 +664,23 @@ ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_S
   - 其他 translucent 物件（特效）與光環之間沒有深度排序。
   - 光環投在星球上的陰影（`MF_PlanetRingShadow`）不考慮厚度。
   - 不受其他星球的陰影影響。
-- 成本：301 個 pixel shader instructions（迴圈只計算一次；實際是 16 次 `PlanetRingMaterial`）；沒有 noise texture。
+- 成本：380 個 pixel shader instructions（迴圈只計算一次；實際是 16 次 `PlanetRingMaterial`）；沒有 noise texture。細環及環弧是 dynamic parameter，不是 static switch：只有一個 shader permutation，`RingletCount` 0 時以分支跳過。
 - 原型對應：`RING_FRAGMENT`。`GapPosition`、`GapWidth`、`PlanetShadow` 在原型是固定值；原型另外加的固定環境光沒有移植。厚度及 ray march 是原型沒有的。
 
 ### MI_PlanetRing_Saturn
 
 - Parent：`M_PlanetRing`。沒有 override。`DA_PlanetVisuals` 的 `visual-7`：`InnerRadius` 1.35、`OuterRadius` 2.15、`Thickness` 0.06。
+
+### MI_PlanetRing_Uranus
+
+- Parent：`M_PlanetRing`。`DA_PlanetVisuals` 的 `visual-8`：`InnerRadius` 1.6、`OuterRadius` 2.0、`Thickness` 0.01。
+- Override：`InnerColor` #9fb4b8、`OuterColor` #c8dcde、`Opacity` 0.6、`GapWidth` 0、`RingletCount` 13、`RingletWidth` 0.25、`RingletVariation` 0.6。
+
+### MI_PlanetRing_Neptune
+
+- Parent：`M_PlanetRing`。`DA_PlanetVisuals` 的 `visual-9`：`InnerRadius` 1.7、`OuterRadius` 2.5、`Thickness` 0.01。
+- Override：`InnerColor` #5a6f9a、`OuterColor` #8fa8d0、`Opacity` 0.25、`GapWidth` 0、`RingletCount` 5、`RingletWidth` 0.2、`RingletVariation` 0.6、`ArcCount` 4、`ArcLengthDeg` 8、`ArcGapDeg` 4、`ArcFaintness` 0.3、`ArcSpeedDegPerSec` 2。
+- 光環暗淡是刻意的；環弧在正常曝光下只比其餘部分稍亮。要令環弧明顯，降低 `ArcFaintness`。
 
 ### M_PlanetAtmosphere
 
