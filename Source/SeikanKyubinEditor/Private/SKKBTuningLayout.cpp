@@ -356,11 +356,11 @@ namespace SKKBTuningLayout
 		}
 		if (PropertyName == GET_MEMBER_NAME_CHECKED(FFlightControlParams, FreeLookYawLimit))
 		{
-			return LOCTEXT("FreeLookYawLimitToolTip", "Free look: how far the view may turn left or right from centre, deg.");
+			return LOCTEXT("FreeLookYawLimitToolTip", "Free look: how far the view may turn left or right from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too.");
 		}
 		if (PropertyName == GET_MEMBER_NAME_CHECKED(FFlightControlParams, FreeLookPitchLimit))
 		{
-			return LOCTEXT("FreeLookPitchLimitToolTip", "Free look: how far the view may tilt up or down from centre, deg.");
+			return LOCTEXT("FreeLookPitchLimitToolTip", "Free look: how far the view may tilt up or down from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too.");
 		}
 		if (PropertyName == GET_MEMBER_NAME_CHECKED(FFlightControlParams, bInvertFreeLookPitch))
 		{

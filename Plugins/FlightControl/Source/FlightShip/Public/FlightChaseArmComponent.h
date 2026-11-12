@@ -21,10 +21,13 @@ class FLIGHTSHIP_API UFlightChaseArmComponent : public USpringArmComponent
 public:
 	/**
 	 * Set by the ship every tick, before the arm's own tick: whether to fly the chase camera, the tuning it flies (the
-	 * body's for the nose, the control's for the camera) and the free look's yaw (X) and pitch (Y), deg. Turning it off
-	 * resets the chase camera, so turning it back on snaps.
+	 * body's for the nose, the control's for the camera) and the free look's rotation (FFlightFreeLook::Rotation).
+	 * Turning it off resets the chase camera, so turning it back on snaps.
 	 */
-	void SetChase(bool bInChase, const FFlightBodyParams& InBody, const FFlightControlParams& InControl, const FVector2D& InFreeLookDeg);
+	void SetChase(bool bInChase, const FFlightBodyParams& InBody, const FFlightControlParams& InControl, const FQuat& InFreeLook);
+
+	/** Set by the ship every tick, before the arm's own tick: the chase camera flies without inertia (FFlightChaseCamera::bInertiaBlocked). */
+	void SetInertiaBlocked(bool bBlocked) { Chase.bInertiaBlocked = bBlocked; }
 
 	/** Whether the arm flies the chase camera. */
 	bool IsChasing() const { return bChase; }
@@ -44,6 +47,6 @@ private:
 	bool bWasChasing = false;
 	FFlightBodyParams Body;
 	FFlightControlParams Control;
-	FVector2D FreeLookDeg = FVector2D::ZeroVector;
+	FQuat FreeLook = FQuat::Identity;
 	FFlightChaseCamera Chase;
 };

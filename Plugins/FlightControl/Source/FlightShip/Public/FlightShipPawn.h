@@ -114,6 +114,16 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Flight|Camera") bool GetFOVOverride(float& OutFOVDeg) const;
 
+	/**
+	 * Takes the chase camera's inertia away until UnblockCameraInertia(Reason), e.g. while aiming: the camera follows with
+	 * the plain lag whatever CameraPositionDamping, and the view's offset from the ship eases back to the centre
+	 * (FFlightChaseCamera::bInertiaBlocked). Several reasons can block it at once; blocking a reason again changes nothing.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Flight|Camera") void BlockCameraInertia(FName Reason);
+	UFUNCTION(BlueprintCallable, Category = "Flight|Camera") void UnblockCameraInertia(FName Reason);
+	/** True while any reason blocks the chase camera's inertia. */
+	UFUNCTION(BlueprintPure, Category = "Flight|Camera") bool IsCameraInertiaBlocked() const;
+
 protected:
 	virtual void OnFlightRelocated() {}
 	virtual void OnConstruction(const FTransform& Transform) override;
@@ -166,7 +176,7 @@ private:
 	/** Silences the fields the gameplay blocks mask (BlockInput): the union of every reason's mask. */
 	FFlightRawInput ApplyInputBlocks(FFlightRawInput Raw) const;
 	void ApplyCameraParams(const FFlightBodyParams& P, const FFlightControlParams& C);
-	void ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner);
+	void ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FQuat& FreeLook, bool bAfterburner);
 	void UpdateTelemetry(float DeltaSeconds, const FFlightCommand& Cmd, const FFlightBodyParams& P, const FFlightControlParams& C);
 
 	/** What a ResetTo tells gameplay, in the order it is told. */
@@ -215,6 +225,9 @@ private:
 	/** Gameplay FOV overrides by reason, in setting order: the last one is the one that applies. ResetTo and
 	 *  TeleportTo keep them, like they keep InputBlocks. */
 	TArray<TPair<FName, float>> FOVOverrides;
+
+	/** Gameplay camera inertia blocks by reason (BlockCameraInertia). ResetTo and TeleportTo keep them too. */
+	TSet<FName> CameraInertiaBlocks;
 
 	/** The afterburner state the last tick reported: OnAfterburnerChanged fires when it changes. */
 	bool bAfterburnerLit = false;

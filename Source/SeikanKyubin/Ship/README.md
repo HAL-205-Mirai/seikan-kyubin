@@ -134,8 +134,16 @@ camera lags further behind at speed: about 20.2 m at 60 m/s and 24.1 m at 100 m/
 does not: `CameraPositionDamping` 0.6 on the position, and a view that runs ahead of turns (`bCameraLookLeads`) at
 `CameraLookLagSpeed` 12 with `CameraLookDamping` 0.6, at most `CameraLookMaxOffsetDeg` 8°. Flown, the ship swings to the
 outside of a hard turn by about 4 percent of the way to the screen's edge, 6 to 7 in a drift, and it is back on the
-centre once the turn ends. `skkb.Tune bCameraLookLeads false` gives the other way, the ship leading into the turn. The
+centre once the turn ends. `skkb.Tune bCameraLookLeads false` gives the other way, the ship leading into the turn.
+Aiming (right mouse, LT) takes the inertia away: the view eases back onto the ship in about 0.25 s and stays there,
+so the crosshair does not swing past the aim (`BlockCameraInertia`, below). The
 plugin README's Camera section has the details. Try other distances in PIE with `skkb.Tune ArmLength 20`, or the spring arm with `skkb.Tune bChaseCamera false`.
+
+The free look (the mouse with the right button held, the button that also aims, or the right stick) orbits the ship
+freely (#52): `FreeLookYawLimit` and `FreeLookPitchLimit` are both 180, so the view turns all the way round and over
+the top, and the picture pans the way the mouse or stick pushes, upside down and on a climb or dive too (looking
+sideways on a climb, the horizon tilts with the ship). Let go, it comes back to behind the ship the shorter way. `skkb.Tune FreeLookPitchLimit 80` gives the plugin's turntable back for a try: yaw
+all the way round, the tilt stopping at 80.
 
 **Editing in PIE.** Open the asset's details panel, start PIE and change a value. The flight and the camera read
 the numbers every frame, and a size edit re-applies at once to every ship flying the asset: the model's transform,
@@ -428,6 +436,16 @@ Ship->ClearFOVOverride(SKKBShipReasons::Aim);        // back to the flight's own
   is not set logs `ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl`, once per reason
   per process (the editor counts as one process, so a later PIE session stays silent); clearing an active reason is
   silent.
+
+Aiming also takes the chase camera's inertia away, by the same reason:
+
+```cpp
+Ship->BlockCameraInertia(SKKBShipReasons::Aim);   // no spring on the position, the view back on the ship
+Ship->UnblockCameraInertia(SKKBShipReasons::Aim); // the inertia comes back
+```
+
+`ASKKBPlayerController::StartAim` and `StopAim` do both, with the FOV override; the plugin README's Camera section
+has the details.
 
 Camera shake needs no ship hook: call `ClientStartCameraShake` on the player controller. The player camera manager
 adds that one-off shake on top of the view. The chase camera also shakes continuously, from

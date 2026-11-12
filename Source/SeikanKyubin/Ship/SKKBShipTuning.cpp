@@ -25,6 +25,10 @@ USKKBShipTuning::USKKBShipTuning()
 	Control.bChaseCamera = true;
 	Control.ArmLength = 14.f;
 	Control.CameraHeight = 2.5f;
+	// The free look orbits the ship freely, over the top too (#52: the leader asked for a smooth 360 degree look on the
+	// mouse and the pad; the prototype stopped at 170 and 80).
+	Control.FreeLookYawLimit = 180.f;
+	Control.FreeLookPitchLimit = 180.f;
 	// Inertia on top of the prototype's camera, which has none: the leader asked for it on #18 and #26, with the ship
 	// near the centre most of the time. The position keeps the prototype's distances; the view runs ahead of a turn, so
 	// the ship swings to the outside by at most a ship's width or so, and comes back once the turn ends.

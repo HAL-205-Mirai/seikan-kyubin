@@ -54,13 +54,16 @@ public:
 	const UInputAction* GetPauseAction() const { return PauseAction; }
 	const UInputMappingContext* GetGlobalContext() const { return GlobalContext; }
 
-	/** IA_Aim is held (right mouse, LT): the HUD shows aiming, the view narrows to AimFOVDeg and a cargo launch aims at the camera's centre. */
+	/**
+	 * IA_Aim is held (right mouse, LT): the HUD shows aiming, the view narrows to AimFOVDeg, the chase camera loses its
+	 * inertia and a cargo launch aims at the camera's centre.
+	 */
 	bool IsAimHeld() const { return bAimHeld; }
 
-	/** IA_Aim's press: sets the latch and the ship's aim view override. */
+	/** IA_Aim's press: sets the latch, the ship's aim view override and its camera inertia block. */
 	void StartAim();
 
-	/** IA_Aim's release, and every path that takes the cursor from it: clears the latch and the override together. */
+	/** IA_Aim's release, and every path that takes the cursor from it: clears the latch, the override and the block together. */
 	void StopAim();
 
 protected:

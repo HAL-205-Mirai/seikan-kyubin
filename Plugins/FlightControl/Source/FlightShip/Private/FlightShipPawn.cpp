@@ -130,6 +130,30 @@ bool AFlightShipPawn::GetFOVOverride(float& OutFOVDeg) const
 	return true;
 }
 
+void AFlightShipPawn::BlockCameraInertia(FName Reason)
+{
+	CameraInertiaBlocks.Add(Reason);
+}
+
+void AFlightShipPawn::UnblockCameraInertia(FName Reason)
+{
+	if (CameraInertiaBlocks.Remove(Reason) == 0)
+	{
+		// As for ClearFOVOverride: an unknown reason is usually a typo, said once per reason per process.
+		static TSet<FName> LoggedUnblocks;
+		if (!LoggedUnblocks.Contains(Reason))
+		{
+			LoggedUnblocks.Add(Reason);
+			UE_LOG(LogFlightControl, Log, TEXT("UnblockCameraInertia: no camera inertia block for reason '%s'"), *Reason.ToString());
+		}
+	}
+}
+
+bool AFlightShipPawn::IsCameraInertiaBlocked() const
+{
+	return !CameraInertiaBlocks.IsEmpty();
+}
+
 const UFlightPlayerSettings* AFlightShipPawn::GetPlayerSettings() const
 {
 	const APlayerController* PC = Cast<APlayerController>(Controller);
@@ -231,7 +255,7 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	// rate (the stick's amount understates it in a drift); the spring arm keeps the free look's own rotation, so the
 	// roll is always about the axis the view looks along, and the model's tilt never reaches it.
 	CameraRoll.Update(Body->GetPhysicsAngularVelocityInDegrees().Z, DeltaSeconds, C);
-	ApplyFlightCamera(DeltaSeconds, P, C, Pilot.FreeLookOffset, Pilot.bAfterburner);
+	ApplyFlightCamera(DeltaSeconds, P, C, Pilot.FreeLook.Rotation, Pilot.bAfterburner);
 	// Only the visual root tilts: the body keeps the physics attitude.
 	const FQuat VisualRotation = Tilt.MeshRotation(P);
 	if (!VisualRoot->GetRelativeRotation().Quaternion().Equals(VisualRotation, UE_KINDA_SMALL_NUMBER))
@@ -463,9 +487,9 @@ void AFlightShipPawn::ApplyCameraParams(const FFlightBodyParams& P, const FFligh
 	Camera->SetFieldOfView(C.BaseFOV);
 }
 
-void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FVector2D& FreeLookOffset, bool bAfterburner)
+void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyParams& P, const FFlightControlParams& C, const FQuat& FreeLook, bool bAfterburner)
 {
-	SpringArm->SetRelativeRotation(FlightLookMath::ArmRotation(FreeLookOffset, P.MeshYawOffsetDeg));
+	SpringArm->SetRelativeRotation(FlightLookMath::ArmRotation(FreeLook, P.MeshYawOffsetDeg));
 	SpringArm->TargetArmLength = C.ArmLength * FlightCoreMath::CmPerMeter;
 	SpringArm->SocketOffset = FVector(0.0, 0.0, C.CameraHeight * FlightCoreMath::CmPerMeter);
 	// The probe follows the tuning every frame too, so CameraProbeRadius can be edited while flying.
@@ -489,7 +513,8 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	const bool bChase = C.bChaseCamera && ChaseArm;
 	if (ChaseArm)
 	{
-		ChaseArm->SetChase(bChase, P, C, FreeLookOffset);
+		ChaseArm->SetChase(bChase, P, C, FreeLook);
+		ChaseArm->SetInertiaBlocked(IsCameraInertiaBlocked());
 	}
 	else if (C.bChaseCamera && !bWarnedNoChaseArm)
 	{
@@ -510,7 +535,9 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	// The camera's roll is its own relative roll. FRotator roll + is clockwise looking forward, i.e. the camera's
 	// right side down for a right turn — the same sense as CameraRollDeg; it is FlightVisualTilt's quaternion form
 	// that negates there. The spec's world-space check pins the sign, and ResetTo and TeleportTo set the roll level.
-	Camera->SetRelativeRotation(FRotator(0.0, 0.0, CameraRoll.RollDeg));
+	// With the free look turned, the roll banks the picture the way the ship banks (#52): in full looking forward,
+	// not at all looking straight across, up or down, and the other way looking back. Centred it is the whole roll.
+	Camera->SetRelativeRotation(FRotator(0.0, 0.0, CameraRoll.RollDeg * FlightLookMath::CameraRollShare(FreeLook)));
 	bCameraSnapPending = false;
 }
 
@@ -538,7 +565,7 @@ void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& 
 	Telemetry.Throttle = Pilot.Thrust;
 	Telemetry.bAfterburner = Pilot.bAfterburner;
 	Telemetry.bFreeLook = Pilot.bFreeLook;
-	Telemetry.FreeLookOffset = Pilot.FreeLookOffset;
+	Telemetry.FreeLookOffset = Pilot.FreeLook.Offset;
 	Telemetry.MaxPitchRateDeg = C.PitchRate;
 	Telemetry.VisualRollDeg = Tilt.RollDeg;
 	Telemetry.VisualPitchDeg = Tilt.PitchDeg;

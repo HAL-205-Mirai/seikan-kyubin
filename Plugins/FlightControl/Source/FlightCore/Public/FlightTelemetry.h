@@ -63,7 +63,11 @@ struct FLIGHTCORE_API FFlightTelemetry
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	bool bFreeLook = false;
 
-	/** Free-look offset, deg: X = yaw right, Y = pitch up. */
+	/**
+	 * Free-look offset, deg: X = yaw right, Y = pitch up. In the free orbit (both limits at 180) it is the view's turn
+	 * read as a yaw and a pitch, any roll left out, so past the top it reads the other way round (yaw 180): for display
+	 * only.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	FVector2D FreeLookOffset = FVector2D::ZeroVector;
 
@@ -103,7 +107,11 @@ struct FLIGHTCORE_API FFlightTelemetry
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	float BoostPower = 0.f;
 
-	/** The camera's roll, deg: + = the camera's right side down (turning right). */
+	/**
+	 * The turn's camera roll, deg: + = the camera's right side down (turning right) looking forward. With the free look
+	 * turned the camera banks by it times FlightLookMath::CameraRollShare: not at all looking straight across, the other
+	 * way looking back.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	float CameraRollDeg = 0.f;
 

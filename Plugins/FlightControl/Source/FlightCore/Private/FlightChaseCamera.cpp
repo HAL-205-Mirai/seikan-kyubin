@@ -61,10 +61,13 @@ void FFlightChaseCamera::Reset()
 	bStarted = false;
 }
 
-FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, const FVector2D& FreeLookDeg, double SpeedMs,
+FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, const FQuat& FreeLook, double SpeedMs,
 	float Dt, bool bSnap, const FFlightControlParams& C)
 {
-	const FRotator Boom = BoomRotation(Nose, FreeLookDeg);
+	// The lag and the look follow the ship's own boom; the free look comes last, as a turn of the whole camera about the
+	// ship (#52). The player's hand moves the camera at once, on its sphere, so a fast swing never cuts in toward the
+	// ship, and the view turns with it rather than being aimed again, so going over the top never flips it.
+	const FRotator Boom = BoomRotation(Nose);
 	const FVector Desired = BoomPoint(ShipCm, Boom, C);
 	const float TiltTarget = FMath::Clamp(C.CameraSpeedTiltDeg, 0.f, FlightCoreLimits::MaxCameraSpeedTilt)
 		* static_cast<float>(SpeedRatio(SpeedMs, C));
@@ -86,7 +89,11 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 	{
 		if (LagSpeed > 0.0)
 		{
-			StepFollow(LocationCm, VelocityCmS, PreviousBoomPointCm, Desired, LagSpeed, C.CameraPositionDamping, Dt);
+			// Blocked inertia drops the spring at once rather than easing its damping down: a smaller damping is a weaker
+			// spring that swings further, not a gentler one. The plain lag keeps the velocity, so the spring takes over
+			// smoothly when the block ends.
+			const double Damping = bInertiaBlocked ? 0.0 : static_cast<double>(C.CameraPositionDamping);
+			StepFollow(LocationCm, VelocityCmS, PreviousBoomPointCm, Desired, LagSpeed, Damping, Dt);
 		}
 		else
 		{
@@ -111,18 +118,42 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 		? (ToShip * (2.0 * (LookDirection | ToShip)) - LookDirection).GetSafeNormal()
 		: LookDirection;
 	const FVector ViewDir = Shown.IsZero() ? ToShip : Shown;
-	const FQuat Look = FMath::Abs(ViewDir.Z) < MaxLevelViewZ
+	const bool bLevelView = FMath::Abs(ViewDir.Z) < MaxLevelViewZ;
+	const FQuat Look = bLevelView
 		? FRotationMatrix::MakeFromXZ(ViewDir, FVector::UpVector).ToQuat()
 		: FRotationMatrix::MakeFromXY(ViewDir, FRotationMatrix(Boom).GetUnitAxis(EAxis::Y)).ToQuat();
-	return Look * FRotator(TiltDeg, 0.0, 0.0).Quaternion();
+	// The free look turns in the frame of the lagged boom the view sees (#52): the heading the view itself has, not the
+	// nose's (while the look trails a turn the two differ, and a pitch about any other right axis would tilt the
+	// horizon), and its pitch with the camera's own look down at the ship taken off. So a left-right push turns about
+	// the boom's up and the picture pans, climbing and diving too, the way the spring arm turns in the ship's frame;
+	// flying level the frame is level. A view this close to vertical has no heading of its own, so it takes the boom's
+	// frame. A dive steep enough to take the view past vertical (a MaxPitch above about 78, with the camera's height
+	// angle and the look's lead) turns that heading round; the plugin's 70 stays clear.
+	FRotator Frame = Boom;
+	if (bLevelView)
+	{
+		const double DistanceCm = (LocationCm - ShipCm).Size();
+		const double HeightCm = static_cast<double>(C.CameraHeight) * FlightCoreMath::CmPerMeter;
+		const double LookDownDeg = DistanceCm > UE_KINDA_SMALL_NUMBER
+			? FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(HeightCm / DistanceCm, -1.0, 1.0)))
+			: 0.0;
+		const double ViewPitchDeg = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(ViewDir.Z, -1.0, 1.0)));
+		Frame = FRotator(FMath::Clamp(ViewPitchDeg + LookDownDeg, -MaxBoomPitchDeg, MaxBoomPitchDeg),
+			FMath::RadiansToDegrees(FMath::Atan2(ViewDir.Y, ViewDir.X)), 0.0);
+	}
+	const FQuat Turn = FreeLookTurn(Frame, FreeLook);
+	CameraLocationCm = ShipCm + Turn.RotateVector(LocationCm - ShipCm);
+	return Turn * Look * FRotator(TiltDeg, 0.0, 0.0).Quaternion();
 }
 
 void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapNow, const FFlightControlParams& C)
 {
 	const double LagSpeed = FMath::Max<double>(C.CameraLookLagSpeed, 0.0);
 	const double MaxOffsetRad = FMath::DegreesToRadians(FMath::Max<double>(C.CameraLookMaxOffsetDeg, 0.0));
+	const double ScaleTarget = bInertiaBlocked ? 0.0 : 1.0;
 	if (bSnapNow || LagSpeed <= 0.0 || MaxOffsetRad <= 0.0)
 	{
+		LookOffsetScale = ScaleTarget;
 		LookDirection = ToShip;
 		LookVelocity = FVector::ZeroVector;
 		PreviousToShip = ToShip;
@@ -133,25 +164,41 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapN
 		return;
 	}
 
+	// Blocking the inertia shrinks the limit rather than cutting it, so the view swings back onto the ship instead of
+	// jumping there, and grows it again after.
+	LookOffsetScale += (ScaleTarget - LookOffsetScale) * EaseAlpha(LagSpeed, Dt);
+	const double LimitRad = MaxOffsetRad * LookOffsetScale;
+
 	StepFollow(LookDirection, LookVelocity, PreviousToShip, ToShip, LagSpeed, C.CameraLookDamping, Dt);
 	const FVector Unit = LookDirection.GetSafeNormal();
 	LookDirection = Unit.IsZero() ? ToShip : Unit;
 
 	// Past the limit the view rides the limit at the ship's own pace, with no speed built up to carry it further.
 	const double Along = LookDirection | ToShip;
-	if (Along < FMath::Cos(MaxOffsetRad))
+	if (Along < FMath::Cos(LimitRad))
 	{
 		const FVector Side = (LookDirection - ToShip * Along).GetSafeNormal();
-		LookDirection = Side.IsZero() ? ToShip : (ToShip * FMath::Cos(MaxOffsetRad) + Side * FMath::Sin(MaxOffsetRad));
+		LookDirection = Side.IsZero() ? ToShip : (ToShip * FMath::Cos(LimitRad) + Side * FMath::Sin(LimitRad));
 		LookVelocity = (ToShip - PreviousToShip) / Dt;
 	}
 	PreviousToShip = ToShip;
 }
 
-FRotator FFlightChaseCamera::BoomRotation(const FVector& Nose, const FVector2D& FreeLookDeg)
+FRotator FFlightChaseCamera::BoomRotation(const FVector& Nose)
 {
 	const FRotator Level = Nose.Rotation();
-	return FRotator(FMath::Clamp(Level.Pitch + FreeLookDeg.Y, -MaxBoomPitchDeg, MaxBoomPitchDeg), Level.Yaw + FreeLookDeg.X, 0.0);
+	return FRotator(FMath::Clamp(Level.Pitch, -MaxBoomPitchDeg, MaxBoomPitchDeg), Level.Yaw, 0.0);
+}
+
+FQuat FFlightChaseCamera::FreeLookTurn(const FRotator& Frame, const FQuat& FreeLook)
+{
+	// Centred is no turn at all, exactly, so the centred camera is the one the free look never touched.
+	if (FreeLook == FQuat::Identity)
+	{
+		return FQuat::Identity;
+	}
+	const FQuat FrameQuat = Frame.Quaternion();
+	return FrameQuat * FreeLook * FrameQuat.Inverse();
 }
 
 FVector FFlightChaseCamera::BoomPoint(const FVector& ShipCm, const FRotator& Boom, const FFlightControlParams& C)

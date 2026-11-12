@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorText\n"
-"POT-Creation-Date: 2026-11-10 10:12\n"
-"PO-Revision-Date: 2026-11-10 10:12\n"
+"POT-Creation-Date: 2026-11-11 06:36\n"
+"PO-Revision-Date: 2026-11-11 06:36\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -206,15 +206,15 @@ msgstr "Bounciness of the hull's collisions, 0-1; applies when the ship next spa
 #. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(359)
 #: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(359)
 msgctxt "SKKBTuningLayout,FreeLookYawLimitToolTip"
-msgid "Free look: how far the view may turn left or right from centre, deg."
-msgstr "Free look: how far the view may turn left or right from centre, deg."
+msgid "Free look: how far the view may turn left or right from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
+msgstr "Free look: how far the view may turn left or right from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 
 #. Key:	FreeLookPitchLimitToolTip
 #. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(363)
 #: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(363)
 msgctxt "SKKBTuningLayout,FreeLookPitchLimitToolTip"
-msgid "Free look: how far the view may tilt up or down from centre, deg."
-msgstr "Free look: how far the view may tilt up or down from centre, deg."
+msgid "Free look: how far the view may tilt up or down from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
+msgstr "Free look: how far the view may tilt up or down from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 
 #. Key:	InvertFreeLookPitchToolTip
 #. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(367)

@@ -4,6 +4,7 @@
 #include "FlightBodyParams.h"
 #include "FlightControlParams.h"
 #include "FlightInput.h"
+#include "FlightLookMath.h"
 
 /**
  * The game-thread flight state: trigger pull, afterburner and free look. Plain C++, tested without a pawn.
@@ -19,8 +20,8 @@ struct FLIGHTCORE_API FFlightPilot
 	/** True while the view is being turned (right mouse button held or right stick deflected). */
 	bool bFreeLook = false;
 
-	/** Free-look offset, deg: X = yaw right, Y = pitch up. */
-	FVector2D FreeLookOffset = FVector2D::ZeroVector;
+	/** How far the view is turned from centre (FlightLookMath::UpdateFreeLook). */
+	FFlightFreeLook FreeLook;
 
 	/** Respawning or resetting: thrust and afterburner off, view centred. */
 	void Reset();

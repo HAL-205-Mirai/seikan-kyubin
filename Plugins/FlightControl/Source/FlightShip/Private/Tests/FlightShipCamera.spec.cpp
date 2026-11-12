@@ -225,6 +225,30 @@ void FFlightShipCameraSpec::Define()
 		TestEqual(TEXT("looks at the ship"), AngleDeg(CameraForward(), -CameraOffset()), 0.0, 1e-2);
 	});
 
+	It("turns the chase camera all the way round with free look limits of 180", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightControlTuning* Tuning = GiveTuning(true);
+		Tuning->Control.FreeLookYawLimit = 180.f;
+		Tuning->Control.FreeLookPitchLimit = 180.f;
+		// Full right stick for 270 / FreeLookStickRate s: 270 deg right is 90 left, and the camera ends on the right.
+		FFlightRawInput Raw;
+		Raw.LookStick = FVector2D(1.0, 0.0);
+		const float Dt = 270.f / Ship->GetControlParams().FreeLookStickRate;
+		FlightShipTest::Input(Ship, Raw, Dt);
+		if (USpringArmComponent* Arm = Ship->FindComponentByClass<USpringArmComponent>())
+		{
+			Arm->TickComponent(Dt, LEVELTICK_All, nullptr);
+		}
+		TestEqual(TEXT("the free look reads -90"), Ship->GetTelemetry().FreeLookOffset.X, -90.0, 1e-2);
+		TestTrue(*FString::Printf(TEXT("on the right, still 2.5 m up: %s"), *CameraOffset().ToString()),
+			CameraOffset().Equals(FVector(0.0, 1400.0, 250.0), 0.5));
+		TestEqual(TEXT("looks at the ship"), AngleDeg(CameraForward(), -CameraOffset()), 0.0, 1e-2);
+	});
+
 	It("snaps the chase camera to the new pose on TeleportTo", [this]()
 	{
 		if (!Ship)
@@ -254,12 +278,15 @@ void FFlightShipCameraSpec::Define()
 		TickShipAndArm(1.f / 60.f);
 		const FVector Before = Arm->GetChaseCamera().LocationCm;
 		const FVector BoomBefore = Arm->GetChaseCamera().PreviousBoomPointCm;
+		const FVector CameraBefore = Arm->GetChaseCamera().CameraLocationCm;
 		TestTrue(TEXT("the first update set the spring's target"), BoomBefore.Equals(Before, 1e-6));
 		Arm->ApplyWorldOffset(FVector(1000.0, -2000.0, 300.0), false);
 		TestTrue(TEXT("the lagged location moves with the world"),
 			Arm->GetChaseCamera().LocationCm.Equals(Before + FVector(1000.0, -2000.0, 300.0), 1e-6));
 		TestTrue(TEXT("so does the spring's target, or the shift would read as a huge speed"),
 			Arm->GetChaseCamera().PreviousBoomPointCm.Equals(BoomBefore + FVector(1000.0, -2000.0, 300.0), 1e-6));
+		TestTrue(TEXT("and the camera's own, free-looked location"),
+			Arm->GetChaseCamera().CameraLocationCm.Equals(CameraBefore + FVector(1000.0, -2000.0, 300.0), 1e-6));
 	});
 
 	It("eases the camera FOV toward the last override and back to the flight's own FOV", [this]()
@@ -324,6 +351,64 @@ void FFlightShipCameraSpec::Define()
 		Ship->TeleportTo(FTransform(FRotator::ZeroRotator, FVector(1000.f, 0.f, 0.f)));
 		TestTrue(TEXT("kept across TeleportTo"), Ship->GetFOVOverride(OverrideFOV));
 		TestEqual(TEXT("value after TeleportTo"), OverrideFOV, 75.f);
+	});
+
+	It("flies the chase camera without inertia while any reason blocks it, across ResetTo and TeleportTo", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		if (!TestNotNull(TEXT("chase arm"), Arm))
+		{
+			return;
+		}
+		GiveTuning(true);
+		TickShipAndArm(1.f / 60.f);
+		TestFalse(TEXT("inertia by default"), Arm->GetChaseCamera().bInertiaBlocked);
+
+		// Aim twice: one unblock lifts it, as for the other reasons.
+		Ship->BlockCameraInertia(TEXT("Aim"));
+		Ship->BlockCameraInertia(TEXT("Menu"));
+		Ship->BlockCameraInertia(TEXT("Aim"));
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(TEXT("blocked"), Ship->IsCameraInertiaBlocked());
+		TestTrue(TEXT("the chase camera flies without inertia"), Arm->GetChaseCamera().bInertiaBlocked);
+
+		Ship->ResetTo(FTransform::Identity);
+		Ship->TeleportTo(FTransform(FRotator::ZeroRotator, FVector(1000.f, 0.f, 0.f)));
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(TEXT("kept across ResetTo and TeleportTo"), Arm->GetChaseCamera().bInertiaBlocked);
+
+		Ship->UnblockCameraInertia(TEXT("Aim"));
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(TEXT("still blocked by the other reason"), Arm->GetChaseCamera().bInertiaBlocked);
+
+		Ship->UnblockCameraInertia(TEXT("Menu"));
+		TickShipAndArm(1.f / 60.f);
+		TestFalse(TEXT("unblocked"), Ship->IsCameraInertiaBlocked());
+		TestFalse(TEXT("the chase camera has its inertia back"), Arm->GetChaseCamera().bInertiaBlocked);
+	});
+
+	It("logs an unblock of a camera inertia reason that is not set once per reason, and nothing for an active one", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		const FName Typo = FlightShipTest::UniqueReason(TEXT("Typo"));
+		const FString TypoLine = FString::Printf(TEXT("UnblockCameraInertia: no camera inertia block for reason '%s'"), *Typo.ToString());
+		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
+
+		Ship->UnblockCameraInertia(Typo);
+		Ship->UnblockCameraInertia(Typo);
+		TestEqual(TEXT("two unblocks of the same unknown reason log one line"), Capture.LinesContaining(ELogVerbosity::Log, TypoLine).Num(), 1);
+
+		Ship->BlockCameraInertia(TEXT("Aim"));
+		Ship->UnblockCameraInertia(TEXT("Aim"));
+		TestEqual(TEXT("lifting an active block logs nothing"), Capture.LinesContaining(ELogVerbosity::Log, TEXT("UnblockCameraInertia:")).Num(), 1);
+		TestFalse(TEXT("no block left"), Ship->IsCameraInertiaBlocked());
 	});
 
 	It("logs a clear of a reason that is not set once per reason, naming the reason", [this]()

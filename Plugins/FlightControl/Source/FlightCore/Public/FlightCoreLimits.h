@@ -15,8 +15,9 @@ namespace FlightCoreLimits
 	inline constexpr float MaxCameraFOV = 170.f;
 	/** The afterburner never slows the ship. */
 	inline constexpr float MinAfterburnerMultiplier = 1.f;
+	/** Ceilings for FFlightControlParams::FreeLookYawLimit and FreeLookPitchLimit: 180 is no limit. */
 	inline constexpr float MaxFreeLookYaw = 180.f;
-	inline constexpr float MaxFreeLookPitch = 89.f;
+	inline constexpr float MaxFreeLookPitch = 180.f;
 	/** Ceiling for FFlightControlParams::MaxPitch: the nose must stop short of vertical. */
 	inline constexpr float MaxPitch = 85.f;
 	/** Ceiling for FFlightControlParams::MaxVisualRoll: the model banks at most to vertical. */

@@ -52,10 +52,10 @@ void FFlightPilotSpec::Define()
 		Raw.LookStick = FVector2D(1.0, 0.0);
 		Pilot.Update(Raw, 0.1f, P, C);
 		TestTrue(TEXT("looking"), Pilot.bFreeLook);
-		TestEqual(TEXT("200 deg/s for 0.1 s"), Pilot.FreeLookOffset.X, 20.0, 1e-3);
+		TestEqual(TEXT("200 deg/s for 0.1 s"), Pilot.FreeLook.Offset.X, 20.0, 1e-3);
 		Pilot.Update(FFlightRawInput(), 10.f, P, C);
 		TestFalse(TEXT("released"), Pilot.bFreeLook);
-		TestTrue(TEXT("recentred"), Pilot.FreeLookOffset.IsNearlyZero(1e-3));
+		TestTrue(TEXT("recentred"), Pilot.FreeLook.Rotation == FQuat::Identity && Pilot.FreeLook.Offset.IsZero());
 	});
 
 	It("passes the shaped sticks and the auto-level button", [this]()
@@ -75,9 +75,11 @@ void FFlightPilotSpec::Define()
 	It("resets to thrust off and the view centred", [this]()
 	{
 		FFlightPilot Pilot;
-		Pilot.Thrust = 0.7f; Pilot.bAfterburner = true; Pilot.bFreeLook = true; Pilot.FreeLookOffset = FVector2D(30.0, 10.0);
+		Pilot.Thrust = 0.7f; Pilot.bAfterburner = true; Pilot.bFreeLook = true; Pilot.FreeLook.Offset = FVector2D(30.0, 10.0);
+		Pilot.FreeLook.Rotation = FRotator(10.0, 30.0, 0.0).Quaternion(); Pilot.FreeLook.RateDegS = FVector(5.0, 0.0, 0.0);
 		Pilot.Reset();
-		TestTrue(TEXT("reset"), Pilot.Thrust == 0.f && !Pilot.bAfterburner && !Pilot.bFreeLook && Pilot.FreeLookOffset.IsNearlyZero());
+		TestTrue(TEXT("reset"), Pilot.Thrust == 0.f && !Pilot.bAfterburner && !Pilot.bFreeLook
+			&& Pilot.FreeLook.Rotation == FQuat::Identity && Pilot.FreeLook.Offset.IsZero() && Pilot.FreeLook.RateDegS.IsZero());
 	});
 }
 
