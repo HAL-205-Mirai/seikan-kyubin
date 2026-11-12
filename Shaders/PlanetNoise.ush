@@ -6,8 +6,8 @@ float3 PlanetMod289(float3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 float4 PlanetMod289(float4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 float4 PlanetPermute(float4 x) { return PlanetMod289(((x * 34.0) + 10.0) * x); }
 
-/** Simplex noise in about -1..1. */
-float PlanetSimplex3D(float3 v)
+/** Simplex noise in about -1..1, and its slope along each axis. */
+float PlanetSimplex3DWithGradient(float3 v, out float3 Gradient)
 {
 	const float2 C = float2(1.0 / 6.0, 1.0 / 3.0);
 	const float4 D = float4(0.0, 0.5, 1.0, 2.0);
@@ -46,9 +46,21 @@ float PlanetSimplex3D(float3 v)
 	p1 *= norm.y;
 	p2 *= norm.z;
 	p3 *= norm.w;
-	float4 m = max(0.5 - float4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
-	m = m * m;
-	return 105.0 * dot(m * m, float4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+	const float4 m = max(0.5 - float4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+	const float4 m2 = m * m;
+	const float4 m4 = m2 * m2;
+	const float4 pdotx = float4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3));
+	const float4 Falloff = m2 * m * pdotx;
+	Gradient = 105.0 * (-8.0 * (Falloff.x * x0 + Falloff.y * x1 + Falloff.z * x2 + Falloff.w * x3)
+		+ m4.x * p0 + m4.y * p1 + m4.z * p2 + m4.w * p3);
+	return 105.0 * dot(m4, pdotx);
+}
+
+/** Simplex noise in about -1..1. */
+float PlanetSimplex3D(float3 v)
+{
+	float3 UnusedGradient;
+	return PlanetSimplex3DWithGradient(v, UnusedGradient);
 }
 
 /** Sum of up to 6 octaves, each half the amplitude of the one before; about -1..1. */
@@ -69,13 +81,16 @@ float PlanetFbm3D(float3 p, float Octaves)
 	return Sum;
 }
 
-/** Three decorrelated noise values that displace a sample position; FlowOffset animates them. */
+/** The slope of simplex noise has this many times the spread of its value (measured over 200000 samples). */
+static const float PlanetSimplexGradientSpread = 4.44;
+
+/**
+ * Three values, each about -1..1, that displace a sample position; FlowOffset animates them.
+ * They are the slope of one noise sample: one evaluation instead of three.
+ */
 float3 PlanetDomainWarp(float3 p, float FlowOffset)
 {
-	const float3 WarpPosition = p * 0.7;
-	const float3 Flow = float3(0.0, 0.0, FlowOffset);
-	return float3(
-		PlanetSimplex3D(WarpPosition + Flow),
-		PlanetSimplex3D(WarpPosition + 17.3 - Flow),
-		PlanetSimplex3D(WarpPosition - 9.1 + Flow.zxy));
+	float3 Gradient;
+	PlanetSimplex3DWithGradient(p * 0.7 + float3(0.0, 0.0, FlowOffset), Gradient);
+	return Gradient / PlanetSimplexGradientSpread;
 }

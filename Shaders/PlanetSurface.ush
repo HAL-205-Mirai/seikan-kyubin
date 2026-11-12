@@ -123,6 +123,8 @@ struct FPlanetCloudShape
 	float Seed;
 	float Cover;
 	float Softness;
+	/** About -1..1; bends the cloud shapes. A value that stays on the ground changes the clouds as they drift over it. */
+	float Billow;
 };
 
 /** Cloud coverage 0..1 at a unit position; the layer drifts around the pole axis relative to the ground. */
@@ -130,8 +132,7 @@ float PlanetCloudCoverage(float3 UnitPosition, FPlanetCloudShape Shape, float Oc
 {
 	const float3 CloudPosition = PlanetRotateAroundAxis(
 		UnitPosition, Shape.PoleAxis, radians(Shape.Time * Shape.SpeedDegPerSec)) * Shape.Scale + Shape.Seed + 31.7;
-	const float Billow = PlanetSimplex3D(CloudPosition * 0.5 + Shape.Time * 0.05);
-	const float Density = saturate(PlanetFbm3D(CloudPosition + Billow * 0.5, Octaves) * 0.8 + 0.5);
+	const float Density = saturate(PlanetFbm3D(CloudPosition + Shape.Billow * 0.5, Octaves) * 0.8 + 0.5);
 	return smoothstep(1.0 - Shape.Cover, 1.0 - Shape.Cover + Shape.Softness + 1e-3, Density);
 }
 
@@ -145,7 +146,7 @@ struct FPlanetClouds
 
 /**
  * Lays a cloud layer over the surface and darkens the ground under it.
- * The shadow is a second, cheaper coverage sample moved towards the sun; SunDirection is in mesh space.
+ * The shadow is a second coverage sample of one octave, moved towards the sun; SunDirection is in mesh space.
  */
 FPlanetClouds PlanetApplyClouds(
 	float3 Color, float Roughness, float ReliefMask, float3 UnitPosition, float3 SunDirection,
@@ -156,7 +157,7 @@ FPlanetClouds PlanetApplyClouds(
 	if (Shadow > 0.0)
 	{
 		const float DaySide = smoothstep(-0.1, 0.2, dot(UnitPosition, SunDirection));
-		const float Shade = PlanetCloudCoverage(UnitPosition + SunDirection * ShadowOffset, Shape, 2.0) * DaySide;
+		const float Shade = PlanetCloudCoverage(UnitPosition + SunDirection * ShadowOffset, Shape, 1.0) * DaySide;
 		Color *= 1.0 - Shadow * 0.75 * Shade * (1.0 - Clouds.Cloud);
 	}
 	Clouds.Color = lerp(Color, CloudColor, Clouds.Cloud);

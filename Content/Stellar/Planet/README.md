@@ -34,7 +34,7 @@ MF_PlanetCoords ─ UnitPosition ─→ × NoiseScale + Seed ─→ P
                                                                              └→ MF_FBM3D(·, Detail) ─→ × 0.8 + 0.5 ─→ saturate = Terrain
 Terrain ─→ MF_PlanetHeightRamp ─→ Color, Roughness, ReliefHeight
            └→ MF_PlanetPolarCap(Latitude, Terrain) ─→ Color, Roughness, ReliefMask
-              └→ [static switch Clouds] MF_PlanetClouds(UnitPosition, PoleAxis, MF_SunDir.Direction)
+              └→ [static switch Clouds] MF_PlanetClouds(UnitPosition, PoleAxis, MF_SunDir.Direction, Billow = MF_DomainWarp 的 Warp.R)
                  ─→ Color → Base Color
                     Roughness → Roughness
                     ReliefMask
@@ -46,7 +46,8 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 - `Clouds` 關閉時，`MF_PlanetPolarCap` 的輸出直接使用，雲的計算不會編譯進 shader。
 
 - 高度來源（Terrain）是這個 family 專用；之後的 ramp、cap、normal、AO 是所有 family 共用。
-- `MF_FBM3D` 是唯一的 noise 入口。日後改用 Volume Texture 或烘焙貼圖時，只需要修改這個 MF 及 `MF_DomainWarp`。
+- `MF_FBM3D` 及 `MF_DomainWarp` 是地形的 noise 入口。
+- 以 Volume Texture 代替 noise 的做法已試驗並放棄：128³、每格 16 個 texel 時，貼近星球會看到 texel 的格線及鋸齒（2026-11-12）。
 
 ## 3. Material Functions
 
@@ -89,8 +90,8 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 
 ### MF_DomainWarp
 
-- 用途：產生三個互不相關的 noise 值，用來偏移取樣位置。
-- `.ush`：`PlanetDomainWarp`（`PlanetNoise.ush`）。
+- 用途：產生三個數值，用來偏移取樣位置。
+- `.ush`：`PlanetDomainWarp`、`PlanetSimplex3DWithGradient`（`PlanetNoise.ush`）。
 
 | 輸入 | 類型 | 預設值 | 說明 |
 |---|---|---|---|
@@ -101,8 +102,12 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 |---|---|---|
 | `Warp` | V3 | 每個 channel 約 -1 至 1。乘以 warp 強度後加到位置 |
 
-- 成本：三次 simplex 計算。
-- 原型對應：`planetHeight` 開頭的 `warp`。
+- 行為：三個數值是一次 simplex noise 沿 X、Y、Z 的斜率，除以 `PlanetSimplexGradientSpread`（4.44）後與 noise 值有相同的分佈闊度。
+  - 斜率由 noise 的公式直接得出，不需要額外取樣。
+  - 與三次獨立 noise 的分別：位置會被推向 noise 的高處或低處，圖案帶有收束及漩渦的形狀。
+  - `Warp` 的 R channel 同時供 `MF_PlanetClouds` 的 `Billow` 使用。
+- 成本：一次 simplex 計算。
+- 原型對應：`planetHeight` 開頭的 `warp`。原型用三次獨立的 noise；這裏為了成本改用斜率。
 
 ### MF_AAStep
 
@@ -256,7 +261,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 | `PoleAxis` | V3 |  | 來自 `MF_PlanetCoords`；雲繞這個軸漂移 |
 | `SunDirection` | V3 |  | World space，來自 `MF_SunDir` |
 | `Seed` | S | 0 |  |
-| `Octaves` | S | 3 | 上限 4；陰影固定用 2 |
+| `Octaves` | S | 3 | 上限 4；陰影固定用 1 |
 | `Cover` | S | 0.4 | 0 = 沒有雲，1 = 全部覆蓋 |
 | `Softness` | S | 0.08 | 雲邊緣的寬度；數值小 = 卡通式硬邊 |
 | `Scale` | S | 2.5 | 數值大 = 雲較細 |
@@ -264,6 +269,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 | `CloudColor` | V3 | (1, 1, 1) |  |
 | `Shadow` | S | 0.5 | 雲影的深度；0 = 不計算雲影 |
 | `ShadowOffset` | S | 0.06 | 雲影與雲的距離（星球半徑） |
+| `Billow` | S | 0 | 約 -1 至 1；扭曲雲的形狀。`M_Planet_Terrain` 連接 `MF_DomainWarp` 的 `Warp.R`，不需要額外的 noise 取樣。0 = 不扭曲 |
 
 | 輸出 | 類型 | 說明 |
 |---|---|---|
@@ -274,11 +280,12 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 
 - 行為：
   - 雲的位置 = `UnitPosition` 繞 `PoleAxis` 旋轉 `Time × SpeedDegPerSec`，再乘以 `Scale`。
-  - 覆蓋率 = `smoothstep(1 - Cover, 1 - Cover + Softness, fBM)`。
-  - 雲影 = 在 `UnitPosition + SunDirection × ShadowOffset` 再取樣一次覆蓋率；只在受光面出現；`Color × (1 - Shadow × 0.75 × 雲影 × (1 - Cloud))`。
+  - 覆蓋率 = `smoothstep(1 - Cover, 1 - Cover + Softness, fBM)`，fBM 的取樣位置偏移 `Billow × 0.5`。
+  - `Billow` 來自地形的 warp，固定在地面上；雲在它之上漂移，所以雲的形狀會隨時間改變。`FlowSpeed` 不是 0 時它也跟隨地形流動。
+  - 雲影 = 在 `UnitPosition + SunDirection × ShadowOffset` 再取樣一次覆蓋率（只用 1 個 octave，形狀比雲粗）；只在受光面出現；`Color × (1 - Shadow × 0.75 × 雲影 × (1 - Cloud))`。
   - MF 內部把 `SunDirection` 由 world space 轉為 mesh space。
-- 成本：`Octaves = 3` 時 4 次 simplex；雲影再加 3 次。
-- 原型對應：`planetClouds` 及 `PLANET_ALBEDO` 的雲段落。原型固定繞 Y 軸漂移，這裏改為繞 `PoleAxis`；`ShadowOffset` 在原型是固定值。
+- 成本：`Octaves = 3` 時 3 次 simplex；雲影再加 1 次。
+- 原型對應：`planetClouds` 及 `PLANET_ALBEDO` 的雲段落。原型固定繞 Y 軸漂移，這裏改為繞 `PoleAxis`；`ShadowOffset` 在原型是固定值；原型的 billow 是獨立而且隨時間改變的 noise，雲影用 2 個 octave。
 
 ### MF_NPR_Stylized
 
@@ -341,7 +348,8 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 - `FlowSpeed` 是 0：地形是固定圖案，只有雲會移動。原型的 Kawaii Terra 是 0.03（地形緩慢流動），這裏刻意不跟隨。只在液態或氣態外觀的 MI 內提高這個數值。
 - 顏色的 hex 是 sRGB；material 內儲存的是 linear 數值。
 - 雲使用地形的 `Seed` 及 `Detail`。
-- 成本：`Detail = 3` 時每個 pixel 有 13 次 simplex 計算（warp 3、地形 3、雲 4、雲影 3）。`Clouds` 關閉時是 6 次。Pixel shader instructions：1476（`Clouds` 開啟）。
+- 成本：`Detail = 3` 時每個 pixel 有 8 次 simplex 計算（warp 1、地形 3、雲 3、雲影 1）。`Clouds` 關閉時是 4 次。Pixel shader instructions：986（`Clouds` 開啟）。
+  - 一個星球佔滿 2560×1440 畫面時（RTX 3080），每次 simplex 約 0.09 ms；BasePass 約 1.0 至 1.3 ms。
 
 ### MI_Planet_KawaiiTerra
 
