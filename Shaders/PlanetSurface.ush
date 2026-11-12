@@ -122,6 +122,163 @@ FPlanetPolarCap PlanetPolarCap(
 	return Cap;
 }
 
+struct FPlanetGasNoise
+{
+	float3 PoleAxis;
+	float Seed;
+	float Scale;
+	float Warp;
+	float Octaves;
+	float FlowOffset;
+	/** The noise is this many times longer to the east than along the pole axis, so it reads as zonal flow. */
+	float Stretch;
+};
+
+/** Warped fractal noise in about -1..1 at a unit position, stretched around the pole axis. */
+float PlanetGasNoise(float3 UnitPosition, FPlanetGasNoise Field)
+{
+	const float3 Axial = Field.PoleAxis * dot(UnitPosition, Field.PoleAxis);
+	const float3 Position = (Axial + (UnitPosition - Axial) / max(Field.Stretch, 1e-3)) * Field.Scale + Field.Seed;
+	return PlanetFbm3D(Position + PlanetDomainWarp(Position, Field.FlowOffset) * Field.Warp, Field.Octaves);
+}
+
+struct FPlanetGasBands
+{
+	float Seed;
+	/** Bands per unit of latitude. */
+	float Frequency;
+	/** How far a noise of 1 moves a band edge, in bands. */
+	float Turbulence;
+	/** 0 alternates the bands between 0 and 1; 1 gives every band a height of its own. */
+	float Variation;
+	/** Half width of the blend between two bands, in bands: 0 is a one-pixel edge, 0.5 a smooth wave. */
+	float Softness;
+	/** How much the noise changes the height inside a band. */
+	float Streaks;
+	/** Extra turbulence at the poles, as a multiple of Turbulence. */
+	float PolarTurbulence;
+};
+
+/**
+ * Height 0..1 of gas-giant bands, each with one flat height. BandPixelWidth is the width of a pixel in bands;
+ * the caller measures it, so this function has no screen-space derivative and can run inside a branch.
+ */
+float PlanetGasBandHeight(float Latitude, float Noise, float BandPixelWidth, FPlanetGasBands Bands)
+{
+	// Band centres sit on the integers, so each pixel blends the two bands nearest to it.
+	const float Turbulence = Bands.Turbulence * (1.0 + Bands.PolarTurbulence * Latitude * Latitude);
+	const float Band = Latitude * Bands.Frequency + Noise * Turbulence;
+	const float LowerBand = floor(Band);
+	const float BlendHalfWidth = clamp(max(Bands.Softness, BandPixelWidth), 1e-3, 0.5);
+	const float Blend = smoothstep(0.5 - BlendHalfWidth, 0.5 + BlendHalfWidth, Band - LowerBand);
+
+	float2 Heights;
+	for (int BandIndex = 0; BandIndex < 2; ++BandIndex)
+	{
+		const int Index = int(LowerBand) + BandIndex;
+		const float Random = float(PlanetHashCell(int3(Index, int(floor(Bands.Seed * 16.0)), 0)).x >> 16u) * (1.0 / 65535.0);
+		Heights[BandIndex] = lerp(float(Index & 1), Random, Bands.Variation);
+	}
+	return lerp(Heights.x, Heights.y, Blend) + Noise * Bands.Streaks;
+}
+
+struct FPlanetGasStorm
+{
+	/** 0 turns the storm off: no swirl and no tint. */
+	float Amount;
+	/** Centre of the oval; longitude 0 is an arbitrary direction fixed to the mesh. */
+	float LatitudeDeg;
+	float LongitudeDeg;
+	/** Half extent of the oval in planet radii: to the east, to the north. */
+	float2 Size;
+	/** Rotation of the surface pattern at the centre, in radians; it winds the bands into a spiral. */
+	float Twist;
+	/** The swirl fades out at this many oval radii from the centre. */
+	float Influence;
+	float EdgeSoftness;
+	float RimDarkness;
+	float SpinDegPerSec;
+};
+
+/**
+ * The spin winds the pattern up by this angle at the centre, then starts again. Two copies of the pattern, half a
+ * cycle apart, fade into each other, so the restart is never on screen and the spiral never winds into thin lines.
+ */
+static const float PlanetGasStormWindUpRadians = 2.0;
+
+/**
+ * Gas-giant surface at a unit position: x = height 0..1 for the height ramp, y = how much storm colour to blend in,
+ * z = the noise as 0..1. The storm does not paint over the bands: it rotates the position the bands and the noise
+ * are sampled at, most at its centre, so the bands near it bend and wind into it.
+ */
+float3 PlanetGasSurface(
+	float3 UnitPosition, FPlanetGasNoise Field, FPlanetGasBands Bands, FPlanetGasStorm Storm, float Time)
+{
+	const float Latitude = dot(UnitPosition, Field.PoleAxis);
+	const float BandPixelWidth = (abs(ddx(Latitude)) + abs(ddy(Latitude))) * Bands.Frequency;
+
+	// Tangent frame at the storm centre, and the position in it with the oval as the unit circle.
+	const float3 Reference = abs(Field.PoleAxis.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+	const float3 EquatorX = normalize(cross(Field.PoleAxis, Reference));
+	const float3 EquatorY = cross(Field.PoleAxis, EquatorX);
+	float2 LatitudeSinCos;
+	float2 LongitudeSinCos;
+	sincos(radians(Storm.LatitudeDeg), LatitudeSinCos.x, LatitudeSinCos.y);
+	sincos(radians(Storm.LongitudeDeg), LongitudeSinCos.x, LongitudeSinCos.y);
+	const float3 Meridian = EquatorX * LongitudeSinCos.y + EquatorY * LongitudeSinCos.x;
+	const float3 Centre = Meridian * LatitudeSinCos.y + Field.PoleAxis * LatitudeSinCos.x;
+	const float3 East = cross(Field.PoleAxis, Meridian);
+	const float3 North = cross(Centre, East);
+	const float2 Size = max(Storm.Size, 1e-4);
+	const float3 Offset = UnitPosition - Centre;
+	const float2 Local = float2(dot(Offset, East), dot(Offset, North)) / Size;
+	// The oval is a cylinder through the sphere: keep only the side the centre is on.
+	const bool bNearStorm = Storm.Amount > 0.0 && dot(UnitPosition, Centre) > 0.0;
+	const float Distance = bNearStorm ? length(Local) : 1e3;
+	const float Swirl = Square(1.0 - saturate(Distance / max(Storm.Influence, 1.0)));
+
+	float Height;
+	float Noise;
+	if (Swirl > 0.0)
+	{
+		const float Cycle = frac(Time * radians(Storm.SpinDegPerSec) / PlanetGasStormWindUpRadians);
+		const float2 Cycles = float2(Cycle, frac(Cycle + 0.5));
+		float2 Heights;
+		float2 Noises;
+		for (int CopyIndex = 0; CopyIndex < 2; ++CopyIndex)
+		{
+			const float Angle = (Storm.Twist + (Cycles[CopyIndex] - 0.5) * PlanetGasStormWindUpRadians) * Swirl;
+			float AngleSin;
+			float AngleCos;
+			sincos(Angle, AngleSin, AngleCos);
+			const float2 Moved = (float2(Local.x * AngleCos - Local.y * AngleSin, Local.x * AngleSin + Local.y * AngleCos)
+				- Local) * Size;
+			const float3 Swirled = normalize(UnitPosition + East * Moved.x + North * Moved.y);
+			Noises[CopyIndex] = PlanetGasNoise(Swirled, Field);
+			// The spiral packs the bands closer than the straight bands the pixel width was measured on.
+			Heights[CopyIndex] = PlanetGasBandHeight(
+				dot(Swirled, Field.PoleAxis), Noises[CopyIndex], BandPixelWidth * (1.0 + abs(Angle)), Bands);
+		}
+		// Each copy is hidden while its cycle restarts.
+		const float SecondCopy = abs(1.0 - 2.0 * Cycle);
+		Height = lerp(Heights.x, Heights.y, SecondCopy);
+		Noise = lerp(Noises.x, Noises.y, SecondCopy);
+	}
+	else
+	{
+		Noise = PlanetGasNoise(UnitPosition, Field);
+		Height = PlanetGasBandHeight(Latitude, Noise, BandPixelWidth, Bands);
+	}
+
+	const float Inside = 1.0 - smoothstep(1.0 - Storm.EdgeSoftness, 1.0 + Storm.EdgeSoftness + 1e-3, Distance);
+	// A dark ring just inside the edge, as the collar of a real storm.
+	const float Rim = smoothstep(0.55, 0.9, Distance) * Inside;
+	Height = saturate(Height - Rim * Storm.RimDarkness * Storm.Amount);
+	// The light bands keep some of their own colour, so the spiral shows through the tint.
+	const float Tint = Inside * Storm.Amount * lerp(1.0, 0.7, Height);
+	return float3(Height, Tint, saturate(Noise * 0.8 + 0.5));
+}
+
 /** Cavities are occluded: low relief darkens the ambient light. */
 float PlanetHeightAO(float ReliefHeight, float ReliefMask, float Strength)
 {

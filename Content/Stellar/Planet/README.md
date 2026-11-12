@@ -11,7 +11,7 @@
 ```
 Shaders/
 ├─ PlanetNoise.ush      simplex noise、fBM、domain warp
-└─ PlanetSurface.ush    height ramp、polar cap、AO、normal、anti-aliased step、clouds、stylize
+└─ PlanetSurface.ush    height ramp、craters、gas bands、storm、polar cap、AO、normal、anti-aliased step、clouds、stylize
                         （內部 include PlanetNoise.ush）
 └─ PlanetAtmosphere.ush 大氣的 ray march
 Content/Stellar/Planet/
@@ -20,10 +20,14 @@ Content/Stellar/Planet/
 ├─ MI_Planet_KawaiiTerra
 ├─ MI_Planet_MochiMoon
 │  └─ MI_Planet_Mercury、MI_Planet_Venus、MI_Planet_Mars（parent 是 MI_Planet_MochiMoon）
+├─ M_Planet_GasGiant    氣體巨星表面的 master material（設定與 M_Planet_Terrain 相同）
+├─ MI_Planet_GasGiant
+│  └─ MI_Planet_Jupiter（parent 是 MI_Planet_GasGiant）
 ├─ M_PlanetAtmosphere   大氣外殼的 master material（Unlit、Additive、不做 depth test）
 ├─ MI_PlanetAtmosphere_KawaiiTerra
 ├─ MI_PlanetAtmosphere_MochiMoon
-└─ MI_PlanetAtmosphere_Venus、MI_PlanetAtmosphere_Mars
+├─ MI_PlanetAtmosphere_Venus、MI_PlanetAtmosphere_Mars
+└─ MI_PlanetAtmosphere_Jupiter
 ```
 
 - 邏輯放在 `.ush`（文字檔，可以 diff 及 review）；MF 只是 material graph 的介面。
@@ -141,6 +145,58 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 - 限制：只可以在 pixel shader 使用。球面只切過 3D 格網的一部分，所以畫面上坑的數目少於 `Density` 的比例，大小亦不一。
 - 成本：8 格，每格一次 hash；沒有 simplex 計算。
 - 原型對應：`planetHeight` 的「Craters」。原型檢查 27 格、每格兩次 `sin` hash、坑的半徑是 0.25 至 0.55 格、坑邊用 `exp`；這裏為了成本改為 8 格，所以同一個 `Scale` 之下坑較細。
+
+### MF_PlanetGasSurface
+
+- 用途：氣體巨星的表面圖案：被 noise 彎曲的緯度色帶，以及一個把色帶捲成螺旋並持續旋轉的風暴。`Height` 交給 `MF_PlanetHeightRamp`（`SeaLevel` 0）轉為顏色。
+- `.ush`：`PlanetGasSurface`、`PlanetGasBandHeight`、`PlanetGasNoise`（`PlanetSurface.ush`）；`PlanetHashCell`、`PlanetFbm3D`、`PlanetDomainWarp`（`PlanetNoise.ush`）。
+- 使用者：`M_Planet_GasGiant`。Noise 在這個 MF 內計算，不經過 `MF_FBM3D` 及 `MF_DomainWarp`：風暴需要在扭曲後的位置重新取樣。
+- 所有輸入必須連接，沒有預設值。Custom node 的程式碼只是把輸入填入三個 struct，然後呼叫 `PlanetGasSurface`。
+
+| 輸入 | 類型 | 說明 |
+|---|---|---|
+| `UnitPosition`、`PoleAxis` | V3 | 來自 `MF_PlanetCoords` |
+| `Time` | S | 秒；驅動 noise 的流動及風暴的旋轉 |
+| `Seed` | S | 移動 noise，並改變每條色帶的高度 |
+| `NoiseScale`、`Warp`、`Detail`、`FlowSpeed` | S | 與 `M_Planet_Terrain` 的同名參數相同 |
+| `BandStretch` | S | Noise 沿東西方向拉長的倍數 |
+| `BandFrequency` | S | 每個半球的色帶數目 |
+| `BandTurbulence` | S | Noise 為 1 時色帶邊緣移動的距離，以色帶闊度為單位 |
+| `BandVariation` | S | 0：色帶在 0 與 1 之間交替。1：每條色帶是隨機高度 |
+| `BandSoftness` | S | 兩條色帶之間混合範圍的一半，以色帶闊度為單位。0 = 硬邊，0.5 = 平滑的波浪 |
+| `BandStreaks` | S | Noise 改變色帶內部高度的幅度（色帶內的細紋） |
+| `BandPolarTurbulence` | S | 兩極額外的擾動，是 `BandTurbulence` 的倍數 |
+| `StormAmount` | S | 0 = 沒有風暴：沒有扭曲，沒有染色 |
+| `StormLatitudeDeg`、`StormLongitudeDeg` | S | 風暴中心；經度 0 是固定在 mesh 上的一個方向 |
+| `StormSize` | V2 | 橢圓的半徑（星球半徑）：東、北 |
+| `StormTwist` | S | 風暴中心的旋轉量（radians）。0 = 沒有螺旋；正負號決定方向 |
+| `StormInfluence` | S | 扭曲在這個倍數的橢圓半徑處減至 0；最少 1 |
+| `StormEdgeSoftness` | S | 染色邊緣的闊度（橢圓半徑）。0 = 硬邊 |
+| `StormRimDarkness` | S | 邊緣內側一圈深色環減去的高度 |
+| `StormSpinDegPerSec` | S | 風暴中心的旋轉速度；0 = 靜止 |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `Height` | S | 0 至 1 |
+| `StormTint` | S | 風暴顏色的混合量，0 至 1 |
+| `Noise` | S | 色帶的 noise，0 至 1（供 `MF_PlanetPolarCap` 的 `Terrain`） |
+
+- 行為（色帶）：
+  - Noise 的取樣位置先把垂直於極軸的部分除以 `BandStretch`，所以擾動是沿緯度流動的長條。
+  - `Band = Latitude × BandFrequency + Noise × BandTurbulence × (1 + BandPolarTurbulence × Latitude²)`；色帶的中心在整數位置。
+  - 每條色帶的高度 = `lerp(色帶編號的奇偶, hash, Variation)`。`Variation` 0.5 時色帶保持深淺交替，同時每條的顏色不同。
+  - 每個 pixel 只混合最近的兩條色帶。混合範圍不會小於一個 pixel，所以硬邊有 anti-aliasing；遠距離時色帶小於一個 pixel，結果是兩條色帶的平均。
+  - `Latitude` 是沿極軸的位置（緯度的 sine），所以色帶沿極軸等距，接近兩極時在表面上較闊。
+  - 最後加上 `Noise × BandStreaks`。
+- 行為（風暴）：
+  - 風暴不是覆蓋在色帶上的顏色。它把色帶及 noise 的取樣位置繞風暴中心旋轉：角度在中心是 `StormTwist`，向外按 `(1 − 距離 ÷ StormInfluence)²` 減至 0。直的色帶因此被捲成螺旋，附近的色帶亦會彎曲。
+  - 位置在風暴中心的切面上量度（東、北兩個方向，除以 `StormSize`），旋轉沿橢圓進行。不使用 `atan`，沒有經線接縫。只影響中心所在的半球。
+  - 旋轉動畫：直接以時間增加角度，螺旋會無限收緊成細線。所以圖案計算兩次，兩者相差半個週期，各自在 2 radians（`PlanetGasStormWindUpRadians`）之內由鬆到緊，然後重新開始；一個在重新開始時，畫面顯示的是另一個。
+  - 只有扭曲範圍內的 pixel（`StormInfluence` 倍的橢圓）計算兩次；範圍外只計算一次。分支內沒有 `ddx`／`ddy`（色帶的 pixel 闊度在分支之前量度），所以 compiler 可以保留分支。
+  - 染色：`StormTint` = 橢圓內（邊緣闊度 `StormEdgeSoftness`）× `StormAmount`，淺色的色帶只染 70%，令螺旋在風暴內仍然可見。邊緣內側的高度減去 `StormRimDarkness`，成為一圈深色環。
+- 限制：只可以在 pixel shader 使用。只有一個風暴。`StormTwist` 太大時螺旋的條紋會小於一個 pixel。
+- 成本：風暴範圍外 4 次 simplex（warp 1、noise 3）；範圍內 8 次。
+- 原型對應：`planetHeight` 的「Gas-giant bands」（`sin` 條紋）及 `planetRecipe.ts` recipe 2（每條色帶以 hash 選色、一個單色橢圓的 storm）。色帶合併為一條公式；風暴改為扭曲取樣位置。差速自轉及 `bandTwist` 沒有移植。
 
 ### MF_AAStep
 
@@ -424,6 +480,51 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 - Venus 的 static switch 組合（`Clouds` 開、`Craters` 關）與 `M_Planet_Terrain` 的預設相同，所以與 Kawaii Terra 共用同一個 shader permutation（988 instructions），沒有新增 permutation。
 - Mercury 及 Mars 與 `MI_Planet_MochiMoon` 共用 permutation（708 instructions）。
 - Mercury 沒有大氣：`DA_PlanetVisuals` 的 `Atmosphere.Material` 留空。
+
+### M_Planet_GasGiant
+
+- 用途：氣體巨星（Jupiter、Saturn）的表面。由 `M_Planet_Terrain` 複製後移除海、雲及隕石坑，高度來源改為色帶。
+- 設定、輸出及 Custom Primitive Data 與 `M_Planet_Terrain` 相同。沒有 static switch：只有一個 shader permutation。
+- 資料流：
+
+```
+MF_PlanetCoords ─ UnitPosition, PoleAxis ─→ MF_PlanetGasSurface(Time, 01 Noise、02 Bands、06 Storm 的參數) ─→ Height, StormTint, Noise
+Height ─→ MF_PlanetHeightRamp(SeaLevel = 0) ─→ Color, Roughness, ReliefHeight
+   └→ MF_PlanetPolarCap(Terrain = Noise) ─→ Color ─→ lerp(·, StormColor, StormTint) ─→ Base Color
+ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_Stylized ─→ Emissive Color
+```
+
+- 參數（括號內是預設值，亦是 `MI_Planet_GasGiant` 的數值）：
+
+| Group | 參數 |
+|---|---|
+| 01 Noise | `Seed` (0)、`NoiseScale` (1.5)、`Warp` (1)、`Detail` (3)、`FlowSpeed` (0.02) |
+| 02 Bands | `BandFrequency` (6)、`BandTurbulence` (0.6)、`BandVariation` (0.5)、`BandSoftness` (0.3)、`BandStretch` (3)、`BandStreaks` (0.25)、`BandPolarTurbulence` (1)、`Terrace` (0)、`TerraceCutLow` (0.42)、`TerraceCutHigh` (0.6)、`Bump` (0.3)、`HeightAO` (0.3) |
+| 03 Colors | `LowColor` (#b8704a)、`MidColor` (#e8c9a0)、`HighColor` (#fff3e0) |
+| 04 Surface | `Roughness` (0.45) |
+| 05 Polar Cap | `PolarCapAmount` (0，關閉)、`PolarCapColor`、`PolarCapRoughness`、`PolarCapEdgeNoise`：用來為兩極染色 |
+| 06 Storm | `StormAmount` (0，關閉)、`StormLatitudeDeg` (-22)、`StormLongitudeDeg` (0)、`StormSizeEast` (0.25)、`StormSizeNorth` (0.12)、`StormColor` (#d9564a)、`StormTwist` (7)、`StormInfluence` (2)、`StormEdgeSoftness` (0.3)、`StormRimDarkness` (0.5)、`StormSpinDegPerSec` (10) |
+| 07 Stylize | `ShadeColor` (#7a6fb8)、`ShadeStrength` (0.4)、`RimColor` (#ffe6f0)、`RimIntensity` (0.6)、`RimWidth` (0.3)、`RimSoftness` (0.1)、`RimLightSide` (0) |
+
+- `FlowSpeed` 0.02：色帶的擾動緩慢變化。原型的差速自轉（赤道快、兩極慢）沒有移植：旋轉角度隨時間無限增加，圖案會被持續拉長成細線。
+- `Terrace` 1 時 `MF_PlanetHeightRamp` 把顏色切成三個平面色階（原型 `Pastel Ring Giant` 的做法）。
+- 成本：風暴範圍外 4 次 simplex，範圍內 8 次（見 `MF_PlanetGasSurface`）。Pixel shader instructions：1084；這個數字把分支的兩邊都計算在內，不是每個 pixel 實際執行的數目。GPU 時間未量度。
+- `StormSpinDegPerSec` 10：約 11.5 秒完成一個週期（2 radians）。
+- 原型的 fuzz、clear coat、anisotropy 沒有移植（需要 Default Lit 以外的 shading model）。光環尚未製作。
+
+### MI_Planet_GasGiant
+
+- Parent：`M_Planet_GasGiant`。沒有 override。用途：各氣體巨星的共用 parent。
+
+### MI_Planet_Jupiter
+
+- Parent：`MI_Planet_GasGiant`。`DA_PlanetVisuals` 的 `visual-6`；`BP_Planet_Jupiter` 選用它。
+- Override：`BandFrequency` 7、`BandSoftness` 0.2、`StormAmount` 1、`StormLatitudeDeg` -22（與預設值相同）。
+- 數值是初始值，供之後在 MI 調整。
+
+### MI_PlanetAtmosphere_Jupiter
+
+- Parent：`M_PlanetAtmosphere`。Override：`Color` #ffd9b0、`Intensity` 0.8。
 
 ### M_PlanetAtmosphere
 
