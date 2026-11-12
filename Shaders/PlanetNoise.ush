@@ -63,6 +63,23 @@ float PlanetSimplex3D(float3 v)
 	return PlanetSimplex3DWithGradient(v, UnusedGradient);
 }
 
+/**
+ * Three independent 32-bit values from an integer cell. PCG3D (Jarzynski and Olano 2020, https://jcgt.org/published/0009/03/02/):
+ * integer arithmetic gives the same result on every GPU, which a sin-based hash does not.
+ */
+uint3 PlanetHashCell(int3 Cell)
+{
+	uint3 v = uint3(Cell) * 1664525u + 1013904223u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	v ^= v >> 16u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	return v;
+}
+
 /** Sum of up to 6 octaves, each half the amplitude of the one before; about -1..1. */
 float PlanetFbm3D(float3 p, float Octaves)
 {

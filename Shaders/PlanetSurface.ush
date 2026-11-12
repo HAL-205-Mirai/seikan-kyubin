@@ -34,7 +34,9 @@ FPlanetHeightRamp PlanetHeightRamp(
 	float OceanRoughness, float LandRoughness)
 {
 	FPlanetHeightRamp Ramp;
-	Ramp.Land = PlanetAAStep(Height, SeaLevel);
+	// Without a sea, a height at or below 0 (a crater floor) is still land.
+	const bool bHasSea = SeaLevel > 0.0;
+	Ramp.Land = bHasSea ? PlanetAAStep(Height, SeaLevel) : 1.0;
 	const float LandHeight = saturate((Height - SeaLevel) / max(1.0 - SeaLevel, 1e-3));
 
 	const float LowToMid = lerp(smoothstep(0.0, 0.5, LandHeight), PlanetAAStep(LandHeight, TerraceCuts.x), Terrace);
@@ -49,8 +51,53 @@ FPlanetHeightRamp PlanetHeightRamp(
 	const float2 TerraceSteps = smoothstep(
 		TerraceCuts - PlanetTerraceReliefHalfWidth, TerraceCuts + PlanetTerraceReliefHalfWidth, LandHeight);
 	const float TerracedRelief = (TerraceSteps.x + TerraceSteps.y) * 0.2 + Height * 0.3;
-	Ramp.ReliefHeight = lerp(max(Height, SeaLevel), TerracedRelief, Terrace);
+	Ramp.ReliefHeight = lerp(bHasSea ? max(Height, SeaLevel) : Height, TerracedRelief, Terrace);
 	return Ramp;
+}
+
+/** Crater radius in grid cells. The rim ends at 1.5 radii, which must stay within half a cell: see PlanetCraterHeight. */
+static const float2 PlanetCraterRadiusRange = float2(0.15, 0.33);
+/** Height of a crater of full strength: the bowl is twice as deep as the rim is high. */
+static const float PlanetCraterBowlDepth = 0.18;
+static const float PlanetCraterRimHeight = 0.09;
+/** Grid cells per pixel between which the craters fade out; smaller craters would only flicker in the normal. */
+static const float2 PlanetCraterFadeCellsPerPixel = float2(0.08, 0.25);
+
+/**
+ * Height offset of bowl craters with raised rims: one crater in each occupied cell of a 3D grid of Scale cells per radius.
+ * No crater reaches further than half a cell from its centre, so the 8 cells nearest to the position hold every
+ * crater that covers it; a larger crater would need the 27 cells around it.
+ */
+float PlanetCraterHeight(float3 UnitPosition, float Seed, float Scale, float Density)
+{
+	const float3 GridPosition = UnitPosition * Scale + Seed * 0.71;
+	const float CellsPerPixel = max(length(ddx(GridPosition)), length(ddy(GridPosition)));
+	const float Fade = 1.0 - smoothstep(PlanetCraterFadeCellsPerPixel.x, PlanetCraterFadeCellsPerPixel.y, CellsPerPixel);
+	if (Fade <= 0.0)
+	{
+		return 0.0;
+	}
+
+	const float3 FirstCell = floor(GridPosition - 0.5);
+	float Height = 0.0;
+	for (int CellIndex = 0; CellIndex < 8; ++CellIndex)
+	{
+		const float3 Cell = FirstCell + float3(CellIndex & 1, (CellIndex >> 1) & 1, CellIndex >> 2);
+		const uint3 Hash = PlanetHashCell(int3(Cell));
+		// The high halves place the crater; the low halves decide whether the cell has one and how wide it is.
+		const float3 Centre = Cell + float3(Hash >> 16u) * (1.0 / 65536.0);
+		const float2 OccupancyAndSize = float2(Hash.xy & 0xFFFFu) * (1.0 / 65535.0);
+		if (OccupancyAndSize.x > Density)
+		{
+			continue;
+		}
+		const float Radius = lerp(PlanetCraterRadiusRange.x, PlanetCraterRadiusRange.y, OccupancyAndSize.y);
+		const float Distance = length(GridPosition - Centre) / Radius;
+		const float Bowl = min(Distance * Distance - 1.0, 0.0);
+		const float RimFalloff = saturate(1.0 - Square((Distance - 1.0) * 2.0));
+		Height += Bowl * PlanetCraterBowlDepth + RimFalloff * RimFalloff * PlanetCraterRimHeight;
+	}
+	return Height * Fade;
 }
 
 struct FPlanetPolarCap

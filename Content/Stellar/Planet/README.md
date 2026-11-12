@@ -18,8 +18,12 @@ Content/Stellar/Planet/
 ├─ Functions/           MF：每個 MF 是一個 Custom node，呼叫 .ush 內的一個函數
 ├─ M_Planet_Terrain     表面的 master material（Default Lit、Opaque、world-space normal）
 ├─ MI_Planet_KawaiiTerra
+├─ MI_Planet_MochiMoon
+│  └─ MI_Planet_Mercury、MI_Planet_Venus、MI_Planet_Mars（parent 是 MI_Planet_MochiMoon）
 ├─ M_PlanetAtmosphere   大氣外殼的 master material（Unlit、Additive、不做 depth test）
-└─ MI_PlanetAtmosphere_KawaiiTerra
+├─ MI_PlanetAtmosphere_KawaiiTerra
+├─ MI_PlanetAtmosphere_MochiMoon
+└─ MI_PlanetAtmosphere_Venus、MI_PlanetAtmosphere_Mars
 ```
 
 - 邏輯放在 `.ush`（文字檔，可以 diff 及 review）；MF 只是 material graph 的介面。
@@ -32,7 +36,8 @@ Content/Stellar/Planet/
 MF_PlanetCoords ─ UnitPosition ─→ × NoiseScale + Seed ─→ P
                                    P ─→ MF_DomainWarp(P, Time × FlowSpeed) ─→ × Warp ─→ + P
                                                                              └→ MF_FBM3D(·, Detail) ─→ × 0.8 + 0.5 ─→ saturate = Terrain
-Terrain ─→ MF_PlanetHeightRamp ─→ Color, Roughness, ReliefHeight
+Terrain ─→ [static switch Craters] + MF_PlanetCraters(UnitPosition, Seed, CraterScale, CraterDensity) × CraterStrength = Height
+Height ─→ MF_PlanetHeightRamp ─→ Color, Roughness, ReliefHeight
            └→ MF_PlanetPolarCap(Latitude, Terrain) ─→ Color, Roughness, ReliefMask
               └→ [static switch Clouds] MF_PlanetClouds(UnitPosition, PoleAxis, MF_SunDir.Direction, Billow = MF_DomainWarp 的 Warp.R)
                  ─→ Color → Base Color
@@ -44,6 +49,8 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 ```
 
 - `Clouds` 關閉時，`MF_PlanetPolarCap` 的輸出直接使用，雲的計算不會編譯進 shader。
+- `Craters` 關閉時，`Terrain` 直接作為 `Height`，隕石坑的計算不會編譯進 shader。
+- `MF_PlanetPolarCap` 的 `Terrain` 輸入使用沒有隕石坑的 `Terrain`。
 
 - 高度來源（Terrain）是這個 family 專用；之後的 ramp、cap、normal、AO 是所有 family 共用。
 - `MF_FBM3D` 及 `MF_DomainWarp` 是地形的 noise 入口。
@@ -109,6 +116,32 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 - 成本：一次 simplex 計算。
 - 原型對應：`planetHeight` 開頭的 `warp`。原型用三次獨立的 noise；這裏為了成本改用斜率。
 
+### MF_PlanetCraters
+
+- 用途：產生隕石坑的高度偏移：碗形凹陷加凸起的坑邊。加到 terrain 的高度後再進入 `MF_PlanetHeightRamp`，所以顏色、normal 及 AO 自動跟隨。
+- `.ush`：`PlanetCraterHeight`（`PlanetSurface.ush`）、`PlanetHashCell`（`PlanetNoise.ush`）。
+
+| 輸入 | 類型 | 預設值 | 說明 |
+|---|---|---|---|
+| `UnitPosition` | V3 |  | 來自 `MF_PlanetCoords` |
+| `Seed` | S | 0 | 移動隕石坑的格網 |
+| `Scale` | S | 4 | 每個星球半徑的格數。數值大 = 坑較細較多 |
+| `Density` | S | 0.5 | 有隕石坑的格子比例，0 至 1 |
+
+| 輸出 | 類型 | 說明 |
+|---|---|---|
+| `HeightOffset` | S | 坑底約 -0.18，坑邊約 0.09，坑外 0。重疊的坑會相加 |
+
+- 行為：
+  - 3D 格網，每個有坑的格子有一個坑：中心在格內的隨機位置，半徑是 0.15 至 0.33 格。
+  - 以坑的半徑為單位的距離 `d`：`d < 1` 是碗（`d² - 1`）；坑邊在 `d = 1`，闊度至 `d = 0.5` 及 `1.5`。
+  - 坑的影響範圍最遠是 1.5 × 0.33 = 0.5 格，所以每個 pixel 只需檢查最近的 2×2×2 = 8 格。修改 `PlanetCraterRadiusRange` 時必須保持這個上限，否則坑會在格的邊界被切斷。
+  - 一格小於 4 個 pixel（每個 pixel 0.25 格）時隕石坑完全淡出，由每個 pixel 0.08 格開始；淡出後不執行迴圈。
+  - Hash 是整數運算（PCG3D），每格一次，不同 GPU 的結果相同。
+- 限制：只可以在 pixel shader 使用。球面只切過 3D 格網的一部分，所以畫面上坑的數目少於 `Density` 的比例，大小亦不一。
+- 成本：8 格，每格一次 hash；沒有 simplex 計算。
+- 原型對應：`planetHeight` 的「Craters」。原型檢查 27 格、每格兩次 `sin` hash、坑的半徑是 0.25 至 0.55 格、坑邊用 `exp`；這裏為了成本改為 8 格，所以同一個 `Scale` 之下坑較細。
+
 ### MF_AAStep
 
 - 用途：有 anti-aliasing 的 step。
@@ -135,7 +168,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 | 輸入 | 類型 | 預設值 | 說明 |
 |---|---|---|---|
 | `Height` | S |  | 表面高度 0 至 1 |
-| `SeaLevel` | S | 0.5 | 低於這個高度是海。0 = 沒有海 |
+| `SeaLevel` | S | 0.5 | 低於這個高度是海。0 = 沒有海：`Land` 固定是 1，`ReliefHeight` 不設下限（隕石坑的坑底可以低於 0） |
 | `Terrace` | S | 0 | 0：陸地顏色平滑過渡。1：三個平面色階 |
 | `TerraceCuts` | V2 | (0.42, 0.6) | 兩個色階分界的陸地高度（海面以上 0 至 1） |
 | `ShallowBandWidth` | S | 0.12 | 海面以下由深色過渡到淺色的高度範圍 |
@@ -323,6 +356,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 ### M_Planet_Terrain
 
 - 設定：Surface、Opaque、Default Lit、`Tangent Space Normal` 關閉。
+- Static switch：`Craters`（預設關閉）。
 - Static switch：`Clouds`（預設開啟）。Graph 內有三個同名的 switch node（Color、Roughness、ReliefMask），它們是同一個參數；Monolith `validate_material` 的 `duplicate_parameter_name` 警告是預期的。
 - 輸出：Base Color、Roughness、Normal、Ambient Occlusion、Emissive Color。
 - Custom Primitive Data（由 `APlanet::ApplySurfacePoleAxis` 寫入 `PrimaryMesh`）：
@@ -344,16 +378,52 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 | 05 Polar Cap | `PolarCapAmount` (0.18)、`PolarCapColor` (#f4f8ff)、`PolarCapRoughness` (0.35)、`PolarCapEdgeNoise` (0.3) |
 | 06 Clouds | `Clouds`（switch，開）、`CloudCover` (0.4)、`CloudSoftness` (0.08)、`CloudScale` (2.5)、`CloudSpeedDegPerSec` (3)、`CloudColor` (#ffffff)、`CloudShadow` (0.5)、`CloudShadowOffset` (0.06) |
 | 07 Stylize | `ShadeColor` (#7b5cff)、`ShadeStrength` (0.4)、`RimColor` (#9fe8ff)、`RimIntensity` (0.5)、`RimWidth` (0.25)、`RimSoftness` (0.1)、`RimLightSide` (0.6) |
+| 08 Craters | `Craters`（switch，關）、`CraterStrength` (1)、`CraterScale` (4)、`CraterDensity` (0.5) |
 
 - `FlowSpeed` 是 0：地形是固定圖案，只有雲會移動。原型的 Kawaii Terra 是 0.03（地形緩慢流動），這裏刻意不跟隨。只在液態或氣態外觀的 MI 內提高這個數值。
 - 顏色的 hex 是 sRGB；material 內儲存的是 linear 數值。
 - 雲使用地形的 `Seed` 及 `Detail`。
-- 成本：`Detail = 3` 時每個 pixel 有 8 次 simplex 計算（warp 1、地形 3、雲 3、雲影 1）。`Clouds` 關閉時是 4 次。Pixel shader instructions：986（`Clouds` 開啟）。
+- 成本：`Detail = 3` 時每個 pixel 有 8 次 simplex 計算（warp 1、地形 3、雲 3、雲影 1）。`Clouds` 關閉時是 4 次。Pixel shader instructions：988（`Clouds` 開啟、`Craters` 關閉）；708（`Clouds` 關閉、`Craters` 開啟，即 `MI_Planet_MochiMoon`）。
   - 一個星球佔滿 2560×1440 畫面時（RTX 3080），每次 simplex 約 0.09 ms；BasePass 約 1.0 至 1.3 ms。
 
 ### MI_Planet_KawaiiTerra
 
 - Parent：`M_Planet_Terrain`。現在沒有 override：全部使用 parent 的預設值。
+
+### MI_Planet_MochiMoon
+
+- Parent：`M_Planet_Terrain`。用途：岩石星球（Mercury、Venus、Mars）的基礎外觀；各星球之後以它為 parent 建立 child MI。
+- `DA_PlanetVisuals` 的 `visual-2`；`BP_Planet_MochiMoon` 選用它。
+- Override（其餘使用 parent 的預設值）：
+
+| Group | Override |
+|---|---|
+| 01 Noise | `NoiseScale` 1.5、`Warp` 0.2 |
+| 02 Terrain | `SeaLevel` 0、`Terrace` 0、`Bump` 1.2 |
+| 03 Colors | `LowColor` #c9b8d8、`MidColor` #e8dcef、`HighColor` #fff6fb |
+| 04 Surface | `LandRoughness` 0.85 |
+| 05 Polar Cap | `PolarCapAmount` 0 |
+| 06 Clouds | `Clouds` 關 |
+| 07 Stylize | `ShadeColor` #9b7bff、`RimColor` #ffffff、`RimIntensity` 0.6、`RimWidth` 0.3、`RimLightSide` 0 |
+| 08 Craters | `Craters` 開、`CraterScale` 3、`CraterDensity` 0.75 |
+
+- `CraterScale` 及 `CraterDensity` 與原型（4、0.55）不同：這裏的坑相對格子較細，所以用較少的格及較高的比例。
+- 原型的描邊（inverted hull，2 px，#5a3a6b）不移植。輪廓的清晰度由 rim（`RimIntensity`、`RimWidth` 高於原型的 0.3、0.2；`RimLightSide` 0 令背光面亦有 rim）及大氣的 `Intensity` 提供。
+
+### MI_Planet_Mercury、MI_Planet_Venus、MI_Planet_Mars
+
+- Parent：`MI_Planet_MochiMoon`。沒有列出的參數沿用它：修改 `MI_Planet_MochiMoon` 會同時改變這三個星球。
+- 數值是初始值，供之後在 MI 調整。原型沒有對應的 preset。
+
+| MI | Visual | BP | Override |
+|---|---|---|---|
+| `MI_Planet_Mercury` | `visual-3` | `BP_Planet_Mercury` | `LowColor` #8f8a9c、`MidColor` #c4bfd0、`HighColor` #f0ecf5、`CraterScale` 4、`CraterDensity` 0.9 |
+| `MI_Planet_Venus` | `visual-4` | `BP_Planet_Venus` | `LowColor` #d9a05a、`MidColor` #f2cf8a、`HighColor` #fff0c8、`Clouds` 開、`CloudCover` 0.6、`CloudSoftness` 0.3、`CloudColor` #ffe2a0、`CloudSpeedDegPerSec` 2、`Craters` 關 |
+| `MI_Planet_Mars` | `visual-5` | `BP_Planet_Mars` | `LowColor` #b8553a、`MidColor` #e08a5c、`HighColor` #ffc9a8、`PolarCapAmount` 0.1、`CraterDensity` 0.4 |
+
+- Venus 的 static switch 組合（`Clouds` 開、`Craters` 關）與 `M_Planet_Terrain` 的預設相同，所以與 Kawaii Terra 共用同一個 shader permutation（988 instructions），沒有新增 permutation。
+- Mercury 及 Mars 與 `MI_Planet_MochiMoon` 共用 permutation（708 instructions）。
+- Mercury 沒有大氣：`DA_PlanetVisuals` 的 `Atmosphere.Material` 留空。
 
 ### M_PlanetAtmosphere
 
@@ -402,6 +472,17 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 ### MI_PlanetAtmosphere_KawaiiTerra
 
 - Parent：`M_PlanetAtmosphere`。現在沒有 override。
+
+### MI_PlanetAtmosphere_MochiMoon
+
+- Parent：`M_PlanetAtmosphere`。Override：`Color` #ffd6f0、`Intensity` 0.6、`Sunset` 0.5。
+
+### MI_PlanetAtmosphere_Venus、MI_PlanetAtmosphere_Mars
+
+- Parent：`M_PlanetAtmosphere`。
+- Venus：`Color` #ffd98a、`Intensity` 1.4。
+- Mars：`Color` #ffb8a8、`Intensity` 0.8。
+- 要提高 `Thickness` 時，先檢查 `DA_PlanetVisuals` 的 `ShellExtent`（1.4）：`Thickness` 0.12 需要 1.36，0.14 以上會在外殼的邊緣被切斷。
 
 ## 5. 光源
 
