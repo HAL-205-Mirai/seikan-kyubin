@@ -1,0 +1,85 @@
+// Corona of a star, marched along the view ray. Include it from a Custom node as "/Project/StarCorona.ush".
+// All lengths are in star radii and all positions are relative to the star centre.
+#pragma once
+
+#include "/Project/PlanetAtmosphere.ush"
+
+static const int StarCoronaSteps = 12;
+/** How fast the glow along a ray saturates to full brightness; a ray along the limb reaches about 85%. */
+static const float StarCoronaSaturation = 2.5;
+
+struct FStarCoronaLook
+{
+	float3 InnerColor;
+	float3 OuterColor;
+	float Intensity;
+	/** Visible reach above the surface. */
+	float Size;
+	/** Exponent of the fade from the surface to the reach; higher keeps the glow closer to the surface. */
+	float Falloff;
+	/** 0 = a plain gradient; 1 = the dark half of each band has no glow. */
+	float BandStrength;
+	/** Bands between the surface and the reach. */
+	float BandCount;
+	/** Time * BandSpeed, in bands: the bands have moved outwards by this many of their own widths. */
+	float BandOffset;
+	/** 0 keeps the brightness when the camera is inside the corona; 1 fades it to nothing at the surface. */
+	float CloseFade;
+};
+
+/**
+ * Glow added along one view ray: a round halo whose soft bands drift outwards.
+ * MaxRayLength stops the ray at opaque scene geometry in front of the corona.
+ */
+float3 StarCoronaGlow(
+	float3 RayOrigin, float3 RayDirection, float ShellRadius, float MaxRayLength, float2 PixelPosition, FStarCoronaLook Look)
+{
+	const float Reach = min(Look.Size, ShellRadius - 1.0);
+	const float CoronaRadius = 1.0 + Reach;
+	const float OriginAlongRay = dot(RayOrigin, RayDirection);
+	const float OriginDistanceSquared = dot(RayOrigin, RayOrigin);
+	const float CoronaDiscriminant = OriginAlongRay * OriginAlongRay - OriginDistanceSquared + CoronaRadius * CoronaRadius;
+	if (Reach <= 0.0 || CoronaDiscriminant <= 0.0)
+	{
+		return 0.0;
+	}
+	const float CoronaHalfChord = sqrt(CoronaDiscriminant);
+	const float RayStart = max(-OriginAlongRay - CoronaHalfChord, 0.0);
+	float RayEnd = min(-OriginAlongRay + CoronaHalfChord, MaxRayLength);
+
+	// The star is a unit sphere, so its surface cuts the ray analytically: no aliasing along the limb.
+	const float BodyDiscriminant = OriginAlongRay * OriginAlongRay - OriginDistanceSquared + 1.0;
+	if (BodyDiscriminant > 0.0)
+	{
+		const float BodyEntry = -OriginAlongRay - sqrt(BodyDiscriminant);
+		if (BodyEntry > 0.0)
+		{
+			RayEnd = min(RayEnd, BodyEntry);
+		}
+	}
+	if (RayEnd <= RayStart)
+	{
+		return 0.0;
+	}
+
+	const float StepLength = (RayEnd - RayStart) / float(StarCoronaSteps);
+	float RayDistance = RayStart + PlanetAtmosphereJitter(PixelPosition) * StepLength;
+	float Depth = 0.0;
+	float3 Tint = 0.0;
+	for (int Step = 0; Step < StarCoronaSteps; ++Step)
+	{
+		const float AltitudeRatio = saturate((length(RayOrigin + RayDirection * RayDistance) - 1.0) / Reach);
+		const float Band = 0.5 + 0.5 * cos(2.0 * PI * (AltitudeRatio * Look.BandCount - Look.BandOffset));
+		const float Density = pow(1.0 - AltitudeRatio, Look.Falloff) * lerp(1.0, Band, Look.BandStrength)
+			* StepLength / Reach;
+		Tint += lerp(Look.InnerColor, Look.OuterColor, AltitudeRatio) * Density;
+		Depth += Density;
+		RayDistance += StepLength;
+	}
+
+	const float CameraAltitude = max(sqrt(OriginDistanceSquared) - 1.0, 0.0);
+	const float InsideCorona = 1.0 - saturate(CameraAltitude / Reach);
+	const float Brightness = (1.0 - exp(-Depth * StarCoronaSaturation)) * Look.Intensity
+		* (1.0 - Look.CloseFade * InsideCorona);
+	return Tint / max(Depth, 1e-4) * Brightness;
+}

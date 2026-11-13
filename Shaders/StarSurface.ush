@@ -1,0 +1,73 @@
+// Emissive surface of a star. Include it from a Custom node as "/Project/StarSurface.ush".
+// Pixel shader only: the tone cuts use screen-space derivatives.
+#pragma once
+
+#include "/Project/PlanetSurface.ush"
+
+struct FStarSurfaceColors
+{
+	float3 CoreColor;
+	float3 MidColor;
+	float3 EdgeColor;
+	float CoreIntensity;
+	float EdgeIntensity;
+	/** Fraction of the disc radius, from the silhouette inwards, that turns to EdgeColor. */
+	float EdgeWidth;
+};
+
+struct FStarSurfacePattern
+{
+	float Seed;
+	float NoiseScale;
+	float Warp;
+	float Detail;
+	/** Time * FlowSpeed. */
+	float FlowOffset;
+	float3 Color;
+	/** 0 = no pattern. */
+	float Strength;
+	/** 0 blends the pattern smoothly between the cuts; 1 cuts it into two flat tones. */
+	float Terrace;
+	float2 TerraceCuts;
+};
+
+struct FStarSurfaceRim
+{
+	float3 Color;
+	float Intensity;
+	float Width;
+};
+
+/** Pattern coverage 0..1 on the unit sphere: warped fBM, optionally cut into flat tones. */
+float StarSurfacePatternMask(float3 UnitPosition, FStarSurfacePattern Pattern)
+{
+	const float3 P = UnitPosition * Pattern.NoiseScale + Pattern.Seed;
+	const float3 Warped = P + PlanetDomainWarp(P, Pattern.FlowOffset) * Pattern.Warp;
+	const float Noise = saturate(PlanetFbm3D(Warped, Pattern.Detail) * 0.8 + 0.5);
+	const float Smooth = smoothstep(Pattern.TerraceCuts.x, Pattern.TerraceCuts.y, Noise);
+	const float Stepped = (PlanetAAStep(Noise, Pattern.TerraceCuts.x) + PlanetAAStep(Noise, Pattern.TerraceCuts.y)) * 0.5;
+	return lerp(Smooth, Stepped, Pattern.Terrace);
+}
+
+/**
+ * Facing is N.V: 1 at the centre of the disc, 0 on the silhouette.
+ * The hue changes towards the silhouette instead of darkening, so the disc stays saturated.
+ */
+float3 StarSurfaceEmissive(
+	float3 UnitPosition, float Facing, FStarSurfaceColors Colors, FStarSurfacePattern Pattern, FStarSurfaceRim Rim)
+{
+	const float Edge = 1.0 - saturate(Facing);
+	const float EdgeStart = 1.0 - saturate(Colors.EdgeWidth);
+	const float CoreToMid = smoothstep(0.0, max(EdgeStart, 1e-3), Edge);
+	const float MidToEdge = smoothstep(EdgeStart, 1.0, Edge);
+	float3 Color = lerp(lerp(Colors.CoreColor, Colors.MidColor, CoreToMid), Colors.EdgeColor, MidToEdge);
+
+	if (Pattern.Strength > 0.0)
+	{
+		Color = lerp(Color, Pattern.Color, StarSurfacePatternMask(UnitPosition, Pattern) * Pattern.Strength);
+	}
+
+	const float Intensity = lerp(Colors.CoreIntensity, Colors.EdgeIntensity, smoothstep(0.0, 1.0, Edge));
+	const float RimMask = smoothstep(1.0 - max(Rim.Width, 1e-3), 1.0, Edge);
+	return Color * Intensity + Rim.Color * (Rim.Intensity * RimMask);
+}
