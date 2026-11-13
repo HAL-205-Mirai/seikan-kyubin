@@ -451,6 +451,40 @@ void FPlanetVisualDefinitionSpec::Define()
 			APlanet::GetBaseRadiusCmFromClass(APlanet::StaticClass()).IsSet());
 	});
 
+	It("takes the class radius from a given VisualId instead of the class's own", [this]()
+	{
+		if (!Sphere || !Cube) return;
+		AddVisual(*Visual, Sphere);
+		AddVisual(*Visual, Cube);
+		APlanet* Defaults = GetMutableDefault<APlanet>();
+		TGuardValue<TObjectPtr<UPlanetVisualDefinition>> VisualScope(Defaults->VisualDefinition, Visual);
+		TGuardValue<FName> VisualIdScope(Defaults->VisualId, TEXT("visual-0"));
+		TestEqual(TEXT("given visual"), APlanet::GetBaseRadiusCmFromClass(APlanet::StaticClass(), TEXT("visual-1")).Get(0.f),
+			static_cast<float>(Cube->GetBounds().SphereRadius));
+		TestEqual(TEXT("None keeps the class visual"), APlanet::GetBaseRadiusCmFromClass(APlanet::StaticClass(), NAME_None).Get(0.f),
+			static_cast<float>(Sphere->GetBounds().SphereRadius));
+	});
+
+	It("applies the system's VisualId over the planet's own, and keeps its own for None", [this]()
+	{
+		if (!Sphere || !Cube) return;
+		AddVisual(*Visual, Sphere);
+		AddVisual(*Visual, Cube);
+		const auto SpawnWithSystemVisual = [this](FName SystemVisualId)
+		{
+			APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
+			Planet->VisualDefinition = Visual;
+			Planet->VisualId = TEXT("visual-0");
+			FPlanetSpawnParams Params;
+			Params.VisualId = SystemVisualId;
+			Planet->InitializeFromSystem(Params);
+			Planet->FinishSpawning(FTransform::Identity);
+			return Planet;
+		};
+		TestEqual(TEXT("system visual"), MeshComponents(*SpawnWithSystemVisual(TEXT("visual-1")))[0]->GetStaticMesh().Get(), Cube);
+		TestEqual(TEXT("own visual"), MeshComponents(*SpawnWithSystemVisual(NAME_None))[0]->GetStaticMesh().Get(), Sphere);
+	});
+
 	It("leaves classes without a visual definition unverifiable", [this]()
 	{
 		APlanet* Defaults = GetMutableDefault<APlanet>();

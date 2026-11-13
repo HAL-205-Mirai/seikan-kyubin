@@ -30,6 +30,7 @@ void AStellarBeginPlayProbe::BeginPlay()
 #include "Stellar/StellarSystemActor.h"
 #include "Stellar/StellarSystemDefinition.h"
 #include "Stellar/StellarSystemSubsystem.h"
+#include "Stellar/Tests/StellarScopedPlanetVisual.h"
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
 
@@ -177,6 +178,21 @@ void FStellarSystemActorSpec::Define()
 		TestTrue(TEXT("star ignores both transform scales"), Star->GetActorTransform().Equals(ExpectedStar, 0.01));
 		TestEqual(TEXT("time scale"), Planet->TimeScale, 2.f);
 		TestEqual(TEXT("speed"), Planet->OrbitalSpeedDegS, Definition->Planets[2].OrbitalSpeedDegS);
+	});
+
+	It("passes each planet entry's VisualId to its planet and keeps the planet's own for None", [this]()
+	{
+		FStellarScopedPlanetVisual PlanetVisual(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		PlanetVisual.Visual->Visuals.AddDefaulted_GetRef().Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		PlanetVisual.Visual->AssignMissingIds();
+		Definition->Planets[2].VisualId = TEXT("visual-1");
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
+		APlanet* WithEntryVisual = System->FindPlanet(TEXT("planet-2"));
+		APlanet* WithOwnVisual = System->FindPlanet(TEXT("planet-0"));
+		if (!TestNotNull(TEXT("entry planet"), WithEntryVisual) || !TestNotNull(TEXT("own planet"), WithOwnVisual)) return;
+		TestEqual(TEXT("entry visual"), WithEntryVisual->VisualId, FName(TEXT("visual-1")));
+		// A spawned native actor does not copy runtime edits of its class defaults, so its own VisualId is None.
+		TestTrue(TEXT("own visual kept"), WithOwnVisual->VisualId.IsNone());
 	});
 
 	It("rebuilds world line endpoints after a completed editor transform edit", [this]()

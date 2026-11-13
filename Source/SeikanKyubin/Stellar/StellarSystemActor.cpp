@@ -130,6 +130,7 @@ void AStellarSystemActor::RebuildBodies()
 		if (!Planet) continue;
 		FPlanetSpawnParams Params;
 		Params.PlanetId = Entry.PlanetId;
+		Params.VisualId = Entry.VisualId;
 		Params.Orbit = Orbit;
 		Params.TimeScale = FMath::Max(Definition->TimeScale, 0.f);
 		Params.InitialPhaseDeg = Entry.InitialPhaseDeg;

@@ -157,6 +157,20 @@ void FStellarValidationSpec::Define()
 		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Error, TEXT("[Planet planet-0]"));
 	});
 
+	It("takes the radius from the planet entry's VisualId instead of the class's", [this]()
+	{
+		PlanetVisual->Visual->Visuals.AddDefaulted_GetRef().Mesh = NewObject<UStaticMesh>();
+		PlanetVisual->Visual->AssignMissingIds();
+		Definition->Planets[0].VisualId = TEXT("visual-1");
+		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Error, TEXT("[Planet planet-0]"));
+	});
+
+	It("skips a planet whose VisualId is not in its class's visual definition", [this]()
+	{
+		Definition->Planets[0].VisualId = TEXT("visual-9");
+		ExpectSkippedWithOneError(TEXT("[Planet planet-0]"), 1, 1, 0);
+	});
+
 #if WITH_EDITOR
 	It("fails data validation only for errors", [this]()
 	{

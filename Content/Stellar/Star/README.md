@@ -16,10 +16,10 @@ Content/Stellar/Star/
 ├─ M_Star_Surface       Master material of the star body (Unlit, Opaque)
 ├─ MI_Star_Sun          Used by the PrimaryMesh of BP_Star
 ├─ M_Star_ToneSteps     Master material of a star body cut into three flat tones (Unlit, Opaque)
-├─ MI_Star_NeonStar     Not used by any Blueprint or DataAsset yet
+├─ MI_Star_NeonStar     Used by the PrimaryMesh of BP_Star_NeonStar
 ├─ M_StarCorona         Master material of the corona shell (Unlit, Additive, no depth test)
 ├─ MI_StarCorona_Sun    Used by the GlowShell of BP_Star
-└─ MI_StarCorona_NeonStar  Corona for MI_Star_NeonStar; not used yet
+└─ MI_StarCorona_NeonStar  Used by the GlowShell of BP_Star_NeonStar
 ```
 
 - Components of `BP_Star` (all meshes are `Content/Stellar/Meshes/SM_StellarSphere`):
@@ -30,6 +30,7 @@ Content/Stellar/Star/
 | `GlowShell` (child of `PrimaryMesh`) | `MI_StarCorona_Sun` | `RelativeScale3D` 3, `Reverse Culling` on, no collision, casts no shadow |
 
 - All four stars of the Home, Dense and Sparse systems use `BP_Star`.
+- `BP_Star_NeonStar` is a child Blueprint of `BP_Star`. It changes only the material of `PrimaryMesh` (`MI_Star_NeonStar`) and of `GlowShell` (`MI_StarCorona_NeonStar`); every other setting comes from `BP_Star`. No stellar system uses it yet: set it as `Stars[n].StarClass` of a `DA_StellarSystem_*`.
 - All look values are in the MIs. The light color and intensity are in `Stars[n].Light` of `DA_StellarSystem_*`. The two are independent: when you change one, adjust the other by hand.
 - `Content/Stellar/MI_StarGlow` and `MI_StarGlowHaze` are the old glow. They are not used.
 
@@ -105,7 +106,7 @@ Parameters ─┴→ StarSurfaceEmissive ─→ Emissive Color
 
 - `MI_Star_NeonStar`: parent `M_Star_ToneSteps`, no overrides.
 - `MI_StarCorona_NeonStar`: parent `M_StarCorona`; `InnerColor` #40f0ff (the rim color), `OuterColor` #ff4fb0 (the low tone). The prototype halo is a sun-lit atmosphere shell; a star uses the corona instead.
-- No Blueprint or DataAsset uses them yet. To use them, set them on `PrimaryMesh` and `GlowShell` of a copy of `BP_Star`.
+- `BP_Star_NeonStar` uses them (see section 1).
 
 ## 4. M_StarCorona
 

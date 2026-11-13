@@ -130,6 +130,10 @@ APlanet::APlanet()
 void APlanet::InitializeFromSystem(const FPlanetSpawnParams& Params)
 {
 	PlanetId = Params.PlanetId;
+	if (!Params.VisualId.IsNone())
+	{
+		VisualId = Params.VisualId;
+	}
 	Orbit = Params.Orbit;
 	TimeScale = Params.TimeScale;
 	InitialPhaseDeg = Params.InitialPhaseDeg;
@@ -153,11 +157,17 @@ float APlanet::GetCollisionRadiusCm() const
 	return GetBodyRadiusCm() * CollisionScale;
 }
 
-TOptional<float> APlanet::GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass)
+TOptional<float> APlanet::GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass, FName VisualId)
 {
 	const APlanet* Defaults = PlanetClass ? PlanetClass->GetDefaultObject<APlanet>() : nullptr;
 	return Defaults && Defaults->VisualDefinition
-		? Defaults->VisualDefinition->LoadBodyRadiusCm(Defaults->VisualId) : TOptional<float>();
+		? Defaults->VisualDefinition->LoadBodyRadiusCm(VisualId.IsNone() ? Defaults->VisualId : VisualId) : TOptional<float>();
+}
+
+bool APlanet::ClassHasVisual(TSubclassOf<APlanet> PlanetClass, FName VisualId)
+{
+	const APlanet* Defaults = PlanetClass ? PlanetClass->GetDefaultObject<APlanet>() : nullptr;
+	return Defaults && Defaults->VisualDefinition && Defaults->VisualDefinition->FindVisual(VisualId);
 }
 
 FPlanetCaptureTuning APlanet::GetCaptureTuning() const

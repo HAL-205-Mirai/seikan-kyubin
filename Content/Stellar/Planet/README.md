@@ -53,6 +53,7 @@ Content/Stellar/Planet/
 └─ MI_PlanetAtmosphere_CandyCircuit
 ```
 
+- How a planet gets its look: every planet in a stellar system spawns `BP_Planet`, and the `VisualId` of its entry in `DA_StellarSystem_*` (`Planets[n].VisualId`) selects one visual in `DA_PlanetVisuals`. That visual names the surface MI and the atmosphere, ring, orbit line and shield MIs. A new look needs MIs and a visual entry, not a Blueprint. `Planets[n].VisualId` None uses the `VisualId` of the planet class.
 - The logic is in the `.ush` files (text files that you can diff and review). The MFs are only the material graph interface.
 - A Custom node uses `Include File Paths` to include `/Project/PlanetNoise.ush` or `/Project/PlanetSurface.ush`. At startup, the engine maps the project `Shaders/` folder to `/Project`.
 - After you change a `.ush` file, if the material does not recompile automatically, click Apply in the Material Editor, or run the console command `recompileshaders changed`.
@@ -705,7 +706,7 @@ Albedo, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 | `MI_Planet_PBREarthlike` | `visual-18` | None: all values are the material defaults |
 | `MI_Planet_PBRDesert` | `visual-17` | `Desert` on, `Seed` 8, `ColorA` #f0a860, `ColorB` #e08848, `ColorC` #c06838, `RimColor` #ffc080, `RimWidth` 0.3 |
 
-- Parent: `M_Planet_Recipe`. No atmosphere (the prototype `atmoIntensity` is 0). No Blueprint uses them.
+- Parent: `M_Planet_Recipe`. No atmosphere (the prototype `atmoIntensity` is 0).
 - Prototype: `PBR Earthlike`, `PBR Desert` (Stylized PBR v2.1, `galleryPresets.ts`). Fuzz is not ported.
 
 ### MI_Planet_KawaiiTerra
@@ -715,7 +716,7 @@ Albedo, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 ### MI_Planet_MochiMoon
 
 - Parent: `M_Planet_Terrain`. Purpose: the base look of the rocky planets (Mercury, Venus, Mars); each planet has a child MI with this MI as its parent.
-- `visual-2` in `DA_PlanetVisuals`; `BP_Planet_MochiMoon` uses it.
+- `visual-2` in `DA_PlanetVisuals`.
 - Overrides (all other values are the parent defaults):
 
 | Group | Override |
@@ -737,11 +738,11 @@ Albedo, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 - Parent: `MI_Planet_MochiMoon`. Parameters not listed come from it: a change to `MI_Planet_MochiMoon` changes all three planets.
 - The values are initial values, for tuning later in the MIs. The prototype has no matching preset.
 
-| MI | Visual | BP | Override |
-|---|---|---|---|
-| `MI_Planet_Mercury` | `visual-3` | `BP_Planet_Mercury` | `LowColor` #8f8a9c, `MidColor` #c4bfd0, `HighColor` #f0ecf5, `CraterScale` 4, `CraterDensity` 0.9 |
-| `MI_Planet_Venus` | `visual-4` | `BP_Planet_Venus` | `LowColor` #d9a05a, `MidColor` #f2cf8a, `HighColor` #fff0c8, `Clouds` on, `CloudCover` 0.6, `CloudSoftness` 0.3, `CloudColor` #ffe2a0, `CloudSpeedDegPerSec` 2, `Craters` off |
-| `MI_Planet_Mars` | `visual-5` | `BP_Planet_Mars` | `LowColor` #b8553a, `MidColor` #e08a5c, `HighColor` #ffc9a8, `PolarCapAmount` 0.1, `CraterDensity` 0.4 |
+| MI | Visual | Override |
+|---|---|---|
+| `MI_Planet_Mercury` | `visual-3` | `LowColor` #8f8a9c, `MidColor` #c4bfd0, `HighColor` #f0ecf5, `CraterScale` 4, `CraterDensity` 0.9 |
+| `MI_Planet_Venus` | `visual-4` | `LowColor` #d9a05a, `MidColor` #f2cf8a, `HighColor` #fff0c8, `Clouds` on, `CloudCover` 0.6, `CloudSoftness` 0.3, `CloudColor` #ffe2a0, `CloudSpeedDegPerSec` 2, `Craters` off |
+| `MI_Planet_Mars` | `visual-5` | `LowColor` #b8553a, `MidColor` #e08a5c, `HighColor` #ffc9a8, `PolarCapAmount` 0.1, `CraterDensity` 0.4 |
 
 - The Venus static switch combination (`Clouds` on, `Craters` off) is the same as the `M_Planet_Terrain` default, so it shares the shader permutation with Kawaii Terra (988 instructions). No new permutation is added.
 - Mercury and Mars share the permutation with `MI_Planet_MochiMoon` (708 instructions).
@@ -790,19 +791,19 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 
 ### MI_Planet_Jupiter
 
-- Parent: `MI_Planet_GasGiant`. `visual-6` in `DA_PlanetVisuals`; `BP_Planet_Jupiter` uses it.
+- Parent: `MI_Planet_GasGiant`. `visual-6` in `DA_PlanetVisuals`.
 - Overrides: `BandFrequency` 7, `BandSoftness` 0.2, `StormAmount` 1, `StormLatitudeDeg` -22 (same as the default).
 - The values are initial values, for tuning later in the MI.
 
 ### MI_Planet_Saturn
 
-- Parent: `MI_Planet_GasGiant`. `visual-7` in `DA_PlanetVisuals`; `BP_Planet_Saturn` uses it.
+- Parent: `MI_Planet_GasGiant`. `visual-7` in `DA_PlanetVisuals`.
 - Overrides: `BandFrequency` 9, `BandTurbulence` 0.3, `BandSoftness` 0.5, `BandStreaks` 0.15, `LowColor` #c9a86a, `MidColor` #ecd9a8, `HighColor` #fff6dc. No storm.
 - The values are initial values, for tuning later in the MI.
 
 ### MI_Planet_Uranus
 
-- Parent: `MI_Planet_GasGiant`. `visual-8` in `DA_PlanetVisuals`; `BP_Planet_Uranus` uses it.
+- Parent: `MI_Planet_GasGiant`. `visual-8` in `DA_PlanetVisuals`.
 - Look: smooth, low contrast. Few bands with fully blended edges and three similar colors, so the result is a hazy gradient; `PolarCap` adds a light haze at the poles. No storm.
 - Overrides:
 
@@ -817,7 +818,7 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 
 ### MI_Planet_Neptune
 
-- Parent: `MI_Planet_GasGiant`. `visual-9` in `DA_PlanetVisuals`; `BP_Planet_Neptune` uses it.
+- Parent: `MI_Planet_GasGiant`. `visual-9` in `DA_PlanetVisuals`.
 - Look: higher-contrast stripes, with stronger turbulence and flow than the other gas giants. The storm uses a dark `StormColor` and becomes the Great Dark Spot.
 - Overrides:
 
@@ -834,14 +835,14 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 
 ### MI_Planet_SunsetTerra
 
-- Parent: `M_Planet_Terrain`. `visual-10` in `DA_PlanetVisuals`. No Blueprint uses it.
+- Parent: `M_Planet_Terrain`. `visual-10` in `DA_PlanetVisuals`.
 - Overrides: `NoiseScale` 1.3, `Warp` 0.3, `Detail` 4, `SeaLevel` 0.5, `Terrace` 0, `DeepColor` #16367a, `ShallowColor` #2f7fb8, `LowColor` #4f7a3a, `MidColor` #a8925a, `HighColor` #ece6dc, `OceanRoughness` 0.15, `LandRoughness` 0.8, `PolarCapAmount` 0.15, `CloudCover` 0.45, `CloudSoftness` 0.12, `CloudShadow` 0.8, `ShadeColor` #3a4aff, `ShadeStrength` 0.15, `RimIntensity` 0.
 - `MI_PlanetAtmosphere_SunsetTerra`: `Color` #5fb0ff, `Intensity` 1.4, `Thickness` 0.1, `SunsetColor` #ff6a2a, `Sunset` 1.6.
 - Prototype: `Sunset Terra` (`tuning.ts`). `FlowSpeed` stays 0 (the prototype has 0.03), the same rule as Kawaii Terra. `Detail` 4 also gives the clouds 4 octaves: 10 simplex per pixel.
 
 ### MI_Planet_MagmaCore
 
-- Parent: `M_Planet_Terrain`. `visual-12` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_MagmaCore`. No Blueprint uses it.
+- Parent: `M_Planet_Terrain`. `visual-12` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_MagmaCore`.
 - Overrides: `Clouds` off, `Magma` on, `NoiseScale` 1.4, `Warp` 0.6, `Detail` 2, `SeaLevel` 0, `Terrace` 0, `Bump` 1.2, `LowColor` #1a1016, `MidColor` #3a2228, `HighColor` #5e4040, `LandRoughness` 0.9, `PolarCapAmount` 0, `ShadeColor` #ff4a6a, `ShadeStrength` 0.15, `RimColor` #ff9a5a, `RimIntensity` 0.4, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` -0.5. The `09 Magma` values are the material defaults.
 - `MI_PlanetAtmosphere_MagmaCore`: `Color` #ff6a3a, `Intensity` 0.7.
 - Prototype: `Magma Core` (`tuning.ts`). `FlowSpeed` stays 0 (the prototype has 0.03): the cracks move with `Time` without it.
@@ -849,31 +850,31 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 
 ### MI_Planet_AceOpsNight
 
-- Parent: `M_Planet_Terrain`. `visual-13` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_AceOpsNight`. No Blueprint uses it.
+- Parent: `M_Planet_Terrain`. `visual-13` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_AceOpsNight`.
 - Overrides: `CityLights` on, `NoiseScale` 1.4, `Warp` 0.35, `Detail` 2, `SeaLevel` 0.48, `Terrace` 0, `DeepColor` #0b1a33, `ShallowColor` #1d3a66, `LowColor` #2a3d4a, `MidColor` #4a5a5a, `HighColor` #8a9aa0, `OceanRoughness` 0.15, `LandRoughness` 0.8, `PolarCapAmount` 0.12, `PolarCapColor` #cfe0ea, `CloudCover` 0.35, `CloudSoftness` 0.2, `CloudColor` #e8eef5, `ShadeColor` #3a4aff, `ShadeStrength` 0.1, `RimColor` #7fd8ff, `RimIntensity` 0.6, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` 0.7. The `10 City Lights` values are the material defaults.
 - `MI_PlanetAtmosphere_AceOpsNight`: `Color` #4fb6ff, `Intensity` 1.5, `Thickness` 0.08.
-- Prototype: `Ace Ops Night` (`tuning.ts`). The axial tilt (23.4°) and the spin belong to the planet actor, not to the visual. The two orbit lines are added in a later step.
+- Prototype: `Ace Ops Night` (`tuning.ts`). The axial tilt (23.4°) and the spin belong to the planet actor, not to the visual. The two orbit lines: `MI_PlanetOrbit_AceOpsNight_0/_1`.
 - Cost: 1176 pixel shader instructions; 7 simplex per pixel at `Detail` 2 (warp 1, terrain 2, clouds 2, cloud shadow 1, city regions 1).
 
 ### MI_Planet_MachineStar
 
-- Parent: `M_Planet_Machine`. `visual-14` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_MachineStar`. No Blueprint uses it.
+- Parent: `M_Planet_Machine`. `visual-14` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_MachineStar`.
 - Overrides: `Clouds` off, `CityLights` on, `NeonSeams` on, `NoiseScale` 1.4, `Warp` 0.3, `Detail` 2, `SeaLevel` 0, `Terrace` 0, `Bump` 1.2, `LowColor` #5a6170, `MidColor` #8a919e, `HighColor` #c9ced8, `LandRoughness` 0.4, `PolarCapAmount` 0, `CityColor` #9fe8ff, `CityIntensity` 2, `CityDensity` 0.5, `ShadeColor` #4a5aff, `ShadeStrength` 0.2, `RimColor` #9fe8ff, `RimIntensity` 0.6, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` -0.6. The `11 Panels` and `12 Neon` values are the material defaults.
 - `MI_PlanetAtmosphere_MachineStar`: `Color` #5fd8ff, `Intensity` 0.3.
-- Prototype: `Machine Star` (`tuning.ts`). Clear coat is not ported. The orbit lines are added in a later step.
+- Prototype: `Machine Star` (`tuning.ts`). Clear coat is not ported. The orbit lines: `MI_PlanetOrbit_MachineStar_0/_1`.
 - Cost: 924 pixel shader instructions.
 
 ### MI_Planet_AegisFortress
 
-- Parent: `M_Planet_Machine`. `visual-15` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_AegisFortress`. No Blueprint uses it.
+- Parent: `M_Planet_Machine`. `visual-15` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_AegisFortress`.
 - Overrides: `Clouds` off, `CityLights` on, `NoiseScale` 1.4, `Warp` 0.3, `Detail` 2, `SeaLevel` 0, `Terrace` 0, `LowColor` #4a5266, `MidColor` #7a8396, `HighColor` #b8c0d0, `LandRoughness` 0.4, `PolarCapAmount` 0, `PanelScale` 10, `PanelSeam` 0.005, `PanelMetallic` 0.8, `CityIntensity` 3, `CityDensity` 0.5, `ShadeColor` #4a5aff, `ShadeStrength` 0.2, `RimColor` #9fe8ff, `RimIntensity` 0.4, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` -0.6. `CityColor` is the material default (#ffb35a).
 - `MI_PlanetAtmosphere_AegisFortress`: `Color` #5fd8ff, `Intensity` 0.3.
-- Prototype: `Aegis Fortress` (`tuning.ts`). The shield and the orbit lines are added in a later step.
+- Prototype: `Aegis Fortress` (`tuning.ts`). The shield: `MI_PlanetShield_AegisFortress`; the orbit lines: `MI_PlanetOrbit_AegisFortress_0/_1`.
 - Cost: 908 pixel shader instructions.
 
 ### MI_Planet_CandyGasGiant
 
-- Parent: `MI_Planet_GasGiant`. `visual-11` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_CandyGasGiant` and `MI_PlanetRing_CandyGasGiant` (`InnerRadius` 1.45, `OuterRadius` 2.5, `Thickness` 0.01). No Blueprint uses it.
+- Parent: `MI_Planet_GasGiant`. `visual-11` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_CandyGasGiant` and `MI_PlanetRing_CandyGasGiant` (`InnerRadius` 1.45, `OuterRadius` 2.5, `Thickness` 0.01).
 - Overrides: `NoiseScale` 2.1, `Warp` 1, `Detail` 2, `FlowSpeed` 0.03, `BandFrequency` 7, `BandTurbulence` 0.8, `BandVariation` 0, `BandSoftness` 0.5, `BandStretch` 1, `BandStreaks` 0, `BandPolarTurbulence` 0, `Bump` 0, `HeightAO` 0.75, `Roughness` 0.55, `LowColor` #ffd1e8, `MidColor` #c9a8ff, `HighColor` #fff3c4, `ShadeColor` #9b7bff, `ShadeStrength` 0.45, `RimColor` #ffd6f0, `RimIntensity` 0.4, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` 0.5, `RingShadow` 0.6.
 - Mapping from the prototype `Candy Gas Giant` (`tuning.ts`):
   - The prototype bands are `sin` stripes: `BandVariation` 0 (alternate) and `BandSoftness` 0.5 (smooth wave) give the same shape.
@@ -885,11 +886,11 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 
 ### MI_Planet_CandyCircuit
 
-- Parent: `MI_Planet_GasGiant`. `visual-16` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_CandyCircuit` and `MI_PlanetRing_CandyCircuit` (`InnerRadius` 1.35, `OuterRadius` 2.1, `Thickness` 0.01). No Blueprint uses it.
+- Parent: `MI_Planet_GasGiant`. `visual-16` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_CandyCircuit` and `MI_PlanetRing_CandyCircuit` (`InnerRadius` 1.35, `OuterRadius` 2.1, `Thickness` 0.01).
 - Overrides: `Bevel` on, `Sparkle` on, `NoiseScale` 2.1, `Warp` 0.35, `Detail` 2, `FlowSpeed` 0.03, `BandFrequency` 4, `BandTurbulence` 0.25, `BandVariation` 0, `BandSoftness` 0.5, `BandStretch` 1, `BandStreaks` 0, `BandPolarTurbulence` 0, `Terrace` 1, `Bump` 0.8, `HeightAO` 0.75, `Roughness` 0.3, `LowColor` #ff8fc0, `MidColor` #fff3d0, `HighColor` #6fd8f0, `ShadeColor` #a070d0, `ShadeStrength` 0.12, `RimColor` #ffe0f4, `RimIntensity` 0.6, `RimWidth` 0.22, `RimSoftness` 0.06, `RimLightSide` 0.5, `RingShadow` 0.6. `BevelStrength` 1 and `SparkleStrength` 0.7 are the material defaults.
 - `MI_PlanetAtmosphere_CandyCircuit`: `Color` #ffd0ec, `Intensity` 0.6.
 - `MI_PlanetRing_CandyCircuit`: `InnerColor` #fff3d0, `OuterColor` #ff9ed0, `Opacity` 0.85, `PlanetShadow` 0.7.
-- Prototype: `Candy Circuit` (Toy Squadron v4.0, `galleryPresets.ts`). The same band mapping as `MI_Planet_CandyGasGiant`. Not ported: the toon diffuse (`toonness` 0.5), clear coat, the band speed (differential rotation). The orbit lines are added in a later step.
+- Prototype: `Candy Circuit` (Toy Squadron v4.0, `galleryPresets.ts`). The same band mapping as `MI_Planet_CandyGasGiant`. Not ported: the toon diffuse (`toonness` 0.5), clear coat, the band speed (differential rotation). The orbit lines: `MI_PlanetOrbit_CandyCircuit_0/_1`.
 - Cost: 1200 pixel shader instructions (`M_Planet_GasGiant` without the switches: 1127).
 
 ### MI_PlanetAtmosphere_Jupiter, MI_PlanetAtmosphere_Saturn, MI_PlanetAtmosphere_Uranus, MI_PlanetAtmosphere_Neptune

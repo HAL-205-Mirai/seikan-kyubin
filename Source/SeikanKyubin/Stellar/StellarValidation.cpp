@@ -45,7 +45,7 @@ namespace StellarValidationPrivate
 
 	TOptional<float> BaseRadiusOf(const FPlanetDefinition& Planet)
 	{
-		return APlanet::GetBaseRadiusCmFromClass(Planet.PlanetClass.LoadSynchronous());
+		return APlanet::GetBaseRadiusCmFromClass(Planet.PlanetClass.LoadSynchronous(), Planet.VisualId);
 	}
 
 	// On one orbit, planets at different speeds meet sooner or later; at one speed their phase gap never changes.
@@ -122,6 +122,11 @@ FStellarBuildPlan StellarValidation::BuildPlan(const UStellarSystemDefinition& D
 		if (!LoadsConcreteClass(Planet.PlanetClass))
 		{
 			AddError(Plan, TEXT("Planet"), Planet.PlanetId, TEXT("PlanetClass is missing or is not a concrete planet class."));
+			continue;
+		}
+		if (!Planet.VisualId.IsNone() && !APlanet::ClassHasVisual(Planet.PlanetClass.LoadSynchronous(), Planet.VisualId))
+		{
+			AddError(Plan, TEXT("Planet"), Planet.PlanetId, TEXT("VisualId is not in the VisualDefinition of PlanetClass."));
 			continue;
 		}
 		if (Planet.Scale <= 0.f)

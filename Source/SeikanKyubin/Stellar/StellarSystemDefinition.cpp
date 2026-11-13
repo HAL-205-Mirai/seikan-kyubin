@@ -1,6 +1,7 @@
 #include "Stellar/StellarSystemDefinition.h"
 
 #include "Misc/DataValidation.h"
+#include "Stellar/Planet.h"
 #include "Stellar/StellarIds.h"
 #include "Stellar/StellarOrbitMath.h"
 #include "UObject/UnrealType.h"
@@ -52,6 +53,26 @@ TArray<FPropertyTextFName> UStellarSystemDefinition::GetOrbitIdOptions() const
 			? FString::Printf(TEXT("%s (Ellipse %g \u00d7 %g)"), *Orbit.OrbitId.ToString(), Orbit.SemiMajorAxis, Orbit.SemiMinorAxis)
 			: FString::Printf(TEXT("%s (Circle %g)"), *Orbit.OrbitId.ToString(), Orbit.SemiMajorAxis);
 		Option.DisplayName = FText::FromString(Label);
+	}
+	return Options;
+}
+
+TArray<FPropertyTextFName> UStellarSystemDefinition::GetVisualIdOptions() const
+{
+	TArray<const UPlanetVisualDefinition*> VisualDefinitions;
+	for (const FPlanetDefinition& Planet : Planets)
+	{
+		const UClass* PlanetClass = Planet.PlanetClass.LoadSynchronous();
+		const APlanet* Defaults = PlanetClass ? PlanetClass->GetDefaultObject<APlanet>() : nullptr;
+		if (Defaults && Defaults->VisualDefinition)
+		{
+			VisualDefinitions.AddUnique(Defaults->VisualDefinition);
+		}
+	}
+	TArray<FPropertyTextFName> Options;
+	for (const UPlanetVisualDefinition* VisualDefinition : VisualDefinitions)
+	{
+		Options.Append(VisualDefinition->GetVisualIdOptions());
 	}
 	return Options;
 }

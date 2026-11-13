@@ -18,6 +18,8 @@ class UStaticMeshComponent;
 struct FPlanetSpawnParams
 {
 	FName PlanetId;
+	/** None keeps the class's VisualId. */
+	FName VisualId;
 	AStellarOrbitActor* Orbit = nullptr;
 	float TimeScale = 1.f;
 	float InitialPhaseDeg = 0.f;
@@ -47,7 +49,11 @@ public:
 	UFUNCTION(BlueprintPure, Category="Collision")
 	float GetCollisionRadiusCm() const;
 
-	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass);
+	/** Mesh radius of VisualId in the class's VisualDefinition; None uses the class's own VisualId. */
+	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass, FName VisualId = NAME_None);
+
+	/** Whether the class's VisualDefinition has VisualId. */
+	static bool ClassHasVisual(TSubclassOf<APlanet> PlanetClass, FName VisualId);
 
 	/** The only source of this planet's mesh, material and glow; without it the planet has no mesh. */
 	UPROPERTY(EditDefaultsOnly, Category="Visual") TObjectPtr<UPlanetVisualDefinition> VisualDefinition;

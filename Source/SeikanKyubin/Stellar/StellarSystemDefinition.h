@@ -62,6 +62,8 @@ struct SEIKANKYUBIN_API FPlanetDefinition
 	UPROPERTY(VisibleAnywhere, Category="Identity") FName PlanetId;
 	/** The planet Blueprint to spawn; must derive from APlanet and select a visual with a mesh. */
 	UPROPERTY(EditAnywhere, Category="Class") TSoftClassPtr<APlanet> PlanetClass;
+	/** The look in PlanetClass's VisualDefinition; None uses the class's own VisualId. */
+	UPROPERTY(EditAnywhere, Category="Visual", meta=(GetOptions="GetVisualIdOptions")) FName VisualId;
 	/** The orbit this planet moves on. */
 	UPROPERTY(EditAnywhere, Category="Orbit", meta=(GetOptions="GetOrbitIdOptions")) FName OrbitId;
 	/** Start position on the orbit, in degrees; 0 is the orbit's local +X axis, 90 is +Y. */
@@ -105,6 +107,8 @@ public:
 	UPROPERTY(VisibleAnywhere, Transient, Category="Validation") TArray<FStellarPotentialCollision> PotentialCollisions;
 
 	UFUNCTION() TArray<FPropertyTextFName> GetOrbitIdOptions() const;
+	// A dropdown cannot see its own array entry, so this lists the visuals of every planet class in the system.
+	UFUNCTION() TArray<FPropertyTextFName> GetVisualIdOptions() const;
 
 	void AssignMissingIds();
 	void RefreshDerivedPeriods();
