@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Stellar/PlanetVisualDefinition.h"
 #include "Stellar/StarLight.h"
 #include "UObject/PropertyText.h"
 #include "World/PlanetCaptureSettings.h"
@@ -9,10 +10,6 @@
 
 class AStellarOrbitActor;
 class UMaterialInterface;
-class UPlanetVisualDefinition;
-struct FPlanetAtmosphere;
-struct FPlanetGlow;
-struct FPlanetRing;
 class USceneComponent;
 class USphereComponent;
 class UStaticMesh;
@@ -102,6 +99,12 @@ public:
 	/** The flat cylinder that draws the visual's ring across the spin axis; null when the visual has none. Not spun. */
 	UStaticMeshComponent* GetRing() const { return RingMesh; }
 
+	/** The flat cylinders that draw the visual's orbit lines, one per line with a material. Not spun. */
+	TArray<UStaticMeshComponent*> GetOrbitLines() const { return TArray<UStaticMeshComponent*>(OrbitLineMeshes); }
+
+	/** The shell that draws the visual's shield; null when the visual has none. Not spun. */
+	UStaticMeshComponent* GetShield() const { return ShieldShell; }
+
 	/** A shell just outside the body that draws the surface impulse; hidden until PlayImpulse. Not spun. */
 	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<UStaticMeshComponent> ImpulseShell;
 	/** Shape and gizmo only: no collision. A flying cargo tests itself against GetCaptureRadius(). */
@@ -124,6 +127,12 @@ private:
 	void DestroyAtmosphere();
 	void ApplyRing(const FPlanetRing& Ring);
 	void DestroyRing();
+	UStaticMeshComponent* CreateUnspunOverlay(UStaticMesh* Mesh, UMaterialInterface* Material);
+	void ApplyOrbitLines(const TArray<FPlanetOrbitLine>& Lines);
+	void DestroyOrbitLines();
+	void ApplyOrbitLineShapes();
+	void ApplyShield(const FPlanetShield& Shield, UStaticMesh* BodyMesh);
+	void DestroyShield();
 	void ApplySurfacePoleAxis();
 	void ApplySunLight();
 	void ApplyScaleAndCollision();
@@ -139,6 +148,11 @@ private:
 	float RingInnerRadius = 0.f;
 	float RingOuterRadius = 0.f;
 	float RingThickness = 0.f;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> OrbitLineMeshes;
+	// One entry per mesh in OrbitLineMeshes.
+	TArray<FPlanetOrbitLine> OrbitLineShapes;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ShieldShell;
+	float ShieldExtent = 1.f;
 	TArray<FStarLightSource> Stars;
 	double ElapsedS = 0.0;
 	bool bInitializedFromSystem = false;

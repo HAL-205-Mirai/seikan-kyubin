@@ -11,27 +11,46 @@ This file describes the materials, the Material Functions (MF) and the related s
 ```
 Shaders/
 ├─ PlanetNoise.ush      simplex noise, fBM, domain warp
-└─ PlanetSurface.ush    height ramp, craters, gas bands, storm, polar cap, AO, normal, anti-aliased step, clouds, stylize
-                        (includes PlanetNoise.ush)
+├─ PlanetSurface.ush    height ramp, craters, gas bands, storm, polar cap, magma, city lights, panels, neon seams, bevel,
+│                       sparkle, AO, normal, anti-aliased step, clouds, stylize (includes PlanetNoise.ush)
+├─ PlanetRecipe.ush     Stylized PBR recipes (value noise; Earthlike, Desert) (includes PlanetSurface.ush)
 ├─ PlanetAtmosphere.ush Ray march of the atmosphere
+├─ PlanetOverlay.ush    Orbit lines with pulses, and the hexagon shield (includes PlanetSurface.ush)
 └─ PlanetRing.ush       Ring surface, and the ring shadow on the planet
 Content/Stellar/Planet/
 ├─ Functions/           MFs: each MF is one Custom node that calls one function in a .ush file
 ├─ M_Planet_Terrain     Master material of the surface (Default Lit, Opaque, world-space normal)
 ├─ MI_Planet_KawaiiTerra
+├─ MI_Planet_SunsetTerra
+├─ MI_Planet_MagmaCore
+├─ MI_Planet_AceOpsNight
 ├─ MI_Planet_MochiMoon
 │  └─ MI_Planet_Mercury, MI_Planet_Venus, MI_Planet_Mars (parent is MI_Planet_MochiMoon)
+├─ M_Planet_Machine     Master material of the machine planets: M_Planet_Terrain with plates instead of the terrain height
+├─ MI_Planet_MachineStar, MI_Planet_AegisFortress
+├─ M_Planet_Recipe      Master material of the stylized PBR recipes: one recipe MF writes the whole surface
+├─ MI_Planet_PBREarthlike, MI_Planet_PBRDesert
 ├─ M_Planet_GasGiant    Master material of the gas giant surface (same settings as M_Planet_Terrain)
 ├─ MI_Planet_GasGiant
-│  └─ MI_Planet_Jupiter, MI_Planet_Saturn, MI_Planet_Uranus, MI_Planet_Neptune (parent is MI_Planet_GasGiant)
+│  └─ MI_Planet_Jupiter, MI_Planet_Saturn, MI_Planet_Uranus, MI_Planet_Neptune, MI_Planet_CandyGasGiant,
+│     MI_Planet_CandyCircuit (parent is MI_Planet_GasGiant)
 ├─ M_PlanetRing         Master material of the ring (Unlit, Translucent, no depth test)
-├─ MI_PlanetRing_Saturn, MI_PlanetRing_Uranus, MI_PlanetRing_Neptune
+├─ MI_PlanetRing_Saturn, MI_PlanetRing_Uranus, MI_PlanetRing_Neptune, MI_PlanetRing_CandyGasGiant, MI_PlanetRing_CandyCircuit
+├─ M_PlanetOrbit        Master material of one orbit line (Unlit, Additive, Two Sided, no depth test)
+├─ MI_PlanetOrbit_AceOpsNight_0/_1, MI_PlanetOrbit_MachineStar_0/_1, MI_PlanetOrbit_AegisFortress_0/_1,
+│  MI_PlanetOrbit_CandyCircuit_0/_1 (one MI per line)
+├─ M_PlanetShield       Master material of the hexagon shield (Unlit, Additive, Two Sided)
+├─ MI_PlanetShield_AegisFortress
 ├─ M_PlanetAtmosphere   Master material of the atmosphere shell (Unlit, Additive, no depth test)
 ├─ MI_PlanetAtmosphere_KawaiiTerra
 ├─ MI_PlanetAtmosphere_MochiMoon
 ├─ MI_PlanetAtmosphere_Venus, MI_PlanetAtmosphere_Mars
 ├─ MI_PlanetAtmosphere_Jupiter, MI_PlanetAtmosphere_Saturn
-└─ MI_PlanetAtmosphere_Uranus, MI_PlanetAtmosphere_Neptune
+├─ MI_PlanetAtmosphere_Uranus, MI_PlanetAtmosphere_Neptune
+├─ MI_PlanetAtmosphere_SunsetTerra, MI_PlanetAtmosphere_CandyGasGiant
+├─ MI_PlanetAtmosphere_MagmaCore, MI_PlanetAtmosphere_AceOpsNight
+├─ MI_PlanetAtmosphere_MachineStar, MI_PlanetAtmosphere_AegisFortress
+└─ MI_PlanetAtmosphere_CandyCircuit
 ```
 
 - The logic is in the `.ush` files (text files that you can diff and review). The MFs are only the material graph interface.
@@ -46,17 +65,23 @@ MF_PlanetCoords ─ UnitPosition ─→ × NoiseScale + Seed ─→ P
                                                                              └→ MF_FBM3D(·, Detail) ─→ × 0.8 + 0.5 ─→ saturate = Terrain
 Terrain ─→ [static switch Craters] + MF_PlanetCraters(UnitPosition, Seed, CraterScale, CraterDensity) × CraterStrength = Height
 Height ─→ MF_PlanetHeightRamp ─→ Color, Roughness, ReliefHeight
-           └→ MF_PlanetPolarCap(Latitude, Terrain) ─→ Color, Roughness, ReliefMask
-              └→ [static switch Clouds] MF_PlanetClouds(UnitPosition, PoleAxis, MF_SunDir.Direction, Billow = Warp.R of MF_DomainWarp)
-                 ─→ Color → Base Color
-                    Roughness → Roughness
-                    ReliefMask
+           └→ MF_PlanetPolarCap(Latitude, Terrain) ─→ Color, Roughness, ReliefMask, Ice
+              └→ [static switch Magma] MF_PlanetMagma(Color, ReliefHeight, Height, Terrain, P, Warp, Ice) ─→ Color, ReliefHeight, Emissive
+                 └→ [static switch Clouds] MF_PlanetClouds(UnitPosition, PoleAxis, MF_SunDir.Direction, Billow = Warp.R of MF_DomainWarp)
+                    ─→ Color → Base Color
+                       Roughness → Roughness
+                       ReliefMask
+                       Cloud
+[static switch CityLights] MF_PlanetCityLights(UnitPosition, P, Land, Ice, Cloud, VertexNormalWS, MF_SunDir.Direction) ─→ Emissive
 ReliefHeight, Bump × ReliefMask ─→ MF_HeightToNormal ─→ Normal
 ReliefHeight, ReliefMask, HeightAO ─→ MF_HeightAO ─→ Ambient Occlusion
-Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
+Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized
+   + Magma Emissive × (1 − 0.8 × Cloud) + City Emissive ─→ Emissive Color
 ```
 
-- When `Clouds` is off, the output of `MF_PlanetPolarCap` is used directly, and the cloud calculation is not compiled into the shader.
+- When `Clouds` is off, the output of `MF_PlanetPolarCap` is used directly, and the cloud calculation is not compiled into the shader. `Cloud` is then 0.
+- When `Magma` or `CityLights` is off, its MF is not compiled into the shader, and its emissive is 0. Both are off in the material; the existing MIs keep 1003 pixel shader instructions.
+- `P` is the unwarped sample position (`UnitPosition × NoiseScale + Seed`).
 - When `Craters` is off, `Terrain` is used directly as `Height`, and the crater calculation is not compiled into the shader.
 - The `Terrain` input of `MF_PlanetPolarCap` uses the `Terrain` without craters.
 
@@ -308,6 +333,155 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 - Behavior: `Ice = smoothstep(1 - Amount, 1.04 - Amount, |Latitude| + (Terrain - 0.5) × EdgeNoise)`.
 - Prototype equivalent: "Polar ice caps" in `PLANET_ALBEDO`. In the prototype, `CapRoughness` and `EdgeNoise` are fixed values; here they are inputs.
 
+### MF_PlanetMagma
+
+- Purpose: glowing magma in the low areas and in ridged cracks, with a slow pulse. The magma is flat.
+- `.ush`: `PlanetApplyMagma` (`PlanetSurface.ush`).
+
+| Input | Type | Description |
+|---|---|---|
+| `Color` | V3 | Surface colour before the magma |
+| `ReliefHeight` | S | From `MF_PlanetHeightRamp` |
+| `Height` | S | Surface height, 0 to 1 |
+| `Terrain` | S | Terrain noise, 0 to 1; shifts the pulse phase |
+| `NoisePosition` | V3 | Unwarped sample position `P` |
+| `Warp` | V3 | From `MF_DomainWarp` |
+| `Ice` | S | From `MF_PlanetPolarCap`; no magma under ice |
+| `Time` | S |  |
+| `GlowColor` | V3 |  |
+| `Intensity` | S |  |
+| `Level` | S | Height below which the surface is magma |
+| `Cracks` | S | Strength of the cracks; 0 = none |
+| `Pulse` | S | 0 = steady glow, 1 = full pulse |
+
+| Output | Type | Description |
+|---|---|---|
+| `Color` | V3 | `lerp(Color, GlowColor × 0.25, Glow)` |
+| `ReliefHeight` | S | `max(ReliefHeight, Level)` |
+| `Emissive` | V3 | `GlowColor × Intensity × Glow × lerp(1, Pulse, Pulse input)` |
+
+- Behavior:
+  - `Low = 1 − smoothstep(Level − 0.04, Level + 0.04, Height)`.
+  - `Crack = (1 − |simplex(P × 2.5 + Warp × 1.5 + Time × 0.02)|)¹² × Cracks`: 1 simplex per pixel.
+  - `Glow = saturate(Low + Crack) × (1 − Ice)`.
+  - `Pulse = 0.75 + 0.25 × sin(Time × 2 + (Terrain − 0.5) × 12)`.
+- Prototype equivalent: "Magma" in `planet.ts`. The prototype takes the pulse phase from a second noise sample; here `Terrain` gives it, with no extra sample.
+
+### MF_PlanetCityLights
+
+- Purpose: city lights on land, on the night side only.
+- `.ush`: `PlanetCityLights`, `PlanetNightSide` (`PlanetSurface.ush`).
+
+| Input | Type | Description |
+|---|---|---|
+| `UnitPosition` | V3 | From `MF_PlanetCoords` |
+| `NoisePosition` | V3 | Unwarped sample position `P` |
+| `Density` | S | Share of the land with cities, 0 to 1 |
+| `Land` | S | From `MF_PlanetHeightRamp` |
+| `Ice` | S | From `MF_PlanetPolarCap` |
+| `Cloud` | S | From `MF_PlanetClouds`; 0 without clouds |
+| `Normal` | V3 | World normal (`VertexNormalWS` in `M_Planet_Terrain`) |
+| `SunDirection` | V3 | From `MF_SunDir` |
+| `Color` | V3 |  |
+| `Intensity` | S |  |
+
+| Output | Type | Description |
+|---|---|---|
+| `Emissive` | V3 | `Color × Intensity × Lights × Land × (1 − Ice) × (1 − Cloud) × NightSide` |
+
+- Behavior:
+  - Regions: `smoothstep(1 − Density, 1.3 − Density, simplex(P × 2 + 40) × 0.5 + 0.5)`: 1 simplex per pixel.
+  - Lights: round dots (radius 0.18 to 0.3 cells) on a 3D grid of 22 cells per planet radius; a cell hash lights half of them.
+  - When a grid cell is smaller than about 4 pixels, the dots fade into their mean coverage (0.09), so far planets do not flicker.
+  - `NightSide = smoothstep(0.15, −0.25, dot(Normal, SunDirection))`.
+- Prototype equivalent: "City lights" in `planet.ts`. The prototype uses the bumped normal for the night side; here the vertex normal is used, so the lights do not follow the relief.
+
+### MF_PlanetPanels
+
+- Purpose: machine plates. A 3D lattice cut by the sphere: each lattice cell is a raised plate with a grooved border. `Height` replaces the terrain height.
+- `.ush`: `PlanetPanels` (`PlanetSurface.ush`).
+
+| Input | Type | Description |
+|---|---|---|
+| `UnitPosition` | V3 | From `MF_PlanetCoords` |
+| `Seed` | S | Moves the lattice (`× 0.37`) |
+| `Terrain` | S | Height, 0 to 1; adds `(Terrain − 0.5) × 0.1` to each plate |
+| `Scale` | S | Lattice cells per planet radius |
+| `SeamWidth` | S | Groove width, in planet radii |
+
+| Output | Type | Description |
+|---|---|---|
+| `Height` | S | `(0.5 + 0.35 × Hash) × (1 − Groove) + (Terrain − 0.5) × 0.1` |
+| `Groove` | S | 1 in the groove |
+| `Line` | S | A line of half the groove width at its centre (for the neon) |
+| `Hash` | S | Random value of the plate, 0 to 1 |
+
+- Behavior:
+  - Seam distance: the distance to each lattice plane, divided by how fast that axis changes along the surface, so it is a surface distance in planet radii.
+  - 35 % of the cells split into eight smaller plates (half the lattice spacing).
+  - A groove or line thinner than a pixel is drawn one pixel wide with its strength reduced to the same coverage (`PlanetThinLine`), so it does not flicker.
+  - The plate hash uses `PlanetHashCell`.
+- Prototype equivalent: "Machine panels" in `planet.ts`.
+
+### MF_PlanetPanelSurface
+
+- Purpose: per-plate tone and roughness, darker grooves (the cavity is baked into the colour), metallic plates.
+- `.ush`: `PlanetPanelSurface` (`PlanetSurface.ush`).
+- Inputs: `Color`, `Roughness`, `Land` (from `MF_PlanetHeightRamp`), `Groove`, `Hash` (from `MF_PlanetPanels`), `PanelMetallic`.
+- Outputs:
+  - `Color = Color × (1 − (0.15 × Hash + 0.75 × Groove))`.
+  - `Roughness = saturate(Roughness + (Hash − 0.5) × 0.3 + 0.3 × Groove)`.
+  - `Metallic = PanelMetallic × Land`.
+
+### MF_PlanetNeonSeams
+
+- Purpose: neon in the panel seams, lit only where a narrow wave sweeps over the surface.
+- `.ush`: `PlanetNeonSeams` (`PlanetSurface.ush`).
+- Inputs: `UnitPosition`, `Line` (from `MF_PlanetPanels`), `Ice`, `Time`, `Speed`, `Color`, `Intensity`.
+- Output: `Emissive = Color × Intensity × saturate(Line × Wave⁶) × (1 − Ice)`, with `Wave = 0.5 + 0.5 × sin(dot(UnitPosition, (9, 7, 5)) − Time × Speed)`.
+- Prototype equivalent: "Neon" in `planet.ts`, seams only (`neonContours` is not ported). The prototype has a second colour for high areas; both machine looks use one colour, so there is one.
+
+### MF_PlanetBevel
+
+- Purpose: toy look. A light strip on the upper edge of each terrace cut, like the chamfer highlight of a moulded plastic part.
+- `.ush`: `PlanetApplyBevel`, `PlanetBevelStrip` (`PlanetSurface.ush`).
+- Inputs: `Color` (from `MF_PlanetHeightRamp`), `Height` (the height that `MF_PlanetHeightRamp` cuts), `Terrace`, `TerraceCuts`, `Bevel` (strength).
+- Output: `Color = lerp(Color, 1, Bevel × 0.35 × saturate(Strips))`. Each strip covers 0.03 of the height above its cut; its edges are about one pixel soft. With `Terrace` 0 there are no strips.
+- Used by: `M_Planet_GasGiant`. The prototype also raises the land above the sea and adds a strip on the coast; no ported look has a sea with bevel, so that part is not ported.
+
+### MF_PlanetSparkle
+
+- Purpose: glitter flakes that flash with the view angle, on the lit side only.
+- `.ush`: `PlanetSparkle` (`PlanetSurface.ush`).
+- Inputs: `UnitPosition`, `ViewDirection` (`CameraVectorWS`), `Normal` (`VertexNormalWS`), `SunDirection` (from `MF_SunDir`), `Time`, `Amount`.
+- Output: `Emissive` (white) `= Amount × 3 × Flake × Flash × saturate(dot(Normal, SunDirection) × 2 + 0.3)`.
+- Behavior:
+  - A 3D grid of 40 cells per planet radius; one cell in five has a round flake. The cell hash (`PlanetHashCell`) gives each flake a random flash direction and phase.
+  - `Flash = max(0, sin(dot(ViewDirection, random direction) × 20 + Time × 1.5 + phase))¹²`.
+  - The flakes fade out when a grid cell is smaller than about 2 to 4 pixels: smaller flakes only flicker.
+- Prototype equivalent: "Sparkle" in `planet.ts`.
+
+### MF_PlanetRecipeEarthlike, MF_PlanetRecipeDesert
+
+- Purpose: stylized PBR recipes. Each one writes the whole surface (albedo, height, roughness) from the unit position; there is no height ramp, polar cap or cloud MF after it.
+- `.ush`: `PlanetRecipeEarthlike`, `PlanetRecipeDesert` (`PlanetRecipe.ush`).
+- Inputs: `UnitPosition`, `Seed`, `ColorA`, `ColorB`, `ColorC` (linear). `MF_PlanetRecipeEarthlike` also has `PoleAxis`, `Latitude` and `Time`.
+- Outputs: `Albedo` (linear), `Height` (0 to 1), `Roughness`.
+- Shared behavior:
+  - The noise is two octaves of value noise (`PlanetRecipeFbm`, scale ×2.03 for the second octave); the cell values come from `PlanetHashCell`. 8 hash cells per octave.
+  - The colours are blended in display space (sRGB), and the result is converted to linear, as in the prototype canvas.
+  - Every tone edge uses `PlanetAAStep` (about one pixel soft).
+- Earthlike (A = sea, B = land, C = ice and clouds):
+  - Land at noise 0.52, a sandy shore (#f5e0a8) between 0.49 and 0.52, deep sea (A × 0.72) below 0.42, polar caps above latitude 0.88.
+  - Clouds: a second noise that turns around the pole axis at 0.25 rad/s; edge at 0.6, never sharper than 0.03.
+  - Height: sea 0.3, land 0.55 and higher, clouds raised to about 0.75. Roughness: sea 0.12, land 0.8, clouds 0.95.
+  - 4 value noises per pixel.
+- Desert (A and B = sand, C = dune crests and the crater floor):
+  - Two-tone sand; sine dunes across one fixed axis (18 per radius, bent by noise); one bowl crater with a raised rim at a fixed direction.
+  - The dunes fade out between 16 and 7 pixels per dune. The normal comes from screen-space derivatives (`MF_HeightToNormal`), and narrower dunes showed the 2×2 pixel blocks of the derivatives.
+  - Roughness 0.9. 4 value noises per pixel.
+- Prototype equivalent: `planetRecipe.ts` kinds 1 (Earthlike) and 9 (Desert). The fuzz mask is not ported.
+
 ### MF_HeightToNormal
 
 - Purpose: tilts the world-space normal from a height value, with no normal map.
@@ -470,6 +644,10 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 | 06 Clouds | `Clouds` (switch, on), `CloudCover` (0.4), `CloudSoftness` (0.08), `CloudScale` (2.5), `CloudSpeedDegPerSec` (3), `CloudColor` (#ffffff), `CloudShadow` (0.5), `CloudShadowOffset` (0.06) |
 | 07 Stylize | `ShadeColor` (#7b5cff), `ShadeStrength` (0.4), `RimColor` (#9fe8ff), `RimIntensity` (0.5), `RimWidth` (0.25), `RimSoftness` (0.1), `RimLightSide` (0.6) |
 | 08 Craters | `Craters` (switch, off), `CraterStrength` (1), `CraterScale` (4), `CraterDensity` (0.5) |
+| 09 Magma | `Magma` (switch, off), `GlowColor` (#ff5a1f), `GlowIntensity` (3), `GlowLevel` (0.3), `GlowCracks` (1), `GlowPulse` (0.6) |
+| 10 City Lights | `CityLights` (switch, off), `CityColor` (#ffb35a), `CityIntensity` (4), `CityDensity` (0.45) |
+
+- The `09 Magma` defaults are the Magma Core values, and the `10 City Lights` defaults are the Ace Ops Night values: Kawaii Terra uses neither.
 
 - `FlowSpeed` is 0: the terrain is a fixed pattern, and only the clouds move. The prototype Kawaii Terra uses 0.03 (slow terrain flow); this is intentionally different. Increase this value only in MIs with a liquid or gas look.
 - The color hex values are sRGB. The material stores linear values.
@@ -477,6 +655,58 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 - The clouds use the terrain `Seed` and `Detail`, not `CloseDetail`: the cloud shadow uses only 1 octave, and with too much cloud detail the two do not match.
 - Cost: with `Detail = 3`, 8 simplex per pixel (warp 1, terrain 3, clouds 3, cloud shadow 1). With `Clouds` off, 4. Near the surface, the terrain adds up to `CloseDetail` more. Pixel shader instructions: 1003 (`Clouds` on, `Craters` off; 988 before `CloseDetail` was added). `Clouds` off and `Craters` on (that is, `MI_Planet_MochiMoon`) was 708 before `CloseDetail` was added; not measured again after.
   - When one planet fills a 2560×1440 screen (RTX 3080), each simplex costs about 0.09 ms; BasePass is about 1.0 to 1.3 ms.
+
+### M_Planet_Machine
+
+- A copy of `M_Planet_Terrain` (all its groups, switches and defaults) with three changes:
+  - `MF_PlanetPanels` takes the height after the `Craters` switch and replaces it: its `Height` goes to `MF_PlanetHeightRamp` and `MF_PlanetMagma`.
+  - `MF_PlanetPanelSurface` sits between `MF_PlanetHeightRamp` and `MF_PlanetPolarCap`. Metallic = its `Metallic × (1 − Ice) × (1 − Cloud)`.
+  - Static switch `NeonSeams` (off) adds `MF_PlanetNeonSeams` to the emissive.
+- New parameter groups (the defaults are the Machine Star values):
+
+| Group | Parameters |
+|---|---|
+| 11 Panels | `PanelScale` (6), `PanelSeam` (0.006), `PanelMetallic` (0.85) |
+| 12 Neon | `NeonSeams` (switch, off), `NeonColor` (#5fd8ff), `NeonIntensity` (3), `NeonSpeed` (1.5) |
+
+- A separate master, not a `Panels` switch in `M_Planet_Terrain`: the plates replace the height and add a Metallic output, and `M_Planet_Terrain` stays unchanged for its MIs. The cost: a fix to the shared part of the graph must be made in both masters.
+- Pixel shader instructions: 1073 with the defaults (`Clouds` on).
+
+### M_Planet_Recipe
+
+- Purpose: the stylized PBR recipes of the prototype. Material settings are the same as `M_Planet_Terrain` (made as a copy, then rebuilt).
+- Data flow:
+
+```
+MF_PlanetCoords ─→ [static switch Desert] MF_PlanetRecipeDesert / MF_PlanetRecipeEarthlike ─→ Albedo, Height, Roughness
+Albedo ─→ Base Color; Roughness ─→ Roughness
+Height, Bump ─→ MF_HeightToNormal ─→ Normal
+Height, ReliefMask 1, HeightAO ─→ MF_HeightAO ─→ Ambient Occlusion
+Albedo, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
+```
+
+- Parameters (the defaults are the PBR Earthlike values):
+
+| Group | Parameters |
+|---|---|
+| 01 Recipe | `Desert` (switch, off = Earthlike), `Seed` (4) |
+| 02 Colors | `ColorA` (#3a7bd5), `ColorB` (#6cc66c), `ColorC` (#f4f8ff) |
+| 03 Relief | `Bump` (1.2), `HeightAO` (0.75) |
+| 04 Stylize | `ShadeColor` (#ffffff), `ShadeStrength` (0), `RimColor` (#9fd8ff), `RimIntensity` (0.6), `RimWidth` (0.22), `RimSoftness` (0.06), `RimLightSide` (0.5) |
+
+- One static switch per recipe: only the selected recipe is compiled. A new recipe adds an MF and a switch.
+- No ring shadow: no recipe look has a ring.
+- Pixel shader instructions: 674 (Earthlike), 646 (Desert).
+
+### MI_Planet_PBREarthlike, MI_Planet_PBRDesert
+
+| MI | Visual | Overrides |
+|---|---|---|
+| `MI_Planet_PBREarthlike` | `visual-18` | None: all values are the material defaults |
+| `MI_Planet_PBRDesert` | `visual-17` | `Desert` on, `Seed` 8, `ColorA` #f0a860, `ColorB` #e08848, `ColorC` #c06838, `RimColor` #ffc080, `RimWidth` 0.3 |
+
+- Parent: `M_Planet_Recipe`. No atmosphere (the prototype `atmoIntensity` is 0). No Blueprint uses them.
+- Prototype: `PBR Earthlike`, `PBR Desert` (Stylized PBR v2.1, `galleryPresets.ts`). Fuzz is not ported.
 
 ### MI_Planet_KawaiiTerra
 
@@ -520,15 +750,17 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 ### M_Planet_GasGiant
 
 - Purpose: the surface of the gas giants (Jupiter, Saturn). It is a copy of `M_Planet_Terrain` with the sea, clouds and craters removed; the height source is the bands.
-- Settings, outputs and Custom Primitive Data are the same as `M_Planet_Terrain`. No static switches: there is one shader permutation only.
+- Settings, outputs and Custom Primitive Data are the same as `M_Planet_Terrain`. Static switches: `Bevel` and `Sparkle` (both off; group `09 Toy`).
 - Data flow:
 
 ```
 MF_PlanetCoords ─ UnitPosition, PoleAxis ─→ MF_PlanetGasSurface(Time, parameters of 01 Noise, 02 Bands, 06 Storm) ─→ Height, StormTint, Noise
 Height ─→ MF_PlanetHeightRamp(SeaLevel = 0) ─→ Color, Roughness, ReliefHeight
-   └→ MF_PlanetPolarCap(Terrain = Noise) ─→ Color ─→ lerp(·, StormColor, StormTint)
-      ─→ × (1 − MF_PlanetRingShadow × RingShadow) ─→ Base Color
-ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Stylized ─→ Emissive Color
+   └→ [static switch Bevel] MF_PlanetBevel(Color, Height, Terrace, TerraceCuts, BevelStrength)
+      └→ MF_PlanetPolarCap(Terrain = Noise) ─→ Color ─→ lerp(·, StormColor, StormTint)
+         ─→ × (1 − MF_PlanetRingShadow × RingShadow) ─→ Base Color
+ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Stylized
+   + [static switch Sparkle] MF_PlanetSparkle(UnitPosition, CameraVectorWS, VertexNormalWS, MF_SunDir.Direction, SparkleStrength) ─→ Emissive Color
 ```
 
 - Parameters (the value in parentheses is the default, and also the value in `MI_Planet_GasGiant`):
@@ -544,6 +776,7 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 | 07 Stylize | `ShadeColor` (#7a6fb8), `ShadeStrength` (0.4), `RimColor` (#ffe6f0), `RimIntensity` (0.6), `RimWidth` (0.3), `RimSoftness` (0.1), `RimLightSide` (0) |
 
 | 08 Ring | `RingShadow` (0.7): depth of the ring shadow. The ring radii are not in the MI: `APlanet` writes them to Custom Primitive Data slots 12 (inner) and 13 (outer); they are 0 when there is no ring |
+| 09 Toy | `Bevel` (switch, off), `BevelStrength` (1), `Sparkle` (switch, off), `SparkleStrength` (0.7) |
 
 - `FlowSpeed` 0.02: the band turbulence changes slowly. The prototype differential rotation (fast at the equator, slow at the poles) is not ported: the rotation angle increases with time without limit, and the pattern stretches into thin lines.
 - With `Terrace` 1, `MF_PlanetHeightRamp` cuts the color into three flat steps (the method of the prototype `Pastel Ring Giant`).
@@ -598,6 +831,66 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 | 08 Ring | `RingShadow` 0 |
 
 - The values of both MIs are initial values, for tuning later in the MIs.
+
+### MI_Planet_SunsetTerra
+
+- Parent: `M_Planet_Terrain`. `visual-10` in `DA_PlanetVisuals`. No Blueprint uses it.
+- Overrides: `NoiseScale` 1.3, `Warp` 0.3, `Detail` 4, `SeaLevel` 0.5, `Terrace` 0, `DeepColor` #16367a, `ShallowColor` #2f7fb8, `LowColor` #4f7a3a, `MidColor` #a8925a, `HighColor` #ece6dc, `OceanRoughness` 0.15, `LandRoughness` 0.8, `PolarCapAmount` 0.15, `CloudCover` 0.45, `CloudSoftness` 0.12, `CloudShadow` 0.8, `ShadeColor` #3a4aff, `ShadeStrength` 0.15, `RimIntensity` 0.
+- `MI_PlanetAtmosphere_SunsetTerra`: `Color` #5fb0ff, `Intensity` 1.4, `Thickness` 0.1, `SunsetColor` #ff6a2a, `Sunset` 1.6.
+- Prototype: `Sunset Terra` (`tuning.ts`). `FlowSpeed` stays 0 (the prototype has 0.03), the same rule as Kawaii Terra. `Detail` 4 also gives the clouds 4 octaves: 10 simplex per pixel.
+
+### MI_Planet_MagmaCore
+
+- Parent: `M_Planet_Terrain`. `visual-12` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_MagmaCore`. No Blueprint uses it.
+- Overrides: `Clouds` off, `Magma` on, `NoiseScale` 1.4, `Warp` 0.6, `Detail` 2, `SeaLevel` 0, `Terrace` 0, `Bump` 1.2, `LowColor` #1a1016, `MidColor` #3a2228, `HighColor` #5e4040, `LandRoughness` 0.9, `PolarCapAmount` 0, `ShadeColor` #ff4a6a, `ShadeStrength` 0.15, `RimColor` #ff9a5a, `RimIntensity` 0.4, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` -0.5. The `09 Magma` values are the material defaults.
+- `MI_PlanetAtmosphere_MagmaCore`: `Color` #ff6a3a, `Intensity` 0.7.
+- Prototype: `Magma Core` (`tuning.ts`). `FlowSpeed` stays 0 (the prototype has 0.03): the cracks move with `Time` without it.
+- Cost: 821 pixel shader instructions; 4 simplex per pixel at `Detail` 2 (warp 1, terrain 2, cracks 1).
+
+### MI_Planet_AceOpsNight
+
+- Parent: `M_Planet_Terrain`. `visual-13` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_AceOpsNight`. No Blueprint uses it.
+- Overrides: `CityLights` on, `NoiseScale` 1.4, `Warp` 0.35, `Detail` 2, `SeaLevel` 0.48, `Terrace` 0, `DeepColor` #0b1a33, `ShallowColor` #1d3a66, `LowColor` #2a3d4a, `MidColor` #4a5a5a, `HighColor` #8a9aa0, `OceanRoughness` 0.15, `LandRoughness` 0.8, `PolarCapAmount` 0.12, `PolarCapColor` #cfe0ea, `CloudCover` 0.35, `CloudSoftness` 0.2, `CloudColor` #e8eef5, `ShadeColor` #3a4aff, `ShadeStrength` 0.1, `RimColor` #7fd8ff, `RimIntensity` 0.6, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` 0.7. The `10 City Lights` values are the material defaults.
+- `MI_PlanetAtmosphere_AceOpsNight`: `Color` #4fb6ff, `Intensity` 1.5, `Thickness` 0.08.
+- Prototype: `Ace Ops Night` (`tuning.ts`). The axial tilt (23.4°) and the spin belong to the planet actor, not to the visual. The two orbit lines are added in a later step.
+- Cost: 1176 pixel shader instructions; 7 simplex per pixel at `Detail` 2 (warp 1, terrain 2, clouds 2, cloud shadow 1, city regions 1).
+
+### MI_Planet_MachineStar
+
+- Parent: `M_Planet_Machine`. `visual-14` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_MachineStar`. No Blueprint uses it.
+- Overrides: `Clouds` off, `CityLights` on, `NeonSeams` on, `NoiseScale` 1.4, `Warp` 0.3, `Detail` 2, `SeaLevel` 0, `Terrace` 0, `Bump` 1.2, `LowColor` #5a6170, `MidColor` #8a919e, `HighColor` #c9ced8, `LandRoughness` 0.4, `PolarCapAmount` 0, `CityColor` #9fe8ff, `CityIntensity` 2, `CityDensity` 0.5, `ShadeColor` #4a5aff, `ShadeStrength` 0.2, `RimColor` #9fe8ff, `RimIntensity` 0.6, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` -0.6. The `11 Panels` and `12 Neon` values are the material defaults.
+- `MI_PlanetAtmosphere_MachineStar`: `Color` #5fd8ff, `Intensity` 0.3.
+- Prototype: `Machine Star` (`tuning.ts`). Clear coat is not ported. The orbit lines are added in a later step.
+- Cost: 924 pixel shader instructions.
+
+### MI_Planet_AegisFortress
+
+- Parent: `M_Planet_Machine`. `visual-15` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_AegisFortress`. No Blueprint uses it.
+- Overrides: `Clouds` off, `CityLights` on, `NoiseScale` 1.4, `Warp` 0.3, `Detail` 2, `SeaLevel` 0, `Terrace` 0, `LowColor` #4a5266, `MidColor` #7a8396, `HighColor` #b8c0d0, `LandRoughness` 0.4, `PolarCapAmount` 0, `PanelScale` 10, `PanelSeam` 0.005, `PanelMetallic` 0.8, `CityIntensity` 3, `CityDensity` 0.5, `ShadeColor` #4a5aff, `ShadeStrength` 0.2, `RimColor` #9fe8ff, `RimIntensity` 0.4, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` -0.6. `CityColor` is the material default (#ffb35a).
+- `MI_PlanetAtmosphere_AegisFortress`: `Color` #5fd8ff, `Intensity` 0.3.
+- Prototype: `Aegis Fortress` (`tuning.ts`). The shield and the orbit lines are added in a later step.
+- Cost: 908 pixel shader instructions.
+
+### MI_Planet_CandyGasGiant
+
+- Parent: `MI_Planet_GasGiant`. `visual-11` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_CandyGasGiant` and `MI_PlanetRing_CandyGasGiant` (`InnerRadius` 1.45, `OuterRadius` 2.5, `Thickness` 0.01). No Blueprint uses it.
+- Overrides: `NoiseScale` 2.1, `Warp` 1, `Detail` 2, `FlowSpeed` 0.03, `BandFrequency` 7, `BandTurbulence` 0.8, `BandVariation` 0, `BandSoftness` 0.5, `BandStretch` 1, `BandStreaks` 0, `BandPolarTurbulence` 0, `Bump` 0, `HeightAO` 0.75, `Roughness` 0.55, `LowColor` #ffd1e8, `MidColor` #c9a8ff, `HighColor` #fff3c4, `ShadeColor` #9b7bff, `ShadeStrength` 0.45, `RimColor` #ffd6f0, `RimIntensity` 0.4, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` 0.5, `RingShadow` 0.6.
+- Mapping from the prototype `Candy Gas Giant` (`tuning.ts`):
+  - The prototype bands are `sin` stripes: `BandVariation` 0 (alternate) and `BandSoftness` 0.5 (smooth wave) give the same shape.
+  - The prototype samples the band noise at `NoiseScale × 1.5` without stretch: `NoiseScale` 2.1, `BandStretch` 1.
+  - `RingShadow` 0.6 = the prototype 0.7 × ring opacity 0.85.
+  - Fuzz and differential rotation are not ported.
+- `MI_PlanetAtmosphere_CandyGasGiant`: `Color` #ffb8e6, `Intensity` 0.8, `Thickness` 0.1.
+- `MI_PlanetRing_CandyGasGiant`: `InnerColor` #ffe9f4, `OuterColor` #b9a4ff, `Opacity` 0.85, `PlanetShadow` 0.7.
+
+### MI_Planet_CandyCircuit
+
+- Parent: `MI_Planet_GasGiant`. `visual-16` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_CandyCircuit` and `MI_PlanetRing_CandyCircuit` (`InnerRadius` 1.35, `OuterRadius` 2.1, `Thickness` 0.01). No Blueprint uses it.
+- Overrides: `Bevel` on, `Sparkle` on, `NoiseScale` 2.1, `Warp` 0.35, `Detail` 2, `FlowSpeed` 0.03, `BandFrequency` 4, `BandTurbulence` 0.25, `BandVariation` 0, `BandSoftness` 0.5, `BandStretch` 1, `BandStreaks` 0, `BandPolarTurbulence` 0, `Terrace` 1, `Bump` 0.8, `HeightAO` 0.75, `Roughness` 0.3, `LowColor` #ff8fc0, `MidColor` #fff3d0, `HighColor` #6fd8f0, `ShadeColor` #a070d0, `ShadeStrength` 0.12, `RimColor` #ffe0f4, `RimIntensity` 0.6, `RimWidth` 0.22, `RimSoftness` 0.06, `RimLightSide` 0.5, `RingShadow` 0.6. `BevelStrength` 1 and `SparkleStrength` 0.7 are the material defaults.
+- `MI_PlanetAtmosphere_CandyCircuit`: `Color` #ffd0ec, `Intensity` 0.6.
+- `MI_PlanetRing_CandyCircuit`: `InnerColor` #fff3d0, `OuterColor` #ff9ed0, `Opacity` 0.85, `PlanetShadow` 0.7.
+- Prototype: `Candy Circuit` (Toy Squadron v4.0, `galleryPresets.ts`). The same band mapping as `MI_Planet_CandyGasGiant`. Not ported: the toon diffuse (`toonness` 0.5), clear coat, the band speed (differential rotation). The orbit lines are added in a later step.
+- Cost: 1200 pixel shader instructions (`M_Planet_GasGiant` without the switches: 1127).
 
 ### MI_PlanetAtmosphere_Jupiter, MI_PlanetAtmosphere_Saturn, MI_PlanetAtmosphere_Uranus, MI_PlanetAtmosphere_Neptune
 
@@ -693,6 +986,109 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 - Parent: `M_PlanetRing`. `visual-9` in `DA_PlanetVisuals`: `InnerRadius` 1.7, `OuterRadius` 2.5, `Thickness` 0.01.
 - Overrides: `InnerColor` #5a6f9a, `OuterColor` #8fa8d0, `Opacity` 0.25, `GapWidth` 0, `RingletCount` 5, `RingletWidth` 0.2, `RingletVariation` 0.6, `ArcCount` 4, `ArcLengthDeg` 8, `ArcGapDeg` 4, `ArcFaintness` 0.3, `ArcSpeedDegPerSec` 2.
 - The ring is dim on purpose; at normal exposure the arcs are only a little brighter than the rest. To make the arcs clear, decrease `ArcFaintness`.
+
+### M_PlanetOrbit
+
+- Purpose: one orbit line, a thin glowing circle around the planet with pulses that run along it. `APlanet::ApplyOrbitLines` creates one component per `Visuals[n].OrbitLines[i]` in `DA_PlanetVisuals` that has a `Material`. The lines do not spin with the planet.
+- Settings: Surface, Unlit, Additive, Two Sided, `Disable Depth Test` on.
+- `.ush`: `PlanetOrbitLine` (`PlanetOverlay.ush`). One Custom node in the material; no MF.
+- Mesh: the engine `/Engine/BasicShapes/Cylinder`, flattened into a thin carrier (radius = line radius × 1.15, half height = 0.02 planet radii). The carrier is only the area where the shader runs; the line itself is drawn by the shader, so it has no mesh facets.
+- Component settings (set in C++, `APlanet::ApplyOrbitLineShapes`):
+  - Direction: the carrier axis starts on `SpinAxis` (the equator plane), turns by `YawDeg` around `SpinAxis`, then tilts by `InclinationDeg`.
+  - No collision, casts no shadow.
+- Fields in `DA_PlanetVisuals` (`Visuals[n].OrbitLines[i]`):
+
+| Field | Default | Description |
+|---|---|---|
+| `Material` | Empty | Empty = no line. One MI per line: the MI holds the colour and the pulses |
+| `Radius` | 1.6 | Line radius ÷ planet radius |
+| `InclinationDeg` | 0 | Tilt of the line plane away from the equator |
+| `YawDeg` | 0 | Turn of the tilted plane around the spin axis |
+
+- Custom Primitive Data:
+
+| Slot | Parameter | Content |
+|---|---|---|
+| 0 | `BodyRadius` | Planet radius (world units). If it is less than 1 (Material Editor preview), a default line at 0.5 × object radius is drawn |
+| 1 | `LineRadius` | `Radius` from the DA |
+| 2 | — | Carrier half height (planet radii); written by C++, not read by the material |
+
+- Parameters (the value in parentheses is the default, from the prototype `tuning.ts`):
+
+| Group | Parameter | Description |
+|---|---|---|
+| 01 Look | `Color` (#7fd8ff) | Line colour |
+| | `Intensity` (1) | Brightness multiplier |
+| | `Pulses` (2) | Pulses per turn |
+| | `PulseLength` (0.35) | Fraction of the gap between two pulses that one pulse covers |
+| | `SpeedDegPerSec` (45) | Pulse speed around the planet. Negative = the other direction; the bright head always leads |
+| | `Phase` (0) | Shift of the pulses, in fractions of the gap between two pulses |
+
+- Behavior:
+  - Only back faces draw (`TwoSidedSign`; front faces return 0). Back faces stay on screen when the camera is inside the carrier, so this has the same effect as the ring's reverse culling, without a C++ change.
+  - Closest approach: the line is a thin tube around a circle. For each pixel, the shader finds the view ray's closest approach to the circle from three start points: where the ray crosses the line plane, and where it crosses the cylinder of the line radius (two points). Each start point is refined to the closest approach to the circle's tangent line, and the distance to the circle is then measured exactly. So the line keeps its width when it is seen edge-on.
+  - Width: half width 0.0067 planet radii (the prototype tube). The drawn width is never less than 1.5 pixels (`PlanetOrbitMinPixels`); when the line is drawn wider than its true width, its brightness is divided by the same factor, so a far line fades instead of breaking up.
+  - Brightness: `Color × Intensity × (0.15 + 3 × Pulse²) × coverage`. `Pulse = smoothstep(1 − PulseLength, 1, frac((Turn − Time × Speed) × Pulses + Phase))`, where `Turn` is the angle around the line (0 to 1, measured from the carrier's local X axis) and `Speed = SpeedDegPerSec ÷ 360`.
+  - Occlusion: the material has no depth test. The closest approach is accepted only between the camera and the `SceneDepth` distance, so planets and ships hide the part of the line behind them.
+- Limits:
+  - Default `TranslucentSortPriority` (0). Against the atmosphere shell (same centre), the draw order is not fixed; with additive blending this changes the result only where the atmosphere covers the line.
+  - The 0.15 base glow between pulses is a fixed value (the prototype `uBase`).
+- Cost: 340 pixel shader instructions on the back faces; the front faces return at once.
+- Prototype equivalent: `ORBIT_FRAGMENT` on a torus mesh. The prototype gives each line its layout (tilt factor 1, −0.75, 0.4; yaw 0°, 60°, 120°; phase 0, 0.33, 0.66), and makes line `i` run at `(−1)^i × (1 − 0.2 i)` times the speed. In UE these values are baked into the DA fields and the MI of each line.
+
+### MI_PlanetOrbit_*
+
+One MI per line; parent `M_PlanetOrbit`. Line `_0` and `_1` of each look follow the prototype layout above.
+
+| MI | `Color` | `Intensity` | `Pulses` | `PulseLength` | `SpeedDegPerSec` | `Phase` | DA `Radius` / `InclinationDeg` / `YawDeg` |
+|---|---|---|---|---|---|---|---|
+| `MI_PlanetOrbit_AceOpsNight_0` | #7fd8ff | 0.8 | 1 | 0.35 | 45 | 0 | 1.6 / 25 / 0 (`visual-13`) |
+| `MI_PlanetOrbit_AceOpsNight_1` | #ffb35a | 0.8 | 1 | 0.35 | −36 | 0.33 | 1.95 / −18.75 / 60 |
+| `MI_PlanetOrbit_MachineStar_0` | #5fd8ff | 1 | 4 | 0.2 | 90 | 0 | 1.5 / 25 / 0 (`visual-14`) |
+| `MI_PlanetOrbit_MachineStar_1` | #ffb35a | 1 | 4 | 0.2 | −72 | 0.33 | 1.85 / −18.75 / 60 |
+| `MI_PlanetOrbit_AegisFortress_0` | #ffb35a | 1 | 2 | 0.35 | 45 | 0 | 1.7 / 25 / 0 (`visual-15`) |
+| `MI_PlanetOrbit_AegisFortress_1` | #5fd8ff | 1 | 2 | 0.35 | −36 | 0.33 | 2.05 / −18.75 / 60 |
+| `MI_PlanetOrbit_CandyCircuit_0` | #6ff0ff | 1 | 5 | 0.5 | 70 | 0 | 2.3 / 8 / 0 (`visual-16`) |
+| `MI_PlanetOrbit_CandyCircuit_1` | #ffe066 | 1 | 5 | 0.5 | −56 | 0.33 | 2.5 / −6 / 60 |
+
+### M_PlanetShield
+
+- Purpose: the hexagon energy shield, a glowing shell of hexagons around the planet. `APlanet::ApplyShield` creates it when `Visuals[n].Shield.Material` in `DA_PlanetVisuals` is set. It does not spin with the planet.
+- Settings: Surface, Unlit, Additive, Two Sided, depth test on (the planet hides the far side of the shell).
+- `.ush`: `PlanetShieldGlow` (`PlanetOverlay.ush`). One Custom node in the material; no MF.
+- Mesh: the planet's own mesh, scaled by `Shield.Radius` (`FitCentered`). No collision, casts no shadow.
+- Fields in `DA_PlanetVisuals`:
+
+| Field | Default | Description |
+|---|---|---|
+| `Shield.Material` | Empty | Empty = no shield |
+| `Shield.Radius` | 1.35 | Shell radius ÷ planet radius |
+
+- Custom Primitive Data: slots 0–2 = `PoleAxis` (the spin axis, in the component's local space). If its squared length is less than 0.5 (Material Editor preview), +Z is used.
+- Parameters (the value in parentheses is the default):
+
+| Group | Parameter | Description |
+|---|---|---|
+| 01 Look | `Color` (#5fd8ff) | Shield colour |
+| | `Intensity` (1) | Brightness multiplier |
+| | `HexCount` (24) | Hexagons around the equator. Rounded to an integer, so the grid wraps without a seam |
+| | `HitRate` (0.5) | Impacts per second. 0 = no impacts |
+
+- Behavior:
+  - Hexagon grid: on the latitude-longitude grid around `PoleAxis` (rows with alternate offset). The hexagons fade out above 0.8 of the latitude (`|dot(Direction, PoleAxis)|` from 0.8 to 0.97), where this grid squeezes.
+  - Border width 0.05 grid units. The anti-aliasing width comes from the direction change per pixel, not from `fwidth` of the grid (the `atan2` seam would show as a line); towards the poles it grows with 1 ÷ cos(latitude). When the border is narrower than a pixel, its brightness is divided by the same factor (`PlanetThinLine`).
+  - Glow: `Fresnel × 0.5 + Border × Polar × (0.12 + 0.6 × Fresnel) × (0.6 + 0.4 × Shimmer) + Flash × (0.4 + 1.2 × Border)`, then × `Color × Intensity`. `Fresnel = (1 − |N·V|)^2.5`, with N = the direction from the shell centre (the shell is a sphere).
+  - Shimmer: each hexagon has a random phase (`PlanetHashCell` of the cell index; the index wraps with the grid, so the hexagon on the seam has one phase); speed 1.5 rad/s.
+  - Impacts: every 1 ÷ `HitRate` seconds, a random direction is chosen (`PlanetHashCell` of the impact number); a ring of lit hexagons grows from it to 1.4 rad and fades out.
+  - Both faces draw and add: the far side of the shell shows through the near side, as in the prototype.
+- Limits: the mesh must be a sphere centred on its pivot (the planet mesh). The impact is not linked to gameplay.
+- Cost: 274 pixel shader instructions.
+- Prototype equivalent: `SHIELD_FRAGMENT`. The `sin`-based hashes are replaced by `PlanetHashCell`; the border anti-aliasing is new.
+
+### MI_PlanetShield_AegisFortress
+
+- Parent: `M_PlanetShield`. `visual-15` in `DA_PlanetVisuals`: `Shield.Radius` 1.35.
+- Overrides: `Color` #5fd8ff, `Intensity` 1.2, `HexCount` 24, `HitRate` 0.6.
 
 ### M_PlanetAtmosphere
 

@@ -1,0 +1,122 @@
+// Stylized PBR recipes: each recipe writes the albedo, height and roughness of the whole surface from the unit position.
+// Include it from a Custom node as "/Project/PlanetRecipe.ush". Pixel shader only (anti-aliased steps).
+#pragma once
+
+#include "/Project/PlanetSurface.ush"
+
+struct FPlanetRecipe
+{
+	/** Linear colour. */
+	float3 Albedo;
+	/** 0 to 1, for MF_HeightToNormal and MF_HeightAO. */
+	float Height;
+	float Roughness;
+};
+
+struct FPlanetRecipeColors
+{
+	/** Display-space (sRGB) colours: the recipes blend in display space, then convert the result to linear. */
+	float3 A;
+	float3 B;
+	float3 C;
+};
+
+FPlanetRecipeColors PlanetRecipeColors(float3 LinearA, float3 LinearB, float3 LinearC)
+{
+	FPlanetRecipeColors Colors;
+	Colors.A = pow(max(LinearA, 0.0), 1.0 / 2.2);
+	Colors.B = pow(max(LinearB, 0.0), 1.0 / 2.2);
+	Colors.C = pow(max(LinearC, 0.0), 1.0 / 2.2);
+	return Colors;
+}
+
+float PlanetCellValue(float3 Cell)
+{
+	return PlanetHashToUnit(PlanetHashCell(int3(Cell)).x);
+}
+
+/** Value noise, 0 to 1: one random value per integer cell, blended with a smoothstep curve. */
+float PlanetValueNoise(float3 Position)
+{
+	const float3 Cell = floor(Position);
+	const float3 Fraction = frac(Position);
+	const float3 Blend = Fraction * Fraction * (3.0 - 2.0 * Fraction);
+	const float4 Near = float4(
+		PlanetCellValue(Cell), PlanetCellValue(Cell + float3(1, 0, 0)),
+		PlanetCellValue(Cell + float3(0, 1, 0)), PlanetCellValue(Cell + float3(1, 1, 0)));
+	const float4 Far = float4(
+		PlanetCellValue(Cell + float3(0, 0, 1)), PlanetCellValue(Cell + float3(1, 0, 1)),
+		PlanetCellValue(Cell + float3(0, 1, 1)), PlanetCellValue(Cell + float3(1, 1, 1)));
+	const float4 AlongZ = lerp(Near, Far, Blend.z);
+	const float2 AlongY = lerp(AlongZ.xy, AlongZ.zw, Blend.y);
+	return lerp(AlongY.x, AlongY.y, Blend.x);
+}
+
+/** Two octaves of value noise, 0 to 1. */
+float PlanetRecipeFbm(float3 Position)
+{
+	return 0.65 * PlanetValueNoise(Position) + 0.35 * PlanetValueNoise(Position * 2.03 + 7.1);
+}
+
+/** Like PlanetAAStep, but the step is never narrower than MinWidth. */
+float PlanetSoftStep(float Value, float Edge, float MinWidth)
+{
+	const float Width = max(abs(ddx(Value)) + abs(ddy(Value)), MinWidth);
+	return smoothstep(Edge - Width, Edge + Width, Value);
+}
+
+/** Speed of the cloud layer around the pole axis, in radians per second. */
+static const float PlanetRecipeCloudSpeed = 0.25;
+
+/** Earthlike: smooth sea, rough land, a sandy shore, polar caps and raised clouds. A = sea, B = land, C = ice and clouds. */
+FPlanetRecipe PlanetRecipeEarthlike(
+	float3 UnitPosition, float3 PoleAxis, float Latitude, float Seed, float Time, FPlanetRecipeColors Colors)
+{
+	const float LandNoise = PlanetRecipeFbm(UnitPosition * 1.8 + Seed);
+	const float Land = PlanetAAStep(LandNoise, 0.52);
+	const float Shore = saturate(PlanetAAStep(LandNoise, 0.49) - Land);
+	const float Deep = PlanetAAStep(LandNoise, 0.42);
+	float3 Color = lerp(lerp(Colors.A * 0.72, Colors.A, Deep), Colors.B, Land);
+	Color = lerp(Color, float3(0.96, 0.88, 0.66), Shore);
+	const float Cap = PlanetAAStep(abs(Latitude) + (LandNoise - 0.5) * 0.08, 0.88);
+	Color = lerp(Color, Colors.C, Cap);
+
+	const float3 CloudPosition = PlanetRotateAroundAxis(UnitPosition, PoleAxis, Time * PlanetRecipeCloudSpeed);
+	const float CloudNoise = PlanetRecipeFbm(CloudPosition * 2.5 + 31.0);
+	const float Cloud = PlanetSoftStep(CloudNoise, 0.6, 0.03);
+	Color = lerp(Color, Colors.C, Cloud * 0.95);
+
+	FPlanetRecipe Recipe;
+	Recipe.Albedo = pow(Color, 2.2);
+	const float GroundHeight = 0.3 + Land * (0.25 + saturate(LandNoise - 0.52) * 2.0) + Cap * 0.1;
+	Recipe.Height = lerp(GroundHeight, 0.75 + (CloudNoise - 0.6) * 1.5, Cloud);
+	Recipe.Roughness = lerp(lerp(0.12, 0.8, Land), 0.95, max(Cloud, Cap * 0.5));
+	return Recipe;
+}
+
+/** Desert: sand in two tones, sine dunes across one axis, and one bowl crater with a raised rim. */
+FPlanetRecipe PlanetRecipeDesert(float3 UnitPosition, float Seed, FPlanetRecipeColors Colors)
+{
+	const float SandNoise = PlanetRecipeFbm(UnitPosition * 1.2 + Seed);
+	float3 Color = lerp(Colors.A, Colors.B, PlanetAAStep(SandNoise, 0.5));
+
+	const float3 DuneAxis = normalize(float3(0.3, 1.0, 0.2));
+	const float Dune = dot(UnitPosition, DuneAxis) * 18.0 + (PlanetRecipeFbm(UnitPosition * 3.0) - 0.5) * 4.0;
+	// The dunes fade out between 16 and 7 pixels per dune: the normal comes from screen-space derivatives,
+	// so narrower dunes show the 2x2 pixel blocks of the derivatives.
+	const float DuneDetail = 1.0 - smoothstep(0.06, 0.15, abs(ddx(Dune)) + abs(ddy(Dune)));
+	const float DuneWave = sin(Dune * 6.2831853);
+	Color = lerp(Color, Colors.C, PlanetAAStep(DuneWave, 0.6) * 0.5 * DuneDetail);
+
+	const float3 CraterCentre = normalize(float3(1.0, 0.3, 0.2));
+	const float CraterDistance = acos(clamp(dot(UnitPosition, CraterCentre), -1.0, 1.0)) / 0.35;
+	const float Bowl = CraterDistance < 1.0 ? (CraterDistance * CraterDistance - 1.0) * 0.5 : 0.0;
+	const float Rim = exp(-Square((CraterDistance - 1.1) / 0.12)) * 0.25;
+	Color = lerp(Color, Colors.C * 0.92, 1.0 - PlanetAAStep(CraterDistance, 1.0));
+
+	FPlanetRecipe Recipe;
+	Recipe.Albedo = pow(Color, 2.2);
+	Recipe.Height = 0.5 + 0.12 * DuneWave * DuneDetail + Bowl + Rim;
+	Recipe.Roughness = 0.9;
+	return Recipe;
+}

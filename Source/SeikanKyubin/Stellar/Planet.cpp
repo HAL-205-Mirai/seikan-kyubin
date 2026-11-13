@@ -50,6 +50,18 @@ namespace PlanetPrivate
 	constexpr int32 RingOuterRadiusIndex = 13;
 	constexpr int32 RingThicknessIndex = 14;
 
+	/** Orbit lines use the ring's flat cylinder; the material finds the line where the view ray passes nearest to it. */
+	constexpr double OrbitLineCarrierMargin = 1.15; // carrier radius over the line radius: room for the line width
+	constexpr float OrbitLineCarrierHalfThickness = 0.02f; // over the body radius
+
+	/** Custom primitive data slots of an orbit line. */
+	constexpr int32 OrbitLineBodyRadiusIndex = 0;
+	constexpr int32 OrbitLineRadiusIndex = 1;
+	constexpr int32 OrbitLineHalfThicknessIndex = 2;
+
+	/** Custom primitive data slot the shield material reads as the pole axis, like the surface. */
+	constexpr int32 ShieldPoleAxisIndex = 0;
+
 #if !UE_BUILD_SHIPPING
 	// Planets rarely tick, so the change callback, not a per-frame read, applies the new value.
 	int32 ShowCaptureSphere = 0;
@@ -243,6 +255,8 @@ void APlanet::ApplyVisualDefinition()
 	DestroyGlow();
 	DestroyAtmosphere();
 	DestroyRing();
+	DestroyOrbitLines();
+	DestroyShield();
 	PrimaryMesh->SetStaticMesh(nullptr);
 	PrimaryMesh->EmptyOverrideMaterials();
 	if (!VisualDefinition)
@@ -265,9 +279,11 @@ void APlanet::ApplyVisualDefinition()
 	PrimaryMesh->SetMaterial(0, Visual->Material.LoadSynchronous());
 	ApplyGlow(Visual->Glow, Mesh, VisualDefinition->GlowMaterial.LoadSynchronous());
 	ApplyAtmosphere(Visual->Atmosphere, Mesh);
+	ApplyShield(Visual->Shield, Mesh);
 	if (Mesh)
 	{
 		ApplyRing(Visual->Ring);
+		ApplyOrbitLines(Visual->OrbitLines);
 	}
 }
 
@@ -409,6 +425,98 @@ void APlanet::DestroyRing()
 	RingThickness = 0.f;
 }
 
+UStaticMeshComponent* APlanet::CreateUnspunOverlay(UStaticMesh* Mesh, UMaterialInterface* Material)
+{
+	UStaticMeshComponent* Overlay = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+	Overlay->SetupAttachment(Root);
+	Overlay->SetStaticMesh(Mesh);
+	Overlay->SetMaterial(0, Material);
+	Overlay->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Overlay->SetGenerateOverlapEvents(false);
+	Overlay->SetCanEverAffectNavigation(false);
+	Overlay->SetCastShadow(false);
+	if (Root->IsRegistered())
+	{
+		Overlay->RegisterComponent();
+	}
+	return Overlay;
+}
+
+void APlanet::ApplyOrbitLines(const TArray<FPlanetOrbitLine>& Lines)
+{
+	UStaticMesh* Cylinder = nullptr;
+	for (const FPlanetOrbitLine& Line : Lines)
+	{
+		UMaterialInterface* Material = Line.Material.LoadSynchronous();
+		if (!Material)
+		{
+			continue;
+		}
+		Cylinder = Cylinder ? Cylinder : LoadObject<UStaticMesh>(nullptr, PlanetPrivate::RingMeshPath);
+		if (!Cylinder)
+		{
+			UE_LOG(LogStellarPlanet, Error, TEXT("%s cannot load %s; the orbit lines are not drawn."), *GetName(), PlanetPrivate::RingMeshPath);
+			return;
+		}
+		OrbitLineMeshes.Add(CreateUnspunOverlay(Cylinder, Material));
+		OrbitLineShapes.Add(Line);
+	}
+}
+
+void APlanet::DestroyOrbitLines()
+{
+	for (UStaticMeshComponent* Line : OrbitLineMeshes)
+	{
+		if (IsValid(Line))
+		{
+			Line->DestroyComponent();
+		}
+	}
+	OrbitLineMeshes.Reset();
+	OrbitLineShapes.Reset();
+}
+
+void APlanet::ApplyShield(const FPlanetShield& Shield, UStaticMesh* BodyMesh)
+{
+	UMaterialInterface* Material = Shield.Material.LoadSynchronous();
+	if (!Material || !BodyMesh)
+	{
+		return;
+	}
+	ShieldShell = CreateUnspunOverlay(BodyMesh, Material);
+	ShieldExtent = Shield.Radius;
+}
+
+void APlanet::DestroyShield()
+{
+	if (IsValid(ShieldShell))
+	{
+		ShieldShell->DestroyComponent();
+	}
+	ShieldShell = nullptr;
+}
+
+void APlanet::ApplyOrbitLineShapes()
+{
+	const FVector UnitSpinAxis = SpinAxis.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	const FQuat EquatorFrame = FQuat::FindBetweenNormals(FVector::UpVector, UnitSpinAxis);
+	for (int32 Index = 0; Index < OrbitLineMeshes.Num(); ++Index)
+	{
+		UStaticMeshComponent& Mesh = *OrbitLineMeshes[Index];
+		const FPlanetOrbitLine& Line = OrbitLineShapes[Index];
+		const FVector CylinderExtent = Mesh.GetStaticMesh()->GetBounds().BoxExtent;
+		const double AcrossScale = GetBodyRadiusCm() * Line.Radius * PlanetPrivate::OrbitLineCarrierMargin / CylinderExtent.X;
+		const double AlongAxisScale = GetBodyRadiusCm() * PlanetPrivate::OrbitLineCarrierHalfThickness / CylinderExtent.Z;
+		Mesh.SetRelativeScale3D(FVector(AcrossScale, AcrossScale, AlongAxisScale));
+		Mesh.SetRelativeRotation(EquatorFrame
+			* FQuat(FVector::UpVector, FMath::DegreesToRadians(Line.YawDeg))
+			* FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Line.InclinationDeg)));
+		Mesh.SetCustomPrimitiveDataFloat(PlanetPrivate::OrbitLineBodyRadiusIndex, GetBodyRadiusCm());
+		Mesh.SetCustomPrimitiveDataFloat(PlanetPrivate::OrbitLineRadiusIndex, Line.Radius);
+		Mesh.SetCustomPrimitiveDataFloat(PlanetPrivate::OrbitLineHalfThicknessIndex, PlanetPrivate::OrbitLineCarrierHalfThickness);
+	}
+}
+
 void APlanet::ApplyScaleAndCollision()
 {
 	SetActorScale3D(FVector::OneVector);
@@ -437,6 +545,13 @@ void APlanet::ApplyScaleAndCollision()
 		RingMesh->SetCustomPrimitiveDataFloat(PlanetPrivate::RingInnerRadiusIndex, RingInnerRadius);
 		RingMesh->SetCustomPrimitiveDataFloat(PlanetPrivate::RingOuterRadiusIndex, RingOuterRadius);
 		RingMesh->SetCustomPrimitiveDataFloat(PlanetPrivate::RingThicknessIndex, RingThickness);
+	}
+	ApplyOrbitLineShapes();
+	if (ShieldShell)
+	{
+		PlanetPrivate::FitCentered(*ShieldShell, Scale * ShieldExtent);
+		ShieldShell->SetCustomPrimitiveDataVector3(PlanetPrivate::ShieldPoleAxisIndex,
+			SpinAxis.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector));
 	}
 	Collision->SetRelativeScale3D(FVector::OneVector);
 	Collision->SetSphereRadius(GetCollisionRadiusCm());

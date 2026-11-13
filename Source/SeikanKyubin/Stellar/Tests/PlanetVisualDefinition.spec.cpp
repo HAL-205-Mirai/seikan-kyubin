@@ -31,6 +31,11 @@ namespace PlanetVisualDefinitionTest
 		Components.Remove(Planet.ImpulseShell);
 		Components.Remove(Planet.GetAtmosphereShell());
 		Components.Remove(Planet.GetRing());
+		Components.Remove(Planet.GetShield());
+		for (UStaticMeshComponent* Line : Planet.GetOrbitLines())
+		{
+			Components.Remove(Line);
+		}
 		return Components;
 	}
 
@@ -297,6 +302,106 @@ void FPlanetVisualDefinitionSpec::Define()
 		TestNull(TEXT("no ring"), Planet->GetRing());
 		const TArray<float>& SurfaceData = MeshComponents(*Planet)[0]->GetCustomPrimitiveData().Data;
 		TestTrue(TEXT("no ring shadow"), SurfaceData.Num() < 14 || SurfaceData[13] == 0.f);
+	});
+
+	It("draws each orbit line with a material in its own tilted plane around the spin axis, not spun", [this]()
+	{
+		if (!Sphere) return;
+		FPlanetVisual& WithLines = AddVisual(*Visual, Sphere);
+		UMaterialInstance* FirstMaterial = MakeConstantMaterial();
+		UMaterialInstance* SecondMaterial = MakeConstantMaterial();
+		FPlanetOrbitLine& Flat = WithLines.OrbitLines.AddDefaulted_GetRef();
+		Flat.Material = FirstMaterial;
+		Flat.Radius = 1.5f;
+		WithLines.OrbitLines.AddDefaulted();
+		FPlanetOrbitLine& Tilted = WithLines.OrbitLines.AddDefaulted_GetRef();
+		Tilted.Material = SecondMaterial;
+		Tilted.Radius = 2.f;
+		Tilted.InclinationDeg = 30.f;
+		Tilted.YawDeg = 90.f;
+		AddVisual(*Visual, Sphere);
+		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
+		Planet->VisualDefinition = Visual;
+		Planet->VisualId = TEXT("visual-0");
+		FPlanetSpawnParams Params;
+		Params.Scale = 2.f;
+		Params.SpinAxis = FVector(1., 0., 0.);
+		Planet->InitializeFromSystem(Params);
+		Planet->FinishSpawning(FTransform::Identity);
+		const float BodyRadius = 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
+		TestEqual(TEXT("body radius excludes the lines"), Planet->GetBodyRadiusCm(), BodyRadius);
+		const TArray<UStaticMeshComponent*> Lines = Planet->GetOrbitLines();
+		if (!TestEqual(TEXT("a line without a material is not drawn"), Lines.Num(), 2)) return;
+		TestTrue(TEXT("first line material as it is"), Lines[0]->GetMaterial(0) == FirstMaterial);
+		TestTrue(TEXT("second line material as it is"), Lines[1]->GetMaterial(0) == SecondMaterial);
+		TestEqual(TEXT("line is not spun"), Lines[0]->GetAttachParent(), Planet->GetRootComponent());
+		TestTrue(TEXT("flat line lies across the spin axis"), Lines[0]->GetUpVector().Equals(FVector(1., 0., 0.), 0.001));
+		const double TiltFromAxisDeg = FMath::RadiansToDegrees(FMath::Acos(Lines[1]->GetUpVector() | FVector(1., 0., 0.)));
+		TestEqual(TEXT("tilted line leans by its inclination"), TiltFromAxisDeg, 30., 0.01);
+		TestFalse(TEXT("yaw turns the tilt around the axis"), Lines[1]->GetUpVector().Equals(
+			FQuat::FindBetweenNormals(FVector::UpVector, FVector(1., 0., 0.)).RotateVector(
+				FQuat(FVector::ForwardVector, FMath::DegreesToRadians(30.)).RotateVector(FVector::UpVector)), 0.001));
+		TestTrue(TEXT("line centred on the planet"), Lines[1]->Bounds.Origin.Equals(Planet->GetActorLocation(), 0.01));
+		const FVector LineExtent = Lines[1]->GetStaticMesh()->GetBounds().BoxExtent * Lines[1]->GetRelativeScale3D();
+		TestTrue(TEXT("carrier reaches past the line radius"), LineExtent.X > 2.f * BodyRadius);
+		TestTrue(TEXT("carrier is flat"), LineExtent.Z < 0.1f * BodyRadius);
+		TestFalse(TEXT("line casts no shadow"), Lines[0]->CastShadow);
+		TestEqual(TEXT("line has no collision"), Lines[0]->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		const TArray<float>& LineData = Lines[1]->GetCustomPrimitiveData().Data;
+		if (TestTrue(TEXT("shape given to the line material"), LineData.Num() >= 3))
+		{
+			TestEqual(TEXT("body radius in world units"), LineData[0], BodyRadius);
+			TestEqual(TEXT("line radius over the body radius"), LineData[1], 2.f);
+			TestEqual(TEXT("carrier half thickness over the body radius"),
+				LineData[2] * BodyRadius, static_cast<float>(LineExtent.Z), 0.001f * BodyRadius);
+		}
+		TestEqual(TEXT("no lines without the field"), SpawnPlanet(TEXT("visual-1"), 2.f, 1.5f)->GetOrbitLines().Num(), 0);
+		UStaticMeshComponent* OldLine = Lines[0];
+		Visual->Visuals[0].OrbitLines.Reset();
+		Planet->RerunConstructionScripts();
+		TestFalse(TEXT("old line destroyed"), IsValid(OldLine));
+		TestEqual(TEXT("lines removed on reconstruction"), Planet->GetOrbitLines().Num(), 0);
+	});
+
+	It("draws a shield shell from the body mesh with its own material and the pole axis", [this]()
+	{
+		if (!Sphere) return;
+		FPlanetVisual& WithShield = AddVisual(*Visual, Sphere);
+		UMaterialInstance* ShieldMaterial = MakeConstantMaterial();
+		WithShield.Shield.Material = ShieldMaterial;
+		WithShield.Shield.Radius = 1.5f;
+		AddVisual(*Visual, Sphere);
+		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
+		Planet->VisualDefinition = Visual;
+		Planet->VisualId = TEXT("visual-0");
+		FPlanetSpawnParams Params;
+		Params.Scale = 2.f;
+		Params.CollisionScale = 1.2f;
+		Params.SpinAxis = FVector(0., 2., 0.);
+		Planet->InitializeFromSystem(Params);
+		Planet->FinishSpawning(FTransform::Identity);
+		const float BodyRadius = 2.f * static_cast<float>(Sphere->GetBounds().SphereRadius);
+		TestEqual(TEXT("collision excludes the shield"),
+			Planet->FindComponentByClass<USphereComponent>()->GetScaledSphereRadius(), 1.2f * BodyRadius);
+		UStaticMeshComponent* Shield = Planet->GetShield();
+		if (!TestNotNull(TEXT("shield"), Shield)) return;
+		TestEqual(TEXT("shield uses the body mesh"), Shield->GetStaticMesh().Get(), Sphere);
+		TestTrue(TEXT("shield uses the visual's material as it is"), Shield->GetMaterial(0) == ShieldMaterial);
+		TestEqual(TEXT("shield extent over body radius"), static_cast<float>(Shield->Bounds.SphereRadius), 1.5f * BodyRadius, 0.01f);
+		TestTrue(TEXT("shield centred on the planet"), Shield->Bounds.Origin.Equals(Planet->GetActorLocation(), 0.01));
+		TestEqual(TEXT("shield is not spun"), Shield->GetAttachParent(), Planet->GetRootComponent());
+		TestFalse(TEXT("shield casts no shadow"), Shield->CastShadow);
+		TestEqual(TEXT("shield has no collision"), Shield->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		const TArray<float>& Data = Shield->GetCustomPrimitiveData().Data;
+		if (TestTrue(TEXT("pole axis given to the shield material"), Data.Num() >= 3))
+		{
+			TestTrue(TEXT("unit pole axis"), FVector(Data[0], Data[1], Data[2]).Equals(FVector(0., 1., 0.), 0.001));
+		}
+		TestNull(TEXT("no material draws no shield"), SpawnPlanet(TEXT("visual-1"), 2.f, 1.5f)->GetShield());
+		Visual->Visuals[0].Shield.Material.Reset();
+		Planet->RerunConstructionScripts();
+		TestFalse(TEXT("old shield destroyed"), IsValid(Shield));
+		TestNull(TEXT("shield removed on reconstruction"), Planet->GetShield());
 	});
 
 	It("removes the obsolete glow and material override on reconstruction", [this]()

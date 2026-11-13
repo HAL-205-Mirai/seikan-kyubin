@@ -287,6 +287,200 @@ float3 PlanetGasSurface(
 	return float3(Height, Tint, saturate(Noise * 0.8 + 0.5));
 }
 
+struct FPlanetMagmaLook
+{
+	float3 GlowColor;
+	float Intensity;
+	/** Height below which the surface is magma. */
+	float Level;
+	/** Strength of the glowing ridged cracks; 0 = none. */
+	float Cracks;
+	/** 0 = steady glow, 1 = full pulse. */
+	float Pulse;
+};
+
+struct FPlanetMagma
+{
+	float3 Color;
+	float ReliefHeight;
+	float3 Emissive;
+};
+
+/**
+ * Glowing magma in the low areas and in ridged cracks; the magma is flat, so the relief stops at its level.
+ * NoisePosition is the unwarped terrain sample position and Warp the terrain warp. Terrain (0..1) varies the pulse,
+ * so the pulse needs no noise sample of its own.
+ */
+FPlanetMagma PlanetApplyMagma(
+	float3 Color, float ReliefHeight, float Height, float Terrain, float3 NoisePosition, float3 Warp, float Ice, float Time,
+	FPlanetMagmaLook Look)
+{
+	const float Low = 1.0 - smoothstep(Look.Level - 0.04, Look.Level + 0.04, Height);
+	const float Ridge = 1.0 - abs(PlanetSimplex3D(NoisePosition * 2.5 + Warp * 1.5 + Time * 0.02));
+	const float Crack = pow(Ridge, 12.0) * Look.Cracks;
+	const float Glow = saturate(Low + Crack) * (1.0 - Ice);
+	const float Pulse = 0.75 + 0.25 * sin(Time * 2.0 + (Terrain - 0.5) * 12.0);
+
+	FPlanetMagma Magma;
+	Magma.Color = lerp(Color, Look.GlowColor * 0.25, Glow);
+	Magma.ReliefHeight = max(ReliefHeight, Look.Level);
+	Magma.Emissive = Look.GlowColor * (Look.Intensity * Glow * lerp(1.0, Pulse, Look.Pulse));
+	return Magma;
+}
+
+/** City lights per planet radius on their 3D grid. */
+static const float PlanetCityGridScale = 22.0;
+/** Mean coverage of a grid cell: a light of radius 0.24 cells, lit in half of the cells. */
+static const float PlanetCityMeanCoverage = 0.09;
+
+/**
+ * Round lights on a 3D grid, half of them lit, gathered into regions by one noise sample at NoisePosition.
+ * When a grid cell is smaller than a few pixels, the lights fade into their mean coverage instead of flickering.
+ */
+float PlanetCityLights(float3 UnitPosition, float3 NoisePosition, float Density)
+{
+	const float Region = smoothstep(1.0 - Density, 1.3 - Density, PlanetSimplex3D(NoisePosition * 2.0 + 40.0) * 0.5 + 0.5);
+	const float3 Grid = UnitPosition * PlanetCityGridScale;
+	const float CellsPerPixel = PlanetPixelSize(Grid);
+	const float Lit = float(PlanetHashCell(int3(floor(Grid))).x >> 31u);
+	const float Light = (1.0 - smoothstep(0.18, 0.3, length(frac(Grid) - 0.5))) * Lit;
+	return Region * lerp(Light, PlanetCityMeanCoverage, smoothstep(0.25, 0.5, CellsPerPixel));
+}
+
+struct FPlanetPanelLook
+{
+	/** Lattice cells per planet radius. */
+	float Scale;
+	/** Groove width, in planet radii. */
+	float SeamWidth;
+};
+
+struct FPlanetPanels
+{
+	/** Plate height, 0 in the grooves. */
+	float Height;
+	/** 1 in the groove; a groove thinner than a pixel fades by its pixel coverage instead of flickering. */
+	float Groove;
+	/** Line at the centre of the groove, half the groove width, for the neon seams. */
+	float Line;
+	/** Random value of the plate, 0 to 1. */
+	float Hash;
+};
+
+/** Share of the lattice cells that split into eight smaller plates, so the lattice reads as machinery, not a globe grid. */
+static const float PlanetPanelSplitShare = 0.35;
+
+float PlanetHashToUnit(uint Hash)
+{
+	return float(Hash >> 8u) * (1.0 / 16777216.0);
+}
+
+/** Thin line of Width around Distance 0, at least one pixel wide; its strength keeps the coverage of the thin line. */
+float PlanetThinLine(float Distance, float Width, float PixelSize)
+{
+	const float DrawnWidth = max(Width, PixelSize);
+	return (1.0 - smoothstep(0.0, DrawnWidth, Distance)) * (Width / DrawnWidth);
+}
+
+/**
+ * Machine plates: a 3D lattice cut by the sphere. Each lattice cell is a raised plate with a grooved border.
+ * Height replaces the terrain height; the terrain adds a small unevenness to each plate.
+ */
+FPlanetPanels PlanetPanels(float3 UnitPosition, float Seed, float Terrain, FPlanetPanelLook Look)
+{
+	const float PixelSize = PlanetPixelSize(UnitPosition);
+	const float3 Lattice = UnitPosition * Look.Scale + Seed * 0.37;
+	// Surface distance to each lattice plane: the plane distance divided by how fast that axis changes along the surface.
+	const float3 Rate = sqrt(max(1.0 - UnitPosition * UnitPosition, 1e-3)) * Look.Scale;
+	const float3 Fraction = frac(Lattice);
+	const float3 PlaneDistance = min(Fraction, 1.0 - Fraction) / Rate;
+	float Seam = min(PlaneDistance.x, min(PlaneDistance.y, PlaneDistance.z));
+	float Hash = PlanetHashToUnit(PlanetHashCell(int3(floor(Lattice))).x);
+	if (Hash > 1.0 - PlanetPanelSplitShare)
+	{
+		const float3 FineLattice = Lattice * 2.0;
+		const float3 FineFraction = frac(FineLattice);
+		const float3 FineDistance = min(FineFraction, 1.0 - FineFraction) / (Rate * 2.0);
+		Seam = min(Seam, min(FineDistance.x, min(FineDistance.y, FineDistance.z)));
+		Hash = PlanetHashToUnit(PlanetHashCell(int3(floor(FineLattice))).y);
+	}
+
+	FPlanetPanels Panels;
+	Panels.Groove = PlanetThinLine(Seam, Look.SeamWidth, PixelSize);
+	Panels.Line = PlanetThinLine(Seam, Look.SeamWidth * 0.5, PixelSize);
+	Panels.Height = (0.5 + 0.35 * Hash) * (1.0 - Panels.Groove) + (Terrain - 0.5) * 0.1;
+	Panels.Hash = Hash;
+	return Panels;
+}
+
+struct FPlanetPanelSurface
+{
+	float3 Color;
+	float Roughness;
+	/** Metallic share of the plates: land only. */
+	float Metallic;
+};
+
+/** Per-plate tone and roughness, darker grooves (the cavity is baked into the colour), metallic plates. */
+FPlanetPanelSurface PlanetPanelSurface(float3 Color, float Roughness, float Land, float Groove, float Hash, float PanelMetallic)
+{
+	FPlanetPanelSurface Surface;
+	Surface.Color = Color * (1.0 - (0.15 * Hash + 0.75 * Groove));
+	Surface.Roughness = saturate(Roughness + (Hash - 0.5) * 0.3 + 0.3 * Groove);
+	Surface.Metallic = PanelMetallic * Land;
+	return Surface;
+}
+
+/** Neon in the panel seams, lit only where a narrow wave sweeps over the surface. */
+float PlanetNeonSeams(float3 UnitPosition, float Line, float Time, float Speed)
+{
+	const float Wave = 0.5 + 0.5 * sin(dot(UnitPosition, float3(9.0, 7.0, 5.0)) - Time * Speed);
+	return Line * pow(Wave, 6.0);
+}
+
+/** Width of the bevel strip above a terrace cut, in height units. */
+static const float PlanetBevelStripWidth = 0.03;
+
+/** Light strip just above Edge: the chamfer highlight of a moulded plastic part. Its edges are about one pixel soft. */
+float PlanetBevelStrip(float Value, float Edge)
+{
+	const float Width = abs(ddx(Value)) + abs(ddy(Value)) + 1e-3;
+	const float Offset = Value - Edge;
+	return smoothstep(-Width, Width, Offset) * (1.0 - smoothstep(PlanetBevelStripWidth, PlanetBevelStripWidth + 2.0 * Width, Offset));
+}
+
+/** Toy look: a light strip on the upper edge of each terrace cut. Height is the height that MF_PlanetHeightRamp cuts. */
+float3 PlanetApplyBevel(float3 Color, float Height, float Terrace, float2 TerraceCuts, float Bevel)
+{
+	const float Strips = Terrace * (PlanetBevelStrip(Height, TerraceCuts.x) + PlanetBevelStrip(Height, TerraceCuts.y));
+	return lerp(Color, 1.0, Bevel * 0.35 * saturate(Strips));
+}
+
+/** Glitter flakes per planet radius on their 3D grid. */
+static const float PlanetSparkleGridScale = 40.0;
+
+/**
+ * Glitter flakes that flash with the view angle, on the lit side only. One cell in five has a flake.
+ * The flakes fade out when a grid cell is smaller than a few pixels: a smaller flake would only flicker.
+ */
+float PlanetSparkle(float3 UnitPosition, float3 ViewDirection, float3 Normal, float3 SunDirection, float Time)
+{
+	const float3 Grid = UnitPosition * PlanetSparkleGridScale;
+	const float Fade = 1.0 - smoothstep(0.25, 0.5, PlanetPixelSize(Grid));
+	const uint3 Hash = PlanetHashCell(int3(floor(Grid)));
+	const float3 Random = float3(PlanetHashToUnit(Hash.x), PlanetHashToUnit(Hash.y), PlanetHashToUnit(Hash.z));
+	const float Flake = (1.0 - smoothstep(0.15, 0.4, length(frac(Grid) - 0.5))) * step(0.8, Random.y);
+	const float Flash = pow(max(0.0, sin(dot(ViewDirection, Random * 2.0 - 1.0) * 20.0 + Time * 1.5 + Random.x * 6.2831853)), 12.0);
+	const float Lit = saturate(dot(Normal, SunDirection) * 2.0 + 0.3);
+	return 3.0 * Flake * Flash * Lit * Fade;
+}
+
+/** 1 on the night side, fading out across the terminator; directions are unit vectors in one space. */
+float PlanetNightSide(float3 Normal, float3 SunDirection)
+{
+	return smoothstep(0.15, -0.25, dot(Normal, SunDirection));
+}
+
 /** Cavities are occluded: low relief darkens the ambient light. */
 float PlanetHeightAO(float ReliefHeight, float ReliefMask, float Strength)
 {

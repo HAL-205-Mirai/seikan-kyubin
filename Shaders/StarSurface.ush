@@ -41,15 +41,20 @@ struct FStarSurfaceRim
 };
 
 /**
- * Pattern coverage 0..1 on the unit sphere: warped fBM, optionally cut into flat tones.
+ * Warped fBM 0..1 on the unit sphere; reads only the noise fields of Pattern.
  * UnitPixelSize is PlanetPixelSize(UnitPosition); the caller measures it outside its branch.
  */
-float StarSurfacePatternMask(float3 UnitPosition, float UnitPixelSize, FStarSurfacePattern Pattern)
+float StarSurfacePatternNoise(float3 UnitPosition, float UnitPixelSize, FStarSurfacePattern Pattern)
 {
 	const float3 P = UnitPosition * Pattern.NoiseScale + Pattern.Seed;
 	const float3 Warped = P + PlanetDomainWarp(P, Pattern.FlowOffset) * Pattern.Warp;
-	const float Noise = saturate(PlanetFbm3D(
-		Warped, Pattern.Detail, Pattern.CloseDetail, UnitPixelSize * Pattern.NoiseScale) * 0.8 + 0.5);
+	return saturate(PlanetFbm3D(Warped, Pattern.Detail, Pattern.CloseDetail, UnitPixelSize * Pattern.NoiseScale) * 0.8 + 0.5);
+}
+
+/** Pattern coverage 0..1 on the unit sphere: the pattern noise, optionally cut into flat tones. */
+float StarSurfacePatternMask(float3 UnitPosition, float UnitPixelSize, FStarSurfacePattern Pattern)
+{
+	const float Noise = StarSurfacePatternNoise(UnitPosition, UnitPixelSize, Pattern);
 	const float Smooth = smoothstep(Pattern.TerraceCuts.x, Pattern.TerraceCuts.y, Noise);
 	const float Stepped = (PlanetAAStep(Noise, Pattern.TerraceCuts.x) + PlanetAAStep(Noise, Pattern.TerraceCuts.y)) * 0.5;
 	return lerp(Smooth, Stepped, Pattern.Terrace);
@@ -78,4 +83,30 @@ float3 StarSurfaceEmissive(
 	const float Intensity = lerp(Colors.CoreIntensity, Colors.EdgeIntensity, smoothstep(0.0, 1.0, Edge));
 	const float RimMask = smoothstep(1.0 - max(Rim.Width, 1e-3), 1.0, Edge);
 	return Color * Intensity + Rim.Color * (Rim.Intensity * RimMask);
+}
+
+struct FStarToneSteps
+{
+	float3 LowColor;
+	float3 MidColor;
+	float3 HighColor;
+	/** Noise values of the two tone borders. */
+	float2 Cuts;
+	float Intensity;
+};
+
+/**
+ * Unlit surface whose pattern noise is cut into three flat tones, with a rim colour on the silhouette.
+ * Facing is N.V; RimSoftness is the width of the rim's inner edge.
+ */
+float3 StarToneStepsEmissive(
+	float3 UnitPosition, float Facing, FStarSurfacePattern Pattern, FStarToneSteps Tones, FStarSurfaceRim Rim, float RimSoftness)
+{
+	const float Noise = StarSurfacePatternNoise(UnitPosition, PlanetPixelSize(UnitPosition), Pattern);
+	// With no sea, the height ramp is exactly the three-tone cut of the planet surfaces.
+	const FPlanetHeightRamp Ramp = PlanetHeightRamp(Noise, 0.0, 1.0, Tones.Cuts, 0.0,
+		Tones.LowColor, Tones.LowColor, Tones.LowColor, Tones.MidColor, Tones.HighColor, 1.0, 1.0);
+	const float Edge = 1.0 - saturate(Facing);
+	const float RimMask = smoothstep(1.0 - Rim.Width, 1.0 - Rim.Width + RimSoftness + 1e-3, Edge);
+	return Ramp.Color * Tones.Intensity + Rim.Color * (Rim.Intensity * RimMask);
 }

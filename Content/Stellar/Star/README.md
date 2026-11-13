@@ -15,8 +15,11 @@ Shaders/
 Content/Stellar/Star/
 ├─ M_Star_Surface       Master material of the star body (Unlit, Opaque)
 ├─ MI_Star_Sun          Used by the PrimaryMesh of BP_Star
+├─ M_Star_ToneSteps     Master material of a star body cut into three flat tones (Unlit, Opaque)
+├─ MI_Star_NeonStar     Not used by any Blueprint or DataAsset yet
 ├─ M_StarCorona         Master material of the corona shell (Unlit, Additive, no depth test)
-└─ MI_StarCorona_Sun    Used by the GlowShell of BP_Star
+├─ MI_StarCorona_Sun    Used by the GlowShell of BP_Star
+└─ MI_StarCorona_NeonStar  Corona for MI_Star_NeonStar; not used yet
 ```
 
 - Components of `BP_Star` (all meshes are `Content/Stellar/Meshes/SM_StellarSphere`):
@@ -77,6 +80,32 @@ Parameters ─┴→ StarSurfaceEmissive ─→ Emissive Color
 ## 3. MI_Star_Sun
 
 - Parent: `M_Star_Surface`. No overrides: all values are the parent defaults.
+
+## 3a. M_Star_ToneSteps
+
+- Purpose: a star body whose pattern noise is cut into three flat tones, with a rim color on the silhouette. `M_Star_Surface` cannot give this look: its color comes from the edge gradient, and its pattern blends toward one color only.
+- Settings: Surface, Unlit, Opaque. The only output is Emissive Color. It is a copy of `M_Star_Surface`, so the graph inputs are the same (`MF_PlanetCoords.UnitPosition`, `Facing`, `Time`).
+- `.ush`: `StarToneStepsEmissive`, `StarSurfacePatternNoise` (`StarSurface.ush`); `PlanetHeightRamp` (`PlanetSurface.ush`).
+- Behavior:
+  - `Noise` = the same warped fBM as the pattern of `M_Star_Surface` (`StarSurfacePatternNoise`; only the noise fields of the pattern struct are read).
+  - Color = `PlanetHeightRamp` with no sea and `Terrace` 1: `LowColor` below `TerraceCutLow`, `MidColor` up to `TerraceCutHigh`, `HighColor` above; the edges are anti-aliased.
+  - Result = `Color × Intensity + RimColor × RimIntensity × smoothstep(1 − RimWidth, 1 − RimWidth + RimSoftness, 1 − Facing)`.
+- Parameters (the value in parentheses is the default, and also the value in `MI_Star_NeonStar`):
+
+| Group | Parameter |
+|---|---|
+| 01 Colors | `LowColor` (#ff4fb0), `MidColor` (#ffb040), `HighColor` (#fff6d0), `Intensity` (1.1) |
+| 02 Pattern | `Seed` (0), `NoiseScale` (1.5), `Warp` (1.2), `Detail` (2), `CloseDetail` (4), `FlowSpeed` (0.15), `TerraceCutLow` (0.42), `TerraceCutHigh` (0.6) |
+| 03 Rim | `RimColor` (#40f0ff), `RimIntensity` (1.5), `RimWidth` (0.3), `RimSoftness` (0.06) |
+
+- Cost: 457 pixel shader instructions; 3 simplex per pixel (warp 1, fBM 2), up to `CloseDetail` more near the surface.
+- Prototype equivalent: the `Neon Star` preset of Stylized PBR v2.0 (`galleryPresets.ts`): the parametric surface with `surfaceEmissive` 1.1 and the stylize rim. The prototype planet spin (9°/s) is not in the material.
+
+## 3b. MI_Star_NeonStar, MI_StarCorona_NeonStar
+
+- `MI_Star_NeonStar`: parent `M_Star_ToneSteps`, no overrides.
+- `MI_StarCorona_NeonStar`: parent `M_StarCorona`; `InnerColor` #40f0ff (the rim color), `OuterColor` #ff4fb0 (the low tone). The prototype halo is a sun-lit atmosphere shell; a star uses the corona instead.
+- No Blueprint or DataAsset uses them yet. To use them, set them on `PrimaryMesh` and `GlowShell` of a copy of `BP_Star`.
 
 ## 4. M_StarCorona
 
