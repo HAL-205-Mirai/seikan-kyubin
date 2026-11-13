@@ -1,44 +1,44 @@
-# Planet 材質
+# Planet materials
 
-這個檔案說明 `Content/Stellar/Planet/` 內的 material、Material Function（MF）及相關 shader 檔案，令讀者不需要打開 binary 資產。
+This file describes the materials, the Material Functions (MF) and the related shader files in `Content/Stellar/Planet/`, so that a reader does not need to open the binary assets.
 
-- 更新規則：建立或修改 MF、material、`.ush` 的同一個 commit 內更新這個檔案。
-- 兩者不一致時以資產為準，並立即修正這個檔案。
-- Editor 不識別 `.md`：這個檔案不會出現在 Content Browser，cook 時亦不會打包。
+- Update rule: update this file in the same commit that creates or changes an MF, a material or a `.ush` file.
+- If this file and the assets do not agree, the assets are correct. Fix this file immediately.
+- The editor does not recognize `.md`: this file does not show in the Content Browser, and the cook does not package it.
 
-## 1. 結構
+## 1. Structure
 
 ```
 Shaders/
-├─ PlanetNoise.ush      simplex noise、fBM、domain warp
-└─ PlanetSurface.ush    height ramp、craters、gas bands、storm、polar cap、AO、normal、anti-aliased step、clouds、stylize
-                        （內部 include PlanetNoise.ush）
-├─ PlanetAtmosphere.ush 大氣的 ray march
-└─ PlanetRing.ush       光環的表面，以及光環投在星球上的陰影
+├─ PlanetNoise.ush      simplex noise, fBM, domain warp
+└─ PlanetSurface.ush    height ramp, craters, gas bands, storm, polar cap, AO, normal, anti-aliased step, clouds, stylize
+                        (includes PlanetNoise.ush)
+├─ PlanetAtmosphere.ush Ray march of the atmosphere
+└─ PlanetRing.ush       Ring surface, and the ring shadow on the planet
 Content/Stellar/Planet/
-├─ Functions/           MF：每個 MF 是一個 Custom node，呼叫 .ush 內的一個函數
-├─ M_Planet_Terrain     表面的 master material（Default Lit、Opaque、world-space normal）
+├─ Functions/           MFs: each MF is one Custom node that calls one function in a .ush file
+├─ M_Planet_Terrain     Master material of the surface (Default Lit, Opaque, world-space normal)
 ├─ MI_Planet_KawaiiTerra
 ├─ MI_Planet_MochiMoon
-│  └─ MI_Planet_Mercury、MI_Planet_Venus、MI_Planet_Mars（parent 是 MI_Planet_MochiMoon）
-├─ M_Planet_GasGiant    氣體巨星表面的 master material（設定與 M_Planet_Terrain 相同）
+│  └─ MI_Planet_Mercury, MI_Planet_Venus, MI_Planet_Mars (parent is MI_Planet_MochiMoon)
+├─ M_Planet_GasGiant    Master material of the gas giant surface (same settings as M_Planet_Terrain)
 ├─ MI_Planet_GasGiant
-│  └─ MI_Planet_Jupiter、MI_Planet_Saturn、MI_Planet_Uranus、MI_Planet_Neptune（parent 是 MI_Planet_GasGiant）
-├─ M_PlanetRing         光環的 master material（Unlit、Translucent、不做 depth test）
-├─ MI_PlanetRing_Saturn、MI_PlanetRing_Uranus、MI_PlanetRing_Neptune
-├─ M_PlanetAtmosphere   大氣外殼的 master material（Unlit、Additive、不做 depth test）
+│  └─ MI_Planet_Jupiter, MI_Planet_Saturn, MI_Planet_Uranus, MI_Planet_Neptune (parent is MI_Planet_GasGiant)
+├─ M_PlanetRing         Master material of the ring (Unlit, Translucent, no depth test)
+├─ MI_PlanetRing_Saturn, MI_PlanetRing_Uranus, MI_PlanetRing_Neptune
+├─ M_PlanetAtmosphere   Master material of the atmosphere shell (Unlit, Additive, no depth test)
 ├─ MI_PlanetAtmosphere_KawaiiTerra
 ├─ MI_PlanetAtmosphere_MochiMoon
-├─ MI_PlanetAtmosphere_Venus、MI_PlanetAtmosphere_Mars
-├─ MI_PlanetAtmosphere_Jupiter、MI_PlanetAtmosphere_Saturn
-└─ MI_PlanetAtmosphere_Uranus、MI_PlanetAtmosphere_Neptune
+├─ MI_PlanetAtmosphere_Venus, MI_PlanetAtmosphere_Mars
+├─ MI_PlanetAtmosphere_Jupiter, MI_PlanetAtmosphere_Saturn
+└─ MI_PlanetAtmosphere_Uranus, MI_PlanetAtmosphere_Neptune
 ```
 
-- 邏輯放在 `.ush`（文字檔，可以 diff 及 review）；MF 只是 material graph 的介面。
-- Custom node 以 `Include File Paths` 引用 `/Project/PlanetNoise.ush` 或 `/Project/PlanetSurface.ush`。Engine 在啟動時把專案的 `Shaders/` 資料夾 mapping 為 `/Project`。
-- 修改 `.ush` 後，如果 material 沒有自動重新編譯，在 Material Editor 按 Apply，或執行 console command `recompileshaders changed`。
+- The logic is in the `.ush` files (text files that you can diff and review). The MFs are only the material graph interface.
+- A Custom node uses `Include File Paths` to include `/Project/PlanetNoise.ush` or `/Project/PlanetSurface.ush`. At startup, the engine maps the project `Shaders/` folder to `/Project`.
+- After you change a `.ush` file, if the material does not recompile automatically, click Apply in the Material Editor, or run the console command `recompileshaders changed`.
 
-## 2. 資料流（`M_Planet_Terrain`）
+## 2. Data flow (`M_Planet_Terrain`)
 
 ```
 MF_PlanetCoords ─ UnitPosition ─→ × NoiseScale + Seed ─→ P
@@ -47,7 +47,7 @@ MF_PlanetCoords ─ UnitPosition ─→ × NoiseScale + Seed ─→ P
 Terrain ─→ [static switch Craters] + MF_PlanetCraters(UnitPosition, Seed, CraterScale, CraterDensity) × CraterStrength = Height
 Height ─→ MF_PlanetHeightRamp ─→ Color, Roughness, ReliefHeight
            └→ MF_PlanetPolarCap(Latitude, Terrain) ─→ Color, Roughness, ReliefMask
-              └→ [static switch Clouds] MF_PlanetClouds(UnitPosition, PoleAxis, MF_SunDir.Direction, Billow = MF_DomainWarp 的 Warp.R)
+              └→ [static switch Clouds] MF_PlanetClouds(UnitPosition, PoleAxis, MF_SunDir.Direction, Billow = Warp.R of MF_DomainWarp)
                  ─→ Color → Base Color
                     Roughness → Roughness
                     ReliefMask
@@ -56,727 +56,727 @@ ReliefHeight, ReliefMask, HeightAO ─→ MF_HeightAO ─→ Ambient Occlusion
 Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 ```
 
-- `Clouds` 關閉時，`MF_PlanetPolarCap` 的輸出直接使用，雲的計算不會編譯進 shader。
-- `Craters` 關閉時，`Terrain` 直接作為 `Height`，隕石坑的計算不會編譯進 shader。
-- `MF_PlanetPolarCap` 的 `Terrain` 輸入使用沒有隕石坑的 `Terrain`。
+- When `Clouds` is off, the output of `MF_PlanetPolarCap` is used directly, and the cloud calculation is not compiled into the shader.
+- When `Craters` is off, `Terrain` is used directly as `Height`, and the crater calculation is not compiled into the shader.
+- The `Terrain` input of `MF_PlanetPolarCap` uses the `Terrain` without craters.
 
-- 高度來源（Terrain）是這個 family 專用；之後的 ramp、cap、normal、AO 是所有 family 共用。
-- `MF_FBM3D` 及 `MF_DomainWarp` 是地形的 noise 入口。
-- 以 Volume Texture 代替 noise 的做法已試驗並放棄：128³、每格 16 個 texel 時，貼近星球會看到 texel 的格線及鋸齒（2026-11-12）。
+- The height source (Terrain) is specific to this family. The ramp, cap, normal and AO after it are shared by all families.
+- `MF_FBM3D` and `MF_DomainWarp` are the noise entry points for the terrain.
+- Replacing the noise with a Volume Texture was tested and rejected: at 128³ with 16 texels per cell, the texel grid lines and aliasing are visible near the planet (2026-11-12).
 
 ## 3. Material Functions
 
-所有 MF 在 Material Function library 的 `Planet` 分類。預設值一欄為空，表示必須連接。
+All MFs are in the `Planet` category of the Material Function library. An empty default value means the input must be connected.
 
 ### MF_PlanetCoords
 
-- 用途：提供星球表面 pixel 的球面座標。
-- 使用者：`M_Planet_Terrain`。
+- Purpose: gives the spherical coordinates of a pixel on the planet surface.
+- Used by: `M_Planet_Terrain`.
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `UnitPosition` | V3 | Mesh space 內由球心指向 pixel 的方向，長度 1。跟隨星球自轉 |
-| `PoleAxis` | V3 | Mesh space 的自轉軸，長度 1 |
-| `Latitude` | S | `dot(UnitPosition, PoleAxis)`：南極 -1，赤道 0，北極 1 |
+| `UnitPosition` | V3 | Direction from the sphere center to the pixel in mesh space, length 1. Follows the planet spin |
+| `PoleAxis` | V3 | Spin axis in mesh space, length 1 |
+| `Latitude` | S | `dot(UnitPosition, PoleAxis)`: south pole -1, equator 0, north pole 1 |
 
-- 行為：
-  - `UnitPosition = normalize(World Position 轉為 Local)`。
-  - `PoleAxis` 讀取 Custom Primitive Data slot 0–2（vector parameter `PoleAxis`，佔用 slot 0–3）。
-  - 長度平方小於 0.5 時改用 +Z。原因：沒有設定 Custom Primitive Data 的 primitive 讀到的是 0，不是 parameter 的預設值（例如 Material Editor 的 preview）。
-- 限制：mesh 必須是以 pivot 為中心的球體。沒有輸入。
+- Behavior:
+  - `UnitPosition = normalize(World Position transformed to Local)`.
+  - `PoleAxis` reads Custom Primitive Data slots 0–2 (vector parameter `PoleAxis`, uses slots 0–3).
+  - If the squared length is less than 0.5, +Z is used. Reason: a primitive with no Custom Primitive Data set reads 0, not the parameter default (for example, the Material Editor preview).
+- Limits: the mesh must be a sphere centered on its pivot. No inputs.
 
 ### MF_FBM3D
 
-- 用途：在 3D 位置取 fractal simplex noise。
-- `.ush`：`PlanetFbm3D`（`PlanetNoise.ush`）。
+- Purpose: samples fractal simplex noise at a 3D position.
+- `.ush`: `PlanetFbm3D` (`PlanetNoise.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `Position` | V3 |  | 取樣位置；1 單位是一個 noise cell |
-| `Octaves` | S | 3 | 任何距離都計算的 octave 數目，1 至 6 |
-| `CloseOctaves` | S | 0 | 鏡頭接近時在 `Octaves` 之上追加的 octave 數目上限。0 = 不追加 |
+| `Position` | V3 |  | Sample position; 1 unit is one noise cell |
+| `Octaves` | S | 3 | Number of octaves calculated at all distances, 1 to 6 |
+| `CloseOctaves` | S | 0 | Maximum number of octaves added on top of `Octaves` when the camera is near. 0 = none added |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `Noise` | S | 約 -1 至 1 |
+| `Noise` | S | About -1 to 1 |
 
-- 行為：每個 octave 的振幅是上一個的一半（由 0.5 開始），位置為 `p × 2.03 + 11.7`。
-- 追加的 octave（`PlanetFbm3D` 的四個參數版本）：
-  - 第 n 個 octave 的紋理闊度約是 `1 ÷ 2.03ⁿ` 個 noise cell。它只在這個闊度大於 3 個 pixel（`PlanetFbmMinFeaturePixels`）時加入；更細的 octave 小於 pixel，只會閃爍。
-  - Pixel 的大小由 `PlanetPixelSize`（`ddx`／`ddy`）量度。可用的 octave 數目 = `1 − log(pixel 大小 × 3) ÷ log(2.03)`，限制在 `Octaves` 至 `Octaves + CloseOctaves` 之間。
-  - 數目是小數：最後一個 octave 按小數部分加權，所以鏡頭移動時細節是淡入，不會跳變。
-  - 總數上限是 10（`PlanetFbmMaxOctaves`）。
-  - 追加不只在貼近時發生：星體在畫面上愈大，可用的 octave 愈多。星體佔畫面高度約三分之一時已經有部分追加的 octave。
-  - `PlanetPixelSize` 不可以在分支或迴圈內呼叫；在分支內取樣的函式（`PlanetGasNoise`、`StarSurfacePatternMask`）由呼叫者在分支之前量度後傳入。
-- 兩個參數的版本 `PlanetFbm3D(p, Octaves)` 不追加；雲使用這個版本。
-- 成本：每個 octave 一次 simplex 計算。貼近時最多是 `Octaves + CloseOctaves` 次。
-- Custom node 的 `Include File Paths` 是 `/Project/PlanetNoise.ush`。Monolith 不能在 material function 內設定這個欄位，亦不能更新 function 內的 Custom node：需要以 `build_function_graph` 新增節點、接線、刪除舊節點，然後以 editor Python 設定 `include_file_paths`（2026-11-13）。
-- 原型對應：`src/shaders/planet.ts` 的 `planetFbm`。
+- Behavior: each octave has half the amplitude of the previous one (starting at 0.5). The position is `p × 2.03 + 11.7`.
+- Added octaves (the four-parameter version of `PlanetFbm3D`):
+  - The feature width of octave n is about `1 ÷ 2.03ⁿ` noise cells. It is added only when this width is more than 3 pixels (`PlanetFbmMinFeaturePixels`); a finer octave is smaller than a pixel and only flickers.
+  - `PlanetPixelSize` (`ddx`/`ddy`) measures the pixel size. Usable octaves = `1 − log(pixel size × 3) ÷ log(2.03)`, clamped between `Octaves` and `Octaves + CloseOctaves`.
+  - The count is fractional: the last octave is weighted by the fractional part, so detail fades in when the camera moves and does not jump.
+  - The total maximum is 10 (`PlanetFbmMaxOctaves`).
+  - Octaves are added not only near the surface: the larger the body is on screen, the more octaves are usable. When the body fills about one third of the screen height, some added octaves are already present.
+  - Do not call `PlanetPixelSize` inside a branch or a loop. Functions that sample inside a branch (`PlanetGasNoise`, `StarSurfacePatternMask`) get the value from the caller, which measures it before the branch.
+- The two-parameter version `PlanetFbm3D(p, Octaves)` adds no octaves. The clouds use this version.
+- Cost: one simplex per octave. Near the surface, up to `Octaves + CloseOctaves`.
+- The `Include File Paths` of the Custom node is `/Project/PlanetNoise.ush`. Monolith cannot set this field inside a material function, and cannot update a Custom node inside a function: use `build_function_graph` to add the node, connect it and delete the old node, then set `include_file_paths` with editor Python (2026-11-13).
+- Prototype equivalent: `planetFbm` in `src/shaders/planet.ts`.
 
 ### MF_DomainWarp
 
-- 用途：產生三個數值，用來偏移取樣位置。
-- `.ush`：`PlanetDomainWarp`、`PlanetSimplex3DWithGradient`（`PlanetNoise.ush`）。
+- Purpose: gives three values that offset the sample position.
+- `.ush`: `PlanetDomainWarp`, `PlanetSimplex3DWithGradient` (`PlanetNoise.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `Position` | V3 |  | 取樣位置 |
-| `FlowOffset` | S | 0 | `Time × FlowSpeed`；0 是靜止 |
+| `Position` | V3 |  | Sample position |
+| `FlowOffset` | S | 0 | `Time × FlowSpeed`; 0 is still |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `Warp` | V3 | 每個 channel 約 -1 至 1。乘以 warp 強度後加到位置 |
+| `Warp` | V3 | Each channel about -1 to 1. Multiply by the warp strength, then add to the position |
 
-- 行為：三個數值是一次 simplex noise 沿 X、Y、Z 的斜率，除以 `PlanetSimplexGradientSpread`（4.44）後與 noise 值有相同的分佈闊度。
-  - 斜率由 noise 的公式直接得出，不需要額外取樣。
-  - 與三次獨立 noise 的分別：位置會被推向 noise 的高處或低處，圖案帶有收束及漩渦的形狀。
-  - `Warp` 的 R channel 同時供 `MF_PlanetClouds` 的 `Billow` 使用。
-- 成本：一次 simplex 計算。
-- 原型對應：`planetHeight` 開頭的 `warp`。原型用三次獨立的 noise；這裏為了成本改用斜率。
+- Behavior: the three values are the X, Y and Z slopes of one simplex noise, divided by `PlanetSimplexGradientSpread` (4.44) so that they have the same spread as the noise value.
+  - The slopes come directly from the noise formula and need no extra samples.
+  - Difference from three independent noises: positions are pushed toward the high or low areas of the noise, so the pattern gets converging and swirl shapes.
+  - The R channel of `Warp` is also used as `Billow` by `MF_PlanetClouds`.
+- Cost: one simplex.
+- Prototype equivalent: the `warp` at the start of `planetHeight`. The prototype uses three independent noises; this version uses the slopes to reduce cost.
 
 ### MF_PlanetCraters
 
-- 用途：產生隕石坑的高度偏移：碗形凹陷加凸起的坑邊。加到 terrain 的高度後再進入 `MF_PlanetHeightRamp`，所以顏色、normal 及 AO 自動跟隨。
-- `.ush`：`PlanetCraterHeight`（`PlanetSurface.ush`）、`PlanetHashCell`（`PlanetNoise.ush`）。
+- Purpose: gives the crater height offset: a bowl-shaped dip with a raised rim. It is added to the terrain height before `MF_PlanetHeightRamp`, so the color, normal and AO follow automatically.
+- `.ush`: `PlanetCraterHeight` (`PlanetSurface.ush`), `PlanetHashCell` (`PlanetNoise.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `UnitPosition` | V3 |  | 來自 `MF_PlanetCoords` |
-| `Seed` | S | 0 | 移動隕石坑的格網 |
-| `Scale` | S | 4 | 每個星球半徑的格數。數值大 = 坑較細較多 |
-| `Density` | S | 0.5 | 有隕石坑的格子比例，0 至 1 |
+| `UnitPosition` | V3 |  | From `MF_PlanetCoords` |
+| `Seed` | S | 0 | Moves the crater grid |
+| `Scale` | S | 4 | Cells per planet radius. Larger value = smaller and more craters |
+| `Density` | S | 0.5 | Fraction of cells that have a crater, 0 to 1 |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `HeightOffset` | S | 坑底約 -0.18，坑邊約 0.09，坑外 0。重疊的坑會相加 |
+| `HeightOffset` | S | About -0.18 at the crater floor, about 0.09 at the rim, 0 outside. Overlapping craters add together |
 
-- 行為：
-  - 3D 格網，每個有坑的格子有一個坑：中心在格內的隨機位置，半徑是 0.15 至 0.33 格。
-  - 以坑的半徑為單位的距離 `d`：`d < 1` 是碗（`d² - 1`）；坑邊在 `d = 1`，闊度至 `d = 0.5` 及 `1.5`。
-  - 坑的影響範圍最遠是 1.5 × 0.33 = 0.5 格，所以每個 pixel 只需檢查最近的 2×2×2 = 8 格。修改 `PlanetCraterRadiusRange` 時必須保持這個上限，否則坑會在格的邊界被切斷。
-  - 一格小於 4 個 pixel（每個 pixel 0.25 格）時隕石坑完全淡出，由每個 pixel 0.08 格開始；淡出後不執行迴圈。
-  - Hash 是整數運算（PCG3D），每格一次，不同 GPU 的結果相同。
-- 限制：只可以在 pixel shader 使用。球面只切過 3D 格網的一部分，所以畫面上坑的數目少於 `Density` 的比例，大小亦不一。
-- 成本：8 格，每格一次 hash；沒有 simplex 計算。
-- 原型對應：`planetHeight` 的「Craters」。原型檢查 27 格、每格兩次 `sin` hash、坑的半徑是 0.25 至 0.55 格、坑邊用 `exp`；這裏為了成本改為 8 格，所以同一個 `Scale` 之下坑較細。
+- Behavior:
+  - 3D grid, one crater per crater cell: the center is at a random position in the cell, the radius is 0.15 to 0.33 cells.
+  - Distance `d` in units of the crater radius: `d < 1` is the bowl (`d² - 1`); the rim is at `d = 1`, with a width out to `d = 0.5` and `1.5`.
+  - A crater reaches at most 1.5 × 0.33 = 0.5 cells, so each pixel checks only the nearest 2×2×2 = 8 cells. If you change `PlanetCraterRadiusRange`, keep this limit, or craters are cut at the cell borders.
+  - When a cell is smaller than 4 pixels (0.25 cells per pixel), the craters are fully faded out; the fade starts at 0.08 cells per pixel. After the fade, the loop does not run.
+  - The hash is integer math (PCG3D), once per cell, and gives the same result on all GPUs.
+- Limits: pixel shader only. The sphere cuts through only part of the 3D grid, so the number of craters on screen is less than the `Density` fraction, and their sizes vary.
+- Cost: 8 cells, one hash per cell; no simplex.
+- Prototype equivalent: "Craters" in `planetHeight`. The prototype checks 27 cells, uses two `sin` hashes per cell, a crater radius of 0.25 to 0.55 cells, and `exp` for the rim. This version uses 8 cells to reduce cost, so craters are smaller at the same `Scale`.
 
 ### MF_PlanetGasSurface
 
-- 用途：氣體巨星的表面圖案：被 noise 彎曲的緯度色帶，以及一個把色帶捲成螺旋並持續旋轉的風暴。`Height` 交給 `MF_PlanetHeightRamp`（`SeaLevel` 0）轉為顏色。
-- `.ush`：`PlanetGasSurface`、`PlanetGasBandHeight`、`PlanetGasNoise`（`PlanetSurface.ush`）；`PlanetHashCell`、`PlanetFbm3D`、`PlanetDomainWarp`（`PlanetNoise.ush`）。
-- 使用者：`M_Planet_GasGiant`。Noise 在這個 MF 內計算，不經過 `MF_FBM3D` 及 `MF_DomainWarp`：風暴需要在扭曲後的位置重新取樣。
-- 所有輸入必須連接，沒有預設值。Custom node 的程式碼只是把輸入填入三個 struct，然後呼叫 `PlanetGasSurface`。
+- Purpose: the gas giant surface pattern: latitude bands bent by noise, and one storm that rolls the bands into a spiral and turns continuously. `MF_PlanetHeightRamp` (`SeaLevel` 0) changes `Height` into color.
+- `.ush`: `PlanetGasSurface`, `PlanetGasBandHeight`, `PlanetGasNoise` (`PlanetSurface.ush`); `PlanetHashCell`, `PlanetFbm3D`, `PlanetDomainWarp` (`PlanetNoise.ush`).
+- Used by: `M_Planet_GasGiant`. The noise is calculated in this MF, not through `MF_FBM3D` and `MF_DomainWarp`: the storm must sample again at the warped position.
+- All inputs must be connected; there are no defaults. The Custom node code only fills three structs with the inputs, then calls `PlanetGasSurface`.
 
-| 輸入 | 類型 | 說明 |
+| Input | Type | Description |
 |---|---|---|
-| `UnitPosition`、`PoleAxis` | V3 | 來自 `MF_PlanetCoords` |
-| `Time` | S | 秒；驅動 noise 的流動及風暴的旋轉 |
-| `Seed` | S | 移動 noise，並改變每條色帶的高度 |
-| `NoiseScale`、`Warp`、`Detail`、`CloseDetail`、`FlowSpeed` | S | 與 `M_Planet_Terrain` 的同名參數相同 |
-| `BandStretch` | S | Noise 沿東西方向拉長的倍數 |
-| `BandFrequency` | S | 每個半球的色帶數目 |
-| `BandTurbulence` | S | Noise 為 1 時色帶邊緣移動的距離，以色帶闊度為單位 |
-| `BandVariation` | S | 0：色帶在 0 與 1 之間交替。1：每條色帶是隨機高度 |
-| `BandSoftness` | S | 兩條色帶之間混合範圍的一半，以色帶闊度為單位。0 = 硬邊，0.5 = 平滑的波浪 |
-| `BandStreaks` | S | Noise 改變色帶內部高度的幅度（色帶內的細紋） |
-| `BandPolarTurbulence` | S | 兩極額外的擾動，是 `BandTurbulence` 的倍數 |
-| `StormAmount` | S | 0 = 沒有風暴：沒有扭曲，沒有染色 |
-| `StormLatitudeDeg`、`StormLongitudeDeg` | S | 風暴中心；經度 0 是固定在 mesh 上的一個方向 |
-| `StormSize` | V2 | 橢圓的半徑（星球半徑）：東、北 |
-| `StormTwist` | S | 風暴中心的旋轉量（radians）。0 = 沒有螺旋；正負號決定方向 |
-| `StormInfluence` | S | 扭曲在這個倍數的橢圓半徑處減至 0；最少 1 |
-| `StormEdgeSoftness` | S | 染色邊緣的闊度（橢圓半徑）。0 = 硬邊 |
-| `StormRimDarkness` | S | 邊緣內側一圈深色環減去的高度 |
-| `StormSpinDegPerSec` | S | 風暴中心的旋轉速度；0 = 靜止 |
+| `UnitPosition`, `PoleAxis` | V3 | From `MF_PlanetCoords` |
+| `Time` | S | Seconds; drives the noise flow and the storm spin |
+| `Seed` | S | Moves the noise, and changes the height of each band |
+| `NoiseScale`, `Warp`, `Detail`, `CloseDetail`, `FlowSpeed` | S | Same as the parameters with the same names in `M_Planet_Terrain` |
+| `BandStretch` | S | How much the noise is stretched east–west |
+| `BandFrequency` | S | Number of bands per hemisphere |
+| `BandTurbulence` | S | How far the band edges move when the noise is 1, in band widths |
+| `BandVariation` | S | 0: bands alternate between 0 and 1. 1: each band has a random height |
+| `BandSoftness` | S | Half the blend range between two bands, in band widths. 0 = hard edge, 0.5 = smooth wave |
+| `BandStreaks` | S | How much the noise changes the height inside a band (fine streaks in the band) |
+| `BandPolarTurbulence` | S | Extra turbulence at the poles, as a multiple of `BandTurbulence` |
+| `StormAmount` | S | 0 = no storm: no warp, no tint |
+| `StormLatitudeDeg`, `StormLongitudeDeg` | S | Storm center; longitude 0 is a fixed direction on the mesh |
+| `StormSize` | V2 | Ellipse radii (planet radii): east, north |
+| `StormTwist` | S | Rotation at the storm center (radians). 0 = no spiral; the sign sets the direction |
+| `StormInfluence` | S | The warp goes to 0 at this multiple of the ellipse radius; minimum 1 |
+| `StormEdgeSoftness` | S | Width of the tint edge (ellipse radii). 0 = hard edge |
+| `StormRimDarkness` | S | Height subtracted for a dark ring inside the edge |
+| `StormSpinDegPerSec` | S | Spin speed of the storm center; 0 = still |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `Height` | S | 0 至 1 |
-| `StormTint` | S | 風暴顏色的混合量，0 至 1 |
-| `Noise` | S | 色帶的 noise，0 至 1（供 `MF_PlanetPolarCap` 的 `Terrain`） |
+| `Height` | S | 0 to 1 |
+| `StormTint` | S | Blend amount of the storm color, 0 to 1 |
+| `Noise` | S | Band noise, 0 to 1 (for the `Terrain` input of `MF_PlanetPolarCap`) |
 
-- 行為（色帶）：
-  - Noise 的取樣位置先把垂直於極軸的部分除以 `BandStretch`，所以擾動是沿緯度流動的長條。
-  - `Band = Latitude × BandFrequency + Noise × BandTurbulence × (1 + BandPolarTurbulence × Latitude²)`；色帶的中心在整數位置。
-  - 每條色帶的高度 = `lerp(色帶編號的奇偶, hash, Variation)`。`Variation` 0.5 時色帶保持深淺交替，同時每條的顏色不同。
-  - 每個 pixel 只混合最近的兩條色帶。混合範圍不會小於一個 pixel，所以硬邊有 anti-aliasing；遠距離時色帶小於一個 pixel，結果是兩條色帶的平均。
-  - `Latitude` 是沿極軸的位置（緯度的 sine），所以色帶沿極軸等距，接近兩極時在表面上較闊。
-  - 最後加上 `Noise × BandStreaks`。
-- 行為（風暴）：
-  - 風暴不是覆蓋在色帶上的顏色。它把色帶及 noise 的取樣位置繞風暴中心旋轉：角度在中心是 `StormTwist`，向外按 `(1 − 距離 ÷ StormInfluence)²` 減至 0。直的色帶因此被捲成螺旋，附近的色帶亦會彎曲。
-  - 位置在風暴中心的切面上量度（東、北兩個方向，除以 `StormSize`），旋轉沿橢圓進行。不使用 `atan`，沒有經線接縫。只影響中心所在的半球。
-  - 旋轉動畫：直接以時間增加角度，螺旋會無限收緊成細線。所以圖案計算兩次，兩者相差半個週期，各自在 2 radians（`PlanetGasStormWindUpRadians`）之內由鬆到緊，然後重新開始；一個在重新開始時，畫面顯示的是另一個。
-  - 只有扭曲範圍內的 pixel（`StormInfluence` 倍的橢圓）計算兩次；範圍外只計算一次。分支內沒有 `ddx`／`ddy`（色帶的 pixel 闊度在分支之前量度），所以 compiler 可以保留分支。
-  - 染色：`StormTint` = 橢圓內（邊緣闊度 `StormEdgeSoftness`）× `StormAmount`，淺色的色帶只染 70%，令螺旋在風暴內仍然可見。邊緣內側的高度減去 `StormRimDarkness`，成為一圈深色環。
-- 限制：只可以在 pixel shader 使用。只有一個風暴。`StormTwist` 太大時螺旋的條紋會小於一個 pixel。
-- 成本：風暴範圍外 4 次 simplex（warp 1、noise 3）；範圍內 8 次。鏡頭接近時每次 noise 最多再加 `CloseDetail` 次（見 `MF_FBM3D`）。
-- 追加的 octave 以沿極軸方向（沒有拉長）的 pixel 大小計算；風暴範圍內的 pixel 大小乘以 `1 + |旋轉角度|`，與色帶的處理相同。
-- 原型對應：`planetHeight` 的「Gas-giant bands」（`sin` 條紋）及 `planetRecipe.ts` recipe 2（每條色帶以 hash 選色、一個單色橢圓的 storm）。色帶合併為一條公式；風暴改為扭曲取樣位置。差速自轉及 `bandTwist` 沒有移植。
+- Behavior (bands):
+  - Before the noise is sampled, the part of the position perpendicular to the pole axis is divided by `BandStretch`, so the turbulence is long streaks that flow along the latitude.
+  - `Band = Latitude × BandFrequency + Noise × BandTurbulence × (1 + BandPolarTurbulence × Latitude²)`; band centers are at integer values.
+  - Height of each band = `lerp(parity of the band index, hash, Variation)`. With `Variation` 0.5, the bands still alternate light and dark, and each band has a different color.
+  - Each pixel blends only the two nearest bands. The blend range is never less than one pixel, so hard edges are anti-aliased. At long distance, when the bands are smaller than a pixel, the result is the average of two bands.
+  - `Latitude` is the position along the pole axis (the sine of the latitude), so the bands are evenly spaced along the pole axis and are wider on the surface near the poles.
+  - Finally, `Noise × BandStreaks` is added.
+- Behavior (storm):
+  - The storm is not a color laid over the bands. It rotates the band and noise sample positions around the storm center: the angle is `StormTwist` at the center and goes to 0 outward by `(1 − distance ÷ StormInfluence)²`. So straight bands roll into a spiral, and nearby bands also bend.
+  - The position is measured on the tangent plane at the storm center (east and north, divided by `StormSize`), and the rotation follows the ellipse. No `atan` is used, so there is no meridian seam. Only the hemisphere that contains the center is affected.
+  - Spin animation: if the angle increases directly with time, the spiral tightens without limit into thin lines. So the pattern is calculated twice, half a period apart. Each goes from loose to tight within 2 radians (`PlanetGasStormWindUpRadians`), then restarts; while one restarts, the screen shows the other.
+  - Only pixels inside the warp range (`StormInfluence` times the ellipse) are calculated twice; outside the range, once. There is no `ddx`/`ddy` in the branch (the band pixel width is measured before the branch), so the compiler can keep the branch.
+  - Tint: `StormTint` = inside the ellipse (edge width `StormEdgeSoftness`) × `StormAmount`. Light bands are tinted only 70%, so the spiral stays visible inside the storm. `StormRimDarkness` is subtracted from the height inside the edge, which gives a dark ring.
+- Limits: pixel shader only. One storm only. If `StormTwist` is too large, the spiral streaks become smaller than a pixel.
+- Cost: outside the storm range, 4 simplex (warp 1, noise 3); inside, 8. When the camera is near, each noise adds up to `CloseDetail` more (see `MF_FBM3D`).
+- The added octaves use the pixel size along the pole axis (not stretched). Inside the storm range, the pixel size is multiplied by `1 + |rotation angle|`, the same as for the bands.
+- Prototype equivalent: "Gas-giant bands" in `planetHeight` (`sin` stripes) and recipe 2 in `planetRecipe.ts` (hash color per band, one single-color elliptical storm). The bands are merged into one formula; the storm now warps the sample position. Differential rotation and `bandTwist` are not ported.
 
 ### MF_PlanetRingShadow
 
-- 用途：光環投在星球表面的陰影。
-- `.ush`：`PlanetRingShadowOnPlanet`（`PlanetRing.ush`）。
-- 使用者：`M_Planet_GasGiant`。
+- Purpose: the ring shadow on the planet surface.
+- `.ush`: `PlanetRingShadowOnPlanet` (`PlanetRing.ush`).
+- Used by: `M_Planet_GasGiant`.
 
-| 輸入 | 類型 | 說明 |
+| Input | Type | Description |
 |---|---|---|
-| `UnitPosition`、`PoleAxis` | V3 | 來自 `MF_PlanetCoords`。光環在垂直於 `PoleAxis` 的平面上 |
-| `SunDirection` | V3 | World space，來自 `MF_SunDir`；MF 內部轉為 mesh space |
-| `InnerRadius`、`OuterRadius` | S | 光環的內、外半徑（星球半徑）。`OuterRadius` 不大於 `InnerRadius` = 沒有光環，輸出 0 |
+| `UnitPosition`, `PoleAxis` | V3 | From `MF_PlanetCoords`. The ring is in the plane perpendicular to `PoleAxis` |
+| `SunDirection` | V3 | World space, from `MF_SunDir`; the MF changes it to mesh space |
+| `InnerRadius`, `OuterRadius` | S | Inner and outer ring radius (planet radii). If `OuterRadius` is not more than `InnerRadius` = no ring, output 0 |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `Shadow` | S | 陰影內 1，陰影外 0；邊緣闊 0.04 個星球半徑 |
+| `Shadow` | S | 1 in the shadow, 0 outside; the edge is 0.04 planet radii wide |
 
-- 行為：由表面的點向太陽畫一條 ray，計算它穿過赤道平面的位置；位置在兩個半徑之間就是陰影。只是一次 ray 與平面的相交，沒有 shadow map。
-- 限制：陰影不反映光環的環縫及透明度；整個光環的陰影深度相同。
-- 原型對應：`planetRingShadow`。
+- Behavior: a ray goes from the surface point toward the sun, and the MF calculates where it crosses the equatorial plane. If that position is between the two radii, the point is in shadow. It is one ray–plane intersection, with no shadow map.
+- Limits: the shadow does not show the ring gaps or the transparency; the shadow has the same depth for the full ring.
+- Prototype equivalent: `planetRingShadow`.
 
 ### MF_AAStep
 
-- 用途：有 anti-aliasing 的 step。
-- `.ush`：`PlanetAAStep`（`PlanetSurface.ush`）。
+- Purpose: an anti-aliased step.
+- `.ush`: `PlanetAAStep` (`PlanetSurface.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `Value` | S |  | 要切割的數值，必須逐 pixel 變化 |
-| `Edge` | S | 0.5 | 切割位置 |
+| `Value` | S |  | The value to cut. It must change per pixel |
+| `Edge` | S | 0.5 | Cut position |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `Mask` | S | 低於 `Edge` 為 0，高於為 1；過渡寬度約一個 pixel |
+| `Mask` | S | 0 below `Edge`, 1 above; the transition is about one pixel wide |
 
-- 行為：`smoothstep(Edge - w, Edge + w, Value)`，`w = |ddx(Value)| + |ddy(Value)| + 0.001`。
-- 限制：只可以在 pixel shader 使用。
-- 備註：`MF_PlanetHeightRamp` 在 `.ush` 內直接呼叫 `PlanetAAStep`，沒有經過這個 MF。這個 MF 供 material graph 使用。
+- Behavior: `smoothstep(Edge - w, Edge + w, Value)`, `w = |ddx(Value)| + |ddy(Value)| + 0.001`.
+- Limits: pixel shader only.
+- Note: `MF_PlanetHeightRamp` calls `PlanetAAStep` directly in the `.ush` file, not through this MF. This MF is for the material graph.
 
 ### MF_PlanetHeightRamp
 
-- 用途：由一個高度值得出海及陸地的顏色、roughness、陸地 mask 及 relief 高度。
-- `.ush`：`PlanetHeightRamp`（`PlanetSurface.ush`）。
+- Purpose: from one height value, gives the sea and land color, roughness, land mask and relief height.
+- `.ush`: `PlanetHeightRamp` (`PlanetSurface.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `Height` | S |  | 表面高度 0 至 1 |
-| `SeaLevel` | S | 0.5 | 低於這個高度是海。0 = 沒有海：`Land` 固定是 1，`ReliefHeight` 不設下限（隕石坑的坑底可以低於 0） |
-| `Terrace` | S | 0 | 0：陸地顏色平滑過渡。1：三個平面色階 |
-| `TerraceCuts` | V2 | (0.42, 0.6) | 兩個色階分界的陸地高度（海面以上 0 至 1） |
-| `ShallowBandWidth` | S | 0.12 | 海面以下由深色過渡到淺色的高度範圍 |
-| `DeepColor`、`ShallowColor` | V3 |  | 深海、淺海 |
-| `LowColor`、`MidColor`、`HighColor` | V3 |  | 陸地三個色階 |
+| `Height` | S |  | Surface height 0 to 1 |
+| `SeaLevel` | S | 0.5 | Below this height is sea. 0 = no sea: `Land` is always 1, and `ReliefHeight` has no lower limit (a crater floor can go below 0) |
+| `Terrace` | S | 0 | 0: smooth land color transition. 1: three flat color steps |
+| `TerraceCuts` | V2 | (0.42, 0.6) | Land height (0 to 1 above the sea) of the two step borders |
+| `ShallowBandWidth` | S | 0.12 | Height range below the sea surface for the deep-to-shallow color transition |
+| `DeepColor`, `ShallowColor` | V3 |  | Deep sea, shallow sea |
+| `LowColor`, `MidColor`, `HighColor` | V3 |  | The three land color steps |
 | `OceanRoughness` | S | 0.12 |  |
 | `LandRoughness` | S | 0.7 |  |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
 | `Color` | V3 |  |
 | `Roughness` | S |  |
-| `Land` | S | 海 0，陸地 1，有 anti-aliasing |
-| `ReliefHeight` | S | 供 normal 及 AO 使用的高度 |
+| `Land` | S | Sea 0, land 1, anti-aliased |
+| `ReliefHeight` | S | Height for the normal and AO |
 
-- 行為：
-  - `LandHeight = saturate((Height - SeaLevel) / (1 - SeaLevel))`。
-  - `Terrace = 0`：`Low → Mid` 用 `smoothstep(0, 0.5)`，`Mid → High` 用 `smoothstep(0.5, 1)`。
-  - `Terrace = 1`：在 `TerraceCuts` 的兩個位置以 `PlanetAAStep` 切割。
-  - `ReliefHeight`：`Terrace = 0` 時是 `max(Height, SeaLevel)`（海面是平的）；`Terrace = 1` 時是兩級軟階梯（每級 ±0.04）加 `Height × 0.3`。
-- 原型對應：`PLANET_ALBEDO` 的「Ocean and land height ramps」。
+- Behavior:
+  - `LandHeight = saturate((Height - SeaLevel) / (1 - SeaLevel))`.
+  - `Terrace = 0`: `Low → Mid` uses `smoothstep(0, 0.5)`, `Mid → High` uses `smoothstep(0.5, 1)`.
+  - `Terrace = 1`: `PlanetAAStep` cuts at the two `TerraceCuts` positions.
+  - `ReliefHeight`: with `Terrace = 0`, `max(Height, SeaLevel)` (the sea surface is flat); with `Terrace = 1`, two soft steps (±0.04 each) plus `Height × 0.3`.
+- Prototype equivalent: "Ocean and land height ramps" in `PLANET_ALBEDO`.
 
 ### MF_PlanetPolarCap
 
-- 用途：在兩極覆蓋冰冠，邊緣由 terrain 打散。
-- `.ush`：`PlanetPolarCap`（`PlanetSurface.ush`）。
+- Purpose: covers the two poles with ice caps; the terrain breaks up the edge.
+- `.ush`: `PlanetPolarCap` (`PlanetSurface.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `Color` | V3 |  | 冰冠之下的顏色 |
-| `Roughness` | S |  | 冰冠之下的 roughness |
-| `Latitude` | S |  | 來自 `MF_PlanetCoords` |
-| `Terrain` | S | 0.5 | 0 至 1 的 noise；0.5 = 邊緣是直線 |
-| `Amount` | S | 0.18 | 冰冠沿極軸的大小。0 = 沒有冰冠 |
+| `Color` | V3 |  | Color below the cap |
+| `Roughness` | S |  | Roughness below the cap |
+| `Latitude` | S |  | From `MF_PlanetCoords` |
+| `Terrain` | S | 0.5 | Noise from 0 to 1; 0.5 = straight edge |
+| `Amount` | S | 0.18 | Cap size along the pole axis. 0 = no cap |
 | `CapColor` | V3 | (0.9, 0.95, 1) |  |
 | `CapRoughness` | S | 0.35 |  |
-| `EdgeNoise` | S | 0.3 | `Terrain` 移動邊緣的幅度 |
+| `EdgeNoise` | S | 0.3 | How much `Terrain` moves the edge |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
 | `Color` | V3 |  |
 | `Roughness` | S |  |
-| `ReliefMask` | S | 冰冠外 1，冰冠上 0.3 |
-| `Ice` | S | 冰冠外 0，冰冠上 1 |
+| `ReliefMask` | S | 1 outside the cap, 0.3 on the cap |
+| `Ice` | S | 0 outside the cap, 1 on the cap |
 
-- 行為：`Ice = smoothstep(1 - Amount, 1.04 - Amount, |Latitude| + (Terrain - 0.5) × EdgeNoise)`。
-- 原型對應：`PLANET_ALBEDO` 的「Polar ice caps」。原型的 `CapRoughness` 及 `EdgeNoise` 是固定值，這裏改為輸入。
+- Behavior: `Ice = smoothstep(1 - Amount, 1.04 - Amount, |Latitude| + (Terrain - 0.5) × EdgeNoise)`.
+- Prototype equivalent: "Polar ice caps" in `PLANET_ALBEDO`. In the prototype, `CapRoughness` and `EdgeNoise` are fixed values; here they are inputs.
 
 ### MF_HeightToNormal
 
-- 用途：以高度值傾斜 world-space normal，不需要 normal map。
-- `.ush`：`PlanetHeightToNormal`（`PlanetSurface.ush`）。
+- Purpose: tilts the world-space normal from a height value, with no normal map.
+- `.ush`: `PlanetHeightToNormal` (`PlanetSurface.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `Height` | S |  | Relief 高度 0 至 1。`Bump = 1` 時整個範圍是星球半徑的 5% |
-| `Bump` | S | 1 | 起伏強度。傳入前先乘以 relief mask |
+| `Height` | S |  | Relief height 0 to 1. With `Bump = 1`, the full range is 5% of the planet radius |
+| `Bump` | S | 1 | Relief strength. Multiply by the relief mask before you connect it |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
 | `Normal` | V3 | World space |
 
-- 行為：以 `ddx`／`ddy` 計算 surface gradient（Mikkelsen），不需要額外取樣高度。MF 內部讀取 camera-relative World Position、`VertexNormalWS` 及 `ObjectRadius`。傾斜量的長度上限是 1.5。
-- 限制：
-  - 只可以在 pixel shader 使用。
-  - Material 的 `Tangent Space Normal` 必須關閉。
-  - 以 2×2 pixel 為單位計算，貼近時可能有方塊感。
-- 原型對應：`PLANET_NORMAL`。
+- Behavior: calculates the surface gradient (Mikkelsen) with `ddx`/`ddy`, with no extra height samples. The MF reads the camera-relative World Position, `VertexNormalWS` and `ObjectRadius`. The tilt length is limited to 1.5.
+- Limits:
+  - Pixel shader only.
+  - `Tangent Space Normal` on the material must be off.
+  - Calculated per 2×2 pixel quad, so it can look blocky near the surface.
+- Prototype equivalent: `PLANET_NORMAL`.
 
 ### MF_HeightAO
 
-- 用途：由 relief 高度得出 ambient occlusion：低處較暗。
-- `.ush`：`PlanetHeightAO`（`PlanetSurface.ush`）。
+- Purpose: gives ambient occlusion from the relief height: low areas are darker.
+- `.ush`: `PlanetHeightAO` (`PlanetSurface.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `ReliefHeight` | S |  | 來自 `MF_PlanetHeightRamp` |
-| `ReliefMask` | S | 1 | 沒有起伏的位置為 0 |
-| `Strength` | S | 0.75 | 0 = 關閉 |
+| `ReliefHeight` | S |  | From `MF_PlanetHeightRamp` |
+| `ReliefMask` | S | 1 | 0 where there is no relief |
+| `Strength` | S | 0.75 | 0 = off |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `AmbientOcclusion` | S | 1 = 沒有遮蔽 |
+| `AmbientOcclusion` | S | 1 = no occlusion |
 
-- 行為：`lerp(1, saturate(0.3 + ReliefHeight × 1.3), Strength × ReliefMask)`。
-- 限制：Material 的 Ambient Occlusion 只影響間接光（Sky Light、Lumen），不影響 directional light。
+- Behavior: `lerp(1, saturate(0.3 + ReliefHeight × 1.3), Strength × ReliefMask)`.
+- Limits: material Ambient Occlusion affects only indirect light (Sky Light, Lumen), not the directional light.
 
 ### MF_SunDir
 
-- 用途：提供星球的太陽方向及照度。所有需要光源方向的 MF 由這裏取得，改變來源時只需要修改這個 MF。
+- Purpose: gives the sun direction and illuminance for the planet. All MFs that need the light direction get it here, so a change of source needs a change to this MF only.
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `Direction` | V3 | World space，由星球指向太陽，長度 1 |
-| `Illuminance` | V3 | 光源顏色 × 強度 |
+| `Direction` | V3 | World space, from the planet to the sun, length 1 |
+| `Illuminance` | V3 | Light color × intensity |
 
-- 行為：
-  - 讀取 Custom Primitive Data（由 `APlanet::ApplySunLight` 寫入星球表面及大氣外殼，兩者使用相同的 slot）：
+- Behavior:
+  - Reads Custom Primitive Data (`APlanet::ApplySunLight` writes it to the planet surface and the atmosphere shell; both use the same slots):
 
-    | Slot | Parameter | 內容 |
+    | Slot | Parameter | Content |
     |---|---|---|
-    | 4–6 | `SunDirection` | 太陽方向，world space |
-    | 8–10 | `SunIlluminance` | 星系內各恆星的 `Light.Color × Light.Intensity` 的總和 |
+    | 4–6 | `SunDirection` | Sun direction, world space |
+    | 8–10 | `SunIlluminance` | Sum of `Light.Color × Light.Intensity` of all stars in the system |
 
-  - `SunDirection` 的長度平方小於 0.5 時（Material Editor 的 preview、不屬於星系的星球、沒有恆星的星系），改用 level 的 directional light：`SkyAtmosphereLightDirection` 及 `SkyAtmosphereLightIlluminanceOnGround`。
-- 限制：
-  - Material 只處理一個太陽。星系有多於一顆恆星時，方向是各恆星方向按亮度加權的總和（`StarLightMath::CombinedSunLight`）。
-  - 方向以星球中心計算，整個星球相同。
-  - 照度不包括 Point Light 的距離衰減（見第 5 節）。在最內的軌道差異少於 1%；在最外的軌道，material 自行計算的部分比 Point Light 的實際亮度高最多 23%。
-  - Fallback 只讀取一個光源：`Atmosphere Sun Light` 開啟（預設）而且最亮的 directional light。
+  - If the squared length of `SunDirection` is less than 0.5 (Material Editor preview, a planet not in a system, a system with no stars), the level directional light is used: `SkyAtmosphereLightDirection` and `SkyAtmosphereLightIlluminanceOnGround`.
+- Limits:
+  - The material handles one sun only. When a system has more than one star, the direction is the sum of the star directions weighted by brightness (`StarLightMath::CombinedSunLight`).
+  - The direction is calculated at the planet center and is the same for the full planet.
+  - The illuminance does not include the Point Light distance falloff (see section 5). On the innermost orbit, the difference is less than 1%; on the outermost orbit, the part the material calculates itself is up to 23% brighter than the actual Point Light.
+  - The fallback reads one light only: the brightest directional light with `Atmosphere Sun Light` on (the default).
 
 ### MF_PlanetClouds
 
-- 用途：在表面之上加一層漂移的雲，並在雲之下的地面加軟陰影。
-- `.ush`：`PlanetApplyClouds`、`PlanetCloudCoverage`（`PlanetSurface.ush`）。
+- Purpose: adds a layer of drifting clouds above the surface, and a soft shadow on the ground below the clouds.
+- `.ush`: `PlanetApplyClouds`, `PlanetCloudCoverage` (`PlanetSurface.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `Color` | V3 |  | 雲之下的顏色 |
+| `Color` | V3 |  | Color below the clouds |
 | `Roughness` | S |  |  |
 | `ReliefMask` | S | 1 |  |
-| `UnitPosition` | V3 |  | 來自 `MF_PlanetCoords` |
-| `PoleAxis` | V3 |  | 來自 `MF_PlanetCoords`；雲繞這個軸漂移 |
-| `SunDirection` | V3 |  | World space，來自 `MF_SunDir` |
+| `UnitPosition` | V3 |  | From `MF_PlanetCoords` |
+| `PoleAxis` | V3 |  | From `MF_PlanetCoords`; the clouds drift around this axis |
+| `SunDirection` | V3 |  | World space, from `MF_SunDir` |
 | `Seed` | S | 0 |  |
-| `Octaves` | S | 3 | 上限 4；陰影固定用 1 |
-| `Cover` | S | 0.4 | 0 = 沒有雲，1 = 全部覆蓋 |
-| `Softness` | S | 0.08 | 雲邊緣的寬度；數值小 = 卡通式硬邊 |
-| `Scale` | S | 2.5 | 數值大 = 雲較細 |
-| `SpeedDegPerSec` | S | 3 | 相對地面的漂移速度 |
+| `Octaves` | S | 3 | Maximum 4; the shadow always uses 1 |
+| `Cover` | S | 0.4 | 0 = no clouds, 1 = full cover |
+| `Softness` | S | 0.08 | Width of the cloud edge; small value = hard cartoon edge |
+| `Scale` | S | 2.5 | Larger value = smaller clouds |
+| `SpeedDegPerSec` | S | 3 | Drift speed relative to the ground |
 | `CloudColor` | V3 | (1, 1, 1) |  |
-| `Shadow` | S | 0.5 | 雲影的深度；0 = 不計算雲影 |
-| `ShadowOffset` | S | 0.06 | 雲影與雲的距離（星球半徑） |
-| `Billow` | S | 0 | 約 -1 至 1；扭曲雲的形狀。`M_Planet_Terrain` 連接 `MF_DomainWarp` 的 `Warp.R`，不需要額外的 noise 取樣。0 = 不扭曲 |
+| `Shadow` | S | 0.5 | Cloud shadow depth; 0 = no cloud shadow calculated |
+| `ShadowOffset` | S | 0.06 | Distance between the shadow and the cloud (planet radii) |
+| `Billow` | S | 0 | About -1 to 1; distorts the cloud shape. `M_Planet_Terrain` connects `Warp.R` of `MF_DomainWarp`, so no extra noise sample is needed. 0 = no distortion |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
 | `Color` | V3 |  |
-| `Roughness` | S | 雲之下為 1 |
-| `ReliefMask` | S | 輸入的 mask；雲之下為 0 |
-| `Cloud` | S | 雲的覆蓋率 0 至 1 |
+| `Roughness` | S | 1 below the clouds |
+| `ReliefMask` | S | The input mask; 0 below the clouds |
+| `Cloud` | S | Cloud coverage 0 to 1 |
 
-- 行為：
-  - 雲的位置 = `UnitPosition` 繞 `PoleAxis` 旋轉 `Time × SpeedDegPerSec`，再乘以 `Scale`。
-  - 覆蓋率 = `smoothstep(1 - Cover, 1 - Cover + Softness, fBM)`，fBM 的取樣位置偏移 `Billow × 0.5`。
-  - `Billow` 來自地形的 warp，固定在地面上；雲在它之上漂移，所以雲的形狀會隨時間改變。`FlowSpeed` 不是 0 時它也跟隨地形流動。
-  - 雲影 = 在 `UnitPosition + SunDirection × ShadowOffset` 再取樣一次覆蓋率（只用 1 個 octave，形狀比雲粗）；只在受光面出現；`Color × (1 - Shadow × 0.75 × 雲影 × (1 - Cloud))`。
-  - MF 內部把 `SunDirection` 由 world space 轉為 mesh space。
-- 成本：`Octaves = 3` 時 3 次 simplex；雲影再加 1 次。
-- 原型對應：`planetClouds` 及 `PLANET_ALBEDO` 的雲段落。原型固定繞 Y 軸漂移，這裏改為繞 `PoleAxis`；`ShadowOffset` 在原型是固定值；原型的 billow 是獨立而且隨時間改變的 noise，雲影用 2 個 octave。
+- Behavior:
+  - Cloud position = `UnitPosition` rotated around `PoleAxis` by `Time × SpeedDegPerSec`, then multiplied by `Scale`.
+  - Coverage = `smoothstep(1 - Cover, 1 - Cover + Softness, fBM)`; the fBM sample position is offset by `Billow × 0.5`.
+  - `Billow` comes from the terrain warp and is fixed to the ground. The clouds drift over it, so the cloud shape changes over time. When `FlowSpeed` is not 0, it also follows the terrain flow.
+  - Cloud shadow = coverage sampled again at `UnitPosition + SunDirection × ShadowOffset` (1 octave only, so the shape is coarser than the cloud); only on the lit side; `Color × (1 - Shadow × 0.75 × shadow × (1 - Cloud))`.
+  - The MF changes `SunDirection` from world space to mesh space.
+- Cost: with `Octaves = 3`, 3 simplex; the shadow adds 1.
+- Prototype equivalent: `planetClouds` and the cloud part of `PLANET_ALBEDO`. The prototype always drifts around the Y axis; here it drifts around `PoleAxis`. `ShadowOffset` is a fixed value in the prototype. The prototype billow is an independent noise that changes over time, and its cloud shadow uses 2 octaves.
 
 ### MF_NPR_Stylized
 
-- 用途：Default Lit 沒有的風格化光照：背光面的色調（shade）及輪廓光（rim）。
-- `.ush`：`PlanetStylizeEmissive`（`PlanetSurface.ush`）。
+- Purpose: stylized lighting that Default Lit does not have: a tint on the dark side (shade) and a rim light.
+- `.ush`: `PlanetStylizeEmissive` (`PlanetSurface.ush`).
 
-| 輸入 | 類型 | 預設值 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `Albedo` | V3 |  | 表面的 Base Color；shade 會乘以它 |
-| `AmbientOcclusion` | S | 1 | 令低處的 shade 變暗 |
+| `Albedo` | V3 |  | Base Color of the surface; the shade is multiplied by it |
+| `AmbientOcclusion` | S | 1 | Makes the shade darker in low areas |
 | `Normal` | V3 |  | World-space shading normal |
-| `SunDirection` | V3 |  | 來自 `MF_SunDir` |
-| `SunIlluminance` | V3 | (3, 3, 3) | 來自 `MF_SunDir`；只使用亮度 |
-| `ShadeColor` | V3 |  | 背光面的色調 |
-| `ShadeStrength` | S | 0.4 | 0 = 關閉 |
+| `SunDirection` | V3 |  | From `MF_SunDir` |
+| `SunIlluminance` | V3 | (3, 3, 3) | From `MF_SunDir`; only the brightness is used |
+| `ShadeColor` | V3 |  | Tint of the dark side |
+| `ShadeStrength` | S | 0.4 | 0 = off |
 | `RimColor` | V3 |  |  |
-| `RimIntensity` | S | 0.5 | 0 = 關閉 |
-| `RimWidth` | S | 0.25 | Rim 由輪廓向內延伸的範圍，0 至 1 |
-| `RimSoftness` | S | 0.1 | Rim 內側邊緣的寬度 |
-| `RimLightSide` | S | 0.6 | 1 = 只在受光面，-1 = 只在背光面，0 = 整圈 |
+| `RimIntensity` | S | 0.5 | 0 = off |
+| `RimWidth` | S | 0.25 | How far the rim extends inward from the silhouette, 0 to 1 |
+| `RimSoftness` | S | 0.1 | Width of the inner rim edge |
+| `RimLightSide` | S | 0.6 | 1 = lit side only, -1 = dark side only, 0 = full ring |
 
-| 輸出 | 類型 | 說明 |
+| Output | Type | Description |
 |---|---|---|
-| `Emissive` | V3 | 連接到 Emissive Color |
+| `Emissive` | V3 | Connect to Emissive Color |
 
-- 行為：
-  - `Shade = Albedo × ShadeColor × ShadeStrength × AO × (1 - saturate(N·L))`。
-  - `Rim = RimColor × RimIntensity × smoothstep(1 - RimWidth, 1 - RimWidth + RimSoftness, 1 - N·V)`，再按 `RimLightSide` 偏向受光面或背光面。
-  - 結果乘以 `光源亮度 ÷ 3`。3 lux 是原型的光源強度；光源變亮或變暗時，shade 及 rim 與受光面保持比例。
-- 限制：由 Emissive 輸出，所以不受 cast shadow 影響；其他星球的陰影不會令 shade 及 rim 變暗。
-- 原型對應：`src/shaders/stylized.ts` 的 `STYLIZED_POST_LIGHTS`。toon、terminator、gradient、outline 未移植。
+- Behavior:
+  - `Shade = Albedo × ShadeColor × ShadeStrength × AO × (1 - saturate(N·L))`.
+  - `Rim = RimColor × RimIntensity × smoothstep(1 - RimWidth, 1 - RimWidth + RimSoftness, 1 - N·V)`, then biased toward the lit or dark side by `RimLightSide`.
+  - The result is multiplied by `light brightness ÷ 3`. 3 lux is the prototype light intensity; when the light gets brighter or darker, the shade and rim stay in proportion to the lit side.
+- Limits: the output is Emissive, so cast shadows do not affect it; shadows from other planets do not darken the shade and rim.
+- Prototype equivalent: `STYLIZED_POST_LIGHTS` in `src/shaders/stylized.ts`. Toon, terminator, gradient and outline are not ported.
 
 ## 4. Materials
 
 ### M_Planet_Terrain
 
-- 設定：Surface、Opaque、Default Lit、`Tangent Space Normal` 關閉。
-- Static switch：`Craters`（預設關閉）。
-- Static switch：`Clouds`（預設開啟）。Graph 內有三個同名的 switch node（Color、Roughness、ReliefMask），它們是同一個參數；Monolith `validate_material` 的 `duplicate_parameter_name` 警告是預期的。
-- 輸出：Base Color、Roughness、Normal、Ambient Occlusion、Emissive Color。
-- Custom Primitive Data（由 `APlanet::ApplySurfacePoleAxis` 寫入 `PrimaryMesh`）：
+- Settings: Surface, Opaque, Default Lit, `Tangent Space Normal` off.
+- Static switch: `Craters` (default off).
+- Static switch: `Clouds` (default on). The graph has three switch nodes with this name (Color, Roughness, ReliefMask). They are the same parameter; the `duplicate_parameter_name` warning from Monolith `validate_material` is expected.
+- Outputs: Base Color, Roughness, Normal, Ambient Occlusion, Emissive Color.
+- Custom Primitive Data (`APlanet::ApplySurfacePoleAxis` writes it to `PrimaryMesh`):
 
-| Slot | 內容 |
+| Slot | Content |
 |---|---|
-| 0–2 | 極軸：已 normalise 的 `SpinAxis`，mesh space |
-| 3 | 保留（vector parameter 佔用四個 slot） |
-| 4–6、8–10 | 太陽方向及照度，見 `MF_SunDir` |
+| 0–2 | Pole axis: normalized `SpinAxis`, mesh space |
+| 3 | Reserved (a vector parameter uses four slots) |
+| 4–6, 8–10 | Sun direction and illuminance, see `MF_SunDir` |
 
-- 參數（括號內是 Kawaii Terra 的數值，亦是 material 的預設值）：
+- Parameters (the value in parentheses is the Kawaii Terra value, and also the material default):
 
-| Group | 參數 |
+| Group | Parameters |
 |---|---|
-| 01 Noise | `Seed` (0)、`NoiseScale` (1.2)、`Warp` (0.25)、`Detail` (3)、`CloseDetail` (4)、`FlowSpeed` (0) |
-| 02 Terrain | `SeaLevel` (0.52)、`Terrace` (1)、`TerraceCutLow` (0.42)、`TerraceCutHigh` (0.6)、`ShallowBandWidth` (0.12)、`Bump` (1)、`HeightAO` (0.75) |
-| 03 Colors | `DeepColor` (#4a5cff)、`ShallowColor` (#6fe3ff)、`LowColor` (#8fe08a)、`MidColor` (#f7e08a)、`HighColor` (#ff9ec7) |
-| 04 Surface | `OceanRoughness` (0.12)、`LandRoughness` (0.7) |
-| 05 Polar Cap | `PolarCapAmount` (0.18)、`PolarCapColor` (#f4f8ff)、`PolarCapRoughness` (0.35)、`PolarCapEdgeNoise` (0.3) |
-| 06 Clouds | `Clouds`（switch，開）、`CloudCover` (0.4)、`CloudSoftness` (0.08)、`CloudScale` (2.5)、`CloudSpeedDegPerSec` (3)、`CloudColor` (#ffffff)、`CloudShadow` (0.5)、`CloudShadowOffset` (0.06) |
-| 07 Stylize | `ShadeColor` (#7b5cff)、`ShadeStrength` (0.4)、`RimColor` (#9fe8ff)、`RimIntensity` (0.5)、`RimWidth` (0.25)、`RimSoftness` (0.1)、`RimLightSide` (0.6) |
-| 08 Craters | `Craters`（switch，關）、`CraterStrength` (1)、`CraterScale` (4)、`CraterDensity` (0.5) |
+| 01 Noise | `Seed` (0), `NoiseScale` (1.2), `Warp` (0.25), `Detail` (3), `CloseDetail` (4), `FlowSpeed` (0) |
+| 02 Terrain | `SeaLevel` (0.52), `Terrace` (1), `TerraceCutLow` (0.42), `TerraceCutHigh` (0.6), `ShallowBandWidth` (0.12), `Bump` (1), `HeightAO` (0.75) |
+| 03 Colors | `DeepColor` (#4a5cff), `ShallowColor` (#6fe3ff), `LowColor` (#8fe08a), `MidColor` (#f7e08a), `HighColor` (#ff9ec7) |
+| 04 Surface | `OceanRoughness` (0.12), `LandRoughness` (0.7) |
+| 05 Polar Cap | `PolarCapAmount` (0.18), `PolarCapColor` (#f4f8ff), `PolarCapRoughness` (0.35), `PolarCapEdgeNoise` (0.3) |
+| 06 Clouds | `Clouds` (switch, on), `CloudCover` (0.4), `CloudSoftness` (0.08), `CloudScale` (2.5), `CloudSpeedDegPerSec` (3), `CloudColor` (#ffffff), `CloudShadow` (0.5), `CloudShadowOffset` (0.06) |
+| 07 Stylize | `ShadeColor` (#7b5cff), `ShadeStrength` (0.4), `RimColor` (#9fe8ff), `RimIntensity` (0.5), `RimWidth` (0.25), `RimSoftness` (0.1), `RimLightSide` (0.6) |
+| 08 Craters | `Craters` (switch, off), `CraterStrength` (1), `CraterScale` (4), `CraterDensity` (0.5) |
 
-- `FlowSpeed` 是 0：地形是固定圖案，只有雲會移動。原型的 Kawaii Terra 是 0.03（地形緩慢流動），這裏刻意不跟隨。只在液態或氣態外觀的 MI 內提高這個數值。
-- 顏色的 hex 是 sRGB；material 內儲存的是 linear 數值。
-- `CloseDetail`：鏡頭接近時地形在 `Detail` 之上追加的 octave 數目上限，0 至 4（見 `MF_FBM3D`）。0 = 任何距離都是相同的圖案。它令海岸線及色階的邊界在近看時有細節；`Terrace` 0 的平滑漸層受影響較少，因為追加的 octave 振幅很小。
-- 雲使用地形的 `Seed` 及 `Detail`，不使用 `CloseDetail`：雲影只用 1 個 octave，雲的細節太多時兩者不配合。
-- 成本：`Detail = 3` 時每個 pixel 有 8 次 simplex 計算（warp 1、地形 3、雲 3、雲影 1）。`Clouds` 關閉時是 4 次。貼近時地形最多再加 `CloseDetail` 次。Pixel shader instructions：1003（`Clouds` 開啟、`Craters` 關閉；加入 `CloseDetail` 之前是 988）；`Clouds` 關閉、`Craters` 開啟（即 `MI_Planet_MochiMoon`）在加入 `CloseDetail` 之前是 708，之後未重新量度。
-  - 一個星球佔滿 2560×1440 畫面時（RTX 3080），每次 simplex 約 0.09 ms；BasePass 約 1.0 至 1.3 ms。
+- `FlowSpeed` is 0: the terrain is a fixed pattern, and only the clouds move. The prototype Kawaii Terra uses 0.03 (slow terrain flow); this is intentionally different. Increase this value only in MIs with a liquid or gas look.
+- The color hex values are sRGB. The material stores linear values.
+- `CloseDetail`: maximum number of octaves the terrain adds on top of `Detail` when the camera is near, 0 to 4 (see `MF_FBM3D`). 0 = the same pattern at all distances. It gives detail to coastlines and step borders at close range. The smooth gradient of `Terrace` 0 changes less, because the added octaves have a small amplitude.
+- The clouds use the terrain `Seed` and `Detail`, not `CloseDetail`: the cloud shadow uses only 1 octave, and with too much cloud detail the two do not match.
+- Cost: with `Detail = 3`, 8 simplex per pixel (warp 1, terrain 3, clouds 3, cloud shadow 1). With `Clouds` off, 4. Near the surface, the terrain adds up to `CloseDetail` more. Pixel shader instructions: 1003 (`Clouds` on, `Craters` off; 988 before `CloseDetail` was added). `Clouds` off and `Craters` on (that is, `MI_Planet_MochiMoon`) was 708 before `CloseDetail` was added; not measured again after.
+  - When one planet fills a 2560×1440 screen (RTX 3080), each simplex costs about 0.09 ms; BasePass is about 1.0 to 1.3 ms.
 
 ### MI_Planet_KawaiiTerra
 
-- Parent：`M_Planet_Terrain`。現在沒有 override：全部使用 parent 的預設值。
+- Parent: `M_Planet_Terrain`. No overrides now: all values are the parent defaults.
 
 ### MI_Planet_MochiMoon
 
-- Parent：`M_Planet_Terrain`。用途：岩石星球（Mercury、Venus、Mars）的基礎外觀；各星球之後以它為 parent 建立 child MI。
-- `DA_PlanetVisuals` 的 `visual-2`；`BP_Planet_MochiMoon` 選用它。
-- Override（其餘使用 parent 的預設值）：
+- Parent: `M_Planet_Terrain`. Purpose: the base look of the rocky planets (Mercury, Venus, Mars); each planet has a child MI with this MI as its parent.
+- `visual-2` in `DA_PlanetVisuals`; `BP_Planet_MochiMoon` uses it.
+- Overrides (all other values are the parent defaults):
 
 | Group | Override |
 |---|---|
-| 01 Noise | `NoiseScale` 1.5、`Warp` 0.2 |
-| 02 Terrain | `SeaLevel` 0、`Terrace` 0、`Bump` 1.2 |
-| 03 Colors | `LowColor` #c9b8d8、`MidColor` #e8dcef、`HighColor` #fff6fb |
+| 01 Noise | `NoiseScale` 1.5, `Warp` 0.2 |
+| 02 Terrain | `SeaLevel` 0, `Terrace` 0, `Bump` 1.2 |
+| 03 Colors | `LowColor` #c9b8d8, `MidColor` #e8dcef, `HighColor` #fff6fb |
 | 04 Surface | `LandRoughness` 0.85 |
 | 05 Polar Cap | `PolarCapAmount` 0 |
-| 06 Clouds | `Clouds` 關 |
-| 07 Stylize | `ShadeColor` #9b7bff、`RimColor` #ffffff、`RimIntensity` 0.6、`RimWidth` 0.3、`RimLightSide` 0 |
-| 08 Craters | `Craters` 開、`CraterScale` 3、`CraterDensity` 0.75 |
+| 06 Clouds | `Clouds` off |
+| 07 Stylize | `ShadeColor` #9b7bff, `RimColor` #ffffff, `RimIntensity` 0.6, `RimWidth` 0.3, `RimLightSide` 0 |
+| 08 Craters | `Craters` on, `CraterScale` 3, `CraterDensity` 0.75 |
 
-- `CraterScale` 及 `CraterDensity` 與原型（4、0.55）不同：這裏的坑相對格子較細，所以用較少的格及較高的比例。
-- 原型的描邊（inverted hull，2 px，#5a3a6b）不移植。輪廓的清晰度由 rim（`RimIntensity`、`RimWidth` 高於原型的 0.3、0.2；`RimLightSide` 0 令背光面亦有 rim）及大氣的 `Intensity` 提供。
+- `CraterScale` and `CraterDensity` are different from the prototype (4, 0.55): here the craters are smaller relative to the cell, so fewer cells and a higher fraction are used.
+- The prototype outline (inverted hull, 2 px, #5a3a6b) is not ported. The silhouette clarity comes from the rim (`RimIntensity` and `RimWidth` are higher than the prototype's 0.3 and 0.2; `RimLightSide` 0 puts the rim on the dark side too) and the atmosphere `Intensity`.
 
-### MI_Planet_Mercury、MI_Planet_Venus、MI_Planet_Mars
+### MI_Planet_Mercury, MI_Planet_Venus, MI_Planet_Mars
 
-- Parent：`MI_Planet_MochiMoon`。沒有列出的參數沿用它：修改 `MI_Planet_MochiMoon` 會同時改變這三個星球。
-- 數值是初始值，供之後在 MI 調整。原型沒有對應的 preset。
+- Parent: `MI_Planet_MochiMoon`. Parameters not listed come from it: a change to `MI_Planet_MochiMoon` changes all three planets.
+- The values are initial values, for tuning later in the MIs. The prototype has no matching preset.
 
 | MI | Visual | BP | Override |
 |---|---|---|---|
-| `MI_Planet_Mercury` | `visual-3` | `BP_Planet_Mercury` | `LowColor` #8f8a9c、`MidColor` #c4bfd0、`HighColor` #f0ecf5、`CraterScale` 4、`CraterDensity` 0.9 |
-| `MI_Planet_Venus` | `visual-4` | `BP_Planet_Venus` | `LowColor` #d9a05a、`MidColor` #f2cf8a、`HighColor` #fff0c8、`Clouds` 開、`CloudCover` 0.6、`CloudSoftness` 0.3、`CloudColor` #ffe2a0、`CloudSpeedDegPerSec` 2、`Craters` 關 |
-| `MI_Planet_Mars` | `visual-5` | `BP_Planet_Mars` | `LowColor` #b8553a、`MidColor` #e08a5c、`HighColor` #ffc9a8、`PolarCapAmount` 0.1、`CraterDensity` 0.4 |
+| `MI_Planet_Mercury` | `visual-3` | `BP_Planet_Mercury` | `LowColor` #8f8a9c, `MidColor` #c4bfd0, `HighColor` #f0ecf5, `CraterScale` 4, `CraterDensity` 0.9 |
+| `MI_Planet_Venus` | `visual-4` | `BP_Planet_Venus` | `LowColor` #d9a05a, `MidColor` #f2cf8a, `HighColor` #fff0c8, `Clouds` on, `CloudCover` 0.6, `CloudSoftness` 0.3, `CloudColor` #ffe2a0, `CloudSpeedDegPerSec` 2, `Craters` off |
+| `MI_Planet_Mars` | `visual-5` | `BP_Planet_Mars` | `LowColor` #b8553a, `MidColor` #e08a5c, `HighColor` #ffc9a8, `PolarCapAmount` 0.1, `CraterDensity` 0.4 |
 
-- Venus 的 static switch 組合（`Clouds` 開、`Craters` 關）與 `M_Planet_Terrain` 的預設相同，所以與 Kawaii Terra 共用同一個 shader permutation（988 instructions），沒有新增 permutation。
-- Mercury 及 Mars 與 `MI_Planet_MochiMoon` 共用 permutation（708 instructions）。
-- Mercury 沒有大氣：`DA_PlanetVisuals` 的 `Atmosphere.Material` 留空。
+- The Venus static switch combination (`Clouds` on, `Craters` off) is the same as the `M_Planet_Terrain` default, so it shares the shader permutation with Kawaii Terra (988 instructions). No new permutation is added.
+- Mercury and Mars share the permutation with `MI_Planet_MochiMoon` (708 instructions).
+- Mercury has no atmosphere: `Atmosphere.Material` in `DA_PlanetVisuals` is empty.
 
 ### M_Planet_GasGiant
 
-- 用途：氣體巨星（Jupiter、Saturn）的表面。由 `M_Planet_Terrain` 複製後移除海、雲及隕石坑，高度來源改為色帶。
-- 設定、輸出及 Custom Primitive Data 與 `M_Planet_Terrain` 相同。沒有 static switch：只有一個 shader permutation。
-- 資料流：
+- Purpose: the surface of the gas giants (Jupiter, Saturn). It is a copy of `M_Planet_Terrain` with the sea, clouds and craters removed; the height source is the bands.
+- Settings, outputs and Custom Primitive Data are the same as `M_Planet_Terrain`. No static switches: there is one shader permutation only.
+- Data flow:
 
 ```
-MF_PlanetCoords ─ UnitPosition, PoleAxis ─→ MF_PlanetGasSurface(Time, 01 Noise、02 Bands、06 Storm 的參數) ─→ Height, StormTint, Noise
+MF_PlanetCoords ─ UnitPosition, PoleAxis ─→ MF_PlanetGasSurface(Time, parameters of 01 Noise, 02 Bands, 06 Storm) ─→ Height, StormTint, Noise
 Height ─→ MF_PlanetHeightRamp(SeaLevel = 0) ─→ Color, Roughness, ReliefHeight
    └→ MF_PlanetPolarCap(Terrain = Noise) ─→ Color ─→ lerp(·, StormColor, StormTint)
       ─→ × (1 − MF_PlanetRingShadow × RingShadow) ─→ Base Color
-ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_Stylized ─→ Emissive Color
+ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Stylized ─→ Emissive Color
 ```
 
-- 參數（括號內是預設值，亦是 `MI_Planet_GasGiant` 的數值）：
+- Parameters (the value in parentheses is the default, and also the value in `MI_Planet_GasGiant`):
 
-| Group | 參數 |
+| Group | Parameters |
 |---|---|
-| 01 Noise | `Seed` (0)、`NoiseScale` (1.5)、`Warp` (1)、`Detail` (3)、`CloseDetail` (4)、`FlowSpeed` (0.02) |
-| 02 Bands | `BandFrequency` (6)、`BandTurbulence` (0.6)、`BandVariation` (0.5)、`BandSoftness` (0.3)、`BandStretch` (3)、`BandStreaks` (0.25)、`BandPolarTurbulence` (1)、`Terrace` (0)、`TerraceCutLow` (0.42)、`TerraceCutHigh` (0.6)、`Bump` (0.3)、`HeightAO` (0.3) |
-| 03 Colors | `LowColor` (#b8704a)、`MidColor` (#e8c9a0)、`HighColor` (#fff3e0) |
+| 01 Noise | `Seed` (0), `NoiseScale` (1.5), `Warp` (1), `Detail` (3), `CloseDetail` (4), `FlowSpeed` (0.02) |
+| 02 Bands | `BandFrequency` (6), `BandTurbulence` (0.6), `BandVariation` (0.5), `BandSoftness` (0.3), `BandStretch` (3), `BandStreaks` (0.25), `BandPolarTurbulence` (1), `Terrace` (0), `TerraceCutLow` (0.42), `TerraceCutHigh` (0.6), `Bump` (0.3), `HeightAO` (0.3) |
+| 03 Colors | `LowColor` (#b8704a), `MidColor` (#e8c9a0), `HighColor` (#fff3e0) |
 | 04 Surface | `Roughness` (0.45) |
-| 05 Polar Cap | `PolarCapAmount` (0，關閉)、`PolarCapColor`、`PolarCapRoughness`、`PolarCapEdgeNoise`：用來為兩極染色 |
-| 06 Storm | `StormAmount` (0，關閉)、`StormLatitudeDeg` (-22)、`StormLongitudeDeg` (0)、`StormSizeEast` (0.25)、`StormSizeNorth` (0.12)、`StormColor` (#d9564a)、`StormTwist` (7)、`StormInfluence` (2)、`StormEdgeSoftness` (0.3)、`StormRimDarkness` (0.5)、`StormSpinDegPerSec` (10) |
-| 07 Stylize | `ShadeColor` (#7a6fb8)、`ShadeStrength` (0.4)、`RimColor` (#ffe6f0)、`RimIntensity` (0.6)、`RimWidth` (0.3)、`RimSoftness` (0.1)、`RimLightSide` (0) |
+| 05 Polar Cap | `PolarCapAmount` (0, off), `PolarCapColor`, `PolarCapRoughness`, `PolarCapEdgeNoise`: used to tint the poles |
+| 06 Storm | `StormAmount` (0, off), `StormLatitudeDeg` (-22), `StormLongitudeDeg` (0), `StormSizeEast` (0.25), `StormSizeNorth` (0.12), `StormColor` (#d9564a), `StormTwist` (7), `StormInfluence` (2), `StormEdgeSoftness` (0.3), `StormRimDarkness` (0.5), `StormSpinDegPerSec` (10) |
+| 07 Stylize | `ShadeColor` (#7a6fb8), `ShadeStrength` (0.4), `RimColor` (#ffe6f0), `RimIntensity` (0.6), `RimWidth` (0.3), `RimSoftness` (0.1), `RimLightSide` (0) |
 
-| 08 Ring | `RingShadow` (0.7)：光環陰影的深度。光環的半徑不在 MI：由 `APlanet` 寫入 Custom Primitive Data slot 12（內）、13（外），沒有光環時是 0 |
+| 08 Ring | `RingShadow` (0.7): depth of the ring shadow. The ring radii are not in the MI: `APlanet` writes them to Custom Primitive Data slots 12 (inner) and 13 (outer); they are 0 when there is no ring |
 
-- `FlowSpeed` 0.02：色帶的擾動緩慢變化。原型的差速自轉（赤道快、兩極慢）沒有移植：旋轉角度隨時間無限增加，圖案會被持續拉長成細線。
-- `Terrace` 1 時 `MF_PlanetHeightRamp` 把顏色切成三個平面色階（原型 `Pastel Ring Giant` 的做法）。
-- 成本：風暴範圍外 4 次 simplex，範圍內 8 次（見 `MF_PlanetGasSurface`）。貼近時每次 noise 最多再加 `CloseDetail` 次。Pixel shader instructions：1127（加入 `CloseDetail` 之前是 1109）；這個數字把分支的兩邊都計算在內，不是每個 pixel 實際執行的數目。GPU 時間未量度。
-- `StormSpinDegPerSec` 10：約 11.5 秒完成一個週期（2 radians）。
-- 原型的 fuzz、clear coat、anisotropy 沒有移植（需要 Default Lit 以外的 shading model）。
+- `FlowSpeed` 0.02: the band turbulence changes slowly. The prototype differential rotation (fast at the equator, slow at the poles) is not ported: the rotation angle increases with time without limit, and the pattern stretches into thin lines.
+- With `Terrace` 1, `MF_PlanetHeightRamp` cuts the color into three flat steps (the method of the prototype `Pastel Ring Giant`).
+- Cost: outside the storm range, 4 simplex; inside, 8 (see `MF_PlanetGasSurface`). Near the surface, each noise adds up to `CloseDetail` more. Pixel shader instructions: 1127 (1109 before `CloseDetail` was added). This number counts both sides of the branch; it is not the number each pixel actually runs. GPU time not measured.
+- `StormSpinDegPerSec` 10: one cycle (2 radians) takes about 11.5 seconds.
+- The prototype fuzz, clear coat and anisotropy are not ported (they need a shading model other than Default Lit).
 
 ### MI_Planet_GasGiant
 
-- Parent：`M_Planet_GasGiant`。沒有 override。用途：各氣體巨星的共用 parent。
+- Parent: `M_Planet_GasGiant`. No overrides. Purpose: shared parent of all gas giants.
 
 ### MI_Planet_Jupiter
 
-- Parent：`MI_Planet_GasGiant`。`DA_PlanetVisuals` 的 `visual-6`；`BP_Planet_Jupiter` 選用它。
-- Override：`BandFrequency` 7、`BandSoftness` 0.2、`StormAmount` 1、`StormLatitudeDeg` -22（與預設值相同）。
-- 數值是初始值，供之後在 MI 調整。
+- Parent: `MI_Planet_GasGiant`. `visual-6` in `DA_PlanetVisuals`; `BP_Planet_Jupiter` uses it.
+- Overrides: `BandFrequency` 7, `BandSoftness` 0.2, `StormAmount` 1, `StormLatitudeDeg` -22 (same as the default).
+- The values are initial values, for tuning later in the MI.
 
 ### MI_Planet_Saturn
 
-- Parent：`MI_Planet_GasGiant`。`DA_PlanetVisuals` 的 `visual-7`；`BP_Planet_Saturn` 選用它。
-- Override：`BandFrequency` 9、`BandTurbulence` 0.3、`BandSoftness` 0.5、`BandStreaks` 0.15、`LowColor` #c9a86a、`MidColor` #ecd9a8、`HighColor` #fff6dc。沒有風暴。
-- 數值是初始值，供之後在 MI 調整。
+- Parent: `MI_Planet_GasGiant`. `visual-7` in `DA_PlanetVisuals`; `BP_Planet_Saturn` uses it.
+- Overrides: `BandFrequency` 9, `BandTurbulence` 0.3, `BandSoftness` 0.5, `BandStreaks` 0.15, `LowColor` #c9a86a, `MidColor` #ecd9a8, `HighColor` #fff6dc. No storm.
+- The values are initial values, for tuning later in the MI.
 
 ### MI_Planet_Uranus
 
-- Parent：`MI_Planet_GasGiant`。`DA_PlanetVisuals` 的 `visual-8`；`BP_Planet_Uranus` 選用它。
-- 外觀：平滑、低對比。色帶少而且邊緣完全混合，三個顏色接近，所以看到的是霧狀的漸層；兩極以 `PolarCap` 加一層淺色的霧。沒有風暴。
-- Override：
+- Parent: `MI_Planet_GasGiant`. `visual-8` in `DA_PlanetVisuals`; `BP_Planet_Uranus` uses it.
+- Look: smooth, low contrast. Few bands with fully blended edges and three similar colors, so the result is a hazy gradient; `PolarCap` adds a light haze at the poles. No storm.
+- Overrides:
 
 | Group | Override |
 |---|---|
 | 01 Noise | `FlowSpeed` 0.005 |
-| 02 Bands | `BandFrequency` 3、`BandTurbulence` 0.1、`BandVariation` 0.3、`BandSoftness` 0.5、`BandStreaks` 0.03 |
-| 03 Colors | `LowColor` #8fd6d9、`MidColor` #a9e4e2、`HighColor` #c8f1ec |
-| 05 Polar Cap | `PolarCapAmount` 0.3、`PolarCapColor` #dff7f2、`PolarCapEdgeNoise` 0.05 |
-| 07 Stylize | `ShadeColor` #5f7fb8、`RimColor` #e6fffb |
+| 02 Bands | `BandFrequency` 3, `BandTurbulence` 0.1, `BandVariation` 0.3, `BandSoftness` 0.5, `BandStreaks` 0.03 |
+| 03 Colors | `LowColor` #8fd6d9, `MidColor` #a9e4e2, `HighColor` #c8f1ec |
+| 05 Polar Cap | `PolarCapAmount` 0.3, `PolarCapColor` #dff7f2, `PolarCapEdgeNoise` 0.05 |
+| 07 Stylize | `ShadeColor` #5f7fb8, `RimColor` #e6fffb |
 | 08 Ring | `RingShadow` 0.1 |
 
 ### MI_Planet_Neptune
 
-- Parent：`MI_Planet_GasGiant`。`DA_PlanetVisuals` 的 `visual-9`；`BP_Planet_Neptune` 選用它。
-- 外觀：對比較高的條紋，擾動及流動比其他氣體巨星強。風暴用深色的 `StormColor`，成為大黑斑。
-- Override：
+- Parent: `MI_Planet_GasGiant`. `visual-9` in `DA_PlanetVisuals`; `BP_Planet_Neptune` uses it.
+- Look: higher-contrast stripes, with stronger turbulence and flow than the other gas giants. The storm uses a dark `StormColor` and becomes the Great Dark Spot.
+- Overrides:
 
 | Group | Override |
 |---|---|
 | 01 Noise | `FlowSpeed` 0.06 |
-| 02 Bands | `BandFrequency` 8、`BandTurbulence` 1.0、`BandSoftness` 0.2、`BandStreaks` 0.4 |
-| 03 Colors | `LowColor` #1f3fae、`MidColor` #3f74e0、`HighColor` #9fd0ff |
-| 06 Storm | `StormAmount` 1、`StormLatitudeDeg` -20、`StormSizeEast` 0.22、`StormSizeNorth` 0.14、`StormColor` #0d1b5e、`StormTwist` 8、`StormSpinDegPerSec` 20 |
-| 07 Stylize | `ShadeColor` #3a2f9a、`RimColor` #bfe0ff |
+| 02 Bands | `BandFrequency` 8, `BandTurbulence` 1.0, `BandSoftness` 0.2, `BandStreaks` 0.4 |
+| 03 Colors | `LowColor` #1f3fae, `MidColor` #3f74e0, `HighColor` #9fd0ff |
+| 06 Storm | `StormAmount` 1, `StormLatitudeDeg` -20, `StormSizeEast` 0.22, `StormSizeNorth` 0.14, `StormColor` #0d1b5e, `StormTwist` 8, `StormSpinDegPerSec` 20 |
+| 07 Stylize | `ShadeColor` #3a2f9a, `RimColor` #bfe0ff |
 | 08 Ring | `RingShadow` 0 |
 
-- 兩個 MI 的數值是初始值，供之後在 MI 調整。
+- The values of both MIs are initial values, for tuning later in the MIs.
 
-### MI_PlanetAtmosphere_Jupiter、MI_PlanetAtmosphere_Saturn、MI_PlanetAtmosphere_Uranus、MI_PlanetAtmosphere_Neptune
+### MI_PlanetAtmosphere_Jupiter, MI_PlanetAtmosphere_Saturn, MI_PlanetAtmosphere_Uranus, MI_PlanetAtmosphere_Neptune
 
-- Parent：`M_PlanetAtmosphere`。
-- Jupiter：`Color` #ffd9b0、`Intensity` 0.8。
-- Saturn：`Color` #f2e2bc、`Intensity` 0.8。
-- Uranus：`Color` #a8ece8、`Intensity` 1.0、`Thickness` 0.13、`Density` 0.1、`SunsetColor` #d0f0ff、`Sunset` 0.3。`Thickness` 0.13 需要 `ShellExtent` 1.39，現在是 1.4。
-- Neptune：`Color` #4f8cff、`Intensity` 1.0、`SunsetColor` #9a8cff。
+- Parent: `M_PlanetAtmosphere`.
+- Jupiter: `Color` #ffd9b0, `Intensity` 0.8.
+- Saturn: `Color` #f2e2bc, `Intensity` 0.8.
+- Uranus: `Color` #a8ece8, `Intensity` 1.0, `Thickness` 0.13, `Density` 0.1, `SunsetColor` #d0f0ff, `Sunset` 0.3. `Thickness` 0.13 needs `ShellExtent` 1.39; it is 1.4 now.
+- Neptune: `Color` #4f8cff, `Intensity` 1.0, `SunsetColor` #9a8cff.
 
 ### M_PlanetRing
 
-- 用途：星球的光環。`APlanet::ApplyRing` 在 `DA_PlanetVisuals` 的 `Visuals[n].Ring.Material` 有設定時建立它；與 `Glow` 及 `Atmosphere` 互相獨立。
-- 設定：Surface、Unlit、Translucent、`Disable Depth Test` 開啟，不是 Two Sided。
-- `.ush`：`PlanetRingVolume`（`PlanetRing.ush`）。沒有獨立的 MF；光源來自 `MF_SunDir`。
-- Mesh：引擎的 `/Engine/BasicShapes/Cylinder`，壓扁成薄圓柱。它只是 ray march 的範圍；material 按半徑把它裁成環形，所以不需要環形的 mesh。圓柱中央（星球所在的位置）是透明的，但仍然執行 shader。
-- Component 的設定（由 C++ 設定）：
-  - 大小：圓柱的半徑 = 星球半徑 × `Ring.OuterRadius`；高度 = 星球半徑 × `Ring.Thickness`。
-  - 方向：圓柱的軸對準 `SpinAxis`，所以光環在赤道平面上。光環不跟隨自轉。
-  - `SetReverseCulling(true)`：只畫背面。鏡頭在光環內部時，正面在鏡頭之後，背面仍然在畫面上。
-  - `TranslucentSortPriority` 1：光環與大氣外殼的中心相同，engine 不能按距離排序；光環在大氣之後繪製，蓋過大氣的光。
-  - 沒有 collision，不投射陰影。
-- `DA_PlanetVisuals` 的欄位：
+- Purpose: the planet ring. `APlanet::ApplyRing` creates it when `Visuals[n].Ring.Material` in `DA_PlanetVisuals` is set. It is independent of `Glow` and `Atmosphere`.
+- Settings: Surface, Unlit, Translucent, `Disable Depth Test` on, not Two Sided.
+- `.ush`: `PlanetRingVolume` (`PlanetRing.ush`). No separate MF; the light comes from `MF_SunDir`.
+- Mesh: the engine `/Engine/BasicShapes/Cylinder`, flattened into a thin cylinder. It is only the ray march volume; the material cuts it into a ring by radius, so no ring mesh is needed. The cylinder center (where the planet is) is transparent, but the shader still runs there.
+- Component settings (set in C++):
+  - Size: cylinder radius = planet radius × `Ring.OuterRadius`; height = planet radius × `Ring.Thickness`.
+  - Direction: the cylinder axis is aligned to `SpinAxis`, so the ring is in the equatorial plane. The ring does not follow the spin.
+  - `SetReverseCulling(true)`: only the back faces are drawn. When the camera is inside the ring, the front faces are behind the camera, but the back faces are still on screen.
+  - `TranslucentSortPriority` 1: the ring and the atmosphere shell have the same center, so the engine cannot sort them by distance; the ring draws after the atmosphere and covers the atmosphere light.
+  - No collision, casts no shadow.
+- Fields in `DA_PlanetVisuals`:
 
-| 欄位 | 預設值 | 說明 |
+| Field | Default | Description |
 |---|---|---|
-| `Ring.Material` | 空 | 留空 = 沒有光環 |
-| `Ring.InnerRadius` | 1.35 | 內半徑 ÷ 星球半徑 |
-| `Ring.OuterRadius` | 2.15 | 外半徑 ÷ 星球半徑。不大於 `InnerRadius` 時不建立光環 |
-| `Ring.Thickness` | 0.06 | 厚度（下表面至上表面）÷ 星球半徑 |
+| `Ring.Material` | Empty | Empty = no ring |
+| `Ring.InnerRadius` | 1.35 | Inner radius ÷ planet radius |
+| `Ring.OuterRadius` | 2.15 | Outer radius ÷ planet radius. If it is not more than `InnerRadius`, no ring is created |
+| `Ring.Thickness` | 0.06 | Thickness (bottom surface to top surface) ÷ planet radius |
 
-- Custom Primitive Data（由 `APlanet::ApplyScaleAndCollision` 及 `ApplySunLight` 寫入光環）：
+- Custom Primitive Data (`APlanet::ApplyScaleAndCollision` and `ApplySunLight` write it to the ring):
 
-| Slot | 內容 |
+| Slot | Content |
 |---|---|
-| 0 | 星球半徑（world units）。小於 1 時（Material Editor 的 preview）改用預設的光環：1.35 至 2.15，厚度 0.3 |
-| 4–6、8–10 | 太陽方向及照度，見 `MF_SunDir` |
-| 12、13 | 光環的內、外半徑（星球半徑）。同樣的數值亦寫入星球表面的 slot 12、13，供 `MF_PlanetRingShadow` 使用 |
-| 14 | 光環的厚度（星球半徑） |
+| 0 | Planet radius (world units). If it is less than 1 (Material Editor preview), the default ring is used: 1.35 to 2.15, thickness 0.3 |
+| 4–6, 8–10 | Sun direction and illuminance, see `MF_SunDir` |
+| 12, 13 | Inner and outer ring radius (planet radii). The same values are also written to slots 12 and 13 of the planet surface, for `MF_PlanetRingShadow` |
+| 14 | Ring thickness (planet radii) |
 
-- 參數（括號內是預設值，亦是 `MI_PlanetRing_Saturn` 的數值）：
+- Parameters (the value in parentheses is the default, and also the value in `MI_PlanetRing_Saturn`):
 
-| Group | 參數 | 說明 |
+| Group | Parameter | Description |
 |---|---|---|
-| 01 Look | `InnerColor` (#f2e2bc)、`OuterColor` (#cdb48a) | 由內至外的顏色 |
-| | `Opacity` (0.8) | 最密的位置的不透明度 |
-| | `Seed` (0) | 移動疏密條紋的位置 |
-| | `GapPosition` (0.62)、`GapWidth` (0.025) | 一條環縫的位置及半闊度，以光環闊度的比例計算 |
-| | `PlanetShadow` (0.7) | 星球的陰影減去的光量 |
-| 02 Ringlets | `RingletCount` (0) | 細環的數目。0 = 一個連續的光環（上面的疏密條紋）；1 或以上 = 多條細環，之間是空的 |
-| | `RingletWidth` (0.25) | 細環的闊度佔一格（光環闊度 ÷ `RingletCount`）的比例 |
-| | `RingletVariation` (0.6) | 每條細環的位置、闊度及亮度按 `Seed` 隨機變化的幅度。0 = 等距而且相同 |
-| 03 Arcs | `ArcCount` (0) | 最外的細環上環弧的數目。0 = 該細環是完整的 |
-| | `ArcLengthDeg` (8)、`ArcGapDeg` (4) | 每段環弧的長度，以及兩段之間的間隔（繞星球的角度）。各段相鄰排列，集中在圓周的一邊 |
-| | `ArcFaintness` (0.3) | 最外的細環在環弧之外的不透明度，以環弧的比例計算 |
-| | `ArcSpeedDegPerSec` (0) | 環弧繞星球移動的速度 |
+| 01 Look | `InnerColor` (#f2e2bc), `OuterColor` (#cdb48a) | Color from inside to outside |
+| | `Opacity` (0.8) | Opacity at the densest position |
+| | `Seed` (0) | Moves the density stripes |
+| | `GapPosition` (0.62), `GapWidth` (0.025) | Position and half-width of one gap, as a fraction of the ring width |
+| | `PlanetShadow` (0.7) | Light removed by the planet shadow |
+| 02 Ringlets | `RingletCount` (0) | Number of ringlets. 0 = one continuous ring (the density stripes above); 1 or more = many ringlets with empty space between them |
+| | `RingletWidth` (0.25) | Ringlet width as a fraction of one cell (ring width ÷ `RingletCount`) |
+| | `RingletVariation` (0.6) | How much the position, width and brightness of each ringlet vary randomly by `Seed`. 0 = evenly spaced and identical |
+| 03 Arcs | `ArcCount` (0) | Number of arcs on the outermost ringlet. 0 = the ringlet is complete |
+| | `ArcLengthDeg` (8), `ArcGapDeg` (4) | Length of each arc, and the gap between two arcs (angle around the planet). The arcs are next to each other, grouped on one side of the circle |
+| | `ArcFaintness` (0.3) | Opacity of the outermost ringlet outside the arcs, as a fraction of the arcs |
+| | `ArcSpeedDegPerSec` (0) | Speed of the arcs around the planet |
 
-- 行為（細環及環弧，`PlanetRingletOpacity`）：
-  - 光環的闊度分成 `RingletCount` 格，每格一條細環。位置、闊度、亮度來自每格一次的整數 hash（`PlanetHashCell`）。
-  - 細環模式沒有疏密條紋，亦沒有內外邊緣的淡出；`GapWidth` 應設為 0。
-  - 取樣的過濾：每個取樣代表半徑方向的一段距離（這一步沿視線跨過的半徑變化，與一個 pixel 的大小，取較大者）。細環比這段距離窄時，輸出的是覆蓋的比例，不是隨機的有或無；這段距離達到一格時，輸出是細環的平均覆蓋率。所以遠距離及低視角時細環淡化成均勻的環，不會閃爍。
-  - 環弧只影響最外的一條細環，而且該細環的亮度不受 `RingletVariation` 影響。角度以 `atan2` 在兩個垂直於光環軸的方向上量度；起點是任意但固定的方向。環弧兩端的過渡闊 1.5°（`PlanetRingArcEdgeDeg`）。
-  - 環弧沒有按角度過濾：短於一個 pixel 的環弧會閃爍。
+- Behavior (ringlets and arcs, `PlanetRingletOpacity`):
+  - The ring width is split into `RingletCount` cells, one ringlet per cell. Position, width and brightness come from one integer hash per cell (`PlanetHashCell`).
+  - Ringlet mode has no density stripes and no inner/outer edge fade; set `GapWidth` to 0.
+  - Sample filtering: each sample covers a distance along the radius (the larger of the radius change this step crosses along the view ray, and one pixel size). When a ringlet is narrower than this distance, the output is the covered fraction, not a random on or off. When this distance reaches one cell, the output is the average ringlet coverage. So at long distance and low view angles, the ringlets fade into an even ring and do not flicker.
+  - The arcs affect only the outermost ringlet, and `RingletVariation` does not change the brightness of that ringlet. The angle is measured with `atan2` on two directions perpendicular to the ring axis; the start is an arbitrary but fixed direction. The transition at each arc end is 1.5° wide (`PlanetRingArcEdgeDeg`).
+  - The arcs are not filtered by angle: an arc shorter than one pixel flickers.
 
-- 行為：
-  - Ray march（`PlanetRingVolume`）：
-    - `PlanetRingRaySpan` 計算視線在薄板（兩個表面之間）及外半徑之內的一段。
-    - 這一段分為 16 步；每一步以 `PlanetRingMaterial` 取得該位置的顏色及密度，由近至遠累加。
-    - `Opacity` 是垂直穿過整個厚度時的不透明度；每一步按它的長度佔厚度的比例取一份。所以由正上方看與沒有厚度時相同，視角愈低，穿過的路程愈長，光環愈不透明。
-    - 每個 pixel 以 `InterleavedGradientNoise` 把取樣位置錯開，再由 TAA 平均；沒有它，側面的長路程會顯示取樣的條紋。
-  - 遮擋：material 不做 depth test。取樣在 `SceneDepth`（不透明物件的深度）的距離停止，所以星球、飛船及其他不透明物件正確地遮擋光環。
-  - 光環闊度方向的位置 `Across`（內緣 0，外緣 1）決定顏色、疏密（兩個 `sin` 相加）及環縫。
-  - 光照：`albedo × 照度 ÷ π × (0.6 + 0.4 × |N·L|)`。兩面都受光，對比度低。
-  - 星球的陰影：由取樣位置向太陽畫一條 ray，量度它與星球中心的最近距離；小於星球半徑就是在陰影內。
-- 限制：
-  - 光環內部沒有自身的陰影。
-  - 其他 translucent 物件（特效）與光環之間沒有深度排序。
-  - 光環投在星球上的陰影（`MF_PlanetRingShadow`）不考慮厚度。
-  - 不受其他星球的陰影影響。
-- 成本：380 個 pixel shader instructions（迴圈只計算一次；實際是 16 次 `PlanetRingMaterial`）；沒有 noise texture。細環及環弧是 dynamic parameter，不是 static switch：只有一個 shader permutation，`RingletCount` 0 時以分支跳過。
-- 原型對應：`RING_FRAGMENT`。`GapPosition`、`GapWidth`、`PlanetShadow` 在原型是固定值；原型另外加的固定環境光沒有移植。厚度及 ray march 是原型沒有的。
+- Behavior:
+  - Ray march (`PlanetRingVolume`):
+    - `PlanetRingRaySpan` calculates the part of the view ray inside the slab (between the two surfaces) and inside the outer radius.
+    - This part is split into 16 steps. Each step gets the color and density at its position from `PlanetRingMaterial`, accumulated from near to far.
+    - `Opacity` is the opacity for a path straight through the full thickness. Each step takes a share equal to its length as a fraction of the thickness. So from directly above, the result is the same as with no thickness; at lower view angles, the path is longer and the ring is more opaque.
+    - Each pixel offsets the sample positions with `InterleavedGradientNoise`, and TAA averages them; without it, the long paths seen from the side show sample stripes.
+  - Occlusion: the material has no depth test. Sampling stops at the `SceneDepth` distance (depth of opaque objects), so planets, ships and other opaque objects correctly occlude the ring.
+  - The position across the ring width, `Across` (inner edge 0, outer edge 1), sets the color, the density (sum of two `sin`) and the gap.
+  - Lighting: `albedo × illuminance ÷ π × (0.6 + 0.4 × |N·L|)`. Both sides are lit; the contrast is low.
+  - Planet shadow: a ray goes from the sample position toward the sun, and the shader measures its closest distance to the planet center; if it is less than the planet radius, the sample is in shadow.
+- Limits:
+  - No self-shadow inside the ring.
+  - No depth sorting between the ring and other translucent objects (effects).
+  - The ring shadow on the planet (`MF_PlanetRingShadow`) ignores the thickness.
+  - Shadows from other planets do not affect it.
+- Cost: 380 pixel shader instructions (the loop counted once; actually 16 calls to `PlanetRingMaterial`); no noise texture. Ringlets and arcs are dynamic parameters, not static switches: there is one shader permutation only, and a branch skips them when `RingletCount` is 0.
+- Prototype equivalent: `RING_FRAGMENT`. `GapPosition`, `GapWidth` and `PlanetShadow` are fixed values in the prototype; the fixed ambient light the prototype adds is not ported. The thickness and the ray march are not in the prototype.
 
 ### MI_PlanetRing_Saturn
 
-- Parent：`M_PlanetRing`。沒有 override。`DA_PlanetVisuals` 的 `visual-7`：`InnerRadius` 1.35、`OuterRadius` 2.15、`Thickness` 0.06。
+- Parent: `M_PlanetRing`. No overrides. `visual-7` in `DA_PlanetVisuals`: `InnerRadius` 1.35, `OuterRadius` 2.15, `Thickness` 0.06.
 
 ### MI_PlanetRing_Uranus
 
-- Parent：`M_PlanetRing`。`DA_PlanetVisuals` 的 `visual-8`：`InnerRadius` 1.6、`OuterRadius` 2.0、`Thickness` 0.01。
-- Override：`InnerColor` #9fb4b8、`OuterColor` #c8dcde、`Opacity` 0.6、`GapWidth` 0、`RingletCount` 13、`RingletWidth` 0.25、`RingletVariation` 0.6。
+- Parent: `M_PlanetRing`. `visual-8` in `DA_PlanetVisuals`: `InnerRadius` 1.6, `OuterRadius` 2.0, `Thickness` 0.01.
+- Overrides: `InnerColor` #9fb4b8, `OuterColor` #c8dcde, `Opacity` 0.6, `GapWidth` 0, `RingletCount` 13, `RingletWidth` 0.25, `RingletVariation` 0.6.
 
 ### MI_PlanetRing_Neptune
 
-- Parent：`M_PlanetRing`。`DA_PlanetVisuals` 的 `visual-9`：`InnerRadius` 1.7、`OuterRadius` 2.5、`Thickness` 0.01。
-- Override：`InnerColor` #5a6f9a、`OuterColor` #8fa8d0、`Opacity` 0.25、`GapWidth` 0、`RingletCount` 5、`RingletWidth` 0.2、`RingletVariation` 0.6、`ArcCount` 4、`ArcLengthDeg` 8、`ArcGapDeg` 4、`ArcFaintness` 0.3、`ArcSpeedDegPerSec` 2。
-- 光環暗淡是刻意的；環弧在正常曝光下只比其餘部分稍亮。要令環弧明顯，降低 `ArcFaintness`。
+- Parent: `M_PlanetRing`. `visual-9` in `DA_PlanetVisuals`: `InnerRadius` 1.7, `OuterRadius` 2.5, `Thickness` 0.01.
+- Overrides: `InnerColor` #5a6f9a, `OuterColor` #8fa8d0, `Opacity` 0.25, `GapWidth` 0, `RingletCount` 5, `RingletWidth` 0.2, `RingletVariation` 0.6, `ArcCount` 4, `ArcLengthDeg` 8, `ArcGapDeg` 4, `ArcFaintness` 0.3, `ArcSpeedDegPerSec` 2.
+- The ring is dim on purpose; at normal exposure the arcs are only a little brighter than the rest. To make the arcs clear, decrease `ArcFaintness`.
 
 ### M_PlanetAtmosphere
 
-- 用途：畫在星球之外的大氣外殼。外殼由 `APlanet::ApplyAtmosphere` 建立：`DA_PlanetVisuals` 的 `Visuals[n].Atmosphere.Material` 有設定時才出現，大小是星球的 `ShellExtent` 倍。它與舊的 `Glow` 外殼互相獨立。
-- 設定：Surface、Unlit、Additive、`Disable Depth Test` 開啟。
-- `.ush`：`PlanetAtmosphereScattering`（`PlanetAtmosphere.ush`）。沒有獨立的 MF；光源來自 `MF_SunDir`。
-- 外殼的 component 設定（由 C++ 設定，不在 material 內）：
-  - Reverse culling：只畫外殼的背面，所以鏡頭進入外殼之後大氣仍然可見。
-  - 因為背面在星球之後，material 不做 depth test，遮擋由 shader 自己處理（見「行為」）。
-- Custom Primitive Data（由 `APlanet::ApplyScaleAndCollision` 寫入外殼）：
+- Purpose: the atmosphere shell drawn outside the planet. `APlanet::ApplyAtmosphere` creates the shell: it shows only when `Visuals[n].Atmosphere.Material` in `DA_PlanetVisuals` is set, and its size is `ShellExtent` times the planet. It is independent of the old `Glow` shell.
+- Settings: Surface, Unlit, Additive, `Disable Depth Test` on.
+- `.ush`: `PlanetAtmosphereScattering` (`PlanetAtmosphere.ush`). No separate MF; the light comes from `MF_SunDir`.
+- Shell component settings (set in C++, not in the material):
+  - Reverse culling: only the back faces of the shell are drawn, so the atmosphere stays visible after the camera enters the shell.
+  - Because the back faces are behind the planet, the material has no depth test, and the shader handles occlusion itself (see "Behavior").
+- Custom Primitive Data (`APlanet::ApplyScaleAndCollision` writes it to the shell):
 
-| Slot | 內容 |
+| Slot | Content |
 |---|---|
-| 0 | 星球半徑（world units）。讀到小於 1 時（例如 Material Editor 的 preview）改用 `ObjectRadius × 0.714`，即假設外殼是星球的 1.4 倍 |
-| 4–6、8–10 | 太陽方向及照度，見 `MF_SunDir` |
+| 0 | Planet radius (world units). If it reads less than 1 (for example, the Material Editor preview), `ObjectRadius × 0.714` is used, that is, the shell is assumed to be 1.4 times the planet |
+| 4–6, 8–10 | Sun direction and illuminance, see `MF_SunDir` |
 
-- 參數（括號內是 Kawaii Terra 的數值，亦是 material 的預設值）：
+- Parameters (the value in parentheses is the Kawaii Terra value, and also the material default):
 
-| Group | 參數 | 說明 |
+| Group | Parameter | Description |
 |---|---|---|
-| 01 Look | `Color` (#7fd8ff) | 日間一側的散射顏色 |
-| | `Intensity` (1.2) | 光學厚度飽和時的亮度，以 3 lux 的光源為基準 |
-| | `Thickness` (0.12) | 大氣在表面之上的可見厚度（星球半徑）。`ShellExtent` 要大於 `1 + 3 × Thickness` |
-| | `Density` (0.06) | 霧氣飽和的速度：數值大 = 正面看的霧較亮 |
-| | `ScaleHeightRatio` (0.35) | 密度下降的高度 ÷ `Thickness`：數值小 = 大氣較貼近表面 |
-| 02 Sunset | `SunsetColor` (#ff8a5a) | 晨昏線及逆光光環的顏色 |
-| | `Sunset` (1) | 0 = 關閉晨昏色帶及光環 |
-| | `TwilightWidth` (0.2) | 晨昏色帶的寬度 |
-| | `ForwardScatterPower` (6) | 逆光光環的集中程度 |
-| | `ForwardScatterStrength` (0.5) | 逆光光環的強度 |
+| 01 Look | `Color` (#7fd8ff) | Scattering color on the day side |
+| | `Intensity` (1.2) | Brightness when the optical depth is saturated, relative to a 3 lux light |
+| | `Thickness` (0.12) | Visible atmosphere thickness above the surface (planet radii). `ShellExtent` must be more than `1 + 3 × Thickness` |
+| | `Density` (0.06) | How fast the haze saturates: larger value = brighter haze seen face-on |
+| | `ScaleHeightRatio` (0.35) | Height over which the density decreases ÷ `Thickness`: smaller value = atmosphere closer to the surface |
+| 02 Sunset | `SunsetColor` (#ff8a5a) | Color of the terminator and the backlit halo |
+| | `Sunset` (1) | 0 = terminator band and halo off |
+| | `TwilightWidth` (0.2) | Width of the terminator band |
+| | `ForwardScatterPower` (6) | How concentrated the backlit halo is |
+| | `ForwardScatterStrength` (0.5) | Strength of the backlit halo |
 
-- 行為：
-  - 所有長度以星球半徑為單位，位置以球心為原點（`ObjectPosition`）。Ray 由鏡頭出發，方向是 `-CameraVector`。
-  - Ray 的範圍：進入外殼的位置，至以下三者最近的一個：離開外殼、碰到星球本體（單位球的解析式，邊緣沒有鋸齒）、scene depth（飛船等不透明物件）。
-  - 沿 ray 最多 24 步。步長是 `max(高度 × 0.5, 0.8 × scale height)`，越接近表面越短。起點以 pixel 位置的 noise 偏移，把分層變成細微雜訊。
-  - 每一步：密度 `exp(-高度 ÷ scale height)`；受光程度 `smoothstep(-0.25, 0.15, N·L)`；在晨昏線附近由 `Color` 過渡到 `SunsetColor`。
-  - 逆光：`SunsetColor × 光學厚度 × pow(saturate(ray·L), ForwardScatterPower)`。
-  - 亮度 = `(1 - exp(-光學厚度 × Density)) × Intensity × 光源亮度 ÷ 3`。
-- 限制：
-  - 只支援球體，星球必須以 pivot 為中心。
-  - 不受其他星球的陰影影響。
-  - 半透明物件與大氣之間沒有排序處理。
-- 成本：248 個 pixel shader instructions（迴圈以一次計算）；只有掠過星球邊緣的 ray 會用盡 24 步。
-- 原型對應：`ATMOSPHERE_FRAGMENT`。原型以 SDF 及最多 64 步支援任何形狀，這裏只支援球體，改用解析式相交。`TwilightWidth`、`ScaleHeightRatio`、`Density`、`ForwardScatter*` 在原型是固定值。
+- Behavior:
+  - All lengths are in planet radii, and all positions use the sphere center as the origin (`ObjectPosition`). The ray starts at the camera, with direction `-CameraVector`.
+  - Ray range: from where the ray enters the shell, to the nearest of these three: where it exits the shell, where it hits the planet body (analytic unit sphere, no aliased edge), or the scene depth (opaque objects such as ships).
+  - Up to 24 steps along the ray. Step length is `max(height × 0.5, 0.8 × scale height)`, shorter near the surface. A per-pixel noise offsets the start, which changes the banding into fine noise.
+  - Each step: density `exp(-height ÷ scale height)`; lighting `smoothstep(-0.25, 0.15, N·L)`; near the terminator the color changes from `Color` to `SunsetColor`.
+  - Backlight: `SunsetColor × optical depth × pow(saturate(ray·L), ForwardScatterPower)`.
+  - Brightness = `(1 - exp(-optical depth × Density)) × Intensity × light brightness ÷ 3`.
+- Limits:
+  - Spheres only; the planet must be centered on its pivot.
+  - Shadows from other planets do not affect it.
+  - No sorting between translucent objects and the atmosphere.
+- Cost: 248 pixel shader instructions (the loop counted once); only rays that graze the planet edge use all 24 steps.
+- Prototype equivalent: `ATMOSPHERE_FRAGMENT`. The prototype supports any shape with an SDF and up to 64 steps; this version supports spheres only and uses an analytic intersection. `TwilightWidth`, `ScaleHeightRatio`, `Density` and `ForwardScatter*` are fixed values in the prototype.
 
 ### MI_PlanetAtmosphere_KawaiiTerra
 
-- Parent：`M_PlanetAtmosphere`。現在沒有 override。
+- Parent: `M_PlanetAtmosphere`. No overrides now.
 
 ### MI_PlanetAtmosphere_MochiMoon
 
-- Parent：`M_PlanetAtmosphere`。Override：`Color` #ffd6f0、`Intensity` 0.6、`Sunset` 0.5。
+- Parent: `M_PlanetAtmosphere`. Overrides: `Color` #ffd6f0, `Intensity` 0.6, `Sunset` 0.5.
 
-### MI_PlanetAtmosphere_Venus、MI_PlanetAtmosphere_Mars
+### MI_PlanetAtmosphere_Venus, MI_PlanetAtmosphere_Mars
 
-- Parent：`M_PlanetAtmosphere`。
-- Venus：`Color` #ffd98a、`Intensity` 1.4。
-- Mars：`Color` #ffb8a8、`Intensity` 0.8。
-- 要提高 `Thickness` 時，先檢查 `DA_PlanetVisuals` 的 `ShellExtent`（1.4）：`Thickness` 0.12 需要 1.36，0.14 以上會在外殼的邊緣被切斷。
+- Parent: `M_PlanetAtmosphere`.
+- Venus: `Color` #ffd98a, `Intensity` 1.4.
+- Mars: `Color` #ffb8a8, `Intensity` 0.8.
+- Before you increase `Thickness`, check `ShellExtent` (1.4) in `DA_PlanetVisuals`: `Thickness` 0.12 needs 1.36; at 0.14 or more, the atmosphere is cut at the shell edge.
 
-## 5. 光源
+## 5. Light sources
 
-- 光源是恆星：每個 `AStar` 有一個 Point Light（`LightSource`，Movable）。數值在星系 DataAsset 的 `Stars[n].Light`：
+- The light sources are the stars: each `AStar` has one Point Light (`LightSource`, Movable). The values are in `Stars[n].Light` of the stellar system DataAsset:
 
-  | 欄位 | 說明 |
+  | Field | Description |
   |---|---|
-  | `Color` | 光的顏色 |
-  | `Intensity` | 在恆星位置、面向恆星的表面的亮度。3 相當於 3 lux 的 directional light |
-  | `AttenuationRadius` | 超出這個距離（cm）完全不受光。最遠的軌道應在半徑的 55% 以內（該處仍有約 70% 以上的亮度） |
-  | `bCastShadows` | Point Light 的陰影要畫六個方向；關閉可節省成本 |
+  | `Color` | Light color |
+  | `Intensity` | Brightness of a surface at the star position that faces the star. 3 is equal to a 3 lux directional light |
+  | `AttenuationRadius` | Beyond this distance (cm), there is no light. The outermost orbit should be within 55% of the radius (where the brightness is still about 70% or more) |
+  | `bCastShadows` | Point Light shadows render six directions; turn it off to save cost |
 
-- 光度不使用平方反比：亮度是 `Intensity × (1 − (距離 ÷ AttenuationRadius)²)`（`Star.cpp` 的 `FalloffExponent` = 1）。原因：固定曝光之下，平方反比令內圈與外圈的星球相差數十倍。
-- 相鄰星系的半徑互相重疊 20,000–50,000 cm，令星系之間的航線有光；三個半徑沒有共同的重疊區。兩個光源在重疊區相加後仍然低於星系內的亮度。
+- The falloff is not inverse square: brightness is `Intensity × (1 − (distance ÷ AttenuationRadius)²)` (`FalloffExponent` = 1 in `Star.cpp`). Reason: with a fixed exposure, inverse square makes the inner and outer planets differ by tens of times.
+- The radii of adjacent systems overlap by 20,000–50,000 cm, so the routes between systems have light; the three radii have no common overlap area. The sum of two lights in an overlap area is still below the brightness inside a system.
 
-  | 星系 | `Intensity` | `AttenuationRadius` (cm) | 最外軌道的亮度 |
+  | System | `Intensity` | `AttenuationRadius` (cm) | Brightness at the outermost orbit |
   |---|---|---|---|
   | Home | 3.0 | 170,000 | 86% |
-  | Dense（2 顆） | 各 1.5 | 各 115,000 | 92% |
+  | Dense (2 stars) | 1.5 each | 115,000 each | 92% |
   | Sparse | 3.5 | 230,000 | 77% |
 
-  - 航線上最暗的位置（計算值）：Home–Dense 0.76、Home–Sparse 1.33、Dense–Sparse 0.86。
-  - 修改半徑或星系位置後要重新計算：重疊的寬度是兩個半徑的總和減去星系之間的距離。
-- 恆星自己的 mesh 不投射陰影，否則會擋住在中心的光源。
-- Default Lit 的部分（表面的 diffuse 及 specular、飛船、貨物）由引擎以 Point Light 計算。
-- 雲影、stylize 及大氣需要太陽方向及照度，由 `MF_SunDir` 提供（見第 3 節）。`APlanet` 在 construction 及每次沿軌道移動後寫入 Custom Primitive Data。沒有 Material Parameter Collection。
-- Level 的 `DirectionalLight_0` 保留為 0.2 lux 的補光；在所有恆星的半徑之外只有它及 Sky Light。
-- Stylize 及大氣的強度以照度 3 為基準（`PlanetSurface.ush` 的 `PlanetStylizeReferenceIlluminance`、`PlanetAtmosphere.ush` 的 `PlanetAtmosphereReferenceIlluminance`）。兩個數值要保持相同。
+  - Darkest position on each route (calculated): Home–Dense 0.76, Home–Sparse 1.33, Dense–Sparse 0.86.
+  - Calculate again after you change a radius or a system position: the overlap width is the sum of the two radii minus the distance between the systems.
+- The star mesh itself casts no shadow; otherwise it blocks the light source at its center.
+- The engine calculates the Default Lit parts (surface diffuse and specular, ships, cargo) with the Point Light.
+- The cloud shadow, stylize and atmosphere need the sun direction and illuminance, which `MF_SunDir` gives (see section 3). `APlanet` writes the Custom Primitive Data at construction and after each move along the orbit. There is no Material Parameter Collection.
+- The level `DirectionalLight_0` stays as a 0.2 lux fill light; outside the radii of all stars, only it and the Sky Light give light.
+- The stylize and atmosphere intensities use illuminance 3 as the reference (`PlanetStylizeReferenceIlluminance` in `PlanetSurface.ush`, `PlanetAtmosphereReferenceIlluminance` in `PlanetAtmosphere.ush`). Keep the two values the same.

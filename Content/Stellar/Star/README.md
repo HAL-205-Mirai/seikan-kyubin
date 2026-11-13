@@ -1,120 +1,120 @@
-# Star 材質
+# Star materials
 
-這個檔案說明 `Content/Stellar/Star/` 內的 material 及相關 shader 檔案，令讀者不需要打開 binary 資產。
+This file describes the materials and the related shader files in `Content/Stellar/Star/`, so that a reader does not need to open the binary assets.
 
-- 更新規則：建立或修改 material、`.ush` 的同一個 commit 內更新這個檔案。
-- 兩者不一致時以資產為準，並立即修正這個檔案。
-- Noise、`.ush` 的引用方法、Custom Primitive Data 的 slot：見 `Content/Stellar/Planet/README.md`。
+- Update rule: update this file in the same commit that creates or changes a material or a `.ush` file.
+- If this file and the assets do not agree, the assets are correct. Fix this file immediately.
+- Noise, how to include a `.ush` file, and the Custom Primitive Data slots: see `Content/Stellar/Planet/README.md`.
 
-## 1. 結構
+## 1. Structure
 
 ```
 Shaders/
-├─ StarSurface.ush      星體的 emissive（內部 include PlanetSurface.ush）
-└─ StarCorona.ush       光暈的 ray march（內部 include PlanetAtmosphere.ush）
+├─ StarSurface.ush      Emissive of the star body (includes PlanetSurface.ush)
+└─ StarCorona.ush       Ray march of the corona (includes PlanetAtmosphere.ush)
 Content/Stellar/Star/
-├─ M_Star_Surface       星體的 master material（Unlit、Opaque）
-├─ MI_Star_Sun          BP_Star 的 PrimaryMesh 使用
-├─ M_StarCorona         光暈外殼的 master material（Unlit、Additive、不做 depth test）
-└─ MI_StarCorona_Sun    BP_Star 的 GlowShell 使用
+├─ M_Star_Surface       Master material of the star body (Unlit, Opaque)
+├─ MI_Star_Sun          Used by the PrimaryMesh of BP_Star
+├─ M_StarCorona         Master material of the corona shell (Unlit, Additive, no depth test)
+└─ MI_StarCorona_Sun    Used by the GlowShell of BP_Star
 ```
 
-- `BP_Star` 的 component（mesh 都是 `Content/Stellar/Meshes/SM_StellarSphere`）：
+- Components of `BP_Star` (all meshes are `Content/Stellar/Meshes/SM_StellarSphere`):
 
-| Component | Material | 設定 |
+| Component | Material | Settings |
 |---|---|---|
-| `PrimaryMesh`（C++） | `MI_Star_Sun` | 大小由星系 DataAsset 的 `Scale` 決定 |
-| `GlowShell`（`PrimaryMesh` 的 child） | `MI_StarCorona_Sun` | `RelativeScale3D` 3、`Reverse Culling` 開啟、沒有 collision、不投射陰影 |
+| `PrimaryMesh` (C++) | `MI_Star_Sun` | The `Scale` in the stellar system DataAsset sets the size |
+| `GlowShell` (child of `PrimaryMesh`) | `MI_StarCorona_Sun` | `RelativeScale3D` 3, `Reverse Culling` on, no collision, casts no shadow |
 
-- Home、Dense、Sparse 三個星系的四顆恆星都使用 `BP_Star`。
-- 所有外觀數值在 MI。光的顏色及強度在 `DA_StellarSystem_*` 的 `Stars[n].Light`，兩者互相獨立：改變其中一個時，另一個要人手配合。
-- `Content/Stellar/MI_StarGlow`、`MI_StarGlowHaze` 是舊的光暈，已沒有使用。
+- All four stars of the Home, Dense and Sparse systems use `BP_Star`.
+- All look values are in the MIs. The light color and intensity are in `Stars[n].Light` of `DA_StellarSystem_*`. The two are independent: when you change one, adjust the other by hand.
+- `Content/Stellar/MI_StarGlow` and `MI_StarGlowHaze` are the old glow. They are not used.
 
 ## 2. M_Star_Surface
 
-- 設定：Surface、Unlit、Opaque。只輸出 Emissive Color。
-- `.ush`：`StarSurfaceEmissive`、`StarSurfacePatternMask`（`StarSurface.ush`）；`PlanetDomainWarp`、`PlanetFbm3D`（`PlanetNoise.ush`）；`PlanetAAStep`（`PlanetSurface.ush`）。
-- 沒有獨立的 MF：一個 Custom node 把參數填入三個 struct，然後呼叫 `StarSurfaceEmissive`。
-- 資料流：
+- Settings: Surface, Unlit, Opaque. The only output is Emissive Color.
+- `.ush`: `StarSurfaceEmissive`, `StarSurfacePatternMask` (`StarSurface.ush`); `PlanetDomainWarp`, `PlanetFbm3D` (`PlanetNoise.ush`); `PlanetAAStep` (`PlanetSurface.ush`).
+- There is no separate MF: one Custom node fills three structs with the parameters, then calls `StarSurfaceEmissive`.
+- Data flow:
 
 ```
 MF_PlanetCoords ─ UnitPosition ─┐
 dot(VertexNormalWS, CameraVector) = Facing ─┤
 Time ─┤
-參數 ─┴→ StarSurfaceEmissive ─→ Emissive Color
+Parameters ─┴→ StarSurfaceEmissive ─→ Emissive Color
 ```
 
-- 行為：
-  - `Edge = 1 - saturate(Facing)`：圓面中心 0，輪廓 1。
-  - 顏色：`CoreColor → MidColor` 用 `smoothstep(0, 1 - EdgeWidth, Edge)`，`MidColor → EdgeColor` 用 `smoothstep(1 - EdgeWidth, 1, Edge)`。向輪廓改變的是色相，不是亮度，所以圓面保持飽和。
-  - 圖案：`P = UnitPosition × NoiseScale + Seed`；`Noise = saturate(fBM(P + DomainWarp(P, Time × FlowSpeed) × Warp, Detail) × 0.8 + 0.5)`。
-    - 鏡頭接近時 fBM 在 `Detail` 之上追加最多 `CloseDetail` 個 octave，圖案的邊界因此有細節。做法見 `Content/Stellar/Planet/README.md` 的 `MF_FBM3D`。
-    - `Terrace` 0：`smoothstep(TerraceCutLow, TerraceCutHigh, Noise)`。
-    - `Terrace` 1：在兩個 cut 各做一次 `PlanetAAStep`，結果是 0、0.5、1 三個平面色階，邊緣有 anti-aliasing。
-    - 顏色向 `PatternColor` 混合 `圖案 × PatternStrength`。`PatternStrength` 0 時不計算 noise。
-  - 亮度：`lerp(CoreIntensity, EdgeIntensity, smoothstep(0, 1, Edge))`。
-  - Rim：加上 `RimColor × RimIntensity × smoothstep(1 - RimWidth, 1, Edge)`。
-- 參數（括號內是預設值，亦是 `MI_Star_Sun` 的數值）：
+- Behavior:
+  - `Edge = 1 - saturate(Facing)`: 0 at the center of the disc, 1 at the silhouette.
+  - Color: `CoreColor → MidColor` uses `smoothstep(0, 1 - EdgeWidth, Edge)`, `MidColor → EdgeColor` uses `smoothstep(1 - EdgeWidth, 1, Edge)`. Toward the silhouette the hue changes, not the brightness, so the disc stays saturated.
+  - Pattern: `P = UnitPosition × NoiseScale + Seed`; `Noise = saturate(fBM(P + DomainWarp(P, Time × FlowSpeed) × Warp, Detail) × 0.8 + 0.5)`.
+    - When the camera is near, the fBM adds up to `CloseDetail` octaves on top of `Detail`, so the pattern borders get detail. For the method, see `MF_FBM3D` in `Content/Stellar/Planet/README.md`.
+    - `Terrace` 0: `smoothstep(TerraceCutLow, TerraceCutHigh, Noise)`.
+    - `Terrace` 1: one `PlanetAAStep` at each of the two cuts. The result is three flat color steps (0, 0.5, 1) with anti-aliased edges.
+    - The color blends toward `PatternColor` by `pattern × PatternStrength`. When `PatternStrength` is 0, the noise is not calculated.
+  - Brightness: `lerp(CoreIntensity, EdgeIntensity, smoothstep(0, 1, Edge))`.
+  - Rim: adds `RimColor × RimIntensity × smoothstep(1 - RimWidth, 1, Edge)`.
+- Parameters (the value in parentheses is the default, and also the value in `MI_Star_Sun`):
 
-| Group | 參數 | 說明 |
+| Group | Parameter | Description |
 |---|---|---|
-| 01 Colors | `CoreColor` (#fff8d6)、`MidColor` (#ffd23f)、`EdgeColor` (#ff8a3c) | 圓面由中心到輪廓的顏色 |
-| | `CoreIntensity` (1.3)、`EdgeIntensity` (1.1) | 中心及輪廓的 emissive 倍數 |
-| | `EdgeWidth` (0.5) | `EdgeColor` 由輪廓向內延伸的範圍，0 至 1 |
-| 02 Pattern | `Seed` (0)、`NoiseScale` (2)、`Warp` (0.6)、`Detail` (2)、`CloseDetail` (4)、`FlowSpeed` (0.03) | 與 `M_Planet_Terrain` 的同名參數相同 |
-| | `PatternColor` (#fff3a8)、`PatternStrength` (0.6) | 圖案的顏色及混合量；0 = 沒有圖案 |
-| | `Terrace` (1)、`TerraceCutLow` (0.45)、`TerraceCutHigh` (0.65) | 0 = 平滑，1 = 色階 |
-| 03 Rim | `RimColor` (#ff5fa2)、`RimIntensity` (0.8)、`RimWidth` (0.2) | 輪廓的色環；`RimIntensity` 0 = 關閉 |
+| 01 Colors | `CoreColor` (#fff8d6), `MidColor` (#ffd23f), `EdgeColor` (#ff8a3c) | Disc colors from the center to the silhouette |
+| | `CoreIntensity` (1.3), `EdgeIntensity` (1.1) | Emissive multiplier at the center and at the silhouette |
+| | `EdgeWidth` (0.5) | How far `EdgeColor` extends inward from the silhouette, 0 to 1 |
+| 02 Pattern | `Seed` (0), `NoiseScale` (2), `Warp` (0.6), `Detail` (2), `CloseDetail` (4), `FlowSpeed` (0.03) | Same as the parameters with the same names in `M_Planet_Terrain` |
+| | `PatternColor` (#fff3a8), `PatternStrength` (0.6) | Pattern color and blend amount; 0 = no pattern |
+| | `Terrace` (1), `TerraceCutLow` (0.45), `TerraceCutHigh` (0.65) | 0 = smooth, 1 = color steps |
+| 03 Rim | `RimColor` (#ff5fa2), `RimIntensity` (0.8), `RimWidth` (0.2) | Color ring at the silhouette; `RimIntensity` 0 = off |
 
-- 顏色的 hex 是 sRGB；material 內儲存的是 linear 數值。
-- 亮度的選擇：`CoreIntensity` 8、`EdgeIntensity` 3 時，tonemapper 把整個圓面推向白色，圖案及邊緣顏色消失（2026-11-13，`L_SolarSystem`）。數值保持在 1 至 2，「亮」的感覺由 Bloom 提供。
-- 限制：
-  - 只可以在 pixel shader 使用。Mesh 必須是以 pivot 為中心的球體。
-  - 鏡頭貼近時，畫面大部分是面向鏡頭的表面（`Facing` 接近 1），所以主要是 `CoreColor` 及圖案，`EdgeColor` 及 rim 只在地平線附近。
-  - `MF_PlanetCoords` 讀取的極軸在恆星上沒有使用。
-- 成本：`Detail` 2 時每個 pixel 3 次 simplex（warp 1、fBM 2）；貼近時最多再加 `CloseDetail` 次。Pixel shader instructions：480。GPU 時間未量度。
+- The color hex values are sRGB. The material stores linear values.
+- Brightness choice: with `CoreIntensity` 8 and `EdgeIntensity` 3, the tonemapper pushes the full disc to white, and the pattern and edge colors disappear (2026-11-13, `L_SolarSystem`). Keep the values between 1 and 2. Bloom gives the "bright" look.
+- Limits:
+  - Pixel shader only. The mesh must be a sphere centered on its pivot.
+  - When the camera is very near, most of the screen is surface that faces the camera (`Facing` near 1). So you see mostly `CoreColor` and the pattern; `EdgeColor` and the rim show only near the horizon.
+  - The stars do not use the polar axis that `MF_PlanetCoords` reads.
+- Cost: with `Detail` 2, 3 simplex samples per pixel (warp 1, fBM 2); near the surface, up to `CloseDetail` more. Pixel shader instructions: 480. GPU time not measured.
 
 ## 3. MI_Star_Sun
 
-- Parent：`M_Star_Surface`。沒有 override：全部使用 parent 的預設值。
+- Parent: `M_Star_Surface`. No overrides: all values are the parent defaults.
 
 ## 4. M_StarCorona
 
-- 用途：畫在星體之外的圓形光暈，內有緩慢向外移動的明暗色帶。做法與 `M_PlanetAtmosphere` 相同（由它複製，所以 material 的設定一致），見 `Content/Stellar/Planet/README.md`。
-- 設定：Surface、Unlit、Additive、`Disable Depth Test` 開啟。
-- `.ush`：`StarCoronaGlow`（`StarCorona.ush`）；`PlanetAtmosphereJitter`（`PlanetAtmosphere.ush`）。沒有 noise。
-- 外殼的大小：
-  - `GlowShell` 的 `RelativeScale3D` 是 3。Material graph 內的 constant `ShellExtent`（3）必須與它相同：星體半徑 = `ObjectRadius ÷ ShellExtent`。
-  - 沒有使用 Custom Primitive Data，不需要 C++ 傳入半徑。
-  - 可見的範圍由 `Size` 控制，上限是 `ShellExtent − 1` = 2 個星體半徑；超過的部分會被限制在外殼之內。
-- 行為：
-  - 所有長度以星體半徑為單位，位置以球心為原點。Ray 由鏡頭出發，方向是 `-CameraVector`。
-  - 輪廓是正圓：光暈的範圍是半徑 `1 + Size` 的球。
-  - Ray 的範圍：進入該球的位置，至以下三者最近的一個：離開該球、碰到星體（單位球的解析式）、scene depth（星球、飛船等不透明物件）。
-  - 這一段分為 12 步，起點以 pixel 位置的 noise 錯開。每一步：`t = 高度 ÷ Size`；顏色 `lerp(InnerColor, OuterColor, t)`；密度 `pow(1 − t, Falloff) × lerp(1, Band, BandStrength)`。
-  - 色帶：`Band = 0.5 + 0.5 × cos(2π × (t × BandCount − Time × BandSpeed))`。亮的環由表面向外移動，到邊緣時因為密度降至 0 而淡出。
-  - 亮度 = `(1 − exp(−累計密度 × 2.5)) × Intensity × (1 − CloseFade × 鏡頭在光暈內的深度)`。鏡頭在表面時深度是 1，在 `Size` 的高度或以外是 0。
-- 參數（括號內是預設值，亦是 `MI_StarCorona_Sun` 的數值）：
+- Purpose: a round glow drawn outside the star body, with light and dark bands that move slowly outward. The method is the same as `M_PlanetAtmosphere` (it is a copy of it, so the material settings are the same). See `Content/Stellar/Planet/README.md`.
+- Settings: Surface, Unlit, Additive, `Disable Depth Test` on.
+- `.ush`: `StarCoronaGlow` (`StarCorona.ush`); `PlanetAtmosphereJitter` (`PlanetAtmosphere.ush`). No noise.
+- Shell size:
+  - The `RelativeScale3D` of `GlowShell` is 3. The constant `ShellExtent` (3) in the material graph must be the same value: star radius = `ObjectRadius ÷ ShellExtent`.
+  - No Custom Primitive Data is used. C++ does not need to send the radius.
+  - `Size` controls the visible range. The maximum is `ShellExtent − 1` = 2 star radii; a larger value is clamped to the inside of the shell.
+- Behavior:
+  - All lengths are in star radii, and all positions use the sphere center as the origin. The ray starts at the camera, with direction `-CameraVector`.
+  - The silhouette is a true circle: the glow fills a sphere of radius `1 + Size`.
+  - Ray range: from where the ray enters that sphere, to the nearest of these three: where it exits that sphere, where it hits the star body (analytic unit sphere), or the scene depth (opaque objects such as planets and ships).
+  - The range is split into 12 steps. A per-pixel noise offsets the start. Each step: `t = height ÷ Size`; color `lerp(InnerColor, OuterColor, t)`; density `pow(1 − t, Falloff) × lerp(1, Band, BandStrength)`.
+  - Bands: `Band = 0.5 + 0.5 × cos(2π × (t × BandCount − Time × BandSpeed))`. Bright rings move outward from the surface and fade out at the edge because the density goes to 0.
+  - Brightness = `(1 − exp(−accumulated density × 2.5)) × Intensity × (1 − CloseFade × depth of the camera inside the glow)`. The depth is 1 when the camera is at the surface, and 0 at height `Size` or above.
+- Parameters (the value in parentheses is the default, and also the value in `MI_StarCorona_Sun`):
 
-| Group | 參數 | 說明 |
+| Group | Parameter | Description |
 |---|---|---|
-| 01 Look | `InnerColor` (#ffc84a)、`OuterColor` (#ff5fa2) | 貼近表面及光暈邊緣的顏色 |
-| | `Intensity` (0.4) | 累計密度飽和時的亮度 |
-| | `Size` (0.5) | 表面之上的可見範圍（星體半徑） |
-| | `Falloff` (3) | 數值大 = 光暈較貼近表面 |
-| 02 Bands | `BandStrength` (0.5) | 0 = 沒有色帶，只有靜止的漸層；1 = 色帶的暗處完全沒有光 |
-| | `BandCount` (2) | 表面至邊緣之間的色帶數目 |
-| | `BandSpeed` (0.05) | 每秒向外移動多少條色帶的闊度；0.05 = 每 20 秒移動一條。0 = 靜止 |
-| 03 Close-up | `CloseFade` (0.6) | 0 = 鏡頭在光暈內時不減弱；1 = 在表面時完全消失 |
+| 01 Look | `InnerColor` (#ffc84a), `OuterColor` (#ff5fa2) | Color near the surface and at the glow edge |
+| | `Intensity` (0.4) | Brightness when the accumulated density is saturated |
+| | `Size` (0.5) | Visible range above the surface (star radii) |
+| | `Falloff` (3) | Larger value = glow stays closer to the surface |
+| 02 Bands | `BandStrength` (0.5) | 0 = no bands, only a still gradient; 1 = no light in the dark part of the bands |
+| | `BandCount` (2) | Number of bands from the surface to the edge |
+| | `BandSpeed` (0.05) | How many band widths the bands move outward per second; 0.05 = one band per 20 seconds. 0 = still |
+| 03 Close-up | `CloseFade` (0.6) | 0 = no fade when the camera is inside the glow; 1 = fully gone when the camera is at the surface |
 
-- 火舌已移除（2026-11-13）。之前的做法是每個 pixel 取樣一次 noise 來改變光暈伸出的距離：輪廓不是圓形，而且沿半徑方向沒有細節。要再加入時，noise 應在每一步以 3D 位置取樣，只改變光暈內部的明暗。
-- 限制：
-  - 只支援球體；`GlowShell` 的 mesh 必須與 `PrimaryMesh` 相同，而且以 pivot 為中心。
-  - 視線穿過多條色帶時，各條的明暗互相平均，所以色帶的對比低於 `BandStrength` 的數值。`BandCount` 愈大愈不明顯。
-  - 半透明物件與光暈之間沒有排序處理。星球的大氣外殼及光環同樣不做 depth test；它們與光暈重疊時的次序取決於 engine 的距離排序。
-- 成本：222 個 pixel shader instructions（迴圈以一次計算）；12 步，沒有 noise。外殼是星體的 3 倍，貼近時佔滿畫面。GPU 時間未量度。
-- `validate_material` 的 `translucent_no_opacity` 警告是預期的：Additive 的 Unlit material 只輸出 Emissive。
+- The flares were removed (2026-11-13). The old method sampled noise once per pixel to change how far the glow extends: the silhouette was not round, and there was no detail along the radius. To add them again, sample the noise at each step with the 3D position, and change only the brightness inside the glow.
+- Limits:
+  - Spheres only. The mesh of `GlowShell` must be the same as `PrimaryMesh`, and centered on its pivot.
+  - When the view ray crosses many bands, their light and dark parts average out, so the band contrast is lower than the `BandStrength` value. A larger `BandCount` makes the bands less visible.
+  - There is no sorting between translucent objects and the glow. The planet atmosphere shells and rings also have no depth test; when they overlap the glow, the engine distance sort sets the order.
+- Cost: 222 pixel shader instructions (the loop counted once); 12 steps, no noise. The shell is 3 times the star size and fills the screen when the camera is near. GPU time not measured.
+- The `translucent_no_opacity` warning from `validate_material` is expected: an Additive Unlit material outputs only Emissive.
 
 ## 5. MI_StarCorona_Sun
 
-- Parent：`M_StarCorona`。沒有 override。
+- Parent: `M_StarCorona`. No overrides.
