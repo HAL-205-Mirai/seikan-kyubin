@@ -19,7 +19,8 @@ float PlanetRingShadowOnPlanet(
 		return 0.0;
 	}
 	const float SunAlongAxis = dot(SunDirection, PoleAxis);
-	const float DistanceToPlane = -dot(UnitPosition, PoleAxis) / (abs(SunAlongAxis) > 1e-3 ? SunAlongAxis : 1e-3);
+	const float SafeSunAlongAxis = SunAlongAxis >= 0.0 ? max(SunAlongAxis, 1e-3) : min(SunAlongAxis, -1e-3);
+	const float DistanceToPlane = -dot(UnitPosition, PoleAxis) / SafeSunAlongAxis;
 	const float CrossingRadius = length(UnitPosition + SunDirection * DistanceToPlane);
 	return smoothstep(InnerRadius, InnerRadius + PlanetRingShadowEdge, CrossingRadius)
 		* (1.0 - smoothstep(OuterRadius - PlanetRingShadowEdge, OuterRadius, CrossingRadius))
@@ -78,7 +79,7 @@ float PlanetRingletOpacity(float Across, float AcrossFootprint, float3 AcrossAxi
 		const float3 Reference = normalize(cross(RingAxis, abs(RingAxis.x) < 0.9 ? float3(1, 0, 0) : float3(0, 1, 0)));
 		const float AngleDeg = degrees(atan2(dot(AcrossAxis, cross(RingAxis, Reference)), dot(AcrossAxis, Reference)));
 		const float FromStartDeg = frac((AngleDeg - Look.ArcStartDeg) / 360.0) * 360.0;
-		const float ArcPeriodDeg = Look.ArcLengthDeg + Look.ArcGapDeg;
+		const float ArcPeriodDeg = max(Look.ArcLengthDeg + Look.ArcGapDeg, 1e-3);
 		const float InPeriodDeg = fmod(FromStartDeg, ArcPeriodDeg);
 		const float InsideArc = smoothstep(0.0, PlanetRingArcEdgeDeg, InPeriodDeg)
 			* (1.0 - smoothstep(Look.ArcLengthDeg - PlanetRingArcEdgeDeg, Look.ArcLengthDeg, InPeriodDeg))

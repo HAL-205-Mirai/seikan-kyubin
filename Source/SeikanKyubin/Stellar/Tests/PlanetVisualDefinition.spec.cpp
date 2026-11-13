@@ -286,6 +286,19 @@ void FPlanetVisualDefinitionSpec::Define()
 		TestTrue(TEXT("ring shadow removed with the ring"), ClearedData.Num() < 14 || ClearedData[13] == 0.f);
 	});
 
+	It("draws no ring and no ring shadow when the outer radius is not past the inner radius", [this]()
+	{
+		if (!Sphere) return;
+		FPlanetVisual& WithRing = AddVisual(*Visual, Sphere);
+		WithRing.Ring.Material = MakeConstantMaterial();
+		WithRing.Ring.InnerRadius = 2.f;
+		WithRing.Ring.OuterRadius = 2.f;
+		APlanet* Planet = SpawnPlanet(TEXT("visual-0"), 2.f, 1.5f);
+		TestNull(TEXT("no ring"), Planet->GetRing());
+		const TArray<float>& SurfaceData = MeshComponents(*Planet)[0]->GetCustomPrimitiveData().Data;
+		TestTrue(TEXT("no ring shadow"), SurfaceData.Num() < 14 || SurfaceData[13] == 0.f);
+	});
+
 	It("removes the obsolete glow and material override on reconstruction", [this]()
 	{
 		if (!Sphere || !Cube) return;

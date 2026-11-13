@@ -370,9 +370,15 @@ void APlanet::ApplyRing(const FPlanetRing& Ring)
 	{
 		return;
 	}
+	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, PlanetPrivate::RingMeshPath);
+	if (!Cylinder)
+	{
+		UE_LOG(LogStellarPlanet, Error, TEXT("%s cannot load %s; the ring is not drawn."), *GetName(), PlanetPrivate::RingMeshPath);
+		return;
+	}
 	RingMesh = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
 	RingMesh->SetupAttachment(Root);
-	RingMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, PlanetPrivate::RingMeshPath));
+	RingMesh->SetStaticMesh(Cylinder);
 	RingMesh->SetMaterial(0, Material);
 	RingMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	RingMesh->SetGenerateOverlapEvents(false);
@@ -400,6 +406,7 @@ void APlanet::DestroyRing()
 	RingMesh = nullptr;
 	RingInnerRadius = 0.f;
 	RingOuterRadius = 0.f;
+	RingThickness = 0.f;
 }
 
 void APlanet::ApplyScaleAndCollision()

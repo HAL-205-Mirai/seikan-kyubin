@@ -65,10 +65,11 @@ float3 StarSurfaceEmissive(
 	const float Edge = 1.0 - saturate(Facing);
 	const float EdgeStart = 1.0 - saturate(Colors.EdgeWidth);
 	const float CoreToMid = smoothstep(0.0, max(EdgeStart, 1e-3), Edge);
-	const float MidToEdge = smoothstep(EdgeStart, 1.0, Edge);
+	const float MidToEdge = smoothstep(min(EdgeStart, 0.999), 1.0, Edge);
 	float3 Color = lerp(lerp(Colors.CoreColor, Colors.MidColor, CoreToMid), Colors.EdgeColor, MidToEdge);
 
 	const float UnitPixelSize = PlanetPixelSize(UnitPosition);
+	// Strength must stay a material parameter: the mask takes screen-space derivatives inside this branch.
 	if (Pattern.Strength > 0.0)
 	{
 		Color = lerp(Color, Pattern.Color, StarSurfacePatternMask(UnitPosition, UnitPixelSize, Pattern) * Pattern.Strength);

@@ -76,7 +76,7 @@ float3 PlanetAtmosphereScattering(
 			break;
 		}
 		const float3 Position = RayOrigin + RayDirection * RayDistance;
-		const float DistanceFromCentre = length(Position);
+		const float DistanceFromCentre = max(length(Position), 1e-4);
 		const float Altitude = max(DistanceFromCentre - 1.0, 0.0);
 		const float StepLength = min(max(Altitude * 0.5, MinStep), RayEnd - RayDistance);
 		RayDistance += StepLength;
