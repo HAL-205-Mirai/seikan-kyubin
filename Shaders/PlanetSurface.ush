@@ -129,17 +129,24 @@ struct FPlanetGasNoise
 	float Scale;
 	float Warp;
 	float Octaves;
+	/** Octaves added on top of Octaves as the camera comes closer. */
+	float CloseOctaves;
 	float FlowOffset;
 	/** The noise is this many times longer to the east than along the pole axis, so it reads as zonal flow. */
 	float Stretch;
 };
 
-/** Warped fractal noise in about -1..1 at a unit position, stretched around the pole axis. */
-float PlanetGasNoise(float3 UnitPosition, FPlanetGasNoise Field)
+/**
+ * Warped fractal noise in about -1..1 at a unit position, stretched around the pole axis.
+ * UnitPixelSize is the width of a pixel on the unit sphere; the caller measures it, so this can run inside a branch.
+ */
+float PlanetGasNoise(float3 UnitPosition, float UnitPixelSize, FPlanetGasNoise Field)
 {
 	const float3 Axial = Field.PoleAxis * dot(UnitPosition, Field.PoleAxis);
 	const float3 Position = (Axial + (UnitPosition - Axial) / max(Field.Stretch, 1e-3)) * Field.Scale + Field.Seed;
-	return PlanetFbm3D(Position + PlanetDomainWarp(Position, Field.FlowOffset) * Field.Warp, Field.Octaves);
+	// The noise is finest along the pole axis, where the position is not stretched.
+	return PlanetFbm3D(Position + PlanetDomainWarp(Position, Field.FlowOffset) * Field.Warp,
+		Field.Octaves, Field.CloseOctaves, UnitPixelSize * Field.Scale);
 }
 
 struct FPlanetGasBands
@@ -216,6 +223,7 @@ float3 PlanetGasSurface(
 {
 	const float Latitude = dot(UnitPosition, Field.PoleAxis);
 	const float BandPixelWidth = (abs(ddx(Latitude)) + abs(ddy(Latitude))) * Bands.Frequency;
+	const float UnitPixelSize = PlanetPixelSize(UnitPosition);
 
 	// Tangent frame at the storm centre, and the position in it with the oval as the unit circle.
 	const float3 Reference = abs(Field.PoleAxis.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
@@ -254,8 +262,8 @@ float3 PlanetGasSurface(
 			const float2 Moved = (float2(Local.x * AngleCos - Local.y * AngleSin, Local.x * AngleSin + Local.y * AngleCos)
 				- Local) * Size;
 			const float3 Swirled = normalize(UnitPosition + East * Moved.x + North * Moved.y);
-			Noises[CopyIndex] = PlanetGasNoise(Swirled, Field);
-			// The spiral packs the bands closer than the straight bands the pixel width was measured on.
+			// The spiral packs the pattern closer than the straight pattern the pixel sizes were measured on.
+			Noises[CopyIndex] = PlanetGasNoise(Swirled, UnitPixelSize * (1.0 + abs(Angle)), Field);
 			Heights[CopyIndex] = PlanetGasBandHeight(
 				dot(Swirled, Field.PoleAxis), Noises[CopyIndex], BandPixelWidth * (1.0 + abs(Angle)), Bands);
 		}
@@ -266,7 +274,7 @@ float3 PlanetGasSurface(
 	}
 	else
 	{
-		Noise = PlanetGasNoise(UnitPosition, Field);
+		Noise = PlanetGasNoise(UnitPosition, UnitPixelSize, Field);
 		Height = PlanetGasBandHeight(Latitude, Noise, BandPixelWidth, Bands);
 	}
 

@@ -93,14 +93,24 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 | 輸入 | 類型 | 預設值 | 說明 |
 |---|---|---|---|
 | `Position` | V3 |  | 取樣位置；1 單位是一個 noise cell |
-| `Octaves` | S | 3 | Octave 數目，1 至 6 |
+| `Octaves` | S | 3 | 任何距離都計算的 octave 數目，1 至 6 |
+| `CloseOctaves` | S | 0 | 鏡頭接近時在 `Octaves` 之上追加的 octave 數目上限。0 = 不追加 |
 
 | 輸出 | 類型 | 說明 |
 |---|---|---|
 | `Noise` | S | 約 -1 至 1 |
 
 - 行為：每個 octave 的振幅是上一個的一半（由 0.5 開始），位置為 `p × 2.03 + 11.7`。
-- 成本：每個 octave 一次 simplex 計算。
+- 追加的 octave（`PlanetFbm3D` 的四個參數版本）：
+  - 第 n 個 octave 的紋理闊度約是 `1 ÷ 2.03ⁿ` 個 noise cell。它只在這個闊度大於 3 個 pixel（`PlanetFbmMinFeaturePixels`）時加入；更細的 octave 小於 pixel，只會閃爍。
+  - Pixel 的大小由 `PlanetPixelSize`（`ddx`／`ddy`）量度。可用的 octave 數目 = `1 − log(pixel 大小 × 3) ÷ log(2.03)`，限制在 `Octaves` 至 `Octaves + CloseOctaves` 之間。
+  - 數目是小數：最後一個 octave 按小數部分加權，所以鏡頭移動時細節是淡入，不會跳變。
+  - 總數上限是 10（`PlanetFbmMaxOctaves`）。
+  - 追加不只在貼近時發生：星體在畫面上愈大，可用的 octave 愈多。星體佔畫面高度約三分之一時已經有部分追加的 octave。
+  - `PlanetPixelSize` 不可以在分支或迴圈內呼叫；在分支內取樣的函式（`PlanetGasNoise`、`StarSurfacePatternMask`）由呼叫者在分支之前量度後傳入。
+- 兩個參數的版本 `PlanetFbm3D(p, Octaves)` 不追加；雲使用這個版本。
+- 成本：每個 octave 一次 simplex 計算。貼近時最多是 `Octaves + CloseOctaves` 次。
+- Custom node 的 `Include File Paths` 是 `/Project/PlanetNoise.ush`。Monolith 不能在 material function 內設定這個欄位，亦不能更新 function 內的 Custom node：需要以 `build_function_graph` 新增節點、接線、刪除舊節點，然後以 editor Python 設定 `include_file_paths`（2026-11-13）。
 - 原型對應：`src/shaders/planet.ts` 的 `planetFbm`。
 
 ### MF_DomainWarp
@@ -162,7 +172,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 | `UnitPosition`、`PoleAxis` | V3 | 來自 `MF_PlanetCoords` |
 | `Time` | S | 秒；驅動 noise 的流動及風暴的旋轉 |
 | `Seed` | S | 移動 noise，並改變每條色帶的高度 |
-| `NoiseScale`、`Warp`、`Detail`、`FlowSpeed` | S | 與 `M_Planet_Terrain` 的同名參數相同 |
+| `NoiseScale`、`Warp`、`Detail`、`CloseDetail`、`FlowSpeed` | S | 與 `M_Planet_Terrain` 的同名參數相同 |
 | `BandStretch` | S | Noise 沿東西方向拉長的倍數 |
 | `BandFrequency` | S | 每個半球的色帶數目 |
 | `BandTurbulence` | S | Noise 為 1 時色帶邊緣移動的距離，以色帶闊度為單位 |
@@ -199,7 +209,8 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
   - 只有扭曲範圍內的 pixel（`StormInfluence` 倍的橢圓）計算兩次；範圍外只計算一次。分支內沒有 `ddx`／`ddy`（色帶的 pixel 闊度在分支之前量度），所以 compiler 可以保留分支。
   - 染色：`StormTint` = 橢圓內（邊緣闊度 `StormEdgeSoftness`）× `StormAmount`，淺色的色帶只染 70%，令螺旋在風暴內仍然可見。邊緣內側的高度減去 `StormRimDarkness`，成為一圈深色環。
 - 限制：只可以在 pixel shader 使用。只有一個風暴。`StormTwist` 太大時螺旋的條紋會小於一個 pixel。
-- 成本：風暴範圍外 4 次 simplex（warp 1、noise 3）；範圍內 8 次。
+- 成本：風暴範圍外 4 次 simplex（warp 1、noise 3）；範圍內 8 次。鏡頭接近時每次 noise 最多再加 `CloseDetail` 次（見 `MF_FBM3D`）。
+- 追加的 octave 以沿極軸方向（沒有拉長）的 pixel 大小計算；風暴範圍內的 pixel 大小乘以 `1 + |旋轉角度|`，與色帶的處理相同。
 - 原型對應：`planetHeight` 的「Gas-giant bands」（`sin` 條紋）及 `planetRecipe.ts` recipe 2（每條色帶以 hash 選色、一個單色橢圓的 storm）。色帶合併為一條公式；風暴改為扭曲取樣位置。差速自轉及 `bandTwist` 沒有移植。
 
 ### MF_PlanetRingShadow
@@ -451,7 +462,7 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 
 | Group | 參數 |
 |---|---|
-| 01 Noise | `Seed` (0)、`NoiseScale` (1.2)、`Warp` (0.25)、`Detail` (3)、`FlowSpeed` (0) |
+| 01 Noise | `Seed` (0)、`NoiseScale` (1.2)、`Warp` (0.25)、`Detail` (3)、`CloseDetail` (4)、`FlowSpeed` (0) |
 | 02 Terrain | `SeaLevel` (0.52)、`Terrace` (1)、`TerraceCutLow` (0.42)、`TerraceCutHigh` (0.6)、`ShallowBandWidth` (0.12)、`Bump` (1)、`HeightAO` (0.75) |
 | 03 Colors | `DeepColor` (#4a5cff)、`ShallowColor` (#6fe3ff)、`LowColor` (#8fe08a)、`MidColor` (#f7e08a)、`HighColor` (#ff9ec7) |
 | 04 Surface | `OceanRoughness` (0.12)、`LandRoughness` (0.7) |
@@ -462,8 +473,9 @@ Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 
 - `FlowSpeed` 是 0：地形是固定圖案，只有雲會移動。原型的 Kawaii Terra 是 0.03（地形緩慢流動），這裏刻意不跟隨。只在液態或氣態外觀的 MI 內提高這個數值。
 - 顏色的 hex 是 sRGB；material 內儲存的是 linear 數值。
-- 雲使用地形的 `Seed` 及 `Detail`。
-- 成本：`Detail = 3` 時每個 pixel 有 8 次 simplex 計算（warp 1、地形 3、雲 3、雲影 1）。`Clouds` 關閉時是 4 次。Pixel shader instructions：988（`Clouds` 開啟、`Craters` 關閉）；708（`Clouds` 關閉、`Craters` 開啟，即 `MI_Planet_MochiMoon`）。
+- `CloseDetail`：鏡頭接近時地形在 `Detail` 之上追加的 octave 數目上限，0 至 4（見 `MF_FBM3D`）。0 = 任何距離都是相同的圖案。它令海岸線及色階的邊界在近看時有細節；`Terrace` 0 的平滑漸層受影響較少，因為追加的 octave 振幅很小。
+- 雲使用地形的 `Seed` 及 `Detail`，不使用 `CloseDetail`：雲影只用 1 個 octave，雲的細節太多時兩者不配合。
+- 成本：`Detail = 3` 時每個 pixel 有 8 次 simplex 計算（warp 1、地形 3、雲 3、雲影 1）。`Clouds` 關閉時是 4 次。貼近時地形最多再加 `CloseDetail` 次。Pixel shader instructions：1003（`Clouds` 開啟、`Craters` 關閉；加入 `CloseDetail` 之前是 988）；`Clouds` 關閉、`Craters` 開啟（即 `MI_Planet_MochiMoon`）在加入 `CloseDetail` 之前是 708，之後未重新量度。
   - 一個星球佔滿 2560×1440 畫面時（RTX 3080），每次 simplex 約 0.09 ms；BasePass 約 1.0 至 1.3 ms。
 
 ### MI_Planet_KawaiiTerra
@@ -523,7 +535,7 @@ ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_S
 
 | Group | 參數 |
 |---|---|
-| 01 Noise | `Seed` (0)、`NoiseScale` (1.5)、`Warp` (1)、`Detail` (3)、`FlowSpeed` (0.02) |
+| 01 Noise | `Seed` (0)、`NoiseScale` (1.5)、`Warp` (1)、`Detail` (3)、`CloseDetail` (4)、`FlowSpeed` (0.02) |
 | 02 Bands | `BandFrequency` (6)、`BandTurbulence` (0.6)、`BandVariation` (0.5)、`BandSoftness` (0.3)、`BandStretch` (3)、`BandStreaks` (0.25)、`BandPolarTurbulence` (1)、`Terrace` (0)、`TerraceCutLow` (0.42)、`TerraceCutHigh` (0.6)、`Bump` (0.3)、`HeightAO` (0.3) |
 | 03 Colors | `LowColor` (#b8704a)、`MidColor` (#e8c9a0)、`HighColor` (#fff3e0) |
 | 04 Surface | `Roughness` (0.45) |
@@ -535,7 +547,7 @@ ReliefHeight ─→ MF_HeightToNormal、MF_HeightAO；Base Color ─→ MF_NPR_S
 
 - `FlowSpeed` 0.02：色帶的擾動緩慢變化。原型的差速自轉（赤道快、兩極慢）沒有移植：旋轉角度隨時間無限增加，圖案會被持續拉長成細線。
 - `Terrace` 1 時 `MF_PlanetHeightRamp` 把顏色切成三個平面色階（原型 `Pastel Ring Giant` 的做法）。
-- 成本：風暴範圍外 4 次 simplex，範圍內 8 次（見 `MF_PlanetGasSurface`）。Pixel shader instructions：1109；這個數字把分支的兩邊都計算在內，不是每個 pixel 實際執行的數目。GPU 時間未量度。
+- 成本：風暴範圍外 4 次 simplex，範圍內 8 次（見 `MF_PlanetGasSurface`）。貼近時每次 noise 最多再加 `CloseDetail` 次。Pixel shader instructions：1127（加入 `CloseDetail` 之前是 1109）；這個數字把分支的兩邊都計算在內，不是每個 pixel 實際執行的數目。GPU 時間未量度。
 - `StormSpinDegPerSec` 10：約 11.5 秒完成一個週期（2 radians）。
 - 原型的 fuzz、clear coat、anisotropy 沒有移植（需要 Default Lit 以外的 shading model）。
 

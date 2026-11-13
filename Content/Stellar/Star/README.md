@@ -48,6 +48,7 @@ Time ─┤
   - `Edge = 1 - saturate(Facing)`：圓面中心 0，輪廓 1。
   - 顏色：`CoreColor → MidColor` 用 `smoothstep(0, 1 - EdgeWidth, Edge)`，`MidColor → EdgeColor` 用 `smoothstep(1 - EdgeWidth, 1, Edge)`。向輪廓改變的是色相，不是亮度，所以圓面保持飽和。
   - 圖案：`P = UnitPosition × NoiseScale + Seed`；`Noise = saturate(fBM(P + DomainWarp(P, Time × FlowSpeed) × Warp, Detail) × 0.8 + 0.5)`。
+    - 鏡頭接近時 fBM 在 `Detail` 之上追加最多 `CloseDetail` 個 octave，圖案的邊界因此有細節。做法見 `Content/Stellar/Planet/README.md` 的 `MF_FBM3D`。
     - `Terrace` 0：`smoothstep(TerraceCutLow, TerraceCutHigh, Noise)`。
     - `Terrace` 1：在兩個 cut 各做一次 `PlanetAAStep`，結果是 0、0.5、1 三個平面色階，邊緣有 anti-aliasing。
     - 顏色向 `PatternColor` 混合 `圖案 × PatternStrength`。`PatternStrength` 0 時不計算 noise。
@@ -60,7 +61,7 @@ Time ─┤
 | 01 Colors | `CoreColor` (#fff8d6)、`MidColor` (#ffd23f)、`EdgeColor` (#ff8a3c) | 圓面由中心到輪廓的顏色 |
 | | `CoreIntensity` (1.3)、`EdgeIntensity` (1.1) | 中心及輪廓的 emissive 倍數 |
 | | `EdgeWidth` (0.5) | `EdgeColor` 由輪廓向內延伸的範圍，0 至 1 |
-| 02 Pattern | `Seed` (0)、`NoiseScale` (2)、`Warp` (0.6)、`Detail` (2)、`FlowSpeed` (0.03) | 與 `M_Planet_Terrain` 的同名參數相同 |
+| 02 Pattern | `Seed` (0)、`NoiseScale` (2)、`Warp` (0.6)、`Detail` (2)、`CloseDetail` (4)、`FlowSpeed` (0.03) | 與 `M_Planet_Terrain` 的同名參數相同 |
 | | `PatternColor` (#fff3a8)、`PatternStrength` (0.6) | 圖案的顏色及混合量；0 = 沒有圖案 |
 | | `Terrace` (1)、`TerraceCutLow` (0.45)、`TerraceCutHigh` (0.65) | 0 = 平滑，1 = 色階 |
 | 03 Rim | `RimColor` (#ff5fa2)、`RimIntensity` (0.8)、`RimWidth` (0.2) | 輪廓的色環；`RimIntensity` 0 = 關閉 |
@@ -71,7 +72,7 @@ Time ─┤
   - 只可以在 pixel shader 使用。Mesh 必須是以 pivot 為中心的球體。
   - 鏡頭貼近時，畫面大部分是面向鏡頭的表面（`Facing` 接近 1），所以主要是 `CoreColor` 及圖案，`EdgeColor` 及 rim 只在地平線附近。
   - `MF_PlanetCoords` 讀取的極軸在恆星上沒有使用。
-- 成本：`Detail` 2 時每個 pixel 3 次 simplex（warp 1、fBM 2）。Pixel shader instructions：467。GPU 時間未量度。
+- 成本：`Detail` 2 時每個 pixel 3 次 simplex（warp 1、fBM 2）；貼近時最多再加 `CloseDetail` 次。Pixel shader instructions：480。GPU 時間未量度。
 
 ## 3. MI_Star_Sun
 

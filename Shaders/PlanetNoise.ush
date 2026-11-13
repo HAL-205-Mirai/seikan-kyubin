@@ -80,22 +80,49 @@ uint3 PlanetHashCell(int3 Cell)
 	return v;
 }
 
-/** Sum of up to 6 octaves, each half the amplitude of the one before; about -1..1. */
-float PlanetFbm3D(float3 p, float Octaves)
+static const float PlanetFbmLacunarity = 2.03;
+static const int PlanetFbmMaxOctaves = 10;
+/** A close-up octave is added only when its features are wider than this many pixels; a finer one would flicker. */
+static const float PlanetFbmMinFeaturePixels = 3.0;
+
+/** Width of one pixel in the units of Position. Screen-space derivatives: pixel shader only, and not inside a branch. */
+float PlanetPixelSize(float3 Position)
 {
+	return max(length(ddx(Position)), length(ddy(Position)));
+}
+
+/**
+ * Sum of octaves, each half the amplitude of the one before; about -1..1.
+ * Octaves are always summed. Up to CloseOctaves more fade in as the camera comes closer: PixelSize is the width
+ * of a pixel in the units of p, and octave n has features of about 1 / Lacunarity^n of those units.
+ */
+float PlanetFbm3D(float3 p, float Octaves, float CloseOctaves, float PixelSize)
+{
+	const float ResolvedOctaves = 1.0
+		- log2(max(PixelSize, 1e-6) * PlanetFbmMinFeaturePixels) / log2(PlanetFbmLacunarity);
+	const float OctaveCount = clamp(ResolvedOctaves, Octaves, Octaves + max(CloseOctaves, 0.0));
+
 	float Sum = 0.0;
 	float Amplitude = 0.5;
-	for (int Octave = 0; Octave < 6; ++Octave)
+	for (int Octave = 0; Octave < PlanetFbmMaxOctaves; ++Octave)
 	{
-		if (float(Octave) >= Octaves)
+		// The last octave has a partial weight, so it fades in instead of popping.
+		const float Weight = saturate(OctaveCount - float(Octave));
+		if (Weight <= 0.0)
 		{
 			break;
 		}
-		Sum += Amplitude * PlanetSimplex3D(p);
-		p = p * 2.03 + 11.7;
+		Sum += Amplitude * Weight * PlanetSimplex3D(p);
+		p = p * PlanetFbmLacunarity + 11.7;
 		Amplitude *= 0.5;
 	}
 	return Sum;
+}
+
+/** The same sum at every distance: no close-up octaves. */
+float PlanetFbm3D(float3 p, float Octaves)
+{
+	return PlanetFbm3D(p, Octaves, 0.0, 1.0);
 }
 
 /** The slope of simplex noise has this many times the spread of its value (measured over 200000 samples). */

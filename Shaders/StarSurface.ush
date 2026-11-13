@@ -21,6 +21,8 @@ struct FStarSurfacePattern
 	float NoiseScale;
 	float Warp;
 	float Detail;
+	/** Octaves added on top of Detail as the camera comes closer. */
+	float CloseDetail;
 	/** Time * FlowSpeed. */
 	float FlowOffset;
 	float3 Color;
@@ -38,12 +40,16 @@ struct FStarSurfaceRim
 	float Width;
 };
 
-/** Pattern coverage 0..1 on the unit sphere: warped fBM, optionally cut into flat tones. */
-float StarSurfacePatternMask(float3 UnitPosition, FStarSurfacePattern Pattern)
+/**
+ * Pattern coverage 0..1 on the unit sphere: warped fBM, optionally cut into flat tones.
+ * UnitPixelSize is PlanetPixelSize(UnitPosition); the caller measures it outside its branch.
+ */
+float StarSurfacePatternMask(float3 UnitPosition, float UnitPixelSize, FStarSurfacePattern Pattern)
 {
 	const float3 P = UnitPosition * Pattern.NoiseScale + Pattern.Seed;
 	const float3 Warped = P + PlanetDomainWarp(P, Pattern.FlowOffset) * Pattern.Warp;
-	const float Noise = saturate(PlanetFbm3D(Warped, Pattern.Detail) * 0.8 + 0.5);
+	const float Noise = saturate(PlanetFbm3D(
+		Warped, Pattern.Detail, Pattern.CloseDetail, UnitPixelSize * Pattern.NoiseScale) * 0.8 + 0.5);
 	const float Smooth = smoothstep(Pattern.TerraceCuts.x, Pattern.TerraceCuts.y, Noise);
 	const float Stepped = (PlanetAAStep(Noise, Pattern.TerraceCuts.x) + PlanetAAStep(Noise, Pattern.TerraceCuts.y)) * 0.5;
 	return lerp(Smooth, Stepped, Pattern.Terrace);
@@ -62,9 +68,10 @@ float3 StarSurfaceEmissive(
 	const float MidToEdge = smoothstep(EdgeStart, 1.0, Edge);
 	float3 Color = lerp(lerp(Colors.CoreColor, Colors.MidColor, CoreToMid), Colors.EdgeColor, MidToEdge);
 
+	const float UnitPixelSize = PlanetPixelSize(UnitPosition);
 	if (Pattern.Strength > 0.0)
 	{
-		Color = lerp(Color, Pattern.Color, StarSurfacePatternMask(UnitPosition, Pattern) * Pattern.Strength);
+		Color = lerp(Color, Pattern.Color, StarSurfacePatternMask(UnitPosition, UnitPixelSize, Pattern) * Pattern.Strength);
 	}
 
 	const float Intensity = lerp(Colors.CoreIntensity, Colors.EdgeIntensity, smoothstep(0.0, 1.0, Edge));
