@@ -161,6 +161,15 @@ TArray<FStellarValidationIssue> StellarValidationPrivate::CheckBuiltEntries(cons
 	{
 		AddIssue(Issues, EStellarIssueSeverity::Warning, TEXT("System"), Definition.GetFName(), TEXT("The system has no star."));
 	}
+	for (int32 Index : Plan.ValidStarIndices)
+	{
+		const FStarMotion& Motion = Definition.Stars[Index].Motion;
+		if (Motion.SwayAmplitudeDeg > 0.f && Motion.SwayPeriodS <= 0.f)
+		{
+			AddIssue(Issues, EStellarIssueSeverity::Error, TEXT("Star"), Definition.Stars[Index].StarId,
+				TEXT("SwayPeriodS must be > 0 while SwayAmplitudeDeg > 0; the star does not sway."));
+		}
+	}
 	for (int32 Index : Plan.ValidPlanetIndices)
 	{
 		const FPlanetDefinition& Planet = Definition.Planets[Index];

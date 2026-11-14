@@ -36,8 +36,11 @@ Content/Stellar/Star/
 
 | Component | Material | Settings |
 |---|---|---|
-| `PrimaryMesh` (C++) | `MI_Star_Sun` | The `Scale` in the stellar system DataAsset sets the size |
+| `RotationPivot` (C++) | — | Spins or sways by `Stars[n].Motion`; `Collision` and `LightSource` stay on `Root` |
+| `PrimaryMesh` (C++, child of `RotationPivot`) | `MI_Star_Sun` | The `Scale` in the stellar system DataAsset sets the size |
 | `GlowShell` (child of `PrimaryMesh`) | `MI_StarCorona_Sun` | `RelativeScale3D` 3, `Reverse Culling` on, no collision, casts no shadow |
+
+- Motion (`Stars[n].Motion` of `DA_StellarSystem_*`): `SpinSpeedDegS` around `SpinAxis` (star-local), or, while `SwayAmplitudeDeg` > 0, a sine sway of that many degrees each way with period `SwayPeriodS`; `OrbitalSpeedDegS` turns the star around the system's Z axis through its initial location. Components added under `PrimaryMesh` (corona, ears, collar) follow the spin. Planets read each star's current location for their sun light.
 
 - All four stars of the Home, Dense and Sparse systems use `BP_Star`.
 - `BP_Star_NeonStar` is a child Blueprint of `BP_Star`. It changes only the material of `PrimaryMesh` (`MI_Star_NeonStar`) and of `GlowShell` (`MI_StarCorona_NeonStar`); every other setting comes from `BP_Star`. No stellar system uses it yet: set it as `Stars[n].StarClass` of a `DA_StellarSystem_*`.

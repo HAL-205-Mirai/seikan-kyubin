@@ -4,6 +4,7 @@
 #include "Engine/DataAsset.h"
 #include "UObject/PropertyText.h"
 #include "Stellar/StarLight.h"
+#include "Stellar/StarMotion.h"
 #include "Stellar/StellarValidation.h"
 #include "StellarSystemDefinition.generated.h"
 
@@ -32,6 +33,8 @@ struct SEIKANKYUBIN_API FStarDefinition
 	UPROPERTY(EditAnywhere, Category="Transform", meta=(ClampMin="0.001")) float Scale = 1.f;
 	/** The light the star gives its system; the planets' materials take their sun from it. */
 	UPROPERTY(EditAnywhere, Category="Light") FStarLight Light;
+	/** Spin, sway and orbit around the system centre; all zero keeps the star still. */
+	UPROPERTY(EditAnywhere, Category="Motion") FStarMotion Motion;
 };
 
 USTRUCT(BlueprintType)
@@ -92,7 +95,7 @@ class SEIKANKYUBIN_API UStellarSystemDefinition : public UDataAsset
 public:
 	/** Multiplies every orbit and spin speed in this system; 0 pauses all motion. */
 	UPROPERTY(EditAnywhere, Category="Time", meta=(ClampMin="0")) float TimeScale = 1.f;
-	/** Stars of the system; they do not move. */
+	/** Stars of the system; each moves by its Motion. */
 	UPROPERTY(EditAnywhere, Category="Bodies") TArray<FStarDefinition> Stars;
 	/** Orbit paths; each planet selects one. */
 	UPROPERTY(EditAnywhere, Category="Bodies") TArray<FOrbitDefinition> Orbits;

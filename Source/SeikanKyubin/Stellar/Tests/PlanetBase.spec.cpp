@@ -133,7 +133,7 @@ void FStellarPlanetBaseSpec::Define()
 		TestTrue(TEXT("rotation retained"), Star->GetActorQuat().Equals(Transform.GetRotation(), 0.001));
 		TestEqual(TEXT("actor scale fixed"), Star->GetActorScale3D(), FVector::OneVector);
 		TestEqual(TEXT("mesh scale"), Mesh->GetRelativeScale3D(), FVector(3.f));
-		TestEqual(TEXT("mesh parent"), Mesh->GetAttachParent(), Star->GetRootComponent());
+		TestEqual(TEXT("mesh pivot on the root"), Mesh->GetAttachParent()->GetAttachParent(), Star->GetRootComponent());
 		TestTrue(TEXT("mesh centered"), Mesh->Bounds.Origin.Equals(Star->GetActorLocation(), 0.01));
 		const USphereComponent* Collision = Star->FindComponentByClass<USphereComponent>();
 		TestEqual(TEXT("star collision radius"), Collision->GetScaledSphereRadius(), Star->GetBodyRadiusCm());

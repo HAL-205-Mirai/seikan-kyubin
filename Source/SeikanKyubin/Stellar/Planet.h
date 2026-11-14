@@ -8,6 +8,7 @@
 #include "World/PlanetCaptureSettings.h"
 #include "Planet.generated.h"
 
+class AStar;
 class AStellarOrbitActor;
 class UMaterialInterface;
 class USceneComponent;
@@ -28,7 +29,7 @@ struct FPlanetSpawnParams
 	float SpinSpeedDegS = 0.f;
 	float Scale = 1.f;
 	float CollisionScale = 1.f;
-	TArray<FStarLightSource> Stars;
+	TArray<TObjectPtr<AStar>> Stars;
 };
 
 // Bodies are transient and rebuilt from the system definition, so actor-level settings would never persist.
@@ -159,7 +160,7 @@ private:
 	TArray<FPlanetOrbitLine> OrbitLineShapes;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ShieldShell;
 	float ShieldExtent = 1.f;
-	TArray<FStarLightSource> Stars;
+	UPROPERTY(Transient) TArray<TObjectPtr<AStar>> Stars;
 	double ElapsedS = 0.0;
 	bool bInitializedFromSystem = false;
 	bool bReportedMissingMesh = false;

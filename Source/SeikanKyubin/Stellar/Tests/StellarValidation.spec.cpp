@@ -138,6 +138,14 @@ void FStellarValidationSpec::Define()
 		ExpectBuiltWithOnlyIssue(EStellarIssueSeverity::Warning, TEXT("[Planet planet-0]"));
 	});
 
+	It("reports a star sway without a positive period as an error but still builds the star", [this]()
+	{
+		Definition->Stars[0].Motion.SwayAmplitudeDeg = 20.f;
+		Definition->Stars[0].Motion.SwayPeriodS = 0.f;
+		TestEqual(TEXT("star still built"), StellarValidation::BuildPlan(*Definition).ValidStarIndices.Num(), 1);
+		ExpectOnlyIssue(EStellarIssueSeverity::Error, TEXT("[Star star-0]"));
+	});
+
 	It("warns about a system without a star", [this]()
 	{
 		Definition->Stars.Reset();

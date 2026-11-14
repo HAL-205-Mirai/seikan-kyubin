@@ -17,15 +17,18 @@ namespace StarPrivate
 
 AStar::AStar()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
 	Collision->SetupAttachment(Root);
 	Collision->SetCollisionProfileName(TEXT("BlockAll"));
 	Collision->SetGenerateOverlapEvents(false);
+	RotationPivot = CreateDefaultSubobject<USceneComponent>(TEXT("RotationPivot"));
+	RotationPivot->SetupAttachment(Root);
 	PrimaryMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PrimaryMesh"));
-	PrimaryMesh->SetupAttachment(Root);
+	PrimaryMesh->SetupAttachment(RotationPivot);
 	PrimaryMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PrimaryMesh->SetGenerateOverlapEvents(false);
 	// The light sits at the mesh's centre: a shadow from the mesh would block all of it.
@@ -40,7 +43,47 @@ void AStar::InitializeFromSystem(const FStarSpawnParams& Params)
 	StarId = Params.StarId;
 	Scale = Params.Scale;
 	Light = Params.Light;
+	Motion = Params.Motion;
+	TimeScale = Params.TimeScale;
+	SystemTransform = Params.SystemTransform;
 	bInitializedFromSystem = true;
+}
+
+void AStar::BeginPlay()
+{
+	Super::BeginPlay();
+	ElapsedS = 0.0;
+	SystemLocalLocation = SystemTransform.InverseTransformPositionNoScale(GetActorLocation());
+	SetActorTickEnabled(HasMotion());
+}
+
+void AStar::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	ElapsedS += DeltaSeconds;
+	if (Motion.OrbitalSpeedDegS != 0.f)
+	{
+		const FVector LocalLocation = StellarOrbitMath::RevolveAroundUp(SystemLocalLocation, Motion.OrbitalSpeedDegS * TimeScale, ElapsedS);
+		SetActorLocation(SystemTransform.TransformPositionNoScale(LocalLocation));
+	}
+	RotationPivot->SetRelativeRotation(PivotRotationAt(ElapsedS));
+}
+
+bool AStar::HasMotion() const
+{
+	return TimeScale != 0.f && (Motion.SpinSpeedDegS != 0.f || Motion.SwayAmplitudeDeg > 0.f || Motion.OrbitalSpeedDegS != 0.f);
+}
+
+FQuat AStar::PivotRotationAt(double Seconds) const
+{
+	return Motion.SwayAmplitudeDeg > 0.f
+		? StellarOrbitMath::SwayAt(Motion.SpinAxis, Motion.SwayAmplitudeDeg, Motion.SwayPeriodS, Seconds * TimeScale)
+		: StellarOrbitMath::SpinAt(Motion.SpinAxis, Motion.SpinSpeedDegS * TimeScale, Seconds);
+}
+
+FStarLightSource AStar::GetLightSource() const
+{
+	return {GetActorLocation(), FVector(Light.Color * Light.Intensity)};
 }
 
 float AStar::GetBodyRadiusCm() const

@@ -8,6 +8,7 @@
 #include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Stellar/PlanetVisualDefinition.h"
+#include "Stellar/Star.h"
 #include "Stellar/StellarOrbitActor.h"
 #include "Stellar/StellarOrbitMath.h"
 #include "TimerManager.h"
@@ -250,14 +251,15 @@ void APlanet::Tick(float DeltaSeconds)
 	{
 		const double PhaseDeg = StellarOrbitMath::PhaseAt(InitialPhaseDeg, OrbitalSpeedDegS * TimeScale, ElapsedS);
 		SetActorLocation(Orbit->GetOrbitPosition(static_cast<float>(PhaseDeg)));
-		ApplySunLight();
 	}
+	ApplySunLight();
 	RotationPivot->SetRelativeRotation(StellarOrbitMath::SpinAt(SpinAxis, SpinSpeedDegS * TimeScale, ElapsedS));
 }
 
 bool APlanet::HasMotion() const
 {
-	return TimeScale != 0.f && (OrbitalSpeedDegS != 0.f || SpinSpeedDegS != 0.f);
+	const bool bSunMoves = Stars.ContainsByPredicate([](const AStar* Star) { return Star && Star->HasMotion(); });
+	return bSunMoves || (TimeScale != 0.f && (OrbitalSpeedDegS != 0.f || SpinSpeedDegS != 0.f));
 }
 
 void APlanet::ApplyVisualDefinition()
@@ -306,7 +308,12 @@ void APlanet::ApplySurfacePoleAxis()
 
 void APlanet::ApplySunLight()
 {
-	const FPlanetSunLight Sun = StarLightMath::CombinedSunLight(GetActorLocation(), Stars);
+	TArray<FStarLightSource, TInlineAllocator<4>> Sources;
+	for (const AStar* Star : Stars)
+	{
+		if (Star) Sources.Add(Star->GetLightSource());
+	}
+	const FPlanetSunLight Sun = StarLightMath::CombinedSunLight(GetActorLocation(), Sources);
 	PrimaryMesh->SetCustomPrimitiveDataVector3(PlanetPrivate::SunDirectionIndex, Sun.Direction);
 	PrimaryMesh->SetCustomPrimitiveDataVector3(PlanetPrivate::SunIlluminanceIndex, Sun.Illuminance);
 	if (AtmosphereShell)

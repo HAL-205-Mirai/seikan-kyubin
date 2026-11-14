@@ -103,7 +103,7 @@ void AStellarSystemActor::RebuildBodies()
 		StellarSystemActorPrivate::FinishBody(Orbit, Transform, this, Entry.OrbitId);
 		OrbitsById.Add(Entry.OrbitId, Orbit);
 	}
-	TArray<FStarLightSource> StarLightSources;
+	TArray<TObjectPtr<AStar>> Stars;
 	for (int32 Index : Plan.ValidStarIndices)
 	{
 		const FStarDefinition& Entry = Definition->Stars[Index];
@@ -115,10 +115,13 @@ void AStellarSystemActor::RebuildBodies()
 		Params.StarId = Entry.StarId;
 		Params.Scale = Entry.Scale;
 		Params.Light = Entry.Light;
+		Params.Motion = Entry.Motion;
+		Params.TimeScale = FMath::Max(Definition->TimeScale, 0.f);
+		Params.SystemTransform = RigidTransform;
 		Star->InitializeFromSystem(Params);
 		StellarSystemActorPrivate::FinishBody(Star, Transform, this, Entry.StarId);
 		StarsById.Add(Entry.StarId, Star);
-		StarLightSources.Add({Transform.GetLocation(), FVector(Entry.Light.Color * Entry.Light.Intensity)});
+		Stars.Add(Star);
 	}
 	for (int32 Index : Plan.ValidPlanetIndices)
 	{
@@ -139,7 +142,7 @@ void AStellarSystemActor::RebuildBodies()
 		Params.SpinSpeedDegS = Entry.SpinSpeedDegS;
 		Params.Scale = Entry.Scale;
 		Params.CollisionScale = Entry.CollisionScale;
-		Params.Stars = StarLightSources;
+		Params.Stars = Stars;
 		Planet->InitializeFromSystem(Params);
 		StellarSystemActorPrivate::FinishBody(Planet, Transform, Orbit, Entry.PlanetId);
 		PlanetsById.Add(Entry.PlanetId, Planet);

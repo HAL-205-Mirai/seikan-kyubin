@@ -114,6 +114,37 @@ void FStellarStarLightSpec::Define()
 		TestTrue(TEXT("illuminance"),
 			StarLightTest::CustomDataVector(*Mesh, StarLightTest::SunIlluminanceIndex).Equals(FVector(2.0, 1.0, 0.5), 1e-4));
 	});
+
+	It("turns a still planet's sun towards an orbiting star", [this]()
+	{
+		UStellarSystemDefinition* Definition = NewObject<UStellarSystemDefinition>();
+		FStarDefinition& Star = Definition->Stars.AddDefaulted_GetRef();
+		Star.StarClass = AStar::StaticClass();
+		Star.InitialTransform = FTransform(FVector(0, 400, 0));
+		Star.Motion.OrbitalSpeedDegS = 90.f;
+		Definition->Orbits.AddDefaulted();
+		FPlanetDefinition& PlanetEntry = Definition->Planets.AddDefaulted_GetRef();
+		PlanetEntry.PlanetClass = APlanet::StaticClass();
+		PlanetEntry.OrbitalSpeedDegS = 0.f;
+		PlanetEntry.SpinSpeedDegS = 0.f;
+		Definition->AssignMissingIds();
+
+		AStellarSystemActor* System = World->SpawnActorDeferred<AStellarSystemActor>(AStellarSystemActor::StaticClass(), FTransform::Identity);
+		System->Definition = Definition;
+		System->FinishSpawning(FTransform::Identity);
+		System->RebuildBodies();
+		AStar* StarActor = System->FindStar(TEXT("star-0"));
+		APlanet* Planet = System->FindPlanet(TEXT("planet-0"));
+		if (!TestNotNull(TEXT("star"), StarActor) || !TestNotNull(TEXT("planet"), Planet)) return;
+		StarActor->DispatchBeginPlay();
+		Planet->DispatchBeginPlay();
+		TestTrue(TEXT("still planet ticks for the light"), Planet->IsActorTickEnabled());
+		StarActor->Tick(1.f);
+		Planet->Tick(1.f);
+		const FVector ToStar = (FVector(-400, 0, 0) - Planet->GetActorLocation()).GetSafeNormal();
+		const UStaticMeshComponent* Mesh = Planet->FindComponentByClass<UStaticMeshComponent>();
+		TestTrue(TEXT("direction"), StarLightTest::CustomDataVector(*Mesh, StarLightTest::SunDirectionIndex).Equals(ToStar, 1e-4));
+	});
 }
 
 #endif

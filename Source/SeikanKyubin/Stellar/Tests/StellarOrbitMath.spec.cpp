@@ -71,6 +71,22 @@ void FStellarOrbitMathSpec::Define()
 		TestTrue(TEXT("zero axis"), StellarOrbitMath::SpinAt(FVector::ZeroVector, 90, 1)
 			.RotateVector(FVector::ForwardVector).Equals(FVector::RightVector, 0.0001));
 	});
+
+	It("sways around the normalized axis on a sine of the period", [this]()
+	{
+		const FVector Axis(0, 0, 5);
+		const auto Expected = [](double AngleDeg) { return FQuat(FVector::UpVector, FMath::DegreesToRadians(AngleDeg)); };
+		TestTrue(TEXT("quarter period"), StellarOrbitMath::SwayAt(Axis, 20, 10, 2.5).Equals(Expected(20), 0.0001));
+		TestTrue(TEXT("half period"), StellarOrbitMath::SwayAt(Axis, 20, 10, 5).Equals(FQuat::Identity, 0.0001));
+		TestTrue(TEXT("three quarters"), StellarOrbitMath::SwayAt(Axis, 20, 10, 7.5).Equals(Expected(-20), 0.0001));
+		TestTrue(TEXT("no period"), StellarOrbitMath::SwayAt(Axis, 20, 0, 2.5).Equals(FQuat::Identity, 0.0001));
+	});
+
+	It("revolves a point around the local up axis", [this]()
+	{
+		TestTrue(TEXT("quarter turn"), StellarOrbitMath::RevolveAroundUp(FVector(4000, 0, 300), 90, 1).Equals(FVector(0, 4000, 300), 0.01));
+		TestTrue(TEXT("backwards"), StellarOrbitMath::RevolveAroundUp(FVector(4000, 0, 300), -90, 1).Equals(FVector(0, -4000, 300), 0.01));
+	});
 }
 
 #endif
