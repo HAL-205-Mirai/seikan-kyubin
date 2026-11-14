@@ -164,3 +164,165 @@ float3 StarCellsEmissive(
 	const float RimMask = smoothstep(1.0 - Rim.Width, 1.0 - Rim.Width + RimSoftness + 1e-3, Edge);
 	return Color * Cells.Intensity + Glow + Flash + Rim.Color * (Rim.Intensity * RimMask);
 }
+
+// Fixed values of the prototype's Pilot Cat preset; only the look values are material parameters.
+static const float StarCatWarp = 0.35;
+static const float StarCatFlowSpeed = 0.03;
+static const float StarCatCloseDetail = 2.0;
+static const float StarCatStripeCut = 0.6;
+static const float StarCatCollarHeight = -0.42;
+static const float StarCatCollarHalfWidth = 0.06;
+static const float2 StarCatTagCenter = float2(0.0, -0.59);
+static const float2 StarCatTagHalfSize = float2(0.11, 0.1);
+static const float StarCatTagCorner = 0.02;
+static const float StarCatLampRadius = 0.035;
+static const float StarCatShineGlow = 0.4;
+
+struct FStarCat
+{
+	float3 BodyColor;
+	float3 StripeColor;
+	float Intensity;
+	float Seed;
+	float NoiseScale;
+	float Detail;
+	/** Stripes from pole to pole. */
+	float StripeFrequency;
+	/** How far the noise bends the stripes. */
+	float StripeTurbulence;
+	float3 FaceColor;
+	float3 BlushColor;
+	float Blush;
+	float Whiskers;
+	/** 0 or 1: the eyes close for about 0.25 s every 3.3 s. */
+	float Blink;
+	/** 0 or 1: collar, tag and lamp. */
+	float Collar;
+	float3 CollarColor;
+	float3 TagColor;
+	float LampIntensity;
+};
+
+/** 1 inside the ellipse; Softness is relative to the radius, and the edge is never sharper than one pixel. */
+float StarCatEllipse(float2 FacePoint, float2 Center, float2 Radius, float Softness, float PixelSize)
+{
+	const float Soft = max(Softness, PixelSize / min(Radius.x, Radius.y));
+	return 1.0 - smoothstep(1.0 - Soft, 1.0 + Soft, length((FacePoint - Center) / Radius));
+}
+
+/** Lower half of a circle outline of width Width. */
+float StarCatArc(float2 FacePoint, float2 Center, float Radius, float Width, float PixelSize)
+{
+	const float Distance = abs(length(FacePoint - Center) - Radius);
+	return (1.0 - smoothstep(Width * 0.6, max(Width, Width * 0.6 + PixelSize), Distance)) * step(FacePoint.y, Center.y);
+}
+
+float StarCatSegmentDistance(float2 FacePoint, float2 Start, float2 End)
+{
+	const float2 ToPoint = FacePoint - Start;
+	const float2 Segment = End - Start;
+	return length(ToPoint - Segment * saturate(dot(ToPoint, Segment) / dot(Segment, Segment)));
+}
+
+/**
+ * Unlit cat body: noise-bent latitude stripes, a face on mesh +X, and a collar with a tag and a lamp.
+ * Mesh +Z is up. Facing is N.V; RimSoftness is the width of the rim's inner edge.
+ */
+float3 StarCatEmissive(float3 UnitPosition, float Facing, float Time, FStarCat Cat, FStarSurfaceRim Rim, float RimSoftness)
+{
+	const float PixelSize = PlanetPixelSize(UnitPosition);
+
+	const float3 P = UnitPosition * Cat.NoiseScale + Cat.Seed;
+	const float3 Warp = PlanetDomainWarp(P, Time * StarCatFlowSpeed);
+	const float TurbulenceScale = Cat.NoiseScale * 1.5;
+	const float Turbulence = PlanetFbm3D(UnitPosition * TurbulenceScale + Cat.Seed + Warp * StarCatWarp,
+		min(Cat.Detail, 4.0), StarCatCloseDetail, PixelSize * TurbulenceScale);
+	const float Stripes = 0.5 + 0.5 * sin((UnitPosition.z * Cat.StripeFrequency + Turbulence * Cat.StripeTurbulence) * PI);
+	float3 Color = lerp(Cat.BodyColor, Cat.StripeColor, PlanetAAStep(Stripes, StarCatStripeCut));
+
+	const float FaceMask = smoothstep(0.55, 0.8, UnitPosition.x) * (1.0 - smoothstep(0.15, 0.5, UnitPosition.z));
+	Color = lerp(Color, Cat.BodyColor, FaceMask);
+
+	// Seen from +X, -Y is to the right: the prototype's face is drawn in the same orientation.
+	const float2 FacePoint = float2(-UnitPosition.y, UnitPosition.z);
+	const float Front = step(0.0, UnitPosition.x);
+	const float EyeOpen = 1.0 - Cat.Blink * (1.0 - smoothstep(0.0, 0.04, abs(frac(Time * 0.3) - 0.5)));
+	float Eyes = 0.0;
+	float Shine = 0.0;
+	float BlushMask = 0.0;
+	float WhiskerMask = 0.0;
+	[unroll] for (int Side = 0; Side < 2; ++Side)
+	{
+		const float Sign = Side == 0 ? 1.0 : -1.0;
+		const float2 Eye = float2(Sign * 0.3, 0.06);
+		Eyes += StarCatEllipse(FacePoint, Eye, float2(0.075, 0.1 * lerp(0.1, 1.0, EyeOpen)), 0.15, PixelSize);
+		Shine += StarCatEllipse(FacePoint, Eye + float2(0.025, 0.035), float2(0.025, 0.025), 0.3, PixelSize) * step(0.9, EyeOpen);
+		BlushMask += StarCatEllipse(FacePoint, float2(Sign * 0.47, -0.13), float2(0.12, 0.065), 0.4, PixelSize);
+		[unroll] for (int Whisker = 0; Whisker < 3; ++Whisker)
+		{
+			const float StartY = -0.08 - 0.05 * Whisker;
+			const float2 End = float2(Sign * 0.8, StartY + 0.05 * (1.0 - Whisker) - 0.03);
+			const float Distance = StarCatSegmentDistance(FacePoint, float2(Sign * 0.52, StartY), End);
+			WhiskerMask = max(WhiskerMask, 1.0 - smoothstep(0.006, max(0.012, 0.006 + PixelSize), Distance));
+		}
+	}
+	const float Mouth = max(StarCatArc(FacePoint, float2(0.04, -0.12), 0.04, 0.018, PixelSize),
+		StarCatArc(FacePoint, float2(-0.04, -0.12), 0.04, 0.018, PixelSize));
+	const float Nose = StarCatEllipse(FacePoint, float2(0.0, -0.075), float2(0.035, 0.022), 0.3, PixelSize);
+	const float Lines = saturate(Eyes + Mouth + WhiskerMask * Cat.Whiskers) * Front;
+	Shine *= Front;
+	Color = lerp(Color, Cat.BlushColor, BlushMask * 0.75 * Cat.Blush * Front);
+	Color = lerp(Color, Cat.BlushColor * 0.8, Nose * Front);
+	Color = lerp(Color, Cat.FaceColor, Lines);
+	Color = lerp(Color, 1.0, Shine);
+	float3 Glow = StarCatShineGlow * Shine;
+
+	// The prototype's collar is a torus around the neck; an unlit body shows no tube shading, so it is painted.
+	const float Band = 1.0 - smoothstep(StarCatCollarHalfWidth - PixelSize, StarCatCollarHalfWidth + PixelSize,
+		abs(UnitPosition.z - StarCatCollarHeight));
+	const float2 TagOffset = abs(FacePoint - StarCatTagCenter) - (StarCatTagHalfSize - StarCatTagCorner);
+	const float TagDistance = length(max(TagOffset, 0.0)) + min(max(TagOffset.x, TagOffset.y), 0.0) - StarCatTagCorner;
+	const float Tag = (1.0 - smoothstep(-PixelSize, PixelSize, TagDistance)) * Front;
+	const float Lamp = (1.0 - smoothstep(StarCatLampRadius - PixelSize, StarCatLampRadius + PixelSize,
+		length(FacePoint - StarCatTagCenter))) * Front;
+	Color = lerp(Color, Cat.CollarColor, Band * Cat.Collar);
+	Color = lerp(Color, Cat.TagColor, Tag * Cat.Collar);
+	Color *= 1.0 - Lamp * Cat.Collar;
+	Glow += Cat.CollarColor * (Cat.LampIntensity * Lamp * Cat.Collar);
+
+	const float Edge = 1.0 - saturate(Facing);
+	const float RimMask = smoothstep(1.0 - Rim.Width, 1.0 - Rim.Width + RimSoftness + 1e-3, Edge);
+	return Color * Cat.Intensity + Glow + Rim.Color * (Rim.Intensity * RimMask);
+}
+
+/**
+ * Unlit cat ear of SM_StellarCatEar. InnerDistance is UV0.x of the mesh: the signed distance in cm to the inner ear
+ * outline, positive inside. Facing is N.V; RimSoftness is the width of the rim's inner edge.
+ */
+float3 StarCatEarEmissive(float InnerDistance, float Facing, float3 BodyColor, float3 InnerColor, float Intensity,
+	FStarSurfaceRim Rim, float RimSoftness)
+{
+	const float3 Color = lerp(BodyColor, InnerColor, PlanetAAStep(InnerDistance, 0.0));
+	const float Edge = 1.0 - saturate(Facing);
+	const float RimMask = smoothstep(1.0 - Rim.Width, 1.0 - Rim.Width + RimSoftness + 1e-3, Edge);
+	return Color * Intensity + Rim.Color * (Rim.Intensity * RimMask);
+}
+
+/**
+ * Unlit collar of SM_StellarCatCollar. Part is UV0.x of the mesh: 0 band, 1 tag, 2 lamp.
+ * An unlit tube looks flat, so ViewShade darkens the surfaces that turn away from the camera; the lamp only emits.
+ */
+float3 StarCatCollarEmissive(float Part, float Facing, float3 CollarColor, float3 TagColor, float LampIntensity,
+	float Intensity, float ViewShade, FStarSurfaceRim Rim, float RimSoftness)
+{
+	const float PartIndex = round(Part);
+	if (PartIndex > 1.5)
+	{
+		return CollarColor * LampIntensity;
+	}
+	const float3 Color = PartIndex > 0.5 ? TagColor : CollarColor;
+	const float Shade = lerp(1.0, saturate(Facing), ViewShade);
+	const float Edge = 1.0 - saturate(Facing);
+	const float RimMask = smoothstep(1.0 - Rim.Width, 1.0 - Rim.Width + RimSoftness + 1e-3, Edge);
+	return Color * (Intensity * Shade) + Rim.Color * (Rim.Intensity * RimMask);
+}

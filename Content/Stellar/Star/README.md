@@ -10,7 +10,7 @@ This file describes the materials and the related shader files in `Content/Stell
 
 ```
 Shaders/
-├─ StarSurface.ush      Emissive of the star body: pattern, tone steps, Voronoi cells (includes PlanetSurface.ush)
+├─ StarSurface.ush      Emissive of the star body: pattern, tone steps, Voronoi cells, cat (includes PlanetSurface.ush)
 └─ StarCorona.ush       Ray march of the corona (includes PlanetAtmosphere.ush)
 Content/Stellar/Star/
 ├─ M_Star_Surface       Master material of the star body (Unlit, Opaque)
@@ -19,10 +19,17 @@ Content/Stellar/Star/
 ├─ MI_Star_NeonStar     Used by the PrimaryMesh of BP_Star_NeonStar
 ├─ M_Star_Cells         Master material of a star body made of Voronoi cells with glowing borders (Unlit, Opaque)
 ├─ MI_Star_Lava, MI_Star_Crystal  Used by the PrimaryMesh of BP_Star_Lava and BP_Star_Crystal
+├─ M_Star_Cat           Master material of a star body drawn as a cat: stripes, face, collar (Unlit, Opaque)
+├─ MI_Star_PilotCat     Used by the PrimaryMesh of BP_Star_PilotCat
+├─ M_Star_CatEar        Master material of the cat ears: body color with an inner ear read from UV0 (Unlit, Opaque)
+├─ MI_Star_PilotCatEar  Used by EarLeft and EarRight of BP_Star_PilotCat
+├─ M_Star_CatCollar     Master material of the collar mesh: band, tag and lamp read from UV0 (Unlit, Opaque)
+├─ MI_Star_PilotCatCollar  Used by the Collar of BP_Star_PilotCat
 ├─ M_StarCorona         Master material of the corona shell (Unlit, Additive, no depth test)
 ├─ MI_StarCorona_Sun    Used by the GlowShell of BP_Star
 ├─ MI_StarCorona_NeonStar  Used by the GlowShell of BP_Star_NeonStar
-└─ MI_StarCorona_Lava, MI_StarCorona_Crystal  Used by the GlowShell of BP_Star_Lava and BP_Star_Crystal
+├─ MI_StarCorona_Lava, MI_StarCorona_Crystal  Used by the GlowShell of BP_Star_Lava and BP_Star_Crystal
+└─ MI_StarCorona_PilotCat  Used by the GlowShell of BP_Star_PilotCat
 ```
 
 - Components of `BP_Star` (all meshes are `Content/Stellar/Meshes/SM_StellarSphere`):
@@ -144,6 +151,81 @@ Parameters ─┴→ StarSurfaceEmissive ─→ Emissive Color
 | `MI_StarCorona_Crystal` | `M_StarCorona` | `InnerColor` #d0c0ff, `OuterColor` #80f0ff |
 
 - `BP_Star_Lava` and `BP_Star_Crystal` are child Blueprints of `BP_Star`, like `BP_Star_NeonStar`: they change only the materials of `PrimaryMesh` and `GlowShell`. No stellar system uses them yet.
+
+## 3e. M_Star_Cat
+
+- Purpose: a star body drawn as a cat: noise-bent latitude stripes, a face, and a collar with a tag and a lamp.
+- Settings: Surface, Unlit, Opaque. The only output is Emissive Color. It is a copy of `M_Star_ToneSteps`, so the graph inputs are the same (`MF_PlanetCoords.UnitPosition`, `Facing`, `Time`).
+- `.ush`: `StarCatEmissive`, `StarCatEllipse`, `StarCatArc`, `StarCatSegmentDistance` (`StarSurface.ush`); `PlanetDomainWarp`, `PlanetFbm3D` (`PlanetNoise.ush`); `PlanetAAStep` (`PlanetSurface.ush`).
+- Orientation: mesh +Z is up and the face is on mesh +X. The star does not read the polar axis of `MF_PlanetCoords`.
+- Behavior:
+  - Stripes: `0.5 + 0.5 × sin((UnitPosition.z × StripeFrequency + Turbulence × StripeTurbulence) × π)`. `Turbulence` is a warped fBM at `NoiseScale × 1.5` (`min(Detail, 4)` octaves, up to 2 more near the surface). The stripe color starts at 0.6 with one anti-aliased step, so the body has two flat tones.
+  - Face mask: `smoothstep(0.55, 0.8, x) × (1 − smoothstep(0.15, 0.5, z))` resets the color to `BodyColor`, so no stripe crosses the face.
+  - Face, drawn on `(−y, z)` of the front half: two eyes with a white shine, blush, a nose, a two-arc mouth and three whiskers per side. `Blink` 1 closes the eyes for about 0.25 s every 3.3 s. The lines are `FaceColor`; the shine also emits 0.4.
+  - Collar (`Collar` 1): a band 0.12 high at `z = −0.42` in `CollarColor`, a rounded tag in `TagColor` below it on the front, and a lamp on the tag that emits `CollarColor × LampIntensity`. `BP_Star_PilotCat` turns it off (`Collar` 0) and uses the collar mesh of section 3h instead.
+  - Every face and collar edge is at least one pixel wide, so the lines do not flicker when the star is small on screen.
+  - Result = `Color × Intensity + Glow + RimColor × RimIntensity × smoothstep(1 − RimWidth, 1 − RimWidth + RimSoftness, 1 − Facing)`.
+- The fixed prototype values (warp 0.35, flow speed 0.03, stripe cut 0.6, collar and tag size) are `static const` values in `StarSurface.ush`, not parameters.
+- Parameters (the value in parentheses is the default, and also the value in `MI_Star_PilotCat`):
+
+| Group | Parameter |
+|---|---|
+| 01 Colors | `BodyColor` (#eef2fa), `StripeColor` (#3d4f85), `Intensity` (1) |
+| 02 Stripes | `Seed` (0), `NoiseScale` (1.4), `Detail` (2), `StripeFrequency` (3.6), `StripeTurbulence` (0.5) |
+| 03 Face | `FaceColor` (#33203a), `BlushColor` (#ffb0a0), `Blush` (1), `Whiskers` (1), `Blink` (1) |
+| 04 Collar | `Collar` (1), `CollarColor` (#ff9a3a), `TagColor` (#edbd80), `LampIntensity` (2.2) |
+| 05 Rim | `RimColor` (#ffd0e4), `RimIntensity` (0.7), `RimWidth` (0.2), `RimSoftness` (0.1) |
+
+- Cost: 642 pixel shader instructions; 3 simplex per pixel (warp 1, fBM 2 at `Detail` 2), up to 2 more near the surface.
+- Prototype equivalent: the `Pilot Cat` preset of Cat-Ear v1.0 (`galleryPresets.ts`; the face in `planet.ts`). The prototype body is a lit planet with a clear coat; here it is an unlit star. The ears are separate meshes (section 3g). Not ported: the non-uniform scale, the sway and the orbit line.
+
+## 3f. MI_Star_PilotCat, MI_StarCorona_PilotCat
+
+| MI | Parent | Overrides |
+|---|---|---|
+| `MI_Star_PilotCat` | `M_Star_Cat` | `Collar` 0 (the collar is a mesh, section 3h) |
+| `MI_StarCorona_PilotCat` | `M_StarCorona` | `InnerColor` #ff9a3a, `OuterColor` #ffb0a0, `Intensity` 0.15 |
+
+- The corona is Additive and is also drawn between the camera and the body, so it tints the body. At the default `Intensity` 0.4 the navy stripes turned light purple and the black eyes turned brown; 0.15 keeps the stripes blue with a slight purple tint.
+- `BP_Star_PilotCat` is a child Blueprint of `BP_Star`: it changes the materials of `PrimaryMesh` and `GlowShell` and adds the two ears (section 3g) and the collar (section 3h). No stellar system uses it yet.
+
+## 3g. Cat ears: SM_StellarCatEar, M_Star_CatEar, MI_Star_PilotCatEar
+
+- `Content/Stellar/Meshes/SM_StellarCatEar` is generated by `Tools/Stellar/GenerateCatMeshes.py`, which also builds the collar (section 3h). The script is the source of both meshes: change the values in `EAR` or `COLLAR` and run it in the open editor (`ue_cli run` with the file path). It rebuilds both meshes in place and prints the two ear transforms.
+  - Shape: seen from the front, a rounded triangle (88 × 61 cm before rounding, tip radius 10 cm, side bulge 10 %, three Chaikin smoothing passes). Each height is a crescent section: a puffed back (49 cm at the base) and a slightly cupped front (`front_puff` 6.5, `front_cup` 5). The thickness tapers to a round tip. The base is closed.
+  - Mesh frame: base on z = 0, ear up +Z, width along Y, front (the face side) +X. Bounds: X −49 to 1, Y ±42.1, Z 0 to 53.9 cm. 5120 triangles, one material slot, no collision, no lightmap UVs; normals are recomputed by the build.
+  - `UV0.x` is the signed distance in cm to the inner ear outline (the front outline scaled by 0.6 and lifted by 9 % of the height), positive inside. Back vertices store −10, so only the front shows the inner ear.
+  - The values were chosen with a throw-away 2D tuner page; the 3D section is an approximation of its front, side and top views.
+- `M_Star_CatEar`: Unlit, Opaque (a copy of `M_Star_Cat` with a new graph). `.ush`: `StarCatEarEmissive` (`StarSurface.ush`).
+  - Color = `lerp(BodyColor, InnerColor, PlanetAAStep(UV0.x, 0))`: the inner ear edge is anti-aliased and follows the exact outline.
+  - Result = `Color × Intensity + RimColor × RimIntensity × smoothstep(1 − RimWidth, 1 − RimWidth + RimSoftness, 1 − Facing)`.
+  - Parameters (the value in parentheses is the default, and also the value in `MI_Star_PilotCatEar`, which has no overrides): 01 Colors `BodyColor` (#eef2fa), `InnerColor` (#ff9a3a), `Intensity` (1); 02 Rim `RimColor` (#ffd0e4), `RimIntensity` (0.7), `RimWidth` (0.2), `RimSoftness` (0.1). The body and rim values are the same as `MI_Star_PilotCat`; change both together.
+  - Cost: 120 pixel shader instructions.
+- Components of `BP_Star_PilotCat` (children of `PrimaryMesh`, so they follow the star's `Scale`):
+
+| Component | Relative location | Relative rotation | Settings |
+|---|---|---|---|
+| `EarLeft` | (0, 50.55, 67.09) | Roll 32.5 | `SM_StellarCatEar`, `MI_Star_PilotCatEar`, no shadow, `NoCollision` |
+| `EarRight` | (0, −50.55, 67.09) | Roll −32.5 | same |
+
+  - Placement: the base is 37° from the top of the head and sinks 16 cm into the body; the ear leans 4.5° inwards from the surface normal, so its axis is 32.5° from vertical. The rotation is only about X, so the ear front stays on +X with the face.
+  - The ears are outside the collision sphere; `GetBodyRadiusCm` reads only `PrimaryMesh`.
+
+## 3h. Collar: SM_StellarCatCollar, M_Star_CatCollar, MI_Star_PilotCatCollar
+
+- `Content/Stellar/Meshes/SM_StellarCatCollar` is generated by `Tools/Stellar/GenerateCatMeshes.py` (values in `COLLAR`, prototype sizes for a 100 cm body). One mesh holds three parts:
+  - Band: a torus around the neck, centre at z = −42, ring radius 91.75 cm, tube radius 6 cm. Its seam is on the inner side of the tube, inside the body.
+  - Tag: a rounded box (superellipsoid, exponent 0.25) 5 × 22 × 20 cm (X × Y × Z), centre (96.75, 0, −59). It hangs straight down in front of the band, as in the prototype, so from the side it stands about 20 cm off the body at its lower edge.
+  - Lamp: a flat ellipsoid 2.1 × 7 × 7 cm on the tag front, centre (99.75, 0, −59).
+  - Mesh frame: the star body centre, face side +X, so the component has no offset or rotation. Bounds: X −97.75 to 100.8, Y ±97.75, Z −69 to −36 cm. 6080 triangles, no collision, no lightmap UVs.
+  - `UV0.x` is the part: 0 band, 1 tag, 2 lamp. Each triangle is oriented against the part's inside point (the tube core circle, or the tag or lamp centre), so the script needs no hand-written winding.
+- `M_Star_CatCollar`: Unlit, Opaque (a copy of `M_Star_CatEar` with a new graph). `.ush`: `StarCatCollarEmissive` (`StarSurface.ush`).
+  - Lamp: emits `CollarColor × LampIntensity`.
+  - Band and tag: `Color × Intensity × lerp(1, saturate(Facing), ViewShade) + rim`. An unlit tube looks flat; `ViewShade` darkens the surfaces that turn away from the camera, so the band reads as a tube and the tag edges show their thickness. 0 = flat color.
+  - Parameters (the value in parentheses is the default, and also the value in `MI_Star_PilotCatCollar`, which has no overrides): 01 Colors `CollarColor` (#ff9a3a), `TagColor` (#edbd80), `LampIntensity` (2.2), `Intensity` (1), `ViewShade` (0.4); 02 Rim `RimColor` (#ffd0e4), `RimIntensity` (0.7), `RimWidth` (0.2), `RimSoftness` (0.1).
+  - Cost: 120 pixel shader instructions.
+- Component `Collar` of `BP_Star_PilotCat`: child of `PrimaryMesh`, `SM_StellarCatCollar`, `MI_Star_PilotCatCollar`, location and rotation zero, no shadow, `NoCollision`.
+- The painted collar of `M_Star_Cat` stays in the material; `MI_Star_PilotCat` turns it off with `Collar` 0.
 
 ## 4. M_StarCorona
 
