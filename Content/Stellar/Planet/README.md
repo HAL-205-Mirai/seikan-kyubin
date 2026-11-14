@@ -12,8 +12,8 @@ This file describes the materials, the Material Functions (MF) and the related s
 Shaders/
 ├─ PlanetNoise.ush      simplex noise, fBM, domain warp, Voronoi
 ├─ PlanetSurface.ush    height ramp, craters, gas bands, storm, polar cap, magma, city lights, panels, neon seams, bevel,
-│                       sparkle, AO, normal, anti-aliased step, clouds, stylize, Voronoi cells, marble, subsurface, thin film
-│                       (includes PlanetNoise.ush)
+│                       sparkle, AO, normal, anti-aliased step, clouds, stylize, Voronoi cells, marble, subsurface, thin film,
+│                       soap bubble, nebula (includes PlanetNoise.ush)
 ├─ PlanetRecipe.ush     Stylized PBR recipes (Earthlike, Lava, Crystal, Desert, Jelly) (includes PlanetSurface.ush)
 ├─ PlanetAtmosphere.ush Ray march of the atmosphere
 ├─ PlanetOverlay.ush    Orbit lines with pulses, and the hexagon shield (includes PlanetSurface.ush)
@@ -34,6 +34,10 @@ Content/Stellar/Planet/
 ├─ MI_Planet_MachineStar, MI_Planet_AegisFortress
 ├─ M_Planet_Recipe      Master material of the stylized PBR recipes: MF_PlanetRecipe writes the whole surface
 ├─ MI_Planet_PBREarthlike, MI_Planet_PBRDesert, MI_Planet_PBRLava, MI_Planet_PBRCrystal, MI_Planet_PBRJelly
+├─ M_Planet_Nebula      Master material of Nebula Glass: an opaque clear coat shell with a galaxy emitted inside it
+├─ MI_Planet_NebulaGlass
+├─ M_Planet_Bubble      Master material of Soap Bubble (Unlit, Translucent): lighting and opacity computed in the shader
+├─ MI_Planet_SoapBubble
 ├─ M_Planet_GasGiant    Master material of the gas giant surface (same settings as M_Planet_Terrain)
 ├─ MI_Planet_GasGiant
 │  └─ MI_Planet_Jupiter, MI_Planet_Saturn, MI_Planet_Uranus, MI_Planet_Neptune, MI_Planet_CandyGasGiant,
@@ -42,7 +46,8 @@ Content/Stellar/Planet/
 ├─ MI_PlanetRing_Saturn, MI_PlanetRing_Uranus, MI_PlanetRing_Neptune, MI_PlanetRing_CandyGasGiant, MI_PlanetRing_CandyCircuit
 ├─ M_PlanetOrbit        Master material of one orbit line (Unlit, Additive, Two Sided, no depth test)
 ├─ MI_PlanetOrbit_AceOpsNight_0/_1, MI_PlanetOrbit_MachineStar_0/_1, MI_PlanetOrbit_AegisFortress_0/_1,
-│  MI_PlanetOrbit_CandyCircuit_0/_1, MI_PlanetOrbit_StrawberryMilk_0, MI_PlanetOrbit_GachaCapsule_0 (one MI per line)
+│  MI_PlanetOrbit_CandyCircuit_0/_1, MI_PlanetOrbit_StrawberryMilk_0, MI_PlanetOrbit_GachaCapsule_0,
+│  MI_PlanetOrbit_SoapBubble_0 (one MI per line)
 ├─ M_PlanetShield       Master material of the hexagon shield (Unlit, Additive, Two Sided)
 ├─ MI_PlanetShield_AegisFortress
 ├─ M_PlanetAtmosphere   Master material of the atmosphere shell (Unlit, Additive, no depth test)
@@ -56,7 +61,9 @@ Content/Stellar/Planet/
 ├─ MI_PlanetAtmosphere_MachineStar, MI_PlanetAtmosphere_AegisFortress
 ├─ MI_PlanetAtmosphere_CandyCircuit
 ├─ MI_PlanetAtmosphere_FrostCrystal, MI_PlanetAtmosphere_StrawberryMilk, MI_PlanetAtmosphere_GachaCapsule
-└─ MI_PlanetAtmosphere_Ice, MI_PlanetAtmosphere_Jelly
+├─ MI_PlanetAtmosphere_Ice, MI_PlanetAtmosphere_Jelly
+├─ MI_PlanetAtmosphere_NebulaGlass
+└─ MI_PlanetAtmosphere_SoapBubble
 ```
 
 - How a planet gets its look: every planet in a stellar system spawns `BP_Planet`, and the `VisualId` of its entry in `DA_StellarSystem_*` (`Planets[n].VisualId`) selects one visual in `DA_PlanetVisuals`. That visual names the surface MI and the atmosphere, ring, orbit line and shield MIs. A new look needs MIs and a visual entry, not a Blueprint. `Planets[n].VisualId` None uses the `VisualId` of the planet class.
@@ -682,6 +689,37 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 - Why Emissive: a real thin film needs a coloured F0 that changes with the view angle; the legacy shading models have no thin film input.
 - Limits: no environment reflection. The effect is subtle: on `MI_Planet_FrostCrystal` under a 3 lux sun it is a lilac tint on the rim and in the highlight.
 
+### MF_PlanetBubble
+
+- Purpose: the whole surface of a soap bubble for an Unlit Translucent material: emissive and opacity.
+- `.ush`: `PlanetBubbleSurface` (`PlanetSurface.ush`); the Custom node returns a float4 (rgb emissive, a opacity) and two component masks split it.
+- Inputs: `Normal` (world), `ViewDirection` (`CameraVectorWS`), `SunDirection`, `SunIlluminance` (from `MF_SunDir`), `Height` (0..1), `Time`, `LowColor`, `MidColor`, `HighColor`, `Roughness`, `RainbowIntensity`, `ThinFilmAmount`, `ThinFilmMaxNm`, `ThinFilmIor`, `MinOpacity`, `FresnelPower`, `ExtraEmissive`. Outputs: `Emissive`, `Opacity`.
+- Used by: `M_Planet_Bubble`.
+- Behavior:
+  - Film colour: `Height` blends `LowColor` → `MidColor` → `HighColor` (smoothstep 0–0.5 and 0.5–1).
+  - Diffuse: `Albedo × SunIlluminance × N·L ÷ π`, the brightness of Default Lit.
+  - Highlight: GGX with `Roughness` (at least 0.05, `PlanetBubbleMinRoughness`: a smaller highlight is under one pixel and flickers), Schlick Fresnel from 0.04.
+  - Thin film: `ThinFilmAmount × PlanetThinFilmEmissive` (see `MF_PlanetThinFilm`), thickness from `Height`.
+  - Rainbow: `0.5 + 0.5 × cos(2π × (phase + (0, 0.33, 0.67)))`, phase `= Height × 2.5 + Fresnel × 1.5 + Time × 0.05`, times `RainbowIntensity × (0.05 + 0.95 × Fresnel)`. Not scaled by the light.
+  - Opacity: `max(lerp(MinOpacity, 1, (1 − N·V)^FresnelPower), saturate(max channel of highlight + film + rainbow + ExtraEmissive))`, so the highlight and the rim stay visible in the clear middle. The diffuse does not raise the opacity.
+  - Emissive: diffuse + highlight + film + rainbow + `ExtraEmissive`.
+- Limits: only the light of `MF_SunDir`; no shadow from other objects; no environment reflection.
+- Prototype equivalent: `PLANET_EMISSIVE` (bubble branch) and `PLANET_ALPHA` (`planet.ts`).
+
+### MF_PlanetNebula
+
+- Purpose: a glowing spiral galaxy inside the planet (Nebula Glass).
+- `.ush`: `PlanetNebulaEmissive` (`PlanetSurface.ush`).
+- Inputs: `UnitPosition`, `PoleAxis` (from `MF_PlanetCoords`), `ViewRay` (unit direction from the camera to the surface, mesh space), `Time`, `ColorA`, `ColorB`, `Intensity`. Output: `Emissive`.
+- Used by: `M_Planet_Nebula`.
+- Behavior:
+  - The galaxy lies in the plane normal to `PoleAxis`; mesh space follows the spin, so the galaxy turns with the planet.
+  - 12 samples along the chord from the surface point to the far side of the unit sphere. Each sample: two arms `0.5 + 0.5 × sin(2θ − 7r)`, cubed; fade towards the radius 1; thickness `exp(−|height| × (4.5 − 2r))`; one simplex for the flow (drift `Time × 0.08` along the pole). A white core `exp(−6 × distance) × 2.5`. The tint goes from `ColorA` to `ColorB` with the flow and the radius. Each sample is 4 % dimmer than the one before.
+  - The result is not scaled by the light: the galaxy shines on the night side too.
+- Limits: the shell stays opaque, so nothing behind the planet shows through; the galaxy is emitted on the front surface. Seen close to edge-on, a ray in the vertical plane through the centre keeps one arm angle, so a bright or dark column shows through the centre (the prototype does the same).
+- Cost: 12 simplex per pixel.
+- Prototype equivalent: the `uNebula` block in `PLANET_ALBEDO` (`planet.ts`).
+
 ### MF_PlanetCells
 
 - Purpose: Voronoi cells on the sphere: cracks on the cell borders (ice) and one dot, star or heart per cell (jelly).
@@ -811,6 +849,71 @@ Recipe Emissive ─────────────────────�
 
 - Parent: `M_Planet_Recipe`. No atmosphere (the prototype `atmoIntensity` is 0).
 - Prototype: `PBR Earthlike`, `PBR Desert`, `PBR Lava`, `PBR Crystal`, `PBR Jelly` (Stylized PBR v2.1, `galleryPresets.ts`). Fuzz is not ported.
+
+### M_Planet_Nebula
+
+- Purpose: Nebula Glass, the prototype look with a galaxy inside a glossy marble. A separate master: the shell has no terrain, so the terrain noise of `M_Planet_Terrain` would be computed for nothing.
+- Settings: Surface, Opaque, shading model Clear Coat (fixed, no `Coat` switch).
+  - `CoatAmount` and `CoatRoughness` must be connected by hand to Clear Coat and Clear Coat Roughness; Monolith and editor Python cannot connect these pins. Until then the pins use their defaults (1 and 0.1), so the sun highlight is wider than the prototype's 0.02. Monolith `validate_material` reports both parameters as unused until they are connected.
+- Data flow:
+
+```
+BaseColor ─→ Base Color; Roughness ─→ Roughness
+CameraVectorWS ─→ Transform (World → Local) ─→ × −1 ─→ Normalize = ViewRay
+BaseColor, AO 1, VertexNormalWS, MF_SunDir ─→ MF_NPR_Stylized ─────────────────────┐
+MF_PlanetCoords, ViewRay, Time, NebulaColorA/B, NebulaIntensity ─→ MF_PlanetNebula ─┴→ Add ─→ Emissive Color
+```
+
+- No Normal and no Ambient Occlusion output: the shell has no relief.
+- Parameters (the defaults are the Nebula Glass values):
+
+| Group | Parameters |
+|---|---|
+| 01 Shell | `BaseColor` (#0d0826), `Roughness` (0.04), `CoatAmount` (1), `CoatRoughness` (0.02) |
+| 02 Nebula | `NebulaColorA` (#ff59d9), `NebulaColorB` (#59d9ff), `NebulaIntensity` (1.6) |
+| 03 Stylize | `ShadeColor` (#ffffff), `ShadeStrength` (0), `RimColor` (#ccb3ff), `RimIntensity` (0.9), `RimWidth` (0.3), `RimSoftness` (0.06), `RimLightSide` (0) |
+
+- Pixel shader instructions: 458.
+
+### MI_Planet_NebulaGlass
+
+- Parent: `M_Planet_Nebula`. No overrides. `visual-27` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_NebulaGlass`.
+- Prototype: `Nebula Glass` (`galleryPresets.ts`). The tilt (50°) and the spin (10°/s) belong to the stellar system entry, not the material.
+
+### M_Planet_Bubble
+
+- Purpose: Soap Bubble: a clear film with rainbow colours on the rim; planets and stars behind it show through.
+- Settings: Surface, Translucent, Unlit, one-sided. A separate master because the blend mode belongs to the material.
+  - Unlit: all the lighting is in `MF_PlanetBubble`, so the same highlight drives the colour and the opacity.
+  - Translucent: no depth write; sorted with other translucent objects per object, by distance; no shadow cast.
+  - No translucent velocity output: a bubble moving on its orbit may ghost under TSR (not checked in game).
+- Data flow:
+
+```
+MF_PlanetCoords ─ UnitPosition × NoiseScale + Seed = P
+P, Time × FlowSpeed ─→ MF_DomainWarp ─→ × Warp + P ─→ MF_FBM3D(·, Detail, CloseOctaves 0) ─→ × 0.8 + 0.5 ─→ saturate = Height
+Height, Bump ─→ MF_HeightToNormal ─→ Normal
+LowColor, AO 1, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ ExtraEmissive
+Normal, CameraVectorWS, MF_SunDir, Height, Time, parameters, ExtraEmissive ─→ MF_PlanetBubble ─→ Emissive Color, Opacity
+```
+
+- Parameters (the defaults are the Soap Bubble values):
+
+| Group | Parameters |
+|---|---|
+| 01 Noise | `Seed` (0), `NoiseScale` (0.9), `Warp` (1.2), `Detail` (3), `FlowSpeed` (0.15), `Bump` (0.15) |
+| 02 Colors | `LowColor` (#ffffff), `MidColor` (#eef6ff), `HighColor` (#fff0fa), `Roughness` (0.03) |
+| 03 Film | `RainbowIntensity` (0.7), `ThinFilmAmount` (1), `ThinFilmMaxNm` (900), `ThinFilmIOR` (1.33) |
+| 04 Bubble | `MinOpacity` (0.04), `FresnelPower` (3) |
+| 05 Stylize | `ShadeColor` (#ffffff), `ShadeStrength` (0), `RimColor` (#ffffff), `RimIntensity` (0.5), `RimWidth` (0.15), `RimSoftness` (0.1), `RimLightSide` (0) |
+
+- Pixel shader instructions: 619. 4 simplex per pixel (warp 1, terrain 3).
+- Not ported: the prototype clear coat (0.5, 0.02); a Translucent material has no clear coat.
+
+### MI_Planet_SoapBubble
+
+- Parent: `M_Planet_Bubble`. No overrides. `visual-28` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_SoapBubble` and one orbit line (`MI_PlanetOrbit_SoapBubble_0`, #ffd6f0, intensity 0.8, radius 1.6, inclination 25°).
+- Prototype: `Soap Bubble` (`tuning.ts`).
 
 ### MI_Planet_KawaiiTerra
 
@@ -1197,6 +1300,7 @@ One MI per line; parent `M_PlanetOrbit`. Line `_0` and `_1` of each look follow 
 | `MI_PlanetOrbit_CandyCircuit_1` | #ffe066 | 1 | 5 | 0.5 | −56 | 0.33 | 2.5 / −6 / 60 |
 | `MI_PlanetOrbit_StrawberryMilk_0` | #ffffff | 0.8 | 2 | 0.35 | 45 | 0 | 1.6 / 25 / 0 (`visual-20`) |
 | `MI_PlanetOrbit_GachaCapsule_0` | #ffe066 | 1 | 4 | 0.35 | 45 | 0 | 1.4 / 20 / 0 (`visual-21`) |
+| `MI_PlanetOrbit_SoapBubble_0` | #ffd6f0 | 0.8 | 2 | 0.35 | 45 | 0 | 1.6 / 25 / 0 (`visual-28`) |
 
 ### M_PlanetShield
 
@@ -1308,6 +1412,15 @@ One MI per line; parent `M_PlanetOrbit`. Line `_0` and `_1` of each look follow 
 - Parent: `M_PlanetAtmosphere`.
 - Ice: `Color` #cff4ff, `Intensity` 0.6.
 - Jelly: `Color` #ffe0f0, `Intensity` 0.5.
+
+### MI_PlanetAtmosphere_NebulaGlass
+
+- Parent: `M_PlanetAtmosphere`. Overrides: `Color` #cc99ff, `Intensity` 0.9.
+
+### MI_PlanetAtmosphere_SoapBubble
+
+- Parent: `M_PlanetAtmosphere`. Overrides: `Color` #cfe8ff, `Intensity` 0.2, `Sunset` 0.3.
+- The atmosphere ray stops at the analytic planet sphere, so the atmosphere behind the bubble does not show through it.
 
 ## 5. Light sources
 

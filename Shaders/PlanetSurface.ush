@@ -751,3 +751,104 @@ float3 PlanetThinFilmEmissive(
 	const float SunLuminance = dot(SunIlluminance, float3(0.2126, 0.7152, 0.0722));
 	return Film * (PlanetThinFilmRimWeight * Rim + Highlight) * (SunLuminance / PlanetStylizeReferenceIlluminance);
 }
+
+/** Smallest roughness of the bubble highlight: a smaller highlight is under one pixel and flickers. */
+static const float PlanetBubbleMinRoughness = 0.05;
+
+struct FPlanetBubble
+{
+	float3 LowColor;
+	float3 MidColor;
+	float3 HighColor;
+	float Roughness;
+	/** Strength of the rainbow sheen on the rim; it does not follow the light. */
+	float RainbowIntensity;
+	float ThinFilmAmount;
+	float ThinFilmMaxNm;
+	float ThinFilmIor;
+	/** Opacity facing the camera; the silhouette is opaque. */
+	float MinOpacity;
+	float FresnelPower;
+};
+
+/**
+ * Unlit soap bubble for a Translucent material: rgb is the emissive, a is the opacity.
+ * The lighting is computed here (diffuse, GGX highlight, thin film, rainbow sheen), so the highlight can also make the
+ * clear middle opaque, as on a real soap film. Height 0..1 colours the film and shifts the rainbow.
+ * ExtraEmissive (for example the stylized rim) is added and also raises the opacity.
+ */
+float4 PlanetBubbleSurface(
+	float3 Normal, float3 ViewDirection, float3 SunDirection, float3 SunIlluminance, float Height, float Time,
+	FPlanetBubble Bubble, float3 ExtraEmissive)
+{
+	const float SaturatedHeight = saturate(Height);
+	const float3 Albedo = lerp(lerp(Bubble.LowColor, Bubble.MidColor, smoothstep(0.0, 0.5, SaturatedHeight)),
+		Bubble.HighColor, smoothstep(0.5, 1.0, SaturatedHeight));
+
+	const float NoV = saturate(dot(Normal, ViewDirection));
+	const float NoL = saturate(dot(Normal, SunDirection));
+	const float3 HalfDirection = normalize(SunDirection + ViewDirection);
+	const float NoH = saturate(dot(Normal, HalfDirection));
+	const float VoH = saturate(dot(ViewDirection, HalfDirection));
+	const float Fresnel = pow(1.0 - NoV, Bubble.FresnelPower);
+
+	const float3 Diffuse = Albedo * SunIlluminance * (NoL / PI);
+	const float Alpha = Square(max(Bubble.Roughness, PlanetBubbleMinRoughness));
+	const float Alpha2 = Alpha * Alpha;
+	const float Distribution = Alpha2 / (PI * Square(NoH * NoH * (Alpha2 - 1.0) + 1.0));
+	const float SpecularFresnel = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
+	const float3 Specular = SunIlluminance * (Distribution * SpecularFresnel / (4.0 * max(VoH * VoH, 1e-3)) * NoL);
+
+	const float3 Film = Bubble.ThinFilmAmount * PlanetThinFilmEmissive(
+		Normal, ViewDirection, SunDirection, SunIlluminance, SaturatedHeight, Bubble.ThinFilmMaxNm, Bubble.ThinFilmIor);
+	// Space has almost no sky to reflect, so the interference colours are emitted: a cheap rainbow from the film
+	// height and the view angle, faint face-on so the middle stays clear.
+	const float Phase = SaturatedHeight * 2.5 + Fresnel * 1.5 + Time * 0.05;
+	const float3 Rainbow = (0.5 + 0.5 * cos(2.0 * PI * (Phase + float3(0.0, 0.33, 0.67))))
+		* (Bubble.RainbowIntensity * (0.05 + 0.95 * Fresnel));
+
+	const float3 Shine = Specular + Film + Rainbow + ExtraEmissive;
+	const float Opacity = max(lerp(Bubble.MinOpacity, 1.0, Fresnel), saturate(max(Shine.r, max(Shine.g, Shine.b))));
+	return float4(Diffuse + Shine, Opacity);
+}
+
+/** Samples of the nebula along the chord through the sphere. */
+static const int PlanetNebulaSteps = 12;
+
+/**
+ * Glowing spiral galaxy inside the unit sphere, in the plane normal to PoleAxis, marched along the chord from the
+ * surface point to the far side. The shell stays opaque: the galaxy is emitted on the front surface.
+ * ViewRay is the unit direction from the camera to the surface, in the space of UnitPosition and PoleAxis.
+ */
+float3 PlanetNebulaEmissive(
+	float3 UnitPosition, float3 PoleAxis, float3 ViewRay, float Time, float3 ColorA, float3 ColorB, float Intensity)
+{
+	// Galaxy frame: y is the pole, xz is the equator plane.
+	const float3 Helper = abs(PoleAxis.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+	const float3 AxisX = normalize(cross(Helper, PoleAxis));
+	const float3 AxisZ = cross(AxisX, PoleAxis);
+	const float3 Start = float3(dot(UnitPosition, AxisX), dot(UnitPosition, PoleAxis), dot(UnitPosition, AxisZ));
+	const float3 Ray = float3(dot(ViewRay, AxisX), dot(ViewRay, PoleAxis), dot(ViewRay, AxisZ));
+
+	const float RayB = dot(Start, Ray);
+	const float RayDisc = RayB * RayB - dot(Start, Start) + 1.0;
+	const float Span = RayDisc > 0.0 ? -RayB + sqrt(RayDisc) : 0.0;
+	const float StepLength = Span / PlanetNebulaSteps;
+
+	float3 Sum = 0.0;
+	float Through = 1.0;
+	for (int Step = 0; Step < PlanetNebulaSteps; Step++)
+	{
+		const float3 P = Start + Ray * (StepLength * (Step + 0.5));
+		const float Radius = length(P.xz);
+		const float Arm = 0.5 + 0.5 * sin(atan2(P.z, P.x) * 2.0 - Radius * 7.0);
+		const float Flow = PlanetSimplex3D(P * 3.0 + float3(0.0, Time * 0.08, 0.0)) * 0.5 + 0.5;
+		const float Density = Arm * Arm * Arm * (1.0 - smoothstep(0.15, 1.0, Radius))
+			* exp(-abs(P.y) * (4.5 - Radius * 2.0)) * (0.35 + Flow);
+		const float Core = exp(-length(P) * 6.0) * 2.5;
+		const float3 Tint = lerp(ColorA, ColorB, smoothstep(0.35, 0.75, Flow + Radius * 0.3));
+		Sum += (Tint * (Density * 4.0) + float3(1.0, 0.85, 1.0) * (Core * 0.5)) * (StepLength * Through);
+		Through *= 0.96;
+	}
+	return Sum * Intensity;
+}
