@@ -86,7 +86,7 @@ void FStellarPlanetBaseSpec::Define()
 		Definition.Shape = EStellarOrbitShape::Ellipse;
 		Definition.SemiMajorAxis = 4000.f;
 		Definition.SemiMinorAxis = 2000.f;
-		Orbit->InitializeFromDefinition(Definition);
+		Orbit->InitializeFromDefinition(Definition, nullptr);
 		const FTransform SpawnTransform(FRotator(10, 40, 20), FVector(1, 2, 3), FVector(5.f));
 		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), SpawnTransform);
 		PlanetVisual->ApplyTo(*Planet);

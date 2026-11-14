@@ -10,6 +10,7 @@
 
 class APlanet;
 class AStar;
+class UMaterialInstance;
 
 UENUM(BlueprintType)
 enum class EStellarOrbitShape : uint8
@@ -101,6 +102,8 @@ public:
 	UPROPERTY(EditAnywhere, Category="Bodies") TArray<FOrbitDefinition> Orbits;
 	/** Planets of the system; an invalid entry is skipped and listed in Issues. */
 	UPROPERTY(EditAnywhere, Category="Bodies") TArray<FPlanetDefinition> Planets;
+	/** Material of every orbit line in this system; it sets the width, colour and opacity. Empty draws no line. */
+	UPROPERTY(EditAnywhere, Category="Orbit Lines") TSoftObjectPtr<UMaterialInstance> OrbitLineMaterial;
 
 	/** Extra gap, in cm, added to the collision radii when looking for potential collisions; validation only. */
 	UPROPERTY(EditAnywhere, Category="Validation", meta=(ClampMin="0")) float SafetyMarginCm = 200.f;

@@ -3,6 +3,7 @@
 #include "Components/SceneComponent.h"
 #include "CoreGlobals.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstance.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarOrbitActor.h"
@@ -93,13 +94,14 @@ void AStellarSystemActor::RebuildBodies()
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	SpawnParams.bDeferConstruction = true;
 
+	UMaterialInstance* OrbitLineMaterial = Definition->OrbitLineMaterial.LoadSynchronous();
 	for (int32 Index : Plan.ValidOrbitIndices)
 	{
 		const FOrbitDefinition& Entry = Definition->Orbits[Index];
 		const FTransform Transform = StellarOrbitMath::OrbitLocalTransform(Entry) * RigidTransform;
 		AStellarOrbitActor* Orbit = World->SpawnActor<AStellarOrbitActor>(AStellarOrbitActor::StaticClass(), Transform, SpawnParams);
 		if (!Orbit) continue;
-		Orbit->InitializeFromDefinition(Entry);
+		Orbit->InitializeFromDefinition(Entry, OrbitLineMaterial);
 		StellarSystemActorPrivate::FinishBody(Orbit, Transform, this, Entry.OrbitId);
 		OrbitsById.Add(Entry.OrbitId, Orbit);
 	}

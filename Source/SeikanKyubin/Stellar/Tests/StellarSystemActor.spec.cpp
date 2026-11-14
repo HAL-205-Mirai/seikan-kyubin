@@ -16,7 +16,8 @@ void AStellarBeginPlayProbe::BeginPlay()
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
-#include "Components/LineBatchComponent.h"
+#include "Materials/MaterialInstanceConstant.h"
+#include "ProceduralMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
@@ -195,8 +196,9 @@ void FStellarSystemActorSpec::Define()
 		TestTrue(TEXT("own visual kept"), WithOwnVisual->VisualId.IsNone());
 	});
 
-	It("rebuilds world line endpoints after a completed editor transform edit", [this]()
+	It("rebuilds world line points after a completed editor transform edit", [this]()
 	{
+		Definition->OrbitLineMaterial = NewObject<UMaterialInstanceConstant>();
 		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
 		const FTransform Transform(FRotator(30, 50, 20), FVector(1000, 2000, 3000), FVector(4, 2, 3));
 		System->SetActorTransform(Transform);
@@ -205,7 +207,10 @@ void FStellarSystemActorSpec::Define()
 		if (!TestNotNull(TEXT("orbit"), Orbit)) return;
 		const FVector Expected = FTransform(Transform.GetRotation(), Transform.GetLocation()).TransformPosition(FVector(5000, 0, 0));
 		TestTrue(TEXT("rigid orbit position"), Orbit->GetOrbitPosition(0).Equals(Expected, 0.01));
-		TestTrue(TEXT("world line endpoint"), Orbit->FindComponentByClass<ULineBatchComponent>()->BatchedLines[0].Start.Equals(Expected, 0.01));
+		UProceduralMeshComponent* Line = Orbit->FindComponentByClass<UProceduralMeshComponent>();
+		const FProcMeshSection* Section = Line->GetProcMeshSection(0);
+		if (!TestNotNull(TEXT("ribbon section"), Section)) return;
+		TestTrue(TEXT("world line point"), Line->GetComponentTransform().TransformPosition(Section->ProcVertexBuffer[0].Position).Equals(Expected, 0.01));
 		TestTrue(TEXT("planet position"), System->FindPlanet(TEXT("planet-0"))->GetActorLocation().Equals(Expected, 0.01));
 	});
 

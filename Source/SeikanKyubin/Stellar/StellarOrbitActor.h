@@ -4,8 +4,9 @@
 #include "GameFramework/Actor.h"
 #include "StellarOrbitActor.generated.h"
 
-class ULineBatchComponent;
 class APlanet;
+class UMaterialInterface;
+class UProceduralMeshComponent;
 class USceneComponent;
 struct FOrbitDefinition;
 
@@ -18,7 +19,7 @@ public:
 	AStellarOrbitActor();
 
 	// Generation supplies OrbitWorld with unit scale before initializing this actor.
-	void InitializeFromDefinition(const FOrbitDefinition& Definition);
+	void InitializeFromDefinition(const FOrbitDefinition& Definition, UMaterialInterface* InLineMaterial);
 
 	UFUNCTION(BlueprintPure, Category="Orbit") FVector GetOrbitPosition(float PhaseDeg) const;
 
@@ -26,15 +27,16 @@ public:
 	UPROPERTY(Transient, DuplicateTransient, VisibleInstanceOnly, Category="Orbit") TArray<TObjectPtr<APlanet>> Planets;
 	UPROPERTY(VisibleAnywhere, Category="Orbit") float SemiMajorAxis = 0.f;
 	UPROPERTY(VisibleAnywhere, Category="Orbit") float SemiMinorAxis = 0.f;
-	UPROPERTY(EditAnywhere, Category="Orbit|Lines") FLinearColor LineColor;
+	/** Material of the line ribbon; it sets the width, colour and opacity. Empty draws no line. */
+	UPROPERTY(VisibleAnywhere, Category="Orbit|Lines") TObjectPtr<UMaterialInterface> LineMaterial;
 	UPROPERTY(EditAnywhere, Category="Orbit|Lines", meta=(ClampMin="3")) int32 LineSegments = 256;
 
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 
 private:
-	void RedrawLines();
+	void RebuildLineMesh();
 
 	UPROPERTY(VisibleAnywhere, Category="Orbit") TObjectPtr<USceneComponent> Root;
-	UPROPERTY(VisibleAnywhere, Category="Orbit") TObjectPtr<ULineBatchComponent> OrbitLines;
+	UPROPERTY(VisibleAnywhere, Category="Orbit") TObjectPtr<UProceduralMeshComponent> OrbitLine;
 };
