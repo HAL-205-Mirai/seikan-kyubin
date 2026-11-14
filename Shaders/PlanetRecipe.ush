@@ -11,7 +11,37 @@ struct FPlanetRecipe
 	/** 0 to 1, for MF_HeightToNormal and MF_HeightAO. */
 	float Height;
 	float Roughness;
+	/** Linear emissive colour, independent of the light. */
+	float3 Emissive;
+	/** Mesh-space normal of a flat facet; FacetWeight 1 uses it instead of the height normal. */
+	float3 FacetNormal;
+	float FacetWeight;
 };
+
+/** No emissive and no facet; the recipe sets the other fields. */
+FPlanetRecipe PlanetRecipeDefaults()
+{
+	FPlanetRecipe Recipe;
+	Recipe.Albedo = 0.0;
+	Recipe.Height = 0.5;
+	Recipe.Roughness = 0.6;
+	Recipe.Emissive = 0.0;
+	Recipe.FacetNormal = float3(0.0, 0.0, 1.0);
+	Recipe.FacetWeight = 0.0;
+	return Recipe;
+}
+
+/**
+ * The prototype emissive is relative to its own light; this scale keeps the same balance against the lit surface
+ * (planetRecipe.ts, EMISSIVE_SCALE).
+ */
+static const float PlanetRecipeEmissiveScale = 0.65;
+
+/** Display-space colour to linear, as the recipes convert their result. */
+float3 PlanetRecipeLinear(float3 DisplayColor)
+{
+	return pow(max(DisplayColor, 0.0), 2.2);
+}
 
 struct FPlanetRecipeColors
 {
@@ -86,7 +116,7 @@ FPlanetRecipe PlanetRecipeEarthlike(
 	const float Cloud = PlanetSoftStep(CloudNoise, 0.6, 0.03);
 	Color = lerp(Color, Colors.C, Cloud * 0.95);
 
-	FPlanetRecipe Recipe;
+	FPlanetRecipe Recipe = PlanetRecipeDefaults();
 	Recipe.Albedo = pow(Color, 2.2);
 	const float GroundHeight = 0.3 + Land * (0.25 + saturate(LandNoise - 0.52) * 2.0) + Cap * 0.1;
 	Recipe.Height = lerp(GroundHeight, 0.75 + (CloudNoise - 0.6) * 1.5, Cloud);
@@ -94,7 +124,7 @@ FPlanetRecipe PlanetRecipeEarthlike(
 	return Recipe;
 }
 
-/** Desert: sand in two tones, sine dunes across one axis, and one bowl crater with a raised rim. */
+/** Desert: sand in two tones and sine dunes across one axis. */
 FPlanetRecipe PlanetRecipeDesert(float3 UnitPosition, float Seed, FPlanetRecipeColors Colors)
 {
 	const float SandNoise = PlanetRecipeFbm(UnitPosition * 1.2 + Seed);
@@ -108,15 +138,105 @@ FPlanetRecipe PlanetRecipeDesert(float3 UnitPosition, float Seed, FPlanetRecipeC
 	const float DuneWave = sin(Dune * 6.2831853);
 	Color = lerp(Color, Colors.C, PlanetAAStep(DuneWave, 0.6) * 0.5 * DuneDetail);
 
-	const float3 CraterCentre = normalize(float3(1.0, 0.3, 0.2));
-	const float CraterDistance = acos(clamp(dot(UnitPosition, CraterCentre), -1.0, 1.0)) / 0.35;
-	const float Bowl = CraterDistance < 1.0 ? (CraterDistance * CraterDistance - 1.0) * 0.5 : 0.0;
-	const float Rim = exp(-Square((CraterDistance - 1.1) / 0.12)) * 0.25;
-	Color = lerp(Color, Colors.C * 0.92, 1.0 - PlanetAAStep(CraterDistance, 1.0));
-
-	FPlanetRecipe Recipe;
+	FPlanetRecipe Recipe = PlanetRecipeDefaults();
 	Recipe.Albedo = pow(Color, 2.2);
-	Recipe.Height = 0.5 + 0.12 * DuneWave * DuneDetail + Bowl + Rim;
+	Recipe.Height = 0.5 + 0.12 * DuneWave * DuneDetail;
 	Recipe.Roughness = 0.9;
 	return Recipe;
+}
+
+/** Lava: dark rock plates (A and B) on Voronoi cells, low glowing cracks on the borders that pulse per cell. */
+FPlanetRecipe PlanetRecipeLava(float3 UnitPosition, float Seed, float Time, FPlanetRecipeColors Colors)
+{
+	const float RockNoise = PlanetRecipeFbm(UnitPosition * 2.0 + Seed);
+	float3 Color = lerp(Colors.A, Colors.B, PlanetAAStep(RockNoise, 0.55));
+
+	const FPlanetVoronoi Voronoi = PlanetVoronoi(UnitPosition * 3.0 + Seed);
+	const float Border = Voronoi.F2 - Voronoi.F1;
+	const float BorderPixel = fwidth(Border);
+	const float Crack = 1.0 - PlanetAAStep(Border, max(0.08, BorderPixel));
+	const float Core = 1.0 - PlanetAAStep(Border, max(0.032, BorderPixel * 0.5));
+	const float Pulse = 0.8 + 0.2 * sin(Time * 1.5 + Voronoi.Hash * 2.0 * PI);
+	const float3 GlowColor = lerp(float3(1.0, 0.227, 0.063), float3(1.0, 0.75, 0.25), Core);
+	Color *= 1.0 - Crack;
+
+	FPlanetRecipe Recipe = PlanetRecipeDefaults();
+	Recipe.Albedo = pow(Color, 2.2);
+	Recipe.Emissive = PlanetRecipeLinear(GlowColor) * (Crack * Pulse * 4.0 * PlanetRecipeEmissiveScale);
+	Recipe.Height = smoothstep(0.0, 0.16, Border) * (0.6 + RockNoise * 0.4);
+	Recipe.Roughness = 0.85;
+	return Recipe;
+}
+
+/** Crystal: one flat facet per Voronoi cell (tones A, B and a few C), glowing grooved edges, a few facets flash. */
+FPlanetRecipe PlanetRecipeCrystal(float3 UnitPosition, float Seed, float Time, FPlanetRecipeColors Colors)
+{
+	const float CellScale = 3.5;
+	const FPlanetVoronoi Voronoi = PlanetVoronoi(UnitPosition * CellScale + Seed);
+	const float Tone = Voronoi.Hash;
+	float3 Color = lerp(Colors.A, Colors.B, Tone);
+	Color = lerp(Color, Colors.C, step(0.8, Tone));
+
+	const float Border = Voronoi.F2 - Voronoi.F1;
+	const float Edge = 1.0 - PlanetAAStep(Border, max(0.03, fwidth(Border)));
+	const float Flash = step(0.95, Tone) * pow(max(0.0, sin(Time * 2.4 + Tone * 40.0)), 8.0) * 2.0;
+
+	FPlanetRecipe Recipe = PlanetRecipeDefaults();
+	Recipe.Albedo = pow(Color, 2.2);
+	Recipe.Emissive = (PlanetRecipeLinear(float3(0.5, 0.94, 1.0)) * (Edge * 1.2) + Flash) * PlanetRecipeEmissiveScale;
+	Recipe.Height = 1.0 - Edge * 0.6;
+	Recipe.Roughness = 0.08;
+	const float3 Jitter = frac(float3(Tone, Tone * 7.1, Tone * 13.7)) - 0.5;
+	Recipe.FacetNormal = normalize(normalize((Voronoi.Point - Seed) / CellScale) + Jitter * 0.8);
+	Recipe.FacetWeight = 1.0;
+	return Recipe;
+}
+
+/** Jelly: low-frequency noise flowing along the pole axis, round bubbles (C) in half of the Voronoi cells. */
+FPlanetRecipe PlanetRecipeJelly(float3 UnitPosition, float3 PoleAxis, float Seed, float Time, FPlanetRecipeColors Colors)
+{
+	const float FlowNoise = PlanetRecipeFbm((UnitPosition + PoleAxis * (Time * 0.05)) * 2.0 + Seed);
+	const FPlanetVoronoi Voronoi = PlanetVoronoi(UnitPosition * 4.0 + Seed);
+	const float Bubble = (1.0 - PlanetAAStep(Voronoi.F1, 0.16)) * step(0.5, frac(Voronoi.Hash * 3.3));
+	float3 Color = lerp(Colors.A, Colors.B, PlanetAAStep(FlowNoise, 0.55) * 0.5);
+	Color = lerp(Color, Colors.C, Bubble * 0.7);
+
+	FPlanetRecipe Recipe = PlanetRecipeDefaults();
+	Recipe.Albedo = pow(Color, 2.2);
+	Recipe.Height = 0.5 + (FlowNoise - 0.5) * 0.5 + Bubble * 0.2;
+	Recipe.Roughness = 0.25;
+	return Recipe;
+}
+
+/** Recipe kinds; the numbers are the canvas types of the prototype (planetRecipe.ts, kind = uRecipe − 1). */
+static const int PlanetRecipeKindEarthlike = 1;
+static const int PlanetRecipeKindLava = 4;
+static const int PlanetRecipeKindCrystal = 8;
+static const int PlanetRecipeKindDesert = 9;
+static const int PlanetRecipeKindJelly = 12;
+
+/**
+ * Runs the recipe of Kind. Kind is a material parameter, the same for every pixel of a draw, so the branch is uniform:
+ * a pixel runs one recipe, and the screen-space derivatives inside it stay valid. An unknown Kind runs Earthlike.
+ */
+FPlanetRecipe PlanetRecipe(
+	int Kind, float3 UnitPosition, float3 PoleAxis, float Latitude, float Seed, float Time, FPlanetRecipeColors Colors)
+{
+	[branch] if (Kind == PlanetRecipeKindDesert)
+	{
+		return PlanetRecipeDesert(UnitPosition, Seed, Colors);
+	}
+	[branch] if (Kind == PlanetRecipeKindLava)
+	{
+		return PlanetRecipeLava(UnitPosition, Seed, Time, Colors);
+	}
+	[branch] if (Kind == PlanetRecipeKindCrystal)
+	{
+		return PlanetRecipeCrystal(UnitPosition, Seed, Time, Colors);
+	}
+	[branch] if (Kind == PlanetRecipeKindJelly)
+	{
+		return PlanetRecipeJelly(UnitPosition, PoleAxis, Seed, Time, Colors);
+	}
+	return PlanetRecipeEarthlike(UnitPosition, PoleAxis, Latitude, Seed, Time, Colors);
 }

@@ -14,7 +14,7 @@ Shaders/
 ├─ PlanetSurface.ush    height ramp, craters, gas bands, storm, polar cap, magma, city lights, panels, neon seams, bevel,
 │                       sparkle, AO, normal, anti-aliased step, clouds, stylize, Voronoi cells, marble, subsurface, thin film
 │                       (includes PlanetNoise.ush)
-├─ PlanetRecipe.ush     Stylized PBR recipes (value noise; Earthlike, Desert) (includes PlanetSurface.ush)
+├─ PlanetRecipe.ush     Stylized PBR recipes (Earthlike, Lava, Crystal, Desert, Jelly) (includes PlanetSurface.ush)
 ├─ PlanetAtmosphere.ush Ray march of the atmosphere
 ├─ PlanetOverlay.ush    Orbit lines with pulses, and the hexagon shield (includes PlanetSurface.ush)
 └─ PlanetRing.ush       Ring surface, and the ring shadow on the planet
@@ -32,8 +32,8 @@ Content/Stellar/Planet/
 │  └─ MI_Planet_Mercury, MI_Planet_Venus, MI_Planet_Mars (parent is MI_Planet_MochiMoon)
 ├─ M_Planet_Machine     Master material of the machine planets: M_Planet_Terrain with plates instead of the terrain height
 ├─ MI_Planet_MachineStar, MI_Planet_AegisFortress
-├─ M_Planet_Recipe      Master material of the stylized PBR recipes: one recipe MF writes the whole surface
-├─ MI_Planet_PBREarthlike, MI_Planet_PBRDesert
+├─ M_Planet_Recipe      Master material of the stylized PBR recipes: MF_PlanetRecipe writes the whole surface
+├─ MI_Planet_PBREarthlike, MI_Planet_PBRDesert, MI_Planet_PBRLava, MI_Planet_PBRCrystal, MI_Planet_PBRJelly
 ├─ M_Planet_GasGiant    Master material of the gas giant surface (same settings as M_Planet_Terrain)
 ├─ MI_Planet_GasGiant
 │  └─ MI_Planet_Jupiter, MI_Planet_Saturn, MI_Planet_Uranus, MI_Planet_Neptune, MI_Planet_CandyGasGiant,
@@ -479,26 +479,41 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
   - The flakes fade out when a grid cell is smaller than about 2 to 4 pixels: smaller flakes only flicker.
 - Prototype equivalent: "Sparkle" in `planet.ts`.
 
-### MF_PlanetRecipeEarthlike, MF_PlanetRecipeDesert
+### MF_PlanetRecipe
 
-- Purpose: stylized PBR recipes. Each one writes the whole surface (albedo, height, roughness) from the unit position; there is no height ramp, polar cap or cloud MF after it.
-- `.ush`: `PlanetRecipeEarthlike`, `PlanetRecipeDesert` (`PlanetRecipe.ush`).
-- Inputs: `UnitPosition`, `Seed`, `ColorA`, `ColorB`, `ColorC` (linear). `MF_PlanetRecipeEarthlike` also has `PoleAxis`, `Latitude` and `Time`.
-- Outputs: `Albedo` (linear), `Height` (0 to 1), `Roughness`.
+- Purpose: stylized PBR recipes. A recipe writes the whole surface (albedo, height, roughness, emissive) from the unit position; there is no height ramp, polar cap or cloud MF after it.
+- `.ush`: `PlanetRecipe` (`PlanetRecipe.ush`), which calls `PlanetRecipeEarthlike`, `PlanetRecipeLava`, `PlanetRecipeCrystal`, `PlanetRecipeDesert` or `PlanetRecipeJelly`.
+- Inputs: `Kind`, `UnitPosition`, `PoleAxis`, `Latitude`, `Seed`, `Time`, `ColorA`, `ColorB`, `ColorC` (linear).
+- Outputs: `Albedo` (linear), `Height` (0 to 1), `Roughness`, `Emissive` (linear, independent of the light), `FacetNormal` (mesh space), `FacetWeight` (0 = use the height normal, 1 = use `FacetNormal`).
+- `Kind` is the prototype canvas type: 1 Earthlike, 4 Lava, 8 Crystal, 9 Desert, 12 Jelly. Any other value runs Earthlike.
+- Selection: `[branch]` on `Kind`. `Kind` is a material parameter, the same for every pixel of a draw, so the branch is uniform: each pixel runs one recipe, and `fwidth` inside a recipe stays valid.
+  - Why a branch and not one static switch per recipe: a switch per recipe gives one shader permutation per recipe and one more switch for each new recipe. The branch keeps one permutation; the cost is a larger shader (the instruction count includes every recipe) and registers sized for the largest recipe.
 - Shared behavior:
   - The noise is two octaves of value noise (`PlanetRecipeFbm`, scale ×2.03 for the second octave); the cell values come from `PlanetHashCell`. 8 hash cells per octave.
   - The colours are blended in display space (sRGB), and the result is converted to linear, as in the prototype canvas.
   - Every tone edge uses `PlanetAAStep` (about one pixel soft).
+  - Emissive is scaled by 0.65 (`PlanetRecipeEmissiveScale`, the prototype `EMISSIVE_SCALE`).
 - Earthlike (A = sea, B = land, C = ice and clouds):
   - Land at noise 0.52, a sandy shore (#f5e0a8) between 0.49 and 0.52, deep sea (A × 0.72) below 0.42, polar caps above latitude 0.88.
   - Clouds: a second noise that turns around the pole axis at 0.25 rad/s; edge at 0.6, never sharper than 0.03.
   - Height: sea 0.3, land 0.55 and higher, clouds raised to about 0.75. Roughness: sea 0.12, land 0.8, clouds 0.95.
   - 4 value noises per pixel.
-- Desert (A and B = sand, C = dune crests and the crater floor):
-  - Two-tone sand; sine dunes across one fixed axis (18 per radius, bent by noise); one bowl crater with a raised rim at a fixed direction.
+- Desert (A and B = sand, C = dune crests):
+  - Two-tone sand; sine dunes across one fixed axis (18 per radius, bent by noise).
   - The dunes fade out between 16 and 7 pixels per dune. The normal comes from screen-space derivatives (`MF_HeightToNormal`), and narrower dunes showed the 2×2 pixel blocks of the derivatives.
   - Roughness 0.9. 4 value noises per pixel.
-- Prototype equivalent: `planetRecipe.ts` kinds 1 (Earthlike) and 9 (Desert). The fuzz mask is not ported.
+- Lava (A and B = rock, C unused):
+  - Two-tone rock (noise edge 0.55) on Voronoi cells (×3 per radius). The cell borders (F2 − F1 below 0.08) are black in albedo and glow orange (#ff3a10), yellow (#ffbf40) in the centre of the crack (below 0.032).
+  - The glow pulses per cell: `0.8 + 0.2 × sin(1.5 t + 2π × hash)`. Emissive = glow × 4 × 0.65.
+  - Height: the cracks are low, the plates are raised by the rock noise. Roughness 0.85.
+- Crystal (A to B = facet tones, C = a fifth of the facets):
+  - One flat facet per Voronoi cell (×3.5 per radius): `FacetNormal` = cell direction plus a hash jitter, `FacetWeight` 1. The material uses this normal instead of the height normal.
+  - Edges (F2 − F1 below 0.03) are grooved (height −0.6) and glow cyan (#80f0ff, × 1.2 × 0.65).
+  - One facet in twenty flashes: `sin(2.4 t + 40 × hash)⁸ × 2`. Roughness 0.08.
+- Jelly (A to B = flow tones, C = bubbles):
+  - Low-frequency noise that moves along the pole axis (0.05 per second); half-strength tone step at 0.55.
+  - Round bubbles (radius 0.16 cells, Voronoi ×4 per radius) in half of the cells, 70 % C, raised by 0.2. Roughness 0.25.
+- Prototype equivalent: `planetRecipe.ts` kinds 1 (Earthlike), 4 (Lava), 8 (Crystal), 9 (Desert) and 12 (Jelly). The fuzz mask is not ported, and the prototype's Desert crater is left out.
 
 ### MF_HeightToNormal
 
@@ -754,39 +769,48 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 
 ### M_Planet_Recipe
 
-- Purpose: the stylized PBR recipes of the prototype. Material settings are the same as `M_Planet_Terrain` (made as a copy, then rebuilt).
+- Purpose: the stylized PBR recipes of the prototype. Made as a copy of `M_Planet_Terrain`, then rebuilt.
+- Settings: Surface, Opaque, shading model From Material Expression, `Tangent Space Normal` off. The static switch `Coat` selects Default Lit or Clear Coat, as in `M_Planet_Terrain`.
+  - The Clear Coat and Clear Coat Roughness pins must be connected by hand (`CoatAmount` → Clear Coat, `CoatRoughness` → Clear Coat Roughness); Monolith, editor Python and ue-mcp `connect_to_property` cannot connect them. Until then, a coated MI uses the default pin values.
 - Data flow:
 
 ```
-MF_PlanetCoords ─→ [static switch Desert] MF_PlanetRecipeDesert / MF_PlanetRecipeEarthlike ─→ Albedo, Height, Roughness
+MF_PlanetCoords, RecipeKind, Seed, Time, ColorA..C ─→ MF_PlanetRecipe ─→ Albedo, Height, Roughness, Emissive, FacetNormal, FacetWeight
 Albedo ─→ Base Color; Roughness ─→ Roughness
-Height, Bump ─→ MF_HeightToNormal ─→ Normal
+Height, Bump ─→ MF_HeightToNormal ─┐
+FacetNormal ─→ Transform (Local → World) ─┴→ Lerp (Alpha = FacetWeight) ─→ Normalize ─→ Normal
 Height, ReliefMask 1, HeightAO ─→ MF_HeightAO ─→ Ambient Occlusion
-Albedo, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
+Albedo, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─┐
+Recipe Emissive ──────────────────────────────────┼→ Add ─→ Emissive Color
+[static switch Subsurface] MF_PlanetSubsurface ───┘
 ```
 
 - Parameters (the defaults are the PBR Earthlike values):
 
 | Group | Parameters |
 |---|---|
-| 01 Recipe | `Desert` (switch, off = Earthlike), `Seed` (4) |
+| 01 Recipe | `RecipeKind` (1), `Seed` (4) |
 | 02 Colors | `ColorA` (#3a7bd5), `ColorB` (#6cc66c), `ColorC` (#f4f8ff) |
 | 03 Relief | `Bump` (1.2), `HeightAO` (0.75) |
 | 04 Stylize | `ShadeColor` (#ffffff), `ShadeStrength` (0), `RimColor` (#9fd8ff), `RimIntensity` (0.6), `RimWidth` (0.22), `RimSoftness` (0.06), `RimLightSide` (0.5) |
+| 05 Finish | `Coat` (switch, off), `CoatAmount` (1), `CoatRoughness` (0.1), `Subsurface` (switch, off), `SubsurfaceColor` (#000000), `SubsurfaceOpacity` (0.5) |
 
-- One static switch per recipe: only the selected recipe is compiled. A new recipe adds an MF and a switch.
+- `RecipeKind` takes the kind numbers of `MF_PlanetRecipe`. A new recipe adds a function in `PlanetRecipe.ush` and one branch; the material does not change.
 - No ring shadow: no recipe look has a ring.
-- Pixel shader instructions: 674 (Earthlike), 646 (Desert).
+- Pixel shader instructions: 1571 (default; every recipe is in the shader, a pixel runs one), 1589 with `Coat` and `Subsurface` on. Before the branch: 674 (Earthlike), 646 (Desert).
 
-### MI_Planet_PBREarthlike, MI_Planet_PBRDesert
+### MI_Planet_PBREarthlike, MI_Planet_PBRDesert, MI_Planet_PBRLava, MI_Planet_PBRCrystal, MI_Planet_PBRJelly
 
 | MI | Visual | Overrides |
 |---|---|---|
 | `MI_Planet_PBREarthlike` | `visual-18` | None: all values are the material defaults |
-| `MI_Planet_PBRDesert` | `visual-17` | `Desert` on, `Seed` 8, `ColorA` #f0a860, `ColorB` #e08848, `ColorC` #c06838, `RimColor` #ffc080, `RimWidth` 0.3 |
+| `MI_Planet_PBRDesert` | `visual-17` | `RecipeKind` 9, `Seed` 8, `ColorA` #f0a860, `ColorB` #e08848, `ColorC` #c06838, `RimColor` #ffc080, `RimWidth` 0.3 |
+| `MI_Planet_PBRLava` | `visual-24` | `RecipeKind` 4, `Seed` 7, `ColorA` #3a2a30, `ColorB` #2a2438, `ColorC` #3a2a30, `RimColor` #ff7a40 |
+| `MI_Planet_PBRCrystal` | `visual-25` | `RecipeKind` 8, `Seed` 6, `ColorA` #a070f0, `ColorB` #50d8f0, `ColorC` #f0e0ff, `RimColor` #d0c0ff, `Coat` on (1, 0.03), `Subsurface` on (#3a2a80, 0.6) |
+| `MI_Planet_PBRJelly` | `visual-26` | `RecipeKind` 12, `Seed` 15, `ColorA` #ff8fc8, `ColorB` #ffc0e0, `ColorC` #fff0f8, `RimColor` #ffe0f0, `Coat` on (1, 0.03), `Subsurface` on (#ff4f9a, 0.2) |
 
 - Parent: `M_Planet_Recipe`. No atmosphere (the prototype `atmoIntensity` is 0).
-- Prototype: `PBR Earthlike`, `PBR Desert` (Stylized PBR v2.1, `galleryPresets.ts`). Fuzz is not ported.
+- Prototype: `PBR Earthlike`, `PBR Desert`, `PBR Lava`, `PBR Crystal`, `PBR Jelly` (Stylized PBR v2.1, `galleryPresets.ts`). Fuzz is not ported.
 
 ### MI_Planet_KawaiiTerra
 
