@@ -154,6 +154,8 @@ struct FPlanetGasBands
 	float Seed;
 	/** Bands per unit of latitude. */
 	float Frequency;
+	/** Shift of the bands along the latitude, in bands. 0.5 with a Frequency of 0.5 runs one band from pole to pole. */
+	float Phase;
 	/** How far a noise of 1 moves a band edge, in bands. */
 	float Turbulence;
 	/** 0 alternates the bands between 0 and 1; 1 gives every band a height of its own. */
@@ -174,7 +176,7 @@ float PlanetGasBandHeight(float Latitude, float Noise, float BandPixelWidth, FPl
 {
 	// Band centres sit on the integers, so each pixel blends the two bands nearest to it.
 	const float Turbulence = Bands.Turbulence * (1.0 + Bands.PolarTurbulence * Latitude * Latitude);
-	const float Band = Latitude * Bands.Frequency + Noise * Turbulence;
+	const float Band = Latitude * Bands.Frequency + Bands.Phase + Noise * Turbulence;
 	const float LowerBand = floor(Band);
 	const float BlendHalfWidth = clamp(max(Bands.Softness, BandPixelWidth), 1e-3, 0.5);
 	const float Blend = smoothstep(0.5 - BlendHalfWidth, 0.5 + BlendHalfWidth, Band - LowerBand);
@@ -594,4 +596,158 @@ float3 PlanetStylizeEmissive(
 	// Only the brightness of the sun scales the terms; its colour must not tint them.
 	const float SunLuminance = dot(SunIlluminance, float3(0.2126, 0.7152, 0.0722));
 	return (Shade + Rim) * (SunLuminance / PlanetStylizeReferenceIlluminance);
+}
+
+/** Share of the Voronoi cells without a dot. */
+static const float PlanetCellEmptyShare = 0.2;
+/** Depth of a full-strength crack and height of a full-strength dot dome, in terrain height. */
+static const float PlanetCellCrackDepth = 0.35;
+static const float PlanetCellDotHeight = 0.3;
+/** A motif whose cell centre is further than this from the surface, in cells, would be cut: the cell stays empty. */
+static const float2 PlanetCellMotifDepthRange = float2(0.22, 0.28);
+
+/** Five-pointed star of tip radius 1 (signed distance, negative inside). Inigo Quilez, MIT licence: https://iquilezles.org/articles/distfunctions2d/ */
+float PlanetStarDistance(float2 p)
+{
+	const float InnerRatio = 0.45;
+	const float2 K1 = float2(0.809016994375, -0.587785252292);
+	const float2 K2 = float2(-0.809016994375, -0.587785252292);
+	p.x = abs(p.x);
+	p -= 2.0 * max(dot(K1, p), 0.0) * K1;
+	p -= 2.0 * max(dot(K2, p), 0.0) * K2;
+	p.x = abs(p.x);
+	p.y -= 1.0;
+	const float2 Edge = InnerRatio * float2(-K1.y, K1.x) - float2(0.0, 1.0);
+	const float h = clamp(dot(p, Edge) / dot(Edge, Edge), 0.0, 1.0);
+	return length(p - Edge * h) * sign(p.y * Edge.x - p.x * Edge.y);
+}
+
+/** Heart of about unit size, top up (signed distance, negative inside). Inigo Quilez, MIT licence: https://iquilezles.org/articles/distfunctions2d/ */
+float PlanetHeartDistance(float2 p)
+{
+	p = p * 0.6 + float2(0.0, 0.55);
+	p.x = abs(p.x);
+	const float2 a = p - float2(0.25, 0.75);
+	const float2 b = p - float2(0.0, 1.0);
+	const float2 c = p - 0.5 * max(p.x + p.y, 0.0);
+	const float Distance = p.y + p.x > 1.0
+		? sqrt(dot(a, a)) - 0.3535534
+		: sqrt(min(dot(b, b), dot(c, c))) * sign(p.x - p.y);
+	return Distance / 0.6;
+}
+
+struct FPlanetCells
+{
+	/** Added to the terrain height: grooves on the borders, a dome per dot. */
+	float HeightOffset;
+	/** 1 on a crack, anti-aliased. */
+	float Crack;
+	/** 1 inside a dot or motif, anti-aliased. */
+	float Dot;
+};
+
+/**
+ * Voronoi cells of Scale cells per radius: cracks on the cell borders and one dot per cell (a fifth stay empty).
+ * Shape 0 draws round dots, 1 stars, 2 hearts; a motif lies in the tangent plane at its cell centre, top towards PoleAxis.
+ * Cracks and Dots (0..1) scale each feature; the relief fades out where a cell is smaller than a few pixels.
+ */
+FPlanetCells PlanetCells(
+	float3 UnitPosition, float3 PoleAxis, float Seed, float Scale,
+	float Cracks, float CrackWidth, float Dots, float DotSize, float Shape)
+{
+	const float3 SeedOffset = Seed * 0.53;
+	const float3 CellPosition = UnitPosition * Scale + SeedOffset;
+	const FPlanetVoronoi Voronoi = PlanetVoronoi(CellPosition);
+	const float Border = Voronoi.F2 - Voronoi.F1;
+	const float DotRadius = DotSize * lerp(0.7, 1.15, frac(Voronoi.Hash * 7.13));
+	float HasDot = step(PlanetCellEmptyShare, frac(Voronoi.Hash * 3.71));
+
+	float DotDistance = Voronoi.F1 - DotRadius;
+	if (Shape > 0.5)
+	{
+		const float3 CentreDirection = normalize(Voronoi.Point - SeedOffset);
+		const float3 North = normalize(PoleAxis - CentreDirection * dot(CentreDirection, PoleAxis) + 1e-5);
+		const float3 Offset = CellPosition - Voronoi.Point;
+		const float2 MotifPosition = float2(dot(Offset, cross(North, CentreDirection)), dot(Offset, North)) / DotRadius;
+		DotDistance = (Shape < 1.5 ? PlanetStarDistance(MotifPosition) : PlanetHeartDistance(MotifPosition)) * DotRadius;
+		HasDot *= 1.0 - smoothstep(PlanetCellMotifDepthRange.x, PlanetCellMotifDepthRange.y, abs(dot(Offset, CentreDirection)));
+	}
+
+	FPlanetCells Cells;
+	const float CrackDrawnWidth = max(CrackWidth, fwidth(Border));
+	Cells.Crack = Cracks * (1.0 - smoothstep(CrackDrawnWidth * 0.5, CrackDrawnWidth, Border));
+	const float DotEdge = fwidth(DotDistance) + 1e-3;
+	Cells.Dot = Dots * HasDot * (1.0 - smoothstep(-DotEdge, DotEdge, DotDistance));
+
+	const float CellsPerPixel = PlanetPixelSize(CellPosition);
+	const float ReliefFade = 1.0 - smoothstep(PlanetCraterFadeCellsPerPixel.x, PlanetCraterFadeCellsPerPixel.y, CellsPerPixel);
+	const float Groove = 1.0 - smoothstep(0.0, CrackWidth * 2.0, Border);
+	const float Dome = HasDot * sqrt(saturate(1.0 - Square(Voronoi.F1 / DotRadius)));
+	Cells.HeightOffset = (Dots * Dome * PlanetCellDotHeight - Cracks * Groove * PlanetCellCrackDepth) * ReliefFade;
+	return Cells;
+}
+
+struct FPlanetCellColor
+{
+	float3 Color;
+	float Roughness;
+};
+
+/** Paints the dots and cracks with CellColor; a dot is 0.3 rougher, and the polar ice hides most of a crack. */
+FPlanetCellColor PlanetCellColor(float3 Color, float Roughness, float Ice, float Crack, float Dot, float3 CellColor)
+{
+	FPlanetCellColor Result;
+	Result.Color = lerp(lerp(Color, CellColor, Dot), CellColor, Crack * (1.0 - 0.7 * Ice));
+	Result.Roughness = lerp(Roughness, min(Roughness + 0.3, 1.0), Dot);
+	return Result;
+}
+
+/** Marble: folds the height into stripes, like stirred paint or milk. */
+float PlanetMarble(float Height, float Frequency)
+{
+	return 0.5 + 0.5 * sin(Height * Frequency * PI);
+}
+
+/**
+ * Light scattered under the surface, emitted so that it can sit on a clear coat: the GBuffer keeps one
+ * shading model per pixel. A soft back scatter on the whole sphere, and a bright glow where the sun is behind
+ * the planet. Opacity 0 scatters most; it only shapes the terms, it does not scale them.
+ */
+float3 PlanetSubsurfaceEmissive(
+	float3 Normal, float3 ViewDirection, float3 SunDirection, float3 SunIlluminance, float3 SubsurfaceColor, float Opacity)
+{
+	const float3 HalfDirection = normalize(SunDirection + ViewDirection);
+	const float InScatter = pow(saturate(dot(SunDirection, -ViewDirection)), 12.0) * lerp(3.0, 0.1, Opacity);
+	const float BackScatter = saturate(dot(Normal, HalfDirection) * Opacity + 1.0 - Opacity) / (2.0 * PI);
+	return SunIlluminance * SubsurfaceColor * lerp(BackScatter, 1.0, InScatter);
+}
+
+/** Film thickness of a height of 0, in nanometres; a height of 1 gives the maximum thickness. */
+static const float PlanetThinFilmMinNm = 100.0;
+/** Sharpness of the sun highlight on the film. */
+static const float PlanetThinFilmHighlightPower = 16.0;
+/** Strength of the film colours on the rim, against the sun highlight. */
+static const float PlanetThinFilmRimWeight = 2.0;
+
+/**
+ * Interference colours of a thin film (two-beam Airy, one reflection on each side of the film), 0..1 per channel.
+ * The emitted colours approximate a thin film, which the legacy shading models have no input for.
+ * The film shows on the rim and in the sun highlight; it reflects no environment.
+ */
+float3 PlanetThinFilmEmissive(
+	float3 Normal, float3 ViewDirection, float3 SunDirection, float3 SunIlluminance,
+	float Height, float MaxThicknessNm, float Ior)
+{
+	const float ThicknessNm = lerp(PlanetThinFilmMinNm, MaxThicknessNm, saturate(Height));
+	const float Facing = saturate(dot(Normal, ViewDirection));
+	const float CosRefracted = sqrt(saturate(1.0 - (1.0 - Facing * Facing) / (Ior * Ior)));
+	const float3 WavelengthsNm = float3(650.0, 532.0, 450.0);
+	const float3 Film = 0.5 - 0.5 * cos(4.0 * PI * Ior * ThicknessNm * CosRefracted / WavelengthsNm);
+
+	const float SunFacing = dot(Normal, SunDirection);
+	const float Rim = pow(1.0 - Facing, 3.0) * saturate(SunFacing * 0.5 + 0.5);
+	const float Highlight = pow(saturate(dot(Normal, normalize(SunDirection + ViewDirection))), PlanetThinFilmHighlightPower)
+		* saturate(SunFacing);
+	const float SunLuminance = dot(SunIlluminance, float3(0.2126, 0.7152, 0.0722));
+	return Film * (PlanetThinFilmRimWeight * Rim + Highlight) * (SunLuminance / PlanetStylizeReferenceIlluminance);
 }

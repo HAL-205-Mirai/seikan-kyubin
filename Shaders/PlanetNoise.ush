@@ -80,6 +80,49 @@ uint3 PlanetHashCell(int3 Cell)
 	return v;
 }
 
+struct FPlanetVoronoi
+{
+	/** Distance to the nearest feature point, in cells. */
+	float F1;
+	/** Distance to the second nearest feature point; F2 − F1 is 0 on a cell border. */
+	float F2;
+	/** Random value of the nearest cell, 0 to 1. */
+	float Hash;
+	/** Nearest feature point, in the units of Position. */
+	float3 Point;
+};
+
+/** 3D Voronoi with one random feature point per unit cell; the 27 cells around Position hold both nearest points. */
+FPlanetVoronoi PlanetVoronoi(float3 Position)
+{
+	const float3 BaseCell = floor(Position);
+	FPlanetVoronoi Voronoi;
+	Voronoi.F1 = 8.0;
+	Voronoi.F2 = 8.0;
+	Voronoi.Hash = 0.0;
+	Voronoi.Point = Position;
+	for (int CellIndex = 0; CellIndex < 27; ++CellIndex)
+	{
+		const float3 Cell = BaseCell + float3(CellIndex % 3, (CellIndex / 3) % 3, CellIndex / 9) - 1.0;
+		const uint3 Hash = PlanetHashCell(int3(Cell));
+		// The high 24 bits place the point; the low 8 bits of two channels give the cell its random value.
+		const float3 FeaturePoint = Cell + float3(Hash >> 8u) * (1.0 / 16777216.0);
+		const float Distance = length(FeaturePoint - Position);
+		if (Distance < Voronoi.F1)
+		{
+			Voronoi.F2 = Voronoi.F1;
+			Voronoi.F1 = Distance;
+			Voronoi.Hash = float((Hash.x & 0xFFu) | ((Hash.y & 0xFFu) << 8u)) * (1.0 / 65535.0);
+			Voronoi.Point = FeaturePoint;
+		}
+		else
+		{
+			Voronoi.F2 = min(Voronoi.F2, Distance);
+		}
+	}
+	return Voronoi;
+}
+
 static const float PlanetFbmLacunarity = 2.03;
 static const int PlanetFbmMaxOctaves = 10;
 /** A close-up octave is added only when its features are wider than this many pixels; a finer one would flicker. */

@@ -10,17 +10,21 @@ This file describes the materials, the Material Functions (MF) and the related s
 
 ```
 Shaders/
-├─ PlanetNoise.ush      simplex noise, fBM, domain warp
+├─ PlanetNoise.ush      simplex noise, fBM, domain warp, Voronoi
 ├─ PlanetSurface.ush    height ramp, craters, gas bands, storm, polar cap, magma, city lights, panels, neon seams, bevel,
-│                       sparkle, AO, normal, anti-aliased step, clouds, stylize (includes PlanetNoise.ush)
+│                       sparkle, AO, normal, anti-aliased step, clouds, stylize, Voronoi cells, marble, subsurface, thin film
+│                       (includes PlanetNoise.ush)
 ├─ PlanetRecipe.ush     Stylized PBR recipes (value noise; Earthlike, Desert) (includes PlanetSurface.ush)
 ├─ PlanetAtmosphere.ush Ray march of the atmosphere
 ├─ PlanetOverlay.ush    Orbit lines with pulses, and the hexagon shield (includes PlanetSurface.ush)
 └─ PlanetRing.ush       Ring surface, and the ring shadow on the planet
 Content/Stellar/Planet/
 ├─ Functions/           MFs: each MF is one Custom node that calls one function in a .ush file
-├─ M_Planet_Terrain     Master material of the surface (Default Lit, Opaque, world-space normal)
+├─ M_Planet_Terrain     Master material of the surface (From Material Expression: Default Lit or Clear Coat, Opaque,
+│                       world-space normal)
 ├─ MI_Planet_KawaiiTerra
+├─ MI_Planet_FrostCrystal, MI_Planet_StrawberryMilk
+├─ MI_Planet_Ice, MI_Planet_Jelly
 ├─ MI_Planet_SunsetTerra
 ├─ MI_Planet_MagmaCore
 ├─ MI_Planet_AceOpsNight
@@ -33,12 +37,12 @@ Content/Stellar/Planet/
 ├─ M_Planet_GasGiant    Master material of the gas giant surface (same settings as M_Planet_Terrain)
 ├─ MI_Planet_GasGiant
 │  └─ MI_Planet_Jupiter, MI_Planet_Saturn, MI_Planet_Uranus, MI_Planet_Neptune, MI_Planet_CandyGasGiant,
-│     MI_Planet_CandyCircuit (parent is MI_Planet_GasGiant)
+│     MI_Planet_CandyCircuit, MI_Planet_GachaCapsule (parent is MI_Planet_GasGiant)
 ├─ M_PlanetRing         Master material of the ring (Unlit, Translucent, no depth test)
 ├─ MI_PlanetRing_Saturn, MI_PlanetRing_Uranus, MI_PlanetRing_Neptune, MI_PlanetRing_CandyGasGiant, MI_PlanetRing_CandyCircuit
 ├─ M_PlanetOrbit        Master material of one orbit line (Unlit, Additive, Two Sided, no depth test)
 ├─ MI_PlanetOrbit_AceOpsNight_0/_1, MI_PlanetOrbit_MachineStar_0/_1, MI_PlanetOrbit_AegisFortress_0/_1,
-│  MI_PlanetOrbit_CandyCircuit_0/_1 (one MI per line)
+│  MI_PlanetOrbit_CandyCircuit_0/_1, MI_PlanetOrbit_StrawberryMilk_0, MI_PlanetOrbit_GachaCapsule_0 (one MI per line)
 ├─ M_PlanetShield       Master material of the hexagon shield (Unlit, Additive, Two Sided)
 ├─ MI_PlanetShield_AegisFortress
 ├─ M_PlanetAtmosphere   Master material of the atmosphere shell (Unlit, Additive, no depth test)
@@ -50,7 +54,9 @@ Content/Stellar/Planet/
 ├─ MI_PlanetAtmosphere_SunsetTerra, MI_PlanetAtmosphere_CandyGasGiant
 ├─ MI_PlanetAtmosphere_MagmaCore, MI_PlanetAtmosphere_AceOpsNight
 ├─ MI_PlanetAtmosphere_MachineStar, MI_PlanetAtmosphere_AegisFortress
-└─ MI_PlanetAtmosphere_CandyCircuit
+├─ MI_PlanetAtmosphere_CandyCircuit
+├─ MI_PlanetAtmosphere_FrostCrystal, MI_PlanetAtmosphere_StrawberryMilk, MI_PlanetAtmosphere_GachaCapsule
+└─ MI_PlanetAtmosphere_Ice, MI_PlanetAtmosphere_Jelly
 ```
 
 - How a planet gets its look: every planet in a stellar system spawns `BP_Planet`, and the `VisualId` of its entry in `DA_StellarSystem_*` (`Planets[n].VisualId`) selects one visual in `DA_PlanetVisuals`. That visual names the surface MI and the atmosphere, ring, orbit line and shield MIs. A new look needs MIs and a visual entry, not a Blueprint. `Planets[n].VisualId` None uses the `VisualId` of the planet class.
@@ -64,9 +70,12 @@ Content/Stellar/Planet/
 MF_PlanetCoords ─ UnitPosition ─→ × NoiseScale + Seed ─→ P
                                    P ─→ MF_DomainWarp(P, Time × FlowSpeed) ─→ × Warp ─→ + P
                                                                              └→ MF_FBM3D(·, Detail) ─→ × 0.8 + 0.5 ─→ saturate = Terrain
+Terrain ─→ [static switch Marble] MF_PlanetMarble(·, MarbleFrequency) = Terrain
 Terrain ─→ [static switch Craters] + MF_PlanetCraters(UnitPosition, Seed, CraterScale, CraterDensity) × CraterStrength = Height
+Height ─→ [static switch Cells] + MF_PlanetCells(UnitPosition, PoleAxis, Seed, CellScale, …).HeightOffset = Height
 Height ─→ MF_PlanetHeightRamp ─→ Color, Roughness, ReliefHeight
            └→ MF_PlanetPolarCap(Latitude, Terrain) ─→ Color, Roughness, ReliefMask, Ice
+              └→ [static switch Cells] MF_PlanetCellColor(Color, Roughness, Ice, Crack, Dot, CellColor) ─→ Color, Roughness
               └→ [static switch Magma] MF_PlanetMagma(Color, ReliefHeight, Height, Terrain, P, Warp, Ice) ─→ Color, ReliefHeight, Emissive
                  └→ [static switch Clouds] MF_PlanetClouds(UnitPosition, PoleAxis, MF_SunDir.Direction, Billow = Warp.R of MF_DomainWarp)
                     ─→ Color → Base Color
@@ -77,8 +86,14 @@ Height ─→ MF_PlanetHeightRamp ─→ Color, Roughness, ReliefHeight
 ReliefHeight, Bump × ReliefMask ─→ MF_HeightToNormal ─→ Normal
 ReliefHeight, ReliefMask, HeightAO ─→ MF_HeightAO ─→ Ambient Occlusion
 Base Color, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized
-   + Magma Emissive × (1 − 0.8 × Cloud) + City Emissive ─→ Emissive Color
+   + Magma Emissive × (1 − 0.8 × Cloud) + City Emissive
+   + [static switch Subsurface] MF_PlanetSubsurface(Normal, CameraVectorWS, MF_SunDir)
+   + [static switch ThinFilm] MF_PlanetThinFilm(Normal, CameraVectorWS, MF_SunDir, Height) ─→ Emissive Color
+[static switch Coat] Default Lit / Clear Coat ─→ Shading Model; CoatAmount ─→ Clear Coat; CoatRoughness ─→ Clear Coat Roughness
 ```
+
+- `Marble` sits after the noise (`saturate`) and before the craters; the `Terrain` input of `MF_PlanetPolarCap` also gets the marbled value.
+- `Cells` has three switch nodes with one name: the height (after the craters; the ramp, magma and thin film read it), the colour and the roughness (after the polar cap, before magma and clouds). `Crack` and `Dot` come from the same `MF_PlanetCells` call as the height offset.
 
 - When `Clouds` is off, the output of `MF_PlanetPolarCap` is used directly, and the cloud calculation is not compiled into the shader. `Cloud` is then 0.
 - When `Magma` or `CityLights` is off, its MF is not compiled into the shader, and its emissive is 0. Both are off in the material; the existing MIs keep 1003 pixel shader instructions.
@@ -201,6 +216,7 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 | `NoiseScale`, `Warp`, `Detail`, `CloseDetail`, `FlowSpeed` | S | Same as the parameters with the same names in `M_Planet_Terrain` |
 | `BandStretch` | S | How much the noise is stretched east–west |
 | `BandFrequency` | S | Number of bands per hemisphere |
+| `BandPhase` | S | Shift of the bands along the latitude, in bands. 0.5 with a `BandFrequency` of 0.5 runs one band from pole to pole |
 | `BandTurbulence` | S | How far the band edges move when the noise is 1, in band widths |
 | `BandVariation` | S | 0: bands alternate between 0 and 1. 1: each band has a random height |
 | `BandSoftness` | S | Half the blend range between two bands, in band widths. 0 = hard edge, 0.5 = smooth wave |
@@ -223,7 +239,8 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 
 - Behavior (bands):
   - Before the noise is sampled, the part of the position perpendicular to the pole axis is divided by `BandStretch`, so the turbulence is long streaks that flow along the latitude.
-  - `Band = Latitude × BandFrequency + Noise × BandTurbulence × (1 + BandPolarTurbulence × Latitude²)`; band centers are at integer values.
+  - `Band = Latitude × BandFrequency + BandPhase + Noise × BandTurbulence × (1 + BandPolarTurbulence × Latitude²)`; band centers are at integer values.
+  - With `BandPhase` 0, the equator is a band center, so the two hemispheres are mirror images. A non-zero `BandPhase` makes them different (for example, a different color at each pole).
   - Height of each band = `lerp(parity of the band index, hash, Variation)`. With `Variation` 0.5, the bands still alternate light and dark, and each band has a different color.
   - Each pixel blends only the two nearest bands. The blend range is never less than one pixel, so hard edges are anti-aliased. At long distance, when the bands are smaller than a pixel, the result is the average of two bands.
   - `Latitude` is the position along the pole axis (the sine of the latitude), so the bands are evenly spaced along the pole axis and are wider on the surface near the poles.
@@ -617,11 +634,70 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 - Limits: the output is Emissive, so cast shadows do not affect it; shadows from other planets do not darken the shade and rim.
 - Prototype equivalent: `STYLIZED_POST_LIGHTS` in `src/shaders/stylized.ts`. Toon, terminator, gradient and outline are not ported.
 
+### MF_PlanetMarble
+
+- Purpose: folds the height into soft stripes, like stirred paint or milk.
+- `.ush`: `PlanetMarble` (`PlanetSurface.ush`).
+- Inputs: `Height`, `Frequency`. Output: `Height = 0.5 + 0.5 × sin(Height × Frequency × π)`.
+- Used by: `M_Planet_Terrain` (static switch `Marble`).
+- Prototype equivalent: "Marble" in `planetHeight` (`planet.ts`). The prototype blends it with `uMarble`; here the switch is on or off.
+
+### MF_PlanetSubsurface
+
+- Purpose: light scattered under the surface (milk, wax, gummy candy).
+- `.ush`: `PlanetSubsurfaceEmissive` (`PlanetSurface.ush`).
+- Inputs: `Normal`, `ViewDirection` (`CameraVectorWS`), `SunDirection`, `SunIlluminance` (from `MF_SunDir`), `Color`, `Opacity`. Output: `Emissive`.
+- Behavior:
+  - Back scatter on the whole sphere: `saturate(N·H × Opacity + 1 − Opacity) ÷ 2π`, with H the half vector of the sun and the view.
+  - In-scatter where the sun is behind the planet: `saturate(L·(−V))¹² × lerp(3, 0.1, Opacity)`; it blends the back scatter toward 1.
+  - Result: `SunIlluminance × Color × lerp(BackScatter, 1, InScatter)`. Opacity 0 scatters most; Opacity only shapes the terms. `Color` black = off.
+- Why Emissive and not the Subsurface shading model: the GBuffer keeps one shading model per pixel, and the clear coat already uses it. The emissive term can sit on the clear coat.
+- Limits: shadows do not affect it. The in-scatter is a view-sun angle term, not a thickness through the planet.
+- Prototype equivalent: the subsurface term of the prototype slab.
+
+### MF_PlanetThinFilm
+
+- Purpose: interference colours of a thin film (frost, soap, oil).
+- `.ush`: `PlanetThinFilmEmissive` (`PlanetSurface.ush`).
+- Inputs: `Normal`, `ViewDirection`, `SunDirection`, `SunIlluminance`, `Height`, `MaxThicknessNm`, `Ior`, `Amount`. Output: `Emissive = Amount × PlanetThinFilmEmissive(...)`.
+- Behavior:
+  - Film thickness = `lerp(100 nm, MaxThicknessNm, Height)`; the film colour per channel is the two-beam Airy term at 650, 532 and 450 nm.
+  - The film shows on the rim (`(1 − N·V)³`, lit side) with weight 2 (`PlanetThinFilmRimWeight`), and in the sun highlight (`N·H` to the power 16, `PlanetThinFilmHighlightPower`).
+  - The result is multiplied by `light brightness ÷ 3`, the same as `MF_NPR_Stylized`.
+- Why Emissive: a real thin film needs a coloured F0 that changes with the view angle; the legacy shading models have no thin film input.
+- Limits: no environment reflection. The effect is subtle: on `MI_Planet_FrostCrystal` under a 3 lux sun it is a lilac tint on the rim and in the highlight.
+
+### MF_PlanetCells
+
+- Purpose: Voronoi cells on the sphere: cracks on the cell borders (ice) and one dot, star or heart per cell (jelly).
+- `.ush`: `PlanetCells` (`PlanetSurface.ush`), on `PlanetVoronoi` (`PlanetNoise.ush`).
+- Inputs: `UnitPosition`, `PoleAxis`, `Seed`, `Scale` (cells per radius), `Cracks` (0..1), `CrackWidth` (cells), `Dots` (0..1), `DotSize` (dot radius, cells), `Shape` (0 round, 1 star, 2 heart).
+- Outputs: `HeightOffset` (add to the terrain height), `Crack` and `Dot` (0..1 masks, anti-aliased with `fwidth`).
+- Behavior:
+  - `PlanetVoronoi`: one random feature point per unit cell (PCG3D hash); the 27 cells around the position give F1, F2, the nearest point and a 0..1 value per cell.
+  - Cell position = `UnitPosition × Scale + Seed × 0.53`. Border = F2 − F1.
+  - Crack: `Border` below `CrackWidth`. Groove: `−0.35 × Cracks` at the border, back to 0 at `2 × CrackWidth`.
+  - Dot: radius `DotSize × 0.7..1.15` per cell; a fifth of the cells have none. Dome: `+0.3 × Dots × sqrt(1 − (F1 / radius)²)`.
+  - Star and heart: signed distance in the tangent plane at the cell centre, top towards `PoleAxis`. A cell whose centre is more than 0.22–0.28 cells from the surface stays empty, so no motif is cut.
+  - The relief (`HeightOffset`) fades out where a cell is between 0.08 and 0.25 cells per pixel (the crater constants), so far planets do not flicker. The colour masks do not fade.
+- Cost: 27 hashes per pixel. Instructions: see the MIs.
+- Prototype equivalent: `planetVoronoi`, `planetDot`, `planetStar`, `planetHeart` (`planet.ts`). The star and heart SDFs are by Inigo Quilez (MIT licence). The prototype's cell facets and glow are not ported: Lava and Crystal become stars (stage 4).
+
+### MF_PlanetCellColor
+
+- Purpose: paints the cracks and dots of `MF_PlanetCells` with `CellColor`.
+- `.ush`: `PlanetCellColor` (`PlanetSurface.ush`).
+- Inputs: `Color`, `Roughness`, `Ice` (from `MF_PlanetPolarCap`), `Crack`, `Dot`, `CellColor`. Outputs: `Color`, `Roughness`.
+- Behavior: `Color = lerp(lerp(Color, CellColor, Dot), CellColor, Crack × (1 − 0.7 × Ice))`: the polar ice hides most of a crack. A dot is 0.3 rougher.
+
 ## 4. Materials
 
 ### M_Planet_Terrain
 
-- Settings: Surface, Opaque, Default Lit, `Tangent Space Normal` off.
+- Settings: Surface, Opaque, shading model From Material Expression, `Tangent Space Normal` off.
+  - The static switch `Coat` selects a Default Lit or a Clear Coat `ShadingModel` node; the switch feeds the Shading Model pin. `Coat` off compiles as Default Lit, so the MIs without the coat are unchanged.
+  - The Clear Coat and Clear Coat Roughness pins show only with this shading model. Monolith and editor Python cannot connect these two pins (Monolith has no name for them; `unreal.MaterialProperty` has no `MP_CUSTOM_DATA0`): connect them by hand in the Material Editor.
+  - The project uses the legacy shading models (Substrate is off): one shading model per pixel. The clear coat and subsurface cannot both be shading models on one pixel, and there is no thin film input, so `Subsurface` and `ThinFilm` are emissive terms.
 - Static switch: `Craters` (default off).
 - Static switch: `Clouds` (default on). The graph has three switch nodes with this name (Color, Roughness, ReliefMask). They are the same parameter; the `duplicate_parameter_name` warning from Monolith `validate_material` is expected.
 - Outputs: Base Color, Roughness, Normal, Ambient Occlusion, Emissive Color.
@@ -647,6 +723,9 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 | 08 Craters | `Craters` (switch, off), `CraterStrength` (1), `CraterScale` (4), `CraterDensity` (0.5) |
 | 09 Magma | `Magma` (switch, off), `GlowColor` (#ff5a1f), `GlowIntensity` (3), `GlowLevel` (0.3), `GlowCracks` (1), `GlowPulse` (0.6) |
 | 10 City Lights | `CityLights` (switch, off), `CityColor` (#ffb35a), `CityIntensity` (4), `CityDensity` (0.45) |
+| 11 Finish | `Coat` (switch, off), `CoatAmount` (1), `CoatRoughness` (0.1), `Subsurface` (switch, off), `SubsurfaceColor` (#000000), `SubsurfaceOpacity` (0.5), `ThinFilm` (switch, off), `ThinFilmAmount` (0.8), `ThinFilmMaxNm` (500), `ThinFilmIOR` (1.3) |
+| 12 Marble | `Marble` (switch, off), `MarbleFrequency` (6) |
+| 13 Cells | `Cells` (switch, off), `CellScale` (3), `CellCracks` (0), `CellCrackWidth` (0.05), `CellDots` (0), `CellDotSize` (0.3), `CellShape` (0), `CellColor` (#ffffff) |
 
 - The `09 Magma` defaults are the Magma Core values, and the `10 City Lights` defaults are the Ace Ops Night values: Kawaii Terra uses neither.
 
@@ -654,7 +733,7 @@ All MFs are in the `Planet` category of the Material Function library. An empty 
 - The color hex values are sRGB. The material stores linear values.
 - `CloseDetail`: maximum number of octaves the terrain adds on top of `Detail` when the camera is near, 0 to 4 (see `MF_FBM3D`). 0 = the same pattern at all distances. It gives detail to coastlines and step borders at close range. The smooth gradient of `Terrace` 0 changes less, because the added octaves have a small amplitude.
 - The clouds use the terrain `Seed` and `Detail`, not `CloseDetail`: the cloud shadow uses only 1 octave, and with too much cloud detail the two do not match.
-- Cost: with `Detail = 3`, 8 simplex per pixel (warp 1, terrain 3, clouds 3, cloud shadow 1). With `Clouds` off, 4. Near the surface, the terrain adds up to `CloseDetail` more. Pixel shader instructions: 1003 (`Clouds` on, `Craters` off; 988 before `CloseDetail` was added). `Clouds` off and `Craters` on (that is, `MI_Planet_MochiMoon`) was 708 before `CloseDetail` was added; not measured again after.
+- Cost: with `Detail = 3`, 8 simplex per pixel (warp 1, terrain 3, clouds 3, cloud shadow 1). With `Clouds` off, 4. Near the surface, the terrain adds up to `CloseDetail` more. Pixel shader instructions: 1003 (`Clouds` on, `Craters` off; 988 before `CloseDetail` was added). `Clouds` off and `Craters` on (that is, `MI_Planet_MochiMoon`) was 708 before `CloseDetail` was added; not measured again after. The `11 Finish` and `12 Marble` switches are off by default, so the default permutation is still 1003.
   - When one planet fills a 2560×1440 screen (RTX 3080), each simplex costs about 0.09 ms; BasePass is about 1.0 to 1.3 ms.
 
 ### M_Planet_Machine
@@ -751,7 +830,7 @@ Albedo, AO, Normal, MF_SunDir ─→ MF_NPR_Stylized ─→ Emissive Color
 ### M_Planet_GasGiant
 
 - Purpose: the surface of the gas giants (Jupiter, Saturn). It is a copy of `M_Planet_Terrain` with the sea, clouds and craters removed; the height source is the bands.
-- Settings, outputs and Custom Primitive Data are the same as `M_Planet_Terrain`. Static switches: `Bevel` and `Sparkle` (both off; group `09 Toy`).
+- Settings, outputs and Custom Primitive Data are the same as `M_Planet_Terrain`, including the shading model From Material Expression and the `Coat` switch. Static switches: `Bevel` and `Sparkle` (both off; group `09 Toy`); `Coat` and `Subsurface` (both off; group `10 Finish`). No `ThinFilm` switch: no gas giant look uses it.
 - Data flow:
 
 ```
@@ -761,7 +840,9 @@ Height ─→ MF_PlanetHeightRamp(SeaLevel = 0) ─→ Color, Roughness, ReliefH
       └→ MF_PlanetPolarCap(Terrain = Noise) ─→ Color ─→ lerp(·, StormColor, StormTint)
          ─→ × (1 − MF_PlanetRingShadow × RingShadow) ─→ Base Color
 ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Stylized
-   + [static switch Sparkle] MF_PlanetSparkle(UnitPosition, CameraVectorWS, VertexNormalWS, MF_SunDir.Direction, SparkleStrength) ─→ Emissive Color
+   + [static switch Sparkle] MF_PlanetSparkle(UnitPosition, CameraVectorWS, VertexNormalWS, MF_SunDir.Direction, SparkleStrength)
+   + [static switch Subsurface] MF_PlanetSubsurface(Normal, CameraVectorWS, MF_SunDir) ─→ Emissive Color
+[static switch Coat] Default Lit / Clear Coat ─→ Shading Model; CoatAmount ─→ Clear Coat; CoatRoughness ─→ Clear Coat Roughness
 ```
 
 - Parameters (the value in parentheses is the default, and also the value in `MI_Planet_GasGiant`):
@@ -769,7 +850,7 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 | Group | Parameters |
 |---|---|
 | 01 Noise | `Seed` (0), `NoiseScale` (1.5), `Warp` (1), `Detail` (3), `CloseDetail` (4), `FlowSpeed` (0.02) |
-| 02 Bands | `BandFrequency` (6), `BandTurbulence` (0.6), `BandVariation` (0.5), `BandSoftness` (0.3), `BandStretch` (3), `BandStreaks` (0.25), `BandPolarTurbulence` (1), `Terrace` (0), `TerraceCutLow` (0.42), `TerraceCutHigh` (0.6), `Bump` (0.3), `HeightAO` (0.3) |
+| 02 Bands | `BandFrequency` (6), `BandPhase` (0), `BandTurbulence` (0.6), `BandVariation` (0.5), `BandSoftness` (0.3), `BandStretch` (3), `BandStreaks` (0.25), `BandPolarTurbulence` (1), `Terrace` (0), `TerraceCutLow` (0.42), `TerraceCutHigh` (0.6), `Bump` (0.3), `HeightAO` (0.3) |
 | 03 Colors | `LowColor` (#b8704a), `MidColor` (#e8c9a0), `HighColor` (#fff3e0) |
 | 04 Surface | `Roughness` (0.45) |
 | 05 Polar Cap | `PolarCapAmount` (0, off), `PolarCapColor`, `PolarCapRoughness`, `PolarCapEdgeNoise`: used to tint the poles |
@@ -778,12 +859,13 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 
 | 08 Ring | `RingShadow` (0.7): depth of the ring shadow. The ring radii are not in the MI: `APlanet` writes them to Custom Primitive Data slots 12 (inner) and 13 (outer); they are 0 when there is no ring |
 | 09 Toy | `Bevel` (switch, off), `BevelStrength` (1), `Sparkle` (switch, off), `SparkleStrength` (0.7) |
+| 10 Finish | `Coat` (switch, off), `CoatAmount`, `CoatRoughness`, `Subsurface` (switch, off), `SubsurfaceColor`, `SubsurfaceOpacity` (see `M_Planet_Terrain`) |
 
 - `FlowSpeed` 0.02: the band turbulence changes slowly. The prototype differential rotation (fast at the equator, slow at the poles) is not ported: the rotation angle increases with time without limit, and the pattern stretches into thin lines.
 - With `Terrace` 1, `MF_PlanetHeightRamp` cuts the color into three flat steps (the method of the prototype `Pastel Ring Giant`).
-- Cost: outside the storm range, 4 simplex; inside, 8 (see `MF_PlanetGasSurface`). Near the surface, each noise adds up to `CloseDetail` more. Pixel shader instructions: 1127 (1109 before `CloseDetail` was added). This number counts both sides of the branch; it is not the number each pixel actually runs. GPU time not measured.
+- Cost: outside the storm range, 4 simplex; inside, 8 (see `MF_PlanetGasSurface`). Near the surface, each noise adds up to `CloseDetail` more. Pixel shader instructions: 1129 (1127 before `BandPhase`; 1109 before `CloseDetail` was added). This number counts both sides of the branch; it is not the number each pixel actually runs. GPU time not measured.
 - `StormSpinDegPerSec` 10: one cycle (2 radians) takes about 11.5 seconds.
-- The prototype fuzz, clear coat and anisotropy are not ported (they need a shading model other than Default Lit).
+- The prototype clear coat is ported (`Coat`). Fuzz and anisotropy are not ported: on one pixel, the clear coat excludes the Cloth shading model (the legacy fuzz), and anisotropy needs a tangent input this material does not have.
 
 ### MI_Planet_GasGiant
 
@@ -891,7 +973,45 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 - `MI_PlanetAtmosphere_CandyCircuit`: `Color` #ffd0ec, `Intensity` 0.6.
 - `MI_PlanetRing_CandyCircuit`: `InnerColor` #fff3d0, `OuterColor` #ff9ed0, `Opacity` 0.85, `PlanetShadow` 0.7.
 - Prototype: `Candy Circuit` (Toy Squadron v4.0, `galleryPresets.ts`). The same band mapping as `MI_Planet_CandyGasGiant`. Not ported: the toon diffuse (`toonness` 0.5), clear coat, the band speed (differential rotation). The orbit lines: `MI_PlanetOrbit_CandyCircuit_0/_1`.
-- Cost: 1200 pixel shader instructions (`M_Planet_GasGiant` without the switches: 1127).
+- Cost: 1200 pixel shader instructions (`M_Planet_GasGiant` without the switches: 1127). Measured before `10 Finish` and `BandPhase` were added.
+
+### MI_Planet_FrostCrystal
+
+- Parent: `M_Planet_Terrain`. `visual-19` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_FrostCrystal`.
+- Overrides: `Coat` on, `ThinFilm` on, `NoiseScale` 1.4, `Warp` 0.35, `Detail` 2, `SeaLevel` 0.45, `OceanRoughness` 0.05, `LandRoughness` 0.25, `PolarCapAmount` 0.3, `CloudCover` 0.2, `CoatAmount` 0.6, `CoatRoughness` 0.05, `ThinFilmAmount` 0.8, `ThinFilmMaxNm` 500, `DeepColor` #2a3c8f, `ShallowColor` #6fb8ff, `LowColor` #8fc4ff, `MidColor` #c8e4ff, `HighColor` #ffffff, `PolarCapColor` #ffffff, `CloudColor` #e8f0ff, `ShadeColor` #6b5cff, `ShadeStrength` 0.35, `RimColor` #d6a8ff, `RimIntensity` 0.8, `RimWidth` 0.3, `RimSoftness` 0.2, `RimLightSide` 0.
+- Prototype: `Frost Crystal` (`galleryPresets.ts`). The thin film is an emissive approximation (see `MF_PlanetThinFilm`); its effect is weak.
+- Cost: 1029 pixel shader instructions.
+
+### MI_Planet_StrawberryMilk
+
+- Parent: `M_Planet_Terrain`. `visual-20` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_StrawberryMilk` and one orbit line (`MI_PlanetOrbit_StrawberryMilk_0`).
+- Overrides: `Clouds` off, `Marble` on, `Coat` on, `Subsurface` on, `Warp` 1, `Detail` 2, `FlowSpeed` 0.12, `SeaLevel` 0, `Terrace` 0, `Bump` 0.3, `LandRoughness` 0.3, `PolarCapAmount` 0, `MarbleFrequency` 3, `CoatAmount` 1, `CoatRoughness` 0.05, `SubsurfaceColor` #5a1a2a, `SubsurfaceOpacity` 0.4, `LowColor` #ff8fb8, `MidColor` #fff0f5, `HighColor` #ff5c93, `ShadeColor` #b45cff, `ShadeStrength` 0.35, `RimColor` #ffffff, `RimIntensity` 0.5, `RimWidth` 0.25, `RimLightSide` 0.
+- `FlowSpeed` 0.12: the marble stripes flow slowly, like stirred milk.
+- Prototype: `Strawberry Milk` (`galleryPresets.ts`).
+- Cost: 688 pixel shader instructions.
+
+### MI_Planet_GachaCapsule
+
+- Parent: `MI_Planet_GasGiant`. `visual-21` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_GachaCapsule` and one orbit line (`MI_PlanetOrbit_GachaCapsule_0`). No ring.
+- Overrides: `Bevel` on, `Sparkle` on, `Coat` on, `Subsurface` on, `NoiseScale` 2.1, `Warp` 0.35, `Detail` 2, `FlowSpeed` 0.03, `BandFrequency` 0.5, `BandPhase` 0.5, `BandTurbulence` 0, `BandVariation` 0, `BandSoftness` 0.5, `BandStretch` 1, `BandStreaks` 0, `BandPolarTurbulence` 0, `Terrace` 1, `Bump` 1, `HeightAO` 0.75, `Roughness` 0.22, `BevelStrength` 1, `SparkleStrength` 0.5, `CoatAmount` 1, `CoatRoughness` 0.1, `SubsurfaceColor` #7a1a2a, `SubsurfaceOpacity` 0.5, `LowColor` #fff6ee, `MidColor` #ffd23f, `HighColor` #ff4f6a, `ShadeColor` #b070c8, `ShadeStrength` 0.12, `RimColor` #ffe8ee, `RimIntensity` 0.6, `RimWidth` 0.22, `RimSoftness` 0.06, `RimLightSide` 0.5.
+- Band mapping: `BandFrequency` 0.5 with `BandPhase` 0.5 makes one smooth band from pole to pole, so the `Terrace` cuts give a red top, a yellow seam and a cream bottom, like a capsule toy. Without `BandPhase`, `BandFrequency` 0.5 gives two halves that are the same.
+- Prototype: `Gacha Capsule` (`galleryPresets.ts`). Not ported: the toon diffuse.
+- Cost: 1222 pixel shader instructions.
+
+### MI_Planet_Ice
+
+- Parent: `M_Planet_Terrain`. `visual-22` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_Ice`.
+- Overrides: `Clouds` off, `Cells` on, `Coat` on, `Subsurface` on, `NoiseScale` 1.5, `Warp` 0.35, `Detail` 2, `SeaLevel` 0, `Terrace` 1, `LandRoughness` 0.18, `PolarCapAmount` 0.4, `CellScale` 4, `CellCracks` 1, `CellCrackWidth` 0.05, `CellColor` #6a90c8, `CoatAmount` 0.6, `CoatRoughness` 0.05, `SubsurfaceColor` #3a6ea8, `SubsurfaceOpacity` 0.4, `LowColor` #cfe8ff, `MidColor` #a8d0f0, `HighColor` #a8d0f0, `ShadeColor` #7fa0e0, `ShadeStrength` 0.3, `RimColor` #cff4ff, `RimIntensity` 0.6, `RimWidth` 0.22, `RimSoftness` 0.06, `RimLightSide` 0.5.
+- Prototype: `Ice` (Stylized PBR v2.0, `galleryPresets.ts`). `ShadeStrength` 0.3 stands in for the prototype toon value 0.3; the toon diffuse is not ported.
+- Cost: 822 pixel shader instructions.
+
+### MI_Planet_Jelly
+
+- Parent: `M_Planet_Terrain`. `visual-23` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_Jelly`.
+- Overrides: `Clouds` off, `Cells` on, `Coat` on, `Subsurface` on, `NoiseScale` 2, `Warp` 0.6, `Detail` 2, `FlowSpeed` 0.1, `Bump` 0.5, `SeaLevel` 0, `Terrace` 0, `LandRoughness` 0.25, `PolarCapAmount` 0, `CellScale` 2.6, `CellDots` 1, `CellDotSize` 0.36, `CellShape` 2 (hearts), `CellColor` #fff0f8, `CoatAmount` 1, `CoatRoughness` 0.03, `SubsurfaceColor` #ff4f9a, `SubsurfaceOpacity` 0.2, `LowColor` #ff8fc8, `MidColor` #ffc0e0, `HighColor` #ffc0e0, `ShadeColor` #c070b0, `ShadeStrength` 0.3, `RimColor` #ffe0f0, `RimIntensity` 0.6, `RimWidth` 0.22, `RimSoftness` 0.06, `RimLightSide` 0.5.
+- `FlowSpeed` 0.1: the jelly body flows; the hearts stay fixed to the surface.
+- Prototype: `Jelly` (Stylized PBR v2.0, `galleryPresets.ts`). The toon diffuse is not ported.
+- Cost: 822 pixel shader instructions.
 
 ### MI_PlanetAtmosphere_Jupiter, MI_PlanetAtmosphere_Saturn, MI_PlanetAtmosphere_Uranus, MI_PlanetAtmosphere_Neptune
 
@@ -1051,6 +1171,8 @@ One MI per line; parent `M_PlanetOrbit`. Line `_0` and `_1` of each look follow 
 | `MI_PlanetOrbit_AegisFortress_1` | #5fd8ff | 1 | 2 | 0.35 | −36 | 0.33 | 2.05 / −18.75 / 60 |
 | `MI_PlanetOrbit_CandyCircuit_0` | #6ff0ff | 1 | 5 | 0.5 | 70 | 0 | 2.3 / 8 / 0 (`visual-16`) |
 | `MI_PlanetOrbit_CandyCircuit_1` | #ffe066 | 1 | 5 | 0.5 | −56 | 0.33 | 2.5 / −6 / 60 |
+| `MI_PlanetOrbit_StrawberryMilk_0` | #ffffff | 0.8 | 2 | 0.35 | 45 | 0 | 1.6 / 25 / 0 (`visual-20`) |
+| `MI_PlanetOrbit_GachaCapsule_0` | #ffe066 | 1 | 4 | 0.35 | 45 | 0 | 1.4 / 20 / 0 (`visual-21`) |
 
 ### M_PlanetShield
 
@@ -1149,6 +1271,19 @@ One MI per line; parent `M_PlanetOrbit`. Line `_0` and `_1` of each look follow 
 - Venus: `Color` #ffd98a, `Intensity` 1.4.
 - Mars: `Color` #ffb8a8, `Intensity` 0.8.
 - Before you increase `Thickness`, check `ShellExtent` (1.4) in `DA_PlanetVisuals`: `Thickness` 0.12 needs 1.36; at 0.14 or more, the atmosphere is cut at the shell edge.
+
+### MI_PlanetAtmosphere_FrostCrystal, MI_PlanetAtmosphere_StrawberryMilk, MI_PlanetAtmosphere_GachaCapsule
+
+- Parent: `M_PlanetAtmosphere`.
+- Frost Crystal: `Color` #a8d8ff, `Intensity` 1.
+- Strawberry Milk: `Color` #ffb8d6, `Intensity` 1.
+- Gacha Capsule: `Color` #ffd0d8, `Intensity` 0.4.
+
+### MI_PlanetAtmosphere_Ice, MI_PlanetAtmosphere_Jelly
+
+- Parent: `M_PlanetAtmosphere`.
+- Ice: `Color` #cff4ff, `Intensity` 0.6.
+- Jelly: `Color` #ffe0f0, `Intensity` 0.5.
 
 ## 5. Light sources
 
