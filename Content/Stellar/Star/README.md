@@ -10,16 +10,19 @@ This file describes the materials and the related shader files in `Content/Stell
 
 ```
 Shaders/
-├─ StarSurface.ush      Emissive of the star body (includes PlanetSurface.ush)
+├─ StarSurface.ush      Emissive of the star body: pattern, tone steps, Voronoi cells (includes PlanetSurface.ush)
 └─ StarCorona.ush       Ray march of the corona (includes PlanetAtmosphere.ush)
 Content/Stellar/Star/
 ├─ M_Star_Surface       Master material of the star body (Unlit, Opaque)
 ├─ MI_Star_Sun          Used by the PrimaryMesh of BP_Star
 ├─ M_Star_ToneSteps     Master material of a star body cut into three flat tones (Unlit, Opaque)
 ├─ MI_Star_NeonStar     Used by the PrimaryMesh of BP_Star_NeonStar
+├─ M_Star_Cells         Master material of a star body made of Voronoi cells with glowing borders (Unlit, Opaque)
+├─ MI_Star_Lava, MI_Star_Crystal  Used by the PrimaryMesh of BP_Star_Lava and BP_Star_Crystal
 ├─ M_StarCorona         Master material of the corona shell (Unlit, Additive, no depth test)
 ├─ MI_StarCorona_Sun    Used by the GlowShell of BP_Star
-└─ MI_StarCorona_NeonStar  Used by the GlowShell of BP_Star_NeonStar
+├─ MI_StarCorona_NeonStar  Used by the GlowShell of BP_Star_NeonStar
+└─ MI_StarCorona_Lava, MI_StarCorona_Crystal  Used by the GlowShell of BP_Star_Lava and BP_Star_Crystal
 ```
 
 - Components of `BP_Star` (all meshes are `Content/Stellar/Meshes/SM_StellarSphere`):
@@ -107,6 +110,40 @@ Parameters ─┴→ StarSurfaceEmissive ─→ Emissive Color
 - `MI_Star_NeonStar`: parent `M_Star_ToneSteps`, no overrides.
 - `MI_StarCorona_NeonStar`: parent `M_StarCorona`; `InnerColor` #40f0ff (the rim color), `OuterColor` #ff4fb0 (the low tone). The prototype halo is a sun-lit atmosphere shell; a star uses the corona instead.
 - `BP_Star_NeonStar` uses them (see section 1).
+
+## 3c. M_Star_Cells
+
+- Purpose: a star body of Voronoi cells: a tone per cell and glowing cell borders (lava crust, gem facets). The cell layout is the same as the planet cells (`PlanetVoronoi`); `M_Star_Surface` and `M_Star_ToneSteps` have only noise patterns.
+- Settings: Surface, Unlit, Opaque. The only output is Emissive Color. It is a copy of `M_Star_ToneSteps`, plus a `Transform` node (`CameraVectorWS`, World → Local) for `ViewDirection`.
+- `.ush`: `StarCellsEmissive` (`StarSurface.ush`); `PlanetVoronoi` (`PlanetNoise.ush`).
+- Behavior:
+  - Cell position = `UnitPosition × CellScale + Seed × 0.53`. Tone per cell: `lerp(LowColor, MidColor, hash)`; one cell in five (hash ≥ 0.8) uses `HighColor`.
+  - Facet shade: each cell has a normal (cell direction plus a hash jitter). The camera is the light, because an unlit body has none: `Color × lerp(1, 0.4 + 0.8 × saturate(FacetNormal·View), FacetShade)`. The facets change brightness when the camera moves.
+  - Border: F2 − F1 below `CrackWidth` (never thinner than one pixel). The border is black in the tone and emits `GlowColor × GlowIntensity × pulse × (1 + 2 × core)`; the core is the inner 20–50 % of the border width. Pulse = `0.8 + 0.2 × sin(PulseSpeed × t + 2π × hash)`, a different phase per cell.
+  - Flash (`Flash` 1): one cell in twenty (hash ≥ 0.95) adds `2 × sin(2.4 t + 40 × hash)⁸`.
+  - Result = `Color × Intensity + Glow + Flash + RimColor × RimIntensity × smoothstep(1 − RimWidth, 1 − RimWidth + RimSoftness, 1 − Facing)`.
+- Parameters (the value in parentheses is the default, and also the value in `MI_Star_Lava`):
+
+| Group | Parameter |
+|---|---|
+| 01 Colors | `LowColor` (#7a2a20), `MidColor` (#5a2030), `HighColor` (#7a2a20), `Intensity` (1) |
+| 02 Cells | `Seed` (7), `CellScale` (3), `CrackWidth` (0.08), `FacetShade` (0), `Flash` (0) |
+| 03 Glow | `GlowColor` (#ff4a14), `GlowIntensity` (2.2), `PulseSpeed` (1.5) |
+| 04 Rim | `RimColor` (#ff7a40), `RimIntensity` (0.6), `RimWidth` (0.22), `RimSoftness` (0.06) |
+
+- Cost: 231 pixel shader instructions (the 27-cell Voronoi loop counted once); 27 hashes per pixel, no simplex noise.
+- Prototype equivalent: the `Lava` and `Crystal` presets of Stylized PBR v2.0 (`galleryPresets.ts`; `cellGlow`, `cellFacets` in `planet.ts`). The prototype bodies are lit planets; here they are unlit stars. Lava uses a warm crust (#7a2a20, #5a2030) instead of the prototype rock (#3a2a30, #2a2438), so it still reads as a light source.
+
+## 3d. MI_Star_Lava, MI_Star_Crystal and their coronas
+
+| MI | Parent | Overrides |
+|---|---|---|
+| `MI_Star_Lava` | `M_Star_Cells` | None |
+| `MI_Star_Crystal` | `M_Star_Cells` | `LowColor` #a070f0, `MidColor` #50d8f0, `HighColor` #f0e0ff, `Intensity` 1.1, `Seed` 6, `CellScale` 3.5, `CrackWidth` 0.03, `FacetShade` 0.5, `Flash` 1, `GlowColor` #80f0ff, `GlowIntensity` 1.2, `RimColor` #d0c0ff |
+| `MI_StarCorona_Lava` | `M_StarCorona` | `InnerColor` #ff7a40, `OuterColor` #ff4a14 |
+| `MI_StarCorona_Crystal` | `M_StarCorona` | `InnerColor` #d0c0ff, `OuterColor` #80f0ff |
+
+- `BP_Star_Lava` and `BP_Star_Crystal` are child Blueprints of `BP_Star`, like `BP_Star_NeonStar`: they change only the materials of `PrimaryMesh` and `GlowShell`. No stellar system uses them yet.
 
 ## 4. M_StarCorona
 

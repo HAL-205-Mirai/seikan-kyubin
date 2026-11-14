@@ -110,3 +110,57 @@ float3 StarToneStepsEmissive(
 	const float RimMask = smoothstep(1.0 - Rim.Width, 1.0 - Rim.Width + RimSoftness + 1e-3, Edge);
 	return Ramp.Color * Tones.Intensity + Rim.Color * (Rim.Intensity * RimMask);
 }
+
+struct FStarCells
+{
+	/** One tone per cell between Low and Mid; a fifth of the cells use High. */
+	float3 LowColor;
+	float3 MidColor;
+	float3 HighColor;
+	float Intensity;
+	float Seed;
+	/** Cells per radius. */
+	float Scale;
+	/** Width of the glowing border, in cells. */
+	float CrackWidth;
+	/** 0 = flat tones; 1 = each cell is a facet that is brighter when it faces the camera. */
+	float FacetShade;
+	/** 0 or 1: one cell in twenty flashes. */
+	float Flash;
+	float3 GlowColor;
+	float GlowIntensity;
+	/** Radians per second of the per-cell glow pulse. */
+	float PulseSpeed;
+};
+
+/**
+ * Unlit surface of Voronoi cells with glowing borders (lava crust, gem facets) and a rim colour on the silhouette.
+ * Facing is N.V; ViewDirection is the unit vector from the surface to the camera, in the same space as UnitPosition.
+ */
+float3 StarCellsEmissive(
+	float3 UnitPosition, float Facing, float3 ViewDirection, float Time, FStarCells Cells, FStarSurfaceRim Rim, float RimSoftness)
+{
+	const float3 CellOffset = Cells.Seed * 0.53;
+	const FPlanetVoronoi Voronoi = PlanetVoronoi(UnitPosition * Cells.Scale + CellOffset);
+	const float Tone = Voronoi.Hash;
+	float3 Color = lerp(lerp(Cells.LowColor, Cells.MidColor, Tone), Cells.HighColor, step(0.8, Tone));
+
+	// An unlit body has no light to shade a facet, so the camera is the light: a facet turned away from it is darker.
+	const float3 Jitter = frac(float3(Tone, Tone * 7.1, Tone * 13.7)) - 0.5;
+	const float3 FacetNormal = normalize(normalize(Voronoi.Point - CellOffset) + Jitter * 0.8);
+	const float FacetLight = saturate(dot(FacetNormal, ViewDirection));
+	Color *= lerp(1.0, 0.4 + 0.8 * FacetLight, Cells.FacetShade);
+
+	const float Border = Voronoi.F2 - Voronoi.F1;
+	const float CrackWidth = max(Cells.CrackWidth, fwidth(Border));
+	const float Crack = 1.0 - smoothstep(CrackWidth * 0.5, CrackWidth, Border);
+	const float Core = 1.0 - smoothstep(CrackWidth * 0.2, CrackWidth * 0.5, Border);
+	const float Pulse = 0.8 + 0.2 * sin(Time * Cells.PulseSpeed + Tone * 2.0 * PI);
+	Color *= 1.0 - Crack * saturate(Cells.GlowIntensity);
+	const float3 Glow = Cells.GlowColor * (Cells.GlowIntensity * Crack * Pulse * (1.0 + 2.0 * Core));
+	const float Flash = Cells.Flash * step(0.95, Tone) * pow(max(0.0, sin(Time * 2.4 + Tone * 40.0)), 8.0) * 2.0;
+
+	const float Edge = 1.0 - saturate(Facing);
+	const float RimMask = smoothstep(1.0 - Rim.Width, 1.0 - Rim.Width + RimSoftness + 1e-3, Edge);
+	return Color * Cells.Intensity + Glow + Flash + Rim.Color * (Rim.Intensity * RimMask);
+}
