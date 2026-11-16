@@ -63,6 +63,53 @@ void FSkyBlendMathSpec::Define()
 	{
 		TestEqual(TEXT("count"), SkyBlendMath::Weights({}, 15000.0).Num(), 0);
 	});
+
+	Describe("SmoothWeights", [this]()
+	{
+		It("snaps to the targets when the blend time is zero or less", [this]()
+		{
+			for (const double BlendTimeS : { 0.0, -1.0 })
+			{
+				const TArray<float> W = SkyBlendMath::SmoothWeights({ 1.f, 0.f, 0.f }, { 0.f, 0.25f, 0.75f }, BlendTimeS, 0.016);
+				TestEqual(*FString::Printf(TEXT("T=%g slot 1"), BlendTimeS), W[1], 0.25f);
+				TestEqual(*FString::Printf(TEXT("T=%g slot 2"), BlendTimeS), W[2], 0.75f);
+			}
+		});
+
+		It("closes 1 - 1/e of the gap after one blend time", [this]()
+		{
+			const TArray<float> W = SkyBlendMath::SmoothWeights({ 1.f, 0.f }, { 0.f, 1.f }, 2.0, 2.0);
+			TestEqual(TEXT("leaving"), W[0], FMath::Exp(-1.f), 1e-5f);
+			TestEqual(TEXT("arriving"), W[1], 1.f - FMath::Exp(-1.f), 1e-5f);
+		});
+
+		It("keeps the weights summing to one", [this]()
+		{
+			const TArray<float> W = SkyBlendMath::SmoothWeights({ 0.7f, 0.2f, 0.1f }, { 0.1f, 0.3f, 0.6f }, 1.5, 0.4);
+			TestEqual(TEXT("sum"), W[0] + W[1] + W[2], 1.f, 1e-5f);
+		});
+	});
+
+	Describe("OffsetFromMidpointCm", [this]()
+	{
+		It("puts the even split at the midpoint", [this]()
+		{
+			TestEqual(TEXT("offset"), SkyBlendMath::OffsetFromMidpointCm(0.5, 15000.0), 0.0, 1e-6);
+		});
+
+		It("puts the 5% point ln(19) * L / 2 from the midpoint", [this]()
+		{
+			TestEqual(TEXT("offset"), SkyBlendMath::OffsetFromMidpointCm(0.05, 15000.0), FMath::Loge(19.0) * 7500.0, 1e-3);
+		});
+
+		It("agrees with Weights at that point", [this]()
+		{
+			constexpr double HalfSpanCm = 83200.0;
+			const double OffsetCm = SkyBlendMath::OffsetFromMidpointCm(0.05, 15000.0);
+			const TArray<float> W = SkyBlendMath::Weights({ HalfSpanCm - OffsetCm, HalfSpanCm + OffsetCm }, 15000.0);
+			TestEqual(TEXT("far weight"), W[1], 0.05f, 1e-5f);
+		});
+	});
 }
 
 #endif
