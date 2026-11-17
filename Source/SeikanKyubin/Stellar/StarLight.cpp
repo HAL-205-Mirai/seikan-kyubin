@@ -11,3 +11,13 @@ FPlanetSunLight StarLightMath::CombinedSunLight(const FVector& PlanetLocation, T
 	Sun.Direction = Sun.Direction.GetSafeNormal();
 	return Sun;
 }
+
+FVector StarLightMath::AttenuatedIlluminance(const FStarLightSource& Star, float AttenuationRadius, float FalloffExponent, const FVector& Location)
+{
+	if (AttenuationRadius <= 0.f)
+	{
+		return FVector::ZeroVector;
+	}
+	const double DistanceShareSquared = FVector::DistSquared(Star.Location, Location) / FMath::Square(static_cast<double>(AttenuationRadius));
+	return Star.Illuminance * FMath::Pow(1.0 - FMath::Min(DistanceShareSquared, 1.0), static_cast<double>(FalloffExponent));
+}

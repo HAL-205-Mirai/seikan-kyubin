@@ -46,6 +46,8 @@ public:
 	FVector GetOrbitPosition(double AngleDeg) const;
 	/** The star as the planets' materials see it, at its current location. */
 	FStarLightSource GetLightSource() const;
+	/** The star's light at Location, faded as its point light fades. */
+	FVector GetIlluminanceAt(const FVector& Location) const;
 
 	/** Runs after each construction that applied the system's params: radius and collision are set. */
 	UFUNCTION(BlueprintImplementableEvent, Category="Star")

@@ -67,6 +67,30 @@ void FStellarStarLightSpec::Define()
 		TestEqual(TEXT("illuminance"), Sun.Illuminance, FVector::ZeroVector);
 	});
 
+	It("fades a star's light as pow(1 - (d/r)^2, exponent) and gives none at or past the radius", [this]()
+	{
+		const FStarLightSource Star{FVector(100, 0, 0), FVector(3, 2, 1)};
+		TestTrue(TEXT("half the radius, exponent 1"),
+			StarLightMath::AttenuatedIlluminance(Star, 1000.f, 1.f, FVector(600, 0, 0)).Equals(FVector(2.25, 1.5, 0.75), 1e-4));
+		TestTrue(TEXT("half the radius, exponent 2"),
+			StarLightMath::AttenuatedIlluminance(Star, 1000.f, 2.f, FVector(100, 500, 0)).Equals(FVector(3, 2, 1) * 0.5625, 1e-4));
+		TestTrue(TEXT("at the star"), StarLightMath::AttenuatedIlluminance(Star, 1000.f, 1.f, Star.Location).Equals(Star.Illuminance, 1e-4));
+		TestEqual(TEXT("at the radius"), StarLightMath::AttenuatedIlluminance(Star, 1000.f, 1.f, FVector(1100, 0, 0)), FVector::ZeroVector);
+		TestEqual(TEXT("past the radius"), StarLightMath::AttenuatedIlluminance(Star, 1000.f, 1.f, FVector(5000, 0, 0)), FVector::ZeroVector);
+	});
+
+	It("gives the star's light at a location faded as its point light fades", [this]()
+	{
+		AStar* Star = World->SpawnActorDeferred<AStar>(AStar::StaticClass(), FTransform(FVector(0, 0, 200)));
+		FStarSpawnParams Params;
+		Params.Light.Color = FLinearColor(1.f, 0.5f, 0.25f);
+		Params.Light.Intensity = 2.f;
+		Params.Light.AttenuationRadius = 1000.f;
+		Star->InitializeFromSystem(Params);
+		Star->FinishSpawning(FTransform(FVector(0, 0, 200)));
+		TestTrue(TEXT("half the radius away"), Star->GetIlluminanceAt(FVector(0, 500, 200)).Equals(FVector(1.5, 0.75, 0.375), 1e-4));
+	});
+
 	It("gives the star a point light with the system's values, which its own mesh does not block", [this]()
 	{
 		AStar* Star = World->SpawnActorDeferred<AStar>(AStar::StaticClass(), FTransform::Identity);

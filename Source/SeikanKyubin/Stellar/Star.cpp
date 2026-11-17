@@ -98,6 +98,11 @@ FStarLightSource AStar::GetLightSource() const
 	return {GetActorLocation(), FVector(Light.Color * Light.Intensity)};
 }
 
+FVector AStar::GetIlluminanceAt(const FVector& Location) const
+{
+	return StarLightMath::AttenuatedIlluminance(GetLightSource(), Light.AttenuationRadius, StarPrivate::FalloffExponent, Location);
+}
+
 float AStar::GetBodyRadiusCm() const
 {
 	const UStaticMesh* Mesh = PrimaryMesh->GetStaticMesh();
