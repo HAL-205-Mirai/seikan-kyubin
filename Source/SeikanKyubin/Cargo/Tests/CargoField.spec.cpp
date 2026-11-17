@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "Score/Tests/ScoreTestWorld.h"
 #include "Stellar/Planet.h"
+#include "Stellar/Star.h"
 #include "Stellar/StellarOrbitActor.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -29,6 +30,22 @@ BEGIN_DEFINE_SPEC(FCargoFieldSpec, "SKKB.Cargo.Field",
 	ATargetPoint* SpawnCentre(const FVector& Location)
 	{
 		return World->SpawnActor<ATargetPoint>(Location, FRotator::ZeroRotator);
+	}
+
+	/** A star of RadiusCm that circles the Z axis through SystemCentre, as a system's star with orbital motion. */
+	AStar* SpawnOrbitingStar(const FVector& Location, float RadiusCm, const FVector& SystemCentre)
+	{
+		UStaticMesh* Sphere = SKKBScoreTest::LoadEngineSphere();
+		const FTransform Where(Location);
+		AStar* Star = World->SpawnActorDeferred<AStar>(AStar::StaticClass(), Where);
+		Star->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(Sphere);
+		FStarSpawnParams Params;
+		Params.Scale = RadiusCm / static_cast<float>(Sphere->GetBounds().SphereRadius);
+		Params.Motion.OrbitalSpeedDegS = 10.f;
+		Params.SystemTransform = FTransform(SystemCentre);
+		Star->InitializeFromSystem(Params);
+		Star->FinishSpawning(Where);
+		return Star;
 	}
 
 	static TArray<FCargoOrbit> OrbitsOf(const ACargoField* Field, const TArray<FSphere>& Obstacles,
@@ -306,6 +323,41 @@ void FCargoFieldSpec::Define()
 			{
 				const double GapCm = FMath::Abs(Cargo->GetOrbit().RadiusCm - OrbitRadiusCm);
 				TestTrue(TEXT("clear of the planet's path"), GapCm >= BodyRadiusCm + Field->ClearanceCm);
+			}
+		});
+
+		It("spawns no cargo on a radius that a moving star passes through", [this]()
+		{
+			const double PathRadiusCm = 15000.0;
+			const float BodyRadiusCm = 500.f;
+			SpawnOrbitingStar(FieldLocation + FVector(PathRadiusCm, 0.0, 0.0), BodyRadiusCm, FieldLocation);
+
+			ACargoField* Field = SpawnField();
+			Field->DispatchBeginPlay();
+			TestTrue(TEXT("spawned"), Field->GetCargo().Num() > 0);
+			for (const ACargoActor* Cargo : Field->GetCargo())
+			{
+				const double GapCm = FMath::Abs(Cargo->GetOrbit().RadiusCm - PathRadiusCm);
+				TestTrue(TEXT("clear of the star's path"), GapCm >= BodyRadiusCm + Field->ClearanceCm);
+			}
+		});
+
+		It("spawns no cargo on a radius that a still planet passes through round a moving centre", [this]()
+		{
+			const double CentrePathRadiusCm = 5000.0;
+			const double PlanetFromAxisCm = 10000.0;
+			const float BodyRadiusCm = 500.f;
+			AStar* Centre = SpawnOrbitingStar(FieldLocation + FVector(CentrePathRadiusCm, 0.0, 0.0), 100.f, FieldLocation);
+			SKKBScoreTest::SpawnScoreTestPlanet(World, FieldLocation - FVector(PlanetFromAxisCm, 0.0, 0.0), BodyRadiusCm);
+
+			ACargoField* Field = SpawnField();
+			Field->OrbitCentre = Centre;
+			Field->DispatchBeginPlay();
+			TestTrue(TEXT("spawned"), Field->GetCargo().Num() > 0);
+			const double FarthestCm = PlanetFromAxisCm + CentrePathRadiusCm + BodyRadiusCm + Field->ClearanceCm;
+			for (const ACargoActor* Cargo : Field->GetCargo())
+			{
+				TestTrue(TEXT("beyond every distance the planet takes from the centre"), Cargo->GetOrbit().RadiusCm > FarthestCm);
 			}
 		});
 

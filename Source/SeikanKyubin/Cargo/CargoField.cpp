@@ -32,6 +32,27 @@ namespace CargoFieldPrivate
 		return FVector::CrossProduct(Axis, Helper).GetSafeNormal();
 	}
 
+	/** Points a body passes through: samples of its whole orbit while it moves, else only where it is. */
+	TArray<FVector> SampleBodyPath(const AActor& Body)
+	{
+		TArray<FVector> Path;
+		const APlanet* Planet = Cast<APlanet>(&Body);
+		const AStar* Star = Cast<AStar>(&Body);
+		const bool bPlanetMoves = Planet && Planet->Orbit && Planet->OrbitalSpeedDegS * Planet->TimeScale != 0.f;
+		const bool bStarMoves = Star && Star->HasOrbitalMotion();
+		if (!bPlanetMoves && !bStarMoves)
+		{
+			Path.Add(Body.GetActorLocation());
+			return Path;
+		}
+		for (int32 Sample = 0; Sample < SweptOrbitSamples; ++Sample)
+		{
+			const float PhaseDeg = 360.f * Sample / SweptOrbitSamples;
+			Path.Add(bPlanetMoves ? Planet->Orbit->GetOrbitPosition(PhaseDeg) : Star->GetOrbitPosition(PhaseDeg));
+		}
+		return Path;
+	}
+
 	/** Uniform in the shell's volume, not its radius, so the cargo do not crowd its inner side. */
 	double GetShellRadius(FRandomStream& Stream, const double MinCm, const double MaxCm)
 	{
@@ -281,23 +302,39 @@ TArray<FSphere> ACargoField::GatherObstacles() const
 
 TArray<TInterval<double>> ACargoField::GatherSweptRadii() const
 {
-	// ponytail: measured from where the centre is now; a field that circles a moving planet needs this per tick.
-	const FVector Centre = GetCentre();
+	using namespace CargoFieldPrivate;
+
+	const TArray<FVector> CentrePath = OrbitCentre ? SampleBodyPath(*OrbitCentre) : TArray<FVector>{ GetActorLocation() };
+	const bool bCentreMoves = CentrePath.Num() > 1;
 	TArray<TInterval<double>> SweptRadii;
+	const auto AddSweptBody = [&](const AActor& Body, const float BodyRadiusCm)
+	{
+		const TArray<FVector> BodyPath = SampleBodyPath(Body);
+		const bool bBodyMoves = BodyPath.Num() > 1;
+		// A still body round a still centre is left to the obstacles.
+		if (&Body == OrbitCentre.Get() || (!bBodyMoves && !bCentreMoves))
+		{
+			return;
+		}
+		// Every pair of phases, since the body and the centre need not move in step.
+		TInterval<double> Swept;
+		for (const FVector& BodyPoint : BodyPath)
+		{
+			for (const FVector& CentrePoint : CentrePath)
+			{
+				Swept.Include(FVector::Dist(CentrePoint, BodyPoint));
+			}
+		}
+		Swept.Expand(BodyRadiusCm + ClearanceCm);
+		SweptRadii.Add(Swept);
+	};
 	for (const APlanet* Planet : TActorRange<APlanet>(GetWorld()))
 	{
-		if (!Planet->Orbit || Planet->OrbitalSpeedDegS * Planet->TimeScale == 0.f)
-		{
-			continue;
-		}
-		TInterval<double> Swept;
-		for (int32 Sample = 0; Sample < CargoFieldPrivate::SweptOrbitSamples; ++Sample)
-		{
-			const float PhaseDeg = 360.f * Sample / CargoFieldPrivate::SweptOrbitSamples;
-			Swept.Include(FVector::Dist(Centre, Planet->Orbit->GetOrbitPosition(PhaseDeg)));
-		}
-		Swept.Expand(Planet->GetBodyRadiusCm() + ClearanceCm);
-		SweptRadii.Add(Swept);
+		AddSweptBody(*Planet, Planet->GetBodyRadiusCm());
+	}
+	for (const AStar* Star : TActorRange<AStar>(GetWorld()))
+	{
+		AddSweptBody(*Star, Star->GetBodyRadiusCm());
 	}
 	return SweptRadii;
 }
