@@ -108,17 +108,12 @@ FPlanetVoronoi PlanetVoronoi(float3 Position)
 		// The high 24 bits place the point; the low 8 bits of two channels give the cell its random value.
 		const float3 FeaturePoint = Cell + float3(Hash >> 8u) * (1.0 / 16777216.0);
 		const float Distance = length(FeaturePoint - Position);
-		if (Distance < Voronoi.F1)
-		{
-			Voronoi.F2 = Voronoi.F1;
-			Voronoi.F1 = Distance;
-			Voronoi.Hash = float((Hash.x & 0xFFu) | ((Hash.y & 0xFFu) << 8u)) * (1.0 / 65535.0);
-			Voronoi.Point = FeaturePoint;
-		}
-		else
-		{
-			Voronoi.F2 = min(Voronoi.F2, Distance);
-		}
+		const bool bNearest = Distance < Voronoi.F1;
+		const float CellHash = float((Hash.x & 0xFFu) | ((Hash.y & 0xFFu) << 8u)) * (1.0 / 65535.0);
+		Voronoi.F2 = min(Voronoi.F2, max(Voronoi.F1, Distance));
+		Voronoi.F1 = min(Voronoi.F1, Distance);
+		Voronoi.Hash = bNearest ? CellHash : Voronoi.Hash;
+		Voronoi.Point = bNearest ? FeaturePoint : Voronoi.Point;
 	}
 	return Voronoi;
 }

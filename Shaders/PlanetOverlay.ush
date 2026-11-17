@@ -107,10 +107,6 @@ float3 PlanetOrbitLine(
 	const float HalfWidth = PlanetOrbitHalfWidth * Shape.BodyRadius;
 	const float MinHalfWidth = 0.5 * PlanetOrbitMinPixels * Best.x * PixelAngle;
 	const float Coverage = PlanetThinLine(Best.y, HalfWidth, MinHalfWidth);
-	if (Coverage <= 0.0)
-	{
-		return 0.0;
-	}
 
 	const float3 Point = CameraFromCentre + RayDirection * Best.x;
 	const float3 Side = cross(Shape.Axis, Shape.Reference);
@@ -121,7 +117,8 @@ float3 PlanetOrbitLine(
 	Position = Look.Speed < 0.0 ? 1.0 - Position : Position;
 	float Pulse = smoothstep(1.0 - Look.PulseLength, 1.0, Position);
 	Pulse *= Pulse;
-	return Look.Color * (Look.Intensity * (PlanetOrbitBase + 3.0 * Pulse) * Coverage);
+	// A select, not a product: without a hit the turn can be atan2(0, 0), and NaN * 0 stays NaN.
+	return Coverage > 0.0 ? Look.Color * (Look.Intensity * (PlanetOrbitBase + 3.0 * Pulse) * Coverage) : 0.0;
 }
 
 struct FPlanetShieldLook

@@ -49,14 +49,8 @@ float3 StarCoronaGlow(
 
 	// The star is a unit sphere, so its surface cuts the ray analytically: no aliasing along the limb.
 	const float BodyDiscriminant = OriginAlongRay * OriginAlongRay - OriginDistanceSquared + 1.0;
-	if (BodyDiscriminant > 0.0)
-	{
-		const float BodyEntry = -OriginAlongRay - sqrt(BodyDiscriminant);
-		if (BodyEntry > 0.0)
-		{
-			RayEnd = min(RayEnd, BodyEntry);
-		}
-	}
+	const float BodyEntry = -OriginAlongRay - sqrt(max(BodyDiscriminant, 0.0));
+	RayEnd = BodyDiscriminant > 0.0 && BodyEntry > 0.0 ? min(RayEnd, BodyEntry) : RayEnd;
 	if (RayEnd <= RayStart)
 	{
 		return 0.0;
@@ -70,7 +64,7 @@ float3 StarCoronaGlow(
 	{
 		const float AltitudeRatio = saturate((length(RayOrigin + RayDirection * RayDistance) - 1.0) / Reach);
 		const float Band = 0.5 + 0.5 * cos(2.0 * PI * (AltitudeRatio * Look.BandCount - Look.BandOffset));
-		const float Density = pow(1.0 - AltitudeRatio, Look.Falloff) * lerp(1.0, Band, Look.BandStrength)
+		const float Density = pow(1.0 - AltitudeRatio, max(Look.Falloff, 1e-3)) * lerp(1.0, Band, Look.BandStrength)
 			* StepLength / Reach;
 		Tint += lerp(Look.InnerColor, Look.OuterColor, AltitudeRatio) * Density;
 		Depth += Density;

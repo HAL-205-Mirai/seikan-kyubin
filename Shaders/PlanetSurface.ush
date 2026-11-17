@@ -87,15 +87,12 @@ float PlanetCraterHeight(float3 UnitPosition, float Seed, float Scale, float Den
 		// The high halves place the crater; the low halves decide whether the cell has one and how wide it is.
 		const float3 Centre = Cell + float3(Hash >> 16u) * (1.0 / 65536.0);
 		const float2 OccupancyAndSize = float2(Hash.xy & 0xFFFFu) * (1.0 / 65535.0);
-		if (OccupancyAndSize.x > Density)
-		{
-			continue;
-		}
+		const float HasCrater = step(OccupancyAndSize.x, Density);
 		const float Radius = lerp(PlanetCraterRadiusRange.x, PlanetCraterRadiusRange.y, OccupancyAndSize.y);
 		const float Distance = length(GridPosition - Centre) / Radius;
 		const float Bowl = min(Distance * Distance - 1.0, 0.0);
 		const float RimFalloff = saturate(1.0 - Square((Distance - 1.0) * 2.0));
-		Height += Bowl * PlanetCraterBowlDepth + RimFalloff * RimFalloff * PlanetCraterRimHeight;
+		Height += HasCrater * (Bowl * PlanetCraterBowlDepth + RimFalloff * RimFalloff * PlanetCraterRimHeight);
 	}
 	return Height * Fade;
 }
@@ -249,6 +246,7 @@ float3 PlanetGasSurface(
 
 	float Height;
 	float Noise;
+	[branch]
 	if (Swirl > 0.0)
 	{
 		const float Cycle = frac(Time * radians(Storm.SpinDegPerSec) / PlanetGasStormWindUpRadians);
@@ -396,16 +394,16 @@ FPlanetPanels PlanetPanels(float3 UnitPosition, float Seed, float Terrain, FPlan
 	const float3 Rate = sqrt(max(1.0 - UnitPosition * UnitPosition, 1e-3)) * Look.Scale;
 	const float3 Fraction = frac(Lattice);
 	const float3 PlaneDistance = min(Fraction, 1.0 - Fraction) / Rate;
-	float Seam = min(PlaneDistance.x, min(PlaneDistance.y, PlaneDistance.z));
-	float Hash = PlanetHashToUnit(PlanetHashCell(int3(floor(Lattice))).x);
-	if (Hash > 1.0 - PlanetPanelSplitShare)
-	{
-		const float3 FineLattice = Lattice * 2.0;
-		const float3 FineFraction = frac(FineLattice);
-		const float3 FineDistance = min(FineFraction, 1.0 - FineFraction) / (Rate * 2.0);
-		Seam = min(Seam, min(FineDistance.x, min(FineDistance.y, FineDistance.z)));
-		Hash = PlanetHashToUnit(PlanetHashCell(int3(floor(FineLattice))).y);
-	}
+	const float CoarseSeam = min(PlaneDistance.x, min(PlaneDistance.y, PlaneDistance.z));
+	const float CoarseHash = PlanetHashToUnit(PlanetHashCell(int3(floor(Lattice))).x);
+	const float3 FineLattice = Lattice * 2.0;
+	const float3 FineFraction = frac(FineLattice);
+	const float3 FineDistance = min(FineFraction, 1.0 - FineFraction) / (Rate * 2.0);
+	const float FineSeam = min(CoarseSeam, min(FineDistance.x, min(FineDistance.y, FineDistance.z)));
+	const float FineHash = PlanetHashToUnit(PlanetHashCell(int3(floor(FineLattice))).y);
+	const bool bSplit = CoarseHash > 1.0 - PlanetPanelSplitShare;
+	const float Seam = bSplit ? FineSeam : CoarseSeam;
+	const float Hash = bSplit ? FineHash : CoarseHash;
 
 	FPlanetPanels Panels;
 	Panels.Groove = PlanetThinLine(Seam, Look.SeamWidth, PixelSize);
@@ -505,11 +503,7 @@ float3 PlanetHeightToNormal(float3 Position, float3 Normal, float Height, float 
 		* (sign(Determinant) / max(abs(Determinant), 1e-12));
 	float3 Tilt = SurfaceGradient * (Bump * PlanetBumpReliefRatio * RadiusInPositionUnits);
 	// Steep pixels must not turn the normal away from the viewer.
-	const float TiltLength = length(Tilt);
-	if (TiltLength > 1.5)
-	{
-		Tilt *= 1.5 / TiltLength;
-	}
+	Tilt *= min(1.0, 1.5 / max(length(Tilt), 1e-6));
 	return normalize(Normal - Tilt);
 }
 
@@ -790,7 +784,7 @@ float4 PlanetBubbleSurface(
 	const float3 HalfDirection = normalize(SunDirection + ViewDirection);
 	const float NoH = saturate(dot(Normal, HalfDirection));
 	const float VoH = saturate(dot(ViewDirection, HalfDirection));
-	const float Fresnel = pow(1.0 - NoV, Bubble.FresnelPower);
+	const float Fresnel = pow(1.0 - NoV, max(Bubble.FresnelPower, 1e-3));
 
 	const float3 Diffuse = Albedo * SunIlluminance * (NoL / PI);
 	const float Alpha = Square(max(Bubble.Roughness, PlanetBubbleMinRoughness));

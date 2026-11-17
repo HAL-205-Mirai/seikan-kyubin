@@ -73,7 +73,7 @@ float PlanetRingletOpacity(float Across, float AcrossFootprint, float3 AcrossAxi
 	const bool bOutermost = Index > Count - 1.5;
 	float Brightness = lerp(1.0, 0.4 + 0.6 * Random.z, Look.RingletVariation);
 
-	if (bOutermost && Look.ArcCount >= 1.0)
+	if (Look.ArcCount >= 1.0)
 	{
 		// Any two directions across the axis give an angle; the arcs only need it to be steady.
 		const float3 Reference = normalize(cross(RingAxis, abs(RingAxis.x) < 0.9 ? float3(1, 0, 0) : float3(0, 1, 0)));
@@ -84,7 +84,7 @@ float PlanetRingletOpacity(float Across, float AcrossFootprint, float3 AcrossAxi
 		const float InsideArc = smoothstep(0.0, PlanetRingArcEdgeDeg, InPeriodDeg)
 			* (1.0 - smoothstep(Look.ArcLengthDeg - PlanetRingArcEdgeDeg, Look.ArcLengthDeg, InPeriodDeg))
 			* step(FromStartDeg, floor(Look.ArcCount) * ArcPeriodDeg);
-		Brightness = lerp(Look.ArcFaintness, 1.0, InsideArc);
+		Brightness = bOutermost ? lerp(Look.ArcFaintness, 1.0, InsideArc) : Brightness;
 	}
 
 	// Box filter of the ringlet over the footprint; past one cell the footprint holds whole ringlets and gaps.
@@ -133,7 +133,7 @@ float4 PlanetRingMaterial(
 		Density = InsideRing
 			* saturate(0.72 + 0.2 * sin(Across * 26.0 + Look.Seed) + 0.08 * sin(Across * 61.0 + Look.Seed * 2.3));
 	}
-	const float OutsideGap = smoothstep(0.0, max(Look.GapWidth, 1e-3), abs(Across - Look.GapPosition));
+	const float OutsideGap = smoothstep(0.0, max(Look.GapWidth, 1e-6), abs(Across - Look.GapPosition));
 	const float3 Albedo = lerp(Look.InnerColor, Look.OuterColor, smoothstep(0.15, 0.95, Across));
 
 	const float TowardsSun = dot(PositionFromCentre, SunDirection);
