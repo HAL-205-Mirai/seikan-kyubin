@@ -2,14 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Stellar/PlanetVisualDefinition.h"
+#include "Stellar/StarLight.h"
 #include "UObject/PropertyText.h"
 #include "World/PlanetCaptureSettings.h"
 #include "Planet.generated.h"
 
+class AStar;
 class AStellarOrbitActor;
 class UMaterialInterface;
-class UPlanetVisualDefinition;
-struct FPlanetGlow;
 class USceneComponent;
 class USphereComponent;
 class UStaticMesh;
@@ -18,6 +19,8 @@ class UStaticMeshComponent;
 struct FPlanetSpawnParams
 {
 	FName PlanetId;
+	/** None keeps the class's VisualId. */
+	FName VisualId;
 	AStellarOrbitActor* Orbit = nullptr;
 	float TimeScale = 1.f;
 	float InitialPhaseDeg = 0.f;
@@ -26,6 +29,7 @@ struct FPlanetSpawnParams
 	float SpinSpeedDegS = 0.f;
 	float Scale = 1.f;
 	float CollisionScale = 1.f;
+	TArray<TObjectPtr<AStar>> Stars;
 };
 
 // Bodies are transient and rebuilt from the system definition, so actor-level settings would never persist.
@@ -46,7 +50,11 @@ public:
 	UFUNCTION(BlueprintPure, Category="Collision")
 	float GetCollisionRadiusCm() const;
 
-	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass);
+	/** Mesh radius of VisualId in the class's VisualDefinition; None uses the class's own VisualId. */
+	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass, FName VisualId = NAME_None);
+
+	/** Whether the class's VisualDefinition has VisualId. */
+	static bool ClassHasVisual(TSubclassOf<APlanet> PlanetClass, FName VisualId);
 
 	/** The only source of this planet's mesh, material and glow; without it the planet has no mesh. */
 	UPROPERTY(EditDefaultsOnly, Category="Visual") TObjectPtr<UPlanetVisualDefinition> VisualDefinition;
@@ -92,6 +100,18 @@ public:
 	/** Shows CaptureSphere when bDrawCaptureSphere or the console variable asks for it. */
 	void ApplyCaptureSphereVisibility();
 
+	/** The shell that draws the visual's atmosphere; null when the visual has none. Not spun. */
+	UStaticMeshComponent* GetAtmosphereShell() const { return AtmosphereShell; }
+
+	/** The flat cylinder that draws the visual's ring across the spin axis; null when the visual has none. Not spun. */
+	UStaticMeshComponent* GetRing() const { return RingMesh; }
+
+	/** The flat cylinders that draw the visual's orbit lines, one per line with a material. Not spun. */
+	TArray<UStaticMeshComponent*> GetOrbitLines() const { return TArray<UStaticMeshComponent*>(OrbitLineMeshes); }
+
+	/** The shell that draws the visual's shield; null when the visual has none. Not spun. */
+	UStaticMeshComponent* GetShield() const { return ShieldShell; }
+
 	/** A shell just outside the body that draws the surface impulse; hidden until PlayImpulse. Not spun. */
 	UPROPERTY(VisibleAnywhere, Category="Capture") TObjectPtr<UStaticMeshComponent> ImpulseShell;
 	/** Shape and gizmo only: no collision. A flying cargo tests itself against GetCaptureRadius(). */
@@ -110,12 +130,37 @@ private:
 	void ApplyVisualDefinition();
 	void ApplyGlow(const FPlanetGlow& Glow, UStaticMesh* BodyMesh, UMaterialInterface* GlowMaterial);
 	void DestroyGlow();
+	void ApplyAtmosphere(const FPlanetAtmosphere& Atmosphere, UStaticMesh* BodyMesh);
+	void DestroyAtmosphere();
+	void ApplyRing(const FPlanetRing& Ring);
+	void DestroyRing();
+	UStaticMeshComponent* CreateUnspunOverlay(UStaticMesh* Mesh, UMaterialInterface* Material);
+	void ApplyOrbitLines(const TArray<FPlanetOrbitLine>& Lines);
+	void DestroyOrbitLines();
+	void ApplyOrbitLineShapes();
+	void ApplyShield(const FPlanetShield& Shield, UStaticMesh* BodyMesh);
+	void DestroyShield();
+	void ApplySurfacePoleAxis();
+	void ApplySunLight();
 	void ApplyScaleAndCollision();
 	void PlaceAtInitialPhase();
 	bool HasMotion() const;
 
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> GlowMesh;
 	float GlowExtent = 1.f;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> AtmosphereShell;
+	float AtmosphereShellExtent = 1.f;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> RingMesh;
+	// Over the body radius; both 0 without a ring, which the surface material reads as no ring shadow.
+	float RingInnerRadius = 0.f;
+	float RingOuterRadius = 0.f;
+	float RingThickness = 0.f;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> OrbitLineMeshes;
+	// One entry per mesh in OrbitLineMeshes.
+	TArray<FPlanetOrbitLine> OrbitLineShapes;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ShieldShell;
+	float ShieldExtent = 1.f;
+	UPROPERTY(Transient) TArray<TObjectPtr<AStar>> Stars;
 	double ElapsedS = 0.0;
 	bool bInitializedFromSystem = false;
 	bool bReportedMissingMesh = false;

@@ -1,0 +1,848 @@
+// Surface shading steps shared by the planet materials. Include it from a Custom node as "/Project/PlanetSurface.ush".
+// Pixel shader only: the anti-aliased steps and the normal use screen-space derivatives.
+#pragma once
+
+#include "/Project/PlanetNoise.ush"
+
+/** Sun illuminance, in lux, at which the stylize terms have the strength of the prototype. */
+static const float PlanetStylizeReferenceIlluminance = 3.0;
+
+/** Bump = 1 gives a relief of this fraction of the planet radius. */
+static const float PlanetBumpReliefRatio = 0.05;
+/** Half width, in land height, of the soft relief step at each terrace cut. */
+static const float PlanetTerraceReliefHalfWidth = 0.04;
+
+/** 0 below Edge and 1 above it; the step is about one pixel wide. */
+float PlanetAAStep(float Value, float Edge)
+{
+	const float Width = abs(ddx(Value)) + abs(ddy(Value)) + 1e-3;
+	return smoothstep(Edge - Width, Edge + Width, Value);
+}
+
+struct FPlanetHeightRamp
+{
+	float3 Color;
+	float Roughness;
+	float Land;
+	float ReliefHeight;
+};
+
+/** Sea and land colours from one height. Terrace = 1 cuts the land into three flat tones at TerraceCuts. */
+FPlanetHeightRamp PlanetHeightRamp(
+	float Height, float SeaLevel, float Terrace, float2 TerraceCuts, float ShallowBandWidth,
+	float3 DeepColor, float3 ShallowColor, float3 LowColor, float3 MidColor, float3 HighColor,
+	float OceanRoughness, float LandRoughness)
+{
+	FPlanetHeightRamp Ramp;
+	// Without a sea, a height at or below 0 (a crater floor) is still land.
+	const bool bHasSea = SeaLevel > 0.0;
+	Ramp.Land = bHasSea ? PlanetAAStep(Height, SeaLevel) : 1.0;
+	const float LandHeight = saturate((Height - SeaLevel) / max(1.0 - SeaLevel, 1e-3));
+
+	const float LowToMid = lerp(smoothstep(0.0, 0.5, LandHeight), PlanetAAStep(LandHeight, TerraceCuts.x), Terrace);
+	const float MidToHigh = lerp(smoothstep(0.5, 1.0, LandHeight), PlanetAAStep(LandHeight, TerraceCuts.y), Terrace);
+	const float3 LandColor = lerp(lerp(LowColor, MidColor, LowToMid), HighColor, MidToHigh);
+	const float3 SeaColor = lerp(DeepColor, ShallowColor,
+		smoothstep(SeaLevel - max(ShallowBandWidth, 1e-4), SeaLevel, Height));
+	Ramp.Color = lerp(SeaColor, LandColor, Ramp.Land);
+	Ramp.Roughness = lerp(OceanRoughness, LandRoughness, Ramp.Land);
+
+	// The sea is flat. Terraced land rises in two soft steps instead of following the height.
+	const float2 TerraceSteps = smoothstep(
+		TerraceCuts - PlanetTerraceReliefHalfWidth, TerraceCuts + PlanetTerraceReliefHalfWidth, LandHeight);
+	const float TerracedRelief = (TerraceSteps.x + TerraceSteps.y) * 0.2 + Height * 0.3;
+	Ramp.ReliefHeight = lerp(bHasSea ? max(Height, SeaLevel) : Height, TerracedRelief, Terrace);
+	return Ramp;
+}
+
+/** Crater radius in grid cells. The rim ends at 1.5 radii, which must stay within half a cell: see PlanetCraterHeight. */
+static const float2 PlanetCraterRadiusRange = float2(0.15, 0.33);
+/** Height of a crater of full strength: the bowl is twice as deep as the rim is high. */
+static const float PlanetCraterBowlDepth = 0.18;
+static const float PlanetCraterRimHeight = 0.09;
+/** Grid cells per pixel between which the craters fade out; smaller craters would only flicker in the normal. */
+static const float2 PlanetCraterFadeCellsPerPixel = float2(0.08, 0.25);
+
+/**
+ * Height offset of bowl craters with raised rims: one crater in each occupied cell of a 3D grid of Scale cells per radius.
+ * No crater reaches further than half a cell from its centre, so the 8 cells nearest to the position hold every
+ * crater that covers it; a larger crater would need the 27 cells around it.
+ */
+float PlanetCraterHeight(float3 UnitPosition, float Seed, float Scale, float Density)
+{
+	const float3 GridPosition = UnitPosition * Scale + Seed * 0.71;
+	const float CellsPerPixel = max(length(ddx(GridPosition)), length(ddy(GridPosition)));
+	const float Fade = 1.0 - smoothstep(PlanetCraterFadeCellsPerPixel.x, PlanetCraterFadeCellsPerPixel.y, CellsPerPixel);
+	if (Fade <= 0.0)
+	{
+		return 0.0;
+	}
+
+	const float3 FirstCell = floor(GridPosition - 0.5);
+	float Height = 0.0;
+	for (int CellIndex = 0; CellIndex < 8; ++CellIndex)
+	{
+		const float3 Cell = FirstCell + float3(CellIndex & 1, (CellIndex >> 1) & 1, CellIndex >> 2);
+		const uint3 Hash = PlanetHashCell(int3(Cell));
+		// The high halves place the crater; the low halves decide whether the cell has one and how wide it is.
+		const float3 Centre = Cell + float3(Hash >> 16u) * (1.0 / 65536.0);
+		const float2 OccupancyAndSize = float2(Hash.xy & 0xFFFFu) * (1.0 / 65535.0);
+		const float HasCrater = step(OccupancyAndSize.x, Density);
+		const float Radius = lerp(PlanetCraterRadiusRange.x, PlanetCraterRadiusRange.y, OccupancyAndSize.y);
+		const float Distance = length(GridPosition - Centre) / Radius;
+		const float Bowl = min(Distance * Distance - 1.0, 0.0);
+		const float RimFalloff = saturate(1.0 - Square((Distance - 1.0) * 2.0));
+		Height += HasCrater * (Bowl * PlanetCraterBowlDepth + RimFalloff * RimFalloff * PlanetCraterRimHeight);
+	}
+	return Height * Fade;
+}
+
+struct FPlanetPolarCap
+{
+	float3 Color;
+	float Roughness;
+	float ReliefMask;
+	float Ice;
+};
+
+/** Covers both poles; Latitude is the unit position along the pole axis, Terrain breaks up the edge. */
+FPlanetPolarCap PlanetPolarCap(
+	float3 Color, float Roughness, float Latitude, float Terrain,
+	float Amount, float3 CapColor, float CapRoughness, float EdgeNoise)
+{
+	FPlanetPolarCap Cap;
+	const float NoisyLatitude = abs(clamp(Latitude, -1.0, 1.0)) + (Terrain - 0.5) * EdgeNoise;
+	Cap.Ice = Amount > 0.0 ? smoothstep(1.0 - Amount, 1.04 - Amount, NoisyLatitude) : 0.0;
+	Cap.Color = lerp(Color, CapColor, Cap.Ice);
+	Cap.Roughness = lerp(Roughness, CapRoughness, Cap.Ice);
+	Cap.ReliefMask = 1.0 - 0.7 * Cap.Ice;
+	return Cap;
+}
+
+struct FPlanetGasNoise
+{
+	float3 PoleAxis;
+	float Seed;
+	float Scale;
+	float Warp;
+	float Octaves;
+	/** Octaves added on top of Octaves as the camera comes closer. */
+	float CloseOctaves;
+	float FlowOffset;
+	/** The noise is this many times longer to the east than along the pole axis, so it reads as zonal flow. */
+	float Stretch;
+};
+
+/**
+ * Warped fractal noise in about -1..1 at a unit position, stretched around the pole axis.
+ * UnitPixelSize is the width of a pixel on the unit sphere; the caller measures it, so this can run inside a branch.
+ */
+float PlanetGasNoise(float3 UnitPosition, float UnitPixelSize, FPlanetGasNoise Field)
+{
+	const float3 Axial = Field.PoleAxis * dot(UnitPosition, Field.PoleAxis);
+	const float3 Position = (Axial + (UnitPosition - Axial) / max(Field.Stretch, 1e-3)) * Field.Scale + Field.Seed;
+	// The noise is finest along the pole axis, where the position is not stretched.
+	return PlanetFbm3D(Position + PlanetDomainWarp(Position, Field.FlowOffset) * Field.Warp,
+		Field.Octaves, Field.CloseOctaves, UnitPixelSize * Field.Scale);
+}
+
+struct FPlanetGasBands
+{
+	float Seed;
+	/** Bands per unit of latitude. */
+	float Frequency;
+	/** Shift of the bands along the latitude, in bands. 0.5 with a Frequency of 0.5 runs one band from pole to pole. */
+	float Phase;
+	/** How far a noise of 1 moves a band edge, in bands. */
+	float Turbulence;
+	/** 0 alternates the bands between 0 and 1; 1 gives every band a height of its own. */
+	float Variation;
+	/** Half width of the blend between two bands, in bands: 0 is a one-pixel edge, 0.5 a smooth wave. */
+	float Softness;
+	/** How much the noise changes the height inside a band. */
+	float Streaks;
+	/** Extra turbulence at the poles, as a multiple of Turbulence. */
+	float PolarTurbulence;
+};
+
+/**
+ * Height 0..1 of gas-giant bands, each with one flat height. BandPixelWidth is the width of a pixel in bands;
+ * the caller measures it, so this function has no screen-space derivative and can run inside a branch.
+ */
+float PlanetGasBandHeight(float Latitude, float Noise, float BandPixelWidth, FPlanetGasBands Bands)
+{
+	// Band centres sit on the integers, so each pixel blends the two bands nearest to it.
+	const float Turbulence = Bands.Turbulence * (1.0 + Bands.PolarTurbulence * Latitude * Latitude);
+	const float Band = Latitude * Bands.Frequency + Bands.Phase + Noise * Turbulence;
+	const float LowerBand = floor(Band);
+	const float BlendHalfWidth = clamp(max(Bands.Softness, BandPixelWidth), 1e-3, 0.5);
+	const float Blend = smoothstep(0.5 - BlendHalfWidth, 0.5 + BlendHalfWidth, Band - LowerBand);
+
+	float2 Heights;
+	for (int BandIndex = 0; BandIndex < 2; ++BandIndex)
+	{
+		const int Index = int(LowerBand) + BandIndex;
+		const float Random = float(PlanetHashCell(int3(Index, int(floor(Bands.Seed * 16.0)), 0)).x >> 16u) * (1.0 / 65535.0);
+		Heights[BandIndex] = lerp(float(Index & 1), Random, Bands.Variation);
+	}
+	return lerp(Heights.x, Heights.y, Blend) + Noise * Bands.Streaks;
+}
+
+struct FPlanetGasStorm
+{
+	/** 0 turns the storm off: no swirl and no tint. */
+	float Amount;
+	/** Centre of the oval; longitude 0 is an arbitrary direction fixed to the mesh. */
+	float LatitudeDeg;
+	float LongitudeDeg;
+	/** Half extent of the oval in planet radii: to the east, to the north. */
+	float2 Size;
+	/** Rotation of the surface pattern at the centre, in radians; it winds the bands into a spiral. */
+	float Twist;
+	/** The swirl fades out at this many oval radii from the centre. */
+	float Influence;
+	float EdgeSoftness;
+	float RimDarkness;
+	float SpinDegPerSec;
+};
+
+/**
+ * The spin winds the pattern up by this angle at the centre, then starts again. Two copies of the pattern, half a
+ * cycle apart, fade into each other, so the restart is never on screen and the spiral never winds into thin lines.
+ */
+static const float PlanetGasStormWindUpRadians = 2.0;
+
+/**
+ * Gas-giant surface at a unit position: x = height 0..1 for the height ramp, y = how much storm colour to blend in,
+ * z = the noise as 0..1. The storm does not paint over the bands: it rotates the position the bands and the noise
+ * are sampled at, most at its centre, so the bands near it bend and wind into it.
+ */
+float3 PlanetGasSurface(
+	float3 UnitPosition, FPlanetGasNoise Field, FPlanetGasBands Bands, FPlanetGasStorm Storm, float Time)
+{
+	const float Latitude = dot(UnitPosition, Field.PoleAxis);
+	const float BandPixelWidth = (abs(ddx(Latitude)) + abs(ddy(Latitude))) * Bands.Frequency;
+	const float UnitPixelSize = PlanetPixelSize(UnitPosition);
+
+	// Tangent frame at the storm centre, and the position in it with the oval as the unit circle.
+	const float3 Reference = abs(Field.PoleAxis.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+	const float3 EquatorX = normalize(cross(Field.PoleAxis, Reference));
+	const float3 EquatorY = cross(Field.PoleAxis, EquatorX);
+	float2 LatitudeSinCos;
+	float2 LongitudeSinCos;
+	sincos(radians(Storm.LatitudeDeg), LatitudeSinCos.x, LatitudeSinCos.y);
+	sincos(radians(Storm.LongitudeDeg), LongitudeSinCos.x, LongitudeSinCos.y);
+	const float3 Meridian = EquatorX * LongitudeSinCos.y + EquatorY * LongitudeSinCos.x;
+	const float3 Centre = Meridian * LatitudeSinCos.y + Field.PoleAxis * LatitudeSinCos.x;
+	const float3 East = cross(Field.PoleAxis, Meridian);
+	const float3 North = cross(Centre, East);
+	const float2 Size = max(Storm.Size, 1e-4);
+	const float3 Offset = UnitPosition - Centre;
+	const float2 Local = float2(dot(Offset, East), dot(Offset, North)) / Size;
+	// The oval is a cylinder through the sphere: keep only the side the centre is on.
+	const bool bNearStorm = Storm.Amount > 0.0 && dot(UnitPosition, Centre) > 0.0;
+	const float Distance = bNearStorm ? length(Local) : 1e3;
+	const float Swirl = Square(1.0 - saturate(Distance / max(Storm.Influence, 1.0)));
+
+	float Height;
+	float Noise;
+	[branch]
+	if (Swirl > 0.0)
+	{
+		const float Cycle = frac(Time * radians(Storm.SpinDegPerSec) / PlanetGasStormWindUpRadians);
+		const float2 Cycles = float2(Cycle, frac(Cycle + 0.5));
+		float2 Heights;
+		float2 Noises;
+		for (int CopyIndex = 0; CopyIndex < 2; ++CopyIndex)
+		{
+			const float Angle = (Storm.Twist + (Cycles[CopyIndex] - 0.5) * PlanetGasStormWindUpRadians) * Swirl;
+			float AngleSin;
+			float AngleCos;
+			sincos(Angle, AngleSin, AngleCos);
+			const float2 Moved = (float2(Local.x * AngleCos - Local.y * AngleSin, Local.x * AngleSin + Local.y * AngleCos)
+				- Local) * Size;
+			const float3 Swirled = normalize(UnitPosition + East * Moved.x + North * Moved.y);
+			// The spiral packs the pattern closer than the straight pattern the pixel sizes were measured on.
+			Noises[CopyIndex] = PlanetGasNoise(Swirled, UnitPixelSize * (1.0 + abs(Angle)), Field);
+			Heights[CopyIndex] = PlanetGasBandHeight(
+				dot(Swirled, Field.PoleAxis), Noises[CopyIndex], BandPixelWidth * (1.0 + abs(Angle)), Bands);
+		}
+		// Each copy is hidden while its cycle restarts.
+		const float SecondCopy = abs(1.0 - 2.0 * Cycle);
+		Height = lerp(Heights.x, Heights.y, SecondCopy);
+		Noise = lerp(Noises.x, Noises.y, SecondCopy);
+	}
+	else
+	{
+		Noise = PlanetGasNoise(UnitPosition, UnitPixelSize, Field);
+		Height = PlanetGasBandHeight(Latitude, Noise, BandPixelWidth, Bands);
+	}
+
+	const float Inside = 1.0 - smoothstep(1.0 - Storm.EdgeSoftness, 1.0 + Storm.EdgeSoftness + 1e-3, Distance);
+	// A dark ring just inside the edge, as the collar of a real storm.
+	const float Rim = smoothstep(0.55, 0.9, Distance) * Inside;
+	Height = saturate(Height - Rim * Storm.RimDarkness * Storm.Amount);
+	// The light bands keep some of their own colour, so the spiral shows through the tint.
+	const float Tint = Inside * Storm.Amount * lerp(1.0, 0.7, Height);
+	return float3(Height, Tint, saturate(Noise * 0.8 + 0.5));
+}
+
+struct FPlanetMagmaLook
+{
+	float3 GlowColor;
+	float Intensity;
+	/** Height below which the surface is magma. */
+	float Level;
+	/** Strength of the glowing ridged cracks; 0 = none. */
+	float Cracks;
+	/** 0 = steady glow, 1 = full pulse. */
+	float Pulse;
+};
+
+struct FPlanetMagma
+{
+	float3 Color;
+	float ReliefHeight;
+	float3 Emissive;
+};
+
+/**
+ * Glowing magma in the low areas and in ridged cracks; the magma is flat, so the relief stops at its level.
+ * NoisePosition is the unwarped terrain sample position and Warp the terrain warp. Terrain (0..1) varies the pulse,
+ * so the pulse needs no noise sample of its own.
+ */
+FPlanetMagma PlanetApplyMagma(
+	float3 Color, float ReliefHeight, float Height, float Terrain, float3 NoisePosition, float3 Warp, float Ice, float Time,
+	FPlanetMagmaLook Look)
+{
+	const float Low = 1.0 - smoothstep(Look.Level - 0.04, Look.Level + 0.04, Height);
+	const float Ridge = 1.0 - abs(PlanetSimplex3D(NoisePosition * 2.5 + Warp * 1.5 + Time * 0.02));
+	const float Crack = pow(Ridge, 12.0) * Look.Cracks;
+	const float Glow = saturate(Low + Crack) * (1.0 - Ice);
+	const float Pulse = 0.75 + 0.25 * sin(Time * 2.0 + (Terrain - 0.5) * 12.0);
+
+	FPlanetMagma Magma;
+	Magma.Color = lerp(Color, Look.GlowColor * 0.25, Glow);
+	Magma.ReliefHeight = max(ReliefHeight, Look.Level);
+	Magma.Emissive = Look.GlowColor * (Look.Intensity * Glow * lerp(1.0, Pulse, Look.Pulse));
+	return Magma;
+}
+
+/** City lights per planet radius on their 3D grid. */
+static const float PlanetCityGridScale = 22.0;
+/** Mean coverage of a grid cell: a light of radius 0.24 cells, lit in half of the cells. */
+static const float PlanetCityMeanCoverage = 0.09;
+
+/**
+ * Round lights on a 3D grid, half of them lit, gathered into regions by one noise sample at NoisePosition.
+ * When a grid cell is smaller than a few pixels, the lights fade into their mean coverage instead of flickering.
+ */
+float PlanetCityLights(float3 UnitPosition, float3 NoisePosition, float Density)
+{
+	const float Region = smoothstep(1.0 - Density, 1.3 - Density, PlanetSimplex3D(NoisePosition * 2.0 + 40.0) * 0.5 + 0.5);
+	const float3 Grid = UnitPosition * PlanetCityGridScale;
+	const float CellsPerPixel = PlanetPixelSize(Grid);
+	const float Lit = float(PlanetHashCell(int3(floor(Grid))).x >> 31u);
+	const float Light = (1.0 - smoothstep(0.18, 0.3, length(frac(Grid) - 0.5))) * Lit;
+	return Region * lerp(Light, PlanetCityMeanCoverage, smoothstep(0.25, 0.5, CellsPerPixel));
+}
+
+struct FPlanetPanelLook
+{
+	/** Lattice cells per planet radius. */
+	float Scale;
+	/** Groove width, in planet radii. */
+	float SeamWidth;
+};
+
+struct FPlanetPanels
+{
+	/** Plate height, 0 in the grooves. */
+	float Height;
+	/** 1 in the groove; a groove thinner than a pixel fades by its pixel coverage instead of flickering. */
+	float Groove;
+	/** Line at the centre of the groove, half the groove width, for the neon seams. */
+	float Line;
+	/** Random value of the plate, 0 to 1. */
+	float Hash;
+};
+
+/** Share of the lattice cells that split into eight smaller plates, so the lattice reads as machinery, not a globe grid. */
+static const float PlanetPanelSplitShare = 0.35;
+
+float PlanetHashToUnit(uint Hash)
+{
+	return float(Hash >> 8u) * (1.0 / 16777216.0);
+}
+
+/** Thin line of Width around Distance 0, at least one pixel wide; its strength keeps the coverage of the thin line. */
+float PlanetThinLine(float Distance, float Width, float PixelSize)
+{
+	const float DrawnWidth = max(Width, PixelSize);
+	return (1.0 - smoothstep(0.0, DrawnWidth, Distance)) * (Width / DrawnWidth);
+}
+
+/**
+ * Machine plates: a 3D lattice cut by the sphere. Each lattice cell is a raised plate with a grooved border.
+ * Height replaces the terrain height; the terrain adds a small unevenness to each plate.
+ */
+FPlanetPanels PlanetPanels(float3 UnitPosition, float Seed, float Terrain, FPlanetPanelLook Look)
+{
+	const float PixelSize = PlanetPixelSize(UnitPosition);
+	const float3 Lattice = UnitPosition * Look.Scale + Seed * 0.37;
+	// Surface distance to each lattice plane: the plane distance divided by how fast that axis changes along the surface.
+	const float3 Rate = sqrt(max(1.0 - UnitPosition * UnitPosition, 1e-3)) * Look.Scale;
+	const float3 Fraction = frac(Lattice);
+	const float3 PlaneDistance = min(Fraction, 1.0 - Fraction) / Rate;
+	const float CoarseSeam = min(PlaneDistance.x, min(PlaneDistance.y, PlaneDistance.z));
+	const float CoarseHash = PlanetHashToUnit(PlanetHashCell(int3(floor(Lattice))).x);
+	const float3 FineLattice = Lattice * 2.0;
+	const float3 FineFraction = frac(FineLattice);
+	const float3 FineDistance = min(FineFraction, 1.0 - FineFraction) / (Rate * 2.0);
+	const float FineSeam = min(CoarseSeam, min(FineDistance.x, min(FineDistance.y, FineDistance.z)));
+	const float FineHash = PlanetHashToUnit(PlanetHashCell(int3(floor(FineLattice))).y);
+	const bool bSplit = CoarseHash > 1.0 - PlanetPanelSplitShare;
+	const float Seam = bSplit ? FineSeam : CoarseSeam;
+	const float Hash = bSplit ? FineHash : CoarseHash;
+
+	FPlanetPanels Panels;
+	Panels.Groove = PlanetThinLine(Seam, Look.SeamWidth, PixelSize);
+	Panels.Line = PlanetThinLine(Seam, Look.SeamWidth * 0.5, PixelSize);
+	Panels.Height = (0.5 + 0.35 * Hash) * (1.0 - Panels.Groove) + (Terrain - 0.5) * 0.1;
+	Panels.Hash = Hash;
+	return Panels;
+}
+
+struct FPlanetPanelSurface
+{
+	float3 Color;
+	float Roughness;
+	/** Metallic share of the plates: land only. */
+	float Metallic;
+};
+
+/** Per-plate tone and roughness, darker grooves (the cavity is baked into the colour), metallic plates. */
+FPlanetPanelSurface PlanetPanelSurface(float3 Color, float Roughness, float Land, float Groove, float Hash, float PanelMetallic)
+{
+	FPlanetPanelSurface Surface;
+	Surface.Color = Color * (1.0 - (0.15 * Hash + 0.75 * Groove));
+	Surface.Roughness = saturate(Roughness + (Hash - 0.5) * 0.3 + 0.3 * Groove);
+	Surface.Metallic = PanelMetallic * Land;
+	return Surface;
+}
+
+/** Neon in the panel seams, lit only where a narrow wave sweeps over the surface. */
+float PlanetNeonSeams(float3 UnitPosition, float Line, float Time, float Speed)
+{
+	const float Wave = 0.5 + 0.5 * sin(dot(UnitPosition, float3(9.0, 7.0, 5.0)) - Time * Speed);
+	return Line * pow(Wave, 6.0);
+}
+
+/** Width of the bevel strip above a terrace cut, in height units. */
+static const float PlanetBevelStripWidth = 0.03;
+
+/** Light strip just above Edge: the chamfer highlight of a moulded plastic part. Its edges are about one pixel soft. */
+float PlanetBevelStrip(float Value, float Edge)
+{
+	const float Width = abs(ddx(Value)) + abs(ddy(Value)) + 1e-3;
+	const float Offset = Value - Edge;
+	return smoothstep(-Width, Width, Offset) * (1.0 - smoothstep(PlanetBevelStripWidth, PlanetBevelStripWidth + 2.0 * Width, Offset));
+}
+
+/** Toy look: a light strip on the upper edge of each terrace cut. Height is the height that MF_PlanetHeightRamp cuts. */
+float3 PlanetApplyBevel(float3 Color, float Height, float Terrace, float2 TerraceCuts, float Bevel)
+{
+	const float Strips = Terrace * (PlanetBevelStrip(Height, TerraceCuts.x) + PlanetBevelStrip(Height, TerraceCuts.y));
+	return lerp(Color, 1.0, Bevel * 0.35 * saturate(Strips));
+}
+
+/** Glitter flakes per planet radius on their 3D grid. */
+static const float PlanetSparkleGridScale = 40.0;
+
+/**
+ * Glitter flakes that flash with the view angle, on the lit side only. One cell in five has a flake.
+ * The flakes fade out when a grid cell is smaller than a few pixels: a smaller flake would only flicker.
+ */
+float PlanetSparkle(float3 UnitPosition, float3 ViewDirection, float3 Normal, float3 SunDirection, float Time)
+{
+	const float3 Grid = UnitPosition * PlanetSparkleGridScale;
+	const float Fade = 1.0 - smoothstep(0.25, 0.5, PlanetPixelSize(Grid));
+	const uint3 Hash = PlanetHashCell(int3(floor(Grid)));
+	const float3 Random = float3(PlanetHashToUnit(Hash.x), PlanetHashToUnit(Hash.y), PlanetHashToUnit(Hash.z));
+	const float Flake = (1.0 - smoothstep(0.15, 0.4, length(frac(Grid) - 0.5))) * step(0.8, Random.y);
+	const float Flash = pow(max(0.0, sin(dot(ViewDirection, Random * 2.0 - 1.0) * 20.0 + Time * 1.5 + Random.x * 6.2831853)), 12.0);
+	const float Lit = saturate(dot(Normal, SunDirection) * 2.0 + 0.3);
+	return 3.0 * Flake * Flash * Lit * Fade;
+}
+
+/** 1 on the night side, fading out across the terminator; directions are unit vectors in one space. */
+float PlanetNightSide(float3 Normal, float3 SunDirection)
+{
+	return smoothstep(0.15, -0.25, dot(Normal, SunDirection));
+}
+
+/** Cavities are occluded: low relief darkens the ambient light. */
+float PlanetHeightAO(float ReliefHeight, float ReliefMask, float Strength)
+{
+	return lerp(1.0, saturate(0.3 + ReliefHeight * 1.3), Strength * ReliefMask);
+}
+
+/**
+ * Tilts Normal against the height gradient. Surface gradient from screen-space derivatives (Mikkelsen),
+ * so it needs no extra height samples and its strength does not change with distance.
+ * Position and Normal share one space; RadiusInPositionUnits converts the height from planet radii.
+ */
+float3 PlanetHeightToNormal(float3 Position, float3 Normal, float Height, float Bump, float RadiusInPositionUnits)
+{
+	const float3 PositionDdx = ddx(Position);
+	const float3 PositionDdy = ddy(Position);
+	const float3 R1 = cross(PositionDdy, Normal);
+	const float3 R2 = cross(Normal, PositionDdx);
+	const float Determinant = dot(PositionDdx, R1);
+	const float3 SurfaceGradient = (ddx(Height) * R1 + ddy(Height) * R2)
+		* (sign(Determinant) / max(abs(Determinant), 1e-12));
+	float3 Tilt = SurfaceGradient * (Bump * PlanetBumpReliefRatio * RadiusInPositionUnits);
+	// Steep pixels must not turn the normal away from the viewer.
+	Tilt *= min(1.0, 1.5 / max(length(Tilt), 1e-6));
+	return normalize(Normal - Tilt);
+}
+
+float3 PlanetRotateAroundAxis(float3 Position, float3 UnitAxis, float AngleRadians)
+{
+	float AngleSin;
+	float AngleCos;
+	sincos(AngleRadians, AngleSin, AngleCos);
+	return Position * AngleCos + cross(UnitAxis, Position) * AngleSin
+		+ UnitAxis * (dot(UnitAxis, Position) * (1.0 - AngleCos));
+}
+
+struct FPlanetCloudShape
+{
+	float3 PoleAxis;
+	float Time;
+	float SpeedDegPerSec;
+	float Scale;
+	float Seed;
+	float Cover;
+	float Softness;
+	/** About -1..1; bends the cloud shapes. A value that stays on the ground changes the clouds as they drift over it. */
+	float Billow;
+};
+
+/** Cloud coverage 0..1 at a unit position; the layer drifts around the pole axis relative to the ground. */
+float PlanetCloudCoverage(float3 UnitPosition, FPlanetCloudShape Shape, float Octaves)
+{
+	const float3 CloudPosition = PlanetRotateAroundAxis(
+		UnitPosition, Shape.PoleAxis, radians(Shape.Time * Shape.SpeedDegPerSec)) * Shape.Scale + Shape.Seed + 31.7;
+	const float Density = saturate(PlanetFbm3D(CloudPosition + Shape.Billow * 0.5, Octaves) * 0.8 + 0.5);
+	return smoothstep(1.0 - Shape.Cover, 1.0 - Shape.Cover + Shape.Softness + 1e-3, Density);
+}
+
+struct FPlanetClouds
+{
+	float3 Color;
+	float Roughness;
+	float ReliefMask;
+	float Cloud;
+};
+
+/**
+ * Lays a cloud layer over the surface and darkens the ground under it.
+ * The shadow is a second coverage sample of one octave, moved towards the sun; SunDirection is in mesh space.
+ */
+FPlanetClouds PlanetApplyClouds(
+	float3 Color, float Roughness, float ReliefMask, float3 UnitPosition, float3 SunDirection,
+	FPlanetCloudShape Shape, float Octaves, float3 CloudColor, float Shadow, float ShadowOffset)
+{
+	FPlanetClouds Clouds;
+	Clouds.Cloud = PlanetCloudCoverage(UnitPosition, Shape, min(Octaves, 4.0));
+	if (Shadow > 0.0)
+	{
+		const float DaySide = smoothstep(-0.1, 0.2, dot(UnitPosition, SunDirection));
+		const float Shade = PlanetCloudCoverage(UnitPosition + SunDirection * ShadowOffset, Shape, 1.0) * DaySide;
+		Color *= 1.0 - Shadow * 0.75 * Shade * (1.0 - Clouds.Cloud);
+	}
+	Clouds.Color = lerp(Color, CloudColor, Clouds.Cloud);
+	Clouds.Roughness = lerp(Roughness, 1.0, Clouds.Cloud);
+	Clouds.ReliefMask = ReliefMask * (1.0 - Clouds.Cloud);
+	return Clouds;
+}
+
+/**
+ * Stylized light that the lit shading model does not give: a tint on the side away from the sun and a rim.
+ * The result is emitted, so cast shadows do not darken it. Directions are unit vectors in one space;
+ * ViewDirection points from the surface to the camera.
+ */
+float3 PlanetStylizeEmissive(
+	float3 Albedo, float AmbientOcclusion, float3 Normal, float3 ViewDirection, float3 SunDirection,
+	float3 SunIlluminance, float3 ShadeColor, float ShadeStrength,
+	float3 RimColor, float RimIntensity, float RimWidth, float RimSoftness, float RimLightSide)
+{
+	const float SunFacing = dot(Normal, SunDirection);
+	const float3 Shade = Albedo * ShadeColor * (ShadeStrength * AmbientOcclusion * (1.0 - saturate(SunFacing)));
+
+	const float Grazing = 1.0 - saturate(dot(Normal, ViewDirection));
+	const float RimEdge = smoothstep(1.0 - RimWidth, 1.0 - RimWidth + RimSoftness + 1e-3, Grazing);
+	// RimLightSide > 0 keeps the rim on the lit side, < 0 on the dark side, 0 all around.
+	const float RimSide = RimLightSide >= 0.0 ? saturate(SunFacing * 0.5 + 0.5) : saturate(0.5 - SunFacing * 0.5);
+	const float3 Rim = RimColor * (RimIntensity * RimEdge * lerp(1.0, RimSide, abs(RimLightSide)));
+
+	// Only the brightness of the sun scales the terms; its colour must not tint them.
+	const float SunLuminance = dot(SunIlluminance, float3(0.2126, 0.7152, 0.0722));
+	return (Shade + Rim) * (SunLuminance / PlanetStylizeReferenceIlluminance);
+}
+
+/** Share of the Voronoi cells without a dot. */
+static const float PlanetCellEmptyShare = 0.2;
+/** Depth of a full-strength crack and height of a full-strength dot dome, in terrain height. */
+static const float PlanetCellCrackDepth = 0.35;
+static const float PlanetCellDotHeight = 0.3;
+/** A motif whose cell centre is further than this from the surface, in cells, would be cut: the cell stays empty. */
+static const float2 PlanetCellMotifDepthRange = float2(0.22, 0.28);
+
+/** Five-pointed star of tip radius 1 (signed distance, negative inside). Inigo Quilez, MIT licence: https://iquilezles.org/articles/distfunctions2d/ */
+float PlanetStarDistance(float2 p)
+{
+	const float InnerRatio = 0.45;
+	const float2 K1 = float2(0.809016994375, -0.587785252292);
+	const float2 K2 = float2(-0.809016994375, -0.587785252292);
+	p.x = abs(p.x);
+	p -= 2.0 * max(dot(K1, p), 0.0) * K1;
+	p -= 2.0 * max(dot(K2, p), 0.0) * K2;
+	p.x = abs(p.x);
+	p.y -= 1.0;
+	const float2 Edge = InnerRatio * float2(-K1.y, K1.x) - float2(0.0, 1.0);
+	const float h = clamp(dot(p, Edge) / dot(Edge, Edge), 0.0, 1.0);
+	return length(p - Edge * h) * sign(p.y * Edge.x - p.x * Edge.y);
+}
+
+/** Heart of about unit size, top up (signed distance, negative inside). Inigo Quilez, MIT licence: https://iquilezles.org/articles/distfunctions2d/ */
+float PlanetHeartDistance(float2 p)
+{
+	p = p * 0.6 + float2(0.0, 0.55);
+	p.x = abs(p.x);
+	const float2 a = p - float2(0.25, 0.75);
+	const float2 b = p - float2(0.0, 1.0);
+	const float2 c = p - 0.5 * max(p.x + p.y, 0.0);
+	const float Distance = p.y + p.x > 1.0
+		? sqrt(dot(a, a)) - 0.3535534
+		: sqrt(min(dot(b, b), dot(c, c))) * sign(p.x - p.y);
+	return Distance / 0.6;
+}
+
+struct FPlanetCells
+{
+	/** Added to the terrain height: grooves on the borders, a dome per dot. */
+	float HeightOffset;
+	/** 1 on a crack, anti-aliased. */
+	float Crack;
+	/** 1 inside a dot or motif, anti-aliased. */
+	float Dot;
+};
+
+/**
+ * Voronoi cells of Scale cells per radius: cracks on the cell borders and one dot per cell (a fifth stay empty).
+ * Shape 0 draws round dots, 1 stars, 2 hearts; a motif lies in the tangent plane at its cell centre, top towards PoleAxis.
+ * Cracks and Dots (0..1) scale each feature; the relief fades out where a cell is smaller than a few pixels.
+ */
+FPlanetCells PlanetCells(
+	float3 UnitPosition, float3 PoleAxis, float Seed, float Scale,
+	float Cracks, float CrackWidth, float Dots, float DotSize, float Shape)
+{
+	const float3 SeedOffset = Seed * 0.53;
+	const float3 CellPosition = UnitPosition * Scale + SeedOffset;
+	const FPlanetVoronoi Voronoi = PlanetVoronoi(CellPosition);
+	const float Border = Voronoi.F2 - Voronoi.F1;
+	const float DotRadius = DotSize * lerp(0.7, 1.15, frac(Voronoi.Hash * 7.13));
+	float HasDot = step(PlanetCellEmptyShare, frac(Voronoi.Hash * 3.71));
+
+	float DotDistance = Voronoi.F1 - DotRadius;
+	if (Shape > 0.5)
+	{
+		const float3 CentreDirection = normalize(Voronoi.Point - SeedOffset);
+		const float3 North = normalize(PoleAxis - CentreDirection * dot(CentreDirection, PoleAxis) + 1e-5);
+		const float3 Offset = CellPosition - Voronoi.Point;
+		const float2 MotifPosition = float2(dot(Offset, cross(North, CentreDirection)), dot(Offset, North)) / DotRadius;
+		DotDistance = (Shape < 1.5 ? PlanetStarDistance(MotifPosition) : PlanetHeartDistance(MotifPosition)) * DotRadius;
+		HasDot *= 1.0 - smoothstep(PlanetCellMotifDepthRange.x, PlanetCellMotifDepthRange.y, abs(dot(Offset, CentreDirection)));
+	}
+
+	FPlanetCells Cells;
+	const float CrackDrawnWidth = max(CrackWidth, fwidth(Border));
+	Cells.Crack = Cracks * (1.0 - smoothstep(CrackDrawnWidth * 0.5, CrackDrawnWidth, Border));
+	const float DotEdge = fwidth(DotDistance) + 1e-3;
+	Cells.Dot = Dots * HasDot * (1.0 - smoothstep(-DotEdge, DotEdge, DotDistance));
+
+	const float CellsPerPixel = PlanetPixelSize(CellPosition);
+	const float ReliefFade = 1.0 - smoothstep(PlanetCraterFadeCellsPerPixel.x, PlanetCraterFadeCellsPerPixel.y, CellsPerPixel);
+	const float Groove = 1.0 - smoothstep(0.0, CrackWidth * 2.0, Border);
+	const float Dome = HasDot * sqrt(saturate(1.0 - Square(Voronoi.F1 / DotRadius)));
+	Cells.HeightOffset = (Dots * Dome * PlanetCellDotHeight - Cracks * Groove * PlanetCellCrackDepth) * ReliefFade;
+	return Cells;
+}
+
+struct FPlanetCellColor
+{
+	float3 Color;
+	float Roughness;
+};
+
+/** Paints the dots and cracks with CellColor; a dot is 0.3 rougher, and the polar ice hides most of a crack. */
+FPlanetCellColor PlanetCellColor(float3 Color, float Roughness, float Ice, float Crack, float Dot, float3 CellColor)
+{
+	FPlanetCellColor Result;
+	Result.Color = lerp(lerp(Color, CellColor, Dot), CellColor, Crack * (1.0 - 0.7 * Ice));
+	Result.Roughness = lerp(Roughness, min(Roughness + 0.3, 1.0), Dot);
+	return Result;
+}
+
+/** Marble: folds the height into stripes, like stirred paint or milk. */
+float PlanetMarble(float Height, float Frequency)
+{
+	return 0.5 + 0.5 * sin(Height * Frequency * PI);
+}
+
+/**
+ * Light scattered under the surface, emitted so that it can sit on a clear coat: the GBuffer keeps one
+ * shading model per pixel. A soft back scatter on the whole sphere, and a bright glow where the sun is behind
+ * the planet. Opacity 0 scatters most; it only shapes the terms, it does not scale them.
+ */
+float3 PlanetSubsurfaceEmissive(
+	float3 Normal, float3 ViewDirection, float3 SunDirection, float3 SunIlluminance, float3 SubsurfaceColor, float Opacity)
+{
+	const float3 HalfDirection = normalize(SunDirection + ViewDirection);
+	const float InScatter = pow(saturate(dot(SunDirection, -ViewDirection)), 12.0) * lerp(3.0, 0.1, Opacity);
+	const float BackScatter = saturate(dot(Normal, HalfDirection) * Opacity + 1.0 - Opacity) / (2.0 * PI);
+	return SunIlluminance * SubsurfaceColor * lerp(BackScatter, 1.0, InScatter);
+}
+
+/** Film thickness of a height of 0, in nanometres; a height of 1 gives the maximum thickness. */
+static const float PlanetThinFilmMinNm = 100.0;
+/** Sharpness of the sun highlight on the film. */
+static const float PlanetThinFilmHighlightPower = 16.0;
+/** Strength of the film colours on the rim, against the sun highlight. */
+static const float PlanetThinFilmRimWeight = 2.0;
+
+/**
+ * Interference colours of a thin film (two-beam Airy, one reflection on each side of the film), 0..1 per channel.
+ * The emitted colours approximate a thin film, which the legacy shading models have no input for.
+ * The film shows on the rim and in the sun highlight; it reflects no environment.
+ */
+float3 PlanetThinFilmEmissive(
+	float3 Normal, float3 ViewDirection, float3 SunDirection, float3 SunIlluminance,
+	float Height, float MaxThicknessNm, float Ior)
+{
+	const float ThicknessNm = lerp(PlanetThinFilmMinNm, MaxThicknessNm, saturate(Height));
+	const float Facing = saturate(dot(Normal, ViewDirection));
+	const float CosRefracted = sqrt(saturate(1.0 - (1.0 - Facing * Facing) / (Ior * Ior)));
+	const float3 WavelengthsNm = float3(650.0, 532.0, 450.0);
+	const float3 Film = 0.5 - 0.5 * cos(4.0 * PI * Ior * ThicknessNm * CosRefracted / WavelengthsNm);
+
+	const float SunFacing = dot(Normal, SunDirection);
+	const float Rim = pow(1.0 - Facing, 3.0) * saturate(SunFacing * 0.5 + 0.5);
+	const float Highlight = pow(saturate(dot(Normal, normalize(SunDirection + ViewDirection))), PlanetThinFilmHighlightPower)
+		* saturate(SunFacing);
+	const float SunLuminance = dot(SunIlluminance, float3(0.2126, 0.7152, 0.0722));
+	return Film * (PlanetThinFilmRimWeight * Rim + Highlight) * (SunLuminance / PlanetStylizeReferenceIlluminance);
+}
+
+/** Smallest roughness of the bubble highlight: a smaller highlight is under one pixel and flickers. */
+static const float PlanetBubbleMinRoughness = 0.05;
+
+struct FPlanetBubble
+{
+	float3 LowColor;
+	float3 MidColor;
+	float3 HighColor;
+	float Roughness;
+	/** Strength of the rainbow sheen on the rim; it does not follow the light. */
+	float RainbowIntensity;
+	float ThinFilmAmount;
+	float ThinFilmMaxNm;
+	float ThinFilmIor;
+	/** Opacity facing the camera; the silhouette is opaque. */
+	float MinOpacity;
+	float FresnelPower;
+};
+
+/**
+ * Unlit soap bubble for a Translucent material: rgb is the emissive, a is the opacity.
+ * The lighting is computed here (diffuse, GGX highlight, thin film, rainbow sheen), so the highlight can also make the
+ * clear middle opaque, as on a real soap film. Height 0..1 colours the film and shifts the rainbow.
+ * ExtraEmissive (for example the stylized rim) is added and also raises the opacity.
+ */
+float4 PlanetBubbleSurface(
+	float3 Normal, float3 ViewDirection, float3 SunDirection, float3 SunIlluminance, float Height, float Time,
+	FPlanetBubble Bubble, float3 ExtraEmissive)
+{
+	const float SaturatedHeight = saturate(Height);
+	const float3 Albedo = lerp(lerp(Bubble.LowColor, Bubble.MidColor, smoothstep(0.0, 0.5, SaturatedHeight)),
+		Bubble.HighColor, smoothstep(0.5, 1.0, SaturatedHeight));
+
+	const float NoV = saturate(dot(Normal, ViewDirection));
+	const float NoL = saturate(dot(Normal, SunDirection));
+	const float3 HalfDirection = normalize(SunDirection + ViewDirection);
+	const float NoH = saturate(dot(Normal, HalfDirection));
+	const float VoH = saturate(dot(ViewDirection, HalfDirection));
+	const float Fresnel = pow(1.0 - NoV, max(Bubble.FresnelPower, 1e-3));
+
+	const float3 Diffuse = Albedo * SunIlluminance * (NoL / PI);
+	const float Alpha = Square(max(Bubble.Roughness, PlanetBubbleMinRoughness));
+	const float Alpha2 = Alpha * Alpha;
+	const float Distribution = Alpha2 / (PI * Square(NoH * NoH * (Alpha2 - 1.0) + 1.0));
+	const float SpecularFresnel = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
+	const float3 Specular = SunIlluminance * (Distribution * SpecularFresnel / (4.0 * max(VoH * VoH, 1e-3)) * NoL);
+
+	const float3 Film = Bubble.ThinFilmAmount * PlanetThinFilmEmissive(
+		Normal, ViewDirection, SunDirection, SunIlluminance, SaturatedHeight, Bubble.ThinFilmMaxNm, Bubble.ThinFilmIor);
+	// Space has almost no sky to reflect, so the interference colours are emitted: a cheap rainbow from the film
+	// height and the view angle, faint face-on so the middle stays clear.
+	const float Phase = SaturatedHeight * 2.5 + Fresnel * 1.5 + Time * 0.05;
+	const float3 Rainbow = (0.5 + 0.5 * cos(2.0 * PI * (Phase + float3(0.0, 0.33, 0.67))))
+		* (Bubble.RainbowIntensity * (0.05 + 0.95 * Fresnel));
+
+	const float3 Shine = Specular + Film + Rainbow + ExtraEmissive;
+	const float Opacity = max(lerp(Bubble.MinOpacity, 1.0, Fresnel), saturate(max(Shine.r, max(Shine.g, Shine.b))));
+	return float4(Diffuse + Shine, Opacity);
+}
+
+/** Samples of the nebula along the chord through the sphere. */
+static const int PlanetNebulaSteps = 12;
+
+/**
+ * Glowing spiral galaxy inside the unit sphere, in the plane normal to PoleAxis, marched along the chord from the
+ * surface point to the far side. The shell stays opaque: the galaxy is emitted on the front surface.
+ * ViewRay is the unit direction from the camera to the surface, in the space of UnitPosition and PoleAxis.
+ */
+float3 PlanetNebulaEmissive(
+	float3 UnitPosition, float3 PoleAxis, float3 ViewRay, float Time, float3 ColorA, float3 ColorB, float Intensity)
+{
+	// Galaxy frame: y is the pole, xz is the equator plane.
+	const float3 Helper = abs(PoleAxis.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+	const float3 AxisX = normalize(cross(Helper, PoleAxis));
+	const float3 AxisZ = cross(AxisX, PoleAxis);
+	const float3 Start = float3(dot(UnitPosition, AxisX), dot(UnitPosition, PoleAxis), dot(UnitPosition, AxisZ));
+	const float3 Ray = float3(dot(ViewRay, AxisX), dot(ViewRay, PoleAxis), dot(ViewRay, AxisZ));
+
+	const float RayB = dot(Start, Ray);
+	const float RayDisc = RayB * RayB - dot(Start, Start) + 1.0;
+	const float Span = RayDisc > 0.0 ? -RayB + sqrt(RayDisc) : 0.0;
+	const float StepLength = Span / PlanetNebulaSteps;
+
+	float3 Sum = 0.0;
+	float Through = 1.0;
+	for (int Step = 0; Step < PlanetNebulaSteps; Step++)
+	{
+		const float3 P = Start + Ray * (StepLength * (Step + 0.5));
+		const float Radius = length(P.xz);
+		const float Arm = 0.5 + 0.5 * sin(atan2(P.z, P.x) * 2.0 - Radius * 7.0);
+		const float Flow = PlanetSimplex3D(P * 3.0 + float3(0.0, Time * 0.08, 0.0)) * 0.5 + 0.5;
+		const float Density = Arm * Arm * Arm * (1.0 - smoothstep(0.15, 1.0, Radius))
+			* exp(-abs(P.y) * (4.5 - Radius * 2.0)) * (0.35 + Flow);
+		const float Core = exp(-length(P) * 6.0) * 2.5;
+		const float3 Tint = lerp(ColorA, ColorB, smoothstep(0.35, 0.75, Flow + Radius * 0.3));
+		Sum += (Tint * (Density * 4.0) + float3(1.0, 0.85, 1.0) * (Core * 0.5)) * (StepLength * Through);
+		Through *= 0.96;
+	}
+	return Sum * Intensity;
+}

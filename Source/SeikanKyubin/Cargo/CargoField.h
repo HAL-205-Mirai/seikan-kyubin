@@ -142,7 +142,10 @@ protected:
 private:
 	FVector GetCentre() const;
 	TArray<FSphere> GatherObstacles() const;
-	/** The distances from the centre that each moving planet's body passes through, grown by ClearanceCm. */
+	/**
+	 * The distances from the centre that each moving planet or star passes through, grown by its radius and
+	 * ClearanceCm. While the centre itself moves, still bodies sweep distances too.
+	 */
 	TArray<TInterval<double>> GatherSweptRadii() const;
 	bool IsClear(const FVector& Point, const TArray<FSphere>& Obstacles) const;
 	FCargoSpin RollSpin(FRandomStream& Stream) const;

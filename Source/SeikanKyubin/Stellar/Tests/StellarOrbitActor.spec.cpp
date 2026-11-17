@@ -1,9 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
-#include "Components/LineBatchComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "Materials/Material.h"
+#include "ProceduralMeshComponent.h"
 #include "Stellar/StellarOrbitActor.h"
 #include "Stellar/StellarOrbitMath.h"
 #include "Stellar/StellarSystemDefinition.h"
@@ -38,7 +39,7 @@ void FStellarOrbitActorSpec::Define()
 		Definition.Shape = EStellarOrbitShape::Ellipse;
 		Definition.SemiMajorAxis = 2000.f;
 		Definition.SemiMinorAxis = 1000.f;
-		Orbit->InitializeFromDefinition(Definition);
+		Orbit->InitializeFromDefinition(Definition, nullptr);
 		TestEqual(TEXT("identity"), Orbit->OrbitId, Definition.OrbitId);
 		TestEqual(TEXT("major axis"), Orbit->SemiMajorAxis, 2000.f);
 		TestEqual(TEXT("minor axis"), Orbit->SemiMinorAxis, 1000.f);
@@ -50,54 +51,66 @@ void FStellarOrbitActorSpec::Define()
 		}
 	});
 
-	It("draws a closed persistent world-space ring with accurate bounds and alpha", [this]()
+	It("builds a closed ribbon of vertex pairs on the orbit with the line material", [this]()
 	{
 		Orbit->SetActorRotation(FRotator::ZeroRotator);
 		FOrbitDefinition Definition;
 		Definition.SemiMajorAxis = 1000.f;
 		Definition.SemiMinorAxis = 20.f;
-		Orbit->InitializeFromDefinition(Definition);
-		ULineBatchComponent* Lines = Orbit->FindComponentByClass<ULineBatchComponent>();
-		if (!TestNotNull(TEXT("line component"), Lines) ||
-			!TestEqual(TEXT("segments"), Lines->BatchedLines.Num(), Orbit->LineSegments))
+		UMaterialInterface* Material = UMaterial::GetDefaultMaterial(MD_Surface);
+		Orbit->InitializeFromDefinition(Definition, Material);
+		UProceduralMeshComponent* Line = Orbit->FindComponentByClass<UProceduralMeshComponent>();
+		const FProcMeshSection* Section = Line ? Line->GetProcMeshSection(0) : nullptr;
+		if (!TestNotNull(TEXT("ribbon section"), Section) ||
+			!TestEqual(TEXT("one pair per point plus the seam pair"), Section->ProcVertexBuffer.Num(), (Orbit->LineSegments + 1) * 2))
 		{
 			return;
 		}
+		const TArray<FProcMeshVertex>& Vertices = Section->ProcVertexBuffer;
+		const FTransform& ToWorld = Line->GetComponentTransform();
 		TestEqual(TEXT("circle uses major axis"), Orbit->SemiMinorAxis, 1000.f);
-		TestTrue(TEXT("bounds cover the major axis"), Lines->Bounds.SphereRadius >= 1000.0);
-		TestTrue(TEXT("world endpoint"), Lines->BatchedLines[0].Start.Equals(FVector(1500, 0, 0), 0.01));
-		TestTrue(TEXT("closed seam"), Lines->BatchedLines.Last().End.Equals(Lines->BatchedLines[0].Start, 0.01));
-		TestFalse(TEXT("lines never expire by ticking"), Lines->PrimaryComponentTick.bCanEverTick);
-		for (int32 Index = 0; Index < Lines->BatchedLines.Num(); ++Index)
-		{
-			const FBatchedLine& Line = Lines->BatchedLines[Index];
-			TestTrue(TEXT("connected"), Line.End.Equals(Lines->BatchedLines[(Index + 1) % Lines->BatchedLines.Num()].Start, 0.01));
-			TestEqual(TEXT("nonzero thickness"), Line.Thickness, 2.f);
-			TestEqual(TEXT("alpha"), Line.Color.A, 115.f / 255.f);
-		}
+		TestEqual(TEXT("two triangles per segment"), Section->ProcIndexBuffer.Num(), Orbit->LineSegments * 6);
+		TestEqual(TEXT("material"), Line->GetMaterial(0), Material);
+		TestTrue(TEXT("bounds cover the major axis"), Line->Bounds.SphereRadius >= 1000.0);
+		TestTrue(TEXT("first pair on the orbit"), ToWorld.TransformPosition(Vertices[0].Position).Equals(FVector(1500, 0, 0), 0.01));
+		TestTrue(TEXT("pair shares its point"), Vertices[1].Position.Equals(Vertices[0].Position, 0.01));
+		TestTrue(TEXT("closed seam"), Vertices.Last().Position.Equals(Vertices[0].Position, 0.01));
+		TestEqual(TEXT("left side"), Vertices[0].UV0.Y, -1.0);
+		TestEqual(TEXT("right side"), Vertices[1].UV0.Y, 1.0);
+		TestTrue(TEXT("tangent at phase 0"), Vertices[0].Tangent.TangentX.Equals(FVector::YAxisVector, 0.001));
+		TestEqual(TEXT("no collision"), Line->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
 	});
 
-	It("flushes old segments on reconstruction and updates moved endpoints", [this]()
+	It("draws no ribbon without a material", [this]()
+	{
+		FOrbitDefinition Definition;
+		Orbit->InitializeFromDefinition(Definition, nullptr);
+		const UProceduralMeshComponent* Line = Orbit->FindComponentByClass<UProceduralMeshComponent>();
+		TestEqual(TEXT("no section"), Line->GetNumSections(), 0);
+	});
+
+	It("rebuilds the ribbon on reconstruction and follows a moved actor", [this]()
 	{
 		FOrbitDefinition Definition;
 		Definition.Shape = EStellarOrbitShape::Ellipse;
 		Definition.SemiMajorAxis = 2000.f;
 		Definition.SemiMinorAxis = 1000.f;
-		Orbit->InitializeFromDefinition(Definition);
+		Orbit->InitializeFromDefinition(Definition, UMaterial::GetDefaultMaterial(MD_Surface));
 		Orbit->LineSegments = 32;
 		Orbit->SetActorLocation(FVector(2000, 3000, 4000));
 		Orbit->RerunConstructionScripts();
-		ULineBatchComponent* Lines = Orbit->FindComponentByClass<ULineBatchComponent>();
-		if (!TestNotNull(TEXT("line component"), Lines) || !TestEqual(TEXT("only new segments"), Lines->BatchedLines.Num(), 32))
+		UProceduralMeshComponent* Line = Orbit->FindComponentByClass<UProceduralMeshComponent>();
+		const FProcMeshSection* Section = Line ? Line->GetProcMeshSection(0) : nullptr;
+		if (!TestNotNull(TEXT("ribbon section"), Section) || !TestEqual(TEXT("only new pairs"), Section->ProcVertexBuffer.Num(), 66))
 		{
 			return;
 		}
-		TestTrue(TEXT("moved endpoint"), Lines->BatchedLines[0].Start.Equals(Orbit->GetOrbitPosition(0), 0.01));
-		TestTrue(TEXT("updated bounds origin"), Lines->Bounds.Origin.Equals(Orbit->GetActorLocation(), 0.01));
+		const FVector FirstPoint = Line->GetComponentTransform().TransformPosition(Section->ProcVertexBuffer[0].Position);
+		TestTrue(TEXT("moved point"), FirstPoint.Equals(Orbit->GetOrbitPosition(0), 0.01));
+		TestTrue(TEXT("updated bounds origin"), Line->Bounds.Origin.Equals(Orbit->GetActorLocation(), 0.01));
 		Orbit->LineSegments = 0;
 		Orbit->RerunConstructionScripts();
-		Lines = Orbit->FindComponentByClass<ULineBatchComponent>();
-		TestEqual(TEXT("minimum closed polygon"), Lines->BatchedLines.Num(), 3);
+		TestEqual(TEXT("minimum closed polygon"), Line->GetProcMeshSection(0)->ProcVertexBuffer.Num(), 8);
 	});
 }
 

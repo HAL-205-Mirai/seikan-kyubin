@@ -86,7 +86,7 @@ void FStellarPlanetBaseSpec::Define()
 		Definition.Shape = EStellarOrbitShape::Ellipse;
 		Definition.SemiMajorAxis = 4000.f;
 		Definition.SemiMinorAxis = 2000.f;
-		Orbit->InitializeFromDefinition(Definition);
+		Orbit->InitializeFromDefinition(Definition, nullptr);
 		const FTransform SpawnTransform(FRotator(10, 40, 20), FVector(1, 2, 3), FVector(5.f));
 		APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), SpawnTransform);
 		PlanetVisual->ApplyTo(*Planet);
@@ -133,7 +133,7 @@ void FStellarPlanetBaseSpec::Define()
 		TestTrue(TEXT("rotation retained"), Star->GetActorQuat().Equals(Transform.GetRotation(), 0.001));
 		TestEqual(TEXT("actor scale fixed"), Star->GetActorScale3D(), FVector::OneVector);
 		TestEqual(TEXT("mesh scale"), Mesh->GetRelativeScale3D(), FVector(3.f));
-		TestEqual(TEXT("mesh parent"), Mesh->GetAttachParent(), Star->GetRootComponent());
+		TestEqual(TEXT("mesh pivot on the root"), Mesh->GetAttachParent()->GetAttachParent(), Star->GetRootComponent());
 		TestTrue(TEXT("mesh centered"), Mesh->Bounds.Origin.Equals(Star->GetActorLocation(), 0.01));
 		const USphereComponent* Collision = Star->FindComponentByClass<USphereComponent>();
 		TestEqual(TEXT("star collision radius"), Collision->GetScaledSphereRadius(), Star->GetBodyRadiusCm());
@@ -168,6 +168,24 @@ void FStellarPlanetBaseSpec::Define()
 	It("centers an offset mesh independently of an engine asset pivot", [this]()
 	{
 		TestEqual(TEXT("scaled offset"), StellarOrbitMath::CenteredMeshOffset(FVector(10, 0, -5), 2.f), FVector(-20, 0, 10));
+	});
+
+	It("gives the surface material the normalised spin axis as its pole, and +Z for a zero axis", [this]()
+	{
+		if (!Sphere) return;
+		const auto PoleOf = [this](const FVector& SpinAxis)
+		{
+			APlanet* Planet = World->SpawnActorDeferred<APlanet>(APlanet::StaticClass(), FTransform::Identity);
+			PlanetVisual->ApplyTo(*Planet);
+			FPlanetSpawnParams Params;
+			Params.SpinAxis = SpinAxis;
+			Planet->InitializeFromSystem(Params);
+			Planet->FinishSpawning(FTransform::Identity);
+			const TArray<float>& Data = Planet->FindComponentByClass<UStaticMeshComponent>()->GetCustomPrimitiveData().Data;
+			return Data.Num() >= 3 ? FVector(Data[0], Data[1], Data[2]) : FVector::ZeroVector;
+		};
+		TestEqual(TEXT("normalised axis"), PoleOf(FVector(0, 2, 0)), FVector::RightVector);
+		TestEqual(TEXT("zero axis"), PoleOf(FVector::ZeroVector), FVector::UpVector);
 	});
 
 	It("drops a mesh not taken from a visual definition, returns zero radii, and preserves unbound placement", [this]()

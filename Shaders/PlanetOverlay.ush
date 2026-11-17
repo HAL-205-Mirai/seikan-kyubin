@@ -1,0 +1,202 @@
+// Overlays around a planet that do not spin with it: orbit lines with running pulses, and the hexagon shield.
+// Include it from a Custom node as "/Project/PlanetOverlay.ush". Pixel shader only.
+#pragma once
+
+#include "/Project/PlanetSurface.ush"
+
+/** One orbit line: a circle around the planet centre. Lengths in world units unless noted. */
+struct FPlanetOrbitShape
+{
+	/** Normal of the line's plane, length 1. */
+	float3 Axis;
+	/** Direction in the plane where a turn starts (u = 0), length 1, perpendicular to Axis. */
+	float3 Reference;
+	float BodyRadius;
+	/** In body radii. */
+	float Radius;
+};
+
+struct FPlanetOrbitLook
+{
+	float3 Color;
+	float Intensity;
+	float Pulses;
+	/** Fraction of the gap between two pulses that one pulse covers. */
+	float PulseLength;
+	/** Turns per second; the sign sets the direction. */
+	float Speed;
+	/** Shift of the pulses, in fractions of the gap between two pulses. */
+	float Phase;
+};
+
+/** Half width of the line, in body radii: the tube radius of the prototype. */
+static const float PlanetOrbitHalfWidth = 0.0067;
+/** Brightness between two pulses, as a fraction of Intensity. */
+static const float PlanetOrbitBase = 0.15;
+/** Smallest drawn width of the line, in pixels. */
+static const float PlanetOrbitMinPixels = 1.5;
+
+static const float PlanetOrbitNoHit = 1e30;
+
+/**
+ * Refines a point near the circle into the ray's closest approach to the circle's tangent line there, and returns
+ * (distance along the ray, distance from the circle) at that ray point. The circle distance is measured exactly,
+ * so a tangent line that passes the ray where the circle has already curved away gives no false hit.
+ */
+float2 PlanetOrbitClosestApproach(float3 RayOrigin, float3 RayDirection, float RayDistance, FPlanetOrbitShape Shape)
+{
+	const float CircleRadius = Shape.Radius * Shape.BodyRadius;
+	const float3 Point = RayOrigin + RayDirection * RayDistance;
+	const float3 PointInPlane = Point - Shape.Axis * dot(Point, Shape.Axis);
+	const float3 Outward = normalize(PointInPlane + Shape.Reference * 1e-3);
+	const float3 Tangent = cross(Shape.Axis, Outward);
+	const float3 FromCircle = RayOrigin - Outward * CircleRadius;
+	const float AlongBoth = dot(RayDirection, Tangent);
+	const float Denominator = 1.0 - AlongBoth * AlongBoth;
+	const float Refined = Denominator > 1e-4
+		? (AlongBoth * dot(Tangent, FromCircle) - dot(RayDirection, FromCircle)) / Denominator
+		: RayDistance;
+
+	const float3 Closest = RayOrigin + RayDirection * Refined;
+	const float AlongAxis = dot(Closest, Shape.Axis);
+	const float Across = length(Closest - Shape.Axis * AlongAxis) - CircleRadius;
+	return float2(Refined, sqrt(Across * Across + AlongAxis * AlongAxis));
+}
+
+float2 PlanetOrbitNearer(float2 Best, float2 Candidate, float SceneDistance)
+{
+	const bool bVisible = Candidate.x > 0.0 && Candidate.x < SceneDistance;
+	return bVisible && Candidate.y < Best.y ? Candidate : Best;
+}
+
+/**
+ * Emissive colour of an orbit line along a view ray from the camera. The line is a thin tube around a circle; the
+ * ray's closest approach to it starts from three points near the circle: where the ray crosses the line's plane, and
+ * where it crosses the cylinder of the line's radius (twice). The tube is never narrower than PlanetOrbitMinPixels;
+ * a wider drawn tube is dimmer by the same factor, so a far line fades instead of breaking up.
+ * CameraFromCentre is relative to the planet centre. SceneDistance is the distance along the ray to the opaque scene.
+ * PixelAngle is the angle, in radians, between two neighbouring pixels.
+ */
+float3 PlanetOrbitLine(
+	float3 CameraFromCentre, float3 RayDirection, float SceneDistance, float PixelAngle, float Time,
+	FPlanetOrbitShape Shape, FPlanetOrbitLook Look)
+{
+	float2 Best = float2(0.0, PlanetOrbitNoHit);
+
+	const float DirectionAlongAxis = dot(RayDirection, Shape.Axis);
+	const float OriginAlongAxis = dot(CameraFromCentre, Shape.Axis);
+	if (abs(DirectionAlongAxis) > 1e-5)
+	{
+		const float ToPlane = -OriginAlongAxis / DirectionAlongAxis;
+		Best = PlanetOrbitNearer(Best, PlanetOrbitClosestApproach(CameraFromCentre, RayDirection, ToPlane, Shape), SceneDistance);
+	}
+
+	const float3 OriginInPlane = CameraFromCentre - Shape.Axis * OriginAlongAxis;
+	const float3 DirectionInPlane = RayDirection - Shape.Axis * DirectionAlongAxis;
+	const float CircleRadius = Shape.Radius * Shape.BodyRadius;
+	const float A = dot(DirectionInPlane, DirectionInPlane);
+	const float B = dot(OriginInPlane, DirectionInPlane);
+	const float Discriminant = B * B - A * (dot(OriginInPlane, OriginInPlane) - CircleRadius * CircleRadius);
+	if (A > 1e-8 && Discriminant > 0.0)
+	{
+		const float Root = sqrt(Discriminant);
+		Best = PlanetOrbitNearer(Best, PlanetOrbitClosestApproach(CameraFromCentre, RayDirection, (-B - Root) / A, Shape), SceneDistance);
+		Best = PlanetOrbitNearer(Best, PlanetOrbitClosestApproach(CameraFromCentre, RayDirection, (-B + Root) / A, Shape), SceneDistance);
+	}
+
+	const float HalfWidth = PlanetOrbitHalfWidth * Shape.BodyRadius;
+	const float MinHalfWidth = 0.5 * PlanetOrbitMinPixels * Best.x * PixelAngle;
+	const float Coverage = PlanetThinLine(Best.y, HalfWidth, MinHalfWidth);
+
+	const float3 Point = CameraFromCentre + RayDirection * Best.x;
+	const float3 Side = cross(Shape.Axis, Shape.Reference);
+	// Per pixel, so the turn has no seam at +-PI.
+	const float Turn = atan2(dot(Point, Side), dot(Point, Shape.Reference)) / (2.0 * PI);
+	float Position = frac((Turn - Time * Look.Speed) * Look.Pulses + Look.Phase);
+	// The bright head leads in either direction.
+	Position = Look.Speed < 0.0 ? 1.0 - Position : Position;
+	float Pulse = smoothstep(1.0 - Look.PulseLength, 1.0, Position);
+	Pulse *= Pulse;
+	// A select, not a product: without a hit the turn can be atan2(0, 0), and NaN * 0 stays NaN.
+	return Coverage > 0.0 ? Look.Color * (Look.Intensity * (PlanetOrbitBase + 3.0 * Pulse) * Coverage) : 0.0;
+}
+
+struct FPlanetShieldLook
+{
+	float3 Color;
+	float Intensity;
+	/** Hexagons around the equator; rounded to an integer, so the grid wraps without a seam. */
+	float HexCount;
+	/** Impacts per second; 0 = none. */
+	float HitRate;
+};
+
+/** Line width of the hexagon border, in grid units (one hexagon is one unit wide). */
+static const float PlanetShieldLineWidth = 0.05;
+static const float PlanetShieldHexRowHeight = 0.8660254;
+
+/** GLSL mod: the result has the sign of the divisor. HLSL fmod keeps the sign of the dividend. */
+float2 PlanetFloorMod(float2 Value, float2 Divisor)
+{
+	return Value - Divisor * floor(Value / Divisor);
+}
+
+/** Nearest hexagon of a grid of rows with alternate offset. xy: offset from its centre, zw: its centre. */
+float4 PlanetHexCell(float2 Grid)
+{
+	const float2 Period = float2(1.0, 2.0 * PlanetShieldHexRowHeight);
+	const float2 Half = 0.5 * Period;
+	const float2 EvenRow = PlanetFloorMod(Grid, Period) - Half;
+	const float2 OddRow = PlanetFloorMod(Grid - Half, Period) - Half;
+	const float2 Offset = dot(EvenRow, EvenRow) < dot(OddRow, OddRow) ? EvenRow : OddRow;
+	return float4(Offset, Grid - Offset);
+}
+
+/**
+ * Emissive colour of the hexagon shield at a shell pixel. Direction is the unit direction from the shell centre and
+ * PoleAxis the spin axis, both in the same (local) space; the hexagons lie on the latitude-longitude grid around
+ * PoleAxis and fade out near the poles, where that grid squeezes. FacingCamera is |N . V| in any space.
+ * Glow: a Fresnel rim, the hexagon borders with a slow per-cell shimmer, and impacts: a ring of lit cells grows from
+ * a random point, one impact every 1 / HitRate seconds.
+ */
+float3 PlanetShieldGlow(float3 Direction, float3 PoleAxis, float FacingCamera, float Time, FPlanetShieldLook Look)
+{
+	const float HexCount = max(round(Look.HexCount), 1.0);
+	const float3 Reference = normalize(cross(PoleAxis, abs(PoleAxis.x) < 0.9 ? float3(1, 0, 0) : float3(0, 1, 0)));
+	const float3 Side = cross(PoleAxis, Reference);
+	const float Latitude = asin(clamp(dot(Direction, PoleAxis), -1.0, 1.0));
+	const float Longitude = atan2(dot(Direction, Side), dot(Direction, Reference));
+	const float2 Grid = float2(Longitude / (2.0 * PI) + 0.5, Latitude / PI + 0.5) * float2(HexCount, HexCount * 0.5);
+	const float4 Hex = PlanetHexCell(Grid);
+	const float2 Folded = abs(Hex.xy);
+	const float Edge = 0.5 - max(dot(Folded, float2(0.5, PlanetShieldHexRowHeight)), Folded.x);
+	// Grid units per pixel, from the direction change per pixel: the atan2 seam would break fwidth(Grid).
+	// One grid unit is a wider arc towards the poles, so the longitude units per pixel grow with 1 / cos(latitude).
+	const float PixelSize = length(fwidth(Direction)) * HexCount / (2.0 * PI * max(cos(Latitude), 0.05));
+	const float Line = PlanetThinLine(Edge, PlanetShieldLineWidth, PixelSize);
+	const float Polar = 1.0 - smoothstep(0.8, 0.97, abs(dot(Direction, PoleAxis)));
+	const float Fresnel = pow(1.0 - saturate(FacingCamera), 2.5);
+
+	const float CellLongitude = (Hex.z / HexCount - 0.5) * 2.0 * PI;
+	const float CellLatitude = (Hex.w / (HexCount * 0.5) - 0.5) * PI;
+	const float3 CellDirection = cos(CellLatitude) * (cos(CellLongitude) * Reference + sin(CellLongitude) * Side)
+		+ sin(CellLatitude) * PoleAxis;
+	const float HitTime = Time * Look.HitRate;
+	const float HitAge = frac(HitTime);
+	const uint3 HitHash = PlanetHashCell(int3(int(floor(HitTime)), 41, 7));
+	const float3 HitDirection = normalize(
+		float3(PlanetHashToUnit(HitHash.x), PlanetHashToUnit(HitHash.y), PlanetHashToUnit(HitHash.z)) * 2.0 - 0.999);
+	const float HitAngle = acos(clamp(dot(CellDirection, HitDirection), -1.0, 1.0));
+	const float Flash = Look.HitRate > 0.0
+		? (1.0 - smoothstep(0.0, 0.15, abs(HitAngle - HitAge * 1.4))) * (1.0 - HitAge) : 0.0;
+
+	// Cell index wraps with the grid, so the cell on the seam has one shimmer phase.
+	const int CellsAround = int(2.0 * HexCount);
+	const int CellColumn = ((int(round(Hex.z * 2.0)) % CellsAround) + CellsAround) % CellsAround;
+	const int CellRow = int(round(Hex.w / PlanetShieldHexRowHeight));
+	const float Shimmer = 0.5 + 0.5 * sin(Time * 1.5 + PlanetHashToUnit(PlanetHashCell(int3(CellColumn, CellRow, 0)).x) * 2.0 * PI);
+
+	const float Glow = Fresnel * 0.5 + Line * Polar * (0.12 + 0.6 * Fresnel) * (0.6 + 0.4 * Shimmer)
+		+ Flash * (0.4 + 1.2 * Line);
+	return Look.Color * (Look.Intensity * Glow);
+}

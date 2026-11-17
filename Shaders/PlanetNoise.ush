@@ -1,0 +1,178 @@
+// Procedural noise shared by the planet materials. Include it from a Custom node as "/Project/PlanetNoise.ush".
+#pragma once
+
+// 3D simplex noise: Ashima Arts / Stefan Gustavson, MIT licence. https://github.com/ashima/webgl-noise
+float3 PlanetMod289(float3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+float4 PlanetMod289(float4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+float4 PlanetPermute(float4 x) { return PlanetMod289(((x * 34.0) + 10.0) * x); }
+
+/** Simplex noise in about -1..1, and its slope along each axis. */
+float PlanetSimplex3DWithGradient(float3 v, out float3 Gradient)
+{
+	const float2 C = float2(1.0 / 6.0, 1.0 / 3.0);
+	const float4 D = float4(0.0, 0.5, 1.0, 2.0);
+	float3 i = floor(v + dot(v, C.yyy));
+	float3 x0 = v - i + dot(i, C.xxx);
+	float3 g = step(x0.yzx, x0.xyz);
+	float3 l = 1.0 - g;
+	float3 i1 = min(g.xyz, l.zxy);
+	float3 i2 = max(g.xyz, l.zxy);
+	float3 x1 = x0 - i1 + C.xxx;
+	float3 x2 = x0 - i2 + C.yyy;
+	float3 x3 = x0 - D.yyy;
+	i = PlanetMod289(i);
+	float4 p = PlanetPermute(PlanetPermute(PlanetPermute(
+		i.z + float4(0.0, i1.z, i2.z, 1.0)) + i.y + float4(0.0, i1.y, i2.y, 1.0)) + i.x + float4(0.0, i1.x, i2.x, 1.0));
+	float3 ns = 0.142857142857 * D.wyz - D.xzx;
+	float4 j = p - 49.0 * floor(p * ns.z * ns.z);
+	float4 x_ = floor(j * ns.z);
+	float4 y_ = floor(j - 7.0 * x_);
+	float4 x = x_ * ns.x + ns.yyyy;
+	float4 y = y_ * ns.x + ns.yyyy;
+	float4 h = 1.0 - abs(x) - abs(y);
+	float4 b0 = float4(x.xy, y.xy);
+	float4 b1 = float4(x.zw, y.zw);
+	float4 s0 = floor(b0) * 2.0 + 1.0;
+	float4 s1 = floor(b1) * 2.0 + 1.0;
+	float4 sh = -step(h, float4(0.0, 0.0, 0.0, 0.0));
+	float4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+	float4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+	float3 p0 = float3(a0.xy, h.x);
+	float3 p1 = float3(a0.zw, h.y);
+	float3 p2 = float3(a1.xy, h.z);
+	float3 p3 = float3(a1.zw, h.w);
+	float4 norm = 1.79284291400159 - 0.85373472095314 * float4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3));
+	p0 *= norm.x;
+	p1 *= norm.y;
+	p2 *= norm.z;
+	p3 *= norm.w;
+	const float4 m = max(0.5 - float4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+	const float4 m2 = m * m;
+	const float4 m4 = m2 * m2;
+	const float4 pdotx = float4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3));
+	const float4 Falloff = m2 * m * pdotx;
+	Gradient = 105.0 * (-8.0 * (Falloff.x * x0 + Falloff.y * x1 + Falloff.z * x2 + Falloff.w * x3)
+		+ m4.x * p0 + m4.y * p1 + m4.z * p2 + m4.w * p3);
+	return 105.0 * dot(m4, pdotx);
+}
+
+/** Simplex noise in about -1..1. */
+float PlanetSimplex3D(float3 v)
+{
+	float3 UnusedGradient;
+	return PlanetSimplex3DWithGradient(v, UnusedGradient);
+}
+
+/**
+ * Three independent 32-bit values from an integer cell. PCG3D (Jarzynski and Olano 2020, https://jcgt.org/published/0009/03/02/):
+ * integer arithmetic gives the same result on every GPU, which a sin-based hash does not.
+ */
+uint3 PlanetHashCell(int3 Cell)
+{
+	uint3 v = uint3(Cell) * 1664525u + 1013904223u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	v ^= v >> 16u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	return v;
+}
+
+struct FPlanetVoronoi
+{
+	/** Distance to the nearest feature point, in cells. */
+	float F1;
+	/** Distance to the second nearest feature point; F2 − F1 is 0 on a cell border. */
+	float F2;
+	/** Random value of the nearest cell, 0 to 1. */
+	float Hash;
+	/** Nearest feature point, in the units of Position. */
+	float3 Point;
+};
+
+/** 3D Voronoi with one random feature point per unit cell; the 27 cells around Position hold both nearest points. */
+FPlanetVoronoi PlanetVoronoi(float3 Position)
+{
+	const float3 BaseCell = floor(Position);
+	FPlanetVoronoi Voronoi;
+	Voronoi.F1 = 8.0;
+	Voronoi.F2 = 8.0;
+	Voronoi.Hash = 0.0;
+	Voronoi.Point = Position;
+	for (int CellIndex = 0; CellIndex < 27; ++CellIndex)
+	{
+		const float3 Cell = BaseCell + float3(CellIndex % 3, (CellIndex / 3) % 3, CellIndex / 9) - 1.0;
+		const uint3 Hash = PlanetHashCell(int3(Cell));
+		// The high 24 bits place the point; the low 8 bits of two channels give the cell its random value.
+		const float3 FeaturePoint = Cell + float3(Hash >> 8u) * (1.0 / 16777216.0);
+		const float Distance = length(FeaturePoint - Position);
+		const bool bNearest = Distance < Voronoi.F1;
+		const float CellHash = float((Hash.x & 0xFFu) | ((Hash.y & 0xFFu) << 8u)) * (1.0 / 65535.0);
+		Voronoi.F2 = min(Voronoi.F2, max(Voronoi.F1, Distance));
+		Voronoi.F1 = min(Voronoi.F1, Distance);
+		Voronoi.Hash = bNearest ? CellHash : Voronoi.Hash;
+		Voronoi.Point = bNearest ? FeaturePoint : Voronoi.Point;
+	}
+	return Voronoi;
+}
+
+static const float PlanetFbmLacunarity = 2.03;
+static const int PlanetFbmMaxOctaves = 10;
+/** A close-up octave is added only when its features are wider than this many pixels; a finer one would flicker. */
+static const float PlanetFbmMinFeaturePixels = 3.0;
+
+/** Width of one pixel in the units of Position. Screen-space derivatives: pixel shader only, and not inside a branch. */
+float PlanetPixelSize(float3 Position)
+{
+	return max(length(ddx(Position)), length(ddy(Position)));
+}
+
+/**
+ * Sum of octaves, each half the amplitude of the one before; about -1..1.
+ * Octaves are always summed. Up to CloseOctaves more fade in as the camera comes closer: PixelSize is the width
+ * of a pixel in the units of p, and octave n has features of about 1 / Lacunarity^n of those units.
+ */
+float PlanetFbm3D(float3 p, float Octaves, float CloseOctaves, float PixelSize)
+{
+	const float ResolvedOctaves = 1.0
+		- log2(max(PixelSize, 1e-6) * PlanetFbmMinFeaturePixels) / log2(PlanetFbmLacunarity);
+	const float OctaveCount = clamp(ResolvedOctaves, Octaves, Octaves + max(CloseOctaves, 0.0));
+
+	float Sum = 0.0;
+	float Amplitude = 0.5;
+	for (int Octave = 0; Octave < PlanetFbmMaxOctaves; ++Octave)
+	{
+		// The last octave has a partial weight, so it fades in instead of popping.
+		const float Weight = saturate(OctaveCount - float(Octave));
+		if (Weight <= 0.0)
+		{
+			break;
+		}
+		Sum += Amplitude * Weight * PlanetSimplex3D(p);
+		p = p * PlanetFbmLacunarity + 11.7;
+		Amplitude *= 0.5;
+	}
+	return Sum;
+}
+
+/** The same sum at every distance: no close-up octaves. */
+float PlanetFbm3D(float3 p, float Octaves)
+{
+	return PlanetFbm3D(p, Octaves, 0.0, 1.0);
+}
+
+/** The slope of simplex noise has this many times the spread of its value (measured over 200000 samples). */
+static const float PlanetSimplexGradientSpread = 4.44;
+
+/**
+ * Three values, each about -1..1, that displace a sample position; FlowOffset animates them.
+ * They are the slope of one noise sample: one evaluation instead of three.
+ */
+float3 PlanetDomainWarp(float3 p, float FlowOffset)
+{
+	float3 Gradient;
+	PlanetSimplex3DWithGradient(p * 0.7 + float3(0.0, 0.0, FlowOffset), Gradient);
+	return Gradient / PlanetSimplexGradientSpread;
+}

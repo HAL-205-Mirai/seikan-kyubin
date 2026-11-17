@@ -3,11 +3,14 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "UObject/PropertyText.h"
+#include "Stellar/StarLight.h"
+#include "Stellar/StarMotion.h"
 #include "Stellar/StellarValidation.h"
 #include "StellarSystemDefinition.generated.h"
 
 class APlanet;
 class AStar;
+class UMaterialInstance;
 
 UENUM(BlueprintType)
 enum class EStellarOrbitShape : uint8
@@ -29,6 +32,10 @@ struct SEIKANKYUBIN_API FStarDefinition
 	UPROPERTY(EditAnywhere, Category="Transform") FTransform InitialTransform = FTransform::Identity;
 	/** Mesh scale; the body and collision radius is the mesh bounds radius times this value. */
 	UPROPERTY(EditAnywhere, Category="Transform", meta=(ClampMin="0.001")) float Scale = 1.f;
+	/** The light the star gives its system; the planets' materials take their sun from it. */
+	UPROPERTY(EditAnywhere, Category="Light") FStarLight Light;
+	/** Spin, sway and orbit around the system centre; all zero keeps the star still. */
+	UPROPERTY(EditAnywhere, Category="Motion") FStarMotion Motion;
 };
 
 USTRUCT(BlueprintType)
@@ -59,6 +66,8 @@ struct SEIKANKYUBIN_API FPlanetDefinition
 	UPROPERTY(VisibleAnywhere, Category="Identity") FName PlanetId;
 	/** The planet Blueprint to spawn; must derive from APlanet and select a visual with a mesh. */
 	UPROPERTY(EditAnywhere, Category="Class") TSoftClassPtr<APlanet> PlanetClass;
+	/** The look in PlanetClass's VisualDefinition; None uses the class's own VisualId. */
+	UPROPERTY(EditAnywhere, Category="Visual", meta=(GetOptions="GetVisualIdOptions")) FName VisualId;
 	/** The orbit this planet moves on. */
 	UPROPERTY(EditAnywhere, Category="Orbit", meta=(GetOptions="GetOrbitIdOptions")) FName OrbitId;
 	/** Start position on the orbit, in degrees; 0 is the orbit's local +X axis, 90 is +Y. */
@@ -87,21 +96,25 @@ class SEIKANKYUBIN_API UStellarSystemDefinition : public UDataAsset
 public:
 	/** Multiplies every orbit and spin speed in this system; 0 pauses all motion. */
 	UPROPERTY(EditAnywhere, Category="Time", meta=(ClampMin="0")) float TimeScale = 1.f;
-	/** Stars of the system; they do not move. */
+	/** Stars of the system; each moves by its Motion. */
 	UPROPERTY(EditAnywhere, Category="Bodies") TArray<FStarDefinition> Stars;
 	/** Orbit paths; each planet selects one. */
 	UPROPERTY(EditAnywhere, Category="Bodies") TArray<FOrbitDefinition> Orbits;
 	/** Planets of the system; an invalid entry is skipped and listed in Issues. */
 	UPROPERTY(EditAnywhere, Category="Bodies") TArray<FPlanetDefinition> Planets;
+	/** Material of every orbit line in this system; it sets the width, colour and opacity. Empty draws no line. */
+	UPROPERTY(EditAnywhere, Category="Orbit Lines") TSoftObjectPtr<UMaterialInstance> OrbitLineMaterial;
 
 	/** Extra gap, in cm, added to the collision radii when looking for potential collisions; validation only. */
 	UPROPERTY(EditAnywhere, Category="Validation", meta=(ClampMin="0")) float SafetyMarginCm = 200.f;
 	/** Problems found after the last edit; the same list goes to the Message Log on save or Validate. */
 	UPROPERTY(VisibleAnywhere, Transient, Category="Validation") TArray<FStellarValidationIssue> Issues;
-	/** Planet pairs on different orbits whose orbits come closer than their collision radii plus SafetyMarginCm. */
+	/** Star and planet pairs whose paths come closer than their collision radii plus SafetyMarginCm. */
 	UPROPERTY(VisibleAnywhere, Transient, Category="Validation") TArray<FStellarPotentialCollision> PotentialCollisions;
 
 	UFUNCTION() TArray<FPropertyTextFName> GetOrbitIdOptions() const;
+	// A dropdown cannot see its own array entry, so this lists the visuals of every planet class in the system.
+	UFUNCTION() TArray<FPropertyTextFName> GetVisualIdOptions() const;
 
 	void AssignMissingIds();
 	void RefreshDerivedPeriods();

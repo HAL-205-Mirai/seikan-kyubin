@@ -1,10 +1,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Engine/StaticMesh.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarIds.h"
 #include "Stellar/StellarSystemDefinition.h"
+#include "Stellar/Tests/StellarScopedPlanetVisual.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UnrealType.h"
 
@@ -36,6 +38,7 @@ void FStellarSystemDefinitionSpec::Define()
 		TestTrue(TEXT("missing planet identity"), Planet.PlanetId.IsNone());
 		TestTrue(TEXT("missing orbit reference"), Planet.OrbitId.IsNone());
 		TestTrue(TEXT("unset planet class"), Planet.PlanetClass.IsNull());
+		TestTrue(TEXT("visual from the planet class"), Planet.VisualId.IsNone());
 		TestEqual(TEXT("phase"), Planet.InitialPhaseDeg, 0.f);
 		TestEqual(TEXT("orbital speed"), Planet.OrbitalSpeedDegS, 30.f);
 		TestEqual(TEXT("spin speed"), Planet.SpinSpeedDegS, 90.f);
@@ -49,6 +52,21 @@ void FStellarSystemDefinitionSpec::Define()
 		TestEqual(TEXT("circle"), Orbit.Shape, EStellarOrbitShape::Circle);
 		TestEqual(TEXT("major axis"), Orbit.SemiMajorAxis, 5000.f);
 		TestEqual(TEXT("minor axis"), Orbit.SemiMinorAxis, 5000.f);
+	});
+
+	It("lists the visuals of the planet classes once for the VisualId dropdown", [this]()
+	{
+		FStellarScopedPlanetVisual PlanetVisual(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		PlanetVisual.Visual->Visuals.AddDefaulted_GetRef().DisplayName = TEXT("Second");
+		PlanetVisual.Visual->AssignMissingIds();
+		TestTrue(TEXT("no planet class, no options"), Definition->GetVisualIdOptions().IsEmpty());
+		Definition->Planets.SetNum(3);
+		Definition->Planets[0].PlanetClass = APlanet::StaticClass();
+		Definition->Planets[1].PlanetClass = APlanet::StaticClass();
+		const TArray<FPropertyTextFName> Options = Definition->GetVisualIdOptions();
+		if (!TestEqual(TEXT("one entry per visual of the shared definition"), Options.Num(), 2)) return;
+		TestEqual(TEXT("first id"), Options[0].ValueString, FName(TEXT("visual-0")));
+		TestEqual(TEXT("second label"), Options[1].DisplayName.ToString(), FString(TEXT("visual-1 (Second)")));
 	});
 
 	It("uses the smallest free suffix within each prefix", [this]()
