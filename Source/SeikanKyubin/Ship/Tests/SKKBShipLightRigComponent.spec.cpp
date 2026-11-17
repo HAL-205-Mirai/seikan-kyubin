@@ -119,6 +119,16 @@ void FSKKBShipLightRigComponentSpec::Define()
 		TestFalse(TEXT("the rim casts none"), static_cast<bool>(LightRig->GetRimLight()->CastShadows));
 	});
 
+	It("makes the key the one forward-shaded light, so the rig's lights do not compete for it", [this]()
+	{
+		if (!LightRig) return;
+		Ship->DispatchBeginPlay();
+		if (!TestNotNull(TEXT("key"), LightRig->GetKeyLight())) return;
+		TestEqual(TEXT("key priority"), LightRig->GetKeyLight()->ForwardShadingPriority, 1);
+		TestEqual(TEXT("fill priority"), LightRig->GetFillLight()->ForwardShadingPriority, 0);
+		TestEqual(TEXT("rim priority"), LightRig->GetRimLight()->ForwardShadingPriority, 0);
+	});
+
 	It("builds no light without settings", [this]()
 	{
 		if (!LightRig) return;

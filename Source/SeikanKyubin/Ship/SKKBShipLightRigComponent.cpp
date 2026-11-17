@@ -82,6 +82,8 @@ void USKKBShipLightRigComponent::BeginPlay()
 	KeyLight = MakeLight(TEXT("LightRigKey"), true);
 	FillLight = MakeLight(TEXT("LightRigFill"), false);
 	RimLight = MakeLight(TEXT("LightRigRim"), false);
+	// Translucency and water take one directional light only; equal priorities make the editor warn every frame.
+	KeyLight->SetForwardShadingPriority(1);
 
 	for (TActorIterator<AStar> It(GetWorld()); It; ++It)
 	{
