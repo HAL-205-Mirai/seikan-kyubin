@@ -107,12 +107,13 @@ EDataValidationResult UStellarSystemDefinition::IsDataValid(FDataValidationConte
 			Context.AddWarning(FText::FromString(Issue.Message));
 		}
 	}
+	const auto PathName = [](const FName OrbitId) { return OrbitId.IsNone() ? FString(TEXT("star path")) : OrbitId.ToString(); };
 	for (const FStellarPotentialCollision& Collision : Validation.PotentialCollisions)
 	{
 		Context.AddWarning(FText::FromString(FString::Printf(
-			TEXT("[Planet %s] may collide with %s (orbits %s, %s): they can come within %.0f cm, threshold %.0f cm."),
-			*Collision.PlanetA.ToString(), *Collision.PlanetB.ToString(), *Collision.OrbitIdA.ToString(),
-			*Collision.OrbitIdB.ToString(), Collision.MinimumDistanceCm, Collision.CollisionThresholdCm)));
+			TEXT("[Body %s] may collide with %s (paths %s, %s): they can come within %.0f cm, threshold %.0f cm."),
+			*Collision.BodyA.ToString(), *Collision.BodyB.ToString(), *PathName(Collision.OrbitIdA),
+			*PathName(Collision.OrbitIdB), Collision.MinimumDistanceCm, Collision.CollisionThresholdCm)));
 	}
 	return Result;
 }

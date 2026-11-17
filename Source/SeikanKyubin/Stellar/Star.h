@@ -37,7 +37,13 @@ public:
 	UFUNCTION(BlueprintPure, Category="Star")
 	float GetBodyRadiusCm() const;
 
+	/** Mesh radius of the class's PrimaryMesh, before Scale; unset when the class has no mesh. */
+	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<AStar> StarClass);
+
 	bool HasMotion() const;
+	bool HasOrbitalMotion() const;
+	/** Where the orbital motion puts the star after it has turned AngleDeg round the system's Z axis. */
+	FVector GetOrbitPosition(double AngleDeg) const;
 	/** The star as the planets' materials see it, at its current location. */
 	FStarLightSource GetLightSource() const;
 

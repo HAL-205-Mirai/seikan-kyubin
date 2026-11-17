@@ -109,7 +109,7 @@ public:
 	UPROPERTY(EditAnywhere, Category="Validation", meta=(ClampMin="0")) float SafetyMarginCm = 200.f;
 	/** Problems found after the last edit; the same list goes to the Message Log on save or Validate. */
 	UPROPERTY(VisibleAnywhere, Transient, Category="Validation") TArray<FStellarValidationIssue> Issues;
-	/** Planet pairs on different orbits whose orbits come closer than their collision radii plus SafetyMarginCm. */
+	/** Star and planet pairs whose paths come closer than their collision radii plus SafetyMarginCm. */
 	UPROPERTY(VisibleAnywhere, Transient, Category="Validation") TArray<FStellarPotentialCollision> PotentialCollisions;
 
 	UFUNCTION() TArray<FPropertyTextFName> GetOrbitIdOptions() const;

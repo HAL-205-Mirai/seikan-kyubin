@@ -1,17 +1,49 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Stellar/Planet.h"
+#include "Stellar/Star.h"
 #include "Stellar/StellarSystemDefinition.h"
 #include "Stellar/StellarValidation.h"
 #include "Stellar/Tests/StellarScopedPlanetVisual.h"
+
+// Gives AStar's class defaults the mesh, so AStar::StaticClass() has a verifiable radius.
+struct FStellarScopedStarMesh
+{
+	explicit FStellarScopedStarMesh(UStaticMesh* Mesh)
+		: Component(GetMutableDefault<AStar>()->FindComponentByClass<UStaticMeshComponent>())
+		, Previous(Component->GetStaticMesh())
+	{
+		Component->SetStaticMesh(Mesh);
+	}
+
+	~FStellarScopedStarMesh()
+	{
+		Component->SetStaticMesh(Previous);
+	}
+
+	UStaticMeshComponent* Component;
+	UStaticMesh* Previous;
+};
 
 BEGIN_DEFINE_SPEC(FStellarPotentialCollisionSpec, "SKKB.Stellar.PotentialCollision",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 	UStellarSystemDefinition* Definition = nullptr;
 	TUniquePtr<FStellarScopedPlanetVisual> PlanetVisual;
+	TUniquePtr<FStellarScopedStarMesh> StarMesh;
 	float BaseRadiusCm = 0.f;
+
+	void AddStar(FName StarId, const FVector& Location, float CollisionRadiusCm, float OrbitalSpeedDegS = 0.f)
+	{
+		FStarDefinition& Star = Definition->Stars.AddDefaulted_GetRef();
+		Star.StarId = StarId;
+		Star.StarClass = AStar::StaticClass();
+		Star.InitialTransform = FTransform(Location);
+		Star.Scale = CollisionRadiusCm / BaseRadiusCm;
+		Star.Motion.OrbitalSpeedDegS = OrbitalSpeedDegS;
+	}
 
 	void AddCircle(FName OrbitId, float Radius)
 	{
@@ -42,6 +74,7 @@ void FStellarPotentialCollisionSpec::Define()
 		UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 		TestNotNull(TEXT("engine sphere fixture"), Sphere);
 		PlanetVisual = MakeUnique<FStellarScopedPlanetVisual>(Sphere);
+		StarMesh = MakeUnique<FStellarScopedStarMesh>(Sphere);
 		BaseRadiusCm = static_cast<float>(Sphere->GetBounds().SphereRadius);
 		Definition = NewObject<UStellarSystemDefinition>();
 		Definition->SafetyMarginCm = 0.f;
@@ -52,6 +85,7 @@ void FStellarPotentialCollisionSpec::Define()
 	AfterEach([this]()
 	{
 		PlanetVisual.Reset();
+		StarMesh.Reset();
 		Definition = nullptr;
 	});
 
@@ -61,8 +95,8 @@ void FStellarPotentialCollisionSpec::Define()
 		AddPlanet(TEXT("planet-1"), TEXT("outer"), 300.f);
 		const TArray<FStellarPotentialCollision> Collisions = Find();
 		if (!TestEqual(TEXT("one collision"), Collisions.Num(), 1)) return;
-		TestEqual(TEXT("planet a"), Collisions[0].PlanetA, FName(TEXT("planet-0")));
-		TestEqual(TEXT("planet b"), Collisions[0].PlanetB, FName(TEXT("planet-1")));
+		TestEqual(TEXT("body a"), Collisions[0].BodyA, FName(TEXT("planet-0")));
+		TestEqual(TEXT("body b"), Collisions[0].BodyB, FName(TEXT("planet-1")));
 		TestEqual(TEXT("orbit a"), Collisions[0].OrbitIdA, FName(TEXT("inner")));
 		TestEqual(TEXT("orbit b"), Collisions[0].OrbitIdB, FName(TEXT("outer")));
 		TestEqual(TEXT("distance"), Collisions[0].MinimumDistanceCm, 500.f, 0.5f);
@@ -153,10 +187,57 @@ void FStellarPotentialCollisionSpec::Define()
 		TArray<FString> Order;
 		for (const FStellarPotentialCollision& Collision : Find())
 		{
-			Order.Add(Collision.PlanetA.ToString() + TEXT("/") + Collision.PlanetB.ToString());
+			Order.Add(Collision.BodyA.ToString() + TEXT("/") + Collision.BodyB.ToString());
 		}
 		TestEqual(TEXT("order"), FString::Join(Order, TEXT(" ")), FString(TEXT(
 			"planet-2/planet-1 planet-2/planet-3 planet-9/planet-1 planet-9/planet-3 planet-0/planet-1 planet-0/planet-3")));
+	});
+
+	It("reports a still star that a planet's orbit passes, star first, with no orbit of its own", [this]()
+	{
+		AddPlanet(TEXT("planet-0"), TEXT("inner"), 100.f);
+		AddStar(TEXT("star-0"), FVector(1000.0, 0.0, 150.0), 100.f);
+		const TArray<FStellarPotentialCollision> Collisions = Find();
+		if (!TestEqual(TEXT("one collision"), Collisions.Num(), 1)) return;
+		TestEqual(TEXT("body a"), Collisions[0].BodyA, FName(TEXT("star-0")));
+		TestEqual(TEXT("body b"), Collisions[0].BodyB, FName(TEXT("planet-0")));
+		TestTrue(TEXT("a star has no orbit id"), Collisions[0].OrbitIdA.IsNone());
+		TestEqual(TEXT("orbit b"), Collisions[0].OrbitIdB, FName(TEXT("inner")));
+		TestEqual(TEXT("height above the orbit"), Collisions[0].MinimumDistanceCm, 150.f, 0.5f);
+	});
+
+	It("measures a moving star by the circle it sweeps round the system's Z axis", [this]()
+	{
+		Definition->Orbits.Reset();
+		FOrbitDefinition& Orbit = Definition->Orbits.AddDefaulted_GetRef();
+		Orbit.OrbitId = TEXT("offset");
+		Orbit.SemiMajorAxis = 500.f;
+		Orbit.CenterOffset = FVector(3000.0, 0.0, 0.0);
+		AddPlanet(TEXT("planet-0"), TEXT("offset"), 100.f);
+		AddStar(TEXT("star-0"), FVector(-3000.0, 0.0, 0.0), 100.f);
+		TestEqual(TEXT("a still star across the system stays clear"), Find().Num(), 0);
+		Definition->Stars[0].Motion.OrbitalSpeedDegS = 10.f;
+		const TArray<FStellarPotentialCollision> Collisions = Find();
+		if (!TestEqual(TEXT("its circle crosses the orbit"), Collisions.Num(), 1)) return;
+		TestEqual(TEXT("they meet"), Collisions[0].MinimumDistanceCm, 0.f, 0.5f);
+		Definition->TimeScale = 0.f;
+		TestEqual(TEXT("a paused system keeps the star still"), Find().Num(), 0);
+	});
+
+	It("keeps stars at one speed at their constant distance, and lets stars at two speeds meet", [this]()
+	{
+		AddStar(TEXT("star-0"), FVector(500.0, 0.0, 0.0), 100.f, 20.f);
+		AddStar(TEXT("star-1"), FVector(-500.0, 0.0, 0.0), 100.f, 20.f);
+		TestEqual(TEXT("twins 1000 cm apart stay clear"), Find().Num(), 0);
+		Definition->SafetyMarginCm = 900.f;
+		TArray<FStellarPotentialCollision> Collisions = Find();
+		if (!TestEqual(TEXT("the margin reaches the twins"), Collisions.Num(), 1)) return;
+		TestEqual(TEXT("constant gap"), Collisions[0].MinimumDistanceCm, 1000.f, 0.5f);
+		Definition->SafetyMarginCm = 0.f;
+		Definition->Stars[1].Motion.OrbitalSpeedDegS = 5.f;
+		Collisions = Find();
+		if (!TestEqual(TEXT("one circle at two speeds"), Collisions.Num(), 1)) return;
+		TestEqual(TEXT("they meet"), Collisions[0].MinimumDistanceCm, 0.f, 0.5f);
 	});
 }
 

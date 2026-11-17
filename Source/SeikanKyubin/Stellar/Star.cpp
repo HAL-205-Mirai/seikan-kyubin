@@ -46,6 +46,8 @@ void AStar::InitializeFromSystem(const FStarSpawnParams& Params)
 	Motion = Params.Motion;
 	TimeScale = Params.TimeScale;
 	SystemTransform = Params.SystemTransform;
+	// Read here, not at BeginPlay: the cargo field's editor preview samples the orbit before play.
+	SystemLocalLocation = SystemTransform.InverseTransformPositionNoScale(GetActorLocation());
 	bInitializedFromSystem = true;
 }
 
@@ -53,7 +55,6 @@ void AStar::BeginPlay()
 {
 	Super::BeginPlay();
 	ElapsedS = 0.0;
-	SystemLocalLocation = SystemTransform.InverseTransformPositionNoScale(GetActorLocation());
 	SetActorTickEnabled(HasMotion());
 }
 
@@ -74,6 +75,17 @@ bool AStar::HasMotion() const
 	return TimeScale != 0.f && (Motion.SpinSpeedDegS != 0.f || Motion.SwayAmplitudeDeg > 0.f || Motion.OrbitalSpeedDegS != 0.f);
 }
 
+bool AStar::HasOrbitalMotion() const
+{
+	return TimeScale != 0.f && Motion.OrbitalSpeedDegS != 0.f;
+}
+
+FVector AStar::GetOrbitPosition(double AngleDeg) const
+{
+	const FQuat Turn(FVector::UpVector, FMath::DegreesToRadians(AngleDeg));
+	return SystemTransform.TransformPositionNoScale(Turn.RotateVector(SystemLocalLocation));
+}
+
 FQuat AStar::PivotRotationAt(double Seconds) const
 {
 	return Motion.SwayAmplitudeDeg > 0.f
@@ -90,6 +102,13 @@ float AStar::GetBodyRadiusCm() const
 {
 	const UStaticMesh* Mesh = PrimaryMesh->GetStaticMesh();
 	return Mesh ? static_cast<float>(Mesh->GetBounds().SphereRadius) * Scale : 0.f;
+}
+
+TOptional<float> AStar::GetBaseRadiusCmFromClass(TSubclassOf<AStar> StarClass)
+{
+	const AStar* Defaults = StarClass ? StarClass->GetDefaultObject<AStar>() : nullptr;
+	const UStaticMesh* Mesh = Defaults ? Defaults->PrimaryMesh->GetStaticMesh() : nullptr;
+	return Mesh ? TOptional<float>(static_cast<float>(Mesh->GetBounds().SphereRadius)) : TOptional<float>();
 }
 
 void AStar::OnConstruction(const FTransform& Transform)

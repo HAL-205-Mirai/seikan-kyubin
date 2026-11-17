@@ -48,13 +48,45 @@ namespace StellarValidationPrivate
 		return APlanet::GetBaseRadiusCmFromClass(Planet.PlanetClass.LoadSynchronous(), Planet.VisualId);
 	}
 
+	TOptional<float> BaseRadiusOf(const FStarDefinition& Star)
+	{
+		return AStar::GetBaseRadiusCmFromClass(Star.StarClass.LoadSynchronous());
+	}
+
+	float EffectiveSpeedDegS(const UStellarSystemDefinition& Definition, const float SpeedDegS)
+	{
+		return SpeedDegS * FMath::Max(Definition.TimeScale, 0.f);
+	}
+
 	// On one orbit, planets at different speeds meet sooner or later; at one speed their phase gap never changes.
 	double SharedOrbitDistanceCm(const UStellarSystemDefinition& Definition, const FOrbitDefinition& Orbit,
 		const FPlanetDefinition& A, const FPlanetDefinition& B)
 	{
-		const float TimeScale = FMath::Max(Definition.TimeScale, 0.f);
-		if (!FMath::IsNearlyEqual(A.OrbitalSpeedDegS * TimeScale, B.OrbitalSpeedDegS * TimeScale)) return 0.0;
+		if (!FMath::IsNearlyEqual(EffectiveSpeedDegS(Definition, A.OrbitalSpeedDegS), EffectiveSpeedDegS(Definition, B.OrbitalSpeedDegS))) return 0.0;
 		return StellarOrbitDistance::MinimumDistanceAtPhaseGap(CurveOf(Orbit), B.InitialPhaseDeg - A.InitialPhaseDeg);
+	}
+
+	// A moving star circles the system's Z axis through its initial location; a still star is a point there.
+	FOrbitCurve StarPathOf(const UStellarSystemDefinition& Definition, const FStarDefinition& Star)
+	{
+		const FVector Start = Star.InitialTransform.GetLocation();
+		if (EffectiveSpeedDegS(Definition, Star.Motion.OrbitalSpeedDegS) == 0.f)
+		{
+			return {FTransform(Start), 0.0, 0.0};
+		}
+		const double Radius = Start.Size2D();
+		const FRotator TowardsStart(0.0, FMath::RadiansToDegrees(FMath::Atan2(Start.Y, Start.X)), 0.0);
+		return {FTransform(TowardsStart, FVector(0.0, 0.0, Start.Z)), Radius, Radius};
+	}
+
+	// Stars at one speed turn together round one axis, so their distance never changes.
+	double StarPairDistanceCm(const UStellarSystemDefinition& Definition, const FStarDefinition& A, const FStarDefinition& B)
+	{
+		if (FMath::IsNearlyEqual(EffectiveSpeedDegS(Definition, A.Motion.OrbitalSpeedDegS), EffectiveSpeedDegS(Definition, B.Motion.OrbitalSpeedDegS)))
+		{
+			return FVector::Dist(A.InitialTransform.GetLocation(), B.InitialTransform.GetLocation());
+		}
+		return StellarOrbitDistance::MinimumDistance(StarPathOf(Definition, A), StarPathOf(Definition, B)).MinDistanceCm;
 	}
 
 	TArray<FStellarValidationIssue> CheckBuiltEntries(const UStellarSystemDefinition& Definition, const FStellarBuildPlan& Plan);
@@ -193,35 +225,78 @@ TArray<FStellarValidationIssue> StellarValidationPrivate::CheckBuiltEntries(cons
 
 TArray<FStellarPotentialCollision> StellarValidationPrivate::FindPotentialCollisions(const UStellarSystemDefinition& Definition, const FStellarBuildPlan& Plan)
 {
+	struct FCheckedBody
+	{
+		FName Id;
+		FName OrbitId;
+		float CollisionRadiusCm;
+		/** Stars first, then planets, each in definition order; a reported pair starts with the earlier body. */
+		int32 Order;
+	};
+	struct FCheckedStar
+	{
+		const FStarDefinition* Star;
+		FCheckedBody Body;
+	};
 	struct FCheckedPlanet
 	{
 		const FPlanetDefinition* Planet;
-		float CollisionRadiusCm;
+		FCheckedBody Body;
 	};
 
+	int32 NextOrder = 0;
+	TArray<FCheckedStar> Stars;
+	for (int32 Index : Plan.ValidStarIndices)
+	{
+		const FStarDefinition& Star = Definition.Stars[Index];
+		const TOptional<float> BaseRadius = BaseRadiusOf(Star);
+		if (!BaseRadius.IsSet() || BaseRadius.GetValue() <= 0.f) continue;
+		Stars.Add({&Star, {Star.StarId, NAME_None, BaseRadius.GetValue() * Star.Scale, NextOrder++}});
+	}
 	TMap<FName, TArray<FCheckedPlanet>> PlanetsByOrbit;
 	for (int32 Index : Plan.ValidPlanetIndices)
 	{
 		const FPlanetDefinition& Planet = Definition.Planets[Index];
 		const TOptional<float> BaseRadius = BaseRadiusOf(Planet);
 		if (!BaseRadius.IsSet() || BaseRadius.GetValue() <= 0.f) continue;
-		PlanetsByOrbit.FindOrAdd(Planet.OrbitId).Add({&Planet, BaseRadius.GetValue() * Planet.Scale * Planet.CollisionScale});
+		const float CollisionRadiusCm = BaseRadius.GetValue() * Planet.Scale * Planet.CollisionScale;
+		PlanetsByOrbit.FindOrAdd(Planet.OrbitId).Add({&Planet, {Planet.PlanetId, Planet.OrbitId, CollisionRadiusCm, NextOrder++}});
 	}
 
 	TArray<FStellarPotentialCollision> Collisions;
-	const auto ReportIfWithinThreshold = [&Definition, &Collisions](FCheckedPlanet A, FCheckedPlanet B, double DistanceCm)
+	const auto ReportIfWithinThreshold = [&Definition, &Collisions](FCheckedBody A, FCheckedBody B, double DistanceCm)
 	{
 		const float Threshold = A.CollisionRadiusCm + B.CollisionRadiusCm + Definition.SafetyMarginCm;
 		if (DistanceCm > Threshold) return;
-		if (B.Planet < A.Planet) Swap(A, B);
+		if (B.Order < A.Order) Swap(A, B);
 		FStellarPotentialCollision& Collision = Collisions.AddDefaulted_GetRef();
-		Collision.PlanetA = A.Planet->PlanetId;
-		Collision.PlanetB = B.Planet->PlanetId;
-		Collision.OrbitIdA = A.Planet->OrbitId;
-		Collision.OrbitIdB = B.Planet->OrbitId;
+		Collision.BodyA = A.Id;
+		Collision.BodyB = B.Id;
+		Collision.OrbitIdA = A.OrbitId;
+		Collision.OrbitIdB = B.OrbitId;
 		Collision.MinimumDistanceCm = static_cast<float>(DistanceCm);
 		Collision.CollisionThresholdCm = Threshold;
 	};
+
+	for (int32 S = 0; S < Stars.Num(); ++S)
+	{
+		for (int32 T = S + 1; T < Stars.Num(); ++T)
+		{
+			ReportIfWithinThreshold(Stars[S].Body, Stars[T].Body, StarPairDistanceCm(Definition, *Stars[S].Star, *Stars[T].Star));
+		}
+		const FOrbitCurve StarPath = StarPathOf(Definition, *Stars[S].Star);
+		for (int32 OrbitIndex : Plan.ValidOrbitIndices)
+		{
+			const FOrbitDefinition& Orbit = Definition.Orbits[OrbitIndex];
+			const TArray<FCheckedPlanet>* Planets = PlanetsByOrbit.Find(Orbit.OrbitId);
+			if (!Planets) continue;
+			const double DistanceCm = StellarOrbitDistance::MinimumDistance(StarPath, CurveOf(Orbit)).MinDistanceCm;
+			for (const FCheckedPlanet& Planet : *Planets)
+			{
+				ReportIfWithinThreshold(Stars[S].Body, Planet.Body, DistanceCm);
+			}
+		}
+	}
 
 	for (int32 I = 0; I < Plan.ValidOrbitIndices.Num(); ++I)
 	{
@@ -234,7 +309,7 @@ TArray<FStellarPotentialCollision> StellarValidationPrivate::FindPotentialCollis
 			{
 				const FCheckedPlanet& A = (*PlanetsA)[P];
 				const FCheckedPlanet& B = (*PlanetsA)[Q];
-				ReportIfWithinThreshold(A, B, SharedOrbitDistanceCm(Definition, OrbitA, *A.Planet, *B.Planet));
+				ReportIfWithinThreshold(A.Body, B.Body, SharedOrbitDistanceCm(Definition, OrbitA, *A.Planet, *B.Planet));
 			}
 		}
 		for (int32 J = I + 1; J < Plan.ValidOrbitIndices.Num(); ++J)
@@ -247,7 +322,7 @@ TArray<FStellarPotentialCollision> StellarValidationPrivate::FindPotentialCollis
 			{
 				for (const FCheckedPlanet& B : *PlanetsB)
 				{
-					ReportIfWithinThreshold(A, B, DistanceCm);
+					ReportIfWithinThreshold(A.Body, B.Body, DistanceCm);
 				}
 			}
 		}
@@ -255,7 +330,7 @@ TArray<FStellarPotentialCollision> StellarValidationPrivate::FindPotentialCollis
 	Collisions.Sort([](const FStellarPotentialCollision& L, const FStellarPotentialCollision& R)
 	{
 		if (L.MinimumDistanceCm != R.MinimumDistanceCm) return L.MinimumDistanceCm < R.MinimumDistanceCm;
-		return L.PlanetA != R.PlanetA ? L.PlanetA.LexicalLess(R.PlanetA) : L.PlanetB.LexicalLess(R.PlanetB);
+		return L.BodyA != R.BodyA ? L.BodyA.LexicalLess(R.BodyA) : L.BodyB.LexicalLess(R.BodyB);
 	});
 	return Collisions;
 }
