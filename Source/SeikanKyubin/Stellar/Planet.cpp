@@ -419,8 +419,9 @@ void APlanet::ApplyRing(const FPlanetRing& Ring)
 	RingMesh->SetCastShadow(false);
 	// Back faces stay on screen when the camera is inside the ring; the material ignores the depth test.
 	RingMesh->SetReverseCulling(true);
-	// The ring and the atmosphere shell share one centre, so distance cannot order them; the ring covers the shell's glow.
-	RingMesh->SetTranslucentSortPriority(1);
+	// The ring and the atmosphere shell share one centre; a small offset sorts the ring over the shell's glow
+	// without the global reach of a sort priority, which would also draw it over trails and coronas in front.
+	RingMesh->SetTranslucencySortDistanceOffset(-1.f);
 	RingInnerRadius = Ring.InnerRadius;
 	RingOuterRadius = Ring.OuterRadius;
 	RingThickness = Ring.Thickness;
