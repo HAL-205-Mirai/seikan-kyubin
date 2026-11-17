@@ -8,6 +8,7 @@
 class AStar;
 class UCameraComponent;
 class UDirectionalLightComponent;
+class UPrimitiveComponent;
 class USKKBShipLightRigSettings;
 
 /**
@@ -42,6 +43,14 @@ private:
 	UDirectionalLightComponent* MakeLight(FName Name, bool bCastShadows);
 	FSKKBShipLightRigInput GatherInput(float DeltaTime) const;
 
+#if !UE_BUILD_SHIPPING
+	/** skkb.Light.Solo: hides the other rig lights, and takes the model off the stars' channel 0 for a rig light alone. */
+	void ApplySolo();
+
+	/** skkb.Light.Debug: two lines on screen. */
+	void DrawDebugText(const FSKKBShipLightRigFrame& Frame) const;
+#endif
+
 	UPROPERTY(Transient)
 	TObjectPtr<UDirectionalLightComponent> KeyLight;
 
@@ -55,8 +64,15 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UCameraComponent> Camera;
 
-	/** Every star in the world at BeginPlay, with the index of its system: stars of one owner share one. */
+	/** The ship's hull and its parts, which skkb.Light.Solo takes off channel 0. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UPrimitiveComponent>> ModelParts;
+
+	/** Every star in the world at BeginPlay, with the index of its system in Systems. */
 	TArray<TPair<TWeakObjectPtr<AStar>, int32>> Stars;
+
+	/** The stars' owners: stars of one owner are one system. */
+	TArray<TWeakObjectPtr<const AActor>> Systems;
 
 	FSKKBShipLightRig Rig;
 };

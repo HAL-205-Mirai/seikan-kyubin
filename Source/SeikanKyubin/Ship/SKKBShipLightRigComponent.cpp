@@ -2,12 +2,54 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Engine/Engine.h"
 #include "EngineUtils.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "Ship/SKKBShipLightRigSettings.h"
 #include "Ship/SKKBShipLog.h"
+#include "Ship/SKKBShipPawn.h"
 #include "Stellar/Star.h"
 #include "UObject/ConstructorHelpers.h"
+
+#if !UE_BUILD_SHIPPING
+namespace SKKBShipLightRigDebug
+{
+	enum class ESolo : int32
+	{
+		All = 0,
+		Key = 1,
+		Fill = 2,
+		Rim = 3,
+		StarsOnly = 4,
+	};
+
+	TAutoConsoleVariable<int32> CVarSolo(
+		TEXT("skkb.Light.Solo"), 0,
+		TEXT("Which lights reach the ship: 0 all, 1 the key alone, 2 the fill alone, 3 the rim alone, 4 the stars alone."));
+
+	TAutoConsoleVariable<int32> CVarDebug(
+		TEXT("skkb.Light.Debug"), 0,
+		TEXT("1 draws the ship light rig's dominant system, turn progress, key lux, star lux and rim share on screen."));
+
+	/** Two fixed keys: the engine updates each line in place. */
+	constexpr int32 SystemLineKey = 130;
+	constexpr int32 LuxLineKey = 131;
+
+	ESolo ReadSolo()
+	{
+		const int32 Value = CVarSolo.GetValueOnGameThread();
+		return Value >= static_cast<int32>(ESolo::Key) && Value <= static_cast<int32>(ESolo::StarsOnly)
+			? static_cast<ESolo>(Value)
+			: ESolo::All;
+	}
+
+	float Luminance(const FSKKBShipLight& Light)
+	{
+		return Light.Intensity * Light.Color.GetLuminance();
+	}
+}
+#endif
 
 USKKBShipLightRigComponent::USKKBShipLightRigComponent()
 {
@@ -30,11 +72,17 @@ void USKKBShipLightRigComponent::BeginPlay()
 		return;
 	}
 	Camera = Owner->FindComponentByClass<UCameraComponent>();
+	if (const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(Owner))
+	{
+		for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+		{
+			ModelParts.Add(Ship->GetPartComponent(static_cast<ESKKBShipPart>(Index)));
+		}
+	}
 	KeyLight = MakeLight(TEXT("LightRigKey"), true);
 	FillLight = MakeLight(TEXT("LightRigFill"), false);
 	RimLight = MakeLight(TEXT("LightRigRim"), false);
 
-	TArray<const AActor*> Systems;
 	for (TActorIterator<AStar> It(GetWorld()); It; ++It)
 	{
 		Stars.Emplace(*It, Systems.AddUnique(It->GetOwner()));
@@ -54,7 +102,12 @@ void USKKBShipLightRigComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	{
 		return;
 	}
-	ApplyFrame(Rig.Step(GatherInput(DeltaTime), *Settings));
+	const FSKKBShipLightRigFrame Frame = Rig.Step(GatherInput(DeltaTime), *Settings);
+	ApplyFrame(Frame);
+#if !UE_BUILD_SHIPPING
+	ApplySolo();
+	DrawDebugText(Frame);
+#endif
 }
 
 void USKKBShipLightRigComponent::ApplyFrame(const FSKKBShipLightRigFrame& Frame)
@@ -80,6 +133,39 @@ void USKKBShipLightRigComponent::ApplyFrame(const FSKKBShipLightRigFrame& Frame)
 	Apply(*RimLight, Frame.Rim, Settings->Rim.SpecularScale);
 	KeyLight->SetLightSourceAngle(Settings->Key.SourceAngleDeg);
 }
+
+#if !UE_BUILD_SHIPPING
+void USKKBShipLightRigComponent::ApplySolo()
+{
+	using SKKBShipLightRigDebug::ESolo;
+	const ESolo Solo = SKKBShipLightRigDebug::ReadSolo();
+	KeyLight->SetVisibility(Solo == ESolo::All || Solo == ESolo::Key);
+	FillLight->SetVisibility(Solo == ESolo::All || Solo == ESolo::Fill);
+	RimLight->SetVisibility(Solo == ESolo::All || Solo == ESolo::Rim);
+	const bool bStarsReachModel = Solo == ESolo::All || Solo == ESolo::StarsOnly;
+	for (UPrimitiveComponent* Part : ModelParts)
+	{
+		Part->SetLightingChannels(bStarsReachModel, Part->LightingChannels.bChannel1, Part->LightingChannels.bChannel2);
+	}
+}
+
+void USKKBShipLightRigComponent::DrawDebugText(const FSKKBShipLightRigFrame& Frame) const
+{
+	using namespace SKKBShipLightRigDebug;
+	if (!GEngine || CVarDebug.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	const AActor* System = Systems.IsValidIndex(Frame.DominantSystem) ? Systems[Frame.DominantSystem].Get() : nullptr;
+	const float RimShare = Settings->Rim.Lux > 0.f ? Luminance(Frame.Rim) / Settings->Rim.Lux : 0.f;
+	GEngine->AddOnScreenDebugMessage(SystemLineKey, 0.f, FColor::White,
+		FString::Printf(TEXT("LIGHT SYSTEM %s TURN %.2f"),
+			System ? *System->GetActorNameOrLabel() : TEXT("none"), Frame.TransitionAlpha));
+	GEngine->AddOnScreenDebugMessage(LuxLineKey, 0.f, FColor::White,
+		FString::Printf(TEXT("KEY %.2f lx STAR %.2f lx RIM x%.2f"),
+			Luminance(Frame.Key), Frame.StarLuminance, RimShare));
+}
+#endif
 
 UDirectionalLightComponent* USKKBShipLightRigComponent::MakeLight(FName Name, bool bCastShadows)
 {

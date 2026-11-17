@@ -25,6 +25,8 @@ void FSKKBConsoleCommandsSpec::Define()
 			TEXT("skkb.CargoLaunch"),
 			TEXT("skkb.CargoRemoveAt"),
 			TEXT("skkb.HudDemo"),
+			TEXT("skkb.Light.Debug"),
+			TEXT("skkb.Light.Solo"),
 			TEXT("skkb.NudgeAttachPoint"),
 			TEXT("skkb.ScoreDebug"),
 			TEXT("skkb.ScoreEvent"),

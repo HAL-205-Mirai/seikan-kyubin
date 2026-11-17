@@ -3,6 +3,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Ship/SKKBShipLightRigComponent.h"
 #include "Ship/SKKBShipLightRigSettings.h"
 #include "Ship/SKKBShipPawn.h"
@@ -36,6 +37,29 @@ BEGIN_DEFINE_SPEC(FSKKBShipLightRigComponentSpec, "SKKB.Ship.LightRigComponent",
 		return FQuat(Axis, FMath::DegreesToRadians(AngleDeg)).RotateVector(From);
 	}
 
+	static void SetSolo(int32 Value)
+	{
+		if (IConsoleVariable* Solo = IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Light.Solo")))
+		{
+			Solo->Set(Value, ECVF_SetByConsole);
+		}
+	}
+
+	/** Solo Value, one tick, then which of key, fill and rim show, and whether the stars still reach the model. */
+	void TestSolo(int32 Value, bool bKey, bool bFill, bool bRim, bool bStars)
+	{
+		SetSolo(Value);
+		Ship->DispatchBeginPlay();
+		LightRig->TickComponent(0.1f, LEVELTICK_All, nullptr);
+		if (!TestNotNull(TEXT("key"), LightRig->GetKeyLight())) return;
+		TestEqual(*FString::Printf(TEXT("solo %d: key shows"), Value), LightRig->GetKeyLight()->IsVisible(), bKey);
+		TestEqual(*FString::Printf(TEXT("solo %d: fill shows"), Value), LightRig->GetFillLight()->IsVisible(), bFill);
+		TestEqual(*FString::Printf(TEXT("solo %d: rim shows"), Value), LightRig->GetRimLight()->IsVisible(), bRim);
+		const FLightingChannels& Channels = Ship->GetShipModel()->LightingChannels;
+		TestEqual(*FString::Printf(TEXT("solo %d: the stars reach the model"), Value), static_cast<bool>(Channels.bChannel0), bStars);
+		TestTrue(*FString::Printf(TEXT("solo %d: the rig still reaches the model"), Value), static_cast<bool>(Channels.bChannel1));
+	}
+
 END_DEFINE_SPEC(FSKKBShipLightRigComponentSpec)
 
 void FSKKBShipLightRigComponentSpec::Define()
@@ -50,6 +74,7 @@ void FSKKBShipLightRigComponentSpec::Define()
 
 	AfterEach([this]()
 	{
+		SetSolo(0);
 		if (World)
 		{
 			World->DestroyWorld(false);
@@ -152,6 +177,55 @@ void FSKKBShipLightRigComponentSpec::Define()
 		const float StarLuminance = FLinearColor(Star->GetIlluminanceAt(Ship->GetActorLocation())).GetLuminance();
 		const float KeyLuminance = Key->Intensity * Key->GetLightColor().GetLuminance();
 		TestEqual(TEXT("tops the star up"), KeyLuminance, FMath::Max(Numbers.Key.MinLux, Numbers.Key.TargetLux - StarLuminance), 0.02f);
+	});
+
+	Describe("skkb.Light.Solo", [this]()
+	{
+		It("is a console variable", [this]()
+		{
+			TestNotNull(TEXT("skkb.Light.Solo"), IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Light.Solo")));
+		});
+
+		It("0 shows every light and the stars", [this]()
+		{
+			if (!LightRig || !LightRig->Settings) return;
+			TestSolo(0, true, true, true, true);
+		});
+
+		It("1 shows the key alone", [this]()
+		{
+			if (!LightRig || !LightRig->Settings) return;
+			TestSolo(1, true, false, false, false);
+		});
+
+		It("2 shows the fill alone", [this]()
+		{
+			if (!LightRig || !LightRig->Settings) return;
+			TestSolo(2, false, true, false, false);
+		});
+
+		It("3 shows the rim alone", [this]()
+		{
+			if (!LightRig || !LightRig->Settings) return;
+			TestSolo(3, false, false, true, false);
+		});
+
+		It("4 shows the stars alone", [this]()
+		{
+			if (!LightRig || !LightRig->Settings) return;
+			TestSolo(4, false, false, false, true);
+		});
+
+		It("back to 0 shows every light and the stars again", [this]()
+		{
+			if (!LightRig || !LightRig->Settings) return;
+			TestSolo(1, true, false, false, false);
+			SetSolo(0);
+			LightRig->TickComponent(0.1f, LEVELTICK_All, nullptr);
+			TestTrue(TEXT("fill shows"), LightRig->GetFillLight()->IsVisible());
+			TestTrue(TEXT("rim shows"), LightRig->GetRimLight()->IsVisible());
+			TestTrue(TEXT("the stars reach the model"), static_cast<bool>(Ship->GetShipModel()->LightingChannels.bChannel0));
+		});
 	});
 
 	It("lights the ship's model on channels 0 and 1", [this]()
