@@ -1,0 +1,98 @@
+// Atmosphere of a spherical planet, marched along the view ray. Include it from a Custom node as
+// "/Project/PlanetAtmosphere.ush". All lengths are in planet radii and all positions are relative to the planet centre.
+#pragma once
+
+/** Sun illuminance, in lux, at which Intensity has the strength of the prototype. Same value as the stylize terms. */
+static const float PlanetAtmosphereReferenceIlluminance = 3.0;
+/** Steps of every ray; along the limb the steps stretch so that the ray still reaches its end. */
+static const int PlanetAtmosphereMaxSteps = 24;
+/** Smallest step, in scale heights. Smaller is smoother along the limb and needs more steps. */
+static const float PlanetAtmosphereMinStepScaleHeights = 0.8;
+
+struct FPlanetAtmosphereLook
+{
+	float3 Color;
+	float3 SunsetColor;
+	float Intensity;
+	/** Visible depth of the atmosphere above the surface. */
+	float Thickness;
+	/** Scale height over Thickness: the altitude at which the density falls to 1/e. */
+	float ScaleHeightRatio;
+	/** How fast the optical depth saturates to full brightness. */
+	float Density;
+	float Sunset;
+	/** Width of the sunset band around the terminator, in cosine of the sun angle. */
+	float TwilightWidth;
+	float ForwardScatterPower;
+	float ForwardScatterStrength;
+};
+
+/**
+ * Per-pixel value in 0..1 (interleaved gradient noise) that turns step banding into fine noise.
+ * It moves by the golden ratio each frame, so TSR averages the noise over eight frames.
+ */
+float PlanetAtmosphereJitter(float2 PixelPosition)
+{
+	const float Noise = frac(52.9829189 * frac(dot(PixelPosition, float2(0.06711056, 0.00583715))));
+	return frac(Noise + 0.618034 * View.StateFrameIndexMod8);
+}
+
+/**
+ * Light scattered towards the camera along one view ray.
+ * Brightness follows the optical depth: thin haze face-on, bright limb. The look is Rayleigh-like, not physical.
+ * MaxRayLength stops the ray at opaque scene geometry in front of the atmosphere.
+ */
+float3 PlanetAtmosphereScattering(
+	float3 RayOrigin, float3 RayDirection, float3 SunDirection, float3 SunIlluminance,
+	float ShellRadius, float MaxRayLength, float2 PixelPosition, FPlanetAtmosphereLook Look)
+{
+	const float OriginAlongRay = dot(RayOrigin, RayDirection);
+	const float OriginDistanceSquared = dot(RayOrigin, RayOrigin);
+	const float ShellDiscriminant = OriginAlongRay * OriginAlongRay - OriginDistanceSquared + ShellRadius * ShellRadius;
+	if (ShellDiscriminant <= 0.0)
+	{
+		return 0.0;
+	}
+	const float ShellHalfChord = sqrt(ShellDiscriminant);
+	float RayEnd = min(-OriginAlongRay + ShellHalfChord, MaxRayLength);
+
+	// The planet is a unit sphere, so its surface cuts the ray analytically: no aliasing along the limb.
+	const float BodyDiscriminant = OriginAlongRay * OriginAlongRay - OriginDistanceSquared + 1.0;
+	const float BodyEntry = -OriginAlongRay - sqrt(max(BodyDiscriminant, 0.0));
+	RayEnd = BodyDiscriminant > 0.0 && BodyEntry > 0.0 ? min(RayEnd, BodyEntry) : RayEnd;
+
+	const float ScaleHeight = max(Look.Thickness * Look.ScaleHeightRatio, 1e-4);
+	const float MinStep = ScaleHeight * PlanetAtmosphereMinStepScaleHeights;
+	float RayDistance = max(-OriginAlongRay - ShellHalfChord, 0.0) + PlanetAtmosphereJitter(PixelPosition) * MinStep;
+	float OpticalDepth = 0.0;
+	float3 Tint = 0.0;
+	// Steps shrink towards the surface, where the density changes fastest; uniform steps band badly.
+	// A step never falls below an even share of the rest, so every ray ends on its last step and needs no break.
+	for (int Step = 0; Step < PlanetAtmosphereMaxSteps; ++Step)
+	{
+		const float3 Position = RayOrigin + RayDirection * RayDistance;
+		const float DistanceFromCentre = max(length(Position), 1e-4);
+		const float Altitude = max(DistanceFromCentre - 1.0, 0.0);
+		const float Remaining = max(RayEnd - RayDistance, 0.0);
+		const float EvenShare = Remaining / float(PlanetAtmosphereMaxSteps - Step);
+		const float StepLength = min(max(max(Altitude * 0.5, MinStep), EvenShare), Remaining);
+		RayDistance += StepLength;
+
+		const float Density = exp(-Altitude / ScaleHeight) * StepLength / ScaleHeight;
+		const float SunFacing = dot(Position / DistanceFromCentre, SunDirection);
+		const float Day = smoothstep(-0.25, 0.15, SunFacing);
+		const float TwilightOffset = (SunFacing - 0.05) / max(Look.TwilightWidth, 1e-3);
+		const float Twilight = exp(-TwilightOffset * TwilightOffset);
+		Tint += lerp(Look.Color, Look.SunsetColor, saturate(Look.Sunset * Twilight)) * (Density * Day);
+		OpticalDepth += Density;
+	}
+
+	// Looking towards the sun through the rim gives a back-lit halo.
+	const float TowardsSun = pow(saturate(dot(RayDirection, SunDirection)), max(Look.ForwardScatterPower, 1e-3));
+	Tint += Look.SunsetColor * (OpticalDepth * TowardsSun * Look.Sunset * Look.ForwardScatterStrength);
+
+	const float SunLuminance = dot(SunIlluminance, float3(0.2126, 0.7152, 0.0722));
+	const float Brightness = (1.0 - exp(-OpticalDepth * Look.Density)) * Look.Intensity
+		* (SunLuminance / PlanetAtmosphereReferenceIlluminance);
+	return Tint / max(OpticalDepth, 1e-4) * Brightness;
+}

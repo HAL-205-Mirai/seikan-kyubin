@@ -1,6 +1,7 @@
 #include "Stellar/StellarSystemDefinition.h"
 
 #include "Misc/DataValidation.h"
+#include "Stellar/Planet.h"
 #include "Stellar/StellarIds.h"
 #include "Stellar/StellarOrbitMath.h"
 #include "UObject/UnrealType.h"
@@ -56,6 +57,26 @@ TArray<FPropertyTextFName> UStellarSystemDefinition::GetOrbitIdOptions() const
 	return Options;
 }
 
+TArray<FPropertyTextFName> UStellarSystemDefinition::GetVisualIdOptions() const
+{
+	TArray<const UPlanetVisualDefinition*> VisualDefinitions;
+	for (const FPlanetDefinition& Planet : Planets)
+	{
+		const UClass* PlanetClass = Planet.PlanetClass.LoadSynchronous();
+		const APlanet* Defaults = PlanetClass ? PlanetClass->GetDefaultObject<APlanet>() : nullptr;
+		if (Defaults && Defaults->VisualDefinition)
+		{
+			VisualDefinitions.AddUnique(Defaults->VisualDefinition);
+		}
+	}
+	TArray<FPropertyTextFName> Options;
+	for (const UPlanetVisualDefinition* VisualDefinition : VisualDefinitions)
+	{
+		Options.Append(VisualDefinition->GetVisualIdOptions());
+	}
+	return Options;
+}
+
 #if WITH_EDITOR
 void UStellarSystemDefinition::PostEditChangeChainProperty(FPropertyChangedChainEvent& Event)
 {
@@ -86,12 +107,13 @@ EDataValidationResult UStellarSystemDefinition::IsDataValid(FDataValidationConte
 			Context.AddWarning(FText::FromString(Issue.Message));
 		}
 	}
+	const auto PathName = [](const FName OrbitId) { return OrbitId.IsNone() ? FString(TEXT("star path")) : OrbitId.ToString(); };
 	for (const FStellarPotentialCollision& Collision : Validation.PotentialCollisions)
 	{
 		Context.AddWarning(FText::FromString(FString::Printf(
-			TEXT("[Planet %s] may collide with %s (orbits %s, %s): they can come within %.0f cm, threshold %.0f cm."),
-			*Collision.PlanetA.ToString(), *Collision.PlanetB.ToString(), *Collision.OrbitIdA.ToString(),
-			*Collision.OrbitIdB.ToString(), Collision.MinimumDistanceCm, Collision.CollisionThresholdCm)));
+			TEXT("[Body %s] may collide with %s (paths %s, %s): they can come within %.0f cm, threshold %.0f cm."),
+			*Collision.BodyA.ToString(), *Collision.BodyB.ToString(), *PathName(Collision.OrbitIdA),
+			*PathName(Collision.OrbitIdB), Collision.MinimumDistanceCm, Collision.CollisionThresholdCm)));
 	}
 	return Result;
 }

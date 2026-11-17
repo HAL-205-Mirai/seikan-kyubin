@@ -16,7 +16,8 @@ void AStellarBeginPlayProbe::BeginPlay()
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
-#include "Components/LineBatchComponent.h"
+#include "Materials/MaterialInstanceConstant.h"
+#include "ProceduralMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
@@ -30,6 +31,7 @@ void AStellarBeginPlayProbe::BeginPlay()
 #include "Stellar/StellarSystemActor.h"
 #include "Stellar/StellarSystemDefinition.h"
 #include "Stellar/StellarSystemSubsystem.h"
+#include "Stellar/Tests/StellarScopedPlanetVisual.h"
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
 
@@ -179,8 +181,24 @@ void FStellarSystemActorSpec::Define()
 		TestEqual(TEXT("speed"), Planet->OrbitalSpeedDegS, Definition->Planets[2].OrbitalSpeedDegS);
 	});
 
-	It("rebuilds world line endpoints after a completed editor transform edit", [this]()
+	It("passes each planet entry's VisualId to its planet and keeps the planet's own for None", [this]()
 	{
+		FStellarScopedPlanetVisual PlanetVisual(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		PlanetVisual.Visual->Visuals.AddDefaulted_GetRef().Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		PlanetVisual.Visual->AssignMissingIds();
+		Definition->Planets[2].VisualId = TEXT("visual-1");
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
+		APlanet* WithEntryVisual = System->FindPlanet(TEXT("planet-2"));
+		APlanet* WithOwnVisual = System->FindPlanet(TEXT("planet-0"));
+		if (!TestNotNull(TEXT("entry planet"), WithEntryVisual) || !TestNotNull(TEXT("own planet"), WithOwnVisual)) return;
+		TestEqual(TEXT("entry visual"), WithEntryVisual->VisualId, FName(TEXT("visual-1")));
+		// A spawned native actor does not copy runtime edits of its class defaults, so its own VisualId is None.
+		TestTrue(TEXT("own visual kept"), WithOwnVisual->VisualId.IsNone());
+	});
+
+	It("rebuilds world line points after a completed editor transform edit", [this]()
+	{
+		Definition->OrbitLineMaterial = NewObject<UMaterialInstanceConstant>();
 		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
 		const FTransform Transform(FRotator(30, 50, 20), FVector(1000, 2000, 3000), FVector(4, 2, 3));
 		System->SetActorTransform(Transform);
@@ -189,7 +207,10 @@ void FStellarSystemActorSpec::Define()
 		if (!TestNotNull(TEXT("orbit"), Orbit)) return;
 		const FVector Expected = FTransform(Transform.GetRotation(), Transform.GetLocation()).TransformPosition(FVector(5000, 0, 0));
 		TestTrue(TEXT("rigid orbit position"), Orbit->GetOrbitPosition(0).Equals(Expected, 0.01));
-		TestTrue(TEXT("world line endpoint"), Orbit->FindComponentByClass<ULineBatchComponent>()->BatchedLines[0].Start.Equals(Expected, 0.01));
+		UProceduralMeshComponent* Line = Orbit->FindComponentByClass<UProceduralMeshComponent>();
+		const FProcMeshSection* Section = Line->GetProcMeshSection(0);
+		if (!TestNotNull(TEXT("ribbon section"), Section)) return;
+		TestTrue(TEXT("world line point"), Line->GetComponentTransform().TransformPosition(Section->ProcVertexBuffer[0].Position).Equals(Expected, 0.01));
 		TestTrue(TEXT("planet position"), System->FindPlanet(TEXT("planet-0"))->GetActorLocation().Equals(Expected, 0.01));
 	});
 

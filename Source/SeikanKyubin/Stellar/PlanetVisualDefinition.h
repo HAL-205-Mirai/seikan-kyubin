@@ -30,6 +30,58 @@ struct FPlanetGlow
 };
 
 USTRUCT(BlueprintType)
+struct FPlanetAtmosphere
+{
+	GENERATED_BODY()
+
+	/** Material of the atmosphere shell; it reads the body radius from custom primitive data. Empty draws no atmosphere. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Atmosphere") TSoftObjectPtr<UMaterialInstance> Material;
+	/** Shell radius over the body radius; the atmosphere is drawn only inside the shell. Never part of the collision. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Atmosphere", meta=(ClampMin="1.0")) float ShellExtent = 1.4f;
+};
+
+USTRUCT(BlueprintType)
+struct FPlanetRing
+{
+	GENERATED_BODY()
+
+	/** Material of the flat ring around the equator; it reads the radii from custom primitive data. Empty draws no ring. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring") TSoftObjectPtr<UMaterialInstance> Material;
+	/** Inner edge over the body radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring", meta=(ClampMin="1.0")) float InnerRadius = 1.35f;
+	/** Outer edge over the body radius. Never part of the collision. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring", meta=(ClampMin="1.0")) float OuterRadius = 2.15f;
+	/** From the lower face to the upper face, over the body radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring", meta=(ClampMin="0.001")) float Thickness = 0.06f;
+};
+
+USTRUCT(BlueprintType)
+struct FPlanetOrbitLine
+{
+	GENERATED_BODY()
+
+	/** Material of the line; it holds the colour and the pulses. Empty draws no line. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Orbit Line") TSoftObjectPtr<UMaterialInstance> Material;
+	/** Line radius over the body radius. Never part of the collision. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Orbit Line", meta=(ClampMin="1.0")) float Radius = 1.6f;
+	/** Tilt of the line's plane away from the equator. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Orbit Line") float InclinationDeg = 0.f;
+	/** Turn of the tilted plane around the spin axis. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Orbit Line") float YawDeg = 0.f;
+};
+
+USTRUCT(BlueprintType)
+struct FPlanetShield
+{
+	GENERATED_BODY()
+
+	/** Material of the shield shell; it holds the colour and the hexagons. Empty draws no shield. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shield") TSoftObjectPtr<UMaterialInstance> Material;
+	/** Shell radius over the body radius. Never part of the collision. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shield", meta=(ClampMin="1.0")) float Radius = 1.35f;
+};
+
+USTRUCT(BlueprintType)
 struct FPlanetVisual
 {
 	GENERATED_BODY()
@@ -44,6 +96,14 @@ struct FPlanetVisual
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Visual") TSoftObjectPtr<UMaterialInstance> Material;
 	/** Glow shell drawn with the definition's GlowMaterial. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Glow") FPlanetGlow Glow;
+	/** Atmosphere shell drawn with its own material; independent of the glow. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Atmosphere") FPlanetAtmosphere Atmosphere;
+	/** Flat ring in the equator plane, drawn with its own material. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ring") FPlanetRing Ring;
+	/** Circles around the planet, each with its own material; they follow the spin axis, not the spin. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Orbit Lines") TArray<FPlanetOrbitLine> OrbitLines;
+	/** Hexagon shell around the planet, drawn with its own material. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shield") FPlanetShield Shield;
 };
 
 UCLASS(BlueprintType)

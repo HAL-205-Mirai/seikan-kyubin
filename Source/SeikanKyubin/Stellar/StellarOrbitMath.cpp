@@ -35,6 +35,18 @@ FQuat StellarOrbitMath::SpinAt(const FVector& SpinAxis, double SpinSpeedDegS, do
 	return FQuat(SpinAxis.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector), FMath::DegreesToRadians(AngleDeg));
 }
 
+FQuat StellarOrbitMath::SwayAt(const FVector& SpinAxis, double AmplitudeDeg, double PeriodS, double ElapsedS)
+{
+	if (PeriodS <= 0.0) return FQuat::Identity;
+	const double AngleDeg = AmplitudeDeg * FMath::Sin(UE_DOUBLE_TWO_PI * FMath::Fmod(ElapsedS, PeriodS) / PeriodS);
+	return FQuat(SpinAxis.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector), FMath::DegreesToRadians(AngleDeg));
+}
+
+FVector StellarOrbitMath::RevolveAroundUp(const FVector& LocalLocation, double SpeedDegS, double ElapsedS)
+{
+	return FQuat(FVector::UpVector, FMath::DegreesToRadians(PhaseAt(0.0, SpeedDegS, ElapsedS))).RotateVector(LocalLocation);
+}
+
 TOptional<double> StellarOrbitMath::PeriodSeconds(double SpeedDegS, double TimeScale)
 {
 	const double EffectiveSpeedDegS = FMath::Abs(SpeedDegS * TimeScale);

@@ -52,7 +52,7 @@ void FStellarPlanetMotionSpec::Define()
 		Definition.Shape = EStellarOrbitShape::Ellipse;
 		Definition.SemiMajorAxis = 4000.f;
 		Definition.SemiMinorAxis = 2000.f;
-		Orbit->InitializeFromDefinition(Definition);
+		Orbit->InitializeFromDefinition(Definition, nullptr);
 	});
 
 	AfterEach([this]()

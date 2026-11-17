@@ -28,15 +28,15 @@ struct SEIKANKYUBIN_API FStellarPotentialCollision
 {
 	GENERATED_BODY()
 
-	/** First planet of the pair. */
-	UPROPERTY(VisibleAnywhere, Category="Validation") FName PlanetA;
-	/** Second planet of the pair. */
-	UPROPERTY(VisibleAnywhere, Category="Validation") FName PlanetB;
-	/** Orbit of PlanetA. */
+	/** First body of the pair: a star or a planet ID. Stars come before planets. */
+	UPROPERTY(VisibleAnywhere, Category="Validation") FName BodyA;
+	/** Second body of the pair: a star or a planet ID. */
+	UPROPERTY(VisibleAnywhere, Category="Validation") FName BodyB;
+	/** Orbit of BodyA; None for a star, which moves on its own path round the system's Z axis. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") FName OrbitIdA;
-	/** Orbit of PlanetB. */
+	/** Orbit of BodyB; None for a star. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") FName OrbitIdB;
-	/** Closest the two planets can come, in cm: between two orbit paths, or on a shared orbit from their speeds and phases. */
+	/** Closest the two bodies can come, in cm: between two paths, or from their speeds and phases on one path. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") float MinimumDistanceCm = 0.f;
 	/** Sum of both collision radii plus SafetyMarginCm, in cm; reported when MinimumDistanceCm is not larger. */
 	UPROPERTY(VisibleAnywhere, Category="Validation") float CollisionThresholdCm = 0.f;

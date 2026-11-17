@@ -3,6 +3,7 @@
 #include "Components/SceneComponent.h"
 #include "CoreGlobals.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstance.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarOrbitActor.h"
@@ -93,16 +94,18 @@ void AStellarSystemActor::RebuildBodies()
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	SpawnParams.bDeferConstruction = true;
 
+	UMaterialInstance* OrbitLineMaterial = Definition->OrbitLineMaterial.LoadSynchronous();
 	for (int32 Index : Plan.ValidOrbitIndices)
 	{
 		const FOrbitDefinition& Entry = Definition->Orbits[Index];
 		const FTransform Transform = StellarOrbitMath::OrbitLocalTransform(Entry) * RigidTransform;
 		AStellarOrbitActor* Orbit = World->SpawnActor<AStellarOrbitActor>(AStellarOrbitActor::StaticClass(), Transform, SpawnParams);
 		if (!Orbit) continue;
-		Orbit->InitializeFromDefinition(Entry);
+		Orbit->InitializeFromDefinition(Entry, OrbitLineMaterial);
 		StellarSystemActorPrivate::FinishBody(Orbit, Transform, this, Entry.OrbitId);
 		OrbitsById.Add(Entry.OrbitId, Orbit);
 	}
+	TArray<TObjectPtr<AStar>> Stars;
 	for (int32 Index : Plan.ValidStarIndices)
 	{
 		const FStarDefinition& Entry = Definition->Stars[Index];
@@ -113,9 +116,14 @@ void AStellarSystemActor::RebuildBodies()
 		FStarSpawnParams Params;
 		Params.StarId = Entry.StarId;
 		Params.Scale = Entry.Scale;
+		Params.Light = Entry.Light;
+		Params.Motion = Entry.Motion;
+		Params.TimeScale = FMath::Max(Definition->TimeScale, 0.f);
+		Params.SystemTransform = RigidTransform;
 		Star->InitializeFromSystem(Params);
 		StellarSystemActorPrivate::FinishBody(Star, Transform, this, Entry.StarId);
 		StarsById.Add(Entry.StarId, Star);
+		Stars.Add(Star);
 	}
 	for (int32 Index : Plan.ValidPlanetIndices)
 	{
@@ -127,6 +135,7 @@ void AStellarSystemActor::RebuildBodies()
 		if (!Planet) continue;
 		FPlanetSpawnParams Params;
 		Params.PlanetId = Entry.PlanetId;
+		Params.VisualId = Entry.VisualId;
 		Params.Orbit = Orbit;
 		Params.TimeScale = FMath::Max(Definition->TimeScale, 0.f);
 		Params.InitialPhaseDeg = Entry.InitialPhaseDeg;
@@ -135,6 +144,7 @@ void AStellarSystemActor::RebuildBodies()
 		Params.SpinSpeedDegS = Entry.SpinSpeedDegS;
 		Params.Scale = Entry.Scale;
 		Params.CollisionScale = Entry.CollisionScale;
+		Params.Stars = Stars;
 		Planet->InitializeFromSystem(Params);
 		StellarSystemActorPrivate::FinishBody(Planet, Transform, Orbit, Entry.PlanetId);
 		PlanetsById.Add(Entry.PlanetId, Planet);
