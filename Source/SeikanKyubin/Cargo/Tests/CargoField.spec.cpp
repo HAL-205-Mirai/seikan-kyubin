@@ -309,6 +309,22 @@ void FCargoFieldSpec::Define()
 			}
 		});
 
+		It("keeps clear of a body's radius only, not of its parts without collision", [this]()
+		{
+			const float BodyRadiusCm = 500.f;
+			APlanet* Planet = SKKBScoreTest::SpawnScoreTestPlanet(World, FieldLocation, BodyRadiusCm);
+			UStaticMeshComponent* Halo = NewObject<UStaticMeshComponent>(Planet);
+			Halo->SetStaticMesh(SKKBScoreTest::LoadEngineSphere());
+			Halo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Halo->SetupAttachment(Planet->GetRootComponent());
+			Halo->SetRelativeScale3D(FVector(1000.0));
+			Halo->RegisterComponent();
+
+			ACargoField* Field = SpawnField();
+			Field->DispatchBeginPlay();
+			TestEqual(TEXT("spawned"), Field->GetCargo().Num(), Field->Count);
+		});
+
 		It("tumbles the mesh by its spin and wobble, and sizes it by its rolled scale", [this]()
 		{
 			ACargoField* Field = SpawnField();

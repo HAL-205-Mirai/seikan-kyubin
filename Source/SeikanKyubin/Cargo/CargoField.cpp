@@ -259,20 +259,18 @@ FVector ACargoField::GetCentre() const
 TArray<FSphere> ACargoField::GatherObstacles() const
 {
 	TArray<FSphere> Obstacles;
-	const auto AddBodyBounds = [&Obstacles](const AActor& Body)
+	// The body radius, not the actor bounds: rings, atmospheres and orbit lines have no collision.
+	const auto AddBody = [&Obstacles](const auto& Body)
 	{
-		FVector Origin;
-		FVector Extent;
-		Body.GetActorBounds(false, Origin, Extent);
-		Obstacles.Emplace(Origin, Extent.GetMax());
+		Obstacles.Emplace(Body.GetActorLocation(), Body.GetBodyRadiusCm());
 	};
 	for (const APlanet* Planet : TActorRange<APlanet>(GetWorld()))
 	{
-		AddBodyBounds(*Planet);
+		AddBody(*Planet);
 	}
 	for (const AStar* Star : TActorRange<AStar>(GetWorld()))
 	{
-		AddBodyBounds(*Star);
+		AddBody(*Star);
 	}
 	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
 	{
