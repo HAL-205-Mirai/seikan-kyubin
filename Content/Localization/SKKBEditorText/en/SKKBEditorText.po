@@ -41,6 +41,13 @@ msgctxt "SKKBTuningLayout,Effects"
 msgid "Effects"
 msgstr "Effects"
 
+#. Key:	ModelMotion
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(264)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(264)
+msgctxt "SKKBTuningLayout,ModelMotion"
+msgid "Model Motion"
+msgstr "Model Motion"
+
 #. Key:	Body
 #. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(247)
 #: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(247)
@@ -131,6 +138,27 @@ msgstr "Trail"
 msgctxt "SKKBTuningLayout,SpeedLines"
 msgid "Speed Lines"
 msgstr "Speed Lines"
+
+#. Key:	Glow
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(333)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(333)
+msgctxt "SKKBTuningLayout,Glow"
+msgid "Glow"
+msgstr "Glow"
+
+#. Key:	WingSwing
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(340)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(340)
+msgctxt "SKKBTuningLayout,WingSwing"
+msgid "Wings"
+msgstr "Wings"
+
+#. Key:	Radar
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(344)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(344)
+msgctxt "SKKBTuningLayout,Radar"
+msgid "Radar"
+msgstr "Radar"
 
 #. Key:	Combo
 #. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(318)

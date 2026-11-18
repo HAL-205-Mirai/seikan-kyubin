@@ -11,6 +11,7 @@ namespace SKKBTuningLayout
 	const FName SizeCategory(TEXT("Size"));
 	const FName FlightAndCameraCategory(TEXT("FlightAndCamera"));
 	const FName EffectsCategory(TEXT("Effects"));
+	const FName ModelMotionCategory(TEXT("ModelMotion"));
 	const FName SKKBBodyCategory(TEXT("SKKBBody"));
 
 	const FName OtherSubgroup(TEXT("Other"));
@@ -45,8 +46,13 @@ namespace SKKBTuningLayout
 	const FName ContactSubgroup(TEXT("Contact"));
 	const FName TrailSubgroup(TEXT("Trail"));
 	const FName SpeedLinesSubgroup(TEXT("SpeedLines"));
+	const FName GlowSubgroup(TEXT("Glow"));
+	const FName WingSwingSubgroup(TEXT("WingSwing"));
+	const FName RadarSubgroup(TEXT("Radar"));
 
 	const TCHAR* const SpeedEffectsCategory = TEXT("Ship|Speed Effects");
+	const TCHAR* const ModelMotionFieldCategory = TEXT("Ship|Model Motion");
+	const TCHAR* const GlowFieldCategory = TEXT("Ship|Glow");
 	const TCHAR* const ShipCategory = TEXT("Ship");
 
 	bool IsDetailsRow(const FProperty& Property)
@@ -128,6 +134,24 @@ namespace SKKBTuningLayout
 			}
 			return { EffectsCategory, Subgroup };
 		}
+		if (Category == ModelMotionFieldCategory)
+		{
+			const FString PropertyName = Property.GetFName().ToString();
+			FName Subgroup = OtherSubgroup;
+			if (PropertyName.StartsWith(TEXT("WingSwing")))
+			{
+				Subgroup = WingSwingSubgroup;
+			}
+			else if (PropertyName.StartsWith(TEXT("Dish")))
+			{
+				Subgroup = RadarSubgroup;
+			}
+			return { ModelMotionCategory, Subgroup };
+		}
+		if (Category == GlowFieldCategory)
+		{
+			return { EffectsCategory, GlowSubgroup };
+		}
 		if (Category == ShipCategory)
 		{
 			return { SizeCategory, NAME_None };
@@ -179,7 +203,7 @@ namespace SKKBTuningLayout
 	TArrayView<const FName> GetShipCategories()
 	{
 		static const FName ShipCategories[] = {
-			SizeCategory, FlightAndCameraCategory, EffectsCategory, SKKBBodyCategory
+			SizeCategory, FlightAndCameraCategory, EffectsCategory, ModelMotionCategory, SKKBBodyCategory
 		};
 		return MakeArrayView(ShipCategories);
 	}
@@ -193,7 +217,10 @@ namespace SKKBTuningLayout
 			FrameSubgroup, InputSubgroup, CameraProbeSubgroup, ContactSubgroup
 		};
 		static const FName EffectsSubgroups[] = {
-			TrailSubgroup, SpeedLinesSubgroup
+			TrailSubgroup, SpeedLinesSubgroup, GlowSubgroup
+		};
+		static const FName ModelMotionSubgroups[] = {
+			WingSwingSubgroup, RadarSubgroup
 		};
 
 		if (Group == FlightAndCameraCategory)
@@ -207,6 +234,10 @@ namespace SKKBTuningLayout
 		if (Group == EffectsCategory)
 		{
 			return MakeArrayView(EffectsSubgroups);
+		}
+		if (Group == ModelMotionCategory)
+		{
+			return MakeArrayView(ModelMotionSubgroups);
 		}
 		return TArrayView<const FName>();
 	}
@@ -241,6 +272,10 @@ namespace SKKBTuningLayout
 		if (Group == EffectsCategory)
 		{
 			return LOCTEXT("Effects", "Effects");
+		}
+		if (Group == ModelMotionCategory)
+		{
+			return LOCTEXT("ModelMotion", "Model Motion");
 		}
 		if (Group == SKKBBodyCategory)
 		{
@@ -306,6 +341,21 @@ namespace SKKBTuningLayout
 			if (Subgroup == SpeedLinesSubgroup)
 			{
 				return LOCTEXT("SpeedLines", "Speed Lines");
+			}
+			if (Subgroup == GlowSubgroup)
+			{
+				return LOCTEXT("Glow", "Glow");
+			}
+		}
+		if (Group == ModelMotionCategory)
+		{
+			if (Subgroup == WingSwingSubgroup)
+			{
+				return LOCTEXT("WingSwing", "Wings");
+			}
+			if (Subgroup == RadarSubgroup)
+			{
+				return LOCTEXT("Radar", "Radar");
 			}
 		}
 		return FText::FromName(Subgroup);

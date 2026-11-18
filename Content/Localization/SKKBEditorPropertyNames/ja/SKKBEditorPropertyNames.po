@@ -391,6 +391,34 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:Delivery"
 msgid "Delivery"
 msgstr "配送"
 
+#. Key:	SKKBShipTuning:DishPitchMaxDeg
+#. SourceLocation:	Meta-data for key DisplayName of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DishPitchMaxDeg"
+msgid "Dish Pitch Max Deg"
+msgstr "レーダーの最大仰角"
+
+#. Key:	SKKBShipTuning:DishPitchMinDeg
+#. SourceLocation:	Meta-data for key DisplayName of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DishPitchMinDeg"
+msgid "Dish Pitch Min Deg"
+msgstr "レーダーの最小仰角"
+
+#. Key:	SKKBShipTuning:DishPitchPeriodS
+#. SourceLocation:	Meta-data for key DisplayName of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DishPitchPeriodS"
+msgid "Dish Pitch Period S"
+msgstr "レーダーの上下首振り周期"
+
+#. Key:	SKKBShipTuning:DishYawSpeedDegS
+#. SourceLocation:	Meta-data for key DisplayName of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DishYawSpeedDegS"
+msgid "Dish Yaw Speed Deg S"
+msgstr "レーダーの回転速度"
+
 #. Key:	SKKBScoreParams:Drift
 #. SourceLocation:	Meta-data for key DisplayName of member Drift in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
 #: Meta-data for key DisplayName of member Drift in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
@@ -754,6 +782,34 @@ msgstr ""
 msgctxt "UObjectDisplayNames,SKKBExpressway:GateRingMesh"
 msgid "Gate Ring Mesh"
 msgstr ""
+
+#. Key:	SKKBShipTuning:GlowCanopyIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member GlowCanopyIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member GlowCanopyIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:GlowCanopyIntensity"
+msgid "Glow Canopy Intensity"
+msgstr "キャノピーの発光"
+
+#. Key:	SKKBShipTuning:GlowFeedBallIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member GlowFeedBallIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member GlowFeedBallIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:GlowFeedBallIntensity"
+msgid "Glow Feed Ball Intensity"
+msgstr "レーダー先端の発光"
+
+#. Key:	SKKBShipTuning:GlowNoseLensIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member GlowNoseLensIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member GlowNoseLensIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:GlowNoseLensIntensity"
+msgid "Glow Nose Lens Intensity"
+msgstr "機首ライトの発光"
+
+#. Key:	SKKBShipTuning:GlowThrusterIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member GlowThrusterIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member GlowThrusterIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:GlowThrusterIntensity"
+msgid "Glow Thruster Intensity"
+msgstr "推進器の発光"
 
 #. Key:	FlightBodyParams:GroundClearance
 #. SourceLocation:	Meta-data for key DisplayName of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -1342,4 +1398,32 @@ msgstr "旋回速度"
 msgctxt "UObjectDisplayNames,FlightControlParams:VisualTiltSpeed"
 msgid "Visual Tilt Speed"
 msgstr "モデル傾きの追従速度"
+
+#. Key:	SKKBShipTuning:WingSwingDampingRatio
+#. SourceLocation:	Meta-data for key DisplayName of member WingSwingDampingRatio in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member WingSwingDampingRatio in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:WingSwingDampingRatio"
+msgid "Wing Swing Damping Ratio"
+msgstr "翼の揺れの減衰"
+
+#. Key:	SKKBShipTuning:WingSwingFrequencyHz
+#. SourceLocation:	Meta-data for key DisplayName of member WingSwingFrequencyHz in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member WingSwingFrequencyHz in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:WingSwingFrequencyHz"
+msgid "Wing Swing Frequency Hz"
+msgstr "翼の揺れの速さ"
+
+#. Key:	SKKBShipTuning:WingSwingGainDegPerMs2
+#. SourceLocation:	Meta-data for key DisplayName of member WingSwingGainDegPerMs2 in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member WingSwingGainDegPerMs2 in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:WingSwingGainDegPerMs2"
+msgid "Wing Swing Gain Deg Per Ms 2"
+msgstr "翼の揺れの感度"
+
+#. Key:	SKKBShipTuning:WingSwingMaxDeg
+#. SourceLocation:	Meta-data for key DisplayName of member WingSwingMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member WingSwingMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:WingSwingMaxDeg"
+msgid "Wing Swing Max Deg"
+msgstr "翼の揺れの最大角度"
 

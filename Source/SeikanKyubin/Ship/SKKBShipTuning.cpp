@@ -69,6 +69,19 @@ USKKBShipTuning::USKKBShipTuning()
 	DustLineWidthM = 0.15f;
 	DustAlpha = 0.5f;
 	DustWhiteness = 1.f;
+	// The scout model's motion and glow (#51): start values for the user to judge in PIE (design 6).
+	WingSwingMaxDeg = 8.f;
+	WingSwingGainDegPerMs2 = 0.1f;
+	WingSwingFrequencyHz = 2.f;
+	WingSwingDampingRatio = 0.4f;
+	DishYawSpeedDegS = 45.f;
+	DishPitchMinDeg = 0.f;
+	DishPitchMaxDeg = 40.f;
+	DishPitchPeriodS = 4.f;
+	GlowThrusterIntensity = 2.f;
+	GlowNoseLensIntensity = 2.f;
+	GlowCanopyIntensity = 1.f;
+	GlowFeedBallIntensity = 2.f;
 	// Decision 9: the transport model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;

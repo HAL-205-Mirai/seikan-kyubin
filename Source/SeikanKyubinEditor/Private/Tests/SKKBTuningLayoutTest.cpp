@@ -59,6 +59,19 @@ namespace
 		{ TEXT("DustLineWidthM"), TEXT("Effects"), TEXT("SpeedLines") },
 		{ TEXT("DustAlpha"), TEXT("Effects"), TEXT("SpeedLines") },
 		{ TEXT("DustWhiteness"), TEXT("Effects"), TEXT("SpeedLines") },
+		// The scout model's motion and glow (#51): the wings, the radar, then the glow.
+		{ TEXT("WingSwingMaxDeg"), TEXT("ModelMotion"), TEXT("WingSwing") },
+		{ TEXT("WingSwingGainDegPerMs2"), TEXT("ModelMotion"), TEXT("WingSwing") },
+		{ TEXT("WingSwingFrequencyHz"), TEXT("ModelMotion"), TEXT("WingSwing") },
+		{ TEXT("WingSwingDampingRatio"), TEXT("ModelMotion"), TEXT("WingSwing") },
+		{ TEXT("DishYawSpeedDegS"), TEXT("ModelMotion"), TEXT("Radar") },
+		{ TEXT("DishPitchMinDeg"), TEXT("ModelMotion"), TEXT("Radar") },
+		{ TEXT("DishPitchMaxDeg"), TEXT("ModelMotion"), TEXT("Radar") },
+		{ TEXT("DishPitchPeriodS"), TEXT("ModelMotion"), TEXT("Radar") },
+		{ TEXT("GlowThrusterIntensity"), TEXT("Effects"), TEXT("Glow") },
+		{ TEXT("GlowNoseLensIntensity"), TEXT("Effects"), TEXT("Glow") },
+		{ TEXT("GlowCanopyIntensity"), TEXT("Effects"), TEXT("Glow") },
+		{ TEXT("GlowFeedBallIntensity"), TEXT("Effects"), TEXT("Glow") },
 	};
 
 	/** Every field of FFlightControlParams, in the groups the layout puts it in. */
@@ -330,7 +343,7 @@ namespace
 
 		TSet<FName> CategoryNames;
 
-		/** Top-level category internal names in the order the layout generated them. */
+		/** Top-level category internal names in the order the tree visits them (the panel's display order). */
 		TArray<FName> CategoryOrder;
 
 		int32 Count(FName PropertyName) const
@@ -495,9 +508,54 @@ void FSKKBTuningLayoutSpec::Define()
 		Check(TEXT("TrailWidthM"), NAME_None, TEXT("Effects"), TEXT("Trail"));
 		Check(TEXT("DustWidthM"), NAME_None, TEXT("Effects"), TEXT("SpeedLines"));
 		Check(TEXT("SparkleValue"), NAME_None, TEXT("Effects"), TEXT("Other"));
+		Check(TEXT("GlowTestValue"), NAME_None, TEXT("Effects"), TEXT("Glow"));
+		Check(TEXT("WingSwingTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("WingSwing"));
+		Check(TEXT("DishTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("Radar"));
+		Check(TEXT("ModelMotionUnlistedValue"), NAME_None, TEXT("ModelMotion"), TEXT("Other"));
 		Check(TEXT("UnlistedValue"), NAME_None, TEXT("Size"), TEXT("Other"));
 		Check(TEXT("UnlistedValue"), SKKBTuningLayout::ControlStructMember, TEXT("FlightAndCamera"), TEXT("Other"));
 		Check(TEXT("UnlistedValue"), SKKBTuningLayout::BodyStructMember, TEXT("SKKBBody"), TEXT("Other"));
+	});
+
+	It("orders the ship categories and the Effects subgroups", [this]()
+	{
+		const TArrayView<const FName> Categories = SKKBTuningLayout::GetShipCategories();
+		const FName ExpectedCategories[] = {
+			FName(TEXT("Size")), FName(TEXT("FlightAndCamera")), FName(TEXT("Effects")),
+			FName(TEXT("ModelMotion")), FName(TEXT("SKKBBody"))
+		};
+		TestEqual(TEXT("the ship category count"), Categories.Num(), static_cast<int32>(UE_ARRAY_COUNT(ExpectedCategories)));
+		for (int32 Index = 0; Index < Categories.Num() && Index < static_cast<int32>(UE_ARRAY_COUNT(ExpectedCategories)); ++Index)
+		{
+			TestEqualSensitive(*FString::Printf(TEXT("ship category %d"), Index),
+				Categories[Index].ToString(), ExpectedCategories[Index].ToString());
+		}
+
+		const TArrayView<const FName> EffectsSubgroups =
+			SKKBTuningLayout::GetShipSubgroups(SKKBTuningLayout::EffectsCategory);
+		const FName ExpectedEffectsSubgroups[] = {
+			FName(TEXT("Trail")), FName(TEXT("SpeedLines")), FName(TEXT("Glow"))
+		};
+		TestEqual(TEXT("the Effects subgroup count"), EffectsSubgroups.Num(),
+			static_cast<int32>(UE_ARRAY_COUNT(ExpectedEffectsSubgroups)));
+		for (int32 Index = 0;
+			Index < EffectsSubgroups.Num() && Index < static_cast<int32>(UE_ARRAY_COUNT(ExpectedEffectsSubgroups)); ++Index)
+		{
+			TestEqualSensitive(*FString::Printf(TEXT("Effects subgroup %d"), Index),
+				EffectsSubgroups[Index].ToString(), ExpectedEffectsSubgroups[Index].ToString());
+		}
+
+		const TArrayView<const FName> ModelMotionSubgroups =
+			SKKBTuningLayout::GetShipSubgroups(FName(TEXT("ModelMotion")));
+		const FName ExpectedModelMotionSubgroups[] = { FName(TEXT("WingSwing")), FName(TEXT("Radar")) };
+		TestEqual(TEXT("the Model Motion subgroup count"), ModelMotionSubgroups.Num(),
+			static_cast<int32>(UE_ARRAY_COUNT(ExpectedModelMotionSubgroups)));
+		for (int32 Index = 0;
+			Index < ModelMotionSubgroups.Num() && Index < static_cast<int32>(UE_ARRAY_COUNT(ExpectedModelMotionSubgroups)); ++Index)
+		{
+			TestEqualSensitive(*FString::Printf(TEXT("ModelMotion subgroup %d"), Index),
+				ModelMotionSubgroups[Index].ToString(), ExpectedModelMotionSubgroups[Index].ToString());
+		}
 	});
 
 	It("classifies every score field into a named group", [this]()
@@ -619,6 +677,72 @@ void FSKKBTuningLayoutSpec::Define()
 		const FName* CollidingGroup = Rows.GroupByProperty.Find(FName(TEXT("CollidingSizeValue")));
 		TestTrue(TEXT("the colliding field is in the Other group"),
 			CollidingGroup != nullptr && *CollidingGroup == FName(TEXT("Other")));
+	});
+
+	It("generates the scout model's motion and glow rows in their groups", [this]()
+	{
+		USKKBShipTuning* Tuning = NewObject<USKKBShipTuning>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the ship tuning"), Tuning))
+		{
+			return;
+		}
+
+		FSKKBGeneratedRows Rows;
+		if (!BuildSKKBGeneratedRows(*this, Tuning, USKKBShipTuning::StaticClass(),
+			FOnGetDetailCustomizationInstance::CreateStatic(&FSKKBShipTuningCustomization::MakeInstance), Rows))
+		{
+			return;
+		}
+
+		// The customization builds only the categories in GetShipCategories; these two must survive it.
+		TestTrue(TEXT("the Model Motion category is generated"),
+			Rows.CategoryNames.Contains(FName(TEXT("ModelMotion"))));
+		TestTrue(TEXT("the Effects category is generated"),
+			Rows.CategoryNames.Contains(FName(TEXT("Effects"))));
+
+		// The panel's required order, including Model Motion between Effects and Body.
+		const FName ExpectedCategoryOrder[] = {
+			FName(TEXT("Size")), FName(TEXT("FlightAndCamera")), FName(TEXT("Effects")),
+			FName(TEXT("ModelMotion")), FName(TEXT("SKKBBody"))
+		};
+		TestEqual(TEXT("the generated ship category count"), Rows.CategoryOrder.Num(),
+			static_cast<int32>(UE_ARRAY_COUNT(ExpectedCategoryOrder)));
+		for (int32 Index = 0;
+			Index < Rows.CategoryOrder.Num() && Index < static_cast<int32>(UE_ARRAY_COUNT(ExpectedCategoryOrder)); ++Index)
+		{
+			TestEqualSensitive(*FString::Printf(TEXT("generated category %d"), Index),
+				Rows.CategoryOrder[Index].ToString(), ExpectedCategoryOrder[Index].ToString());
+		}
+
+		const auto CheckField =
+			[this, &Rows](const TCHAR* FieldName, const TCHAR* ExpectedCategory, const TCHAR* ExpectedGroup)
+		{
+			TestEqual(*FString::Printf(TEXT("%s is generated exactly once"), FieldName),
+				Rows.Count(FName(FieldName)), 1);
+
+			const FName* Category = Rows.CategoryByProperty.Find(FName(FieldName));
+			TestTrue(*FString::Printf(TEXT("%s is in %s"), FieldName, ExpectedCategory),
+				Category != nullptr && *Category == FName(ExpectedCategory));
+			const FName* Group = Rows.GroupByProperty.Find(FName(FieldName));
+			TestTrue(*FString::Printf(TEXT("%s is in the %s group"), FieldName, ExpectedGroup),
+				Group != nullptr && *Group == FName(ExpectedGroup));
+		};
+
+		// The eight Model Motion fields: the wings, then the radar.
+		CheckField(TEXT("WingSwingMaxDeg"), TEXT("ModelMotion"), TEXT("WingSwing"));
+		CheckField(TEXT("WingSwingGainDegPerMs2"), TEXT("ModelMotion"), TEXT("WingSwing"));
+		CheckField(TEXT("WingSwingFrequencyHz"), TEXT("ModelMotion"), TEXT("WingSwing"));
+		CheckField(TEXT("WingSwingDampingRatio"), TEXT("ModelMotion"), TEXT("WingSwing"));
+		CheckField(TEXT("DishYawSpeedDegS"), TEXT("ModelMotion"), TEXT("Radar"));
+		CheckField(TEXT("DishPitchMinDeg"), TEXT("ModelMotion"), TEXT("Radar"));
+		CheckField(TEXT("DishPitchMaxDeg"), TEXT("ModelMotion"), TEXT("Radar"));
+		CheckField(TEXT("DishPitchPeriodS"), TEXT("ModelMotion"), TEXT("Radar"));
+
+		// The four glow fields go into Effects' Glow subgroup.
+		CheckField(TEXT("GlowThrusterIntensity"), TEXT("Effects"), TEXT("Glow"));
+		CheckField(TEXT("GlowNoseLensIntensity"), TEXT("Effects"), TEXT("Glow"));
+		CheckField(TEXT("GlowCanopyIntensity"), TEXT("Effects"), TEXT("Glow"));
+		CheckField(TEXT("GlowFeedBallIntensity"), TEXT("Effects"), TEXT("Glow"));
 	});
 
 	It("keeps the Combo category when a field's original Category is Combo", [this]()

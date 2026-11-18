@@ -341,6 +341,129 @@ void FSKKBEditorTextSpec::Define()
 		TestNotEqual(TEXT("The Flight and Camera group title is Japanese"), JapaneseTitle, EnglishTitle);
 	});
 
+	It("shows Japanese for the scout model's motion and glow rows and titles", [this]()
+	{
+		// A hard check for the twelve fields and the five texts the scout model adds (#51): a missing
+		// Japanese entry fails here, where the completeness test below only warns.
+		FSKKBJapaneseTargets Targets;
+		Targets.Load(FPaths::ProjectContentDir());
+
+		const bool bUseLocalizedPropertyNames = SKKBShouldUseLocalizedPropertyNames();
+		FInternationalization& I18N = FInternationalization::Get();
+
+		const auto CheckToolTip = [this, &Targets, &I18N](const FString& Label, const FProperty& Property)
+		{
+			// The panel shows the customization's LOCTEXT override for a row that has one, not the metadata tooltip.
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(&Property);
+			I18N.SetCurrentCulture(TEXT("en"));
+			const FString English = (Override.IsEmpty() ? Property.GetToolTipText() : Override).ToString();
+			I18N.SetCurrentCulture(TEXT("ja"));
+			const FText Shown = Override.IsEmpty() ? Property.GetToolTipText() : Override;
+			const FString Japanese = Shown.ToString();
+
+			FString Translation;
+			TestTrue(*FString::Printf(TEXT("%s tooltip has a compiled Japanese translation"), *Label),
+				Targets.FindTranslation(Shown, Translation));
+			TestNotEqual(*FString::Printf(TEXT("%s tooltip is Japanese"), *Label), Japanese, English);
+			if (!Translation.IsEmpty())
+			{
+				TestEqualSensitive(*FString::Printf(TEXT("%s tooltip shows the .po translation"), *Label),
+					Japanese, Translation);
+			}
+		};
+
+		const TCHAR* const ScoutFields[] = {
+			TEXT("WingSwingMaxDeg"), TEXT("WingSwingGainDegPerMs2"),
+			TEXT("WingSwingFrequencyHz"), TEXT("WingSwingDampingRatio"),
+			TEXT("DishYawSpeedDegS"), TEXT("DishPitchMinDeg"), TEXT("DishPitchMaxDeg"),
+			TEXT("DishPitchPeriodS"),
+			TEXT("GlowThrusterIntensity"), TEXT("GlowNoseLensIntensity"),
+			TEXT("GlowCanopyIntensity"), TEXT("GlowFeedBallIntensity")
+		};
+		for (const TCHAR* FieldName : ScoutFields)
+		{
+			const FProperty* Property = USKKBShipTuning::StaticClass()->FindPropertyByName(FName(FieldName));
+			if (!TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property))
+			{
+				continue;
+			}
+
+			I18N.SetCurrentCulture(TEXT("en"));
+			const FString EnglishName = Property->GetDisplayNameText().ToString();
+			I18N.SetCurrentCulture(TEXT("ja"));
+			const FText JapaneseNameText = Property->GetDisplayNameText();
+			const FString JapaneseName = JapaneseNameText.ToString();
+
+			FString Translation;
+			TestTrue(*FString::Printf(TEXT("%s has a compiled Japanese name"), FieldName),
+				Targets.FindTranslation(JapaneseNameText, Translation));
+			if (bUseLocalizedPropertyNames)
+			{
+				TestNotEqual(*FString::Printf(TEXT("%s shows its Japanese name"), FieldName),
+					JapaneseName, EnglishName);
+				if (!Translation.IsEmpty())
+				{
+					TestEqualSensitive(*FString::Printf(TEXT("%s shows the .po name"), FieldName),
+						JapaneseName, Translation);
+				}
+			}
+			else
+			{
+				// Documented behaviour of the switch: the name stays English; the compiled entry is checked above.
+				TestEqual(*FString::Printf(
+					TEXT("%s stays English while localized property names are off"), FieldName),
+					JapaneseName, EnglishName);
+			}
+
+			CheckToolTip(FString(FieldName), *Property);
+		}
+
+		const FProperty* ModelRadius = USKKBShipTuning::StaticClass()->FindPropertyByName(TEXT("ModelRadiusM"));
+		if (TestNotNull(TEXT("ModelRadiusM exists"), ModelRadius))
+		{
+			CheckToolTip(TEXT("ModelRadiusM"), *ModelRadius);
+		}
+
+		// The new group and subgroup titles.
+		I18N.SetCurrentCulture(TEXT("en"));
+		const FString EnglishModelMotion =
+			SKKBTuningLayout::GetShipCategoryTitle(FName(TEXT("ModelMotion"))).ToString();
+		const FString EnglishWings =
+			SKKBTuningLayout::GetShipSubgroupTitle(FName(TEXT("ModelMotion")), FName(TEXT("WingSwing"))).ToString();
+		const FString EnglishRadar =
+			SKKBTuningLayout::GetShipSubgroupTitle(FName(TEXT("ModelMotion")), FName(TEXT("Radar"))).ToString();
+		const FString EnglishGlow =
+			SKKBTuningLayout::GetShipSubgroupTitle(SKKBTuningLayout::EffectsCategory, FName(TEXT("Glow"))).ToString();
+
+		I18N.SetCurrentCulture(TEXT("ja"));
+		const FText JapaneseModelMotionText =
+			SKKBTuningLayout::GetShipCategoryTitle(FName(TEXT("ModelMotion")));
+		const FText JapaneseWingsText =
+			SKKBTuningLayout::GetShipSubgroupTitle(FName(TEXT("ModelMotion")), FName(TEXT("WingSwing")));
+		const FText JapaneseRadarText =
+			SKKBTuningLayout::GetShipSubgroupTitle(FName(TEXT("ModelMotion")), FName(TEXT("Radar")));
+		const FText JapaneseGlowText =
+			SKKBTuningLayout::GetShipSubgroupTitle(SKKBTuningLayout::EffectsCategory, FName(TEXT("Glow")));
+
+		const auto CheckTitle = [this, &Targets](const TCHAR* Label, const FText& JapaneseText, const FString& English)
+		{
+			const FString Japanese = JapaneseText.ToString();
+			FString Translation;
+			TestTrue(*FString::Printf(TEXT("the %s title has a compiled Japanese translation"), Label),
+				Targets.FindTranslation(JapaneseText, Translation));
+			TestNotEqual(*FString::Printf(TEXT("the %s title is Japanese"), Label), Japanese, English);
+			if (!Translation.IsEmpty())
+			{
+				TestEqualSensitive(*FString::Printf(TEXT("the %s title shows the .po translation"), Label),
+					Japanese, Translation);
+			}
+		};
+		CheckTitle(TEXT("Model Motion"), JapaneseModelMotionText, EnglishModelMotion);
+		CheckTitle(TEXT("Wings"), JapaneseWingsText, EnglishWings);
+		CheckTitle(TEXT("Radar"), JapaneseRadarText, EnglishRadar);
+		CheckTitle(TEXT("Glow"), JapaneseGlowText, EnglishGlow);
+	});
+
 	It("warns about every tuning field without Japanese", [this]()
 	{
 		// Check the compiled ja targets, not the live table: the property-name target is loaded only when

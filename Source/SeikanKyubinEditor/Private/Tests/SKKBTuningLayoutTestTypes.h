@@ -30,6 +30,22 @@ struct FSKKBTuningLayoutTestParams
 	/** A category the layout does not know: goes to Other in its struct's group. */
 	UPROPERTY(EditAnywhere, Category = "Unlisted")
 	float UnlistedValue = 1.f;
+
+	/** The scout model's wings: goes to ModelMotion / Wings. */
+	UPROPERTY(EditAnywhere, Category = "Ship|Model Motion")
+	float WingSwingTestValue = 1.f;
+
+	/** The scout radar: goes to ModelMotion / Radar. */
+	UPROPERTY(EditAnywhere, Category = "Ship|Model Motion")
+	float DishTestValue = 1.f;
+
+	/** Ship|Model Motion without a known subgroup prefix: goes to ModelMotion / Other. */
+	UPROPERTY(EditAnywhere, Category = "Ship|Model Motion")
+	float ModelMotionUnlistedValue = 1.f;
+
+	/** The scout model's glow: goes to Effects / Glow. */
+	UPROPERTY(EditAnywhere, Category = "Ship|Glow")
+	float GlowTestValue = 1.f;
 };
 
 /**

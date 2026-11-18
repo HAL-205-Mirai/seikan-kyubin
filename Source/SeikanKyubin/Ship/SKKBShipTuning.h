@@ -11,7 +11,8 @@ struct FPropertyChangedEvent;
 
 /**
  * The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the
- * size of the visible model and of the collision sphere, plus the speed effects' numbers (Trail* and Dust*).
+ * size of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*) and the
+ * scout model's motion and glow (WingSwing*, Dish* and Glow*).
  *
  * A USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest
  * of Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's
@@ -46,7 +47,7 @@ public:
 	virtual void PostEditUndo() override;
 #endif
 
-	/** The visible model's bounding-sphere radius, m: ShipModel is scaled until its bounds have this radius. */
+	/** The visible model's bounding-sphere radius, m: the whole model (hull and parts at rest) is scaled until its bounds have this radius. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
 	float ModelRadiusM;
 
@@ -140,6 +141,54 @@ public:
 	/** Speed lines: how white they are, 0-1: 0 is the prototype's blue-white, 1 is pure white. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0", ClampMax = "1"))
 	float DustWhiteness;
+
+	/** Wing swing: the largest angle from rest, deg. + is tip up; accelerating up swings the tips down (they lag behind). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0", ClampMax = "15"))
+	float WingSwingMaxDeg;
+
+	/** Wing swing: the target angle per 1 m/s^2 of the model's up/down acceleration, deg. + is tip up; accelerating up swings the tips down (they lag behind). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0"))
+	float WingSwingGainDegPerMs2;
+
+	/** Wing swing: how fast the swing springs back, Hz. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0.1"))
+	float WingSwingFrequencyHz;
+
+	/** Wing swing: how quickly the swing dies away, 1 = no overshoot. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0"))
+	float WingSwingDampingRatio;
+
+	/** Radar: how fast the dish turns about the vertical axis, deg/s; + is clockwise seen from above, negative counterclockwise. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion")
+	float DishYawSpeedDegS;
+
+	/** Radar: the lowest angle of the dish's up/down sweep, deg above horizontal (0 = level). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0", ClampMax = "68"))
+	float DishPitchMinDeg;
+
+	/** Radar: the highest angle of the dish's up/down sweep, deg above horizontal (0 = level); above 68 the dish hits the yoke. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0", ClampMax = "68"))
+	float DishPitchMaxDeg;
+
+	/** Radar: how long the dish's up/down sweep takes, lowest to highest and back, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0.1"))
+	float DishPitchPeriodS;
+
+	/** Glow: the thruster's intensity, a multiplier on the material instance's authored intensity (1 = as authored, 0 = off). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
+	float GlowThrusterIntensity;
+
+	/** Glow: the nose light's intensity, a multiplier on the material instance's authored intensity (1 = as authored, 0 = off). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
+	float GlowNoseLensIntensity;
+
+	/** Glow: the canopy glass's intensity, a multiplier on the material instance's authored intensity (1 = as authored, 0 = off). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
+	float GlowCanopyIntensity;
+
+	/** Glow: the radar tip's (feed ball's) intensity, a multiplier on the material instance's authored intensity (1 = as authored, 0 = off). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
+	float GlowFeedBallIntensity;
 private:
 	/** Keeps the derived values in step: Body.GroundClearance = CollisionRadiusM. */
 	void NormalizeGroundClearance();

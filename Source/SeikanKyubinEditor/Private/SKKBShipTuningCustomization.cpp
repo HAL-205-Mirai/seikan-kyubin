@@ -245,9 +245,12 @@ void FSKKBShipTuningCustomization::CustomizeDetails(IDetailLayoutBuilder& Detail
 	CollectSKKBShipNestedFields(
 		RowsByCategory, BodyHandle, FFlightBodyParams::StaticStruct(), SKKBTuningLayout::BodyStructMember);
 
-	// The priorities fix the required order Size, Flight and Camera, Effects, Body. ECategoryPriority is the
-	// documented ordering mechanism; explicit SortCategories overrides dropped a category in UE 5.7 (S2).
-	// Effects holds the ship's Trail* and Dust* fields (#40); were it empty, the details view would hide it.
+	// The priorities fix the required order Size, Flight and Camera, Effects, Model Motion, Body.
+	// ECategoryPriority is the documented ordering mechanism; explicit SortCategories overrides dropped a
+	// category in UE 5.7 (S2). Effects and Model Motion share Default and are created in that order, which the
+	// details view keeps (same-priority categories follow the order they were added). Effects holds the ship's
+	// Trail* and Dust* fields (#40) and the scout's Glow* fields (#51); Model Motion holds its WingSwing* and
+	// Dish* fields; were either empty, the details view would hide it.
 	IDetailCategoryBuilder& SizeCategory = DetailBuilder.EditCategory(
 		SKKBTuningLayout::SizeCategory,
 		SKKBTuningLayout::GetShipCategoryTitle(SKKBTuningLayout::SizeCategory),
@@ -260,6 +263,10 @@ void FSKKBShipTuningCustomization::CustomizeDetails(IDetailLayoutBuilder& Detail
 		SKKBTuningLayout::EffectsCategory,
 		SKKBTuningLayout::GetShipCategoryTitle(SKKBTuningLayout::EffectsCategory),
 		ECategoryPriority::Default);
+	IDetailCategoryBuilder& ModelMotionCategory = DetailBuilder.EditCategory(
+		SKKBTuningLayout::ModelMotionCategory,
+		SKKBTuningLayout::GetShipCategoryTitle(SKKBTuningLayout::ModelMotionCategory),
+		ECategoryPriority::Default);
 	IDetailCategoryBuilder& BodyCategory = DetailBuilder.EditCategory(
 		SKKBTuningLayout::SKKBBodyCategory,
 		SKKBTuningLayout::GetShipCategoryTitle(SKKBTuningLayout::SKKBBodyCategory),
@@ -271,6 +278,8 @@ void FSKKBShipTuningCustomization::CustomizeDetails(IDetailLayoutBuilder& Detail
 		FlightCategory, SKKBTuningLayout::FlightAndCameraCategory, RowsByCategory.Find(SKKBTuningLayout::FlightAndCameraCategory));
 	AddSKKBShipRowsToCategory(
 		EffectsCategory, SKKBTuningLayout::EffectsCategory, RowsByCategory.Find(SKKBTuningLayout::EffectsCategory));
+	AddSKKBShipRowsToCategory(
+		ModelMotionCategory, SKKBTuningLayout::ModelMotionCategory, RowsByCategory.Find(SKKBTuningLayout::ModelMotionCategory));
 	AddSKKBShipRowsToCategory(
 		BodyCategory, SKKBTuningLayout::SKKBBodyCategory, RowsByCategory.Find(SKKBTuningLayout::SKKBBodyCategory));
 }
