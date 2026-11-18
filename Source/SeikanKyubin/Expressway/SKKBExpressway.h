@@ -290,6 +290,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float TunnelSparkleDensity = 1.f;
 
+	/** How far past a gate, in metres, the camera layer is fully on: about 0.2 s at 372 m/s. 0 makes it a step. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelGateFadeM = 80.f;
+
+	/** How far inside the tunnel wall, in metres, the camera layer is fully on. 0 makes it a step. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelWallFadeM = 10.f;
+
+	/** How many streaks and sparkles the camera layer spawns a second at full strength. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelStreaksPerSecond = 600.f;
+
+	/** How strong the camera's vignette gets inside the tunnel, 0 to 2; the base is the camera's own value. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "2"))
+	float TunnelVignette = 0.9f;
+
+	/** How strong the camera's scene-colour fringe gets inside the tunnel, 0 to 5; the base is the camera's own value. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "5"))
+	float TunnelFringe = 2.f;
+
 	/** How fast the two dishes spin, degrees per second about each dish-yaw's local Z. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float WarpGateDishSpinDegS = 20.f;
