@@ -137,11 +137,29 @@ is `MarkerSizeM` metres across (default 8). A station is placed only while it st
 `MarkerSpacingM` below 1 m turns the markers off, and a target at least as wide as the tube has no inside position,
 so only its outer markers are drawn.
 
+A ring marks each gate: a torus around local Z with a 50 cm major radius and a 1 cm minor radius, drawn with the
+unlit, emissive `M_ExpresswayGate` (orange) and scaled uniformly by `GateRadiusCm / 50`, so its radius is the gate's
+opening (a 30 m gate's ring is about 1.2 m thick). Each funnel is an open truncated cone built at runtime by a
+`UProceduralMeshComponent`: 64 segments from the gate's radius to the tube's mouth radius, no caps, the tube's own
+material (white outside, grey inside). The crash-test markers stay on the tube. The rings and funnels are hidden
+when the two gates meet at one point; the rings are also hidden at a zero gate radius and the funnels when the
+clamped funnel length is under 1 cm.
+
+`bShowGravityRange` (or `skkb.Expressway.ShowFields 1`) shows the three fields the ride reads as translucent shells
+(`M_ExpresswayField`: unlit, two-sided, Color (0.2, 0.6, 1.0), Opacity 0.08): a sphere at each gate, and the tube
+field's capsule - a cylinder from the first funnel's mouth to the second's plus a sphere at each end. Each shell is
+sized to the range the math pulls from, `max(GateFieldRadiusM, GateRadiusM)` for the gate spheres and
+`max(TubeFieldRadiusM, TubeRadiusM)` for the capsule: a field smaller than the gate or tube radius still pulls out
+to that radius, and the shell shows it. The shells do not collide. The actor property also works in the editor
+viewport; the cvar is read every frame in play and, unlike `skkb.Expressway.Show`, it exists in Shipping.
+
 The look is on the actor, not in the tuning asset, because it is a test visual rather than a planner number:
-`TubeMeshAsset`, `TubeMaterial`, `MarkerMaterial`, `MarkerSpacingM` and `MarkerSizeM` (category `Expressway|Look`).
-The defaults are `/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayTube` and `M_ExpresswayMarker`; the markers are
-drawn on the engine's `Plane`. The tube mesh keeps the engine cylinder's 100 cm across, 100 cm tall convention, so
-the placement scaling is unchanged.
+`TubeMeshAsset`, `TubeMaterial`, `MarkerMaterial`, `GateRingMesh`, `GateMaterial`, `FieldMaterial`,
+`bShowGravityRange`, `MarkerSpacingM` and `MarkerSizeM` (category `Expressway|Look`). The defaults are
+`/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayTube`, `M_ExpresswayMarker`, `SM_ExpresswayGateRing`,
+`M_ExpresswayGate` and `M_ExpresswayField`; the markers are drawn on the engine's `Plane` and the field spheres on
+the engine's `Sphere`. The tube mesh keeps the engine cylinder's 100 cm across, 100 cm tall convention, so the
+placement scaling is unchanged; the ring's mesh follows the same 100 cm convention through its 50 cm major radius.
 
 ## Placement for level designers
 
@@ -153,6 +171,8 @@ the placement scaling is unchanged.
 - Keep the axis within **60 degrees of horizontal** (the ship's maximum pitch is 70 degrees).
 - `skkb.Expressway.Show 1` draws the gates (yellow), the two fields (green), the axis and the funnel rings (cyan)
   while playing. `0` hides them. Development builds only; Shipping has no drawing.
+- `skkb.Expressway.ShowFields 1` shows every expressway's gravity-range shells while playing (0 hides them); the
+  actor's `bShowGravityRange` does the same from the level, including the editor viewport view of the shells.
 - The default numbers are a starting point for feel: the speed and the two exits are meant to be tuned by playing.
 - For a different shape or acceleration on a single expressway, give it its own tuning asset (above).
 

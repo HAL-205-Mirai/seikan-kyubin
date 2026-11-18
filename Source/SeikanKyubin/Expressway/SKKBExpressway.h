@@ -7,6 +7,7 @@
 
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
+class UProceduralMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USKKBExpresswayTuning;
@@ -18,7 +19,9 @@ class USKKBExpresswayTuning;
  *
  * The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves the whole expressway.
  * The drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the
- * second's, at the tube radius.
+ * second's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the
+ * tube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields
+ * and the tube's capsule. All of it is placed from the same FShape as the tube and the markers.
  */
 UCLASS()
 class SEIKANKYUBIN_API ASKKBExpressway : public AActor
@@ -41,8 +44,39 @@ public:
 	/** The drawn tube; OnConstruction places it from the funnel and tube radii. */
 	UStaticMeshComponent* GetTubeMesh() const { return TubeMesh; }
 
+	/** The ring drawn at gate 0 (A) or 1 (B), at the gate and facing along the axis. */
+	UStaticMeshComponent* GetGateRing(int32 GateIndex) const { return GateIndex == 0 ? GateRingA.Get() : GateRingB.Get(); }
+
+	/** The funnel mesh at gate 0 (A) or 1 (B): one open cone section, or none when there is no funnel to draw. */
+	UProceduralMeshComponent* GetFunnelMesh(int32 GateIndex) const
+	{
+		return GateIndex == 0 ? FunnelA.Get() : FunnelB.Get();
+	}
+
+	/** The gravity-range sphere over gate 0 (A) or 1 (B). */
+	UStaticMeshComponent* GetGateFieldSphere(int32 GateIndex) const
+	{
+		return GateIndex == 0 ? GateFieldSphereA.Get() : GateFieldSphereB.Get();
+	}
+
+	/** The gravity range's tube cylinder, spanning the first funnel's mouth to the second's. */
+	UStaticMeshComponent* GetTubeFieldCylinder() const { return TubeFieldCylinder; }
+
+	/** The gravity range's tube end sphere at the first mouth (0) or the second (1). */
+	UStaticMeshComponent* GetTubeFieldEndSphere(int32 EndIndex) const
+	{
+		return EndIndex == 0 ? TubeFieldEndSphereA.Get() : TubeFieldEndSphereB.Get();
+	}
+
 	/** The crash-test marker instances the last placement made: eight per station, zero when the tube is hidden. */
 	int32 GetMarkerCount() const;
+
+	/**
+	 * Shows or hides the gravity-range shells at once and records the choice in bShowGravityRange. The shells also
+	 * show while skkb.Expressway.ShowFields is non-zero.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Expressway|Look")
+	void SetShowGravityRange(bool bShow);
 
 	/** Gate A, in the actor's own frame, cm: the near end of the tube. Drag either gate in the viewport. */
 	UPROPERTY(EditAnywhere, Category = "Expressway", meta = (MakeEditWidget))
@@ -60,13 +94,34 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UStaticMesh> TubeMeshAsset;
 
-	/** The tube's material: unlit and two-sided, so the inside and the outside both show it. */
+	/** The tube's material: unlit and two-sided, so the inside and the outside both show it. The funnels reuse it. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UMaterialInterface> TubeMaterial;
 
 	/** The crash-test markers' material: unlit, two-sided and masked by the marker texture. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UMaterialInterface> MarkerMaterial;
+
+	/** The gate rings' mesh: a torus around local Z, major radius 50 cm, minor radius 1 cm. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UStaticMesh> GateRingMesh;
+
+	/** The gate rings' material: unlit and emissive, with a Color vector parameter. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UMaterialInterface> GateMaterial;
+
+	/** The gravity-range shells' material: unlit, translucent and two-sided, with Color and Opacity parameters. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UMaterialInterface> FieldMaterial;
+
+	/**
+	 * Shows the gravity range in the editor and in play: a translucent sphere over each gate and the tube field's
+	 * capsule, each sized to the larger of its field radius and its gate/tube radius - the region the math pulls from
+	 * (a field smaller than its radius still pulls out to the radius). The skkb.Expressway.ShowFields console variable
+	 * shows them too, while it is non-zero.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	bool bShowGravityRange = false;
 
 	/** A station of crash-test markers every this many metres along the tube, measured from the first mouth. Below 1 m turns them off. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look", meta = (ClampMin = "1", UIMin = "1"))
@@ -83,8 +138,44 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UInstancedStaticMeshComponent> Markers;
 
-	/** Stretches the cylinder from funnel mouth to funnel mouth, or hides it when that span has closed; rebuilds the markers from the same span. */
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> GateRingA;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> GateRingB;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UProceduralMeshComponent> FunnelA;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UProceduralMeshComponent> FunnelB;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> GateFieldSphereA;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> GateFieldSphereB;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> TubeFieldCylinder;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> TubeFieldEndSphereA;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> TubeFieldEndSphereB;
+
+	/** Which gravity-range shells the last placement could draw; the switch shows only these. */
+	uint32 FieldShellMask = 0;
+
+	/** Applies the actor's look assets to every drawing component the expressway owns. */
+	void ApplyLookAssets();
+
+	/** Draws the tube and the markers, then the rings, the funnels and the field shells, from one FShape. */
 	void PlaceTubeMesh();
+
+	/** Shows the shells the last placement could draw when bShowGravityRange or the cvar asks for them. */
+	void UpdateFieldVisibility();
 
 	/** Draws the gates, funnels, axis and pull fields while skkb.Expressway.Show is non-zero. Development builds only. */
 	void DrawDebugShape() const;

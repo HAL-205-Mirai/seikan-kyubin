@@ -1,6 +1,7 @@
 #include "Expressway/SKKBExpressway.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -9,6 +10,7 @@
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -22,6 +24,97 @@ namespace
 		double RadiusCm = 0.0;
 		bool bVisible = false;
 	};
+
+	/**
+	 * The tube mesh, the engine's basic sphere and the gate ring's major circle are all 100 cm across, so a world
+	 * radius in centimetres is a uniform scale of that radius over 50.
+	 */
+	constexpr double LookMeshRadiusCm = 50.0;
+
+	/** The gravity-range shell each bit of ASKKBExpressway::FieldShellMask stands for. */
+	enum EExpresswayFieldShell : uint32
+	{
+		FieldShellGateA = 1u << 0,
+		FieldShellGateB = 1u << 1,
+		FieldShellTubeCylinder = 1u << 2,
+		FieldShellTubeCapA = 1u << 3,
+		FieldShellTubeCapB = 1u << 4,
+	};
+
+	/** An open truncated cone in the arrays CreateMeshSection_LinearColor reads, built along local +Z. */
+	struct FExpresswayFunnelMesh
+	{
+		TArray<FVector> Vertices;
+		TArray<int32> Triangles;
+		TArray<FVector> Normals;
+		TArray<FVector2D> UVs;
+		TArray<FProcMeshTangent> Tangents;
+	};
+
+	/**
+	 * The open cone from a gate of GateRadiusCm at local z = 0 to the tube's mouth of MouthRadiusCm at local
+	 * z = LengthCm: 64 segments, no caps. The triangle order follows the tube mesh's (the start ring first, the ring
+	 * further along second), so the tube material's front face is the outside; the normals point out of the surface.
+	 */
+	FExpresswayFunnelMesh MakeExpresswayFunnelMesh(const double GateRadiusCm, const double MouthRadiusCm,
+		const double LengthCm)
+	{
+		constexpr int32 FunnelSegments = 64;
+		// The surface's slope: the normal's axial part is the radius drop over the length.
+		const double NormalZ = LengthCm > 0.0 ? (GateRadiusCm - MouthRadiusCm) / LengthCm : 0.0;
+
+		FExpresswayFunnelMesh Mesh;
+		Mesh.Vertices.Reserve(FunnelSegments * 2);
+		Mesh.Normals.Reserve(FunnelSegments * 2);
+		Mesh.UVs.Reserve(FunnelSegments * 2);
+		Mesh.Tangents.Reserve(FunnelSegments * 2);
+		Mesh.Triangles.Reserve(FunnelSegments * 6);
+
+		for (int32 Segment = 0; Segment < FunnelSegments; ++Segment)
+		{
+			const double AngleRad = 2.0 * UE_DOUBLE_PI * static_cast<double>(Segment)
+				/ static_cast<double>(FunnelSegments);
+			const FVector Radial(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.0);
+			const FVector TangentX(-FMath::Sin(AngleRad), FMath::Cos(AngleRad), 0.0);
+			const FVector Normal = FVector(Radial.X, Radial.Y, NormalZ).GetSafeNormal();
+			const FVector GateCm = Radial * GateRadiusCm;
+			const FVector MouthCm = Radial * MouthRadiusCm + FVector(0.0, 0.0, LengthCm);
+			Mesh.Vertices.Add(GateCm);
+			Mesh.Vertices.Add(MouthCm);
+			Mesh.Normals.Add(Normal);
+			Mesh.Normals.Add(Normal);
+			Mesh.UVs.Add(FVector2D(static_cast<double>(Segment) / FunnelSegments, 0.0));
+			Mesh.UVs.Add(FVector2D(static_cast<double>(Segment) / FunnelSegments, 1.0));
+			Mesh.Tangents.Add(FProcMeshTangent(TangentX, false));
+			Mesh.Tangents.Add(FProcMeshTangent(TangentX, false));
+		}
+
+		for (int32 Segment = 0; Segment < FunnelSegments; ++Segment)
+		{
+			const int32 Gate0 = Segment * 2;
+			const int32 Mouth0 = Gate0 + 1;
+			const int32 NextGate0 = ((Segment + 1) % FunnelSegments) * 2;
+			const int32 NextMouth0 = NextGate0 + 1;
+			// The tube mesh's winding: (this column's gate, the next column's mouth, the next column's gate).
+			Mesh.Triangles.Add(Gate0);
+			Mesh.Triangles.Add(NextMouth0);
+			Mesh.Triangles.Add(NextGate0);
+			Mesh.Triangles.Add(Gate0);
+			Mesh.Triangles.Add(Mouth0);
+			Mesh.Triangles.Add(NextMouth0);
+		}
+		return Mesh;
+	}
+
+	/** What every drawing-only look component shares: no collision, no shadows, no navigation, hidden until placed. */
+	void ConfigureLookComponent(UPrimitiveComponent* Component)
+	{
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetGenerateOverlapEvents(false);
+		Component->SetCanEverAffectNavigation(false);
+		Component->SetCastShadow(false);
+		Component->SetVisibility(false);
+	}
 
 	/**
 	 * The tube mesh's span, read from the same FShape the math uses: the funnel clamp is FunnelCm, so the drawn tube and
@@ -114,6 +207,18 @@ namespace
 	}
 }
 
+namespace
+{
+	/**
+	 * The gravity-range switch the player can use in play. Unlike skkb.Expressway.Show it is not a cheat and is not
+	 * compiled out of Shipping: the shells are a reference the ride's fields can be read from in any build.
+	 */
+	TAutoConsoleVariable<int32> CVarExpresswayShowFields(
+		TEXT("skkb.Expressway.ShowFields"), 0,
+		TEXT("1: shows every expressway's gravity-range shells in play."),
+		ECVF_Default);
+}
+
 #if ENABLE_DRAW_DEBUG
 namespace
 {
@@ -130,7 +235,8 @@ ASKKBExpressway::ASKKBExpressway()
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 
 	// The tube mesh is an open 100 cm tall, 100 cm across cylinder along its local Z, so PlaceTubeMesh scales it to
-	// the span the way it scaled the engine's cylinder. The markers are drawn on the engine's 100 cm plane.
+	// the span the way it scaled the engine's cylinder. The markers are drawn on the engine's 100 cm plane; the gate
+	// ring is a 100 cm across torus and the field shells use the engine's 100 cm sphere.
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> TubeAssetFinder(
 		TEXT("/Game/Expressway/SM_ExpresswayTube.SM_ExpresswayTube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TubeMaterialFinder(
@@ -139,12 +245,23 @@ ASKKBExpressway::ASKKBExpressway()
 		TEXT("/Game/Expressway/M_ExpresswayMarker.M_ExpresswayMarker"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> MarkerAssetFinder(
 		TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> GateRingAssetFinder(
+		TEXT("/Game/Expressway/SM_ExpresswayGateRing.SM_ExpresswayGateRing"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GateMaterialAssetFinder(
+		TEXT("/Game/Expressway/M_ExpresswayGate.M_ExpresswayGate"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FieldMaterialAssetFinder(
+		TEXT("/Game/Expressway/M_ExpresswayField.M_ExpresswayField"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereAssetFinder(
+		TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<USKKBExpresswayTuning> SharedTuning(
 		TEXT("/Game/Expressway/DA_ExpresswayTuning.DA_ExpresswayTuning"));
 
 	TubeMeshAsset = TubeAssetFinder.Object;
 	TubeMaterial = TubeMaterialFinder.Object;
 	MarkerMaterial = MarkerMaterialFinder.Object;
+	GateRingMesh = GateRingAssetFinder.Object;
+	GateMaterial = GateMaterialAssetFinder.Object;
+	FieldMaterial = FieldMaterialAssetFinder.Object;
 
 	TubeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TubeMesh"));
 	TubeMesh->SetupAttachment(GetRootComponent());
@@ -166,6 +283,58 @@ ASKKBExpressway::ASKKBExpressway()
 	Markers->SetCastShadow(false);
 	Markers->SetVisibility(false);
 
+	GateRingA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GateRingA"));
+	GateRingA->SetupAttachment(GetRootComponent());
+	GateRingA->SetStaticMesh(GateRingMesh);
+	GateRingA->SetMaterial(0, GateMaterial);
+	ConfigureLookComponent(GateRingA);
+
+	GateRingB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GateRingB"));
+	GateRingB->SetupAttachment(GetRootComponent());
+	GateRingB->SetStaticMesh(GateRingMesh);
+	GateRingB->SetMaterial(0, GateMaterial);
+	ConfigureLookComponent(GateRingB);
+
+	FunnelA = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("FunnelA"));
+	FunnelA->SetupAttachment(GetRootComponent());
+	FunnelA->SetMaterial(0, TubeMaterial);
+	ConfigureLookComponent(FunnelA);
+
+	FunnelB = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("FunnelB"));
+	FunnelB->SetupAttachment(GetRootComponent());
+	FunnelB->SetMaterial(0, TubeMaterial);
+	ConfigureLookComponent(FunnelB);
+
+	GateFieldSphereA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GateFieldSphereA"));
+	GateFieldSphereA->SetupAttachment(GetRootComponent());
+	GateFieldSphereA->SetStaticMesh(SphereAssetFinder.Object);
+	GateFieldSphereA->SetMaterial(0, FieldMaterial);
+	ConfigureLookComponent(GateFieldSphereA);
+
+	GateFieldSphereB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GateFieldSphereB"));
+	GateFieldSphereB->SetupAttachment(GetRootComponent());
+	GateFieldSphereB->SetStaticMesh(SphereAssetFinder.Object);
+	GateFieldSphereB->SetMaterial(0, FieldMaterial);
+	ConfigureLookComponent(GateFieldSphereB);
+
+	TubeFieldCylinder = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TubeFieldCylinder"));
+	TubeFieldCylinder->SetupAttachment(GetRootComponent());
+	TubeFieldCylinder->SetStaticMesh(TubeMeshAsset);
+	TubeFieldCylinder->SetMaterial(0, FieldMaterial);
+	ConfigureLookComponent(TubeFieldCylinder);
+
+	TubeFieldEndSphereA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TubeFieldEndSphereA"));
+	TubeFieldEndSphereA->SetupAttachment(GetRootComponent());
+	TubeFieldEndSphereA->SetStaticMesh(SphereAssetFinder.Object);
+	TubeFieldEndSphereA->SetMaterial(0, FieldMaterial);
+	ConfigureLookComponent(TubeFieldEndSphereA);
+
+	TubeFieldEndSphereB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TubeFieldEndSphereB"));
+	TubeFieldEndSphereB->SetupAttachment(GetRootComponent());
+	TubeFieldEndSphereB->SetStaticMesh(SphereAssetFinder.Object);
+	TubeFieldEndSphereB->SetMaterial(0, FieldMaterial);
+	ConfigureLookComponent(TubeFieldEndSphereB);
+
 	Tuning = SharedTuning.Object;
 }
 
@@ -179,7 +348,7 @@ void ASKKBExpressway::BeginPlay()
 {
 	Super::BeginPlay();
 	// PIE-duplicated and cooked levels skip construction scripts, so OnConstruction has not seen the tuning this play
-	// session reads: place the tube again from the live numbers. Idempotent, and it keeps the drawing in step with
+	// session reads: place the look again from the live numbers. Idempotent, and it keeps the drawing in step with
 	// GetShape() after a planner edits the asset in an open level.
 	PlaceTubeMesh();
 }
@@ -187,9 +356,13 @@ void ASKKBExpressway::BeginPlay()
 void ASKKBExpressway::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// The gravity-range cvar is read every frame in game worlds, so the shells follow it without a placement.
+	if (const UWorld* World = GetWorld(); World && World->IsGameWorld())
+	{
+		UpdateFieldVisibility();
+	}
 #if ENABLE_DRAW_DEBUG
-	const UWorld* World = GetWorld();
-	if (World && World->IsGameWorld() && CVarExpresswayShow.GetValueOnGameThread() != 0)
+	if (const UWorld* World = GetWorld(); World && World->IsGameWorld() && CVarExpresswayShow.GetValueOnGameThread() != 0)
 	{
 		DrawDebugShape();
 	}
@@ -222,39 +395,220 @@ int32 ASKKBExpressway::GetMarkerCount() const
 	return Markers ? Markers->GetInstanceCount() : 0;
 }
 
-void ASKKBExpressway::PlaceTubeMesh()
+void ASKKBExpressway::SetShowGravityRange(const bool bShow)
+{
+	bShowGravityRange = bShow;
+	UpdateFieldVisibility();
+}
+
+void ASKKBExpressway::ApplyLookAssets()
 {
 	if (!TubeMesh || !Markers)
 	{
 		return;
 	}
 
-	// The look is actor-editable, so every placement applies it to the components: a planner can swap the tube's
-	// mesh or either material and see it at once.
+	// The look is actor-editable, so every placement applies it to the components: a planner can swap a mesh or a
+	// material and see it at once.
 	TubeMesh->SetStaticMesh(TubeMeshAsset);
 	TubeMesh->SetMaterial(0, TubeMaterial);
 	Markers->SetMaterial(0, MarkerMaterial);
 
-	const FExpresswayTubeSpan TubeSpan = MakeExpresswayTubeSpan(GetShape());
-	TubeMesh->SetVisibility(TubeSpan.bVisible);
-	Markers->SetVisibility(TubeSpan.bVisible);
-	Markers->ClearInstances();
-	if (!TubeSpan.bVisible)
+	UStaticMeshComponent* const RingMeshes[] = { GateRingA.Get(), GateRingB.Get() };
+	for (UStaticMeshComponent* Ring : RingMeshes)
 	{
-		TubeMesh->UpdateBounds();
-		return;
+		if (Ring)
+		{
+			Ring->SetStaticMesh(GateRingMesh);
+			Ring->SetMaterial(0, GateMaterial);
+		}
 	}
 
-	// The cylinder is 100 cm across, so its radius is 50 cm, and 100 cm tall: scale it to the tube radius and the span.
-	TubeMesh->SetWorldLocationAndRotation(TubeSpan.CentreCm, FRotationMatrix::MakeFromZ(TubeSpan.Axis).Rotator());
-	TubeMesh->SetWorldScale3D(FVector(TubeSpan.RadiusCm / 50.0, TubeSpan.RadiusCm / 50.0, TubeSpan.LengthCm / 100.0));
+	// A funnel's shape depends on its two radii, so it is built rather than scaled; it wears the tube's material.
+	if (FunnelA)
+	{
+		FunnelA->SetMaterial(0, TubeMaterial);
+	}
+	if (FunnelB)
+	{
+		FunnelB->SetMaterial(0, TubeMaterial);
+	}
+
+	UStaticMeshComponent* const FieldShells[] = { GateFieldSphereA.Get(), GateFieldSphereB.Get(),
+		TubeFieldCylinder.Get(), TubeFieldEndSphereA.Get(), TubeFieldEndSphereB.Get() };
+	for (UStaticMeshComponent* Shell : FieldShells)
+	{
+		if (Shell)
+		{
+			Shell->SetMaterial(0, FieldMaterial);
+		}
+	}
+}
+
+void ASKKBExpressway::UpdateFieldVisibility()
+{
+	const UWorld* World = GetWorld();
+	const bool bCVarShows = World && World->IsGameWorld()
+		&& CVarExpresswayShowFields.GetValueOnGameThread() != 0;
+	const uint32 VisibleMask = (bShowGravityRange || bCVarShows) ? FieldShellMask : 0u;
+
+	if (GateFieldSphereA)
+	{
+		GateFieldSphereA->SetVisibility((VisibleMask & FieldShellGateA) != 0);
+	}
+	if (GateFieldSphereB)
+	{
+		GateFieldSphereB->SetVisibility((VisibleMask & FieldShellGateB) != 0);
+	}
+	if (TubeFieldCylinder)
+	{
+		TubeFieldCylinder->SetVisibility((VisibleMask & FieldShellTubeCylinder) != 0);
+	}
+	if (TubeFieldEndSphereA)
+	{
+		TubeFieldEndSphereA->SetVisibility((VisibleMask & FieldShellTubeCapA) != 0);
+	}
+	if (TubeFieldEndSphereB)
+	{
+		TubeFieldEndSphereB->SetVisibility((VisibleMask & FieldShellTubeCapB) != 0);
+	}
+}
+
+void ASKKBExpressway::PlaceTubeMesh()
+{
+	if (!TubeMesh || !Markers)
+	{
+		return;
+	}
+	ApplyLookAssets();
+
+	// Every drawing below is derived from this one shape and its clamped funnel length, so nothing can drift from
+	// the corridor the math reads.
+	const SKKBExpresswayMath::FShape ExpresswayShape = GetShape();
+	const FVector SegmentCm = ExpresswayShape.GateBCm - ExpresswayShape.GateACm;
+	const double GateDistanceCm = SegmentCm.Size();
+	const FVector Axis = GateDistanceCm >= 1.0 ? SegmentCm / GateDistanceCm : FVector::ForwardVector;
+	const FRotator AxisRotation = FRotationMatrix::MakeFromZ(Axis).Rotator();
+	const double FunnelClampCm = SKKBExpresswayMath::FunnelCm(ExpresswayShape);
+	const double GateRadiusCm = FMath::Max(ExpresswayShape.GateRadiusCm, 0.0);
+	const double TubeRadiusCm = FMath::Max(ExpresswayShape.TubeRadiusCm, 0.0);
+	// ExpresswayMathFieldDepth keeps depth 1 out to the gate/tube radius when the field radius is smaller, so the
+	// shells cover max(field, radius): the region the ride actually pulls from (Review Focus 5).
+	const double GateFieldRadiusCm = FMath::Max(ExpresswayShape.GateFieldRadiusCm, GateRadiusCm);
+	const double TubeFieldRadiusCm = FMath::Max(ExpresswayShape.TubeFieldRadiusCm, TubeRadiusCm);
+	const FExpresswayTubeSpan TubeSpan = MakeExpresswayTubeSpan(ExpresswayShape);
+
+	// The tube and its markers: stretched from the first funnel's mouth to the second's, or hidden.
+	Markers->ClearInstances();
+	if (TubeSpan.bVisible)
+	{
+		// The cylinder is 100 cm across, so its radius is 50 cm, and 100 cm tall: scale it to the tube radius and the span.
+		TubeMesh->SetWorldLocationAndRotation(TubeSpan.CentreCm, FRotationMatrix::MakeFromZ(TubeSpan.Axis).Rotator());
+		TubeMesh->SetWorldScale3D(FVector(TubeSpan.RadiusCm / LookMeshRadiusCm, TubeSpan.RadiusCm / LookMeshRadiusCm,
+			TubeSpan.LengthCm / 100.0));
+		TubeMesh->SetVisibility(true);
+		Markers->SetVisibility(true);
+
+		// The markers are placed from the same span as the tube, so the two cannot drift apart.
+		TArray<FTransform> MarkerTransforms;
+		AppendExpresswayMarkerTransforms(TubeSpan, static_cast<double>(MarkerSpacingM) * 100.0,
+			static_cast<double>(MarkerSizeM) * 100.0, MarkerTransforms);
+		Markers->AddInstances(MarkerTransforms, false, true);
+	}
+	else
+	{
+		TubeMesh->SetVisibility(false);
+		Markers->SetVisibility(false);
+	}
 	TubeMesh->UpdateBounds();
 
-	// The markers are placed from the same span as the tube, so the two cannot drift apart.
-	TArray<FTransform> MarkerTransforms;
-	AppendExpresswayMarkerTransforms(TubeSpan, static_cast<double>(MarkerSpacingM) * 100.0,
-		static_cast<double>(MarkerSizeM) * 100.0, MarkerTransforms);
-	Markers->AddInstances(MarkerTransforms, false, true);
+	// A ring at each gate, as wide as the gate's opening and facing along the axis. The torus's major radius is 50 cm.
+	const bool bRingsVisible = GateDistanceCm >= 1.0 && GateRadiusCm > 0.0;
+	if (GateRingA && GateRingB)
+	{
+		const double RingScale = GateRadiusCm / LookMeshRadiusCm;
+		GateRingA->SetWorldLocationAndRotation(ExpresswayShape.GateACm, AxisRotation);
+		GateRingA->SetWorldScale3D(FVector(RingScale));
+		GateRingB->SetWorldLocationAndRotation(ExpresswayShape.GateBCm, AxisRotation);
+		GateRingB->SetWorldScale3D(FVector(RingScale));
+		GateRingA->SetVisibility(bRingsVisible);
+		GateRingB->SetVisibility(bRingsVisible);
+		GateRingA->UpdateBounds();
+		GateRingB->UpdateBounds();
+	}
+
+	// A funnel from each gate to its mouth: an open cone from the gate radius to the tube radius. Both are built
+	// along local +Z from the gate, so funnel B's frame runs the other way along the axis.
+	const bool bFunnelsVisible = GateDistanceCm >= 1.0 && FunnelClampCm >= 1.0
+		&& (GateRadiusCm > 0.0 || TubeRadiusCm > 0.0);
+	const FExpresswayFunnelMesh FunnelMesh = MakeExpresswayFunnelMesh(GateRadiusCm, TubeRadiusCm, FunnelClampCm);
+	auto PlaceFunnel = [&FunnelMesh, bFunnelsVisible](UProceduralMeshComponent* Funnel, const FVector& GateCm,
+		const FRotator& Rotation)
+	{
+		if (!Funnel)
+		{
+			return;
+		}
+		Funnel->ClearAllMeshSections();
+		Funnel->SetVisibility(bFunnelsVisible);
+		if (!bFunnelsVisible)
+		{
+			return;
+		}
+		Funnel->SetWorldLocationAndRotation(GateCm, Rotation);
+		Funnel->SetWorldScale3D(FVector::OneVector);
+		const TArray<FLinearColor> VertexColors;
+		Funnel->CreateMeshSection_LinearColor(0, FunnelMesh.Vertices, FunnelMesh.Triangles, FunnelMesh.Normals,
+			FunnelMesh.UVs, VertexColors, FunnelMesh.Tangents, false);
+	};
+	PlaceFunnel(FunnelA, ExpresswayShape.GateACm, AxisRotation);
+	PlaceFunnel(FunnelB, ExpresswayShape.GateBCm, FRotationMatrix::MakeFromZ(-Axis).Rotator());
+
+	// The gravity range: a sphere at each gate for its field, and the tube field's capsule - a cylinder between the
+	// two mouths and a sphere at each end. The switch only decides whether the placed shells show.
+	const double TubeLengthCm = GateDistanceCm - 2.0 * FunnelClampCm;
+	const double GateFieldScale = GateFieldRadiusCm / LookMeshRadiusCm;
+	const double TubeFieldScale = TubeFieldRadiusCm / LookMeshRadiusCm;
+	if (GateFieldSphereA && GateFieldSphereB)
+	{
+		GateFieldSphereA->SetWorldLocationAndRotation(ExpresswayShape.GateACm, AxisRotation);
+		GateFieldSphereA->SetWorldScale3D(FVector(GateFieldScale));
+		GateFieldSphereB->SetWorldLocationAndRotation(ExpresswayShape.GateBCm, AxisRotation);
+		GateFieldSphereB->SetWorldScale3D(FVector(GateFieldScale));
+	}
+	if (TubeFieldCylinder)
+	{
+		TubeFieldCylinder->SetWorldLocationAndRotation(ExpresswayShape.GateACm + SegmentCm * 0.5, AxisRotation);
+		TubeFieldCylinder->SetWorldScale3D(FVector(TubeFieldScale, TubeFieldScale, TubeLengthCm / 100.0));
+	}
+	if (TubeFieldEndSphereA && TubeFieldEndSphereB)
+	{
+		TubeFieldEndSphereA->SetWorldLocationAndRotation(
+			ExpresswayShape.GateACm + Axis * FunnelClampCm, AxisRotation);
+		TubeFieldEndSphereA->SetWorldScale3D(FVector(TubeFieldScale));
+		TubeFieldEndSphereB->SetWorldLocationAndRotation(
+			ExpresswayShape.GateBCm - Axis * FunnelClampCm, AxisRotation);
+		TubeFieldEndSphereB->SetWorldScale3D(FVector(TubeFieldScale));
+	}
+
+	FieldShellMask = 0;
+	if (GateDistanceCm >= 1.0)
+	{
+		if (GateFieldRadiusCm > 0.0)
+		{
+			FieldShellMask |= FieldShellGateA | FieldShellGateB;
+		}
+		if (TubeFieldRadiusCm > 0.0)
+		{
+			FieldShellMask |= FieldShellTubeCapA | FieldShellTubeCapB;
+			// A zero-length tube is only its midpoint sphere; there is no cylinder to draw.
+			if (TubeLengthCm >= 1.0)
+			{
+				FieldShellMask |= FieldShellTubeCylinder;
+			}
+		}
+	}
+	UpdateFieldVisibility();
 }
 
 void ASKKBExpressway::DrawDebugShape() const
