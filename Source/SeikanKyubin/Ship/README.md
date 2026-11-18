@@ -277,12 +277,13 @@ numbers, so a live edit of the speed or the period makes the dish jump (a `DishY
 elapsed time times the change); restart PIE to see a new setting from phase 0.
 
 **Teleports, resets and spawns.** `OnFlightRelocated` (the flight's hook, called by `ResetTo` and `TeleportTo`)
-zeroes both wings and drops their acceleration history, so a jump never shows as a swing; the radar keeps its phase.
-A fresh ship starts level in `BeginPlay`, and the next two steps after a reset measure nothing. A model edit that
-moves the wings' reference points in one frame — a size or yaw change, a socket, a swapped part mesh or a wing mesh
-whose bounds moved — drops the history too, so it does not read as a swing either.
+resets the expressway ride first — `ResetRide` clears its carried velocities, speed override, steer bias and input
+block — then zeroes both wings and drops their acceleration history, so a jump never shows as a swing; the radar keeps
+its phase. A fresh ship starts level in `BeginPlay`, and the next two steps after a reset measure nothing. A model
+edit that moves the wings' reference points in one frame — a size or yaw change, a socket, a swapped part mesh or a
+wing mesh whose bounds moved — drops the history too, so it does not read as a swing either.
 
-**Tick order.** `ExpresswayRider` ticks before the ship: the ride steps inside the ship's tick from `OnBeforeCommand`,
+**Tick order.** The expressway ride has no tick of its own: it steps inside the ship's tick from `OnBeforeCommand`,
 before the command is built, so the ride's levers are in this frame's command. `ModelMotion` then ticks after the ship
 (it adds the ship's tick as a prerequisite, in the post-physics group) and `SpeedFx` after `ModelMotion` (the pawn's
 `BeginPlay` adds that edge), so the trails sample this frame's wing tips. The ship never waits for the motion or the

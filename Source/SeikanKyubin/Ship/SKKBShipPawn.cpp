@@ -280,8 +280,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 	}
 
 	// The scout model's own motion and its glow ride on every SKKB ship: ApplyShipTuning shows the parts and lights the
-	// glow, and the motion component ticks itself. Their block sits at the end of the constructor, away from the lines
-	// #44 adds beside SpeedFx.
+	// glow, and the motion component ticks itself.
 	ModelMotion = CreateDefaultSubobject<USKKBShipModelMotionComponent>(TEXT("ModelMotion"));
 	Glow = CreateDefaultSubobject<USKKBShipGlowComponent>(TEXT("Glow"));
 }

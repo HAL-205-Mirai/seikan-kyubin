@@ -5,10 +5,12 @@
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Expressway/SKKBExpresswayRiderComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Ship/SKKBShipGlowComponent.h"
 #include "Ship/SKKBShipModelMotionComponent.h"
 #include "Ship/SKKBShipPawn.h"
+#include "Ship/SKKBShipReasons.h"
 #include "Ship/SKKBShipTuning.h"
 #include "Ship/SKKBSpeedFxComponent.h"
 #include "Ship/Tests/SKKBShipTestTuning.h"
@@ -177,6 +179,103 @@ BEGIN_DEFINE_SPEC(FSKKBShipScoutLifecycleSpec, "SKKB.Ship.ScoutLifecycle",
 		}
 	}
 
+	/**
+	 * Seeds the expressway ride: a hit latched onto a held strafe carry starts the recovery and writes the hit's speed
+	 * override, then a held pull carry leaves the ride's carry reason set on the ship. The rider has no expressway in
+	 * this bare world, so StepRide is driven with hand-made samples; its own observables and the ship's speed override
+	 * and carry orders are what a relocation must clear.
+	 */
+	void SeedRide(USKKBExpresswayRiderComponent& Rider)
+	{
+		Rider.NotifyHit();
+		FSKKBExpresswaySample HitSample;
+		HitSample.VelocityCmS = FVector(9000.0, 0.0, 0.0); // 90 m/s own speed, past the 40 m/s limit
+		HitSample.Nose = FVector::ForwardVector;
+		HitSample.StrafeCarryMs = FVector(1200.0, 0.0, 0.0);
+		HitSample.TotalCarryMs = HitSample.StrafeCarryMs;
+		HitSample.LimitMs = 40.0;
+		HitSample.TimeS = 1.0;
+		Rider.StepRide(HitSample);
+
+		FSKKBExpresswaySample CarrySample;
+		CarrySample.VelocityCmS = FVector(9000.0, 0.0, 0.0);
+		CarrySample.Nose = FVector::ForwardVector;
+		CarrySample.PullCarryMs = FVector(600.0, 0.0, 0.0);
+		CarrySample.TotalCarryMs = CarrySample.PullCarryMs;
+		CarrySample.LimitMs = 40.0;
+		CarrySample.TimeS = 1.0;
+		Rider.StepRide(CarrySample);
+	}
+
+	/**
+	 * Seeds the ride and a swing, relocates the ship with the flight's own hook (TeleportTo or ResetTo), and checks the
+	 * relocation reset both before any further step: the ride is free with no lever left on the ship, and the wings are
+	 * level at once.
+	 */
+	void CheckRelocationResetsRideAndWings(const bool bTeleport)
+	{
+		if (!Ship || !Ship->ModelMotion || !Ship->ExpresswayRider)
+		{
+			return;
+		}
+		USKKBShipModelMotionComponent* Motion = Ship->ModelMotion;
+		USKKBExpresswayRiderComponent* Rider = Ship->ExpresswayRider;
+		USKKBShipTuning* Numbers = MakeMotionTuning();
+		if (!TestNotNull(TEXT("the temp tuning"), Numbers))
+		{
+			return;
+		}
+		SetShipTuning(Ship, Numbers);
+		Ship->ApplyShipTuning();
+
+		SeedRide(*Rider);
+		TestTrue(TEXT("the seeded hit is recovering"), Rider->IsRecoveringFromHit());
+		float OverrideSpeedMs = 0.f;
+		float OverrideRateMs2 = 0.f;
+		TestTrue(TEXT("the seeded ride set the hit's speed override"),
+			Ship->GetSpeedOverride(OverrideSpeedMs, OverrideRateMs2));
+		TestEqual(TEXT("the override runs down to the limit"), OverrideSpeedMs, 40.f, 1e-4f);
+		FVector CarryTargetMs = FVector::ZeroVector;
+		float CarryRateMs2 = 0.f;
+		TestTrue(TEXT("the seeded ride set the pull carry"),
+			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayPull, CarryTargetMs, CarryRateMs2));
+
+		AccelerateUp(30);
+		TestTrue(*FString::Printf(TEXT("the climb swings the left wing: %.4f"), Motion->GetWingAngleDeg(true)),
+			FMath::Abs(Motion->GetWingAngleDeg(true)) > 0.01f);
+		TestTrue(*FString::Printf(TEXT("the climb swings the right wing: %.4f"), Motion->GetWingAngleDeg(false)),
+			FMath::Abs(Motion->GetWingAngleDeg(false)) > 0.01f);
+		const float RadarYawDeg = Motion->GetDishYawDeg();
+		TestTrue(*FString::Printf(TEXT("the radar turned before the relocation: %.3f"), RadarYawDeg),
+			FMath::Abs(RadarYawDeg) > 0.01f);
+
+		const FTransform Where(FRotator(0.0, 45.0, 0.0), FVector(100000.0, 20000.0, -50000.0));
+		if (bTeleport)
+		{
+			Ship->TeleportTo(Where);
+		}
+		else
+		{
+			Ship->ResetTo(Where);
+		}
+
+		// The relocation hook ran; nothing below steps the ship or the motion first. Free and None hold even without
+		// the reset in a bare world; the recovery, the speed override and the carries are this check's real teeth.
+		TestFalse(TEXT("the ride no longer recovers from the hit"), Rider->IsRecoveringFromHit());
+		TestEqual(TEXT("the ride is free"), Rider->GetRide(), ESKKBExpresswayRide::Free);
+		TestEqual(TEXT("the flow is none"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
+		TestFalse(TEXT("the hit's speed override is cleared"), Ship->GetSpeedOverride(OverrideSpeedMs, OverrideRateMs2));
+		TestFalse(TEXT("the pull carry is cleared"),
+			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayPull, CarryTargetMs, CarryRateMs2));
+		TestFalse(TEXT("the flow carry is cleared"),
+			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayFlow, CarryTargetMs, CarryRateMs2));
+		TestFalse(TEXT("the strafe carry is cleared"),
+			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayStrafe, CarryTargetMs, CarryRateMs2));
+		TestEqual(TEXT("the left wing is level at once"), Motion->GetWingAngleDeg(true), 0.f, 0.f);
+		TestEqual(TEXT("the right wing is level at once"), Motion->GetWingAngleDeg(false), 0.f, 0.f);
+		TestEqual(TEXT("the radar keeps its yaw"), Motion->GetDishYawDeg(), RadarYawDeg, 1e-6f);
+	}
+
 END_DEFINE_SPEC(FSKKBShipScoutLifecycleSpec)
 
 void FSKKBShipScoutLifecycleSpec::Define()
@@ -223,6 +322,12 @@ void FSKKBShipScoutLifecycleSpec::Define()
 	It("zeroes the wings on ResetTo", [this]()
 	{
 		CheckRelocationResetsWings(/*bTeleport*/ false);
+	});
+
+	It("resets the ride and the wings together on a teleport and a reset", [this]()
+	{
+		CheckRelocationResetsRideAndWings(/*bTeleport*/ true);
+		CheckRelocationResetsRideAndWings(/*bTeleport*/ false);
 	});
 
 	It("starts a fresh ship level with the radar at phase 0", [this]()
