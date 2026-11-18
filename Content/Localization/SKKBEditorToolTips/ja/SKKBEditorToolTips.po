@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-18 20:14\n"
-"PO-Revision-Date: 2026-11-18 20:14\n"
+"POT-Creation-Date: 2026-11-19 06:10\n"
+"PO-Revision-Date: 2026-11-19 06:10\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -131,6 +131,20 @@ msgstr "ピッチ入力を反転します（スティックとキー共通）。
 msgctxt "UObjectToolTips,SKKBScoreEventParams:bRefreshesWindow"
 msgid "Whether one event resets the combo window to ComboWindowSeconds."
 msgstr "1回のイベントでコンボの残り時間を ComboWindowSeconds に戻すかどうかです。"
+
+#. Key:	SKKBExpressway:bShowDebugLookInEditor
+#. SourceLocation:	Meta-data for key ToolTip of member bShowDebugLookInEditor in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member bShowDebugLookInEditor in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:bShowDebugLookInEditor"
+msgid "Shows the debug look in the editor viewport; off leaves only the real look. Play uses bShowDebugLookInGame.\nThe editor viewport's Game View (G) shows what play shows, so it hides the debug look unless\nbShowDebugLookInGame is on."
+msgstr "エディタのビューポートにデバッグ表示を出します。オフにすると本番の見た目だけになります。ゲーム中は bShowDebugLookInGame を使います。エディタのビューポートのゲームビュー（G キー）はゲーム中と同じ見た目なので、bShowDebugLookInGame がオンのとき以外はデバッグ表示が出ません。"
+
+#. Key:	SKKBExpressway:bShowDebugLookInGame
+#. SourceLocation:	Meta-data for key ToolTip of member bShowDebugLookInGame in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member bShowDebugLookInGame in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:bShowDebugLookInGame"
+msgid "Shows the debug look in play: the drawn tube, its crash-test markers, the gate rings and the funnels. Off by\ndefault, so PIE and the packaged game show only the real look; the editor viewport keeps drawing it. The\nskkb.Expressway.ShowDebugLook console variable shows it in play too, in every build, while it is non-zero."
+msgstr "ゲーム中にデバッグ表示（描かれるトンネル、衝突試験用マーカー、ゲートのリング、漏斗）を出します。既定ではオフなので、PIE やパッケージ版では本番の見た目だけが出て、エディタのビューポートには表示され続けます。コンソール変数 skkb.Expressway.ShowDebugLook が 0 以外の間も、すべてのビルドでゲーム中に表示されます。"
 
 #. Key:	SKKBExpressway:bShowGravityRange
 #. SourceLocation:	Meta-data for key ToolTip of member bShowGravityRange in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
@@ -937,6 +951,13 @@ msgctxt "UObjectToolTips,SKKBScoreParams:RateMove"
 msgid "Flight rate at the move tier, points/s (also energy points/s when not burning)."
 msgstr "移動時の飛行レート（点/秒）。アフターバーナーを使用していない間は、同じ値をエネルギー獲得量（エネルギー/秒）にも使います。"
 
+#. Key:	SKKBExpressway:SetShowDebugLookInGame
+#. SourceLocation:	Meta-data for key ToolTip of member SetShowDebugLookInGame in SKKBExpressway (type: Function, owner: SetShowDebugLookInGame)
+#: Meta-data for key ToolTip of member SetShowDebugLookInGame in SKKBExpressway (type: Function, owner: SetShowDebugLookInGame)
+msgctxt "UObjectToolTips,SKKBExpressway:SetShowDebugLookInGame"
+msgid "Shows or hides the debug look in play at once and records the choice in bShowDebugLookInGame.\nskkb.Expressway.ShowDebugLook shows it too."
+msgstr "ゲーム中のデバッグ表示をすぐに切り替え、その選択を bShowDebugLookInGame に記録します。skkb.Expressway.ShowDebugLook でも表示されます。"
+
 #. Key:	SKKBExpressway:SetShowGravityRange
 #. SourceLocation:	Meta-data for key ToolTip of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 #: Meta-data for key ToolTip of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
@@ -997,7 +1018,7 @@ msgstr "横から抜けた後、流れがなめらかに止まるまでの時間
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway"
-msgid "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a tube drawn\nbetween them from an open cylinder, and the tuning asset holding its feel. Crash-test markers line the tube every\nMarkerSpacingM. The ride reads GetShape() and GetTuning().\n\nThe gates are in the actor's own frame, in centimetres, so moving or turning the actor moves the whole expressway.\nThe drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the\ntube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields\nand the tube's capsule. All of it is placed from the same FShape as the tube and the markers."
+msgid "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a tube drawn\nbetween them from an open cylinder, and the tuning asset holding its feel. Crash-test markers line the tube every\nMarkerSpacingM. The ride reads GetShape() and GetTuning().\n\nThe gates are in the actor's own frame, in centimetres, so moving or turning the actor moves the whole expressway.\nThe drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the\ntube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields\nand the tube's capsule. All of it is placed from the same FShape as the tube and the markers.\n\nThe drawn tube, markers, rings and funnels are the debug look: the editor viewport draws them, while play hides them\nunless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook asks for them. The gravity-range shells keep their own\nswitch."
 msgstr ""
 
 #. Key:	SKKBExpresswayTuning
@@ -1210,6 +1231,90 @@ msgctxt "UObjectToolTips,SKKBExpressway:Tuning"
 msgid "The feel this expressway flies: the pull, flow and exit numbers. Defaults to the shared DA_ExpresswayTuning."
 msgstr "この高速道の手触り（引力・流れ・出口の数値）。既定では共有の DA_ExpresswayTuning を使います。"
 
+#. Key:	SKKBExpressway:TunnelColorA
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelColorA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelColorA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelColorA"
+msgid "The tunnel's colour at gate A, the near end (the target image's cyan-blue)."
+msgstr "ゲート A（手前の端）でのトンネルの色（目標画像のシアン寄りの青）。"
+
+#. Key:	SKKBExpressway:TunnelColorB
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelColorB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelColorB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelColorB"
+msgid "The tunnel's colour at gate B, the far end (the target image's pink-orange)."
+msgstr "ゲート B（奥の端）でのトンネルの色（目標画像のピンクがかったオレンジ）。"
+
+#. Key:	SKKBExpressway:TunnelFringe
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelFringe in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelFringe in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelFringe"
+msgid "How strong the camera's scene-colour fringe gets inside the tunnel, 0 to 5; the base is the camera's own value."
+msgstr "トンネルの中でカメラの色収差がどれだけ強くなるか（0〜5）。もとの値はカメラ自身の設定です。"
+
+#. Key:	SKKBExpressway:TunnelGateFadeM
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelGateFadeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelGateFadeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelGateFadeM"
+msgid "How far past a gate, in metres, the camera layer is fully on: about 0.2 s at 372 m/s. 0 makes it a step."
+msgstr "ゲートを越えてからカメラの演出が完全にオンになるまでの距離（m）。372 m/s では約 0.2 秒です。0 にするとすぐに切り替わります。"
+
+#. Key:	SKKBExpressway:TunnelGlow
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelGlow in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelGlow in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelGlow"
+msgid "How brightly the wall's nebula, streaks and sparkles burn."
+msgstr "壁の星雲、光の筋、きらめきが光る明るさ。"
+
+#. Key:	SKKBExpressway:TunnelOpacity
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelOpacity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelOpacity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelOpacity"
+msgid "How opaque the wall gets where its haze is densest: 0 invisible, 1 solid."
+msgstr "壁のかすみが最も濃いところの不透明度。0 で見えなくなり、1 で完全に不透明になります。"
+
+#. Key:	SKKBExpressway:TunnelSparkleDensity
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelSparkleDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelSparkleDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelSparkleDensity"
+msgid "How brightly the wall's small sparkles twinkle: 0 leaves the haze alone."
+msgstr "壁の小さなきらめきの強さ。0 にすると、かすみだけになります。"
+
+#. Key:	SKKBExpressway:TunnelStreakDensity
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelStreakDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelStreakDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelStreakDensity"
+msgid "How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius; the\ndefault 0.25 draws 30."
+msgstr "トンネルの周りを走る光の筋の数。1 で 120 本の帯になり、本数は整数に丸められます。既定の 0.25 では 30 本になります。間隔は半径が大きいほど広がります。"
+
+#. Key:	SKKBExpressway:TunnelStreaksPerSecond
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelStreaksPerSecond in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelStreaksPerSecond in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelStreaksPerSecond"
+msgid "How many streaks the camera layer spawns a second at full strength; the sparkles emitter reads the same rate\nwith a spawn probability of 0.2, adding about a fifth more."
+msgstr "カメラの演出が全力のとき 1 秒に出す光の筋の数。きらめきのエミッタも同じ数値をスポーン確率 0.2 で読むので、約 2 割増しになります。"
+
+#. Key:	SKKBExpressway:TunnelVignette
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelVignette in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelVignette in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelVignette"
+msgid "How strong the camera's vignette gets inside the tunnel, 0 to 2; the base is the camera's own value."
+msgstr "トンネルの中でカメラの周辺減光がどれだけ強くなるか（0〜2）。もとの値はカメラ自身の設定です。"
+
+#. Key:	SKKBExpressway:TunnelWallFadeM
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelWallFadeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelWallFadeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelWallFadeM"
+msgid "How far inside the tunnel wall, in metres, the camera layer is fully on. 0 makes it a step."
+msgstr "トンネルの壁の内側にこの距離（m）入ると、カメラの演出が完全にオンになります。0 にするとすぐに切り替わります。"
+
+#. Key:	SKKBExpressway:TunnelWallMaterial
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelWallMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelWallMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelWallMaterial"
+msgid "The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the\nworld position between the gates. One MID of it is shared by the wall and both tunnel funnels."
+msgstr ""
+
 #. Key:	FlightControlParams:TurnRate
 #. SourceLocation:	Meta-data for key ToolTip of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -1223,6 +1328,97 @@ msgstr "左スティックをいっぱいに倒したときの水平旋回速度
 msgctxt "UObjectToolTips,FlightControlParams:VisualTiltSpeed"
 msgid "How fast the model's roll and pitch follow the stick, 1/s (0 = at once)."
 msgstr "モデルのロールとピッチがスティックに追従する速さ（1/秒、0 で即座に反映）。"
+
+#. Key:	SKKBExpressway:WarpGateDishSpinDegS
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateDishSpinDegS in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateDishSpinDegS in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateDishSpinDegS"
+msgid "How fast the two dishes spin, degrees per second about each dish-yaw's local Z."
+msgstr "2 つのレーダーの皿が回る速さ（度/秒）。それぞれの回転台（dish-yaw）のローカル Z 軸の周りを回ります。"
+
+#. Key:	SKKBExpressway:WarpGateDishTiltDeg
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateDishTiltDeg in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateDishTiltDeg in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateDishTiltDeg"
+msgid "The dishes' fixed tilt, degrees about the dish's local X, opening raised toward the ring's +Z: 0 level with the\ntube, 50 the design's limit where the dish starts to hit the mount."
+msgstr "レーダーの皿の固定した傾き（度）。皿のローカル X 軸の周りに傾け、開口部をリングの +Z 方向へ上げます。0 で傾きなし（トンネルと平行）、50 は皿が台座に当たり始める設計上の上限です。"
+
+#. Key:	SKKBExpressway:WarpGateDishTiltMesh
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateDishTiltMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateDishTiltMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateDishTiltMesh"
+msgid "The warp gate's dish mesh: the radar dish, seated on the dish-yaw's DishTilt socket."
+msgstr ""
+
+#. Key:	SKKBExpressway:WarpGateDishYawMesh
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateDishYawMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateDishYawMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateDishYawMesh"
+msgid "The warp gate's dish-yaw mesh: the radar turntable, seated on the ring's DishYaw socket."
+msgstr ""
+
+#. Key:	SKKBExpressway:WarpGateEnergyColor
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateEnergyColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateEnergyColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateEnergyColor"
+msgid "The ring's energy band glow colour (the Polyfork night cyan by default)."
+msgstr "リングのエネルギーバンドが光る色（既定は Polyfork の夜のシアン）。"
+
+#. Key:	SKKBExpressway:WarpGateEnergyIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateEnergyIntensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateEnergyIntensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateEnergyIntensity"
+msgid "The ring's energy band glow intensity."
+msgstr "リングのエネルギーバンドの光の強さ。"
+
+#. Key:	SKKBExpressway:WarpGateEnergyMaterial
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateEnergyMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateEnergyMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateEnergyMaterial"
+msgid "The ring's energy band material (slot 1); its MID takes the WarpGate colour, intensity and pulse numbers."
+msgstr ""
+
+#. Key:	SKKBExpressway:WarpGateLampColor
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateLampColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateLampColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateLampColor"
+msgid "The ring's status lamp glow colour (the Polyfork night amber by default)."
+msgstr "リングの状態ランプが光る色（既定は Polyfork の夜のアンバー）。"
+
+#. Key:	SKKBExpressway:WarpGateLampIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateLampIntensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateLampIntensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateLampIntensity"
+msgid "The ring's status lamp glow intensity."
+msgstr "リングの状態ランプの光の強さ。"
+
+#. Key:	SKKBExpressway:WarpGateLampMaterial
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateLampMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateLampMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateLampMaterial"
+msgid "The ring's status lamp material (slot 2); its MID takes the WarpGate colour, intensity and pulse numbers."
+msgstr ""
+
+#. Key:	SKKBExpressway:WarpGatePulseAmount
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGatePulseAmount in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGatePulseAmount in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGatePulseAmount"
+msgid "How much the gate glow pulses: 0 steady, 1 the full sine of the glow material."
+msgstr "ゲートの光が脈打つ強さ。0 で一定、1 で光のマテリアルのサイン波をそのまま使います。"
+
+#. Key:	SKKBExpressway:WarpGatePulseHz
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGatePulseHz in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGatePulseHz in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGatePulseHz"
+msgid "The gate glow's pulse rate, Hz."
+msgstr "ゲートの光が脈打つ速さ（Hz）。"
+
+#. Key:	SKKBExpressway:WarpGateRingMesh
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateRingMesh"
+msgid "The Polyfork warp gate's ring mesh: opening radius 368 cm, front (status lamps and dish) on local +Y."
+msgstr ""
 
 #. Key:	SKKBShipTuning:WingSwingDampingRatio
 #. SourceLocation:	Meta-data for key ToolTip of member WingSwingDampingRatio in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

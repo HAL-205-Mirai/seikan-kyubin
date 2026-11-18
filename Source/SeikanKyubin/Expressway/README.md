@@ -182,11 +182,54 @@ instance, not in the asset: edit `Expressway|Shape` on that actor.
 
 ## Look
 
-The tube is drawn as an open, unlit, two-sided cylinder: the outside is white and the inside grey, and the open ends
-leave the mouths clear. `M_ExpresswayTube` picks the colour per face from `TwoSidedSign`: the mesh's normals point
-outward, so the front face is the outside and reads the `OuterColor` parameter (1, 1, 1, linear); the back face is
-the inside and reads `InnerColor` (0.18, 0.18, 0.18, a middle grey). Crash-test markers line the tube: every
-`MarkerSpacingM` metres from the first funnel's mouth (default 150) a station of eight round yellow-and-black
+An expressway draws two things: the **real look** a player sees, and the **debug look**, the old test visual that is
+still useful in the editor. The real look is never hidden by the look switches; the debug look has its own switches,
+below.
+
+### Real look
+
+**Warp gates.** A Polyfork warp gate stands at each gate: a ring whose 368 cm opening is scaled up to
+`GateRadiusM`, with the radar dish hanging from sockets on the ring. Each gate's front (its status lamps and dish
+rest direction) faces away from the tube, so a ship arriving from either direction sees a gate front. The gates'
+frames follow the same slide rule as everything else, so a vertical axis falls back like the debug rings instead of
+producing NaNs. The dish turns about its turntable at `WarpGateDishSpinDegS` in play (the editor viewport keeps it
+still); it is fixed at `WarpGateDishTiltDeg` degrees (0-50; 50 is the design's limit, where the dish starts to hit
+its mount). The ring's energy band (slot 1) and status
+lamps (slot 2) are MIs of `M_SKKBGateGlow` fed from `WarpGateEnergyColor`/`WarpGateEnergyIntensity` and
+`WarpGateLampColor`/`WarpGateLampIntensity`, and they pulse at `WarpGatePulseAmount` (0 steady, 1 the glow
+material's full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The gates
+hide when the gate radius is 0 or both gates meet at one point, like the debug rings.
+
+**Tunnel.** The corridor is drawn as a translucent wall and two conical entrances. The wall spans the same
+funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the tube radius). One
+material instance of `M_SKKBTunnelWall` is shared by the wall and both funnels: unlit, translucent and two-sided, so
+things outside show through dimmed, and its nebula, light streaks and sparkles are computed from the world position
+between the gates. The colour fades from `TunnelColorA` at gate A to `TunnelColorB` at gate B. `TunnelOpacity` is
+how opaque the densest haze gets (0 invisible, 1 solid) and `TunnelGlow` how brightly it all burns.
+`TunnelStreakDensity` counts the light bands around the circumference - 120 whole bands at 1, rounded, so their
+spacing grows with the tube radius - and `TunnelSparkleDensity` the small twinkles. The funnels stop at the
+half-distance clamp, like the debug funnels. A cleared `TunnelWallMaterial` hides the whole tunnel: the wall's mesh
+slot is the debug tube's material, so there is nothing sensible to fall back to. A glow slot with no material falls
+back to the ring mesh's own slot material. Nothing collides.
+
+**Camera layer.** The ship's `TunnelFx` (`USKKBTunnelFxComponent`) hangs a Niagara component on the camera and reads
+the expressway the rider holds each frame - a captured or cooling-down ship still carries the camera through the
+tunnel. The camera's own position decides how strongly it reads as inside: it fades in over `TunnelGateFadeM` metres
+past a gate (about 0.2 s at 372 m/s at the default) and `TunnelWallFadeM` metres inside the wall; 0 makes either a
+step. `TunnelStreaksPerSecond` is the streak spawn rate at full strength; the sparkles emitter reads the same rate
+with a spawn probability of 0.2, so it adds about a fifth more particles. The particles are world-still, in a box
+ahead of the camera - the ship's speed makes them stream past - and their flow direction follows the way the ship
+travels, so they come at the camera whichever way it flies. While the camera is inside, its vignette is pushed
+toward `TunnelVignette` (0-2) and its scene-colour fringe toward `TunnelFringe` (0-5), both over the camera's own
+values; on the first frame outside, and on EndPlay, the camera gets its own post-process values back exactly.
+
+### Debug look
+
+The debug tube is drawn as an open, unlit, two-sided cylinder: the outside is white and the inside grey, and the
+open ends leave the mouths clear. `M_ExpresswayTube` picks the colour per face from `TwoSidedSign`: the mesh's
+normals point outward, so the front face is the outside and reads the `OuterColor` parameter (1, 1, 1, linear); the
+back face is the inside and reads `InnerColor` (0.18, 0.18, 0.18, a middle grey). Crash-test markers line the tube:
+every `MarkerSpacingM` metres from the first funnel's mouth (default 150) a station of eight round yellow-and-black
 quartered targets sits on the wall: four inside it, facing the axis; and four just outside it, facing away, at 0, 90,
 180 and 270 degrees. The inner discs are set back by the disc's bow against the curve, the drop from that circle to a
 facet centre of the 64-sided mesh, plus 5 cm, so neither the curve nor a flat facet can clip their edges. Each target
@@ -202,27 +245,82 @@ material (white outside, grey inside). The crash-test markers stay on the tube. 
 when the two gates meet at one point; the rings are also hidden at a zero gate radius and the funnels when the
 clamped funnel length is under 1 cm.
 
-`bShowGravityRange` (or `skkb.Expressway.ShowFields 1`) shows the three fields the ride reads as translucent shells
-(`M_ExpresswayField`: unlit, two-sided, Color (0.2, 0.6, 1.0), Opacity 0.08): a sphere at each gate, and the tube
-field's capsule - a cylinder from the first funnel's mouth to the second's plus a sphere at each end. Each shell is
-sized to the range the math pulls from, `max(GateFieldRadiusM, GateRadiusM)` for the gate spheres and
+The debug look is drawn in the editor viewport while `bShowDebugLookInEditor` is on (the default). Play hides it
+unless `bShowDebugLookInGame` is on or the `skkb.Expressway.ShowDebugLook` console variable is non-zero; that cvar
+works in every build, Shipping included. The editor viewport's Game View (G) shows what play shows, so it hides the
+debug look unless `bShowDebugLookInGame` is on. `SetShowDebugLookInGame` is the Blueprint-callable switch, and it
+records its choice in `bShowDebugLookInGame`.
+
+The gravity-range shells are not part of the debug look's switch: `bShowGravityRange` (or
+`skkb.Expressway.ShowFields 1`) shows the three fields the ride reads as translucent shells (`M_ExpresswayField`:
+unlit, two-sided, Color (0.2, 0.6, 1.0), Opacity 0.08): a sphere at each gate, and the tube field's capsule - a
+cylinder from the first funnel's mouth to the second's plus a sphere at each end. Each shell is sized to the range
+the math pulls from, `max(GateFieldRadiusM, GateRadiusM)` for the gate spheres and
 `max(TubeFieldRadiusM, TubeRadiusM)` for the capsule: a field smaller than the gate or tube radius still pulls out
 to that radius, and the shell shows it. The shells do not collide. The actor property also works in the editor
 viewport; the cvar is read every frame in play and, unlike `skkb.Expressway.Show`, it exists in Shipping.
 
-The look is on the actor, not in the tuning asset, because it is a test visual rather than a planner number:
-`TubeMeshAsset`, `TubeMaterial`, `MarkerMaterial`, `GateRingMesh`, `GateMaterial`, `FieldMaterial`,
-`bShowGravityRange`, `MarkerSpacingM` and `MarkerSizeM` (category `Expressway|Look`). The defaults are
-`/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayTube`, `M_ExpresswayMarker`, `SM_ExpresswayGateRing`,
-`M_ExpresswayGate` and `M_ExpresswayField`; the markers are drawn on the engine's `Plane` and the field spheres on
-the engine's `Sphere`. The tube mesh keeps the engine cylinder's 100 cm across, 100 cm tall convention, so the
-placement scaling is unchanged; the ring's mesh follows the same 100 cm convention through its 50 cm major radius.
+### Look numbers
 
-The Look surface is editor text like the rest: `MarkerSpacingM`, `MarkerSizeM`, `bShowGravityRange` and the
-`SetShowGravityRange` function have Japanese names and tooltips, as does the shape tool's undo label (Drag Expressway
-Shape), while the rest of `Expressway|Look` (the asset and material slots), the components and the class text stay
-English (the Task 16 ruling). The strict editor-text test
-(`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the three properties.
+Every look number and switch is on the actor in `Expressway|Look`; asset and material slots stay English. Each class
+of start values is pinned by one defaults test (the MIs, the warp gate look, the tunnel look, the camera layer), so
+the numbers below are starting points, to be tuned by eye in PIE.
+
+| Field | Unit | Default | Raising it |
+|---|---|---|---|
+| `bShowDebugLookInEditor` | switch | on | Draws the debug look in the editor viewport. |
+| `bShowDebugLookInGame` | switch | off | Draws the debug look in play too (PIE, packaged game and Game View). |
+| `WarpGateDishSpinDegS` | deg/s | 20 | The two dishes turn faster about their turntables. |
+| `WarpGateDishTiltDeg` | deg | 25 | The dishes tilt up more toward the ring's +Z; 50 is the mount's design limit. |
+| `WarpGateEnergyColor` | linear colour | (0.0685, 0.6584, 0.6584) | The ring's energy band glows in another colour (the default is Polyfork night cyan). |
+| `WarpGateEnergyIntensity` | multiplier | 2 | The energy band glows brighter. |
+| `WarpGateLampColor` | linear colour | (1.0, 0.4793, 0.0685) | The status lamps glow in another colour (the default is Polyfork night amber). |
+| `WarpGateLampIntensity` | multiplier | 1.6 | The status lamps glow brighter. |
+| `WarpGatePulseAmount` | 0-1 | 0.25 | The gate glow pulses deeper; 0 is steady, 1 the glow material's full sine. |
+| `WarpGatePulseHz` | Hz | 0.5 | The gate glow pulses faster. |
+| `TunnelColorA` | linear colour | (0.10, 0.55, 1.0) | The near end (gate A) takes another colour; the default is the target image's cyan-blue. |
+| `TunnelColorB` | linear colour | (1.0, 0.40, 0.55) | The far end (gate B) takes another colour; the default is the target image's pink-orange. |
+| `TunnelOpacity` | 0-1 | 0.3 | The densest haze gets more opaque; 0 is invisible, 1 solid. |
+| `TunnelGlow` | multiplier | 1.5 | The nebula, streaks and sparkles burn brighter. |
+| `TunnelStreakDensity` | bands per revolution | 0.25 | More whole light bands around the tunnel (120 at 1, rounded); their spacing grows with the tube radius. |
+| `TunnelSparkleDensity` | multiplier | 1 | The small sparkles twinkle brighter; 0 leaves the haze alone. |
+| `TunnelGateFadeM` | m | 80 | The camera layer fades in over a longer distance past a gate; 0 makes it a step. |
+| `TunnelWallFadeM` | m | 10 | The camera layer fades in over a longer distance inside the wall; 0 makes it a step. |
+| `TunnelStreaksPerSecond` | particles/s | 600 | More camera streaks at full strength; the sparkles add about a fifth more. |
+| `TunnelVignette` | 0-2 | 0.9 | The camera's vignette gets stronger inside the tunnel, over the camera's own value. |
+| `TunnelFringe` | 0-5 | 2 | The camera's scene-colour fringe gets stronger inside the tunnel, over the camera's own value. |
+
+The look slots are on the actor too, not in the tuning asset. The debug look's are `TubeMeshAsset`, `TubeMaterial`,
+`MarkerMaterial`, `GateRingMesh`, `GateMaterial` and `FieldMaterial`; the real look's are `WarpGateRingMesh`,
+`WarpGateDishYawMesh`, `WarpGateDishTiltMesh`, `WarpGateEnergyMaterial`, `WarpGateLampMaterial` and
+`TunnelWallMaterial`. Their defaults are `/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayTube`,
+`M_ExpresswayMarker`, `SM_ExpresswayGateRing`, `M_ExpresswayGate`, `M_ExpresswayField`,
+`/Game/Expressway/Gate/SM_SKKBWarpGateRing`, `SM_SKKBWarpGateDishYaw`, `SM_SKKBWarpGateDishTilt`,
+`MI_SKKBGateEnergy`, `MI_SKKBGateLamp` and `/Game/Expressway/Tunnel/M_SKKBTunnelWall`. The markers are drawn on the
+engine's `Plane` and the field spheres on the engine's `Sphere`. The tube mesh keeps the engine cylinder's 100 cm
+across, 100 cm tall convention, so the placement scaling is unchanged; the ring's mesh follows the same 100 cm
+convention through its 50 cm major radius.
+
+The real look's assets are script-made: the seven gate assets by the project's gate import script (kept with the
+project's tools, outside this repository, and run headless with no editor of the worktree open),
+`M_SKKBTunnelWall` by its own material script, and `NS_SKKBTunnelStreaks` and `M_SKKBTunnelStreak` by the Niagara
+build script through Monolith. Do not use the editor's Reimport on `SM_SKKBWarpGate*`: their Interchange source data
+points at a deleted scratch folder and a reimport could reassign the material slots. Do not hand-edit any of these
+assets without updating the script that makes them.
+
+### Editor text and script-made assets
+
+All of the look text is editor text like the rest: every number and switch above has a Japanese display name and
+tooltip for planners, as does the `SetShowDebugLookInGame` function (the `SetShowGravityRange` function and the
+shape tool's undo label, Drag Expressway Shape, already did), while the asset and material slots, the components and
+the class text stay English (the Task 16 ruling). The strict editor-text test
+(`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the actor's 32 planner fields and its two
+callable functions.
+
+The warp gate model is by Polyfork: Warp Gate (https://polyfork.dev/asset/warp-gate-b507bf), CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). It was modified for this project (base removed, ring bottom patched,
+split into ring and radar parts at their pivots, glow material slots separated); the full credit line is in
+`CREDITS.md`.
 
 ## Placement for level designers
 

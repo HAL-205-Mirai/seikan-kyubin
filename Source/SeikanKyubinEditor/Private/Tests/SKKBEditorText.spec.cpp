@@ -177,12 +177,13 @@ namespace
 	}
 
 	/**
-	 * The ASKKBExpressway fields planners edit beside the shape: the five shape numbers (the actor's, not the tuning
-	 * asset's, R20), the two gates, the tuning slot, and the three Look knobs a planner uses (the marker spacing and
-	 * size, and the gravity-range switch). The rest of the actor's Look fields, the components and the class stay
+	 * The ASKKBExpressway fields planners edit: the five shape numbers (the actor's, not the tuning asset's, R20),
+	 * the two gates, the tuning slot, the debug-look switches, the crash-test knobs, the gravity-range switch, the
+	 * warp gate's numbers, the tunnel's numbers and the camera layer's numbers. Every name must exist: a renamed
+	 * field is a failure here, not a silent gap. The asset and material slots, the components and the class stay
 	 * untranslated.
 	 */
-	void AddSKKBExpresswayFieldTexts(TArray<FSKKBEditorText>& Out)
+	void AddSKKBExpresswayFieldTexts(FAutomationTestBase& Test, TArray<FSKKBEditorText>& Out)
 	{
 		static const TCHAR* const ActorFieldNames[] =
 		{
@@ -197,13 +198,59 @@ namespace
 			TEXT("MarkerSpacingM"),
 			TEXT("MarkerSizeM"),
 			TEXT("bShowGravityRange"),
+			TEXT("bShowDebugLookInGame"),
+			TEXT("bShowDebugLookInEditor"),
+			TEXT("WarpGateDishSpinDegS"),
+			TEXT("WarpGateDishTiltDeg"),
+			TEXT("WarpGateEnergyColor"),
+			TEXT("WarpGateEnergyIntensity"),
+			TEXT("WarpGateLampColor"),
+			TEXT("WarpGateLampIntensity"),
+			TEXT("WarpGatePulseAmount"),
+			TEXT("WarpGatePulseHz"),
+			TEXT("TunnelColorA"),
+			TEXT("TunnelColorB"),
+			TEXT("TunnelOpacity"),
+			TEXT("TunnelGlow"),
+			TEXT("TunnelStreakDensity"),
+			TEXT("TunnelSparkleDensity"),
+			TEXT("TunnelGateFadeM"),
+			TEXT("TunnelWallFadeM"),
+			TEXT("TunnelStreaksPerSecond"),
+			TEXT("TunnelVignette"),
+			TEXT("TunnelFringe"),
 		};
 		for (const TCHAR* FieldName : ActorFieldNames)
 		{
 			const FProperty* Property = FindFProperty<FProperty>(ASKKBExpressway::StaticClass(), FName(FieldName));
-			if (Property != nullptr)
+			if (Test.TestNotNull(*FString::Printf(TEXT("the expressway actor field %s exists"), FieldName), Property))
 			{
 				AddSKKBFieldText(Out, *Property);
+			}
+		}
+	}
+
+	/**
+	 * The ASKKBExpressway functions planners can call from the details panel: a UFUNCTION is not an FProperty, so
+	 * each is found by name and read through its own display name and tooltip. Every name must exist.
+	 */
+	void AddSKKBExpresswayFunctionTexts(FAutomationTestBase& Test, TArray<FSKKBEditorText>& Out)
+	{
+		static const TCHAR* const ActorFunctionNames[] =
+		{
+			TEXT("SetShowGravityRange"),
+			TEXT("SetShowDebugLookInGame"),
+		};
+		for (const TCHAR* FunctionName : ActorFunctionNames)
+		{
+			const UFunction* Function = ASKKBExpressway::StaticClass()->FindFunctionByName(FName(FunctionName));
+			if (Test.TestNotNull(*FString::Printf(TEXT("the expressway actor function %s exists"), FunctionName), Function))
+			{
+				FSKKBEditorText& Text = Out.AddDefaulted_GetRef();
+				Text.Label = FString::Printf(TEXT("%s (function)"), FunctionName);
+				Text.DisplayName = Function->GetDisplayNameText();
+				Text.ToolTip = Function->GetToolTipText();
+				Text.bHasToolTip = !Text.ToolTip.IsEmpty();
 			}
 		}
 	}
@@ -568,11 +615,18 @@ void FSKKBEditorTextSpec::Define()
 		TestFalse(TEXT("the old gate exit deceleration is gone"), HasField(TEXT("GateExitDecelMs2")));
 
 		// The shape lives on the actor (R20), so the shape, gate and tuning rows ship with Japanese too, as do the
-		// three planner-facing Look knobs.
+		// planner-facing Look knobs and the real look's numbers.
 		TArray<FSKKBEditorText> ActorFields;
-		AddSKKBExpresswayFieldTexts(ActorFields);
-		TestEqual(TEXT("the expressway actor's eleven planner fields are gathered"), ActorFields.Num(), 11);
+		AddSKKBExpresswayFieldTexts(*this, ActorFields);
+		TestEqual(TEXT("the expressway actor's thirty-two planner fields are gathered"), ActorFields.Num(), 32);
 		Fields.Append(ActorFields);
+
+		// Functions are not FPropertys: the panel still shows their display names and tooltips, so the two
+		// callable ones are checked the same strict way.
+		TArray<FSKKBEditorText> ActorFunctions;
+		AddSKKBExpresswayFunctionTexts(*this, ActorFunctions);
+		TestEqual(TEXT("the expressway actor's two callable functions are gathered"), ActorFunctions.Num(), 2);
+		Fields.Append(ActorFunctions);
 
 		// The class doc a planner reads at the asset picker: a rewrite of it must not silently drop its Japanese.
 		const int32 FieldCount = Fields.Num();

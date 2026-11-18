@@ -2104,7 +2104,7 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("TunnelColorB default A"), ClassDefaults->TunnelColorB.A, 1.0f, 1.0e-6f);
 		TestEqual(TEXT("TunnelOpacity default"), ClassDefaults->TunnelOpacity, 0.3f, 1.0e-6f);
 		TestEqual(TEXT("TunnelGlow default"), ClassDefaults->TunnelGlow, 1.5f, 1.0e-6f);
-		TestEqual(TEXT("TunnelStreakDensity default"), ClassDefaults->TunnelStreakDensity, 1.0f, 1.0e-6f);
+		TestEqual(TEXT("TunnelStreakDensity default"), ClassDefaults->TunnelStreakDensity, 0.25f, 1.0e-6f);
 		TestEqual(TEXT("TunnelSparkleDensity default"), ClassDefaults->TunnelSparkleDensity, 1.0f, 1.0e-6f);
 	});
 

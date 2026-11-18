@@ -282,9 +282,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float TunnelGlow = 1.5f;
 
-	/** How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius. */
+	/**
+	 * How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius; the
+	 * default 0.25 draws 30.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
-	float TunnelStreakDensity = 1.f;
+	float TunnelStreakDensity = 0.25f;
 
 	/** How brightly the wall's small sparkles twinkle: 0 leaves the haze alone. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
@@ -298,7 +301,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float TunnelWallFadeM = 10.f;
 
-	/** How many streaks and sparkles the camera layer spawns a second at full strength. */
+	/**
+	 * How many streaks the camera layer spawns a second at full strength; the sparkles emitter reads the same rate
+	 * with a spawn probability of 0.2, adding about a fifth more.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float TunnelStreaksPerSecond = 600.f;
 
