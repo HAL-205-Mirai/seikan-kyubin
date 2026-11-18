@@ -98,6 +98,17 @@ FVector AFlightShipPawn::GetFlightVelocity() const
 	return Body->GetPhysicsLinearVelocity();
 }
 
+bool AFlightShipPawn::GetUnblockedStick(float& OutTurn, float& OutPitch) const
+{
+	if (!bHasUnblockedStick)
+	{
+		return false;
+	}
+	OutTurn = UnblockedStickTurn;
+	OutPitch = UnblockedStickPitch;
+	return true;
+}
+
 void AFlightShipPawn::SetFOVOverride(FName Reason, float FOVDeg)
 {
 	// One value per reason: setting the same reason again updates it and makes it the last one, so it wins.
@@ -127,6 +138,193 @@ bool AFlightShipPawn::GetFOVOverride(float& OutFOVDeg) const
 		return false;
 	}
 	OutFOVDeg = FOVOverrides.Last().Value;
+	return true;
+}
+
+void AFlightShipPawn::SetCarryVelocity(FName Reason, FVector TargetMs, float RateMs2)
+{
+	if (TargetMs.ContainsNaN() || !FMath::IsFinite(RateMs2))
+	{
+		UE_LOG(LogFlightControl, Warning, TEXT("SetCarryVelocity: ignored a non-finite target or rate for reason '%s'"), *Reason.ToString());
+		return;
+	}
+	// One entry per reason: setting a set reason keeps its serial and changes only what it is asked to carry.
+	if (FFlightCarryCommand* Order = Carries.FindByPredicate([Reason](const FFlightCarryCommand& Candidate) { return Candidate.Reason == Reason; }))
+	{
+		Order->TargetMs = TargetMs;
+		Order->RateMs2 = RateMs2;
+		return;
+	}
+	FFlightCarryCommand& Order = Carries.AddDefaulted_GetRef();
+	Order.Reason = Reason;
+	Order.Serial = NextCarrySerial++;
+	Order.TargetMs = TargetMs;
+	Order.RateMs2 = RateMs2;
+}
+
+void AFlightShipPawn::ClearCarryVelocity(FName Reason)
+{
+	if (Carries.RemoveAll([Reason](const FFlightCarryCommand& Candidate) { return Candidate.Reason == Reason; }) == 0)
+	{
+		// As ClearFOVOverride: usually a typo in the reason, said once per reason per process, so a clear that runs every
+		// frame does not flood the log.
+		static TSet<FName> LoggedCarryClears;
+		if (!LoggedCarryClears.Contains(Reason))
+		{
+			LoggedCarryClears.Add(Reason);
+			UE_LOG(LogFlightControl, Log, TEXT("ClearCarryVelocity: no carry velocity for reason '%s'"), *Reason.ToString());
+		}
+	}
+}
+
+FVector AFlightShipPawn::PublishedCarryVelocity(const FCarrySnapshot& Snapshot, uint32 Generation, const FFlightCarryCommand& Order)
+{
+	// The one filter every getter applies: the reason as it is set now, published in the current carry generation.
+	if (Snapshot.Generation != Generation)
+	{
+		return FVector::ZeroVector;
+	}
+	for (const FFlightCarryState& State : Snapshot.States)
+	{
+		if (State.Reason == Order.Reason && State.Serial == Order.Serial)
+		{
+			return State.VelocityMs;
+		}
+	}
+	return FVector::ZeroVector;
+}
+
+FVector AFlightShipPawn::GetCarryVelocity(FName Reason) const
+{
+	const FFlightCarryCommand* Order = Carries.FindByPredicate([Reason](const FFlightCarryCommand& Candidate) { return Candidate.Reason == Reason; });
+	if (!Order)
+	{
+		return FVector::ZeroVector;
+	}
+	FCarrySnapshot Snapshot;
+	{
+		FScopeLock Lock(&CommandLock);
+		Snapshot = CarrySnapshot;
+	}
+	return PublishedCarryVelocity(Snapshot, CarryGeneration, *Order);
+}
+
+FVector AFlightShipPawn::GetTotalCarryVelocity() const
+{
+	FCarrySnapshot Snapshot;
+	{
+		FScopeLock Lock(&CommandLock);
+		Snapshot = CarrySnapshot;
+	}
+	FVector Total = FVector::ZeroVector;
+	for (const FFlightCarryCommand& Order : Carries)
+	{
+		Total += PublishedCarryVelocity(Snapshot, CarryGeneration, Order);
+	}
+	return Total;
+}
+
+bool AFlightShipPawn::GetCarryTarget(FName Reason, FVector& OutTargetMs, float& OutRateMs2) const
+{
+	const FFlightCarryCommand* Order = Carries.FindByPredicate([Reason](const FFlightCarryCommand& Candidate) { return Candidate.Reason == Reason; });
+	if (!Order)
+	{
+		return false;
+	}
+	OutTargetMs = Order->TargetMs;
+	OutRateMs2 = Order->RateMs2;
+	return true;
+}
+
+void AFlightShipPawn::GetCarrySnapshot(TMap<FName, FVector>& OutByReasonMs, FVector& OutTotalMs) const
+{
+	OutByReasonMs.Reset();
+	OutTotalMs = FVector::ZeroVector;
+	// One copy of the published snapshot: every reason's value in the answer comes from the same physics step.
+	FCarrySnapshot Snapshot;
+	{
+		FScopeLock Lock(&CommandLock);
+		Snapshot = CarrySnapshot;
+	}
+	for (const FFlightCarryCommand& Order : Carries)
+	{
+		const FVector Velocity = PublishedCarryVelocity(Snapshot, CarryGeneration, Order);
+		OutByReasonMs.Add(Order.Reason, Velocity);
+		OutTotalMs += Velocity;
+	}
+}
+
+void AFlightShipPawn::SetSpeedOverride(FName Reason, float SpeedMs, float RateMs2)
+{
+	if (!FMath::IsFinite(SpeedMs) || !FMath::IsFinite(RateMs2))
+	{
+		UE_LOG(LogFlightControl, Warning, TEXT("SetSpeedOverride: ignored a non-finite speed or rate for reason '%s'"), *Reason.ToString());
+		return;
+	}
+	// One value per reason: setting the same reason again updates it and makes it the last one, so it wins.
+	SpeedOverrides.RemoveAll([Reason](const TPair<FName, FSpeedOverrideValue>& Override) { return Override.Key == Reason; });
+	SpeedOverrides.Emplace(Reason, FSpeedOverrideValue{SpeedMs, RateMs2});
+}
+
+void AFlightShipPawn::ClearSpeedOverride(FName Reason)
+{
+	if (SpeedOverrides.RemoveAll([Reason](const TPair<FName, FSpeedOverrideValue>& Override) { return Override.Key == Reason; }) == 0)
+	{
+		// As ClearFOVOverride: once per reason per process.
+		static TSet<FName> LoggedSpeedClears;
+		if (!LoggedSpeedClears.Contains(Reason))
+		{
+			LoggedSpeedClears.Add(Reason);
+			UE_LOG(LogFlightControl, Log, TEXT("ClearSpeedOverride: no speed override for reason '%s'"), *Reason.ToString());
+		}
+	}
+}
+
+bool AFlightShipPawn::GetSpeedOverride(float& OutSpeedMs, float& OutRateMs2) const
+{
+	if (SpeedOverrides.IsEmpty())
+	{
+		return false;
+	}
+	OutSpeedMs = SpeedOverrides.Last().Value.SpeedMs;
+	OutRateMs2 = SpeedOverrides.Last().Value.RateMs2;
+	return true;
+}
+
+void AFlightShipPawn::SetSteerBias(FName Reason, float Turn, float Pitch)
+{
+	if (!FMath::IsFinite(Turn) || !FMath::IsFinite(Pitch))
+	{
+		UE_LOG(LogFlightControl, Warning, TEXT("SetSteerBias: ignored a non-finite turn or pitch for reason '%s'"), *Reason.ToString());
+		return;
+	}
+	// One value per reason: setting the same reason again updates it and makes it the last one, so it wins.
+	SteerBiases.RemoveAll([Reason](const TPair<FName, FVector2D>& Bias) { return Bias.Key == Reason; });
+	SteerBiases.Emplace(Reason, FVector2D(FMath::Clamp(Turn, -1.f, 1.f), FMath::Clamp(Pitch, -1.f, 1.f)));
+}
+
+void AFlightShipPawn::ClearSteerBias(FName Reason)
+{
+	if (SteerBiases.RemoveAll([Reason](const TPair<FName, FVector2D>& Bias) { return Bias.Key == Reason; }) == 0)
+	{
+		// As ClearFOVOverride: once per reason per process, so a clear that runs every frame does not flood the log.
+		static TSet<FName> LoggedSteerBiasClears;
+		if (!LoggedSteerBiasClears.Contains(Reason))
+		{
+			LoggedSteerBiasClears.Add(Reason);
+			UE_LOG(LogFlightControl, Log, TEXT("ClearSteerBias: no steer bias for reason '%s'"), *Reason.ToString());
+		}
+	}
+}
+
+bool AFlightShipPawn::GetSteerBias(float& OutTurn, float& OutPitch) const
+{
+	if (SteerBiases.IsEmpty())
+	{
+		return false;
+	}
+	OutTurn = static_cast<float>(SteerBiases.Last().Value.X);
+	OutPitch = static_cast<float>(SteerBiases.Last().Value.Y);
 	return true;
 }
 
@@ -224,6 +422,25 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 
 	// The gameplay input blocks silence the player's input and the debug override alike, so they sit after the read.
 	const FFlightRawInput RawUnblocked = ReadRawInput();
+	// The stick the flight shapes before any block, kept for gameplay (GetUnblockedStick): a feature that silences the
+	// stick can still follow where the player pushes it. It is this frame's, set before OnBeforeCommand fires.
+	const FFlightCommand UnblockedCommand = FlightControlMath::ShapeInput(RawUnblocked, P, C);
+	UnblockedStickTurn = UnblockedCommand.Turn;
+	UnblockedStickPitch = UnblockedCommand.Pitch;
+	bHasUnblockedStick = true;
+	// Gameplay that acts on this frame's stick and flight state sets its blocks, biases, carries and speed override
+	// here: everything below reads them, so they fly in this frame's command (OnBeforeCommand). The broadcast is a
+	// scope like the end-of-Tick one, so a handler's ResetTo or TeleportTo queues its notifications until the hook
+	// returns. The command below is built from the pre-relocation frame, so a relocation ends the Tick here: nothing
+	// of this frame is written over what the reset cleared or the warp moved, and the next Tick flies on.
+	const uint32 RelocationsBefore = RelocationCount;
+	EnterBroadcast();
+	OnBeforeCommand.Broadcast(DeltaSeconds);
+	LeaveBroadcast();
+	if (RelocationCount != RelocationsBefore)
+	{
+		return;
+	}
 	const FFlightRawInput Raw = ApplyInputBlocks(RawUnblocked);
 	// A release while the handbrake is blocked is the block's work, not the player's: the drift law treats it as
 	// cancelled and discards the charge without a boost. Cancelled is read off the block mask, not the raw input's
@@ -231,7 +448,20 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	// that sees only the released button would overwrite a raw-edge flag with false before physics consumed it, and
 	// physics would pay the blocked handbrake's charge out as a player release.
 	const bool bHandbrakeCancelled = (GetBlockedInput() & static_cast<int32>(EFlightInputMask::Handbrake)) != 0;
-	const FFlightCommand Cmd = Pilot.Update(Raw, DeltaSeconds, P, C);
+	FFlightCommand Cmd = Pilot.Update(Raw, DeltaSeconds, P, C);
+	// Gameplay steer biases add to the shaped stick, after the input blocks and the shaping: the sum is clamped like the
+	// stick, and a non-zero pitch bias turns the level-off off (it would replace the pitch). The model tilt below reads
+	// the command, so it shows the bias too.
+	if (!SteerBiases.IsEmpty())
+	{
+		const FVector2D ActiveSteerBias = SteerBiases.Last().Value;
+		Cmd.Turn = FMath::Clamp<float>(Cmd.Turn + static_cast<float>(ActiveSteerBias.X), -1.f, 1.f);
+		Cmd.Pitch = FMath::Clamp<float>(Cmd.Pitch + static_cast<float>(ActiveSteerBias.Y), -1.f, 1.f);
+		if (ActiveSteerBias.Y != 0.0)
+		{
+			Cmd.bAutoLevel = false;
+		}
+	}
 	// Latch the change here, but say it at the end of the tick: a handler that resets or teleports the ship must not
 	// have this tick's command and tilt written back over what it set.
 	const bool bAfterburnerChanged = Pilot.bAfterburner != bAfterburnerLit;
@@ -243,11 +473,23 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	float BodyRollDeg = 0.f;
 	FlightCoreMath::PitchRollDeg(FlightCoreMath::ControlToWorld(GetActorQuat(), P), BodyPitchDeg, BodyRollDeg);
 	Tilt.Update(Cmd, BodyPitchDeg, DeltaSeconds, C);
+	// The active speed override, if any, flies the translation law's speed hold instead of the thrust: the player's own
+	// command, the model tilt and the telemetry keep what the player asked for.
+	FFlightCommand FlightCmd = Cmd;
+	if (!SpeedOverrides.IsEmpty())
+	{
+		const FSpeedOverrideValue& ActiveSpeedOverride = SpeedOverrides.Last().Value;
+		FlightCmd.bSpeedHold = true;
+		FlightCmd.SpeedHoldMs = ActiveSpeedOverride.SpeedMs;
+		FlightCmd.SpeedHoldRateMs2 = ActiveSpeedOverride.RateMs2;
+	}
 	{
 		FScopeLock Lock(&CommandLock);
 		PhysicsCommand.BodyParams = P;
 		PhysicsCommand.ControlParams = C;
-		PhysicsCommand.Command = Cmd;
+		PhysicsCommand.Command = FlightCmd;
+		PhysicsCommand.Carries = Carries;
+		PhysicsCommand.CarryGeneration = CarryGeneration;
 		PhysicsCommand.bHandbrakeCancelled = bHandbrakeCancelled;
 		PhysicsCommand.bValid = true;
 	}
@@ -323,24 +565,47 @@ void AFlightShipPawn::AsyncPhysicsTickActor(float DeltaTime, float SimTime)
 	{
 		return;
 	}
+	// A command of another carry generation starts every carried velocity from zero: nothing outlives a reset.
+	if (Cmd.CarryGeneration != CarryStateGeneration)
+	{
+		CarryStates.Reset();
+		CarryStateGeneration = Cmd.CarryGeneration;
+	}
 	const FQuat MeshWorld = Handle->R();
 	const FQuat ControlWorld = FlightCoreMath::ControlToWorld(MeshWorld, Cmd.BodyParams);
-	const FVector LinearAccel = FlightControlMath::LinearAccelWorld(DriftState, ControlWorld, Handle->V(), Cmd.Command, Cmd.bHandbrakeCancelled, Cmd.ControlParams, DeltaTime);
+	// The body's velocity is the own velocity plus every carried velocity. The law flies the own velocity and
+	// FlightCarry::Fly adds the stepped carries back, so the law's grip, caps and thrust never touch a carry.
+	const FVector BodyMs = Handle->V() / FlightCoreMath::CmPerMeter;
+	const FVector NextMs = FlightCarry::Fly(CarryStates, Cmd.Carries, BodyMs,
+		[&](const FVector& OwnMs)
+		{
+			const FVector OwnAccel = FlightControlMath::LinearAccelWorld(DriftState, ControlWorld, OwnMs * FlightCoreMath::CmPerMeter, Cmd.Command, Cmd.bHandbrakeCancelled, Cmd.ControlParams, DeltaTime);
+			return OwnMs + OwnAccel * DeltaTime / FlightCoreMath::CmPerMeter;
+		},
+		DeltaTime);
 	const FVector AngularAccel = FlightControlMath::AngularAccelWorld(ControlWorld, Handle->W(), Cmd.Command, Cmd.ControlParams);
 
-	// Each law works in accelerations; scale by mass and inertia once, here.
-	Handle->AddForce(LinearAccel * Handle->M());
+	// Each law works in accelerations; scale by mass and inertia once, here. A non-finite next velocity (the law could
+	// in principle produce one) is no velocity to fly: force nothing this step.
+	if (!NextMs.ContainsNaN())
+	{
+		Handle->AddForce((NextMs - BodyMs) * FlightCoreMath::CmPerMeter / DeltaTime * Handle->M());
+	}
 	const FQuat InertiaWorld = MeshWorld * Handle->RotationOfMass();
 	Handle->AddTorque(FlightCoreMath::TorqueForAngularAccel(InertiaWorld, FVector(Handle->I()), AngularAccel));
-	// After the law, under the lock: publish the post-step drift state with its generation for the game thread.
+	// After the law, under the lock: publish the post-step drift state and the carried velocities with their
+	// generations for the game thread.
 	{
 		FScopeLock Lock(&CommandLock);
 		FlightDriftLink::EndStep(DriftState, DriftStateGeneration, DriftSnapshot);
+		CarrySnapshot.Generation = CarryStateGeneration;
+		CarrySnapshot.States = CarryStates;
 	}
 }
 
 void AFlightShipPawn::ResetTo(const FTransform& Where)
 {
+	++RelocationCount;
 	SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 	Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
 	Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
@@ -365,11 +630,17 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	// A physics step can still fly the command stored before the jump until the next Tick: clear the command (the
 	// parameters stay) so no thrust or stick outlives the reset. The flight generation changes with it: the physics
 	// thread zeroes the drift state on its next step, and the reporter drops the old generation's unseen events.
+	// No carried velocity survives the reset either: the orders are dropped and the new carry generation makes the
+	// getters read zero at once and the physics thread empty its states on its next step.
+	Carries.Reset();
+	++CarryGeneration;
 	uint32 NewGeneration = 0;
 	{
 		FScopeLock Lock(&CommandLock);
 		PhysicsCommand.Command = FFlightCommand();
 		PhysicsCommand.bHandbrakeCancelled = false;
+		PhysicsCommand.Carries.Reset();
+		PhysicsCommand.CarryGeneration = CarryGeneration;
 		NewGeneration = FlightDriftLink::RequestReset(DriftRequests);
 	}
 	Tilt.Reset();
@@ -444,6 +715,7 @@ void AFlightShipPawn::LeaveBroadcast()
 
 void AFlightShipPawn::TeleportTo(const FTransform& Where)
 {
+	++RelocationCount;
 	const FVector Velocity = Body->GetPhysicsLinearVelocity();
 	SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 	// A teleport leaves whatever state the game chose to keep: only the move is this function's business.

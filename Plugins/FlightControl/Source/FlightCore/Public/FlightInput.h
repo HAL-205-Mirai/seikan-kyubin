@@ -66,4 +66,15 @@ struct FFlightCommand
 	bool bHandbrake = false;
 	/** The pitch flies back to level: the auto-level button, or the pitch centred. */
 	bool bAutoLevel = false;
+	/**
+	 * A speed hold: the speed moves toward max(SpeedHoldMs, 0) by at most max(SpeedHoldRateMs2, 0) x Dt, keeping the
+	 * velocity's direction (the nose's at rest). It replaces the thrust, the deceleration and the cap, and no live boost
+	 * scales it; the handbrake's steering, the grip and the handbrake's backward clamp still run. A backward split is
+	 * rescaled so its final speed is exactly max(the hold, the speed - the rate x Dt) when the hold is below the speed.
+	 */
+	bool bSpeedHold = false;
+	/** The speed the hold moves toward, m/s; negative reads as 0. */
+	float SpeedHoldMs = 0.f;
+	/** How fast the hold may change the speed, m/s^2; negative reads as 0. */
+	float SpeedHoldRateMs2 = 0.f;
 };

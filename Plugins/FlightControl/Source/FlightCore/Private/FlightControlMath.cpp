@@ -194,48 +194,78 @@ namespace FlightControlMath
 			const FVector AcrossNext = DriftSteering::TurnedToward(Across, UnitNose,
 				FMath::DegreesToRadians(90.0) * (1.0 - FMath::Exp(-Gain * Dt)));
 			Next = UnitNose * AlongNext + AcrossNext;
+			// A speed hold below the speed rescales the split so the step ends at the hold's speed exactly: the split's
+			// own braking and grip would otherwise land the speed somewhere else. A zero-length result stays zero. A hold
+			// at or above the speed leaves the split alone, so a hold never speeds a ship up backward.
+			if (Cmd.bSpeedHold)
+			{
+				const double HoldSpeed = FMath::Max(static_cast<double>(Cmd.SpeedHoldMs), 0.0);
+				if (HoldSpeed < Speed)
+				{
+					const double HoldStep = FMath::Max(static_cast<double>(Cmd.SpeedHoldRateMs2), 0.0) * static_cast<double>(Dt);
+					const double HeldSpeed = FMath::Max(HoldSpeed, Speed - HoldStep);
+					const double ResultSpeed = Next.Size();
+					if (ResultSpeed > 0.0)
+					{
+						Next *= HeldSpeed / ResultSpeed;
+					}
+				}
+			}
 		}
 		else
 		{
-			// Design 4.2: the cap first (DriftMaxSpeed with the handbrake, the afterburner's TopSpeed without), the
-			// thrust along the velocity with the handbrake and along the nose without, then the boost, the handbrake's
-			// steering, the grip turn and the backward-slip sweep.
-			const double Cap = Cmd.bHandbrake ? DriftSteering::SpeedCap(C.DriftMaxSpeed) : SpeedLimit(Cmd.bAfterburner, C);
-			const double DecelRate = DriftSteering::RatePerSecond(C.Deceleration);
-			// A speed the slip and the turns call rest has no direction to follow: the thrust goes along the nose.
-			const FVector Direction = Cmd.bHandbrake && Speed > DriftSteering::RestSpeedMs ? VelocityMs / Speed : UnitNose;
-			if (Cmd.Thrust <= 0.f)
+			if (Cmd.bSpeedHold)
 			{
-				if (Speed > 0.0)
-				{
-					Next = VelocityMs * FMath::Max(0.0, Speed - DecelRate * Dt) / Speed;
-				}
-			}
-			else if (Speed > Cap)
-			{
-				Next = VelocityMs * FMath::Max(Cap, Speed - DecelRate * Dt) / Speed;
+				// The speed hold replaces the thrust, the deceleration and the cap: the speed moves toward the hold at
+				// the hold's rate, keeping the velocity's direction (the nose's at rest), and no boost scales it.
+				const FVector Direction = Speed > DriftSteering::RestSpeedMs ? VelocityMs / Speed : UnitNose;
+				const double HoldSpeed = FMath::Max(static_cast<double>(Cmd.SpeedHoldMs), 0.0);
+				const double HoldStep = FMath::Max(static_cast<double>(Cmd.SpeedHoldRateMs2), 0.0) * static_cast<double>(Dt);
+				const double HeldSpeed = HoldSpeed >= Speed ? FMath::Min(HoldSpeed, Speed + HoldStep) : FMath::Max(HoldSpeed, Speed - HoldStep);
+				Next = Direction * HeldSpeed;
 			}
 			else
 			{
-				Next = VelocityMs + Direction * (static_cast<double>(Cmd.Thrust) * DriftSteering::RatePerSecond(C.Acceleration) * Dt);
-				const double NextSpeed = Next.Size();
-				if (NextSpeed > Cap)
+				// Design 4.2: the cap first (DriftMaxSpeed with the handbrake, the afterburner's TopSpeed without), the
+				// thrust along the velocity with the handbrake and along the nose without, then the boost, the handbrake's
+				// steering, the grip turn and the backward-slip sweep.
+				const double Cap = Cmd.bHandbrake ? DriftSteering::SpeedCap(C.DriftMaxSpeed) : SpeedLimit(Cmd.bAfterburner, C);
+				const double DecelRate = DriftSteering::RatePerSecond(C.Deceleration);
+				// A speed the slip and the turns call rest has no direction to follow: the thrust goes along the nose.
+				const FVector Direction = Cmd.bHandbrake && Speed > DriftSteering::RestSpeedMs ? VelocityMs / Speed : UnitNose;
+				if (Cmd.Thrust <= 0.f)
 				{
-					Next = Next * (Cap / NextSpeed);
-				}
-			}
-			// The boost scales the speed toward DriftBoostSpeed, only while the slip is at most 90 deg
-			// (12.4): a bounce back can meet a live boost, and only the forward-looking speed may use it.
-			if (S.BoostRemaining > 0.f)
-			{
-				const double NextSpeed = Next.Size();
-				if (NextSpeed > 0.0 && FVector::DotProduct(Next, UnitNose) >= -1e-9 * NextSpeed)
-				{
-					const double Target = FMath::Min(DriftSteering::SpeedCap(C.DriftBoostSpeed),
-						NextSpeed + DriftSteering::RatePerSecond(C.DriftBoostAccel) * static_cast<double>(S.BoostPower) * Dt);
-					if (Target > NextSpeed)
+					if (Speed > 0.0)
 					{
-						Next = Next * (Target / NextSpeed);
+						Next = VelocityMs * FMath::Max(0.0, Speed - DecelRate * Dt) / Speed;
+					}
+				}
+				else if (Speed > Cap)
+				{
+					Next = VelocityMs * FMath::Max(Cap, Speed - DecelRate * Dt) / Speed;
+				}
+				else
+				{
+					Next = VelocityMs + Direction * (static_cast<double>(Cmd.Thrust) * DriftSteering::RatePerSecond(C.Acceleration) * Dt);
+					const double NextSpeed = Next.Size();
+					if (NextSpeed > Cap)
+					{
+						Next = Next * (Cap / NextSpeed);
+					}
+				}
+				// The boost scales the speed toward DriftBoostSpeed, only while the slip is at most 90 deg
+				// (12.4): a bounce back can meet a live boost, and only the forward-looking speed may use it.
+				if (S.BoostRemaining > 0.f)
+				{
+					const double NextSpeed = Next.Size();
+					if (NextSpeed > 0.0 && FVector::DotProduct(Next, UnitNose) >= -1e-9 * NextSpeed)
+					{
+						const double Target = FMath::Min(DriftSteering::SpeedCap(C.DriftBoostSpeed),
+							NextSpeed + DriftSteering::RatePerSecond(C.DriftBoostAccel) * static_cast<double>(S.BoostPower) * Dt);
+						if (Target > NextSpeed)
+						{
+							Next = Next * (Target / NextSpeed);
+						}
 					}
 				}
 			}

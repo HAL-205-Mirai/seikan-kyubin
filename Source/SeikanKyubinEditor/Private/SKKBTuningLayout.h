@@ -58,6 +58,11 @@ namespace SKKBTuningLayout
 	extern const FName ScoreEnergyGroup;
 	extern const FName ScoreOtherGroup;
 
+	/** The expressway categories, in display order. */
+	extern const FName ExpresswayFlowCategory;
+	extern const FName ExpresswayExitCategory;
+	extern const FName ExpresswayPullCategory;
+
 	/** The ship layout's output categories, in display order. */
 	TArrayView<const FName> GetShipCategories();
 
@@ -66,6 +71,9 @@ namespace SKKBTuningLayout
 
 	/** The score groups in display order, Other last. */
 	TArrayView<const FName> GetScoreGroups();
+
+	/** The expressway categories in display order: Flow, Exit, Pull. The shape is the actor's, not the asset's. */
+	TArrayView<const FName> GetExpresswayCategories();
 
 	/**
 	 * The slot of one ship tuning field. StructMember is NAME_None for a field the ship class declares itself, or
@@ -80,6 +88,7 @@ namespace SKKBTuningLayout
 	FText GetShipCategoryTitle(FName Group);
 	FText GetShipSubgroupTitle(FName Group, FName Subgroup);
 	FText GetScoreCategoryTitle(FName Group);
+	FText GetExpresswayCategoryTitle(FName Group);
 
 	/**
 	 * The tooltip the ship customization puts on Property's row, or an empty text when the row keeps the

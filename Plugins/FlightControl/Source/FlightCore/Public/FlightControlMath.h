@@ -37,8 +37,12 @@ namespace FlightControlMath
 	 * turns onto the nose at the align gain; no thrust, no boost. Otherwise the thrust adds speed along the nose (along
 	 * the velocity with the handbrake) until the cap (DriftMaxSpeed with the handbrake, TopSpeed times the afterburner
 	 * without), the handbrake steers the path by the stick, the grip turns the velocity onto the nose without losing
-	 * speed, and a live boost scales the speed toward DriftBoostSpeed while the slip is at most 90 deg. Dt <= 0 returns
-	 * the input velocity.
+	 * speed, and a live boost scales the speed toward DriftBoostSpeed while the slip is at most 90 deg. A speed hold
+	 * (Cmd.bSpeedHold) replaces the thrust, the deceleration and the cap with the speed moving toward max(SpeedHoldMs, 0)
+	 * by at most max(SpeedHoldRateMs2, 0) x Dt, the velocity's direction kept (the nose's at rest), and skips the live
+	 * boost; the handbrake's steering, the grip and the handbrake's backward clamp still run. A backward split with a
+	 * hold below the speed is rescaled to end at max(the hold, the speed - the rate x Dt). Dt <= 0 returns the input
+	 * velocity.
 	 */
 	FLIGHTCORE_API FVector NextVelocityMs(FFlightDriftState& S, const FVector& VelocityMs, const FVector& Nose, const FFlightCommand& Cmd, const FFlightControlParams& C, float Dt);
 

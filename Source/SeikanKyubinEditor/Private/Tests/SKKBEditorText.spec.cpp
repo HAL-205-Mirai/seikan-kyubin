@@ -2,6 +2,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Expressway/SKKBExpressway.h"
+#include "Expressway/SKKBExpresswayTuning.h"
 #include "FlightBodyParams.h"
 #include "FlightControlParams.h"
 #include "Internationalization/Culture.h"
@@ -154,19 +156,66 @@ namespace
 		}
 	};
 
+	void AddSKKBFieldText(TArray<FSKKBEditorText>& Out, const FProperty& Property)
+	{
+		FSKKBEditorText& Text = Out.AddDefaulted_GetRef();
+		Text.Label = Property.GetFullGroupName(false);
+		Text.DisplayName = Property.GetDisplayNameText();
+
+		// The panel shows the customization's LOCTEXT override for these rows, not the metadata tooltip.
+		const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(&Property);
+		Text.ToolTip = Override.IsEmpty() ? Property.GetToolTipText() : Override;
+		Text.bHasToolTip = !Text.ToolTip.IsEmpty();
+	}
+
 	void AddSKKBFieldTexts(TArray<FSKKBEditorText>& Out, const UStruct* Struct)
 	{
 		for (TFieldIterator<FProperty> PropertyIt(Struct, EFieldIterationFlags::None); PropertyIt; ++PropertyIt)
 		{
-			FSKKBEditorText& Text = Out.AddDefaulted_GetRef();
-			Text.Label = PropertyIt->GetFullGroupName(false);
-			Text.DisplayName = PropertyIt->GetDisplayNameText();
-
-			// The panel shows the customization's LOCTEXT override for these rows, not the metadata tooltip.
-			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(*PropertyIt);
-			Text.ToolTip = Override.IsEmpty() ? PropertyIt->GetToolTipText() : Override;
-			Text.bHasToolTip = !Text.ToolTip.IsEmpty();
+			AddSKKBFieldText(Out, **PropertyIt);
 		}
+	}
+
+	/**
+	 * The ASKKBExpressway fields planners edit beside the shape: the five shape numbers (the actor's, not the tuning
+	 * asset's, R20), the two gates, the tuning slot, and the three Look knobs a planner uses (the marker spacing and
+	 * size, and the gravity-range switch). The rest of the actor's Look fields, the components and the class stay
+	 * untranslated.
+	 */
+	void AddSKKBExpresswayFieldTexts(TArray<FSKKBEditorText>& Out)
+	{
+		static const TCHAR* const ActorFieldNames[] =
+		{
+			TEXT("GateRadiusM"),
+			TEXT("GateFieldRadiusM"),
+			TEXT("FunnelLengthM"),
+			TEXT("TubeRadiusM"),
+			TEXT("TubeFieldRadiusM"),
+			TEXT("GateA"),
+			TEXT("GateB"),
+			TEXT("Tuning"),
+			TEXT("MarkerSpacingM"),
+			TEXT("MarkerSizeM"),
+			TEXT("bShowGravityRange"),
+		};
+		for (const TCHAR* FieldName : ActorFieldNames)
+		{
+			const FProperty* Property = FindFProperty<FProperty>(ASKKBExpressway::StaticClass(), FName(FieldName));
+			if (Property != nullptr)
+			{
+				AddSKKBFieldText(Out, *Property);
+			}
+		}
+	}
+
+	/** A class's own display name and tooltip: the text a planner sees at the asset picker or on hover. */
+	void AddSKKBClassText(TArray<FSKKBEditorText>& Out, const UClass* Class, const TCHAR* Label)
+	{
+		FSKKBEditorText& Text = Out.AddDefaulted_GetRef();
+		Text.Label = Label;
+		Text.DisplayName = Class->GetDisplayNameText();
+		Text.ToolTip = Class->GetToolTipText();
+		Text.bHasToolTip = !Text.ToolTip.IsEmpty();
 	}
 
 	void AddSKKBTitleText(TArray<FSKKBEditorText>& Out, const FString& Label, const FText& Title)
@@ -177,7 +226,7 @@ namespace
 	}
 
 	/**
-	 * Every field of the five gathered tuning headers, plus the score asset's struct field: the fields the
+	 * Every field of the six gathered tuning headers, plus the score asset's struct field: the fields the
 	 * details panels show. USKKBShipTuning's inherited Control and Body structs are covered through the
 	 * plugin structs themselves, so only the class's own fields are read here.
 	 */
@@ -189,9 +238,10 @@ namespace
 		AddSKKBFieldTexts(Out, USKKBScoreTuning::StaticClass());
 		AddSKKBFieldTexts(Out, FSKKBScoreParams::StaticStruct());
 		AddSKKBFieldTexts(Out, FSKKBScoreEventParams::StaticStruct());
+		AddSKKBFieldTexts(Out, USKKBExpresswayTuning::StaticClass());
 	}
 
-	/** Every group and subgroup title the two layouts can show, without duplicates (Other is one key). */
+	/** Every group and subgroup title the three layouts can show, without duplicates (Other is one key). */
 	void GatherSKKBTitleTexts(TArray<FSKKBEditorText>& Out)
 	{
 		TSet<FString> SeenKeys;
@@ -220,6 +270,11 @@ namespace
 		for (const FName& Group : SKKBTuningLayout::GetScoreGroups())
 		{
 			AddTitle(Group.ToString(), SKKBTuningLayout::GetScoreCategoryTitle(Group));
+		}
+		for (const FName& Group : SKKBTuningLayout::GetExpresswayCategories())
+		{
+			AddTitle(FString::Printf(TEXT("Expressway/%s"), *Group.ToString()),
+				SKKBTuningLayout::GetExpresswayCategoryTitle(Group));
 		}
 	}
 }
@@ -358,6 +413,56 @@ void FSKKBEditorTextSpec::Define()
 		// A warning, never an error: a field added before its translation lands still passes the suite.
 		TestTrue(TEXT("the tuning fields are found"), Fields.Num() > 0);
 		TestTrue(TEXT("the group titles are found"), Titles.Num() > 0);
+	});
+
+	It("fails when an expressway tuning text has no Japanese", [this]()
+	{
+		// The expressway asset ships to planners with its Japanese complete; unlike the whole-suite warning above,
+		// a missing field name, tooltip or category title is an error here.
+		FSKKBJapaneseTargets Targets;
+		Targets.Load(FPaths::ProjectContentDir());
+		TestTrue(TEXT("the Japanese property-name resource loads"), Targets.bPropertyNameTargetLoaded);
+		TestTrue(TEXT("the Japanese tooltip resource loads"), Targets.bToolTipTargetLoaded);
+		TestTrue(TEXT("the Japanese editor-text resource loads"), Targets.bEditorTextTargetLoaded);
+
+		TArray<FSKKBEditorText> Fields;
+		AddSKKBFieldTexts(Fields, USKKBExpresswayTuning::StaticClass());
+		TestEqual(TEXT("the expressway tuning's fourteen fields are gathered"), Fields.Num(), 14);
+		const auto HasField = [&Fields](const TCHAR* FieldName)
+		{
+			return Fields.ContainsByPredicate(
+				[FieldName](const FSKKBEditorText& Text) { return Text.Label.Contains(FieldName); });
+		};
+		TestTrue(TEXT("the gate exit's fade time is a tuning field"), HasField(TEXT("GateExitFadeS")));
+		TestFalse(TEXT("the old gate exit deceleration is gone"), HasField(TEXT("GateExitDecelMs2")));
+
+		// The shape lives on the actor (R20), so the shape, gate and tuning rows ship with Japanese too, as do the
+		// three planner-facing Look knobs.
+		TArray<FSKKBEditorText> ActorFields;
+		AddSKKBExpresswayFieldTexts(ActorFields);
+		TestEqual(TEXT("the expressway actor's eleven planner fields are gathered"), ActorFields.Num(), 11);
+		Fields.Append(ActorFields);
+
+		// The class doc a planner reads at the asset picker: a rewrite of it must not silently drop its Japanese.
+		const int32 FieldCount = Fields.Num();
+		AddSKKBClassText(Fields, USKKBExpresswayTuning::StaticClass(), TEXT("USKKBExpresswayTuning (class)"));
+		TestEqual(TEXT("the expressway tuning class text is gathered"), Fields.Num(), FieldCount + 1);
+
+		FString Translation;
+		for (const FSKKBEditorText& Field : Fields)
+		{
+			TestTrue(*FString::Printf(TEXT("%s has a Japanese display name"), *Field.Label),
+				Targets.FindTranslation(Field.DisplayName, Translation));
+			TestTrue(*FString::Printf(TEXT("%s has a tooltip to translate"), *Field.Label), Field.bHasToolTip);
+			TestTrue(*FString::Printf(TEXT("%s has a Japanese tooltip"), *Field.Label),
+				Targets.FindTranslation(Field.ToolTip, Translation));
+		}
+
+		for (const FName& Group : SKKBTuningLayout::GetExpresswayCategories())
+		{
+			TestTrue(*FString::Printf(TEXT("the expressway category %s has a Japanese title"), *Group.ToString()),
+				Targets.FindTranslation(SKKBTuningLayout::GetExpresswayCategoryTitle(Group), Translation));
+		}
 	});
 
 	It("restores the whole culture state after a Japanese switch", [this]()
