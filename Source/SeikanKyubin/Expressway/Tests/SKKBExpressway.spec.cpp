@@ -6,11 +6,13 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "Expressway/ExpresswayLook.h"
 #include "Expressway/ExpresswayMath.h"
 #include "Expressway/SKKBExpressway.h"
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "Templates/Function.h"
@@ -85,6 +87,16 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 			Expressway.GetGateRing(1),
 			Expressway.GetFunnelMesh(0),
 			Expressway.GetFunnelMesh(1),
+		};
+	}
+
+	/** Every component of the warp gate at gate 0 (A) or 1 (B): its ring, its dish-yaw and its dish-tilt. */
+	TArray<USceneComponent*> GetWarpGateParts(ASKKBExpressway& Expressway, const int32 GateIndex) const
+	{
+		return {
+			Expressway.GetWarpGate(GateIndex),
+			Expressway.GetWarpGateDishYaw(GateIndex),
+			Expressway.GetWarpGateDishTilt(GateIndex),
 		};
 	}
 
@@ -1194,6 +1206,65 @@ void FExpresswayActorSpec::Define()
 		{
 			return;
 		}
+		// Deferred, so the funnel length reaches the construction script that places the look.
+		ASKKBExpressway* Expressway =
+			EditorWorld->SpawnActorDeferred<ASKKBExpressway>(ASKKBExpressway::StaticClass(), FTransform::Identity);
+		if (!TestNotNull(TEXT("editor-world expressway"), Expressway))
+		{
+			EditorWorld->DestroyWorld(false);
+			return;
+		}
+		Expressway->FunnelLengthM = 100.f;
+		Expressway->FinishSpawning(FTransform::Identity);
+		if (!TestNotNull(TEXT("tube mesh"), Expressway->GetTubeMesh())
+			|| !TestNotNull(TEXT("gate ring"), Expressway->GetGateRing(0))
+			|| !TestNotNull(TEXT("funnel mesh"), Expressway->GetFunnelMesh(0)))
+		{
+			EditorWorld->DestroyWorld(false);
+			return;
+		}
+		UStaticMeshComponent* TubeMesh = Expressway->GetTubeMesh();
+		UStaticMeshComponent* GateRing = Expressway->GetGateRing(0);
+		UProceduralMeshComponent* Funnel = Expressway->GetFunnelMesh(0);
+
+		// A non-game world draws the debug look unless the actor's editor switch turns it off.
+		TestTrue(TEXT("the tube draws in the editor"), TubeMesh->GetVisibleFlag());
+		TestTrue(TEXT("the gate ring draws in the editor"), GateRing->GetVisibleFlag());
+		TestTrue(TEXT("the funnel draws in the editor"), Funnel->GetVisibleFlag());
+
+		Expressway->bShowDebugLookInEditor = false;
+		Expressway->RerunConstructionScripts();
+		TestFalse(TEXT("the editor switch hides the tube"), TubeMesh->GetVisibleFlag());
+		TestFalse(TEXT("the editor switch hides the gate ring"), GateRing->GetVisibleFlag());
+		TestFalse(TEXT("the editor switch hides the funnel"), Funnel->GetVisibleFlag());
+
+		// False -> true must come back on the next placement; nothing may latch the flag off.
+		Expressway->bShowDebugLookInEditor = true;
+		Expressway->RerunConstructionScripts();
+		TestTrue(TEXT("the tube comes back"), TubeMesh->GetVisibleFlag());
+		TestTrue(TEXT("the gate ring comes back"), GateRing->GetVisibleFlag());
+		TestTrue(TEXT("the funnel comes back"), Funnel->GetVisibleFlag());
+
+		EditorWorld->DestroyWorld(false);
+	});
+
+	It("ignores the debug-look cvar in editor worlds", [this]()
+	{
+		// The cvar is session state. In an editor world only the actor's own flag decides, so a level saved during a
+		// session that switched the debug look on does not store bHiddenInGame = false on its parts.
+		IConsoleVariable* ShowDebugLook =
+			IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Expressway.ShowDebugLook"));
+		if (!TestNotNull(TEXT("skkb.Expressway.ShowDebugLook"), ShowDebugLook))
+		{
+			return;
+		}
+		ShowDebugLook->Set(1, ECVF_SetByCode);
+
+		UWorld* EditorWorld = UWorld::CreateWorld(EWorldType::Editor, false);
+		if (!TestNotNull(TEXT("editor world"), EditorWorld))
+		{
+			return;
+		}
 		ASKKBExpressway* Expressway =
 			EditorWorld->SpawnActor<ASKKBExpressway>(ASKKBExpressway::StaticClass(), FTransform::Identity);
 		if (!TestNotNull(TEXT("editor-world expressway"), Expressway)
@@ -1202,13 +1273,15 @@ void FExpresswayActorSpec::Define()
 			EditorWorld->DestroyWorld(false);
 			return;
 		}
+		TestFalse(TEXT("the actor's in-game switch is off"), Expressway->bShowDebugLookInGame);
+		TestTrue(TEXT("the cvar does not reach an editor world's level data"),
+			Expressway->GetTubeMesh()->bHiddenInGame);
 
-		// A non-game world draws the debug look unless the actor's editor switch turns it off.
-		TestTrue(TEXT("the tube draws in the editor"), Expressway->GetTubeMesh()->GetVisibleFlag());
-
-		Expressway->bShowDebugLookInEditor = false;
+		// The actor's own switch still computes the value the level stores.
+		Expressway->bShowDebugLookInGame = true;
 		Expressway->RerunConstructionScripts();
-		TestFalse(TEXT("the editor switch hides the tube"), Expressway->GetTubeMesh()->GetVisibleFlag());
+		TestFalse(TEXT("the actor's switch shows the look in play"),
+			Expressway->GetTubeMesh()->bHiddenInGame);
 
 		EditorWorld->DestroyWorld(false);
 	});
@@ -1281,6 +1354,455 @@ void FExpresswayActorSpec::Define()
 			TestTrue(TEXT("markers: no collision"), Markers->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
 			TestFalse(TEXT("markers: no shadow"), Markers->CastShadow);
 			TestFalse(TEXT("markers: no navigation"), Markers->CanEverAffectNavigation());
+		}
+	});
+
+	It("places a warp gate at each gate, front facing away from the tube", [this]()
+	{
+		// The class's own shape decides every number here, so a tuned default moves the expectation with it.
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
+		const double ExpectedScale = ExpresswayShape.GateRadiusCm / SKKBExpresswayLook::WarpGateInnerRadiusCm;
+
+		UStaticMeshComponent* GateA = Expressway->GetWarpGate(0);
+		UStaticMeshComponent* GateB = Expressway->GetWarpGate(1);
+		if (!TestNotNull(TEXT("gate A's ring"), GateA) || !TestNotNull(TEXT("gate B's ring"), GateB))
+		{
+			return;
+		}
+		TestEqual(TEXT("gate A's ring at gate A, cm"), GateA->GetComponentTransform().GetLocation(),
+			ExpresswayShape.GateACm, 1.0e-3f);
+		TestEqual(TEXT("gate B's ring at gate B, cm"), GateB->GetComponentTransform().GetLocation(),
+			ExpresswayShape.GateBCm, 1.0e-3f);
+		TestEqual(TEXT("gate A's front faces away from the tube"),
+			GateA->GetComponentTransform().GetUnitAxis(EAxis::Y), -Axis, 1.0e-3f);
+		TestEqual(TEXT("gate B's front faces away from the tube"),
+			GateB->GetComponentTransform().GetUnitAxis(EAxis::Y), Axis, 1.0e-3f);
+		TestEqual(TEXT("gate A's scale is the gate radius"), GateA->GetComponentTransform().GetScale3D(),
+			FVector(ExpectedScale), 1.0e-3);
+		TestEqual(TEXT("gate B's scale is the gate radius"), GateB->GetComponentTransform().GetScale3D(),
+			FVector(ExpectedScale), 1.0e-3);
+
+		// The Polyfork meshes are the constructor defaults (Task 3's import); the radar parts hang off their sockets.
+		struct FMeshRow
+		{
+			UStaticMeshComponent* Component;
+			const TCHAR* Path;
+		};
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			const FMeshRow Rows[] =
+			{
+				{ Expressway->GetWarpGate(GateIndex),
+					TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateRing.SM_SKKBWarpGateRing") },
+				{ Expressway->GetWarpGateDishYaw(GateIndex),
+					TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishYaw.SM_SKKBWarpGateDishYaw") },
+				{ Expressway->GetWarpGateDishTilt(GateIndex),
+					TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishTilt.SM_SKKBWarpGateDishTilt") },
+			};
+			for (const FMeshRow& Row : Rows)
+			{
+				UStaticMesh* const Mesh = Row.Component ? Row.Component->GetStaticMesh() : nullptr;
+				if (TestNotNull(TEXT("a warp gate mesh"), Mesh))
+				{
+					TestEqualSensitive(TEXT("the Polyfork mesh"), Mesh->GetPathName(), FString(Row.Path));
+				}
+			}
+		}
+	});
+
+	It("places the warp gates from a rotated actor", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(
+			FTransform(FRotator(0.0, 90.0, 0.0), FVector::ZeroVector), MakeTuning(), FVector(200000.0, 0.0, 0.0));
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		UStaticMeshComponent* GateB = Expressway->GetWarpGate(1);
+		if (!TestNotNull(TEXT("gate B's ring"), GateB))
+		{
+			return;
+		}
+		TestEqual(TEXT("gate B's ring at the turned gate B, cm"), GateB->GetComponentTransform().GetLocation(),
+			FVector(0.0, 200000.0, 0.0), 1.0e-3f);
+		TestEqual(TEXT("gate B's front faces out along +Y"), GateB->GetComponentTransform().GetUnitAxis(EAxis::Y),
+			FVector(0.0, 1.0, 0.0), 1.0e-3f);
+	});
+
+	It("scales the opening with GateRadiusM", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.GateRadiusM = 60.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
+			if (!TestNotNull(TEXT("a ring"), Ring))
+			{
+				return;
+			}
+			TestEqual(TEXT("the ring's scale follows GateRadiusM"), Ring->GetComponentTransform().GetScale3D(),
+				FVector(6000.0 / SKKBExpresswayLook::WarpGateInnerRadiusCm), 1.0e-3);
+		}
+	});
+
+#if WITH_EDITOR
+	It("follows a moved actor and a re-dragged gate", [this]()
+	{
+		// RerunConstructionScripts is editor-only; the game target compiles this spec without it.
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		Expressway->SetActorTransform(FTransform(FRotator(0.0, 30.0, 0.0), FVector(500.0, -300.0, 200.0)));
+		Expressway->GateB = FVector(150000.0, 20000.0, 5000.0);
+		Expressway->RerunConstructionScripts();
+
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
+			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
+			UStaticMeshComponent* DishTilt = Expressway->GetWarpGateDishTilt(GateIndex);
+			if (!TestNotNull(TEXT("the ring"), Ring) || !TestNotNull(TEXT("the dish-yaw"), DishYaw)
+				|| !TestNotNull(TEXT("the dish-tilt"), DishTilt))
+			{
+				return;
+			}
+			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex);
+			const FTransform RingTransform = Ring->GetComponentTransform();
+			TestEqual(TEXT("the ring is at its new transform, cm"), RingTransform.GetLocation(),
+				Expected.GetLocation(), 1.0e-2f);
+			TestEqual(TEXT("the ring faces the new axis"), RingTransform.Rotator(), Expected.Rotator(), 1.0e-2f);
+			TestEqual(TEXT("the ring's scale is its new radius"), RingTransform.GetScale3D(),
+				Expected.GetScale3D(), 1.0e-3);
+			TestEqual(TEXT("the dish-yaw sits on the ring's socket, cm"),
+				DishYaw->GetComponentTransform().GetLocation(),
+				RingTransform.TransformPosition(FVector(0.0, 0.0, 513.21)), 0.1f);
+			TestEqual(TEXT("the dish-tilt sits on the dish-yaw's socket, cm"),
+				DishTilt->GetComponentTransform().GetLocation(),
+				DishYaw->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, 18.0)), 0.1f);
+		}
+	});
+#endif // WITH_EDITOR
+
+	It("re-places the warp gates at BeginPlay", [this]()
+	{
+		// A playing world, like the level PIE duplicates: construction scripts are skipped there.
+		if (!TestNotNull(TEXT("test world"), World))
+		{
+			return;
+		}
+		World->InitializeActorsForPlay(FURL());
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
+		if (!TestNotNull(TEXT("expressway"), Expressway)
+			|| !TestNotNull(TEXT("gate B's ring"), Expressway->GetWarpGate(1)))
+		{
+			return;
+		}
+		const double ConstructionScale =
+			Expressway->GetShape().GateRadiusCm / SKKBExpresswayLook::WarpGateInnerRadiusCm;
+		TestEqual(TEXT("placed at construction"), Expressway->GetWarpGate(1)->GetComponentTransform().GetScale3D(),
+			FVector(ConstructionScale), 1.0e-3);
+
+		Expressway->GateB = FVector(100000.0, 50000.0, 0.0);
+		Expressway->GateRadiusM = 45.f;
+		TestEqual(TEXT("stale until BeginPlay"), Expressway->GetWarpGate(1)->GetComponentTransform().GetScale3D(),
+			FVector(ConstructionScale), 1.0e-3);
+
+		Expressway->DispatchBeginPlay();
+
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
+			if (!TestNotNull(TEXT("a ring"), Ring))
+			{
+				return;
+			}
+			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex);
+			TestEqual(TEXT("the ring follows the live shape at BeginPlay, cm"),
+				Ring->GetComponentTransform().GetLocation(), Expected.GetLocation(), 1.0e-2f);
+			TestEqual(TEXT("the ring's live scale"), Ring->GetComponentTransform().GetScale3D(),
+				Expected.GetScale3D(), 1.0e-3);
+		}
+	});
+
+	It("pins the warp gate look start values", [this]()
+	{
+		// The one place the eight warp-gate start values are pinned; the behaviour tests set their own inputs.
+		const ASKKBExpressway* ClassDefaults = GetDefault<ASKKBExpressway>();
+		if (!TestNotNull(TEXT("the expressway class defaults"), ClassDefaults))
+		{
+			return;
+		}
+		TestEqual(TEXT("WarpGateDishSpinDegS default"), ClassDefaults->WarpGateDishSpinDegS, 20.0f);
+		TestEqual(TEXT("WarpGateDishTiltDeg default"), ClassDefaults->WarpGateDishTiltDeg, 25.0f);
+		TestEqual(TEXT("WarpGateEnergyColor default R"), ClassDefaults->WarpGateEnergyColor.R, 0.0685f, 1.0e-6f);
+		TestEqual(TEXT("WarpGateEnergyColor default G"), ClassDefaults->WarpGateEnergyColor.G, 0.6584f, 1.0e-6f);
+		TestEqual(TEXT("WarpGateEnergyColor default B"), ClassDefaults->WarpGateEnergyColor.B, 0.6584f, 1.0e-6f);
+		TestEqual(TEXT("WarpGateEnergyIntensity default"), ClassDefaults->WarpGateEnergyIntensity, 2.0f);
+		TestEqual(TEXT("WarpGateLampColor default R"), ClassDefaults->WarpGateLampColor.R, 1.0f, 1.0e-6f);
+		TestEqual(TEXT("WarpGateLampColor default G"), ClassDefaults->WarpGateLampColor.G, 0.4793f, 1.0e-6f);
+		TestEqual(TEXT("WarpGateLampColor default B"), ClassDefaults->WarpGateLampColor.B, 0.0685f, 1.0e-6f);
+		TestEqual(TEXT("WarpGateLampIntensity default"), ClassDefaults->WarpGateLampIntensity, 1.6f);
+		TestEqual(TEXT("WarpGatePulseAmount default"), ClassDefaults->WarpGatePulseAmount, 0.25f);
+		TestEqual(TEXT("WarpGatePulseHz default"), ClassDefaults->WarpGatePulseHz, 0.5f);
+	});
+
+	It("hides the warp gates at a zero gate radius or with both gates at one point", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ASKKBExpressway* ZeroRadius = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.GateRadiusM = 0.f;
+			});
+		ASKKBExpressway* OnePoint = SpawnExpressway(FTransform(FVector(0.0, 50000.0, 0.0)), ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.GateA = FVector(1000.0, 2000.0, 0.0);
+				Actor.GateB = Actor.GateA;
+			});
+		// A valid control: the hiding below means something only if a gate with a radius does show.
+		ASKKBExpressway* Valid = SpawnExpressway(FTransform(FVector(0.0, 100000.0, 0.0)), ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0));
+		if (!TestNotNull(TEXT("the zero-radius expressway"), ZeroRadius)
+			|| !TestNotNull(TEXT("the one-point expressway"), OnePoint)
+			|| !TestNotNull(TEXT("the valid control expressway"), Valid))
+		{
+			return;
+		}
+
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			for (USceneComponent* Part : GetWarpGateParts(*Valid, GateIndex))
+			{
+				if (!TestNotNull(TEXT("a warp gate part"), Part))
+				{
+					return;
+				}
+				TestTrue(TEXT("the control gate with a radius shows"), Part->GetVisibleFlag());
+			}
+		}
+
+		for (ASKKBExpressway* Expressway : { ZeroRadius, OnePoint })
+		{
+			for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+			{
+				for (USceneComponent* Part : GetWarpGateParts(*Expressway, GateIndex))
+				{
+					if (!TestNotNull(TEXT("a warp gate part"), Part))
+					{
+						return;
+					}
+					TestFalse(TEXT("the degenerate gate is hidden"), Part->GetVisibleFlag());
+					TestFalse(TEXT("the degenerate gate's transform is finite"),
+						Part->GetComponentTransform().ContainsNaN());
+				}
+			}
+		}
+	});
+
+	It("keeps the warp gates in play while the debug look is hidden", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
+		if (!TestNotNull(TEXT("expressway"), Expressway)
+			|| !TestNotNull(TEXT("tube mesh"), Expressway->GetTubeMesh()))
+		{
+			return;
+		}
+		// The Tick is what hides the debug look when the switches are off; the warp gates are real look.
+		Expressway->Tick(0.016f);
+		TestTrue(TEXT("the debug tube is hidden in game"), Expressway->GetTubeMesh()->bHiddenInGame);
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			for (USceneComponent* Part : GetWarpGateParts(*Expressway, GateIndex))
+			{
+				if (!TestNotNull(TEXT("a warp gate part"), Part))
+				{
+					return;
+				}
+				TestTrue(TEXT("the warp gate has something to draw"), Part->GetVisibleFlag());
+				TestFalse(TEXT("the warp gate stays visible in game"), Part->bHiddenInGame);
+			}
+		}
+	});
+
+	It("seats the dish on the ring and tilts it upward", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.WarpGateDishTiltDeg = 25.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
+			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
+			UStaticMeshComponent* DishTilt = Expressway->GetWarpGateDishTilt(GateIndex);
+			if (!TestNotNull(TEXT("the ring"), Ring) || !TestNotNull(TEXT("the dish-yaw"), DishYaw)
+				|| !TestNotNull(TEXT("the dish-tilt"), DishTilt))
+			{
+				return;
+			}
+			const FTransform RingTransform = Ring->GetComponentTransform();
+			TestEqual(TEXT("the dish-yaw sits on the ring's socket, cm"),
+				DishYaw->GetComponentTransform().GetLocation(),
+				RingTransform.TransformPosition(FVector(0.0, 0.0, 513.21)), 1.0f);
+			// The dish's opening is its local +Y; the tilt must raise it towards the ring's +Z (usage note section 5).
+			const FVector DishOpening = DishTilt->GetComponentTransform().GetUnitAxis(EAxis::Y);
+			const FVector RingUp = RingTransform.GetUnitAxis(EAxis::Z);
+			TestTrue(TEXT("the dish's opening rises towards the ring's +Z"),
+				FVector::DotProduct(DishOpening, RingUp) > 0.0);
+		}
+	});
+
+	It("spins the dish in play", [this]()
+	{
+		constexpr float SpinDegS = 30.f;
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [SpinDegS](ASKKBExpressway& Actor)
+			{
+				Actor.WarpGateDishSpinDegS = SpinDegS;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		float BeforeYawDeg[2] = { 0.f, 0.f };
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
+			if (!TestNotNull(TEXT("a dish-yaw"), DishYaw))
+			{
+				return;
+			}
+			BeforeYawDeg[GateIndex] = DishYaw->GetRelativeRotation().Yaw;
+		}
+
+		Expressway->Tick(1.0f);
+
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
+			const double SpinDeltaDeg = FMath::FindDeltaAngleDegrees(
+				static_cast<double>(BeforeYawDeg[GateIndex]),
+				static_cast<double>(DishYaw->GetRelativeRotation().Yaw));
+			TestEqual(TEXT("the dish-yaw spun a second's worth (mod 360)"), SpinDeltaDeg,
+				static_cast<double>(SpinDegS), 1.0e-2);
+		}
+	});
+
+	It("feeds the glow numbers to the ring's glow slots", [this]()
+	{
+		const FLinearColor EnergyColor(0.1f, 0.2f, 0.3f, 1.0f);
+		const FLinearColor LampColor(0.4f, 0.5f, 0.6f, 1.0f);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [&EnergyColor, &LampColor](ASKKBExpressway& Actor)
+			{
+				Actor.WarpGateEnergyColor = EnergyColor;
+				Actor.WarpGateEnergyIntensity = 3.5f;
+				Actor.WarpGateLampColor = LampColor;
+				Actor.WarpGateLampIntensity = 1.25f;
+				Actor.WarpGatePulseAmount = 0.75f;
+				Actor.WarpGatePulseHz = 1.5f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+
+		const auto CheckGlow = [this](UMaterialInstanceDynamic* Mid, const FLinearColor& ExpectedColor,
+			const float ExpectedIntensity, const float ExpectedPulseAmount, const float ExpectedPulseHz)
+		{
+			FLinearColor Color;
+			if (TestTrue(TEXT("the glow Color is readable"),
+				Mid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Color")), Color)))
+			{
+				TestEqual(TEXT("the glow Color R"), Color.R, ExpectedColor.R, 1.0e-6f);
+				TestEqual(TEXT("the glow Color G"), Color.G, ExpectedColor.G, 1.0e-6f);
+				TestEqual(TEXT("the glow Color B"), Color.B, ExpectedColor.B, 1.0e-6f);
+				TestEqual(TEXT("the glow Color A"), Color.A, ExpectedColor.A, 1.0e-6f);
+			}
+			float Value = 0.0f;
+			if (TestTrue(TEXT("Intensity is readable"),
+				Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Intensity")), Value)))
+			{
+				TestEqual(TEXT("Intensity"), Value, ExpectedIntensity, 1.0e-6f);
+			}
+			if (TestTrue(TEXT("PulseAmount is readable"),
+				Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("PulseAmount")), Value)))
+			{
+				TestEqual(TEXT("PulseAmount"), Value, ExpectedPulseAmount, 1.0e-6f);
+			}
+			if (TestTrue(TEXT("PulseHz is readable"),
+				Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("PulseHz")), Value)))
+			{
+				TestEqual(TEXT("PulseHz"), Value, ExpectedPulseHz, 1.0e-6f);
+			}
+		};
+
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
+			if (!TestNotNull(TEXT("the ring"), Ring))
+			{
+				return;
+			}
+			UMaterialInstanceDynamic* EnergyMid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1));
+			UMaterialInstanceDynamic* LampMid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(2));
+			if (!TestNotNull(TEXT("the energy slot is a MID"), EnergyMid)
+				|| !TestNotNull(TEXT("the lamp slot is a MID"), LampMid))
+			{
+				return;
+			}
+			TestTrue(TEXT("the energy MID follows WarpGateEnergyMaterial"),
+				EnergyMid->Parent == Expressway->WarpGateEnergyMaterial);
+			TestTrue(TEXT("the lamp MID follows WarpGateLampMaterial"),
+				LampMid->Parent == Expressway->WarpGateLampMaterial);
+			CheckGlow(EnergyMid, EnergyColor, 3.5f, 0.75f, 1.5f);
+			CheckGlow(LampMid, LampColor, 1.25f, 0.75f, 1.5f);
+		}
+	});
+
+	It("gives the warp gate components no collision", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			for (USceneComponent* Part : GetWarpGateParts(*Expressway, GateIndex))
+			{
+				const UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Part);
+				if (!TestNotNull(TEXT("a warp gate primitive"), Primitive))
+				{
+					return;
+				}
+				TestTrue(TEXT("no collision"), Primitive->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+				TestFalse(TEXT("no shadow"), Primitive->CastShadow);
+				TestFalse(TEXT("no navigation"), Primitive->CanEverAffectNavigation());
+			}
 		}
 	});
 

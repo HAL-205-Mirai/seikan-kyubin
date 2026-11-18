@@ -52,6 +52,24 @@ public:
 	/** The ring drawn at gate 0 (A) or 1 (B), at the gate and facing along the axis. */
 	UStaticMeshComponent* GetGateRing(int32 GateIndex) const { return GateIndex == 0 ? GateRingA.Get() : GateRingB.Get(); }
 
+	/**
+	 * The Polyfork warp gate's ring at gate 0 (A) or 1 (B): the real gate, scaled to the gate radius and facing away
+	 * from the tube. The dish parts hang from its sockets.
+	 */
+	UStaticMeshComponent* GetWarpGate(int32 GateIndex) const { return GateIndex == 0 ? WarpGateA.Get() : WarpGateB.Get(); }
+
+	/** The warp gate's dish-yaw (radar turntable) at gate 0 (A) or 1 (B), seated on the ring's DishYaw socket. */
+	UStaticMeshComponent* GetWarpGateDishYaw(int32 GateIndex) const
+	{
+		return GateIndex == 0 ? WarpGateDishYawA.Get() : WarpGateDishYawB.Get();
+	}
+
+	/** The warp gate's dish (radar) at gate 0 (A) or 1 (B), seated on the dish-yaw's DishTilt socket. */
+	UStaticMeshComponent* GetWarpGateDishTilt(int32 GateIndex) const
+	{
+		return GateIndex == 0 ? WarpGateDishTiltA.Get() : WarpGateDishTiltB.Get();
+	}
+
 	/** The funnel mesh at gate 0 (A) or 1 (B): one open cone section, or none when there is no funnel to draw. */
 	UProceduralMeshComponent* GetFunnelMesh(int32 GateIndex) const
 	{
@@ -91,7 +109,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
 	bool bShowDebugLookInGame = false;
 
-	/** Shows the debug look in the editor viewport; off leaves only the real look. Play uses bShowDebugLookInGame. */
+	/**
+	 * Shows the debug look in the editor viewport; off leaves only the real look. Play uses bShowDebugLookInGame.
+	 * The editor viewport's Game View (G) shows what play shows, so it hides the debug look unless
+	 * bShowDebugLookInGame is on.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
 	bool bShowDebugLookInEditor = true;
 
@@ -198,6 +220,61 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	float MarkerSizeM = 8.f;
 
+	/** The Polyfork warp gate's ring mesh: opening radius 368 cm, front (status lamps and dish) on local +Y. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UStaticMesh> WarpGateRingMesh;
+
+	/** The warp gate's dish-yaw mesh: the radar turntable, seated on the ring's DishYaw socket. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UStaticMesh> WarpGateDishYawMesh;
+
+	/** The warp gate's dish mesh: the radar dish, seated on the dish-yaw's DishTilt socket. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UStaticMesh> WarpGateDishTiltMesh;
+
+	/** The ring's energy band material (slot 1); its MID takes the WarpGate colour, intensity and pulse numbers. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UMaterialInterface> WarpGateEnergyMaterial;
+
+	/** The ring's status lamp material (slot 2); its MID takes the WarpGate colour, intensity and pulse numbers. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UMaterialInterface> WarpGateLampMaterial;
+
+	/** How fast the two dishes spin, degrees per second about each dish-yaw's local Z. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float WarpGateDishSpinDegS = 20.f;
+
+	/**
+	 * The dishes' fixed tilt, degrees about the dish's local X, opening raised toward the ring's +Z: 0 level with the
+	 * tube, 50 the design's limit where the dish starts to hit the mount.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "50"))
+	float WarpGateDishTiltDeg = 25.f;
+
+	/** The ring's energy band glow colour (the Polyfork night cyan by default). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	FLinearColor WarpGateEnergyColor = FLinearColor(0.0685f, 0.6584f, 0.6584f, 1.f);
+
+	/** The ring's energy band glow intensity. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	float WarpGateEnergyIntensity = 2.f;
+
+	/** The ring's status lamp glow colour (the Polyfork night amber by default). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	FLinearColor WarpGateLampColor = FLinearColor(1.f, 0.4793f, 0.0685f, 1.f);
+
+	/** The ring's status lamp glow intensity. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	float WarpGateLampIntensity = 1.6f;
+
+	/** How much the gate glow pulses: 0 steady, 1 the full sine of the glow material. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
+	float WarpGatePulseAmount = 0.25f;
+
+	/** The gate glow's pulse rate, Hz. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float WarpGatePulseHz = 0.5f;
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> TubeMesh;
@@ -210,6 +287,24 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> GateRingB;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> WarpGateA;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> WarpGateB;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> WarpGateDishYawA;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> WarpGateDishYawB;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> WarpGateDishTiltA;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> WarpGateDishTiltB;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UProceduralMeshComponent> FunnelA;
@@ -244,6 +339,9 @@ private:
 
 	/** Draws the tube and the markers, then the rings, the funnels and the field shells, from one FShape. */
 	void PlaceTubeMesh();
+
+	/** Places the two warp gates and their dishes from the shape; they are real look, so no switch hides them. */
+	void PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape);
 
 	/** Shows the shells the last placement could draw when bShowGravityRange or the cvar asks for them. */
 	void UpdateFieldVisibility();

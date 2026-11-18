@@ -7,9 +7,11 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Expressway/ExpresswayLook.h"
 #include "Expressway/SKKBExpresswayShapeHandles.h"
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -144,6 +146,30 @@ namespace
 		return TubeSpan;
 	}
 
+	/**
+	 * The dynamic instance the warp gate ring's glow slot wears: the slot's current MID when it already follows
+	 * ParentMaterial, otherwise a fresh one set in its place. Re-placing the look then only updates parameters.
+	 */
+	UMaterialInstanceDynamic* MakeExpresswayGlowMid(UStaticMeshComponent* Ring, const int32 SlotIndex,
+		UMaterialInterface* const ParentMaterial)
+	{
+		if (!Ring || !ParentMaterial)
+		{
+			return nullptr;
+		}
+		UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(SlotIndex));
+		if (Mid && Mid->Parent == ParentMaterial)
+		{
+			return Mid;
+		}
+		Mid = UMaterialInstanceDynamic::Create(ParentMaterial, Ring);
+		if (Mid)
+		{
+			Ring->SetMaterial(SlotIndex, Mid);
+		}
+		return Mid;
+	}
+
 	/** The marker discs sit this far inside and outside the tube's wall, so a disc cannot z-fight it. */
 	constexpr double MarkerWallOffsetCm = 5.0;
 
@@ -273,6 +299,16 @@ ASKKBExpressway::ASKKBExpressway()
 		TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<USKKBExpresswayTuning> SharedTuning(
 		TEXT("/Game/Expressway/DA_ExpresswayTuning.DA_ExpresswayTuning"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateRingAssetFinder(
+		TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateRing.SM_SKKBWarpGateRing"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateDishYawAssetFinder(
+		TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishYaw.SM_SKKBWarpGateDishYaw"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateDishTiltAssetFinder(
+		TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishTilt.SM_SKKBWarpGateDishTilt"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WarpGateEnergyMaterialFinder(
+		TEXT("/Game/Expressway/Gate/MI_SKKBGateEnergy.MI_SKKBGateEnergy"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WarpGateLampMaterialFinder(
+		TEXT("/Game/Expressway/Gate/MI_SKKBGateLamp.MI_SKKBGateLamp"));
 
 	TubeMeshAsset = TubeAssetFinder.Object;
 	TubeMaterial = TubeMaterialFinder.Object;
@@ -280,6 +316,11 @@ ASKKBExpressway::ASKKBExpressway()
 	GateRingMesh = GateRingAssetFinder.Object;
 	GateMaterial = GateMaterialAssetFinder.Object;
 	FieldMaterial = FieldMaterialAssetFinder.Object;
+	WarpGateRingMesh = WarpGateRingAssetFinder.Object;
+	WarpGateDishYawMesh = WarpGateDishYawAssetFinder.Object;
+	WarpGateDishTiltMesh = WarpGateDishTiltAssetFinder.Object;
+	WarpGateEnergyMaterial = WarpGateEnergyMaterialFinder.Object;
+	WarpGateLampMaterial = WarpGateLampMaterialFinder.Object;
 
 	// The tube and the markers are debug look like the rings and funnels, so they start hidden in game too.
 	TubeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TubeMesh"));
@@ -305,6 +346,38 @@ ASKKBExpressway::ASKKBExpressway()
 	GateRingB->SetStaticMesh(GateRingMesh);
 	GateRingB->SetMaterial(0, GateMaterial);
 	ConfigureLookComponent(GateRingB, true);
+
+	// The warp gates are the real look, so they are never hidden in game; only their placement decides visibility.
+	// The dish parts hang from the ring's and the dish-yaw's own sockets, so a ring transform places the whole gate.
+	WarpGateA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateA"));
+	WarpGateA->SetupAttachment(GetRootComponent());
+	WarpGateA->SetStaticMesh(WarpGateRingMesh);
+	ConfigureLookComponent(WarpGateA);
+
+	WarpGateB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateB"));
+	WarpGateB->SetupAttachment(GetRootComponent());
+	WarpGateB->SetStaticMesh(WarpGateRingMesh);
+	ConfigureLookComponent(WarpGateB);
+
+	WarpGateDishYawA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishYawA"));
+	WarpGateDishYawA->SetupAttachment(WarpGateA, TEXT("DishYaw"));
+	WarpGateDishYawA->SetStaticMesh(WarpGateDishYawMesh);
+	ConfigureLookComponent(WarpGateDishYawA);
+
+	WarpGateDishYawB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishYawB"));
+	WarpGateDishYawB->SetupAttachment(WarpGateB, TEXT("DishYaw"));
+	WarpGateDishYawB->SetStaticMesh(WarpGateDishYawMesh);
+	ConfigureLookComponent(WarpGateDishYawB);
+
+	WarpGateDishTiltA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishTiltA"));
+	WarpGateDishTiltA->SetupAttachment(WarpGateDishYawA, TEXT("DishTilt"));
+	WarpGateDishTiltA->SetStaticMesh(WarpGateDishTiltMesh);
+	ConfigureLookComponent(WarpGateDishTiltA);
+
+	WarpGateDishTiltB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishTiltB"));
+	WarpGateDishTiltB->SetupAttachment(WarpGateDishYawB, TEXT("DishTilt"));
+	WarpGateDishTiltB->SetStaticMesh(WarpGateDishTiltMesh);
+	ConfigureLookComponent(WarpGateDishTiltB);
 
 	FunnelA = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("FunnelA"));
 	FunnelA->SetupAttachment(GetRootComponent());
@@ -370,6 +443,18 @@ void ASKKBExpressway::Tick(const float DeltaSeconds)
 	// The gravity-range and debug-look cvars are read every frame in game worlds, so both follow without a placement.
 	if (const UWorld* World = GetWorld(); World && World->IsGameWorld())
 	{
+		// The two dishes turn about their own Z; the editor's viewport keeps them still.
+		const float SpinDegrees = WarpGateDishSpinDegS * DeltaSeconds;
+		if (SpinDegrees != 0.f)
+		{
+			for (int32 WarpGateIndex = 0; WarpGateIndex < 2; ++WarpGateIndex)
+			{
+				if (UStaticMeshComponent* DishYaw = GetWarpGateDishYaw(WarpGateIndex))
+				{
+					DishYaw->AddLocalRotation(FRotator(0.0f, SpinDegrees, 0.0f));
+				}
+			}
+		}
 		UpdateFieldVisibility();
 		UpdateDebugLookVisibility();
 	}
@@ -442,6 +527,48 @@ void ASKKBExpressway::ApplyLookAssets()
 		}
 	}
 
+	// The warp gate's three meshes and its two glow slots, re-applied so a planner's asset swap shows at once. The
+	// ring's slot 0 stays the imported vertex-colour material; slots 1 and 2 take MIDs of the glow materials.
+	UStaticMeshComponent* const WarpGateRings[] = { WarpGateA.Get(), WarpGateB.Get() };
+	for (UStaticMeshComponent* WarpGateRing : WarpGateRings)
+	{
+		if (!WarpGateRing)
+		{
+			continue;
+		}
+		WarpGateRing->SetStaticMesh(WarpGateRingMesh);
+		if (UMaterialInstanceDynamic* EnergyMid = MakeExpresswayGlowMid(WarpGateRing, 1, WarpGateEnergyMaterial))
+		{
+			EnergyMid->SetVectorParameterValue(TEXT("Color"), WarpGateEnergyColor);
+			EnergyMid->SetScalarParameterValue(TEXT("Intensity"), WarpGateEnergyIntensity);
+			EnergyMid->SetScalarParameterValue(TEXT("PulseAmount"), WarpGatePulseAmount);
+			EnergyMid->SetScalarParameterValue(TEXT("PulseHz"), WarpGatePulseHz);
+		}
+		if (UMaterialInstanceDynamic* LampMid = MakeExpresswayGlowMid(WarpGateRing, 2, WarpGateLampMaterial))
+		{
+			LampMid->SetVectorParameterValue(TEXT("Color"), WarpGateLampColor);
+			LampMid->SetScalarParameterValue(TEXT("Intensity"), WarpGateLampIntensity);
+			LampMid->SetScalarParameterValue(TEXT("PulseAmount"), WarpGatePulseAmount);
+			LampMid->SetScalarParameterValue(TEXT("PulseHz"), WarpGatePulseHz);
+		}
+	}
+	UStaticMeshComponent* const WarpGateDishYaws[] = { WarpGateDishYawA.Get(), WarpGateDishYawB.Get() };
+	for (UStaticMeshComponent* DishYaw : WarpGateDishYaws)
+	{
+		if (DishYaw)
+		{
+			DishYaw->SetStaticMesh(WarpGateDishYawMesh);
+		}
+	}
+	UStaticMeshComponent* const WarpGateDishTilts[] = { WarpGateDishTiltA.Get(), WarpGateDishTiltB.Get() };
+	for (UStaticMeshComponent* DishTilt : WarpGateDishTilts)
+	{
+		if (DishTilt)
+		{
+			DishTilt->SetStaticMesh(WarpGateDishTiltMesh);
+		}
+	}
+
 	// A funnel's shape depends on its two radii, so it is built rather than scaled; it wears the tube's material.
 	if (FunnelA)
 	{
@@ -501,8 +628,13 @@ void ASKKBExpressway::UpdateFieldVisibility()
 void ASKKBExpressway::UpdateDebugLookVisibility()
 {
 	// bHiddenInGame hides a part in play without clearing bVisible, so the flag still means "this part has something
-	// to draw" (the placement logic and the specs read it that way). The cvar shows the look in every build.
-	const bool bShowInGame = bShowDebugLookInGame || CVarExpresswayShowDebugLook.GetValueOnGameThread() != 0;
+	// to draw" (the placement logic and the specs read it that way). The cvar shows the look in every build, but it
+	// is session state: an editor world computes the value from the actor's flag alone, so a level saved during a
+	// session that switched the debug look on does not store bHiddenInGame = false on its parts.
+	const UWorld* const ExpresswayWorld = GetWorld();
+	const bool bGameWorld = ExpresswayWorld && ExpresswayWorld->IsGameWorld();
+	const bool bShowInGame = bShowDebugLookInGame
+		|| (bGameWorld && CVarExpresswayShowDebugLook.GetValueOnGameThread() != 0);
 	USceneComponent* const DebugLookParts[] = { TubeMesh.Get(), Markers.Get(), GateRingA.Get(), GateRingB.Get(),
 		FunnelA.Get(), FunnelB.Get() };
 	for (USceneComponent* const Part : DebugLookParts)
@@ -609,6 +741,10 @@ void ASKKBExpressway::PlaceTubeMesh()
 	PlaceFunnel(FunnelA, ExpresswayShape.GateACm, AxisRotation);
 	PlaceFunnel(FunnelB, ExpresswayShape.GateBCm, FRotationMatrix::MakeFromZ(-Axis).Rotator());
 
+	// The real look: one Polyfork warp gate at each gate, dish and all. It is never hidden by the debug look's
+	// switches, in the editor or in play.
+	PlaceWarpGates(ExpresswayShape);
+
 	// The gravity range: a sphere at each gate for its field, and the tube field's capsule - a cylinder between the
 	// two mouths and a sphere at each end. The switch only decides whether the placed shells show.
 	const double TubeLengthCm = GateDistanceCm - 2.0 * FunnelClampCm;
@@ -655,6 +791,37 @@ void ASKKBExpressway::PlaceTubeMesh()
 	}
 	UpdateFieldVisibility();
 	UpdateDebugLookVisibility();
+}
+
+void ASKKBExpressway::PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape)
+{
+	const double GateDistanceCm = FVector::Dist(Shape.GateACm, Shape.GateBCm);
+	// The drawn rings' rule: under a centimetre there is no gate to stand one on, and a zero opening has no gate.
+	const bool bWarpGatesVisible = GateDistanceCm >= 1.0 && Shape.GateRadiusCm > 0.0;
+
+	for (int32 WarpGateIndex = 0; WarpGateIndex < 2; ++WarpGateIndex)
+	{
+		UStaticMeshComponent* const WarpGate = GetWarpGate(WarpGateIndex);
+		UStaticMeshComponent* const DishYaw = GetWarpGateDishYaw(WarpGateIndex);
+		UStaticMeshComponent* const DishTilt = GetWarpGateDishTilt(WarpGateIndex);
+		if (!WarpGate || !DishYaw || !DishTilt)
+		{
+			continue;
+		}
+
+		// The ring carries the gate: its frame is the look math's (at the gate, front out of the tunnel, up following
+		// the slide) and its uniform scale makes the 368 cm opening the gate radius. The dish parts hang from its
+		// sockets; the yaw keeps its spin across a placement, the tilt is the actor's number (negative roll raises the
+		// dish's +Y opening towards the ring's +Z).
+		WarpGate->SetWorldTransform(SKKBExpresswayLook::WarpGateTransform(Shape, WarpGateIndex));
+		DishTilt->SetRelativeRotation(FRotator(0.0f, 0.0f, -WarpGateDishTiltDeg));
+		USceneComponent* const GateParts[] = { WarpGate, DishYaw, DishTilt };
+		for (USceneComponent* const Part : GateParts)
+		{
+			Part->SetVisibility(bWarpGatesVisible);
+		}
+		WarpGate->UpdateBounds();
+	}
 }
 
 void ASKKBExpressway::DrawDebugShape() const

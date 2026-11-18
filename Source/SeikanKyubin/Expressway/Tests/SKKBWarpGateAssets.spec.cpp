@@ -1,0 +1,304 @@
+#include "Misc/AutomationTest.h"
+
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceConstant.h"
+#include "Materials/MaterialInterface.h"
+#include "PhysicsEngine/AggregateGeom.h"
+#include "PhysicsEngine/BodySetup.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	/** The folder _tools\StarGate\t3\import_warp_gate.py writes the gate's assets to (Global Constraints). */
+	const TCHAR* const GGateAssetDirectory = TEXT("/Game/Expressway/Gate");
+
+	/** Loads one of the gate's assets by name; a missing asset fails the test that asked for it. */
+	template <typename AssetType>
+	AssetType* LoadGateAsset(const TCHAR* AssetName, FAutomationTestBase& Test)
+	{
+		const FString Path = FString::Printf(TEXT("%s/%s.%s"), GGateAssetDirectory, AssetName, AssetName);
+		AssetType* Asset = LoadObject<AssetType>(nullptr, *Path);
+		Test.TestNotNull(*FString::Printf(
+			TEXT("%s loads (run _tools\\StarGate\\t3\\import_warp_gate.py)"), AssetName), Asset);
+		return Asset;
+	}
+
+	/** True when the material exposes a parameter with the given name. */
+	bool HasMaterialParameter(const TArray<FMaterialParameterInfo>& ParameterInfos, const TCHAR* ParameterName)
+	{
+		for (const FMaterialParameterInfo& ParameterInfo : ParameterInfos)
+		{
+			if (ParameterInfo.Name == FName(ParameterName))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The simple collision shapes a static mesh carries, across all the aggregate arrays. */
+	int32 CountSimpleCollisionShapes(const UStaticMesh* Mesh)
+	{
+		const UBodySetup* BodySetup = Mesh ? Mesh->GetBodySetup() : nullptr;
+		if (!BodySetup)
+		{
+			return 0;
+		}
+		const FKAggregateGeom& Aggregate = BodySetup->AggGeom;
+		return Aggregate.SphereElems.Num() + Aggregate.BoxElems.Num() + Aggregate.ConvexElems.Num()
+			+ Aggregate.SphylElems.Num() + Aggregate.TaperedCapsuleElems.Num();
+	}
+}
+
+BEGIN_DEFINE_SPEC(FWarpGateAssetsSpec, "SKKB.Expressway.Assets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+END_DEFINE_SPEC(FWarpGateAssetsSpec)
+
+void FWarpGateAssetsSpec::Define()
+{
+	It("ships the warp gate meshes with the measured bounds", [this]()
+	{
+		// The bounds measured from the glbs (usage note 2026-11-17 section 5, Global Constraints): the mesh's local
+		// box, origin at the part's pivot. The centimetre of slack covers the float round-trip through the importer.
+		struct FMeshBounds
+		{
+			const TCHAR* AssetName;
+			FVector Min;
+			FVector Max;
+		};
+		static const FMeshBounds Meshes[] =
+		{
+			{ TEXT("SM_SKKBWarpGateRing"), FVector(-517.5, -78.0, -458.2), FVector(517.5, 149.0, 513.2) },
+			{ TEXT("SM_SKKBWarpGateDishYaw"), FVector(-15.0, -8.5, -3.0), FVector(15.0, 8.5, 20.0) },
+			{ TEXT("SM_SKKBWarpGateDishTilt"), FVector(-50.8, -34.1, -50.8), FVector(50.8, 28.9, 50.8) },
+		};
+
+		for (const FMeshBounds& Row : Meshes)
+		{
+			UStaticMesh* Mesh = LoadGateAsset<UStaticMesh>(Row.AssetName, *this);
+			if (!Mesh)
+			{
+				continue;
+			}
+			const FBox Bounds = Mesh->GetBoundingBox();
+			TestEqual(*FString::Printf(TEXT("%s min X, cm"), Row.AssetName), Bounds.Min.X, Row.Min.X, 1.0);
+			TestEqual(*FString::Printf(TEXT("%s min Y, cm"), Row.AssetName), Bounds.Min.Y, Row.Min.Y, 1.0);
+			TestEqual(*FString::Printf(TEXT("%s min Z, cm"), Row.AssetName), Bounds.Min.Z, Row.Min.Z, 1.0);
+			TestEqual(*FString::Printf(TEXT("%s max X, cm"), Row.AssetName), Bounds.Max.X, Row.Max.X, 1.0);
+			TestEqual(*FString::Printf(TEXT("%s max Y, cm"), Row.AssetName), Bounds.Max.Y, Row.Max.Y, 1.0);
+			TestEqual(*FString::Printf(TEXT("%s max Z, cm"), Row.AssetName), Bounds.Max.Z, Row.Max.Z, 1.0);
+		}
+	});
+
+	It("gives the ring three slots with the gate materials", [this]()
+	{
+		// The glow slots are the polyfork ring's own split (usage note section 4), in the glb's order. The slot names
+		// stay as imported, so the ring in the content browser still reads like the glb.
+		UStaticMesh* Ring = LoadGateAsset<UStaticMesh>(TEXT("SM_SKKBWarpGateRing"), *this);
+		if (!Ring)
+		{
+			return;
+		}
+		const TArray<FStaticMaterial>& Slots = Ring->GetStaticMaterials();
+		if (!TestEqual(TEXT("three material slots"), Slots.Num(), 3))
+		{
+			return;
+		}
+		const TCHAR* const SlotNames[] =
+		{
+			TEXT("M_PolyforkVertexColor"), TEXT("M_GateEnergy"), TEXT("M_GateLamp"),
+		};
+		const TCHAR* const MaterialNames[] =
+		{
+			TEXT("M_SKKBGateVertexColor"), TEXT("MI_SKKBGateEnergy"), TEXT("MI_SKKBGateLamp"),
+		};
+		for (int32 SlotIndex = 0; SlotIndex < Slots.Num(); ++SlotIndex)
+		{
+			TestEqualSensitive(*FString::Printf(TEXT("slot %d's name"), SlotIndex),
+				Slots[SlotIndex].MaterialSlotName.ToString(), FString(SlotNames[SlotIndex]));
+			UMaterialInterface* Material = Slots[SlotIndex].MaterialInterface.Get();
+			if (TestNotNull(*FString::Printf(TEXT("slot %d's material"), SlotIndex), Material))
+			{
+				const FString ExpectedPath = FString::Printf(
+					TEXT("%s/%s.%s"), GGateAssetDirectory, MaterialNames[SlotIndex], MaterialNames[SlotIndex]);
+				TestEqualSensitive(*FString::Printf(TEXT("slot %d is %s"), SlotIndex, MaterialNames[SlotIndex]),
+					Material->GetPathName(), ExpectedPath);
+			}
+		}
+	});
+
+	It("places the dish sockets", [this]()
+	{
+		// The two pivots the radar assembly hangs from (usage note section 5): the yaw turntable sits on the ring's
+		// top, the tilt axis in the turntable's centre.
+		struct FSockets
+		{
+			const TCHAR* AssetName;
+			const TCHAR* SocketName;
+			FVector Location;
+		};
+		static const FSockets Rows[] =
+		{
+			{ TEXT("SM_SKKBWarpGateRing"), TEXT("DishYaw"), FVector(0.0, 0.0, 513.21) },
+			{ TEXT("SM_SKKBWarpGateDishYaw"), TEXT("DishTilt"), FVector(0.0, 0.0, 18.0) },
+		};
+
+		for (const FSockets& Row : Rows)
+		{
+			UStaticMesh* Mesh = LoadGateAsset<UStaticMesh>(Row.AssetName, *this);
+			if (!Mesh)
+			{
+				continue;
+			}
+			const UStaticMeshSocket* Socket = Mesh->FindSocket(Row.SocketName);
+			if (!TestNotNull(*FString::Printf(TEXT("%s's %s socket"), Row.AssetName, Row.SocketName), Socket))
+			{
+				continue;
+			}
+			TestEqual(*FString::Printf(TEXT("%s's %s socket X, cm"), Row.AssetName, Row.SocketName),
+				Socket->RelativeLocation.X, Row.Location.X, 0.01);
+			TestEqual(*FString::Printf(TEXT("%s's %s socket Y, cm"), Row.AssetName, Row.SocketName),
+				Socket->RelativeLocation.Y, Row.Location.Y, 0.01);
+			TestEqual(*FString::Printf(TEXT("%s's %s socket Z, cm"), Row.AssetName, Row.SocketName),
+				Socket->RelativeLocation.Z, Row.Location.Z, 0.01);
+		}
+	});
+
+	It("gives the gate meshes no collision", [this]()
+	{
+		// Ships pass through the ring body (design section 5.1): the glb carries no collision and the importer
+		// removes what Interchange generates.
+		static const TCHAR* const MeshNames[] =
+		{
+			TEXT("SM_SKKBWarpGateRing"),
+			TEXT("SM_SKKBWarpGateDishYaw"),
+			TEXT("SM_SKKBWarpGateDishTilt"),
+		};
+		for (const TCHAR* MeshName : MeshNames)
+		{
+			UStaticMesh* Mesh = LoadGateAsset<UStaticMesh>(MeshName, *this);
+			if (!Mesh)
+			{
+				continue;
+			}
+			TestEqual(*FString::Printf(TEXT("%s has no simple collision"), MeshName),
+				CountSimpleCollisionShapes(Mesh), 0);
+		}
+	});
+
+#if WITH_EDITOR
+	It("keeps the gate meshes off Nanite", [this]()
+	{
+		// The gate is a small hand-built mesh like the rest of Content/Expressway; Nanite is unnecessary and the
+		// glow material does not carry the Nanite flag. GetNaniteSettings is editor-only, and this spec runs there.
+		static const TCHAR* const MeshNames[] =
+		{
+			TEXT("SM_SKKBWarpGateRing"),
+			TEXT("SM_SKKBWarpGateDishYaw"),
+			TEXT("SM_SKKBWarpGateDishTilt"),
+		};
+		for (const TCHAR* MeshName : MeshNames)
+		{
+			UStaticMesh* Mesh = LoadGateAsset<UStaticMesh>(MeshName, *this);
+			if (!Mesh)
+			{
+				continue;
+			}
+			TestFalse(*FString::Printf(TEXT("%s has Nanite off"), MeshName), Mesh->GetNaniteSettings().bEnabled);
+		}
+	});
+#endif // WITH_EDITOR
+
+	It("sets the glow parameters", [this]()
+	{
+		// The night colours from the Polyfork generator (linear; Global Constraints) and the plan's preview
+		// intensities. Each instance takes them from its parent's Color and Intensity parameters.
+		struct FGlowInstance
+		{
+			const TCHAR* AssetName;
+			FLinearColor Color;
+			float Intensity;
+		};
+		static const FGlowInstance Instances[] =
+		{
+			{ TEXT("MI_SKKBGateEnergy"), FLinearColor(0.0685f, 0.6584f, 0.6584f, 1.0f), 2.0f },
+			{ TEXT("MI_SKKBGateLamp"), FLinearColor(1.0f, 0.4793f, 0.0685f, 1.0f), 1.6f },
+		};
+		UMaterial* GlowParent = LoadGateAsset<UMaterial>(TEXT("M_SKKBGateGlow"), *this);
+		for (const FGlowInstance& Row : Instances)
+		{
+			UMaterialInstanceConstant* Instance = LoadGateAsset<UMaterialInstanceConstant>(Row.AssetName, *this);
+			if (!Instance)
+			{
+				continue;
+			}
+			if (GlowParent)
+			{
+				TestTrue(*FString::Printf(TEXT("%s's parent is M_SKKBGateGlow"), Row.AssetName),
+					Instance->GetMaterial() == GlowParent);
+			}
+			FLinearColor Color;
+			if (TestTrue(*FString::Printf(TEXT("%s sets Color"), Row.AssetName),
+				Instance->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Color")), Color)))
+			{
+				TestEqual(*FString::Printf(TEXT("%s's Color R"), Row.AssetName), Color.R, Row.Color.R, 1.0e-3f);
+				TestEqual(*FString::Printf(TEXT("%s's Color G"), Row.AssetName), Color.G, Row.Color.G, 1.0e-3f);
+				TestEqual(*FString::Printf(TEXT("%s's Color B"), Row.AssetName), Color.B, Row.Color.B, 1.0e-3f);
+				TestEqual(*FString::Printf(TEXT("%s's Color A"), Row.AssetName), Color.A, Row.Color.A, 1.0e-3f);
+			}
+			float Intensity = 0.0f;
+			if (TestTrue(*FString::Printf(TEXT("%s sets Intensity"), Row.AssetName),
+				Instance->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Intensity")), Intensity)))
+			{
+				TestEqual(*FString::Printf(TEXT("%s's Intensity"), Row.AssetName), Intensity, Row.Intensity, 1.0e-4f);
+			}
+		}
+
+		if (!GlowParent)
+		{
+			return;
+		}
+		// GetAll*ParameterInfo appends, so each parameter type gets its own arrays.
+		TArray<FMaterialParameterInfo> VectorParameterInfos;
+		TArray<FGuid> VectorParameterIds;
+		GlowParent->GetAllVectorParameterInfo(VectorParameterInfos, VectorParameterIds);
+		TestTrue(TEXT("M_SKKBGateGlow exposes Color"),
+			HasMaterialParameter(VectorParameterInfos, TEXT("Color")));
+		TArray<FMaterialParameterInfo> ScalarParameterInfos;
+		TArray<FGuid> ScalarParameterIds;
+		GlowParent->GetAllScalarParameterInfo(ScalarParameterInfos, ScalarParameterIds);
+		TestTrue(TEXT("M_SKKBGateGlow exposes Intensity"),
+			HasMaterialParameter(ScalarParameterInfos, TEXT("Intensity")));
+		TestTrue(TEXT("M_SKKBGateGlow exposes PulseAmount"),
+			HasMaterialParameter(ScalarParameterInfos, TEXT("PulseAmount")));
+		TestTrue(TEXT("M_SKKBGateGlow exposes PulseHz"),
+			HasMaterialParameter(ScalarParameterInfos, TEXT("PulseHz")));
+
+		struct FGlowDefault
+		{
+			const TCHAR* ParameterName;
+			float Value;
+		};
+		static const FGlowDefault Defaults[] =
+		{
+			{ TEXT("Intensity"), 2.0f },
+			{ TEXT("PulseAmount"), 0.25f },
+			{ TEXT("PulseHz"), 0.5f },
+		};
+		for (const FGlowDefault& Row : Defaults)
+		{
+			float Value = 0.0f;
+			if (TestTrue(*FString::Printf(TEXT("M_SKKBGateGlow's %s has a default"), Row.ParameterName),
+				GlowParent->GetScalarParameterValue(FHashedMaterialParameterInfo(Row.ParameterName), Value)))
+			{
+				TestEqual(*FString::Printf(TEXT("M_SKKBGateGlow's %s default"), Row.ParameterName),
+					Value, Row.Value, 1.0e-4f);
+			}
+		}
+	});
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS
