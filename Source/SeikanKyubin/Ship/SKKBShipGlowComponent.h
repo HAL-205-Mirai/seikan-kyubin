@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Containers/ArrayView.h"
+#include "Ship/SKKBShipTuning.h"
 #include "SKKBShipGlowComponent.generated.h"
 
 class ASKKBShipPawn;
@@ -10,8 +11,14 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
-class USKKBShipTuning;
 enum class ESKKBShipPart : uint8;
+
+/**
+ * FSlot holds a USKKBShipTuning member pointer, and MSVC sizes a pointer-to-member by whether the class is complete
+ * where the type is formed. Keeping the tuning header included here gives the slot table one layout in every
+ * translation unit; this guard fails to compile if the include is ever dropped (sizeof needs the complete class).
+ */
+static_assert(sizeof(USKKBShipTuning) > 0, "SKKBShipGlowComponent.h must include Ship/SKKBShipTuning.h");
 
 /** The scout model's glow slots and the material parameter that lights them. */
 namespace SKKBShipGlow

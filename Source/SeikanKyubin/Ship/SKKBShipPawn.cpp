@@ -30,7 +30,9 @@
 #include "Physics/Experimental/PhysScene_Chaos.h"
 #include "PBDRigidsSolver.h"
 #include "Score/SKKBScoreComponent.h"
+#include "Ship/SKKBShipGlowComponent.h"
 #include "Ship/SKKBShipLog.h"
+#include "Ship/SKKBShipModelMotionComponent.h"
 #include "Ship/SKKBSpeedFxComponent.h"
 #include "Stellar/StellarSystemActor.h"
 #include "UObject/ConstructorHelpers.h"
@@ -276,6 +278,12 @@ ASKKBShipPawn::ASKKBShipPawn()
 		USceneComponent* Component = CreateDefaultSubobject<USceneComponent>(SKKBAttachPoints::GetPointName(Point));
 		Component->SetupAttachment(Spec->Parent == ESKKBAttachParent::Body ? GetBody() : GetVisualRoot());
 	}
+
+	// The scout model's own motion and its glow ride on every SKKB ship: ApplyShipTuning shows the parts and lights the
+	// glow, and the motion component ticks itself. Their block sits at the end of the constructor, away from the lines
+	// #44 adds beside SpeedFx.
+	ModelMotion = CreateDefaultSubobject<USKKBShipModelMotionComponent>(TEXT("ModelMotion"));
+	Glow = CreateDefaultSubobject<USKKBShipGlowComponent>(TEXT("Glow"));
 }
 
 void ASKKBShipPawn::BeginPlay()
@@ -284,6 +292,9 @@ void ASKKBShipPawn::BeginPlay()
 	// fly the game's numbers rather than the plugin's code defaults.
 	ResolveTuningFallback();
 	Super::BeginPlay();
+	// The trails sample this frame's wing tips: the speed effects tick after the model's motion, which ticks after the
+	// ship (the motion component's own BeginPlay adds that edge). The ship must never wait for either.
+	SpeedFx->AddTickPrerequisiteComponent(ModelMotion);
 	RefreshTuningIfChanged();
 	RefreshWorldBoundary();
 	SpawnCargoRing();
@@ -423,6 +434,9 @@ void ASKKBShipPawn::OnFlightRelocated()
 	{
 		ExpresswayRider->ResetRide();
 	}
+	// A teleport, a reset or a respawn must not flick the wings: they go level at once and drop their acceleration
+	// history, so the jump is not measured. The radar keeps its phase.
+	ModelMotion->ResetMotion();
 	Super::OnFlightRelocated();
 	if (!BoundaryCallback) return;
 	BoundaryCallback->InvalidateContacts();
@@ -805,6 +819,10 @@ void ASKKBShipPawn::ApplyShipTuning()
 		Component->SetVisibility(Mesh != nullptr, false);
 		WarnIfPartSocketMissing(Part);
 	}
+
+	// The glow slots live on the meshes just set: put a dynamic instance on each and write the tuning's intensities.
+	// In an editor world this does nothing, so the viewport shows the material instances' preview intensity.
+	Glow->ApplyGlow();
 
 	const float Scale = ComputeBodyScale();
 	// The body is the physics root: scaling it scales the collision sphere. The visual root, the camera and the

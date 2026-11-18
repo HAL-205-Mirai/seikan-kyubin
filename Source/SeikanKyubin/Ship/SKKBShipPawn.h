@@ -22,6 +22,8 @@ class USKKBScoreComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
+class USKKBShipGlowComponent;
+class USKKBShipModelMotionComponent;
 class USKKBSpeedFxComponent;
 class USKKBExpresswayRiderComponent;
 
@@ -75,6 +77,21 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBExpresswayRiderComponent> ExpresswayRider;
+
+	/**
+	 * The scout model's own motion: the wings swing with the model's inertia and the radar turns. It ticks in the
+	 * post-physics group, after this ship's tick, and the speed effects tick after it, so the trails sample this
+	 * frame's wing tips. OnFlightRelocated resets it at once.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBShipModelMotionComponent> ModelMotion;
+
+	/**
+	 * The scout's glow slots: one dynamic material instance per slot, lit with the tuning's Glow intensities whenever
+	 * ApplyShipTuning runs. A template or an editor-world ship is left alone.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBShipGlowComponent> Glow;
 
 	/**
 	 * The game tuning this ship flies with: Tuning when it is a USKKBShipTuning, else USKKBShipTuning's class
