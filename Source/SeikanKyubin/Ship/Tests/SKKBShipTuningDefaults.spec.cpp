@@ -59,7 +59,7 @@ namespace
 		{ TEXT("DustWhiteness"), 1.0 },
 		// The scout model's motion and glow (#51).
 		{ TEXT("WingSwingMaxDeg"), 8.0 },
-		{ TEXT("WingSwingGainDegPerMs2"), 0.1 },
+		{ TEXT("WingSwingGainDegPerMs2"), 0.12 },
 		{ TEXT("WingSwingFrequencyHz"), 2.0 },
 		{ TEXT("WingSwingDampingRatio"), 0.4 },
 		{ TEXT("DishYawSpeedDegS"), 45.0 },

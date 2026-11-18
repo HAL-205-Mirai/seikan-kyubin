@@ -515,9 +515,13 @@ void FSKKBShipPawnSpec::Define()
 		TickShip(Ship, 1.0f / 120.0f);
 		Ring->StepRing(0.f);
 
-		// The right tip's anchor is the model box's right edge, so a bigger model moves it out; the nudge rides along.
+		// The right tip's anchor is the model box's right edge, so a bigger model moves it out; the row's offset and
+		// the nudge ride along. The row's own values are pinned in SKKB.Ship.AttachPoints, not here.
+		const FSKKBAttachPointSpec* TipSpec = SKKBAttachPoints::FindSpec(ESKKBAttachPoint::WingTipRight);
+		const FVector TipOffsetM = TipSpec ? TipSpec->OffsetM : FVector::ZeroVector;
 		const FBox ModelBox = Ship->GetModelBox();
-		const FVector ExpectedTip(0.1 * 100.0, ModelBox.Max.Y + 0.2 * 100.0, 0.0);
+		const FVector ExpectedTip((TipOffsetM.X + 0.1) * 100.0, ModelBox.Max.Y + (TipOffsetM.Y + 0.2) * 100.0,
+			TipOffsetM.Z * 100.0);
 		TestTrue(*FString::Printf(TEXT("the right tip followed the model: %s, expected %s"),
 			*RightTip->GetRelativeLocation().ToString(), *ExpectedTip.ToString()),
 			RightTip->GetRelativeLocation().Equals(ExpectedTip, 1e-2));

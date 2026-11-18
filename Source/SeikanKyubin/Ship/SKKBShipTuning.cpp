@@ -71,7 +71,9 @@ USKKBShipTuning::USKKBShipTuning()
 	DustWhiteness = 1.f;
 	// The scout model's motion and glow (#51): start values for the user to judge in PIE (design 6).
 	WingSwingMaxDeg = 8.f;
-	WingSwingGainDegPerMs2 = 0.1f;
+	// The swing gain is measured: the Task 8 PIE probe's pitch-up turn window (0.5 s in to 1.5 s, the soft pitch
+	// limit not reached before it) has a median up acceleration of 48.9 m/s^2, so 6 / 48.9 = 0.1227, rounded to 0.12.
+	WingSwingGainDegPerMs2 = 0.12f;
 	WingSwingFrequencyHz = 2.f;
 	WingSwingDampingRatio = 0.4f;
 	DishYawSpeedDegS = 45.f;

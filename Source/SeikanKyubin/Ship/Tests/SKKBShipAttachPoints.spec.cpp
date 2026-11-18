@@ -87,7 +87,7 @@ void FSKKBShipAttachPointsSpec::Define()
 			TestEqual(TEXT("wing tip parent"), WingTips->Parent, ESKKBAttachParent::WingRight);
 			TestEqual(TEXT("wing tip anchor"), WingTips->Anchor, ESKKBAttachAnchor::Right);
 			TestTrue(*FString::Printf(TEXT("wing tip offset: %s"), *WingTips->OffsetM.ToString()),
-				WingTips->OffsetM.Equals(FVector::ZeroVector, 1e-6));
+				WingTips->OffsetM.Equals(FVector(-0.4714, 0.0, -0.2977), 1e-6));
 			TestEqual(TEXT("wing tip mirror"), WingTips->Mirror, ESKKBAttachPoint::WingTipLeft);
 		}
 	});
