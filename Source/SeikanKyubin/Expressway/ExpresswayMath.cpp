@@ -177,6 +177,25 @@ namespace SKKBExpresswayMath
 		return FVector2D(Turn, Pitch);
 	}
 
+	FVector StrafeTargetMs(const FVector& FlowDir, float Turn, float Pitch, double StrafeSpeedMs)
+	{
+		// The flow has no up of its own: take world +Z and remove the part along the flow. A vertical flow leaves
+		// nothing, so +X stands in and the slide stays finite.
+		FVector Up = FVector::UpVector - FlowDir * FVector::DotProduct(FlowDir, FVector::UpVector);
+		if (Up.Size() < 1.0e-3)
+		{
+			Up = FVector::ForwardVector;
+		}
+		else
+		{
+			Up.Normalize();
+		}
+		const FVector Right = FVector::CrossProduct(Up, FlowDir);
+		const double ClampedTurn = FMath::Clamp(static_cast<double>(Turn), -1.0, 1.0);
+		const double ClampedPitch = FMath::Clamp(static_cast<double>(Pitch), -1.0, 1.0);
+		return (Right * ClampedTurn + Up * ClampedPitch) * ExpresswayMathNonNegative(StrafeSpeedMs);
+	}
+
 	FVector PullTargetMs(const FProbe& InProbe, const FVector& VelocityCmS,
 		double CenteringTimeS, double LeadS, double MaxPullSpeedMs)
 	{
@@ -211,6 +230,16 @@ namespace SKKBExpresswayMath
 			return ClampedDepth;
 		}
 		return FMath::Clamp(static_cast<double>(Curve->Eval(static_cast<float>(ClampedDepth))), 0.0, 1.0);
+	}
+
+	double EaseOutSpeed(double V0, double ElapsedS, double DurationS)
+	{
+		if (!(DurationS > 0.0))
+		{
+			return 0.0;
+		}
+		const double U = FMath::Clamp(ElapsedS / DurationS, 0.0, 1.0);
+		return V0 * (1.0 - (3.0 * U * U - 2.0 * U * U * U));
 	}
 
 	double FadeRateMs2(double SpeedMs, double HalfLifeS)

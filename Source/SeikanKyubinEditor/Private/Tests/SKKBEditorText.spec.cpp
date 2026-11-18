@@ -379,7 +379,7 @@ void FSKKBEditorTextSpec::Define()
 
 		TArray<FSKKBEditorText> Fields;
 		AddSKKBFieldTexts(Fields, USKKBExpresswayTuning::StaticClass());
-		TestEqual(TEXT("the expressway tuning's sixteen fields are gathered"), Fields.Num(), 16);
+		TestEqual(TEXT("the expressway tuning's nineteen fields are gathered"), Fields.Num(), 19);
 
 		FString Translation;
 		for (const FSKKBEditorText& Field : Fields)

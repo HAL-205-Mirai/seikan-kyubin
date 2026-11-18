@@ -26,7 +26,7 @@ enum class ESKKBExpresswayRide : uint8
 
 /**
  * What the flow is doing this frame: riding along the corridor, or one of the two exits' fades (a constant
- * deceleration through a gate, a half-life decay through the side or after a hit).
+ * deceleration through a gate, an ease-out through the side).
  */
 UENUM(BlueprintType)
 enum class ESKKBExpresswayFlow : uint8
@@ -43,11 +43,17 @@ struct FSKKBExpresswaySample
 	FVector PositionCm = FVector::ZeroVector;
 	FVector VelocityCmS = FVector::ZeroVector;
 	FVector Nose = FVector::ForwardVector;
+	/** The player's shaped stick before the ride's input block: + turn right, + nose up. */
+	float StickTurn = 0.f;
+	float StickPitch = 0.f;
 	FVector FlowCarryMs = FVector::ZeroVector;
 	FVector PullCarryMs = FVector::ZeroVector;
+	FVector StrafeCarryMs = FVector::ZeroVector;
 	FVector TotalCarryMs = FVector::ZeroVector;
 	double LimitMs = 0.0;
 	bool bHit = false;
+	/** Game time of the frame, s: the side exit's fade runs on it (0 in hand-made samples that do not set it). */
+	double TimeS = 0.0;
 };
 
 /** One carry reason's order for the frame: set TargetMs at RateMs2, or clear it when inactive. */
@@ -71,6 +77,7 @@ struct FSKKBExpresswayOutput
 {
 	FSKKBCarryOrder Flow;
 	FSKKBCarryOrder Pull;
+	FSKKBCarryOrder Strafe;
 	FSKKBSteerOrder Align;
 	bool bHitOverride = false;
 	float HitSpeedMs = 0.f;
@@ -92,9 +99,9 @@ namespace SKKBExpresswayMath
 /**
  * The expressway ride on the game ship: each frame, before the ship ticks, it decides whether the ship is free, held
  * by an expressway's field, riding its flow or cooling down after a gate; then it applies the frame's levers to the
- * ship: the flow and the pull as carried velocities, the flow's steer bias that turns the nose toward the flow, the
- * hit recovery as a speed override, and the input block while riding. All the decisions are pure state; StepRide can
- * be called with a hand-made sample, which the specs do.
+ * ship: the flow and the pull as carried velocities, the slide across the flow that the stick asks for, the flow's
+ * steer bias that turns the nose toward the flow, the hit recovery as a speed override, and the input block while
+ * riding. All the decisions are pure state; StepRide can be called with a hand-made sample, which the specs do.
  *
  * The pawn's tick runs after this component's, so the sample reads the ship's body before the flight law moves it.
  */
@@ -125,10 +132,10 @@ public:
 	void NotifyHit();
 
 	/**
-	 * One frame: the state machine, the flow, align and pull orders, the recovery override and the input block,
-	 * applied to the owner ship (Set or Clear each carry reason, set or clear the steer bias and the hit override,
-	 * block or unblock). Returns what it applied. TickComponent builds the sample from the ship; the specs pass
-	 * their own.
+	 * One frame: the state machine, the flow, pull, strafe and align orders, the recovery override and the input
+	 * block, applied to the owner ship (Set or Clear each carry reason, set or clear the steer bias and the hit
+	 * override, block or unblock). Returns what it applied. TickComponent builds the sample from the ship; the specs
+	 * pass their own.
 	 */
 	FSKKBExpresswayOutput StepRide(const FSKKBExpresswaySample& Sample);
 
@@ -175,5 +182,23 @@ private:
 
 	/** The fading flow's tuning snapshot: the exit numbers it keeps after its owner is released. */
 	double FadeGateExitDecelMs2 = 0.0;
-	double FadeSideExitHalfLifeS = 0.0;
+	double FadeHitRecoveryHalfLifeS = 0.0;
+
+	/** The exiting expressway's slide acceleration and region, snapshotted on a side exit: the slide's hold and ease
+	 *  keep them even when the owner is gone. The acceleration is negative until a side exit sets it (a gate exit
+	 *  has no side snapshot). */
+	double FadeStrafeAccelMs2 = -1.0;
+	SKKBExpresswayMath::FShape SideFadeShape;
+
+	/** A side exit's fade: the flow eases out from SideFadeFlowMs over SideFadeDurationS, and the slide holds its
+	 *  exit carry while the ship is in the exited expressway's region (up to the same duration), then eases out. */
+	bool bSideFade = false;
+	double SideFadeStartS = 0.0;
+	double SideFadeDurationS = 0.0;
+	FVector SideFadeFlowMs = FVector::ZeroVector;
+	FVector SideFadeStrafeMs = FVector::ZeroVector;
+
+	/** True while the slide holds its exit carry; once the hold ends, SideSlideEaseStartS is when the ease begins. */
+	bool bSideSlideHeld = false;
+	double SideSlideEaseStartS = 0.0;
 };

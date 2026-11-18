@@ -37,9 +37,12 @@ namespace
 		{ TEXT("FlowTopSpeedMs"), 372.0 },
 		{ TEXT("AlignAssist"), 0.5 },
 		{ TEXT("AlignFullErrorDeg"), 10.0 },
+		{ TEXT("StrafeSpeedMs"), 100.0 },
+		{ TEXT("StrafeAccelMs2"), 120.0 },
 		// Exit.
 		{ TEXT("GateExitDecelMs2"), 531.0 },
-		{ TEXT("SideExitHalfLifeS"), 0.3 },
+		{ TEXT("SideExitFadeS"), 3.0 },
+		{ TEXT("HitRecoveryHalfLifeS"), 0.3 },
 	};
 }
 

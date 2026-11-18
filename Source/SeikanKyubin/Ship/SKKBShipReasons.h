@@ -22,6 +22,9 @@ namespace SKKBShipReasons
 	/** The expressway pull's carried velocity, m/s. */
 	inline const FName ExpresswayPull{TEXT("ExpresswayPull")};
 
+	/** The expressway slide's carried velocity, m/s: while riding, the player's stick slides the ship across the flow. */
+	inline const FName ExpresswayStrafe{TEXT("ExpresswayStrafe")};
+
 	/** The expressway hit's speed override: the absorbed speed running down to the ship's limit. */
 	inline const FName ExpresswayHit{TEXT("ExpresswayHit")};
 

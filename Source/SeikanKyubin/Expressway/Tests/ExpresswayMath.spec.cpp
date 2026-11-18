@@ -274,6 +274,29 @@ void FExpresswayMathSpec::Define()
 		TestEqual(TEXT("zero full error: still capped at one"), ZeroFullError.X, 0.5, 1.0e-9);
 	});
 
+	It("strafes across the flow, flipping right with the flow and falling back to +X up when vertical", [this]()
+	{
+		const FVector FlowX(1.0, 0.0, 0.0);
+		TestEqual(TEXT("full turn slides right (+Y)"),
+			SKKBExpresswayMath::StrafeTargetMs(FlowX, 1.f, 0.f, 60.0), FVector(0.0, 60.0, 0.0));
+		TestEqual(TEXT("full pitch slides up (+Z)"),
+			SKKBExpresswayMath::StrafeTargetMs(FlowX, 0.f, 1.f, 60.0), FVector(0.0, 0.0, 60.0));
+		TestEqual(TEXT("half a turn slides at half the speed"),
+			SKKBExpresswayMath::StrafeTargetMs(FlowX, 0.5f, 0.f, 60.0), FVector(0.0, 30.0, 0.0));
+		// Riding toward -X: up stays +Z, so right (up x flow) is -Y.
+		TestEqual(TEXT("a -X flow's right is -Y"),
+			SKKBExpresswayMath::StrafeTargetMs(FVector(-1.0, 0.0, 0.0), 1.f, 0.f, 60.0), FVector(0.0, -60.0, 0.0));
+
+		// A vertical flow has no up to take from +Z: +X stands in, and nothing reads NaN.
+		const FVector VerticalUp = SKKBExpresswayMath::StrafeTargetMs(FVector(0.0, 0.0, 1.0), 0.f, 1.f, 60.0);
+		TestEqual(TEXT("a vertical flow's up falls back to +X"), VerticalUp, FVector(60.0, 0.0, 0.0));
+		const FVector VerticalBoth = SKKBExpresswayMath::StrafeTargetMs(FVector(0.0, 0.0, 1.0), 1.f, 1.f, 60.0);
+		TestFalse(TEXT("a vertical flow with both axes: finite"), VerticalBoth.ContainsNaN());
+
+		TestEqual(TEXT("a turn above full stick clamps"),
+			SKKBExpresswayMath::StrafeTargetMs(FlowX, 2.f, 0.f, 60.0), FVector(0.0, 60.0, 0.0));
+	});
+
 	It("centres the pull on the axis line and leads the lateral velocity", [this]()
 	{
 		const SKKBExpresswayMath::FShape Shape = ExpresswayMathBaseShape();
@@ -335,6 +358,19 @@ void FExpresswayMathSpec::Define()
 	{
 		TestTrue(TEXT("below the floor"), SKKBExpresswayMath::IsFaded(0.4, 0.0));
 		TestFalse(TEXT("above the floor"), SKKBExpresswayMath::IsFaded(60.6, 60.0));
+	});
+
+	It("eases a speed out along a smoothstep curve", [this]()
+	{
+		// 372 m/s over 3 s: the curve holds at the start, halves at the midpoint and reaches zero at the end.
+		TestEqual(TEXT("the start"), SKKBExpresswayMath::EaseOutSpeed(372.0, 0.0, 3.0), 372.0, 1.0e-9);
+		TestEqual(TEXT("the midpoint is half"), SKKBExpresswayMath::EaseOutSpeed(372.0, 1.5, 3.0), 186.0, 1.0e-9);
+		TestEqual(TEXT("a third in: 372 * (1 - 7/27)"), SKKBExpresswayMath::EaseOutSpeed(372.0, 1.0, 3.0),
+			372.0 * 20.0 / 27.0, 1.0e-9);
+		TestEqual(TEXT("the end"), SKKBExpresswayMath::EaseOutSpeed(372.0, 3.0, 3.0), 0.0, 1.0e-9);
+		TestEqual(TEXT("past the end"), SKKBExpresswayMath::EaseOutSpeed(372.0, 4.0, 3.0), 0.0, 1.0e-9);
+		TestEqual(TEXT("no duration"), SKKBExpresswayMath::EaseOutSpeed(372.0, 0.0, 0.0), 0.0, 1.0e-9);
+		TestEqual(TEXT("a negative duration"), SKKBExpresswayMath::EaseOutSpeed(372.0, 1.0, -1.0), 0.0, 1.0e-9);
 	});
 }
 

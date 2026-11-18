@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-12 18:07\n"
-"PO-Revision-Date: 2026-11-12 18:07\n"
+"POT-Creation-Date: 2026-11-13 07:20\n"
+"PO-Revision-Date: 2026-11-13 07:20\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -594,6 +594,13 @@ msgctxt "UObjectToolTips,FlightBodyParams:GroundClearance"
 msgid "Actor origin to the hull bottom, m; the altitude is measured from the hull bottom."
 msgstr "アクターの原点から船体の底面までの距離（m）。高度は船体の底面から測ります。"
 
+#. Key:	SKKBExpresswayTuning:HitRecoveryHalfLifeS
+#. SourceLocation:	Meta-data for key ToolTip of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:HitRecoveryHalfLifeS"
+msgid "The half-life of the ship's own speed after a hit, s: the recovery eases it back down to the flight limit. 0 or below reads as 0.01 s. Raising it makes the recovery linger and the ship fly farther."
+msgstr "衝突した後、船自身の速度が通常の飛行上限まで戻るまでの半減期（秒）。0 以下は 0.01 秒として扱います。大きくすると回復が長引き、船は遠くまで飛びます。"
+
 #. Key:	FlightBodyParams:ImpactDangerSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
 #: Meta-data for key ToolTip of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -846,12 +853,12 @@ msgctxt "UObjectToolTips,SKKBScoreParams:SharpTurnRateRatio"
 msgid "Lowest turn rate ratio for a sharp turn, ratio of the reachable rate."
 msgstr "シャープターンと判定される最低旋回レート比（出せる旋回速度に対する割合）。"
 
-#. Key:	SKKBExpresswayTuning:SideExitHalfLifeS
-#. SourceLocation:	Meta-data for key ToolTip of member SideExitHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key ToolTip of member SideExitHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectToolTips,SKKBExpresswayTuning:SideExitHalfLifeS"
-msgid "The half-life of the flow after leaving through the side, s; after a hit the flow and the pull are cleared at once and this half-life also slows the ship's own speed back to its normal limit. 0 or below reads as 0.01 s. Raising it makes the flow linger and the fade longer."
-msgstr "横から出たときに流れが半分になるまでの時間（秒）。衝突したときは流れと引力がすぐに消え、この半減期で船自身の速度が通常の上限まで戻ります。0 以下は 0.01 秒として扱います。大きくすると流れが残り、消えるまでの時間が長くなります。"
+#. Key:	SKKBExpresswayTuning:SideExitFadeS
+#. SourceLocation:	Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:SideExitFadeS"
+msgid "How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther; 0 absorbs the flow at once."
+msgstr "横から抜けた後、流れがなめらかに止まるまでの時間（秒）。大きくすると遠くまで飛ばされ、0 では流れがすぐに消えます。"
 
 #. Key:	SKKBExpresswayTuning
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
@@ -936,6 +943,20 @@ msgstr "スティック応答カーブの指数（1 でリニア）。"
 msgctxt "UObjectToolTips,FlightControlParams:StickLookEngageThreshold"
 msgid "Shaped right stick deflection that counts as looking around."
 msgstr "見回しと判定される右スティックの入力量（応答カーブ適用後）。"
+
+#. Key:	SKKBExpresswayTuning:StrafeAccelMs2
+#. SourceLocation:	Meta-data for key ToolTip of member StrafeAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member StrafeAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:StrafeAccelMs2"
+msgid "How fast the slide speeds up and stops, m/s^2. Raising it makes a flick of the stick bite and stop at once; lowering it glides into and out of the slide."
+msgstr "横滑りが加速し、止まるまでの速さ（m/s^2）。大きくするとスティックを弾いた瞬間に滑り出してすぐ止まり、小さくすると滑り出しと止まりがなめらかになります。"
+
+#. Key:	SKKBExpresswayTuning:StrafeSpeedMs
+#. SourceLocation:	Meta-data for key ToolTip of member StrafeSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member StrafeSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:StrafeSpeedMs"
+msgid "The slide's speed across the flow at full stick, m/s. Raising it slides the ship out of the corridor faster and beats the pull's capped speed at a lighter stick."
+msgstr "全操舵時の、流れを横切る横滑りの速さ（m/s）。大きくするとコリドーから早く抜けられ、軽い操舵でも引き込みの上限速度に勝てます。"
 
 #. Key:	FlightControlParams:TopSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member TopSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

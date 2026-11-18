@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-12 18:07\n"
-"PO-Revision-Date: 2026-11-12 18:07\n"
+"POT-Creation-Date: 2026-11-13 07:20\n"
+"PO-Revision-Date: 2026-11-13 07:20\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -671,6 +671,13 @@ msgctxt "UObjectDisplayNames,FlightBodyParams:GroundClearance"
 msgid "Ground Clearance"
 msgstr "原点から船底までの距離"
 
+#. Key:	SKKBExpresswayTuning:HitRecoveryHalfLifeS
+#. SourceLocation:	Meta-data for key DisplayName of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:HitRecoveryHalfLifeS"
+msgid "Hit Recovery Half Life S"
+msgstr "速度回復の半減期"
+
 #. Key:	FlightBodyParams:ImpactDangerSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
 #: Meta-data for key DisplayName of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -937,12 +944,12 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurnRateRatio"
 msgid "Sharp Turn Rate Ratio"
 msgstr "シャープターン旋回率"
 
-#. Key:	SKKBExpresswayTuning:SideExitHalfLifeS
-#. SourceLocation:	Meta-data for key DisplayName of member SideExitHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member SideExitHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:SideExitHalfLifeS"
-msgid "Side Exit Half Life S"
-msgstr "途中退出の半減期"
+#. Key:	SKKBExpresswayTuning:SideExitFadeS
+#. SourceLocation:	Meta-data for key DisplayName of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:SideExitFadeS"
+msgid "Side Exit Fade S"
+msgstr "横抜けの減速時間"
 
 #. Key:	SKKBExpresswayTuning
 #. SourceLocation:	Meta-data for key DisplayName of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
@@ -1027,6 +1034,20 @@ msgstr "スティック応答カーブの指数"
 msgctxt "UObjectDisplayNames,FlightControlParams:StickLookEngageThreshold"
 msgid "Stick Look Engage Threshold"
 msgstr "見回し開始しきい値"
+
+#. Key:	SKKBExpresswayTuning:StrafeAccelMs2
+#. SourceLocation:	Meta-data for key DisplayName of member StrafeAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member StrafeAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:StrafeAccelMs2"
+msgid "Strafe Accel Ms 2"
+msgstr "横滑り加速度"
+
+#. Key:	SKKBExpresswayTuning:StrafeSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member StrafeSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member StrafeSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:StrafeSpeedMs"
+msgid "Strafe Speed Ms"
+msgstr "横滑り速度"
 
 #. Key:	FlightControlParams:TopSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member TopSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

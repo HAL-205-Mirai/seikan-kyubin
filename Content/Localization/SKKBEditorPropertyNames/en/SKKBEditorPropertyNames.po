@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-12 18:07\n"
-"PO-Revision-Date: 2026-11-12 18:07\n"
+"POT-Creation-Date: 2026-11-13 07:20\n"
+"PO-Revision-Date: 2026-11-13 07:20\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -671,6 +671,13 @@ msgctxt "UObjectDisplayNames,FlightBodyParams:GroundClearance"
 msgid "Ground Clearance"
 msgstr "Ground Clearance"
 
+#. Key:	SKKBExpresswayTuning:HitRecoveryHalfLifeS
+#. SourceLocation:	Meta-data for key DisplayName of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:HitRecoveryHalfLifeS"
+msgid "Hit Recovery Half Life S"
+msgstr "Hit Recovery Half Life S"
+
 #. Key:	FlightBodyParams:ImpactDangerSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
 #: Meta-data for key DisplayName of member ImpactDangerSpeed in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -937,12 +944,12 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurnRateRatio"
 msgid "Sharp Turn Rate Ratio"
 msgstr "Sharp Turn Rate Ratio"
 
-#. Key:	SKKBExpresswayTuning:SideExitHalfLifeS
-#. SourceLocation:	Meta-data for key DisplayName of member SideExitHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member SideExitHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:SideExitHalfLifeS"
-msgid "Side Exit Half Life S"
-msgstr "Side Exit Half Life S"
+#. Key:	SKKBExpresswayTuning:SideExitFadeS
+#. SourceLocation:	Meta-data for key DisplayName of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:SideExitFadeS"
+msgid "Side Exit Fade S"
+msgstr "Side Exit Fade S"
 
 #. Key:	SKKBExpresswayTuning
 #. SourceLocation:	Meta-data for key DisplayName of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
@@ -1027,6 +1034,20 @@ msgstr "Stick Exponent"
 msgctxt "UObjectDisplayNames,FlightControlParams:StickLookEngageThreshold"
 msgid "Stick Look Engage Threshold"
 msgstr "Stick Look Engage Threshold"
+
+#. Key:	SKKBExpresswayTuning:StrafeAccelMs2
+#. SourceLocation:	Meta-data for key DisplayName of member StrafeAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member StrafeAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:StrafeAccelMs2"
+msgid "Strafe Accel Ms 2"
+msgstr "Strafe Accel Ms 2"
+
+#. Key:	SKKBExpresswayTuning:StrafeSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member StrafeSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member StrafeSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:StrafeSpeedMs"
+msgid "Strafe Speed Ms"
+msgstr "Strafe Speed Ms"
 
 #. Key:	FlightControlParams:TopSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member TopSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

@@ -53,12 +53,22 @@ namespace SKKBExpresswayMath
 	SEIKANKYUBIN_API FVector2D AlignBias(const FVector& Nose, const FVector& FlowDir, double Assist,
 		double FullErrorDeg);
 
+	// The slide the stick asks for across the flow, m/s, world: StrafeSpeedMs * (clamp(Turn) * Right + clamp(Pitch) *
+	// Up). Up is world +Z with its part along FlowDir removed (world +X when that leaves under 1 mm, a vertical
+	// flow); Right is Up x FlowDir, so + Turn slides right of the flow and + Pitch slides up. A negative speed reads
+	// as 0.
+	SEIKANKYUBIN_API FVector StrafeTargetMs(const FVector& FlowDir, float Turn, float Pitch, double StrafeSpeedMs);
+
 	// The lateral velocity the pull aims at, m/s; in a cap, plus a constant draw toward the corridor.
 	SEIKANKYUBIN_API FVector PullTargetMs(const FProbe& Probe, const FVector& VelocityCmS,
 		double CenteringTimeS, double LeadS, double MaxPullSpeedMs);
 
 	// The curve at the depth clamped to [0, 1], with the output clamped too; an empty curve reads as the depth.
 	SEIKANKYUBIN_API double PullStrength(const FRichCurve* Curve, double Depth);
+
+	// The speed left by an ease-out from V0 to zero over DurationS: V0 * (1 - smoothstep(u)), u = clamp(ElapsedS /
+	// DurationS, 0, 1). It holds at V0, halves at the midpoint and ends gently; a duration of 0 or below returns 0.
+	SEIKANKYUBIN_API double EaseOutSpeed(double V0, double ElapsedS, double DurationS);
 
 	// The exponential decay rate of a half-life in m/s^2.
 	SEIKANKYUBIN_API double FadeRateMs2(double SpeedMs, double HalfLifeS);

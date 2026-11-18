@@ -83,11 +83,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flow", meta = (ClampMin = "0.1"))
 	float AlignFullErrorDeg = 10.f;
 
+	/** The slide's speed across the flow at full stick, m/s. Raising it slides the ship out of the corridor faster and beats the pull's capped speed at a lighter stick. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flow", meta = (ClampMin = "0"))
+	float StrafeSpeedMs = 100.f;
+
+	/** How fast the slide speeds up and stops, m/s^2. Raising it makes a flick of the stick bite and stop at once; lowering it glides into and out of the slide. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flow", meta = (ClampMin = "0"))
+	float StrafeAccelMs2 = 120.f;
+
 	/** How fast the flow dies at a gate exit, m/s^2: a constant deceleration. 0 or below clears it at once. Raising it makes the jump out shorter and sharper. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0"))
 	float GateExitDecelMs2 = 531.f;
 
-	/** The half-life of the flow after leaving through the side, s; after a hit the flow and the pull are cleared at once and this half-life also slows the ship's own speed back to its normal limit. 0 or below reads as 0.01 s. Raising it makes the flow linger and the fade longer. */
+	/** How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther; 0 absorbs the flow at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0"))
-	float SideExitHalfLifeS = 0.3f;
+	float SideExitFadeS = 3.f;
+
+	/** The half-life of the ship's own speed after a hit, s: the recovery eases it back down to the flight limit. 0 or below reads as 0.01 s. Raising it makes the recovery linger and the ship fly farther. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0"))
+	float HitRecoveryHalfLifeS = 0.3f;
 };
