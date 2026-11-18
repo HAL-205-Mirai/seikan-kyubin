@@ -458,7 +458,15 @@ void FSKKBEditorTextSpec::Define()
 					Japanese, Translation);
 			}
 		};
-		CheckTitle(TEXT("Model Motion"), JapaneseModelMotionText, EnglishModelMotion);
+		// The display title names the parts, not the whole model (#51): the group holds the wings and the radar.
+		TestEqualSensitive(TEXT("the ModelMotion group is titled Part Motion"),
+			EnglishModelMotion, FString(TEXT("Part Motion")));
+		// The Japanese title chosen for the group, pinned exactly: any other Japanese title would still pass CheckTitle
+		// below (it compares against the compiled .po entry, not against the chosen text). The one Japanese literal
+		// in the C++ sources is this pin; the shipped text itself lives in the .po files.
+		TestEqualSensitive(TEXT("the ModelMotion group's Japanese title is the chosen text"),
+			JapaneseModelMotionText.ToString(), FString(TEXT("パーツの動き")));
+		CheckTitle(TEXT("Part Motion"), JapaneseModelMotionText, EnglishModelMotion);
 		CheckTitle(TEXT("Wings"), JapaneseWingsText, EnglishWings);
 		CheckTitle(TEXT("Radar"), JapaneseRadarText, EnglishRadar);
 		CheckTitle(TEXT("Glow"), JapaneseGlowText, EnglishGlow);

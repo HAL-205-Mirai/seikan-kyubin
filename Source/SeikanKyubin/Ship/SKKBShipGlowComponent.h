@@ -23,7 +23,7 @@ static_assert(sizeof(USKKBShipTuning) > 0, "SKKBShipGlowComponent.h must include
 /** The scout model's glow slots and the material parameter that lights them. */
 namespace SKKBShipGlow
 {
-	/** The scalar each glow material instance reads: a multiplier on the colour's authored intensity. */
+	/** The scalar each glow material instance reads: its brightness, multiplied with the colour's authored value. */
 	inline const FName IntensityParam(TEXT("Intensity"));
 
 	/** One glow slot: the part whose mesh carries it, the slot's name and the tuning field that sets its intensity. */

@@ -9,7 +9,7 @@
 
 TConstArrayView<SKKBShipGlow::FSlot> SKKBShipGlow::GetSlots()
 {
-	// The hull's three slots, then the dish's. A mesh's slot names are what the models carry (Task 1's import).
+	// The hull's three slots, then the dish's. A mesh's slot names are what the models carry (the scout import, #51).
 	static const FSlot Slots[] =
 	{
 		{ ESKKBShipPart::Hull, FName(TEXT("M_Thruster")), &USKKBShipTuning::GlowThrusterIntensity },

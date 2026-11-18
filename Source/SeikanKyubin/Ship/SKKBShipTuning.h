@@ -51,7 +51,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
 	float ModelRadiusM;
 
-	/** Yaw from the control frame (+X forward) to the model's own frame, deg: -90 turns the transport's +Y nose to +X. */
+	/** Yaw from the control frame (+X forward) to the model's own frame, deg: -90 turns the model's +Y nose to +X. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship")
 	float ModelYawDeg;
 
@@ -150,12 +150,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0"))
 	float WingSwingGainDegPerMs2;
 
-	/** Wing swing: how fast the swing springs back, Hz. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0.1"))
+	/** Wing swing: how fast the swing springs back, 0.1 to 10 Hz. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0.1", ClampMax = "10", UIMax = "10"))
 	float WingSwingFrequencyHz;
 
-	/** Wing swing: how quickly the swing dies away, 1 = no overshoot. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0"))
+	/** Wing swing: how quickly the swing dies away, 0.05 to 3 (1 = no overshoot). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0.05", ClampMax = "3", UIMax = "3"))
 	float WingSwingDampingRatio;
 
 	/** Radar: how fast the dish turns about the vertical axis, deg/s; + is clockwise seen from above, negative counterclockwise. */
@@ -174,19 +174,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0.1"))
 	float DishPitchPeriodS;
 
-	/** Glow: the thruster's intensity, a multiplier on the material instance's authored intensity (1 = as authored, 0 = off). */
+	/** Glow: the thruster's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowThrusterIntensity;
 
-	/** Glow: the nose light's intensity, a multiplier on the material instance's authored intensity (1 = as authored, 0 = off). */
+	/** Glow: the nose light's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowNoseLensIntensity;
 
-	/** Glow: the canopy glass's intensity, a multiplier on the material instance's authored intensity (1 = as authored, 0 = off). */
+	/** Glow: the canopy glass's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowCanopyIntensity;
 
-	/** Glow: the radar tip's (feed ball's) intensity, a multiplier on the material instance's authored intensity (1 = as authored, 0 = off). */
+	/** Glow: the radar tip's (feed ball's) brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowFeedBallIntensity;
 private:

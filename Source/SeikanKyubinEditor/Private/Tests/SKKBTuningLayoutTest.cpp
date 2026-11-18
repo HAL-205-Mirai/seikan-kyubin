@@ -548,7 +548,7 @@ void FSKKBTuningLayoutSpec::Define()
 		const TArrayView<const FName> ModelMotionSubgroups =
 			SKKBTuningLayout::GetShipSubgroups(FName(TEXT("ModelMotion")));
 		const FName ExpectedModelMotionSubgroups[] = { FName(TEXT("WingSwing")), FName(TEXT("Radar")) };
-		TestEqual(TEXT("the Model Motion subgroup count"), ModelMotionSubgroups.Num(),
+		TestEqual(TEXT("the Part Motion subgroup count"), ModelMotionSubgroups.Num(),
 			static_cast<int32>(UE_ARRAY_COUNT(ExpectedModelMotionSubgroups)));
 		for (int32 Index = 0;
 			Index < ModelMotionSubgroups.Num() && Index < static_cast<int32>(UE_ARRAY_COUNT(ExpectedModelMotionSubgroups)); ++Index)
@@ -695,12 +695,12 @@ void FSKKBTuningLayoutSpec::Define()
 		}
 
 		// The customization builds only the categories in GetShipCategories; these two must survive it.
-		TestTrue(TEXT("the Model Motion category is generated"),
+		TestTrue(TEXT("the Part Motion category is generated"),
 			Rows.CategoryNames.Contains(FName(TEXT("ModelMotion"))));
 		TestTrue(TEXT("the Effects category is generated"),
 			Rows.CategoryNames.Contains(FName(TEXT("Effects"))));
 
-		// The panel's required order, including Model Motion between Effects and Body.
+		// The panel's required order, including Part Motion between Effects and Body.
 		const FName ExpectedCategoryOrder[] = {
 			FName(TEXT("Size")), FName(TEXT("FlightAndCamera")), FName(TEXT("Effects")),
 			FName(TEXT("ModelMotion")), FName(TEXT("SKKBBody"))
@@ -728,7 +728,7 @@ void FSKKBTuningLayoutSpec::Define()
 				Group != nullptr && *Group == FName(ExpectedGroup));
 		};
 
-		// The eight Model Motion fields: the wings, then the radar.
+		// The eight Part Motion fields: the wings, then the radar.
 		CheckField(TEXT("WingSwingMaxDeg"), TEXT("ModelMotion"), TEXT("WingSwing"));
 		CheckField(TEXT("WingSwingGainDegPerMs2"), TEXT("ModelMotion"), TEXT("WingSwing"));
 		CheckField(TEXT("WingSwingFrequencyHz"), TEXT("ModelMotion"), TEXT("WingSwing"));

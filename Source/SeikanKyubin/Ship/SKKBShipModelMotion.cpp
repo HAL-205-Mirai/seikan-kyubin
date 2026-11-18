@@ -5,6 +5,12 @@ namespace
 	/** The spring integrates at most a 1/120 s substep, and at most a 0.25 s step, so a hitch cannot blow it up. */
 	constexpr double ShipModelMotionSubstepsPerSecond = 120.0;
 	constexpr double ShipModelMotionMaxStepS = 0.25;
+
+	/**
+	 * The stability rule's substep count is capped here; only a hand-edited value far outside the details panel's
+	 * limits gets near it (10 Hz at damping 3 over the 0.25 s hitch needs 63).
+	 */
+	constexpr int32 ShipModelMotionMaxSubsteps = 256;
 }
 
 void FSKKBWingSwing::Reset()
@@ -24,7 +30,9 @@ float FSKKBWingSwing::TargetDeg(const float AccelUpMs2, const FSKKBWingSwingPara
 
 void FSKKBWingSwing::Step(const float AccelUpMs2, const float Dt, const FSKKBWingSwingParams& Params)
 {
-	if (Dt <= 0.f)
+	// A non-finite frame time or acceleration is no step at all: a NaN would poison the angle and the rate for good.
+	// !(Dt > 0) rather than Dt <= 0, so a NaN is rejected however the compiler treats its comparisons.
+	if (!(Dt > 0.f) || !FMath::IsFinite(AccelUpMs2))
 	{
 		return;
 	}
@@ -36,12 +44,18 @@ void FSKKBWingSwing::Step(const float AccelUpMs2, const float Dt, const FSKKBWin
 	}
 
 	const double StepDtS = FMath::Min(static_cast<double>(Dt), ShipModelMotionMaxStepS);
-	// A 1/60 s frame is 2.0000001 substeps in float; the slack keeps it at two rather than three.
-	const int32 Substeps = FMath::Max(1, FMath::CeilToInt32(StepDtS * ShipModelMotionSubstepsPerSecond - 1e-4));
-	const double SubstepS = StepDtS / Substeps;
-
 	const double Omega = 2.0 * UE_DOUBLE_PI * static_cast<double>(Params.FrequencyHz);
 	const double Damping = 2.0 * static_cast<double>(Params.DampingRatio) * Omega;
+
+	// A 1/60 s frame is 2.0000001 substeps in float; the slack keeps it at two rather than three. On top of the
+	// 1/120 s rule, the spring's own stability bound 4 zeta omega h + (omega h)^2 < 4 needs h <= 1 / (omega (1 + zeta)),
+	// so a high frequency or a high damping shrinks the substep instead of pinning the wing at its limit.
+	int32 Substeps = FMath::Max(1, FMath::CeilToInt32(StepDtS * ShipModelMotionSubstepsPerSecond - 1e-4));
+	Substeps = FMath::Max(Substeps,
+		FMath::CeilToInt32(StepDtS * Omega * (1.0 + static_cast<double>(Params.DampingRatio))));
+	Substeps = FMath::Min(Substeps, ShipModelMotionMaxSubsteps);
+	const double SubstepS = StepDtS / Substeps;
+
 	const double Target = static_cast<double>(TargetDeg(AccelUpMs2, Params));
 	const double MaxAngle = static_cast<double>(Params.MaxDeg);
 
@@ -88,7 +102,12 @@ void FSKKBPointAccel::Reset()
 
 FVector FSKKBPointAccel::Step(const FVector& PositionCm, const float Dt)
 {
-	if (Dt <= 0.f)
+	// !(Dt > 0) rejects a NaN frame time too; a non-finite position would poison the velocity and the filter.
+	if (!(Dt > 0.f))
+	{
+		return FilteredMs2;
+	}
+	if (!FMath::IsFinite(PositionCm.X) || !FMath::IsFinite(PositionCm.Y) || !FMath::IsFinite(PositionCm.Z))
 	{
 		return FilteredMs2;
 	}
@@ -132,7 +151,9 @@ float SKKBDishMotion::YawDeg(const double TimeS, const float SpeedDegS)
 	{
 		Yaw += 360.0;
 	}
-	return static_cast<float>(Yaw);
+	// The double just below a full turn can round up to 360.0f when cast; the callers' promise is [0, 360).
+	const float Result = static_cast<float>(Yaw);
+	return Result >= 360.0f ? 0.0f : Result;
 }
 
 float SKKBDishMotion::PitchDeg(const double TimeS, const float MinDeg, const float MaxDeg, const float PeriodS)

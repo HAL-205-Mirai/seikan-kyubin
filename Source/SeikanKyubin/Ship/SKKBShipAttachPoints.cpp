@@ -10,8 +10,9 @@ TConstArrayView<FSKKBAttachPointSpec> SKKBAttachPoints::GetTable()
 		// { Point, Parent, Anchor, Offset (m)[, Mirror] },
 		// Cargo leaves 0.4 m ahead of the nose, as in the prototype (cargo.spawnOffset 1.4 u: nose at 1 u + 0.4 u).
 		{ ESKKBAttachPoint::CargoMuzzle, ESKKBAttachParent::Body, ESKKBAttachAnchor::Nose, FVector(0.4, 0.0, 0.0) },
-		// The wings' outer trailing corners, from the Task 8 PIE probe (skkb.NudgeAttachPoint): the anchor sits on the
-		// model's side, the offset moves back and down to the corner of the wing's tip the trails leave from.
+		// The wings' outer trailing corners, from a PIE probe (#51) with skkb.NudgeAttachPoint: the anchor sits on the
+		// model's side, the offset moves back and down to the corner of the wing's tip the trails leave from. The offset
+		// is fixed metres measured at ModelRadiusM 2.6; after a size change, re-nudge the row to the new corners.
 		{ ESKKBAttachPoint::WingTipRight, ESKKBAttachParent::WingRight, ESKKBAttachAnchor::Right, FVector(-0.4714, 0.0, -0.2977), ESKKBAttachPoint::WingTipLeft },
 		{ ESKKBAttachPoint::CargoRing, ESKKBAttachParent::Visual, ESKKBAttachAnchor::Origin, FVector(0.0, 0.0, 0.0) },
 	};

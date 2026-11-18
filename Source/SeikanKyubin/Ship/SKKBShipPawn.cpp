@@ -650,9 +650,10 @@ FTransform ASKKBShipPawn::ComputePartRestTransformInHull(const ESKKBShipPart Par
 	case ESKKBShipPart::DishBase:
 		return FindSocketTransform(ShipModelMesh, DishBase);
 	case ESKKBShipPart::Dish:
-		// The dish base's socket on the hull, then the dish's socket on the dish base; without a dish base mesh the
-		// dish sits at the dish base's origin.
-		return FindSocketTransform(ShipModelMesh, DishBase) * FindSocketTransform(ShipDishBaseMesh, Dish);
+		// A transform's product applies the left operand first: the dish's socket on the dish base (dish -> base),
+		// then the dish base's socket on the hull (base -> hull). Without a dish base mesh the dish sits at the dish
+		// base's origin.
+		return FindSocketTransform(ShipDishBaseMesh, Dish) * FindSocketTransform(ShipModelMesh, DishBase);
 	default:
 		return FTransform::Identity;
 	}
@@ -834,7 +835,17 @@ void ASKKBShipPawn::ApplyShipTuning()
 	Body->SetRelativeScale3D(FVector(Scale));
 	VisualRoot->SetRelativeScale3D(FVector(1.0 / Scale));
 	Camera->SetRelativeScale3D(FVector(1.0 / Scale));
-	ShipModel->SetRelativeTransform(ComputeModelTransform());
+	const FTransform ModelTransform = ComputeModelTransform();
+	ShipModel->SetRelativeTransform(ModelTransform);
+	// A changed model transform moves both wing reference points in one frame (a size, yaw, mesh or tuning edit).
+	// Without dropping the measurement the jump reads as a huge acceleration and pins the wings at their stop; the
+	// angles, the radar and (for a fresh construction) the empty history are left alone.
+	if (ModelMotion && bHasAppliedModelTransform && !AppliedModelTransform.Equals(ModelTransform, 1e-3f))
+	{
+		ModelMotion->ResetMeasurement();
+	}
+	AppliedModelTransform = ModelTransform;
+	bHasAppliedModelTransform = true;
 
 	ApplyAttachPoints();
 

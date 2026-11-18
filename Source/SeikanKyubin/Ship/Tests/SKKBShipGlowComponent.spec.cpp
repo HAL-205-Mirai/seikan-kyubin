@@ -17,7 +17,7 @@
 
 namespace SKKBShipGlowSpec
 {
-	/** The glow slots' names in Task 1's meshes. */
+	/** The glow slots' names in the scout meshes (#51). */
 	const FName ThrusterSlot(TEXT("M_Thruster"));
 	const FName NoseLensSlot(TEXT("M_NoseLens"));
 	const FName CanopySlot(TEXT("M_CanopyGlass"));

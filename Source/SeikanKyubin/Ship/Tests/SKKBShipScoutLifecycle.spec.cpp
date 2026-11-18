@@ -71,7 +71,7 @@ BEGIN_DEFINE_SPEC(FSKKBShipScoutLifecycleSpec, "SKKB.Ship.ScoutLifecycle",
 	}
 
 	/**
-	 * Seeds a swing the way Task 5's reset test does: a constant 30 m/s^2 up for Steps frames of 1/60 s, measuring and
+	 * Seeds a swing with a constant 30 m/s^2 up for Steps frames of 1/60 s, measuring and
 	 * stepping the motion after each move.
 	 */
 	void AccelerateUp(const int32 Steps)
@@ -285,7 +285,7 @@ void FSKKBShipScoutLifecycleSpec::Define()
 		}
 		CheckSlotIntensities(*Ship, *FlownNumbers, TEXT("construction"));
 
-		// The designers' asset is read-only here (spec 4.8): a temp asset takes over and is edited.
+		// The designers' asset is read-only here: a temp asset takes over and is edited.
 		USKKBShipTuning* Edited = TempTunings.Make(TEXT("ScoutLifecycleGlow"));
 		if (!TestNotNull(TEXT("the temp tuning"), Edited))
 		{

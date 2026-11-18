@@ -1,5 +1,7 @@
 #include "Misc/AutomationTest.h"
 
+#include <limits>
+
 #include "Ship/SKKBShipModelMotion.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -26,6 +28,32 @@ BEGIN_DEFINE_SPEC(FSKKBShipModelMotionSpec, "SKKB.Ship.ModelMotion",
 		return FMath::IsFinite(Value.X) && FMath::IsFinite(Value.Y) && FMath::IsFinite(Value.Z);
 	}
 
+	/** TestWingParams with another frequency and damping: the spring settings under test. */
+	static FSKKBWingSwingParams WingParamsAt(const float FrequencyHz, const float DampingRatio)
+	{
+		FSKKBWingSwingParams Numbers = TestWingParams();
+		Numbers.FrequencyHz = FrequencyHz;
+		Numbers.DampingRatio = DampingRatio;
+		return Numbers;
+	}
+
+	/** The angle after a 0.2 s push of 20 m/s^2 at 60 fps, then FreeSeconds of zero acceleration. */
+	static float PushedAngleDeg(const FSKKBWingSwingParams& Params, const double FreeSeconds)
+	{
+		FSKKBWingSwing Wing;
+		const float Dt = 1.f / 60.f;
+		for (int32 StepIndex = 0; StepIndex < 12; ++StepIndex)
+		{
+			Wing.Step(20.f, Dt, Params);
+		}
+		const int32 FreeSteps = FMath::RoundToInt32(FreeSeconds * 60.0);
+		for (int32 StepIndex = 0; StepIndex < FreeSteps; ++StepIndex)
+		{
+			Wing.Step(0.f, Dt, Params);
+		}
+		return Wing.AngleDeg;
+	}
+
 END_DEFINE_SPEC(FSKKBShipModelMotionSpec)
 
 void FSKKBShipModelMotionSpec::Define()
@@ -45,6 +73,32 @@ void FSKKBShipModelMotionSpec::Define()
 			TestTrue(*FString::Printf(TEXT("3 s later the angle is %.5f"), Wing.AngleDeg), FMath::Abs(Wing.AngleDeg) < 0.01f);
 		});
 
+		It("recentres across the panel's spring range", [this]()
+		{
+			// The details panel allows 0.1-10 Hz and 0.05-3 damping; the integrator must stay stable across it.
+			// A 0.2 s push of 20 m/s^2, then three seconds without acceleration.
+			const TPair<float, float> Settings[] = {
+				{ 10.f, 3.f }, { 10.f, 0.05f }, { 2.f, 0.4f }
+			};
+			for (const TPair<float, float>& Setting : Settings)
+			{
+				const float AngleDeg = PushedAngleDeg(WingParamsAt(Setting.Key, Setting.Value), 3.0);
+				TestTrue(*FString::Printf(TEXT("f %g Hz, damping %g: 3 s later the angle is %.5f"),
+					Setting.Key, Setting.Value, AngleDeg),
+					FMath::IsFinite(AngleDeg) && FMath::Abs(AngleDeg) < 0.01f);
+			}
+
+			// Beyond the panel, through the same Step: the integrator must stay finite and recentre. The 50 Hz spring
+			// settles within the same 3 s. At 2 Hz with damping 10 the slow mode's time constant is about 1.6 s, so it
+			// needs 6 s for the same bound (3 s leaves 0.036 deg).
+			const float FastAngleDeg = PushedAngleDeg(WingParamsAt(50.f, 0.4f), 3.0);
+			TestTrue(*FString::Printf(TEXT("50 Hz, damping 0.4: 3 s later the angle is %.5f"), FastAngleDeg),
+				FMath::IsFinite(FastAngleDeg) && FMath::Abs(FastAngleDeg) < 0.01f);
+			const float StiffAngleDeg = PushedAngleDeg(WingParamsAt(2.f, 10.f), 6.0);
+			TestTrue(*FString::Printf(TEXT("2 Hz, damping 10: 6 s later the angle is %.5f"), StiffAngleDeg),
+				FMath::IsFinite(StiffAngleDeg) && FMath::Abs(StiffAngleDeg) < 0.01f);
+		});
+
 		It("settles on the target under a constant acceleration", [this]()
 		{
 			const FSKKBWingSwingParams Params = TestWingParams();
@@ -61,12 +115,22 @@ void FSKKBShipModelMotionSpec::Define()
 		{
 			const FSKKBWingSwingParams Params = TestWingParams();
 			FSKKBWingSwing Wing;
+			int32 FirstAtLimitStep = INDEX_NONE;
+			float RateAtLimitDegS = 0.f;
 			for (int32 StepIndex = 0; StepIndex < 60; ++StepIndex)
 			{
 				Wing.Step(10000.f, 1.f / 60.f, Params);
 				TestTrue(*FString::Printf(TEXT("step %d: the angle is %.5f"), StepIndex, Wing.AngleDeg),
 					FMath::Abs(Wing.AngleDeg) <= Params.MaxDeg + 1e-4f);
+				if (FirstAtLimitStep == INDEX_NONE && FMath::Abs(Wing.AngleDeg) >= Params.MaxDeg - 1e-4f)
+				{
+					FirstAtLimitStep = StepIndex;
+					RateAtLimitDegS = Wing.RateDegS;
+				}
 			}
+			// The clamp bites on the tenth step; holding the angle also drops the outward rate to zero.
+			TestEqual(TEXT("the clamp first bites on the tenth step"), FirstAtLimitStep, 9);
+			TestEqual(TEXT("the clamp zeroes the outward rate"), RateAtLimitDegS, 0.f, 0.f);
 			TestEqual(TEXT("TargetDeg(10000)"), FSKKBWingSwing::TargetDeg(10000.f, Params), -8.f, 1e-5f);
 			TestEqual(TEXT("TargetDeg(-10000)"), FSKKBWingSwing::TargetDeg(-10000.f, Params), 8.f, 1e-5f);
 		});
@@ -136,6 +200,28 @@ void FSKKBShipModelMotionSpec::Define()
 			Wing.Step(0.f, -1.f, Params);
 			TestEqual(TEXT("a negative step keeps the angle"), Wing.AngleDeg, HeldAngleDeg, 0.f);
 			TestEqual(TEXT("a negative step keeps the rate"), Wing.RateDegS, HeldRateDegS, 0.f);
+		});
+
+		It("ignores a non-finite time step or acceleration", [this]()
+		{
+			const FSKKBWingSwingParams Params = TestWingParams();
+			const float NotANumber = std::numeric_limits<float>::quiet_NaN();
+			FSKKBWingSwing Wing;
+			Wing.AngleDeg = 3.f;
+			Wing.RateDegS = 1.f;
+
+			// A NaN frame time must not poison the spring: the step does nothing at all.
+			Wing.Step(20.f, NotANumber, Params);
+			TestEqual(TEXT("a NaN step keeps the angle"), Wing.AngleDeg, 3.f, 0.f);
+			TestEqual(TEXT("a NaN step keeps the rate"), Wing.RateDegS, 1.f, 0.f);
+
+			// A non-finite acceleration does nothing either; an infinite one would pin the wing at its limit.
+			Wing.Step(NotANumber, 1.f / 60.f, Params);
+			TestEqual(TEXT("a NaN acceleration keeps the angle"), Wing.AngleDeg, 3.f, 0.f);
+			TestEqual(TEXT("a NaN acceleration keeps the rate"), Wing.RateDegS, 1.f, 0.f);
+			Wing.Step(std::numeric_limits<float>::infinity(), 1.f / 60.f, Params);
+			TestEqual(TEXT("an infinite acceleration keeps the angle"), Wing.AngleDeg, 3.f, 0.f);
+			TestEqual(TEXT("an infinite acceleration keeps the rate"), Wing.RateDegS, 1.f, 0.f);
 		});
 
 		It("swings past the centre once when underdamped", [this]()
@@ -294,6 +380,34 @@ void FSKKBShipModelMotionSpec::Define()
 				}
 			}
 		});
+
+		It("ignores a non-finite time step or position", [this]()
+		{
+			const float Dt = 1.f / 60.f;
+			const float NotANumber = std::numeric_limits<float>::quiet_NaN();
+			FSKKBPointAccel PointAccel;
+			FVector Last = FVector::ZeroVector;
+			for (int32 Sample = 0; Sample <= 30; ++Sample)
+			{
+				const double TimeS = Sample * static_cast<double>(Dt);
+				Last = PointAccel.Step(FVector(0.0, 0.0, 0.5 * 300.0 * TimeS * TimeS), Dt);
+			}
+
+			// A NaN frame time or a NaN position changes neither the history nor the returned value.
+			const FVector NaNDt = PointAccel.Step(FVector(1.0e6, 0.0, 0.0), NotANumber);
+			TestEqual(*FString::Printf(TEXT("a NaN step returns the last result %s, not %s"), *Last.ToString(), *NaNDt.ToString()),
+				NaNDt, Last, 0.f);
+			const FVector NaNPosition = PointAccel.Step(FVector(NotANumber, 0.0, 0.0), Dt);
+			TestEqual(*FString::Printf(TEXT("a NaN position returns the last result %s, not %s"),
+				*Last.ToString(), *NaNPosition.ToString()), NaNPosition, Last, 0.f);
+
+			// The next good sample continues from the old history, so the non-finite samples left no trace.
+			const double TimeS = 31.0 * static_cast<double>(Dt);
+			const FVector Next = PointAccel.Step(FVector(0.0, 0.0, 0.5 * 300.0 * TimeS * TimeS), Dt);
+			TestTrue(*FString::Printf(TEXT("the next sample is finite: %s"), *Next.ToString()), IsFinite(Next));
+			TestEqual(*FString::Printf(TEXT("the next sample measures the acceleration: %s"), *Next.ToString()),
+				Next, FVector(0.0, 0.0, 3.0), 0.05f);
+		});
 	});
 
 	Describe("SKKBDishMotion", [this]()
@@ -304,6 +418,18 @@ void FSKKBShipModelMotionSpec::Define()
 			TestEqual(TEXT("10 s at 45 deg/s wraps"), SKKBDishMotion::YawDeg(10.0, 45.f), 90.f, 1e-4f);
 			TestEqual(TEXT("1 s at -45 deg/s wraps below zero"), SKKBDishMotion::YawDeg(1.0, -45.f), 315.f, 1e-4f);
 			TestEqual(TEXT("a full turn is 0, not 360"), SKKBDishMotion::YawDeg(8.0, 45.f), 0.f, 1e-4f);
+		});
+
+		It("wraps a near-full turn into [0, 360)", [this]()
+		{
+			// The float cast of a double just below a full turn would reach 360.0f; the result must still be below 360.
+			for (const double TimeS : { -1e-6, 359.999999, 719.9999999 })
+			{
+				const float YawDeg = SKKBDishMotion::YawDeg(TimeS, 1.f);
+				TestTrue(*FString::Printf(TEXT("%.7f deg wraps to %.6f, below 360"), TimeS, YawDeg),
+					FMath::IsFinite(YawDeg) && YawDeg >= 0.f && YawDeg < 360.f);
+				TestEqual(*FString::Printf(TEXT("%.7f deg is a full turn"), TimeS), YawDeg, 0.f, 1e-5f);
+			}
 		});
 
 		It("tilts between its limits", [this]()

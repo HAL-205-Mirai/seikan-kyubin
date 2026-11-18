@@ -19,7 +19,7 @@ namespace
 		FVector Max;
 	};
 
-	/** The scout meshes, with the bounds decoded from the glbs (usage note §6, within 1 cm). */
+	/** The scout meshes, with the bounds decoded from the source glbs (within 1 cm). */
 	const FSKKBScoutAssetsSpecMesh GSKKBScoutAssetsSpecMeshes[] =
 	{
 		{ TEXT("SM_SKKBScoutHull"), FVector(-159.6, -496.0, 0.0), FVector(159.6, 543.0, 435.6) },
@@ -47,9 +47,7 @@ namespace
 	/** The base material behind a slot's material (an instance walks up to its parent), or null. */
 	UMaterial* SKKBScoutAssetsSpecBaseMaterial(UMaterialInterface* Material)
 	{
-		UMaterial* Base = Material ? Material->GetMaterial() : nullptr;
-		// UMaterial::GetMaterial() returns itself, so this is the base material at the end of the chain.
-		return Base ? Base->GetMaterial() : nullptr;
+		return Material ? Material->GetMaterial() : nullptr;
 	}
 
 	/** True when the material can render on Nanite meshes (issue #51 follow-up: the scout meshes are Nanite). */
@@ -71,7 +69,7 @@ void FSKKBScoutAssetsSpec::Define()
 		for (const FSKKBScoutAssetsSpecMesh& Expected : GSKKBScoutAssetsSpecMeshes)
 		{
 			UStaticMesh* Mesh = SKKBScoutAssetsSpecLoadMesh(Expected.Name);
-			if (!TestNotNull(*FString::Printf(TEXT("%s (run the Task 1 import script)"), Expected.Name), Mesh))
+			if (!TestNotNull(*FString::Printf(TEXT("%s (run the scout import, #51)"), Expected.Name), Mesh))
 			{
 				continue;
 			}
@@ -101,7 +99,7 @@ void FSKKBScoutAssetsSpec::Define()
 		for (const FSKKBScoutAssetsSpecSocket& Row : Expected)
 		{
 			UStaticMesh* Mesh = SKKBScoutAssetsSpecLoadMesh(Row.Mesh);
-			if (!TestNotNull(*FString::Printf(TEXT("%s (run the Task 1 import script)"), Row.Mesh), Mesh))
+			if (!TestNotNull(*FString::Printf(TEXT("%s (run the scout import, #51)"), Row.Mesh), Mesh))
 			{
 				continue;
 			}
@@ -126,8 +124,8 @@ void FSKKBScoutAssetsSpec::Define()
 		const TCHAR* GlowName = TEXT("M_SKKBShipGlow");
 		UMaterialInterface* VertexColor = SKKBScoutAssetsSpecLoadMaterial(VertexColorName);
 		UMaterialInterface* Glow = SKKBScoutAssetsSpecLoadMaterial(GlowName);
-		if (!TestNotNull(TEXT("M_SKKBPolyforkVertexColor (run the Task 1 import script)"), VertexColor)
-			|| !TestNotNull(TEXT("M_SKKBShipGlow (run the Task 1 import script)"), Glow))
+		if (!TestNotNull(TEXT("M_SKKBPolyforkVertexColor (run the scout import, #51)"), VertexColor)
+			|| !TestNotNull(TEXT("M_SKKBShipGlow (run the scout import, #51)"), Glow))
 		{
 			return;
 		}
@@ -137,6 +135,24 @@ void FSKKBScoutAssetsSpec::Define()
 		// and the glow. The instances inherit the flag from M_SKKBShipGlow.
 		TestTrue(TEXT("M_SKKBPolyforkVertexColor is used with Nanite"), SKKBScoutAssetsSpecUsesNanite(VertexColor));
 		TestTrue(TEXT("M_SKKBShipGlow is used with Nanite"), SKKBScoutAssetsSpecUsesNanite(Glow));
+
+		// The interface the runtime writes: the parent exposes Color (the instances' colours) and the scalar
+		// Intensity (the tuning's brightness written over the preview), and its emissive is Color x Intensity.
+		// A rebuild that dropped either parameter would leave every other test green while the glow died.
+		if (UMaterial* GlowParent = Cast<UMaterial>(Glow))
+		{
+			TArray<FMaterialParameterInfo> ScalarInfo;
+			TArray<FGuid> ScalarIds;
+			GlowParent->GetAllScalarParameterInfo(ScalarInfo, ScalarIds);
+			TestTrue(TEXT("M_SKKBShipGlow exposes the scalar Intensity"), ScalarInfo.ContainsByPredicate(
+				[](const FMaterialParameterInfo& Info) { return Info.Name == FName(TEXT("Intensity")); }));
+
+			TArray<FMaterialParameterInfo> VectorInfo;
+			TArray<FGuid> VectorIds;
+			GlowParent->GetAllVectorParameterInfo(VectorInfo, VectorIds);
+			TestTrue(TEXT("M_SKKBShipGlow exposes the vector Color"), VectorInfo.ContainsByPredicate(
+				[](const FMaterialParameterInfo& Info) { return Info.Name == FName(TEXT("Color")); }));
+		}
 
 		/** A mesh's slot count. */
 		struct FSKKBScoutAssetsSpecSlotCount
@@ -155,7 +171,7 @@ void FSKKBScoutAssetsSpec::Define()
 		for (const FSKKBScoutAssetsSpecSlotCount& Row : SlotCounts)
 		{
 			UStaticMesh* Mesh = SKKBScoutAssetsSpecLoadMesh(Row.Mesh);
-			if (!TestNotNull(*FString::Printf(TEXT("%s (run the Task 1 import script)"), Row.Mesh), Mesh))
+			if (!TestNotNull(*FString::Printf(TEXT("%s (run the scout import, #51)"), Row.Mesh), Mesh))
 			{
 				continue;
 			}
@@ -175,7 +191,8 @@ void FSKKBScoutAssetsSpec::Define()
 			}
 		}
 
-		/** A glow slot: the mesh and slot name the import must keep, the instance that must fill it, and its colour. */
+		/** A glow slot: the mesh and slot name the import must keep, the instance that must fill it, its colour and
+		 *  the instance's own preview Intensity (the tuning's start values replace it in play). */
 		struct FSKKBScoutAssetsSpecGlowSlot
 		{
 			const TCHAR* Mesh;
@@ -184,24 +201,25 @@ void FSKKBScoutAssetsSpec::Define()
 			uint8 Red;
 			uint8 Green;
 			uint8 Blue;
+			float PreviewIntensity;
 		};
 		const FSKKBScoutAssetsSpecGlowSlot GlowSlots[] =
 		{
-			{ TEXT("SM_SKKBScoutHull"), TEXT("M_Thruster"), TEXT("MI_SKKBScoutThruster"), 0xff, 0xb8, 0x4a },
-			{ TEXT("SM_SKKBScoutHull"), TEXT("M_NoseLens"), TEXT("MI_SKKBScoutNoseLens"), 0xbf, 0xf4, 0xff },
-			{ TEXT("SM_SKKBScoutHull"), TEXT("M_CanopyGlass"), TEXT("MI_SKKBScoutCanopy"), 0x7f, 0xf0, 0xff },
-			{ TEXT("SM_SKKBScoutDish"), TEXT("M_FeedBall"), TEXT("MI_SKKBScoutFeedBall"), 0xff, 0x4d, 0x4d },
+			{ TEXT("SM_SKKBScoutHull"), TEXT("M_Thruster"), TEXT("MI_SKKBScoutThruster"), 0xff, 0xb8, 0x4a, 2.f },
+			{ TEXT("SM_SKKBScoutHull"), TEXT("M_NoseLens"), TEXT("MI_SKKBScoutNoseLens"), 0xbf, 0xf4, 0xff, 2.f },
+			{ TEXT("SM_SKKBScoutHull"), TEXT("M_CanopyGlass"), TEXT("MI_SKKBScoutCanopy"), 0x7f, 0xf0, 0xff, 1.f },
+			{ TEXT("SM_SKKBScoutDish"), TEXT("M_FeedBall"), TEXT("MI_SKKBScoutFeedBall"), 0xff, 0x4d, 0x4d, 2.f },
 		};
 		for (const FSKKBScoutAssetsSpecGlowSlot& Row : GlowSlots)
 		{
 			UStaticMesh* Mesh = SKKBScoutAssetsSpecLoadMesh(Row.Mesh);
 			UMaterialInstanceConstant* Instance = Cast<UMaterialInstanceConstant>(
 				SKKBScoutAssetsSpecLoadMaterial(Row.Instance));
-			if (!TestNotNull(*FString::Printf(TEXT("%s (run the Task 1 import script)"), Row.Instance), Instance))
+			if (!TestNotNull(*FString::Printf(TEXT("%s (run the scout import, #51)"), Row.Instance), Instance))
 			{
 				continue;
 			}
-			if (TestNotNull(*FString::Printf(TEXT("%s (run the Task 1 import script)"), Row.Mesh), Mesh))
+			if (TestNotNull(*FString::Printf(TEXT("%s (run the scout import, #51)"), Row.Mesh), Mesh))
 			{
 				const FStaticMaterial* Found = nullptr;
 				for (const FStaticMaterial& Slot : Mesh->GetStaticMaterials())
@@ -235,6 +253,22 @@ void FSKKBScoutAssetsSpec::Define()
 			TestTrue(*FString::Printf(TEXT("%s overrides Color with %s, expected %s"), Row.Instance,
 				*ActualColor.ToString(), *ExpectedColor.ToString()),
 				bFoundColor && ActualColor.Equals(ExpectedColor, 0.01f));
+
+			// The instance's own preview Intensity (K2_GetScalarParameterValue is not exported to game modules).
+			float ActualIntensity = 0.f;
+			bool bFoundIntensity = false;
+			for (const FScalarParameterValue& Parameter : Instance->ScalarParameterValues)
+			{
+				if (Parameter.ParameterInfo.Name == FName(TEXT("Intensity")))
+				{
+					ActualIntensity = Parameter.ParameterValue;
+					bFoundIntensity = true;
+					break;
+				}
+			}
+			TestTrue(*FString::Printf(TEXT("%s overrides Intensity with %g, expected %g"), Row.Instance,
+				ActualIntensity, Row.PreviewIntensity),
+				bFoundIntensity && FMath::IsNearlyEqual(ActualIntensity, Row.PreviewIntensity, 1e-4f));
 		}
 	});
 
@@ -243,7 +277,7 @@ void FSKKBScoutAssetsSpec::Define()
 		for (const FSKKBScoutAssetsSpecMesh& Expected : GSKKBScoutAssetsSpecMeshes)
 		{
 			UStaticMesh* Mesh = SKKBScoutAssetsSpecLoadMesh(Expected.Name);
-			if (!TestNotNull(*FString::Printf(TEXT("%s (run the Task 1 import script)"), Expected.Name), Mesh))
+			if (!TestNotNull(*FString::Printf(TEXT("%s (run the scout import, #51)"), Expected.Name), Mesh))
 			{
 				continue;
 			}

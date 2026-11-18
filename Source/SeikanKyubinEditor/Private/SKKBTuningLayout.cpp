@@ -275,7 +275,7 @@ namespace SKKBTuningLayout
 		}
 		if (Group == ModelMotionCategory)
 		{
-			return LOCTEXT("ModelMotion", "Model Motion");
+			return LOCTEXT("ModelMotion", "Part Motion");
 		}
 		if (Group == SKKBBodyCategory)
 		{

@@ -69,10 +69,11 @@ USKKBShipTuning::USKKBShipTuning()
 	DustLineWidthM = 0.15f;
 	DustAlpha = 0.5f;
 	DustWhiteness = 1.f;
-	// The scout model's motion and glow (#51): start values for the user to judge in PIE (design 6).
+	// The scout model's motion and glow (#51): start values, judged in PIE.
 	WingSwingMaxDeg = 8.f;
-	// The swing gain is measured: the Task 8 PIE probe's pitch-up turn window (0.5 s in to 1.5 s, the soft pitch
-	// limit not reached before it) has a median up acceleration of 48.9 m/s^2, so 6 / 48.9 = 0.1227, rounded to 0.12.
+	// The swing gain is measured: a PIE probe (#51) measured a pitch-up turn window (0.5 s in to 1.5 s, the soft
+	// pitch limit not reached before it) with a median up acceleration of 48.9 m/s^2, so 6 / 48.9 = 0.1227, rounded
+	// to 0.12.
 	WingSwingGainDegPerMs2 = 0.12f;
 	WingSwingFrequencyHz = 2.f;
 	WingSwingDampingRatio = 0.4f;
@@ -84,7 +85,7 @@ USKKBShipTuning::USKKBShipTuning()
 	GlowNoseLensIntensity = 2.f;
 	GlowCanopyIntensity = 1.f;
 	GlowFeedBallIntensity = 2.f;
-	// Decision 9: the transport model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
+	// The scout model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;
 	// Prototype ship.radius: the collision sphere's radius, which is also its centre's height above the hull.

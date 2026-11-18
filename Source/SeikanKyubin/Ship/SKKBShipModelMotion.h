@@ -31,8 +31,10 @@ struct SEIKANKYUBIN_API FSKKBWingSwing
 
 	/**
 	 * One step of the spring. AccelUpMs2 is the reference point's acceleration along the model's up axis, m/s^2.
-	 * Dt <= 0 does nothing; Dt is capped at 0.25 s and split into substeps of at most 1/120 s. MaxDeg <= 0 keeps
-	 * the wing at 0.
+	 * A Dt that is not positive, or a non-finite AccelUpMs2, does nothing. Dt is capped at 0.25 s and split into
+	 * substeps of at most 1/120 s, and further so that each is at most 1 / (omega (1 + damping)) - the semi-implicit
+	 * Euler stability bound - so the spring is stable for every frequency and damping the details panel allows.
+	 * MaxDeg <= 0 keeps the wing at 0.
 	 */
 	void Step(float AccelUpMs2, float Dt, const FSKKBWingSwingParams& Params);
 
@@ -52,9 +54,9 @@ struct SEIKANKYUBIN_API FSKKBPointAccel
 	void Reset();
 
 	/**
-	 * PositionCm: the point's world position this frame; Dt: the frame time that ended at it. Dt <= 0 returns the
-	 * last result and changes nothing. The first two samples after a reset produce no raw value, so the third is
-	 * the first that can be non-zero.
+	 * PositionCm: the point's world position this frame; Dt: the frame time that ended at it. A Dt that is not
+	 * positive, or a non-finite position, returns the last result and changes nothing. The first two samples after a
+	 * reset produce no raw value, so the third is the first that can be non-zero.
 	 */
 	FVector Step(const FVector& PositionCm, float Dt);
 
@@ -73,12 +75,12 @@ private:
 /** The scout's radar dish: it turns without end and tilts between two limits. Plain C++, no UObject. */
 namespace SKKBDishMotion
 {
-	/** The yaw after TimeS at SpeedDegS, wrapped to [0, 360). */
+	/** The yaw after TimeS at SpeedDegS, wrapped to [0, 360): a value that would round to a full turn is 0. */
 	SEIKANKYUBIN_API float YawDeg(double TimeS, float SpeedDegS);
 
 	/**
 	 * The pitch as a smooth back-and-forth between MinDeg and MaxDeg over PeriodS:
-	 * Min + (Max - Min)(1 - cos(2 pi t / P)) / 2. PeriodS <= 0 returns MinDeg; MinDeg > MaxDeg is swapped.
+	 * Min + (Max - Min)(1 - cos(2 pi t / P)) / 2. PeriodS <= 0 returns the lower limit, and MinDeg > MaxDeg is swapped.
 	 */
 	SEIKANKYUBIN_API float PitchDeg(double TimeS, float MinDeg, float MaxDeg, float PeriodS);
 }

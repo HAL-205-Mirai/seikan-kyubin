@@ -13,7 +13,7 @@ enum class ESKKBAttachPoint : uint8
 {
 	/** Where cargo leaves the ship (#14). On the body: it follows the flight direction, not the model's bank. */
 	CargoMuzzle,
-	/** The visible wing tips, for trails (#18). On the visual root: they follow the model's bank and extra pitch. */
+	/** The visible wing tips, for trails (#18). On their wing: they follow its swing and the model's bank and extra pitch; on a ship whose wing mesh is empty, the visual root. */
 	WingTipLeft,
 	WingTipRight,
 	/** The centre of the held cargo ring. On the visual root: the ring follows the model's bank and extra pitch. */

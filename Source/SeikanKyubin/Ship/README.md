@@ -122,7 +122,7 @@ failure you did not mean.
   Camera.
 - **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`), and the
   scout's glow in Glow (`Glow*`).
-- **Model Motion** — the scout model's own motion: the wings' swing (`WingSwing*`) and the radar (`Dish*`).
+- **Part Motion** — the scout model's own motion: the wings' swing (`WingSwing*`) and the radar (`Dish*`).
 - **Body** — the plugin's `Body.*` values, in the subgroups Frame, Input, Camera Probe and Contact.
 
 A field the layout has not learned yet still shows: on the ship, in its group's **Other** subgroup; on the score,
@@ -220,7 +220,7 @@ files, compiles the localization, exports the `.po` files, and lists every entry
 never invents Japanese: write the missing entries in the `ja` `.po` files and run it again. An open editor shows
 newly compiled text only after a restart. Designers work in the Japanese editor; their guide is below.
 
-**Size and collision.** The ship's visible model is five meshes, all set on `BP_SKKBShip` (the ship owner's edit;
+**Size and collision.** The ship's visible model is five meshes, all set on `BP_SKKBShip` (the ship's maintainer's edit;
 setting a component's own mesh is overwritten on construction): `ShipModelMesh` is the hull and `ShipWingLeftMesh`,
 `ShipWingRightMesh`, `ShipDishBaseMesh` and `ShipDishMesh` are the wings and the radar, hung on sockets in the hull
 mesh (`WingLeft`, `WingRight`, `DishBase`) and in the radar base (`Dish`). `ModelRadiusM` is the **whole model's**
@@ -263,35 +263,40 @@ Acceleration up swings both tips down; a roll swings them opposite ways; steady 
 `WingSwingMaxDeg` is the limit at every moment, `WingSwingGainDegPerMs2` maps acceleration to a swing,
 `WingSwingFrequencyHz` is the spring's frequency and `WingSwingDampingRatio` its damping (below 1 overshoots a
 little, the "swing" feeling). The sign is the model's: a positive angle raises the wing tip. No gravity is added:
-in space there is no down. The spring integrates in fixed substeps of at most 1/120 s, so a low frame rate or a
-hitch does not blow it up.
+in space there is no down. The spring integrates in substeps of at most 1/120 s, shrunk further with its frequency
+and damping so that each is at most 1 / (omega (1 + zeta)) and at most 256 in all, so a low frame rate or a hitch
+does not blow it up at any setting the panel allows.
 
 **The radar.** The base turns without end at `DishYawSpeedDegS`: **positive is clockwise seen from above** (UE's
 positive yaw turns +X toward +Y; 45 is the start value). The dish pitches between `DishPitchMinDeg` and
 `DishPitchMaxDeg` on a sine of period `DishPitchPeriodS`; the two fields are clamped to 0..68 deg in the asset
 because more hits the yoke. A positive pitch raises the dish, which is a negative UE roll. Each ship starts at phase
-0, so the same numbers give the same picture in a test or a screenshot.
+0, so the same numbers give the same picture in a test or a screenshot. The angles are the total time at the current
+numbers, so a live edit of the speed or the period makes the dish jump (a `DishYawSpeedDegS` change moves it by the
+elapsed time times the change); restart PIE to see a new setting from phase 0.
 
 **Teleports, resets and spawns.** `OnFlightRelocated` (the flight's hook, called by `ResetTo` and `TeleportTo`)
 zeroes both wings and drops their acceleration history, so a jump never shows as a swing; the radar keeps its phase.
 A fresh ship starts level in `BeginPlay`, and the next two steps after a reset measure nothing.
 
-**Tick order.** The ship ticks first, then `ModelMotion` (post-physics), then `SpeedFx`; the speed effects add the
-other two as tick prerequisites, so the trails sample this frame's wing tips. Nothing makes the ship wait.
+**Tick order.** `ModelMotion` ticks after the ship (it adds the ship's tick as a prerequisite, in the post-physics
+group) and `SpeedFx` after `ModelMotion` (the pawn's `BeginPlay` adds that edge), so the trails sample this frame's
+wing tips. Nothing makes the ship wait.
 
 **Glow.** The hull's `M_Thruster`, `M_NoseLens` and `M_CanopyGlass` slots and the dish's `M_FeedBall` slot each get a
 dynamic material instance in a game world; the colours come from the material instances (`MI_SKKBScout*`) and the
 intensities from the tuning's `GlowThrusterIntensity`, `GlowNoseLensIntensity`, `GlowCanopyIntensity` and
-`GlowFeedBallIntensity`, which override the instances' preview `Intensity` at runtime. `ApplyShipTuning()` lights
+`GlowFeedBallIntensity`, which **replace** the instances' preview `Intensity` at runtime (the number is written
+straight into the instance's `Intensity` scalar; it is not a multiplier on the preview). `ApplyShipTuning()` lights
 them, so construction, `BeginPlay` and a live asset edit (the same edit-version check that re-applies the size) all
 reach them. A template (a class default, an archetype) and an editor world are left alone: the editor viewport (not
 PIE) shows the material instances' own preview intensity, and a ship placed in a map is lit only once it plays in a
-game world. Judge the colours and glow in PIE.
+game world. Judge the colours and glow in PIE. The instances are C++-only today: `Glow->GetGlowMaterial(SlotName)`
+returns a slot's material instance (it is not a `UFUNCTION`), for future glow work.
 
-**The scout assets.** They come from the Polyfork kit under CC BY 4.0; see `CREDITS.md` at the repository root. To
-change one, re-run `_tools\SKKBScoutShip\import_scout_ship.py` (outside the repo) and commit the saved assets. Do not
-use the Content Browser's **Reimport** on the scout meshes: it restores Interchange's generated collision and
-materials, which the import tool removes.
+**The scout assets.** They come from the Polyfork kit under CC BY 4.0; see `CREDITS.md` at the repository root. The
+scout meshes and materials are imported assets owned by the ship's maintainer: to change them, ask the maintainer.
+Never use the editor's **Reimport** on them: it restores Interchange's auto-generated collision and materials.
 
 ## 日本語の使い方
 
@@ -311,14 +316,14 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 ### PIE で数値を変える
 
 1. アセットをダブルクリックして開き、詳細（Details）パネルを表示します。
-2. PIE を開始し、詳細パネルで数値を変えます。飛行とカメラはその場で変わり、サイズ（見た目の大きさと当たり判定）もその場で変わります。エフェクト（翼端の軌跡とスピードライン）、発光の明るさ、機体の動き（翼の揺れとレーダー）も同じです。
+2. PIE を開始し、詳細パネルで数値を変えます。飛行とカメラはその場で変わり、サイズ（見た目の大きさと当たり判定）もその場で変わります。エフェクト（翼端の軌跡とスピードライン）、発光の明るさ、パーツの動き（翼の揺れとレーダー）も同じです。
 3. **摩擦（Friction）** と **反発（Restitution）** だけは、次に PIE を開始したとき（船が生まれ直すとき）に反映されます。
 4. PIE を停止しても変更は残ります。アセットは未保存になります。残したいときは Ctrl+S で保存します。いらないときは、変更が取り消し履歴に残っている間に Ctrl+Z を押すか、保存せずにエディタを閉じます。PIE を停止すると、PIE のオブジェクトが履歴に入っていた場合は取り消し履歴ごと消えることがあります。エディタを開いたまま変更を捨てたいときは、Content Browser でアセットを右クリックして **Advanced → Reload** を選びます。ディスク上のファイルから読み直し、未保存の変更があれば確認のうえ破棄します（PIE 中は使えません）。
 5. PIE をしていないエディタの画面では、変更がすぐ見た目に反映されないことがあります。確認は PIE で行ってください。
 
 ### 項目の並び
 
-- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ 機体の動き（Model Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）に分かれます。機体の動きは、翼の揺れ（WingSwing）とレーダー（Dish）に分かれます。
+- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。
 - 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
 - スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
 - まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。
@@ -329,6 +334,7 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 ### 気をつけること
 
 - アセットは1つのバイナリファイルで、ファイルロックはありません。同じアセットを同時に2人で編集すると競合し、片方の変更を失うおそれがあります。**一度に1人だけ**が編集し、編集を始める前に最新を pull してください。
+- レーダーの回転速度（DishYawSpeedDegS）や上下の周期（DishPitchPeriodS）を PIE 中に変えると、皿の向きがその場で飛びます。角度は「PIE 開始からの経過時間 × 今の値」で決まるためです。新しい値は PIE を開始し直すと最初から確認できます。
 - 保存しただけでは他の人には届きません。保存したアセットをコミットして共有します。Git の操作がわからないときは、保存してから担当のプログラマーに声をかけてください。
 
 ## Attach points
@@ -337,13 +343,15 @@ Named places on the ship, one scene component each, read with `GetAttachPoint(ES
 component) or `GetAttachPointTransform(...)` (its world transform); in Blueprint, **Get Attach Point** with a
 dropdown. Attach your effects to the component, or spawn things at its transform.
 
-- `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 3 m forward of the ship's centre); cargo
+- `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 1.8 m forward of the ship's centre; the nose
+  itself is about 1.4 m from the pivot); cargo
   leaves at `GetAttachPointTransform(ESKKBAttachPoint::CargoMuzzle)`. It follows the flight direction, not the
   model's bank, so cargo leaves where the ship is going.
 - `WingTipLeft` / `WingTipRight` — on their wings (`WingLeft` / `WingRight`), at the model's sides, read with
   `GetAttachPoint(ESKKBAttachPoint::WingTipLeft / WingTipRight)`. They follow the model's bank and extra pitch and
   the wing's own swing, so trails and speed effects leave from the visible wing tips; on a ship whose wing mesh is
-  empty they fall back to the visual root.
+  empty they fall back to the visual root. The tip offsets are fixed metres measured at `ModelRadiusM` 2.6: after a
+  size change the tips sit a few centimetres off the corners, so re-place them with `skkb.NudgeAttachPoint`.
 
 ### The table
 
@@ -352,7 +360,7 @@ Every point is a row in `SKKBShipAttachPoints.cpp`:
 ```cpp
 // { Point, Parent, Anchor, Offset (m)[, Mirror] },
 { ESKKBAttachPoint::CargoMuzzle, ESKKBAttachParent::Body, ESKKBAttachAnchor::Nose, FVector(0.4, 0.0, 0.0) },
-{ ESKKBAttachPoint::WingTipRight, ESKKBAttachParent::WingRight, ESKKBAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESKKBAttachPoint::WingTipLeft },
+{ ESKKBAttachPoint::WingTipRight, ESKKBAttachParent::WingRight, ESKKBAttachAnchor::Right, FVector(-0.4714, 0.0, -0.2977), ESKKBAttachPoint::WingTipLeft },
 ```
 
 - **Parent**: `Body` follows the flight direction; `Visual` (the plugin's `VisualRoot`) also follows the model's bank
@@ -381,7 +389,7 @@ others use: its name is the component's name and the value Blueprint pins store,
 3. Paste that row over the old one in `SKKBShipAttachPoints.cpp`, update the pinned rows in
    `SKKBShipAttachPoints.spec.cpp` ("pins the game's attach point rows"), and build once.
 
-**Do not edit `BP_SKKBShip`.** It is a binary asset owned by the ship's owner, and parallel edits conflict.
+**Do not edit `BP_SKKBShip`.** It is a binary asset owned by the ship's maintainer, and parallel edits conflict.
 Attach your own components in C++ at runtime instead; a `USKKBShipModuleComponent` joins the ship when it
 registers (see Adding input below).
 

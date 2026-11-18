@@ -8,9 +8,10 @@
 class USKKBShipTuning;
 
 /**
- * The tuning's four wing fields as swing parameters, with hand edits the details panel's limits would have stopped made
- * safe: a negative or non-finite limit, gain, frequency or damping becomes 0, so it can neither invert the spring nor
- * make it run away.
+ * The tuning's four wing fields as swing parameters, with hand edits the details panel's limits would have stopped
+ * made safe: a negative or non-finite limit or gain becomes 0, the frequency is clamped to the panel's 0.1-10 Hz
+ * (a hand-edited 0 would freeze the wing) and the damping to 0.05-3, so the spring can neither invert nor run away
+ * at the substep sizes Step uses.
  */
 SEIKANKYUBIN_API FSKKBWingSwingParams SKKBMakeWingSwingParams(const USKKBShipTuning& Numbers);
 
@@ -35,7 +36,8 @@ public:
 
 	/**
 	 * One step: measures each wing's reference point, steps its swing, advances the radar, writes the part rotations.
-	 * Dt <= 0 does nothing, and a wing or radar part without a mesh is skipped. The owner must be an ASKKBShipPawn.
+	 * A Dt that is not positive, or is non-finite, does nothing; a wing or radar part without a mesh is skipped. The
+	 * owner must be an ASKKBShipPawn.
 	 */
 	void StepMotion(float Dt);
 
@@ -44,6 +46,13 @@ public:
 	 * measure nothing; the radar keeps its phase. For a teleport, a respawn or a fresh spawn.
 	 */
 	void ResetMotion();
+
+	/**
+	 * Drops both wings' acceleration history without touching their angles, their rotations or the radar, so the next
+	 * two steps measure nothing. For a model edit that moves the wings' reference points in one frame (a size or yaw
+	 * change), which would otherwise read as a velocity spike.
+	 */
+	void ResetMeasurement();
 
 	/** The wing's angle from level, deg; + is its tip up. */
 	UFUNCTION(BlueprintCallable, Category = "Ship|Model Motion")

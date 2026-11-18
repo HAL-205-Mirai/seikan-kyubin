@@ -11,10 +11,22 @@ namespace
 	/** The dish's yoke: above this pitch it hits the yoke, so the tuning's limits are clamped here. */
 	constexpr float SKKBMotionDishPitchLimitDeg = 68.f;
 
+	/** The details panel's range for the spring's two fields; a hand-edited asset is clamped to the same range. */
+	constexpr float SKKBMotionWingFrequencyMinHz = 0.1f;
+	constexpr float SKKBMotionWingFrequencyMaxHz = 10.f;
+	constexpr float SKKBMotionWingDampingMin = 0.05f;
+	constexpr float SKKBMotionWingDampingMax = 3.f;
+
 	/** A hand edit can bypass the details panel's limits; a negative or non-finite value must not invert or blow up a spring. */
 	float SKKBMotionNonNegative(const float Value)
 	{
 		return FMath::IsFinite(Value) ? FMath::Max(0.f, Value) : 0.f;
+	}
+
+	/** A finite value clamped into the panel's range; a non-finite hand edit takes the range's safe (lower) end. */
+	float SKKBMotionClamp(const float Value, const float Min, const float Max)
+	{
+		return FMath::IsFinite(Value) ? FMath::Clamp(Value, Min, Max) : Min;
 	}
 
 	/** The pitch limits stay inside the yoke's range; the details panel clamps, but a hand-edited asset may not. */
@@ -29,8 +41,8 @@ FSKKBWingSwingParams SKKBMakeWingSwingParams(const USKKBShipTuning& Numbers)
 	FSKKBWingSwingParams Params;
 	Params.MaxDeg = SKKBMotionNonNegative(Numbers.WingSwingMaxDeg);
 	Params.GainDegPerMs2 = SKKBMotionNonNegative(Numbers.WingSwingGainDegPerMs2);
-	Params.FrequencyHz = SKKBMotionNonNegative(Numbers.WingSwingFrequencyHz);
-	Params.DampingRatio = SKKBMotionNonNegative(Numbers.WingSwingDampingRatio);
+	Params.FrequencyHz = SKKBMotionClamp(Numbers.WingSwingFrequencyHz, SKKBMotionWingFrequencyMinHz, SKKBMotionWingFrequencyMaxHz);
+	Params.DampingRatio = SKKBMotionClamp(Numbers.WingSwingDampingRatio, SKKBMotionWingDampingMin, SKKBMotionWingDampingMax);
 	return Params;
 }
 
@@ -63,7 +75,8 @@ void USKKBShipModelMotionComponent::TickComponent(float DeltaTime, ELevelTick Ti
 void USKKBShipModelMotionComponent::StepMotion(const float Dt)
 {
 	ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
-	if (!Ship || Dt <= 0.f)
+	// !(Dt > 0) rejects a NaN frame time too, before it can reach the radar's time or the wings' history.
+	if (!Ship || !(Dt > 0.f))
 	{
 		return;
 	}
@@ -116,10 +129,20 @@ void USKKBShipModelMotionComponent::ResetMotion()
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		WingSwings[Side].Reset();
+	}
+	ResetMeasurement();
+	WriteWingRotations();
+}
+
+void USKKBShipModelMotionComponent::ResetMeasurement()
+{
+	// The history only: the angles, the radar's time and the last step's telemetry stay, so a model edit leaves the
+	// wing where it is and the next two steps just measure nothing.
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
 		WingPointAccels[Side].Reset();
 		WingAccelUpMs2[Side] = 0.f;
 	}
-	WriteWingRotations();
 }
 
 void USKKBShipModelMotionComponent::StepWing(const int32 Side, const FTransform& RootWorld, const FVector& Up,

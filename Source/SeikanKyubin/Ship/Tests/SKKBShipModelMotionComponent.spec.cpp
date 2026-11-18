@@ -1,5 +1,7 @@
 #include "Misc/AutomationTest.h"
 
+#include <limits>
+
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -114,7 +116,7 @@ BEGIN_DEFINE_SPEC(FSKKBShipModelMotionComponentSpec, "SKKB.Ship.ModelMotionCompo
 		return Ship;
 	}
 
-	/** Registers a motion component on Ship the way Task 7 will register the subobject; a bare world never begins play. */
+	/** Registers a motion component on Ship the way the pawn registers its subobject; a bare world never begins play. */
 	USKKBShipModelMotionComponent* AddMotion(ASKKBShipPawn* Ship)
 	{
 		if (!Ship)
@@ -456,6 +458,29 @@ void FSKKBShipModelMotionComponentSpec::Define()
 			Motion->GetDishPitchDeg() <= 20.f + 1e-4f);
 	});
 
+	It("clamps hand-edited wing numbers to the panel's range", [this]()
+	{
+		USKKBShipTuning* Tuning = MakeTuning();
+		if (!TestNotNull(TEXT("the temp tuning"), Tuning))
+		{
+			return;
+		}
+
+		// A hand-edited asset can hold values the details panel would not: the conversion must clamp them, and a zero
+		// frequency must become the panel's floor rather than stop the spring.
+		Tuning->WingSwingFrequencyHz = 50.f;
+		Tuning->WingSwingDampingRatio = 0.f;
+		const FSKKBWingSwingParams High = SKKBMakeWingSwingParams(*Tuning);
+		TestEqual(TEXT("50 Hz clamps to 10"), High.FrequencyHz, 10.f, 0.f);
+		TestEqual(TEXT("zero damping clamps to 0.05"), High.DampingRatio, 0.05f, 0.f);
+
+		Tuning->WingSwingFrequencyHz = 0.f;
+		Tuning->WingSwingDampingRatio = 9.f;
+		const FSKKBWingSwingParams Low = SKKBMakeWingSwingParams(*Tuning);
+		TestEqual(TEXT("zero frequency clamps to 0.1, not 0"), Low.FrequencyHz, 0.1f, 0.f);
+		TestEqual(TEXT("damping 9 clamps to 3"), Low.DampingRatio, 3.f, 0.f);
+	});
+
 	It("uses an edited wing number next step", [this]()
 	{
 		UStaticMesh* Hull = MakeHull(TEXT("WingEditHull"));
@@ -543,6 +568,94 @@ void FSKKBShipModelMotionComponentSpec::Define()
 		TestEqual(TEXT("the last frame's length"), Motion->GetLastStepDt(), 1.f / 60.f, 1e-6f);
 		TestEqual(TEXT("the left acceleration matches the stand-alone filter"),
 			Motion->GetWingAccelUpMs2(true), static_cast<float>(ProbeAccelUp), 1e-4f);
+	});
+
+	It("drops the measurement when the model transform changes", [this]()
+	{
+		UStaticMesh* Hull = MakeHull(TEXT("ResizeHull"));
+		UStaticMesh* DishBase = MakeDishBase(TEXT("ResizeDishBase"));
+		UStaticMesh* WingLeft = CopyCube(TEXT("ResizeWingLeft"));
+		UStaticMesh* WingRight = CopyCube(TEXT("ResizeWingRight"));
+		UStaticMesh* Dish = CopyCube(TEXT("ResizeDish"));
+		USKKBShipTuning* Tuning = MakeTuning();
+		ASKKBShipPawn* Ship = SpawnWithParts(Hull, WingLeft, WingRight, DishBase, Dish, Tuning);
+		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("the temp tuning"), Tuning))
+		{
+			return;
+		}
+		// The ship's own component: ApplyShipTuning resets this one, not a test-added copy.
+		USKKBShipModelMotionComponent* Motion = Ship->ModelMotion;
+		if (!TestNotNull(TEXT("the ship's motion component"), Motion))
+		{
+			return;
+		}
+
+		// Constant 30 m/s^2 up for 0.5 s: the wings swing well past a degree.
+		for (int32 StepIndex = 1; StepIndex <= 30; ++StepIndex)
+		{
+			const double TimeS = StepIndex / 60.0;
+			SetRootHeight(Ship, 0.5 * 3000.0 * TimeS * TimeS);
+			Motion->StepMotion(1.f / 60.f);
+		}
+		TestTrue(TEXT("the climb left a swing"), FMath::Abs(Motion->GetWingAngleDeg(true)) > 1.f);
+		TestTrue(TEXT("the climb left a reading"), FMath::Abs(Motion->GetWingAccelUpMs2(true)) > 1.f);
+
+		// Doubling the model radius moves both wing reference points in one frame. Read as a velocity it would be a
+		// huge acceleration that pins the wings at their stop, so the measurement must restart instead.
+		Tuning->ModelRadiusM *= 2.f;
+		Tuning->NotifyEdited();
+		TestTrue(TEXT("the edit applies"), Ship->RefreshTuningIfChanged());
+		for (int32 StepIndex = 0; StepIndex < 2; ++StepIndex)
+		{
+			const double TimeS = (31 + StepIndex) / 60.0;
+			SetRootHeight(Ship, 0.5 * 3000.0 * TimeS * TimeS);
+			Motion->StepMotion(1.f / 60.f);
+			TestEqual(*FString::Printf(TEXT("step %d: nothing is measured on the left"), StepIndex),
+				Motion->GetWingAccelUpMs2(true), 0.f, 0.f);
+			TestEqual(*FString::Printf(TEXT("step %d: nothing is measured on the right"), StepIndex),
+				Motion->GetWingAccelUpMs2(false), 0.f, 0.f);
+		}
+		for (int32 StepIndex = 0; StepIndex < 30; ++StepIndex)
+		{
+			const double TimeS = (33 + StepIndex) / 60.0;
+			SetRootHeight(Ship, 0.5 * 3000.0 * TimeS * TimeS);
+			Motion->StepMotion(1.f / 60.f);
+			TestTrue(*FString::Printf(TEXT("step %d: the left wing stays off the stop: %.4f"), StepIndex,
+				Motion->GetWingAngleDeg(true)), FMath::Abs(Motion->GetWingAngleDeg(true)) < Tuning->WingSwingMaxDeg);
+			TestTrue(*FString::Printf(TEXT("step %d: the right wing stays off the stop: %.4f"), StepIndex,
+				Motion->GetWingAngleDeg(false)), FMath::Abs(Motion->GetWingAngleDeg(false)) < Tuning->WingSwingMaxDeg);
+		}
+		TestTrue(*FString::Printf(TEXT("the wings are still swinging: %.4f"), Motion->GetWingAngleDeg(true)),
+			FMath::Abs(Motion->GetWingAngleDeg(true)) > 1.f);
+	});
+
+	It("ignores a non-finite step", [this]()
+	{
+		UStaticMesh* Hull = MakeHull(TEXT("NaNHull"));
+		UStaticMesh* DishBase = MakeDishBase(TEXT("NaNDishBase"));
+		UStaticMesh* WingLeft = CopyCube(TEXT("NaNWingLeft"));
+		UStaticMesh* WingRight = CopyCube(TEXT("NaNWingRight"));
+		UStaticMesh* Dish = CopyCube(TEXT("NaNDish"));
+		USKKBShipTuning* Tuning = MakeTuning();
+		ASKKBShipPawn* Ship = SpawnWithParts(Hull, WingLeft, WingRight, DishBase, Dish, Tuning);
+		USKKBShipModelMotionComponent* Motion = AddMotion(Ship);
+		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("the motion component"), Motion))
+		{
+			return;
+		}
+
+		StepMotionTimes(Motion, 10);
+		const int64 Steps = Motion->GetStepCount();
+		const float LeftAngle = Motion->GetWingAngleDeg(true);
+		const float DishYaw = Motion->GetDishYawDeg();
+		const float LastStepDt = Motion->GetLastStepDt();
+
+		// A NaN frame time must not reach the spring, the filter or the radar: the step does nothing at all.
+		Motion->StepMotion(std::numeric_limits<float>::quiet_NaN());
+		TestEqual(TEXT("a NaN step runs nothing"), Motion->GetStepCount(), Steps);
+		TestEqual(TEXT("a NaN step keeps the angle"), Motion->GetWingAngleDeg(true), LeftAngle, 0.f);
+		TestEqual(TEXT("a NaN step keeps the radar"), Motion->GetDishYawDeg(), DishYaw, 0.f);
+		TestEqual(TEXT("a NaN step keeps the last step time"), Motion->GetLastStepDt(), LastStepDt, 0.f);
 	});
 }
 

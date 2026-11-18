@@ -49,8 +49,9 @@ BEGIN_DEFINE_SPEC(FSKKBShipPartsSpec, "SKKB.Ship.Parts",
 		return Copy;
 	}
 
-	/** Adds a socket at Location (cm, Mesh's own frame) to a mesh copy. */
-	static void AddSocket(UStaticMesh* Mesh, const FName Name, const FVector& Location)
+	/** Adds a socket at Location (cm, Mesh's own frame), turned by Rotation, to a mesh copy. */
+	static void AddSocket(UStaticMesh* Mesh, const FName Name, const FVector& Location,
+		const FRotator& Rotation = FRotator::ZeroRotator)
 	{
 		if (!Mesh)
 		{
@@ -59,6 +60,7 @@ BEGIN_DEFINE_SPEC(FSKKBShipPartsSpec, "SKKB.Ship.Parts",
 		UStaticMeshSocket* Socket = NewObject<UStaticMeshSocket>(Mesh);
 		Socket->SocketName = Name;
 		Socket->RelativeLocation = Location;
+		Socket->RelativeRotation = Rotation;
 		Mesh->AddSocket(Socket);
 	}
 
@@ -244,6 +246,70 @@ void FSKKBShipPartsSpec::Define()
 			Ship->GetPartComponent(ESKKBShipPart::Dish)->GetComponentLocation().Equals(ExpectedDish, 1e-3));
 	});
 
+	It("composes the dish's sockets child first", [this]()
+	{
+		// A rotated DishBase socket and a nonzero dish offset do not commute, so only composing the dish's socket
+		// first and the base's socket second matches the assembled components (and their rest bounds).
+		UStaticMesh* Hull = CopyCube(TEXT("ChainHull"));
+		AddSocket(Hull, ASKKBShipPawn::WingLeft, FVector(50.0, 0.0, 0.0));
+		AddSocket(Hull, ASKKBShipPawn::WingRight, FVector(-50.0, 0.0, 0.0));
+		AddSocket(Hull, ASKKBShipPawn::DishBase, FVector(0.0, 0.0, 50.0), FRotator(0.0, 90.0, 0.0));
+		UStaticMesh* DishBase = CopyCube(TEXT("ChainDishBase"));
+		AddSocket(DishBase, ASKKBShipPawn::Dish, FVector(10.0, 0.0, 0.0));
+		UStaticMesh* WingLeft = CopyCube(TEXT("ChainWingLeft"));
+		UStaticMesh* WingRight = CopyCube(TEXT("ChainWingRight"));
+		UStaticMesh* Dish = CopyCube(TEXT("ChainDish"));
+		USKKBShipTuning* Tuning = MakeTuning();
+		ASKKBShipPawn* Ship = SpawnWithParts(Hull, WingLeft, WingRight, DishBase, Dish, Tuning);
+		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("the temp tuning"), Tuning))
+		{
+			return;
+		}
+
+		const FTransform DishInBase(FRotator::ZeroRotator, FVector(10.0, 0.0, 0.0));
+		const FTransform BaseInHull(FRotator(0.0, 90.0, 0.0), FVector(0.0, 0.0, 50.0));
+		const FTransform InHull = Ship->ComputePartRestTransformInHull(ESKKBShipPart::Dish);
+		TestTrue(*FString::Printf(TEXT("the dish's rest transform %s, expected %s"), *InHull.ToString(),
+			*(DishInBase * BaseInHull).ToString()), InHull.Equals(DishInBase * BaseInHull, 1e-4));
+
+		// The component chain is the ground truth: the same transform through the model.
+		const FTransform Rest = Ship->ComputePartRestTransform(ESKKBShipPart::Dish);
+		const FTransform Component = RelativeToVisual(Ship->GetPartComponent(ESKKBShipPart::Dish), Ship->GetVisualRoot());
+		TestTrue(*FString::Printf(TEXT("the dish's rest transform %s, its component %s"),
+			*Rest.ToString(), *Component.ToString()), Rest.Equals(Component, 1e-3));
+	});
+
+	It("keeps the parts out of collision", [this]()
+	{
+		UStaticMesh* Hull = MakeHull(TEXT("CollisionHull"));
+		UStaticMesh* DishBase = MakeDishBase(TEXT("CollisionDishBase"));
+		UStaticMesh* WingLeft = CopyCube(TEXT("CollisionWingLeft"));
+		UStaticMesh* WingRight = CopyCube(TEXT("CollisionWingRight"));
+		UStaticMesh* Dish = CopyCube(TEXT("CollisionDish"));
+		USKKBShipTuning* Tuning = MakeTuning();
+		ASKKBShipPawn* Ship = SpawnWithParts(Hull, WingLeft, WingRight, DishBase, Dish, Tuning);
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+
+		// Visual only: the body carries the collision and the mass.
+		for (const ESKKBShipPart Part : { ESKKBShipPart::WingLeft, ESKKBShipPart::WingRight,
+			ESKKBShipPart::DishBase, ESKKBShipPart::Dish })
+		{
+			const UStaticMeshComponent* Component = Ship->GetPartComponent(Part);
+			const int32 PartIndex = static_cast<int32>(Part);
+			if (!TestNotNull(*FString::Printf(TEXT("part %d's component"), PartIndex), Component))
+			{
+				continue;
+			}
+			TestTrue(*FString::Printf(TEXT("part %d has no collision"), PartIndex),
+				Component->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+			TestFalse(*FString::Printf(TEXT("part %d generates no overlap events"), PartIndex),
+				Component->GetGenerateOverlapEvents());
+		}
+	});
+
 	It("sizes the whole model", [this]()
 	{
 		UStaticMesh* Hull = MakeHull(TEXT("BoundsHull"));
@@ -291,8 +357,10 @@ void FSKKBShipPartsSpec::Define()
 	It("warns once and uses the origin for a missing socket", [this]()
 	{
 		// One hull without sockets, its own ship: the warning must name the socket once per ship, so the second
-		// ApplyShipTuning must not add another (the automation report fails on a count other than one).
-		AddExpectedMessage(TEXT("WingLeft"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+		// ApplyShipTuning must not add another (the automation report fails on a count other than one). The expected
+		// text includes the words around the socket name: the part mesh's own name (NoSocketWingLeft) also
+		// contains "WingLeft", so a message naming only the mesh would satisfy the shorter substring.
+		AddExpectedMessage(TEXT("has no WingLeft socket"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
 		UStaticMesh* Hull = CopyCube(TEXT("NoSocketHull"));
 		UStaticMesh* WingLeft = CopyCube(TEXT("NoSocketWingLeft"));
 		USKKBShipTuning* Tuning = MakeTuning();

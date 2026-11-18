@@ -45,8 +45,8 @@ msgstr "Effects"
 #. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(264)
 #: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(264)
 msgctxt "SKKBTuningLayout,ModelMotion"
-msgid "Model Motion"
-msgstr "Model Motion"
+msgid "Part Motion"
+msgstr "Part Motion"
 
 #. Key:	Body
 #. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(247)

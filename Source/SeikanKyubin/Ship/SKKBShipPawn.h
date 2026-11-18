@@ -49,10 +49,11 @@ enum class ESKKBShipPart : uint8
 };
 
 /**
- * The game's ship: the flight plugin's ship with the game's visible transport model and the attach points gameplay
+ * The game's ship: the flight plugin's ship with the game's visible scout model and the attach points gameplay
  * reads, plus the distance to the solar system's centre the HUD shows. The attach points come from the table in
  * SKKBShipAttachPoints.cpp: each is placed on the model (its nose, its sides...) plus an offset, and hangs on the
- * body (follows the flight direction) or on the plugin's VisualRoot (also follows the model's bank and extra pitch).
+ * body (follows the flight direction), on the plugin's VisualRoot (also follows the model's bank and extra pitch) or
+ * on a wing (follows its swing too).
  */
 UCLASS(Blueprintable)
 class SEIKANKYUBIN_API ASKKBShipPawn : public AFlightShipPawn
@@ -95,8 +96,8 @@ public:
 
 	/**
 	 * The game tuning this ship flies with: Tuning when it is a USKKBShipTuning, else USKKBShipTuning's class
-	 * defaults (the size and effects numbers; a plain UFlightControlTuning still supplies Body and Control). Never
-	 * null.
+	 * defaults (the size, motion, glow and effects numbers; a plain UFlightControlTuning still supplies Body and
+	 * Control). Never null.
 	 */
 	const USKKBShipTuning* GetShipNumbers() const;
 
@@ -175,8 +176,9 @@ public:
 
 	/**
 	 * Writes the numbers onto the components: the model's transform, the body's collision scale with the visual
-	 * root, the camera and the body-parented attach points compensating for it, and the attach points.
-	 * OnConstruction, BeginPlay and Tick (through RefreshTuningIfChanged) call it.
+	 * root, the camera and the body-parented attach points compensating for it, the attach points, and the glow's
+	 * intensities. A model transform that changed drops both wings' acceleration history, so a live size or yaw edit
+	 * does not read as a swing. OnConstruction, BeginPlay and Tick (through RefreshTuningIfChanged) call it.
 	 *
 	 * The actor's scale is owned by CollisionRadiusM: the body is the root, so a scale on the spawn transform or on
 	 * a placed ship is replaced by the collision scale.
@@ -271,7 +273,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ship|Input")
 	bool IsInputContextActive(const UInputMappingContext* Context) const;
 
-	/** The visible transport model. Visual only: no collision and no overlap events. */
+	/** The visible scout model. Visual only: no collision and no overlap events. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<UStaticMeshComponent> ShipModel;
 
@@ -403,6 +405,10 @@ private:
 	/** What ApplyShipTuning last applied, so Tick notices a swapped asset or an edit (GetEditVersion). */
 	TWeakObjectPtr<UFlightControlTuning> AppliedTuning;
 	uint32 AppliedEditVersion = 0;
+
+	/** The model transform ApplyShipTuning last wrote, so a live size, yaw or mesh edit can drop the wings' measurement. */
+	FTransform AppliedModelTransform = FTransform::Identity;
+	bool bHasAppliedModelTransform = false;
 
 	/** Said once per ship: Tuning was empty, so it flies the USKKBShipTuning class defaults. */
 	bool bWarnedNoTuning = false;
