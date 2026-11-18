@@ -177,20 +177,27 @@ namespace SKKBExpresswayMath
 		return FVector2D(Turn, Pitch);
 	}
 
-	FVector StrafeTargetMs(const FVector& FlowDir, float Turn, float Pitch, double StrafeSpeedMs)
+	void SlideFrame(const FVector& FlowDir, FVector& OutUp, FVector& OutRight)
 	{
 		// The flow has no up of its own: take world +Z and remove the part along the flow. A vertical flow leaves
 		// nothing, so +X stands in and the slide stays finite.
-		FVector Up = FVector::UpVector - FlowDir * FVector::DotProduct(FlowDir, FVector::UpVector);
-		if (Up.Size() < 1.0e-3)
+		OutUp = FVector::UpVector - FlowDir * FVector::DotProduct(FlowDir, FVector::UpVector);
+		if (OutUp.Size() < 1.0e-3)
 		{
-			Up = FVector::ForwardVector;
+			OutUp = FVector::ForwardVector;
 		}
 		else
 		{
-			Up.Normalize();
+			OutUp.Normalize();
 		}
-		const FVector Right = FVector::CrossProduct(Up, FlowDir);
+		OutRight = FVector::CrossProduct(OutUp, FlowDir);
+	}
+
+	FVector StrafeTargetMs(const FVector& FlowDir, float Turn, float Pitch, double StrafeSpeedMs)
+	{
+		FVector Up;
+		FVector Right;
+		SlideFrame(FlowDir, Up, Right);
 		const double ClampedTurn = FMath::Clamp(static_cast<double>(Turn), -1.0, 1.0);
 		const double ClampedPitch = FMath::Clamp(static_cast<double>(Pitch), -1.0, 1.0);
 		return (Right * ClampedTurn + Up * ClampedPitch) * ExpresswayMathNonNegative(StrafeSpeedMs);

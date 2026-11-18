@@ -7,6 +7,7 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Expressway/SKKBExpresswayShapeHandles.h"
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
@@ -233,6 +234,9 @@ ASKKBExpressway::ASKKBExpressway()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+
+	// The marker the editor's shape-handle visualizer binds to; it does nothing in play.
+	ShapeHandles = CreateDefaultSubobject<USKKBExpresswayShapeHandles>(TEXT("ShapeHandles"));
 
 	// The tube mesh is an open 100 cm tall, 100 cm across cylinder along its local Z, so PlaceTubeMesh scales it to
 	// the span the way it scaled the engine's cylinder. The markers are drawn on the engine's 100 cm plane; the gate

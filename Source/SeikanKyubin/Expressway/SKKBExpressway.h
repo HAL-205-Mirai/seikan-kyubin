@@ -10,6 +10,7 @@ class UMaterialInterface;
 class UProceduralMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class USKKBExpresswayShapeHandles;
 class USKKBExpresswayTuning;
 
 /**
@@ -207,6 +208,10 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> TubeFieldEndSphereB;
+
+	/** The editor's shape-handle marker: the visualizer binds to it and draws and drags the five shape values. */
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<USKKBExpresswayShapeHandles> ShapeHandles;
 
 	/** Which gravity-range shells the last placement could draw; the switch shows only these. */
 	uint32 FieldShellMask = 0;

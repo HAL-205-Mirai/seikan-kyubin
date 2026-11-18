@@ -46,6 +46,11 @@ namespace SKKBExpresswayMath
 	// +1 when riding from gate A to gate B, -1 the other way; the velocity decides first, then the nose.
 	SEIKANKYUBIN_API int32 RideSign(const FVector& Axis, const FVector& VelocityCmS, const FVector& Nose);
 
+	// The slide's frame across a flow: Up is world +Z with its part along FlowDir removed (world +X when FlowDir is
+	// vertical), and Right = Up x FlowDir. Both are unit and perpendicular; FlowDir must be unit. The shape handles
+	// use this same frame, so a change here moves both the slide and the handles.
+	SEIKANKYUBIN_API void SlideFrame(const FVector& FlowDir, FVector& OutUp, FVector& OutRight);
+
 	// The steer bias that turns the nose toward the flow: (Turn, Pitch) in [-1, 1], each an error angle divided by
 	// FullErrorDeg and clamped, then scaled by the assist clamped to [0, 0.95]. The yaw error is the signed angle
 	// about world +Z from the nose's horizontal part to the flow's, 0 when either is shorter than 1 mm and +180

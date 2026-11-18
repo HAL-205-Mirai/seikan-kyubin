@@ -108,6 +108,33 @@ and `GateB`, below). The defaults are the C++ class defaults, pinned by `SKKBExp
 | `TubeRadiusM` | m | 30 | A wider corridor and drawn tube: easier to stay in, easier to enter from the side. |
 | `TubeFieldRadiusM` | m | 80 | The tube's field reaches farther sideways and past each mouth; more ships are captured. |
 
+## Editing the shape in the viewport
+
+Select an expressway with the **Move** tool active and its five shape handles appear in the level viewport as
+coloured points, each joined to the centre its value is measured from by a line of its own colour:
+
+| Point | Field | Where the point sits |
+|---|---|---|
+| Yellow | `GateRadiusM` | on gate A's ring, and on gate B's ring |
+| Green | `GateFieldRadiusM` | on gate A's field sphere, on the far side from gate B |
+| Cyan | `FunnelLengthM` | below the axis at the gate end of each funnel; its line runs back to the tube's mouth |
+| Orange | `TubeRadiusM` | on the tube's wall at its middle |
+| Magenta | `TubeFieldRadiusM` | beside the tube at its middle |
+
+Click a point to select it; the translate gizmo then sits on it, and dragging the gizmo changes only that value
+along the point's own direction. The gate radius and the funnel each have a point at both ends. The cyan funnel
+point sits at its gate, below the axis (100 cm below when the tube radius is 0), and its line runs back to the
+tube's mouth: pull it outward to move both gates away from the tube and lengthen both funnels equally, so the tube
+and its mouths stay put and its length does not change; pull it inward to bring the gates onto the mouths. The
+value is shown beside the selected point ("Gate radius 30.0 m"). The tube, rings, funnels, markers and
+gravity-range shells rebuild while the handle moves, and the whole drag is one undo step. Dragging a radius point
+away from its centre raises the value; pulling it past the centre clamps it to 0, and the funnel stops at 0 when
+the gates reach the mouths. The points are drawn only with the actor selected and the Move tool active; they leave
+the `GateA`/`GateB` edit widgets and the details panel as they were. Clicking a gate's diamond ends a shape-handle
+selection, so the next drag moves the gate, not the shape. `GateA` starts on the actor's own pivot, so its diamond
+sits under the actor's translate gizmo: click the diamond (press and release) to hand the gizmo to the gate, then
+drag the gizmo; `GateB` has no such overlap.
+
 ## Tuning fields
 
 The feel lives in a `USKKBExpresswayTuning` asset: the pull, the flow and the exits. Defaults are the C++ class
