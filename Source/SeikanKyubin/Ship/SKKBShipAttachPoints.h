@@ -30,6 +30,10 @@ enum class ESKKBAttachParent : uint8
 	Body,
 	/** The plugin's VisualRoot: also follows the model's bank and extra pitch. */
 	Visual,
+	/** The left wing: follows its swing, and the visual root when the wing has no mesh. */
+	WingLeft,
+	/** The right wing: follows its swing, and the visual root when the wing has no mesh. */
+	WingRight,
 };
 
 /**
@@ -78,6 +82,12 @@ namespace SKKBAttachPoints
 	 * says whether Point is the row's mirror, and is set to false when no row makes Point.
 	 */
 	SEIKANKYUBIN_API const FSKKBAttachPointSpec* FindSpec(ESKKBAttachPoint Point, bool* bOutMirrored = nullptr);
+
+	/**
+	 * The parent Point hangs on: its row's parent, with WingLeft and WingRight swapped for the row's mirror; Body for
+	 * a point without a row.
+	 */
+	SEIKANKYUBIN_API ESKKBAttachParent GetParent(ESKKBAttachPoint Point);
 
 	/** Anchor's location (cm, ship's frame) on a model whose bounding box in the ship's frame is ModelBox. */
 	SEIKANKYUBIN_API FVector GetAnchorLocation(ESKKBAttachAnchor Anchor, const FBox& ModelBox);

@@ -10,7 +10,7 @@ TConstArrayView<FSKKBAttachPointSpec> SKKBAttachPoints::GetTable()
 		// { Point, Parent, Anchor, Offset (m)[, Mirror] },
 		// Cargo leaves 0.4 m ahead of the nose, as in the prototype (cargo.spawnOffset 1.4 u: nose at 1 u + 0.4 u).
 		{ ESKKBAttachPoint::CargoMuzzle, ESKKBAttachParent::Body, ESKKBAttachAnchor::Nose, FVector(0.4, 0.0, 0.0) },
-		{ ESKKBAttachPoint::WingTipRight, ESKKBAttachParent::Visual, ESKKBAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESKKBAttachPoint::WingTipLeft },
+		{ ESKKBAttachPoint::WingTipRight, ESKKBAttachParent::WingRight, ESKKBAttachAnchor::Right, FVector(0.0, 0.0, 0.0), ESKKBAttachPoint::WingTipLeft },
 		{ ESKKBAttachPoint::CargoRing, ESKKBAttachParent::Visual, ESKKBAttachAnchor::Origin, FVector(0.0, 0.0, 0.0) },
 	};
 	return Table;
@@ -39,6 +39,29 @@ const FSKKBAttachPointSpec* SKKBAttachPoints::FindSpec(const ESKKBAttachPoint Po
 		}
 	}
 	return nullptr;
+}
+
+ESKKBAttachParent SKKBAttachPoints::GetParent(const ESKKBAttachPoint Point)
+{
+	bool bMirrored = false;
+	const FSKKBAttachPointSpec* Spec = FindSpec(Point, &bMirrored);
+	if (!Spec)
+	{
+		return ESKKBAttachParent::Body;
+	}
+	// A mirrored point hangs on the other side's wing: the left tip is the right tip's row, mirrored across the hull.
+	if (bMirrored)
+	{
+		if (Spec->Parent == ESKKBAttachParent::WingLeft)
+		{
+			return ESKKBAttachParent::WingRight;
+		}
+		if (Spec->Parent == ESKKBAttachParent::WingRight)
+		{
+			return ESKKBAttachParent::WingLeft;
+		}
+	}
+	return Spec->Parent;
 }
 
 FVector SKKBAttachPoints::GetAnchorLocation(const ESKKBAttachAnchor Anchor, const FBox& ModelBox)

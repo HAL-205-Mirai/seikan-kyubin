@@ -295,8 +295,32 @@ void FSKKBShipAssetsSpec::Define()
 					continue;
 				}
 				TestEqualSensitive(*FString::Printf(TEXT("%s: %s's component name"), Which, *Name), Component->GetName(), Name);
-				const USceneComponent* Parent = Row->Parent == ESKKBAttachParent::Body ? Ship->GetBody() : Ship->GetVisualRoot();
-				TestTrue(*FString::Printf(TEXT("%s: %s on its row's parent"), Which, *Name), Component->GetAttachParent() == Parent);
+				// The row and the part meshes say where a point hangs: a wing point on its wing when that wing has a
+				// mesh, else on the visual root; Body points on the body, the rest on the visual root. An instance has
+				// been reconciled by construction, while the CDO runs no construction and keeps the constructor's
+				// graph - every non-body point on the visual root - though ResolveAttachParent still answers for an
+				// instance, as the Blueprint's meshes (not this run's construction) decide it.
+				const ESKKBAttachParent ParentKind = SKKBAttachPoints::GetParent(Point);
+				const USceneComponent* InstanceParent = Ship->GetVisualRoot();
+				if (ParentKind == ESKKBAttachParent::Body)
+				{
+					InstanceParent = Ship->GetBody();
+				}
+				else if (ParentKind == ESKKBAttachParent::WingLeft || ParentKind == ESKKBAttachParent::WingRight)
+				{
+					const ESKKBShipPart Wing = ParentKind == ESKKBAttachParent::WingLeft
+						? ESKKBShipPart::WingLeft
+						: ESKKBShipPart::WingRight;
+					InstanceParent = Ship->GetPartMesh(Wing) ? Ship->GetPartComponent(Wing) : Ship->GetVisualRoot();
+				}
+				TestTrue(*FString::Printf(TEXT("%s: %s's resolved parent"), Which, *Name),
+					Ship->ResolveAttachParent(Point) == InstanceParent);
+				const USceneComponent* const ConstructorParent = ParentKind == ESKKBAttachParent::Body
+					? Ship->GetBody()
+					: Ship->GetVisualRoot();
+				TestTrue(*FString::Printf(TEXT("%s: %s on %s"), Which, *Name,
+					Ship == ShipDefaults ? TEXT("the constructor's parent") : TEXT("its resolved parent")),
+					Component->GetAttachParent() == (Ship == ShipDefaults ? ConstructorParent : InstanceParent));
 				if (Ship != ShipDefaults)
 				{
 					// The placed location is in the ship's unscaled frame. A body-parented component's relative

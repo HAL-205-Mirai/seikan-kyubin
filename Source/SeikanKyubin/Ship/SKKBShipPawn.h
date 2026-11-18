@@ -26,6 +26,27 @@ class USKKBSpeedFxComponent;
 class USKKBExpresswayRiderComponent;
 
 /**
+ * The visible model's parts: the hull (ShipModel) and the four meshes that hang on its sockets. A part with no mesh
+ * is hidden and left out of the model's bounds; the hull is the model itself.
+ */
+UENUM()
+enum class ESKKBShipPart : uint8
+{
+	/** The hull, ShipModel. */
+	Hull,
+	/** The pilot's left wing, on the hull's WingLeft socket. */
+	WingLeft,
+	/** The pilot's right wing, on the hull's WingRight socket. */
+	WingRight,
+	/** The radar's turning base, on the hull's DishBase socket. */
+	DishBase,
+	/** The radar dish, on the dish base's Dish socket. */
+	Dish,
+
+	Count UMETA(Hidden)
+};
+
+/**
  * The game's ship: the flight plugin's ship with the game's visible transport model and the attach points gameplay
  * reads, plus the distance to the solar system's centre the HUD shows. The attach points come from the table in
  * SKKBShipAttachPoints.cpp: each is placed on the model (its nose, its sides...) plus an offset, and hangs on the
@@ -87,8 +108,44 @@ public:
 
 	virtual void PostLoad() override;
 
+	/** The socket names the parts hang on: WingLeft, WingRight and DishBase on the hull mesh, Dish on the dish base mesh. */
+	static const FName WingLeft;
+	static const FName WingRight;
+	static const FName DishBase;
+	static const FName Dish;
+
+	/** The component that shows Part; Hull is ShipModel. */
+	UStaticMeshComponent* GetPartComponent(ESKKBShipPart Part) const;
+
+	/** The mesh Part shows, as authored (ShipModelMesh for the hull); an empty part has none. */
+	UStaticMesh* GetPartMesh(ESKKBShipPart Part) const;
+
 	/**
-	 * ShipModel's transform relative to the visual root: the model mesh's bounds scaled to ModelRadiusM, turned by
+	 * Part's transform in the hull mesh's own frame (cm) at rest: its socket chain read from the meshes, identity for
+	 * the hull. A missing socket, or an empty hull for a part, is the parent's origin. CDO-safe.
+	 */
+	FTransform ComputePartRestTransformInHull(ESKKBShipPart Part) const;
+
+	/** Part's transform relative to the visual root at rest: ComputePartRestTransformInHull(Part) * ComputeModelTransform(). */
+	FTransform ComputePartRestTransform(ESKKBShipPart Part) const;
+
+	/**
+	 * Hull plus every part with a mesh, at rest, in the hull mesh's frame: the FBoxSphereBounds union in the order
+	 * hull, WingLeft, WingRight, DishBase, Dish, seeded from the first mesh present. Hull only: exactly the hull
+	 * mesh's bounds. Reads mesh properties and mesh sockets only, so it works on the CDO before construction has
+	 * assigned any component mesh. The dish uses the dish base mesh's socket when that mesh is set, else the dish
+	 * base's origin.
+	 */
+	FBoxSphereBounds ComputeModelLocalBounds() const;
+
+	/**
+	 * Where Point actually hangs: Body on the body, Visual on the visual root, WingLeft/WingRight on that wing
+	 * component when its mesh is set, else on the visual root. Reads the authored meshes, so it answers on the CDO too.
+	 */
+	USceneComponent* ResolveAttachParent(ESKKBAttachPoint Point) const;
+
+	/**
+	 * ShipModel's transform relative to the visual root: the whole model's bounds scaled to ModelRadiusM, turned by
 	 * ModelYawDeg and centred on the pivot. Identity without a model mesh.
 	 */
 	FTransform ComputeModelTransform() const;
@@ -158,7 +215,7 @@ public:
 	FVector ComputeAttachPointLocation(ESKKBAttachPoint Point) const;
 
 	/**
-	 * The visible model's bounding box in the ship's frame (cm), at rest: ShipModelMesh's bounds through
+	 * The whole model's bounding box in the ship's frame (cm), at rest: ComputeModelLocalBounds() through
 	 * ComputeModelTransform(). Invalid when there is no model mesh.
 	 */
 	FBox GetModelBox() const;
@@ -204,6 +261,38 @@ public:
 	/** The mesh ShipModel shows; left empty, the model shows nothing. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<UStaticMesh> ShipModelMesh;
+
+	/** The pilot's left wing, hanging on the hull's WingLeft socket. Visual only: no collision and no overlap events. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<UStaticMeshComponent> ShipWingLeft;
+
+	/** The pilot's right wing, hanging on the hull's WingRight socket. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<UStaticMeshComponent> ShipWingRight;
+
+	/** The radar's turning base, hanging on the hull's DishBase socket. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<UStaticMeshComponent> ShipDishBase;
+
+	/** The radar dish, hanging on the dish base's Dish socket. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<UStaticMeshComponent> ShipDish;
+
+	/** The mesh ShipWingLeft shows; left empty, the wing is hidden and out of the model's bounds. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<UStaticMesh> ShipWingLeftMesh;
+
+	/** The mesh ShipWingRight shows; left empty, the wing is hidden and out of the model's bounds. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<UStaticMesh> ShipWingRightMesh;
+
+	/** The mesh ShipDishBase shows; left empty, the base is hidden and out of the model's bounds. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<UStaticMesh> ShipDishBaseMesh;
+
+	/** The mesh ShipDish shows; left empty, the dish is hidden and out of the model's bounds. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<UStaticMesh> ShipDishMesh;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Boundary")
 	TObjectPtr<UMaterialInterface> WorldBoundaryMaterial;
@@ -263,8 +352,17 @@ private:
 	/** The current controller's enhanced input subsystem, or null when no local player is controlling the ship. */
 	UEnhancedInputLocalPlayerSubsystem* GetLocalPlayerInputSubsystem() const;
 
-	/** Writes every attach point's location; construction and the nudges call it. */
+	/**
+	 * Reconciles every attach point's parent with ResolveAttachParent, then writes its location and rest rotation;
+	 * construction and the nudges call it.
+	 */
 	void ApplyAttachPoints();
+
+	/** Socket's transform in Mesh's own frame, or identity when the mesh or the socket is missing. */
+	static FTransform FindSocketTransform(const UStaticMesh* Mesh, FName Socket);
+
+	/** Says once per ship when Part has a mesh but its parent mesh has no socket for it. */
+	void WarnIfPartSocketMissing(ESKKBShipPart Part);
 
 	/** Draws every attach point's axes and name for one frame (skkb.ShowAttachPoints). */
 	void DrawAttachPoints() const;
@@ -281,6 +379,9 @@ private:
 
 	/** Said once per ship: the body mesh has no simple sphere, so the collision's numbers do not match the hull. */
 	mutable bool bWarnedNoCollisionSphere = false;
+
+	/** Said once per ship: a part with a mesh has no socket on its parent mesh, so it sits at the parent's origin. */
+	bool bWarnedMissingPartSocket = false;
 
 	/** What ApplyShipTuning last applied, so Tick notices a swapped asset or an edit (GetEditVersion). */
 	TWeakObjectPtr<UFlightControlTuning> AppliedTuning;
