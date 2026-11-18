@@ -23,6 +23,10 @@ class USKKBExpresswayTuning;
  * second's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the
  * tube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields
  * and the tube's capsule. All of it is placed from the same FShape as the tube and the markers.
+ *
+ * The drawn tube, markers, rings and funnels are the debug look: the editor viewport draws them, while play hides them
+ * unless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook asks for them. The gravity-range shells keep their own
+ * switch.
  */
 UCLASS()
 class SEIKANKYUBIN_API ASKKBExpressway : public AActor
@@ -78,6 +82,25 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Expressway|Look")
 	void SetShowGravityRange(bool bShow);
+
+	/**
+	 * Shows the debug look in play: the drawn tube, its crash-test markers, the gate rings and the funnels. Off by
+	 * default, so PIE and the packaged game show only the real look; the editor viewport keeps drawing it. The
+	 * skkb.Expressway.ShowDebugLook console variable shows it in play too, in every build, while it is non-zero.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	bool bShowDebugLookInGame = false;
+
+	/** Shows the debug look in the editor viewport; off leaves only the real look. Play uses bShowDebugLookInGame. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	bool bShowDebugLookInEditor = true;
+
+	/**
+	 * Shows or hides the debug look in play at once and records the choice in bShowDebugLookInGame.
+	 * skkb.Expressway.ShowDebugLook shows it too.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Expressway|Look")
+	void SetShowDebugLookInGame(bool bShow);
 
 	/** Gate A, in the actor's own frame, cm: the near end of the tube. Drag either gate in the viewport. */
 	UPROPERTY(EditAnywhere, Category = "Expressway", meta = (MakeEditWidget))
@@ -224,6 +247,9 @@ private:
 
 	/** Shows the shells the last placement could draw when bShowGravityRange or the cvar asks for them. */
 	void UpdateFieldVisibility();
+
+	/** Hides the placed debug parts in play unless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook asks for them. */
+	void UpdateDebugLookVisibility();
 
 	/** Draws the gates, funnels, axis and pull fields while skkb.Expressway.Show is non-zero. Development builds only. */
 	void DrawDebugShape() const;

@@ -31,6 +31,11 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 	EConsoleVariableFlags SavedShowFieldsSetBy = ECVF_SetByConstructor;
 	bool bSavedShowFields = false;
 
+	/** The session's skkb.Expressway.ShowDebugLook value and set-by priority, restored in AfterEach. */
+	int32 SavedShowDebugLook = 0;
+	EConsoleVariableFlags SavedShowDebugLookSetBy = ECVF_SetByConstructor;
+	bool bSavedShowDebugLook = false;
+
 	/** A transient tuning that starts at the class defaults. */
 	USKKBExpresswayTuning* MakeTuning()
 	{
@@ -70,6 +75,19 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 		return Expressway;
 	}
 
+	/** Every part the debug-look switch controls: the tube, its markers, both gate rings and both funnels. */
+	TArray<USceneComponent*> GetDebugLookParts(ASKKBExpressway& Expressway) const
+	{
+		return {
+			Expressway.GetTubeMesh(),
+			Expressway.FindComponentByClass<UInstancedStaticMeshComponent>(),
+			Expressway.GetGateRing(0),
+			Expressway.GetGateRing(1),
+			Expressway.GetFunnelMesh(0),
+			Expressway.GetFunnelMesh(1),
+		};
+	}
+
 END_DEFINE_SPEC(FExpresswayActorSpec)
 
 void FExpresswayActorSpec::Define()
@@ -93,6 +111,20 @@ void FExpresswayActorSpec::Define()
 				(static_cast<uint32>(ShowFields->GetFlags()) & ~static_cast<uint32>(ECVF_SetByMask))
 				| static_cast<uint32>(ECVF_SetByCode)));
 			ShowFields->Set(0, ECVF_SetByCode);
+		}
+		// skkb.Expressway.ShowDebugLook is process state too: same save, priority normalisation and reset, so a
+		// session that switched the debug look on neither fails these tests nor loses its value.
+		if (IConsoleVariable* ShowDebugLook =
+			IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Expressway.ShowDebugLook")))
+		{
+			SavedShowDebugLook = ShowDebugLook->GetInt();
+			SavedShowDebugLookSetBy = static_cast<EConsoleVariableFlags>(
+				ShowDebugLook->GetFlags() & ECVF_SetByMask);
+			bSavedShowDebugLook = true;
+			ShowDebugLook->SetFlags(static_cast<EConsoleVariableFlags>(
+				(static_cast<uint32>(ShowDebugLook->GetFlags()) & ~static_cast<uint32>(ECVF_SetByMask))
+				| static_cast<uint32>(ECVF_SetByCode)));
+			ShowDebugLook->Set(0, ECVF_SetByCode);
 		}
 	});
 
@@ -120,6 +152,19 @@ void FExpresswayActorSpec::Define()
 				ShowFields->Set(SavedShowFields, SavedShowFieldsSetBy);
 			}
 			bSavedShowFields = false;
+		}
+		// Restore skkb.Expressway.ShowDebugLook the same way: lower the priority first, then set the saved value.
+		if (bSavedShowDebugLook)
+		{
+			if (IConsoleVariable* ShowDebugLook =
+				IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Expressway.ShowDebugLook")))
+			{
+				ShowDebugLook->SetFlags(static_cast<EConsoleVariableFlags>(
+					(static_cast<uint32>(ShowDebugLook->GetFlags()) & ~static_cast<uint32>(ECVF_SetByMask))
+					| static_cast<uint32>(SavedShowDebugLookSetBy)));
+				ShowDebugLook->Set(SavedShowDebugLook, SavedShowDebugLookSetBy);
+			}
+			bSavedShowDebugLook = false;
 		}
 	});
 
@@ -1030,6 +1075,167 @@ void FExpresswayActorSpec::Define()
 			TestEqual(TEXT("a zero field's tube cylinder is the tube radius"),
 				ZeroCylinder->GetComponentTransform().GetScale3D(), FVector(60.0, 60.0, 1800.0), 1.0e-3f);
 		}
+	});
+
+	It("hides the debug look in play by default", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 50.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+
+		for (USceneComponent* Part : GetDebugLookParts(*Expressway))
+		{
+			if (!TestNotNull(TEXT("a debug look part"), Part))
+			{
+				return;
+			}
+			// The flag keeps meaning "this part has something to draw"; the game hides the part with bHiddenInGame.
+			TestTrue(TEXT("the part has something to draw"), Part->GetVisibleFlag());
+			TestTrue(TEXT("the part is hidden in game by default"), Part->bHiddenInGame);
+		}
+	});
+
+	It("shows the debug look in play from bShowDebugLookInGame", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 50.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		const TArray<USceneComponent*> Parts = GetDebugLookParts(*Expressway);
+		for (USceneComponent* Part : Parts)
+		{
+			if (!TestNotNull(TEXT("a debug look part"), Part))
+			{
+				return;
+			}
+		}
+
+		Expressway->SetShowDebugLookInGame(true);
+		TestTrue(TEXT("the property follows the call"), Expressway->bShowDebugLookInGame);
+		for (USceneComponent* Part : Parts)
+		{
+			TestFalse(TEXT("the part shows in game"), Part->bHiddenInGame);
+		}
+
+		Expressway->SetShowDebugLookInGame(false);
+		TestFalse(TEXT("the property follows the second call"), Expressway->bShowDebugLookInGame);
+		for (USceneComponent* Part : Parts)
+		{
+			TestTrue(TEXT("the part hides in game again"), Part->bHiddenInGame);
+		}
+	});
+
+	It("shows the debug look in play from skkb.Expressway.ShowDebugLook", [this]()
+	{
+		IConsoleVariable* ShowDebugLook =
+			IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Expressway.ShowDebugLook"));
+		if (!TestNotNull(TEXT("skkb.Expressway.ShowDebugLook"), ShowDebugLook))
+		{
+			return;
+		}
+		// The cvar is not a cheat: it exists in every build. The spec saved the session's value and priority in
+		// BeforeEach, starts every test at 0, and AfterEach restores both (so a session that set the cvar to 1 neither
+		// fails this test nor loses its value).
+		TestEqual(TEXT("the test's baseline is 0"), ShowDebugLook->GetInt(), 0);
+
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 50.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		const TArray<USceneComponent*> Parts = GetDebugLookParts(*Expressway);
+		for (USceneComponent* Part : Parts)
+		{
+			if (!TestNotNull(TEXT("a debug look part"), Part))
+			{
+				return;
+			}
+			TestTrue(TEXT("the part starts hidden in game"), Part->bHiddenInGame);
+		}
+
+		ShowDebugLook->Set(1, ECVF_SetByCode);
+		Expressway->Tick(0.016f);
+		for (USceneComponent* Part : Parts)
+		{
+			TestFalse(TEXT("the cvar shows the part in game"), Part->bHiddenInGame);
+		}
+
+		ShowDebugLook->Set(0, ECVF_SetByCode);
+		Expressway->Tick(0.016f);
+		for (USceneComponent* Part : Parts)
+		{
+			TestTrue(TEXT("the cvar hides the part in game"), Part->bHiddenInGame);
+		}
+	});
+
+#if WITH_EDITOR
+	It("keeps the debug look in the editor unless bShowDebugLookInEditor is off", [this]()
+	{
+		UWorld* EditorWorld = UWorld::CreateWorld(EWorldType::Editor, false);
+		if (!TestNotNull(TEXT("editor world"), EditorWorld))
+		{
+			return;
+		}
+		ASKKBExpressway* Expressway =
+			EditorWorld->SpawnActor<ASKKBExpressway>(ASKKBExpressway::StaticClass(), FTransform::Identity);
+		if (!TestNotNull(TEXT("editor-world expressway"), Expressway)
+			|| !TestNotNull(TEXT("tube mesh"), Expressway->GetTubeMesh()))
+		{
+			EditorWorld->DestroyWorld(false);
+			return;
+		}
+
+		// A non-game world draws the debug look unless the actor's editor switch turns it off.
+		TestTrue(TEXT("the tube draws in the editor"), Expressway->GetTubeMesh()->GetVisibleFlag());
+
+		Expressway->bShowDebugLookInEditor = false;
+		Expressway->RerunConstructionScripts();
+		TestFalse(TEXT("the editor switch hides the tube"), Expressway->GetTubeMesh()->GetVisibleFlag());
+
+		EditorWorld->DestroyWorld(false);
+	});
+#endif
+
+	It("leaves the gravity-range shells to their own switch", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.GateFieldRadiusM = 80.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		UStaticMeshComponent* GateField = Expressway->GetGateFieldSphere(0);
+		if (!TestNotNull(TEXT("gate field shell"), GateField))
+		{
+			return;
+		}
+		TestFalse(TEXT("the debug look is off in play"), Expressway->bShowDebugLookInGame);
+
+		Expressway->SetShowGravityRange(true);
+		TestTrue(TEXT("the shell's own switch shows it"), GateField->GetVisibleFlag());
+		TestFalse(TEXT("the debug look's in-game hiding leaves the shell alone"), GateField->bHiddenInGame);
 	});
 
 	It("gives the gate, funnel and field components no collision", [this]()

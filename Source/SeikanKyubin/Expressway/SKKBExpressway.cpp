@@ -107,14 +107,19 @@ namespace
 		return Mesh;
 	}
 
-	/** What every drawing-only look component shares: no collision, no shadows, no navigation, hidden until placed. */
-	void ConfigureLookComponent(UPrimitiveComponent* Component)
+	/**
+	 * What every drawing-only look component shares: no collision, no shadows, no navigation, hidden until placed.
+	 * A debug-look part is also hidden in game until a switch asks for it; the gravity-range shells are not, because
+	 * their own switches show them in play.
+	 */
+	void ConfigureLookComponent(UPrimitiveComponent* Component, const bool bDebugLook = false)
 	{
 		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Component->SetGenerateOverlapEvents(false);
 		Component->SetCanEverAffectNavigation(false);
 		Component->SetCastShadow(false);
 		Component->SetVisibility(false);
+		Component->SetHiddenInGame(bDebugLook);
 	}
 
 	/**
@@ -218,6 +223,15 @@ namespace
 		TEXT("skkb.Expressway.ShowFields"), 0,
 		TEXT("1: shows every expressway's gravity-range shells in play."),
 		ECVF_Default);
+
+	/**
+	 * The debug look's switch in play. Like ShowFields it is not a cheat and is not compiled out of Shipping: the
+	 * tube, markers, rings and funnels are debug references a packaged game can still be asked to show.
+	 */
+	TAutoConsoleVariable<int32> CVarExpresswayShowDebugLook(
+		TEXT("skkb.Expressway.ShowDebugLook"), 0,
+		TEXT("1: shows every expressway's debug look (tube, markers, gate rings and funnels) in play."),
+		ECVF_Default);
 }
 
 #if ENABLE_DRAW_DEBUG
@@ -267,47 +281,40 @@ ASKKBExpressway::ASKKBExpressway()
 	GateMaterial = GateMaterialAssetFinder.Object;
 	FieldMaterial = FieldMaterialAssetFinder.Object;
 
+	// The tube and the markers are debug look like the rings and funnels, so they start hidden in game too.
 	TubeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TubeMesh"));
 	TubeMesh->SetupAttachment(GetRootComponent());
 	TubeMesh->SetStaticMesh(TubeMeshAsset);
 	TubeMesh->SetMaterial(0, TubeMaterial);
-	TubeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	TubeMesh->SetGenerateOverlapEvents(false);
-	TubeMesh->SetCanEverAffectNavigation(false);
-	TubeMesh->SetCastShadow(false);
-	TubeMesh->SetVisibility(false);
+	ConfigureLookComponent(TubeMesh, true);
 
 	Markers = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Markers"));
 	Markers->SetupAttachment(GetRootComponent());
 	Markers->SetStaticMesh(MarkerAssetFinder.Object);
 	Markers->SetMaterial(0, MarkerMaterial);
-	Markers->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Markers->SetGenerateOverlapEvents(false);
-	Markers->SetCanEverAffectNavigation(false);
-	Markers->SetCastShadow(false);
-	Markers->SetVisibility(false);
+	ConfigureLookComponent(Markers, true);
 
 	GateRingA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GateRingA"));
 	GateRingA->SetupAttachment(GetRootComponent());
 	GateRingA->SetStaticMesh(GateRingMesh);
 	GateRingA->SetMaterial(0, GateMaterial);
-	ConfigureLookComponent(GateRingA);
+	ConfigureLookComponent(GateRingA, true);
 
 	GateRingB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GateRingB"));
 	GateRingB->SetupAttachment(GetRootComponent());
 	GateRingB->SetStaticMesh(GateRingMesh);
 	GateRingB->SetMaterial(0, GateMaterial);
-	ConfigureLookComponent(GateRingB);
+	ConfigureLookComponent(GateRingB, true);
 
 	FunnelA = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("FunnelA"));
 	FunnelA->SetupAttachment(GetRootComponent());
 	FunnelA->SetMaterial(0, TubeMaterial);
-	ConfigureLookComponent(FunnelA);
+	ConfigureLookComponent(FunnelA, true);
 
 	FunnelB = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("FunnelB"));
 	FunnelB->SetupAttachment(GetRootComponent());
 	FunnelB->SetMaterial(0, TubeMaterial);
-	ConfigureLookComponent(FunnelB);
+	ConfigureLookComponent(FunnelB, true);
 
 	GateFieldSphereA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GateFieldSphereA"));
 	GateFieldSphereA->SetupAttachment(GetRootComponent());
@@ -360,10 +367,11 @@ void ASKKBExpressway::BeginPlay()
 void ASKKBExpressway::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	// The gravity-range cvar is read every frame in game worlds, so the shells follow it without a placement.
+	// The gravity-range and debug-look cvars are read every frame in game worlds, so both follow without a placement.
 	if (const UWorld* World = GetWorld(); World && World->IsGameWorld())
 	{
 		UpdateFieldVisibility();
+		UpdateDebugLookVisibility();
 	}
 #if ENABLE_DRAW_DEBUG
 	if (const UWorld* World = GetWorld(); World && World->IsGameWorld() && CVarExpresswayShow.GetValueOnGameThread() != 0)
@@ -403,6 +411,12 @@ void ASKKBExpressway::SetShowGravityRange(const bool bShow)
 {
 	bShowGravityRange = bShow;
 	UpdateFieldVisibility();
+}
+
+void ASKKBExpressway::SetShowDebugLookInGame(const bool bShow)
+{
+	bShowDebugLookInGame = bShow;
+	UpdateDebugLookVisibility();
 }
 
 void ASKKBExpressway::ApplyLookAssets()
@@ -484,6 +498,22 @@ void ASKKBExpressway::UpdateFieldVisibility()
 	}
 }
 
+void ASKKBExpressway::UpdateDebugLookVisibility()
+{
+	// bHiddenInGame hides a part in play without clearing bVisible, so the flag still means "this part has something
+	// to draw" (the placement logic and the specs read it that way). The cvar shows the look in every build.
+	const bool bShowInGame = bShowDebugLookInGame || CVarExpresswayShowDebugLook.GetValueOnGameThread() != 0;
+	USceneComponent* const DebugLookParts[] = { TubeMesh.Get(), Markers.Get(), GateRingA.Get(), GateRingB.Get(),
+		FunnelA.Get(), FunnelB.Get() };
+	for (USceneComponent* const Part : DebugLookParts)
+	{
+		if (Part)
+		{
+			Part->SetHiddenInGame(!bShowInGame);
+		}
+	}
+}
+
 void ASKKBExpressway::PlaceTubeMesh()
 {
 	if (!TubeMesh || !Markers)
@@ -491,6 +521,11 @@ void ASKKBExpressway::PlaceTubeMesh()
 		return;
 	}
 	ApplyLookAssets();
+
+	// In an editor world bShowDebugLookInEditor can turn the placed debug look off; in play UpdateDebugLookVisibility
+	// hides it with bHiddenInGame instead, so the visible flag keeps meaning "this part has something to draw".
+	const UWorld* const ExpresswayWorld = GetWorld();
+	const bool bEditorLookShown = !ExpresswayWorld || ExpresswayWorld->IsGameWorld() || bShowDebugLookInEditor;
 
 	// Every drawing below is derived from this one shape and its clamped funnel length, so nothing can drift from
 	// the corridor the math reads.
@@ -516,8 +551,8 @@ void ASKKBExpressway::PlaceTubeMesh()
 		TubeMesh->SetWorldLocationAndRotation(TubeSpan.CentreCm, FRotationMatrix::MakeFromZ(TubeSpan.Axis).Rotator());
 		TubeMesh->SetWorldScale3D(FVector(TubeSpan.RadiusCm / LookMeshRadiusCm, TubeSpan.RadiusCm / LookMeshRadiusCm,
 			TubeSpan.LengthCm / 100.0));
-		TubeMesh->SetVisibility(true);
-		Markers->SetVisibility(true);
+		TubeMesh->SetVisibility(bEditorLookShown);
+		Markers->SetVisibility(bEditorLookShown);
 
 		// The markers are placed from the same span as the tube, so the two cannot drift apart.
 		TArray<FTransform> MarkerTransforms;
@@ -541,8 +576,8 @@ void ASKKBExpressway::PlaceTubeMesh()
 		GateRingA->SetWorldScale3D(FVector(RingScale));
 		GateRingB->SetWorldLocationAndRotation(ExpresswayShape.GateBCm, AxisRotation);
 		GateRingB->SetWorldScale3D(FVector(RingScale));
-		GateRingA->SetVisibility(bRingsVisible);
-		GateRingB->SetVisibility(bRingsVisible);
+		GateRingA->SetVisibility(bRingsVisible && bEditorLookShown);
+		GateRingB->SetVisibility(bRingsVisible && bEditorLookShown);
 		GateRingA->UpdateBounds();
 		GateRingB->UpdateBounds();
 	}
@@ -552,15 +587,15 @@ void ASKKBExpressway::PlaceTubeMesh()
 	const bool bFunnelsVisible = GateDistanceCm >= 1.0 && FunnelClampCm >= 1.0
 		&& (GateRadiusCm > 0.0 || TubeRadiusCm > 0.0);
 	const FExpresswayFunnelMesh FunnelMesh = MakeExpresswayFunnelMesh(GateRadiusCm, TubeRadiusCm, FunnelClampCm);
-	auto PlaceFunnel = [&FunnelMesh, bFunnelsVisible](UProceduralMeshComponent* Funnel, const FVector& GateCm,
-		const FRotator& Rotation)
+	auto PlaceFunnel = [&FunnelMesh, bFunnelsVisible, bEditorLookShown](UProceduralMeshComponent* Funnel,
+		const FVector& GateCm, const FRotator& Rotation)
 	{
 		if (!Funnel)
 		{
 			return;
 		}
 		Funnel->ClearAllMeshSections();
-		Funnel->SetVisibility(bFunnelsVisible);
+		Funnel->SetVisibility(bFunnelsVisible && bEditorLookShown);
 		if (!bFunnelsVisible)
 		{
 			return;
@@ -619,6 +654,7 @@ void ASKKBExpressway::PlaceTubeMesh()
 		}
 	}
 	UpdateFieldVisibility();
+	UpdateDebugLookVisibility();
 }
 
 void ASKKBExpressway::DrawDebugShape() const
