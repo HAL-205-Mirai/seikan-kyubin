@@ -281,6 +281,10 @@ an `OnDriftChanged(false)` before `OnReset`, and never a boost.
   a nearly vertical nose keeps the last heading.
 - `GetFlightForward()` — the control frame's nose in world space (the mesh yawed by `MeshYawOffsetDeg`).
 - `GetFlightVelocity()` — the body's linear velocity, cm/s, world.
+- `GetUnblockedStick(float& OutTurn, float& OutPitch)` — the player's stick as the flight shapes it (dead zone, curve,
+  pitch inversion), from the current `Tick` and before any `BlockInput` mask: + = turn right, + = nose up. It is set
+  before `OnBeforeCommand` fires, so a handler reads this frame's stick, the first frame's included. False before the
+  first tick, so gameplay can tell "not read yet" from a centred stick.
 
 ### Events
 
@@ -292,6 +296,28 @@ an `OnDriftChanged(false)` before `OnReset`, and never a boost.
 - `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
 - `OnDriftChanged(bool bDrifting)` — the drift started or ended.
 - `OnDriftBoost(float Charge)` — the handbrake's release boost fired, `Charge` the charge it was granted with.
+
+### The frame, and acting on this frame's stick
+
+`AFlightShipPawn::Tick` runs, in this order:
+
+1. the raw input is read, and the stick is shaped and cached (`GetUnblockedStick`);
+2. `OnBeforeCommand(float DeltaSeconds)`;
+3. the input blocks are applied and the pilot updates; the steer bias is added to the shaped stick;
+4. the speed override and the carried velocities are read into the command, which is handed to the physics thread
+   (physics steps asynchronously at its own fixed rate and flies the last command it was given);
+5. the camera, the telemetry and the afterburner, drift and reset events.
+
+`OnBeforeCommand` is a native multicast delegate (no Blueprint binding). A handler that sets or clears an input block,
+a steer bias, a carried velocity or the speed override there has it fly in this same frame's command, and it reads
+this frame's stick with `GetUnblockedStick`. That is the one point where gameplay can act on the current frame's
+stick and flight state with no frame of lag and without depending on the tick order of its own component (a
+component that sets the levers from its own tick sees the stick of the ship's *previous* Tick, unless it is ordered
+after the controller and the ship's input read). The broadcast is a scope like the Tick's own event block, so a
+handler may call `ResetTo` or `TeleportTo`: its notifications (the afterburner going out, `OnReset`) are sent when
+the hook returns, and the Tick then ends instead of writing this frame's command over the relocation (a reset leaves
+the cleared command it made; the next Tick flies on). Handlers after the one that relocated the ship see the
+relocated ship.
 
 ### Moving and resetting
 
@@ -340,6 +366,76 @@ Unblocking a reason that is not blocked changes nothing and logs
 process (the editor counts as one process, so a later PIE session stays silent; a later unblock of the same reason is
 silent too, so a call every frame does not flood the log); an unblock that lifts a block logs nothing. A line like
 this usually means a typo in the reason.
+
+### Carried velocities and the speed override
+
+A carried velocity is a velocity the flight law never flies: grip, the speed caps, the thrust and the handbrake leave it
+alone. The law flies the **own** velocity instead, the body's velocity minus every carried velocity, and the carried
+ones are added back after the step. A ship can hold several at once, one per reason, and they add up:
+
+```cpp
+Ship->SetCarryVelocity(TEXT("Wind"), FVector(0, 20, 0), 5.f);  // m/s, world; at most 5 m/s^2 toward it
+FVector TargetMs = FVector::ZeroVector;
+float RateMs2 = 0.f;
+if (Ship->GetCarryTarget(TEXT("Wind"), TargetMs, RateMs2)) {}   // the commanded target and rate
+FVector CarryMs = Ship->GetCarryVelocity(TEXT("Wind"));       // the last published value, m/s, world
+Ship->ClearCarryVelocity(TEXT("Wind"));
+```
+
+Each physics step moves a reason's carried velocity toward its target at up to `RateMs2`. Setting a reason that is
+already set changes only its target and rate. Clearing one drops it, and its velocity stays with the ship as its own:
+there is no jolt. Setting a reason that is not set gives it a new serial, so a clear followed by a set before the next
+physics step starts the new carried velocity from zero, with the old one absorbed into the own velocity.
+
+`GetCarryVelocity` returns what physics last published for the reason, and zero while the reason is not set or physics
+has not published its current serial yet. `GetTotalCarryVelocity` adds up the set reasons' published values. Gameplay
+that combines several carries reads them together with `GetCarrySnapshot` (a map by reason and the total, copied from
+one snapshot), so a value read against another is never half a physics step apart.
+
+`ResetTo` clears every carried velocity and starts a new carry generation: the getters read zero at once, and the
+physics thread drops its states on its next step. `TeleportTo` keeps the carried velocities, like it keeps the world
+velocity.
+
+The speed override holds the speed the flight law flies, e.g. to bring a ship back down after a hit:
+
+```cpp
+Ship->SetSpeedOverride(TEXT("Recovery"), 60.f, 446.f);  // m/s and m/s^2
+float SpeedMs = 0.f;
+float OverrideRateMs2 = 0.f;
+if (Ship->GetSpeedOverride(SpeedMs, OverrideRateMs2)) {}  // the reason set last
+Ship->ClearSpeedOverride(TEXT("Recovery"));
+```
+
+It follows the FOV override's rules: several reasons can be set at once, the reason set last applies, and setting a
+reason again makes it last. While one is set, the command flies the translation law's speed hold: the speed moves
+toward the override's speed at its rate, keeping the velocity's direction, and a live drift boost does not scale it.
+`ResetTo` and `TeleportTo` keep the speed overrides.
+
+Setting a carry or a speed override with a non-finite value is ignored with a Warning under `LogFlightControl`.
+Clearing a carry or a speed override that is not set changes nothing and logs once per reason per process, as
+`ClearFOVOverride` does.
+
+### Steer bias
+
+A steer bias adds a fixed share of the stick to the shaped stick, e.g. to help straighten the nose or to hold an
+attitude; it follows the speed override's rules:
+
+```cpp
+Ship->SetSteerBias(TEXT("Recovery"), 0.4f, 0.f);  // Turn and Pitch, each clamped to [-1, 1]
+float Turn = 0.f;
+float Pitch = 0.f;
+if (Ship->GetSteerBias(Turn, Pitch)) {}            // the reason set last
+Ship->ClearSteerBias(TEXT("Recovery"));
+```
+
+Each frame the active bias is added after the input shaping, so it follows the shaped stick rather than replacing it,
+and the sum is clamped to [-1, 1] in each axis. A non-zero pitch bias turns the level-off off; otherwise a centred pitch
+would level the nose and cancel the bias. Input blocks silence the player's input only, never the bias. Several reasons
+can be set at once: the reason set last applies, and setting a reason again makes it last. `ResetTo` and `TeleportTo`
+keep the biases.
+
+Setting a bias with a non-finite turn or pitch is ignored with a Warning under `LogFlightControl`. Clearing a reason
+that is not set changes nothing and logs once per reason per process, as `ClearFOVOverride` does.
 
 ### Camera
 

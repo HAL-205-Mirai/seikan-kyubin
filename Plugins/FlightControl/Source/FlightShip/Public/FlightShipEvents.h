@@ -44,3 +44,6 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FFlightResetSignature);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFlightAfterburnerSignature, bool, bLit);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFlightDriftSignature, bool, bDrifting);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FFlightDriftBoostSignature, float, Charge);
+
+/** AFlightShipPawn::OnBeforeCommand: native only (no Blueprint binding), called with the Tick's delta time in seconds. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FFlightBeforeCommandDelegate, float /*DeltaSeconds*/);

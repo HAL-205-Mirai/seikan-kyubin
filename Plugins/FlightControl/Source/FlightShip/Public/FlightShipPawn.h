@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "FlightBodyParams.h"
 #include "FlightCameraRoll.h"
+#include "FlightCarry.h"
 #include "FlightContact.h"
 #include "FlightControlParams.h"
 #include "FlightControlTuning.h"
@@ -50,6 +51,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Flight")
 	FVector GetFlightVelocity() const;
 
+	/**
+	 * The player's stick as the flight shapes it (dead zone, curve, pitch inversion), from the current Tick and before
+	 * any input block: + = turn right, + = nose up. It is set before OnBeforeCommand fires, so a handler reads this
+	 * frame's stick, the first frame's included; between Ticks it holds the last Tick's. False before the first Tick.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Flight")
+	bool GetUnblockedStick(float& OutTurn, float& OutPitch) const;
+
 	UFUNCTION(BlueprintPure, Category = "Flight")
 	UStaticMeshComponent* GetBody() const { return Body; }
 
@@ -85,6 +94,24 @@ public:
 	/** When releasing the handbrake granted a boost, with its charge (0-1). */
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightDriftBoostSignature OnDriftBoost;
 
+	/**
+	 * Each Tick, once the stick is read and shaped (GetUnblockedStick is this frame's) and before the frame's levers are
+	 * read into its command: the input blocks (BlockInput), the steer biases (SetSteerBias), the carried velocities
+	 * (SetCarryVelocity) and the speed override (SetSpeedOverride) a handler sets or clears here all fly in this same
+	 * frame's command. It is the one point where gameplay can act on the current frame's stick and flight state
+	 * without a frame of lag and without depending on the tick order of its own component. Native only; the argument
+	 * is the Tick's delta time, s. The broadcast is a scope like the Tick's own event block: a handler may call ResetTo
+	 * or TeleportTo, its notifications (the afterburner going out, OnReset) are sent when the hook returns, and the
+	 * Tick ends there instead of writing this frame's command over the relocation (a reset leaves the cleared command
+	 * it made; the next Tick flies on). Handlers after the one that relocated the ship see the relocated ship.
+	 *
+	 * The frame, in order: the raw input is read; the stick is shaped and cached (GetUnblockedStick); OnBeforeCommand;
+	 * the input blocks, the pilot's update and the steer bias; the speed override and the carries; the command is
+	 * handed to the physics thread, which steps asynchronously; the camera and the telemetry; the afterburner, drift
+	 * and reset events.
+	 */
+	FFlightBeforeCommandDelegate OnBeforeCommand;
+
 	/** Puts the ship at Where, at rest: no linear or angular velocity, thrust and afterburner off, view centred, model level; then OnReset. */
 	UFUNCTION(BlueprintCallable, Category = "Flight") void ResetTo(const FTransform& Where);
 	/** Keeps AActor's own TeleportTo overloads visible beside the flight one below. */
@@ -113,6 +140,55 @@ public:
 	 * toward (deg, horizontal, before the limits' clamp).
 	 */
 	UFUNCTION(BlueprintPure, Category = "Flight|Camera") bool GetFOVOverride(float& OutFOVDeg) const;
+
+	/**
+	 * Asks the physics thread for a carried velocity for Reason: m/s, world, a velocity the flight law never flies.
+	 * Each physics step moves it toward TargetMs at up to RateMs2. The law flies the body's velocity minus every
+	 * carried velocity, so grip, the caps and the thrust never touch a carry. Reasons add up. Setting a reason that is
+	 * already set changes only its target and rate; setting one that is not set gives it a new serial, so a clear
+	 * followed by a set is never merged.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void SetCarryVelocity(FName Reason, FVector TargetMs, float RateMs2);
+	/**
+	 * Drops Reason's carried velocity. Its velocity stays with the ship as its own: there is no jolt. Clearing a reason
+	 * that is not set changes nothing and logs once per reason at Log verbosity.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void ClearCarryVelocity(FName Reason);
+	/**
+	 * The carried velocity physics last published for Reason, m/s, world, but only while the reason is set with the
+	 * published serial and of the current carry generation; zero otherwise.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Flight") FVector GetCarryVelocity(FName Reason) const;
+	/** The sum of GetCarryVelocity over every set reason. */
+	UFUNCTION(BlueprintPure, Category = "Flight") FVector GetTotalCarryVelocity() const;
+	/** The target and rate last commanded for Reason; false when it is not set. */
+	UFUNCTION(BlueprintPure, Category = "Flight") bool GetCarryTarget(FName Reason, FVector& OutTargetMs, float& OutRateMs2) const;
+	/**
+	 * Every set reason's published carried velocity and their total, copied from one snapshot under one lock: callers
+	 * that combine several carries must use this rather than several getters.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Flight") void GetCarrySnapshot(TMap<FName, FVector>& OutByReasonMs, FVector& OutTotalMs) const;
+	/**
+	 * Holds the speed the flight law flies at SpeedMs (m/s), moving toward it at up to RateMs2 (m/s^2). Follows the FOV
+	 * override's rules: several reasons can be set at once, the reason set last applies, and setting a reason again
+	 * makes it last.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void SetSpeedOverride(FName Reason, float SpeedMs, float RateMs2);
+	UFUNCTION(BlueprintCallable, Category = "Flight") void ClearSpeedOverride(FName Reason);
+	/** The active speed override, the reason set last: m/s and m/s^2. */
+	UFUNCTION(BlueprintPure, Category = "Flight") bool GetSpeedOverride(float& OutSpeedMs, float& OutRateMs2) const;
+
+	/**
+	 * Adds a steer bias for Reason until ClearSteerBias(Reason): Turn and Pitch (each clamped to [-1, 1]) are added to the
+	 * shaped stick every frame, the sum clamped like the stick, + turning right and + pitching the nose up as the stick
+	 * does. A non-zero pitch bias turns the level-off off. Input blocks silence the player's input only, never a bias.
+	 * Follows the FOV override's rules: several reasons can be set at once, the reason set last applies, and setting a
+	 * reason again makes it last.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void SetSteerBias(FName Reason, float Turn, float Pitch);
+	UFUNCTION(BlueprintCallable, Category = "Flight") void ClearSteerBias(FName Reason);
+	/** The active steer bias, the reason set last: Turn and Pitch in [-1, 1]. */
+	UFUNCTION(BlueprintPure, Category = "Flight") bool GetSteerBias(float& OutTurn, float& OutPitch) const;
 
 	/**
 	 * Takes the chase camera's inertia away until UnblockCameraInertia(Reason), e.g. while aiming: the camera follows with
@@ -199,6 +275,11 @@ private:
 	FFlightDriftState DriftState;
 	/** The flight generation the physics thread's DriftState belongs to; only the physics thread and the link touch it. */
 	uint32 DriftStateGeneration = 0;
+	/** The carried velocities as the physics thread stepped them, owned by the physics thread; the game thread reads
+	 *  the published snapshot instead. */
+	TArray<FFlightCarryState> CarryStates;
+	/** The carry generation CarryStates belongs to; a command of another generation empties them first. */
+	uint32 CarryStateGeneration = 0;
 	/** The camera's roll: eased from the body's world yaw rate, shown by the camera component's relative roll. The plugin
 	 *  owns that component's whole relative rotation (it is set every tick), so a ship that wants a camera pitch or yaw
 	 *  sets it on the spring arm. */
@@ -209,11 +290,17 @@ private:
 	bool bDriftBroadcast = false;
 	/** The event broadcasts running now (Tick's, ResetTo's and OnContact's), and the reset notifications waiting for them to end. */
 	int32 BroadcastDepth = 0;
+	/** Counts ResetTo and TeleportTo calls; the Tick compares it around OnBeforeCommand to see a relocation in it. */
+	uint32 RelocationCount = 0;
 	TArray<EResetNotification> PendingResetNotifications;
 	FVector PrevVelocity = FVector::ZeroVector;
 	double LastHitTime = -1.0e9;
 	bool bDebugOverride = false;
 	FFlightRawInput DebugInput;
+	/** The stick the current (else the last) Tick shaped from the raw input before the blocks; GetUnblockedStick reports it. */
+	float UnblockedStickTurn = 0.f;
+	float UnblockedStickPitch = 0.f;
+	bool bHasUnblockedStick = false;
 	/** The missing-Enhanced-Input warning is said once per pawn, however often it is possessed. */
 	bool bWarnedNoEnhancedInput = false;
 	/** The chase camera's no-chase-arm warning is said once per pawn. */
@@ -225,6 +312,30 @@ private:
 	/** Gameplay FOV overrides by reason, in setting order: the last one is the one that applies. ResetTo and
 	 *  TeleportTo keep them, like they keep InputBlocks. */
 	TArray<TPair<FName, float>> FOVOverrides;
+
+	/** One reason's speed override: the speed the flight law holds and how fast the speed may move toward it. */
+	struct FSpeedOverrideValue
+	{
+		float SpeedMs = 0.f;
+		float RateMs2 = 0.f;
+	};
+
+	/** Gameplay carried velocities, one per reason, each with the serial it was set under. Game thread only: Tick
+	 *  copies it into FPhysicsCommand.Carries under CommandLock. */
+	TArray<FFlightCarryCommand> Carries;
+	/** The next serial a reason that is not set takes; a clear followed by a set is never merged with the one before. */
+	uint32 NextCarrySerial = 1;
+	/** Bumped by ResetTo: the getters ignore snapshots of an older generation, and the physics thread empties its
+	 *  carried velocity states when it sees the new one. */
+	uint32 CarryGeneration = 0;
+
+	/** Gameplay speed overrides by reason, in setting order: the last one is the one that applies. ResetTo and
+	 *  TeleportTo keep them, like they keep the FOV overrides. */
+	TArray<TPair<FName, FSpeedOverrideValue>> SpeedOverrides;
+
+	/** Gameplay steer biases by reason, in setting order: the last one is the one that applies. X is the turn and Y the
+	 *  pitch, each in [-1, 1]. ResetTo and TeleportTo keep them, like they keep the speed overrides. */
+	TArray<TPair<FName, FVector2D>> SteerBiases;
 
 	/** Gameplay camera inertia blocks by reason (BlockCameraInertia). ResetTo and TeleportTo keep them too. */
 	TSet<FName> CameraInertiaBlocks;
@@ -242,18 +353,42 @@ private:
 		FFlightBodyParams BodyParams;
 		FFlightControlParams ControlParams;
 		FFlightCommand Command;
+		/** The carried velocities to fly this step, one per reason (SetCarryVelocity). */
+		TArray<FFlightCarryCommand> Carries;
+		/** The carry generation the command belongs to; a step of another generation empties the states first. */
+		uint32 CarryGeneration = 0;
 		/** True while the handbrake is blocked (GetBlockedInput's mask bit): any release physics sees during the block
 		 *  discards the charge instead of boosting. */
 		bool bHandbrakeCancelled = false;
 		bool bValid = false;
 	};
-	FCriticalSection CommandLock;
+	mutable FCriticalSection CommandLock;
 	FPhysicsCommand PhysicsCommand;
 	/** The drift's thread hand-off, under CommandLock next to the command: gameplay's requests in, one snapshot out. */
 	FFlightDriftRequests DriftRequests;
 	/** The drift's thread hand-off, under CommandLock next to the requests: the physics thread's post-step state. */
 	FFlightDriftSnapshot DriftSnapshot;
 
+	/** The physics thread's carried velocities, published after each step with their generation for the getters. */
+	struct FCarrySnapshot
+	{
+		uint32 Generation = 0;
+		TArray<FFlightCarryState> States;
+	};
+	FCarrySnapshot CarrySnapshot;
+
+	/** One order's published carried velocity, or zero when the snapshot is of another generation or serial. Callers
+	 *  hold CommandLock (they pass the snapshot) and are on the game thread (Carries). */
+	static FVector PublishedCarryVelocity(const FCarrySnapshot& Snapshot, uint32 Generation, const FFlightCarryCommand& Order);
+
 	/** The drift spec writes Snapshot and reads Requests under CommandLock; Tick drives the dispatch with no physics. */
 	friend class FFlightShipDriftSpec;
+	/** The carry spec writes CarrySnapshot and reads PhysicsCommand under CommandLock; Tick drives the dispatch. */
+	friend class FFlightShipCarrySpec;
+	/** The steer bias spec reads PhysicsCommand under CommandLock after driving Tick. */
+	friend class FFlightShipSteerBiasSpec;
+	/** The unblocked stick spec reads PhysicsCommand under CommandLock after driving Tick. */
+	friend class FFlightShipUnblockedStickSpec;
+	/** The before-command spec reads PhysicsCommand under CommandLock after driving Tick. */
+	friend class FFlightShipBeforeCommandSpec;
 };
