@@ -31,10 +31,10 @@ struct SEIKANKYUBIN_API FSKKBWingSwing
 
 	/**
 	 * One step of the spring. AccelUpMs2 is the reference point's acceleration along the model's up axis, m/s^2.
-	 * A Dt that is not positive, or a non-finite AccelUpMs2, does nothing. Dt is capped at 0.25 s and split into
-	 * substeps of at most 1/120 s, and further so that each is at most 1 / (omega (1 + damping)) - the semi-implicit
-	 * Euler stability bound - so the spring is stable for every frequency and damping the details panel allows.
-	 * MaxDeg <= 0 keeps the wing at 0.
+	 * A Dt that is not positive or is non-finite, or a non-finite AccelUpMs2, does nothing. Dt is capped at 0.25 s
+	 * and split into substeps of at most 1/120 s, and further so that each is at most 1 / (omega (1 + damping)) -
+	 * the semi-implicit Euler stability bound - so the spring is stable for every frequency and damping the details
+	 * panel allows. MaxDeg <= 0 keeps the wing at 0.
 	 */
 	void Step(float AccelUpMs2, float Dt, const FSKKBWingSwingParams& Params);
 
@@ -55,8 +55,8 @@ struct SEIKANKYUBIN_API FSKKBPointAccel
 
 	/**
 	 * PositionCm: the point's world position this frame; Dt: the frame time that ended at it. A Dt that is not
-	 * positive, or a non-finite position, returns the last result and changes nothing. The first two samples after a
-	 * reset produce no raw value, so the third is the first that can be non-zero.
+	 * positive or is non-finite, or a non-finite position, returns the last result and changes nothing. The first two
+	 * samples after a reset produce no raw value, so the third is the first that can be non-zero.
 	 */
 	FVector Step(const FVector& PositionCm, float Dt);
 

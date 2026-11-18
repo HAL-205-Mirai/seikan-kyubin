@@ -356,7 +356,7 @@ void FSKKBShipScoutLifecycleSpec::Define()
 		// A ship placed in a map runs construction in the map's editor world, where ApplyShipTuning's glow does
 		// nothing; when the map plays, BeginPlay must light the slots. The bare world stands in for the map: the ship
 		// is spawned while it is an Editor world, then the world becomes a Game world (PIE) and the ship begins play.
-		// A PIE duplicate's applied-tuning record starts empty, so the temp tuning stands in for that re-apply.
+		// It keeps its own tuning asset, so this is BeginPlay's own path, not a tuning swap's.
 		UClass* ShipClass = LoadShipClass();
 		UWorld* MapWorld = UWorld::CreateWorld(EWorldType::Editor, false);
 		if (!TestNotNull(TEXT("the map's editor world"), MapWorld)
@@ -391,24 +391,45 @@ void FSKKBShipScoutLifecycleSpec::Define()
 			}
 		}
 
-		USKKBShipTuning* Numbers = TempTunings.Make(TEXT("ScoutLifecyclePlaced"));
-		if (!TestNotNull(TEXT("the temp tuning"), Numbers))
+		// The ship's own asset, not a swap: swapping the tuning here would force RefreshTuningIfChanged's "changed"
+		// branch, which is the live-edit path, not BeginPlay's. This test fails if BeginPlay does not light the glow
+		// (or does not apply the numbers) on a ship that was constructed outside a game world.
+		const USKKBShipTuning* Numbers = Placed->GetShipNumbers();
+		if (!TestNotNull(TEXT("the placed ship's tuning"), Numbers))
 		{
 			MapWorld->DestroyWorld(false);
 			return;
 		}
-		Numbers->GlowThrusterIntensity = 2.5f;
-		Numbers->GlowNoseLensIntensity = 3.5f;
-		Numbers->GlowCanopyIntensity = 1.5f;
-		Numbers->GlowFeedBallIntensity = 4.5f;
-		Numbers->NotifyEdited();
-		SetShipTuning(Placed, Numbers);
-
 		MapWorld->WorldType = EWorldType::Game;
 		Placed->DispatchBeginPlay();
 		CheckSlotIntensities(*Placed, *Numbers, TEXT("BeginPlay"));
 
 		MapWorld->DestroyWorld(false);
+	});
+
+	It("applies a live glow edit on a game-world ship", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		Ship->DispatchBeginPlay();
+
+		// The 2.5 / 3.5 / 1.5 / 4.5 values the placed-ship test used to force BeginPlay's changed branch: an edit of
+		// a game-world ship's tuning must reach its glow through NotifyEdited + RefreshTuningIfChanged.
+		USKKBShipTuning* Edited = TempTunings.Make(TEXT("ScoutLifecycleLiveEdit"));
+		if (!TestNotNull(TEXT("the temp tuning"), Edited))
+		{
+			return;
+		}
+		Edited->GlowThrusterIntensity = 2.5f;
+		Edited->GlowNoseLensIntensity = 3.5f;
+		Edited->GlowCanopyIntensity = 1.5f;
+		Edited->GlowFeedBallIntensity = 4.5f;
+		Edited->NotifyEdited();
+		SetShipTuning(Ship, Edited);
+		TestTrue(TEXT("the live edit applies"), Ship->RefreshTuningIfChanged());
+		CheckSlotIntensities(*Ship, *Edited, TEXT("the live edit"));
 	});
 }
 

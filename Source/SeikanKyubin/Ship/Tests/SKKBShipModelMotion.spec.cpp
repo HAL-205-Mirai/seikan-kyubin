@@ -215,6 +215,11 @@ void FSKKBShipModelMotionSpec::Define()
 			TestEqual(TEXT("a NaN step keeps the angle"), Wing.AngleDeg, 3.f, 0.f);
 			TestEqual(TEXT("a NaN step keeps the rate"), Wing.RateDegS, 1.f, 0.f);
 
+			// An infinite frame time passes "Dt > 0": it must be rejected too, not run as a capped hitch.
+			Wing.Step(20.f, std::numeric_limits<float>::infinity(), Params);
+			TestEqual(TEXT("an infinite step keeps the angle"), Wing.AngleDeg, 3.f, 0.f);
+			TestEqual(TEXT("an infinite step keeps the rate"), Wing.RateDegS, 1.f, 0.f);
+
 			// A non-finite acceleration does nothing either; an infinite one would pin the wing at its limit.
 			Wing.Step(NotANumber, 1.f / 60.f, Params);
 			TestEqual(TEXT("a NaN acceleration keeps the angle"), Wing.AngleDeg, 3.f, 0.f);
@@ -400,6 +405,11 @@ void FSKKBShipModelMotionSpec::Define()
 			const FVector NaNPosition = PointAccel.Step(FVector(NotANumber, 0.0, 0.0), Dt);
 			TestEqual(*FString::Printf(TEXT("a NaN position returns the last result %s, not %s"),
 				*Last.ToString(), *NaNPosition.ToString()), NaNPosition, Last, 0.f);
+
+			// An infinite frame time passes "Dt > 0"; it must leave the history alone like a NaN one does.
+			const FVector InfinityDt = PointAccel.Step(FVector(2.0e6, 0.0, 0.0), std::numeric_limits<float>::infinity());
+			TestEqual(*FString::Printf(TEXT("an infinite step returns the last result %s, not %s"),
+				*Last.ToString(), *InfinityDt.ToString()), InfinityDt, Last, 0.f);
 
 			// The next good sample continues from the old history, so the non-finite samples left no trace.
 			const double TimeS = 31.0 * static_cast<double>(Dt);

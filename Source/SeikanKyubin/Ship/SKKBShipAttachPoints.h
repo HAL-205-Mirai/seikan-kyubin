@@ -38,7 +38,7 @@ enum class ESKKBAttachParent : uint8
 
 /**
  * A place on the visible model, taken from its bounding box in the ship's frame (X forward, Y right, Z up). Every
- * anchor lies on one of the ship's own axes, through the ship's origin; without a model mesh every anchor is the
+ * anchor lies on one of the ship's own axes, through the ship's origin; when no part has bounds, every anchor is the
  * origin.
  */
 UENUM()

@@ -30,9 +30,10 @@ float FSKKBWingSwing::TargetDeg(const float AccelUpMs2, const FSKKBWingSwingPara
 
 void FSKKBWingSwing::Step(const float AccelUpMs2, const float Dt, const FSKKBWingSwingParams& Params)
 {
-	// A non-finite frame time or acceleration is no step at all: a NaN would poison the angle and the rate for good.
-	// !(Dt > 0) rather than Dt <= 0, so a NaN is rejected however the compiler treats its comparisons.
-	if (!(Dt > 0.f) || !FMath::IsFinite(AccelUpMs2))
+	// A non-finite frame time or acceleration is no step at all: a NaN would poison the angle and the rate for good,
+	// and an infinite Dt would pass "Dt > 0" and run as a capped hitch. !(Dt > 0) rather than Dt <= 0, so a NaN is
+	// rejected however the compiler treats its comparisons.
+	if (!(Dt > 0.f) || !FMath::IsFinite(Dt) || !FMath::IsFinite(AccelUpMs2))
 	{
 		return;
 	}
@@ -102,8 +103,9 @@ void FSKKBPointAccel::Reset()
 
 FVector FSKKBPointAccel::Step(const FVector& PositionCm, const float Dt)
 {
-	// !(Dt > 0) rejects a NaN frame time too; a non-finite position would poison the velocity and the filter.
-	if (!(Dt > 0.f))
+	// !(Dt > 0) rejects a NaN frame time too, and an infinite one passes it; either would poison the velocity and the
+	// filter. A non-finite position would too.
+	if (!(Dt > 0.f) || !FMath::IsFinite(Dt))
 	{
 		return FilteredMs2;
 	}

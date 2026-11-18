@@ -198,7 +198,12 @@ void FSKKBShipPartsSpec::Define()
 			}
 		}
 
-		// Every point hangs where f74ecb2 put it: Body rows on the body, everything else on the visual root.
+		// Every point hangs where f74ecb2 put it: Body rows on the body, everything else on the visual root, and each
+		// sits at its computed place (anchor + row offset + nudge, not the bare anchor). The comparison is in the
+		// visual root's frame: at rest the body and the visual root coincide in rotation and translation, and a
+		// body-parented point divides the body's collision scale out of its relative location while the body's own
+		// scale multiplies it back, so both frames put the point at the same world place.
+		const FTransform VisualToWorld = Ship->GetVisualRoot()->GetComponentTransform();
 		for (int32 Index = 0; Index < static_cast<int32>(ESKKBAttachPoint::Count); ++Index)
 		{
 			const ESKKBAttachPoint Point = static_cast<ESKKBAttachPoint>(Index);
@@ -208,10 +213,55 @@ void FSKKBShipPartsSpec::Define()
 				: Ship->GetVisualRoot();
 			if (TestNotNull(*FString::Printf(TEXT("%s exists"), *SKKBAttachPoints::GetPointName(Point).ToString()), Component))
 			{
-				TestTrue(*FString::Printf(TEXT("%s on its old parent"), *SKKBAttachPoints::GetPointName(Point).ToString()),
+				const FString Name = SKKBAttachPoints::GetPointName(Point).ToString();
+				TestTrue(*FString::Printf(TEXT("%s on its old parent"), *Name),
 					Component->GetAttachParent() == ExpectedParent);
+				const FVector Expected = VisualToWorld.TransformPosition(Ship->ComputeAttachPointLocation(Point));
+				TestTrue(*FString::Printf(TEXT("%s sits at %s, expected %s"), *Name,
+					*Component->GetComponentLocation().ToString(), *Expected.ToString()),
+					Component->GetComponentLocation().Equals(Expected, 1.0));
 			}
 		}
+	});
+
+	It("sizes a model whose hull mesh is empty but a part has one", [this]()
+	{
+		// An empty hull with a wing on it: nothing on the hull is measurable, but the wing is, so the model must still
+		// be scaled to ModelRadiusM, centred and boxed, and the anchors must sit on the box's sides. Before, the model
+		// transform was identity while the wing drew at import size and the anchors collapsed to the origin.
+		UStaticMesh* WingRight = CopyCube(TEXT("BareHullWingRight"));
+		USKKBShipTuning* Tuning = MakeTuning();
+		if (!TestNotNull(TEXT("the right wing"), WingRight) || !TestNotNull(TEXT("the temp tuning"), Tuning))
+		{
+			return;
+		}
+		ASKKBShipPawn* Ship = SpawnWithParts(nullptr, nullptr, WingRight, nullptr, nullptr, Tuning);
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+
+		// No hull mesh means no socket: the wing sits at the hull's origin, and its own bounds are the whole model's.
+		const FBoxSphereBounds Local = Ship->ComputeModelLocalBounds();
+		const FTransform Model = Ship->ComputeModelTransform();
+		TestEqual(TEXT("the model's scaled radius"), Model.GetScale3D().X * Local.SphereRadius,
+			static_cast<double>(Tuning->ModelRadiusM) * 100.0, 0.1);
+
+		const FBox ModelBox = Ship->GetModelBox();
+		TestTrue(*FString::Printf(TEXT("the model box %s is valid and centred"), *ModelBox.ToString()),
+			ModelBox.IsValid && ModelBox.GetCenter().IsNearlyZero(0.1));
+
+		// WingTipRight anchors on the model's right side and WingTipLeft on its left; both rows offset X and Z only,
+		// so the side stays the box's Y edge. Collapsed to the origin both would read zero.
+		const FVector RightTip = Ship->ComputeAttachPointLocation(ESKKBAttachPoint::WingTipRight);
+		const FVector LeftTip = Ship->ComputeAttachPointLocation(ESKKBAttachPoint::WingTipLeft);
+		TestTrue(*FString::Printf(TEXT("the right anchor is on the box's side: %s, box %s"),
+			*RightTip.ToString(), *ModelBox.ToString()),
+			FMath::IsNearlyEqual(RightTip.Y, ModelBox.Max.Y, 0.01) && ModelBox.Max.Y > 1.0);
+		TestTrue(*FString::Printf(TEXT("the left anchor is on the box's side: %s, box %s"),
+			*LeftTip.ToString(), *ModelBox.ToString()),
+			FMath::IsNearlyEqual(LeftTip.Y, ModelBox.Min.Y, 0.01) && ModelBox.Min.Y < -1.0);
+		TestTrue(TEXT("the wing mesh is shown"), Ship->GetPartComponent(ESKKBShipPart::WingRight)->IsVisible());
 	});
 
 	It("hangs the parts on the hull's sockets", [this]()

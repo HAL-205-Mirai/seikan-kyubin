@@ -164,7 +164,8 @@ public:
 
 	/**
 	 * ShipModel's transform relative to the visual root: the whole model's bounds scaled to ModelRadiusM, turned by
-	 * ModelYawDeg and centred on the pivot. Identity without a model mesh.
+	 * ModelYawDeg and centred on the pivot. The model is whatever has bounds (the hull and every part with a mesh),
+	 * so an empty hull with a part on it still gets a size; identity when nothing has bounds.
 	 */
 	FTransform ComputeModelTransform() const;
 
@@ -177,8 +178,9 @@ public:
 	/**
 	 * Writes the numbers onto the components: the model's transform, the body's collision scale with the visual
 	 * root, the camera and the body-parented attach points compensating for it, the attach points, and the glow's
-	 * intensities. A model transform that changed drops both wings' acceleration history, so a live size or yaw edit
-	 * does not read as a swing. OnConstruction, BeginPlay and Tick (through RefreshTuningIfChanged) call it.
+	 * intensities. A model transform, a part rest transform or a wing mesh's bounds that changed drops both wings'
+	 * acceleration history, so a live size, yaw, socket or mesh edit does not read as a swing. OnConstruction,
+	 * BeginPlay and Tick (through RefreshTuningIfChanged) call it.
 	 *
 	 * The actor's scale is owned by CollisionRadiusM: the body is the root, so a scale on the spawn transform or on
 	 * a placed ship is replaced by the collision scale.
@@ -235,7 +237,7 @@ public:
 
 	/**
 	 * The whole model's bounding box in the ship's frame (cm), at rest: ComputeModelLocalBounds() through
-	 * ComputeModelTransform(). Invalid when there is no model mesh.
+	 * ComputeModelTransform(). Invalid when nothing has bounds (no hull and no part with a mesh).
 	 */
 	FBox GetModelBox() const;
 
@@ -409,6 +411,18 @@ private:
 	/** The model transform ApplyShipTuning last wrote, so a live size, yaw or mesh edit can drop the wings' measurement. */
 	FTransform AppliedModelTransform = FTransform::Identity;
 	bool bHasAppliedModelTransform = false;
+
+	/**
+	 * The part rest transforms ApplyShipTuning last wrote, one per ESKKBShipPart, so a swapped mesh or a socket
+	 * edit drops the wings' measurement.
+	 */
+	TArray<FTransform> AppliedPartRestTransforms;
+
+	/**
+	 * The wings' reference points at rest in the visual root's frame (cm) ApplyShipTuning last wrote, so a wing
+	 * mesh's own bounds change drops the wings' measurement too.
+	 */
+	FVector AppliedWingReferencePointsCm[2] = { FVector::ZeroVector, FVector::ZeroVector };
 
 	/** Said once per ship: Tuning was empty, so it flies the USKKBShipTuning class defaults. */
 	bool bWarnedNoTuning = false;

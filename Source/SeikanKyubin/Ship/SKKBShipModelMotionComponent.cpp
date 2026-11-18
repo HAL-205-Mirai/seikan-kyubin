@@ -75,8 +75,9 @@ void USKKBShipModelMotionComponent::TickComponent(float DeltaTime, ELevelTick Ti
 void USKKBShipModelMotionComponent::StepMotion(const float Dt)
 {
 	ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
-	// !(Dt > 0) rejects a NaN frame time too, before it can reach the radar's time or the wings' history.
-	if (!Ship || !(Dt > 0.f))
+	// !(Dt > 0) rejects a NaN frame time too, and an infinite one passes it; either must not reach the radar's time
+	// (which would stay infinite) or the wings' history.
+	if (!Ship || !(Dt > 0.f) || !FMath::IsFinite(Dt))
 	{
 		return;
 	}

@@ -228,8 +228,9 @@ bounding-sphere radius in metres, measured at rest: every part with a mesh is pl
 the wings level and the radar at zero, their bounds are unioned in the hull mesh's frame, and the model is scaled
 until that union sphere has the radius. `ModelYawDeg` turns the model's nose onto +X, and the union box's centre is
 moved onto the pivot, so the attach point anchors follow the whole model (the scout's -90 yaw puts the box's X half
-width at the ship's sides). A part with an empty mesh is hidden and left out of the bounds. At runtime, set the mesh
-properties and call `ApplyShipTuning()`.
+width at the ship's sides). A part with an empty mesh is hidden and left out of the bounds, and an empty hull mesh does
+not switch the measuring off: the parts' own bounds are then the whole model, their socket chains starting at the
+hull's origin. At runtime, set the mesh properties and call `ApplyShipTuning()`.
 
 At the start values the whole scout is about 4.16 m wide, 2.86 m long and 1.26 m high (its union sphere is 945.88 cm
 before scaling), so it is much wider and a little shorter than the 5.1 m transport it replaces.
@@ -277,22 +278,27 @@ elapsed time times the change); restart PIE to see a new setting from phase 0.
 
 **Teleports, resets and spawns.** `OnFlightRelocated` (the flight's hook, called by `ResetTo` and `TeleportTo`)
 zeroes both wings and drops their acceleration history, so a jump never shows as a swing; the radar keeps its phase.
-A fresh ship starts level in `BeginPlay`, and the next two steps after a reset measure nothing.
+A fresh ship starts level in `BeginPlay`, and the next two steps after a reset measure nothing. A model edit that
+moves the wings' reference points in one frame — a size or yaw change, a socket, a swapped part mesh or a wing mesh
+whose bounds moved — drops the history too, so it does not read as a swing either.
 
-**Tick order.** `ModelMotion` ticks after the ship (it adds the ship's tick as a prerequisite, in the post-physics
-group) and `SpeedFx` after `ModelMotion` (the pawn's `BeginPlay` adds that edge), so the trails sample this frame's
-wing tips. Nothing makes the ship wait.
+**Tick order.** `ExpresswayRider` ticks before the ship: the ride steps inside the ship's tick from `OnBeforeCommand`,
+before the command is built, so the ride's levers are in this frame's command. `ModelMotion` then ticks after the ship
+(it adds the ship's tick as a prerequisite, in the post-physics group) and `SpeedFx` after `ModelMotion` (the pawn's
+`BeginPlay` adds that edge), so the trails sample this frame's wing tips. The ship never waits for the motion or the
+speed effects.
 
 **Glow.** The hull's `M_Thruster`, `M_NoseLens` and `M_CanopyGlass` slots and the dish's `M_FeedBall` slot each get a
 dynamic material instance in a game world; the colours come from the material instances (`MI_SKKBScout*`) and the
 intensities from the tuning's `GlowThrusterIntensity`, `GlowNoseLensIntensity`, `GlowCanopyIntensity` and
 `GlowFeedBallIntensity`, which **replace** the instances' preview `Intensity` at runtime (the number is written
 straight into the instance's `Intensity` scalar; it is not a multiplier on the preview). `ApplyShipTuning()` lights
-them, so construction, `BeginPlay` and a live asset edit (the same edit-version check that re-applies the size) all
-reach them. A template (a class default, an archetype) and an editor world are left alone: the editor viewport (not
-PIE) shows the material instances' own preview intensity, and a ship placed in a map is lit only once it plays in a
-game world. Judge the colours and glow in PIE. The instances are C++-only today: `Glow->GetGlowMaterial(SlotName)`
-returns a slot's material instance (it is not a `UFUNCTION`), for future glow work.
+them, so construction, `BeginPlay` (which applies the numbers unconditionally, so a ship never depends on how it
+reached the game world) and a live asset edit (the same edit-version check that re-applies the size) all reach them.
+A template (a class default, an archetype) and an editor world are left alone: the editor viewport (not PIE) shows
+the material instances' own preview intensity, and a ship placed in a map is lit only once it plays in a game world.
+Judge the colours and glow in PIE. The instances are C++-only today: `Glow->GetGlowMaterial(SlotName)` returns a
+slot's material instance (it is not a `UFUNCTION`), for future glow work.
 
 **The scout assets.** They come from the Polyfork kit under CC BY 4.0; see `CREDITS.md` at the repository root. The
 scout meshes and materials are imported assets owned by the ship's maintainer: to change them, ask the maintainer.

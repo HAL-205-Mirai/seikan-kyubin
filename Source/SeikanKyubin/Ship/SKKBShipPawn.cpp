@@ -295,7 +295,11 @@ void ASKKBShipPawn::BeginPlay()
 	// The trails sample this frame's wing tips: the speed effects tick after the model's motion, which ticks after the
 	// ship (the motion component's own BeginPlay adds that edge). The ship must never wait for either.
 	SpeedFx->AddTickPrerequisiteComponent(ModelMotion);
-	RefreshTuningIfChanged();
+	// Apply the numbers unconditionally, not through the edit-version check, so BeginPlay never depends on how the
+	// actor reached the game world: a PIE duplicate starts with an empty applied record and would apply anyway, while
+	// the same actor carried over from an editor world (as the placed-ship test does) keeps its record and would not.
+	// A second apply on a ship whose construction already applied the numbers is an idempotent pass.
+	ApplyShipTuning();
 	RefreshWorldBoundary();
 	SpawnCargoRing();
 }
@@ -701,13 +705,15 @@ FBoxSphereBounds ASKKBShipPawn::ComputeModelLocalBounds() const
 FTransform ASKKBShipPawn::ComputeModelTransform() const
 {
 	const USKKBShipTuning* Numbers = GetShipNumbers();
-	if (!ShipModelMesh || !Numbers)
+	const FBoxSphereBounds Bounds = ComputeModelLocalBounds();
+	// The model is whatever has bounds, not the hull alone: an empty hull with a part on it still has something to
+	// measure and scale. The hull-only case is the hull's bounds as before, and nothing with bounds is identity.
+	if (!Numbers || Bounds.SphereRadius <= 0.0)
 	{
 		return FTransform::Identity;
 	}
 
-	const FBoxSphereBounds Bounds = ComputeModelLocalBounds();
-	const double Scale = Bounds.SphereRadius > 0.0 && Numbers->ModelRadiusM > 0.f
+	const double Scale = Numbers->ModelRadiusM > 0.f
 		? static_cast<double>(Numbers->ModelRadiusM) * 100.0 / Bounds.SphereRadius // m to the bounds' cm
 		: 1.0;
 	const FRotator Rotation(0.f, Numbers->ModelYawDeg, 0.f);
@@ -837,10 +843,32 @@ void ASKKBShipPawn::ApplyShipTuning()
 	Camera->SetRelativeScale3D(FVector(1.0 / Scale));
 	const FTransform ModelTransform = ComputeModelTransform();
 	ShipModel->SetRelativeTransform(ModelTransform);
-	// A changed model transform moves both wing reference points in one frame (a size, yaw, mesh or tuning edit).
-	// Without dropping the measurement the jump reads as a huge acceleration and pins the wings at their stop; the
-	// angles, the radar and (for a fresh construction) the empty history are left alone.
-	if (ModelMotion && bHasAppliedModelTransform && !AppliedModelTransform.Equals(ModelTransform, 1e-3f))
+	// A changed model transform moves both wing reference points in one frame (a size, yaw or tuning edit). A part's
+	// rest transform can change without it (a swapped part mesh or socket), and a wing mesh's bounds origin moves its
+	// reference point even when the socket and the union box stay the same. Each is tracked so any of them drops the
+	// measurement: without that the jump reads as a huge acceleration and pins the wings at their stop. The angles,
+	// the radar and (for a fresh construction) the empty history are left alone.
+	bool bMeasurementMoved = bHasAppliedModelTransform && !AppliedModelTransform.Equals(ModelTransform, 1e-3f);
+	AppliedPartRestTransforms.SetNum(static_cast<int32>(ESKKBShipPart::Count));
+	for (int32 Index = 0; Index < AppliedPartRestTransforms.Num(); ++Index)
+	{
+		const FTransform Rest = ComputePartRestTransform(static_cast<ESKKBShipPart>(Index));
+		bMeasurementMoved |= bHasAppliedModelTransform && !Rest.Equals(AppliedPartRestTransforms[Index], 1e-3f);
+		AppliedPartRestTransforms[Index] = Rest;
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		// The wing's reference point as the motion component measures it, in the visual root's frame: its rest
+		// transform times the wing mesh's bounds origin.
+		const ESKKBShipPart Wing = Side == 0 ? ESKKBShipPart::WingLeft : ESKKBShipPart::WingRight;
+		const UStaticMesh* WingMesh = GetPartMesh(Wing);
+		const FVector ReferenceCm = WingMesh
+			? ComputePartRestTransform(Wing).TransformPosition(WingMesh->GetBounds().Origin)
+			: FVector::ZeroVector;
+		bMeasurementMoved |= bHasAppliedModelTransform && !ReferenceCm.Equals(AppliedWingReferencePointsCm[Side], 1e-3);
+		AppliedWingReferencePointsCm[Side] = ReferenceCm;
+	}
+	if (ModelMotion && bMeasurementMoved)
 	{
 		ModelMotion->ResetMeasurement();
 	}
@@ -930,7 +958,9 @@ FTransform ASKKBShipPawn::GetAttachPointTransform(const ESKKBAttachPoint Point) 
 
 FBox ASKKBShipPawn::GetModelBox() const
 {
-	return ShipModelMesh ? ComputeModelLocalBounds().GetBox().TransformBy(ComputeModelTransform()) : FBox(ForceInit);
+	const FBoxSphereBounds Bounds = ComputeModelLocalBounds();
+	// The measured model, not the hull alone: an empty hull with a part on it still has a box the anchors can use.
+	return Bounds.SphereRadius > 0.0 ? Bounds.GetBox().TransformBy(ComputeModelTransform()) : FBox(ForceInit);
 }
 
 FVector ASKKBShipPawn::ComputeAttachPointLocation(const ESKKBAttachPoint Point) const

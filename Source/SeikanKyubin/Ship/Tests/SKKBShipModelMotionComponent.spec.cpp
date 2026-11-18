@@ -64,6 +64,21 @@ BEGIN_DEFINE_SPEC(FSKKBShipModelMotionComponentSpec, "SKKB.Ship.ModelMotionCompo
 		return Copy;
 	}
 
+	/**
+	 * A copy of the cube whose bounds are a box of HalfSizeCm around OffsetCm in its own frame: a swapped mesh whose
+	 * bounds centre moves the wing's reference point while the model's union box stays the same.
+	 */
+	UStaticMesh* CopyCubeWithBounds(const TCHAR* Name, const FVector& OffsetCm, const double HalfSizeCm)
+	{
+		UStaticMesh* Copy = CopyCube(Name);
+		if (Copy)
+		{
+			const FVector Extent(HalfSizeCm);
+			Copy->SetExtendedBounds(FBoxSphereBounds(OffsetCm, Extent, Extent.Size()));
+		}
+		return Copy;
+	}
+
 	/** Adds a socket at Location (cm, Mesh's own frame) to a mesh copy. */
 	static void AddSocket(UStaticMesh* Mesh, const FName Name, const FVector& Location)
 	{
@@ -629,6 +644,78 @@ void FSKKBShipModelMotionComponentSpec::Define()
 			FMath::Abs(Motion->GetWingAngleDeg(true)) > 1.f);
 	});
 
+	It("drops the measurement when a wing mesh's bounds move", [this]()
+	{
+		UStaticMesh* Hull = MakeHull(TEXT("SwapHull"));
+		UStaticMesh* WingLeft = CopyCube(TEXT("SwapWingLeft"));
+		UStaticMesh* WingRight = CopyCube(TEXT("SwapWingRight"));
+		USKKBShipTuning* Tuning = MakeTuning();
+		if (!TestNotNull(TEXT("the hull"), Hull))
+		{
+			return;
+		}
+		// A hull whose bounds contain the wings, so the wings' boxes do not set the union's edges: a smaller wing
+		// whose bounds move stays inside the model's box, and the model transform stays the same.
+		const FVector HullExtent(200.0);
+		Hull->SetExtendedBounds(FBoxSphereBounds(FVector::ZeroVector, HullExtent, HullExtent.Size()));
+		ASKKBShipPawn* Ship = SpawnWithParts(Hull, WingLeft, WingRight, nullptr, nullptr, Tuning);
+		if (!TestNotNull(TEXT("ship spawned"), Ship) || !TestNotNull(TEXT("the temp tuning"), Tuning))
+		{
+			return;
+		}
+		// The ship's own component: ApplyShipTuning resets this one, not a test-added copy.
+		USKKBShipModelMotionComponent* Motion = Ship->ModelMotion;
+		if (!TestNotNull(TEXT("the ship's motion component"), Motion))
+		{
+			return;
+		}
+
+		// Constant 30 m/s^2 up for 0.5 s: the wings swing and both filters hold history.
+		for (int32 StepIndex = 1; StepIndex <= 30; ++StepIndex)
+		{
+			const double TimeS = StepIndex / 60.0;
+			SetRootHeight(Ship, 0.5 * 3000.0 * TimeS * TimeS);
+			Motion->StepMotion(1.f / 60.f);
+		}
+		TestTrue(TEXT("the climb left a reading"), FMath::Abs(Motion->GetWingAccelUpMs2(false)) > 1.f);
+		const FTransform ModelBefore = Ship->GetShipModel()->GetRelativeTransform();
+		const FBox BoxBefore = Ship->GetModelBox();
+
+		// A smaller mesh whose bounds centre is 50 cm up in its own frame, inside the hull's box: the union box and
+		// with it the model transform stay the same, but the right wing's reference point jumps up half a metre of
+		// mesh. Read as acceleration that is a hard slam that pins the wing at its stop, so the measurement must
+		// restart.
+		UStaticMesh* Moved = CopyCubeWithBounds(TEXT("SwapWingRightMoved"), FVector(0.0, 0.0, 50.0), 25.0);
+		if (!TestNotNull(TEXT("the moved wing mesh"), Moved))
+		{
+			return;
+		}
+		Ship->ShipWingRightMesh = Moved;
+		Ship->ApplyShipTuning();
+		TestTrue(TEXT("the model transform stayed the same"),
+			Ship->GetShipModel()->GetRelativeTransform().Equals(ModelBefore, 1e-3));
+		TestTrue(*FString::Printf(TEXT("the model box stayed the same: %s vs %s"),
+			*Ship->GetModelBox().ToString(), *BoxBefore.ToString()),
+			Ship->GetModelBox().Min.Equals(BoxBefore.Min, 1e-3) && Ship->GetModelBox().Max.Equals(BoxBefore.Max, 1e-3));
+
+		for (int32 StepIndex = 0; StepIndex < 2; ++StepIndex)
+		{
+			const double TimeS = (31 + StepIndex) / 60.0;
+			SetRootHeight(Ship, 0.5 * 3000.0 * TimeS * TimeS);
+			Motion->StepMotion(1.f / 60.f);
+			TestEqual(*FString::Printf(TEXT("step %d: nothing is measured on the right"), StepIndex),
+				Motion->GetWingAccelUpMs2(false), 0.f, 0.f);
+		}
+		for (int32 StepIndex = 0; StepIndex < 30; ++StepIndex)
+		{
+			const double TimeS = (33 + StepIndex) / 60.0;
+			SetRootHeight(Ship, 0.5 * 3000.0 * TimeS * TimeS);
+			Motion->StepMotion(1.f / 60.f);
+			TestTrue(*FString::Printf(TEXT("step %d: the right wing stays off the stop: %.4f"), StepIndex,
+				Motion->GetWingAngleDeg(false)), FMath::Abs(Motion->GetWingAngleDeg(false)) < Tuning->WingSwingMaxDeg);
+		}
+	});
+
 	It("ignores a non-finite step", [this]()
 	{
 		UStaticMesh* Hull = MakeHull(TEXT("NaNHull"));
@@ -656,6 +743,17 @@ void FSKKBShipModelMotionComponentSpec::Define()
 		TestEqual(TEXT("a NaN step keeps the angle"), Motion->GetWingAngleDeg(true), LeftAngle, 0.f);
 		TestEqual(TEXT("a NaN step keeps the radar"), Motion->GetDishYawDeg(), DishYaw, 0.f);
 		TestEqual(TEXT("a NaN step keeps the last step time"), Motion->GetLastStepDt(), LastStepDt, 0.f);
+
+		// An infinite frame time passes "Dt > 0"; it used to advance the radar's time to infinity and leave its
+		// angles NaN for good. It must do nothing at all, like a NaN.
+		Motion->StepMotion(std::numeric_limits<float>::infinity());
+		TestEqual(TEXT("an infinite step runs nothing"), Motion->GetStepCount(), Steps);
+		TestEqual(TEXT("an infinite step keeps the angle"), Motion->GetWingAngleDeg(true), LeftAngle, 0.f);
+		TestTrue(*FString::Printf(TEXT("an infinite step keeps the radar: %.3f / %.3f"),
+			Motion->GetDishYawDeg(), Motion->GetDishPitchDeg()),
+			FMath::IsFinite(Motion->GetDishYawDeg()) && FMath::IsFinite(Motion->GetDishPitchDeg())
+				&& Motion->GetDishYawDeg() == DishYaw);
+		TestEqual(TEXT("an infinite step keeps the last step time"), Motion->GetLastStepDt(), LastStepDt, 0.f);
 	});
 }
 
