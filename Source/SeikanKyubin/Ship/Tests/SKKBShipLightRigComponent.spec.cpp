@@ -37,6 +37,32 @@ BEGIN_DEFINE_SPEC(FSKKBShipLightRigComponentSpec, "SKKB.Ship.LightRigComponent",
 		return FQuat(Axis, FMath::DegreesToRadians(AngleDeg)).RotateVector(From);
 	}
 
+	/** A star 200 m down +X, bright enough to reach the ship at the origin. */
+	AStar* SpawnStar() const
+	{
+		const FTransform StarTransform(FVector(20000, 0, 0));
+		AStar* Star = World->SpawnActorDeferred<AStar>(AStar::StaticClass(), StarTransform);
+		FStarSpawnParams Params;
+		Params.Light.Intensity = 2.f;
+		Params.Light.AttenuationRadius = 100000.f;
+		Star->InitializeFromSystem(Params);
+		Star->FinishSpawning(StarTransform);
+		return Star;
+	}
+
+	/** The key comes from Star, lifted by ElevationDeg, and tops its light up to TargetLux. */
+	void TestKeyTurnedTowards(const AStar& Star)
+	{
+		const USKKBShipLightRigSettings& Numbers = *LightRig->Settings;
+		const FVector ToStar = Turned((Star.GetActorLocation() - Ship->GetActorLocation()).GetSafeNormal(), FVector::UpVector, Numbers.Key.ElevationDeg);
+		const UDirectionalLightComponent* Key = LightRig->GetKeyLight();
+		if (!TestNotNull(TEXT("key"), Key)) return;
+		TestTrue(*FString::Printf(TEXT("from the star, lifted: %s"), *Key->GetForwardVector().ToString()), Key->GetForwardVector().Equals(-ToStar, 1e-3));
+		const float StarLuminance = FLinearColor(Star.GetIlluminanceAt(Ship->GetActorLocation())).GetLuminance();
+		const float KeyLuminance = Key->Intensity * Key->GetLightColor().GetLuminance();
+		TestEqual(TEXT("tops the star up"), KeyLuminance, FMath::Max(Numbers.Key.MinLux, Numbers.Key.TargetLux - StarLuminance), 0.02f);
+	}
+
 	static void SetSolo(int32 Value)
 	{
 		if (IConsoleVariable* Solo = IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Light.Solo")))
@@ -169,24 +195,19 @@ void FSKKBShipLightRigComponentSpec::Define()
 	It("turns the key towards a star in the world and tops its light up", [this]()
 	{
 		if (!LightRig || !LightRig->Settings) return;
-		const FTransform StarTransform(FVector(20000, 0, 0));
-		AStar* Star = World->SpawnActorDeferred<AStar>(AStar::StaticClass(), StarTransform);
-		FStarSpawnParams Params;
-		Params.Light.Intensity = 2.f;
-		Params.Light.AttenuationRadius = 100000.f;
-		Star->InitializeFromSystem(Params);
-		Star->FinishSpawning(StarTransform);
+		const AStar* Star = SpawnStar();
 		Ship->DispatchBeginPlay();
 		LightRig->TickComponent(0.1f, LEVELTICK_All, nullptr);
+		TestKeyTurnedTowards(*Star);
+	});
 
-		const USKKBShipLightRigSettings& Numbers = *LightRig->Settings;
-		const FVector ToStar = Turned((Star->GetActorLocation() - Ship->GetActorLocation()).GetSafeNormal(), FVector::UpVector, Numbers.Key.ElevationDeg);
-		const UDirectionalLightComponent* Key = LightRig->GetKeyLight();
-		if (!TestNotNull(TEXT("key"), Key)) return;
-		TestTrue(*FString::Printf(TEXT("from the star, lifted: %s"), *Key->GetForwardVector().ToString()), Key->GetForwardVector().Equals(-ToStar, 1e-3));
-		const float StarLuminance = FLinearColor(Star->GetIlluminanceAt(Ship->GetActorLocation())).GetLuminance();
-		const float KeyLuminance = Key->Intensity * Key->GetLightColor().GetLuminance();
-		TestEqual(TEXT("tops the star up"), KeyLuminance, FMath::Max(Numbers.Key.MinLux, Numbers.Key.TargetLux - StarLuminance), 0.02f);
+	It("turns the key towards a star spawned after BeginPlay", [this]()
+	{
+		if (!LightRig || !LightRig->Settings) return;
+		Ship->DispatchBeginPlay();
+		const AStar* Star = SpawnStar();
+		LightRig->TickComponent(0.1f, LEVELTICK_All, nullptr);
+		TestKeyTurnedTowards(*Star);
 	});
 
 	Describe("skkb.Light.Solo", [this]()

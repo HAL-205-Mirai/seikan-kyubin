@@ -5,7 +5,6 @@
 #include "Ship/SKKBShipLightRig.h"
 #include "SKKBShipLightRigComponent.generated.h"
 
-class AStar;
 class UCameraComponent;
 class UDirectionalLightComponent;
 class UPrimitiveComponent;
@@ -41,7 +40,7 @@ public:
 
 private:
 	UDirectionalLightComponent* MakeLight(FName Name, bool bCastShadows);
-	FSKKBShipLightRigInput GatherInput(float DeltaTime) const;
+	FSKKBShipLightRigInput GatherInput(float DeltaTime);
 
 #if !UE_BUILD_SHIPPING
 	/** skkb.Light.Solo: hides the other rig lights, and takes the model off the stars' channel 0 for a rig light alone. */
@@ -68,10 +67,7 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UPrimitiveComponent>> ModelParts;
 
-	/** Every star in the world at BeginPlay, with the index of its system in Systems. */
-	TArray<TPair<TWeakObjectPtr<AStar>, int32>> Stars;
-
-	/** The stars' owners: stars of one owner are one system. */
+	/** The stars' owners: stars of one owner are one system. Only grows, so a system keeps its index for the rig's hysteresis. */
 	TArray<TWeakObjectPtr<const AActor>> Systems;
 
 	FSKKBShipLightRig Rig;

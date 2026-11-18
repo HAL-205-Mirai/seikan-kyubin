@@ -85,11 +85,6 @@ void USKKBShipLightRigComponent::BeginPlay()
 	// Translucency and water take one directional light only; equal priorities make the editor warn every frame.
 	KeyLight->SetForwardShadingPriority(1);
 
-	for (TActorIterator<AStar> It(GetWorld()); It; ++It)
-	{
-		Stars.Emplace(*It, Systems.AddUnique(It->GetOwner()));
-	}
-
 	if (USpringArmComponent* Arm = Owner->FindComponentByClass<USpringArmComponent>())
 	{
 		AddTickPrerequisiteComponent(Arm);
@@ -188,18 +183,15 @@ UDirectionalLightComponent* USKKBShipLightRigComponent::MakeLight(FName Name, bo
 	return Light;
 }
 
-FSKKBShipLightRigInput USKKBShipLightRigComponent::GatherInput(float DeltaTime) const
+FSKKBShipLightRigInput USKKBShipLightRigComponent::GatherInput(float DeltaTime)
 {
 	FSKKBShipLightRigInput In;
 	In.ShipCm = GetOwner()->GetActorLocation();
 	In.CameraRotation = Camera ? Camera->GetComponentQuat() : GetOwner()->GetActorQuat();
 	In.Dt = DeltaTime;
-	for (const TPair<TWeakObjectPtr<AStar>, int32>& Entry : Stars)
+	for (const AStar* Star : TActorRange<AStar>(GetWorld()))
 	{
-		if (const AStar* Star = Entry.Key.Get())
-		{
-			In.Stars.Add({Star->GetActorLocation(), Star->GetIlluminanceAt(In.ShipCm), Entry.Value});
-		}
+		In.Stars.Add({Star->GetActorLocation(), Star->GetIlluminanceAt(In.ShipCm), Systems.AddUnique(Star->GetOwner())});
 	}
 	return In;
 }
