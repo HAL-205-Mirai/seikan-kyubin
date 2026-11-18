@@ -27,6 +27,12 @@ namespace SKKBTuningLayout
 	const FName ScoreEnergyGroup(TEXT("Energy"));
 	const FName ScoreOtherGroup(TEXT("Other"));
 
+	// The expressway tuning's UPROPERTY categories. The layout shows them in this order rather than the header's.
+	const FName ExpresswayShapeCategory(TEXT("Shape"));
+	const FName ExpresswayFlowCategory(TEXT("Flow"));
+	const FName ExpresswayExitCategory(TEXT("Exit"));
+	const FName ExpresswayPullCategory(TEXT("Pull"));
+
 	// Subgroup names. Internal names; the titles below are what the panel shows.
 	const FName SpeedSubgroup(TEXT("Speed"));
 	const FName TurningSubgroup(TEXT("Turning"));
@@ -214,6 +220,14 @@ namespace SKKBTuningLayout
 		return MakeArrayView(ScoreGroups);
 	}
 
+	TArrayView<const FName> GetExpresswayCategories()
+	{
+		static const FName ExpresswayCategories[] = {
+			ExpresswayShapeCategory, ExpresswayFlowCategory, ExpresswayExitCategory, ExpresswayPullCategory
+		};
+		return MakeArrayView(ExpresswayCategories);
+	}
+
 	FText GetShipCategoryTitle(FName Group)
 	{
 		if (Group == SizeCategory)
@@ -330,6 +344,27 @@ namespace SKKBTuningLayout
 		if (Group == ScoreOtherGroup)
 		{
 			return LOCTEXT("ScoreOther", "Other");
+		}
+		return FText::FromName(Group);
+	}
+
+	FText GetExpresswayCategoryTitle(FName Group)
+	{
+		if (Group == ExpresswayShapeCategory)
+		{
+			return LOCTEXT("ExpresswayShape", "Shape");
+		}
+		if (Group == ExpresswayFlowCategory)
+		{
+			return LOCTEXT("ExpresswayFlow", "Flow");
+		}
+		if (Group == ExpresswayExitCategory)
+		{
+			return LOCTEXT("ExpresswayExit", "Exit");
+		}
+		if (Group == ExpresswayPullCategory)
+		{
+			return LOCTEXT("ExpresswayPull", "Pull");
 		}
 		return FText::FromName(Group);
 	}

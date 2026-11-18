@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-10 10:12\n"
-"PO-Revision-Date: 2026-11-10 10:12\n"
+"POT-Creation-Date: 2026-11-12 09:52\n"
+"PO-Revision-Date: 2026-11-12 09:52\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -293,6 +293,20 @@ msgctxt "UObjectDisplayNames,FlightControlParams:CameraTiltInterpSpeed"
 msgid "Camera Tilt Interp Speed"
 msgstr "カメラ傾きの追従速度"
 
+#. Key:	SKKBExpresswayTuning:CenteringLeadS
+#. SourceLocation:	Meta-data for key DisplayName of member CenteringLeadS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member CenteringLeadS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:CenteringLeadS"
+msgid "Centering Lead S"
+msgstr "中央寄せの先読み時間"
+
+#. Key:	SKKBExpresswayTuning:CenteringTimeS
+#. SourceLocation:	Meta-data for key DisplayName of member CenteringTimeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member CenteringTimeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:CenteringTimeS"
+msgid "Centering Time S"
+msgstr "中央寄せの時間"
+
 #. Key:	SKKBShipTuning:CollisionRadiusM
 #. SourceLocation:	Meta-data for key DisplayName of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key DisplayName of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -545,6 +559,20 @@ msgctxt "UObjectDisplayNames,FlightControlParams"
 msgid "Flight Control Params"
 msgstr "飛行操作パラメータ"
 
+#. Key:	SKKBExpresswayTuning:FlowAccelMs2
+#. SourceLocation:	Meta-data for key DisplayName of member FlowAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member FlowAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:FlowAccelMs2"
+msgid "Flow Accel Ms 2"
+msgstr "流れの加速度"
+
+#. Key:	SKKBExpresswayTuning:FlowTopSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member FlowTopSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member FlowTopSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:FlowTopSpeedMs"
+msgid "Flow Top Speed Ms"
+msgstr "流れの最高速度"
+
 #. Key:	FlightControlParams:FOVInterpSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -593,6 +621,34 @@ msgstr "フリールック左右限界"
 msgctxt "UObjectDisplayNames,FlightBodyParams:Friction"
 msgid "Friction"
 msgstr "摩擦"
+
+#. Key:	SKKBExpresswayTuning:FunnelLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member FunnelLengthM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member FunnelLengthM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:FunnelLengthM"
+msgid "Funnel Length M"
+msgstr "漏斗の長さ"
+
+#. Key:	SKKBExpresswayTuning:GateExitDecelMs2
+#. SourceLocation:	Meta-data for key DisplayName of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateExitDecelMs2"
+msgid "Gate Exit Decel Ms 2"
+msgstr "ゲート出口の減速度"
+
+#. Key:	SKKBExpresswayTuning:GateFieldRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateFieldRadiusM"
+msgid "Gate Field Radius M"
+msgstr "ゲートの引力範囲"
+
+#. Key:	SKKBExpresswayTuning:GateRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member GateRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member GateRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateRadiusM"
+msgid "Gate Radius M"
+msgstr "ゲートの半径"
 
 #. Key:	FlightBodyParams:GroundClearance
 #. SourceLocation:	Meta-data for key DisplayName of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -656,6 +712,20 @@ msgstr "最大角加速度"
 msgctxt "UObjectDisplayNames,FlightControlParams:MaxPitch"
 msgid "Max Pitch"
 msgstr "最大ピッチ角"
+
+#. Key:	SKKBExpresswayTuning:MaxPullAccelMs2
+#. SourceLocation:	Meta-data for key DisplayName of member MaxPullAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member MaxPullAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:MaxPullAccelMs2"
+msgid "Max Pull Accel Ms 2"
+msgstr "引力の最大加速度"
+
+#. Key:	SKKBExpresswayTuning:MaxPullSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member MaxPullSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member MaxPullSpeedMs in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:MaxPullSpeedMs"
+msgid "Max Pull Speed Ms"
+msgstr "引力の最大横速度"
 
 #. Key:	FlightControlParams:MaxVisualPitch
 #. SourceLocation:	Meta-data for key DisplayName of member MaxVisualPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -769,6 +839,13 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:PlanetContactRearmSeconds"
 msgid "Planet Contact Rearm Seconds"
 msgstr "惑星接触の再判定時間"
 
+#. Key:	SKKBExpresswayTuning:PullCurve
+#. SourceLocation:	Meta-data for key DisplayName of member PullCurve in SKKBExpresswayTuning (type: StructProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member PullCurve in SKKBExpresswayTuning (type: StructProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:PullCurve"
+msgid "Pull Curve"
+msgstr "引力の強さのカーブ"
+
 #. Key:	SKKBScoreParams:RateBurn
 #. SourceLocation:	Meta-data for key DisplayName of member RateBurn in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 #: Meta-data for key DisplayName of member RateBurn in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -845,6 +922,20 @@ msgstr "シャープターン最低速度"
 msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurnRateRatio"
 msgid "Sharp Turn Rate Ratio"
 msgstr "シャープターン旋回率"
+
+#. Key:	SKKBExpresswayTuning:SideExitHalfLifeS
+#. SourceLocation:	Meta-data for key DisplayName of member SideExitHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member SideExitHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:SideExitHalfLifeS"
+msgid "Side Exit Half Life S"
+msgstr "途中退出の半減期"
+
+#. Key:	SKKBExpresswayTuning
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning"
+msgid "SKKBExpressway Tuning"
+msgstr "高速道のチューニング"
 
 #. Key:	SKKBScoreEventParams
 #. SourceLocation:	Meta-data for key DisplayName of member SKKBScoreEventParams in None (type: ScriptStruct, owner: SKKBScoreEventParams)
@@ -999,6 +1090,20 @@ msgstr "軌跡の付け根の幅"
 msgctxt "UObjectDisplayNames,FlightBodyParams:TriggerDeadzone"
 msgid "Trigger Deadzone"
 msgstr "トリガーデッドゾーン"
+
+#. Key:	SKKBExpresswayTuning:TubeFieldRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member TubeFieldRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member TubeFieldRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:TubeFieldRadiusM"
+msgid "Tube Field Radius M"
+msgstr "トンネルの引力範囲"
+
+#. Key:	SKKBExpresswayTuning:TubeRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member TubeRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member TubeRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:TubeRadiusM"
+msgid "Tube Radius M"
+msgstr "トンネルの半径"
 
 #. Key:	FlightControlParams:TurnRate
 #. SourceLocation:	Meta-data for key DisplayName of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

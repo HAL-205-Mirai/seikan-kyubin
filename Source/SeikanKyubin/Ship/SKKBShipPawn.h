@@ -23,6 +23,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
 class USKKBSpeedFxComponent;
+class USKKBExpresswayRiderComponent;
 
 /**
  * The game's ship: the flight plugin's ship with the game's visible transport model and the attach points gameplay
@@ -45,6 +46,13 @@ public:
 	/** The wing tip trails and the speed lines. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBSpeedFxComponent> SpeedFx;
+
+	/**
+	 * The expressway ride: each frame, before the ship's tick, it decides whether an expressway holds the ship and
+	 * applies the flow, the pull, the hit recovery and the input block to the flight's levers.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBExpresswayRiderComponent> ExpresswayRider;
 
 	/**
 	 * The game tuning this ship flies with: Tuning when it is a USKKBShipTuning, else USKKBShipTuning's class

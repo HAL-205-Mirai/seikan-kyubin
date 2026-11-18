@@ -19,6 +19,7 @@
 #include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Expressway/SKKBExpresswayRiderComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
@@ -233,6 +234,10 @@ ASKKBShipPawn::ASKKBShipPawn()
 
 	SpeedFx = CreateDefaultSubobject<USKKBSpeedFxComponent>(TEXT("SpeedFx"));
 
+	// The expressway ride ticks before the ship (the component's BeginPlay adds that prerequisite), so the ship's
+	// flight law and the physics step read the frame's flow, pull and hit levers.
+	ExpresswayRider = CreateDefaultSubobject<USKKBExpresswayRiderComponent>(TEXT("ExpresswayRider"));
+
 	// One scene component per attach point, named after it, on its row's parent; GetAttachPoint finds it by that
 	// name. Construction places them.
 	for (int32 Index = 0; Index < static_cast<int32>(ESKKBAttachPoint::Count); ++Index)
@@ -387,6 +392,12 @@ void ASKKBShipPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ASKKBShipPawn::OnFlightRelocated()
 {
+	// A respawn or a teleport leaves no ride behind: no carried velocity, override, block, owner or recovery outlives it.
+	// This runs first, before the early return below skips the world boundary work on a ship that never had one.
+	if (ExpresswayRider)
+	{
+		ExpresswayRider->ResetRide();
+	}
 	Super::OnFlightRelocated();
 	if (!BoundaryCallback) return;
 	BoundaryCallback->InvalidateContacts();
@@ -627,9 +638,12 @@ void ASKKBShipPawn::Tick(float DeltaSeconds)
 	{
 		TArray<FWorldBoundaryContact> Contacts;
 		BoundaryCallback->ConsumeContacts(Contacts);
-		if (BoundaryVisual)
+		for (const FWorldBoundaryContact& Contact : Contacts)
 		{
-			for (const FWorldBoundaryContact& Contact : Contacts) BoundaryVisual->StartRipple(Contact.Point);
+			if (BoundaryVisual) BoundaryVisual->StartRipple(Contact.Point);
+			// The boundary is not a body contact, so the ship's OnContact never sees it: the ride takes its hit here.
+			// This runs after the rider's tick, so the ride handles the hit on its next step.
+			if (ExpresswayRider) ExpresswayRider->NotifyHit();
 		}
 	}
 	PickUpCargoInSphere();

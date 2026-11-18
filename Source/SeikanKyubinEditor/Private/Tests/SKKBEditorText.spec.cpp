@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Expressway/SKKBExpresswayTuning.h"
 #include "FlightBodyParams.h"
 #include "FlightControlParams.h"
 #include "Internationalization/Culture.h"
@@ -177,7 +178,7 @@ namespace
 	}
 
 	/**
-	 * Every field of the five gathered tuning headers, plus the score asset's struct field: the fields the
+	 * Every field of the six gathered tuning headers, plus the score asset's struct field: the fields the
 	 * details panels show. USKKBShipTuning's inherited Control and Body structs are covered through the
 	 * plugin structs themselves, so only the class's own fields are read here.
 	 */
@@ -189,9 +190,10 @@ namespace
 		AddSKKBFieldTexts(Out, USKKBScoreTuning::StaticClass());
 		AddSKKBFieldTexts(Out, FSKKBScoreParams::StaticStruct());
 		AddSKKBFieldTexts(Out, FSKKBScoreEventParams::StaticStruct());
+		AddSKKBFieldTexts(Out, USKKBExpresswayTuning::StaticClass());
 	}
 
-	/** Every group and subgroup title the two layouts can show, without duplicates (Other is one key). */
+	/** Every group and subgroup title the three layouts can show, without duplicates (Other is one key). */
 	void GatherSKKBTitleTexts(TArray<FSKKBEditorText>& Out)
 	{
 		TSet<FString> SeenKeys;
@@ -220,6 +222,11 @@ namespace
 		for (const FName& Group : SKKBTuningLayout::GetScoreGroups())
 		{
 			AddTitle(Group.ToString(), SKKBTuningLayout::GetScoreCategoryTitle(Group));
+		}
+		for (const FName& Group : SKKBTuningLayout::GetExpresswayCategories())
+		{
+			AddTitle(FString::Printf(TEXT("Expressway/%s"), *Group.ToString()),
+				SKKBTuningLayout::GetExpresswayCategoryTitle(Group));
 		}
 	}
 }
@@ -358,6 +365,37 @@ void FSKKBEditorTextSpec::Define()
 		// A warning, never an error: a field added before its translation lands still passes the suite.
 		TestTrue(TEXT("the tuning fields are found"), Fields.Num() > 0);
 		TestTrue(TEXT("the group titles are found"), Titles.Num() > 0);
+	});
+
+	It("fails when an expressway tuning text has no Japanese", [this]()
+	{
+		// The expressway asset ships to planners with its Japanese complete; unlike the whole-suite warning above,
+		// a missing field name, tooltip or category title is an error here.
+		FSKKBJapaneseTargets Targets;
+		Targets.Load(FPaths::ProjectContentDir());
+		TestTrue(TEXT("the Japanese property-name resource loads"), Targets.bPropertyNameTargetLoaded);
+		TestTrue(TEXT("the Japanese tooltip resource loads"), Targets.bToolTipTargetLoaded);
+		TestTrue(TEXT("the Japanese editor-text resource loads"), Targets.bEditorTextTargetLoaded);
+
+		TArray<FSKKBEditorText> Fields;
+		AddSKKBFieldTexts(Fields, USKKBExpresswayTuning::StaticClass());
+		TestEqual(TEXT("the expressway tuning's fourteen fields are gathered"), Fields.Num(), 14);
+
+		FString Translation;
+		for (const FSKKBEditorText& Field : Fields)
+		{
+			TestTrue(*FString::Printf(TEXT("%s has a Japanese display name"), *Field.Label),
+				Targets.FindTranslation(Field.DisplayName, Translation));
+			TestTrue(*FString::Printf(TEXT("%s has a tooltip to translate"), *Field.Label), Field.bHasToolTip);
+			TestTrue(*FString::Printf(TEXT("%s has a Japanese tooltip"), *Field.Label),
+				Targets.FindTranslation(Field.ToolTip, Translation));
+		}
+
+		for (const FName& Group : SKKBTuningLayout::GetExpresswayCategories())
+		{
+			TestTrue(*FString::Printf(TEXT("the expressway category %s has a Japanese title"), *Group.ToString()),
+				Targets.FindTranslation(SKKBTuningLayout::GetExpresswayCategoryTitle(Group), Translation));
+		}
 	});
 
 	It("restores the whole culture state after a Japanese switch", [this]()

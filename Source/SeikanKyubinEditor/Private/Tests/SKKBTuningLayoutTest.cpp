@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Expressway/SKKBExpresswayTuning.h"
 #include "FlightBodyParams.h"
 #include "FlightControlParams.h"
 #include "IDetailTreeNode.h"
@@ -10,6 +11,7 @@
 #include "PropertyEditorDelegates.h"
 #include "PropertyEditorModule.h"
 #include "Score/ScoreComboParams.h"
+#include "SKKBExpresswayTuningCustomization.h"
 #include "SKKBScoreTuningCustomization.h"
 #include "SKKBShipTuningCustomization.h"
 #include "SKKBTuningLayout.h"
@@ -173,6 +175,25 @@ namespace
 		{ TEXT("AfterburnerEnergyCost"), TEXT("Energy"), nullptr },
 	};
 
+	/** Every field of USKKBExpresswayTuning, in the category the layout shows it in. */
+	const FSKKBExpectedSlot GSKKBTuningLayoutExpresswayRows[] =
+	{
+		{ TEXT("GateRadiusM"), TEXT("Shape"), nullptr },
+		{ TEXT("GateFieldRadiusM"), TEXT("Shape"), nullptr },
+		{ TEXT("FunnelLengthM"), TEXT("Shape"), nullptr },
+		{ TEXT("TubeRadiusM"), TEXT("Shape"), nullptr },
+		{ TEXT("TubeFieldRadiusM"), TEXT("Shape"), nullptr },
+		{ TEXT("PullCurve"), TEXT("Pull"), nullptr },
+		{ TEXT("MaxPullAccelMs2"), TEXT("Pull"), nullptr },
+		{ TEXT("MaxPullSpeedMs"), TEXT("Pull"), nullptr },
+		{ TEXT("CenteringTimeS"), TEXT("Pull"), nullptr },
+		{ TEXT("CenteringLeadS"), TEXT("Pull"), nullptr },
+		{ TEXT("FlowAccelMs2"), TEXT("Flow"), nullptr },
+		{ TEXT("FlowTopSpeedMs"), TEXT("Flow"), nullptr },
+		{ TEXT("GateExitDecelMs2"), TEXT("Exit"), nullptr },
+		{ TEXT("SideExitHalfLifeS"), TEXT("Exit"), nullptr },
+	};
+
 	FString DescribeSKKBSlotSubgroup(const FSKKBTuningSlot& Slot)
 	{
 		return Slot.Subgroup.IsNone() ? FString(TEXT("None")) : Slot.Subgroup.ToString();
@@ -300,7 +321,14 @@ namespace
 	{
 		TMap<FName, int32> CountByProperty;
 		TMap<FName, FName> GroupByProperty;
+
+		/** The top-level category each property's row was generated in. */
+		TMap<FName, FName> CategoryByProperty;
+
 		TSet<FName> CategoryNames;
+
+		/** Top-level category internal names in the order the layout generated them. */
+		TArray<FName> CategoryOrder;
 
 		int32 Count(FName PropertyName) const
 		{
@@ -320,6 +348,7 @@ namespace
 			{
 				Category = NodeName;
 				OutRows.CategoryNames.Add(NodeName);
+				OutRows.CategoryOrder.Add(NodeName);
 			}
 			else
 			{
@@ -332,6 +361,7 @@ namespace
 			{
 				OutRows.CountByProperty.FindOrAdd(NodeName)++;
 				OutRows.GroupByProperty.Add(NodeName, Group);
+				OutRows.CategoryByProperty.Add(NodeName, Category);
 			}
 			else
 			{
@@ -470,6 +500,88 @@ void FSKKBTuningLayoutSpec::Define()
 	It("classifies every score field into a named group", [this]()
 	{
 		CheckSKKBScoreFields(*this, GSKKBTuningLayoutScoreRows, UE_ARRAY_COUNT(GSKKBTuningLayoutScoreRows));
+	});
+
+	It("classifies every expressway field into a category the layout shows", [this]()
+	{
+		UStruct* Struct = USKKBExpresswayTuning::StaticClass();
+		const TArrayView<const FName> Categories = SKKBTuningLayout::GetExpresswayCategories();
+		for (TFieldIterator<FProperty> PropertyIt(Struct); PropertyIt; ++PropertyIt)
+		{
+			if (PropertyIt->GetOwnerStruct() != Struct)
+			{
+				continue;
+			}
+			// A field the details view makes no row for is not part of the layout; it needs no table row.
+			if (!SKKBTuningLayout::IsDetailsRow(**PropertyIt))
+			{
+				continue;
+			}
+
+			const FSKKBExpectedSlot* Row = FindSKKBExpectedSlot(GSKKBTuningLayoutExpresswayRows,
+				UE_ARRAY_COUNT(GSKKBTuningLayoutExpresswayRows), PropertyIt->GetFName());
+			if (Row == nullptr)
+			{
+				AddError(FString::Printf(
+					TEXT("%s.%s has no row in this test's table; add it to SKKBTuningLayout and to this test."),
+					*Struct->GetName(), *PropertyIt->GetName()));
+				continue;
+			}
+
+			const FName Category(PropertyIt->GetMetaData(TEXT("Category")));
+			TestEqualSensitive(*FString::Printf(TEXT("%s category"), *PropertyIt->GetName()),
+				Category.ToString(), FString(Row->Group));
+			TestTrue(*FString::Printf(TEXT("%s is in a category the layout shows"), *PropertyIt->GetName()),
+				Categories.Contains(Category));
+		}
+
+		for (int32 RowIndex = 0; RowIndex < UE_ARRAY_COUNT(GSKKBTuningLayoutExpresswayRows); ++RowIndex)
+		{
+			if (Struct->FindPropertyByName(FName(GSKKBTuningLayoutExpresswayRows[RowIndex].Name)) == nullptr)
+			{
+				AddError(FString::Printf(
+					TEXT("%s.%s is in this test's table but not in the struct; remove its row."),
+					*Struct->GetName(), GSKKBTuningLayoutExpresswayRows[RowIndex].Name));
+			}
+		}
+	});
+
+	It("lays the expressway tuning out as Shape, Flow, Exit, Pull", [this]()
+	{
+		USKKBExpresswayTuning* Tuning = NewObject<USKKBExpresswayTuning>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the expressway tuning"), Tuning))
+		{
+			return;
+		}
+
+		FSKKBGeneratedRows Rows;
+		if (!BuildSKKBGeneratedRows(*this, Tuning, USKKBExpresswayTuning::StaticClass(),
+			FOnGetDetailCustomizationInstance::CreateStatic(&FSKKBExpresswayTuningCustomization::MakeInstance), Rows))
+		{
+			return;
+		}
+
+		// Pinned by name, not through GetExpresswayCategories: the test must catch the helper's order changing too.
+		const TCHAR* const ExpectedCategories[] = { TEXT("Shape"), TEXT("Flow"), TEXT("Exit"), TEXT("Pull") };
+		TestEqual(TEXT("the expressway layout has four categories"),
+			Rows.CategoryOrder.Num(), int32(UE_ARRAY_COUNT(ExpectedCategories)));
+		for (int32 CategoryIndex = 0;
+			CategoryIndex < Rows.CategoryOrder.Num() && CategoryIndex < UE_ARRAY_COUNT(ExpectedCategories);
+			++CategoryIndex)
+		{
+			TestEqualSensitive(*FString::Printf(TEXT("expressway category %d"), CategoryIndex),
+				Rows.CategoryOrder[CategoryIndex].ToString(), FString(ExpectedCategories[CategoryIndex]));
+		}
+
+		for (int32 RowIndex = 0; RowIndex < UE_ARRAY_COUNT(GSKKBTuningLayoutExpresswayRows); ++RowIndex)
+		{
+			const FSKKBExpectedSlot& Row = GSKKBTuningLayoutExpresswayRows[RowIndex];
+			const FName FieldName(Row.Name);
+			const FName* GeneratedCategory = Rows.CategoryByProperty.Find(FieldName);
+			TestEqual(*FString::Printf(TEXT("%s is generated exactly once"), Row.Name), Rows.Count(FieldName), 1);
+			TestTrue(*FString::Printf(TEXT("%s is in the %s category"), Row.Name, Row.Group),
+				GeneratedCategory != nullptr && *GeneratedCategory == FName(Row.Group));
+		}
 	});
 
 	It("keeps the Size category when a field's original Category is Size", [this]()

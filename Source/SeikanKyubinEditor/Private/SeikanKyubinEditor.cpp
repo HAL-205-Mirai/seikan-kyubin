@@ -2,6 +2,7 @@
 
 #include "Modules/ModuleManager.h"
 #include "PropertyEditorModule.h"
+#include "SKKBExpresswayTuningCustomization.h"
 #include "SKKBScoreTuningCustomization.h"
 #include "SKKBShipTuningCustomization.h"
 
@@ -14,6 +15,8 @@ void FSeikanKyubinEditorModule::StartupModule()
 		FOnGetDetailCustomizationInstance::CreateStatic(&FSKKBShipTuningCustomization::MakeInstance));
 	PropertyEditor.RegisterCustomClassLayout(TEXT("SKKBScoreTuning"),
 		FOnGetDetailCustomizationInstance::CreateStatic(&FSKKBScoreTuningCustomization::MakeInstance));
+	PropertyEditor.RegisterCustomClassLayout(TEXT("SKKBExpresswayTuning"),
+		FOnGetDetailCustomizationInstance::CreateStatic(&FSKKBExpresswayTuningCustomization::MakeInstance));
 }
 
 void FSeikanKyubinEditorModule::ShutdownModule()
@@ -23,6 +26,7 @@ void FSeikanKyubinEditorModule::ShutdownModule()
 		FPropertyEditorModule& PropertyEditor = FModuleManager::GetModuleChecked<FPropertyEditorModule>(TEXT("PropertyEditor"));
 		PropertyEditor.UnregisterCustomClassLayout(TEXT("SKKBShipTuning"));
 		PropertyEditor.UnregisterCustomClassLayout(TEXT("SKKBScoreTuning"));
+		PropertyEditor.UnregisterCustomClassLayout(TEXT("SKKBExpresswayTuning"));
 	}
 }
 
