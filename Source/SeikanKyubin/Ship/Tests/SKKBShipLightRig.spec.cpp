@@ -222,6 +222,25 @@ void FSKKBShipLightRigSpec::Define()
 			TestEqual(TEXT("halfway"), Frame.TransitionAlpha, 0.5f, 1e-4f);
 			TestTrue(TEXT("up halfway"), Frame.Key.DirectionToLight.Equals(FVector::UpVector, 1e-4));
 		});
+
+		It("keeps a direction all the way when the lifted midpoint cancels out", [this]()
+		{
+			// Opposite horizontals at Z = (1 - sqrt 5) / 2 make From + To + Z * (1 - From.To) exactly zero.
+			const double Z = (1.0 - FMath::Sqrt(5.0)) / 2.0;
+			const FVector Below(FMath::Sqrt(1.0 - Z * Z), 0.0, Z);
+			const FVector OtherSide(-Below.X, 0.0, Z);
+			Rig.Step(With({Star(Below * 1000.0, FVector(1.0), 0)}), *Settings);
+			FVector Previous = Below;
+			for (int32 StepIndex = 1; StepIndex <= 20; ++StepIndex)
+			{
+				const FVector Direction = Rig.Step(With({Star(OtherSide * 1000.0, FVector(2.0), 1)}, 0.05f), *Settings).Key.DirectionToLight;
+				const double TurnDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Direction | Previous, -1.0, 1.0)));
+				TestTrue(*FString::Printf(TEXT("step %d is a direction: %s"), StepIndex, *Direction.ToString()), Direction.IsUnit(1e-4));
+				TestTrue(*FString::Printf(TEXT("step %d turns %.1f deg, under 30"), StepIndex, TurnDeg), TurnDeg < 30.0);
+				Previous = Direction;
+			}
+			TestTrue(TEXT("ends on the other side"), Previous.Equals(OtherSide, 1e-4));
+		});
 	});
 
 	Describe("the fill", [this]()

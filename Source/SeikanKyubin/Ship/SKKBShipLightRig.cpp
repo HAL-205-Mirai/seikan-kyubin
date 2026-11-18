@@ -86,7 +86,7 @@ namespace SKKBShipLightRigPrivate
 	// The turn goes through a midpoint lifted towards world Z, so even a turn to the opposite side passes overhead.
 	FVector TurnOverUp(const FVector& From, const FVector& To, float Alpha)
 	{
-		const FVector Mid = (From + To + FVector::UpVector * (1.0 - (From | To))).GetSafeNormal();
+		const FVector Mid = (From + To + FVector::UpVector * (1.0 - (From | To))).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 		return Alpha < 0.5f ? SlerpNormals(From, Mid, Alpha * 2.f) : SlerpNormals(Mid, To, Alpha * 2.f - 1.f);
 	}
 
