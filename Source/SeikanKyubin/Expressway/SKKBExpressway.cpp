@@ -1,6 +1,7 @@
 #include "Expressway/SKKBExpressway.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -16,18 +17,18 @@
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
+/** The drawn tube's span in world centimetres: its centre, direction, length and radius. */
+struct FExpresswayTubeSpan
+{
+	FVector CentreCm = FVector::ZeroVector;
+	FVector Axis = FVector::ForwardVector;
+	double LengthCm = 0.0;
+	double RadiusCm = 0.0;
+	bool bVisible = false;
+};
+
 namespace
 {
-	/** The drawn tube's span in world centimetres: its centre, direction, length and radius. */
-	struct FExpresswayTubeSpan
-	{
-		FVector CentreCm = FVector::ZeroVector;
-		FVector Axis = FVector::ForwardVector;
-		double LengthCm = 0.0;
-		double RadiusCm = 0.0;
-		bool bVisible = false;
-	};
-
 	/**
 	 * The tube mesh, the engine's basic sphere and the gate ring's major circle are all 100 cm across, so a world
 	 * radius in centimetres is a uniform scale of that radius over 50.
@@ -125,6 +126,31 @@ namespace
 	}
 
 	/**
+	 * Puts one funnel cone on a procedural mesh component: no section when it has nothing to draw, otherwise the cone
+	 * built along the component's local +Z from the gate at its origin to the mouth at the mesh's LengthCm. The debug
+	 * funnels and the tunnel funnels are the same cone, so both go through here.
+	 */
+	void PlaceExpresswayFunnelMesh(UProceduralMeshComponent* const Funnel, const FExpresswayFunnelMesh& Mesh,
+		const FVector& GateCm, const FRotator& Rotation, const bool bVisible)
+	{
+		if (!Funnel)
+		{
+			return;
+		}
+		Funnel->ClearAllMeshSections();
+		Funnel->SetVisibility(bVisible);
+		if (!bVisible)
+		{
+			return;
+		}
+		Funnel->SetWorldLocationAndRotation(GateCm, Rotation);
+		Funnel->SetWorldScale3D(FVector::OneVector);
+		const TArray<FLinearColor> VertexColors;
+		Funnel->CreateMeshSection_LinearColor(0, Mesh.Vertices, Mesh.Triangles, Mesh.Normals, Mesh.UVs, VertexColors,
+			Mesh.Tangents, false);
+	}
+
+	/**
 	 * The tube mesh's span, read from the same FShape the math uses: the funnel clamp is FunnelCm, so the drawn tube and
 	 * the corridor cannot drift apart. The span runs from Along f to L - f, with f the clamped funnel length; the gate
 	 * radius never sizes the mesh, the tube radius does.
@@ -147,27 +173,63 @@ namespace
 	}
 
 	/**
-	 * The dynamic instance the warp gate ring's glow slot wears: the slot's current MID when it already follows
-	 * ParentMaterial, otherwise a fresh one set in its place. Re-placing the look then only updates parameters.
+	 * The dynamic instance one material slot wears: the slot's current MID when it already follows ParentMaterial,
+	 * otherwise a fresh one set in its place, so a re-placement only updates parameters. A cleared parent material
+	 * restores the mesh's own slot material instead of keeping the old MID. The warp gate's glow slots and the tunnel
+	 * wall's slot all go through here.
 	 */
-	UMaterialInstanceDynamic* MakeExpresswayGlowMid(UStaticMeshComponent* Ring, const int32 SlotIndex,
+	UMaterialInstanceDynamic* MakeExpresswaySlotMid(UMeshComponent* const Component, const int32 SlotIndex,
 		UMaterialInterface* const ParentMaterial)
 	{
-		if (!Ring || !ParentMaterial)
+		if (!Component)
 		{
 			return nullptr;
 		}
-		UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(SlotIndex));
+		if (!ParentMaterial)
+		{
+			Component->SetMaterial(SlotIndex, nullptr);
+			return nullptr;
+		}
+		UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(SlotIndex));
 		if (Mid && Mid->Parent == ParentMaterial)
 		{
 			return Mid;
 		}
-		Mid = UMaterialInstanceDynamic::Create(ParentMaterial, Ring);
+		Mid = UMaterialInstanceDynamic::Create(ParentMaterial, Component);
 		if (Mid)
 		{
-			Ring->SetMaterial(SlotIndex, Mid);
+			Component->SetMaterial(SlotIndex, Mid);
 		}
 		return Mid;
+	}
+
+	/** Writes the four parameters M_SKKBGateGlow reads, so every glow slot's names live in one place. */
+	void SetExpresswayGlowParameters(UMaterialInstanceDynamic* const Mid, const FLinearColor& Color,
+		const float Intensity, const float PulseAmount, const float PulseHz)
+	{
+		Mid->SetVectorParameterValue(TEXT("Color"), Color);
+		Mid->SetScalarParameterValue(TEXT("Intensity"), Intensity);
+		Mid->SetScalarParameterValue(TEXT("PulseAmount"), PulseAmount);
+		Mid->SetScalarParameterValue(TEXT("PulseHz"), PulseHz);
+	}
+
+	/** Writes the ten parameters M_SKKBTunnelWall reads, so the wall's parameter names live in one place. */
+	void SetExpresswayTunnelParameters(UMaterialInstanceDynamic* const Mid, const FVector& GateACm,
+		const FVector& AxisDir, const FVector& SideDir, const double LengthM, const FLinearColor& ColorA,
+		const FLinearColor& ColorB, const float Opacity, const float Glow, const float StreakDensity,
+		const float SparkleDensity)
+	{
+		// Directions carry 0 in the unused fourth component; the gate position carries 1 like a position parameter.
+		Mid->SetVectorParameterValue(TEXT("GateACm"), FLinearColor(GateACm.X, GateACm.Y, GateACm.Z, 1.0f));
+		Mid->SetVectorParameterValue(TEXT("AxisDir"), FLinearColor(AxisDir.X, AxisDir.Y, AxisDir.Z, 0.0f));
+		Mid->SetVectorParameterValue(TEXT("SideDir"), FLinearColor(SideDir.X, SideDir.Y, SideDir.Z, 0.0f));
+		Mid->SetScalarParameterValue(TEXT("LengthM"), LengthM);
+		Mid->SetVectorParameterValue(TEXT("ColorA"), ColorA);
+		Mid->SetVectorParameterValue(TEXT("ColorB"), ColorB);
+		Mid->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+		Mid->SetScalarParameterValue(TEXT("Glow"), Glow);
+		Mid->SetScalarParameterValue(TEXT("StreakDensity"), StreakDensity);
+		Mid->SetScalarParameterValue(TEXT("SparkleDensity"), SparkleDensity);
 	}
 
 	/** The marker discs sit this far inside and outside the tube's wall, so a disc cannot z-fight it. */
@@ -309,6 +371,8 @@ ASKKBExpressway::ASKKBExpressway()
 		TEXT("/Game/Expressway/Gate/MI_SKKBGateEnergy.MI_SKKBGateEnergy"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WarpGateLampMaterialFinder(
 		TEXT("/Game/Expressway/Gate/MI_SKKBGateLamp.MI_SKKBGateLamp"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TunnelWallMaterialFinder(
+		TEXT("/Game/Expressway/Tunnel/M_SKKBTunnelWall.M_SKKBTunnelWall"));
 
 	TubeMeshAsset = TubeAssetFinder.Object;
 	TubeMaterial = TubeMaterialFinder.Object;
@@ -321,6 +385,7 @@ ASKKBExpressway::ASKKBExpressway()
 	WarpGateDishTiltMesh = WarpGateDishTiltAssetFinder.Object;
 	WarpGateEnergyMaterial = WarpGateEnergyMaterialFinder.Object;
 	WarpGateLampMaterial = WarpGateLampMaterialFinder.Object;
+	TunnelWallMaterial = TunnelWallMaterialFinder.Object;
 
 	// The tube and the markers are debug look like the rings and funnels, so they start hidden in game too.
 	TubeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TubeMesh"));
@@ -388,6 +453,25 @@ ASKKBExpressway::ASKKBExpressway()
 	FunnelB->SetupAttachment(GetRootComponent());
 	FunnelB->SetMaterial(0, TubeMaterial);
 	ConfigureLookComponent(FunnelB, true);
+
+	// The tunnel wall is the real look: the same open cylinder as the debug tube and the same two cones, wearing the
+	// shared translucent material. It is never hidden in game, and its translucency sorts under the trails and speed
+	// lines so they stay readable over it from inside.
+	TunnelWall = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TunnelWall"));
+	TunnelWall->SetupAttachment(GetRootComponent());
+	TunnelWall->SetStaticMesh(TubeMeshAsset);
+	ConfigureLookComponent(TunnelWall);
+	TunnelWall->TranslucencySortPriority = -1;
+
+	TunnelFunnelA = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TunnelFunnelA"));
+	TunnelFunnelA->SetupAttachment(GetRootComponent());
+	ConfigureLookComponent(TunnelFunnelA);
+	TunnelFunnelA->TranslucencySortPriority = -1;
+
+	TunnelFunnelB = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TunnelFunnelB"));
+	TunnelFunnelB->SetupAttachment(GetRootComponent());
+	ConfigureLookComponent(TunnelFunnelB);
+	TunnelFunnelB->TranslucencySortPriority = -1;
 
 	GateFieldSphereA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GateFieldSphereA"));
 	GateFieldSphereA->SetupAttachment(GetRootComponent());
@@ -492,6 +576,12 @@ int32 ASKKBExpressway::GetMarkerCount() const
 	return Markers ? Markers->GetInstanceCount() : 0;
 }
 
+UMaterialInstanceDynamic* ASKKBExpressway::GetTunnelMaterial() const
+{
+	// The MID is set in the wall's slot; both funnels wear the same instance.
+	return TunnelWall ? Cast<UMaterialInstanceDynamic>(TunnelWall->GetMaterial(0)) : nullptr;
+}
+
 void ASKKBExpressway::SetShowGravityRange(const bool bShow)
 {
 	bShowGravityRange = bShow;
@@ -537,19 +627,15 @@ void ASKKBExpressway::ApplyLookAssets()
 			continue;
 		}
 		WarpGateRing->SetStaticMesh(WarpGateRingMesh);
-		if (UMaterialInstanceDynamic* EnergyMid = MakeExpresswayGlowMid(WarpGateRing, 1, WarpGateEnergyMaterial))
+		if (UMaterialInstanceDynamic* EnergyMid = MakeExpresswaySlotMid(WarpGateRing, 1, WarpGateEnergyMaterial))
 		{
-			EnergyMid->SetVectorParameterValue(TEXT("Color"), WarpGateEnergyColor);
-			EnergyMid->SetScalarParameterValue(TEXT("Intensity"), WarpGateEnergyIntensity);
-			EnergyMid->SetScalarParameterValue(TEXT("PulseAmount"), WarpGatePulseAmount);
-			EnergyMid->SetScalarParameterValue(TEXT("PulseHz"), WarpGatePulseHz);
+			SetExpresswayGlowParameters(EnergyMid, WarpGateEnergyColor, WarpGateEnergyIntensity, WarpGatePulseAmount,
+				WarpGatePulseHz);
 		}
-		if (UMaterialInstanceDynamic* LampMid = MakeExpresswayGlowMid(WarpGateRing, 2, WarpGateLampMaterial))
+		if (UMaterialInstanceDynamic* LampMid = MakeExpresswaySlotMid(WarpGateRing, 2, WarpGateLampMaterial))
 		{
-			LampMid->SetVectorParameterValue(TEXT("Color"), WarpGateLampColor);
-			LampMid->SetScalarParameterValue(TEXT("Intensity"), WarpGateLampIntensity);
-			LampMid->SetScalarParameterValue(TEXT("PulseAmount"), WarpGatePulseAmount);
-			LampMid->SetScalarParameterValue(TEXT("PulseHz"), WarpGatePulseHz);
+			SetExpresswayGlowParameters(LampMid, WarpGateLampColor, WarpGateLampIntensity, WarpGatePulseAmount,
+				WarpGatePulseHz);
 		}
 	}
 	UStaticMeshComponent* const WarpGateDishYaws[] = { WarpGateDishYawA.Get(), WarpGateDishYawB.Get() };
@@ -577,6 +663,22 @@ void ASKKBExpressway::ApplyLookAssets()
 	if (FunnelB)
 	{
 		FunnelB->SetMaterial(0, TubeMaterial);
+	}
+
+	// The real tunnel wears one MID of TunnelWallMaterial, shared by the wall and both funnels, on the same open
+	// cylinder as the debug tube. A cleared material puts the mesh's own slot material back (the MID is null).
+	if (TunnelWall)
+	{
+		TunnelWall->SetStaticMesh(TubeMeshAsset);
+	}
+	UMaterialInstanceDynamic* const TunnelMid = MakeExpresswaySlotMid(TunnelWall, 0, TunnelWallMaterial);
+	if (TunnelFunnelA)
+	{
+		TunnelFunnelA->SetMaterial(0, TunnelMid);
+	}
+	if (TunnelFunnelB)
+	{
+		TunnelFunnelB->SetMaterial(0, TunnelMid);
 	}
 
 	UStaticMeshComponent* const FieldShells[] = { GateFieldSphereA.Get(), GateFieldSphereB.Get(),
@@ -719,31 +821,16 @@ void ASKKBExpressway::PlaceTubeMesh()
 	const bool bFunnelsVisible = GateDistanceCm >= 1.0 && FunnelClampCm >= 1.0
 		&& (GateRadiusCm > 0.0 || TubeRadiusCm > 0.0);
 	const FExpresswayFunnelMesh FunnelMesh = MakeExpresswayFunnelMesh(GateRadiusCm, TubeRadiusCm, FunnelClampCm);
-	auto PlaceFunnel = [&FunnelMesh, bFunnelsVisible, bEditorLookShown](UProceduralMeshComponent* Funnel,
-		const FVector& GateCm, const FRotator& Rotation)
-	{
-		if (!Funnel)
-		{
-			return;
-		}
-		Funnel->ClearAllMeshSections();
-		Funnel->SetVisibility(bFunnelsVisible && bEditorLookShown);
-		if (!bFunnelsVisible)
-		{
-			return;
-		}
-		Funnel->SetWorldLocationAndRotation(GateCm, Rotation);
-		Funnel->SetWorldScale3D(FVector::OneVector);
-		const TArray<FLinearColor> VertexColors;
-		Funnel->CreateMeshSection_LinearColor(0, FunnelMesh.Vertices, FunnelMesh.Triangles, FunnelMesh.Normals,
-			FunnelMesh.UVs, VertexColors, FunnelMesh.Tangents, false);
-	};
-	PlaceFunnel(FunnelA, ExpresswayShape.GateACm, AxisRotation);
-	PlaceFunnel(FunnelB, ExpresswayShape.GateBCm, FRotationMatrix::MakeFromZ(-Axis).Rotator());
+	const bool bDebugFunnelsShown = bFunnelsVisible && bEditorLookShown;
+	PlaceExpresswayFunnelMesh(FunnelA, FunnelMesh, ExpresswayShape.GateACm, AxisRotation, bDebugFunnelsShown);
+	PlaceExpresswayFunnelMesh(FunnelB, FunnelMesh, ExpresswayShape.GateBCm,
+		FRotationMatrix::MakeFromZ(-Axis).Rotator(), bDebugFunnelsShown);
 
-	// The real look: one Polyfork warp gate at each gate, dish and all. It is never hidden by the debug look's
-	// switches, in the editor or in play.
+	// The real look: one Polyfork warp gate at each gate, dish and all, and the translucent tunnel wall with its two
+	// funnels. Neither is hidden by the debug look's switches, in the editor or in play.
 	PlaceWarpGates(ExpresswayShape);
+	PlaceTunnel(ExpresswayShape, Axis, AxisRotation, TubeSpan, GateDistanceCm, FunnelClampCm, GateRadiusCm,
+		TubeRadiusCm);
 
 	// The gravity range: a sphere at each gate for its field, and the tube field's capsule - a cylinder between the
 	// two mouths and a sphere at each end. The switch only decides whether the placed shells show.
@@ -820,8 +907,64 @@ void ASKKBExpressway::PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape)
 		{
 			Part->SetVisibility(bWarpGatesVisible);
 		}
-		WarpGate->UpdateBounds();
 	}
+}
+
+void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const FVector& Axis,
+	const FRotator& AxisRotation, const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm,
+	const double FunnelClampCm, const double GateRadiusCm, const double TubeRadiusCm)
+{
+	// The tunnel is the real look: it is never hidden by the debug switches. No tunnel material means no tunnel
+	// (unlike the glow slots, whose cleared material falls back to the mesh's own): the wall's mesh slot material is
+	// the debug tube's, so the parts hide instead of showing it.
+	UMaterialInstanceDynamic* const TunnelMid = GetTunnelMaterial();
+	if (!TunnelMid)
+	{
+		if (TunnelWall)
+		{
+			TunnelWall->SetVisibility(false);
+		}
+		for (UProceduralMeshComponent* const Funnel : { TunnelFunnelA.Get(), TunnelFunnelB.Get() })
+		{
+			if (Funnel)
+			{
+				Funnel->ClearAllMeshSections();
+				Funnel->SetVisibility(false);
+			}
+		}
+		return;
+	}
+
+	// The wall keeps the debug tube's span rule. The funnels follow the debug funnels' rule plus a positive tube
+	// radius: when the funnel clamps to half the distance the straight tube has no length, but the two cones still run
+	// from each gate to the midpoint, so they stay.
+	const bool bWallVisible = TubeSpan.bVisible;
+	const bool bFunnelsVisible = GateDistanceCm >= 1.0 && FunnelClampCm >= 1.0 && TubeRadiusCm > 0.0;
+
+	// The wall goes exactly where the debug tube goes; no transform is written when there is nothing to draw.
+	if (TunnelWall)
+	{
+		TunnelWall->SetVisibility(bWallVisible);
+		if (bWallVisible)
+		{
+			TunnelWall->SetWorldLocationAndRotation(TubeSpan.CentreCm,
+				FRotationMatrix::MakeFromZ(TubeSpan.Axis).Rotator());
+			TunnelWall->SetWorldScale3D(FVector(TubeSpan.RadiusCm / LookMeshRadiusCm,
+				TubeSpan.RadiusCm / LookMeshRadiusCm, TubeSpan.LengthCm / 100.0));
+		}
+	}
+	const FExpresswayFunnelMesh FunnelMesh = MakeExpresswayFunnelMesh(GateRadiusCm, TubeRadiusCm, FunnelClampCm);
+	PlaceExpresswayFunnelMesh(TunnelFunnelA, FunnelMesh, Shape.GateACm, AxisRotation, bFunnelsVisible);
+	PlaceExpresswayFunnelMesh(TunnelFunnelB, FunnelMesh, Shape.GateBCm,
+		FRotationMatrix::MakeFromZ(-Axis).Rotator(), bFunnelsVisible);
+
+	// The one MID the wall and both funnels share, fed from the shape and this actor's Tunnel* numbers.
+	// The material's around coordinate is the (SideDir, AxisDir x SideDir) frame the shape handles and the slide use.
+	FVector SlideUp;
+	FVector SideDir;
+	SKKBExpresswayMath::SlideFrame(Axis, SlideUp, SideDir);
+	SetExpresswayTunnelParameters(TunnelMid, Shape.GateACm, Axis, SideDir, GateDistanceCm / 100.0, TunnelColorA,
+		TunnelColorB, TunnelOpacity, TunnelGlow, TunnelStreakDensity, TunnelSparkleDensity);
 }
 
 void ASKKBExpressway::DrawDebugShape() const

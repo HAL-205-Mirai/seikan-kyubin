@@ -6,12 +6,16 @@
 #include "SKKBExpressway.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UProceduralMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USKKBExpresswayShapeHandles;
 class USKKBExpresswayTuning;
+
+/** The drawn tube's span, from PlaceTubeMesh to PlaceTunnel (defined in SKKBExpressway.cpp). */
+struct FExpresswayTubeSpan;
 
 /**
  * One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a tube drawn
@@ -75,6 +79,21 @@ public:
 	{
 		return GateIndex == 0 ? FunnelA.Get() : FunnelB.Get();
 	}
+
+	/** The translucent tunnel wall spanning the tube: the real look's wall, the debug tube's open cylinder. */
+	UStaticMeshComponent* GetTunnelWall() const { return TunnelWall; }
+
+	/** The tunnel's funnel cone at gate 0 (A) or 1 (B), or none when there is no tunnel funnel to draw. */
+	UProceduralMeshComponent* GetTunnelFunnel(int32 GateIndex) const
+	{
+		return GateIndex == 0 ? TunnelFunnelA.Get() : TunnelFunnelB.Get();
+	}
+
+	/**
+	 * The one dynamic material instance the tunnel wall and both tunnel funnels share; null while
+	 * TunnelWallMaterial is cleared, when the wall and the funnels fall back to their mesh's own slot material.
+	 */
+	UMaterialInstanceDynamic* GetTunnelMaterial() const;
 
 	/** The gravity-range sphere over gate 0 (A) or 1 (B). */
 	UStaticMeshComponent* GetGateFieldSphere(int32 GateIndex) const
@@ -240,6 +259,37 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UMaterialInterface> WarpGateLampMaterial;
 
+	/**
+	 * The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the
+	 * world position between the gates. One MID of it is shared by the wall and both tunnel funnels.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UMaterialInterface> TunnelWallMaterial;
+
+	/** The tunnel's colour at gate A, the near end (the target image's cyan-blue). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	FLinearColor TunnelColorA = FLinearColor(0.10f, 0.55f, 1.0f, 1.0f);
+
+	/** The tunnel's colour at gate B, the far end (the target image's pink-orange). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	FLinearColor TunnelColorB = FLinearColor(1.0f, 0.40f, 0.55f, 1.0f);
+
+	/** How opaque the wall gets where its haze is densest: 0 invisible, 1 solid. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
+	float TunnelOpacity = 0.3f;
+
+	/** How brightly the wall's nebula, streaks and sparkles burn. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelGlow = 1.5f;
+
+	/** How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelStreakDensity = 1.f;
+
+	/** How brightly the wall's small sparkles twinkle: 0 leaves the haze alone. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelSparkleDensity = 1.f;
+
 	/** How fast the two dishes spin, degrees per second about each dish-yaw's local Z. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float WarpGateDishSpinDegS = 20.f;
@@ -313,6 +363,15 @@ private:
 	TObjectPtr<UProceduralMeshComponent> FunnelB;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> TunnelWall;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UProceduralMeshComponent> TunnelFunnelA;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UProceduralMeshComponent> TunnelFunnelB;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> GateFieldSphereA;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
@@ -342,6 +401,15 @@ private:
 
 	/** Places the two warp gates and their dishes from the shape; they are real look, so no switch hides them. */
 	void PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape);
+
+	/**
+	 * Places the translucent tunnel wall and its two funnels from the shape values PlaceTubeMesh just computed, and
+	 * feeds the one MID they share from the shape and the Tunnel* numbers. The funnels keep their surface at the
+	 * half-length funnel clamp; no tunnel material hides the whole tunnel. Real look: no switch hides it.
+	 */
+	void PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const FVector& Axis, const FRotator& AxisRotation,
+		const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm, const double FunnelClampCm,
+		const double GateRadiusCm, const double TubeRadiusCm);
 
 	/** Shows the shells the last placement could draw when bShowGravityRange or the cvar asks for them. */
 	void UpdateFieldVisibility();

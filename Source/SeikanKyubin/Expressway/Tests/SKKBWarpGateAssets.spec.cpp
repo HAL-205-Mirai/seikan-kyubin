@@ -228,6 +228,17 @@ void FWarpGateAssetsSpec::Define()
 			{ TEXT("MI_SKKBGateLamp"), FLinearColor(1.0f, 0.4793f, 0.0685f, 1.0f), 1.6f },
 		};
 		UMaterial* GlowParent = LoadGateAsset<UMaterial>(TEXT("M_SKKBGateGlow"), *this);
+		UMaterial* VertexColorParent = LoadGateAsset<UMaterial>(TEXT("M_SKKBGateVertexColor"), *this);
+		// Both parent materials blend opaque: the glow rides the emissive, and the vertex-colour material the base
+		// colour. A translucent or masked parent would change how the ring body reads.
+		if (GlowParent)
+		{
+			TestTrue(TEXT("M_SKKBGateGlow is opaque"), GlowParent->GetBlendMode() == BLEND_Opaque);
+		}
+		if (VertexColorParent)
+		{
+			TestTrue(TEXT("M_SKKBGateVertexColor is opaque"), VertexColorParent->GetBlendMode() == BLEND_Opaque);
+		}
 		for (const FGlowInstance& Row : Instances)
 		{
 			UMaterialInstanceConstant* Instance = LoadGateAsset<UMaterialInstanceConstant>(Row.AssetName, *this);
@@ -282,13 +293,13 @@ void FWarpGateAssetsSpec::Define()
 			const TCHAR* ParameterName;
 			float Value;
 		};
-		static const FGlowDefault Defaults[] =
+		static const FGlowDefault GlowDefaults[] =
 		{
 			{ TEXT("Intensity"), 2.0f },
 			{ TEXT("PulseAmount"), 0.25f },
 			{ TEXT("PulseHz"), 0.5f },
 		};
-		for (const FGlowDefault& Row : Defaults)
+		for (const FGlowDefault& Row : GlowDefaults)
 		{
 			float Value = 0.0f;
 			if (TestTrue(*FString::Printf(TEXT("M_SKKBGateGlow's %s has a default"), Row.ParameterName),
@@ -298,6 +309,50 @@ void FWarpGateAssetsSpec::Define()
 					Value, Row.Value, 1.0e-4f);
 			}
 		}
+	});
+
+	It("makes the tunnel wall unlit, translucent and two-sided with its parameters", [this]()
+	{
+		// Task 5's material: the wall's pattern is computed in the material from the world position, so the actor only
+		// feeds its parameters. _tools\StarGate\t5\make_tunnel_wall.py builds it.
+		UMaterial* TunnelWall = LoadObject<UMaterial>(nullptr,
+			TEXT("/Game/Expressway/Tunnel/M_SKKBTunnelWall.M_SKKBTunnelWall"));
+		if (!TestNotNull(TEXT("M_SKKBTunnelWall loads (run _tools\\StarGate\\t5\\make_tunnel_wall.py)"), TunnelWall))
+		{
+			return;
+		}
+		TestTrue(TEXT("M_SKKBTunnelWall is unlit"), TunnelWall->GetShadingModels().HasShadingModel(MSM_Unlit));
+		TestTrue(TEXT("M_SKKBTunnelWall is translucent"), TunnelWall->GetBlendMode() == BLEND_Translucent);
+		TestTrue(TEXT("M_SKKBTunnelWall is two-sided"), TunnelWall->IsTwoSided());
+
+		// The five vectors and five scalars the MID feeds. GetAll*ParameterInfo appends, so each type gets its own arrays.
+		TArray<FMaterialParameterInfo> VectorParameterInfos;
+		TArray<FGuid> VectorParameterIds;
+		TunnelWall->GetAllVectorParameterInfo(VectorParameterInfos, VectorParameterIds);
+		for (const TCHAR* ParameterName : { TEXT("GateACm"), TEXT("AxisDir"), TEXT("SideDir"), TEXT("ColorA"),
+			TEXT("ColorB") })
+		{
+			TestTrue(*FString::Printf(TEXT("M_SKKBTunnelWall exposes the vector %s"), ParameterName),
+				HasMaterialParameter(VectorParameterInfos, ParameterName));
+		}
+		TArray<FMaterialParameterInfo> ScalarParameterInfos;
+		TArray<FGuid> ScalarParameterIds;
+		TunnelWall->GetAllScalarParameterInfo(ScalarParameterInfos, ScalarParameterIds);
+		for (const TCHAR* ParameterName : { TEXT("LengthM"), TEXT("Opacity"), TEXT("Glow"), TEXT("StreakDensity"),
+			TEXT("SparkleDensity") })
+		{
+			TestTrue(*FString::Printf(TEXT("M_SKKBTunnelWall exposes the scalar %s"), ParameterName),
+				HasMaterialParameter(ScalarParameterInfos, ParameterName));
+		}
+
+#if WITH_EDITOR
+		// The wall renders through its emissive with the pattern's opacity; an unconnected input would fall back to the
+		// material default (black / opaque) and the tunnel would read as a plain black tube.
+		const FExpressionInput* EmissiveInput = TunnelWall->GetExpressionInputForProperty(MP_EmissiveColor);
+		TestTrue(TEXT("M_SKKBTunnelWall wires its emissive"), EmissiveInput && EmissiveInput->Expression);
+		const FExpressionInput* OpacityInput = TunnelWall->GetExpressionInputForProperty(MP_Opacity);
+		TestTrue(TEXT("M_SKKBTunnelWall wires its opacity"), OpacityInput && OpacityInput->Expression);
+#endif // WITH_EDITOR
 	});
 }
 

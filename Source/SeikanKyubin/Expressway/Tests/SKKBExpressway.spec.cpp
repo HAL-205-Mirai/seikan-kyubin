@@ -100,6 +100,59 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 		};
 	}
 
+	/** The real tunnel's parts: its wall and the two funnels. */
+	TArray<USceneComponent*> GetTunnelParts(ASKKBExpressway& Expressway) const
+	{
+		return {
+			Expressway.GetTunnelWall(),
+			Expressway.GetTunnelFunnel(0),
+			Expressway.GetTunnelFunnel(1),
+		};
+	}
+
+	/**
+	 * Checks one tunnel MID's shape parameters: GateACm, AxisDir, SideDir and LengthM from the shape the tunnel was
+	 * placed from. The four parameter names and the slide frame live here once, as they do in
+	 * SetExpresswayTunnelParameters, so the placement tests cannot drift apart.
+	 */
+	void TestTunnelMidFollowsShape(UMaterialInstanceDynamic* TunnelMid, const SKKBExpresswayMath::FShape& TunnelShape)
+	{
+		if (!TestNotNull(TEXT("the tunnel MID"), TunnelMid))
+		{
+			return;
+		}
+		FLinearColor Colour;
+		if (TestTrue(TEXT("GateACm is readable"),
+			TunnelMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("GateACm")), Colour)))
+		{
+			TestEqual(TEXT("the MID's GateACm is gate A, cm"), FVector(Colour.R, Colour.G, Colour.B),
+				TunnelShape.GateACm, 0.05f);
+		}
+		const FVector Axis = (TunnelShape.GateBCm - TunnelShape.GateACm).GetSafeNormal();
+		FVector SlideUp;
+		FVector SlideRight;
+		SKKBExpresswayMath::SlideFrame(Axis, SlideUp, SlideRight);
+		if (TestTrue(TEXT("AxisDir is readable"),
+			TunnelMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("AxisDir")), Colour)))
+		{
+			TestEqual(TEXT("the MID's AxisDir is the shape's axis"), FVector(Colour.R, Colour.G, Colour.B), Axis,
+				1.0e-5f);
+		}
+		if (TestTrue(TEXT("SideDir is readable"),
+			TunnelMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("SideDir")), Colour)))
+		{
+			TestEqual(TEXT("the MID's SideDir is the slide's right"), FVector(Colour.R, Colour.G, Colour.B),
+				SlideRight, 1.0e-5f);
+		}
+		float LengthM = 0.0f;
+		if (TestTrue(TEXT("LengthM is readable"),
+			TunnelMid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("LengthM")), LengthM)))
+		{
+			TestEqual(TEXT("the MID's LengthM is the gate distance"), LengthM,
+				static_cast<float>(FVector::Dist(TunnelShape.GateACm, TunnelShape.GateBCm) / 100.0), 1.0e-3f);
+		}
+	}
+
 END_DEFINE_SPEC(FExpresswayActorSpec)
 
 void FExpresswayActorSpec::Define()
@@ -1218,7 +1271,9 @@ void FExpresswayActorSpec::Define()
 		Expressway->FinishSpawning(FTransform::Identity);
 		if (!TestNotNull(TEXT("tube mesh"), Expressway->GetTubeMesh())
 			|| !TestNotNull(TEXT("gate ring"), Expressway->GetGateRing(0))
-			|| !TestNotNull(TEXT("funnel mesh"), Expressway->GetFunnelMesh(0)))
+			|| !TestNotNull(TEXT("funnel mesh"), Expressway->GetFunnelMesh(0))
+			|| !TestNotNull(TEXT("warp gate ring"), Expressway->GetWarpGate(0))
+			|| !TestNotNull(TEXT("tunnel wall"), Expressway->GetTunnelWall()))
 		{
 			EditorWorld->DestroyWorld(false);
 			return;
@@ -1237,6 +1292,9 @@ void FExpresswayActorSpec::Define()
 		TestFalse(TEXT("the editor switch hides the tube"), TubeMesh->GetVisibleFlag());
 		TestFalse(TEXT("the editor switch hides the gate ring"), GateRing->GetVisibleFlag());
 		TestFalse(TEXT("the editor switch hides the funnel"), Funnel->GetVisibleFlag());
+		// The editor switch is the debug look's; the real look keeps drawing.
+		TestTrue(TEXT("the editor switch leaves the warp gate alone"), Expressway->GetWarpGate(0)->GetVisibleFlag());
+		TestTrue(TEXT("the editor switch leaves the tunnel wall alone"), Expressway->GetTunnelWall()->GetVisibleFlag());
 
 		// False -> true must come back on the next placement; nothing may latch the flag off.
 		Expressway->bShowDebugLookInEditor = true;
@@ -1469,6 +1527,8 @@ void FExpresswayActorSpec::Define()
 		}
 		Expressway->SetActorTransform(FTransform(FRotator(0.0, 30.0, 0.0), FVector(500.0, -300.0, 200.0)));
 		Expressway->GateB = FVector(150000.0, 20000.0, 5000.0);
+		// A funnel, so the tunnel funnels have a cone to build and the tunnel wall a span to show.
+		Expressway->FunnelLengthM = 100.f;
 		Expressway->RerunConstructionScripts();
 
 		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
@@ -1496,6 +1556,44 @@ void FExpresswayActorSpec::Define()
 				DishTilt->GetComponentTransform().GetLocation(),
 				DishYaw->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, 18.0)), 0.1f);
 		}
+
+		// The tunnel follows the same moved, turned and re-dragged shape: the wall is the debug tube's span, the funnels
+		// are the debug funnels' cones, and the MID takes the new gates, axis and length.
+		UStaticMeshComponent* TubeMesh = Expressway->GetTubeMesh();
+		UStaticMeshComponent* TunnelWall = Expressway->GetTunnelWall();
+		UMaterialInstanceDynamic* TunnelMid = Expressway->GetTunnelMaterial();
+		if (!TestNotNull(TEXT("tube mesh"), TubeMesh) || !TestNotNull(TEXT("tunnel wall"), TunnelWall)
+			|| !TestNotNull(TEXT("the tunnel MID"), TunnelMid))
+		{
+			return;
+		}
+		const FTransform TubeTransform = TubeMesh->GetComponentTransform();
+		const FTransform WallTransform = TunnelWall->GetComponentTransform();
+		TestEqual(TEXT("the tunnel wall follows the debug tube, cm"), WallTransform.GetLocation(),
+			TubeTransform.GetLocation(), 1.0e-2f);
+		TestEqual(TEXT("the tunnel wall faces the debug tube's way"), WallTransform.Rotator(),
+			TubeTransform.Rotator(), 1.0e-2f);
+		TestEqual(TEXT("the tunnel wall takes the debug tube's scale"), WallTransform.GetScale3D(),
+			TubeTransform.GetScale3D(), 1.0e-3);
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UProceduralMeshComponent* DebugFunnel = Expressway->GetFunnelMesh(GateIndex);
+			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+			if (!TestNotNull(TEXT("debug funnel"), DebugFunnel) || !TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+			{
+				return;
+			}
+			TestTrue(TEXT("the tunnel funnel has something to draw"), TunnelFunnel->GetVisibleFlag());
+			TestEqual(TEXT("the tunnel funnel sits at the debug funnel's gate, cm"),
+				TunnelFunnel->GetComponentTransform().GetLocation(),
+				DebugFunnel->GetComponentTransform().GetLocation(), 1.0e-2f);
+			TestEqual(TEXT("the tunnel funnel faces the debug funnel's way"),
+				TunnelFunnel->GetComponentTransform().Rotator(),
+				DebugFunnel->GetComponentTransform().Rotator(), 1.0e-2f);
+			TestEqual(TEXT("the tunnel funnel has one section"), TunnelFunnel->GetNumSections(), 1);
+		}
+
+		TestTunnelMidFollowsShape(TunnelMid, ExpresswayShape);
 	});
 #endif // WITH_EDITOR
 
@@ -1805,6 +1903,653 @@ void FExpresswayActorSpec::Define()
 			}
 		}
 	});
+
+	It("spans the tunnel wall from mouth to mouth like the debug tube", [this]()
+	{
+		// The default shape and a 50 m funnel: the wall is the tube mesh placed exactly like the debug tube, from the
+		// same funnel-clamped span.
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ASKKBExpressway* Default = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Funnelled = SpawnExpressway(FTransform(FVector(0.0, 5000.0, 0.0)), ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 50.f;
+			});
+		if (!TestNotNull(TEXT("the default expressway"), Default)
+			|| !TestNotNull(TEXT("the funnelled expressway"), Funnelled))
+		{
+			return;
+		}
+		for (ASKKBExpressway* Expressway : { Default, Funnelled })
+		{
+			UStaticMeshComponent* TubeMesh = Expressway->GetTubeMesh();
+			UStaticMeshComponent* TunnelWall = Expressway->GetTunnelWall();
+			if (!TestNotNull(TEXT("tube mesh"), TubeMesh) || !TestNotNull(TEXT("tunnel wall"), TunnelWall))
+			{
+				return;
+			}
+			const FTransform TubeTransform = TubeMesh->GetComponentTransform();
+			const FTransform WallTransform = TunnelWall->GetComponentTransform();
+			TestTrue(TEXT("the tunnel wall has something to draw"), TunnelWall->GetVisibleFlag());
+			TestEqual(TEXT("the wall sits where the debug tube sits, cm"), WallTransform.GetLocation(),
+				TubeTransform.GetLocation(), 1.0e-2f);
+			TestEqual(TEXT("the wall faces where the debug tube faces"), WallTransform.Rotator(),
+				TubeTransform.Rotator(), 1.0e-2f);
+			TestEqual(TEXT("the wall's scale is the debug tube's"), WallTransform.GetScale3D(),
+				TubeTransform.GetScale3D(), 1.0e-3);
+		}
+	});
+
+	It("spans the tunnel from a rotated actor", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(
+			FTransform(FRotator(0.0, 90.0, 0.0), FVector::ZeroVector), MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		UStaticMeshComponent* TubeMesh = Expressway->GetTubeMesh();
+		UStaticMeshComponent* TunnelWall = Expressway->GetTunnelWall();
+		UMaterialInstanceDynamic* TunnelMid = Expressway->GetTunnelMaterial();
+		if (!TestNotNull(TEXT("tube mesh"), TubeMesh) || !TestNotNull(TEXT("tunnel wall"), TunnelWall)
+			|| !TestNotNull(TEXT("the tunnel MID"), TunnelMid))
+		{
+			return;
+		}
+		const FTransform TubeTransform = TubeMesh->GetComponentTransform();
+		const FTransform WallTransform = TunnelWall->GetComponentTransform();
+		TestEqual(TEXT("the wall sits where the debug tube sits, cm"), WallTransform.GetLocation(),
+			TubeTransform.GetLocation(), 1.0e-2f);
+		TestEqual(TEXT("the wall faces where the debug tube faces"), WallTransform.Rotator(),
+			TubeTransform.Rotator(), 1.0e-2f);
+		TestEqual(TEXT("the wall's scale is the debug tube's"), WallTransform.GetScale3D(),
+			TubeTransform.GetScale3D(), 1.0e-3);
+
+		// The tunnel funnels are the same cones as the debug ones, from the same gates.
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UProceduralMeshComponent* DebugFunnel = Expressway->GetFunnelMesh(GateIndex);
+			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+			if (!TestNotNull(TEXT("debug funnel"), DebugFunnel) || !TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+			{
+				return;
+			}
+			TestTrue(TEXT("the tunnel funnel has something to draw"), TunnelFunnel->GetVisibleFlag());
+			TestEqual(TEXT("the tunnel funnel sits at the debug funnel's gate, cm"),
+				TunnelFunnel->GetComponentTransform().GetLocation(),
+				DebugFunnel->GetComponentTransform().GetLocation(), 1.0e-2f);
+			TestEqual(TEXT("the tunnel funnel faces the debug funnel's way"),
+				TunnelFunnel->GetComponentTransform().Rotator(),
+				DebugFunnel->GetComponentTransform().Rotator(), 1.0e-2f);
+			if (TestEqual(TEXT("the tunnel funnel has one section"), TunnelFunnel->GetNumSections(), 1)
+				&& TestEqual(TEXT("the debug funnel has one section"), DebugFunnel->GetNumSections(), 1))
+			{
+				const FProcMeshSection* TunnelSection = TunnelFunnel->GetProcMeshSection(0);
+				const FProcMeshSection* DebugSection = DebugFunnel->GetProcMeshSection(0);
+				if (TestNotNull(TEXT("the tunnel funnel section"), TunnelSection)
+					&& TestNotNull(TEXT("the debug funnel section"), DebugSection))
+				{
+					TestEqual(TEXT("the tunnel funnel has the debug funnel's vertices"),
+						TunnelSection->ProcVertexBuffer.Num(), DebugSection->ProcVertexBuffer.Num());
+					TestEqual(TEXT("the tunnel funnel has the debug funnel's indices"),
+						TunnelSection->ProcIndexBuffer.Num(), DebugSection->ProcIndexBuffer.Num());
+				}
+			}
+		}
+
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		TestTunnelMidFollowsShape(TunnelMid, ExpresswayShape);
+	});
+
+	It("re-places the tunnel at BeginPlay", [this]()
+	{
+		// A playing world, like the level PIE duplicates: construction scripts are skipped there.
+		if (!TestNotNull(TEXT("test world"), World))
+		{
+			return;
+		}
+		World->InitializeActorsForPlay(FURL());
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 50.f;
+				Actor.TubeRadiusM = 15.f;
+			});
+		UStaticMeshComponent* TubeMesh = Expressway ? Expressway->GetTubeMesh() : nullptr;
+		UStaticMeshComponent* TunnelWall = Expressway ? Expressway->GetTunnelWall() : nullptr;
+		UMaterialInstanceDynamic* TunnelMid = Expressway ? Expressway->GetTunnelMaterial() : nullptr;
+		if (!TestNotNull(TEXT("expressway"), Expressway) || !TestNotNull(TEXT("tube mesh"), TubeMesh)
+			|| !TestNotNull(TEXT("tunnel wall"), TunnelWall) || !TestNotNull(TEXT("the tunnel MID"), TunnelMid))
+		{
+			return;
+		}
+		// A 50 m funnel each end: the radius axes are 15 m / 50 = 30, the span is 2000 - 2 x 50 m = 1900.
+		const FVector ConstructionScale = TunnelWall->GetComponentTransform().GetScale3D();
+		TestEqual(TEXT("placed at construction, radius"), ConstructionScale.X, 30.0, 1.0e-3);
+		TestEqual(TEXT("placed at construction, length"), ConstructionScale.Z, 1900.0, 1.0e-3);
+		TestEqual(TEXT("the wall spans the debug tube at construction"), ConstructionScale,
+			TubeMesh->GetComponentTransform().GetScale3D(), 1.0e-3);
+
+		Expressway->GateB = FVector(100000.0, 50000.0, 0.0);
+		Expressway->TubeRadiusM = 20.f;
+		TestEqual(TEXT("stale until BeginPlay"), TunnelWall->GetComponentTransform().GetScale3D().X, 30.0,
+			1.0e-3);
+
+		Expressway->DispatchBeginPlay();
+
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		const FVector LiveScale = TunnelWall->GetComponentTransform().GetScale3D();
+		TestEqual(TEXT("re-placed at BeginPlay, radius"), LiveScale.X, 40.0, 1.0e-3);
+		TestEqual(TEXT("re-placed at BeginPlay, length"), LiveScale.Z,
+			(FVector::Dist(ExpresswayShape.GateACm, ExpresswayShape.GateBCm)
+				- 2.0 * SKKBExpresswayMath::FunnelCm(ExpresswayShape)) / 100.0, 1.0e-3);
+		TestEqual(TEXT("the wall follows the live tube"), LiveScale,
+			TubeMesh->GetComponentTransform().GetScale3D(), 1.0e-3);
+		TestEqual(TEXT("the wall sits at the live span's centre, cm"), TunnelWall->GetComponentTransform().GetLocation(),
+			TubeMesh->GetComponentTransform().GetLocation(), 1.0e-2f);
+
+		// The funneled path re-places the tunnel funnels and the material from the live shape too.
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UProceduralMeshComponent* DebugFunnel = Expressway->GetFunnelMesh(GateIndex);
+			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+			if (!TestNotNull(TEXT("debug funnel"), DebugFunnel) || !TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+			{
+				return;
+			}
+			TestTrue(TEXT("the tunnel funnel has something to draw"), TunnelFunnel->GetVisibleFlag());
+			TestEqual(TEXT("the tunnel funnel sits at the debug funnel's gate, cm"),
+				TunnelFunnel->GetComponentTransform().GetLocation(),
+				DebugFunnel->GetComponentTransform().GetLocation(), 1.0e-2f);
+			TestEqual(TEXT("the tunnel funnel faces the debug funnel's way"),
+				TunnelFunnel->GetComponentTransform().Rotator(),
+				DebugFunnel->GetComponentTransform().Rotator(), 1.0e-2f);
+			if (TestEqual(TEXT("one tunnel funnel section"), TunnelFunnel->GetNumSections(), 1)
+				&& TestEqual(TEXT("one debug funnel section"), DebugFunnel->GetNumSections(), 1))
+			{
+				const FProcMeshSection* TunnelSection = TunnelFunnel->GetProcMeshSection(0);
+				const FProcMeshSection* DebugSection = DebugFunnel->GetProcMeshSection(0);
+				if (TestNotNull(TEXT("the tunnel funnel section"), TunnelSection)
+					&& TestNotNull(TEXT("the debug funnel section"), DebugSection))
+				{
+					TestEqual(TEXT("the tunnel funnel has the debug funnel's vertices"),
+						TunnelSection->ProcVertexBuffer.Num(), DebugSection->ProcVertexBuffer.Num());
+				}
+			}
+		}
+		TestTunnelMidFollowsShape(TunnelMid, ExpresswayShape);
+	});
+
+	It("pins the tunnel look start values", [this]()
+	{
+		// The one place the six tunnel start values are pinned; the behaviour tests set their own inputs.
+		const ASKKBExpressway* ClassDefaults = GetDefault<ASKKBExpressway>();
+		if (!TestNotNull(TEXT("the expressway class defaults"), ClassDefaults))
+		{
+			return;
+		}
+		TestEqual(TEXT("TunnelColorA default R"), ClassDefaults->TunnelColorA.R, 0.10f, 1.0e-6f);
+		TestEqual(TEXT("TunnelColorA default G"), ClassDefaults->TunnelColorA.G, 0.55f, 1.0e-6f);
+		TestEqual(TEXT("TunnelColorA default B"), ClassDefaults->TunnelColorA.B, 1.0f, 1.0e-6f);
+		TestEqual(TEXT("TunnelColorA default A"), ClassDefaults->TunnelColorA.A, 1.0f, 1.0e-6f);
+		TestEqual(TEXT("TunnelColorB default R"), ClassDefaults->TunnelColorB.R, 1.0f, 1.0e-6f);
+		TestEqual(TEXT("TunnelColorB default G"), ClassDefaults->TunnelColorB.G, 0.40f, 1.0e-6f);
+		TestEqual(TEXT("TunnelColorB default B"), ClassDefaults->TunnelColorB.B, 0.55f, 1.0e-6f);
+		TestEqual(TEXT("TunnelColorB default A"), ClassDefaults->TunnelColorB.A, 1.0f, 1.0e-6f);
+		TestEqual(TEXT("TunnelOpacity default"), ClassDefaults->TunnelOpacity, 0.3f, 1.0e-6f);
+		TestEqual(TEXT("TunnelGlow default"), ClassDefaults->TunnelGlow, 1.5f, 1.0e-6f);
+		TestEqual(TEXT("TunnelStreakDensity default"), ClassDefaults->TunnelStreakDensity, 1.0f, 1.0e-6f);
+		TestEqual(TEXT("TunnelSparkleDensity default"), ClassDefaults->TunnelSparkleDensity, 1.0f, 1.0e-6f);
+	});
+
+	It("builds the tunnel funnels from the gate radius to the tube radius", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
+		TestEqual(TEXT("the math's funnel length, cm"), SKKBExpresswayMath::FunnelCm(ExpresswayShape), 10000.0,
+			1.0e-3);
+
+		// The gate end is local z = 0 and the mouth local z = the funnel length, as for the debug funnel.
+		const auto RingRadii = [&ExpresswayShape, &Axis](UProceduralMeshComponent* Funnel, double& OutGateRadiusCm,
+			double& OutMouthRadiusCm)
+		{
+			OutGateRadiusCm = 0.0;
+			OutMouthRadiusCm = 0.0;
+			if (!Funnel || Funnel->GetNumSections() != 1)
+			{
+				return;
+			}
+			const FProcMeshSection* Section = Funnel->GetProcMeshSection(0);
+			if (!Section)
+			{
+				return;
+			}
+			const FTransform FunnelTransform = Funnel->GetComponentTransform();
+			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
+			{
+				const FVector WorldCm = FunnelTransform.TransformPosition(Vertex.Position);
+				const FVector FromGateA = WorldCm - ExpresswayShape.GateACm;
+				const double AlongCm = FVector::DotProduct(FromGateA, Axis);
+				const double RadiusCm = (FromGateA - Axis * AlongCm).Size();
+				if (FMath::Abs(Vertex.Position.Z) < 1.0e-6)
+				{
+					OutGateRadiusCm = FMath::Max(OutGateRadiusCm, RadiusCm);
+				}
+				else if (FMath::Abs(Vertex.Position.Z - 10000.0) < 1.0e-6)
+				{
+					OutMouthRadiusCm = FMath::Max(OutMouthRadiusCm, RadiusCm);
+				}
+			}
+		};
+
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+			UProceduralMeshComponent* DebugFunnel = Expressway->GetFunnelMesh(GateIndex);
+			if (!TestNotNull(TEXT("tunnel funnel"), TunnelFunnel) || !TestNotNull(TEXT("debug funnel"), DebugFunnel))
+			{
+				return;
+			}
+			TestTrue(TEXT("the tunnel funnel is visible"), TunnelFunnel->GetVisibleFlag());
+			if (!TestEqual(TEXT("one tunnel funnel section"), TunnelFunnel->GetNumSections(), 1))
+			{
+				return;
+			}
+			const FProcMeshSection* TunnelSection = TunnelFunnel->GetProcMeshSection(0);
+			const FProcMeshSection* DebugSection = DebugFunnel->GetProcMeshSection(0);
+			if (!TestNotNull(TEXT("the tunnel funnel section"), TunnelSection)
+				|| !TestNotNull(TEXT("the debug funnel section"), DebugSection))
+			{
+				return;
+			}
+			TestEqual(TEXT("the tunnel funnel's vertices"), TunnelSection->ProcVertexBuffer.Num(),
+				DebugSection->ProcVertexBuffer.Num());
+			TestEqual(TEXT("the tunnel funnel's indices"), TunnelSection->ProcIndexBuffer.Num(),
+				DebugSection->ProcIndexBuffer.Num());
+
+			double TunnelGateRadiusCm = 0.0;
+			double TunnelMouthRadiusCm = 0.0;
+			double DebugGateRadiusCm = 0.0;
+			double DebugMouthRadiusCm = 0.0;
+			RingRadii(TunnelFunnel, TunnelGateRadiusCm, TunnelMouthRadiusCm);
+			RingRadii(DebugFunnel, DebugGateRadiusCm, DebugMouthRadiusCm);
+			TestEqual(TEXT("the tunnel funnel's gate end, cm"), TunnelGateRadiusCm, 4000.0, 1.0);
+			TestEqual(TEXT("the tunnel funnel's mouth, cm"), TunnelMouthRadiusCm, 3000.0, 1.0);
+			TestEqual(TEXT("the tunnel funnel's gate end matches the debug funnel's"), TunnelGateRadiusCm,
+				DebugGateRadiusCm, 1.0);
+			TestEqual(TEXT("the tunnel funnel's mouth matches the debug funnel's"), TunnelMouthRadiusCm,
+				DebugMouthRadiusCm, 1.0);
+		}
+	});
+
+	It("hides the tunnel when there is no tube", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		// A valid control first: the hiding below means something only if a drawable shape shows.
+		ASKKBExpressway* Valid = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 50.f;
+			});
+		// Both gates at one point, and a zero tube radius with a funnel: neither has a tube to line.
+		ASKKBExpressway* OnePoint = SpawnExpressway(FTransform(FVector(0.0, 50000.0, 0.0)), ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.GateA = FVector(1000.0, 2000.0, 0.0);
+				Actor.GateB = Actor.GateA;
+				Actor.FunnelLengthM = 50.f;
+			});
+		ASKKBExpressway* ZeroRadius = SpawnExpressway(FTransform(FVector(0.0, 100000.0, 0.0)), ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.TubeRadiusM = 0.f;
+				Actor.FunnelLengthM = 50.f;
+			});
+		if (!TestNotNull(TEXT("the valid control expressway"), Valid)
+			|| !TestNotNull(TEXT("the one-point expressway"), OnePoint)
+			|| !TestNotNull(TEXT("the zero-radius expressway"), ZeroRadius))
+		{
+			return;
+		}
+
+		for (USceneComponent* Part : GetTunnelParts(*Valid))
+		{
+			if (!TestNotNull(TEXT("a valid tunnel part"), Part))
+			{
+				return;
+			}
+			TestTrue(TEXT("the valid tunnel shows"), Part->GetVisibleFlag());
+		}
+
+		for (ASKKBExpressway* Expressway : { OnePoint, ZeroRadius })
+		{
+			for (USceneComponent* Part : GetTunnelParts(*Expressway))
+			{
+				if (!TestNotNull(TEXT("a degenerate tunnel part"), Part))
+				{
+					return;
+				}
+				TestFalse(TEXT("the degenerate tunnel is hidden"), Part->GetVisibleFlag());
+				TestFalse(TEXT("the degenerate tunnel's transform is finite"),
+					Part->GetComponentTransform().ContainsNaN());
+			}
+			for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+			{
+				if (UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex))
+				{
+					TestEqual(TEXT("no funnel section without a tube"), TunnelFunnel->GetNumSections(), 0);
+				}
+			}
+		}
+	});
+
+	It("keeps the tunnel funnels when the funnel clamps to half", [this]()
+	{
+		// 2000 m gates with a 1500 m funnel: the clamp takes the funnel to half the distance, so the straight tube has
+		// no length, but the two cones from each gate to the midpoint still have a surface.
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 1500.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		TestEqual(TEXT("the math clamps the funnel to half the gates, cm"),
+			SKKBExpresswayMath::FunnelCm(ExpresswayShape), 100000.0, 1.0e-3);
+		UStaticMeshComponent* TubeMesh = Expressway->GetTubeMesh();
+		UStaticMeshComponent* TunnelWall = Expressway->GetTunnelWall();
+		if (!TestNotNull(TEXT("tube mesh"), TubeMesh) || !TestNotNull(TEXT("tunnel wall"), TunnelWall))
+		{
+			return;
+		}
+		TestFalse(TEXT("the debug tube is hidden without a straight section"), TubeMesh->GetVisibleFlag());
+		TestFalse(TEXT("the tunnel wall is hidden without a straight section"), TunnelWall->GetVisibleFlag());
+
+		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+			if (!TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+			{
+				return;
+			}
+			TestTrue(TEXT("the tunnel funnel still draws at the half clamp"), TunnelFunnel->GetVisibleFlag());
+			if (!TestEqual(TEXT("one tunnel funnel section"), TunnelFunnel->GetNumSections(), 1))
+			{
+				return;
+			}
+			const FProcMeshSection* Section = TunnelFunnel->GetProcMeshSection(0);
+			if (!TestNotNull(TEXT("the tunnel funnel section"), Section))
+			{
+				return;
+			}
+			// The gate end is local z = 0 and the mouth local z = the clamped 100000 cm at the midway point.
+			const FTransform FunnelTransform = TunnelFunnel->GetComponentTransform();
+			double GateEndRadiusCm = 0.0;
+			double MouthRadiusCm = 0.0;
+			double MouthAlongCm = 0.0;
+			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
+			{
+				const FVector WorldCm = FunnelTransform.TransformPosition(Vertex.Position);
+				const FVector FromGateA = WorldCm - ExpresswayShape.GateACm;
+				const double AlongCm = FVector::DotProduct(FromGateA, Axis);
+				const double RadiusCm = (FromGateA - Axis * AlongCm).Size();
+				TestFalse(TEXT("no NaN in a half-clamp funnel vertex"), WorldCm.ContainsNaN());
+				if (FMath::Abs(Vertex.Position.Z) < 1.0e-6)
+				{
+					GateEndRadiusCm = FMath::Max(GateEndRadiusCm, RadiusCm);
+				}
+				else if (FMath::Abs(Vertex.Position.Z - 100000.0) < 1.0e-6)
+				{
+					MouthRadiusCm = FMath::Max(MouthRadiusCm, RadiusCm);
+					MouthAlongCm = AlongCm;
+				}
+			}
+			TestEqual(TEXT("the gate end's radius, cm"), GateEndRadiusCm, 4000.0, 1.0);
+			TestEqual(TEXT("the mouth's radius, cm"), MouthRadiusCm, 3000.0, 1.0);
+			TestEqual(TEXT("the mouth sits at the midpoint, cm"), MouthAlongCm, 100000.0, 1.0);
+		}
+	});
+
+	It("feeds the tunnel material the gates, axis and numbers", [this]()
+	{
+		const FLinearColor ColorA(0.2f, 0.3f, 0.9f, 1.0f);
+		const FLinearColor ColorB(0.9f, 0.3f, 0.4f, 1.0f);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [&ColorA, &ColorB](ASKKBExpressway& Actor)
+			{
+				Actor.TunnelColorA = ColorA;
+				Actor.TunnelColorB = ColorB;
+				Actor.TunnelOpacity = 0.45f;
+				Actor.TunnelGlow = 2.25f;
+				Actor.TunnelStreakDensity = 1.75f;
+				Actor.TunnelSparkleDensity = 0.5f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		UStaticMeshComponent* TunnelWall = Expressway->GetTunnelWall();
+		UMaterialInstanceDynamic* TunnelMid = Expressway->GetTunnelMaterial();
+		if (!TestNotNull(TEXT("tunnel wall"), TunnelWall) || !TestNotNull(TEXT("the tunnel MID"), TunnelMid))
+		{
+			return;
+		}
+
+		// One MID of the actor's tunnel material, worn by the wall and both funnels.
+		TestTrue(TEXT("the MID follows TunnelWallMaterial"), TunnelMid->Parent == Expressway->TunnelWallMaterial);
+		TestTrue(TEXT("the wall wears the MID"), TunnelWall->GetMaterial(0) == TunnelMid);
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+			if (TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+			{
+				TestTrue(TEXT("the funnel wears the same MID"), TunnelFunnel->GetMaterial(0) == TunnelMid);
+			}
+		}
+
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
+		FVector SlideUp;
+		FVector SlideRight;
+		SKKBExpresswayMath::SlideFrame(Axis, SlideUp, SlideRight);
+
+		FLinearColor Colour;
+		if (TestTrue(TEXT("GateACm is readable"),
+			TunnelMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("GateACm")), Colour)))
+		{
+			TestEqual(TEXT("GateACm is gate A, cm"), FVector(Colour.R, Colour.G, Colour.B),
+				ExpresswayShape.GateACm, 0.05f);
+		}
+		if (TestTrue(TEXT("AxisDir is readable"),
+			TunnelMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("AxisDir")), Colour)))
+		{
+			TestEqual(TEXT("AxisDir is the shape's axis"), FVector(Colour.R, Colour.G, Colour.B), Axis, 1.0e-5f);
+		}
+		if (TestTrue(TEXT("SideDir is readable"),
+			TunnelMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("SideDir")), Colour)))
+		{
+			TestEqual(TEXT("SideDir is the slide's right"), FVector(Colour.R, Colour.G, Colour.B), SlideRight,
+				1.0e-5f);
+		}
+		if (TestTrue(TEXT("ColorA is readable"),
+			TunnelMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("ColorA")), Colour)))
+		{
+			TestEqual(TEXT("ColorA R"), Colour.R, ColorA.R, 1.0e-6f);
+			TestEqual(TEXT("ColorA G"), Colour.G, ColorA.G, 1.0e-6f);
+			TestEqual(TEXT("ColorA B"), Colour.B, ColorA.B, 1.0e-6f);
+			TestEqual(TEXT("ColorA A"), Colour.A, ColorA.A, 1.0e-6f);
+		}
+		if (TestTrue(TEXT("ColorB is readable"),
+			TunnelMid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("ColorB")), Colour)))
+		{
+			TestEqual(TEXT("ColorB R"), Colour.R, ColorB.R, 1.0e-6f);
+			TestEqual(TEXT("ColorB G"), Colour.G, ColorB.G, 1.0e-6f);
+			TestEqual(TEXT("ColorB B"), Colour.B, ColorB.B, 1.0e-6f);
+			TestEqual(TEXT("ColorB A"), Colour.A, ColorB.A, 1.0e-6f);
+		}
+		const auto CheckScalar = [this, TunnelMid](const TCHAR* Name, const float Expected)
+		{
+			float Value = 0.0f;
+			if (TestTrue(*FString::Printf(TEXT("%s is readable"), Name),
+				TunnelMid->GetScalarParameterValue(FHashedMaterialParameterInfo(Name), Value)))
+			{
+				TestEqual(*FString::Printf(TEXT("%s"), Name), Value, Expected, 1.0e-6f);
+			}
+		};
+		CheckScalar(TEXT("LengthM"), 2000.0f);
+		CheckScalar(TEXT("Opacity"), 0.45f);
+		CheckScalar(TEXT("Glow"), 2.25f);
+		CheckScalar(TEXT("StreakDensity"), 1.75f);
+		CheckScalar(TEXT("SparkleDensity"), 0.5f);
+	});
+
+	It("keeps the tunnel in play while the debug look is hidden", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 50.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway)
+			|| !TestNotNull(TEXT("tube mesh"), Expressway->GetTubeMesh()))
+		{
+			return;
+		}
+		// The Tick is what hides the debug look when the switches are off; the tunnel is real look.
+		Expressway->Tick(0.016f);
+		TestTrue(TEXT("the debug tube is hidden in game"), Expressway->GetTubeMesh()->bHiddenInGame);
+		for (USceneComponent* Part : GetTunnelParts(*Expressway))
+		{
+			if (!TestNotNull(TEXT("a tunnel part"), Part))
+			{
+				return;
+			}
+			TestTrue(TEXT("the tunnel part has something to draw"), Part->GetVisibleFlag());
+			TestFalse(TEXT("the tunnel stays visible in game"), Part->bHiddenInGame);
+		}
+	});
+
+	It("gives the tunnel components no collision", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 50.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		for (USceneComponent* Part : GetTunnelParts(*Expressway))
+		{
+			const UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Part);
+			if (!TestNotNull(TEXT("a tunnel primitive"), Primitive))
+			{
+				return;
+			}
+			TestTrue(TEXT("no collision"), Primitive->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+			TestFalse(TEXT("no shadow"), Primitive->CastShadow);
+			TestFalse(TEXT("no navigation"), Primitive->CanEverAffectNavigation());
+		}
+	});
+
+#if WITH_EDITOR
+	It("keeps the glow and tunnel MIDs across a re-placement", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		UStaticMeshComponent* Ring = Expressway->GetWarpGate(0);
+		UMaterialInstanceDynamic* EnergyMid = Ring ? Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1)) : nullptr;
+		UMaterialInstanceDynamic* TunnelMid = Expressway->GetTunnelMaterial();
+		if (!TestNotNull(TEXT("the energy MID"), EnergyMid) || !TestNotNull(TEXT("the tunnel MID"), TunnelMid))
+		{
+			return;
+		}
+
+		Expressway->WarpGateEnergyIntensity = 4.25f;
+		Expressway->TunnelOpacity = 0.7f;
+		Expressway->RerunConstructionScripts();
+
+		TestTrue(TEXT("the energy slot keeps its MID"), Ring->GetMaterial(1) == EnergyMid);
+		TestTrue(TEXT("the tunnel keeps its MID"), Expressway->GetTunnelMaterial() == TunnelMid);
+		float Value = 0.0f;
+		if (TestTrue(TEXT("the energy Intensity is readable"),
+			EnergyMid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Intensity")), Value)))
+		{
+			TestEqual(TEXT("the reused energy MID takes the new intensity"), Value, 4.25f, 1.0e-6f);
+		}
+		if (TestTrue(TEXT("the tunnel Opacity is readable"),
+			TunnelMid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Opacity")), Value)))
+		{
+			TestEqual(TEXT("the reused tunnel MID takes the new opacity"), Value, 0.7f, 1.0e-6f);
+		}
+	});
+
+	It("falls back to the mesh's own material for a cleared glow and hides a cleared tunnel", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		UStaticMeshComponent* Ring = Expressway->GetWarpGate(0);
+		UStaticMeshComponent* TunnelWall = Expressway->GetTunnelWall();
+		if (!TestNotNull(TEXT("the ring"), Ring) || !TestNotNull(TEXT("the tunnel wall"), TunnelWall))
+		{
+			return;
+		}
+		TestNotNull(TEXT("the energy slot starts as a MID"), Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1)));
+		TestNotNull(TEXT("the tunnel starts as a MID"),
+			Cast<UMaterialInstanceDynamic>(TunnelWall->GetMaterial(0)));
+
+		Expressway->WarpGateEnergyMaterial = nullptr;
+		Expressway->TunnelWallMaterial = nullptr;
+		Expressway->RerunConstructionScripts();
+
+		// A cleared glow material falls back to the mesh's own slot material instead of keeping the old MID...
+		TestNull(TEXT("the energy slot no longer holds a MID"), Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1)));
+		TestTrue(TEXT("the energy slot is the mesh's own material"),
+			Ring->GetMaterial(1) == (Ring->GetStaticMesh() ? Ring->GetStaticMesh()->GetMaterial(1) : nullptr));
+		// ...but no tunnel material means no tunnel: the wall and both funnels hide rather than showing the mesh's
+		// own material (the ruling).
+		TestNull(TEXT("GetTunnelMaterial is null"), Expressway->GetTunnelMaterial());
+		for (USceneComponent* Part : GetTunnelParts(*Expressway))
+		{
+			if (!TestNotNull(TEXT("a tunnel part"), Part))
+			{
+				return;
+			}
+			TestFalse(TEXT("the tunnel hides without a material"), Part->GetVisibleFlag());
+		}
+	});
+#endif // WITH_EDITOR
 
 	It("survives both gates at one point", [this]()
 	{
