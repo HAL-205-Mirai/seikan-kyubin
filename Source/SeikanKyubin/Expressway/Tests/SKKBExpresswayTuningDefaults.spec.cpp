@@ -35,6 +35,8 @@ namespace
 		// Flow.
 		{ TEXT("FlowAccelMs2"), 250.0 },
 		{ TEXT("FlowTopSpeedMs"), 372.0 },
+		{ TEXT("AlignAssist"), 0.5 },
+		{ TEXT("AlignFullErrorDeg"), 10.0 },
 		// Exit.
 		{ TEXT("GateExitDecelMs2"), 531.0 },
 		{ TEXT("SideExitHalfLifeS"), 0.3 },

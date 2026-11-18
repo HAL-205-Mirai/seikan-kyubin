@@ -774,6 +774,92 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("the rate comes from the ship's 372 m/s"), OverrideRateMs2,
 			static_cast<float>(SKKBExpresswayMath::FadeRateMs2(312.0, 0.3)), 1.0f);
 	});
+
+	It("straightens the nose toward the flow while riding and clears the push otherwise", [this]()
+	{
+		USKKBExpresswayTuning* Tuning = MakeTuning();
+		ASKKBExpressway* Expressway = SpawnExpressway(FVector::ZeroVector, FVector(200000.0, 0.0, 0.0), Tuning);
+		if (!Rider || !TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+
+		// Riding with the nose 20 degrees right of the axis: the flow pushes the stick left, back toward the flow.
+		FSKKBExpresswaySample Sample = SKKBExpresswayTest::MakeSample(
+			FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0));
+		const double TwentyDeg = FMath::DegreesToRadians(20.0);
+		Sample.Nose = FVector(FMath::Cos(TwentyDeg), FMath::Sin(TwentyDeg), 0.0);
+		FSKKBExpresswayOutput Output = Step(Sample);
+		TestEqual(TEXT("riding"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
+		TestTrue(TEXT("the align order is active"), Output.Align.bActive);
+		TestEqual(TEXT("the push turns left toward the flow"), Output.Align.Turn, -0.5f, 1.0e-5f);
+		TestEqual(TEXT("level nose and flow: no pitch"), Output.Align.Pitch, 0.f, 1.0e-5f);
+		float Turn = 0.f;
+		float Pitch = 0.f;
+		TestTrue(TEXT("the ship has the align bias"), Ship->GetSteerBias(Turn, Pitch));
+		TestEqual(TEXT("the ship's push turns left"), Turn, -0.5f, 1.0e-5f);
+		TestEqual(TEXT("the ship's push has no pitch"), Pitch, 0.f, 1.0e-5f);
+
+		// Captured: the order is inactive and the bias is cleared on the first non-riding frame.
+		Output = Step(SKKBExpresswayTest::MakeSample(
+			FVector(100000.0, OutsideCorridorCm(), 0.0), FVector(6000.0, 0.0, 0.0)));
+		TestEqual(TEXT("captured off the corridor"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
+		TestFalse(TEXT("the align order is inactive when captured"), Output.Align.bActive);
+		TestFalse(TEXT("the bias is cleared when captured"), Ship->GetSteerBias(Turn, Pitch));
+
+		// The hit transaction leaves the order inactive and clears the bias on its frame.
+		Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
+		TestEqual(TEXT("riding again"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
+		TestTrue(TEXT("the bias is back"), Ship->GetSteerBias(Turn, Pitch));
+		FSKKBExpresswaySample HitSample = SKKBExpresswayTest::WithCarries(
+			SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(37200.0, 0.0, 0.0)),
+			FVector(372.0, 0.0, 0.0), FVector::ZeroVector, FVector(372.0, 0.0, 0.0));
+		HitSample.bHit = true;
+		Output = Step(HitSample);
+		TestTrue(TEXT("the hit is absorbed"), Output.bAbsorbedHit);
+		TestFalse(TEXT("the hit frame leaves the align order inactive"), Output.Align.bActive);
+		TestFalse(TEXT("the hit frame clears the bias"), Ship->GetSteerBias(Turn, Pitch));
+	});
+
+	It("clears the align bias on a reset and follows the ride direction and AlignAssist", [this]()
+	{
+		USKKBExpresswayTuning* Tuning = MakeTuning();
+		ASKKBExpressway* Expressway = SpawnExpressway(FVector::ZeroVector, FVector(200000.0, 0.0, 0.0), Tuning);
+		if (!Rider || !TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+
+		Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
+		float Turn = 0.f;
+		float Pitch = 0.f;
+		TestTrue(TEXT("the bias is set while riding"), Ship->GetSteerBias(Turn, Pitch));
+		Ship->ResetTo(FTransform::Identity);
+		TestFalse(TEXT("ResetTo clears the bias before the next step"), Ship->GetSteerBias(Turn, Pitch));
+
+		// AlignAssist 0 turns the push off, with no bias left on the ship.
+		Tuning->AlignAssist = 0.f;
+		FSKKBExpresswayOutput Output =
+			Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
+		TestEqual(TEXT("riding with the assist off"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
+		TestFalse(TEXT("the align order is inactive at AlignAssist 0"), Output.Align.bActive);
+		TestFalse(TEXT("no bias at AlignAssist 0"), Ship->GetSteerBias(Turn, Pitch));
+
+		// Riding toward -X: the push follows Axis x RideSign (-X), so a nose 20 degrees right of the flow is
+		// pushed right, toward -X.
+		Tuning->AlignAssist = 0.5f;
+		FSKKBExpresswaySample Reverse = SKKBExpresswayTest::MakeSample(
+			FVector(100000.0, 0.0, 0.0), FVector(-6000.0, 0.0, 0.0));
+		const double Yaw160Deg = FMath::DegreesToRadians(160.0);
+		Reverse.Nose = FVector(FMath::Cos(Yaw160Deg), FMath::Sin(Yaw160Deg), 0.0);
+		Output = Step(Reverse);
+		TestEqual(TEXT("riding toward -X"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
+		TestEqual(TEXT("the flow runs toward -X"), Output.Flow.TargetMs, FVector(-372.0, 0.0, 0.0), 1.0e-3);
+		TestTrue(TEXT("the align order is active toward -X"), Output.Align.bActive);
+		TestEqual(TEXT("the push turns right from 160 degrees, toward -X"), Output.Align.Turn, 0.5f, 1.0e-5f);
+		TestTrue(TEXT("the ship has the -X bias"), Ship->GetSteerBias(Turn, Pitch));
+		TestEqual(TEXT("the ship's -X bias turn"), Turn, 0.5f, 1.0e-5f);
+	});
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

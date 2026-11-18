@@ -225,6 +225,55 @@ void FExpresswayMathSpec::Define()
 		TestEqual(TEXT("rest with a sideways nose"), SKKBExpresswayMath::RideSign(Axis, FVector::ZeroVector, FVector(0.0, 1.0, 0.0)), 1);
 	});
 
+	It("pushes the stick toward the flow's direction by the nose's yaw and pitch errors", [this]()
+	{
+		const FVector Nose = FVector::ForwardVector;
+		const FVector2D Level = SKKBExpresswayMath::AlignBias(Nose, Nose, 0.5, 10.0);
+		TestEqual(TEXT("aligned: no turn"), Level.X, 0.0, 1.0e-9);
+		TestEqual(TEXT("aligned: no pitch"), Level.Y, 0.0, 1.0e-9);
+
+		// Flow to the right: a full 90 degree error clamps the push at the assist share.
+		const FVector2D Right = SKKBExpresswayMath::AlignBias(Nose, FVector(0.0, 1.0, 0.0), 0.5, 10.0);
+		TestEqual(TEXT("flow right: half a stick right"), Right.X, 0.5, 1.0e-9);
+		TestEqual(TEXT("flow right: no pitch"), Right.Y, 0.0, 1.0e-9);
+
+		// 5 degrees of error is half of the 10 degree full-error angle, so half of the assist.
+		const double FiveDeg = FMath::DegreesToRadians(5.0);
+		const FVector2D FiveRight = SKKBExpresswayMath::AlignBias(
+			Nose, FVector(FMath::Cos(FiveDeg), FMath::Sin(FiveDeg), 0.0), 0.5, 10.0);
+		TestEqual(TEXT("5 degrees right: a quarter stick"), FiveRight.X, 0.25, 1.0e-9);
+		TestEqual(TEXT("5 degrees right: no pitch"), FiveRight.Y, 0.0, 1.0e-9);
+		const FVector2D FiveUp = SKKBExpresswayMath::AlignBias(
+			Nose, FVector(FMath::Cos(FiveDeg), 0.0, FMath::Sin(FiveDeg)), 0.5, 10.0);
+		TestEqual(TEXT("5 degrees up: a quarter stick of pitch"), FiveUp.Y, 0.25, 1.0e-9);
+		TestEqual(TEXT("5 degrees up: no turn"), FiveUp.X, 0.0, 1.0e-9);
+
+		// An exactly opposite flow reads +180 degrees, so the push is a right turn.
+		const FVector2D Opposite = SKKBExpresswayMath::AlignBias(Nose, FVector(-1.0, 0.0, 0.0), 0.5, 10.0);
+		TestEqual(TEXT("opposite flow: half a stick right"), Opposite.X, 0.5, 1.0e-9);
+		TestEqual(TEXT("opposite flow: no pitch"), Opposite.Y, 0.0, 1.0e-9);
+	});
+
+	It("caps the align assist below full stick and stays finite without a horizontal nose", [this]()
+	{
+		const FVector Nose = FVector::ForwardVector;
+		const FVector FlowRight(0.0, 1.0, 0.0);
+		TestEqual(TEXT("assist above the cap"), SKKBExpresswayMath::AlignBias(Nose, FlowRight, 2.0, 10.0).X, 0.95, 1.0e-9);
+		const FVector2D Off = SKKBExpresswayMath::AlignBias(Nose, FlowRight, 0.0, 10.0);
+		TestEqual(TEXT("zero assist: no turn"), Off.X, 0.0, 1.0e-9);
+		TestEqual(TEXT("zero assist: no pitch"), Off.Y, 0.0, 1.0e-9);
+
+		// A nose straight up has no horizontal part: the yaw error is zero, never NaN. A zero full-error angle
+		// reads as 0.1 degrees rather than dividing by zero.
+		const FVector2D Vertical = SKKBExpresswayMath::AlignBias(FVector(0.0, 0.0, 1.0), Nose, 0.5, 0.0);
+		TestFalse(TEXT("vertical nose: finite"), Vertical.ContainsNaN());
+		TestEqual(TEXT("vertical nose: no turn"), Vertical.X, 0.0, 1.0e-9);
+		TestEqual(TEXT("vertical nose: the full pitch push down"), Vertical.Y, -0.5, 1.0e-9);
+		const FVector2D ZeroFullError = SKKBExpresswayMath::AlignBias(Nose, FlowRight, 0.5, 0.0);
+		TestFalse(TEXT("zero full error: finite"), ZeroFullError.ContainsNaN());
+		TestEqual(TEXT("zero full error: still capped at one"), ZeroFullError.X, 0.5, 1.0e-9);
+	});
+
 	It("centres the pull on the axis line and leads the lateral velocity", [this]()
 	{
 		const SKKBExpresswayMath::FShape Shape = ExpresswayMathBaseShape();

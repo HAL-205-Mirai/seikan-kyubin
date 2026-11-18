@@ -190,6 +190,8 @@ namespace
 		{ TEXT("CenteringLeadS"), TEXT("Pull"), nullptr },
 		{ TEXT("FlowAccelMs2"), TEXT("Flow"), nullptr },
 		{ TEXT("FlowTopSpeedMs"), TEXT("Flow"), nullptr },
+		{ TEXT("AlignAssist"), TEXT("Flow"), nullptr },
+		{ TEXT("AlignFullErrorDeg"), TEXT("Flow"), nullptr },
 		{ TEXT("GateExitDecelMs2"), TEXT("Exit"), nullptr },
 		{ TEXT("SideExitHalfLifeS"), TEXT("Exit"), nullptr },
 	};

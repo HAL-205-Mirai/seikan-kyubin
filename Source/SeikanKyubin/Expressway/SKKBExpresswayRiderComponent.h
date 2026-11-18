@@ -58,11 +58,20 @@ struct FSKKBCarryOrder
 	float RateMs2 = 0.f;
 };
 
+/** The flow's steer bias order for the frame: set Turn and Pitch, or clear it when inactive. */
+struct FSKKBSteerOrder
+{
+	bool bActive = false;
+	float Turn = 0.f;
+	float Pitch = 0.f;
+};
+
 /** The frame's levers, computed before anything is applied to the ship. */
 struct FSKKBExpresswayOutput
 {
 	FSKKBCarryOrder Flow;
 	FSKKBCarryOrder Pull;
+	FSKKBSteerOrder Align;
 	bool bHitOverride = false;
 	float HitSpeedMs = 0.f;
 	float HitRateMs2 = 0.f;
@@ -83,8 +92,9 @@ namespace SKKBExpresswayMath
 /**
  * The expressway ride on the game ship: each frame, before the ship ticks, it decides whether the ship is free, held
  * by an expressway's field, riding its flow or cooling down after a gate; then it applies the frame's levers to the
- * ship: the flow and the pull as carried velocities, the hit recovery as a speed override, and the input block while
- * riding. All the decisions are pure state; StepRide can be called with a hand-made sample, which the specs do.
+ * ship: the flow and the pull as carried velocities, the flow's steer bias that turns the nose toward the flow, the
+ * hit recovery as a speed override, and the input block while riding. All the decisions are pure state; StepRide can
+ * be called with a hand-made sample, which the specs do.
  *
  * The pawn's tick runs after this component's, so the sample reads the ship's body before the flight law moves it.
  */
@@ -115,9 +125,10 @@ public:
 	void NotifyHit();
 
 	/**
-	 * One frame: the state machine, the flow and pull orders, the recovery override and the input block, applied to
-	 * the owner ship (Set or Clear each carry reason, set or clear the hit override, block or unblock). Returns what
-	 * it applied. TickComponent builds the sample from the ship; the specs pass their own.
+	 * One frame: the state machine, the flow, align and pull orders, the recovery override and the input block,
+	 * applied to the owner ship (Set or Clear each carry reason, set or clear the steer bias and the hit override,
+	 * block or unblock). Returns what it applied. TickComponent builds the sample from the ship; the specs pass
+	 * their own.
 	 */
 	FSKKBExpresswayOutput StepRide(const FSKKBExpresswaySample& Sample);
 

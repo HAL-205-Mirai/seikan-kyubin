@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-12 09:52\n"
-"PO-Revision-Date: 2026-11-12 09:52\n"
+"POT-Creation-Date: 2026-11-12 18:07\n"
+"PO-Revision-Date: 2026-11-12 18:07\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -40,6 +40,20 @@ msgstr "追加の視野角（度）。アフターバーナー点灯中、また
 msgctxt "UObjectToolTips,FlightControlParams:AfterburnerMultiplier"
 msgid "The afterburner multiplies the top speed by this."
 msgstr "アフターバーナー時に最高速度にかかる倍率です。"
+
+#. Key:	SKKBExpresswayTuning:AlignAssist
+#. SourceLocation:	Meta-data for key ToolTip of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:AlignAssist"
+msgid "The share of a full stick push the flow uses to turn the nose toward its own direction while riding, 0-0.95: 0 turns the assist off. Raising it straightens the nose harder and fights the player's stick more."
+msgstr "走行中、流れが機首を流れの向きへ向けるために使う操舵量の割合（全操舵に対して 0〜0.95）。0 で補助なしです。大きくすると機首がより強く揃い、プレイヤーの操舵に逆らう力も強くなります。"
+
+#. Key:	SKKBExpresswayTuning:AlignFullErrorDeg
+#. SourceLocation:	Meta-data for key ToolTip of member AlignFullErrorDeg in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member AlignFullErrorDeg in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:AlignFullErrorDeg"
+msgid "The nose's angle off the flow direction at which the align push is full, deg. Raising it makes the push gentler over a wider error; lowering it snaps the nose back harder."
+msgstr "流れの向きから機首がどれだけずれていると補助が最大になるかの角度（度）。大きくすると広いずれでも穏やかに押し、小さくすると機首を鋭く戻します。"
 
 #. Key:	FlightControlParams:AlignGain
 #. SourceLocation:	Meta-data for key ToolTip of member AlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

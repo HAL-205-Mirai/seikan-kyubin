@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-12 09:52\n"
-"PO-Revision-Date: 2026-11-12 09:52\n"
+"POT-Creation-Date: 2026-11-12 18:07\n"
+"PO-Revision-Date: 2026-11-12 18:07\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -40,6 +40,20 @@ msgstr "Extra field of view, deg: while the afterburner is lit, or with the chas
 msgctxt "UObjectToolTips,FlightControlParams:AfterburnerMultiplier"
 msgid "The afterburner multiplies the top speed by this."
 msgstr "The afterburner multiplies the top speed by this."
+
+#. Key:	SKKBExpresswayTuning:AlignAssist
+#. SourceLocation:	Meta-data for key ToolTip of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:AlignAssist"
+msgid "The share of a full stick push the flow uses to turn the nose toward its own direction while riding, 0-0.95: 0 turns the assist off. Raising it straightens the nose harder and fights the player's stick more."
+msgstr "The share of a full stick push the flow uses to turn the nose toward its own direction while riding, 0-0.95: 0 turns the assist off. Raising it straightens the nose harder and fights the player's stick more."
+
+#. Key:	SKKBExpresswayTuning:AlignFullErrorDeg
+#. SourceLocation:	Meta-data for key ToolTip of member AlignFullErrorDeg in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member AlignFullErrorDeg in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:AlignFullErrorDeg"
+msgid "The nose's angle off the flow direction at which the align push is full, deg. Raising it makes the push gentler over a wider error; lowering it snaps the nose back harder."
+msgstr "The nose's angle off the flow direction at which the align push is full, deg. Raising it makes the push gentler over a wider error; lowering it snaps the nose back harder."
 
 #. Key:	FlightControlParams:AlignGain
 #. SourceLocation:	Meta-data for key ToolTip of member AlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

@@ -145,6 +145,38 @@ namespace SKKBExpresswayMath
 		return FVector::DotProduct(Nose, Axis) < 0.0 ? -1 : 1;
 	}
 
+	FVector2D AlignBias(const FVector& Nose, const FVector& FlowDir, double Assist, double FullErrorDeg)
+	{
+		const double AssistClamped = FMath::Clamp(Assist, 0.0, 0.95);
+		const double FullErrorClampedDeg = FMath::Max(FullErrorDeg, 0.1);
+
+		// The yaw error: the signed angle about world +Z from the nose's horizontal part to the flow's. A part
+		// shorter than one millimetre leaves the error at zero (a nose straight up has no heading to correct).
+		const double NoseHorizontal = FVector2D(Nose.X, Nose.Y).Size();
+		const double FlowHorizontal = FVector2D(FlowDir.X, FlowDir.Y).Size();
+		double YawErrorDeg = 0.0;
+		if (NoseHorizontal >= 1.0e-3 && FlowHorizontal >= 1.0e-3)
+		{
+			const double CrossZ = Nose.X * FlowDir.Y - Nose.Y * FlowDir.X;
+			const double Dot = Nose.X * FlowDir.X + Nose.Y * FlowDir.Y;
+			YawErrorDeg = FMath::RadiansToDegrees(FMath::Atan2(CrossZ, Dot));
+			// An exactly opposite flow has an undetermined side; atan2 may read it as -180. It counts as +180.
+			if (YawErrorDeg <= -180.0)
+			{
+				YawErrorDeg = 180.0;
+			}
+		}
+
+		// The pitch error: positive when the flow points above the nose. The clamp keeps an unnormalised vector
+		// from reading asin outside its domain.
+		const double PitchErrorDeg = FMath::RadiansToDegrees(
+			FMath::Asin(FMath::Clamp(FlowDir.Z, -1.0, 1.0)) - FMath::Asin(FMath::Clamp(Nose.Z, -1.0, 1.0)));
+
+		const double Turn = FMath::Clamp(YawErrorDeg / FullErrorClampedDeg, -1.0, 1.0) * AssistClamped;
+		const double Pitch = FMath::Clamp(PitchErrorDeg / FullErrorClampedDeg, -1.0, 1.0) * AssistClamped;
+		return FVector2D(Turn, Pitch);
+	}
+
 	FVector PullTargetMs(const FProbe& InProbe, const FVector& VelocityCmS,
 		double CenteringTimeS, double LeadS, double MaxPullSpeedMs)
 	{

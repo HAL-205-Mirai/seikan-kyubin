@@ -3,12 +3,13 @@
 #include "UObject/NameTypes.h"
 
 /**
- * The reasons gameplay gives the ship's carried velocities, speed overrides, FOV overrides and input blocks.
+ * The reasons gameplay gives the ship's carried velocities, speed overrides, steer biases, FOV overrides and input
+ * blocks.
  *
  * Every reason a feature passes to SetCarryVelocity/ClearCarryVelocity, SetSpeedOverride/ClearSpeedOverride,
- * SetFOVOverride/ClearFOVOverride or BlockInput/UnblockInput gets a constant here, so a typo fails to compile instead
- * of silently doing nothing: the plugin logs a clear of a reason with no value and an unblock of a reason with no
- * block under LogFlightControl, but only a constant catches the typo before it runs.
+ * SetSteerBias/ClearSteerBias, SetFOVOverride/ClearFOVOverride or BlockInput/UnblockInput gets a constant here, so a
+ * typo fails to compile instead of silently doing nothing: the plugin logs a clear of a reason with no value and an
+ * unblock of a reason with no block under LogFlightControl, but only a constant catches the typo before it runs.
  */
 namespace SKKBShipReasons
 {
@@ -23,6 +24,9 @@ namespace SKKBShipReasons
 
 	/** The expressway hit's speed override: the absorbed speed running down to the ship's limit. */
 	inline const FName ExpresswayHit{TEXT("ExpresswayHit")};
+
+	/** The expressway flow's steer bias: while riding, the flow turns the nose toward its own direction. */
+	inline const FName ExpresswayAlign{TEXT("ExpresswayAlign")};
 
 	/** The expressway ride's input block: the afterburner and the handbrake are silenced while riding. */
 	inline const FName Expressway{TEXT("Expressway")};

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-12 09:52\n"
-"PO-Revision-Date: 2026-11-12 09:52\n"
+"POT-Creation-Date: 2026-11-12 18:07\n"
+"PO-Revision-Date: 2026-11-12 18:07\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -103,6 +103,20 @@ msgstr "Afterburner FOVBonus"
 msgctxt "UObjectDisplayNames,FlightControlParams:AfterburnerMultiplier"
 msgid "Afterburner Multiplier"
 msgstr "Afterburner Multiplier"
+
+#. Key:	SKKBExpresswayTuning:AlignAssist
+#. SourceLocation:	Meta-data for key DisplayName of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:AlignAssist"
+msgid "Align Assist"
+msgstr "Align Assist"
+
+#. Key:	SKKBExpresswayTuning:AlignFullErrorDeg
+#. SourceLocation:	Meta-data for key DisplayName of member AlignFullErrorDeg in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member AlignFullErrorDeg in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:AlignFullErrorDeg"
+msgid "Align Full Error Deg"
+msgstr "Align Full Error Deg"
 
 #. Key:	FlightControlParams:AlignGain
 #. SourceLocation:	Meta-data for key DisplayName of member AlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

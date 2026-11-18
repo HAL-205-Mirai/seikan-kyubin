@@ -46,6 +46,13 @@ namespace SKKBExpresswayMath
 	// +1 when riding from gate A to gate B, -1 the other way; the velocity decides first, then the nose.
 	SEIKANKYUBIN_API int32 RideSign(const FVector& Axis, const FVector& VelocityCmS, const FVector& Nose);
 
+	// The steer bias that turns the nose toward the flow: (Turn, Pitch) in [-1, 1], each an error angle divided by
+	// FullErrorDeg and clamped, then scaled by the assist clamped to [0, 0.95]. The yaw error is the signed angle
+	// about world +Z from the nose's horizontal part to the flow's, 0 when either is shorter than 1 mm and +180
+	// for an exactly opposite flow; the pitch error is asin(FlowDir.Z) - asin(Nose.Z).
+	SEIKANKYUBIN_API FVector2D AlignBias(const FVector& Nose, const FVector& FlowDir, double Assist,
+		double FullErrorDeg);
+
 	// The lateral velocity the pull aims at, m/s; in a cap, plus a constant draw toward the corridor.
 	SEIKANKYUBIN_API FVector PullTargetMs(const FProbe& Probe, const FVector& VelocityCmS,
 		double CenteringTimeS, double LeadS, double MaxPullSpeedMs);

@@ -26,7 +26,12 @@ flow and pull as carried velocities, the hit recovery as a speed override, and t
   slow. The ship keeps flying normally: the flight law, grip, the trigger and the speed cap see only the ship's own
   velocity, and the flow adds to it. So a rider with the trigger held moves at about the flow speed plus 60 m/s;
   with the trigger released it just follows the flow. The pull keeps it near the axis (a target lateral speed from
-  the predicted offset, capped at `MaxPullSpeedMs`, plus a damping lead).
+  the predicted offset, capped at `MaxPullSpeedMs`, plus a damping lead). While riding, the flow also pushes the
+  stick toward its own direction (`AlignAssist`, never full stick, full push at `AlignFullErrorDeg` off), so the
+  nose straightens itself; a player who holds full stick still turns out and can thrust out against it. A stick
+  held below `AlignAssist` (half deflection at the defaults) cannot turn the nose more than about
+  `AlignFullErrorDeg * stick / AlignAssist` off the flow, so a gentle stick never leaves the corridor sideways;
+  full stick does, in about 2.2 s at the defaults.
 - **Gate exit.** Crossing a gate plane starts a constant-deceleration fade (`GateExitDecelMs2`, default 531 m/s^2:
   about 0.7 s from 372 m/s, flying about 130 m; about 170 m with the trigger held). The expressway then ignores the
   ship (GateCooldown) until it has left the region, so it cannot be pulled back through the gate it just left.
@@ -51,7 +56,7 @@ flow and pull as carried velocities, the hit recovery as a speed override, and t
 |---|---|---|
 | `Free` | No expressway holds the ship. | The rider scans every expressway; the first whose region holds the ship and which the ship approaches takes it. |
 | `Captured` | A field holds the ship, but it is not in the corridor (or its re-entry is locked). | The pull acts while the ship approaches; no flow. |
-| `Riding` | The ship is in the corridor. | The flow accelerates it along the axis; the pull centres it; the afterburner and handbrake inputs are silenced. |
+| `Riding` | The ship is in the corridor. | The flow accelerates it along the axis and also turns the nose toward the flow, capped below full stick; the pull centres it; the afterburner and handbrake inputs are silenced. |
 | `GateCooldown` | The ship left through a gate. | That expressway ignores it (no pull, no capture) until it is outside the region; the flow's gate fade runs down. |
 
 The flow is one of `None`, `Ride`, `GateFade` (constant deceleration) or `SideFade` (half-life). A hit clears it to
@@ -63,9 +68,12 @@ Frame order, on the rider and the pawn:
    body as the previous physics step left it.
 2. The rider's frame: release (a dead owner clears everything; a living owner that no longer holds the ship
    releases it), scan (with no owner), the hit transaction, the state machine, the flow order, the pull order, the
-   recovery override, the input block. The re-entry lock clears on the first frame outside the corridor.
+   align order, the recovery override, the input block. The align order is active only while riding: it is
+   inactive in the hit transaction and cleared on every non-Riding frame. The re-entry lock clears on the first
+   frame outside the corridor.
 3. `StepRide` applies the orders to the pawn: `SetCarryVelocity`/`ClearCarryVelocity` for the flow and pull,
-   `SetSpeedOverride`/`ClearSpeedOverride` for the hit recovery, `BlockInput`/`UnblockInput` for the ride.
+   `SetSteerBias`/`ClearSteerBias` for the align, `SetSpeedOverride`/`ClearSpeedOverride` for the hit recovery,
+   `BlockInput`/`UnblockInput` for the ride.
 4. The pawn's tick hands the orders and this frame's input to the physics thread; physics steps asynchronously at
    120 Hz (the project's step). A ship at 372 m/s moves about 3 m per step.
 
@@ -93,6 +101,8 @@ pins them).
 | `CenteringLeadS` | s | 0.3 | The pull looks this far ahead at the lateral speed: larger brakes earlier and damps overshoot. |
 | `FlowAccelMs2` | m/s^2 | 250 | The flow reaches its top speed sooner (about 1.5 s at 250). |
 | `FlowTopSpeedMs` | m/s | 372 | A faster ride; the ship's own speed adds to it. |
+| `AlignAssist` | share of full stick | 0.5 | The flow pushes the stick this hard toward its own direction while riding: larger straightens the nose harder and fights the player's stick more, 0 turns the assist off. |
+| `AlignFullErrorDeg` | deg | 10 | The nose's angle off the flow at which the push is full: smaller snaps the nose back harder, larger pushes gently over a wider error. |
 | `GateExitDecelMs2` | m/s^2 | 531 | The gate fade is shorter and sharper. 0 or below clears the flow at once (see R5). |
 | `SideExitHalfLifeS` | s | 0.3 | The side exit (and a hit's speed recovery) lingers longer; the ship flies farther before the flow is gone. 0 or below reads as 0.01 s. |
 

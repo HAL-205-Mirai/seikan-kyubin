@@ -115,6 +115,7 @@ void USKKBExpresswayRiderComponent::ResetRide()
 		Ship->ClearCarryVelocity(SKKBShipReasons::ExpresswayFlow);
 		Ship->ClearCarryVelocity(SKKBShipReasons::ExpresswayPull);
 		Ship->ClearSpeedOverride(SKKBShipReasons::ExpresswayHit);
+		Ship->ClearSteerBias(SKKBShipReasons::ExpresswayAlign);
 		Ship->UnblockInput(SKKBShipReasons::Expressway);
 	}
 
@@ -167,6 +168,15 @@ void USKKBExpresswayRiderComponent::ApplyOutput(const FSKKBExpresswayOutput& Out
 	else
 	{
 		Ship->ClearCarryVelocity(SKKBShipReasons::ExpresswayPull);
+	}
+
+	if (Output.Align.bActive)
+	{
+		Ship->SetSteerBias(SKKBShipReasons::ExpresswayAlign, Output.Align.Turn, Output.Align.Pitch);
+	}
+	else
+	{
+		Ship->ClearSteerBias(SKKBShipReasons::ExpresswayAlign);
 	}
 
 	if (Output.bHitOverride)
@@ -369,7 +379,20 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 		Flow = ESKKBExpresswayFlow::None;
 	}
 
-	// 6. Pull. The owner pulls while the ship is captured or riding and approaching (R7: even while re-entry is
+	// 6. Align. While riding, the flow pushes the stick toward its own direction (R13: riding only; the hit
+	//    transaction returns above with the order inactive, and every other state clears it).
+	if (Ride == ESKKBExpresswayRide::Riding && Tuning.AlignAssist > 0.f)
+	{
+		const int32 Sign = SKKBExpresswayMath::RideSign(Probe.Axis, Sample.VelocityCmS, Sample.Nose);
+		const FVector2D Bias = SKKBExpresswayMath::AlignBias(Sample.Nose,
+			Probe.Axis * static_cast<double>(Sign),
+			static_cast<double>(Tuning.AlignAssist), static_cast<double>(Tuning.AlignFullErrorDeg));
+		Output.Align.bActive = true;
+		Output.Align.Turn = static_cast<float>(Bias.X);
+		Output.Align.Pitch = static_cast<float>(Bias.Y);
+	}
+
+	// 7. Pull. The owner pulls while the ship is captured or riding and approaching (R7: even while re-entry is
 	//    locked); otherwise a leftover pull carry runs down to zero.
 	if (bHaveOwnerProbe
 		&& (Ride == ESKKBExpresswayRide::Captured || Ride == ESKKBExpresswayRide::Riding)
@@ -389,7 +412,7 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 		Output.Pull.RateMs2 = Tuning.MaxPullAccelMs2;
 	}
 
-	// 7. Recovery. The override follows the ship's own speed down to the limit at the hit's recorded half-life; once
+	// 8. Recovery. The override follows the ship's own speed down to the limit at the hit's recorded half-life; once
 	//    that is faded it clears and the recovery, and its half-life, are forgotten.
 	if (bRecovering)
 	{
@@ -408,7 +431,7 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 		}
 	}
 
-	// 8. Block: riding silences the afterburner and the handbrake; everything else leaves the input alone.
+	// 9. Block: riding silences the afterburner and the handbrake; everything else leaves the input alone.
 	Output.bBlockInput = Ride == ESKKBExpresswayRide::Riding;
 
 	ApplyOutput(Output);
