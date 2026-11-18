@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-16 08:11\n"
-"PO-Revision-Date: 2026-11-16 08:11\n"
+"POT-Creation-Date: 2026-11-18 08:43\n"
+"PO-Revision-Date: 2026-11-18 08:43\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -45,8 +45,8 @@ msgstr "アフターバーナー時に最高速度にかかる倍率です。"
 #. SourceLocation:	Meta-data for key ToolTip of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:AlignAssist"
-msgid "The share of a full stick push the flow uses to turn the nose toward its own direction while riding, 0-0.95: 0 turns the assist off. Raising it straightens the nose harder and fights the player's stick more."
-msgstr "走行中、流れが機首を流れの向きへ向けるために使う操舵量の割合（全操舵に対して 0〜0.95）。0 で補助なしです。大きくすると機首がより強く揃い、プレイヤーの操舵に逆らう力も強くなります。"
+msgid "How hard the flow turns the nose toward its own direction while riding, as a share of a full stick push (0-0.95). While riding the stick slides the ship instead of turning it, so this is the only thing that turns the nose; 0 keeps the heading the ship entered with."
+msgstr "走行中、流れが機首を流れの向きへ向ける強さを、全操舵に対する割合で指定します（0〜0.95）。走行中はスティックが機首ではなく船を横滑りさせるため、機首の向きを変えるのはこの補助だけです。0 では走行に入ったときの機首の向きを保ちます。"
 
 #. Key:	SKKBExpresswayTuning:AlignFullErrorDeg
 #. SourceLocation:	Meta-data for key ToolTip of member AlignFullErrorDeg in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -137,7 +137,7 @@ msgstr "1回のイベントでコンボの残り時間を ComboWindowSeconds に
 #: Meta-data for key ToolTip of member bShowGravityRange in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:bShowGravityRange"
 msgid "Shows the gravity range in the editor and in play: a translucent sphere over each gate and the tube field's\ncapsule, each sized to the larger of its field radius and its gate/tube radius - the region the math pulls from\n(a field smaller than its radius still pulls out to the radius). The skkb.Expressway.ShowFields console variable\nshows them too, while it is non-zero."
-msgstr ""
+msgstr "エディタとゲーム中で引力範囲を表示します。各ゲートの上には半透明の球、トンネルの引力範囲にはカプセルを描き、\nそれぞれ引力範囲の半径とゲートまたはトンネルの半径のうち大きい方（ゲーム中の計算が引力を及ぼす範囲）に\n合わせます（引力範囲がその半径より小さくても、半径までは引力が働きます）。コンソール変数\nskkb.Expressway.ShowFields も 0 以外の間は表示します。"
 
 #. Key:	FlightControlParams:CameraBurnShakeAmplitude
 #. SourceLocation:	Meta-data for key ToolTip of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -255,8 +255,8 @@ msgstr "引力が船の横向き速度をどれだけ先まで見るか（秒）
 #. SourceLocation:	Meta-data for key ToolTip of member CenteringTimeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member CenteringTimeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:CenteringTimeS"
-msgid "How long the pull takes to centre a ship, s: the predicted position's distance from the axis - the offset plus the lateral speed times CenteringLeadS - is divided by this time, capped at MaxPullSpeedMs. Raising it makes the pull gentler and slower to centre."
-msgstr "引力が船を中央に寄せるのにかける時間（秒）。予測位置（今のずれに横向き速度×CenteringLeadS を足したもの）の中心線からの距離をこの時間で割り、MaxPullSpeedMs で頭打ちにします。大きくすると引力がやさしくなり、中央に寄るのが遅くなります。"
+msgid "How long the pull takes to centre a ship, s: the predicted position's distance from the axis - the offset plus the lateral speed times CenteringLeadS - is divided by this time, capped at MaxPullSpeedMs. Raising it makes the pull gentler and slower to centre; below 0.01 s reads as 0.01 s."
+msgstr "引力が船を中央に寄せるのにかける時間（秒）。予測位置（今のずれに横向き速度×CenteringLeadS を足したもの）の中心線からの距離をこの時間で割り、MaxPullSpeedMs で頭打ちにします。大きくすると引力がやさしくなり、中央に寄るのが遅くなります。0.01 秒未満は 0.01 秒として扱います。"
 
 #. Key:	SKKBShipTuning:CollisionRadiusM
 #. SourceLocation:	Meta-data for key ToolTip of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -594,12 +594,12 @@ msgctxt "UObjectToolTips,SKKBExpressway:GateB"
 msgid "Gate B, in the actor's own frame, cm: the far end of the tube."
 msgstr "アクター自身の座標系で、トンネルの奥の端にあたるゲート B（cm）。"
 
-#. Key:	SKKBExpresswayTuning:GateExitDecelMs2
-#. SourceLocation:	Meta-data for key ToolTip of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key ToolTip of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectToolTips,SKKBExpresswayTuning:GateExitDecelMs2"
-msgid "How fast the flow dies at a gate exit, m/s^2: a constant deceleration. 0 or below clears it at once. Raising it makes the jump out shorter and sharper."
-msgstr "ゲートから出るときに流れが消える速さ（m/s²）。一定の減速度で、0 以下にするとすぐに消えます。大きくすると、ゲートからの飛び出しが短く、鋭くなります。"
+#. Key:	SKKBExpresswayTuning:GateExitFadeS
+#. SourceLocation:	Meta-data for key ToolTip of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:GateExitFadeS"
+msgid "How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly, so longer carries it farther into the system; about 0.7 s gives back a hard brake just past the gate. 0 does not slow it: the flow's speed stays with the ship at once."
+msgstr "ゲートから抜けた後、流れがなめらかに止まるまでの時間（秒）。ゲートを抜けた時点の流れの速度を保ったままなめらかに減速するので、大きくするとゲートの先まで遠く運ばれます。0.7 秒前後にすると、ゲートを抜けた直後に急ブレーキがかかります。0 では減速せず、流れの速度はそのまま船の速度になります。"
 
 #. Key:	SKKBExpressway:GateFieldRadiusM
 #. SourceLocation:	Meta-data for key ToolTip of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -696,15 +696,15 @@ msgstr ""
 #. SourceLocation:	Meta-data for key ToolTip of member MarkerSizeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member MarkerSizeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:MarkerSizeM"
-msgid "How far across one crash-test marker is, m."
-msgstr ""
+msgid "How far across one crash-test marker is, m; 0 hides every marker."
+msgstr "衝突試験用マーカー 1 つの直径（m）。0 にするとマーカーをすべて表示しません。"
 
 #. Key:	SKKBExpressway:MarkerSpacingM
 #. SourceLocation:	Meta-data for key ToolTip of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:MarkerSpacingM"
-msgid "A station of crash-test markers every this many metres along the tube, measured from the first mouth. Below 1 m turns them off."
-msgstr ""
+msgid "A station of crash-test markers every this many metres along the tube, measured from the first mouth."
+msgstr "トンネルに沿って、最初の入口からこの間隔（m）ごとに衝突試験用マーカーの列を置きます。"
 
 #. Key:	FlightControlParams:MaxAngularAccel
 #. SourceLocation:	Meta-data for key ToolTip of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -886,6 +886,13 @@ msgstr "移動時の飛行レート（点/秒）。アフターバーナーを�
 #: Meta-data for key ToolTip of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 msgctxt "UObjectToolTips,SKKBExpressway:SetShowGravityRange"
 msgid "Shows or hides the gravity-range shells at once and records the choice in bShowGravityRange. The shells also\nshow while skkb.Expressway.ShowFields is non-zero."
+msgstr "引力範囲の半透明表示をすぐに切り替え、その選択を bShowGravityRange に記録します。\nskkb.Expressway.ShowFields が 0 以外の間も表示されます。"
+
+#. Key:	SKKBExpressway:ShapeHandles
+#. SourceLocation:	Meta-data for key ToolTip of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:ShapeHandles"
+msgid "The editor's shape-handle marker: the visualizer binds to it and draws and drags the five shape values."
 msgstr ""
 
 #. Key:	SKKBScoreParams:SharpTurn
@@ -927,8 +934,8 @@ msgstr "シャープターンと判定される最低旋回レート比（出せ
 #. SourceLocation:	Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:SideExitFadeS"
-msgid "How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther; 0 absorbs the flow at once."
-msgstr "横から抜けた後、流れがなめらかに止まるまでの時間（秒）。大きくすると遠くまで飛ばされ、0 では流れがすぐに消えます。"
+msgid "How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther. It also caps how long the slide keeps its exit speed inside the exited region; 0 does not hold the slide, and the flow's speed stays with the ship at once."
+msgstr "横から抜けた後、流れがなめらかに止まるまでの時間（秒）。大きくすると遠くまで飛ばされます。抜けた高速道の範囲内にいる間、横滑りが出たときの速度を保つ時間の上限にもなります。0 では横滑りを保たず、流れの速度はそのまま船の速度になります。"
 
 #. Key:	SKKBExpressway
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
@@ -941,8 +948,8 @@ msgstr ""
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning"
-msgid "The feel every expressway flies: the pull that draws a ship onto the axis; the flow that carries it along; and the\ntwo exits' decays. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's\nExpressway|Shape fields), so two expressways can differ without another asset.\n\nDistances are metres, speeds m/s, accelerations m/s^2 and times seconds. An ASKKBExpressway points at one of these\nassets; fields an asset leaves unedited follow this class's C++ defaults, which\nExpressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp pins. Every number is clamped at 0 in the editor; the math\nreads a negative as 0 too."
-msgstr "高速道全体で使う手触りの数値です。船を中心線へ引き寄せる引力、船を運ぶ流れ、そして 2 種類の出口での減衰をまとめています。ゲート・漏斗・トンネルの形は各高速道のアクター自身が持ちます（ASKKBExpressway の Expressway|Shape の項目）。そのため、チューニングアセットを共有したままでも、高速道ごとに形を変えられます。\n\n距離は m、速度は m/s、加速度は m/s²、時間は秒で指定します。ASKKBExpressway がこのアセットの 1 つを参照します。アセットで未編集の項目は、このクラスの C++ 既定値に従います（既定値は Expressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp で固定されています）。エディタではすべての数値が 0 未満にならないよう制限され、ゲーム中の計算でも負の値は 0 として扱います。"
+msgid "The feel every expressway flies: the pull that draws a ship onto the axis; the flow that carries it along; and the\ntwo exits' eases. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's\nExpressway|Shape fields), so two expressways can differ without another asset.\n\nDistances are metres, speeds m/s, accelerations m/s^2 and times seconds. An ASKKBExpressway points at one of these\nassets; fields an asset leaves unedited follow this class's C++ defaults, which\nExpressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp pins. Every number is clamped at 0 in the editor; the math\nreads a negative as 0 too."
+msgstr "高速道全体で使う手触りの数値です。船を中心線へ引き寄せる引力、船を運ぶ流れ、そして 2 種類の出口でのなめらかな減速をまとめています。ゲート・漏斗・トンネルの形は各高速道のアクター自身が持ちます（ASKKBExpressway の Expressway|Shape の項目）。そのため、チューニングアセットを共有したままでも、高速道ごとに形を変えられます。\n\n距離は m、速度は m/s、加速度は m/s²、時間は秒で指定します。ASKKBExpressway がこのアセットの 1 つを参照します。アセットで未編集の項目は、このクラスの C++ 既定値に従います（既定値は Expressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp で固定されています）。エディタではすべての数値が 0 未満にならないよう制限され、ゲーム中の計算でも負の値は 0 として扱います。"
 
 #. Key:	SKKBScoreEventParams
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBScoreEventParams in None (type: ScriptStruct, owner: SKKBScoreEventParams)

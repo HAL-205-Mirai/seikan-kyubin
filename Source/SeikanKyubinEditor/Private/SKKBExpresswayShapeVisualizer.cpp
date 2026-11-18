@@ -103,6 +103,15 @@ bool FSKKBExpresswayShapeVisualizer::ShouldEndEditingFromClick(const ESKKBExpres
 	return Target == ESKKBExpresswayShapeClickTarget::Other;
 }
 
+bool FSKKBExpresswayShapeVisualizer::ShouldEndEditingForSelection(const AActor* ExpresswayOwner)
+{
+	// One visualizer serves every expressway, and the editor keeps it active when the Outliner selects another actor
+	// (EditorSelectUtils compares GetEditedComponent() on the same instance, so the check always passes). The edited
+	// owner itself must still be selected, or the gizmo would stay on its handle and drag its shape while the Details
+	// panel shows the newly selected actor.
+	return !IsValid(ExpresswayOwner) || !ExpresswayOwner->IsSelectedInEditor();
+}
+
 bool FSKKBExpresswayShapeVisualizer::HandleInputKey(FEditorViewportClient* ViewportClient, FViewport* Viewport,
 	FKey Key, EInputEvent Event)
 {
@@ -169,7 +178,7 @@ void FSKKBExpresswayShapeVisualizer::DrawVisualizationHUD(const UActorComponent*
 	}
 
 	const ASKKBExpressway* Expressway = ExpresswayOf(Component);
-	if (!Expressway)
+	if (!Expressway || ShouldEndEditingForSelection(Expressway))
 	{
 		return;
 	}
@@ -235,6 +244,13 @@ bool FSKKBExpresswayShapeVisualizer::HandleInputDelta(FEditorViewportClient* Vie
 	ASKKBExpressway* Expressway = ExpresswayOf(EditedComponent.Get());
 	if (!Expressway)
 	{
+		return false;
+	}
+	// The Outliner may have selected another actor since the handle was clicked: end the stale selection now, before
+	// the drag writes this expressway's shape while the Details panel shows the other one.
+	if (ShouldEndEditingForSelection(Expressway))
+	{
+		EndEditing();
 		return false;
 	}
 
@@ -327,6 +343,11 @@ void FSKKBExpresswayShapeVisualizer::TrackingStopped(FEditorViewportClient* InVi
 	{
 		return;
 	}
+	if (ShouldEndEditingForSelection(Expressway))
+	{
+		EndEditing();
+		return;
+	}
 
 	TArray<FProperty*> ChangedProperties;
 	if (SelectedHandle == SKKBExpresswayShapeHandles::EHandle::Funnel)
@@ -363,8 +384,9 @@ bool FSKKBExpresswayShapeVisualizer::GetWidgetLocation(const FEditorViewportClie
 		return false;
 	}
 	const ASKKBExpressway* Expressway = ExpresswayOf(EditedComponent.Get());
-	if (!Expressway)
+	if (!Expressway || ShouldEndEditingForSelection(Expressway))
 	{
+		// A new selection must put the gizmo on the newly selected actor's pivot, not on our stale point.
 		return false;
 	}
 

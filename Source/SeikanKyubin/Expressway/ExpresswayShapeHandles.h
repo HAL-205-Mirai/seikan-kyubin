@@ -90,8 +90,10 @@ namespace SKKBExpresswayShapeHandles
 	 * The shape after pulling the funnel handle to NewHandleWorld. The tube and its mouths stay where they are; both
 	 * gates move outward along the axis by the same amount and the funnel grows by exactly that amount, so the two
 	 * gaps stay equal and the tube's length does not change. Pulling inward stops when the gates sit on the mouths
-	 * (the funnel reaches 0); there is no upper clamp (the funnel stays at most half the new gate distance).
-	 * bMirrored measures the pull from gate B, whose outward direction is +Axis; the gate A handle's is -Axis.
+	 * (the funnel reaches 0); when the funnel was clamped at half the gate distance the same stop would bring both
+	 * gates to one point, so there it stops with the gates 2 cm apart and the mouths meeting at the 1 cm funnel
+	 * floor. There is no upper clamp (the funnel stays at most half the new gate distance). bMirrored measures the
+	 * pull from gate B, whose outward direction is +Axis; the gate A handle's is -Axis.
 	 */
 	SEIKANKYUBIN_API FFunnelDragResult ApplyFunnelDrag(const SKKBExpresswayMath::FShape& Shape,
 		const FVector& NewHandleWorld, bool bMirrored);

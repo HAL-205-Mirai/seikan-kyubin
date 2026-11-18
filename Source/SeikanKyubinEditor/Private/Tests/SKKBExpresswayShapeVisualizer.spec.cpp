@@ -5,6 +5,7 @@
 #include "ComponentVisualizer.h"
 #include "Editor/UnrealEdEngine.h"
 #include "Expressway/SKKBExpresswayShapeHandles.h"
+#include "GameFramework/Actor.h"
 #include "SKKBExpresswayShapeVisualizer.h"
 #include "UnrealEdGlobals.h"
 #include "UnrealWidget.h"
@@ -79,6 +80,31 @@ void FSKKBExpresswayShapeVisualizerSpec::Define()
 			FSKKBExpresswayShapeVisualizer::ShouldEndEditingFromClick(EClickTarget::Handle));
 		TestFalse(TEXT("a press on the gizmo starts the selected point's drag, so it keeps editing"),
 			FSKKBExpresswayShapeVisualizer::ShouldEndEditingFromClick(EClickTarget::WidgetAxis));
+	});
+
+	It("ends the shape selection when the edited expressway is no longer selected", [this]()
+	{
+		// One visualizer instance serves every expressway, and the editor keeps it active when the Outliner selects
+		// another actor (the visualizer is the same object on both sides of EditorSelectUtils' check). The edited
+		// owner itself must stay selected, or the gizmo would drag the old expressway's shape.
+		const AActor* const Owner = GetDefault<AActor>();
+		if (!TestNotNull(TEXT("an actor to stand in for the expressway"), Owner))
+		{
+			return;
+		}
+
+		// The selection hook is the editor engine's own; a test stands in for it to check the helper's rule.
+		const TFunction<bool(const AActor*)> SavedHook = GIsActorSelectedInEditor;
+		GIsActorSelectedInEditor = [](const AActor*) { return true; };
+		TestFalse(TEXT("a selected expressway keeps editing"),
+			FSKKBExpresswayShapeVisualizer::ShouldEndEditingForSelection(Owner));
+		GIsActorSelectedInEditor = [](const AActor*) { return false; };
+		TestTrue(TEXT("an expressway that is no longer selected ends editing"),
+			FSKKBExpresswayShapeVisualizer::ShouldEndEditingForSelection(Owner));
+		GIsActorSelectedInEditor = SavedHook;
+
+		TestTrue(TEXT("a deleted owner ends editing"),
+			FSKKBExpresswayShapeVisualizer::ShouldEndEditingForSelection(nullptr));
 	});
 }
 

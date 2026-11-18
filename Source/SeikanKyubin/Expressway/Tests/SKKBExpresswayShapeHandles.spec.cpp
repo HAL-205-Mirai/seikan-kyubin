@@ -202,6 +202,39 @@ void FExpresswayShapeHandlesSpec::Define()
 		TestEqual(TEXT("gate B moves 10 m in"), Near.GateBCm, FVector(199000.0, 0.0, 0.0));
 	});
 
+	It("clamps the funnel pull before the gates meet", [this]()
+	{
+		// The planner set FunnelLengthM above half the gate distance, so FunnelCm is the L/2 clamp: 1000 m on a
+		// 2000 m expressway. The old inward stop (-FunnelCm, the mouths') then moved both gates to the middle and
+		// left the expressway a single point; the drag must stop with the gates still apart.
+		SKKBExpresswayMath::FShape Shape = ShapeHandlesBaseShape();
+		Shape.FunnelLengthCm = 200000.0;
+		TestEqual(TEXT("the funnel reads as half the gate distance"),
+			SKKBExpresswayMath::FunnelCm(Shape), 100000.0, 1.0e-9);
+
+		const FVector Handle = SKKBExpresswayShapeHandles::HandleLocation(Shape,
+			SKKBExpresswayShapeHandles::EHandle::Funnel);
+		const SKKBExpresswayShapeHandles::FFunnelDragResult Result =
+			SKKBExpresswayShapeHandles::ApplyFunnelDrag(Shape, Handle + FVector(500000.0, 0.0, 0.0), false);
+		TestTrue(TEXT("the gates do not meet"), FVector::Dist(Result.GateACm, Result.GateBCm) > 0.0);
+		TestEqual(TEXT("the gates end 2 cm apart"), FVector::Dist(Result.GateACm, Result.GateBCm), 2.0, 1.0e-9);
+		TestEqual(TEXT("the funnel ends at the 1 cm stop"), Result.FunnelLengthM, 0.01, 1.0e-9);
+		TestEqual(TEXT("the mouths meet in the middle"),
+			Result.GateACm + FVector(Result.FunnelLengthM * 100.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0), 1.0e-9);
+		TestEqual(TEXT("the second mouth meets the first"),
+			Result.GateBCm - FVector(Result.FunnelLengthM * 100.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0), 1.0e-9);
+
+		// The mirrored gap handle at gate B stops at the same separation.
+		const SKKBExpresswayShapeHandles::FFunnelDragResult Mirrored =
+			SKKBExpresswayShapeHandles::ApplyFunnelDrag(Shape,
+				SKKBExpresswayShapeHandles::MirroredHandleLocation(Shape,
+					SKKBExpresswayShapeHandles::EHandle::Funnel) - FVector(500000.0, 0.0, 0.0),
+				true);
+		TestEqual(TEXT("the mirrored pull ends the same"), Mirrored.FunnelLengthM, 0.01, 1.0e-9);
+		TestEqual(TEXT("the mirrored gates keep the same separation"),
+			FVector::Dist(Mirrored.GateACm, Mirrored.GateBCm), 2.0, 1.0e-9);
+	});
+
 	It("mirrors the funnel pull at gate B", [this]()
 	{
 		const SKKBExpresswayMath::FShape Shape = ShapeHandlesBaseShape();

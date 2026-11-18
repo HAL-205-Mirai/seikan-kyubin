@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-16 08:11\n"
-"PO-Revision-Date: 2026-11-16 08:11\n"
+"POT-Creation-Date: 2026-11-18 08:43\n"
+"PO-Revision-Date: 2026-11-18 08:43\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -207,14 +207,14 @@ msgstr "コンボ時間リセット"
 #: Meta-data for key DisplayName of member bShow in SKKBExpressway:SetShowGravityRange (type: BoolProperty, owner: SetShowGravityRange)
 msgctxt "UObjectDisplayNames,SKKBExpressway:SetShowGravityRange:bShow"
 msgid "Show"
-msgstr ""
+msgstr "表示"
 
 #. Key:	SKKBExpressway:bShowGravityRange
 #. SourceLocation:	Meta-data for key DisplayName of member bShowGravityRange in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member bShowGravityRange in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:bShowGravityRange"
 msgid "Show Gravity Range"
-msgstr ""
+msgstr "引力範囲を表示"
 
 #. Key:	FlightControlParams:CameraBurnShakeAmplitude
 #. SourceLocation:	Meta-data for key DisplayName of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -692,12 +692,12 @@ msgctxt "UObjectDisplayNames,SKKBExpressway:GateB"
 msgid "Gate B"
 msgstr "ゲート B"
 
-#. Key:	SKKBExpresswayTuning:GateExitDecelMs2
-#. SourceLocation:	Meta-data for key DisplayName of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateExitDecelMs2"
-msgid "Gate Exit Decel Ms 2"
-msgstr "ゲート出口の減速度"
+#. Key:	SKKBExpresswayTuning:GateExitFadeS
+#. SourceLocation:	Meta-data for key DisplayName of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateExitFadeS"
+msgid "Gate Exit Fade S"
+msgstr "ゲート出口の減速時間"
 
 #. Key:	SKKBExpressway:GateFieldRadiusM
 #. SourceLocation:	Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -830,14 +830,14 @@ msgstr ""
 #: Meta-data for key DisplayName of member MarkerSizeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:MarkerSizeM"
 msgid "Marker Size M"
-msgstr ""
+msgstr "マーカーの大きさ"
 
 #. Key:	SKKBExpressway:MarkerSpacingM
 #. SourceLocation:	Meta-data for key DisplayName of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:MarkerSpacingM"
 msgid "Marker Spacing M"
-msgstr ""
+msgstr "マーカーの間隔"
 
 #. Key:	FlightControlParams:MaxAngularAccel
 #. SourceLocation:	Meta-data for key DisplayName of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -1033,6 +1033,13 @@ msgstr "スコア"
 #: Meta-data for key DisplayName of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 msgctxt "UObjectDisplayNames,SKKBExpressway:SetShowGravityRange"
 msgid "Set Show Gravity Range"
+msgstr "引力範囲の表示を切り替え"
+
+#. Key:	SKKBExpressway:ShapeHandles
+#. SourceLocation:	Meta-data for key DisplayName of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:ShapeHandles"
+msgid "Shape Handles"
 msgstr ""
 
 #. Key:	SKKBScoreParams:SharpTurn

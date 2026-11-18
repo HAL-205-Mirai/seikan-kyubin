@@ -10,6 +10,7 @@ class FPrimitiveDrawInterface;
 class FSceneView;
 class FViewport;
 class USKKBExpresswayShapeHandles;
+class AActor;
 
 /** One drawn shape handle: which value it edits, and whether it is the mirrored handle at gate B. */
 class HSKKBExpresswayShapeHandleProxy : public HComponentVisProxy
@@ -63,6 +64,15 @@ public:
 
 	/** True when a left-button press on Target must end the handle selection. */
 	static bool ShouldEndEditingFromClick(ESKKBExpresswayShapeClickTarget Target);
+
+	/**
+	 * True when the edited expressway can no longer be edited from the current selection: it has gone, or it is no
+	 * longer selected in the editor. One visualizer instance serves every expressway, and the editor keeps it active
+	 * across an Outliner selection change (the component visualizer is the same object on both sides of its check), so
+	 * without this the gizmo would stay on the old expressway's handle and drag its shape while the Details panel
+	 * shows the newly selected one.
+	 */
+	static bool ShouldEndEditingForSelection(const AActor* ExpresswayOwner);
 
 	virtual bool HandleInputKey(FEditorViewportClient* ViewportClient, FViewport* Viewport, FKey Key,
 		EInputEvent Event) override;

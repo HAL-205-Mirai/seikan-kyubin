@@ -642,7 +642,7 @@ void ASKKBShipPawn::Tick(float DeltaSeconds)
 		{
 			if (BoundaryVisual) BoundaryVisual->StartRipple(Contact.Point);
 			// The boundary is not a body contact, so the ship's OnContact never sees it: the ride takes its hit here.
-			// This runs after the rider's tick, so the ride handles the hit on its next step.
+			// This runs after the rider's step (inside Super::Tick), so the ride handles the hit on its next step.
 			if (ExpresswayRider) ExpresswayRider->NotifyHit();
 		}
 	}

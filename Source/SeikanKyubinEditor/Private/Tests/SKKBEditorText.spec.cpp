@@ -178,7 +178,8 @@ namespace
 
 	/**
 	 * The ASKKBExpressway fields planners edit beside the shape: the five shape numbers (the actor's, not the tuning
-	 * asset's, R20) plus the two gates and the tuning slot. The actor's Look fields, components and functions stay
+	 * asset's, R20), the two gates, the tuning slot, and the three Look knobs a planner uses (the marker spacing and
+	 * size, and the gravity-range switch). The rest of the actor's Look fields, the components and the class stay
 	 * untranslated.
 	 */
 	void AddSKKBExpresswayFieldTexts(TArray<FSKKBEditorText>& Out)
@@ -193,6 +194,9 @@ namespace
 			TEXT("GateA"),
 			TEXT("GateB"),
 			TEXT("Tuning"),
+			TEXT("MarkerSpacingM"),
+			TEXT("MarkerSizeM"),
+			TEXT("bShowGravityRange"),
 		};
 		for (const TCHAR* FieldName : ActorFieldNames)
 		{
@@ -424,11 +428,19 @@ void FSKKBEditorTextSpec::Define()
 		TArray<FSKKBEditorText> Fields;
 		AddSKKBFieldTexts(Fields, USKKBExpresswayTuning::StaticClass());
 		TestEqual(TEXT("the expressway tuning's fourteen fields are gathered"), Fields.Num(), 14);
+		const auto HasField = [&Fields](const TCHAR* FieldName)
+		{
+			return Fields.ContainsByPredicate(
+				[FieldName](const FSKKBEditorText& Text) { return Text.Label.Contains(FieldName); });
+		};
+		TestTrue(TEXT("the gate exit's fade time is a tuning field"), HasField(TEXT("GateExitFadeS")));
+		TestFalse(TEXT("the old gate exit deceleration is gone"), HasField(TEXT("GateExitDecelMs2")));
 
-		// The shape lives on the actor (R20), so the shape, gate and tuning rows ship with Japanese too.
+		// The shape lives on the actor (R20), so the shape, gate and tuning rows ship with Japanese too, as do the
+		// three planner-facing Look knobs.
 		TArray<FSKKBEditorText> ActorFields;
 		AddSKKBExpresswayFieldTexts(ActorFields);
-		TestEqual(TEXT("the expressway actor's eight planner fields are gathered"), ActorFields.Num(), 8);
+		TestEqual(TEXT("the expressway actor's eleven planner fields are gathered"), ActorFields.Num(), 11);
 		Fields.Append(ActorFields);
 
 		// The class doc a planner reads at the asset picker: a rewrite of it must not silently drop its Japanese.

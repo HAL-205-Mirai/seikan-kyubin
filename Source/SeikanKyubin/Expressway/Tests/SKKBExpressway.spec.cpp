@@ -10,6 +10,7 @@
 #include "Expressway/SKKBExpressway.h"
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "Templates/Function.h"
@@ -24,6 +25,11 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 
 	/** The transient tunings this test made; AfterEach discards them. */
 	TArray<TObjectPtr<USKKBExpresswayTuning>> TempTunings;
+
+	/** The session's skkb.Expressway.ShowFields value and set-by priority, restored in AfterEach. */
+	int32 SavedShowFields = 0;
+	EConsoleVariableFlags SavedShowFieldsSetBy = ECVF_SetByConstructor;
+	bool bSavedShowFields = false;
 
 	/** A transient tuning that starts at the class defaults. */
 	USKKBExpresswayTuning* MakeTuning()
@@ -72,6 +78,22 @@ void FExpresswayActorSpec::Define()
 	{
 		World = UWorld::CreateWorld(EWorldType::Game, false);
 		TestNotNull(TEXT("test world"), World);
+		// skkb.Expressway.ShowFields is process state: remember the session's value and priority (a run in a session
+		// with the cvar on must not fail, and must not leave its own priority behind) and start every test at 0.
+		if (IConsoleVariable* ShowFields =
+			IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Expressway.ShowFields")))
+		{
+			SavedShowFields = ShowFields->GetInt();
+			SavedShowFieldsSetBy = static_cast<EConsoleVariableFlags>(ShowFields->GetFlags() & ECVF_SetByMask);
+			bSavedShowFields = true;
+			// Normalise the priority to one the test can override: a session that set the cvar from the console
+			// (SetByConsole, above SetByCode) would otherwise ignore this baseline and every write the tests make.
+			// AfterEach puts the session's value and flags back.
+			ShowFields->SetFlags(static_cast<EConsoleVariableFlags>(
+				(static_cast<uint32>(ShowFields->GetFlags()) & ~static_cast<uint32>(ECVF_SetByMask))
+				| static_cast<uint32>(ECVF_SetByCode)));
+			ShowFields->Set(0, ECVF_SetByCode);
+		}
 	});
 
 	AfterEach([this]()
@@ -86,11 +108,18 @@ void FExpresswayActorSpec::Define()
 			ExpresswayTuning->MarkAsGarbage();
 		}
 		TempTunings.Reset();
-		// The gravity-range cvar is global state: a test that turned it on must not leak it into the next one.
-		if (IConsoleVariable* ShowFields =
-			IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Expressway.ShowFields")))
+		// Restore the session's cvar value and priority: lower the priority first, because Set ignores a lower one.
+		if (bSavedShowFields)
 		{
-			ShowFields->Set(0, ECVF_SetByCode);
+			if (IConsoleVariable* ShowFields =
+				IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Expressway.ShowFields")))
+			{
+				ShowFields->SetFlags(static_cast<EConsoleVariableFlags>(
+					(static_cast<uint32>(ShowFields->GetFlags()) & ~static_cast<uint32>(ECVF_SetByMask))
+					| static_cast<uint32>(SavedShowFieldsSetBy)));
+				ShowFields->Set(SavedShowFields, SavedShowFieldsSetBy);
+			}
+			bSavedShowFields = false;
 		}
 	});
 
@@ -232,16 +261,18 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("below the axis, cm"), SpanBox.Min.Y, -2000.0, 1.0);
 	});
 
-	It("sizes the default crash-test marker at eight metres", [this]()
+	It("pins the crash-test marker defaults", [this]()
 	{
-		// The playtest asked for markers twice Task 9's size; the test map's actors do not override it, so they pick
-		// this default up from the class.
+		// The playtest asked for markers twice Task 9's size; the test map's actors do not override them, so they pick
+		// these defaults up from the class. MarkerSizeM 0 hides the markers (a spacing below 1 m is unreachable in the
+		// editor: ClampMin 1).
 		const ASKKBExpressway* ClassDefaults = GetDefault<ASKKBExpressway>();
 		if (!TestNotNull(TEXT("the class defaults"), ClassDefaults))
 		{
 			return;
 		}
 		TestEqual(TEXT("MarkerSizeM default, m"), ClassDefaults->MarkerSizeM, 8.f);
+		TestEqual(TEXT("MarkerSpacingM default, m"), ClassDefaults->MarkerSpacingM, 150.f);
 	});
 
 	It("places a crash-test station every 150 m, eight markers each", [this]()
@@ -483,6 +514,72 @@ void FExpresswayActorSpec::Define()
 			LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Expressway/M_ExpresswayField.M_ExpresswayField")));
 		TestNotNull(TEXT("T_ExpresswayMarker loads"),
 			LoadObject<UTexture2D>(nullptr, TEXT("/Game/Expressway/T_ExpresswayMarker.T_ExpresswayMarker")));
+	});
+
+	It("draws the tube field with the tube's mesh asset", [this]()
+	{
+		// The gravity range's tube cylinder is the same open cylinder as the tube: a planner who swaps TubeMeshAsset
+		// must see both follow, or the field shell would keep the constructor's mesh.
+		UStaticMesh* const SwappedMesh =
+			LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		if (!TestNotNull(TEXT("the engine cylinder"), SwappedMesh))
+		{
+			return;
+		}
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [SwappedMesh](ASKKBExpressway& Actor)
+			{
+				Actor.TubeMeshAsset = SwappedMesh;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+
+		UStaticMeshComponent* TubeMesh = Expressway->GetTubeMesh();
+		UStaticMeshComponent* TubeFieldCylinder = Expressway->GetTubeFieldCylinder();
+		if (!TestNotNull(TEXT("tube mesh"), TubeMesh) || !TestNotNull(TEXT("tube field cylinder"), TubeFieldCylinder))
+		{
+			return;
+		}
+		if (UStaticMesh* const TubeAsset = TubeMesh->GetStaticMesh())
+		{
+			TestEqualSensitive(TEXT("the tube follows TubeMeshAsset"), TubeAsset->GetPathName(),
+				FString(TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+		}
+		if (UStaticMesh* const FieldAsset = TubeFieldCylinder->GetStaticMesh())
+		{
+			TestEqualSensitive(TEXT("the tube field cylinder follows TubeMeshAsset"), FieldAsset->GetPathName(),
+				FString(TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+		}
+		else
+		{
+			TestTrue(TEXT("the tube field cylinder has a mesh"), false);
+		}
+	});
+
+	It("flags the crash-test marker material for instanced static meshes", [this]()
+	{
+		// The markers are drawn by the actor's UInstancedStaticMeshComponent, so its material needs the usage flag;
+		// without it a packaged game falls back to the default material and the editor logs a Map Check warning.
+		const ASKKBExpressway* const ClassDefaults = GetDefault<ASKKBExpressway>();
+		if (!TestNotNull(TEXT("the expressway class defaults"), ClassDefaults))
+		{
+			return;
+		}
+		UMaterialInterface* const MarkerMaterial = ClassDefaults->MarkerMaterial.Get();
+		if (!TestNotNull(TEXT("the default marker material"), MarkerMaterial))
+		{
+			return;
+		}
+		const UMaterial* const BaseMaterial = MarkerMaterial->GetMaterial();
+		if (!TestNotNull(TEXT("M_ExpresswayMarker's base material"), BaseMaterial))
+		{
+			return;
+		}
+		TestTrue(TEXT("M_ExpresswayMarker has bUsedWithInstancedStaticMeshes"),
+			BaseMaterial->bUsedWithInstancedStaticMeshes);
 	});
 
 	It("hides the mesh when the funnel clamp leaves no tube", [this]()
@@ -825,8 +922,10 @@ void FExpresswayActorSpec::Define()
 		{
 			return;
 		}
-		// The cvar is not a cheat: it exists in every build, and the tests must leave it at 0 (AfterEach restores it).
-		TestEqual(TEXT("the cvar starts at 0"), ShowFields->GetInt(), 0);
+		// The cvar is not a cheat: it exists in every build. The spec saved the session's value and priority in
+		// BeforeEach, starts every test at 0, and AfterEach restores both (so a session that set the cvar to 1 neither
+		// fails this test nor loses its value).
+		TestEqual(TEXT("the test's baseline is 0"), ShowFields->GetInt(), 0);
 		TestFalse(TEXT("the actor property is off"), Expressway->bShowGravityRange);
 		TestFalse(TEXT("the shells start hidden"),
 			Expressway->GetGateFieldSphere(0)->GetVisibleFlag());
@@ -967,6 +1066,15 @@ void FExpresswayActorSpec::Define()
 			TestTrue(TEXT("no collision"), Component->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
 			TestFalse(TEXT("no shadow"), Component->CastShadow);
 			TestFalse(TEXT("no navigation"), Component->CanEverAffectNavigation());
+		}
+
+		// The crash-test markers are an instanced static mesh: no instance may collide either.
+		UInstancedStaticMeshComponent* Markers = Expressway->FindComponentByClass<UInstancedStaticMeshComponent>();
+		if (TestNotNull(TEXT("markers component"), Markers))
+		{
+			TestTrue(TEXT("markers: no collision"), Markers->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+			TestFalse(TEXT("markers: no shadow"), Markers->CastShadow);
+			TestFalse(TEXT("markers: no navigation"), Markers->CanEverAffectNavigation());
 		}
 	});
 

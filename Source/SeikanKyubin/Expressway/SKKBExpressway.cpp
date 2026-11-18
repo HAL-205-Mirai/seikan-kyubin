@@ -440,12 +440,18 @@ void ASKKBExpressway::ApplyLookAssets()
 
 	UStaticMeshComponent* const FieldShells[] = { GateFieldSphereA.Get(), GateFieldSphereB.Get(),
 		TubeFieldCylinder.Get(), TubeFieldEndSphereA.Get(), TubeFieldEndSphereB.Get() };
-	for (UStaticMeshComponent* Shell : FieldShells)
+	for (UStaticMeshComponent* const Shell : FieldShells)
 	{
 		if (Shell)
 		{
 			Shell->SetMaterial(0, FieldMaterial);
 		}
+	}
+
+	// The tube field's cylinder is the same open cylinder as the tube, so it follows a swapped mesh like the tube.
+	if (TubeFieldCylinder)
+	{
+		TubeFieldCylinder->SetStaticMesh(TubeMeshAsset);
 	}
 }
 

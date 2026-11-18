@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-16 08:11\n"
-"PO-Revision-Date: 2026-11-16 08:11\n"
+"POT-Creation-Date: 2026-11-18 08:43\n"
+"PO-Revision-Date: 2026-11-18 08:43\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -45,8 +45,8 @@ msgstr "The afterburner multiplies the top speed by this."
 #. SourceLocation:	Meta-data for key ToolTip of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member AlignAssist in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:AlignAssist"
-msgid "The share of a full stick push the flow uses to turn the nose toward its own direction while riding, 0-0.95: 0 turns the assist off. Raising it straightens the nose harder and fights the player's stick more."
-msgstr "The share of a full stick push the flow uses to turn the nose toward its own direction while riding, 0-0.95: 0 turns the assist off. Raising it straightens the nose harder and fights the player's stick more."
+msgid "How hard the flow turns the nose toward its own direction while riding, as a share of a full stick push (0-0.95). While riding the stick slides the ship instead of turning it, so this is the only thing that turns the nose; 0 keeps the heading the ship entered with."
+msgstr "How hard the flow turns the nose toward its own direction while riding, as a share of a full stick push (0-0.95). While riding the stick slides the ship instead of turning it, so this is the only thing that turns the nose; 0 keeps the heading the ship entered with."
 
 #. Key:	SKKBExpresswayTuning:AlignFullErrorDeg
 #. SourceLocation:	Meta-data for key ToolTip of member AlignFullErrorDeg in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -255,8 +255,8 @@ msgstr "How far ahead the pull looks at a ship's lateral speed, s. It damps over
 #. SourceLocation:	Meta-data for key ToolTip of member CenteringTimeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member CenteringTimeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:CenteringTimeS"
-msgid "How long the pull takes to centre a ship, s: the predicted position's distance from the axis - the offset plus the lateral speed times CenteringLeadS - is divided by this time, capped at MaxPullSpeedMs. Raising it makes the pull gentler and slower to centre."
-msgstr "How long the pull takes to centre a ship, s: the predicted position's distance from the axis - the offset plus the lateral speed times CenteringLeadS - is divided by this time, capped at MaxPullSpeedMs. Raising it makes the pull gentler and slower to centre."
+msgid "How long the pull takes to centre a ship, s: the predicted position's distance from the axis - the offset plus the lateral speed times CenteringLeadS - is divided by this time, capped at MaxPullSpeedMs. Raising it makes the pull gentler and slower to centre; below 0.01 s reads as 0.01 s."
+msgstr "How long the pull takes to centre a ship, s: the predicted position's distance from the axis - the offset plus the lateral speed times CenteringLeadS - is divided by this time, capped at MaxPullSpeedMs. Raising it makes the pull gentler and slower to centre; below 0.01 s reads as 0.01 s."
 
 #. Key:	SKKBShipTuning:CollisionRadiusM
 #. SourceLocation:	Meta-data for key ToolTip of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -594,12 +594,12 @@ msgctxt "UObjectToolTips,SKKBExpressway:GateB"
 msgid "Gate B, in the actor's own frame, cm: the far end of the tube."
 msgstr "Gate B, in the actor's own frame, cm: the far end of the tube."
 
-#. Key:	SKKBExpresswayTuning:GateExitDecelMs2
-#. SourceLocation:	Meta-data for key ToolTip of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key ToolTip of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectToolTips,SKKBExpresswayTuning:GateExitDecelMs2"
-msgid "How fast the flow dies at a gate exit, m/s^2: a constant deceleration. 0 or below clears it at once. Raising it makes the jump out shorter and sharper."
-msgstr "How fast the flow dies at a gate exit, m/s^2: a constant deceleration. 0 or below clears it at once. Raising it makes the jump out shorter and sharper."
+#. Key:	SKKBExpresswayTuning:GateExitFadeS
+#. SourceLocation:	Meta-data for key ToolTip of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:GateExitFadeS"
+msgid "How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly, so longer carries it farther into the system; about 0.7 s gives back a hard brake just past the gate. 0 does not slow it: the flow's speed stays with the ship at once."
+msgstr "How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly, so longer carries it farther into the system; about 0.7 s gives back a hard brake just past the gate. 0 does not slow it: the flow's speed stays with the ship at once."
 
 #. Key:	SKKBExpressway:GateFieldRadiusM
 #. SourceLocation:	Meta-data for key ToolTip of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -696,15 +696,15 @@ msgstr "The crash-test markers' material: unlit, two-sided and masked by the mar
 #. SourceLocation:	Meta-data for key ToolTip of member MarkerSizeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member MarkerSizeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:MarkerSizeM"
-msgid "How far across one crash-test marker is, m."
-msgstr "How far across one crash-test marker is, m."
+msgid "How far across one crash-test marker is, m; 0 hides every marker."
+msgstr "How far across one crash-test marker is, m; 0 hides every marker."
 
 #. Key:	SKKBExpressway:MarkerSpacingM
 #. SourceLocation:	Meta-data for key ToolTip of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:MarkerSpacingM"
-msgid "A station of crash-test markers every this many metres along the tube, measured from the first mouth. Below 1 m turns them off."
-msgstr "A station of crash-test markers every this many metres along the tube, measured from the first mouth. Below 1 m turns them off."
+msgid "A station of crash-test markers every this many metres along the tube, measured from the first mouth."
+msgstr "A station of crash-test markers every this many metres along the tube, measured from the first mouth."
 
 #. Key:	FlightControlParams:MaxAngularAccel
 #. SourceLocation:	Meta-data for key ToolTip of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -888,6 +888,13 @@ msgctxt "UObjectToolTips,SKKBExpressway:SetShowGravityRange"
 msgid "Shows or hides the gravity-range shells at once and records the choice in bShowGravityRange. The shells also\nshow while skkb.Expressway.ShowFields is non-zero."
 msgstr "Shows or hides the gravity-range shells at once and records the choice in bShowGravityRange. The shells also\nshow while skkb.Expressway.ShowFields is non-zero."
 
+#. Key:	SKKBExpressway:ShapeHandles
+#. SourceLocation:	Meta-data for key ToolTip of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:ShapeHandles"
+msgid "The editor's shape-handle marker: the visualizer binds to it and draws and drags the five shape values."
+msgstr "The editor's shape-handle marker: the visualizer binds to it and draws and drags the five shape values."
+
 #. Key:	SKKBScoreParams:SharpTurn
 #. SourceLocation:	Meta-data for key ToolTip of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
 #: Meta-data for key ToolTip of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
@@ -927,8 +934,8 @@ msgstr "Lowest turn rate ratio for a sharp turn, ratio of the reachable rate."
 #. SourceLocation:	Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:SideExitFadeS"
-msgid "How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther; 0 absorbs the flow at once."
-msgstr "How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther; 0 absorbs the flow at once."
+msgid "How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther. It also caps how long the slide keeps its exit speed inside the exited region; 0 does not hold the slide, and the flow's speed stays with the ship at once."
+msgstr "How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther. It also caps how long the slide keeps its exit speed inside the exited region; 0 does not hold the slide, and the flow's speed stays with the ship at once."
 
 #. Key:	SKKBExpressway
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
@@ -941,8 +948,8 @@ msgstr "One expressway: two gates the planner drags in the level, its own shape 
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning"
-msgid "The feel every expressway flies: the pull that draws a ship onto the axis; the flow that carries it along; and the\ntwo exits' decays. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's\nExpressway|Shape fields), so two expressways can differ without another asset.\n\nDistances are metres, speeds m/s, accelerations m/s^2 and times seconds. An ASKKBExpressway points at one of these\nassets; fields an asset leaves unedited follow this class's C++ defaults, which\nExpressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp pins. Every number is clamped at 0 in the editor; the math\nreads a negative as 0 too."
-msgstr "The feel every expressway flies: the pull that draws a ship onto the axis; the flow that carries it along; and the\ntwo exits' decays. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's\nExpressway|Shape fields), so two expressways can differ without another asset.\n\nDistances are metres, speeds m/s, accelerations m/s^2 and times seconds. An ASKKBExpressway points at one of these\nassets; fields an asset leaves unedited follow this class's C++ defaults, which\nExpressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp pins. Every number is clamped at 0 in the editor; the math\nreads a negative as 0 too."
+msgid "The feel every expressway flies: the pull that draws a ship onto the axis; the flow that carries it along; and the\ntwo exits' eases. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's\nExpressway|Shape fields), so two expressways can differ without another asset.\n\nDistances are metres, speeds m/s, accelerations m/s^2 and times seconds. An ASKKBExpressway points at one of these\nassets; fields an asset leaves unedited follow this class's C++ defaults, which\nExpressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp pins. Every number is clamped at 0 in the editor; the math\nreads a negative as 0 too."
+msgstr "The feel every expressway flies: the pull that draws a ship onto the axis; the flow that carries it along; and the\ntwo exits' eases. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's\nExpressway|Shape fields), so two expressways can differ without another asset.\n\nDistances are metres, speeds m/s, accelerations m/s^2 and times seconds. An ASKKBExpressway points at one of these\nassets; fields an asset leaves unedited follow this class's C++ defaults, which\nExpressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp pins. Every number is clamped at 0 in the editor; the math\nreads a negative as 0 too."
 
 #. Key:	SKKBScoreEventParams
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBScoreEventParams in None (type: ScriptStruct, owner: SKKBScoreEventParams)

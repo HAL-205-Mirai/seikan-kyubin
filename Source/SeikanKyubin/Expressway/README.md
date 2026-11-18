@@ -29,15 +29,22 @@ flow, pull and slide as carried velocities, the hit recovery as a speed override
   velocity, and the flow adds to it. So a rider with the trigger held moves at about the flow speed plus 60 m/s;
   with the trigger released it just follows the flow. The pull keeps it near the axis (a target lateral speed from
   the predicted offset, capped at `MaxPullSpeedMs`, plus a damping lead). While riding the stick no longer turns the
-  nose: the flow pushes it toward its own direction (`AlignAssist`, never full stick, full push at
-  `AlignFullErrorDeg` off), and the ride silences the stick's turn and pitch, so the nose stays forward. The stick
-  slides the whole ship sideways and up and down across the flow instead, at up to `StrafeSpeedMs`: full stick
-  beats the pull's capped speed, so holding full stick slides the ship out of the 30 m tube in under a second, and
-  a light touch is pulled back to the centre. The slide is a carried velocity (`StrafeAccelMs2`), so leaving the
-  corridor is a quick slide rather than a hard turn, and the controls are normal again once out.
-- **Gate exit.** Crossing a gate plane starts a constant-deceleration fade (`GateExitDecelMs2`, default 531 m/s^2:
-  about 0.7 s from 372 m/s, flying about 130 m; about 170 m with the trigger held). The expressway then ignores the
-  ship (GateCooldown) until it has left the region, so it cannot be pulled back through the gate it just left.
+  nose: the flow turns it toward its own direction (`AlignAssist`, a share of a full stick push; full push at
+  `AlignFullErrorDeg` off; 0 keeps the heading the ship entered with), and the ride silences the stick's turn and
+  pitch. The stick slides the whole ship sideways and up and down across the flow instead, at up to `StrafeSpeedMs`:
+  full stick beats the pull's capped speed, so holding full stick slides the ship out of the 30 m tube in under a
+  second, and a light touch is pulled back to the centre. The slide is a carried velocity (`StrafeAccelMs2`), so
+  leaving the corridor is a quick slide rather than a hard turn, and the controls are normal again once out.
+- **Gate exit.** Leaving through a gate's opening keeps the ship's momentum: the flow eases out from the speed it had
+  at the gate, with the same smoothstep as a side exit, over `GateExitFadeS` (default 3 s). At 372 m/s that carries the
+  ship about 558 m past the gate (half the speed times the time) before the flow is gone; it brakes hardest in the
+  middle (about 186 m/s^2) and ends gently. A short `GateExitFadeS` brings back a hard brake (0.7 s flies about
+  130 m, with a peak of about 797 m/s^2); 0 leaves the flow's speed with the ship at once. The expressway then ignores
+  the ship (GateCooldown) until it has left the region, so it cannot be pulled back through the gate it just left; a
+  gate exit has no pull and holds no slide. Which exit it is comes from the ship's path between the previous and the
+  current frame: only a path that crosses the gate plane inside the gate's opening (the corridor's radius at that end)
+  is a gate exit; a path that crossed the wall first is a side exit, even when the current frame is already past the
+  plane.
 - **Side exit.** Leaving the corridor anywhere else eases the flow out from the speed it had when the ship left: a
   smoothstep curve to zero over `SideExitFadeS` (default 3 s). It barely brakes at first (the "thrown out" feel),
   brakes hardest in the middle (about 186 m/s^2 at the default 372 m/s) and ends gently; the flow carries the ship
@@ -66,28 +73,40 @@ flow, pull and slide as carried velocities, the hit recovery as a speed override
 | `Free` | No expressway holds the ship. | The rider scans every expressway; the first whose region holds the ship and which the ship approaches takes it. |
 | `Captured` | A field holds the ship, but it is not in the corridor (or its re-entry is locked). | The pull acts while the ship approaches; a side exit's flow ease, slide hold and slide ease keep running from their exit snapshots. |
 | `Riding` | The ship is in the corridor. | The flow accelerates it along the axis and turns the nose toward the flow, capped below full stick; the pull centres it; the stick slides it across the flow (up and down too); the afterburner, handbrake and the stick's turn and pitch are silenced. |
-| `GateCooldown` | The ship left through a gate. | That expressway ignores it (no pull, no capture) until it is outside the region; the flow's gate fade runs down. |
+| `GateCooldown` | The ship left through a gate. | That expressway ignores it (no pull, no capture) until it is outside the region; the flow's gate ease runs down. |
 
-The flow is one of `None`, `Ride`, `GateFade` (constant deceleration) or `SideFade` (the side exit's smoothstep
-ease to zero). A hit clears it to `None` and starts the recovery.
+The flow is one of `None`, `Ride`, `GateFade` or `SideFade` (the last two: a smoothstep ease from the exit speed to
+zero, over `GateExitFadeS` or `SideExitFadeS`). A hit clears it to `None` and starts the recovery.
 
-Frame order, on the rider and the pawn:
+Frame order, on the ship and the rider (the ship's own tick is in `Plugins/FlightControl/README.md`):
 
-1. The rider's component ticks in `TG_PrePhysics`. The pawn's tick has a prerequisite on it, so the rider sees the
-   body as the previous physics step left it.
-2. The rider's frame: release (a dead owner clears everything; a living owner that no longer holds the ship
-   releases it), scan (with no owner), the hit transaction, the state machine, the flow order, the pull order, the
-   strafe order, the align order, the recovery override, the input block. The strafe order is active while riding
-   (the slide the stick asks for) and, after a side exit, while the slide is held in the exited expressway's region
-   and then eased out; the align order is active only while riding. Both are inactive in the hit transaction; the
-   align is cleared on every non-Riding frame, and so is the strafe once the slide's hold and ease are over. The
-   flow ease and the slide's hold and ease keep the exiting expressway's numbers and region after the owner is
-   released. The re-entry lock clears on the first frame outside the corridor.
-3. `StepRide` applies the orders to the pawn: `SetCarryVelocity`/`ClearCarryVelocity` for the flow, pull and
+1. The ship's `Tick` reads the raw input, shapes the stick and caches it (`GetUnblockedStick`).
+2. The ship broadcasts `OnBeforeCommand`, and the rider steps from it. The rider has no tick of its own, so there is
+   no tick order to get wrong: it reads *this frame's* stick (the first frame's included) and the body as the last
+   physics step left it, and every lever it sets is read into this same frame's command in step 5. (Before this it
+   ticked ahead of the ship through a prerequisite and read the stick the ship had shaped on the previous frame: the
+   slide started and stopped a frame late, and the first frame had no stick.)
+3. The rider's frame: release (a dead owner clears everything; a living owner that no longer holds the ship
+   releases it), scan (with no owner), the hit transaction, the state machine, the flow order, then the align
+   order, the pull order and the strafe order, then the recovery override and the input block. The strafe order is
+   active while riding (the slide the stick asks for) and, after a side exit, while the slide is held in the exited
+   expressway's region and then eased out; the align order is active only while riding. Both are inactive in the
+   hit transaction; the align is cleared on every non-Riding frame, and so is the strafe once the slide's hold and
+   ease are over. The flow ease and the slide's hold and ease keep the exiting expressway's numbers and region
+   after the owner is released. The re-entry lock clears on the first frame outside the corridor. The ride blocks the
+   afterburner, the handbrake, the stick's turn and pitch, and the level-off (a blocked pitch alone reads as a centred
+   stick, which would level the nose whenever the align push is zero).
+4. `StepRide` applies the orders to the ship: `SetCarryVelocity`/`ClearCarryVelocity` for the flow, pull and
    slide, `SetSteerBias`/`ClearSteerBias` for the align, `SetSpeedOverride`/`ClearSpeedOverride` for the hit
    recovery, `BlockInput`/`UnblockInput` for the ride.
-4. The pawn's tick hands the orders and this frame's input to the physics thread; physics steps asynchronously at
-   120 Hz (the project's step). A ship at 372 m/s moves about 3 m per step.
+5. The ship's `Tick` goes on: it applies the input blocks, the steer bias, the speed override and the carries to the
+   command and hands it to the physics thread; physics steps asynchronously at 120 Hz (the project's step). A ship at
+   372 m/s moves about 3 m per step.
+
+When the rider's component ends while the ship lives on, it clears everything it set (the carries, the speed override,
+the align push and the input block) before it unbinds. A hit that lands in the same frame in which another expressway
+captures a ship that is still easing out of the first one keeps the fade's recorded half-life, and the re-entry lock
+stays with the expressway whose flow was absorbed, not the one that has just captured the ship.
 
 Because physics is asynchronous, a carried velocity that is cleared on the game thread can still be flown by the
 physics thread for a step or two. The carry *snapshot* the rider reads reflects the order (a cleared reason reads
@@ -142,19 +161,19 @@ defaults; `SKKBExpresswayTuningDefaults` pins them.
 
 | Field | Unit | Default | Raising it feels like |
 |---|---|---|---|
-| `PullCurve` | 0-1 over depth | (0,0), (0.5,0.25), (1,1) | The pull's strength along the depth from the field's edge (0) to the corridor (1); a fuller middle pulls harder farther out. |
+| `PullCurve` | 0-1 over depth | (0,0), (0.5,0.25), (1,1) | The pull's strength along the depth from the field's edge (0) to the corridor (1); a fuller middle pulls harder farther out. An empty curve reads the depth itself. |
 | `MaxPullAccelMs2` | m/s^2 | 60 | The pull reaches its target lateral speed faster; a snappier, stiffer approach. |
 | `MaxPullSpeedMs` | m/s | 30 | A stronger lateral grip: harder to fly out, a stiffer ride. A ship's own lateral speed can exceed it. |
-| `CenteringTimeS` | s | 1.0 | The pull aims at the offset divided by this time: larger is gentler and slower to centre. |
+| `CenteringTimeS` | s | 1.0 | The pull aims at the offset divided by this time: larger is gentler and slower to centre. Below 0.01 s reads as 0.01 s. |
 | `CenteringLeadS` | s | 0.3 | The pull looks this far ahead at the lateral speed: larger brakes earlier and damps overshoot. |
 | `FlowAccelMs2` | m/s^2 | 250 | The flow reaches its top speed sooner (about 1.5 s at 250). |
 | `FlowTopSpeedMs` | m/s | 372 | A faster ride; the ship's own speed adds to it. |
-| `AlignAssist` | share of full stick | 0.5 | The flow pushes the stick this hard toward its own direction while riding: larger straightens the nose harder and fights the player's stick more, 0 turns the assist off. |
+| `AlignAssist` | share of full stick | 0.5 | The flow turns the nose toward its own direction this hard while riding, as a share of a full stick push: larger straightens the nose harder; 0 keeps the heading the ship entered with (the stick slides the ship, so nothing else turns the nose). |
 | `AlignFullErrorDeg` | deg | 10 | The nose's angle off the flow at which the push is full: smaller snaps the nose back harder, larger pushes gently over a wider error. |
 | `StrafeSpeedMs` | m/s | 100 | The slide across the flow at full stick: larger slides the ship out of the corridor faster, and a lighter stick beats the pull. |
 | `StrafeAccelMs2` | m/s^2 | 120 | How fast the slide starts and stops: larger is a snappier, twitchier slide, smaller glides into and out of it. |
-| `GateExitDecelMs2` | m/s^2 | 531 | The gate fade is shorter and sharper. 0 or below clears the flow at once (see R5). |
-| `SideExitFadeS` | s | 3.0 | The side exit's flow ease is longer and the ship is thrown farther; the slide's hold lasts until the ship leaves the region or this time runs out. 0 absorbs the flow at once. |
+| `GateExitFadeS` | s | 3.0 | The gate exit's flow ease is longer and the ship carries on farther into what lies past the gate (half the flow speed times this time: about 558 m at 372 m/s). About 0.7 s brings back a hard brake. 0 leaves the flow's speed with the ship at once (see R5). |
+| `SideExitFadeS` | s | 3.0 | The side exit's flow ease is longer and the ship is thrown farther; it also caps the slide's hold, which lasts until the ship leaves the region or this time runs out. 0 does not hold the slide and absorbs the flow at once. |
 | `HitRecoveryHalfLifeS` | s | 0.3 | The hit's speed recovery lingers longer; the ship flies farther before its own speed is back to its flight limit. 0 or below reads as 0.01 s. |
 
 For a different feel on one expressway, duplicate `DA_ExpresswayTuning`, edit the copy, and assign it to that
@@ -172,8 +191,8 @@ quartered targets sits on the wall: four inside it, facing the axis; and four ju
 180 and 270 degrees. The inner discs are set back by the disc's bow against the curve, the drop from that circle to a
 facet centre of the 64-sided mesh, plus 5 cm, so neither the curve nor a flat facet can clip their edges. Each target
 is `MarkerSizeM` metres across (default 8). A station is placed only while it still lies before the second mouth;
-`MarkerSpacingM` below 1 m turns the markers off, and a target at least as wide as the tube has no inside position,
-so only its outer markers are drawn.
+`MarkerSizeM` 0 hides every marker, and a target at least as wide as the tube has no inside position, so only its
+outer markers are drawn.
 
 A ring marks each gate: a torus around local Z with a 50 cm major radius and a 1 cm minor radius, drawn with the
 unlit, emissive `M_ExpresswayGate` (orange) and scaled uniformly by `GateRadiusCm / 50`, so its radius is the gate's
@@ -199,18 +218,26 @@ The look is on the actor, not in the tuning asset, because it is a test visual r
 the engine's `Sphere`. The tube mesh keeps the engine cylinder's 100 cm across, 100 cm tall convention, so the
 placement scaling is unchanged; the ring's mesh follows the same 100 cm convention through its 50 cm major radius.
 
+The Look surface is editor text like the rest: `MarkerSpacingM`, `MarkerSizeM`, `bShowGravityRange` and the
+`SetShowGravityRange` function have Japanese names and tooltips, as does the shape tool's undo label (Drag Expressway
+Shape), while the rest of `Expressway|Look` (the asset and material slots), the components and the class text stay
+English (the Task 16 ruling). The strict editor-text test
+(`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the three properties.
+
 ## Placement for level designers
 
 - Drag the expressway actor into the level. Its two gates are edit widgets in the actor's own frame: select the
-  actor and move `GateA` and `GateB` in the viewport (or type their world positions). The five shape numbers
-  (`GateRadiusM`, `GateFieldRadiusM`, `FunnelLengthM`, `TubeRadiusM`, `TubeFieldRadiusM`) are on the actor too, in
-  the `Expressway|Shape` category of its Details panel; changing them changes only that expressway. The tube mesh
-  follows in the editor; in play it is placed again from the live numbers.
-- Keep each gate **150-200 m outside the outermost orbit** of its system. The gate fade still flies about 130 m
-  (about 170 m with the trigger held), so a gate closer than that can throw the ship into a planet.
+  actor and move `GateA` and `GateB` in the viewport (or type them in the actor's frame, in centimetres). The five
+  shape numbers (`GateRadiusM`, `GateFieldRadiusM`, `FunnelLengthM`, `TubeRadiusM`, `TubeFieldRadiusM`) are on the
+  actor too, in the `Expressway|Shape` category of its Details panel; changing them changes only that expressway.
+  The tube mesh follows in the editor; in play it is placed again from the live numbers.
+- Keep each gate **150-200 m outside the outermost orbit** of its system. A gate exit now carries the ship on: about
+  558 m at the defaults (372 m/s over `GateExitFadeS` 3 s), plus whatever speed the ship has of its own, so it flies
+  into the system beyond the gate and past the first orbit. Check what lies on the lane behind each gate; a shorter
+  `GateExitFadeS` (0.7 s is about 130 m) stops it sooner.
 - Keep the axis within **60 degrees of horizontal** (the ship's maximum pitch is 70 degrees).
-- `skkb.Expressway.Show 1` draws the gates (yellow), the two fields (green), the axis and the funnel rings (cyan)
-  while playing. `0` hides them. Development builds only; Shipping has no drawing.
+- `skkb.Expressway.Show 1` draws the gates (yellow), the two fields (green), the axis (grey) and the funnel rings
+  (cyan) while playing. `0` hides them. Development builds only; Shipping has no drawing.
 - `skkb.Expressway.ShowFields 1` shows every expressway's gravity-range shells while playing (0 hides them); the
   actor's `bShowGravityRange` does the same from the level, including the editor viewport view of the shells.
 - The default numbers are a starting point for feel: the speed and the two exits are meant to be tuned by playing.
@@ -219,12 +246,18 @@ placement scaling is unchanged; the ring's mesh follows the same 100 cm conventi
 
 ## Known transients
 
-- **R5: a zero gate deceleration.** `GateExitDecelMs2` at 0 or below clears the flow the moment the ship crosses
-  the gate. The ship keeps its velocity and slows down by its own flight law (and its trigger). That is a
-  documented degrade, not a 0.7 s warp. A hit recovery's half-life of 0 or below reads as 0.01 s.
+- **R5: a zero gate exit fade.** `GateExitFadeS` at 0 clears the flow the moment the ship crosses the gate. The
+  ship keeps its velocity and slows down by its own flight law (and its trigger). That is a documented degrade, not
+  an ease; `SideExitFadeS` 0 does the same at the side. A hit recovery's half-life of 0 or below reads as 0.01 s.
 - **R6: a running drift boost.** A drift boost already running when the ship enters an expressway is not
   cancelled. The ship's own speed may briefly reach 120 m/s (the drift's boost cap), so the total can be about
   490 m/s instead of 432. The expressway does not fight it.
+- **Capture-then-hit overlap.** When a hit lands in the very frame in which a second expressway captures a ship
+  that is still easing out of the first one, the absorbed flow becomes the ship's own speed (up to 372 m/s, recovering
+  at the first expressway's recorded half-life), and the second expressway is not locked (the lock belongs to the
+  first). If the ship is already in the second one's corridor, its flow ramps up at `FlowAccelMs2` on top of that
+  recovering own speed for a short while, a brief overshoot like R6's. It needs a hit in that exact frame and no
+  probe covers it.
 
 ## The test map and the probe lane
 
@@ -235,8 +268,9 @@ and the gate exit. Both the test map and its probe lane are temporary: once the 
 the map (the lane actor in it goes with it).
 
 The tools that build and fly it live outside the repository in `_tools\SKKBExpressway\t7\` (the map builder, a PIE
-smoke test that also captures the debug drawing, and the eight-case PIE probe).
+smoke test that also captures the debug drawing, and the 13-case PIE probe with its 73 checks).
 
-**A note for #43:** the three systems are only 645-737 m apart edge to edge today, so a tube is 305-398 m long and
-does not reach the flow's top speed (the far gate of Home-Dense sees about 335 m/s). Spreading the systems apart
-would give the expressways room to reach the top speed and to feel like a sprint.
+The map was rebuilt from the current `L_SolarSystem` after the systems moved (tools in
+`_tools\SKKBExpressway\map-refresh\`): the systems are now about 1660-1700 m apart edge to edge, so each tube is
+1318-1355 m long and the flow reaches its top speed (372 m/s) before the far gate. Each system's edge is the farthest
+any of its moving bodies can reach, plus that body's radius.

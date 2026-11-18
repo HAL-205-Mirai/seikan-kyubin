@@ -48,8 +48,9 @@ public:
 	TObjectPtr<USKKBSpeedFxComponent> SpeedFx;
 
 	/**
-	 * The expressway ride: each frame, before the ship's tick, it decides whether an expressway holds the ship and
-	 * applies the flow, the pull, the hit recovery and the input block to the flight's levers.
+	 * The expressway ride: each frame, inside the ship's Tick (from OnBeforeCommand, after the stick is shaped and
+	 * before the command is built), it decides whether an expressway holds the ship and applies the flow, the pull, the
+	 * hit recovery and the input block to the flight's levers.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBExpresswayRiderComponent> ExpresswayRider;

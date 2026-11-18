@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-16 08:11\n"
-"PO-Revision-Date: 2026-11-16 08:11\n"
+"POT-Creation-Date: 2026-11-18 08:43\n"
+"PO-Revision-Date: 2026-11-18 08:43\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -692,12 +692,12 @@ msgctxt "UObjectDisplayNames,SKKBExpressway:GateB"
 msgid "Gate B"
 msgstr "Gate B"
 
-#. Key:	SKKBExpresswayTuning:GateExitDecelMs2
-#. SourceLocation:	Meta-data for key DisplayName of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateExitDecelMs2"
-msgid "Gate Exit Decel Ms 2"
-msgstr "Gate Exit Decel Ms 2"
+#. Key:	SKKBExpresswayTuning:GateExitFadeS
+#. SourceLocation:	Meta-data for key DisplayName of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateExitFadeS"
+msgid "Gate Exit Fade S"
+msgstr "Gate Exit Fade S"
 
 #. Key:	SKKBExpressway:GateFieldRadiusM
 #. SourceLocation:	Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1034,6 +1034,13 @@ msgstr "Score"
 msgctxt "UObjectDisplayNames,SKKBExpressway:SetShowGravityRange"
 msgid "Set Show Gravity Range"
 msgstr "Set Show Gravity Range"
+
+#. Key:	SKKBExpressway:ShapeHandles
+#. SourceLocation:	Meta-data for key DisplayName of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:ShapeHandles"
+msgid "Shape Handles"
+msgstr "Shape Handles"
 
 #. Key:	SKKBScoreParams:SharpTurn
 #. SourceLocation:	Meta-data for key DisplayName of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)

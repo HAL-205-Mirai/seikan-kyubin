@@ -372,6 +372,65 @@ void FExpresswayMathSpec::Define()
 		TestEqual(TEXT("no duration"), SKKBExpresswayMath::EaseOutSpeed(372.0, 0.0, 0.0), 0.0, 1.0e-9);
 		TestEqual(TEXT("a negative duration"), SKKBExpresswayMath::EaseOutSpeed(372.0, 1.0, -1.0), 0.0, 1.0e-9);
 	});
+
+	It("tells a path through a gate's opening from one across the wall", [this]()
+	{
+		const SKKBExpresswayMath::FShape Shape = ExpresswayMathBaseShape();
+		// Through gate B's opening: the path crosses the plane 150 cm off the axis (opening 1500).
+		TestTrue(TEXT("through B's opening"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(199000.0, 100.0, 0.0), FVector(201000.0, 200.0, 0.0)));
+		// Across the wall first: past the plane the path is already 2500 off the axis, and the crossing is at 1950.
+		TestFalse(TEXT("across the wall before B's plane"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(199000.0, 1400.0, 0.0), FVector(201000.0, 2500.0, 0.0)));
+		// Gate A, mirrored.
+		TestTrue(TEXT("through A's opening"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(1000.0, -100.0, 0.0), FVector(-1000.0, -200.0, 0.0)));
+		TestFalse(TEXT("across the wall before A's plane"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(1000.0, -1400.0, 0.0), FVector(-1000.0, -2500.0, 0.0)));
+		// Still between the planes: no gate was crossed, however far off the axis.
+		TestFalse(TEXT("between the planes"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(100000.0, 0.0, 0.0), FVector(100000.0, 5000.0, 0.0)));
+		// A crossing exactly on the opening counts as through it.
+		TestTrue(TEXT("on the opening's edge"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(199000.0, 1500.0, 0.0), FVector(201000.0, 1500.0, 0.0)));
+		// A path in three dimensions measures the crossing's distance from the axis, not one coordinate.
+		TestFalse(TEXT("off the axis in y and z together"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(199000.0, 1100.0, 1100.0), FVector(201000.0, 1100.0, 1100.0)));
+		TestTrue(TEXT("inside the opening in y and z together"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(199000.0, 1000.0, 1000.0), FVector(201000.0, 1000.0, 1000.0)));
+	});
+
+	It("measures the opening at the gate's own radius at a funnelled end", [this]()
+	{
+		SKKBExpresswayMath::FShape Shape = ExpresswayMathBaseShape();
+		Shape.FunnelLengthCm = 10000.0;
+		Shape.GateRadiusCm = 1000.0;
+		Shape.TubeRadiusCm = 1500.0;
+		// The opening is 1000 cm; a crossing at 1200 is inside the tube's radius but outside the opening.
+		TestFalse(TEXT("outside the gate's opening, inside the tube radius"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(199500.0, 1100.0, 0.0), FVector(200500.0, 1300.0, 0.0)));
+		TestTrue(TEXT("inside the gate's opening"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(199500.0, 900.0, 0.0), FVector(200500.0, 1000.0, 0.0)));
+		// A gate wider than the tube opens wider than it.
+		Shape.GateRadiusCm = 3000.0;
+		TestTrue(TEXT("a wide gate's opening"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(199500.0, 2500.0, 0.0), FVector(200500.0, 2600.0, 0.0)));
+	});
+
+	It("reads a path with no length, or no corridor, from the current point alone", [this]()
+	{
+		const SKKBExpresswayMath::FShape Shape = ExpresswayMathBaseShape();
+		// The previous point is the current one: the path has no direction, so the point itself is the crossing.
+		TestTrue(TEXT("past B inside the opening"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(201000.0, 100.0, 0.0), FVector(201000.0, 100.0, 0.0)));
+		TestFalse(TEXT("past B outside the opening"), SKKBExpresswayMath::CrossesGateOpening(Shape,
+			FVector(201000.0, 2500.0, 0.0), FVector(201000.0, 2500.0, 0.0)));
+		// Both gates at one point: no corridor, so no gate to leave through.
+		SKKBExpresswayMath::FShape Degenerate = Shape;
+		Degenerate.GateBCm = Degenerate.GateACm;
+		TestFalse(TEXT("no corridor"), SKKBExpresswayMath::CrossesGateOpening(Degenerate,
+			FVector(-1000.0, 0.0, 0.0), FVector(1000.0, 0.0, 0.0)));
+	});
 }
 
 #endif

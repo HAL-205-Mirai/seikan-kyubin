@@ -48,6 +48,15 @@ The ship also carries the score and combo system: `GetScoreComponent()` returns 
 
 The plugin README's "Reading the flight" section lists the rest of the telemetry.
 
+## The expressway ride
+
+The ship carries `USKKBExpresswayRiderComponent` as `ExpresswayRider` (it ticks before the ship). While an
+expressway holds the ship, riding silences the afterburner, the handbrake and the stick's turn and pitch with
+`SKKBShipReasons::Expressway`, and the component applies the flow, the pull and the slide as carried velocities
+and a hit as a speed override. Read the ride with `GetRide()`, `GetFlow()`, `GetExpressway()` and
+`IsRecoveringFromHit()` (all Blueprint pure); the actor, its tuning and the ride are in
+[the expressway README](../Expressway/README.md).
+
 ## Events and input blocks
 
 The plugin's hooks, used as they are:

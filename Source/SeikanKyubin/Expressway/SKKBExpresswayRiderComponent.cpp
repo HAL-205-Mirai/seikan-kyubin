@@ -13,10 +13,12 @@
 namespace
 {
 	/** The inputs a ride silences (R4: the player's input only; the carries keep flowing): the afterburner, the
-	 *  handbrake and the stick's turn and pitch, so the nose is left to the align bias. */
+	 *  handbrake, the stick's turn and pitch, and the level-off, so the nose is left to the align bias. A blocked pitch
+	 *  alone reads as a centred stick, which would level the nose whenever the align bias is zero (or absent). */
 	constexpr int32 ExpresswayRiderBlockMask =
 		static_cast<int32>(EFlightInputMask::Afterburner) | static_cast<int32>(EFlightInputMask::Handbrake)
-		| static_cast<int32>(EFlightInputMask::Turn) | static_cast<int32>(EFlightInputMask::Pitch);
+		| static_cast<int32>(EFlightInputMask::Turn) | static_cast<int32>(EFlightInputMask::Pitch)
+		| static_cast<int32>(EFlightInputMask::AutoLevel);
 
 	/** The rate a side exit's flow and slide fades follow their curve at, m/s^2: high enough that the ship flies the
 	 *  curve itself rather than lagging behind it. */
@@ -32,7 +34,7 @@ namespace
 namespace SKKBExpresswayMath
 {
 	ESKKBExpresswayRide NextRide(ESKKBExpresswayRide Current, const FProbe& Probe,
-		bool bApproaching, bool bHit, bool bReentryLocked)
+		bool bApproaching, bool bHit, bool bReentryLocked, bool bCrossedGateOpening)
 	{
 		switch (Current)
 		{
@@ -54,7 +56,9 @@ namespace SKKBExpresswayMath
 			{
 				return ESKKBExpresswayRide::Captured;
 			}
-			if (Probe.AlongCm < 0.0 || Probe.AlongCm > Probe.LengthCm)
+			// Past a gate plane is a gate exit only when the ship's path went through the opening; a path that left across
+			// the wall first is a side exit, whichever side of the plane the current sample is on.
+			if ((Probe.AlongCm < 0.0 || Probe.AlongCm > Probe.LengthCm) && bCrossedGateOpening)
 			{
 				return ESKKBExpresswayRide::GateCooldown;
 			}
@@ -68,35 +72,41 @@ namespace SKKBExpresswayMath
 
 USKKBExpresswayRiderComponent::USKKBExpresswayRiderComponent()
 {
-	PrimaryComponentTick.bCanEverTick = true;
-	PrimaryComponentTick.TickGroup = TG_PrePhysics;
+	// The ride has no tick of its own: the ship's Tick steps it from OnBeforeCommand (BeginPlay), between the stick's
+	// shaping and the frame's command, so it follows the stick of the frame it flies in.
+	PrimaryComponentTick.bCanEverTick = false;
 }
 
 void USKKBExpresswayRiderComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// The ship's tick reads the flight velocity and the frame's levers, so it runs after this component's.
-	if (AActor* Actor = GetOwner())
-	{
-		Actor->PrimaryActorTick.AddPrerequisite(this, PrimaryComponentTick);
-	}
-
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetOwner()))
 	{
 		Ship->OnContact.AddDynamic(this, &USKKBExpresswayRiderComponent::HandleContact);
 		Ship->OnAfterburnerChanged.AddDynamic(this, &USKKBExpresswayRiderComponent::HandleAfterburnerChanged);
+		BeforeCommandHandle = Ship->OnBeforeCommand.AddUObject(this, &USKKBExpresswayRiderComponent::HandleBeforeCommand);
 	}
 }
 
 void USKKBExpresswayRiderComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// The ride's levers live on the ship, which may outlive this component: clear them while the delegates are still in
+	// place, since no step is left to do it afterwards. ResetRide tolerates a ship that is going away.
+	ResetRide();
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetOwner()))
 	{
 		Ship->OnContact.RemoveDynamic(this, &USKKBExpresswayRiderComponent::HandleContact);
 		Ship->OnAfterburnerChanged.RemoveDynamic(this, &USKKBExpresswayRiderComponent::HandleAfterburnerChanged);
+		Ship->OnBeforeCommand.Remove(BeforeCommandHandle);
 	}
+	BeforeCommandHandle.Reset();
 	Super::EndPlay(EndPlayReason);
+}
+
+void USKKBExpresswayRiderComponent::HandleBeforeCommand(float /*DeltaSeconds*/)
+{
+	StepFromShip();
 }
 
 void USKKBExpresswayRiderComponent::HandleContact(const FFlightContactEvent& Contact)
@@ -129,18 +139,20 @@ void USKKBExpresswayRiderComponent::ResetRide()
 	Ride = ESKKBExpresswayRide::Free;
 	Flow = ESKKBExpresswayFlow::None;
 	Owner = nullptr;
+	FlowSource = nullptr;
+	bHavePreviousPosition = false;
+	PreviousPositionCm = FVector::ZeroVector;
 	bReentryLocked = false;
 	bRecovering = false;
 	bHitLatched = false;
 	RecoveryHalfLifeS = 0.0;
-	FadeGateExitDecelMs2 = 0.0;
 	FadeHitRecoveryHalfLifeS = 0.0;
 	FadeStrafeAccelMs2 = -1.0;
 	SideFadeShape = SKKBExpresswayMath::FShape();
 	bSideFade = false;
-	SideFadeStartS = 0.0;
-	SideFadeDurationS = 0.0;
-	SideFadeFlowMs = FVector::ZeroVector;
+	ExitFadeStartS = 0.0;
+	ExitFadeDurationS = 0.0;
+	ExitFadeFlowMs = FVector::ZeroVector;
 	SideFadeStrafeMs = FVector::ZeroVector;
 	bSideSlideHeld = false;
 	SideSlideEaseStartS = 0.0;
@@ -148,14 +160,16 @@ void USKKBExpresswayRiderComponent::ResetRide()
 
 double USKKBExpresswayRiderComponent::HitHalfLifeSeconds() const
 {
-	// R9: the half-life the recovery uses is recorded when the hit lands; an owner change never alters a running recovery.
-	if (const ASKKBExpressway* Expressway = Owner.Get())
-	{
-		return Expressway->GetTuning().HitRecoveryHalfLifeS;
-	}
+	// R9: the half-life the recovery uses is the one the running fade recorded when it started; an owner change never
+	// alters it, so a fade (or the side exit's slide) wins over whichever expressway owns the ship now (it may have
+	// captured the ship this very frame). Without a fade it is the owner's, else the class default.
 	if (Flow == ESKKBExpresswayFlow::GateFade || Flow == ESKKBExpresswayFlow::SideFade || bSideFade)
 	{
 		return FadeHitRecoveryHalfLifeS;
+	}
+	if (const ASKKBExpressway* Expressway = Owner.Get())
+	{
+		return Expressway->GetTuning().HitRecoveryHalfLifeS;
 	}
 	return GetDefault<USKKBExpresswayTuning>()->HitRecoveryHalfLifeS;
 }
@@ -229,6 +243,12 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 
 	// The velocity's boundary: the pawn's body publishes cm/s; every carry and every tuning number is m/s.
 	const FVector VelocityMs = Sample.VelocityCmS * 0.01;
+
+	// The previous sample's position, for the exit decision (which way the path left the corridor). The first sample
+	// after a reset has none: the current position stands in.
+	const FVector PreviousPositionForExitCm = bHavePreviousPosition ? PreviousPositionCm : Sample.PositionCm;
+	PreviousPositionCm = Sample.PositionCm;
+	bHavePreviousPosition = true;
 
 	// 1. Release. A destroyed owner clears everything; a living owner that no longer holds the ship releases it, and
 	//    its flow fade keeps the snapshot it took when it started.
@@ -315,7 +335,10 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 		Output.HitSpeedMs = static_cast<float>(Sample.LimitMs);
 		Output.HitRateMs2 = static_cast<float>(
 			SKKBExpresswayMath::FadeRateMs2(OwnMs - Sample.LimitMs, RecoveryHalfLifeS));
-		bReentryLocked = true;
+		// The lock belongs to the expressway whose flow was absorbed, not to whichever one owns the ship now: an
+		// expressway that captured the ship in this very frame (the flow was another's, and the ship is already out of
+		// that one's region) is not locked.
+		bReentryLocked = Owner.IsValid() && Owner.Get() == FlowSource.Get();
 		Ride = SKKBExpresswayMath::NextRide(Ride, Probe, bApproaching, /*bHit*/true, bReentryLocked);
 		Output.bBlockInput = false;
 		Output.bAbsorbedHit = true;
@@ -325,7 +348,17 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 
 	// 4. State. The lock clears once the ship is outside the owner's corridor.
 	const ESKKBExpresswayRide PreviousRide = Ride;
-	Ride = SKKBExpresswayMath::NextRide(Ride, Probe, bApproaching, /*bHit*/false, bReentryLocked);
+	// A Riding ship past a gate plane left through the gate only if its path crossed the plane inside the opening.
+	bool bCrossedGateOpening = true;
+	if (Ride == ESKKBExpresswayRide::Riding)
+	{
+		if (const ASKKBExpressway* Riding = Owner.Get())
+		{
+			bCrossedGateOpening = SKKBExpresswayMath::CrossesGateOpening(
+				Riding->GetShape(), PreviousPositionForExitCm, Sample.PositionCm);
+		}
+	}
+	Ride = SKKBExpresswayMath::NextRide(Ride, Probe, bApproaching, /*bHit*/false, bReentryLocked, bCrossedGateOpening);
 	if (!bHaveOwnerProbe || !Probe.bInCorridor)
 	{
 		bReentryLocked = false;
@@ -334,11 +367,12 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 	const USKKBExpresswayTuning& Tuning = ExpresswayRiderTuningOf(Owner.Get());
 	const bool bFlowFaded = SKKBExpresswayMath::IsFaded(Sample.FlowCarryMs.Size(), 0.0);
 
-	// 5. Flow. Riding sets the flow along the ride direction; leaving it starts one of the two exits' fades (a gate
-	//    exit through an end at a constant deceleration, a side exit eased out from its exit speed); a fade keeps its
-	//    snapshot, and a new ride replaces it.
+	// 5. Flow. Riding sets the flow along the ride direction; leaving it starts one of the two exits' fades: the flow
+	//    eases out from the speed it had at the exit, over GateExitFadeS through a gate and SideExitFadeS through the
+	//    side (the same smoothstep); a fade keeps its snapshot, and a new ride replaces it.
 	if (Ride == ESKKBExpresswayRide::Riding)
 	{
+		FlowSource = Owner;
 		const int32 Sign = SKKBExpresswayMath::RideSign(Probe.Axis, Sample.VelocityCmS, Sample.Nose);
 		Output.Flow.bActive = true;
 		Output.Flow.TargetMs = Probe.Axis * (static_cast<double>(Sign) * static_cast<double>(Tuning.FlowTopSpeedMs));
@@ -351,21 +385,25 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 	}
 	else if (PreviousRide == ESKKBExpresswayRide::Riding && Ride == ESKKBExpresswayRide::GateCooldown)
 	{
-		FadeGateExitDecelMs2 = static_cast<double>(Tuning.GateExitDecelMs2);
+		// A gate exit: the flow eases from the carry it had at the gate, like a side exit's, so the ship keeps its
+		// momentum into what lies beyond. No slide is held (the strafe only runs down).
 		FadeHitRecoveryHalfLifeS = static_cast<double>(Tuning.HitRecoveryHalfLifeS);
+		ExitFadeStartS = Sample.TimeS;
+		ExitFadeDurationS = static_cast<double>(Tuning.GateExitFadeS);
+		ExitFadeFlowMs = Sample.FlowCarryMs;
 		Flow = ESKKBExpresswayFlow::GateFade;
 		bSideFade = false;
 		bSideSlideHeld = false;
-		if (FadeGateExitDecelMs2 <= 0.0 || bFlowFaded)
+		if (!(ExitFadeDurationS > 0.0) || bFlowFaded)
 		{
-			// R5: no deceleration means no fade; the ship keeps its velocity and slows by its own law.
+			// R5: no fade means no ease; the flow's speed stays with the ship, which then slows by its own law.
 			Flow = ESKKBExpresswayFlow::None;
 		}
 		else
 		{
 			Output.Flow.bActive = true;
-			Output.Flow.TargetMs = FVector::ZeroVector;
-			Output.Flow.RateMs2 = static_cast<float>(FadeGateExitDecelMs2);
+			Output.Flow.TargetMs = ExitFadeFlowMs;
+			Output.Flow.RateMs2 = ExpresswaySideFadeRateMs2;
 		}
 	}
 	else if (PreviousRide == ESKKBExpresswayRide::Riding)
@@ -374,16 +412,15 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 		// same moment (step 8). Both keep the exiting expressway's numbers and region, so they survive an owner
 		// release in the usual full-stick exit.
 		const ASKKBExpressway* Exiting = Owner.Get();
-		FadeGateExitDecelMs2 = static_cast<double>(Tuning.GateExitDecelMs2);
 		FadeHitRecoveryHalfLifeS = static_cast<double>(Tuning.HitRecoveryHalfLifeS);
 		FadeStrafeAccelMs2 = static_cast<double>(Tuning.StrafeAccelMs2);
 		SideFadeShape = Exiting ? Exiting->GetShape() : SKKBExpresswayMath::FShape();
 		bSideFade = true;
-		SideFadeStartS = Sample.TimeS;
-		SideFadeDurationS = static_cast<double>(Tuning.SideExitFadeS);
-		SideFadeFlowMs = Sample.FlowCarryMs;
+		ExitFadeStartS = Sample.TimeS;
+		ExitFadeDurationS = static_cast<double>(Tuning.SideExitFadeS);
+		ExitFadeFlowMs = Sample.FlowCarryMs;
 		SideFadeStrafeMs = Sample.StrafeCarryMs;
-		if (SideFadeDurationS > 0.0)
+		if (ExitFadeDurationS > 0.0)
 		{
 			// The slide holds while the ship is in the exited region, up to the fade's duration.
 			bSideSlideHeld = true;
@@ -395,7 +432,7 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 			SideSlideEaseStartS = Sample.TimeS;
 		}
 		Flow = ESKKBExpresswayFlow::SideFade;
-		if (!(SideFadeDurationS > 0.0) || bFlowFaded)
+		if (!(ExitFadeDurationS > 0.0) || bFlowFaded)
 		{
 			// No fade absorbs the flow at once, like R5's gate case.
 			Flow = ESKKBExpresswayFlow::None;
@@ -403,35 +440,27 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 		else
 		{
 			Output.Flow.bActive = true;
-			Output.Flow.TargetMs = SideFadeFlowMs;
+			Output.Flow.TargetMs = ExitFadeFlowMs;
 			Output.Flow.RateMs2 = ExpresswaySideFadeRateMs2;
 		}
 	}
-	else if (Flow == ESKKBExpresswayFlow::GateFade)
+	else if (Flow == ESKKBExpresswayFlow::GateFade || Flow == ESKKBExpresswayFlow::SideFade)
 	{
-		if (FadeGateExitDecelMs2 <= 0.0 || bFlowFaded)
+		// Both exits follow the same curve from their own snapshot.
+		const double ElapsedS = Sample.TimeS - ExitFadeStartS;
+		// The curve's clock ending is not the carry's end: the physics may still be following a target the game
+		// thread outran (a fade shorter than a frame, or a frame that jumped past the end). Keep publishing the zero
+		// target at the follow rate - EaseOutSpeed clamps at the end - until the carry the same snapshot reports is
+		// spent, then clear. A new Riding or a hit overrides the tail as before.
+		if (bFlowFaded)
 		{
 			Flow = ESKKBExpresswayFlow::None;
 		}
 		else
 		{
 			Output.Flow.bActive = true;
-			Output.Flow.TargetMs = FVector::ZeroVector;
-			Output.Flow.RateMs2 = static_cast<float>(FadeGateExitDecelMs2);
-		}
-	}
-	else if (Flow == ESKKBExpresswayFlow::SideFade)
-	{
-		const double ElapsedS = Sample.TimeS - SideFadeStartS;
-		if (ElapsedS >= SideFadeDurationS || bFlowFaded)
-		{
-			Flow = ESKKBExpresswayFlow::None;
-		}
-		else
-		{
-			Output.Flow.bActive = true;
-			Output.Flow.TargetMs = SideFadeFlowMs *
-				SKKBExpresswayMath::EaseOutSpeed(1.0, ElapsedS, SideFadeDurationS);
+			Output.Flow.TargetMs = ExitFadeFlowMs *
+				SKKBExpresswayMath::EaseOutSpeed(1.0, ElapsedS, ExitFadeDurationS);
 			Output.Flow.RateMs2 = ExpresswaySideFadeRateMs2;
 		}
 	}
@@ -487,11 +516,11 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 	}
 	else if (bSideFade)
 	{
-		const double ElapsedS = Sample.TimeS - SideFadeStartS;
+		const double ElapsedS = Sample.TimeS - ExitFadeStartS;
 		if (bSideSlideHeld)
 		{
 			const SKKBExpresswayMath::FProbe ExitProbe = SKKBExpresswayMath::Probe(SideFadeShape, Sample.PositionCm);
-			if (ExitProbe.bInRegion && ElapsedS < SideFadeDurationS)
+			if (ExitProbe.bInRegion && ElapsedS < ExitFadeDurationS)
 			{
 				Output.Strafe.bActive = true;
 				Output.Strafe.TargetMs = SideFadeStrafeMs;
@@ -509,7 +538,9 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 			// smoothstep's steepest slope is 1.5 * V0 / Duration.
 			const double EaseDurationS = 1.5 * SideFadeStrafeMs.Size() / FMath::Max(FadeStrafeAccelMs2, 1.0);
 			const double EaseElapsedS = Sample.TimeS - SideSlideEaseStartS;
-			if (EaseElapsedS >= EaseDurationS || Sample.StrafeCarryMs.Size() <= 0.5)
+			// As with the flow's fade, the ease's clock ending is not its carry's end: keep the zero target (the
+			// curve clamps at the end) until the slide carry the same snapshot reports is spent, then end the exit.
+			if (Sample.StrafeCarryMs.Size() <= 0.5)
 			{
 				bSideFade = false;
 			}
@@ -556,11 +587,8 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 	return Output;
 }
 
-void USKKBExpresswayRiderComponent::TickComponent(float DeltaTime, ELevelTick TickType,
-	FActorComponentTickFunction* ThisTickFunction)
+void USKKBExpresswayRiderComponent::StepFromShip()
 {
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-
 	AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetOwner());
 	if (!Ship)
 	{
@@ -572,7 +600,8 @@ void USKKBExpresswayRiderComponent::TickComponent(float DeltaTime, ELevelTick Ti
 	Sample.PositionCm = Ship->GetBody() ? Ship->GetBody()->GetComponentLocation() : Ship->GetActorLocation();
 	Sample.VelocityCmS = Ship->GetFlightVelocity();
 	Sample.Nose = Ship->GetFlightForward();
-	// The stick the player pushes, before the ride's block silences the command: the slide follows it.
+	// The stick the player pushes, before the ride's block silences the command: the slide follows it. The ship shaped
+	// it in this very Tick before it called the hook, so it is this frame's, the first frame's included.
 	float StickTurn = 0.f;
 	float StickPitch = 0.f;
 	if (Ship->GetUnblockedStick(StickTurn, StickPitch))

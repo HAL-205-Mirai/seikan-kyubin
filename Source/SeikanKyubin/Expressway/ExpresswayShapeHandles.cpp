@@ -180,8 +180,14 @@ namespace SKKBExpresswayShapeHandles
 		const double FunnelCm = SKKBExpresswayMath::FunnelCm(Shape);
 		double DeltaCm = FVector::DotProduct(NewHandleWorld - HandleGateCm, Outward);
 
-		// The gates cannot come closer than the mouths: inward movement stops at the effective funnel length.
-		DeltaCm = FMath::Max(DeltaCm, -FunnelCm);
+		// The gates cannot come closer than the mouths: inward movement stops at the effective funnel length. When the
+		// planner set FunnelLengthM above half the gate distance, that clamp is L/2 and the mouth stop would move both
+		// gates to the middle, collapsing the expressway to one point - so also keep the gates apart (they end 2 cm
+		// apart with the mouths meeting, and the funnel at its 1 cm floor). A shape under 2 cm keeps its gates as they
+		// are rather than being pushed out.
+		const double GateDistanceCm = (Shape.GateBCm - Shape.GateACm).Size();
+		const double GateStopCm = FMath::Min(0.0, 1.0 - 0.5 * GateDistanceCm);
+		DeltaCm = FMath::Max3(DeltaCm, -FunnelCm, GateStopCm);
 
 		FFunnelDragResult Result;
 		Result.FunnelLengthM = (FunnelCm + DeltaCm) * 0.01;

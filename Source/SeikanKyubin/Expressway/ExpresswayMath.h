@@ -43,6 +43,15 @@ namespace SKKBExpresswayMath
 	// True beside the tube, and in a cap unless the axial velocity clearly points out of the corridor.
 	SEIKANKYUBIN_API bool IsApproaching(const FProbe& Probe, const FVector& VelocityCmS);
 
+	// Whether the straight path from PreviousCm to CurrentCm leaves the corridor through a gate's opening. It needs
+	// CurrentCm past a gate plane (before A or beyond B); the path's crossing of that plane is then its point at the
+	// plane, and the crossing counts only when it lies within the profile radius at that end (the gate's own opening;
+	// the edge counts). A path that left through the wall first crosses the plane outside the opening: false, even
+	// though CurrentCm is past the plane. With PreviousCm equal to CurrentCm (no previous sample) the current point is
+	// the crossing. False when CurrentCm is between the planes, and for a shape with no corridor (both gates at one
+	// point).
+	SEIKANKYUBIN_API bool CrossesGateOpening(const FShape& Shape, const FVector& PreviousCm, const FVector& CurrentCm);
+
 	// +1 when riding from gate A to gate B, -1 the other way; the velocity decides first, then the nose.
 	SEIKANKYUBIN_API int32 RideSign(const FVector& Axis, const FVector& VelocityCmS, const FVector& Nose);
 
@@ -78,5 +87,6 @@ namespace SKKBExpresswayMath
 	// The exponential decay rate of a half-life in m/s^2.
 	SEIKANKYUBIN_API double FadeRateMs2(double SpeedMs, double HalfLifeS);
 
+	// True once SpeedMs is within 0.5 m/s of FloorMs: a fade has reached the floor it runs down to.
 	SEIKANKYUBIN_API bool IsFaded(double SpeedMs, double FloorMs);
 }

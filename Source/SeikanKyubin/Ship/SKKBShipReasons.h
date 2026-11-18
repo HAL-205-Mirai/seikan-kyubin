@@ -31,6 +31,6 @@ namespace SKKBShipReasons
 	/** The expressway flow's steer bias: while riding, the flow turns the nose toward its own direction. */
 	inline const FName ExpresswayAlign{TEXT("ExpresswayAlign")};
 
-	/** The expressway ride's input block: the afterburner and the handbrake are silenced while riding. */
+	/** The expressway ride's input block: the afterburner, the handbrake and the stick's turn and pitch are silenced while riding. */
 	inline const FName Expressway{TEXT("Expressway")};
 }

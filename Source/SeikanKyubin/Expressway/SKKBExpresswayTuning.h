@@ -7,7 +7,7 @@
 
 /**
  * The feel every expressway flies: the pull that draws a ship onto the axis; the flow that carries it along; and the
- * two exits' decays. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's
+ * two exits' eases. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's
  * Expressway|Shape fields), so two expressways can differ without another asset.
  *
  * Distances are metres, speeds m/s, accelerations m/s^2 and times seconds. An ASKKBExpressway points at one of these
@@ -40,7 +40,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pull", meta = (ClampMin = "0"))
 	float MaxPullSpeedMs = 30.f;
 
-	/** How long the pull takes to centre a ship, s: the predicted position's distance from the axis - the offset plus the lateral speed times CenteringLeadS - is divided by this time, capped at MaxPullSpeedMs. Raising it makes the pull gentler and slower to centre. */
+	/** How long the pull takes to centre a ship, s: the predicted position's distance from the axis - the offset plus the lateral speed times CenteringLeadS - is divided by this time, capped at MaxPullSpeedMs. Raising it makes the pull gentler and slower to centre; below 0.01 s reads as 0.01 s. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pull", meta = (ClampMin = "0"))
 	float CenteringTimeS = 1.f;
 
@@ -56,7 +56,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flow", meta = (ClampMin = "0"))
 	float FlowTopSpeedMs = 372.f;
 
-	/** The share of a full stick push the flow uses to turn the nose toward its own direction while riding, 0-0.95: 0 turns the assist off. Raising it straightens the nose harder and fights the player's stick more. */
+	/** How hard the flow turns the nose toward its own direction while riding, as a share of a full stick push (0-0.95). While riding the stick slides the ship instead of turning it, so this is the only thing that turns the nose; 0 keeps the heading the ship entered with. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flow", meta = (ClampMin = "0", ClampMax = "0.95"))
 	float AlignAssist = 0.5f;
 
@@ -72,11 +72,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flow", meta = (ClampMin = "0"))
 	float StrafeAccelMs2 = 120.f;
 
-	/** How fast the flow dies at a gate exit, m/s^2: a constant deceleration. 0 or below clears it at once. Raising it makes the jump out shorter and sharper. */
+	/** How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly, so longer carries it farther into the system; about 0.7 s gives back a hard brake just past the gate. 0 does not slow it: the flow's speed stays with the ship at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0"))
-	float GateExitDecelMs2 = 531.f;
+	float GateExitFadeS = 3.f;
 
-	/** How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther; 0 absorbs the flow at once. */
+	/** How long the flow takes to ease to a stop after leaving the tube sideways, s. Longer throws the ship farther. It also caps how long the slide keeps its exit speed inside the exited region; 0 does not hold the slide, and the flow's speed stays with the ship at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0"))
 	float SideExitFadeS = 3.f;
 

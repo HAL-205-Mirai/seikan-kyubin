@@ -69,7 +69,7 @@ public:
 		return EndIndex == 0 ? TubeFieldEndSphereA.Get() : TubeFieldEndSphereB.Get();
 	}
 
-	/** The crash-test marker instances the last placement made: eight per station, zero when the tube is hidden. */
+	/** The crash-test marker instances the last placement made: eight per station (four when a marker this wide has no inside position), zero when the tube is hidden. */
 	int32 GetMarkerCount() const;
 
 	/**
@@ -167,11 +167,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
 	bool bShowGravityRange = false;
 
-	/** A station of crash-test markers every this many metres along the tube, measured from the first mouth. Below 1 m turns them off. */
+	/** A station of crash-test markers every this many metres along the tube, measured from the first mouth. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look", meta = (ClampMin = "1", UIMin = "1"))
 	float MarkerSpacingM = 150.f;
 
-	/** How far across one crash-test marker is, m. */
+	/** How far across one crash-test marker is, m; 0 hides every marker. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	float MarkerSizeM = 8.f;
 

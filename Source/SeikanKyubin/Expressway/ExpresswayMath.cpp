@@ -135,6 +135,43 @@ namespace SKKBExpresswayMath
 		return AxialCmS <= 100.0;
 	}
 
+	bool CrossesGateOpening(const FShape& Shape, const FVector& PreviousCm, const FVector& CurrentCm)
+	{
+		const FVector SegmentCm = Shape.GateBCm - Shape.GateACm;
+		const double LengthCm = SegmentCm.Size();
+		if (LengthCm < 1.0)
+		{
+			return false;
+		}
+		const FVector Axis = SegmentCm / LengthCm;
+		const double CurrentAlongCm = FVector::DotProduct(CurrentCm - Shape.GateACm, Axis);
+		double PlaneCm = 0.0;
+		if (CurrentAlongCm < 0.0)
+		{
+			PlaneCm = 0.0;
+		}
+		else if (CurrentAlongCm > LengthCm)
+		{
+			PlaneCm = LengthCm;
+		}
+		else
+		{
+			return false;
+		}
+
+		// Where the straight path met that plane. A path with no axial span (or none usable) has no direction: the
+		// current point stands in for the crossing.
+		const double PreviousAlongCm = FVector::DotProduct(PreviousCm - Shape.GateACm, Axis);
+		const double SpanCm = CurrentAlongCm - PreviousAlongCm;
+		double Fraction = 1.0;
+		if (FMath::Abs(SpanCm) > UE_DOUBLE_SMALL_NUMBER)
+		{
+			Fraction = FMath::Clamp((PlaneCm - PreviousAlongCm) / SpanCm, 0.0, 1.0);
+		}
+		const FVector CrossingCm = FMath::Lerp(PreviousCm, CurrentCm, Fraction);
+		return ExpresswayMathPerpendicularCm(CrossingCm - Shape.GateACm, Axis) <= ProfileRadiusCm(Shape, PlaneCm);
+	}
+
 	int32 RideSign(const FVector& Axis, const FVector& VelocityCmS, const FVector& Nose)
 	{
 		const double AxialCmS = FVector::DotProduct(VelocityCmS, Axis);
