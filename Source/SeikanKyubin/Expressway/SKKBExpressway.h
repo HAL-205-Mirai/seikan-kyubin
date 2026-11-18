@@ -13,9 +13,9 @@ class UStaticMeshComponent;
 class USKKBExpresswayTuning;
 
 /**
- * One expressway: two gates the planner drags in the level, a tube drawn between them from an open cylinder, and the
- * tuning asset holding every size and flight number. Crash-test markers line the tube every MarkerSpacingM. The ride
- * reads GetShape() and GetTuning().
+ * One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a tube drawn
+ * between them from an open cylinder, and the tuning asset holding its feel. Crash-test markers line the tube every
+ * MarkerSpacingM. The ride reads GetShape() and GetTuning().
  *
  * The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves the whole expressway.
  * The drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the
@@ -35,10 +35,10 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** The numbers this expressway reads: the Tuning asset, or the class defaults when it is null. */
+	/** The feel this expressway reads: the Tuning asset, or the class defaults when it is null. */
 	const USKKBExpresswayTuning& GetTuning() const;
 
-	/** The gates in world centimetres and the tuning's sizes converted to centimetres. */
+	/** The gates in world centimetres and this actor's shape sizes converted to centimetres. */
 	SKKBExpresswayMath::FShape GetShape() const;
 
 	/** The drawn tube; OnConstruction places it from the funnel and tube radii. */
@@ -86,7 +86,50 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Expressway", meta = (MakeEditWidget))
 	FVector GateB = FVector(200000.0, 0.0, 0.0);
 
-	/** The numbers this expressway flies. Defaults to the shared DA_ExpresswayTuning. */
+	/**
+	 * This expressway's gate opening radius, m. Through a funnel (FunnelLengthM above 0) the corridor tapers from this
+	 * radius to TubeRadiusM; with no funnel the corridor stays at TubeRadiusM and this only sizes the drawn gate and
+	 * the gate field's full-strength centre. Raising it makes a funneled entrance easier to enter from the side. The
+	 * shape belongs to this expressway; a different feel comes from assigning another tuning asset.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Shape", meta = (ClampMin = "0"))
+	float GateRadiusM = 30.f;
+
+	/**
+	 * The radius of this expressway's pull field around each gate, m: a sphere centred on the gate. The pull fades
+	 * from full strength at the gate radius to nothing here. Raising it reaches ships farther out. The shape belongs
+	 * to this expressway; a different feel comes from assigning another tuning asset.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Shape", meta = (ClampMin = "0"))
+	float GateFieldRadiusM = 80.f;
+
+	/**
+	 * How far each of this expressway's funnels runs from its gate to the tube's mouth, m. 0 puts the gate on the
+	 * mouth. A longer funnel gives the pull more room to line a ship up before the tube. Clamped in play to half the
+	 * gate-to-gate distance. The shape belongs to this expressway; a different feel comes from assigning another
+	 * tuning asset.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Shape", meta = (ClampMin = "0"))
+	float FunnelLengthM = 0.f;
+
+	/**
+	 * This expressway's tube radius, m: the corridor and the drawn tube. The funnel mouths taper to it. Raising it
+	 * makes the corridor easier to stay in. The shape belongs to this expressway; a different feel comes from
+	 * assigning another tuning asset.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Shape", meta = (ClampMin = "0"))
+	float TubeRadiusM = 30.f;
+
+	/**
+	 * The radius of this expressway's tube pull field, m: a capsule around the tube from mouth to mouth, reaching
+	 * this far past each mouth. The pull fades from full strength at the profile to nothing here. Raising it catches
+	 * ships flying beside the tube. The shape belongs to this expressway; a different feel comes from assigning
+	 * another tuning asset.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Shape", meta = (ClampMin = "0"))
+	float TubeFieldRadiusM = 80.f;
+
+	/** The feel this expressway flies: the pull, flow and exit numbers. Defaults to the shared DA_ExpresswayTuning. */
 	UPROPERTY(EditAnywhere, Category = "Expressway")
 	TObjectPtr<USKKBExpresswayTuning> Tuning;
 

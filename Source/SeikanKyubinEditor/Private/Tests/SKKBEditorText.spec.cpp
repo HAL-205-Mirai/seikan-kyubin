@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Expressway/SKKBExpressway.h"
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "FlightBodyParams.h"
 #include "FlightControlParams.h"
@@ -155,19 +156,62 @@ namespace
 		}
 	};
 
+	void AddSKKBFieldText(TArray<FSKKBEditorText>& Out, const FProperty& Property)
+	{
+		FSKKBEditorText& Text = Out.AddDefaulted_GetRef();
+		Text.Label = Property.GetFullGroupName(false);
+		Text.DisplayName = Property.GetDisplayNameText();
+
+		// The panel shows the customization's LOCTEXT override for these rows, not the metadata tooltip.
+		const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(&Property);
+		Text.ToolTip = Override.IsEmpty() ? Property.GetToolTipText() : Override;
+		Text.bHasToolTip = !Text.ToolTip.IsEmpty();
+	}
+
 	void AddSKKBFieldTexts(TArray<FSKKBEditorText>& Out, const UStruct* Struct)
 	{
 		for (TFieldIterator<FProperty> PropertyIt(Struct, EFieldIterationFlags::None); PropertyIt; ++PropertyIt)
 		{
-			FSKKBEditorText& Text = Out.AddDefaulted_GetRef();
-			Text.Label = PropertyIt->GetFullGroupName(false);
-			Text.DisplayName = PropertyIt->GetDisplayNameText();
-
-			// The panel shows the customization's LOCTEXT override for these rows, not the metadata tooltip.
-			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(*PropertyIt);
-			Text.ToolTip = Override.IsEmpty() ? PropertyIt->GetToolTipText() : Override;
-			Text.bHasToolTip = !Text.ToolTip.IsEmpty();
+			AddSKKBFieldText(Out, **PropertyIt);
 		}
+	}
+
+	/**
+	 * The ASKKBExpressway fields planners edit beside the shape: the five shape numbers (the actor's, not the tuning
+	 * asset's, R20) plus the two gates and the tuning slot. The actor's Look fields, components and functions stay
+	 * untranslated.
+	 */
+	void AddSKKBExpresswayFieldTexts(TArray<FSKKBEditorText>& Out)
+	{
+		static const TCHAR* const ActorFieldNames[] =
+		{
+			TEXT("GateRadiusM"),
+			TEXT("GateFieldRadiusM"),
+			TEXT("FunnelLengthM"),
+			TEXT("TubeRadiusM"),
+			TEXT("TubeFieldRadiusM"),
+			TEXT("GateA"),
+			TEXT("GateB"),
+			TEXT("Tuning"),
+		};
+		for (const TCHAR* FieldName : ActorFieldNames)
+		{
+			const FProperty* Property = FindFProperty<FProperty>(ASKKBExpressway::StaticClass(), FName(FieldName));
+			if (Property != nullptr)
+			{
+				AddSKKBFieldText(Out, *Property);
+			}
+		}
+	}
+
+	/** A class's own display name and tooltip: the text a planner sees at the asset picker or on hover. */
+	void AddSKKBClassText(TArray<FSKKBEditorText>& Out, const UClass* Class, const TCHAR* Label)
+	{
+		FSKKBEditorText& Text = Out.AddDefaulted_GetRef();
+		Text.Label = Label;
+		Text.DisplayName = Class->GetDisplayNameText();
+		Text.ToolTip = Class->GetToolTipText();
+		Text.bHasToolTip = !Text.ToolTip.IsEmpty();
 	}
 
 	void AddSKKBTitleText(TArray<FSKKBEditorText>& Out, const FString& Label, const FText& Title)
@@ -379,7 +423,18 @@ void FSKKBEditorTextSpec::Define()
 
 		TArray<FSKKBEditorText> Fields;
 		AddSKKBFieldTexts(Fields, USKKBExpresswayTuning::StaticClass());
-		TestEqual(TEXT("the expressway tuning's nineteen fields are gathered"), Fields.Num(), 19);
+		TestEqual(TEXT("the expressway tuning's fourteen fields are gathered"), Fields.Num(), 14);
+
+		// The shape lives on the actor (R20), so the shape, gate and tuning rows ship with Japanese too.
+		TArray<FSKKBEditorText> ActorFields;
+		AddSKKBExpresswayFieldTexts(ActorFields);
+		TestEqual(TEXT("the expressway actor's eight planner fields are gathered"), ActorFields.Num(), 8);
+		Fields.Append(ActorFields);
+
+		// The class doc a planner reads at the asset picker: a rewrite of it must not silently drop its Japanese.
+		const int32 FieldCount = Fields.Num();
+		AddSKKBClassText(Fields, USKKBExpresswayTuning::StaticClass(), TEXT("USKKBExpresswayTuning (class)"));
+		TestEqual(TEXT("the expressway tuning class text is gathered"), Fields.Num(), FieldCount + 1);
 
 		FString Translation;
 		for (const FSKKBEditorText& Field : Fields)

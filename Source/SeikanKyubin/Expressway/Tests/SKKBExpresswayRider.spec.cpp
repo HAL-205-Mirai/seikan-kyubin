@@ -40,7 +40,7 @@ BEGIN_DEFINE_SPEC(FSKKBExpresswayRiderSpec, "SKKB.Expressway.Rider",
 	/** A sample's lateral offset, cm: 5 m outside the class-default corridor, inside the 80 m field. */
 	static double OutsideCorridorCm()
 	{
-		return (static_cast<double>(GetDefault<USKKBExpresswayTuning>()->TubeRadiusM) + 5.0) * 100.0;
+		return (static_cast<double>(GetDefault<ASKKBExpressway>()->TubeRadiusM) + 5.0) * 100.0;
 	}
 
 	/** One frame: the hand-made sample through the ride, its output returned. */

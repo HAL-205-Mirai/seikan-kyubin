@@ -38,7 +38,7 @@ void FSKKBExpresswayTuningCustomization::CustomizeDetails(IDetailLayoutBuilder& 
 	}
 
 	// Every row is re-added below through a real handle, so hide the default categories. Never hide an output
-	// category name: a field whose Category is Shape (and so on) must not hide the rebuilt category with it. A
+	// category name: a field whose Category is Flow (and so on) must not hide the rebuilt category with it. A
 	// field the layout does not re-add (an unknown Category) keeps its default row, visible once.
 	const TArrayView<const FName> OutputCategories = SKKBTuningLayout::GetExpresswayCategories();
 	TArray<FName> ExistingCategories;

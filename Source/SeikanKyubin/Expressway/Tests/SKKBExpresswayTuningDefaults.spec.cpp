@@ -16,17 +16,12 @@ namespace
 	};
 
 	/**
-	 * Every tunable number's C++ default. A USKKBExpresswayTuning asset stores only the fields that differ from these, so
-	 * changing one here changes every asset that leaves that field unedited. This is the only place they are pinned.
+	 * Every feel number's C++ default. A USKKBExpresswayTuning asset stores only the fields that differ from these, so
+	 * changing one here changes every asset that leaves that field unedited. The asset's numbers are pinned only here;
+	 * the actor's shape defaults are pinned by SKKBExpresswayShapeDefaults.spec.cpp.
 	 */
 	const FExpresswayTunableNumberDefault GExpresswayTunableNumberDefaults[] =
 	{
-		// Shape: the gates, the funnel and the tube (spec 4.1).
-		{ TEXT("GateRadiusM"), 30.0 },
-		{ TEXT("GateFieldRadiusM"), 80.0 },
-		{ TEXT("FunnelLengthM"), 0.0 },
-		{ TEXT("TubeRadiusM"), 30.0 },
-		{ TEXT("TubeFieldRadiusM"), 80.0 },
 		// Pull (spec 4.5, 4.6).
 		{ TEXT("MaxPullAccelMs2"), 60.0 },
 		{ TEXT("MaxPullSpeedMs"), 30.0 },

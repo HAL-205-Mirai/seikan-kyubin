@@ -12,6 +12,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "Templates/Function.h"
 #include "UObject/Package.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -32,10 +33,14 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 		return ExpresswayTuning;
 	}
 
-	/** Spawns with construction deferred, so Tuning and the look are set before OnConstruction places the tube. */
+	/**
+	 * Spawns with construction deferred, so Tuning, the shape and the look are set before OnConstruction places the
+	 * tube. Configure runs after the helper's own assignments and before FinishSpawning, so a test's shape reaches
+	 * the construction script.
+	 */
 	ASKKBExpressway* SpawnExpressway(const FTransform& Where, USKKBExpresswayTuning* ExpresswayTuning,
 		const FVector& GateB = FVector(200000.0, 0.0, 0.0), const float MarkerSpacingM = 150.f,
-		const float MarkerSizeM = 8.f)
+		const float MarkerSizeM = 8.f, TFunction<void(ASKKBExpressway&)> Configure = nullptr)
 	{
 		if (!World)
 		{
@@ -51,6 +56,10 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 		Expressway->GateB = GateB;
 		Expressway->MarkerSpacingM = MarkerSpacingM;
 		Expressway->MarkerSizeM = MarkerSizeM;
+		if (Configure)
+		{
+			Configure(*Expressway);
+		}
 		Expressway->FinishSpawning(Where);
 		return Expressway;
 	}
@@ -85,18 +94,21 @@ void FExpresswayActorSpec::Define()
 		}
 	});
 
-	It("places the tuning's sizes at the world gates", [this]()
+	It("places this expressway's sizes at the world gates", [this]()
 	{
-		// Explicit sizes that are not the class defaults: the defaults are pinned only by TuningDefaults.
+		// Explicit sizes that are not the class defaults: the shape defaults are pinned only by ShapeDefaults.
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->GateRadiusM = 12.f;
-		ExpresswayTuning->GateFieldRadiusM = 70.f;
-		ExpresswayTuning->FunnelLengthM = 5.f;
-		ExpresswayTuning->TubeRadiusM = 18.f;
-		ExpresswayTuning->TubeFieldRadiusM = 90.f;
 
 		ASKKBExpressway* Expressway = SpawnExpressway(
-			FTransform(FRotator(0.0, 90.0, 0.0), FVector(1000.0, 2000.0, 0.0)), ExpresswayTuning);
+			FTransform(FRotator(0.0, 90.0, 0.0), FVector(1000.0, 2000.0, 0.0)), ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.GateRadiusM = 12.f;
+				Actor.GateFieldRadiusM = 70.f;
+				Actor.FunnelLengthM = 5.f;
+				Actor.TubeRadiusM = 18.f;
+				Actor.TubeFieldRadiusM = 90.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -128,26 +140,36 @@ void FExpresswayActorSpec::Define()
 		}
 		TestTrue(TEXT("GetTuning reads the class defaults"), &Expressway->GetTuning() == ClassDefaults);
 
+		// The shape is the actor's, so it follows the actor's class defaults; only the numbers are pinned, by
+		// ShapeDefaults, never by this test.
+		const ASKKBExpressway* ShapeDefaults = GetDefault<ASKKBExpressway>();
+		if (!TestNotNull(TEXT("the shape defaults"), ShapeDefaults))
+		{
+			return;
+		}
 		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
 		TestEqual(TEXT("gate radius, cm"), ExpresswayShape.GateRadiusCm,
-			static_cast<double>(ClassDefaults->GateRadiusM) * 100.0, 1.0e-3);
+			static_cast<double>(ShapeDefaults->GateRadiusM) * 100.0, 1.0e-3);
 		TestEqual(TEXT("gate field radius, cm"), ExpresswayShape.GateFieldRadiusCm,
-			static_cast<double>(ClassDefaults->GateFieldRadiusM) * 100.0, 1.0e-3);
+			static_cast<double>(ShapeDefaults->GateFieldRadiusM) * 100.0, 1.0e-3);
 		TestEqual(TEXT("funnel length, cm"), ExpresswayShape.FunnelLengthCm,
-			static_cast<double>(ClassDefaults->FunnelLengthM) * 100.0, 1.0e-3);
+			static_cast<double>(ShapeDefaults->FunnelLengthM) * 100.0, 1.0e-3);
 		TestEqual(TEXT("tube radius, cm"), ExpresswayShape.TubeRadiusCm,
-			static_cast<double>(ClassDefaults->TubeRadiusM) * 100.0, 1.0e-3);
+			static_cast<double>(ShapeDefaults->TubeRadiusM) * 100.0, 1.0e-3);
 		TestEqual(TEXT("tube field radius, cm"), ExpresswayShape.TubeFieldRadiusCm,
-			static_cast<double>(ClassDefaults->TubeFieldRadiusM) * 100.0, 1.0e-3);
+			static_cast<double>(ShapeDefaults->TubeFieldRadiusM) * 100.0, 1.0e-3);
 	});
 
 	It("spans the tube from funnel to funnel at the tube radius", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 100.f;
-		// Explicit, not the class default: the defaults are pinned only by TuningDefaults.
-		ExpresswayTuning->TubeRadiusM = 20.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				// Explicit, not the class default: the shape defaults are pinned only by ShapeDefaults.
+				Actor.TubeRadiusM = 20.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -176,10 +198,10 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("tube radius below the axis, cm"), SpanBox.Min.Y, -2000.0, 1.0);
 	});
 
-	It("re-places the tube from the live tuning at BeginPlay", [this]()
+	It("re-places the tube from the live shape at BeginPlay", [this]()
 	{
 		// A playing world, like the level PIE duplicates: construction scripts are skipped there, so only BeginPlay can
-		// bring the drawing up to date after a planner edits the tuning in the open level.
+		// bring the drawing up to date after a planner edits the actor's shape in the open level.
 		if (!TestNotNull(TEXT("test world"), World))
 		{
 			return;
@@ -187,9 +209,12 @@ void FExpresswayActorSpec::Define()
 		World->InitializeActorsForPlay(FURL());
 
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 0.f;
-		ExpresswayTuning->TubeRadiusM = 15.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 0.f;
+				Actor.TubeRadiusM = 15.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway) || !TestNotNull(TEXT("tube mesh"), Expressway->GetTubeMesh()))
 		{
 			return;
@@ -197,7 +222,7 @@ void FExpresswayActorSpec::Define()
 		UStaticMeshComponent* TubeMesh = Expressway->GetTubeMesh();
 		TestEqual(TEXT("placed at construction, cm"), TubeMesh->Bounds.GetBox().Max.Y, 1500.0, 1.0);
 
-		ExpresswayTuning->TubeRadiusM = 20.f;
+		Expressway->TubeRadiusM = 20.f;
 		TestEqual(TEXT("stale until BeginPlay, cm"), TubeMesh->Bounds.GetBox().Max.Y, 1500.0, 1.0);
 
 		Expressway->DispatchBeginPlay();
@@ -222,8 +247,13 @@ void FExpresswayActorSpec::Define()
 	It("places a crash-test station every 150 m, eight markers each", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 0.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 0.f;
+				// Explicit: the inside markers need a tube wider than the 8 m disc.
+				Actor.TubeRadiusM = 30.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -236,8 +266,13 @@ void FExpresswayActorSpec::Define()
 	It("counts the marker stations from the first funnel mouth", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 100.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				// Explicit: the inside markers need a tube wider than the 8 m disc.
+				Actor.TubeRadiusM = 30.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -251,10 +286,13 @@ void FExpresswayActorSpec::Define()
 	It("turns the markers off when the spacing is below one metre", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 0.f;
+		auto SetNoFunnel = [](ASKKBExpressway& Actor)
+		{
+			Actor.FunnelLengthM = 0.f;
+		};
 
 		ASKKBExpressway* Zero = SpawnExpressway(
-			FTransform::Identity, ExpresswayTuning, FVector(200000.0, 0.0, 0.0), 0.f);
+			FTransform::Identity, ExpresswayTuning, FVector(200000.0, 0.0, 0.0), 0.f, 8.f, SetNoFunnel);
 		if (!TestNotNull(TEXT("expressway with a zero spacing"), Zero))
 		{
 			return;
@@ -263,7 +301,7 @@ void FExpresswayActorSpec::Define()
 
 		// A spacing below a metre is a typo the guard reads as off, not millions of instances.
 		ASKKBExpressway* Tiny = SpawnExpressway(
-			FTransform::Identity, ExpresswayTuning, FVector(200000.0, 0.0, 0.0), 0.5f);
+			FTransform::Identity, ExpresswayTuning, FVector(200000.0, 0.0, 0.0), 0.5f, 8.f, SetNoFunnel);
 		if (!TestNotNull(TEXT("expressway with a tiny spacing"), Tiny))
 		{
 			return;
@@ -274,9 +312,14 @@ void FExpresswayActorSpec::Define()
 	It("places stations at 150 and 300 m on a 305 m expressway", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 0.f;
 		ASKKBExpressway* Expressway = SpawnExpressway(
-			FTransform::Identity, ExpresswayTuning, FVector(30500.0, 0.0, 0.0));
+			FTransform::Identity, ExpresswayTuning, FVector(30500.0, 0.0, 0.0), 150.f, 8.f,
+			[](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 0.f;
+				// Explicit: the inside markers need a tube wider than the 8 m disc.
+				Actor.TubeRadiusM = 30.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -289,13 +332,15 @@ void FExpresswayActorSpec::Define()
 	It("places the inner markers clear of the curved wall and its facets", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 0.f;
-		// Explicit, not the class defaults: the defaults are pinned only by TuningDefaults.
-		ExpresswayTuning->TubeRadiusM = 30.f;
 		constexpr float MarkerSizeM = 8.f;
 		ASKKBExpressway* Expressway = SpawnExpressway(
 			FTransform(FRotator(0.0, 37.0, 0.0), FVector(1000.0, -2000.0, 500.0)), ExpresswayTuning,
-			FVector(200000.0, 0.0, 0.0), 150.f, MarkerSizeM);
+			FVector(200000.0, 0.0, 0.0), 150.f, MarkerSizeM, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 0.f;
+				// Explicit, not the class defaults: the shape defaults are pinned only by ShapeDefaults.
+				Actor.TubeRadiusM = 30.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -343,11 +388,14 @@ void FExpresswayActorSpec::Define()
 	It("keeps only the outer markers when a marker outgrows the tube", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 0.f;
-		ExpresswayTuning->TubeRadiusM = 30.f;
 		// A 70 m disc is wider than the 30 m tube: it has no inside position at all.
 		ASKKBExpressway* Expressway = SpawnExpressway(
-			FTransform::Identity, ExpresswayTuning, FVector(200000.0, 0.0, 0.0), 150.f, 70.f);
+			FTransform::Identity, ExpresswayTuning, FVector(200000.0, 0.0, 0.0), 150.f, 70.f,
+			[](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 0.f;
+				Actor.TubeRadiusM = 30.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -360,8 +408,11 @@ void FExpresswayActorSpec::Define()
 	It("draws the tube with the new mesh and material and finds the look assets", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 0.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 0.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway) || !TestNotNull(TEXT("tube mesh"),
 			Expressway->GetTubeMesh()))
 		{
@@ -437,8 +488,11 @@ void FExpresswayActorSpec::Define()
 	It("hides the mesh when the funnel clamp leaves no tube", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 150000.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 150000.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway) || !TestNotNull(TEXT("tube mesh"), Expressway->GetTubeMesh()))
 		{
 			return;
@@ -453,11 +507,14 @@ void FExpresswayActorSpec::Define()
 	It("places a ring at each gate, facing along the axis", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 0.f;
-		// Explicit, not the class defaults: the defaults are pinned only by TuningDefaults.
-		ExpresswayTuning->GateRadiusM = 30.f;
 		ASKKBExpressway* Expressway = SpawnExpressway(
-			FTransform(FRotator(0.0, 90.0, 0.0), FVector(1000.0, 2000.0, 0.0)), ExpresswayTuning);
+			FTransform(FRotator(0.0, 90.0, 0.0), FVector(1000.0, 2000.0, 0.0)), ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 0.f;
+				// Explicit, not the class defaults: the shape defaults are pinned only by ShapeDefaults.
+				Actor.GateRadiusM = 30.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -492,8 +549,11 @@ void FExpresswayActorSpec::Define()
 	It("hides the rings when the gate radius is zero", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->GateRadiusM = 0.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.GateRadiusM = 0.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -511,8 +571,11 @@ void FExpresswayActorSpec::Define()
 	It("draws no funnel without a funnel length", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 0.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 0.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -532,11 +595,14 @@ void FExpresswayActorSpec::Define()
 	It("draws each funnel from the gate radius to the tube radius", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		// Explicit: the defaults are pinned only by TuningDefaults.
-		ExpresswayTuning->FunnelLengthM = 100.f;
-		ExpresswayTuning->GateRadiusM = 40.f;
-		ExpresswayTuning->TubeRadiusM = 30.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				// Explicit: the shape defaults are pinned only by ShapeDefaults.
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -619,10 +685,13 @@ void FExpresswayActorSpec::Define()
 	It("clamps a funnel longer than half the expressway", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 150000.f;
-		ExpresswayTuning->GateRadiusM = 40.f;
-		ExpresswayTuning->TubeRadiusM = 30.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 150000.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -657,12 +726,15 @@ void FExpresswayActorSpec::Define()
 	It("shows the gravity-range shells when switched on", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 100.f;
-		ExpresswayTuning->GateRadiusM = 40.f;
-		ExpresswayTuning->TubeRadiusM = 30.f;
-		ExpresswayTuning->GateFieldRadiusM = 80.f;
-		ExpresswayTuning->TubeFieldRadiusM = 60.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+				Actor.GateFieldRadiusM = 80.f;
+				Actor.TubeFieldRadiusM = 60.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -734,12 +806,15 @@ void FExpresswayActorSpec::Define()
 	It("shows the gravity-range shells from skkb.Expressway.ShowFields", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 100.f;
-		ExpresswayTuning->GateRadiusM = 40.f;
-		ExpresswayTuning->TubeRadiusM = 30.f;
-		ExpresswayTuning->GateFieldRadiusM = 80.f;
-		ExpresswayTuning->TubeFieldRadiusM = 60.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+				Actor.GateFieldRadiusM = 80.f;
+				Actor.TubeFieldRadiusM = 60.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -770,14 +845,17 @@ void FExpresswayActorSpec::Define()
 	It("sizes the gravity-range shells to the range the math pulls from", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 100.f;
-		ExpresswayTuning->GateRadiusM = 40.f;
-		ExpresswayTuning->TubeRadiusM = 30.f;
-		// Both fields are smaller than the radius they wrap. ExpresswayMathFieldDepth reads depth 1 out to that
-		// radius when the field is smaller, so the shells must reach the radius, not the field asset's value.
-		ExpresswayTuning->GateFieldRadiusM = 10.f;
-		ExpresswayTuning->TubeFieldRadiusM = 10.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+				// Both fields are smaller than the radius they wrap. ExpresswayMathFieldDepth reads depth 1 out to
+				// that radius when the field is smaller, so the shells must reach the radius, not the field's value.
+				Actor.GateFieldRadiusM = 10.f;
+				Actor.TubeFieldRadiusM = 10.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -823,12 +901,15 @@ void FExpresswayActorSpec::Define()
 		// A zero field still has the math's full-strength region out to the gate and tube radii, so its shells must
 		// be shown rather than dropped from the mask.
 		USKKBExpresswayTuning* ZeroFieldTuning = MakeTuning();
-		ZeroFieldTuning->FunnelLengthM = 100.f;
-		ZeroFieldTuning->GateRadiusM = 40.f;
-		ZeroFieldTuning->TubeRadiusM = 30.f;
-		ZeroFieldTuning->GateFieldRadiusM = 0.f;
-		ZeroFieldTuning->TubeFieldRadiusM = 0.f;
-		ASKKBExpressway* ZeroField = SpawnExpressway(FTransform(FVector(0.0, 5000.0, 0.0)), ZeroFieldTuning);
+		ASKKBExpressway* ZeroField = SpawnExpressway(FTransform(FVector(0.0, 5000.0, 0.0)), ZeroFieldTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+				Actor.GateFieldRadiusM = 0.f;
+				Actor.TubeFieldRadiusM = 0.f;
+			});
 		if (!TestNotNull(TEXT("zero-field expressway"), ZeroField))
 		{
 			return;
@@ -855,10 +936,13 @@ void FExpresswayActorSpec::Define()
 	It("gives the gate, funnel and field components no collision", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
-		ExpresswayTuning->FunnelLengthM = 100.f;
-		ExpresswayTuning->GateRadiusM = 40.f;
-		ExpresswayTuning->TubeRadiusM = 30.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
@@ -954,26 +1038,63 @@ void FExpresswayActorSpec::Define()
 		TestFalse(TEXT("probe offset finite"), GateProbe.OffsetCm.ContainsNaN());
 	});
 
-	It("reads each expressway's own tuning asset", [this]()
+	It("reads each expressway's own shape and tuning asset", [this]()
 	{
 		USKKBExpresswayTuning* NarrowTuning = MakeTuning();
-		NarrowTuning->GateRadiusM = 15.f;
-		NarrowTuning->TubeRadiusM = 15.f;
 		USKKBExpresswayTuning* WideTuning = MakeTuning();
-		WideTuning->GateRadiusM = 30.f;
-		WideTuning->TubeRadiusM = 20.f;
 
-		ASKKBExpressway* Narrow = SpawnExpressway(FTransform::Identity, NarrowTuning);
-		ASKKBExpressway* Wide = SpawnExpressway(FTransform(FVector(0.0, 5000.0, 0.0)), WideTuning);
+		ASKKBExpressway* Narrow = SpawnExpressway(FTransform::Identity, NarrowTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.GateRadiusM = 15.f;
+				Actor.TubeRadiusM = 15.f;
+			});
+		ASKKBExpressway* Wide = SpawnExpressway(FTransform(FVector(0.0, 5000.0, 0.0)), WideTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.GateRadiusM = 30.f;
+				Actor.TubeRadiusM = 20.f;
+			});
 		if (!TestNotNull(TEXT("narrow expressway"), Narrow) || !TestNotNull(TEXT("wide expressway"), Wide))
 		{
 			return;
 		}
 
+		TestTrue(TEXT("each expressway reads its own tuning asset"),
+			&Narrow->GetTuning() == NarrowTuning && &Wide->GetTuning() == WideTuning);
 		TestEqual(TEXT("narrow gate radius, cm"), Narrow->GetShape().GateRadiusCm, 1500.0, 1.0e-3);
 		TestEqual(TEXT("wide gate radius, cm"), Wide->GetShape().GateRadiusCm, 3000.0, 1.0e-3);
 		TestEqual(TEXT("wide tube radius, cm"), Wide->GetShape().TubeRadiusCm, 2000.0, 1.0e-3);
 		TestTrue(TEXT("the two shapes differ"), Narrow->GetShape().GateRadiusCm != Wide->GetShape().GateRadiusCm);
+	});
+
+	It("reads each expressway's own shape when two share one tuning", [this]()
+	{
+		// The shape belongs to the actor, so two expressways can differ while flying the same feel.
+		USKKBExpresswayTuning* SharedTuning = MakeTuning();
+		ASKKBExpressway* Narrow = SpawnExpressway(FTransform::Identity, SharedTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.TubeRadiusM = 20.f;
+			});
+		ASKKBExpressway* Wide = SpawnExpressway(FTransform(FVector(0.0, 5000.0, 0.0)), SharedTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, 8.f, [](ASKKBExpressway& Actor)
+			{
+				Actor.TubeRadiusM = 35.f;
+			});
+		if (!TestNotNull(TEXT("narrow expressway"), Narrow) || !TestNotNull(TEXT("wide expressway"), Wide)
+			|| !TestNotNull(TEXT("narrow tube mesh"), Narrow->GetTubeMesh())
+			|| !TestNotNull(TEXT("wide tube mesh"), Wide->GetTubeMesh()))
+		{
+			return;
+		}
+
+		TestTrue(TEXT("both expressways fly the same asset"), Narrow->Tuning == Wide->Tuning);
+		TestEqual(TEXT("narrow tube radius, cm"), Narrow->GetShape().TubeRadiusCm, 2000.0, 1.0e-3);
+		TestEqual(TEXT("wide tube radius, cm"), Wide->GetShape().TubeRadiusCm, 3500.0, 1.0e-3);
+		// The bounds are world space and the wide one is offset in Y, so read the half-extent, not Max.Y.
+		TestEqual(TEXT("narrow tube mesh radius, cm"), Narrow->GetTubeMesh()->Bounds.BoxExtent.Y, 2000.0, 1.0);
+		TestEqual(TEXT("wide tube mesh radius, cm"), Wide->GetTubeMesh()->Bounds.BoxExtent.Y, 3500.0, 1.0);
 	});
 
 	It("ships the shared tuning asset", [this]()

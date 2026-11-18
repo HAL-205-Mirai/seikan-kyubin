@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorText\n"
-"POT-Creation-Date: 2026-11-13 07:20\n"
-"PO-Revision-Date: 2026-11-13 07:20\n"
+"POT-Creation-Date: 2026-11-16 08:11\n"
+"PO-Revision-Date: 2026-11-16 08:11\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -181,72 +181,65 @@ msgctxt "SKKBTuningLayout,ScoreOther"
 msgid "Other"
 msgstr "Other"
 
-#. Key:	ExpresswayShape
+#. Key:	ExpresswayFlow
 #. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(355)
 #: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(355)
-msgctxt "SKKBTuningLayout,ExpresswayShape"
-msgid "Shape"
-msgstr "Shape"
-
-#. Key:	ExpresswayFlow
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(359)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(359)
 msgctxt "SKKBTuningLayout,ExpresswayFlow"
 msgid "Flow"
 msgstr "Flow"
 
 #. Key:	ExpresswayExit
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(363)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(363)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(359)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(359)
 msgctxt "SKKBTuningLayout,ExpresswayExit"
 msgid "Exit"
 msgstr "Exit"
 
 #. Key:	ExpresswayPull
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(367)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(367)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(363)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(363)
 msgctxt "SKKBTuningLayout,ExpresswayPull"
 msgid "Pull"
 msgstr "Pull"
 
 #. Key:	GroundClearanceToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(382)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(382)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(378)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(378)
 msgctxt "SKKBTuningLayout,GroundClearanceToolTip"
 msgid "Follows Collision Radius: the collision sphere's centre is its radius above the hull's bottom."
 msgstr "Follows Collision Radius: the collision sphere's centre is its radius above the hull's bottom."
 
 #. Key:	FrictionToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(386)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(386)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(382)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(382)
 msgctxt "SKKBTuningLayout,FrictionToolTip"
 msgid "Surface friction of the hull; applies when the ship next spawns."
 msgstr "Surface friction of the hull; applies when the ship next spawns."
 
 #. Key:	RestitutionToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(390)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(390)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(386)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(386)
 msgctxt "SKKBTuningLayout,RestitutionToolTip"
 msgid "Bounciness of the hull's collisions, 0-1; applies when the ship next spawns."
 msgstr "Bounciness of the hull's collisions, 0-1; applies when the ship next spawns."
 
 #. Key:	FreeLookYawLimitToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(394)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(394)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(390)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(390)
 msgctxt "SKKBTuningLayout,FreeLookYawLimitToolTip"
 msgid "Free look: how far the view may turn left or right from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 msgstr "Free look: how far the view may turn left or right from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 
 #. Key:	FreeLookPitchLimitToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(398)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(398)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(394)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(394)
 msgctxt "SKKBTuningLayout,FreeLookPitchLimitToolTip"
 msgid "Free look: how far the view may tilt up or down from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 msgstr "Free look: how far the view may tilt up or down from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 
 #. Key:	InvertFreeLookPitchToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(402)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(402)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(398)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(398)
 msgctxt "SKKBTuningLayout,InvertFreeLookPitchToolTip"
 msgid "Reverses the free-look pitch input: pushing forward looks up."
 msgstr "Reverses the free-look pitch input: pushing forward looks up."

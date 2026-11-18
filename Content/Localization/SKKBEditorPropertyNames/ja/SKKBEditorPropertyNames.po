@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-13 07:20\n"
-"PO-Revision-Date: 2026-11-13 07:20\n"
+"POT-Creation-Date: 2026-11-16 08:11\n"
+"PO-Revision-Date: 2026-11-16 08:11\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -201,6 +201,20 @@ msgstr "ピッチ反転"
 msgctxt "UObjectDisplayNames,SKKBScoreEventParams:bRefreshesWindow"
 msgid "Refreshes Window"
 msgstr "コンボ時間リセット"
+
+#. Key:	SKKBExpressway:SetShowGravityRange:bShow
+#. SourceLocation:	Meta-data for key DisplayName of member bShow in SKKBExpressway:SetShowGravityRange (type: BoolProperty, owner: SetShowGravityRange)
+#: Meta-data for key DisplayName of member bShow in SKKBExpressway:SetShowGravityRange (type: BoolProperty, owner: SetShowGravityRange)
+msgctxt "UObjectDisplayNames,SKKBExpressway:SetShowGravityRange:bShow"
+msgid "Show"
+msgstr ""
+
+#. Key:	SKKBExpressway:bShowGravityRange
+#. SourceLocation:	Meta-data for key DisplayName of member bShowGravityRange in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member bShowGravityRange in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:bShowGravityRange"
+msgid "Show Gravity Range"
+msgstr ""
 
 #. Key:	FlightControlParams:CameraBurnShakeAmplitude
 #. SourceLocation:	Meta-data for key DisplayName of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -559,6 +573,13 @@ msgctxt "UObjectDisplayNames,ESKKBSettleKind"
 msgid "ESKKBSettle Kind"
 msgstr "コンボ確定の理由"
 
+#. Key:	SKKBExpressway:FieldMaterial
+#. SourceLocation:	Meta-data for key DisplayName of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:FieldMaterial"
+msgid "Field Material"
+msgstr ""
+
 #. Key:	FlightBodyParams
 #. SourceLocation:	Meta-data for key DisplayName of member FlightBodyParams in None (type: ScriptStruct, owner: FlightBodyParams)
 #: Meta-data for key DisplayName of member FlightBodyParams in None (type: ScriptStruct, owner: FlightBodyParams)
@@ -636,12 +657,40 @@ msgctxt "UObjectDisplayNames,FlightBodyParams:Friction"
 msgid "Friction"
 msgstr "摩擦"
 
-#. Key:	SKKBExpresswayTuning:FunnelLengthM
-#. SourceLocation:	Meta-data for key DisplayName of member FunnelLengthM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member FunnelLengthM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:FunnelLengthM"
+#. Key:	SKKBExpressway:FunnelA
+#. SourceLocation:	Meta-data for key DisplayName of member FunnelA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member FunnelA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:FunnelA"
+msgid "Funnel A"
+msgstr ""
+
+#. Key:	SKKBExpressway:FunnelB
+#. SourceLocation:	Meta-data for key DisplayName of member FunnelB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member FunnelB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:FunnelB"
+msgid "Funnel B"
+msgstr ""
+
+#. Key:	SKKBExpressway:FunnelLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member FunnelLengthM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member FunnelLengthM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:FunnelLengthM"
 msgid "Funnel Length M"
 msgstr "漏斗の長さ"
+
+#. Key:	SKKBExpressway:GateA
+#. SourceLocation:	Meta-data for key DisplayName of member GateA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateA"
+msgid "Gate A"
+msgstr "ゲート A"
+
+#. Key:	SKKBExpressway:GateB
+#. SourceLocation:	Meta-data for key DisplayName of member GateB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateB"
+msgid "Gate B"
+msgstr "ゲート B"
 
 #. Key:	SKKBExpresswayTuning:GateExitDecelMs2
 #. SourceLocation:	Meta-data for key DisplayName of member GateExitDecelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -650,19 +699,61 @@ msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateExitDecelMs2"
 msgid "Gate Exit Decel Ms 2"
 msgstr "ゲート出口の減速度"
 
-#. Key:	SKKBExpresswayTuning:GateFieldRadiusM
-#. SourceLocation:	Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateFieldRadiusM"
+#. Key:	SKKBExpressway:GateFieldRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateFieldRadiusM"
 msgid "Gate Field Radius M"
 msgstr "ゲートの引力範囲"
 
-#. Key:	SKKBExpresswayTuning:GateRadiusM
-#. SourceLocation:	Meta-data for key DisplayName of member GateRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member GateRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateRadiusM"
+#. Key:	SKKBExpressway:GateFieldSphereA
+#. SourceLocation:	Meta-data for key DisplayName of member GateFieldSphereA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateFieldSphereA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateFieldSphereA"
+msgid "Gate Field Sphere A"
+msgstr ""
+
+#. Key:	SKKBExpressway:GateFieldSphereB
+#. SourceLocation:	Meta-data for key DisplayName of member GateFieldSphereB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateFieldSphereB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateFieldSphereB"
+msgid "Gate Field Sphere B"
+msgstr ""
+
+#. Key:	SKKBExpressway:GateMaterial
+#. SourceLocation:	Meta-data for key DisplayName of member GateMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateMaterial"
+msgid "Gate Material"
+msgstr ""
+
+#. Key:	SKKBExpressway:GateRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member GateRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateRadiusM"
 msgid "Gate Radius M"
 msgstr "ゲートの半径"
+
+#. Key:	SKKBExpressway:GateRingA
+#. SourceLocation:	Meta-data for key DisplayName of member GateRingA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateRingA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateRingA"
+msgid "Gate Ring A"
+msgstr ""
+
+#. Key:	SKKBExpressway:GateRingB
+#. SourceLocation:	Meta-data for key DisplayName of member GateRingB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateRingB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateRingB"
+msgid "Gate Ring B"
+msgstr ""
+
+#. Key:	SKKBExpressway:GateRingMesh
+#. SourceLocation:	Meta-data for key DisplayName of member GateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member GateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:GateRingMesh"
+msgid "Gate Ring Mesh"
+msgstr ""
 
 #. Key:	FlightBodyParams:GroundClearance
 #. SourceLocation:	Meta-data for key DisplayName of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -719,6 +810,34 @@ msgstr "着陸判定の最大角速度"
 msgctxt "UObjectDisplayNames,FlightBodyParams:LandedMaxSpeed"
 msgid "Landed Max Speed"
 msgstr "着陸判定の最大速度"
+
+#. Key:	SKKBExpressway:MarkerMaterial
+#. SourceLocation:	Meta-data for key DisplayName of member MarkerMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member MarkerMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:MarkerMaterial"
+msgid "Marker Material"
+msgstr ""
+
+#. Key:	SKKBExpressway:Markers
+#. SourceLocation:	Meta-data for key DisplayName of member Markers in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member Markers in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:Markers"
+msgid "Markers"
+msgstr ""
+
+#. Key:	SKKBExpressway:MarkerSizeM
+#. SourceLocation:	Meta-data for key DisplayName of member MarkerSizeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member MarkerSizeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:MarkerSizeM"
+msgid "Marker Size M"
+msgstr ""
+
+#. Key:	SKKBExpressway:MarkerSpacingM
+#. SourceLocation:	Meta-data for key DisplayName of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:MarkerSpacingM"
+msgid "Marker Spacing M"
+msgstr ""
 
 #. Key:	FlightControlParams:MaxAngularAccel
 #. SourceLocation:	Meta-data for key DisplayName of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -909,6 +1028,13 @@ msgctxt "UObjectDisplayNames,SKKBScoreTuning:Score"
 msgid "Score"
 msgstr "スコア"
 
+#. Key:	SKKBExpressway:SetShowGravityRange
+#. SourceLocation:	Meta-data for key DisplayName of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
+#: Meta-data for key DisplayName of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
+msgctxt "UObjectDisplayNames,SKKBExpressway:SetShowGravityRange"
+msgid "Set Show Gravity Range"
+msgstr ""
+
 #. Key:	SKKBScoreParams:SharpTurn
 #. SourceLocation:	Meta-data for key DisplayName of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
 #: Meta-data for key DisplayName of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
@@ -950,6 +1076,13 @@ msgstr "シャープターン旋回率"
 msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:SideExitFadeS"
 msgid "Side Exit Fade S"
 msgstr "横抜けの減速時間"
+
+#. Key:	SKKBExpressway
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway"
+msgid "SKKBExpressway"
+msgstr ""
 
 #. Key:	SKKBExpresswayTuning
 #. SourceLocation:	Meta-data for key DisplayName of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
@@ -1126,19 +1259,68 @@ msgctxt "UObjectDisplayNames,FlightBodyParams:TriggerDeadzone"
 msgid "Trigger Deadzone"
 msgstr "トリガーデッドゾーン"
 
-#. Key:	SKKBExpresswayTuning:TubeFieldRadiusM
-#. SourceLocation:	Meta-data for key DisplayName of member TubeFieldRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member TubeFieldRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:TubeFieldRadiusM"
+#. Key:	SKKBExpressway:TubeFieldCylinder
+#. SourceLocation:	Meta-data for key DisplayName of member TubeFieldCylinder in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member TubeFieldCylinder in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:TubeFieldCylinder"
+msgid "Tube Field Cylinder"
+msgstr ""
+
+#. Key:	SKKBExpressway:TubeFieldEndSphereA
+#. SourceLocation:	Meta-data for key DisplayName of member TubeFieldEndSphereA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member TubeFieldEndSphereA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:TubeFieldEndSphereA"
+msgid "Tube Field End Sphere A"
+msgstr ""
+
+#. Key:	SKKBExpressway:TubeFieldEndSphereB
+#. SourceLocation:	Meta-data for key DisplayName of member TubeFieldEndSphereB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member TubeFieldEndSphereB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:TubeFieldEndSphereB"
+msgid "Tube Field End Sphere B"
+msgstr ""
+
+#. Key:	SKKBExpressway:TubeFieldRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member TubeFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member TubeFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:TubeFieldRadiusM"
 msgid "Tube Field Radius M"
 msgstr "トンネルの引力範囲"
 
-#. Key:	SKKBExpresswayTuning:TubeRadiusM
-#. SourceLocation:	Meta-data for key DisplayName of member TubeRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member TubeRadiusM in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:TubeRadiusM"
+#. Key:	SKKBExpressway:TubeMaterial
+#. SourceLocation:	Meta-data for key DisplayName of member TubeMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member TubeMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:TubeMaterial"
+msgid "Tube Material"
+msgstr ""
+
+#. Key:	SKKBExpressway:TubeMesh
+#. SourceLocation:	Meta-data for key DisplayName of member TubeMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member TubeMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:TubeMesh"
+msgid "Tube Mesh"
+msgstr ""
+
+#. Key:	SKKBExpressway:TubeMeshAsset
+#. SourceLocation:	Meta-data for key DisplayName of member TubeMeshAsset in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member TubeMeshAsset in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:TubeMeshAsset"
+msgid "Tube Mesh Asset"
+msgstr ""
+
+#. Key:	SKKBExpressway:TubeRadiusM
+#. SourceLocation:	Meta-data for key DisplayName of member TubeRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member TubeRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:TubeRadiusM"
 msgid "Tube Radius M"
 msgstr "トンネルの半径"
+
+#. Key:	SKKBExpressway:Tuning
+#. SourceLocation:	Meta-data for key DisplayName of member Tuning in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member Tuning in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:Tuning"
+msgid "Tuning"
+msgstr "チューニング"
 
 #. Key:	FlightControlParams:TurnRate
 #. SourceLocation:	Meta-data for key DisplayName of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

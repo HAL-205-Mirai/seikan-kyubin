@@ -1,9 +1,10 @@
 # Expressway
 
 An expressway is an `ASKKBExpressway` actor: two gates a planner drags in the level, a shaped corridor between them
-(two funnels and a tube), a pull field around the whole shape, and a flow that carries a ship along the axis. All
-its numbers are in a `USKKBExpresswayTuning` asset; every expressway points at the shared
-`/Game/Expressway/DA_ExpresswayTuning` by default, and one that points at its own copy flies different numbers.
+(two funnels and a tube), a pull field around the whole shape, and a flow that carries a ship along the axis. The
+shape belongs to the actor; the feel — the pull, the flow and the exits — is in a `USKKBExpresswayTuning` asset.
+Every expressway points at the shared `/Game/Expressway/DA_ExpresswayTuning` by default, and one that points at its
+own copy flies different feel numbers.
 
 The ship side is `USKKBExpresswayRiderComponent`, added to the game ship as `ExpresswayRider`. It decides every
 frame where the ship is (free, captured, riding or cooling down after a gate) and applies the frame's levers: the
@@ -14,7 +15,8 @@ flow, pull and slide as carried velocities, the hit recovery as a speed override
 - **Shape.** Along the axis an expressway is gate A, funnel, tube, funnel, gate B. The corridor's radius tapers
   from the gate's opening radius to the tube radius over each funnel's length, then stays at the tube radius. With
   `FunnelLengthM` 0 the gate sits on the tube's mouth and the corridor is a straight cylinder. A ship counts as in
-  the corridor when it is between the two gate planes and inside that radius.
+  the corridor when it is between the two gate planes and inside that radius. The shape numbers are on the actor
+  (`Expressway|Shape`), so editing one expressway leaves the others alone.
 - **Fields.** Each gate has a sphere field (`GateFieldRadiusM`) and the tube has a capsule field
   (`TubeFieldRadiusM`) that reaches one field radius past each mouth. Overlapping fields take the stronger one. A
   ship in a field is *captured*; the pull is an acceleration toward the nearest point of the axis (toward the gate
@@ -92,10 +94,11 @@ physics thread for a step or two. The carry *snapshot* the rider reads reflects 
 zero at once), while the body's speed can lag by those steps. This is deliberate and harmless: the clear never
 jolts the ship, and the speed override takes over immediately.
 
-## Tuning fields
+## Shape (per expressway)
 
-Every field lives in `USKKBExpresswayTuning` (defaults are the C++ class defaults; `SKKBExpresswayTuningDefaults`
-pins them).
+The five shape numbers are on each `ASKKBExpressway`, category `Expressway|Shape`, so a planner changes one
+expressway without touching another one that shares its tuning asset. The gates travel with the actor too (`GateA`
+and `GateB`, below). The defaults are the C++ class defaults, pinned by `SKKBExpresswayShapeDefaults`.
 
 | Field | Unit | Default | Raising it feels like |
 |---|---|---|---|
@@ -104,6 +107,14 @@ pins them).
 | `FunnelLengthM` | m | 0 | The taper from the gate radius to the tube radius gets longer, giving the pull more room to line a ship up; the drawn tube gets shorter. Clamped in play to half the gate-to-gate distance. |
 | `TubeRadiusM` | m | 30 | A wider corridor and drawn tube: easier to stay in, easier to enter from the side. |
 | `TubeFieldRadiusM` | m | 80 | The tube's field reaches farther sideways and past each mouth; more ships are captured. |
+
+## Tuning fields
+
+The feel lives in a `USKKBExpresswayTuning` asset: the pull, the flow and the exits. Defaults are the C++ class
+defaults; `SKKBExpresswayTuningDefaults` pins them.
+
+| Field | Unit | Default | Raising it feels like |
+|---|---|---|---|
 | `PullCurve` | 0-1 over depth | (0,0), (0.5,0.25), (1,1) | The pull's strength along the depth from the field's edge (0) to the corridor (1); a fuller middle pulls harder farther out. |
 | `MaxPullAccelMs2` | m/s^2 | 60 | The pull reaches its target lateral speed faster; a snappier, stiffer approach. |
 | `MaxPullSpeedMs` | m/s | 30 | A stronger lateral grip: harder to fly out, a stiffer ride. A ship's own lateral speed can exceed it. |
@@ -119,9 +130,9 @@ pins them).
 | `SideExitFadeS` | s | 3.0 | The side exit's flow ease is longer and the ship is thrown farther; the slide's hold lasts until the ship leaves the region or this time runs out. 0 absorbs the flow at once. |
 | `HitRecoveryHalfLifeS` | s | 0.3 | The hit's speed recovery lingers longer; the ship flies farther before its own speed is back to its flight limit. 0 or below reads as 0.01 s. |
 
-For a different feel or shape on one expressway, duplicate `DA_ExpresswayTuning`, edit the copy, and assign it to
-that actor's `Tuning` slot. The other expressways keep the shared asset. The gates themselves are on the actor
-instance, not in the asset.
+For a different feel on one expressway, duplicate `DA_ExpresswayTuning`, edit the copy, and assign it to that
+actor's `Tuning` slot. The other expressways keep the shared asset. The shape and the gates are on the actor
+instance, not in the asset: edit `Expressway|Shape` on that actor.
 
 ## Look
 
@@ -164,8 +175,10 @@ placement scaling is unchanged; the ring's mesh follows the same 100 cm conventi
 ## Placement for level designers
 
 - Drag the expressway actor into the level. Its two gates are edit widgets in the actor's own frame: select the
-  actor and move `GateA` and `GateB` in the viewport (or type their world positions). The tube mesh follows in the
-  editor; in play it is placed again from the live numbers.
+  actor and move `GateA` and `GateB` in the viewport (or type their world positions). The five shape numbers
+  (`GateRadiusM`, `GateFieldRadiusM`, `FunnelLengthM`, `TubeRadiusM`, `TubeFieldRadiusM`) are on the actor too, in
+  the `Expressway|Shape` category of its Details panel; changing them changes only that expressway. The tube mesh
+  follows in the editor; in play it is placed again from the live numbers.
 - Keep each gate **150-200 m outside the outermost orbit** of its system. The gate fade still flies about 130 m
   (about 170 m with the trigger held), so a gate closer than that can throw the ship into a planet.
 - Keep the axis within **60 degrees of horizontal** (the ship's maximum pitch is 70 degrees).
@@ -174,7 +187,8 @@ placement scaling is unchanged; the ring's mesh follows the same 100 cm conventi
 - `skkb.Expressway.ShowFields 1` shows every expressway's gravity-range shells while playing (0 hides them); the
   actor's `bShowGravityRange` does the same from the level, including the editor viewport view of the shells.
 - The default numbers are a starting point for feel: the speed and the two exits are meant to be tuned by playing.
-- For a different shape or acceleration on a single expressway, give it its own tuning asset (above).
+- For a different shape on a single expressway, edit its `Expressway|Shape` numbers; for a different feel or
+  acceleration, give it its own tuning asset (above).
 
 ## Known transients
 

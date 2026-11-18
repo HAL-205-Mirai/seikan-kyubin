@@ -28,7 +28,7 @@ namespace SKKBTuningLayout
 	const FName ScoreOtherGroup(TEXT("Other"));
 
 	// The expressway tuning's UPROPERTY categories. The layout shows them in this order rather than the header's.
-	const FName ExpresswayShapeCategory(TEXT("Shape"));
+	// There is no Shape category: the shape lives on each ASKKBExpressway actor (Task 16).
 	const FName ExpresswayFlowCategory(TEXT("Flow"));
 	const FName ExpresswayExitCategory(TEXT("Exit"));
 	const FName ExpresswayPullCategory(TEXT("Pull"));
@@ -223,7 +223,7 @@ namespace SKKBTuningLayout
 	TArrayView<const FName> GetExpresswayCategories()
 	{
 		static const FName ExpresswayCategories[] = {
-			ExpresswayShapeCategory, ExpresswayFlowCategory, ExpresswayExitCategory, ExpresswayPullCategory
+			ExpresswayFlowCategory, ExpresswayExitCategory, ExpresswayPullCategory
 		};
 		return MakeArrayView(ExpresswayCategories);
 	}
@@ -350,10 +350,6 @@ namespace SKKBTuningLayout
 
 	FText GetExpresswayCategoryTitle(FName Group)
 	{
-		if (Group == ExpresswayShapeCategory)
-		{
-			return LOCTEXT("ExpresswayShape", "Shape");
-		}
 		if (Group == ExpresswayFlowCategory)
 		{
 			return LOCTEXT("ExpresswayFlow", "Flow");

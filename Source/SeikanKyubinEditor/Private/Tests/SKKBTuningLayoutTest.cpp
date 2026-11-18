@@ -175,14 +175,12 @@ namespace
 		{ TEXT("AfterburnerEnergyCost"), TEXT("Energy"), nullptr },
 	};
 
-	/** Every field of USKKBExpresswayTuning, in the category the layout shows it in. */
+	/**
+	 * Every field of USKKBExpresswayTuning, in the category the layout shows it in. The shape's five fields are the
+	 * actor's own (category Expressway|Shape), so the tuning asset has no Shape row.
+	 */
 	const FSKKBExpectedSlot GSKKBTuningLayoutExpresswayRows[] =
 	{
-		{ TEXT("GateRadiusM"), TEXT("Shape"), nullptr },
-		{ TEXT("GateFieldRadiusM"), TEXT("Shape"), nullptr },
-		{ TEXT("FunnelLengthM"), TEXT("Shape"), nullptr },
-		{ TEXT("TubeRadiusM"), TEXT("Shape"), nullptr },
-		{ TEXT("TubeFieldRadiusM"), TEXT("Shape"), nullptr },
 		{ TEXT("PullCurve"), TEXT("Pull"), nullptr },
 		{ TEXT("MaxPullAccelMs2"), TEXT("Pull"), nullptr },
 		{ TEXT("MaxPullSpeedMs"), TEXT("Pull"), nullptr },
@@ -551,7 +549,7 @@ void FSKKBTuningLayoutSpec::Define()
 		}
 	});
 
-	It("lays the expressway tuning out as Shape, Flow, Exit, Pull", [this]()
+	It("lays the expressway tuning out as Flow, Exit, Pull", [this]()
 	{
 		USKKBExpresswayTuning* Tuning = NewObject<USKKBExpresswayTuning>(GetTransientPackage());
 		if (!TestNotNull(TEXT("the expressway tuning"), Tuning))
@@ -567,8 +565,9 @@ void FSKKBTuningLayoutSpec::Define()
 		}
 
 		// Pinned by name, not through GetExpresswayCategories: the test must catch the helper's order changing too.
-		const TCHAR* const ExpectedCategories[] = { TEXT("Shape"), TEXT("Flow"), TEXT("Exit"), TEXT("Pull") };
-		TestEqual(TEXT("the expressway layout has four categories"),
+		// The shape is the actor's now (R20), so the tuning has no Shape category.
+		const TCHAR* const ExpectedCategories[] = { TEXT("Flow"), TEXT("Exit"), TEXT("Pull") };
+		TestEqual(TEXT("the expressway layout has three categories"),
 			Rows.CategoryOrder.Num(), int32(UE_ARRAY_COUNT(ExpectedCategories)));
 		for (int32 CategoryIndex = 0;
 			CategoryIndex < Rows.CategoryOrder.Num() && CategoryIndex < UE_ARRAY_COUNT(ExpectedCategories);

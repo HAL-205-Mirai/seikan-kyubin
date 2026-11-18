@@ -6,8 +6,9 @@
 #include "SKKBExpresswayTuning.generated.h"
 
 /**
- * The numbers every expressway flies: the shape of the gates, funnels and tube; the pull that draws a ship onto the
- * axis; the flow that carries it along; and the two exits' decays.
+ * The feel every expressway flies: the pull that draws a ship onto the axis; the flow that carries it along; and the
+ * two exits' decays. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's
+ * Expressway|Shape fields), so two expressways can differ without another asset.
  *
  * Distances are metres, speeds m/s, accelerations m/s^2 and times seconds. An ASKKBExpressway points at one of these
  * assets; fields an asset leaves unedited follow this class's C++ defaults, which
@@ -26,26 +27,6 @@ public:
 	 * The pull's strength along the field, 0-1: 0 at the field's edge, 1 at the corridor's profile.
 	 */
 	const FRichCurve* GetPullCurve() const;
-
-	/** The gate's opening radius, m. Through a funnel (FunnelLengthM above 0) the corridor tapers from this radius to TubeRadiusM; with no funnel the corridor stays at TubeRadiusM and this only sizes the drawn gate and the gate field's full-strength centre. Raising it makes a funneled entrance easier to enter from the side. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shape", meta = (ClampMin = "0"))
-	float GateRadiusM = 30.f;
-
-	/** The radius of the pull field around each gate, m: a sphere centred on the gate. The pull fades from full strength at the gate radius to nothing here. Raising it reaches ships farther out. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shape", meta = (ClampMin = "0"))
-	float GateFieldRadiusM = 80.f;
-
-	/** How far each funnel runs from its gate to the tube's mouth, m. 0 puts the gate on the mouth. A longer funnel gives the pull more room to line a ship up before the tube. Clamped in play to half the gate-to-gate distance. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shape", meta = (ClampMin = "0"))
-	float FunnelLengthM = 0.f;
-
-	/** The tube's radius, m: the corridor and the drawn tube. The funnel mouths taper to it. Raising it makes the corridor easier to stay in. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shape", meta = (ClampMin = "0"))
-	float TubeRadiusM = 30.f;
-
-	/** The radius of the tube's pull field, m: a capsule around the tube from mouth to mouth, reaching this far past each mouth. The pull fades from full strength at the profile to nothing here. Raising it catches ships flying beside the tube. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shape", meta = (ClampMin = "0"))
-	float TubeFieldRadiusM = 80.f;
 
 	/** The pull's strength along the field, 0-1 over the depth from its edge to the corridor; an empty curve reads the depth itself. Raising the middle makes the approach feel stronger farther out. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pull")

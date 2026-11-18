@@ -347,9 +347,9 @@ void ASKKBExpressway::OnConstruction(const FTransform& Transform)
 void ASKKBExpressway::BeginPlay()
 {
 	Super::BeginPlay();
-	// PIE-duplicated and cooked levels skip construction scripts, so OnConstruction has not seen the tuning this play
-	// session reads: place the look again from the live numbers. Idempotent, and it keeps the drawing in step with
-	// GetShape() after a planner edits the asset in an open level.
+	// PIE-duplicated and cooked levels skip construction scripts, so OnConstruction has not seen the shape and tuning
+	// this play session reads: place the look again from the live numbers. Idempotent, and it keeps the drawing in
+	// step with GetShape() after a planner edits the actor's shape in an open level.
 	PlaceTubeMesh();
 }
 
@@ -376,17 +376,17 @@ const USKKBExpresswayTuning& ASKKBExpressway::GetTuning() const
 
 SKKBExpresswayMath::FShape ASKKBExpressway::GetShape() const
 {
-	const USKKBExpresswayTuning& ExpresswayNumbers = GetTuning();
 	const FTransform ExpresswayTransform = GetActorTransform();
 
+	// The shape is this actor's own, so editing one expressway never changes another one that shares its tuning.
 	SKKBExpresswayMath::FShape ExpresswayShape;
 	ExpresswayShape.GateACm = ExpresswayTransform.TransformPosition(GateA);
 	ExpresswayShape.GateBCm = ExpresswayTransform.TransformPosition(GateB);
-	ExpresswayShape.GateRadiusCm = static_cast<double>(ExpresswayNumbers.GateRadiusM) * 100.0;
-	ExpresswayShape.GateFieldRadiusCm = static_cast<double>(ExpresswayNumbers.GateFieldRadiusM) * 100.0;
-	ExpresswayShape.FunnelLengthCm = static_cast<double>(ExpresswayNumbers.FunnelLengthM) * 100.0;
-	ExpresswayShape.TubeRadiusCm = static_cast<double>(ExpresswayNumbers.TubeRadiusM) * 100.0;
-	ExpresswayShape.TubeFieldRadiusCm = static_cast<double>(ExpresswayNumbers.TubeFieldRadiusM) * 100.0;
+	ExpresswayShape.GateRadiusCm = static_cast<double>(GateRadiusM) * 100.0;
+	ExpresswayShape.GateFieldRadiusCm = static_cast<double>(GateFieldRadiusM) * 100.0;
+	ExpresswayShape.FunnelLengthCm = static_cast<double>(FunnelLengthM) * 100.0;
+	ExpresswayShape.TubeRadiusCm = static_cast<double>(TubeRadiusM) * 100.0;
+	ExpresswayShape.TubeFieldRadiusCm = static_cast<double>(TubeFieldRadiusM) * 100.0;
 	return ExpresswayShape;
 }
 
