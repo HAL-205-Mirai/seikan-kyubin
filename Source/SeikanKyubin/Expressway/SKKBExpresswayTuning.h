@@ -29,7 +29,7 @@ public:
 
 	/** The gate's opening radius, m. Through a funnel (FunnelLengthM above 0) the corridor tapers from this radius to TubeRadiusM; with no funnel the corridor stays at TubeRadiusM and this only sizes the drawn gate and the gate field's full-strength centre. Raising it makes a funneled entrance easier to enter from the side. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shape", meta = (ClampMin = "0"))
-	float GateRadiusM = 15.f;
+	float GateRadiusM = 30.f;
 
 	/** The radius of the pull field around each gate, m: a sphere centred on the gate. The pull fades from full strength at the gate radius to nothing here. Raising it reaches ships farther out. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shape", meta = (ClampMin = "0"))
@@ -41,7 +41,7 @@ public:
 
 	/** The tube's radius, m: the corridor and the drawn tube. The funnel mouths taper to it. Raising it makes the corridor easier to stay in. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shape", meta = (ClampMin = "0"))
-	float TubeRadiusM = 15.f;
+	float TubeRadiusM = 30.f;
 
 	/** The radius of the tube's pull field, m: a capsule around the tube from mouth to mouth, reaching this far past each mouth. The pull fades from full strength at the profile to nothing here. Raising it catches ships flying beside the tube. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shape", meta = (ClampMin = "0"))

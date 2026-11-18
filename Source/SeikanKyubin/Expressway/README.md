@@ -81,10 +81,10 @@ pins them).
 
 | Field | Unit | Default | Raising it feels like |
 |---|---|---|---|
-| `GateRadiusM` | m | 15 | A wider gate opening and a wider corridor at a funneled entrance; the gate and its field are drawn larger. With no funnel it only sizes the drawn gate and the field's full-strength centre. |
+| `GateRadiusM` | m | 30 | A wider gate opening and a wider corridor at a funneled entrance; the gate and its field are drawn larger. With no funnel it only sizes the drawn gate and the field's full-strength centre. |
 | `GateFieldRadiusM` | m | 80 | The pull reaches ships farther from a gate. |
 | `FunnelLengthM` | m | 0 | The taper from the gate radius to the tube radius gets longer, giving the pull more room to line a ship up; the drawn tube gets shorter. Clamped in play to half the gate-to-gate distance. |
-| `TubeRadiusM` | m | 15 | A wider corridor and drawn tube: easier to stay in, easier to enter from the side. |
+| `TubeRadiusM` | m | 30 | A wider corridor and drawn tube: easier to stay in, easier to enter from the side. |
 | `TubeFieldRadiusM` | m | 80 | The tube's field reaches farther sideways and past each mouth; more ships are captured. |
 | `PullCurve` | 0-1 over depth | (0,0), (0.5,0.25), (1,1) | The pull's strength along the depth from the field's edge (0) to the corridor (1); a fuller middle pulls harder farther out. |
 | `MaxPullAccelMs2` | m/s^2 | 60 | The pull reaches its target lateral speed faster; a snappier, stiffer approach. |
@@ -99,6 +99,26 @@ pins them).
 For a different feel or shape on one expressway, duplicate `DA_ExpresswayTuning`, edit the copy, and assign it to
 that actor's `Tuning` slot. The other expressways keep the shared asset. The gates themselves are on the actor
 instance, not in the asset.
+
+## Look
+
+The tube is drawn as an open, unlit, two-sided cylinder: the outside is white and the inside grey, and the open ends
+leave the mouths clear. `M_ExpresswayTube` picks the colour per face from `TwoSidedSign`: the mesh's normals point
+outward, so the front face is the outside and reads the `OuterColor` parameter (1, 1, 1, linear); the back face is
+the inside and reads `InnerColor` (0.18, 0.18, 0.18, a middle grey). Crash-test markers line the tube: every
+`MarkerSpacingM` metres from the first funnel's mouth (default 150) a station of eight round yellow-and-black
+quartered targets sits on the wall: four inside it, facing the axis; and four just outside it, facing away, at 0, 90,
+180 and 270 degrees. The inner discs are set back by the disc's bow against the curve, the drop from that circle to a
+facet centre of the 64-sided mesh, plus 5 cm, so neither the curve nor a flat facet can clip their edges. Each target
+is `MarkerSizeM` metres across (default 8). A station is placed only while it still lies before the second mouth;
+`MarkerSpacingM` below 1 m turns the markers off, and a target at least as wide as the tube has no inside position,
+so only its outer markers are drawn.
+
+The look is on the actor, not in the tuning asset, because it is a test visual rather than a planner number:
+`TubeMeshAsset`, `TubeMaterial`, `MarkerMaterial`, `MarkerSpacingM` and `MarkerSizeM` (category `Expressway|Look`).
+The defaults are `/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayTube` and `M_ExpresswayMarker`; the markers are
+drawn on the engine's `Plane`. The tube mesh keeps the engine cylinder's 100 cm across, 100 cm tall convention, so
+the placement scaling is unchanged.
 
 ## Placement for level designers
 

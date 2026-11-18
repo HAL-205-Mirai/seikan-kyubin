@@ -37,6 +37,12 @@ BEGIN_DEFINE_SPEC(FSKKBExpresswayRiderSpec, "SKKB.Expressway.Rider",
 		return SKKBExpresswayTest::SpawnExpressway(World, GateACm, GateBCm, Tuning);
 	}
 
+	/** A sample's lateral offset, cm: 5 m outside the class-default corridor, inside the 80 m field. */
+	static double OutsideCorridorCm()
+	{
+		return (static_cast<double>(GetDefault<USKKBExpresswayTuning>()->TubeRadiusM) + 5.0) * 100.0;
+	}
+
 	/** One frame: the hand-made sample through the ride, its output returned. */
 	FSKKBExpresswayOutput Step(const FSKKBExpresswaySample& Sample)
 	{
@@ -79,7 +85,7 @@ BEGIN_DEFINE_SPEC(FSKKBExpresswayRiderSpec, "SKKB.Expressway.Rider",
 		Rider->ResetRide();
 		if (Stage == 0)
 		{
-			Rider->StepRide(SKKBExpresswayTest::MakeSample(FVector(100000.0, 2000.0, 0.0)));
+			Rider->StepRide(SKKBExpresswayTest::MakeSample(FVector(100000.0, OutsideCorridorCm(), 0.0)));
 			return Rider->GetRide() == ESKKBExpresswayRide::Captured;
 		}
 		Rider->StepRide(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
@@ -97,7 +103,7 @@ BEGIN_DEFINE_SPEC(FSKKBExpresswayRiderSpec, "SKKB.Expressway.Rider",
 		if (Stage == 3)
 		{
 			Rider->StepRide(SKKBExpresswayTest::WithCarries(
-				SKKBExpresswayTest::MakeSample(FVector(100000.0, 2000.0, 0.0), FVector(6000.0, 0.0, 0.0)),
+				SKKBExpresswayTest::MakeSample(FVector(100000.0, OutsideCorridorCm(), 0.0), FVector(6000.0, 0.0, 0.0)),
 				FVector(372.0, 0.0, 0.0), FVector::ZeroVector, FVector(372.0, 0.0, 0.0)));
 			return Rider->GetFlow() == ESKKBExpresswayFlow::SideFade;
 		}
@@ -261,7 +267,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("riding first"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 
 		const FSKKBExpresswayOutput Output = Step(SKKBExpresswayTest::WithCarries(
-			SKKBExpresswayTest::MakeSample(FVector(100000.0, 2000.0, 0.0), FVector(6000.0, 0.0, 0.0)),
+			SKKBExpresswayTest::MakeSample(FVector(100000.0, OutsideCorridorCm(), 0.0), FVector(6000.0, 0.0, 0.0)),
 			FVector(372.0, 0.0, 0.0), FVector::ZeroVector, FVector(372.0, 0.0, 0.0)));
 		TestEqual(TEXT("captured off the corridor"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestEqual(TEXT("the flow fades sideways"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
@@ -374,7 +380,7 @@ void FSKKBExpresswayRiderSpec::Define()
 			- static_cast<float>(SKKBExpresswayMath::FadeRateMs2(300.0, 0.3))) > 0.1f);
 
 		// A frame outside the corridor unlocks the re-entry; inside again it rides.
-		Output = Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 2000.0, 0.0), FVector(36000.0, 0.0, 0.0)));
+		Output = Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, OutsideCorridorCm(), 0.0), FVector(36000.0, 0.0, 0.0)));
 		TestEqual(TEXT("still captured outside the corridor"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 
 		Output = Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(36000.0, 0.0, 0.0)));

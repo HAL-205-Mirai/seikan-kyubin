@@ -1,5 +1,6 @@
 #include "Expressway/SKKBExpressway.h"
 
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -7,6 +8,7 @@
 #include "Engine/World.h"
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -42,6 +44,74 @@ namespace
 		TubeSpan.bVisible = GateDistanceCm >= 1.0 && TubeSpan.LengthCm >= 1.0 && TubeSpan.RadiusCm > 0.0;
 		return TubeSpan;
 	}
+
+	/** The marker discs sit this far inside and outside the tube's wall, so a disc cannot z-fight it. */
+	constexpr double MarkerWallOffsetCm = 5.0;
+
+	/** The tube mesh's flat facets around its circumference: its wall is a 64-gon, not a circle. */
+	constexpr double TubeFacetCount = 64.0;
+
+	/** The shortest marker spacing, cm: below 1 m a typo would make millions of instances. */
+	constexpr double MinMarkerSpacingCm = 100.0;
+
+	/**
+	 * The crash-test markers' world transforms for one tube span: a station every SpacingCm from the first mouth, eight
+	 * discs each - four inside the wall facing the axis and four outside it facing away, at 0, 90, 180 and 270 degrees.
+	 * The plane it is drawn on is 100 cm across in its local XY with its normal on local Z, so a marker's scale is its
+	 * diameter over 100 cm. The span is the same one the tube is drawn from, so the two cannot drift apart.
+	 *
+	 * A flat disc on the inside of a cylinder bows away from the wall by its sagitta, and the drawn wall is a 64-gon
+	 * whose facets sit inside the nominal circle at their centres, so an inner disc is set back by both plus the wall
+	 * clearance; a flatter disc or a rounder wall would push its own edges through a facet. An outer disc cannot be
+	 * clipped by a convex wall, so it stays the clearance outside the surface. A disc at least as wide as the tube
+	 * has no inside position: the inner markers are skipped.
+	 */
+	void AppendExpresswayMarkerTransforms(const FExpresswayTubeSpan& TubeSpan, const double SpacingCm,
+		const double SizeCm, TArray<FTransform>& OutTransforms)
+	{
+		if (!TubeSpan.bVisible || SpacingCm < MinMarkerSpacingCm || SizeCm <= 0.0)
+		{
+			return;
+		}
+
+		const FVector MarkerAxis = TubeSpan.Axis;
+		const FVector Reference = FMath::Abs(MarkerAxis.Z) < 0.9 ? FVector::UpVector : FVector::ForwardVector;
+		const FVector SideY = FVector::CrossProduct(MarkerAxis, Reference).GetSafeNormal();
+		const FVector SideZ = FVector::CrossProduct(MarkerAxis, SideY).GetSafeNormal();
+		const FVector MouthACm = TubeSpan.CentreCm - MarkerAxis * (TubeSpan.LengthCm * 0.5);
+		const double MarkerScale = SizeCm / 100.0;
+
+		// The sagitta of a flat disc of half-size MarkerSizeM/2 against the tube's nominal radius, and the drop from
+		// that circle to a 64-gon facet's centre (R*(1 - cos(pi/64))), plus the clearance: at the defaults (30 m
+		// wall, 8 m disc) the inner discs sit 35.4 cm inside the nominal wall.
+		const double MarkerRadiusCm = SizeCm * 0.5;
+		const double DiscSagittaCm = TubeSpan.RadiusCm
+			- FMath::Sqrt(FMath::Max(TubeSpan.RadiusCm * TubeSpan.RadiusCm - MarkerRadiusCm * MarkerRadiusCm, 0.0));
+		const double FacetSagittaCm = TubeSpan.RadiusCm * (1.0 - FMath::Cos(UE_DOUBLE_PI / TubeFacetCount));
+		const double InnerSetbackCm = DiscSagittaCm + FacetSagittaCm + MarkerWallOffsetCm;
+		const double InnerDistanceCm = TubeSpan.RadiusCm - InnerSetbackCm;
+		const bool bInnerMarkers = MarkerRadiusCm < TubeSpan.RadiusCm && InnerDistanceCm > 0.0;
+
+		for (double AlongCm = SpacingCm; AlongCm < TubeSpan.LengthCm; AlongCm += SpacingCm)
+		{
+			const FVector StationCm = MouthACm + MarkerAxis * AlongCm;
+			for (int32 Quarter = 0; Quarter < 4; ++Quarter)
+			{
+				const double AngleRad = FMath::DegreesToRadians(90.0 * static_cast<double>(Quarter));
+				const FVector Radial = SideY * FMath::Cos(AngleRad) + SideZ * FMath::Sin(AngleRad);
+				if (bInnerMarkers)
+				{
+					// The inner disc faces the axis, set back far enough that the curved wall cannot clip it.
+					OutTransforms.Add(FTransform(FRotationMatrix::MakeFromZ(-Radial).Rotator(),
+						StationCm + Radial * InnerDistanceCm, FVector(MarkerScale, MarkerScale, MarkerScale)));
+				}
+				// The outer disc faces away from the axis, 5 cm off the wall.
+				OutTransforms.Add(FTransform(FRotationMatrix::MakeFromZ(Radial).Rotator(),
+					StationCm + Radial * (TubeSpan.RadiusCm + MarkerWallOffsetCm),
+					FVector(MarkerScale, MarkerScale, MarkerScale)));
+			}
+		}
+	}
 }
 
 #if ENABLE_DRAW_DEBUG
@@ -59,20 +129,42 @@ ASKKBExpressway::ASKKBExpressway()
 	PrimaryActorTick.bCanEverTick = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 
-	// The engine's cylinder is 100 cm tall and 100 cm across, along its local Z: PlaceTubeMesh scales it to the span.
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(
-		TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	// The tube mesh is an open 100 cm tall, 100 cm across cylinder along its local Z, so PlaceTubeMesh scales it to
+	// the span the way it scaled the engine's cylinder. The markers are drawn on the engine's 100 cm plane.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> TubeAssetFinder(
+		TEXT("/Game/Expressway/SM_ExpresswayTube.SM_ExpresswayTube"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TubeMaterialFinder(
+		TEXT("/Game/Expressway/M_ExpresswayTube.M_ExpresswayTube"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MarkerMaterialFinder(
+		TEXT("/Game/Expressway/M_ExpresswayMarker.M_ExpresswayMarker"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MarkerAssetFinder(
+		TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<USKKBExpresswayTuning> SharedTuning(
 		TEXT("/Game/Expressway/DA_ExpresswayTuning.DA_ExpresswayTuning"));
 
+	TubeMeshAsset = TubeAssetFinder.Object;
+	TubeMaterial = TubeMaterialFinder.Object;
+	MarkerMaterial = MarkerMaterialFinder.Object;
+
 	TubeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TubeMesh"));
 	TubeMesh->SetupAttachment(GetRootComponent());
-	TubeMesh->SetStaticMesh(CylinderMesh.Object);
+	TubeMesh->SetStaticMesh(TubeMeshAsset);
+	TubeMesh->SetMaterial(0, TubeMaterial);
 	TubeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	TubeMesh->SetGenerateOverlapEvents(false);
 	TubeMesh->SetCanEverAffectNavigation(false);
 	TubeMesh->SetCastShadow(false);
 	TubeMesh->SetVisibility(false);
+
+	Markers = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Markers"));
+	Markers->SetupAttachment(GetRootComponent());
+	Markers->SetStaticMesh(MarkerAssetFinder.Object);
+	Markers->SetMaterial(0, MarkerMaterial);
+	Markers->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Markers->SetGenerateOverlapEvents(false);
+	Markers->SetCanEverAffectNavigation(false);
+	Markers->SetCastShadow(false);
+	Markers->SetVisibility(false);
 
 	Tuning = SharedTuning.Object;
 }
@@ -125,17 +217,31 @@ SKKBExpresswayMath::FShape ASKKBExpressway::GetShape() const
 	return ExpresswayShape;
 }
 
+int32 ASKKBExpressway::GetMarkerCount() const
+{
+	return Markers ? Markers->GetInstanceCount() : 0;
+}
+
 void ASKKBExpressway::PlaceTubeMesh()
 {
-	if (!TubeMesh)
+	if (!TubeMesh || !Markers)
 	{
 		return;
 	}
 
+	// The look is actor-editable, so every placement applies it to the components: a planner can swap the tube's
+	// mesh or either material and see it at once.
+	TubeMesh->SetStaticMesh(TubeMeshAsset);
+	TubeMesh->SetMaterial(0, TubeMaterial);
+	Markers->SetMaterial(0, MarkerMaterial);
+
 	const FExpresswayTubeSpan TubeSpan = MakeExpresswayTubeSpan(GetShape());
 	TubeMesh->SetVisibility(TubeSpan.bVisible);
+	Markers->SetVisibility(TubeSpan.bVisible);
+	Markers->ClearInstances();
 	if (!TubeSpan.bVisible)
 	{
+		TubeMesh->UpdateBounds();
 		return;
 	}
 
@@ -143,6 +249,12 @@ void ASKKBExpressway::PlaceTubeMesh()
 	TubeMesh->SetWorldLocationAndRotation(TubeSpan.CentreCm, FRotationMatrix::MakeFromZ(TubeSpan.Axis).Rotator());
 	TubeMesh->SetWorldScale3D(FVector(TubeSpan.RadiusCm / 50.0, TubeSpan.RadiusCm / 50.0, TubeSpan.LengthCm / 100.0));
 	TubeMesh->UpdateBounds();
+
+	// The markers are placed from the same span as the tube, so the two cannot drift apart.
+	TArray<FTransform> MarkerTransforms;
+	AppendExpresswayMarkerTransforms(TubeSpan, static_cast<double>(MarkerSpacingM) * 100.0,
+		static_cast<double>(MarkerSizeM) * 100.0, MarkerTransforms);
+	Markers->AddInstances(MarkerTransforms, false, true);
 }
 
 void ASKKBExpressway::DrawDebugShape() const

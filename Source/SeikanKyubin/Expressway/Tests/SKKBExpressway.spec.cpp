@@ -1,12 +1,15 @@
 #include "Misc/AutomationTest.h"
 
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Expressway/ExpresswayMath.h"
 #include "Expressway/SKKBExpressway.h"
 #include "Expressway/SKKBExpresswayTuning.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/Package.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -27,8 +30,10 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 		return ExpresswayTuning;
 	}
 
-	/** Spawns with construction deferred, so Tuning is set before OnConstruction places the tube. */
-	ASKKBExpressway* SpawnExpressway(const FTransform& Where, USKKBExpresswayTuning* ExpresswayTuning)
+	/** Spawns with construction deferred, so Tuning and the look are set before OnConstruction places the tube. */
+	ASKKBExpressway* SpawnExpressway(const FTransform& Where, USKKBExpresswayTuning* ExpresswayTuning,
+		const FVector& GateB = FVector(200000.0, 0.0, 0.0), const float MarkerSpacingM = 150.f,
+		const float MarkerSizeM = 8.f)
 	{
 		if (!World)
 		{
@@ -41,6 +46,9 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 			return nullptr;
 		}
 		Expressway->Tuning = ExpresswayTuning;
+		Expressway->GateB = GateB;
+		Expressway->MarkerSpacingM = MarkerSpacingM;
+		Expressway->MarkerSizeM = MarkerSizeM;
 		Expressway->FinishSpawning(Where);
 		return Expressway;
 	}
@@ -142,11 +150,11 @@ void FExpresswayActorSpec::Define()
 			return;
 		}
 
-		UStaticMesh* Cylinder = TubeMesh->GetStaticMesh();
-		if (TestNotNull(TEXT("the mesh"), Cylinder))
+		UStaticMesh* TubeAsset = TubeMesh->GetStaticMesh();
+		if (TestNotNull(TEXT("the mesh"), TubeAsset))
 		{
-			TestEqualSensitive(TEXT("the engine cylinder"), Cylinder->GetPathName(),
-				FString(TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+			TestEqualSensitive(TEXT("SM_ExpresswayTube"), TubeAsset->GetPathName(),
+				FString(TEXT("/Game/Expressway/SM_ExpresswayTube.SM_ExpresswayTube")));
 		}
 		TestTrue(TEXT("no collision"), TubeMesh->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
 		TestFalse(TEXT("no shadow"), TubeMesh->CastShadow);
@@ -191,6 +199,191 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("below the axis, cm"), SpanBox.Min.Y, -2000.0, 1.0);
 	});
 
+	It("sizes the default crash-test marker at eight metres", [this]()
+	{
+		// The playtest asked for markers twice Task 9's size; the test map's actors do not override it, so they pick
+		// this default up from the class.
+		const ASKKBExpressway* ClassDefaults = GetDefault<ASKKBExpressway>();
+		if (!TestNotNull(TEXT("the class defaults"), ClassDefaults))
+		{
+			return;
+		}
+		TestEqual(TEXT("MarkerSizeM default, m"), ClassDefaults->MarkerSizeM, 8.f);
+	});
+
+	It("places a crash-test station every 150 m, eight markers each", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ExpresswayTuning->FunnelLengthM = 0.f;
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+
+		// A 2000 m tube: stations at 150, 300, ..., 1950 m, thirteen of them, four inside and four outside each.
+		TestEqual(TEXT("thirteen stations of eight markers"), Expressway->GetMarkerCount(), 104);
+	});
+
+	It("counts the marker stations from the first funnel mouth", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ExpresswayTuning->FunnelLengthM = 100.f;
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+
+		// Funnel 100 m on a 2000 m span: the tube runs from Along 100 to 1900 m, so the stations sit at Along
+		// 250, 400, ..., 1750 m, eleven of them.
+		TestEqual(TEXT("eleven stations of eight markers"), Expressway->GetMarkerCount(), 88);
+	});
+
+	It("turns the markers off when the spacing is below one metre", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ExpresswayTuning->FunnelLengthM = 0.f;
+
+		ASKKBExpressway* Zero = SpawnExpressway(
+			FTransform::Identity, ExpresswayTuning, FVector(200000.0, 0.0, 0.0), 0.f);
+		if (!TestNotNull(TEXT("expressway with a zero spacing"), Zero))
+		{
+			return;
+		}
+		TestEqual(TEXT("no markers with a zero spacing"), Zero->GetMarkerCount(), 0);
+
+		// A spacing below a metre is a typo the guard reads as off, not millions of instances.
+		ASKKBExpressway* Tiny = SpawnExpressway(
+			FTransform::Identity, ExpresswayTuning, FVector(200000.0, 0.0, 0.0), 0.5f);
+		if (!TestNotNull(TEXT("expressway with a tiny spacing"), Tiny))
+		{
+			return;
+		}
+		TestEqual(TEXT("no markers below one metre of spacing"), Tiny->GetMarkerCount(), 0);
+	});
+
+	It("places stations at 150 and 300 m on a 305 m expressway", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ExpresswayTuning->FunnelLengthM = 0.f;
+		ASKKBExpressway* Expressway = SpawnExpressway(
+			FTransform::Identity, ExpresswayTuning, FVector(30500.0, 0.0, 0.0));
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+
+		// The Home-Dense lane: a station at 150 m and one at 300 m, but none at 450.
+		TestEqual(TEXT("two stations of eight markers"), Expressway->GetMarkerCount(), 16);
+	});
+
+	It("places the inner markers clear of the curved wall and its facets", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ExpresswayTuning->FunnelLengthM = 0.f;
+		// Explicit, not the class defaults: the defaults are pinned only by TuningDefaults.
+		ExpresswayTuning->TubeRadiusM = 30.f;
+		constexpr float MarkerSizeM = 8.f;
+		ASKKBExpressway* Expressway = SpawnExpressway(
+			FTransform(FRotator(0.0, 37.0, 0.0), FVector(1000.0, -2000.0, 500.0)), ExpresswayTuning,
+			FVector(200000.0, 0.0, 0.0), 150.f, MarkerSizeM);
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		UInstancedStaticMeshComponent* Markers = Expressway->FindComponentByClass<UInstancedStaticMeshComponent>();
+		if (!TestNotNull(TEXT("markers component"), Markers) || !TestTrue(TEXT("markers placed"),
+			Expressway->GetMarkerCount() > 0))
+		{
+			return;
+		}
+
+		// The first instance is the inner marker at 0 degrees of the first station and the second is the outer one
+		// there. A flat disc bows away from the inside of the wall by its sagitta, and the drawn wall is a 64-gon
+		// whose facets sit R*(1 - cos(pi/64)) inside the nominal circle at their centres, so the inner disc is set
+		// back by both plus the 5 cm clearance; the outer disc sits 5 cm outside the wall. At R 30 m and an 8 m
+		// disc the terms are 26.786 cm and 3.614 cm, so the inner distance is 2,964.600 cm.
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
+		const double RadiusCm = 3000.0;
+		const double MarkerRadiusCm = static_cast<double>(MarkerSizeM) * 100.0 * 0.5;
+		const double SagittaCm = RadiusCm - FMath::Sqrt(RadiusCm * RadiusCm - MarkerRadiusCm * MarkerRadiusCm);
+		TestEqual(TEXT("the disc's sagitta, cm"), SagittaCm, 26.786, 1.0e-2);
+		const double FacetSagittaCm = RadiusCm * (1.0 - FMath::Cos(UE_DOUBLE_PI / 64.0));
+		TestEqual(TEXT("the facet sagitta, cm"), FacetSagittaCm, 3.614, 1.0e-2);
+
+		FTransform InnerTransform;
+		if (!TestTrue(TEXT("inner instance readable"), Markers->GetInstanceTransform(0, InnerTransform, true)))
+		{
+			return;
+		}
+		const FVector InnerFromGateA = InnerTransform.GetLocation() - ExpresswayShape.GateACm;
+		const FVector InnerFromAxis = InnerFromGateA - Axis * FVector::DotProduct(InnerFromGateA, Axis);
+		TestEqual(TEXT("inner marker distance from the axis, cm"), InnerFromAxis.Size(), 2964.600, 1.0e-2);
+
+		FTransform OuterTransform;
+		if (!TestTrue(TEXT("outer instance readable"), Markers->GetInstanceTransform(1, OuterTransform, true)))
+		{
+			return;
+		}
+		const FVector OuterFromGateA = OuterTransform.GetLocation() - ExpresswayShape.GateACm;
+		const FVector OuterFromAxis = OuterFromGateA - Axis * FVector::DotProduct(OuterFromGateA, Axis);
+		TestEqual(TEXT("outer marker distance from the axis, cm"), OuterFromAxis.Size(), RadiusCm + 5.0, 1.0e-3);
+	});
+
+	It("keeps only the outer markers when a marker outgrows the tube", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ExpresswayTuning->FunnelLengthM = 0.f;
+		ExpresswayTuning->TubeRadiusM = 30.f;
+		// A 70 m disc is wider than the 30 m tube: it has no inside position at all.
+		ASKKBExpressway* Expressway = SpawnExpressway(
+			FTransform::Identity, ExpresswayTuning, FVector(200000.0, 0.0, 0.0), 150.f, 70.f);
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+
+		// The 2000 m tube makes thirteen stations; with the inner markers skipped, only the four outer markers remain.
+		TestEqual(TEXT("only the outer markers"), Expressway->GetMarkerCount(), 52);
+	});
+
+	It("draws the tube with the new mesh and material and finds the look assets", [this]()
+	{
+		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
+		ExpresswayTuning->FunnelLengthM = 0.f;
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning);
+		if (!TestNotNull(TEXT("expressway"), Expressway) || !TestNotNull(TEXT("tube mesh"),
+			Expressway->GetTubeMesh()))
+		{
+			return;
+		}
+
+		UStaticMeshComponent* TubeMesh = Expressway->GetTubeMesh();
+		UStaticMesh* TubeAsset = TubeMesh->GetStaticMesh();
+		if (TestNotNull(TEXT("the tube mesh asset"), TubeAsset))
+		{
+			TestEqualSensitive(TEXT("SM_ExpresswayTube"), TubeAsset->GetPathName(),
+				FString(TEXT("/Game/Expressway/SM_ExpresswayTube.SM_ExpresswayTube")));
+		}
+		UMaterialInterface* TubeMaterial = TubeMesh->GetMaterial(0);
+		if (TestNotNull(TEXT("the tube material"), TubeMaterial))
+		{
+			TestEqualSensitive(TEXT("M_ExpresswayTube"), TubeMaterial->GetPathName(),
+				FString(TEXT("/Game/Expressway/M_ExpresswayTube.M_ExpresswayTube")));
+		}
+
+		TestNotNull(TEXT("SM_ExpresswayTube loads"),
+			LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Expressway/SM_ExpresswayTube.SM_ExpresswayTube")));
+		TestNotNull(TEXT("M_ExpresswayTube loads"),
+			LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Expressway/M_ExpresswayTube.M_ExpresswayTube")));
+		TestNotNull(TEXT("M_ExpresswayMarker loads"),
+			LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Expressway/M_ExpresswayMarker.M_ExpresswayMarker")));
+		TestNotNull(TEXT("T_ExpresswayMarker loads"),
+			LoadObject<UTexture2D>(nullptr, TEXT("/Game/Expressway/T_ExpresswayMarker.T_ExpresswayMarker")));
+	});
+
 	It("hides the mesh when the funnel clamp leaves no tube", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
@@ -204,6 +397,7 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("the math clamps the funnel to half the gates, cm"),
 			SKKBExpresswayMath::FunnelCm(Expressway->GetShape()), 100000.0);
 		TestFalse(TEXT("mesh hidden"), Expressway->GetTubeMesh()->GetVisibleFlag());
+		TestEqual(TEXT("no markers without a tube"), Expressway->GetMarkerCount(), 0);
 	});
 
 	It("survives both gates at one point", [this]()
@@ -234,6 +428,7 @@ void FExpresswayActorSpec::Define()
 		{
 			TestFalse(TEXT("mesh hidden"), Expressway->GetTubeMesh()->GetVisibleFlag());
 		}
+		TestEqual(TEXT("no markers between one point's gates"), Expressway->GetMarkerCount(), 0);
 
 		const SKKBExpresswayMath::FProbe GateProbe = SKKBExpresswayMath::Probe(ExpresswayShape, ExpresswayShape.GateACm);
 		TestFalse(TEXT("probe axis finite"), GateProbe.Axis.ContainsNaN());
