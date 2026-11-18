@@ -22,15 +22,19 @@ struct FExpresswayTubeSpan;
  * between them from an open cylinder, and the tuning asset holding its feel. Crash-test markers line the tube every
  * MarkerSpacingM. The ride reads GetShape() and GetTuning().
  *
- * The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves the whole expressway.
+ * The real look is a Polyfork warp gate standing at each gate, front away from the tube, and a translucent tunnel
+ * wall with a conical entrance from each gate; the camera layer inside it (streaks, a vignette and a scene-colour
+ * fringe) lives on the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning
+ * the actor moves the whole expressway.
+ *
  * The drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the
  * second's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the
  * tube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields
  * and the tube's capsule. All of it is placed from the same FShape as the tube and the markers.
  *
- * The drawn tube, markers, rings and funnels are the debug look: the editor viewport draws them, while play hides them
- * unless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook asks for them. The gravity-range shells keep their own
- * switch.
+ * The drawn tube, markers, rings and funnels are the debug look: the editor viewport draws them while
+ * bShowDebugLookInEditor is on, while play hides them unless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook
+ * asks for them. The gravity-range shells keep their own switch.
  */
 UCLASS()
 class SEIKANKYUBIN_API ASKKBExpressway : public AActor
@@ -90,8 +94,8 @@ public:
 	}
 
 	/**
-	 * The one dynamic material instance the tunnel wall and both tunnel funnels share; null while
-	 * TunnelWallMaterial is cleared, when the wall and the funnels fall back to their mesh's own slot material.
+	 * The one dynamic material instance the tunnel wall and both tunnel funnels share; null while TunnelWallMaterial
+	 * is cleared, when the wall and both tunnel funnels hide: no tunnel material, no tunnel.
 	 */
 	UMaterialInstanceDynamic* GetTunnelMaterial() const;
 
@@ -261,7 +265,8 @@ public:
 
 	/**
 	 * The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the
-	 * world position between the gates. One MID of it is shared by the wall and both tunnel funnels.
+	 * world position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides
+	 * the tunnel (the wall and both funnels).
 	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UMaterialInterface> TunnelWallMaterial;

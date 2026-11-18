@@ -1742,10 +1742,13 @@ void FExpresswayActorSpec::Define()
 
 	It("seats the dish on the ring and tilts it upward", [this]()
 	{
+		// A distinctive tilt, not the default: the test pins the angle the property asks for, not only its sign. A
+		// hard-coded tilt (or a wrong use of the property) fails the magnitude checks below.
+		constexpr float DishTiltDeg = 35.f;
 		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
-			150.f, 8.f, [](ASKKBExpressway& Actor)
+			150.f, 8.f, [DishTiltDeg](ASKKBExpressway& Actor)
 			{
-				Actor.WarpGateDishTiltDeg = 25.f;
+				Actor.WarpGateDishTiltDeg = DishTiltDeg;
 			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
@@ -1765,11 +1768,15 @@ void FExpresswayActorSpec::Define()
 			TestEqual(TEXT("the dish-yaw sits on the ring's socket, cm"),
 				DishYaw->GetComponentTransform().GetLocation(),
 				RingTransform.TransformPosition(FVector(0.0, 0.0, 513.21)), 1.0f);
-			// The dish's opening is its local +Y; the tilt must raise it towards the ring's +Z (usage note section 5).
+			// The dish's opening is its local +Y; a negative roll raises it towards the ring's +Z by exactly the
+			// property's angle (usage note section 5), so the tilt's magnitude is pinned, not only its direction.
+			TestEqual(TEXT("the dish-tilt's relative roll is the negated property"),
+				DishTilt->GetRelativeRotation().Roll, static_cast<double>(-DishTiltDeg), 1.0e-3);
 			const FVector DishOpening = DishTilt->GetComponentTransform().GetUnitAxis(EAxis::Y);
 			const FVector RingUp = RingTransform.GetUnitAxis(EAxis::Z);
-			TestTrue(TEXT("the dish's opening rises towards the ring's +Z"),
-				FVector::DotProduct(DishOpening, RingUp) > 0.0);
+			TestEqual(TEXT("the dish's opening rises by the property's angle"),
+				FVector::DotProduct(DishOpening, RingUp),
+				static_cast<double>(FMath::Sin(FMath::DegreesToRadians(DishTiltDeg))), 1.0e-4);
 		}
 	});
 
@@ -2362,12 +2369,17 @@ void FExpresswayActorSpec::Define()
 		// One MID of the actor's tunnel material, worn by the wall and both funnels.
 		TestTrue(TEXT("the MID follows TunnelWallMaterial"), TunnelMid->Parent == Expressway->TunnelWallMaterial);
 		TestTrue(TEXT("the wall wears the MID"), TunnelWall->GetMaterial(0) == TunnelMid);
+		// The wall and both funnels sort under everything else, so the ship's trails and speed lines stay readable over
+		// them from inside the tunnel (the translucency ruling). Nothing else fails if the -1 is dropped.
+		TestTrue(TEXT("the wall sorts under the other translucency"), TunnelWall->TranslucencySortPriority < 0);
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
 			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
 			if (TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
 			{
 				TestTrue(TEXT("the funnel wears the same MID"), TunnelFunnel->GetMaterial(0) == TunnelMid);
+				TestTrue(TEXT("the funnel sorts under the other translucency"),
+					TunnelFunnel->TranslucencySortPriority < 0);
 			}
 		}
 

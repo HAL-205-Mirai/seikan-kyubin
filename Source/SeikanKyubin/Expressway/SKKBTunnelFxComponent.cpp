@@ -85,6 +85,14 @@ void USKKBTunnelFxComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		return;
 	}
+	// The camera layer belongs to the locally controlled ship, as the speed effects' lines and ribbons do: a ship no
+	// player flies spawns no streaks and gives the camera back its own post-process (no AI ships today, but a second
+	// ship must not put its layer on this machine's view).
+	if (!Ship->IsLocallyControlled())
+	{
+		ApplyFrame(0.f, nullptr, FVector::ZeroVector);
+		return;
+	}
 	// The expressway the ride holds, not the ship's state: a captured or cooling-down ship may still carry the camera
 	// into the tunnel, and a free one has no tunnel at all.
 	const ASKKBExpressway* Expressway = Rider ? Rider->GetExpressway() : nullptr;

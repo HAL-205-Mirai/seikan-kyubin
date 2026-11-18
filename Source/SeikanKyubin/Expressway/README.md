@@ -145,14 +145,14 @@ along the point's own direction. The gate radius and the funnel each have a poin
 point sits at its gate, below the axis (100 cm below when the tube radius is 0), and its line runs back to the
 tube's mouth: pull it outward to move both gates away from the tube and lengthen both funnels equally, so the tube
 and its mouths stay put and its length does not change; pull it inward to bring the gates onto the mouths. The
-value is shown beside the selected point ("Gate radius 30.0 m"). The tube, rings, funnels, markers and
-gravity-range shells rebuild while the handle moves, and the whole drag is one undo step. Dragging a radius point
-away from its centre raises the value; pulling it past the centre clamps it to 0, and the funnel stops at 0 when
-the gates reach the mouths. The points are drawn only with the actor selected and the Move tool active; they leave
-the `GateA`/`GateB` edit widgets and the details panel as they were. Clicking a gate's diamond ends a shape-handle
-selection, so the next drag moves the gate, not the shape. `GateA` starts on the actor's own pivot, so its diamond
-sits under the actor's translate gizmo: click the diamond (press and release) to hand the gizmo to the gate, then
-drag the gizmo; `GateB` has no such overlap.
+value is shown beside the selected point ("Gate radius 30.0 m"). The tube, rings, funnels, markers, gravity-range
+shells, warp gates and the tunnel wall and funnels rebuild while the handle moves, and the whole drag is one undo
+step. Dragging a radius point away from its centre raises the value; pulling it past the centre clamps it to 0, and
+the funnel stops at 0 when the gates reach the mouths. The points are drawn only with the actor selected and the
+Move tool active; they leave the `GateA`/`GateB` edit widgets and the details panel as they were. Clicking a gate's
+diamond ends a shape-handle selection, so the next drag moves the gate, not the shape. `GateA` starts on the actor's
+own pivot, so its diamond sits under the actor's translate gizmo: click the diamond (press and release) to hand the
+gizmo to the gate, then drag the gizmo; `GateB` has no such overlap.
 
 ## Tuning fields
 
@@ -191,10 +191,10 @@ below.
 **Warp gates.** A Polyfork warp gate stands at each gate: a ring whose 368 cm opening is scaled up to
 `GateRadiusM`, with the radar dish hanging from sockets on the ring. Each gate's front (its status lamps and dish
 rest direction) faces away from the tube, so a ship arriving from either direction sees a gate front. The gates'
-frames follow the same slide rule as everything else, so a vertical axis falls back like the debug rings instead of
-producing NaNs. The dish turns about its turntable at `WarpGateDishSpinDegS` in play (the editor viewport keeps it
-still); it is fixed at `WarpGateDishTiltDeg` degrees (0-50; 50 is the design's limit, where the dish starts to hit
-its mount). The ring's energy band (slot 1) and status
+frames follow the same slide rule as everything else, so a vertical axis falls back to world +X up (the slide's
+fallback) instead of producing NaNs. The dish turns about its turntable at `WarpGateDishSpinDegS` in play (the editor
+viewport keeps it still); it is fixed at `WarpGateDishTiltDeg` degrees (0-50; 50 is the design's limit, where the dish
+starts to hit its mount). The ring's energy band (slot 1) and status
 lamps (slot 2) are MIs of `M_SKKBGateGlow` fed from `WarpGateEnergyColor`/`WarpGateEnergyIntensity` and
 `WarpGateLampColor`/`WarpGateLampIntensity`, and they pulse at `WarpGatePulseAmount` (0 steady, 1 the glow
 material's full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The gates
@@ -204,8 +204,11 @@ hide when the gate radius is 0 or both gates meet at one point, like the debug r
 funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the tube radius). One
 material instance of `M_SKKBTunnelWall` is shared by the wall and both funnels: unlit, translucent and two-sided, so
 things outside show through dimmed, and its nebula, light streaks and sparkles are computed from the world position
-between the gates. The colour fades from `TunnelColorA` at gate A to `TunnelColorB` at gate B. `TunnelOpacity` is
-how opaque the densest haze gets (0 invisible, 1 solid) and `TunnelGlow` how brightly it all burns.
+between the gates. It sorts under everything else (`TranslucencySortPriority` -1), so the ship's trails and speed lines
+stay over it when seen from inside; the price is that translucent and additive space objects seen through the wall -
+star glow, atmospheres, rings, cargo glow - are not dimmed by it. The colour fades from `TunnelColorA` at gate A to
+`TunnelColorB` at gate B. `TunnelOpacity` is how opaque the densest haze gets (0 invisible, 1 solid) and
+`TunnelGlow` how brightly it all burns.
 `TunnelStreakDensity` counts the light bands around the circumference - 120 whole bands at 1, rounded, so their
 spacing grows with the tube radius - and `TunnelSparkleDensity` the small twinkles. The funnels stop at the
 half-distance clamp, like the debug funnels. A cleared `TunnelWallMaterial` hides the whole tunnel: the wall's mesh
@@ -214,14 +217,16 @@ back to the ring mesh's own slot material. Nothing collides.
 
 **Camera layer.** The ship's `TunnelFx` (`USKKBTunnelFxComponent`) hangs a Niagara component on the camera and reads
 the expressway the rider holds each frame - a captured or cooling-down ship still carries the camera through the
-tunnel. The camera's own position decides how strongly it reads as inside: it fades in over `TunnelGateFadeM` metres
-past a gate (about 0.2 s at 372 m/s at the default) and `TunnelWallFadeM` metres inside the wall; 0 makes either a
-step. `TunnelStreaksPerSecond` is the streak spawn rate at full strength; the sparkles emitter reads the same rate
-with a spawn probability of 0.2, so it adds about a fifth more particles. The particles are world-still, in a box
-ahead of the camera - the ship's speed makes them stream past - and their flow direction follows the way the ship
-travels, so they come at the camera whichever way it flies. While the camera is inside, its vignette is pushed
-toward `TunnelVignette` (0-2) and its scene-colour fringe toward `TunnelFringe` (0-5), both over the camera's own
-values; on the first frame outside, and on EndPlay, the camera gets its own post-process values back exactly.
+tunnel. The layer runs only for the ship a local player flies: a ship no player controls writes Amount 0 and leaves
+its camera's post-process alone. The camera's own position decides how strongly it reads as inside: it fades in
+over `TunnelGateFadeM` metres past a gate (about 0.2 s at 372 m/s at the default) and `TunnelWallFadeM` metres inside
+the wall; 0 makes either a step. `TunnelStreaksPerSecond` is the streak spawn rate at full strength; the sparkles
+emitter reads the same rate with a spawn probability of 0.2, so it adds about a fifth more particles. The particles
+are world-still, in a box ahead of the camera - the ship's speed makes them stream past - and their flow direction
+follows the way the ship travels, so they come at the camera whichever way it flies. While the camera is inside, its
+vignette is pushed toward `TunnelVignette` (0-2) and its scene-colour fringe toward `TunnelFringe` (0-5), both over
+the camera's own values; on the first frame outside, and on EndPlay, the camera gets its own post-process values
+back exactly.
 
 ### Debug look
 
@@ -328,7 +333,7 @@ split into ring and radar parts at their pivots, glow material slots separated);
   actor and move `GateA` and `GateB` in the viewport (or type them in the actor's frame, in centimetres). The five
   shape numbers (`GateRadiusM`, `GateFieldRadiusM`, `FunnelLengthM`, `TubeRadiusM`, `TubeFieldRadiusM`) are on the
   actor too, in the `Expressway|Shape` category of its Details panel; changing them changes only that expressway.
-  The tube mesh follows in the editor; in play it is placed again from the live numbers.
+  The whole look follows in the editor; in play it is placed again from the live numbers.
 - Keep each gate **150-200 m outside the outermost orbit** of its system. A gate exit now carries the ship on: about
   558 m at the defaults (372 m/s over `GateExitFadeS` 3 s), plus whatever speed the ship has of its own, so it flies
   into the system beyond the gate and past the first orbit. Check what lies on the lane behind each gate; a shorter
@@ -366,7 +371,7 @@ and the gate exit. Both the test map and its probe lane are temporary: once the 
 the map (the lane actor in it goes with it).
 
 The tools that build and fly it live outside the repository in `_tools\SKKBExpressway\t7\` (the map builder, a PIE
-smoke test that also captures the debug drawing, and the 13-case PIE probe with its 73 checks).
+smoke test that also captures the debug drawing, and the 12-case PIE probe with its 74 checks).
 
 The map was rebuilt from the current `L_SolarSystem` after the systems moved (tools in
 `_tools\SKKBExpressway\map-refresh\`): the systems are now about 1660-1700 m apart edge to edge, so each tube is

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-19 06:10\n"
-"PO-Revision-Date: 2026-11-19 06:10\n"
+"POT-Creation-Date: 2026-11-19 06:11\n"
+"PO-Revision-Date: 2026-11-19 06:11\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -1018,7 +1018,7 @@ msgstr "横から抜けた後、流れがなめらかに止まるまでの時間
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway"
-msgid "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a tube drawn\nbetween them from an open cylinder, and the tuning asset holding its feel. Crash-test markers line the tube every\nMarkerSpacingM. The ride reads GetShape() and GetTuning().\n\nThe gates are in the actor's own frame, in centimetres, so moving or turning the actor moves the whole expressway.\nThe drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the\ntube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields\nand the tube's capsule. All of it is placed from the same FShape as the tube and the markers.\n\nThe drawn tube, markers, rings and funnels are the debug look: the editor viewport draws them, while play hides them\nunless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook asks for them. The gravity-range shells keep their own\nswitch."
+msgid "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a tube drawn\nbetween them from an open cylinder, and the tuning asset holding its feel. Crash-test markers line the tube every\nMarkerSpacingM. The ride reads GetShape() and GetTuning().\n\nThe real look is a Polyfork warp gate standing at each gate, front away from the tube, and a translucent tunnel\nwall with a conical entrance from each gate; the camera layer inside it (streaks, a vignette and a scene-colour\nfringe) lives on the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning\nthe actor moves the whole expressway.\n\nThe drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the\ntube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields\nand the tube's capsule. All of it is placed from the same FShape as the tube and the markers.\n\nThe drawn tube, markers, rings and funnels are the debug look: the editor viewport draws them while\nbShowDebugLookInEditor is on, while play hides them unless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook\nasks for them. The gravity-range shells keep their own switch."
 msgstr ""
 
 #. Key:	SKKBExpresswayTuning
@@ -1312,7 +1312,7 @@ msgstr "トンネルの壁の内側にこの距離（m）入ると、カメラ�
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelWallMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelWallMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelWallMaterial"
-msgid "The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the\nworld position between the gates. One MID of it is shared by the wall and both tunnel funnels."
+msgid "The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the\nworld position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides\nthe tunnel (the wall and both funnels)."
 msgstr ""
 
 #. Key:	FlightControlParams:TurnRate

@@ -22,7 +22,7 @@ namespace SKKBExpresswayLook
 	 * location is the gate's, local +Y is outward (A: from B toward A; B: from A toward B, so each gate faces away
 	 * from the tunnel) and local +Z is the SlideFrame Up of that outward direction (world +Z without its outward
 	 * part, world +X when the axis is vertical). The scale is uniform, GateRadiusCm / WarpGateInnerRadiusCm, and 0
-	 * when the gate radius is 0 or below. With both gates at one point the axis falls back to +X, like the math's,
+	 * when the gate radius is 0 or below. With the gates under 1 cm apart the axis falls back to +X, like the math's,
 	 * so A's front is -X and B's is +X.
 	 */
 	SEIKANKYUBIN_API FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex);

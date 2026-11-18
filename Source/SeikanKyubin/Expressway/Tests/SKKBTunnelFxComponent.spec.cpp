@@ -8,6 +8,7 @@
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "Expressway/SKKBTunnelFxComponent.h"
 #include "Expressway/Tests/SKKBExpresswayTestWorld.h"
+#include "FlightTestPlayerController.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "NiagaraTypes.h"
@@ -91,6 +92,21 @@ BEGIN_DEFINE_SPEC(FSKKBTunnelFxComponentSpec, "SKKB.Expressway.TunnelFx",
 		{
 			Ship->DispatchBeginPlay();
 		}
+	}
+
+	/** Gives the ship a local player; true when it then reads as locally controlled. */
+	bool PossessShip()
+	{
+		AFlightTestPlayerController* Controller = World ? World->SpawnActor<AFlightTestPlayerController>() : nullptr;
+		if (!Controller || !Ship)
+		{
+			return false;
+		}
+		// A bare world has no game mode or net driver: APlayerController::IsLocalController then counts only a
+		// controller with a ULocalPlayer, so mark it local the way GameModeBase does.
+		Controller->SetAsLocalPlayerController();
+		Controller->Possess(Ship);
+		return Ship->IsLocallyControlled();
 	}
 
 	/** One frame of the camera layer's own tick. */
@@ -236,6 +252,12 @@ void FSKKBTunnelFxComponentSpec::Define()
 		{
 			return;
 		}
+		// Locally controlled, so the tick reaches the rider and finds no expressway; without this it would stop at
+		// the local-control gate and never test the no-expressway path the name describes.
+		if (!TestTrue(TEXT("the ship is locally controlled"), PossessShip()))
+		{
+			return;
+		}
 		StartShip();
 		TestNotNull(TEXT("the streaks"), TunnelFx->GetStreaks());
 		TickTunnel();
@@ -278,6 +300,10 @@ void FSKKBTunnelFxComponentSpec::Define()
 		{
 			return;
 		}
+		if (!TestTrue(TEXT("the ship is locally controlled"), PossessShip()))
+		{
+			return;
+		}
 		StartShip();
 		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, FVector(200000.0, 0.0, 0.0),
 			FLinearColor(0.1f, 0.55f, 1.f, 1.f), FLinearColor(1.f, 0.4f, 0.55f, 1.f));
@@ -305,6 +331,10 @@ void FSKKBTunnelFxComponentSpec::Define()
 	It("shows while the rider is captured or cooling down", [this]()
 	{
 		if (!TunnelFx || !Rider)
+		{
+			return;
+		}
+		if (!TestTrue(TEXT("the ship is locally controlled"), PossessShip()))
 		{
 			return;
 		}
@@ -347,6 +377,10 @@ void FSKKBTunnelFxComponentSpec::Define()
 	It("reads the expressway it is in", [this]()
 	{
 		if (!TunnelFx)
+		{
+			return;
+		}
+		if (!TestTrue(TEXT("the ship is locally controlled"), PossessShip()))
 		{
 			return;
 		}
@@ -425,9 +459,56 @@ void FSKKBTunnelFxComponentSpec::Define()
 			-FlowAxis, 1.0e-4);
 	});
 
+	It("spawns nothing for a ship no player controls locally", [this]()
+	{
+		if (!TunnelFx)
+		{
+			return;
+		}
+		StartShip();
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, FVector(200000.0, 0.0, 0.0),
+			FLinearColor(0.1f, 0.55f, 1.f, 1.f), FLinearColor(1.f, 0.4f, 0.55f, 1.f));
+		if (!TestNotNull(TEXT("expressway"), Expressway) || !TestTrue(TEXT("the rider rides"), HandTo(Expressway)))
+		{
+			return;
+		}
+		// The camera is mid-tube, where the place alone reads as fully inside, and has post-process values of its own.
+		SetCameraPostProcess(true, 0.2f, false, 0.7f);
+		Camera->SetWorldLocation(MidCm(Expressway));
+		TestFalse(TEXT("no player controls the ship"), Ship->IsLocallyControlled());
+		TickTunnel();
+		TestEqual(TEXT("no controller: no amount"), TunnelFx->GetAmount(), 0.f);
+		TestEqual(TEXT("no controller: no streaks"),
+			FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 0.f);
+		TestTrue(TEXT("no controller: the vignette flag is untouched"),
+			Camera->PostProcessSettings.bOverride_VignetteIntensity);
+		TestEqual(TEXT("no controller: the camera's own vignette"),
+			Camera->PostProcessSettings.VignetteIntensity, 0.2f, 1.0e-6f);
+		TestFalse(TEXT("no controller: the fringe flag is untouched"),
+			Camera->PostProcessSettings.bOverride_SceneFringeIntensity);
+		TestEqual(TEXT("no controller: the camera's own fringe"),
+			Camera->PostProcessSettings.SceneFringeIntensity, 0.7f, 1.0e-6f);
+
+		// A local player's ship does show the tunnel: the controller decides, not the camera's place.
+		if (!TestTrue(TEXT("a local player controls the ship"), PossessShip()))
+		{
+			return;
+		}
+		TickTunnel();
+		TestEqual(TEXT("with a controller: the full amount"), TunnelFx->GetAmount(), 1.f);
+		TestEqual(TEXT("with a controller: the full spawn rate"),
+			FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 600.f);
+		TestEqual(TEXT("with a controller: the vignette is taken over"),
+			Camera->PostProcessSettings.VignetteIntensity, 0.9f, 1.0e-6f);
+	});
+
 	It("fades out and restores the post-process when the rider lets go", [this]()
 	{
 		if (!TunnelFx)
+		{
+			return;
+		}
+		if (!TestTrue(TEXT("the ship is locally controlled"), PossessShip()))
 		{
 			return;
 		}

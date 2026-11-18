@@ -666,7 +666,8 @@ void ASKKBExpressway::ApplyLookAssets()
 	}
 
 	// The real tunnel wears one MID of TunnelWallMaterial, shared by the wall and both funnels, on the same open
-	// cylinder as the debug tube. A cleared material puts the mesh's own slot material back (the MID is null).
+	// cylinder as the debug tube. Clearing the material removes the MID, and PlaceTunnel then hides the wall and both
+	// funnels: no tunnel material, no tunnel.
 	if (TunnelWall)
 	{
 		TunnelWall->SetStaticMesh(TubeMeshAsset);

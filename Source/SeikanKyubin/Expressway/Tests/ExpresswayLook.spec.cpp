@@ -137,6 +137,21 @@ void FExpresswayLookSpec::Define()
 			SKKBExpresswayLook::TunnelInsideAmount(Shape, FVector(100000.0, 2999.0, 0.0), 0.0, 0.0), 1.0);
 	});
 
+	It("follows the smoothstep between a fade's ends", [this]()
+	{
+		const SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
+		// A linear fade would read 0.25 and 0.75 at these points: the smoothstep's eased ends read 0.15625 and
+		// 0.84375. The gate and wall fades are sampled away from their midpoints so the curve itself is pinned.
+		TestEqual(TEXT("a quarter of the gate fade"), SKKBExpresswayLook::TunnelInsideAmount(Shape,
+			FVector(2000.0, 0.0, 0.0), 8000.0, 1000.0), 0.15625, 1.0e-9);
+		TestEqual(TEXT("three quarters of the gate fade"), SKKBExpresswayLook::TunnelInsideAmount(Shape,
+			FVector(6000.0, 0.0, 0.0), 8000.0, 1000.0), 0.84375, 1.0e-9);
+		TestEqual(TEXT("a quarter of the wall fade"), SKKBExpresswayLook::TunnelInsideAmount(Shape,
+			FVector(100000.0, 2750.0, 0.0), 8000.0, 1000.0), 0.15625, 1.0e-9);
+		TestEqual(TEXT("three quarters of the wall fade"), SKKBExpresswayLook::TunnelInsideAmount(Shape,
+			FVector(100000.0, 2250.0, 0.0), 8000.0, 1000.0), 0.84375, 1.0e-9);
+	});
+
 	It("fades at gate B and multiplies the factors", [this]()
 	{
 		const SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
@@ -166,7 +181,7 @@ void FExpresswayLookSpec::Define()
 		TestEqual(TEXT("the funnel clamps to half the length"), SKKBExpresswayMath::FunnelCm(Shape), 100000.0);
 		TestEqual(TEXT("mid-tube"), SKKBExpresswayLook::TunnelInsideAmount(Shape, FVector(100000.0, 0.0, 0.0),
 			8000.0, 1000.0), 1.0, 1.0e-9);
-		// The clamp puts the funnel's mouth on the midpoint, where the profile is the tube's 3000: 4000 cm is
+		// The clamp puts the funnel's mouth on the midpoint, where the profile is the tube's 3000: 2500 cm is
 		// 500 cm short of it, half a wall fade inside.
 		TestEqual(TEXT("half the wall fade at the funnel's mouth"),
 			SKKBExpresswayLook::TunnelInsideAmount(Shape, FVector(100000.0, 2500.0, 0.0), 8000.0, 1000.0), 0.5, 1.0e-9);

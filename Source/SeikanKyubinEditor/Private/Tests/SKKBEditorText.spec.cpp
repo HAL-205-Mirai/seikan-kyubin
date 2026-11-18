@@ -231,8 +231,9 @@ namespace
 	}
 
 	/**
-	 * The ASKKBExpressway functions planners can call from the details panel: a UFUNCTION is not an FProperty, so
-	 * each is found by name and read through its own display name and tooltip. Every name must exist.
+	 * The ASKKBExpressway functions planners call from Blueprint: a UFUNCTION is not an FProperty, so each is found by
+	 * name and read through its own display name and tooltip. Every name must exist. Neither has CallInEditor, so the
+	 * details panel draws no buttons for them; their names and tooltips still matter in the Blueprint function menus.
 	 */
 	void AddSKKBExpresswayFunctionTexts(FAutomationTestBase& Test, TArray<FSKKBEditorText>& Out)
 	{
@@ -621,8 +622,8 @@ void FSKKBEditorTextSpec::Define()
 		TestEqual(TEXT("the expressway actor's thirty-two planner fields are gathered"), ActorFields.Num(), 32);
 		Fields.Append(ActorFields);
 
-		// Functions are not FPropertys: the panel still shows their display names and tooltips, so the two
-		// callable ones are checked the same strict way.
+		// Functions are not FPropertys: the Blueprint function menus still show their display names and tooltips, so the
+		// two callable ones are checked the same strict way.
 		TArray<FSKKBEditorText> ActorFunctions;
 		AddSKKBExpresswayFunctionTexts(*this, ActorFunctions);
 		TestEqual(TEXT("the expressway actor's two callable functions are gathered"), ActorFunctions.Num(), 2);

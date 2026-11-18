@@ -5,6 +5,11 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialInterface.h"
+#include "NiagaraEmitter.h"
+#include "NiagaraEmitterHandle.h"
+#include "NiagaraRendererProperties.h"
+#include "NiagaraSpriteRendererProperties.h"
+#include "NiagaraSystem.h"
 #include "PhysicsEngine/AggregateGeom.h"
 #include "PhysicsEngine/BodySetup.h"
 
@@ -266,6 +271,20 @@ void FWarpGateAssetsSpec::Define()
 			{
 				TestEqual(*FString::Printf(TEXT("%s's Intensity"), Row.AssetName), Intensity, Row.Intensity, 1.0e-4f);
 			}
+			// The energy MI expects 2.0, which is also M_SKKBGateGlow's parent default, so the value above cannot tell
+			// an override from the inherited default: the instance must carry its own Intensity override (the import
+			// script's scalar_parameter_values).
+			bool bHasIntensityOverride = false;
+			for (const FScalarParameterValue& ScalarValue : Instance->ScalarParameterValues)
+			{
+				if (ScalarValue.ParameterInfo.Name == FName(TEXT("Intensity")))
+				{
+					bHasIntensityOverride = true;
+					TestEqual(*FString::Printf(TEXT("%s's own Intensity override"), Row.AssetName),
+						ScalarValue.ParameterValue, Row.Intensity, 1.0e-4f);
+				}
+			}
+			TestTrue(*FString::Printf(TEXT("%s overrides Intensity itself"), Row.AssetName), bHasIntensityOverride);
 		}
 
 		if (!GlowParent)
@@ -354,6 +373,59 @@ void FWarpGateAssetsSpec::Define()
 		TestTrue(TEXT("M_SKKBTunnelWall wires its opacity"), OpacityInput && OpacityInput->Expression);
 #endif // WITH_EDITOR
 	});
+
+#if WITH_EDITOR
+	It("renders the camera streaks with the streak material", [this]()
+	{
+		// The Niagara build script's two sprite renderers both wear M_SKKBTunnelStreak (t6/ns-spec.json). Without them
+		// the camera layer draws nothing while every other spec, which only checks the user parameters, stays green.
+		UNiagaraSystem* System = LoadObject<UNiagaraSystem>(nullptr,
+			TEXT("/Game/Expressway/Tunnel/NS_SKKBTunnelStreaks.NS_SKKBTunnelStreaks"));
+		if (!TestNotNull(TEXT("NS_SKKBTunnelStreaks loads (run _tools\\StarGate\\t6\\build_tunnel_streaks.py)"), System))
+		{
+			return;
+		}
+		UMaterial* StreakMaterial = LoadObject<UMaterial>(nullptr,
+			TEXT("/Game/Expressway/Tunnel/M_SKKBTunnelStreak.M_SKKBTunnelStreak"));
+		if (!TestNotNull(TEXT("M_SKKBTunnelStreak loads (run _tools\\StarGate\\t6\\_make_tunnel_streak_material.py)"),
+			StreakMaterial))
+		{
+			return;
+		}
+
+		int32 SpriteRendererCount = 0;
+		for (const FNiagaraEmitterHandle& EmitterHandle : System->GetEmitterHandles())
+		{
+			const FVersionedNiagaraEmitterData* EmitterData = EmitterHandle.GetEmitterData();
+			if (!EmitterData)
+			{
+				continue;
+			}
+			for (const UNiagaraRendererProperties* Renderer : EmitterData->GetRenderers())
+			{
+				const UNiagaraSpriteRendererProperties* SpriteRenderer = Cast<UNiagaraSpriteRendererProperties>(Renderer);
+				if (!SpriteRenderer)
+				{
+					continue;
+				}
+				++SpriteRendererCount;
+				UMaterialInterface* Material = SpriteRenderer->Material;
+				if (TestNotNull(*FString::Printf(TEXT("sprite renderer %d's material"), SpriteRendererCount), Material))
+				{
+					TestEqualSensitive(*FString::Printf(TEXT("sprite renderer %d wears M_SKKBTunnelStreak"),
+						SpriteRendererCount), Material->GetPathName(),
+						FString(TEXT("/Game/Expressway/Tunnel/M_SKKBTunnelStreak.M_SKKBTunnelStreak")));
+				}
+			}
+		}
+		TestEqual(TEXT("both emitters' sprite renderers"), SpriteRendererCount, 2);
+
+		// The same flags the wall's test pins: the t6 material script makes the streaks unlit, additive and two-sided.
+		TestTrue(TEXT("M_SKKBTunnelStreak is unlit"), StreakMaterial->GetShadingModels().HasShadingModel(MSM_Unlit));
+		TestTrue(TEXT("M_SKKBTunnelStreak is additive"), StreakMaterial->GetBlendMode() == BLEND_Additive);
+		TestTrue(TEXT("M_SKKBTunnelStreak is two-sided"), StreakMaterial->IsTwoSided());
+	});
+#endif // WITH_EDITOR
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

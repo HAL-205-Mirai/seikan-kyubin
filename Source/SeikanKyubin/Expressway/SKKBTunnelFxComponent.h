@@ -29,8 +29,9 @@ namespace SKKBTunnelFxParams
  * it is in the corridor, and the vignette and scene-colour fringe that grow with how strongly it reads as inside.
  * It builds its Niagara component on the camera at BeginPlay, reads the expressway the ship's rider holds each frame
  * (the camera's own place decides how far inside it is, not the ship's), and takes the camera's post-process over and
- * gives it back exactly. The look numbers live on ASKKBExpressway's Expressway|Look, so each expressway can have its
- * own colours.
+ * gives it back exactly. It runs only for the ship a local player flies, as the speed effects do: a ship no player
+ * controls writes Amount 0 and leaves its camera's post-process alone. The look numbers live on ASKKBExpressway's
+ * Expressway|Look, so each expressway can have its own colours.
  */
 UCLASS(ClassGroup = Ship)
 class SEIKANKYUBIN_API USKKBTunnelFxComponent : public UActorComponent
