@@ -110,6 +110,53 @@ void FSkyBlendMathSpec::Define()
 			TestEqual(TEXT("far weight"), W[1], 0.05f, 1e-5f);
 		});
 	});
+
+	Describe("BlendHues", [this]()
+	{
+		const auto Hue = [](const FLinearColor& Colour) { return SkyBlendMath::AtLuminance(Colour, 1.f); };
+
+		It("mixes the hues by their weights", [this, Hue]()
+		{
+			const FLinearColor Mixed = SkyBlendMath::BlendHues({ 0.25f, 0.75f, 0.f }, { FLinearColor::Red, FLinearColor::Blue, FLinearColor::Green });
+			TestTrue(TEXT("mixed"), Mixed.Equals(Hue(FLinearColor::Red) * 0.25f + Hue(FLinearColor::Blue) * 0.75f, 1e-4f));
+		});
+
+		It("does not let a brighter colour outweigh a dimmer one", [this, Hue]()
+		{
+			const FLinearColor Dim(0.2f, 0.3f, 0.6f);
+			const FLinearColor Bright = FLinearColor(0.6f, 0.4f, 0.2f) * 3.f;
+			const FLinearColor Mixed = SkyBlendMath::BlendHues({ 0.5f, 0.5f }, { Dim, Bright });
+			TestTrue(TEXT("halfway between the hues"), Mixed.Equals(Hue(Dim) * 0.5f + Hue(Bright) * 0.5f, 1e-4f));
+			TestEqual(TEXT("luminance 1"), Mixed.GetLuminance(), 1.f, 1e-4f);
+		});
+
+		It("ignores a colour that has no weight", [this, Hue]()
+		{
+			const FLinearColor Mixed = SkyBlendMath::BlendHues({ 1.f }, { FLinearColor::Red, FLinearColor::Blue, FLinearColor::Green });
+			TestTrue(TEXT("first only"), Mixed.Equals(Hue(FLinearColor::Red), 1e-4f));
+		});
+
+		It("gives white without weights", [this]()
+		{
+			TestTrue(TEXT("white"), SkyBlendMath::BlendHues({}, { FLinearColor::Red }).Equals(FLinearColor::White, 1e-5f));
+		});
+	});
+
+	Describe("AtLuminance", [this]()
+	{
+		It("keeps the hue and takes the luminance", [this]()
+		{
+			const FLinearColor Blue(0.2f, 0.4f, 0.8f);
+			const FLinearColor Dim = SkyBlendMath::AtLuminance(Blue, 0.01f);
+			TestEqual(TEXT("luminance"), Dim.GetLuminance(), 0.01f, 1e-5f);
+			TestEqual(TEXT("hue kept"), Dim.B / Dim.R, Blue.B / Blue.R, 1e-3f);
+		});
+
+		It("gives grey for black", [this]()
+		{
+			TestTrue(TEXT("grey"), SkyBlendMath::AtLuminance(FLinearColor::Black, 0.25f).Equals(FLinearColor(0.25f, 0.25f, 0.25f), 1e-5f));
+		});
+	});
 }
 
 #endif

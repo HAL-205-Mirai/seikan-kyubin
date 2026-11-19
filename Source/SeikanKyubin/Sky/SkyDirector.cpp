@@ -1,6 +1,8 @@
 #include "Sky/SkyDirector.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -62,6 +64,7 @@ void ASkyDirector::WriteEditorPreviewWeights()
 {
 	const bool bShowCollectionDefaults = EditorPreviewSlot == ESkyEditorPreview::CollectionDefaults;
 	const int32 PreviewSlot = static_cast<int32>(EditorPreviewSlot) - static_cast<int32>(ESkyEditorPreview::Slot0);
+	WrittenWeights.Init(0.f, SkyBlendMath::SlotCount);
 	for (int32 Slot = 0; Slot < SkyBlendMath::SlotCount; ++Slot)
 	{
 		const FCollectionScalarParameter* Parameter = Collection->GetScalarParameterByName(SkyWeightNames[Slot]);
@@ -69,9 +72,10 @@ void ASkyDirector::WriteEditorPreviewWeights()
 		{
 			continue;
 		}
-		const float Weight = bShowCollectionDefaults ? Parameter->DefaultValue : (Slot == PreviewSlot ? 1.f : 0.f);
-		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, SkyWeightNames[Slot], Weight);
+		WrittenWeights[Slot] = bShowCollectionDefaults ? Parameter->DefaultValue : (Slot == PreviewSlot ? 1.f : 0.f);
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, SkyWeightNames[Slot], WrittenWeights[Slot]);
 	}
+	WriteDistanceFogColour();
 }
 
 void ASkyDirector::BeginPlay()
@@ -157,6 +161,28 @@ void ASkyDirector::WriteWeights(TConstArrayView<float> Weights)
 		const float Weight = Weights.IsValidIndex(Slot) ? Weights[Slot] : 0.f;
 		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, SkyWeightNames[Slot], Weight);
 	}
+	WrittenWeights = Weights;
+	WriteDistanceFogColour();
+}
+
+void ASkyDirector::WriteDistanceFogColour() const
+{
+	if (!DistanceFog)
+	{
+		return;
+	}
+	UExponentialHeightFogComponent* Fog = DistanceFog->GetComponent();
+	const FLinearColor Colour = SkyBlendMath::AtLuminance(GetFogTint(), DistanceFogBrightness);
+	// Sky weights never reach exactly 0, so the colour drifts by tiny amounts each frame; each write rebuilds the fog's render state.
+	if (!Fog->FogInscatteringLuminance.Equals(Colour, 1e-5f))
+	{
+		Fog->SetFogInscatteringColor(Colour);
+	}
+}
+
+FLinearColor ASkyDirector::GetFogTint() const
+{
+	return SkyBlendMath::BlendHues(WrittenWeights, FogTints);
 }
 
 #if WITH_EDITOR

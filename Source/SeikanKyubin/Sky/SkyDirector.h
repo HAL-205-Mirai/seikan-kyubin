@@ -2,8 +2,10 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Sky/SkyBlendMath.h"
 #include "SkyDirector.generated.h"
 
+class AExponentialHeightFog;
 class AStellarSystemActor;
 class APlayerController;
 class UCanvas;
@@ -40,11 +42,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sky", meta=(ClampMin="0")) float TransitionLengthCm = 15000.f;
 	/** Time constant, in seconds, for the sky to follow a change of weights, so a warp fades the sky instead of cutting it; 0 follows at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sky", meta=(ClampMin="0")) float BlendTimeS = 0.f;
+	/** The colour each sky lends to the fog areas, in sky slot order; only its hue counts. White lends none. */
+	UPROPERTY(EditAnywhere, Category="Sky") FLinearColor FogTints[SkyBlendMath::SlotCount] = { FLinearColor::White, FLinearColor::White, FLinearColor::White };
+	/** The level's height fog, used as distance fog: far bodies fade toward the fog tint of the sky around the camera. Empty leaves the fog alone. */
+	UPROPERTY(EditAnywhere, Category="Sky") TObjectPtr<AExponentialHeightFog> DistanceFog;
+	/** Luminance of the distance fog's colour; its hue is the fog tint. */
+	UPROPERTY(EditAnywhere, Category="Sky", meta=(ClampMin="0")) float DistanceFogBrightness = 0.01f;
 	/** Follow viewport camera blends as play does, from the active viewport's camera; any other choice fixes the sky for tuning MPC_Sky. Writes the editor world's collection instance only. */
 	UPROPERTY(EditAnywhere, Category="Sky|Editor") ESkyEditorPreview EditorPreviewSlot = ESkyEditorPreview::FollowViewportCamera;
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual bool ShouldTickIfViewportsOnly() const override;
+
+	/** The hues of FogTints mixed by the sky weights last written, at luminance 1. */
+	FLinearColor GetFogTint() const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -59,6 +70,7 @@ private:
 	FString FindSetupProblem() const;
 	TArray<float> TargetWeightsAt(const FVector& CameraLocation) const;
 	void WriteWeights(TConstArrayView<float> Weights);
+	void WriteDistanceFogColour() const;
 	void TickPlay(float DeltaSeconds);
 	void WriteEditorPreviewWeights();
 #if WITH_EDITOR
@@ -70,4 +82,5 @@ private:
 #endif
 
 	TArray<float> CurrentWeights;
+	TArray<float> WrittenWeights;
 };

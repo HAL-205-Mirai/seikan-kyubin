@@ -61,3 +61,26 @@ double SkyBlendMath::OffsetFromMidpointCm(double FarWeight, double TransitionLen
 	// Two systems: FarWeight = 1 / (1 + exp(dDistance / L)), and dDistance grows by 2 cm per cm moved from the midpoint.
 	return 0.5 * TransitionLengthCm * FMath::Loge(1.0 / FarWeight - 1.0);
 }
+
+FLinearColor SkyBlendMath::BlendHues(TConstArrayView<float> Weights, TConstArrayView<FLinearColor> Colours)
+{
+	if (Weights.IsEmpty())
+	{
+		return FLinearColor::White;
+	}
+
+	FLinearColor Mixed(ForceInitToZero);
+	for (int32 Slot = 0; Slot < FMath::Min(Weights.Num(), Colours.Num()); ++Slot)
+	{
+		Mixed += AtLuminance(Colours[Slot], 1.f) * Weights[Slot];
+	}
+	return Mixed;
+}
+
+FLinearColor SkyBlendMath::AtLuminance(const FLinearColor& Colour, const float Luminance)
+{
+	const float Current = Colour.GetLuminance();
+	if (Current <= UE_SMALL_NUMBER) return FLinearColor(Luminance, Luminance, Luminance);
+	const float Scale = Luminance / Current;
+	return FLinearColor(Colour.R * Scale, Colour.G * Scale, Colour.B * Scale);
+}
