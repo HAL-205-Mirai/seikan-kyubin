@@ -1,8 +1,6 @@
 #include "Sky/SkyDirector.h"
 
 #include "Camera/PlayerCameraManager.h"
-#include "Components/ExponentialHeightFogComponent.h"
-#include "Engine/ExponentialHeightFog.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -75,7 +73,6 @@ void ASkyDirector::WriteEditorPreviewWeights()
 		WrittenWeights[Slot] = bShowCollectionDefaults ? Parameter->DefaultValue : (Slot == PreviewSlot ? 1.f : 0.f);
 		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, SkyWeightNames[Slot], WrittenWeights[Slot]);
 	}
-	WriteDistanceFogColour();
 }
 
 void ASkyDirector::BeginPlay()
@@ -162,22 +159,6 @@ void ASkyDirector::WriteWeights(TConstArrayView<float> Weights)
 		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, SkyWeightNames[Slot], Weight);
 	}
 	WrittenWeights = Weights;
-	WriteDistanceFogColour();
-}
-
-void ASkyDirector::WriteDistanceFogColour() const
-{
-	if (!DistanceFog)
-	{
-		return;
-	}
-	UExponentialHeightFogComponent* Fog = DistanceFog->GetComponent();
-	const FLinearColor Colour = SkyBlendMath::AtLuminance(GetFogTint(), DistanceFogBrightness);
-	// Sky weights never reach exactly 0, so the colour drifts by tiny amounts each frame; each write rebuilds the fog's render state.
-	if (!Fog->FogInscatteringLuminance.Equals(Colour, 1e-5f))
-	{
-		Fog->SetFogInscatteringColor(Colour);
-	}
 }
 
 FLinearColor ASkyDirector::GetFogTint() const
