@@ -26,7 +26,7 @@ BEGIN_DEFINE_SPEC(FSKKBShipTuningSpec, "SKKB.Ship.Tuning",
 	/** The temp assets this test made; AfterEach discards them. */
 	FSKKBShipTempTunings TempTunings;
 
-	/** A USKKBShipTuning asset in /Temp, never the designers' asset (spec 4.8). */
+	/** A USKKBShipTuning asset in /Temp, never the designers' asset. */
 	USKKBShipTuning* MakeTuning()
 	{
 		return TempTunings.Make(TEXT("Tuning"));

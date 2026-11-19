@@ -39,6 +39,7 @@ namespace SKKBTuningLayout
 	extern const FName SizeCategory;
 	extern const FName FlightAndCameraCategory;
 	extern const FName EffectsCategory;
+	extern const FName ModelMotionCategory;
 	extern const FName SKKBBodyCategory;
 
 	/** Subgroup for fields whose Category the layout does not know. */

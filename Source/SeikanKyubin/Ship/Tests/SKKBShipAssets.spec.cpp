@@ -10,6 +10,8 @@
 #include "FlightChaseArmComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Ship/SKKBShipAttachPoints.h"
+#include "Ship/SKKBShipGlowComponent.h"
+#include "Ship/SKKBShipModelMotionComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipTuning.h"
 #include "Ship/Tests/SKKBShipTestTuning.h"
@@ -23,7 +25,7 @@ BEGIN_DEFINE_SPEC(FSKKBShipAssetsSpec, "SKKB.Ship.Assets",
 	/** The temp tunings this test made; AfterEach discards them. */
 	FSKKBShipTempTunings TempTunings;
 
-	/** A USKKBShipTuning asset in /Temp, never the designers' asset (spec 4.8). */
+	/** A USKKBShipTuning asset in /Temp, never the designers' asset. */
 	USKKBShipTuning* MakeTuning()
 	{
 		return TempTunings.Make(TEXT("AssetsTuning"));
@@ -57,7 +59,7 @@ void FSKKBShipAssetsSpec::Define()
 		TempTunings.DiscardAll();
 	});
 
-	It("makes BP_SKKBShip an SKKB ship with the transport model, the collision sphere and the attach points", [this]()
+	It("makes BP_SKKBShip an SKKB ship with the scout model, the collision sphere and the attach points", [this]()
 	{
 		UClass* ShipClass = LoadClass<ASKKBShipPawn>(nullptr, TEXT("/Game/Ship/BP_SKKBShip.BP_SKKBShip_C"));
 		if (!TestNotNull(TEXT("BP_SKKBShip (run git lfs pull, then see Source/SeikanKyubin/Ship/README.md)"), ShipClass))
@@ -70,7 +72,7 @@ void FSKKBShipAssetsSpec::Define()
 			return;
 		}
 		// The Blueprint's numbers come from the asset it flies, so a value the designers change there does not need a
-		// test edit: only the structural relations below are checked against them (spec 4.8).
+		// test edit: only the structural relations below are checked against them.
 		const USKKBShipTuning* ShipNumbers = ShipDefaults->GetShipNumbers();
 		if (!TestNotNull(TEXT("the numbers BP_SKKBShip flies"), ShipNumbers))
 		{
@@ -90,7 +92,7 @@ void FSKKBShipAssetsSpec::Define()
 			}
 		}
 
-		// Decision 11: the body is scaled until its collision sphere has CollisionRadiusM. On the CDO the Body
+		// The body is scaled until its collision sphere has CollisionRadiusM. On the CDO the Body
 		// component has not been constructed with a mesh yet, so ComputeBodyScale measures the authored BodyMesh.
 		if (TestNotNull(TEXT("the ship's body"), ShipDefaults->GetBody())
 			&& TestTrue(TEXT("the collision mesh's sphere radius"), CollisionSphereRadius > 0.f))
@@ -99,7 +101,7 @@ void FSKKBShipAssetsSpec::Define()
 				ShipNumbers->CollisionRadiusM * 100.f / CollisionSphereRadius, 1e-4f);
 		}
 
-		// The model is its own mesh: VisualMesh stays empty and ShipModel shows the transport.
+		// The model is its own mesh: VisualMesh stays empty and ShipModel shows the scout hull.
 		bool bVisualCopiesBody = true;
 		if (TestTrue(TEXT("bVisualCopiesBody property"), DefaultBoolProperty(ShipClass, TEXT("bVisualCopiesBody"), bVisualCopiesBody)))
 		{
@@ -109,8 +111,41 @@ void FSKKBShipAssetsSpec::Define()
 		UStaticMesh* ModelMesh = ShipDefaults->ShipModelMesh.Get();
 		if (TestNotNull(TEXT("ship model mesh"), ModelMesh))
 		{
-			TestEqual(TEXT("the transport model"), ModelMesh->GetPathName(),
-				FString(TEXT("/Game/PolygonSciFiSpace/Meshes/Vehicles/SM_Ship_Transport_01.SM_Ship_Transport_01")));
+			TestEqualSensitive(TEXT("the scout hull"), ModelMesh->GetPathName(),
+				FString(TEXT("/Game/Ship/Scout/SM_SKKBScoutHull.SM_SKKBScoutHull")));
+
+			// The four parts hang on the hull's sockets; the Blueprint sets the scout meshes.
+			const ESKKBShipPart Parts[] = { ESKKBShipPart::WingLeft, ESKKBShipPart::WingRight,
+				ESKKBShipPart::DishBase, ESKKBShipPart::Dish };
+			const TCHAR* PartPaths[] = {
+				TEXT("/Game/Ship/Scout/SM_SKKBScoutWingLeft.SM_SKKBScoutWingLeft"),
+				TEXT("/Game/Ship/Scout/SM_SKKBScoutWingRight.SM_SKKBScoutWingRight"),
+				TEXT("/Game/Ship/Scout/SM_SKKBScoutDishBase.SM_SKKBScoutDishBase"),
+				TEXT("/Game/Ship/Scout/SM_SKKBScoutDish.SM_SKKBScoutDish"),
+			};
+			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Parts); ++Index)
+			{
+				const UStaticMesh* PartMesh = ShipDefaults->GetPartMesh(Parts[Index]);
+				if (TestNotNull(*FString::Printf(TEXT("part %d's mesh"), Index), PartMesh))
+				{
+					TestEqualSensitive(*FString::Printf(TEXT("part %d's asset"), Index), PartMesh->GetPathName(),
+						FString(PartPaths[Index]));
+				}
+			}
+
+			// The whole model at rest, in the hull mesh's frame: every part with a mesh through its socket chain, the
+			// union box and its bounding sphere (945.88 cm before scaling).
+			const FBoxSphereBounds ModelBounds = ShipDefaults->ComputeModelLocalBounds();
+			const FBox WholeBox = ModelBounds.GetBox();
+			TestTrue(*FString::Printf(TEXT("the whole model's box min %s, expected (-756.54, -496, 0)"), *WholeBox.Min.ToString()),
+				WholeBox.Min.Equals(FVector(-756.54, -496.0, 0.0), 2.0));
+			TestTrue(*FString::Printf(TEXT("the whole model's box max %s, expected (756.54, 542.96, 458.18)"), *WholeBox.Max.ToString()),
+				WholeBox.Max.Equals(FVector(756.54, 542.96, 458.18), 2.0));
+			TestEqual(TEXT("the whole model's bounding sphere"), ModelBounds.SphereRadius, 945.88, 2.0);
+
+			// The scout's own motion and glow ride on every SKKB ship (#51).
+			TestNotNull(TEXT("the class default's model motion"), ShipDefaults->ModelMotion.Get());
+			TestNotNull(TEXT("the class default's glow"), ShipDefaults->Glow.Get());
 
 			const FTransform ModelTransform = ShipDefaults->ComputeModelTransform();
 			// The transform stores the rotation as a quaternion, so its rotator comes back wrapped: compare the shortest
@@ -124,14 +159,13 @@ void FSKKBShipAssetsSpec::Define()
 			TestTrue(*FString::Printf(TEXT("uniform scale %s"), *Scale.ToString()),
 				Scale.X > 0.0 && FMath::IsNearlyEqual(Scale.X, Scale.Y, 1e-4) && FMath::IsNearlyEqual(Scale.X, Scale.Z, 1e-4));
 
-			const FBoxSphereBounds ModelBounds = ModelMesh->GetBounds();
 			// The model is sized by ModelRadiusM; the tuning spec pins the design value, this one follows the asset.
 			TestEqual(TEXT("the model's bounding sphere is ModelRadiusM"), ModelBounds.SphereRadius * Scale.X,
 				static_cast<double>(ShipNumbers->ModelRadiusM) * 100.0, 5.0);
 
 			// The anchors follow the model's own half axes: the -90 yaw turns the mesh's Y half axis into the nose and
 			// its X half width into the sides. That needs a known orientation and size, so this part flies a temp
-			// asset with explicit values instead of assuming what the designers' asset holds (spec 4.8).
+			// asset with explicit values instead of assuming what the designers' asset holds.
 			UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
 			ASKKBShipPawn* GeometryShip = World
 				? World->SpawnActor<ASKKBShipPawn>(ShipClass, FTransform::Identity)
@@ -210,7 +244,7 @@ void FSKKBShipAssetsSpec::Define()
 
 	It("makes BP_SKKBShip fly DA_SKKBShipTuning", [this]()
 	{
-		// The designers' asset, read-only here (spec 4.8). A Blueprint saved before #28 keeps its built-in ShipTuning
+		// The designers' asset, read-only here. A Blueprint saved before #28 keeps its built-in ShipTuning
 		// subobject and points Tuning at it, so this is the guard that catches one (Review Focus 3).
 		USKKBShipTuning* Tuning = LoadObject<USKKBShipTuning>(nullptr,
 			TEXT("/Game/Ship/DA_SKKBShipTuning.DA_SKKBShipTuning"));
@@ -261,7 +295,7 @@ void FSKKBShipAssetsSpec::Define()
 
 		// A second instance with a larger collision radius proves the placement check below does not assume scale 1.
 		// The Blueprint flies the designers' DA_SKKBShipTuning, which the test never writes: it gives the instance a
-		// temp asset of its own (spec 4.8).
+		// temp asset of its own.
 		ASKKBShipPawn* Scaled = World->SpawnActor<ASKKBShipPawn>(ShipClass, FTransform::Identity);
 		USKKBShipTuning* ScaledTuning = MakeTuning();
 		if (TestNotNull(TEXT("a scaled BP_SKKBShip"), Scaled)
@@ -295,8 +329,33 @@ void FSKKBShipAssetsSpec::Define()
 					continue;
 				}
 				TestEqualSensitive(*FString::Printf(TEXT("%s: %s's component name"), Which, *Name), Component->GetName(), Name);
-				const USceneComponent* Parent = Row->Parent == ESKKBAttachParent::Body ? Ship->GetBody() : Ship->GetVisualRoot();
-				TestTrue(*FString::Printf(TEXT("%s: %s on its row's parent"), Which, *Name), Component->GetAttachParent() == Parent);
+				// The row and the part meshes say where a point hangs: a wing point on its wing when that wing has a
+				// mesh, else on the visual root; Body points on the body, the rest on the visual root. BP_SKKBShip now
+				// sets both wings (#51), so an instance hangs its wing tips on the wings; the CDO runs no construction
+				// and keeps the constructor's graph - every non-body point on the visual root - though
+				// ResolveAttachParent still answers for an instance, as the Blueprint's meshes (not this run's
+				// construction) decide it.
+				const ESKKBAttachParent ParentKind = SKKBAttachPoints::GetParent(Point);
+				const USceneComponent* InstanceParent = Ship->GetVisualRoot();
+				if (ParentKind == ESKKBAttachParent::Body)
+				{
+					InstanceParent = Ship->GetBody();
+				}
+				else if (ParentKind == ESKKBAttachParent::WingLeft || ParentKind == ESKKBAttachParent::WingRight)
+				{
+					const ESKKBShipPart Wing = ParentKind == ESKKBAttachParent::WingLeft
+						? ESKKBShipPart::WingLeft
+						: ESKKBShipPart::WingRight;
+					InstanceParent = Ship->GetPartMesh(Wing) ? Ship->GetPartComponent(Wing) : Ship->GetVisualRoot();
+				}
+				TestTrue(*FString::Printf(TEXT("%s: %s's resolved parent"), Which, *Name),
+					Ship->ResolveAttachParent(Point) == InstanceParent);
+				const USceneComponent* const ConstructorParent = ParentKind == ESKKBAttachParent::Body
+					? Ship->GetBody()
+					: Ship->GetVisualRoot();
+				TestTrue(*FString::Printf(TEXT("%s: %s on %s"), Which, *Name,
+					Ship == ShipDefaults ? TEXT("the constructor's parent") : TEXT("its resolved parent")),
+					Component->GetAttachParent() == (Ship == ShipDefaults ? ConstructorParent : InstanceParent));
 				if (Ship != ShipDefaults)
 				{
 					// The placed location is in the ship's unscaled frame. A body-parented component's relative
@@ -306,6 +365,18 @@ void FSKKBShipAssetsSpec::Define()
 					TestTrue(*FString::Printf(TEXT("%s: %s placed"), Which, *Name),
 						Unscaled.Equals(Ship->ComputeAttachPointLocation(Point), 0.01));
 				}
+			}
+
+			// Both wings are present on BP_SKKBShip, so each wing tip follows its own wing's swing: this is the
+			// wing-tip rule with nothing missing (the CDO above keeps the constructor's graph instead).
+			if (Ship != ShipDefaults)
+			{
+				const USceneComponent* LeftTip = Ship->GetAttachPoint(ESKKBAttachPoint::WingTipLeft);
+				const USceneComponent* RightTip = Ship->GetAttachPoint(ESKKBAttachPoint::WingTipRight);
+				TestTrue(*FString::Printf(TEXT("%s: the left wing tip hangs on the left wing"), Which),
+					LeftTip && LeftTip->GetAttachParent() == Ship->GetPartComponent(ESKKBShipPart::WingLeft));
+				TestTrue(*FString::Printf(TEXT("%s: the right wing tip hangs on the right wing"), Which),
+					RightTip && RightTip->GetAttachParent() == Ship->GetPartComponent(ESKKBShipPart::WingRight));
 			}
 		}
 		World->DestroyWorld(false);
@@ -365,7 +436,7 @@ void FSKKBShipAssetsSpec::Define()
 			if (TestNotNull(TEXT("the arm is a UFlightChaseArmComponent"), ChaseArm))
 			{
 				// The real Blueprint flies the designers' asset; ChaseArm follows that asset's bChaseCamera, which
-				// the README invites the designers to change, so the test never assumes a constant (spec 4.8).
+				// the README invites the designers to change, so the test never assumes a constant.
 				const USKKBShipTuning* FlownNumbers = Ship->GetShipNumbers();
 				if (TestNotNull(TEXT("the numbers BP_SKKBShip flies"), FlownNumbers))
 				{

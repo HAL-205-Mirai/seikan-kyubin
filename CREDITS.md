@@ -12,3 +12,9 @@ Third-party assets used in this project.
 | `Content/World/Sky/T_SkyGalacticPlane3` | `HDR_galactic_plane_3.hdr` |
 | `Content/World/Sky/T_SkyHazyNebulae` | `HDR_hazy_nebulae.hdr` |
 | `Content/World/Sky/T_SkyWhiteStarNebulae` | `HDR_white_local_star_and_nebulae.hdr` |
+
+## Polyfork Scout Ship
+
+- Scout Ship by Polyfork (https://polyfork.dev/asset/scout-ship-289ccc), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  Modified: landing skids removed, split into hull, wings and radar parts at their pivots, glow material slots separated; hinge sockets added in Unreal.
+  Used as Content/Ship/Scout/SM_SKKBScout*.

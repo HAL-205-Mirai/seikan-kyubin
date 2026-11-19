@@ -84,12 +84,24 @@ void FSKKBShipAttachPointsSpec::Define()
 		if (TestNotNull(TEXT("the wing tips' row"), WingTips))
 		{
 			TestEqual(TEXT("wing tip point"), WingTips->Point, ESKKBAttachPoint::WingTipRight);
-			TestEqual(TEXT("wing tip parent"), WingTips->Parent, ESKKBAttachParent::Visual);
+			TestEqual(TEXT("wing tip parent"), WingTips->Parent, ESKKBAttachParent::WingRight);
 			TestEqual(TEXT("wing tip anchor"), WingTips->Anchor, ESKKBAttachAnchor::Right);
 			TestTrue(*FString::Printf(TEXT("wing tip offset: %s"), *WingTips->OffsetM.ToString()),
-				WingTips->OffsetM.Equals(FVector::ZeroVector, 1e-6));
+				WingTips->OffsetM.Equals(FVector(-0.4714, 0.0, -0.2977), 1e-6));
 			TestEqual(TEXT("wing tip mirror"), WingTips->Mirror, ESKKBAttachPoint::WingTipLeft);
 		}
+	});
+
+	It("gives each point its row's parent, the mirror's wing on the other side", [this]()
+	{
+		TestEqual(TEXT("the cargo muzzle hangs on the body"),
+			SKKBAttachPoints::GetParent(ESKKBAttachPoint::CargoMuzzle), ESKKBAttachParent::Body);
+		TestEqual(TEXT("the right wing tip hangs on the right wing"),
+			SKKBAttachPoints::GetParent(ESKKBAttachPoint::WingTipRight), ESKKBAttachParent::WingRight);
+		TestEqual(TEXT("the left wing tip, the row's mirror, hangs on the left wing"),
+			SKKBAttachPoints::GetParent(ESKKBAttachPoint::WingTipLeft), ESKKBAttachParent::WingLeft);
+		TestEqual(TEXT("the cargo ring hangs on the visual root"),
+			SKKBAttachPoints::GetParent(ESKKBAttachPoint::CargoRing), ESKKBAttachParent::Visual);
 	});
 
 	It("names each point after its enum value and finds it by name, ignoring case", [this]()

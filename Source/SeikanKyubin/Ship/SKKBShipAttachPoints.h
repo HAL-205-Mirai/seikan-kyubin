@@ -13,7 +13,7 @@ enum class ESKKBAttachPoint : uint8
 {
 	/** Where cargo leaves the ship (#14). On the body: it follows the flight direction, not the model's bank. */
 	CargoMuzzle,
-	/** The visible wing tips, for trails (#18). On the visual root: they follow the model's bank and extra pitch. */
+	/** The visible wing tips, for trails (#18). On their wing: they follow its swing and the model's bank and extra pitch; on a ship whose wing mesh is empty, the visual root. */
 	WingTipLeft,
 	WingTipRight,
 	/** The centre of the held cargo ring. On the visual root: the ring follows the model's bank and extra pitch. */
@@ -30,11 +30,15 @@ enum class ESKKBAttachParent : uint8
 	Body,
 	/** The plugin's VisualRoot: also follows the model's bank and extra pitch. */
 	Visual,
+	/** The left wing: follows its swing, and the visual root when the wing has no mesh. */
+	WingLeft,
+	/** The right wing: follows its swing, and the visual root when the wing has no mesh. */
+	WingRight,
 };
 
 /**
  * A place on the visible model, taken from its bounding box in the ship's frame (X forward, Y right, Z up). Every
- * anchor lies on one of the ship's own axes, through the ship's origin; without a model mesh every anchor is the
+ * anchor lies on one of the ship's own axes, through the ship's origin; when no part has bounds, every anchor is the
  * origin.
  */
 UENUM()
@@ -78,6 +82,12 @@ namespace SKKBAttachPoints
 	 * says whether Point is the row's mirror, and is set to false when no row makes Point.
 	 */
 	SEIKANKYUBIN_API const FSKKBAttachPointSpec* FindSpec(ESKKBAttachPoint Point, bool* bOutMirrored = nullptr);
+
+	/**
+	 * The parent Point hangs on: its row's parent, with WingLeft and WingRight swapped for the row's mirror; Body for
+	 * a point without a row.
+	 */
+	SEIKANKYUBIN_API ESKKBAttachParent GetParent(ESKKBAttachPoint Point);
 
 	/** Anchor's location (cm, ship's frame) on a model whose bounding box in the ship's frame is ModelBox. */
 	SEIKANKYUBIN_API FVector GetAnchorLocation(ESKKBAttachAnchor Anchor, const FBox& ModelBox);

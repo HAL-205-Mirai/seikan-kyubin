@@ -14,7 +14,7 @@
 /**
  * A USKKBShipTuning asset in /Temp for a test, named Name: /Temp/SKKBShipTests/<Name>. It is a real, public,
  * standalone asset whose values are the class defaults and whose package is clean; tests never write the designers'
- * DA_SKKBShipTuning (spec 4.8). Give it a unique name per test (a GUID), and release it with DiscardTempShipTuning.
+ * DA_SKKBShipTuning. Give it a unique name per test (a GUID), and release it with DiscardTempShipTuning.
  */
 inline USKKBShipTuning* NewTempShipTuning(const TCHAR* Name)
 {
@@ -42,7 +42,7 @@ inline void DiscardTempShipTuning(USKKBShipTuning* Tuning)
 
 /**
  * A plain UFlightControlTuning (the plugin's own class) asset in /Temp, for the compatibility path. It has to be a
- * real asset: skkb.Tune writes only assets, and a transient object would not be one (spec 4.8).
+ * real asset: skkb.Tune writes only assets, and a transient object would not be one.
  */
 inline UFlightControlTuning* NewTempPlainShipTuning(const TCHAR* Name)
 {

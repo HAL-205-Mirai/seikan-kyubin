@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-18 08:43\n"
-"PO-Revision-Date: 2026-11-18 08:43\n"
+"POT-Creation-Date: 2026-11-18 20:14\n"
+"PO-Revision-Date: 2026-11-18 20:14\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -313,6 +313,34 @@ msgstr "トリガーを離したとき、および最高速度を超えている
 msgctxt "UObjectToolTips,SKKBScoreParams:Delivery"
 msgid "Delivery: BasePoints is points times the chain count n, plus its multiplier step and window refresh."
 msgstr "配送：BasePoints は点数×連鎖数 n です。倍率の増分とコンボ時間のリセットもここで設定します。"
+
+#. Key:	SKKBShipTuning:DishPitchMaxDeg
+#. SourceLocation:	Meta-data for key ToolTip of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchMaxDeg"
+msgid "Radar: the highest angle of the dish's up/down sweep, deg above horizontal (0 = level); above 68 the dish hits the yoke."
+msgstr "レーダー：上下の首振りが一番上になる角度（水平から上向きの角度、度。0 で水平）。68 を超えるとディッシュが支柱に当たります。"
+
+#. Key:	SKKBShipTuning:DishPitchMinDeg
+#. SourceLocation:	Meta-data for key ToolTip of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchMinDeg"
+msgid "Radar: the lowest angle of the dish's up/down sweep, deg above horizontal (0 = level)."
+msgstr "レーダー：上下の首振りが一番下になる角度（水平から上向きの角度、度。0 で水平）。"
+
+#. Key:	SKKBShipTuning:DishPitchPeriodS
+#. SourceLocation:	Meta-data for key ToolTip of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchPeriodS"
+msgid "Radar: how long the dish's up/down sweep takes, lowest to highest and back, s."
+msgstr "レーダー：上下の首振りが一番下から一番上へ行って戻るまでの時間（秒）。"
+
+#. Key:	SKKBShipTuning:DishYawSpeedDegS
+#. SourceLocation:	Meta-data for key ToolTip of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DishYawSpeedDegS"
+msgid "Radar: how fast the dish turns about the vertical axis, deg/s; + is clockwise seen from above, negative counterclockwise."
+msgstr "レーダー：ディッシュが上下軸のまわりを回る速さ（度/秒）。上から見てプラスで時計回り、マイナスで反時計回りです。"
 
 #. Key:	SKKBScoreParams:Drift
 #. SourceLocation:	Meta-data for key ToolTip of member Drift in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
@@ -629,6 +657,34 @@ msgctxt "UObjectToolTips,SKKBExpressway:GateRingMesh"
 msgid "The gate rings' mesh: a torus around local Z, major radius 50 cm, minor radius 1 cm."
 msgstr ""
 
+#. Key:	SKKBShipTuning:GlowCanopyIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member GlowCanopyIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member GlowCanopyIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:GlowCanopyIntensity"
+msgid "Glow: the canopy glass's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off."
+msgstr "発光：キャノピーガラスの明るさ。プレイ中はマテリアルインスタンスの Intensity をこの値で上書きします（インスタンス側の値はエディタのプレビュー用）。0 で消灯。"
+
+#. Key:	SKKBShipTuning:GlowFeedBallIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member GlowFeedBallIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member GlowFeedBallIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:GlowFeedBallIntensity"
+msgid "Glow: the radar tip's (feed ball's) brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off."
+msgstr "発光：レーダー先端の小球の明るさ。プレイ中はマテリアルインスタンスの Intensity をこの値で上書きします（インスタンス側の値はエディタのプレビュー用）。0 で消灯。"
+
+#. Key:	SKKBShipTuning:GlowNoseLensIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member GlowNoseLensIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member GlowNoseLensIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:GlowNoseLensIntensity"
+msgid "Glow: the nose light's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off."
+msgstr "発光：機首ライトの明るさ。プレイ中はマテリアルインスタンスの Intensity をこの値で上書きします（インスタンス側の値はエディタのプレビュー用）。0 で消灯。"
+
+#. Key:	SKKBShipTuning:GlowThrusterIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member GlowThrusterIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member GlowThrusterIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:GlowThrusterIntensity"
+msgid "Glow: the thruster's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off."
+msgstr "発光：推進器の明るさ。プレイ中はマテリアルインスタンスの Intensity をこの値で上書きします（インスタンス側の値はエディタのプレビュー用）。0 で消灯。"
+
 #. Key:	FlightBodyParams:GroundClearance
 #. SourceLocation:	Meta-data for key ToolTip of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
 #: Meta-data for key ToolTip of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -766,15 +822,15 @@ msgstr "これより遅い衝突は静止接触として扱われます（m/s）
 #. SourceLocation:	Meta-data for key ToolTip of member ModelRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ModelRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ModelRadiusM"
-msgid "The visible model's bounding-sphere radius, m: ShipModel is scaled until its bounds have this radius."
-msgstr "表示モデルのバウンディング球の半径（m）。ShipModel は境界がこの半径になるように拡大縮小されます。"
+msgid "The visible model's bounding-sphere radius, m: the whole model (hull and parts at rest) is scaled until its bounds have this radius."
+msgstr "表示モデルのバウンディング球の半径（m）。船体と全パーツ（初期姿勢）を含むモデル全体を、バウンディング球の半径がこの値になるよう拡大縮小します。"
 
 #. Key:	SKKBShipTuning:ModelYawDeg
 #. SourceLocation:	Meta-data for key ToolTip of member ModelYawDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ModelYawDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ModelYawDeg"
-msgid "Yaw from the control frame (+X forward) to the model's own frame, deg: -90 turns the transport's +Y nose to +X."
-msgstr "操作基準（+X が前）からモデル自身の基準へのヨー（度）。輸送船のように機首が +Y のモデルは -90 で +X の向きになります。"
+msgid "Yaw from the control frame (+X forward) to the model's own frame, deg: -90 turns the model's +Y nose to +X."
+msgstr "操作基準（+X が前）からモデル自身の基準へのヨー（度）。機首が +Y のモデルは -90 で +X の向きになります。"
 
 #. Key:	SKKBScoreParams:MultMax
 #. SourceLocation:	Meta-data for key ToolTip of member MultMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -976,8 +1032,8 @@ msgstr "スコアとコンボの数値をアセットにしたものです。再
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning"
-msgid "The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the\nsize of the visible model and of the collision sphere, plus the speed effects' numbers (Trail* and Dust*).\n\nA USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest\nof Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's\nunedited fields follow: Unreal saves only the fields that differ from them. Changing one therefore changes every\nasset that leaves that field unedited, so update the table in SKKBShipTuningDefaults.spec.cpp in the same change."
-msgstr "ゲームの船の数値です。飛行プラグインのチューニングに、プロトタイプの速度・視点・モデルの傾き、さらに表示モデルと衝突球の大きさ、スピードエフェクトの数値（Trail* と Dust*）を加えたものです。\n\n数値は USKKBShipTuning アセットで編集します。コンストラクタがゲームの値を設定し、Body と Control の残りの項目はプラグイン構造体のメンバー初期値に従います。アセットで未編集の項目は、このクラスの既定値に従います。Unreal はクラスの既定値と異なる項目だけを保存するため、ここを変更すると、その項目を未編集のままにしているすべてのアセットが変わります。同じ変更で SKKBShipTuningDefaults.spec.cpp の表も更新してください。"
+msgid "The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the\nsize of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*) and the\nscout model's motion and glow (WingSwing*, Dish* and Glow*).\n\nA USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest\nof Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's\nunedited fields follow: Unreal saves only the fields that differ from them. Changing one therefore changes every\nasset that leaves that field unedited, so update the table in SKKBShipTuningDefaults.spec.cpp in the same change."
+msgstr "ゲームの船の数値です。飛行プラグインのチューニングに、プロトタイプの速度・視点・モデルの傾き、さらに表示モデルと衝突球の大きさ、スピードエフェクトの数値（Trail* と Dust*）、スカウトモデルの動きと発光（WingSwing*・Dish*・Glow*）を加えたものです。\n\n数値は USKKBShipTuning アセットで編集します。コンストラクタがゲームの値を設定し、Body と Control の残りの項目はプラグイン構造体のメンバー初期値に従います。アセットで未編集の項目は、このクラスの既定値に従います。Unreal はクラスの既定値と異なる項目だけを保存するため、ここを変更すると、その項目を未編集のままにしているすべてのアセットが変わります。同じ変更で SKKBShipTuningDefaults.spec.cpp の表も更新してください。"
 
 #. Key:	SKKBScoreParams:SpeedBurnTier
 #. SourceLocation:	Meta-data for key ToolTip of member SpeedBurnTier in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -1167,4 +1223,32 @@ msgstr "左スティックをいっぱいに倒したときの水平旋回速度
 msgctxt "UObjectToolTips,FlightControlParams:VisualTiltSpeed"
 msgid "How fast the model's roll and pitch follow the stick, 1/s (0 = at once)."
 msgstr "モデルのロールとピッチがスティックに追従する速さ（1/秒、0 で即座に反映）。"
+
+#. Key:	SKKBShipTuning:WingSwingDampingRatio
+#. SourceLocation:	Meta-data for key ToolTip of member WingSwingDampingRatio in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member WingSwingDampingRatio in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:WingSwingDampingRatio"
+msgid "Wing swing: how quickly the swing dies away, 0.05 to 3 (1 = no overshoot)."
+msgstr "翼の揺れ：揺れが収まる速さ（0.05〜3、1 で行き過ぎなし）。"
+
+#. Key:	SKKBShipTuning:WingSwingFrequencyHz
+#. SourceLocation:	Meta-data for key ToolTip of member WingSwingFrequencyHz in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member WingSwingFrequencyHz in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:WingSwingFrequencyHz"
+msgid "Wing swing: how fast the swing springs back, 0.1 to 10 Hz."
+msgstr "翼の揺れ：揺れが戻る速さ（0.1〜10 Hz）。"
+
+#. Key:	SKKBShipTuning:WingSwingGainDegPerMs2
+#. SourceLocation:	Meta-data for key ToolTip of member WingSwingGainDegPerMs2 in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member WingSwingGainDegPerMs2 in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:WingSwingGainDegPerMs2"
+msgid "Wing swing: the target angle per 1 m/s^2 of the model's up/down acceleration, deg. + is tip up; accelerating up swings the tips down (they lag behind)."
+msgstr "翼の揺れ：機体の上下加速度 1 m/s² あたりの目標角度（度）。プラスで翼端が上。上向きに加速すると、翼端は慣性で遅れて下がります。"
+
+#. Key:	SKKBShipTuning:WingSwingMaxDeg
+#. SourceLocation:	Meta-data for key ToolTip of member WingSwingMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member WingSwingMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:WingSwingMaxDeg"
+msgid "Wing swing: the largest angle from rest, deg. + is tip up; accelerating up swings the tips down (they lag behind)."
+msgstr "翼の揺れ：静止位置からの最大角度（度）。プラスで翼端が上。上向きに加速すると、翼端は慣性で遅れて下がります。"
 

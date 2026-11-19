@@ -22,7 +22,7 @@ BEGIN_DEFINE_SPEC(FSKKBSpeedFxComponentSpec, "SKKB.Ship.SpeedFxComponent",
 	ASKKBShipPawn* Ship = nullptr;
 	USKKBSpeedFxComponent* SpeedFx = nullptr;
 
-	/** The temp numbers the ship flies: tests edit this, never the real DA_SKKBShipTuning (spec 4.8). */
+	/** The temp numbers the ship flies: tests edit this, never the real DA_SKKBShipTuning. */
 	FSKKBShipTempTunings TempTunings;
 	USKKBShipTuning* Numbers = nullptr;
 

@@ -15,6 +15,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
@@ -29,7 +30,9 @@
 #include "Physics/Experimental/PhysScene_Chaos.h"
 #include "PBDRigidsSolver.h"
 #include "Score/SKKBScoreComponent.h"
+#include "Ship/SKKBShipGlowComponent.h"
 #include "Ship/SKKBShipLog.h"
+#include "Ship/SKKBShipModelMotionComponent.h"
 #include "Ship/SKKBSpeedFxComponent.h"
 #include "Stellar/StellarSystemActor.h"
 #include "UObject/ConstructorHelpers.h"
@@ -184,6 +187,11 @@ namespace
 	}
 }
 
+const FName ASKKBShipPawn::WingLeft(TEXT("WingLeft"));
+const FName ASKKBShipPawn::WingRight(TEXT("WingRight"));
+const FName ASKKBShipPawn::DishBase(TEXT("DishBase"));
+const FName ASKKBShipPawn::Dish(TEXT("Dish"));
+
 #if ENABLE_DRAW_DEBUG
 namespace SKKBShipConsole
 {
@@ -238,6 +246,25 @@ ASKKBShipPawn::ASKKBShipPawn()
 	// flight law and the physics step read the frame's flow, pull and hit levers.
 	ExpresswayRider = CreateDefaultSubobject<USKKBExpresswayRiderComponent>(TEXT("ExpresswayRider"));
 
+	// The model's parts hang on sockets in the hull mesh, and the dish on a socket in the dish base, so the hull's
+	// scale, yaw and centring carry the whole assembly. Their meshes stay empty until a Blueprint sets them;
+	// ApplyShipTuning shows the parts that have one.
+	ShipWingLeft = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShipWingLeft"));
+	ShipWingLeft->SetupAttachment(ShipModel, WingLeft);
+	ShipWingRight = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShipWingRight"));
+	ShipWingRight->SetupAttachment(ShipModel, WingRight);
+	ShipDishBase = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShipDishBase"));
+	ShipDishBase->SetupAttachment(ShipModel, DishBase);
+	ShipDish = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShipDish"));
+	ShipDish->SetupAttachment(ShipDishBase, Dish);
+	for (UStaticMeshComponent* Part : { ShipWingLeft.Get(), ShipWingRight.Get(), ShipDishBase.Get(), ShipDish.Get() })
+	{
+		// Visual only, like ShipModel: the body carries the collision and the mass.
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetGenerateOverlapEvents(false);
+		Part->SetVisibility(false, false);
+	}
+
 	// One scene component per attach point, named after it, on its row's parent; GetAttachPoint finds it by that
 	// name. Construction places them.
 	for (int32 Index = 0; Index < static_cast<int32>(ESKKBAttachPoint::Count); ++Index)
@@ -251,6 +278,11 @@ ASKKBShipPawn::ASKKBShipPawn()
 		USceneComponent* Component = CreateDefaultSubobject<USceneComponent>(SKKBAttachPoints::GetPointName(Point));
 		Component->SetupAttachment(Spec->Parent == ESKKBAttachParent::Body ? GetBody() : GetVisualRoot());
 	}
+
+	// The scout model's own motion and its glow ride on every SKKB ship: ApplyShipTuning shows the parts and lights the
+	// glow, and the motion component ticks itself.
+	ModelMotion = CreateDefaultSubobject<USKKBShipModelMotionComponent>(TEXT("ModelMotion"));
+	Glow = CreateDefaultSubobject<USKKBShipGlowComponent>(TEXT("Glow"));
 }
 
 void ASKKBShipPawn::BeginPlay()
@@ -259,7 +291,14 @@ void ASKKBShipPawn::BeginPlay()
 	// fly the game's numbers rather than the plugin's code defaults.
 	ResolveTuningFallback();
 	Super::BeginPlay();
-	RefreshTuningIfChanged();
+	// The trails sample this frame's wing tips: the speed effects tick after the model's motion, which ticks after the
+	// ship (the motion component's own BeginPlay adds that edge). The ship must never wait for either.
+	SpeedFx->AddTickPrerequisiteComponent(ModelMotion);
+	// Apply the numbers unconditionally, not through the edit-version check, so BeginPlay never depends on how the
+	// actor reached the game world: a PIE duplicate starts with an empty applied record and would apply anyway, while
+	// the same actor carried over from an editor world (as the placed-ship test does) keeps its record and would not.
+	// A second apply on a ship whose construction already applied the numbers is an idempotent pass.
+	ApplyShipTuning();
 	RefreshWorldBoundary();
 	SpawnCargoRing();
 }
@@ -398,6 +437,9 @@ void ASKKBShipPawn::OnFlightRelocated()
 	{
 		ExpresswayRider->ResetRide();
 	}
+	// A teleport, a reset or a respawn must not flick the wings: they go level at once and drop their acceleration
+	// history, so the jump is not measured. The radar keeps its phase.
+	ModelMotion->ResetMotion();
 	Super::OnFlightRelocated();
 	if (!BoundaryCallback) return;
 	BoundaryCallback->InvalidateContacts();
@@ -537,23 +579,191 @@ bool ASKKBShipPawn::RefreshTuningIfChanged()
 	return true;
 }
 
+USceneComponent* ASKKBShipPawn::ResolveAttachParent(const ESKKBAttachPoint Point) const
+{
+	switch (SKKBAttachPoints::GetParent(Point))
+	{
+	case ESKKBAttachParent::Body:
+		return GetBody();
+	case ESKKBAttachParent::WingLeft:
+		return ShipWingLeftMesh ? ShipWingLeft.Get() : GetVisualRoot();
+	case ESKKBAttachParent::WingRight:
+		return ShipWingRightMesh ? ShipWingRight.Get() : GetVisualRoot();
+	case ESKKBAttachParent::Visual:
+	default:
+		return GetVisualRoot();
+	}
+}
+
+UStaticMeshComponent* ASKKBShipPawn::GetPartComponent(const ESKKBShipPart Part) const
+{
+	switch (Part)
+	{
+	case ESKKBShipPart::Hull:
+		return ShipModel;
+	case ESKKBShipPart::WingLeft:
+		return ShipWingLeft;
+	case ESKKBShipPart::WingRight:
+		return ShipWingRight;
+	case ESKKBShipPart::DishBase:
+		return ShipDishBase;
+	case ESKKBShipPart::Dish:
+		return ShipDish;
+	default:
+		return nullptr;
+	}
+}
+
+UStaticMesh* ASKKBShipPawn::GetPartMesh(const ESKKBShipPart Part) const
+{
+	switch (Part)
+	{
+	case ESKKBShipPart::Hull:
+		return ShipModelMesh;
+	case ESKKBShipPart::WingLeft:
+		return ShipWingLeftMesh;
+	case ESKKBShipPart::WingRight:
+		return ShipWingRightMesh;
+	case ESKKBShipPart::DishBase:
+		return ShipDishBaseMesh;
+	case ESKKBShipPart::Dish:
+		return ShipDishMesh;
+	default:
+		return nullptr;
+	}
+}
+
+FTransform ASKKBShipPawn::FindSocketTransform(const UStaticMesh* Mesh, const FName Socket)
+{
+	const UStaticMeshSocket* Found = Mesh ? Mesh->FindSocket(Socket) : nullptr;
+	// The socket's transform is in the mesh's own frame, which is the frame the part hangs in.
+	return Found ? FTransform(Found->RelativeRotation, Found->RelativeLocation, Found->RelativeScale) : FTransform::Identity;
+}
+
+FTransform ASKKBShipPawn::ComputePartRestTransformInHull(const ESKKBShipPart Part) const
+{
+	switch (Part)
+	{
+	case ESKKBShipPart::Hull:
+		return FTransform::Identity;
+	case ESKKBShipPart::WingLeft:
+		return FindSocketTransform(ShipModelMesh, WingLeft);
+	case ESKKBShipPart::WingRight:
+		return FindSocketTransform(ShipModelMesh, WingRight);
+	case ESKKBShipPart::DishBase:
+		return FindSocketTransform(ShipModelMesh, DishBase);
+	case ESKKBShipPart::Dish:
+		// A transform's product applies the left operand first: the dish's socket on the dish base (dish -> base),
+		// then the dish base's socket on the hull (base -> hull). Without a dish base mesh the dish sits at the dish
+		// base's origin.
+		return FindSocketTransform(ShipDishBaseMesh, Dish) * FindSocketTransform(ShipModelMesh, DishBase);
+	default:
+		return FTransform::Identity;
+	}
+}
+
+FTransform ASKKBShipPawn::ComputePartRestTransform(const ESKKBShipPart Part) const
+{
+	return ComputePartRestTransformInHull(Part) * ComputeModelTransform();
+}
+
+FBoxSphereBounds ASKKBShipPawn::ComputeModelLocalBounds() const
+{
+	FBoxSphereBounds Bounds(ForceInit);
+	bool bSeeded = false;
+	const auto Add = [&Bounds, &bSeeded](const UStaticMesh* Mesh, const FTransform& InHull)
+	{
+		if (!Mesh)
+		{
+			return;
+		}
+		// The hull's own frame needs no transform, and taking its bounds unstirred keeps the hull-only model exact.
+		const FBoxSphereBounds PartBounds = InHull.Equals(FTransform::Identity)
+			? Mesh->GetBounds()
+			: Mesh->GetBounds().TransformBy(InHull);
+		// Seeded from the first mesh with bounds, never from an empty origin bound.
+		if (bSeeded)
+		{
+			Bounds = Bounds + PartBounds;
+		}
+		else
+		{
+			Bounds = PartBounds;
+			bSeeded = true;
+		}
+	};
+
+	Add(ShipModelMesh, FTransform::Identity);
+	Add(ShipWingLeftMesh, ComputePartRestTransformInHull(ESKKBShipPart::WingLeft));
+	Add(ShipWingRightMesh, ComputePartRestTransformInHull(ESKKBShipPart::WingRight));
+	Add(ShipDishBaseMesh, ComputePartRestTransformInHull(ESKKBShipPart::DishBase));
+	Add(ShipDishMesh, ComputePartRestTransformInHull(ESKKBShipPart::Dish));
+	return Bounds;
+}
+
 FTransform ASKKBShipPawn::ComputeModelTransform() const
 {
 	const USKKBShipTuning* Numbers = GetShipNumbers();
-	if (!ShipModelMesh || !Numbers)
+	const FBoxSphereBounds Bounds = ComputeModelLocalBounds();
+	// The model is whatever has bounds, not the hull alone: an empty hull with a part on it still has something to
+	// measure and scale. The hull-only case is the hull's bounds as before, and nothing with bounds is identity.
+	if (!Numbers || Bounds.SphereRadius <= 0.0)
 	{
 		return FTransform::Identity;
 	}
 
-	const FBoxSphereBounds Bounds = ShipModelMesh->GetBounds();
-	const double Scale = Bounds.SphereRadius > 0.0 && Numbers->ModelRadiusM > 0.f
+	const double Scale = Numbers->ModelRadiusM > 0.f
 		? static_cast<double>(Numbers->ModelRadiusM) * 100.0 / Bounds.SphereRadius // m to the bounds' cm
 		: 1.0;
 	const FRotator Rotation(0.f, Numbers->ModelYawDeg, 0.f);
-	// Turn and scale the bounds' centre onto the pivot, as the setup script did, so the anchors measure the model
-	// where it actually is.
+	// Turn and scale the whole model's bounds centre onto the pivot, as the setup script did, so the anchors
+	// measure the model where it actually is.
 	const FVector Translation = -Rotation.RotateVector(Bounds.Origin * Scale);
 	return FTransform(Rotation, Translation, FVector(Scale));
+}
+
+void ASKKBShipPawn::WarnIfPartSocketMissing(const ESKKBShipPart Part)
+{
+	if (bWarnedMissingPartSocket)
+	{
+		return;
+	}
+	const UStaticMesh* PartMesh = GetPartMesh(Part);
+	if (!PartMesh)
+	{
+		// An empty part misses no socket: it is hidden and stays at its parent's origin silently.
+		return;
+	}
+	const UStaticMesh* ParentMesh = nullptr;
+	FName Socket = NAME_None;
+	switch (Part)
+	{
+	case ESKKBShipPart::WingLeft:
+		ParentMesh = ShipModelMesh;
+		Socket = WingLeft;
+		break;
+	case ESKKBShipPart::WingRight:
+		ParentMesh = ShipModelMesh;
+		Socket = WingRight;
+		break;
+	case ESKKBShipPart::DishBase:
+		ParentMesh = ShipModelMesh;
+		Socket = DishBase;
+		break;
+	case ESKKBShipPart::Dish:
+		ParentMesh = ShipDishBaseMesh;
+		Socket = Dish;
+		break;
+	default:
+		return;
+	}
+	// Without a parent mesh there is no socket to miss: the part sits at the parent component's origin.
+	if (ParentMesh && !ParentMesh->FindSocket(Socket))
+	{
+		bWarnedMissingPartSocket = true;
+		UE_LOG(LogSKKBShip, Warning, TEXT("%s: %s has no %s socket on %s; it sits at its parent's origin"),
+			*GetName(), *PartMesh->GetName(), *Socket.ToString(), *ParentMesh->GetName());
+	}
 }
 
 float ASKKBShipPawn::ComputeBodyScale() const
@@ -604,6 +814,22 @@ void ASKKBShipPawn::ApplyShipTuning()
 {
 	ShipModel->SetStaticMesh(ShipModelMesh);
 
+	// The parts show their authored meshes; an empty part is hidden and stays out of the model's bounds. The
+	// visibility does not propagate: an empty dish base must not hide a dish that has a mesh.
+	for (const ESKKBShipPart Part : { ESKKBShipPart::WingLeft, ESKKBShipPart::WingRight,
+		ESKKBShipPart::DishBase, ESKKBShipPart::Dish })
+	{
+		UStaticMeshComponent* Component = GetPartComponent(Part);
+		UStaticMesh* Mesh = GetPartMesh(Part);
+		Component->SetStaticMesh(Mesh);
+		Component->SetVisibility(Mesh != nullptr, false);
+		WarnIfPartSocketMissing(Part);
+	}
+
+	// The glow slots live on the meshes just set: put a dynamic instance on each and write the tuning's intensities.
+	// In an editor world this does nothing, so the viewport shows the material instances' preview intensity.
+	Glow->ApplyGlow();
+
 	const float Scale = ComputeBodyScale();
 	// The body is the physics root: scaling it scales the collision sphere. The visual root, the camera and the
 	// body-parented attach points divide the scale back out, so only the collision grows. The plugin's camera arm
@@ -614,7 +840,39 @@ void ASKKBShipPawn::ApplyShipTuning()
 	Body->SetRelativeScale3D(FVector(Scale));
 	VisualRoot->SetRelativeScale3D(FVector(1.0 / Scale));
 	Camera->SetRelativeScale3D(FVector(1.0 / Scale));
-	ShipModel->SetRelativeTransform(ComputeModelTransform());
+	const FTransform ModelTransform = ComputeModelTransform();
+	ShipModel->SetRelativeTransform(ModelTransform);
+	// A changed model transform moves both wing reference points in one frame (a size, yaw or tuning edit). A part's
+	// rest transform can change without it (a swapped part mesh or socket), and a wing mesh's bounds origin moves its
+	// reference point even when the socket and the union box stay the same. Each is tracked so any of them drops the
+	// measurement: without that the jump reads as a huge acceleration and pins the wings at their stop. The angles,
+	// the radar and (for a fresh construction) the empty history are left alone.
+	bool bMeasurementMoved = bHasAppliedModelTransform && !AppliedModelTransform.Equals(ModelTransform, 1e-3f);
+	AppliedPartRestTransforms.SetNum(static_cast<int32>(ESKKBShipPart::Count));
+	for (int32 Index = 0; Index < AppliedPartRestTransforms.Num(); ++Index)
+	{
+		const FTransform Rest = ComputePartRestTransform(static_cast<ESKKBShipPart>(Index));
+		bMeasurementMoved |= bHasAppliedModelTransform && !Rest.Equals(AppliedPartRestTransforms[Index], 1e-3f);
+		AppliedPartRestTransforms[Index] = Rest;
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		// The wing's reference point as the motion component measures it, in the visual root's frame: its rest
+		// transform times the wing mesh's bounds origin.
+		const ESKKBShipPart Wing = Side == 0 ? ESKKBShipPart::WingLeft : ESKKBShipPart::WingRight;
+		const UStaticMesh* WingMesh = GetPartMesh(Wing);
+		const FVector ReferenceCm = WingMesh
+			? ComputePartRestTransform(Wing).TransformPosition(WingMesh->GetBounds().Origin)
+			: FVector::ZeroVector;
+		bMeasurementMoved |= bHasAppliedModelTransform && !ReferenceCm.Equals(AppliedWingReferencePointsCm[Side], 1e-3);
+		AppliedWingReferencePointsCm[Side] = ReferenceCm;
+	}
+	if (ModelMotion && bMeasurementMoved)
+	{
+		ModelMotion->ResetMeasurement();
+	}
+	AppliedModelTransform = ModelTransform;
+	bHasAppliedModelTransform = true;
 
 	ApplyAttachPoints();
 
@@ -699,7 +957,9 @@ FTransform ASKKBShipPawn::GetAttachPointTransform(const ESKKBAttachPoint Point) 
 
 FBox ASKKBShipPawn::GetModelBox() const
 {
-	return ShipModelMesh ? ShipModelMesh->GetBounds().GetBox().TransformBy(ComputeModelTransform()) : FBox(ForceInit);
+	const FBoxSphereBounds Bounds = ComputeModelLocalBounds();
+	// The measured model, not the hull alone: an empty hull with a part on it still has a box the anchors can use.
+	return Bounds.SphereRadius > 0.0 ? Bounds.GetBox().TransformBy(ComputeModelTransform()) : FBox(ForceInit);
 }
 
 FVector ASKKBShipPawn::ComputeAttachPointLocation(const ESKKBAttachPoint Point) const
@@ -756,11 +1016,30 @@ void ASKKBShipPawn::ApplyAttachPoints()
 		{
 			continue;
 		}
-		// ComputeAttachPointLocation measures the ship in its own cm. A point on the scaled body divides that scale
-		// out again (so the point keeps its position and its scale of 1); one on the visual root sits there already.
-		const bool bOnBody = Component->GetAttachParent() == GetBody();
+		// The point hangs on the wing whose mesh makes it real, or on the visual root without one. SetupAttachment is
+		// only for the constructor (a point may already be in a parent's AttachChildren); an instance reattaches.
+		USceneComponent* Parent = ResolveAttachParent(Point);
+		if (Parent && Component->GetAttachParent() != Parent)
+		{
+			Component->AttachToComponent(Parent, FAttachmentTransformRules::KeepRelativeTransform);
+			Parent = Component->GetAttachParent();
+		}
+		// ComputeAttachPointLocation measures the ship in its own unscaled frame (cm); the point keeps that place and
+		// its upright rest rotation wherever it hangs.
 		const FVector Location = ComputeAttachPointLocation(Point);
+		if (Parent == ShipWingLeft || Parent == ShipWingRight)
+		{
+			// Relative to the wing's rest transform, not its current one: the wing's swing still carries the point,
+			// and the point stays upright in the ship's frame at rest.
+			const ESKKBShipPart Wing = Parent == ShipWingLeft ? ESKKBShipPart::WingLeft : ESKKBShipPart::WingRight;
+			Component->SetRelativeTransform(FTransform(FQuat::Identity, Location).GetRelativeTransform(ComputePartRestTransform(Wing)));
+			continue;
+		}
+		// A point on the scaled body divides that scale out again (so it keeps its position and world scale 1); one
+		// on the visual root sits there already.
+		const bool bOnBody = Parent == GetBody();
 		Component->SetRelativeLocation(bOnBody ? Location / Scale : Location);
+		Component->SetRelativeRotation(FRotator::ZeroRotator);
 		Component->SetRelativeScale3D(bOnBody ? FVector(1.0 / Scale) : FVector::OneVector);
 	}
 }
