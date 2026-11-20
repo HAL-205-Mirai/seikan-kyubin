@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-19 06:11\n"
-"PO-Revision-Date: 2026-11-19 06:11\n"
+"POT-Creation-Date: 2026-11-19 19:40\n"
+"PO-Revision-Date: 2026-11-19 19:40\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -132,26 +132,19 @@ msgctxt "UObjectToolTips,SKKBScoreEventParams:bRefreshesWindow"
 msgid "Whether one event resets the combo window to ComboWindowSeconds."
 msgstr "1回のイベントでコンボの残り時間を ComboWindowSeconds に戻すかどうかです。"
 
-#. Key:	SKKBExpressway:bShowDebugLookInEditor
-#. SourceLocation:	Meta-data for key ToolTip of member bShowDebugLookInEditor in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
-#: Meta-data for key ToolTip of member bShowDebugLookInEditor in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
-msgctxt "UObjectToolTips,SKKBExpressway:bShowDebugLookInEditor"
-msgid "Shows the debug look in the editor viewport; off leaves only the real look. Play uses bShowDebugLookInGame.\nThe editor viewport's Game View (G) shows what play shows, so it hides the debug look unless\nbShowDebugLookInGame is on."
-msgstr "エディタのビューポートにデバッグ表示を出します。オフにすると本番の見た目だけになります。ゲーム中は bShowDebugLookInGame を使います。エディタのビューポートのゲームビュー（G キー）はゲーム中と同じ見た目なので、bShowDebugLookInGame がオンのとき以外はデバッグ表示が出ません。"
-
-#. Key:	SKKBExpressway:bShowDebugLookInGame
-#. SourceLocation:	Meta-data for key ToolTip of member bShowDebugLookInGame in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
-#: Meta-data for key ToolTip of member bShowDebugLookInGame in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
-msgctxt "UObjectToolTips,SKKBExpressway:bShowDebugLookInGame"
-msgid "Shows the debug look in play: the drawn tube, its crash-test markers, the gate rings and the funnels. Off by\ndefault, so PIE and the packaged game show only the real look; the editor viewport keeps drawing it. The\nskkb.Expressway.ShowDebugLook console variable shows it in play too, in every build, while it is non-zero."
-msgstr "ゲーム中にデバッグ表示（描かれるトンネル、衝突試験用マーカー、ゲートのリング、漏斗）を出します。既定ではオフなので、PIE やパッケージ版では本番の見た目だけが出て、エディタのビューポートには表示され続けます。コンソール変数 skkb.Expressway.ShowDebugLook が 0 以外の間も、すべてのビルドでゲーム中に表示されます。"
-
 #. Key:	SKKBExpressway:bShowGravityRange
 #. SourceLocation:	Meta-data for key ToolTip of member bShowGravityRange in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member bShowGravityRange in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:bShowGravityRange"
-msgid "Shows the gravity range in the editor and in play: a translucent sphere over each gate and the tube field's\ncapsule, each sized to the larger of its field radius and its gate/tube radius - the region the math pulls from\n(a field smaller than its radius still pulls out to the radius). The skkb.Expressway.ShowFields console variable\nshows them too, while it is non-zero."
-msgstr "エディタとゲーム中で引力範囲を表示します。各ゲートの上には半透明の球、トンネルの引力範囲にはカプセルを描き、\nそれぞれ引力範囲の半径とゲートまたはトンネルの半径のうち大きい方（ゲーム中の計算が引力を及ぼす範囲）に\n合わせます（引力範囲がその半径より小さくても、半径までは引力が働きます）。コンソール変数\nskkb.Expressway.ShowFields も 0 以外の間は表示します。"
+msgid "Shows the gravity range in play: a translucent sphere over each gate and the tube field's capsule, each sized to\nthe larger of its field radius and its gate/tube radius - the region the math pulls from (a field smaller than\nits radius still pulls out to the radius). The skkb.Expressway.ShowFields console variable shows them too, while\nit is non-zero. The editor viewport uses bShowGravityRangeInEditor, which this switch also turns on there."
+msgstr "ゲーム中で引力範囲を表示します。各ゲートの上には半透明の球、トンネルの引力範囲にはカプセルを描き、\nそれぞれ引力範囲の半径とゲートまたはトンネルの半径のうち大きい方（ゲーム中の計算が引力を及ぼす範囲）に\n合わせます（引力範囲がその半径より小さくても、半径までは引力が働きます）。コンソール変数\nskkb.Expressway.ShowFields も 0 以外の間は表示します。エディタのビューポートでは\nbShowGravityRangeInEditor を使います（このスイッチをオンにするとエディタでも表示されます）。"
+
+#. Key:	SKKBExpressway:bShowGravityRangeInEditor
+#. SourceLocation:	Meta-data for key ToolTip of member bShowGravityRangeInEditor in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member bShowGravityRangeInEditor in SKKBExpressway (type: BoolProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:bShowGravityRangeInEditor"
+msgid "Shows the gravity-range shells in the editor viewport; on by default, so the editor draws the same shells play\ncan turn on. Play ignores it: bShowGravityRange or skkb.Expressway.ShowFields decides there."
+msgstr "エディタのビューポートに引力範囲の殻を表示します。既定ではオンなので、エディタはゲーム中に表示できるのと\n同じ殻を描きます。ゲーム中はこのスイッチを使わず、bShowGravityRange または\nskkb.Expressway.ShowFields で決まります。"
 
 #. Key:	FlightControlParams:CameraBurnShakeAmplitude
 #. SourceLocation:	Meta-data for key ToolTip of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -650,26 +643,12 @@ msgctxt "UObjectToolTips,SKKBExpressway:GateFieldRadiusM"
 msgid "The radius of this expressway's pull field around each gate, m: a sphere centred on the gate. The pull fades\nfrom full strength at the gate radius to nothing here. Raising it reaches ships farther out. The shape belongs\nto this expressway; a different feel comes from assigning another tuning asset."
 msgstr "この高速道の各ゲートの周りの引力範囲の半径（m）。ゲートを中心にした球で、引力はゲートの半径で最も強く、ここで 0 になります。大きくすると、より遠くの船まで届きます。形はこの高速道自身のもので、別の手触りにしたいときは別のチューニングアセットを割り当てます。"
 
-#. Key:	SKKBExpressway:GateMaterial
-#. SourceLocation:	Meta-data for key ToolTip of member GateMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key ToolTip of member GateMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectToolTips,SKKBExpressway:GateMaterial"
-msgid "The gate rings' material: unlit and emissive, with a Color vector parameter."
-msgstr ""
-
 #. Key:	SKKBExpressway:GateRadiusM
 #. SourceLocation:	Meta-data for key ToolTip of member GateRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member GateRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:GateRadiusM"
 msgid "This expressway's gate opening radius, m. Through a funnel (FunnelLengthM above 0) the corridor tapers from this\nradius to TubeRadiusM; with no funnel the corridor stays at TubeRadiusM and this only sizes the drawn gate and\nthe gate field's full-strength centre. Raising it makes a funneled entrance easier to enter from the side. The\nshape belongs to this expressway; a different feel comes from assigning another tuning asset."
 msgstr "この高速道のゲートの開口半径（m）。漏斗の長さ（FunnelLengthM）が 0 より大きいときは、道の太さがこの半径からトンネルの半径（TubeRadiusM）へ細くなります。漏斗がないときは道はトンネルの半径のままで、この値は描かれるゲートと、ゲートの引力が最も強い中心の大きさだけを決めます。大きくすると、漏斗のある入口に横から入りやすくなります。形はこの高速道自身のもので、別の手触りにしたいときは別のチューニングアセットを割り当てます。"
-
-#. Key:	SKKBExpressway:GateRingMesh
-#. SourceLocation:	Meta-data for key ToolTip of member GateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key ToolTip of member GateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectToolTips,SKKBExpressway:GateRingMesh"
-msgid "The gate rings' mesh: a torus around local Z, major radius 50 cm, minor radius 1 cm."
-msgstr ""
 
 #. Key:	SKKBShipTuning:GlowCanopyIntensity
 #. SourceLocation:	Meta-data for key ToolTip of member GlowCanopyIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -754,27 +733,6 @@ msgstr "LANDED と判定される最大角速度（度/秒）。"
 msgctxt "UObjectToolTips,FlightBodyParams:LandedMaxSpeed"
 msgid "Max linear speed for LANDED, m/s."
 msgstr "LANDED と判定される最大速度（m/s）。"
-
-#. Key:	SKKBExpressway:MarkerMaterial
-#. SourceLocation:	Meta-data for key ToolTip of member MarkerMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key ToolTip of member MarkerMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectToolTips,SKKBExpressway:MarkerMaterial"
-msgid "The crash-test markers' material: unlit, two-sided and masked by the marker texture."
-msgstr ""
-
-#. Key:	SKKBExpressway:MarkerSizeM
-#. SourceLocation:	Meta-data for key ToolTip of member MarkerSizeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-#: Meta-data for key ToolTip of member MarkerSizeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-msgctxt "UObjectToolTips,SKKBExpressway:MarkerSizeM"
-msgid "How far across one crash-test marker is, m; 0 hides every marker."
-msgstr "衝突試験用マーカー 1 つの直径（m）。0 にするとマーカーをすべて表示しません。"
-
-#. Key:	SKKBExpressway:MarkerSpacingM
-#. SourceLocation:	Meta-data for key ToolTip of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-#: Meta-data for key ToolTip of member MarkerSpacingM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-msgctxt "UObjectToolTips,SKKBExpressway:MarkerSpacingM"
-msgid "A station of crash-test markers every this many metres along the tube, measured from the first mouth."
-msgstr "トンネルに沿って、最初の入口からこの間隔（m）ごとに衝突試験用マーカーの列を置きます。"
 
 #. Key:	FlightControlParams:MaxAngularAccel
 #. SourceLocation:	Meta-data for key ToolTip of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -951,13 +909,6 @@ msgctxt "UObjectToolTips,SKKBScoreParams:RateMove"
 msgid "Flight rate at the move tier, points/s (also energy points/s when not burning)."
 msgstr "移動時の飛行レート（点/秒）。アフターバーナーを使用していない間は、同じ値をエネルギー獲得量（エネルギー/秒）にも使います。"
 
-#. Key:	SKKBExpressway:SetShowDebugLookInGame
-#. SourceLocation:	Meta-data for key ToolTip of member SetShowDebugLookInGame in SKKBExpressway (type: Function, owner: SetShowDebugLookInGame)
-#: Meta-data for key ToolTip of member SetShowDebugLookInGame in SKKBExpressway (type: Function, owner: SetShowDebugLookInGame)
-msgctxt "UObjectToolTips,SKKBExpressway:SetShowDebugLookInGame"
-msgid "Shows or hides the debug look in play at once and records the choice in bShowDebugLookInGame.\nskkb.Expressway.ShowDebugLook shows it too."
-msgstr "ゲーム中のデバッグ表示をすぐに切り替え、その選択を bShowDebugLookInGame に記録します。skkb.Expressway.ShowDebugLook でも表示されます。"
-
 #. Key:	SKKBExpressway:SetShowGravityRange
 #. SourceLocation:	Meta-data for key ToolTip of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 #: Meta-data for key ToolTip of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
@@ -1018,7 +969,7 @@ msgstr "横から抜けた後、流れがなめらかに止まるまでの時間
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway"
-msgid "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a tube drawn\nbetween them from an open cylinder, and the tuning asset holding its feel. Crash-test markers line the tube every\nMarkerSpacingM. The ride reads GetShape() and GetTuning().\n\nThe real look is a Polyfork warp gate standing at each gate, front away from the tube, and a translucent tunnel\nwall with a conical entrance from each gate; the camera layer inside it (streaks, a vignette and a scene-colour\nfringe) lives on the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning\nthe actor moves the whole expressway.\n\nThe drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the\ntube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields\nand the tube's capsule. All of it is placed from the same FShape as the tube and the markers.\n\nThe drawn tube, markers, rings and funnels are the debug look: the editor viewport draws them while\nbShowDebugLookInEditor is on, while play hides them unless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook\nasks for them. The gravity-range shells keep their own switch."
+msgid "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a translucent\ntunnel drawn between them from an open cylinder, and the tuning asset holding its feel. The ride reads GetShape()\nand GetTuning().\n\nThe look is a Polyfork warp gate standing at each gate, front away from the tube, and the tunnel wall with a\nconical entrance from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives\non the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves\nthe whole expressway.\n\nThe tunnel wall spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius; the entrance cones run from the gate radius to the tube radius. bShowGravityRange (or\nskkb.Expressway.ShowFields) adds translucent shells over the two gate fields and the tube's capsule in play;\nbShowGravityRangeInEditor shows them in the editor viewport too, on by default, so the editor draws the real look.\nAll of it is placed from the same FShape as the corridor math."
 msgstr ""
 
 #. Key:	SKKBExpresswayTuning
@@ -1203,18 +1154,11 @@ msgctxt "UObjectToolTips,SKKBExpressway:TubeFieldRadiusM"
 msgid "The radius of this expressway's tube pull field, m: a capsule around the tube from mouth to mouth, reaching\nthis far past each mouth. The pull fades from full strength at the profile to nothing here. Raising it catches\nships flying beside the tube. The shape belongs to this expressway; a different feel comes from assigning\nanother tuning asset."
 msgstr "この高速道のトンネルの引力範囲の半径（m）。入口から入口までのトンネルを包むカプセルで、両端の入口からもこの距離だけ外まで届きます。引力は道の表面で最も強く、ここで 0 になります。大きくすると、トンネルの横を飛ぶ船も引き寄せます。形はこの高速道自身のもので、別の手触りにしたいときは別のチューニングアセットを割り当てます。"
 
-#. Key:	SKKBExpressway:TubeMaterial
-#. SourceLocation:	Meta-data for key ToolTip of member TubeMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key ToolTip of member TubeMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectToolTips,SKKBExpressway:TubeMaterial"
-msgid "The tube's material: unlit and two-sided, so the inside and the outside both show it. The funnels reuse it."
-msgstr ""
-
 #. Key:	SKKBExpressway:TubeMeshAsset
 #. SourceLocation:	Meta-data for key ToolTip of member TubeMeshAsset in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TubeMeshAsset in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TubeMeshAsset"
-msgid "The mesh the tube is drawn with: an open cylinder 100 cm across and 100 cm tall along its local Z."
+msgid "The open cylinder the tunnel wall and the tube field's cylinder are drawn with: 100 cm across and 100 cm tall\nalong its local Z."
 msgstr ""
 
 #. Key:	SKKBExpressway:TubeRadiusM

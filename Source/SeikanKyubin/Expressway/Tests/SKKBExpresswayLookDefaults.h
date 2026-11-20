@@ -16,13 +16,13 @@
  */
 namespace SKKBExpresswayLookDefaults
 {
-	/** Which defaults test reads a row: the warp gate, the tunnel material, the camera layer or the debug look. */
+	/** Which defaults test reads a row: the warp gate, the tunnel material, the camera layer or the gravity range. */
 	enum class EGroup : uint8
 	{
 		WarpGate,
 		Tunnel,
 		CameraLayer,
-		DebugLook,
+		GravityRange,
 	};
 
 	/** One float look number: its field name, its C++ default and the test that reads it. */
@@ -70,9 +70,6 @@ namespace SKKBExpresswayLookDefaults
 		{ TEXT("TunnelStreaksPerSecond"), 600.0, EGroup::CameraLayer },
 		{ TEXT("TunnelVignette"), 0.9, EGroup::CameraLayer },
 		{ TEXT("TunnelFringe"), 2.0, EGroup::CameraLayer },
-		// The debug look's crash-test markers.
-		{ TEXT("MarkerSpacingM"), 150.0, EGroup::DebugLook },
-		{ TEXT("MarkerSizeM"), 8.0, EGroup::DebugLook },
 	};
 
 	/** The colour look numbers. */
@@ -87,9 +84,8 @@ namespace SKKBExpresswayLookDefaults
 	/** The bool look switches. */
 	inline const FBoolRow BoolRows[] =
 	{
-		{ TEXT("bShowDebugLookInGame"), false, EGroup::DebugLook },
-		{ TEXT("bShowDebugLookInEditor"), true, EGroup::DebugLook },
-		{ TEXT("bShowGravityRange"), false, EGroup::DebugLook },
+		{ TEXT("bShowGravityRange"), false, EGroup::GravityRange },
+		{ TEXT("bShowGravityRangeInEditor"), true, EGroup::GravityRange },
 	};
 
 	/**

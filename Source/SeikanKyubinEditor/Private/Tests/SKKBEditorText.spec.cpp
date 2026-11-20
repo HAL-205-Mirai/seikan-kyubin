@@ -178,10 +178,9 @@ namespace
 
 	/**
 	 * The ASKKBExpressway fields planners edit: the five shape numbers (the actor's, not the tuning asset's, R20),
-	 * the two gates, the tuning slot, the debug-look switches, the crash-test knobs, the gravity-range switch, the
-	 * warp gate's numbers, the tunnel's numbers and the camera layer's numbers. Every name must exist: a renamed
-	 * field is a failure here, not a silent gap. The asset and material slots, the components and the class stay
-	 * untranslated.
+	 * the two gates, the tuning slot, the two gravity-range switches, the warp gate's numbers, the tunnel's numbers
+	 * and the camera layer's numbers. Every name must exist: a renamed field is a failure here, not a silent gap.
+	 * The asset and material slots, the components and the class stay untranslated.
 	 */
 	void AddSKKBExpresswayFieldTexts(FAutomationTestBase& Test, TArray<FSKKBEditorText>& Out)
 	{
@@ -195,11 +194,8 @@ namespace
 			TEXT("GateA"),
 			TEXT("GateB"),
 			TEXT("Tuning"),
-			TEXT("MarkerSpacingM"),
-			TEXT("MarkerSizeM"),
 			TEXT("bShowGravityRange"),
-			TEXT("bShowDebugLookInGame"),
-			TEXT("bShowDebugLookInEditor"),
+			TEXT("bShowGravityRangeInEditor"),
 			TEXT("WarpGateDishSpinDegS"),
 			TEXT("WarpGateDishTiltDeg"),
 			TEXT("WarpGateEnergyColor"),
@@ -231,16 +227,15 @@ namespace
 	}
 
 	/**
-	 * The ASKKBExpressway functions planners call from Blueprint: a UFUNCTION is not an FProperty, so each is found by
-	 * name and read through its own display name and tooltip. Every name must exist. Neither has CallInEditor, so the
-	 * details panel draws no buttons for them; their names and tooltips still matter in the Blueprint function menus.
+	 * The ASKKBExpressway functions planners call from Blueprint: a UFUNCTION is not an FProperty, so it is found by
+	 * name and read through its own display name and tooltip. Every name must exist. It has no CallInEditor, so the
+	 * details panel draws no button for it; its name and tooltip still matter in the Blueprint function menus.
 	 */
 	void AddSKKBExpresswayFunctionTexts(FAutomationTestBase& Test, TArray<FSKKBEditorText>& Out)
 	{
 		static const TCHAR* const ActorFunctionNames[] =
 		{
 			TEXT("SetShowGravityRange"),
-			TEXT("SetShowDebugLookInGame"),
 		};
 		for (const TCHAR* FunctionName : ActorFunctionNames)
 		{
@@ -619,14 +614,14 @@ void FSKKBEditorTextSpec::Define()
 		// planner-facing Look knobs and the real look's numbers.
 		TArray<FSKKBEditorText> ActorFields;
 		AddSKKBExpresswayFieldTexts(*this, ActorFields);
-		TestEqual(TEXT("the expressway actor's thirty-two planner fields are gathered"), ActorFields.Num(), 32);
+		TestEqual(TEXT("the expressway actor's twenty-nine planner fields are gathered"), ActorFields.Num(), 29);
 		Fields.Append(ActorFields);
 
 		// Functions are not FPropertys: the Blueprint function menus still show their display names and tooltips, so the
-		// two callable ones are checked the same strict way.
+		// one callable function is checked the same strict way.
 		TArray<FSKKBEditorText> ActorFunctions;
 		AddSKKBExpresswayFunctionTexts(*this, ActorFunctions);
-		TestEqual(TEXT("the expressway actor's two callable functions are gathered"), ActorFunctions.Num(), 2);
+		TestEqual(TEXT("the expressway actor's one callable function is gathered"), ActorFunctions.Num(), 1);
 		Fields.Append(ActorFunctions);
 
 		// The class doc a planner reads at the asset picker: a rewrite of it must not silently drop its Japanese.

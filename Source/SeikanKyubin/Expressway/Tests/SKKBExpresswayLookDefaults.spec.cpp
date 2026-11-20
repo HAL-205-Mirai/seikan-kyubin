@@ -35,7 +35,7 @@ void FExpresswayLookDefaultsSpec::Define()
 	It("has a default row for every look field and no other", [this]()
 	{
 		// The look's numbers, colours and switches are pinned in SKKBExpresswayLookDefaults.h and read back by the
-		// per-class defaults tests (the warp gate, the tunnel, the camera layer and the debug look). A new look field
+		// per-class defaults tests (the warp gate, the tunnel, the camera layer and the gravity range). A new look field
 		// without a row would silently pin nothing; a row outside the category would pin a number that is not look.
 		TSet<FString> RowPaths;
 		const auto AddRow = [this, &RowPaths](const TCHAR* Path)

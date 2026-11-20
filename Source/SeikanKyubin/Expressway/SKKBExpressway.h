@@ -5,7 +5,6 @@
 #include "GameFramework/Actor.h"
 #include "SKKBExpressway.generated.h"
 
-class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UProceduralMeshComponent;
@@ -14,27 +13,24 @@ class UStaticMeshComponent;
 class USKKBExpresswayShapeHandles;
 class USKKBExpresswayTuning;
 
-/** The drawn tube's span, from PlaceTubeMesh to PlaceTunnel (defined in SKKBExpressway.cpp). */
+/** The tunnel wall's span, from PlaceTubeMesh to PlaceTunnel (defined in SKKBExpressway.cpp). */
 struct FExpresswayTubeSpan;
 
 /**
- * One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a tube drawn
- * between them from an open cylinder, and the tuning asset holding its feel. Crash-test markers line the tube every
- * MarkerSpacingM. The ride reads GetShape() and GetTuning().
+ * One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a translucent
+ * tunnel drawn between them from an open cylinder, and the tuning asset holding its feel. The ride reads GetShape()
+ * and GetTuning().
  *
- * The real look is a Polyfork warp gate standing at each gate, front away from the tube, and a translucent tunnel
- * wall with a conical entrance from each gate; the camera layer inside it (streaks, a vignette and a scene-colour
- * fringe) lives on the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning
- * the actor moves the whole expressway.
+ * The look is a Polyfork warp gate standing at each gate, front away from the tube, and the tunnel wall with a
+ * conical entrance from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives
+ * on the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves
+ * the whole expressway.
  *
- * The drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the
- * second's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the
- * tube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields
- * and the tube's capsule. All of it is placed from the same FShape as the tube and the markers.
- *
- * The drawn tube, markers, rings and funnels are the debug look: the editor viewport draws them while
- * bShowDebugLookInEditor is on, while play hides them unless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook
- * asks for them. The gravity-range shells keep their own switch.
+ * The tunnel wall spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the
+ * second's, at the tube radius; the entrance cones run from the gate radius to the tube radius. bShowGravityRange (or
+ * skkb.Expressway.ShowFields) adds translucent shells over the two gate fields and the tube's capsule in play;
+ * bShowGravityRangeInEditor shows them in the editor viewport too, on by default, so the editor draws the real look.
+ * All of it is placed from the same FShape as the corridor math.
  */
 UCLASS()
 class SEIKANKYUBIN_API ASKKBExpressway : public AActor
@@ -54,12 +50,6 @@ public:
 	/** The gates in world centimetres and this actor's shape sizes converted to centimetres. */
 	SKKBExpresswayMath::FShape GetShape() const;
 
-	/** The drawn tube; OnConstruction places it from the funnel and tube radii. */
-	UStaticMeshComponent* GetTubeMesh() const { return TubeMesh; }
-
-	/** The ring drawn at gate 0 (A) or 1 (B), at the gate and facing along the axis. */
-	UStaticMeshComponent* GetGateRing(int32 GateIndex) const { return GateIndex == 0 ? GateRingA.Get() : GateRingB.Get(); }
-
 	/**
 	 * The Polyfork warp gate's ring at gate 0 (A) or 1 (B): the real gate, scaled to the gate radius and facing away
 	 * from the tube. The dish parts hang from its sockets.
@@ -78,13 +68,7 @@ public:
 		return GateIndex == 0 ? WarpGateDishTiltA.Get() : WarpGateDishTiltB.Get();
 	}
 
-	/** The funnel mesh at gate 0 (A) or 1 (B): one open cone section, or none when there is no funnel to draw. */
-	UProceduralMeshComponent* GetFunnelMesh(int32 GateIndex) const
-	{
-		return GateIndex == 0 ? FunnelA.Get() : FunnelB.Get();
-	}
-
-	/** The translucent tunnel wall spanning the tube: the real look's wall, the debug tube's open cylinder. */
+	/** The translucent tunnel wall spanning the tube: the open cylinder the tube field's cylinder also uses. */
 	UStaticMeshComponent* GetTunnelWall() const { return TunnelWall; }
 
 	/** The tunnel's funnel cone at gate 0 (A) or 1 (B), or none when there is no tunnel funnel to draw. */
@@ -114,38 +98,12 @@ public:
 		return EndIndex == 0 ? TubeFieldEndSphereA.Get() : TubeFieldEndSphereB.Get();
 	}
 
-	/** The crash-test marker instances the last placement made: eight per station (four when a marker this wide has no inside position), zero when the tube is hidden. */
-	int32 GetMarkerCount() const;
-
 	/**
 	 * Shows or hides the gravity-range shells at once and records the choice in bShowGravityRange. The shells also
 	 * show while skkb.Expressway.ShowFields is non-zero.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Expressway|Look")
 	void SetShowGravityRange(bool bShow);
-
-	/**
-	 * Shows the debug look in play: the drawn tube, its crash-test markers, the gate rings and the funnels. Off by
-	 * default, so PIE and the packaged game show only the real look; the editor viewport keeps drawing it. The
-	 * skkb.Expressway.ShowDebugLook console variable shows it in play too, in every build, while it is non-zero.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
-	bool bShowDebugLookInGame = false;
-
-	/**
-	 * Shows the debug look in the editor viewport; off leaves only the real look. Play uses bShowDebugLookInGame.
-	 * The editor viewport's Game View (G) shows what play shows, so it hides the debug look unless
-	 * bShowDebugLookInGame is on.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
-	bool bShowDebugLookInEditor = true;
-
-	/**
-	 * Shows or hides the debug look in play at once and records the choice in bShowDebugLookInGame.
-	 * skkb.Expressway.ShowDebugLook shows it too.
-	 */
-	UFUNCTION(BlueprintCallable, Category = "Expressway|Look")
-	void SetShowDebugLookInGame(bool bShow);
 
 	/** Gate A, in the actor's own frame, cm: the near end of the tube. Drag either gate in the viewport. */
 	UPROPERTY(EditAnywhere, Category = "Expressway", meta = (MakeEditWidget))
@@ -202,46 +160,32 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Expressway")
 	TObjectPtr<USKKBExpresswayTuning> Tuning;
 
-	/** The mesh the tube is drawn with: an open cylinder 100 cm across and 100 cm tall along its local Z. */
+	/**
+	 * The open cylinder the tunnel wall and the tube field's cylinder are drawn with: 100 cm across and 100 cm tall
+	 * along its local Z.
+	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UStaticMesh> TubeMeshAsset;
-
-	/** The tube's material: unlit and two-sided, so the inside and the outside both show it. The funnels reuse it. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UMaterialInterface> TubeMaterial;
-
-	/** The crash-test markers' material: unlit, two-sided and masked by the marker texture. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UMaterialInterface> MarkerMaterial;
-
-	/** The gate rings' mesh: a torus around local Z, major radius 50 cm, minor radius 1 cm. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UStaticMesh> GateRingMesh;
-
-	/** The gate rings' material: unlit and emissive, with a Color vector parameter. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UMaterialInterface> GateMaterial;
 
 	/** The gravity-range shells' material: unlit, translucent and two-sided, with Color and Opacity parameters. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UMaterialInterface> FieldMaterial;
 
 	/**
-	 * Shows the gravity range in the editor and in play: a translucent sphere over each gate and the tube field's
-	 * capsule, each sized to the larger of its field radius and its gate/tube radius - the region the math pulls from
-	 * (a field smaller than its radius still pulls out to the radius). The skkb.Expressway.ShowFields console variable
-	 * shows them too, while it is non-zero.
+	 * Shows the gravity range in play: a translucent sphere over each gate and the tube field's capsule, each sized to
+	 * the larger of its field radius and its gate/tube radius - the region the math pulls from (a field smaller than
+	 * its radius still pulls out to the radius). The skkb.Expressway.ShowFields console variable shows them too, while
+	 * it is non-zero. The editor viewport uses bShowGravityRangeInEditor, which this switch also turns on there.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
 	bool bShowGravityRange = false;
 
-	/** A station of crash-test markers every this many metres along the tube, measured from the first mouth. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look", meta = (ClampMin = "1", UIMin = "1"))
-	float MarkerSpacingM = 150.f;
-
-	/** How far across one crash-test marker is, m; 0 hides every marker. */
+	/**
+	 * Shows the gravity-range shells in the editor viewport; on by default, so the editor draws the same shells play
+	 * can turn on. Play ignores it: bShowGravityRange or skkb.Expressway.ShowFields decides there.
+	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	float MarkerSizeM = 8.f;
+	bool bShowGravityRangeInEditor = true;
 
 	/** The Polyfork warp gate's ring mesh: opening radius 368 cm, front (status lamps and dish) on local +Y. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
@@ -358,18 +302,6 @@ public:
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> TubeMesh;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UInstancedStaticMeshComponent> Markers;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> GateRingA;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> GateRingB;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> WarpGateA;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
@@ -386,12 +318,6 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> WarpGateDishTiltB;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UProceduralMeshComponent> FunnelA;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UProceduralMeshComponent> FunnelB;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> TunnelWall;
@@ -427,7 +353,7 @@ private:
 	/** Applies the actor's look assets to every drawing component the expressway owns. */
 	void ApplyLookAssets();
 
-	/** Draws the tube and the markers, then the rings, the funnels and the field shells, from one FShape. */
+	/** Places the warp gates, the tunnel and the field shells from one FShape. */
 	void PlaceTubeMesh();
 
 	/** Places the two warp gates and their dishes from the shape; they are real look, so no switch hides them. */
@@ -442,11 +368,11 @@ private:
 		const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm, const double FunnelClampCm,
 		const double GateRadiusCm, const double TubeRadiusCm);
 
-	/** Shows the shells the last placement could draw when bShowGravityRange or the cvar asks for them. */
+	/**
+	 * Shows the shells the last placement could draw: in a game world when bShowGravityRange or the cvar asks for
+	 * them, in a non-game world when bShowGravityRangeInEditor or bShowGravityRange does.
+	 */
 	void UpdateFieldVisibility();
-
-	/** Hides the placed debug parts in play unless bShowDebugLookInGame or skkb.Expressway.ShowDebugLook asks for them. */
-	void UpdateDebugLookVisibility();
 
 	/** Draws the gates, funnels, axis and pull fields while skkb.Expressway.Show is non-zero. Development builds only. */
 	void DrawDebugShape() const;
