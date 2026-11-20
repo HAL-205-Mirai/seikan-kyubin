@@ -39,7 +39,7 @@ void USKKBTunnelFxComponent::BeginPlay()
 		return;
 	}
 	Camera = Ship->FindComponentByClass<UCameraComponent>();
-	if (!Camera)
+	if (!IsValid(Camera))
 	{
 		// Without a camera the streaks have nowhere to hang and the post-process nothing to take over: build nothing.
 		return;
@@ -81,8 +81,13 @@ void USKKBTunnelFxComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
 	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
-	if (!Ship || !Camera)
+	// The camera can be destroyed after BeginPlay; its pointer stays until GC, so validity is the check, not null.
+	if (!Ship || !IsValid(Camera))
 	{
+		// Niagara re-parents the streaks when their camera dies, so they would keep spawning at their last rate: hand
+		// them a dark frame first. Amount 0 gives the post-process back through the validity check, never the dead
+		// camera, so nothing here dereferences it.
+		ApplyFrame(0.f, nullptr, FVector::ZeroVector);
 		return;
 	}
 	// The camera layer belongs to the locally controlled ship, as the speed effects' lines and ribbons do: a ship no
@@ -136,7 +141,7 @@ void USKKBTunnelFxComponent::ApplyFrame(float NewAmount, const ASKKBExpressway* 
 
 	// Post-process take-over: save what the camera had on the first frame with Amount > 0 - the camera's own values,
 	// never the layer's - and from then on lerp from the saved base (or the engine's default when its flag was off).
-	if (Camera && Expressway && Amount > 0.f)
+	if (IsValid(Camera) && Expressway && Amount > 0.f)
 	{
 		if (!SavedPostProcess.bSaved)
 		{
@@ -167,7 +172,7 @@ void USKKBTunnelFxComponent::GiveBackPostProcess()
 	{
 		return;
 	}
-	if (Camera)
+	if (IsValid(Camera))
 	{
 		Camera->PostProcessSettings.bOverride_VignetteIntensity = SavedPostProcess.bVignetteOverride;
 		Camera->PostProcessSettings.VignetteIntensity = SavedPostProcess.VignetteIntensity;

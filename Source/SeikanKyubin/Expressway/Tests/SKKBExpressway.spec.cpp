@@ -10,6 +10,7 @@
 #include "Expressway/ExpresswayMath.h"
 #include "Expressway/SKKBExpressway.h"
 #include "Expressway/SKKBExpresswayTuning.h"
+#include "Expressway/Tests/SKKBExpresswayLookDefaults.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -17,6 +18,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Templates/Function.h"
 #include "UObject/Package.h"
+#include "UObject/UnrealType.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -371,18 +373,17 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("below the axis, cm"), SpanBox.Min.Y, -2000.0, 1.0);
 	});
 
-	It("pins the crash-test marker defaults", [this]()
+	It("pins the debug look start values", [this]()
 	{
-		// The playtest asked for markers twice Task 9's size; the test map's actors do not override them, so they pick
-		// these defaults up from the class. MarkerSizeM 0 hides the markers (a spacing below 1 m is unreachable in the
-		// editor: ClampMin 1).
+		// The debug look's crash-test marker numbers and its switches are pinned in the look-defaults table. The
+		// playtest asked for markers twice Task 9's size; the test map's actors do not override them, and MarkerSizeM
+		// 0 hides the markers (a spacing below 1 m is unreachable in the editor: ClampMin 1).
 		const ASKKBExpressway* ClassDefaults = GetDefault<ASKKBExpressway>();
 		if (!TestNotNull(TEXT("the class defaults"), ClassDefaults))
 		{
 			return;
 		}
-		TestEqual(TEXT("MarkerSizeM default, m"), ClassDefaults->MarkerSizeM, 8.f);
-		TestEqual(TEXT("MarkerSpacingM default, m"), ClassDefaults->MarkerSpacingM, 150.f);
+		SKKBExpresswayLookDefaults::TestGroup(*this, ClassDefaults, SKKBExpresswayLookDefaults::EGroup::DebugLook);
 	});
 
 	It("places a crash-test station every 150 m, eight markers each", [this]()
@@ -1641,24 +1642,14 @@ void FExpresswayActorSpec::Define()
 
 	It("pins the warp gate look start values", [this]()
 	{
-		// The one place the eight warp-gate start values are pinned; the behaviour tests set their own inputs.
+		// The one place the warp-gate start values are pinned is the look-defaults table; this test reads its group
+		// back. The behaviour tests set their own inputs.
 		const ASKKBExpressway* ClassDefaults = GetDefault<ASKKBExpressway>();
 		if (!TestNotNull(TEXT("the expressway class defaults"), ClassDefaults))
 		{
 			return;
 		}
-		TestEqual(TEXT("WarpGateDishSpinDegS default"), ClassDefaults->WarpGateDishSpinDegS, 20.0f);
-		TestEqual(TEXT("WarpGateDishTiltDeg default"), ClassDefaults->WarpGateDishTiltDeg, 25.0f);
-		TestEqual(TEXT("WarpGateEnergyColor default R"), ClassDefaults->WarpGateEnergyColor.R, 0.0685f, 1.0e-6f);
-		TestEqual(TEXT("WarpGateEnergyColor default G"), ClassDefaults->WarpGateEnergyColor.G, 0.6584f, 1.0e-6f);
-		TestEqual(TEXT("WarpGateEnergyColor default B"), ClassDefaults->WarpGateEnergyColor.B, 0.6584f, 1.0e-6f);
-		TestEqual(TEXT("WarpGateEnergyIntensity default"), ClassDefaults->WarpGateEnergyIntensity, 2.0f);
-		TestEqual(TEXT("WarpGateLampColor default R"), ClassDefaults->WarpGateLampColor.R, 1.0f, 1.0e-6f);
-		TestEqual(TEXT("WarpGateLampColor default G"), ClassDefaults->WarpGateLampColor.G, 0.4793f, 1.0e-6f);
-		TestEqual(TEXT("WarpGateLampColor default B"), ClassDefaults->WarpGateLampColor.B, 0.0685f, 1.0e-6f);
-		TestEqual(TEXT("WarpGateLampIntensity default"), ClassDefaults->WarpGateLampIntensity, 1.6f);
-		TestEqual(TEXT("WarpGatePulseAmount default"), ClassDefaults->WarpGatePulseAmount, 0.25f);
-		TestEqual(TEXT("WarpGatePulseHz default"), ClassDefaults->WarpGatePulseHz, 0.5f);
+		SKKBExpresswayLookDefaults::TestGroup(*this, ClassDefaults, SKKBExpresswayLookDefaults::EGroup::WarpGate);
 	});
 
 	It("hides the warp gates at a zero gate radius or with both gates at one point", [this]()
@@ -2095,24 +2086,66 @@ void FExpresswayActorSpec::Define()
 
 	It("pins the tunnel look start values", [this]()
 	{
-		// The one place the six tunnel start values are pinned; the behaviour tests set their own inputs.
+		// The one place the tunnel start values are pinned is the look-defaults table; this test reads its group back.
+		// The behaviour tests set their own inputs.
 		const ASKKBExpressway* ClassDefaults = GetDefault<ASKKBExpressway>();
 		if (!TestNotNull(TEXT("the expressway class defaults"), ClassDefaults))
 		{
 			return;
 		}
-		TestEqual(TEXT("TunnelColorA default R"), ClassDefaults->TunnelColorA.R, 0.10f, 1.0e-6f);
-		TestEqual(TEXT("TunnelColorA default G"), ClassDefaults->TunnelColorA.G, 0.55f, 1.0e-6f);
-		TestEqual(TEXT("TunnelColorA default B"), ClassDefaults->TunnelColorA.B, 1.0f, 1.0e-6f);
-		TestEqual(TEXT("TunnelColorA default A"), ClassDefaults->TunnelColorA.A, 1.0f, 1.0e-6f);
-		TestEqual(TEXT("TunnelColorB default R"), ClassDefaults->TunnelColorB.R, 1.0f, 1.0e-6f);
-		TestEqual(TEXT("TunnelColorB default G"), ClassDefaults->TunnelColorB.G, 0.40f, 1.0e-6f);
-		TestEqual(TEXT("TunnelColorB default B"), ClassDefaults->TunnelColorB.B, 0.55f, 1.0e-6f);
-		TestEqual(TEXT("TunnelColorB default A"), ClassDefaults->TunnelColorB.A, 1.0f, 1.0e-6f);
-		TestEqual(TEXT("TunnelOpacity default"), ClassDefaults->TunnelOpacity, 0.3f, 1.0e-6f);
-		TestEqual(TEXT("TunnelGlow default"), ClassDefaults->TunnelGlow, 1.5f, 1.0e-6f);
-		TestEqual(TEXT("TunnelStreakDensity default"), ClassDefaults->TunnelStreakDensity, 0.25f, 1.0e-6f);
-		TestEqual(TEXT("TunnelSparkleDensity default"), ClassDefaults->TunnelSparkleDensity, 1.0f, 1.0e-6f);
+		SKKBExpresswayLookDefaults::TestGroup(*this, ClassDefaults, SKKBExpresswayLookDefaults::EGroup::Tunnel);
+	});
+
+	It("keeps the placement-only look numbers out of Blueprint's write reach", [this]()
+	{
+		// A runtime Blueprint write to these would leave the tunnel wall's MID (or a dish's rotation) stale until the
+		// next placement, so they are BlueprintReadOnly; the details panel still edits them. TunnelColorA and
+		// TunnelColorB are also read every frame by the camera layer, but their write is still only applied at
+		// placement, so the same staleness applies. The dish spin and the five camera-layer numbers take a write at
+		// once and stay writable.
+		static const TCHAR* const PlacementOnly[] =
+		{
+			TEXT("TunnelColorA"),
+			TEXT("TunnelColorB"),
+			TEXT("TunnelOpacity"),
+			TEXT("TunnelGlow"),
+			TEXT("TunnelStreakDensity"),
+			TEXT("TunnelSparkleDensity"),
+			TEXT("WarpGateDishTiltDeg"),
+			TEXT("WarpGateEnergyColor"),
+			TEXT("WarpGateEnergyIntensity"),
+			TEXT("WarpGateLampColor"),
+			TEXT("WarpGateLampIntensity"),
+			TEXT("WarpGatePulseAmount"),
+			TEXT("WarpGatePulseHz"),
+		};
+		for (const TCHAR* FieldName : PlacementOnly)
+		{
+			const FProperty* Property = FindFProperty<FProperty>(ASKKBExpressway::StaticClass(), FName(FieldName));
+			if (TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property))
+			{
+				TestTrue(*FString::Printf(TEXT("%s is BlueprintReadOnly"), FieldName),
+					Property->HasAnyPropertyFlags(CPF_BlueprintReadOnly));
+			}
+		}
+		static const TCHAR* const PerFrame[] =
+		{
+			TEXT("TunnelGateFadeM"),
+			TEXT("TunnelWallFadeM"),
+			TEXT("TunnelStreaksPerSecond"),
+			TEXT("TunnelVignette"),
+			TEXT("TunnelFringe"),
+			TEXT("WarpGateDishSpinDegS"),
+		};
+		for (const TCHAR* FieldName : PerFrame)
+		{
+			const FProperty* Property = FindFProperty<FProperty>(ASKKBExpressway::StaticClass(), FName(FieldName));
+			if (TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property))
+			{
+				TestFalse(*FString::Printf(TEXT("%s stays writable from Blueprint"), FieldName),
+					Property->HasAnyPropertyFlags(CPF_BlueprintReadOnly));
+			}
+		}
 	});
 
 	It("builds the tunnel funnels from the gate radius to the tube radius", [this]()
@@ -2366,8 +2399,8 @@ void FExpresswayActorSpec::Define()
 			return;
 		}
 
-		// One MID of the actor's tunnel material, worn by the wall and both funnels.
-		TestTrue(TEXT("the MID follows TunnelWallMaterial"), TunnelMid->Parent == Expressway->TunnelWallMaterial);
+		// One MID, worn by the wall and both funnels. That its parent is the actor's TunnelWallMaterial is checked by
+		// the swap at the end of this test; asserting it here only restated what GetTunnelMaterial returns.
 		TestTrue(TEXT("the wall wears the MID"), TunnelWall->GetMaterial(0) == TunnelMid);
 		// The wall and both funnels sort under everything else, so the ship's trails and speed lines stay readable over
 		// them from inside the tunnel (the translucency ruling). Nothing else fails if the -1 is dropped.
@@ -2437,6 +2470,30 @@ void FExpresswayActorSpec::Define()
 		CheckScalar(TEXT("Glow"), 2.25f);
 		CheckScalar(TEXT("StreakDensity"), 1.75f);
 		CheckScalar(TEXT("SparkleDensity"), 0.5f);
+
+		// A swapped TunnelWallMaterial reaches the slot's MID: re-place the actor with another parent and the wall and
+		// both funnels wear a new instance of it. A hard-coded parent or a stale MID left in place fails here.
+		UMaterialInterface* const SwappedMaterial = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Expressway/M_ExpresswayTube.M_ExpresswayTube"));
+		if (TestNotNull(TEXT("the swapped tunnel material"), SwappedMaterial))
+		{
+			Expressway->TunnelWallMaterial = SwappedMaterial;
+			Expressway->DispatchBeginPlay();
+			UMaterialInstanceDynamic* const SwappedMid = Expressway->GetTunnelMaterial();
+			TestNotNull(TEXT("the swapped MID"), SwappedMid);
+			TestTrue(TEXT("the swapped MID is a new instance"), SwappedMid != TunnelMid);
+			TestTrue(TEXT("the swapped MID follows the new material"),
+				SwappedMid && SwappedMid->Parent == SwappedMaterial);
+			TestTrue(TEXT("the wall wears the swapped MID"), TunnelWall->GetMaterial(0) == SwappedMid);
+			for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+			{
+				UProceduralMeshComponent* const TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+				if (TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+				{
+					TestTrue(TEXT("the funnel wears the swapped MID"), TunnelFunnel->GetMaterial(0) == SwappedMid);
+				}
+			}
+		}
 	});
 
 	It("keeps the tunnel in play while the debug look is hidden", [this]()

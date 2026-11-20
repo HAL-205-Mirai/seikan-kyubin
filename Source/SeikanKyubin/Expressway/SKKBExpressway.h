@@ -272,30 +272,30 @@ public:
 	TObjectPtr<UMaterialInterface> TunnelWallMaterial;
 
 	/** The tunnel's colour at gate A, the near end (the target image's cyan-blue). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
 	FLinearColor TunnelColorA = FLinearColor(0.10f, 0.55f, 1.0f, 1.0f);
 
 	/** The tunnel's colour at gate B, the far end (the target image's pink-orange). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
 	FLinearColor TunnelColorB = FLinearColor(1.0f, 0.40f, 0.55f, 1.0f);
 
 	/** How opaque the wall gets where its haze is densest: 0 invisible, 1 solid. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
 	float TunnelOpacity = 0.3f;
 
 	/** How brightly the wall's nebula, streaks and sparkles burn. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float TunnelGlow = 1.5f;
 
 	/**
 	 * How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius; the
 	 * default 0.25 draws 30.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float TunnelStreakDensity = 0.25f;
 
 	/** How brightly the wall's small sparkles twinkle: 0 leaves the haze alone. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float TunnelSparkleDensity = 1.f;
 
 	/** How far past a gate, in metres, the camera layer is fully on: about 0.2 s at 372 m/s. 0 makes it a step. */
@@ -329,31 +329,31 @@ public:
 	 * The dishes' fixed tilt, degrees about the dish's local X, opening raised toward the ring's +Z: 0 level with the
 	 * tube, 50 the design's limit where the dish starts to hit the mount.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "50"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "50"))
 	float WarpGateDishTiltDeg = 25.f;
 
 	/** The ring's energy band glow colour (the Polyfork night cyan by default). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
 	FLinearColor WarpGateEnergyColor = FLinearColor(0.0685f, 0.6584f, 0.6584f, 1.f);
 
 	/** The ring's energy band glow intensity. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
 	float WarpGateEnergyIntensity = 2.f;
 
 	/** The ring's status lamp glow colour (the Polyfork night amber by default). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
 	FLinearColor WarpGateLampColor = FLinearColor(1.f, 0.4793f, 0.0685f, 1.f);
 
 	/** The ring's status lamp glow intensity. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
 	float WarpGateLampIntensity = 1.6f;
 
 	/** How much the gate glow pulses: 0 steady, 1 the full sine of the glow material. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
 	float WarpGatePulseAmount = 0.25f;
 
 	/** The gate glow's pulse rate, Hz. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float WarpGatePulseHz = 0.5f;
 
 private:

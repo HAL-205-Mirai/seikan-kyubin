@@ -10,7 +10,11 @@ class UNiagaraComponent;
 class UNiagaraSystem;
 class USKKBExpresswayRiderComponent;
 
-/** The user parameters NS_SKKBTunnelStreaks exposes. A name the asset lacks does nothing, so a spec checks them. */
+/**
+ * The user parameters the code writes to NS_SKKBTunnelStreaks. A name the asset lacks does nothing, so a spec checks
+ * them. The particle spawn box is not here: its size and place are the Niagara system's own defaults in
+ * NS_SKKBTunnelStreaks (0-200 m ahead of the camera, +/-25 m across), set in the asset, not by code.
+ */
 namespace SKKBTunnelFxParams
 {
 	/** Both emitters: new particles a second (float) and the two colours the streaks are drawn from (linear colours). */
@@ -18,10 +22,8 @@ namespace SKKBTunnelFxParams
 	inline const FName ColorA(TEXT("User.ColorA"));
 	inline const FName ColorB(TEXT("User.ColorB"));
 
-	/** The way the ship travels along the expressway's axis (vector) and the box the particles start in, cm (vectors). */
+	/** The way the ship travels along the expressway's axis (vector). */
 	inline const FName FlowDirection(TEXT("User.FlowDirection"));
-	inline const FName BoxCenter(TEXT("User.BoxCenter"));
-	inline const FName BoxSize(TEXT("User.BoxSize"));
 }
 
 /**
@@ -31,7 +33,8 @@ namespace SKKBTunnelFxParams
  * (the camera's own place decides how far inside it is, not the ship's), and takes the camera's post-process over and
  * gives it back exactly. It runs only for the ship a local player flies, as the speed effects do: a ship no player
  * controls writes Amount 0 and leaves its camera's post-process alone. The look numbers live on ASKKBExpressway's
- * Expressway|Look, so each expressway can have its own colours.
+ * Expressway|Look, so each expressway can have its own colours. The particles' spawn box is set in the Niagara system
+ * NS_SKKBTunnelStreaks itself, not by code.
  */
 UCLASS(ClassGroup = Ship)
 class SEIKANKYUBIN_API USKKBTunnelFxComponent : public UActorComponent

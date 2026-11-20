@@ -173,6 +173,22 @@ namespace
 	}
 
 	/**
+	 * Puts one open-cylinder mesh on a tube span: the span's centre, its axis as local +Z, scaled from the 100 cm
+	 * mesh to the span's radius and length. The debug tube and the tunnel wall are the same cylinder and must land in
+	 * the same place, so both go through here.
+	 */
+	void PlaceExpresswayTubeSpanMesh(UStaticMeshComponent* const Component, const FExpresswayTubeSpan& TubeSpan)
+	{
+		if (!Component)
+		{
+			return;
+		}
+		Component->SetWorldLocationAndRotation(TubeSpan.CentreCm, FRotationMatrix::MakeFromZ(TubeSpan.Axis).Rotator());
+		Component->SetWorldScale3D(FVector(TubeSpan.RadiusCm / LookMeshRadiusCm,
+			TubeSpan.RadiusCm / LookMeshRadiusCm, TubeSpan.LengthCm / 100.0));
+	}
+
+	/**
 	 * The dynamic instance one material slot wears: the slot's current MID when it already follows ParentMaterial,
 	 * otherwise a fresh one set in its place, so a re-placement only updates parameters. A cleared parent material
 	 * restores the mesh's own slot material instead of keeping the old MID. The warp gate's glow slots and the tunnel
@@ -783,9 +799,7 @@ void ASKKBExpressway::PlaceTubeMesh()
 	if (TubeSpan.bVisible)
 	{
 		// The cylinder is 100 cm across, so its radius is 50 cm, and 100 cm tall: scale it to the tube radius and the span.
-		TubeMesh->SetWorldLocationAndRotation(TubeSpan.CentreCm, FRotationMatrix::MakeFromZ(TubeSpan.Axis).Rotator());
-		TubeMesh->SetWorldScale3D(FVector(TubeSpan.RadiusCm / LookMeshRadiusCm, TubeSpan.RadiusCm / LookMeshRadiusCm,
-			TubeSpan.LengthCm / 100.0));
+		PlaceExpresswayTubeSpanMesh(TubeMesh, TubeSpan);
 		TubeMesh->SetVisibility(bEditorLookShown);
 		Markers->SetVisibility(bEditorLookShown);
 
@@ -948,10 +962,7 @@ void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const
 		TunnelWall->SetVisibility(bWallVisible);
 		if (bWallVisible)
 		{
-			TunnelWall->SetWorldLocationAndRotation(TubeSpan.CentreCm,
-				FRotationMatrix::MakeFromZ(TubeSpan.Axis).Rotator());
-			TunnelWall->SetWorldScale3D(FVector(TubeSpan.RadiusCm / LookMeshRadiusCm,
-				TubeSpan.RadiusCm / LookMeshRadiusCm, TubeSpan.LengthCm / 100.0));
+			PlaceExpresswayTubeSpanMesh(TunnelWall, TubeSpan);
 		}
 	}
 	const FExpresswayFunnelMesh FunnelMesh = MakeExpresswayFunnelMesh(GateRadiusCm, TubeRadiusCm, FunnelClampCm);

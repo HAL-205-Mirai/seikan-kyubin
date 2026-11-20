@@ -134,7 +134,7 @@ coloured points, each joined to the centre its value is measured from by a line 
 
 | Point | Field | Where the point sits |
 |---|---|---|
-| Yellow | `GateRadiusM` | on gate A's ring, and on gate B's ring |
+| Yellow | `GateRadiusM` | on gate A's debug ring, and on gate B's debug ring |
 | Green | `GateFieldRadiusM` | on gate A's field sphere, on the far side from gate B |
 | Cyan | `FunnelLengthM` | below the axis at the gate end of each funnel; its line runs back to the tube's mouth |
 | Orange | `TubeRadiusM` | on the tube's wall at its middle |
@@ -145,7 +145,7 @@ along the point's own direction. The gate radius and the funnel each have a poin
 point sits at its gate, below the axis (100 cm below when the tube radius is 0), and its line runs back to the
 tube's mouth: pull it outward to move both gates away from the tube and lengthen both funnels equally, so the tube
 and its mouths stay put and its length does not change; pull it inward to bring the gates onto the mouths. The
-value is shown beside the selected point ("Gate radius 30.0 m"). The tube, rings, funnels, markers, gravity-range
+value is shown beside the selected point ("Gate radius 30.0 m"). The tube, debug rings, funnels, markers, gravity-range
 shells, warp gates and the tunnel wall and funnels rebuild while the handle moves, and the whole drag is one undo
 step. Dragging a radius point away from its centre raises the value; pulling it past the centre clamps it to 0, and
 the funnel stops at 0 when the gates reach the mouths. The points are drawn only with the actor selected and the
@@ -188,17 +188,17 @@ below.
 
 ### Real look
 
-**Warp gates.** A Polyfork warp gate stands at each gate: a ring whose 368 cm opening is scaled up to
-`GateRadiusM`, with the radar dish hanging from sockets on the ring. Each gate's front (its status lamps and dish
-rest direction) faces away from the tube, so a ship arriving from either direction sees a gate front. The gates'
-frames follow the same slide rule as everything else, so a vertical axis falls back to world +X up (the slide's
+**Warp gates.** A Polyfork warp gate stands at each gate: a warp gate ring whose 368 cm opening is scaled up to
+`GateRadiusM`, with the radar dish hanging from sockets on the warp gate ring. Each gate's front (its status lamps
+and dish rest direction) faces away from the tube, so a ship arriving from either direction sees a gate front. The
+gates' frames follow the same slide rule as everything else, so a vertical axis falls back to world +X up (the slide's
 fallback) instead of producing NaNs. The dish turns about its turntable at `WarpGateDishSpinDegS` in play (the editor
 viewport keeps it still); it is fixed at `WarpGateDishTiltDeg` degrees (0-50; 50 is the design's limit, where the dish
-starts to hit its mount). The ring's energy band (slot 1) and status
+starts to hit its mount). The warp gate ring's energy band (slot 1) and status
 lamps (slot 2) are MIs of `M_SKKBGateGlow` fed from `WarpGateEnergyColor`/`WarpGateEnergyIntensity` and
 `WarpGateLampColor`/`WarpGateLampIntensity`, and they pulse at `WarpGatePulseAmount` (0 steady, 1 the glow
-material's full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The gates
-hide when the gate radius is 0 or both gates meet at one point, like the debug rings.
+material's full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The warp
+gates hide when the gate radius is 0 or the two gates are under 1 cm apart, like the debug rings.
 
 **Tunnel.** The corridor is drawn as a translucent wall and two conical entrances. The wall spans the same
 funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the tube radius). One
@@ -213,7 +213,7 @@ star glow, atmospheres, rings, cargo glow - are not dimmed by it. The colour fad
 spacing grows with the tube radius - and `TunnelSparkleDensity` the small twinkles. The funnels stop at the
 half-distance clamp, like the debug funnels. A cleared `TunnelWallMaterial` hides the whole tunnel: the wall's mesh
 slot is the debug tube's material, so there is nothing sensible to fall back to. A glow slot with no material falls
-back to the ring mesh's own slot material. Nothing collides.
+back to the warp gate ring mesh's own slot material. Nothing collides.
 
 **Camera layer.** The ship's `TunnelFx` (`USKKBTunnelFxComponent`) hangs a Niagara component on the camera and reads
 the expressway the rider holds each frame - a captured or cooling-down ship still carries the camera through the
@@ -223,7 +223,9 @@ over `TunnelGateFadeM` metres past a gate (about 0.2 s at 372 m/s at the default
 the wall; 0 makes either a step. `TunnelStreaksPerSecond` is the streak spawn rate at full strength; the sparkles
 emitter reads the same rate with a spawn probability of 0.2, so it adds about a fifth more particles. The particles
 are world-still, in a box ahead of the camera - the ship's speed makes them stream past - and their flow direction
-follows the way the ship travels, so they come at the camera whichever way it flies. While the camera is inside, its
+follows the way the ship travels, so they come at the camera whichever way it flies. The spawn box itself is the
+Niagara system's own default, set in `NS_SKKBTunnelStreaks` (0-200 m ahead of the camera, +/-25 m across), not by
+code. While the camera is inside, its
 vignette is pushed toward `TunnelVignette` (0-2) and its scene-colour fringe toward `TunnelFringe` (0-5), both over
 the camera's own values; on the first frame outside, and on EndPlay, the camera gets its own post-process values
 back exactly.
@@ -242,19 +244,19 @@ is `MarkerSizeM` metres across (default 8). A station is placed only while it st
 `MarkerSizeM` 0 hides every marker, and a target at least as wide as the tube has no inside position, so only its
 outer markers are drawn.
 
-A ring marks each gate: a torus around local Z with a 50 cm major radius and a 1 cm minor radius, drawn with the
+A debug ring marks each gate: a torus around local Z with a 50 cm major radius and a 1 cm minor radius, drawn with the
 unlit, emissive `M_ExpresswayGate` (orange) and scaled uniformly by `GateRadiusCm / 50`, so its radius is the gate's
-opening (a 30 m gate's ring is about 1.2 m thick). Each funnel is an open truncated cone built at runtime by a
+opening (a 30 m gate's debug ring is about 1.2 m thick). Each funnel is an open truncated cone built at runtime by a
 `UProceduralMeshComponent`: 64 segments from the gate's radius to the tube's mouth radius, no caps, the tube's own
-material (white outside, grey inside). The crash-test markers stay on the tube. The rings and funnels are hidden
-when the two gates meet at one point; the rings are also hidden at a zero gate radius and the funnels when the
+material (white outside, grey inside). The crash-test markers stay on the tube. The debug rings and funnels are hidden
+when the two gates are under 1 cm apart; the debug rings are also hidden at a zero gate radius and the funnels when the
 clamped funnel length is under 1 cm.
 
 The debug look is drawn in the editor viewport while `bShowDebugLookInEditor` is on (the default). Play hides it
-unless `bShowDebugLookInGame` is on or the `skkb.Expressway.ShowDebugLook` console variable is non-zero; that cvar
-works in every build, Shipping included. The editor viewport's Game View (G) shows what play shows, so it hides the
-debug look unless `bShowDebugLookInGame` is on. `SetShowDebugLookInGame` is the Blueprint-callable switch, and it
-records its choice in `bShowDebugLookInGame`.
+unless `bShowDebugLookInGame` is on or the `skkb.Expressway.ShowDebugLook` console variable is non-zero. The cvar
+applies in game worlds only, in every build including Shipping; editor worlds ignore it. The editor viewport's Game
+View (G) shows what play shows, so it hides the debug look unless `bShowDebugLookInGame` is on.
+`SetShowDebugLookInGame` is the Blueprint-callable switch, and it records its choice in `bShowDebugLookInGame`.
 
 The gravity-range shells are not part of the debug look's switch: `bShowGravityRange` (or
 `skkb.Expressway.ShowFields 1`) shows the three fields the ride reads as translucent shells (`M_ExpresswayField`:
@@ -276,7 +278,7 @@ the numbers below are starting points, to be tuned by eye in PIE.
 | `bShowDebugLookInEditor` | switch | on | Draws the debug look in the editor viewport. |
 | `bShowDebugLookInGame` | switch | off | Draws the debug look in play too (PIE, packaged game and Game View). |
 | `WarpGateDishSpinDegS` | deg/s | 20 | The two dishes turn faster about their turntables. |
-| `WarpGateDishTiltDeg` | deg | 25 | The dishes tilt up more toward the ring's +Z; 50 is the mount's design limit. |
+| `WarpGateDishTiltDeg` | deg | 25 | The dishes tilt up more toward the warp gate ring's +Z; 50 is the mount's design limit. |
 | `WarpGateEnergyColor` | linear colour | (0.0685, 0.6584, 0.6584) | The ring's energy band glows in another colour (the default is Polyfork night cyan). |
 | `WarpGateEnergyIntensity` | multiplier | 2 | The energy band glows brighter. |
 | `WarpGateLampColor` | linear colour | (1.0, 0.4793, 0.0685) | The status lamps glow in another colour (the default is Polyfork night amber). |
@@ -303,7 +305,7 @@ The look slots are on the actor too, not in the tuning asset. The debug look's a
 `/Game/Expressway/Gate/SM_SKKBWarpGateRing`, `SM_SKKBWarpGateDishYaw`, `SM_SKKBWarpGateDishTilt`,
 `MI_SKKBGateEnergy`, `MI_SKKBGateLamp` and `/Game/Expressway/Tunnel/M_SKKBTunnelWall`. The markers are drawn on the
 engine's `Plane` and the field spheres on the engine's `Sphere`. The tube mesh keeps the engine cylinder's 100 cm
-across, 100 cm tall convention, so the placement scaling is unchanged; the ring's mesh follows the same 100 cm
+across, 100 cm tall convention, so the placement scaling is unchanged; the debug ring's mesh follows the same 100 cm
 convention through its 50 cm major radius.
 
 The real look's assets are script-made: the seven gate assets by the project's gate import script (kept with the

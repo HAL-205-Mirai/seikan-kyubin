@@ -2,6 +2,7 @@
 
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
+#include "Expressway/ExpresswayLook.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialInterface.h"
@@ -12,6 +13,7 @@
 #include "NiagaraSystem.h"
 #include "PhysicsEngine/AggregateGeom.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "StaticMeshResources.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -97,6 +99,73 @@ void FWarpGateAssetsSpec::Define()
 			TestEqual(*FString::Printf(TEXT("%s max Z, cm"), Row.AssetName), Bounds.Max.Z, Row.Max.Z, 1.0);
 		}
 	});
+
+#if WITH_EDITOR
+	It("opens 368 cm across with its lamps on the front", [this]()
+	{
+		// The two numbers the gate's placement depends on, read from the ring's LOD0 rather than its bounds: the
+		// smallest XZ radius is the opening WarpGateTransform divides GateRadiusCm by, and the status lamps (slot 2)
+		// must sit on the +Y side, the front the placement points away from the tunnel. Render data is editor-only.
+		UStaticMesh* Ring = LoadGateAsset<UStaticMesh>(TEXT("SM_SKKBWarpGateRing"), *this);
+		if (!Ring)
+		{
+			return;
+		}
+		const FStaticMeshRenderData* RenderData = Ring->GetRenderData();
+		if (!TestNotNull(TEXT("the ring's render data"), RenderData)
+			|| !TestTrue(TEXT("the ring has an LOD0"), RenderData->LODResources.Num() > 0))
+		{
+			return;
+		}
+		const FStaticMeshLODResources& Lod = RenderData->LODResources[0];
+		const FPositionVertexBuffer& Positions = Lod.VertexBuffers.PositionVertexBuffer;
+		if (!TestTrue(TEXT("LOD0 has vertex positions"), Positions.GetNumVertices() > 0))
+		{
+			return;
+		}
+
+		// The smallest distance from the ring's local axis: the ring's inner edge, nominal 368 cm (usage note
+		// section 5). The 1 cm of slack covers the float round-trip through the importer, as the bounds test does.
+		double MinRadiusCm = TNumericLimits<double>::Max();
+		for (uint32 VertexIndex = 0; VertexIndex < Positions.GetNumVertices(); ++VertexIndex)
+		{
+			const FVector3f Position = Positions.VertexPosition(VertexIndex);
+			MinRadiusCm = FMath::Min(MinRadiusCm, FMath::Sqrt(
+				static_cast<double>(Position.X) * Position.X + static_cast<double>(Position.Z) * Position.Z));
+		}
+		TestEqual(TEXT("the ring's smallest XZ radius, cm"), MinRadiusCm,
+			SKKBExpresswayLook::WarpGateInnerRadiusCm, 1.0);
+
+		// The lamp slot's triangles: their vertices' centroid must lie on the front (+Y) side.
+		const FStaticMeshSection* LampSection = nullptr;
+		for (const FStaticMeshSection& Section : Lod.Sections)
+		{
+			if (Section.MaterialIndex == 2)
+			{
+				LampSection = &Section;
+				break;
+			}
+		}
+		if (!TestNotNull(TEXT("the lamp slot's section"), LampSection)
+			|| !TestTrue(TEXT("the lamp section has triangles"), LampSection->NumTriangles > 0))
+		{
+			return;
+		}
+		double CentroidY = 0.0;
+		uint32 CornerCount = 0;
+		for (uint32 Triangle = 0; Triangle < LampSection->NumTriangles; ++Triangle)
+		{
+			for (uint32 Corner = 0; Corner < 3; ++Corner)
+			{
+				const uint32 VertexIndex =
+					Lod.IndexBuffer.GetIndex(LampSection->FirstIndex + Triangle * 3 + Corner);
+				CentroidY += static_cast<double>(Positions.VertexPosition(VertexIndex).Y);
+				++CornerCount;
+			}
+		}
+		TestTrue(TEXT("the lamp triangles' centroid is on the front (+Y) side"), CentroidY / CornerCount > 0.0);
+	});
+#endif // WITH_EDITOR
 
 	It("gives the ring three slots with the gate materials", [this]()
 	{

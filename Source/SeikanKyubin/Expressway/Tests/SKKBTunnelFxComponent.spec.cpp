@@ -7,12 +7,14 @@
 #include "Expressway/SKKBExpresswayRiderComponent.h"
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "Expressway/SKKBTunnelFxComponent.h"
+#include "Expressway/Tests/SKKBExpresswayLookDefaults.h"
 #include "Expressway/Tests/SKKBExpresswayTestWorld.h"
 #include "FlightTestPlayerController.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "NiagaraTypes.h"
 #include "Ship/SKKBShipPawn.h"
+#include "Tests/SKKBNiagaraTestHelpers.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -39,14 +41,17 @@ BEGIN_DEFINE_SPEC(FSKKBTunnelFxComponentSpec, "SKKB.Expressway.TunnelFx",
 		return SKKBExpresswayTest::MakeTuning(GetTransientPackage(), TempTunings);
 	}
 
-	/** The expressway's camera-layer numbers, set explicitly: no behaviour case reads a C++ default. */
+	/**
+	 * The expressway's camera-layer numbers, set explicitly: no behaviour case reads a C++ default. They are
+	 * deliberately not the C++ defaults (80 m, 10 m, 600, 0.9, 2), so a hard-coded implementation cannot stay green.
+	 */
 	static void SetCameraLayerNumbers(ASKKBExpressway& Expressway)
 	{
-		Expressway.TunnelGateFadeM = 80.f;
-		Expressway.TunnelWallFadeM = 10.f;
-		Expressway.TunnelStreaksPerSecond = 600.f;
-		Expressway.TunnelVignette = 0.9f;
-		Expressway.TunnelFringe = 2.f;
+		Expressway.TunnelGateFadeM = 50.f;
+		Expressway.TunnelWallFadeM = 5.f;
+		Expressway.TunnelStreaksPerSecond = 450.f;
+		Expressway.TunnelVignette = 0.7f;
+		Expressway.TunnelFringe = 1.5f;
 	}
 
 	/** Spawns an expressway at Where, its gate B GateB in the actor's frame, with explicit tunnel colours and numbers. */
@@ -142,38 +147,6 @@ BEGIN_DEFINE_SPEC(FSKKBTunnelFxComponentSpec, "SKKB.Expressway.TunnelFx",
 		Camera->PostProcessSettings.SceneFringeIntensity = Fringe;
 	}
 
-	/** The value a user parameter of Type has been given; Fallback when it has none. */
-	template <typename T>
-	static T Param(const UNiagaraComponent* Component, const FNiagaraTypeDefinition& Type, const FName Name, const T& Fallback)
-	{
-		const uint8* Data = Component ? Component->GetOverrideParameters().GetParameterData(FNiagaraVariable(Type, Name)) : nullptr;
-		return Data ? *reinterpret_cast<const T*>(Data) : Fallback;
-	}
-
-	static float FloatParam(const UNiagaraComponent* Component, const FName Name)
-	{
-		return Param<float>(Component, FNiagaraTypeDefinition::GetFloatDef(), Name, -1.f);
-	}
-
-	static FVector VectorParam(const UNiagaraComponent* Component, const FName Name)
-	{
-		const FVector3f Value = Param<FVector3f>(Component, FNiagaraTypeDefinition::GetVec3Def(), Name,
-			FVector3f(-1.f));
-		return FVector(Value);
-	}
-
-	static FLinearColor ColorParam(const UNiagaraComponent* Component, const FName Name)
-	{
-		return Param<FLinearColor>(Component, FNiagaraTypeDefinition::GetColorDef(), Name,
-			FLinearColor(-1.f, -1.f, -1.f, -1.f));
-	}
-
-	/** Does System expose a user parameter of this type and name? */
-	static bool Exposes(const UNiagaraSystem* System, const FNiagaraTypeDefinition& Type, const FName Name)
-	{
-		return System && System->GetExposedParameters().IndexOf(FNiagaraVariable(Type, Name)) != INDEX_NONE;
-	}
-
 END_DEFINE_SPEC(FSKKBTunnelFxComponentSpec)
 
 void FSKKBTunnelFxComponentSpec::Define()
@@ -230,7 +203,7 @@ void FSKKBTunnelFxComponentSpec::Define()
 			return;
 		}
 		TestTrue(TEXT("the streaks hang on the camera"), Streaks->GetAttachParent() == Camera);
-		TestEqual(TEXT("they start dark before the first tick"), FloatParam(Streaks, SKKBTunnelFxParams::SpawnRate), 0.f);
+		TestEqual(TEXT("they start dark before the first tick"), SKKBNiagaraTest::FloatParam(Streaks, SKKBTunnelFxParams::SpawnRate), 0.f);
 	});
 
 	It("builds nothing without a camera", [this]()
@@ -244,6 +217,50 @@ void FSKKBTunnelFxComponentSpec::Define()
 		TestNull(TEXT("no streaks"), TunnelFx->GetStreaks());
 		TickTunnel();
 		TestNull(TEXT("a tick builds nothing"), TunnelFx->GetStreaks());
+	});
+
+	It("stops using a camera destroyed after BeginPlay", [this]()
+	{
+		if (!TunnelFx)
+		{
+			return;
+		}
+		if (!TestTrue(TEXT("the ship is locally controlled"), PossessShip()))
+		{
+			return;
+		}
+		StartShip();
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, FVector(200000.0, 0.0, 0.0),
+			FLinearColor(0.1f, 0.55f, 1.f, 1.f), FLinearColor(1.f, 0.4f, 0.55f, 1.f));
+		if (!TestNotNull(TEXT("expressway"), Expressway) || !TestTrue(TEXT("the rider rides"), HandTo(Expressway)))
+		{
+			return;
+		}
+		SetCameraPostProcess(true, 0.2f, false, 0.7f);
+		Camera->SetWorldLocation(MidCm(Expressway));
+		TickTunnel();
+		TestEqual(TEXT("inside: the full amount"), TunnelFx->GetAmount(), 1.f);
+		TestEqual(TEXT("inside: the layer took the vignette over"), Camera->PostProcessSettings.VignetteIntensity,
+			Expressway->TunnelVignette, 1.0e-6f);
+
+		// The camera goes away after BeginPlay. DestroyComponent unregisters it and marks it garbage, but its memory
+		// stays until GC: a tick that still used the pointer would write the layer's values over this poisoned one.
+		// Niagara re-parents the streaks away from the dead camera, so they must also be told to stop spawning.
+		UCameraComponent* const DestroyedCamera = Camera;
+		const UNiagaraComponent* const Streaks = TunnelFx->GetStreaks();
+		if (!TestNotNull(TEXT("the streaks"), Streaks))
+		{
+			return;
+		}
+		DestroyedCamera->DestroyComponent();
+		TestFalse(TEXT("the camera is no longer valid"), IsValid(DestroyedCamera));
+		DestroyedCamera->PostProcessSettings.VignetteIntensity = 0.33f;
+
+		TickTunnel();
+		TestEqual(TEXT("no camera: the streaks stop spawning"), SKKBNiagaraTest::FloatParam(Streaks,
+			SKKBTunnelFxParams::SpawnRate), 0.f);
+		TestEqual(TEXT("the destroyed camera keeps the value the test gave it"),
+			DestroyedCamera->PostProcessSettings.VignetteIntensity, 0.33f, 1.0e-6f);
 	});
 
 	It("spawns nothing outside any expressway", [this]()
@@ -261,7 +278,7 @@ void FSKKBTunnelFxComponentSpec::Define()
 		StartShip();
 		TestNotNull(TEXT("the streaks"), TunnelFx->GetStreaks());
 		TickTunnel();
-		TestEqual(TEXT("no expressway, no spawn"), FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 0.f);
+		TestEqual(TEXT("no expressway, no spawn"), SKKBNiagaraTest::FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 0.f);
 		TestEqual(TEXT("no expressway, no amount"), TunnelFx->GetAmount(), 0.f);
 	});
 
@@ -282,16 +299,16 @@ void FSKKBTunnelFxComponentSpec::Define()
 		SetCameraPostProcess(false, 0.4f, false, 0.f);
 
 		TunnelFx->ApplyFrame(1.f, Expressway, FVector(37200.0, 0.0, 0.0));
-		TestEqual(TEXT("1: the full spawn rate"), FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 600.f);
-		TestEqual(TEXT("1: the vignette"), Camera->PostProcessSettings.VignetteIntensity, 0.9f, 1.0e-6f);
-		TestEqual(TEXT("1: the fringe"), Camera->PostProcessSettings.SceneFringeIntensity, 2.f, 1.0e-6f);
+		TestEqual(TEXT("1: the full spawn rate"), SKKBNiagaraTest::FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 450.f);
+		TestEqual(TEXT("1: the vignette"), Camera->PostProcessSettings.VignetteIntensity, 0.7f, 1.0e-6f);
+		TestEqual(TEXT("1: the fringe"), Camera->PostProcessSettings.SceneFringeIntensity, 1.5f, 1.0e-6f);
 		TestTrue(TEXT("1: the vignette is overridden"), Camera->PostProcessSettings.bOverride_VignetteIntensity);
 		TestTrue(TEXT("1: the fringe is overridden"), Camera->PostProcessSettings.bOverride_SceneFringeIntensity);
 
 		TunnelFx->ApplyFrame(0.5f, Expressway, FVector(37200.0, 0.0, 0.0));
-		TestEqual(TEXT("half: half the spawn rate"), FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 300.f);
-		TestEqual(TEXT("half: the vignette between the default and the tunnel's"), Camera->PostProcessSettings.VignetteIntensity, 0.65f, 1.0e-6f);
-		TestEqual(TEXT("half: the fringe between the default and the tunnel's"), Camera->PostProcessSettings.SceneFringeIntensity, 1.f, 1.0e-6f);
+		TestEqual(TEXT("half: half the spawn rate"), SKKBNiagaraTest::FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 225.f);
+		TestEqual(TEXT("half: the vignette between the default and the tunnel's"), Camera->PostProcessSettings.VignetteIntensity, 0.55f, 1.0e-6f);
+		TestEqual(TEXT("half: the fringe between the default and the tunnel's"), Camera->PostProcessSettings.SceneFringeIntensity, 0.75f, 1.0e-6f);
 	});
 
 	It("reads the camera's place, not the ship's", [this]()
@@ -318,10 +335,11 @@ void FSKKBTunnelFxComponentSpec::Define()
 		TickTunnel();
 		TestEqual(TEXT("before gate A: nothing"), TunnelFx->GetAmount(), 0.f);
 
-		Camera->SetWorldLocation(FVector(4000.0, 0.0, 0.0));
+		// Half the 50 m gate fade, where the fade's smoothstep is 0.5.
+		Camera->SetWorldLocation(FVector(2500.0, 0.0, 0.0));
 		TickTunnel();
 		TestEqual(TEXT("half the gate fade: half"), TunnelFx->GetAmount(), 0.5f, 1.0e-4f);
-		TestEqual(TEXT("half: half the streaks"), FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 300.f);
+		TestEqual(TEXT("half: half the streaks"), SKKBNiagaraTest::FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 225.f);
 
 		Camera->SetWorldLocation(FVector(100000.0, 31000.0, 0.0));
 		TickTunnel();
@@ -413,8 +431,8 @@ void FSKKBTunnelFxComponentSpec::Define()
 		Camera->SetWorldLocation(MidCm(Second));
 		TickTunnel();
 		TestEqual(TEXT("the second's shape now shows"), TunnelFx->GetAmount(), 1.f);
-		const FLinearColor ColorA = ColorParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::ColorA);
-		const FLinearColor ColorB = ColorParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::ColorB);
+		const FLinearColor ColorA = SKKBNiagaraTest::ColorParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::ColorA);
+		const FLinearColor ColorB = SKKBNiagaraTest::ColorParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::ColorB);
 		TestEqual(TEXT("the second's colour A: red"), ColorA.R, SecondA.R, 1.0e-6f);
 		TestEqual(TEXT("the second's colour A: green"), ColorA.G, SecondA.G, 1.0e-6f);
 		TestEqual(TEXT("the second's colour A: blue"), ColorA.B, SecondA.B, 1.0e-6f);
@@ -440,23 +458,23 @@ void FSKKBTunnelFxComponentSpec::Define()
 		const FVector FlowAxis = Axis(Expressway);
 
 		TunnelFx->ApplyFrame(1.f, Expressway, FlowAxis * 37200.0);
-		TestEqual(TEXT("along the axis: the axis"), VectorParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::FlowDirection),
-			FlowAxis, 1.0e-4);
+		TestEqual(TEXT("along the axis: the axis"), FVector(SKKBNiagaraTest::VectorParam(TunnelFx->GetStreaks(),
+			SKKBTunnelFxParams::FlowDirection)), FlowAxis, 1.0e-4);
 
 		TunnelFx->ApplyFrame(1.f, Expressway, -FlowAxis * 37200.0);
-		TestEqual(TEXT("against the axis: the other way"), VectorParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::FlowDirection),
-			-FlowAxis, 1.0e-4);
+		TestEqual(TEXT("against the axis: the other way"), FVector(SKKBNiagaraTest::VectorParam(TunnelFx->GetStreaks(),
+			SKKBTunnelFxParams::FlowDirection)), -FlowAxis, 1.0e-4);
 
 		// Under 1 m/s along the axis, the nose's sign decides: at the identity rotation the nose is world +X.
 		Ship->SetActorRotation(FRotator::ZeroRotator);
 		TunnelFx->ApplyFrame(1.f, Expressway, FVector(10.0, 0.0, 0.0));
-		TestEqual(TEXT("at rest, the nose's way"), VectorParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::FlowDirection),
-			FlowAxis, 1.0e-4);
+		TestEqual(TEXT("at rest, the nose's way"), FVector(SKKBNiagaraTest::VectorParam(TunnelFx->GetStreaks(),
+			SKKBTunnelFxParams::FlowDirection)), FlowAxis, 1.0e-4);
 
 		Ship->SetActorRotation(FRotator(0.0, 180.0, 0.0));
 		TunnelFx->ApplyFrame(1.f, Expressway, FVector(10.0, 0.0, 0.0));
-		TestEqual(TEXT("at rest, the turned nose's way"), VectorParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::FlowDirection),
-			-FlowAxis, 1.0e-4);
+		TestEqual(TEXT("at rest, the turned nose's way"), FVector(SKKBNiagaraTest::VectorParam(TunnelFx->GetStreaks(),
+			SKKBTunnelFxParams::FlowDirection)), -FlowAxis, 1.0e-4);
 	});
 
 	It("spawns nothing for a ship no player controls locally", [this]()
@@ -479,7 +497,7 @@ void FSKKBTunnelFxComponentSpec::Define()
 		TickTunnel();
 		TestEqual(TEXT("no controller: no amount"), TunnelFx->GetAmount(), 0.f);
 		TestEqual(TEXT("no controller: no streaks"),
-			FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 0.f);
+			SKKBNiagaraTest::FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 0.f);
 		TestTrue(TEXT("no controller: the vignette flag is untouched"),
 			Camera->PostProcessSettings.bOverride_VignetteIntensity);
 		TestEqual(TEXT("no controller: the camera's own vignette"),
@@ -497,9 +515,9 @@ void FSKKBTunnelFxComponentSpec::Define()
 		TickTunnel();
 		TestEqual(TEXT("with a controller: the full amount"), TunnelFx->GetAmount(), 1.f);
 		TestEqual(TEXT("with a controller: the full spawn rate"),
-			FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 600.f);
+			SKKBNiagaraTest::FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 450.f);
 		TestEqual(TEXT("with a controller: the vignette is taken over"),
-			Camera->PostProcessSettings.VignetteIntensity, 0.9f, 1.0e-6f);
+			Camera->PostProcessSettings.VignetteIntensity, 0.7f, 1.0e-6f);
 	});
 
 	It("fades out and restores the post-process when the rider lets go", [this]()
@@ -523,12 +541,12 @@ void FSKKBTunnelFxComponentSpec::Define()
 		Camera->SetWorldLocation(MidCm(Expressway));
 		TickTunnel();
 		TestEqual(TEXT("inside: the full amount"), TunnelFx->GetAmount(), 1.f);
-		TestEqual(TEXT("inside: the full spawn rate"), FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 600.f);
+		TestEqual(TEXT("inside: the full spawn rate"), SKKBNiagaraTest::FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 450.f);
 
 		// The rider lets go with the camera still mid-tube: the next tick fades out and gives the camera its own back.
 		Rider->ResetRide();
 		TickTunnel();
-		TestEqual(TEXT("let go: nothing spawns"), FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 0.f);
+		TestEqual(TEXT("let go: nothing spawns"), SKKBNiagaraTest::FloatParam(TunnelFx->GetStreaks(), SKKBTunnelFxParams::SpawnRate), 0.f);
 		TestEqual(TEXT("let go: the amount is 0"), TunnelFx->GetAmount(), 0.f);
 		TestTrue(TEXT("let go: the vignette flag is back on"), Camera->PostProcessSettings.bOverride_VignetteIntensity);
 		TestEqual(TEXT("let go: the camera's own vignette"), Camera->PostProcessSettings.VignetteIntensity, 0.2f, 1.0e-6f);
@@ -553,8 +571,8 @@ void FSKKBTunnelFxComponentSpec::Define()
 		SetCameraPostProcess(true, 0.2f, false, 0.7f);
 
 		TunnelFx->ApplyFrame(0.5f, Expressway, FVector(37200.0, 0.0, 0.0));
-		TestEqual(TEXT("half: the vignette from 0.2 toward the tunnel's 0.9"), Camera->PostProcessSettings.VignetteIntensity, 0.55f, 1.0e-6f);
-		TestEqual(TEXT("half: the fringe from the default 0 toward the tunnel's 2"), Camera->PostProcessSettings.SceneFringeIntensity, 1.f, 1.0e-6f);
+		TestEqual(TEXT("half: the vignette from 0.2 toward the tunnel's 0.7"), Camera->PostProcessSettings.VignetteIntensity, 0.45f, 1.0e-6f);
+		TestEqual(TEXT("half: the fringe from the default 0 toward the tunnel's 1.5"), Camera->PostProcessSettings.SceneFringeIntensity, 0.75f, 1.0e-6f);
 
 		TunnelFx->ApplyFrame(0.f, Expressway, FVector(37200.0, 0.0, 0.0));
 		TestTrue(TEXT("out: the vignette flag is back on"), Camera->PostProcessSettings.bOverride_VignetteIntensity);
@@ -564,7 +582,7 @@ void FSKKBTunnelFxComponentSpec::Define()
 
 		// In and out again: the second take-over saves the camera's own values again, not the layer's.
 		TunnelFx->ApplyFrame(1.f, Expressway, FVector(37200.0, 0.0, 0.0));
-		TestEqual(TEXT("again in: the tunnel's vignette"), Camera->PostProcessSettings.VignetteIntensity, 0.9f, 1.0e-6f);
+		TestEqual(TEXT("again in: the tunnel's vignette"), Camera->PostProcessSettings.VignetteIntensity, 0.7f, 1.0e-6f);
 		TunnelFx->ApplyFrame(0.f, Expressway, FVector(37200.0, 0.0, 0.0));
 		TestTrue(TEXT("again out: the vignette flag is back on"), Camera->PostProcessSettings.bOverride_VignetteIntensity);
 		TestEqual(TEXT("again out: the camera's own vignette"), Camera->PostProcessSettings.VignetteIntensity, 0.2f, 1.0e-6f);
@@ -582,12 +600,15 @@ void FSKKBTunnelFxComponentSpec::Define()
 
 	It("pins the camera layer start values", [this]()
 	{
+		// The one place the camera layer's start values are pinned is the look-defaults table; this test reads its
+		// group back. The behaviour cases above set their own inputs.
 		const ASKKBExpressway* ClassDefaults = GetDefault<ASKKBExpressway>();
-		TestEqual(TEXT("TunnelGateFadeM"), ClassDefaults->TunnelGateFadeM, 80.f);
-		TestEqual(TEXT("TunnelWallFadeM"), ClassDefaults->TunnelWallFadeM, 10.f);
-		TestEqual(TEXT("TunnelStreaksPerSecond"), ClassDefaults->TunnelStreaksPerSecond, 600.f);
-		TestEqual(TEXT("TunnelVignette"), ClassDefaults->TunnelVignette, 0.9f);
-		TestEqual(TEXT("TunnelFringe"), ClassDefaults->TunnelFringe, 2.f);
+		if (!TestNotNull(TEXT("the expressway class defaults"), ClassDefaults))
+		{
+			return;
+		}
+		SKKBExpresswayLookDefaults::TestGroup(*this, ClassDefaults,
+			SKKBExpresswayLookDefaults::EGroup::CameraLayer);
 	});
 
 	It("names only user parameters its Niagara system exposes", [this]()
@@ -612,13 +633,11 @@ void FSKKBTunnelFxComponentSpec::Define()
 			{ &Color, SKKBTunnelFxParams::ColorA },
 			{ &Color, SKKBTunnelFxParams::ColorB },
 			{ &Vec3, SKKBTunnelFxParams::FlowDirection },
-			{ &Vec3, SKKBTunnelFxParams::BoxCenter },
-			{ &Vec3, SKKBTunnelFxParams::BoxSize },
 		};
 		for (const TPair<const FNiagaraTypeDefinition*, FName>& Parameter : Parameters)
 		{
 			TestTrue(*FString::Printf(TEXT("NS_SKKBTunnelStreaks exposes %s"), *Parameter.Value.ToString()),
-				Exposes(System, *Parameter.Key, Parameter.Value));
+				SKKBNiagaraTest::Exposes(System, *Parameter.Key, Parameter.Value));
 		}
 	});
 }
