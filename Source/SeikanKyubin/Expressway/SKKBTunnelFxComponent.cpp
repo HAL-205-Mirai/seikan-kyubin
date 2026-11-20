@@ -107,7 +107,8 @@ void USKKBTunnelFxComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		NewAmount = static_cast<float>(SKKBExpresswayLook::TunnelInsideAmount(
 			Expressway->GetShape(), Camera->GetComponentLocation(),
 			static_cast<double>(Expressway->TunnelGateFadeM) * 100.0,
-			static_cast<double>(Expressway->TunnelWallFadeM) * 100.0));
+			static_cast<double>(Expressway->TunnelWallFadeM) * 100.0,
+			static_cast<double>(Expressway->TunnelFunnelFlare)));
 	}
 	ApplyFrame(NewAmount, Expressway, Ship->GetFlightVelocity());
 }

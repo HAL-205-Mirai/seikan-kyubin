@@ -15,6 +15,13 @@ namespace SKKBExpresswayLook
 			const double LookT = FMath::Clamp(DistanceCm / FadeCm, 0.0, 1.0);
 			return LookT * LookT * (3.0 - 2.0 * LookT);
 		}
+
+		// The funnel flare's exponent, with the property's own floor: 1 is the straight taper. Written so a NaN reads
+		// as 1 too.
+		double ExpresswayLookFlarePower(double FlarePower)
+		{
+			return FlarePower > 1.0 ? FlarePower : 1.0;
+		}
 	}
 
 	FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex)
@@ -40,8 +47,81 @@ namespace SKKBExpresswayLook
 			FVector(LookScale));
 	}
 
+	double LookProfileRadiusCm(const SKKBExpresswayMath::FShape& Shape, const double AlongCm,
+		const double FlarePower)
+	{
+		const double LookLengthCm = FVector::Dist(Shape.GateACm, Shape.GateBCm);
+		if (!(AlongCm >= 0.0) || AlongCm > LookLengthCm)
+		{
+			return 0.0;
+		}
+
+		const double LookTubeRadiusCm = FMath::Max(Shape.TubeRadiusCm, 0.0);
+		const double LookFunnelCm = SKKBExpresswayMath::FunnelCm(Shape);
+		if (LookFunnelCm <= 0.0)
+		{
+			return LookTubeRadiusCm;
+		}
+
+		// The radius leaves the tube as u^n, with u = 1 at a gate and 0 at that funnel's mouth: 1 is the straight
+		// taper, higher exponents flare harder toward the gate and meet the tube flat. Gate B mirrors gate A's funnel.
+		const double LookFlare = ExpresswayLookFlarePower(FlarePower);
+		const double LookGateRadiusCm = FMath::Max(Shape.GateRadiusCm, 0.0);
+		const double LookRadiusGainCm = LookGateRadiusCm - LookTubeRadiusCm;
+		if (AlongCm < LookFunnelCm)
+		{
+			const double LookU = FMath::Clamp(1.0 - AlongCm / LookFunnelCm, 0.0, 1.0);
+			return LookTubeRadiusCm + LookRadiusGainCm * FMath::Pow(LookU, LookFlare);
+		}
+		const double LookFunnelStartCm = LookLengthCm - LookFunnelCm;
+		if (AlongCm > LookFunnelStartCm)
+		{
+			const double LookU = FMath::Clamp(1.0 - (LookLengthCm - AlongCm) / LookFunnelCm, 0.0, 1.0);
+			return LookTubeRadiusCm + LookRadiusGainCm * FMath::Pow(LookU, LookFlare);
+		}
+		return LookTubeRadiusCm;
+	}
+
+	double LookProfileSlope(const SKKBExpresswayMath::FShape& Shape, const double AlongCm, const double FlarePower)
+	{
+		const double LookLengthCm = FVector::Dist(Shape.GateACm, Shape.GateBCm);
+		if (!(AlongCm >= 0.0) || AlongCm > LookLengthCm)
+		{
+			return 0.0;
+		}
+
+		const double LookFunnelCm = SKKBExpresswayMath::FunnelCm(Shape);
+		if (LookFunnelCm <= 0.0)
+		{
+			return 0.0;
+		}
+
+		// dR/dAlong = (Rg - Rt)·n·u^(n-1)·du/dAlong, with du/dAlong = -1/funnel on gate A's side and +1/funnel on
+		// gate B's. For a flare above 1 this is 0 at the mouth (u = 0) and steepest at the gate (u = 1).
+		const double LookFlare = ExpresswayLookFlarePower(FlarePower);
+		const double LookGateRadiusCm = FMath::Max(Shape.GateRadiusCm, 0.0);
+		const double LookTubeRadiusCm = FMath::Max(Shape.TubeRadiusCm, 0.0);
+		const double LookRadiusGainCm = LookGateRadiusCm - LookTubeRadiusCm;
+		const auto LookSlopeAt = [LookRadiusGainCm, LookFlare, LookFunnelCm](const double LookU)
+		{
+			return LookRadiusGainCm * LookFlare * FMath::Pow(FMath::Clamp(LookU, 0.0, 1.0), LookFlare - 1.0) / LookFunnelCm;
+		};
+		// The mouth belongs to the funnel side: flare 1's straight cone keeps its slope right up to the mouth (a
+		// flare above 1 reads 0 there anyway, from u = 0), so the mesh's mouth ring shares the surface's slope.
+		if (AlongCm <= LookFunnelCm)
+		{
+			return -LookSlopeAt(1.0 - AlongCm / LookFunnelCm);
+		}
+		const double LookFunnelStartCm = LookLengthCm - LookFunnelCm;
+		if (AlongCm >= LookFunnelStartCm)
+		{
+			return LookSlopeAt(1.0 - (LookLengthCm - AlongCm) / LookFunnelCm);
+		}
+		return 0.0;
+	}
+
 	double TunnelInsideAmount(const SKKBExpresswayMath::FShape& Shape, const FVector& PointCm, double GateFadeCm,
-		double WallFadeCm)
+		double WallFadeCm, double FlarePower)
 	{
 		const SKKBExpresswayMath::FProbe LookProbe = SKKBExpresswayMath::Probe(Shape, PointCm);
 		if (LookProbe.LengthCm < 1.0)
@@ -53,7 +133,8 @@ namespace SKKBExpresswayLook
 		{
 			return 0.0;
 		}
-		const double LookProfileCm = SKKBExpresswayMath::ProfileRadiusCm(Shape, LookProbe.AlongCm);
+		// The camera layer follows the drawn tunnel, so its wall fade reads the flare's radius, not the ride's taper.
+		const double LookProfileCm = LookProfileRadiusCm(Shape, LookProbe.AlongCm, FlarePower);
 		if (!(LookProfileCm > 0.0))
 		{
 			return 0.0;

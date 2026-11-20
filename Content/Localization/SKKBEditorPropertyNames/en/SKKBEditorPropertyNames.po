@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-19 19:40\n"
-"PO-Revision-Date: 2026-11-19 19:40\n"
+"POT-Creation-Date: 2026-11-20 11:38\n"
+"PO-Revision-Date: 2026-11-20 11:38\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -1342,6 +1342,13 @@ msgstr "Tunnel Funnel A"
 msgctxt "UObjectDisplayNames,SKKBExpressway:TunnelFunnelB"
 msgid "Tunnel Funnel B"
 msgstr "Tunnel Funnel B"
+
+#. Key:	SKKBExpressway:TunnelFunnelFlare
+#. SourceLocation:	Meta-data for key DisplayName of member TunnelFunnelFlare in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member TunnelFunnelFlare in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:TunnelFunnelFlare"
+msgid "Tunnel Funnel Flare"
+msgstr "Tunnel Funnel Flare"
 
 #. Key:	SKKBExpressway:TunnelGateFadeM
 #. SourceLocation:	Meta-data for key DisplayName of member TunnelGateFadeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)

@@ -210,6 +210,7 @@ namespace
 			TEXT("TunnelGlow"),
 			TEXT("TunnelStreakDensity"),
 			TEXT("TunnelSparkleDensity"),
+			TEXT("TunnelFunnelFlare"),
 			TEXT("TunnelGateFadeM"),
 			TEXT("TunnelWallFadeM"),
 			TEXT("TunnelStreaksPerSecond"),
@@ -614,7 +615,7 @@ void FSKKBEditorTextSpec::Define()
 		// planner-facing Look knobs and the real look's numbers.
 		TArray<FSKKBEditorText> ActorFields;
 		AddSKKBExpresswayFieldTexts(*this, ActorFields);
-		TestEqual(TEXT("the expressway actor's twenty-nine planner fields are gathered"), ActorFields.Num(), 29);
+		TestEqual(TEXT("the expressway actor's thirty planner fields are gathered"), ActorFields.Num(), 30);
 		Fields.Append(ActorFields);
 
 		// Functions are not FPropertys: the Blueprint function menus still show their display names and tooltips, so the

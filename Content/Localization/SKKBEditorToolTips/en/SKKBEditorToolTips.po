@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-19 19:40\n"
-"PO-Revision-Date: 2026-11-19 19:40\n"
+"POT-Creation-Date: 2026-11-20 11:38\n"
+"PO-Revision-Date: 2026-11-20 11:38\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -913,8 +913,8 @@ msgstr "Flight rate at the move tier, points/s (also energy points/s when not bu
 #. SourceLocation:	Meta-data for key ToolTip of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 #: Meta-data for key ToolTip of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 msgctxt "UObjectToolTips,SKKBExpressway:SetShowGravityRange"
-msgid "Shows or hides the gravity-range shells at once and records the choice in bShowGravityRange. The shells also\nshow while skkb.Expressway.ShowFields is non-zero."
-msgstr "Shows or hides the gravity-range shells at once and records the choice in bShowGravityRange. The shells also\nshow while skkb.Expressway.ShowFields is non-zero."
+msgid "Shows or hides the gravity-range shells in play and records the choice in bShowGravityRange. This is the in-play\nswitch: the editor viewport also follows bShowGravityRangeInEditor, so turning the shells off here leaves them\nshowing in the editor while that switch is on. The shells also show in play while skkb.Expressway.ShowFields is\nnon-zero."
+msgstr "Shows or hides the gravity-range shells in play and records the choice in bShowGravityRange. This is the in-play\nswitch: the editor viewport also follows bShowGravityRangeInEditor, so turning the shells off here leaves them\nshowing in the editor while that switch is on. The shells also show in play while skkb.Expressway.ShowFields is\nnon-zero."
 
 #. Key:	SKKBExpressway:ShapeHandles
 #. SourceLocation:	Meta-data for key ToolTip of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
@@ -969,8 +969,8 @@ msgstr "How long the flow takes to ease to a stop after leaving the tube sideway
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway"
-msgid "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a translucent\ntunnel drawn between them from an open cylinder, and the tuning asset holding its feel. The ride reads GetShape()\nand GetTuning().\n\nThe look is a Polyfork warp gate standing at each gate, front away from the tube, and the tunnel wall with a\nconical entrance from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives\non the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves\nthe whole expressway.\n\nThe tunnel wall spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius; the entrance cones run from the gate radius to the tube radius. bShowGravityRange (or\nskkb.Expressway.ShowFields) adds translucent shells over the two gate fields and the tube's capsule in play;\nbShowGravityRangeInEditor shows them in the editor viewport too, on by default, so the editor draws the real look.\nAll of it is placed from the same FShape as the corridor math."
-msgstr "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a translucent\ntunnel drawn between them from an open cylinder, and the tuning asset holding its feel. The ride reads GetShape()\nand GetTuning().\n\nThe look is a Polyfork warp gate standing at each gate, front away from the tube, and the tunnel wall with a\nconical entrance from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives\non the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves\nthe whole expressway.\n\nThe tunnel wall spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius; the entrance cones run from the gate radius to the tube radius. bShowGravityRange (or\nskkb.Expressway.ShowFields) adds translucent shells over the two gate fields and the tube's capsule in play;\nbShowGravityRangeInEditor shows them in the editor viewport too, on by default, so the editor draws the real look.\nAll of it is placed from the same FShape as the corridor math."
+msgid "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a translucent\ntunnel drawn between them from an open cylinder, and the tuning asset holding its feel. The ride reads GetShape()\nand GetTuning().\n\nThe look is a Polyfork warp gate standing at each gate, front away from the tube, and the tunnel wall with a\npower flare from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives\non the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves\nthe whole expressway.\n\nThe tunnel wall spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius; the entrance flares rise from the tube radius as u^TunnelFunnelFlare (u = 0 at the\nmouth, 1 at the gate), the trombone bell that meets the tube flat and flares hardest at the gate (the ride's\ncorridor edge keeps the straight taper). bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells\nover the two gate fields and the tube's capsule in play; bShowGravityRangeInEditor shows them in the editor\nviewport too, on by default, so the editor shows the look and the gravity range together. All of it is placed from\nthe same FShape as the corridor math."
+msgstr "One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a translucent\ntunnel drawn between them from an open cylinder, and the tuning asset holding its feel. The ride reads GetShape()\nand GetTuning().\n\nThe look is a Polyfork warp gate standing at each gate, front away from the tube, and the tunnel wall with a\npower flare from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives\non the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves\nthe whole expressway.\n\nThe tunnel wall spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the\nsecond's, at the tube radius; the entrance flares rise from the tube radius as u^TunnelFunnelFlare (u = 0 at the\nmouth, 1 at the gate), the trombone bell that meets the tube flat and flares hardest at the gate (the ride's\ncorridor edge keeps the straight taper). bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells\nover the two gate fields and the tube's capsule in play; bShowGravityRangeInEditor shows them in the editor\nviewport too, on by default, so the editor shows the look and the gravity range together. All of it is placed from\nthe same FShape as the corridor math."
 
 #. Key:	SKKBExpresswayTuning
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
@@ -1195,6 +1195,13 @@ msgstr "The tunnel's colour at gate B, the far end (the target image's pink-oran
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelFringe"
 msgid "How strong the camera's scene-colour fringe gets inside the tunnel, 0 to 5; the base is the camera's own value."
 msgstr "How strong the camera's scene-colour fringe gets inside the tunnel, 0 to 5; the base is the camera's own value."
+
+#. Key:	SKKBExpressway:TunnelFunnelFlare
+#. SourceLocation:	Meta-data for key ToolTip of member TunnelFunnelFlare in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member TunnelFunnelFlare in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:TunnelFunnelFlare"
+msgid "How bell-shaped the drawn funnel entrances are: the radius leaves the tube as u^TunnelFunnelFlare, with u = 1 at\nthe gate and 0 at the mouth. 1 is the straight taper the ride's corridor edge reads; 3 is the default trombone\nbell (flat where it meets the tube, flaring harder toward the gate); higher flares harder at the gate. Values\nbelow 1 read as 1."
+msgstr "How bell-shaped the drawn funnel entrances are: the radius leaves the tube as u^TunnelFunnelFlare, with u = 1 at\nthe gate and 0 at the mouth. 1 is the straight taper the ride's corridor edge reads; 3 is the default trombone\nbell (flat where it meets the tube, flaring harder toward the gate); higher flares harder at the gate. Values\nbelow 1 read as 1."
 
 #. Key:	SKKBExpressway:TunnelGateFadeM
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelGateFadeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)

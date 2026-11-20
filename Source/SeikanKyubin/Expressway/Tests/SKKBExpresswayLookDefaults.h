@@ -64,6 +64,8 @@ namespace SKKBExpresswayLookDefaults
 		{ TEXT("TunnelGlow"), 1.5, EGroup::Tunnel },
 		{ TEXT("TunnelStreakDensity"), 0.25, EGroup::Tunnel },
 		{ TEXT("TunnelSparkleDensity"), 1.0, EGroup::Tunnel },
+		// The funnel flare's shape: the exponent the tunnel mesh and the camera layer draw with.
+		{ TEXT("TunnelFunnelFlare"), 3.0, EGroup::Tunnel },
 		// The camera layer's per-frame numbers.
 		{ TEXT("TunnelGateFadeM"), 80.0, EGroup::CameraLayer },
 		{ TEXT("TunnelWallFadeM"), 10.0, EGroup::CameraLayer },

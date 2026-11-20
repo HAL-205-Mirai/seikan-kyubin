@@ -22,15 +22,17 @@ struct FExpresswayTubeSpan;
  * and GetTuning().
  *
  * The look is a Polyfork warp gate standing at each gate, front away from the tube, and the tunnel wall with a
- * conical entrance from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives
+ * power flare from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives
  * on the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves
  * the whole expressway.
  *
  * The tunnel wall spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the
- * second's, at the tube radius; the entrance cones run from the gate radius to the tube radius. bShowGravityRange (or
- * skkb.Expressway.ShowFields) adds translucent shells over the two gate fields and the tube's capsule in play;
- * bShowGravityRangeInEditor shows them in the editor viewport too, on by default, so the editor draws the real look.
- * All of it is placed from the same FShape as the corridor math.
+ * second's, at the tube radius; the entrance flares rise from the tube radius as u^TunnelFunnelFlare (u = 0 at the
+ * mouth, 1 at the gate), the trombone bell that meets the tube flat and flares hardest at the gate (the ride's
+ * corridor edge keeps the straight taper). bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells
+ * over the two gate fields and the tube's capsule in play; bShowGravityRangeInEditor shows them in the editor
+ * viewport too, on by default, so the editor shows the look and the gravity range together. All of it is placed from
+ * the same FShape as the corridor math.
  */
 UCLASS()
 class SEIKANKYUBIN_API ASKKBExpressway : public AActor
@@ -71,7 +73,7 @@ public:
 	/** The translucent tunnel wall spanning the tube: the open cylinder the tube field's cylinder also uses. */
 	UStaticMeshComponent* GetTunnelWall() const { return TunnelWall; }
 
-	/** The tunnel's funnel cone at gate 0 (A) or 1 (B), or none when there is no tunnel funnel to draw. */
+	/** The tunnel's funnel flare at gate 0 (A) or 1 (B), or none when there is no tunnel funnel to draw. */
 	UProceduralMeshComponent* GetTunnelFunnel(int32 GateIndex) const
 	{
 		return GateIndex == 0 ? TunnelFunnelA.Get() : TunnelFunnelB.Get();
@@ -99,8 +101,10 @@ public:
 	}
 
 	/**
-	 * Shows or hides the gravity-range shells at once and records the choice in bShowGravityRange. The shells also
-	 * show while skkb.Expressway.ShowFields is non-zero.
+	 * Shows or hides the gravity-range shells in play and records the choice in bShowGravityRange. This is the in-play
+	 * switch: the editor viewport also follows bShowGravityRangeInEditor, so turning the shells off here leaves them
+	 * showing in the editor while that switch is on. The shells also show in play while skkb.Expressway.ShowFields is
+	 * non-zero.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Expressway|Look")
 	void SetShowGravityRange(bool bShow);
@@ -214,6 +218,15 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UMaterialInterface> TunnelWallMaterial;
+
+	/**
+	 * How bell-shaped the drawn funnel entrances are: the radius leaves the tube as u^TunnelFunnelFlare, with u = 1 at
+	 * the gate and 0 at the mouth. 1 is the straight taper the ride's corridor edge reads; 3 is the default trombone
+	 * bell (flat where it meets the tube, flaring harder toward the gate); higher flares harder at the gate. Values
+	 * below 1 read as 1.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "1", UIMax = "6"))
+	float TunnelFunnelFlare = 3.f;
 
 	/** The tunnel's colour at gate A, the near end (the target image's cyan-blue). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
@@ -356,17 +369,20 @@ private:
 	/** Places the warp gates, the tunnel and the field shells from one FShape. */
 	void PlaceTubeMesh();
 
-	/** Places the two warp gates and their dishes from the shape; they are real look, so no switch hides them. */
+	/**
+	 * Places the two warp gates and their dishes from the shape; only a degenerate shape (no gate to stand one on)
+	 * hides them.
+	 */
 	void PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape);
 
 	/**
-	 * Places the translucent tunnel wall and its two funnels from the shape values PlaceTubeMesh just computed, and
-	 * feeds the one MID they share from the shape and the Tunnel* numbers. The funnels keep their surface at the
-	 * half-length funnel clamp; no tunnel material hides the whole tunnel. Real look: no switch hides it.
+	 * Places the translucent tunnel wall and its two power flares from the shape values PlaceTubeMesh just computed,
+	 * and feeds the one MID they share from the shape and the Tunnel* numbers. The flares run to the half-length
+	 * funnel clamp; no tunnel material hides the whole tunnel. No switch hides it otherwise.
 	 */
 	void PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const FVector& Axis, const FRotator& AxisRotation,
 		const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm, const double FunnelClampCm,
-		const double GateRadiusCm, const double TubeRadiusCm);
+		const double TubeRadiusCm);
 
 	/**
 	 * Shows the shells the last placement could draw: in a game world when bShowGravityRange or the cvar asks for

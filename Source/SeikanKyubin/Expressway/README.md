@@ -146,8 +146,9 @@ point sits at its gate, below the axis (100 cm below when the tube radius is 0),
 tube's mouth: pull it outward to move both gates away from the tube and lengthen both funnels equally, so the tube
 and its mouths stay put and its length does not change; pull it inward to bring the gates onto the mouths. The
 value is shown beside the selected point ("Gate radius 30.0 m"). The tunnel wall, its funnels, the warp gates and the
-gravity-range shells rebuild while the handle moves, and the whole drag is one undo step. Dragging a radius point away from its centre raises the value; pulling it past the centre clamps it to 0, and
-the funnel stops at 0 when the gates reach the mouths. The points are drawn only with the actor selected and the
+gravity-range shells rebuild while the handle moves, and the whole drag is one undo step. Dragging a radius point away
+from its centre raises the value; pulling it past the centre clamps it to 0, and the funnel stops at 0 when the gates
+reach the mouths. The points are drawn only with the actor selected and the
 Move tool active; they leave the `GateA`/`GateB` edit widgets and the details panel as they were. Clicking a gate's
 diamond ends a shape-handle selection, so the next drag moves the gate, not the shape. `GateA` starts on the actor's
 own pivot, so its diamond sits under the actor's translate gizmo: click the diamond (press and release) to hand the
@@ -198,8 +199,16 @@ lamps (slot 2) are MIs of `M_SKKBGateGlow` fed from `WarpGateEnergyColor`/`WarpG
 material's full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The warp
 gates hide when the gate radius is 0 or the two gates are under 1 cm apart.
 
-**Tunnel.** The corridor is drawn as a translucent wall and two conical entrances. The wall spans the same
-funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the tube radius). One
+**Tunnel.** The corridor is drawn as a translucent wall and two entrance flares. The wall spans the same
+funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the tube radius). Each
+flare follows `TunnelFunnelFlare`: with u running from 0 at the mouth to 1 at the gate, its radius is
+`TubeRadiusM` + (`GateRadiusM` - `TubeRadiusM`) x u^`TunnelFunnelFlare` - a trombone bell that meets the tube flat and
+flares hardest at the gate. 1 is the straight taper the ride's corridor edge reads, 3 is the default, and higher
+values flare harder at the gate. The ride's corridor edge keeps the gameplay math's straight taper, so with a flare
+above 1 the drawn wall and the corridor edge part company between the ends, and the drawn wall lies inside the edge:
+at the default flare of 3 they are about 3.85 m apart at their widest for a 40 m gate narrowing to a 30 m tube (about 42 m from the gate on a
+100 m funnel). With no funnel (`FunnelLengthM` 0, as in the test map) there is no flare, so drawing and corridor
+agree. One
 material instance of `M_SKKBTunnelWall` is shared by the wall and both funnels: unlit, translucent and two-sided, so
 things outside show through dimmed, and its nebula, light streaks and sparkles are computed from the world position
 between the gates. It sorts under everything else (`TranslucencySortPriority` -1), so the ship's trails and speed lines
@@ -209,9 +218,9 @@ star glow, atmospheres, rings, cargo glow - are not dimmed by it. The colour fad
 `TunnelGlow` how brightly it all burns.
 `TunnelStreakDensity` counts the light bands around the circumference - 120 whole bands at 1, rounded, so their
 spacing grows with the tube radius - and `TunnelSparkleDensity` the small twinkles. The funnels stop at the
-half-distance clamp. A cleared `TunnelWallMaterial` hides the whole tunnel: clearing it clears the wall's mesh slot
-too, so nothing falls back to a stray material. A glow slot with no material falls back to the warp gate ring mesh's
-own slot material. Nothing collides.
+half-distance clamp. A cleared `TunnelWallMaterial` hides the whole tunnel: clearing it clears the material override on
+the wall, and the mesh's own slot is empty, so without the hide the wall would fall back to the engine's default
+material. A glow slot with no material falls back to the warp gate ring mesh's own slot material. Nothing collides.
 
 **Camera layer.** The ship's `TunnelFx` (`USKKBTunnelFxComponent`) hangs a Niagara component on the camera and reads
 the expressway the rider holds each frame - a captured or cooling-down ship still carries the camera through the
@@ -245,8 +254,8 @@ also shows the shells in the editor. The shells do not collide.
 ### Look numbers
 
 Every look number and switch is on the actor in `Expressway|Look`; asset and material slots stay English. Each class
-of start values is pinned by one defaults test (the MIs, the warp gate look, the tunnel look, the camera layer), so
-the numbers below are starting points, to be tuned by eye in PIE.
+of start values is pinned by one defaults test (the MIs, the warp gate look, the tunnel look, the camera layer, the
+gravity range), so the numbers below are starting points, to be tuned by eye in PIE.
 
 | Field | Unit | Default | Raising it |
 |---|---|---|---|
@@ -266,6 +275,7 @@ the numbers below are starting points, to be tuned by eye in PIE.
 | `TunnelGlow` | multiplier | 1.5 | The nebula, streaks and sparkles burn brighter. |
 | `TunnelStreakDensity` | bands per revolution | 0.25 | More whole light bands around the tunnel (120 at 1, rounded); their spacing grows with the tube radius. |
 | `TunnelSparkleDensity` | multiplier | 1 | The small sparkles twinkle brighter; 0 leaves the haze alone. |
+| `TunnelFunnelFlare` | exponent | 3 | The entrance flare leaves the tube flatter and flares harder at the gate; 1 is the straight taper. |
 | `TunnelGateFadeM` | m | 80 | The camera layer fades in over a longer distance past a gate; 0 makes it a step. |
 | `TunnelWallFadeM` | m | 10 | The camera layer fades in over a longer distance inside the wall; 0 makes it a step. |
 | `TunnelStreaksPerSecond` | particles/s | 600 | More camera streaks at full strength; the sparkles add about a fifth more. |
@@ -292,7 +302,7 @@ assets without updating the script that makes them.
 All of the look text is editor text like the rest: every number and switch above has a Japanese display name and
 tooltip for planners, as do the `SetShowGravityRange` function and the shape tool's undo label, Drag Expressway
 Shape, while the asset and material slots, the components and the class text stay English (the Task 16 ruling). The
-strict editor-text test (`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the actor's 29
+strict editor-text test (`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the actor's 30
 planner fields and its one callable function.
 
 The warp gate model is by Polyfork: Warp Gate (https://polyfork.dev/asset/warp-gate-b507bf), CC BY 4.0

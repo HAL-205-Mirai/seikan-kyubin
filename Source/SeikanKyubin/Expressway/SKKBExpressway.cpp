@@ -44,7 +44,7 @@ namespace
 		FieldShellTubeCapB = 1u << 4,
 	};
 
-	/** An open truncated cone in the arrays CreateMeshSection_LinearColor reads, built along local +Z. */
+	/** An open flare in the arrays CreateMeshSection_LinearColor reads, built along local +Z. */
 	struct FExpresswayFunnelMesh
 	{
 		TArray<FVector> Vertices;
@@ -55,56 +55,71 @@ namespace
 	};
 
 	/**
-	 * The open cone from a gate of GateRadiusCm at local z = 0 to the tube's mouth of MouthRadiusCm at local
-	 * z = LengthCm: 64 segments, no caps. The triangle order follows the tube mesh's (the start ring first, the ring
-	 * further along second), so the tube material's front face is the outside; the normals point out of the surface.
+	 * The tunnel funnel from a gate of the shape's gate radius to the tube's mouth at the tube radius: 16 bands (17
+	 * rings, both ends included) and 64 segments, no caps. Each ring sits at LookProfileRadiusCm for the flare exponent,
+	 * so the surface is the power flare the look draws: u^FlarePower from the gate (u = 1) to the mouth (u = 0), the
+	 * trombone bell that meets the tube flat and flares hardest at the gate. Its normal follows that curved profile.
+	 * Built along local +Z from the gate at z = 0 to the mouth at the clamped funnel length; gate B's funnel is the
+	 * same curve, placed with its local +Z toward gate A. The triangle order follows the tube mesh's (the ring nearer
+	 * the gate first, the ring further along second), so the tube material's front face is the outside.
 	 */
-	FExpresswayFunnelMesh MakeExpresswayFunnelMesh(const double GateRadiusCm, const double MouthRadiusCm,
-		const double LengthCm)
+	FExpresswayFunnelMesh MakeExpresswayFunnelMesh(const SKKBExpresswayMath::FShape& Shape, const double FlarePower)
 	{
 		constexpr int32 FunnelSegments = 64;
-		// The surface's slope: the normal's axial part is the radius drop over the length.
-		const double NormalZ = LengthCm > 0.0 ? (GateRadiusCm - MouthRadiusCm) / LengthCm : 0.0;
+		constexpr int32 FunnelBands = 16;
+		constexpr int32 FunnelRings = FunnelBands + 1;
+
+		const double FunnelLengthCm = SKKBExpresswayMath::FunnelCm(Shape);
 
 		FExpresswayFunnelMesh Mesh;
-		Mesh.Vertices.Reserve(FunnelSegments * 2);
-		Mesh.Normals.Reserve(FunnelSegments * 2);
-		Mesh.UVs.Reserve(FunnelSegments * 2);
-		Mesh.Tangents.Reserve(FunnelSegments * 2);
-		Mesh.Triangles.Reserve(FunnelSegments * 6);
+		Mesh.Vertices.Reserve(FunnelRings * FunnelSegments);
+		Mesh.Normals.Reserve(FunnelRings * FunnelSegments);
+		Mesh.UVs.Reserve(FunnelRings * FunnelSegments);
+		Mesh.Tangents.Reserve(FunnelRings * FunnelSegments);
+		Mesh.Triangles.Reserve(FunnelBands * FunnelSegments * 6);
 
-		for (int32 Segment = 0; Segment < FunnelSegments; ++Segment)
+		for (int32 Ring = 0; Ring < FunnelRings; ++Ring)
 		{
-			const double AngleRad = 2.0 * UE_DOUBLE_PI * static_cast<double>(Segment)
-				/ static_cast<double>(FunnelSegments);
-			const FVector Radial(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.0);
-			const FVector TangentX(-FMath::Sin(AngleRad), FMath::Cos(AngleRad), 0.0);
-			const FVector Normal = FVector(Radial.X, Radial.Y, NormalZ).GetSafeNormal();
-			const FVector GateCm = Radial * GateRadiusCm;
-			const FVector MouthCm = Radial * MouthRadiusCm + FVector(0.0, 0.0, LengthCm);
-			Mesh.Vertices.Add(GateCm);
-			Mesh.Vertices.Add(MouthCm);
-			Mesh.Normals.Add(Normal);
-			Mesh.Normals.Add(Normal);
-			Mesh.UVs.Add(FVector2D(static_cast<double>(Segment) / FunnelSegments, 0.0));
-			Mesh.UVs.Add(FVector2D(static_cast<double>(Segment) / FunnelSegments, 1.0));
-			Mesh.Tangents.Add(FProcMeshTangent(TangentX, false));
-			Mesh.Tangents.Add(FProcMeshTangent(TangentX, false));
+			const double RadiusFraction = 1.0 - static_cast<double>(Ring) / static_cast<double>(FunnelBands);
+			const double Flare = FlarePower > 1.0 ? FlarePower : 1.0;
+			const double AlongCm = FunnelLengthCm * (1.0 - FMath::Pow(RadiusFraction, 1.0 / Flare));
+			const double RadiusCm = SKKBExpresswayLook::LookProfileRadiusCm(Shape, AlongCm, FlarePower);
+			// The drawn profile's own slope at this ring: the surface's outward normal's axial part is minus it, so
+			// the radii and the normals always share one flare.
+			const double SlopeCm = SKKBExpresswayLook::LookProfileSlope(Shape, AlongCm, FlarePower);
+
+			for (int32 Segment = 0; Segment < FunnelSegments; ++Segment)
+			{
+				const double AngleRad = 2.0 * UE_DOUBLE_PI * static_cast<double>(Segment)
+					/ static_cast<double>(FunnelSegments);
+				const FVector Radial(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.0);
+				const FVector TangentX(-FMath::Sin(AngleRad), FMath::Cos(AngleRad), 0.0);
+				const FVector Normal = FVector(Radial.X, Radial.Y, -SlopeCm).GetSafeNormal();
+				Mesh.Vertices.Add(Radial * RadiusCm + FVector(0.0, 0.0, AlongCm));
+				Mesh.Normals.Add(Normal);
+				Mesh.UVs.Add(FVector2D(static_cast<double>(Segment) / FunnelSegments,
+					static_cast<double>(Ring) / FunnelBands));
+				Mesh.Tangents.Add(FProcMeshTangent(TangentX, false));
+			}
 		}
 
-		for (int32 Segment = 0; Segment < FunnelSegments; ++Segment)
+		for (int32 Band = 0; Band < FunnelBands; ++Band)
 		{
-			const int32 Gate0 = Segment * 2;
-			const int32 Mouth0 = Gate0 + 1;
-			const int32 NextGate0 = ((Segment + 1) % FunnelSegments) * 2;
-			const int32 NextMouth0 = NextGate0 + 1;
-			// The tube mesh's winding: (this column's gate, the next column's mouth, the next column's gate).
-			Mesh.Triangles.Add(Gate0);
-			Mesh.Triangles.Add(NextMouth0);
-			Mesh.Triangles.Add(NextGate0);
-			Mesh.Triangles.Add(Gate0);
-			Mesh.Triangles.Add(Mouth0);
-			Mesh.Triangles.Add(NextMouth0);
+			for (int32 Segment = 0; Segment < FunnelSegments; ++Segment)
+			{
+				const int32 Near0 = Band * FunnelSegments + Segment;
+				const int32 Near1 = Band * FunnelSegments + (Segment + 1) % FunnelSegments;
+				const int32 Far0 = (Band + 1) * FunnelSegments + Segment;
+				const int32 Far1 = (Band + 1) * FunnelSegments + (Segment + 1) % FunnelSegments;
+				// The tube mesh's winding: (this column's near ring, the next column's far ring, the next column's
+				// near ring).
+				Mesh.Triangles.Add(Near0);
+				Mesh.Triangles.Add(Far1);
+				Mesh.Triangles.Add(Near1);
+				Mesh.Triangles.Add(Near0);
+				Mesh.Triangles.Add(Far0);
+				Mesh.Triangles.Add(Far1);
+			}
 		}
 		return Mesh;
 	}
@@ -120,9 +135,9 @@ namespace
 	}
 
 	/**
-	 * Puts one funnel cone on a procedural mesh component: no section when it has nothing to draw, otherwise the cone
-	 * built along the component's local +Z from the gate at its origin to the mouth at the mesh's LengthCm. The
-	 * tunnel's two entrances are the same cone, so both go through here.
+	 * Puts one funnel flare on a procedural mesh component: no section when it has nothing to draw, otherwise the flare
+	 * built along the component's local +Z from the gate at its origin to the mouth at the shape's clamped funnel
+	 * length. The tunnel's two entrances are the same flare, so both go through here.
 	 */
 	void PlaceExpresswayFunnelMesh(UProceduralMeshComponent* const Funnel, const FExpresswayFunnelMesh& Mesh,
 		const FVector& GateCm, const FRotator& Rotation, const bool bVisible)
@@ -534,7 +549,8 @@ void ASKKBExpressway::ApplyLookAssets()
 		}
 	}
 
-	// The tube field's cylinder is the same open cylinder as the tube, so it follows a swapped mesh like the tube.
+	// The tube field's cylinder is the same open cylinder the tunnel wall uses, so it follows a swapped mesh like the
+	// wall.
 	if (TubeFieldCylinder)
 	{
 		TubeFieldCylinder->SetStaticMesh(TubeMeshAsset);
@@ -596,8 +612,7 @@ void ASKKBExpressway::PlaceTubeMesh()
 
 	// The Polyfork warp gate at each gate, dish and all, and the translucent tunnel wall with its two funnels.
 	PlaceWarpGates(ExpresswayShape);
-	PlaceTunnel(ExpresswayShape, Axis, AxisRotation, TubeSpan, GateDistanceCm, FunnelClampCm, GateRadiusCm,
-		TubeRadiusCm);
+	PlaceTunnel(ExpresswayShape, Axis, AxisRotation, TubeSpan, GateDistanceCm, FunnelClampCm, TubeRadiusCm);
 
 	// The gravity range: a sphere at each gate for its field, and the tube field's capsule - a cylinder between the
 	// two mouths and a sphere at each end. The switch only decides whether the placed shells show.
@@ -649,7 +664,7 @@ void ASKKBExpressway::PlaceTubeMesh()
 void ASKKBExpressway::PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape)
 {
 	const double GateDistanceCm = FVector::Dist(Shape.GateACm, Shape.GateBCm);
-	// The drawn rings' rule: under a centimetre there is no gate to stand one on, and a zero opening has no gate.
+	// The warp gates' rule: under a centimetre there is no gate to stand one on, and a zero opening has no gate.
 	const bool bWarpGatesVisible = GateDistanceCm >= 1.0 && Shape.GateRadiusCm > 0.0;
 
 	for (int32 WarpGateIndex = 0; WarpGateIndex < 2; ++WarpGateIndex)
@@ -678,10 +693,11 @@ void ASKKBExpressway::PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape)
 
 void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const FVector& Axis,
 	const FRotator& AxisRotation, const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm,
-	const double FunnelClampCm, const double GateRadiusCm, const double TubeRadiusCm)
+	const double FunnelClampCm, const double TubeRadiusCm)
 {
 	// No tunnel material means no tunnel (unlike the glow slots, whose cleared material falls back to the mesh's own):
-	// the wall's mesh slot is cleared with it, so the parts hide instead of showing the mesh's own slot material.
+	// clearing the material clears the wall component's override, and the mesh's own slot is empty, so without the hide
+	// the wall would fall back to the engine's default material. The parts hide instead.
 	UMaterialInstanceDynamic* const TunnelMid = GetTunnelMaterial();
 	if (!TunnelMid)
 	{
@@ -701,7 +717,7 @@ void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const
 	}
 
 	// The wall keeps the tube span's rule. The funnels run from each gate with a positive tube radius: when the funnel
-	// clamps to half the distance the straight tube has no length, but the two cones still run from each gate to the
+	// clamps to half the distance the straight tube has no length, but the two flares still run from each gate to the
 	// midpoint, so they stay.
 	const bool bWallVisible = TubeSpan.bVisible;
 	const bool bFunnelsVisible = GateDistanceCm >= 1.0 && FunnelClampCm >= 1.0 && TubeRadiusCm > 0.0;
@@ -715,7 +731,11 @@ void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const
 			PlaceExpresswayTubeSpanMesh(TunnelWall, TubeSpan);
 		}
 	}
-	const FExpresswayFunnelMesh FunnelMesh = MakeExpresswayFunnelMesh(GateRadiusCm, TubeRadiusCm, FunnelClampCm);
+	// The look's power flare, built only when there is one to draw. Gate B wears the same mesh turned 180 degrees,
+	// because its funnel is the same curve.
+	const FExpresswayFunnelMesh FunnelMesh = bFunnelsVisible
+		? MakeExpresswayFunnelMesh(Shape, static_cast<double>(TunnelFunnelFlare))
+		: FExpresswayFunnelMesh();
 	PlaceExpresswayFunnelMesh(TunnelFunnelA, FunnelMesh, Shape.GateACm, AxisRotation, bFunnelsVisible);
 	PlaceExpresswayFunnelMesh(TunnelFunnelB, FunnelMesh, Shape.GateBCm,
 		FRotationMatrix::MakeFromZ(-Axis).Rotator(), bFunnelsVisible);

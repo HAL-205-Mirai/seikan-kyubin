@@ -765,7 +765,7 @@ void FExpresswayActorSpec::Define()
 			Expressway->bShowGravityRangeInEditor);
 		TestFalse(TEXT("the constructed shells stay hidden"), GateField->GetVisibleFlag());
 
-		// The real look keeps drawing whatever the gravity-range switch says.
+		// The warp gate and the tunnel keep drawing whatever the gravity-range switch says.
 		TestTrue(TEXT("the warp gate draws in the editor"), Expressway->GetWarpGate(0)->GetVisibleFlag());
 		TestTrue(TEXT("the tunnel wall draws in the editor"), Expressway->GetTunnelWall()->GetVisibleFlag());
 
@@ -1409,9 +1409,10 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			// 64 columns of a gate and a mouth vertex; two triangles per segment, no caps (the funnel builder).
-			TestEqual(TEXT("funnel vertices"), Section->ProcVertexBuffer.Num(), 128);
-			TestEqual(TEXT("funnel indices"), Section->ProcIndexBuffer.Num(), 64 * 6);
+			// The look's flare: 16 bands of 64 segments (17 rings, both ends included), two triangles per segment, no
+			// caps.
+			TestEqual(TEXT("funnel vertices"), Section->ProcVertexBuffer.Num(), 17 * 64);
+			TestEqual(TEXT("funnel indices"), Section->ProcIndexBuffer.Num(), 16 * 64 * 6);
 			double GateEndRadiusCm = 0.0;
 			double MouthRadiusCm = 0.0;
 			const FTransform FunnelTransform = TunnelFunnel->GetComponentTransform();
@@ -1527,6 +1528,7 @@ void FExpresswayActorSpec::Define()
 			TEXT("TunnelGlow"),
 			TEXT("TunnelStreakDensity"),
 			TEXT("TunnelSparkleDensity"),
+			TEXT("TunnelFunnelFlare"),
 			TEXT("WarpGateDishTiltDeg"),
 			TEXT("WarpGateEnergyColor"),
 			TEXT("WarpGateEnergyIntensity"),
@@ -1564,7 +1566,7 @@ void FExpresswayActorSpec::Define()
 		}
 	});
 
-	It("builds the tunnel funnels from the gate radius to the tube radius", [this]()
+	It("builds the tunnel funnels as the look's power flare", [this]()
 	{
 		USKKBExpresswayTuning* ExpresswayTuning = MakeTuning();
 		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, ExpresswayTuning,
@@ -1573,6 +1575,8 @@ void FExpresswayActorSpec::Define()
 				Actor.FunnelLengthM = 100.f;
 				Actor.GateRadiusM = 40.f;
 				Actor.TubeRadiusM = 30.f;
+				// Explicit: only the defaults table pins the default flare.
+				Actor.TunnelFunnelFlare = 3.f;
 			});
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
@@ -1580,41 +1584,14 @@ void FExpresswayActorSpec::Define()
 		}
 		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
 		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
-		TestEqual(TEXT("the math's funnel length, cm"), SKKBExpresswayMath::FunnelCm(ExpresswayShape), 10000.0,
-			1.0e-3);
-
-		// The gate end is local z = 0 and the mouth local z = the funnel length.
-		const auto RingRadii = [&ExpresswayShape, &Axis](UProceduralMeshComponent* Funnel, double& OutGateRadiusCm,
-			double& OutMouthRadiusCm)
-		{
-			OutGateRadiusCm = 0.0;
-			OutMouthRadiusCm = 0.0;
-			if (!Funnel || Funnel->GetNumSections() != 1)
-			{
-				return;
-			}
-			const FProcMeshSection* Section = Funnel->GetProcMeshSection(0);
-			if (!Section)
-			{
-				return;
-			}
-			const FTransform FunnelTransform = Funnel->GetComponentTransform();
-			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
-			{
-				const FVector WorldCm = FunnelTransform.TransformPosition(Vertex.Position);
-				const FVector FromGateA = WorldCm - ExpresswayShape.GateACm;
-				const double AlongCm = FVector::DotProduct(FromGateA, Axis);
-				const double RadiusCm = (FromGateA - Axis * AlongCm).Size();
-				if (FMath::Abs(Vertex.Position.Z) < 1.0e-6)
-				{
-					OutGateRadiusCm = FMath::Max(OutGateRadiusCm, RadiusCm);
-				}
-				else if (FMath::Abs(Vertex.Position.Z - 10000.0) < 1.0e-6)
-				{
-					OutMouthRadiusCm = FMath::Max(OutMouthRadiusCm, RadiusCm);
-				}
-			}
-		};
+		const double GateDistanceCm = FVector::Dist(ExpresswayShape.GateACm, ExpresswayShape.GateBCm);
+		const double FunnelLengthCm = SKKBExpresswayMath::FunnelCm(ExpresswayShape);
+		const double FlarePower = static_cast<double>(Expressway->TunnelFunnelFlare);
+		TestEqual(TEXT("the math's funnel length, cm"), FunnelLengthCm, 10000.0, 1.0e-3);
+		// 16 bands: 17 rings including both ends, each 64 segments around, no caps.
+		constexpr int32 FunnelBands = 16;
+		constexpr int32 FunnelRings = FunnelBands + 1;
+		constexpr int32 FunnelSegments = 64;
 
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
@@ -1633,15 +1610,242 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			// 64 columns of a gate and a mouth vertex; two triangles per segment, no caps (the funnel builder).
-			TestEqual(TEXT("the tunnel funnel's vertices"), Section->ProcVertexBuffer.Num(), 128);
-			TestEqual(TEXT("the tunnel funnel's indices"), Section->ProcIndexBuffer.Num(), 64 * 6);
+			TestEqual(TEXT("the tunnel funnel's vertices"), Section->ProcVertexBuffer.Num(),
+				FunnelRings * FunnelSegments);
+			TestEqual(TEXT("the tunnel funnel's indices"), Section->ProcIndexBuffer.Num(),
+				FunnelBands * FunnelSegments * 6);
 
-			double GateRadiusCm = 0.0;
+			// Both funnels are built along local +Z and placed with that axis toward the other gate, so the gate end
+			// is local z = 0 and the mouth local z = the clamped funnel length.
+			const FTunnelFunnelFrame FunnelFrame = ExpectedTunnelFunnel(ExpresswayShape, GateIndex);
+			const FTransform FunnelTransform = TunnelFunnel->GetComponentTransform();
+			double GateEndRadiusCm = 0.0;
 			double MouthRadiusCm = 0.0;
-			RingRadii(TunnelFunnel, GateRadiusCm, MouthRadiusCm);
-			TestEqual(TEXT("the tunnel funnel's gate end, cm"), GateRadiusCm, 4000.0, 1.0);
+			double NearAlongCm = TNumericLimits<double>::Max();
+			double FarAlongCm = -TNumericLimits<double>::Max();
+			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
+			{
+				const FVector WorldCm = FunnelTransform.TransformPosition(Vertex.Position);
+				TestFalse(TEXT("no NaN in a funnel vertex"), WorldCm.ContainsNaN());
+				const FVector FromGate = WorldCm - FunnelFrame.GateCm;
+				const double AlongCm = FVector::DotProduct(FromGate, Axis);
+				const double RadiusCm = (FromGate - Axis * AlongCm).Size();
+				// The corridor coordinate from gate A: B's funnel is measured back from its own gate, so its points
+				// run 190-200 m on the A-to-B axis.
+				const double CorridorAlongCm = GateIndex == 0 ? AlongCm : GateDistanceCm + AlongCm;
+				NearAlongCm = FMath::Min(NearAlongCm, CorridorAlongCm);
+				FarAlongCm = FMath::Max(FarAlongCm, CorridorAlongCm);
+				// Each ring sits on the look's power flare, at the radius the look draws the tunnel wall at. The
+				// clamp absorbs the rotation's float-sized overshoot at a gate ring.
+				const double ProfileAlongCm = FMath::Clamp(CorridorAlongCm, 0.0, GateDistanceCm);
+				TestEqual(TEXT("a funnel ring follows the look profile"), RadiusCm,
+					SKKBExpresswayLook::LookProfileRadiusCm(ExpresswayShape, ProfileAlongCm, FlarePower), 1.0e-2);
+				// The normals point out of the surface: away from the axis.
+				TestTrue(TEXT("the funnel normal points outward from the axis"),
+					FVector::DotProduct(Vertex.Normal, FVector(Vertex.Position.X, Vertex.Position.Y, 0.0)) > 0.0);
+				// The normal's tilt is the drawn profile's slope at this ring (the mesh's local +Z runs toward the
+				// mouth): the axial part is minus the slope, normalised with the radial part.
+				const double SlopeCm = SKKBExpresswayLook::LookProfileSlope(ExpresswayShape, Vertex.Position.Z,
+					FlarePower);
+				const double ExpectedNormalZ = -SlopeCm / FMath::Sqrt(1.0 + SlopeCm * SlopeCm);
+				TestEqual(TEXT("the funnel normal's tilt follows the look profile"), Vertex.Normal.Z, ExpectedNormalZ,
+					1.0e-6);
+				// With a flare above 1 the bell meets the tube flat at the mouth, while the gate ring flares hard;
+				// every other ring tilts toward the mouth too.
+				if (FMath::Abs(Vertex.Position.Z - FunnelLengthCm) < 1.0e-6)
+				{
+					TestEqual(TEXT("the mouth ring's normal has no axial part"), Vertex.Normal.Z, 0.0, 1.0e-9);
+				}
+				else
+				{
+					TestTrue(TEXT("a ring's normal tilts toward the mouth"), Vertex.Normal.Z > 0.0);
+				}
+				if (FMath::Abs(Vertex.Position.Z) < 1.0e-6)
+				{
+					GateEndRadiusCm = FMath::Max(GateEndRadiusCm, RadiusCm);
+				}
+				else if (FMath::Abs(Vertex.Position.Z - FunnelLengthCm) < 1.0e-6)
+				{
+					MouthRadiusCm = FMath::Max(MouthRadiusCm, RadiusCm);
+				}
+			}
+			// The flare runs from its gate (local z 0) to the mouth (local z = the clamped funnel length).
+			const double ExpectedNearAlongCm = GateIndex == 0 ? 0.0 : GateDistanceCm - FunnelLengthCm;
+			const double ExpectedFarAlongCm = GateIndex == 0 ? FunnelLengthCm : GateDistanceCm;
+			TestEqual(TEXT("the funnel's near edge, cm"), NearAlongCm, ExpectedNearAlongCm, 1.0e-2);
+			TestEqual(TEXT("the funnel's far edge, cm"), FarAlongCm, ExpectedFarAlongCm, 1.0e-2);
+			TestEqual(TEXT("the tunnel funnel's gate end, cm"), GateEndRadiusCm, 4000.0, 1.0);
 			TestEqual(TEXT("the tunnel funnel's mouth, cm"), MouthRadiusCm, 3000.0, 1.0);
+
+			// The bounds cover the flare: gate to mouth along the axis, the gate radius across it.
+			const FBox Bounds = TunnelFunnel->Bounds.GetBox();
+			TestEqual(TEXT("the funnel bounds' near edge, cm"), Bounds.Min.X, ExpectedNearAlongCm, 1.0);
+			TestEqual(TEXT("the funnel bounds' far edge, cm"), Bounds.Max.X, ExpectedFarAlongCm, 1.0);
+			TestEqual(TEXT("the bounds' widest radius, cm"), Bounds.Max.Y, 4000.0, 1.0);
+			TestEqual(TEXT("the bounds below the axis, cm"), Bounds.Min.Y, -4000.0, 1.0);
+		}
+	});
+
+	It("re-places the funnel rings and normals for another flare", [this]()
+	{
+		// A playing world: BeginPlay re-places the look from the live numbers, so a changed flare and a dispatch must
+		// rebuild the mesh with the new exponent, ring positions and normals alike.
+		if (!TestNotNull(TEXT("test world"), World))
+		{
+			return;
+		}
+		World->InitializeActorsForPlay(FURL());
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(),
+			FVector(200000.0, 0.0, 0.0), [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+				// Explicit: only the defaults table pins the default flare.
+				Actor.TunnelFunnelFlare = 3.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
+		const double FunnelLengthCm = SKKBExpresswayMath::FunnelCm(ExpresswayShape);
+		UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(0);
+		if (!TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+		{
+			return;
+		}
+
+		// The ring at half the radius difference (3500 cm): the rings are even in the radius, so every flare has one.
+		// Its position along the axis and its normal both move with the flare.
+		const auto HalfRadiusRing = [TunnelFunnel](double& OutAlongCm, double& OutRadiusCm, double& OutNormalZ)
+		{
+			OutAlongCm = 0.0;
+			OutRadiusCm = -1.0;
+			OutNormalZ = 0.0;
+			const FProcMeshSection* Section = TunnelFunnel->GetProcMeshSection(0);
+			if (!Section)
+			{
+				return;
+			}
+			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
+			{
+				const double RadiusCm = FVector(Vertex.Position.X, Vertex.Position.Y, 0.0).Size();
+				if (FMath::Abs(RadiusCm - 3500.0) < 0.5)
+				{
+					OutAlongCm = Vertex.Position.Z;
+					OutRadiusCm = RadiusCm;
+					OutNormalZ = Vertex.Normal.Z;
+					return;
+				}
+			}
+		};
+
+		double AlongCm = 0.0;
+		double RadiusCm = 0.0;
+		double NormalZ = 0.0;
+		HalfRadiusRing(AlongCm, RadiusCm, NormalZ);
+		TestEqual(TEXT("the half-radius ring"), RadiusCm, 3500.0, 0.5);
+		TestEqual(TEXT("the flare-3 half-radius ring's along, cm"), AlongCm,
+			FunnelLengthCm * (1.0 - FMath::Pow(0.5, 1.0 / 3.0)), 1.0e-2);
+		const double DefaultSlope = SKKBExpresswayLook::LookProfileSlope(ExpresswayShape, AlongCm, 3.0);
+		TestEqual(TEXT("the flare-3 half-radius normal"), NormalZ,
+			-DefaultSlope / FMath::Sqrt(1.0 + DefaultSlope * DefaultSlope), 1.0e-6);
+
+		Expressway->TunnelFunnelFlare = 5.f;
+		Expressway->DispatchBeginPlay();
+		HalfRadiusRing(AlongCm, RadiusCm, NormalZ);
+		TestEqual(TEXT("the half-radius ring after the change"), RadiusCm, 3500.0, 0.5);
+		TestEqual(TEXT("the flare-5 half-radius ring's along, cm"), AlongCm,
+			FunnelLengthCm * (1.0 - FMath::Pow(0.5, 1.0 / 5.0)), 1.0e-2);
+		const double ChangedSlope = SKKBExpresswayLook::LookProfileSlope(ExpresswayShape, AlongCm, 5.0);
+		TestEqual(TEXT("the flare-5 half-radius normal"), NormalZ,
+			-ChangedSlope / FMath::Sqrt(1.0 + ChangedSlope * ChangedSlope), 1.0e-6);
+	});
+
+	It("spaces the funnel rings evenly in the radius at a high flare", [this]()
+	{
+		// A big flare turns hardest just inside the gate. The rings are even in the radius, not along the axis, so
+		// every band drops the same 1000/16 = 62.5 cm at 40 -> 30 m and the gate band never swallows a big share of
+		// the curve; a ring step above 70 cm would show the bell as faceted.
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(),
+			FVector(200000.0, 0.0, 0.0), [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 100.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+				Actor.TunnelFunnelFlare = 6.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		constexpr int32 FunnelBands = 16;
+		constexpr int32 FunnelSegments = 64;
+		constexpr double GateRadiusCm = 4000.0;
+		constexpr double TubeRadiusCm = 3000.0;
+		constexpr double MaxRadiusStepCm = 70.0;
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+			if (!TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+			{
+				return;
+			}
+			if (!TestEqual(TEXT("one tunnel funnel section"), TunnelFunnel->GetNumSections(), 1))
+			{
+				return;
+			}
+			const FProcMeshSection* Section = TunnelFunnel->GetProcMeshSection(0);
+			if (!TestNotNull(TEXT("the tunnel funnel section"), Section))
+			{
+				return;
+			}
+			TestEqual(TEXT("the ring count"), Section->ProcVertexBuffer.Num(), (FunnelBands + 1) * FunnelSegments);
+			// The buffer is ring-major, so each ring's first vertex carries its radius.
+			for (int32 Ring = 0; Ring <= FunnelBands; ++Ring)
+			{
+				const FProcMeshVertex& Vertex = Section->ProcVertexBuffer[Ring * FunnelSegments];
+				const double RadiusCm = FVector(Vertex.Position.X, Vertex.Position.Y, 0.0).Size();
+				TestEqual(*FString::Printf(TEXT("ring %d's radius at flare 6"), Ring), RadiusCm,
+					GateRadiusCm + (TubeRadiusCm - GateRadiusCm) * static_cast<double>(Ring)
+						/ static_cast<double>(FunnelBands), 1.0e-2);
+				if (Ring > 0)
+				{
+					const FProcMeshVertex& Previous = Section->ProcVertexBuffer[(Ring - 1) * FunnelSegments];
+					const double PreviousRadiusCm = FVector(Previous.Position.X, Previous.Position.Y, 0.0).Size();
+					TestTrue(*FString::Printf(TEXT("ring %d's radius step stays small at flare 6"), Ring),
+						PreviousRadiusCm - RadiusCm <= MaxRadiusStepCm);
+				}
+			}
+		}
+	});
+
+	It("draws no tunnel funnel without a funnel length", [this]()
+	{
+		// The tunnel funnels' visibility needs a positive clamped funnel, so with FunnelLengthM 0 there is no flare
+		// to build: no section and hidden, on both gates.
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(),
+			FVector(200000.0, 0.0, 0.0), [](ASKKBExpressway& Actor)
+			{
+				Actor.FunnelLengthM = 0.f;
+				Actor.GateRadiusM = 40.f;
+				Actor.TubeRadiusM = 30.f;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		TestEqual(TEXT("no funnel length"), SKKBExpresswayMath::FunnelCm(Expressway->GetShape()), 0.0);
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+			if (!TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+			{
+				return;
+			}
+			TestEqual(TEXT("no tunnel funnel section"), TunnelFunnel->GetNumSections(), 0);
+			TestFalse(TEXT("the tunnel funnel is hidden"), TunnelFunnel->GetVisibleFlag());
 		}
 	});
 
