@@ -348,14 +348,19 @@ split into ring and radar parts at their pivots, glow material slots separated);
 
 ## The test map and the probe lane
 
-`/Game/Expressway/L_ExpresswayTest` is a copy of `L_SolarSystem` for acceptance: three expressways between the
-systems (gates 170 m outside each system's edge) and a 2000 m probe lane at z = 400 m, clear of every body and
-inside the world boundary. The probe lane is where the feel cases are flown; the three real ones check placement
-and the gate exit. Both the test map and its probe lane are temporary: once the main level has expressways, delete
-the map (the lane actor in it goes with it).
+`/Game/World/L_SolarSystem` carries the three inter-system expressways (Home-Dense, Dense-Sparse and
+Home-Sparse): their gates sit 170 m outside each system's edge, and each lane spans the gap between its two
+systems.
+
+`/Game/Expressway/L_ExpresswayTest` is a copy of `L_SolarSystem` for acceptance: the same three expressways plus a
+2000 m probe lane at z = 400 m, clear of every body and inside the world boundary. The probe lane is where the
+feel cases are flown; the main level's three lanes are the real ones and the source: the test map's copies do not
+follow a change to a lane, so refresh them when one changes (or delete the test map). The test map and its probe
+lane are temporary: once the probe lane's feel cases are settled, delete the map (the probe lane actor goes with
+it).
 
 The tools that build and fly it live outside the repository in `_tools\SKKBExpressway\t7\` (the map builder, a PIE
-smoke test that also captures the debug drawing, and the 12-case PIE probe with its 74 checks).
+smoke test, and the 12-case PIE probe with its 74 checks).
 
 The map was rebuilt from the current `L_SolarSystem` after the systems moved (tools in
 `_tools\SKKBExpressway\map-refresh\`): the systems are now about 1660-1700 m apart edge to edge, so each tube is
