@@ -81,7 +81,7 @@ namespace
 		for (int32 Ring = 0; Ring < FunnelRings; ++Ring)
 		{
 			const double RadiusFraction = 1.0 - static_cast<double>(Ring) / static_cast<double>(FunnelBands);
-			const double Flare = FlarePower > 1.0 ? FlarePower : 1.0;
+			const double Flare = SKKBExpresswayLook::LookFlarePower(FlarePower);
 			const double AlongCm = FunnelLengthCm * (1.0 - FMath::Pow(RadiusFraction, 1.0 / Flare));
 			const double RadiusCm = SKKBExpresswayLook::LookProfileRadiusCm(Shape, AlongCm, FlarePower);
 			// The drawn profile's own slope at this ring: the surface's outward normal's axial part is minus it, so
@@ -361,11 +361,15 @@ ASKKBExpressway::ASKKBExpressway()
 	TunnelWall->TranslucencySortPriority = -1;
 
 	TunnelFunnelA = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TunnelFunnelA"));
+	TunnelFunnelA->SetFlags(RF_Transient);
+	TunnelFunnelA->bUseComplexAsSimpleCollision = false;
 	TunnelFunnelA->SetupAttachment(GetRootComponent());
 	ConfigureLookComponent(TunnelFunnelA);
 	TunnelFunnelA->TranslucencySortPriority = -1;
 
 	TunnelFunnelB = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TunnelFunnelB"));
+	TunnelFunnelB->SetFlags(RF_Transient);
+	TunnelFunnelB->bUseComplexAsSimpleCollision = false;
 	TunnelFunnelB->SetupAttachment(GetRootComponent());
 	ConfigureLookComponent(TunnelFunnelB);
 	TunnelFunnelB->TranslucencySortPriority = -1;
@@ -406,6 +410,14 @@ ASKKBExpressway::ASKKBExpressway()
 void ASKKBExpressway::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
+	PlaceTubeMesh();
+}
+
+void ASKKBExpressway::PostRegisterAllComponents()
+{
+	Super::PostRegisterAllComponents();
+	// Funnel sections are not saved, so rebuild them on every registration: editor load, cooked game, streaming,
+	// spawn and re-registration.
 	PlaceTubeMesh();
 }
 

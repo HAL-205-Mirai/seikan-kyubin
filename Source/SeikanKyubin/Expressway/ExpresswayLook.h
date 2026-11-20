@@ -17,6 +17,9 @@ namespace SKKBExpresswayLook
 	 */
 	constexpr double WarpGateInnerRadiusCm = 368.0;
 
+	/** Clamp the flare exponent to at least 1; NaN also reads as 1. */
+	SEIKANKYUBIN_API double LookFlarePower(double FlarePower);
+
 	/**
 	 * The transform that puts a warp gate on a gate of the shape: gate 0 is A, any other index is B. The gate's
 	 * location is the gate's, local +Y is outward (A: from B toward A; B: from A toward B, so each gate faces away

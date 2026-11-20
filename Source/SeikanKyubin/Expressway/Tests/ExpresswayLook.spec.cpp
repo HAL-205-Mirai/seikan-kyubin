@@ -3,6 +3,7 @@
 #include "Expressway/ExpresswayLook.h"
 #include "Expressway/ExpresswayMath.h"
 #include "Misc/AutomationTest.h"
+#include <limits>
 
 namespace
 {
@@ -27,6 +28,16 @@ END_DEFINE_SPEC(FExpresswayLookSpec)
 
 void FExpresswayLookSpec::Define()
 {
+	It("clamps the flare exponent", [this]()
+	{
+		TestEqual(TEXT("below one"), SKKBExpresswayLook::LookFlarePower(0.5), 1.0);
+		TestEqual(TEXT("at one"), SKKBExpresswayLook::LookFlarePower(1.0), 1.0);
+		TestEqual(TEXT("NaN"), SKKBExpresswayLook::LookFlarePower(std::numeric_limits<double>::quiet_NaN()), 1.0);
+		TestEqual(TEXT("normal value"), SKKBExpresswayLook::LookFlarePower(3.0), 3.0);
+		const double Inf = std::numeric_limits<double>::infinity();
+		TestTrue(TEXT("positive infinity"), SKKBExpresswayLook::LookFlarePower(Inf) == Inf);
+	});
+
 	It("places gate A's front along -axis", [this]()
 	{
 		const SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();

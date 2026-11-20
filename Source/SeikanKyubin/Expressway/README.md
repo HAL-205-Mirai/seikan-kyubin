@@ -206,16 +206,15 @@ flare follows `TunnelFunnelFlare`: with u running from 0 at the mouth to 1 at th
 flares hardest at the gate. 1 is the straight taper the ride's corridor edge reads, 3 is the default, and higher
 values flare harder at the gate. The ride's corridor edge keeps the gameplay math's straight taper, so with a flare
 above 1 the drawn wall and the corridor edge part company between the ends, and the drawn wall lies inside the edge:
-at the default flare of 3 they are about 3.85 m apart at their widest for a 40 m gate narrowing to a 30 m tube (about 42 m from the gate on a
-100 m funnel). With no funnel (`FunnelLengthM` 0, as in the test map) there is no flare, so drawing and corridor
-agree. One
-material instance of `M_SKKBTunnelWall` is shared by the wall and both funnels: unlit, translucent and two-sided, so
-things outside show through dimmed, and its nebula, light streaks and sparkles are computed from the world position
-between the gates. It sorts under everything else (`TranslucencySortPriority` -1), so the ship's trails and speed lines
-stay over it when seen from inside; the price is that translucent and additive space objects seen through the wall -
-star glow, atmospheres, rings, cargo glow - are not dimmed by it. The colour fades from `TunnelColorA` at gate A to
-`TunnelColorB` at gate B. `TunnelOpacity` is how opaque the densest haze gets (0 invisible, 1 solid) and
-`TunnelGlow` how brightly it all burns.
+at the default flare of 3 they are about 3.85 m apart at their widest for a 40 m gate narrowing to a 30 m tube
+(about 42 m from the gate on a 100 m funnel). With no funnel (`FunnelLengthM` 0, as in the test map) there is no
+flare, so drawing and corridor agree. One material instance of `M_SKKBTunnelWall` is shared by the wall and both
+funnels: unlit, translucent and two-sided, so things outside show through dimmed, and its nebula, light streaks and
+sparkles are computed from the world position between the gates. It sorts under everything else
+(`TranslucencySortPriority` -1), so the ship's trails and speed lines stay over it when seen from inside; the price is
+that translucent and additive space objects seen through the wall - star glow, atmospheres, rings, cargo glow - are
+not dimmed by it. The colour fades from `TunnelColorA` at gate A to `TunnelColorB` at gate B. `TunnelOpacity` is how
+opaque the densest haze gets (0 invisible, 1 solid) and `TunnelGlow` how brightly it all burns.
 `TunnelStreakDensity` counts the light bands around the circumference - 120 whole bands at 1, rounded, so their
 spacing grows with the tube radius - and `TunnelSparkleDensity` the small twinkles. The funnels stop at the
 half-distance clamp. A cleared `TunnelWallMaterial` hides the whole tunnel: clearing it clears the material override on
@@ -350,12 +349,13 @@ split into ring and radar parts at their pivots, glow material slots separated);
 
 `/Game/World/L_SolarSystem` carries the three inter-system expressways (Home-Dense, Dense-Sparse and
 Home-Sparse): their gates sit 170 m outside each system's edge, and each lane spans the gap between its two
-systems.
+systems. Each lane has a gap at either end equal to 10% of its gate-to-gate length, 50 m gates and 100 m gate fields.
 
-`/Game/Expressway/L_ExpresswayTest` is a copy of `L_SolarSystem` for acceptance: the same three expressways plus a
+`/Game/Expressway/L_ExpresswayTest` is a copy of `L_SolarSystem` for acceptance: the three expressways with their
+older shape plus a
 2000 m probe lane at z = 400 m, clear of every body and inside the world boundary. The probe lane is where the
-feel cases are flown; the main level's three lanes are the real ones and the source: the test map's copies do not
-follow a change to a lane, so refresh them when one changes (or delete the test map). The test map and its probe
+feel cases are flown. The test map's three lanes keep the older shape used by the probe and are no longer kept in
+sync with the main level's lanes. The test map and its probe
 lane are temporary: once the probe lane's feel cases are settled, delete the map (the probe lane actor goes with
 it).
 
@@ -364,5 +364,6 @@ smoke test, and the 12-case PIE probe with its 74 checks).
 
 The map was rebuilt from the current `L_SolarSystem` after the systems moved (tools in
 `_tools\SKKBExpressway\map-refresh\`): the systems are now about 1660-1700 m apart edge to edge, so each tube is
-1318-1355 m long and the flow reaches its top speed (372 m/s) before the far gate. Each system's edge is the farthest
+1318-1355 m from gate to gate and the flow reaches its top speed (372 m/s) before the far gate. The main level's
+funnels shorten the tube between them. Each system's edge is the farthest
 any of its moving bodies can reach, plus that body's radius.

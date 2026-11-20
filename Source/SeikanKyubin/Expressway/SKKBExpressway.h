@@ -43,6 +43,7 @@ public:
 	ASKKBExpressway();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void PostRegisterAllComponents() override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -335,10 +336,10 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> TunnelWall;
 
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	UPROPERTY(Transient, VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UProceduralMeshComponent> TunnelFunnelA;
 
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	UPROPERTY(Transient, VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UProceduralMeshComponent> TunnelFunnelB;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")

@@ -15,13 +15,11 @@ namespace SKKBExpresswayLook
 			const double LookT = FMath::Clamp(DistanceCm / FadeCm, 0.0, 1.0);
 			return LookT * LookT * (3.0 - 2.0 * LookT);
 		}
+	}
 
-		// The funnel flare's exponent, with the property's own floor: 1 is the straight taper. Written so a NaN reads
-		// as 1 too.
-		double ExpresswayLookFlarePower(double FlarePower)
-		{
-			return FlarePower > 1.0 ? FlarePower : 1.0;
-		}
+	double LookFlarePower(double FlarePower)
+	{
+		return FlarePower > 1.0 ? FlarePower : 1.0;
 	}
 
 	FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex)
@@ -65,7 +63,7 @@ namespace SKKBExpresswayLook
 
 		// The radius leaves the tube as u^n, with u = 1 at a gate and 0 at that funnel's mouth: 1 is the straight
 		// taper, higher exponents flare harder toward the gate and meet the tube flat. Gate B mirrors gate A's funnel.
-		const double LookFlare = ExpresswayLookFlarePower(FlarePower);
+		const double LookFlare = LookFlarePower(FlarePower);
 		const double LookGateRadiusCm = FMath::Max(Shape.GateRadiusCm, 0.0);
 		const double LookRadiusGainCm = LookGateRadiusCm - LookTubeRadiusCm;
 		if (AlongCm < LookFunnelCm)
@@ -98,7 +96,7 @@ namespace SKKBExpresswayLook
 
 		// dR/dAlong = (Rg - Rt)·n·u^(n-1)·du/dAlong, with du/dAlong = -1/funnel on gate A's side and +1/funnel on
 		// gate B's. For a flare above 1 this is 0 at the mouth (u = 0) and steepest at the gate (u = 1).
-		const double LookFlare = ExpresswayLookFlarePower(FlarePower);
+		const double LookFlare = LookFlarePower(FlarePower);
 		const double LookGateRadiusCm = FMath::Max(Shape.GateRadiusCm, 0.0);
 		const double LookTubeRadiusCm = FMath::Max(Shape.TubeRadiusCm, 0.0);
 		const double LookRadiusGainCm = LookGateRadiusCm - LookTubeRadiusCm;

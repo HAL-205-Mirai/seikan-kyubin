@@ -1501,6 +1501,40 @@ void FExpresswayActorSpec::Define()
 		TestTunnelMidFollowsShape(TunnelMid, ExpresswayShape);
 	});
 
+	It("keeps funnel pointers transient", [this]()
+	{
+		for (const FName Name : { FName(TEXT("TunnelFunnelA")), FName(TEXT("TunnelFunnelB")) })
+		{
+			const FObjectProperty* Property = FindFProperty<FObjectProperty>(ASKKBExpressway::StaticClass(), Name);
+			if (TestNotNull(*Name.ToString(), Property))
+			{
+				TestTrue(*FString::Printf(TEXT("%s is transient"), *Name.ToString()),
+					Property->HasAnyPropertyFlags(CPF_Transient));
+			}
+		}
+	});
+
+	It("rebuilds unsaved funnel sections at BeginPlay", [this]()
+	{
+		if (!TestNotNull(TEXT("test world"), World)) return;
+		World->InitializeActorsForPlay(FURL());
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			[](ASKKBExpressway& Actor) { Actor.FunnelLengthM = 50.f; Actor.GateRadiusM = 50.f; });
+		if (!TestNotNull(TEXT("expressway"), Expressway)) return;
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			UProceduralMeshComponent* Funnel = Expressway->GetTunnelFunnel(Index);
+			if (!TestNotNull(TEXT("funnel"), Funnel)) return;
+			TestTrue(TEXT("funnel is excluded from saved levels"), Funnel->HasAnyFlags(RF_Transient));
+			Funnel->ClearAllMeshSections();
+		}
+		Expressway->DispatchBeginPlay();
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			TestEqual(TEXT("funnel section rebuilt"), Expressway->GetTunnelFunnel(Index)->GetNumSections(), 1);
+		}
+	});
+
 	It("pins the tunnel look start values", [this]()
 	{
 		// The one place the tunnel start values are pinned is the look-defaults table; this test reads its group back.
