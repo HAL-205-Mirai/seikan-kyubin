@@ -146,9 +146,31 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 		View = Boom.Vector();
 	}
 	const FVector ToShip = View.GetSafeNormal();
-	UpdateLook(ToShip, Dt, bSnapNow, C);
+	const bool bFromVelocity = C.bCameraLookAheadFromVelocity && ShipVelocityCmS.SizeSquared() >= FMath::Square(200.0);
+	const FVector Heading = bFromVelocity ? ShipVelocityCmS.GetSafeNormal() : Nose.GetSafeNormal();
+	if (bSnapNow) LeadRate = FVector::ZeroVector;
+	else if (Dt > 0.f && bFromVelocity == bPreviousHeadingFromVelocity)
+	{
+		const FVector Rate = (PreviousHeading ^ Heading) / Dt;
+		const double EaseRate = Rate.SizeSquared() > LeadRate.SizeSquared() ? C.CameraLookAheadBuildRate : C.CameraLookAheadReleaseRate;
+		LeadRate = FMath::Lerp(LeadRate, Rate, EaseAlpha(FMath::Max(EaseRate, 0.0), Dt));
+	}
+	if (bEffective)
+	{
+		PreviousHeading = Heading;
+		bPreviousHeadingFromVelocity = bFromVelocity;
+	}
+	FVector Target = ToShip;
+	const double LeadSpeed = LeadRate.Size();
+	if (C.CameraLookAheadSec > 0.f && LeadSpeed > UE_DOUBLE_SMALL_NUMBER)
+	{
+		const double Angle = FMath::Min(LeadSpeed * C.CameraLookAheadSec,
+			FMath::DegreesToRadians(FMath::Max<double>(C.CameraLookMaxOffsetDeg, 0.0)));
+		Target = FQuat(LeadRate / LeadSpeed, Angle).RotateVector(ToShip);
+	}
+	UpdateLook(ToShip, Target, Dt, bSnapNow, C);
 	// Leading is the trail mirrored across the line to the ship: as far ahead of the turn as the trail is behind it.
-	const FVector Shown = C.bCameraLookLeads
+	const FVector Shown = C.bCameraLookLeads && C.CameraLookAheadSec <= 0.f
 		? (ToShip * (2.0 * (LookDirection | ToShip)) - LookDirection).GetSafeNormal()
 		: LookDirection;
 	const FVector ViewDir = Shown.IsZero() ? ToShip : Shown;
@@ -181,7 +203,7 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 	return Turn * Look * FRotator(TiltDeg, 0.0, 0.0).Quaternion();
 }
 
-void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapNow, const FFlightControlParams& C)
+void FFlightChaseCamera::UpdateLook(const FVector& ToShip, const FVector& Target, float Dt, bool bSnapNow, const FFlightControlParams& C)
 {
 	const double LagSpeed = FMath::Max<double>(C.CameraLookLagSpeed, 0.0);
 	const double MaxOffsetRad = FMath::DegreesToRadians(FMath::Max<double>(C.CameraLookMaxOffsetDeg, 0.0));
@@ -191,7 +213,11 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapN
 		LookOffsetScale = ScaleTarget;
 		LookDirection = ToShip;
 		LookVelocity = FVector::ZeroVector;
-		PreviousToShip = ToShip;
+		if (bSnapNow || Dt > 0.f)
+		{
+			PreviousToShip = ToShip;
+			PreviousLookTarget = ToShip;
+		}
 		return;
 	}
 	if (Dt <= 0.f)
@@ -204,7 +230,7 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapN
 	LookOffsetScale += (ScaleTarget - LookOffsetScale) * EaseAlpha(LagSpeed, Dt);
 	const double LimitRad = MaxOffsetRad * LookOffsetScale;
 
-	StepFollow(LookDirection, LookVelocity, PreviousToShip, ToShip, LagSpeed, C.CameraLookDamping, Dt);
+	StepFollow(LookDirection, LookVelocity, PreviousLookTarget, Target, LagSpeed, C.CameraLookDamping, Dt);
 	const FVector Unit = LookDirection.GetSafeNormal();
 	LookDirection = Unit.IsZero() ? ToShip : Unit;
 
@@ -217,6 +243,7 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapN
 		LookVelocity = (ToShip - PreviousToShip) / Dt;
 	}
 	PreviousToShip = ToShip;
+	PreviousLookTarget = Target;
 }
 
 FRotator FFlightChaseCamera::BoomRotation(const FVector& Nose)

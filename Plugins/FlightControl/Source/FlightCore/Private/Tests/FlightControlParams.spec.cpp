@@ -70,6 +70,10 @@ void FFlightControlParamsSpec::Define()
 		TestEqual(TEXT("CameraLookLagSpeed: the plugin's ships look straight at the ship"), C.CameraLookLagSpeed, 0.f);
 		TestEqual(TEXT("CameraLookDamping"), C.CameraLookDamping, 0.f);
 		TestEqual(TEXT("CameraLookMaxOffsetDeg"), C.CameraLookMaxOffsetDeg, 0.f);
+		TestEqual(TEXT("CameraLookAheadSec"), C.CameraLookAheadSec, 0.f);
+		TestEqual(TEXT("CameraLookAheadBuildRate"), C.CameraLookAheadBuildRate, 3.f);
+		TestEqual(TEXT("CameraLookAheadReleaseRate"), C.CameraLookAheadReleaseRate, 10.f);
+		TestTrue(TEXT("bCameraLookAheadFromVelocity"), C.bCameraLookAheadFromVelocity);
 		TestFalse(TEXT("bCameraLookLeads"), C.bCameraLookLeads);
 		TestEqual(TEXT("CameraSpeedTiltDeg"), C.CameraSpeedTiltDeg, 2.f);
 		TestEqual(TEXT("CameraTiltInterpSpeed"), C.CameraTiltInterpSpeed, 6.f);

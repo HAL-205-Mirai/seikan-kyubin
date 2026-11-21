@@ -28,6 +28,13 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	FVector PreviousShipCm = FVector::ZeroVector;
 	/** Owner-set ship velocity in cm/s, used by look-ahead. */
 	FVector ShipVelocityCmS = FVector::ZeroVector;
+	/** Smoothed heading turn axis times angular speed, rad/s. */
+	FVector LeadRate = FVector::ZeroVector;
+	/** Heading and its source at the last committed step. */
+	FVector PreviousHeading = FVector::ForwardVector;
+	bool bPreviousHeadingFromVelocity = false;
+	/** The look spring's last committed target. */
+	FVector PreviousLookTarget = FVector::ForwardVector;
 
 	/** Interpolate the speed-keyed arm length (m) and FOV (deg). */
 	static void FramingAt(double SpeedMs, const FFlightControlParams& C, float& OutArmM, float& OutFOVDeg);
@@ -94,7 +101,10 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	 * it follows on a spring and a damper, settling the same speed / CameraLagSpeed behind whatever the frame rate.
 	 * LookDirection follows the ship the same way at CameraLookLagSpeed and CameraLookDamping, never further off than
 	 * CameraLookMaxOffsetDeg x LookOffsetScale; it stays on the ship when CameraLookLagSpeed or CameraLookMaxOffsetDeg is
-	 * 0. The view looks along it, or with bCameraLookLeads as far to the other side of the ship, ahead of the turn. The tilt eases at
+	 * 0. With CameraLookAheadSec > 0, the heading's turn rate (velocity above 2 m/s when enabled, else nose) eases at
+	 * the build or release rate, rotating the look target ahead by rate times seconds, capped at CameraLookMaxOffsetDeg.
+	 * Heading source changes reseed the history and snaps clear the rate. Otherwise bCameraLookLeads mirrors the view.
+	 * The tilt eases at
 	 * CameraTiltInterpSpeed toward CameraBaseTiltDeg plus CameraSpeedTiltDeg times SpeedRatio, clamped to the tilt limit.
 	 * With the framing curve enabled, the boom and height scale with speed. A hold freezes the framing speed and, in
 	 * ship-frame mode, the actual distance; in world mode it freezes the boom target. Ship-frame following removes
@@ -143,5 +153,5 @@ private:
 	/** Follow mode at the last committed boom and ship sample. */
 	bool bPreviousFollowInShipFrame = false;
 	/** One step of LookDirection toward ToShip, the unit direction from the camera to the ship. */
-	void UpdateLook(const FVector& ToShip, float Dt, bool bSnapNow, const FFlightControlParams& C);
+	void UpdateLook(const FVector& ToShip, const FVector& Target, float Dt, bool bSnapNow, const FFlightControlParams& C);
 };
