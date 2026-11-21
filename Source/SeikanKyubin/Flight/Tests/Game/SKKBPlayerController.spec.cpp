@@ -7,6 +7,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/UnrealType.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -122,6 +123,7 @@ void FSKKBPlayerControllerSpec::Define()
 		Controller->StartAim();
 		float FOVDeg = 0.f;
 		TestTrue(TEXT("aiming sets the override"), Ship->GetFOVOverride(FOVDeg));
+		TestTrue(TEXT("aiming holds framing"), Ship->IsCameraFramingHeld());
 
 		// A bare world has no local player, so the menu widget is refused after the aim is released.
 		// The engine words that error in the editor's language: expect its own text (UserWidget.cpp, UMG/NotLocalPlayer).
@@ -134,6 +136,35 @@ void FSKKBPlayerControllerSpec::Define()
 		Controller->OpenPauseMenu();
 		TestFalse(TEXT("aim released"), Controller->IsAimHeld());
 		TestFalse(TEXT("override cleared"), Ship->GetFOVOverride(FOVDeg));
+		TestFalse(TEXT("framing released"), Ship->IsCameraFramingHeld());
+	});
+
+	It("aims at 88 degrees and holds the camera's framing", [this]()
+	{
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		AFlightShipPawn* Ship = World->SpawnActor<AFlightShipPawn>();
+		ASKKBPlayerController* Controller = World->SpawnActor<ASKKBPlayerController>();
+		if (!TestNotNull(TEXT("ship"), Ship) || !TestNotNull(TEXT("controller"), Controller)) return;
+		Controller->Possess(Ship);
+		Controller->StartAim();
+		float FOVDeg = 0.f;
+		TestTrue(TEXT("override set"), Ship->GetFOVOverride(FOVDeg));
+		TestEqual(TEXT("aim FOV"), FOVDeg, 88.f);
+		TestTrue(TEXT("framing held"), Ship->IsCameraFramingHeld());
+		Controller->StopAim();
+		TestFalse(TEXT("override cleared"), Ship->GetFOVOverride(FOVDeg));
+		TestFalse(TEXT("framing released"), Ship->IsCameraFramingHeld());
+	});
+
+	It("uses 88 degrees on the player controller blueprint", [this]()
+	{
+		const UClass* PCClass = LoadClass<ASKKBPlayerController>(nullptr, TEXT("/Game/Flight/BP_SKKBPlayerController.BP_SKKBPlayerController_C"));
+		const FFloatProperty* Property = FindFProperty<FFloatProperty>(ASKKBPlayerController::StaticClass(), TEXT("AimFOVDeg"));
+		if (TestNotNull(TEXT("controller class"), PCClass) && TestNotNull(TEXT("aim FOV property"), Property))
+		{
+			TestEqual(TEXT("blueprint aim FOV"), Property->GetPropertyValue_InContainer(PCClass->GetDefaultObject()), 88.f);
+		}
 	});
 
 	It("takes the chase camera's inertia away while aiming, and gives it back on release or unpossess", [this]()
@@ -154,8 +185,10 @@ void FSKKBPlayerControllerSpec::Define()
 		TestFalse(TEXT("inertia back on release"), Ship->IsCameraInertiaBlocked());
 
 		Controller->StartAim();
+		TestTrue(TEXT("framing held before unpossess"), Ship->IsCameraFramingHeld());
 		Controller->UnPossess();
 		TestFalse(TEXT("inertia back when the controller lets the ship go mid-aim"), Ship->IsCameraInertiaBlocked());
+		TestFalse(TEXT("framing released on unpossess"), Ship->IsCameraFramingHeld());
 	});
 
 	It("binds nothing to F2 or the gamepad right thumbstick", [this]()

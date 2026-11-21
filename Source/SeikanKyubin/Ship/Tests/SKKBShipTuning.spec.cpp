@@ -543,8 +543,12 @@ void FSKKBShipTuningSpec::Define()
 			const FVector FromShip = Camera->GetComponentLocation() - Scaled->GetActorLocation();
 			TestTrue(*FString::Printf(TEXT("%s from the ship, not scaled: %s"), *ExpectedFromShip.ToString(), *FromShip.ToString()),
 				FromShip.Equals(ExpectedFromShip, 1e-2));
-			TestTrue(TEXT("the chase camera looks at the ship"),
-				(Camera->GetForwardVector() | (-FromShip).GetSafeNormal()) > 1.0 - 1e-6);
+			const FVector ToShip = (-FromShip).GetSafeNormal();
+			const double TiltDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(
+				Camera->GetForwardVector() | ToShip, -1.0, 1.0)));
+			TestEqual(TEXT("parked camera tilts above the ship by 12.6 degrees"), TiltDeg, 12.6, 1e-3);
+			TestTrue(TEXT("the ship is below the view centre"), (ToShip | Camera->GetUpVector()) < 0.0);
+			TestEqual(TEXT("the ship is centred left-right"), ToShip | Camera->GetRightVector(), 0.0, 1e-6);
 			TestTrue(*FString::Printf(TEXT("the camera's world scale is 1: %s"), *Camera->GetComponentScale().ToString()),
 				Camera->GetComponentScale().Equals(FVector::OneVector, 1e-3));
 		}

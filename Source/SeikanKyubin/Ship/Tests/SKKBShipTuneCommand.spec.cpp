@@ -784,6 +784,8 @@ void FSKKBShipTuneCommandSpec::Define()
 		const float MaxPitch = Tuning->Control.MaxPitch;
 		const float AfterburnerMultiplier = Tuning->Control.AfterburnerMultiplier;
 		const float BaseFOV = Tuning->Control.BaseFOV;
+		const float LookAhead = Tuning->Control.CameraLookAheadSec;
+		const float GateFOV = Tuning->Control.FOVGate;
 		const FVector BodyScale = Ship->GetBody()->GetComponentScale();
 		const FTransform Model = Ship->GetShipModel()->GetComponentTransform();
 
@@ -794,7 +796,8 @@ void FSKKBShipTuneCommandSpec::Define()
 			// Outside the metadata's ClampMin/ClampMax.
 			TEXT("skkb.Tune CollisionRadiusM 0.001"), TEXT("skkb.Tune ModelRadiusM 0"),
 			TEXT("skkb.Tune MaxPitch 90"), TEXT("skkb.Tune AfterburnerMultiplier 0.5"),
-			TEXT("skkb.Tune BaseFOV 200") })
+			TEXT("skkb.Tune BaseFOV 200"), TEXT("skkb.Tune CameraLookAheadSec -1"),
+			TEXT("skkb.Tune FOVGate 171") })
 		{
 			TestTrue(*FString::Printf(TEXT("the command ran: %s"), Command),
 				IConsoleManager::Get().ProcessUserConsoleInput(Command, *GLog, World));
@@ -810,6 +813,10 @@ void FSKKBShipTuneCommandSpec::Define()
 				Tuning->Control.AfterburnerMultiplier, AfterburnerMultiplier, 1e-6f);
 			TestEqual(*FString::Printf(TEXT("BaseFOV unchanged after: %s"), Command),
 				Tuning->Control.BaseFOV, BaseFOV, 1e-6f);
+			TestEqual(*FString::Printf(TEXT("CameraLookAheadSec unchanged after: %s"), Command),
+				Tuning->Control.CameraLookAheadSec, LookAhead, 1e-6f);
+			TestEqual(*FString::Printf(TEXT("FOVGate unchanged after: %s"), Command),
+				Tuning->Control.FOVGate, GateFOV, 1e-6f);
 			TestTrue(*FString::Printf(TEXT("body scale unchanged after: %s"), Command),
 				Ship->GetBody()->GetComponentScale().Equals(BodyScale, 1e-6));
 			TestTrue(*FString::Printf(TEXT("the model unchanged after: %s"), Command),

@@ -16,30 +16,42 @@ USKKBShipTuning::USKKBShipTuning()
 	Control.DriftMaxSpeed = 40.f;
 	Control.DriftBoostAccel = 180.f;
 	Control.DriftBoostSpeed = 120.f;
-	// The prototype's 90 deg / 104 deg vertical FOV at 16:9, in UE's horizontal degrees.
-	Control.BaseFOV = 121.28f;
+	// Speed-keyed framing: measured wingspan shares are 25% parked, 20% cruise, 15% burn, 10% gate.
+	Control.BaseFOV = 100.f;
 	Control.AfterburnerFOVBonus = 11.27f;
 	Control.MaxVisualRoll = 60.f; // prototype visualRollMax
-	// The prototype's chase camera at its distances (camera.behind 14, camera.above 2.5): the team's choice of
-	// 2026-11-03, in place of decision 9's spring arm 5.5 m back and 1.0 m up.
 	Control.bChaseCamera = true;
-	Control.ArmLength = 14.f;
-	Control.CameraHeight = 2.5f;
+	Control.ArmLength = 7.16f;
+	Control.CameraHeight = 1.04f;
+	Control.bCameraFramingCurve = true;
+	Control.ArmLengthCruise = 8.94f;
+	Control.FOVCruise = 100.f;
+	Control.ArmLengthBurn = 9.95f;
+	Control.FOVBurn = 110.f;
+	Control.ArmLengthGate = 13.58f;
+	Control.FOVGate = 115.f;
+	Control.CameraFramingGateSpeedMs = 432.f;
+	Control.CameraBaseTiltDeg = 12.6f;
+	Control.CameraSpeedTiltDeg = 2.2f;
+	Control.bCameraFollowInShipFrame = true;
+	Control.CameraLagSpeed = 10.f;
 	// The free look orbits the ship freely, over the top too (#52: the leader asked for a smooth 360 degree look on the
 	// mouse and the pad; the prototype stopped at 170 and 80).
 	Control.FreeLookYawLimit = 180.f;
 	Control.FreeLookPitchLimit = 180.f;
-	// Inertia on top of the prototype's camera, which has none: the leader asked for it on #18 and #26, with the ship
-	// near the centre most of the time. The position keeps the prototype's distances; the view runs ahead of a turn, so
-	// the ship swings to the outside by at most a ship's width or so, and comes back once the turn ends.
+	// Ship-frame inertia and a slowly building, quickly releasing look-ahead shape the turn's swing.
 	Control.CameraPositionDamping = 0.6f;
-	Control.CameraLookLagSpeed = 12.f;
+	Control.CameraLookLagSpeed = 10.f;
 	Control.CameraLookDamping = 0.6f;
-	Control.CameraLookMaxOffsetDeg = 8.f;
+	Control.CameraLookMaxOffsetDeg = 12.f;
 	Control.bCameraLookLeads = true;
-	// The prototype's shake (game.ts camera.shakeAmplitude, burnShakeAmplitude).
-	Control.CameraShakeAmplitude = 0.03f;
-	Control.CameraBurnShakeAmplitude = 0.05f;
+	Control.CameraLookAheadSec = 0.28f;
+	Control.CameraLookAheadBuildRate = 3.f;
+	Control.CameraLookAheadReleaseRate = 10.f;
+	Control.bCameraLookAheadFromVelocity = true;
+	// Reduce shake for the closer view.
+	Control.CameraShakeAmplitude = 0.0125f;
+	Control.CameraBurnShakeAmplitude = 0.021f;
 	// The prototype's wing tip trails (game.ts trail), except that the prototype's hard stop at 40 m/s is a fade from 60 to
 	// 20, so a slowing ship leaves no flat cut and a drift's 40 m/s shows a fainter trail.
 	TrailMinSpeedMs = 20.f;
