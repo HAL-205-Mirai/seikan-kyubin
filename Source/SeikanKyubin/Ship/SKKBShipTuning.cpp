@@ -16,20 +16,20 @@ USKKBShipTuning::USKKBShipTuning()
 	Control.DriftMaxSpeed = 40.f;
 	Control.DriftBoostAccel = 180.f;
 	Control.DriftBoostSpeed = 120.f;
-	// Speed-keyed framing: measured wingspan shares are 25% parked, 20% cruise, 15% burn, 10% gate.
+	// Speed-keyed framing: measured 16:9 wingspan shares are 15.8% parked, 12.1% cruise, 9.3% burn, 5.5% gate.
 	Control.BaseFOV = 100.f;
 	Control.AfterburnerFOVBonus = 11.27f; // used only by the spring-arm fallback while the framing curve is on
 	Control.MaxVisualRoll = 60.f; // prototype visualRollMax
 	Control.bChaseCamera = true;
-	Control.ArmLength = 7.16f;
-	Control.CameraHeight = 1.04f;
+	Control.ArmLength = 11.f;
+	Control.CameraHeight = 2.75f;
 	Control.bCameraFramingCurve = true;
-	Control.ArmLengthCruise = 8.94f;
-	Control.FOVCruise = 100.f;
-	Control.ArmLengthBurn = 9.95f;
-	Control.FOVBurn = 110.f;
-	Control.ArmLengthGate = 13.58f;
-	Control.FOVGate = 115.f;
+	Control.ArmLengthCruise = 12.f;
+	Control.FOVCruise = 110.f;
+	Control.ArmLengthBurn = 13.f;
+	Control.FOVBurn = 120.f;
+	Control.ArmLengthGate = 14.f;
+	Control.FOVGate = 140.f;
 	Control.CameraFramingGateSpeedMs = 432.f;
 	Control.CameraBaseTiltDeg = 12.6f;
 	Control.CameraSpeedTiltDeg = 2.2f;
