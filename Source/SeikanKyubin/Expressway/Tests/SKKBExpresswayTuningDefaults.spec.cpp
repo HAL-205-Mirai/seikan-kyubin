@@ -35,7 +35,7 @@ namespace
 		{ TEXT("StrafeSpeedMs"), 100.0 },
 		{ TEXT("StrafeAccelMs2"), 120.0 },
 		// Exit.
-		{ TEXT("GateExitFadeS"), 0.7 },
+		{ TEXT("GateExitFadeS"), 1.0 },
 		{ TEXT("SideExitFadeS"), 0.7 },
 		{ TEXT("HitRecoveryHalfLifeS"), 0.3 },
 	};

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-20 07:09\n"
-"PO-Revision-Date: 2026-11-20 07:09\n"
+"POT-Creation-Date: 2026-11-21 04:29\n"
+"PO-Revision-Date: 2026-11-21 04:29\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -633,8 +633,8 @@ msgstr "アクター自身の座標系で、トンネルの奥の端にあたる
 #. SourceLocation:	Meta-data for key ToolTip of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:GateExitFadeS"
-msgid "How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly: the default 0.7 s brakes hard just past the gate, and a longer time carries it farther into the system. 0 does not slow it: the flow's speed stays with the ship at once."
-msgstr "ゲートから抜けた後、流れがなめらかに止まるまでの時間（秒）。ゲートを抜けた時点の流れの速度を保ったままなめらかに減速します。既定の 0.7 秒ではゲートを抜けた直後に急ブレーキがかかり、大きくするとゲートの先まで遠く運ばれます。0 では減速せず、流れの速度はそのまま船の速度になります。"
+msgid "How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly: the default 1 s carries it about 186 m past the gate at 372 m/s and brakes hardest at about 558 m/s^2; 0.7 s carries it about 130 m and 3 s about 558 m. 0 does not slow it: the flow's speed stays with the ship at once."
+msgstr "ゲートから抜けた後、流れがなめらかに止まるまでの時間（秒）。ゲートを抜けた時点の流れの速度を保ったままなめらかに減速します。既定の 1 秒では 372 m/s でゲートの先へ約 186 m 進み、最大の減速は約 558 m/s^2 です。0.7 秒では約 130 m、3 秒では約 558 m 進みます。0 では減速せず、流れの速度はそのまま船の速度になります。"
 
 #. Key:	SKKBExpressway:GateFieldRadiusM
 #. SourceLocation:	Meta-data for key ToolTip of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)

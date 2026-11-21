@@ -72,9 +72,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flow", meta = (ClampMin = "0"))
 	float StrafeAccelMs2 = 120.f;
 
-	/** How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly: the default 0.7 s brakes hard just past the gate, and a longer time carries it farther into the system. 0 does not slow it: the flow's speed stays with the ship at once. */
+	/** How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly: the default 1 s carries it about 186 m past the gate at 372 m/s and brakes hardest at about 558 m/s^2; 0.7 s carries it about 130 m and 3 s about 558 m. 0 does not slow it: the flow's speed stays with the ship at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0"))
-	float GateExitFadeS = 0.7f;
+	float GateExitFadeS = 1.f;
 
 	/** How long the flow takes to ease to a stop after leaving the tube sideways, s. The default 0.7 s throws the ship about 130 m at the flow's top speed; a longer time throws it farther. It also caps how long the slide keeps its exit speed inside the exited region; 0 does not hold the slide, and the flow's speed stays with the ship at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0"))

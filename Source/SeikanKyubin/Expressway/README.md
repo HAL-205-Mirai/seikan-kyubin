@@ -35,16 +35,16 @@ flow, pull and slide as carried velocities, the hit recovery as a speed override
   full stick beats the pull's capped speed, so holding full stick slides the ship out of the 30 m tube in under a
   second, and a light touch is pulled back to the centre. The slide is a carried velocity (`StrafeAccelMs2`), so
   leaving the corridor is a quick slide rather than a hard turn, and the controls are normal again once out.
-- **Gate exit.** Leaving through a gate's opening keeps the ship's momentum: the flow eases out from the speed it had
-  at the gate, with the same smoothstep as a side exit, over `GateExitFadeS` (default 0.7 s). At 372 m/s that carries
-  the ship about 130 m past the gate (half the speed times the time) before the flow is gone; it brakes hardest in the
-  middle (about 797 m/s^2) and ends gently. A longer `GateExitFadeS` carries it farther (3 s flies about 558 m, with
-  a peak of about 186 m/s^2); 0 leaves the flow's speed with the ship at once. The expressway then ignores
-  the ship (GateCooldown) until it has left the region, so it cannot be pulled back through the gate it just left; a
-  gate exit has no pull and holds no slide. Which exit it is comes from the ship's path between the previous and the
-  current frame: only a path that crosses the gate plane inside the gate's opening (the corridor's radius at that end)
-  is a gate exit; a path that crossed the wall first is a side exit, even when the current frame is already past the
-  plane.
+- **Gate exit.** Leaving through a gate's opening keeps the ship's momentum: the flow eases out from the speed it had at
+  the gate, with the same smoothstep as a side exit, over `GateExitFadeS` (default 1 s). At 372 m/s that carries the
+  ship about 186 m past the gate (half the speed times the time) before the flow is gone; it brakes hardest in the
+  middle (about 558 m/s^2) and ends gently. A 0.7 s fade carries it about 130 m. A longer `GateExitFadeS` carries it
+  farther (3 s flies about 558 m, with a peak of about 186 m/s^2); 0 leaves the flow's speed with the ship at once. The
+  expressway then ignores the ship (GateCooldown) until it has left the region, so it cannot be pulled back through the
+  gate it just left; a gate exit has no pull and holds no slide. Which exit it is comes from the ship's path between the
+  previous and the current frame: only a path that crosses the gate plane inside the gate's opening (the corridor's
+  radius at that end) is a gate exit; a path that crossed the wall first is a side exit, even when the current frame is
+  already past the plane.
 - **Side exit.** Leaving the corridor anywhere else eases the flow out from the speed it had when the ship left: a
   smoothstep curve to zero over `SideExitFadeS` (default 0.7 s). It barely brakes at first (the "thrown out" feel),
   brakes hardest in the middle (about 797 m/s^2 at the default 372 m/s) and ends gently; the flow carries the ship
@@ -172,7 +172,7 @@ defaults; `SKKBExpresswayTuningDefaults` pins them.
 | `AlignFullErrorDeg` | deg | 10 | The nose's angle off the flow at which the push is full: smaller snaps the nose back harder, larger pushes gently over a wider error. |
 | `StrafeSpeedMs` | m/s | 100 | The slide across the flow at full stick: larger slides the ship out of the corridor faster, and a lighter stick beats the pull. |
 | `StrafeAccelMs2` | m/s^2 | 120 | How fast the slide starts and stops: larger is a snappier, twitchier slide, smaller glides into and out of it. |
-| `GateExitFadeS` | s | 0.7 | The gate exit's flow ease is longer and the ship carries on farther into what lies past the gate (half the flow speed times this time: about 130 m at 372 m/s over the 0.7 s default; 3 s is about 558 m). 0 leaves the flow's speed with the ship at once (see R5). |
+| `GateExitFadeS` | s | 1 | The gate exit's flow ease is longer and the ship carries on farther into what lies past the gate (half the flow speed times this time: about 186 m at 372 m/s over the 1 s default; 0.7 s is about 130 m and 3 s is about 558 m). 0 leaves the flow's speed with the ship at once (see R5). |
 | `SideExitFadeS` | s | 0.7 | The side exit's flow ease is longer and the ship is thrown farther (half the flow speed times this time: about 130 m at 372 m/s); it also caps the slide's hold, which lasts until the ship leaves the region or this time runs out. 0 does not hold the slide and absorbs the flow at once. |
 | `HitRecoveryHalfLifeS` | s | 0.3 | The hit's speed recovery lingers longer; the ship flies farther before its own speed is back to its flight limit. 0 or below reads as 0.01 s. |
 
@@ -317,7 +317,7 @@ split into ring and radar parts at their pivots, glow material slots separated);
   actor too, in the `Expressway|Shape` category of its Details panel; changing them changes only that expressway.
   The whole look follows in the editor; in play it is placed again from the live numbers.
 - Keep each gate **150-200 m outside the outermost orbit** of its system. A gate exit carries the flow on a little:
-  about 130 m at the defaults (372 m/s over `GateExitFadeS` 0.7 s), plus whatever speed the ship has of its own; the
+  about 186 m at the defaults (372 m/s over `GateExitFadeS` 1 s), plus whatever speed the ship has of its own; the
   ship then flies on under its own power. Check what lies on the lane behind each gate; a longer `GateExitFadeS`
   carries it farther (3 s is about 558 m), a shorter one stops it sooner.
 - Keep the axis within **60 degrees of horizontal** (the ship's maximum pitch is 70 degrees).
