@@ -201,32 +201,31 @@ the gate radius is 0 or the two gates are under 1 cm apart.
 
 **Tunnel.** The corridor is drawn as a translucent wall and two entrance flares. The funnel components are transient:
 their mesh sections are rebuilt on registration rather than saved in the level. Before registration, attachments to
-foreign actors or templates are restored to the expressway's own root, including for Blueprint and PIE instances.
-The wall spans the same
-funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the tube radius). Each
-flare follows `TunnelFunnelFlare`: with u running from 0 at the mouth to 1 at the gate, its radius is
+foreign actors or templates are restored to the expressway's own root, including for Blueprint and PIE instances. The
+wall spans the same funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the
+tube radius). Each flare follows `TunnelFunnelFlare`: with u running from 0 at the mouth to 1 at the gate, its radius is
 `TubeRadiusM` + (`GateRadiusM` - `TubeRadiusM`) x u^`TunnelFunnelFlare` - a trombone bell that meets the tube flat and
-flares hardest at the gate. 1 is the straight taper the ride's corridor edge reads, 3 is the default, and higher
-values flare harder at the gate. The ride's corridor edge keeps the gameplay math's straight taper, so with a flare
-above 1 the drawn wall and the corridor edge part company between the ends, and the drawn wall lies inside the edge:
-at the default flare of 3 they are about 3.85 m apart at their widest for a 40 m gate narrowing to a 30 m tube
-(about 42 m from the gate on a 100 m funnel). With no funnel (`FunnelLengthM` 0, as in the test map) there is no
-flare, so drawing and corridor agree. A dynamic instance of `MI_SKKBTunnelWall` (parent `M_SKKBTunnelWall`) is
-shared by the wall and both funnels: unlit, translucent and two-sided, so things outside show through dimmed, and its nebula, light streaks and
+flares hardest at the gate. 1 is the straight taper the ride's corridor edge reads, 3 is the default, and higher values
+flare harder at the gate. The ride's corridor edge keeps the gameplay math's straight taper, so with a flare above 1 the
+drawn wall and the corridor edge part company between the ends, and the drawn wall lies inside the edge: at the default
+flare of 3 they are about 3.85 m apart at their widest for a 40 m gate narrowing to a 30 m tube (about 42 m from the
+gate on a 100 m funnel). With no funnel (`FunnelLengthM` 0, as in the test map) there is no flare, so drawing and
+corridor agree. A dynamic instance of `MI_SKKBTunnelWall` (parent `M_SKKBTunnelWall`) is shared by the wall and both
+funnels: unlit, translucent and two-sided, so things outside show through dimmed, and its nebula, light streaks and
 sparkles are computed from the world position between the gates. It sorts under everything else
 (`TranslucencySortPriority` -1), so the ship's trails and speed lines stay over it when seen from inside; the price is
-that translucent and additive space objects seen through the wall - star glow, atmospheres, rings, cargo glow - are
-not dimmed by it. At every placement the actor writes all parameters exposed by the parent material: vectors
-`GateACm`, `AxisDir`, `SideDir`, `ColorA`, `ColorB` and scalars `LengthM`, `Opacity`, `Glow`, `StreakDensity`,
-`SparkleDensity`. These values override the MI; the material exposes no remaining parameters for a planner to change
-on the MI. The MI is the slot to copy or re-parent when a new tunnel material adds parameters; leave its base property
-overrides off. The colour fades from `TunnelColorA` at gate A to `TunnelColorB` at gate B. `TunnelOpacity` is how
-opaque the densest haze gets (0 invisible, 1 solid) and `TunnelGlow` how brightly it all burns.
-`TunnelStreakDensity` counts the light bands around the circumference - 120 whole bands at 1, rounded, so their
-spacing grows with the tube radius - and `TunnelSparkleDensity` the small twinkles. The funnels stop at the
-half-distance clamp. A cleared `TunnelWallMaterial` hides the whole tunnel: clearing it clears the material override on
-the wall, and the mesh's own slot is empty, so without the hide the wall would fall back to the engine's default
-material. A glow slot with no material falls back to the warp gate ring mesh's own slot material. Nothing collides.
+that translucent and additive space objects seen through the wall - star glow, atmospheres, rings, cargo glow - are not
+dimmed by it. At every placement the actor writes all parameters exposed by the parent material: vectors `GateACm`,
+`AxisDir`, `SideDir`, `ColorA`, `ColorB` and scalars `LengthM`, `Opacity`, `Glow`, `StreakDensity`, `SparkleDensity`.
+These values override the MI; the material exposes no remaining parameters for a planner to change on the MI. The MI is
+the slot to copy or re-parent when a new tunnel material adds parameters; leave its base property overrides off. The
+colour fades from `TunnelColorA` at gate A to `TunnelColorB` at gate B. `TunnelOpacity` is how opaque the densest haze
+gets (0 invisible, 1 solid) and `TunnelGlow` how brightly it all burns. `TunnelStreakDensity` counts the light bands
+around the circumference - 120 whole bands at 1, rounded, so their spacing grows with the tube radius - and
+`TunnelSparkleDensity` the small twinkles. The funnels stop at the half-distance clamp. A cleared `TunnelWallMaterial`
+hides the whole tunnel: clearing it clears the material override on the wall, and the mesh's own slot is empty, so
+without the hide the wall would fall back to the engine's default material. A glow slot with no material falls back to
+the warp gate ring mesh's own slot material. Nothing collides.
 
 **Camera layer.** The ship's `TunnelFx` (`USKKBTunnelFxComponent`) hangs a Niagara component on the camera and reads
 the expressway the rider holds each frame - a captured or cooling-down ship still carries the camera through the
@@ -322,11 +321,11 @@ split into ring and radar parts at their pivots, glow material slots separated);
 
 ## Placement for level designers
 
-- Drag the expressway actor into the level. Its two gates are edit widgets in the actor's own frame: select the
-  actor and move `GateA` and `GateB` in the viewport (or type them in the actor's frame, in centimetres). The five
-  shape numbers (`GateRadiusM`, `GateFieldRadiusM`, `FunnelLengthM`, `TubeRadiusM`, `TubeFieldRadiusM`) are on the
-  actor too, in the `Expressway|Shape` category of its Details panel; changing them changes only that expressway.
-  The whole look follows in the editor; in play it is placed again from the live numbers.
+- Drag `/Game/Expressway/BP_SKKBExpressway` into the level. Its two gates are edit widgets in the actor's own frame:
+  select the actor and move `GateA` and `GateB` in the viewport (or type them in the actor's frame, in centimetres). The
+  five shape numbers (`GateRadiusM`, `GateFieldRadiusM`, `FunnelLengthM`, `TubeRadiusM`, `TubeFieldRadiusM`) are on the
+  actor too, in the `Expressway|Shape` category of its Details panel; changing them changes only that expressway. The
+  whole look follows in the editor; in play it is placed again from the live numbers.
 - Keep each gate **150-200 m outside the outermost orbit** of its system. A gate exit carries the flow on a little:
   about 186 m at the defaults (372 m/s over `GateExitFadeS` 1 s), plus whatever speed the ship has of its own; the
   ship then flies on under its own power. Check what lies on the lane behind each gate; a longer `GateExitFadeS`
@@ -358,17 +357,16 @@ split into ring and radar parts at their pivots, glow material slots separated);
 
 ## The test map and the probe lane
 
-`/Game/World/L_SolarSystem` carries the three inter-system expressways (Home-Dense, Dense-Sparse and
-Home-Sparse): their gates sit 170 m outside each system's edge, and each lane spans the gap between its two
-systems. Each lane has a gap at either end equal to 10% of its gate-to-gate length, 50 m gates and 100 m gate fields.
+`/Game/World/L_SolarSystem` carries the three inter-system expressways (Home-Dense, Dense-Sparse and Home-Sparse), as
+`BP_SKKBExpressway` instances: their gates sit 170 m outside each system's edge, and each lane spans the gap between its
+two systems. Each lane has a gap at either end equal to 10% of its gate-to-gate length, 50 m gates and 100 m gate
+fields.
 
-`/Game/Expressway/L_ExpresswayTest` is a copy of `L_SolarSystem` for acceptance: the three expressways with their
-older shape plus a
-2000 m probe lane at z = 400 m, clear of every body and inside the world boundary. The probe lane is where the
-feel cases are flown. The test map's three lanes keep the older shape used by the probe and are no longer kept in
-sync with the main level's lanes. The test map and its probe
-lane are temporary: once the probe lane's feel cases are settled, delete the map (the probe lane actor goes with
-it).
+`/Game/Expressway/L_ExpresswayTest` is a copy of `L_SolarSystem` for acceptance: the three native expressways with their
+older shape plus a 2000 m probe lane at z = 400 m, clear of every body and inside the world boundary. The probe lane is
+where the feel cases are flown. The test map's three lanes keep the older shape used by the probe and are no longer kept
+in sync with the main level's lanes. The test map and its probe lane are temporary: once the probe lane's feel cases are
+settled, delete the map (the probe lane actor goes with it).
 
 The tools that build and fly it live outside the repository in `_tools\SKKBExpressway\t7\` (the map builder, a PIE
 smoke test, and the 12-case PIE probe with its 74 checks).
