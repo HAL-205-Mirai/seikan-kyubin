@@ -18,3 +18,9 @@ Third-party assets used in this project.
 - Scout Ship by Polyfork (https://polyfork.dev/asset/scout-ship-289ccc), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
   Modified: landing skids removed, split into hull, wings and radar parts at their pivots, glow material slots separated; hinge sockets added in Unreal.
   Used as Content/Ship/Scout/SM_SKKBScout*.
+
+## Polyfork Warp Gate
+
+- Warp Gate by Polyfork (https://polyfork.dev/asset/warp-gate-b507bf), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  Modified: base removed, ring bottom patched, split into ring and radar parts at their pivots, glow material slots separated.
+  Used as Content/Expressway/Gate/SM_SKKBWarpGate*.

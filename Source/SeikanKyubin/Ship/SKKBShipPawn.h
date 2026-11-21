@@ -25,6 +25,7 @@ class USceneComponent;
 class USKKBShipGlowComponent;
 class USKKBShipModelMotionComponent;
 class USKKBSpeedFxComponent;
+class USKKBTunnelFxComponent;
 class USKKBExpresswayRiderComponent;
 
 /**
@@ -70,6 +71,10 @@ public:
 	/** The wing tip trails and the speed lines. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBSpeedFxComponent> SpeedFx;
+
+	/** The streaks and the vignette while the camera is inside an expressway's tunnel. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBTunnelFxComponent> TunnelFx;
 
 	/**
 	 * The expressway ride: each frame, inside the ship's Tick (from OnBeforeCommand, after the stick is shaped and

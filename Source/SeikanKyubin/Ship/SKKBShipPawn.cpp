@@ -21,6 +21,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Expressway/SKKBExpresswayRiderComponent.h"
+#include "Expressway/SKKBTunnelFxComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
@@ -241,6 +242,8 @@ ASKKBShipPawn::ASKKBShipPawn()
 	PickupSphere->SetLineThickness(5.f);
 
 	SpeedFx = CreateDefaultSubobject<USKKBSpeedFxComponent>(TEXT("SpeedFx"));
+
+	TunnelFx = CreateDefaultSubobject<USKKBTunnelFxComponent>(TEXT("TunnelFx"));
 
 	// The expressway ride ticks before the ship (the component's BeginPlay adds that prerequisite), so the ship's
 	// flight law and the physics step read the frame's flow, pull and hit levers.

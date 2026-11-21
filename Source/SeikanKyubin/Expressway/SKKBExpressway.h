@@ -5,7 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "SKKBExpressway.generated.h"
 
-class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UProceduralMeshComponent;
 class UStaticMesh;
@@ -13,16 +13,26 @@ class UStaticMeshComponent;
 class USKKBExpresswayShapeHandles;
 class USKKBExpresswayTuning;
 
+/** The tunnel wall's span, from PlaceTubeMesh to PlaceTunnel (defined in SKKBExpressway.cpp). */
+struct FExpresswayTubeSpan;
+
 /**
- * One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a tube drawn
- * between them from an open cylinder, and the tuning asset holding its feel. Crash-test markers line the tube every
- * MarkerSpacingM. The ride reads GetShape() and GetTuning().
+ * One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a translucent
+ * tunnel drawn between them from an open cylinder, and the tuning asset holding its feel. The ride reads GetShape()
+ * and GetTuning().
  *
- * The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves the whole expressway.
- * The drawn tube spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the
- * second's, at the tube radius. A ring marks each gate, an open cone draws each funnel from the gate radius to the
- * tube radius, and bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells over the two gate fields
- * and the tube's capsule. All of it is placed from the same FShape as the tube and the markers.
+ * The look is a Polyfork warp gate standing at each gate, front away from the tube, and the tunnel wall with a
+ * power flare from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives
+ * on the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves
+ * the whole expressway.
+ *
+ * The tunnel wall spans the same funnel-clamped section the corridor math reads: from the first funnel's mouth to the
+ * second's, at the tube radius; the entrance flares rise from the tube radius as u^TunnelFunnelFlare (u = 0 at the
+ * mouth, 1 at the gate), the trombone bell that meets the tube flat and flares hardest at the gate (the ride's
+ * corridor edge keeps the straight taper). bShowGravityRange (or skkb.Expressway.ShowFields) adds translucent shells
+ * over the two gate fields and the tube's capsule in play; bShowGravityRangeInEditor shows them in the editor
+ * viewport too, on by default, so the editor shows the look and the gravity range together. All of it is placed from
+ * the same FShape as the corridor math.
  */
 UCLASS()
 class SEIKANKYUBIN_API ASKKBExpressway : public AActor
@@ -33,6 +43,8 @@ public:
 	ASKKBExpressway();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void PreRegisterAllComponents() override;
+	virtual void PostRegisterAllComponents() override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -42,17 +54,38 @@ public:
 	/** The gates in world centimetres and this actor's shape sizes converted to centimetres. */
 	SKKBExpresswayMath::FShape GetShape() const;
 
-	/** The drawn tube; OnConstruction places it from the funnel and tube radii. */
-	UStaticMeshComponent* GetTubeMesh() const { return TubeMesh; }
+	/**
+	 * The Polyfork warp gate's ring at gate 0 (A) or 1 (B): the real gate, scaled to the gate radius and facing away
+	 * from the tube. The dish parts hang from its sockets.
+	 */
+	UStaticMeshComponent* GetWarpGate(int32 GateIndex) const { return GateIndex == 0 ? WarpGateA.Get() : WarpGateB.Get(); }
 
-	/** The ring drawn at gate 0 (A) or 1 (B), at the gate and facing along the axis. */
-	UStaticMeshComponent* GetGateRing(int32 GateIndex) const { return GateIndex == 0 ? GateRingA.Get() : GateRingB.Get(); }
-
-	/** The funnel mesh at gate 0 (A) or 1 (B): one open cone section, or none when there is no funnel to draw. */
-	UProceduralMeshComponent* GetFunnelMesh(int32 GateIndex) const
+	/** The warp gate's dish-yaw (radar turntable) at gate 0 (A) or 1 (B), seated on the ring's DishYaw socket. */
+	UStaticMeshComponent* GetWarpGateDishYaw(int32 GateIndex) const
 	{
-		return GateIndex == 0 ? FunnelA.Get() : FunnelB.Get();
+		return GateIndex == 0 ? WarpGateDishYawA.Get() : WarpGateDishYawB.Get();
 	}
+
+	/** The warp gate's dish (radar) at gate 0 (A) or 1 (B), seated on the dish-yaw's DishTilt socket. */
+	UStaticMeshComponent* GetWarpGateDishTilt(int32 GateIndex) const
+	{
+		return GateIndex == 0 ? WarpGateDishTiltA.Get() : WarpGateDishTiltB.Get();
+	}
+
+	/** The translucent tunnel wall spanning the tube: the open cylinder the tube field's cylinder also uses. */
+	UStaticMeshComponent* GetTunnelWall() const { return TunnelWall; }
+
+	/** The tunnel's funnel flare at gate 0 (A) or 1 (B), or none when there is no tunnel funnel to draw. */
+	UProceduralMeshComponent* GetTunnelFunnel(int32 GateIndex) const
+	{
+		return GateIndex == 0 ? TunnelFunnelA.Get() : TunnelFunnelB.Get();
+	}
+
+	/**
+	 * The one dynamic material instance the tunnel wall and both tunnel funnels share; null while TunnelWallMaterial
+	 * is cleared, when the wall and both tunnel funnels hide: no tunnel material, no tunnel.
+	 */
+	UMaterialInstanceDynamic* GetTunnelMaterial() const;
 
 	/** The gravity-range sphere over gate 0 (A) or 1 (B). */
 	UStaticMeshComponent* GetGateFieldSphere(int32 GateIndex) const
@@ -69,12 +102,11 @@ public:
 		return EndIndex == 0 ? TubeFieldEndSphereA.Get() : TubeFieldEndSphereB.Get();
 	}
 
-	/** The crash-test marker instances the last placement made: eight per station (four when a marker this wide has no inside position), zero when the tube is hidden. */
-	int32 GetMarkerCount() const;
-
 	/**
-	 * Shows or hides the gravity-range shells at once and records the choice in bShowGravityRange. The shells also
-	 * show while skkb.Expressway.ShowFields is non-zero.
+	 * Shows or hides the gravity-range shells in play and records the choice in bShowGravityRange. This is the in-play
+	 * switch: the editor viewport also follows bShowGravityRangeInEditor, so turning the shells off here leaves them
+	 * showing in the editor while that switch is on. The shells also show in play while skkb.Expressway.ShowFields is
+	 * non-zero.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Expressway|Look")
 	void SetShowGravityRange(bool bShow);
@@ -134,65 +166,192 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Expressway")
 	TObjectPtr<USKKBExpresswayTuning> Tuning;
 
-	/** The mesh the tube is drawn with: an open cylinder 100 cm across and 100 cm tall along its local Z. */
+	/**
+	 * The open cylinder the tunnel wall and the tube field's cylinder are drawn with: 100 cm across and 100 cm tall
+	 * along its local Z.
+	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UStaticMesh> TubeMeshAsset;
-
-	/** The tube's material: unlit and two-sided, so the inside and the outside both show it. The funnels reuse it. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UMaterialInterface> TubeMaterial;
-
-	/** The crash-test markers' material: unlit, two-sided and masked by the marker texture. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UMaterialInterface> MarkerMaterial;
-
-	/** The gate rings' mesh: a torus around local Z, major radius 50 cm, minor radius 1 cm. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UStaticMesh> GateRingMesh;
-
-	/** The gate rings' material: unlit and emissive, with a Color vector parameter. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UMaterialInterface> GateMaterial;
 
 	/** The gravity-range shells' material: unlit, translucent and two-sided, with Color and Opacity parameters. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UMaterialInterface> FieldMaterial;
 
 	/**
-	 * Shows the gravity range in the editor and in play: a translucent sphere over each gate and the tube field's
-	 * capsule, each sized to the larger of its field radius and its gate/tube radius - the region the math pulls from
-	 * (a field smaller than its radius still pulls out to the radius). The skkb.Expressway.ShowFields console variable
-	 * shows them too, while it is non-zero.
+	 * Shows the gravity range in play: a translucent sphere over each gate and the tube field's capsule, each sized to
+	 * the larger of its field radius and its gate/tube radius - the region the math pulls from (a field smaller than
+	 * its radius still pulls out to the radius). The skkb.Expressway.ShowFields console variable shows them too, while
+	 * it is non-zero. The editor viewport uses bShowGravityRangeInEditor, which this switch also turns on there.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look")
 	bool bShowGravityRange = false;
 
-	/** A station of crash-test markers every this many metres along the tube, measured from the first mouth. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look", meta = (ClampMin = "1", UIMin = "1"))
-	float MarkerSpacingM = 150.f;
-
-	/** How far across one crash-test marker is, m; 0 hides every marker. */
+	/**
+	 * Shows the gravity-range shells in the editor viewport; on by default, so the editor draws the same shells play
+	 * can turn on. Play ignores it: bShowGravityRange or skkb.Expressway.ShowFields decides there.
+	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	float MarkerSizeM = 8.f;
+	bool bShowGravityRangeInEditor = true;
+
+	/**
+	 * The warp gate ring mesh: front on local +Y. Set WarpGateMeshOpeningRadiusCm to its opening radius; dishes
+	 * attach at its DishYaw socket.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UStaticMesh> WarpGateRingMesh;
+
+	/** The radar turntable, attached to the ring's DishYaw socket. Clear both dish meshes for a ring without a dish. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UStaticMesh> WarpGateDishYawMesh;
+
+	/** The radar dish, attached to the turntable's DishTilt socket. Clear both dish meshes for a ring without a dish. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UStaticMesh> WarpGateDishTiltMesh;
+
+	/**
+	 * The ring mesh opening radius in its own units, cm. Set this to match a replacement mesh; 0 or below and NaN
+	 * use 368 cm.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "1"))
+	float WarpGateMeshOpeningRadiusCm = 368.f;
+
+	/** The ring's energy band material (slot 1); its MID takes the WarpGate colour, intensity and pulse numbers. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UMaterialInterface> WarpGateEnergyMaterial;
+
+	/** The ring's status lamp material (slot 2); its MID takes the WarpGate colour, intensity and pulse numbers. */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UMaterialInterface> WarpGateLampMaterial;
+
+	/**
+	 * The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the
+	 * world position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides
+	 * the tunnel (the wall and both funnels).
+	 */
+	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
+	TObjectPtr<UMaterialInterface> TunnelWallMaterial;
+
+	/**
+	 * How bell-shaped the drawn funnel entrances are: the radius leaves the tube as u^TunnelFunnelFlare, with u = 1 at
+	 * the gate and 0 at the mouth. 1 is the straight taper the ride's corridor edge reads; 3 is the default trombone
+	 * bell (flat where it meets the tube, flaring harder toward the gate); higher flares harder at the gate. Values
+	 * below 1 read as 1.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "1", UIMax = "6"))
+	float TunnelFunnelFlare = 3.f;
+
+	/** The tunnel's colour at gate A, the near end (the target image's cyan-blue). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
+	FLinearColor TunnelColorA = FLinearColor(0.10f, 0.55f, 1.0f, 1.0f);
+
+	/** The tunnel's colour at gate B, the far end (the target image's pink-orange). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
+	FLinearColor TunnelColorB = FLinearColor(1.0f, 0.40f, 0.55f, 1.0f);
+
+	/** How opaque the wall gets where its haze is densest: 0 invisible, 1 solid. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
+	float TunnelOpacity = 0.3f;
+
+	/** How brightly the wall's nebula, streaks and sparkles burn. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelGlow = 1.5f;
+
+	/**
+	 * How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius; the
+	 * default 0.25 draws 30.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelStreakDensity = 0.25f;
+
+	/** How brightly the wall's small sparkles twinkle: 0 leaves the haze alone. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelSparkleDensity = 1.f;
+
+	/** How far past a gate, in metres, the camera layer is fully on: about 0.2 s at 372 m/s. 0 makes it a step. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelGateFadeM = 80.f;
+
+	/** How far inside the tunnel wall, in metres, the camera layer is fully on. 0 makes it a step. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelWallFadeM = 10.f;
+
+	/**
+	 * How many streaks the camera layer spawns a second at full strength; the sparkles emitter reads the same rate
+	 * with a spawn probability of 0.2, adding about a fifth more.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float TunnelStreaksPerSecond = 600.f;
+
+	/** How strong the camera's vignette gets inside the tunnel, 0 to 2; the base is the camera's own value. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "2"))
+	float TunnelVignette = 0.9f;
+
+	/** How strong the camera's scene-colour fringe gets inside the tunnel, 0 to 5; the base is the camera's own value. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "5"))
+	float TunnelFringe = 2.f;
+
+	/** How fast the two dishes spin, degrees per second about each dish-yaw's local Z. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float WarpGateDishSpinDegS = 20.f;
+
+	/**
+	 * The dishes' fixed tilt, degrees about the dish's local X, opening raised toward the ring's +Z: 0 level with the
+	 * tube, 50 the design's limit where the dish starts to hit the mount.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "50"))
+	float WarpGateDishTiltDeg = 25.f;
+
+	/** The ring's energy band glow colour (the Polyfork night cyan by default). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
+	FLinearColor WarpGateEnergyColor = FLinearColor(0.0685f, 0.6584f, 0.6584f, 1.f);
+
+	/** The ring's energy band glow intensity. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
+	float WarpGateEnergyIntensity = 2.f;
+
+	/** The ring's status lamp glow colour (the Polyfork night amber by default). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
+	FLinearColor WarpGateLampColor = FLinearColor(1.f, 0.4793f, 0.0685f, 1.f);
+
+	/** The ring's status lamp glow intensity. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
+	float WarpGateLampIntensity = 1.6f;
+
+	/** How much the gate glow pulses: 0 steady, 1 the full sine of the glow material. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
+	float WarpGatePulseAmount = 0.25f;
+
+	/** The gate glow's pulse rate, Hz. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
+	float WarpGatePulseHz = 0.5f;
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> TubeMesh;
+	TObjectPtr<UStaticMeshComponent> WarpGateA;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UInstancedStaticMeshComponent> Markers;
+	TObjectPtr<UStaticMeshComponent> WarpGateB;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> GateRingA;
+	TObjectPtr<UStaticMeshComponent> WarpGateDishYawA;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> GateRingB;
+	TObjectPtr<UStaticMeshComponent> WarpGateDishYawB;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UProceduralMeshComponent> FunnelA;
+	TObjectPtr<UStaticMeshComponent> WarpGateDishTiltA;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UProceduralMeshComponent> FunnelB;
+	TObjectPtr<UStaticMeshComponent> WarpGateDishTiltB;
+
+	UPROPERTY(VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UStaticMeshComponent> TunnelWall;
+
+	UPROPERTY(Transient, VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UProceduralMeshComponent> TunnelFunnelA;
+
+	UPROPERTY(Transient, VisibleAnywhere, Category = "Expressway")
+	TObjectPtr<UProceduralMeshComponent> TunnelFunnelB;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> GateFieldSphereA;
@@ -219,10 +378,28 @@ private:
 	/** Applies the actor's look assets to every drawing component the expressway owns. */
 	void ApplyLookAssets();
 
-	/** Draws the tube and the markers, then the rings, the funnels and the field shells, from one FShape. */
+	/** Places the warp gates, the tunnel and the field shells from one FShape. */
 	void PlaceTubeMesh();
 
-	/** Shows the shells the last placement could draw when bShowGravityRange or the cvar asks for them. */
+	/**
+	 * Places the two warp gates and their dishes from the shape; only a degenerate shape (no gate to stand one on)
+	 * hides them.
+	 */
+	void PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape);
+
+	/**
+	 * Places the translucent tunnel wall and its two power flares from the shape values PlaceTubeMesh just computed,
+	 * and feeds the one MID they share from the shape and the Tunnel* numbers. The flares run to the half-length
+	 * funnel clamp; no tunnel material hides the whole tunnel. No switch hides it otherwise.
+	 */
+	void PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const FVector& Axis, const FRotator& AxisRotation,
+		const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm, const double FunnelClampCm,
+		const double TubeRadiusCm);
+
+	/**
+	 * Shows the shells the last placement could draw: in a game world when bShowGravityRange or the cvar asks for
+	 * them, in a non-game world when bShowGravityRangeInEditor or bShowGravityRange does.
+	 */
 	void UpdateFieldVisibility();
 
 	/** Draws the gates, funnels, axis and pull fields while skkb.Expressway.Show is non-zero. Development builds only. */

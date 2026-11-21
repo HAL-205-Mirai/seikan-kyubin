@@ -35,20 +35,20 @@ flow, pull and slide as carried velocities, the hit recovery as a speed override
   full stick beats the pull's capped speed, so holding full stick slides the ship out of the 30 m tube in under a
   second, and a light touch is pulled back to the centre. The slide is a carried velocity (`StrafeAccelMs2`), so
   leaving the corridor is a quick slide rather than a hard turn, and the controls are normal again once out.
-- **Gate exit.** Leaving through a gate's opening keeps the ship's momentum: the flow eases out from the speed it had
-  at the gate, with the same smoothstep as a side exit, over `GateExitFadeS` (default 3 s). At 372 m/s that carries the
-  ship about 558 m past the gate (half the speed times the time) before the flow is gone; it brakes hardest in the
-  middle (about 186 m/s^2) and ends gently. A short `GateExitFadeS` brings back a hard brake (0.7 s flies about
-  130 m, with a peak of about 797 m/s^2); 0 leaves the flow's speed with the ship at once. The expressway then ignores
-  the ship (GateCooldown) until it has left the region, so it cannot be pulled back through the gate it just left; a
-  gate exit has no pull and holds no slide. Which exit it is comes from the ship's path between the previous and the
-  current frame: only a path that crosses the gate plane inside the gate's opening (the corridor's radius at that end)
-  is a gate exit; a path that crossed the wall first is a side exit, even when the current frame is already past the
-  plane.
+- **Gate exit.** Leaving through a gate's opening keeps the ship's momentum: the flow eases out from the speed it had at
+  the gate, with the same smoothstep as a side exit, over `GateExitFadeS` (default 1 s). At 372 m/s that carries the
+  ship about 186 m past the gate (half the speed times the time) before the flow is gone; it brakes hardest in the
+  middle (about 558 m/s^2) and ends gently. A 0.7 s fade carries it about 130 m. A longer `GateExitFadeS` carries it
+  farther (3 s flies about 558 m, with a peak of about 186 m/s^2); 0 leaves the flow's speed with the ship at once. The
+  expressway then ignores the ship (GateCooldown) until it has left the region, so it cannot be pulled back through the
+  gate it just left; a gate exit has no pull and holds no slide. Which exit it is comes from the ship's path between the
+  previous and the current frame: only a path that crosses the gate plane inside the gate's opening (the corridor's
+  radius at that end) is a gate exit; a path that crossed the wall first is a side exit, even when the current frame is
+  already past the plane.
 - **Side exit.** Leaving the corridor anywhere else eases the flow out from the speed it had when the ship left: a
-  smoothstep curve to zero over `SideExitFadeS` (default 3 s). It barely brakes at first (the "thrown out" feel),
-  brakes hardest in the middle (about 186 m/s^2 at the default 372 m/s) and ends gently; the flow carries the ship
-  about 558 m while it does. The pull still acts, so the slide keeps its exit speed while the ship is inside the
+  smoothstep curve to zero over `SideExitFadeS` (default 0.7 s). It barely brakes at first (the "thrown out" feel),
+  brakes hardest in the middle (about 797 m/s^2 at the default 372 m/s) and ends gently; the flow carries the ship
+  about 130 m while it does. The pull still acts, so the slide keeps its exit speed while the ship is inside the
   exited expressway's region: a full-stick slide is thrown clear of the field, and a weak one is pulled back. Once
   the ship leaves the region (or the fade ends, whichever comes first) the slide eases out too, over a duration
   chosen so its peak deceleration is `StrafeAccelMs2`. `SideExitFadeS` 0 absorbs the flow at once.
@@ -134,10 +134,10 @@ coloured points, each joined to the centre its value is measured from by a line 
 
 | Point | Field | Where the point sits |
 |---|---|---|
-| Yellow | `GateRadiusM` | on gate A's ring, and on gate B's ring |
+| Yellow | `GateRadiusM` | on gate A's warp gate ring, and on gate B's warp gate ring |
 | Green | `GateFieldRadiusM` | on gate A's field sphere, on the far side from gate B |
 | Cyan | `FunnelLengthM` | below the axis at the gate end of each funnel; its line runs back to the tube's mouth |
-| Orange | `TubeRadiusM` | on the tube's wall at its middle |
+| Orange | `TubeRadiusM` | on the tunnel wall at its middle |
 | Magenta | `TubeFieldRadiusM` | beside the tube at its middle |
 
 Click a point to select it; the translate gizmo then sits on it, and dragging the gizmo changes only that value
@@ -145,14 +145,14 @@ along the point's own direction. The gate radius and the funnel each have a poin
 point sits at its gate, below the axis (100 cm below when the tube radius is 0), and its line runs back to the
 tube's mouth: pull it outward to move both gates away from the tube and lengthen both funnels equally, so the tube
 and its mouths stay put and its length does not change; pull it inward to bring the gates onto the mouths. The
-value is shown beside the selected point ("Gate radius 30.0 m"). The tube, rings, funnels, markers and
-gravity-range shells rebuild while the handle moves, and the whole drag is one undo step. Dragging a radius point
-away from its centre raises the value; pulling it past the centre clamps it to 0, and the funnel stops at 0 when
-the gates reach the mouths. The points are drawn only with the actor selected and the Move tool active; they leave
-the `GateA`/`GateB` edit widgets and the details panel as they were. Clicking a gate's diamond ends a shape-handle
-selection, so the next drag moves the gate, not the shape. `GateA` starts on the actor's own pivot, so its diamond
-sits under the actor's translate gizmo: click the diamond (press and release) to hand the gizmo to the gate, then
-drag the gizmo; `GateB` has no such overlap.
+value is shown beside the selected point ("Gate radius 30.0 m"). The tunnel wall, its funnels, the warp gates and the
+gravity-range shells rebuild while the handle moves, and the whole drag is one undo step. Dragging a radius point away
+from its centre raises the value; pulling it past the centre clamps it to 0, and the funnel stops at 0 when the gates
+reach the mouths. The points are drawn only with the actor selected and the
+Move tool active; they leave the `GateA`/`GateB` edit widgets and the details panel as they were. Clicking a gate's
+diamond ends a shape-handle selection, so the next drag moves the gate, not the shape. `GateA` starts on the actor's
+own pivot, so its diamond sits under the actor's translate gizmo: click the diamond (press and release) to hand the
+gizmo to the gate, then drag the gizmo; `GateB` has no such overlap.
 
 ## Tuning fields
 
@@ -172,8 +172,8 @@ defaults; `SKKBExpresswayTuningDefaults` pins them.
 | `AlignFullErrorDeg` | deg | 10 | The nose's angle off the flow at which the push is full: smaller snaps the nose back harder, larger pushes gently over a wider error. |
 | `StrafeSpeedMs` | m/s | 100 | The slide across the flow at full stick: larger slides the ship out of the corridor faster, and a lighter stick beats the pull. |
 | `StrafeAccelMs2` | m/s^2 | 120 | How fast the slide starts and stops: larger is a snappier, twitchier slide, smaller glides into and out of it. |
-| `GateExitFadeS` | s | 3.0 | The gate exit's flow ease is longer and the ship carries on farther into what lies past the gate (half the flow speed times this time: about 558 m at 372 m/s). About 0.7 s brings back a hard brake. 0 leaves the flow's speed with the ship at once (see R5). |
-| `SideExitFadeS` | s | 3.0 | The side exit's flow ease is longer and the ship is thrown farther; it also caps the slide's hold, which lasts until the ship leaves the region or this time runs out. 0 does not hold the slide and absorbs the flow at once. |
+| `GateExitFadeS` | s | 1 | The gate exit's flow ease is longer and the ship carries on farther into what lies past the gate (half the flow speed times this time: about 186 m at 372 m/s over the 1 s default; 0.7 s is about 130 m and 3 s is about 558 m). 0 leaves the flow's speed with the ship at once (see R5). |
+| `SideExitFadeS` | s | 0.7 | The side exit's flow ease is longer and the ship is thrown farther (half the flow speed times this time: about 130 m at 372 m/s); it also caps the slide's hold, which lasts until the ship leaves the region or this time runs out. 0 does not hold the slide and absorbs the flow at once. |
 | `HitRecoveryHalfLifeS` | s | 0.3 | The hit's speed recovery lingers longer; the ship flies farther before its own speed is back to its flight limit. 0 or below reads as 0.01 s. |
 
 For a different feel on one expressway, duplicate `DA_ExpresswayTuning`, edit the copy, and assign it to that
@@ -182,64 +182,160 @@ instance, not in the asset: edit `Expressway|Shape` on that actor.
 
 ## Look
 
-The tube is drawn as an open, unlit, two-sided cylinder: the outside is white and the inside grey, and the open ends
-leave the mouths clear. `M_ExpresswayTube` picks the colour per face from `TwoSidedSign`: the mesh's normals point
-outward, so the front face is the outside and reads the `OuterColor` parameter (1, 1, 1, linear); the back face is
-the inside and reads `InnerColor` (0.18, 0.18, 0.18, a middle grey). Crash-test markers line the tube: every
-`MarkerSpacingM` metres from the first funnel's mouth (default 150) a station of eight round yellow-and-black
-quartered targets sits on the wall: four inside it, facing the axis; and four just outside it, facing away, at 0, 90,
-180 and 270 degrees. The inner discs are set back by the disc's bow against the curve, the drop from that circle to a
-facet centre of the 64-sided mesh, plus 5 cm, so neither the curve nor a flat facet can clip their edges. Each target
-is `MarkerSizeM` metres across (default 8). A station is placed only while it still lies before the second mouth;
-`MarkerSizeM` 0 hides every marker, and a target at least as wide as the tube has no inside position, so only its
-outer markers are drawn.
+An expressway draws its look in the editor viewport and in play: a warp gate at each end and a translucent tunnel
+between them. The editor draws that look by default, and the gravity-range shells with it (below).
 
-A ring marks each gate: a torus around local Z with a 50 cm major radius and a 1 cm minor radius, drawn with the
-unlit, emissive `M_ExpresswayGate` (orange) and scaled uniformly by `GateRadiusCm / 50`, so its radius is the gate's
-opening (a 30 m gate's ring is about 1.2 m thick). Each funnel is an open truncated cone built at runtime by a
-`UProceduralMeshComponent`: 64 segments from the gate's radius to the tube's mouth radius, no caps, the tube's own
-material (white outside, grey inside). The crash-test markers stay on the tube. The rings and funnels are hidden
-when the two gates meet at one point; the rings are also hidden at a zero gate radius and the funnels when the
-clamped funnel length is under 1 cm.
+### The look
 
-`bShowGravityRange` (or `skkb.Expressway.ShowFields 1`) shows the three fields the ride reads as translucent shells
-(`M_ExpresswayField`: unlit, two-sided, Color (0.2, 0.6, 1.0), Opacity 0.08): a sphere at each gate, and the tube
-field's capsule - a cylinder from the first funnel's mouth to the second's plus a sphere at each end. Each shell is
-sized to the range the math pulls from, `max(GateFieldRadiusM, GateRadiusM)` for the gate spheres and
-`max(TubeFieldRadiusM, TubeRadiusM)` for the capsule: a field smaller than the gate or tube radius still pulls out
-to that radius, and the shell shows it. The shells do not collide. The actor property also works in the editor
-viewport; the cvar is read every frame in play and, unlike `skkb.Expressway.Show`, it exists in Shipping.
+**Warp gates.** A Polyfork warp gate stands at each gate: a ring whose opening (`WarpGateMeshOpeningRadiusCm`, 368 cm
+for the Polyfork ring) is scaled up to `GateRadiusM`, with the radar dish hanging from sockets on the warp gate ring.
+Each gate's front (its status lamps and dish rest direction) faces away from the tube, so a ship arriving from either
+direction sees a gate front. The gates' frames follow the same slide rule as everything else, so a vertical axis falls
+back to world +X up (the slide's fallback) instead of producing NaNs. The dish turns about its turntable at
+`WarpGateDishSpinDegS` in play (the editor viewport keeps it still); it is fixed at `WarpGateDishTiltDeg` degrees (0-50;
+50 is the design's limit, where the dish starts to hit its mount). The warp gate ring's energy band (slot 1) and status
+lamps (slot 2) are MIs of `M_SKKBGateGlow` fed from `WarpGateEnergyColor`/`WarpGateEnergyIntensity` and
+`WarpGateLampColor`/`WarpGateLampIntensity`, and they pulse at `WarpGatePulseAmount` (0 steady, 1 the glow material's
+full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The warp gates hide when
+the gate radius is 0 or the two gates are under 1 cm apart.
 
-The look is on the actor, not in the tuning asset, because it is a test visual rather than a planner number:
-`TubeMeshAsset`, `TubeMaterial`, `MarkerMaterial`, `GateRingMesh`, `GateMaterial`, `FieldMaterial`,
-`bShowGravityRange`, `MarkerSpacingM` and `MarkerSizeM` (category `Expressway|Look`). The defaults are
-`/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayTube`, `M_ExpresswayMarker`, `SM_ExpresswayGateRing`,
-`M_ExpresswayGate` and `M_ExpresswayField`; the markers are drawn on the engine's `Plane` and the field spheres on
-the engine's `Sphere`. The tube mesh keeps the engine cylinder's 100 cm across, 100 cm tall convention, so the
-placement scaling is unchanged; the ring's mesh follows the same 100 cm convention through its 50 cm major radius.
+**Tunnel.** The corridor is drawn as a translucent wall and two entrance flares. The funnel components are transient:
+their mesh sections are rebuilt on registration rather than saved in the level. Before registration, attachments to
+foreign actors or templates are restored to the expressway's own root, including for Blueprint and PIE instances. The
+wall spans the same funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the
+tube radius). Each flare follows `TunnelFunnelFlare`: with u running from 0 at the mouth to 1 at the gate, its radius is
+`TubeRadiusM` + (`GateRadiusM` - `TubeRadiusM`) x u^`TunnelFunnelFlare` - a trombone bell that meets the tube flat and
+flares hardest at the gate. 1 is the straight taper the ride's corridor edge reads, 3 is the default, and higher values
+flare harder at the gate. The ride's corridor edge keeps the gameplay math's straight taper, so with a flare above 1 the
+drawn wall and the corridor edge part company between the ends, and the drawn wall lies inside the edge: at the default
+flare of 3 they are about 3.85 m apart at their widest for a 40 m gate narrowing to a 30 m tube (about 42 m from the
+gate on a 100 m funnel). With no funnel (`FunnelLengthM` 0, as in the test map) there is no flare, so drawing and
+corridor agree. A dynamic instance of `MI_SKKBTunnelWall` (parent `M_SKKBTunnelWall`) is shared by the wall and both
+funnels: unlit, translucent and two-sided, so things outside show through dimmed, and its nebula, light streaks and
+sparkles are computed from the world position between the gates. It sorts under everything else
+(`TranslucencySortPriority` -1), so the ship's trails and speed lines stay over it when seen from inside; the price is
+that translucent and additive space objects seen through the wall - star glow, atmospheres, rings, cargo glow - are not
+dimmed by it. At every placement the actor writes all parameters exposed by the parent material: vectors `GateACm`,
+`AxisDir`, `SideDir`, `ColorA`, `ColorB` and scalars `LengthM`, `Opacity`, `Glow`, `StreakDensity`, `SparkleDensity`.
+These values override the MI; the material exposes no remaining parameters for a planner to change on the MI. The MI is
+the slot to copy or re-parent when a new tunnel material adds parameters; leave its base property overrides off. The
+colour fades from `TunnelColorA` at gate A to `TunnelColorB` at gate B. `TunnelOpacity` is how opaque the densest haze
+gets (0 invisible, 1 solid) and `TunnelGlow` how brightly it all burns. `TunnelStreakDensity` counts the light bands
+around the circumference - 120 whole bands at 1, rounded, so their spacing grows with the tube radius - and
+`TunnelSparkleDensity` the small twinkles. The funnels stop at the half-distance clamp. A cleared `TunnelWallMaterial`
+hides the whole tunnel: clearing it clears the material override on the wall, and the mesh's own slot is empty, so
+without the hide the wall would fall back to the engine's default material. A glow slot with no material falls back to
+the warp gate ring mesh's own slot material. Nothing collides.
 
-The Look surface is editor text like the rest: `MarkerSpacingM`, `MarkerSizeM`, `bShowGravityRange` and the
-`SetShowGravityRange` function have Japanese names and tooltips, as does the shape tool's undo label (Drag Expressway
-Shape), while the rest of `Expressway|Look` (the asset and material slots), the components and the class text stay
-English (the Task 16 ruling). The strict editor-text test
-(`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the three properties.
+**Camera layer.** The ship's `TunnelFx` (`USKKBTunnelFxComponent`) hangs a Niagara component on the camera and reads
+the expressway the rider holds each frame - a captured or cooling-down ship still carries the camera through the
+tunnel. The layer runs only for the ship a local player flies: a ship no player controls writes Amount 0 and leaves
+its camera's post-process alone. The camera's own position decides how strongly it reads as inside: it fades in
+over `TunnelGateFadeM` metres past a gate (about 0.2 s at 372 m/s at the default) and `TunnelWallFadeM` metres inside
+the wall; 0 makes either a step. `TunnelStreaksPerSecond` is the streak spawn rate at full strength; the sparkles
+emitter reads the same rate with a spawn probability of 0.2, so it adds about a fifth more particles. The particles
+are world-still, in a box ahead of the camera - the ship's speed makes them stream past - and their flow direction
+follows the way the ship travels, so they come at the camera whichever way it flies. The spawn box itself is the
+Niagara system's own default, set in `NS_SKKBTunnelStreaks` (0-200 m ahead of the camera, +/-25 m across), not by
+code. While the camera is inside, its
+vignette is pushed toward `TunnelVignette` (0-2) and its scene-colour fringe toward `TunnelFringe` (0-5), both over
+the camera's own values; on the first frame outside, and on EndPlay, the camera gets its own post-process values
+back exactly.
+
+### Gravity range
+
+The gravity-range shells show the three fields the ride reads as translucent shells (`M_ExpresswayField`: unlit,
+two-sided, Color (0.2, 0.6, 1.0), Opacity 0.08): a sphere at each gate, and the tube field's capsule - a cylinder
+from the first funnel's mouth to the second's plus a sphere at each end. Each shell is sized to the range the math
+pulls from, `max(GateFieldRadiusM, GateRadiusM)` for the gate spheres and `max(TubeFieldRadiusM, TubeRadiusM)` for
+the capsule: a field smaller than the gate or tube radius still pulls out to that radius, and the shell shows it.
+
+The editor viewport draws the shells by default (`bShowGravityRangeInEditor`, on), so the level shows the look and
+the gravity range together; turning it off leaves the editor drawing only the warp gates and the tunnel. Play ignores
+that switch: the shells stay hidden in play until `bShowGravityRange` (or `skkb.Expressway.ShowFields 1`) asks for
+them, and the cvar is read every frame and, unlike `skkb.Expressway.Show`, exists in Shipping. `bShowGravityRange`
+also shows the shells in the editor. The shells do not collide.
+
+### Look numbers
+
+Every look number and switch is on the actor in `Expressway|Look`; asset and material slots stay English. Each class
+of start values is pinned by one defaults test (the MIs, the warp gate look, the tunnel look, the camera layer, the
+gravity range), so the numbers below are starting points, to be tuned by eye in PIE.
+
+| Field | Unit | Default | Raising it |
+|---|---|---|---|
+| `bShowGravityRange` | switch | off | Shows the gravity-range shells in play too (and in the editor). |
+| `bShowGravityRangeInEditor` | switch | on | Draws the gravity-range shells in the editor viewport. |
+| `WarpGateDishSpinDegS` | deg/s | 20 | The two dishes turn faster about their turntables. |
+| `WarpGateDishTiltDeg` | deg | 25 | The dishes tilt up more toward the warp gate ring's +Z; 50 is the mount's design limit. |
+| `WarpGateEnergyColor` | linear colour | (0.0685, 0.6584, 0.6584) | The ring's energy band glows in another colour (the default is Polyfork night cyan). |
+| `WarpGateEnergyIntensity` | multiplier | 2 | The energy band glows brighter. |
+| `WarpGateLampColor` | linear colour | (1.0, 0.4793, 0.0685) | The status lamps glow in another colour (the default is Polyfork night amber). |
+| `WarpGateLampIntensity` | multiplier | 1.6 | The status lamps glow brighter. |
+| `WarpGatePulseAmount` | 0-1 | 0.25 | The gate glow pulses deeper; 0 is steady, 1 the glow material's full sine. |
+| `WarpGatePulseHz` | Hz | 0.5 | The gate glow pulses faster. |
+| `TunnelColorA` | linear colour | (0.10, 0.55, 1.0) | The near end (gate A) takes another colour; the default is the target image's cyan-blue. |
+| `TunnelColorB` | linear colour | (1.0, 0.40, 0.55) | The far end (gate B) takes another colour; the default is the target image's pink-orange. |
+| `TunnelOpacity` | 0-1 | 0.3 | The densest haze gets more opaque; 0 is invisible, 1 solid. |
+| `TunnelGlow` | multiplier | 1.5 | The nebula, streaks and sparkles burn brighter. |
+| `TunnelStreakDensity` | bands per revolution | 0.25 | More whole light bands around the tunnel (120 at 1, rounded); their spacing grows with the tube radius. |
+| `TunnelSparkleDensity` | multiplier | 1 | The small sparkles twinkle brighter; 0 leaves the haze alone. |
+| `TunnelFunnelFlare` | exponent | 3 | The entrance flare leaves the tube flatter and flares harder at the gate; 1 is the straight taper. |
+| `TunnelGateFadeM` | m | 80 | The camera layer fades in over a longer distance past a gate; 0 makes it a step. |
+| `TunnelWallFadeM` | m | 10 | The camera layer fades in over a longer distance inside the wall; 0 makes it a step. |
+| `TunnelStreaksPerSecond` | particles/s | 600 | More camera streaks at full strength; the sparkles add about a fifth more. |
+| `TunnelVignette` | 0-2 | 0.9 | The camera's vignette gets stronger inside the tunnel, over the camera's own value. |
+| `TunnelFringe` | 0-5 | 2 | The camera's scene-colour fringe gets stronger inside the tunnel, over the camera's own value. |
+
+The look slots are on the actor too, not in the tuning asset: `TubeMeshAsset` (the open cylinder the tunnel wall and
+the tube field's cylinder use), `FieldMaterial` (the shells), `WarpGateRingMesh`, `WarpGateDishYawMesh`,
+`WarpGateDishTiltMesh`, `WarpGateEnergyMaterial`, `WarpGateLampMaterial` and `TunnelWallMaterial`. Their defaults are
+`/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayField`, `/Game/Expressway/Gate/SM_SKKBWarpGateRing`,
+`SM_SKKBWarpGateDishYaw`, `SM_SKKBWarpGateDishTilt`, `MI_SKKBGateEnergy`, `MI_SKKBGateLamp` and
+`/Game/Expressway/Tunnel/MI_SKKBTunnelWall`. The field spheres are the engine's `Sphere`. The tube mesh keeps the
+engine cylinder's 100 cm across, 100 cm tall convention, so the placement scaling is unchanged.
+
+To use another warp gate ring, set `WarpGateRingMesh` and `WarpGateMeshOpeningRadiusCm` to its opening radius in the
+mesh's own cm (default 368). The front faces local +Y; the radar parts attach at the ring's `DishYaw` socket and the
+turntable's `DishTilt` socket. Clear both dish mesh slots for a ring without a dish.
+
+The real look's assets are script-made: the seven gate assets by the project's gate import script (kept with the
+project's tools, outside this repository, and run headless with no editor of the worktree open),
+`M_SKKBTunnelWall` by its own material script, and `NS_SKKBTunnelStreaks` and `M_SKKBTunnelStreak` by the Niagara
+build script through Monolith. Do not use the editor's Reimport on `SM_SKKBWarpGate*`: their Interchange source data
+points at a deleted scratch folder and a reimport could reassign the material slots. Do not hand-edit any of these
+assets without updating the script that makes them.
+
+### Editor text and script-made assets
+
+All of the look text is editor text like the rest: every number and switch above has a Japanese display name and
+tooltip for planners, as do the `SetShowGravityRange` function and the shape tool's undo label, Drag Expressway
+Shape, while the asset and material slots, the components and the class text stay English (the Task 16 ruling). The
+strict editor-text test (`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the actor's 30
+planner fields and its one callable function.
+
+The warp gate model is by Polyfork: Warp Gate (https://polyfork.dev/asset/warp-gate-b507bf), CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). It was modified for this project (base removed, ring bottom patched,
+split into ring and radar parts at their pivots, glow material slots separated); the full credit line is in
+`CREDITS.md`.
 
 ## Placement for level designers
 
-- Drag the expressway actor into the level. Its two gates are edit widgets in the actor's own frame: select the
-  actor and move `GateA` and `GateB` in the viewport (or type them in the actor's frame, in centimetres). The five
-  shape numbers (`GateRadiusM`, `GateFieldRadiusM`, `FunnelLengthM`, `TubeRadiusM`, `TubeFieldRadiusM`) are on the
-  actor too, in the `Expressway|Shape` category of its Details panel; changing them changes only that expressway.
-  The tube mesh follows in the editor; in play it is placed again from the live numbers.
-- Keep each gate **150-200 m outside the outermost orbit** of its system. A gate exit now carries the ship on: about
-  558 m at the defaults (372 m/s over `GateExitFadeS` 3 s), plus whatever speed the ship has of its own, so it flies
-  into the system beyond the gate and past the first orbit. Check what lies on the lane behind each gate; a shorter
-  `GateExitFadeS` (0.7 s is about 130 m) stops it sooner.
+- Drag `/Game/Expressway/BP_SKKBExpressway` into the level. Its two gates are edit widgets in the actor's own frame:
+  select the actor and move `GateA` and `GateB` in the viewport (or type them in the actor's frame, in centimetres). The
+  five shape numbers (`GateRadiusM`, `GateFieldRadiusM`, `FunnelLengthM`, `TubeRadiusM`, `TubeFieldRadiusM`) are on the
+  actor too, in the `Expressway|Shape` category of its Details panel; changing them changes only that expressway. The
+  whole look follows in the editor; in play it is placed again from the live numbers.
+- Keep each gate **150-200 m outside the outermost orbit** of its system. A gate exit carries the flow on a little:
+  about 186 m at the defaults (372 m/s over `GateExitFadeS` 1 s), plus whatever speed the ship has of its own; the
+  ship then flies on under its own power. Check what lies on the lane behind each gate; a longer `GateExitFadeS`
+  carries it farther (3 s is about 558 m), a shorter one stops it sooner.
 - Keep the axis within **60 degrees of horizontal** (the ship's maximum pitch is 70 degrees).
 - `skkb.Expressway.Show 1` draws the gates (yellow), the two fields (green), the axis (grey) and the funnel rings
   (cyan) while playing. `0` hides them. Development builds only; Shipping has no drawing.
 - `skkb.Expressway.ShowFields 1` shows every expressway's gravity-range shells while playing (0 hides them); the
-  actor's `bShowGravityRange` does the same from the level, including the editor viewport view of the shells.
+  actor's `bShowGravityRange` does the same from the level. The editor viewport draws the shells by default
+  (`bShowGravityRangeInEditor`, on); turn it off to see the level without them.
 - The default numbers are a starting point for feel: the speed and the two exits are meant to be tuned by playing.
 - For a different shape on a single expressway, edit its `Expressway|Shape` numbers; for a different feel or
   acceleration, give it its own tuning asset (above).
@@ -261,16 +357,22 @@ English (the Task 16 ruling). The strict editor-text test
 
 ## The test map and the probe lane
 
-`/Game/Expressway/L_ExpresswayTest` is a copy of `L_SolarSystem` for acceptance: three expressways between the
-systems (gates 170 m outside each system's edge) and a 2000 m probe lane at z = 400 m, clear of every body and
-inside the world boundary. The probe lane is where the feel cases are flown; the three real ones check placement
-and the gate exit. Both the test map and its probe lane are temporary: once the main level has expressways, delete
-the map (the lane actor in it goes with it).
+`/Game/World/L_SolarSystem` carries the three inter-system expressways (Home-Dense, Dense-Sparse and Home-Sparse), as
+`BP_SKKBExpressway` instances: their gates sit 170 m outside each system's edge, and each lane spans the gap between its
+two systems. Each lane has a gap at either end equal to 10% of its gate-to-gate length, 50 m gates and 100 m gate
+fields.
+
+`/Game/Expressway/L_ExpresswayTest` is a copy of `L_SolarSystem` for acceptance: the three native expressways with their
+older shape plus a 2000 m probe lane at z = 400 m, clear of every body and inside the world boundary. The probe lane is
+where the feel cases are flown. The test map's three lanes keep the older shape used by the probe and are no longer kept
+in sync with the main level's lanes. The test map and its probe lane are temporary: once the probe lane's feel cases are
+settled, delete the map (the probe lane actor goes with it).
 
 The tools that build and fly it live outside the repository in `_tools\SKKBExpressway\t7\` (the map builder, a PIE
-smoke test that also captures the debug drawing, and the 13-case PIE probe with its 73 checks).
+smoke test, and the 12-case PIE probe with its 74 checks).
 
 The map was rebuilt from the current `L_SolarSystem` after the systems moved (tools in
 `_tools\SKKBExpressway\map-refresh\`): the systems are now about 1660-1700 m apart edge to edge, so each tube is
-1318-1355 m long and the flow reaches its top speed (372 m/s) before the far gate. Each system's edge is the farthest
+1318-1355 m from gate to gate and the flow reaches its top speed (372 m/s) before the far gate. The main level's
+funnels shorten the tube between them. Each system's edge is the farthest
 any of its moving bodies can reach, plus that body's radius.
