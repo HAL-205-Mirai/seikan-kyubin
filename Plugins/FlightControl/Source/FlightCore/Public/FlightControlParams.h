@@ -195,6 +195,46 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraTiltInterpSpeed = 6.f;
 
+	/** Chase camera: upward tilt at rest, deg; adds to CameraSpeedTiltDeg, with the sum capped at 30 deg. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "30"))
+	float CameraBaseTiltDeg = 0.f;
+
+	/** Chase camera: use speed-keyed boom and FOV, starting at ArmLength and BaseFOV at rest; ignores AfterburnerFOVBonus. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
+	bool bCameraFramingCurve = false;
+
+	/** Chase camera: boom length at TopSpeed, m; used only when bCameraFramingCurve is on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float ArmLengthCruise = 14.f;
+
+	/** Chase camera: boom length at the afterburner's top speed, m; used only when bCameraFramingCurve is on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float ArmLengthBurn = 14.f;
+
+	/** Chase camera: boom length at CameraFramingGateSpeedMs, m; used only when bCameraFramingCurve is on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float ArmLengthGate = 14.f;
+
+	/** Chase camera: field of view at TopSpeed, deg; used only when bCameraFramingCurve is on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "10", ClampMax = "170"))
+	float FOVCruise = 90.f;
+
+	/** Chase camera: field of view at the afterburner's top speed, deg; used only when bCameraFramingCurve is on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "10", ClampMax = "170"))
+	float FOVBurn = 90.f;
+
+	/** Chase camera: field of view at CameraFramingGateSpeedMs, deg; used only when bCameraFramingCurve is on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "10", ClampMax = "170"))
+	float FOVGate = 90.f;
+
+	/** Chase camera: speed of the last framing key, m/s; raised to the afterburner's top speed if lower. Used only when bCameraFramingCurve is on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float CameraFramingGateSpeedMs = 432.f;
+
+	/** Chase camera: spring the camera relative to the ship, removing translation from the lag. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
+	bool bCameraFollowInShipFrame = false;
+
 	/** Chase camera: the slow shake along the view's right and up at the afterburner's top speed, m, scaled by the speed's share of it. 0 = none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraShakeAmplitude = 0.f;
@@ -211,7 +251,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "10", ClampMax = "170"))
 	float BaseFOV = 90.f;
 
-	/** Extra field of view, deg: while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it). */
+	/** Extra field of view, deg (ignored by the chase camera framing curve): while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float AfterburnerFOVBonus = 14.f;
 

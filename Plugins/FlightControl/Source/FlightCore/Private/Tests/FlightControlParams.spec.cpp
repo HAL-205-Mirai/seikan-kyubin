@@ -73,6 +73,16 @@ void FFlightControlParamsSpec::Define()
 		TestFalse(TEXT("bCameraLookLeads"), C.bCameraLookLeads);
 		TestEqual(TEXT("CameraSpeedTiltDeg"), C.CameraSpeedTiltDeg, 2.f);
 		TestEqual(TEXT("CameraTiltInterpSpeed"), C.CameraTiltInterpSpeed, 6.f);
+		TestEqual(TEXT("CameraBaseTiltDeg"), C.CameraBaseTiltDeg, 0.f);
+		TestFalse(TEXT("bCameraFramingCurve"), C.bCameraFramingCurve);
+		TestFalse(TEXT("bCameraFollowInShipFrame"), C.bCameraFollowInShipFrame);
+		TestEqual(TEXT("ArmLengthCruise"), C.ArmLengthCruise, 14.f);
+		TestEqual(TEXT("ArmLengthBurn"), C.ArmLengthBurn, 14.f);
+		TestEqual(TEXT("ArmLengthGate"), C.ArmLengthGate, 14.f);
+		TestEqual(TEXT("FOVCruise"), C.FOVCruise, 90.f);
+		TestEqual(TEXT("FOVBurn"), C.FOVBurn, 90.f);
+		TestEqual(TEXT("FOVGate"), C.FOVGate, 90.f);
+		TestEqual(TEXT("CameraFramingGateSpeedMs"), C.CameraFramingGateSpeedMs, 432.f);
 		TestEqual(TEXT("CameraShakeAmplitude: the plugin's ships do not shake"), C.CameraShakeAmplitude, 0.f);
 		TestEqual(TEXT("CameraBurnShakeAmplitude: the plugin's ships do not shake"), C.CameraBurnShakeAmplitude, 0.f);
 		TestFalse(TEXT("bCameraCollisionTest"), C.bCameraCollisionTest);
