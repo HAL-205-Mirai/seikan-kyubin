@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-21 11:07\n"
-"PO-Revision-Date: 2026-11-21 11:07\n"
+"POT-Creation-Date: 2026-11-21 15:47\n"
+"PO-Revision-Date: 2026-11-21 15:47\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -1362,7 +1362,7 @@ msgstr "トリガーデッドゾーン"
 #: Meta-data for key DisplayName of member TubeFieldCylinder in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:TubeFieldCylinder"
 msgid "Tube Field Cylinder"
-msgstr "トンネルの引力範囲"
+msgstr "トンネルの引力範囲（表示）"
 
 #. Key:	SKKBExpressway:TubeFieldEndSphereA
 #. SourceLocation:	Meta-data for key DisplayName of member TubeFieldEndSphereA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)

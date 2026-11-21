@@ -130,7 +130,7 @@ namespace
 		{ TEXT("Control.CameraLookAheadSec"), 0.28 },
 		{ TEXT("Control.CameraLookAheadBuildRate"), 3.0 },
 		{ TEXT("Control.CameraLookAheadReleaseRate"), 10.0 },
-		// The chase camera's inertia (#40), the prototype's shake, and the rest of the camera.
+		// The chase camera's inertia (#40), the shake, and the rest of the camera.
 		{ TEXT("Control.CameraPositionDamping"), 0.6 },
 		{ TEXT("Control.CameraLookLagSpeed"), 10.0 },
 		{ TEXT("Control.CameraLookDamping"), 0.6 },

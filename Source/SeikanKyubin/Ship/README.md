@@ -143,8 +143,9 @@ The chase camera frames the ship by speed: at rest 7.16 m and 100° (measured wi
 at cruise 8.94 m and 100° (19.9%), at afterburner 9.95 m and 110° (15.0%), and at the 432 m/s star gate key
 13.58 m and 115° (10.0%). Height starts at 1.04 m and scales with distance. The 12.6° base tilt plus up to 2.2°
 speed tilt puts the ship below the crosshair. The ship-frame spring smooths turns and distance changes without
-trailing straight flight. Look-ahead builds at 3/s and releases at 10/s, making the ship swing inside then outside
-the turn. Aiming (right mouse, LT) removes inertia and holds the current framing distance even through speed changes;
+trailing straight flight. Look-ahead is 0.28 s, capped at 12°, with a 10/s look spring and 0.6 damping; it builds
+at 3/s and releases at 10/s, making the ship swing inside then outside the turn. Try `skkb.Tune CameraLookAheadSec 0` for plain lead.
+Aiming (right mouse, LT) removes inertia and holds the current framing distance even through speed changes;
 release returns smoothly to the speed curve. Try `skkb.Tune ArmLengthGate 11.3` in PIE, or the spring arm with
 `skkb.Tune bChaseCamera false`. The plugin README's Camera section has the details.
 
@@ -520,7 +521,7 @@ Ship->ClearFOVOverride(SKKBShipReasons::Aim);        // back to the flight's own
   per process (the editor counts as one process, so a later PIE session stays silent); clearing an active reason is
   silent.
 
-Aiming also takes the chase camera's inertia away, by the same reason:
+Aiming also takes the chase camera's inertia away and holds framing, by the same reason:
 
 ```cpp
 Ship->BlockCameraInertia(SKKBShipReasons::Aim);   // no spring on the position, the view back on the ship

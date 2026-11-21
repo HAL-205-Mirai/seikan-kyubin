@@ -702,6 +702,8 @@ void FSKKBEditorTextSpec::Define()
 		TestTrue(TEXT("the Japanese property-name resource loads"), Targets.bPropertyNameTargetLoaded);
 		TestTrue(TEXT("the Japanese tooltip resource loads"), Targets.bToolTipTargetLoaded);
 		const TCHAR* const Fields[] = {
+			TEXT("ArmLength"), TEXT("CameraHeight"), TEXT("BaseFOV"), TEXT("bCameraLookLeads"),
+			TEXT("CameraLookMaxOffsetDeg"), TEXT("CameraLookLagSpeed"), TEXT("bChaseCamera"),
 			TEXT("CameraBaseTiltDeg"),
 			TEXT("bCameraFramingCurve"),
 			TEXT("ArmLengthCruise"),

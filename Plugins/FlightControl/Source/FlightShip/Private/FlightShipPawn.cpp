@@ -811,7 +811,7 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 		ChaseArm->SetChase(bChase, P, C, FreeLook);
 		ChaseArm->SetInertiaBlocked(IsCameraInertiaBlocked());
 		ChaseArm->SetFramingHeld(IsCameraFramingHeld());
-		ChaseArm->SetFOVInputs(OverrideFOV);
+		ChaseArm->SetFOVInputs(Camera, OverrideFOV);
 	}
 	else if (C.bChaseCamera && !bWarnedNoChaseArm)
 	{

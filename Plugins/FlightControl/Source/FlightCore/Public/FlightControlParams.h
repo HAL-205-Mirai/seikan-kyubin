@@ -128,11 +128,11 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Model", meta = (ClampMin = "0"))
 	float VisualTiltSpeed = 8.f;
 
-	/** The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom. */
+	/** The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom. With bCameraFramingCurve on, this is the rest key. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float ArmLength = 14.f;
 
-	/** Camera height above the arm end (the chase camera's boom end), m. */
+	/** Camera height above the arm end (the chase camera's boom end), m. With bCameraFramingCurve on, this is the rest key and scales with the boom at every speed. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	float CameraHeight = 2.5f;
 
@@ -149,7 +149,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	 * behind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns
 	 * the boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still
 	 * banks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with
-	 * the speed's share of the afterburner's top speed. It reads the tuning, not the spring arm's own properties: no
+	 * the speed's share of the afterburner's top speed. With bCameraFramingCurve on, FOV follows the curve instead of AfterburnerFOVBonus. It reads the tuning, not the spring arm's own properties: no
 	 * collision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit
 	 * afterburner.
 	 */
@@ -166,7 +166,7 @@ struct FLIGHTCORE_API FFlightControlParams
 
 	/**
 	 * Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's
-	 * centre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship.
+	 * centre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship; look-ahead requires a value above 0.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraLookLagSpeed = 0.f;
@@ -175,14 +175,14 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "1"))
 	float CameraLookDamping = 0.f;
 
-	/** Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. 0 = the view is always on the ship. */
+	/** Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "45"))
 	float CameraLookMaxOffsetDeg = 0.f;
 
 	/**
 	 * Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so
 	 * the ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.
-	 * Off: the view trails and the ship leads into the turn.
+	 * Off: the view trails and the ship leads into the turn. Ignored while CameraLookAheadSec is above 0.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraLookLeads = false;
@@ -263,7 +263,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraCollisionTest = false;
 
-	/** Horizontal field of view, deg. */
+	/** Horizontal field of view, deg. With bCameraFramingCurve on, this is the rest key. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "10", ClampMax = "170"))
 	float BaseFOV = 90.f;
 

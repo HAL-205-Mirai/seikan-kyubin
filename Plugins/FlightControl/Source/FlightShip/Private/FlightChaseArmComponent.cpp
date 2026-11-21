@@ -52,13 +52,10 @@ void UFlightChaseArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoL
 	Chase.ShipVelocityCmS = Primitive ? Primitive->GetPhysicsLinearVelocity() : FVector::ZeroVector;
 	const double SpeedMs = Chase.ShipVelocityCmS.Size() / FlightCoreMath::CmPerMeter;
 	const FQuat Rotation = Chase.Update(ShipTransform.GetLocation(), Nose, FreeLook, SpeedMs, DeltaTime, !bDoLocationLag, Control);
-	for (USceneComponent* Child : GetAttachChildren())
+	if (UCameraComponent* Camera = FOVCamera.Get())
 	{
-		if (UCameraComponent* Camera = Cast<UCameraComponent>(Child))
-		{
-			Camera->SetFieldOfView(FFlightChaseCamera::UpdateFOV(Camera->FieldOfView,
-				Control.bCameraFramingCurve ? Chase.FramingSpeedMs : SpeedMs, DeltaTime, Control, OverrideFOV));
-		}
+		Camera->SetFieldOfView(FFlightChaseCamera::UpdateFOV(Camera->FieldOfView,
+			Control.bCameraFramingCurve ? Chase.FramingSpeedMs : SpeedMs, DeltaTime, Control, OverrideFOV));
 	}
 
 	// The camera hangs on the arm's socket: hand it the chase camera's world transform the way the spring arm does.

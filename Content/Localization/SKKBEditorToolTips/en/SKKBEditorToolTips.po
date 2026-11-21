@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-21 10:51\n"
-"PO-Revision-Date: 2026-11-21 10:51\n"
+"POT-Creation-Date: 2026-11-21 15:47\n"
+"PO-Revision-Date: 2026-11-21 15:47\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -73,8 +73,8 @@ msgstr "Downward trace length for ALT, m."
 #. SourceLocation:	Meta-data for key ToolTip of member ArmLength in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member ArmLength in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:ArmLength"
-msgid "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom."
-msgstr "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom."
+msgid "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom. With bCameraFramingCurve on, this is the rest key."
+msgstr "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom. With bCameraFramingCurve on, this is the rest key."
 
 #. Key:	FlightControlParams:ArmLengthBurn
 #. SourceLocation:	Meta-data for key ToolTip of member ArmLengthBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -108,8 +108,8 @@ msgstr "Auto-level: commanded rate per degree, 1/s; also how fast knocked wings 
 #. SourceLocation:	Meta-data for key ToolTip of member BaseFOV in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member BaseFOV in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:BaseFOV"
-msgid "Horizontal field of view, deg."
-msgstr "Horizontal field of view, deg."
+msgid "Horizontal field of view, deg. With bCameraFramingCurve on, this is the rest key."
+msgstr "Horizontal field of view, deg. With bCameraFramingCurve on, this is the rest key."
 
 #. Key:	SKKBScoreEventParams:BasePoints
 #. SourceLocation:	Meta-data for key ToolTip of member BasePoints in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
@@ -150,15 +150,15 @@ msgstr "Chase camera: use velocity heading when moving at least 2 m/s, otherwise
 #. SourceLocation:	Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:bCameraLookLeads"
-msgid "Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so\nthe ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.\nOff: the view trails and the ship leads into the turn."
-msgstr "Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so\nthe ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.\nOff: the view trails and the ship leads into the turn."
+msgid "Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so\nthe ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.\nOff: the view trails and the ship leads into the turn. Ignored while CameraLookAheadSec is above 0."
+msgstr "Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so\nthe ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.\nOff: the view trails and the ship leads into the turn. Ignored while CameraLookAheadSec is above 0."
 
 #. Key:	FlightControlParams:bChaseCamera
 #. SourceLocation:	Meta-data for key ToolTip of member bChaseCamera in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member bChaseCamera in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:bChaseCamera"
-msgid "The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength\nbehind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns\nthe boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still\nbanks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with\nthe speed's share of the afterburner's top speed. It reads the tuning, not the spring arm's own properties: no\ncollision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit\nafterburner."
-msgstr "The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength\nbehind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns\nthe boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still\nbanks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with\nthe speed's share of the afterburner's top speed. It reads the tuning, not the spring arm's own properties: no\ncollision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit\nafterburner."
+msgid "The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength\nbehind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns\nthe boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still\nbanks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with\nthe speed's share of the afterburner's top speed. With bCameraFramingCurve on, FOV follows the curve instead of AfterburnerFOVBonus. It reads the tuning, not the spring arm's own properties: no\ncollision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit\nafterburner."
+msgstr "The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength\nbehind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns\nthe boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still\nbanks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with\nthe speed's share of the afterburner's top speed. With bCameraFramingCurve on, FOV follows the curve instead of AfterburnerFOVBonus. It reads the tuning, not the spring arm's own properties: no\ncollision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit\nafterburner."
 
 #. Key:	FlightControlParams:bInvertPitch
 #. SourceLocation:	Meta-data for key ToolTip of member bInvertPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -213,8 +213,8 @@ msgstr "Chase camera: speed of the last framing key, m/s; raised to the afterbur
 #. SourceLocation:	Meta-data for key ToolTip of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraHeight"
-msgid "Camera height above the arm end (the chase camera's boom end), m."
-msgstr "Camera height above the arm end (the chase camera's boom end), m."
+msgid "Camera height above the arm end (the chase camera's boom end), m. With bCameraFramingCurve on, this is the rest key and scales with the boom at every speed."
+msgstr "Camera height above the arm end (the chase camera's boom end), m. With bCameraFramingCurve on, this is the rest key and scales with the boom at every speed."
 
 #. Key:	FlightControlParams:CameraLagSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -255,15 +255,15 @@ msgstr "Chase camera: the view direction's damping ratio, 0-1: like CameraPositi
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraLookLagSpeed"
-msgid "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship."
-msgstr "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship."
+msgid "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship; look-ahead requires a value above 0."
+msgstr "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship; look-ahead requires a value above 0."
 
 #. Key:	FlightControlParams:CameraLookMaxOffsetDeg
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraLookMaxOffsetDeg"
-msgid "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. 0 = the view is always on the ship."
-msgstr "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. 0 = the view is always on the ship."
+msgid "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship."
+msgstr "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship."
 
 #. Key:	FlightControlParams:CameraPositionDamping
 #. SourceLocation:	Meta-data for key ToolTip of member CameraPositionDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

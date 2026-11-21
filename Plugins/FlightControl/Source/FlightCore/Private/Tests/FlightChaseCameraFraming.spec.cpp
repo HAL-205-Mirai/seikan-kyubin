@@ -109,6 +109,86 @@ void FFlightChaseCameraFramingSpec::Define()
 		}
 		TestEqual(TEXT("world-follow distance remains steady"), (Chase.LocationCm - Ship).Size(), Distance, 2.0);
 	});
+	It("holds actual distance through acceleration in world follow and returns on release", [this]()
+	{
+		C.CameraPositionDamping = .6f;
+		FFlightChaseCamera Chase; FVector Ship = FVector::ZeroVector; const float Dt = 1.f/60;
+		auto Step = [&](double Speed) { Ship.X += Speed * 100 * Dt; Chase.Update(Ship, FVector::ForwardVector, FQuat::Identity, Speed, Dt, false, C); };
+		for (int I=0; I<180; ++I) Step(120);
+		const double Held = (Chase.LocationCm - Ship).Size(); Chase.bFramingHeld = true;
+		for (int I=0; I<120; ++I) { Step(432); TestEqual(TEXT("held distance"), (Chase.LocationCm-Ship).Size(), Held, 2.0); }
+		const FVector BeforeRelease = Chase.LocationCm; Chase.bFramingHeld = false; Step(432);
+		TestTrue(TEXT("release retains world speed"), (Chase.LocationCm-BeforeRelease).Size()/Dt >= 43200.0 - 10.0);
+		for (int I=0; I<180; ++I) Step(432);
+		TestEqual(TEXT("release reaches world-follow steady state"), (Chase.LocationCm-Ship).Size(), FMath::Sqrt(FMath::Square(1400.0+4320.0)+FMath::Square(500.0)), 5.0);
+	});
+	It("holds actual distance with radial spring inertia", [this]()
+	{
+		C.bCameraFollowInShipFrame = true; C.CameraPositionDamping = .6f;
+		FFlightChaseCamera Chase; const float Dt = 1.f/60;
+		auto Step = [&](double Speed) { Chase.Update(FVector::ZeroVector, FVector::ForwardVector, FQuat::Identity, Speed, Dt, false, C); };
+		for (int I=0; I<180; ++I) Step(120); for (int I=0; I<12; ++I) Step(432);
+		const double Held = Chase.LocationCm.Size(); Chase.bFramingHeld = true;
+		for (int I=0; I<120; ++I) { Step(432); TestEqual(TEXT("inertial distance held"), Chase.LocationCm.Size(), Held, 2.0); }
+	});
+	It("recentres a hold captured during a turn while keeping its length", [this]()
+	{
+		C.bCameraFollowInShipFrame = true; C.CameraLagSpeed = 10; C.CameraPositionDamping = .6f;
+		C.CameraLookLagSpeed = 10; C.CameraLookDamping = .6f; C.CameraLookMaxOffsetDeg = 12;
+		C.CameraLookAheadSec = .28f; C.CameraLookAheadBuildRate = 3; C.CameraLookAheadReleaseRate = 10;
+		C.bCameraLookAheadFromVelocity = true;
+		FFlightChaseCamera Chase; Chase.bInertiaBlocked = true; const float Dt=1.f/60;
+		FVector Ship=FVector::ZeroVector; double Yaw=0;
+		auto Step = [&](double Rate) { Yaw += Rate*Dt; const FVector Nose=FRotator(0,Yaw,0).Vector(); Chase.ShipVelocityCmS=Nose*12000; Ship += Chase.ShipVelocityCmS*Dt; Chase.Update(Ship,Nose,FQuat::Identity,120,Dt,false,C); };
+		Step(0); for (int I=0; I<60; ++I) Step(60);
+		const double Held=(Chase.LocationCm-Ship).Size(); Chase.bFramingHeld=true;
+		for (int I=0; I<30; ++I) Step(60); for (int I=0; I<90; ++I) Step(0);
+		const FVector BoomOffset = FFlightChaseCamera::BoomPoint(FVector::ZeroVector, FRotator(0,Yaw,0), C);
+		const double Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp((Chase.LocationCm-Ship).GetSafeNormal() | BoomOffset.GetSafeNormal(),-1.0,1.0)));
+		TestTrue(TEXT("held camera recentres on boom"), Angle < .5);
+		TestEqual(TEXT("held distance"), (Chase.LocationCm-Ship).Size(), Held, 2.0);
+
+		Chase = FFlightChaseCamera(); Chase.bInertiaBlocked = true; Ship = FVector::ZeroVector; Yaw = 0;
+		Step(0); for (int I=0; I<60; ++I) Step(60); const double SnapLength = (Chase.LocationCm-Ship).Size();
+		Chase.bFramingHeld = true; Step(60);
+		const FVector SnapNose = FRotator(0,Yaw,0).Vector();
+		Chase.Update(Ship,SnapNose,FQuat::Identity,120,Dt,true,C);
+		const FVector SnapBoom = FFlightChaseCamera::BoomPoint(FVector::ZeroVector, FRotator(0,Yaw,0), C).GetSafeNormal();
+		TestTrue(TEXT("snap resets held direction"), (Chase.LocationCm-Ship).GetSafeNormal().Equals(SnapBoom,1e-5));
+		TestEqual(TEXT("snap keeps held distance"), (Chase.LocationCm-Ship).Size(), SnapLength, .01);
+	});
+	It("preserves relative offset on ship-frame release", [this]()
+	{
+		C.bCameraFollowInShipFrame = true; FFlightChaseCamera Chase; FVector Ship=FVector::ZeroVector; const float Dt=1.f/60;
+		auto Step = [&]() { Ship.X += 720; Chase.Update(Ship, FVector::ForwardVector, FQuat::Identity, 432, Dt, false, C); };
+		Step(); Chase.bFramingHeld=true; Step(); const FVector Offset=Chase.LocationCm-Ship;
+		Chase.bFramingHeld=false; Step();
+		TestTrue(TEXT("release preserves relative offset"), (Chase.LocationCm-Ship).Equals(Offset,.01));
+	});
+	It("resamples framing after the curve is disabled during a hold", [this]()
+	{
+		FFlightChaseCamera Chase; const float Dt = 1.f/60;
+		auto Step = [&](double Speed) { Chase.Update(FVector::ZeroVector, FVector::ForwardVector, FQuat::Identity, Speed, Dt, false, C); };
+		Step(120); Chase.bFramingHeld = true; Step(120);
+		C.bCameraFramingCurve = false; Step(120); Chase.bFramingHeld = false; Step(432); Chase.bFramingHeld = true; for (int I=0; I<120; ++I) Step(432);
+		const float ActualArm = static_cast<float>(FMath::Abs(Chase.LocationCm.X)/100.0);
+		TestEqual(TEXT("curve-off arm settled away from old hold"), ActualArm, 7.f, .01f);
+		C.bCameraFramingCurve = true; Step(432);
+		TestEqual(TEXT("fresh speed"), Chase.FramingSpeedMs, 432.0, 1e-4);
+		TestEqual(TEXT("fresh actual arm"), Chase.HeldArmM, ActualArm, .01f);
+	});
+	It("keeps the legacy free look frame during a pitch step", [this]()
+	{
+		C.bCameraFramingCurve = false; C.bCameraFollowInShipFrame = false;
+		FFlightChaseCamera Chase; const float Dt=1.f/60; const FQuat FreeLook=FRotator(0,90,0).Quaternion();
+		Chase.Update(FVector::ZeroVector,FVector::ForwardVector,FQuat::Identity,0,Dt,false,C);
+		Chase.Update(FVector::ZeroVector,FRotator(30,0,0).Vector(),FreeLook,0,Dt,false,C);
+		const FVector View = -Chase.LocationCm.GetSafeNormal();
+		const double Pitch = FMath::RadiansToDegrees(FMath::Asin(View.Z)) + FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(C.CameraHeight*100.0/Chase.LocationCm.Size(),-1.0,1.0)));
+		const FQuat Frame = FRotator(Pitch, View.Rotation().Yaw, 0).Quaternion();
+		const FVector Expected = (Frame * FreeLook * Frame.Inverse()).RotateVector(Chase.LocationCm);
+		TestTrue(TEXT("legacy free look position"), Chase.CameraLocationCm.Equals(Expected, .01));
+	});
 	It("keeps the free look frame when hold begins without a step", [this]()
 	{
 		FFlightChaseCamera Chase;

@@ -29,7 +29,7 @@ END_DEFINE_SPEC(FFlightChaseCameraLookAheadSpec)
 void FFlightChaseCameraLookAheadSpec::Define()
 {
 	BeforeEach([this]() {
-		C = FFlightControlParams(); Chase = FFlightChaseCamera(); Yaw = VelocityYaw = 0;
+		C = FFlightControlParams(); Chase = FFlightChaseCamera(); Yaw = VelocityYaw = 0; Dt = 1.f/60.f;
 		C.CameraLagSpeed = 0; C.CameraHeight = 0; C.CameraSpeedTiltDeg = 0;
 		C.CameraLookLagSpeed = 10; C.CameraLookDamping = 0.6f; C.CameraLookMaxOffsetDeg = 12;
 		C.CameraLookAheadSec = 0.28f; C.CameraLookAheadBuildRate = 3; C.CameraLookAheadReleaseRate = 10;
@@ -66,6 +66,19 @@ void FFlightChaseCameraLookAheadSpec::Define()
 		C.bCameraLookAheadFromVelocity = false; for (int32 I = 0; I < 30; ++I) Worst = FMath::Max(Worst, FMath::Abs(Step(0, 0, 300)));
 		C.bCameraLookAheadFromVelocity = true; for (int32 I = 0; I < 30; ++I) Worst = FMath::Max(Worst, FMath::Abs(Step(0, 0, 300)));
 		TestTrue(TEXT("no swing"), Worst < 0.05);
+	});
+	It("ignores a sudden velocity heading flip after a steady turn", [this]() {
+		C.bCameraLookAheadFromVelocity = true; Chase=FFlightChaseCamera(); Step(0,0,6000,true); Turn(180,15,15);
+		TArray<double> Control; for (int32 I=0; I<31; ++I) Control.Add(Step(15,15));
+		Chase=FFlightChaseCamera(); Yaw=VelocityYaw=0; Step(0,0,6000,true); Turn(180,15,15); VelocityYaw += 90;
+		double Worst = 0; for (int32 I=0; I<31; ++I) Worst = FMath::Max(Worst, FMath::Abs(Step(15,15)-Control[I]));
+		TestTrue(TEXT("contact adds less than half a degree"), Worst < 0.5);
+	});
+	It("keeps the steady swing across frame rates", [this]() {
+		double Result[3]; int32 Index=0;
+		for (int32 Rate : {30,60,144}) { Dt=1.f/Rate; Chase=FFlightChaseCamera(); Yaw=VelocityYaw=0; Step(0,0,6000,true); Result[Index++]=Turn(Rate*3); }
+		TestTrue(TEXT("30 and 60"), FMath::Abs(Result[0]-Result[1]) < .5);
+		TestTrue(TEXT("144 and 60"), FMath::Abs(Result[2]-Result[1]) < .5);
 	});
 	It("leaves no swing after a snap", [this]() {
 		Turn(90); TestEqual(TEXT("snap offset"), Step(0, 0, 6000, true), 0.0, 0.05); TestTrue(TEXT("zero lead"), Chase.LeadRate.IsNearlyZero());

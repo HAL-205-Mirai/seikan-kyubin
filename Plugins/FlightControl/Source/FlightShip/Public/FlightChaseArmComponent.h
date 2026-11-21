@@ -7,6 +7,8 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "FlightChaseArmComponent.generated.h"
 
+class UCameraComponent;
+
 /**
  * The ship's camera arm. With the chase camera off it is the engine's spring arm. With it on (SetChase), it flies
  * FFlightChaseCamera instead: the camera's own position lags behind its boom point and the camera always looks at the
@@ -28,9 +30,10 @@ public:
 
 	/** Set by the ship every tick, before the arm's own tick: the chase camera flies without inertia (FFlightChaseCamera::bInertiaBlocked). */
 	void SetInertiaBlocked(bool bBlocked) { Chase.bInertiaBlocked = bBlocked; }
+	/** Set whether the chase camera holds framing. */
 	void SetFramingHeld(bool bHeld) { Chase.bFramingHeld = bHeld; }
-	void SetFOVInputs(const TOptional<float>& InOverrideFOV) { OverrideFOV = InOverrideFOV; }
-	double GetFramingSpeedMs() const { return Chase.FramingSpeedMs; }
+	/** Set the pawn camera and override to update on the arm's post-physics tick. */
+	void SetFOVInputs(UCameraComponent* InCamera, const TOptional<float>& InOverrideFOV) { FOVCamera = InCamera; OverrideFOV = InOverrideFOV; }
 
 	/** Whether the arm flies the chase camera. */
 	bool IsChasing() const { return bChase; }
@@ -52,5 +55,6 @@ private:
 	FFlightControlParams Control;
 	FQuat FreeLook = FQuat::Identity;
 	FFlightChaseCamera Chase;
+	TWeakObjectPtr<UCameraComponent> FOVCamera;
 	TOptional<float> OverrideFOV;
 };

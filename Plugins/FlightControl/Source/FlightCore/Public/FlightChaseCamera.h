@@ -22,7 +22,7 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	bool bFramingStarted = false;
 	/** Speed read by the framing curve, frozen while held, m/s; the arm passes it to UpdateFOV while the curve is on. */
 	double FramingSpeedMs = 0.0;
-	/** Boom length captured at the start of a hold, m. */
+	/** Horizontal length of the captured offset in the boom frame, m; the held target uses the full offset. */
 	float HeldArmM = 0.f;
 	/** Ship position at the last committed boom sample, cm. */
 	FVector PreviousShipCm = FVector::ZeroVector;
@@ -45,7 +45,7 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	/** Where the camera is, cm: LocationCm turned about the ship by the free look. */
 	FVector CameraLocationCm = FVector::ZeroVector;
 
-	/** The camera's own velocity, cm/s. */
+	/** The camera's own velocity, cm/s; relative to the ship in ship-frame mode. */
 	FVector VelocityCmS = FVector::ZeroVector;
 
 	/** The boom point at the last step, cm: the spring's target moves from here to the new one over a step. */
@@ -106,9 +106,11 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	 * Heading source changes reseed the history and snaps clear the rate. Otherwise bCameraLookLeads mirrors the view.
 	 * The tilt eases at CameraTiltInterpSpeed toward CameraBaseTiltDeg plus CameraSpeedTiltDeg times SpeedRatio, clamped
 	 * to the tilt limit.
-	 * With the framing curve enabled, the boom and height scale with speed. A hold freezes the framing speed and, in
-	 * ship-frame mode, the actual distance; in world mode it freezes the boom target. Ship-frame following removes
-	 * translation from the spring's target. A snap does all of them at once, with no velocity left over. Dt <= 0 moves
+	 * With the framing curve enabled, the boom and height scale with speed. A hold freezes the framing speed and
+	 * captures the actual offset in the boom frame; while held the spring follows it in the ship frame in every mode.
+	 * Its direction eases back to the boom line at CameraLagSpeed while keeping the captured length. In world-follow
+	 * mode this raises the camera to the boom's angle while held.
+	 * Ship-frame following removes translation from the spring's target. A snap does all of them at once, with no velocity left over. Dt <= 0 moves
 	 * nothing but the first update or a snap.
 	 */
 	FQuat Update(const FVector& ShipCm, const FVector& Nose, const FQuat& FreeLook, double SpeedMs, float Dt,
@@ -148,6 +150,9 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	static float UpdateFOV(float CurrentFOV, double SpeedMs, float Dt, const FFlightControlParams& C, const TOptional<float>& OverrideFOV);
 
 private:
+	/** Held offset in the previous boom frame: its direction eases to the boom line at CameraLagSpeed, keeping its captured length. */
+	FVector HeldOffsetLocal = FVector::ZeroVector;
+	FQuat PreviousBoomRotation = FQuat::Identity;
 	/** Hold state at the last effective framing update. */
 	bool bPreviousFramingHeld = false;
 	/** Follow mode at the last committed boom and ship sample. */
