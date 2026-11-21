@@ -104,8 +104,8 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	 * 0. With CameraLookAheadSec > 0, the heading's turn rate (velocity above 2 m/s when enabled, else nose) eases at
 	 * the build or release rate, rotating the look target ahead by rate times seconds, capped at CameraLookMaxOffsetDeg.
 	 * Heading source changes reseed the history and snaps clear the rate. Otherwise bCameraLookLeads mirrors the view.
-	 * The tilt eases at
-	 * CameraTiltInterpSpeed toward CameraBaseTiltDeg plus CameraSpeedTiltDeg times SpeedRatio, clamped to the tilt limit.
+	 * The tilt eases at CameraTiltInterpSpeed toward CameraBaseTiltDeg plus CameraSpeedTiltDeg times SpeedRatio, clamped
+	 * to the tilt limit.
 	 * With the framing curve enabled, the boom and height scale with speed. A hold freezes the framing speed and, in
 	 * ship-frame mode, the actual distance; in world mode it freezes the boom target. Ship-frame following removes
 	 * translation from the spring's target. A snap does all of them at once, with no velocity left over. Dt <= 0 moves
@@ -152,6 +152,6 @@ private:
 	bool bPreviousFramingHeld = false;
 	/** Follow mode at the last committed boom and ship sample. */
 	bool bPreviousFollowInShipFrame = false;
-	/** One step of LookDirection toward ToShip, the unit direction from the camera to the ship. */
+	/** One spring step of LookDirection toward Target, limited around ToShip, the unit direction from camera to ship. */
 	void UpdateLook(const FVector& ToShip, const FVector& Target, float Dt, bool bSnapNow, const FFlightControlParams& C);
 };

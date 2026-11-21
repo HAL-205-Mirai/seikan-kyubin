@@ -235,19 +235,19 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraFollowInShipFrame = false;
 
-	/** Look ahead along the heading's turn rate, seconds; 0 disables it. */
+	/** Chase camera: look ahead along the heading's turn rate, seconds; 0 disables it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraLookAheadSec = 0.f;
 
-	/** Look-ahead rate ease while building, 1/s; 0 is immediate. */
+	/** Chase camera: look-ahead rate ease while building, 1/s; 0 is immediate. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraLookAheadBuildRate = 3.f;
 
-	/** Look-ahead rate ease while releasing, 1/s; 0 is immediate. */
+	/** Chase camera: look-ahead rate ease while releasing, 1/s; 0 is immediate. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraLookAheadReleaseRate = 10.f;
 
-	/** Use velocity heading when moving at least 2 m/s, otherwise the nose. */
+	/** Chase camera: use velocity heading when moving at least 2 m/s, otherwise the nose. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraLookAheadFromVelocity = true;
 

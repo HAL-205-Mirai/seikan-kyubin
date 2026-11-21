@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-21 04:32\n"
-"PO-Revision-Date: 2026-11-21 04:32\n"
+"POT-Creation-Date: 2026-11-21 10:51\n"
+"PO-Revision-Date: 2026-11-21 10:51\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -31,8 +31,8 @@ msgstr "Energy spent per second while burning, energy points/s."
 #. SourceLocation:	Meta-data for key ToolTip of member AfterburnerFOVBonus in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member AfterburnerFOVBonus in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:AfterburnerFOVBonus"
-msgid "Extra field of view, deg: while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it)."
-msgstr "Extra field of view, deg: while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it)."
+msgid "Extra field of view, deg (ignored by the chase camera framing curve): while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it)."
+msgstr "Extra field of view, deg (ignored by the chase camera framing curve): while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it)."
 
 #. Key:	FlightControlParams:AfterburnerMultiplier
 #. SourceLocation:	Meta-data for key ToolTip of member AfterburnerMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -76,6 +76,27 @@ msgctxt "UObjectToolTips,FlightControlParams:ArmLength"
 msgid "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom."
 msgstr "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom."
 
+#. Key:	FlightControlParams:ArmLengthBurn
+#. SourceLocation:	Meta-data for key ToolTip of member ArmLengthBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member ArmLengthBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:ArmLengthBurn"
+msgid "Chase camera: boom length at the afterburner's top speed, m; used only when bCameraFramingCurve is on."
+msgstr "Chase camera: boom length at the afterburner's top speed, m; used only when bCameraFramingCurve is on."
+
+#. Key:	FlightControlParams:ArmLengthCruise
+#. SourceLocation:	Meta-data for key ToolTip of member ArmLengthCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member ArmLengthCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:ArmLengthCruise"
+msgid "Chase camera: boom length at TopSpeed, m; used only when bCameraFramingCurve is on."
+msgstr "Chase camera: boom length at TopSpeed, m; used only when bCameraFramingCurve is on."
+
+#. Key:	FlightControlParams:ArmLengthGate
+#. SourceLocation:	Meta-data for key ToolTip of member ArmLengthGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member ArmLengthGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:ArmLengthGate"
+msgid "Chase camera: boom length at CameraFramingGateSpeedMs, m; used only when bCameraFramingCurve is on."
+msgstr "Chase camera: boom length at CameraFramingGateSpeedMs, m; used only when bCameraFramingCurve is on."
+
 #. Key:	FlightControlParams:AutoLevelGain
 #. SourceLocation:	Meta-data for key ToolTip of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -103,6 +124,27 @@ msgstr "Points added to the pool and energy by one event."
 msgctxt "UObjectToolTips,FlightControlParams:bCameraCollisionTest"
 msgid "Spring arm collision probe. Off, as in the Jet prototype: with it on the view jitters against the hull."
 msgstr "Spring arm collision probe. Off, as in the Jet prototype: with it on the view jitters against the hull."
+
+#. Key:	FlightControlParams:bCameraFollowInShipFrame
+#. SourceLocation:	Meta-data for key ToolTip of member bCameraFollowInShipFrame in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bCameraFollowInShipFrame in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bCameraFollowInShipFrame"
+msgid "Chase camera: spring the camera relative to the ship, removing translation from the lag."
+msgstr "Chase camera: spring the camera relative to the ship, removing translation from the lag."
+
+#. Key:	FlightControlParams:bCameraFramingCurve
+#. SourceLocation:	Meta-data for key ToolTip of member bCameraFramingCurve in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bCameraFramingCurve in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bCameraFramingCurve"
+msgid "Chase camera: use speed-keyed boom and FOV, starting at ArmLength and BaseFOV at rest; ignores AfterburnerFOVBonus."
+msgstr "Chase camera: use speed-keyed boom and FOV, starting at ArmLength and BaseFOV at rest; ignores AfterburnerFOVBonus."
+
+#. Key:	FlightControlParams:bCameraLookAheadFromVelocity
+#. SourceLocation:	Meta-data for key ToolTip of member bCameraLookAheadFromVelocity in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bCameraLookAheadFromVelocity in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bCameraLookAheadFromVelocity"
+msgid "Chase camera: use velocity heading when moving at least 2 m/s, otherwise the nose."
+msgstr "Chase camera: use velocity heading when moving at least 2 m/s, otherwise the nose."
 
 #. Key:	FlightControlParams:bCameraLookLeads
 #. SourceLocation:	Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -146,12 +188,26 @@ msgctxt "UObjectToolTips,SKKBExpressway:bShowGravityRangeInEditor"
 msgid "Shows the gravity-range shells in the editor viewport; on by default, so the editor draws the same shells play\ncan turn on. Play ignores it: bShowGravityRange or skkb.Expressway.ShowFields decides there."
 msgstr "Shows the gravity-range shells in the editor viewport; on by default, so the editor draws the same shells play\ncan turn on. Play ignores it: bShowGravityRange or skkb.Expressway.ShowFields decides there."
 
+#. Key:	FlightControlParams:CameraBaseTiltDeg
+#. SourceLocation:	Meta-data for key ToolTip of member CameraBaseTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraBaseTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraBaseTiltDeg"
+msgid "Chase camera: upward tilt at rest, deg; adds to CameraSpeedTiltDeg, with the sum capped at 30 deg."
+msgstr "Chase camera: upward tilt at rest, deg; adds to CameraSpeedTiltDeg, with the sum capped at 30 deg."
+
 #. Key:	FlightControlParams:CameraBurnShakeAmplitude
 #. SourceLocation:	Meta-data for key ToolTip of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraBurnShakeAmplitude"
 msgid "Chase camera: the fast buzz along the view's right and up at the afterburner's top speed, m, scaled by how far the speed is from TopSpeed to there. 0 = none."
 msgstr "Chase camera: the fast buzz along the view's right and up at the afterburner's top speed, m, scaled by how far the speed is from TopSpeed to there. 0 = none."
+
+#. Key:	FlightControlParams:CameraFramingGateSpeedMs
+#. SourceLocation:	Meta-data for key ToolTip of member CameraFramingGateSpeedMs in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraFramingGateSpeedMs in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraFramingGateSpeedMs"
+msgid "Chase camera: speed of the last framing key, m/s; raised to the afterburner's top speed if lower. Used only when bCameraFramingCurve is on."
+msgstr "Chase camera: speed of the last framing key, m/s; raised to the afterburner's top speed if lower. Used only when bCameraFramingCurve is on."
 
 #. Key:	FlightControlParams:CameraHeight
 #. SourceLocation:	Meta-data for key ToolTip of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -166,6 +222,27 @@ msgstr "Camera height above the arm end (the chase camera's boom end), m."
 msgctxt "UObjectToolTips,FlightControlParams:CameraLagSpeed"
 msgid "How fast the camera catches up, 1/s: the spring arm's lagged origin, or the chase camera's own position (1 - e^(-speed x Dt) per step; 0 = no lag)."
 msgstr "How fast the camera catches up, 1/s: the spring arm's lagged origin, or the chase camera's own position (1 - e^(-speed x Dt) per step; 0 = no lag)."
+
+#. Key:	FlightControlParams:CameraLookAheadBuildRate
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLookAheadBuildRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLookAheadBuildRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLookAheadBuildRate"
+msgid "Chase camera: look-ahead rate ease while building, 1/s; 0 is immediate."
+msgstr "Chase camera: look-ahead rate ease while building, 1/s; 0 is immediate."
+
+#. Key:	FlightControlParams:CameraLookAheadReleaseRate
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLookAheadReleaseRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLookAheadReleaseRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLookAheadReleaseRate"
+msgid "Chase camera: look-ahead rate ease while releasing, 1/s; 0 is immediate."
+msgstr "Chase camera: look-ahead rate ease while releasing, 1/s; 0 is immediate."
+
+#. Key:	FlightControlParams:CameraLookAheadSec
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLookAheadSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLookAheadSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLookAheadSec"
+msgid "Chase camera: look ahead along the heading's turn rate, seconds; 0 disables it."
+msgstr "Chase camera: look ahead along the heading's turn rate, seconds; 0 disables it."
 
 #. Key:	FlightControlParams:CameraLookDamping
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -565,6 +642,27 @@ msgstr "How fast the flow speeds a ship up along the tube, m/s^2. Raising it rea
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:FlowTopSpeedMs"
 msgid "The flow's top speed along the tube, m/s; the ship's own speed adds to it. Raising it makes the expressway faster."
 msgstr "The flow's top speed along the tube, m/s; the ship's own speed adds to it. Raising it makes the expressway faster."
+
+#. Key:	FlightControlParams:FOVBurn
+#. SourceLocation:	Meta-data for key ToolTip of member FOVBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FOVBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FOVBurn"
+msgid "Chase camera: field of view at the afterburner's top speed, deg; used only when bCameraFramingCurve is on."
+msgstr "Chase camera: field of view at the afterburner's top speed, deg; used only when bCameraFramingCurve is on."
+
+#. Key:	FlightControlParams:FOVCruise
+#. SourceLocation:	Meta-data for key ToolTip of member FOVCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FOVCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FOVCruise"
+msgid "Chase camera: field of view at TopSpeed, deg; used only when bCameraFramingCurve is on."
+msgstr "Chase camera: field of view at TopSpeed, deg; used only when bCameraFramingCurve is on."
+
+#. Key:	FlightControlParams:FOVGate
+#. SourceLocation:	Meta-data for key ToolTip of member FOVGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FOVGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FOVGate"
+msgid "Chase camera: field of view at CameraFramingGateSpeedMs, deg; used only when bCameraFramingCurve is on."
+msgstr "Chase camera: field of view at CameraFramingGateSpeedMs, deg; used only when bCameraFramingCurve is on."
 
 #. Key:	FlightControlParams:FOVInterpSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
