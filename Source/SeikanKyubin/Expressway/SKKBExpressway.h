@@ -43,6 +43,7 @@ public:
 	ASKKBExpressway();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void PreRegisterAllComponents() override;
 	virtual void PostRegisterAllComponents() override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;

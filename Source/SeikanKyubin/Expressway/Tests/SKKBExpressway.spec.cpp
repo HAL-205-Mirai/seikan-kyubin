@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -1543,6 +1544,62 @@ void FExpresswayActorSpec::Define()
 				TestTrue(*FString::Printf(TEXT("%s is transient"), *Name.ToString()),
 					Property->HasAnyPropertyFlags(CPF_Transient));
 			}
+		}
+	});
+
+	It("repairs a Blueprint funnel left on the archetype root before registration", [this]()
+	{
+		UClass* BlueprintClass = LoadClass<ASKKBExpressway>(nullptr,
+			TEXT("/Game/Expressway/BP_SKKBExpressway.BP_SKKBExpressway_C"));
+		if (!BlueprintClass)
+		{
+#if WITH_EDITOR
+			AddError(TEXT("BP_SKKBExpressway is missing"));
+#else
+			AddInfo(TEXT("BP_SKKBExpressway is not available in this game build; skipping"));
+#endif
+			return;
+		}
+		if (!TestNotNull(TEXT("test world"), World)) return;
+		ASKKBExpressway* Spawned = World->SpawnActor<ASKKBExpressway>(BlueprintClass);
+		if (!TestNotNull(TEXT("spawned Blueprint expressway"), Spawned)) return;
+		auto CheckParents = [this](ASKKBExpressway* Actor, const TCHAR* Stage)
+		{
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				UProceduralMeshComponent* Funnel = Actor->GetTunnelFunnel(Index);
+				if (!TestNotNull(TEXT("funnel"), Funnel)) continue;
+				USceneComponent* Parent = Funnel->GetAttachParent();
+				AddInfo(FString::Printf(TEXT("%s funnel %d parent owner: %s; actor: %s; registered: %d"),
+					Stage, Index, *GetNameSafe(Parent ? Parent->GetOwner() : nullptr), *GetNameSafe(Actor), Funnel->IsRegistered()));
+				TestTrue(*FString::Printf(TEXT("%s funnel %d attaches to its own root"), Stage, Index),
+					Parent == Actor->GetRootComponent());
+			}
+		};
+		CheckParents(Spawned, TEXT("spawned"));
+		ASKKBExpressway* Duplicate = Cast<ASKKBExpressway>(StaticDuplicateObject(Spawned, World->PersistentLevel,
+			NAME_None, RF_AllFlags, nullptr, EDuplicateMode::PIE));
+		if (!TestNotNull(TEXT("PIE duplicate"), Duplicate)) return;
+		CheckParents(Duplicate, TEXT("duplicate before registration"));
+		// Whole-level PIE duplication can leave the transient funnels attached to the Blueprint archetype's root.
+		// Reproduce that observed pre-registration state; individual actor duplication remaps it correctly.
+		// SKKB.Ship.ModulesInPIE guards the actual whole-level duplication path.
+		ASKKBExpressway* BlueprintDefaults = BlueprintClass->GetDefaultObject<ASKKBExpressway>();
+		if (!TestNotNull(TEXT("Blueprint defaults"), BlueprintDefaults)) return;
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			UProceduralMeshComponent* Funnel = Duplicate->GetTunnelFunnel(Index);
+			if (!TestNotNull(TEXT("duplicate funnel"), Funnel)) return;
+			Funnel->SetupAttachment(BlueprintDefaults->GetRootComponent());
+		}
+		Duplicate->RegisterAllComponents();
+		CheckParents(Duplicate, TEXT("duplicate after registration"));
+		// The bare test world has no engine context; attach one for normal actor destruction.
+		if (TestNotNull(TEXT("engine"), GEngine))
+		{
+			GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+			TestTrue(TEXT("duplicate destroyed"), Duplicate->Destroy());
+			GEngine->DestroyWorldContext(World);
 		}
 	});
 

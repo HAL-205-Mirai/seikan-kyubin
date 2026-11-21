@@ -199,7 +199,10 @@ lamps (slot 2) are MIs of `M_SKKBGateGlow` fed from `WarpGateEnergyColor`/`WarpG
 full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The warp gates hide when
 the gate radius is 0 or the two gates are under 1 cm apart.
 
-**Tunnel.** The corridor is drawn as a translucent wall and two entrance flares. The wall spans the same
+**Tunnel.** The corridor is drawn as a translucent wall and two entrance flares. The funnel components are transient:
+their mesh sections are rebuilt on registration rather than saved in the level. Before registration, attachments to
+foreign actors or templates are restored to the expressway's own root, including for Blueprint and PIE instances.
+The wall spans the same
 funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the tube radius). Each
 flare follows `TunnelFunnelFlare`: with u running from 0 at the mouth to 1 at the gate, its radius is
 `TubeRadiusM` + (`GateRadiusM` - `TubeRadiusM`) x u^`TunnelFunnelFlare` - a trombone bell that meets the tube flat and

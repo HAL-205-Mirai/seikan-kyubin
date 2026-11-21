@@ -16,6 +16,8 @@
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogSKKBExpressway, Log, All);
+
 /** The drawn tube's span in world centimetres: its centre, direction, length and radius. */
 struct FExpresswayTubeSpan
 {
@@ -360,6 +362,7 @@ ASKKBExpressway::ASKKBExpressway()
 	ConfigureLookComponent(TunnelWall);
 	TunnelWall->TranslucencySortPriority = -1;
 
+	// Transient default subobjects need the attachment repair in PreRegisterAllComponents after world duplication.
 	TunnelFunnelA = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("TunnelFunnelA"));
 	TunnelFunnelA->SetFlags(RF_Transient);
 	TunnelFunnelA->bUseComplexAsSimpleCollision = false;
@@ -411,6 +414,24 @@ void ASKKBExpressway::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	PlaceTubeMesh();
+}
+
+void ASKKBExpressway::PreRegisterAllComponents()
+{
+	// Whole-level PIE duplication can leave these transient subobjects attached to the Blueprint CDO's root.
+	USceneComponent* const ActorRoot = GetRootComponent();
+	for (UProceduralMeshComponent* const Funnel : { TunnelFunnelA.Get(), TunnelFunnelB.Get() })
+	{
+		if (!Funnel || !ActorRoot || Funnel->IsRegistered()) continue;
+		USceneComponent* const Parent = Funnel->GetAttachParent();
+		if (Parent && (Parent->IsTemplate() || Parent->GetOwner() != this))
+		{
+			UE_LOG(LogSKKBExpressway, Verbose, TEXT("Reattaching %s from %s to %s"),
+				*GetPathNameSafe(Funnel), *GetPathNameSafe(Parent), *GetPathNameSafe(ActorRoot));
+			Funnel->SetupAttachment(ActorRoot);
+		}
+	}
+	Super::PreRegisterAllComponents();
 }
 
 void ASKKBExpressway::PostRegisterAllComponents()
