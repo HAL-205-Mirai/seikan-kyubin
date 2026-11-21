@@ -28,6 +28,9 @@ public:
 
 	/** Set by the ship every tick, before the arm's own tick: the chase camera flies without inertia (FFlightChaseCamera::bInertiaBlocked). */
 	void SetInertiaBlocked(bool bBlocked) { Chase.bInertiaBlocked = bBlocked; }
+	void SetFramingHeld(bool bHeld) { Chase.bFramingHeld = bHeld; }
+	void SetFOVInputs(const TOptional<float>& InOverrideFOV) { OverrideFOV = InOverrideFOV; }
+	double GetFramingSpeedMs() const { return Chase.FramingSpeedMs; }
 
 	/** Whether the arm flies the chase camera. */
 	bool IsChasing() const { return bChase; }
@@ -49,4 +52,5 @@ private:
 	FFlightControlParams Control;
 	FQuat FreeLook = FQuat::Identity;
 	FFlightChaseCamera Chase;
+	TOptional<float> OverrideFOV;
 };

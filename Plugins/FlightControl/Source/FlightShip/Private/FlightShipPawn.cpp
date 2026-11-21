@@ -352,6 +352,29 @@ bool AFlightShipPawn::IsCameraInertiaBlocked() const
 	return !CameraInertiaBlocks.IsEmpty();
 }
 
+void AFlightShipPawn::HoldCameraFraming(FName Reason)
+{
+	CameraFramingHolds.Add(Reason);
+}
+
+void AFlightShipPawn::ReleaseCameraFraming(FName Reason)
+{
+	if (CameraFramingHolds.Remove(Reason) == 0)
+	{
+		static TSet<FName> LoggedReleases;
+		if (!LoggedReleases.Contains(Reason))
+		{
+			LoggedReleases.Add(Reason);
+			UE_LOG(LogFlightControl, Log, TEXT("ReleaseCameraFraming: no camera framing hold for reason '%s'"), *Reason.ToString());
+		}
+	}
+}
+
+bool AFlightShipPawn::IsCameraFramingHeld() const
+{
+	return !CameraFramingHolds.IsEmpty();
+}
+
 const UFlightPlayerSettings* AFlightShipPawn::GetPlayerSettings() const
 {
 	const APlayerController* PC = Cast<APlayerController>(Controller);
@@ -787,6 +810,8 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	{
 		ChaseArm->SetChase(bChase, P, C, FreeLook);
 		ChaseArm->SetInertiaBlocked(IsCameraInertiaBlocked());
+		ChaseArm->SetFramingHeld(IsCameraFramingHeld());
+		ChaseArm->SetFOVInputs(OverrideFOV);
 	}
 	else if (C.bChaseCamera && !bWarnedNoChaseArm)
 	{
@@ -795,12 +820,7 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 		UE_LOG(LogFlightControl, Warning, TEXT("%s: bChaseCamera is set, but the SpringArm is a %s, not a UFlightChaseArmComponent; the ship keeps the spring arm."),
 			*GetName(), *GetNameSafe(SpringArm ? SpringArm->GetClass() : nullptr));
 	}
-	if (bChase)
-	{
-		const double SpeedMs = Body->GetPhysicsLinearVelocity().Size() / FlightCoreMath::CmPerMeter;
-		Camera->SetFieldOfView(FFlightChaseCamera::UpdateFOV(Camera->FieldOfView, SpeedMs, DeltaSeconds, C, OverrideFOV));
-	}
-	else
+	if (!bChase)
 	{
 		Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C, OverrideFOV));
 	}
