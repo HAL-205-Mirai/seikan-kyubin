@@ -103,7 +103,9 @@ struct FLIGHTCORE_API FFlightChaseCamera
 	 * CameraLookMaxOffsetDeg x LookOffsetScale; it stays on the ship when CameraLookLagSpeed or CameraLookMaxOffsetDeg is
 	 * 0. With CameraLookAheadSec > 0, the heading's turn rate (velocity above 2 m/s when enabled, else nose) eases at
 	 * the build or release rate, rotating the look target ahead by rate times seconds, capped at CameraLookMaxOffsetDeg.
-	 * Heading source changes reseed the history and snaps clear the rate. Otherwise bCameraLookLeads mirrors the view.
+	 * Each update whose heading source differs from the last reseeds the history and eases the rate toward zero at the
+	 * release rate; a single switch then rebuilds from the new source. Snaps clear the rate.
+	 * Otherwise bCameraLookLeads mirrors the view.
 	 * The tilt eases at CameraTiltInterpSpeed toward CameraBaseTiltDeg plus CameraSpeedTiltDeg times SpeedRatio, clamped
 	 * to the tilt limit.
 	 * With the framing curve enabled, the boom and height scale with speed. A hold freezes the framing speed and

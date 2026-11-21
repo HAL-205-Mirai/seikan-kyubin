@@ -195,9 +195,11 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 	const bool bFromVelocity = C.bCameraLookAheadFromVelocity && ShipVelocityCmS.SizeSquared() >= FMath::Square(ChaseVelocityHeadingThresholdCmS);
 	const FVector Heading = bFromVelocity ? ShipVelocityCmS.GetSafeNormal() : Nose.GetSafeNormal();
 	if (bSnapNow) LeadRate = FVector::ZeroVector;
-	else if (Dt > 0.f && bFromVelocity == bPreviousHeadingFromVelocity)
+	else if (Dt > 0.f)
 	{
-		LeadRate = StepChaseLeadRate(LeadRate, PreviousHeading, Heading, Dt, C);
+		LeadRate = bFromVelocity == bPreviousHeadingFromVelocity
+			? StepChaseLeadRate(LeadRate, PreviousHeading, Heading, Dt, C)
+			: FMath::Lerp(LeadRate, FVector::ZeroVector, EaseAlpha(FMath::Max<double>(C.CameraLookAheadReleaseRate, 0.0), Dt));
 	}
 	if (bEffective)
 	{

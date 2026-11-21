@@ -67,6 +67,27 @@ void FFlightChaseCameraLookAheadSpec::Define()
 		C.bCameraLookAheadFromVelocity = true; for (int32 I = 0; I < 30; ++I) Worst = FMath::Max(Worst, FMath::Abs(Step(0, 0, 300)));
 		TestTrue(TEXT("no swing"), Worst < 0.05);
 	});
+	It("does not swing when the heading source switches mid-turn", [this]() {
+		for (int32 Rate : {60, 30})
+		{
+			Dt = 1.f / Rate; Chase = FFlightChaseCamera(); Yaw = VelocityYaw = 0;
+			Step(0, 0, 6000, true);
+			const double Before = Turn(Rate * 3, 15, 15);
+			double Worst = 0;
+			for (int32 I = 0; I < Rate / 2; ++I)
+				Worst = FMath::Max(Worst, FMath::Abs(Step(15, 15, 150) - Before));
+			TestTrue(*FString::Printf(TEXT("offset changes less than one degree at %d Hz"), Rate), Worst < 1.0);
+		}
+	});
+	It("eases the lead out while the heading source flips", [this]() {
+		const double InitialOffset = Turn(180);
+		const double InitialLead = Chase.LeadRate.Size();
+		double Offset = InitialOffset;
+		for (int32 I = 0; I < 30; ++I) Offset = Step(60, 60, I % 2 == 0 ? 150 : 250);
+		TestTrue(TEXT("lead was built up"), InitialLead > 0.5);
+		TestTrue(TEXT("lead decays below one percent"), Chase.LeadRate.Size() < InitialLead * 0.01);
+		TestTrue(TEXT("offset returns toward plain lag"), FMath::Abs(Offset - 6.0) < FMath::Abs(InitialOffset - 6.0) * 0.5);
+	});
 	It("ignores a sudden velocity heading flip after a steady turn", [this]() {
 		C.bCameraLookAheadFromVelocity = true; Chase=FFlightChaseCamera(); Step(0,0,6000,true); Turn(180,15,15);
 		TArray<double> Control; for (int32 I=0; I<31; ++I) Control.Add(Step(15,15));
