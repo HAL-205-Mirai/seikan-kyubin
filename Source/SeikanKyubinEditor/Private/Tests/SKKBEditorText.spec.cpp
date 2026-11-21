@@ -196,6 +196,7 @@ namespace
 			TEXT("Tuning"),
 			TEXT("bShowGravityRange"),
 			TEXT("bShowGravityRangeInEditor"),
+			TEXT("WarpGateMeshOpeningRadiusCm"),
 			TEXT("WarpGateDishSpinDegS"),
 			TEXT("WarpGateDishTiltDeg"),
 			TEXT("WarpGateEnergyColor"),
@@ -615,7 +616,7 @@ void FSKKBEditorTextSpec::Define()
 		// planner-facing Look knobs and the real look's numbers.
 		TArray<FSKKBEditorText> ActorFields;
 		AddSKKBExpresswayFieldTexts(*this, ActorFields);
-		TestEqual(TEXT("the expressway actor's thirty planner fields are gathered"), ActorFields.Num(), 30);
+		TestEqual(TEXT("the expressway actor's thirty-one planner fields are gathered"), ActorFields.Num(), 31);
 		Fields.Append(ActorFields);
 
 		// Functions are not FPropertys: the Blueprint function menus still show their display names and tooltips, so the

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-21 04:29\n"
-"PO-Revision-Date: 2026-11-21 04:29\n"
+"POT-Creation-Date: 2026-11-21 04:32\n"
+"PO-Revision-Date: 2026-11-21 04:32\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -1545,6 +1545,13 @@ msgstr "ワープゲートのランプの明るさ"
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateLampMaterial"
 msgid "Warp Gate Lamp Material"
 msgstr ""
+
+#. Key:	SKKBExpressway:WarpGateMeshOpeningRadiusCm
+#. SourceLocation:	Meta-data for key DisplayName of member WarpGateMeshOpeningRadiusCm in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member WarpGateMeshOpeningRadiusCm in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateMeshOpeningRadiusCm"
+msgid "Warp Gate Mesh Opening Radius Cm"
+msgstr "ワープゲートのメッシュの開口半径"
 
 #. Key:	SKKBExpressway:WarpGatePulseAmount
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGatePulseAmount in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)

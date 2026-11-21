@@ -690,10 +690,11 @@ void ASKKBExpressway::PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape)
 		}
 
 		// The ring carries the gate: its frame is the look math's (at the gate, front out of the tunnel, up following
-		// the slide) and its uniform scale makes the 368 cm opening the gate radius. The dish parts hang from its
-		// sockets; the yaw keeps its spin across a placement, the tilt is the actor's number (negative roll raises the
-		// dish's +Y opening towards the ring's +Z).
-		WarpGate->SetWorldTransform(SKKBExpresswayLook::WarpGateTransform(Shape, WarpGateIndex));
+		// the slide) and its uniform scale makes WarpGateMeshOpeningRadiusCm match the gate radius. The dish parts
+		// hang from its sockets; the yaw keeps its spin across a placement, the tilt is the actor's number (negative
+		// roll raises the dish's +Y opening towards the ring's +Z).
+		WarpGate->SetWorldTransform(
+			SKKBExpresswayLook::WarpGateTransform(Shape, WarpGateIndex, WarpGateMeshOpeningRadiusCm));
 		DishTilt->SetRelativeRotation(FRotator(0.0f, 0.0f, -WarpGateDishTiltDeg));
 		USceneComponent* const GateParts[] = { WarpGate, DishYaw, DishTilt };
 		for (USceneComponent* const Part : GateParts)

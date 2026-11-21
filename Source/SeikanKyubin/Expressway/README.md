@@ -187,17 +187,17 @@ between them. The editor draws that look by default, and the gravity-range shell
 
 ### The look
 
-**Warp gates.** A Polyfork warp gate stands at each gate: a warp gate ring whose 368 cm opening is scaled up to
-`GateRadiusM`, with the radar dish hanging from sockets on the warp gate ring. Each gate's front (its status lamps
-and dish rest direction) faces away from the tube, so a ship arriving from either direction sees a gate front. The
-gates' frames follow the same slide rule as everything else, so a vertical axis falls back to world +X up (the slide's
-fallback) instead of producing NaNs. The dish turns about its turntable at `WarpGateDishSpinDegS` in play (the editor
-viewport keeps it still); it is fixed at `WarpGateDishTiltDeg` degrees (0-50; 50 is the design's limit, where the dish
-starts to hit its mount). The warp gate ring's energy band (slot 1) and status
+**Warp gates.** A Polyfork warp gate stands at each gate: a ring whose opening (`WarpGateMeshOpeningRadiusCm`, 368 cm
+for the Polyfork ring) is scaled up to `GateRadiusM`, with the radar dish hanging from sockets on the warp gate ring.
+Each gate's front (its status lamps and dish rest direction) faces away from the tube, so a ship arriving from either
+direction sees a gate front. The gates' frames follow the same slide rule as everything else, so a vertical axis falls
+back to world +X up (the slide's fallback) instead of producing NaNs. The dish turns about its turntable at
+`WarpGateDishSpinDegS` in play (the editor viewport keeps it still); it is fixed at `WarpGateDishTiltDeg` degrees (0-50;
+50 is the design's limit, where the dish starts to hit its mount). The warp gate ring's energy band (slot 1) and status
 lamps (slot 2) are MIs of `M_SKKBGateGlow` fed from `WarpGateEnergyColor`/`WarpGateEnergyIntensity` and
-`WarpGateLampColor`/`WarpGateLampIntensity`, and they pulse at `WarpGatePulseAmount` (0 steady, 1 the glow
-material's full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The warp
-gates hide when the gate radius is 0 or the two gates are under 1 cm apart.
+`WarpGateLampColor`/`WarpGateLampIntensity`, and they pulse at `WarpGatePulseAmount` (0 steady, 1 the glow material's
+full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The warp gates hide when
+the gate radius is 0 or the two gates are under 1 cm apart.
 
 **Tunnel.** The corridor is drawn as a translucent wall and two entrance flares. The wall spans the same
 funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the tube radius). Each
@@ -288,6 +288,10 @@ the tube field's cylinder use), `FieldMaterial` (the shells), `WarpGateRingMesh`
 `SM_SKKBWarpGateDishYaw`, `SM_SKKBWarpGateDishTilt`, `MI_SKKBGateEnergy`, `MI_SKKBGateLamp` and
 `/Game/Expressway/Tunnel/M_SKKBTunnelWall`. The field spheres are the engine's `Sphere`. The tube mesh keeps the
 engine cylinder's 100 cm across, 100 cm tall convention, so the placement scaling is unchanged.
+
+To use another warp gate ring, set `WarpGateRingMesh` and `WarpGateMeshOpeningRadiusCm` to its opening radius in the
+mesh's own cm (default 368). The front faces local +Y; the radar parts attach at the ring's `DishYaw` socket and the
+turntable's `DishTilt` socket. Clear both dish mesh slots for a ring without a dish.
 
 The real look's assets are script-made: the seven gate assets by the project's gate import script (kept with the
 project's tools, outside this repository, and run headless with no editor of the worktree open),

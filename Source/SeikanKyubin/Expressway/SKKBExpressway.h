@@ -192,17 +192,27 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	bool bShowGravityRangeInEditor = true;
 
-	/** The Polyfork warp gate's ring mesh: opening radius 368 cm, front (status lamps and dish) on local +Y. */
+	/**
+	 * The warp gate ring mesh: front on local +Y. Set WarpGateMeshOpeningRadiusCm to its opening radius; dishes
+	 * attach at its DishYaw socket.
+	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UStaticMesh> WarpGateRingMesh;
 
-	/** The warp gate's dish-yaw mesh: the radar turntable, seated on the ring's DishYaw socket. */
+	/** The radar turntable, attached to the ring's DishYaw socket. Clear both dish meshes for a ring without a dish. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UStaticMesh> WarpGateDishYawMesh;
 
-	/** The warp gate's dish mesh: the radar dish, seated on the dish-yaw's DishTilt socket. */
+	/** The radar dish, attached to the turntable's DishTilt socket. Clear both dish meshes for a ring without a dish. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UStaticMesh> WarpGateDishTiltMesh;
+
+	/**
+	 * The ring mesh opening radius in its own units, cm. Set this to match a replacement mesh; 0 or below and NaN
+	 * use 368 cm.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "1"))
+	float WarpGateMeshOpeningRadiusCm = 368.f;
 
 	/** The ring's energy band material (slot 1); its MID takes the WarpGate colour, intensity and pulse numbers. */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")

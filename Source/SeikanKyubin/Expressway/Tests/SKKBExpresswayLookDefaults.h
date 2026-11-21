@@ -53,6 +53,7 @@ namespace SKKBExpresswayLookDefaults
 	inline const FFloatRow FloatRows[] =
 	{
 		// The warp gate: its dishes' tilt and the two glow slots' numbers. The spin is read every frame.
+		{ TEXT("WarpGateMeshOpeningRadiusCm"), 368.0, EGroup::WarpGate },
 		{ TEXT("WarpGateDishSpinDegS"), 20.0, EGroup::WarpGate },
 		{ TEXT("WarpGateDishTiltDeg"), 25.0, EGroup::WarpGate },
 		{ TEXT("WarpGateEnergyIntensity"), 2.0, EGroup::WarpGate },

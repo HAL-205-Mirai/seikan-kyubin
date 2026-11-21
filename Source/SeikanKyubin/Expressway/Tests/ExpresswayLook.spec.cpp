@@ -38,6 +38,17 @@ void FExpresswayLookSpec::Define()
 		TestTrue(TEXT("positive infinity"), SKKBExpresswayLook::LookFlarePower(Inf) == Inf);
 	});
 
+	It("scales a replacement opening and falls back for invalid openings", [this]()
+	{
+		SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
+		Shape.GateRadiusCm = 5000.0;
+		TestEqual(TEXT("500 cm opening"), SKKBExpresswayLook::WarpGateTransform(Shape, 0, 500.0).GetScale3D(), FVector(10.0), 1.0e-6);
+		for (double Opening : { 0.0, -1.0, std::numeric_limits<double>::quiet_NaN() })
+		{
+			TestEqual(TEXT("invalid opening falls back"), SKKBExpresswayLook::WarpGateTransform(Shape, 0, Opening).GetScale3D(), FVector(5000.0 / 368.0), 1.0e-6);
+		}
+	});
+
 	It("places gate A's front along -axis", [this]()
 	{
 		const SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();

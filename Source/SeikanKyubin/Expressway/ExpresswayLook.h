@@ -24,11 +24,12 @@ namespace SKKBExpresswayLook
 	 * The transform that puts a warp gate on a gate of the shape: gate 0 is A, any other index is B. The gate's
 	 * location is the gate's, local +Y is outward (A: from B toward A; B: from A toward B, so each gate faces away
 	 * from the tunnel) and local +Z is the SlideFrame Up of that outward direction (world +Z without its outward
-	 * part, world +X when the axis is vertical). The scale is uniform, GateRadiusCm / WarpGateInnerRadiusCm, and 0
-	 * when the gate radius is 0 or below. With the gates under 1 cm apart the axis falls back to +X, like the math's,
-	 * so A's front is -X and B's is +X.
+	 * part, world +X when the axis is vertical). The scale is uniform, GateRadiusCm / OpeningRadiusCm (invalid
+	 * openings fall back to 368 cm), and 0 when the gate radius is 0 or below. With the gates under 1 cm apart the
+	 * axis falls back to +X, like the math's, so A's front is -X and B's is +X.
 	 */
-	SEIKANKYUBIN_API FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex);
+	SEIKANKYUBIN_API FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex,
+		double OpeningRadiusCm = WarpGateInnerRadiusCm);
 
 	/**
 	 * The look's corridor radius at AlongCm: the gameplay's ProfileRadiusCm with each funnel drawn as a power flare

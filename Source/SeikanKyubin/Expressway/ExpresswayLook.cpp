@@ -22,7 +22,7 @@ namespace SKKBExpresswayLook
 		return FlarePower > 1.0 ? FlarePower : 1.0;
 	}
 
-	FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex)
+	FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex, double OpeningRadiusCm)
 	{
 		const FVector LookLocationCm = GateIndex == 0 ? Shape.GateACm : Shape.GateBCm;
 
@@ -40,7 +40,8 @@ namespace SKKBExpresswayLook
 		FVector LookRight;
 		SKKBExpresswayMath::SlideFrame(LookOutward, LookUp, LookRight);
 
-		const double LookScale = Shape.GateRadiusCm > 0.0 ? Shape.GateRadiusCm / WarpGateInnerRadiusCm : 0.0;
+		const double LookOpeningCm = OpeningRadiusCm > 0.0 ? OpeningRadiusCm : WarpGateInnerRadiusCm;
+		const double LookScale = Shape.GateRadiusCm > 0.0 ? Shape.GateRadiusCm / LookOpeningCm : 0.0;
 		return FTransform(FRotationMatrix::MakeFromYZ(LookOutward, LookUp).ToQuat(), LookLocationCm,
 			FVector(LookScale));
 	}

@@ -842,7 +842,7 @@ void FExpresswayActorSpec::Define()
 		}
 		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
 		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
-		const double ExpectedScale = ExpresswayShape.GateRadiusCm / SKKBExpresswayLook::WarpGateInnerRadiusCm;
+		const double ExpectedScale = ExpresswayShape.GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm;
 
 		UStaticMeshComponent* GateA = Expressway->GetWarpGate(0);
 		UStaticMeshComponent* GateB = Expressway->GetWarpGate(1);
@@ -910,6 +910,37 @@ void FExpresswayActorSpec::Define()
 			FVector(0.0, 1.0, 0.0), 1.0e-3f);
 	});
 
+	It("places replacement rings with both dishes cleared", [this]()
+	{
+		if (!TestNotNull(TEXT("test world"), World)) return;
+		World->InitializeActorsForPlay(FURL());
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			[](ASKKBExpressway& Actor)
+			{
+				Actor.GateRadiusM = 50.f;
+				Actor.WarpGateMeshOpeningRadiusCm = 500.f;
+				Actor.WarpGateDishSpinDegS = 30.f;
+				Actor.WarpGateDishYawMesh = nullptr;
+				Actor.WarpGateDishTiltMesh = nullptr;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway)) return;
+		Expressway->DispatchBeginPlay();
+		Expressway->Tick(1.f);
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
+			UStaticMeshComponent* Yaw = Expressway->GetWarpGateDishYaw(GateIndex);
+			UStaticMeshComponent* Tilt = Expressway->GetWarpGateDishTilt(GateIndex);
+			if (!TestNotNull(TEXT("ring"), Ring) || !TestNotNull(TEXT("yaw"), Yaw) || !TestNotNull(TEXT("tilt"), Tilt)) return;
+			TestTrue(TEXT("ring mesh"), Ring->GetStaticMesh() != nullptr);
+			TestTrue(TEXT("yaw mesh cleared"), Yaw->GetStaticMesh() == nullptr);
+			TestTrue(TEXT("tilt mesh cleared"), Tilt->GetStaticMesh() == nullptr);
+			TestEqual(TEXT("dish component spins without a mesh"), Yaw->GetRelativeRotation().Yaw, 30.0, 1.0e-2);
+			TestEqual(TEXT("replacement scale"), Ring->GetComponentTransform().GetScale3D(), FVector(10.0), 1.0e-3);
+			TestEqual(TEXT("ring placement"), Ring->GetComponentLocation(), GateIndex == 0 ? Expressway->GetShape().GateACm : Expressway->GetShape().GateBCm, 1.0e-3);
+		}
+	});
+
 	It("scales the opening with GateRadiusM", [this]()
 	{
 		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
@@ -929,7 +960,7 @@ void FExpresswayActorSpec::Define()
 				return;
 			}
 			TestEqual(TEXT("the ring's scale follows GateRadiusM"), Ring->GetComponentTransform().GetScale3D(),
-				FVector(6000.0 / SKKBExpresswayLook::WarpGateInnerRadiusCm), 1.0e-3);
+				FVector(6000.0 / Expressway->WarpGateMeshOpeningRadiusCm), 1.0e-3);
 		}
 	});
 
@@ -959,7 +990,7 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex);
+			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm);
 			const FTransform RingTransform = Ring->GetComponentTransform();
 			TestEqual(TEXT("the ring is at its new transform, cm"), RingTransform.GetLocation(),
 				Expected.GetLocation(), 1.0e-2f);
@@ -1027,7 +1058,7 @@ void FExpresswayActorSpec::Define()
 			return;
 		}
 		const double ConstructionScale =
-			Expressway->GetShape().GateRadiusCm / SKKBExpresswayLook::WarpGateInnerRadiusCm;
+			Expressway->GetShape().GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm;
 		TestEqual(TEXT("placed at construction"), Expressway->GetWarpGate(1)->GetComponentTransform().GetScale3D(),
 			FVector(ConstructionScale), 1.0e-3);
 
@@ -1046,7 +1077,7 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex);
+			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm);
 			TestEqual(TEXT("the ring follows the live shape at BeginPlay, cm"),
 				Ring->GetComponentTransform().GetLocation(), Expected.GetLocation(), 1.0e-2f);
 			TestEqual(TEXT("the ring's live scale"), Ring->GetComponentTransform().GetScale3D(),

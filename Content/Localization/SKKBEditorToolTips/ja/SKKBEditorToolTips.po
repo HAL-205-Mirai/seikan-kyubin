@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-21 04:29\n"
-"PO-Revision-Date: 2026-11-21 04:29\n"
+"POT-Creation-Date: 2026-11-21 04:32\n"
+"PO-Revision-Date: 2026-11-21 04:32\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -1298,14 +1298,14 @@ msgstr "レーダーの皿の固定した傾き（度）。皿のローカル X 
 #. SourceLocation:	Meta-data for key ToolTip of member WarpGateDishTiltMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member WarpGateDishTiltMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:WarpGateDishTiltMesh"
-msgid "The warp gate's dish mesh: the radar dish, seated on the dish-yaw's DishTilt socket."
+msgid "The radar dish, attached to the turntable's DishTilt socket. Clear both dish meshes for a ring without a dish."
 msgstr ""
 
 #. Key:	SKKBExpressway:WarpGateDishYawMesh
 #. SourceLocation:	Meta-data for key ToolTip of member WarpGateDishYawMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member WarpGateDishYawMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:WarpGateDishYawMesh"
-msgid "The warp gate's dish-yaw mesh: the radar turntable, seated on the ring's DishYaw socket."
+msgid "The radar turntable, attached to the ring's DishYaw socket. Clear both dish meshes for a ring without a dish."
 msgstr ""
 
 #. Key:	SKKBExpressway:WarpGateEnergyColor
@@ -1350,6 +1350,13 @@ msgctxt "UObjectToolTips,SKKBExpressway:WarpGateLampMaterial"
 msgid "The ring's status lamp material (slot 2); its MID takes the WarpGate colour, intensity and pulse numbers."
 msgstr ""
 
+#. Key:	SKKBExpressway:WarpGateMeshOpeningRadiusCm
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateMeshOpeningRadiusCm in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateMeshOpeningRadiusCm in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateMeshOpeningRadiusCm"
+msgid "The ring mesh opening radius in its own units, cm. Set this to match a replacement mesh; 0 or below and NaN\nuse 368 cm."
+msgstr "リングメッシュ自体の開口半径（cm）。別のメッシュに替えたときは、その開口半径に合わせます。0 以下または NaN では 368 cm として扱います。"
+
 #. Key:	SKKBExpressway:WarpGatePulseAmount
 #. SourceLocation:	Meta-data for key ToolTip of member WarpGatePulseAmount in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member WarpGatePulseAmount in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1368,7 +1375,7 @@ msgstr "ゲートの光が脈打つ速さ（Hz）。"
 #. SourceLocation:	Meta-data for key ToolTip of member WarpGateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member WarpGateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:WarpGateRingMesh"
-msgid "The Polyfork warp gate's ring mesh: opening radius 368 cm, front (status lamps and dish) on local +Y."
+msgid "The warp gate ring mesh: front on local +Y. Set WarpGateMeshOpeningRadiusCm to its opening radius; dishes\nattach at its DishYaw socket."
 msgstr ""
 
 #. Key:	SKKBShipTuning:WingSwingDampingRatio
