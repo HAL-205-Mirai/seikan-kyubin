@@ -310,7 +310,7 @@ ASKKBExpressway::ASKKBExpressway()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WarpGateLampMaterialFinder(
 		TEXT("/Game/Expressway/Gate/MI_SKKBGateLamp.MI_SKKBGateLamp"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TunnelWallMaterialFinder(
-		TEXT("/Game/Expressway/Tunnel/M_SKKBTunnelWall.M_SKKBTunnelWall"));
+		TEXT("/Game/Expressway/Tunnel/MI_SKKBTunnelWall.MI_SKKBTunnelWall"));
 
 	TubeMeshAsset = TubeAssetFinder.Object;
 	FieldMaterial = FieldMaterialAssetFinder.Object;

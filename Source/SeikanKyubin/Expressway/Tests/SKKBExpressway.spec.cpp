@@ -11,6 +11,7 @@
 #include "Expressway/Tests/SKKBExpresswayLookDefaults.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "Templates/Function.h"
@@ -1563,6 +1564,18 @@ void FExpresswayActorSpec::Define()
 		for (int32 Index = 0; Index < 2; ++Index)
 		{
 			TestEqual(TEXT("funnel section rebuilt"), Expressway->GetTunnelFunnel(Index)->GetNumSections(), 1);
+		}
+	});
+
+	It("defaults the tunnel wall to an instance of the tunnel material", [this]()
+	{
+		const ASKKBExpressway* ExpresswayDefaults = GetDefault<ASKKBExpressway>();
+		UMaterialInstanceConstant* Instance = Cast<UMaterialInstanceConstant>(ExpresswayDefaults->TunnelWallMaterial);
+		if (TestNotNull(TEXT("tunnel material instance"), Instance))
+		{
+			UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Expressway/Tunnel/M_SKKBTunnelWall.M_SKKBTunnelWall"));
+			TestNotNull(TEXT("tunnel parent material"), Parent);
+			TestTrue(TEXT("instance parent is tunnel material"), Instance->Parent == Parent);
 		}
 	});
 

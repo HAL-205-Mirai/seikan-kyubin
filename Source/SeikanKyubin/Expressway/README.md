@@ -208,12 +208,16 @@ values flare harder at the gate. The ride's corridor edge keeps the gameplay mat
 above 1 the drawn wall and the corridor edge part company between the ends, and the drawn wall lies inside the edge:
 at the default flare of 3 they are about 3.85 m apart at their widest for a 40 m gate narrowing to a 30 m tube
 (about 42 m from the gate on a 100 m funnel). With no funnel (`FunnelLengthM` 0, as in the test map) there is no
-flare, so drawing and corridor agree. One material instance of `M_SKKBTunnelWall` is shared by the wall and both
-funnels: unlit, translucent and two-sided, so things outside show through dimmed, and its nebula, light streaks and
+flare, so drawing and corridor agree. A dynamic instance of `MI_SKKBTunnelWall` (parent `M_SKKBTunnelWall`) is
+shared by the wall and both funnels: unlit, translucent and two-sided, so things outside show through dimmed, and its nebula, light streaks and
 sparkles are computed from the world position between the gates. It sorts under everything else
 (`TranslucencySortPriority` -1), so the ship's trails and speed lines stay over it when seen from inside; the price is
 that translucent and additive space objects seen through the wall - star glow, atmospheres, rings, cargo glow - are
-not dimmed by it. The colour fades from `TunnelColorA` at gate A to `TunnelColorB` at gate B. `TunnelOpacity` is how
+not dimmed by it. At every placement the actor writes all parameters exposed by the parent material: vectors
+`GateACm`, `AxisDir`, `SideDir`, `ColorA`, `ColorB` and scalars `LengthM`, `Opacity`, `Glow`, `StreakDensity`,
+`SparkleDensity`. These values override the MI; the material exposes no remaining parameters for a planner to change
+on the MI. The MI is the slot to copy or re-parent when a new tunnel material adds parameters; leave its base property
+overrides off. The colour fades from `TunnelColorA` at gate A to `TunnelColorB` at gate B. `TunnelOpacity` is how
 opaque the densest haze gets (0 invisible, 1 solid) and `TunnelGlow` how brightly it all burns.
 `TunnelStreakDensity` counts the light bands around the circumference - 120 whole bands at 1, rounded, so their
 spacing grows with the tube radius - and `TunnelSparkleDensity` the small twinkles. The funnels stop at the
@@ -286,7 +290,7 @@ the tube field's cylinder use), `FieldMaterial` (the shells), `WarpGateRingMesh`
 `WarpGateDishTiltMesh`, `WarpGateEnergyMaterial`, `WarpGateLampMaterial` and `TunnelWallMaterial`. Their defaults are
 `/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayField`, `/Game/Expressway/Gate/SM_SKKBWarpGateRing`,
 `SM_SKKBWarpGateDishYaw`, `SM_SKKBWarpGateDishTilt`, `MI_SKKBGateEnergy`, `MI_SKKBGateLamp` and
-`/Game/Expressway/Tunnel/M_SKKBTunnelWall`. The field spheres are the engine's `Sphere`. The tube mesh keeps the
+`/Game/Expressway/Tunnel/MI_SKKBTunnelWall`. The field spheres are the engine's `Sphere`. The tube mesh keeps the
 engine cylinder's 100 cm across, 100 cm tall convention, so the placement scaling is unchanged.
 
 To use another warp gate ring, set `WarpGateRingMesh` and `WarpGateMeshOpeningRadiusCm` to its opening radius in the
