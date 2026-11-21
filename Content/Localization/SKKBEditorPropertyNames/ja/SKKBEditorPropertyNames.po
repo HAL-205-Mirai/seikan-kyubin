@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-21 04:32\n"
-"PO-Revision-Date: 2026-11-21 04:32\n"
+"POT-Creation-Date: 2026-11-21 14:55\n"
+"PO-Revision-Date: 2026-11-21 14:55\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -613,7 +613,7 @@ msgstr "コンボ確定の理由"
 #: Meta-data for key DisplayName of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:FieldMaterial"
 msgid "Field Material"
-msgstr ""
+msgstr "引力範囲のマテリアル"
 
 #. Key:	FlightBodyParams
 #. SourceLocation:	Meta-data for key DisplayName of member FlightBodyParams in None (type: ScriptStruct, owner: FlightBodyParams)
@@ -732,14 +732,14 @@ msgstr "ゲートの引力範囲"
 #: Meta-data for key DisplayName of member GateFieldSphereA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:GateFieldSphereA"
 msgid "Gate Field Sphere A"
-msgstr ""
+msgstr "ゲートの引力範囲 A"
 
 #. Key:	SKKBExpressway:GateFieldSphereB
 #. SourceLocation:	Meta-data for key DisplayName of member GateFieldSphereB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member GateFieldSphereB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:GateFieldSphereB"
 msgid "Gate Field Sphere B"
-msgstr ""
+msgstr "ゲートの引力範囲 B"
 
 #. Key:	SKKBExpressway:GateRadiusM
 #. SourceLocation:	Meta-data for key DisplayName of member GateRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1033,7 +1033,7 @@ msgstr "引力範囲の表示を切り替え"
 #: Meta-data for key DisplayName of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:ShapeHandles"
 msgid "Shape Handles"
-msgstr ""
+msgstr "形状ハンドル"
 
 #. Key:	SKKBScoreParams:SharpTurn
 #. SourceLocation:	Meta-data for key DisplayName of member SharpTurn in SKKBScoreParams (type: StructProperty, owner: SKKBScoreParams)
@@ -1082,7 +1082,7 @@ msgstr "横抜けの減速時間"
 #: Meta-data for key DisplayName of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway"
 msgid "SKKBExpressway"
-msgstr ""
+msgstr "高速道"
 
 #. Key:	SKKBExpresswayTuning
 #. SourceLocation:	Meta-data for key DisplayName of member SKKBExpresswayTuning in None (type: Class, owner: SKKBExpresswayTuning)
@@ -1264,21 +1264,21 @@ msgstr "トリガーデッドゾーン"
 #: Meta-data for key DisplayName of member TubeFieldCylinder in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:TubeFieldCylinder"
 msgid "Tube Field Cylinder"
-msgstr ""
+msgstr "トンネルの引力範囲（表示）"
 
 #. Key:	SKKBExpressway:TubeFieldEndSphereA
 #. SourceLocation:	Meta-data for key DisplayName of member TubeFieldEndSphereA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member TubeFieldEndSphereA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:TubeFieldEndSphereA"
 msgid "Tube Field End Sphere A"
-msgstr ""
+msgstr "トンネルの端の引力範囲 A"
 
 #. Key:	SKKBExpressway:TubeFieldEndSphereB
 #. SourceLocation:	Meta-data for key DisplayName of member TubeFieldEndSphereB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member TubeFieldEndSphereB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:TubeFieldEndSphereB"
 msgid "Tube Field End Sphere B"
-msgstr ""
+msgstr "トンネルの端の引力範囲 B"
 
 #. Key:	SKKBExpressway:TubeFieldRadiusM
 #. SourceLocation:	Meta-data for key DisplayName of member TubeFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1292,7 +1292,7 @@ msgstr "トンネルの引力範囲"
 #: Meta-data for key DisplayName of member TubeMeshAsset in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:TubeMeshAsset"
 msgid "Tube Mesh Asset"
-msgstr ""
+msgstr "トンネルのメッシュ"
 
 #. Key:	SKKBExpressway:TubeRadiusM
 #. SourceLocation:	Meta-data for key DisplayName of member TubeRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1334,14 +1334,14 @@ msgstr "トンネル内の色収差"
 #: Meta-data for key DisplayName of member TunnelFunnelA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:TunnelFunnelA"
 msgid "Tunnel Funnel A"
-msgstr ""
+msgstr "トンネルの漏斗 A"
 
 #. Key:	SKKBExpressway:TunnelFunnelB
 #. SourceLocation:	Meta-data for key DisplayName of member TunnelFunnelB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member TunnelFunnelB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:TunnelFunnelB"
 msgid "Tunnel Funnel B"
-msgstr ""
+msgstr "トンネルの漏斗 B"
 
 #. Key:	SKKBExpressway:TunnelFunnelFlare
 #. SourceLocation:	Meta-data for key DisplayName of member TunnelFunnelFlare in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1404,7 +1404,7 @@ msgstr "トンネル内の周辺減光"
 #: Meta-data for key DisplayName of member TunnelWall in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:TunnelWall"
 msgid "Tunnel Wall"
-msgstr ""
+msgstr "トンネルの壁"
 
 #. Key:	SKKBExpressway:TunnelWallFadeM
 #. SourceLocation:	Meta-data for key DisplayName of member TunnelWallFadeM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1418,7 +1418,7 @@ msgstr "壁からカメラの演出が完全にかかるまでの距離"
 #: Meta-data for key DisplayName of member TunnelWallMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:TunnelWallMaterial"
 msgid "Tunnel Wall Material"
-msgstr ""
+msgstr "トンネルの壁のマテリアル"
 
 #. Key:	FlightControlParams:TurnRate
 #. SourceLocation:	Meta-data for key DisplayName of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -1439,14 +1439,14 @@ msgstr "モデル傾きの追従速度"
 #: Meta-data for key DisplayName of member WarpGateA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateA"
 msgid "Warp Gate A"
-msgstr ""
+msgstr "ワープゲート A"
 
 #. Key:	SKKBExpressway:WarpGateB
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member WarpGateB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateB"
 msgid "Warp Gate B"
-msgstr ""
+msgstr "ワープゲート B"
 
 #. Key:	SKKBExpressway:WarpGateDishSpinDegS
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishSpinDegS in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1460,14 +1460,14 @@ msgstr "ワープゲートの皿の回転速度"
 #: Meta-data for key DisplayName of member WarpGateDishTiltA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishTiltA"
 msgid "Warp Gate Dish Tilt A"
-msgstr ""
+msgstr "ワープゲートの皿の上下 A"
 
 #. Key:	SKKBExpressway:WarpGateDishTiltB
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishTiltB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member WarpGateDishTiltB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishTiltB"
 msgid "Warp Gate Dish Tilt B"
-msgstr ""
+msgstr "ワープゲートの皿の上下 B"
 
 #. Key:	SKKBExpressway:WarpGateDishTiltDeg
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishTiltDeg in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1481,28 +1481,28 @@ msgstr "ワープゲートの皿の傾き"
 #: Meta-data for key DisplayName of member WarpGateDishTiltMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishTiltMesh"
 msgid "Warp Gate Dish Tilt Mesh"
-msgstr ""
+msgstr "ワープゲートの皿のメッシュ"
 
 #. Key:	SKKBExpressway:WarpGateDishYawA
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishYawA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member WarpGateDishYawA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishYawA"
 msgid "Warp Gate Dish Yaw A"
-msgstr ""
+msgstr "ワープゲートの皿の左右 A"
 
 #. Key:	SKKBExpressway:WarpGateDishYawB
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishYawB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member WarpGateDishYawB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishYawB"
 msgid "Warp Gate Dish Yaw B"
-msgstr ""
+msgstr "ワープゲートの皿の左右 B"
 
 #. Key:	SKKBExpressway:WarpGateDishYawMesh
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishYawMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member WarpGateDishYawMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishYawMesh"
 msgid "Warp Gate Dish Yaw Mesh"
-msgstr ""
+msgstr "ワープゲートの台座のメッシュ"
 
 #. Key:	SKKBExpressway:WarpGateEnergyColor
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateEnergyColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
@@ -1523,7 +1523,7 @@ msgstr "ワープゲートのエネルギーの明るさ"
 #: Meta-data for key DisplayName of member WarpGateEnergyMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateEnergyMaterial"
 msgid "Warp Gate Energy Material"
-msgstr ""
+msgstr "ワープゲートのエネルギーバンドのマテリアル"
 
 #. Key:	SKKBExpressway:WarpGateLampColor
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateLampColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
@@ -1544,7 +1544,7 @@ msgstr "ワープゲートのランプの明るさ"
 #: Meta-data for key DisplayName of member WarpGateLampMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateLampMaterial"
 msgid "Warp Gate Lamp Material"
-msgstr ""
+msgstr "ワープゲートのランプのマテリアル"
 
 #. Key:	SKKBExpressway:WarpGateMeshOpeningRadiusCm
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateMeshOpeningRadiusCm in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1572,7 +1572,7 @@ msgstr "ワープゲートの光の脈動の速さ"
 #: Meta-data for key DisplayName of member WarpGateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateRingMesh"
 msgid "Warp Gate Ring Mesh"
-msgstr ""
+msgstr "ワープゲートのリングのメッシュ"
 
 #. Key:	SKKBShipTuning:WingSwingDampingRatio
 #. SourceLocation:	Meta-data for key DisplayName of member WingSwingDampingRatio in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
