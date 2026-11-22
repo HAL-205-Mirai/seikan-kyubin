@@ -32,6 +32,13 @@ namespace FogAreaMath
 	/** Distance from a point to the shape's surface: negative inside. For the ellipsoid it is a close estimate. */
 	SEIKANKYUBIN_API double SignedDistance(const FShape& Shape, const FVector& Local);
 
+	/**
+	 * Ray-march steps for an area whose surface is OutsideCm from the ship (0 or less inside): NearSteps at the
+	 * surface, falling evenly to FarSteps at FarFromCm and staying there. Never more than NearSteps; FarFromCm 0
+	 * keeps NearSteps everywhere.
+	 */
+	SEIKANKYUBIN_API double StepsAtDistance(double NearSteps, double FarSteps, double OutsideCm, double FarFromCm);
+
 	/** Half-size of the smallest axis-aligned box that holds the shape. */
 	SEIKANKYUBIN_API FVector BoundsHalfExtent(const FShape& Shape);
 

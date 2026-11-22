@@ -220,6 +220,25 @@ void FFogAreaMathSpec::Define()
 		TestEqual(TEXT("not turned"), CountThroughBox({ AlongX(4000.0) }), 0);
 		TestEqual(TEXT("turned"), CountThroughBox({ AlongX(4000.0) }, Turned), 1);
 	});
+
+	It("keeps the near steps inside an area and at its surface", [this]()
+	{
+		TestEqual(TEXT("inside"), FogAreaMath::StepsAtDistance(24.0, 12.0, -500.0, 100000.0), 24.0);
+		TestEqual(TEXT("surface"), FogAreaMath::StepsAtDistance(24.0, 12.0, 0.0, 100000.0), 24.0);
+	});
+
+	It("falls evenly to the far steps by FarFromCm and stays there", [this]()
+	{
+		TestEqual(TEXT("halfway"), FogAreaMath::StepsAtDistance(24.0, 12.0, 50000.0, 100000.0), 18.0);
+		TestEqual(TEXT("at FarFromCm"), FogAreaMath::StepsAtDistance(24.0, 12.0, 100000.0, 100000.0), 12.0);
+		TestEqual(TEXT("beyond"), FogAreaMath::StepsAtDistance(24.0, 12.0, 300000.0, 100000.0), 12.0);
+	});
+
+	It("never adds steps, and keeps the near steps when switched off", [this]()
+	{
+		TestEqual(TEXT("far above near"), FogAreaMath::StepsAtDistance(24.0, 40.0, 100000.0, 100000.0), 24.0);
+		TestEqual(TEXT("switched off"), FogAreaMath::StepsAtDistance(24.0, 12.0, 100000.0, 0.0), 24.0);
+	});
 }
 
 #endif

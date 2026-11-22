@@ -83,7 +83,7 @@ public:
 	const UFogAreaLook& GetLook() const;
 	/** Inside the shape, where clouds can be. */
 	bool Contains(const FVector& World) const;
-	/** What follows the ship: the flow grid's place and the ship's light. The flow subsystem calls this after it moves the grid. */
+	/** What follows the ship: the flow grid's place, the ship's light and the march steps. The flow subsystem calls this after it moves the grid. */
 	void PushShipParameters();
 
 	virtual void OnConstruction(const FTransform& Transform) override;

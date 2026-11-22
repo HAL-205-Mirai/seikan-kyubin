@@ -32,6 +32,13 @@ double FogAreaMath::SignedDistance(const FShape& Shape, const FVector& Local)
 	}
 }
 
+double FogAreaMath::StepsAtDistance(const double NearSteps, const double FarSteps, const double OutsideCm, const double FarFromCm)
+{
+	if (FarFromCm <= 0.0) return NearSteps;
+	const double TowardFar = FMath::Clamp(OutsideCm / FarFromCm, 0.0, 1.0);
+	return FMath::Lerp(NearSteps, FMath::Min(FarSteps, NearSteps), TowardFar);
+}
+
 FVector FogAreaMath::BoundsHalfExtent(const FShape& Shape)
 {
 	if (Shape.Kind != EFogAreaShape::Donut) return Shape.ExtentCm;

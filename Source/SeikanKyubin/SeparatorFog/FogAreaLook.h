@@ -58,9 +58,22 @@ struct SEIKANKYUBIN_API FFogAreaShipLight
 	UPROPERTY(EditAnywhere, Category="Ship Light", meta=(ClampMin="0", ClampMax="1")) float ForwardFocus = 0.6f;
 };
 
+/** Fewer ray-march steps for an area the ship is far from, which is small on screen. */
+USTRUCT(BlueprintType)
+struct SEIKANKYUBIN_API FFogAreaQuality
+{
+	GENERATED_BODY()
+
+	/** Steps for an area the ship is at least FarStepsFromCm away from; never more than the material's MaxSteps. */
+	UPROPERTY(EditAnywhere, Category="Quality", meta=(ClampMin="1", ClampMax="64")) float FarMaxSteps = 12.f;
+	/** From the area's surface; the steps fall evenly over this distance. 0 keeps the material's MaxSteps everywhere. */
+	UPROPERTY(EditAnywhere, Category="Quality", meta=(ClampMin="0")) float FarStepsFromCm = 100000.f;
+};
+
 /**
  * How fog areas react to the ship, cargo and expressways. An ASeparatorFogArea without one uses these defaults.
- * The clouds' shape, colour, light and quality are parameters of the area's material instance (M_FogArea).
+ * The clouds' shape, colour, light and quality are parameters of the area's material instance (M_FogArea); Quality
+ * lowers its MaxSteps while the ship is far.
  */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API UFogAreaLook : public UDataAsset
@@ -70,4 +83,5 @@ class SEIKANKYUBIN_API UFogAreaLook : public UDataAsset
 public:
 	UPROPERTY(EditAnywhere, Category="Fog Area") FFogAreaFlow Flow;
 	UPROPERTY(EditAnywhere, Category="Fog Area") FFogAreaShipLight ShipLight;
+	UPROPERTY(EditAnywhere, Category="Fog Area") FFogAreaQuality Quality;
 };

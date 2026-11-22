@@ -251,6 +251,14 @@ void ASeparatorFogArea::PushShipParameters()
 	Material->SetVectorParameterValue(FogAreaMaterialContract::ShipLight, Pack(Flow->GetShipPosition() - Origin, Light.RangeCm));
 	Material->SetVectorParameterValue(FogAreaMaterialContract::ShipLightAim, Pack(Flow->GetShipForward(), Light.ForwardFocus));
 	Material->SetVectorParameterValue(FogAreaMaterialContract::ShipLightColor, Light.Color * (bLit ? Light.Intensity : 0.f));
+
+	float NearSteps = 0.f;
+	Material->Parent->GetScalarParameterValue(FogAreaMaterialContract::MaxSteps, NearSteps);
+	const FFogAreaQuality& Quality = GetLook().Quality;
+	const FVector ShipLocal = GetActorQuat().UnrotateVector(Flow->GetShipPosition() - Origin);
+	const double ShipOutsideCm = Flow->HasShip() ? FogAreaMath::SignedDistance(GetScaledShape(), ShipLocal) : 0.0;
+	Material->SetScalarParameterValue(FogAreaMaterialContract::MaxSteps,
+		FogAreaMath::StepsAtDistance(NearSteps, Quality.FarMaxSteps, ShipOutsideCm, Quality.FarStepsFromCm));
 }
 
 void ASeparatorFogArea::PushExpresswayParameters()

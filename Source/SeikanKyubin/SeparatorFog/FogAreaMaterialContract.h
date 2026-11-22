@@ -19,6 +19,8 @@ namespace FogAreaMaterialContract
 
 	inline constexpr const TCHAR* DensityPerCm = TEXT("DensityPerCm");
 	inline constexpr const TCHAR* EdgeFadeCm = TEXT("EdgeFadeCm");
+	/** Read from the material instance and written back into the area's own material, lowered while the ship is far. */
+	inline constexpr const TCHAR* MaxSteps = TEXT("MaxSteps");
 	/** Read from the material instance and written back into the area's own material, tinted by the nearest skies. */
 	inline constexpr const TCHAR* SkyTintAmount = TEXT("SkyTintAmount");
 	inline constexpr const TCHAR* CoreColor = TEXT("CoreColor");
@@ -49,7 +51,7 @@ namespace FogAreaMaterialContract
 	inline constexpr const TCHAR* Noise = TEXT("Noise");
 	inline constexpr const TCHAR* Flow = TEXT("Flow");
 
-	inline constexpr const TCHAR* ScalarNames[] = { DensityPerCm, EdgeFadeCm, SkyTintAmount };
+	inline constexpr const TCHAR* ScalarNames[] = { DensityPerCm, EdgeFadeCm, MaxSteps, SkyTintAmount };
 	inline constexpr const TCHAR* VectorNames[] = { CoreColor, EdgeColor, EdgeColorB, FlowSettings, FlowSwirl, ExtentShape, OriginSeed, AxisXRing, AxisYTube, StarA, StarB,
 		FlowWindow, ShipLight, ShipLightAim, ShipLightColor, CorridorStart[0], CorridorStart[1], CorridorEnd[0], CorridorEnd[1],
 		CorridorFunnel[0], CorridorFunnel[1], CorridorClear };
