@@ -20,7 +20,7 @@ BEGIN_DEFINE_SPEC(FDeliveryBoardRouterSpec, "SKKB.Delivery.BoardRouter",
 
 	FOrderId AddOrder()
 	{
-		return Round.Board->Add(PickupPlace, DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
+		return Round.Board->Add(nullptr, PickupPlace,DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
 	}
 
 	FOrderId AddCarryingOrder()

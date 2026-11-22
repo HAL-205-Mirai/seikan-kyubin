@@ -7,4 +7,5 @@ namespace DeliveryTags
 	UE_DEFINE_GAMEPLAY_TAG(CargoPickedUp, "Cargo.PickedUp");
 	UE_DEFINE_GAMEPLAY_TAG(CargoDropped, "Cargo.Dropped");
 	UE_DEFINE_GAMEPLAY_TAG(CargoDelivered, "Cargo.Delivered");
+	UE_DEFINE_GAMEPLAY_TAG(CargoTypeSpecial, "Cargo.Type.Special");
 }

@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "UObject/Package.h"
 
@@ -11,13 +12,13 @@ BEGIN_DEFINE_SPEC(FDeliveryOrderSpec, "SKKB.Delivery.Order",
 	const FDeliveryPlaceRef PickupPlace{ TEXT("DA_StellarSystem_Test"), TEXT("PlanetA") };
 	const FDeliveryPlaceRef DropoffPlace{ TEXT("DA_StellarSystem_Test"), TEXT("PlanetB") };
 
-	UDeliveryOrder* MakeOrder() const
+	UDeliveryOrder* MakeOrder(const UCargoTypeDefinition* CargoType = nullptr) const
 	{
 		FDeliveryDestination Destination;
 		Destination.Kind = EDestinationKind::ShipArrival;
 		Destination.Place = DropoffPlace;
 		UDeliveryOrder* Order = NewObject<UDeliveryOrder>(GetTransientPackage());
-		Order->Initialize(FOrderId{ 7 }, PickupPlace, Destination);
+		Order->Initialize(FOrderId{ 7 }, CargoType, PickupPlace, Destination);
 		return Order;
 	}
 
@@ -55,6 +56,13 @@ void FDeliveryOrderSpec::Define()
 				TestTrue(TEXT("destination place"), Order->GetDestinations()[0].Place == DropoffPlace);
 				ExpectServed(TEXT("served"), *Order, false);
 			}
+		});
+
+		It("reports the cargo type it was initialized with", [this]()
+		{
+			const UCargoTypeDefinition* CargoType = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+			TestTrue(TEXT("cargo type"), MakeOrder(CargoType)->GetCargoType() == CargoType);
+			TestNull(TEXT("no cargo type"), MakeOrder()->GetCargoType());
 		});
 
 		It("picks up an Offered order", [this]()

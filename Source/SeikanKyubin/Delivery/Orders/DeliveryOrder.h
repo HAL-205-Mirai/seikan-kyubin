@@ -5,6 +5,8 @@
 #include "UObject/Object.h"
 #include "DeliveryOrder.generated.h"
 
+class UCargoTypeDefinition;
+
 /** One delivery order: Offered -> Carrying -> Completed, and Carrying -> Offered on a drop. Knows no actor. */
 UCLASS()
 class SEIKANKYUBIN_API UDeliveryOrder : public UObject
@@ -12,7 +14,8 @@ class SEIKANKYUBIN_API UDeliveryOrder : public UObject
 	GENERATED_BODY()
 
 public:
-	void Initialize(FOrderId InId, const FDeliveryPlaceRef& InPickupPlace, const FDeliveryDestination& InDestination);
+	void Initialize(FOrderId InId, const UCargoTypeDefinition* InCargoType, const FDeliveryPlaceRef& InPickupPlace,
+		const FDeliveryDestination& InDestination);
 
 	bool TryPickUp();
 	bool TryReturnToOffered();
@@ -24,6 +27,7 @@ public:
 
 	FOrderId GetId() const { return Id; }
 	EOrderState GetState() const { return State; }
+	const UCargoTypeDefinition* GetCargoType() const { return CargoType; }
 	const FDeliveryPlaceRef& GetPickupPlace() const { return PickupPlace; }
 	const TArray<FDeliveryDestination>& GetDestinations() const { return Destinations; }
 
@@ -35,6 +39,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	EOrderState State = EOrderState::Offered;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TObjectPtr<const UCargoTypeDefinition> CargoType;
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	FDeliveryPlaceRef PickupPlace;

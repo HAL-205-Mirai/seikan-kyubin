@@ -9,21 +9,19 @@
 class APlanet;
 class ASKKBShipPawn;
 class UDeliveryEventsComponent;
+class UDeliveryOrder;
 class UDeliveryRouterComponent;
 class UOrderBoardComponent;
-class UStaticMesh;
 class UStaticMeshComponent;
-class UStellarSystemDefinition;
 struct FDeliveryFact;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogSpecialCargo, Log, All);
 
 /**
- * Special cargo run on player 0's ship: offers one order at a time between two random capturable planets of
- * HomeSystem on the owner's UOrderBoardComponent, and answers the round's facts with the delivery sites, the carried
- * cube and the score.
+ * Special cargo run on player 0's ship: answers the round's facts with the delivery sites, the carried cargo's look
+ * and the score. The orders come from the owner's UOrderDirectorComponent.
  */
-UCLASS(Config = Game, ClassGroup = (Delivery))
+UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API USpecialCargoRunComponent : public UActorComponent
 {
 	GENERATED_BODY()
@@ -43,22 +41,11 @@ private:
 
 	void HandleFact(const FDeliveryFact& Fact);
 	void BindToShip(ASKKBShipPawn* Ship);
-	void OfferNextOrder();
 	APlanet* FindPlanet(const FDeliveryPlaceRef& Place) const;
 	void SpawnSite(EDeliverySitePurpose Purpose, FOrderId OrderId, const FDeliveryPlaceRef& Place);
 	void DestroySite();
-	void AttachCarriedCube(ASKKBShipPawn& Ship);
-	void RemoveCarriedCube();
-
-	/**
-	 * The stellar system whose planets hold the run, from Config/DefaultGame.ini:
-	 * [/Script/SeikanKyubin.SpecialCargoRunComponent] HomeSystem=/Game/Stellar/DA_StellarSystem_Home.DA_StellarSystem_Home
-	 */
-	UPROPERTY(Config)
-	TSoftObjectPtr<UStellarSystemDefinition> HomeSystem;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UStaticMesh> CarriedCubeMesh;
+	void AttachCarriedCargo(ASKKBShipPawn& Ship, const UDeliveryOrder& Order);
+	void RemoveCarriedCargo();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UDeliveryEventsComponent> Events;
@@ -72,10 +59,6 @@ private:
 	FOrderId CurrentOrderId;
 	FDelegateHandle FactHandle;
 	TWeakObjectPtr<ADeliverySite> CurrentSite;
-	TWeakObjectPtr<UStaticMeshComponent> CarriedCube;
+	TWeakObjectPtr<UStaticMeshComponent> CarriedCargo;
 	TWeakObjectPtr<ASKKBShipPawn> BoundShip;
-
-	bool bWarnedNoPlanets = false;
-
-	FRandomStream Stream;
 };

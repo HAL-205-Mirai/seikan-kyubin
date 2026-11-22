@@ -23,7 +23,7 @@ BEGIN_DEFINE_SPEC(FDeliverySiteSpec, "SKKB.Delivery.Site",
 
 	FOrderId AddOrder()
 	{
-		return Round.Board->Add(PickupPlace, DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
+		return Round.Board->Add(nullptr, PickupPlace,DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
 	}
 
 	ADeliverySite* SpawnSite(EDeliverySitePurpose Purpose, FOrderId OrderId)

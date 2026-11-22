@@ -1,0 +1,37 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "GameplayTagContainer.h"
+#include "CargoTypeDefinition.generated.h"
+
+class UMaterialInterface;
+class UStaticMesh;
+
+USTRUCT(BlueprintType)
+struct FCarriedCargoLook
+{
+	GENERATED_BODY()
+
+	/** Mesh attached above the ship while the cargo is carried; empty attaches nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UStaticMesh> Mesh;
+	/** Replaces every material slot of Mesh; empty keeps the mesh's own materials. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UMaterialInterface> Material;
+	/** Location relative to the ship's visual root, in cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector RelativeOffset = FVector(0.0, 0.0, 200.0);
+	/** Scale of Mesh relative to the ship's visual root. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector Scale = FVector::OneVector;
+};
+
+/** One kind of cargo an order can carry: its identity and how it looks on the ship. */
+UCLASS(BlueprintType)
+class SEIKANKYUBIN_API UCargoTypeDefinition : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	/** Identifies the cargo type in facts and rules, e.g. Cargo.Type.Special. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(Categories="Cargo.Type")) FGameplayTag TypeId;
+	/** The look of the cargo while it is carried. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FCarriedCargoLook Look;
+};

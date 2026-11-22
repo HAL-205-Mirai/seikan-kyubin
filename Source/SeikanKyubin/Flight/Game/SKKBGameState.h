@@ -7,6 +7,7 @@
 class UDeliveryEventsComponent;
 class UDeliveryRouterComponent;
 class UOrderBoardComponent;
+class UOrderDirectorComponent;
 class USpecialCargoRunComponent;
 
 /** The match-wide state; it carries the delivery round and the special cargo run. */
@@ -21,6 +22,7 @@ public:
 	UDeliveryEventsComponent* GetDeliveryEvents() const { return DeliveryEvents; }
 	UOrderBoardComponent* GetOrderBoard() const { return OrderBoard; }
 	UDeliveryRouterComponent* GetDeliveryRouter() const { return DeliveryRouter; }
+	UOrderDirectorComponent* GetOrderDirector() const { return OrderDirector; }
 	USpecialCargoRunComponent* GetSpecialCargoRun() const { return SpecialCargoRun; }
 
 private:
@@ -32,6 +34,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TObjectPtr<UDeliveryRouterComponent> DeliveryRouter;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TObjectPtr<UOrderDirectorComponent> OrderDirector;
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TObjectPtr<USpecialCargoRunComponent> SpecialCargoRun;

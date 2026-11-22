@@ -9,4 +9,5 @@ namespace DeliveryTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CargoPickedUp);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CargoDropped);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CargoDelivered);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(CargoTypeSpecial);
 }

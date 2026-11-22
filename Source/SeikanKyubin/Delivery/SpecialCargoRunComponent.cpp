@@ -1,36 +1,27 @@
 #include "Delivery/SpecialCargoRunComponent.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
-#include "Delivery/SpecialCargoRun.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
 #include "Stellar/StellarSystemActor.h"
 #include "Stellar/StellarSystemDefinition.h"
-#include "UObject/ConstructorHelpers.h"
 
 DEFINE_LOG_CATEGORY(LogSpecialCargo);
-
-namespace SpecialCargoRunComponentPrivate
-{
-	const TCHAR* CarriedCubeMeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
-	const FVector CarriedCubeOffsetCm(0.0, 0.0, 200.0);
-}
 
 USpecialCargoRunComponent::USpecialCargoRunComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bTickEvenWhenPaused = false;
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(SpecialCargoRunComponentPrivate::CarriedCubeMeshPath);
-	CarriedCubeMesh = CubeFinder.Object;
 }
 
 void USpecialCargoRunComponent::BeginPlay()
@@ -41,9 +32,6 @@ void USpecialCargoRunComponent::BeginPlay()
 	Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
 	Router = GetOwner()->FindComponentByClass<UDeliveryRouterComponent>();
 	FactHandle = Events->OnFact.AddUObject(this, &USpecialCargoRunComponent::HandleFact);
-
-	Stream.GenerateNewSeed();
-	OfferNextOrder();
 }
 
 void USpecialCargoRunComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -51,7 +39,7 @@ void USpecialCargoRunComponent::EndPlay(const EEndPlayReason::Type EndPlayReason
 	Events->OnFact.Remove(FactHandle);
 	BindToShip(nullptr);
 	DestroySite();
-	RemoveCarriedCube();
+	RemoveCarriedCargo();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -64,10 +52,6 @@ void USpecialCargoRunComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	if (Ship != BoundShip.Get())
 	{
 		BindToShip(Ship);
-	}
-	if (!CurrentOrderId.IsValid())
-	{
-		OfferNextOrder();
 	}
 }
 
@@ -99,7 +83,7 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 		DestroySite();
 		if (ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(Fact.Ship.Get()))
 		{
-			AttachCarriedCube(*Ship);
+			AttachCarriedCargo(*Ship, *Order);
 		}
 		const FDeliveryPlaceRef& Dropoff = Order->GetDestinations()[0].Place;
 		UE_LOG(LogSpecialCargo, Log, TEXT("Picked up at %s; deliver to %s"),
@@ -108,7 +92,7 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoDelivered)
 	{
-		RemoveCarriedCube();
+		RemoveCarriedCargo();
 		const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(Fact.Ship.Get());
 		if (USKKBScoreComponent* Score = Ship ? Ship->GetScoreComponent() : nullptr)
 		{
@@ -120,11 +104,10 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	else if (Fact.Type == DeliveryTags::OrderCompleted)
 	{
 		CurrentOrderId = FOrderId();
-		OfferNextOrder();
 	}
 	else if (Fact.Type == DeliveryTags::CargoDropped)
 	{
-		RemoveCarriedCube();
+		RemoveCarriedCargo();
 		DestroySite();
 		UE_LOG(LogSpecialCargo, Log, TEXT("Dropped; pick up again at %s"), *Fact.Place.PlanetId.ToString());
 		SpawnSite(EDeliverySitePurpose::Pickup, Fact.OrderId, Fact.Place);
@@ -143,47 +126,6 @@ void USpecialCargoRunComponent::BindToShip(ASKKBShipPawn* Ship)
 		Ship->OnReset.AddDynamic(this, &USpecialCargoRunComponent::HandleShipReset);
 	}
 	HandleShipReset();
-}
-
-void USpecialCargoRunComponent::OfferNextOrder()
-{
-	const UStellarSystemDefinition* Definition = HomeSystem.LoadSynchronous();
-	TArray<APlanet*> Candidates;
-	if (Definition)
-	{
-		for (TActorIterator<AStellarSystemActor> It(GetWorld()); It; ++It)
-		{
-			if (It->Definition != Definition)
-			{
-				continue;
-			}
-			for (const TPair<FName, TObjectPtr<APlanet>>& Entry : It->GetPlanets())
-			{
-				if (IsValid(Entry.Value) && Entry.Value->CanCapture())
-				{
-					Candidates.Add(Entry.Value);
-				}
-			}
-		}
-	}
-
-	const TOptional<FSpecialCargoPair> Pair = SpecialCargoRun::PickDistinctPair(Candidates.Num(), Stream);
-	if (!Pair)
-	{
-		if (!bWarnedNoPlanets)
-		{
-			bWarnedNoPlanets = true;
-			UE_LOG(LogSpecialCargo, Warning, TEXT("Home system '%s' has %d capturable planets in this world; the run needs 2"),
-				*HomeSystem.ToString(), Candidates.Num());
-		}
-		return;
-	}
-
-	const FName SystemId = Definition->GetFName();
-	FDeliveryDestination Destination;
-	Destination.Kind = EDestinationKind::ShipArrival;
-	Destination.Place = { SystemId, Candidates[Pair->DeliveryIndex]->PlanetId };
-	Board->Add({ SystemId, Candidates[Pair->PickupIndex]->PlanetId }, Destination);
 }
 
 APlanet* USpecialCargoRunComponent::FindPlanet(const FDeliveryPlaceRef& Place) const
@@ -226,24 +168,39 @@ void USpecialCargoRunComponent::DestroySite()
 	CurrentSite.Reset();
 }
 
-void USpecialCargoRunComponent::AttachCarriedCube(ASKKBShipPawn& Ship)
+void USpecialCargoRunComponent::AttachCarriedCargo(ASKKBShipPawn& Ship, const UDeliveryOrder& Order)
 {
-	RemoveCarriedCube();
-	UStaticMeshComponent* Cube = NewObject<UStaticMeshComponent>(&Ship);
-	Cube->SetStaticMesh(CarriedCubeMesh);
-	Cube->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Cube->SetGenerateOverlapEvents(false);
-	Cube->SetupAttachment(Ship.GetVisualRoot());
-	Cube->SetRelativeLocation(SpecialCargoRunComponentPrivate::CarriedCubeOffsetCm);
-	Cube->RegisterComponent();
-	CarriedCube = Cube;
+	RemoveCarriedCargo();
+	const UCargoTypeDefinition* CargoType = Order.GetCargoType();
+	UStaticMesh* Mesh = CargoType ? CargoType->Look.Mesh.LoadSynchronous() : nullptr;
+	if (!Mesh)
+	{
+		return;
+	}
+	const FCarriedCargoLook& Look = CargoType->Look;
+	UStaticMeshComponent* Cargo = NewObject<UStaticMeshComponent>(&Ship);
+	Cargo->SetStaticMesh(Mesh);
+	if (UMaterialInterface* Material = Look.Material.LoadSynchronous())
+	{
+		for (int32 Slot = 0; Slot < Cargo->GetNumMaterials(); ++Slot)
+		{
+			Cargo->SetMaterial(Slot, Material);
+		}
+	}
+	Cargo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Cargo->SetGenerateOverlapEvents(false);
+	Cargo->SetupAttachment(Ship.GetVisualRoot());
+	Cargo->SetRelativeLocation(Look.RelativeOffset);
+	Cargo->SetRelativeScale3D(Look.Scale);
+	Cargo->RegisterComponent();
+	CarriedCargo = Cargo;
 }
 
-void USpecialCargoRunComponent::RemoveCarriedCube()
+void USpecialCargoRunComponent::RemoveCarriedCargo()
 {
-	if (UStaticMeshComponent* Cube = CarriedCube.Get())
+	if (UStaticMeshComponent* Cargo = CarriedCargo.Get())
 	{
-		Cube->DestroyComponent();
+		Cargo->DestroyComponent();
 	}
-	CarriedCube.Reset();
+	CarriedCargo.Reset();
 }

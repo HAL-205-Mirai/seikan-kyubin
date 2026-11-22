@@ -1,9 +1,13 @@
 #include "Delivery/Orders/DeliveryOrder.h"
 
-void UDeliveryOrder::Initialize(FOrderId InId, const FDeliveryPlaceRef& InPickupPlace, const FDeliveryDestination& InDestination)
+#include "Delivery/Orders/CargoTypeDefinition.h"
+
+void UDeliveryOrder::Initialize(FOrderId InId, const UCargoTypeDefinition* InCargoType, const FDeliveryPlaceRef& InPickupPlace,
+	const FDeliveryDestination& InDestination)
 {
 	Id = InId;
 	State = EOrderState::Offered;
+	CargoType = InCargoType;
 	PickupPlace = InPickupPlace;
 	Destinations = { InDestination };
 }

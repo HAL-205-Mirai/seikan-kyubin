@@ -3,6 +3,7 @@
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
+#include "Delivery/Round/OrderDirectorComponent.h"
 #include "Delivery/SpecialCargoRunComponent.h"
 
 ASKKBGameState::ASKKBGameState()
@@ -10,5 +11,6 @@ ASKKBGameState::ASKKBGameState()
 	DeliveryEvents = CreateDefaultSubobject<UDeliveryEventsComponent>(TEXT("DeliveryEvents"));
 	OrderBoard = CreateDefaultSubobject<UOrderBoardComponent>(TEXT("OrderBoard"));
 	DeliveryRouter = CreateDefaultSubobject<UDeliveryRouterComponent>(TEXT("DeliveryRouter"));
+	OrderDirector = CreateDefaultSubobject<UOrderDirectorComponent>(TEXT("OrderDirector"));
 	SpecialCargoRun = CreateDefaultSubobject<USpecialCargoRunComponent>(TEXT("SpecialCargoRun"));
 }

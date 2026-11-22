@@ -6,6 +6,7 @@
 #include "OrderBoardComponent.generated.h"
 
 class APawn;
+class UCargoTypeDefinition;
 class UDeliveryEventsComponent;
 class UDeliveryOrder;
 struct FGameplayTag;
@@ -20,7 +21,7 @@ class SEIKANKYUBIN_API UOrderBoardComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	FOrderId Add(const FDeliveryPlaceRef& PickupPlace, const FDeliveryDestination& Destination);
+	FOrderId Add(const UCargoTypeDefinition* CargoType, const FDeliveryPlaceRef& PickupPlace, const FDeliveryDestination& Destination);
 	bool TryPickup(FOrderId OrderId, APawn* Ship);
 	bool ReturnToOffered(FOrderId OrderId, APawn* Ship);
 	bool Complete(FOrderId OrderId);

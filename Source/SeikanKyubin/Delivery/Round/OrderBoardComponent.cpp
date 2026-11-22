@@ -4,11 +4,12 @@
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 
-FOrderId UOrderBoardComponent::Add(const FDeliveryPlaceRef& PickupPlace, const FDeliveryDestination& Destination)
+FOrderId UOrderBoardComponent::Add(const UCargoTypeDefinition* CargoType, const FDeliveryPlaceRef& PickupPlace,
+	const FDeliveryDestination& Destination)
 {
 	const FOrderId Id{ NextOrderValue++ };
 	UDeliveryOrder* Order = NewObject<UDeliveryOrder>(this);
-	Order->Initialize(Id, PickupPlace, Destination);
+	Order->Initialize(Id, CargoType, PickupPlace, Destination);
 	Orders.Add(Order);
 	Publish(DeliveryTags::OrderOffered, nullptr, Id, PickupPlace);
 	return Id;
