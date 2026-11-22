@@ -139,16 +139,15 @@ The drift values are the prototype's (decision 2 of #3): `DriftMinSpeed` 8, `Dri
 speed cap would sit above it, so entering a drift would speed the ship up. They are ordinary `Control.*` values,
 so a PIE edit reaches them like any other, e.g. `skkb.Tune DriftMaxSpeed 45`.
 
-The camera is the plugin's chase camera at the prototype's distances: `bChaseCamera` on, `ArmLength` 14 m behind and
-`CameraHeight` 2.5 m above (the team's choice of 2026-11-03, replacing decision 9's spring arm at 5.5 m / 1 m). The
-camera lags further behind at speed: about 20.2 m at 60 m/s and 24.1 m at 100 m/s. It has inertia, which the prototype's
-does not: `CameraPositionDamping` 0.6 on the position, and a view that runs ahead of turns (`bCameraLookLeads`) at
-`CameraLookLagSpeed` 12 with `CameraLookDamping` 0.6, at most `CameraLookMaxOffsetDeg` 8°. Flown, the ship swings to the
-outside of a hard turn by about 4 percent of the way to the screen's edge, 6 to 7 in a drift, and it is back on the
-centre once the turn ends. `skkb.Tune bCameraLookLeads false` gives the other way, the ship leading into the turn.
-Aiming (right mouse, LT) takes the inertia away: the view eases back onto the ship in about 0.25 s and stays there,
-so the crosshair does not swing past the aim (`BlockCameraInertia`, below). The
-plugin README's Camera section has the details. Try other distances in PIE with `skkb.Tune ArmLength 20`, or the spring arm with `skkb.Tune bChaseCamera false`.
+The chase camera frames the ship by speed: at rest 11 m and 100° (measured wingspan 15.8% of screen width at 16:9),
+at cruise 60 m/s 12 m and 110° (12.1%), at afterburner 100 m/s 13 m and 120° (9.3%), and at the 432 m/s star gate key
+14 m and 140° (5.5%). Height starts at 2.75 m and scales with distance. The 12.6° base tilt plus up to 2.2°
+speed tilt puts the ship below the crosshair. The ship-frame spring smooths turns and distance changes without
+trailing straight flight. Look-ahead is 0.28 s, capped at 12°, with a 10/s look spring and 0.6 damping; it builds
+at 3/s and releases at 10/s, making the ship swing inside then outside the turn. Try `skkb.Tune CameraLookAheadSec 0` for plain lead.
+Aiming (right mouse, LT) removes inertia and holds the current framing distance even through speed changes;
+release returns smoothly to the speed curve. Try `skkb.Tune ArmLengthGate 15` in PIE, or the spring arm with
+`skkb.Tune bChaseCamera false`. The plugin README's Camera section has the details.
 
 The free look (the mouse with the right button held, the button that also aims, or the right stick) orbits the ship
 freely (#52): `FreeLookYawLimit` and `FreeLookPitchLimit` are both 180, so the view turns all the way round and over
@@ -508,33 +507,35 @@ void UExampleShipModule::OnExampleAction()
 The flight owns the camera's field of view; a gameplay override is set by reason, like an input block:
 
 ```cpp
-Ship->SetFOVOverride(SKKBShipReasons::Aim, 107.51f); // ease the view to 107.51 deg while aiming
+Ship->SetFOVOverride(SKKBShipReasons::Aim, 88.f); // ease the view to 88 deg while aiming
 Ship->ClearFOVOverride(SKKBShipReasons::Aim);        // back to the flight's own FOV
 ```
 
 - The value is a horizontal field of view in degrees, the unit of `UCameraComponent::FieldOfView`; the view eases
   toward it at `FOVInterpSpeed`. Several reasons may be active: the one set last wins, and clearing every reason
-  returns to the flight's base FOV plus the afterburner bonus.
-- Aiming uses **107.51**: the prototype's 75° vertical FOV at 16:9, in UE horizontal degrees.
+  returns to the speed-keyed FOV.
+- Aiming uses **88°** horizontal.
 - The reason comes from `Ship/SKKBShipReasons.h` (`SKKBShipReasons::Aim`), like an input block's: in C++ a
   literal defeats the compile-time typo check, and a Blueprint call must copy the same text. Clearing a reason that
   is not set logs `ClearFOVOverride: no FOV override for reason '<Reason>'` under `LogFlightControl`, once per reason
   per process (the editor counts as one process, so a later PIE session stays silent); clearing an active reason is
   silent.
 
-Aiming also takes the chase camera's inertia away, by the same reason:
+Aiming also takes the chase camera's inertia away and holds framing, by the same reason:
 
 ```cpp
 Ship->BlockCameraInertia(SKKBShipReasons::Aim);   // no spring on the position, the view back on the ship
+Ship->HoldCameraFraming(SKKBShipReasons::Aim);    // keep the distance reached when aiming began
+Ship->ReleaseCameraFraming(SKKBShipReasons::Aim); // return smoothly to speed framing
 Ship->UnblockCameraInertia(SKKBShipReasons::Aim); // the inertia comes back
 ```
 
-`ASKKBPlayerController::StartAim` and `StopAim` do both, with the FOV override; the plugin README's Camera section
+`ASKKBPlayerController::StartAim` and `StopAim` manage the hold and block with the FOV override; the plugin README's Camera section
 has the details.
 
 Camera shake needs no ship hook: call `ClientStartCameraShake` on the player controller. The player camera manager
 adds that one-off shake on top of the view. The chase camera also shakes continuously, from
-`Control.CameraShakeAmplitude` (0.03 m here) and `Control.CameraBurnShakeAmplitude` (0.05 m): a slow shake that
+`Control.CameraShakeAmplitude` (0.0125 m here) and `Control.CameraBurnShakeAmplitude` (0.021 m): a slow shake that
 grows with the speed's share of the afterburner's top speed, and a fast one that grows from `TopSpeed` to that top
 speed. `ClientStartCameraShake` still works on top of it.
 

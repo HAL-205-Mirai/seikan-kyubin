@@ -139,7 +139,11 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
   `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free look, the chase
   camera: `bChaseCamera`, the inertia (`CameraPositionDamping`, `CameraLookLagSpeed`, `CameraLookDamping`,
   `CameraLookMaxOffsetDeg`, `bCameraLookLeads`), `CameraSpeedTiltDeg`, `CameraTiltInterpSpeed`, the shake (`CameraShakeAmplitude`,
-  `CameraBurnShakeAmplitude`), and the camera roll: `CameraRollMax`, `CameraRollDeadzone`, `CameraRollInterpSpeed`).
+  `CameraBurnShakeAmplitude`), framing (`bCameraFramingCurve`, `ArmLengthCruise`, `FOVCruise`, `ArmLengthBurn`,
+  `FOVBurn`, `ArmLengthGate`, `FOVGate`, `CameraFramingGateSpeedMs`, `CameraBaseTiltDeg`, `bCameraFollowInShipFrame`)
+  and look-ahead (`CameraLookAheadSec`, `CameraLookAheadBuildRate`, `CameraLookAheadReleaseRate`,
+  `bCameraLookAheadFromVelocity`), and the camera roll: `CameraRollMax`, `CameraRollDeadzone`,
+  `CameraRollInterpSpeed`).
 
 `TurnRate` (flat turn) and `PitchRate` are fixed rates in degrees per second, independent of speed; only the pitch
 limit slows the nose near `MaxPitch`. The model's extra pitch is held inside the same limit: body pitch plus model
@@ -459,25 +463,39 @@ along the arm. With `bChaseCamera` it flies the prototype's chase camera instead
   starts and stops softly and overshoots a little, the more the lower the value (0.6 overshoots about 16 percent of
   the distance when the ship stops dead). It still settles speed / `CameraLagSpeed` behind, now at any frame rate. 0,
   the default, is the plain lag above.
+- With `bCameraFollowInShipFrame`, the spring follows the boom offset relative to the ship: translation no longer
+  adds trailing distance, while turns and changes in boom length remain smoothed. It defaults off.
+- With `bCameraFramingCurve`, physical speed interpolates boom and horizontal FOV between rest (`ArmLength`,
+  `BaseFOV`), `TopSpeed` (`ArmLengthCruise`, `FOVCruise`), afterburner top speed (`ArmLengthBurn`, `FOVBurn`),
+  and `CameraFramingGateSpeedMs` (`ArmLengthGate`, `FOVGate`). Beyond the final key it holds; coincident keys
+  preserve the value reached from below. Height scales with boom length. The curve defaults off and replaces the
+  chase camera's afterburner FOV bonus when enabled; overrides still take priority.
 - By default the camera always looks at the ship with the horizon level, so the ship stays centred in turns and drifts;
   the camera roll still banks it in turns, as with the spring arm. The view tilts up by `CameraSpeedTiltDeg` (2°) at
-  the afterburner's top speed, easing at `CameraTiltInterpSpeed`.
+  the afterburner's top speed, easing at `CameraTiltInterpSpeed`. `CameraBaseTiltDeg` adds an upward tilt even at rest;
+  their sum is capped at 30°.
 - `CameraLookLagSpeed` and `CameraLookMaxOffsetDeg` above 0 let the view trail the ship: while the view turns the ship
   leads the centre by the turn rate / `CameraLookLagSpeed`, never further than `CameraLookMaxOffsetDeg`, and it returns
   to the centre once the turn ends, so a steady flight or a steady slide stays centred. `CameraLookDamping` is its
   damping ratio, as for the position; 0 is a plain lag with no overshoot. With `bCameraLookLeads` the view runs as far
   ahead of the turn instead, so the ship swings to the outside, as if its inertia carried it on. A wide view shows
   little of either: at a 128° FOV, 8° is 7 percent of the way from the centre to the screen's edge.
+- `CameraLookAheadSec` above 0 instead aims the look spring ahead by the smoothed heading turn rate times those
+  seconds, capped by `CameraLookMaxOffsetDeg`. Heading uses velocity at or above 2 m/s when
+  `bCameraLookAheadFromVelocity` is enabled, otherwise the nose. A slow `CameraLookAheadBuildRate` and fast
+  `CameraLookAheadReleaseRate` let the ship swing inside first, then settle outside, and return after the turn;
+  immediate look-ahead makes the initial inside swing much smaller. A zero rate is immediate. Look-ahead takes
+  precedence over `bCameraLookLeads` and defaults off.
 - The camera shakes continuously along the view's right and up: slow sines at `CameraShakeAmplitude` × the speed's
   share of the afterburner's top speed, and fast ones at `CameraBurnShakeAmplitude` × how far the speed is from
   `TopSpeed` to there. Both are 0 by default, so the plugin's own ships do not shake. The offset moves only what the
   camera shows, never `LocationCm`, so the lag stays smooth and the camera stays aimed at the ship.
-- The FOV widens with the speed, not with the lit afterburner: `BaseFOV` plus `AfterburnerFOVBonus` × the speed's
+- Without the curve, the FOV widens with speed: `BaseFOV` plus `AfterburnerFOVBonus` × the speed's
   share of the afterburner's top speed. An override still wins.
 - It reads the tuning (`ArmLength`, `CameraHeight`, `CameraLagSpeed`), not the spring arm's own properties:
   `TargetOffset`, `TargetArmLength`, `SocketOffset`, `CameraLagMaxDistance`, the lag substepping, the collision probe
   and `CameraRotationLagSpeed` do nothing while it is on. `ResetTo` and `TeleportTo` snap it to the new pose (at speed, that
-  snaps it in to the rest distance), and turning it off snaps the spring arm onto the ship.
+  snaps it to the current framing target), and turning it off snaps the spring arm onto the ship.
 
 The plugin's ships keep the spring arm; the game ship turns the chase camera on.
 
@@ -495,10 +513,10 @@ Ship->ClearFOVOverride(TEXT("Aim"));         // back to the flight's own FOV
 
 The value is a horizontal field of view in degrees, the unit of `UCameraComponent::FieldOfView`. The view eases
 toward it at `FOVInterpSpeed` and clamps it to 10–170; `GetFOVOverride` returns the value before that clamp, so an
-override of 200 reports 200 while the view shows 170. The sample's 107.51 is 75° vertical at 16:9 in horizontal
-degrees. Several reasons can be set at once: the one set last is the active one (setting a reason again moves it to
-the end), and once every reason is cleared the view follows the flight's own FOV again (`BaseFOV` plus the afterburner
-bonus, by the lit afterburner or, with the chase camera, by the speed). `ResetTo`
+override of 200 reports 200 while the view shows 170. The sample's 107.51 is an example (75° vertical at 16:9);
+the game aims at 88° horizontal. Several reasons can be set at once: the one set last is the active one (setting a
+reason again moves it to the end), and once every reason is cleared the view follows the flight's own FOV again (the speed curve when enabled,
+otherwise `BaseFOV` plus the afterburner bonus). `ResetTo`
 and `TeleportTo` keep the overrides, like they keep input blocks.
 
 Clearing a reason that is not set changes nothing and logs
@@ -522,6 +540,22 @@ about 0.25 s to 5 percent at 12, rather than jumping there, and grows back the s
 a reason twice still takes one unblock; `ResetTo` and `TeleportTo` keep the blocks. Unblocking a reason that is not
 set logs `UnblockCameraInertia: no camera inertia block for reason '<Reason>'` once per reason per process, as for
 `ClearFOVOverride`. The spring arm has no inertia of its own, so a block changes nothing without `bChaseCamera`.
+
+Gameplay can hold speed framing by reason while aiming:
+
+```cpp
+Ship->HoldCameraFraming(TEXT("Aim"));
+Ship->IsCameraFramingHeld();
+Ship->ReleaseCameraFraming(TEXT("Aim"));
+```
+
+With the curve enabled, the hold freezes the framing speed used for both distance and FOV, and captures the actual
+camera offset. The hold follows in the ship's frame in every mode, even while speed changes. Its direction eases back
+to the boom line at `CameraLagSpeed` while keeping the captured length. In world-follow mode the camera rises to the
+boom's angle while held. Releasing the last reason
+returns to the configured follow mode and speed curve. Multiple reasons compose, repeated holds are idempotent, and
+reset and teleport keep the reasons. This requires `UFlightChaseArmComponent` and the framing curve. Releasing a reason
+that is not held logs `ReleaseCameraFraming: no camera framing hold for reason '<Reason>'` once per reason per process.
 
 Camera shake needs no hook here: the engine's `PlayerCameraManager` adds it on top of the spring-arm view, so
 gameplay calls `ClientStartCameraShake` on the player controller directly.

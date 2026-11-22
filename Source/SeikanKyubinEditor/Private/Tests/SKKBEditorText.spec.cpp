@@ -695,6 +695,55 @@ void FSKKBEditorTextSpec::Define()
 		}
 	});
 
+	It("fails when a camera framing or look-ahead field has no Japanese", [this]()
+	{
+		FSKKBJapaneseTargets Targets;
+		Targets.Load(FPaths::ProjectContentDir());
+		TestTrue(TEXT("the Japanese property-name resource loads"), Targets.bPropertyNameTargetLoaded);
+		TestTrue(TEXT("the Japanese tooltip resource loads"), Targets.bToolTipTargetLoaded);
+		const TCHAR* const Fields[] = {
+			TEXT("ArmLength"), TEXT("CameraHeight"), TEXT("BaseFOV"), TEXT("bCameraLookLeads"),
+			TEXT("CameraLookMaxOffsetDeg"), TEXT("CameraLookLagSpeed"), TEXT("bChaseCamera"),
+			TEXT("CameraBaseTiltDeg"),
+			TEXT("bCameraFramingCurve"),
+			TEXT("ArmLengthCruise"),
+			TEXT("ArmLengthBurn"),
+			TEXT("ArmLengthGate"),
+			TEXT("FOVCruise"),
+			TEXT("FOVBurn"),
+			TEXT("FOVGate"),
+			TEXT("CameraFramingGateSpeedMs"),
+			TEXT("bCameraFollowInShipFrame"),
+			TEXT("CameraLookAheadSec"),
+			TEXT("CameraLookAheadBuildRate"),
+			TEXT("CameraLookAheadReleaseRate"),
+			TEXT("bCameraLookAheadFromVelocity"),
+		};
+		FInternationalization& I18N = FInternationalization::Get();
+		for (const TCHAR* FieldName : Fields)
+		{
+			const FProperty* Property = FFlightControlParams::StaticStruct()->FindPropertyByName(FName(FieldName));
+			if (!TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property)) { continue; }
+			I18N.SetCurrentCulture(TEXT("en"));
+			const FString EnglishName = Property->GetDisplayNameText().ToString();
+			const FString EnglishTip = Property->GetToolTipText().ToString();
+			I18N.SetCurrentCulture(TEXT("ja"));
+			const FText Name = Property->GetDisplayNameText();
+			const FText Tip = Property->GetToolTipText();
+			FString Translation;
+			TestTrue(*FString::Printf(TEXT("%s has a Japanese name"), FieldName), Targets.FindTranslation(Name, Translation));
+			if (SKKBShouldUseLocalizedPropertyNames())
+			{
+				TestNotEqual(*FString::Printf(TEXT("%s shows Japanese name"), FieldName), Name.ToString(), EnglishName);
+				if (!Translation.IsEmpty()) { TestEqualSensitive(FieldName, Name.ToString(), Translation); }
+			}
+			else { TestEqualSensitive(FieldName, Name.ToString(), EnglishName); }
+			TestTrue(*FString::Printf(TEXT("%s has a Japanese tooltip"), FieldName), Targets.FindTranslation(Tip, Translation));
+			TestNotEqual(*FString::Printf(TEXT("%s shows Japanese tooltip"), FieldName), Tip.ToString(), EnglishTip);
+			if (!Translation.IsEmpty()) { TestEqualSensitive(FieldName, Tip.ToString(), Translation); }
+		}
+	});
+
 	It("restores the whole culture state after a Japanese switch", [this]()
 	{
 		FInternationalization& I18N = FInternationalization::Get();

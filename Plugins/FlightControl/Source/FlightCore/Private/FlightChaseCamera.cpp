@@ -11,6 +11,8 @@ namespace
 
 	/** A view this close to vertical (|Z| of the unit view) has no horizon to keep level against world up. */
 	constexpr double MaxLevelViewZ = 0.999;
+	constexpr double ChaseVelocityHeadingThresholdCmS = 200.0;
+	constexpr double ChaseMaxHeadingRateRadS = 2.0 * PI;
 
 	/** The shake's rates, rad/s: the prototype's slow sines along the view's right and up, then its fast ones. */
 	constexpr double ChaseShakeRightRate = 7.1;
@@ -22,6 +24,14 @@ namespace
 	double EaseAlpha(double Rate, double Dt)
 	{
 		return Rate > 0.0 ? 1.0 - FMath::Exp(-Rate * Dt) : 1.0;
+	}
+
+	FVector StepChaseLeadRate(const FVector& Lead, const FVector& Previous, const FVector& Heading, double Dt, const FFlightControlParams& C)
+	{
+		if ((Previous | Heading) < FMath::Cos(FMath::Min(ChaseMaxHeadingRateRadS * Dt, PI))) return Lead;
+		const FVector Rate = (Previous ^ Heading) / Dt;
+		const double EaseRate = Rate.SizeSquared() > Lead.SizeSquared() ? C.CameraLookAheadBuildRate : C.CameraLookAheadReleaseRate;
+		return FMath::Lerp(Lead, Rate, EaseAlpha(FMath::Max(EaseRate, 0.0), Dt));
 	}
 
 	/**
@@ -59,6 +69,8 @@ namespace
 void FFlightChaseCamera::Reset()
 {
 	bStarted = false;
+	bFramingStarted = false;
+	bPreviousFramingHeld = false;
 }
 
 FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, const FQuat& FreeLook, double SpeedMs,
@@ -67,41 +79,109 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 	// The lag and the look follow the ship's own boom; the free look comes last, as a turn of the whole camera about the
 	// ship (#52). The player's hand moves the camera at once, on its sphere, so a fast swing never cuts in toward the
 	// ship, and the view turns with it rather than being aimed again, so going over the top never flips it.
-	const FRotator Boom = BoomRotation(Nose);
-	const FVector Desired = BoomPoint(ShipCm, Boom, C);
-	const float TiltTarget = FMath::Clamp(C.CameraSpeedTiltDeg, 0.f, FlightCoreLimits::MaxCameraSpeedTilt)
-		* static_cast<float>(SpeedRatio(SpeedMs, C));
-	const double LagSpeed = FMath::Max<double>(C.CameraLagSpeed, 0.0);
-	if (Dt > 0.f)
-	{
-		ShakeSeconds += Dt;
-	}
 	const bool bSnapNow = !bStarted || bSnap;
+	const bool bEffective = bSnapNow || Dt > 0.f;
+	FFlightControlParams Framing = C;
+	const bool bWasHeld = bPreviousFramingHeld;
+	const bool bCapture = C.bCameraFramingCurve && bEffective && bFramingHeld && (!bFramingStarted || !bWasHeld);
+	if (!C.bCameraFramingCurve && bEffective)
+	{
+		bFramingStarted = false;
+		bPreviousFramingHeld = false;
+	}
+	if (C.bCameraFramingCurve && bEffective)
+	{
+		const bool bFirst = !bFramingStarted;
+		if (bFirst || !bFramingHeld) FramingSpeedMs = SpeedMs;
+		float CurveArm, CurveFOV;
+		FramingAt(FramingSpeedMs, C, CurveArm, CurveFOV);
+		if (bFramingHeld && (bFirst || !bPreviousFramingHeld))
+		{
+			Framing.ArmLength = CurveArm;
+			Framing.CameraHeight = C.ArmLength > 0.f ? C.CameraHeight * CurveArm / C.ArmLength : C.CameraHeight;
+			const FVector Offset = bStarted ? LocationCm - PreviousShipCm : BoomPoint(FVector::ZeroVector, BoomRotation(Nose), Framing);
+			HeldOffsetLocal = (bStarted ? PreviousBoomRotation : BoomRotation(Nose).Quaternion()).UnrotateVector(Offset);
+			HeldArmM = static_cast<float>(FMath::Sqrt(FMath::Square(HeldOffsetLocal.X) + FMath::Square(HeldOffsetLocal.Y)) / FlightCoreMath::CmPerMeter);
+			VelocityCmS = FVector::ZeroVector;
+		}
+		bFramingStarted = true;
+		bPreviousFramingHeld = bFramingHeld;
+	}
+	if (C.bCameraFramingCurve && bFramingStarted)
+	{
+		float CurveArm, CurveFOV;
+		FramingAt(FramingSpeedMs, C, CurveArm, CurveFOV);
+		Framing.ArmLength = bFramingHeld && bPreviousFramingHeld ? HeldArmM : CurveArm;
+		Framing.CameraHeight = C.ArmLength > 0.f ? C.CameraHeight * Framing.ArmLength / C.ArmLength : C.CameraHeight;
+	}
+	const FRotator Boom = BoomRotation(Nose);
+	const bool bHolding = C.bCameraFramingCurve && bFramingHeld && bFramingStarted;
+	if (bHolding && bEffective)
+	{
+		const double HeldLength = HeldOffsetLocal.Size();
+		const FVector BoomDirection = Boom.Quaternion().UnrotateVector(BoomPoint(FVector::ZeroVector, Boom, Framing)).GetSafeNormal();
+		if (bSnapNow) HeldOffsetLocal = BoomDirection * HeldLength;
+		else if (!bCapture && HeldLength > UE_DOUBLE_SMALL_NUMBER)
+		{
+			const FVector Direction = FMath::Lerp(HeldOffsetLocal / HeldLength, BoomDirection,
+				EaseAlpha(FMath::Max<double>(C.CameraLagSpeed, 0.0), Dt)).GetSafeNormal();
+			if (!Direction.IsZero()) HeldOffsetLocal = Direction * HeldLength;
+		}
+	}
+	const FVector Desired = bHolding ? ShipCm + Boom.Quaternion().RotateVector(HeldOffsetLocal) : BoomPoint(ShipCm, Boom, Framing);
+	const bool bFollowShip = C.bCameraFollowInShipFrame || bHolding;
+	const float TiltTarget = FMath::Clamp(FMath::Clamp(C.CameraBaseTiltDeg, 0.f, FlightCoreLimits::MaxCameraSpeedTilt)
+		+ FMath::Clamp(C.CameraSpeedTiltDeg, 0.f, FlightCoreLimits::MaxCameraSpeedTilt)
+		* static_cast<float>(SpeedRatio(SpeedMs, C)), 0.f, FlightCoreLimits::MaxCameraSpeedTilt);
+	const double LagSpeed = FMath::Max<double>(C.CameraLagSpeed, 0.0);
+	if (Dt > 0.f) ShakeSeconds += Dt;
 	if (bSnapNow)
 	{
 		LocationCm = Desired;
 		VelocityCmS = FVector::ZeroVector;
-		PreviousBoomPointCm = Desired;
 		TiltDeg = TiltTarget;
 		bStarted = true;
 	}
 	else if (Dt > 0.f)
 	{
-		if (LagSpeed > 0.0)
+		if ((!bHolding && bWasHeld) || bFollowShip != bPreviousFollowInShipFrame)
 		{
-			// Blocked inertia drops the spring at once rather than easing its damping down: a smaller damping is a weaker
-			// spring that swings further, not a gentler one. The plain lag keeps the velocity, so the spring takes over
-			// smoothly when the block ends.
+			if (bFollowShip) { LocationCm = ShipCm + (LocationCm - PreviousShipCm); VelocityCmS = FVector::ZeroVector; }
+			else if (bWasHeld)
+			{
+				const FVector ShipStep = ShipCm - PreviousShipCm;
+				LocationCm += ShipStep;
+				VelocityCmS += ShipStep / Dt;
+			}
+			else VelocityCmS = FVector::ZeroVector;
+		}
+		else if (LagSpeed > 0.0)
+		{
 			const double Damping = bInertiaBlocked ? 0.0 : static_cast<double>(C.CameraPositionDamping);
-			StepFollow(LocationCm, VelocityCmS, PreviousBoomPointCm, Desired, LagSpeed, Damping, Dt);
+			if (bFollowShip)
+			{
+				FVector Relative = LocationCm - PreviousShipCm;
+				StepFollow(Relative, VelocityCmS, bCapture ? Relative : PreviousBoomPointCm - PreviousShipCm, Desired - ShipCm, LagSpeed, Damping, Dt);
+				// A changing held direction must not change distance in straight flight. Keep turn chord cuts intact.
+				if (bHolding && Boom.Quaternion().Equals(PreviousBoomRotation, 1e-8) && !Relative.IsNearlyZero())
+				{
+					const FVector Radial = Relative.GetSafeNormal();
+					Relative = Radial * HeldOffsetLocal.Size();
+					VelocityCmS -= Radial * (VelocityCmS | Radial);
+				}
+				LocationCm = ShipCm + Relative;
+			}
+			else StepFollow(LocationCm, VelocityCmS, PreviousBoomPointCm, Desired, LagSpeed, Damping, Dt);
 		}
-		else
-		{
-			LocationCm = Desired;
-			VelocityCmS = FVector::ZeroVector;
-		}
-		PreviousBoomPointCm = Desired;
+		else { LocationCm = Desired; VelocityCmS = FVector::ZeroVector; }
 		TiltDeg += (TiltTarget - TiltDeg) * static_cast<float>(EaseAlpha(FMath::Max<double>(C.CameraTiltInterpSpeed, 0.0), Dt));
+	}
+	if (bEffective)
+	{
+		PreviousBoomPointCm = Desired;
+		PreviousShipCm = ShipCm;
+		bPreviousFollowInShipFrame = bFollowShip;
+		PreviousBoomRotation = Boom.Quaternion();
 	}
 
 	// Aim from the lagged position, the horizon level against world up; a view straight up or down levels against the
@@ -112,9 +192,31 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 		View = Boom.Vector();
 	}
 	const FVector ToShip = View.GetSafeNormal();
-	UpdateLook(ToShip, Dt, bSnapNow, C);
+	const bool bFromVelocity = C.bCameraLookAheadFromVelocity && ShipVelocityCmS.SizeSquared() >= FMath::Square(ChaseVelocityHeadingThresholdCmS);
+	const FVector Heading = bFromVelocity ? ShipVelocityCmS.GetSafeNormal() : Nose.GetSafeNormal();
+	if (bSnapNow) LeadRate = FVector::ZeroVector;
+	else if (Dt > 0.f)
+	{
+		LeadRate = bFromVelocity == bPreviousHeadingFromVelocity
+			? StepChaseLeadRate(LeadRate, PreviousHeading, Heading, Dt, C)
+			: FMath::Lerp(LeadRate, FVector::ZeroVector, EaseAlpha(FMath::Max<double>(C.CameraLookAheadReleaseRate, 0.0), Dt));
+	}
+	if (bEffective)
+	{
+		PreviousHeading = Heading;
+		bPreviousHeadingFromVelocity = bFromVelocity;
+	}
+	FVector Target = ToShip;
+	const double LeadSpeed = LeadRate.Size();
+	if (C.CameraLookAheadSec > 0.f && LeadSpeed > UE_DOUBLE_SMALL_NUMBER)
+	{
+		const double Angle = FMath::Min(LeadSpeed * C.CameraLookAheadSec,
+			FMath::DegreesToRadians(FMath::Max<double>(C.CameraLookMaxOffsetDeg, 0.0)));
+		Target = FQuat(LeadRate / LeadSpeed, Angle).RotateVector(ToShip);
+	}
+	UpdateLook(ToShip, Target, Dt, bSnapNow, C);
 	// Leading is the trail mirrored across the line to the ship: as far ahead of the turn as the trail is behind it.
-	const FVector Shown = C.bCameraLookLeads
+	const FVector Shown = C.bCameraLookLeads && C.CameraLookAheadSec <= 0.f
 		? (ToShip * (2.0 * (LookDirection | ToShip)) - LookDirection).GetSafeNormal()
 		: LookDirection;
 	const FVector ViewDir = Shown.IsZero() ? ToShip : Shown;
@@ -132,8 +234,11 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 	FRotator Frame = Boom;
 	if (bLevelView)
 	{
-		const double DistanceCm = (LocationCm - ShipCm).Size();
-		const double HeightCm = static_cast<double>(C.CameraHeight) * FlightCoreMath::CmPerMeter;
+		const FVector OffsetCm = LocationCm - ShipCm;
+		const double DistanceCm = OffsetCm.Size();
+		const double HeightCm = C.bCameraFramingCurve || C.bCameraFollowInShipFrame
+			? OffsetCm | FRotationMatrix(Boom).GetUnitAxis(EAxis::Z)
+			: static_cast<double>(C.CameraHeight) * FlightCoreMath::CmPerMeter;
 		const double LookDownDeg = DistanceCm > UE_KINDA_SMALL_NUMBER
 			? FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(HeightCm / DistanceCm, -1.0, 1.0)))
 			: 0.0;
@@ -146,7 +251,7 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 	return Turn * Look * FRotator(TiltDeg, 0.0, 0.0).Quaternion();
 }
 
-void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapNow, const FFlightControlParams& C)
+void FFlightChaseCamera::UpdateLook(const FVector& ToShip, const FVector& Target, float Dt, bool bSnapNow, const FFlightControlParams& C)
 {
 	const double LagSpeed = FMath::Max<double>(C.CameraLookLagSpeed, 0.0);
 	const double MaxOffsetRad = FMath::DegreesToRadians(FMath::Max<double>(C.CameraLookMaxOffsetDeg, 0.0));
@@ -156,7 +261,11 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapN
 		LookOffsetScale = ScaleTarget;
 		LookDirection = ToShip;
 		LookVelocity = FVector::ZeroVector;
-		PreviousToShip = ToShip;
+		if (bSnapNow || Dt > 0.f)
+		{
+			PreviousToShip = ToShip;
+			PreviousLookTarget = ToShip;
+		}
 		return;
 	}
 	if (Dt <= 0.f)
@@ -169,7 +278,7 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapN
 	LookOffsetScale += (ScaleTarget - LookOffsetScale) * EaseAlpha(LagSpeed, Dt);
 	const double LimitRad = MaxOffsetRad * LookOffsetScale;
 
-	StepFollow(LookDirection, LookVelocity, PreviousToShip, ToShip, LagSpeed, C.CameraLookDamping, Dt);
+	StepFollow(LookDirection, LookVelocity, PreviousLookTarget, Target, LagSpeed, C.CameraLookDamping, Dt);
 	const FVector Unit = LookDirection.GetSafeNormal();
 	LookDirection = Unit.IsZero() ? ToShip : Unit;
 
@@ -182,6 +291,7 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapN
 		LookVelocity = (ToShip - PreviousToShip) / Dt;
 	}
 	PreviousToShip = ToShip;
+	PreviousLookTarget = Target;
 }
 
 FRotator FFlightChaseCamera::BoomRotation(const FVector& Nose)
@@ -230,11 +340,31 @@ FVector FFlightChaseCamera::ShakeOffsetCm(double Seconds, double SpeedMs, const 
 		FMath::Sin(Seconds * ChaseShakeUpRate) * Slow + FMath::Sin(Seconds * ChaseBurnUpRate) * Fast);
 }
 
+void FFlightChaseCamera::FramingAt(double SpeedMs, const FFlightControlParams& C, float& OutArmM, float& OutFOVDeg)
+{
+	const double Cruise = FlightControlMath::SpeedLimit(false, C);
+	const double Burn = FlightControlMath::SpeedLimit(true, C);
+	const double Speeds[] = { 0.0, Cruise, Burn, FMath::Max<double>(C.CameraFramingGateSpeedMs, Burn) };
+	const float Arms[] = { C.ArmLength, C.ArmLengthCruise, C.ArmLengthBurn, C.ArmLengthGate };
+	const float FOVs[] = { C.BaseFOV, C.FOVCruise, C.FOVBurn, C.FOVGate };
+	OutArmM = Arms[0]; OutFOVDeg = FOVs[0];
+	for (int32 I = 1; I < 4; ++I)
+	{
+		if (Speeds[I] <= Speeds[I-1]) continue;
+		const float Alpha = static_cast<float>(FMath::Clamp((SpeedMs - Speeds[I-1]) / (Speeds[I] - Speeds[I-1]), 0.0, 1.0));
+		OutArmM = FMath::Lerp(OutArmM, Arms[I], Alpha);
+		OutFOVDeg = FMath::Lerp(OutFOVDeg, FOVs[I], Alpha);
+		if (SpeedMs <= Speeds[I]) return;
+	}
+}
+
 float FFlightChaseCamera::TargetFOV(double SpeedMs, const FFlightControlParams& C, const TOptional<float>& OverrideFOV)
 {
+	float CurveArm = 0.f, CurveFOV = C.BaseFOV;
+	if (C.bCameraFramingCurve) FramingAt(SpeedMs, C, CurveArm, CurveFOV);
 	const float Target = OverrideFOV.IsSet()
 		? OverrideFOV.GetValue()
-		: C.BaseFOV + FMath::Max(C.AfterburnerFOVBonus, 0.f) * static_cast<float>(SpeedRatio(SpeedMs, C));
+		: C.bCameraFramingCurve ? CurveFOV : C.BaseFOV + FMath::Max(C.AfterburnerFOVBonus, 0.f) * static_cast<float>(SpeedRatio(SpeedMs, C));
 	return FMath::Clamp(Target, FlightCoreLimits::MinCameraFOV, FlightCoreLimits::MaxCameraFOV);
 }
 

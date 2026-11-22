@@ -40,6 +40,24 @@ BEGIN_DEFINE_SPEC(FFlightShipCameraSpec, "FlightControl.Ship.FlightShipCamera",
 		return Tuning;
 	}
 
+	UFlightControlTuning* FramingTuning()
+	{
+		UFlightControlTuning* T = GiveTuning(true);
+		auto& C = T->Control;
+		C.ArmLength = 7; C.ArmLengthCruise = 9; C.ArmLengthBurn = 10; C.ArmLengthGate = 14;
+		C.BaseFOV = 100; C.FOVCruise = 100; C.FOVBurn = 110; C.FOVGate = 115;
+		C.CameraFramingGateSpeedMs = 432; C.bCameraFramingCurve = true;
+		Ship->GetBody()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		return T;
+	}
+
+	void SetSpeed(double Speed)
+	{
+		const FVector Velocity(Speed * 100, 0, 0);
+		Ship->GetBody()->SetPhysicsLinearVelocity(Velocity);
+		TestTrue(TEXT("body physics velocity was set"), Ship->GetBody()->GetPhysicsLinearVelocity().Equals(Velocity, 0.01));
+	}
+
 	/** The camera's offset from the ship, cm. */
 	FVector CameraOffset() const
 	{
@@ -78,6 +96,116 @@ void FFlightShipCameraSpec::Define()
 		}
 		World = nullptr;
 		Ship = nullptr;
+	});
+
+	It("holds the chase camera's framing while any reason holds it, across ResetTo and TeleportTo", [this]()
+	{
+		if (!Ship) return;
+		FramingTuning(); SetSpeed(120); TickShipAndArm(1.f);
+		auto* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		Ship->HoldCameraFraming(TEXT("A")); Ship->HoldCameraFraming(TEXT("A")); Ship->HoldCameraFraming(TEXT("B"));
+		Ship->ReleaseCameraFraming(TEXT("A")); TickShipAndArm(1.f);
+		TestTrue(TEXT("B holds"), Ship->IsCameraFramingHeld() && Arm->GetChaseCamera().bFramingHeld);
+		const double HeldDistance = (Arm->GetChaseCamera().LocationCm - Ship->GetActorLocation()).Size();
+		Ship->ResetTo(FTransform::Identity); TickShipAndArm(1.f);
+		TestEqual(TEXT("distance after reset"), (Arm->GetChaseCamera().LocationCm-Ship->GetActorLocation()).Size(), HeldDistance, 1.0);
+		Ship->TeleportTo(FTransform(FVector(1000, 0, 0))); TickShipAndArm(1.f);
+		TestEqual(TEXT("distance after teleport"), (Arm->GetChaseCamera().LocationCm-Ship->GetActorLocation()).Size(), HeldDistance, 1.0);
+		TestTrue(TEXT("hold survives resets"), Ship->IsCameraFramingHeld() && Arm->GetChaseCamera().bFramingHeld);
+		Ship->ReleaseCameraFraming(TEXT("B")); TickShipAndArm(1.f);
+		TestFalse(TEXT("released"), Ship->IsCameraFramingHeld() || Arm->GetChaseCamera().bFramingHeld);
+	});
+
+	It("logs a release of a framing reason that is not held once per reason", [this]()
+	{
+		if (!Ship) return;
+		const FName A = FlightShipTest::UniqueReason(TEXT("MissingA"));
+		const FName B = FlightShipTest::UniqueReason(TEXT("MissingB"));
+		FlightShipTest::FLogCapture Capture(TEXT("LogFlightControl"));
+		Ship->ReleaseCameraFraming(A); Ship->ReleaseCameraFraming(A); Ship->ReleaseCameraFraming(B);
+		for (FName Reason : {A, B})
+		{
+			const FString Line = FString::Printf(TEXT("ReleaseCameraFraming: no camera framing hold for reason '%s'"), *Reason.ToString());
+			TestEqual(TEXT("one log per reason"), Capture.LinesContaining(ELogVerbosity::Log, Line).Num(), 1);
+		}
+	});
+
+	It("keeps the boom while held as the speed rises", [this]()
+	{
+		if (!Ship) return;
+		FramingTuning(); SetSpeed(120); TickShipAndArm(1.f);
+		auto* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		const double Before = (Arm->GetChaseCamera().PreviousBoomPointCm - Ship->GetActorLocation()).Size();
+		Ship->HoldCameraFraming(TEXT("Aim")); TickShipAndArm(1.f);
+		for (double Speed : {216.0, 432.0}) { SetSpeed(Speed); TickShipAndArm(1.f); TestEqual(TEXT("held boom"), (Arm->GetChaseCamera().PreviousBoomPointCm - Ship->GetActorLocation()).Size(), Before, 1.0); }
+		Ship->ReleaseCameraFraming(TEXT("Aim")); for (int32 I=0; I<180; ++I) TickShipAndArm(1.f/60);
+		TestEqual(TEXT("actual distance reaches gate key"), (Arm->GetChaseCamera().LocationCm - Ship->GetActorLocation()).Size(), FMath::Sqrt(FMath::Square(1400.0)+FMath::Square(500.0)), 1.0);
+	});
+
+	It("steps the FOV with the boom's framing sample", [this]()
+	{
+		if (!Ship) return;
+		auto* T = FramingTuning(); T->Control.FOVInterpSpeed = 0;
+		auto* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>(); auto* Camera = Ship->FindComponentByClass<UCameraComponent>();
+		SetSpeed(120); TickShipAndArm(1.f); TickShip(1.f); SetSpeed(216); Arm->TickComponent(1.f, LEVELTICK_All, nullptr);
+		TestEqual(TEXT("same frame burn FOV"), Camera->FieldOfView, T->Control.FOVBurn, 0.1f);
+		SetSpeed(120); TickShipAndArm(1.f); Ship->HoldCameraFraming(TEXT("Aim")); TickShipAndArm(1.f);
+		SetSpeed(432); TickShipAndArm(1.f); TestEqual(TEXT("held FOV"), Camera->FieldOfView, T->Control.FOVCruise, 0.1f);
+		Ship->ReleaseCameraFraming(TEXT("Aim")); TickShipAndArm(1.f); TestEqual(TEXT("released FOV"), Camera->FieldOfView, T->Control.FOVGate, 0.1f);
+		T->Control.FOVInterpSpeed = 4; Ship->SetFOVOverride(TEXT("Aim"), 80); TickShipAndArm(0.1f);
+		TestTrue(TEXT("override eases"), Camera->FieldOfView < T->Control.FOVGate && Camera->FieldOfView > 80);
+	});
+
+	It("drives only the pawn camera even beneath an intermediate component", [this]()
+	{
+		if (!Ship) return;
+		auto* T = FramingTuning(); T->Control.FOVInterpSpeed = 0;
+		auto* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		auto* Camera = Ship->FindComponentByClass<UCameraComponent>();
+		auto* Intermediate = NewObject<USceneComponent>(Ship); Intermediate->RegisterComponent(); Intermediate->AttachToComponent(Arm, FAttachmentTransformRules::KeepRelativeTransform);
+		Camera->AttachToComponent(Intermediate, FAttachmentTransformRules::KeepRelativeTransform);
+		auto* Other = NewObject<UCameraComponent>(Ship); Other->RegisterComponent(); Other->AttachToComponent(Arm, FAttachmentTransformRules::KeepRelativeTransform); Other->SetFieldOfView(63);
+		SetSpeed(216); TickShipAndArm(1.f);
+		TestEqual(TEXT("pawn camera FOV"), Camera->FieldOfView, 110.f, .1f);
+		TestEqual(TEXT("other camera unchanged"), Other->FieldOfView, 63.f, .1f);
+	});
+
+	It("feeds the body's velocity to the chase camera", [this]()
+	{
+		if (!Ship) return;
+		FramingTuning(); SetSpeed(216); TickShipAndArm(1.f);
+		auto* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		TestTrue(TEXT("velocity fed"), Arm->GetChaseCamera().ShipVelocityCmS.Equals(Ship->GetBody()->GetPhysicsLinearVelocity(), 0.01));
+	});
+
+	It("moves the ship-frame spring's state with a world origin shift", [this]()
+	{
+		if (!Ship) return;
+		auto* T = FramingTuning(); T->Control.bCameraFollowInShipFrame = true; T->Control.FOVInterpSpeed = 0;
+		SetSpeed(120); TickShipAndArm(1.f);
+		auto* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>(); auto* Camera = Ship->FindComponentByClass<UCameraComponent>();
+		const auto Before = Arm->GetChaseCamera(); const FVector Offset(1000, -2000, 300); const FVector BoomOffset = Before.LocationCm - Ship->GetActorLocation(); const float FOV = Camera->FieldOfView;
+		Ship->ApplyWorldOffset(Offset, false);
+		const auto& After = Arm->GetChaseCamera();
+		TestTrue(TEXT("previous ship shifted once"), After.PreviousShipCm.Equals(Before.PreviousShipCm + Offset, 1e-6));
+		TestTrue(TEXT("location shifted once"), After.LocationCm.Equals(Before.LocationCm + Offset, 1e-6));
+		TestTrue(TEXT("boom shifted once"), After.PreviousBoomPointCm.Equals(Before.PreviousBoomPointCm + Offset, 1e-6));
+		TickShipAndArm(1.f);
+		TestTrue(TEXT("no boom jump"), (Arm->GetChaseCamera().LocationCm - Ship->GetActorLocation()).Equals(BoomOffset, 1));
+		TestEqual(TEXT("no FOV jump"), Camera->FieldOfView, FOV, 0.1f);
+	});
+
+	It("keeps the lead rate across a world origin shift in a steady turn", [this]()
+	{
+		if (!Ship) return;
+		auto* T = FramingTuning(); T->Control.CameraLookAheadSec = .28f; T->Control.bCameraLookAheadFromVelocity = true;
+		auto* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>(); const float Dt=1.f/60;
+		for (int32 I=0; I<240; ++I) { Ship->GetBody()->SetPhysicsLinearVelocity(FRotator(0,I,0).Vector()*12000); TickShipAndArm(Dt); }
+		const FVector Before = Arm->GetChaseCamera().LeadRate;
+		TestTrue(TEXT("turn has lead rate"), Before.Size() > .1);
+		TestTrue(TEXT("origin shifted"), World->SetNewWorldOrigin(FIntVector(1000,-2000,300)));
+		Ship->GetBody()->SetPhysicsLinearVelocity(FRotator(0,240,0).Vector()*12000); TickShipAndArm(Dt);
+		TestTrue(TEXT("lead rate unchanged"), Arm->GetChaseCamera().LeadRate.Equals(Before, 1e-4));
 	});
 
 	It("keeps the spring arm without bChaseCamera: 14 m back, 2.5 m up, looking along the nose", [this]()

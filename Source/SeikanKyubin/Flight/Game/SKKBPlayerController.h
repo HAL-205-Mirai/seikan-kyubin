@@ -56,14 +56,14 @@ public:
 
 	/**
 	 * IA_Aim is held (right mouse, LT): the HUD shows aiming, the view narrows to AimFOVDeg, the chase camera loses its
-	 * inertia and a cargo launch aims at the camera's centre.
+	 * inertia, its framing is held, and a cargo launch aims at the camera's centre.
 	 */
 	bool IsAimHeld() const { return bAimHeld; }
 
-	/** IA_Aim's press: sets the latch, the ship's aim view override and its camera inertia block. */
+	/** IA_Aim's press: sets the latch, the view override, framing hold and camera inertia block. */
 	void StartAim();
 
-	/** IA_Aim's release, and every path that takes the cursor from it: clears the latch, the override and the block together. */
+	/** IA_Aim's release, and every path that takes the cursor from it: clears the latch, override, hold and block. */
 	void StopAim();
 
 protected:
@@ -80,9 +80,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> AimAction;
 
-	/** The ship's view while aiming; horizontal, like UCameraComponent::FieldOfView. 107.51 is 75 degrees vertical at 16:9. */
+	/** The ship's horizontal field of view while aiming, like UCameraComponent::FieldOfView. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input", meta = (ClampMin = "10", ClampMax = "170", Units = "deg"))
-	float AimFOVDeg = 107.51f;
+	float AimFOVDeg = 88.f;
 
 	/** IMC_Global, added above the ship's mapping contexts. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")

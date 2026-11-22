@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-21 14:55\n"
-"PO-Revision-Date: 2026-11-21 14:55\n"
+"POT-Creation-Date: 2026-11-21 15:47\n"
+"PO-Revision-Date: 2026-11-21 15:47\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -139,6 +139,27 @@ msgctxt "UObjectDisplayNames,FlightControlParams:ArmLength"
 msgid "Arm Length"
 msgstr "カメラ距離"
 
+#. Key:	FlightControlParams:ArmLengthBurn
+#. SourceLocation:	Meta-data for key DisplayName of member ArmLengthBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member ArmLengthBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:ArmLengthBurn"
+msgid "Arm Length Burn"
+msgstr "アフターバーナー時のカメラ距離"
+
+#. Key:	FlightControlParams:ArmLengthCruise
+#. SourceLocation:	Meta-data for key DisplayName of member ArmLengthCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member ArmLengthCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:ArmLengthCruise"
+msgid "Arm Length Cruise"
+msgstr "巡航時のカメラ距離"
+
+#. Key:	FlightControlParams:ArmLengthGate
+#. SourceLocation:	Meta-data for key DisplayName of member ArmLengthGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member ArmLengthGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:ArmLengthGate"
+msgid "Arm Length Gate"
+msgstr "高速道でのカメラ距離"
+
 #. Key:	FlightControlParams:AutoLevelGain
 #. SourceLocation:	Meta-data for key DisplayName of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -166,6 +187,27 @@ msgstr "基本点数"
 msgctxt "UObjectDisplayNames,FlightControlParams:bCameraCollisionTest"
 msgid "Camera Collision Test"
 msgstr "カメラの衝突判定"
+
+#. Key:	FlightControlParams:bCameraFollowInShipFrame
+#. SourceLocation:	Meta-data for key DisplayName of member bCameraFollowInShipFrame in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member bCameraFollowInShipFrame in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:bCameraFollowInShipFrame"
+msgid "Camera Follow in Ship Frame"
+msgstr "船基準で追従"
+
+#. Key:	FlightControlParams:bCameraFramingCurve
+#. SourceLocation:	Meta-data for key DisplayName of member bCameraFramingCurve in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member bCameraFramingCurve in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:bCameraFramingCurve"
+msgid "Camera Framing Curve"
+msgstr "速度でカメラ距離と視野角を変える"
+
+#. Key:	FlightControlParams:bCameraLookAheadFromVelocity
+#. SourceLocation:	Meta-data for key DisplayName of member bCameraLookAheadFromVelocity in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member bCameraLookAheadFromVelocity in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:bCameraLookAheadFromVelocity"
+msgid "Camera Look Ahead from Velocity"
+msgstr "進行方向から先読み"
 
 #. Key:	FlightControlParams:bCameraLookLeads
 #. SourceLocation:	Meta-data for key DisplayName of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -223,12 +265,26 @@ msgctxt "UObjectDisplayNames,SKKBExpressway:bShowGravityRangeInEditor"
 msgid "Show Gravity Range in Editor"
 msgstr "エディタに引力範囲を表示"
 
+#. Key:	FlightControlParams:CameraBaseTiltDeg
+#. SourceLocation:	Meta-data for key DisplayName of member CameraBaseTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraBaseTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraBaseTiltDeg"
+msgid "Camera Base Tilt Deg"
+msgstr "基本の見上げ角"
+
 #. Key:	FlightControlParams:CameraBurnShakeAmplitude
 #. SourceLocation:	Meta-data for key DisplayName of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectDisplayNames,FlightControlParams:CameraBurnShakeAmplitude"
 msgid "Camera Burn Shake Amplitude"
 msgstr "アフターバーナー時のカメラの揺れ幅"
+
+#. Key:	FlightControlParams:CameraFramingGateSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member CameraFramingGateSpeedMs in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraFramingGateSpeedMs in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraFramingGateSpeedMs"
+msgid "Camera Framing Gate Speed Ms"
+msgstr "高速道の基準速度"
 
 #. Key:	FlightControlParams:CameraHeight
 #. SourceLocation:	Meta-data for key DisplayName of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -243,6 +299,27 @@ msgstr "カメラ高さ"
 msgctxt "UObjectDisplayNames,FlightControlParams:CameraLagSpeed"
 msgid "Camera Lag Speed"
 msgstr "カメラ位置の追従速度"
+
+#. Key:	FlightControlParams:CameraLookAheadBuildRate
+#. SourceLocation:	Meta-data for key DisplayName of member CameraLookAheadBuildRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraLookAheadBuildRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraLookAheadBuildRate"
+msgid "Camera Look Ahead Build Rate"
+msgstr "先読みの増加速度"
+
+#. Key:	FlightControlParams:CameraLookAheadReleaseRate
+#. SourceLocation:	Meta-data for key DisplayName of member CameraLookAheadReleaseRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraLookAheadReleaseRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraLookAheadReleaseRate"
+msgid "Camera Look Ahead Release Rate"
+msgstr "先読みの戻り速度"
+
+#. Key:	FlightControlParams:CameraLookAheadSec
+#. SourceLocation:	Meta-data for key DisplayName of member CameraLookAheadSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraLookAheadSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraLookAheadSec"
+msgid "Camera Look Ahead Sec"
+msgstr "先読み時間"
 
 #. Key:	FlightControlParams:CameraLookDamping
 #. SourceLocation:	Meta-data for key DisplayName of member CameraLookDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -642,6 +719,27 @@ msgstr "流れの加速度"
 msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:FlowTopSpeedMs"
 msgid "Flow Top Speed Ms"
 msgstr "流れの最高速度"
+
+#. Key:	FlightControlParams:FOVBurn
+#. SourceLocation:	Meta-data for key DisplayName of member FOVBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FOVBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:FOVBurn"
+msgid "FOVBurn"
+msgstr "アフターバーナー時の視野角"
+
+#. Key:	FlightControlParams:FOVCruise
+#. SourceLocation:	Meta-data for key DisplayName of member FOVCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FOVCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:FOVCruise"
+msgid "FOVCruise"
+msgstr "巡航時の視野角"
+
+#. Key:	FlightControlParams:FOVGate
+#. SourceLocation:	Meta-data for key DisplayName of member FOVGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member FOVGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:FOVGate"
+msgid "FOVGate"
+msgstr "高速道での視野角"
 
 #. Key:	FlightControlParams:FOVInterpSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

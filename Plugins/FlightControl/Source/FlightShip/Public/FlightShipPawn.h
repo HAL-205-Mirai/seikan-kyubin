@@ -199,6 +199,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Flight|Camera") void UnblockCameraInertia(FName Reason);
 	/** True while any reason blocks the chase camera's inertia. */
 	UFUNCTION(BlueprintPure, Category = "Flight|Camera") bool IsCameraInertiaBlocked() const;
+	/**
+	 * Holds the chase camera's current framing and curve speed until ReleaseCameraFraming(Reason), e.g. while aiming.
+	 * Several reasons can hold it at once; holding a reason again changes nothing. Requires the framing curve and chase arm.
+	 * Releasing a reason that is not held logs once per reason per process under LogFlightControl.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Flight|Camera") void HoldCameraFraming(FName Reason);
+	UFUNCTION(BlueprintCallable, Category = "Flight|Camera") void ReleaseCameraFraming(FName Reason);
+	/** True while any reason holds the chase camera framing. */
+	UFUNCTION(BlueprintPure, Category = "Flight|Camera") bool IsCameraFramingHeld() const;
 
 protected:
 	virtual void OnFlightRelocated() {}
@@ -339,6 +348,7 @@ private:
 
 	/** Gameplay camera inertia blocks by reason (BlockCameraInertia). ResetTo and TeleportTo keep them too. */
 	TSet<FName> CameraInertiaBlocks;
+	TSet<FName> CameraFramingHolds;
 
 	/** The afterburner state the last tick reported: OnAfterburnerChanged fires when it changes. */
 	bool bAfterburnerLit = false;

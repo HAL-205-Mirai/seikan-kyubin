@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-21 14:41\n"
-"PO-Revision-Date: 2026-11-21 14:41\n"
+"POT-Creation-Date: 2026-11-21 15:47\n"
+"PO-Revision-Date: 2026-11-21 15:47\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -31,8 +31,8 @@ msgstr "アフターバーナー使用中に1秒あたりに消費するエネ�
 #. SourceLocation:	Meta-data for key ToolTip of member AfterburnerFOVBonus in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member AfterburnerFOVBonus in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:AfterburnerFOVBonus"
-msgid "Extra field of view, deg: while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it)."
-msgstr "追加の視野角（度）。アフターバーナー点灯中、または追尾カメラでアフターバーナー時の最高速度に達したときに広がります（速度の到達割合に応じて変化します）。"
+msgid "Extra field of view, deg (ignored by the chase camera framing curve): while the afterburner is lit, or with the chase camera at the afterburner's top speed (scaled by the speed's share of it)."
+msgstr "追加の視野角（度）。アフターバーナー点灯中、または追尾カメラでアフターバーナー時の最高速度に達したときに広がります（速度の到達割合に応じて変化します）。「速度でカメラ距離と視野角を変える」がオンのときは使いません。"
 
 #. Key:	FlightControlParams:AfterburnerMultiplier
 #. SourceLocation:	Meta-data for key ToolTip of member AfterburnerMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -73,8 +73,29 @@ msgstr "ALT 表示に使う下方へのトレース長（m）。"
 #. SourceLocation:	Meta-data for key ToolTip of member ArmLength in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member ArmLength in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:ArmLength"
-msgid "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom."
-msgstr "船の後方へのカメラ距離（m）。スプリングアームの長さ、または追尾カメラのブームの長さです。"
+msgid "The camera's distance behind the ship, m: the spring arm's length, or the chase camera's boom. With bCameraFramingCurve on, this is the rest key."
+msgstr "船の後方へのカメラ距離（m）。スプリングアームの長さ、または追尾カメラのブームの長さです。「速度でカメラ距離と視野角を変える」がオンのときは停止時の値です。"
+
+#. Key:	FlightControlParams:ArmLengthBurn
+#. SourceLocation:	Meta-data for key ToolTip of member ArmLengthBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member ArmLengthBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:ArmLengthBurn"
+msgid "Chase camera: boom length at the afterburner's top speed, m; used only when bCameraFramingCurve is on."
+msgstr "追尾カメラ：アフターバーナー時の最高速度でのカメラ距離（m）。「速度でカメラ距離と視野角を変える」がオンのときに使います。"
+
+#. Key:	FlightControlParams:ArmLengthCruise
+#. SourceLocation:	Meta-data for key ToolTip of member ArmLengthCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member ArmLengthCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:ArmLengthCruise"
+msgid "Chase camera: boom length at TopSpeed, m; used only when bCameraFramingCurve is on."
+msgstr "追尾カメラ：巡航時の最高速度でのカメラ距離（m）。「速度でカメラ距離と視野角を変える」がオンのときに使います。"
+
+#. Key:	FlightControlParams:ArmLengthGate
+#. SourceLocation:	Meta-data for key ToolTip of member ArmLengthGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member ArmLengthGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:ArmLengthGate"
+msgid "Chase camera: boom length at CameraFramingGateSpeedMs, m; used only when bCameraFramingCurve is on."
+msgstr "追尾カメラ：「高速道の基準速度」でのカメラ距離（m）。「速度でカメラ距離と視野角を変える」がオンのときに使います。"
 
 #. Key:	FlightControlParams:AutoLevelGain
 #. SourceLocation:	Meta-data for key ToolTip of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -87,8 +108,8 @@ msgstr "自動水平化：1度あたりに指示する角速度（1/秒）。機
 #. SourceLocation:	Meta-data for key ToolTip of member BaseFOV in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member BaseFOV in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:BaseFOV"
-msgid "Horizontal field of view, deg."
-msgstr "水平方向の視野角（度）。"
+msgid "Horizontal field of view, deg. With bCameraFramingCurve on, this is the rest key."
+msgstr "水平方向の視野角（度）。「速度でカメラ距離と視野角を変える」がオンのときは停止時の値です。"
 
 #. Key:	SKKBScoreEventParams:BasePoints
 #. SourceLocation:	Meta-data for key ToolTip of member BasePoints in SKKBScoreEventParams (type: FloatProperty, owner: SKKBScoreEventParams)
@@ -104,19 +125,40 @@ msgctxt "UObjectToolTips,FlightControlParams:bCameraCollisionTest"
 msgid "Spring arm collision probe. Off, as in the Jet prototype: with it on the view jitters against the hull."
 msgstr "スプリングアームの衝突判定です。Jet プロトタイプと同じくオフにしています。オンにすると船体との接触で視点が揺れます。"
 
+#. Key:	FlightControlParams:bCameraFollowInShipFrame
+#. SourceLocation:	Meta-data for key ToolTip of member bCameraFollowInShipFrame in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bCameraFollowInShipFrame in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bCameraFollowInShipFrame"
+msgid "Chase camera: spring the camera relative to the ship, removing translation from the lag."
+msgstr "追尾カメラ：船を基準に滑らかに追従します。一定速度で進む船が画面上で後ろにずれず、同じ位置に保たれます。"
+
+#. Key:	FlightControlParams:bCameraFramingCurve
+#. SourceLocation:	Meta-data for key ToolTip of member bCameraFramingCurve in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bCameraFramingCurve in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bCameraFramingCurve"
+msgid "Chase camera: use speed-keyed boom and FOV, starting at ArmLength and BaseFOV at rest; ignores AfterburnerFOVBonus."
+msgstr "追尾カメラ：カメラ距離と視野角を速度に応じて変えます。停止時は「カメラ距離」と「基本視野角」を使い、「アフターバーナー視野角増加」は使いません。"
+
+#. Key:	FlightControlParams:bCameraLookAheadFromVelocity
+#. SourceLocation:	Meta-data for key ToolTip of member bCameraLookAheadFromVelocity in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bCameraLookAheadFromVelocity in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bCameraLookAheadFromVelocity"
+msgid "Chase camera: use velocity heading when moving at least 2 m/s, otherwise the nose."
+msgstr "追尾カメラ：先読みに、2 m/s 以上では進行方向を使い、それ未満では船首の向きを使います。"
+
 #. Key:	FlightControlParams:bCameraLookLeads
 #. SourceLocation:	Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:bCameraLookLeads"
-msgid "Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so\nthe ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.\nOff: the view trails and the ship leads into the turn."
-msgstr "追尾カメラ：CameraLookLagSpeed と組み合わせると、視線は旋回に遅れる代わりに同じ量だけ先回りし、船は慣性で旋回の外側へ振れて、旋回が終わると中心へ戻ります。オフでは視線が遅れ、船が旋回の内側へ先行します。"
+msgid "Chase camera: with CameraLookLagSpeed, the view runs ahead of a turn by the same amount instead of trailing it, so\nthe ship swings to the outside of the turn, as if its inertia carried it on, and comes back once the turn ends.\nOff: the view trails and the ship leads into the turn. Ignored while CameraLookAheadSec is above 0."
+msgstr "追尾カメラ：CameraLookLagSpeed と組み合わせると、視線は旋回に遅れる代わりに同じ量だけ先回りし、船は慣性で旋回の外側へ振れて、旋回が終わると中心へ戻ります。オフでは視線が遅れ、船が旋回の内側へ先行します。「先読み時間」が 0 より大きいときは使いません。"
 
 #. Key:	FlightControlParams:bChaseCamera
 #. SourceLocation:	Meta-data for key ToolTip of member bChaseCamera in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member bChaseCamera in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:bChaseCamera"
-msgid "The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength\nbehind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns\nthe boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still\nbanks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with\nthe speed's share of the afterburner's top speed. It reads the tuning, not the spring arm's own properties: no\ncollision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit\nafterburner."
-msgstr "スプリングアームの代わりに、プロトタイプの追尾カメラを使います。カメラ自身の位置は、船の ArmLength 後方・CameraHeight 上方のブーム先を船の水平基準の向き（機首のヨーとピッチ、ロールなし。フリールックでブームが回ります）で追い、CameraLagSpeed で遅れて追従します。常に水平線を保って船を見ます（旋回時のカメラロールは残ります）。速度がアフターバーナー時の最高速度に近づくにつれて、視点は CameraSpeedTiltDeg 上を向き、視野角は AfterburnerFOVBonus 広がります。スプリングアーム自身の設定ではなくチューニングを読みます（衝突判定・CameraRotationLagSpeed・TargetOffset なし）。オフのときはスプリングアームを使い、視野角はアフターバーナー点灯時に広がります。"
+msgid "The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength\nbehind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns\nthe boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still\nbanks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with\nthe speed's share of the afterburner's top speed. With bCameraFramingCurve on, FOV follows the curve instead of AfterburnerFOVBonus. It reads the tuning, not the spring arm's own properties: no\ncollision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit\nafterburner."
+msgstr "スプリングアームの代わりに、プロトタイプの追尾カメラを使います。カメラ自身の位置は、船の ArmLength 後方・CameraHeight 上方のブーム先を船の水平基準の向き（機首のヨーとピッチ、ロールなし。フリールックでブームが回ります）で追い、CameraLagSpeed で遅れて追従します。常に水平線を保って船を見ます（旋回時のカメラロールは残ります）。速度がアフターバーナー時の最高速度に近づくにつれて、視点は CameraSpeedTiltDeg 上を向き、視野角は AfterburnerFOVBonus 広がります。「速度でカメラ距離と視野角を変える」がオンのとき、視野角は AfterburnerFOVBonus ではなくその設定に従います。スプリングアーム自身の設定ではなくチューニングを読みます（衝突判定・CameraRotationLagSpeed・TargetOffset なし）。オフのときはスプリングアームを使い、視野角はアフターバーナー点灯時に広がります。"
 
 #. Key:	FlightControlParams:bInvertPitch
 #. SourceLocation:	Meta-data for key ToolTip of member bInvertPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -146,6 +188,13 @@ msgctxt "UObjectToolTips,SKKBExpressway:bShowGravityRangeInEditor"
 msgid "Shows the gravity-range shells in the editor viewport; on by default, so the editor draws the same shells play\ncan turn on. Play ignores it: bShowGravityRange or skkb.Expressway.ShowFields decides there."
 msgstr "エディタのビューポートに引力範囲の殻を表示します。既定ではオンなので、エディタはゲーム中に表示できるのと\n同じ殻を描きます。ゲーム中はこのスイッチを使わず、bShowGravityRange または\nskkb.Expressway.ShowFields で決まります。"
 
+#. Key:	FlightControlParams:CameraBaseTiltDeg
+#. SourceLocation:	Meta-data for key ToolTip of member CameraBaseTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraBaseTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraBaseTiltDeg"
+msgid "Chase camera: upward tilt at rest, deg; adds to CameraSpeedTiltDeg, with the sum capped at 30 deg."
+msgstr "追尾カメラ：停止時に視点が上を向く角度（度）。船はその分だけ画面中央より下に表示されます。「速度に応じたカメラ傾き」と合わせて最大 30 度です。"
+
 #. Key:	FlightControlParams:CameraBurnShakeAmplitude
 #. SourceLocation:	Meta-data for key ToolTip of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraBurnShakeAmplitude in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -153,12 +202,19 @@ msgctxt "UObjectToolTips,FlightControlParams:CameraBurnShakeAmplitude"
 msgid "Chase camera: the fast buzz along the view's right and up at the afterburner's top speed, m, scaled by how far the speed is from TopSpeed to there. 0 = none."
 msgstr "追尾カメラ：アフターバーナー時の最高速度で、視線の右方向と上方向にかかる速い揺れ（m）。TopSpeed からその速度までの差の割合に比例します。0 で揺れません。"
 
+#. Key:	FlightControlParams:CameraFramingGateSpeedMs
+#. SourceLocation:	Meta-data for key ToolTip of member CameraFramingGateSpeedMs in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraFramingGateSpeedMs in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraFramingGateSpeedMs"
+msgid "Chase camera: speed of the last framing key, m/s; raised to the afterburner's top speed if lower. Used only when bCameraFramingCurve is on."
+msgstr "追尾カメラ：「高速道でのカメラ距離」と「高速道での視野角」になる速度（m/s）。目安は高速道の「流れの最高速度」に船自身の速度を足した値です。アフターバーナー時の最高速度より低い場合はその速度に合わせます。「速度でカメラ距離と視野角を変える」がオンのときに使います。"
+
 #. Key:	FlightControlParams:CameraHeight
 #. SourceLocation:	Meta-data for key ToolTip of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraHeight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraHeight"
-msgid "Camera height above the arm end (the chase camera's boom end), m."
-msgstr "アーム先端（追尾カメラではブーム先端）からのカメラの高さ（m）。"
+msgid "Camera height above the arm end (the chase camera's boom end), m. With bCameraFramingCurve on, this is the rest key and scales with the boom at every speed."
+msgstr "アーム先端（追尾カメラではブーム先端）からのカメラの高さ（m）。「速度でカメラ距離と視野角を変える」がオンのときは停止時の値で、どの速度でもブームの長さに比例して変わります。"
 
 #. Key:	FlightControlParams:CameraLagSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -166,6 +222,27 @@ msgstr "アーム先端（追尾カメラではブーム先端）からのカメ
 msgctxt "UObjectToolTips,FlightControlParams:CameraLagSpeed"
 msgid "How fast the camera catches up, 1/s: the spring arm's lagged origin, or the chase camera's own position (1 - e^(-speed x Dt) per step; 0 = no lag)."
 msgstr "カメラが追いつく速さ（1/秒）。スプリングアームの遅延した原点、または追尾カメラ自身の位置に使います（1ステップごとに 1 - e^(-speed × Dt)、0 で遅延なし）。"
+
+#. Key:	FlightControlParams:CameraLookAheadBuildRate
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLookAheadBuildRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLookAheadBuildRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLookAheadBuildRate"
+msgid "Chase camera: look-ahead rate ease while building, 1/s; 0 is immediate."
+msgstr "追尾カメラ：先読みが増える速さ（1/秒）。0 なら瞬時に変わります。"
+
+#. Key:	FlightControlParams:CameraLookAheadReleaseRate
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLookAheadReleaseRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLookAheadReleaseRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLookAheadReleaseRate"
+msgid "Chase camera: look-ahead rate ease while releasing, 1/s; 0 is immediate."
+msgstr "追尾カメラ：先読みが戻る速さ（1/秒）。0 なら瞬時に変わります。"
+
+#. Key:	FlightControlParams:CameraLookAheadSec
+#. SourceLocation:	Meta-data for key ToolTip of member CameraLookAheadSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraLookAheadSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraLookAheadSec"
+msgid "Chase camera: look ahead along the heading's turn rate, seconds; 0 disables it."
+msgstr "追尾カメラ：旋回方向を何秒先まで見るか（秒）。0 で無効です。"
 
 #. Key:	FlightControlParams:CameraLookDamping
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -178,15 +255,15 @@ msgstr "追尾カメラ：視線方向の減衰比（0〜1）。CameraPositionDa
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraLookLagSpeed"
-msgid "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship."
-msgstr "追尾カメラ：視線の向きが船に追従する速さ（1/秒）。視点が回転している間、船は旋回速度 ÷ この値だけ視線の中心より先行し、旋回が終わると中心へ戻ります。0 では視点は常に船の上にあります。"
+msgid "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship; look-ahead requires a value above 0."
+msgstr "追尾カメラ：視線の向きが船に追従する速さ（1/秒）。視点が回転している間、船は旋回速度 ÷ この値だけ視線の中心より先行し、旋回が終わると中心へ戻ります。0 では視点は常に船の上にあります。先読みを使うには 0 より大きい値が必要です。"
 
 #. Key:	FlightControlParams:CameraLookMaxOffsetDeg
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraLookMaxOffsetDeg"
-msgid "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. 0 = the view is always on the ship."
-msgstr "追尾カメラ：視点が船より遅れてよい最大角度（度）。どんなに強く旋回しても船が画面中央付近にとどまります。0 では視点は常に船の上にあります。"
+msgid "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship."
+msgstr "追尾カメラ：視点が船より遅れてよい最大角度（度）。どんなに強く旋回しても船が画面中央付近にとどまります。先読みの角度も制限します。0 では視点は常に船の上にあります。"
 
 #. Key:	FlightControlParams:CameraPositionDamping
 #. SourceLocation:	Meta-data for key ToolTip of member CameraPositionDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -565,6 +642,27 @@ msgstr "流れがトンネルに沿って船を加速する速さ（m/s²）。�
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:FlowTopSpeedMs"
 msgid "The flow's top speed along the tube, m/s; the ship's own speed adds to it. Raising it makes the expressway faster."
 msgstr "トンネルに沿う流れの最高速度（m/s）。船自身の速度はこれに足し合わされます。大きくすると高速道が速くなります。"
+
+#. Key:	FlightControlParams:FOVBurn
+#. SourceLocation:	Meta-data for key ToolTip of member FOVBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FOVBurn in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FOVBurn"
+msgid "Chase camera: field of view at the afterburner's top speed, deg; used only when bCameraFramingCurve is on."
+msgstr "追尾カメラ：アフターバーナー時の最高速度での視野角（度）。「速度でカメラ距離と視野角を変える」がオンのときに使います。"
+
+#. Key:	FlightControlParams:FOVCruise
+#. SourceLocation:	Meta-data for key ToolTip of member FOVCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FOVCruise in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FOVCruise"
+msgid "Chase camera: field of view at TopSpeed, deg; used only when bCameraFramingCurve is on."
+msgstr "追尾カメラ：巡航時の最高速度での視野角（度）。「速度でカメラ距離と視野角を変える」がオンのときに使います。"
+
+#. Key:	FlightControlParams:FOVGate
+#. SourceLocation:	Meta-data for key ToolTip of member FOVGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member FOVGate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:FOVGate"
+msgid "Chase camera: field of view at CameraFramingGateSpeedMs, deg; used only when bCameraFramingCurve is on."
+msgstr "追尾カメラ：「高速道の基準速度」での視野角（度）。「速度でカメラ距離と視野角を変える」がオンのときに使います。"
 
 #. Key:	FlightControlParams:FOVInterpSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member FOVInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

@@ -13,7 +13,7 @@
  */
 namespace SKKBShipReasons
 {
-	/** Aiming: eases the view to 107.51 degrees (see the ship README's field of view section). */
+	/** Aiming: eases the view to 88 degrees and holds framing (see the ship README). */
 	inline const FName Aim{TEXT("Aim")};
 
 	/** The expressway flow's carried velocity, m/s. */

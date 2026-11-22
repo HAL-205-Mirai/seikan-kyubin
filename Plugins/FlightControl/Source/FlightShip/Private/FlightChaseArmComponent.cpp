@@ -1,6 +1,7 @@
 #include "FlightChaseArmComponent.h"
 
 #include "Components/PrimitiveComponent.h"
+#include "Camera/CameraComponent.h"
 #include "FlightCoreMath.h"
 
 void UFlightChaseArmComponent::SetChase(bool bInChase, const FFlightBodyParams& InBody, const FFlightControlParams& InControl,
@@ -25,6 +26,7 @@ void UFlightChaseArmComponent::ApplyWorldOffset(const FVector& InOffset, bool bW
 		Chase.LocationCm += InOffset;
 		Chase.CameraLocationCm += InOffset;
 		Chase.PreviousBoomPointCm += InOffset;
+		Chase.PreviousShipCm += InOffset;
 	}
 }
 
@@ -47,8 +49,14 @@ void UFlightChaseArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoL
 	const FTransform ShipTransform = Parent ? Parent->GetComponentTransform() : GetComponentTransform();
 	const FVector Nose = FlightCoreMath::ControlToWorld(ShipTransform.GetRotation(), Body).GetForwardVector();
 	UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Parent);
-	const double SpeedMs = Primitive ? Primitive->GetPhysicsLinearVelocity().Size() / FlightCoreMath::CmPerMeter : 0.0;
+	Chase.ShipVelocityCmS = Primitive ? Primitive->GetPhysicsLinearVelocity() : FVector::ZeroVector;
+	const double SpeedMs = Chase.ShipVelocityCmS.Size() / FlightCoreMath::CmPerMeter;
 	const FQuat Rotation = Chase.Update(ShipTransform.GetLocation(), Nose, FreeLook, SpeedMs, DeltaTime, !bDoLocationLag, Control);
+	if (UCameraComponent* Camera = FOVCamera.Get())
+	{
+		Camera->SetFieldOfView(FFlightChaseCamera::UpdateFOV(Camera->FieldOfView,
+			Control.bCameraFramingCurve ? Chase.FramingSpeedMs : SpeedMs, DeltaTime, Control, OverrideFOV));
+	}
 
 	// The camera hangs on the arm's socket: hand it the chase camera's world transform the way the spring arm does.
 	// The shake moves only what the camera shows: the camera's own location stays on the smooth lagged path.
