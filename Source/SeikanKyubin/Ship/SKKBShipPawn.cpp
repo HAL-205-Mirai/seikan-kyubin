@@ -1,5 +1,6 @@
 #include "Ship/SKKBShipPawn.h"
 
+#include "Breakable/SKKBBreakerComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Chaos/PhysicsObjectInternalInterface.h"
 #include "Chaos/PBDRigidsEvolution.h"
@@ -268,6 +269,9 @@ ASKKBShipPawn::ASKKBShipPawn()
 		Part->SetVisibility(false, false);
 	}
 
+	// Breaks what the ship flies through; PostPhysics, so each sweep covers the frame's segment after the physics step.
+	Breaker = CreateDefaultSubobject<USKKBBreakerComponent>(TEXT("Breaker"));
+
 	// One scene component per attach point, named after it, on its row's parent; GetAttachPoint finds it by that
 	// name. Construction places them.
 	for (int32 Index = 0; Index < static_cast<int32>(ESKKBAttachPoint::Count); ++Index)
@@ -444,6 +448,13 @@ void ASKKBShipPawn::OnFlightRelocated()
 	// history, so the jump is not measured. The radar keeps its phase.
 	ModelMotion->ResetMotion();
 	Super::OnFlightRelocated();
+	// Nothing between where the ship was and where it landed was flown: the breaker records the landing and sweeps from
+	// there next frame. A relocation under the jump floor reads as ordinary flight otherwise, so this must stay before
+	// the early return below and before any sweep.
+	if (Breaker)
+	{
+		Breaker->ForgetPosition();
+	}
 	if (!BoundaryCallback) return;
 	BoundaryCallback->InvalidateContacts();
 	if (BoundaryVisual && WorldBoundaryMaterial)
@@ -876,6 +887,9 @@ void ASKKBShipPawn::ApplyShipTuning()
 	}
 	AppliedModelTransform = ModelTransform;
 	bHasAppliedModelTransform = true;
+
+	// The breaker sweeps the ship's own collision sphere: a rock that would have touched the hull breaks.
+	Breaker->RadiusCm = GetShipNumbers()->CollisionRadiusM * 100.f;
 
 	ApplyAttachPoints();
 

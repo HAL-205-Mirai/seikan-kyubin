@@ -27,6 +27,7 @@ class USKKBShipModelMotionComponent;
 class USKKBSpeedFxComponent;
 class USKKBTunnelFxComponent;
 class USKKBExpresswayRiderComponent;
+class USKKBBreakerComponent;
 
 /**
  * The visible model's parts: the hull (ShipModel) and the four meshes that hang on its sockets. A part with no mesh
@@ -98,6 +99,17 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBShipGlowComponent> Glow;
+
+	/**
+	 * Breaks the breakables along the path the ship flew since the last frame, with a sweep sphere of its collision
+	 * radius. It ticks in TG_PostPhysics (after the belt and the physics step); a relocation makes it forget where the
+	 * ship was, so a reset or a teleport never sweeps across the gap.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBBreakerComponent> Breaker;
+
+	UFUNCTION(BlueprintPure, Category = "Ship")
+	USKKBBreakerComponent* GetBreaker() const { return Breaker; }
 
 	/**
 	 * The game tuning this ship flies with: Tuning when it is a USKKBShipTuning, else USKKBShipTuning's class
