@@ -1,0 +1,62 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "DeliveryTypes.generated.h"
+
+USTRUCT()
+struct FOrderId
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	int32 Value = INDEX_NONE;
+
+	bool IsValid() const { return Value != INDEX_NONE; }
+	bool operator==(const FOrderId& Other) const { return Value == Other.Value; }
+	bool operator!=(const FOrderId& Other) const { return Value != Other.Value; }
+};
+
+/** A planet of a stellar system; SystemId is the system definition asset's name, e.g. DA_StellarSystem_Home. */
+USTRUCT()
+struct FDeliveryPlaceRef
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	FName SystemId;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	FName PlanetId;
+
+	bool operator==(const FDeliveryPlaceRef& Other) const { return SystemId == Other.SystemId && PlanetId == Other.PlanetId; }
+	bool operator!=(const FDeliveryPlaceRef& Other) const { return !(*this == Other); }
+};
+
+UENUM()
+enum class EDestinationKind : uint8
+{
+	ShipArrival
+};
+
+USTRUCT()
+struct FDeliveryDestination
+{
+	GENERATED_BODY()
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	EDestinationKind Kind = EDestinationKind::ShipArrival;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	FDeliveryPlaceRef Place;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	bool bServed = false;
+};
+
+UENUM()
+enum class EOrderState : uint8
+{
+	Offered,
+	Carrying,
+	Completed
+};

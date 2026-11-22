@@ -1,0 +1,38 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameStateBase.h"
+#include "SKKBGameState.generated.h"
+
+class UDeliveryEventsComponent;
+class UDeliveryRouterComponent;
+class UOrderBoardComponent;
+class USpecialCargoRunComponent;
+
+/** The match-wide state; it carries the delivery round and the special cargo run. */
+UCLASS()
+class SEIKANKYUBIN_API ASKKBGameState : public AGameStateBase
+{
+	GENERATED_BODY()
+
+public:
+	ASKKBGameState();
+
+	UDeliveryEventsComponent* GetDeliveryEvents() const { return DeliveryEvents; }
+	UOrderBoardComponent* GetOrderBoard() const { return OrderBoard; }
+	UDeliveryRouterComponent* GetDeliveryRouter() const { return DeliveryRouter; }
+	USpecialCargoRunComponent* GetSpecialCargoRun() const { return SpecialCargoRun; }
+
+private:
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TObjectPtr<UOrderBoardComponent> OrderBoard;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TObjectPtr<UDeliveryRouterComponent> DeliveryRouter;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TObjectPtr<USpecialCargoRunComponent> SpecialCargoRun;
+};

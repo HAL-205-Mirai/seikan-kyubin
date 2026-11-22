@@ -1,0 +1,44 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Delivery/Orders/DeliveryTypes.h"
+#include "UObject/Object.h"
+#include "DeliveryOrder.generated.h"
+
+/** One delivery order: Offered -> Carrying -> Completed, and Carrying -> Offered on a drop. Knows no actor. */
+UCLASS()
+class SEIKANKYUBIN_API UDeliveryOrder : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	void Initialize(FOrderId InId, const FDeliveryPlaceRef& InPickupPlace, const FDeliveryDestination& InDestination);
+
+	bool TryPickUp();
+	bool TryReturnToOffered();
+	bool TryMarkDestinationServed(EDestinationKind Kind, const FDeliveryPlaceRef& Place);
+	bool TryComplete();
+
+	bool HasUnservedDestination(EDestinationKind Kind, const FDeliveryPlaceRef& Place) const;
+	bool AreAllDestinationsServed() const;
+
+	FOrderId GetId() const { return Id; }
+	EOrderState GetState() const { return State; }
+	const FDeliveryPlaceRef& GetPickupPlace() const { return PickupPlace; }
+	const TArray<FDeliveryDestination>& GetDestinations() const { return Destinations; }
+
+private:
+	int32 FindUnservedDestinationIndex(EDestinationKind Kind, const FDeliveryPlaceRef& Place) const;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	FOrderId Id;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	EOrderState State = EOrderState::Offered;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	FDeliveryPlaceRef PickupPlace;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TArray<FDeliveryDestination> Destinations;
+};

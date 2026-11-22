@@ -1,0 +1,66 @@
+#include "Delivery/Round/OrderBoardComponent.h"
+
+#include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Round/DeliveryEventsComponent.h"
+#include "Delivery/Round/DeliveryTags.h"
+
+FOrderId UOrderBoardComponent::Add(const FDeliveryPlaceRef& PickupPlace, const FDeliveryDestination& Destination)
+{
+	const FOrderId Id{ NextOrderValue++ };
+	UDeliveryOrder* Order = NewObject<UDeliveryOrder>(this);
+	Order->Initialize(Id, PickupPlace, Destination);
+	Orders.Add(Order);
+	Publish(DeliveryTags::OrderOffered, nullptr, Id, PickupPlace);
+	return Id;
+}
+
+bool UOrderBoardComponent::TryPickup(FOrderId OrderId, APawn* Ship)
+{
+	UDeliveryOrder* Order = FindOrder(OrderId);
+	if (!Order || !Order->TryPickUp())
+	{
+		return false;
+	}
+	Publish(DeliveryTags::CargoPickedUp, Ship, OrderId, Order->GetPickupPlace());
+	return true;
+}
+
+bool UOrderBoardComponent::ReturnToOffered(FOrderId OrderId, APawn* Ship)
+{
+	UDeliveryOrder* Order = FindOrder(OrderId);
+	if (!Order || !Order->TryReturnToOffered())
+	{
+		return false;
+	}
+	Publish(DeliveryTags::CargoDropped, Ship, OrderId, Order->GetPickupPlace());
+	return true;
+}
+
+bool UOrderBoardComponent::Complete(FOrderId OrderId)
+{
+	UDeliveryOrder* Order = FindOrder(OrderId);
+	if (!Order || !Order->TryComplete())
+	{
+		return false;
+	}
+	Orders.Remove(Order);
+	Publish(DeliveryTags::OrderCompleted, nullptr, OrderId, Order->GetDestinations().Last().Place);
+	return true;
+}
+
+UDeliveryOrder* UOrderBoardComponent::FindOrder(FOrderId OrderId) const
+{
+	const TObjectPtr<UDeliveryOrder>* Found = Orders.FindByPredicate([OrderId](const UDeliveryOrder* Order)
+	{
+		return Order->GetId() == OrderId;
+	});
+	return Found ? Found->Get() : nullptr;
+}
+
+void UOrderBoardComponent::Publish(const FGameplayTag& Type, APawn* Ship, FOrderId OrderId, const FDeliveryPlaceRef& Place) const
+{
+	if (UDeliveryEventsComponent* Events = GetOwner()->FindComponentByClass<UDeliveryEventsComponent>())
+	{
+		Events->Publish(MakeDeliveryFact(GetWorld(), Type, Ship, OrderId, Place));
+	}
+}
