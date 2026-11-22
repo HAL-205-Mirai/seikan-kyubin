@@ -22,11 +22,8 @@ namespace SkyBlendMath
 	/** Between two systems: how far from their midpoint, along the line joining them, the farther sky's weight is FarWeight (0 < FarWeight <= 0.5). */
 	SEIKANKYUBIN_API double OffsetFromMidpointCm(double FarWeight, double TransitionLengthCm);
 
-	/**
-	 * The hues of the colours, each at luminance 1, mixed by their weights, so a brighter colour does not outweigh a dimmer one.
-	 * A colour without a weight counts for nothing, and no weights at all give white.
-	 */
-	SEIKANKYUBIN_API FLinearColor BlendHues(TConstArrayView<float> Weights, TConstArrayView<FLinearColor> Colours);
+	/** The slots of the two smallest distances, nearest first; equal distances keep slot order, and a single distance fills both. */
+	SEIKANKYUBIN_API TStaticArray<int32, 2> NearestTwoSlots(TConstArrayView<double> DistancesCm);
 
 	/** The colour's hue at the given luminance; black has no hue and gives grey. */
 	SEIKANKYUBIN_API FLinearColor AtLuminance(const FLinearColor& Colour, float Luminance);

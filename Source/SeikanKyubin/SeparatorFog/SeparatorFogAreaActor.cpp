@@ -49,11 +49,11 @@ namespace SeparatorFogAreaPrivate
 		return Stars;
 	}
 
-	/** The sky's hue at luminance 1; white in a level without a sky director. The material mixes it in by its SkyTintAmount. */
-	FLinearColor SkyHue(const UWorld& World)
+	/** The hues of the two skies nearest a point; white in a level without a sky director. */
+	TStaticArray<FLinearColor, 2> SkyHues(const UWorld& World, const FVector& Point)
 	{
 		const TActorIterator<ASkyDirector> Director(&World);
-		return Director ? Director->GetFogTint() : FLinearColor::White;
+		return Director ? Director->GetNearestFogTints(Point) : TStaticArray<FLinearColor, 2>(InPlace, FLinearColor::White);
 	}
 
 	bool IsMadeFromFogAreaMaterial(const UMaterialInterface& Material)
@@ -117,7 +117,7 @@ void ASeparatorFogArea::OnConstruction(const FTransform& Transform)
 	RebuildBounds();
 	PushPlacementParameters();
 	PushExpresswayParameters();
-	PushSkyHue();
+	PushSkyTintedColours();
 }
 
 void ASeparatorFogArea::BeginPlay()
@@ -127,17 +127,17 @@ void ASeparatorFogArea::BeginPlay()
 	RebuildBounds();
 	PushPlacementParameters();
 	PushExpresswayParameters();
-	PushSkyHue();
+	PushSkyTintedColours();
 }
 
 void ASeparatorFogArea::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	PushSkyHue();
 	if (GetWorld()->IsGameWorld()) return;
-	// In the editor the area, its material instance, the stars and the expressways can all change between frames.
+	// In the editor the area, its material instance, the stars, the skies and the expressways can all change between frames.
 	PushPlacementParameters();
 	PushExpresswayParameters();
+	PushSkyTintedColours();
 #if WITH_EDITOR
 	UpdateOverlappingAreas();
 	if (IsSelected()) DrawShapeOutline(OverlappingAreas.IsEmpty() ? FColor::Cyan : FColor::Red);
@@ -216,10 +216,26 @@ void ASeparatorFogArea::PushPlacementParameters()
 	Material->SetVectorParameterValue(FogAreaMaterialContract::StarB, Pack(Stars[1] - Origin));
 }
 
-void ASeparatorFogArea::PushSkyHue()
+void ASeparatorFogArea::PushSkyTintedColours()
 {
-	// Only the sky director's blend changes in play; an unchanged value costs a lookup, not a render update.
-	if (Material) Material->SetVectorParameterValue(FogAreaMaterialContract::SkyHue, SeparatorFogAreaPrivate::SkyHue(*GetWorld()));
+	if (!Material) return;
+	// Read from the parent: the area's own material already holds the tinted colours of the previous push.
+	const UMaterialInterface& Instance = *Material->Parent;
+	float TintAmount = 0.f;
+	FLinearColor CoreColor, EdgeColor, EdgeColorB;
+	Instance.GetScalarParameterValue(FogAreaMaterialContract::SkyTintAmount, TintAmount);
+	Instance.GetVectorParameterValue(FogAreaMaterialContract::CoreColor, CoreColor);
+	Instance.GetVectorParameterValue(FogAreaMaterialContract::EdgeColor, EdgeColor);
+	Instance.GetVectorParameterValue(FogAreaMaterialContract::EdgeColorB, EdgeColorB);
+
+	const TStaticArray<FLinearColor, 2> Hues = SeparatorFogAreaPrivate::SkyHues(*GetWorld(), GetActorLocation());
+	const float Amount = FMath::Clamp(TintAmount, 0.f, 1.f);
+	const FLinearColor Tint = FMath::Lerp(FLinearColor::White, Hues[0], Amount);
+	const FLinearColor TintB = FMath::Lerp(FLinearColor::White, Hues[1], Amount);
+	// Each rim colour takes the hue of one of the two nearest skies; the core takes both.
+	Material->SetVectorParameterValue(FogAreaMaterialContract::EdgeColor, EdgeColor * Tint);
+	Material->SetVectorParameterValue(FogAreaMaterialContract::EdgeColorB, EdgeColorB * TintB);
+	Material->SetVectorParameterValue(FogAreaMaterialContract::CoreColor, CoreColor * (0.5f * (Tint + TintB)));
 }
 
 void ASeparatorFogArea::PushShipParameters()

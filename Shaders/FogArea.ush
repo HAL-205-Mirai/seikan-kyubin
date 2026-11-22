@@ -369,10 +369,6 @@ float4 FogAreaMarch(FFogArea Area, float3 Origin, float3 End, float SceneDistanc
 	float4 RayA = FogAreaStarRay(Area, Middle, Area.StarA, Direction);
 	float4 RayB = FogAreaStarRay(Area, Middle, Area.StarB, Direction);
 	float3 StarColour = FogAreaStarColour(Area, RayA, Direction) + FogAreaStarColour(Area, RayB, Direction);
-	// A very low-frequency field drifts the rim colour between two hues, so the area reads as one nebula with regions
-	// of different gas. Its features are far wider than a ray's path through the area, so one sample serves the ray.
-	float Hue = smoothstep(0.3, 0.7, Noise.SampleLevel(NoiseSampler, (Middle + Area.NoiseOrigin) * Area.HueScale + float3(0.21, 0.47, Area.Time * 0.002), 0).r);
-	float3 Rim = lerp(Area.EdgeColor, Area.EdgeColorB, Hue * Area.HueAmount);
 	// Interleaved gradient noise, shifted by the golden ratio each frame, for temporal anti-aliasing to average.
 	float Jitter = frac(52.9829189 * frac(dot(PixelPosition, float2(0.06711056, 0.00583715))) + FrameIndex * 0.618034);
 	bool bNearCorridor = FogCorridorsNearRay(Area, Origin + Direction * Near, Origin + Direction * Far);
@@ -431,6 +427,11 @@ float4 FogAreaMarch(FFogArea Area, float3 Origin, float3 End, float SceneDistanc
 
 		// The stars cast no shadow inside the cloud: one more cover sample per star and step cost more than it showed.
 		float Lit = lerp(FogAreaStarScatter.x, FogAreaStarScatter.y, Cover);
+		// A low-frequency field drifts the rim colour between two hues, so the area reads as one nebula with regions of
+		// different gas. It is sampled where the gas is: a ray's path through an area spans several of its features, and
+		// one sample at the ray's middle gave neighbouring pixels unrelated hues, in hard-edged patches.
+		float Hue = smoothstep(0.3, 0.7, Noise.SampleLevel(NoiseSampler, (P + Area.NoiseOrigin) * Area.HueScale + float3(0.21, 0.47, Area.Time * 0.002), 0).r);
+		float3 Rim = lerp(Area.EdgeColor, Area.EdgeColorB, Hue * Area.HueAmount);
 		// The cloud interior is shaded; the rim catches more of the sky.
 		float3 Sky = lerp(Area.CoreColor, Rim, saturate(1.0 - Cloud + (1.0 - Detail) * 0.12));
 		float3 Radiance = Sky * Area.Ambient + StarColour * Lit * Area.StarLight + FogAreaShipLight(Area, Origin + Direction * SampleDistance);
@@ -452,19 +453,18 @@ float4 FogAreaMarch(FFogArea Area, float3 Origin, float3 End, float SceneDistanc
  * an instance's out-of-range value from breaking the march.
  */
 float4 FogAreaPixel(float3 Origin, float3 End, float SceneDistance, float2 PixelPosition, float FrameIndex, float Time,
-	float4 ExtentShape, float4 OriginSeed, float4 AxisXRing, float4 AxisYTube, float EdgeFadeCm, float3 StarA, float3 StarB, float3 SkyHue,
+	float4 ExtentShape, float4 OriginSeed, float4 AxisXRing, float4 AxisYTube, float EdgeFadeCm, float3 StarA, float3 StarB,
 	float CloudSizeCm, float Coverage, float Softness, float EdgeFalloff, float HazeAmount, float HazeFadeCm, float DetailSizeCm, float Erosion,
 	float3 DriftCmPerS,
 	float DensityPerCm, float EmissionPerCm, float Brightness, float Ambient, float StarLight, float PhaseG, float StarRangeCm,
 	float3 CoreColor, float3 EdgeColor, float3 EdgeColorB, float3 LitColor, float3 LitColorForward, float ForwardAmount,
-	float HueScalePerCm, float HueAmount, float SkyTintAmount,
+	float HueScalePerCm, float HueAmount,
 	float DistanceFogStartCm, float DistanceFogDensityPerCm, float DistanceFogMax, float AerialDesaturate, float AerialTintAmount,
 	float MaxSteps, float StepCm, float StepGrowth,
 	float4 FlowWindow, float4 FlowSettings, float4 FlowSwirl, float4 ShipLight, float4 ShipLightAim, float3 ShipLightColor,
 	float4 CorridorA0, float4 CorridorB0, float4 CorridorA1, float4 CorridorB1, float4 CorridorClear,
 	Texture3D Noise, SamplerState NoiseSampler, Texture2D Flow, SamplerState FlowSampler)
 {
-	float3 SkyTint = lerp(1.0, SkyHue, saturate(SkyTintAmount));
 	FFogArea Area;
 	Area.Shape = int(ExtentShape.w + 0.5);
 	Area.Extent = ExtentShape.xyz;
@@ -495,9 +495,9 @@ float4 FogAreaPixel(float3 Origin, float3 End, float SceneDistance, float2 Pixel
 	Area.StarLight = max(StarLight, 0.0);
 	Area.PhaseG = clamp(PhaseG, 0.0, 0.95);
 	Area.StarRange = max(StarRangeCm, 1.0);
-	Area.CoreColor = CoreColor * SkyTint;
-	Area.EdgeColor = EdgeColor * SkyTint;
-	Area.EdgeColorB = EdgeColorB * SkyTint;
+	Area.CoreColor = CoreColor;
+	Area.EdgeColor = EdgeColor;
+	Area.EdgeColorB = EdgeColorB;
 	Area.LitColor = LitColor;
 	Area.LitForward = float4(LitColorForward, saturate(ForwardAmount));
 	Area.HueScale = max(HueScalePerCm, 0.0);

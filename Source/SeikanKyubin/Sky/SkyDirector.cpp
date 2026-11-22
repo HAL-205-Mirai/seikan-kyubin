@@ -141,14 +141,19 @@ void ASkyDirector::TickPlay(float DeltaSeconds)
 	WriteWeights(CurrentWeights);
 }
 
-TArray<float> ASkyDirector::TargetWeightsAt(const FVector& CameraLocation) const
+TArray<double, TInlineAllocator<SkyBlendMath::SlotCount>> ASkyDirector::DistancesCmTo(const FVector& Point) const
 {
 	TArray<double, TInlineAllocator<SkyBlendMath::SlotCount>> DistancesCm;
 	for (const AStellarSystemActor* System : Systems)
 	{
-		DistancesCm.Add(FVector::Dist(CameraLocation, System->GetActorLocation()));
+		DistancesCm.Add(FVector::Dist(Point, System->GetActorLocation()));
 	}
-	return SkyBlendMath::Weights(DistancesCm, TransitionLengthCm);
+	return DistancesCm;
+}
+
+TArray<float> ASkyDirector::TargetWeightsAt(const FVector& CameraLocation) const
+{
+	return SkyBlendMath::Weights(DistancesCmTo(CameraLocation), TransitionLengthCm);
 }
 
 void ASkyDirector::WriteWeights(TConstArrayView<float> Weights)
@@ -161,9 +166,19 @@ void ASkyDirector::WriteWeights(TConstArrayView<float> Weights)
 	WrittenWeights = Weights;
 }
 
-FLinearColor ASkyDirector::GetFogTint() const
+TStaticArray<FLinearColor, 2> ASkyDirector::GetNearestFogTints(const FVector& Point) const
 {
-	return SkyBlendMath::BlendHues(WrittenWeights, FogTints);
+	TStaticArray<FLinearColor, 2> Tints(InPlace, FLinearColor::White);
+	if (!FindSetupProblem().IsEmpty())
+	{
+		return Tints;
+	}
+	const TStaticArray<int32, 2> Slots = SkyBlendMath::NearestTwoSlots(DistancesCmTo(Point));
+	for (int32 Index = 0; Index < Tints.Num(); ++Index)
+	{
+		Tints[Index] = SkyBlendMath::AtLuminance(FogTints[Slots[Index]], 1.f);
+	}
+	return Tints;
 }
 
 #if WITH_EDITOR

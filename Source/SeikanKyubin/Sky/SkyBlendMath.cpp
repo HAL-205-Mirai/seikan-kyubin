@@ -1,6 +1,7 @@
 #include "Sky/SkyBlendMath.h"
 
 #include "Algo/MinElement.h"
+#include "Algo/StableSort.h"
 
 namespace
 {
@@ -62,19 +63,19 @@ double SkyBlendMath::OffsetFromMidpointCm(double FarWeight, double TransitionLen
 	return 0.5 * TransitionLengthCm * FMath::Loge(1.0 / FarWeight - 1.0);
 }
 
-FLinearColor SkyBlendMath::BlendHues(TConstArrayView<float> Weights, TConstArrayView<FLinearColor> Colours)
+TStaticArray<int32, 2> SkyBlendMath::NearestTwoSlots(TConstArrayView<double> DistancesCm)
 {
-	if (Weights.IsEmpty())
+	TArray<int32, TInlineAllocator<SlotCount>> ByDistance;
+	for (int32 Slot = 0; Slot < DistancesCm.Num(); ++Slot)
 	{
-		return FLinearColor::White;
+		ByDistance.Add(Slot);
 	}
+	Algo::StableSortBy(ByDistance, [DistancesCm](const int32 Slot) { return DistancesCm[Slot]; });
 
-	FLinearColor Mixed(ForceInitToZero);
-	for (int32 Slot = 0; Slot < FMath::Min(Weights.Num(), Colours.Num()); ++Slot)
-	{
-		Mixed += AtLuminance(Colours[Slot], 1.f) * Weights[Slot];
-	}
-	return Mixed;
+	TStaticArray<int32, 2> Nearest;
+	Nearest[0] = ByDistance[0];
+	Nearest[1] = ByDistance.IsValidIndex(1) ? ByDistance[1] : ByDistance[0];
+	return Nearest;
 }
 
 FLinearColor SkyBlendMath::AtLuminance(const FLinearColor& Colour, const float Luminance)

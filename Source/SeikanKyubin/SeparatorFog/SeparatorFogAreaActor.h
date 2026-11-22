@@ -97,8 +97,11 @@ private:
 	void PushPlacementParameters();
 	/** Expressways do not move in play: this runs at construction and BeginPlay, and every frame only in the editor. */
 	void PushExpresswayParameters();
-	/** Every frame: the sky director blends between skies in play. */
-	void PushSkyHue();
+	/**
+	 * The material instance's colours tinted by the two skies nearest the area, so the shader does not tint per pixel:
+	 * at construction and BeginPlay, and every frame only in the editor.
+	 */
+	void PushSkyTintedColours();
 #if WITH_EDITOR
 	void UpdateOverlappingAreas();
 	void DrawShapeOutline(const FColor& Colour) const;
