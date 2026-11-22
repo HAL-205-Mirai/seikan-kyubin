@@ -63,11 +63,26 @@ no caller yet; the race flow will call it.
 ## Near-miss targets
 
 Every `APlanet` and `AStar` is a near-miss body; a planet's radius is `GetCollisionRadiusCm()`, a star's is
-`GetBodyRadiusCm()` (not its glow), and a tagged actor is measured from the bounds sphere of its largest primitive, chosen at each rescan. Tag any other actor —
+`GetBodyRadiusCm()` (not its glow), and an ordinary tagged actor is measured from the bounds sphere of its largest
+primitive, chosen at each rescan. A tagged breakable is measured from its configured collider; if it has several
+breakable components, the first component returned by the actor supplies the scoring collider and a break of any
+component suppresses the actor's held miss. Tag any other actor —
 debris, cargo, a race gate — with `NearMissTarget` (the tag is `SKKBScoreTags::NearMissTarget` in
 `SKKBScoreComponent.h`) to make it a target. Contact with a target latches it, so the pass that follows the touch
 cannot score; a tagged target never interrupts the combo. A target that is destroyed or untagged drops its latch at
 the next rescan.
+
+A target with a `USKKBBreakableComponent` (an asteroid) is a breakable body, and a rock the ship smashes never pays a
+near miss. The ship's breaker only breaks a rock once its sweep touches it, but the near-miss band (3 m) is entered
+several frames earlier, so the score cannot pay at the band's edge. It holds a breakable body's near miss instead
+(`FScoreComboState::HeldNearMisses`, with the afterburner state it was earned at) and decides when the ship leaves the
+band: it is dropped if the rock broke by then and paid if the rock is whole. A real near miss on a rock therefore pays
+the moment the ship is clear of the band, about 0.1 s after the closest approach at 40 m/s, at the base it was earned at.
+A break is recorded by actor identity before break listeners run, so destroying or untagging the actor cannot turn a
+hit into a miss. A broken rock is out of the target list at once (`BuildBodies` skips it and passes its id as `BrokenBodyIds`), a held
+near miss whose rock left the targets without breaking is paid, a jump (`bSweepValid` false) keeps holding, and a
+reset forgets what is held. A ship that stays inside the band of a rock it neither breaks nor leaves does not collect
+it. Planets, stars and other tagged targets are unchanged: they pay at the band's edge.
 
 ## Audio and effects
 

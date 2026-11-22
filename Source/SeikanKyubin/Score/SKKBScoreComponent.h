@@ -205,6 +205,8 @@ private:
 	UFUNCTION()
 	void HandleReset();
 
+	void RecordBrokenTarget(AActor* Actor);
+
 	/** Loads TuningAsset synchronously; a failed load logs one error and leaves Tuning null. */
 	void LoadTuning();
 
@@ -222,8 +224,11 @@ private:
 	 */
 	void ScanTargets();
 
-	/** Reads the current target positions, in rules units, for this step. */
-	void BuildBodies(TArray<FScoreBody>& OutBodies) const;
+	/**
+	 * Reads the current target positions, in rules units, for this step. A target with a breakable is marked to defer
+	 * its near miss; one whose breakable is broken is left out of OutBodies and its id goes to OutBrokenIds instead.
+	 */
+	void BuildBodies(TArray<FScoreBody>& OutBodies, TSet<int32>& OutBrokenIds) const;
 
 	/** Queues one notice; over the cap the oldest non-Reset goes, and a Reset never does. */
 	void AddNotice(const FSKKBScoreNotice& Notice);
@@ -262,6 +267,7 @@ private:
 
 	/** Body ids touched since the last step, so the rules latch their near-miss check. */
 	TArray<int32> PendingLatchIds;
+	TSet<int32> BrokenTargetIds;
 
 	/** The drift state OnDriftChanged last reported. */
 	bool bDrifting = false;

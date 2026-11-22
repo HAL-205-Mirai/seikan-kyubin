@@ -20,6 +20,14 @@ BEGIN_DEFINE_SPEC(FScoreNearMissSpec, "SKKB.Score.NearMiss",
 		return Body;
 	}
 
+	/** A MakeBody whose near miss is held until the ship leaves its band, as a breakable's is. */
+	static FScoreBody MakeDeferredBody(int32 Id, const FVector& PositionM, float RadiusM = 4.f)
+	{
+		FScoreBody Body = MakeBody(Id, PositionM, RadiusM);
+		Body.bDeferNearMiss = true;
+		return Body;
+	}
+
 	/** A step with a 1 m ship sitting at the origin: a body at (0, y, 0) has clearance y - 5. */
 	static FScoreStepInput MakeStationaryInput(float SpeedMs = 40.f)
 	{
@@ -368,6 +376,285 @@ void FScoreNearMissSpec::Define()
 			ExpectEventKind(TEXT("sharp turn second"), Frame.Events[1].Kind,
 				ESKKBScoreEventKind::SharpTurn);
 		}
+	});
+
+	It("holds a deferred body's near miss until the ship leaves the band", [this]()
+	{
+		// A 4 m rock 6.5 m off the path: 6.5 - 1 - 4 = 1.5 m of clearance at the closest approach, flown at 40 m/s.
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeDeferredBody(1, FVector(20.0, 6.5, 0.0)));
+		const double StepM = 40.0 / 60.0;
+
+		int32 EventCount = 0;
+		int32 PaidStep = INDEX_NONE;
+		bool bPaidInBand = false;
+		bool bHeldEveryStepInBand = true;
+		bool bSawBand = false;
+		double NearestClearanceM = MAX_dbl;
+		for (int32 StepIndex = 1; StepIndex <= 60; ++StepIndex)
+		{
+			FScoreStepInput Input = MakeStationaryInput();
+			Input.FromM = FVector((StepIndex - 1) * StepM, 0.0, 0.0);
+			Input.ToM = FVector(StepIndex * StepM, 0.0, 0.0);
+			Input.Bodies = Bodies;
+			const FVector ClosestM = FMath::ClosestPointOnSegment(Bodies[0].PositionM, Input.FromM, Input.ToM);
+			const double ClearanceM = FVector::Dist(ClosestM, Bodies[0].PositionM) - 1.0 - 4.0;
+			NearestClearanceM = FMath::Min(NearestClearanceM, ClearanceM);
+
+			FScoreFrame Frame;
+			ScoreCombo::DetectNearMiss(State, Input, P, Frame);
+			EventCount += Frame.Events.Num();
+			if (Frame.Events.Num() > 0 && PaidStep == INDEX_NONE)
+			{
+				PaidStep = StepIndex;
+			}
+			if (ClearanceM <= 3.0)
+			{
+				bSawBand = true;
+				bPaidInBand = bPaidInBand || Frame.Events.Num() > 0;
+				bHeldEveryStepInBand = bHeldEveryStepInBand && State.HeldNearMisses.Num() == 1;
+			}
+		}
+		TestEqual(TEXT("the path's closest approach is 1.5 m of clearance"), NearestClearanceM, 1.5, 0.1);
+		TestTrue(TEXT("the path went through the band"), bSawBand);
+		TestFalse(TEXT("nothing was paid while the path was within 3 m"), bPaidInBand);
+		TestTrue(TEXT("the near miss stayed held at every step inside the band"), bHeldEveryStepInBand);
+		TestEqual(TEXT("the pass paid exactly one near miss"), EventCount, 1);
+		TestEqual(TEXT("it pays on the first out-of-band segment"), PaidStep, 38);
+		TestEqual(TEXT("pool"), State.Pool, 200.0, 1e-9);
+		TestEqual(TEXT("nothing is held any more"), State.HeldNearMisses.Num(), 0);
+	});
+
+	It("never pays a held near miss while the ship stays inside the band", [this]()
+	{
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeDeferredBody(1, FVector(0.0, 7.0, 0.0)));
+		FScoreStepInput Input = MakeStationaryInput();
+		Input.Bodies = Bodies;
+
+		int32 EventCount = 0;
+		for (int32 StepIndex = 0; StepIndex < 120; ++StepIndex)
+		{
+			FScoreFrame Frame;
+			ScoreCombo::DetectNearMiss(State, Input, P, Frame);
+			EventCount += Frame.Events.Num();
+		}
+		TestEqual(TEXT("two seconds inside the band paid nothing"), EventCount, 0);
+		TestEqual(TEXT("the near miss is still held"), State.HeldNearMisses.Num(), 1);
+	});
+
+	It("drops a held near miss when the body broke", [this]()
+	{
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeDeferredBody(1, FVector(0.0, 7.0, 0.0)));
+		FScoreStepInput Input = MakeStationaryInput();
+		Input.Bodies = Bodies;
+
+		FScoreFrame Held;
+		ScoreCombo::DetectNearMiss(State, Input, P, Held);
+		TestEqual(TEXT("one near miss is held"), State.HeldNearMisses.Num(), 1);
+
+		// The component leaves a broken body out of Bodies and names it in BrokenBodyIds.
+		FScoreStepInput Broken = MakeStationaryInput();
+		Broken.BrokenBodyIds.Add(1);
+		FScoreFrame Dropped;
+		ScoreCombo::DetectNearMiss(State, Broken, P, Dropped);
+		TestEqual(TEXT("a body that broke pays nothing"), Dropped.Events.Num(), 0);
+		TestEqual(TEXT("pool"), State.Pool, 0.0, 1e-9);
+		TestFalse(TEXT("no combo opened"), State.bComboActive);
+		TestEqual(TEXT("nothing is held any more"), State.HeldNearMisses.Num(), 0);
+
+		// Whatever the body does afterwards, the dropped near miss does not come back.
+		Bodies[0].PositionM = FVector(0.0, 20.0, 0.0);
+		FScoreFrame Later;
+		ScoreCombo::DetectNearMiss(State, Input, P, Later);
+		TestEqual(TEXT("the dropped near miss does not come back"), Later.Events.Num(), 0);
+		TestEqual(TEXT("pool unchanged"), State.Pool, 0.0, 1e-9);
+	});
+
+	It("pays a held near miss whose body left the targets", [this]()
+	{
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeDeferredBody(1, FVector(0.0, 7.0, 0.0)));
+		FScoreStepInput Input = MakeStationaryInput();
+		Input.Bodies = Bodies;
+
+		FScoreFrame Held;
+		ScoreCombo::DetectNearMiss(State, Input, P, Held);
+		TestEqual(TEXT("one near miss is held"), State.HeldNearMisses.Num(), 1);
+
+		// Gone from the bodies and not broken: a destroyed or untagged rock did not break, so the pass pays.
+		FScoreStepInput Gone = MakeStationaryInput();
+		FScoreFrame Paid;
+		ScoreCombo::DetectNearMiss(State, Gone, P, Paid);
+		TestEqual(TEXT("the pass pays once"), Paid.Events.Num(), 1);
+		TestEqual(TEXT("pool"), State.Pool, 200.0, 1e-9);
+		TestEqual(TEXT("nothing is held any more"), State.HeldNearMisses.Num(), 0);
+	});
+
+	It("pays a held near miss at the burn base it was earned at", [this]()
+	{
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeDeferredBody(1, FVector(0.0, 7.0, 0.0)));
+		FScoreStepInput Input = MakeStationaryInput();
+		Input.bBurning = true;
+		Input.Bodies = Bodies;
+
+		FScoreFrame Held;
+		ScoreCombo::DetectNearMiss(State, Input, P, Held);
+		if (TestEqual(TEXT("one near miss is held"), State.HeldNearMisses.Num(), 1))
+		{
+			TestTrue(TEXT("held with the burn"), State.HeldNearMisses[0].bBurning);
+		}
+
+		// The ship leaves the band (4 m of clearance) with the afterburner off.
+		Bodies[0].PositionM = FVector(0.0, 9.0, 0.0);
+		Input.bBurning = false;
+		FScoreFrame Paid;
+		ScoreCombo::DetectNearMiss(State, Input, P, Paid);
+		if (TestEqual(TEXT("leaving the band pays one near miss"), Paid.Events.Num(), 1))
+		{
+			TestEqual(TEXT("burning base"), Paid.Events[0].Base, 300.f, 1e-6f);
+			TestEqualSensitive(TEXT("burning label"), Paid.Events[0].Label, FString(TEXT("ブーストニアミス")));
+		}
+		TestEqual(TEXT("pool"), State.Pool, 300.0, 1e-9);
+	});
+
+	It("keeps holding across a jump step", [this]()
+	{
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeDeferredBody(1, FVector(0.0, 7.0, 0.0)));
+		FScoreStepInput Input = MakeStationaryInput();
+		Input.Bodies = Bodies;
+
+		FScoreFrame Held;
+		ScoreCombo::DetectNearMiss(State, Input, P, Held);
+		TestEqual(TEXT("one near miss is held"), State.HeldNearMisses.Num(), 1);
+
+		// A jump has no clearance to read, even though the body is now far out of the band.
+		Bodies[0].PositionM = FVector(0.0, 20.0, 0.0);
+		Input.bSweepValid = false;
+		FScoreFrame Jump;
+		ScoreCombo::DetectNearMiss(State, Input, P, Jump);
+		TestEqual(TEXT("the jump pays nothing"), Jump.Events.Num(), 0);
+		TestEqual(TEXT("the near miss is still held"), State.HeldNearMisses.Num(), 1);
+
+		Input.bSweepValid = true;
+		FScoreFrame Paid;
+		ScoreCombo::DetectNearMiss(State, Input, P, Paid);
+		TestEqual(TEXT("the next real step pays it"), Paid.Events.Num(), 1);
+		TestEqual(TEXT("nothing is held any more"), State.HeldNearMisses.Num(), 0);
+	});
+
+	It("drops a held near miss on a jump step when the body broke", [this]()
+	{
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeDeferredBody(1, FVector(0.0, 7.0, 0.0)));
+		FScoreStepInput Input = MakeStationaryInput();
+		Input.Bodies = Bodies;
+
+		FScoreFrame Held;
+		ScoreCombo::DetectNearMiss(State, Input, P, Held);
+		TestEqual(TEXT("one near miss is held"), State.HeldNearMisses.Num(), 1);
+
+		FScoreStepInput Jump = MakeStationaryInput();
+		Jump.bSweepValid = false;
+		Jump.BrokenBodyIds.Add(1);
+		FScoreFrame Dropped;
+		ScoreCombo::DetectNearMiss(State, Jump, P, Dropped);
+		TestEqual(TEXT("the jump pays nothing"), Dropped.Events.Num(), 0);
+		TestEqual(TEXT("the broken body's near miss is dropped"), State.HeldNearMisses.Num(), 0);
+	});
+
+	It("clears held near misses on Reset", [this]()
+	{
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeDeferredBody(1, FVector(0.0, 7.0, 0.0)));
+		FScoreStepInput Input = MakeStationaryInput();
+		Input.Bodies = Bodies;
+
+		FScoreFrame Held;
+		ScoreCombo::DetectNearMiss(State, Input, P, Held);
+		TestEqual(TEXT("one near miss is held"), State.HeldNearMisses.Num(), 1);
+
+		ScoreCombo::Reset(State);
+		TestEqual(TEXT("the reset forgets it"), State.HeldNearMisses.Num(), 0);
+
+		// Out of the band, so only a surviving held entry could pay now.
+		Bodies[0].PositionM = FVector(0.0, 20.0, 0.0);
+		FScoreFrame After;
+		ScoreCombo::DetectNearMiss(State, Input, P, After);
+		TestEqual(TEXT("the step after the reset pays nothing for it"), After.Events.Num(), 0);
+	});
+
+	It("drops only the near miss of the body that broke", [this]()
+	{
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeDeferredBody(1, FVector(0.0, 7.0, 0.0)));
+		Bodies.Add(MakeDeferredBody(2, FVector(0.0, -7.0, 0.0)));
+		FScoreStepInput Input = MakeStationaryInput();
+		Input.Bodies = Bodies;
+
+		FScoreFrame Held;
+		ScoreCombo::DetectNearMiss(State, Input, P, Held);
+		TestEqual(TEXT("both near misses are held"), State.HeldNearMisses.Num(), 2);
+
+		// Body 2 broke: it leaves Bodies and is named in BrokenBodyIds; body 1 is still in the band.
+		TArray<FScoreBody> Whole;
+		Whole.Add(Bodies[0]);
+		FScoreStepInput Broke = MakeStationaryInput();
+		Broke.Bodies = Whole;
+		Broke.BrokenBodyIds.Add(2);
+		FScoreFrame Dropped;
+		ScoreCombo::DetectNearMiss(State, Broke, P, Dropped);
+		TestEqual(TEXT("nothing is paid while body 1 is in the band"), Dropped.Events.Num(), 0);
+		if (TestEqual(TEXT("only body 1 is still held"), State.HeldNearMisses.Num(), 1))
+		{
+			TestEqual(TEXT("the held body"), State.HeldNearMisses[0].BodyId, 1);
+		}
+
+		Whole[0].PositionM = FVector(0.0, 9.0, 0.0);
+		FScoreFrame Paid;
+		ScoreCombo::DetectNearMiss(State, Broke, P, Paid);
+		TestEqual(TEXT("the body that stayed whole pays when the ship leaves its band"), Paid.Events.Num(), 1);
+		TestEqual(TEXT("pool"), State.Pool, 200.0, 1e-9);
+	});
+
+	It("pays a plain body at once while holding a deferred one", [this]()
+	{
+		FScoreComboState State;
+		TArray<FScoreBody> Bodies;
+		Bodies.Add(MakeBody(1, FVector(0.0, 7.0, 0.0)));
+		Bodies.Add(MakeDeferredBody(2, FVector(0.0, -7.0, 0.0)));
+		FScoreStepInput Input = MakeStationaryInput();
+		Input.Bodies = Bodies;
+
+		FScoreFrame First;
+		ScoreCombo::DetectNearMiss(State, Input, P, First);
+		TestEqual(TEXT("the plain body pays this step"), First.Events.Num(), 1);
+		if (TestEqual(TEXT("the deferred body is held"), State.HeldNearMisses.Num(), 1))
+		{
+			TestEqual(TEXT("the held body"), State.HeldNearMisses[0].BodyId, 2);
+		}
+
+		FScoreFrame Second;
+		ScoreCombo::DetectNearMiss(State, Input, P, Second);
+		TestEqual(TEXT("both stay quiet while the ship is in the bands"), Second.Events.Num(), 0);
+
+		Bodies[1].PositionM = FVector(0.0, -9.0, 0.0);
+		FScoreFrame Third;
+		ScoreCombo::DetectNearMiss(State, Input, P, Third);
+		TestEqual(TEXT("the deferred body pays when the ship leaves its band"), Third.Events.Num(), 1);
+		TestEqual(TEXT("pool"), State.Pool, 400.0, 1e-9);
 	});
 }
 

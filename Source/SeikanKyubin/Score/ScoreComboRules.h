@@ -9,6 +9,12 @@ struct FScoreBody
 	int32 Id = 0;
 	FVector PositionM = FVector::ZeroVector;
 	float RadiusM = 0.f;
+
+	/**
+	 * True for a body the ship can break: its near miss is held until the ship leaves the near-miss band and is paid
+	 * only if the body did not break meanwhile (FScoreStepInput::BrokenBodyIds).
+	 */
+	bool bDeferNearMiss = false;
 };
 
 /** Everything one rules step reads, in metres, m/s, degrees and seconds. */
@@ -29,6 +35,8 @@ struct FScoreStepInput
 	TArrayView<const FScoreBody> Bodies;
 	/** Bodies touched this step. */
 	TArrayView<const int32> LatchBodyIds;
+	/** Bodies that are broken, whether or not they are still in Bodies: a held near miss of one of them is dropped. */
+	TSet<int32> BrokenBodyIds;
 };
 
 /** One score event the HUD can show, with the pool and multiplier right after it. */
@@ -64,6 +72,14 @@ struct FScoreFrame
 	bool bWindowRefreshed = false;
 };
 
+/** A near miss earned by a body that can break, waiting for the ship to leave the band to see whether it does. */
+struct FScoreHeldNearMiss
+{
+	int32 BodyId = 0;
+	/** The afterburner state when it was earned: the base and the label it pays follow it, not the paying step's. */
+	bool bBurning = false;
+};
+
 /** The combo's whole mutable state. Plain data, so the rules need no UObject. */
 struct FScoreComboState
 {
@@ -79,6 +95,8 @@ struct FScoreComboState
 	float SharpTurnAccumDeg = 0.f;
 	float SharpTurnCooldown = 0.f;
 	TSet<int32> LatchedBodyIds;
+	/** Near misses of breakable bodies, earned on earlier steps and not yet paid or dropped. */
+	TArray<FScoreHeldNearMiss> HeldNearMisses;
 };
 
 /**
@@ -99,7 +117,7 @@ namespace ScoreCombo
 	SEIKANKYUBIN_API FScoreEvent EmitForDebug(FScoreComboState& State, ESKKBScoreEventKind Kind,
 		bool bBurning, const FSKKBScoreParams& Params);
 
-	/** Restores every field to its default, including the latch set. */
+	/** Restores every field to its default, including the latch set and the held near misses. */
 	SEIKANKYUBIN_API void Reset(FScoreComboState& State);
 
 	/** Flight points per second at SpeedMs; reads speed only, never bBurning. */
@@ -115,7 +133,13 @@ namespace ScoreCombo
 		ESKKBScoreEventKind Kind, const FString& Label, float Base,
 		const FSKKBScoreEventParams& EventParams, int32 Chain, const FSKKBScoreParams& Params);
 
-	/** Geometric near-miss check. Defined in ScoreNearMiss.cpp. */
+	/**
+	 * Geometric near-miss check. It first settles the near misses held from earlier steps: one whose body is in
+	 * Input.BrokenBodyIds is dropped; one whose body is gone from Input.Bodies, or whose path this step is out of the
+	 * band, pays at the burn state it was earned at; the rest stay held (a step that skips the sweep holds them too). It
+	 * then detects this step's: a qualifying body with bDeferNearMiss is latched and held instead of paid. A ship that
+	 * stays inside the band never pays a held near miss. Defined in ScoreNearMiss.cpp.
+	 */
 	SEIKANKYUBIN_API void DetectNearMiss(FScoreComboState& State, const FScoreStepInput& Input,
 		const FSKKBScoreParams& Params, FScoreFrame& Frame);
 }

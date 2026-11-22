@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Breakable/SKKBBreakableComponent.h"
 #include "Score/ScoreComboParams.h"
 #include "Score/SKKBScoreComponent.h"
 #include "SKKBScoreTestListener.generated.h"
@@ -18,6 +19,13 @@ class USKKBScoreTestListener : public UObject
 	GENERATED_BODY()
 
 public:
+	UFUNCTION()
+	void OnRockBroken(USKKBBreakableComponent* Breakable, const FSKKBBreakContext& Context)
+	{
+		if (BrokenAction) { BrokenAction(Breakable); }
+	}
+
+	TFunction<void(USKKBBreakableComponent*)> BrokenAction;
 	UFUNCTION()
 	void OnScoreEvent(ESKKBScoreEventKind Kind, float Base, double PoolAfter, float MultAfter, int32 Chain)
 	{

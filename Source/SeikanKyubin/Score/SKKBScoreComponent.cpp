@@ -1,5 +1,6 @@
 #include "Score/SKKBScoreComponent.h"
 
+#include "Breakable/SKKBBreakableComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -79,6 +80,7 @@ void USKKBScoreComponent::BeginPlay()
 	Ship->OnContact.AddDynamic(this, &USKKBScoreComponent::HandleContact);
 	Ship->OnDriftChanged.AddDynamic(this, &USKKBScoreComponent::HandleDriftChanged);
 	Ship->OnReset.AddDynamic(this, &USKKBScoreComponent::HandleReset);
+	USKKBBreakableComponent::OnBreakRecorded.AddUObject(this, &USKKBScoreComponent::RecordBrokenTarget);
 
 	// A HUD starts from its own defaults, a full energy bar among them. This first boundary hands it the real values;
 	// it is not a reset of the score, so OnScoreReset stays quiet.
@@ -90,6 +92,7 @@ void USKKBScoreComponent::BeginPlay()
 
 void USKKBScoreComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	USKKBBreakableComponent::OnBreakRecorded.RemoveAll(this);
 	if (ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner()))
 	{
 		Ship->OnContact.RemoveDynamic(this, &USKKBScoreComponent::HandleContact);
@@ -283,6 +286,14 @@ void USKKBScoreComponent::HandleReset()
 	DoReset();
 }
 
+void USKKBScoreComponent::RecordBrokenTarget(AActor* Actor)
+{
+	if (Actor && Actor->GetWorld() == GetWorld())
+	{
+		BrokenTargetIds.Add(Actor->GetUniqueID());
+	}
+}
+
 void USKKBScoreComponent::LoadTuning()
 {
 	Tuning = TuningAsset.LoadSynchronous();
@@ -364,12 +375,15 @@ void USKKBScoreComponent::StepWithSample(const FSKKBScoreSample& Sample, float D
 	bHasPreviousPosition = true;
 
 	TArray<FScoreBody> Bodies;
-	BuildBodies(Bodies);
+	Input.BrokenBodyIds = BrokenTargetIds;
+	BuildBodies(Bodies, Input.BrokenBodyIds);
 	Input.Bodies = Bodies;
 
 	bLastBurning = Sample.bAfterburner;
 
 	const FScoreFrame Frame = ScoreCombo::Step(State, Input, Dt, Params);
+	// The step has settled every held miss for these ids. A later restored rock can earn a new miss.
+	BrokenTargetIds.Reset();
 	Publish(Frame.Events, Frame.Settles);
 }
 
@@ -430,7 +444,7 @@ void USKKBScoreComponent::ScanTargets()
 	State.LatchedBodyIds = State.LatchedBodyIds.Intersect(LiveIds);
 }
 
-void USKKBScoreComponent::BuildBodies(TArray<FScoreBody>& OutBodies) const
+void USKKBScoreComponent::BuildBodies(TArray<FScoreBody>& OutBodies, TSet<int32>& OutBrokenIds) const
 {
 	for (const FSKKBScoreTarget& Target : Targets)
 	{
@@ -442,6 +456,19 @@ void USKKBScoreComponent::BuildBodies(TArray<FScoreBody>& OutBodies) const
 
 		FScoreBody Body;
 		Body.Id = Actor->GetUniqueID();
+
+		const USKKBBreakableComponent* Breakable = Actor->FindComponentByClass<USKKBBreakableComponent>();
+		if (Breakable)
+		{
+			// A broken target is out of play from the moment it breaks, not only from the next scan; the rules still
+			// hear of it, so a near miss they hold for it is dropped.
+			if (Breakable->IsBroken())
+			{
+				OutBrokenIds.Add(Body.Id);
+				continue;
+			}
+			Body.bDeferNearMiss = true;
+		}
 
 		if (const APlanet* Planet = Cast<APlanet>(Actor))
 		{
@@ -459,8 +486,8 @@ void USKKBScoreComponent::BuildBodies(TArray<FScoreBody>& OutBodies) const
 		}
 
 		// The primitive the last scan chose; only if it has gone since is the actor searched again.
-		const UPrimitiveComponent* Primitive = Target.Primitive.Get();
-		if (!Primitive)
+		const UPrimitiveComponent* Primitive = Breakable ? Breakable->GetCollider() : Target.Primitive.Get();
+		if (!Primitive && !Breakable)
 		{
 			Primitive = FindLargestPrimitive(*Actor);
 		}
@@ -569,6 +596,7 @@ void USKKBScoreComponent::DoReset()
 
 	PendingDeliveries = 0;
 	PendingLatchIds.Reset();
+	BrokenTargetIds.Reset();
 	bPendingPlanetHit = false;
 	bDrifting = false;
 	TimeSincePlanetContact = MAX_flt;

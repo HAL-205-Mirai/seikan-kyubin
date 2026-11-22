@@ -1,6 +1,9 @@
 #include "Misc/AutomationTest.h"
 
+#include "Breakable/SKKBBreakableComponent.h"
+#include "Breakable/SKKBBreakerComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -57,6 +60,42 @@ BEGIN_DEFINE_SPEC(FSKKBScoreComponentSpec, "SKKB.Score.Component",
 		{
 			Ship->OnContact.Broadcast(SKKBScoreTest::MakeContact(Other));
 		}
+	}
+
+	/** A near-miss target rock: a sphere of RadiusCm at LocationCm with a breakable on it, begun play. */
+	USKKBBreakableComponent* SpawnBreakableRock(const FVector& LocationCm, float RadiusCm)
+	{
+		AActor* Rock = SKKBScoreTest::SpawnTaggedActor(World, FVector::ZeroVector);
+		if (!Rock)
+		{
+			return nullptr;
+		}
+		USphereComponent* Sphere = NewObject<USphereComponent>(Rock, TEXT("RockSphere"));
+		Sphere->InitSphereRadius(RadiusCm);
+		Rock->SetRootComponent(Sphere);
+		Sphere->RegisterComponent();
+		// The actor spawned with no root, so its spawn transform had nowhere to go; place the new root now.
+		Rock->SetActorLocation(LocationCm);
+		USKKBBreakableComponent* Breakable = NewObject<USKKBBreakableComponent>(Rock, TEXT("Breakable"));
+		Breakable->RegisterComponent();
+		Rock->DispatchBeginPlay();
+		return Breakable;
+	}
+
+	/**
+	 * One real frame, in the order the ticks run it: the ship's breaker sweeps the segment to NowCm, then the score
+	 * steps the same segment. A 1 m ship, so the sweep and the score's clearance measure from the same radius.
+	 */
+	void FlyFrame(const FVector& NowCm, const FVector& VelocityCmS, float Dt)
+	{
+		if (USKKBBreakerComponent* Breaker = Ship ? Ship->GetBreaker() : nullptr)
+		{
+			Breaker->RadiusCm = 100.f;
+			Breaker->SweepTo(NowCm, VelocityCmS, Dt);
+		}
+		FSKKBScoreSample Frame = SKKBScoreTest::MakeSample(NowCm, static_cast<float>(VelocityCmS.Size() / 100.0));
+		Frame.ShipRadiusM = 1.f;
+		Step(Frame, Dt);
 	}
 
 	/** Binds every score delegate to a fresh listener owned by the ship. */
@@ -984,6 +1023,151 @@ void FSKKBScoreComponentSpec::Define()
 			{
 				TestEqual(TEXT("the near miss's base"), Listener->EventBases[0], 200.f, 1e-3f);
 			}
+		});
+
+		It("stops scoring a broken target before the next rescan", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+			{
+				return;
+			}
+
+			// The target is 3 m off the path: 3 - 1 - 0.5 = 1.5 m of clearance, inside the 3 m near-miss band.
+			float BoundsRadiusCm = 0.f;
+			AActor* BrokenTarget = SKKBScoreTest::SpawnTaggedSphere(World,
+				FVector::ZeroVector, FVector(0.0, 300.0, 0.0), BoundsRadiusCm);
+			if (!TestNotNull(TEXT("target to break"), BrokenTarget) || !TestTrue(TEXT("bounds radius"), BoundsRadiusCm > 0.f))
+			{
+				return;
+			}
+			USKKBBreakableComponent* Breakable = NewObject<USKKBBreakableComponent>(BrokenTarget, TEXT("Breakable"));
+			Breakable->RegisterComponent();
+			BrokenTarget->DispatchBeginPlay();
+
+			// The scan lands on the first step; the break comes after it and before the pass, with no rescan between.
+			Step(Sample(FVector(-1000.0, 0.0, 0.0), 40.f), 1.f / 60.f);
+			Breakable->Break(FSKKBBreakContext());
+			Step(Sample(FVector(1000.0, 0.0, 0.0), 40.f), 0.5f);
+			TestEqual(TEXT("the pass over a broken target scores nothing"),
+				Listener->CountEvents(ESKKBScoreEventKind::NearMiss), 0);
+
+			// The same pass over a live target scores once; this step rescans where the ship stopped, so the new
+			// target is in the list without crossing anything.
+			float ControlRadiusCm = 0.f;
+			AActor* Control = SKKBScoreTest::SpawnTaggedSphere(World,
+				FVector::ZeroVector, FVector(0.0, 300.0, 0.0), ControlRadiusCm);
+			if (!TestNotNull(TEXT("control target"), Control) || !TestTrue(TEXT("control bounds radius"), ControlRadiusCm > 0.f))
+			{
+				return;
+			}
+			Step(Sample(FVector(1000.0, 0.0, 0.0)), 1.f);
+			Step(Sample(FVector(-1000.0, 0.0, 0.0), 40.f), 0.5f);
+			TestEqual(TEXT("the same pass over a live target scores once"),
+				Listener->CountEvents(ESKKBScoreEventKind::NearMiss), 1);
+		});
+
+		It("pays no near miss for a rock the ship smashes", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			// A 1.5 m rock 15 m dead ahead; the ship flies straight through it at 40 m/s.
+			USKKBBreakableComponent* Rock = SpawnBreakableRock(FVector(1500.0, 0.0, 0.0), 150.f);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
+				|| !TestNotNull(TEXT("rock"), Rock) || !TestNotNull(TEXT("ship breaker"), Ship->GetBreaker()))
+			{
+				return;
+			}
+
+			const float Frame = 1.f / 60.f;
+			const FVector VelocityCmS(4000.0, 0.0, 0.0);
+			// 30 frames is 20 m: the rock is hit about 12.5 m in, and the ship is well past it at the end.
+			for (int32 Index = 0; Index <= 30; ++Index)
+			{
+				FlyFrame(VelocityCmS * (Index * Frame), VelocityCmS, Frame);
+			}
+			TestTrue(TEXT("the rock broke"), Rock->IsBroken());
+			TestEqual(TEXT("the smash paid no near miss"), Listener->CountEvents(ESKKBScoreEventKind::NearMiss), 0);
+		});
+
+		It("still pays a near miss for a rock the ship passes", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			// The path runs 4 m from the rock's centre: 4 - 1 - 1.5 = 1.5 m of clearance, and the 1 m sweep misses it.
+			USKKBBreakableComponent* Rock = SpawnBreakableRock(FVector(1500.0, 400.0, 0.0), 150.f);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
+				|| !TestNotNull(TEXT("rock"), Rock) || !TestNotNull(TEXT("ship breaker"), Ship->GetBreaker()))
+			{
+				return;
+			}
+
+			const float Frame = 1.f / 60.f;
+			const FVector VelocityCmS(4000.0, 0.0, 0.0);
+			int32 PaidIndex = INDEX_NONE;
+			for (int32 Index = 0; Index <= 45; ++Index)
+			{
+				FlyFrame(VelocityCmS * (Index * Frame), VelocityCmS, Frame);
+				if (PaidIndex == INDEX_NONE && Listener->CountEvents(ESKKBScoreEventKind::NearMiss) > 0)
+				{
+					PaidIndex = Index;
+				}
+			}
+			TestFalse(TEXT("the rock is whole"), Rock->IsBroken());
+			TestEqual(TEXT("the pass paid exactly one near miss"),
+				Listener->CountEvents(ESKKBScoreEventKind::NearMiss), 1);
+			TestEqual(TEXT("the first segment entirely outside the band pays"), PaidIndex, 30);
+		});
+
+		It("drops held misses when a broken target destroys or untags itself, but pays an unbroken removal", [this]()
+		{
+			USKKBScoreTestListener* Listener = Listen(Score());
+			USKKBBreakableComponent* Destroyed = SpawnBreakableRock(FVector(0, 400, 0), 150.f);
+			USKKBBreakableComponent* Untagged = SpawnBreakableRock(FVector(0, -400, 0), 150.f);
+			USKKBBreakableComponent* Control = SpawnBreakableRock(FVector(0, 0, 400), 150.f);
+			if (!TestNotNull(TEXT("listener"), Listener) || !TestNotNull(TEXT("destroyed"), Destroyed)
+				|| !TestNotNull(TEXT("untagged"), Untagged) || !TestNotNull(TEXT("control"), Control)) return;
+			Step(Sample(FVector(-1000, 0, 0), 40.f), 0.01f);
+			Step(Sample(FVector::ZeroVector, 40.f), 0.5f);
+			TestEqual(TEXT("all misses held"), Listener->CountEvents(ESKKBScoreEventKind::NearMiss), 0);
+			Listener->BrokenAction = [Destroyed](USKKBBreakableComponent* Broken)
+			{
+				if (Broken == Destroyed) Broken->GetOwner()->Destroy();
+				else Broken->GetOwner()->Tags.Remove(SKKBScoreTags::NearMissTarget);
+			};
+			Destroyed->OnBroken.AddDynamic(Listener, &USKKBScoreTestListener::OnRockBroken);
+			Untagged->OnBroken.AddDynamic(Listener, &USKKBScoreTestListener::OnRockBroken);
+			AddExpectedMessage(TEXT("World has no context"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+			Destroyed->Break(FSKKBBreakContext());
+			Untagged->Break(FSKKBBreakContext());
+			Control->GetOwner()->Tags.Remove(SKKBScoreTags::NearMissTarget);
+			Step(Sample(FVector::ZeroVector), 1.f);
+			TestEqual(TEXT("only unbroken removal pays"), Listener->CountEvents(ESKKBScoreEventKind::NearMiss), 1);
+		});
+
+		It("measures a breakable from its explicit offset collider", [this]()
+		{
+			USKKBScoreTestListener* Listener = Listen(Score());
+			USKKBBreakableComponent* Rock = SpawnBreakableRock(FVector(0, 400, 0), 150.f);
+			if (!TestNotNull(TEXT("listener"), Listener) || !TestNotNull(TEXT("rock"), Rock)) return;
+			USphereComponent* Collider = NewObject<USphereComponent>(Rock->GetOwner());
+			Collider->InitSphereRadius(100.f);
+			Collider->SetupAttachment(Rock->GetOwner()->GetRootComponent());
+			Collider->SetRelativeLocation(FVector(1000, 0, 0));
+			Collider->RegisterComponent();
+			// The configured collider is resolved at BeginPlay; use a new component for this actor.
+			Rock->DestroyComponent();
+			Rock = NewObject<USKKBBreakableComponent>(Collider->GetOwner());
+			Rock->Collider.OverrideComponent = Collider;
+			Rock->RegisterComponent();
+			Step(Sample(FVector(-1000, 0, 0), 40.f), 0.01f);
+			Step(Sample(FVector(600, 0, 0), 40.f), 0.5f);
+			Step(Sample(FVector(800, 0, 0), 40.f), 0.1f);
+			TestEqual(TEXT("visual bounds did not pay before the collider"), Listener->CountEvents(ESKKBScoreEventKind::NearMiss), 0);
+			Step(Sample(FVector(1800, 0, 0), 40.f), 0.5f);
+			Step(Sample(FVector(2000, 0, 0), 40.f), 0.1f);
+			TestEqual(TEXT("passing the collider pays"), Listener->CountEvents(ESKKBScoreEventKind::NearMiss), 1);
 		});
 
 		It("forgets the latch of a tagged target that is destroyed or untagged", [this]()
