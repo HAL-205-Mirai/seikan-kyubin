@@ -24,3 +24,11 @@ Third-party assets used in this project.
 - Warp Gate by Polyfork (https://polyfork.dev/asset/warp-gate-b507bf), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
   Modified: base removed, ring bottom patched, split into ring and radar parts at their pivots, glow material slots separated.
   Used as Content/Expressway/Gate/SM_SKKBWarpGate*.
+
+## Polyfork Asteroids
+
+- Small Asteroid by Polyfork (https://polyfork.dev/asset/small-asteroid-7fc86a), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Medium Asteroid by Polyfork (https://polyfork.dev/asset/medium-asteroid-ba674f), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- Large Asteroid by Polyfork (https://polyfork.dev/asset/large-asteroid-391721), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+Not modified. Used as `Content/Asteroids/SM_SKKBAsteroid*`.
