@@ -80,14 +80,22 @@ struct FFogArea
 	float3 ShipForward;
 	float ShipLightFocus;
 	float3 ShipLightColor;
-	/** Expressways keep the cloud clear within the radius of their segment, then it comes back over the softness. */
+	/** Expressways keep the cloud out of their drawn tunnel; past its wall the cloud comes back over the margin. */
 	float3 CorridorStart[FogAreaMaxCorridors];
 	float3 CorridorEnd[FogAreaMaxCorridors];
-	float CorridorRadius[FogAreaMaxCorridors];
+	float CorridorTubeRadius[FogAreaMaxCorridors];
+	float CorridorGateRadius[FogAreaMaxCorridors];
+	float CorridorFunnel[FogAreaMaxCorridors];
+	float CorridorFlare[FogAreaMaxCorridors];
+	bool CorridorActive[FogAreaMaxCorridors];
 	bool CorridorNearRay[FogAreaMaxCorridors];
-	int CorridorCount;
-	float CorridorSoftness;
+	float CorridorMargin;
+	float CorridorRimWidth;
 	float CorridorRimPile;
+	/** 0 to 1: how far the noise moves the margin's end in and out. */
+	float CorridorRagged;
+	/** How far past a tunnel wall the clear zone and its rim can reach. */
+	float CorridorReach;
 };
 
 /** In edge fades: how much deeper the clouds begin where the ragged field is lowest. */
@@ -224,13 +232,6 @@ float4 FogFlowAt(FFogArea Area, float3 P, Texture2D FlowMap, SamplerState FlowSa
 	return float4(Push * Area.PushDistance, Flow.a) * Fade;
 }
 
-float FogPointSegmentDistance(float3 P, float3 A, float3 B)
-{
-	float3 AB = B - A;
-	float Along = saturate(dot(P - A, AB) / max(dot(AB, AB), 1.0));
-	return length(P - (A + AB * Along));
-}
-
 /** Closest distance between segments P0-P1 and Q0-Q1 (Ericson, Real-Time Collision Detection, 5.1.9). */
 float FogSegmentSegmentDistance(float3 P0, float3 P1, float3 Q0, float3 Q1)
 {
@@ -265,28 +266,49 @@ bool FogCorridorsNearRay(inout FFogArea Area, float3 RayStart, float3 RayEnd)
 	bool bAny = false;
 	[unroll] for (int Index = 0; Index < FogAreaMaxCorridors; Index++)
 	{
-		float Reach = Area.CorridorRadius[Index] + 2.0 * Area.CorridorSoftness;
-		Area.CorridorNearRay[Index] = Index < Area.CorridorCount
+		float Reach = max(Area.CorridorTubeRadius[Index], Area.CorridorGateRadius[Index]) + Area.CorridorReach;
+		Area.CorridorNearRay[Index] = Area.CorridorActive[Index]
 			&& FogSegmentSegmentDistance(RayStart, RayEnd, Area.CorridorStart[Index], Area.CorridorEnd[Index]) < Reach;
 		bAny = bAny || Area.CorridorNearRay[Index];
 	}
 	return bAny;
 }
 
-/** At a point: the share of cloud the expressways keep clear (x), and the rim just outside a clear zone, 0 to 1 (y). */
-float2 FogCorridorClear(FFogArea Area, float3 P)
+/** Distance from a point to the nearest marked tunnel's wall, negative inside. FogAreaMath::CorridorWallDistance mirrors it. */
+float FogCorridorWallDistance(FFogArea Area, float3 P)
 {
-	float2 Result = 0.0;
+	float Nearest = 1e9;
 	[unroll] for (int Index = 0; Index < FogAreaMaxCorridors; Index++)
 	{
 		if (!Area.CorridorNearRay[Index]) continue;
-		float Distance = FogPointSegmentDistance(P, Area.CorridorStart[Index], Area.CorridorEnd[Index]);
-		float Beyond = (Distance - Area.CorridorRadius[Index]) / Area.CorridorSoftness;
-		float Return = smoothstep(0.0, 1.0, Beyond);
-		Result.x = max(Result.x, 1.0 - Return);
-		Result.y = max(Result.y, Return * (1.0 - smoothstep(1.0, 2.0, Beyond)));
+		float3 Segment = Area.CorridorEnd[Index] - Area.CorridorStart[Index];
+		float Length = max(length(Segment), 1.0);
+		float3 Axis = Segment / Length;
+		float3 FromStart = P - Area.CorridorStart[Index];
+		float Along = dot(FromStart, Axis);
+		float FromAxis = length(FromStart - Axis * Along);
+		// Negative past a gate.
+		float FromNearerGate = min(Along, Length - Along);
+		float Funnel = Area.CorridorFunnel[Index];
+		float TowardGate = Funnel > 0.0 ? saturate(1.0 - FromNearerGate / max(Funnel, 1.0)) : 0.0;
+		float WallRadius = Area.CorridorTubeRadius[Index]
+			+ (Area.CorridorGateRadius[Index] - Area.CorridorTubeRadius[Index]) * pow(max(TowardGate, 1e-6), Area.CorridorFlare[Index]);
+		float Wall = FromNearerGate >= 0.0 ? FromAxis - WallRadius : length(float2(max(FromAxis - WallRadius, 0.0), FromNearerGate));
+		Nearest = min(Nearest, Wall);
 	}
-	return Result;
+	return Nearest;
+}
+
+/**
+ * Outside a tunnel wall: the share of cloud kept clear (x), and the rim where the cloud piles up (y), both 0 to 1.
+ * The cloud is full again a margin past the wall, moved in and out by Ragged so the edge follows the cloud's own masses.
+ */
+float2 FogCorridorClear(FFogArea Area, float WallDistance, float Ragged)
+{
+	float Full = Area.CorridorMargin * lerp(1.0 - Area.CorridorRagged, 1.0 + Area.CorridorRagged, Ragged);
+	float Clear = Full > 0.0 ? 1.0 - smoothstep(0.0, Full, WallDistance) : 0.0;
+	float Rim = (1.0 - Clear) * (1.0 - smoothstep(Full, Full + Area.CorridorRimWidth, WallDistance));
+	return float2(Clear, Rim);
 }
 
 /** Churn of pushed cloud, each axis -1 to 1: two taps of a noise field that flows with time. */
@@ -392,8 +414,8 @@ float4 FogAreaMarch(FFogArea Area, float3 Origin, float3 End, float SceneDistanc
 		float StepLength = NextStep;
 		T += StepLength;
 		NextStep *= Area.StepGrowth;
-		float2 Corridor = bNearCorridor ? FogCorridorClear(Area, P) : 0.0;
-		if (Corridor.x > 0.995) continue;
+		float WallDistance = bNearCorridor ? FogCorridorWallDistance(Area, P) : 1e9;
+		if (WallDistance < 0.0) continue;
 		float4 Flow = FogFlowAt(Area, P, FlowMap, FlowSampler);
 		if (Flow.w > 0.995) continue;
 		// The cloud here is the cloud that stood nearer the body's path before it was pushed.
@@ -404,6 +426,8 @@ float4 FogAreaMarch(FFogArea Area, float3 Origin, float3 End, float SceneDistanc
 		float Depth = FogAreaDepth(Area, Local);
 		float3 Q = FogAreaCloudNoisePoint(Area, P);
 		float Ragged = FogAreaRagged(Q, Noise, NoiseSampler);
+		float2 Corridor = bNearCorridor ? FogCorridorClear(Area, WallDistance, Ragged) : 0.0;
+		if (Corridor.x > 0.995) continue;
 		float Cover = FogAreaCover(Area, Q, Depth, Ragged, Noise, NoiseSampler);
 		float Haze = FogAreaHaze(Area, Depth, Ragged);
 		if (max(Cover, Haze) < 1e-3) continue;
@@ -462,7 +486,7 @@ float4 FogAreaPixel(float3 Origin, float3 End, float SceneDistance, float2 Pixel
 	float DistanceFogStartCm, float DistanceFogDensityPerCm, float DistanceFogMax, float AerialDesaturate, float AerialTintAmount,
 	float MaxSteps, float StepCm, float StepGrowth,
 	float4 FlowWindow, float4 FlowSettings, float4 FlowSwirl, float4 ShipLight, float4 ShipLightAim, float3 ShipLightColor,
-	float4 CorridorA0, float4 CorridorB0, float4 CorridorA1, float4 CorridorB1, float4 CorridorClear,
+	float4 CorridorA0, float4 CorridorB0, float4 CorridorA1, float4 CorridorB1, float4 CorridorF0, float4 CorridorF1, float4 CorridorClear,
 	Texture3D Noise, SamplerState NoiseSampler, Texture2D Flow, SamplerState FlowSampler)
 {
 	FFogArea Area;
@@ -523,14 +547,24 @@ float4 FogAreaPixel(float3 Origin, float3 End, float SceneDistance, float2 Pixel
 	Area.ShipLightColor = ShipLightColor;
 	Area.CorridorStart[0] = CorridorA0.xyz;
 	Area.CorridorEnd[0] = CorridorB0.xyz;
-	Area.CorridorRadius[0] = CorridorA0.w;
+	Area.CorridorTubeRadius[0] = CorridorA0.w;
+	Area.CorridorGateRadius[0] = CorridorB0.w;
+	Area.CorridorFunnel[0] = CorridorF0.x;
+	Area.CorridorFlare[0] = max(CorridorF0.y, 1.0);
+	Area.CorridorActive[0] = CorridorF0.z > 0.5;
 	Area.CorridorStart[1] = CorridorA1.xyz;
 	Area.CorridorEnd[1] = CorridorB1.xyz;
-	Area.CorridorRadius[1] = CorridorA1.w;
+	Area.CorridorTubeRadius[1] = CorridorA1.w;
+	Area.CorridorGateRadius[1] = CorridorB1.w;
+	Area.CorridorFunnel[1] = CorridorF1.x;
+	Area.CorridorFlare[1] = max(CorridorF1.y, 1.0);
+	Area.CorridorActive[1] = CorridorF1.z > 0.5;
 	Area.CorridorNearRay[0] = false;
 	Area.CorridorNearRay[1] = false;
-	Area.CorridorCount = int(CorridorClear.z + 0.5);
-	Area.CorridorSoftness = max(CorridorClear.x, 1.0);
-	Area.CorridorRimPile = CorridorClear.y;
+	Area.CorridorMargin = max(CorridorClear.x, 0.0);
+	Area.CorridorRimWidth = max(CorridorClear.y, 1.0);
+	Area.CorridorRimPile = CorridorClear.z;
+	Area.CorridorRagged = saturate(CorridorClear.w);
+	Area.CorridorReach = Area.CorridorMargin * (1.0 + Area.CorridorRagged) + Area.CorridorRimWidth;
 	return FogAreaMarch(Area, Origin, End, SceneDistance, PixelPosition, FrameIndex, Noise, NoiseSampler, Flow, FlowSampler);
 }

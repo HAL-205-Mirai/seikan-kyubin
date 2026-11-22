@@ -39,6 +39,22 @@ FVector FogAreaMath::BoundsHalfExtent(const FShape& Shape)
 	return FVector(Outer, Outer, Shape.TubeRadiusCm);
 }
 
+double FogAreaMath::CorridorWallDistance(const FCorridor& Corridor, const FVector& PointCm)
+{
+	const FVector SegmentCm = Corridor.EndCm - Corridor.StartCm;
+	const double LengthCm = FMath::Max(SegmentCm.Size(), 1.0);
+	const FVector Axis = SegmentCm / LengthCm;
+	const FVector FromStartCm = PointCm - Corridor.StartCm;
+	const double AlongCm = FromStartCm | Axis;
+	const double FromAxisCm = (FromStartCm - Axis * AlongCm).Size();
+	// Negative past a gate.
+	const double FromNearerGateCm = FMath::Min(AlongCm, LengthCm - AlongCm);
+	const double TowardGate = Corridor.FunnelCm > 0.0 ? FMath::Clamp(1.0 - FromNearerGateCm / Corridor.FunnelCm, 0.0, 1.0) : 0.0;
+	const double WallRadiusCm = Corridor.TubeRadiusCm + (Corridor.GateRadiusCm - Corridor.TubeRadiusCm) * FMath::Pow(TowardGate, Corridor.FlarePower);
+	if (FromNearerGateCm >= 0.0) return FromAxisCm - WallRadiusCm;
+	return FVector2D(FMath::Max(FromAxisCm - WallRadiusCm, 0.0), FromNearerGateCm).Size();
+}
+
 TArray<FogAreaMath::FCorridor> FogAreaMath::CorridorsThroughArea(const FShape& Shape, const FVector& OriginCm, const FQuat& Rotation,
 	TArrayView<const FCorridor> Corridors, const double ReachCm)
 {
@@ -49,7 +65,8 @@ TArray<FogAreaMath::FCorridor> FogAreaMath::CorridorsThroughArea(const FShape& S
 	{
 		const FVector Start = ToLocal(Corridor.StartCm);
 		const FVector End = ToLocal(Corridor.EndCm);
-		const FBox Reached(-HalfExtent - Corridor.RadiusCm - ReachCm, HalfExtent + Corridor.RadiusCm + ReachCm);
+		const double WidestCm = FMath::Max(Corridor.TubeRadiusCm, Corridor.GateRadiusCm) + ReachCm;
+		const FBox Reached(-HalfExtent - WidestCm, HalfExtent + WidestCm);
 		if (FMath::LineBoxIntersection(Reached, Start, End, End - Start)) Through.Add(Corridor);
 	}
 	Through.Sort([&](const FCorridor& A, const FCorridor& B)

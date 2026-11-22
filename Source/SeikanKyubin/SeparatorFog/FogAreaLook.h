@@ -33,12 +33,14 @@ struct SEIKANKYUBIN_API FFogAreaFlow
 	UPROPERTY(EditAnywhere, Category="Flow", meta=(ClampMin="100")) float SwirlSizeCm = 4000.f;
 	/** Eddies that pass a point each second. */
 	UPROPERTY(EditAnywhere, Category="Flow", meta=(ClampMin="0")) float SwirlSpeedPerS = 0.4f;
-	/** An expressway keeps the cloud clear to this distance beyond the larger of its gate and tube radii. */
+	/** Past an expressway's drawn tunnel wall, the cloud comes back to full over this distance; 0 lets it touch the wall. */
 	UPROPERTY(EditAnywhere, Category="Flow", meta=(ClampMin="0")) float ExpresswayClearMarginCm = 2000.f;
-	/** Past the clear radius, the cloud comes back to full over this distance. */
+	/** Width of the thicker rim that starts where the cloud is full again. */
 	UPROPERTY(EditAnywhere, Category="Flow", meta=(ClampMin="1")) float ExpresswayEdgeSoftnessCm = 3000.f;
-	/** How much thicker the cloud is just outside an expressway's clear radius; 0 cuts it plainly. */
+	/** How much thicker the cloud is in the rim; 0 cuts it plainly. */
 	UPROPERTY(EditAnywhere, Category="Flow", meta=(ClampMin="0", ClampMax="2")) float ExpresswayRimPile = 0.f;
+	/** How far the cloud's own noise moves the margin's end in and out, as a share of the margin; 0 keeps a smooth tube. */
+	UPROPERTY(EditAnywhere, Category="Flow", meta=(ClampMin="0", ClampMax="1")) float ExpresswayEdgeRagged = 0.6f;
 };
 
 /** The ship lights the cloud around it, so the hole it opens shows. Scene lights do not reach the clouds. */

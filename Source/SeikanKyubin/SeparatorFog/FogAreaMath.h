@@ -35,15 +35,29 @@ namespace FogAreaMath
 	/** Half-size of the smallest axis-aligned box that holds the shape. */
 	SEIKANKYUBIN_API FVector BoundsHalfExtent(const FShape& Shape);
 
-	/** A straight capsule the clouds keep clear of, in world cm. */
+	/**
+	 * An expressway's drawn tunnel the clouds keep clear of, in world cm: SKKBExpresswayLook::LookProfileRadiusCm's
+	 * shape, a tube that flares to each gate as u^FlarePower over FunnelCm (u = 1 at the gate).
+	 */
 	struct FCorridor
 	{
 		FVector StartCm = FVector::ZeroVector;
 		FVector EndCm = FVector::ZeroVector;
-		double RadiusCm = 0.0;
+		double TubeRadiusCm = 0.0;
+		double GateRadiusCm = 0.0;
+		/** At most half the corridor; 0 keeps the tube radius to the gates. */
+		double FunnelCm = 0.0;
+		/** 1 or more. */
+		double FlarePower = 1.0;
 	};
 
-	/** The corridors that come within their radius plus ReachCm of the bounds of an area at OriginCm turned by Rotation, nearest the centre first. */
+	/**
+	 * Distance from a point to the corridor's wall: negative inside. Past a gate it is the distance to the gate's
+	 * opening. Shaders/FogArea.ush mirrors it: change both sides together.
+	 */
+	SEIKANKYUBIN_API double CorridorWallDistance(const FCorridor& Corridor, const FVector& PointCm);
+
+	/** The corridors whose wall comes within ReachCm of the bounds of an area at OriginCm turned by Rotation, nearest the centre first. */
 	SEIKANKYUBIN_API TArray<FCorridor> CorridorsThroughArea(const FShape& Shape, const FVector& OriginCm, const FQuat& Rotation,
 		TArrayView<const FCorridor> Corridors, double ReachCm);
 

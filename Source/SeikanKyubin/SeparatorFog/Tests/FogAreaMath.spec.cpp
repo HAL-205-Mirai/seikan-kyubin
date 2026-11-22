@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Expressway/ExpresswayLook.h"
 #include "SeparatorFog/FogAreaMath.h"
 
 BEGIN_DEFINE_SPEC(FFogAreaMathSpec, "SKKB.SeparatorFog.Area",
@@ -20,7 +21,38 @@ BEGIN_DEFINE_SPEC(FFogAreaMathSpec, "SKKB.SeparatorFog.Area",
 
 	FogAreaMath::FCorridor AlongX(const double Y, const double StartX = 90000.0, const double EndX = 110000.0) const
 	{
-		return { FVector(StartX, Y, 0.0), FVector(EndX, Y, 0.0), 500.0 };
+		FogAreaMath::FCorridor Corridor;
+		Corridor.StartCm = FVector(StartX, Y, 0.0);
+		Corridor.EndCm = FVector(EndX, Y, 0.0);
+		Corridor.TubeRadiusCm = 500.0;
+		Corridor.GateRadiusCm = 300.0;
+		return Corridor;
+	}
+
+	/** A 200 m tunnel along +X from the origin: 30 m tube, 50 m gates, 50 m funnels with the default bell. */
+	SKKBExpresswayMath::FShape FunnelledShape() const
+	{
+		SKKBExpresswayMath::FShape Shape;
+		Shape.GateACm = FVector::ZeroVector;
+		Shape.GateBCm = FVector(20000.0, 0.0, 0.0);
+		Shape.TubeRadiusCm = 3000.0;
+		Shape.GateRadiusCm = 5000.0;
+		Shape.FunnelLengthCm = 5000.0;
+		return Shape;
+	}
+
+	static constexpr double BellFlare = 3.0;
+
+	FogAreaMath::FCorridor CorridorOf(const SKKBExpresswayMath::FShape& Shape, const double FlarePower) const
+	{
+		FogAreaMath::FCorridor Corridor;
+		Corridor.StartCm = Shape.GateACm;
+		Corridor.EndCm = Shape.GateBCm;
+		Corridor.TubeRadiusCm = Shape.TubeRadiusCm;
+		Corridor.GateRadiusCm = Shape.GateRadiusCm;
+		Corridor.FunnelCm = SKKBExpresswayMath::FunnelCm(Shape);
+		Corridor.FlarePower = FlarePower;
+		return Corridor;
 	}
 
 	int32 CountThroughBox(const TArray<FogAreaMath::FCorridor>& Corridors, const FQuat& Rotation = FQuat::Identity) const
@@ -114,6 +146,43 @@ void FFogAreaMathSpec::Define()
 		B.ExtentCm = FVector(52000.0, 188000.0, 65000.0);
 		TestTrue(TEXT("overlap"), FogAreaMath::BoundsOverlap(A, FVector(148000.0, 0.0, 0.0), FQuat::Identity,
 			B, FVector(75559.0, 129579.0, 0.0), FQuat(FVector::UpVector, FMath::DegreesToRadians(59.75))));
+	});
+
+	It("measures a corridor's wall from the tube", [this]()
+	{
+		const FogAreaMath::FCorridor Corridor = CorridorOf(FunnelledShape(), BellFlare);
+		TestEqual(TEXT("on the axis"), FogAreaMath::CorridorWallDistance(Corridor, FVector(10000.0, 0.0, 0.0)), -3000.0, 0.01);
+		TestEqual(TEXT("on the wall"), FogAreaMath::CorridorWallDistance(Corridor, FVector(10000.0, 0.0, 3000.0)), 0.0, 0.01);
+		TestEqual(TEXT("outside the wall"), FogAreaMath::CorridorWallDistance(Corridor, FVector(10000.0, 4000.0, 0.0)), 1000.0, 0.01);
+	});
+
+	It("follows the drawn funnel flare at both gates", [this]()
+	{
+		const SKKBExpresswayMath::FShape Shape = FunnelledShape();
+		const FogAreaMath::FCorridor Corridor = CorridorOf(Shape, BellFlare);
+		for (const double AlongCm : { 0.0, 1000.0, 2500.0, 4000.0, 17500.0, 19500.0, 20000.0 })
+		{
+			const double DrawnRadiusCm = SKKBExpresswayLook::LookProfileRadiusCm(Shape, AlongCm, BellFlare);
+			TestEqual(FString::Printf(TEXT("%.0f cm along"), AlongCm),
+				FogAreaMath::CorridorWallDistance(Corridor, FVector(AlongCm, 0.0, 8000.0)), 8000.0 - DrawnRadiusCm, 0.01);
+		}
+	});
+
+	It("rounds the clear zone past a gate onto the gate's opening", [this]()
+	{
+		const FogAreaMath::FCorridor Corridor = CorridorOf(FunnelledShape(), BellFlare);
+		TestEqual(TEXT("in front of the opening"), FogAreaMath::CorridorWallDistance(Corridor, FVector(-1000.0, 0.0, 2000.0)), 1000.0, 0.01);
+		TestEqual(TEXT("beside the opening"), FogAreaMath::CorridorWallDistance(Corridor, FVector(-1000.0, 8000.0, 0.0)), FMath::Sqrt(3000.0 * 3000.0 + 1000.0 * 1000.0), 0.01);
+		TestEqual(TEXT("past gate B"), FogAreaMath::CorridorWallDistance(Corridor, FVector(21500.0, 0.0, 0.0)), 1500.0, 0.01);
+	});
+
+	It("keeps the tube radius to the gates without a funnel", [this]()
+	{
+		SKKBExpresswayMath::FShape Shape = FunnelledShape();
+		Shape.FunnelLengthCm = 0.0;
+		const FogAreaMath::FCorridor Corridor = CorridorOf(Shape, BellFlare);
+		TestEqual(TEXT("at gate A"), FogAreaMath::CorridorWallDistance(Corridor, FVector(0.0, 4000.0, 0.0)), 1000.0, 0.01);
+		TestEqual(TEXT("past gate A"), FogAreaMath::CorridorWallDistance(Corridor, FVector(-1000.0, 4000.0, 0.0)), FMath::Sqrt(2.0) * 1000.0, 0.01);
 	});
 
 	It("keeps a corridor that crosses the area", [this]()

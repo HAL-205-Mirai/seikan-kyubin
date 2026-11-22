@@ -4,6 +4,7 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/VolumeTexture.h"
 #include "EngineUtils.h"
+#include "Expressway/ExpresswayLook.h"
 #include "Expressway/SKKBExpressway.h"
 #include "KismetProceduralMeshLibrary.h"
 #include "Materials/Material.h"
@@ -264,12 +265,19 @@ void ASeparatorFogArea::PushExpresswayParameters()
 		for (const ASKKBExpressway* Expressway : TActorRange<ASKKBExpressway>(GetWorld()))
 		{
 			const SKKBExpresswayMath::FShape Ride = Expressway->GetShape();
-			Corridors.Add({ Ride.GateACm, Ride.GateBCm, FMath::Max(Ride.GateRadiusCm, Ride.TubeRadiusCm) + Settings.ExpresswayClearMarginCm });
+			FogAreaMath::FCorridor& Corridor = Corridors.AddDefaulted_GetRef();
+			Corridor.StartCm = Ride.GateACm;
+			Corridor.EndCm = Ride.GateBCm;
+			Corridor.TubeRadiusCm = Ride.TubeRadiusCm;
+			Corridor.GateRadiusCm = Ride.GateRadiusCm;
+			Corridor.FunnelCm = SKKBExpresswayMath::FunnelCm(Ride);
+			Corridor.FlarePower = SKKBExpresswayLook::LookFlarePower(Expressway->TunnelFunnelFlare);
 		}
 	}
 	const FVector Origin = GetActorLocation();
-	// The clear zone's rim reaches two softness widths past its radius.
-	TArray<FogAreaMath::FCorridor> Through = FogAreaMath::CorridorsThroughArea(GetScaledShape(), Origin, GetActorQuat(), Corridors, 2.0 * Settings.ExpresswayEdgeSoftnessCm);
+	// The ragged margin can end this far out, and the rim follows it.
+	const double ReachCm = Settings.ExpresswayClearMarginCm * (1.0 + Settings.ExpresswayEdgeRagged) + Settings.ExpresswayEdgeSoftnessCm;
+	TArray<FogAreaMath::FCorridor> Through = FogAreaMath::CorridorsThroughArea(GetScaledShape(), Origin, GetActorQuat(), Corridors, ReachCm);
 	if (Through.Num() > MaxCorridors && Through.Num() != LastWarnedCorridorCount)
 	{
 		UE_LOG(LogSeparatorFogArea, Warning, TEXT("%s: %d expressways cross this fog area; only the %d nearest its centre clear the clouds."),
@@ -280,11 +288,14 @@ void ASeparatorFogArea::PushExpresswayParameters()
 
 	for (int32 Index = 0; Index < MaxCorridors; ++Index)
 	{
-		const FogAreaMath::FCorridor Corridor = Through.IsValidIndex(Index) ? Through[Index] : FogAreaMath::FCorridor();
-		Material->SetVectorParameterValue(FogAreaMaterialContract::CorridorStart[Index], Pack(Corridor.StartCm - Origin, Corridor.RadiusCm));
-		Material->SetVectorParameterValue(FogAreaMaterialContract::CorridorEnd[Index], Pack(Corridor.EndCm - Origin));
+		const bool bInUse = Through.IsValidIndex(Index);
+		const FogAreaMath::FCorridor Corridor = bInUse ? Through[Index] : FogAreaMath::FCorridor();
+		Material->SetVectorParameterValue(FogAreaMaterialContract::CorridorStart[Index], Pack(Corridor.StartCm - Origin, Corridor.TubeRadiusCm));
+		Material->SetVectorParameterValue(FogAreaMaterialContract::CorridorEnd[Index], Pack(Corridor.EndCm - Origin, Corridor.GateRadiusCm));
+		Material->SetVectorParameterValue(FogAreaMaterialContract::CorridorFunnel[Index], Pack(Corridor.FunnelCm, Corridor.FlarePower, bInUse ? 1.0 : 0.0));
 	}
-	Material->SetVectorParameterValue(FogAreaMaterialContract::CorridorClear, Pack(Settings.ExpresswayEdgeSoftnessCm, Settings.ExpresswayRimPile, Through.Num()));
+	Material->SetVectorParameterValue(FogAreaMaterialContract::CorridorClear,
+		Pack(Settings.ExpresswayClearMarginCm, Settings.ExpresswayEdgeSoftnessCm, Settings.ExpresswayRimPile, Settings.ExpresswayEdgeRagged));
 }
 
 #if WITH_EDITOR

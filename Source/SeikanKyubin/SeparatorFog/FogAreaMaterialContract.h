@@ -12,7 +12,7 @@ namespace FogAreaMaterialContract
 	inline constexpr const TCHAR* ParentMaterialPath = TEXT("/Game/World/SeparatorFog/M_FogArea.M_FogArea");
 	inline constexpr const TCHAR* ShaderPath = TEXT("Shaders/FogArea.ush");
 
-	/** FogAreaMaxCorridors in the shader: a parameter pair for each. */
+	/** FogAreaMaxCorridors in the shader: three parameters for each. */
 	inline constexpr int32 MaxCorridors = 2;
 	/** FogAreaNoiseCells in the shader: cells along one tile in the lowest octave of the noise volume, so one cell is one cloud mass. */
 	inline constexpr double NoiseCells = 4.0;
@@ -37,8 +37,13 @@ namespace FogAreaMaterialContract
 	inline constexpr const TCHAR* ShipLight = TEXT("ShipLight");
 	inline constexpr const TCHAR* ShipLightAim = TEXT("ShipLightAim");
 	inline constexpr const TCHAR* ShipLightColor = TEXT("ShipLightColor");
+	/** Start relative to the area, tube radius. */
 	inline constexpr const TCHAR* CorridorStart[MaxCorridors] = { TEXT("CorridorA0"), TEXT("CorridorA1") };
+	/** End relative to the area, gate radius. */
 	inline constexpr const TCHAR* CorridorEnd[MaxCorridors] = { TEXT("CorridorB0"), TEXT("CorridorB1") };
+	/** Funnel length, flare power, 1 when the corridor is in use. */
+	inline constexpr const TCHAR* CorridorFunnel[MaxCorridors] = { TEXT("CorridorF0"), TEXT("CorridorF1") };
+	/** Margin, rim width, rim pile, ragged. */
 	inline constexpr const TCHAR* CorridorClear = TEXT("CorridorClear");
 
 	inline constexpr const TCHAR* Noise = TEXT("Noise");
@@ -46,6 +51,7 @@ namespace FogAreaMaterialContract
 
 	inline constexpr const TCHAR* ScalarNames[] = { DensityPerCm, EdgeFadeCm, SkyTintAmount };
 	inline constexpr const TCHAR* VectorNames[] = { CoreColor, EdgeColor, EdgeColorB, FlowSettings, FlowSwirl, ExtentShape, OriginSeed, AxisXRing, AxisYTube, StarA, StarB,
-		FlowWindow, ShipLight, ShipLightAim, ShipLightColor, CorridorStart[0], CorridorStart[1], CorridorEnd[0], CorridorEnd[1], CorridorClear };
+		FlowWindow, ShipLight, ShipLightAim, ShipLightColor, CorridorStart[0], CorridorStart[1], CorridorEnd[0], CorridorEnd[1],
+		CorridorFunnel[0], CorridorFunnel[1], CorridorClear };
 	inline constexpr const TCHAR* TextureNames[] = { Noise, Flow };
 }
