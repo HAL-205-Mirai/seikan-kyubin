@@ -19,6 +19,7 @@ void FSKKBConsoleCommandsSpec::Define()
 		const TCHAR* Commands[] =
 		{
 			TEXT("skkb.Aim.InstantLock"),
+			TEXT("skkb.AsteroidBelt.Restore"),
 			TEXT("skkb.Cargo.ShowPickupSphere"),
 			TEXT("skkb.CargoAdd"),
 			TEXT("skkb.CargoField.ShowOrbits"),

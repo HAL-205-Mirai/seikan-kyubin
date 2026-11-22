@@ -10,7 +10,7 @@
 #include "Math/RandomStream.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
-#include "Stellar/StellarOrbitActor.h"
+#include "Stellar/StellarBodyPaths.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCargoField, Log, All);
 
@@ -24,33 +24,11 @@ namespace CargoFieldPrivate
 	const FLinearColor OrbitColour(0.4f, 1.f, 0.4f);
 	constexpr int32 RangeSegments = 24;
 	constexpr int32 OrbitSides = 64;
-	constexpr int32 SweptOrbitSamples = 64;
 
 	FVector GetAnyPerpendicular(const FVector& Axis)
 	{
 		const FVector Helper = FMath::Abs(Axis.Z) < 0.99 ? FVector::UpVector : FVector::ForwardVector;
 		return FVector::CrossProduct(Axis, Helper).GetSafeNormal();
-	}
-
-	/** Points a body passes through: samples of its whole orbit while it moves, else only where it is. */
-	TArray<FVector> SampleBodyPath(const AActor& Body)
-	{
-		TArray<FVector> Path;
-		const APlanet* Planet = Cast<APlanet>(&Body);
-		const AStar* Star = Cast<AStar>(&Body);
-		const bool bPlanetMoves = Planet && Planet->Orbit && Planet->OrbitalSpeedDegS * Planet->TimeScale != 0.f;
-		const bool bStarMoves = Star && Star->HasOrbitalMotion();
-		if (!bPlanetMoves && !bStarMoves)
-		{
-			Path.Add(Body.GetActorLocation());
-			return Path;
-		}
-		for (int32 Sample = 0; Sample < SweptOrbitSamples; ++Sample)
-		{
-			const float PhaseDeg = 360.f * Sample / SweptOrbitSamples;
-			Path.Add(bPlanetMoves ? Planet->Orbit->GetOrbitPosition(PhaseDeg) : Star->GetOrbitPosition(PhaseDeg));
-		}
-		return Path;
 	}
 
 	/** Uniform in the shell's volume, not its radius, so the cargo do not crowd its inner side. */
@@ -302,41 +280,16 @@ TArray<FSphere> ACargoField::GatherObstacles() const
 
 TArray<TInterval<double>> ACargoField::GatherSweptRadii() const
 {
-	using namespace CargoFieldPrivate;
-
-	const TArray<FVector> CentrePath = OrbitCentre ? SampleBodyPath(*OrbitCentre) : TArray<FVector>{ GetActorLocation() };
-	const bool bCentreMoves = CentrePath.Num() > 1;
-	TArray<TInterval<double>> SweptRadii;
-	const auto AddSweptBody = [&](const AActor& Body, const float BodyRadiusCm)
+	const UWorld* World = GetWorld();
+	if (!World)
 	{
-		const TArray<FVector> BodyPath = SampleBodyPath(Body);
-		const bool bBodyMoves = BodyPath.Num() > 1;
-		// A still body round a still centre is left to the obstacles.
-		if (&Body == OrbitCentre.Get() || (!bBodyMoves && !bCentreMoves))
-		{
-			return;
-		}
-		// Every pair of phases, since the body and the centre need not move in step.
-		TInterval<double> Swept;
-		for (const FVector& BodyPoint : BodyPath)
-		{
-			for (const FVector& CentrePoint : CentrePath)
-			{
-				Swept.Include(FVector::Dist(CentrePoint, BodyPoint));
-			}
-		}
-		Swept.Expand(BodyRadiusCm + ClearanceCm);
-		SweptRadii.Add(Swept);
-	};
-	for (const APlanet* Planet : TActorRange<APlanet>(GetWorld()))
-	{
-		AddSweptBody(*Planet, Planet->GetBodyRadiusCm());
+		return {};
 	}
-	for (const AStar* Star : TActorRange<AStar>(GetWorld()))
-	{
-		AddSweptBody(*Star, Star->GetBodyRadiusCm());
-	}
-	return SweptRadii;
+	const TArray<FVector> CentrePath = OrbitCentre
+		? StellarBodyPaths::SampleBodyPath(*OrbitCentre)
+		: TArray<FVector>{ GetActorLocation() };
+	return StellarBodyPaths::GatherSweptRadii(*World, OrbitCentre.Get(), CentrePath, ClearanceCm,
+		/*bIncludeStillBodies*/ false);
 }
 
 bool ACargoField::IsClear(const FVector& Point, const TArray<FSphere>& Obstacles) const
