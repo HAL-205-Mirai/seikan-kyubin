@@ -1,5 +1,6 @@
 #include "Cargo/CargoActor.h"
 
+#include "Breakable/SKKBBreaking.h"
 #include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoField.h"
 #include "Components/SphereComponent.h"
@@ -22,6 +23,8 @@ namespace CargoActorPrivate
 ACargoActor::ACargoActor()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	// Flying sweeps read the synced physics pose and this frame's pre-physics belt motion.
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
 
 	// The body Chaos moves after launch; the mesh spins under it, so the spin never writes into the simulated body.
 	PhysicsRoot = CreateDefaultSubobject<USphereComponent>(TEXT("PhysicsRoot"));
@@ -247,6 +250,17 @@ void ACargoActor::Tick(const float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (State == ECargoState::Flying)
 	{
+		// The rocks this frame's flight crossed break first: a spent cargo dies on them and never reaches a planet.
+		if (UWorld* World = GetWorld())
+		{
+			const int32 Broken = SKKBBreaking::BreakAlong(*World, LastFlyingLocation, GetActorLocation(),
+				PhysicsRoot->GetScaledSphereRadius(), *this, PhysicsRoot->GetPhysicsLinearVelocity());
+			if (Broken > 0 && bSpentOnBreak)
+			{
+				Destroy();
+				return;
+			}
+		}
 		if (APlanet* Planet = FindCapturingPlanet())
 		{
 			BeginAbsorb(*Planet);

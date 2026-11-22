@@ -175,6 +175,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Glow", meta = (ClampMin = "1"))
 	float GlowExtent = 1.6f;
 
+	/**
+	 * A launched cargo is spent on the first rock it breaks: it is destroyed instead of flying on. PR 2's flung cargo
+	 * sets this false and keeps flying after breaking a rock (design 12).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cargo")
+	bool bSpentOnBreak = true;
+
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
