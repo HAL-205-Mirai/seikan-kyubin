@@ -2,6 +2,9 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "AsteroidBelt/AsteroidBeltLayout.h"
+#include "AsteroidBelt/SKKBAsteroidBelt.h"
+#include "Breakable/SKKBBreakableComponent.h"
 #include "Expressway/SKKBExpressway.h"
 #include "Expressway/SKKBExpresswayTuning.h"
 #include "FlightBodyParams.h"
@@ -177,6 +180,21 @@ namespace
 	}
 
 	/**
+	 * The fields a details panel shows: the class's or struct's own EditAnywhere properties. Private bookkeeping
+	 * (the belt's spawned rocks, the component's cached collider) and the OnBroken delegate are not planner-facing.
+	 */
+	void AddSKKBEditFieldTexts(TArray<FSKKBEditorText>& Out, const UStruct* Struct)
+	{
+		for (TFieldIterator<FProperty> PropertyIt(Struct, EFieldIterationFlags::None); PropertyIt; ++PropertyIt)
+		{
+			if (PropertyIt->HasAnyPropertyFlags(CPF_Edit))
+			{
+				AddSKKBFieldText(Out, **PropertyIt);
+			}
+		}
+	}
+
+	/**
 	 * The ASKKBExpressway fields planners edit: the five shape numbers (the actor's, not the tuning asset's, R20),
 	 * the two gates, the tuning slot, the two gravity-range switches, the warp gate's numbers, the tunnel's numbers
 	 * and the camera layer's numbers. Every name must exist: a renamed field is a failure here, not a silent gap.
@@ -302,9 +320,11 @@ namespace
 	}
 
 	/**
-	 * Every field of the six gathered tuning headers, plus the score asset's struct field: the fields the
-	 * details panels show. USKKBShipTuning's inherited Control and Body structs are covered through the
-	 * plugin structs themselves, so only the class's own fields are read here.
+	 * Every field of the gathered tuning headers, plus the score asset's struct field and the asteroid belt's and
+	 * breakable's structs: the fields the details panels show. USKKBShipTuning's inherited Control and Body structs
+	 * are covered through the plugin structs themselves, so only the class's own fields are read here. The belt
+	 * actor and the breakable component contribute their EditAnywhere fields; the break context, which Blueprint
+	 * shows on a break, contributes all of its own fields.
 	 */
 	void GatherSKKBFieldTexts(TArray<FSKKBEditorText>& Out)
 	{
@@ -315,6 +335,11 @@ namespace
 		AddSKKBFieldTexts(Out, FSKKBScoreParams::StaticStruct());
 		AddSKKBFieldTexts(Out, FSKKBScoreEventParams::StaticStruct());
 		AddSKKBFieldTexts(Out, USKKBExpresswayTuning::StaticClass());
+		AddSKKBEditFieldTexts(Out, ASKKBAsteroidBelt::StaticClass());
+		AddSKKBEditFieldTexts(Out, FSKKBRockSize::StaticStruct());
+		AddSKKBEditFieldTexts(Out, FSKKBRockLook::StaticStruct());
+		AddSKKBEditFieldTexts(Out, USKKBBreakableComponent::StaticClass());
+		AddSKKBFieldTexts(Out, FSKKBBreakContext::StaticStruct());
 	}
 
 	/** Every group and subgroup title the three layouts can show, without duplicates (Other is one key). */

@@ -4,14 +4,35 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-21 15:47\n"
-"PO-Revision-Date: 2026-11-21 15:47\n"
+"POT-Creation-Date: 2026-11-22 09:07\n"
+"PO-Revision-Date: 2026-11-22 09:07\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
+
+#. Key:	ESKKBBeltShape.Box
+#. SourceLocation:	Meta-data for key ToolTip of enum value Box of enum ESKKBBeltShape in None
+#: Meta-data for key ToolTip of enum value Box of enum ESKKBBeltShape in None
+msgctxt "UObjectToolTips,ESKKBBeltShape.Box"
+msgid "A box centred on the belt actor."
+msgstr "ベルトアクターを中心とする箱です。"
+
+#. Key:	ESKKBBeltShape.Ring
+#. SourceLocation:	Meta-data for key ToolTip of enum value Ring of enum ESKKBBeltShape in None
+#: Meta-data for key ToolTip of enum value Ring of enum ESKKBBeltShape in None
+msgctxt "UObjectToolTips,ESKKBBeltShape.Ring"
+msgid "A flat ring around the belt's centre, in the belt's XY plane; rocks gather in three lobes."
+msgstr "ベルト中心の周りを囲む平たいリングです。ベルトの XY 平面内にあり、岩は3つの房（ローブ）に集まります。"
+
+#. Key:	ESKKBBeltShape.Sphere
+#. SourceLocation:	Meta-data for key ToolTip of enum value Sphere of enum ESKKBBeltShape in None
+#: Meta-data for key ToolTip of enum value Sphere of enum ESKKBBeltShape in None
+msgctxt "UObjectToolTips,ESKKBBeltShape.Sphere"
+msgid "A spherical shell around the belt's centre."
+msgstr "ベルト中心の周りを囲む球殻です。"
 
 #. Key:	FlightControlParams:Acceleration
 #. SourceLocation:	Meta-data for key ToolTip of member Acceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -97,6 +118,13 @@ msgctxt "UObjectToolTips,FlightControlParams:ArmLengthGate"
 msgid "Chase camera: boom length at CameraFramingGateSpeedMs, m; used only when bCameraFramingCurve is on."
 msgstr "追尾カメラ：「高速道の基準速度」でのカメラ距離（m）。「速度でカメラ距離と視野角を変える」がオンのときに使います。"
 
+#. Key:	SKKBAsteroidBelt:AsteroidClass
+#. SourceLocation:	Meta-data for key ToolTip of member AsteroidClass in SKKBAsteroidBelt (type: ClassProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member AsteroidClass in SKKBAsteroidBelt (type: ClassProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:AsteroidClass"
+msgid "The rock actor the belt spawns; a Blueprint child may add a break effect."
+msgstr "ベルトが出現させる岩のアクターです。Blueprint の子クラスで破壊エフェクトを追加できます。"
+
 #. Key:	FlightControlParams:AutoLevelGain
 #. SourceLocation:	Meta-data for key ToolTip of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -160,12 +188,47 @@ msgctxt "UObjectToolTips,FlightControlParams:bChaseCamera"
 msgid "The prototype's chase camera in place of the spring arm. The camera's own position follows a boom point ArmLength\nbehind and CameraHeight above the ship, in its level frame (the nose's yaw and pitch, no roll; the free look turns\nthe boom), lagging at CameraLagSpeed, and it always looks at the ship with the horizon level (the camera roll still\nbanks it in turns). The view tilts up by CameraSpeedTiltDeg and the FOV widens by AfterburnerFOVBonus, both with\nthe speed's share of the afterburner's top speed. With bCameraFramingCurve on, FOV follows the curve instead of AfterburnerFOVBonus. It reads the tuning, not the spring arm's own properties: no\ncollision probe, no CameraRotationLagSpeed, no TargetOffset. Off: the spring arm, and the FOV widens with the lit\nafterburner."
 msgstr "スプリングアームの代わりに、プロトタイプの追尾カメラを使います。カメラ自身の位置は、船の ArmLength 後方・CameraHeight 上方のブーム先を船の水平基準の向き（機首のヨーとピッチ、ロールなし。フリールックでブームが回ります）で追い、CameraLagSpeed で遅れて追従します。常に水平線を保って船を見ます（旋回時のカメラロールは残ります）。速度がアフターバーナー時の最高速度に近づくにつれて、視点は CameraSpeedTiltDeg 上を向き、視野角は AfterburnerFOVBonus 広がります。「速度でカメラ距離と視野角を変える」がオンのとき、視野角は AfterburnerFOVBonus ではなくその設定に従います。スプリングアーム自身の設定ではなくチューニングを読みます（衝突判定・CameraRotationLagSpeed・TargetOffset なし）。オフのときはスプリングアームを使い、視野角はアフターバーナー点灯時に広がります。"
 
+#. Key:	SKKBAsteroidBelt:bDrawPreview
+#. SourceLocation:	Meta-data for key ToolTip of member bDrawPreview in SKKBAsteroidBelt (type: BoolProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member bDrawPreview in SKKBAsteroidBelt (type: BoolProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:bDrawPreview"
+msgid "Draws the rocks in the editor; play never shows the preview."
+msgstr "エディタで岩を描画します。プレイ中はプレビューを表示しません。"
+
+#. Key:	SKKBAsteroidBelt:bDrawRange
+#. SourceLocation:	Meta-data for key ToolTip of member bDrawRange in SKKBAsteroidBelt (type: BoolProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member bDrawRange in SKKBAsteroidBelt (type: BoolProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:bDrawRange"
+msgid "Draws the shape's range in the editor."
+msgstr "エディタで形状の範囲を描画します。"
+
 #. Key:	FlightControlParams:bInvertPitch
 #. SourceLocation:	Meta-data for key ToolTip of member bInvertPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member bInvertPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:bInvertPitch"
 msgid "Reverses the pitch input (stick and keys together): pushing forward raises the nose."
 msgstr "ピッチ入力を反転します（スティックとキー共通）。前に倒すと機首が上がります。"
+
+#. Key:	SKKBAsteroidBelt:BoxExtentCm
+#. SourceLocation:	Meta-data for key ToolTip of member BoxExtentCm in SKKBAsteroidBelt (type: StructProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member BoxExtentCm in SKKBAsteroidBelt (type: StructProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:BoxExtentCm"
+msgid "Box: half the box's size on each axis, in the belt's own frame."
+msgstr "箱：ベルト自身の座標系での各軸の半分の大きさです（cm）。"
+
+#. Key:	SKKBBreakableComponent:Break
+#. SourceLocation:	Meta-data for key ToolTip of member Break in SKKBBreakableComponent (type: Function, owner: Break)
+#: Meta-data for key ToolTip of member Break in SKKBBreakableComponent (type: Function, owner: Break)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:Break"
+msgid "Marks the owner broken and starts the fade; false, and nothing changed, when it is already broken."
+msgstr "オーナーを破壊済みにしてフェードを始めます。すでに破壊済みのときは false を返し、何も変わりません。"
+
+#. Key:	SKKBBreakContext:BreakerVelocityCmS
+#. SourceLocation:	Meta-data for key ToolTip of member BreakerVelocityCmS in SKKBBreakContext (type: StructProperty, owner: SKKBBreakContext)
+#: Meta-data for key ToolTip of member BreakerVelocityCmS in SKKBBreakContext (type: StructProperty, owner: SKKBBreakContext)
+msgctxt "UObjectToolTips,SKKBBreakContext:BreakerVelocityCmS"
+msgid "The breaker's velocity at the break, in cm/s."
+msgstr "破壊した側の速度です（cm/s）。"
 
 #. Key:	SKKBScoreEventParams:bRefreshesWindow
 #. SourceLocation:	Meta-data for key ToolTip of member bRefreshesWindow in SKKBScoreEventParams (type: BoolProperty, owner: SKKBScoreEventParams)
@@ -187,6 +250,27 @@ msgstr "ゲーム中で引力範囲を表示します。各ゲートの上には
 msgctxt "UObjectToolTips,SKKBExpressway:bShowGravityRangeInEditor"
 msgid "Shows the gravity-range shells in the editor viewport; on by default, so the editor draws the same shells play\ncan turn on. Play ignores it: bShowGravityRange or skkb.Expressway.ShowFields decides there."
 msgstr "エディタのビューポートに引力範囲の殻を表示します。既定ではオンなので、エディタはゲーム中に表示できるのと\n同じ殻を描きます。ゲーム中はこのスイッチを使わず、bShowGravityRange または\nskkb.Expressway.ShowFields で決まります。"
+
+#. Key:	SKKBBreakableComponent:BurstColor
+#. SourceLocation:	Meta-data for key ToolTip of member BurstColor in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key ToolTip of member BurstColor in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:BurstColor"
+msgid "The colour of the shards, dust and chunks; the asteroid sets it from its look's BurstColor."
+msgstr "破片、粉じん、大きな破片の色です。小惑星は外観の BurstColor から設定します。"
+
+#. Key:	SKKBRockLook:BurstColor
+#. SourceLocation:	Meta-data for key ToolTip of member BurstColor in SKKBRockLook (type: StructProperty, owner: SKKBRockLook)
+#: Meta-data for key ToolTip of member BurstColor in SKKBRockLook (type: StructProperty, owner: SKKBRockLook)
+msgctxt "UObjectToolTips,SKKBRockLook:BurstColor"
+msgid "The colour of the shards when this rock breaks; usually the rock's own average colour."
+msgstr "この岩が壊れたときの破片の色です。通常は岩自体の平均色を使います。"
+
+#. Key:	SKKBBreakableComponent:BurstSystem
+#. SourceLocation:	Meta-data for key ToolTip of member BurstSystem in SKKBBreakableComponent (type: ObjectProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key ToolTip of member BurstSystem in SKKBBreakableComponent (type: ObjectProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:BurstSystem"
+msgid "The burst a break plays at the break point; null plays nothing."
+msgstr "破壊時に破壊点で再生するバーストです。なしのときは何も再生しません。"
 
 #. Key:	FlightControlParams:CameraBaseTiltDeg
 #. SourceLocation:	Meta-data for key ToolTip of member CameraBaseTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -342,6 +426,34 @@ msgctxt "UObjectToolTips,SKKBExpresswayTuning:CenteringTimeS"
 msgid "How long the pull takes to centre a ship, s: the predicted position's distance from the axis - the offset plus the lateral speed times CenteringLeadS - is divided by this time, capped at MaxPullSpeedMs. Raising it makes the pull gentler and slower to centre; below 0.01 s reads as 0.01 s."
 msgstr "引力が船を中央に寄せるのにかける時間（秒）。予測位置（今のずれに横向き速度×CenteringLeadS を足したもの）の中心線からの距離をこの時間で割り、MaxPullSpeedMs で頭打ちにします。大きくすると引力がやさしくなり、中央に寄るのが遅くなります。0.01 秒未満は 0.01 秒として扱います。"
 
+#. Key:	SKKBBreakableComponent:ChunkCountRange
+#. SourceLocation:	Meta-data for key ToolTip of member ChunkCountRange in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key ToolTip of member ChunkCountRange in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:ChunkCountRange"
+msgid "Inclusive range of chunk counts per break."
+msgstr "破壊1回あたりの大きな破片の数の範囲です（個）。最小値と最大値を含みます。"
+
+#. Key:	SKKBBreakableComponent:ChunkSizeScale
+#. SourceLocation:	Meta-data for key ToolTip of member ChunkSizeScale in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key ToolTip of member ChunkSizeScale in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:ChunkSizeScale"
+msgid "Chunk size as a fraction of the collider radius."
+msgstr "コライダーの半径に対する大きな破片のサイズの倍率です（単位なし）。"
+
+#. Key:	SKKBAsteroidBelt:ClearanceCm
+#. SourceLocation:	Meta-data for key ToolTip of member ClearanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member ClearanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:ClearanceCm"
+msgid "The least gap between two rocks, and between a rock and a body."
+msgstr "岩どうし、および岩と天体のあいだの最小のすき間です（cm）。"
+
+#. Key:	SKKBBreakableComponent:Collider
+#. SourceLocation:	Meta-data for key ToolTip of member Collider in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key ToolTip of member Collider in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:Collider"
+msgid "The primitive a break switches off and hides. Unset means the owner's primitive with the largest bounds\nsphere radius, so the actor needs no extra collider when its own largest part is the one to hit."
+msgstr "破壊時に無効化して隠すプリミティブです。未設定のときは、オーナーの中でバウンディング球の半径が最も大きいプリミティブを使います。オーナーの最大の部位が当たり判定の対象なら、追加のコライダーは不要です。"
+
 #. Key:	SKKBShipTuning:CollisionRadiusM
 #. SourceLocation:	Meta-data for key ToolTip of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -384,6 +496,13 @@ msgctxt "UObjectToolTips,FlightControlParams:ControlInterpSpeed"
 msgid "Rate controller gain, 1/s: how fast the rates follow their targets."
 msgstr "レート制御のゲイン（1/秒）。角速度が目標値に追従する速さです。"
 
+#. Key:	SKKBAsteroidBelt:Count
+#. SourceLocation:	Meta-data for key ToolTip of member Count in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member Count in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:Count"
+msgid "How many rocks the belt aims for; the dense arcs count among them. Placement costs O(Count^2 x MaxPlacementTries)\non every editor rebuild, hence the 2000 cap."
+msgstr "ベルトが目指す岩の数です（濃密アークの岩も含みます）。エディタで再構築するたびに O(Count^2 x MaxPlacementTries) の計算量がかかるため、上限は 2000 です。"
+
 #. Key:	FlightControlParams:Deceleration
 #. SourceLocation:	Meta-data for key ToolTip of member Deceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member Deceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -397,6 +516,27 @@ msgstr "トリガーを離したとき、および最高速度を超えている
 msgctxt "UObjectToolTips,SKKBScoreParams:Delivery"
 msgid "Delivery: BasePoints is points times the chain count n, plus its multiplier step and window refresh."
 msgstr "配送：BasePoints は点数×連鎖数 n です。倍率の増分とコンボ時間のリセットもここで設定します。"
+
+#. Key:	SKKBAsteroidBelt:DenseArcCount
+#. SourceLocation:	Meta-data for key ToolTip of member DenseArcCount in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member DenseArcCount in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:DenseArcCount"
+msgid "Ring only: the number of dense arcs."
+msgstr "リングのみ：密集する弧の数です。"
+
+#. Key:	SKKBAsteroidBelt:DenseArcRocks
+#. SourceLocation:	Meta-data for key ToolTip of member DenseArcRocks in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member DenseArcRocks in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:DenseArcRocks"
+msgid "Ring only: the number of largest rocks in each dense arc."
+msgstr "リングのみ：各密集弧に配置する最大サイズの岩の数です。"
+
+#. Key:	SKKBAsteroidBelt:DenseArcSpacingCm
+#. SourceLocation:	Meta-data for key ToolTip of member DenseArcSpacingCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member DenseArcSpacingCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:DenseArcSpacingCm"
+msgid "Ring only: the spacing between rocks along each dense arc."
+msgstr "リングのみ：各密集弧に沿った岩の間隔です。"
 
 #. Key:	SKKBShipTuning:DishPitchMaxDeg
 #. SourceLocation:	Meta-data for key ToolTip of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -587,12 +727,26 @@ msgctxt "UObjectToolTips,SKKBShipTuning:DustWhiteness"
 msgid "Speed lines: how white they are, 0-1: 0 is the prototype's blue-white, 1 is pure white."
 msgstr "スピードライン：白さ（0〜1）。0 はプロトタイプの青白、1 は純白です。"
 
+#. Key:	SKKBAsteroidBelt:EditorLines
+#. SourceLocation:	Meta-data for key ToolTip of member EditorLines in SKKBAsteroidBelt (type: ObjectProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member EditorLines in SKKBAsteroidBelt (type: ObjectProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:EditorLines"
+msgid "Editor only: the range lines."
+msgstr "エディタ専用：範囲を表す線です。"
+
 #. Key:	SKKBScoreParams:EnergyMax
 #. SourceLocation:	Meta-data for key ToolTip of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 #: Meta-data for key ToolTip of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 msgctxt "UObjectToolTips,SKKBScoreParams:EnergyMax"
 msgid "Energy held at most, energy points."
 msgstr "保持できるエネルギーの最大値（エネルギー）。"
+
+#. Key:	ESKKBBeltShape
+#. SourceLocation:	Meta-data for key ToolTip of member ESKKBBeltShape in None (type: Enum, owner: <null>)
+#: Meta-data for key ToolTip of member ESKKBBeltShape in None (type: Enum, owner: <null>)
+msgctxt "UObjectToolTips,ESKKBBeltShape"
+msgid "The volume a belt fills with rocks."
+msgstr "ベルトが岩で満たす範囲です。"
 
 #. Key:	ESKKBScoreEventKind
 #. SourceLocation:	Meta-data for key ToolTip of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)
@@ -607,6 +761,13 @@ msgstr "どのトリックでスコアイベントが発生したか。"
 msgctxt "UObjectToolTips,ESKKBSettleKind"
 msgid "Why a combo was settled."
 msgstr "コンボが確定した理由。"
+
+#. Key:	SKKBBreakableComponent:FadeSeconds
+#. SourceLocation:	Meta-data for key ToolTip of member FadeSeconds in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key ToolTip of member FadeSeconds in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:FadeSeconds"
+msgid "How long the owner takes to shrink to nothing when it breaks; 0 hides it at once."
+msgstr "破壊時にオーナーが消えるまで縮むのにかかる秒数です。0 のときはすぐに隠します。"
 
 #. Key:	SKKBExpressway:FieldMaterial
 #. SourceLocation:	Meta-data for key ToolTip of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
@@ -748,6 +909,13 @@ msgctxt "UObjectToolTips,SKKBExpressway:GateRadiusM"
 msgid "This expressway's gate opening radius, m. Through a funnel (FunnelLengthM above 0) the corridor tapers from this\nradius to TubeRadiusM; with no funnel the corridor stays at TubeRadiusM and this only sizes the drawn gate and\nthe gate field's full-strength centre. Raising it makes a funneled entrance easier to enter from the side. The\nshape belongs to this expressway; a different feel comes from assigning another tuning asset."
 msgstr "この高速道のゲートの開口半径（m）。漏斗の長さ（FunnelLengthM）が 0 より大きいときは、道の太さがこの半径からトンネルの半径（TubeRadiusM）へ細くなります。漏斗がないときは道はトンネルの半径のままで、この値は描かれるゲートと、ゲートの引力が最も強い中心の大きさだけを決めます。大きくすると、漏斗のある入口に横から入りやすくなります。形はこの高速道自身のもので、別の手触りにしたいときは別のチューニングアセットを割り当てます。"
 
+#. Key:	SKKBBreakableComponent:GetLastBurst
+#. SourceLocation:	Meta-data for key ToolTip of member GetLastBurst in SKKBBreakableComponent (type: Function, owner: GetLastBurst)
+#: Meta-data for key ToolTip of member GetLastBurst in SKKBBreakableComponent (type: Function, owner: GetLastBurst)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:GetLastBurst"
+msgid "The burst the last break played; null when nothing has broken, or the break had no system. The burst is\nowned by the world, not by the broken actor, so it outlives the actor's fade and a belt rebuild."
+msgstr "最後の破壊で再生したバーストです。まだ何も壊れていない場合や、その破壊にバーストがなかった場合は null です。バーストは壊れたアクターではなくワールドが所有するため、アクターがフェードで消えたあとや、ベルトを再構築したあとも残ります。"
+
 #. Key:	SKKBShipTuning:GlowCanopyIntensity
 #. SourceLocation:	Meta-data for key ToolTip of member GlowCanopyIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member GlowCanopyIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -783,6 +951,13 @@ msgctxt "UObjectToolTips,FlightBodyParams:GroundClearance"
 msgid "Actor origin to the hull bottom, m; the altitude is measured from the hull bottom."
 msgstr "アクターの原点から船体の底面までの距離（m）。高度は船体の底面から測ります。"
 
+#. Key:	SKKBAsteroidBelt:HalfHeightCm
+#. SourceLocation:	Meta-data for key ToolTip of member HalfHeightCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member HalfHeightCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:HalfHeightCm"
+msgid "Ring: half the ring's height above and below the plane."
+msgstr "リング：平面から上下への高さの半分です（cm）。"
+
 #. Key:	SKKBExpresswayTuning:HitRecoveryHalfLifeS
 #. SourceLocation:	Meta-data for key ToolTip of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -803,6 +978,20 @@ msgstr "LAST IMPACT が赤くなる衝突速度（m/s）。"
 msgctxt "UObjectToolTips,FlightBodyParams:ImpactWarnSpeed"
 msgid "LAST IMPACT turns yellow at this speed, m/s."
 msgstr "LAST IMPACT が黄色くなる衝突速度（m/s）。"
+
+#. Key:	SKKBBreakableComponent:InheritVelocityScale
+#. SourceLocation:	Meta-data for key ToolTip of member InheritVelocityScale in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key ToolTip of member InheritVelocityScale in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:InheritVelocityScale"
+msgid "What share of the breaker's velocity the shards, dust and chunks inherit."
+msgstr "破壊したものの速度を、破片、粉じん、大きな破片が引き継ぐ割合です。"
+
+#. Key:	SKKBAsteroidBelt:InnerRadiusCm
+#. SourceLocation:	Meta-data for key ToolTip of member InnerRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member InnerRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:InnerRadiusCm"
+msgid "Ring: the inner radius of the flat ring, in the belt's XY plane."
+msgstr "リング：ベルトの XY 平面上にある平たいリングの内半径です。"
 
 #. Key:	SKKBScoreParams:InterruptPayoutRatio
 #. SourceLocation:	Meta-data for key ToolTip of member InterruptPayoutRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -832,6 +1021,20 @@ msgctxt "UObjectToolTips,FlightBodyParams:LandedMaxSpeed"
 msgid "Max linear speed for LANDED, m/s."
 msgstr "LANDED と判定される最大速度（m/s）。"
 
+#. Key:	SKKBAsteroidBelt:Looks
+#. SourceLocation:	Meta-data for key ToolTip of member Looks in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member Looks in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:Looks"
+msgid "What the rocks look like; empty or missing meshes use the engine sphere."
+msgstr "岩の外観です。リストが空の場合やメッシュが未設定の場合はエンジンの球体を使います。"
+
+#. Key:	SKKBRockLook:Material
+#. SourceLocation:	Meta-data for key ToolTip of member Material in SKKBRockLook (type: ObjectProperty, owner: SKKBRockLook)
+#: Meta-data for key ToolTip of member Material in SKKBRockLook (type: ObjectProperty, owner: SKKBRockLook)
+msgctxt "UObjectToolTips,SKKBRockLook:Material"
+msgid "Replaces the mesh's first material; leave it empty to keep the mesh's own."
+msgstr "メッシュの最初のマテリアルを置き換えます。空欄にすると、メッシュ本来のマテリアルを使います。"
+
 #. Key:	FlightControlParams:MaxAngularAccel
 #. SourceLocation:	Meta-data for key ToolTip of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -839,12 +1042,26 @@ msgctxt "UObjectToolTips,FlightControlParams:MaxAngularAccel"
 msgid "Cap on the controller's angular acceleration per axis, deg/s^2."
 msgstr "軸ごとの角加速度の上限（度/秒²）。"
 
+#. Key:	SKKBAsteroidBelt:MaxDrawDistanceCm
+#. SourceLocation:	Meta-data for key ToolTip of member MaxDrawDistanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member MaxDrawDistanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:MaxDrawDistanceCm"
+msgid "Rocks farther than this from the camera are not drawn; 0 draws them all."
+msgstr "カメラからこの距離より遠い岩は描画しません（cm）。0 のときはすべて描画します。"
+
 #. Key:	FlightControlParams:MaxPitch
 #. SourceLocation:	Meta-data for key ToolTip of member MaxPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member MaxPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:MaxPitch"
 msgid "Pitch limit, deg: the nose slows to a stop here, so the ship never goes past vertical and flips over."
 msgstr "ピッチの上限（度）。機首はここで止まるように減速し、垂直を超えて裏返ることはありません。"
+
+#. Key:	SKKBAsteroidBelt:MaxPlacementTries
+#. SourceLocation:	Meta-data for key ToolTip of member MaxPlacementTries in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member MaxPlacementTries in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:MaxPlacementTries"
+msgid "How many candidate points a rock tries before it is left out; placement warns about the ones left out."
+msgstr "岩が配置を諦めるまでに試す候補点の数です。配置できなかった岩は警告で知らされます。"
 
 #. Key:	SKKBExpresswayTuning:MaxPullAccelMs2
 #. SourceLocation:	Meta-data for key ToolTip of member MaxPullAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -873,6 +1090,13 @@ msgstr "左スティックをいっぱいに倒したときのモデルの追加
 msgctxt "UObjectToolTips,FlightControlParams:MaxVisualRoll"
 msgid "Model roll at full left-stick turn, deg: the visible ship banks, the body does not."
 msgstr "左スティックをいっぱいに倒したときのモデルのロール（度）。見た目の機体だけが傾き、ボディは傾きません。"
+
+#. Key:	SKKBRockLook:Mesh
+#. SourceLocation:	Meta-data for key ToolTip of member Mesh in SKKBRockLook (type: ObjectProperty, owner: SKKBRockLook)
+#: Meta-data for key ToolTip of member Mesh in SKKBRockLook (type: ObjectProperty, owner: SKKBRockLook)
+msgctxt "UObjectToolTips,SKKBRockLook:Mesh"
+msgid "The rock's mesh. It is scaled so its bounding sphere matches the rock's radius."
+msgstr "岩のメッシュです。バウンディング球が岩の半径に合うように拡大縮小されます。"
 
 #. Key:	FlightBodyParams:MeshYawOffsetDeg
 #. SourceLocation:	Meta-data for key ToolTip of member MeshYawOffsetDeg in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -951,6 +1175,27 @@ msgctxt "UObjectToolTips,SKKBScoreParams:NearMissRearmScale"
 msgid "The band must open to this multiple of NearMissClearanceM before a body can score again, factor."
 msgstr "同じ物体で再びニアミス得点を得るには、表面間の距離が NearMissClearanceM のこの倍率まで広がる必要があります（倍）。"
 
+#. Key:	SKKBBreakableComponent:OnBroken
+#. SourceLocation:	Meta-data for key ToolTip of member OnBroken in SKKBBreakableComponent (type: MulticastInlineDelegateProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key ToolTip of member OnBroken in SKKBBreakableComponent (type: MulticastInlineDelegateProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:OnBroken"
+msgid "Breakable, Context: one break, after the collider went off and the fade (if any) started."
+msgstr "Breakable、Context：破壊が1回起きたときのイベントです。コライダーを無効化し、フェード（あれば）を始めたあとに呼ばれます。"
+
+#. Key:	SKKBAsteroidBelt:OrbitPeriodS
+#. SourceLocation:	Meta-data for key ToolTip of member OrbitPeriodS in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member OrbitPeriodS in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:OrbitPeriodS"
+msgid "Seconds for one turn about the centre; 0 keeps the belt still. A box never turns."
+msgstr "中心の周りを1周するのにかかる秒数です。0 のときはベルトは止まったままです。箱は回転しません。"
+
+#. Key:	SKKBAsteroidBelt:OuterRadiusCm
+#. SourceLocation:	Meta-data for key ToolTip of member OuterRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member OuterRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:OuterRadiusCm"
+msgid "Ring: the outer radius of the flat ring, in the belt's XY plane."
+msgstr "リング：ベルトの XY 平面上にある平たいリングの外半径です。"
+
 #. Key:	FlightControlParams:PitchLimitGain
 #. SourceLocation:	Meta-data for key ToolTip of member PitchLimitGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member PitchLimitGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -972,12 +1217,40 @@ msgctxt "UObjectToolTips,SKKBScoreParams:PlanetContactRearmSeconds"
 msgid "Time with no planet contact before a contact counts as new, seconds."
 msgstr "惑星に接触していない時間がこの秒数を超えると、次の接触を新しい接触として扱います。"
 
+#. Key:	SKKBAsteroidBelt:PlayerStartClearanceCm
+#. SourceLocation:	Meta-data for key ToolTip of member PlayerStartClearanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member PlayerStartClearanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:PlayerStartClearanceCm"
+msgid "The least gap between a rock and a level's player start, which sits where the player must not die."
+msgstr "岩とレベルのプレイヤー開始位置との最小のすき間です（cm）。開始位置はプレイヤーが死んではいけない場所です。"
+
+#. Key:	SKKBBreakContext:PointCm
+#. SourceLocation:	Meta-data for key ToolTip of member PointCm in SKKBBreakContext (type: StructProperty, owner: SKKBBreakContext)
+#: Meta-data for key ToolTip of member PointCm in SKKBBreakContext (type: StructProperty, owner: SKKBBreakContext)
+msgctxt "UObjectToolTips,SKKBBreakContext:PointCm"
+msgid "Where the break happened, in cm."
+msgstr "破壊が起きた位置です（cm）。"
+
+#. Key:	SKKBAsteroidBelt:Previews
+#. SourceLocation:	Meta-data for key ToolTip of member Previews in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member Previews in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:Previews"
+msgid "The ISM previews, one per look; created and kept by the editor only."
+msgstr "外観ごとの ISM プレビューです。エディタだけが作成して保持します。"
+
 #. Key:	SKKBExpresswayTuning:PullCurve
 #. SourceLocation:	Meta-data for key ToolTip of member PullCurve in SKKBExpresswayTuning (type: StructProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member PullCurve in SKKBExpresswayTuning (type: StructProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:PullCurve"
 msgid "The pull's strength along the field, 0-1 over the depth from its edge to the corridor; an empty curve reads the depth itself. Raising the middle makes the approach feel stronger farther out."
 msgstr "横軸は深さ（引力範囲の端が 0、道の表面が 1）、縦軸は引力の強さ（0〜1）。カーブが空のときは深さそのものを使います。中ほどを上げると、遠くからでも引力を強く感じます。"
+
+#. Key:	SKKBRockSize:RadiusCm
+#. SourceLocation:	Meta-data for key ToolTip of member RadiusCm in SKKBRockSize (type: FloatProperty, owner: SKKBRockSize)
+#: Meta-data for key ToolTip of member RadiusCm in SKKBRockSize (type: FloatProperty, owner: SKKBRockSize)
+msgctxt "UObjectToolTips,SKKBRockSize:RadiusCm"
+msgid "The rock's radius: the collision sphere, and the size its mesh is scaled to. A size of 0 or less is left out."
+msgstr "岩の半径です。衝突球の半径であり、メッシュを拡大縮小する基準にもなります。0 以下のサイズは使われません。"
 
 #. Key:	SKKBScoreParams:RateBurn
 #. SourceLocation:	Meta-data for key ToolTip of member RateBurn in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -1007,12 +1280,54 @@ msgctxt "UObjectToolTips,SKKBScoreParams:RateMove"
 msgid "Flight rate at the move tier, points/s (also energy points/s when not burning)."
 msgstr "移動時の飛行レート（点/秒）。アフターバーナーを使用していない間は、同じ値をエネルギー獲得量（エネルギー/秒）にも使います。"
 
+#. Key:	SKKBAsteroidBelt:RefreshPreview
+#. SourceLocation:	Meta-data for key ToolTip of member RefreshPreview in SKKBAsteroidBelt (type: Function, owner: RefreshPreview)
+#: Meta-data for key ToolTip of member RefreshPreview in SKKBAsteroidBelt (type: Function, owner: RefreshPreview)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:RefreshPreview"
+msgid "Rebuilds the preview and the range lines, for a change the editor does not report, such as a planet moving."
+msgstr "プレビューと範囲の線を作り直します。惑星の移動など、エディタが変更を検知しない場合に使います。"
+
+#. Key:	SKKBBreakableComponent:Restore
+#. SourceLocation:	Meta-data for key ToolTip of member Restore in SKKBBreakableComponent (type: Function, owner: Restore)
+#: Meta-data for key ToolTip of member Restore in SKKBBreakableComponent (type: Function, owner: Restore)
+msgctxt "UObjectToolTips,SKKBBreakableComponent:Restore"
+msgid "Undoes a break: the owner is shown again at the scale it broke at, and its collider answers queries again."
+msgstr "破壊を取り消します。オーナーは破壊時のスケールで再び表示され、コライダーも再びクエリに応答します。"
+
+#. Key:	SKKBAsteroidBelt:RestoreAll
+#. SourceLocation:	Meta-data for key ToolTip of member RestoreAll in SKKBAsteroidBelt (type: Function, owner: RestoreAll)
+#: Meta-data for key ToolTip of member RestoreAll in SKKBAsteroidBelt (type: Function, owner: RestoreAll)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:RestoreAll"
+msgid "Restores every rock: the player's ship reset calls it, so does skkb.AsteroidBelt.Restore."
+msgstr "すべての岩を復元します。プレイヤーの船のリセット時と、skkb.AsteroidBelt.Restore コマンドから呼ばれます。"
+
+#. Key:	SKKBAsteroidBelt:Rocks
+#. SourceLocation:	Meta-data for key ToolTip of member Rocks in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member Rocks in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:Rocks"
+msgid "The rocks spawned when play began; destroyed with the belt."
+msgstr "プレイ開始時に出現した岩です。ベルトと一緒に破棄されます。"
+
+#. Key:	SKKBAsteroidBelt:Seed
+#. SourceLocation:	Meta-data for key ToolTip of member Seed in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member Seed in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:Seed"
+msgid "Seeds every draw: the same seed and the same belt make the same layout."
+msgstr "すべての抽選のシードです。同じシードと同じベルト設定なら、同じ配置になります。"
+
 #. Key:	SKKBExpressway:SetShowGravityRange
 #. SourceLocation:	Meta-data for key ToolTip of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 #: Meta-data for key ToolTip of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 msgctxt "UObjectToolTips,SKKBExpressway:SetShowGravityRange"
 msgid "Shows or hides the gravity-range shells in play and records the choice in bShowGravityRange. This is the in-play\nswitch: the editor viewport also follows bShowGravityRangeInEditor, so turning the shells off here leaves them\nshowing in the editor while that switch is on. The shells also show in play while skkb.Expressway.ShowFields is\nnon-zero."
 msgstr "プレイ中に引力範囲の半透明表示を切り替え、その選択を bShowGravityRange に記録します。これはプレイ中の\nスイッチです。エディタのビューポートは bShowGravityRangeInEditor にも従うため、ここでオフにしても\nそのスイッチがオンの間はエディタでは表示されたままです。skkb.Expressway.ShowFields が\n0 以外の間も表示されます。"
+
+#. Key:	SKKBAsteroidBelt:Shape
+#. SourceLocation:	Meta-data for key ToolTip of member Shape in SKKBAsteroidBelt (type: EnumProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member Shape in SKKBAsteroidBelt (type: EnumProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:Shape"
+msgid "The volume the rocks fill."
+msgstr "岩を配置する範囲です。"
 
 #. Key:	SKKBExpressway:ShapeHandles
 #. SourceLocation:	Meta-data for key ToolTip of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
@@ -1063,6 +1378,34 @@ msgctxt "UObjectToolTips,SKKBExpresswayTuning:SideExitFadeS"
 msgid "How long the flow takes to ease to a stop after leaving the tube sideways, s. The default 0.7 s throws the ship about 130 m at the flow's top speed; a longer time throws it farther. It also caps how long the slide keeps its exit speed inside the exited region; 0 does not hold the slide, and the flow's speed stays with the ship at once."
 msgstr "横から抜けた後、流れがなめらかに止まるまでの時間（秒）。既定の 0.7 秒では流れの最高速度で約 130 m 飛ばされ、大きくするとさらに遠くまで飛ばされます。抜けた高速道の範囲内にいる間、横滑りが出たときの速度を保つ時間の上限にもなります。0 では横滑りを保たず、流れの速度はそのまま船の速度になります。"
 
+#. Key:	SKKBAsteroidBelt:Sizes
+#. SourceLocation:	Meta-data for key ToolTip of member Sizes in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member Sizes in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:Sizes"
+msgid "The sizes a rock may be; a rock draws one by weight."
+msgstr "岩が取りうるサイズの一覧です。岩は重みに応じて1つ抽選します。"
+
+#. Key:	SKKBAsteroidBelt
+#. SourceLocation:	Meta-data for key ToolTip of member SKKBAsteroidBelt in None (type: Class, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member SKKBAsteroidBelt in None (type: Class, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt"
+msgid "A belt of breakable asteroids. It places rocks once (AsteroidBeltLayout.h) around a stellar system's star, or around\nitself without a system, spawns one ASKKBAsteroid per rock, turns the whole belt about the centre on OrbitPeriodS and\nspins every rock. The player's ship resetting restores every rock; skkb.AsteroidBelt.Restore does it by hand."
+msgstr "壊せる小惑星のベルトです。岩を一度だけ配置し（AsteroidBeltLayout.h）、恒星系の恒星の周りに並べます。恒星系を設定しない場合はベルト自身の周りに並べます。岩1つにつき ASKKBAsteroid を1体出現させ、OrbitPeriodS でベルト全体を中心の周りに回転させ、各岩を自転させます。プレイヤーの船がリセットされるとすべての岩が復元されます。skkb.AsteroidBelt.Restore コマンドでも復元できます。"
+
+#. Key:	SKKBBreakableComponent
+#. SourceLocation:	Meta-data for key ToolTip of member SKKBBreakableComponent in None (type: Class, owner: SKKBBreakableComponent)
+#: Meta-data for key ToolTip of member SKKBBreakableComponent in None (type: Class, owner: SKKBBreakableComponent)
+msgctxt "UObjectToolTips,SKKBBreakableComponent"
+msgid "One breakable body: the component owns what a break changes, so the actor's own class stays free of it. Its\ncollider is made a query-only, response-ignoring primitive on the Breakable object channel (ConfigureCollider);\nthe breaker finds it by an object-type sweep and never by physics or overlap events. A break hides the owner over\nFadeSeconds and broadcasts OnBroken; a broken body stays broken until Restore."
+msgstr "破壊できる物体ひとつ分です。破壊で変わるものはコンポーネントが持ち、アクター自身のクラスには何も持たせません。コライダーはクエリ専用で、すべての応答を無視するプリミティブにし、Breakable オブジェクトチャンネルに載せます（ConfigureCollider）。破壊する側はオブジェクト型のスイープで見つけ、物理やオーバーラップのイベントは使いません。破壊するとオーナーが FadeSeconds かけて隠れ、OnBroken をブロードキャストします。壊れた物体は、Restore するまで壊れたままです。"
+
+#. Key:	SKKBBreakContext
+#. SourceLocation:	Meta-data for key ToolTip of member SKKBBreakContext in None (type: ScriptStruct, owner: SKKBBreakContext)
+#: Meta-data for key ToolTip of member SKKBBreakContext in None (type: ScriptStruct, owner: SKKBBreakContext)
+msgctxt "UObjectToolTips,SKKBBreakContext"
+msgid "Who broke a breakable, where, and how fast they were going."
+msgstr "誰が、どこで、どれくらいの速さで壊したかの情報です。"
+
 #. Key:	SKKBExpressway
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
@@ -1076,6 +1419,20 @@ msgstr "レベル内の 2 つのゲートと、その間のトンネル、形状
 msgctxt "UObjectToolTips,SKKBExpresswayTuning"
 msgid "The feel every expressway flies: the pull that draws a ship onto the axis; the flow that carries it along; and the\ntwo exits' eases. The shape of the gates, funnels and tube is the actor's own (ASKKBExpressway's\nExpressway|Shape fields), so two expressways can differ without another asset.\n\nDistances are metres, speeds m/s, accelerations m/s^2 and times seconds. An ASKKBExpressway points at one of these\nassets; fields an asset leaves unedited follow this class's C++ defaults, which\nExpressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp pins. Every number is clamped at 0 in the editor; the math\nreads a negative as 0 too."
 msgstr "高速道全体で使う手触りの数値です。船を中心線へ引き寄せる引力、船を運ぶ流れ、そして 2 種類の出口でのなめらかな減速をまとめています。ゲート・漏斗・トンネルの形は各高速道のアクター自身が持ちます（ASKKBExpressway の Expressway|Shape の項目）。そのため、チューニングアセットを共有したままでも、高速道ごとに形を変えられます。\n\n距離は m、速度は m/s、加速度は m/s²、時間は秒で指定します。ASKKBExpressway がこのアセットの 1 つを参照します。アセットで未編集の項目は、このクラスの C++ 既定値に従います（既定値は Expressway/Tests/SKKBExpresswayTuningDefaults.spec.cpp で固定されています）。エディタではすべての数値が 0 未満にならないよう制限され、ゲーム中の計算でも負の値は 0 として扱います。"
+
+#. Key:	SKKBRockLook
+#. SourceLocation:	Meta-data for key ToolTip of member SKKBRockLook in None (type: ScriptStruct, owner: SKKBRockLook)
+#: Meta-data for key ToolTip of member SKKBRockLook in None (type: ScriptStruct, owner: SKKBRockLook)
+msgctxt "UObjectToolTips,SKKBRockLook"
+msgid "What a rock looks like: one entry of the belt's look list. A rock picks one entry at random."
+msgstr "岩の見た目です。ベルトの外観リストの1項目で、岩はその中からランダムに1つ選びます。"
+
+#. Key:	SKKBRockSize
+#. SourceLocation:	Meta-data for key ToolTip of member SKKBRockSize in None (type: ScriptStruct, owner: SKKBRockSize)
+#: Meta-data for key ToolTip of member SKKBRockSize in None (type: ScriptStruct, owner: SKKBRockSize)
+msgctxt "UObjectToolTips,SKKBRockSize"
+msgid "One size of rock the belt may place, and how often."
+msgstr "ベルトが配置できる岩のサイズ1種類と、その出現頻度です。"
 
 #. Key:	SKKBScoreEventParams
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBScoreEventParams in None (type: ScriptStruct, owner: SKKBScoreEventParams)
@@ -1132,6 +1489,41 @@ msgstr "中速時の下限速度（m/s）。"
 msgctxt "UObjectToolTips,SKKBScoreParams:SpeedMoveMin"
 msgid "Lowest speed of the move tier, m/s."
 msgstr "移動時の下限速度（m/s）。"
+
+#. Key:	SKKBAsteroidBelt:SphereInnerRadiusCm
+#. SourceLocation:	Meta-data for key ToolTip of member SphereInnerRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member SphereInnerRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:SphereInnerRadiusCm"
+msgid "Sphere: the inner radius of the shell; 0 fills the sphere."
+msgstr "球：殻の内半径です。0 の場合は球の内部も埋めます。"
+
+#. Key:	SKKBAsteroidBelt:SphereOuterRadiusCm
+#. SourceLocation:	Meta-data for key ToolTip of member SphereOuterRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member SphereOuterRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:SphereOuterRadiusCm"
+msgid "Sphere: the outer radius of the shell."
+msgstr "球：殻の外半径です。"
+
+#. Key:	SKKBAsteroidBelt:SpinRadSRange
+#. SourceLocation:	Meta-data for key ToolTip of member SpinRadSRange in SKKBAsteroidBelt (type: StructProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member SpinRadSRange in SKKBAsteroidBelt (type: StructProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:SpinRadSRange"
+msgid "The range a rock's spin speed is drawn from, rad/s."
+msgstr "岩の自転速度を抽選する範囲です（rad/s）。"
+
+#. Key:	SKKBAsteroidBelt:StarId
+#. SourceLocation:	Meta-data for key ToolTip of member StarId in SKKBAsteroidBelt (type: NameProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member StarId in SKKBAsteroidBelt (type: NameProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:StarId"
+msgid "The system's star at the centre; None picks the system's only star. An unknown id falls back to the system."
+msgstr "中心に置く恒星系内の恒星です。None のときは恒星系に1つだけある恒星を選びます。不明な ID のときは恒星系の中心を使います。"
+
+#. Key:	SKKBAsteroidBelt:StellarSystem
+#. SourceLocation:	Meta-data for key ToolTip of member StellarSystem in SKKBAsteroidBelt (type: ObjectProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key ToolTip of member StellarSystem in SKKBAsteroidBelt (type: ObjectProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectToolTips,SKKBAsteroidBelt:StellarSystem"
+msgid "The system the ring or sphere is laid out in; unset uses this belt's own frame. A box always uses its own."
+msgstr "リングや球を配置する基準の恒星系です。未設定の場合はベルト自身の座標系を使います。箱は常に自身の座標系を使います。"
 
 #. Key:	FlightBodyParams:StickDeadzone
 #. SourceLocation:	Meta-data for key ToolTip of member StickDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -1475,6 +1867,13 @@ msgstr "ゲートの光が脈打つ速さ（Hz）。"
 msgctxt "UObjectToolTips,SKKBExpressway:WarpGateRingMesh"
 msgid "The warp gate ring mesh: front on local +Y. Set WarpGateMeshOpeningRadiusCm to its opening radius; dishes\nattach at its DishYaw socket."
 msgstr "ワープゲートのリングのメッシュ。正面はローカル +Y です。「ワープゲートのメッシュの開口半径」に開口半径を設定し、皿は左右回転用ソケットに付きます。"
+
+#. Key:	SKKBRockSize:Weight
+#. SourceLocation:	Meta-data for key ToolTip of member Weight in SKKBRockSize (type: FloatProperty, owner: SKKBRockSize)
+#: Meta-data for key ToolTip of member Weight in SKKBRockSize (type: FloatProperty, owner: SKKBRockSize)
+msgctxt "UObjectToolTips,SKKBRockSize:Weight"
+msgid "How often this size is picked compared with the other sizes. 0 never places this size, not even in the dense arcs."
+msgstr "他のサイズと比べたときの選ばれやすさです。0 にすると、濃密アークでもこのサイズは配置されません。"
 
 #. Key:	SKKBShipTuning:WingSwingDampingRatio
 #. SourceLocation:	Meta-data for key ToolTip of member WingSwingDampingRatio in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

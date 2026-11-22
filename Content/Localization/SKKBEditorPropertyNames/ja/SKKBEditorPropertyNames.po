@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-21 15:47\n"
-"PO-Revision-Date: 2026-11-21 15:47\n"
+"POT-Creation-Date: 2026-11-22 09:07\n"
+"PO-Revision-Date: 2026-11-22 09:07\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -20,6 +20,13 @@ msgctxt "UObjectDisplayNames,ESKKBSettleKind.Auto"
 msgid "Auto"
 msgstr "自動"
 
+#. Key:	ESKKBBeltShape.Box
+#. SourceLocation:	Meta-data for key DisplayName of enum value Box of enum ESKKBBeltShape in None
+#: Meta-data for key DisplayName of enum value Box of enum ESKKBBeltShape in None
+msgctxt "UObjectDisplayNames,ESKKBBeltShape.Box"
+msgid "Box"
+msgstr "ボックス"
+
 #. Key:	ESKKBScoreEventKind.Delivery
 #. SourceLocation:	Meta-data for key DisplayName of enum value Delivery of enum ESKKBScoreEventKind in None
 #: Meta-data for key DisplayName of enum value Delivery of enum ESKKBScoreEventKind in None
@@ -33,6 +40,13 @@ msgstr "配送"
 msgctxt "UObjectDisplayNames,ESKKBScoreEventKind.Drift"
 msgid "Drift"
 msgstr "ドリフト"
+
+#. Key:	ESKKBBeltShape.ESKKBBeltShape_MAX
+#. SourceLocation:	Meta-data for key DisplayName of enum value ESKKBBeltShape_MAX of enum ESKKBBeltShape in None
+#: Meta-data for key DisplayName of enum value ESKKBBeltShape_MAX of enum ESKKBBeltShape in None
+msgctxt "UObjectDisplayNames,ESKKBBeltShape.ESKKBBeltShape_MAX"
+msgid "ESKKBBelt Shape MAX"
+msgstr "（列挙の終端）"
 
 #. Key:	ESKKBScoreEventKind.ESKKBScoreEventKind_MAX
 #. SourceLocation:	Meta-data for key DisplayName of enum value ESKKBScoreEventKind_MAX of enum ESKKBScoreEventKind in None
@@ -69,12 +83,26 @@ msgctxt "UObjectDisplayNames,ESKKBScoreEventKind.NearMiss"
 msgid "Near Miss"
 msgstr "ニアミス"
 
+#. Key:	ESKKBBeltShape.Ring
+#. SourceLocation:	Meta-data for key DisplayName of enum value Ring of enum ESKKBBeltShape in None
+#: Meta-data for key DisplayName of enum value Ring of enum ESKKBBeltShape in None
+msgctxt "UObjectDisplayNames,ESKKBBeltShape.Ring"
+msgid "Ring"
+msgstr "リング"
+
 #. Key:	ESKKBScoreEventKind.SharpTurn
 #. SourceLocation:	Meta-data for key DisplayName of enum value SharpTurn of enum ESKKBScoreEventKind in None
 #: Meta-data for key DisplayName of enum value SharpTurn of enum ESKKBScoreEventKind in None
 msgctxt "UObjectDisplayNames,ESKKBScoreEventKind.SharpTurn"
 msgid "Sharp Turn"
 msgstr "シャープターン"
+
+#. Key:	ESKKBBeltShape.Sphere
+#. SourceLocation:	Meta-data for key DisplayName of enum value Sphere of enum ESKKBBeltShape in None
+#: Meta-data for key DisplayName of enum value Sphere of enum ESKKBBeltShape in None
+msgctxt "UObjectDisplayNames,ESKKBBeltShape.Sphere"
+msgid "Sphere"
+msgstr "球状"
 
 #. Key:	FlightControlParams:Acceleration
 #. SourceLocation:	Meta-data for key DisplayName of member Acceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -160,6 +188,13 @@ msgctxt "UObjectDisplayNames,FlightControlParams:ArmLengthGate"
 msgid "Arm Length Gate"
 msgstr "高速道でのカメラ距離"
 
+#. Key:	SKKBAsteroidBelt:AsteroidClass
+#. SourceLocation:	Meta-data for key DisplayName of member AsteroidClass in SKKBAsteroidBelt (type: ClassProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member AsteroidClass in SKKBAsteroidBelt (type: ClassProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:AsteroidClass"
+msgid "Asteroid Class"
+msgstr "小惑星クラス"
+
 #. Key:	FlightControlParams:AutoLevelGain
 #. SourceLocation:	Meta-data for key DisplayName of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member AutoLevelGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -223,6 +258,20 @@ msgctxt "UObjectDisplayNames,FlightControlParams:bChaseCamera"
 msgid "Chase Camera"
 msgstr "追尾カメラ"
 
+#. Key:	SKKBAsteroidBelt:bDrawPreview
+#. SourceLocation:	Meta-data for key DisplayName of member bDrawPreview in SKKBAsteroidBelt (type: BoolProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member bDrawPreview in SKKBAsteroidBelt (type: BoolProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:bDrawPreview"
+msgid "Draw Preview"
+msgstr "プレビューを表示"
+
+#. Key:	SKKBAsteroidBelt:bDrawRange
+#. SourceLocation:	Meta-data for key DisplayName of member bDrawRange in SKKBAsteroidBelt (type: BoolProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member bDrawRange in SKKBAsteroidBelt (type: BoolProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:bDrawRange"
+msgid "Draw Range"
+msgstr "範囲を表示"
+
 #. Key:	FlightControlParams:bInvertFreeLookPitch
 #. SourceLocation:	Meta-data for key DisplayName of member bInvertFreeLookPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member bInvertFreeLookPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -236,6 +285,41 @@ msgstr "フリールックピッチ反転"
 msgctxt "UObjectDisplayNames,FlightControlParams:bInvertPitch"
 msgid "Invert Pitch"
 msgstr "ピッチ反転"
+
+#. Key:	SKKBAsteroidBelt:BoxExtentCm
+#. SourceLocation:	Meta-data for key DisplayName of member BoxExtentCm in SKKBAsteroidBelt (type: StructProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member BoxExtentCm in SKKBAsteroidBelt (type: StructProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:BoxExtentCm"
+msgid "Box Extent Cm"
+msgstr "箱の半サイズ"
+
+#. Key:	SKKBBreakableComponent:Break
+#. SourceLocation:	Meta-data for key DisplayName of member Break in SKKBBreakableComponent (type: Function, owner: Break)
+#: Meta-data for key DisplayName of member Break in SKKBBreakableComponent (type: Function, owner: Break)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:Break"
+msgid "Break"
+msgstr "破壊"
+
+#. Key:	SKKBBrokenSignature__DelegateSignature:Breakable
+#. SourceLocation:	Meta-data for key DisplayName of member Breakable in SKKBBrokenSignature__DelegateSignature (type: ObjectProperty, owner: SKKBBrokenSignature__DelegateSignature)
+#: Meta-data for key DisplayName of member Breakable in SKKBBrokenSignature__DelegateSignature (type: ObjectProperty, owner: SKKBBrokenSignature__DelegateSignature)
+msgctxt "UObjectDisplayNames,SKKBBrokenSignature__DelegateSignature:Breakable"
+msgid "Breakable"
+msgstr "破壊された物体"
+
+#. Key:	SKKBBreakContext:Breaker
+#. SourceLocation:	Meta-data for key DisplayName of member Breaker in SKKBBreakContext (type: WeakObjectProperty, owner: SKKBBreakContext)
+#: Meta-data for key DisplayName of member Breaker in SKKBBreakContext (type: WeakObjectProperty, owner: SKKBBreakContext)
+msgctxt "UObjectDisplayNames,SKKBBreakContext:Breaker"
+msgid "Breaker"
+msgstr "破壊したもの"
+
+#. Key:	SKKBBreakContext:BreakerVelocityCmS
+#. SourceLocation:	Meta-data for key DisplayName of member BreakerVelocityCmS in SKKBBreakContext (type: StructProperty, owner: SKKBBreakContext)
+#: Meta-data for key DisplayName of member BreakerVelocityCmS in SKKBBreakContext (type: StructProperty, owner: SKKBBreakContext)
+msgctxt "UObjectDisplayNames,SKKBBreakContext:BreakerVelocityCmS"
+msgid "Breaker Velocity Cm S"
+msgstr "破壊した側の速度"
 
 #. Key:	SKKBScoreEventParams:bRefreshesWindow
 #. SourceLocation:	Meta-data for key DisplayName of member bRefreshesWindow in SKKBScoreEventParams (type: BoolProperty, owner: SKKBScoreEventParams)
@@ -264,6 +348,27 @@ msgstr "引力範囲を表示"
 msgctxt "UObjectDisplayNames,SKKBExpressway:bShowGravityRangeInEditor"
 msgid "Show Gravity Range in Editor"
 msgstr "エディタに引力範囲を表示"
+
+#. Key:	SKKBBreakableComponent:BurstColor
+#. SourceLocation:	Meta-data for key DisplayName of member BurstColor in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member BurstColor in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:BurstColor"
+msgid "Burst Color"
+msgstr "バーストの色"
+
+#. Key:	SKKBRockLook:BurstColor
+#. SourceLocation:	Meta-data for key DisplayName of member BurstColor in SKKBRockLook (type: StructProperty, owner: SKKBRockLook)
+#: Meta-data for key DisplayName of member BurstColor in SKKBRockLook (type: StructProperty, owner: SKKBRockLook)
+msgctxt "UObjectDisplayNames,SKKBRockLook:BurstColor"
+msgid "Burst Color"
+msgstr "破片の色"
+
+#. Key:	SKKBBreakableComponent:BurstSystem
+#. SourceLocation:	Meta-data for key DisplayName of member BurstSystem in SKKBBreakableComponent (type: ObjectProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member BurstSystem in SKKBBreakableComponent (type: ObjectProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:BurstSystem"
+msgid "Burst System"
+msgstr "バースト"
 
 #. Key:	FlightControlParams:CameraBaseTiltDeg
 #. SourceLocation:	Meta-data for key DisplayName of member CameraBaseTiltDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -419,6 +524,41 @@ msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:CenteringTimeS"
 msgid "Centering Time S"
 msgstr "中央寄せの時間"
 
+#. Key:	SKKBBreakableComponent:ChunkCountRange
+#. SourceLocation:	Meta-data for key DisplayName of member ChunkCountRange in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member ChunkCountRange in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:ChunkCountRange"
+msgid "Chunk Count Range"
+msgstr "大きな破片の数"
+
+#. Key:	SKKBBreakableComponent:ChunkSizeScale
+#. SourceLocation:	Meta-data for key DisplayName of member ChunkSizeScale in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member ChunkSizeScale in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:ChunkSizeScale"
+msgid "Chunk Size Scale"
+msgstr "大きな破片のサイズ倍率"
+
+#. Key:	SKKBAsteroidBelt:ClearanceCm
+#. SourceLocation:	Meta-data for key DisplayName of member ClearanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member ClearanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:ClearanceCm"
+msgid "Clearance Cm"
+msgstr "最小間隔"
+
+#. Key:	SKKBBreakableComponent:Collider
+#. SourceLocation:	Meta-data for key DisplayName of member Collider in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member Collider in SKKBBreakableComponent (type: StructProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:Collider"
+msgid "Collider"
+msgstr "コライダー"
+
+#. Key:	SKKBBreakableComponent:ColliderPrimitive
+#. SourceLocation:	Meta-data for key DisplayName of member ColliderPrimitive in SKKBBreakableComponent (type: ObjectProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member ColliderPrimitive in SKKBBreakableComponent (type: ObjectProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:ColliderPrimitive"
+msgid "Collider Primitive"
+msgstr "コライダーのプリミティブ"
+
 #. Key:	SKKBShipTuning:CollisionRadiusM
 #. SourceLocation:	Meta-data for key DisplayName of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key DisplayName of member CollisionRadiusM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -454,12 +594,33 @@ msgctxt "UObjectDisplayNames,FlightBodyParams:ContactWindow"
 msgid "Contact Window"
 msgstr "接触判定時間"
 
+#. Key:	SKKBBreakableComponent:Break:Context
+#. SourceLocation:	Meta-data for key DisplayName of member Context in SKKBBreakableComponent:Break (type: StructProperty, owner: Break)
+#: Meta-data for key DisplayName of member Context in SKKBBreakableComponent:Break (type: StructProperty, owner: Break)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:Break:Context"
+msgid "Context"
+msgstr "破壊の情報"
+
+#. Key:	SKKBBrokenSignature__DelegateSignature:Context
+#. SourceLocation:	Meta-data for key DisplayName of member Context in SKKBBrokenSignature__DelegateSignature (type: StructProperty, owner: SKKBBrokenSignature__DelegateSignature)
+#: Meta-data for key DisplayName of member Context in SKKBBrokenSignature__DelegateSignature (type: StructProperty, owner: SKKBBrokenSignature__DelegateSignature)
+msgctxt "UObjectDisplayNames,SKKBBrokenSignature__DelegateSignature:Context"
+msgid "Context"
+msgstr "破壊の情報"
+
 #. Key:	FlightControlParams:ControlInterpSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member ControlInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member ControlInterpSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectDisplayNames,FlightControlParams:ControlInterpSpeed"
 msgid "Control Interp Speed"
 msgstr "操作の追従速度"
+
+#. Key:	SKKBAsteroidBelt:Count
+#. SourceLocation:	Meta-data for key DisplayName of member Count in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member Count in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:Count"
+msgid "Count"
+msgstr "岩の数"
 
 #. Key:	FlightControlParams:Deceleration
 #. SourceLocation:	Meta-data for key DisplayName of member Deceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -474,6 +635,27 @@ msgstr "減速度"
 msgctxt "UObjectDisplayNames,SKKBScoreParams:Delivery"
 msgid "Delivery"
 msgstr "配送"
+
+#. Key:	SKKBAsteroidBelt:DenseArcCount
+#. SourceLocation:	Meta-data for key DisplayName of member DenseArcCount in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member DenseArcCount in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:DenseArcCount"
+msgid "Dense Arc Count"
+msgstr "濃密アークの数"
+
+#. Key:	SKKBAsteroidBelt:DenseArcRocks
+#. SourceLocation:	Meta-data for key DisplayName of member DenseArcRocks in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member DenseArcRocks in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:DenseArcRocks"
+msgid "Dense Arc Rocks"
+msgstr "濃密アークの岩数"
+
+#. Key:	SKKBAsteroidBelt:DenseArcSpacingCm
+#. SourceLocation:	Meta-data for key DisplayName of member DenseArcSpacingCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member DenseArcSpacingCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:DenseArcSpacingCm"
+msgid "Dense Arc Spacing Cm"
+msgstr "濃密アークの間隔"
 
 #. Key:	SKKBShipTuning:DishPitchMaxDeg
 #. SourceLocation:	Meta-data for key DisplayName of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -664,12 +846,26 @@ msgctxt "UObjectDisplayNames,SKKBShipTuning:DustWhiteness"
 msgid "Dust Whiteness"
 msgstr "スピードラインの白さ"
 
+#. Key:	SKKBAsteroidBelt:EditorLines
+#. SourceLocation:	Meta-data for key DisplayName of member EditorLines in SKKBAsteroidBelt (type: ObjectProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member EditorLines in SKKBAsteroidBelt (type: ObjectProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:EditorLines"
+msgid "Editor Lines"
+msgstr "編集用の線"
+
 #. Key:	SKKBScoreParams:EnergyMax
 #. SourceLocation:	Meta-data for key DisplayName of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 #: Meta-data for key DisplayName of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 msgctxt "UObjectDisplayNames,SKKBScoreParams:EnergyMax"
 msgid "Energy Max"
 msgstr "最大エネルギー"
+
+#. Key:	ESKKBBeltShape
+#. SourceLocation:	Meta-data for key DisplayName of member ESKKBBeltShape in None (type: Enum, owner: <null>)
+#: Meta-data for key DisplayName of member ESKKBBeltShape in None (type: Enum, owner: <null>)
+msgctxt "UObjectDisplayNames,ESKKBBeltShape"
+msgid "ESKKBBelt Shape"
+msgstr "ベルトの形状"
 
 #. Key:	ESKKBScoreEventKind
 #. SourceLocation:	Meta-data for key DisplayName of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)
@@ -684,6 +880,13 @@ msgstr "スコアイベントの種類"
 msgctxt "UObjectDisplayNames,ESKKBSettleKind"
 msgid "ESKKBSettle Kind"
 msgstr "コンボ確定の理由"
+
+#. Key:	SKKBBreakableComponent:FadeSeconds
+#. SourceLocation:	Meta-data for key DisplayName of member FadeSeconds in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member FadeSeconds in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:FadeSeconds"
+msgid "Fade Seconds"
+msgstr "消えるまでの時間"
 
 #. Key:	SKKBExpressway:FieldMaterial
 #. SourceLocation:	Meta-data for key DisplayName of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
@@ -846,6 +1049,13 @@ msgctxt "UObjectDisplayNames,SKKBExpressway:GateRadiusM"
 msgid "Gate Radius M"
 msgstr "ゲートの半径"
 
+#. Key:	SKKBBreakableComponent:GetLastBurst
+#. SourceLocation:	Meta-data for key DisplayName of member GetLastBurst in SKKBBreakableComponent (type: Function, owner: GetLastBurst)
+#: Meta-data for key DisplayName of member GetLastBurst in SKKBBreakableComponent (type: Function, owner: GetLastBurst)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:GetLastBurst"
+msgid "Get Last Burst"
+msgstr "最後のバーストを取得"
+
 #. Key:	SKKBShipTuning:GlowCanopyIntensity
 #. SourceLocation:	Meta-data for key DisplayName of member GlowCanopyIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key DisplayName of member GlowCanopyIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -881,6 +1091,13 @@ msgctxt "UObjectDisplayNames,FlightBodyParams:GroundClearance"
 msgid "Ground Clearance"
 msgstr "原点から船底までの距離"
 
+#. Key:	SKKBAsteroidBelt:HalfHeightCm
+#. SourceLocation:	Meta-data for key DisplayName of member HalfHeightCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member HalfHeightCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:HalfHeightCm"
+msgid "Half Height Cm"
+msgstr "高さの半分"
+
 #. Key:	SKKBExpresswayTuning:HitRecoveryHalfLifeS
 #. SourceLocation:	Meta-data for key DisplayName of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key DisplayName of member HitRecoveryHalfLifeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -902,12 +1119,33 @@ msgctxt "UObjectDisplayNames,FlightBodyParams:ImpactWarnSpeed"
 msgid "Impact Warn Speed"
 msgstr "衝突警告速度"
 
+#. Key:	SKKBBreakableComponent:InheritVelocityScale
+#. SourceLocation:	Meta-data for key DisplayName of member InheritVelocityScale in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member InheritVelocityScale in SKKBBreakableComponent (type: FloatProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:InheritVelocityScale"
+msgid "Inherit Velocity Scale"
+msgstr "速度の継承率"
+
+#. Key:	SKKBAsteroidBelt:InnerRadiusCm
+#. SourceLocation:	Meta-data for key DisplayName of member InnerRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member InnerRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:InnerRadiusCm"
+msgid "Inner Radius Cm"
+msgstr "内側半径"
+
 #. Key:	SKKBScoreParams:InterruptPayoutRatio
 #. SourceLocation:	Meta-data for key DisplayName of member InterruptPayoutRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 #: Meta-data for key DisplayName of member InterruptPayoutRatio in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 msgctxt "UObjectDisplayNames,SKKBScoreParams:InterruptPayoutRatio"
 msgid "Interrupt Payout Ratio"
 msgstr "中断時の支払い率"
+
+#. Key:	SKKBBreakableComponent:IsBroken
+#. SourceLocation:	Meta-data for key DisplayName of member IsBroken in SKKBBreakableComponent (type: Function, owner: IsBroken)
+#: Meta-data for key DisplayName of member IsBroken in SKKBBreakableComponent (type: Function, owner: IsBroken)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:IsBroken"
+msgid "Is Broken"
+msgstr "破壊済みか"
 
 #. Key:	FlightBodyParams:LandedHoldTime
 #. SourceLocation:	Meta-data for key DisplayName of member LandedHoldTime in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -930,6 +1168,27 @@ msgctxt "UObjectDisplayNames,FlightBodyParams:LandedMaxSpeed"
 msgid "Landed Max Speed"
 msgstr "着陸判定の最大速度"
 
+#. Key:	SKKBBreakableComponent:LastBurst
+#. SourceLocation:	Meta-data for key DisplayName of member LastBurst in SKKBBreakableComponent (type: ObjectProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member LastBurst in SKKBBreakableComponent (type: ObjectProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:LastBurst"
+msgid "Last Burst"
+msgstr "最後のバースト"
+
+#. Key:	SKKBAsteroidBelt:Looks
+#. SourceLocation:	Meta-data for key DisplayName of member Looks in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member Looks in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:Looks"
+msgid "Looks"
+msgstr "外観一覧"
+
+#. Key:	SKKBRockLook:Material
+#. SourceLocation:	Meta-data for key DisplayName of member Material in SKKBRockLook (type: ObjectProperty, owner: SKKBRockLook)
+#: Meta-data for key DisplayName of member Material in SKKBRockLook (type: ObjectProperty, owner: SKKBRockLook)
+msgctxt "UObjectDisplayNames,SKKBRockLook:Material"
+msgid "Material"
+msgstr "マテリアル"
+
 #. Key:	FlightControlParams:MaxAngularAccel
 #. SourceLocation:	Meta-data for key DisplayName of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member MaxAngularAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -937,12 +1196,26 @@ msgctxt "UObjectDisplayNames,FlightControlParams:MaxAngularAccel"
 msgid "Max Angular Accel"
 msgstr "最大角加速度"
 
+#. Key:	SKKBAsteroidBelt:MaxDrawDistanceCm
+#. SourceLocation:	Meta-data for key DisplayName of member MaxDrawDistanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member MaxDrawDistanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:MaxDrawDistanceCm"
+msgid "Max Draw Distance Cm"
+msgstr "最大描画距離"
+
 #. Key:	FlightControlParams:MaxPitch
 #. SourceLocation:	Meta-data for key DisplayName of member MaxPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member MaxPitch in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectDisplayNames,FlightControlParams:MaxPitch"
 msgid "Max Pitch"
 msgstr "最大ピッチ角"
+
+#. Key:	SKKBAsteroidBelt:MaxPlacementTries
+#. SourceLocation:	Meta-data for key DisplayName of member MaxPlacementTries in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member MaxPlacementTries in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:MaxPlacementTries"
+msgid "Max Placement Tries"
+msgstr "配置の試行回数"
 
 #. Key:	SKKBExpresswayTuning:MaxPullAccelMs2
 #. SourceLocation:	Meta-data for key DisplayName of member MaxPullAccelMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -971,6 +1244,13 @@ msgstr "最大モデルピッチ"
 msgctxt "UObjectDisplayNames,FlightControlParams:MaxVisualRoll"
 msgid "Max Visual Roll"
 msgstr "最大モデルロール"
+
+#. Key:	SKKBRockLook:Mesh
+#. SourceLocation:	Meta-data for key DisplayName of member Mesh in SKKBRockLook (type: ObjectProperty, owner: SKKBRockLook)
+#: Meta-data for key DisplayName of member Mesh in SKKBRockLook (type: ObjectProperty, owner: SKKBRockLook)
+msgctxt "UObjectDisplayNames,SKKBRockLook:Mesh"
+msgid "Mesh"
+msgstr "メッシュ"
 
 #. Key:	FlightBodyParams:MeshYawOffsetDeg
 #. SourceLocation:	Meta-data for key DisplayName of member MeshYawOffsetDeg in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -1049,6 +1329,27 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:NearMissRearmScale"
 msgid "Near Miss Rearm Scale"
 msgstr "ニアミス再判定の倍率"
 
+#. Key:	SKKBBreakableComponent:OnBroken
+#. SourceLocation:	Meta-data for key DisplayName of member OnBroken in SKKBBreakableComponent (type: MulticastInlineDelegateProperty, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member OnBroken in SKKBBreakableComponent (type: MulticastInlineDelegateProperty, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:OnBroken"
+msgid "On Broken"
+msgstr "破壊時"
+
+#. Key:	SKKBAsteroidBelt:OrbitPeriodS
+#. SourceLocation:	Meta-data for key DisplayName of member OrbitPeriodS in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member OrbitPeriodS in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:OrbitPeriodS"
+msgid "Orbit Period S"
+msgstr "公転周期"
+
+#. Key:	SKKBAsteroidBelt:OuterRadiusCm
+#. SourceLocation:	Meta-data for key DisplayName of member OuterRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member OuterRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:OuterRadiusCm"
+msgid "Outer Radius Cm"
+msgstr "外側半径"
+
 #. Key:	FlightControlParams:PitchLimitGain
 #. SourceLocation:	Meta-data for key DisplayName of member PitchLimitGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member PitchLimitGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -1070,12 +1371,40 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:PlanetContactRearmSeconds"
 msgid "Planet Contact Rearm Seconds"
 msgstr "惑星接触の再判定時間"
 
+#. Key:	SKKBAsteroidBelt:PlayerStartClearanceCm
+#. SourceLocation:	Meta-data for key DisplayName of member PlayerStartClearanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member PlayerStartClearanceCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:PlayerStartClearanceCm"
+msgid "Player Start Clearance Cm"
+msgstr "プレイヤー開始点との間隔"
+
+#. Key:	SKKBBreakContext:PointCm
+#. SourceLocation:	Meta-data for key DisplayName of member PointCm in SKKBBreakContext (type: StructProperty, owner: SKKBBreakContext)
+#: Meta-data for key DisplayName of member PointCm in SKKBBreakContext (type: StructProperty, owner: SKKBBreakContext)
+msgctxt "UObjectDisplayNames,SKKBBreakContext:PointCm"
+msgid "Point Cm"
+msgstr "破壊位置"
+
+#. Key:	SKKBAsteroidBelt:Previews
+#. SourceLocation:	Meta-data for key DisplayName of member Previews in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member Previews in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:Previews"
+msgid "Previews"
+msgstr "プレビュー"
+
 #. Key:	SKKBExpresswayTuning:PullCurve
 #. SourceLocation:	Meta-data for key DisplayName of member PullCurve in SKKBExpresswayTuning (type: StructProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key DisplayName of member PullCurve in SKKBExpresswayTuning (type: StructProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:PullCurve"
 msgid "Pull Curve"
 msgstr "引力の強さのカーブ"
+
+#. Key:	SKKBRockSize:RadiusCm
+#. SourceLocation:	Meta-data for key DisplayName of member RadiusCm in SKKBRockSize (type: FloatProperty, owner: SKKBRockSize)
+#: Meta-data for key DisplayName of member RadiusCm in SKKBRockSize (type: FloatProperty, owner: SKKBRockSize)
+msgctxt "UObjectDisplayNames,SKKBRockSize:RadiusCm"
+msgid "Radius Cm"
+msgstr "半径"
 
 #. Key:	SKKBScoreParams:RateBurn
 #. SourceLocation:	Meta-data for key DisplayName of member RateBurn in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -1105,12 +1434,61 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:RateMove"
 msgid "Rate Move"
 msgstr "移動速度帯の毎秒獲得量"
 
+#. Key:	SKKBAsteroidBelt:RefreshPreview
+#. SourceLocation:	Meta-data for key DisplayName of member RefreshPreview in SKKBAsteroidBelt (type: Function, owner: RefreshPreview)
+#: Meta-data for key DisplayName of member RefreshPreview in SKKBAsteroidBelt (type: Function, owner: RefreshPreview)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:RefreshPreview"
+msgid "Refresh Preview"
+msgstr "プレビューを更新"
+
 #. Key:	FlightBodyParams:Restitution
 #. SourceLocation:	Meta-data for key DisplayName of member Restitution in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
 #: Meta-data for key DisplayName of member Restitution in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
 msgctxt "UObjectDisplayNames,FlightBodyParams:Restitution"
 msgid "Restitution"
 msgstr "反発"
+
+#. Key:	SKKBBreakableComponent:Restore
+#. SourceLocation:	Meta-data for key DisplayName of member Restore in SKKBBreakableComponent (type: Function, owner: Restore)
+#: Meta-data for key DisplayName of member Restore in SKKBBreakableComponent (type: Function, owner: Restore)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:Restore"
+msgid "Restore"
+msgstr "復元"
+
+#. Key:	SKKBAsteroidBelt:RestoreAll
+#. SourceLocation:	Meta-data for key DisplayName of member RestoreAll in SKKBAsteroidBelt (type: Function, owner: RestoreAll)
+#: Meta-data for key DisplayName of member RestoreAll in SKKBAsteroidBelt (type: Function, owner: RestoreAll)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:RestoreAll"
+msgid "Restore All"
+msgstr "すべて復元"
+
+#. Key:	SKKBBreakableComponent:Break:ReturnValue
+#. SourceLocation:	Meta-data for key DisplayName of member ReturnValue in SKKBBreakableComponent:Break (type: BoolProperty, owner: Break)
+#: Meta-data for key DisplayName of member ReturnValue in SKKBBreakableComponent:Break (type: BoolProperty, owner: Break)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:Break:ReturnValue"
+msgid "Return Value"
+msgstr "戻り値"
+
+#. Key:	SKKBBreakableComponent:GetLastBurst:ReturnValue
+#. SourceLocation:	Meta-data for key DisplayName of member ReturnValue in SKKBBreakableComponent:GetLastBurst (type: ObjectProperty, owner: GetLastBurst)
+#: Meta-data for key DisplayName of member ReturnValue in SKKBBreakableComponent:GetLastBurst (type: ObjectProperty, owner: GetLastBurst)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:GetLastBurst:ReturnValue"
+msgid "Return Value"
+msgstr "戻り値"
+
+#. Key:	SKKBBreakableComponent:IsBroken:ReturnValue
+#. SourceLocation:	Meta-data for key DisplayName of member ReturnValue in SKKBBreakableComponent:IsBroken (type: BoolProperty, owner: IsBroken)
+#: Meta-data for key DisplayName of member ReturnValue in SKKBBreakableComponent:IsBroken (type: BoolProperty, owner: IsBroken)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent:IsBroken:ReturnValue"
+msgid "Return Value"
+msgstr "戻り値"
+
+#. Key:	SKKBAsteroidBelt:Rocks
+#. SourceLocation:	Meta-data for key DisplayName of member Rocks in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member Rocks in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:Rocks"
+msgid "Rocks"
+msgstr "配置した岩"
 
 #. Key:	SKKBScoreTuning:Score
 #. SourceLocation:	Meta-data for key DisplayName of member Score in SKKBScoreTuning (type: StructProperty, owner: SKKBScoreTuning)
@@ -1119,12 +1497,26 @@ msgctxt "UObjectDisplayNames,SKKBScoreTuning:Score"
 msgid "Score"
 msgstr "スコア"
 
+#. Key:	SKKBAsteroidBelt:Seed
+#. SourceLocation:	Meta-data for key DisplayName of member Seed in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member Seed in SKKBAsteroidBelt (type: IntProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:Seed"
+msgid "Seed"
+msgstr "シード"
+
 #. Key:	SKKBExpressway:SetShowGravityRange
 #. SourceLocation:	Meta-data for key DisplayName of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 #: Meta-data for key DisplayName of member SetShowGravityRange in SKKBExpressway (type: Function, owner: SetShowGravityRange)
 msgctxt "UObjectDisplayNames,SKKBExpressway:SetShowGravityRange"
 msgid "Set Show Gravity Range"
 msgstr "引力範囲の表示を切り替え"
+
+#. Key:	SKKBAsteroidBelt:Shape
+#. SourceLocation:	Meta-data for key DisplayName of member Shape in SKKBAsteroidBelt (type: EnumProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member Shape in SKKBAsteroidBelt (type: EnumProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:Shape"
+msgid "Shape"
+msgstr "形状"
 
 #. Key:	SKKBExpressway:ShapeHandles
 #. SourceLocation:	Meta-data for key DisplayName of member ShapeHandles in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
@@ -1175,6 +1567,41 @@ msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:SideExitFadeS"
 msgid "Side Exit Fade S"
 msgstr "横抜けの減速時間"
 
+#. Key:	SKKBAsteroidBelt:Sizes
+#. SourceLocation:	Meta-data for key DisplayName of member Sizes in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member Sizes in SKKBAsteroidBelt (type: ArrayProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:Sizes"
+msgid "Sizes"
+msgstr "サイズ一覧"
+
+#. Key:	SKKBAsteroidBelt
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBAsteroidBelt in None (type: Class, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member SKKBAsteroidBelt in None (type: Class, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt"
+msgid "SKKBAsteroid Belt"
+msgstr "小惑星ベルト"
+
+#. Key:	SKKBBreakableComponent
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBBreakableComponent in None (type: Class, owner: SKKBBreakableComponent)
+#: Meta-data for key DisplayName of member SKKBBreakableComponent in None (type: Class, owner: SKKBBreakableComponent)
+msgctxt "UObjectDisplayNames,SKKBBreakableComponent"
+msgid "SKKBBreakable Component"
+msgstr "破壊可能コンポーネント"
+
+#. Key:	SKKBBreakContext
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBBreakContext in None (type: ScriptStruct, owner: SKKBBreakContext)
+#: Meta-data for key DisplayName of member SKKBBreakContext in None (type: ScriptStruct, owner: SKKBBreakContext)
+msgctxt "UObjectDisplayNames,SKKBBreakContext"
+msgid "SKKBBreak Context"
+msgstr "破壊の情報"
+
+#. Key:	SKKBBrokenSignature__DelegateSignature
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBBrokenSignature__DelegateSignature in None (type: DelegateFunction, owner: SKKBBrokenSignature__DelegateSignature)
+#: Meta-data for key DisplayName of member SKKBBrokenSignature__DelegateSignature in None (type: DelegateFunction, owner: SKKBBrokenSignature__DelegateSignature)
+msgctxt "UObjectDisplayNames,SKKBBrokenSignature__DelegateSignature"
+msgid "SKKBBroken Signature  Delegate Signature"
+msgstr "破壊時イベント"
+
 #. Key:	SKKBExpressway
 #. SourceLocation:	Meta-data for key DisplayName of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)
@@ -1188,6 +1615,20 @@ msgstr "高速道"
 msgctxt "UObjectDisplayNames,SKKBExpresswayTuning"
 msgid "SKKBExpressway Tuning"
 msgstr "高速道のチューニング"
+
+#. Key:	SKKBRockLook
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBRockLook in None (type: ScriptStruct, owner: SKKBRockLook)
+#: Meta-data for key DisplayName of member SKKBRockLook in None (type: ScriptStruct, owner: SKKBRockLook)
+msgctxt "UObjectDisplayNames,SKKBRockLook"
+msgid "SKKBRock Look"
+msgstr "岩の外観"
+
+#. Key:	SKKBRockSize
+#. SourceLocation:	Meta-data for key DisplayName of member SKKBRockSize in None (type: ScriptStruct, owner: SKKBRockSize)
+#: Meta-data for key DisplayName of member SKKBRockSize in None (type: ScriptStruct, owner: SKKBRockSize)
+msgctxt "UObjectDisplayNames,SKKBRockSize"
+msgid "SKKBRock Size"
+msgstr "岩のサイズ"
 
 #. Key:	SKKBScoreEventParams
 #. SourceLocation:	Meta-data for key DisplayName of member SKKBScoreEventParams in None (type: ScriptStruct, owner: SKKBScoreEventParams)
@@ -1244,6 +1685,41 @@ msgstr "中速の下限"
 msgctxt "UObjectDisplayNames,SKKBScoreParams:SpeedMoveMin"
 msgid "Speed Move Min"
 msgstr "移動速度の下限"
+
+#. Key:	SKKBAsteroidBelt:SphereInnerRadiusCm
+#. SourceLocation:	Meta-data for key DisplayName of member SphereInnerRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member SphereInnerRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:SphereInnerRadiusCm"
+msgid "Sphere Inner Radius Cm"
+msgstr "球の内側半径"
+
+#. Key:	SKKBAsteroidBelt:SphereOuterRadiusCm
+#. SourceLocation:	Meta-data for key DisplayName of member SphereOuterRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member SphereOuterRadiusCm in SKKBAsteroidBelt (type: FloatProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:SphereOuterRadiusCm"
+msgid "Sphere Outer Radius Cm"
+msgstr "球の外側半径"
+
+#. Key:	SKKBAsteroidBelt:SpinRadSRange
+#. SourceLocation:	Meta-data for key DisplayName of member SpinRadSRange in SKKBAsteroidBelt (type: StructProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member SpinRadSRange in SKKBAsteroidBelt (type: StructProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:SpinRadSRange"
+msgid "Spin Rad SRange"
+msgstr "自転速度の範囲"
+
+#. Key:	SKKBAsteroidBelt:StarId
+#. SourceLocation:	Meta-data for key DisplayName of member StarId in SKKBAsteroidBelt (type: NameProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member StarId in SKKBAsteroidBelt (type: NameProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:StarId"
+msgid "Star Id"
+msgstr "恒星 ID"
+
+#. Key:	SKKBAsteroidBelt:StellarSystem
+#. SourceLocation:	Meta-data for key DisplayName of member StellarSystem in SKKBAsteroidBelt (type: ObjectProperty, owner: SKKBAsteroidBelt)
+#: Meta-data for key DisplayName of member StellarSystem in SKKBAsteroidBelt (type: ObjectProperty, owner: SKKBAsteroidBelt)
+msgctxt "UObjectDisplayNames,SKKBAsteroidBelt:StellarSystem"
+msgid "Stellar System"
+msgstr "恒星系"
 
 #. Key:	FlightBodyParams:StickDeadzone
 #. SourceLocation:	Meta-data for key DisplayName of member StickDeadzone in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -1671,6 +2147,13 @@ msgstr "ワープゲートの光の脈動の速さ"
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateRingMesh"
 msgid "Warp Gate Ring Mesh"
 msgstr "ワープゲートのリングのメッシュ"
+
+#. Key:	SKKBRockSize:Weight
+#. SourceLocation:	Meta-data for key DisplayName of member Weight in SKKBRockSize (type: FloatProperty, owner: SKKBRockSize)
+#: Meta-data for key DisplayName of member Weight in SKKBRockSize (type: FloatProperty, owner: SKKBRockSize)
+msgctxt "UObjectDisplayNames,SKKBRockSize:Weight"
+msgid "Weight"
+msgstr "出現の重み"
 
 #. Key:	SKKBShipTuning:WingSwingDampingRatio
 #. SourceLocation:	Meta-data for key DisplayName of member WingSwingDampingRatio in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
