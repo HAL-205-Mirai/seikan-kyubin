@@ -46,6 +46,10 @@ struct FSKKBTuningLayoutTestParams
 	/** The scout model's glow: goes to Effects / Glow. */
 	UPROPERTY(EditAnywhere, Category = "Ship|Glow")
 	float GlowTestValue = 1.f;
+
+	/** The engine exhaust (#74): goes to Effects / Exhaust. */
+	UPROPERTY(EditAnywhere, Category = "Ship|Exhaust")
+	float ExhaustTestValue = 1.f;
 };
 
 /**

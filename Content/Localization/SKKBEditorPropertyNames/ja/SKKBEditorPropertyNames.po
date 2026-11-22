@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-21 15:47\n"
-"PO-Revision-Date: 2026-11-21 15:47\n"
+"POT-Creation-Date: 2026-11-22 08:42\n"
+"PO-Revision-Date: 2026-11-22 08:42\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -684,6 +684,216 @@ msgstr "スコアイベントの種類"
 msgctxt "UObjectDisplayNames,ESKKBSettleKind"
 msgid "ESKKBSettle Kind"
 msgstr "コンボ確定の理由"
+
+#. Key:	SKKBShipTuning:ExhaustFallS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustFallS"
+msgid "Exhaust Fall S"
+msgstr "光の粒と陽炎の消える時間"
+
+#. Key:	SKKBShipTuning:ExhaustHaloShare
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHaloShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHaloShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHaloShare"
+msgid "Exhaust Halo Share"
+msgstr "噴射口の光の輪の明るさ"
+
+#. Key:	SKKBShipTuning:ExhaustHaloSizeM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHaloSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHaloSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHaloSizeM"
+msgid "Exhaust Halo Size M"
+msgstr "噴射口の光の輪の大きさ"
+
+#. Key:	SKKBShipTuning:ExhaustHazeBurnerLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeBurnerLengthM"
+msgid "Exhaust Haze Burner Length M"
+msgstr "アフターバーナー時の陽炎の長さ"
+
+#. Key:	SKKBShipTuning:ExhaustHazeBurnerStrength
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeBurnerStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeBurnerStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeBurnerStrength"
+msgid "Exhaust Haze Burner Strength"
+msgstr "アフターバーナー時の陽炎の強さ"
+
+#. Key:	SKKBShipTuning:ExhaustHazeBurnerWidthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeBurnerWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeBurnerWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeBurnerWidthM"
+msgid "Exhaust Haze Burner Width M"
+msgstr "アフターバーナー時の陽炎の太さ"
+
+#. Key:	SKKBShipTuning:ExhaustHazeLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeLengthM"
+msgid "Exhaust Haze Length M"
+msgstr "陽炎の長さ"
+
+#. Key:	SKKBShipTuning:ExhaustHazeStrength
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeStrength"
+msgid "Exhaust Haze Strength"
+msgstr "陽炎の強さ"
+
+#. Key:	SKKBShipTuning:ExhaustHazeWidthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeWidthM"
+msgid "Exhaust Haze Width M"
+msgstr "陽炎の太さ"
+
+#. Key:	SKKBShipTuning:ExhaustMoteEjectSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteEjectSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteEjectSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteEjectSpeedMs"
+msgid "Exhaust Mote Eject Speed Ms"
+msgstr "光の粒の噴き出す速さ"
+
+#. Key:	SKKBShipTuning:ExhaustMoteInheritShare
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteInheritShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteInheritShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteInheritShare"
+msgid "Exhaust Mote Inherit Share"
+msgstr "光の粒と陽炎が船速を引き継ぐ割合"
+
+#. Key:	SKKBShipTuning:ExhaustMoteLifetimeS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteLifetimeS"
+msgid "Exhaust Mote Lifetime S"
+msgstr "光の粒の寿命"
+
+#. Key:	SKKBShipTuning:ExhaustMotesBurnerPerSecond
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMotesBurnerPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMotesBurnerPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMotesBurnerPerSecond"
+msgid "Exhaust Motes Burner Per Second"
+msgstr "アフターバーナー時の光の粒の数（毎秒）"
+
+#. Key:	SKKBShipTuning:ExhaustMoteSizeM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteSizeM"
+msgid "Exhaust Mote Size M"
+msgstr "光の粒の大きさ"
+
+#. Key:	SKKBShipTuning:ExhaustMotesPerSecond
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMotesPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMotesPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMotesPerSecond"
+msgid "Exhaust Motes Per Second"
+msgstr "光の粒の数（毎秒）"
+
+#. Key:	SKKBShipTuning:ExhaustMoteSpreadMs
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteSpreadMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteSpreadMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteSpreadMs"
+msgid "Exhaust Mote Spread Ms"
+msgstr "光の粒の散らばり"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleBurnerIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleBurnerIntensity"
+msgid "Exhaust Nozzle Burner Intensity"
+msgstr "アフターバーナー時の噴射口の発光"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleFallS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleFallS"
+msgid "Exhaust Nozzle Fall S"
+msgstr "噴射口が暗くなる時間"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleIdleIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleIdleIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleIdleIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleIdleIntensity"
+msgid "Exhaust Nozzle Idle Intensity"
+msgstr "待機時の噴射口の発光"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleRiseS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleRiseS"
+msgid "Exhaust Nozzle Rise S"
+msgstr "噴射口が明るくなる時間"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeBurnerIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeBurnerIntensity"
+msgid "Exhaust Plume Burner Intensity"
+msgstr "アフターバーナー時の噴射光の明るさ"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeBurnerLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeBurnerLengthM"
+msgid "Exhaust Plume Burner Length M"
+msgstr "アフターバーナー時の噴射光の長さ"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeFallS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeFallS"
+msgid "Exhaust Plume Fall S"
+msgstr "噴射光が消えるまでの時間"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeGlowLengthScale
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeGlowLengthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeGlowLengthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeGlowLengthScale"
+msgid "Exhaust Plume Glow Length Scale"
+msgstr "噴射光の外側の輝きの長さの倍率"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeGlowShare
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeGlowShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeGlowShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeGlowShare"
+msgid "Exhaust Plume Glow Share"
+msgstr "噴射光の外側の輝きの明るさ"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeGlowWidthScale
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeGlowWidthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeGlowWidthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeGlowWidthScale"
+msgid "Exhaust Plume Glow Width Scale"
+msgstr "噴射光の外側の輝きの太さの倍率"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeIntensity"
+msgid "Exhaust Plume Intensity"
+msgstr "噴射光の明るさ"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeLengthM"
+msgid "Exhaust Plume Length M"
+msgstr "噴射光の長さ"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeWidthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeWidthM"
+msgid "Exhaust Plume Width M"
+msgstr "噴射光の太さ"
+
+#. Key:	SKKBShipTuning:ExhaustRiseS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustRiseS"
+msgid "Exhaust Rise S"
+msgstr "噴射の立ち上がり時間"
 
 #. Key:	SKKBExpressway:FieldMaterial
 #. SourceLocation:	Meta-data for key DisplayName of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorText\n"
-"POT-Creation-Date: 2026-11-21 15:47\n"
-"PO-Revision-Date: 2026-11-21 15:47\n"
+"POT-Creation-Date: 2026-11-22 08:42\n"
+"PO-Revision-Date: 2026-11-22 08:42\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -21,260 +21,267 @@ msgid "Drag Expressway Shape"
 msgstr "Drag Expressway Shape"
 
 #. Key:	Size
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(266)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(266)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(272)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(272)
 msgctxt "SKKBTuningLayout,Size"
 msgid "Size"
 msgstr "Size"
 
 #. Key:	FlightAndCamera
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(270)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(270)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(276)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(276)
 msgctxt "SKKBTuningLayout,FlightAndCamera"
 msgid "Flight and Camera"
 msgstr "Flight and Camera"
 
 #. Key:	Effects
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(274)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(274)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(280)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(280)
 msgctxt "SKKBTuningLayout,Effects"
 msgid "Effects"
 msgstr "Effects"
 
 #. Key:	ModelMotion
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(278)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(278)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(284)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(284)
 msgctxt "SKKBTuningLayout,ModelMotion"
 msgid "Part Motion"
 msgstr "Part Motion"
 
 #. Key:	Body
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(282)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(282)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(288)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(288)
 msgctxt "SKKBTuningLayout,Body"
 msgid "Body"
 msgstr "Body"
 
 #. Key:	Other
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(291)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(291)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(297)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(297)
 msgctxt "SKKBTuningLayout,Other"
 msgid "Other"
 msgstr "Other"
 
 #. Key:	Speed
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(297)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(297)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(303)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(303)
 msgctxt "SKKBTuningLayout,Speed"
 msgid "Speed"
 msgstr "Speed"
 
 #. Key:	Turning
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(301)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(301)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(307)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(307)
 msgctxt "SKKBTuningLayout,Turning"
 msgid "Turning"
 msgstr "Turning"
 
 #. Key:	Drift
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(305)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(305)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(311)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(311)
 msgctxt "SKKBTuningLayout,Drift"
 msgid "Drift"
 msgstr "Drift"
 
 #. Key:	VisualTilt
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(309)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(309)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(315)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(315)
 msgctxt "SKKBTuningLayout,VisualTilt"
 msgid "Visual Tilt"
 msgstr "Visual Tilt"
 
 #. Key:	Camera
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(313)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(313)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(319)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(319)
 msgctxt "SKKBTuningLayout,Camera"
 msgid "Camera"
 msgstr "Camera"
 
 #. Key:	Frame
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(320)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(320)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(326)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(326)
 msgctxt "SKKBTuningLayout,Frame"
 msgid "Frame"
 msgstr "Frame"
 
 #. Key:	Input
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(324)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(324)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(330)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(330)
 msgctxt "SKKBTuningLayout,Input"
 msgid "Input"
 msgstr "Input"
 
 #. Key:	CameraProbe
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(328)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(328)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(334)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(334)
 msgctxt "SKKBTuningLayout,CameraProbe"
 msgid "Camera Probe"
 msgstr "Camera Probe"
 
 #. Key:	Contact
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(332)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(332)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(338)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(338)
 msgctxt "SKKBTuningLayout,Contact"
 msgid "Contact"
 msgstr "Contact"
 
 #. Key:	Trail
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(339)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(339)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(345)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(345)
 msgctxt "SKKBTuningLayout,Trail"
 msgid "Trail"
 msgstr "Trail"
 
 #. Key:	SpeedLines
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(343)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(343)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(349)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(349)
 msgctxt "SKKBTuningLayout,SpeedLines"
 msgid "Speed Lines"
 msgstr "Speed Lines"
 
 #. Key:	Glow
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(347)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(347)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(353)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(353)
 msgctxt "SKKBTuningLayout,Glow"
 msgid "Glow"
 msgstr "Glow"
 
+#. Key:	Exhaust
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(357)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(357)
+msgctxt "SKKBTuningLayout,Exhaust"
+msgid "Exhaust"
+msgstr "Exhaust"
+
 #. Key:	WingSwing
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(354)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(354)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(364)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(364)
 msgctxt "SKKBTuningLayout,WingSwing"
 msgid "Wings"
 msgstr "Wings"
 
 #. Key:	Radar
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(358)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(358)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(368)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(368)
 msgctxt "SKKBTuningLayout,Radar"
 msgid "Radar"
 msgstr "Radar"
 
 #. Key:	Combo
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(368)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(368)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(378)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(378)
 msgctxt "SKKBTuningLayout,Combo"
 msgid "Combo"
 msgstr "Combo"
 
 #. Key:	SpeedIncome
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(372)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(372)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(382)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(382)
 msgctxt "SKKBTuningLayout,SpeedIncome"
 msgid "Speed Income"
 msgstr "Speed Income"
 
 #. Key:	NearMiss
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(376)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(376)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(386)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(386)
 msgctxt "SKKBTuningLayout,NearMiss"
 msgid "Near Miss"
 msgstr "Near Miss"
 
 #. Key:	SharpTurn
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(380)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(380)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(390)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(390)
 msgctxt "SKKBTuningLayout,SharpTurn"
 msgid "Sharp Turn"
 msgstr "Sharp Turn"
 
 #. Key:	ScoreDrift
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(384)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(384)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(394)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(394)
 msgctxt "SKKBTuningLayout,ScoreDrift"
 msgid "Drift"
 msgstr "Drift"
 
 #. Key:	Delivery
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(388)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(388)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(398)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(398)
 msgctxt "SKKBTuningLayout,Delivery"
 msgid "Delivery"
 msgstr "Delivery"
 
 #. Key:	Energy
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(392)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(392)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(402)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(402)
 msgctxt "SKKBTuningLayout,Energy"
 msgid "Energy"
 msgstr "Energy"
 
 #. Key:	ScoreOther
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(396)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(396)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(406)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(406)
 msgctxt "SKKBTuningLayout,ScoreOther"
 msgid "Other"
 msgstr "Other"
 
 #. Key:	ExpresswayFlow
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(405)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(405)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(415)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(415)
 msgctxt "SKKBTuningLayout,ExpresswayFlow"
 msgid "Flow"
 msgstr "Flow"
 
 #. Key:	ExpresswayExit
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(409)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(409)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(419)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(419)
 msgctxt "SKKBTuningLayout,ExpresswayExit"
 msgid "Exit"
 msgstr "Exit"
 
 #. Key:	ExpresswayPull
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(413)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(413)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(423)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(423)
 msgctxt "SKKBTuningLayout,ExpresswayPull"
 msgid "Pull"
 msgstr "Pull"
 
 #. Key:	GroundClearanceToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(428)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(428)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(438)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(438)
 msgctxt "SKKBTuningLayout,GroundClearanceToolTip"
 msgid "Follows Collision Radius: the collision sphere's centre is its radius above the hull's bottom."
 msgstr "Follows Collision Radius: the collision sphere's centre is its radius above the hull's bottom."
 
 #. Key:	FrictionToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(432)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(432)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(442)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(442)
 msgctxt "SKKBTuningLayout,FrictionToolTip"
 msgid "Surface friction of the hull; applies when the ship next spawns."
 msgstr "Surface friction of the hull; applies when the ship next spawns."
 
 #. Key:	RestitutionToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(436)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(436)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(446)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(446)
 msgctxt "SKKBTuningLayout,RestitutionToolTip"
 msgid "Bounciness of the hull's collisions, 0-1; applies when the ship next spawns."
 msgstr "Bounciness of the hull's collisions, 0-1; applies when the ship next spawns."
 
 #. Key:	FreeLookYawLimitToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(440)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(440)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(450)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(450)
 msgctxt "SKKBTuningLayout,FreeLookYawLimitToolTip"
 msgid "Free look: how far the view may turn left or right from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 msgstr "Free look: how far the view may turn left or right from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 
 #. Key:	FreeLookPitchLimitToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(444)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(444)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(454)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(454)
 msgctxt "SKKBTuningLayout,FreeLookPitchLimitToolTip"
 msgid "Free look: how far the view may tilt up or down from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 msgstr "Free look: how far the view may tilt up or down from centre, deg. 180 = no limit; with both free look limits at 180 the view orbits freely, over the top too."
 
 #. Key:	InvertFreeLookPitchToolTip
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(448)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(448)
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(458)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(458)
 msgctxt "SKKBTuningLayout,InvertFreeLookPitchToolTip"
 msgid "Reverses the free-look pitch input: pushing forward looks up."
 msgstr "Reverses the free-look pitch input: pushing forward looks up."

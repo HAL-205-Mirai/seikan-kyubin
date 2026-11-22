@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-21 15:47\n"
-"PO-Revision-Date: 2026-11-21 15:47\n"
+"POT-Creation-Date: 2026-11-22 08:42\n"
+"PO-Revision-Date: 2026-11-22 08:42\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -684,6 +684,216 @@ msgstr "ESKKBScore Event Kind"
 msgctxt "UObjectDisplayNames,ESKKBSettleKind"
 msgid "ESKKBSettle Kind"
 msgstr "ESKKBSettle Kind"
+
+#. Key:	SKKBShipTuning:ExhaustFallS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustFallS"
+msgid "Exhaust Fall S"
+msgstr "Exhaust Fall S"
+
+#. Key:	SKKBShipTuning:ExhaustHaloShare
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHaloShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHaloShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHaloShare"
+msgid "Exhaust Halo Share"
+msgstr "Exhaust Halo Share"
+
+#. Key:	SKKBShipTuning:ExhaustHaloSizeM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHaloSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHaloSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHaloSizeM"
+msgid "Exhaust Halo Size M"
+msgstr "Exhaust Halo Size M"
+
+#. Key:	SKKBShipTuning:ExhaustHazeBurnerLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeBurnerLengthM"
+msgid "Exhaust Haze Burner Length M"
+msgstr "Exhaust Haze Burner Length M"
+
+#. Key:	SKKBShipTuning:ExhaustHazeBurnerStrength
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeBurnerStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeBurnerStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeBurnerStrength"
+msgid "Exhaust Haze Burner Strength"
+msgstr "Exhaust Haze Burner Strength"
+
+#. Key:	SKKBShipTuning:ExhaustHazeBurnerWidthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeBurnerWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeBurnerWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeBurnerWidthM"
+msgid "Exhaust Haze Burner Width M"
+msgstr "Exhaust Haze Burner Width M"
+
+#. Key:	SKKBShipTuning:ExhaustHazeLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeLengthM"
+msgid "Exhaust Haze Length M"
+msgstr "Exhaust Haze Length M"
+
+#. Key:	SKKBShipTuning:ExhaustHazeStrength
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeStrength"
+msgid "Exhaust Haze Strength"
+msgstr "Exhaust Haze Strength"
+
+#. Key:	SKKBShipTuning:ExhaustHazeWidthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustHazeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustHazeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustHazeWidthM"
+msgid "Exhaust Haze Width M"
+msgstr "Exhaust Haze Width M"
+
+#. Key:	SKKBShipTuning:ExhaustMoteEjectSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteEjectSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteEjectSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteEjectSpeedMs"
+msgid "Exhaust Mote Eject Speed Ms"
+msgstr "Exhaust Mote Eject Speed Ms"
+
+#. Key:	SKKBShipTuning:ExhaustMoteInheritShare
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteInheritShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteInheritShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteInheritShare"
+msgid "Exhaust Mote Inherit Share"
+msgstr "Exhaust Mote Inherit Share"
+
+#. Key:	SKKBShipTuning:ExhaustMoteLifetimeS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteLifetimeS"
+msgid "Exhaust Mote Lifetime S"
+msgstr "Exhaust Mote Lifetime S"
+
+#. Key:	SKKBShipTuning:ExhaustMotesBurnerPerSecond
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMotesBurnerPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMotesBurnerPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMotesBurnerPerSecond"
+msgid "Exhaust Motes Burner Per Second"
+msgstr "Exhaust Motes Burner Per Second"
+
+#. Key:	SKKBShipTuning:ExhaustMoteSizeM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteSizeM"
+msgid "Exhaust Mote Size M"
+msgstr "Exhaust Mote Size M"
+
+#. Key:	SKKBShipTuning:ExhaustMotesPerSecond
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMotesPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMotesPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMotesPerSecond"
+msgid "Exhaust Motes Per Second"
+msgstr "Exhaust Motes Per Second"
+
+#. Key:	SKKBShipTuning:ExhaustMoteSpreadMs
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMoteSpreadMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMoteSpreadMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMoteSpreadMs"
+msgid "Exhaust Mote Spread Ms"
+msgstr "Exhaust Mote Spread Ms"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleBurnerIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleBurnerIntensity"
+msgid "Exhaust Nozzle Burner Intensity"
+msgstr "Exhaust Nozzle Burner Intensity"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleFallS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleFallS"
+msgid "Exhaust Nozzle Fall S"
+msgstr "Exhaust Nozzle Fall S"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleIdleIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleIdleIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleIdleIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleIdleIntensity"
+msgid "Exhaust Nozzle Idle Intensity"
+msgstr "Exhaust Nozzle Idle Intensity"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleRiseS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleRiseS"
+msgid "Exhaust Nozzle Rise S"
+msgstr "Exhaust Nozzle Rise S"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeBurnerIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeBurnerIntensity"
+msgid "Exhaust Plume Burner Intensity"
+msgstr "Exhaust Plume Burner Intensity"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeBurnerLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeBurnerLengthM"
+msgid "Exhaust Plume Burner Length M"
+msgstr "Exhaust Plume Burner Length M"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeFallS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeFallS"
+msgid "Exhaust Plume Fall S"
+msgstr "Exhaust Plume Fall S"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeGlowLengthScale
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeGlowLengthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeGlowLengthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeGlowLengthScale"
+msgid "Exhaust Plume Glow Length Scale"
+msgstr "Exhaust Plume Glow Length Scale"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeGlowShare
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeGlowShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeGlowShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeGlowShare"
+msgid "Exhaust Plume Glow Share"
+msgstr "Exhaust Plume Glow Share"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeGlowWidthScale
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeGlowWidthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeGlowWidthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeGlowWidthScale"
+msgid "Exhaust Plume Glow Width Scale"
+msgstr "Exhaust Plume Glow Width Scale"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeIntensity"
+msgid "Exhaust Plume Intensity"
+msgstr "Exhaust Plume Intensity"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeLengthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeLengthM"
+msgid "Exhaust Plume Length M"
+msgstr "Exhaust Plume Length M"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeWidthM
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustPlumeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustPlumeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustPlumeWidthM"
+msgid "Exhaust Plume Width M"
+msgstr "Exhaust Plume Width M"
+
+#. Key:	SKKBShipTuning:ExhaustRiseS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustRiseS"
+msgid "Exhaust Rise S"
+msgstr "Exhaust Rise S"
 
 #. Key:	SKKBExpressway:FieldMaterial
 #. SourceLocation:	Meta-data for key DisplayName of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)

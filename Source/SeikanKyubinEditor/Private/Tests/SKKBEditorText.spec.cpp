@@ -548,6 +548,119 @@ void FSKKBEditorTextSpec::Define()
 		CheckTitle(TEXT("Glow"), JapaneseGlowText, EnglishGlow);
 	});
 
+	It("shows Japanese for the engine exhaust rows and the Exhaust title", [this]()
+	{
+		// A hard check for the fields the engine exhaust adds (#74: the ramps, the nozzle's idle glow and halo, the
+		// haze, the motes and the plume), the thruster's rewritten tooltip and the Exhaust subgroup title: a missing
+		// Japanese entry fails here, where the completeness test below only warns.
+		FSKKBJapaneseTargets Targets;
+		Targets.Load(FPaths::ProjectContentDir());
+
+		const bool bUseLocalizedPropertyNames = SKKBShouldUseLocalizedPropertyNames();
+		FInternationalization& I18N = FInternationalization::Get();
+
+		const auto CheckToolTip = [this, &Targets, &I18N](const FString& Label, const FProperty& Property)
+		{
+			// The panel shows the customization's LOCTEXT override for a row that has one, not the metadata tooltip.
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(&Property);
+			I18N.SetCurrentCulture(TEXT("en"));
+			const FString English = (Override.IsEmpty() ? Property.GetToolTipText() : Override).ToString();
+			I18N.SetCurrentCulture(TEXT("ja"));
+			const FText Shown = Override.IsEmpty() ? Property.GetToolTipText() : Override;
+			const FString Japanese = Shown.ToString();
+
+			FString Translation;
+			TestTrue(*FString::Printf(TEXT("%s tooltip has a compiled Japanese translation"), *Label),
+				Targets.FindTranslation(Shown, Translation));
+			TestNotEqual(*FString::Printf(TEXT("%s tooltip is Japanese"), *Label), Japanese, English);
+			if (!Translation.IsEmpty())
+			{
+				TestEqualSensitive(*FString::Printf(TEXT("%s tooltip shows the .po translation"), *Label),
+					Japanese, Translation);
+			}
+		};
+
+		// Every field in the Ship|Exhaust category, so a new one is checked without editing this list. The defaults
+		// table (SKKBShipTuningDefaults.spec.cpp, in the game module) has 30 exhaust rows; its row-for-field check ties
+		// a new field to a new row there, and the count here must move with it.
+		TArray<const FProperty*> ExhaustFields;
+		for (TFieldIterator<FProperty> FieldIt(USKKBShipTuning::StaticClass()); FieldIt; ++FieldIt)
+		{
+			if (FieldIt->GetMetaData(TEXT("Category")) == TEXT("Ship|Exhaust"))
+			{
+				ExhaustFields.Add(*FieldIt);
+			}
+		}
+		TestEqual(TEXT("the Ship|Exhaust fields match the defaults table's 30 exhaust rows"),
+			ExhaustFields.Num(), 30);
+		for (const FProperty* Property : ExhaustFields)
+		{
+			const FString PropertyName = Property->GetName();
+			const TCHAR* const FieldName = *PropertyName;
+			I18N.SetCurrentCulture(TEXT("en"));
+			const FString EnglishName = Property->GetDisplayNameText().ToString();
+			I18N.SetCurrentCulture(TEXT("ja"));
+			const FText JapaneseNameText = Property->GetDisplayNameText();
+			const FString JapaneseName = JapaneseNameText.ToString();
+
+			FString Translation;
+			TestTrue(*FString::Printf(TEXT("%s has a compiled Japanese name"), FieldName),
+				Targets.FindTranslation(JapaneseNameText, Translation));
+			if (bUseLocalizedPropertyNames)
+			{
+				TestNotEqual(*FString::Printf(TEXT("%s shows its Japanese name"), FieldName),
+					JapaneseName, EnglishName);
+				if (!Translation.IsEmpty())
+				{
+					TestEqualSensitive(*FString::Printf(TEXT("%s shows the .po name"), FieldName),
+						JapaneseName, Translation);
+				}
+			}
+			else
+			{
+				// Documented behaviour of the switch: the name stays English; the compiled entry is checked above.
+				TestEqual(*FString::Printf(
+					TEXT("%s stays English while localized property names are off"), FieldName),
+					JapaneseName, EnglishName);
+			}
+
+			CheckToolTip(FString(FieldName), *Property);
+		}
+
+		// The thruster's tooltip now points at the idle glow and the burner's own number.
+		const FProperty* Thruster = USKKBShipTuning::StaticClass()->FindPropertyByName(TEXT("GlowThrusterIntensity"));
+		if (TestNotNull(TEXT("GlowThrusterIntensity exists"), Thruster))
+		{
+			CheckToolTip(TEXT("GlowThrusterIntensity"), *Thruster);
+		}
+
+		// The new subgroup title: English "Exhaust", Japanese is the two-kanji word for an engine jet.
+		I18N.SetCurrentCulture(TEXT("en"));
+		const FString EnglishExhaust = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::EffectsCategory, FName(TEXT("Exhaust"))).ToString();
+		I18N.SetCurrentCulture(TEXT("ja"));
+		const FText JapaneseExhaustText = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::EffectsCategory, FName(TEXT("Exhaust")));
+		const FString JapaneseExhaust = JapaneseExhaustText.ToString();
+
+		// The one Japanese literal in C++ for this feature, like the Part Motion pin above: the shipped text lives
+		// in the .po files.
+		TestEqualSensitive(TEXT("the Exhaust subgroup is titled Exhaust"),
+			EnglishExhaust, FString(TEXT("Exhaust")));
+		TestEqualSensitive(TEXT("the Exhaust subgroup's Japanese title is the chosen text"),
+			JapaneseExhaust, FString(TEXT("噴射")));
+
+		FString Translation;
+		TestTrue(TEXT("the Exhaust title has a compiled Japanese translation"),
+			Targets.FindTranslation(JapaneseExhaustText, Translation));
+		TestNotEqual(TEXT("the Exhaust title is Japanese"), JapaneseExhaust, EnglishExhaust);
+		if (!Translation.IsEmpty())
+		{
+			TestEqualSensitive(TEXT("the Exhaust title shows the .po translation"),
+				JapaneseExhaust, Translation);
+		}
+	});
+
 	It("warns about every tuning field without Japanese", [this]()
 	{
 		// Check the compiled ja targets, not the live table: the property-name target is loaded only when

@@ -72,6 +72,37 @@ namespace
 		{ TEXT("GlowNoseLensIntensity"), TEXT("Effects"), TEXT("Glow") },
 		{ TEXT("GlowCanopyIntensity"), TEXT("Effects"), TEXT("Glow") },
 		{ TEXT("GlowFeedBallIntensity"), TEXT("Effects"), TEXT("Glow") },
+		// The engine exhaust (#74): the ramps, the nozzle and its halo, the haze, the motes, then the plume.
+		{ TEXT("ExhaustRiseS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFallS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustPlumeFallS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustNozzleIdleIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustNozzleRiseS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustNozzleFallS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustNozzleBurnerIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustHaloShare"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustHaloSizeM"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustHazeStrength"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustHazeBurnerStrength"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustHazeLengthM"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustHazeBurnerLengthM"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustHazeWidthM"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustHazeBurnerWidthM"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMotesPerSecond"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMotesBurnerPerSecond"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMoteLifetimeS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMoteEjectSpeedMs"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMoteSpreadMs"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMoteSizeM"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMoteInheritShare"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustPlumeLengthM"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustPlumeBurnerLengthM"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustPlumeIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustPlumeBurnerIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustPlumeWidthM"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustPlumeGlowShare"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustPlumeGlowWidthScale"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustPlumeGlowLengthScale"), TEXT("Effects"), TEXT("Exhaust") },
 	};
 
 	/** Every field of FFlightControlParams, in the groups the layout puts it in. */
@@ -523,6 +554,7 @@ void FSKKBTuningLayoutSpec::Define()
 		Check(TEXT("DustWidthM"), NAME_None, TEXT("Effects"), TEXT("SpeedLines"));
 		Check(TEXT("SparkleValue"), NAME_None, TEXT("Effects"), TEXT("Other"));
 		Check(TEXT("GlowTestValue"), NAME_None, TEXT("Effects"), TEXT("Glow"));
+		Check(TEXT("ExhaustTestValue"), NAME_None, TEXT("Effects"), TEXT("Exhaust"));
 		Check(TEXT("WingSwingTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("WingSwing"));
 		Check(TEXT("DishTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("Radar"));
 		Check(TEXT("ModelMotionUnlistedValue"), NAME_None, TEXT("ModelMotion"), TEXT("Other"));
@@ -548,7 +580,7 @@ void FSKKBTuningLayoutSpec::Define()
 		const TArrayView<const FName> EffectsSubgroups =
 			SKKBTuningLayout::GetShipSubgroups(SKKBTuningLayout::EffectsCategory);
 		const FName ExpectedEffectsSubgroups[] = {
-			FName(TEXT("Trail")), FName(TEXT("SpeedLines")), FName(TEXT("Glow"))
+			FName(TEXT("Trail")), FName(TEXT("SpeedLines")), FName(TEXT("Glow")), FName(TEXT("Exhaust"))
 		};
 		TestEqual(TEXT("the Effects subgroup count"), EffectsSubgroups.Num(),
 			static_cast<int32>(UE_ARRAY_COUNT(ExpectedEffectsSubgroups)));

@@ -99,13 +99,18 @@ BEGIN_DEFINE_SPEC(FSKKBShipScoutLifecycleSpec, "SKKB.Ship.ScoutLifecycle",
 		});
 	}
 
-	/** Every glow slot's MID on InShip carries Numbers' intensity; says which check failed. */
+	/**
+	 * Every glow slot's MID on InShip carries Numbers' intensity. Once play has begun, the engine exhaust owns the
+	 * thruster slot: ApplyShipTuning lights it and then re-applies the exhaust's last frame (the idle glow at throttle
+	 * 0), so that slot is Numbers' ExhaustNozzleIdleIntensity; the exhaust's own specs pin its brightness and colour.
+	 */
 	void CheckSlotIntensities(const ASKKBShipPawn& InShip, const USKKBShipTuning& Numbers, const TCHAR* When)
 	{
 		if (!InShip.Glow)
 		{
 			return;
 		}
+		const bool bExhaustOwnsThruster = InShip.HasActorBegunPlay() && InShip.GetExhaustFx() != nullptr;
 		for (const SKKBShipGlow::FSlot& Slot : SKKBShipGlow::GetSlots())
 		{
 			const FString Name = Slot.SlotName.ToString();
@@ -114,8 +119,12 @@ BEGIN_DEFINE_SPEC(FSKKBShipScoutLifecycleSpec, "SKKB.Ship.ScoutLifecycle",
 			{
 				continue;
 			}
+			const bool bThruster = Slot.SlotName == FName(TEXT("M_Thruster"));
+			const float Expected = bExhaustOwnsThruster && bThruster
+				? Numbers.ExhaustNozzleIdleIntensity
+				: Numbers.*(Slot.Intensity);
 			TestEqual(*FString::Printf(TEXT("%s: %s's intensity"), When, *Name),
-				Material->K2_GetScalarParameterValue(SKKBShipGlow::IntensityParam), Numbers.*(Slot.Intensity), 1e-4f);
+				Material->K2_GetScalarParameterValue(SKKBShipGlow::IntensityParam), Expected, 1e-4f);
 		}
 	}
 
@@ -531,6 +540,8 @@ void FSKKBShipScoutLifecycleSpec::Define()
 		Edited->GlowNoseLensIntensity = 3.5f;
 		Edited->GlowCanopyIntensity = 1.5f;
 		Edited->GlowFeedBallIntensity = 4.5f;
+		// The thruster idles at the edited tuning's own idle glow once the exhaust owns it.
+		Edited->ExhaustNozzleIdleIntensity = 0.75f;
 		Edited->NotifyEdited();
 		SetShipTuning(Ship, Edited);
 		TestTrue(TEXT("the live edit applies"), Ship->RefreshTuningIfChanged());

@@ -120,8 +120,8 @@ failure you did not mean.
 - **Size** — `ModelRadiusM`, `ModelYawDeg`, `CollisionRadiusM`.
 - **Flight and Camera** — the plugin's `Control.*` values, in the subgroups Speed, Turning, Drift, Visual Tilt and
   Camera.
-- **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`), and the
-  scout's glow in Glow (`Glow*`).
+- **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`), the scout's
+  glow in Glow (`Glow*`), and the engine exhaust in Exhaust (`Exhaust*`).
 - **Part Motion** — the scout model's own motion: the wings' swing (`WingSwing*`) and the radar (`Dish*`).
 - **Body** — the plugin's `Body.*` values, in the subgroups Frame, Input, Camera Probe and Contact.
 
@@ -300,9 +300,127 @@ the material instances' own preview intensity, and a ship placed in a map is lit
 Judge the colours and glow in PIE. The instances are C++-only today: `Glow->GetGlowMaterial(SlotName)` returns a
 slot's material instance (it is not a `UFUNCTION`), for future glow work.
 
+The thruster now follows the exhaust: once the exhaust is running (below) it rewrites the `M_Thruster` instance's
+`Intensity` and `Color` every frame, so `GlowThrusterIntensity` is the nozzle's full-thrust brightness,
+`ExhaustNozzleBurnerIntensity` its full-burner brightness and `ExhaustNozzleIdleIntensity` its brightness at rest.
+`ApplyShipTuning` re-applies the exhaust's last frame right after `ApplyGlow`, so the glow's thruster write never
+shows: at throttle 0 the nozzle keeps its idle glow, even while paused. The other three slots keep the plain glow
+above.
+
 **The scout assets.** They come from the Polyfork kit under CC BY 4.0; see `CREDITS.md` at the repository root. The
 scout meshes and materials are imported assets owned by the ship's maintainer: to change them, ask the maintainer.
 Never use the editor's **Reimport** on them: it restores Interchange's auto-generated collision and materials.
+
+## Engine exhaust
+
+`USKKBExhaustFxComponent` (the ship's `ExhaustFx`) is the engine exhaust (#74), in five layers: the nozzle's glow, a
+halo around the nozzle, a heat haze, the motes out of the engine and the plume, a long blue-violet beam with a soft
+outer glow around it. The component is a default subobject of `ASKKBShipPawn`, so `BP_SKKBShip` needs no component
+wiring or resave, and it builds its halo, haze, motes and plume at `BeginPlay` on
+the `ExhaustNozzle` attach point; the haze, motes and plume are turned 180 degrees so their +X points out of the
+nozzle. It ticks in the post-physics group after `ModelMotion` (the pawn's `BeginPlay` adds that prerequisite), so it
+writes the frame after the model has moved. Read it with `Ship->GetExhaustFx()` (in Blueprint, **Get Exhaust Fx**):
+`GetThrustLevel()` and `GetBurnerLevel()` are the motes' and the haze's ramped levels, `GetPlumeThrustLevel()` and
+`GetPlumeBurnerLevel()` the plume's, and `GetHalo()`, `GetHaze()`, `GetMotes()`, `GetPlume()` and `GetPlumeGlow()`
+are the built layers.
+
+**States.** The exhaust follows the throttle. A lit afterburner or a running release boost (`BoostRemaining > 0`)
+drives the burner instead, at `max(afterburner ? 1 : 0, BoostPower)`, so a boost at throttle 0 shows the exhaust;
+speed alone never lights it. Three pairs of levels chase the same thrust and burner targets: the motes' and the
+haze's, the plume's and the nozzle's. When the input changes, all three start moving on that same step and run side
+by side, each at its own rates, all linear. The motes and the haze ramp fast: their levels move at `1/ExhaustRiseS`
+per second going up and `1/ExhaustFallS` going down. The plume's levels rise at the same `1/ExhaustRiseS` but fall at
+`1/ExhaustPlumeFallS` (1 s by default). So after the throttle drops to 0 the motes and the haze stop spawning after
+`ExhaustFallS` (motes already spawned live out their lifetime), while the beam, which began shrinking at the same
+moment, keeps shrinking and fading until `ExhaustPlumeFallS`. When the afterburner goes out with the throttle still
+full, the plume's burner level falls the same way, so the beam shrinks back to its full-thrust length over
+`ExhaustPlumeFallS`; its `Burner`, the beam's colour, follows the plume's own burner level. With the throttle at 0
+and no boost all four of these levels end at exactly 0, neither haze sprites nor motes spawn and the plume is hidden.
+The nozzle's pair is ramped at `1/ExhaustNozzleRiseS` and `1/ExhaustNozzleFallS`: it brightens with a short rise,
+cools down slowly, still glowing after the motes, the haze and the plume have stopped, and at rest keeps
+`ExhaustNozzleIdleIntensity`, like a real engine. For every level a time of 0 jumps at once, and a level within 1e-4
+of its target snaps to it.
+
+**The layers.** The nozzle's glow is the hull's `M_Thruster` instance: `Intensity` is
+`Idle + Lerp(Lerp(0, Full - Idle, NozzleThrust), Burner - Idle, NozzleBurner)` with `ExhaustNozzleIdleIntensity`,
+`GlowThrusterIntensity` and `ExhaustNozzleBurnerIntensity`, so it is the idle glow at rest, the full-thrust number at
+full thrust and the burner number at full burner. Its `Color` runs from the parent material's `Color` (the cyan)
+to its `BurnerColor` (the violet) with the nozzle's burner level; a parent without `BurnerColor` keeps its `Color`, and a
+parent without `Color` gets the intensity only. The halo is a camera-facing sprite (`<component>Halo`, a
+`UMaterialBillboardComponent` drawing `M_SKKBExhaustNozzleHalo`) 10 cm behind the nozzle point, clear of the engine
+housing's rim (7.15 cm), so the hull around the nozzle cannot cut it: it is `ExhaustHaloSizeM` across, takes the
+nozzle's colour and shines at the nozzle's brightness times `ExhaustHaloShare`. Its material has a white core
+(`CoreSize`) inside the coloured rim, so the centre stays white-hot at every colour while the nozzle itself keeps the
+hue. The haze is
+`NS_SKKBExhaustHaze`, soft camera-facing sprites that bend the view behind them:
+`ExhaustHazeStrength`/`ExhaustHazeBurnerStrength` is how strongly the air wobbles (above 0, 40 sprites a second spawn,
+each living 0.5 s; `SKKBExhaust::HazeSpritesPerSecond` and `HazeLifetimeS`), `ExhaustHazeLengthM`/
+`ExhaustHazeBurnerLengthM` how far behind the nozzle a sprite drifts in its life, and `ExhaustHazeWidthM`/
+`ExhaustHazeBurnerWidthM` the diameter a sprite grows to (it starts at half). The sprites also keep
+`ExhaustMoteInheritShare` of the ship's velocity, like the motes. The motes spawn at
+`ExhaustMotesPerSecond`/`ExhaustMotesBurnerPerSecond`, live `ExhaustMoteLifetimeS`, leave at
+`ExhaustMoteEjectSpeedMs` with `ExhaustMoteSpreadMs` of scatter, are `ExhaustMoteSizeM` across and keep
+`ExhaustMoteInheritShare` of the ship's velocity.
+
+The plume is two `UStaticMeshComponent`s, `<component>Plume` (the beam) and `<component>PlumeGlow` (its outer glow),
+both drawing `SM_SKKBExhaustPlume`: a soft cone 1 m long along +X from its open nozzle end, 1 m across there
+(radius `50 (1 - x/100)^0.4` cm), so the relative scale is the size in metres. The beam's scale is
+(`length`, `ExhaustPlumeWidthM`, `ExhaustPlumeWidthM`), where the length runs from `ExhaustPlumeLengthM` at full
+thrust to `ExhaustPlumeBurnerLengthM` at full burner; the glow is the same mesh, `ExhaustPlumeGlowLengthScale` times
+as long and `ExhaustPlumeGlowWidthScale` times as wide. Each has a dynamic instance of its own material instance
+(`MI_SKKBExhaustPlume`, `MI_SKKBExhaustPlumeGlow`); C++ writes two scalars on it every frame: `Intensity` (the beam
+from `ExhaustPlumeIntensity` to `ExhaustPlumeBurnerIntensity`, the glow `ExhaustPlumeGlowShare` of that) and
+`Burner` (the plume's burner level). Both are hidden while the length is 0. The material, `M_SKKBExhaustPlume`, is one
+additive unlit Custom node: it finds where the camera ray passes closest to the plume's axis, so the centre line is
+bright and the edge fades to nothing from every angle; the colour runs white -> cyan -> violet along the beam, with a
+white centre line near the nozzle. Its cyan-to-violet breakpoint moves with `Burner`, from 0.7 of the beam's length
+at full thrust (`MidEndCruise`) to 0.45 at full burner (`MidEndBurner`), so both beams read white, cyan, then violet,
+and the burner beam turns violet sooner.
+
+Every layer's value is `Lerp(Lerp(0, Full, ThrustLevel), Burner, BurnerLevel)`: off is always 0. Both systems, the
+halo and the plume are visual only (no collision, overlaps, shadow, decals or navigation), with unlit translucent
+materials, so the lighting channels do not matter; the systems tick last (`ForceTickLast`), after the exhaust has
+written the frame. In development builds `GetHazeCount()` and `GetMoteCount()` give the live sprite and mote counts,
+for probes.
+
+**Numbers and colours.** The numbers are the tuning asset's `Exhaust*` fields, in **Effects → Exhaust**;
+`GlowThrusterIntensity` stays the nozzle's full-thrust brightness. Colours are never tuning fields. The exhaust
+uses one blue-violet palette (linear): white (1, 1, 1), cyan (0.25, 0.75, 1.0) and violet (0.45, 0.15, 1.0). Cyan at
+cruise and violet at burner cover the nozzle, its halo and the motes. The nozzle's two colours are
+`MI_SKKBScoutThruster`'s `Color` (the cyan) and `BurnerColor` (the violet); the halo takes the nozzle's and keeps its
+white core. The motes' two colours are user parameters authored in `NS_SKKBExhaustMotes`, (0.25, 0.75, 1.0, 0.8) at
+cruise and (0.45, 0.15, 1.0, 1.0) at burner; C++ writes only the scalar `User.Burner` (0-1) and the system mixes the
+colours itself. The plume's three colours and its shape values are in its two material instances; C++ writes only
+`Intensity` and `Burner`. The nozzle's colour is always read from its parent
+material, so applying the same burner frame again gives the same colour and a zero burner gives the parent's `Color`
+back. A tuning edit with no step after it (a paused world) shows at once: `ReapplyFrame` puts the last levels back
+with the current numbers.
+
+**The attach point.** `ExhaustNozzle` hangs on the visual root at the model's `Tail` anchor: the engine nozzle's
+centre (see Attach points below). Like every attach point it faces forward; the haze, motes and plume turn 180
+degrees under it (the plume starts at the point itself), and the halo hangs 10 cm behind it, out along the exhaust.
+Its offset is the measured row (0.071468, 0, -0.241803) m from `Tail`, fixed metres measured at `ModelRadiusM` 2.6;
+after a size change, re-measure it with `skkb.NudgeAttachPoint`.
+
+**The mote cap.** `NS_SKKBExhaustMotes` caps its particles at 1000 (a fixed count; in UE 5.7 that caps CPU emitters
+too). C++ limits the spawn rate to `900 / max(ExhaustMoteLifetimeS, 0.1)`, so a steady exhaust keeps at most about
+900 alive. A live lifetime edit can briefly overshoot, because particles keep the lifetime they were born with; the
+asset's cap still holds, and development builds show Niagara's on-screen notice.
+
+**Relocations.** A teleport, a reset or a respawn (`OnFlightRelocated`) clears every level and restarts the haze and
+mote systems where the ship now is, so no burning exhaust and no old sprites or motes outlive the jump; the plume is
+hidden on the same frame, even in the middle of its fade, the nozzle and its halo drop to the idle glow at once, and
+the next step with zero input stays at rest.
+
+The assets are in `Content/FX/Exhaust/`: `M_SKKBExhaustNozzleHalo` (additive and unlit, with `Color`, `Intensity`
+and `CoreSize`), `NS_SKKBExhaustHaze` with its `M_SKKBExhaustHazeSprite` (pixel normal offset refraction 2, opacity
+0) and `T_SKKBExhaustHazeNormal`, `NS_SKKBExhaustMotes` with its `M_SKKBExhaustMote`, and the plume's
+`SM_SKKBExhaustPlume`, `M_SKKBExhaustPlume`, `MI_SKKBExhaustPlume` and `MI_SKKBExhaustPlumeGlow`. The halo's
+material and the two systems are loaded in the component's constructor; the plume's three assets are loaded at
+`BeginPlay` from their paths (`SKKBExhaustFxParams::Paths`). An asset a class constructor loads stays rooted for the
+editor's lifetime, and rebuilding such an asset from an editor script crashes UE 5.7 (`!IsRooted()` in
+`DeleteAllMaterialExpressions`), so the plume's asset tools can be run again. A missing plume asset is skipped with
+the exhaust's one warning; the beam needs the mesh and its instance, the glow the mesh and its own.
 
 ## 日本語の使い方
 
@@ -322,15 +440,18 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 ### PIE で数値を変える
 
 1. アセットをダブルクリックして開き、詳細（Details）パネルを表示します。
-2. PIE を開始し、詳細パネルで数値を変えます。飛行とカメラはその場で変わり、サイズ（見た目の大きさと当たり判定）もその場で変わります。エフェクト（翼端の軌跡とスピードライン）、発光の明るさ、パーツの動き（翼の揺れとレーダー）も同じです。
+2. PIE を開始し、詳細パネルで数値を変えます。飛行とカメラはその場で変わり、サイズ（見た目の大きさと当たり判定）もその場で変わります。エフェクト（翼端の軌跡、スピードライン、噴射）、発光の明るさ、パーツの動き（翼の揺れとレーダー）も同じです。
 3. **摩擦（Friction）** と **反発（Restitution）** だけは、次に PIE を開始したとき（船が生まれ直すとき）に反映されます。
 4. PIE を停止しても変更は残ります。アセットは未保存になります。残したいときは Ctrl+S で保存します。いらないときは、変更が取り消し履歴に残っている間に Ctrl+Z を押すか、保存せずにエディタを閉じます。PIE を停止すると、PIE のオブジェクトが履歴に入っていた場合は取り消し履歴ごと消えることがあります。エディタを開いたまま変更を捨てたいときは、Content Browser でアセットを右クリックして **Advanced → Reload** を選びます。ディスク上のファイルから読み直し、未保存の変更があれば確認のうえ破棄します（PIE 中は使えません）。
 5. PIE をしていないエディタの画面では、変更がすぐ見た目に反映されないことがあります。確認は PIE で行ってください。
 
 ### 項目の並び
 
-- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。
-- 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
+- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）、噴射（Exhaust）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。
+- 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。ただし推進器の明るさは噴射（Exhaust）に合わせて変わり、推力0でアフターバーナーもブーストも出ていなければ「待機時の噴射口の発光」の明るさで光り続けます。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
+- 噴射（Exhaust）は5つの層です。噴射口の発光、噴射口のまわりの光の輪、陽炎（後ろの景色のゆらぎ）、光の粒、噴射光です。推力とアフターバーナー（またはブースト）に合わせて強くなります。推力0でも、アフターバーナーかハンドブレーキを離したときのブーストが出ている間は光ります。どちらも出ていなければ、推力を0にした瞬間から、すべての層が同時にそれぞれの時間で弱まり始めます。陽炎と光の粒は「光の粒と陽炎の消える時間」（ExhaustFallS）で出なくなります（すでに出た光の粒は寿命まで残ります）。噴射光も同じ瞬間から縮み始め、それより長い「噴射光が消えるまでの時間」（ExhaustPlumeFallS、初期値 1 秒）をかけて消えます。噴射口の発光と光の輪はさらにゆっくり冷めて、待機時の明るさに戻ります。
+- 噴射光は、噴射口から後ろへ長く伸びる光の帯と、そのまわりのやわらかな輝きの2つでできています。伸びるときは陽炎や光の粒と同じ「噴射の立ち上がり時間」を使い、消えるときは自分の「噴射光が消えるまでの時間」を使います。推力を全開にしたままアフターバーナーを切ったときも、同じ時間をかけて全力噴射時の長さと色に戻ります。長さと明るさは全力噴射時とアフターバーナー時の2つずつの数値の間で変わります。太さは噴射口での直径で、先に行くほど細くなります。外側の輝きの明るさ・太さ・長さは、噴射光に対する割合や倍率で決めます。
+- 噴射の色は青紫の組み合わせです。白（1, 1, 1）、シアン（0.25, 0.75, 1.0）、紫（0.45, 0.15, 1.0）を使います。噴射口、光の輪、光の粒はシアンで、アフターバーナー（またはブースト）が強いほど紫に近づきます。光の輪の中心はどの色でも白く光ります。噴射光は噴射口の近くが白く、先に向かってシアン、紫に変わります。全力噴射時もアフターバーナー時も、白、シアン、紫の順に見えます。アフターバーナー時のほうが、紫に変わる位置が噴射口に近くなります。色はこのアセットではなく、マテリアルインスタンスと Niagara システムの側にあります。
 - スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
 - まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。
 - 「原点から船底までの距離」の項目は編集できません。衝突半径に連動しています。
@@ -358,6 +479,12 @@ dropdown. Attach your effects to the component, or spawn things at its transform
   the wing's own swing, so trails and speed effects leave from the visible wing tips; on a ship whose wing mesh is
   empty they fall back to the visual root. The tip offsets are fixed metres measured at `ModelRadiusM` 2.6: after a
   size change the tips sit a few centimetres off the corners, so re-place them with `skkb.NudgeAttachPoint`.
+- `CargoRing` — on the visual root, at the model's origin; the held cargo ring hangs there, so it follows the model's
+  bank and extra pitch.
+- `ExhaustNozzle` — on the visual root, at the model's `Tail` anchor: the engine nozzle's centre, where the exhaust's
+  halo, haze, motes and plume hang (the haze, motes and plume turned 180 degrees so their +X points out of the
+  nozzle). Its offset is the measured (0.071468, 0, -0.241803) m, fixed metres measured at `ModelRadiusM` 2.6: after
+  a size change, re-measure it with `skkb.NudgeAttachPoint`.
 
 ### The table
 

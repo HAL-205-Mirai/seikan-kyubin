@@ -22,6 +22,7 @@ class USKKBScoreComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
+class USKKBExhaustFxComponent;
 class USKKBShipGlowComponent;
 class USKKBShipModelMotionComponent;
 class USKKBSpeedFxComponent;
@@ -98,6 +99,18 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBShipGlowComponent> Glow;
+
+	/**
+	 * The engine exhaust (#74), in five places: the nozzle's glow, its halo, the heat haze, the light motes and the
+	 * plume, from the tuning's Exhaust* numbers. It builds its parts at BeginPlay on the ExhaustNozzle attach point,
+	 * so a Blueprint needs no wiring.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBExhaustFxComponent> ExhaustFx;
+
+	/** The engine exhaust; every SKKB ship has one. */
+	UFUNCTION(BlueprintPure, Category = "Ship")
+	USKKBExhaustFxComponent* GetExhaustFx() const { return ExhaustFx; }
 
 	/**
 	 * The game tuning this ship flies with: Tuning when it is a USKKBShipTuning, else USKKBShipTuning's class

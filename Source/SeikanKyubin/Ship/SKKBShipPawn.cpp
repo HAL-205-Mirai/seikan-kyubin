@@ -31,6 +31,7 @@
 #include "Physics/Experimental/PhysScene_Chaos.h"
 #include "PBDRigidsSolver.h"
 #include "Score/SKKBScoreComponent.h"
+#include "Ship/SKKBExhaustFxComponent.h"
 #include "Ship/SKKBShipGlowComponent.h"
 #include "Ship/SKKBShipLog.h"
 #include "Ship/SKKBShipModelMotionComponent.h"
@@ -286,6 +287,9 @@ ASKKBShipPawn::ASKKBShipPawn()
 	// glow, and the motion component ticks itself.
 	ModelMotion = CreateDefaultSubobject<USKKBShipModelMotionComponent>(TEXT("ModelMotion"));
 	Glow = CreateDefaultSubobject<USKKBShipGlowComponent>(TEXT("Glow"));
+	// The engine exhaust rides on every SKKB ship too: it builds its layers at BeginPlay, on the ExhaustNozzle point,
+	// so BP_SKKBShip needs no wiring or resave for it.
+	ExhaustFx = CreateDefaultSubobject<USKKBExhaustFxComponent>(TEXT("ExhaustFx"));
 }
 
 void ASKKBShipPawn::BeginPlay()
@@ -297,6 +301,8 @@ void ASKKBShipPawn::BeginPlay()
 	// The trails sample this frame's wing tips: the speed effects tick after the model's motion, which ticks after the
 	// ship (the motion component's own BeginPlay adds that edge). The ship must never wait for either.
 	SpeedFx->AddTickPrerequisiteComponent(ModelMotion);
+	// The exhaust writes this frame's nozzle and layers after the model has moved for the frame.
+	ExhaustFx->AddTickPrerequisiteComponent(ModelMotion);
 	// Apply the numbers unconditionally, not through the edit-version check, so BeginPlay never depends on how the
 	// actor reached the game world: a PIE duplicate starts with an empty applied record and would apply anyway, while
 	// the same actor carried over from an editor world (as the placed-ship test does) keeps its record and would not.
@@ -443,6 +449,10 @@ void ASKKBShipPawn::OnFlightRelocated()
 	// A teleport, a reset or a respawn must not flick the wings: they go level at once and drop their acceleration
 	// history, so the jump is not measured. The radar keeps its phase.
 	ModelMotion->ResetMotion();
+	// Nor may a burning exhaust outlive the jump: all six of its levels go to 0 at once, so the nozzle and its halo
+	// drop to the idle glow, the plume hides, and the old haze sprites and light motes are cleared and their systems
+	// restart where the ship now is.
+	ExhaustFx->ResetExhaust();
 	Super::OnFlightRelocated();
 	if (!BoundaryCallback) return;
 	BoundaryCallback->InvalidateContacts();
@@ -832,6 +842,13 @@ void ASKKBShipPawn::ApplyShipTuning()
 	// The glow slots live on the meshes just set: put a dynamic instance on each and write the tuning's intensities.
 	// In an editor world this does nothing, so the viewport shows the material instances' preview intensity.
 	Glow->ApplyGlow();
+	// ApplyGlow has just relit the engine's thruster instance with its own intensity; the exhaust puts its last frame
+	// back on top, so a begun ship shows the nozzle's idle glow at throttle 0 even while paused and no tick can correct
+	// the write.
+	if (ExhaustFx && ExhaustFx->HasBegunPlay())
+	{
+		ExhaustFx->ReapplyFrame();
+	}
 
 	const float Scale = ComputeBodyScale();
 	// The body is the physics root: scaling it scales the collision sphere. The visual root, the camera and the

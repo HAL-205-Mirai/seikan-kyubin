@@ -90,6 +90,17 @@ void FSKKBShipAttachPointsSpec::Define()
 				WingTips->OffsetM.Equals(FVector(-0.4714, 0.0, -0.2977), 1e-6));
 			TestEqual(TEXT("wing tip mirror"), WingTips->Mirror, ESKKBAttachPoint::WingTipLeft);
 		}
+
+		const FSKKBAttachPointSpec* Nozzle = SKKBAttachPoints::FindSpec(ESKKBAttachPoint::ExhaustNozzle);
+		if (TestNotNull(TEXT("the exhaust nozzle's row"), Nozzle))
+		{
+			TestEqual(TEXT("nozzle point"), Nozzle->Point, ESKKBAttachPoint::ExhaustNozzle);
+			TestEqual(TEXT("nozzle parent"), Nozzle->Parent, ESKKBAttachParent::Visual);
+			TestEqual(TEXT("nozzle anchor"), Nozzle->Anchor, ESKKBAttachAnchor::Tail);
+			TestTrue(*FString::Printf(TEXT("nozzle offset: %s"), *Nozzle->OffsetM.ToString()),
+				Nozzle->OffsetM.Equals(FVector(0.071468, 0.0, -0.241803), 1e-6));
+			TestEqual(TEXT("nozzle is its own row"), Nozzle->Mirror, ESKKBAttachPoint::Count);
+		}
 	});
 
 	It("gives each point its row's parent, the mirror's wing on the other side", [this]()

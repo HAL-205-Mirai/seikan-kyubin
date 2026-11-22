@@ -15,6 +15,11 @@ TConstArrayView<FSKKBAttachPointSpec> SKKBAttachPoints::GetTable()
 		// is fixed metres measured at ModelRadiusM 2.6; after a size change, re-nudge the row to the new corners.
 		{ ESKKBAttachPoint::WingTipRight, ESKKBAttachParent::WingRight, ESKKBAttachAnchor::Right, FVector(-0.4714, 0.0, -0.2977), ESKKBAttachPoint::WingTipLeft },
 		{ ESKKBAttachPoint::CargoRing, ESKKBAttachParent::Visual, ESKKBAttachAnchor::Origin, FVector(0.0, 0.0, 0.0) },
+		// The engine nozzle's centre (#74): the area-weighted centre of the hull LOD0's M_Thruster polygons, carried
+		// through the hull's rest transform in PIE on 2026-11-20. The offset runs from the model's Tail anchor (the
+		// rearmost point of the whole model's box) forward and down to the disc's centre. It is fixed metres measured
+		// at ModelRadiusM 2.6; after a size change, re-measure it and paste the new row.
+		{ ESKKBAttachPoint::ExhaustNozzle, ESKKBAttachParent::Visual, ESKKBAttachAnchor::Tail, FVector(0.071468, 0.0, -0.241803) },
 	};
 	return Table;
 }

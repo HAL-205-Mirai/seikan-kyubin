@@ -152,6 +152,16 @@ void FSKKBScoutAssetsSpec::Define()
 			GlowParent->GetAllVectorParameterInfo(VectorInfo, VectorIds);
 			TestTrue(TEXT("M_SKKBShipGlow exposes the vector Color"), VectorInfo.ContainsByPredicate(
 				[](const FMaterialParameterInfo& Info) { return Info.Name == FName(TEXT("Color")); }));
+
+			// The exhaust's burner colour (#74): only the thruster's instance sets it, and the graph never
+			// reads it, so a white default leaves the other slots as they were.
+			TestTrue(TEXT("M_SKKBShipGlow exposes the vector BurnerColor"), VectorInfo.ContainsByPredicate(
+				[](const FMaterialParameterInfo& Info) { return Info.Name == FName(TEXT("BurnerColor")); }));
+			FLinearColor BurnerDefault(ForceInit);
+			TestTrue(TEXT("M_SKKBShipGlow has a BurnerColor default"), GlowParent->GetVectorParameterDefaultValue(
+				FHashedMaterialParameterInfo(FName(TEXT("BurnerColor"))), BurnerDefault));
+			TestTrue(*FString::Printf(TEXT("M_SKKBShipGlow's BurnerColor defaults to white: %s"),
+				*BurnerDefault.ToString()), BurnerDefault.Equals(FLinearColor::White, 1e-4f));
 		}
 
 		/** A mesh's slot count. */
@@ -191,24 +201,33 @@ void FSKKBScoutAssetsSpec::Define()
 			}
 		}
 
-		/** A glow slot: the mesh and slot name the import must keep, the instance that must fill it, its colour and
-		 *  the instance's own preview Intensity (the tuning's start values replace it in play). */
+		/** A glow slot: the mesh and slot name the import must keep, the instance that must fill it, its linear
+		 *  colour, the instance's own preview Intensity (the tuning's start values replace it in play), and its
+		 *  BurnerColor override, if it has one (only the thruster's; the others never set it). */
 		struct FSKKBScoutAssetsSpecGlowSlot
 		{
 			const TCHAR* Mesh;
 			const TCHAR* Slot;
 			const TCHAR* Instance;
-			uint8 Red;
-			uint8 Green;
-			uint8 Blue;
+			FLinearColor Color;
 			float PreviewIntensity;
+			bool bHasBurnerColor;
+			FLinearColor BurnerColor;
 		};
+		// The exhaust's cyan and violet (linear, #74).
+		// The other three are the design's sRGB colours (#51).
+		const FLinearColor ThrusterCyan(0.25f, 0.75f, 1.f, 1.f);
+		const FLinearColor ThrusterViolet(0.45f, 0.15f, 1.f, 1.f);
 		const FSKKBScoutAssetsSpecGlowSlot GlowSlots[] =
 		{
-			{ TEXT("SM_SKKBScoutHull"), TEXT("M_Thruster"), TEXT("MI_SKKBScoutThruster"), 0xff, 0xb8, 0x4a, 2.f },
-			{ TEXT("SM_SKKBScoutHull"), TEXT("M_NoseLens"), TEXT("MI_SKKBScoutNoseLens"), 0xbf, 0xf4, 0xff, 2.f },
-			{ TEXT("SM_SKKBScoutHull"), TEXT("M_CanopyGlass"), TEXT("MI_SKKBScoutCanopy"), 0x7f, 0xf0, 0xff, 1.f },
-			{ TEXT("SM_SKKBScoutDish"), TEXT("M_FeedBall"), TEXT("MI_SKKBScoutFeedBall"), 0xff, 0x4d, 0x4d, 2.f },
+			{ TEXT("SM_SKKBScoutHull"), TEXT("M_Thruster"), TEXT("MI_SKKBScoutThruster"), ThrusterCyan, 2.f,
+				true, ThrusterViolet },
+			{ TEXT("SM_SKKBScoutHull"), TEXT("M_NoseLens"), TEXT("MI_SKKBScoutNoseLens"),
+				FLinearColor::FromSRGBColor(FColor(0xbf, 0xf4, 0xff, 255)), 2.f, false, FLinearColor::White },
+			{ TEXT("SM_SKKBScoutHull"), TEXT("M_CanopyGlass"), TEXT("MI_SKKBScoutCanopy"),
+				FLinearColor::FromSRGBColor(FColor(0x7f, 0xf0, 0xff, 255)), 1.f, false, FLinearColor::White },
+			{ TEXT("SM_SKKBScoutDish"), TEXT("M_FeedBall"), TEXT("MI_SKKBScoutFeedBall"),
+				FLinearColor::FromSRGBColor(FColor(0xff, 0x4d, 0x4d, 255)), 2.f, false, FLinearColor::White },
 		};
 		for (const FSKKBScoutAssetsSpecGlowSlot& Row : GlowSlots)
 		{
@@ -238,21 +257,38 @@ void FSKKBScoutAssetsSpec::Define()
 			}
 			TestEqual(*FString::Printf(TEXT("%s's parent"), Row.Instance),
 				SKKBScoutAssetsSpecPath(Instance->Parent.Get()), SKKBScoutAssetsSpecPath(Glow));
-			const FLinearColor ExpectedColor = FLinearColor::FromSRGBColor(FColor(Row.Red, Row.Green, Row.Blue, 255));
+			const FLinearColor ExpectedColor = Row.Color;
 			FLinearColor ActualColor = FLinearColor(ForceInit);
 			bool bFoundColor = false;
+			FLinearColor ActualBurnerColor = FLinearColor(ForceInit);
+			bool bFoundBurnerColor = false;
 			for (const FVectorParameterValue& Parameter : Instance->VectorParameterValues)
 			{
 				if (Parameter.ParameterInfo.Name == FName(TEXT("Color")))
 				{
 					ActualColor = Parameter.ParameterValue;
 					bFoundColor = true;
-					break;
+				}
+				else if (Parameter.ParameterInfo.Name == FName(TEXT("BurnerColor")))
+				{
+					ActualBurnerColor = Parameter.ParameterValue;
+					bFoundBurnerColor = true;
 				}
 			}
 			TestTrue(*FString::Printf(TEXT("%s overrides Color with %s, expected %s"), Row.Instance,
 				*ActualColor.ToString(), *ExpectedColor.ToString()),
 				bFoundColor && ActualColor.Equals(ExpectedColor, 0.01f));
+			if (Row.bHasBurnerColor)
+			{
+				TestTrue(*FString::Printf(TEXT("%s overrides BurnerColor with %s, expected %s"), Row.Instance,
+					*ActualBurnerColor.ToString(), *Row.BurnerColor.ToString()),
+					bFoundBurnerColor && ActualBurnerColor.Equals(Row.BurnerColor, 0.001f));
+			}
+			else
+			{
+				TestFalse(*FString::Printf(TEXT("%s leaves BurnerColor to the parent"), Row.Instance),
+					bFoundBurnerColor);
+			}
 
 			// The instance's own preview Intensity (K2_GetScalarParameterValue is not exported to game modules).
 			float ActualIntensity = 0.f;

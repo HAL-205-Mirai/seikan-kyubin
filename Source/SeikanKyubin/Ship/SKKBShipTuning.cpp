@@ -93,10 +93,42 @@ USKKBShipTuning::USKKBShipTuning()
 	DishPitchMinDeg = 0.f;
 	DishPitchMaxDeg = 40.f;
 	DishPitchPeriodS = 4.f;
-	GlowThrusterIntensity = 2.f;
+	GlowThrusterIntensity = 4.f;
 	GlowNoseLensIntensity = 2.f;
 	GlowCanopyIntensity = 1.f;
 	GlowFeedBallIntensity = 2.f;
+	// The engine exhaust (#74): start values, judged in PIE.
+	ExhaustRiseS = 0.08f;
+	ExhaustFallS = 0.25f;
+	ExhaustPlumeFallS = 1.f;
+	ExhaustNozzleIdleIntensity = 0.5f;
+	ExhaustNozzleRiseS = 0.25f;
+	ExhaustNozzleFallS = 1.2f;
+	ExhaustNozzleBurnerIntensity = 8.f;
+	ExhaustHaloShare = 0.35f;
+	ExhaustHaloSizeM = 1.2f;
+	ExhaustHazeStrength = 0.15f;
+	ExhaustHazeBurnerStrength = 0.3f;
+	ExhaustHazeLengthM = 1.8f;
+	ExhaustHazeBurnerLengthM = 3.5f;
+	ExhaustHazeWidthM = 0.8f;
+	ExhaustHazeBurnerWidthM = 1.f;
+	ExhaustMotesPerSecond = 300.f;
+	ExhaustMotesBurnerPerSecond = 700.f;
+	ExhaustMoteLifetimeS = 0.8f;
+	ExhaustMoteEjectSpeedMs = 6.f;
+	ExhaustMoteSpreadMs = 1.5f;
+	ExhaustMoteSizeM = 0.08f;
+	ExhaustMoteInheritShare = 0.9f;
+	// The blue-violet plume the user chose in PIE: about one ship length at full thrust, two at full burner.
+	ExhaustPlumeLengthM = 3.f;
+	ExhaustPlumeBurnerLengthM = 6.f;
+	ExhaustPlumeIntensity = 1.75f;
+	ExhaustPlumeBurnerIntensity = 2.5f;
+	ExhaustPlumeWidthM = 0.42f;
+	ExhaustPlumeGlowShare = 0.35f;
+	ExhaustPlumeGlowWidthScale = 2.4f;
+	ExhaustPlumeGlowLengthScale = 0.9f;
 	// The scout model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;

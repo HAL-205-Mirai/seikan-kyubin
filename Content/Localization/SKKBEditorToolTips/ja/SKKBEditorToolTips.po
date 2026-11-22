@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-21 15:47\n"
-"PO-Revision-Date: 2026-11-21 15:47\n"
+"POT-Creation-Date: 2026-11-22 08:42\n"
+"PO-Revision-Date: 2026-11-22 08:42\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -608,6 +608,216 @@ msgctxt "UObjectToolTips,ESKKBSettleKind"
 msgid "Why a combo was settled."
 msgstr "コンボが確定した理由。"
 
+#. Key:	SKKBShipTuning:ExhaustFallS
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustFallS"
+msgid "Exhaust: how long the motes and the haze take to fade from full to off, s; 0 = at once. The plume uses ExhaustPlumeFallS, the nozzle ExhaustNozzleFallS."
+msgstr "噴射：光の粒と陽炎が、全力の状態から消えるまでの時間（秒）。0 で即座に消えます。噴射光は「噴射光が消えるまでの時間」（ExhaustPlumeFallS）、噴射口の発光は「噴射口が暗くなる時間」（ExhaustNozzleFallS）を使います。"
+
+#. Key:	SKKBShipTuning:ExhaustHaloShare
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustHaloShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustHaloShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustHaloShare"
+msgid "Exhaust: the brightness of the glowing ring around the nozzle, as a share of the nozzle's brightness, 0-1; 0 = no ring."
+msgstr "噴射：噴射口のまわりの光の輪の明るさ。噴射口の明るさに対する割合（0〜1）です。0 で光の輪は出ません。"
+
+#. Key:	SKKBShipTuning:ExhaustHaloSizeM
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustHaloSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustHaloSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustHaloSizeM"
+msgid "Exhaust: the full diameter of the glowing ring around the nozzle, m."
+msgstr "噴射：噴射口のまわりの光の輪の直径（m）。"
+
+#. Key:	SKKBShipTuning:ExhaustHazeBurnerLengthM
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustHazeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustHazeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustHazeBurnerLengthM"
+msgid "Exhaust: how far the haze drifts back from the nozzle before it fades at full burner, m."
+msgstr "噴射：アフターバーナー時に、陽炎が消えるまでに噴射口から後ろへ流れる距離（m）。"
+
+#. Key:	SKKBShipTuning:ExhaustHazeBurnerStrength
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustHazeBurnerStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustHazeBurnerStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustHazeBurnerStrength"
+msgid "Exhaust: how strongly the air behind the nozzle wobbles at full burner, 0-1; 0 is still (no haze sprites spawn)."
+msgstr "噴射：アフターバーナー時に、噴射口の後ろの空気が揺らぐ強さ（0〜1）。0 で揺らぎなし（陽炎は出ません）。"
+
+#. Key:	SKKBShipTuning:ExhaustHazeBurnerWidthM
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustHazeBurnerWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustHazeBurnerWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustHazeBurnerWidthM"
+msgid "Exhaust: the diameter each haze sprite grows to at full burner, m; it starts at half that size."
+msgstr "噴射：アフターバーナー時に、陽炎の1つ1つが広がりきったときの直径（m）。出たときはその半分の大きさです。"
+
+#. Key:	SKKBShipTuning:ExhaustHazeLengthM
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustHazeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustHazeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustHazeLengthM"
+msgid "Exhaust: how far the haze drifts back from the nozzle before it fades at full thrust, m."
+msgstr "噴射：全力噴射時に、陽炎が消えるまでに噴射口から後ろへ流れる距離（m）。"
+
+#. Key:	SKKBShipTuning:ExhaustHazeStrength
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustHazeStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustHazeStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustHazeStrength"
+msgid "Exhaust: how strongly the air behind the nozzle wobbles at full thrust, 0-1; 0 is still (no haze sprites spawn)."
+msgstr "噴射：全力噴射時に、噴射口の後ろの空気が揺らぐ強さ（0〜1）。0 で揺らぎなし（陽炎は出ません）。"
+
+#. Key:	SKKBShipTuning:ExhaustHazeWidthM
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustHazeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustHazeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustHazeWidthM"
+msgid "Exhaust: the diameter each haze sprite grows to at full thrust, m; it starts at half that size."
+msgstr "噴射：全力噴射時に、陽炎の1つ1つが広がりきったときの直径（m）。出たときはその半分の大きさです。"
+
+#. Key:	SKKBShipTuning:ExhaustMoteEjectSpeedMs
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustMoteEjectSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustMoteEjectSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustMoteEjectSpeedMs"
+msgid "Exhaust: how fast a mote leaves the nozzle, m/s."
+msgstr "噴射：光の粒が噴射口から出る速さ（m/s）。"
+
+#. Key:	SKKBShipTuning:ExhaustMoteInheritShare
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustMoteInheritShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustMoteInheritShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustMoteInheritShare"
+msgid "Exhaust: the share of the ship's velocity the motes and the haze sprites keep, 0-1."
+msgstr "噴射：光の粒と陽炎が船の速度を引き継ぐ割合（0〜1）。"
+
+#. Key:	SKKBShipTuning:ExhaustMoteLifetimeS
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustMoteLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustMoteLifetimeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustMoteLifetimeS"
+msgid "Exhaust: how long a mote lives, s."
+msgstr "噴射：光の粒一個の寿命（秒）。"
+
+#. Key:	SKKBShipTuning:ExhaustMotesBurnerPerSecond
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustMotesBurnerPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustMotesBurnerPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustMotesBurnerPerSecond"
+msgid "Exhaust: how many motes a second at full burner; the same cap applies."
+msgstr "噴射：アフターバーナー時に1秒あたりに出す光の粒の数。同じ上限があります。"
+
+#. Key:	SKKBShipTuning:ExhaustMoteSizeM
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustMoteSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustMoteSizeM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustMoteSizeM"
+msgid "Exhaust: a mote's size, m."
+msgstr "噴射：光の粒一個の大きさ（m）。"
+
+#. Key:	SKKBShipTuning:ExhaustMotesPerSecond
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustMotesPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustMotesPerSecond in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustMotesPerSecond"
+msgid "Exhaust: how many motes a second at full thrust; the rate is capped so that about 900 are alive in steady flight."
+msgstr "噴射：全力噴射時に1秒あたりに出す光の粒の数。定常飛行中に同時に出ている光の粒が約900個を超えないよう、出す数に上限を設けています。"
+
+#. Key:	SKKBShipTuning:ExhaustMoteSpreadMs
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustMoteSpreadMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustMoteSpreadMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustMoteSpreadMs"
+msgid "Exhaust: a mote's random speed away from the nozzle's direction, m/s."
+msgstr "噴射：光の粒が噴射方向から散らばる速さの幅（m/s、ランダム）。"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleBurnerIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustNozzleBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustNozzleBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustNozzleBurnerIntensity"
+msgid "Exhaust: the nozzle's brightness at full burner; at full thrust the nozzle uses GlowThrusterIntensity instead."
+msgstr "噴射：アフターバーナー時の噴射口の明るさ。全力噴射時は「推進器の発光」（GlowThrusterIntensity）を使います。"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleFallS
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustNozzleFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustNozzleFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustNozzleFallS"
+msgid "Exhaust: how long the nozzle's glow takes to cool down from full to idle, s; 0 = at once."
+msgstr "噴射：噴射口の発光が、全力の明るさから待機時の明るさまで冷めていく時間（秒）。0 で即座に暗くなります。"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleIdleIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustNozzleIdleIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustNozzleIdleIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustNozzleIdleIntensity"
+msgid "Exhaust: the nozzle's brightness at rest (throttle 0, no afterburner, no boost). Full thrust and full burner are meant to be brighter; if GlowThrusterIntensity or ExhaustNozzleBurnerIntensity is set below this, the nozzle dims when you thrust. 0 = dark at rest."
+msgstr "噴射：推力0のとき（アフターバーナーもブーストも出ていないとき）の噴射口の明るさ。全力噴射時とアフターバーナー時は、これより明るくする想定です。「推進器の発光」（GlowThrusterIntensity）や「アフターバーナー時の噴射口の発光」（ExhaustNozzleBurnerIntensity）をこれより小さくすると、噴射したときに噴射口が暗くなります。0 で推力0のときは消灯します。"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleRiseS
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustNozzleRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustNozzleRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustNozzleRiseS"
+msgid "Exhaust: how long the nozzle's glow takes to brighten from idle to full, s; 0 = at once."
+msgstr "噴射：噴射口の発光が、待機時の明るさから全力の明るさになるまでの時間（秒）。0 で即座に明るくなります。"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeBurnerIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustPlumeBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustPlumeBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustPlumeBurnerIntensity"
+msgid "Exhaust: the glowing beam's brightness at full burner."
+msgstr "噴射：アフターバーナー時の噴射光の明るさ。"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeBurnerLengthM
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustPlumeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustPlumeBurnerLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustPlumeBurnerLengthM"
+msgid "Exhaust: how long the glowing beam out of the nozzle is at full burner, m."
+msgstr "噴射：アフターバーナー時に噴射口から伸びる噴射光の長さ（m）。"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeFallS
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustPlumeFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustPlumeFallS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustPlumeFallS"
+msgid "Exhaust: how long the plume (the long beam and its outer glow) takes to shrink and fade from full to off, s; 0 = at once. It grows at ExhaustRiseS."
+msgstr "噴射：噴射光（長い光の筋とその外側の輝き）が、全力の状態から縮んで消えるまでの時間（秒）。0 で即座に消えます。伸びるときは「噴射の立ち上がり時間」（ExhaustRiseS）を使います。"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeGlowLengthScale
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustPlumeGlowLengthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustPlumeGlowLengthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustPlumeGlowLengthScale"
+msgid "Exhaust: the length of the soft glow around the beam, as a multiple of the beam's length (x)."
+msgstr "噴射：噴射光のまわりのやわらかな輝きの長さ。噴射光の長さの何倍か（倍）です。"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeGlowShare
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustPlumeGlowShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustPlumeGlowShare in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustPlumeGlowShare"
+msgid "Exhaust: the brightness of the soft glow around the beam, as a share of the beam's brightness, 0-1; 0 = no glow."
+msgstr "噴射：噴射光のまわりのやわらかな輝きの明るさ。噴射光の明るさに対する割合（0〜1）です。0 で輝きは出ません。"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeGlowWidthScale
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustPlumeGlowWidthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustPlumeGlowWidthScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustPlumeGlowWidthScale"
+msgid "Exhaust: the diameter of the soft glow around the beam, as a multiple of the beam's diameter (x)."
+msgstr "噴射：噴射光のまわりのやわらかな輝きの直径。噴射光の直径の何倍か（倍）です。"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeIntensity
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustPlumeIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustPlumeIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustPlumeIntensity"
+msgid "Exhaust: the glowing beam's brightness at full thrust."
+msgstr "噴射：全力噴射時の噴射光の明るさ。"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeLengthM
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustPlumeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustPlumeLengthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustPlumeLengthM"
+msgid "Exhaust: how long the glowing beam out of the nozzle is at full thrust, m; 0 = no beam."
+msgstr "噴射：全力噴射時に噴射口から伸びる噴射光の長さ（m）。0 で噴射光は出ません。"
+
+#. Key:	SKKBShipTuning:ExhaustPlumeWidthM
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustPlumeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustPlumeWidthM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustPlumeWidthM"
+msgid "Exhaust: the glowing beam's diameter at the nozzle, m; it narrows toward its tip."
+msgstr "噴射：噴射口での噴射光の直径（m）。先に行くほど細くなります。"
+
+#. Key:	SKKBShipTuning:ExhaustRiseS
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustRiseS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustRiseS"
+msgid "Exhaust: how long the motes, the haze and the plume take to grow from off to full, s; 0 = at once. The nozzle uses ExhaustNozzleRiseS."
+msgstr "噴射：光の粒、陽炎と噴射光が、出ていない状態から全力になるまでの時間（秒）。0 で即座に全力になります。噴射口の発光は「噴射口が明るくなる時間」（ExhaustNozzleRiseS）を使います。"
+
 #. Key:	SKKBExpressway:FieldMaterial
 #. SourceLocation:	Meta-data for key ToolTip of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
@@ -773,8 +983,8 @@ msgstr "発光：機首ライトの明るさ。プレイ中はマテリアルイ
 #. SourceLocation:	Meta-data for key ToolTip of member GlowThrusterIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member GlowThrusterIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:GlowThrusterIntensity"
-msgid "Glow: the thruster's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off."
-msgstr "発光：推進器の明るさ。プレイ中はマテリアルインスタンスの Intensity をこの値で上書きします（インスタンス側の値はエディタのプレビュー用）。0 で消灯。"
+msgid "Glow: the nozzle's brightness at full thrust; at rest it idles at ExhaustNozzleIdleIntensity, and the afterburner uses ExhaustNozzleBurnerIntensity."
+msgstr "発光：全力噴射時の噴射口の明るさ。推力0のときは「待機時の噴射口の発光」（ExhaustNozzleIdleIntensity）で光り、アフターバーナー時は「アフターバーナー時の噴射口の発光」（ExhaustNozzleBurnerIntensity）を使います。"
 
 #. Key:	FlightBodyParams:GroundClearance
 #. SourceLocation:	Meta-data for key ToolTip of member GroundClearance in FlightBodyParams (type: FloatProperty, owner: FlightBodyParams)
@@ -1102,8 +1312,8 @@ msgstr "スコアとコンボの数値をアセットにしたものです。再
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning"
-msgid "The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the\nsize of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*) and the\nscout model's motion and glow (WingSwing*, Dish* and Glow*).\n\nA USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest\nof Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's\nunedited fields follow: Unreal saves only the fields that differ from them. Changing one therefore changes every\nasset that leaves that field unedited, so update the table in SKKBShipTuningDefaults.spec.cpp in the same change."
-msgstr "ゲームの船の数値です。飛行プラグインのチューニングに、プロトタイプの速度・視点・モデルの傾き、さらに表示モデルと衝突球の大きさ、スピードエフェクトの数値（Trail* と Dust*）、スカウトモデルの動きと発光（WingSwing*・Dish*・Glow*）を加えたものです。\n\n数値は USKKBShipTuning アセットで編集します。コンストラクタがゲームの値を設定し、Body と Control の残りの項目はプラグイン構造体のメンバー初期値に従います。アセットで未編集の項目は、このクラスの既定値に従います。Unreal はクラスの既定値と異なる項目だけを保存するため、ここを変更すると、その項目を未編集のままにしているすべてのアセットが変わります。同じ変更で SKKBShipTuningDefaults.spec.cpp の表も更新してください。"
+msgid "The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the\nsize of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*), the\nscout model's motion and glow (WingSwing*, Dish* and Glow*) and the engine exhaust (#74, Exhaust*).\n\nA USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest\nof Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's\nunedited fields follow: Unreal saves only the fields that differ from them. Changing one therefore changes every\nasset that leaves that field unedited, so update the table in SKKBShipTuningDefaults.spec.cpp in the same change."
+msgstr "ゲームの船の数値です。飛行プラグインのチューニングに、プロトタイプの速度・視点・モデルの傾き、さらに表示モデルと衝突球の大きさ、スピードエフェクトの数値（Trail* と Dust*）、スカウトモデルの動きと発光（WingSwing*・Dish*・Glow*）、エンジンの噴射（#74、Exhaust*）を加えたものです。\n\n数値は USKKBShipTuning アセットで編集します。コンストラクタがゲームの値を設定し、Body と Control の残りの項目はプラグイン構造体のメンバー初期値に従います。アセットで未編集の項目は、このクラスの既定値に従います。Unreal はクラスの既定値と異なる項目だけを保存するため、ここを変更すると、その項目を未編集のままにしているすべてのアセットが変わります。同じ変更で SKKBShipTuningDefaults.spec.cpp の表も更新してください。"
 
 #. Key:	SKKBScoreParams:SpeedBurnTier
 #. SourceLocation:	Meta-data for key ToolTip of member SpeedBurnTier in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)

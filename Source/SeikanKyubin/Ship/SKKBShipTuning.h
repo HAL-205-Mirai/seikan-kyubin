@@ -11,8 +11,8 @@ struct FPropertyChangedEvent;
 
 /**
  * The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the
- * size of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*) and the
- * scout model's motion and glow (WingSwing*, Dish* and Glow*).
+ * size of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*), the
+ * scout model's motion and glow (WingSwing*, Dish* and Glow*) and the engine exhaust (#74, Exhaust*).
  *
  * A USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest
  * of Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's
@@ -174,7 +174,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0.1"))
 	float DishPitchPeriodS;
 
-	/** Glow: the thruster's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
+	/** Glow: the nozzle's brightness at full thrust; at rest it idles at ExhaustNozzleIdleIntensity, and the afterburner uses ExhaustNozzleBurnerIntensity. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowThrusterIntensity;
 
@@ -189,6 +189,126 @@ public:
 	/** Glow: the radar tip's (feed ball's) brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowFeedBallIntensity;
+
+	/** Exhaust: how long the motes, the haze and the plume take to grow from off to full, s; 0 = at once. The nozzle uses ExhaustNozzleRiseS. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustRiseS;
+
+	/** Exhaust: how long the motes and the haze take to fade from full to off, s; 0 = at once. The plume uses ExhaustPlumeFallS, the nozzle ExhaustNozzleFallS. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustFallS;
+
+	/** Exhaust: how long the plume (the long beam and its outer glow) takes to shrink and fade from full to off, s; 0 = at once. It grows at ExhaustRiseS. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustPlumeFallS;
+
+	/** Exhaust: the nozzle's brightness at rest (throttle 0, no afterburner, no boost). Full thrust and full burner are meant to be brighter; if GlowThrusterIntensity or ExhaustNozzleBurnerIntensity is set below this, the nozzle dims when you thrust. 0 = dark at rest. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustNozzleIdleIntensity;
+
+	/** Exhaust: how long the nozzle's glow takes to brighten from idle to full, s; 0 = at once. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustNozzleRiseS;
+
+	/** Exhaust: how long the nozzle's glow takes to cool down from full to idle, s; 0 = at once. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustNozzleFallS;
+
+	/** Exhaust: the nozzle's brightness at full burner; at full thrust the nozzle uses GlowThrusterIntensity instead. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustNozzleBurnerIntensity;
+
+	/** Exhaust: the brightness of the glowing ring around the nozzle, as a share of the nozzle's brightness, 0-1; 0 = no ring. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustHaloShare;
+
+	/** Exhaust: the full diameter of the glowing ring around the nozzle, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustHaloSizeM;
+
+	/** Exhaust: how strongly the air behind the nozzle wobbles at full thrust, 0-1; 0 is still (no haze sprites spawn). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustHazeStrength;
+
+	/** Exhaust: how strongly the air behind the nozzle wobbles at full burner, 0-1; 0 is still (no haze sprites spawn). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustHazeBurnerStrength;
+
+	/** Exhaust: how far the haze drifts back from the nozzle before it fades at full thrust, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustHazeLengthM;
+
+	/** Exhaust: how far the haze drifts back from the nozzle before it fades at full burner, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustHazeBurnerLengthM;
+
+	/** Exhaust: the diameter each haze sprite grows to at full thrust, m; it starts at half that size. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustHazeWidthM;
+
+	/** Exhaust: the diameter each haze sprite grows to at full burner, m; it starts at half that size. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustHazeBurnerWidthM;
+
+	/** Exhaust: how many motes a second at full thrust; the rate is capped so that about 900 are alive in steady flight. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustMotesPerSecond;
+
+	/** Exhaust: how many motes a second at full burner; the same cap applies. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustMotesBurnerPerSecond;
+
+	/** Exhaust: how long a mote lives, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0.1"))
+	float ExhaustMoteLifetimeS;
+
+	/** Exhaust: how fast a mote leaves the nozzle, m/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustMoteEjectSpeedMs;
+
+	/** Exhaust: a mote's random speed away from the nozzle's direction, m/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustMoteSpreadMs;
+
+	/** Exhaust: a mote's size, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustMoteSizeM;
+
+	/** Exhaust: the share of the ship's velocity the motes and the haze sprites keep, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustMoteInheritShare;
+
+	/** Exhaust: how long the glowing beam out of the nozzle is at full thrust, m; 0 = no beam. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustPlumeLengthM;
+
+	/** Exhaust: how long the glowing beam out of the nozzle is at full burner, m. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustPlumeBurnerLengthM;
+
+	/** Exhaust: the glowing beam's brightness at full thrust. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustPlumeIntensity;
+
+	/** Exhaust: the glowing beam's brightness at full burner. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustPlumeBurnerIntensity;
+
+	/** Exhaust: the glowing beam's diameter at the nozzle, m; it narrows toward its tip. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0.01"))
+	float ExhaustPlumeWidthM;
+
+	/** Exhaust: the brightness of the soft glow around the beam, as a share of the beam's brightness, 0-1; 0 = no glow. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustPlumeGlowShare;
+
+	/** Exhaust: the diameter of the soft glow around the beam, as a multiple of the beam's diameter (x). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0.01"))
+	float ExhaustPlumeGlowWidthScale;
+
+	/** Exhaust: the length of the soft glow around the beam, as a multiple of the beam's length (x). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0.01"))
+	float ExhaustPlumeGlowLengthScale;
 private:
 	/** Keeps the derived values in step: Body.GroundClearance = CollisionRadiusM. */
 	void NormalizeGroundClearance();
