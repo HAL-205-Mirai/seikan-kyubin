@@ -12,6 +12,8 @@
 class ACargoRing;
 class AStellarSystemActor;
 class AWorldBoundaryActor;
+class UCargoHoldComponent;
+class UCarriedCargoVisualComponent;
 class UCargoTargetingComponent;
 class FPhysScene_Chaos;
 class FSKKBShipContactCallback;
@@ -359,6 +361,16 @@ public:
 	TObjectPtr<UCargoTargetingComponent> TargetingComponent;
 
 	UCargoTargetingComponent* GetTargetingComponent() const { return TargetingComponent; }
+
+	/** The delivery cargo this ship carries. Every SKKB ship has one. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
+	TObjectPtr<UCargoHoldComponent> CargoHold;
+
+	UCargoHoldComponent* GetCargoHold() const { return CargoHold; }
+
+	/** Shows the cargo the hold carries on the ship. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
+	TObjectPtr<UCarriedCargoVisualComponent> CarriedCargoVisual;
 
 #if WITH_DEV_AUTOMATION_TESTS
 	// Test seams of the planet and star contact (SKKB.Ship.ContactWiring and the PIE specs). They read the wiring or feed

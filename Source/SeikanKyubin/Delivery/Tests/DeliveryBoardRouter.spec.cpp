@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
@@ -14,13 +15,14 @@ BEGIN_DEFINE_SPEC(FDeliveryBoardRouterSpec, "SKKB.Delivery.BoardRouter",
 	DeliveryTest::FRound Round;
 	APawn* Ship = nullptr;
 	TArray<FDeliveryFact> Facts;
+	UCargoTypeDefinition* CargoType = nullptr;
 
 	const FDeliveryPlaceRef PickupPlace = DeliveryTest::MakePlace(TEXT("PlanetA"));
 	const FDeliveryPlaceRef DropoffPlace = DeliveryTest::MakePlace(TEXT("PlanetB"));
 
 	FOrderId AddOrder()
 	{
-		return Round.Board->Add(nullptr, PickupPlace,DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
+		return Round.Board->Add(CargoType, PickupPlace,DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
 	}
 
 	FOrderId AddCarryingOrder()
@@ -51,6 +53,7 @@ void FDeliveryBoardRouterSpec::Define()
 	BeforeEach([this]()
 	{
 		Facts.Reset();
+		CargoType = NewObject<UCargoTypeDefinition>(GetTransientPackage());
 		World = UWorld::CreateWorld(EWorldType::Game, false);
 		Round = DeliveryTest::SpawnRound(World);
 		Ship = World ? World->SpawnActor<ADefaultPawn>(ADefaultPawn::StaticClass(), FTransform(FVector(10.0, 20.0, 30.0))) : nullptr;
@@ -100,6 +103,7 @@ void FDeliveryBoardRouterSpec::Define()
 			{
 				TestTrue(TEXT("type"), Facts[0].Type == DeliveryTags::CargoPickedUp);
 				TestTrue(TEXT("ship"), Facts[0].Ship.Get() == Ship);
+				TestTrue(TEXT("cargo type"), Facts[0].CargoType.Get() == CargoType);
 				TestTrue(TEXT("place"), Facts[0].Place == PickupPlace);
 				TestEqual(TEXT("location"), Facts[0].Location, Ship->GetActorLocation());
 			}
@@ -128,6 +132,7 @@ void FDeliveryBoardRouterSpec::Define()
 			if (TestEqual(TEXT("facts"), Facts.Num(), 1))
 			{
 				TestTrue(TEXT("type"), Facts[0].Type == DeliveryTags::CargoDropped);
+				TestTrue(TEXT("cargo type"), Facts[0].CargoType.Get() == CargoType);
 				TestTrue(TEXT("place"), Facts[0].Place == PickupPlace);
 			}
 		});
@@ -190,6 +195,7 @@ void FDeliveryBoardRouterSpec::Define()
 			{
 				TestTrue(*FString::Printf(TEXT("fact %d is %s"), Index, *Expected[Index].ToString()), Facts[Index].Type == Expected[Index]);
 				TestTrue(*FString::Printf(TEXT("fact %d order"), Index), Facts[Index].OrderId == Id);
+				TestTrue(*FString::Printf(TEXT("fact %d cargo type"), Index), Facts[Index].CargoType.Get() == CargoType);
 			}
 			TestTrue(TEXT("delivered ship"), Facts[2].Ship.Get() == Ship);
 			TestTrue(TEXT("delivered place"), Facts[2].Place == DropoffPlace);

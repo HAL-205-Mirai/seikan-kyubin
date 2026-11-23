@@ -15,7 +15,7 @@ bool UDeliveryRouterComponent::ReportShipArrival(APawn* Ship, FOrderId OrderId, 
 	}
 	if (UDeliveryEventsComponent* Events = GetOwner()->FindComponentByClass<UDeliveryEventsComponent>())
 	{
-		Events->Publish(MakeDeliveryFact(GetWorld(), DeliveryTags::CargoDelivered, Ship, OrderId, Place));
+		Events->Publish(MakeDeliveryFact(GetWorld(), DeliveryTags::CargoDelivered, Ship, OrderId, Order->GetCargoType(), Place));
 	}
 	Board->Complete(OrderId);
 	return true;

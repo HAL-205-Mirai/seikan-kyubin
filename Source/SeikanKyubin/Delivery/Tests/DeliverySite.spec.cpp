@@ -1,7 +1,9 @@
 #include "Misc/AutomationTest.h"
 
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryTags.h"
+#include "Delivery/Ship/CargoHoldComponent.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Delivery/World/DeliverySite.h"
 #include "GameFramework/DefaultPawn.h"
@@ -98,6 +100,24 @@ void FDeliverySiteSpec::Define()
 		Site->CheckShipArrival(*Ship);
 		ExpectState(TEXT("state"), Id, EOrderState::Carrying);
 		TestTrue(TEXT("picked up fact"), HasFact(DeliveryTags::CargoPickedUp));
+	});
+
+	It("a Pickup site does not report a ship whose cargo hold is full", [this]()
+	{
+		UCargoTypeDefinition* SpecialCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		SpecialCargo->SlotTag = DeliveryTags::CargoSlotSpecial;
+		UCargoHoldComponent* Hold = DeliveryTest::AddComponent<UCargoHoldComponent>(*Ship);
+		Hold->Load(SpecialCargo, FOrderId{ 999 });
+		const FOrderId Id = Round.Board->Add(SpecialCargo, PickupPlace, DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
+		ADeliverySite* Site = SpawnSite(EDeliverySitePurpose::Pickup, Id);
+		if (!TestNotNull(TEXT("site"), Site))
+		{
+			return;
+		}
+		MoveShipTo(SiteCentre);
+		Site->CheckShipArrival(*Ship);
+		ExpectState(TEXT("state"), Id, EOrderState::Offered);
+		TestFalse(TEXT("picked up fact"), HasFact(DeliveryTags::CargoPickedUp));
 	});
 
 	It("a Pickup site ignores a ship outside its sphere", [this]()

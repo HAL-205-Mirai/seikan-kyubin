@@ -1,7 +1,9 @@
 #include "Delivery/World/DeliverySite.h"
 
+#include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
+#include "Delivery/Ship/CargoHoldComponent.h"
 #include "Delivery/SpecialCargoRun.h"
 #include "DrawDebugHelpers.h"
 #include "Ship/SKKBShipPawn.h"
@@ -55,12 +57,22 @@ void ADeliverySite::CheckShipArrival(APawn& Ship)
 	}
 	if (Purpose == EDeliverySitePurpose::Pickup)
 	{
-		Board->TryPickup(OrderId, &Ship);
+		if (CanShipHoldOrderCargo(Ship))
+		{
+			Board->TryPickup(OrderId, &Ship);
+		}
 	}
 	else
 	{
 		Router->ReportShipArrival(&Ship, OrderId, Place);
 	}
+}
+
+bool ADeliverySite::CanShipHoldOrderCargo(const APawn& Ship) const
+{
+	const UCargoHoldComponent* Hold = Ship.FindComponentByClass<UCargoHoldComponent>();
+	const UDeliveryOrder* Order = Board->FindOrder(OrderId);
+	return !Hold || !Order || Hold->CanAccept(Order->GetCargoType());
 }
 
 void ADeliverySite::ForgetShipLocation()

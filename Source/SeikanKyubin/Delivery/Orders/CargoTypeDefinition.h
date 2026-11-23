@@ -32,6 +32,8 @@ class SEIKANKYUBIN_API UCargoTypeDefinition : public UPrimaryDataAsset
 public:
 	/** Identifies the cargo type in facts and rules, e.g. Cargo.Type.Special. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(Categories="Cargo.Type")) FGameplayTag TypeId;
+	/** The cargo hold slot this cargo takes, e.g. Cargo.Slot.Special; a ship without that slot cannot pick it up. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(Categories="Cargo.Slot")) FGameplayTag SlotTag;
 	/** The look of the cargo while it is carried. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FCarriedCargoLook Look;
 };

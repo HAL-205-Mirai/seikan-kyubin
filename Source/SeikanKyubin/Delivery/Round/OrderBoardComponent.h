@@ -30,7 +30,7 @@ public:
 	const TArray<TObjectPtr<UDeliveryOrder>>& GetOrders() const { return Orders; }
 
 private:
-	void Publish(const FGameplayTag& Type, APawn* Ship, FOrderId OrderId, const FDeliveryPlaceRef& Place) const;
+	void Publish(const FGameplayTag& Type, APawn* Ship, const UDeliveryOrder& Order, const FDeliveryPlaceRef& Place) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TArray<TObjectPtr<UDeliveryOrder>> Orders;

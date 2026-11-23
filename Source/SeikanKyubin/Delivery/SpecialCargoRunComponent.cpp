@@ -1,15 +1,11 @@
 #include "Delivery/SpecialCargoRunComponent.h"
 
-#include "Components/StaticMeshComponent.h"
-#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
-#include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
-#include "Materials/MaterialInterface.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
@@ -39,7 +35,6 @@ void USpecialCargoRunComponent::EndPlay(const EEndPlayReason::Type EndPlayReason
 	Events->OnFact.Remove(FactHandle);
 	BindToShip(nullptr);
 	DestroySite();
-	RemoveCarriedCargo();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -57,12 +52,7 @@ void USpecialCargoRunComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 
 void USpecialCargoRunComponent::HandleShipReset()
 {
-	const UDeliveryOrder* Order = Board->FindOrder(CurrentOrderId);
-	if (Order && Order->GetState() == EOrderState::Carrying)
-	{
-		Board->ReturnToOffered(CurrentOrderId, BoundShip.Get());
-	}
-	else if (ADeliverySite* Site = CurrentSite.Get())
+	if (ADeliverySite* Site = CurrentSite.Get())
 	{
 		Site->ForgetShipLocation();
 	}
@@ -81,10 +71,6 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	else if (Fact.Type == DeliveryTags::CargoPickedUp)
 	{
 		DestroySite();
-		if (ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(Fact.Ship.Get()))
-		{
-			AttachCarriedCargo(*Ship, *Order);
-		}
 		const FDeliveryPlaceRef& Dropoff = Order->GetDestinations()[0].Place;
 		UE_LOG(LogSpecialCargo, Log, TEXT("Picked up at %s; deliver to %s"),
 			*Fact.Place.PlanetId.ToString(), *Dropoff.PlanetId.ToString());
@@ -92,7 +78,6 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoDelivered)
 	{
-		RemoveCarriedCargo();
 		const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(Fact.Ship.Get());
 		if (USKKBScoreComponent* Score = Ship ? Ship->GetScoreComponent() : nullptr)
 		{
@@ -107,7 +92,6 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoDropped)
 	{
-		RemoveCarriedCargo();
 		DestroySite();
 		UE_LOG(LogSpecialCargo, Log, TEXT("Dropped; pick up again at %s"), *Fact.Place.PlanetId.ToString());
 		SpawnSite(EDeliverySitePurpose::Pickup, Fact.OrderId, Fact.Place);
@@ -166,41 +150,4 @@ void USpecialCargoRunComponent::DestroySite()
 		Site->Destroy();
 	}
 	CurrentSite.Reset();
-}
-
-void USpecialCargoRunComponent::AttachCarriedCargo(ASKKBShipPawn& Ship, const UDeliveryOrder& Order)
-{
-	RemoveCarriedCargo();
-	const UCargoTypeDefinition* CargoType = Order.GetCargoType();
-	UStaticMesh* Mesh = CargoType ? CargoType->Look.Mesh.LoadSynchronous() : nullptr;
-	if (!Mesh)
-	{
-		return;
-	}
-	const FCarriedCargoLook& Look = CargoType->Look;
-	UStaticMeshComponent* Cargo = NewObject<UStaticMeshComponent>(&Ship);
-	Cargo->SetStaticMesh(Mesh);
-	if (UMaterialInterface* Material = Look.Material.LoadSynchronous())
-	{
-		for (int32 Slot = 0; Slot < Cargo->GetNumMaterials(); ++Slot)
-		{
-			Cargo->SetMaterial(Slot, Material);
-		}
-	}
-	Cargo->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Cargo->SetGenerateOverlapEvents(false);
-	Cargo->SetupAttachment(Ship.GetVisualRoot());
-	Cargo->SetRelativeLocation(Look.RelativeOffset);
-	Cargo->SetRelativeScale3D(Look.Scale);
-	Cargo->RegisterComponent();
-	CarriedCargo = Cargo;
-}
-
-void USpecialCargoRunComponent::RemoveCarriedCargo()
-{
-	if (UStaticMeshComponent* Cargo = CarriedCargo.Get())
-	{
-		Cargo->DestroyComponent();
-	}
-	CarriedCargo.Reset();
 }

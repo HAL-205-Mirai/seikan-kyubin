@@ -11,7 +11,7 @@ FOrderId UOrderBoardComponent::Add(const UCargoTypeDefinition* CargoType, const 
 	UDeliveryOrder* Order = NewObject<UDeliveryOrder>(this);
 	Order->Initialize(Id, CargoType, PickupPlace, Destination);
 	Orders.Add(Order);
-	Publish(DeliveryTags::OrderOffered, nullptr, Id, PickupPlace);
+	Publish(DeliveryTags::OrderOffered, nullptr, *Order, PickupPlace);
 	return Id;
 }
 
@@ -22,7 +22,7 @@ bool UOrderBoardComponent::TryPickup(FOrderId OrderId, APawn* Ship)
 	{
 		return false;
 	}
-	Publish(DeliveryTags::CargoPickedUp, Ship, OrderId, Order->GetPickupPlace());
+	Publish(DeliveryTags::CargoPickedUp, Ship, *Order, Order->GetPickupPlace());
 	return true;
 }
 
@@ -33,7 +33,7 @@ bool UOrderBoardComponent::ReturnToOffered(FOrderId OrderId, APawn* Ship)
 	{
 		return false;
 	}
-	Publish(DeliveryTags::CargoDropped, Ship, OrderId, Order->GetPickupPlace());
+	Publish(DeliveryTags::CargoDropped, Ship, *Order, Order->GetPickupPlace());
 	return true;
 }
 
@@ -45,7 +45,7 @@ bool UOrderBoardComponent::Complete(FOrderId OrderId)
 		return false;
 	}
 	Orders.Remove(Order);
-	Publish(DeliveryTags::OrderCompleted, nullptr, OrderId, Order->GetDestinations().Last().Place);
+	Publish(DeliveryTags::OrderCompleted, nullptr, *Order, Order->GetDestinations().Last().Place);
 	return true;
 }
 
@@ -58,10 +58,11 @@ UDeliveryOrder* UOrderBoardComponent::FindOrder(FOrderId OrderId) const
 	return Found ? Found->Get() : nullptr;
 }
 
-void UOrderBoardComponent::Publish(const FGameplayTag& Type, APawn* Ship, FOrderId OrderId, const FDeliveryPlaceRef& Place) const
+void UOrderBoardComponent::Publish(const FGameplayTag& Type, APawn* Ship, const UDeliveryOrder& Order,
+	const FDeliveryPlaceRef& Place) const
 {
 	if (UDeliveryEventsComponent* Events = GetOwner()->FindComponentByClass<UDeliveryEventsComponent>())
 	{
-		Events->Publish(MakeDeliveryFact(GetWorld(), Type, Ship, OrderId, Place));
+		Events->Publish(MakeDeliveryFact(GetWorld(), Type, Ship, Order.GetId(), Order.GetCargoType(), Place));
 	}
 }

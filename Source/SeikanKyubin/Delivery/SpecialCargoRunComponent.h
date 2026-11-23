@@ -12,14 +12,12 @@ class UDeliveryEventsComponent;
 class UDeliveryOrder;
 class UDeliveryRouterComponent;
 class UOrderBoardComponent;
-class UStaticMeshComponent;
 struct FDeliveryFact;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogSpecialCargo, Log, All);
 
 /**
- * Special cargo run on player 0's ship: answers the round's facts with the delivery sites, the carried cargo's look
- * and the score. The orders come from the owner's UOrderDirectorComponent.
+ * Special cargo run on player 0's ship: answers the round's facts with the delivery sites and the score. The orders come from the owner's UOrderDirectorComponent.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API USpecialCargoRunComponent : public UActorComponent
@@ -44,8 +42,6 @@ private:
 	APlanet* FindPlanet(const FDeliveryPlaceRef& Place) const;
 	void SpawnSite(EDeliverySitePurpose Purpose, FOrderId OrderId, const FDeliveryPlaceRef& Place);
 	void DestroySite();
-	void AttachCarriedCargo(ASKKBShipPawn& Ship, const UDeliveryOrder& Order);
-	void RemoveCarriedCargo();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UDeliveryEventsComponent> Events;
@@ -59,6 +55,5 @@ private:
 	FOrderId CurrentOrderId;
 	FDelegateHandle FactHandle;
 	TWeakObjectPtr<ADeliverySite> CurrentSite;
-	TWeakObjectPtr<UStaticMeshComponent> CarriedCargo;
 	TWeakObjectPtr<ASKKBShipPawn> BoundShip;
 };

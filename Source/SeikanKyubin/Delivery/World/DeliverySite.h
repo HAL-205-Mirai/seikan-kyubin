@@ -45,6 +45,9 @@ public:
 	const FDeliveryPlaceRef& GetPlace() const { return Place; }
 
 private:
+	/** True for a ship without a cargo hold, or whose hold has room for the order's cargo type. */
+	bool CanShipHoldOrderCargo(const APawn& Ship) const;
+
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	EDeliverySitePurpose Purpose = EDeliverySitePurpose::Pickup;
 
