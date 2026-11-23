@@ -328,6 +328,11 @@ bool AFlightShipPawn::GetSteerBias(float& OutTurn, float& OutPitch) const
 	return true;
 }
 
+void AFlightShipPawn::SetVisualRotationOffset(const FQuat& ControlFrameOffset)
+{
+	VisualRotationOffset = ControlFrameOffset;
+}
+
 void AFlightShipPawn::BlockCameraInertia(FName Reason)
 {
 	CameraInertiaBlocks.Add(Reason);
@@ -522,7 +527,7 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 	CameraRoll.Update(Body->GetPhysicsAngularVelocityInDegrees().Z, DeltaSeconds, C);
 	ApplyFlightCamera(DeltaSeconds, P, C, Pilot.FreeLook.Rotation, Pilot.bAfterburner);
 	// Only the visual root tilts: the body keeps the physics attitude.
-	const FQuat VisualRotation = Tilt.MeshRotation(P);
+	const FQuat VisualRotation = Tilt.MeshRotation(P, VisualRotationOffset);
 	if (!VisualRoot->GetRelativeRotation().Quaternion().Equals(VisualRotation, UE_KINDA_SMALL_NUMBER))
 	{
 		VisualRoot->SetRelativeRotation(VisualRotation);
@@ -667,6 +672,7 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 		NewGeneration = FlightDriftLink::RequestReset(DriftRequests);
 	}
 	Tilt.Reset();
+	VisualRotationOffset = FQuat::Identity;
 	// The visible model shows the body again at once; Tick keeps it level from here.
 	VisualRoot->SetRelativeRotation(FQuat::Identity);
 	// The flight's camera roll ends with the flight: the camera is level at once, and the readout says so from here.
