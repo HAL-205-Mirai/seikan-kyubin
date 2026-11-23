@@ -14,6 +14,7 @@ class AStellarSystemActor;
 class AWorldBoundaryActor;
 class UCargoHoldComponent;
 class UCarriedCargoVisualComponent;
+class UCargoHandoverMotionComponent;
 class UCargoTargetingComponent;
 class FPhysScene_Chaos;
 class FSKKBShipContactCallback;
@@ -371,6 +372,10 @@ public:
 	/** Shows the cargo the hold carries on the ship. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
 	TObjectPtr<UCarriedCargoVisualComponent> CarriedCargoVisual;
+
+	/** Spins the model and moves the carried cargo between the ship and a planet's surface on a pickup or a delivery. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
+	TObjectPtr<UCargoHandoverMotionComponent> CargoHandoverMotion;
 
 #if WITH_DEV_AUTOMATION_TESTS
 	// Test seams of the planet and star contact (SKKB.Ship.ContactWiring and the PIE specs). They read the wiring or feed

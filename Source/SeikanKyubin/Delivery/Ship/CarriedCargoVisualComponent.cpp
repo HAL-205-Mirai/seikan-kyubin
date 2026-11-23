@@ -2,12 +2,14 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Presentation/CargoHandoverMotionComponent.h"
 #include "Engine/StaticMesh.h"
 #include "FlightShipPawn.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
+#include "Stellar/StellarSystemActor.h"
 
-void UCarriedCargoVisualComponent::AttachCargo(const FCargoItem& Item)
+void UCarriedCargoVisualComponent::AttachCargo(const FCargoItem& Item, const FDeliveryPlaceRef& At)
 {
 	const UCargoTypeDefinition* CargoType = Item.Type;
 	UStaticMesh* Mesh = CargoType ? CargoType->Look.Mesh.LoadSynchronous() : nullptr;
@@ -33,28 +35,62 @@ void UCarriedCargoVisualComponent::AttachCargo(const FCargoItem& Item)
 	Cargo->SetRelativeLocation(Look.RelativeOffset);
 	Cargo->SetRelativeScale3D(Look.Scale);
 	Cargo->RegisterComponent();
-	DetachCargo(Item.Id);
-	MeshByItem.Add(Item.Id.Value, Cargo);
+	DestroyMeshOfItem(Item.Id);
+	CargoByItem.Add(Item.Id.Value, FCarriedCargoMesh{ Cargo, CargoType });
+	PlayHandoverMotion(CargoType->PickupMotion, Cargo, At);
 }
 
-void UCarriedCargoVisualComponent::DetachCargo(FCargoItemId ItemId)
+void UCarriedCargoVisualComponent::DetachCargo(FCargoItemId ItemId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At)
 {
-	TObjectPtr<UStaticMeshComponent> Cargo;
-	if (MeshByItem.RemoveAndCopyValue(ItemId.Value, Cargo) && Cargo)
+	if (Reason == ECargoDetachReason::Dropped)
 	{
-		Cargo->DestroyComponent();
+		if (UCargoHandoverMotionComponent* Motion = GetOwner()->FindComponentByClass<UCargoHandoverMotionComponent>())
+		{
+			Motion->Cancel();
+		}
+		DestroyMeshOfItem(ItemId);
+		return;
 	}
+	const FCarriedCargoMesh* Carried = CargoByItem.Find(ItemId.Value);
+	if (Carried && Carried->Mesh && Carried->Type && PlayHandoverMotion(Carried->Type->DeliveryMotion, Carried->Mesh, At))
+	{
+		CargoByItem.Remove(ItemId.Value);
+		return;
+	}
+	DestroyMeshOfItem(ItemId);
+}
+
+void UCarriedCargoVisualComponent::DestroyMeshOfItem(FCargoItemId ItemId)
+{
+	FCarriedCargoMesh Carried;
+	if (CargoByItem.RemoveAndCopyValue(ItemId.Value, Carried) && Carried.Mesh)
+	{
+		Carried.Mesh->DestroyComponent();
+	}
+}
+
+bool UCarriedCargoVisualComponent::PlayHandoverMotion(const USpinHandoverMotion* Motion, UStaticMeshComponent* Mesh,
+	const FDeliveryPlaceRef& At) const
+{
+	UCargoHandoverMotionComponent* MotionComponent = GetOwner()->FindComponentByClass<UCargoHandoverMotionComponent>();
+	APlanet* Planet = Motion && MotionComponent ? AStellarSystemActor::FindPlanetInWorld(GetWorld(), At.SystemId, At.PlanetId) : nullptr;
+	if (!Planet)
+	{
+		return false;
+	}
+	MotionComponent->Play(*Motion, Mesh, Planet);
+	return true;
 }
 
 void UCarriedCargoVisualComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	for (const TPair<int32, TObjectPtr<UStaticMeshComponent>>& Entry : MeshByItem)
+	for (const TPair<int32, FCarriedCargoMesh>& Entry : CargoByItem)
 	{
-		if (Entry.Value)
+		if (Entry.Value.Mesh)
 		{
-			Entry.Value->DestroyComponent();
+			Entry.Value.Mesh->DestroyComponent();
 		}
 	}
-	MeshByItem.Reset();
+	CargoByItem.Reset();
 	Super::EndPlay(EndPlayReason);
 }

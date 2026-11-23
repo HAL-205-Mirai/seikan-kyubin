@@ -7,6 +7,7 @@
 
 class UMaterialInterface;
 class USlowMotionPreset;
+class USpinHandoverMotion;
 class UStaticMesh;
 
 USTRUCT(BlueprintType)
@@ -41,4 +42,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USlowMotionPreset> PickupSlowMotion;
 	/** Slow motion when the player's ship delivers this cargo; empty plays none. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USlowMotionPreset> DeliverySlowMotion;
+	/** Ship spin and cargo travel when the player's ship picks this cargo up; empty plays none. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USpinHandoverMotion> PickupMotion;
+	/** Ship spin and cargo travel when the player's ship delivers this cargo; empty plays none. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USpinHandoverMotion> DeliveryMotion;
 };

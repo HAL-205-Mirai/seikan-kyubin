@@ -5,11 +5,9 @@
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
-#include "EngineUtils.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
 #include "Stellar/StellarSystemActor.h"
-#include "Stellar/StellarSystemDefinition.h"
 
 DEFINE_LOG_CATEGORY(LogSpecialCargo);
 
@@ -106,24 +104,9 @@ void USpecialCargoRunComponent::BindToShip(ASKKBShipPawn* Ship)
 	HandleShipReset();
 }
 
-APlanet* USpecialCargoRunComponent::FindPlanet(const FDeliveryPlaceRef& Place) const
-{
-	for (TActorIterator<AStellarSystemActor> It(GetWorld()); It; ++It)
-	{
-		if (It->Definition && It->Definition->GetFName() == Place.SystemId)
-		{
-			if (APlanet* Planet = It->FindPlanet(Place.PlanetId))
-			{
-				return Planet;
-			}
-		}
-	}
-	return nullptr;
-}
-
 void USpecialCargoRunComponent::SpawnSite(EDeliverySitePurpose Purpose, FOrderId OrderId, const FDeliveryPlaceRef& Place)
 {
-	APlanet* Planet = FindPlanet(Place);
+	APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(GetWorld(), Place.SystemId, Place.PlanetId);
 	if (!Planet)
 	{
 		return;

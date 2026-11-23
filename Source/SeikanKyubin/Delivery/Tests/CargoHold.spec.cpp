@@ -21,6 +21,7 @@ BEGIN_DEFINE_SPEC(FCargoHoldSpec, "SKKB.Delivery.CargoHold",
 	UCargoHoldComponent* Hold = nullptr;
 	UCargoTypeDefinition* SpecialCargo = nullptr;
 	UCargoTypeDefinition* UnslottedCargo = nullptr;
+	const FDeliveryPlaceRef PlanetA = DeliveryTest::MakePlace(TEXT("PlanetA"));
 
 	UCargoTypeDefinition* MakeCargoType(const FGameplayTag& SlotTag)
 	{
@@ -31,7 +32,7 @@ BEGIN_DEFINE_SPEC(FCargoHoldSpec, "SKKB.Delivery.CargoHold",
 
 	FDeliveryFact MakeFact(const FGameplayTag& Type, APawn* Ship, FOrderId OrderId) const
 	{
-		return MakeDeliveryFact(World, Type, Ship, OrderId, SpecialCargo, DeliveryTest::MakePlace(TEXT("PlanetA")));
+		return MakeDeliveryFact(World, Type, Ship, OrderId, SpecialCargo, PlanetA);
 	}
 
 END_DEFINE_SPEC(FCargoHoldSpec)
@@ -80,7 +81,7 @@ void FCargoHoldSpec::Define()
 	It("accepts a type while its slot has room and refuses it when the slot is full", [this]()
 	{
 		TestTrue(TEXT("empty"), Hold->CanAccept(SpecialCargo));
-		Hold->Load(SpecialCargo, FOrderId{ 1 });
+		Hold->Load(SpecialCargo, FOrderId{ 1 }, PlanetA);
 		TestFalse(TEXT("full"), Hold->CanAccept(SpecialCargo));
 	});
 
@@ -92,7 +93,7 @@ void FCargoHoldSpec::Define()
 
 	It("records the type and the order of a loaded item", [this]()
 	{
-		const FCargoItemId Id = Hold->Load(SpecialCargo, FOrderId{ 7 });
+		const FCargoItemId Id = Hold->Load(SpecialCargo, FOrderId{ 7 }, PlanetA);
 		TestTrue(TEXT("valid id"), Id.IsValid());
 		const FCargoItem* Item = Hold->FindItemOfOrder(FOrderId{ 7 });
 		if (TestNotNull(TEXT("item"), Item))
@@ -106,10 +107,10 @@ void FCargoHoldSpec::Define()
 
 	It("unloads by order and refuses an unknown order", [this]()
 	{
-		Hold->Load(SpecialCargo, FOrderId{ 1 });
-		Hold->Load(UnslottedCargo, FOrderId{ 2 });
-		TestFalse(TEXT("unknown order"), Hold->Unload(FOrderId{ 3 }));
-		TestTrue(TEXT("unloaded"), Hold->Unload(FOrderId{ 1 }));
+		Hold->Load(SpecialCargo, FOrderId{ 1 }, PlanetA);
+		Hold->Load(UnslottedCargo, FOrderId{ 2 }, PlanetA);
+		TestFalse(TEXT("unknown order"), Hold->Unload(FOrderId{ 3 }, ECargoDetachReason::Delivered, PlanetA));
+		TestTrue(TEXT("unloaded"), Hold->Unload(FOrderId{ 1 }, ECargoDetachReason::Delivered, PlanetA));
 		TestNull(TEXT("item gone"), Hold->FindItemOfOrder(FOrderId{ 1 }));
 		TestNotNull(TEXT("other item kept"), Hold->FindItemOfOrder(FOrderId{ 2 }));
 	});
@@ -129,8 +130,8 @@ void FCargoHoldSpec::Define()
 
 	It("unloads on Cargo.Delivered and Cargo.Dropped facts for its owner", [this]()
 	{
-		Hold->Load(SpecialCargo, FOrderId{ 1 });
-		Hold->Load(SpecialCargo, FOrderId{ 2 });
+		Hold->Load(SpecialCargo, FOrderId{ 1 }, PlanetA);
+		Hold->Load(SpecialCargo, FOrderId{ 2 }, PlanetA);
 		Hold->HandleFact(MakeFact(DeliveryTags::CargoDelivered, OtherShip, FOrderId{ 1 }));
 		TestNotNull(TEXT("other ship's delivery ignored"), Hold->FindItemOfOrder(FOrderId{ 1 }));
 
@@ -145,7 +146,7 @@ void FCargoHoldSpec::Define()
 		{
 			UCargoCarrierVisualRecorder* Recorder = NewObject<UCargoCarrierVisualRecorder>(GetTransientPackage());
 			Hold->SetVisual(TScriptInterface<ICargoCarrierVisual>(Recorder));
-			const FCargoItemId Id = Hold->Load(SpecialCargo, FOrderId{ 4 });
+			const FCargoItemId Id = Hold->Load(SpecialCargo, FOrderId{ 4 }, PlanetA);
 			if (TestEqual(TEXT("attached"), Recorder->Attached.Num(), 1))
 			{
 				TestTrue(TEXT("item id"), Recorder->Attached[0].Id == Id);
@@ -158,12 +159,33 @@ void FCargoHoldSpec::Define()
 		{
 			UCargoCarrierVisualRecorder* Recorder = NewObject<UCargoCarrierVisualRecorder>(GetTransientPackage());
 			Hold->SetVisual(TScriptInterface<ICargoCarrierVisual>(Recorder));
-			const FCargoItemId First = Hold->Load(SpecialCargo, FOrderId{ 1 });
-			Hold->Load(UnslottedCargo, FOrderId{ 2 });
-			Hold->Unload(FOrderId{ 1 });
+			const FCargoItemId First = Hold->Load(SpecialCargo, FOrderId{ 1 }, PlanetA);
+			Hold->Load(UnslottedCargo, FOrderId{ 2 }, PlanetA);
+			Hold->Unload(FOrderId{ 1 }, ECargoDetachReason::Delivered, PlanetA);
 			if (TestEqual(TEXT("detached"), Recorder->DetachedIds.Num(), 1))
 			{
 				TestEqual(TEXT("detached id"), Recorder->DetachedIds[0], First.Value);
+			}
+		});
+
+		It("passes the fact's place and the delivered or dropped reason to the visual", [this]()
+		{
+			UCargoCarrierVisualRecorder* Recorder = NewObject<UCargoCarrierVisualRecorder>(GetTransientPackage());
+			Hold->SetVisual(TScriptInterface<ICargoCarrierVisual>(Recorder));
+			const FDeliveryPlaceRef PlanetB = DeliveryTest::MakePlace(TEXT("PlanetB"));
+			Hold->HandleFact(MakeFact(DeliveryTags::CargoPickedUp, Owner, FOrderId{ 1 }));
+			Hold->HandleFact(MakeFact(DeliveryTags::CargoPickedUp, Owner, FOrderId{ 2 }));
+			Hold->HandleFact(MakeDeliveryFact(World, DeliveryTags::CargoDelivered, Owner, FOrderId{ 1 }, SpecialCargo, PlanetB));
+			Hold->HandleFact(MakeFact(DeliveryTags::CargoDropped, Owner, FOrderId{ 2 }));
+			if (TestEqual(TEXT("attached"), Recorder->AttachedAt.Num(), 2))
+			{
+				TestTrue(TEXT("pickup place"), Recorder->AttachedAt[0] == PlanetA);
+			}
+			if (TestEqual(TEXT("detached"), Recorder->DetachReasons.Num(), 2))
+			{
+				TestTrue(TEXT("delivered"), Recorder->DetachReasons[0] == ECargoDetachReason::Delivered);
+				TestTrue(TEXT("delivery place"), Recorder->DetachedAt[0] == PlanetB);
+				TestTrue(TEXT("dropped"), Recorder->DetachReasons[1] == ECargoDetachReason::Dropped);
 			}
 		});
 
@@ -171,15 +193,15 @@ void FCargoHoldSpec::Define()
 		{
 			UCargoCarrierVisualRecorder* Recorder = NewObject<UCargoCarrierVisualRecorder>(GetTransientPackage());
 			Hold->SetVisual(TScriptInterface<ICargoCarrierVisual>(Recorder));
-			Hold->Unload(FOrderId{ 9 });
+			Hold->Unload(FOrderId{ 9 }, ECargoDetachReason::Delivered, PlanetA);
 			TestEqual(TEXT("detached"), Recorder->DetachedIds.Num(), 0);
 		});
 	});
 
 	It("loads and unloads without a visual", [this]()
 	{
-		Hold->Load(SpecialCargo, FOrderId{ 1 });
-		TestTrue(TEXT("unloaded"), Hold->Unload(FOrderId{ 1 }));
+		Hold->Load(SpecialCargo, FOrderId{ 1 }, PlanetA);
+		TestTrue(TEXT("unloaded"), Hold->Unload(FOrderId{ 1 }, ECargoDetachReason::Dropped, PlanetA));
 	});
 
 	Describe("on its ship's reset", [this]()

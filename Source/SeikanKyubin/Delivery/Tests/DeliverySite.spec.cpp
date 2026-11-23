@@ -107,7 +107,7 @@ void FDeliverySiteSpec::Define()
 		UCargoTypeDefinition* SpecialCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
 		SpecialCargo->SlotTag = DeliveryTags::CargoSlotSpecial;
 		UCargoHoldComponent* Hold = DeliveryTest::AddComponent<UCargoHoldComponent>(*Ship);
-		Hold->Load(SpecialCargo, FOrderId{ 999 });
+		Hold->Load(SpecialCargo, FOrderId{ 999 }, PickupPlace);
 		const FOrderId Id = Round.Board->Add(SpecialCargo, PickupPlace, DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
 		ADeliverySite* Site = SpawnSite(EDeliverySitePurpose::Pickup, Id);
 		if (!TestNotNull(TEXT("site"), Site))

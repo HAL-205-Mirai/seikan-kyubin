@@ -27,7 +27,7 @@ bool UCargoHoldComponent::CanAccept(const UCargoTypeDefinition* Type) const
 	return Used < *Capacity;
 }
 
-FCargoItemId UCargoHoldComponent::Load(const UCargoTypeDefinition* Type, FOrderId OrderId)
+FCargoItemId UCargoHoldComponent::Load(const UCargoTypeDefinition* Type, FOrderId OrderId, const FDeliveryPlaceRef& At)
 {
 	FCargoItem& Item = Items.AddDefaulted_GetRef();
 	Item.Id = FCargoItemId{ NextItemValue++ };
@@ -35,12 +35,12 @@ FCargoItemId UCargoHoldComponent::Load(const UCargoTypeDefinition* Type, FOrderI
 	Item.OrderId = OrderId;
 	if (ICargoCarrierVisual* CarrierVisual = Visual.GetInterface())
 	{
-		CarrierVisual->AttachCargo(Item);
+		CarrierVisual->AttachCargo(Item, At);
 	}
 	return Item.Id;
 }
 
-bool UCargoHoldComponent::Unload(FOrderId OrderId)
+bool UCargoHoldComponent::Unload(FOrderId OrderId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At)
 {
 	bool bRemoved = false;
 	for (int32 Index = Items.Num() - 1; Index >= 0; --Index)
@@ -51,7 +51,7 @@ bool UCargoHoldComponent::Unload(FOrderId OrderId)
 		}
 		if (ICargoCarrierVisual* CarrierVisual = Visual.GetInterface())
 		{
-			CarrierVisual->DetachCargo(Items[Index].Id);
+			CarrierVisual->DetachCargo(Items[Index].Id, Reason, At);
 		}
 		Items.RemoveAt(Index);
 		bRemoved = true;
@@ -72,11 +72,15 @@ void UCargoHoldComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	if (Fact.Type == DeliveryTags::CargoPickedUp)
 	{
-		Load(Fact.CargoType.Get(), Fact.OrderId);
+		Load(Fact.CargoType.Get(), Fact.OrderId, Fact.Place);
 	}
-	else if (Fact.Type == DeliveryTags::CargoDelivered || Fact.Type == DeliveryTags::CargoDropped)
+	else if (Fact.Type == DeliveryTags::CargoDelivered)
 	{
-		Unload(Fact.OrderId);
+		Unload(Fact.OrderId, ECargoDetachReason::Delivered, Fact.Place);
+	}
+	else if (Fact.Type == DeliveryTags::CargoDropped)
+	{
+		Unload(Fact.OrderId, ECargoDetachReason::Dropped, Fact.Place);
 	}
 }
 

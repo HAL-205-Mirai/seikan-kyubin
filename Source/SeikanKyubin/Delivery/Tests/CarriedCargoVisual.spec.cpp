@@ -3,10 +3,17 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Presentation/CargoHandoverMotionComponent.h"
+#include "Delivery/Presentation/SpinHandoverMotion.h"
 #include "Delivery/Ship/CarriedCargoVisualComponent.h"
+#include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "Ship/SKKBShipPawn.h"
+#include "Stellar/Planet.h"
+#include "Stellar/StellarSystemActor.h"
+#include "Stellar/StellarSystemDefinition.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,6 +24,8 @@ BEGIN_DEFINE_SPEC(FCarriedCargoVisualSpec, "SKKB.Delivery.CarriedCargoVisual",
 	AActor* Carrier = nullptr;
 	UCarriedCargoVisualComponent* Visual = nullptr;
 	UCargoTypeDefinition* CubeCargo = nullptr;
+	ASKKBShipPawn* Ship = nullptr;
+	const FDeliveryPlaceRef PlanetPlace = DeliveryTest::MakePlace(TEXT("planet-0"));
 
 	FCargoItem MakeItem(int32 ItemValue, const UCargoTypeDefinition* Type) const
 	{
@@ -31,6 +40,40 @@ BEGIN_DEFINE_SPEC(FCarriedCargoVisualSpec, "SKKB.Delivery.CarriedCargoVisual",
 		TArray<UStaticMeshComponent*> Meshes;
 		Carrier->GetComponents<UStaticMeshComponent>(Meshes);
 		return Meshes;
+	}
+
+	/** The ship's live cube meshes: the ship has static meshes of its own. */
+	TArray<UStaticMeshComponent*> GetShipCargoMeshes() const
+	{
+		TArray<UStaticMeshComponent*> Meshes;
+		Ship->GetComponents<UStaticMeshComponent>(Meshes);
+		return Meshes.FilterByPredicate([](const UStaticMeshComponent* Mesh)
+		{
+			return IsValid(Mesh) && Mesh->GetStaticMesh()
+				&& Mesh->GetStaticMesh()->GetPathName() == TEXT("/Engine/BasicShapes/Cube.Cube");
+		});
+	}
+
+	USpinHandoverMotion* MakeMotion(ECargoTravel Travel) const
+	{
+		USpinHandoverMotion* Motion = NewObject<USpinHandoverMotion>(GetTransientPackage());
+		Motion->SpinDurationS = 1.f;
+		Motion->CargoTravel = Travel;
+		Motion->CargoTravelDurationS = 0.5f;
+		return Motion;
+	}
+
+	/** A system named like DeliveryTest::MakePlace's, with planet-0 below the origin. */
+	void SpawnStellarSystem() const
+	{
+		UStellarSystemDefinition* Definition = NewObject<UStellarSystemDefinition>(World, PlanetPlace.SystemId);
+		Definition->Orbits.AddDefaulted();
+		Definition->Planets.AddDefaulted_GetRef().PlanetClass = APlanet::StaticClass();
+		Definition->AssignMissingIds();
+		const FTransform Where(FVector(0.0, 0.0, -5000.0));
+		AStellarSystemActor* System = World->SpawnActorDeferred<AStellarSystemActor>(AStellarSystemActor::StaticClass(), Where);
+		System->Definition = Definition;
+		System->FinishSpawning(Where);
 	}
 
 END_DEFINE_SPEC(FCarriedCargoVisualSpec)
@@ -66,11 +109,12 @@ void FCarriedCargoVisualSpec::Define()
 		Carrier = nullptr;
 		Visual = nullptr;
 		CubeCargo = nullptr;
+		Ship = nullptr;
 	});
 
 	It("creates one mesh component with the Look's mesh, offset and scale and no collision", [this]()
 	{
-		Visual->AttachCargo(MakeItem(1, CubeCargo));
+		Visual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
 		const TArray<UStaticMeshComponent*> Meshes = GetMeshComponents();
 		if (TestEqual(TEXT("mesh components"), Meshes.Num(), 1))
 		{
@@ -86,28 +130,93 @@ void FCarriedCargoVisualSpec::Define()
 
 	It("creates nothing for a null type or an empty mesh", [this]()
 	{
-		Visual->AttachCargo(MakeItem(1, nullptr));
+		Visual->AttachCargo(MakeItem(1, nullptr), PlanetPlace);
 		UCargoTypeDefinition* NoMesh = NewObject<UCargoTypeDefinition>(GetTransientPackage());
-		Visual->AttachCargo(MakeItem(2, NoMesh));
+		Visual->AttachCargo(MakeItem(2, NoMesh), PlanetPlace);
 		TestEqual(TEXT("mesh components"), GetMeshComponents().Num(), 0);
 	});
 
 	It("removes the mesh component on detach", [this]()
 	{
-		Visual->AttachCargo(MakeItem(1, CubeCargo));
-		Visual->DetachCargo(FCargoItemId{ 1 });
+		Visual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
+		Visual->DetachCargo(FCargoItemId{ 1 }, ECargoDetachReason::Delivered, PlanetPlace);
 		TestEqual(TEXT("mesh components"), GetMeshComponents().Num(), 0);
 	});
 
 	It("gives each item its own component and detaches only the named one", [this]()
 	{
-		Visual->AttachCargo(MakeItem(1, CubeCargo));
-		Visual->AttachCargo(MakeItem(2, CubeCargo));
+		Visual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
+		Visual->AttachCargo(MakeItem(2, CubeCargo), PlanetPlace);
 		TestEqual(TEXT("two components"), GetMeshComponents().Num(), 2);
-		Visual->DetachCargo(FCargoItemId{ 1 });
+		Visual->DetachCargo(FCargoItemId{ 1 }, ECargoDetachReason::Dropped, PlanetPlace);
 		TestEqual(TEXT("one left"), GetMeshComponents().Num(), 1);
-		Visual->DetachCargo(FCargoItemId{ 3 });
+		Visual->DetachCargo(FCargoItemId{ 3 }, ECargoDetachReason::Delivered, PlanetPlace);
 		TestEqual(TEXT("unknown id keeps it"), GetMeshComponents().Num(), 1);
+	});
+
+	Describe("on a ship with a handover motion and the place's planet", [this]()
+	{
+		BeforeEach([this]()
+		{
+			World->InitializeActorsForPlay(FURL());
+			SpawnStellarSystem();
+			Ship = World->SpawnActor<ASKKBShipPawn>(ASKKBShipPawn::StaticClass(), FTransform::Identity);
+			if (TestNotNull(TEXT("ship"), Ship))
+			{
+				Ship->DispatchBeginPlay();
+			}
+		});
+
+		It("destroys a delivered mesh at once when the type has no delivery motion", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			Ship->CarriedCargoVisual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
+			Ship->CarriedCargoVisual->DetachCargo(FCargoItemId{ 1 }, ECargoDetachReason::Delivered, PlanetPlace);
+			TestEqual(TEXT("cargo meshes"), GetShipCargoMeshes().Num(), 0);
+			TestFalse(TEXT("motion playing"), Ship->CargoHandoverMotion->IsPlaying());
+		});
+
+		It("hands a delivered mesh to the delivery motion", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			CubeCargo->DeliveryMotion = MakeMotion(ECargoTravel::ToSurface);
+			Ship->CarriedCargoVisual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
+			Ship->CarriedCargoVisual->DetachCargo(FCargoItemId{ 1 }, ECargoDetachReason::Delivered, PlanetPlace);
+			TestEqual(TEXT("cargo meshes"), GetShipCargoMeshes().Num(), 1);
+			TestTrue(TEXT("motion playing"), Ship->CargoHandoverMotion->IsPlaying());
+		});
+
+		It("plays the pickup motion on attach, and a drop cancels it and destroys the mesh", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			CubeCargo->PickupMotion = MakeMotion(ECargoTravel::FromSurface);
+			Ship->CarriedCargoVisual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
+			TestTrue(TEXT("motion playing"), Ship->CargoHandoverMotion->IsPlaying());
+			Ship->CarriedCargoVisual->DetachCargo(FCargoItemId{ 1 }, ECargoDetachReason::Dropped, PlanetPlace);
+			TestFalse(TEXT("motion cancelled"), Ship->CargoHandoverMotion->IsPlaying());
+			TestEqual(TEXT("cargo meshes"), GetShipCargoMeshes().Num(), 0);
+		});
+
+		It("plays no motion when the place's planet is not found", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			CubeCargo->PickupMotion = MakeMotion(ECargoTravel::FromSurface);
+			Ship->CarriedCargoVisual->AttachCargo(MakeItem(1, CubeCargo), DeliveryTest::MakePlace(TEXT("planet-9")));
+			TestFalse(TEXT("motion playing"), Ship->CargoHandoverMotion->IsPlaying());
+			TestEqual(TEXT("cargo meshes"), GetShipCargoMeshes().Num(), 1);
+		});
 	});
 }
 
