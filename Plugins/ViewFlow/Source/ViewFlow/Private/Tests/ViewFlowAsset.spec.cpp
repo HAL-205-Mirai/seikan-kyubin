@@ -1,0 +1,209 @@
+#include "Misc/AutomationTest.h"
+
+#include "Misc/DataValidation.h"
+#include "ViewFlowActions.h"
+#include "ViewFlowAsset.h"
+#include "ViewFlowTestDoubles.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+BEGIN_DEFINE_SPEC(FViewFlowAssetSpec, "ViewFlow.Asset",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	UViewFlowAsset* Asset = nullptr;
+
+	FViewFlowTransition& AddTransition(const TCHAR* From, const TCHAR* To)
+	{
+		FViewFlowTransition& Transition = Asset->Transitions.AddDefaulted_GetRef();
+		Transition.From = FName(From);
+		Transition.To = FName(To);
+		return Transition;
+	}
+
+	/** An event the resolved transition carries, so a spec tells the rules apart by their events. */
+	void AddMarkerEvent(FViewFlowTransition& Transition, const TCHAR* Label)
+	{
+		UViewFlowRecordingAction* Action = NewObject<UViewFlowRecordingAction>(Asset);
+		Action->Label = Label;
+		FViewFlowEvent& Event = Transition.Events.AddDefaulted_GetRef();
+		Event.Action = Action;
+	}
+
+	FString MarkerOf(const FViewFlowResolvedTransition& Resolved)
+	{
+		if (Resolved.Events.IsEmpty())
+		{
+			return TEXT("none");
+		}
+		return Cast<UViewFlowRecordingAction>(Resolved.Events[0].Action)->Label;
+	}
+
+#if WITH_EDITOR
+	int32 CountErrors(EDataValidationResult& OutResult)
+	{
+		FDataValidationContext Context;
+		OutResult = Asset->IsDataValid(Context);
+		return Context.GetNumErrors();
+	}
+#endif
+
+END_DEFINE_SPEC(FViewFlowAssetSpec)
+
+void FViewFlowAssetSpec::Define()
+{
+	BeforeEach([this]()
+	{
+		Asset = NewObject<UViewFlowAsset>(GetTransientPackage());
+		Asset->Views = {
+			ViewFlowTest::MakeView(TEXT("main"), TEXT("gameplay"), 1.f),
+			ViewFlowTest::MakeView(TEXT("gameplay"), TEXT("ending"), 0.f),
+			ViewFlowTest::MakeView(TEXT("ending"), TEXT("main"), 0.f),
+		};
+		Asset->StartView = TEXT("main");
+		Asset->Defaults.DurationSec = 2.f;
+		Asset->Defaults.Ease = EViewFlowEase::Linear;
+		Asset->Defaults.CoverWindow = FVector2D(0.1, 0.9);
+	});
+
+	Describe("GetSubjectAnchor", [this]()
+	{
+		It("carries only the location and the yaw", [this]()
+		{
+			Asset->MenuScene.SubjectLocation = FVector(100.0, 200.0, 300.0);
+			Asset->MenuScene.SubjectYaw = 45.f;
+			const FTransform Anchor = Asset->MenuScene.GetSubjectAnchor();
+			TestTrue(TEXT("location"), Anchor.GetLocation().Equals(FVector(100.0, 200.0, 300.0), 1e-3));
+			TestTrue(TEXT("rotation"), Anchor.Rotator().Equals(FRotator(0.0, 45.0, 0.0), 1e-3));
+			TestTrue(TEXT("scale"), Anchor.GetScale3D().Equals(FVector::OneVector, 1e-3));
+		});
+	});
+
+	Describe("FViewFlowCoverSettings", [this]()
+	{
+		It("defaults to the parameter names the menu materials read", [this]()
+		{
+			const FViewFlowCoverSettings Settings;
+			TestEqual(TEXT("cover"), Settings.CoverParam, FName(TEXT("Cover")));
+			TestEqual(TEXT("iris centre"), Settings.IrisCenterParam, FName(TEXT("IrisCenterPx")));
+			TestEqual(TEXT("iris radius"), Settings.IrisRadiusParam, FName(TEXT("IrisRadiusPx")));
+			TestEqual(TEXT("view size"), Settings.ViewSizeParam, FName(TEXT("ViewSizePx")));
+			TestEqual(TEXT("scene tint"), Settings.SceneTintParam, FName(TEXT("SceneTint")));
+		});
+	});
+
+	Describe("ResolveTransition", [this]()
+	{
+		It("returns From and To for an exact rule, an Any rule and the default", [this]()
+		{
+			AddTransition(TEXT("ending"), TEXT("main"));
+			AddTransition(TEXT("Any"), TEXT("gameplay"));
+
+			const FViewFlowResolvedTransition Exact = Asset->ResolveTransition(TEXT("ending"), TEXT("main"));
+			TestEqual(TEXT("exact from"), Exact.From, FName(TEXT("ending")));
+			TestEqual(TEXT("exact to"), Exact.To, FName(TEXT("main")));
+
+			const FViewFlowResolvedTransition AnyRule = Asset->ResolveTransition(TEXT("main"), TEXT("gameplay"));
+			TestEqual(TEXT("any from"), AnyRule.From, FName(TEXT("main")));
+			TestEqual(TEXT("any to"), AnyRule.To, FName(TEXT("gameplay")));
+
+			const FViewFlowResolvedTransition Default = Asset->ResolveTransition(TEXT("gameplay"), TEXT("ending"));
+			TestEqual(TEXT("default from"), Default.From, FName(TEXT("gameplay")));
+			TestEqual(TEXT("default to"), Default.To, FName(TEXT("ending")));
+		});
+
+		It("falls back to the default transition without a rule", [this]()
+		{
+			const FViewFlowResolvedTransition Resolved = Asset->ResolveTransition(TEXT("main"), TEXT("gameplay"));
+			TestEqual(TEXT("duration"), Resolved.DurationSec, 2.f);
+			TestTrue(TEXT("ease"), Resolved.Ease == EViewFlowEase::Linear);
+			TestTrue(TEXT("window"), Resolved.CoverWindow == FVector2D(0.1, 0.9));
+			TestTrue(TEXT("no events"), Resolved.Events.IsEmpty());
+		});
+
+		It("applies only the fields a rule overrides", [this]()
+		{
+			FViewFlowTransition& Rule = AddTransition(TEXT("ending"), TEXT("main"));
+			Rule.bOverride_DurationSec = true;
+			Rule.DurationSec = 0.6f;
+			Rule.bOverride_Ease = true;
+			Rule.Ease = EViewFlowEase::QuintInOut;
+			Rule.CoverWindow = FVector2D(0.5, 0.6);
+
+			const FViewFlowResolvedTransition Resolved = Asset->ResolveTransition(TEXT("ending"), TEXT("main"));
+			TestEqual(TEXT("duration"), Resolved.DurationSec, 0.6f);
+			TestTrue(TEXT("ease"), Resolved.Ease == EViewFlowEase::QuintInOut);
+			TestTrue(TEXT("window keeps the default"), Resolved.CoverWindow == FVector2D(0.1, 0.9));
+		});
+
+		It("prefers an exact match over a rule with Any, whatever the order", [this]()
+		{
+			AddMarkerEvent(AddTransition(TEXT("Any"), TEXT("main")), TEXT("any-to"));
+			AddMarkerEvent(AddTransition(TEXT("ending"), TEXT("Any")), TEXT("from-any"));
+			AddMarkerEvent(AddTransition(TEXT("ending"), TEXT("main")), TEXT("exact"));
+			TestEqual(TEXT("exact"), MarkerOf(Asset->ResolveTransition(TEXT("ending"), TEXT("main"))), FString(TEXT("exact")));
+		});
+
+		It("prefers a rule with Any on one side over the default", [this]()
+		{
+			AddMarkerEvent(AddTransition(TEXT("Any"), TEXT("main")), TEXT("any-to"));
+			TestEqual(TEXT("one side Any"), MarkerOf(Asset->ResolveTransition(TEXT("ending"), TEXT("main"))), FString(TEXT("any-to")));
+			TestEqual(TEXT("other target: default"), MarkerOf(Asset->ResolveTransition(TEXT("ending"), TEXT("gameplay"))), FString(TEXT("none")));
+		});
+
+		It("prefers one side Any over Any on both sides", [this]()
+		{
+			AddMarkerEvent(AddTransition(TEXT("Any"), TEXT("Any")), TEXT("both-any"));
+			AddMarkerEvent(AddTransition(TEXT("Any"), TEXT("main")), TEXT("any-to"));
+			TestEqual(TEXT("one side"), MarkerOf(Asset->ResolveTransition(TEXT("ending"), TEXT("main"))), FString(TEXT("any-to")));
+			TestEqual(TEXT("both Any"), MarkerOf(Asset->ResolveTransition(TEXT("main"), TEXT("gameplay"))), FString(TEXT("both-any")));
+		});
+	});
+
+#if WITH_EDITOR
+	Describe("IsDataValid", [this]()
+	{
+		It("accepts a consistent asset, with Any in a transition", [this]()
+		{
+			AddTransition(TEXT("Any"), TEXT("main"));
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 0);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Valid);
+		});
+
+		It("reports a duplicate view Id", [this]()
+		{
+			Asset->Views.Add(ViewFlowTest::MakeView(TEXT("gameplay"), TEXT("main"), 0.f));
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 1);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Invalid);
+		});
+
+		It("reports a Start View that does not exist", [this]()
+		{
+			Asset->StartView = TEXT("lobby");
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 1);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Invalid);
+		});
+
+		It("reports a Next View that does not exist", [this]()
+		{
+			Asset->Views[1].NextView = TEXT("credits");
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 1);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Invalid);
+		});
+
+		It("reports a transition From and To that do not exist", [this]()
+		{
+			AddTransition(TEXT("lobby"), TEXT("main"));
+			AddTransition(TEXT("main"), TEXT("credits"));
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 2);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Invalid);
+		});
+	});
+#endif
+}
+
+#endif

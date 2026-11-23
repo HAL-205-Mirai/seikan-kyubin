@@ -1,0 +1,217 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "UObject/PropertyText.h"
+#include "ViewFlowMath.h"
+#include "ViewFlowAsset.generated.h"
+
+class UMaterialParameterCollection;
+class UStaticMesh;
+class UViewFlowAction;
+class UWorld;
+
+UENUM(BlueprintType)
+enum class EViewFlowMoment : uint8
+{
+	/** The frame the transition begins, at u = 0. */
+	Start,
+	/** The cover reaches 1, or leaves 1. */
+	CoverBoundary,
+	/** The transition completes. */
+	Arrival
+};
+
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowTransitionDefaults
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition", meta=(ClampMin="0"))
+	float DurationSec = 1.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
+	EViewFlowEase Ease = EViewFlowEase::CubicInOut;
+
+	/** The share of the transition, as start and end, in which the cover changes. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
+	FVector2D CoverWindow = FVector2D(0.2, 0.8);
+};
+
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowSubjectPose
+{
+	GENERATED_BODY()
+
+	/** The flow takes the subject pawn over from the start of a transition into this view until it arrives in a view without it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Subject Pose", meta=(DisplayName="Controlled"))
+	bool bControlled = false;
+};
+
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowView
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
+	FName Id;
+
+	/** The view that Next goes to; none means the view is a dead end. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View", meta=(GetOptions="GetViewOptions"))
+	FName NextView;
+
+	/** 1 shows the menu scene fully, 0 hides it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View", meta=(ClampMin="0", ClampMax="1"))
+	float Cover = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
+	FViewFlowSubjectPose SubjectPose;
+
+	/** Multiplies the colour of the menu scene while this view shows. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
+	FLinearColor SceneTint = FLinearColor::White;
+};
+
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowEvent
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Event")
+	EViewFlowMoment When = EViewFlowMoment::Start;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Instanced, Category="Event")
+	TObjectPtr<UViewFlowAction> Action;
+};
+
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowTransition
+{
+	GENERATED_BODY()
+
+	/** A view Id, or Any. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition", meta=(GetOptions="GetViewOrAnyOptions"))
+	FName From;
+
+	/** A view Id, or Any. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition", meta=(GetOptions="GetViewOrAnyOptions"))
+	FName To;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition", meta=(InlineEditConditionToggle))
+	bool bOverride_DurationSec = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition", meta=(EditCondition="bOverride_DurationSec", ClampMin="0"))
+	float DurationSec = 1.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition", meta=(InlineEditConditionToggle))
+	bool bOverride_Ease = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition", meta=(EditCondition="bOverride_Ease"))
+	EViewFlowEase Ease = EViewFlowEase::CubicInOut;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition", meta=(InlineEditConditionToggle))
+	bool bOverride_CoverWindow = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition", meta=(EditCondition="bOverride_CoverWindow"))
+	FVector2D CoverWindow = FVector2D(0.2, 0.8);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
+	TArray<FViewFlowEvent> Events;
+};
+
+/** What a transition runs with: the ends, the parameters after overrides, and the events of the rule that matched. */
+struct VIEWFLOW_API FViewFlowResolvedTransition
+{
+	FName From;
+	FName To;
+	float DurationSec = 0.f;
+	EViewFlowEase Ease = EViewFlowEase::Linear;
+	FVector2D CoverWindow = FVector2D::ZeroVector;
+	TArray<FViewFlowEvent> Events;
+};
+
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowMenuScene
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Scene")
+	TSoftObjectPtr<UWorld> Level;
+
+	/** Where the subject's origin sits in the menu level, in cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Scene")
+	FVector SubjectLocation = FVector::ZeroVector;
+
+	/** The yaw of the subject in the menu level, in degrees. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Scene")
+	float SubjectYaw = 0.f;
+
+	/** The mesh that stands in for the subject in the menu level, in the editor and when the level runs alone. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Scene")
+	TSoftObjectPtr<UStaticMesh> SubjectPreviewMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")));
+
+	/** The full size of the preview mesh's bounds, in cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Scene", meta=(ClampMin="1"))
+	FVector SubjectPreviewSize = FVector(1200.0, 800.0, 300.0);
+
+	/** The subject's place in the menu level: SubjectLocation and SubjectYaw. */
+	FTransform GetSubjectAnchor() const;
+};
+
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowCoverSettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	TObjectPtr<UMaterialParameterCollection> Collection;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName CoverParam = TEXT("Cover");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName IrisCenterParam = TEXT("IrisCenterPx");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName IrisRadiusParam = TEXT("IrisRadiusPx");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName ViewSizeParam = TEXT("ViewSizePx");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName SceneTintParam = TEXT("SceneTint");
+};
+
+UCLASS(BlueprintType)
+class VIEWFLOW_API UViewFlowAsset : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flow", meta=(GetOptions="GetViewOptions"))
+	FName StartView;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Scene", meta=(ShowOnlyInnerProperties))
+	FViewFlowMenuScene MenuScene;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ShowOnlyInnerProperties))
+	FViewFlowCoverSettings Cover;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Defaults", meta=(ShowOnlyInnerProperties))
+	FViewFlowTransitionDefaults Defaults;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Views")
+	TArray<FViewFlowView> Views;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Transitions")
+	TArray<FViewFlowTransition> Transitions;
+
+	const FViewFlowView* FindView(FName Id) const;
+
+	/** Exact From and To match first, then a rule with Any on one side, then Any on both; the first rule wins a tie. */
+	FViewFlowResolvedTransition ResolveTransition(FName From, FName To) const;
+
+	UFUNCTION() TArray<FPropertyTextFName> GetViewOptions() const;
+	UFUNCTION() TArray<FPropertyTextFName> GetViewOrAnyOptions() const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(class FDataValidationContext& Context) const override;
+#endif
+};

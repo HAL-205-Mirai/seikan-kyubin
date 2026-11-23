@@ -1,0 +1,13 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "View Flow",
+	"Description": "A data-driven flow between views: a state machine that moves the player between a menu scene and the game with timed transitions, events and an iris cover.",
+	"Category": "Gameplay",
+	"CanContainContent": true,
+	"IsBetaVersion": true,
+	"Modules": [
+		{ "Name": "ViewFlow", "Type": "Runtime", "LoadingPhase": "Default" }
+	]
+}
