@@ -23,9 +23,10 @@ public:
 
 	/**
 	 * Launches every cargo in Ship's hold whose Carrying order has an unserved GateShot destination: publishes
-	 * Cargo.Launched at GateLocation and hands the flight to the owner's UCargoShotComponent. False when nothing launched.
+	 * Cargo.Launched at GateLocation and hands the flight, leaving along LaunchDirection, to the owner's
+	 * UCargoShotComponent. False when nothing launched.
 	 */
-	bool ReportGatePass(APawn* Ship, const FVector& GateLocation);
+	bool ReportGatePass(APawn* Ship, const FVector& GateLocation, const FVector& LaunchDirection);
 
 	/** Serves the order's unserved GateShot destination at Place, publishes Cargo.Delivered at ImpactLocation, then completes the order. */
 	bool ReportCargoImpact(APawn* Ship, FOrderId OrderId, const FDeliveryPlaceRef& Place, const FVector& ImpactLocation);

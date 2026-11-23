@@ -21,6 +21,8 @@ struct FCargoShot
 	TObjectPtr<const UCargoTypeDefinition> CargoType;
 
 	FVector StartLocation = FVector::ZeroVector;
+	/** Unit vector the cargo leaves the gate along; it does not change the flight's duration. */
+	FVector StartDirection = FVector::ZeroVector;
 	FDeliveryPlaceRef Target;
 	float ElapsedS = 0.f;
 	float DurationS = 0.f;
@@ -45,7 +47,7 @@ public:
 
 	/** Starts a shot; its duration comes from CargoType's ShotMotion and the target planet's distance now. */
 	void Launch(FOrderId OrderId, APawn* Ship, const UCargoTypeDefinition* CargoType, const FVector& StartLocation,
-		const FDeliveryPlaceRef& Target);
+		const FVector& StartDirection, const FDeliveryPlaceRef& Target);
 
 	/** Moves every shot on by game seconds and reports the ones whose time is up; TickComponent calls it. */
 	void Advance(float DeltaS);

@@ -4,17 +4,20 @@
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/SpecialCargoRunComponent.h"
 #include "Delivery/World/ShootingGateMath.h"
+#include "Delivery/World/ShootingGateShapeComponent.h"
 #include "Delivery/World/ShootingGateTuning.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/StaticMesh.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "Ship/SKKBShipPawn.h"
+#include "Ship/SKKBShipReasons.h"
 
 AShootingGate::AShootingGate()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bTickEvenWhenPaused = false;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	ShapeMarker = CreateDefaultSubobject<UShootingGateShapeComponent>(TEXT("ShapeMarker"));
 
 	Ring = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Ring"));
 	Ring->SetupAttachment(RootComponent);
@@ -55,11 +58,7 @@ void AShootingGate::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		Router->UnregisterShootingGate(this);
 	}
-	if (ASKKBShipPawn* OldShip = BoundShip.Get())
-	{
-		OldShip->OnReset.RemoveDynamic(this, &AShootingGate::HandleShipReset);
-	}
-	BoundShip.Reset();
+	BindToPlayerShip(nullptr);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -71,10 +70,6 @@ void AShootingGate::Tick(float DeltaSeconds)
 	if (Ship != BoundShip.Get())
 	{
 		BindToPlayerShip(Ship);
-	}
-	if (Ship)
-	{
-		CheckShipCrossing(*Ship);
 	}
 
 #if ENABLE_DRAW_DEBUG
@@ -103,17 +98,72 @@ void AShootingGate::CheckShipCrossing(APawn& Ship)
 	TrackedShip = &Ship;
 	LastShipLocation = ShipLocation;
 
+	AFlightShipPawn* FlightShip = Cast<AFlightShipPawn>(&Ship);
 	const ShootingGateMath::FDisc Disc{ GetActorLocation(), GetActorForwardVector(), Tuning->OpeningRadiusCm };
 	const EGateCrossing Crossing = ShootingGateMath::Crossing(SegmentStart, ShipLocation, Disc);
-	if (Crossing == EGateCrossing::None)
+	if (Crossing != EGateCrossing::None)
 	{
+		bSnapCoolingDown = true;
+		ReportCrossing(Ship, FlightShip, Crossing);
+	}
+	if (FlightShip)
+	{
+		UpdateSnap(*FlightShip);
+	}
+}
+
+void AShootingGate::ReportCrossing(APawn& Ship, AFlightShipPawn* FlightShip, EGateCrossing Crossing)
+{
+	UDeliveryRouterComponent* Router = FindRouter();
+	const bool bLaunched = Crossing == EGateCrossing::AlongAxis && Router
+		&& Router->ReportGatePass(&Ship, GetActorLocation(), Ship.GetActorForwardVector());
+	const bool bBoosted = FlightShip && Tuning->BoostSpeedMs > 0.f;
+	if (bBoosted)
+	{
+		FlightShip->AddVelocityImpulse(GetActorForwardVector() * static_cast<double>(Crossing) * Tuning->BoostSpeedMs);
+	}
+	UE_LOG(LogSpecialCargo, Log, TEXT("Ship crossed shooting gate %s %s the axis; cargo %s; boost %.0f m/s"), *GetName(),
+		Crossing == EGateCrossing::AlongAxis ? TEXT("along") : TEXT("against"), bLaunched ? TEXT("launched") : TEXT("not launched"),
+		bBoosted ? Tuning->BoostSpeedMs : 0.f);
+}
+
+void AShootingGate::UpdateSnap(AFlightShipPawn& Ship)
+{
+	const ShootingGateMath::FSnap Snap{ GetActorLocation(), GetActorForwardVector(), Tuning->OpeningRadiusCm,
+		Tuning->FieldRadiusCm, Tuning->CenteringTimeS, Tuning->CenteringLeadS, Tuning->MaxPullSpeedMs };
+	const FVector Location = Ship.GetActorLocation();
+	const FVector VelocityCmS = Ship.GetFlightVelocity();
+	const double Depth = ShootingGateMath::FieldDepth(Location, Snap);
+	if (Depth <= 0.0)
+	{
+		bSnapCoolingDown = false;
+	}
+	if (bSnapCoolingDown || Depth <= 0.0 || !ShootingGateMath::IsApproaching(Location, VelocityCmS, Snap))
+	{
+		ReleasePull();
 		return;
 	}
 
-	UDeliveryRouterComponent* Router = FindRouter();
-	const bool bLaunched = Router && Router->ReportGatePass(&Ship, GetActorLocation());
-	UE_LOG(LogSpecialCargo, Log, TEXT("Ship crossed shooting gate %s %s the axis; cargo %s"), *GetName(),
-		Crossing == EGateCrossing::AlongAxis ? TEXT("along") : TEXT("against"), bLaunched ? TEXT("launched") : TEXT("not launched"));
+	const double Strength = ShootingGateMath::PullStrength(Tuning->PullCurve.GetRichCurveConst(), Depth);
+	Ship.SetCarryVelocity(SKKBShipReasons::ShootingGatePull, ShootingGateMath::PullTargetMs(Location, VelocityCmS, Snap),
+		static_cast<float>(Tuning->MaxPullAccelMs2 * Strength));
+	if (Tuning->AlignAssist > 0.f)
+	{
+		const FVector2D Bias = ShootingGateMath::AlignBias(Ship.GetFlightForward(),
+			ShootingGateMath::TravelDirection(Location, Snap), Tuning->AlignAssist, Tuning->AlignFullErrorDeg);
+		Ship.SetSteerBias(SKKBShipReasons::ShootingGateAlign, static_cast<float>(Bias.X), static_cast<float>(Bias.Y));
+	}
+	PulledShip = &Ship;
+}
+
+void AShootingGate::ReleasePull()
+{
+	if (AFlightShipPawn* Ship = PulledShip.Get())
+	{
+		Ship->ClearCarryVelocity(SKKBShipReasons::ShootingGatePull);
+		Ship->ClearSteerBias(SKKBShipReasons::ShootingGateAlign);
+	}
+	PulledShip.Reset();
 }
 
 void AShootingGate::ForgetShipLocation()
@@ -121,22 +171,38 @@ void AShootingGate::ForgetShipLocation()
 	TrackedShip.Reset();
 }
 
+void AShootingGate::HandleBeforeCommand(float /*DeltaSeconds*/)
+{
+	if (ASKKBShipPawn* Ship = BoundShip.Get())
+	{
+		CheckShipCrossing(*Ship);
+	}
+}
+
 void AShootingGate::HandleShipReset()
 {
+	ReleasePull();
+	bSnapCoolingDown = false;
 	ForgetShipLocation();
 }
 
 void AShootingGate::BindToPlayerShip(ASKKBShipPawn* Ship)
 {
+	ReleasePull();
 	if (ASKKBShipPawn* OldShip = BoundShip.Get())
 	{
 		OldShip->OnReset.RemoveDynamic(this, &AShootingGate::HandleShipReset);
+		OldShip->OnBeforeCommand.Remove(BeforeCommandHandle);
 	}
+	BeforeCommandHandle.Reset();
 	BoundShip = Ship;
 	if (Ship)
 	{
 		Ship->OnReset.AddDynamic(this, &AShootingGate::HandleShipReset);
+		// The ship steps the gate between shaping its stick and building its command, so the snap's levers fly this frame.
+		BeforeCommandHandle = Ship->OnBeforeCommand.AddUObject(this, &AShootingGate::HandleBeforeCommand);
 	}
+	bSnapCoolingDown = false;
 	ForgetShipLocation();
 }
 

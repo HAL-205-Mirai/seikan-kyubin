@@ -12,7 +12,7 @@ bool UDeliveryRouterComponent::ReportShipArrival(APawn* Ship, FOrderId OrderId, 
 	return ServeAndComplete(EDestinationKind::ShipArrival, Ship, OrderId, Place, {});
 }
 
-bool UDeliveryRouterComponent::ReportGatePass(APawn* Ship, const FVector& GateLocation)
+bool UDeliveryRouterComponent::ReportGatePass(APawn* Ship, const FVector& GateLocation, const FVector& LaunchDirection)
 {
 	const UCargoHoldComponent* Hold = Ship ? Ship->FindComponentByClass<UCargoHoldComponent>() : nullptr;
 	const UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
@@ -35,7 +35,7 @@ bool UDeliveryRouterComponent::ReportGatePass(APawn* Ship, const FVector& GateLo
 			continue;
 		}
 		// The shot exists before the fact, so a visual that hears Cargo.Launched can already follow it.
-		CargoShots->Launch(Item.OrderId, Ship, Order->GetCargoType(), GateLocation, Target->Place);
+		CargoShots->Launch(Item.OrderId, Ship, Order->GetCargoType(), GateLocation, LaunchDirection, Target->Place);
 		Events->Publish(MakeDeliveryFact(GetWorld(), DeliveryTags::CargoLaunched, Ship, Item.OrderId, Order->GetCargoType(),
 			Target->Place, GateLocation));
 		bLaunched = true;

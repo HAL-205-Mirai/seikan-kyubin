@@ -30,6 +30,7 @@ BEGIN_DEFINE_SPEC(FCargoShotSpec, "SKKB.Delivery.CargoShot",
 	const FDeliveryPlaceRef PickupPlace = DeliveryTest::MakePlace(TEXT("PlanetA"));
 	const FDeliveryPlaceRef TargetPlace = DeliveryTest::MakePlace(TEXT("planet-0"));
 	const FVector GateLocation = FVector(5000.0, 0.0, 0.0);
+	const FVector LaunchDirection = FVector(0.0, 1.0, 0.0);
 	static constexpr float ShotDurationS = 1.f;
 
 	UCargoShotMotion* MakeShotMotion(float SpeedCmS, float MinDurationS, float MaxDurationS) const
@@ -134,7 +135,7 @@ void FCargoShotSpec::Define()
 			return;
 		}
 		const FOrderId Id = AddCarryingGateOrder(GateCargo);
-		TestTrue(TEXT("launched"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation));
+		TestTrue(TEXT("launched"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection));
 		Shots()->Advance(ShotDurationS + 0.1f);
 
 		const TArray<FGameplayTag> Expected = { DeliveryTags::OrderOffered, DeliveryTags::CargoPickedUp,
@@ -164,7 +165,7 @@ void FCargoShotSpec::Define()
 			return;
 		}
 		const FOrderId Id = AddCarryingGateOrder(GateCargo);
-		GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation);
+		GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection);
 		if (TestEqual(TEXT("shots in flight"), Shots()->GetShots().Num(), 1))
 		{
 			TestEqual(TEXT("duration"), Shots()->GetShots()[0].DurationS, ShotDurationS, KINDA_SMALL_NUMBER);
@@ -188,6 +189,21 @@ void FCargoShotSpec::Define()
 		TestEqual(TEXT("delivered only once"), CountFacts(DeliveryTags::CargoDelivered), 1);
 	});
 
+	It("records the launch direction on the shot as a unit vector", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		AddCarryingGateOrder(GateCargo);
+		GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection * 3.0);
+		if (TestEqual(TEXT("shots in flight"), Shots()->GetShots().Num(), 1))
+		{
+			const FVector Recorded = Shots()->GetShots()[0].StartDirection;
+			TestTrue(*FString::Printf(TEXT("start direction %s"), *Recorded.ToString()), Recorded.Equals(LaunchDirection, 1.e-6));
+		}
+	});
+
 	It("empties the hold at launch, so the ship can take a new cargo", [this]()
 	{
 		if (!Ship)
@@ -196,7 +212,7 @@ void FCargoShotSpec::Define()
 		}
 		AddCarryingGateOrder(GateCargo);
 		TestFalse(TEXT("full before the gate"), Ship->GetCargoHold()->CanAccept(GateCargo));
-		GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation);
+		GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection);
 		TestEqual(TEXT("items"), Ship->GetCargoHold()->GetItems().Num(), 0);
 		TestTrue(TEXT("accepts a new cargo"), Ship->GetCargoHold()->CanAccept(GateCargo));
 		Shots()->Advance(ShotDurationS + 0.1f);
@@ -212,7 +228,7 @@ void FCargoShotSpec::Define()
 		int32 CancelCount = 0;
 		Shots()->OnShotCancelled.AddLambda([&CancelCount](const FCargoShot&) { ++CancelCount; });
 		const FOrderId Id = AddCarryingGateOrder(GateCargo);
-		GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation);
+		GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection);
 		Shots()->Advance(ShotDurationS * 0.5f);
 
 		Ship->OnReset.Broadcast();
@@ -237,7 +253,7 @@ void FCargoShotSpec::Define()
 		{
 			return;
 		}
-		TestFalse(TEXT("launched"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation));
+		TestFalse(TEXT("launched"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection));
 		TestEqual(TEXT("facts"), Facts.Num(), 0);
 		TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 0);
 	});
@@ -251,7 +267,7 @@ void FCargoShotSpec::Define()
 		const FOrderId Id = Board()->Add(GateCargo, PickupPlace, DeliveryTest::MakeShipArrival(TEXT("PlanetB")));
 		Board()->TryPickup(Id, Ship);
 		Facts.Reset();
-		TestFalse(TEXT("launched"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation));
+		TestFalse(TEXT("launched"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection));
 		TestEqual(TEXT("facts"), Facts.Num(), 0);
 		TestNotNull(TEXT("still held"), Ship->GetCargoHold()->FindItemOfOrder(Id));
 		ExpectState(TEXT("state"), Id, EOrderState::Carrying);
@@ -266,7 +282,7 @@ void FCargoShotSpec::Define()
 		UCargoTypeDefinition* PlainCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
 		PlainCargo->SlotTag = DeliveryTags::CargoSlotSpecial;
 		AddCarryingGateOrder(PlainCargo);
-		GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation);
+		GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection);
 		TestEqual(TEXT("launched, not yet delivered"), CountFacts(DeliveryTags::CargoDelivered), 0);
 		Shots()->Advance(0.f);
 		TestEqual(TEXT("delivered"), CountFacts(DeliveryTags::CargoDelivered), 1);
@@ -284,7 +300,7 @@ void FCargoShotSpec::Define()
 		Round.Events->OnFact.AddLambda([&RoundFacts](const FDeliveryFact& Fact) { RoundFacts.Add(Fact); });
 		const FOrderId Id = Round.Board->Add(GateCargo, PickupPlace, DeliveryTest::MakeGateShot(TargetPlace.SystemId, TargetPlace.PlanetId));
 		Round.Board->TryPickup(Id, nullptr);
-		Round.Shots->Launch(Id, nullptr, GateCargo, GateLocation, TargetPlace);
+		Round.Shots->Launch(Id, nullptr, GateCargo, GateLocation, LaunchDirection, TargetPlace);
 		RoundFacts.Reset();
 
 		Round.Shots->DestroyComponent();

@@ -17,13 +17,14 @@ UCargoShotComponent::UCargoShotComponent()
 }
 
 void UCargoShotComponent::Launch(FOrderId OrderId, APawn* Ship, const UCargoTypeDefinition* CargoType,
-	const FVector& StartLocation, const FDeliveryPlaceRef& Target)
+	const FVector& StartLocation, const FVector& StartDirection, const FDeliveryPlaceRef& Target)
 {
 	FCargoShot Shot;
 	Shot.OrderId = OrderId;
 	Shot.Ship = Ship;
 	Shot.CargoType = CargoType;
 	Shot.StartLocation = StartLocation;
+	Shot.StartDirection = StartDirection.GetSafeNormal();
 	Shot.Target = Target;
 	Shot.DurationS = ComputeDurationS(CargoType, Shot);
 	Shots.Add(Shot);
