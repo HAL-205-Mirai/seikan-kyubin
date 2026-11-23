@@ -9,6 +9,7 @@
 class UMaterialParameterCollection;
 class UStaticMesh;
 class UViewFlowAction;
+class UViewFlowRevealPanel;
 class UWorld;
 
 UENUM(BlueprintType)
@@ -160,6 +161,10 @@ struct VIEWFLOW_API FViewFlowView
 	/** Multiplies the colour of the menu scene while this view shows. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
 	FLinearColor SceneTint = FLinearColor::White;
+
+	/** The panel shown in this view; none shows no panel. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
+	TSubclassOf<UViewFlowRevealPanel> Panel;
 };
 
 USTRUCT(BlueprintType)

@@ -1,5 +1,6 @@
 #include "ViewFlowDirector.h"
 
+#include "Blueprint/UserWidget.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InputComponent.h"
 #include "Engine/World.h"
@@ -12,6 +13,7 @@
 #include "ViewFlowInterfaces.h"
 #include "ViewFlowLog.h"
 #include "ViewFlowMath.h"
+#include "ViewFlowRevealPanel.h"
 
 namespace
 {
@@ -28,6 +30,8 @@ namespace
 		TEXT("1 logs one line per frame after the frame's camera and menu scene are final: the flow's progress, the subject, its model's tilt, and the camera and the menu scene relative to the subject's yaw-only anchor."),
 		ECVF_Default);
 #endif
+
+	constexpr int32 PanelViewportZOrder = 10;
 
 	FTransform YawOnlyAnchorOf(const AActor& Actor)
 	{
@@ -98,6 +102,14 @@ void AViewFlowDirector::BeginPlay()
 void AViewFlowDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	RemoveCameraModifier();
+	for (const TPair<FName, TObjectPtr<UViewFlowRevealPanel>>& Entry : Panels)
+	{
+		if (Entry.Value)
+		{
+			Entry.Value->RemoveFromParent();
+		}
+	}
+	Panels.Empty();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -288,9 +300,55 @@ void AViewFlowDirector::Apply()
 	FollowSubject();
 	UpdateMenuVisibility();
 	WriteMenuParameters();
+	UpdatePanels();
 #if !UE_BUILD_SHIPPING
 	LogFrame();
 #endif
+}
+
+void AViewFlowDirector::UpdatePanels()
+{
+	if (!Flow)
+	{
+		return;
+	}
+	const bool bTransitioning = Run.Active.IsSet();
+	for (const FViewFlowView& View : Flow->Views)
+	{
+		if (!View.Panel)
+		{
+			continue;
+		}
+		const float Progress = ViewFlowMath::PanelReveal(View.Id, Run.CurrentView, bTransitioning, Frame.From, Frame.To, Frame.Eased);
+		TObjectPtr<UViewFlowRevealPanel>* Existing = Panels.Find(View.Id);
+		if (!Existing && Progress <= 0.f)
+		{
+			continue;
+		}
+		if (!Existing)
+		{
+			UViewFlowRevealPanel* Created = CreatePanel(View.Panel);
+			if (!Created)
+			{
+				continue;
+			}
+			Existing = &Panels.Add(View.Id, Created);
+		}
+		(*Existing)->SetFlowReveal(Progress, !bTransitioning && View.Id == Run.CurrentView);
+	}
+}
+
+UViewFlowRevealPanel* AViewFlowDirector::CreatePanel(const TSubclassOf<UViewFlowRevealPanel> PanelClass)
+{
+	APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+	if (!Controller)
+	{
+		return nullptr;
+	}
+	UViewFlowRevealPanel* Panel = CreateWidget<UViewFlowRevealPanel>(Controller, PanelClass);
+	// Above the HUD root at 5, below the pause menu at 100.
+	Panel->AddToPlayerScreen(PanelViewportZOrder);
+	return Panel;
 }
 
 APawn* AViewFlowDirector::GetSubject() const

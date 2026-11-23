@@ -516,6 +516,30 @@ void FViewFlowMathSpec::Define()
 		});
 	});
 
+	Describe("PanelReveal", [this]()
+	{
+		const FName Main(TEXT("main"));
+		const FName Ending(TEXT("ending"));
+		const FName Gameplay(TEXT("gameplay"));
+
+		It("shows only the current view when settled", [this, Main, Ending]()
+		{
+			TestNear(TEXT("current"), ViewFlowMath::PanelReveal(Main, Main, false, Main, Main, 0.f), 1.f);
+			TestNear(TEXT("other"), ViewFlowMath::PanelReveal(Ending, Main, false, Main, Main, 0.f), 0.f);
+		});
+
+		It("fades the end view in and the start view out during a transition", [this, Main, Ending]()
+		{
+			TestNear(TEXT("end view"), ViewFlowMath::PanelReveal(Ending, Main, true, Main, Ending, 0.25f), 0.25f);
+			TestNear(TEXT("start view"), ViewFlowMath::PanelReveal(Main, Main, true, Main, Ending, 0.25f), 0.75f);
+		});
+
+		It("hides an unrelated view during a transition", [this, Main, Ending, Gameplay]()
+		{
+			TestNear(TEXT("unrelated"), ViewFlowMath::PanelReveal(Gameplay, Main, true, Main, Ending, 0.5f), 0.f);
+		});
+	});
+
 	Describe("Stage", [this]()
 	{
 		const FVector2D Stage16By9(1920.0, 1080.0);

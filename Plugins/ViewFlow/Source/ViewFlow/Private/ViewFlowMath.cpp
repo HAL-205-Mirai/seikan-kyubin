@@ -61,6 +61,19 @@ float ViewFlowMath::IrisRadius(const FVector2D& CenterPx, const FVector2D& ViewS
 	return static_cast<float>((1.f - Cover) * FMath::Sqrt(FarthestX * FarthestX + FarthestY * FarthestY));
 }
 
+float ViewFlowMath::PanelReveal(const FName View, const FName CurrentView, const bool bTransitioning, const FName From, const FName To, const float Eased)
+{
+	if (!bTransitioning)
+	{
+		return View == CurrentView ? 1.f : 0.f;
+	}
+	if (View == To)
+	{
+		return Eased;
+	}
+	return View == From ? 1.f - Eased : 0.f;
+}
+
 FTransform ViewFlowMath::YawOnlyAnchor(const FVector& Location, const FRotator& Rotation)
 {
 	return FTransform(FRotator(0.0, Rotation.Yaw, 0.0), Location);

@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceConstant.h"
+#include "ViewFlowLibrary.h"
 #include "ViewFlowSubjectPreview.h"
 #include "ViewFlowTestDoubles.h"
 
@@ -755,6 +756,106 @@ void FViewFlowDirectorSpec::Define()
 			TestEqual(TEXT("Arrival"), CountEvents(TEXT("Arrival")), 1);
 			TestEqual(TEXT("Start"), CountEvents(TEXT("Start")), 1);
 			TestEqual(TEXT("CoverBoundary"), CountEvents(TEXT("CoverBoundary")), 1);
+		});
+	});
+
+	Describe("Panels", [this]()
+	{
+		BeforeEach([this]()
+		{
+			Asset->Views[0].Panel = UViewFlowTestPanel::StaticClass();
+			Asset->Views[2].Panel = UViewFlowTestPanelOther::StaticClass();
+		});
+
+		It("fades the start panel out and the end panel in, interactive only after arrival", [this]()
+		{
+			Director->Snap(TEXT("main"));
+			Director->Apply();
+			Director->GoTo(TEXT("ending"));
+			for (int32 Step = 0; Step < 4; ++Step)
+			{
+				Director->Advance(0.25f);
+				Director->Apply();
+			}
+
+			const UViewFlowTestPanel* MainPanel = Director->FindCreatedPanel(TEXT("main"));
+			const UViewFlowTestPanel* EndingPanel = Director->FindCreatedPanel(TEXT("ending"));
+			if (!TestNotNull(TEXT("main panel"), MainPanel) || !TestNotNull(TEXT("ending panel"), EndingPanel))
+			{
+				return;
+			}
+			const TArray<float> MainProgress = {1.f, 0.75f, 0.5f, 0.25f, 0.f};
+			const TArray<float> EndingProgress = {0.25f, 0.5f, 0.75f, 1.f};
+			if (!TestEqual(TEXT("main calls"), MainPanel->RevealCalls.Num(), MainProgress.Num()) || !TestEqual(TEXT("ending calls"), EndingPanel->RevealCalls.Num(), EndingProgress.Num()))
+			{
+				return;
+			}
+			for (int32 Index = 0; Index < MainProgress.Num(); ++Index)
+			{
+				TestEqual(*FString::Printf(TEXT("main progress %d"), Index), MainPanel->RevealCalls[Index].Progress, MainProgress[Index]);
+				TestEqual(*FString::Printf(TEXT("main interactive %d"), Index), MainPanel->RevealCalls[Index].bInteractive, Index == 0);
+			}
+			for (int32 Index = 0; Index < EndingProgress.Num(); ++Index)
+			{
+				TestEqual(*FString::Printf(TEXT("ending progress %d"), Index), EndingPanel->RevealCalls[Index].Progress, EndingProgress[Index]);
+				TestEqual(*FString::Printf(TEXT("ending interactive %d"), Index), EndingPanel->RevealCalls[Index].bInteractive, Index == EndingProgress.Num() - 1);
+			}
+		});
+
+		It("shows the panel of the view Snap settles on and hides the other", [this]()
+		{
+			Director->Snap(TEXT("main"));
+			Director->Apply();
+			TestNull(TEXT("ending panel not created yet"), Director->FindCreatedPanel(TEXT("ending")));
+
+			Director->Snap(TEXT("ending"));
+			Director->Apply();
+			const UViewFlowTestPanel* MainPanel = Director->FindCreatedPanel(TEXT("main"));
+			const UViewFlowTestPanel* EndingPanel = Director->FindCreatedPanel(TEXT("ending"));
+			if (!TestNotNull(TEXT("main panel"), MainPanel) || !TestNotNull(TEXT("ending panel"), EndingPanel))
+			{
+				return;
+			}
+			TestEqual(TEXT("main progress"), MainPanel->RevealCalls.Last().Progress, 0.f);
+			TestFalse(TEXT("main interactive"), MainPanel->RevealCalls.Last().bInteractive);
+			TestEqual(TEXT("ending progress"), EndingPanel->RevealCalls.Last().Progress, 1.f);
+			TestTrue(TEXT("ending interactive"), EndingPanel->RevealCalls.Last().bInteractive);
+		});
+
+		It("creates no panel for a view without one", [this]()
+		{
+			Director->Snap(TEXT("gameplay"));
+			Director->Apply();
+			TestEqual(TEXT("creations"), Director->PanelCreations, 0);
+		});
+
+		It("creates a panel only once its progress is above 0", [this]()
+		{
+			Director->Snap(TEXT("gameplay"));
+			Director->GoTo(TEXT("ending"));
+			Director->Apply();
+			TestEqual(TEXT("creations at progress 0"), Director->PanelCreations, 0);
+
+			Director->Advance(0.25f);
+			Director->Apply();
+			TestEqual(TEXT("creations once visible"), Director->PanelCreations, 1);
+		});
+	});
+
+	Describe("Library", [this]()
+	{
+		It("returns false in a world without a director", [this]()
+		{
+			UWorld* EmptyWorld = UWorld::CreateWorld(EWorldType::Game, false);
+			TestFalse(TEXT("no director"), UViewFlowLibrary::GoToView(EmptyWorld, TEXT("main")));
+			EmptyWorld->DestroyWorld(false);
+		});
+
+		It("starts a transition on the world's director", [this]()
+		{
+			Director->Snap(TEXT("main"));
+			TestTrue(TEXT("started"), UViewFlowLibrary::GoToView(World, TEXT("gameplay")));
+			TestTrue(TEXT("transitioning"), Director->IsTransitioning());
 		});
 	});
 

@@ -7,6 +7,7 @@
 
 class ULevelStreamingDynamic;
 class UViewFlowCameraModifier;
+class UViewFlowRevealPanel;
 struct FMinimalViewInfo;
 
 UENUM(BlueprintType)
@@ -184,6 +185,9 @@ protected:
 	/** Tells the player camera not to blend from its old place to the new one. */
 	virtual void CutCamera();
 
+	/** Creates a panel and adds it to the first player's screen; null without a player. */
+	virtual UViewFlowRevealPanel* CreatePanel(TSubclassOf<UViewFlowRevealPanel> PanelClass);
+
 private:
 	// Flow
 	bool ShouldRun() const;
@@ -206,6 +210,10 @@ private:
 	void FollowSubject();
 	void UpdateMenuVisibility();
 	void WriteMenuParameters();
+
+	// Panels
+	/** Creates each view's panel the first time it has progress, then sends every panel its reveal. */
+	void UpdatePanels();
 
 	// Camera (ViewFlowDirectorCamera.cpp)
 	void AddCameraModifier();
@@ -234,4 +242,6 @@ private:
 	FViewFlowMenuSceneInstance MenuScene;
 	FViewFlowCameraRun CameraRun;
 	TWeakObjectPtr<UViewFlowCameraModifier> CameraModifier;
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UViewFlowRevealPanel>> Panels;
 };

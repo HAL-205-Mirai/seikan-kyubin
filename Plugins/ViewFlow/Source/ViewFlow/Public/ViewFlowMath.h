@@ -59,6 +59,9 @@ namespace ViewFlowMath
 	/** The iris radius in pixels: the uncovered share of the distance from the centre to the farthest screen corner. */
 	VIEWFLOW_API float IrisRadius(const FVector2D& CenterPx, const FVector2D& ViewSizePx, float Cover);
 
+	/** How far a view's panel shows: settled, the current view 1 and the others 0; in a transition, the end view Eased, the start view 1 - Eased and the others 0. */
+	VIEWFLOW_API float PanelReveal(FName View, FName CurrentView, bool bTransitioning, FName From, FName To, float Eased);
+
 	/** The menu scene anchor for a subject: its location with only the yaw of its rotation. */
 	VIEWFLOW_API FTransform YawOnlyAnchor(const FVector& Location, const FRotator& Rotation);
 
