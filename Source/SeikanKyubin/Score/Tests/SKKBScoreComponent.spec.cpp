@@ -2,9 +2,15 @@
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Round/DeliveryEventsComponent.h"
+#include "Delivery/Round/DeliveryTags.h"
+#include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Flight/Game/SKKBGameState.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/DefaultPawn.h"
 #include "Score/ScoreComboRules.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Score/SKKBScoreTuning.h"
@@ -21,6 +27,7 @@ BEGIN_DEFINE_SPEC(FSKKBScoreComponentSpec, "SKKB.Score.Component",
 
 	UWorld* World = nullptr;
 	ASKKBShipPawn* Ship = nullptr;
+	UCargoTypeDefinition* CargoType = nullptr;
 
 	USKKBScoreComponent* Score() const
 	{
@@ -51,6 +58,11 @@ BEGIN_DEFINE_SPEC(FSKKBScoreComponentSpec, "SKKB.Score.Component",
 		}
 	}
 
+	FDeliveryFact MakeFact(const FGameplayTag& Type, APawn* FactShip, FOrderId OrderId) const
+	{
+		return MakeDeliveryFact(World, Type, FactShip, OrderId, CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")));
+	}
+
 	void Contact(AActor* Other)
 	{
 		if (Ship)
@@ -79,6 +91,7 @@ void FSKKBScoreComponentSpec::Define()
 {
 	BeforeEach([this]()
 	{
+		CargoType = NewObject<UCargoTypeDefinition>(GetTransientPackage());
 		World = SKKBScoreTest::CreateWorld();
 		if (!TestNotNull(TEXT("test world"), World))
 		{
@@ -107,6 +120,7 @@ void FSKKBScoreComponentSpec::Define()
 		}
 		World = nullptr;
 		Ship = nullptr;
+		CargoType = nullptr;
 	});
 
 	Describe("when play begins", [this]()
@@ -390,6 +404,104 @@ void FSKKBScoreComponentSpec::Define()
 			TestEqual(TEXT("the delivery's base"), Listener->EventBases[0], 400.f, 1e-3f);
 			TestEqual(TEXT("the delivery's chain"), Listener->EventChains[0], 1);
 		}
+	});
+
+	Describe("on a delivery fact", [this]()
+	{
+		It("counts one delivery for a Cargo.Delivered fact of its ship, like NotifyDelivery", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+			{
+				return;
+			}
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 }));
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("one delivery makes one event"), Listener->EventCount, 1))
+			{
+				TestEqual(TEXT("the delivery's base"), Listener->EventBases[0], 400.f, 1e-3f);
+				TestEqual(TEXT("the delivery's chain"), Listener->EventChains[0], 1);
+			}
+			TestEqual(TEXT("the pool matches one NotifyDelivery"), Component->GetSnapshot().Pool, 400.0, 1e-9);
+		});
+
+		It("counts nothing for another pawn or for no ship", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			APawn* OtherPawn = World->SpawnActor<ADefaultPawn>(ADefaultPawn::StaticClass(), FTransform::Identity);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("other pawn"), OtherPawn))
+			{
+				return;
+			}
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, OtherPawn, FOrderId{ 1 }));
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, nullptr, FOrderId{ 2 }));
+			TestEqual(TEXT("nothing is queued"), Component->GetPendingDeliveriesForTest().Num(), 0);
+		});
+
+		It("counts nothing for another fact type of its ship", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoPickedUp, Ship, FOrderId{ 1 }));
+			TestEqual(TEXT("nothing is queued"), Component->GetPendingDeliveriesForTest().Num(), 0);
+		});
+
+		It("keeps the fact's order and cargo type until the step, and a reset clears them", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 5 }));
+			const TArray<FDeliveryFact>& Pending = Component->GetPendingDeliveriesForTest();
+			if (TestEqual(TEXT("one queued delivery"), Pending.Num(), 1))
+			{
+				TestTrue(TEXT("order"), Pending[0].OrderId == FOrderId{ 5 });
+				TestTrue(TEXT("cargo type"), Pending[0].CargoType.Get() == CargoType);
+			}
+
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			TestEqual(TEXT("the step consumes the queue"), Pending.Num(), 0);
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 6 }));
+			Ship->OnReset.Broadcast();
+			TestEqual(TEXT("a reset clears the queue"), Pending.Num(), 0);
+		});
+
+		It("hears Cargo.Delivered from the round's events component", [this]()
+		{
+			ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+			if (!TestNotNull(TEXT("game state"), GameState) || !TestNotNull(TEXT("events"), GameState->GetDeliveryEvents()))
+			{
+				return;
+			}
+			World->SetGameState(GameState);
+			ASKKBShipPawn* FreshShip = SKKBScoreTest::SpawnShip(World);
+			USKKBScoreComponent* FreshScore = FreshShip ? FreshShip->GetScoreComponent() : nullptr;
+			if (!TestNotNull(TEXT("fresh score component"), FreshScore))
+			{
+				return;
+			}
+			FreshShip->DispatchBeginPlay();
+
+			GameState->GetDeliveryEvents()->Publish(MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 }));
+			TestEqual(TEXT("another ship's delivery is ignored"), FreshScore->GetPendingDeliveriesForTest().Num(), 0);
+			GameState->GetDeliveryEvents()->Publish(MakeFact(DeliveryTags::CargoDelivered, FreshShip, FOrderId{ 2 }));
+			TestEqual(TEXT("its own delivery is queued"), FreshScore->GetPendingDeliveriesForTest().Num(), 1);
+
+			static_cast<UActorComponent*>(FreshScore)->EndPlay(EEndPlayReason::Destroyed);
+			GameState->GetDeliveryEvents()->Publish(MakeFact(DeliveryTags::CargoDelivered, FreshShip, FOrderId{ 3 }));
+			TestEqual(TEXT("it stops listening at EndPlay"), FreshScore->GetPendingDeliveriesForTest().Num(), 1);
+		});
 	});
 
 	It("times a drift from the ship's OnDriftChanged", [this]()

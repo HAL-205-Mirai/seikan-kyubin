@@ -2,10 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Delivery/Round/DeliveryFact.h"
 #include "Score/ScoreComboRules.h"
 #include "Score/SKKBScoreTuning.h"
 #include "SKKBScoreComponent.generated.h"
 
+class UDeliveryEventsComponent;
 class UPrimitiveComponent;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogSKKBScore, Log, All);
@@ -141,9 +143,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Score")
 	FSKKBScoreSnapshot GetSnapshot() const;
 
-	/** Counts one delivery; it is applied at the next step. #14 calls this. */
+	/** Counts one delivery without a fact; it is applied at the next step. */
 	UFUNCTION(BlueprintCallable, Category = "Score")
 	void NotifyDelivery();
+
+	/** Counts one delivery that carries its fact; it is applied at the next step. */
+	void NotifyDelivery(const FDeliveryFact& Fact);
+
+	/** Counts a Cargo.Delivered fact of the owner ship; every other fact is ignored. */
+	void HandleDeliveryFact(const FDeliveryFact& Fact);
 
 	/** Settles the open combo now, or right after the running publication; no-op on a closed combo. */
 	UFUNCTION(BlueprintCallable, Category = "Score")
@@ -187,6 +195,8 @@ public:
 	const TSoftObjectPtr<USKKBScoreTuning>& GetTuningAssetForTest() const;
 
 	const TSet<int32>& GetLatchedBodyIdsForTest() const { return State.LatchedBodyIds; }
+
+	const TArray<FDeliveryFact>& GetPendingDeliveriesForTest() const { return PendingDeliveries; }
 #endif
 
 protected:
@@ -254,8 +264,11 @@ private:
 
 	TArray<FSKKBScoreNotice> Notices;
 
-	/** The delivery count waiting for the next step. */
-	int32 PendingDeliveries = 0;
+	/** The deliveries waiting for the next step; the rules read only their count. */
+	TArray<FDeliveryFact> PendingDeliveries;
+
+	TWeakObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
+	FDelegateHandle DeliveryFactHandle;
 
 	/** A planet contact that interrupts at the next step. */
 	bool bPendingPlanetHit = false;

@@ -1,8 +1,11 @@
 #include "Score/SKKBScoreComponent.h"
 
 #include "Components/PrimitiveComponent.h"
+#include "Delivery/Round/DeliveryEventsComponent.h"
+#include "Delivery/Round/DeliveryTags.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameStateBase.h"
 #include "Score/SKKBScoreCommands.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
@@ -80,6 +83,13 @@ void USKKBScoreComponent::BeginPlay()
 	Ship->OnDriftChanged.AddDynamic(this, &USKKBScoreComponent::HandleDriftChanged);
 	Ship->OnReset.AddDynamic(this, &USKKBScoreComponent::HandleReset);
 
+	const AGameStateBase* GameState = GetWorld()->GetGameState();
+	DeliveryEvents = GameState ? GameState->FindComponentByClass<UDeliveryEventsComponent>() : nullptr;
+	if (UDeliveryEventsComponent* RoundEvents = DeliveryEvents.Get())
+	{
+		DeliveryFactHandle = RoundEvents->OnFact.AddUObject(this, &USKKBScoreComponent::HandleDeliveryFact);
+	}
+
 	// A HUD starts from its own defaults, a full energy bar among them. This first boundary hands it the real values;
 	// it is not a reset of the score, so OnScoreReset stays quiet.
 	FSKKBScoreNotice StartNotice;
@@ -90,6 +100,10 @@ void USKKBScoreComponent::BeginPlay()
 
 void USKKBScoreComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (UDeliveryEventsComponent* RoundEvents = DeliveryEvents.Get())
+	{
+		RoundEvents->OnFact.Remove(DeliveryFactHandle);
+	}
 	if (ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner()))
 	{
 		Ship->OnContact.RemoveDynamic(this, &USKKBScoreComponent::HandleContact);
@@ -141,7 +155,20 @@ FSKKBScoreSnapshot USKKBScoreComponent::GetSnapshot() const
 
 void USKKBScoreComponent::NotifyDelivery()
 {
-	++PendingDeliveries;
+	PendingDeliveries.Emplace();
+}
+
+void USKKBScoreComponent::NotifyDelivery(const FDeliveryFact& Fact)
+{
+	PendingDeliveries.Add(Fact);
+}
+
+void USKKBScoreComponent::HandleDeliveryFact(const FDeliveryFact& Fact)
+{
+	if (Fact.Type == DeliveryTags::CargoDelivered && Fact.Ship.Get() == GetOwner())
+	{
+		NotifyDelivery(Fact);
+	}
 }
 
 void USKKBScoreComponent::SettleMatchEnd()
@@ -337,8 +364,8 @@ void USKKBScoreComponent::StepWithSample(const FSKKBScoreSample& Sample, float D
 		? static_cast<float>(FMath::Abs(Sample.RatesDeg.Y)) / Sample.PitchRateDeg
 		: 0.f;
 	Input.TurnRateRatio = FMath::Max(YawRatio, PitchRatio);
-	Input.Deliveries = PendingDeliveries;
-	PendingDeliveries = 0;
+	Input.Deliveries = PendingDeliveries.Num();
+	PendingDeliveries.Reset();
 	Input.bPlanetHit = bPendingPlanetHit;
 	bPendingPlanetHit = false;
 
@@ -567,7 +594,7 @@ void USKKBScoreComponent::DoReset()
 {
 	ScoreCombo::Reset(State);
 
-	PendingDeliveries = 0;
+	PendingDeliveries.Reset();
 	PendingLatchIds.Reset();
 	bPendingPlanetHit = false;
 	bDrifting = false;

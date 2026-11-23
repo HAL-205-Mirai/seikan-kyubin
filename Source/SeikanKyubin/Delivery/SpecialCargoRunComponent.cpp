@@ -6,7 +6,6 @@
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "EngineUtils.h"
-#include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
 #include "Stellar/StellarSystemActor.h"
@@ -78,11 +77,6 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoDelivered)
 	{
-		const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(Fact.Ship.Get());
-		if (USKKBScoreComponent* Score = Ship ? Ship->GetScoreComponent() : nullptr)
-		{
-			Score->NotifyDelivery();
-		}
 		DestroySite();
 		UE_LOG(LogSpecialCargo, Log, TEXT("Delivered to %s"), *Fact.Place.PlanetId.ToString());
 	}
