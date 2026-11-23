@@ -27,7 +27,7 @@ public:
 	}
 };
 
-/** A subject that remembers each SetFlowControlled call. */
+/** A subject that remembers each SetFlowControlled and SetFlowSpeedScale call. */
 UCLASS()
 class AViewFlowTestPawn : public APawn, public IViewFlowControllable
 {
@@ -35,10 +35,16 @@ class AViewFlowTestPawn : public APawn, public IViewFlowControllable
 
 public:
 	TArray<bool> ControlCalls;
+	TArray<float> SpeedScales;
 
 	virtual void SetFlowControlled_Implementation(bool bControlled) override
 	{
 		ControlCalls.Add(bControlled);
+	}
+
+	virtual void SetFlowSpeedScale_Implementation(float Scale) override
+	{
+		SpeedScales.Add(Scale);
 	}
 };
 

@@ -11,6 +11,43 @@ enum class EViewFlowEase : uint8
 	QuintInOut
 };
 
+/** A camera position around a target: azimuth from the anchor's forward (+X) towards +Y, elevation up from the XY plane. */
+struct FViewFlowOrbit
+{
+	float AzimuthDeg = 0.f;
+	float ElevationDeg = 0.f;
+	float DistanceCm = 0.f;
+};
+
+/** One end of a camera blend, in anchor space. */
+struct FViewFlowCameraState
+{
+	FViewFlowOrbit Orbit;
+	FVector TargetCm = FVector::ZeroVector;
+	/** Set on a live end: used as is. Unset: look at TargetCm, then roll by RollDeg. */
+	TOptional<FQuat> LiveRotation;
+	float RollDeg = 0.f;
+	float HorizontalFovDeg = 90.f;
+	FVector2D OffCenter = FVector2D::ZeroVector;
+};
+
+/** The blended camera, in anchor space. */
+struct FViewFlowCameraPose
+{
+	FVector LocationCm = FVector::ZeroVector;
+	FQuat Rotation = FQuat::Identity;
+	float HorizontalFovDeg = 90.f;
+	FVector2D OffCenter = FVector2D::ZeroVector;
+};
+
+/** The azimuth delta of the last evaluation and the end azimuths it was computed for. */
+struct FViewFlowAzimuthTrack
+{
+	float DeltaDeg = 0.f;
+	float FromDeg = 0.f;
+	float ToDeg = 0.f;
+};
+
 namespace ViewFlowMath
 {
 	/** Maps U, clamped to 0..1, through the curve; every curve runs from 0 to 1. */
@@ -30,4 +67,45 @@ namespace ViewFlowMath
 
 	/** Where to load the menu level so that its subject anchor lands on Home; apply it as AnchorInLevel * Result. */
 	VIEWFLOW_API FTransform MenuLevelTransform(const FTransform& SubjectAnchor, const FTransform& Home);
+
+	/** The arc bump of an eased progress: sin(pi * Eased), 0 at both ends and 1 in the middle. */
+	VIEWFLOW_API float Bell(float Eased);
+
+	/** To - From wrapped to [-180, 180). */
+	VIEWFLOW_API float ShortestAzimuthDelta(float FromDeg, float ToDeg);
+
+	/** The shortest delta, or the delta equal to it modulo 360 that is closest to Override. */
+	VIEWFLOW_API float ResolveAzimuthDelta(float FromDeg, float ToDeg, const TOptional<float>& Override);
+
+	/** The previous delta plus how much the two end azimuths turned relative to each other since the previous evaluation, so From + Delta stays equal to To modulo 360. */
+	VIEWFLOW_API FViewFlowAzimuthTrack TrackAzimuth(const FViewFlowAzimuthTrack& Previous, float FromDeg, float ToDeg);
+
+	/** The offset of an orbit from its target. */
+	VIEWFLOW_API FVector OrbitPosition(const FViewFlowOrbit& Orbit);
+
+	/** The inverse of OrbitPosition; a zero offset gives an all-zero orbit. */
+	VIEWFLOW_API FViewFlowOrbit OrbitFromOffset(const FVector& Offset);
+
+	/** Looks from From at Target with world up +Z, then rolls about the forward axis. */
+	VIEWFLOW_API FQuat LookAtRotation(const FVector& From, const FVector& Target, float RollDeg);
+
+	/** Lerps the location and slerps the rotation; the result has unit scale. */
+	VIEWFLOW_API FTransform BlendAnchor(const FTransform& A, const FTransform& B, float Eased);
+
+	/** A live camera pose, given in anchor space, as a blend end: an orbit around the anchor that keeps the live rotation. */
+	VIEWFLOW_API FViewFlowCameraState LiveState(const FTransform& LocalPOV, float HorizontalFovDeg, const FVector2D& OffCenter);
+
+	/** Arc or -Arc (the same rotation): the sign with a non-negative W without a Previous, otherwise the sign closest to Previous. */
+	VIEWFLOW_API FQuat TrackRotationArc(const TOptional<FQuat>& Previous, const FQuat& Arc);
+
+	/** The camera between two ends: azimuth turns by AzimuthDeltaDeg, the arc adds to elevation and distance by Bell, everything else blends by Eased. A Live end slerps along InOutRotationArc, which the caller keeps between frames. */
+	VIEWFLOW_API FViewFlowCameraPose BlendCamera(const FViewFlowCameraState& From, const FViewFlowCameraState& To,
+		float AzimuthDeltaDeg, float ArcDistanceCm, float ArcElevationDeg, float Eased, float BellValue, TOptional<FQuat>& InOutRotationArc);
+
+	// ponytail: the stage is fixed at 16:9; to support other ratios, read the design size from UViewFlowSettings::DesignSize.
+	/** The horizontal FOV that keeps the vertical FOV of the 16:9 stage that fits the view height. */
+	VIEWFLOW_API float StageHorizontalFov(float VerticalFovDeg, const FVector2D& ViewSizePx);
+
+	/** The off-centre projection offset in NDC for a screen offset given in stage units. */
+	VIEWFLOW_API FVector2D StageOffCenter(const FVector2D& ScreenOffset, const FVector2D& ViewSizePx);
 }

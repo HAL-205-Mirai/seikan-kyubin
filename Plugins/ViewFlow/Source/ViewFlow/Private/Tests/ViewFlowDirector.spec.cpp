@@ -313,6 +313,51 @@ void FViewFlowDirectorSpec::Define()
 		});
 	});
 
+	Describe("Subject speed", [this]()
+	{
+		It("ramps the speed scale from 1 to 0 over the transition that takes the subject over", [this]()
+		{
+			Director->Snap(TEXT("gameplay"));
+			Director->Next();
+			for (int32 Step = 0; Step < 4; ++Step)
+			{
+				Director->Advance(0.25f);
+			}
+			TestTrue(TEXT("1 at GoTo, then 1 - Eased, then 0 on arrival"), Pawn->SpeedScales == TArray<float>({ 1.f, 0.75f, 0.5f, 0.25f, 0.f }));
+		});
+
+		It("keeps the scale at 0 in later transitions while the subject stays controlled", [this]()
+		{
+			Director->Snap(TEXT("gameplay"));
+			Director->Next();
+			StepToEnd();
+			Pawn->SpeedScales.Reset();
+
+			Director->Next();
+			StepToEnd();
+			TestFalse(TEXT("ending to main sends scales"), Pawn->SpeedScales.IsEmpty());
+			TestTrue(TEXT("every scale is 0"), !Pawn->SpeedScales.ContainsByPredicate([](const float Scale) { return Scale != 0.f; }));
+		});
+
+		It("sends 0 when Snap takes the subject over", [this]()
+		{
+			Director->Snap(TEXT("main"));
+			TestTrue(TEXT("one scale of 0"), Pawn->SpeedScales == TArray<float>({ 0.f }));
+		});
+
+		It("sends no scale to a subject the flow does not control", [this]()
+		{
+			Director->Snap(TEXT("main"));
+			Director->Next();
+			StepToEnd();
+			Pawn->SpeedScales.Reset();
+
+			Director->Snap(TEXT("gameplay"));
+			Director->Advance(0.25f);
+			TestTrue(TEXT("no scale in gameplay"), Pawn->SpeedScales.IsEmpty());
+		});
+	});
+
 	Describe("Menu scene", [this]()
 	{
 		It("shows the menu actors while the cover is above 0 and hides them at 0", [this]()

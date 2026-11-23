@@ -22,6 +22,87 @@ enum class EViewFlowMoment : uint8
 	Arrival
 };
 
+UENUM(BlueprintType)
+enum class EViewFlowAnchor : uint8
+{
+	/** The subject's place in the menu level. */
+	MenuScene,
+	/** The subject pawn, wherever it is. */
+	Subject
+};
+
+UENUM(BlueprintType)
+enum class EViewFlowAnchorRotation : uint8
+{
+	/** The anchor turns the camera with the full rotation of the subject. */
+	Full,
+	/** The anchor turns the camera with the yaw of the subject only. */
+	YawOnly
+};
+
+UENUM(BlueprintType)
+enum class EViewFlowCameraSource : uint8
+{
+	/** The camera orbits the anchor with the values of the view. */
+	Orbit,
+	/** The camera is the live gameplay camera. */
+	Live
+};
+
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowCamera
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera")
+	EViewFlowCameraSource Source = EViewFlowCameraSource::Live;
+
+	/** The angle around the anchor in degrees; 0 is the anchor's forward (+X), positive turns towards +Y. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera", meta=(EditCondition="Source == EViewFlowCameraSource::Orbit"))
+	float AzimuthDeg = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera", meta=(EditCondition="Source == EViewFlowCameraSource::Orbit"))
+	float ElevationDeg = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera", meta=(EditCondition="Source == EViewFlowCameraSource::Orbit", ClampMin="1"))
+	float DistanceCm = 1000.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera", meta=(EditCondition="Source == EViewFlowCameraSource::Orbit", ClampMin="1", ClampMax="170"))
+	float StageVerticalFovDeg = 40.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera", meta=(EditCondition="Source == EViewFlowCameraSource::Orbit"))
+	float RollDeg = 0.f;
+
+	/** In widths and heights of the 16:9 stage. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera", meta=(EditCondition="Source == EViewFlowCameraSource::Orbit"))
+	FVector2D ScreenOffset = FVector2D::ZeroVector;
+
+	/** In anchor space, in cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera", meta=(EditCondition="Source == EViewFlowCameraSource::Orbit"))
+	FVector TargetOffsetCm = FVector::ZeroVector;
+};
+
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowCameraPath
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera Path", meta=(InlineEditConditionToggle))
+	bool bOverride_AzimuthDeltaDeg = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera Path", meta=(EditCondition="bOverride_AzimuthDeltaDeg"))
+	float AzimuthDeltaDeg = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera Path")
+	float ArcDistanceCm = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera Path")
+	float ArcElevationDeg = 0.f;
+
+	/** The start end of a Live view uses the camera captured on the first frame, carried with the start anchor. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera Path")
+	bool bCaptureLiveAtStart = false;
+};
+
 USTRUCT(BlueprintType)
 struct VIEWFLOW_API FViewFlowTransitionDefaults
 {
@@ -59,6 +140,15 @@ struct VIEWFLOW_API FViewFlowView
 	/** The view that Next goes to; none means the view is a dead end. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View", meta=(GetOptions="GetViewOptions"))
 	FName NextView;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
+	EViewFlowAnchor Anchor = EViewFlowAnchor::Subject;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View", meta=(EditCondition="Anchor == EViewFlowAnchor::Subject"))
+	EViewFlowAnchorRotation AnchorRotation = EViewFlowAnchorRotation::Full;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
+	FViewFlowCamera Camera;
 
 	/** 1 shows the menu scene fully, 0 hides it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View", meta=(ClampMin="0", ClampMax="1"))
@@ -113,6 +203,9 @@ struct VIEWFLOW_API FViewFlowTransition
 	FVector2D CoverWindow = FVector2D(0.2, 0.8);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
+	FViewFlowCameraPath CameraPath;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
 	TArray<FViewFlowEvent> Events;
 };
 
@@ -124,6 +217,7 @@ struct VIEWFLOW_API FViewFlowResolvedTransition
 	float DurationSec = 0.f;
 	EViewFlowEase Ease = EViewFlowEase::Linear;
 	FVector2D CoverWindow = FVector2D::ZeroVector;
+	FViewFlowCameraPath CameraPath;
 	TArray<FViewFlowEvent> Events;
 };
 

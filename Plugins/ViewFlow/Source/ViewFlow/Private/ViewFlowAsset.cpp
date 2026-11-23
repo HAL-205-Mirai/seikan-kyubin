@@ -5,6 +5,7 @@
 namespace
 {
 	const FName AnyView(TEXT("Any"));
+	constexpr double AzimuthToleranceDeg = 0.01;
 
 	FPropertyTextFName MakeOption(const FName Id)
 	{
@@ -65,6 +66,7 @@ FViewFlowResolvedTransition UViewFlowAsset::ResolveTransition(const FName From, 
 		{
 			Resolved.CoverWindow = Best->CoverWindow;
 		}
+		Resolved.CameraPath = Best->CameraPath;
 		Resolved.Events = Best->Events;
 	}
 	return Resolved;
@@ -126,6 +128,23 @@ EDataValidationResult UViewFlowAsset::IsDataValid(FDataValidationContext& Contex
 			if (Name != AnyView && !FindView(Name))
 			{
 				Report(FString::Printf(TEXT("Transition '%s' to '%s': '%s' is not a view."), *Rule.From.ToString(), *Rule.To.ToString(), *Name.ToString()));
+			}
+		}
+
+		const FViewFlowView* FromView = FindView(Rule.From);
+		const FViewFlowView* ToView = FindView(Rule.To);
+		const bool bBothOrbit = FromView && ToView
+			&& FromView->Camera.Source == EViewFlowCameraSource::Orbit
+			&& ToView->Camera.Source == EViewFlowCameraSource::Orbit;
+		if (bBothOrbit && Rule.CameraPath.bOverride_AzimuthDeltaDeg)
+		{
+			const double Landing = FromView->Camera.AzimuthDeg + Rule.CameraPath.AzimuthDeltaDeg;
+			const double MissDeg = FMath::Fmod(Landing - ToView->Camera.AzimuthDeg, 360.0);
+			if (FMath::Abs(MissDeg) > AzimuthToleranceDeg && FMath::Abs(MissDeg) < 360.0 - AzimuthToleranceDeg)
+			{
+				const double ExpectedDelta = FMath::Fmod(ToView->Camera.AzimuthDeg - FromView->Camera.AzimuthDeg, 360.0);
+				Report(FString::Printf(TEXT("Transition '%s' -> '%s': Azimuth Delta Deg %g does not land on the end azimuth; expected %g (mod 360)."),
+					*Rule.From.ToString(), *Rule.To.ToString(), Rule.CameraPath.AzimuthDeltaDeg, ExpectedDelta));
 			}
 		}
 	}

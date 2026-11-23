@@ -1,6 +1,7 @@
 #include "ViewFlowDirector.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Components/InputComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
@@ -19,6 +20,14 @@ namespace
 		0,
 		TEXT("Read when the director begins play. 1 runs the flow and enters the Start View; 0 leaves the director inert."),
 		ECVF_Default);
+
+#if !UE_BUILD_SHIPPING
+	TAutoConsoleVariable<int32> CVarLogFrames(
+		TEXT("viewflow.LogFrames"),
+		0,
+		TEXT("1 logs one line per frame after the frame's camera and menu scene are final: the flow's progress, the subject, its model's tilt, and the camera and the menu scene relative to the subject's yaw-only anchor."),
+		ECVF_Default);
+#endif
 
 	FTransform YawOnlyAnchorOf(const AActor& Actor)
 	{
@@ -86,6 +95,12 @@ void AViewFlowDirector::BeginPlay()
 	Run.Phase = EViewFlowPhase::Starting;
 }
 
+void AViewFlowDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	RemoveCameraModifier();
+	Super::EndPlay(EndPlayReason);
+}
+
 void AViewFlowDirector::BecomeInert()
 {
 	Run.Phase = EViewFlowPhase::Inert;
@@ -117,6 +132,10 @@ void AViewFlowDirector::TickAdvance(const float DeltaSeconds)
 			return;
 		}
 		LoadMenuLevel();
+		AddCameraModifier();
+#if !UE_BUILD_SHIPPING
+		BindDebugKeys();
+#endif
 		Snap(Flow->StartView);
 		Run.Phase = EViewFlowPhase::InView;
 	}
@@ -141,6 +160,8 @@ void AViewFlowDirector::Snap(const FName View)
 void AViewFlowDirector::SettleOn(const FName View, const FViewFlowView& Target)
 {
 	Run.Active.Reset();
+	CameraRun = FViewFlowCameraRun();
+	bRampingSubjectSpeed = false;
 	Run.CurrentView = View;
 	Run.PendingView = View;
 	Run.FromSceneTint = Target.SceneTint;
@@ -164,6 +185,7 @@ void AViewFlowDirector::SettleOn(const FName View, const FViewFlowView& Target)
 	{
 		ReleaseSubject();
 	}
+	UpdateSubjectSpeed();
 }
 
 bool AViewFlowDirector::GoTo(const FName View)
@@ -189,7 +211,9 @@ bool AViewFlowDirector::GoTo(const FName View)
 	if (Target->SubjectPose.bControlled && TakeControlOfSubject())
 	{
 		StartMenuFollow();
+		bRampingSubjectSpeed = true;
 	}
+	UpdateSubjectSpeed();
 	RunEvents(EViewFlowMoment::Start, Run.Active->Events);
 	return true;
 }
@@ -203,9 +227,11 @@ void AViewFlowDirector::BeginTransition(const FName View, const FViewFlowView& T
 	Run.FromSceneTint = Frame.SceneTint;
 	Run.ToSceneTint = Target.SceneTint;
 	Run.ElapsedSec = 0.f;
+	CameraRun = FViewFlowCameraRun();
 	Frame.From = Run.CurrentView;
 	Frame.To = View;
 	Frame.U = 0.f;
+	Frame.Eased = 0.f;
 	if (Run.Phase == EViewFlowPhase::InView)
 	{
 		Run.Phase = EViewFlowPhase::Transitioning;
@@ -243,12 +269,18 @@ void AViewFlowDirector::Advance(const float DeltaSeconds)
 	}
 
 	// A CoverBoundary action may have snapped, which ends the transition.
-	if (Frame.U >= 1.f && Run.Active.IsSet())
+	if (!Run.Active.IsSet())
 	{
-		TArray<FViewFlowEvent> ArrivalEvents = MoveTemp(Run.Active->Events);
-		SettleOn(Run.PendingView, *Flow->FindView(Run.PendingView));
-		RunEvents(EViewFlowMoment::Arrival, MoveTemp(ArrivalEvents));
+		return;
 	}
+	if (Frame.U < 1.f)
+	{
+		UpdateSubjectSpeed();
+		return;
+	}
+	TArray<FViewFlowEvent> ArrivalEvents = MoveTemp(Run.Active->Events);
+	SettleOn(Run.PendingView, *Flow->FindView(Run.PendingView));
+	RunEvents(EViewFlowMoment::Arrival, MoveTemp(ArrivalEvents));
 }
 
 void AViewFlowDirector::Apply()
@@ -256,6 +288,9 @@ void AViewFlowDirector::Apply()
 	FollowSubject();
 	UpdateMenuVisibility();
 	WriteMenuParameters();
+#if !UE_BUILD_SHIPPING
+	LogFrame();
+#endif
 }
 
 APawn* AViewFlowDirector::GetSubject() const
@@ -302,6 +337,14 @@ void AViewFlowDirector::ReleaseSubject()
 	}
 	IViewFlowControllable::Execute_SetFlowControlled(ControlledSubject.Get(), false);
 	ControlledSubject.Reset();
+}
+
+void AViewFlowDirector::UpdateSubjectSpeed()
+{
+	if (APawn* Subject = ControlledSubject.Get())
+	{
+		IViewFlowControllable::Execute_SetFlowSpeedScale(Subject, bRampingSubjectSpeed ? 1.f - Frame.Eased : 0.f);
+	}
 }
 
 void AViewFlowDirector::StartMenuFollow()
@@ -396,3 +439,51 @@ void AViewFlowDirector::WriteMenuParameters()
 	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Flow->Cover.SceneTintParam, Frame.SceneTint);
 	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Flow->Cover.ViewSizeParam, FLinearColor(ViewSizePx.X, ViewSizePx.Y, 0.0, 0.0));
 }
+
+#if !UE_BUILD_SHIPPING
+void AViewFlowDirector::BindDebugKeys()
+{
+	EnableInput(GetWorld()->GetFirstPlayerController());
+	if (InputComponent)
+	{
+		InputComponent->BindKey(EKeys::Zero, IE_Pressed, this, &AViewFlowDirector::Next);
+	}
+}
+
+void AViewFlowDirector::LogFrame() const
+{
+	const APawn* Subject = GetSubject();
+	const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+	if (CVarLogFrames.GetValueOnGameThread() == 0 || !Subject || !Controller || !Controller->PlayerCameraManager)
+	{
+		return;
+	}
+	const FTransform Anchor = YawOnlyAnchorOf(*Subject);
+	const FMinimalViewInfo& View = Controller->PlayerCameraManager->GetCameraCacheView();
+	const FVector CameraLocal = Anchor.InverseTransformPosition(View.Location);
+	const FRotator CameraLocalRotation = Anchor.InverseTransformRotation(View.Rotation.Quaternion()).Rotator();
+	const FTransform MenuLocal = MenuScene.Anchor.GetRelativeTransform(Anchor);
+
+	// Debug only: the flight ship tilts its model on a root child named VisualRoot.
+	FRotator ModelRotation = FRotator::ZeroRotator;
+	for (const USceneComponent* Child : Subject->GetRootComponent()->GetAttachChildren())
+	{
+		if (Child && Child->GetFName() == TEXT("VisualRoot"))
+		{
+			ModelRotation = Child->GetRelativeRotation();
+		}
+	}
+
+	UE_LOG(LogViewFlow, Log,
+		TEXT("Frame %llu dt=%.4f %s>%s U=%.4f E=%.4f | subject loc=(%.1f %.1f %.1f) rot=(P%.2f Y%.2f R%.2f) speed=%.2f model=(P%.2f Y%.2f R%.2f) | camera local=(%.1f %.1f %.1f) rot=(P%.2f Y%.2f R%.2f) fov=%.2f off=(%.4f %.4f) | menu local=(%.1f %.1f %.1f) yaw=%.2f"),
+		static_cast<unsigned long long>(GFrameCounter), GetWorld()->GetDeltaSeconds(), *Frame.From.ToString(), *Frame.To.ToString(), Frame.U, Frame.Eased,
+		Subject->GetActorLocation().X, Subject->GetActorLocation().Y, Subject->GetActorLocation().Z,
+		Subject->GetActorRotation().Pitch, Subject->GetActorRotation().Yaw, Subject->GetActorRotation().Roll,
+		Subject->GetVelocity().Size() / 100.0,
+		ModelRotation.Pitch, ModelRotation.Yaw, ModelRotation.Roll,
+		CameraLocal.X, CameraLocal.Y, CameraLocal.Z,
+		CameraLocalRotation.Pitch, CameraLocalRotation.Yaw, CameraLocalRotation.Roll,
+		View.FOV, View.OffCenterProjectionOffset.X, View.OffCenterProjectionOffset.Y,
+		MenuLocal.GetLocation().X, MenuLocal.GetLocation().Y, MenuLocal.GetLocation().Z, MenuLocal.Rotator().Yaw);
+}
+#endif

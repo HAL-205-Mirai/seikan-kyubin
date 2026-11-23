@@ -34,6 +34,7 @@
 #include "Ship/SKKBShipLightRigComponent.h"
 #include "Ship/SKKBShipLog.h"
 #include "Ship/SKKBShipModelMotionComponent.h"
+#include "Ship/SKKBShipReasons.h"
 #include "Ship/SKKBSpeedFxComponent.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
@@ -1190,6 +1191,29 @@ void ASKKBShipPawn::DebugRemoveLastCargo()
 	}
 }
 #endif
+
+void ASKKBShipPawn::SetFlowControlled_Implementation(const bool bControlled)
+{
+	if (bControlled)
+	{
+		constexpr EFlightInputMask AllInput = EFlightInputMask::Pitch | EFlightInputMask::Turn | EFlightInputMask::Throttle
+			| EFlightInputMask::Afterburner | EFlightInputMask::AutoLevel | EFlightInputMask::FreeLook | EFlightInputMask::Handbrake;
+		BlockInput(SKKBShipReasons::ViewFlow, static_cast<int32>(AllInput));
+		FlowEntrySpeedMs = GetTelemetry().SpeedMs;
+	}
+	else
+	{
+		UnblockInput(SKKBShipReasons::ViewFlow);
+		ClearSpeedOverride(SKKBShipReasons::ViewFlow);
+	}
+}
+
+void ASKKBShipPawn::SetFlowSpeedScale_Implementation(const float Scale)
+{
+	// The flow's scale is the smooth part; the rate is only high enough for the hold to reach it every step.
+	constexpr float FollowScaleRateMs2 = 1000.f;
+	SetSpeedOverride(SKKBShipReasons::ViewFlow, FlowEntrySpeedMs * Scale, FollowScaleRateMs2);
+}
 
 void ASKKBShipPawn::NotifyControllerChanged()
 {

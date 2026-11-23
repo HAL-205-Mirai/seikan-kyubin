@@ -39,6 +39,22 @@ BEGIN_DEFINE_SPEC(FViewFlowAssetSpec, "ViewFlow.Asset",
 	}
 
 #if WITH_EDITOR
+	void AddAzimuthOverride(const float DeltaDeg)
+	{
+		FViewFlowTransition& Rule = AddTransition(TEXT("main"), TEXT("ending"));
+		Rule.CameraPath.bOverride_AzimuthDeltaDeg = true;
+		Rule.CameraPath.AzimuthDeltaDeg = DeltaDeg;
+	}
+
+	/** main at azimuth -26 and ending at azimuth 0, both orbit. */
+	void SetUpOrbitEnds()
+	{
+		Asset->Views[0].Camera.Source = EViewFlowCameraSource::Orbit;
+		Asset->Views[0].Camera.AzimuthDeg = -26.f;
+		Asset->Views[2].Camera.Source = EViewFlowCameraSource::Orbit;
+		Asset->Views[2].Camera.AzimuthDeg = 0.f;
+	}
+
 	int32 CountErrors(EDataValidationResult& OutResult)
 	{
 		FDataValidationContext Context;
@@ -91,8 +107,57 @@ void FViewFlowAssetSpec::Define()
 		});
 	});
 
+	Describe("camera data defaults", [this]()
+	{
+		It("defaults a view to the live camera on the subject", [this]()
+		{
+			const FViewFlowView View;
+			TestTrue(TEXT("anchor"), View.Anchor == EViewFlowAnchor::Subject);
+			TestTrue(TEXT("anchor rotation"), View.AnchorRotation == EViewFlowAnchorRotation::Full);
+			TestTrue(TEXT("source"), View.Camera.Source == EViewFlowCameraSource::Live);
+			TestEqual(TEXT("distance"), View.Camera.DistanceCm, 1000.f);
+			TestEqual(TEXT("fov"), View.Camera.StageVerticalFovDeg, 40.f);
+			TestTrue(TEXT("screen offset"), View.Camera.ScreenOffset.IsZero());
+			TestTrue(TEXT("target offset"), View.Camera.TargetOffsetCm.IsZero());
+		});
+
+		It("defaults a camera path to no override and no capture", [this]()
+		{
+			const FViewFlowCameraPath Path;
+			TestFalse(TEXT("override"), Path.bOverride_AzimuthDeltaDeg);
+			TestFalse(TEXT("capture"), Path.bCaptureLiveAtStart);
+			TestEqual(TEXT("arc distance"), Path.ArcDistanceCm, 0.f);
+			TestEqual(TEXT("arc elevation"), Path.ArcElevationDeg, 0.f);
+		});
+	});
+
 	Describe("ResolveTransition", [this]()
 	{
+		It("carries the camera path of the matched rule", [this]()
+		{
+			FViewFlowTransition& Rule = AddTransition(TEXT("main"), TEXT("gameplay"));
+			Rule.CameraPath.bOverride_AzimuthDeltaDeg = true;
+			Rule.CameraPath.AzimuthDeltaDeg = 26.f;
+			Rule.CameraPath.ArcDistanceCm = 300.f;
+			Rule.CameraPath.bCaptureLiveAtStart = true;
+
+			const FViewFlowCameraPath& Path = Asset->ResolveTransition(TEXT("main"), TEXT("gameplay")).CameraPath;
+			TestTrue(TEXT("override"), Path.bOverride_AzimuthDeltaDeg);
+			TestEqual(TEXT("delta"), Path.AzimuthDeltaDeg, 26.f);
+			TestEqual(TEXT("arc distance"), Path.ArcDistanceCm, 300.f);
+			TestTrue(TEXT("capture"), Path.bCaptureLiveAtStart);
+		});
+
+		It("returns a default camera path without a rule", [this]()
+		{
+			AddTransition(TEXT("ending"), TEXT("main")).CameraPath.ArcDistanceCm = 300.f;
+
+			const FViewFlowCameraPath& Path = Asset->ResolveTransition(TEXT("main"), TEXT("gameplay")).CameraPath;
+			TestFalse(TEXT("override"), Path.bOverride_AzimuthDeltaDeg);
+			TestFalse(TEXT("capture"), Path.bCaptureLiveAtStart);
+			TestEqual(TEXT("arc distance"), Path.ArcDistanceCm, 0.f);
+		});
+
 		It("returns From and To for an exact rule, an Any rule and the default", [this]()
 		{
 			AddTransition(TEXT("ending"), TEXT("main"));
@@ -201,6 +266,41 @@ void FViewFlowAssetSpec::Define()
 			EDataValidationResult Result;
 			TestEqual(TEXT("errors"), CountErrors(Result), 2);
 			TestTrue(TEXT("result"), Result == EDataValidationResult::Invalid);
+		});
+
+		It("reports an azimuth delta override between two orbit views that misses the end azimuth", [this]()
+		{
+			SetUpOrbitEnds();
+			AddAzimuthOverride(30.f);
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 1);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Invalid);
+		});
+
+		It("accepts an azimuth delta override that lands on the end azimuth", [this]()
+		{
+			SetUpOrbitEnds();
+			AddAzimuthOverride(26.f);
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 0);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Valid);
+		});
+
+		It("accepts an azimuth delta override that lands a full turn away", [this]()
+		{
+			SetUpOrbitEnds();
+			AddAzimuthOverride(26.f + 360.f);
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 0);
+		});
+
+		It("does not check an azimuth delta override when one end is live", [this]()
+		{
+			SetUpOrbitEnds();
+			Asset->Views[2].Camera.Source = EViewFlowCameraSource::Live;
+			AddAzimuthOverride(30.f);
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 0);
 		});
 	});
 #endif

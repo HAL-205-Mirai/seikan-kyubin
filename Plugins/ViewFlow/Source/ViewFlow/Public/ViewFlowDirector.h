@@ -6,6 +6,8 @@
 #include "ViewFlowDirector.generated.h"
 
 class ULevelStreamingDynamic;
+class UViewFlowCameraModifier;
+struct FMinimalViewInfo;
 
 UENUM(BlueprintType)
 enum class EViewFlowPhase : uint8
@@ -42,6 +44,24 @@ struct FViewFlowFrameState
 	FLinearColor SceneTint = FLinearColor::White;
 	FVector2D IrisCenterPx = FVector2D::ZeroVector;
 	float IrisRadiusPx = 0.f;
+};
+
+/** A live camera: where it is, its horizontal FOV and its off-centre projection offset. */
+struct FViewFlowLiveCamera
+{
+	FTransform Transform = FTransform::Identity;
+	float FovDeg = 90.f;
+	FVector2D OffCenter = FVector2D::ZeroVector;
+};
+
+/** The camera state of the running transition; cleared whenever a transition begins or a view settles. */
+struct FViewFlowCameraRun
+{
+	/** The live camera captured on the first frame, relative to the start anchor. */
+	TOptional<FViewFlowLiveCamera> CapturedStart;
+	TOptional<FViewFlowAzimuthTrack> AzimuthTrack;
+	/** The tracked rotation arc between the ends of a Live blend. */
+	TOptional<FQuat> RotationArc;
 };
 
 /** The streamed-in menu level: where it loads, which actors it has, where they stand, and whether they show. */
@@ -135,6 +155,9 @@ public:
 	/** Updates the menu scene and the material parameters from Frame. Tick calls it. */
 	void Apply();
 
+	/** Writes the flow's camera into POV for this frame; the camera modifier calls it. Leaves POV alone when the flow wants the live camera. */
+	void EvaluateCamera(FMinimalViewInfo& InOutPOV, const FVector2D& ViewSizePx);
+
 	EViewFlowPhase GetPhase() const { return Run.Phase; }
 	FName GetCurrentView() const { return Run.CurrentView; }
 	FName GetTargetView() const { return Run.PendingView; }
@@ -146,6 +169,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(EEndPlayReason::Type EndPlayReason) override;
 
 	virtual void RegisterActorTickFunctions(bool bRegister) override;
 
@@ -161,14 +185,21 @@ protected:
 	virtual void CutCamera();
 
 private:
+	// Flow
 	bool ShouldRun() const;
 	void BecomeInert();
 	void BeginTransition(FName View, const FViewFlowView& Target);
 	void SettleOn(FName View, const FViewFlowView& Target);
 	/** Takes the events by value: an action may start or cancel a transition while they run. */
 	void RunEvents(EViewFlowMoment When, TArray<FViewFlowEvent> Events);
+
+	// Subject
 	bool TakeControlOfSubject();
 	void ReleaseSubject();
+	/** Sends the controlled subject its speed scale: 1 - Eased while the transition that took it over runs, else 0. */
+	void UpdateSubjectSpeed();
+
+	// Menu scene and material parameters
 	void StartMenuFollow();
 	FTransform GetHome() const;
 	void LoadMenuLevel();
@@ -176,11 +207,31 @@ private:
 	void UpdateMenuVisibility();
 	void WriteMenuParameters();
 
+	// Camera (ViewFlowDirectorCamera.cpp)
+	void AddCameraModifier();
+	void RemoveCameraModifier();
+	/** The anchor a view's camera is placed in: the subject, or the menu scene's anchor for MenuScene or when there is no subject. */
+	FTransform GetViewAnchor(const FViewFlowView& View) const;
+	/** Captures Live relative to StartAnchor on the first call of a transition; returns the capture carried with StartAnchor. */
+	FViewFlowLiveCamera CaptureStartCamera(const FViewFlowLiveCamera& Live, const FTransform& StartAnchor);
+	/** Decides the azimuth delta on the first call of a transition, then tracks the two end azimuths frame by frame. */
+	float AdvanceAzimuthDelta(float FromAzimuthDeg, float ToAzimuthDeg, const FViewFlowCameraPath& Path);
+
+#if !UE_BUILD_SHIPPING
+	// Debug keys
+	/** '0' runs Next, like viewflow.Next. */
+	void BindDebugKeys();
+	/** viewflow.LogFrames: one line per frame from Apply, once the frame's camera and menu scene are final. */
+	void LogFrame() const;
+#endif
+
 	FViewFlowRunState Run;
-
 	FViewFlowFrameState Frame;
-
 	TWeakObjectPtr<APawn> ControlledSubject;
+	/** The running transition took the subject over, so its speed ramps down with the transition. */
+	bool bRampingSubjectSpeed = false;
 	UPROPERTY(Transient)
 	FViewFlowMenuSceneInstance MenuScene;
+	FViewFlowCameraRun CameraRun;
+	TWeakObjectPtr<UViewFlowCameraModifier> CameraModifier;
 };

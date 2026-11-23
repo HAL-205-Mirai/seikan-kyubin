@@ -18,4 +18,11 @@ class VIEWFLOW_API IViewFlowControllable
 public:
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category="View Flow")
 	void SetFlowControlled(bool bControlled);
+
+	/**
+	 * Each frame while the flow controls the subject: the share of the speed it had when the flow took it over.
+	 * 1 - the eased progress during the transition that took it over, 0 at every other time.
+	 */
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category="View Flow")
+	void SetFlowSpeedScale(float Scale);
 };
