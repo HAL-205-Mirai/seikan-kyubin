@@ -61,6 +61,7 @@ void AViewFlowDirector::EvaluateCamera(FMinimalViewInfo& InOutPOV, const FVector
 	InOutPOV.Rotation = (Anchor.GetRotation() * Pose.Rotation).Rotator();
 	InOutPOV.FOV = Pose.HorizontalFovDeg;
 	InOutPOV.OffCenterProjectionOffset = Pose.OffCenter;
+	InOutPOV.Rotation = (InOutPOV.Rotation.Quaternion() * ViewFlowMath::ParallaxCameraLook(Parallax, Flow->Parallax.Camera, Frame.Cover)).Rotator();
 }
 
 FViewFlowLiveCamera AViewFlowDirector::CaptureStartCamera(const FViewFlowLiveCamera& Live, const FTransform& StartAnchor)

@@ -207,3 +207,23 @@ FVector2D ViewFlowMath::StageOffCenter(const FVector2D& ScreenOffset, const FVec
 	const double Width = Height * 16.0 / 9.0;
 	return FVector2D(-2.0 * ScreenOffset.X * Width / ViewSizePx.X, -2.0 * ScreenOffset.Y * Height / ViewSizePx.Y);
 }
+
+float ViewFlowMath::ParallaxStepAlpha(const float Smoothing, const float DeltaSeconds)
+{
+	return 1.f - FMath::Pow(1.f - Smoothing, DeltaSeconds * 60.f);
+}
+
+FVector2D ViewFlowMath::ParallaxTarget(const FVector2D& Look, const bool bLookContextAdded)
+{
+	return bLookContextAdded ? Look : FVector2D::ZeroVector;
+}
+
+FVector2D ViewFlowMath::SmoothParallax(const FVector2D& Current, const FVector2D& Target, const float Smoothing, const float DeltaSeconds)
+{
+	return Current + (Target - Current) * ParallaxStepAlpha(Smoothing, DeltaSeconds);
+}
+
+FQuat ViewFlowMath::ParallaxCameraLook(const FVector2D& Parallax, const FVector2D& CameraDeg, const float Cover)
+{
+	return FRotator(-Parallax.Y * CameraDeg.Y * Cover, Parallax.X * CameraDeg.X * Cover, 0.0).Quaternion();
+}

@@ -6,6 +6,8 @@
 #include "ViewFlowMath.h"
 #include "ViewFlowAsset.generated.h"
 
+class UInputAction;
+class UInputMappingContext;
 class UMaterialParameterCollection;
 class UStaticMesh;
 class UViewFlowAction;
@@ -278,6 +280,32 @@ struct VIEWFLOW_API FViewFlowCoverSettings
 	FName SceneTintParam = TEXT("SceneTint");
 };
 
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowParallaxSettings
+{
+	GENERATED_BODY()
+
+	/** The 2D action the parallax reads; none keeps the parallax at 0. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Parallax")
+	TObjectPtr<UInputAction> LookAction;
+
+	/** Added to the player while the menu scene shows and the parallax is active, removed after; none keeps the parallax at 0. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Parallax")
+	TObjectPtr<UInputMappingContext> LookContext;
+
+	/** Above the flight context (0) and the ship modules (1), so the menu takes the stick first. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Parallax")
+	int32 ContextPriority = 2;
+
+	/** The share of the way to the target covered per 1/60 s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Parallax", meta=(ClampMin="0.001", ClampMax="1"))
+	float Smoothing = 0.08f;
+
+	/** Degrees the camera looks away at a parallax of (1, 1): X turns right, Y turns down; scaled by the cover. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Parallax")
+	FVector2D Camera = FVector2D(2.0, 1.2);
+};
+
 UCLASS(BlueprintType)
 class VIEWFLOW_API UViewFlowAsset : public UPrimaryDataAsset
 {
@@ -292,6 +320,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ShowOnlyInnerProperties))
 	FViewFlowCoverSettings Cover;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Parallax", meta=(ShowOnlyInnerProperties))
+	FViewFlowParallaxSettings Parallax;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Defaults", meta=(ShowOnlyInnerProperties))
 	FViewFlowTransitionDefaults Defaults;

@@ -111,4 +111,16 @@ namespace ViewFlowMath
 
 	/** The off-centre projection offset in NDC for a screen offset given in stage units. */
 	VIEWFLOW_API FVector2D StageOffCenter(const FVector2D& ScreenOffset, const FVector2D& ViewSizePx);
+
+	/** The share of the way to the target that one frame covers: Smoothing per 1/60 s, whatever the frame rate. */
+	VIEWFLOW_API float ParallaxStepAlpha(float Smoothing, float DeltaSeconds);
+
+	/** The target the parallax follows: the look value as it is (X right, Y up), or zero while the look context is off. */
+	VIEWFLOW_API FVector2D ParallaxTarget(const FVector2D& Look, bool bLookContextAdded);
+
+	/** Moves Current towards Target by ParallaxStepAlpha. */
+	VIEWFLOW_API FVector2D SmoothParallax(const FVector2D& Current, const FVector2D& Target, float Smoothing, float DeltaSeconds);
+
+	/** The rotation added to the camera, in its local frame: yaw Parallax.X * CameraDeg.X, pitch -Parallax.Y * CameraDeg.Y (a positive Parallax Y pitches down), both times Cover. */
+	VIEWFLOW_API FQuat ParallaxCameraLook(const FVector2D& Parallax, const FVector2D& CameraDeg, float Cover);
 }

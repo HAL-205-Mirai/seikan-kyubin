@@ -28,9 +28,13 @@ struct SEIKANKYUBIN_API FSKKBFlowButtonLook
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Look", meta=(sRGB="true"))
 	FLinearColor Content = FLinearColor::White;
 
+	/** How far the button moves towards the viewer inside a ViewFlow Tilt Box, in widget units. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Look", meta=(ClampMin="0"))
+	float Lift = 0.f;
+
 	FSKKBFlowButtonLook() = default;
-	FSKKBFlowButtonLook(const FLinearColor& InBackground, const FLinearColor& InContent)
-		: Background(InBackground), Content(InContent)
+	FSKKBFlowButtonLook(const FLinearColor& InBackground, const FLinearColor& InContent, const float InLift = 0.f)
+		: Background(InBackground), Content(InContent), Lift(InLift)
 	{
 	}
 };
@@ -54,27 +58,28 @@ public:
 	bool bLocked = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flow Button|Looks")
-	FSKKBFlowButtonLook NormalLook{FLinearColor(FColor(5, 5, 13, 153)), FLinearColor::White};
+	FSKKBFlowButtonLook NormalLook{FLinearColor(FColor(5, 5, 13, 153)), FLinearColor::White, 0.f};
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flow Button|Looks")
-	FSKKBFlowButtonLook SelectedLook{FLinearColor(FColor(125, 46, 204, 230)), FLinearColor::White};
+	FSKKBFlowButtonLook SelectedLook{FLinearColor(FColor(125, 46, 204, 230)), FLinearColor::White, 38.4f};
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flow Button|Looks")
-	FSKKBFlowButtonLook PressedLook{FLinearColor(FColor(87, 31, 143, 230)), FLinearColor::White};
+	FSKKBFlowButtonLook PressedLook{FLinearColor(FColor(87, 31, 143, 230)), FLinearColor::White, 11.52f};
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flow Button|Looks")
-	FSKKBFlowButtonLook LockedLook{FLinearColor(FColor(5, 5, 13, 77)), FLinearColor(FColor(140, 140, 166, 255))};
+	FSKKBFlowButtonLook LockedLook{FLinearColor(FColor(5, 5, 13, 77)), FLinearColor(FColor(140, 140, 166, 255)), 0.f};
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flow Button|Looks", meta=(DisplayName="Locked Selected"))
-	FSKKBFlowButtonLook LockedSelectedLook{FLinearColor(FColor(38, 38, 51, 204)), FLinearColor::White};
+	FSKKBFlowButtonLook LockedSelectedLook{FLinearColor(FColor(38, 38, 51, 204)), FLinearColor::White, 15.36f};
 
-	/** Applies the look of the current state; the owning panel calls it every frame with the button's focus. */
-	void RefreshLook(bool bSelected);
+	/** Applies the look of the current state and returns it; the owning panel calls it every frame with the button's focus. */
+	const FSKKBFlowButtonLook& RefreshLook(bool bSelected);
+
+	const FSKKBFlowButtonLook& GetLook(ESKKBFlowButtonState State) const;
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 
 private:
 	FReply HandleSlateClicked();
-	const FSKKBFlowButtonLook& GetLook(ESKKBFlowButtonState State) const;
 };

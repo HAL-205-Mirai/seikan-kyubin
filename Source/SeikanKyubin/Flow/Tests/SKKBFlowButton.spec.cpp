@@ -64,6 +64,29 @@ void FSKKBFlowButtonSpec::Define()
 		});
 	});
 
+	Describe("lift", [this]()
+	{
+		// The prototype's translateZ values (1920x1080 stage units): 2cqw, 0.6cqw, 0.8cqw.
+		It("has the prototype's lift for each state", [this]()
+		{
+			const USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
+			TestEqual(TEXT("Normal"), Button->GetLook(ESKKBFlowButtonState::Normal).Lift, 0.f);
+			TestEqual(TEXT("Selected"), Button->GetLook(ESKKBFlowButtonState::Selected).Lift, 38.4f);
+			TestEqual(TEXT("Pressed"), Button->GetLook(ESKKBFlowButtonState::Pressed).Lift, 11.52f);
+			TestEqual(TEXT("Locked"), Button->GetLook(ESKKBFlowButtonState::Locked).Lift, 0.f);
+			TestEqual(TEXT("LockedSelected"), Button->GetLook(ESKKBFlowButtonState::LockedSelected).Lift, 15.36f);
+		});
+
+		It("returns the look of the current state from RefreshLook", [this]()
+		{
+			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
+			TestEqual(TEXT("not selected"), Button->RefreshLook(false).Lift, 0.f);
+			TestEqual(TEXT("selected"), Button->RefreshLook(true).Lift, 38.4f);
+			Button->bLocked = true;
+			TestEqual(TEXT("locked selected"), Button->RefreshLook(true).Lift, 15.36f);
+		});
+	});
+
 	Describe("click", [this]()
 	{
 		It("fires OnClicked when unlocked", [this]()

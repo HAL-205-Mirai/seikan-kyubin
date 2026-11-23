@@ -38,11 +38,12 @@ TSharedRef<SWidget> USKKBFlowButton::RebuildWidget()
 	return Widget;
 }
 
-void USKKBFlowButton::RefreshLook(bool bSelected)
+const FSKKBFlowButtonLook& USKKBFlowButton::RefreshLook(bool bSelected)
 {
 	const FSKKBFlowButtonLook& Look = GetLook(ResolveFlowButtonState(bLocked, bSelected, IsPressed()));
 	SetBackgroundColor(Look.Background);
 	SetColorAndOpacity(Look.Content);
+	return Look;
 }
 
 FReply USKKBFlowButton::HandleSlateClicked()

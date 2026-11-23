@@ -168,6 +168,13 @@ public:
 	const FLinearColor& GetSceneTint() const { return Frame.SceneTint; }
 	const FViewFlowFrameState& GetFrameState() const { return Frame; }
 
+	/** The smoothed look of the menu's stick, each axis -1 to 1: X right, Y up, the same as the stick. */
+	const FVector2D& GetParallax() const { return Parallax; }
+
+	/** Whether the parallax may follow the stick. The tilt box reports it; the last value is kept while no box ticks. */
+	void SetParallaxActive(bool bActive) { bParallaxActive = bActive; }
+	bool IsParallaxActive() const { return bParallaxActive; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(EEndPlayReason::Type EndPlayReason) override;
@@ -185,6 +192,12 @@ protected:
 	/** Tells the player camera not to blend from its old place to the new one. */
 	virtual void CutCamera();
 
+	/** Adds the parallax's look context to the first player, or removes it. */
+	virtual void SetLookContextAdded(bool bAdded);
+
+	/** The value of the parallax's look action for the first player. */
+	virtual FVector2D ReadLook() const;
+
 	/** Creates a panel and adds it to the first player's screen; null without a player. */
 	virtual UViewFlowRevealPanel* CreatePanel(TSubclassOf<UViewFlowRevealPanel> PanelClass);
 
@@ -196,6 +209,13 @@ private:
 	void SettleOn(FName View, const FViewFlowView& Target);
 	/** Takes the events by value: an action may start or cancel a transition while they run. */
 	void RunEvents(EViewFlowMoment When, TArray<FViewFlowEvent> Events);
+
+	/** The running transition's step; Advance adds the parallax's. */
+	void AdvanceTransition(float DeltaSeconds);
+
+	// Parallax
+	void UpdateParallax(float DeltaSeconds);
+	bool ShouldAddLookContext() const;
 
 	// Subject
 	bool TakeControlOfSubject();
@@ -238,6 +258,9 @@ private:
 	TWeakObjectPtr<APawn> ControlledSubject;
 	/** The running transition took the subject over, so its speed ramps down with the transition. */
 	bool bRampingSubjectSpeed = false;
+	FVector2D Parallax = FVector2D::ZeroVector;
+	bool bParallaxActive = true;
+	bool bLookContextAdded = false;
 	UPROPERTY(Transient)
 	FViewFlowMenuSceneInstance MenuScene;
 	FViewFlowCameraRun CameraRun;

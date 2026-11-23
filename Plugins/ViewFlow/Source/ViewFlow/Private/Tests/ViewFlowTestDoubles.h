@@ -90,10 +90,17 @@ public:
 	int32 CameraCuts = 0;
 	int32 PanelCreations = 0;
 	TMap<FName, UViewFlowTestPanel*> CreatedPanels;
+	TArray<bool> LookContextCalls;
+	FVector2D TestLook = FVector2D::ZeroVector;
 
 	const FTickFunction& GetAdvanceTick() const
 	{
 		return AdvanceTick;
+	}
+
+	void EndPlayForTest()
+	{
+		EndPlay(EEndPlayReason::Destroyed);
 	}
 
 	/** The panel created for the view, or null when none was. */
@@ -130,6 +137,16 @@ protected:
 	virtual void CutCamera() override
 	{
 		++CameraCuts;
+	}
+
+	virtual void SetLookContextAdded(const bool bAdded) override
+	{
+		LookContextCalls.Add(bAdded);
+	}
+
+	virtual FVector2D ReadLook() const override
+	{
+		return TestLook;
 	}
 };
 

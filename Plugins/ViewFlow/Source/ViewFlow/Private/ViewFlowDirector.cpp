@@ -3,7 +3,12 @@
 #include "Blueprint/UserWidget.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InputComponent.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EnhancedInputSubsystems.h"
+#include "EnhancedPlayerInput.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -101,6 +106,11 @@ void AViewFlowDirector::BeginPlay()
 
 void AViewFlowDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (bLookContextAdded)
+	{
+		SetLookContextAdded(false);
+		bLookContextAdded = false;
+	}
 	RemoveCameraModifier();
 	for (const TPair<FName, TObjectPtr<UViewFlowRevealPanel>>& Entry : Panels)
 	{
@@ -263,6 +273,12 @@ void AViewFlowDirector::Next()
 
 void AViewFlowDirector::Advance(const float DeltaSeconds)
 {
+	AdvanceTransition(DeltaSeconds);
+	UpdateParallax(DeltaSeconds);
+}
+
+void AViewFlowDirector::AdvanceTransition(const float DeltaSeconds)
+{
 	if (!Run.Active.IsSet())
 	{
 		return;
@@ -293,6 +309,57 @@ void AViewFlowDirector::Advance(const float DeltaSeconds)
 	TArray<FViewFlowEvent> ArrivalEvents = MoveTemp(Run.Active->Events);
 	SettleOn(Run.PendingView, *Flow->FindView(Run.PendingView));
 	RunEvents(EViewFlowMoment::Arrival, MoveTemp(ArrivalEvents));
+}
+
+void AViewFlowDirector::UpdateParallax(const float DeltaSeconds)
+{
+	if (const bool bShouldAdd = ShouldAddLookContext(); bShouldAdd != bLookContextAdded)
+	{
+		SetLookContextAdded(bShouldAdd);
+		bLookContextAdded = bShouldAdd;
+	}
+
+	const FVector2D Look = bLookContextAdded ? ReadLook() : FVector2D::ZeroVector;
+	const float Smoothing = Flow ? Flow->Parallax.Smoothing : FViewFlowParallaxSettings().Smoothing;
+	Parallax = ViewFlowMath::SmoothParallax(Parallax, ViewFlowMath::ParallaxTarget(Look, bLookContextAdded), Smoothing, DeltaSeconds);
+}
+
+bool AViewFlowDirector::ShouldAddLookContext() const
+{
+	return Flow && Flow->Parallax.LookAction && Flow->Parallax.LookContext && Frame.Cover > 0.f && bParallaxActive;
+}
+
+namespace
+{
+	UEnhancedInputLocalPlayerSubsystem* FirstPlayerInputSubsystem(const UWorld* World)
+	{
+		const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+		return Controller ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Controller->GetLocalPlayer()) : nullptr;
+	}
+}
+
+void AViewFlowDirector::SetLookContextAdded(const bool bAdded)
+{
+	UEnhancedInputLocalPlayerSubsystem* Subsystem = FirstPlayerInputSubsystem(GetWorld());
+	if (!Subsystem || !Flow)
+	{
+		return;
+	}
+	if (bAdded)
+	{
+		Subsystem->AddMappingContext(Flow->Parallax.LookContext, Flow->Parallax.ContextPriority);
+	}
+	else
+	{
+		Subsystem->RemoveMappingContext(Flow->Parallax.LookContext);
+	}
+}
+
+FVector2D AViewFlowDirector::ReadLook() const
+{
+	const UEnhancedInputLocalPlayerSubsystem* Subsystem = FirstPlayerInputSubsystem(GetWorld());
+	const UEnhancedPlayerInput* PlayerInput = Subsystem ? Subsystem->GetPlayerInput() : nullptr;
+	return PlayerInput && Flow ? PlayerInput->GetActionValue(Flow->Parallax.LookAction).Get<FVector2D>() : FVector2D::ZeroVector;
 }
 
 void AViewFlowDirector::Apply()

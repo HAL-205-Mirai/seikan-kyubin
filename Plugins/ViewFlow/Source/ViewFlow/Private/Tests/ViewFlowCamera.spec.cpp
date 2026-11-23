@@ -3,6 +3,8 @@
 #include "Camera/CameraTypes.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
 #include "ViewFlowMath.h"
 #include "ViewFlowTestDoubles.h"
 
@@ -44,6 +46,16 @@ BEGIN_DEFINE_SPEC(FViewFlowCameraSpec, "ViewFlow.Camera",
 		POV.FOV = 80.f;
 		POV.OffCenterProjectionOffset = FVector2D(0.02, -0.01);
 		return POV;
+	}
+
+	/** Moves the director's parallax to Parallax in one step; the cover must be above 0, so a settled orbit view with a cover. */
+	void GiveParallax(const FVector2D& Parallax)
+	{
+		Asset->Parallax.LookAction = NewObject<UInputAction>(Asset);
+		Asset->Parallax.LookContext = NewObject<UInputMappingContext>(Asset);
+		Asset->Parallax.Smoothing = 1.f;
+		Director->TestLook = Parallax;
+		Director->Advance(1.f / 60.f);
 	}
 
 	FMinimalViewInfo Evaluate(FMinimalViewInfo POV) const
@@ -178,6 +190,104 @@ void FViewFlowCameraSpec::Define()
 			const FMinimalViewInfo A = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
 			const FMinimalViewInfo B = Evaluate(MakeLivePOV(PawnAnchor(), 170.f, 60.f, 5000.f));
 			TestPOVEquals(TEXT("two live POVs"), A, B);
+		});
+	});
+
+	Describe("The parallax look", [this]()
+	{
+		const FVector2D Parallax = FVector2D(0.5, -1.0);
+
+		/** The rotation the look added to the camera, in the camera's local frame. */
+		const auto AddedRotation = [](const FMinimalViewInfo& Before, const FMinimalViewInfo& After)
+		{
+			return Before.Rotation.Quaternion().Inverse() * After.Rotation.Quaternion();
+		};
+
+		It("turns the camera by the parallax times Camera times Cover and leaves the rest alone", [this, Parallax, AddedRotation]()
+		{
+			Director->Snap(TEXT("orbit"));
+			const FMinimalViewInfo Reference = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
+			GiveParallax(Parallax);
+			const FMinimalViewInfo Looking = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
+
+			TestTrue(TEXT("location"), Looking.Location.Equals(Reference.Location, 0.001));
+			TestEqual(TEXT("FOV"), Looking.FOV, Reference.FOV, 1e-4f);
+			TestTrue(TEXT("off-centre"), Looking.OffCenterProjectionOffset.Equals(Reference.OffCenterProjectionOffset, 1e-6));
+			const FQuat Added = AddedRotation(Reference, Looking);
+			TestTrue(*FString::Printf(TEXT("rotation %s"), *Added.Rotator().ToString()), Added.Equals(FRotator(1.2, 1.0, 0.0).Quaternion(), 1e-4f));
+		});
+
+		It("scales the look by the cover", [this, Parallax, AddedRotation]()
+		{
+			Asset->Views[1].Cover = 0.5f;
+			Director->Snap(TEXT("orbit"));
+			const FMinimalViewInfo Reference = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
+			GiveParallax(Parallax);
+			const FMinimalViewInfo Looking = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
+			TestTrue(TEXT("half"), AddedRotation(Reference, Looking).Equals(FRotator(0.6, 0.5, 0.0).Quaternion(), 1e-4f));
+		});
+
+		It("adds nothing at a cover of 0", [this, Parallax]()
+		{
+			Director->Snap(TEXT("orbit2"));
+			const FMinimalViewInfo Reference = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
+			Director->Snap(TEXT("orbit"));
+			GiveParallax(Parallax);
+			Director->Snap(TEXT("orbit2"));
+			TestPOVEquals(TEXT("cover 0"), Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f)), Reference);
+		});
+
+		It("adds nothing once the parallax has decayed after it turned inactive", [this, Parallax]()
+		{
+			Director->Snap(TEXT("orbit"));
+			const FMinimalViewInfo Reference = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
+			GiveParallax(Parallax);
+			Director->SetParallaxActive(false);
+			Director->Advance(1.f / 60.f);
+			TestPOVEquals(TEXT("inactive"), Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f)), Reference);
+		});
+
+		It("eases the look back after the parallax turned inactive", [this, Parallax, AddedRotation]()
+		{
+			Director->Snap(TEXT("orbit"));
+			const FMinimalViewInfo Reference = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
+			GiveParallax(Parallax);
+			Asset->Parallax.Smoothing = 0.08f;
+			Director->SetParallaxActive(false);
+
+			float PreviousAngle = AddedRotation(Reference, Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f))).GetAngle();
+			TestTrue(TEXT("non-zero right after deactivation"), PreviousAngle > 0.f);
+			for (int32 Step = 0; Step < 3; ++Step)
+			{
+				Director->Advance(1.f / 60.f);
+				const float Angle = AddedRotation(Reference, Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f))).GetAngle();
+				TestTrue(*FString::Printf(TEXT("step %d shrinks"), Step), Angle < PreviousAngle && Angle > 0.f);
+				PreviousAngle = Angle;
+			}
+		});
+
+		It("leaves a settled Live view alone", [this, Parallax]()
+		{
+			Director->Snap(TEXT("orbit"));
+			GiveParallax(Parallax);
+			Director->Snap(TEXT("live"));
+			const FMinimalViewInfo Live = MakeLivePOV(PawnAnchor(), 20.f, 15.f, 800.f);
+			TestPOVEquals(TEXT("live"), Evaluate(Live), Live);
+		});
+
+		It("uses the Camera setting of the flow", [this, Parallax, AddedRotation]()
+		{
+			Asset->Parallax.Camera = FVector2D(4.0, 3.0);
+			Director->Snap(TEXT("orbit"));
+			const FMinimalViewInfo Reference = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
+			GiveParallax(Parallax);
+			const FMinimalViewInfo Looking = Evaluate(MakeLivePOV(PawnAnchor(), 0.f, 0.f, 500.f));
+			TestTrue(TEXT("rotation"), AddedRotation(Reference, Looking).Equals(FRotator(3.0, 2.0, 0.0).Quaternion(), 1e-4f));
+		});
+
+		It("starts at 2 degrees by 1.2 degrees", [this]()
+		{
+			TestEqual(TEXT("camera"), NewObject<UViewFlowAsset>(GetTransientPackage())->Parallax.Camera, FVector2D(2.0, 1.2));
 		});
 	});
 
