@@ -83,7 +83,10 @@ public:
 
 	const FFlightInputActions& GetInputActions() const { return InputActions; }
 
-	/** Every hit on the body (the game filters what counts as damage). */
+	/** Report a contact resolved outside the body physics. */
+	void ReportContact(const FFlightContactEvent& Contact);
+
+	/** Every contact on the body: Chaos hits and those given to ReportContact (the game filters damage). */
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightContactSignature OnContact;
 	/** After ResetTo. */
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightResetSignature OnReset;

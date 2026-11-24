@@ -24,7 +24,7 @@ enum class EFlightInputMask : uint8
 };
 ENUM_CLASS_FLAGS(EFlightInputMask);
 
-/** One hit on the body, as the physics reported it. */
+/** One contact on the body. */
 USTRUCT(BlueprintType)
 struct FLIGHTSHIP_API FFlightContactEvent
 {
@@ -33,8 +33,10 @@ struct FLIGHTSHIP_API FFlightContactEvent
 	UPROPERTY(BlueprintReadOnly, Category = "Flight") float ImpactSpeedMs = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Flight") FVector ImpactPoint = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadOnly, Category = "Flight") FVector ImpactNormal = FVector::ZeroVector;
-	/** The hit's normal impulse, kg·cm/s, as UPrimitiveComponent::OnComponentHit gives it. */
+	/** kg·cm/s along the contact normal; a game-resolved contact gives mass × its normal velocity change. */
 	UPROPERTY(BlueprintReadOnly, Category = "Flight") FVector NormalImpulse = FVector::ZeroVector;
+	/** False for the frames a contact continues (a slide); every Chaos hit is a new impact. */
+	UPROPERTY(BlueprintReadOnly, Category = "Flight") bool bNewImpact = true;
 	UPROPERTY(BlueprintReadOnly, Category = "Flight") TObjectPtr<AActor> OtherActor;
 	UPROPERTY(BlueprintReadOnly, Category = "Flight") TObjectPtr<UPrimitiveComponent> OtherComponent;
 };

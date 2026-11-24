@@ -73,6 +73,38 @@ void FFlightShipApiSpec::Define()
 		Listener = nullptr;
 	});
 
+	It("ReportContact broadcasts the event as given", [this]()
+	{
+		if (!Ship || !Listener) return;
+		FFlightContactEvent Contact;
+		Contact.ImpactSpeedMs = 12.f;
+		Contact.ImpactPoint = FVector(1, 2, 3);
+		Contact.ImpactNormal = FVector::UpVector;
+		Contact.NormalImpulse = FVector(4, 5, 6);
+		Contact.bNewImpact = false;
+		Contact.OtherActor = Ship;
+		Contact.OtherComponent = Ship->GetBody();
+		Ship->ReportContact(Contact);
+		TestEqual(TEXT("one contact"), Listener->ContactCount, 1);
+		TestEqual(TEXT("speed"), Listener->LastContact.ImpactSpeedMs, 12.f);
+		TestTrue(TEXT("point"), Listener->LastContact.ImpactPoint.Equals(FVector(1, 2, 3)));
+		TestTrue(TEXT("normal"), Listener->LastContact.ImpactNormal.Equals(FVector::UpVector));
+		TestTrue(TEXT("impulse"), Listener->LastContact.NormalImpulse.Equals(FVector(4, 5, 6)));
+		TestFalse(TEXT("continuing"), Listener->LastContact.bNewImpact);
+		TestTrue(TEXT("actor"), Listener->LastContact.OtherActor == Ship);
+		TestTrue(TEXT("component"), Listener->LastContact.OtherComponent == Ship->GetBody());
+	});
+
+	It("ReportContact records a recordable impact", [this]()
+	{
+		if (!Ship) return;
+		FFlightContactEvent Contact;
+		Contact.ImpactSpeedMs = 12.f;
+		Ship->ReportContact(Contact);
+		TestTrue(TEXT("impact recorded"), Ship->GetTelemetry().bHasImpact);
+		TestEqual(TEXT("impact speed"), Ship->GetTelemetry().LastImpactMs, 12.f);
+	});
+
 	It("puts the ship at rest with thrust, afterburner, view and model cleared, and says so", [this]()
 	{
 		if (!Ship || !Listener)
@@ -112,6 +144,8 @@ void FFlightShipApiSpec::Define()
 		Hit.ImpactNormal = FVector::UpVector;
 		Hit.ImpactPoint = Ship->GetActorLocation() - FVector(0.0, 0.0, 100.0);
 		Ship->GetBody()->OnComponentHit.Broadcast(Ship->GetBody(), nullptr, nullptr, FVector::ZeroVector, Hit);
+		TestEqual(TEXT("hit reported"), Listener->ContactCount, 1);
+		TestTrue(TEXT("a Chaos hit is new"), Listener->LastContact.bNewImpact);
 		TestTrue(TEXT("impact recorded"), Ship->GetTelemetry().bHasImpact);
 		TestEqual(TEXT("impact speed"), Ship->GetTelemetry().LastImpactMs, 10.f, 0.01f);
 
