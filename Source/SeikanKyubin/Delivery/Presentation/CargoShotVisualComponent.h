@@ -22,6 +22,8 @@ namespace CargoShotFxParams
 	inline const FName Radius(TEXT("User.Radius"));
 	/** Impact: float, in cm. */
 	inline const FName StartRadius(TEXT("User.StartRadius"));
+	/** Trail: vector, cm per game second; the cargo's velocity over the last refresh, as Engine.Owner.Velocity reads 0 here. */
+	inline const FName Velocity(TEXT("User.Velocity"));
 }
 
 /** What the component draws for one shot in flight. */
@@ -37,6 +39,9 @@ struct FCargoShotDrawing
 	TObjectPtr<UNiagaraComponent> Trail;
 
 	FVector LastDirection = FVector::ForwardVector;
+	/** Where the mesh was at the last refresh, and the shot's ElapsedS then; unset before the first refresh. */
+	TOptional<FVector> LastLocation;
+	double LastElapsedS = 0.0;
 
 	/** Set when the mesh came from a ship: the path starts at AdoptedLocation and the flight eases out of the ship's motion. */
 	bool bAdopted = false;
@@ -91,6 +96,8 @@ protected:
 private:
 	UStaticMeshComponent* CreateMesh(const FCargoShot& Shot) const;
 	UNiagaraComponent* CreateTrail(const FCargoShot& Shot, UStaticMeshComponent& Mesh) const;
+	/** Gives the trail the mesh's velocity since the last refresh that advanced the shot; 0 at the first. */
+	static void WriteTrailVelocity(FCargoShotDrawing& Drawing, const FVector& Location, double ElapsedS);
 	void HandleFact(const FDeliveryFact& Fact);
 	void ReleaseTrail(FCargoShotDrawing& Drawing) const;
 	void DestroyDrawing(FCargoShotDrawing& Drawing) const;

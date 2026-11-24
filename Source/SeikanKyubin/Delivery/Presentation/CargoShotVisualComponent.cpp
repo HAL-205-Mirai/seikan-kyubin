@@ -85,6 +85,7 @@ void UCargoShotVisualComponent::Refresh()
 			const FVector Direction = Path.DirectionAt(Progress);
 			Drawing->Mesh->SetWorldLocationAndRotation(Location, FlightRotation(*Drawing, Motion, Alpha, Direction));
 			Drawing->LastDirection = Direction;
+			WriteTrailVelocity(*Drawing, Location, Shot.ElapsedS);
 		}
 	}
 
@@ -174,6 +175,20 @@ UNiagaraComponent* UCargoShotVisualComponent::CreateTrail(const FCargoShot& Shot
 	Trail->SetUsingAbsoluteScale(true);
 	Trail->Activate(true);
 	return Trail;
+}
+
+void UCargoShotVisualComponent::WriteTrailVelocity(FCargoShotDrawing& Drawing, const FVector& Location, double ElapsedS)
+{
+	const double StepS = ElapsedS - Drawing.LastElapsedS;
+	if (Drawing.Trail && (!Drawing.LastLocation || StepS > 0.0))
+	{
+		const FVector Velocity = Drawing.LastLocation ? (Location - *Drawing.LastLocation) / StepS : FVector::ZeroVector;
+		Drawing.Trail->SetVariableVec3(CargoShotFxParams::Velocity, Velocity);	}
+	if (!Drawing.LastLocation || StepS > 0.0)
+	{
+		Drawing.LastLocation = Location;
+		Drawing.LastElapsedS = ElapsedS;
+	}
 }
 
 void UCargoShotVisualComponent::HandleFact(const FDeliveryFact& Fact)

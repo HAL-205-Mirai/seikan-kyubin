@@ -632,6 +632,34 @@ void FShootingGateSpec::Define()
 			}
 		});
 
+		It("gives the trail the cargo's velocity over the last refresh, 0 at the first", [this]()
+		{
+			if (!Ship || !Gate || !StandInEffect)
+			{
+				return;
+			}
+			UseStandInEffects();
+			LaunchShotAndRefresh();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			const int32 OrderIdValue = Shots()->GetShots()[0].OrderId.Value;
+			UNiagaraComponent* Trail = Visual->GetTrail(OrderIdValue);
+			const UStaticMeshComponent* Cargo = Visual->GetMesh(OrderIdValue);
+			if (!TestNotNull(TEXT("trail"), Trail) || !TestNotNull(TEXT("cargo mesh"), Cargo))
+			{
+				return;
+			}
+			TestTrue(TEXT("0 at the first refresh"), FVector(SKKBNiagaraTest::VectorParam(Trail, CargoShotFxParams::Velocity)).IsNearlyZero());
+
+			constexpr float StepS = 0.1f;
+			const FVector Before = Cargo->GetComponentLocation();
+			Shots()->Advance(StepS);
+			Visual->Refresh();
+			const FVector Expected = (Cargo->GetComponentLocation() - Before) / StepS;
+			const FVector Written(SKKBNiagaraTest::VectorParam(Trail, CargoShotFxParams::Velocity));
+			TestTrue(TEXT("the cargo moved"), Expected.Size() > 1.0);
+			TestTrue(*FString::Printf(TEXT("velocity %s is %s"), *Written.ToString(), *Expected.ToString()), Written.Equals(Expected, 0.5));
+		});
+
 		It("releases the trail of a cancelled shot and plays no impact", [this]()
 		{
 			if (!Ship || !Gate || !StandInEffect)
@@ -908,6 +936,7 @@ void FShootingGateSpec::Define()
 			const UNiagaraSystem* Trail = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/CargoShot/NS_CargoShotTrail.NS_CargoShotTrail"));
 			const UNiagaraSystem* Impact = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/CargoShot/NS_CargoShotImpact.NS_CargoShotImpact"));
 			TestTrue(TEXT("trail exposes User.Color"), SKKBNiagaraTest::Exposes(Trail, Colour, CargoShotFxParams::Color));
+			TestTrue(TEXT("trail exposes User.Velocity"), SKKBNiagaraTest::Exposes(Trail, FNiagaraTypeDefinition::GetVec3Def(), CargoShotFxParams::Velocity));
 			TestTrue(TEXT("impact exposes User.Color"), SKKBNiagaraTest::Exposes(Impact, Colour, CargoShotFxParams::Color));
 			TestTrue(TEXT("impact exposes User.StartRadius"), SKKBNiagaraTest::Exposes(Impact, Float, CargoShotFxParams::StartRadius));
 			TestTrue(TEXT("impact exposes User.Radius"), SKKBNiagaraTest::Exposes(Impact, Float, CargoShotFxParams::Radius));
