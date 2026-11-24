@@ -36,8 +36,8 @@ BEGIN_DEFINE_SPEC(FSKKBFlowButtonSpec, "SKKB.Flow.Button",
 	UThemePaletteAsset* MakePalette()
 	{
 		UThemePaletteAsset* Palette = NewObject<UThemePaletteAsset>(GetTransientPackage());
-		Palette->Swatches.Add({TEXT("orange"), Orange});
-		Palette->Swatches.Add({TEXT("azure"), Azure});
+		Palette->Swatches.Accent = Orange;
+		Palette->Swatches.Sub = Azure;
 		return Palette;
 	}
 
@@ -45,7 +45,7 @@ BEGIN_DEFINE_SPEC(FSKKBFlowButtonSpec, "SKKB.Flow.Button",
 	{
 		USKKBPlateStyle* PlateStyle = NewObject<USKKBPlateStyle>(GetTransientPackage());
 		PlateStyle->Fill.bEnabled = true;
-		PlateStyle->Fill.Token = TEXT("orange");
+		PlateStyle->Fill.Token = TEXT("accent");
 		PlateStyle->Fill.Opacity = FillOpacity;
 		return PlateStyle;
 	}
@@ -55,7 +55,7 @@ BEGIN_DEFINE_SPEC(FSKKBFlowButtonSpec, "SKKB.Flow.Button",
 		USKKBButtonStyle* Style = NewObject<USKKBButtonStyle>(GetTransientPackage());
 		Style->TransitionSec = 0.12f;
 		Style->Normal.Plate = MakePlateStyle(0.5f);
-		Style->Normal.ContentToken = TEXT("azure");
+		Style->Normal.ContentToken = TEXT("sub");
 		Style->Selected.Plate = MakePlateStyle(1.f);
 		Style->Selected.Lift = 38.4f;
 		Style->Pressed.Lift = 11.52f;

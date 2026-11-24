@@ -31,10 +31,9 @@ namespace ThemePaletteTest
 	const FLinearColor Orange = FromSrgb(1.f, 0.5f, 0.f, 0.8f);
 	const FLinearColor Azure = FromSrgb(0.f, 0.5f, 1.f, 0.5f);
 
-	FThemeToken MakeToken(FName Name, EThemeTokenRule Rule, FName From, float Amount = 0.f, FName MixWith = NAME_None)
+	FThemeToken MakeToken(EThemeTokenRule Rule, FName From, float Amount = 0.f, FName MixWith = NAME_None)
 	{
 		FThemeToken Token;
-		Token.Name = Name;
 		Token.Rule = Rule;
 		Token.From = From;
 		Token.Amount = Amount;
@@ -42,15 +41,23 @@ namespace ThemePaletteTest
 		return Token;
 	}
 
-	UThemePaletteAsset* MakePalette(const FLinearColor& OrangeColor = Orange)
+	/** Accent is orange and Sub is azure; the tokens have no source. */
+	UThemePaletteAsset* MakePalette(const FLinearColor& AccentColor = Orange)
 	{
 		UThemePaletteAsset* Palette = NewObject<UThemePaletteAsset>(GetTransientPackage());
-		FThemeSwatch& First = Palette->Swatches.AddDefaulted_GetRef();
-		First.Name = TEXT("orange");
-		First.Color = OrangeColor;
-		FThemeSwatch& Second = Palette->Swatches.AddDefaulted_GetRef();
-		Second.Name = TEXT("azure");
-		Second.Color = Azure;
+		Palette->Swatches.Accent = AccentColor;
+		Palette->Swatches.Sub = Azure;
+		return Palette;
+	}
+
+	/** Every token copies Accent, so the palette passes the data validation. */
+	UThemePaletteAsset* MakeValidPalette()
+	{
+		UThemePaletteAsset* Palette = MakePalette();
+		for (TFieldIterator<FStructProperty> Field(FThemeTokens::StaticStruct()); Field; ++Field)
+		{
+			*Field->ContainerPtrToValuePtr<FThemeToken>(&Palette->Tokens) = MakeToken(EThemeTokenRule::Same, TEXT("accent"));
+		}
 		return Palette;
 	}
 
@@ -103,7 +110,7 @@ void FThemePaletteSpec::Define()
 	{
 		It("converts sRGB to CSS HSL", [this]()
 		{
-			TestHsl(TEXT("orange"), ThemePaletteColor::SrgbToHsl(FLinearColor(1.f, 0.5f, 0.f)), FVector3f(30.f, 1.f, 0.5f));
+			TestHsl(TEXT("accent"), ThemePaletteColor::SrgbToHsl(FLinearColor(1.f, 0.5f, 0.f)), FVector3f(30.f, 1.f, 0.5f));
 			TestHsl(TEXT("hsl(188 100% 64%)"), ThemePaletteColor::SrgbToHsl(FLinearColor(0.28f, 0.904f, 1.f)), FVector3f(188.f, 1.f, 0.64f));
 			TestHsl(TEXT("grey"), ThemePaletteColor::SrgbToHsl(FLinearColor(0.5f, 0.5f, 0.5f)), FVector3f(0.f, 0.f, 0.5f));
 		});
@@ -136,67 +143,94 @@ void FThemePaletteSpec::Define()
 
 	Describe("Resolve", [this]()
 	{
-		It("keeps the swatches", [this]()
+		It("has one colour for each swatch field and leaves out a token with no source", [this]()
 		{
 			const TMap<FName, FLinearColor> Colors = MakePalette()->Resolve();
-			TestEqual(TEXT("two colours"), Colors.Num(), 2);
-			TestSrgb(TEXT("orange"), Colors, TEXT("orange"), FLinearColor(1.f, 0.5f, 0.f, 0.8f));
+			TestEqual(TEXT("the eight swatches"), Colors.Num(), 8);
+			TestSrgb(TEXT("accent"), Colors, TEXT("accent"), FLinearColor(1.f, 0.5f, 0.f, 0.8f));
+			TestSrgb(TEXT("sub"), Colors, TEXT("sub"), FLinearColor(0.f, 0.5f, 1.f, 0.5f));
+		});
+
+		It("has every swatch and token when each token has a source", [this]()
+		{
+			TestEqual(TEXT("8 swatches and 18 tokens"), MakeValidPalette()->Resolve().Num(), 26);
+		});
+
+		It("has a surface colour for what cannot be used", [this]()
+		{
+			TestNotNull(TEXT("disabled"), MakeValidPalette()->Resolve().Find(TEXT("disabled")));
+		});
+
+		It("finds a colour by the name of its field in any letter case", [this]()
+		{
+			const TMap<FName, FLinearColor> Colors = MakeValidPalette()->Resolve();
+			TestNotNull(TEXT("selGlow"), Colors.Find(TEXT("selGlow")));
+			TestNotNull(TEXT("SelGlow"), Colors.Find(TEXT("SelGlow")));
+			TestNull(TEXT("plate2 is not a colour"), Colors.Find(TEXT("plate2")));
+			TestNull(TEXT("glass2 is not a colour"), Colors.Find(TEXT("glass2")));
 		});
 
 		It("copies the source for Same, from a swatch or an earlier token", [this]()
 		{
 			UThemePaletteAsset* Palette = MakePalette();
-			Palette->Tokens.Add(MakeToken(TEXT("copy"), EThemeTokenRule::Same, TEXT("orange")));
-			Palette->Tokens.Add(MakeToken(TEXT("copyOfCopy"), EThemeTokenRule::Same, TEXT("copy")));
+			Palette->Tokens.Plate = MakeToken(EThemeTokenRule::Same, TEXT("accent"));
+			Palette->Tokens.Line = MakeToken(EThemeTokenRule::Same, TEXT("plate"));
 			const TMap<FName, FLinearColor> Colors = Palette->Resolve();
-			TestSrgb(TEXT("copy"), Colors, TEXT("copy"), FLinearColor(1.f, 0.5f, 0.f, 0.8f));
-			TestSrgb(TEXT("copy of copy"), Colors, TEXT("copyOfCopy"), FLinearColor(1.f, 0.5f, 0.f, 0.8f));
+			TestSrgb(TEXT("copy"), Colors, TEXT("plate"), FLinearColor(1.f, 0.5f, 0.f, 0.8f));
+			TestSrgb(TEXT("copy of copy"), Colors, TEXT("line"), FLinearColor(1.f, 0.5f, 0.f, 0.8f));
+		});
+
+		It("leaves out a token that names a later token", [this]()
+		{
+			UThemePaletteAsset* Palette = MakePalette();
+			Palette->Tokens.Plate = MakeToken(EThemeTokenRule::Same, TEXT("line"));
+			Palette->Tokens.Line = MakeToken(EThemeTokenRule::Same, TEXT("accent"));
+			TestNull(TEXT("plate"), Palette->Resolve().Find(TEXT("plate")));
 		});
 
 		It("replaces the alpha for SetAlpha", [this]()
 		{
 			UThemePaletteAsset* Palette = MakePalette();
-			Palette->Tokens.Add(MakeToken(TEXT("faded"), EThemeTokenRule::SetAlpha, TEXT("orange"), 0.4f));
-			TestSrgb(TEXT("faded"), Palette->Resolve(), TEXT("faded"), FLinearColor(1.f, 0.5f, 0.f, 0.4f));
+			Palette->Tokens.Glass = MakeToken(EThemeTokenRule::SetAlpha, TEXT("accent"), 0.4f);
+			TestSrgb(TEXT("faded"), Palette->Resolve(), TEXT("glass"), FLinearColor(1.f, 0.5f, 0.f, 0.4f));
 		});
 
 		It("replaces the HSL lightness and keeps the alpha for SetLightness", [this]()
 		{
 			UThemePaletteAsset* Palette = MakePalette();
-			Palette->Tokens.Add(MakeToken(TEXT("dark"), EThemeTokenRule::SetLightness, TEXT("orange"), 0.25f));
-			TestSrgb(TEXT("dark"), Palette->Resolve(), TEXT("dark"), FLinearColor(0.5f, 0.25f, 0.f, 0.8f));
+			Palette->Tokens.Dim = MakeToken(EThemeTokenRule::SetLightness, TEXT("accent"), 0.25f);
+			TestSrgb(TEXT("dark"), Palette->Resolve(), TEXT("dim"), FLinearColor(0.5f, 0.25f, 0.f, 0.8f));
 		});
 
 		It("blends the sRGB channels and the alpha by Amount for Mix", [this]()
 		{
 			UThemePaletteAsset* Palette = MakePalette();
-			Palette->Tokens.Add(MakeToken(TEXT("blend"), EThemeTokenRule::Mix, TEXT("orange"), 0.25f, TEXT("azure")));
-			TestSrgb(TEXT("blend"), Palette->Resolve(), TEXT("blend"), FLinearColor(0.75f, 0.5f, 0.25f, 0.725f));
+			Palette->Tokens.LockSel = MakeToken(EThemeTokenRule::Mix, TEXT("accent"), 0.25f, TEXT("sub"));
+			TestSrgb(TEXT("blend"), Palette->Resolve(), TEXT("lockSel"), FLinearColor(0.75f, 0.5f, 0.25f, 0.725f));
 		});
 
 		It("uses the Override colour when bOverride is set, whatever the rule", [this]()
 		{
 			UThemePaletteAsset* Palette = MakePalette();
-			FThemeToken& Token = Palette->Tokens.Add_GetRef(MakeToken(TEXT("fixed"), EThemeTokenRule::Mix, TEXT("orange"), 0.5f, TEXT("azure")));
-			Token.bOverride = true;
-			Token.Override = FLinearColor(0.1f, 0.2f, 0.3f, 0.4f);
+			Palette->Tokens.Plate = MakeToken(EThemeTokenRule::Mix, TEXT("accent"), 0.5f, TEXT("sub"));
+			Palette->Tokens.Plate.bOverride = true;
+			Palette->Tokens.Plate.Override = FLinearColor(0.1f, 0.2f, 0.3f, 0.4f);
 			const TMap<FName, FLinearColor> Colors = Palette->Resolve();
-			const FLinearColor* Fixed = Colors.Find(TEXT("fixed"));
-			if (!TestNotNull(TEXT("fixed is resolved"), Fixed)) return;
-			TestEqual(TEXT("fixed"), *Fixed, FLinearColor(0.1f, 0.2f, 0.3f, 0.4f));
+			const FLinearColor* Fixed = Colors.Find(TEXT("plate"));
+			if (!TestNotNull(TEXT("plate is resolved"), Fixed)) return;
+			TestEqual(TEXT("plate"), *Fixed, FLinearColor(0.1f, 0.2f, 0.3f, 0.4f));
 		});
 	});
 
 #if WITH_EDITOR
 	Describe("IsDataValid", [this]()
 	{
-		It("accepts swatches and tokens that name earlier entries", [this]()
+		It("accepts tokens that name a swatch or an earlier token, and a token with an Override", [this]()
 		{
-			UThemePaletteAsset* Palette = MakePalette();
-			Palette->Tokens.Add(MakeToken(TEXT("copy"), EThemeTokenRule::Same, TEXT("orange")));
-			Palette->Tokens.Add(MakeToken(TEXT("blend"), EThemeTokenRule::Mix, TEXT("copy"), 0.5f, TEXT("azure")));
-			FThemeToken& Fixed = Palette->Tokens.Add_GetRef(MakeToken(TEXT("fixed"), EThemeTokenRule::Same, NAME_None));
-			Fixed.bOverride = true;
+			UThemePaletteAsset* Palette = MakeValidPalette();
+			Palette->Tokens.Line = MakeToken(EThemeTokenRule::Mix, TEXT("plate"), 0.5f, TEXT("sub"));
+			Palette->Tokens.Dim = MakeToken(EThemeTokenRule::Same, NAME_None);
+			Palette->Tokens.Dim.bOverride = true;
 			FDataValidationContext Context;
 			TestTrue(TEXT("valid"), Palette->IsDataValid(Context) == EDataValidationResult::Valid);
 			TestEqual(TEXT("no errors"), static_cast<int32>(Context.GetNumErrors()), 0);
@@ -204,31 +238,23 @@ void FThemePaletteSpec::Define()
 
 		It("rejects a token that names a later token", [this]()
 		{
-			UThemePaletteAsset* Palette = MakePalette();
-			Palette->Tokens.Add(MakeToken(TEXT("early"), EThemeTokenRule::Same, TEXT("late")));
-			Palette->Tokens.Add(MakeToken(TEXT("late"), EThemeTokenRule::Same, TEXT("orange")));
+			UThemePaletteAsset* Palette = MakeValidPalette();
+			Palette->Tokens.Plate = MakeToken(EThemeTokenRule::Same, TEXT("line"));
 			TestOneError(TEXT("forward reference"), *Palette);
 		});
 
-		It("rejects a name used twice across swatches and tokens", [this]()
+		It("rejects a token with no source", [this]()
 		{
-			UThemePaletteAsset* Palette = MakePalette();
-			Palette->Tokens.Add(MakeToken(TEXT("orange"), EThemeTokenRule::Same, TEXT("azure")));
-			TestOneError(TEXT("duplicate"), *Palette);
+			UThemePaletteAsset* Palette = MakeValidPalette();
+			Palette->Tokens.Hair = FThemeToken();
+			TestOneError(TEXT("no source"), *Palette);
 		});
 
 		It("rejects a Mix without MixWith", [this]()
 		{
-			UThemePaletteAsset* Palette = MakePalette();
-			Palette->Tokens.Add(MakeToken(TEXT("blend"), EThemeTokenRule::Mix, TEXT("orange"), 0.5f));
+			UThemePaletteAsset* Palette = MakeValidPalette();
+			Palette->Tokens.LockSel = MakeToken(EThemeTokenRule::Mix, TEXT("accent"), 0.5f);
 			TestOneError(TEXT("mix without MixWith"), *Palette);
-		});
-
-		It("rejects an empty name", [this]()
-		{
-			UThemePaletteAsset* Palette = MakePalette();
-			Palette->Tokens.Add(MakeToken(NAME_None, EThemeTokenRule::Same, TEXT("orange")));
-			TestOneError(TEXT("empty name"), *Palette);
 		});
 	});
 #endif
@@ -242,11 +268,11 @@ void FThemePaletteSpec::Define()
 			Subsystem->OnPaletteChanged.AddDynamic(Listener, &USKKBFlowButtonTestListener::OnClicked);
 
 			Subsystem->SetPalette(MakePalette());
-			TestEqual(TEXT("first palette"), Subsystem->GetColor(TEXT("orange")), Orange);
+			TestEqual(TEXT("first palette"), Subsystem->GetColor(TEXT("accent")), Orange);
 			TestEqual(TEXT("one broadcast"), Listener->ClickCount, 1);
 
 			Subsystem->SetPalette(MakePalette(Azure));
-			TestEqual(TEXT("second palette"), Subsystem->GetColor(TEXT("orange")), Azure);
+			TestEqual(TEXT("second palette"), Subsystem->GetColor(TEXT("accent")), Azure);
 			TestEqual(TEXT("one more broadcast"), Listener->ClickCount, 2);
 		});
 
@@ -269,7 +295,7 @@ void FThemePaletteSpec::Define()
 		{
 			UMaterialParameterCollection* Collection = NewObject<UMaterialParameterCollection>(GetTransientPackage());
 			FCollectionVectorParameter& Parameter = Collection->VectorParameters.AddDefaulted_GetRef();
-			Parameter.ParameterName = TEXT("orange");
+			Parameter.ParameterName = TEXT("accent");
 			Parameter.DefaultValue = FLinearColor::Black;
 
 			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
@@ -289,10 +315,10 @@ void FThemePaletteSpec::Define()
 
 			FLinearColor OwnValue;
 			TestTrue(TEXT("own world has the parameter"),
-				OwnWorld->GetParameterCollectionInstance(Collection)->GetVectorParameterValue(TEXT("orange"), OwnValue));
+				OwnWorld->GetParameterCollectionInstance(Collection)->GetVectorParameterValue(TEXT("accent"), OwnValue));
 			TestEqual(TEXT("own world gets the palette colour"), OwnValue, Orange);
 			FLinearColor OtherValue;
-			OtherWorld->GetParameterCollectionInstance(Collection)->GetVectorParameterValue(TEXT("orange"), OtherValue);
+			OtherWorld->GetParameterCollectionInstance(Collection)->GetVectorParameterValue(TEXT("accent"), OtherValue);
 			TestEqual(TEXT("another game instance's world keeps the default"), OtherValue, FLinearColor::Black);
 		});
 	});
@@ -303,9 +329,9 @@ void FThemePaletteSpec::Define()
 		{
 			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
 			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
-			TestEqual(TEXT("linear colour"), UThemePaletteLibrary::GetThemeColor(nullptr, TEXT("orange")), Orange);
+			TestEqual(TEXT("linear colour"), UThemePaletteLibrary::GetThemeColor(nullptr, TEXT("accent")), Orange);
 			TestEqual(TEXT("slate colour"),
-				UThemePaletteLibrary::GetThemeSlateColor(nullptr, TEXT("orange")).GetSpecifiedColor(), Orange);
+				UThemePaletteLibrary::GetThemeSlateColor(nullptr, TEXT("accent")).GetSpecifiedColor(), Orange);
 		});
 	});
 }

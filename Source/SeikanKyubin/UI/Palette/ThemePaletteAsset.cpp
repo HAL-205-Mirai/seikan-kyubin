@@ -9,6 +9,16 @@ DEFINE_LOG_CATEGORY_STATIC(LogThemePalette, Log, All);
 
 namespace
 {
+	/** Calls Visit(name, value) for each field of the struct, in the order of the declaration. */
+	template <typename ValueType, typename StructType, typename VisitType>
+	void ForEachField(const StructType& Struct, VisitType Visit)
+	{
+		for (TFieldIterator<FStructProperty> Field(StructType::StaticStruct()); Field; ++Field)
+		{
+			Visit(Field->GetFName(), *Field->template ContainerPtrToValuePtr<ValueType>(&Struct));
+		}
+	}
+
 	FLinearColor LinearToSrgb(const FLinearColor& Linear)
 	{
 		return FLinearColor(UE::Color::EncodeSRGB(Linear.R), UE::Color::EncodeSRGB(Linear.G), UE::Color::EncodeSRGB(Linear.B), Linear.A);
@@ -48,40 +58,31 @@ namespace
 TMap<FName, FLinearColor> UThemePaletteAsset::Resolve() const
 {
 	TMap<FName, FLinearColor> Colors;
-	for (const FThemeSwatch& Swatch : Swatches)
-	{
-		Colors.Add(Swatch.Name, Swatch.Color);
-	}
-	for (const FThemeToken& Token : Tokens)
+	ForEachField<FLinearColor>(Swatches, [&Colors](FName Name, const FLinearColor& Color) { Colors.Add(Name, Color); });
+	ForEachField<FThemeToken>(Tokens, [&Colors](FName Name, const FThemeToken& Token)
 	{
 		if (Token.bOverride)
 		{
-			Colors.Add(Token.Name, Token.Override);
-			continue;
+			Colors.Add(Name, Token.Override);
+			return;
 		}
 		const FLinearColor* From = Colors.Find(Token.From);
 		if (!From)
 		{
-			continue;
+			return;
 		}
 		const FLinearColor* MixWith = Colors.Find(Token.MixWith);
 		const FLinearColor Color = ApplyRule(Token, *From, MixWith ? *MixWith : *From);
-		Colors.Add(Token.Name, Color);
-	}
+		Colors.Add(Name, Color);
+	});
 	return Colors;
 }
 
 TArray<FName> UThemePaletteAsset::GetTokenNameOptions() const
 {
 	TArray<FName> Names;
-	for (const FThemeSwatch& Swatch : Swatches)
-	{
-		Names.Add(Swatch.Name);
-	}
-	for (const FThemeToken& Token : Tokens)
-	{
-		Names.Add(Token.Name);
-	}
+	ForEachField<FLinearColor>(Swatches, [&Names](FName Name, const FLinearColor&) { Names.Add(Name); });
+	ForEachField<FThemeToken>(Tokens, [&Names](FName Name, const FThemeToken&) { Names.Add(Name); });
 	return Names;
 }
 
@@ -96,53 +97,34 @@ EDataValidationResult UThemePaletteAsset::IsDataValid(FDataValidationContext& Co
 	};
 
 	TSet<FName> EarlierNames;
-	auto AddName = [&EarlierNames, &AddError](FName Name, const FString& Entry)
-	{
-		if (Name.IsNone())
-		{
-			AddError(FString::Printf(TEXT("%s has no name."), *Entry));
-			return;
-		}
-		bool bAlreadyUsed = false;
-		EarlierNames.Add(Name, &bAlreadyUsed);
-		if (bAlreadyUsed)
-		{
-			AddError(FString::Printf(TEXT("%s: the name '%s' is used more than once."), *Entry, *Name.ToString()));
-		}
-	};
-	auto RequireEarlierName = [&EarlierNames, &AddError](FName Name, const TCHAR* Field, const FString& Entry)
+	auto RequireEarlierName = [&EarlierNames, &AddError](FName Name, const TCHAR* Field, FName Token)
 	{
 		if (!EarlierNames.Contains(Name))
 		{
-			AddError(FString::Printf(TEXT("%s: %s '%s' is not a swatch or an earlier token."), *Entry, Field, *Name.ToString()));
+			AddError(FString::Printf(TEXT("Token %s: %s '%s' is not a swatch or an earlier token."), *Token.ToString(), Field, *Name.ToString()));
 		}
 	};
 
-	for (int32 Index = 0; Index < Swatches.Num(); ++Index)
+	ForEachField<FLinearColor>(Swatches, [&EarlierNames](FName Name, const FLinearColor&) { EarlierNames.Add(Name); });
+	ForEachField<FThemeToken>(Tokens, [&EarlierNames, &RequireEarlierName, &AddError](FName Name, const FThemeToken& Token)
 	{
-		AddName(Swatches[Index].Name, FString::Printf(TEXT("Swatch %d"), Index));
-	}
-	for (int32 Index = 0; Index < Tokens.Num(); ++Index)
-	{
-		const FThemeToken& Token = Tokens[Index];
-		const FString Entry = FString::Printf(TEXT("Token %d"), Index);
 		if (!Token.bOverride)
 		{
-			RequireEarlierName(Token.From, TEXT("From"), Entry);
+			RequireEarlierName(Token.From, TEXT("From"), Name);
 			if (Token.Rule == EThemeTokenRule::Mix)
 			{
 				if (Token.MixWith.IsNone())
 				{
-					AddError(FString::Printf(TEXT("%s: Mix needs MixWith."), *Entry));
+					AddError(FString::Printf(TEXT("Token %s: Mix needs MixWith."), *Name.ToString()));
 				}
 				else
 				{
-					RequireEarlierName(Token.MixWith, TEXT("MixWith"), Entry);
+					RequireEarlierName(Token.MixWith, TEXT("MixWith"), Name);
 				}
 			}
 		}
-		AddName(Token.Name, Entry);
-	}
+		EarlierNames.Add(Name);
+	});
 
 	return CombineDataValidationResults(Super::IsDataValid(Context),
 		bValid ? EDataValidationResult::Valid : EDataValidationResult::Invalid);

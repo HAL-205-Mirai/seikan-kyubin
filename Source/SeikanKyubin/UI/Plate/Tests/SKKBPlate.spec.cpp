@@ -14,14 +14,14 @@ namespace SKKBPlateTest
 
 	FLinearColor GetTestColor(FName Token)
 	{
-		return Token == TEXT("orange") ? Orange : Token == TEXT("azure") ? Azure : FLinearColor(1.f, 0.f, 1.f, 1.f);
+		return Token == TEXT("accent") ? Orange : Token == TEXT("sub") ? Azure : FLinearColor(1.f, 0.f, 1.f, 1.f);
 	}
 
 	UThemePaletteAsset* MakePalette()
 	{
 		UThemePaletteAsset* Palette = NewObject<UThemePaletteAsset>(GetTransientPackage());
-		Palette->Swatches.Add({TEXT("orange"), Orange});
-		Palette->Swatches.Add({TEXT("azure"), Azure});
+		Palette->Swatches.Accent = Orange;
+		Palette->Swatches.Sub = Azure;
 		return Palette;
 	}
 
@@ -31,7 +31,7 @@ namespace SKKBPlateTest
 		Style->Fill.bEnabled = true;
 		Style->Fill.Token = FillToken;
 		Style->SelectionFill.bEnabled = true;
-		Style->SelectionFill.Token = TEXT("azure");
+		Style->SelectionFill.Token = TEXT("sub");
 		Style->SelectionFill.Radius = SelectionRadius;
 		Style->Border.Thickness = SelectionRadius * 4.f;
 		return Style;
@@ -67,7 +67,7 @@ void FSKKBPlateSpec::Define()
 		{
 			USKKBPlateStyle* Style = NewObject<USKKBPlateStyle>(GetTransientPackage());
 			Style->Border.bEnabled = true;
-			Style->Border.Token = TEXT("orange");
+			Style->Border.Token = TEXT("accent");
 			Style->Border.Opacity = 0.5f;
 			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, &GetTestColor);
 			TestColor(TEXT("border"), Params.Color(ESKKBPlateColor::Border), FLinearColor(1.f, 0.2f, 0.f, 0.4f));
@@ -76,7 +76,7 @@ void FSKKBPlateSpec::Define()
 		It("gives a disabled layer its token's colour with alpha 0, so a blend keeps the hue", [this]()
 		{
 			USKKBPlateStyle* Style = NewObject<USKKBPlateStyle>(GetTransientPackage());
-			Style->Stripes.Token = TEXT("azure");
+			Style->Stripes.Token = TEXT("sub");
 			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, &GetTestColor);
 			TestColor(TEXT("stripes"), Params.Color(ESKKBPlateColor::Stripes), FLinearColor(0.f, 0.2f, 1.f, 0.f));
 		});
@@ -118,8 +118,8 @@ void FSKKBPlateSpec::Define()
 	{
 		It("moves every value by Alpha and the selection radius by SelectionAlpha", [this]()
 		{
-			const FSKKBPlateParams From = SKKBPlate::Resolve(MakeStyle(TEXT("orange"), 0.f), &GetTestColor);
-			const FSKKBPlateParams To = SKKBPlate::Resolve(MakeStyle(TEXT("azure"), 1.f), &GetTestColor);
+			const FSKKBPlateParams From = SKKBPlate::Resolve(MakeStyle(TEXT("accent"), 0.f), &GetTestColor);
+			const FSKKBPlateParams To = SKKBPlate::Resolve(MakeStyle(TEXT("sub"), 1.f), &GetTestColor);
 
 			const FSKKBPlateParams Start = SKKBPlate::Lerp(From, To, 0.f, 0.f);
 			TestColor(TEXT("fill at 0"), Start.Color(ESKKBPlateColor::Fill), Orange);
@@ -142,9 +142,9 @@ void FSKKBPlateSpec::Define()
 			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
 			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
 
-			USKKBPlateStyle* Off = MakeStyle(TEXT("orange"), 0.f);
+			USKKBPlateStyle* Off = MakeStyle(TEXT("accent"), 0.f);
 			Off->SelectionFill.bEnabled = false;
-			USKKBPlateStyle* On = MakeStyle(TEXT("orange"), 1.f);
+			USKKBPlateStyle* On = MakeStyle(TEXT("accent"), 1.f);
 			const float FrameSeconds = 1.f / 60.f;
 
 			USKKBPlate* Plate = NewObject<USKKBPlate>(GetTransientPackage());
@@ -175,10 +175,10 @@ void FSKKBPlateSpec::Define()
 
 		It("still blends between two styles that both show the fill", [this]()
 		{
-			USKKBPlateStyle* OrangeFill = MakeStyle(TEXT("orange"), 1.f);
-			OrangeFill->SelectionFill.Token = TEXT("orange");
+			USKKBPlateStyle* OrangeFill = MakeStyle(TEXT("accent"), 1.f);
+			OrangeFill->SelectionFill.Token = TEXT("accent");
 			const FSKKBPlateParams From = SKKBPlate::Resolve(OrangeFill, &GetTestColor);
-			const FSKKBPlateParams To = SKKBPlate::Resolve(MakeStyle(TEXT("orange"), 1.f), &GetTestColor);
+			const FSKKBPlateParams To = SKKBPlate::Resolve(MakeStyle(TEXT("accent"), 1.f), &GetTestColor);
 			TestColor(TEXT("halfway"), SKKBPlate::Lerp(From, To, 0.5f, 0.5f).Color(ESKKBPlateColor::SelectionFill), FLinearColor(0.5f, 0.2f, 0.5f, 0.65f));
 		});
 	});
@@ -191,7 +191,7 @@ void FSKKBPlateSpec::Define()
 			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
 
 			USKKBPlate* Plate = NewObject<USKKBPlate>(GetTransientPackage());
-			Plate->SetStyle(MakeStyle(TEXT("orange"), 1.f));
+			Plate->SetStyle(MakeStyle(TEXT("accent"), 1.f));
 			TestColor(TEXT("fill"), Plate->GetParams().Color(ESKKBPlateColor::Fill), Orange);
 			TestEqual(TEXT("selection radius"), Plate->GetParams().Scalar(ESKKBPlateScalar::SelectionRadius), 1.f);
 		});
@@ -202,8 +202,8 @@ void FSKKBPlateSpec::Define()
 			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
 
 			USKKBPlate* Plate = NewObject<USKKBPlate>(GetTransientPackage());
-			Plate->SetStyle(MakeStyle(TEXT("orange"), 0.f));
-			Plate->TransitionTo(MakeStyle(TEXT("azure"), 1.f), 0.2f, 0.4f);
+			Plate->SetStyle(MakeStyle(TEXT("accent"), 0.f));
+			Plate->TransitionTo(MakeStyle(TEXT("sub"), 1.f), 0.2f, 0.4f);
 
 			Plate->Advance(0.1f);
 			TestColor(TEXT("fill halfway"), Plate->GetParams().Color(ESKKBPlateColor::Fill), FLinearColor(0.5f, 0.2f, 0.5f, 0.65f));
@@ -223,9 +223,9 @@ void FSKKBPlateSpec::Define()
 			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
 
 			USKKBPlate* Plate = NewObject<USKKBPlate>(GetTransientPackage());
-			USKKBPlateStyle* OrangeStyle = MakeStyle(TEXT("orange"), 0.f);
+			USKKBPlateStyle* OrangeStyle = MakeStyle(TEXT("accent"), 0.f);
 			Plate->SetStyle(OrangeStyle);
-			Plate->TransitionTo(MakeStyle(TEXT("azure"), 0.f), 0.2f, 0.2f);
+			Plate->TransitionTo(MakeStyle(TEXT("sub"), 0.f), 0.2f, 0.2f);
 			Plate->Advance(0.1f);
 			Plate->TransitionTo(OrangeStyle, 0.2f, 0.2f);
 			TestColor(TEXT("fill right after"), Plate->GetParams().Color(ESKKBPlateColor::Fill), FLinearColor(0.5f, 0.2f, 0.5f, 0.65f));
