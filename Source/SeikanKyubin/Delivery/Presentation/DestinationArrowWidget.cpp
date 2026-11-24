@@ -8,6 +8,8 @@
 #include "Delivery/Presentation/DestinationArrowLook.h"
 #include "Delivery/Presentation/DestinationArrowPose.h"
 #include "Delivery/Presentation/DestinationGuide.h"
+#include "Delivery/Round/CargoShotComponent.h"
+#include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "GameFramework/PlayerController.h"
@@ -129,10 +131,19 @@ TOptional<FVector> UDestinationArrowWidget::FindDirectionInCameraSpace() const
 	{
 		return {};
 	}
-	TArray<FVector> StopLocations;
-	for (const FDeliveryPlaceRef& Stop : DestinationGuide::CurrentStops(GameState->GetOrderBoard()->GetOrders()))
+	TArray<FOrderId> OrdersInFlight;
+	for (const FCargoShot& Shot : GameState->GetCargoShot()->GetShots())
 	{
-		if (const APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(GetWorld(), Stop.SystemId, Stop.PlanetId))
+		OrdersInFlight.Add(Shot.OrderId);
+	}
+	TArray<FVector> StopLocations;
+	for (const DestinationGuide::FStop& Stop : DestinationGuide::CurrentStops(GameState->GetOrderBoard()->GetOrders(), OrdersInFlight))
+	{
+		if (Stop.Kind == DestinationGuide::EStopKind::ShootingGate)
+		{
+			StopLocations.Append(GameState->GetDeliveryRouter()->GetShootingGateLocations());
+		}
+		else if (const APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(GetWorld(), Stop.Place.SystemId, Stop.Place.PlanetId))
 		{
 			StopLocations.Add(Planet->GetActorLocation());
 		}

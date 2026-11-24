@@ -33,6 +33,10 @@ void USlowMotionComponent::HandleFact(const FDeliveryFact& Fact)
 	{
 		Play(CargoType ? CargoType->DeliverySlowMotion.Get() : nullptr);
 	}
+	else if (Fact.Type == DeliveryTags::CargoLaunched)
+	{
+		Play(CargoType ? CargoType->LaunchSlowMotion.Get() : nullptr);
+	}
 	else if (Fact.Type == DeliveryTags::CargoDropped)
 	{
 		Stop();

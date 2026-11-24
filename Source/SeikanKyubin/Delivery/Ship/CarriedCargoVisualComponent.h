@@ -25,7 +25,8 @@ struct FCarriedCargoMesh
 /**
  * Shows each carried item as a static mesh on the ship's visual root, from the item type's Look. When the type has a
  * pickup or delivery motion and the place's planet exists, the owner's UCargoHandoverMotionComponent plays it with
- * the mesh; a delivered mesh is handed over to it instead of being destroyed.
+ * the mesh; a delivered mesh is handed over to it instead of being destroyed. A dropped or launched mesh is destroyed
+ * at once and cancels a running motion.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API UCarriedCargoVisualComponent : public UActorComponent, public ICargoCarrierVisual

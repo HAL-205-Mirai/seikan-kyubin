@@ -450,6 +450,7 @@ void FSKKBScoreComponentSpec::Define()
 			}
 
 			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoPickedUp, Ship, FOrderId{ 1 }));
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoLaunched, Ship, FOrderId{ 1 }));
 			TestEqual(TEXT("nothing is queued"), Component->GetPendingDeliveriesForTest().Num(), 0);
 		});
 

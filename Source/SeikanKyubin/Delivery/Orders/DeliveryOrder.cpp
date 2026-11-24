@@ -63,6 +63,14 @@ bool UDeliveryOrder::AreAllDestinationsServed() const
 	return !Destinations.ContainsByPredicate([](const FDeliveryDestination& Destination) { return !Destination.bServed; });
 }
 
+const FDeliveryDestination* UDeliveryOrder::FindUnservedDestination(EDestinationKind Kind) const
+{
+	return Destinations.FindByPredicate([Kind](const FDeliveryDestination& Destination)
+	{
+		return !Destination.bServed && Destination.Kind == Kind;
+	});
+}
+
 int32 UDeliveryOrder::FindUnservedDestinationIndex(EDestinationKind Kind, const FDeliveryPlaceRef& Place) const
 {
 	return Destinations.IndexOfByPredicate([Kind, &Place](const FDeliveryDestination& Destination)

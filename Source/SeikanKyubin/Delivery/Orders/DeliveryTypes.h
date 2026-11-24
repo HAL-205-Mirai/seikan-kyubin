@@ -35,7 +35,9 @@ struct FDeliveryPlaceRef
 UENUM()
 enum class EDestinationKind : uint8
 {
-	ShipArrival
+	ShipArrival,
+	/** Served when the cargo a shooting gate launched reaches the place's planet. */
+	GateShot
 };
 
 USTRUCT()

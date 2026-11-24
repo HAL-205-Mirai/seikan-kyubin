@@ -206,6 +206,21 @@ void FCarriedCargoVisualSpec::Define()
 			TestEqual(TEXT("cargo meshes"), GetShipCargoMeshes().Num(), 0);
 		});
 
+		It("destroys a launched mesh at once without the delivery motion, and cancels the pickup motion", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			CubeCargo->PickupMotion = MakeMotion(ECargoTravel::FromSurface);
+			CubeCargo->DeliveryMotion = MakeMotion(ECargoTravel::ToSurface);
+			Ship->CarriedCargoVisual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
+			TestTrue(TEXT("pickup motion playing"), Ship->CargoHandoverMotion->IsPlaying());
+			Ship->CarriedCargoVisual->DetachCargo(FCargoItemId{ 1 }, ECargoDetachReason::Launched, PlanetPlace);
+			TestFalse(TEXT("no motion"), Ship->CargoHandoverMotion->IsPlaying());
+			TestEqual(TEXT("cargo meshes"), GetShipCargoMeshes().Num(), 0);
+		});
+
 		It("plays no motion when the place's planet is not found", [this]()
 		{
 			if (!Ship)

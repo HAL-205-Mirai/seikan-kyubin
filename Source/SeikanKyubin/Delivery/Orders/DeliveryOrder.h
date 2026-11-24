@@ -24,6 +24,8 @@ public:
 
 	bool HasUnservedDestination(EDestinationKind Kind, const FDeliveryPlaceRef& Place) const;
 	bool AreAllDestinationsServed() const;
+	/** The first unserved destination of Kind, at any place; null when there is none. */
+	const FDeliveryDestination* FindUnservedDestination(EDestinationKind Kind) const;
 
 	FOrderId GetId() const { return Id; }
 	EOrderState GetState() const { return State; }

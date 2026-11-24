@@ -4,22 +4,23 @@
 
 namespace DestinationGuide
 {
-	TArray<FDeliveryPlaceRef> CurrentStops(const TArray<TObjectPtr<UDeliveryOrder>>& Orders)
+	TArray<FStop> CurrentStops(const TArray<TObjectPtr<UDeliveryOrder>>& Orders, TConstArrayView<FOrderId> OrdersInFlight)
 	{
-		TArray<FDeliveryPlaceRef> Stops;
+		TArray<FStop> Stops;
 		for (const UDeliveryOrder* Order : Orders)
 		{
 			if (Order->GetState() == EOrderState::Offered)
 			{
-				Stops.Add(Order->GetPickupPlace());
+				Stops.Add({ EStopKind::Planet, Order->GetPickupPlace() });
 			}
-			else if (Order->GetState() == EOrderState::Carrying)
+			else if (Order->GetState() == EOrderState::Carrying && !OrdersInFlight.Contains(Order->GetId()))
 			{
 				for (const FDeliveryDestination& Destination : Order->GetDestinations())
 				{
 					if (!Destination.bServed)
 					{
-						Stops.Add(Destination.Place);
+						const EStopKind Kind = Destination.Kind == EDestinationKind::GateShot ? EStopKind::ShootingGate : EStopKind::Planet;
+						Stops.Add({ Kind, Destination.Place });
 					}
 				}
 			}

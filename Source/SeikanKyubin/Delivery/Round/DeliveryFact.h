@@ -19,9 +19,9 @@ struct FDeliveryFact
 	double TimeS = 0.0;
 };
 
-/** Location is the ship's, or zero without a ship; TimeS is the world's time. */
+/** Location defaults to the ship's, or zero without a ship; TimeS is the world's time. */
 inline FDeliveryFact MakeDeliveryFact(const UWorld* World, const FGameplayTag& Type, APawn* Ship, FOrderId OrderId,
-	const UCargoTypeDefinition* CargoType, const FDeliveryPlaceRef& Place)
+	const UCargoTypeDefinition* CargoType, const FDeliveryPlaceRef& Place, const TOptional<FVector>& Location = {})
 {
 	FDeliveryFact Fact;
 	Fact.Type = Type;
@@ -29,7 +29,7 @@ inline FDeliveryFact MakeDeliveryFact(const UWorld* World, const FGameplayTag& T
 	Fact.OrderId = OrderId;
 	Fact.CargoType = CargoType;
 	Fact.Place = Place;
-	Fact.Location = Ship ? Ship->GetActorLocation() : FVector::ZeroVector;
+	Fact.Location = Location.Get(Ship ? Ship->GetActorLocation() : FVector::ZeroVector);
 	Fact.TimeS = World ? World->GetTimeSeconds() : 0.0;
 	return Fact;
 }

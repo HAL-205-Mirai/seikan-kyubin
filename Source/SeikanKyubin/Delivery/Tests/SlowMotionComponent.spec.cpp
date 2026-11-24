@@ -113,6 +113,16 @@ void FSlowMotionComponentSpec::Define()
 		TestEqual(TEXT("time dilation"), TimeDilation(), DeliveryPreset->TimeScale, KINDA_SMALL_NUMBER);
 	});
 
+	It("plays the launch preset on the player's Cargo.Launched fact", [this]()
+	{
+		USlowMotionPreset* LaunchPreset = MakePreset(0.3f, 0.5f);
+		SpecialCargo->LaunchSlowMotion = LaunchPreset;
+		PublishFact(DeliveryTags::CargoLaunched, PlayerShip, SpecialCargo);
+		TestTrue(TEXT("playing"), SlowMotion->IsPlaying());
+		SlowMotion->Advance(0.2f);
+		TestEqual(TEXT("time dilation"), TimeDilation(), LaunchPreset->TimeScale, KINDA_SMALL_NUMBER);
+	});
+
 	It("leaves the time dilation alone for a cargo type without a preset", [this]()
 	{
 		const UCargoTypeDefinition* PlainCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());

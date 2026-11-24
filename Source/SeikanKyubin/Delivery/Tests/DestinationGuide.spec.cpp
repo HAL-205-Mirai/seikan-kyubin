@@ -14,31 +14,44 @@ BEGIN_DEFINE_SPEC(FDestinationGuideSpec, "SKKB.Delivery.DestinationGuide",
 	const FDeliveryPlaceRef PlanetC{ TEXT("DA_StellarSystem_Test"), TEXT("PlanetC") };
 	const FDeliveryPlaceRef PlanetD{ TEXT("DA_StellarSystem_Test"), TEXT("PlanetD") };
 
-	UDeliveryOrder* MakeOrder(const FDeliveryPlaceRef& Pickup, const FDeliveryPlaceRef& Dropoff) const
+	UDeliveryOrder* MakeOrder(const FDeliveryPlaceRef& Pickup, const FDeliveryPlaceRef& Dropoff,
+		EDestinationKind Kind = EDestinationKind::ShipArrival, int32 IdValue = 1) const
 	{
 		FDeliveryDestination Destination;
-		Destination.Kind = EDestinationKind::ShipArrival;
+		Destination.Kind = Kind;
 		Destination.Place = Dropoff;
 		UDeliveryOrder* Order = NewObject<UDeliveryOrder>(GetTransientPackage());
-		Order->Initialize(FOrderId{ 1 }, nullptr, Pickup, Destination);
+		Order->Initialize(FOrderId{ IdValue }, nullptr, Pickup, Destination);
 		return Order;
 	}
 
-	UDeliveryOrder* MakeCarryingOrder(const FDeliveryPlaceRef& Pickup, const FDeliveryPlaceRef& Dropoff) const
+	UDeliveryOrder* MakeCarryingOrder(const FDeliveryPlaceRef& Pickup, const FDeliveryPlaceRef& Dropoff,
+		EDestinationKind Kind = EDestinationKind::ShipArrival, int32 IdValue = 1) const
 	{
-		UDeliveryOrder* Order = MakeOrder(Pickup, Dropoff);
+		UDeliveryOrder* Order = MakeOrder(Pickup, Dropoff, Kind, IdValue);
 		Order->TryPickUp();
 		return Order;
 	}
 
-	void ExpectStops(const TCHAR* What, const TArray<TObjectPtr<UDeliveryOrder>>& Orders, const TArray<FDeliveryPlaceRef>& Expected)
+	static DestinationGuide::FStop PlanetStop(const FDeliveryPlaceRef& Place)
 	{
-		const TArray<FDeliveryPlaceRef> Stops = DestinationGuide::CurrentStops(Orders);
+		return { DestinationGuide::EStopKind::Planet, Place };
+	}
+
+	static DestinationGuide::FStop GateStop(const FDeliveryPlaceRef& Target)
+	{
+		return { DestinationGuide::EStopKind::ShootingGate, Target };
+	}
+
+	void ExpectStops(const TCHAR* What, const TArray<TObjectPtr<UDeliveryOrder>>& Orders, const TArray<DestinationGuide::FStop>& Expected,
+		TConstArrayView<FOrderId> OrdersInFlight = {})
+	{
+		const TArray<DestinationGuide::FStop> Stops = DestinationGuide::CurrentStops(Orders, OrdersInFlight);
 		if (TestEqual(*FString::Printf(TEXT("%s: count"), What), Stops.Num(), Expected.Num()))
 		{
 			for (int32 Index = 0; Index < Expected.Num(); ++Index)
 			{
-				TestTrue(*FString::Printf(TEXT("%s: stop %d is %s"), What, Index, *Expected[Index].PlanetId.ToString()), Stops[Index] == Expected[Index]);
+				TestTrue(*FString::Printf(TEXT("%s: stop %d is %s"), What, Index, *Expected[Index].Place.PlanetId.ToString()), Stops[Index] == Expected[Index]);
 			}
 		}
 	}
@@ -56,12 +69,31 @@ void FDestinationGuideSpec::Define()
 
 		It("gives an Offered order's pickup place", [this]()
 		{
-			ExpectStops(TEXT("offered"), { MakeOrder(PlanetA, PlanetB) }, { PlanetA });
+			ExpectStops(TEXT("offered"), { MakeOrder(PlanetA, PlanetB) }, { PlanetStop(PlanetA) });
 		});
 
 		It("gives a Carrying order's unserved destination", [this]()
 		{
-			ExpectStops(TEXT("carrying"), { MakeCarryingOrder(PlanetA, PlanetB) }, { PlanetB });
+			ExpectStops(TEXT("carrying"), { MakeCarryingOrder(PlanetA, PlanetB) }, { PlanetStop(PlanetB) });
+		});
+
+		It("gives an Offered GateShot order's pickup planet", [this]()
+		{
+			ExpectStops(TEXT("offered gate shot"), { MakeOrder(PlanetA, PlanetB, EDestinationKind::GateShot) }, { PlanetStop(PlanetA) });
+		});
+
+		It("gives the shooting gate for a Carrying order's unserved GateShot destination", [this]()
+		{
+			ExpectStops(TEXT("carrying gate shot"), { MakeCarryingOrder(PlanetA, PlanetB, EDestinationKind::GateShot) }, { GateStop(PlanetB) });
+		});
+
+		It("gives no stop for an order whose cargo is in flight", [this]()
+		{
+			const TArray<TObjectPtr<UDeliveryOrder>> Orders = {
+				MakeCarryingOrder(PlanetA, PlanetB, EDestinationKind::GateShot, 1),
+				MakeOrder(PlanetC, PlanetD, EDestinationKind::ShipArrival, 2)
+			};
+			ExpectStops(TEXT("in flight"), Orders, { PlanetStop(PlanetC) }, { FOrderId{ 1 } });
 		});
 
 		It("skips a Carrying order's served destination", [this]()
@@ -73,7 +105,8 @@ void FDestinationGuideSpec::Define()
 
 		It("gives the stops of every order in board order", [this]()
 		{
-			ExpectStops(TEXT("mixed"), { MakeOrder(PlanetA, PlanetB), MakeCarryingOrder(PlanetC, PlanetD) }, { PlanetA, PlanetD });
+			ExpectStops(TEXT("mixed"), { MakeOrder(PlanetA, PlanetB), MakeCarryingOrder(PlanetC, PlanetD) },
+				{ PlanetStop(PlanetA), PlanetStop(PlanetD) });
 		});
 	});
 

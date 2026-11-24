@@ -15,7 +15,9 @@ class UCargoCarrierVisual : public UInterface
 enum class ECargoDetachReason : uint8
 {
 	Delivered,
-	Dropped
+	Dropped,
+	/** A shooting gate took the cargo; it flies on without the ship. */
+	Launched
 };
 
 /** How a ship shows the cargo its hold carries. At is the place of the pickup or the delivery. */

@@ -1,6 +1,7 @@
 #include "Delivery/Ship/CargoHoldComponent.h"
 
 #include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
@@ -82,6 +83,10 @@ void UCargoHoldComponent::HandleFact(const FDeliveryFact& Fact)
 	{
 		Unload(Fact.OrderId, ECargoDetachReason::Dropped, Fact.Place);
 	}
+	else if (Fact.Type == DeliveryTags::CargoLaunched)
+	{
+		Unload(Fact.OrderId, ECargoDetachReason::Launched, Fact.Place);
+	}
 }
 
 void UCargoHoldComponent::BeginPlay()
@@ -127,5 +132,9 @@ void UCargoHoldComponent::HandleOwnerReset()
 	for (const FCargoItem& Item : HeldItems)
 	{
 		Board->ReturnToOffered(Item.OrderId, Cast<APawn>(GetOwner()));
+	}
+	if (UCargoShotComponent* CargoShots = GameState->FindComponentByClass<UCargoShotComponent>())
+	{
+		CargoShots->CancelShotsOf(Cast<APawn>(GetOwner()));
 	}
 }

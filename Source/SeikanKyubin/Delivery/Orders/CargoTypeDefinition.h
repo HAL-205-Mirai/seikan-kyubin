@@ -5,6 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "CargoTypeDefinition.generated.h"
 
+class UCargoShotMotion;
 class UMaterialInterface;
 class USlowMotionPreset;
 class USpinHandoverMotion;
@@ -46,4 +47,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USpinHandoverMotion> PickupMotion;
 	/** Ship spin and cargo travel when the player's ship delivers this cargo; empty plays none. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USpinHandoverMotion> DeliveryMotion;
+	/** How the cargo flies to its planet when a shooting gate launches it; empty lands it at once. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<UCargoShotMotion> ShotMotion;
+	/** Slow motion when a shooting gate launches this cargo from the player's ship; empty plays none. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USlowMotionPreset> LaunchSlowMotion;
 };

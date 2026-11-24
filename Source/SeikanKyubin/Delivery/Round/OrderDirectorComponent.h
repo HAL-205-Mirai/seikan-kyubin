@@ -2,14 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "Delivery/Orders/DeliveryTypes.h"
+#include "Delivery/Orders/OrderStrategy.h"
 #include "OrderDirectorComponent.generated.h"
 
 class UOrderDirectorConfig;
 
 /**
  * Keeps the owner's UOrderBoardComponent supplied: whenever the board is empty, it collects the capturable planets of
- * Config's allowed systems and adds the order Config's strategy makes from them.
+ * the world and adds the order one of Config's strategies makes from them.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API UOrderDirectorComponent : public UActorComponent
@@ -24,8 +24,8 @@ public:
 	/** Adds one order when the board is empty and Config can make one; true when an order was added. */
 	bool TryOfferOrder();
 
-	/** Every capturable planet of every system in the world whose definition is in Config's AllowedSystems. */
-	TArray<FDeliveryPlaceRef> CollectCandidates() const;
+	/** The capturable planets of the world, those of Config's AllowedSystems apart, and whether a shooting gate is registered. */
+	FOrderCandidates CollectCandidates() const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -42,12 +42,18 @@ private:
 		NoDraft
 	};
 
-	void WarnOnce(EOfferBlock Block, int32 CandidateCount);
+	/** The indices of Config's strategies to try for the next order, first choice first; only entries with a strategy. */
+	TArray<int32> PickStrategyOrder();
 
-	/** The allowed systems and the strategy; without it no order is offered. */
+	void WarnOnce(EOfferBlock Block, int32 CandidateCount);
+	void WarnNoShootingGateOnce(const UOrderStrategy& Strategy);
+
+	/** The allowed systems and the strategies; without it no order is offered. */
 	UPROPERTY(EditDefaultsOnly, Category = "Delivery")
 	TObjectPtr<UOrderDirectorConfig> Config;
 
 	FRandomStream Stream;
 	EOfferBlock WarnedBlock = EOfferBlock::None;
+	bool bOfferedAnyOrder = false;
+	bool bWarnedNoShootingGate = false;
 };

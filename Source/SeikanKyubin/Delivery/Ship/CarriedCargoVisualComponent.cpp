@@ -42,7 +42,7 @@ void UCarriedCargoVisualComponent::AttachCargo(const FCargoItem& Item, const FDe
 
 void UCarriedCargoVisualComponent::DetachCargo(FCargoItemId ItemId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At)
 {
-	if (Reason == ECargoDetachReason::Dropped)
+	if (Reason == ECargoDetachReason::Dropped || Reason == ECargoDetachReason::Launched)
 	{
 		if (UCargoHandoverMotionComponent* Motion = GetOwner()->FindComponentByClass<UCargoHandoverMotionComponent>())
 		{

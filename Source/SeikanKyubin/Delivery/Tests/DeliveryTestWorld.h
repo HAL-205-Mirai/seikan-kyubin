@@ -4,6 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
@@ -18,6 +19,7 @@ namespace DeliveryTest
 		UDeliveryEventsComponent* Events = nullptr;
 		UOrderBoardComponent* Board = nullptr;
 		UDeliveryRouterComponent* Router = nullptr;
+		UCargoShotComponent* Shots = nullptr;
 	};
 
 	inline FDeliveryPlaceRef MakePlace(FName PlanetId)
@@ -30,6 +32,14 @@ namespace DeliveryTest
 		FDeliveryDestination Destination;
 		Destination.Kind = EDestinationKind::ShipArrival;
 		Destination.Place = MakePlace(PlanetId);
+		return Destination;
+	}
+
+	inline FDeliveryDestination MakeGateShot(FName SystemId, FName PlanetId)
+	{
+		FDeliveryDestination Destination;
+		Destination.Kind = EDestinationKind::GateShot;
+		Destination.Place = { SystemId, PlanetId };
 		return Destination;
 	}
 
@@ -52,6 +62,7 @@ namespace DeliveryTest
 		Round.Events = AddComponent<UDeliveryEventsComponent>(*Holder);
 		Round.Board = AddComponent<UOrderBoardComponent>(*Holder);
 		Round.Router = AddComponent<UDeliveryRouterComponent>(*Holder);
+		Round.Shots = AddComponent<UCargoShotComponent>(*Holder);
 		return Round;
 	}
 }

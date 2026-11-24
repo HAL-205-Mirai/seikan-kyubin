@@ -4,6 +4,8 @@
 #include "GameFramework/GameStateBase.h"
 #include "SKKBGameState.generated.h"
 
+class UCargoShotComponent;
+class UCargoShotVisualComponent;
 class UDeliveryEventsComponent;
 class UDeliveryRouterComponent;
 class UOrderBoardComponent;
@@ -24,6 +26,8 @@ public:
 	UOrderBoardComponent* GetOrderBoard() const { return OrderBoard; }
 	UDeliveryRouterComponent* GetDeliveryRouter() const { return DeliveryRouter; }
 	UOrderDirectorComponent* GetOrderDirector() const { return OrderDirector; }
+	UCargoShotComponent* GetCargoShot() const { return CargoShot; }
+	UCargoShotVisualComponent* GetCargoShotVisual() const { return CargoShotVisual; }
 	USpecialCargoRunComponent* GetSpecialCargoRun() const { return SpecialCargoRun; }
 	USlowMotionComponent* GetSlowMotion() const { return SlowMotion; }
 
@@ -39,6 +43,12 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TObjectPtr<UOrderDirectorComponent> OrderDirector;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TObjectPtr<UCargoShotComponent> CargoShot;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TObjectPtr<UCargoShotVisualComponent> CargoShotVisual;
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TObjectPtr<USpecialCargoRunComponent> SpecialCargoRun;

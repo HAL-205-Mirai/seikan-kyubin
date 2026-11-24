@@ -13,7 +13,8 @@ struct FDeliveryFact;
 
 /**
  * The cargo a ship carries, in slots by cargo type's SlotTag. It follows the round's facts about its owner: a pickup
- * loads, a delivery or drop unloads. A reset of the owner ship returns every held order to Offered.
+ * loads, a delivery, drop or launch unloads. A reset of the owner ship returns every held order to Offered and
+ * cancels the shots the ship launched, which returns their orders to Offered too.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API UCargoHoldComponent : public UActorComponent

@@ -68,10 +68,22 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	else if (Fact.Type == DeliveryTags::CargoPickedUp)
 	{
 		DestroySite();
-		const FDeliveryPlaceRef& Dropoff = Order->GetDestinations()[0].Place;
-		UE_LOG(LogSpecialCargo, Log, TEXT("Picked up at %s; deliver to %s"),
-			*Fact.Place.PlanetId.ToString(), *Dropoff.PlanetId.ToString());
-		SpawnSite(EDeliverySitePurpose::Dropoff, Fact.OrderId, Dropoff);
+		const FDeliveryDestination& Destination = Order->GetDestinations()[0];
+		if (Destination.Kind == EDestinationKind::ShipArrival)
+		{
+			UE_LOG(LogSpecialCargo, Log, TEXT("Picked up at %s; deliver to %s"),
+				*Fact.Place.PlanetId.ToString(), *Destination.Place.PlanetId.ToString());
+			SpawnSite(EDeliverySitePurpose::Dropoff, Fact.OrderId, Destination.Place);
+		}
+		else
+		{
+			UE_LOG(LogSpecialCargo, Log, TEXT("Picked up at %s; fly through the shooting gate to send it to %s"),
+				*Fact.Place.PlanetId.ToString(), *Destination.Place.PlanetId.ToString());
+		}
+	}
+	else if (Fact.Type == DeliveryTags::CargoLaunched)
+	{
+		UE_LOG(LogSpecialCargo, Log, TEXT("Launched through the shooting gate to %s"), *Fact.Place.PlanetId.ToString());
 	}
 	else if (Fact.Type == DeliveryTags::CargoDelivered)
 	{

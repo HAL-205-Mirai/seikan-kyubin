@@ -140,6 +140,26 @@ void FCargoHoldSpec::Define()
 		TestEqual(TEXT("items"), Hold->GetItems().Num(), 0);
 	});
 
+	It("unloads on a Cargo.Launched fact for its owner, and the later Cargo.Delivered is harmless", [this]()
+	{
+		UCargoCarrierVisualRecorder* Recorder = NewObject<UCargoCarrierVisualRecorder>(GetTransientPackage());
+		Hold->SetVisual(TScriptInterface<ICargoCarrierVisual>(Recorder));
+		Hold->Load(SpecialCargo, FOrderId{ 1 }, PlanetA);
+		Hold->HandleFact(MakeFact(DeliveryTags::CargoLaunched, OtherShip, FOrderId{ 1 }));
+		TestNotNull(TEXT("other ship's launch ignored"), Hold->FindItemOfOrder(FOrderId{ 1 }));
+
+		Hold->HandleFact(MakeFact(DeliveryTags::CargoLaunched, Owner, FOrderId{ 1 }));
+		TestEqual(TEXT("items"), Hold->GetItems().Num(), 0);
+		TestTrue(TEXT("room for a new cargo"), Hold->CanAccept(SpecialCargo));
+		if (TestEqual(TEXT("detached"), Recorder->DetachReasons.Num(), 1))
+		{
+			TestTrue(TEXT("launched"), Recorder->DetachReasons[0] == ECargoDetachReason::Launched);
+		}
+
+		Hold->HandleFact(MakeFact(DeliveryTags::CargoDelivered, Owner, FOrderId{ 1 }));
+		TestEqual(TEXT("no second detach"), Recorder->DetachReasons.Num(), 1);
+	});
+
 	Describe("with a carrier visual", [this]()
 	{
 		It("attaches the loaded item", [this]()

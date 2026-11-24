@@ -1,5 +1,7 @@
 #include "Flight/Game/SKKBGameState.h"
 
+#include "Delivery/Presentation/CargoShotVisualComponent.h"
+#include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
@@ -9,10 +11,14 @@
 
 ASKKBGameState::ASKKBGameState()
 {
+	// AInfo hides itself, and a hidden actor's components are not drawn: CargoShotVisual's meshes and effects live here.
+	SetHidden(false);
 	DeliveryEvents = CreateDefaultSubobject<UDeliveryEventsComponent>(TEXT("DeliveryEvents"));
 	OrderBoard = CreateDefaultSubobject<UOrderBoardComponent>(TEXT("OrderBoard"));
 	DeliveryRouter = CreateDefaultSubobject<UDeliveryRouterComponent>(TEXT("DeliveryRouter"));
 	OrderDirector = CreateDefaultSubobject<UOrderDirectorComponent>(TEXT("OrderDirector"));
+	CargoShot = CreateDefaultSubobject<UCargoShotComponent>(TEXT("CargoShot"));
+	CargoShotVisual = CreateDefaultSubobject<UCargoShotVisualComponent>(TEXT("CargoShotVisual"));
 	SpecialCargoRun = CreateDefaultSubobject<USpecialCargoRunComponent>(TEXT("SpecialCargoRun"));
 	SlowMotion = CreateDefaultSubobject<USlowMotionComponent>(TEXT("SlowMotion"));
 }
