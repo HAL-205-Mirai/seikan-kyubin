@@ -4,6 +4,7 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Presentation/CargoShotMotion.h"
+#include "Delivery/Presentation/CargoShotPath.h"
 #include "Delivery/Presentation/CargoShotVisualComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Ship/CargoHoldComponent.h"
@@ -11,14 +12,18 @@
 #include "Delivery/World/ShootingGate.h"
 #include "Delivery/World/ShootingGateMath.h"
 #include "Delivery/World/ShootingGateTuning.h"
+#include "Delivery/Round/DeliveryFact.h"
 #include "Engine/StaticMesh.h"
 #include "Flight/Game/SKKBGameState.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "GameFramework/PlayerController.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipReasons.h"
 #include "Stellar/Planet.h"
 #include "Stellar/StellarSystemActor.h"
 #include "Stellar/StellarSystemDefinition.h"
+#include "Tests/SKKBNiagaraTestHelpers.h"
 #include "UObject/Package.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -117,21 +122,70 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 		Gate->Tick(0.f);
 	}
 
-	/** Gives the ship gate cargo, then moves it from From to To, checking the gate at both ends. */
-	void FlyThroughGate(const FVector& From, const FVector& To)
+	/** Gives the ship gate cargo; returns the mesh the ship's carrier visual made for it, if exactly one. */
+	UStaticMeshComponent* PickUpGateCargo()
 	{
+		TArray<UStaticMeshComponent*> MeshesBefore;
+		Ship->GetComponents<UStaticMeshComponent>(MeshesBefore);
 		const FOrderId Id = GameState->GetOrderBoard()->Add(GateCargo, PickupPlace,
 			DeliveryTest::MakeGateShot(TargetPlace.SystemId, TargetPlace.PlanetId));
 		GameState->GetOrderBoard()->TryPickup(Id, Ship);
+		TArray<UStaticMeshComponent*> MeshesAfter;
+		Ship->GetComponents<UStaticMeshComponent>(MeshesAfter);
+		MeshesAfter.RemoveAll([&MeshesBefore](const UStaticMeshComponent* Mesh) { return MeshesBefore.Contains(Mesh); });
+		return MeshesAfter.Num() == 1 ? MeshesAfter[0] : nullptr;
+	}
+
+	/** Moves the ship from From to To, checking the gate at both ends. */
+	void CrossGate(const FVector& From, const FVector& To)
+	{
 		MoveShipTo(From);
 		Gate->CheckShipCrossing(*Ship);
 		MoveShipTo(To);
 		Gate->CheckShipCrossing(*Ship);
 	}
 
+	void FlyThroughGate(const FVector& From, const FVector& To)
+	{
+		PickUpGateCargo();
+		CrossGate(From, To);
+	}
+
+	/** The hold then shows nothing, so a launch hands no mesh to the shot visual. */
+	void UseShipWithoutCarrierVisual() const
+	{
+		Ship->GetCargoHold()->SetVisual(TScriptInterface<ICargoCarrierVisual>());
+	}
+
 	int32 CountFacts(const FGameplayTag& Type) const
 	{
 		return Facts.FilterByPredicate([&Type](const FDeliveryFact& Fact) { return Fact.Type == Type; }).Num();
+	}
+
+	UNiagaraSystem* StandInEffect = nullptr;
+	const FLinearColor TrailColor = FLinearColor(0.1f, 0.5f, 0.9f, 1.f);
+	const FLinearColor ImpactColor = FLinearColor(0.2f, 1.f, 0.3f, 1.f);
+	static constexpr float ImpactRadiusScale = 4.f;
+	static constexpr float StandInStraightRatio = 0.3f;
+	static constexpr float StandInHeightRatio = 0.2f;
+
+	/** Gives the gate cargo's motion the stand-in system for the trail and the impact. */
+	void UseStandInEffects() const
+	{
+		UCargoShotMotion* Motion = GateCargo->ShotMotion;
+		Motion->LaunchStraightRatio = StandInStraightRatio;
+		Motion->CurveHeightRatio = StandInHeightRatio;
+		Motion->TrailEffect = StandInEffect;
+		Motion->TrailColor = TrailColor;
+		Motion->ImpactEffect = StandInEffect;
+		Motion->ImpactColor = ImpactColor;
+		Motion->ImpactRadiusScale = ImpactRadiusScale;
+	}
+
+	void LaunchShotAndRefresh()
+	{
+		FlyThroughGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+		GameState->GetCargoShotVisual()->Refresh();
 	}
 
 	int32 CountStaticMeshesOnGameState() const
@@ -192,6 +246,7 @@ void FShootingGateSpec::Define()
 		Ship = nullptr;
 		Gate = nullptr;
 		GateCargo = nullptr;
+		StandInEffect = nullptr;
 		Facts.Reset();
 	});
 
@@ -477,7 +532,7 @@ void FShootingGateSpec::Define()
 		TestFalse(TEXT("unregistered"), GameState->GetDeliveryRouter()->HasShootingGate());
 	});
 
-	It("shows a launched cargo as a mesh until it lands", [this]()
+	It("shows a launched cargo of a ship without a carrier visual as a new mesh until it lands", [this]()
 	{
 		if (!Ship || !Gate)
 		{
@@ -488,16 +543,389 @@ void FShootingGateSpec::Define()
 		{
 			return;
 		}
+		UseShipWithoutCarrierVisual();
 		const int32 MeshesBefore = CountStaticMeshesOnGameState();
 		FlyThroughGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
 		Visual->Refresh();
 		TestEqual(TEXT("tracked meshes in flight"), Visual->GetMeshCount(), 1);
 		TestEqual(TEXT("mesh components in flight"), CountStaticMeshesOnGameState(), MeshesBefore + 1);
+		TestFalse(TEXT("the mesh's owner is hidden, so the mesh would not be drawn"), GameState->IsHidden());
 
 		Shots()->Advance(ShotDurationS + 0.1f);
 		Visual->Refresh();
 		TestEqual(TEXT("tracked meshes after landing"), Visual->GetMeshCount(), 0);
 		TestEqual(TEXT("mesh components after landing"), CountStaticMeshesOnGameState(), MeshesBefore);
+	});
+
+	It("moves the new mesh of a curved motion along the path from the gate, off the straight line half way", [this]()
+	{
+		if (!Ship || !Gate)
+		{
+			return;
+		}
+		UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+		if (!TestNotNull(TEXT("visual"), Visual))
+		{
+			return;
+		}
+		UseShipWithoutCarrierVisual();
+		GateCargo->ShotMotion->LaunchStraightRatio = 0.3f;
+		GateCargo->ShotMotion->CurveHeightRatio = 0.2f;
+		TArray<UStaticMeshComponent*> MeshesBefore;
+		GameState->GetComponents<UStaticMeshComponent>(MeshesBefore);
+		FlyThroughGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+		Shots()->Advance(ShotDurationS * 0.5f);
+		Visual->Refresh();
+
+		TArray<UStaticMeshComponent*> MeshesAfter;
+		GameState->GetComponents<UStaticMeshComponent>(MeshesAfter);
+		MeshesAfter.RemoveAll([&MeshesBefore](const UStaticMeshComponent* Mesh) { return MeshesBefore.Contains(Mesh); });
+		if (!TestEqual(TEXT("new meshes"), MeshesAfter.Num(), 1) || !TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 1))
+		{
+			return;
+		}
+		const FCargoShot& Shot = Shots()->GetShots()[0];
+		const FVector Target = Shots()->GetTargetLocation(Shot);
+		const FVector OnStraightLine = FMath::Lerp(Shot.StartLocation, Target, 0.5);
+		const FVector MeshLocation = MeshesAfter[0]->GetComponentLocation();
+		TestTrue(*FString::Printf(TEXT("mesh %s is off the straight line's middle %s"), *MeshLocation.ToString(), *OnStraightLine.ToString()),
+			FVector::Distance(MeshLocation, OnStraightLine) > 0.05 * FVector::Distance(Shot.StartLocation, Target));
+		const FVector OnPath = CargoShotPath::Make(Shot.StartLocation, Shot.StartDirection, Target, 0.3f, 0.2f).LocationAt(0.5);
+		TestTrue(*FString::Printf(TEXT("mesh %s is on the path %s"), *MeshLocation.ToString(), *OnPath.ToString()),
+			MeshLocation.Equals(OnPath, 1.e-3));
+	});
+
+	Describe("cargo shot trail", [this]()
+	{
+		BeforeEach([this]()
+		{
+			if (GameState)
+			{
+				GameState->DispatchBeginPlay();
+			}
+			StandInEffect = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/Speed/NS_SpeedDust.NS_SpeedDust"));
+			TestNotNull(TEXT("stand-in effect"), StandInEffect);
+		});
+
+		It("gives each shot one trail with the trail colour, kept for the whole flight", [this]()
+		{
+			if (!Ship || !Gate || !StandInEffect)
+			{
+				return;
+			}
+			UseStandInEffects();
+			LaunchShotAndRefresh();
+			LaunchShotAndRefresh();
+			if (!TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 2))
+			{
+				return;
+			}
+			UNiagaraComponent* FirstTrail = GameState->GetCargoShotVisual()->GetTrail(Shots()->GetShots()[0].OrderId.Value);
+			UNiagaraComponent* SecondTrail = GameState->GetCargoShotVisual()->GetTrail(Shots()->GetShots()[1].OrderId.Value);
+			if (TestNotNull(TEXT("first trail"), FirstTrail) && TestNotNull(TEXT("second trail"), SecondTrail))
+			{
+				TestTrue(TEXT("two different trails"), FirstTrail != SecondTrail);
+				TestTrue(TEXT("trail colour"), SKKBNiagaraTest::ColorParam(FirstTrail, CargoShotFxParams::Color).Equals(TrailColor));
+				TestTrue(TEXT("hangs on the cargo's mesh"), FirstTrail->GetAttachParent() && FirstTrail->GetAttachParent()->IsA<UStaticMeshComponent>());
+				GameState->GetCargoShotVisual()->Refresh();
+				TestTrue(TEXT("same trail after another refresh"), GameState->GetCargoShotVisual()->GetTrail(Shots()->GetShots()[0].OrderId.Value) == FirstTrail);
+			}
+		});
+
+		It("releases the trail of a cancelled shot and plays no impact", [this]()
+		{
+			if (!Ship || !Gate || !StandInEffect)
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			UNiagaraComponent* Trail = Visual->GetTrail(Shots()->GetShots()[0].OrderId.Value);
+			if (!TestNotNull(TEXT("trail"), Trail))
+			{
+				return;
+			}
+			TestNotNull(TEXT("hangs on the mesh in flight"), Trail->GetAttachParent());
+
+			Ship->OnReset.Broadcast();
+			Visual->Refresh();
+			TestEqual(TEXT("drawings"), Visual->GetMeshCount(), 0);
+			TestNull(TEXT("detached"), Trail->GetAttachParent());
+			TestFalse(TEXT("deactivated"), Trail->IsActive());
+			TestEqual(TEXT("no impact"), Visual->GetImpactsPlayed(), 0);
+		});
+
+		It("plays nothing and does not crash when the motion has no effects", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			TestNull(TEXT("no trail"), Visual->GetTrail(Shots()->GetShots()[0].OrderId.Value));
+			Shots()->Advance(ShotDurationS * 0.6f);
+			Visual->Refresh();
+			Shots()->Advance(ShotDurationS);
+			Visual->Refresh();
+			TestEqual(TEXT("no impact"), Visual->GetImpactsPlayed(), 0);
+			TestEqual(TEXT("drawings"), Visual->GetMeshCount(), 0);
+		});
+	});
+
+	Describe("cargo shot impact", [this]()
+	{
+		BeforeEach([this]()
+		{
+			if (GameState)
+			{
+				GameState->DispatchBeginPlay();
+			}
+			StandInEffect = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/Speed/NS_SpeedDust.NS_SpeedDust"));
+			TestNotNull(TEXT("stand-in effect"), StandInEffect);
+		});
+
+		It("plays one impact at the planet when the cargo lands, with the colour and the radii", [this]()
+		{
+			APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(World, TargetPlace.SystemId, TargetPlace.PlanetId);
+			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			Planet->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			TestFalse(TEXT("impulse hidden in flight"), Planet->ImpulseShell->IsVisible());
+			Shots()->Advance(ShotDurationS + 0.1f);
+
+			TestEqual(TEXT("one impact"), Visual->GetImpactsPlayed(), 1);
+			TestEqual(TEXT("drawings after landing"), Visual->GetMeshCount(), 0);
+			TestTrue(TEXT("planet impulse played"), Planet->ImpulseShell->IsVisible());
+			UNiagaraComponent* Impact = Visual->GetLastImpact();
+			if (TestNotNull(TEXT("impact"), Impact))
+			{
+				const float BodyRadiusCm = Planet->GetBodyRadiusCm();
+				TestTrue(TEXT("the planet has a body radius"), BodyRadiusCm > 0.f);
+				TestTrue(TEXT("at the planet"), Impact->GetComponentLocation().Equals(Planet->GetActorLocation(), 1.e-3));
+				TestTrue(TEXT("impact colour"), SKKBNiagaraTest::ColorParam(Impact, CargoShotFxParams::Color).Equals(ImpactColor));
+				TestEqual(TEXT("start radius is the body radius"), SKKBNiagaraTest::FloatParam(Impact, CargoShotFxParams::StartRadius), BodyRadiusCm);
+				TestEqual(TEXT("radius is body radius times scale"), SKKBNiagaraTest::FloatParam(Impact, CargoShotFxParams::Radius), BodyRadiusCm * ImpactRadiusScale);
+			}
+			Visual->Refresh();
+			TestEqual(TEXT("still one impact"), Visual->GetImpactsPlayed(), 1);
+		});
+
+		It("plays no impact and no planet impulse for a cancelled shot", [this]()
+		{
+			APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(World, TargetPlace.SystemId, TargetPlace.PlanetId);
+			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			Ship->OnReset.Broadcast();
+			Visual->Refresh();
+			Shots()->Advance(ShotDurationS * 5.f);
+			TestEqual(TEXT("no impact"), Visual->GetImpactsPlayed(), 0);
+			TestFalse(TEXT("no impulse"), Planet->ImpulseShell->IsVisible());
+		});
+
+		It("plays no impact for a delivery of an order it never drew", [this]()
+		{
+			if (!Ship || !Gate || !StandInEffect)
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			FOrderId Unknown;
+			Unknown.Value = 4242;
+			GameState->GetDeliveryEvents()->Publish(MakeDeliveryFact(World, DeliveryTags::CargoDelivered, Ship, Unknown, GateCargo, TargetPlace));
+			TestEqual(TEXT("unknown order"), Visual->GetImpactsPlayed(), 0);
+
+			UCargoTypeDefinition* PlainCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+			PlainCargo->SlotTag = DeliveryTags::CargoSlotSpecial;
+			const FOrderId Id = GameState->GetOrderBoard()->Add(PlainCargo, PickupPlace,
+				DeliveryTest::MakeGateShot(TargetPlace.SystemId, TargetPlace.PlanetId));
+			GameState->GetOrderBoard()->TryPickup(Id, Ship);
+			GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, FVector::ForwardVector);
+			Visual->Refresh();
+			Shots()->Advance(0.f);
+			TestEqual(TEXT("cargo type without a shot motion"), Visual->GetImpactsPlayed(), 0);
+		});
+	});
+
+	Describe("cargo shot handover", [this]()
+	{
+		const FVector CarriedOffset(0.0, 0.0, 200.0);
+
+		BeforeEach([this, CarriedOffset]()
+		{
+			if (GateCargo)
+			{
+				GateCargo->Look.RelativeOffset = CarriedOffset;
+			}
+		});
+
+		It("flies on the mesh the ship carried, from where it was on the ship, and makes no second mesh", [this, CarriedOffset]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			UStaticMeshComponent* Carried = PickUpGateCargo();
+			if (!TestNotNull(TEXT("carried mesh"), Carried))
+			{
+				return;
+			}
+			const int32 GameStateMeshesBefore = CountStaticMeshesOnGameState();
+			CrossGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+			const FVector OnShip = Ship->GetVisualRoot()->GetComponentTransform().TransformPosition(CarriedOffset);
+			Visual->Refresh();
+			if (!TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 1))
+			{
+				return;
+			}
+			TestEqual(TEXT("tracked meshes"), Visual->GetMeshCount(), 1);
+			TestTrue(TEXT("the same component the ship carried"), Visual->GetMesh(Shots()->GetShots()[0].OrderId.Value) == Carried);
+			TestTrue(TEXT("still alive"), IsValid(Carried));
+			TestNull(TEXT("no longer attached to the ship"), Carried->GetAttachParent());
+			TestEqual(TEXT("no new mesh on the game state"), CountStaticMeshesOnGameState(), GameStateMeshesBefore);
+			TestTrue(*FString::Printf(TEXT("at alpha 0, %s is where it was on the ship %s"), *Carried->GetComponentLocation().ToString(), *OnShip.ToString()),
+				Carried->GetComponentLocation().Equals(OnShip, 1.e-3));
+		});
+
+		It("starts at the ship's speed with LaunchEaseExponent 3 and still reaches the path's end", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			GateCargo->ShotMotion->LaunchEaseExponent = 3.f;
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			UStaticMeshComponent* Carried = PickUpGateCargo();
+			if (!TestNotNull(TEXT("carried mesh"), Carried))
+			{
+				return;
+			}
+			SetShipVelocity(FVector(5000.0, 0.0, 0.0));
+			CrossGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+			const double ShipSpeed = Ship->GetVelocity().Size();
+			Visual->Refresh();
+			if (!TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 1))
+			{
+				return;
+			}
+			const FVector Start = Carried->GetComponentLocation();
+			const FVector Target = Shots()->GetTargetLocation(Shots()->GetShots()[0]);
+			TestTrue(*FString::Printf(TEXT("the ship (%.0f cm/s) is slower than the flight's average"), ShipSpeed),
+				ShipSpeed > 0.0 && ShipSpeed * ShotDurationS < FVector::Distance(Start, Target));
+
+			const float StepS = 0.01f;
+			Shots()->Advance(StepS);
+			Visual->Refresh();
+			const double Moved = FVector::Distance(Carried->GetComponentLocation(), Start);
+			TestEqual(TEXT("first step's displacement is the ship's speed times the step"), Moved, ShipSpeed * StepS, 0.5);
+
+			Shots()->Advance(ShotDurationS * 0.999f - StepS);
+			Visual->Refresh();
+			const double Left = FVector::Distance(Carried->GetComponentLocation(), Target);
+			TestTrue(*FString::Printf(TEXT("%.1f cm from the path's end at alpha 0.999"), Left), Left < 0.01 * FVector::Distance(Start, Target));
+		});
+
+		It("leaves the ship LaunchLeadSpeedCmS faster than the ship flies", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			const float LeadSpeedCmS = 2000.f;
+			GateCargo->ShotMotion->LaunchEaseExponent = 3.f;
+			GateCargo->ShotMotion->LaunchLeadSpeedCmS = LeadSpeedCmS;
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			UStaticMeshComponent* Carried = PickUpGateCargo();
+			if (!TestNotNull(TEXT("carried mesh"), Carried))
+			{
+				return;
+			}
+			SetShipVelocity(FVector(5000.0, 0.0, 0.0));
+			CrossGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+			const double ShipSpeed = Ship->GetVelocity().Size();
+			Visual->Refresh();
+			const FVector Start = Carried->GetComponentLocation();
+
+			const float StepS = 0.01f;
+			Shots()->Advance(StepS);
+			Visual->Refresh();
+			TestEqual(TEXT("first step's displacement"), FVector::Distance(Carried->GetComponentLocation(), Start),
+				(ShipSpeed + LeadSpeedCmS) * StepS, 0.5);
+		});
+
+		It("turns from its rotation on the ship to the path's tangent over LaunchTurnShare", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			const float TurnShare = 0.5f;
+			GateCargo->ShotMotion->LaunchTurnShare = TurnShare;
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			Ship->SetActorRotation(FRotator(0.0, 30.0, 0.0), ETeleportType::TeleportPhysics);
+			UStaticMeshComponent* Carried = PickUpGateCargo();
+			if (!TestNotNull(TEXT("carried mesh"), Carried))
+			{
+				return;
+			}
+			CrossGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+			const FQuat OnShip = Ship->GetVisualRoot()->GetComponentQuat();
+			Visual->Refresh();
+			if (!TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 1))
+			{
+				return;
+			}
+			const FVector Tangent = (Shots()->GetTargetLocation(Shots()->GetShots()[0]) - Carried->GetComponentLocation()).GetSafeNormal();
+			TestTrue(TEXT("the ship's rotation differs from the tangent"), FVector::DotProduct(OnShip.GetForwardVector(), Tangent) < 0.99);
+			TestTrue(TEXT("at alpha 0 it keeps the rotation it had on the ship"), Carried->GetComponentQuat().Equals(OnShip, 1.e-4));
+
+			Shots()->Advance(ShotDurationS * TurnShare);
+			Visual->Refresh();
+			TestTrue(*FString::Printf(TEXT("at alpha %.1f, forward %s is the tangent %s"), TurnShare, *Carried->GetForwardVector().ToString(), *Tangent.ToString()),
+				Carried->GetForwardVector().Equals(Tangent, 1.e-4));
+		});
+	});
+
+	Describe("cargo shot assets", [this]()
+	{
+		It("exposes the user parameters the visual component writes", [this]()
+		{
+			const FNiagaraTypeDefinition Colour = FNiagaraTypeDefinition::GetColorDef();
+			const FNiagaraTypeDefinition Float = FNiagaraTypeDefinition::GetFloatDef();
+			const UNiagaraSystem* Trail = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/CargoShot/NS_CargoShotTrail.NS_CargoShotTrail"));
+			const UNiagaraSystem* Impact = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/CargoShot/NS_CargoShotImpact.NS_CargoShotImpact"));
+			TestTrue(TEXT("trail exposes User.Color"), SKKBNiagaraTest::Exposes(Trail, Colour, CargoShotFxParams::Color));
+			TestTrue(TEXT("impact exposes User.Color"), SKKBNiagaraTest::Exposes(Impact, Colour, CargoShotFxParams::Color));
+			TestTrue(TEXT("impact exposes User.StartRadius"), SKKBNiagaraTest::Exposes(Impact, Float, CargoShotFxParams::StartRadius));
+			TestTrue(TEXT("impact exposes User.Radius"), SKKBNiagaraTest::Exposes(Impact, Float, CargoShotFxParams::Radius));
+		});
+
+		It("has DA_CargoShotMotion set up with the trail and the impact and non-neutral numbers", [this]()
+		{
+			const UCargoShotMotion* Motion = LoadObject<UCargoShotMotion>(nullptr, TEXT("/Game/Delivery/DA_CargoShotMotion.DA_CargoShotMotion"));
+			if (!TestNotNull(TEXT("DA_CargoShotMotion"), Motion))
+			{
+				return;
+			}
+			TestNotNull(TEXT("TrailEffect"), Motion->TrailEffect.Get());
+			TestNotNull(TEXT("ImpactEffect"), Motion->ImpactEffect.Get());
+			TestTrue(TEXT("ImpactRadiusScale > 1"), Motion->ImpactRadiusScale > 1.f);
+			TestTrue(TEXT("LaunchStraightRatio > 0"), Motion->LaunchStraightRatio > 0.f);
+			TestTrue(TEXT("CurveHeightRatio > 0"), Motion->CurveHeightRatio > 0.f);
+		});
 	});
 }
 

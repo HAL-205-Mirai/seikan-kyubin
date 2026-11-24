@@ -206,7 +206,7 @@ void FCarriedCargoVisualSpec::Define()
 			TestEqual(TEXT("cargo meshes"), GetShipCargoMeshes().Num(), 0);
 		});
 
-		It("destroys a launched mesh at once without the delivery motion, and cancels the pickup motion", [this]()
+		It("destroys a launched mesh at once without the delivery motion in a world without a cargo shot visual, and cancels the pickup motion", [this]()
 		{
 			if (!Ship)
 			{
