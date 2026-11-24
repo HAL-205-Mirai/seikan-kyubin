@@ -6,6 +6,9 @@
 #include "InputCoreTypes.h"
 #include "UI/Palette/ThemePaletteAsset.h"
 #include "UI/Palette/ThemePaletteSettings.h"
+#include "UI/Plate/SKKBButtonStyle.h"
+#include "UI/Plate/SKKBPlate.h"
+#include "UI/Plate/SKKBPlateStyle.h"
 #include "Widgets/SWidget.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -25,6 +28,40 @@ BEGIN_DEFINE_SPEC(FSKKBFlowButtonSpec, "SKKB.Flow.Button",
 		SlateButton->OnKeyDown(FGeometry(), AcceptKey);
 		SlateButton->OnKeyUp(FGeometry(), AcceptKey);
 		return Listener->ClickCount;
+	}
+
+	const FLinearColor Orange{1.f, 0.2f, 0.f, 0.8f};
+	const FLinearColor Azure{0.f, 0.2f, 1.f, 0.5f};
+
+	UThemePaletteAsset* MakePalette()
+	{
+		UThemePaletteAsset* Palette = NewObject<UThemePaletteAsset>(GetTransientPackage());
+		Palette->Swatches.Add({TEXT("orange"), Orange});
+		Palette->Swatches.Add({TEXT("azure"), Azure});
+		return Palette;
+	}
+
+	USKKBPlateStyle* MakePlateStyle(float FillOpacity)
+	{
+		USKKBPlateStyle* PlateStyle = NewObject<USKKBPlateStyle>(GetTransientPackage());
+		PlateStyle->Fill.bEnabled = true;
+		PlateStyle->Fill.Token = TEXT("orange");
+		PlateStyle->Fill.Opacity = FillOpacity;
+		return PlateStyle;
+	}
+
+	USKKBButtonStyle* MakeStyle()
+	{
+		USKKBButtonStyle* Style = NewObject<USKKBButtonStyle>(GetTransientPackage());
+		Style->TransitionSec = 0.12f;
+		Style->Normal.Plate = MakePlateStyle(0.5f);
+		Style->Normal.ContentToken = TEXT("azure");
+		Style->Selected.Plate = MakePlateStyle(1.f);
+		Style->Selected.Lift = 38.4f;
+		Style->Pressed.Lift = 11.52f;
+		Style->Locked.Lift = 1.f;
+		Style->LockedSelected.Lift = 15.36f;
+		return Style;
 	}
 
 END_DEFINE_SPEC(FSKKBFlowButtonSpec)
@@ -66,57 +103,63 @@ void FSKKBFlowButtonSpec::Define()
 		});
 	});
 
-	Describe("lift", [this]()
+	Describe("style", [this]()
 	{
-		// The prototype's translateZ values (1920x1080 stage units): 2cqw, 0.6cqw, 0.8cqw.
-		It("has the prototype's lift for each state", [this]()
-		{
-			const USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
-			TestEqual(TEXT("Normal"), Button->GetLook(ESKKBFlowButtonState::Normal).Lift, 0.f);
-			TestEqual(TEXT("Selected"), Button->GetLook(ESKKBFlowButtonState::Selected).Lift, 38.4f);
-			TestEqual(TEXT("Pressed"), Button->GetLook(ESKKBFlowButtonState::Pressed).Lift, 11.52f);
-			TestEqual(TEXT("Locked"), Button->GetLook(ESKKBFlowButtonState::Locked).Lift, 0.f);
-			TestEqual(TEXT("LockedSelected"), Button->GetLook(ESKKBFlowButtonState::LockedSelected).Lift, 15.36f);
-		});
-
 		It("returns the look of the current state from RefreshLook", [this]()
 		{
 			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
+			Button->Style = MakeStyle();
 			TestEqual(TEXT("not selected"), Button->RefreshLook(false).Lift, 0.f);
 			TestEqual(TEXT("selected"), Button->RefreshLook(true).Lift, 38.4f);
 			Button->bLocked = true;
+			TestEqual(TEXT("locked"), Button->RefreshLook(false).Lift, 1.f);
 			TestEqual(TEXT("locked selected"), Button->RefreshLook(true).Lift, 15.36f);
 		});
-	});
 
-	Describe("theme tokens", [this]()
-	{
-		const FLinearColor Orange(1.f, 0.2f, 0.f, 0.8f);
-		const FLinearColor Azure(0.f, 0.2f, 1.f, 0.5f);
-
-		It("takes the colours of a look's tokens from the palette", [this, Orange, Azure]()
+		It("has a look for the pressed state", [this]()
 		{
-			UThemePaletteAsset* Palette = NewObject<UThemePaletteAsset>(GetTransientPackage());
-			Palette->Swatches.Add({TEXT("orange"), Orange});
-			Palette->Swatches.Add({TEXT("azure"), Azure});
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(Palette));
-
-			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
-			Button->NormalLook.BackgroundToken = TEXT("orange");
-			Button->NormalLook.ContentToken = TEXT("azure");
-			Button->RefreshLook(false);
-			TestEqual(TEXT("background"), Button->GetBackgroundColor(), Orange);
-			TestEqual(TEXT("content"), Button->GetColorAndOpacity(), Azure);
+			TestEqual(TEXT("pressed"), MakeStyle()->GetLook(ESKKBFlowButtonState::Pressed).Lift, 11.52f);
 		});
 
-		It("keeps the look's own colours when its tokens are None", [this, Orange, Azure]()
+		It("returns an empty look without a style", [this]()
 		{
 			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
-			Button->NormalLook = FSKKBFlowButtonLook(Orange, NAME_None, Azure, NAME_None, 0.f);
+			TestEqual(TEXT("lift"), Button->RefreshLook(true).Lift, 0.f);
+			TestEqual(TEXT("background alpha"), Button->GetBackgroundColor().A, 0.f);
+		});
+
+		It("takes the content colour from the look's token, and its own background from the fill of the look's plate style", [this]()
+		{
+			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
+			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+
+			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
+			Button->Style = MakeStyle();
 			Button->RefreshLook(false);
-			TestEqual(TEXT("background"), Button->GetBackgroundColor(), Orange);
 			TestEqual(TEXT("content"), Button->GetColorAndOpacity(), Azure);
+			TestEqual(TEXT("background"), Button->GetBackgroundColor(), FLinearColor(Orange.R, Orange.G, Orange.B, Orange.A * 0.5f));
+		});
+
+		It("leaves the background to its plate and moves the plate to the plate style of each state", [this]()
+		{
+			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
+			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+
+			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
+			Button->Style = MakeStyle();
+			USKKBPlate* Plate = NewObject<USKKBPlate>(GetTransientPackage());
+			Button->SetPlate(Plate);
+
+			Button->RefreshLook(false);
+			TestEqual(TEXT("background alpha"), Button->GetBackgroundColor().A, 0.f);
+			TestEqual(TEXT("plate fill at once on the first look"), Plate->GetParams().Color(ESKKBPlateColor::Fill).A, Orange.A * 0.5f);
+
+			Button->RefreshLook(true);
+			TestEqual(TEXT("plate fill right after the change"), Plate->GetParams().Color(ESKKBPlateColor::Fill).A, Orange.A * 0.5f);
+			Plate->Advance(0.06f);
+			TestEqual(TEXT("plate fill halfway"), Plate->GetParams().Color(ESKKBPlateColor::Fill).A, Orange.A * 0.75f, 1e-4f);
+			Plate->Advance(1.f);
+			TestEqual(TEXT("plate fill at the end"), Plate->GetParams().Color(ESKKBPlateColor::Fill).A, Orange.A);
 		});
 	});
 

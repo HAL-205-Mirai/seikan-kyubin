@@ -1,9 +1,9 @@
 #include "Flow/SKKBFlowButton.h"
 
 #include "Styling/SlateTypes.h"
-#include "UI/Palette/ThemePaletteAsset.h"
 #include "UI/Palette/ThemePaletteLibrary.h"
-#include "UI/Palette/ThemePaletteSettings.h"
+#include "UI/Plate/SKKBPlate.h"
+#include "UI/Plate/SKKBPlateStyle.h"
 #include "Widgets/Input/SButton.h"
 
 ESKKBFlowButtonState ResolveFlowButtonState(bool bLocked, bool bSelected, bool bPressed)
@@ -41,33 +41,44 @@ TSharedRef<SWidget> USKKBFlowButton::RebuildWidget()
 	return Widget;
 }
 
-const FSKKBFlowButtonLook& USKKBFlowButton::RefreshLook(bool bSelected)
+void USKKBFlowButton::SetPlate(USKKBPlate* InPlate)
 {
-	const FSKKBFlowButtonLook& Look = GetLook(ResolveFlowButtonState(bLocked, bSelected, IsPressed()));
-	SetBackgroundColor(Look.BackgroundToken.IsNone() ? Look.Background : UThemePaletteLibrary::GetThemeColor(this, Look.BackgroundToken));
-	SetColorAndOpacity(Look.ContentToken.IsNone() ? Look.Content : UThemePaletteLibrary::GetThemeColor(this, Look.ContentToken));
-	return Look;
+	Plate = InPlate;
+	ShownState.Reset();
 }
 
-TArray<FName> USKKBFlowButton::GetThemeTokenOptions() const
+const FSKKBFlowButtonLook& USKKBFlowButton::RefreshLook(bool bSelected)
 {
-	const UThemePaletteAsset* DefaultPalette = GetDefault<UThemePaletteSettings>()->DefaultPalette.LoadSynchronous();
-	return DefaultPalette ? DefaultPalette->GetTokenNameOptions() : TArray<FName>();
+	static const FSKKBFlowButtonLook NoLook;
+	const ESKKBFlowButtonState State = ResolveFlowButtonState(bLocked, bSelected, IsPressed());
+	const FSKKBFlowButtonLook& Look = Style ? Style->GetLook(State) : NoLook;
+
+	SetColorAndOpacity(Look.ContentToken.IsNone() ? FLinearColor::White : UThemePaletteLibrary::GetThemeColor(this, Look.ContentToken));
+
+	if (USKKBPlate* ShownPlate = Plate.Get())
+	{
+		SetBackgroundColor(FLinearColor::Transparent);
+		if (!ShownState.IsSet())
+		{
+			ShownPlate->SetStyle(Look.Plate);
+		}
+		else if (ShownState.GetValue() != State)
+		{
+			ShownPlate->TransitionTo(Look.Plate, Style ? Style->TransitionSec : 0.f, Style ? Style->SelectionFillSec : 0.f);
+		}
+	}
+	else
+	{
+		const FSKKBPlateLayer* Fill = Look.Plate && Look.Plate->Fill.bEnabled && !Look.Plate->Fill.Token.IsNone() ? &Look.Plate->Fill : nullptr;
+		FLinearColor Background = Fill ? UThemePaletteLibrary::GetThemeColor(this, Fill->Token) : FLinearColor::Transparent;
+		Background.A *= Fill ? Fill->Opacity : 0.f;
+		SetBackgroundColor(Background);
+	}
+	ShownState = State;
+	return Look;
 }
 
 FReply USKKBFlowButton::HandleSlateClicked()
 {
 	return bLocked ? FReply::Handled() : SlateHandleClicked();
-}
-
-const FSKKBFlowButtonLook& USKKBFlowButton::GetLook(ESKKBFlowButtonState State) const
-{
-	switch (State)
-	{
-	case ESKKBFlowButtonState::Selected: return SelectedLook;
-	case ESKKBFlowButtonState::Pressed: return PressedLook;
-	case ESKKBFlowButtonState::Locked: return LockedLook;
-	case ESKKBFlowButtonState::LockedSelected: return LockedSelectedLook;
-	default: return NormalLook;
-	}
 }
