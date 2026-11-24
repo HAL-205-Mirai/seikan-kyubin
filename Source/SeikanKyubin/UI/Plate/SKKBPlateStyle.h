@@ -14,6 +14,15 @@ enum class ESKKBPlateCornerShape : uint8
 	Round
 };
 
+UENUM(BlueprintType)
+enum class ESKKBPlateSelectionShape : uint8
+{
+	/** A circle that grows from the selection origin. */
+	Circle,
+	/** A straight edge that crosses the plate. */
+	Wipe
+};
+
 /** What every layer of a plate has: a switch, a theme palette name for its colour, and a strength. */
 USTRUCT(BlueprintType)
 struct SEIKANKYUBIN_API FSKKBPlateLayer
@@ -36,9 +45,17 @@ struct SEIKANKYUBIN_API FSKKBPlateSelectionFill : public FSKKBPlateLayer
 {
 	GENERATED_BODY()
 
-	/** The circle that grows from the selection origin: 0 shows nothing, 1 covers the plate. */
+	/** How far the fill has grown: 0 shows nothing, 1 covers the plate. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer", meta=(ClampMin="0", ClampMax="1", EditCondition="bEnabled", EditConditionHides))
 	float Radius = 1.f;
+
+	/** The styles a plate blends between must share the shape and the angle, else the blend shows a mix of both shapes. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer", meta=(EditCondition="bEnabled", EditConditionHides))
+	ESKKBPlateSelectionShape Shape = ESKKBPlateSelectionShape::Circle;
+
+	/** The direction the edge moves in: 0 is a vertical edge from left to right, 90 a horizontal edge from top to bottom. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer", meta=(EditCondition="bEnabled && Shape == ESKKBPlateSelectionShape::Wipe", EditConditionHides))
+	float WipeAngleDeg = 20.f;
 };
 
 USTRUCT(BlueprintType)
@@ -176,6 +193,8 @@ enum class ESKKBPlateScalar : uint8
 	BracketsThickness,
 	BracketsOffset,
 	BracketsScale,
+	SelectionWipe,
+	SelectionWipeAngleDeg,
 	Count
 };
 
@@ -201,6 +220,9 @@ namespace SKKBPlate
 	/** A null style resolves to a plate that draws nothing. */
 	SEIKANKYUBIN_API FSKKBPlateParams Resolve(const USKKBPlateStyle* Style, TFunctionRef<FLinearColor(FName)> GetThemeColor);
 
-	/** Every value moves by Alpha, except the selection radius, which moves by SelectionAlpha. */
+	/**
+	 * Every value moves by Alpha, except the selection radius, which moves by SelectionAlpha.
+	 * When only one side shows the selection fill, the result has that side's colour unchanged.
+	 */
 	SEIKANKYUBIN_API FSKKBPlateParams Lerp(const FSKKBPlateParams& From, const FSKKBPlateParams& To, float Alpha, float SelectionAlpha);
 }

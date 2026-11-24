@@ -88,6 +88,8 @@ void FSKKBPlateSpec::Define()
 			Style->CornerCut = FVector4f(1.f, 2.f, 3.f, 4.f);
 			Style->Bleed = 7.f;
 			Style->SelectionFill.Radius = 0.25f;
+			Style->SelectionFill.Shape = ESKKBPlateSelectionShape::Wipe;
+			Style->SelectionFill.WipeAngleDeg = 35.f;
 			Style->Stripes.Spacing = 9.f;
 			Style->Stripes.Thickness = 2.f;
 			Style->Stripes.AngleDeg = 30.f;
@@ -104,7 +106,7 @@ void FSKKBPlateSpec::Define()
 			Style->Brackets.Scale = 1.06f;
 			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, &GetTestColor);
 			TestEqual(TEXT("corner cut"), Params.CornerCut, FVector4f(1.f, 2.f, 3.f, 4.f));
-			const float Expected[] = {1.f, 7.f, 0.25f, 9.f, 2.f, 30.f, 3.f, 6.f, 5.f, 11.f, 12.f, 4.f, 0.2f, 13.f, 1.f, 8.f, 1.06f};
+			const float Expected[] = {1.f, 7.f, 0.25f, 9.f, 2.f, 30.f, 3.f, 6.f, 5.f, 11.f, 12.f, 4.f, 0.2f, 13.f, 1.f, 8.f, 1.06f, 1.f, 35.f};
 			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Expected); ++Index)
 			{
 				TestEqual(*SKKBPlate::GetParameterName(static_cast<ESKKBPlateScalar>(Index)).ToString(), Params.Scalars[Index], Expected[Index]);
@@ -130,6 +132,54 @@ void FSKKBPlateSpec::Define()
 			const FSKKBPlateParams End = SKKBPlate::Lerp(From, To, 1.f, 1.f);
 			TestColor(TEXT("fill at 1"), End.Color(ESKKBPlateColor::Fill), Azure);
 			TestEqual(TEXT("selection radius at 1"), End.Scalar(ESKKBPlateScalar::SelectionRadius), 1.f);
+		});
+	});
+
+	Describe("selection fill colour", [this]()
+	{
+		It("does not fade while the fill appears or goes: each frame has the full colour and only the radius moves", [this]()
+		{
+			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
+			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+
+			USKKBPlateStyle* Off = MakeStyle(TEXT("orange"), 0.f);
+			Off->SelectionFill.bEnabled = false;
+			USKKBPlateStyle* On = MakeStyle(TEXT("orange"), 1.f);
+			const float FrameSeconds = 1.f / 60.f;
+
+			USKKBPlate* Plate = NewObject<USKKBPlate>(GetTransientPackage());
+			Plate->SetStyle(Off);
+			Plate->TransitionTo(On, 0.12f, 0.22f);
+			float LastRadius = 0.f;
+			for (int32 Frame = 1; Frame <= 14; ++Frame)
+			{
+				Plate->Advance(FrameSeconds);
+				TestColor(*FString::Printf(TEXT("fill in, frame %d"), Frame), Plate->GetParams().Color(ESKKBPlateColor::SelectionFill), Azure);
+				const float Radius = Plate->GetParams().Scalar(ESKKBPlateScalar::SelectionRadius);
+				TestTrue(*FString::Printf(TEXT("fill in, frame %d: the radius grows"), Frame), Radius >= LastRadius);
+				LastRadius = Radius;
+			}
+			TestEqual(TEXT("radius after the fill in"), LastRadius, 1.f);
+
+			Plate->TransitionTo(Off, 0.12f, 0.22f);
+			for (int32 Frame = 1; Frame <= 14; ++Frame)
+			{
+				Plate->Advance(FrameSeconds);
+				TestColor(*FString::Printf(TEXT("fill out, frame %d"), Frame), Plate->GetParams().Color(ESKKBPlateColor::SelectionFill), Azure);
+				const float Radius = Plate->GetParams().Scalar(ESKKBPlateScalar::SelectionRadius);
+				TestTrue(*FString::Printf(TEXT("fill out, frame %d: the radius shrinks"), Frame), Radius <= LastRadius);
+				LastRadius = Radius;
+			}
+			TestEqual(TEXT("radius after the fill out"), LastRadius, 0.f);
+		});
+
+		It("still blends between two styles that both show the fill", [this]()
+		{
+			USKKBPlateStyle* OrangeFill = MakeStyle(TEXT("orange"), 1.f);
+			OrangeFill->SelectionFill.Token = TEXT("orange");
+			const FSKKBPlateParams From = SKKBPlate::Resolve(OrangeFill, &GetTestColor);
+			const FSKKBPlateParams To = SKKBPlate::Resolve(MakeStyle(TEXT("orange"), 1.f), &GetTestColor);
+			TestColor(TEXT("halfway"), SKKBPlate::Lerp(From, To, 0.5f, 0.5f).Color(ESKKBPlateColor::SelectionFill), FLinearColor(0.5f, 0.2f, 0.5f, 0.65f));
 		});
 	});
 

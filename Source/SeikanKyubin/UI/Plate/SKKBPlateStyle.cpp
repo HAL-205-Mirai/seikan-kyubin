@@ -52,7 +52,8 @@ FName SKKBPlate::GetParameterName(ESKKBPlateScalar Value)
 		TEXT("BorderThickness"), TEXT("BorderDashLength"), TEXT("BorderDashGap"),
 		TEXT("OuterGlowRadius"), TEXT("InnerGlowRadius"),
 		TEXT("UnderlineHeight"), TEXT("UnderlineInset"),
-		TEXT("BracketsArmLength"), TEXT("BracketsThickness"), TEXT("BracketsOffset"), TEXT("BracketsScale")};
+		TEXT("BracketsArmLength"), TEXT("BracketsThickness"), TEXT("BracketsOffset"), TEXT("BracketsScale"),
+		TEXT("SelectionWipe"), TEXT("SelectionWipeAngleDeg")};
 	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(ESKKBPlateScalar::Count));
 	return Names[static_cast<int32>(Value)];
 }
@@ -98,6 +99,8 @@ FSKKBPlateParams SKKBPlate::Resolve(const USKKBPlateStyle* Style, TFunctionRef<F
 	Params.Scalar(ESKKBPlateScalar::BracketsThickness) = Style->Brackets.Thickness;
 	Params.Scalar(ESKKBPlateScalar::BracketsOffset) = Style->Brackets.Offset;
 	Params.Scalar(ESKKBPlateScalar::BracketsScale) = Style->Brackets.Scale;
+	Params.Scalar(ESKKBPlateScalar::SelectionWipe) = Style->SelectionFill.Shape == ESKKBPlateSelectionShape::Wipe ? 1.f : 0.f;
+	Params.Scalar(ESKKBPlateScalar::SelectionWipeAngleDeg) = Style->SelectionFill.WipeAngleDeg;
 	return Params;
 }
 
@@ -111,6 +114,13 @@ FSKKBPlateParams SKKBPlate::Lerp(const FSKKBPlateParams& From, const FSKKBPlateP
 	for (int32 Index = 0; Index < Params.Scalars.Num(); ++Index)
 	{
 		Params.Scalars[Index] = FMath::Lerp(From.Scalars[Index], To.Scalars[Index], Alpha);
+	}
+	// The radius alone shows and hides the selection fill: fading its colour at the same time would mix it with the plate under it.
+	const FLinearColor& FromSelection = From.Color(ESKKBPlateColor::SelectionFill);
+	const FLinearColor& ToSelection = To.Color(ESKKBPlateColor::SelectionFill);
+	if (FromSelection.A <= 0.f || ToSelection.A <= 0.f)
+	{
+		Params.Color(ESKKBPlateColor::SelectionFill) = FromSelection.A > 0.f ? FromSelection : ToSelection;
 	}
 	Params.CornerCut = FMath::Lerp(From.CornerCut, To.CornerCut, Alpha);
 	Params.Scalar(ESKKBPlateScalar::SelectionRadius) =
