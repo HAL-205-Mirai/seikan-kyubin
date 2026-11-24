@@ -5,6 +5,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Stellar/StellarCollision.h"
 #include "Stellar/StellarOrbitMath.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogStellarStar, Log, All);
@@ -23,7 +24,7 @@ AStar::AStar()
 	SetRootComponent(Root);
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
 	Collision->SetupAttachment(Root);
-	Collision->SetCollisionProfileName(TEXT("BlockAll"));
+	Collision->SetCollisionProfileName(StellarCollision::ProfileName);
 	Collision->SetGenerateOverlapEvents(false);
 	RotationPivot = CreateDefaultSubobject<USceneComponent>(TEXT("RotationPivot"));
 	RotationPivot->SetupAttachment(Root);

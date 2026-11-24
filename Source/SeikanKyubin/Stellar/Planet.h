@@ -49,6 +49,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Collision")
 	float GetCollisionRadiusCm() const;
+	/** Returns the planet's collision sphere. */
+	USphereComponent* GetCollisionSphere() const { return Collision; }
 
 	/** Mesh radius of VisualId in the class's VisualDefinition; None uses the class's own VisualId. */
 	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<APlanet> PlanetClass, FName VisualId = NAME_None);

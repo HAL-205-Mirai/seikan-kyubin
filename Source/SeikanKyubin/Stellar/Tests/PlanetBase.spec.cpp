@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
+#include "Cargo/CargoActor.h"
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -9,6 +10,7 @@
 #include "Engine/World.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
+#include "Stellar/StellarCollision.h"
 #include "Stellar/StellarOrbitActor.h"
 #include "Stellar/StellarOrbitMath.h"
 #include "Stellar/StellarSystemDefinition.h"
@@ -72,7 +74,12 @@ void FStellarPlanetBaseSpec::Define()
 		TestEqual(TEXT("pivot name"), Mesh->GetAttachParent()->GetFName(), FName(TEXT("RotationPivot")));
 		TestEqual(TEXT("mesh scale"), Mesh->GetRelativeScale3D(), FVector(2.f));
 		TestEqual(TEXT("collision scale"), Collision->GetComponentScale(), FVector::OneVector);
-		TestEqual(TEXT("profile"), Collision->GetCollisionProfileName(), FName(TEXT("BlockAll")));
+		TestEqual(TEXT("profile"), Collision->GetCollisionProfileName(), StellarCollision::ProfileName);
+		TestEqual(TEXT("object type"), Collision->GetCollisionObjectType(), StellarCollision::Channel);
+		TestEqual(TEXT("collision getter"), Planet->GetCollisionSphere(), Collision);
+		for (ECollisionChannel Channel : {ECC_Camera, ECC_Visibility, ECC_WorldStatic, ECC_Pawn, ECC_PhysicsBody})
+			TestEqual(TEXT("blocks channel"), Collision->GetCollisionResponseToChannel(Channel), ECR_Block);
+		TestEqual(TEXT("ignores Cargo"), Collision->GetCollisionResponseToChannel(ACargoActor::CollisionChannel), ECR_Ignore);
 		TestFalse(TEXT("no overlaps"), Collision->GetGenerateOverlapEvents());
 		TestEqual(TEXT("visual mesh has no collision"), Mesh->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
 		TestTrue(TEXT("mesh bounds centered"), Mesh->Bounds.Origin.Equals(Planet->GetActorLocation(), 0.01));
@@ -137,8 +144,27 @@ void FStellarPlanetBaseSpec::Define()
 		TestTrue(TEXT("mesh centered"), Mesh->Bounds.Origin.Equals(Star->GetActorLocation(), 0.01));
 		const USphereComponent* Collision = Star->FindComponentByClass<USphereComponent>();
 		TestEqual(TEXT("star collision radius"), Collision->GetScaledSphereRadius(), Star->GetBodyRadiusCm());
-		TestEqual(TEXT("star collision profile"), Collision->GetCollisionProfileName(), FName(TEXT("BlockAll")));
+		TestEqual(TEXT("star collision profile"), Collision->GetCollisionProfileName(), StellarCollision::ProfileName);
+		TestEqual(TEXT("star object type"), Collision->GetCollisionObjectType(), StellarCollision::Channel);
+		TestTrue(TEXT("star collision getter"), Star->GetCollisionSphere() == Collision);
+		for (ECollisionChannel Channel : {ECC_Camera, ECC_Visibility, ECC_WorldStatic, ECC_Pawn, ECC_PhysicsBody})
+			TestEqual(TEXT("star blocks channel"), Collision->GetCollisionResponseToChannel(Channel), ECR_Block);
+		TestEqual(TEXT("star ignores Cargo"), Collision->GetCollisionResponseToChannel(ACargoActor::CollisionChannel), ECR_Ignore);
 		TestEqual(TEXT("star collision parent"), Collision->GetAttachParent(), Star->GetRootComponent());
+	});
+
+	It("uses the stellar profile in each stellar Blueprint default", [this]()
+	{
+		for (const TCHAR* Path : {TEXT("/Game/Stellar/BP_Planet.BP_Planet_C"), TEXT("/Game/Stellar/BP_Star.BP_Star_C"), TEXT("/Game/Stellar/BP_Star_Crystal.BP_Star_Crystal_C"), TEXT("/Game/Stellar/BP_Star_Lava.BP_Star_Lava_C"), TEXT("/Game/Stellar/BP_Star_NeonStar.BP_Star_NeonStar_C"), TEXT("/Game/Stellar/BP_Star_PilotCat.BP_Star_PilotCat_C")})
+		{
+			UClass* Class = LoadClass<AActor>(nullptr, Path);
+			if (!TestNotNull(Path, Class)) continue;
+			const AActor* StellarCDO = Class->GetDefaultObject<AActor>();
+			const APlanet* Planet = Cast<APlanet>(StellarCDO);
+			const AStar* Star = Cast<AStar>(StellarCDO);
+			const USphereComponent* Component = Planet ? Planet->GetCollisionSphere() : Star ? Star->GetCollisionSphere() : nullptr;
+			if (TestNotNull(Path, Component)) TestEqual(Path, Component->GetCollisionProfileName(), StellarCollision::ProfileName);
+		}
 	});
 
 	It("sizes the capture sphere and impulse shell from the body, outside the spin pivot", [this]()

@@ -36,6 +36,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category="Star")
 	float GetBodyRadiusCm() const;
+	/** Returns the star's collision sphere. */
+	USphereComponent* GetCollisionSphere() const { return Collision; }
 
 	/** Mesh radius of the class's PrimaryMesh, before Scale; unset when the class has no mesh. */
 	static TOptional<float> GetBaseRadiusCmFromClass(TSubclassOf<AStar> StarClass);

@@ -13,8 +13,9 @@
 #include "Ship/SKKBShipAttachPoints.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/Tests/SKKBShipTestTuning.h"
-#include "UObject/UnrealType.h"
+#include "Stellar/StellarCollision.h"
 #include "Stellar/StellarSystemActor.h"
+#include "UObject/UnrealType.h"
 #include "World/WorldBoundaryActor.h"
 #include "World/WorldBoundaryVisualComponent.h"
 
@@ -570,6 +571,22 @@ void FSKKBShipPawnSpec::Define()
 		ASKKBShipPawn* Ship = SpawnShip();
 		TestNotNull(TEXT("ship spawned"), Ship);
 		TestNull(TEXT("no player controller"), ASKKBShipPawn::GetPlayerShip(World));
+	});
+
+	Describe("stellar collision", [this]()
+	{
+		It("ignores stellar bodies while still blocking world static on native and Blueprint ships", [this]()
+		{
+			UClass* Blueprint = LoadClass<ASKKBShipPawn>(nullptr, TEXT("/Game/Ship/BP_SKKBShip.BP_SKKBShip_C"));
+			if (!TestNotNull(TEXT("ship Blueprint"), Blueprint)) return;
+			for (UClass* Class : {ASKKBShipPawn::StaticClass(), Blueprint})
+			{
+				ASKKBShipPawn* Ship = World->SpawnActor<ASKKBShipPawn>(Class);
+				if (!TestNotNull(TEXT("spawned ship"), Ship)) continue;
+				TestEqual(TEXT("stellar ignored"), Ship->GetBody()->GetCollisionResponseToChannel(StellarCollision::Channel), ECR_Ignore);
+				TestEqual(TEXT("world static blocked"), Ship->GetBody()->GetCollisionResponseToChannel(ECC_WorldStatic), ECR_Block);
+			}
+		});
 	});
 
 	It("draws no sphere over a new Blueprint's model", [this]()

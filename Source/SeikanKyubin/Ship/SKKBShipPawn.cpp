@@ -36,6 +36,7 @@
 #include "Ship/SKKBShipLog.h"
 #include "Ship/SKKBShipModelMotionComponent.h"
 #include "Ship/SKKBSpeedFxComponent.h"
+#include "Stellar/StellarCollision.h"
 #include "Stellar/StellarSystemActor.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/WorldBoundaryActor.h"
@@ -217,6 +218,8 @@ ASKKBShipPawn::ASKKBShipPawn()
 	// The game ship hangs its own model on the visual root, so the body's 1 m sphere is not drawn over it: the
 	// plugin's VisualMesh copy stays empty (bVisualCopiesBody) and new Blueprints of this pawn start without it.
 	bVisualCopiesBody = false;
+	// Ignore stellar bodies: the ship's sim callback resolves planet contact (#70); this makes the body profile Custom.
+	Body->SetCollisionResponseToChannel(StellarCollision::Channel, ECR_Ignore);
 	// Visual only, like the plugin's VisualMesh: the body carries the collision and the mass.
 	ShipModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShipModel->SetGenerateOverlapEvents(false);
