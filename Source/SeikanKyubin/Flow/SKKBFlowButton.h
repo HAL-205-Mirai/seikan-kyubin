@@ -73,6 +73,7 @@ public:
 	FSKKBFlowButtonLook LockedSelectedLook{FLinearColor(FColor(38, 38, 51, 204)), FLinearColor::White, 15.36f};
 
 	/** Applies the look of the current state and returns it; the owning panel calls it every frame with the button's focus. */
+	UFUNCTION(BlueprintCallable, Category="Flow Button")
 	const FSKKBFlowButtonLook& RefreshLook(bool bSelected);
 
 	const FSKKBFlowButtonLook& GetLook(ESKKBFlowButtonState State) const;

@@ -61,17 +61,25 @@ float ViewFlowMath::IrisRadius(const FVector2D& CenterPx, const FVector2D& ViewS
 	return static_cast<float>((1.f - Cover) * FMath::Sqrt(FarthestX * FarthestX + FarthestY * FarthestY));
 }
 
-float ViewFlowMath::PanelReveal(const FName View, const FName CurrentView, const bool bTransitioning, const FName From, const FName To, const float Eased)
+FBox2D ViewFlowMath::IrisRingBounds(const FVector2D& CenterPx, const float RadiusPx, const float DpiScale)
 {
-	if (!bTransitioning)
-	{
-		return View == CurrentView ? 1.f : 0.f;
-	}
-	if (View == To)
-	{
-		return Eased;
-	}
-	return View == From ? 1.f - Eased : 0.f;
+	const FVector2D HalfSize(RadiusPx * IrisRingOuterScale / DpiScale);
+	const FVector2D Center = CenterPx / DpiScale;
+	return FBox2D(Center - HalfSize, Center + HalfSize);
+}
+
+FViewFlowLayerState ViewFlowMath::LayerStateForCover(const float Cover)
+{
+	FViewFlowLayerState State;
+	State.bRetainRendering = Cover > 0.f && Cover < 1.f;
+	State.bMenuShown = Cover > 0.f;
+	State.bWorldShown = Cover < 1.f;
+	return State;
+}
+
+EViewFlowStageLayer ViewFlowMath::PanelLayerForCover(const float Cover)
+{
+	return Cover >= 0.5f ? EViewFlowStageLayer::Menu : EViewFlowStageLayer::World;
 }
 
 FTransform ViewFlowMath::YawOnlyAnchor(const FVector& Location, const FRotator& Rotation)
@@ -226,4 +234,33 @@ FVector2D ViewFlowMath::SmoothParallax(const FVector2D& Current, const FVector2D
 FQuat ViewFlowMath::ParallaxCameraLook(const FVector2D& Parallax, const FVector2D& CameraDeg, const float Cover)
 {
 	return FRotator(-Parallax.Y * CameraDeg.Y * Cover, Parallax.X * CameraDeg.X * Cover, 0.0).Quaternion();
+}
+
+float ViewFlowMath::WindowProgress(const float Seconds, const float StartSec, const float LengthSec)
+{
+	if (LengthSec <= 0.f)
+	{
+		return Seconds >= StartSec ? 1.f : 0.f;
+	}
+	return FMath::Clamp((Seconds - StartSec) / LengthSec, 0.f, 1.f);
+}
+
+float ViewFlowMath::FractionWindowProgress(const float Seconds, const float DurationSec, const FVector2D& Window)
+{
+	return WindowProgress(Seconds, static_cast<float>(Window.X) * DurationSec, static_cast<float>(Window.Y - Window.X) * DurationSec);
+}
+
+float ViewFlowMath::PanelTransitionReveal(const EViewFlowPanelRole Role, const float FromReveal, const float ToReveal)
+{
+	switch (Role)
+	{
+	case EViewFlowPanelRole::From:
+		return FromReveal;
+	case EViewFlowPanelRole::To:
+		return ToReveal;
+	case EViewFlowPanelRole::Both:
+		return 1.f;
+	default:
+		return 0.f;
+	}
 }

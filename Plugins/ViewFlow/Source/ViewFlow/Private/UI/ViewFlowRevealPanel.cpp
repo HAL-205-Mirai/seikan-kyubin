@@ -1,0 +1,137 @@
+#include "UI/ViewFlowRevealPanel.h"
+
+#include "Animation/WidgetAnimation.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetTree.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "ViewFlowLibrary.h"
+#include "ViewFlowTiltBox.h"
+
+void UViewFlowRevealPanel::SetFlowReveal_Implementation(const float Progress, const bool bInteractive)
+{
+	const bool bWasInteractive = bFlowInteractive;
+	const bool bNowInteractive = bInteractive && Progress >= InteractiveThreshold;
+	FlowReveal = Progress;
+	bFlowInteractive = bNowInteractive;
+
+	ScrubRevealAnimation(Progress);
+	if (Progress <= 0.f)
+	{
+		SetVisibility(ESlateVisibility::Collapsed);
+	}
+	else
+	{
+		SetVisibility(bNowInteractive ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::HitTestInvisible);
+	}
+
+	if (bNowInteractive && !bWasInteractive)
+	{
+		FocusFlowWidget(IViewFlowRevealable::Execute_GetFlowDefaultFocus(this));
+	}
+	else if (!bNowInteractive && bWasInteractive && HasFlowFocus())
+	{
+		UWidgetBlueprintLibrary::SetFocusToGameViewport();
+	}
+}
+
+UWidget* UViewFlowRevealPanel::GetFlowDefaultFocus_Implementation()
+{
+	return DefaultFocus;
+}
+
+void UViewFlowRevealPanel::NativeTick(const FGeometry& MyGeometry, const float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (WidgetTree)
+	{
+		const FVector2D Parallax = UViewFlowLibrary::GetParallax(this);
+		WidgetTree->ForEachWidget([&Parallax](UWidget* Widget)
+		{
+			if (UViewFlowTiltBox* TiltBox = Cast<UViewFlowTiltBox>(Widget))
+			{
+				TiltBox->SetParallax(Parallax);
+				TiltBox->RefreshTilt();
+			}
+		});
+	}
+}
+
+void UViewFlowRevealPanel::RestoreFocus()
+{
+	if (!bFlowInteractive || UGameplayStatics::IsGamePaused(this) || HasFlowFocus())
+	{
+		return;
+	}
+	UWidget* Target = LastFocusedWidget.Get();
+	if (!Target)
+	{
+		Target = IViewFlowRevealable::Execute_GetFlowDefaultFocus(this);
+	}
+	FocusFlowWidget(Target);
+}
+
+void UViewFlowRevealPanel::NativeOnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent)
+{
+	Super::NativeOnFocusChanging(PreviousFocusPath, NewWidgetPath, InFocusEvent);
+
+	const TSharedPtr<SWidget> PanelSlateWidget = GetCachedWidget();
+	if (!WidgetTree || !PanelSlateWidget.IsValid() || !NewWidgetPath.ContainsWidget(PanelSlateWidget.Get()))
+	{
+		return;
+	}
+	// The path runs from the window down to the focused widget: walk it up until a widget of this panel's tree matches.
+	for (int32 Index = NewWidgetPath.Widgets.Num() - 1; Index >= 0; --Index)
+	{
+		const TSharedRef<SWidget> SlateWidget = NewWidgetPath.Widgets[Index].Widget;
+		if (SlateWidget == PanelSlateWidget.ToSharedRef())
+		{
+			return;
+		}
+		UWidget* Found = nullptr;
+		WidgetTree->ForEachWidget([&Found, &SlateWidget](UWidget* Widget)
+		{
+			if (!Found && Widget->GetCachedWidget() == SlateWidget)
+			{
+				Found = Widget;
+			}
+		});
+		if (Found)
+		{
+			LastFocusedWidget = Found;
+			return;
+		}
+	}
+}
+
+bool UViewFlowRevealPanel::HasFlowFocus() const
+{
+	APlayerController* Player = GetOwningPlayer();
+	return Player && FSlateApplication::IsInitialized() && (HasUserFocus(Player) || HasUserFocusedDescendants(Player));
+}
+
+void UViewFlowRevealPanel::FocusFlowWidget(UWidget* Widget)
+{
+	APlayerController* Player = GetOwningPlayer();
+	if (Player && Widget && FSlateApplication::IsInitialized())
+	{
+		Widget->SetUserFocus(Player);
+	}
+}
+
+void UViewFlowRevealPanel::ScrubRevealAnimation(const float Progress)
+{
+	if (!Reveal)
+	{
+		return;
+	}
+	if (!bRevealAnimationStarted)
+	{
+		PlayAnimation(Reveal);
+		PauseAnimation(Reveal);
+		bRevealAnimationStarted = true;
+	}
+	SetAnimationCurrentTime(Reveal, FMath::Clamp(Progress, 0.f, 1.f) * Reveal->GetEndTime());
+}

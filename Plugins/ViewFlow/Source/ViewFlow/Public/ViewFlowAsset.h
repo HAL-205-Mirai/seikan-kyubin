@@ -11,7 +11,7 @@ class UInputMappingContext;
 class UMaterialParameterCollection;
 class UStaticMesh;
 class UViewFlowAction;
-class UViewFlowRevealPanel;
+class UUserWidget;
 class UWorld;
 
 UENUM(BlueprintType)
@@ -120,6 +120,14 @@ struct VIEWFLOW_API FViewFlowTransitionDefaults
 	/** The share of the transition, as start and end, in which the cover changes. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
 	FVector2D CoverWindow = FVector2D(0.2, 0.8);
+
+	/** The share of the transition, as start and end, in which the panel of the end view fades in; used where a transition has no cue for it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
+	FVector2D PanelInWindow = FVector2D(0.0, 1.0);
+
+	/** The share of the transition, as start and end, in which the panel of the start view fades out; used where a transition has no cue for it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
+	FVector2D PanelOutWindow = FVector2D(0.0, 1.0);
 };
 
 USTRUCT(BlueprintType)
@@ -164,9 +172,56 @@ struct VIEWFLOW_API FViewFlowView
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
 	FLinearColor SceneTint = FLinearColor::White;
 
-	/** The panel shown in this view; none shows no panel. */
+	/** The panel shown in this view; none shows no panel. The class implements View Flow Revealable. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
-	TSubclassOf<UViewFlowRevealPanel> Panel;
+	TSoftClassPtr<UUserWidget> Panel;
+
+	/** A widget created elsewhere, such as the HUD, that the flow drives like a panel. The class implements View Flow Revealable. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="View")
+	TSoftClassPtr<UUserWidget> ExistingWidget;
+};
+
+UENUM(BlueprintType)
+enum class EViewFlowCueType : uint8
+{
+	/** The panel shows: progress 0 to 1 over the cue. */
+	RevealIn,
+	/** The panel hides: progress 1 to 0 over the cue. */
+	RevealOut,
+	/** The panel fills the Target it names: progress 0 to 1 over the cue. */
+	Fill
+};
+
+UENUM(BlueprintType)
+enum class EViewFlowCueSide : uint8
+{
+	/** The panel of the view the transition starts from. */
+	FromPanel,
+	/** The panel of the view the transition goes to. */
+	ToPanel
+};
+
+/** One timed step of a panel during a transition. */
+USTRUCT(BlueprintType)
+struct VIEWFLOW_API FViewFlowPanelCue
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cue")
+	EViewFlowCueType Type = EViewFlowCueType::RevealIn;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cue")
+	EViewFlowCueSide Side = EViewFlowCueSide::ToPanel;
+
+	/** What a Fill cue fills; the panel decides what the name means. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cue", meta=(EditCondition="Type == EViewFlowCueType::Fill"))
+	FName Target;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cue", meta=(ClampMin="0"))
+	float StartSec = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cue", meta=(ClampMin="0"))
+	float DurationSec = 0.2f;
 };
 
 USTRUCT(BlueprintType)
@@ -214,6 +269,10 @@ struct VIEWFLOW_API FViewFlowTransition
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
 	TArray<FViewFlowEvent> Events;
+
+	/** Where a side has no reveal cue, the panel windows of the defaults decide. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Transition")
+	TArray<FViewFlowPanelCue> PanelCues;
 };
 
 /** What a transition runs with: the ends, the parameters after overrides, and the events of the rule that matched. */
@@ -226,6 +285,10 @@ struct VIEWFLOW_API FViewFlowResolvedTransition
 	FVector2D CoverWindow = FVector2D::ZeroVector;
 	FViewFlowCameraPath CameraPath;
 	TArray<FViewFlowEvent> Events;
+	TArray<FViewFlowPanelCue> PanelCues;
+
+	/** The first RevealIn or RevealOut cue of the side; null when there is none. */
+	const FViewFlowPanelCue* FindRevealCue(EViewFlowCueSide Side) const;
 };
 
 USTRUCT(BlueprintType)

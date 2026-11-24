@@ -7,7 +7,6 @@
 
 class ULevelStreamingDynamic;
 class UViewFlowCameraModifier;
-class UViewFlowRevealPanel;
 struct FMinimalViewInfo;
 
 UENUM(BlueprintType)
@@ -120,6 +119,8 @@ struct TStructOpsTypeTraits<FViewFlowAdvanceTickFunction> : public TStructOpsTyp
 	};
 };
 
+DECLARE_MULTICAST_DELEGATE(FViewFlowFrameAppliedDelegate);
+
 /**
  * Runs a UViewFlowAsset: the current view, the timed transition to the next one, its events and the cover.
  * With viewflow.BootToStart 0 (the default) it does nothing.
@@ -134,6 +135,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Flow")
 	TObjectPtr<UViewFlowAsset> Flow;
+
+	/** Broadcast at the end of Apply, once the frame's menu parameters are written. Listeners read the frame from the director. */
+	FViewFlowFrameAppliedDelegate OnFrameApplied;
 
 	/** The primary tick (TG_PostUpdateWork): runs Apply once the flow has started. */
 	virtual void Tick(float DeltaSeconds) override;
@@ -163,6 +167,10 @@ public:
 	FName GetCurrentView() const { return Run.CurrentView; }
 	FName GetTargetView() const { return Run.PendingView; }
 	bool IsTransitioning() const { return Run.Active.IsSet(); }
+	/** The running transition; null when none runs. */
+	const FViewFlowResolvedTransition* GetActiveTransition() const { return Run.Active.GetPtrOrNull(); }
+	/** Seconds since the running transition began. */
+	float GetTransitionElapsedSec() const { return Run.ElapsedSec; }
 	float GetTransitionU() const { return Frame.U; }
 	float GetCover() const { return Frame.Cover; }
 	const FLinearColor& GetSceneTint() const { return Frame.SceneTint; }
@@ -198,9 +206,6 @@ protected:
 	/** The value of the parallax's look action for the first player. */
 	virtual FVector2D ReadLook() const;
 
-	/** Creates a panel and adds it to the first player's screen; null without a player. */
-	virtual UViewFlowRevealPanel* CreatePanel(TSubclassOf<UViewFlowRevealPanel> PanelClass);
-
 private:
 	// Flow
 	bool ShouldRun() const;
@@ -230,10 +235,6 @@ private:
 	void FollowSubject();
 	void UpdateMenuVisibility();
 	void WriteMenuParameters();
-
-	// Panels
-	/** Creates each view's panel the first time it has progress, then sends every panel its reveal. */
-	void UpdatePanels();
 
 	// Camera (ViewFlowDirectorCamera.cpp)
 	void AddCameraModifier();
@@ -265,6 +266,4 @@ private:
 	FViewFlowMenuSceneInstance MenuScene;
 	FViewFlowCameraRun CameraRun;
 	TWeakObjectPtr<UViewFlowCameraModifier> CameraModifier;
-	UPROPERTY(Transient)
-	TMap<FName, TObjectPtr<UViewFlowRevealPanel>> Panels;
 };

@@ -10,9 +10,9 @@
 namespace
 {
 	// The main menu panel (460.8 x 697.27) plus the 24 unit margin, at 1280x720 (2/3 of the 1920x1080 stage).
-	const FVector2f BoxSize(508.8f, 745.27f);
-	const FVector2f PixelSize(339.2f, 496.8467f);
-	constexpr float Tolerance = 0.001f;
+	const FVector2f TiltBoxSize(508.8f, 745.27f);
+	const FVector2f TiltPixelSize(339.2f, 496.8467f);
+	constexpr float TiltTolerance = 0.001f;
 }
 
 BEGIN_DEFINE_SPEC(FViewFlowTiltBoxSpec, "ViewFlow.TiltBox",
@@ -27,10 +27,10 @@ BEGIN_DEFINE_SPEC(FViewFlowTiltBoxSpec, "ViewFlow.TiltBox",
 		Box->SetTiltEnabled(bTiltEnabled);
 		Box->SetParallaxEnabled(bParallaxEnabled);
 		Box->SetParallax(FVector2D(1.0, 1.0));
-		return ViewFlowTilt::ComputeWarpParameters(Box->GetSettings(), BoxSize, PixelSize);
+		return ViewFlowTilt::ComputeWarpParameters(Box->GetSettings(), TiltBoxSize, TiltPixelSize);
 	}
 
-	void TestVector(const TCHAR* What, const FVector2f& Actual, const FVector2f& Expected, const float VectorTolerance = Tolerance)
+	void TestVector(const TCHAR* What, const FVector2f& Actual, const FVector2f& Expected, const float VectorTolerance = TiltTolerance)
 	{
 		TestEqual(*FString::Printf(TEXT("%s X"), What), Actual.X, Expected.X, VectorTolerance);
 		TestEqual(*FString::Printf(TEXT("%s Y"), What), Actual.Y, Expected.Y, VectorTolerance);
@@ -52,7 +52,7 @@ void FViewFlowTiltBoxSpec::Define()
 			Settings.RotationYDegrees = 20.f;
 			Settings.RotationXDegrees = -2.5f;
 			Settings.Perspective = 1000.f;
-			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, PixelSize);
+			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, TiltPixelSize);
 			TestEqual(TEXT("rotation Y"), Parameters.RotationYDegrees, 20.f);
 			TestEqual(TEXT("rotation X"), Parameters.RotationXDegrees, -2.5f);
 			TestEqual(TEXT("perspective"), Parameters.Perspective, 1000.f);
@@ -60,36 +60,36 @@ void FViewFlowTiltBoxSpec::Define()
 
 		It("passes the box size as the retainer size", [this]()
 		{
-			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, PixelSize);
-			TestVector(TEXT("retainer size"), Parameters.RetainerSize, BoxSize);
+			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, TiltPixelSize);
+			TestVector(TEXT("retainer size"), Parameters.RetainerSize, TiltBoxSize);
 		});
 
 		It("places the origins inside the content margin", [this]()
 		{
 			Settings.ContentMargin = 50.f;
 			Settings.TransformOrigin = FVector2f(0.f, 0.f);
-			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, PixelSize);
+			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, TiltPixelSize);
 			TestVector(TEXT("transform origin"), Parameters.TransformOrigin, FVector2f(50.f, 50.f));
 			TestVector(TEXT("perspective origin"), Parameters.PerspectiveOrigin, FVector2f(50.f + 0.5f * (508.8f - 100.f), 50.f + 0.5f * (745.27f - 100.f)));
 		});
 
 		It("places the origins as ratios of the panel", [this]()
 		{
-			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, PixelSize);
+			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, TiltPixelSize);
 			TestVector(TEXT("transform origin"), Parameters.TransformOrigin, FVector2f(24.f, 24.f + 348.635f));
 			TestVector(TEXT("perspective origin"), Parameters.PerspectiveOrigin, FVector2f(24.f + 230.4f, 24.f + 348.635f));
-			TestVector(TEXT("perspective origin in box"), ViewFlowTilt::PerspectiveOriginInBox(Settings, BoxSize), Parameters.PerspectiveOrigin);
+			TestVector(TEXT("perspective origin in box"), ViewFlowTilt::PerspectiveOriginInBox(Settings, TiltBoxSize), Parameters.PerspectiveOrigin);
 		});
 
 		It("scales the texel lookup by pixel size over rounded render target size", [this]()
 		{
-			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, PixelSize);
+			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, TiltPixelSize);
 			TestVector(TEXT("texel scale"), Parameters.TexelScale, FVector2f(339.2f / 339.f, 496.8467f / 497.f), 0.00001f);
 		});
 
 		It("has a texel scale of 1 when the pixel size is whole", [this]()
 		{
-			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, FVector2f(509.f, 745.f));
+			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, FVector2f(509.f, 745.f));
 			TestVector(TEXT("texel scale"), Parameters.TexelScale, FVector2f(1.f, 1.f));
 		});
 	});
@@ -99,9 +99,9 @@ void FViewFlowTiltBoxSpec::Define()
 		It("adds the parallax times the rotation to the angles", [this]()
 		{
 			Settings.Parallax = FVector2f(0.5f, -1.f);
-			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, PixelSize);
-			TestEqual(TEXT("rotation Y"), Parameters.RotationYDegrees, 14.f + 0.5f * 4.f, Tolerance);
-			TestEqual(TEXT("rotation X"), Parameters.RotationXDegrees, 0.f + -1.f * -2.5f, Tolerance);
+			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, TiltPixelSize);
+			TestEqual(TEXT("rotation Y"), Parameters.RotationYDegrees, 14.f + 0.5f * 4.f, TiltTolerance);
+			TestEqual(TEXT("rotation X"), Parameters.RotationXDegrees, 0.f + -1.f * -2.5f, TiltTolerance);
 		});
 
 		It("tilts and moves the panel up the screen for a parallax pushed up", [this]()
@@ -109,14 +109,14 @@ void FViewFlowTiltBoxSpec::Define()
 			UViewFlowTiltBox* Box = NewObject<UViewFlowTiltBox>(GetTransientPackage());
 			Box->SetParallax(FVector2D(0.0, 1.0));
 			Box->ApplyParallaxTranslation();
-			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Box->GetSettings(), BoxSize, PixelSize);
-			TestEqual(TEXT("rotation X"), Parameters.RotationXDegrees, 0.f - 2.5f, Tolerance);
+			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Box->GetSettings(), TiltBoxSize, TiltPixelSize);
+			TestEqual(TEXT("rotation X"), Parameters.RotationXDegrees, 0.f - 2.5f, TiltTolerance);
 			TestEqual(TEXT("translation Y"), Box->GetRenderTransform().Translation.Y, -11.52, 1e-3);
 		});
 
 		It("leaves the angles at a parallax of 0", [this]()
 		{
-			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, PixelSize);
+			const FViewFlowTiltWarpParameters Parameters = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, TiltPixelSize);
 			TestEqual(TEXT("rotation Y"), Parameters.RotationYDegrees, 14.f);
 			TestEqual(TEXT("rotation X"), Parameters.RotationXDegrees, 0.f);
 		});
@@ -132,15 +132,15 @@ void FViewFlowTiltBoxSpec::Define()
 		It("moves the angles only while the 3D tilt and the parallax are both on", [this]()
 		{
 			const FViewFlowTiltWarpParameters BothOn = WarpOf(true, true);
-			TestEqual(TEXT("both on: rotation Y"), BothOn.RotationYDegrees, 18.f, Tolerance);
-			TestEqual(TEXT("both on: rotation X"), BothOn.RotationXDegrees, -2.5f, Tolerance);
+			TestEqual(TEXT("both on: rotation Y"), BothOn.RotationYDegrees, 18.f, TiltTolerance);
+			TestEqual(TEXT("both on: rotation X"), BothOn.RotationXDegrees, -2.5f, TiltTolerance);
 
 			for (const TPair<bool, bool>& Switches : { TPair<bool, bool>(true, false), TPair<bool, bool>(false, true), TPair<bool, bool>(false, false) })
 			{
 				const FViewFlowTiltWarpParameters Parameters = WarpOf(Switches.Key, Switches.Value);
 				const FString Case = FString::Printf(TEXT("tilt %d, parallax %d"), Switches.Key, Switches.Value);
-				TestEqual(*(Case + TEXT(": rotation Y")), Parameters.RotationYDegrees, 14.f, Tolerance);
-				TestEqual(*(Case + TEXT(": rotation X")), Parameters.RotationXDegrees, 0.f, Tolerance);
+				TestEqual(*(Case + TEXT(": rotation Y")), Parameters.RotationYDegrees, 14.f, TiltTolerance);
+				TestEqual(*(Case + TEXT(": rotation X")), Parameters.RotationXDegrees, 0.f, TiltTolerance);
 			}
 		});
 
@@ -206,7 +206,7 @@ void FViewFlowTiltBoxSpec::Define()
 
 				const FVector2D Expected = Switches.Key && Switches.Value ? FVector2D(-11.52, -11.52) : FVector2D::ZeroVector;
 				const FString Case = FString::Printf(TEXT("tilt %d, parallax %d"), Switches.Key, Switches.Value);
-				TestTrue(*(Case + TEXT(": translation")), Box->GetRenderTransform().Translation.Equals(Expected, Tolerance));
+				TestTrue(*(Case + TEXT(": translation")), Box->GetRenderTransform().Translation.Equals(Expected, TiltTolerance));
 			}
 		});
 
@@ -215,7 +215,7 @@ void FViewFlowTiltBoxSpec::Define()
 			UViewFlowTiltBox* Box = NewObject<UViewFlowTiltBox>(GetTransientPackage());
 			Box->SetParallax(FVector2D(1.0, 0.5));
 			Box->ApplyParallaxTranslation();
-			TestTrue(TEXT("on"), Box->GetRenderTransform().Translation.Equals(FVector2D(-11.52, -5.76), Tolerance));
+			TestTrue(TEXT("on"), Box->GetRenderTransform().Translation.Equals(FVector2D(-11.52, -5.76), TiltTolerance));
 			Box->SetParallaxEnabled(false);
 			Box->ApplyParallaxTranslation();
 			TestTrue(TEXT("off"), Box->GetRenderTransform().Translation.IsZero());
@@ -224,9 +224,9 @@ void FViewFlowTiltBoxSpec::Define()
 		It("leaves the warp parameters alone", [this]()
 		{
 			Settings.Parallax = FVector2f(1.f, 1.f);
-			const FViewFlowTiltWarpParameters Reference = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, PixelSize);
+			const FViewFlowTiltWarpParameters Reference = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, TiltPixelSize);
 			Settings.ParallaxOffset = FVector2f(50.f, -30.f);
-			const FViewFlowTiltWarpParameters Moved = ViewFlowTilt::ComputeWarpParameters(Settings, BoxSize, PixelSize);
+			const FViewFlowTiltWarpParameters Moved = ViewFlowTilt::ComputeWarpParameters(Settings, TiltBoxSize, TiltPixelSize);
 			TestVector(TEXT("transform origin"), Moved.TransformOrigin, Reference.TransformOrigin);
 			TestVector(TEXT("perspective origin"), Moved.PerspectiveOrigin, Reference.PerspectiveOrigin);
 			TestVector(TEXT("texel scale"), Moved.TexelScale, Reference.TexelScale);
@@ -241,15 +241,15 @@ void FViewFlowTiltBoxSpec::Define()
 		{
 			const FWidgetTransform Transform = ViewFlowTilt::ComputeLiftTransform(1344.f, 38.4f, Origin, Origin);
 			const float ExpectedScale = 1344.f / (1344.f - 38.4f);
-			TestEqual(TEXT("scale X"), static_cast<float>(Transform.Scale.X), ExpectedScale, Tolerance);
-			TestEqual(TEXT("scale Y"), static_cast<float>(Transform.Scale.Y), ExpectedScale, Tolerance);
+			TestEqual(TEXT("scale X"), static_cast<float>(Transform.Scale.X), ExpectedScale, TiltTolerance);
+			TestEqual(TEXT("scale Y"), static_cast<float>(Transform.Scale.Y), ExpectedScale, TiltTolerance);
 		});
 
 		It("does not move a widget whose pivot is the perspective origin", [this, Origin]()
 		{
 			const FWidgetTransform Transform = ViewFlowTilt::ComputeLiftTransform(1344.f, 38.4f, Origin, Origin);
-			TestEqual(TEXT("translation X"), static_cast<float>(Transform.Translation.X), 0.f, Tolerance);
-			TestEqual(TEXT("translation Y"), static_cast<float>(Transform.Translation.Y), 0.f, Tolerance);
+			TestEqual(TEXT("translation X"), static_cast<float>(Transform.Translation.X), 0.f, TiltTolerance);
+			TestEqual(TEXT("translation Y"), static_cast<float>(Transform.Translation.Y), 0.f, TiltTolerance);
 		});
 
 		It("scales about the perspective origin when the pivot lies elsewhere", [this, Origin]()

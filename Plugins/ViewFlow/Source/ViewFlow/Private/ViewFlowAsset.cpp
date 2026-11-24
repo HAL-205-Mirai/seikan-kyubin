@@ -1,6 +1,8 @@
 #include "ViewFlowAsset.h"
 
 #include "Misc/DataValidation.h"
+#include "Blueprint/UserWidget.h"
+#include "ViewFlowInterfaces.h"
 
 namespace
 {
@@ -68,8 +70,17 @@ FViewFlowResolvedTransition UViewFlowAsset::ResolveTransition(const FName From, 
 		}
 		Resolved.CameraPath = Best->CameraPath;
 		Resolved.Events = Best->Events;
+		Resolved.PanelCues = Best->PanelCues;
 	}
 	return Resolved;
+}
+
+const FViewFlowPanelCue* FViewFlowResolvedTransition::FindRevealCue(const EViewFlowCueSide Side) const
+{
+	return PanelCues.FindByPredicate([Side](const FViewFlowPanelCue& Cue)
+	{
+		return Cue.Side == Side && Cue.Type != EViewFlowCueType::Fill;
+	});
 }
 
 TArray<FPropertyTextFName> UViewFlowAsset::GetViewOptions() const
@@ -121,6 +132,28 @@ EDataValidationResult UViewFlowAsset::IsDataValid(FDataValidationContext& Contex
 			Report(FString::Printf(TEXT("View '%s': Next View '%s' is not a view."), *View.Id.ToString(), *View.NextView.ToString()));
 		}
 	}
+	const auto CheckRevealableClass = [&Report](const FViewFlowView& View, const TCHAR* FieldName, const TSoftClassPtr<UUserWidget>& SoftClass)
+	{
+		if (SoftClass.IsNull())
+		{
+			return;
+		}
+		const UClass* WidgetClass = SoftClass.LoadSynchronous();
+		if (!WidgetClass || !WidgetClass->ImplementsInterface(UViewFlowRevealable::StaticClass()))
+		{
+			Report(FString::Printf(TEXT("View '%s': %s '%s' does not implement View Flow Revealable."), *View.Id.ToString(), FieldName, *SoftClass.ToString()));
+		}
+	};
+	for (const FViewFlowView& View : Views)
+	{
+		CheckRevealableClass(View, TEXT("Panel"), View.Panel);
+		CheckRevealableClass(View, TEXT("Existing Widget"), View.ExistingWidget);
+		const bool bHasWidget = !View.Panel.IsNull() || !View.ExistingWidget.IsNull();
+		if (bHasWidget && View.Cover != 0.f && View.Cover != 1.f)
+		{
+			Report(FString::Printf(TEXT("View '%s': a view with a Panel or Existing Widget needs Cover 0 or 1, not %g."), *View.Id.ToString(), View.Cover));
+		}
+	}
 	for (const FViewFlowTransition& Rule : Transitions)
 	{
 		for (const FName Name : { Rule.From, Rule.To })
@@ -131,8 +164,23 @@ EDataValidationResult UViewFlowAsset::IsDataValid(FDataValidationContext& Contex
 			}
 		}
 
+		const float RuleDurationSec = Rule.bOverride_DurationSec ? Rule.DurationSec : Defaults.DurationSec;
+		for (const FViewFlowPanelCue& Cue : Rule.PanelCues)
+		{
+			if (Cue.StartSec + Cue.DurationSec > RuleDurationSec + UE_KINDA_SMALL_NUMBER)
+			{
+				Report(FString::Printf(TEXT("Transition '%s' to '%s': a cue ends at %g s, after the transition duration of %g s."),
+					*Rule.From.ToString(), *Rule.To.ToString(), Cue.StartSec + Cue.DurationSec, RuleDurationSec));
+			}
+		}
+
 		const FViewFlowView* FromView = FindView(Rule.From);
 		const FViewFlowView* ToView = FindView(Rule.To);
+		if (FromView && ToView && !FMath::IsNearlyEqual(FromView->Cover, ToView->Cover) && !Rule.PanelCues.IsEmpty())
+		{
+			Context.AddWarning(FText::FromString(FString::Printf(TEXT("Transition '%s' to '%s': the ends have different covers, so its Panel Cues are not used."),
+				*Rule.From.ToString(), *Rule.To.ToString())));
+		}
 		const bool bBothOrbit = FromView && ToView
 			&& FromView->Camera.Source == EViewFlowCameraSource::Orbit
 			&& ToView->Camera.Source == EViewFlowCameraSource::Orbit;

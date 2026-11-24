@@ -157,6 +157,33 @@ void FViewFlowMathSpec::Define()
 		});
 	});
 
+	Describe("IrisRingBounds", [this]()
+	{
+		It("is a square around the centre, half the side 1.012 times the radius", [this]()
+		{
+			const FBox2D Bounds = ViewFlowMath::IrisRingBounds(FVector2D(960.0, 540.0), 500.f, 1.f);
+			TestNear(TEXT("min x"), static_cast<float>(Bounds.Min.X), 454.f);
+			TestNear(TEXT("min y"), static_cast<float>(Bounds.Min.Y), 34.f);
+			TestNear(TEXT("max x"), static_cast<float>(Bounds.Max.X), 1466.f);
+			TestNear(TEXT("max y"), static_cast<float>(Bounds.Max.Y), 1046.f);
+		});
+
+		It("converts viewport pixels to widget units by the DPI scale", [this]()
+		{
+			const FBox2D Bounds = ViewFlowMath::IrisRingBounds(FVector2D(1920.0, 1080.0), 1000.f, 2.f);
+			TestNear(TEXT("min x"), static_cast<float>(Bounds.Min.X), 454.f);
+			TestNear(TEXT("min y"), static_cast<float>(Bounds.Min.Y), 34.f);
+			TestNear(TEXT("size x"), static_cast<float>(Bounds.GetSize().X), 1012.f);
+		});
+
+		It("keeps a centre outside the view", [this]()
+		{
+			const FBox2D Bounds = ViewFlowMath::IrisRingBounds(FVector2D(-100.0, 2000.0), 100.f, 1.f);
+			TestNear(TEXT("min x"), static_cast<float>(Bounds.Min.X), -201.2f);
+			TestNear(TEXT("max y"), static_cast<float>(Bounds.Max.Y), 2101.2f);
+		});
+	});
+
 	Describe("IrisRadius", [this]()
 	{
 		const FVector2D ViewSize(400.0, 300.0);
@@ -516,27 +543,84 @@ void FViewFlowMathSpec::Define()
 		});
 	});
 
-	Describe("PanelReveal", [this]()
+	Describe("WindowProgress", [this]()
 	{
-		const FName Main(TEXT("main"));
-		const FName Ending(TEXT("ending"));
-		const FName Gameplay(TEXT("gameplay"));
-
-		It("shows only the current view when settled", [this, Main, Ending]()
+		It("runs linearly from 0 at the start to 1 at the end of the window", [this]()
 		{
-			TestNear(TEXT("current"), ViewFlowMath::PanelReveal(Main, Main, false, Main, Main, 0.f), 1.f);
-			TestNear(TEXT("other"), ViewFlowMath::PanelReveal(Ending, Main, false, Main, Main, 0.f), 0.f);
+			TestNear(TEXT("before"), ViewFlowMath::WindowProgress(0.1f, 0.2f, 0.4f), 0.f);
+			TestNear(TEXT("start"), ViewFlowMath::WindowProgress(0.2f, 0.2f, 0.4f), 0.f);
+			TestNear(TEXT("quarter"), ViewFlowMath::WindowProgress(0.3f, 0.2f, 0.4f), 0.25f);
+			TestNear(TEXT("middle"), ViewFlowMath::WindowProgress(0.4f, 0.2f, 0.4f), 0.5f);
+			TestNear(TEXT("end"), ViewFlowMath::WindowProgress(0.6f, 0.2f, 0.4f), 1.f);
+			TestNear(TEXT("after"), ViewFlowMath::WindowProgress(2.f, 0.2f, 0.4f), 1.f);
 		});
 
-		It("fades the end view in and the start view out during a transition", [this, Main, Ending]()
+		It("steps at the start when the window has no length", [this]()
 		{
-			TestNear(TEXT("end view"), ViewFlowMath::PanelReveal(Ending, Main, true, Main, Ending, 0.25f), 0.25f);
-			TestNear(TEXT("start view"), ViewFlowMath::PanelReveal(Main, Main, true, Main, Ending, 0.25f), 0.75f);
+			TestNear(TEXT("before"), ViewFlowMath::WindowProgress(0.4f, 0.5f, 0.f), 0.f);
+			TestNear(TEXT("at"), ViewFlowMath::WindowProgress(0.5f, 0.5f, 0.f), 1.f);
+		});
+	});
+
+	Describe("FractionWindowProgress", [this]()
+	{
+		It("reads the window as shares of the duration", [this]()
+		{
+			const FVector2D Whole(0.0, 1.0);
+			TestNear(TEXT("start"), ViewFlowMath::FractionWindowProgress(0.f, 2.f, Whole), 0.f);
+			TestNear(TEXT("middle"), ViewFlowMath::FractionWindowProgress(1.f, 2.f, Whole), 0.5f);
+			TestNear(TEXT("end"), ViewFlowMath::FractionWindowProgress(2.f, 2.f, Whole), 1.f);
+			const FVector2D Inner(0.25, 0.75);
+			TestNear(TEXT("inner before"), ViewFlowMath::FractionWindowProgress(0.4f, 2.f, Inner), 0.f);
+			TestNear(TEXT("inner middle"), ViewFlowMath::FractionWindowProgress(1.f, 2.f, Inner), 0.5f);
+			TestNear(TEXT("inner after"), ViewFlowMath::FractionWindowProgress(1.6f, 2.f, Inner), 1.f);
+		});
+	});
+
+	Describe("PanelTransitionReveal", [this]()
+	{
+		It("fades the start end out, the end end in, and keeps a class on both ends at 1", [this]()
+		{
+			TestNear(TEXT("from"), ViewFlowMath::PanelTransitionReveal(EViewFlowPanelRole::From, 0.75f, 0.25f), 0.75f);
+			TestNear(TEXT("to"), ViewFlowMath::PanelTransitionReveal(EViewFlowPanelRole::To, 0.75f, 0.25f), 0.25f);
+			TestNear(TEXT("both"), ViewFlowMath::PanelTransitionReveal(EViewFlowPanelRole::Both, 0.75f, 0.25f), 1.f);
+			TestNear(TEXT("neither"), ViewFlowMath::PanelTransitionReveal(EViewFlowPanelRole::Neither, 0.75f, 0.25f), 0.f);
+		});
+	});
+
+	Describe("LayerStateForCover", [this]()
+	{
+		It("shows only the world layer at cover 0 and only the menu layer at cover 1, without retained rendering", [this]()
+		{
+			const FViewFlowLayerState Open = ViewFlowMath::LayerStateForCover(0.f);
+			TestFalse(TEXT("open retain"), Open.bRetainRendering);
+			TestFalse(TEXT("open menu"), Open.bMenuShown);
+			TestTrue(TEXT("open world"), Open.bWorldShown);
+
+			const FViewFlowLayerState Covered = ViewFlowMath::LayerStateForCover(1.f);
+			TestFalse(TEXT("covered retain"), Covered.bRetainRendering);
+			TestTrue(TEXT("covered menu"), Covered.bMenuShown);
+			TestFalse(TEXT("covered world"), Covered.bWorldShown);
 		});
 
-		It("hides an unrelated view during a transition", [this, Main, Ending, Gameplay]()
+		It("shows both layers with retained rendering between 0 and 1", [this]()
 		{
-			TestNear(TEXT("unrelated"), ViewFlowMath::PanelReveal(Gameplay, Main, true, Main, Ending, 0.5f), 0.f);
+			for (const float Cover : {0.001f, 0.5f, 0.999f})
+			{
+				const FViewFlowLayerState Iris = ViewFlowMath::LayerStateForCover(Cover);
+				TestTrue(*FString::Printf(TEXT("retain %g"), Cover), Iris.bRetainRendering);
+				TestTrue(*FString::Printf(TEXT("menu %g"), Cover), Iris.bMenuShown);
+				TestTrue(*FString::Printf(TEXT("world %g"), Cover), Iris.bWorldShown);
+			}
+		});
+	});
+
+	Describe("PanelLayerForCover", [this]()
+	{
+		It("puts a panel of a covered view in the menu layer and of an open view in the world layer", [this]()
+		{
+			TestTrue(TEXT("cover 1"), ViewFlowMath::PanelLayerForCover(1.f) == EViewFlowStageLayer::Menu);
+			TestTrue(TEXT("cover 0"), ViewFlowMath::PanelLayerForCover(0.f) == EViewFlowStageLayer::World);
 		});
 	});
 

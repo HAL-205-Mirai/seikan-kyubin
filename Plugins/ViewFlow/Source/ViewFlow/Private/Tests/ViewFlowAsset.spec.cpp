@@ -20,6 +20,16 @@ BEGIN_DEFINE_SPEC(FViewFlowAssetSpec, "ViewFlow.Asset",
 		return Transition;
 	}
 
+	static FViewFlowPanelCue MakeCue(const EViewFlowCueType Type, const EViewFlowCueSide Side, const float StartSec, const float DurationSec)
+	{
+		FViewFlowPanelCue Cue;
+		Cue.Type = Type;
+		Cue.Side = Side;
+		Cue.StartSec = StartSec;
+		Cue.DurationSec = DurationSec;
+		return Cue;
+	}
+
 	/** An event the resolved transition carries, so a spec tells the rules apart by their events. */
 	void AddMarkerEvent(FViewFlowTransition& Transition, const TCHAR* Label)
 	{
@@ -60,6 +70,13 @@ BEGIN_DEFINE_SPEC(FViewFlowAssetSpec, "ViewFlow.Asset",
 		FDataValidationContext Context;
 		OutResult = Asset->IsDataValid(Context);
 		return Context.GetNumErrors();
+	}
+
+	int32 CountWarnings()
+	{
+		FDataValidationContext Context;
+		Asset->IsDataValid(Context);
+		return Context.GetNumWarnings();
 	}
 #endif
 
@@ -131,8 +148,48 @@ void FViewFlowAssetSpec::Define()
 		});
 	});
 
+	Describe("panel data", [this]()
+	{
+		It("defaults both panel windows to the whole transition", [this]()
+		{
+			const FViewFlowTransitionDefaults Defaults;
+			TestEqual(TEXT("in"), Defaults.PanelInWindow, FVector2D(0.0, 1.0));
+			TestEqual(TEXT("out"), Defaults.PanelOutWindow, FVector2D(0.0, 1.0));
+		});
+
+		It("defaults a view to no panel and no existing widget", [this]()
+		{
+			const FViewFlowView View;
+			TestTrue(TEXT("panel"), View.Panel.IsNull());
+			TestTrue(TEXT("existing widget"), View.ExistingWidget.IsNull());
+		});
+	});
+
 	Describe("ResolveTransition", [this]()
 	{
+		It("carries the panel cues of the matched rule", [this]()
+		{
+			FViewFlowTransition& Rule = AddTransition(TEXT("main"), TEXT("ending"));
+			Rule.PanelCues.Add(MakeCue(EViewFlowCueType::RevealOut, EViewFlowCueSide::FromPanel, 0.f, 0.2f));
+			Rule.PanelCues.Add(MakeCue(EViewFlowCueType::Fill, EViewFlowCueSide::ToPanel, 0.1f, 0.5f));
+			const FViewFlowResolvedTransition Resolved = Asset->ResolveTransition(TEXT("main"), TEXT("ending"));
+			TestEqual(TEXT("cues"), Resolved.PanelCues.Num(), 2);
+			TestEqual(TEXT("none without a rule"), Asset->ResolveTransition(TEXT("ending"), TEXT("main")).PanelCues.Num(), 0);
+		});
+
+		It("finds the first reveal cue of a side and ignores Fill cues", [this]()
+		{
+			FViewFlowTransition& Rule = AddTransition(TEXT("main"), TEXT("ending"));
+			Rule.PanelCues.Add(MakeCue(EViewFlowCueType::Fill, EViewFlowCueSide::ToPanel, 0.f, 0.1f));
+			Rule.PanelCues.Add(MakeCue(EViewFlowCueType::RevealIn, EViewFlowCueSide::ToPanel, 0.3f, 0.1f));
+			const FViewFlowResolvedTransition Resolved = Asset->ResolveTransition(TEXT("main"), TEXT("ending"));
+			const FViewFlowPanelCue* Found = Resolved.FindRevealCue(EViewFlowCueSide::ToPanel);
+			if (TestNotNull(TEXT("to side"), Found))
+			{
+				TestEqual(TEXT("start"), Found->StartSec, 0.3f);
+			}
+			TestNull(TEXT("from side"), Resolved.FindRevealCue(EViewFlowCueSide::FromPanel));
+		});
 		It("carries the camera path of the matched rule", [this]()
 		{
 			FViewFlowTransition& Rule = AddTransition(TEXT("main"), TEXT("gameplay"));
@@ -301,6 +358,92 @@ void FViewFlowAssetSpec::Define()
 			AddAzimuthOverride(30.f);
 			EDataValidationResult Result;
 			TestEqual(TEXT("errors"), CountErrors(Result), 0);
+		});
+
+		It("reports a cue that ends after the transition", [this]()
+		{
+			FViewFlowTransition& Rule = AddTransition(TEXT("main"), TEXT("ending"));
+			Rule.PanelCues.Add(MakeCue(EViewFlowCueType::RevealIn, EViewFlowCueSide::ToPanel, 1.5f, 0.6f));
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 1);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Invalid);
+		});
+
+		It("measures a cue against the overridden duration of its transition", [this]()
+		{
+			FViewFlowTransition& Rule = AddTransition(TEXT("main"), TEXT("ending"));
+			Rule.bOverride_DurationSec = true;
+			Rule.DurationSec = 3.f;
+			Rule.PanelCues.Add(MakeCue(EViewFlowCueType::Fill, EViewFlowCueSide::FromPanel, 2.f, 1.f));
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 0);
+		});
+
+		It("reports a panel class that does not implement the revealable interface", [this]()
+		{
+			Asset->Views[0].Panel = UUserWidget::StaticClass();
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 1);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Invalid);
+		});
+
+		It("reports an existing widget class that does not implement the revealable interface", [this]()
+		{
+			Asset->Views[1].ExistingWidget = UUserWidget::StaticClass();
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 1);
+		});
+
+		It("reports a view with a panel whose cover is not 0 or 1", [this]()
+		{
+			Asset->Views[0].Panel = UViewFlowTestPanel::StaticClass();
+			Asset->Views[0].Cover = 0.5f;
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 1);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Invalid);
+		});
+
+		It("reports a view with an existing widget whose cover is not 0 or 1", [this]()
+		{
+			Asset->Views[1].ExistingWidget = UViewFlowTestRevealable::StaticClass();
+			Asset->Views[1].Cover = 0.3f;
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 1);
+		});
+
+		It("accepts a cover between 0 and 1 on a view without a panel or existing widget", [this]()
+		{
+			Asset->Views[1].Cover = 0.5f;
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 0);
+		});
+
+		It("warns about panel cues on a transition whose ends have different covers", [this]()
+		{
+			FViewFlowTransition& Rule = AddTransition(TEXT("main"), TEXT("ending"));
+			Rule.PanelCues.Add(MakeCue(EViewFlowCueType::RevealIn, EViewFlowCueSide::ToPanel, 0.f, 0.5f));
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 0);
+			TestEqual(TEXT("warnings"), CountWarnings(), 1);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Valid);
+		});
+
+		It("does not warn about panel cues where the covers match, or about a change without cues", [this]()
+		{
+			Asset->Views[2].Cover = 1.f;
+			FViewFlowTransition& Matching = AddTransition(TEXT("main"), TEXT("ending"));
+			Matching.PanelCues.Add(MakeCue(EViewFlowCueType::RevealIn, EViewFlowCueSide::ToPanel, 0.f, 0.5f));
+			AddTransition(TEXT("main"), TEXT("gameplay"));
+			TestEqual(TEXT("warnings"), CountWarnings(), 0);
+		});
+
+		It("accepts panel and existing widget classes that implement the interface", [this]()
+		{
+			Asset->Views[0].Panel = UViewFlowTestPanel::StaticClass();
+			Asset->Views[1].ExistingWidget = UViewFlowTestRevealable::StaticClass();
+			EDataValidationResult Result;
+			TestEqual(TEXT("errors"), CountErrors(Result), 0);
+			TestTrue(TEXT("result"), Result == EDataValidationResult::Valid);
 		});
 	});
 #endif

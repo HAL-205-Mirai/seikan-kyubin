@@ -1,12 +1,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
 #include "GameFramework/Pawn.h"
 #include "ViewFlowActions.h"
 #include "ViewFlowAsset.h"
 #include "ViewFlowInterfaces.h"
 #include "ViewFlowDirector.h"
-#include "ViewFlowRevealPanel.h"
+#include "UI/ViewFlowRevealPanel.h"
+#include "ViewFlowSettings.h"
+#include "UI/ViewFlowStageWidget.h"
+#include "UI/ViewFlowUISubsystem.h"
 #include "ViewFlowTestDoubles.generated.h"
 
 /** Appends its label to a shared list when it runs, so a spec reads the order events ran in. */
@@ -62,12 +66,63 @@ public:
 		bool bInteractive = false;
 	};
 
+	struct FFillCall
+	{
+		FName Target;
+		float Progress = 0.f;
+	};
+
 	TArray<FRevealCall> RevealCalls;
 
-	virtual void SetFlowReveal(const float Progress, const bool bInteractive) override
+	TArray<FFillCall> FillCalls;
+
+	TArray<bool> IrisActiveCalls;
+
+	/** What the panel reports as its default focus and as having focus, and each widget it was told to focus. */
+	UWidget* TestDefaultFocus = nullptr;
+	bool bTestHasFocus = false;
+	TArray<UWidget*> FocusedWidgets;
+
+	void SetLastFocusedForTest(UWidget* Widget)
+	{
+		LastFocusedWidget = Widget;
+	}
+
+	virtual void SetFlowReveal_Implementation(const float Progress, const bool bInteractive) override
 	{
 		RevealCalls.Add({Progress, bInteractive});
-		Super::SetFlowReveal(Progress, bInteractive);
+		Super::SetFlowReveal_Implementation(Progress, bInteractive);
+	}
+
+	virtual UWidget* GetFlowDefaultFocus_Implementation() override
+	{
+		return TestDefaultFocus;
+	}
+
+protected:
+	virtual bool HasFlowFocus() const override
+	{
+		return bTestHasFocus;
+	}
+
+	virtual void FocusFlowWidget(UWidget* Widget) override
+	{
+		if (Widget)
+		{
+			FocusedWidgets.Add(Widget);
+		}
+	}
+
+public:
+
+	virtual void SetFlowFill_Implementation(const FName Target, const float Progress) override
+	{
+		FillCalls.Add({Target, Progress});
+	}
+
+	virtual void SetFlowIrisActive_Implementation(const bool bActive) override
+	{
+		IrisActiveCalls.Add(bActive);
 	}
 };
 
@@ -76,6 +131,77 @@ UCLASS()
 class UViewFlowTestPanelOther : public UViewFlowTestPanel
 {
 	GENERATED_BODY()
+};
+
+/** A third panel class, for a view that shows the world. */
+UCLASS()
+class UViewFlowTestPanelWorld : public UViewFlowTestPanel
+{
+	GENERATED_BODY()
+};
+
+/** A widget that implements the interface itself, as a Blueprint widget does, and remembers each call. */
+UCLASS()
+class UViewFlowTestRevealable : public UUserWidget, public IViewFlowRevealable
+{
+	GENERATED_BODY()
+
+public:
+	struct FRevealCall
+	{
+		float Progress = 0.f;
+		bool bInteractive = false;
+	};
+
+	struct FFillCall
+	{
+		FName Target;
+		float Progress = 0.f;
+	};
+
+	TArray<FRevealCall> RevealCalls;
+	TArray<FFillCall> FillCalls;
+	TArray<bool> IrisActiveCalls;
+
+	virtual void SetFlowIrisActive_Implementation(const bool bActive) override
+	{
+		IrisActiveCalls.Add(bActive);
+	}
+
+	virtual void SetFlowReveal_Implementation(const float Progress, const bool bInteractive) override
+	{
+		RevealCalls.Add({Progress, bInteractive});
+	}
+
+	virtual void SetFlowFill_Implementation(const FName Target, const float Progress) override
+	{
+		FillCalls.Add({Target, Progress});
+	}
+};
+
+/** A UI subsystem without a local player: it creates the stage in a world and adds nothing to a screen. */
+UCLASS()
+class UViewFlowTestUISubsystem : public UViewFlowUISubsystem
+{
+	GENERATED_BODY()
+
+public:
+	UWorld* TestWorld = nullptr;
+	int32 StageCreations = 0;
+
+	/** Keeps the engine from creating this class beside the real subsystem for every local player. */
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override
+	{
+		return false;
+	}
+
+protected:
+	virtual UViewFlowStageWidget* CreateStage() override
+	{
+		++StageCreations;
+		const TSubclassOf<UViewFlowStageWidget> StageClass = GetDefault<UViewFlowSettings>()->StageClass.LoadSynchronous();
+		return CreateWidget<UViewFlowStageWidget>(TestWorld, StageClass);
+	}
 };
 
 /** A director whose subject a spec supplies. */
@@ -88,8 +214,6 @@ public:
 	TWeakObjectPtr<APawn> TestSubject;
 	TArray<TWeakObjectPtr<AActor>> TestMenuActors;
 	int32 CameraCuts = 0;
-	int32 PanelCreations = 0;
-	TMap<FName, UViewFlowTestPanel*> CreatedPanels;
 	TArray<bool> LookContextCalls;
 	FVector2D TestLook = FVector2D::ZeroVector;
 
@@ -103,24 +227,7 @@ public:
 		EndPlay(EEndPlayReason::Destroyed);
 	}
 
-	/** The panel created for the view, or null when none was. */
-	UViewFlowTestPanel* FindCreatedPanel(const FName View) const
-	{
-		UViewFlowTestPanel* const* Found = CreatedPanels.Find(View);
-		return Found ? *Found : nullptr;
-	}
-
 protected:
-	virtual UViewFlowRevealPanel* CreatePanel(const TSubclassOf<UViewFlowRevealPanel> PanelClass) override
-	{
-		++PanelCreations;
-		UViewFlowRevealPanel* Panel = CreateWidget<UViewFlowRevealPanel>(GetWorld(), PanelClass);
-		// A spec gives each view with a panel its own panel class, so the class names the view.
-		const FViewFlowView* OwningView = Flow->Views.FindByPredicate([&](const FViewFlowView& View) { return View.Panel == PanelClass; });
-		CreatedPanels.Add(OwningView ? OwningView->Id : NAME_None, Cast<UViewFlowTestPanel>(Panel));
-		return Panel;
-	}
-
 	virtual APawn* GetSubject() const override
 	{
 		return TestSubject.Get();

@@ -48,6 +48,30 @@ struct FViewFlowAzimuthTrack
 	float ToDeg = 0.f;
 };
 
+/** Which end of a transition a panel class belongs to; a class on both ends is Both. */
+enum class EViewFlowPanelRole : uint8
+{
+	Neither,
+	From,
+	To,
+	Both
+};
+
+/** The two layers of the flow stage: the menu layer shows outside the iris, the world layer inside it. */
+enum class EViewFlowStageLayer : uint8
+{
+	Menu,
+	World
+};
+
+/** What the stage does with its two layers at one cover. */
+struct FViewFlowLayerState
+{
+	bool bRetainRendering = false;
+	bool bMenuShown = false;
+	bool bWorldShown = false;
+};
+
 namespace ViewFlowMath
 {
 	/** Maps U, clamped to 0..1, through the curve; every curve runs from 0 to 1. */
@@ -59,8 +83,26 @@ namespace ViewFlowMath
 	/** The iris radius in pixels: the uncovered share of the distance from the centre to the farthest screen corner. */
 	VIEWFLOW_API float IrisRadius(const FVector2D& CenterPx, const FVector2D& ViewSizePx, float Cover);
 
-	/** How far a view's panel shows: settled, the current view 1 and the others 0; in a transition, the end view Eased, the start view 1 - Eased and the others 0. */
-	VIEWFLOW_API float PanelReveal(FName View, FName CurrentView, bool bTransitioning, FName From, FName To, float Eased);
+	/** The ring around the iris edge reaches this multiple of the iris radius. */
+	constexpr float IrisRingOuterScale = 1.012f;
+
+	/** The square, in widget units, that holds the iris ring: centred on the iris, half the side IrisRingOuterScale times the radius. */
+	VIEWFLOW_API FBox2D IrisRingBounds(const FVector2D& CenterPx, float RadiusPx, float DpiScale);
+
+	/** The linear share of a window at Seconds: 0 before StartSec, 1 from StartSec + LengthSec on. A window without length steps at StartSec. */
+	VIEWFLOW_API float WindowProgress(float Seconds, float StartSec, float LengthSec);
+
+	/** WindowProgress for a window given as start and end shares of the duration. */
+	VIEWFLOW_API float FractionWindowProgress(float Seconds, float DurationSec, const FVector2D& Window);
+
+	/** How far a panel class shows during a transition: 1 on both ends, FromReveal on the start end, ToReveal on the end end, else 0. */
+	VIEWFLOW_API float PanelTransitionReveal(EViewFlowPanelRole Role, float FromReveal, float ToReveal);
+
+	/** The layers at a cover: only between 0 and 1 are both shown, and then rendering is retained so the iris material can mask them. */
+	VIEWFLOW_API FViewFlowLayerState LayerStateForCover(float Cover);
+
+	/** The layer a panel of a view with this cover belongs to: the menu layer at cover 1, the world layer at cover 0. */
+	VIEWFLOW_API EViewFlowStageLayer PanelLayerForCover(float Cover);
 
 	/** The menu scene anchor for a subject: its location with only the yaw of its rotation. */
 	VIEWFLOW_API FTransform YawOnlyAnchor(const FVector& Location, const FRotator& Rotation);

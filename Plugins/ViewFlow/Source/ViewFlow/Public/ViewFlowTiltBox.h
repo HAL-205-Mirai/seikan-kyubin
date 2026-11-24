@@ -123,6 +123,7 @@ public:
 	void ApplyParallaxTranslation();
 
 	/** Moves a widget inside the box towards the viewer by Lift (widget units). Lift 0, or a disabled box, restores the widget's transform. */
+	UFUNCTION(BlueprintCallable, Category="3D Tilt")
 	void ApplyLift(UWidget* Widget, float Lift);
 
 	/** The settings with the parallax added only while it is effective. */

@@ -13,7 +13,7 @@ namespace
 {
 	constexpr float FrameSec60 = 1.f / 60.f;
 	constexpr float FrameSec30 = 1.f / 30.f;
-	constexpr float Tolerance = 1e-4f;
+	constexpr float ParallaxTolerance = 1e-4f;
 }
 
 BEGIN_DEFINE_SPEC(FViewFlowParallaxSpec, "ViewFlow.Parallax",
@@ -54,12 +54,12 @@ void FViewFlowParallaxSpec::Define()
 	{
 		It("covers the smoothing in one 60 fps frame", [this]()
 		{
-			TestEqual(TEXT("alpha"), ViewFlowMath::ParallaxStepAlpha(0.08f, FrameSec60), 0.08f, Tolerance);
+			TestEqual(TEXT("alpha"), ViewFlowMath::ParallaxStepAlpha(0.08f, FrameSec60), 0.08f, ParallaxTolerance);
 		});
 
 		It("covers 1 - 0.92^2 in one 30 fps frame", [this]()
 		{
-			TestEqual(TEXT("alpha"), ViewFlowMath::ParallaxStepAlpha(0.08f, FrameSec30), 1.f - 0.92f * 0.92f, Tolerance);
+			TestEqual(TEXT("alpha"), ViewFlowMath::ParallaxStepAlpha(0.08f, FrameSec30), 1.f - 0.92f * 0.92f, ParallaxTolerance);
 		});
 
 		It("reaches the same value in two 60 fps frames as in one 30 fps frame", [this]()
@@ -68,7 +68,7 @@ void FViewFlowParallaxSpec::Define()
 			FVector2D TwoFrames = ViewFlowMath::SmoothParallax(FVector2D::ZeroVector, Target, 0.08f, FrameSec60);
 			TwoFrames = ViewFlowMath::SmoothParallax(TwoFrames, Target, 0.08f, FrameSec60);
 			const FVector2D OneFrame = ViewFlowMath::SmoothParallax(FVector2D::ZeroVector, Target, 0.08f, FrameSec30);
-			TestTrue(TEXT("equal"), TwoFrames.Equals(OneFrame, Tolerance));
+			TestTrue(TEXT("equal"), TwoFrames.Equals(OneFrame, ParallaxTolerance));
 		});
 
 		It("converges to the target", [this]()
