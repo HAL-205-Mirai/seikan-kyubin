@@ -13,9 +13,6 @@
 
 namespace
 {
-	/** The trail's points a second while it lays trail: the prototype's trail.sampleHz. */
-	constexpr float TrailPointsPerSecond = 60.f;
-
 	/** The speed lines' colour at DustWhiteness 0: the prototype's speedDust.ts. */
 	const FLinearColor DustBlueWhite(0.78f, 0.88f, 1.f);
 
@@ -124,7 +121,7 @@ void USKKBSpeedFxComponent::ApplyFrame(const FSKKBSpeedFxFrame& Frame, const USK
 			// across the jump; this destroys the instance and starts a fresh one at the new place.
 			Trail->ReinitializeSystem();
 		}
-		Trail->SetVariableFloat(SKKBSpeedFxParams::SpawnRate, Frame.bTrailEmit ? TrailPointsPerSecond : 0.f);
+		Trail->SetVariableInt(SKKBSpeedFxParams::TrailSpawnCount, Frame.bTrailEmit ? 1 : 0);
 		Trail->SetVariableFloat(SKKBSpeedFxParams::Lifetime, Frame.TrailLifetimeS);
 		Trail->SetVariableLinearColor(SKKBSpeedFxParams::Color, FLinearColor(1.f, 1.f, 1.f, Numbers.TrailAlpha * Frame.TrailStrength));
 		Trail->SetVariableFloat(SKKBSpeedFxParams::TrailWidth, CmFromM(Numbers.TrailEndWidthM));

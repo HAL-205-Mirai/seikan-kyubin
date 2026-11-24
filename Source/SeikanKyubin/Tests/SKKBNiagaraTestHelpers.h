@@ -27,6 +27,11 @@ namespace SKKBNiagaraTest
 		return Data ? *reinterpret_cast<const T*>(Data) : Fallback;
 	}
 
+	inline int32 IntParam(const UNiagaraComponent* Component, const FName Name)
+	{
+		return Param<int32>(Component, FNiagaraTypeDefinition::GetIntDef(), Name, -1);
+	}
+
 	inline float FloatParam(const UNiagaraComponent* Component, const FName Name)
 	{
 		return Param<float>(Component, FNiagaraTypeDefinition::GetFloatDef(), Name, -1.f);
