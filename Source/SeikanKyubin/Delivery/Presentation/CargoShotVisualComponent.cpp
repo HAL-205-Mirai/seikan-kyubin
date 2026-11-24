@@ -104,6 +104,9 @@ void UCargoShotVisualComponent::AdoptCargoMesh(FOrderId OrderId, UStaticMeshComp
 	FCargoShotDrawing& Drawing = DrawingByOrder.FindOrAdd(OrderId.Value);
 	DestroyDrawing(Drawing);
 	Drawing = FCargoShotDrawing();
+	USceneComponent* PlaceOnShip = Mesh->GetAttachParent();
+	const FVector LocationOnShip = Mesh->GetRelativeLocation();
+	Mesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	Drawing.Mesh = Mesh;
 	Drawing.bAdopted = true;
 	Drawing.AdoptedLocation = Mesh->GetComponentLocation();
@@ -124,6 +127,14 @@ void UCargoShotVisualComponent::AdoptCargoMesh(FOrderId OrderId, UStaticMeshComp
 	const double StartSpeedCmS = ShipVelocityCmS.Size() + (Motion ? Motion->LaunchLeadSpeedCmS : 0.f);
 	Drawing.StartSpeedShare = DistanceCm > 0.0 ? FMath::Clamp(StartSpeedCmS * Shot->DurationS / DistanceCm, 0.0, 1.0) : 1.0;
 	Drawing.Trail = CreateTrail(*Shot, *Mesh);
+	if (PlaceOnShip && Motion && Motion->LaunchEffect)
+	{
+		UNiagaraComponent* Launch = MakeEffect(*GetOwner(), *Motion->LaunchEffect, PlaceOnShip, true, Motion->LaunchColor);
+		Launch->SetRelativeLocation(LocationOnShip);
+		Launch->Activate(true);
+		LastLaunch = Launch;
+		++LaunchesPlayed;
+	}
 }
 
 UStaticMeshComponent* UCargoShotVisualComponent::GetMesh(int32 OrderIdValue) const

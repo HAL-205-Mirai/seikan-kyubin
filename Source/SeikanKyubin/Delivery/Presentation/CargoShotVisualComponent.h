@@ -16,7 +16,7 @@ struct FDeliveryFact;
 /** The user parameters the cargo shot's Niagara systems expose. A name the asset lacks does nothing, so a spec checks them. */
 namespace CargoShotFxParams
 {
-	/** Trail and impact: linear colour. */
+	/** Launch, trail and impact: linear colour. */
 	inline const FName Color(TEXT("User.Color"));
 	/** Impact: float, in cm. */
 	inline const FName Radius(TEXT("User.Radius"));
@@ -55,8 +55,8 @@ struct FCargoShotDrawing
  * Draws the cargo in flight: one mesh per shot of the owner's UCargoShotComponent, moved along the CargoShotPath to the
  * planet's location now, shaped by the cargo type's ShotMotion. A mesh a ship hands over with AdoptCargoMesh flies on from
  * where it was on the ship, starting at the ship's speed and rotation; a shot nobody hands a mesh for gets a new mesh at
- * the gate. The mesh carries the motion's trail, and the motion's impact plays at
- * the planet when the cargo is delivered. A shot that is cancelled loses its mesh and releases its trail, with no impact.
+ * the gate. The motion's launch plays on the ship a mesh is adopted from. The mesh carries the motion's trail, and the
+ * motion's impact plays at the planet when the cargo is delivered. A shot that is cancelled loses its mesh and releases its trail, with no impact.
  * Changes nothing in the round.
  */
 UCLASS(ClassGroup = (Delivery))
@@ -71,8 +71,9 @@ public:
 	void Refresh();
 
 	/**
-	 * Takes the detached Mesh of a launched order as that order's drawing, keeping its world transform and scale, and
-	 * attaches the trail to it now. Call it after the order's shot exists, before the next Refresh.
+	 * Takes the Mesh of a launched order off the ship as that order's drawing, keeping its world transform and scale,
+	 * plays the launch where it was on the ship and attaches the trail to it now. Call it after the order's shot exists,
+	 * before the next Refresh.
 	 */
 	void AdoptCargoMesh(FOrderId OrderId, UStaticMeshComponent* Mesh, const FVector& ShipVelocityCmS);
 
@@ -83,6 +84,9 @@ public:
 
 	/** The trail on the order's mesh; null without a drawing or a trail effect, or once released. */
 	UNiagaraComponent* GetTrail(int32 OrderIdValue) const;
+
+	int32 GetLaunchesPlayed() const { return LaunchesPlayed; }
+	UNiagaraComponent* GetLastLaunch() const { return LastLaunch; }
 
 	int32 GetImpactsPlayed() const { return ImpactsPlayed; }
 	UNiagaraComponent* GetLastImpact() const { return LastImpact; }
@@ -104,6 +108,11 @@ private:
 
 	UPROPERTY(Transient)
 	TMap<int32, FCargoShotDrawing> DrawingByOrder;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> LastLaunch;
+
+	int32 LaunchesPlayed = 0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraComponent> LastImpact;

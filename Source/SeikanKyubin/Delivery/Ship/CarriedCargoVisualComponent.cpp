@@ -84,7 +84,6 @@ bool UCarriedCargoVisualComponent::HandMeshToCargoShotVisual(FCargoItemId ItemId
 	{
 		return false;
 	}
-	Carried.Mesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	ShotVisual->AdoptCargoMesh(Carried.OrderId, Carried.Mesh, GetOwner()->GetVelocity());
 	return true;
 }

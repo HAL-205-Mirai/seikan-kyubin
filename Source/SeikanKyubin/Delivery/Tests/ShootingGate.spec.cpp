@@ -163,18 +163,21 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 	}
 
 	UNiagaraSystem* StandInEffect = nullptr;
+	const FLinearColor LaunchColor = FLinearColor(0.9f, 0.8f, 0.1f, 1.f);
 	const FLinearColor TrailColor = FLinearColor(0.1f, 0.5f, 0.9f, 1.f);
 	const FLinearColor ImpactColor = FLinearColor(0.2f, 1.f, 0.3f, 1.f);
 	static constexpr float ImpactRadiusScale = 4.f;
 	static constexpr float StandInStraightRatio = 0.3f;
 	static constexpr float StandInHeightRatio = 0.2f;
 
-	/** Gives the gate cargo's motion the stand-in system for the trail and the impact. */
+	/** Gives the gate cargo's motion the stand-in system for the launch, the trail and the impact. */
 	void UseStandInEffects() const
 	{
 		UCargoShotMotion* Motion = GateCargo->ShotMotion;
 		Motion->LaunchStraightRatio = StandInStraightRatio;
 		Motion->CurveHeightRatio = StandInHeightRatio;
+		Motion->LaunchEffect = StandInEffect;
+		Motion->LaunchColor = LaunchColor;
 		Motion->TrailEffect = StandInEffect;
 		Motion->TrailColor = TrailColor;
 		Motion->ImpactEffect = StandInEffect;
@@ -698,6 +701,7 @@ void FShootingGateSpec::Define()
 			Shots()->Advance(ShotDurationS);
 			Visual->Refresh();
 			TestEqual(TEXT("no impact"), Visual->GetImpactsPlayed(), 0);
+			TestEqual(TEXT("no launch"), Visual->GetLaunchesPlayed(), 0);
 			TestEqual(TEXT("drawings"), Visual->GetMeshCount(), 0);
 		});
 	});
@@ -828,6 +832,46 @@ void FShootingGateSpec::Define()
 				Carried->GetComponentLocation().Equals(OnShip, 1.e-3));
 		});
 
+		It("plays one launch on the ship, where the cargo was, with the launch colour", [this, CarriedOffset]()
+		{
+			StandInEffect = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/Speed/NS_SpeedDust.NS_SpeedDust"));
+			if (!Ship || !Gate || !TestNotNull(TEXT("stand-in effect"), StandInEffect))
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			if (!TestNotNull(TEXT("carried mesh"), PickUpGateCargo()))
+			{
+				return;
+			}
+			CrossGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+
+			TestEqual(TEXT("one launch"), Visual->GetLaunchesPlayed(), 1);
+			UNiagaraComponent* Launch = Visual->GetLastLaunch();
+			if (TestNotNull(TEXT("launch"), Launch))
+			{
+				const FVector OnShip = Ship->GetVisualRoot()->GetComponentTransform().TransformPosition(CarriedOffset);
+				TestTrue(TEXT("where the cargo was on the ship"), Launch->GetComponentLocation().Equals(OnShip, 1.e-3));
+				TestTrue(TEXT("launch colour"), SKKBNiagaraTest::ColorParam(Launch, CargoShotFxParams::Color).Equals(LaunchColor));
+			}
+			Visual->Refresh();
+			TestEqual(TEXT("still one launch"), Visual->GetLaunchesPlayed(), 1);
+		});
+
+		It("plays no launch for a shot nobody hands a mesh for", [this]()
+		{
+			StandInEffect = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/Speed/NS_SpeedDust.NS_SpeedDust"));
+			if (!Ship || !Gate || !TestNotNull(TEXT("stand-in effect"), StandInEffect))
+			{
+				return;
+			}
+			UseStandInEffects();
+			UseShipWithoutCarrierVisual();
+			LaunchShotAndRefresh();
+			TestEqual(TEXT("no launch"), GameState->GetCargoShotVisual()->GetLaunchesPlayed(), 0);
+		});
+
 		It("starts at the ship's speed with LaunchEaseExponent 3 and still reaches the path's end", [this]()
 		{
 			if (!Ship || !Gate)
@@ -942,13 +986,14 @@ void FShootingGateSpec::Define()
 			TestTrue(TEXT("impact exposes User.Radius"), SKKBNiagaraTest::Exposes(Impact, Float, CargoShotFxParams::Radius));
 		});
 
-		It("has DA_CargoShotMotion set up with the trail and the impact and non-neutral numbers", [this]()
+		It("has DA_CargoShotMotion set up with the launch, the trail and the impact and non-neutral numbers", [this]()
 		{
 			const UCargoShotMotion* Motion = LoadObject<UCargoShotMotion>(nullptr, TEXT("/Game/Delivery/DA_CargoShotMotion.DA_CargoShotMotion"));
 			if (!TestNotNull(TEXT("DA_CargoShotMotion"), Motion))
 			{
 				return;
 			}
+			TestNotNull(TEXT("LaunchEffect"), Motion->LaunchEffect.Get());
 			TestNotNull(TEXT("TrailEffect"), Motion->TrailEffect.Get());
 			TestNotNull(TEXT("ImpactEffect"), Motion->ImpactEffect.Get());
 			TestTrue(TEXT("ImpactRadiusScale > 1"), Motion->ImpactRadiusScale > 1.f);

@@ -42,6 +42,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flight", meta=(ClampMin="0", ClampMax="1"))
 	float LaunchTurnShare = 0.f;
 
+	/** Plays once on the ship, where the cargo was, when the cargo leaves it; null plays nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Launch")
+	TObjectPtr<UNiagaraSystem> LaunchEffect;
+	/** The launch's User.Color. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Launch")
+	FLinearColor LaunchColor = FLinearColor::White;
+
 	/** Plays on the cargo for the whole flight; null plays nothing. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Trail")
 	TObjectPtr<UNiagaraSystem> TrailEffect;
