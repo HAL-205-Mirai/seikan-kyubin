@@ -1,6 +1,9 @@
 #include "Flow/SKKBFlowButton.h"
 
 #include "Styling/SlateTypes.h"
+#include "UI/Palette/ThemePaletteAsset.h"
+#include "UI/Palette/ThemePaletteLibrary.h"
+#include "UI/Palette/ThemePaletteSettings.h"
 #include "Widgets/Input/SButton.h"
 
 ESKKBFlowButtonState ResolveFlowButtonState(bool bLocked, bool bSelected, bool bPressed)
@@ -41,9 +44,15 @@ TSharedRef<SWidget> USKKBFlowButton::RebuildWidget()
 const FSKKBFlowButtonLook& USKKBFlowButton::RefreshLook(bool bSelected)
 {
 	const FSKKBFlowButtonLook& Look = GetLook(ResolveFlowButtonState(bLocked, bSelected, IsPressed()));
-	SetBackgroundColor(Look.Background);
-	SetColorAndOpacity(Look.Content);
+	SetBackgroundColor(Look.BackgroundToken.IsNone() ? Look.Background : UThemePaletteLibrary::GetThemeColor(this, Look.BackgroundToken));
+	SetColorAndOpacity(Look.ContentToken.IsNone() ? Look.Content : UThemePaletteLibrary::GetThemeColor(this, Look.ContentToken));
 	return Look;
+}
+
+TArray<FName> USKKBFlowButton::GetThemeTokenOptions() const
+{
+	const UThemePaletteAsset* DefaultPalette = GetDefault<UThemePaletteSettings>()->DefaultPalette.LoadSynchronous();
+	return DefaultPalette ? DefaultPalette->GetTokenNameOptions() : TArray<FName>();
 }
 
 FReply USKKBFlowButton::HandleSlateClicked()

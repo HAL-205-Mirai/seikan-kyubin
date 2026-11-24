@@ -4,6 +4,8 @@
 #include "Flow/Tests/SKKBFlowButtonTestListener.h"
 #include "Framework/Application/SlateApplication.h"
 #include "InputCoreTypes.h"
+#include "UI/Palette/ThemePaletteAsset.h"
+#include "UI/Palette/ThemePaletteSettings.h"
 #include "Widgets/SWidget.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -84,6 +86,37 @@ void FSKKBFlowButtonSpec::Define()
 			TestEqual(TEXT("selected"), Button->RefreshLook(true).Lift, 38.4f);
 			Button->bLocked = true;
 			TestEqual(TEXT("locked selected"), Button->RefreshLook(true).Lift, 15.36f);
+		});
+	});
+
+	Describe("theme tokens", [this]()
+	{
+		const FLinearColor Orange(1.f, 0.2f, 0.f, 0.8f);
+		const FLinearColor Azure(0.f, 0.2f, 1.f, 0.5f);
+
+		It("takes the colours of a look's tokens from the palette", [this, Orange, Azure]()
+		{
+			UThemePaletteAsset* Palette = NewObject<UThemePaletteAsset>(GetTransientPackage());
+			Palette->Swatches.Add({TEXT("orange"), Orange});
+			Palette->Swatches.Add({TEXT("azure"), Azure});
+			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
+			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(Palette));
+
+			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
+			Button->NormalLook.BackgroundToken = TEXT("orange");
+			Button->NormalLook.ContentToken = TEXT("azure");
+			Button->RefreshLook(false);
+			TestEqual(TEXT("background"), Button->GetBackgroundColor(), Orange);
+			TestEqual(TEXT("content"), Button->GetColorAndOpacity(), Azure);
+		});
+
+		It("keeps the look's own colours when its tokens are None", [this, Orange, Azure]()
+		{
+			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
+			Button->NormalLook = FSKKBFlowButtonLook(Orange, NAME_None, Azure, NAME_None, 0.f);
+			Button->RefreshLook(false);
+			TestEqual(TEXT("background"), Button->GetBackgroundColor(), Orange);
+			TestEqual(TEXT("content"), Button->GetColorAndOpacity(), Azure);
 		});
 	});
 
