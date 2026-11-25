@@ -52,12 +52,14 @@ namespace
 	}
 
 	/** Applies one delivery at the next chain count and returns the event it added. */
-	FScoreEvent ApplyDelivery(FScoreComboState& State, FScoreFrame& Frame, const FSKKBScoreParams& Params)
+	FScoreEvent ApplyDelivery(FScoreComboState& State, FScoreFrame& Frame, const FSKKBScoreParams& Params,
+		const FScoreDelivery& Delivery)
 	{
 		State.ChainCount += 1;
+		const float Base = Params.Delivery.BasePoints * State.ChainCount * Delivery.CargoScale * Delivery.PenaltyScale;
 		ScoreCombo::ApplyEvent(State, Frame, ESKKBScoreEventKind::Delivery,
-			ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false),
-			Params.Delivery.BasePoints * State.ChainCount, Params.Delivery, State.ChainCount, Params);
+			ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false), Base, Params.Delivery, State.ChainCount, Params);
+		Frame.Events.Last().PenaltyScale = Delivery.PenaltyScale;
 		return Frame.Events.Last();
 	}
 }
@@ -106,9 +108,9 @@ FScoreFrame ScoreCombo::Step(FScoreComboState& State, const FScoreStepInput& Inp
 	}
 
 	// 6. Deliveries, each one worth more than the last while the chain lasts.
-	for (int32 Index = 0; Index < Input.Deliveries; ++Index)
+	for (const FScoreDelivery& Delivery : Input.Deliveries)
 	{
-		ApplyDelivery(State, Frame, Params);
+		ApplyDelivery(State, Frame, Params, Delivery);
 	}
 
 	// 7. A planet hit settles the combo immediately and ends the step.
@@ -177,7 +179,7 @@ FScoreEvent ScoreCombo::EmitForDebug(FScoreComboState& State, ESKKBScoreEventKin
 			Params);
 		break;
 	case ESKKBScoreEventKind::Delivery:
-		return ApplyDelivery(State, Frame, Params);
+		return ApplyDelivery(State, Frame, Params, FScoreDelivery());
 	}
 	return Frame.Events.Last();
 }

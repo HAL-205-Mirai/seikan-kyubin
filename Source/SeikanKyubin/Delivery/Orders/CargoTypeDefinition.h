@@ -5,6 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "CargoTypeDefinition.generated.h"
 
+class UCargoRule;
 class UCargoShotMotion;
 class UCarriedCargoMotion;
 class UDeliverySiteLook;
@@ -57,4 +58,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USlowMotionPreset> LaunchSlowMotion;
 	/** The shell around this cargo's pickup and drop-off sites; empty draws the debug sphere instead. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<UDeliverySiteLook> SiteLook;
+	/** The requirement every order of this cargo puts on its carrier, copied per order; empty is cargo without one (普通便). */
+	UPROPERTY(EditAnywhere, Instanced, Category="Rule") TObjectPtr<UCargoRule> RuleTemplate;
+	/** Multiplies the delivery's base points: the reward for carrying this cargo's rule. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Score", meta=(ClampMin=0)) float DeliveryScoreScale = 1.f;
 };

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryTypes.h"
 #include "Engine/World.h"
@@ -17,6 +18,8 @@ struct FDeliveryFact
 	FDeliveryPlaceRef Place;
 	FVector Location = FVector::ZeroVector;
 	double TimeS = 0.0;
+	/** Set on Cargo.Delivered: whether the order met its cargo's rule. */
+	ECargoRuleResult RuleResult = ECargoRuleResult::NoRule;
 };
 
 /** Location defaults to the ship's, or zero without a ship; TimeS is the world's time. */

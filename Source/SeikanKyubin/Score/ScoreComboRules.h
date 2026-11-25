@@ -11,6 +11,13 @@ struct FScoreBody
 	float RadiusM = 0.f;
 };
 
+/** One delivery to score: its cargo's reward scale and the penalty for a failed cargo rule. */
+struct FScoreDelivery
+{
+	float CargoScale = 1.f;
+	float PenaltyScale = 1.f;
+};
+
 /** Everything one rules step reads, in metres, m/s, degrees and seconds. */
 struct FScoreStepInput
 {
@@ -24,7 +31,7 @@ struct FScoreStepInput
 	bool bDrifting = false;
 	float TurnAmountDeg = 0.f;
 	float TurnRateRatio = 0.f;
-	int32 Deliveries = 0;
+	TArrayView<const FScoreDelivery> Deliveries;
 	bool bPlanetHit = false;
 	TArrayView<const FScoreBody> Bodies;
 	/** Bodies touched this step. */
@@ -41,6 +48,8 @@ struct FScoreEvent
 	int32 Chain = 0;
 	double PoolAfter = 0.0;
 	float MultAfter = 1.f;
+	/** Below 1 on a delivery whose cargo rule failed; Base already includes it. */
+	float PenaltyScale = 1.f;
 };
 
 /** One payout of a combo. */

@@ -427,6 +427,36 @@ void FSKKBScoreComponentSpec::Define()
 			TestEqual(TEXT("the pool matches one NotifyDelivery"), Component->GetSnapshot().Pool, 400.0, 1e-9);
 		});
 
+		It("scales the delivery by its cargo's DeliveryScoreScale and halves it for a failed rule", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
+				|| !TestNotNull(TEXT("cargo type"), CargoType))
+			{
+				return;
+			}
+			CargoType->DeliveryScoreScale = 1.5f;
+
+			FDeliveryFact Failed = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 });
+			Failed.RuleResult = ECargoRuleResult::Failed;
+			Component->HandleDeliveryFact(Failed);
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("one event"), Listener->EventCount, 1))
+			{
+				TestEqual(TEXT("400 x 1.5 x 0.5"), Listener->EventBases[0], 300.f, 1e-3f);
+			}
+
+			FDeliveryFact Achieved = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 2 });
+			Achieved.RuleResult = ECargoRuleResult::Achieved;
+			Component->HandleDeliveryFact(Achieved);
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("two events"), Listener->EventCount, 2))
+			{
+				TestEqual(TEXT("400 x chain 2 x 1.5"), Listener->EventBases[1], 1200.f, 1e-3f);
+			}
+		});
+
 		It("counts nothing for another pawn or for no ship", [this]()
 		{
 			USKKBScoreComponent* Component = Score();

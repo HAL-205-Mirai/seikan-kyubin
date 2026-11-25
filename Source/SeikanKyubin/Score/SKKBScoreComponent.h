@@ -264,7 +264,7 @@ private:
 
 	TArray<FSKKBScoreNotice> Notices;
 
-	/** The deliveries waiting for the next step; the rules read only their count. */
+	/** The deliveries waiting for the next step; the rules read each one's cargo scale and rule penalty. */
 	TArray<FDeliveryFact> PendingDeliveries;
 
 	TWeakObjectPtr<UDeliveryEventsComponent> DeliveryEvents;

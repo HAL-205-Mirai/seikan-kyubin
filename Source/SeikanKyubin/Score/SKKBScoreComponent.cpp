@@ -29,6 +29,20 @@ namespace
 		return TEXT("Unknown");
 	}
 
+	FScoreDelivery ScoreDeliveryOf(const FDeliveryFact& Fact, const FSKKBScoreParams& Params)
+	{
+		FScoreDelivery Delivery;
+		if (const UCargoTypeDefinition* CargoType = Fact.CargoType.Get())
+		{
+			Delivery.CargoScale = CargoType->DeliveryScoreScale;
+		}
+		if (Fact.RuleResult == ECargoRuleResult::Failed)
+		{
+			Delivery.PenaltyScale = Params.DeliveryRuleFailedScale;
+		}
+		return Delivery;
+	}
+
 	/** What a tagged body is measured from: its largest primitive by bounds, colliding or not. */
 	const UPrimitiveComponent* FindLargestPrimitive(const AActor& Actor)
 	{
@@ -364,8 +378,13 @@ void USKKBScoreComponent::StepWithSample(const FSKKBScoreSample& Sample, float D
 		? static_cast<float>(FMath::Abs(Sample.RatesDeg.Y)) / Sample.PitchRateDeg
 		: 0.f;
 	Input.TurnRateRatio = FMath::Max(YawRatio, PitchRatio);
-	Input.Deliveries = PendingDeliveries.Num();
+	TArray<FScoreDelivery> Deliveries;
+	for (const FDeliveryFact& Fact : PendingDeliveries)
+	{
+		Deliveries.Add(ScoreDeliveryOf(Fact, Params));
+	}
 	PendingDeliveries.Reset();
+	Input.Deliveries = Deliveries;
 	Input.bPlanetHit = bPendingPlanetHit;
 	bPendingPlanetHit = false;
 

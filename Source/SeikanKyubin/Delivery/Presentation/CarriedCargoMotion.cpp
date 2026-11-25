@@ -5,7 +5,7 @@ namespace
 	const float CmPerMetre = 100.f;
 
 	/** The share of the remaining gap a lag of LagS closes in DeltaSeconds; frame-rate independent. */
-	float GetLagFollowAlpha(const float LagS, const float DeltaSeconds)
+	float GetRollFollowAlpha(const float LagS, const float DeltaSeconds)
 	{
 		return LagS > 0.f ? 1.f - FMath::Exp(-DeltaSeconds / LagS) : 1.f;
 	}
@@ -51,6 +51,6 @@ FQuat CarriedCargoMotion::FollowRoll(const UCarriedCargoMotion& Motion, TOptiona
 	{
 		RollDeg = Tilt.Roll;
 	}
-	*RollDeg += FMath::FindDeltaAngleDegrees(*RollDeg, Tilt.Roll) * GetLagFollowAlpha(Motion.RollLagS, DeltaSeconds);
+	*RollDeg += FMath::FindDeltaAngleDegrees(*RollDeg, Tilt.Roll) * GetRollFollowAlpha(Motion.RollLagS, DeltaSeconds);
 	return FlightDirection * FRotator(Tilt.Pitch, Tilt.Yaw, *RollDeg).Quaternion();
 }

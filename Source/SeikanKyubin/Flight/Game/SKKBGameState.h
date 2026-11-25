@@ -10,6 +10,7 @@ class UDeliveryEventsComponent;
 class UDeliveryRouterComponent;
 class UOrderBoardComponent;
 class UOrderDirectorComponent;
+class UOrderRuleComponent;
 class USlowMotionComponent;
 class USpecialCargoRunComponent;
 
@@ -30,6 +31,7 @@ public:
 	UCargoShotVisualComponent* GetCargoShotVisual() const { return CargoShotVisual; }
 	USpecialCargoRunComponent* GetSpecialCargoRun() const { return SpecialCargoRun; }
 	USlowMotionComponent* GetSlowMotion() const { return SlowMotion; }
+	UOrderRuleComponent* GetOrderRules() const { return OrderRules; }
 
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
@@ -55,4 +57,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TObjectPtr<USlowMotionComponent> SlowMotion;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	TObjectPtr<UOrderRuleComponent> OrderRules;
 };

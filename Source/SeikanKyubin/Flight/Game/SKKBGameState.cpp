@@ -6,6 +6,7 @@
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderDirectorComponent.h"
+#include "Delivery/Round/OrderRuleComponent.h"
 #include "Delivery/Presentation/SlowMotionComponent.h"
 #include "Delivery/SpecialCargoRunComponent.h"
 
@@ -21,4 +22,5 @@ ASKKBGameState::ASKKBGameState()
 	CargoShotVisual = CreateDefaultSubobject<UCargoShotVisualComponent>(TEXT("CargoShotVisual"));
 	SpecialCargoRun = CreateDefaultSubobject<USpecialCargoRunComponent>(TEXT("SpecialCargoRun"));
 	SlowMotion = CreateDefaultSubobject<USlowMotionComponent>(TEXT("SlowMotion"));
+	OrderRules = CreateDefaultSubobject<UOrderRuleComponent>(TEXT("OrderRules"));
 }

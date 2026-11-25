@@ -10,6 +10,16 @@ void UDeliveryOrder::Initialize(FOrderId InId, const UCargoTypeDefinition* InCar
 	CargoType = InCargoType;
 	PickupPlace = InPickupPlace;
 	Destinations = { InDestination };
+	Rule = InCargoType && InCargoType->RuleTemplate ? DuplicateObject(InCargoType->RuleTemplate.Get(), this) : nullptr;
+}
+
+ECargoRuleResult UDeliveryOrder::GetRuleResult() const
+{
+	if (!Rule)
+	{
+		return ECargoRuleResult::NoRule;
+	}
+	return Rule->HasFailed() ? ECargoRuleResult::Failed : ECargoRuleResult::Achieved;
 }
 
 bool UDeliveryOrder::TryPickUp()

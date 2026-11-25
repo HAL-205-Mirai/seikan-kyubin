@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/DeliveryTypes.h"
 #include "UObject/Object.h"
 #include "DeliveryOrder.generated.h"
@@ -32,6 +33,9 @@ public:
 	const UCargoTypeDefinition* GetCargoType() const { return CargoType; }
 	const FDeliveryPlaceRef& GetPickupPlace() const { return PickupPlace; }
 	const TArray<FDeliveryDestination>& GetDestinations() const { return Destinations; }
+	/** This order's own copy of its cargo type's rule; null for cargo without one. */
+	UCargoRule* GetRule() const { return Rule; }
+	ECargoRuleResult GetRuleResult() const;
 
 private:
 	int32 FindUnservedDestinationIndex(EDestinationKind Kind, const FDeliveryPlaceRef& Place) const;
@@ -50,4 +54,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TArray<FDeliveryDestination> Destinations;
+
+	UPROPERTY(VisibleAnywhere, Instanced, Category = "Delivery")
+	TObjectPtr<UCargoRule> Rule;
 };

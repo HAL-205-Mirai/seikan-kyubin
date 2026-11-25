@@ -193,7 +193,7 @@ namespace SKKBTuningLayout
 		{
 			return { ScoreDriftGroup, NAME_None };
 		}
-		if (Name == TEXT("Delivery"))
+		if (Name.StartsWith(TEXT("Delivery")))
 		{
 			return { ScoreDeliveryGroup, NAME_None };
 		}

@@ -9,6 +9,7 @@ BEGIN_DEFINE_SPEC(FScoreComboRulesSpec, "SKKB.Score.Rules",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	FSKKBScoreParams P;
+	const TArray<FScoreDelivery> OneDelivery = { FScoreDelivery() };
 
 	/** An input with every field at zero: stationary, not burning, not drifting, no bodies. */
 	static FScoreStepInput MakeInput()
@@ -64,6 +65,7 @@ void FScoreComboRulesSpec::Define()
 		TestEqual(TEXT("Delivery.BasePoints"), D.Delivery.BasePoints, 400.f, 1e-6f);
 		TestEqual(TEXT("Delivery.MultStep"), D.Delivery.MultStep, 0.5f, 1e-6f);
 		TestTrue(TEXT("Delivery.bRefreshesWindow"), D.Delivery.bRefreshesWindow);
+		TestEqual(TEXT("DeliveryRuleFailedScale"), D.DeliveryRuleFailedScale, 0.5f, 1e-6f);
 		TestEqual(TEXT("NearMissClearanceM"), D.NearMissClearanceM, 3.f, 1e-6f);
 		TestEqual(TEXT("NearMissRearmScale"), D.NearMissRearmScale, 1.5f, 1e-6f);
 		TestEqual(TEXT("NearMissMinSpeed"), D.NearMissMinSpeed, 30.f, 1e-6f);
@@ -419,11 +421,32 @@ void FScoreComboRulesSpec::Define()
 		TestEqual(TEXT("a closed combo does not settle"), Again.Settles.Num(), 0);
 	});
 
+	It("scales a delivery's base by its cargo scale and rule penalty, chain and multiplier as usual", [this]()
+	{
+		FScoreComboState State;
+		FScoreStepInput First = MakeInput();
+		First.Deliveries = OneDelivery;
+		ScoreCombo::Step(State, First, 1.f / 60.f, P);
+
+		const TArray<FScoreDelivery> FailedFrozen = { FScoreDelivery{ 1.5f, 0.5f } };
+		FScoreStepInput Second = MakeInput();
+		Second.Deliveries = FailedFrozen;
+		const FScoreFrame Frame = ScoreCombo::Step(State, Second, 1.f / 60.f, P);
+
+		if (TestEqual(TEXT("one event"), Frame.Events.Num(), 1))
+		{
+			TestEqual(TEXT("base 400 x chain 2 x 1.5 x 0.5"), Frame.Events[0].Base, 600.f, 1e-3f);
+			TestEqual(TEXT("chain still grows"), Frame.Events[0].Chain, 2);
+			TestEqual(TEXT("penalty recorded"), Frame.Events[0].PenaltyScale, 0.5f, 1e-6f);
+			TestEqual(TEXT("multiplier steps as usual"), Frame.Events[0].MultAfter, 2.f, 1e-6f);
+		}
+	});
+
 	It("puts a same-step delivery in before the hit", [this]()
 	{
 		FScoreComboState State;
 		FScoreStepInput Input = MakeInput();
-		Input.Deliveries = 1;
+		Input.Deliveries = OneDelivery;
 		Input.bPlanetHit = true;
 		const FScoreFrame Frame = ScoreCombo::Step(State, Input, 1.f / 60.f, P);
 
@@ -468,7 +491,7 @@ void FScoreComboRulesSpec::Define()
 		TestTrue(TEXT("still open"), State.bComboActive);
 
 		FScoreStepInput Input = MakeInput();
-		Input.Deliveries = 1;
+		Input.Deliveries = OneDelivery;
 		const FScoreFrame Frame = ScoreCombo::Step(State, Input, 0.02f, P);
 		TestEqual(TEXT("the delivery keeps the combo open"), Frame.Settles.Num(), 0);
 		TestEqual(TEXT("chain"), State.ChainCount, 2);
@@ -501,7 +524,7 @@ void FScoreComboRulesSpec::Define()
 	{
 		FScoreComboState State;
 		FScoreStepInput Input = MakeInput();
-		Input.Deliveries = 1;
+		Input.Deliveries = OneDelivery;
 		const FScoreFrame Frame = ScoreCombo::Step(State, Input, 0.f, P);
 
 		TestEqual(TEXT("no events"), Frame.Events.Num(), 0);
@@ -605,7 +628,7 @@ void FScoreComboRulesSpec::Define()
 		Hit.SpeedMs = 20.f;
 		Hit.TurnAmountDeg = 30.f;
 		Hit.TurnRateRatio = 1.f;
-		Hit.Deliveries = 1;
+		Hit.Deliveries = OneDelivery;
 		Hit.bPlanetHit = true;
 		const FScoreFrame Frame = ScoreCombo::Step(State, Hit, 1.f / 60.f, P);
 

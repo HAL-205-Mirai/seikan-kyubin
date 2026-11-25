@@ -88,7 +88,10 @@ bool UDeliveryRouterComponent::ServeAndComplete(EDestinationKind Kind, APawn* Sh
 	}
 	if (UDeliveryEventsComponent* Events = GetOwner()->FindComponentByClass<UDeliveryEventsComponent>())
 	{
-		Events->Publish(MakeDeliveryFact(GetWorld(), DeliveryTags::CargoDelivered, Ship, OrderId, Order->GetCargoType(), Place, Location));
+		FDeliveryFact Delivered = MakeDeliveryFact(GetWorld(), DeliveryTags::CargoDelivered, Ship, OrderId,
+			Order->GetCargoType(), Place, Location);
+		Delivered.RuleResult = Order->GetRuleResult();
+		Events->Publish(Delivered);
 	}
 	Board->Complete(OrderId);
 	return true;
