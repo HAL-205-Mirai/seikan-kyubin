@@ -337,10 +337,39 @@ struct VIEWFLOW_API FViewFlowCoverSettings
 	FName IrisRadiusParam = TEXT("IrisRadiusPx");
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName IrisShapeExponentParam = TEXT("IrisShapeExponent");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
 	FName ViewSizeParam = TEXT("ViewSizePx");
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
 	FName SceneTintParam = TEXT("SceneTint");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName IrisSelRadiusParam = TEXT("IrisSelRadiusPx");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName IrisPopRadiusParam = TEXT("IrisPopRadiusPx");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName IrisAccentRadiusParam = TEXT("IrisAccentRadiusPx");
+
+	/** The shape of the iris: 2 is a circle, 2/3 an astroid, 1 a diamond. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover", meta=(ClampMin="0.1"))
+	float IrisShapeExponent = 2.f;
+
+	/** The progress (1 - Cover) over which each stage opens from the centre to the farthest corner. Sel leads, the scene comes last. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover|Iris Stages", meta=(ClampMin="0", ClampMax="1"))
+	FVector2D SelWindow = FVector2D(0.0, 0.35);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover|Iris Stages", meta=(ClampMin="0", ClampMax="1"))
+	FVector2D PopWindow = FVector2D(0.2, 0.55);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover|Iris Stages", meta=(ClampMin="0", ClampMax="1"))
+	FVector2D AccentWindow = FVector2D(0.4, 0.75);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover|Iris Stages", meta=(ClampMin="0", ClampMax="1"))
+	FVector2D SceneWindow = FVector2D(0.6, 1.0);
 };
 
 USTRUCT(BlueprintType)

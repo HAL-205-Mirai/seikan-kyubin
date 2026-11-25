@@ -500,20 +500,23 @@ void AViewFlowDirector::WriteMenuParameters()
 	Controller->GetViewportSize(ViewWidth, ViewHeight);
 	const FVector2D ViewSizePx(ViewWidth, ViewHeight);
 
-	FVector2D CenterPx = ViewSizePx * 0.5;
-	if (const APawn* Subject = GetSubject())
+	const FViewFlowCoverSettings& Cover = Flow->Cover;
+	const auto StageRadius = [&](const FVector2D& Window)
 	{
-		Controller->ProjectWorldLocationToScreen(Subject->GetActorLocation(), CenterPx, false);
-	}
+		return ViewFlowMath::IrisRadius(Frame.IrisCenterPx, ViewSizePx, ViewFlowMath::IrisStageCover(Frame.Cover, Window), Cover.IrisShapeExponent);
+	};
+	Frame.IrisCenterPx = ViewSizePx * 0.5;
+	Frame.IrisRadiusPx = StageRadius(Cover.SceneWindow);
 
-	Frame.IrisCenterPx = CenterPx;
-	Frame.IrisRadiusPx = ViewFlowMath::IrisRadius(CenterPx, ViewSizePx, Frame.Cover);
-
-	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Flow->Cover.CoverParam, Frame.Cover);
-	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Flow->Cover.IrisRadiusParam, Frame.IrisRadiusPx);
-	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Flow->Cover.IrisCenterParam, FLinearColor(Frame.IrisCenterPx.X, Frame.IrisCenterPx.Y, 0.0, 0.0));
-	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Flow->Cover.SceneTintParam, Frame.SceneTint);
-	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Flow->Cover.ViewSizeParam, FLinearColor(ViewSizePx.X, ViewSizePx.Y, 0.0, 0.0));
+	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Cover.CoverParam, Frame.Cover);
+	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Cover.IrisRadiusParam, Frame.IrisRadiusPx);
+	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Cover.IrisSelRadiusParam, StageRadius(Cover.SelWindow));
+	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Cover.IrisPopRadiusParam, StageRadius(Cover.PopWindow));
+	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Cover.IrisAccentRadiusParam, StageRadius(Cover.AccentWindow));
+	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Cover.IrisShapeExponentParam, Cover.IrisShapeExponent);
+	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Cover.IrisCenterParam, FLinearColor(Frame.IrisCenterPx.X, Frame.IrisCenterPx.Y, 0.0, 0.0));
+	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Cover.SceneTintParam, Frame.SceneTint);
+	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Cover.ViewSizeParam, FLinearColor(ViewSizePx.X, ViewSizePx.Y, 0.0, 0.0));
 }
 
 #if !UE_BUILD_SHIPPING

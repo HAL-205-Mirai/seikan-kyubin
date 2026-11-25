@@ -202,7 +202,7 @@ void FViewFlowUISpec::Define()
 
 	Describe("Iris ring", [this]()
 	{
-		It("sits on the stage, tinted with the nebula accent", [this]()
+		It("draws the edge bands with a dynamic instance of the edge material", [this]()
 		{
 			UViewFlowStageWidget* Stage = UI->GetOrCreateStage();
 			const UImage* Ring = Cast<UImage>(FindStageWidget(TEXT("IrisRing")));
@@ -210,11 +210,12 @@ void FViewFlowUISpec::Define()
 			{
 				return;
 			}
-			const FLinearColor Accent(FColor(71, 231, 255));
-			TestEqual(TEXT("stage colour"), Stage->IrisRingColor, Accent);
-			Stage->SetIris(FVector2D::ZeroVector, 100.f, true);
-			TestEqual(TEXT("ring tint"), Ring->GetColorAndOpacity(), Accent);
-			TestEqual(TEXT("texture"), Ring->GetBrush().GetResourceObject() ? Ring->GetBrush().GetResourceObject()->GetPathName() : FString(), FString(TEXT("/ViewFlow/T_ViewFlowIrisRing.T_ViewFlowIrisRing")));
+			const UMaterialInstanceDynamic* Instance = Cast<UMaterialInstanceDynamic>(Ring->GetBrush().GetResourceObject());
+			if (!TestNotNull(TEXT("dynamic instance"), Instance))
+			{
+				return;
+			}
+			TestEqual(TEXT("parent"), Instance->Parent ? Instance->Parent->GetPathName() : FString(), FString(TEXT("/ViewFlow/M_ViewFlowIrisEdge.M_ViewFlowIrisEdge")));
 		});
 
 		It("is hidden until the first frame draws it", [this]()
@@ -227,7 +228,7 @@ void FViewFlowUISpec::Define()
 			}
 		});
 
-		It("covers the square around the iris edge and hides on request", [this]()
+		It("shows on SetIris(true) and hides on SetIris(false)", [this]()
 		{
 			UViewFlowStageWidget* Stage = UI->GetOrCreateStage();
 			const UImage* Ring = Cast<UImage>(FindStageWidget(TEXT("IrisRing")));
@@ -235,17 +236,9 @@ void FViewFlowUISpec::Define()
 			{
 				return;
 			}
-			Stage->SetIris(FVector2D(960.0, 540.0), 500.f, true);
+			Stage->SetIris(true);
 			TestTrue(TEXT("visible"), Ring->GetVisibility() == ESlateVisibility::HitTestInvisible);
-			const FWidgetTransform Transform = Ring->GetRenderTransform();
-			const FVector2D BrushSize(Ring->GetBrush().GetImageSize());
-			TestEqual(TEXT("size x"), static_cast<float>(Transform.Scale.X * BrushSize.X), 1012.f, 0.01f);
-			TestEqual(TEXT("size y"), static_cast<float>(Transform.Scale.Y * BrushSize.Y), 1012.f, 0.01f);
-			TestEqual(TEXT("position x"), static_cast<float>(Transform.Translation.X), 454.f, 0.01f);
-			TestEqual(TEXT("position y"), static_cast<float>(Transform.Translation.Y), 34.f, 0.01f);
-			TestEqual(TEXT("pivot"), Ring->GetRenderTransformPivot(), FVector2D::ZeroVector);
-
-			Stage->SetIris(FVector2D(960.0, 540.0), 500.f, false);
+			Stage->SetIris(false);
 			TestTrue(TEXT("hidden"), Ring->GetVisibility() == ESlateVisibility::Collapsed);
 		});
 

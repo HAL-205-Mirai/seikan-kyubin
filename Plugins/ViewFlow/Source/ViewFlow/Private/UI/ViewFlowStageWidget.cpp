@@ -1,6 +1,5 @@
 #include "UI/ViewFlowStageWidget.h"
 
-#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/Border.h"
 #include "Components/RetainerBox.h"
 #include "Components/Image.h"
@@ -9,13 +8,13 @@
 #include "Components/SizeBox.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ViewFlowLog.h"
-#include "ViewFlowMath.h"
 #include "ViewFlowSettings.h"
 
 UViewFlowStageWidget::UViewFlowStageWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
 	IrisMaterial = FSoftObjectPath(TEXT("/ViewFlow/M_ViewFlowUIIris.M_ViewFlowUIIris"));
+	IrisEdgeMaterial = FSoftObjectPath(TEXT("/ViewFlow/M_ViewFlowIrisEdge.M_ViewFlowIrisEdge"));
 }
 
 UUserWidget* UViewFlowStageWidget::AddPanel(const TSubclassOf<UUserWidget> PanelClass, const EViewFlowStageLayer Layer)
@@ -45,18 +44,12 @@ void UViewFlowStageWidget::SetLayersShown(const bool bMenuShown, const bool bWor
 	WorldLayer->SetVisibility(bWorldShown ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 }
 
-void UViewFlowStageWidget::SetIris(const FVector2D& CenterPx, const float RadiusPx, const bool bVisible)
+void UViewFlowStageWidget::SetIris(const bool bVisible)
 {
 	if (!IrisRing)
 	{
 		return;
 	}
-	const FBox2D Bounds = ViewFlowMath::IrisRingBounds(CenterPx, RadiusPx, UWidgetLayoutLibrary::GetViewportScale(this));
-	// The ring keeps its brush size and is scaled by the render transform: an overlay slot clamps a larger child to its own size.
-	const FVector2D BrushSize(IrisRing->GetBrush().GetImageSize());
-	IrisRing->SetRenderTransformPivot(FVector2D::ZeroVector);
-	IrisRing->SetRenderTransform(FWidgetTransform(Bounds.Min, Bounds.GetSize() / BrushSize, FVector2D::ZeroVector, 0.f));
-	IrisRing->SetColorAndOpacity(IrisRingColor);
 	IrisRing->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 }
 
@@ -85,6 +78,18 @@ void UViewFlowStageWidget::SetUpIrisLayer(URetainerBox& Layer, const float Side)
 	Layer.SetEffectMaterial(Effect);
 }
 
+void UViewFlowStageWidget::SetUpIrisEdge()
+{
+	UMaterialInterface* Base = IrisEdgeMaterial.LoadSynchronous();
+	if (!Base)
+	{
+		UE_LOG(LogViewFlow, Error, TEXT("The iris edge material '%s' does not load."), *IrisEdgeMaterial.ToString());
+		return;
+	}
+	UMaterialInstanceDynamic* Edge = UMaterialInstanceDynamic::Create(Base, this);
+	IrisRing->SetBrushFromMaterial(Edge);
+}
+
 void UViewFlowStageWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
@@ -105,6 +110,10 @@ bool UViewFlowStageWidget::Initialize()
 	{
 		SetUpIrisLayer(*MenuLayer, 1.f);
 		SetUpIrisLayer(*WorldLayer, 0.f);
+		if (IrisRing)
+		{
+			SetUpIrisEdge();
+		}
 	}
 	return bFirstInitialization;
 }

@@ -34,8 +34,8 @@ public:
 	/** Outlines the stage's design-size frame. Does nothing in a Shipping build. */
 	void SetDebugOutline(bool bVisible);
 
-	/** Draws the ring just outside the iris circle of CenterPx and RadiusPx, in viewport pixels, or hides it. */
-	void SetIris(const FVector2D& CenterPx, float RadiusPx, bool bVisible);
+	/** Shows or hides the iris edge bands. The ring fills the stage; the edge material reads the iris centre and radius from MPC_Menu. */
+	void SetIris(bool bVisible);
 
 	/** Turns the retained rendering of both layers on or off; the iris material only masks while it is on. */
 	void SetIrisActive(bool bActive);
@@ -46,9 +46,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Iris")
 	TSoftObjectPtr<UMaterialInterface> IrisMaterial;
 
-	/** The tint of the iris ring: the theme accent. */
-	UPROPERTY(EditAnywhere, Category = "Iris Ring")
-	FLinearColor IrisRingColor = FLinearColor(FColor(71, 231, 255));
+	/** The material of the iris edge bands. */
+	UPROPERTY(EditDefaultsOnly, Category = "Iris")
+	TSoftObjectPtr<UMaterialInterface> IrisEdgeMaterial;
 
 protected:
 	virtual bool Initialize() override;
@@ -57,6 +57,9 @@ protected:
 private:
 	/** Draws the layer's retained rendering through the iris material, outside the circle for Side 1 and inside for Side 0. */
 	void SetUpIrisLayer(URetainerBox& Layer, float Side);
+
+	/** Puts a dynamic instance of the edge material on the ring's brush, keeping the brush's image size. */
+	void SetUpIrisEdge();
 
 	UPROPERTY(meta=(BindWidget))
 	TObjectPtr<URetainerBox> MenuLayer;

@@ -157,55 +157,66 @@ void FViewFlowMathSpec::Define()
 		});
 	});
 
-	Describe("IrisRingBounds", [this]()
-	{
-		It("is a square around the centre, half the side 1.012 times the radius", [this]()
-		{
-			const FBox2D Bounds = ViewFlowMath::IrisRingBounds(FVector2D(960.0, 540.0), 500.f, 1.f);
-			TestNear(TEXT("min x"), static_cast<float>(Bounds.Min.X), 454.f);
-			TestNear(TEXT("min y"), static_cast<float>(Bounds.Min.Y), 34.f);
-			TestNear(TEXT("max x"), static_cast<float>(Bounds.Max.X), 1466.f);
-			TestNear(TEXT("max y"), static_cast<float>(Bounds.Max.Y), 1046.f);
-		});
-
-		It("converts viewport pixels to widget units by the DPI scale", [this]()
-		{
-			const FBox2D Bounds = ViewFlowMath::IrisRingBounds(FVector2D(1920.0, 1080.0), 1000.f, 2.f);
-			TestNear(TEXT("min x"), static_cast<float>(Bounds.Min.X), 454.f);
-			TestNear(TEXT("min y"), static_cast<float>(Bounds.Min.Y), 34.f);
-			TestNear(TEXT("size x"), static_cast<float>(Bounds.GetSize().X), 1012.f);
-		});
-
-		It("keeps a centre outside the view", [this]()
-		{
-			const FBox2D Bounds = ViewFlowMath::IrisRingBounds(FVector2D(-100.0, 2000.0), 100.f, 1.f);
-			TestNear(TEXT("min x"), static_cast<float>(Bounds.Min.X), -201.2f);
-			TestNear(TEXT("max y"), static_cast<float>(Bounds.Max.Y), 2101.2f);
-		});
-	});
-
 	Describe("IrisRadius", [this]()
 	{
 		const FVector2D ViewSize(400.0, 300.0);
 
 		It("reaches the farthest corner at Cover 0", [this, ViewSize]()
 		{
-			TestNear(TEXT("centre in the top-left corner"), ViewFlowMath::IrisRadius(FVector2D(0.0, 0.0), ViewSize, 0.f), 500.f);
-			TestNear(TEXT("centre in the bottom-right corner"), ViewFlowMath::IrisRadius(FVector2D(400.0, 300.0), ViewSize, 0.f), 500.f);
-			TestNear(TEXT("centre in the middle"), ViewFlowMath::IrisRadius(FVector2D(200.0, 150.0), ViewSize, 0.f), 250.f);
-			TestNear(TEXT("centre off-screen"), ViewFlowMath::IrisRadius(FVector2D(-200.0, -150.0), ViewSize, 0.f), 750.f);
+			TestNear(TEXT("centre in the top-left corner"), ViewFlowMath::IrisRadius(FVector2D(0.0, 0.0), ViewSize, 0.f, 2.f), 500.f);
+			TestNear(TEXT("centre in the bottom-right corner"), ViewFlowMath::IrisRadius(FVector2D(400.0, 300.0), ViewSize, 0.f, 2.f), 500.f);
+			TestNear(TEXT("centre in the middle"), ViewFlowMath::IrisRadius(FVector2D(200.0, 150.0), ViewSize, 0.f, 2.f), 250.f);
+			TestNear(TEXT("centre off-screen"), ViewFlowMath::IrisRadius(FVector2D(-200.0, -150.0), ViewSize, 0.f, 2.f), 750.f);
 		});
 
 		It("closes to 0 at Cover 1", [this, ViewSize]()
 		{
-			TestNear(TEXT("corner"), ViewFlowMath::IrisRadius(FVector2D(0.0, 0.0), ViewSize, 1.f), 0.f);
-			TestNear(TEXT("middle"), ViewFlowMath::IrisRadius(FVector2D(200.0, 150.0), ViewSize, 1.f), 0.f);
-			TestNear(TEXT("off-screen"), ViewFlowMath::IrisRadius(FVector2D(-200.0, -150.0), ViewSize, 1.f), 0.f);
+			TestNear(TEXT("corner"), ViewFlowMath::IrisRadius(FVector2D(0.0, 0.0), ViewSize, 1.f, 2.f), 0.f);
+			TestNear(TEXT("middle"), ViewFlowMath::IrisRadius(FVector2D(200.0, 150.0), ViewSize, 1.f, 2.f), 0.f);
+			TestNear(TEXT("off-screen"), ViewFlowMath::IrisRadius(FVector2D(-200.0, -150.0), ViewSize, 1.f, 2.f), 0.f);
 		});
 
 		It("scales with the uncovered share", [this, ViewSize]()
 		{
-			TestNear(TEXT("half cover"), ViewFlowMath::IrisRadius(FVector2D(-200.0, -150.0), ViewSize, 0.5f), 375.f);
+			TestNear(TEXT("half cover"), ViewFlowMath::IrisRadius(FVector2D(-200.0, -150.0), ViewSize, 0.5f, 2.f), 375.f);
+		});
+
+		It("measures an astroid with exponent 2/3", [this, ViewSize]()
+		{
+			const float Astroid = 2.f / 3.f;
+			const FVector2D Middle(200.0, 150.0);
+			const float Expected = static_cast<float>(FMath::Pow(FMath::Pow(200.0, 2.0 / 3.0) + FMath::Pow(150.0, 2.0 / 3.0), 1.5));
+			TestNear(TEXT("cover 0"), ViewFlowMath::IrisRadius(Middle, ViewSize, 0.f, Astroid), Expected, 0.01f);
+			TestNear(TEXT("cover 0 is about 493.3"), Expected, 493.3f, 0.1f);
+			TestNear(TEXT("cover 1"), ViewFlowMath::IrisRadius(Middle, ViewSize, 1.f, Astroid), 0.f);
+			TestNear(TEXT("cover 0.5"), ViewFlowMath::IrisRadius(Middle, ViewSize, 0.5f, Astroid), Expected * 0.5f, 0.01f);
+		});
+
+		It("measures a diamond with exponent 1", [this, ViewSize]()
+		{
+			TestNear(TEXT("cover 0"), ViewFlowMath::IrisRadius(FVector2D(200.0, 150.0), ViewSize, 0.f, 1.f), 350.f);
+		});
+	});
+
+	Describe("IrisStageCover", [this]()
+	{
+		const FVector2D Window(0.2, 0.6);
+
+		It("stays covered until the progress enters the window", [this, Window]()
+		{
+			TestNear(TEXT("cover 1"), ViewFlowMath::IrisStageCover(1.f, Window), 1.f);
+			TestNear(TEXT("progress 0.1"), ViewFlowMath::IrisStageCover(0.9f, Window), 1.f);
+		});
+
+		It("opens linearly inside the window", [this, Window]()
+		{
+			TestNear(TEXT("progress 0.4"), ViewFlowMath::IrisStageCover(0.6f, Window), 0.5f);
+		});
+
+		It("is open once the progress leaves the window", [this, Window]()
+		{
+			TestNear(TEXT("progress 0.7"), ViewFlowMath::IrisStageCover(0.3f, Window), 0.f);
+			TestNear(TEXT("cover 0"), ViewFlowMath::IrisStageCover(0.f, Window), 0.f);
 		});
 	});
 

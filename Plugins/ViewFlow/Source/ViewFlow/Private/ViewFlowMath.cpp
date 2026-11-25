@@ -54,18 +54,21 @@ float ViewFlowMath::CoverAt(const float FromCover, const float ToCover, const fl
 	return (1.f - Progress) * FromCover + Progress * ToCover;
 }
 
-float ViewFlowMath::IrisRadius(const FVector2D& CenterPx, const FVector2D& ViewSizePx, const float Cover)
+float ViewFlowMath::IrisRadius(const FVector2D& CenterPx, const FVector2D& ViewSizePx, const float Cover, const float ShapeExponent)
 {
 	const double FarthestX = FMath::Max(FMath::Abs(CenterPx.X), FMath::Abs(CenterPx.X - ViewSizePx.X));
 	const double FarthestY = FMath::Max(FMath::Abs(CenterPx.Y), FMath::Abs(CenterPx.Y - ViewSizePx.Y));
-	return static_cast<float>((1.f - Cover) * FMath::Sqrt(FarthestX * FarthestX + FarthestY * FarthestY));
+	const double Exponent = ShapeExponent;
+	const double Distance = FMath::Pow(FMath::Pow(FarthestX, Exponent) + FMath::Pow(FarthestY, Exponent), 1.0 / Exponent);
+	return static_cast<float>((1.0 - Cover) * Distance);
 }
 
-FBox2D ViewFlowMath::IrisRingBounds(const FVector2D& CenterPx, const float RadiusPx, const float DpiScale)
+float ViewFlowMath::IrisStageCover(const float Cover, const FVector2D& Window)
 {
-	const FVector2D HalfSize(RadiusPx * IrisRingOuterScale / DpiScale);
-	const FVector2D Center = CenterPx / DpiScale;
-	return FBox2D(Center - HalfSize, Center + HalfSize);
+	const double Progress = 1.0 - Cover;
+	const double WindowLength = Window.Y - Window.X;
+	const double Opened = WindowLength > 0.0 ? (Progress - Window.X) / WindowLength : (Progress >= Window.X ? 1.0 : 0.0);
+	return static_cast<float>(1.0 - FMath::Clamp(Opened, 0.0, 1.0));
 }
 
 FViewFlowLayerState ViewFlowMath::LayerStateForCover(const float Cover)

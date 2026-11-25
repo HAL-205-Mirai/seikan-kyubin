@@ -80,14 +80,11 @@ namespace ViewFlowMath
 	/** The cover at U: it moves from FromCover to ToCover only between Window.X and Window.Y, along a cubic in-out curve. */
 	VIEWFLOW_API float CoverAt(float FromCover, float ToCover, float U, const FVector2D& Window);
 
-	/** The iris radius in pixels: the uncovered share of the distance from the centre to the farthest screen corner. */
-	VIEWFLOW_API float IrisRadius(const FVector2D& CenterPx, const FVector2D& ViewSizePx, float Cover);
+	/** The iris size in pixels: the uncovered share of the superellipse distance (|dx|^p + |dy|^p)^(1/p) from the centre to the farthest screen corner. For p < 1 it is the distance of the cusps from the centre. */
+	VIEWFLOW_API float IrisRadius(const FVector2D& CenterPx, const FVector2D& ViewSizePx, float Cover, float ShapeExponent);
 
-	/** The ring around the iris edge reaches this multiple of the iris radius. */
-	constexpr float IrisRingOuterScale = 1.012f;
-
-	/** The square, in widget units, that holds the iris ring: centred on the iris, half the side IrisRingOuterScale times the radius. */
-	VIEWFLOW_API FBox2D IrisRingBounds(const FVector2D& CenterPx, float RadiusPx, float DpiScale);
+	/** The cover of one iris stage: it opens linearly while the progress 1 - Cover moves from Window.X to Window.Y. */
+	VIEWFLOW_API float IrisStageCover(float Cover, const FVector2D& Window);
 
 	/** The linear share of a window at Seconds: 0 before StartSec, 1 from StartSec + LengthSec on. A window without length steps at StartSec. */
 	VIEWFLOW_API float WindowProgress(float Seconds, float StartSec, float LengthSec);

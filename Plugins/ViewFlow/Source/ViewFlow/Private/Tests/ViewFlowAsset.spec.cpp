@@ -119,8 +119,27 @@ void FViewFlowAssetSpec::Define()
 			TestEqual(TEXT("cover"), Settings.CoverParam, FName(TEXT("Cover")));
 			TestEqual(TEXT("iris centre"), Settings.IrisCenterParam, FName(TEXT("IrisCenterPx")));
 			TestEqual(TEXT("iris radius"), Settings.IrisRadiusParam, FName(TEXT("IrisRadiusPx")));
+			TestEqual(TEXT("iris shape exponent"), Settings.IrisShapeExponentParam, FName(TEXT("IrisShapeExponent")));
 			TestEqual(TEXT("view size"), Settings.ViewSizeParam, FName(TEXT("ViewSizePx")));
 			TestEqual(TEXT("scene tint"), Settings.SceneTintParam, FName(TEXT("SceneTint")));
+			TestEqual(TEXT("sel radius"), Settings.IrisSelRadiusParam, FName(TEXT("IrisSelRadiusPx")));
+			TestEqual(TEXT("pop radius"), Settings.IrisPopRadiusParam, FName(TEXT("IrisPopRadiusPx")));
+			TestEqual(TEXT("accent radius"), Settings.IrisAccentRadiusParam, FName(TEXT("IrisAccentRadiusPx")));
+		});
+
+		It("defaults the iris stages to sel, pop, accent, then the scene", [this]()
+		{
+			const FViewFlowCoverSettings Settings;
+			TestTrue(TEXT("sel"), Settings.SelWindow == FVector2D(0.0, 0.35));
+			TestTrue(TEXT("pop"), Settings.PopWindow == FVector2D(0.2, 0.55));
+			TestTrue(TEXT("accent"), Settings.AccentWindow == FVector2D(0.4, 0.75));
+			TestTrue(TEXT("scene"), Settings.SceneWindow == FVector2D(0.6, 1.0));
+		});
+
+		It("defaults the iris to a circle", [this]()
+		{
+			const FViewFlowCoverSettings Settings;
+			TestEqual(TEXT("iris shape exponent"), Settings.IrisShapeExponent, 2.f);
 		});
 	});
 
