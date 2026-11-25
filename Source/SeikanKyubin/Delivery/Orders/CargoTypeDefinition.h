@@ -7,6 +7,7 @@
 
 class UCargoShotMotion;
 class UCarriedCargoMotion;
+class UDeliverySiteLook;
 class UMaterialInterface;
 class USlowMotionPreset;
 class USpinHandoverMotion;
@@ -54,4 +55,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<UCargoShotMotion> ShotMotion;
 	/** Slow motion when a shooting gate launches this cargo from the player's ship; empty plays none. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USlowMotionPreset> LaunchSlowMotion;
+	/** The shell around this cargo's pickup and drop-off sites; empty draws the debug sphere instead. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<UDeliverySiteLook> SiteLook;
 };

@@ -67,7 +67,7 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoPickedUp)
 	{
-		DestroySite();
+		DismissSite(EDeliverySiteDismissal::Success);
 		const FDeliveryDestination& Destination = Order->GetDestinations()[0];
 		if (Destination.Kind == EDestinationKind::ShipArrival)
 		{
@@ -87,7 +87,7 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoDelivered)
 	{
-		DestroySite();
+		DismissSite(EDeliverySiteDismissal::Success);
 		UE_LOG(LogSpecialCargo, Log, TEXT("Delivered to %s"), *Fact.Place.PlanetId.ToString());
 	}
 	else if (Fact.Type == DeliveryTags::OrderCompleted)
@@ -96,7 +96,7 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoDropped)
 	{
-		DestroySite();
+		DismissSite(EDeliverySiteDismissal::Dropped);
 		UE_LOG(LogSpecialCargo, Log, TEXT("Dropped; pick up again at %s"), *Fact.Place.PlanetId.ToString());
 		SpawnSite(EDeliverySitePurpose::Pickup, Fact.OrderId, Fact.Place);
 	}
@@ -129,7 +129,17 @@ void USpecialCargoRunComponent::SpawnSite(EDeliverySitePurpose Purpose, FOrderId
 		FTransform(Planet->GetActorLocation()), Params);
 	Site->Initialize(Purpose, Planet->GetCaptureRadius(), OrderId, Place, Board, Router);
 	Site->AttachToActor(Planet, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	Site->Appear(Planet->GetBodyRadiusCm());
 	CurrentSite = Site;
+}
+
+void USpecialCargoRunComponent::DismissSite(EDeliverySiteDismissal Kind)
+{
+	if (ADeliverySite* Site = CurrentSite.Get())
+	{
+		Site->Dismiss(Kind);
+	}
+	CurrentSite.Reset();
 }
 
 void USpecialCargoRunComponent::DestroySite()

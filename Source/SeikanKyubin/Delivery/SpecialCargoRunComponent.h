@@ -39,6 +39,8 @@ private:
 	void HandleFact(const FDeliveryFact& Fact);
 	void BindToShip(ASKKBShipPawn* Ship);
 	void SpawnSite(EDeliverySitePurpose Purpose, FOrderId OrderId, const FDeliveryPlaceRef& Place);
+	/** Lets the current site play its dismissal and forgets it; the site destroys itself. */
+	void DismissSite(EDeliverySiteDismissal Kind);
 	void DestroySite();
 
 	UPROPERTY(Transient)
