@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Ship/VelocityLag.h"
+#include "Ship/InertialOffset.h"
 #include "CargoRing.generated.h"
 
 class ACargoActor;
@@ -71,12 +71,16 @@ public:
 	float CargoScale = 1.f;
 
 	/**
-	 * How late the ring's centre follows a change of the ship's velocity, in the ship's own frame: it falls behind a
-	 * ship that speeds up and runs ahead of one that slows, and rides on its attach point at a steady velocity or in a
-	 * turn. 0 stays on the point.
+	 * How fast the ring's centre swings back to its attach point, as on a damped spring hung from the ship. The centre
+	 * keeps its own velocity when the ship's changes: it falls behind a ship that speeds up, runs ahead of one that
+	 * slows and swings to the outside of a turn. 0 stays on the point.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "s"))
-	float PositionLagS = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "Hz"))
+	float PositionSpringHz = 0.f;
+
+	/** 1 settles without passing the point; lower values swing past it and back. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0"))
+	float PositionDampingRatio = 0.6f;
 
 	/** The farthest the centre is off its attach point. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "cm"))
@@ -183,7 +187,7 @@ private:
 	float AppliedCargoScale = 1.f;
 
 	/** Unset until the first step on a parent, so the ring starts aligned instead of swinging in. */
-	FVelocityLag VelocityLag;
+	FInertialOffset PositionOffset;
 	float LaggedPitchDeg = 0.f;
 	float LaggedRollDeg = 0.f;
 

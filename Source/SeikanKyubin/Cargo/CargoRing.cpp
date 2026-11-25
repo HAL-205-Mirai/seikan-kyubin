@@ -267,7 +267,7 @@ void ACargoRing::FollowAttachParentWithLag(const float DeltaSeconds)
 	// The tilt never passes 90 degrees, so its Euler angles lag one by one without gimbal trouble.
 	const FQuat FlightDirection = Ship->GetRootComponent()->GetComponentQuat();
 	const FRotator Tilt = (FlightDirection.Inverse() * AttachParent->GetComponentQuat()).Rotator();
-	if (!VelocityLag.LaggedVelocity)
+	if (!PositionOffset.LastAnchorVelocity)
 	{
 		LaggedPitchDeg = Tilt.Pitch;
 		LaggedRollDeg = Tilt.Roll;
@@ -275,8 +275,7 @@ void ACargoRing::FollowAttachParentWithLag(const float DeltaSeconds)
 	LaggedPitchDeg += FMath::FindDeltaAngleDegrees(LaggedPitchDeg, Tilt.Pitch) * GetLagFollowAlpha(PitchLagS, DeltaSeconds);
 	LaggedRollDeg += FMath::FindDeltaAngleDegrees(LaggedRollDeg, Tilt.Roll) * GetLagFollowAlpha(RollLagS, DeltaSeconds);
 
-	const FVector OffPointOnShip = VelocityLag.Step(FlightDirection.UnrotateVector(Ship->GetVelocity()), PositionLagS, DeltaSeconds);
-	const FVector OffPoint = FlightDirection.RotateVector(OffPointOnShip).GetClampedToMaxSize(MaxPositionLagCm);
+	const FVector OffPoint = PositionOffset.Step(Ship->GetVelocity(), PositionSpringHz, PositionDampingRatio, MaxPositionLagCm, DeltaSeconds);
 	SetActorLocationAndRotation(AttachParent->GetComponentLocation() + OffPoint,
 		FlightDirection * FRotator(LaggedPitchDeg, Tilt.Yaw, LaggedRollDeg).Quaternion());
 }
