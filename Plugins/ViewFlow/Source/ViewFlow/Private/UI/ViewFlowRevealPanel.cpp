@@ -3,11 +3,14 @@
 #include "Animation/WidgetAnimation.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "ViewFlowLibrary.h"
 #include "ViewFlowTiltBox.h"
+#include "Widgets/SViewport.h"
 
 void UViewFlowRevealPanel::SetFlowReveal_Implementation(const float Progress, const bool bInteractive)
 {
@@ -45,6 +48,11 @@ void UViewFlowRevealPanel::NativeTick(const FGeometry& MyGeometry, const float I
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
+	if (IsFocusOnGameViewport())
+	{
+		RestoreFocus();
+	}
+
 	if (WidgetTree)
 	{
 		const FVector2D Parallax = UViewFlowLibrary::GetParallax(this);
@@ -73,6 +81,28 @@ void UViewFlowRevealPanel::RestoreFocus()
 	FocusFlowWidget(Target);
 }
 
+/** Searches the tree and the trees of the user widgets in it: a focused button usually belongs to a nested user widget. */
+static UWidget* FindWidgetOfSlateWidget(const UWidgetTree& Tree, const TSharedRef<SWidget>& SlateWidget)
+{
+	UWidget* Found = nullptr;
+	Tree.ForEachWidget([&Found, &SlateWidget](UWidget* Widget)
+	{
+		if (Found)
+		{
+			return;
+		}
+		if (Widget->GetCachedWidget() == SlateWidget)
+		{
+			Found = Widget;
+		}
+		else if (const UUserWidget* Nested = Cast<UUserWidget>(Widget); Nested && Nested->WidgetTree)
+		{
+			Found = FindWidgetOfSlateWidget(*Nested->WidgetTree, SlateWidget);
+		}
+	});
+	return Found;
+}
+
 void UViewFlowRevealPanel::NativeOnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent)
 {
 	Super::NativeOnFocusChanging(PreviousFocusPath, NewWidgetPath, InFocusEvent);
@@ -90,15 +120,7 @@ void UViewFlowRevealPanel::NativeOnFocusChanging(const FWeakWidgetPath& Previous
 		{
 			return;
 		}
-		UWidget* Found = nullptr;
-		WidgetTree->ForEachWidget([&Found, &SlateWidget](UWidget* Widget)
-		{
-			if (!Found && Widget->GetCachedWidget() == SlateWidget)
-			{
-				Found = Widget;
-			}
-		});
-		if (Found)
+		if (UWidget* Found = FindWidgetOfSlateWidget(*WidgetTree, SlateWidget))
 		{
 			LastFocusedWidget = Found;
 			return;
@@ -110,6 +132,18 @@ bool UViewFlowRevealPanel::HasFlowFocus() const
 {
 	APlayerController* Player = GetOwningPlayer();
 	return Player && FSlateApplication::IsInitialized() && (HasUserFocus(Player) || HasUserFocusedDescendants(Player));
+}
+
+bool UViewFlowRevealPanel::IsFocusOnGameViewport() const
+{
+	const UWorld* World = GetWorld();
+	const UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr;
+	if (!Viewport || !FSlateApplication::IsInitialized())
+	{
+		return false;
+	}
+	const TSharedPtr<SWidget> ViewportWidget = Viewport->GetGameViewportWidget();
+	return ViewportWidget.IsValid() && FSlateApplication::Get().GetKeyboardFocusedWidget() == ViewportWidget;
 }
 
 void UViewFlowRevealPanel::FocusFlowWidget(UWidget* Widget)

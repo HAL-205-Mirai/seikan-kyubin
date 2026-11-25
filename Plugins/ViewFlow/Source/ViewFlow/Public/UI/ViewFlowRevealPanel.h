@@ -51,6 +51,7 @@ protected:
 	TObjectPtr<UWidget> DefaultFocus;
 
 private:
+	bool IsFocusOnGameViewport() const;
 	void ScrubRevealAnimation(float Progress);
 
 	float FlowReveal = 0.f;
