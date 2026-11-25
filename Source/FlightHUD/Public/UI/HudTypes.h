@@ -303,6 +303,9 @@ struct FHudFrameInput
 
 	FHudSpeedRequirement SpeedRequirement;
 
+	/** The game round's time left; the full length while the round countdown is off. */
+	float RoundTimeLeftS = 0.f;
+
 	bool bSettle = false;
 	FHudSettle Settle;
 	TArray<FHudAimRing> Rings;

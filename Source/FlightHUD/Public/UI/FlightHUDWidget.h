@@ -83,6 +83,9 @@ struct FLIGHTHUD_API FHudPreviewFrame
 	UPROPERTY(EditAnywhere, Category = "HUD")
 	FString Status = TEXT("PREVIEW");
 
+	UPROPERTY(EditAnywhere, Category = "HUD", meta = (ClampMin = 0))
+	float RoundTimeLeftS = 134.221f;
+
 	/** Shows the speed requirement bar at Speed against RequirementThreshold. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Requirement")
 	bool bSpeedRequirement = true;

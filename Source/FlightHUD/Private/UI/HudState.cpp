@@ -98,6 +98,13 @@ FString FHudFormat::Compass(float Deg)
 	return Names[Index];
 }
 
+FString FHudFormat::RoundTime(float Seconds)
+{
+	// Nearest, not floor: a float such as 134.221 is stored just below it and would show 134.220.
+	const int64 Ms = FMath::Max<int64>(0, int64(FMath::RoundToDouble(double(Seconds) * 1000.0)));
+	return FString::Printf(TEXT("%02lld:%02lld.%03lld"), Ms / 60000, Ms / 1000 % 60, Ms % 1000);
+}
+
 void FHudInstrumentState::Update(float Ratio01, float Dt)
 {
 	const float Ratio = FMath::Clamp(Ratio01, 0.f, 1.f);

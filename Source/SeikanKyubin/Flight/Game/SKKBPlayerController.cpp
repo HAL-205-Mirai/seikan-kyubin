@@ -5,6 +5,7 @@
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "Flight/Game/SKKBGameState.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/GameStateBase.h"
 #include "Engine/GameInstance.h"
@@ -188,6 +189,10 @@ void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 {
 	Out.Mode = bAimHeld ? EHudMode::Aiming : EHudMode::Flight;
 	Out.NewBanners = MoveTemp(PendingHudBanners);
+	if (const ASKKBGameState* GameState = GetWorld()->GetGameState<ASKKBGameState>())
+	{
+		Out.RoundTimeLeftS = GameState->GetGameRoundClock()->GetTimeLeftS();
+	}
 	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
 		const FFlightTelemetry Telemetry = Ship->GetTelemetry();

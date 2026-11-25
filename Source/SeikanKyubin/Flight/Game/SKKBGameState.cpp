@@ -9,6 +9,7 @@
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "Delivery/Presentation/SlowMotionComponent.h"
 #include "Delivery/SpecialCargoRunComponent.h"
+#include "GameRound/GameRoundClockComponent.h"
 
 ASKKBGameState::ASKKBGameState()
 {
@@ -23,4 +24,13 @@ ASKKBGameState::ASKKBGameState()
 	SpecialCargoRun = CreateDefaultSubobject<USpecialCargoRunComponent>(TEXT("SpecialCargoRun"));
 	SlowMotion = CreateDefaultSubobject<USlowMotionComponent>(TEXT("SlowMotion"));
 	OrderRules = CreateDefaultSubobject<UOrderRuleComponent>(TEXT("OrderRules"));
+	GameRoundClock = CreateDefaultSubobject<UGameRoundClockComponent>(TEXT("GameRoundClock"));
+}
+
+void ASKKBGameState::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// TODO: start the round from the opening UI motion once it exists.
+	GameRoundClock->StartRound();
 }

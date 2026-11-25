@@ -32,6 +32,9 @@ namespace FHudFormat
 
 	/** N NE E SE S SW W NW for a heading. */
 	FString Compass(float Deg);
+
+	/** "MM:SS.sss", to the nearest millisecond; a negative time shows as zero. */
+	FString RoundTime(float Seconds);
 }
 
 /** The energy bar's lagged fill. */

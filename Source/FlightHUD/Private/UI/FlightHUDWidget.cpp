@@ -394,6 +394,7 @@ FHudFrameInput UFlightHUDWidget::GatherFixedPreviewInput() const
 	In.bCargoFull = P.bCargoFull;
 	In.Score = P.Score + PreviewBankedScore;
 	In.Status = P.Status;
+	In.RoundTimeLeftS = P.RoundTimeLeftS;
 	In.SpeedRequirement.bActive = P.bSpeedRequirement;
 	In.SpeedRequirement.ThresholdSpeed = P.RequirementThreshold;
 	In.SpeedRequirement.bArming = P.bRequirementArming;
@@ -438,6 +439,7 @@ FHudFrameInput UFlightHUDWidget::GatherDemoInput() const
 	In.Score = Time < DemoSettleStart ? 850.f : (Time < DemoInterruptStart ? 1250.f : 1500.f);
 	In.Mode = Time >= DemoFreeCamStart ? EHudMode::FreeCam : (Time >= DemoAimStart ? EHudMode::Aiming : EHudMode::Flight);
 	In.Status = TEXT("NAV / 航路維持");
+	In.RoundTimeLeftS = 60.f - Time;
 
 	if (Time >= DemoComboStart && Time < DemoSettleStart)
 	{

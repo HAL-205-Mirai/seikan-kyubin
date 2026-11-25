@@ -8,6 +8,7 @@ class UCargoShotComponent;
 class UCargoShotVisualComponent;
 class UDeliveryEventsComponent;
 class UDeliveryRouterComponent;
+class UGameRoundClockComponent;
 class UOrderBoardComponent;
 class UOrderDirectorComponent;
 class UOrderRuleComponent;
@@ -32,8 +33,15 @@ public:
 	USpecialCargoRunComponent* GetSpecialCargoRun() const { return SpecialCargoRun; }
 	USlowMotionComponent* GetSlowMotion() const { return SlowMotion; }
 	UOrderRuleComponent* GetOrderRules() const { return OrderRules; }
+	UGameRoundClockComponent* GetGameRoundClock() const { return GameRoundClock; }
+
+protected:
+	virtual void BeginPlay() override;
 
 private:
+	UPROPERTY(VisibleAnywhere, Category = "GameRound")
+	TObjectPtr<UGameRoundClockComponent> GameRoundClock;
+
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
 
