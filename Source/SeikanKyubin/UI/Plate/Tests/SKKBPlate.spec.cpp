@@ -104,9 +104,13 @@ void FSKKBPlateSpec::Define()
 			Style->Brackets.Thickness = 1.f;
 			Style->Brackets.Offset = 8.f;
 			Style->Brackets.Scale = 1.06f;
+			Style->SlantDeg = 10.f;
+			Style->Offset.Offset = FVector2f(14.f, 15.f);
+			Style->SelectionLead.Width = 0.3f;
 			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, &GetTestColor);
 			TestEqual(TEXT("corner cut"), Params.CornerCut, FVector4f(1.f, 2.f, 3.f, 4.f));
-			const float Expected[] = {1.f, 7.f, 0.25f, 9.f, 2.f, 30.f, 3.f, 6.f, 5.f, 11.f, 12.f, 4.f, 0.2f, 13.f, 1.f, 8.f, 1.06f, 1.f, 35.f};
+			const float Expected[] = {1.f, 7.f, 0.25f, 9.f, 2.f, 30.f, 3.f, 6.f, 5.f, 11.f, 12.f, 4.f, 0.2f, 13.f, 1.f, 8.f, 1.06f, 1.f, 35.f,
+				10.f, 14.f, 15.f, 0.3f};
 			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Expected); ++Index)
 			{
 				TestEqual(*SKKBPlate::GetParameterName(static_cast<ESKKBPlateScalar>(Index)).ToString(), Params.Scalars[Index], Expected[Index]);
@@ -171,6 +175,26 @@ void FSKKBPlateSpec::Define()
 				LastRadius = Radius;
 			}
 			TestEqual(TEXT("radius after the fill out"), LastRadius, 0.f);
+		});
+
+		It("keeps the lead of the fill at its full colour when only one style shows it", [this]()
+		{
+			USKKBPlateStyle* Off = MakeStyle(TEXT("accent"), 0.f);
+			USKKBPlateStyle* On = MakeStyle(TEXT("accent"), 1.f);
+			On->SelectionLead.bEnabled = true;
+			On->SelectionLead.Token = TEXT("accent");
+			const FSKKBPlateParams From = SKKBPlate::Resolve(Off, &GetTestColor);
+			const FSKKBPlateParams To = SKKBPlate::Resolve(On, &GetTestColor);
+			TestColor(TEXT("lead on its way in"), SKKBPlate::Lerp(From, To, 0.25f, 0.25f).Color(ESKKBPlateColor::SelectionLead), Orange);
+			TestColor(TEXT("lead on its way out"), SKKBPlate::Lerp(To, From, 0.75f, 0.75f).Color(ESKKBPlateColor::SelectionLead), Orange);
+		});
+
+		It("gives the offset layer its colour", [this]()
+		{
+			USKKBPlateStyle* Style = NewObject<USKKBPlateStyle>(GetTransientPackage());
+			Style->Offset.bEnabled = true;
+			Style->Offset.Token = TEXT("sub");
+			TestColor(TEXT("offset"), SKKBPlate::Resolve(Style, &GetTestColor).Color(ESKKBPlateColor::Offset), Azure);
 		});
 
 		It("still blends between two styles that both show the fill", [this]()

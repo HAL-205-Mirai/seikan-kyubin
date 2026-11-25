@@ -161,6 +161,22 @@ void FSKKBFlowButtonSpec::Define()
 			Plate->Advance(1.f);
 			TestEqual(TEXT("plate fill at the end"), Plate->GetParams().Color(ESKKBPlateColor::Fill).A, Orange.A);
 		});
+
+		It("shears its content by the slant of the look's plate style, unless Slant Content is off", [this]()
+		{
+			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
+			Button->Style = MakeStyle();
+			Button->Style->Normal.Plate->SlantDeg = 10.f;
+			UButton* Content = NewObject<UButton>(Button);
+			Button->SetContent(Content);
+
+			Button->RefreshLook(false);
+			TestEqual(TEXT("shear with a slanted plate"), Content->GetRenderTransform().Shear, FVector2D(-10., 0.));
+
+			Button->bSlantContent = false;
+			Button->RefreshLook(false);
+			TestEqual(TEXT("shear with Slant Content off"), Content->GetRenderTransform().Shear, FVector2D::ZeroVector);
+		});
 	});
 
 	Describe("click", [this]()

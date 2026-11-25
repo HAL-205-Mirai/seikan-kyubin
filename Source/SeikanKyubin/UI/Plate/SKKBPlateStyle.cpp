@@ -39,7 +39,8 @@ FName SKKBPlate::GetParameterName(ESKKBPlateColor Layer)
 {
 	static const FName Names[] = {
 		TEXT("FillColor"), TEXT("SelectionFillColor"), TEXT("StripesColor"), TEXT("BorderColor"),
-		TEXT("OuterGlowColor"), TEXT("InnerGlowColor"), TEXT("UnderlineColor"), TEXT("BracketsColor")};
+		TEXT("OuterGlowColor"), TEXT("InnerGlowColor"), TEXT("UnderlineColor"), TEXT("BracketsColor"),
+		TEXT("OffsetColor"), TEXT("SelectionLeadColor")};
 	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(ESKKBPlateColor::Count));
 	return Names[static_cast<int32>(Layer)];
 }
@@ -53,7 +54,8 @@ FName SKKBPlate::GetParameterName(ESKKBPlateScalar Value)
 		TEXT("OuterGlowRadius"), TEXT("InnerGlowRadius"),
 		TEXT("UnderlineHeight"), TEXT("UnderlineInset"),
 		TEXT("BracketsArmLength"), TEXT("BracketsThickness"), TEXT("BracketsOffset"), TEXT("BracketsScale"),
-		TEXT("SelectionWipe"), TEXT("SelectionWipeAngleDeg")};
+		TEXT("SelectionWipe"), TEXT("SelectionWipeAngleDeg"),
+		TEXT("SlantDeg"), TEXT("OffsetX"), TEXT("OffsetY"), TEXT("SelectionLeadWidth")};
 	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(ESKKBPlateScalar::Count));
 	return Names[static_cast<int32>(Value)];
 }
@@ -80,6 +82,8 @@ FSKKBPlateParams SKKBPlate::Resolve(const USKKBPlateStyle* Style, TFunctionRef<F
 	ResolveLayer(ESKKBPlateColor::InnerGlow, Style->InnerGlow);
 	ResolveLayer(ESKKBPlateColor::Underline, Style->Underline);
 	ResolveLayer(ESKKBPlateColor::Brackets, Style->Brackets);
+	ResolveLayer(ESKKBPlateColor::Offset, Style->Offset);
+	ResolveLayer(ESKKBPlateColor::SelectionLead, Style->SelectionLead);
 
 	Params.CornerCut = Style->CornerCut;
 	Params.Scalar(ESKKBPlateScalar::Roundness) = Style->CornerShape == ESKKBPlateCornerShape::Round ? 1.f : 0.f;
@@ -101,6 +105,10 @@ FSKKBPlateParams SKKBPlate::Resolve(const USKKBPlateStyle* Style, TFunctionRef<F
 	Params.Scalar(ESKKBPlateScalar::BracketsScale) = Style->Brackets.Scale;
 	Params.Scalar(ESKKBPlateScalar::SelectionWipe) = Style->SelectionFill.Shape == ESKKBPlateSelectionShape::Wipe ? 1.f : 0.f;
 	Params.Scalar(ESKKBPlateScalar::SelectionWipeAngleDeg) = Style->SelectionFill.WipeAngleDeg;
+	Params.Scalar(ESKKBPlateScalar::SlantDeg) = Style->SlantDeg;
+	Params.Scalar(ESKKBPlateScalar::OffsetX) = Style->Offset.Offset.X;
+	Params.Scalar(ESKKBPlateScalar::OffsetY) = Style->Offset.Offset.Y;
+	Params.Scalar(ESKKBPlateScalar::SelectionLeadWidth) = Style->SelectionLead.Width;
 	return Params;
 }
 
@@ -115,12 +123,15 @@ FSKKBPlateParams SKKBPlate::Lerp(const FSKKBPlateParams& From, const FSKKBPlateP
 	{
 		Params.Scalars[Index] = FMath::Lerp(From.Scalars[Index], To.Scalars[Index], Alpha);
 	}
-	// The radius alone shows and hides the selection fill: fading its colour at the same time would mix it with the plate under it.
-	const FLinearColor& FromSelection = From.Color(ESKKBPlateColor::SelectionFill);
-	const FLinearColor& ToSelection = To.Color(ESKKBPlateColor::SelectionFill);
-	if (FromSelection.A <= 0.f || ToSelection.A <= 0.f)
+	// The radius alone shows and hides the selection fill and its lead: fading their colour at the same time would mix it with the plate under it.
+	for (const ESKKBPlateColor Layer : {ESKKBPlateColor::SelectionFill, ESKKBPlateColor::SelectionLead})
 	{
-		Params.Color(ESKKBPlateColor::SelectionFill) = FromSelection.A > 0.f ? FromSelection : ToSelection;
+		const FLinearColor& FromColor = From.Color(Layer);
+		const FLinearColor& ToColor = To.Color(Layer);
+		if (FromColor.A <= 0.f || ToColor.A <= 0.f)
+		{
+			Params.Color(Layer) = FromColor.A > 0.f ? FromColor : ToColor;
+		}
 	}
 	Params.CornerCut = FMath::Lerp(From.CornerCut, To.CornerCut, Alpha);
 	Params.Scalar(ESKKBPlateScalar::SelectionRadius) =

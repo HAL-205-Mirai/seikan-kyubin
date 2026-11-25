@@ -55,6 +55,11 @@ const FSKKBFlowButtonLook& USKKBFlowButton::RefreshLook(bool bSelected)
 
 	SetColorAndOpacity(Look.ContentToken.IsNone() ? FLinearColor::White : UThemePaletteLibrary::GetThemeColor(this, Look.ContentToken));
 
+	if (UWidget* Content = GetContent())
+	{
+		Content->SetRenderShear(FVector2D(bSlantContent && Look.Plate ? -Look.Plate->SlantDeg : 0.f, 0.));
+	}
+
 	if (USKKBPlate* ShownPlate = Plate.Get())
 	{
 		SetBackgroundColor(FLinearColor::Transparent);

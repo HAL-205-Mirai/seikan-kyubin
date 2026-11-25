@@ -58,6 +58,28 @@ struct SEIKANKYUBIN_API FSKKBPlateSelectionFill : public FSKKBPlateLayer
 	float WipeAngleDeg = 20.f;
 };
 
+/** A band that runs ahead of the edge of the selection fill while the fill moves. */
+USTRUCT(BlueprintType)
+struct SEIKANKYUBIN_API FSKKBPlateSelectionLead : public FSKKBPlateLayer
+{
+	GENERATED_BODY()
+
+	/** The width of the band along the fill's travel. The styles a plate blends between must share it, else the width changes on the way. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer", meta=(ClampMin="0", EditCondition="bEnabled", EditConditionHides))
+	float Width = 34.f;
+};
+
+/** A copy of the plate's shape in one colour, moved by Offset and drawn under the plate. */
+USTRUCT(BlueprintType)
+struct SEIKANKYUBIN_API FSKKBPlateOffset : public FSKKBPlateLayer
+{
+	GENERATED_BODY()
+
+	/** X to the right, Y down. Bleed must cover it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer", meta=(EditCondition="bEnabled", EditConditionHides))
+	FVector2f Offset = FVector2f(6.f, 6.f);
+};
+
 USTRUCT(BlueprintType)
 struct SEIKANKYUBIN_API FSKKBPlateStripes : public FSKKBPlateLayer
 {
@@ -145,12 +167,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape")
 	FVector4f CornerCut = FVector4f(0.f, 0.f, 0.f, 0.f);
 
-	/** How far outside its layout box the plate may draw; covers the outer glow and the brackets. */
+	/** Makes the plate a parallelogram about its centre: a positive angle moves the top edge to the right. Every layer follows it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(ClampMin="-45", ClampMax="45"))
+	float SlantDeg = 0.f;
+
+	/** How far outside its layout box the plate may draw; covers the slant, the offset, the outer glow and the brackets. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(ClampMin="0"))
 	float Bleed = 32.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Offset", meta=(ShowOnlyInnerProperties)) FSKKBPlateOffset Offset;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Fill", meta=(ShowOnlyInnerProperties)) FSKKBPlateLayer Fill;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Selection Fill", meta=(ShowOnlyInnerProperties)) FSKKBPlateSelectionFill SelectionFill;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Selection Lead", meta=(ShowOnlyInnerProperties)) FSKKBPlateSelectionLead SelectionLead;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Stripes", meta=(ShowOnlyInnerProperties)) FSKKBPlateStripes Stripes;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Border", meta=(ShowOnlyInnerProperties)) FSKKBPlateBorder Border;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Outer Glow", meta=(ShowOnlyInnerProperties)) FSKKBPlateGlow OuterGlow;
@@ -171,6 +199,8 @@ enum class ESKKBPlateColor : uint8
 	InnerGlow,
 	Underline,
 	Brackets,
+	Offset,
+	SelectionLead,
 	Count
 };
 
@@ -195,6 +225,10 @@ enum class ESKKBPlateScalar : uint8
 	BracketsScale,
 	SelectionWipe,
 	SelectionWipeAngleDeg,
+	SlantDeg,
+	OffsetX,
+	OffsetY,
+	SelectionLeadWidth,
 	Count
 };
 
@@ -222,7 +256,7 @@ namespace SKKBPlate
 
 	/**
 	 * Every value moves by Alpha, except the selection radius, which moves by SelectionAlpha.
-	 * When only one side shows the selection fill, the result has that side's colour unchanged.
+	 * When only one side shows the selection fill or its lead, the result has that side's colour unchanged.
 	 */
 	SEIKANKYUBIN_API FSKKBPlateParams Lerp(const FSKKBPlateParams& From, const FSKKBPlateParams& To, float Alpha, float SelectionAlpha);
 }

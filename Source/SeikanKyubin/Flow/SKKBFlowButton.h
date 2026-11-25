@@ -29,6 +29,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flow Button")
 	TObjectPtr<USKKBButtonStyle> Style;
 
+	/** Shears the content by the slant of the plate style of the current state, so text and icons lean with a slanted plate. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flow Button", meta=(DisplayName="Slant Content"))
+	bool bSlantContent = true;
+
 	/** The plate that shows the plate style of each state; without one the button colours its own background. */
 	UFUNCTION(BlueprintCallable, Category="Flow Button")
 	void SetPlate(USKKBPlate* InPlate);
