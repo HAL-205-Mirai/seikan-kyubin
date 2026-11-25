@@ -3,6 +3,7 @@
 #include "Components/MeshComponent.h"
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
 #include "ViewFlowLog.h"
 #include "ViewFlowMath.h"
@@ -10,7 +11,10 @@
 
 namespace
 {
-	const TCHAR* OpaqueMenuMaterialPath = TEXT("/ViewFlow/M_ViewFlowMenuOpaque.M_ViewFlowMenuOpaque");
+	const TCHAR* AllowedMenuMaterialPaths[] = {
+		TEXT("/ViewFlow/M_ViewFlowMenuOpaque.M_ViewFlowMenuOpaque"),
+		TEXT("/ViewFlow/M_ViewFlowMenuLit.M_ViewFlowMenuLit"),
+	};
 }
 
 bool FViewFlowMenuSceneInstance::Load(UObject* WorldContextOwner, const FViewFlowMenuScene& Settings, const FTransform& Home)
@@ -87,7 +91,14 @@ int32 FViewFlowMenuSceneInstance::CheckMaterialsOnce(TConstArrayView<AActor*> Ac
 	bMaterialsChecked = true;
 
 	// The allowed parents grow when the translucent menu parent arrives (V7).
-	UMaterialInterface* AllowedParent = LoadObject<UMaterialInterface>(nullptr, OpaqueMenuMaterialPath);
+	TArray<const UMaterial*> AllowedBaseMaterials;
+	for (const TCHAR* Path : AllowedMenuMaterialPaths)
+	{
+		if (UMaterialInterface* AllowedParent = LoadObject<UMaterialInterface>(nullptr, Path))
+		{
+			AllowedBaseMaterials.Add(AllowedParent->GetBaseMaterial());
+		}
+	}
 	int32 Problems = 0;
 	for (const AActor* Actor : Actors)
 	{
@@ -102,12 +113,12 @@ int32 FViewFlowMenuSceneInstance::CheckMaterialsOnce(TConstArrayView<AActor*> Ac
 			for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
 			{
 				UMaterialInterface* Material = Mesh->GetMaterial(Slot);
-				if (Material && AllowedParent && Material->GetBaseMaterial() == AllowedParent->GetBaseMaterial())
+				if (Material && AllowedBaseMaterials.Contains(Material->GetBaseMaterial()))
 				{
 					continue;
 				}
 				++Problems;
-				UE_LOG(LogViewFlow, Error, TEXT("Menu actor '%s' component '%s' slot %d uses material '%s'; menu materials must be instances of M_ViewFlowMenuOpaque."),
+				UE_LOG(LogViewFlow, Error, TEXT("Menu actor '%s' component '%s' slot %d uses material '%s'; menu materials must be instances of M_ViewFlowMenuOpaque or M_ViewFlowMenuLit."),
 					*Actor->GetName(), *Mesh->GetName(), Slot, Material ? *Material->GetPathName() : TEXT("none"));
 			}
 		}

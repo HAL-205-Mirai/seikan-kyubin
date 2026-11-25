@@ -517,6 +517,14 @@ void FViewFlowDirectorSpec::Define()
 			TestEqual(TEXT("problems"), Scene.CheckMaterialsOnce(Actors), 0);
 		});
 
+		It("accepts an instance of the lit menu parent without logging", [this]()
+		{
+			AActor* Actor = SpawnMeshActor(MakeInstanceOf(LoadMaterial(TEXT("/ViewFlow/M_ViewFlowMenuLit.M_ViewFlowMenuLit"))));
+			FViewFlowMenuSceneInstance Scene;
+			TArray<AActor*> Actors = { Actor };
+			TestEqual(TEXT("problems"), Scene.CheckMaterialsOnce(Actors), 0);
+		});
+
 		It("logs an error for another parent and checks only once", [this, OtherPath]()
 		{
 			AActor* Actor = SpawnMeshActor(MakeInstanceOf(LoadMaterial(OtherPath)));
