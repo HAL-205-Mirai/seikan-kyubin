@@ -221,6 +221,24 @@ void FCarriedCargoVisualSpec::Define()
 			TestEqual(TEXT("cargo meshes"), GetShipCargoMeshes().Num(), 0);
 		});
 
+		It("lights the cargo on the ship model's lighting channels", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			Ship->CarriedCargoVisual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
+			const TArray<UStaticMeshComponent*> Meshes = GetShipCargoMeshes();
+			if (TestEqual(TEXT("cargo meshes"), Meshes.Num(), 1))
+			{
+				const FLightingChannels& Cargo = Meshes[0]->LightingChannels;
+				const FLightingChannels& Model = Ship->GetShipModel()->LightingChannels;
+				TestTrue(TEXT("the ship's own light channel"), static_cast<bool>(Cargo.bChannel1));
+				TestTrue(TEXT("the model's channels"),
+					Cargo.bChannel0 == Model.bChannel0 && Cargo.bChannel1 == Model.bChannel1 && Cargo.bChannel2 == Model.bChannel2);
+			}
+		});
+
 		It("plays no motion when the place's planet is not found", [this]()
 		{
 			if (!Ship)

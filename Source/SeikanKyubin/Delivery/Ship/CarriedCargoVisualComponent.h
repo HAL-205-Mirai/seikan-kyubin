@@ -22,10 +22,14 @@ struct FCarriedCargoMesh
 	TObjectPtr<const UCargoTypeDefinition> Type;
 
 	FOrderId OrderId;
+
+	/** The ship model's roll as the cargo has followed it, in degrees; unset until its first step. */
+	TOptional<float> RollDeg;
 };
 
 /**
- * Shows each carried item as a static mesh on the ship's visual root, from the item type's Look. When the type has a
+ * Shows each carried item as a static mesh on the ship's visual root, from the item type's Look. A type with a
+ * CarryMotion moves its mesh by it every frame, after the ship, except while a handover motion plays. When the type has a
  * pickup or delivery motion and the place's planet exists, the owner's UCargoHandoverMotionComponent plays it with
  * the mesh; a delivered mesh is handed over to it instead of being destroyed. A drop or a launch cancels a running
  * motion; a launched mesh is detached and handed over to the game state's UCargoShotVisualComponent, which flies it on.
@@ -37,11 +41,18 @@ class SEIKANKYUBIN_API UCarriedCargoVisualComponent : public UActorComponent, pu
 	GENERATED_BODY()
 
 public:
+	UCarriedCargoVisualComponent();
+
 	virtual void AttachCargo(const FCargoItem& Item, const FDeliveryPlaceRef& At) override;
 	virtual void DetachCargo(FCargoItemId ItemId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At) override;
 
+	/** Moves every mesh whose type has a CarryMotion one step; TickComponent calls it with the frame time. */
+	void AdvanceCarryMotion(float DeltaSeconds);
+
 protected:
+	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
 	void DestroyMeshOfItem(FCargoItemId ItemId);
@@ -54,4 +65,6 @@ private:
 
 	UPROPERTY(Transient)
 	TMap<int32, FCarriedCargoMesh> CargoByItem;
+
+	float CarryElapsedS = 0.f;
 };

@@ -6,6 +6,7 @@
 #include "CargoTypeDefinition.generated.h"
 
 class UCargoShotMotion;
+class UCarriedCargoMotion;
 class UMaterialInterface;
 class USlowMotionPreset;
 class USpinHandoverMotion;
@@ -39,6 +40,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(Categories="Cargo.Slot")) FGameplayTag SlotTag;
 	/** The look of the cargo while it is carried. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FCarriedCargoLook Look;
+	/** How the carried cargo floats above the ship and follows it late; empty fixes it to the ship. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<UCarriedCargoMotion> CarryMotion;
 	/** Slow motion when the player's ship picks this cargo up; empty plays none. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<USlowMotionPreset> PickupSlowMotion;
 	/** Slow motion when the player's ship delivers this cargo; empty plays none. */
