@@ -23,13 +23,9 @@ bool MinSpeedRule::Step(FState& State, float SpeedMs, float DeltaS, const FParam
 	if (State.Phase == EPhase::Arming)
 	{
 		State.SinceBeginS += DeltaS;
-		if (bAbove)
+		if (State.SinceBeginS >= Params.ArmDelayS)
 		{
-			State.Phase = EPhase::Above;
-		}
-		else if (State.SinceBeginS >= Params.ArmDelayS)
-		{
-			State.Phase = EPhase::Below;
+			State.Phase = bAbove ? EPhase::Above : EPhase::Below;
 			State.BelowS = 0.f;
 		}
 		return false;

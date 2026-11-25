@@ -36,6 +36,8 @@ class SEIKANKYUBIN_API UCargoTypeDefinition : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	/** The name the player reads, e.g. 冷凍便 or 普通便; empty shows the delivery without a cargo name. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FText DisplayName;
 	/** Identifies the cargo type in facts and rules, e.g. Cargo.Type.Special. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(Categories="Cargo.Type")) FGameplayTag TypeId;
 	/** The cargo hold slot this cargo takes, e.g. Cargo.Slot.Special; a ship without that slot cannot pick it up. */

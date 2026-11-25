@@ -160,6 +160,16 @@ void UFlightHUDWidget::PreviewBannerPerfectDelivery()
 	PendingPreviewBanners.Add(EHudBannerKind::PerfectDelivery);
 }
 
+void UFlightHUDWidget::PreviewBannerRulePickup()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::RulePickup);
+}
+
+void UFlightHUDWidget::PreviewBannerRuleFailedDelivery()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::RuleFailedDelivery);
+}
+
 void UFlightHUDWidget::PreviewSweepReadouts()
 {
 	bPreviewSweep = !bPreviewSweep;
@@ -246,9 +256,11 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 		// ResetHud would wipe the frame just gathered and fill the energy bar from the default.
 		HudResetForNewSession(Combo, Aim, Instrument, Frame.Energy01);
 		Banner.Reset();
+		SpeedRequirement.Reset();
 	}
 	Combo.Tuning = AnimationConfig ? AnimationConfig->Combo : FHudComboTuning();
 	Banner.Tuning = AnimationConfig ? AnimationConfig->Banner : FHudBannerTuning();
+	SpeedRequirement.Tuning = AnimationConfig ? AnimationConfig->SpeedRequirement : FHudSpeedRequirementTuning();
 
 	Instrument.Update(Frame.Energy01, InDeltaTime);
 	for (const FHudEventLine& Line : Frame.NewEvents)
@@ -265,6 +277,7 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 		Banner.Show(Kind);
 	}
 	Banner.Update(InDeltaTime);
+	SpeedRequirement.Update(Frame.SpeedRequirement, InDeltaTime);
 	if (IsDesignTime() && PreviewSource == EHudPreviewSource::Fixed)
 	{
 		ShowStillDesignerEvents();
@@ -309,6 +322,7 @@ void UFlightHUDWidget::ResetHud()
 	Combo.Reset();
 	Aim.Reset();
 	Banner.Reset();
+	SpeedRequirement.Reset();
 	Frame = FHudFrameInput();
 	Instrument.Reset(Frame.Energy01);
 	DemoTime = 0.f;
@@ -380,6 +394,14 @@ FHudFrameInput UFlightHUDWidget::GatherFixedPreviewInput() const
 	In.bCargoFull = P.bCargoFull;
 	In.Score = P.Score + PreviewBankedScore;
 	In.Status = P.Status;
+	In.SpeedRequirement.bActive = P.bSpeedRequirement;
+	In.SpeedRequirement.ThresholdSpeed = P.RequirementThreshold;
+	In.SpeedRequirement.bArming = P.bRequirementArming;
+	In.SpeedRequirement.bFailed = P.bRequirementFailed;
+	if (P.bRequirementWarning)
+	{
+		In.SpeedRequirement.GraceLeftS = P.RequirementGraceLeftS;
+	}
 
 	// The preview combo lapses with its own window, as the game's does.
 	const bool bButtonCombo = PreviewPool > 0.f && PreviewComboTimeLeft > 0.f;

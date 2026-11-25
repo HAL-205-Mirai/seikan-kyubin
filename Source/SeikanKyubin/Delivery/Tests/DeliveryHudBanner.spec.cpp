@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Delivery/Orders/MinSpeedRule.h"
 #include "Delivery/Presentation/DeliveryHudBanner.h"
 #include "Delivery/Round/DeliveryFact.h"
 #include "Delivery/Round/DeliveryTags.h"
@@ -54,6 +55,26 @@ void FDeliveryHudBannerSpec::Define()
 	{
 		const TOptional<EHudBannerKind> Banner = BannerFor(DeliveryTags::CargoDelivered, PlayerShip);
 		TestTrue(TEXT("delivery"), Banner.IsSet() && *Banner == EHudBannerKind::Delivery);
+	});
+
+	It("shows the rule pickup banner for cargo with a requirement", [this]()
+	{
+		UCargoTypeDefinition* Frozen = NewObject<UCargoTypeDefinition>();
+		Frozen->RuleTemplate = NewObject<UMinSpeedRule>(Frozen);
+		const TOptional<EHudBannerKind> Banner = DeliveryHudBanner::ForFact(
+			MakeDeliveryFact(World, DeliveryTags::CargoPickedUp, PlayerShip, FOrderId{ 1 }, Frozen, {}), PlayerShip);
+		TestTrue(TEXT("rule pickup"), Banner.IsSet() && *Banner == EHudBannerKind::RulePickup);
+	});
+
+	It("shows the failed delivery banner only when the requirement failed", [this]()
+	{
+		FDeliveryFact Fact = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, PlayerShip, FOrderId{ 1 }, nullptr, {});
+		Fact.RuleResult = ECargoRuleResult::Achieved;
+		const TOptional<EHudBannerKind> Achieved = DeliveryHudBanner::ForFact(Fact, PlayerShip);
+		TestTrue(TEXT("an achieved requirement is a delivery"), Achieved.IsSet() && *Achieved == EHudBannerKind::Delivery);
+		Fact.RuleResult = ECargoRuleResult::Failed;
+		const TOptional<EHudBannerKind> Failed = DeliveryHudBanner::ForFact(Fact, PlayerShip);
+		TestTrue(TEXT("a failed requirement"), Failed.IsSet() && *Failed == EHudBannerKind::RuleFailedDelivery);
 	});
 
 	It("shows nothing for another ship's pickup or delivery", [this]()

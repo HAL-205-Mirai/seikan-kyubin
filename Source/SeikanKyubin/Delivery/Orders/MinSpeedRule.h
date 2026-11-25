@@ -16,7 +16,7 @@ namespace MinSpeedRule
 
 	enum class EPhase : uint8
 	{
-		/** After a pickup, until the speed first reaches the threshold or the arm delay runs out. */
+		/** After a pickup, until the arm delay runs out, at any speed; the HUD shows the requirement meanwhile. */
 		Arming,
 		Above,
 		/** Under the threshold; BelowS counts towards the grace. */
@@ -55,7 +55,7 @@ public:
 	UPROPERTY(EditAnywhere, Category="Rule", meta=(ClampMin=0, Units="MetersPerSecond"))
 	float MinSpeedMs = 75.f;
 
-	/** Judging starts once the speed first reaches MinSpeedMs, or this long after the pickup, whichever comes first. */
+	/** Judging starts this long after the pickup, whatever the speed. */
 	UPROPERTY(EditAnywhere, Category="Rule", meta=(ClampMin=0, Units="s"))
 	float ArmDelaySeconds = 3.f;
 

@@ -20,6 +20,8 @@ UHudBannerWidget::UHudBannerWidget()
 	Pickup = { NSLOCTEXT("FlightHUD", "BannerPickup", "配達開始"), FLinearColor(0.15f, 0.45f, 1.f) };
 	Delivery = { NSLOCTEXT("FlightHUD", "BannerDelivery", "配達成功"), FHudColors::Hex(0x35c892) };
 	PerfectDelivery = { NSLOCTEXT("FlightHUD", "BannerPerfectDelivery", "パーフェクト配達"), FHudColors::Hex(0xf2c84b) };
+	RulePickup = { NSLOCTEXT("FlightHUD", "BannerRulePickup", "冷凍便開始"), FHudColors::Hex(0x4dd8ff) };
+	RuleFailedDelivery = { NSLOCTEXT("FlightHUD", "BannerRuleFailedDelivery", "納品"), FHudColors::Hex(0xff6b6b) };
 }
 
 const FHudBannerLook& UHudBannerWidget::LookOf(EHudBannerKind Kind) const
@@ -30,6 +32,10 @@ const FHudBannerLook& UHudBannerWidget::LookOf(EHudBannerKind Kind) const
 		return Pickup;
 	case EHudBannerKind::Delivery:
 		return Delivery;
+	case EHudBannerKind::RulePickup:
+		return RulePickup;
+	case EHudBannerKind::RuleFailedDelivery:
+		return RuleFailedDelivery;
 	default:
 		return PerfectDelivery;
 	}

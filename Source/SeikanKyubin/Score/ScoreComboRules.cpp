@@ -57,8 +57,10 @@ namespace
 	{
 		State.ChainCount += 1;
 		const float Base = Params.Delivery.BasePoints * State.ChainCount * Delivery.CargoScale * Delivery.PenaltyScale;
-		ScoreCombo::ApplyEvent(State, Frame, ESKKBScoreEventKind::Delivery,
-			ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false), Base, Params.Delivery, State.ChainCount, Params);
+		const FString KindLabel = ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false);
+		const FString Label = Delivery.CargoName.IsEmpty() ? KindLabel : KindLabel + TEXT("：") + Delivery.CargoName;
+		ScoreCombo::ApplyEvent(State, Frame, ESKKBScoreEventKind::Delivery, Label, Base, Params.Delivery,
+			State.ChainCount, Params);
 		Frame.Events.Last().PenaltyScale = Delivery.PenaltyScale;
 		return Frame.Events.Last();
 	}

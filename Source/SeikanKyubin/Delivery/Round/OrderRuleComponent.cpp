@@ -16,8 +16,8 @@ namespace OrderRulePrivate
 		{
 			return FlightShip->GetTelemetry().SpeedMs;
 		}
-		constexpr float CmPerMetre = 100.f;
-		return static_cast<float>(Ship.GetVelocity().Size()) / CmPerMetre;
+		constexpr float CentimetresPerMetre = 100.f;
+		return static_cast<float>(Ship.GetVelocity().Size()) / CentimetresPerMetre;
 	}
 }
 

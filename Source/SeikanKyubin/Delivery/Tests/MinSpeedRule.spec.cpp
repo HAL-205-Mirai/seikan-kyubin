@@ -35,12 +35,12 @@ void FMinSpeedRuleSpec::Define()
 		State = {};
 	});
 
-	It("arms as soon as the speed reaches the threshold", [this]()
+	It("stays arming for the whole arm delay at any speed", [this]()
 	{
-		Fly(60.f, 1.f);
-		ExpectPhase(TEXT("still arming under the threshold"), MinSpeedRule::EPhase::Arming);
-		Fly(75.f, 0.25f);
-		ExpectPhase(TEXT("above"), MinSpeedRule::EPhase::Above);
+		Fly(80.f, 2.75f);
+		ExpectPhase(TEXT("still arming over the threshold"), MinSpeedRule::EPhase::Arming);
+		Fly(80.f, 0.25f);
+		ExpectPhase(TEXT("above once the delay ran out"), MinSpeedRule::EPhase::Above);
 	});
 
 	It("arms after the arm delay when the speed never reaches the threshold", [this]()
@@ -52,7 +52,7 @@ void FMinSpeedRuleSpec::Define()
 
 	It("fails after the grace under the threshold in a row", [this]()
 	{
-		Fly(80.f, 0.25f);
+		Fly(80.f, 3.f);
 		TestFalse(TEXT("4.75 s under is not a failure"), Fly(60.f, 4.75f));
 		TestEqual(TEXT("0.25 s left"), MinSpeedRule::GraceLeftS(State, Params), 0.25f, 1e-6f);
 		TestTrue(TEXT("the 5th second fails"), Fly(60.f, 0.25f));
@@ -62,7 +62,7 @@ void FMinSpeedRuleSpec::Define()
 
 	It("restarts the grace when the speed is back over the threshold", [this]()
 	{
-		Fly(80.f, 0.25f);
+		Fly(80.f, 3.f);
 		Fly(60.f, 4.f);
 		Fly(80.f, 0.25f);
 		ExpectPhase(TEXT("above again"), MinSpeedRule::EPhase::Above);
@@ -71,7 +71,7 @@ void FMinSpeedRuleSpec::Define()
 
 	It("reports the failure once and stays failed at any speed", [this]()
 	{
-		Fly(80.f, 0.25f);
+		Fly(80.f, 3.f);
 		Fly(60.f, 5.f);
 		TestFalse(TEXT("no second failure"), Fly(60.f, 1.f));
 		Fly(100.f, 1.f);

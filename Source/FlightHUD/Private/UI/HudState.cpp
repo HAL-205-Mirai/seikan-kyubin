@@ -82,11 +82,12 @@ FString FHudFormat::Ghost(float Value)
 FString FHudFormat::EventLine(const FHudEventLine& Line)
 {
 	const FString Base = FString::Printf(TEXT("+%s"), *Thousands(Floored(Line.Base)));
+	const FString Penalty = Line.PenaltyScale < 1.f ? FString::Printf(TEXT(" (×%s)"), *Mult(Line.PenaltyScale)) : FString();
 	if (Line.Kind == EHudEventKind::Delivery && Line.Chain >= 2)
 	{
-		return FString::Printf(TEXT("%s %s ×%d"), *Line.Label, *Base, Line.Chain);
+		return FString::Printf(TEXT("%s %s ×%d%s"), *Line.Label, *Base, Line.Chain, *Penalty);
 	}
-	return FString::Printf(TEXT("%s %s"), *Line.Label, *Base);
+	return FString::Printf(TEXT("%s %s%s"), *Line.Label, *Base, *Penalty);
 }
 
 FString FHudFormat::Compass(float Deg)
@@ -381,6 +382,92 @@ namespace
 	}
 }
 
+EHudSpeedMargin FHudSpeedMargin::Of(bool bWarning, float Speed, float ThresholdSpeed, float RiskyMarginSpeed)
+{
+	if (bWarning)
+	{
+		return EHudSpeedMargin::Warning;
+	}
+	return Speed >= ThresholdSpeed + RiskyMarginSpeed ? EHudSpeedMargin::Safe : EHudSpeedMargin::Risky;
+}
+
+TArray<float> FHudEnergyFlow::PulseFronts(float Clock, float Rate, float Spacing, float TailX, float HeadX)
+{
+	TArray<float> Fronts;
+	if (Spacing <= 0.f)
+	{
+		return Fronts;
+	}
+	const float BeatLeft = 1.f - FMath::Frac(Clock * Rate);
+	for (float Front = HeadX - BeatLeft * Spacing; Front > TailX; Front -= Spacing)
+	{
+		Fronts.Add(Front);
+	}
+	return Fronts;
+}
+
+float FHudEnergyFlow::SinceArrival(float Clock, float Rate)
+{
+	return Rate > 0.f ? FMath::Frac(Clock * Rate) / Rate : Clock;
+}
+
+void FHudFade::Update(bool bShown, float Dt, float FadeTime)
+{
+	// An exponential approach eases out both ways and stays continuous when the target flips mid-fade.
+	constexpr float GapLeftAtFadeTime = 0.01f;
+	constexpr float SnapGap = 0.02f;
+	const float Target = bShown ? 1.f : 0.f;
+	const float Rate = -FMath::Loge(GapLeftAtFadeTime) / FMath::Max(FadeTime, KINDA_SMALL_NUMBER);
+	Opacity = FMath::Lerp(Opacity, Target, 1.f - FMath::Exp(-Rate * Dt));
+	if (FMath::Abs(Target - Opacity) < SnapGap)
+	{
+		Opacity = Target;
+	}
+}
+
+void FHudSpeedRequirementState::Reset()
+{
+	Shown = FHudSpeedRequirement();
+	ShownGraceLeftS = 0.f;
+	Clock = 0.f;
+	Intro = Bar = Alert = Failed = FHudFade();
+}
+
+void FHudSpeedRequirementState::Update(const FHudSpeedRequirement& In, float Dt)
+{
+	Clock += Dt;
+	if (In.bActive)
+	{
+		Shown = In;
+		ShownGraceLeftS = In.GraceLeftS.Get(ShownGraceLeftS);
+	}
+	const bool bJudging = In.bActive && !In.bArming && !In.bFailed;
+	Intro.Update(In.bActive && In.bArming && !In.bFailed, Dt, Tuning.FadeTime);
+	Bar.Update(bJudging, Dt, Tuning.FadeTime);
+	Alert.Update(bJudging && In.GraceLeftS.IsSet(), Dt, Tuning.FadeTime);
+	Failed.Update(In.bActive && In.bFailed, Dt, Tuning.FadeTime);
+}
+
+bool FHudSpeedRequirementState::IsVisible() const
+{
+	return Intro.Opacity > 0.f || Bar.Opacity > 0.f || Alert.Opacity > 0.f || Failed.Opacity > 0.f;
+}
+
+bool FHudSpeedRequirementState::IsWarning() const
+{
+	return Shown.GraceLeftS.IsSet() && !Shown.bArming && !Shown.bFailed;
+}
+
+float FHudSpeedRequirementState::FillBlinkAlpha() const
+{
+	if (!IsWarning() || Tuning.BlinkPeriod <= 0.f)
+	{
+		return 1.f;
+	}
+	const bool bBlinkOn = FMath::Fmod(Clock, Tuning.BlinkPeriod) < Tuning.BlinkPeriod * 0.5f;
+	return bBlinkOn ? 1.f : Tuning.BlinkOffAlpha;
+}
+
 void FHudBannerState::Reset()
 {
 	Kind.Reset();
@@ -411,6 +498,7 @@ const FHudBannerIntensity& FHudBannerState::Intensity() const
 	switch (Kind.Get(EHudBannerKind::Delivery))
 	{
 	case EHudBannerKind::Pickup:
+	case EHudBannerKind::RulePickup:
 		return Tuning.Pickup;
 	case EHudBannerKind::PerfectDelivery:
 		return Tuning.PerfectDelivery;

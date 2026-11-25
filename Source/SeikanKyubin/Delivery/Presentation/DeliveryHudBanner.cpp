@@ -13,11 +13,12 @@ namespace DeliveryHudBanner
 		}
 		if (Fact.Type == DeliveryTags::CargoPickedUp)
 		{
-			return EHudBannerKind::Pickup;
+			const UCargoTypeDefinition* CargoType = Fact.CargoType.Get();
+			return CargoType && CargoType->RuleTemplate ? EHudBannerKind::RulePickup : EHudBannerKind::Pickup;
 		}
 		if (Fact.Type == DeliveryTags::CargoDelivered)
 		{
-			return EHudBannerKind::Delivery;
+			return Fact.RuleResult == ECargoRuleResult::Failed ? EHudBannerKind::RuleFailedDelivery : EHudBannerKind::Delivery;
 		}
 		return {};
 	}

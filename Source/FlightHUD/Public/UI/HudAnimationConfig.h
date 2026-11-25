@@ -17,4 +17,7 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "HUD")
 	FHudBannerTuning Banner;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	FHudSpeedRequirementTuning SpeedRequirement;
 };

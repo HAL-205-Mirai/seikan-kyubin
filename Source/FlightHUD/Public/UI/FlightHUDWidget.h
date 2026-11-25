@@ -82,6 +82,28 @@ struct FLIGHTHUD_API FHudPreviewFrame
 
 	UPROPERTY(EditAnywhere, Category = "HUD")
 	FString Status = TEXT("PREVIEW");
+
+	/** Shows the speed requirement bar at Speed against RequirementThreshold. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement")
+	bool bSpeedRequirement = true;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	float RequirementThreshold = 75.f;
+
+	/** Shows the warning: the bar blinks red and the countdown shows this many seconds. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	bool bRequirementWarning = true;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement && bRequirementWarning", ClampMin = 0))
+	float RequirementGraceLeftS = 3.2f;
+
+	/** Shows the intro text before the judging starts, in place of the bar. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	bool bRequirementArming = false;
+
+	/** Shows the failure text in place of the bar. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	bool bRequirementFailed = false;
 };
 
 /**
@@ -130,6 +152,12 @@ public:
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewBannerPerfectDelivery();
 
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerRulePickup();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerRuleFailedDelivery();
+
 	/** Turns on or off a 6 s sweep: heading through 360, each column's value across its scale and 10 % past both ends. */
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewSweepReadouts();
@@ -142,6 +170,7 @@ public:
 	const FHudInstrumentState& GetInstrument() const { return Instrument; }
 	const FHudAimState& GetAim() const { return Aim; }
 	const FHudBannerState& GetBanner() const { return Banner; }
+	const FHudSpeedRequirementState& GetSpeedRequirement() const { return SpeedRequirement; }
 	const FHudMetrics& GetMetrics() const { return Metrics; }
 	const UHudScoreWidget* GetScoreWidget() const { return Score; }
 
@@ -221,6 +250,7 @@ private:
 	FHudComboState Combo;
 	FHudAimState Aim;
 	FHudBannerState Banner;
+	FHudSpeedRequirementState SpeedRequirement;
 
 	float DemoTime = 0.f;
 	float LastDemoTime = 0.f;

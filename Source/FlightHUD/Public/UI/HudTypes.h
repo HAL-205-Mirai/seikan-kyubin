@@ -114,6 +114,10 @@ enum class EHudBannerKind : uint8
 	Pickup,
 	Delivery,
 	PerfectDelivery,
+	/** The pickup of cargo with a requirement. */
+	RulePickup,
+	/** The delivery of cargo whose requirement failed. */
+	RuleFailedDelivery,
 };
 
 /** How hard one banner kind lands; a more rewarding event slams from larger and shakes more. */
@@ -187,6 +191,36 @@ struct FLIGHTHUD_API FHudBannerTuning
 	float FadeOutTime = 0.3f;
 };
 
+/** The speed requirement bar's timing, in real time. */
+USTRUCT(BlueprintType)
+struct FLIGHTHUD_API FHudSpeedRequirementTuning
+{
+	GENERATED_BODY()
+
+	/** One on-off cycle of the bar while the ship is under the threshold. */
+	UPROPERTY(EditAnywhere, Category = "Warning", meta = (ClampMin = 0))
+	float BlinkPeriod = 0.25f;
+
+	UPROPERTY(EditAnywhere, Category = "Warning", meta = (ClampMin = 0, ClampMax = 1))
+	float BlinkOffAlpha = 0.2f;
+
+	/** The ease-out fade of the intro text, the bar, the countdown and the failure text, in and out. */
+	UPROPERTY(EditAnywhere, Category = "Fade", meta = (ClampMin = 0.01))
+	float FadeTime = 0.15f;
+};
+
+/** A cargo requirement to keep a speed, as the game hands it to the HUD; inactive hides the bar. */
+struct FHudSpeedRequirement
+{
+	bool bActive = false;
+	/** Before the judging starts: the HUD shows the intro text instead of the bar. */
+	bool bArming = false;
+	float ThresholdSpeed = 0.f;
+	/** Seconds left before the failure while the ship is judged under the threshold; unset otherwise. */
+	TOptional<float> GraceLeftS;
+	bool bFailed = false;
+};
+
 /** One score event as handed to the HUD. The HUD only formats it; it never scores. */
 struct FHudEventLine
 {
@@ -194,6 +228,8 @@ struct FHudEventLine
 	float Base = 0.f;
 	EHudEventKind Kind = EHudEventKind::Delivery;
 	int32 Chain = 1;
+	/** Below 1 when a failed cargo requirement cut the points; Base already includes it. */
+	float PenaltyScale = 1.f;
 };
 
 /** A settle worth showing: the score that arrived, and whether a planet collision interrupted the combo. The score is paid either way. */
@@ -264,6 +300,8 @@ struct FHudFrameInput
 
 	/** Banners triggered this frame, oldest first; the last one is shown. */
 	TArray<EHudBannerKind> NewBanners;
+
+	FHudSpeedRequirement SpeedRequirement;
 
 	bool bSettle = false;
 	FHudSettle Settle;

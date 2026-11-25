@@ -43,6 +43,14 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Banner")
 	FHudBannerLook PerfectDelivery;
 
+	/** The pickup of cargo with a requirement. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Banner")
+	FHudBannerLook RulePickup;
+
+	/** The delivery of cargo whose requirement failed. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Banner")
+	FHudBannerLook RuleFailedDelivery;
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo BannerFont;
 };

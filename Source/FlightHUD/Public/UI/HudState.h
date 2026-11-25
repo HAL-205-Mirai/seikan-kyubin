@@ -215,5 +215,74 @@ struct FHudAimState
 	static bool IsLocked(float Age);
 };
 
+/** How much room the ship has over a speed requirement; it picks the bar's colour. */
+enum class EHudSpeedMargin : uint8
+{
+	/** At or over the threshold plus the risky margin. */
+	Safe,
+	/** Under the threshold plus the risky margin, not yet judged under the threshold. */
+	Risky,
+	/** Judged under the threshold. */
+	Warning,
+};
+
+namespace FHudSpeedMargin
+{
+	EHudSpeedMargin Of(bool bWarning, float Speed, float ThresholdSpeed, float RiskyMarginSpeed);
+}
+
+/**
+ * Energy pulses that flow along a fill to its head at one beat per 1 / Rate seconds. They sit Spacing apart, counted
+ * back from the head, so their speed (Spacing * Rate) and the beat do not depend on the fill's length.
+ */
+namespace FHudEnergyFlow
+{
+	/** The x of each pulse's front between TailX and HeadX, nearest the head first. */
+	TArray<float> PulseFronts(float Clock, float Rate, float Spacing, float TailX, float HeadX);
+
+	/** Seconds since the last pulse reached the head. */
+	float SinceArrival(float Clock, float Rate);
+}
+
+/** An opacity that eases out towards shown or hidden and lands there after about FadeTime. */
+struct FHudFade
+{
+	float Opacity = 0.f;
+
+	void Update(bool bShown, float Dt, float FadeTime);
+};
+
+/**
+ * The speed requirement at the top of the HUD. While arming it shows the intro text; while judged, the bar and, under
+ * the threshold, the countdown; once failed, the failure text until the cargo leaves the ship. Each part fades.
+ */
+struct FHudSpeedRequirementState
+{
+	FHudSpeedRequirementTuning Tuning;
+
+	/** The last active requirement; it stays drawn while its parts fade out. */
+	FHudSpeedRequirement Shown;
+	/** The last countdown value, drawn while the countdown fades out. */
+	float ShownGraceLeftS = 0.f;
+	/** Real seconds; drives the fill's blink and its energy flow. */
+	float Clock = 0.f;
+
+	FHudFade Intro;
+	FHudFade Bar;
+	FHudFade Alert;
+	FHudFade Failed;
+
+	void Reset();
+	void Update(const FHudSpeedRequirement& In, float Dt);
+
+	bool IsVisible() const;
+
+	/** Judged under the threshold and not failed yet: the bar blinks red and the countdown shows. */
+	bool IsWarning() const;
+
+	/** The fill's blink while warning; 1 otherwise. */
+	float FillBlinkAlpha() const;
+};
+
 /** A new session starts from nothing: the combo row, its rows and ghost, and the rings go; the energy bar starts at Energy01. */
 void HudResetForNewSession(FHudComboState& Combo, FHudAimState& Aim, FHudInstrumentState& Instrument, float Energy01);

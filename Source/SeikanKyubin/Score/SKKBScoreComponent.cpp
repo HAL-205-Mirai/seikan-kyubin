@@ -35,6 +35,7 @@ namespace
 		if (const UCargoTypeDefinition* CargoType = Fact.CargoType.Get())
 		{
 			Delivery.CargoScale = CargoType->DeliveryScoreScale;
+			Delivery.CargoName = CargoType->DisplayName.ToString();
 		}
 		if (Fact.RuleResult == ECargoRuleResult::Failed)
 		{

@@ -428,7 +428,7 @@ void FScoreComboRulesSpec::Define()
 		First.Deliveries = OneDelivery;
 		ScoreCombo::Step(State, First, 1.f / 60.f, P);
 
-		const TArray<FScoreDelivery> FailedFrozen = { FScoreDelivery{ 1.5f, 0.5f } };
+		const TArray<FScoreDelivery> FailedFrozen = { FScoreDelivery{ 1.5f, 0.5f, TEXT("冷凍便") } };
 		FScoreStepInput Second = MakeInput();
 		Second.Deliveries = FailedFrozen;
 		const FScoreFrame Frame = ScoreCombo::Step(State, Second, 1.f / 60.f, P);
@@ -439,6 +439,7 @@ void FScoreComboRulesSpec::Define()
 			TestEqual(TEXT("chain still grows"), Frame.Events[0].Chain, 2);
 			TestEqual(TEXT("penalty recorded"), Frame.Events[0].PenaltyScale, 0.5f, 1e-6f);
 			TestEqual(TEXT("multiplier steps as usual"), Frame.Events[0].MultAfter, 2.f, 1e-6f);
+			TestEqualSensitive(TEXT("label names the cargo"), Frame.Events[0].Label, FString(TEXT("納品：冷凍便")));
 		}
 	});
 
