@@ -6,7 +6,6 @@
 #include "ViewFlowStageWidget.generated.h"
 
 class UBorder;
-class UImage;
 class UMaterialInterface;
 class UOverlay;
 class URetainerBox;
@@ -34,9 +33,6 @@ public:
 	/** Outlines the stage's design-size frame. Does nothing in a Shipping build. */
 	void SetDebugOutline(bool bVisible);
 
-	/** Shows or hides the iris edge bands. The ring fills the stage; the edge material reads the iris centre and radius from MPC_Menu. */
-	void SetIris(bool bVisible);
-
 	/** Turns the retained rendering of both layers on or off; the iris material only masks while it is on. */
 	void SetIrisActive(bool bActive);
 
@@ -46,10 +42,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Iris")
 	TSoftObjectPtr<UMaterialInterface> IrisMaterial;
 
-	/** The material of the iris edge bands. */
-	UPROPERTY(EditDefaultsOnly, Category = "Iris")
-	TSoftObjectPtr<UMaterialInterface> IrisEdgeMaterial;
-
 protected:
 	virtual bool Initialize() override;
 	virtual void NativeOnInitialized() override;
@@ -57,9 +49,6 @@ protected:
 private:
 	/** Draws the layer's retained rendering through the iris material, outside the circle for Side 1 and inside for Side 0. */
 	void SetUpIrisLayer(URetainerBox& Layer, float Side);
-
-	/** Puts a dynamic instance of the edge material on the ring's brush, keeping the brush's image size. */
-	void SetUpIrisEdge();
 
 	UPROPERTY(meta=(BindWidget))
 	TObjectPtr<URetainerBox> MenuLayer;
@@ -84,10 +73,6 @@ private:
 
 	UPROPERTY(meta=(BindWidget))
 	TObjectPtr<UOverlay> WorldPanelSlot;
-
-	/** Sits on top of the layers, outside the scale box: it works in viewport pixels. */
-	UPROPERTY(meta=(BindWidgetOptional))
-	TObjectPtr<UImage> IrisRing;
 
 	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UBorder> DebugOutline;

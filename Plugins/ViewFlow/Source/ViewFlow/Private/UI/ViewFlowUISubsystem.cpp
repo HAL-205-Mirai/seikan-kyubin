@@ -254,7 +254,6 @@ void UViewFlowUISubsystem::UpdateLayers(const AViewFlowDirector& Flowing)
 	const FViewFlowLayerState Layers = ViewFlowMath::LayerStateForCover(State.Cover);
 	Stage->SetIrisActive(Layers.bRetainRendering);
 	Stage->SetLayersShown(Layers.bMenuShown, Layers.bWorldShown);
-	Stage->SetIris(Layers.bRetainRendering);
 }
 
 void UViewFlowUISubsystem::NotifyIrisActive(UUserWidget& Widget)

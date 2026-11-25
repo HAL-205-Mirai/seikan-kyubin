@@ -2,7 +2,6 @@
 
 #include "Components/Border.h"
 #include "Components/RetainerBox.h"
-#include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
@@ -14,7 +13,6 @@ UViewFlowStageWidget::UViewFlowStageWidget(const FObjectInitializer& ObjectIniti
 	: Super(ObjectInitializer)
 {
 	IrisMaterial = FSoftObjectPath(TEXT("/ViewFlow/M_ViewFlowUIIris.M_ViewFlowUIIris"));
-	IrisEdgeMaterial = FSoftObjectPath(TEXT("/ViewFlow/M_ViewFlowIrisEdge.M_ViewFlowIrisEdge"));
 }
 
 UUserWidget* UViewFlowStageWidget::AddPanel(const TSubclassOf<UUserWidget> PanelClass, const EViewFlowStageLayer Layer)
@@ -44,15 +42,6 @@ void UViewFlowStageWidget::SetLayersShown(const bool bMenuShown, const bool bWor
 	WorldLayer->SetVisibility(bWorldShown ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 }
 
-void UViewFlowStageWidget::SetIris(const bool bVisible)
-{
-	if (!IrisRing)
-	{
-		return;
-	}
-	IrisRing->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-}
-
 void UViewFlowStageWidget::SetDebugOutline(const bool bVisible)
 {
 #if !UE_BUILD_SHIPPING
@@ -78,18 +67,6 @@ void UViewFlowStageWidget::SetUpIrisLayer(URetainerBox& Layer, const float Side)
 	Layer.SetEffectMaterial(Effect);
 }
 
-void UViewFlowStageWidget::SetUpIrisEdge()
-{
-	UMaterialInterface* Base = IrisEdgeMaterial.LoadSynchronous();
-	if (!Base)
-	{
-		UE_LOG(LogViewFlow, Error, TEXT("The iris edge material '%s' does not load."), *IrisEdgeMaterial.ToString());
-		return;
-	}
-	UMaterialInstanceDynamic* Edge = UMaterialInstanceDynamic::Create(Base, this);
-	IrisRing->SetBrushFromMaterial(Edge);
-}
-
 void UViewFlowStageWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
@@ -110,10 +87,6 @@ bool UViewFlowStageWidget::Initialize()
 	{
 		SetUpIrisLayer(*MenuLayer, 1.f);
 		SetUpIrisLayer(*WorldLayer, 0.f);
-		if (IrisRing)
-		{
-			SetUpIrisEdge();
-		}
 	}
 	return bFirstInitialization;
 }
