@@ -90,6 +90,12 @@ EViewFlowStageLayer ViewFlowMath::PanelLayerForCover(const float Cover)
 	return Cover >= 0.5f ? EViewFlowStageLayer::Menu : EViewFlowStageLayer::World;
 }
 
+bool ViewFlowMath::IsLayerShownAtCover(const EViewFlowStageLayer Layer, const float Cover)
+{
+	const FViewFlowLayerState State = LayerStateForCover(Cover);
+	return Layer == EViewFlowStageLayer::Menu ? State.bMenuShown : State.bWorldShown;
+}
+
 FTransform ViewFlowMath::YawOnlyAnchor(const FVector& Location, const FRotator& Rotation)
 {
 	return FTransform(FRotator(0.0, Rotation.Yaw, 0.0), Location);

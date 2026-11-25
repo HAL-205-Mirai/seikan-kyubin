@@ -53,6 +53,22 @@ BEGIN_DEFINE_SPEC(FViewFlowUISpec, "ViewFlow.UI",
 		}
 	}
 
+	void AdvanceAndApply(const float DeltaSeconds) const
+	{
+		Director->Advance(DeltaSeconds);
+		Director->Apply();
+	}
+
+	void ExpectLastReveal(const UViewFlowTestRevealable* Widget, const TCHAR* Label, const float Progress, const bool bInteractive)
+	{
+		if (!TestNotNull(TEXT("widget"), Widget) || !TestTrue(TEXT("widget was driven"), Widget->RevealCalls.Num() > 0))
+		{
+			return;
+		}
+		TestEqual(*FString::Printf(TEXT("%s: reveal"), Label), Widget->RevealCalls.Last().Progress, Progress);
+		TestEqual(*FString::Printf(TEXT("%s: interactive"), Label), Widget->RevealCalls.Last().bInteractive, bInteractive);
+	}
+
 	/** The first progress values the panel received, in order. */
 	void ExpectProgress(const UViewFlowTestPanel* Panel, const TArray<float>& Expected)
 	{
@@ -619,6 +635,56 @@ void FViewFlowUISpec::Define()
 			{
 				TestEqual(TEXT("main panel hidden at the end"), MainPanel->RevealCalls.Last().Progress, 0.f);
 			}
+		});
+
+		It("hides the widget of a cover 0 view while the cover is 1 and shows it once the world layer shows", [this]()
+		{
+			Asset->Views[1].ExistingWidget = UViewFlowTestRevealable::StaticClass();
+			UViewFlowTestRevealable* Hud = CreateWidget<UViewFlowTestRevealable>(World);
+			Director->Snap(TEXT("main"));
+			Director->Apply();
+			ExpectLastReveal(Hud, TEXT("in main"), 0.f, false);
+			Director->GoTo(TEXT("gameplay"));
+
+			AdvanceAndApply(0.1f);
+			ExpectLastReveal(Hud, TEXT("cover still 1"), 0.f, false);
+			AdvanceAndApply(0.4f);
+			ExpectLastReveal(Hud, TEXT("iris opening"), 1.f, false);
+			AdvanceAndApply(0.6f);
+			ExpectLastReveal(Hud, TEXT("in gameplay"), 1.f, true);
+		});
+
+		It("hides the widget of a cover 0 view once the closing iris has covered the world layer", [this]()
+		{
+			Asset->Views[1].ExistingWidget = UViewFlowTestRevealable::StaticClass();
+			UViewFlowTestRevealable* Hud = CreateWidget<UViewFlowTestRevealable>(World);
+			Director->Snap(TEXT("gameplay"));
+			Director->Apply();
+			ExpectLastReveal(Hud, TEXT("in gameplay"), 1.f, true);
+			Director->GoTo(TEXT("ending"));
+
+			AdvanceAndApply(0.4f);
+			ExpectLastReveal(Hud, TEXT("iris closing"), 1.f, false);
+			AdvanceAndApply(0.5f);
+			ExpectLastReveal(Hud, TEXT("cover back at 1"), 0.f, false);
+			AdvanceAndApply(0.6f);
+			ExpectLastReveal(Hud, TEXT("in ending"), 0.f, false);
+		});
+
+		It("keeps a class that views of both layers name shown through the whole transition", [this]()
+		{
+			Asset->Views[0].ExistingWidget = UViewFlowTestRevealable::StaticClass();
+			Asset->Views[1].ExistingWidget = UViewFlowTestRevealable::StaticClass();
+			UViewFlowTestRevealable* Hud = CreateWidget<UViewFlowTestRevealable>(World);
+			Director->Snap(TEXT("main"));
+			Director->Apply();
+			ExpectLastReveal(Hud, TEXT("in main"), 1.f, true);
+			Director->GoTo(TEXT("gameplay"));
+
+			AdvanceAndApply(0.1f);
+			ExpectLastReveal(Hud, TEXT("cover still 1"), 1.f, false);
+			AdvanceAndApply(1.f);
+			ExpectLastReveal(Hud, TEXT("in gameplay"), 1.f, true);
 		});
 	});
 

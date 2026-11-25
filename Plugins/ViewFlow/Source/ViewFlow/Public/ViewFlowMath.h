@@ -104,6 +104,9 @@ namespace ViewFlowMath
 	/** The layer a panel of a view with this cover belongs to: the menu layer at cover 1, the world layer at cover 0. */
 	VIEWFLOW_API EViewFlowStageLayer PanelLayerForCover(float Cover);
 
+	/** Whether the layer shows at a cover: the menu layer above 0, the world layer below 1. */
+	VIEWFLOW_API bool IsLayerShownAtCover(EViewFlowStageLayer Layer, float Cover);
+
 	/** The menu scene anchor for a subject: its location with only the yaw of its rotation. */
 	VIEWFLOW_API FTransform YawOnlyAnchor(const FVector& Location, const FRotator& Rotation);
 

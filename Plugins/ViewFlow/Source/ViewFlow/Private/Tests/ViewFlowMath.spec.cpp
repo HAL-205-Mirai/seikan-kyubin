@@ -665,6 +665,19 @@ void FViewFlowMathSpec::Define()
 		});
 	});
 
+	Describe("IsLayerShownAtCover", [this]()
+	{
+		It("shows the menu layer above cover 0 and the world layer below cover 1", [this]()
+		{
+			TestTrue(TEXT("menu at 1"), ViewFlowMath::IsLayerShownAtCover(EViewFlowStageLayer::Menu, 1.f));
+			TestTrue(TEXT("menu at 0.5"), ViewFlowMath::IsLayerShownAtCover(EViewFlowStageLayer::Menu, 0.5f));
+			TestFalse(TEXT("menu at 0"), ViewFlowMath::IsLayerShownAtCover(EViewFlowStageLayer::Menu, 0.f));
+			TestFalse(TEXT("world at 1"), ViewFlowMath::IsLayerShownAtCover(EViewFlowStageLayer::World, 1.f));
+			TestTrue(TEXT("world at 0.5"), ViewFlowMath::IsLayerShownAtCover(EViewFlowStageLayer::World, 0.5f));
+			TestTrue(TEXT("world at 0"), ViewFlowMath::IsLayerShownAtCover(EViewFlowStageLayer::World, 0.f));
+		});
+	});
+
 	Describe("Stage", [this]()
 	{
 		const FVector2D Stage16By9(1920.0, 1080.0);

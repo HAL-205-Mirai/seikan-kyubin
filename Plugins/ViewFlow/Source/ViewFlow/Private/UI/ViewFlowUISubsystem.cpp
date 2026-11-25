@@ -215,6 +215,19 @@ struct UViewFlowUISubsystem::FPanelFrame
 	}
 };
 
+namespace
+{
+	/** An existing widget is in no stage layer, so it takes the layer of each view that names it and shows while one of them shows. */
+	bool IsInShownLayer(const UViewFlowAsset& Flow, const TSubclassOf<UUserWidget> WidgetClass, const float Cover)
+	{
+		return Flow.Views.ContainsByPredicate([&](const FViewFlowView& View)
+		{
+			return TSubclassOf<UUserWidget>(View.ExistingWidget.LoadSynchronous()) == WidgetClass
+				&& ViewFlowMath::IsLayerShownAtCover(ViewFlowMath::PanelLayerForCover(View.Cover), Cover);
+		});
+	}
+}
+
 void UViewFlowUISubsystem::UpdatePanels()
 {
 	const AViewFlowDirector* Flowing = Director.Get();
@@ -273,7 +286,8 @@ void UViewFlowUISubsystem::DriveWidgets(const FPanelFrame& Frame, const AViewFlo
 		}
 		Driven.Add(WidgetClass);
 
-		const float Reveal = Frame.RevealOf(WidgetClass, bExisting);
+		const bool bInHiddenLayer = bExisting && !IsInShownLayer(*Flowing.Flow, WidgetClass, Flowing.GetFrameState().Cover);
+		const float Reveal = bInHiddenLayer ? 0.f : Frame.RevealOf(WidgetClass, bExisting);
 		UUserWidget* Widget = FindDrivenWidget(WidgetClass, bExisting, Flowing);
 		if (!Widget && !bExisting && Reveal > 0.f)
 		{
@@ -281,7 +295,7 @@ void UViewFlowUISubsystem::DriveWidgets(const FPanelFrame& Frame, const AViewFlo
 		}
 		if (Widget && Widget->Implements<UViewFlowRevealable>())
 		{
-			IViewFlowRevealable::Execute_SetFlowReveal(Widget, Reveal, Frame.IsInteractive(WidgetClass, bExisting));
+			IViewFlowRevealable::Execute_SetFlowReveal(Widget, Reveal, !bInHiddenLayer && Frame.IsInteractive(WidgetClass, bExisting));
 			NotifyIrisActive(*Widget);
 		}
 	}
