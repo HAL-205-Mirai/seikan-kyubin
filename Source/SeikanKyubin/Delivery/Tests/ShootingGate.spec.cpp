@@ -6,6 +6,8 @@
 #include "Delivery/Presentation/CargoShotMotion.h"
 #include "Delivery/Presentation/CargoShotPath.h"
 #include "Delivery/Presentation/CargoShotVisualComponent.h"
+#include "Delivery/Presentation/CargoHandoverMotionComponent.h"
+#include "Delivery/Presentation/SpinHandoverMotion.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Ship/CargoHoldComponent.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
@@ -15,6 +17,7 @@
 #include "Delivery/Round/DeliveryFact.h"
 #include "Engine/StaticMesh.h"
 #include "Flight/Game/SKKBGameState.h"
+#include "FlightCoreMath.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "GameFramework/PlayerController.h"
@@ -196,6 +199,43 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 		TArray<UStaticMeshComponent*> Meshes;
 		GameState->GetComponents<UStaticMeshComponent>(Meshes);
 		return Meshes.Num();
+	}
+
+	/** Three linear laps in 1 s, to the right. */
+	void UseRoll() const
+	{
+		Gate->Tuning->RollLaps = 3;
+		Gate->Tuning->RollDurationS = 1.f;
+		Gate->Tuning->RollEaseFunc = EEasingFunc::Linear;
+		Gate->Tuning->RollDirection = EGateRollDirection::Right;
+	}
+
+	void CrossAlongAxis()
+	{
+		CrossGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+	}
+
+	/** The plugin applies the visual offset in the ship's Tick. */
+	void TickShip() const
+	{
+		static_cast<AActor*>(Ship)->Tick(1.f / 60.f);
+	}
+
+	FQuat ModelRotation() const
+	{
+		return Ship->GetVisualRoot()->GetRelativeRotation().Quaternion();
+	}
+
+	/** The model rotation of a level ship rolled right by Deg about its nose (roll right is negative about it). */
+	FQuat RolledRight(double Deg) const
+	{
+		const FQuat MeshFromControl = FlightCoreMath::MeshFromControl(Ship->GetBodyParams());
+		return MeshFromControl * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-Deg)) * MeshFromControl.Inverse();
+	}
+
+	bool IsModelRolledRight(double Deg) const
+	{
+		return ModelRotation().Equals(RolledRight(Deg), 1e-4);
 	}
 
 END_DEFINE_SPEC(FShootingGateSpec)
@@ -596,6 +636,128 @@ void FShootingGateSpec::Define()
 		const FVector OnPath = CargoShotPath::Make(Shot.StartLocation, Shot.StartDirection, Target, 0.3f, 0.2f).LocationAt(0.5);
 		TestTrue(*FString::Printf(TEXT("mesh %s is on the path %s"), *MeshLocation.ToString(), *OnPath.ToString()),
 			MeshLocation.Equals(OnPath, 1.e-3));
+	});
+
+	Describe("ship roll", [this]()
+	{
+		BeforeEach([this]()
+		{
+			if (Ship && Gate)
+			{
+				Ship->SetDebugInputOverride(true, FFlightRawInput());
+				UseRoll();
+			}
+		});
+
+		It("advances the roll by the game delta Tick receives, so slow motion stretches it", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			CrossAlongAxis();
+			Gate->Tick(1.f / 24.f);
+			TickShip();
+			TestTrue(TEXT("45 deg after a 1/24 s tick"), IsModelRolledRight(45.0));
+		});
+
+		It("rolls the model RollLaps turns to the right over RollDurationS game seconds, then leaves it level", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			CrossAlongAxis();
+			Gate->AdvanceRoll(1.f / 24.f);
+			TickShip();
+			TestTrue(TEXT("45 deg after 1/24 s"), IsModelRolledRight(45.0));
+
+			Gate->AdvanceRoll(1.f / 3.f - 1.f / 24.f);
+			TickShip();
+			TestTrue(TEXT("one lap after 1/3 s"), IsModelRolledRight(0.0));
+
+			Gate->AdvanceRoll(1.f / 3.f + 1.f / 8.f);
+			TickShip();
+			TestTrue(TEXT("two laps and 135 deg after 19/24 s"), IsModelRolledRight(135.0));
+
+			Gate->AdvanceRoll(0.25f);
+			TickShip();
+			TestTrue(TEXT("level after the roll"), ModelRotation().Equals(FQuat::Identity, 1e-4));
+		});
+
+		It("rolls to the left with RollDirection Left", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			Gate->Tuning->RollDirection = EGateRollDirection::Left;
+			CrossAlongAxis();
+			Gate->AdvanceRoll(1.f / 24.f);
+			TickShip();
+			TestTrue(TEXT("45 deg to the left"), IsModelRolledRight(-45.0));
+		});
+
+		It("does not roll for a crossing against the axis or with RollLaps 0", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			CrossGate(GateLocation + FVector(1000.0, 0.0, 0.0), GateLocation - FVector(1000.0, 0.0, 0.0));
+			Gate->AdvanceRoll(1.f / 24.f);
+			TickShip();
+			TestTrue(TEXT("level after a crossing against the axis"), ModelRotation().Equals(FQuat::Identity, 1e-4));
+
+			Gate->Tuning->RollLaps = 0;
+			CrossAlongAxis();
+			Gate->AdvanceRoll(1.f / 24.f);
+			TickShip();
+			TestTrue(TEXT("level with RollLaps 0"), ModelRotation().Equals(FQuat::Identity, 1e-4));
+		});
+
+		It("ends a running handover spin and rolls instead", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			USpinHandoverMotion* Spin = NewObject<USpinHandoverMotion>(GetTransientPackage());
+			Spin->SpinDurationS = 1.f;
+			Spin->CargoTravel = ECargoTravel::FromSurface;
+			Spin->CargoTravelDurationS = 0.5f;
+			UStaticMeshComponent* SpinCargo = NewObject<UStaticMeshComponent>(Ship);
+			SpinCargo->SetupAttachment(Ship->GetVisualRoot());
+			SpinCargo->RegisterComponent();
+			APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(World, TargetPlace.SystemId, TargetPlace.PlanetId);
+			if (!TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			Ship->CargoHandoverMotion->Play(*Spin, SpinCargo, Planet);
+			TestTrue(TEXT("spin playing"), Ship->CargoHandoverMotion->IsPlaying());
+
+			CrossAlongAxis();
+			TestFalse(TEXT("spin ended"), Ship->CargoHandoverMotion->IsPlaying());
+			Gate->AdvanceRoll(1.f / 24.f);
+			TickShip();
+			TestTrue(TEXT("rolled 45 deg"), IsModelRolledRight(45.0));
+		});
+
+		It("stops the roll on a ship reset", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			PossessShipAndBindGate();
+			CrossAlongAxis();
+			Gate->AdvanceRoll(1.f / 24.f);
+			Ship->OnReset.Broadcast();
+			Gate->AdvanceRoll(1.f / 24.f);
+			TickShip();
+			TestTrue(TEXT("level after the reset"), ModelRotation().Equals(FQuat::Identity, 1e-4));
+		});
 	});
 
 	Describe("cargo shot trail", [this]()

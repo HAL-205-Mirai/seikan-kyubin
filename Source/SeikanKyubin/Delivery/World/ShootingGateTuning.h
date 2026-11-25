@@ -3,7 +3,16 @@
 #include "CoreMinimal.h"
 #include "Curves/CurveFloat.h"
 #include "Engine/DataAsset.h"
+#include "Kismet/KismetMathLibrary.h"
 #include "ShootingGateTuning.generated.h"
+
+/** Which way the ship model rolls about its nose after a crossing along the axis. */
+UENUM(BlueprintType)
+enum class EGateRollDirection : uint8
+{
+	Right,
+	Left
+};
 
 /** The numbers of a shooting gate. The default has no effect: IsDataValid rejects an asset left at it. */
 UCLASS(BlueprintType)
@@ -51,6 +60,21 @@ public:
 	/** The speed added along the crossing direction on every crossing, in m/s. 0 = no boost. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Boost", meta=(ClampMin="0"))
 	float BoostSpeedMs = 0.f;
+
+	/** Full turns the ship model rolls about its nose after a crossing along the axis; the flight does not turn. 0 = no roll. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Roll", meta=(ClampMin="0"))
+	int32 RollLaps = 0;
+
+	/** Game seconds of the roll; slow motion stretches it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Roll", meta=(ClampMin="0"))
+	float RollDurationS = 0.f;
+
+	/** The curve of the roll's angle over its duration. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Roll")
+	TEnumAsByte<EEasingFunc::Type> RollEaseFunc = EEasingFunc::Linear;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Roll")
+	EGateRollDirection RollDirection = EGateRollDirection::Right;
 
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;

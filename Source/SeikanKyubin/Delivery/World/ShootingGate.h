@@ -18,6 +18,7 @@ enum class EGateCrossing : int8;
  * for a gate shot toward its own forward. A crossing in either direction gets a speed boost along the crossing
  * direction. Inside the snap field, unless it moves away from the disc, it is pulled onto the axis, drawn through the
  * disc and its nose turned toward the gate direction; after a crossing the snap waits until the ship has left the field.
+ * A crossing along the axis also rolls the ship's model about its nose, in game seconds.
  * The disc lies in the actor's YZ plane and the gate's axis is the actor's forward.
  */
 UCLASS()
@@ -36,6 +37,9 @@ public:
 
 	/** The next check only remembers the ship's location, as after a teleport. */
 	void ForgetShipLocation();
+
+	/** Moves the ship model's roll on by game seconds; Tick calls it with its frame time, so slow motion stretches the roll. */
+	void AdvanceRoll(float DeltaSeconds);
 
 	/** The disc's radius; the ring mesh is scaled so its opening matches. */
 	UPROPERTY(EditAnywhere, Category = "Shooting Gate")
@@ -59,6 +63,10 @@ private:
 	void ReportCrossing(APawn& Ship, AFlightShipPawn* FlightShip, EGateCrossing Crossing);
 	void UpdateSnap(AFlightShipPawn& Ship);
 	void ReleasePull();
+	/** Rolls Ship's model from level; a running handover spin on it ends first. */
+	void StartRoll(AFlightShipPawn& Ship);
+	/** Leaves the rolled ship's model level. */
+	void StopRoll();
 
 	UPROPERTY(VisibleAnywhere, Category = "Shooting Gate")
 	TObjectPtr<UStaticMeshComponent> Ring;
@@ -71,6 +79,10 @@ private:
 
 	/** Set by a crossing: the snap ignores the ship until it is outside the field. */
 	bool bSnapCoolingDown = false;
+
+	/** The ship whose model this gate rolls; empty when there is no roll. */
+	TWeakObjectPtr<AFlightShipPawn> RolledShip;
+	float RollElapsedS = 0.f;
 
 	TWeakObjectPtr<ASKKBShipPawn> BoundShip;
 	FDelegateHandle BeforeCommandHandle;

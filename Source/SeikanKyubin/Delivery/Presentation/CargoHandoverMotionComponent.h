@@ -44,11 +44,15 @@ public:
 	UCargoHandoverMotionComponent();
 
 	/**
-	 * Starts Motion with CargoMesh, attached to the ship as it is carried, and Planet. A running spin ends first: its
-	 * ToSurface cargo leaves for the surface at once, its FromSurface cargo goes back on the ship. ToSurface takes
-	 * CargoMesh over and destroys it on the surface; FromSurface hides it until it starts to rise.
+	 * Starts Motion with CargoMesh, attached to the ship as it is carried, and Planet. A running spin ends first, as
+	 * EndSpin. ToSurface takes CargoMesh over and destroys it on the surface; FromSurface hides it until it starts to rise.
 	 */
 	void Play(const USpinHandoverMotion& Motion, UStaticMeshComponent* CargoMesh, APlanet* Planet);
+	/**
+	 * Ends a running spin at once, the model level: its ToSurface cargo leaves for the surface, its FromSurface cargo
+	 * goes back on the ship. Cargo already on its way to a surface flies on.
+	 */
+	void EndSpin();
 	/** Ends everything at once: the model level, every ToSurface mesh destroyed, a FromSurface mesh back on the ship. */
 	void Cancel();
 	/** Moves the motion on by real seconds; TickComponent calls it with the undilated frame time. */

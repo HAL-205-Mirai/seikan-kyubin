@@ -17,11 +17,7 @@ UCargoHandoverMotionComponent::UCargoHandoverMotionComponent()
 
 void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, UStaticMeshComponent* CargoMesh, APlanet* Planet)
 {
-	if (CurrentMotion && CurrentMotion->CargoTravel == ECargoTravel::ToSurface && IsValid(Cargo) && TargetPlanet.IsValid())
-	{
-		LaunchCargoToSurface();
-	}
-	StopSpin();
+	EndSpin();
 	const AFlightShipPawn* Ship = GetShip();
 	const USceneComponent* VisualRoot = Ship->GetVisualRoot();
 	const FQuat ControlFrame = FlightCoreMath::ControlToWorld(VisualRoot->GetComponentQuat(), Ship->GetBodyParams());
@@ -45,6 +41,15 @@ void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, USta
 	SetComponentTickEnabled(true);
 	UE_LOG(LogSpecialCargo, Log, TEXT("Handover motion %s started at %s: control axis %s, wind-up %.0f deg, trigger at %.0f deg (%.2f s), cargo travels from %.2f s"),
 		*Motion.GetName(), *Planet->GetName(), *SpinPlan.Axis.ToCompactString(), Motion.WindUpDeg, SpinPlan.TriggerAngleDeg, TriggerS, CargoTravelDueS);
+}
+
+void UCargoHandoverMotionComponent::EndSpin()
+{
+	if (CurrentMotion && CurrentMotion->CargoTravel == ECargoTravel::ToSurface && IsValid(Cargo) && TargetPlanet.IsValid())
+	{
+		LaunchCargoToSurface();
+	}
+	StopSpin();
 }
 
 void UCargoHandoverMotionComponent::Cancel()

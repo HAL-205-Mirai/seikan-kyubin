@@ -1,6 +1,7 @@
 #include "Delivery/World/ShootingGate.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Delivery/Presentation/CargoHandoverMotionComponent.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/SpecialCargoRunComponent.h"
 #include "Delivery/World/ShootingGateMath.h"
@@ -71,6 +72,7 @@ void AShootingGate::Tick(float DeltaSeconds)
 	{
 		BindToPlayerShip(Ship);
 	}
+	AdvanceRoll(DeltaSeconds);
 
 #if ENABLE_DRAW_DEBUG
 	if (Tuning && !IsActorBeingDestroyed())
@@ -122,6 +124,10 @@ void AShootingGate::ReportCrossing(APawn& Ship, AFlightShipPawn* FlightShip, EGa
 	{
 		FlightShip->AddVelocityImpulse(GetActorForwardVector() * static_cast<double>(Crossing) * Tuning->BoostSpeedMs);
 	}
+	if (FlightShip && Crossing == EGateCrossing::AlongAxis)
+	{
+		StartRoll(*FlightShip);
+	}
 	UE_LOG(LogSpecialCargo, Log, TEXT("Ship crossed shooting gate %s %s the axis; cargo %s; boost %.0f m/s"), *GetName(),
 		Crossing == EGateCrossing::AlongAxis ? TEXT("along") : TEXT("against"), bLaunched ? TEXT("launched") : TEXT("not launched"),
 		bBoosted ? Tuning->BoostSpeedMs : 0.f);
@@ -171,6 +177,50 @@ void AShootingGate::ForgetShipLocation()
 	TrackedShip.Reset();
 }
 
+void AShootingGate::AdvanceRoll(float DeltaSeconds)
+{
+	AFlightShipPawn* Ship = RolledShip.Get();
+	if (!Ship)
+	{
+		return;
+	}
+	RollElapsedS += DeltaSeconds;
+	if (RollElapsedS >= Tuning->RollDurationS)
+	{
+		StopRoll();
+		return;
+	}
+	const float AngleDeg = UKismetMathLibrary::Ease(0.f, 360.f * Tuning->RollLaps, RollElapsedS / Tuning->RollDurationS,
+		Tuning->RollEaseFunc);
+	// Roll right is negative about the control frame's nose.
+	const FVector RollAxis = Tuning->RollDirection == EGateRollDirection::Right ? -FVector::ForwardVector : FVector::ForwardVector;
+	Ship->SetVisualRotationOffset(FQuat(RollAxis, FMath::DegreesToRadians(AngleDeg)));
+}
+
+void AShootingGate::StartRoll(AFlightShipPawn& Ship)
+{
+	if (Tuning->RollLaps <= 0)
+	{
+		return;
+	}
+	if (const ASKKBShipPawn* SKKBShip = Cast<ASKKBShipPawn>(&Ship))
+	{
+		SKKBShip->CargoHandoverMotion->EndSpin();
+	}
+	RolledShip = &Ship;
+	RollElapsedS = 0.f;
+	AdvanceRoll(0.f);
+}
+
+void AShootingGate::StopRoll()
+{
+	if (AFlightShipPawn* Ship = RolledShip.Get())
+	{
+		Ship->SetVisualRotationOffset(FQuat::Identity);
+	}
+	RolledShip.Reset();
+}
+
 void AShootingGate::HandleBeforeCommand(float /*DeltaSeconds*/)
 {
 	if (ASKKBShipPawn* Ship = BoundShip.Get())
@@ -182,6 +232,7 @@ void AShootingGate::HandleBeforeCommand(float /*DeltaSeconds*/)
 void AShootingGate::HandleShipReset()
 {
 	ReleasePull();
+	StopRoll();
 	bSnapCoolingDown = false;
 	ForgetShipLocation();
 }
@@ -189,6 +240,7 @@ void AShootingGate::HandleShipReset()
 void AShootingGate::BindToPlayerShip(ASKKBShipPawn* Ship)
 {
 	ReleasePull();
+	StopRoll();
 	if (ASKKBShipPawn* OldShip = BoundShip.Get())
 	{
 		OldShip->OnReset.RemoveDynamic(this, &AShootingGate::HandleShipReset);
