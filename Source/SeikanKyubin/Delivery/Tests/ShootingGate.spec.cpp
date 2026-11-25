@@ -166,7 +166,7 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 	const FLinearColor LaunchColor = FLinearColor(0.9f, 0.8f, 0.1f, 1.f);
 	const FLinearColor TrailColor = FLinearColor(0.1f, 0.5f, 0.9f, 1.f);
 	const FLinearColor ImpactColor = FLinearColor(0.2f, 1.f, 0.3f, 1.f);
-	static constexpr float ImpactRadiusScale = 4.f;
+	static constexpr float ImpactRadiusCm = 50000.f;
 	static constexpr float StandInStraightRatio = 0.3f;
 	static constexpr float StandInHeightRatio = 0.2f;
 
@@ -182,7 +182,7 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 		Motion->TrailColor = TrailColor;
 		Motion->ImpactEffect = StandInEffect;
 		Motion->ImpactColor = ImpactColor;
-		Motion->ImpactRadiusScale = ImpactRadiusScale;
+		Motion->ImpactRadiusCm = ImpactRadiusCm;
 	}
 
 	void LaunchShotAndRefresh()
@@ -743,7 +743,7 @@ void FShootingGateSpec::Define()
 				TestTrue(TEXT("at the planet"), Impact->GetComponentLocation().Equals(Planet->GetActorLocation(), 1.e-3));
 				TestTrue(TEXT("impact colour"), SKKBNiagaraTest::ColorParam(Impact, CargoShotFxParams::Color).Equals(ImpactColor));
 				TestEqual(TEXT("start radius is the body radius"), SKKBNiagaraTest::FloatParam(Impact, CargoShotFxParams::StartRadius), BodyRadiusCm);
-				TestEqual(TEXT("radius is body radius times scale"), SKKBNiagaraTest::FloatParam(Impact, CargoShotFxParams::Radius), BodyRadiusCm * ImpactRadiusScale);
+				TestEqual(TEXT("radius is the fixed impact radius"), SKKBNiagaraTest::FloatParam(Impact, CargoShotFxParams::Radius), ImpactRadiusCm);
 			}
 			Visual->Refresh();
 			TestEqual(TEXT("still one impact"), Visual->GetImpactsPlayed(), 1);
@@ -996,7 +996,7 @@ void FShootingGateSpec::Define()
 			TestNotNull(TEXT("LaunchEffect"), Motion->LaunchEffect.Get());
 			TestNotNull(TEXT("TrailEffect"), Motion->TrailEffect.Get());
 			TestNotNull(TEXT("ImpactEffect"), Motion->ImpactEffect.Get());
-			TestTrue(TEXT("ImpactRadiusScale > 1"), Motion->ImpactRadiusScale > 1.f);
+			TestTrue(TEXT("ImpactRadiusCm > 0"), Motion->ImpactRadiusCm > 0.f);
 			TestTrue(TEXT("LaunchStraightRatio > 0"), Motion->LaunchStraightRatio > 0.f);
 			TestTrue(TEXT("CurveHeightRatio > 0"), Motion->CurveHeightRatio > 0.f);
 		});

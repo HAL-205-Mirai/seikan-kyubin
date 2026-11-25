@@ -221,10 +221,9 @@ void UCargoShotVisualComponent::HandleFact(const FDeliveryFact& Fact)
 		const UCargoShotMotion* Motion = CargoType ? CargoType->ShotMotion.Get() : nullptr;
 		if (Motion && Motion->ImpactEffect)
 		{
-			const float BodyRadiusCm = Planet->GetBodyRadiusCm();
 			UNiagaraComponent* Impact = MakeEffect(*GetOwner(), *Motion->ImpactEffect, Planet->GetRootComponent(), true, Motion->ImpactColor);
-			Impact->SetVariableFloat(CargoShotFxParams::StartRadius, BodyRadiusCm);
-			Impact->SetVariableFloat(CargoShotFxParams::Radius, BodyRadiusCm * Motion->ImpactRadiusScale);
+			Impact->SetVariableFloat(CargoShotFxParams::StartRadius, Planet->GetBodyRadiusCm());
+			Impact->SetVariableFloat(CargoShotFxParams::Radius, Motion->ImpactRadiusCm);
 			Impact->Activate(true);
 			LastImpact = Impact;
 			++ImpactsPlayed;

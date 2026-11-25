@@ -62,9 +62,9 @@ public:
 	/** The impact's User.Color. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Impact")
 	FLinearColor ImpactColor = FLinearColor::White;
-	/** Multiple of the planet's body radius the impact's shell grows to (its User.Radius). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Impact", meta=(ClampMin="0"))
-	float ImpactRadiusScale = 0.f;
+	/** Radius the impact's shell grows to from the planet's surface, cm (its User.Radius); the same for every planet. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Impact", meta=(ClampMin="0", Units="cm"))
+	float ImpactRadiusCm = 0.f;
 
 	/** clamp(DistanceCm / SpeedCmS, MinDurationS, MaxDurationS); a speed of 0 counts as instant. */
 	float GetFlightDurationS(double DistanceCm) const;
