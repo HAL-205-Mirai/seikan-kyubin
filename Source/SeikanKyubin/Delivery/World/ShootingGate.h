@@ -9,9 +9,23 @@ class APawn;
 class ASKKBShipPawn;
 class UDeliveryRouterComponent;
 class UShootingGateShapeComponent;
+class UMaterialInstanceDynamic;
 class UShootingGateTuning;
 class UStaticMeshComponent;
 enum class EGateCrossing : int8;
+
+/** A ring or star material the flash drives, with the intensity and colour it has at no charge. */
+USTRUCT()
+struct FGateFlashMaterial
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> Material;
+
+	float Intensity = 0.f;
+	FLinearColor Color = FLinearColor::Black;
+};
 
 /**
  * A flat round opening in the level. Player 0's ship that crosses the disc along the axis launches the cargo it carries
@@ -19,6 +33,8 @@ enum class EGateCrossing : int8;
  * direction. Inside the snap field, unless it moves away from the disc, it is pulled onto the axis, drawn through the
  * disc and its nose turned toward the gate direction; after a crossing the snap waits until the ship has left the field.
  * A crossing along the axis also rolls the ship's model about its nose, in game seconds.
+ * A star in the opening turns at an idle rate. A charge rises from 0 where the snap takes a ship before the disc to 1 at
+ * the crossing along the axis, then decays; it speeds the star up and flashes the ring and the star toward white.
  * The disc lies in the actor's YZ plane and the gate's axis is the actor's forward.
  */
 UCLASS()
@@ -40,6 +56,11 @@ public:
 
 	/** Moves the ship model's roll on by game seconds; Tick calls it with its frame time, so slow motion stretches the roll. */
 	void AdvanceRoll(float DeltaSeconds);
+
+	/** 0-1: rises over the snap's approach, 1 at a crossing along the axis, then decays. */
+	float GetCharge() const { return Charge; }
+
+	UStaticMeshComponent* GetStar() const { return Star; }
 
 	/** The disc's radius; the ring mesh is scaled so its opening matches. */
 	UPROPERTY(EditAnywhere, Category = "Shooting Gate")
@@ -67,9 +88,27 @@ private:
 	void StartRoll(AFlightShipPawn& Ship);
 	/** Leaves the rolled ship's model level. */
 	void StopRoll();
+	/** Raises the charge with a pulled ship's progress from where the snap took it to the disc; only before the disc. */
+	void ChargeWithSnap(const FVector& ShipLocation);
+	/** Shows the star with the tuning's material and size, or hides it when the tuning has none. */
+	void ApplyStarLook();
+	void CreateFlashMaterials();
+	/** Decays the charge while no snap draws a ship in, turns the star and writes the flash. */
+	void AdvanceStarAndFlash(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Shooting Gate")
 	TObjectPtr<UStaticMeshComponent> Ring;
+
+	UPROPERTY(VisibleAnywhere, Category = "Shooting Gate")
+	TObjectPtr<UStaticMeshComponent> Star;
+
+	UPROPERTY(Transient)
+	TArray<FGateFlashMaterial> FlashMaterials;
+
+	/** The ship's distance before the disc's plane when the snap took it; unset while no snap draws a ship in. */
+	TOptional<double> SnapStartDistanceCm;
+	float Charge = 0.f;
+	float StarAngleDeg = 0.f;
 
 	UPROPERTY()
 	TObjectPtr<UShootingGateShapeComponent> ShapeMarker;

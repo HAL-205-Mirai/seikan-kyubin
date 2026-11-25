@@ -16,6 +16,7 @@
 #include "Delivery/World/ShootingGateTuning.h"
 #include "Delivery/Round/DeliveryFact.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "FlightCoreMath.h"
 #include "NiagaraComponent.h"
@@ -236,6 +237,65 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 	bool IsModelRolledRight(double Deg) const
 	{
 		return ModelRotation().Equals(RolledRight(Deg), 1e-4);
+	}
+
+	static constexpr float IdleSpinDegS = 30.f;
+	static constexpr float PeakSpinDegS = 720.f;
+	static constexpr float ChargeDecayS = 0.5f;
+	static constexpr float FlashIntensityScale = 4.f;
+	static constexpr float FlashWhiteShare = 0.5f;
+
+	void UseStarAndFlash() const
+	{
+		UShootingGateTuning* Tuning = Gate->Tuning;
+		Tuning->StarMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/DefaultMaterial.DefaultMaterial"));
+		Tuning->StarRadiusShare = 0.9f;
+		Tuning->StarColor = FLinearColor(1.f, 0.75f, 0.15f, 1.f);
+		Tuning->StarIntensity = 4.f;
+		Tuning->StarLineWidth = 0.03f;
+		Tuning->IdleSpinDegS = IdleSpinDegS;
+		Tuning->PeakSpinDegS = PeakSpinDegS;
+		Tuning->ChargeExponent = 1.f;
+		Tuning->ChargeDecayS = ChargeDecayS;
+		Tuning->FlashIntensityScale = FlashIntensityScale;
+		Tuning->FlashWhiteShare = FlashWhiteShare;
+	}
+
+	/** Degrees the star turned about the gate's axis from From to its rotation now. */
+	double StarTurnSinceDeg(const FQuat& From) const
+	{
+		const FQuat Turn = Gate->GetStar()->GetComponentQuat() * From.Inverse();
+		return FMath::RadiansToDegrees(Turn.GetTwistAngle(Gate->GetActorForwardVector()));
+	}
+
+	/** The ring's material instances that carry the glow's Intensity and Color, as the flash drives them. */
+	TArray<UMaterialInstanceDynamic*> RingGlowMaterials() const
+	{
+		TArray<UMaterialInstanceDynamic*> Glows;
+		TArray<UStaticMeshComponent*> Meshes;
+		Gate->GetComponents<UStaticMeshComponent>(Meshes);
+		for (const UStaticMeshComponent* Mesh : Meshes)
+		{
+			if (Mesh->GetFName() != TEXT("Ring"))
+			{
+				continue;
+			}
+			for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+			{
+				if (UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot)))
+				{
+					Glows.Add(Dynamic);
+				}
+			}
+		}
+		return Glows;
+	}
+
+	/** Steps the ship from 2000 cm before the disc to 1000 cm before it, under the snap. */
+	void ApproachHalfWay()
+	{
+		StepShipAt(FVector(-2000.0, 0.0, 0.0));
+		StepShipAt(FVector(-1000.0, 0.0, 0.0));
 	}
 
 END_DEFINE_SPEC(FShootingGateSpec)
@@ -757,6 +817,158 @@ void FShootingGateSpec::Define()
 			Gate->AdvanceRoll(1.f / 24.f);
 			TickShip();
 			TestTrue(TEXT("level after the reset"), ModelRotation().Equals(FQuat::Identity, 1e-4));
+		});
+	});
+
+	Describe("star and flash", [this]()
+	{
+		BeforeEach([this]()
+		{
+			if (Gate)
+			{
+				UseSnap();
+				UseStarAndFlash();
+				Gate->OnConstruction(Gate->GetActorTransform());
+			}
+		});
+
+		It("faces the star along the gate's axis, StarRadiusShare of the opening in radius", [this]()
+		{
+			if (!Gate)
+			{
+				return;
+			}
+			const UStaticMeshComponent* Star = Gate->GetStar();
+			TestTrue(TEXT("faces the axis"), Star->GetComponentQuat().GetUpVector().Equals(Gate->GetActorForwardVector(), 1e-4));
+			const FBox Box = Star->GetStaticMesh()->GetBoundingBox();
+			const double RadiusCm = 0.5 * Box.GetSize().X * Star->GetComponentScale().X;
+			TestEqual(TEXT("radius"), RadiusCm, 0.9 * GateRadiusCm, 1e-3);
+		});
+
+		It("shows the star at BeginPlay for a tuning given after its construction, as a play world's copy of a level gate", [this]()
+		{
+			if (!Gate)
+			{
+				return;
+			}
+			AShootingGate* LateGate = World->SpawnActor<AShootingGate>(AShootingGate::StaticClass(), FTransform(GateLocation));
+			TestFalse(TEXT("no star without a tuning"), LateGate->GetStar()->IsVisible());
+			LateGate->Tuning = Gate->Tuning;
+			LateGate->DispatchBeginPlay();
+			TestTrue(TEXT("star after BeginPlay"), LateGate->GetStar()->IsVisible());
+			TestEqual(TEXT("star material"), LateGate->GetStar()->GetMaterial(0)->GetBaseMaterial(), Gate->Tuning->StarMaterial->GetBaseMaterial());
+		});
+
+		It("turns the star at IdleSpinDegS with no charge", [this]()
+		{
+			if (!Gate)
+			{
+				return;
+			}
+			const FQuat Before = Gate->GetStar()->GetComponentQuat();
+			Gate->Tick(0.5f);
+			TestEqual(TEXT("turn"), StarTurnSinceDeg(Before), 0.5 * IdleSpinDegS, 1e-3);
+			TestEqual(TEXT("charge"), Gate->GetCharge(), 0.f);
+		});
+
+		It("charges with the snap's approach and is full at the crossing along the axis", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			StepShipAt(FVector(-2000.0, 0.0, 0.0));
+			TestEqual(TEXT("where the snap took the ship"), Gate->GetCharge(), 0.f, 1e-4f);
+			StepShipAt(FVector(-1000.0, 0.0, 0.0));
+			TestEqual(TEXT("half way"), Gate->GetCharge(), 0.5f, 1e-4f);
+			StepShipAt(FVector(100.0, 0.0, 0.0));
+			TestEqual(TEXT("crossed"), Gate->GetCharge(), 1.f, 1e-4f);
+		});
+
+		It("decays by e every ChargeDecayS game seconds after the crossing", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			ApproachHalfWay();
+			StepShipAt(FVector(100.0, 0.0, 0.0));
+			Gate->Tick(ChargeDecayS);
+			TestEqual(TEXT("one decay time later"), Gate->GetCharge(), FMath::Exp(-1.f), 1e-4f);
+		});
+
+		It("holds the charge while the snap draws the ship in", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			ApproachHalfWay();
+			Gate->Tick(ChargeDecayS);
+			TestEqual(TEXT("held"), Gate->GetCharge(), 0.5f, 1e-4f);
+		});
+
+		It("decays when the snap lets go without a crossing", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			ApproachHalfWay();
+			StepShipAt(FVector(-2.0 * FieldRadiusCm, 0.0, 0.0));
+			Gate->Tick(ChargeDecayS);
+			TestEqual(TEXT("one decay time later"), Gate->GetCharge(), 0.5f * FMath::Exp(-1.f), 1e-4f);
+		});
+
+		It("does not charge a ship the snap draws back from behind the disc", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			StepShipAt(FVector(2000.0, 0.0, 0.0));
+			StepShipAt(FVector(1000.0, 0.0, 0.0));
+			TestEqual(TEXT("charge"), Gate->GetCharge(), 0.f);
+		});
+
+		It("turns the star at PeakSpinDegS at full charge", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			ApproachHalfWay();
+			StepShipAt(FVector(100.0, 0.0, 0.0));
+			const FQuat Before = Gate->GetStar()->GetComponentQuat();
+			Gate->Tick(0.001f);
+			TestEqual(TEXT("turn"), StarTurnSinceDeg(Before), 0.001 * PeakSpinDegS, 0.01);
+		});
+
+		It("flashes the ring's glow from its own intensity and colour to FlashIntensityScale times and FlashWhiteShare of the way to white at full charge", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			const TArray<UMaterialInstanceDynamic*> Glows = RingGlowMaterials();
+			TestTrue(TEXT("the energy and lamp glows"), Glows.Num() >= 2);
+			ApproachHalfWay();
+			StepShipAt(FVector(100.0, 0.0, 0.0));
+			Gate->Tick(0.f);
+			for (const UMaterialInstanceDynamic* Glow : Glows)
+			{
+				float OwnIntensity = 0.f;
+				float Intensity = 0.f;
+				FLinearColor OwnColor;
+				FLinearColor Color;
+				Glow->Parent->GetScalarParameterValue(TEXT("Intensity"), OwnIntensity);
+				Glow->Parent->GetVectorParameterValue(TEXT("Color"), OwnColor);
+				Glow->GetScalarParameterValue(TEXT("Intensity"), Intensity);
+				Glow->GetVectorParameterValue(TEXT("Color"), Color);
+				const FLinearColor ExpectedColor = FMath::Lerp(OwnColor, FLinearColor::White, FlashWhiteShare);
+				TestEqual(*FString::Printf(TEXT("%s intensity"), *Glow->Parent->GetName()), Intensity, OwnIntensity * FlashIntensityScale, 1e-4f);
+				TestTrue(*FString::Printf(TEXT("%s colour %s, expected %s"), *Glow->Parent->GetName(), *Color.ToString(), *ExpectedColor.ToString()), Color.Equals(ExpectedColor, 1e-4f));
+			}
 		});
 	});
 

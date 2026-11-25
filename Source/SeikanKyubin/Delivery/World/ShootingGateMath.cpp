@@ -59,6 +59,15 @@ namespace ShootingGateMath
 		return true;
 	}
 
+	double ApproachCharge(double DistanceCm, double StartDistanceCm, double Exponent)
+	{
+		if (StartDistanceCm <= 0.0)
+		{
+			return 1.0;
+		}
+		return FMath::Pow(FMath::Clamp(1.0 - DistanceCm / StartDistanceCm, 0.0, 1.0), Exponent);
+	}
+
 	FVector TravelDirection(const FVector& Location, const FSnap& Snap)
 	{
 		return FVector::DotProduct(Location - Snap.Centre, Snap.Axis) > 0.0 ? -Snap.Axis : Snap.Axis;

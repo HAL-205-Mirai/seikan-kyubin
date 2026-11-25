@@ -175,6 +175,28 @@ void FShootingGateMathSpec::Define()
 		});
 	});
 
+	Describe("ApproachCharge", [this]()
+	{
+		It("rises from 0 where the snap took the ship to 1 on the plane, by the share of the way", [this]()
+		{
+			TestEqual(TEXT("at the start"), ShootingGateMath::ApproachCharge(2000.0, 2000.0, 1.0), 0.0, 1e-9);
+			TestEqual(TEXT("half way"), ShootingGateMath::ApproachCharge(1000.0, 2000.0, 1.0), 0.5, 1e-9);
+			TestEqual(TEXT("on the plane"), ShootingGateMath::ApproachCharge(0.0, 2000.0, 1.0), 1.0, 1e-9);
+		});
+
+		It("raises the share to the exponent", [this]()
+		{
+			TestEqual(TEXT("half way, squared"), ShootingGateMath::ApproachCharge(1000.0, 2000.0, 2.0), 0.25, 1e-9);
+		});
+
+		It("clamps to 0-1 and is 1 for a start on the plane", [this]()
+		{
+			TestEqual(TEXT("farther than the start"), ShootingGateMath::ApproachCharge(3000.0, 2000.0, 1.0), 0.0, 1e-9);
+			TestEqual(TEXT("past the plane"), ShootingGateMath::ApproachCharge(-100.0, 2000.0, 1.0), 1.0, 1e-9);
+			TestEqual(TEXT("start on the plane"), ShootingGateMath::ApproachCharge(0.0, 0.0, 1.0), 1.0, 1e-9);
+		});
+	});
+
 	Describe("TravelDirection", [this]()
 	{
 		It("points toward the plane along the axis from either side", [this]()

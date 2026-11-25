@@ -51,6 +51,12 @@ namespace ShootingGateMath
 	/** False only while the ship moves away from the disc's plane faster than 1 m/s along the axis; both sides are entries. */
 	SEIKANKYUBIN_API bool IsApproaching(const FVector& Location, const FVector& VelocityCmS, const FSnap& Snap);
 
+	/**
+	 * The gate's charge for a ship DistanceCm before the disc's plane that the snap took StartDistanceCm before it:
+	 * (1 - DistanceCm / StartDistanceCm)^Exponent, clamped to 0-1; 1 on the plane, and 1 for a start on the plane.
+	 */
+	SEIKANKYUBIN_API double ApproachCharge(double DistanceCm, double StartDistanceCm, double Exponent);
+
 	/** The axis direction a ship off the plane travels to reach it: +Axis before the plane, -Axis behind it. */
 	SEIKANKYUBIN_API FVector TravelDirection(const FVector& Location, const FSnap& Snap);
 

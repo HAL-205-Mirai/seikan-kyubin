@@ -10,8 +10,25 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/StaticMesh.h"
 #include "Flight/Game/SKKBGameState.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipReasons.h"
+
+namespace
+{
+	const TCHAR* const GlowIntensityParameter = TEXT("Intensity");
+	const TCHAR* const GlowColorParameter = TEXT("Color");
+	const TCHAR* const StarLineWidthParameter = TEXT("LineWidth");
+
+	/** Half the side of the engine's Plane mesh, cm. */
+	constexpr float StarMeshHalfSizeCm = 50.f;
+
+	/** The Plane faces its +Z; pitch -90 turns that onto the gate's axis, +X, about which the star then turns. */
+	FQuat StarRotation(float AngleDeg)
+	{
+		return FQuat(FVector::ForwardVector, FMath::DegreesToRadians(AngleDeg)) * FRotator(-90.0, 0.0, 0.0).Quaternion();
+	}
+}
 
 AShootingGate::AShootingGate()
 {
@@ -33,6 +50,16 @@ AShootingGate::AShootingGate()
 	{
 		Ring->SetStaticMesh(RingFinder.Object);
 	}
+
+	Star = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Star"));
+	Star->SetupAttachment(RootComponent);
+	Star->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Star->SetGenerateOverlapEvents(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneFinder(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (PlaneFinder.Succeeded())
+	{
+		Star->SetStaticMesh(PlaneFinder.Object);
+	}
 }
 
 void AShootingGate::OnConstruction(const FTransform& Transform)
@@ -41,6 +68,19 @@ void AShootingGate::OnConstruction(const FTransform& Transform)
 
 	const bool bHasRadius = Tuning && Tuning->OpeningRadiusCm > 0.f;
 	Ring->SetRelativeScale3D(FVector(bHasRadius ? Tuning->OpeningRadiusCm / RingMeshOpeningRadiusCm : 1.f));
+	ApplyStarLook();
+}
+
+void AShootingGate::ApplyStarLook()
+{
+	const bool bHasStar = Tuning && Tuning->OpeningRadiusCm > 0.f && Tuning->StarMaterial && Tuning->StarRadiusShare > 0.f;
+	Star->SetVisibility(bHasStar);
+	Star->SetRelativeRotation(StarRotation(StarAngleDeg));
+	if (bHasStar)
+	{
+		Star->SetRelativeScale3D(FVector(Tuning->OpeningRadiusCm * Tuning->StarRadiusShare / StarMeshHalfSizeCm));
+		Star->SetMaterial(0, Tuning->StarMaterial);
+	}
 }
 
 void AShootingGate::BeginPlay()
@@ -51,6 +91,9 @@ void AShootingGate::BeginPlay()
 	{
 		Router->RegisterShootingGate(this);
 	}
+	// A play world copies the editor's actor without running its construction again, which may predate a tuning edit.
+	ApplyStarLook();
+	CreateFlashMaterials();
 }
 
 void AShootingGate::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -73,6 +116,7 @@ void AShootingGate::Tick(float DeltaSeconds)
 		BindToPlayerShip(Ship);
 	}
 	AdvanceRoll(DeltaSeconds);
+	AdvanceStarAndFlash(DeltaSeconds);
 
 #if ENABLE_DRAW_DEBUG
 	if (Tuning && !IsActorBeingDestroyed())
@@ -124,9 +168,13 @@ void AShootingGate::ReportCrossing(APawn& Ship, AFlightShipPawn* FlightShip, EGa
 	{
 		FlightShip->AddVelocityImpulse(GetActorForwardVector() * static_cast<double>(Crossing) * Tuning->BoostSpeedMs);
 	}
-	if (FlightShip && Crossing == EGateCrossing::AlongAxis)
+	if (Crossing == EGateCrossing::AlongAxis)
 	{
-		StartRoll(*FlightShip);
+		Charge = 1.f;
+		if (FlightShip)
+		{
+			StartRoll(*FlightShip);
+		}
 	}
 	UE_LOG(LogSpecialCargo, Log, TEXT("Ship crossed shooting gate %s %s the axis; cargo %s; boost %.0f m/s"), *GetName(),
 		Crossing == EGateCrossing::AlongAxis ? TEXT("along") : TEXT("against"), bLaunched ? TEXT("launched") : TEXT("not launched"),
@@ -160,6 +208,7 @@ void AShootingGate::UpdateSnap(AFlightShipPawn& Ship)
 		Ship.SetSteerBias(SKKBShipReasons::ShootingGateAlign, static_cast<float>(Bias.X), static_cast<float>(Bias.Y));
 	}
 	PulledShip = &Ship;
+	ChargeWithSnap(Location);
 }
 
 void AShootingGate::ReleasePull()
@@ -170,6 +219,7 @@ void AShootingGate::ReleasePull()
 		Ship->ClearSteerBias(SKKBShipReasons::ShootingGateAlign);
 	}
 	PulledShip.Reset();
+	SnapStartDistanceCm.Reset();
 }
 
 void AShootingGate::ForgetShipLocation()
@@ -210,6 +260,70 @@ void AShootingGate::StartRoll(AFlightShipPawn& Ship)
 	RolledShip = &Ship;
 	RollElapsedS = 0.f;
 	AdvanceRoll(0.f);
+}
+
+void AShootingGate::ChargeWithSnap(const FVector& ShipLocation)
+{
+	const double DistanceBeforeDiscCm = -FVector::DotProduct(ShipLocation - GetActorLocation(), GetActorForwardVector());
+	if (DistanceBeforeDiscCm <= 0.0)
+	{
+		return;
+	}
+	if (!SnapStartDistanceCm.IsSet())
+	{
+		SnapStartDistanceCm = DistanceBeforeDiscCm;
+	}
+	const double ApproachCharge =
+		ShootingGateMath::ApproachCharge(DistanceBeforeDiscCm, SnapStartDistanceCm.GetValue(), Tuning->ChargeExponent);
+	Charge = FMath::Max(Charge, static_cast<float>(ApproachCharge));
+}
+
+void AShootingGate::CreateFlashMaterials()
+{
+	FlashMaterials.Reset();
+	for (int32 Slot = 0; Slot < Ring->GetNumMaterials(); ++Slot)
+	{
+		const UMaterialInterface* Material = Ring->GetMaterial(Slot);
+		FGateFlashMaterial Glow;
+		if (Material && Material->GetScalarParameterValue(GlowIntensityParameter, Glow.Intensity)
+			&& Material->GetVectorParameterValue(GlowColorParameter, Glow.Color))
+		{
+			Glow.Material = Ring->CreateAndSetMaterialInstanceDynamic(Slot);
+			FlashMaterials.Add(Glow);
+		}
+	}
+	if (Star->IsVisible())
+	{
+		FGateFlashMaterial StarGlow;
+		StarGlow.Material = Star->CreateAndSetMaterialInstanceDynamic(0);
+		StarGlow.Intensity = Tuning->StarIntensity;
+		StarGlow.Color = Tuning->StarColor;
+		StarGlow.Material->SetScalarParameterValue(StarLineWidthParameter, Tuning->StarLineWidth);
+		FlashMaterials.Add(StarGlow);
+	}
+	AdvanceStarAndFlash(0.f);
+}
+
+void AShootingGate::AdvanceStarAndFlash(float DeltaSeconds)
+{
+	if (!Tuning)
+	{
+		return;
+	}
+	if (!SnapStartDistanceCm.IsSet())
+	{
+		Charge *= Tuning->ChargeDecayS > 0.f ? FMath::Exp(-DeltaSeconds / Tuning->ChargeDecayS) : 0.f;
+	}
+	const float SpinDegS = FMath::Lerp(Tuning->IdleSpinDegS, Tuning->PeakSpinDegS, Charge);
+	StarAngleDeg = FMath::Fmod(StarAngleDeg + SpinDegS * DeltaSeconds, 360.f);
+	Star->SetRelativeRotation(StarRotation(StarAngleDeg));
+
+	const float IntensityScale = FMath::Lerp(1.f, Tuning->FlashIntensityScale, Charge);
+	for (const FGateFlashMaterial& Glow : FlashMaterials)
+	{
+		Glow.Material->SetScalarParameterValue(GlowIntensityParameter, Glow.Intensity * IntensityScale);
+		Glow.Material->SetVectorParameterValue(GlowColorParameter, FMath::Lerp(Glow.Color, FLinearColor::White, Charge * Tuning->FlashWhiteShare));
+	}
 }
 
 void AShootingGate::StopRoll()

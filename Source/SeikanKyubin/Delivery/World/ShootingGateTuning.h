@@ -6,6 +6,8 @@
 #include "Kismet/KismetMathLibrary.h"
 #include "ShootingGateTuning.generated.h"
 
+class UMaterialInterface;
+
 /** Which way the ship model rolls about its nose after a crossing along the axis. */
 UENUM(BlueprintType)
 enum class EGateRollDirection : uint8
@@ -75,6 +77,51 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Roll")
 	EGateRollDirection RollDirection = EGateRollDirection::Right;
+
+	/** The star drawn in the opening, with Color, Intensity and LineWidth parameters. Null = no star. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Star")
+	TObjectPtr<UMaterialInterface> StarMaterial;
+
+	/** The star's radius as a share of the opening radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Star", meta=(ClampMin="0"))
+	float StarRadiusShare = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Star")
+	FLinearColor StarColor = FLinearColor::Black;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Star", meta=(ClampMin="0"))
+	float StarIntensity = 0.f;
+
+	/** The width of the star's lines as a share of its radius. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Star", meta=(ClampMin="0"))
+	float StarLineWidth = 0.f;
+
+	/** The star's turn rate with no charge, deg per game second. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Spin")
+	float IdleSpinDegS = 0.f;
+
+	/** The star's turn rate at full charge, at the crossing, deg per game second. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Spin")
+	float PeakSpinDegS = 0.f;
+
+	/**
+	 * The charge's curve over the snap's approach: (share of the way from where the snap took the ship to the disc)^this.
+	 * Above 1 the charge rises late, close to the disc.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Spin", meta=(ClampMin="0.1"))
+	float ChargeExponent = 1.f;
+
+	/** After the crossing, or when the snap lets go, the charge falls by e every this many game seconds. 0 = at once. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Spin", meta=(ClampMin="0"))
+	float ChargeDecayS = 0.f;
+
+	/** The ring's and the star's intensity at full charge, as a multiple of their own. 1 = no flash. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flash", meta=(ClampMin="1"))
+	float FlashIntensityScale = 1.f;
+
+	/** How far the ring's and the star's colour moves toward white at full charge. 0 = keeps its colour, 1 = white. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Flash", meta=(ClampMin="0", ClampMax="1"))
+	float FlashWhiteShare = 0.f;
 
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
