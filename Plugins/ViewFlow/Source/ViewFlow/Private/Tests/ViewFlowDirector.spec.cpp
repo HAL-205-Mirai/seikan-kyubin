@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -98,6 +99,25 @@ BEGIN_DEFINE_SPEC(FViewFlowDirectorSpec, "ViewFlow.Director",
 		Actor->AddInstanceComponent(Mesh);
 		Mesh->RegisterComponent();
 		return Actor;
+	}
+
+	void TestNear(const TCHAR* What, const float Actual, const float Expected, const float Tolerance = 1e-3f)
+	{
+		TestTrue(FString::Printf(TEXT("%s: %.5f is %.5f"), What, Actual, Expected), FMath::IsNearlyEqual(Actual, Expected, Tolerance));
+	}
+
+	/** An actor with one point light of the given authored intensity. */
+	UPointLightComponent* SpawnLight(const float Intensity)
+	{
+		AActor* Actor = World->SpawnActor<AActor>();
+		UPointLightComponent* Light = NewObject<UPointLightComponent>(Actor);
+		Light->SetMobility(EComponentMobility::Movable);
+		Light->SetIntensity(Intensity);
+		Actor->SetRootComponent(Light);
+		Actor->AddInstanceComponent(Light);
+		Light->RegisterComponent();
+		Director->TestMenuActors.Add(Actor);
+		return Light;
 	}
 
 	bool TintIs(const FLinearColor& Expected) const
@@ -565,6 +585,63 @@ void FViewFlowDirectorSpec::Define()
 			AddExpectedError(TEXT("must be instances of M_ViewFlowMenuOpaque"), EAutomationExpectedErrorFlags::Contains, 1);
 			Director->Snap(TEXT("main"));
 			Director->Apply();
+		});
+	});
+
+	Describe("Menu lights", [this]()
+	{
+		BeforeEach([this]()
+		{
+			Asset->Defaults.Ease = EViewFlowEase::Linear;
+			Asset->Defaults.CoverWindow = FVector2D(0.0, 1.0);
+		});
+
+		It("is off at cover 0 and at the authored intensity at cover 1", [this]()
+		{
+			UPointLightComponent* Light = SpawnLight(1500.f);
+			Director->Snap(TEXT("gameplay"));
+			TestNear(TEXT("cover 0"), Light->Intensity, 0.f);
+
+			Director->Snap(TEXT("main"));
+			TestNear(TEXT("cover 1"), Light->Intensity, 1500.f);
+		});
+
+		It("scales the authored intensity by the smoothstep of the cover during a transition", [this]()
+		{
+			UPointLightComponent* Light = SpawnLight(1000.f);
+			Director->Snap(TEXT("main"));
+			Director->GoTo(TEXT("gameplay"));
+
+			Director->Advance(0.5f);
+			Director->Apply();
+			TestNear(TEXT("cover at half the transition"), Director->GetCover(), 0.5f);
+			TestNear(TEXT("intensity at cover 0.5"), Light->Intensity, 1000.f * ViewFlowMath::MenuLightWeight(0.5f, 0.2f, 0.9f));
+			TestTrue(TEXT("between 0 and the authored intensity"), Light->Intensity > 100.f && Light->Intensity < 900.f);
+
+			Director->Advance(0.125f);
+			Director->Apply();
+			TestNear(TEXT("intensity later"), Light->Intensity, 1000.f * ViewFlowMath::MenuLightWeight(Director->GetCover(), 0.2f, 0.9f));
+		});
+
+		It("follows the settings of the menu scene", [this]()
+		{
+			Asset->MenuScene.LightFadeCoverStart = 0.f;
+			Asset->MenuScene.LightFadeCoverEnd = 0.5f;
+			UPointLightComponent* Light = SpawnLight(800.f);
+			Director->Snap(TEXT("main"));
+			Director->GoTo(TEXT("gameplay"));
+			Director->Advance(0.5f);
+			Director->Apply();
+			TestNear(TEXT("cover 0.5 is fully on"), Light->Intensity, 800.f);
+		});
+
+		It("keeps the authored intensity across a fade to 0 and back", [this]()
+		{
+			UPointLightComponent* Light = SpawnLight(1200.f);
+			Director->Snap(TEXT("main"));
+			Director->Snap(TEXT("gameplay"));
+			Director->Snap(TEXT("main"));
+			TestNear(TEXT("restored"), Light->Intensity, 1200.f);
 		});
 	});
 

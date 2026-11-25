@@ -122,6 +122,7 @@ void FViewFlowAssetSpec::Define()
 			TestEqual(TEXT("iris shape exponent"), Settings.IrisShapeExponentParam, FName(TEXT("IrisShapeExponent")));
 			TestEqual(TEXT("view size"), Settings.ViewSizeParam, FName(TEXT("ViewSizePx")));
 			TestEqual(TEXT("scene tint"), Settings.SceneTintParam, FName(TEXT("SceneTint")));
+			TestEqual(TEXT("menu light weight"), Settings.MenuLightWeightParam, FName(TEXT("MenuLightWeight")));
 			TestEqual(TEXT("sel radius"), Settings.IrisSelRadiusParam, FName(TEXT("IrisSelRadiusPx")));
 			TestEqual(TEXT("pop radius"), Settings.IrisPopRadiusParam, FName(TEXT("IrisPopRadiusPx")));
 			TestEqual(TEXT("accent radius"), Settings.IrisAccentRadiusParam, FName(TEXT("IrisAccentRadiusPx")));

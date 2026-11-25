@@ -220,6 +220,36 @@ void FViewFlowMathSpec::Define()
 		});
 	});
 
+	Describe("MenuLightWeight", [this]()
+	{
+		It("is 0 below the start and 1 above the end", [this]()
+		{
+			TestNear(TEXT("cover 0"), ViewFlowMath::MenuLightWeight(0.f, 0.2f, 0.9f), 0.f);
+			TestNear(TEXT("at the start"), ViewFlowMath::MenuLightWeight(0.2f, 0.2f, 0.9f), 0.f);
+			TestNear(TEXT("at the end"), ViewFlowMath::MenuLightWeight(0.9f, 0.2f, 0.9f), 1.f);
+			TestNear(TEXT("cover 1"), ViewFlowMath::MenuLightWeight(1.f, 0.2f, 0.9f), 1.f);
+		});
+
+		It("is the smoothstep between start and end", [this]()
+		{
+			TestNear(TEXT("midpoint"), ViewFlowMath::MenuLightWeight(0.55f, 0.2f, 0.9f), 0.5f);
+			TestNear(TEXT("a quarter"), ViewFlowMath::MenuLightWeight(0.375f, 0.2f, 0.9f), 0.15625f);
+		});
+
+		It("steps at the start when start equals end", [this]()
+		{
+			TestNear(TEXT("below"), ViewFlowMath::MenuLightWeight(0.4f, 0.5f, 0.5f), 0.f);
+			TestNear(TEXT("at"), ViewFlowMath::MenuLightWeight(0.5f, 0.5f, 0.5f), 1.f);
+			TestNear(TEXT("above"), ViewFlowMath::MenuLightWeight(0.6f, 0.5f, 0.5f), 1.f);
+		});
+
+		It("steps at the start when start is above end", [this]()
+		{
+			TestNear(TEXT("between end and start"), ViewFlowMath::MenuLightWeight(0.6f, 0.8f, 0.3f), 0.f);
+			TestNear(TEXT("at the start"), ViewFlowMath::MenuLightWeight(0.8f, 0.8f, 0.3f), 1.f);
+		});
+	});
+
 	Describe("MenuLevelTransform", [this]()
 	{
 		It("equals Home when the subject anchor is the level origin", [this]()

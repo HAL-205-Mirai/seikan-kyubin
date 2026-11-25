@@ -484,6 +484,12 @@ void AViewFlowDirector::UpdateMenuVisibility()
 	CollectMenuActors(MenuActors);
 	MenuScene.CheckMaterialsOnce(MenuActors);
 	MenuScene.SetShown(MenuActors, Frame.Cover > 0.f);
+	MenuScene.FadeLights(MenuActors, GetMenuLightWeight());
+}
+
+float AViewFlowDirector::GetMenuLightWeight() const
+{
+	return ViewFlowMath::MenuLightWeight(Frame.Cover, Flow->MenuScene.LightFadeCoverStart, Flow->MenuScene.LightFadeCoverEnd);
 }
 
 void AViewFlowDirector::WriteMenuParameters()
@@ -515,6 +521,7 @@ void AViewFlowDirector::WriteMenuParameters()
 	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Cover.IrisAccentRadiusParam, StageRadius(Cover.AccentWindow));
 	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Cover.IrisShapeExponentParam, Cover.IrisShapeExponent);
 	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Cover.IrisCenterParam, FLinearColor(Frame.IrisCenterPx.X, Frame.IrisCenterPx.Y, 0.0, 0.0));
+	UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, Cover.MenuLightWeightParam, GetMenuLightWeight());
 	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Cover.SceneTintParam, Frame.SceneTint);
 	UKismetMaterialLibrary::SetVectorParameterValue(this, Collection, Cover.ViewSizeParam, FLinearColor(ViewSizePx.X, ViewSizePx.Y, 0.0, 0.0));
 }

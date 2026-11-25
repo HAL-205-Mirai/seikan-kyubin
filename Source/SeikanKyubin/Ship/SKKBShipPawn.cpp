@@ -111,8 +111,9 @@ ASKKBShipPawn::ASKKBShipPawn()
 	// Visual only, like the plugin's VisualMesh: the body carries the collision and the mass.
 	ShipModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShipModel->SetGenerateOverlapEvents(false);
-	// Channel 0 takes the stars like the rest of the world; channel 1 takes only the ship's own light rig.
+	// Channel 0 takes the stars like the rest of the world; channel 1 takes only the ship's own light rig; channel 2 takes the menu studio lights.
 	ShipModel->LightingChannels.bChannel1 = true;
+	ShipModel->LightingChannels.bChannel2 = true;
 
 	// The numbers live in the USKKBShipTuning asset that Tuning points at; the game's class defaults are the
 	// fallback a game-world ship gets when Tuning is empty (ResolveTuningFallback).
@@ -160,6 +161,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetGenerateOverlapEvents(false);
 		Part->LightingChannels.bChannel1 = true;
+		Part->LightingChannels.bChannel2 = true;
 		Part->SetVisibility(false, false);
 	}
 

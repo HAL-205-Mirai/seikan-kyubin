@@ -71,6 +71,11 @@ float ViewFlowMath::IrisStageCover(const float Cover, const FVector2D& Window)
 	return static_cast<float>(1.0 - FMath::Clamp(Opened, 0.0, 1.0));
 }
 
+float ViewFlowMath::MenuLightWeight(const float Cover, const float CoverStart, const float CoverEnd)
+{
+	return FMath::SmoothStep(CoverStart, CoverEnd, Cover);
+}
+
 FViewFlowLayerState ViewFlowMath::LayerStateForCover(const float Cover)
 {
 	FViewFlowLayerState State;

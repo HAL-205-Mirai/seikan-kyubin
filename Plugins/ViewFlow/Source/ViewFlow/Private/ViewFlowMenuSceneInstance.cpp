@@ -1,5 +1,6 @@
 #include "ViewFlowDirector.h"
 
+#include "Components/LightComponent.h"
 #include "Components/MeshComponent.h"
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
@@ -78,6 +79,24 @@ void FViewFlowMenuSceneInstance::SetShown(TConstArrayView<AActor*> Actors, const
 		{
 			Actor->SetActorHiddenInGame(!bShown);
 			Actor->SetActorEnableCollision(false);
+		}
+	}
+}
+
+void FViewFlowMenuSceneInstance::FadeLights(TConstArrayView<AActor*> Actors, const float Weight)
+{
+	for (const AActor* Actor : Actors)
+	{
+		if (!Actor)
+		{
+			continue;
+		}
+		TArray<ULightComponent*> Lights;
+		Actor->GetComponents<ULightComponent>(Lights);
+		for (ULightComponent* Light : Lights)
+		{
+			const float Authored = AuthoredLightIntensities.FindOrAdd(Light, Light->Intensity);
+			Light->SetIntensity(Authored * Weight);
 		}
 	}
 }

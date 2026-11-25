@@ -315,6 +315,14 @@ struct VIEWFLOW_API FViewFlowMenuScene
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Scene", meta=(ClampMin="1"))
 	FVector SubjectPreviewSize = FVector(1200.0, 800.0, 300.0);
 
+	/** The cover at which the menu lights start to fade in; they are off below it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Scene|Light Fade", meta=(DisplayName="Cover Start", ClampMin="0", ClampMax="1"))
+	float LightFadeCoverStart = 0.2f;
+
+	/** The cover at which the menu lights reach their authored intensity. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Scene|Light Fade", meta=(DisplayName="Cover End", ClampMin="0", ClampMax="1"))
+	float LightFadeCoverEnd = 0.9f;
+
 	/** The subject's place in the menu level: SubjectLocation and SubjectYaw. */
 	FTransform GetSubjectAnchor() const;
 };
@@ -344,6 +352,9 @@ struct VIEWFLOW_API FViewFlowCoverSettings
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
 	FName SceneTintParam = TEXT("SceneTint");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
+	FName MenuLightWeightParam = TEXT("MenuLightWeight");
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cover")
 	FName IrisSelRadiusParam = TEXT("IrisSelRadiusPx");

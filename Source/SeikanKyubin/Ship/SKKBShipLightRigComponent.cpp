@@ -6,6 +6,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Ship/SKKBShipLightRigSettings.h"
 #include "Ship/SKKBShipLog.h"
 #include "Ship/SKKBShipPawn.h"
@@ -72,6 +74,7 @@ void USKKBShipLightRigComponent::BeginPlay()
 		return;
 	}
 	Camera = Owner->FindComponentByClass<UCameraComponent>();
+	MenuCollection = Settings->MenuCollection.LoadSynchronous();
 	if (const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(Owner))
 	{
 		for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
@@ -113,10 +116,11 @@ void USKKBShipLightRigComponent::ApplyFrame(const FSKKBShipLightRigFrame& Frame)
 	{
 		return;
 	}
-	const auto Apply = [](UDirectionalLightComponent& Light, const FSKKBShipLight& Values, float SpecularScale)
+	const float RigShare = 1.f - ReadMenuLightWeight();
+	const auto Apply = [RigShare](UDirectionalLightComponent& Light, const FSKKBShipLight& Values, float SpecularScale)
 	{
 		Light.SetWorldRotation((-Values.DirectionToLight).Rotation());
-		Light.SetIntensity(Values.Intensity);
+		Light.SetIntensity(Values.Intensity * RigShare);
 		Light.SetLightColor(Values.Color);
 		// SetSpecularScale clamps to 1, but the property takes more: the matte ship model needs a stronger highlight.
 		if (Light.SpecularScale != SpecularScale)
@@ -181,6 +185,17 @@ UDirectionalLightComponent* USKKBShipLightRigComponent::MakeLight(FName Name, bo
 	Light->SetupAttachment(GetOwner()->GetRootComponent());
 	Light->RegisterComponent();
 	return Light;
+}
+
+float USKKBShipLightRigComponent::ReadMenuLightWeight() const
+{
+	const UMaterialParameterCollectionInstance* Instance = MenuCollection ? GetWorld()->GetParameterCollectionInstance(MenuCollection) : nullptr;
+	float Weight = 0.f;
+	if (Instance)
+	{
+		Instance->GetScalarParameterValue(Settings->MenuLightWeightParam, Weight);
+	}
+	return FMath::Clamp(Weight, 0.f, 1.f);
 }
 
 FSKKBShipLightRigInput USKKBShipLightRigComponent::GatherInput(float DeltaTime)

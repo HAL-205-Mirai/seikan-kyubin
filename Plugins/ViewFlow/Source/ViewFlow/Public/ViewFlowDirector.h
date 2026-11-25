@@ -7,6 +7,7 @@
 
 class ULevelStreamingDynamic;
 class UViewFlowCameraModifier;
+class ULightComponent;
 struct FMinimalViewInfo;
 
 UENUM(BlueprintType)
@@ -91,6 +92,11 @@ struct VIEWFLOW_API FViewFlowMenuSceneInstance
 	int32 CheckMaterialsOnce(TConstArrayView<AActor*> Actors);
 
 	bool bMaterialsChecked = false;
+
+	/** Sets every light of the actors to its authored intensity times Weight. A light's authored intensity is recorded the first time it is seen. */
+	void FadeLights(TConstArrayView<AActor*> Actors, float Weight);
+
+	TMap<TWeakObjectPtr<ULightComponent>, float> AuthoredLightIntensities;
 
 private:
 	bool MoveActorsTo(TConstArrayView<AActor*> Actors, const FTransform& Target);
@@ -234,6 +240,8 @@ private:
 	void LoadMenuLevel();
 	void FollowSubject();
 	void UpdateMenuVisibility();
+	/** The share of the menu lights' authored intensity at this frame's cover. */
+	float GetMenuLightWeight() const;
 	void WriteMenuParameters();
 
 	// Camera (ViewFlowDirectorCamera.cpp)

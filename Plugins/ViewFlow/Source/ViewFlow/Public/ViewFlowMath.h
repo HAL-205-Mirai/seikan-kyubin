@@ -95,6 +95,9 @@ namespace ViewFlowMath
 	/** How far a panel class shows during a transition: 1 on both ends, FromReveal on the start end, ToReveal on the end end, else 0. */
 	VIEWFLOW_API float PanelTransitionReveal(EViewFlowPanelRole Role, float FromReveal, float ToReveal);
 
+	/** The menu light weight at a cover: a smoothstep from CoverStart (0) to CoverEnd (1). With CoverStart >= CoverEnd it steps at CoverStart. */
+	VIEWFLOW_API float MenuLightWeight(float Cover, float CoverStart, float CoverEnd);
+
 	/** The layers at a cover: only between 0 and 1 are both shown, and then rendering is retained so the iris material can mask them. */
 	VIEWFLOW_API FViewFlowLayerState LayerStateForCover(float Cover);
 
