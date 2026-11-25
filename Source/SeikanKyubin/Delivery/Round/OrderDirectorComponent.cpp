@@ -4,6 +4,7 @@
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderDirectorConfig.h"
 #include "EngineUtils.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "Stellar/Planet.h"
 #include "Stellar/StellarSystemActor.h"
 #include "Stellar/StellarSystemDefinition.h"
@@ -24,6 +25,11 @@ void UOrderDirectorComponent::BeginPlay()
 
 bool UOrderDirectorComponent::TryOfferOrder()
 {
+	const UGameRoundClockComponent* RoundClock = GetOwner()->FindComponentByClass<UGameRoundClockComponent>();
+	if (RoundClock && RoundClock->IsIntroPlaying())
+	{
+		return false;
+	}
 	UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
 	if (!Board || !Board->GetOrders().IsEmpty())
 	{

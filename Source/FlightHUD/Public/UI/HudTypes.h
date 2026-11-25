@@ -191,6 +191,48 @@ struct FLIGHTHUD_API FHudBannerTuning
 	float FadeOutTime = 0.3f;
 };
 
+/**
+ * The round opening's timeline. Times are seconds from the opening's start, in game time; every part fades out over
+ * the opening's last FadeOutTime. The title slams in with the banner's slam motion at Title's intensity.
+ */
+USTRUCT(BlueprintType)
+struct FLIGHTHUD_API FHudRoundIntroTuning
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Subtitle", meta = (ClampMin = 0))
+	float SubtitleFadeInStart = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Subtitle", meta = (ClampMin = 0))
+	float SubtitleFadeInTime = 0.4f;
+
+	UPROPERTY(EditAnywhere, Category = "Title", meta = (ClampMin = 0))
+	float TitleStart = 0.2f;
+
+	UPROPERTY(EditAnywhere, Category = "Title")
+	FHudBannerIntensity Title = { 3.f, 4.f };
+
+	/** The time limit line. */
+	UPROPERTY(EditAnywhere, Category = "Info", meta = (ClampMin = 0))
+	float InfoFadeInStart = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Info", meta = (ClampMin = 0))
+	float InfoFadeInTime = 0.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Hint", meta = (ClampMin = 0))
+	float HintFadeInStart = 1.2f;
+
+	UPROPERTY(EditAnywhere, Category = "Hint", meta = (ClampMin = 0))
+	float HintFadeInTime = 0.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Fade Out", meta = (ClampMin = 0))
+	float FadeOutTime = 1.f;
+
+	/** The rest of the HUD fades in over this once the opening ends. */
+	UPROPERTY(EditAnywhere, Category = "HUD Reveal", meta = (ClampMin = 0))
+	float HudRevealTime = 1.f;
+};
+
 /** The speed requirement bar's timing, in real time. */
 USTRUCT(BlueprintType)
 struct FLIGHTHUD_API FHudSpeedRequirementTuning
@@ -305,6 +347,13 @@ struct FHudFrameInput
 
 	/** The game round's time left; the full length while the round countdown is off. */
 	float RoundTimeLeftS = 0.f;
+
+	/** The round's full length, for the opening's time limit line. */
+	float RoundDurationS = 0.f;
+
+	/** Seconds since the round opening began, in game time; it keeps counting after the opening. Unset: no opening. */
+	TOptional<float> RoundIntroAgeS;
+	float RoundIntroDurationS = 0.f;
 
 	bool bSettle = false;
 	FHudSettle Settle;

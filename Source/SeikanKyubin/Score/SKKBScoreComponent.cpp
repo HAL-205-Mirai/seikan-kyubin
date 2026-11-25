@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "Score/SKKBScoreCommands.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
@@ -100,6 +101,7 @@ void USKKBScoreComponent::BeginPlay()
 
 	const AGameStateBase* GameState = GetWorld()->GetGameState();
 	DeliveryEvents = GameState ? GameState->FindComponentByClass<UDeliveryEventsComponent>() : nullptr;
+	RoundClock = GameState ? GameState->FindComponentByClass<UGameRoundClockComponent>() : nullptr;
 	if (UDeliveryEventsComponent* RoundEvents = DeliveryEvents.Get())
 	{
 		DeliveryFactHandle = RoundEvents->OnFact.AddUObject(this, &USKKBScoreComponent::HandleDeliveryFact);
@@ -348,6 +350,11 @@ void USKKBScoreComponent::StepWithSample(const FSKKBScoreSample& Sample, float D
 		// A zero or negative step consumes nothing: pending deliveries, hits and latches wait for a real step.
 		return;
 	}
+	if (const UGameRoundClockComponent* Clock = RoundClock.Get(); Clock && Clock->IsIntroPlaying())
+	{
+		DropPendingInput();
+		return;
+	}
 
 	const FSKKBScoreParams Params = GetParams();
 
@@ -418,6 +425,15 @@ void USKKBScoreComponent::StepWithSample(const FSKKBScoreSample& Sample, float D
 
 	const FScoreFrame Frame = ScoreCombo::Step(State, Input, Dt, Params);
 	Publish(Frame.Events, Frame.Settles);
+}
+
+void USKKBScoreComponent::DropPendingInput()
+{
+	PendingDeliveries.Reset();
+	PendingLatchIds.Reset();
+	bPendingPlanetHit = false;
+	bContactSinceLastStep = false;
+	bHasPreviousPosition = false;
 }
 
 FSKKBScoreSnapshot USKKBScoreComponent::MakeSnapshot() const

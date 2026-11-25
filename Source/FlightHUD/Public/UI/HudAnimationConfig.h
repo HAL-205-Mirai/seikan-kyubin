@@ -20,4 +20,7 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "HUD")
 	FHudSpeedRequirementTuning SpeedRequirement;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	FHudRoundIntroTuning RoundIntro;
 };

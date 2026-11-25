@@ -11,6 +11,7 @@
 #include "Flight/Game/SKKBGameState.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/DefaultPawn.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "Score/ScoreComboRules.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Score/SKKBScoreTuning.h"
@@ -258,6 +259,48 @@ void FSKKBScoreComponentSpec::Define()
 		Contact(Planet);
 		Step(Rest, 1.f / 60.f);
 		TestEqual(TEXT("0.4 s without contact rearms"), Listener->CountSettles(ESKKBSettleKind::Interrupt), 2);
+	});
+
+	It("scores nothing during the round opening and drops the contacts it saw", [this]()
+	{
+		ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+		if (!TestNotNull(TEXT("game state"), GameState))
+		{
+			return;
+		}
+		World->SetGameState(GameState);
+		ASKKBShipPawn* FreshShip = SKKBScoreTest::SpawnShip(World);
+		USKKBScoreComponent* FreshScore = FreshShip ? FreshShip->GetScoreComponent() : nullptr;
+		APlanet* Planet = SKKBScoreTest::SpawnScoreTestPlanet(World, FVector(1000.0, 0.0, 0.0), 400.f);
+		if (!TestNotNull(TEXT("fresh score component"), FreshScore) || !TestNotNull(TEXT("planet"), Planet))
+		{
+			return;
+		}
+		FreshShip->DispatchBeginPlay();
+		FreshScore->SetTuningForTest(SKKBScoreTest::MakeTestTuning(FreshShip));
+		USKKBScoreTestListener* Listener = NewObject<USKKBScoreTestListener>(FreshShip);
+		FreshScore->OnScoreEvent.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreEvent);
+		FreshScore->OnScoreSettled.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreSettled);
+		UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+		RoundClock->BeginRoundForTest(true, 5.f);
+
+		FreshScore->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+		for (int32 Frame = 0; Frame < 32; ++Frame)
+		{
+			FreshShip->OnContact.Broadcast(SKKBScoreTest::MakeContact(Planet));
+			FreshScore->StepForTest(TurnSample(60.f, 0.f, 60.f, 65.f), 1.f / 60.f);
+		}
+		TestEqual(TEXT("no sharp turn during the opening"), Listener->CountEvents(ESKKBScoreEventKind::SharpTurn), 0);
+		TestEqual(TEXT("no interrupt during the opening"), Listener->SettleCount, 0);
+
+		RoundClock->AdvanceForTest(5.f);
+		FreshScore->StepForTest(Sample(FVector::ZeroVector), 1.f / 60.f);
+		TestEqual(TEXT("a contact of the opening does not interrupt after it"), Listener->SettleCount, 0);
+		for (int32 Frame = 0; Frame < 32; ++Frame)
+		{
+			FreshScore->StepForTest(TurnSample(60.f, 0.f, 60.f, 65.f), 1.f / 60.f);
+		}
+		TestEqual(TEXT("a sharp turn after the opening"), Listener->CountEvents(ESKKBScoreEventKind::SharpTurn), 1);
 	});
 
 	It("ignores actors that are neither planets nor tagged targets", [this]()

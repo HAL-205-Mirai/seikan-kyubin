@@ -8,6 +8,7 @@
 #include "SKKBScoreComponent.generated.h"
 
 class UDeliveryEventsComponent;
+class UGameRoundClockComponent;
 class UPrimitiveComponent;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogSKKBScore, Log, All);
@@ -221,8 +222,11 @@ private:
 	/** The numbers the rules read this step: the asset's when it loaded, else the C++ defaults. */
 	FSKKBScoreParams GetParams() const;
 
-	/** One rules step from Sample, then the publication. Dt <= 0 consumes nothing. */
+	/** One rules step from Sample, then the publication. Dt <= 0 consumes nothing; a step in the round opening drops its input. */
 	void StepWithSample(const FSKKBScoreSample& Sample, float Dt);
+
+	/** Contacts and positions from the round opening would otherwise score or interrupt at the first step after it. */
+	void DropPendingInput();
 
 	FSKKBScoreSnapshot MakeSnapshot() const;
 
@@ -269,6 +273,9 @@ private:
 
 	TWeakObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
 	FDelegateHandle DeliveryFactHandle;
+
+	/** No step scores while its round opening plays. */
+	TWeakObjectPtr<const UGameRoundClockComponent> RoundClock;
 
 	/** A planet contact that interrupts at the next step. */
 	bool bPendingPlanetHit = false;

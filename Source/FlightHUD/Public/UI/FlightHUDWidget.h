@@ -161,6 +161,10 @@ public:
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewBannerRuleFailedDelivery();
 
+	/** Plays a 5 s round opening and the HUD's reveal after it, with Preview Frame's round time as the time limit. */
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewRoundIntro();
+
 	/** Turns on or off a 6 s sweep: heading through 360, each column's value across its scale and 10 % past both ends. */
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewSweepReadouts();
@@ -174,6 +178,7 @@ public:
 	const FHudAimState& GetAim() const { return Aim; }
 	const FHudBannerState& GetBanner() const { return Banner; }
 	const FHudSpeedRequirementState& GetSpeedRequirement() const { return SpeedRequirement; }
+	const FHudRoundIntroState& GetRoundIntro() const { return RoundIntro; }
 	const FHudMetrics& GetMetrics() const { return Metrics; }
 	const UHudScoreWidget* GetScoreWidget() const { return Score; }
 
@@ -254,6 +259,7 @@ private:
 	FHudAimState Aim;
 	FHudBannerState Banner;
 	FHudSpeedRequirementState SpeedRequirement;
+	FHudRoundIntroState RoundIntro;
 
 	float DemoTime = 0.f;
 	float LastDemoTime = 0.f;
@@ -269,4 +275,5 @@ private:
 	float PreviewBankedScore = 0.f;
 	bool bPreviewSweep = false;
 	float PreviewSweepTime = 0.f;
+	TOptional<float> PreviewRoundIntroAge;
 };

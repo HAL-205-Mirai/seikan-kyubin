@@ -35,6 +35,28 @@ namespace FHudFormat
 
 	/** "MM:SS.sss", to the nearest millisecond; a negative time shows as zero. */
 	FString RoundTime(float Seconds);
+
+	/** "3分", "1分05秒" or "45秒", to the nearest second. */
+	FString TimeLimit(float Seconds);
+}
+
+/**
+ * A title slamming in: it shrinks from the intensity's start scale with an eased fade-in and a trail of copies, then
+ * shakes as it lands. Age is seconds from the slam's start; the banner and the round opening's title share it.
+ */
+namespace FHudSlamIn
+{
+	float Scale(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Age);
+	float FadeIn(const FHudBannerTuning& Tuning, float Age);
+
+	/** Trail copy 1 is nearest the title. */
+	float TrailScale(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Age, int32 Copy);
+
+	/** A trail copy's share of the title's opacity: 0 for a copy not drawn, and for every copy once the title has landed. */
+	float TrailShare(const FHudBannerTuning& Tuning, float Age, int32 Copy);
+
+	/** Design-unit offset; zero outside the shake after the landing. */
+	FVector2f ShakeOffset(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Age);
 }
 
 /** The energy bar's lagged fill. */
@@ -191,9 +213,47 @@ struct FHudBannerState
 private:
 	/** The shown kind's intensity; Delivery's while no banner is shown. */
 	const FHudBannerIntensity& Intensity() const;
+};
 
-	float SlamProgress() const;
-	float ScaleAtProgress(float Progress) const;
+/**
+ * The round opening: the shift title and the time limit over the view, then the rest of the HUD fading in. The game
+ * feeds its age every frame, so the opening follows game time and freezes with a pause.
+ */
+struct FHudRoundIntroState
+{
+	FHudRoundIntroTuning Tuning;
+
+	/** The banner's slam motion; the title lands with Tuning.Title's intensity. */
+	FHudBannerTuning Slam;
+
+	/** Seconds since the opening began; unset when the round has none. */
+	TOptional<float> Age;
+	float Duration = 0.f;
+
+	void Update(const TOptional<float>& InAge, float InDuration);
+
+	bool IsShown() const;
+
+	float SubtitleOpacity() const;
+
+	float TitleScale() const;
+	float TitleOpacity() const;
+	float TitleTrailScale(int32 Copy) const;
+	float TitleTrailOpacity(int32 Copy) const;
+	FVector2f TitleShakeOffset() const;
+
+	/** The time limit line. */
+	float InfoOpacity() const;
+	float HintOpacity() const;
+
+	/** The rest of the HUD: 0 through the opening, then easing in to 1; 1 without an opening. */
+	float HudReveal() const;
+
+private:
+	/** Eases a part in from Start over Time, times the opening's closing fade; 0 when the opening is not shown. */
+	float PartOpacity(float Start, float Time) const;
+	float ClosingFade() const;
+	float TitleAge() const;
 };
 
 /** The target rings and their acquisition animation. */

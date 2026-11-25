@@ -37,8 +37,13 @@ int32 UHudElementWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 		NaturalSize.X > 0.f ? LocalSize.X / NaturalSize.X : 1.f,
 		NaturalSize.Y > 0.f ? LocalSize.Y / NaturalSize.Y : 1.f);
 
-	// InWidgetStyle already carries the render opacity blended from the whole tree, so no extra fade here.
-	FHudPainter Painter(OutDrawElements, AllottedGeometry, InWidgetStyle.GetColorAndOpacityTint());
+	// InWidgetStyle already carries the render opacity blended from the whole tree; only the round opening's reveal adds to it.
+	FLinearColor Tint = InWidgetStyle.GetColorAndOpacityTint();
+	if (FollowsHudReveal())
+	{
+		Tint.A *= Hud->GetRoundIntro().HudReveal();
+	}
+	FHudPainter Painter(OutDrawElements, AllottedGeometry, Tint);
 	PaintElement(*Hud, Painter, uint32(++Layer), AllottedGeometry, Place);
 	return Layer + 2;
 }

@@ -49,6 +49,9 @@ namespace
 	constexpr float PreviewMultStep = 0.4f;
 	constexpr float PreviewComboTime = 3.f;
 	constexpr float PreviewSweepPeriod = 6.f;
+	constexpr float PreviewRoundIntroDuration = 5.f;
+	/** The preview opening ends this long after its end, once the HUD's reveal is over. */
+	constexpr float PreviewRoundIntroTail = 2.f;
 
 	/** Slate draws no glyph for a typeface name the family does not have, so take the family's own first name. */
 	FName FirstTypefaceName(const FCompositeFont* Composite)
@@ -170,6 +173,11 @@ void UFlightHUDWidget::PreviewBannerRuleFailedDelivery()
 	PendingPreviewBanners.Add(EHudBannerKind::RuleFailedDelivery);
 }
 
+void UFlightHUDWidget::PreviewRoundIntro()
+{
+	PreviewRoundIntroAge = 0.f;
+}
+
 void UFlightHUDWidget::PreviewSweepReadouts()
 {
 	bPreviewSweep = !bPreviewSweep;
@@ -261,6 +269,9 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	Combo.Tuning = AnimationConfig ? AnimationConfig->Combo : FHudComboTuning();
 	Banner.Tuning = AnimationConfig ? AnimationConfig->Banner : FHudBannerTuning();
 	SpeedRequirement.Tuning = AnimationConfig ? AnimationConfig->SpeedRequirement : FHudSpeedRequirementTuning();
+	RoundIntro.Tuning = AnimationConfig ? AnimationConfig->RoundIntro : FHudRoundIntroTuning();
+	RoundIntro.Slam = Banner.Tuning;
+	RoundIntro.Update(Frame.RoundIntroAgeS, Frame.RoundIntroDurationS);
 
 	Instrument.Update(Frame.Energy01, InDeltaTime);
 	for (const FHudEventLine& Line : Frame.NewEvents)
@@ -309,6 +320,13 @@ void UFlightHUDWidget::UpdateTextBlocks()
 			Text->SetText(FText::FromString(Value));
 		}
 	};
+	for (UTextBlock* const Text : { ModeText.Get(), StatusText.Get() })
+	{
+		if (Text)
+		{
+			Text->SetRenderOpacity(RoundIntro.HudReveal());
+		}
+	}
 	SetIfChanged(ModeText, Frame.Mode == EHudMode::FreeCam ? TEXT("FREE CAM / SHIP PARKED") : TEXT("NAV / CARGO DELIVERY"));
 	// A source with no status line must not wipe the text the designer authored.
 	if (!Frame.Status.IsEmpty())
@@ -324,6 +342,8 @@ void UFlightHUDWidget::ResetHud()
 	Banner.Reset();
 	SpeedRequirement.Reset();
 	Frame = FHudFrameInput();
+	RoundIntro.Update(Frame.RoundIntroAgeS, Frame.RoundIntroDurationS);
+	PreviewRoundIntroAge.Reset();
 	Instrument.Reset(Frame.Energy01);
 	DemoTime = 0.f;
 	LastDemoTime = 0.f;
@@ -366,6 +386,18 @@ FHudFrameInput UFlightHUDWidget::GatherFrameInput(float DeltaTime)
 	{
 		PreviewSweepTime += DeltaTime;
 		In.HeadingDeg = 360.f * FMath::Frac(PreviewSweepTime / PreviewSweepPeriod);
+	}
+
+	if (PreviewRoundIntroAge && IsPreview())
+	{
+		*PreviewRoundIntroAge += DeltaTime;
+		In.RoundIntroAgeS = PreviewRoundIntroAge;
+		In.RoundIntroDurationS = PreviewRoundIntroDuration;
+		In.RoundDurationS = GetClass()->GetDefaultObject<UFlightHUDWidget>()->PreviewFrame.RoundTimeLeftS;
+		if (*PreviewRoundIntroAge > PreviewRoundIntroDuration + PreviewRoundIntroTail)
+		{
+			PreviewRoundIntroAge.Reset();
+		}
 	}
 
 	In.NewEvents.Append(MoveTemp(PendingPreviewEvents));

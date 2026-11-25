@@ -25,24 +25,60 @@ void UGameRoundClockComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// The HUD shows the full time until the round starts.
-	Clock.TimeLeftS = GetDefault<USKKBGameRoundSettings>()->RoundDurationS;
+	// The HUD shows the full time until the countdown starts.
+	RoundDurationS = GetDefault<USKKBGameRoundSettings>()->RoundDurationS;
+	Clock.TimeLeftS = RoundDurationS;
 }
 
-void UGameRoundClockComponent::StartRound()
+void UGameRoundClockComponent::BeginRound()
 {
 	const USKKBGameRoundSettings* Settings = GetDefault<USKKBGameRoundSettings>();
-	const bool bEnabled = GameRoundClock::ResolveEnabled(CVarGameRoundEnabled.GetValueOnGameThread(), Settings->bRoundEnabled);
-	GameRoundClock::Start(Clock, Settings->RoundDurationS, bEnabled);
-	UE_LOG(LogGameRound, Log, TEXT("Round started: %.1f s, countdown %s."), Clock.TimeLeftS, bEnabled ? TEXT("on") : TEXT("off"));
+	BeginRoundWith(GameRoundClock::ResolveEnabled(CVarGameRoundEnabled.GetValueOnGameThread(), Settings->bRoundEnabled),
+		Settings->IntroDurationS);
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+void UGameRoundClockComponent::BeginRoundForTest(bool bEnabled, float IntroDurationS)
+{
+	BeginRoundWith(bEnabled, IntroDurationS);
+}
+#endif
+
+void UGameRoundClockComponent::BeginRoundWith(bool bEnabled, float IntroDurationS)
+{
+	bRoundEnabled = bEnabled;
+	RoundDurationS = GetDefault<USKKBGameRoundSettings>()->RoundDurationS;
+	Clock.TimeLeftS = RoundDurationS;
+	if (!bEnabled || IntroDurationS <= 0.f)
+	{
+		StartCountdown();
+		return;
+	}
+	GameRoundClock::BeginIntro(Intro, IntroDurationS);
+	UE_LOG(LogGameRound, Log, TEXT("Round opening: %.1f s."), IntroDurationS);
+}
+
+void UGameRoundClockComponent::StartCountdown()
+{
+	GameRoundClock::Start(Clock, RoundDurationS, bRoundEnabled);
+	UE_LOG(LogGameRound, Log, TEXT("Round started: %.1f s, countdown %s."), Clock.TimeLeftS, bRoundEnabled ? TEXT("on") : TEXT("off"));
 }
 
 void UGameRoundClockComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	Advance(DeltaTime);
+}
 
-	if (GameRoundClock::Step(Clock, DeltaTime))
+void UGameRoundClockComponent::Advance(float Dt)
+{
+	if (GameRoundClock::StepIntro(Intro, Dt))
+	{
+		StartCountdown();
+		return;
+	}
+	if (GameRoundClock::Step(Clock, Dt))
 	{
 		UE_LOG(LogGameRound, Log, TEXT("Round ended."));
 		OnRoundEnded.Broadcast();

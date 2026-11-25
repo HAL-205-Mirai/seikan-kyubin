@@ -159,6 +159,11 @@ void FHudPainter::Rect(uint32 Layer, const FVector2f& Min, const FVector2f& Max,
 	Fill(Layer, { Min, FVector2f(Max.X, Min.Y), Max, FVector2f(Min.X, Max.Y) }, Color);
 }
 
+void FHudPainter::Image(uint32 Layer, const FSlateBrush& Brush, const FVector2f& TopLeft, const FVector2f& Size, const FLinearColor& Color) const
+{
+	FSlateDrawElement::MakeBox(Elements, Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(TopLeft)), &Brush, ESlateDrawEffect::None, ApplyTint(Color));
+}
+
 float FHudPainter::LayoutScale() const
 {
 	return FMath::Max(Geo.GetAccumulatedLayoutTransform().GetScale(), KINDA_SMALL_NUMBER);

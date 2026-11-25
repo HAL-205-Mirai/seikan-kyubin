@@ -9,7 +9,8 @@ class UOrderDirectorConfig;
 
 /**
  * Keeps the owner's UOrderBoardComponent supplied: whenever the board is empty, it collects the capturable planets of
- * the world and adds the order one of Config's strategies makes from them.
+ * the world and adds the order one of Config's strategies makes from them. It offers none while the owner's round
+ * opening plays.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API UOrderDirectorComponent : public UActorComponent
@@ -21,7 +22,7 @@ public:
 
 	void SetConfig(UOrderDirectorConfig* InConfig) { Config = InConfig; }
 
-	/** Adds one order when the board is empty and Config can make one; true when an order was added. */
+	/** Adds one order when the board is empty, no round opening plays and Config can make one; true when an order was added. */
 	bool TryOfferOrder();
 
 	/** The capturable planets of the world, those of Config's AllowedSystems apart, and whether a shooting gate is registered. */

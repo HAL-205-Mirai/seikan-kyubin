@@ -191,7 +191,11 @@ void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 	Out.NewBanners = MoveTemp(PendingHudBanners);
 	if (const ASKKBGameState* GameState = GetWorld()->GetGameState<ASKKBGameState>())
 	{
-		Out.RoundTimeLeftS = GameState->GetGameRoundClock()->GetTimeLeftS();
+		const UGameRoundClockComponent& RoundClock = *GameState->GetGameRoundClock();
+		Out.RoundTimeLeftS = RoundClock.GetTimeLeftS();
+		Out.RoundDurationS = RoundClock.GetRoundDurationS();
+		Out.RoundIntroAgeS = RoundClock.GetIntroAgeS();
+		Out.RoundIntroDurationS = RoundClock.GetIntroDurationS();
 	}
 	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{

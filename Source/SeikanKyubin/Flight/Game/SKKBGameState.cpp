@@ -31,6 +31,5 @@ void ASKKBGameState::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// TODO: start the round from the opening UI motion once it exists.
-	GameRoundClock->StartRound();
+	GameRoundClock->BeginRound();
 }

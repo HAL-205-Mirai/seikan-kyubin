@@ -37,6 +37,9 @@ protected:
 
 	virtual void PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry, const FPlacement& Place) const PURE_VIRTUAL(UHudElementWidget::PaintElement, );
 
+	/** True for every element the round opening hides and then fades in. */
+	virtual bool FollowsHudReveal() const { return true; }
+
 	/** The owner's font unless this font names its own Font Family. */
 	FSlateFontInfo ResolveFont(const UFlightHUDWidget& Hud, const FSlateFontInfo& Font) const;
 

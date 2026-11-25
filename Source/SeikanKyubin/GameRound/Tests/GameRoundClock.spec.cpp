@@ -3,6 +3,8 @@
 #include "Misc/AutomationTest.h"
 
 #include "GameRound/GameRoundClock.h"
+#include "GameRound/GameRoundClockComponent.h"
+#include "UObject/Package.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -81,6 +83,76 @@ void FGameRoundClockSpec::Define()
 		GameRoundClock::Start(State, 60.f, true);
 		TestEqual(TEXT("time left"), State.TimeLeftS, 60.f);
 		TestFalse(TEXT("ended"), State.bEnded);
+	});
+
+	Describe("the opening", [this]()
+	{
+		It("does not age before BeginIntro", [this]()
+		{
+			FGameRoundIntroState Intro;
+			TestFalse(TEXT("ended"), GameRoundClock::StepIntro(Intro, 1.f));
+			TestEqual(TEXT("age"), Intro.AgeS, 0.f);
+			TestFalse(TEXT("playing"), Intro.bPlaying);
+		});
+
+		It("plays for its length, reports the end once and keeps counting", [this]()
+		{
+			FGameRoundIntroState Intro;
+			GameRoundClock::BeginIntro(Intro, 5.f);
+			TestTrue(TEXT("playing at the start"), Intro.bPlaying);
+			TestFalse(TEXT("before the end"), GameRoundClock::StepIntro(Intro, 4.9f));
+			TestTrue(TEXT("still playing"), Intro.bPlaying);
+			TestTrue(TEXT("reaching the end"), GameRoundClock::StepIntro(Intro, 0.2f));
+			TestFalse(TEXT("over"), Intro.bPlaying);
+			TestFalse(TEXT("after the end"), GameRoundClock::StepIntro(Intro, 1.f));
+			TestEqual(TEXT("age keeps counting"), Intro.AgeS, 6.1f, 1e-5f);
+		});
+
+		It("ignores a zero or negative step", [this]()
+		{
+			FGameRoundIntroState Intro;
+			GameRoundClock::BeginIntro(Intro, 5.f);
+			GameRoundClock::StepIntro(Intro, 0.f);
+			GameRoundClock::StepIntro(Intro, -1.f);
+			TestEqual(TEXT("age"), Intro.AgeS, 0.f);
+		});
+	});
+
+	Describe("the component's BeginRound", [this]()
+	{
+		It("plays no opening and holds the full time when the round is off", [this]()
+		{
+			UGameRoundClockComponent* RoundClock = NewObject<UGameRoundClockComponent>(GetTransientPackage());
+			RoundClock->BeginRoundForTest(false, 5.f);
+			TestFalse(TEXT("no opening"), RoundClock->IsIntroPlaying());
+			TestFalse(TEXT("no opening age"), RoundClock->GetIntroAgeS().IsSet());
+			TestFalse(TEXT("no countdown"), RoundClock->IsRunning());
+			RoundClock->AdvanceForTest(10.f);
+			TestEqual(TEXT("full time held"), RoundClock->GetTimeLeftS(), RoundClock->GetRoundDurationS());
+		});
+
+		It("counts down at once with a 0 s opening", [this]()
+		{
+			UGameRoundClockComponent* RoundClock = NewObject<UGameRoundClockComponent>(GetTransientPackage());
+			RoundClock->BeginRoundForTest(true, 0.f);
+			TestFalse(TEXT("no opening"), RoundClock->GetIntroAgeS().IsSet());
+			TestTrue(TEXT("counting"), RoundClock->IsRunning());
+		});
+
+		It("counts down only after the opening when the round is on", [this]()
+		{
+			UGameRoundClockComponent* RoundClock = NewObject<UGameRoundClockComponent>(GetTransientPackage());
+			RoundClock->BeginRoundForTest(true, 5.f);
+			TestTrue(TEXT("opening plays"), RoundClock->IsIntroPlaying());
+			RoundClock->AdvanceForTest(4.f);
+			TestFalse(TEXT("no countdown during the opening"), RoundClock->IsRunning());
+			TestEqual(TEXT("full time during the opening"), RoundClock->GetTimeLeftS(), RoundClock->GetRoundDurationS());
+			RoundClock->AdvanceForTest(1.f);
+			TestFalse(TEXT("opening over"), RoundClock->IsIntroPlaying());
+			TestTrue(TEXT("counting after it"), RoundClock->IsRunning());
+			RoundClock->AdvanceForTest(1.f);
+			TestEqual(TEXT("one second gone"), RoundClock->GetTimeLeftS(), RoundClock->GetRoundDurationS() - 1.f, 1e-4f);
+		});
 	});
 }
 

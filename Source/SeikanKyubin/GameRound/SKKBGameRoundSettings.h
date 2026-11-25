@@ -23,4 +23,8 @@ public:
 	/** The design target is 180 s; 60 s while the round is in development. */
 	UPROPERTY(Config, EditAnywhere, Category = "Round", meta = (ClampMin = "1", Units = "s"))
 	float RoundDurationS = 60.f;
+
+	/** The opening before the countdown, while the HUD shows the shift title; no orders and no score during it. 0 skips it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Round", meta = (ClampMin = "0", Units = "s"))
+	float IntroDurationS = 5.f;
 };

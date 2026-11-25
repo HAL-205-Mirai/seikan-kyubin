@@ -8,6 +8,7 @@
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarSystemActor.h"
@@ -224,6 +225,20 @@ void FOrderDirectorSpec::Define()
 		AddStrategy(nullptr, 1.f);
 		TestFalse(TEXT("an entry without a strategy"), Director->TryOfferOrder());
 		TestEqual(TEXT("orders"), Orders().Num(), 0);
+	});
+
+	It("adds no order while the round opening plays, and adds one once it ends", [this]()
+	{
+		UStellarSystemDefinition* Home = MakeDefinition(3);
+		SpawnSystem(Home);
+		Config->AllowedSystems = { Home };
+		UGameRoundClockComponent* RoundClock = DeliveryTest::AddComponent<UGameRoundClockComponent>(*Round.Board->GetOwner());
+		RoundClock->BeginRoundForTest(true, 5.f);
+
+		TestFalse(TEXT("offered during the opening"), Director->TryOfferOrder());
+		TestEqual(TEXT("orders during the opening"), Orders().Num(), 0);
+		RoundClock->AdvanceForTest(5.f);
+		TestTrue(TEXT("offered after the opening"), Director->TryOfferOrder());
 	});
 
 	It("adds no order without a config", [this]()
