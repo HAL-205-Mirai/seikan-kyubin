@@ -14,4 +14,7 @@ class FLIGHTHUD_API UHudAnimationConfig : public UDataAsset
 public:
 	UPROPERTY(EditAnywhere, Category = "HUD")
 	FHudComboTuning Combo;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	FHudBannerTuning Banner;
 };

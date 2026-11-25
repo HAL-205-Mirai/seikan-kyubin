@@ -121,6 +121,15 @@ public:
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewReset();
 
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerPickup();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerDelivery();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerPerfectDelivery();
+
 	/** Turns on or off a 6 s sweep: heading through 360, each column's value across its scale and 10 % past both ends. */
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewSweepReadouts();
@@ -132,6 +141,7 @@ public:
 	const FHudComboState& GetCombo() const { return Combo; }
 	const FHudInstrumentState& GetInstrument() const { return Instrument; }
 	const FHudAimState& GetAim() const { return Aim; }
+	const FHudBannerState& GetBanner() const { return Banner; }
 	const FHudMetrics& GetMetrics() const { return Metrics; }
 	const UHudScoreWidget* GetScoreWidget() const { return Score; }
 
@@ -210,6 +220,7 @@ private:
 	FHudInstrumentState Instrument;
 	FHudComboState Combo;
 	FHudAimState Aim;
+	FHudBannerState Banner;
 
 	float DemoTime = 0.f;
 	float LastDemoTime = 0.f;
@@ -218,6 +229,7 @@ private:
 	/** Preview button state: a small combo of its own, added on top of Preview Frame. */
 	TArray<FHudEventLine> PendingPreviewEvents;
 	TOptional<FHudSettle> PendingPreviewSettle;
+	TArray<EHudBannerKind> PendingPreviewBanners;
 	float PreviewPool = 0.f;
 	float PreviewMult = 1.f;
 	float PreviewComboTimeLeft = 0.f;

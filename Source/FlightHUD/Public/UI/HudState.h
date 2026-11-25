@@ -156,6 +156,43 @@ private:
 	void ShowNextPendingEvent(float Dt);
 };
 
+/** The pop-up title above the combo row: it slams in from large with a trail, shakes as it lands, holds, then fades. */
+struct FHudBannerState
+{
+	FHudBannerTuning Tuning;
+
+	/** Unset while no banner is shown. */
+	TOptional<EHudBannerKind> Kind;
+	float Age = 0.f;
+
+	void Reset();
+
+	/** Starts Kind from the beginning, replacing any banner shown. */
+	void Show(EHudBannerKind InKind);
+
+	void Update(float Dt);
+
+	/** The title's scale: the kind's SlamStartScale at the start, 1 once it has landed. */
+	float Scale() const;
+
+	/** The title's opacity; 0 while no banner is shown. */
+	float Opacity() const;
+
+	/** Trail copy 1 is nearest the title. Opacity is 0 for a copy not drawn, and for every copy once the title has landed. */
+	float TrailScale(int32 Copy) const;
+	float TrailOpacity(int32 Copy) const;
+
+	/** Design-unit offset of the title and its trail; zero outside the shake after the landing. */
+	FVector2f ShakeOffset() const;
+
+private:
+	/** The shown kind's intensity; Delivery's while no banner is shown. */
+	const FHudBannerIntensity& Intensity() const;
+
+	float SlamProgress() const;
+	float ScaleAtProgress(float Progress) const;
+};
+
 /** The target rings and their acquisition animation. */
 struct FHudAimState
 {

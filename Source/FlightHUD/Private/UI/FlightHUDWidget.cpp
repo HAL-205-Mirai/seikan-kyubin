@@ -145,6 +145,21 @@ void UFlightHUDWidget::PreviewReset()
 	ResetHud();
 }
 
+void UFlightHUDWidget::PreviewBannerPickup()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::Pickup);
+}
+
+void UFlightHUDWidget::PreviewBannerDelivery()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::Delivery);
+}
+
+void UFlightHUDWidget::PreviewBannerPerfectDelivery()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::PerfectDelivery);
+}
+
 void UFlightHUDWidget::PreviewSweepReadouts()
 {
 	bPreviewSweep = !bPreviewSweep;
@@ -230,8 +245,10 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		// ResetHud would wipe the frame just gathered and fill the energy bar from the default.
 		HudResetForNewSession(Combo, Aim, Instrument, Frame.Energy01);
+		Banner.Reset();
 	}
 	Combo.Tuning = AnimationConfig ? AnimationConfig->Combo : FHudComboTuning();
+	Banner.Tuning = AnimationConfig ? AnimationConfig->Banner : FHudBannerTuning();
 
 	Instrument.Update(Frame.Energy01, InDeltaTime);
 	for (const FHudEventLine& Line : Frame.NewEvents)
@@ -243,6 +260,11 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 		Combo.Settle(Frame.Settle.Score, Frame.Settle.bInterrupt);
 	}
 	Combo.Update(InDeltaTime, Frame.Score, float(Frame.Pool), Frame.Mult);
+	for (const EHudBannerKind Kind : Frame.NewBanners)
+	{
+		Banner.Show(Kind);
+	}
+	Banner.Update(InDeltaTime);
 	if (IsDesignTime() && PreviewSource == EHudPreviewSource::Fixed)
 	{
 		ShowStillDesignerEvents();
@@ -286,6 +308,7 @@ void UFlightHUDWidget::ResetHud()
 {
 	Combo.Reset();
 	Aim.Reset();
+	Banner.Reset();
 	Frame = FHudFrameInput();
 	Instrument.Reset(Frame.Energy01);
 	DemoTime = 0.f;
@@ -293,6 +316,7 @@ void UFlightHUDWidget::ResetHud()
 
 	PendingPreviewEvents.Reset();
 	PendingPreviewSettle.Reset();
+	PendingPreviewBanners.Reset();
 	bPreviewSweep = false;
 	PreviewSweepTime = 0.f;
 	PreviewPool = 0.f;
@@ -331,6 +355,7 @@ FHudFrameInput UFlightHUDWidget::GatherFrameInput(float DeltaTime)
 	}
 
 	In.NewEvents.Append(MoveTemp(PendingPreviewEvents));
+	In.NewBanners.Append(MoveTemp(PendingPreviewBanners));
 	if (PendingPreviewSettle)
 	{
 		In.bSettle = true;

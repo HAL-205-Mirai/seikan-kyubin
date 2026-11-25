@@ -371,3 +371,108 @@ void HudResetForNewSession(FHudComboState& Combo, FHudAimState& Aim, FHudInstrum
 	Aim.Reset();
 	Instrument.Reset(Energy01);
 }
+
+namespace
+{
+	/** A fixed pseudo-random value in [-1, 1] per shake step, so every frame of one step holds the same offset. */
+	float ShakeNoise(float Seed)
+	{
+		return FMath::Frac(FMath::Sin(Seed * 127.1f + 311.7f) * 43758.5453f) * 2.f - 1.f;
+	}
+}
+
+void FHudBannerState::Reset()
+{
+	Kind.Reset();
+	Age = 0.f;
+}
+
+void FHudBannerState::Show(EHudBannerKind InKind)
+{
+	Kind = InKind;
+	Age = 0.f;
+}
+
+void FHudBannerState::Update(float Dt)
+{
+	if (!Kind)
+	{
+		return;
+	}
+	Age += Dt;
+	if (Age >= Tuning.FadeOutStart + Tuning.FadeOutTime)
+	{
+		Reset();
+	}
+}
+
+const FHudBannerIntensity& FHudBannerState::Intensity() const
+{
+	switch (Kind.Get(EHudBannerKind::Delivery))
+	{
+	case EHudBannerKind::Pickup:
+		return Tuning.Pickup;
+	case EHudBannerKind::PerfectDelivery:
+		return Tuning.PerfectDelivery;
+	default:
+		return Tuning.Delivery;
+	}
+}
+
+float FHudBannerState::SlamProgress() const
+{
+	return FMath::Clamp(Age / Tuning.SlamTime, 0.f, 1.f);
+}
+
+float FHudBannerState::ScaleAtProgress(float Progress) const
+{
+	const float Eased = FMath::Pow(FMath::Clamp(Progress, 0.f, 1.f), Tuning.SlamEaseExponent);
+	return FMath::Lerp(Intensity().SlamStartScale, 1.f, Eased);
+}
+
+float FHudBannerState::Scale() const
+{
+	return ScaleAtProgress(SlamProgress());
+}
+
+float FHudBannerState::Opacity() const
+{
+	if (!Kind)
+	{
+		return 0.f;
+	}
+	const float FadeInProgress = Tuning.FadeInTime > 0.f ? FMath::Clamp(Age / Tuning.FadeInTime, 0.f, 1.f) : 1.f;
+	const float FadeIn = FMath::Pow(FadeInProgress, Tuning.FadeInEaseExponent);
+	const float FadeOut = FMath::Clamp((Age - Tuning.FadeOutStart) / Tuning.FadeOutTime, 0.f, 1.f);
+	return FadeIn * (1.f - FadeOut * FadeOut * FadeOut);
+}
+
+float FHudBannerState::TrailScale(int32 Copy) const
+{
+	return ScaleAtProgress(SlamProgress() - Copy * Tuning.TrailLag);
+}
+
+float FHudBannerState::TrailOpacity(int32 Copy) const
+{
+	if (!Kind || Copy < 1 || Copy > Tuning.TrailCount || SlamProgress() >= 1.f)
+	{
+		return 0.f;
+	}
+	return Tuning.TrailOpacityStep * float(Tuning.TrailCount + 1 - Copy) * Opacity();
+}
+
+FVector2f FHudBannerState::ShakeOffset() const
+{
+	const float SinceLanding = Age - Tuning.SlamTime;
+	if (!Kind || SinceLanding < 0.f)
+	{
+		return FVector2f::ZeroVector;
+	}
+	const int32 Step = FMath::FloorToInt32(SinceLanding * Tuning.ShakeStepsPerSecond);
+	if (Step >= Tuning.ShakeSteps)
+	{
+		return FVector2f::ZeroVector;
+	}
+	const float Decay = 1.f - float(Step) / float(Tuning.ShakeSteps);
+	return FVector2f(ShakeNoise(Step * 3.1f + 1.f), ShakeNoise(Step * 5.7f + 10.f)) * Intensity().ShakeAmplitude * Decay;
+}

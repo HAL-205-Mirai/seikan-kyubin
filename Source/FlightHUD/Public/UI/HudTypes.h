@@ -108,6 +108,85 @@ struct FLIGHTHUD_API FHudComboTuning
 	float InterruptShakeAmplitude = 3.f;
 };
 
+/** Which pop-up title the banner above the combo row slams in. */
+enum class EHudBannerKind : uint8
+{
+	Pickup,
+	Delivery,
+	PerfectDelivery,
+};
+
+/** How hard one banner kind lands; a more rewarding event slams from larger and shakes more. */
+USTRUCT(BlueprintType)
+struct FLIGHTHUD_API FHudBannerIntensity
+{
+	GENERATED_BODY()
+
+	/** The title shrinks from this scale to 1 over the slam. */
+	UPROPERTY(EditAnywhere, Category = "Banner", meta = (ClampMin = 1))
+	float SlamStartScale = 3.f;
+
+	/** In design units; 0 lands without a shake. */
+	UPROPERTY(EditAnywhere, Category = "Banner", meta = (ClampMin = 0))
+	float ShakeAmplitude = 4.f;
+};
+
+/** Motion of the banner's slam-in title. Times are seconds from the banner's start, in real time. */
+USTRUCT(BlueprintType)
+struct FLIGHTHUD_API FHudBannerTuning
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Intensity")
+	FHudBannerIntensity Pickup = { 2.f, 0.f };
+
+	UPROPERTY(EditAnywhere, Category = "Intensity")
+	FHudBannerIntensity Delivery = { 3.f, 4.f };
+
+	UPROPERTY(EditAnywhere, Category = "Intensity")
+	FHudBannerIntensity PerfectDelivery = { 3.5f, 6.f };
+
+	/** The title shrinks to scale 1 over this; it lands at the end. */
+	UPROPERTY(EditAnywhere, Category = "Slam", meta = (ClampMin = 0.01))
+	float SlamTime = 0.2f;
+
+	/** Ease-in power of the shrink: higher holds the title large longer, then slams it down faster. */
+	UPROPERTY(EditAnywhere, Category = "Slam", meta = (ClampMin = 1))
+	float SlamEaseExponent = 3.f;
+
+	UPROPERTY(EditAnywhere, Category = "Slam", meta = (ClampMin = 0))
+	float FadeInTime = 0.2f;
+
+	/** Ease-in power of the fade-in: the large title stays faint and turns solid as it lands. */
+	UPROPERTY(EditAnywhere, Category = "Slam", meta = (ClampMin = 1))
+	float FadeInEaseExponent = 2.f;
+
+	/** Copies that trail the shrinking title as its motion blur; they go when it lands. */
+	UPROPERTY(EditAnywhere, Category = "Trail", meta = (ClampMin = 0))
+	int32 TrailCount = 3;
+
+	/** Each copy lags the one before by this share of the slam. */
+	UPROPERTY(EditAnywhere, Category = "Trail", meta = (ClampMin = 0, ClampMax = 1))
+	float TrailLag = 0.14f;
+
+	/** The copy nearest the title has TrailCount times this share of the title's opacity; each further copy one step less. */
+	UPROPERTY(EditAnywhere, Category = "Trail", meta = (ClampMin = 0, ClampMax = 1))
+	float TrailOpacityStep = 0.1f;
+
+	/** The shake holds each random offset for one step of 1 / ShakeStepsPerSecond, decaying to 0 over the steps. */
+	UPROPERTY(EditAnywhere, Category = "Shake", meta = (ClampMin = 0))
+	int32 ShakeSteps = 4;
+
+	UPROPERTY(EditAnywhere, Category = "Shake", meta = (ClampMin = 1))
+	float ShakeStepsPerSecond = 24.f;
+
+	UPROPERTY(EditAnywhere, Category = "Fade Out", meta = (ClampMin = 0))
+	float FadeOutStart = 1.2f;
+
+	UPROPERTY(EditAnywhere, Category = "Fade Out", meta = (ClampMin = 0.01))
+	float FadeOutTime = 0.3f;
+};
+
 /** One score event as handed to the HUD. The HUD only formats it; it never scores. */
 struct FHudEventLine
 {
@@ -182,6 +261,10 @@ struct FHudFrameInput
 	FString Status;
 
 	TArray<FHudEventLine> NewEvents;
+
+	/** Banners triggered this frame, oldest first; the last one is shown. */
+	TArray<EHudBannerKind> NewBanners;
+
 	bool bSettle = false;
 	FHudSettle Settle;
 	TArray<FHudAimRing> Rings;

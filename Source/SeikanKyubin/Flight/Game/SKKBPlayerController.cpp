@@ -1,6 +1,9 @@
 #include "Flight/Game/SKKBPlayerController.h"
 
+#include "Delivery/Presentation/DeliveryHudBanner.h"
+#include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Engine/LocalPlayer.h"
+#include "GameFramework/GameStateBase.h"
 #include "Engine/GameInstance.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -57,6 +60,12 @@ void ASKKBPlayerController::BeginPlay()
 	{
 		return;
 	}
+	const AGameStateBase* GameState = GetWorld()->GetGameState();
+	if (UDeliveryEventsComponent* Events = GameState ? GameState->FindComponentByClass<UDeliveryEventsComponent>() : nullptr)
+	{
+		DeliveryEvents = Events;
+		DeliveryFactHandle = Events->OnFact.AddUObject(this, &ASKKBPlayerController::HandleDeliveryFact);
+	}
 	if (UFlightGraphicsSettings* Graphics = GetFlightGraphicsSettings())
 	{
 		Graphics->EnsureApplied();
@@ -69,6 +78,23 @@ void ASKKBPlayerController::BeginPlay()
 	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
 		Subsystem->AddMappingContext(GlobalContext, InputPriority::Global);
+	}
+}
+
+void ASKKBPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UDeliveryEventsComponent* Events = DeliveryEvents.Get())
+	{
+		Events->OnFact.Remove(DeliveryFactHandle);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ASKKBPlayerController::HandleDeliveryFact(const FDeliveryFact& Fact)
+{
+	if (const TOptional<EHudBannerKind> Banner = DeliveryHudBanner::ForFact(Fact, GetPawn()))
+	{
+		PendingHudBanners.Add(*Banner);
 	}
 }
 
@@ -132,6 +158,7 @@ void ASKKBPlayerController::SetupInputComponent()
 void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 {
 	Out.Mode = bAimHeld ? EHudMode::Aiming : EHudMode::Flight;
+	Out.NewBanners = MoveTemp(PendingHudBanners);
 	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
 		const FFlightTelemetry Telemetry = Ship->GetTelemetry();
