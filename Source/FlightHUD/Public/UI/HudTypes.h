@@ -233,6 +233,52 @@ struct FLIGHTHUD_API FHudRoundIntroTuning
 	float HudRevealTime = 1.f;
 };
 
+/**
+ * The round's closing timeline. Times are seconds from the countdown reaching zero, in game time. The title slams in with
+ * the banner's slam motion at Title's intensity. The closing fades out and the HUD comes back until an ending scene
+ * takes over from it.
+ */
+USTRUCT(BlueprintType)
+struct FLIGHTHUD_API FHudRoundEndTuning
+{
+	GENERATED_BODY()
+
+	/** The rest of the HUD fades out over this from the end. */
+	UPROPERTY(EditAnywhere, Category = "HUD Hide", meta = (ClampMin = 0))
+	float HudHideTime = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Subtitle", meta = (ClampMin = 0))
+	float SubtitleFadeInStart = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Subtitle", meta = (ClampMin = 0))
+	float SubtitleFadeInTime = 0.4f;
+
+	UPROPERTY(EditAnywhere, Category = "Title", meta = (ClampMin = 0))
+	float TitleStart = 1.2f;
+
+	UPROPERTY(EditAnywhere, Category = "Title")
+	FHudBannerIntensity Title = { 3.f, 4.f };
+
+	UPROPERTY(EditAnywhere, Category = "Message", meta = (ClampMin = 0))
+	float MessageFadeInStart = 2.f;
+
+	UPROPERTY(EditAnywhere, Category = "Message", meta = (ClampMin = 0))
+	float MessageFadeInTime = 0.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Fade Out", meta = (ClampMin = 0))
+	float FadeOutStart = 4.f;
+
+	UPROPERTY(EditAnywhere, Category = "Fade Out", meta = (ClampMin = 0))
+	float FadeOutTime = 1.f;
+
+	/** The rest of the HUD fades back in from this time, over HudRevealTime. */
+	UPROPERTY(EditAnywhere, Category = "HUD Reveal", meta = (ClampMin = 0))
+	float HudRevealStart = 5.f;
+
+	UPROPERTY(EditAnywhere, Category = "HUD Reveal", meta = (ClampMin = 0))
+	float HudRevealTime = 1.f;
+};
+
 /** The speed requirement bar's timing, in real time. */
 USTRUCT(BlueprintType)
 struct FLIGHTHUD_API FHudSpeedRequirementTuning
@@ -354,6 +400,9 @@ struct FHudFrameInput
 	/** Seconds since the round opening began, in game time; it keeps counting after the opening. Unset: no opening. */
 	TOptional<float> RoundIntroAgeS;
 	float RoundIntroDurationS = 0.f;
+
+	/** Seconds since the round's countdown reached zero, in game time. Unset: the round has not ended. */
+	TOptional<float> RoundEndAgeS;
 
 	bool bSettle = false;
 	FHudSettle Settle;

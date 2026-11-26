@@ -165,6 +165,10 @@ public:
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewRoundIntro();
 
+	/** Plays the round's closing: the HUD fading out, the closing title and message, and the HUD coming back. */
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewRoundEnd();
+
 	/** Turns on or off a 6 s sweep: heading through 360, each column's value across its scale and 10 % past both ends. */
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewSweepReadouts();
@@ -179,6 +183,10 @@ public:
 	const FHudBannerState& GetBanner() const { return Banner; }
 	const FHudSpeedRequirementState& GetSpeedRequirement() const { return SpeedRequirement; }
 	const FHudRoundIntroState& GetRoundIntro() const { return RoundIntro; }
+	const FHudRoundEndState& GetRoundEnd() const { return RoundEnd; }
+
+	/** The opacity of every element that follows the round: the opening's reveal times the closing's visibility. */
+	float GetHudReveal() const { return RoundIntro.HudReveal() * RoundEnd.HudVisibility(); }
 	const FHudMetrics& GetMetrics() const { return Metrics; }
 	const UHudScoreWidget* GetScoreWidget() const { return Score; }
 
@@ -260,6 +268,7 @@ private:
 	FHudBannerState Banner;
 	FHudSpeedRequirementState SpeedRequirement;
 	FHudRoundIntroState RoundIntro;
+	FHudRoundEndState RoundEnd;
 
 	float DemoTime = 0.f;
 	float LastDemoTime = 0.f;
@@ -276,4 +285,5 @@ private:
 	bool bPreviewSweep = false;
 	float PreviewSweepTime = 0.f;
 	TOptional<float> PreviewRoundIntroAge;
+	TOptional<float> PreviewRoundEndAge;
 };

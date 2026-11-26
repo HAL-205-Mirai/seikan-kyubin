@@ -256,6 +256,44 @@ private:
 	float TitleAge() const;
 };
 
+/**
+ * The round's closing: the rest of the HUD fades out, the shift title and the closing message come over the view and
+ * fade out, then the HUD comes back. The game feeds its age every frame, so it follows game time.
+ */
+struct FHudRoundEndState
+{
+	FHudRoundEndTuning Tuning;
+
+	/** The banner's slam motion; the title lands with Tuning.Title's intensity. */
+	FHudBannerTuning Slam;
+
+	/** Seconds since the countdown reached zero; unset before the end. */
+	TOptional<float> Age;
+
+	void Update(const TOptional<float>& InAge) { Age = InAge; }
+
+	bool IsShown() const;
+
+	float SubtitleOpacity() const;
+
+	float TitleScale() const;
+	float TitleOpacity() const;
+	float TitleTrailScale(int32 Copy) const;
+	float TitleTrailOpacity(int32 Copy) const;
+	FVector2f TitleShakeOffset() const;
+
+	float MessageOpacity() const;
+
+	/** The rest of the HUD: 1 before the end, fading out, hidden through the closing, then easing back in to 1. */
+	float HudVisibility() const;
+
+private:
+	/** Eases a part in from Start over Time, times the closing's fade-out; 0 when the closing is not shown. */
+	float PartOpacity(float Start, float Time) const;
+	float ClosingFade() const;
+	float TitleAge() const;
+};
+
 /** The target rings and their acquisition animation. */
 struct FHudAimState
 {

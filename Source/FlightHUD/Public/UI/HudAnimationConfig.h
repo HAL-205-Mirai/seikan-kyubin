@@ -23,4 +23,7 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "HUD")
 	FHudRoundIntroTuning RoundIntro;
+
+	UPROPERTY(EditAnywhere, Category = "HUD")
+	FHudRoundEndTuning RoundEnd;
 };

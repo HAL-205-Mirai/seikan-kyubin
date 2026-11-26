@@ -52,6 +52,8 @@ namespace
 	constexpr float PreviewRoundIntroDuration = 5.f;
 	/** The preview opening ends this long after its end, once the HUD's reveal is over. */
 	constexpr float PreviewRoundIntroTail = 2.f;
+	/** The preview closing ends after the default timeline's HUD has come back, plus a second. */
+	constexpr float PreviewRoundEndLength = 7.f;
 
 	/** Slate draws no glyph for a typeface name the family does not have, so take the family's own first name. */
 	FName FirstTypefaceName(const FCompositeFont* Composite)
@@ -178,6 +180,11 @@ void UFlightHUDWidget::PreviewRoundIntro()
 	PreviewRoundIntroAge = 0.f;
 }
 
+void UFlightHUDWidget::PreviewRoundEnd()
+{
+	PreviewRoundEndAge = 0.f;
+}
+
 void UFlightHUDWidget::PreviewSweepReadouts()
 {
 	bPreviewSweep = !bPreviewSweep;
@@ -272,6 +279,9 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	RoundIntro.Tuning = AnimationConfig ? AnimationConfig->RoundIntro : FHudRoundIntroTuning();
 	RoundIntro.Slam = Banner.Tuning;
 	RoundIntro.Update(Frame.RoundIntroAgeS, Frame.RoundIntroDurationS);
+	RoundEnd.Tuning = AnimationConfig ? AnimationConfig->RoundEnd : FHudRoundEndTuning();
+	RoundEnd.Slam = Banner.Tuning;
+	RoundEnd.Update(Frame.RoundEndAgeS);
 
 	Instrument.Update(Frame.Energy01, InDeltaTime);
 	for (const FHudEventLine& Line : Frame.NewEvents)
@@ -324,7 +334,7 @@ void UFlightHUDWidget::UpdateTextBlocks()
 	{
 		if (Text)
 		{
-			Text->SetRenderOpacity(RoundIntro.HudReveal());
+			Text->SetRenderOpacity(GetHudReveal());
 		}
 	}
 	SetIfChanged(ModeText, Frame.Mode == EHudMode::FreeCam ? TEXT("FREE CAM / SHIP PARKED") : TEXT("NAV / CARGO DELIVERY"));
@@ -344,6 +354,8 @@ void UFlightHUDWidget::ResetHud()
 	Frame = FHudFrameInput();
 	RoundIntro.Update(Frame.RoundIntroAgeS, Frame.RoundIntroDurationS);
 	PreviewRoundIntroAge.Reset();
+	RoundEnd.Update(Frame.RoundEndAgeS);
+	PreviewRoundEndAge.Reset();
 	Instrument.Reset(Frame.Energy01);
 	DemoTime = 0.f;
 	LastDemoTime = 0.f;
@@ -397,6 +409,17 @@ FHudFrameInput UFlightHUDWidget::GatherFrameInput(float DeltaTime)
 		if (*PreviewRoundIntroAge > PreviewRoundIntroDuration + PreviewRoundIntroTail)
 		{
 			PreviewRoundIntroAge.Reset();
+		}
+	}
+
+	if (PreviewRoundEndAge && IsPreview())
+	{
+		*PreviewRoundEndAge += DeltaTime;
+		In.RoundEndAgeS = PreviewRoundEndAge;
+		In.RoundTimeLeftS = 0.f;
+		if (*PreviewRoundEndAge > PreviewRoundEndLength)
+		{
+			PreviewRoundEndAge.Reset();
 		}
 	}
 

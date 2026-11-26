@@ -700,3 +700,76 @@ float FHudRoundIntroState::TitleAge() const
 {
 	return Age.Get(0.f) - Tuning.TitleStart;
 }
+
+bool FHudRoundEndState::IsShown() const
+{
+	return Age && *Age < Tuning.FadeOutStart + Tuning.FadeOutTime;
+}
+
+float FHudRoundEndState::SubtitleOpacity() const
+{
+	return PartOpacity(Tuning.SubtitleFadeInStart, Tuning.SubtitleFadeInTime);
+}
+
+float FHudRoundEndState::TitleScale() const
+{
+	return FHudSlamIn::Scale(Slam, Tuning.Title, TitleAge());
+}
+
+float FHudRoundEndState::TitleOpacity() const
+{
+	return IsShown() && TitleAge() >= 0.f ? FHudSlamIn::FadeIn(Slam, TitleAge()) * ClosingFade() : 0.f;
+}
+
+float FHudRoundEndState::TitleTrailScale(int32 Copy) const
+{
+	return FHudSlamIn::TrailScale(Slam, Tuning.Title, TitleAge(), Copy);
+}
+
+float FHudRoundEndState::TitleTrailOpacity(int32 Copy) const
+{
+	return FHudSlamIn::TrailShare(Slam, TitleAge(), Copy) * TitleOpacity();
+}
+
+FVector2f FHudRoundEndState::TitleShakeOffset() const
+{
+	return IsShown() ? FHudSlamIn::ShakeOffset(Slam, Tuning.Title, TitleAge()) : FVector2f::ZeroVector;
+}
+
+float FHudRoundEndState::MessageOpacity() const
+{
+	return PartOpacity(Tuning.MessageFadeInStart, Tuning.MessageFadeInTime);
+}
+
+float FHudRoundEndState::HudVisibility() const
+{
+	if (!Age)
+	{
+		return 1.f;
+	}
+	if (*Age < Tuning.HudRevealStart)
+	{
+		return FadeOutFrom(*Age, 0.f, Tuning.HudHideTime);
+	}
+	return Tuning.HudRevealTime > 0.f ? FHudEase::CubicOut((*Age - Tuning.HudRevealStart) / Tuning.HudRevealTime) : 1.f;
+}
+
+float FHudRoundEndState::PartOpacity(float Start, float Time) const
+{
+	if (!IsShown())
+	{
+		return 0.f;
+	}
+	const float FadeIn = Time > 0.f ? FHudEase::CubicOut((*Age - Start) / Time) : float(*Age >= Start);
+	return FadeIn * ClosingFade();
+}
+
+float FHudRoundEndState::ClosingFade() const
+{
+	return FadeOutFrom(Age.Get(0.f), Tuning.FadeOutStart, Tuning.FadeOutTime);
+}
+
+float FHudRoundEndState::TitleAge() const
+{
+	return Age.Get(0.f) - Tuning.TitleStart;
+}
