@@ -22,7 +22,7 @@ namespace FHudFormat
 	FString Radius(float Distance);
 
 	/** Floor, with thousands separators. */
-	FString Score(float Value);
+	FLIGHTHUD_API FString Score(float Value);
 
 	FString Mult(float Value);
 	FString Ghost(float Value);
