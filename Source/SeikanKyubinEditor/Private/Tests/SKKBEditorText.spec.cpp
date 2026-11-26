@@ -548,6 +548,110 @@ void FSKKBEditorTextSpec::Define()
 		CheckTitle(TEXT("Glow"), JapaneseGlowText, EnglishGlow);
 	});
 
+	It("shows Japanese for the planet collision rows and group", [this]()
+	{
+		// A hard check for the five planet contact fields and their group (#70): the compiled ja .locres must hold exactly
+		// the chosen text, so an empty, stale or English entry fails here, where the completeness test below only warns.
+		// Like the Part Motion pin above, the Japanese literals here are the chosen text; the shipped copy is the .po files.
+		FSKKBJapaneseTargets Targets;
+		Targets.Load(FPaths::ProjectContentDir());
+		TestTrue(TEXT("the Japanese property-name resource loads"), Targets.bPropertyNameTargetLoaded);
+		TestTrue(TEXT("the Japanese tooltip resource loads"), Targets.bToolTipTargetLoaded);
+		TestTrue(TEXT("the Japanese editor-text resource loads"), Targets.bEditorTextTargetLoaded);
+
+		struct FPlanetField
+		{
+			const TCHAR* FieldName;
+			const TCHAR* JapaneseName;
+			const TCHAR* JapaneseToolTip;
+			const TCHAR* EnglishToolTip;
+		};
+		// The tooltips state the rule and name stars too: the five numbers apply to planets and stars alike.
+		static const FPlanetField PlanetFields[] =
+		{
+			{ TEXT("PlanetBounce"), TEXT("惑星バウンス係数"),
+				TEXT("惑星や恒星にぶつかったとき、表面に垂直な接近速度のうち外向きに跳ね返す割合（0～1）。"),
+				TEXT("The fraction of the approach speed along the surface normal sent back outward, for planets and stars.") },
+			{ TEXT("PlanetSlideKeep"), TEXT("惑星衝突時の表面速度保持率"),
+				TEXT("惑星や恒星から跳ね返るとき、表面に沿った速度を残す割合（0～1）。"),
+				TEXT("The fraction of surface-parallel speed kept when the ship bounces off a planet or a star.") },
+			{ TEXT("PlanetMinBounceSpeedMs"), TEXT("惑星バウンス最低速度 (m/s)"),
+				TEXT("惑星や恒星にこれより遅く近づいたときは跳ね返らず、表面に沿って滑る。"),
+				TEXT("Below this approach speed, m/s, the ship slides along a planet or a star instead of bouncing.") },
+			{ TEXT("PlanetMaxBounceSpeedMs"), TEXT("惑星バウンス最大速度 (m/s)"),
+				TEXT("惑星や恒星から跳ね返る速度の上限。"),
+				TEXT("The maximum bounce speed off a planet or a star, m/s.") },
+			{ TEXT("PlanetBounceCooldownSeconds"), TEXT("惑星バウンス間隔 (秒)"),
+				TEXT("一度跳ね返った後、この時間内に同じ惑星や恒星にまた触れても跳ね返らず滑る。"),
+				TEXT("After a bounce, contacts with the same planet or star slide without bouncing for this many seconds.") },
+		};
+
+		FInternationalization& I18N = FInternationalization::Get();
+		I18N.SetCurrentCulture(TEXT("ja"));
+		const bool bUseLocalizedPropertyNames = SKKBShouldUseLocalizedPropertyNames();
+		for (const FPlanetField& Field : PlanetFields)
+		{
+			const FProperty* Property = USKKBShipTuning::StaticClass()->FindPropertyByName(FName(Field.FieldName));
+			if (!TestNotNull(*FString::Printf(TEXT("%s exists"), Field.FieldName), Property))
+			{
+				continue;
+			}
+
+			const FText Name = Property->GetDisplayNameText();
+			FString Translation;
+			if (TestTrue(*FString::Printf(TEXT("%s has a compiled Japanese name"), Field.FieldName),
+				Targets.FindTranslation(Name, Translation)))
+			{
+				TestEqualSensitive(*FString::Printf(TEXT("%s: the compiled Japanese name"), Field.FieldName),
+					Translation, FString(Field.JapaneseName));
+			}
+			if (bUseLocalizedPropertyNames)
+			{
+				TestEqualSensitive(*FString::Printf(TEXT("%s shows the Japanese name"), Field.FieldName),
+					Name.ToString(), FString(Field.JapaneseName));
+			}
+
+			// The panel shows the customization's LOCTEXT override for a row that has one, not the metadata tooltip.
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(Property);
+			const FText ToolTip = Override.IsEmpty() ? Property->GetToolTipText() : Override;
+			if (TestTrue(*FString::Printf(TEXT("%s has a compiled Japanese tooltip"), Field.FieldName),
+				Targets.FindTranslation(ToolTip, Translation)))
+			{
+				TestEqualSensitive(*FString::Printf(TEXT("%s: the compiled Japanese tooltip"), Field.FieldName),
+					Translation, FString(Field.JapaneseToolTip));
+			}
+			TestEqualSensitive(*FString::Printf(TEXT("%s shows the Japanese tooltip"), Field.FieldName),
+				ToolTip.ToString(), FString(Field.JapaneseToolTip));
+		}
+
+		// The group the five rows sit in, under Body.
+		const FText Group = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::SKKBBodyCategory, FName(TEXT("PlanetCollision")));
+		FString GroupTranslation;
+		if (TestTrue(TEXT("the Planet Collision group has a compiled Japanese title"),
+			Targets.FindTranslation(Group, GroupTranslation)))
+		{
+			TestEqualSensitive(TEXT("the Planet Collision group: the compiled Japanese title"),
+				GroupTranslation, FString(TEXT("惑星衝突")));
+		}
+		TestEqualSensitive(TEXT("the Planet Collision group shows its Japanese title"),
+			Group.ToString(), FString(TEXT("惑星衝突")));
+		I18N.SetCurrentCulture(TEXT("en"));
+		for (const FPlanetField& Field : PlanetFields)
+		{
+			if (const FProperty* Property = USKKBShipTuning::StaticClass()->FindPropertyByName(FName(Field.FieldName)))
+			{
+				const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(Property);
+				const FText ToolTip = Override.IsEmpty() ? Property->GetToolTipText() : Override;
+				TestEqualSensitive(*FString::Printf(TEXT("%s shows the English tooltip that states the rule"), Field.FieldName),
+					ToolTip.ToString(), FString(Field.EnglishToolTip));
+			}
+		}
+		TestEqualSensitive(TEXT("the Planet Collision group is titled Planet Collision in English"),
+			SKKBTuningLayout::GetShipSubgroupTitle(SKKBTuningLayout::SKKBBodyCategory, FName(TEXT("PlanetCollision"))).ToString(),
+			FString(TEXT("Planet Collision")));
+	});
+
 	It("warns about every tuning field without Japanese", [this]()
 	{
 		// Check the compiled ja targets, not the live table: the property-name target is loaded only when

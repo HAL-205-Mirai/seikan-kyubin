@@ -3,6 +3,7 @@
 #include "FlightBodyParams.h"
 #include "FlightControlParams.h"
 #include "Ship/SKKBShipTuning.h"
+#include "World/PlanetContactMath.h"
 #include "Ship/Tests/SKKBShipTuningDefaultsTestTypes.h"
 #include "UObject/UnrealType.h"
 
@@ -36,6 +37,11 @@ namespace
 		{ TEXT("ModelRadiusM"), 2.6 },
 		{ TEXT("ModelYawDeg"), -90.0 },
 		{ TEXT("CollisionRadiusM"), 1.0 },
+		{ TEXT("PlanetBounce"), 0.55 },
+		{ TEXT("PlanetSlideKeep"), 0.92 },
+		{ TEXT("PlanetMinBounceSpeedMs"), 2.0 },
+		{ TEXT("PlanetMaxBounceSpeedMs"), 10.0 },
+		{ TEXT("PlanetBounceCooldownSeconds"), 1.5 },
 		// The speed effects (#40): the wing tip trails, then the speed lines, in declaration order.
 		{ TEXT("TrailMinSpeedMs"), 20.0 },
 		{ TEXT("TrailFullSpeedMs"), 60.0 },
@@ -340,6 +346,22 @@ END_DEFINE_SPEC(FSKKBShipTuningDefaultsSpec)
 
 void FSKKBShipTuningDefaultsSpec::Define()
 {
+	It("converts the planet collision numbers to cm/s", [this]()
+	{
+		USKKBShipTuning* Tuning = NewObject<USKKBShipTuning>();
+		Tuning->PlanetBounce = 0.5f;
+		Tuning->PlanetSlideKeep = 0.75f;
+		Tuning->PlanetMinBounceSpeedMs = 3.f;
+		Tuning->PlanetMaxBounceSpeedMs = 12.f;
+		Tuning->PlanetBounceCooldownSeconds = 2.f;
+		const PlanetContactMath::FParams Params = Tuning->GetPlanetContactParams();
+		TestEqual(TEXT("bounce"), Params.Bounce, 0.5);
+		TestEqual(TEXT("slide keep"), Params.SlideKeep, 0.75);
+		TestEqual(TEXT("minimum speed in cm/s"), Params.MinBounceSpeedCmS, 300.0);
+		TestEqual(TEXT("maximum speed in cm/s"), Params.MaxBounceSpeedCmS, 1200.0);
+		TestEqual(TEXT("cooldown"), Params.BounceCooldownS, 2.0);
+	});
+
 	It("keeps every C++ default the designers' asset falls back to", [this]()
 	{
 		const USKKBShipTuning* ClassDefaults = GetDefault<USKKBShipTuning>();

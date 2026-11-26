@@ -38,6 +38,11 @@ namespace
 		{ TEXT("ModelRadiusM"), TEXT("Size"), nullptr },
 		{ TEXT("ModelYawDeg"), TEXT("Size"), nullptr },
 		{ TEXT("CollisionRadiusM"), TEXT("Size"), nullptr },
+		{ TEXT("PlanetBounce"), TEXT("SKKBBody"), TEXT("PlanetCollision") },
+		{ TEXT("PlanetSlideKeep"), TEXT("SKKBBody"), TEXT("PlanetCollision") },
+		{ TEXT("PlanetMinBounceSpeedMs"), TEXT("SKKBBody"), TEXT("PlanetCollision") },
+		{ TEXT("PlanetMaxBounceSpeedMs"), TEXT("SKKBBody"), TEXT("PlanetCollision") },
+		{ TEXT("PlanetBounceCooldownSeconds"), TEXT("SKKBBody"), TEXT("PlanetCollision") },
 		// The speed effects (#40): the wing tip trails, then the speed lines.
 		{ TEXT("TrailMinSpeedMs"), TEXT("Effects"), TEXT("Trail") },
 		{ TEXT("TrailFullSpeedMs"), TEXT("Effects"), TEXT("Trail") },
@@ -531,7 +536,7 @@ void FSKKBTuningLayoutSpec::Define()
 		Check(TEXT("UnlistedValue"), SKKBTuningLayout::BodyStructMember, TEXT("SKKBBody"), TEXT("Other"));
 	});
 
-	It("orders the ship categories and the Effects subgroups", [this]()
+	It("orders the ship categories and their subgroups", [this]()
 	{
 		const TArrayView<const FName> Categories = SKKBTuningLayout::GetShipCategories();
 		const FName ExpectedCategories[] = {
@@ -557,6 +562,28 @@ void FSKKBTuningLayoutSpec::Define()
 		{
 			TestEqualSensitive(*FString::Printf(TEXT("Effects subgroup %d"), Index),
 				EffectsSubgroups[Index].ToString(), ExpectedEffectsSubgroups[Index].ToString());
+		}
+
+		const TArrayView<const FName> BodySubgroups =
+			SKKBTuningLayout::GetShipSubgroups(SKKBTuningLayout::SKKBBodyCategory);
+		const FName ExpectedBodySubgroups[] = {
+			FName(TEXT("Frame")), FName(TEXT("Input")), FName(TEXT("CameraProbe")),
+			FName(TEXT("Contact")), FName(TEXT("PlanetCollision"))
+		};
+		TestEqual(TEXT("the Body subgroup count"), BodySubgroups.Num(),
+			static_cast<int32>(UE_ARRAY_COUNT(ExpectedBodySubgroups)));
+		for (int32 Index = 0;
+			Index < BodySubgroups.Num() && Index < static_cast<int32>(UE_ARRAY_COUNT(ExpectedBodySubgroups)); ++Index)
+		{
+			TestEqualSensitive(*FString::Printf(TEXT("Body subgroup %d"), Index),
+				BodySubgroups[Index].ToString(), ExpectedBodySubgroups[Index].ToString());
+		}
+		const FText PlanetTitle = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::SKKBBodyCategory, FName(TEXT("PlanetCollision")));
+		const FString* PlanetTitleSource = FTextInspector::GetSourceString(PlanetTitle);
+		if (TestNotNull(TEXT("Planet Collision title source"), PlanetTitleSource))
+		{
+			TestEqualSensitive(TEXT("Planet Collision English title"), *PlanetTitleSource, FString(TEXT("Planet Collision")));
 		}
 
 		const TArrayView<const FName> ModelMotionSubgroups =
@@ -693,7 +720,7 @@ void FSKKBTuningLayoutSpec::Define()
 			CollidingGroup != nullptr && *CollidingGroup == FName(TEXT("Other")));
 	});
 
-	It("generates the scout model's motion and glow rows in their groups", [this]()
+	It("generates the scout model and planet collision rows in their groups", [this]()
 	{
 		USKKBShipTuning* Tuning = NewObject<USKKBShipTuning>(GetTransientPackage());
 		if (!TestNotNull(TEXT("the ship tuning"), Tuning))
@@ -741,6 +768,12 @@ void FSKKBTuningLayoutSpec::Define()
 			TestTrue(*FString::Printf(TEXT("%s is in the %s group"), FieldName, ExpectedGroup),
 				Group != nullptr && *Group == FName(ExpectedGroup));
 		};
+
+		CheckField(TEXT("PlanetBounce"), TEXT("SKKBBody"), TEXT("PlanetCollision"));
+		CheckField(TEXT("PlanetSlideKeep"), TEXT("SKKBBody"), TEXT("PlanetCollision"));
+		CheckField(TEXT("PlanetMinBounceSpeedMs"), TEXT("SKKBBody"), TEXT("PlanetCollision"));
+		CheckField(TEXT("PlanetMaxBounceSpeedMs"), TEXT("SKKBBody"), TEXT("PlanetCollision"));
+		CheckField(TEXT("PlanetBounceCooldownSeconds"), TEXT("SKKBBody"), TEXT("PlanetCollision"));
 
 		// The eight Part Motion fields: the wings, then the radar.
 		CheckField(TEXT("WingSwingMaxDeg"), TEXT("ModelMotion"), TEXT("WingSwing"));

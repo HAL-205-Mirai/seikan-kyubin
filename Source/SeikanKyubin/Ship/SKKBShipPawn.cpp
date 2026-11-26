@@ -1,9 +1,6 @@
 #include "Ship/SKKBShipPawn.h"
 
 #include "Camera/CameraComponent.h"
-#include "Chaos/PhysicsObjectInternalInterface.h"
-#include "Chaos/PBDRigidsEvolution.h"
-#include "Chaos/SimCallbackObject.h"
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoRing.h"
 #include "Cargo/CargoTargetingComponent.h"
@@ -31,11 +28,15 @@
 #include "Physics/Experimental/PhysScene_Chaos.h"
 #include "PBDRigidsSolver.h"
 #include "Score/SKKBScoreComponent.h"
+#include "Ship/SKKBPlanetContact.h"
+#include "Ship/SKKBShipContactCallback.h"
 #include "Ship/SKKBShipGlowComponent.h"
 #include "Ship/SKKBShipLightRigComponent.h"
 #include "Ship/SKKBShipLog.h"
 #include "Ship/SKKBShipModelMotionComponent.h"
 #include "Ship/SKKBSpeedFxComponent.h"
+#include "Stellar/Planet.h"
+#include "Stellar/Star.h"
 #include "Stellar/StellarCollision.h"
 #include "Stellar/StellarSystemActor.h"
 #include "UObject/ConstructorHelpers.h"
@@ -43,142 +44,13 @@
 #include "World/WorldBoundaryMath.h"
 #include "World/WorldBoundaryVisualComponent.h"
 
-struct FWorldBoundaryInput : Chaos::FSimCallbackInput
+// The game side of the planet contact. Behind a pointer in the header, so the pawn's header does not need the helpers' types.
+struct FSKKBPlanetContactGameState
 {
-	mutable Chaos::FConstPhysicsObjectHandle Object = nullptr;
-	WorldBoundaryMath::FBoundary Boundary;
-	FVector SphereOffset = FVector::ZeroVector;
-	double Radius = 0.0;
-	uint32 Generation = 0;
-	void Reset() { Object = nullptr; }
-};
-
-struct FWorldBoundaryOutput : Chaos::FSimCallbackOutput
-{
-	void Reset() {}
-};
-
-struct FWorldBoundaryContact
-{
-	FVector Point;
-	double SimTime;
-};
-
-class FWorldBoundaryCallback : public Chaos::TSimCallbackObject<FWorldBoundaryInput, FWorldBoundaryOutput,
-	Chaos::ESimCallbackOptions::Presimulate | Chaos::ESimCallbackOptions::PostSolve | Chaos::ESimCallbackOptions::PhysicsObjectUnregister>
-{
-	FWorldBoundaryInput State;
-	FWorldBoundaryInput ExternalState;
-	WorldBoundaryMath::FContactState Contact;
-	FCriticalSection ContactLock;
-	TArray<FWorldBoundaryContact> PendingContacts;
-	uint32 Generation = 0;
-
-	void WriteInput()
-	{
-		FWorldBoundaryInput* Input = GetProducerInputData_External();
-		Input->Object = ExternalState.Object;
-		Input->Boundary = ExternalState.Boundary;
-		Input->SphereOffset = ExternalState.SphereOffset;
-		Input->Radius = ExternalState.Radius;
-		Input->Generation = Generation;
-	}
-
-public:
-	void Initialize(Chaos::FConstPhysicsObjectHandle Object, const WorldBoundaryMath::FBoundary& Boundary,
-		const FVector& SphereOffset, double Radius)
-	{
-		ExternalState.Object = Object;
-		ExternalState.Boundary = Boundary;
-		ExternalState.SphereOffset = SphereOffset;
-		ExternalState.Radius = Radius;
-		WriteInput();
-	}
-
-	bool Matches(Chaos::FConstPhysicsObjectHandle Object, const WorldBoundaryMath::FBoundary& Boundary,
-		const FVector& SphereOffset, double Radius) const
-	{
-		const auto& Previous = ExternalState.Boundary;
-		return ExternalState.Object == Object && ExternalState.Radius == Radius && ExternalState.SphereOffset == SphereOffset
-			&& Previous.Shape == Boundary.Shape && Previous.Centre == Boundary.Centre
-			&& Previous.Rotation == Boundary.Rotation && Previous.Extent == Boundary.Extent && Previous.Height == Boundary.Height;
-	}
-
-	void InvalidateContacts()
-	{
-		{
-			FScopeLock Lock(&ContactLock);
-			++Generation;
-			PendingContacts.Reset();
-		}
-		WriteInput();
-	}
-
-	void ConsumeContacts(TArray<FWorldBoundaryContact>& OutContacts)
-	{
-		FScopeLock Lock(&ContactLock);
-		Swap(OutContacts, PendingContacts);
-	}
-
-private:
-	virtual FName GetFNameForStatId() const override { return FName(TEXT("WorldBoundary")); }
-
-	virtual void OnPreSimulate_Internal() override
-	{
-		if (const FWorldBoundaryInput* Input = GetConsumerInput_Internal())
-		{
-			State.Object = Input->Object;
-			State.Boundary = Input->Boundary;
-			State.SphereOffset = Input->SphereOffset;
-			State.Radius = Input->Radius;
-			if (State.Generation != Input->Generation)
-			{
-				State.Generation = Input->Generation;
-				Contact.Reset();
-			}
-		}
-	}
-
-	virtual void OnPhysicsObjectUnregistered_Internal(Chaos::FConstPhysicsObjectHandle Object) override
-	{
-		if (State.Object == Object) State.Object = nullptr;
-		if (const FWorldBoundaryInput* Input = GetConsumerInput_Internal(); Input && Input->Object == Object) Input->Object = nullptr;
-	}
-
-	virtual void OnPostSolve_Internal() override
-	{
-		if (!State.Object) return;
-		auto Interface = Chaos::FPhysicsObjectInternalInterface::GetRead();
-		Chaos::FPBDRigidParticleHandle* Particle = Interface.GetRigidParticle(State.Object);
-		if (!Particle || !Particle->IsDynamic() || Particle->Disabled()) return;
-		FVector Position = Particle->GetP();
-		FVector Velocity = Particle->GetV();
-		const FVector Centre = Position + Particle->GetQ().RotateVector(State.SphereOffset);
-		if (WorldBoundaryMath::ConstrainBody(State.Boundary, State.Radius, State.SphereOffset,
-			Particle->CenterOfMass(), Particle->GetQ(), Particle->GetW(), Position, Velocity))
-		{
-			FVector Point;
-			if (Contact.Sample(State.Boundary, State.Radius, Centre, Point))
-			{
-				FScopeLock Lock(&ContactLock);
-				if (State.Generation == Generation)
-				{
-					if (PendingContacts.Num() == 32) PendingContacts.RemoveAt(0);
-					PendingContacts.Add({Point, GetSimTime_Internal()});
-				}
-			}
-			if (Position != Particle->GetP() || Velocity != Particle->GetV())
-			{
-				auto* Evolution = static_cast<Chaos::FPBDRigidsSolver*>(GetSolver())->GetEvolution();
-				Evolution->GetParticles().MarkTransientDirtyParticle(Particle);
-				Evolution->WakeParticle(Particle);
-				Particle->SetP(Position);
-				Particle->SetV(Velocity);
-				Particle->UpdateWorldSpaceState(Chaos::FRigidTransform3(Particle->GetP(), Particle->GetQ()), Chaos::FVec3(0));
-				Evolution->DirtyParticle(*Particle);
-			}
-		}
-	}
+	SKKBPlanetContact::FTracker Tracker;
+#if SKKB_PLANET_CONTACT_DEV_TOOLS
+	SKKBShipContact::FAlignmentLog Alignment;
+#endif
 };
 
 namespace
@@ -187,6 +59,21 @@ namespace
 	{
 		const APlayerController* PC = Cast<APlayerController>(Controller);
 		return PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr;
+	}
+
+	// Whether the world has anything planet contact could act on. A ship whose body cannot give the contact callback its
+	// sphere only has something to report when there is a planet or a star to touch.
+	bool WorldHasStellarBodies(const UWorld& World)
+	{
+		for (const APlanet* Planet : TActorRange<APlanet>(&World))
+		{
+			if (Planet) return true;
+		}
+		for (const AStar* Star : TActorRange<AStar>(&World))
+		{
+			if (Star) return true;
+		}
+		return false;
 	}
 }
 
@@ -315,26 +202,136 @@ void ASKKBShipPawn::BeginPlay()
 	SpawnCargoRing();
 }
 
-void ASKKBShipPawn::RefreshWorldBoundary()
+bool ASKKBShipPawn::EnsureContactCallback()
 {
+	if (ContactCallback) return true;
 	FPhysScene* Scene = GetWorld()->GetPhysicsScene();
 	Chaos::FPhysicsSolver* Solver = Scene ? Scene->GetSolver() : nullptr;
-	if (!Solver) return;
-	if (!BoundaryCallback)
+	if (!Solver) return false;
+	ContactCallback = Solver->CreateAndRegisterSimCallbackObject_External<FSKKBShipContactCallback>();
+	PlanetContactState = MakeShared<FSKKBPlanetContactGameState>();
+	// StartPhysics fires this after every pre-physics tick (the planets and stars have moved) and before it submits the
+	// advance, so the sample is taken after the bodies' move, whenever they were spawned or rebuilt this frame.
+	PhysScenePreTickHandle = Scene->OnPhysScenePreTick.AddUObject(this, &ASKKBShipPawn::HandlePhysScenePreTick);
+	return true;
+}
+
+void ASKKBShipPawn::HandlePhysScenePreTick(FPhysScene_Chaos* Scene, float DeltaSeconds)
+{
+	Chaos::FPhysicsSolver* Solver = Scene ? Scene->GetSolver() : nullptr;
+	if (!ContactCallback || !PlanetContactState || !Solver) return;
+	// The sim time at the end of this game frame, on the clock the callback's GetSimTime_Internal() counts: the time the
+	// solver has already been given (GetExternalTime_External), plus its fixed-step remainder (GetAccumulatedTime), plus
+	// the frame this pre-tick is about to submit.
+	const double SampleTime = Solver->GetMarshallingManager().GetExternalTime_External()
+		+ Solver->GetAccumulatedTime() + DeltaSeconds;
+	// DeltaSeconds is the physics delta, clamped by the engine; the world's delta is the game frame the planets moved by.
+	SKKBShipContact::FSnapshot Snapshot;
+	SKKBPlanetContact::Collect(*GetWorld(), DeltaSeconds, GetWorld()->GetDeltaSeconds(), SampleTime,
+		PlanetContactState->Tracker, Snapshot);
+#if SKKB_PLANET_CONTACT_DEV_TOOLS
+	if (SKKBShipContact::IsAlignmentLogEnabled())
 	{
-		BoundaryCallback = Solver->CreateAndRegisterSimCallbackObject_External<FWorldBoundaryCallback>();
+		if (const TOptional<SKKBShipContact::FAlignmentReport> Report = PlanetContactState->Alignment.Add(Snapshot))
+		{
+			UE_LOG(LogSKKBShip, Log, TEXT("%s: planet contact alignment: worst %.3f cm (token %u, %.1f cm/s) over %d comparisons in %.2f s"),
+				*GetName(), Report->WorstErrorCm, Report->WorstToken, Report->WorstSpeedCmS, Report->Samples, Report->WindowS);
+		}
 	}
+#endif
+	ContactCallback->SetBodies(GetShipNumbers()->GetPlanetContactParams(), MoveTemp(Snapshot), SKKBShipContact::IsBodyStageEnabled());
+}
+
+// The ship's single collision sphere, for both stages of the contact callback. RefreshWorldBoundary runs it every Tick,
+// so a ship whose body has no usable sphere (no mesh, a box, a scaled-unevenly body) logs "planet contact disabled" at
+// Error once, but only in a world whose actors are initialized for play and that has a planet or a star
+// (WorldHasStellarBodies). A bare-world spec that initializes its actors and spawns a
+// planet or a star next to a ship without a single-sphere body (/Game/Ship/SM_SKKBShipCollision) therefore gets an
+// Error, and the automation runner fails it: give such a ship the collision mesh, or expect the error.
+bool ASKKBShipPawn::GetCollisionSphere(Chaos::FPhysicsObjectHandle& OutObject, SKKBShipContact::FShipSphere& OutSphere,
+	const TCHAR*& OutError) const
+{
+	const UStaticMesh* Mesh = Body->GetStaticMesh();
+	const UBodySetup* Setup = Mesh ? Mesh->GetBodySetup() : nullptr;
+	const FVector Scale = Body->GetComponentScale();
+	if (!Setup || Setup->AggGeom.GetElementCount() != 1 || Setup->AggGeom.SphereElems.Num() != 1
+		|| Setup->CollisionTraceFlag == CTF_UseComplexAsSimple || !Body->IsSimulatingPhysics()
+		|| Scale.ContainsNaN() || Scale.X <= 0.0 || !FMath::IsNearlyEqual(Scale.X, Scale.Y) || !FMath::IsNearlyEqual(Scale.X, Scale.Z))
+	{
+		OutError = TEXT("requires a uniformly scaled simulated body with one simple sphere");
+		return false;
+	}
+	const FKSphereElem& Sphere = Setup->AggGeom.SphereElems[0];
+	if (Sphere.GetCollisionEnabled() == ECollisionEnabled::NoCollision || Sphere.GetCollisionEnabled() == ECollisionEnabled::QueryOnly)
+	{
+		OutError = TEXT("collision sphere has no physics collision");
+		return false;
+	}
+	const double Radius = Sphere.Radius * Scale.X;
+	if (Sphere.Center.ContainsNaN() || !FMath::IsFinite(Radius) || Radius < 0.0)
+	{
+		OutError = TEXT("has an invalid collision sphere");
+		return false;
+	}
+	Chaos::FPhysicsObjectHandle Object = Body->GetPhysicsObjectByName(NAME_None);
+	if (!Object)
+	{
+		OutError = TEXT("could not access the physics body");
+		return false;
+	}
+	OutObject = Object;
+	OutSphere.Offset = Sphere.Center * Scale.X;
+	OutSphere.RadiusCm = Radius;
+	return true;
+}
+
+void ASKKBShipPawn::RefreshWorldBoundary()
+{
+	if (!EnsureContactCallback()) return;
+
+	// The ship's sphere: both stages of the contact callback act on it, so the callback has the ship whenever the sphere
+	// is usable, with or without a boundary actor.
+	Chaos::FPhysicsObjectHandle Object = nullptr;
+	SKKBShipContact::FShipSphere Sphere;
+	const TCHAR* SphereError = nullptr;
+	const bool bHaveSphere = GetCollisionSphere(Object, Sphere, SphereError);
+	bool bShipChanged = false;
+	if (bHaveSphere)
+	{
+		bPlanetContactErrorReported = false;
+		if (!ContactCallback->MatchesShip(Object, Sphere))
+		{
+			ContactCallback->SetShip(Object, Sphere);
+			bShipChanged = true;
+		}
+	}
+	else
+	{
+		if (ContactCallback->GetShipObject())
+		{
+			ContactCallback->ClearShip();
+			bShipChanged = true;
+		}
+		// Only a world with something to touch has anything to lose: a bare ship in a world of its own is not an error,
+		// and neither is a world whose actors were never initialized for play (a bare-world spec that only spawns).
+		if (!bPlanetContactErrorReported && GetWorld()->AreActorsInitialized() && WorldHasStellarBodies(*GetWorld()))
+		{
+			UE_LOG(LogSKKBShip, Error, TEXT("%s: planet contact disabled: %s"), *GetName(), SphereError);
+			bPlanetContactErrorReported = true;
+		}
+	}
+	if (bShipChanged) ContactCallback->InvalidateContacts();
+
 	const auto DisableBoundary = [this]()
 	{
 		if (BoundaryVisual) BoundaryVisual->DestroyComponent();
 		BoundaryVisual = nullptr;
 		BoundaryOwner.Reset();
 		ActiveBoundaryMaterial.Reset();
-		const WorldBoundaryMath::FBoundary Empty;
-		if (!BoundaryCallback->Matches(nullptr, Empty, FVector::ZeroVector, 0.0))
+		if (ContactCallback->HasBoundary())
 		{
-			BoundaryCallback->Initialize(nullptr, Empty, FVector::ZeroVector, 0.0);
-			BoundaryCallback->InvalidateContacts();
+			ContactCallback->SetBoundary(TOptional<WorldBoundaryMath::FBoundary>());
+			ContactCallback->InvalidateContacts();
 		}
 	};
 	const auto ReportInvalid = [this](const TCHAR* Reason)
@@ -358,46 +355,26 @@ void ASKKBShipPawn::RefreshWorldBoundary()
 		DisableBoundary();
 		return;
 	}
-	const UStaticMesh* Mesh = Body->GetStaticMesh();
-	const UBodySetup* Setup = Mesh ? Mesh->GetBodySetup() : nullptr;
-	const FVector Scale = Body->GetComponentScale();
-	if (!Setup || Setup->AggGeom.GetElementCount() != 1 || Setup->AggGeom.SphereElems.Num() != 1
-		|| Setup->CollisionTraceFlag == CTF_UseComplexAsSimple || !Body->IsSimulatingPhysics()
-		|| Scale.ContainsNaN() || Scale.X <= 0.0 || !FMath::IsNearlyEqual(Scale.X, Scale.Y) || !FMath::IsNearlyEqual(Scale.X, Scale.Z))
+	if (!bHaveSphere)
 	{
-		ReportInvalid(TEXT("world boundary requires a uniformly scaled simulated body with one simple sphere"));
+		ReportInvalid(*FString::Printf(TEXT("world boundary %s"), SphereError));
 		DisableBoundary();
 		return;
 	}
 	const WorldBoundaryMath::FBoundary Boundary = BoundaryActor->GetBoundary();
-	const FKSphereElem& Sphere = Setup->AggGeom.SphereElems[0];
-	if (Sphere.GetCollisionEnabled() == ECollisionEnabled::NoCollision || Sphere.GetCollisionEnabled() == ECollisionEnabled::QueryOnly)
-	{
-		ReportInvalid(TEXT("world boundary collision sphere has no physics collision"));
-		DisableBoundary();
-		return;
-	}
-	const double Radius = Sphere.Radius * Scale.X;
-	FVector Centre = Body->GetComponentTransform().TransformPosition(Sphere.Center);
+	FVector Centre = Body->GetComponentLocation() + Body->GetComponentQuat().RotateVector(Sphere.Offset);
 	FVector Velocity = FVector::ZeroVector;
-	if (!WorldBoundaryMath::Constrain(Boundary, Radius, Centre, Velocity) || Sphere.Center.ContainsNaN())
+	if (!WorldBoundaryMath::Constrain(Boundary, Sphere.RadiusCm, Centre, Velocity))
 	{
 		ReportInvalid(TEXT("invalid world boundary or collision sphere"));
 		DisableBoundary();
 		return;
 	}
-	Chaos::FPhysicsObjectHandle Object = Body->GetPhysicsObjectByName(NAME_None);
-	if (!Object)
-	{
-		ReportInvalid(TEXT("world boundary could not access the physics body"));
-		DisableBoundary();
-		return;
-	}
-	const FVector Offset = Sphere.Center * Scale.X;
-	const bool bChanged = !BoundaryCallback->Matches(Object, Boundary, Offset, Radius) || BoundaryOwner.Get() != BoundaryActor;
-	BoundaryCallback->Initialize(Object, Boundary, Offset, Radius);
-	if (bChanged) BoundaryCallback->InvalidateContacts();
-	if (bChanged || ActiveBoundaryMaterial.Get() != WorldBoundaryMaterial.Get())
+	const TOptional<WorldBoundaryMath::FBoundary> NewBoundary(Boundary);
+	const bool bBoundaryChanged = !ContactCallback->MatchesBoundary(NewBoundary) || BoundaryOwner.Get() != BoundaryActor;
+	ContactCallback->SetBoundary(NewBoundary);
+	if (bBoundaryChanged) ContactCallback->InvalidateContacts();
+	if (bBoundaryChanged || bShipChanged || ActiveBoundaryMaterial.Get() != WorldBoundaryMaterial.Get())
 	{
 		if (BoundaryVisual) BoundaryVisual->DestroyComponent();
 		BoundaryVisual = nullptr;
@@ -422,16 +399,25 @@ void ASKKBShipPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (BoundaryVisual) BoundaryVisual->DestroyComponent();
 	BoundaryVisual = nullptr;
-	if (BoundaryCallback)
+	if (ContactCallback || PhysScenePreTickHandle.IsValid())
 	{
 		if (FPhysScene* Scene = GetWorld()->GetPhysicsScene())
 		{
-			if (Chaos::FPhysicsSolver* Solver = Scene->GetSolver())
+			if (PhysScenePreTickHandle.IsValid())
 			{
-				Solver->UnregisterAndFreeSimCallbackObject_External(BoundaryCallback);
+				Scene->OnPhysScenePreTick.Remove(PhysScenePreTickHandle);
+			}
+			if (ContactCallback)
+			{
+				if (Chaos::FPhysicsSolver* Solver = Scene->GetSolver())
+				{
+					Solver->UnregisterAndFreeSimCallbackObject_External(ContactCallback);
+				}
 			}
 		}
-		BoundaryCallback = nullptr;
+		PhysScenePreTickHandle.Reset();
+		ContactCallback = nullptr;
+		PlanetContactState.Reset();
 	}
 	if (IsValid(CargoRing))
 	{
@@ -453,8 +439,11 @@ void ASKKBShipPawn::OnFlightRelocated()
 	// history, so the jump is not measured. The radar keeps its phase.
 	ModelMotion->ResetMotion();
 	Super::OnFlightRelocated();
-	if (!BoundaryCallback) return;
-	BoundaryCallback->InvalidateContacts();
+	// The pose is queued by now: a new generation reaches the physics side with it, so no contact or history from before
+	// the jump outlives it. The counter lets a delivery loop see that one of its own handlers relocated the ship.
+	++PlanetContactRelocations;
+	if (!ContactCallback) return;
+	ContactCallback->InvalidateContacts();
 	if (BoundaryVisual && WorldBoundaryMaterial)
 	{
 		BoundaryVisual->DestroyComponent();
@@ -904,18 +893,7 @@ void ASKKBShipPawn::Tick(float DeltaSeconds)
 	RefreshTuningIfChanged();
 	RefreshWorldBoundary();
 	Super::Tick(DeltaSeconds);
-	if (BoundaryCallback)
-	{
-		TArray<FWorldBoundaryContact> Contacts;
-		BoundaryCallback->ConsumeContacts(Contacts);
-		for (const FWorldBoundaryContact& Contact : Contacts)
-		{
-			if (BoundaryVisual) BoundaryVisual->StartRipple(Contact.Point);
-			// The boundary is not a body contact, so the ship's OnContact never sees it: the ride takes its hit here.
-			// This runs after the rider's step (inside Super::Tick), so the ride handles the hit on its next step.
-			if (ExpresswayRider) ExpresswayRider->NotifyHit();
-		}
-	}
+	DeliverContacts();
 	PickUpCargoInSphere();
 
 #if ENABLE_DRAW_DEBUG
@@ -928,6 +906,65 @@ void ASKKBShipPawn::Tick(float DeltaSeconds)
 	PickupSphere->SetVisibility(bDrawPickupSphere);
 #endif
 }
+
+void ASKKBShipPawn::DeliverContacts()
+{
+	if (!ContactCallback) return;
+	TArray<SKKBShipContact::FBoundaryContact> BoundaryContacts;
+	ContactCallback->ConsumeBoundaryContacts(BoundaryContacts);
+	for (const SKKBShipContact::FBoundaryContact& Contact : BoundaryContacts)
+	{
+		if (BoundaryVisual) BoundaryVisual->StartRipple(Contact.Point);
+		// The boundary is not a body contact, so the ship's OnContact never sees it: the ride takes its hit here.
+		// This runs after the rider's step (inside Super::Tick), so the ride handles the hit on its next step.
+		if (ExpresswayRider) ExpresswayRider->NotifyHit();
+	}
+
+	// Planet and star contacts reach the ride through OnContact like any body contact; no NotifyHit here.
+	TArray<PlanetContactMath::FContact> PlanetContacts;
+	ContactCallback->ConsumePlanetContacts(PlanetContacts);
+	if (PlanetContacts.IsEmpty() || !PlanetContactState) return;
+	const TArray<FFlightContactEvent> Events = SKKBPlanetContact::MakeEvents(PlanetContacts, PlanetContactState->Tracker, Body->GetMass());
+	const uint32 Relocations = PlanetContactRelocations;
+	for (const FFlightContactEvent& Event : Events)
+	{
+		// A handler that reset or teleported the ship ended the contacts of the batch: they happened before the jump.
+		// One that ended the ship's play (EndPlay frees the callback) ended it too.
+		if (PlanetContactRelocations != Relocations || !ContactCallback) break;
+		// MakeEvents resolved every body before the first handler ran. A handler may have destroyed a later event's planet
+		// or star (or rebuilt the stellar system): that body's contact is gone with it, and the batch goes on.
+		if (!IsValid(Event.OtherActor) || !IsValid(Event.OtherComponent)) continue;
+		ReportContact(Event);
+	}
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+TArray<SKKBShipContact::FStepTrace> ASKKBShipPawn::GetPlanetContactTraceForTest() const
+{
+	return ContactCallback ? ContactCallback->GetTraceForTest() : TArray<SKKBShipContact::FStepTrace>();
+}
+
+uint32 ASKKBShipPawn::GetPhysicsGenerationForTest() const
+{
+	return ContactCallback ? ContactCallback->GetPhysicsGeneration() : 0;
+}
+
+uint32 ASKKBShipPawn::GetContactGenerationForTest() const
+{
+	return ContactCallback ? ContactCallback->GetGeneration() : 0;
+}
+
+void ASKKBShipPawn::PushPlanetContactsForTest(const TArray<PlanetContactMath::FContact>& Contacts, uint32 Generation)
+{
+	if (ContactCallback) ContactCallback->PushPlanetContacts(Contacts, Generation);
+}
+
+uint32 ASKKBShipPawn::GetPlanetContactTokenForTest(const AActor* Actor) const
+{
+	const uint32* Token = Actor && PlanetContactState ? PlanetContactState->Tracker.Tokens.Find(TObjectKey<AActor>(Actor)) : nullptr;
+	return Token ? *Token : 0;
+}
+#endif
 
 void ASKKBShipPawn::PickUpCargoInSphere()
 {

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-11-21 15:47\n"
-"PO-Revision-Date: 2026-11-21 15:47\n"
+"POT-Creation-Date: 2026-11-24 07:19\n"
+"PO-Revision-Date: 2026-11-24 07:19\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -965,12 +965,47 @@ msgctxt "UObjectToolTips,FlightControlParams:PitchRate"
 msgid "Pitch rate at full left-stick pitch, deg/s; independent of speed."
 msgstr "左スティックをいっぱいに倒したときのピッチ速度（度/秒）。速度に依存しません。"
 
+#. Key:	SKKBShipTuning:PlanetBounce
+#. SourceLocation:	Meta-data for key ToolTip of member PlanetBounce in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member PlanetBounce in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:PlanetBounce"
+msgid "The fraction of the approach speed along the surface normal sent back outward, for planets and stars."
+msgstr "惑星や恒星にぶつかったとき、表面に垂直な接近速度のうち外向きに跳ね返す割合（0～1）。"
+
+#. Key:	SKKBShipTuning:PlanetBounceCooldownSeconds
+#. SourceLocation:	Meta-data for key ToolTip of member PlanetBounceCooldownSeconds in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member PlanetBounceCooldownSeconds in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:PlanetBounceCooldownSeconds"
+msgid "After a bounce, contacts with the same planet or star slide without bouncing for this many seconds."
+msgstr "一度跳ね返った後、この時間内に同じ惑星や恒星にまた触れても跳ね返らず滑る。"
+
 #. Key:	SKKBScoreParams:PlanetContactRearmSeconds
 #. SourceLocation:	Meta-data for key ToolTip of member PlanetContactRearmSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 #: Meta-data for key ToolTip of member PlanetContactRearmSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 msgctxt "UObjectToolTips,SKKBScoreParams:PlanetContactRearmSeconds"
 msgid "Time with no planet contact before a contact counts as new, seconds."
 msgstr "惑星に接触していない時間がこの秒数を超えると、次の接触を新しい接触として扱います。"
+
+#. Key:	SKKBShipTuning:PlanetMaxBounceSpeedMs
+#. SourceLocation:	Meta-data for key ToolTip of member PlanetMaxBounceSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member PlanetMaxBounceSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:PlanetMaxBounceSpeedMs"
+msgid "The maximum bounce speed off a planet or a star, m/s."
+msgstr "惑星や恒星から跳ね返る速度の上限。"
+
+#. Key:	SKKBShipTuning:PlanetMinBounceSpeedMs
+#. SourceLocation:	Meta-data for key ToolTip of member PlanetMinBounceSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member PlanetMinBounceSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:PlanetMinBounceSpeedMs"
+msgid "Below this approach speed, m/s, the ship slides along a planet or a star instead of bouncing."
+msgstr "惑星や恒星にこれより遅く近づいたときは跳ね返らず、表面に沿って滑る。"
+
+#. Key:	SKKBShipTuning:PlanetSlideKeep
+#. SourceLocation:	Meta-data for key ToolTip of member PlanetSlideKeep in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member PlanetSlideKeep in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:PlanetSlideKeep"
+msgid "The fraction of surface-parallel speed kept when the ship bounces off a planet or a star."
+msgstr "惑星や恒星から跳ね返るとき、表面に沿った速度を残す割合（0～1）。"
 
 #. Key:	SKKBExpresswayTuning:PullCurve
 #. SourceLocation:	Meta-data for key ToolTip of member PullCurve in SKKBExpresswayTuning (type: StructProperty, owner: SKKBExpresswayTuning)
@@ -1102,8 +1137,8 @@ msgstr "スコアとコンボの数値をアセットにしたものです。再
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member SKKBShipTuning in None (type: Class, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning"
-msgid "The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the\nsize of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*) and the\nscout model's motion and glow (WingSwing*, Dish* and Glow*).\n\nA USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest\nof Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's\nunedited fields follow: Unreal saves only the fields that differ from them. Changing one therefore changes every\nasset that leaves that field unedited, so update the table in SKKBShipTuningDefaults.spec.cpp in the same change."
-msgstr "ゲームの船の数値です。飛行プラグインのチューニングに、プロトタイプの速度・視点・モデルの傾き、さらに表示モデルと衝突球の大きさ、スピードエフェクトの数値（Trail* と Dust*）、スカウトモデルの動きと発光（WingSwing*・Dish*・Glow*）を加えたものです。\n\n数値は USKKBShipTuning アセットで編集します。コンストラクタがゲームの値を設定し、Body と Control の残りの項目はプラグイン構造体のメンバー初期値に従います。アセットで未編集の項目は、このクラスの既定値に従います。Unreal はクラスの既定値と異なる項目だけを保存するため、ここを変更すると、その項目を未編集のままにしているすべてのアセットが変わります。同じ変更で SKKBShipTuningDefaults.spec.cpp の表も更新してください。"
+msgid "The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the\nsize of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*) and the\nscout model's motion and glow (WingSwing*, Dish* and Glow*), and planet collision (Planet*).\n\nA USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest\nof Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's\nunedited fields follow: Unreal saves only the fields that differ from them. Changing one therefore changes every\nasset that leaves that field unedited, so update the table in SKKBShipTuningDefaults.spec.cpp in the same change."
+msgstr "ゲームの船の数値です。飛行プラグインのチューニングに、プロトタイプの速度・視点・モデルの傾き、さらに表示モデルと衝突球の大きさ、スピードエフェクトの数値（Trail* と Dust*）、スカウトモデルの動きと発光（WingSwing*・Dish*・Glow*）、惑星衝突（Planet*）を加えたものです。\n\n数値は USKKBShipTuning アセットで編集します。コンストラクタがゲームの値を設定し、Body と Control の残りの項目はプラグイン構造体のメンバー初期値に従います。アセットで未編集の項目は、このクラスの既定値に従います。Unreal はクラスの既定値と異なる項目だけを保存するため、ここを変更すると、その項目を未編集のままにしているすべてのアセットが変わります。同じ変更で SKKBShipTuningDefaults.spec.cpp の表も更新してください。"
 
 #. Key:	SKKBScoreParams:SpeedBurnTier
 #. SourceLocation:	Meta-data for key ToolTip of member SpeedBurnTier in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)

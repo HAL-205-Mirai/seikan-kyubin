@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-21 15:47\n"
-"PO-Revision-Date: 2026-11-21 15:47\n"
+"POT-Creation-Date: 2026-11-24 06:24\n"
+"PO-Revision-Date: 2026-11-24 06:24\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -1063,12 +1063,47 @@ msgctxt "UObjectDisplayNames,FlightControlParams:PitchRate"
 msgid "Pitch Rate"
 msgstr "Pitch Rate"
 
+#. Key:	SKKBShipTuning:PlanetBounce
+#. SourceLocation:	Meta-data for key DisplayName of member PlanetBounce in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member PlanetBounce in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:PlanetBounce"
+msgid "Planet Bounce"
+msgstr "Planet Bounce"
+
+#. Key:	SKKBShipTuning:PlanetBounceCooldownSeconds
+#. SourceLocation:	Meta-data for key DisplayName of member PlanetBounceCooldownSeconds in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member PlanetBounceCooldownSeconds in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:PlanetBounceCooldownSeconds"
+msgid "Planet Bounce Cooldown Seconds"
+msgstr "Planet Bounce Cooldown Seconds"
+
 #. Key:	SKKBScoreParams:PlanetContactRearmSeconds
 #. SourceLocation:	Meta-data for key DisplayName of member PlanetContactRearmSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 #: Meta-data for key DisplayName of member PlanetContactRearmSeconds in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 msgctxt "UObjectDisplayNames,SKKBScoreParams:PlanetContactRearmSeconds"
 msgid "Planet Contact Rearm Seconds"
 msgstr "Planet Contact Rearm Seconds"
+
+#. Key:	SKKBShipTuning:PlanetMaxBounceSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member PlanetMaxBounceSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member PlanetMaxBounceSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:PlanetMaxBounceSpeedMs"
+msgid "Planet Max Bounce Speed Ms"
+msgstr "Planet Max Bounce Speed Ms"
+
+#. Key:	SKKBShipTuning:PlanetMinBounceSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member PlanetMinBounceSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member PlanetMinBounceSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:PlanetMinBounceSpeedMs"
+msgid "Planet Min Bounce Speed Ms"
+msgstr "Planet Min Bounce Speed Ms"
+
+#. Key:	SKKBShipTuning:PlanetSlideKeep
+#. SourceLocation:	Meta-data for key DisplayName of member PlanetSlideKeep in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member PlanetSlideKeep in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:PlanetSlideKeep"
+msgid "Planet Slide Keep"
+msgstr "Planet Slide Keep"
 
 #. Key:	SKKBExpresswayTuning:PullCurve
 #. SourceLocation:	Meta-data for key DisplayName of member PullCurve in SKKBExpresswayTuning (type: StructProperty, owner: SKKBExpresswayTuning)
