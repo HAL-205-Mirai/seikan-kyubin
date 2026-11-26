@@ -22,8 +22,13 @@ class SEIKANKYUBIN_API UGameRoundClockComponent : public UActorComponent
 public:
 	UGameRoundClockComponent();
 
-	/** Reads the flag and the lengths once and starts the opening, or the countdown when there is none. ASKKBGameState calls it from BeginPlay. */
+	/** Reads the flag and the lengths once and starts the opening, or the countdown when there is none. Ends the wait. */
 	void BeginRound();
+
+	/** Waits for the next BeginRound with the full time, no opening and no end, out of play. Broadcasts nothing. */
+	void ResetRound();
+
+	bool IsWaitingForRound() const { return bWaitingForRound; }
 
 	float GetTimeLeftS() const { return Clock.TimeLeftS; }
 	bool IsRunning() const { return Clock.bRunning; }
@@ -32,8 +37,8 @@ public:
 
 	bool IsIntroPlaying() const { return Intro.bPlaying; }
 
-	/** Orders, deliveries and score count only while this holds: after the opening and before the end. */
-	bool IsInPlay() const { return !IsIntroPlaying() && !HasEnded(); }
+	/** Orders, deliveries and score count only while this holds: not waiting, after the opening and before the end. */
+	bool IsInPlay() const { return !IsWaitingForRound() && !IsIntroPlaying() && !HasEnded(); }
 
 	/** IsInPlay of the clock on Holder; true when Holder carries none, as a world without a round plays freely. */
 	static bool IsRoundInPlayOn(const AActor& Holder);
@@ -68,5 +73,6 @@ private:
 	FGameRoundClockState Clock;
 	FGameRoundIntroState Intro;
 	bool bRoundEnabled = false;
+	bool bWaitingForRound = false;
 	float RoundDurationS = 0.f;
 };

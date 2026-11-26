@@ -401,6 +401,9 @@ struct FHudFrameInput
 	TOptional<float> RoundIntroAgeS;
 	float RoundIntroDurationS = 0.f;
 
+	/** The round waits to begin; the HUD that follows the round stays hidden. */
+	bool bRoundWaiting = false;
+
 	/** Seconds since the round's countdown reached zero, in game time. Unset: the round has not ended. */
 	TOptional<float> RoundEndAgeS;
 

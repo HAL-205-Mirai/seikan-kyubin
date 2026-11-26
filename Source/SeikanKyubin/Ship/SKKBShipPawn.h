@@ -88,6 +88,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ship", meta = (WorldContext = "WorldContextObject"))
 	static ASKKBShipPawn* GetPlayerShip(const UObject* WorldContextObject);
 
+	/** ResetTo the transform the ship had at BeginPlay: its spawn, where each round starts. */
+	void ResetToSpawn();
+
 	/** The wing tip trails and the speed lines. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBSpeedFxComponent> SpeedFx;
@@ -405,6 +408,8 @@ protected:
 private:
 	/** The speed when the view flow took the ship over, m/s; SetFlowSpeedScale scales it. */
 	float FlowEntrySpeedMs = 0.f;
+
+	FTransform SpawnTransform;
 
 	/** The one physics callback: planets and stars first, then the world boundary. Made in BeginPlay, freed in EndPlay. */
 	FSKKBShipContactCallback* ContactCallback = nullptr;

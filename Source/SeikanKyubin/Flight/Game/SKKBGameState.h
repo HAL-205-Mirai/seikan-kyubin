@@ -35,6 +35,12 @@ public:
 	UOrderRuleComponent* GetOrderRules() const { return OrderRules; }
 	UGameRoundClockComponent* GetGameRoundClock() const { return GameRoundClock; }
 
+	/**
+	 * Ends what the last round left and waits for the next BeginRound: the player's ship back at its spawn with its
+	 * cargo and score cleared, no order on the board and no slow motion.
+	 */
+	void ResetRound();
+
 protected:
 	virtual void BeginPlay() override;
 

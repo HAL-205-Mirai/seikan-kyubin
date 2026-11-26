@@ -278,6 +278,7 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	SpeedRequirement.Tuning = AnimationConfig ? AnimationConfig->SpeedRequirement : FHudSpeedRequirementTuning();
 	RoundIntro.Tuning = AnimationConfig ? AnimationConfig->RoundIntro : FHudRoundIntroTuning();
 	RoundIntro.Slam = Banner.Tuning;
+	RoundIntro.bRoundWaiting = Frame.bRoundWaiting;
 	RoundIntro.Update(Frame.RoundIntroAgeS, Frame.RoundIntroDurationS);
 	RoundEnd.Tuning = AnimationConfig ? AnimationConfig->RoundEnd : FHudRoundEndTuning();
 	RoundEnd.Slam = Banner.Tuning;
@@ -352,6 +353,7 @@ void UFlightHUDWidget::ResetHud()
 	Banner.Reset();
 	SpeedRequirement.Reset();
 	Frame = FHudFrameInput();
+	RoundIntro.bRoundWaiting = Frame.bRoundWaiting;
 	RoundIntro.Update(Frame.RoundIntroAgeS, Frame.RoundIntroDurationS);
 	PreviewRoundIntroAge.Reset();
 	RoundEnd.Update(Frame.RoundEndAgeS);

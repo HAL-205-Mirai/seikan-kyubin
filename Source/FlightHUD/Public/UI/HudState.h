@@ -230,6 +230,9 @@ struct FHudRoundIntroState
 	TOptional<float> Age;
 	float Duration = 0.f;
 
+	/** The round waits to begin: the rest of the HUD stays hidden for the opening that follows. */
+	bool bRoundWaiting = false;
+
 	void Update(const TOptional<float>& InAge, float InDuration);
 
 	bool IsShown() const;

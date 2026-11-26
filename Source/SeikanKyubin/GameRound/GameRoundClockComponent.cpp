@@ -44,6 +44,16 @@ void UGameRoundClockComponent::BeginRound()
 		Settings->IntroDurationS);
 }
 
+void UGameRoundClockComponent::ResetRound()
+{
+	bWaitingForRound = true;
+	RoundDurationS = GetDefault<USKKBGameRoundSettings>()->RoundDurationS;
+	Clock = FGameRoundClockState();
+	Clock.TimeLeftS = RoundDurationS;
+	Intro = FGameRoundIntroState();
+	UE_LOG(LogGameRound, Log, TEXT("Round reset: waiting for the next round."));
+}
+
 #if WITH_DEV_AUTOMATION_TESTS
 void UGameRoundClockComponent::BeginRoundForTest(bool bEnabled, float IntroDurationS)
 {
@@ -53,6 +63,7 @@ void UGameRoundClockComponent::BeginRoundForTest(bool bEnabled, float IntroDurat
 
 void UGameRoundClockComponent::BeginRoundWith(bool bEnabled, float IntroDurationS)
 {
+	bWaitingForRound = false;
 	bRoundEnabled = bEnabled;
 	RoundDurationS = GetDefault<USKKBGameRoundSettings>()->RoundDurationS;
 	Clock.TimeLeftS = RoundDurationS;

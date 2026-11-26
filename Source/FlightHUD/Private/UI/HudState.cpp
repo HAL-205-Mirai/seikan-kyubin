@@ -670,6 +670,10 @@ float FHudRoundIntroState::HintOpacity() const
 
 float FHudRoundIntroState::HudReveal() const
 {
+	if (bRoundWaiting)
+	{
+		return 0.f;
+	}
 	if (!Age)
 	{
 		return 1.f;

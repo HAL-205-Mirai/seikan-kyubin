@@ -209,6 +209,12 @@ void ASKKBShipPawn::BeginPlay()
 	ApplyShipTuning();
 	RefreshWorldBoundary();
 	SpawnCargoRing();
+	SpawnTransform = GetActorTransform();
+}
+
+void ASKKBShipPawn::ResetToSpawn()
+{
+	ResetTo(SpawnTransform);
 }
 
 bool ASKKBShipPawn::EnsureContactCallback()

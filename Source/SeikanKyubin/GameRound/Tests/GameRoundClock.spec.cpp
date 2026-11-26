@@ -186,6 +186,41 @@ void FGameRoundClockSpec::Define()
 			TestEqual(TEXT("one second gone"), RoundClock->GetTimeLeftS(), RoundClock->GetRoundDurationS() - 1.f, 1e-4f);
 		});
 	});
+
+	Describe("the component's ResetRound", [this]()
+	{
+		It("is in play and not waiting before any round, as a world without a round plays freely", [this]()
+		{
+			const UGameRoundClockComponent* RoundClock = NewObject<UGameRoundClockComponent>(GetTransientPackage());
+			TestFalse(TEXT("not waiting"), RoundClock->IsWaitingForRound());
+			TestTrue(TEXT("in play"), RoundClock->IsInPlay());
+		});
+
+		It("waits with the full time and no opening or end, out of play, until the next BeginRound", [this]()
+		{
+			UGameRoundClockComponent* RoundClock = NewObject<UGameRoundClockComponent>(GetTransientPackage());
+			int32 EndedBroadcasts = 0;
+			RoundClock->OnRoundEnded.AddLambda([&EndedBroadcasts]() { ++EndedBroadcasts; });
+			RoundClock->BeginRoundForTest(true, 0.f);
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS() + 1.f);
+			TestTrue(TEXT("ended before the reset"), RoundClock->HasEnded());
+
+			RoundClock->ResetRound();
+			TestTrue(TEXT("waiting"), RoundClock->IsWaitingForRound());
+			TestFalse(TEXT("not in play"), RoundClock->IsInPlay());
+			TestFalse(TEXT("not ended"), RoundClock->HasEnded());
+			TestFalse(TEXT("no end age"), RoundClock->GetEndAgeS().IsSet());
+			TestFalse(TEXT("no opening age"), RoundClock->GetIntroAgeS().IsSet());
+			TestFalse(TEXT("no countdown"), RoundClock->IsRunning());
+			RoundClock->AdvanceForTest(10.f);
+			TestEqual(TEXT("full time held"), RoundClock->GetTimeLeftS(), RoundClock->GetRoundDurationS());
+			TestEqual(TEXT("no second end broadcast"), EndedBroadcasts, 1);
+
+			RoundClock->BeginRoundForTest(true, 5.f);
+			TestFalse(TEXT("not waiting after BeginRound"), RoundClock->IsWaitingForRound());
+			TestTrue(TEXT("the opening plays again"), RoundClock->IsIntroPlaying());
+		});
+	});
 }
 
 #endif

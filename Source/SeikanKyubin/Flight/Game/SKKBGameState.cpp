@@ -10,6 +10,7 @@
 #include "Delivery/Presentation/SlowMotionComponent.h"
 #include "Delivery/SpecialCargoRunComponent.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "Ship/SKKBShipPawn.h"
 
 ASKKBGameState::ASKKBGameState()
 {
@@ -33,4 +34,16 @@ void ASKKBGameState::BeginPlay()
 
 	GameRoundClock->OnRoundEnded.AddUObject(OrderBoard.Get(), &UOrderBoardComponent::WithdrawAll);
 	GameRoundClock->BeginRound();
+}
+
+void ASKKBGameState::ResetRound()
+{
+	GameRoundClock->ResetRound();
+	// The ship's reset returns its cargo and its shots in flight to the board first, so the withdrawal clears them too.
+	if (ASKKBShipPawn* Ship = ASKKBShipPawn::GetPlayerShip(this))
+	{
+		Ship->ResetToSpawn();
+	}
+	OrderBoard->WithdrawAll();
+	SlowMotion->Stop();
 }

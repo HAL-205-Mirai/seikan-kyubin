@@ -103,6 +103,14 @@ void FHudRoundIntroSpec::Define()
 		TestEqual(TEXT("stays shown"), Intro.HudReveal(), 1.f, 0.001f);
 	});
 
+	It("hides the rest of the HUD while the round waits to begin", [this]()
+	{
+		Intro.bRoundWaiting = true;
+		Intro.Update(TOptional<float>(), 0.f);
+		TestFalse(TEXT("no opening shown"), Intro.IsShown());
+		TestEqual(TEXT("HUD hidden"), Intro.HudReveal(), 0.f, 0.001f);
+	});
+
 	It("writes the time limit in minutes, and seconds when they are not whole", [this]()
 	{
 		TestEqual(TEXT("60 s"), FHudFormat::TimeLimit(60.f), FString(TEXT("1分")));
