@@ -28,21 +28,30 @@ bool UDeliveryRouterComponent::ReportGatePass(APawn* Ship, const FVector& GateLo
 		return false;
 	}
 	bool bLaunched = false;
+	const TWeakObjectPtr<APawn> LaunchingShip = Ship;
 	const TArray<FCargoItem> HeldItems = Hold->GetItems();
 	for (const FCargoItem& Item : HeldItems)
 	{
-		const UDeliveryOrder* Order = Board->FindOrder(Item.OrderId);
-		const FDeliveryDestination* Target = Order && Order->GetState() == EOrderState::Carrying
+		if (!LaunchingShip.IsValid() || !IsValid(Hold) || !UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
+		{
+			break;
+		}
+		const FCargoItem* CurrentItem = Hold->FindItemOfOrder(Item.OrderId);
+		UDeliveryOrder* Order = Board->FindOrder(Item.OrderId);
+		const FDeliveryDestination* Target = Order && Order->GetState() == EOrderState::Carrying && Order->GetActiveShotId() == 0
 			? Order->FindUnservedDestination(EDestinationKind::GateShot)
 			: nullptr;
-		if (!Target)
+		if (!Target || !CurrentItem || CurrentItem->Id != Item.Id)
 		{
 			continue;
 		}
 		// The shot exists before the fact, so a visual that hears Cargo.Launched can already follow it.
-		CargoShots->Launch(Item.OrderId, Ship, Order->GetCargoType(), GateLocation, LaunchDirection, Target->Place);
-		Events->Publish(MakeDeliveryFact(GetWorld(), DeliveryTags::CargoLaunched, Ship, Item.OrderId, Order->GetCargoType(),
-			Target->Place, GateLocation));
+		Order->ActiveShotId = CargoShots->Launch(Item.OrderId, Ship, Order->GetCargoType(), GateLocation, LaunchDirection, Target->Place);
+		FDeliveryFact Launched = MakeDeliveryFact(GetWorld(), DeliveryTags::CargoLaunched, Ship, Item.OrderId,
+			Order->GetCargoType(), Target->Place, GateLocation);
+		Launched.ShotId = Order->ActiveShotId;
+		Launched.CargoItemId = Item.Id;
+		Events->Publish(Launched);
 		bLaunched = true;
 	}
 	return bLaunched;
@@ -52,6 +61,12 @@ bool UDeliveryRouterComponent::ReportCargoImpact(APawn* Ship, FOrderId OrderId, 
 	const FVector& ImpactLocation)
 {
 	return ServeAndComplete(EDestinationKind::GateShot, Ship, OrderId, Place, ImpactLocation);
+}
+
+bool UDeliveryRouterComponent::ReportLandedCargoShot(const FCargoShot& Shot, const FVector& ImpactLocation)
+{
+	APawn* Ship = Shot.Ship.Get();
+	return Ship && ServeAndComplete(EDestinationKind::GateShot, Ship, Shot.OrderId, Shot.Target, ImpactLocation, Shot.ShotId);
 }
 
 void UDeliveryRouterComponent::RegisterShootingGate(const AActor* Gate)
@@ -83,7 +98,7 @@ TArray<FVector> UDeliveryRouterComponent::GetShootingGateLocations() const
 }
 
 bool UDeliveryRouterComponent::ServeAndComplete(EDestinationKind Kind, APawn* Ship, FOrderId OrderId,
-	const FDeliveryPlaceRef& Place, const TOptional<FVector>& Location)
+	const FDeliveryPlaceRef& Place, const TOptional<FVector>& Location, uint64 ShotId)
 {
 	if (!UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
 	{
@@ -91,7 +106,20 @@ bool UDeliveryRouterComponent::ServeAndComplete(EDestinationKind Kind, APawn* Sh
 	}
 	UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
 	UDeliveryOrder* Order = Board ? Board->FindOrder(OrderId) : nullptr;
-	if (!Order || !Order->TryMarkDestinationServed(Kind, Place))
+	const FDeliveryDestination* Destination = Order ? Order->FindUnservedDestination(Kind) : nullptr;
+	if (!Destination || Destination->Place != Place)
+	{
+		return false;
+	}
+	if (Kind == EDestinationKind::ShipArrival && Destination->Kind == EDestinationKind::ShipArrivalOrGateShot)
+	{
+		const UCargoHoldComponent* Hold = Ship ? Ship->FindComponentByClass<UCargoHoldComponent>() : nullptr;
+		if (!Hold || !Hold->FindItemOfOrder(OrderId))
+		{
+			return false;
+		}
+	}
+	if (!Order->TryMarkDestinationServed(Kind, Place, ShotId))
 	{
 		return false;
 	}
@@ -100,6 +128,7 @@ bool UDeliveryRouterComponent::ServeAndComplete(EDestinationKind Kind, APawn* Sh
 		FDeliveryFact Delivered = MakeDeliveryFact(GetWorld(), DeliveryTags::CargoDelivered, Ship, OrderId,
 			Order->GetCargoType(), Place, Location);
 		Delivered.RuleResult = Order->GetRuleResult();
+		Delivered.DeliveryMethod = Kind;
 		Events->Publish(Delivered);
 	}
 	Board->Complete(OrderId);

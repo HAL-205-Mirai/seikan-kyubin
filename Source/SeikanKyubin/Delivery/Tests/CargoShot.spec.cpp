@@ -2,8 +2,10 @@
 
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Orders/MinSpeedRule.h"
 #include "Delivery/Presentation/CargoShotMotion.h"
 #include "Delivery/Round/DeliveryTags.h"
+#include "Delivery/Round/OrderRuleComponent.h"
 #include "Delivery/Ship/CargoHoldComponent.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Delivery/World/DeliverySite.h"
@@ -62,9 +64,11 @@ BEGIN_DEFINE_SPEC(FCargoShotSpec, "SKKB.Delivery.CargoShot",
 	UOrderBoardComponent* Board() const { return GameState->GetOrderBoard(); }
 	UCargoShotComponent* Shots() const { return GameState->GetCargoShot(); }
 
-	FOrderId AddCarryingGateOrder(const UCargoTypeDefinition* CargoType)
+	FOrderId AddCarryingGateOrder(const UCargoTypeDefinition* CargoType, EDestinationKind Kind = EDestinationKind::GateShot)
 	{
-		const FOrderId Id = Board()->Add(CargoType, PickupPlace, DeliveryTest::MakeGateShot(TargetPlace.SystemId, TargetPlace.PlanetId));
+		FDeliveryDestination Destination = DeliveryTest::MakeGateShot(TargetPlace.SystemId, TargetPlace.PlanetId);
+		Destination.Kind = Kind;
+		const FOrderId Id = Board()->Add(CargoType, PickupPlace, Destination);
 		Board()->TryPickup(Id, Ship);
 		return Id;
 	}
@@ -192,6 +196,217 @@ void FCargoShotSpec::Define()
 		TestEqual(TEXT("delivered only once"), CountFacts(DeliveryTags::CargoDelivered), 1);
 	});
 
+	Describe("dual-route delivery", [this]()
+	{
+		It("serves direct arrival only at the target with the cargo on the reporting ship", [this]()
+		{
+			if (!Ship || !TargetPlanet)
+			{
+				return;
+			}
+			const FOrderId Id = AddCarryingGateOrder(GateCargo, EDestinationKind::ShipArrivalOrGateShot);
+			UDeliveryRouterComponent* Router = GameState->GetDeliveryRouter();
+			APawn* OtherShip = World->SpawnActor<APawn>(APawn::StaticClass(), FTransform::Identity);
+			TestNotNull(TEXT("other ship fixture"), OtherShip);
+			TestFalse(TEXT("other ship"), Router->ReportShipArrival(OtherShip, Id, TargetPlace));
+			TestFalse(TEXT("wrong place"), Router->ReportShipArrival(Ship, Id, PickupPlace));
+			TestFalse(TEXT("impact before launch"), Router->ReportCargoImpact(Ship, Id, TargetPlace, GateLocation));
+			bool bDuplicateAccepted = false;
+			const FDelegateHandle DuplicateListener = GameState->GetDeliveryEvents()->OnFact.AddLambda([&](const FDeliveryFact& Fact)
+			{
+				if (Fact.Type == DeliveryTags::CargoDelivered)
+				{
+					TestEqual(TEXT("direct route"), Fact.DeliveryMethod, EDestinationKind::ShipArrival);
+					TestNotNull(TEXT("order available during delivery"), Board()->FindOrder(Id));
+					bDuplicateAccepted = Router->ReportShipArrival(Ship, Id, TargetPlace);
+				}
+			});
+			TestTrue(TEXT("direct delivery"), Router->ReportShipArrival(Ship, Id, TargetPlace));
+			GameState->GetDeliveryEvents()->OnFact.Remove(DuplicateListener);
+			TestFalse(TEXT("no reentrant delivery"), bDuplicateAccepted);
+			TestFalse(TEXT("no launch after delivery"), Router->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			TestEqual(TEXT("delivered once"), CountFacts(DeliveryTags::CargoDelivered), 1);
+			TestEqual(TEXT("scored once"), PendingScoreDeliveries(), 1);
+			TestNull(TEXT("no cargo left"), Ship->GetCargoHold()->FindItemOfOrder(Id));
+		});
+
+		It("locks out arrival and reported impacts until the actual shot lands", [this]()
+		{
+			if (!Ship || !TargetPlanet)
+			{
+				return;
+			}
+			const FOrderId Id = AddCarryingGateOrder(GateCargo, EDestinationKind::ShipArrivalOrGateShot);
+			UDeliveryRouterComponent* Router = GameState->GetDeliveryRouter();
+			TestTrue(TEXT("launch"), Router->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			TestNull(TEXT("unloaded on launch"), Ship->GetCargoHold()->FindItemOfOrder(Id));
+			TestFalse(TEXT("no second launch"), Router->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			TestFalse(TEXT("no direct arrival"), Router->ReportShipArrival(Ship, Id, TargetPlace));
+			TestFalse(TEXT("no impact at another place"), Router->ReportCargoImpact(Ship, Id, PickupPlace, GateLocation));
+			TestFalse(TEXT("manual impact cannot settle"), Router->ReportCargoImpact(Ship, Id, TargetPlace, GateLocation));
+			TestEqual(TEXT("no score before impact"), PendingScoreDeliveries(), 0);
+			Shots()->Advance(ShotDurationS + 0.1f);
+			TestFalse(TEXT("no repeated impact"), Router->ReportCargoImpact(Ship, Id, TargetPlace, GateLocation));
+			TestEqual(TEXT("delivered once"), CountFacts(DeliveryTags::CargoDelivered), 1);
+			TestEqual(TEXT("scored once"), PendingScoreDeliveries(), 1);
+			const FDeliveryFact* Delivered = Facts.FindByPredicate([](const FDeliveryFact& Fact)
+			{
+				return Fact.Type == DeliveryTags::CargoDelivered;
+			});
+			if (TestNotNull(TEXT("delivered fact"), Delivered))
+			{
+				TestEqual(TEXT("gate route"), Delivered->DeliveryMethod, EDestinationKind::GateShot);
+				TestEqual(TEXT("impact at target"), Delivered->Location, TargetPlanet->GetActorLocation());
+			}
+		});
+
+		It("restores both route choices when a launch is cancelled by a reset", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			const FOrderId Id = AddCarryingGateOrder(GateCargo, EDestinationKind::ShipArrivalOrGateShot);
+			UDeliveryRouterComponent* Router = GameState->GetDeliveryRouter();
+			TestTrue(TEXT("launch"), Router->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			Ship->OnReset.Broadcast();
+			ExpectState(TEXT("reoffered"), Id, EOrderState::Offered);
+			TestTrue(TEXT("pickup again"), Board()->TryPickup(Id, Ship));
+			Shots()->Advance(ShotDurationS + 0.1f);
+			TestFalse(TEXT("stale impact"), Router->ReportCargoImpact(Ship, Id, TargetPlace, GateLocation));
+			TestEqual(TEXT("no score from cancelled shot"), PendingScoreDeliveries(), 0);
+			TestTrue(TEXT("direct route after reset"), Router->ReportShipArrival(Ship, Id, TargetPlace));
+		});
+
+		It("keeps newly picked up cargo when a launch listener resets and picks up again", [this]()
+		{
+			if (!Ship || !TargetPlanet)
+			{
+				return;
+			}
+			GameState->DispatchBeginPlay();
+			GameState->GetGameRoundClock()->BeginRoundForTest(true, 0.f);
+			GateCargo->RuleTemplate = NewObject<UMinSpeedRule>(GateCargo);
+			const FOrderId Id = AddCarryingGateOrder(GateCargo, EDestinationKind::ShipArrivalOrGateShot);
+			const UCargoHoldComponent* Hold = Ship->GetCargoHold();
+			const FCargoItem* Original = Hold->FindItemOfOrder(Id);
+			if (!TestNotNull(TEXT("original cargo"), Original))
+			{
+				return;
+			}
+			const FCargoItemId OriginalId = Original->Id;
+			const UOrderRuleComponent* Rules = GameState->FindComponentByClass<UOrderRuleComponent>();
+			if (!TestNotNull(TEXT("order rules"), Rules))
+			{
+				return;
+			}
+			UDeliveryEventsComponent* Events = GameState->GetDeliveryEvents();
+			bool bRePicked = false;
+			// Native multicast delegates visit the most recently added listener first.
+			const FDelegateHandle ResetListener = Events->OnFact.AddLambda([&](const FDeliveryFact& Fact)
+			{
+				if (Fact.Type == DeliveryTags::CargoLaunched && Fact.OrderId == Id)
+				{
+					TestNotNull(TEXT("rule listener has not processed the launch"), Rules->FindCarriedRule(*Ship));
+					Ship->OnReset.Broadcast();
+					bRePicked = Board()->TryPickup(Id, Ship);
+				}
+			});
+			UDeliveryRouterComponent* Router = GameState->GetDeliveryRouter();
+			TestTrue(TEXT("launch"), Router->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			Events->OnFact.Remove(ResetListener);
+			TestTrue(TEXT("picked up during the launch callback"), bRePicked);
+			ExpectState(TEXT("carrying the new item"), Id, EOrderState::Carrying);
+			TestEqual(TEXT("cancelled shot removed"), Shots()->GetShots().Num(), 0);
+			const FCargoItem* Replacement = Hold->FindItemOfOrder(Id);
+			if (TestNotNull(TEXT("replacement cargo is still held"), Replacement))
+			{
+				TestTrue(TEXT("replacement has a new item ID"), Replacement->Id != OriginalId);
+			}
+			TestNotNull(TEXT("replacement still has a carried rule"), Rules->FindCarriedRule(*Ship));
+			bool bHasDropoff = false;
+			for (TActorIterator<ADeliverySite> It(World); It; ++It)
+			{
+				bHasDropoff |= It->GetOrderId() == Id && It->GetPurpose() == EDeliverySitePurpose::Dropoff
+					&& !It->IsActorBeingDestroyed();
+			}
+			TestTrue(TEXT("replacement dropoff is active"), bHasDropoff);
+			TestTrue(TEXT("replacement can deliver directly"), Router->ReportShipArrival(Ship, Id, TargetPlace));
+		});
+
+		It("cancels and reoffers an in-play shot whose launcher was destroyed", [this]()
+		{
+			if (!Ship || !TargetPlanet)
+			{
+				return;
+			}
+			GameState->GetGameRoundClock()->BeginRoundForTest(true, 0.f);
+			const FOrderId Id = AddCarryingGateOrder(GateCargo, EDestinationKind::ShipArrivalOrGateShot);
+			TestTrue(TEXT("launch"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			if (!TestEqual(TEXT("shot in flight"), Shots()->GetShots().Num(), 1))
+			{
+				return;
+			}
+			const TWeakObjectPtr<APawn> Launcher = Shots()->GetShots()[0].Ship;
+			TestTrue(TEXT("destroyed launcher"), Ship->Destroy());
+			TestFalse(TEXT("launcher weak pointer expired"), Launcher.IsValid());
+			int32 Cancelled = 0;
+			int32 Undelivered = 0;
+			const FDelegateHandle CancellationListener = Shots()->OnShotCancelled.AddLambda([&](const FCargoShot&) { ++Cancelled; });
+			const FDelegateHandle LandingListener = Shots()->OnShotLandedUndelivered.AddLambda([&](const FCargoShot&) { ++Undelivered; });
+			Shots()->Advance(ShotDurationS + 0.1f);
+			Shots()->OnShotCancelled.Remove(CancellationListener);
+			Shots()->OnShotLandedUndelivered.Remove(LandingListener);
+
+			ExpectState(TEXT("reoffered"), Id, EOrderState::Offered);
+			TestEqual(TEXT("shot removed"), Shots()->GetShots().Num(), 0);
+			TestEqual(TEXT("one cancellation"), Cancelled, 1);
+			TestEqual(TEXT("no undelivered landing effect"), Undelivered, 0);
+			TestEqual(TEXT("one dropped event"), CountFacts(DeliveryTags::CargoDropped), 1);
+			TestEqual(TEXT("no delivery"), CountFacts(DeliveryTags::CargoDelivered), 0);
+		});
+
+		It("reoffers the order without delivery when its target disappears in flight", [this]()
+		{
+			if (!Ship || !TargetPlanet)
+			{
+				return;
+			}
+			const FOrderId Id = AddCarryingGateOrder(GateCargo, EDestinationKind::ShipArrivalOrGateShot);
+			TestTrue(TEXT("launch"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			TestTrue(TEXT("target destroyed"), TargetPlanet->Destroy());
+			Shots()->Advance(ShotDurationS + 0.1f);
+			ExpectState(TEXT("reoffered"), Id, EOrderState::Offered);
+			TestEqual(TEXT("no shots left"), Shots()->GetShots().Num(), 0);
+			TestEqual(TEXT("no delivery"), CountFacts(DeliveryTags::CargoDelivered), 0);
+			TestEqual(TEXT("no score"), PendingScoreDeliveries(), 0);
+		});
+
+		It("provides a dropoff site while held and dismisses it as soon as the cargo launches", [this]()
+		{
+			if (!Ship || !TargetPlanet)
+			{
+				return;
+			}
+			GameState->DispatchBeginPlay();
+			GameState->GetGameRoundClock()->BeginRoundForTest(true, 0.f);
+			const FOrderId Id = AddCarryingGateOrder(GateCargo, EDestinationKind::ShipArrivalOrGateShot);
+			TWeakObjectPtr<ADeliverySite> Dropoff;
+			for (TActorIterator<ADeliverySite> It(World); It; ++It)
+			{
+				if (It->GetOrderId() == Id && It->GetPurpose() == EDeliverySitePurpose::Dropoff)
+				{
+					Dropoff = *It;
+					break;
+				}
+			}
+			TestTrue(TEXT("live dropoff site"), Dropoff.IsValid());
+			TestTrue(TEXT("launch"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			TestTrue(TEXT("dropoff site dismissed"), !Dropoff.IsValid() || Dropoff->IsActorBeingDestroyed());
+			TestEqual(TEXT("no delivery"), CountFacts(DeliveryTags::CargoDelivered), 0);
+		});
+	});
+
 	It("records the launch direction on the shot as a unit vector", [this]()
 	{
 		if (!Ship)
@@ -260,7 +475,7 @@ void FCargoShotSpec::Define()
 			}
 			int32 UndeliveredLandings = 0;
 			Shots()->OnShotLandedUndelivered.AddLambda([&UndeliveredLandings](const FCargoShot&) { ++UndeliveredLandings; });
-			AddCarryingGateOrder(GateCargo);
+			AddCarryingGateOrder(GateCargo, EDestinationKind::ShipArrivalOrGateShot);
 			GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection);
 			UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
 			RoundClock->BeginRoundForTest(true, 0.f);
@@ -275,18 +490,21 @@ void FCargoShotSpec::Define()
 			TestEqual(TEXT("one undelivered landing"), UndeliveredLandings, 1);
 		});
 
-		It("launches nothing through a gate after the end", [this]()
+		It("rejects both delivery routes after the end", [this]()
 		{
 			if (!Ship)
 			{
 				return;
 			}
-			const FOrderId Id = AddCarryingGateOrder(GateCargo);
+			const FOrderId Id = AddCarryingGateOrder(GateCargo, EDestinationKind::ShipArrivalOrGateShot);
 			UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
 			RoundClock->BeginRoundForTest(true, 0.f);
 			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
 
 			TestFalse(TEXT("launched"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			TestFalse(TEXT("arrived"), GameState->GetDeliveryRouter()->ReportShipArrival(Ship, Id, TargetPlace));
+			TestEqual(TEXT("no delivery"), CountFacts(DeliveryTags::CargoDelivered), 0);
+			TestEqual(TEXT("no score"), PendingScoreDeliveries(), 0);
 			TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 0);
 			ExpectState(TEXT("state"), Id, EOrderState::Carrying);
 		});

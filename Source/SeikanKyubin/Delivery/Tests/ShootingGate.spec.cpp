@@ -128,12 +128,13 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 	}
 
 	/** Gives the ship gate cargo; returns the mesh the ship's carrier visual made for it, if exactly one. */
-	UStaticMeshComponent* PickUpGateCargo()
+	UStaticMeshComponent* PickUpGateCargo(EDestinationKind Kind = EDestinationKind::GateShot)
 	{
 		TArray<UStaticMeshComponent*> MeshesBefore;
 		Ship->GetComponents<UStaticMeshComponent>(MeshesBefore);
-		const FOrderId Id = GameState->GetOrderBoard()->Add(GateCargo, PickupPlace,
-			DeliveryTest::MakeGateShot(TargetPlace.SystemId, TargetPlace.PlanetId));
+		FDeliveryDestination Destination = DeliveryTest::MakeGateShot(TargetPlace.SystemId, TargetPlace.PlanetId);
+		Destination.Kind = Kind;
+		const FOrderId Id = GameState->GetOrderBoard()->Add(GateCargo, PickupPlace, Destination);
 		GameState->GetOrderBoard()->TryPickup(Id, Ship);
 		TArray<UStaticMeshComponent*> MeshesAfter;
 		Ship->GetComponents<UStaticMeshComponent>(MeshesAfter);
@@ -1124,7 +1125,7 @@ void FShootingGateSpec::Define()
 			TestEqual(TEXT("still one impact"), Visual->GetImpactsPlayed(), 1);
 		});
 
-		It("plays the impact and the planet impulse for a shot that lands after the round ended, with no delivery", [this]()
+		It("plays the impact and planet impulse for a dual-route shot after the round ended, with no delivery", [this]()
 		{
 			APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(World, TargetPlace.SystemId, TargetPlace.PlanetId);
 			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
@@ -1134,7 +1135,9 @@ void FShootingGateSpec::Define()
 			Planet->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
 			UseStandInEffects();
 			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
-			LaunchShotAndRefresh();
+			PickUpGateCargo(EDestinationKind::ShipArrivalOrGateShot);
+			CrossGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+			Visual->Refresh();
 			UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
 			RoundClock->BeginRoundForTest(true, 0.f);
 			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());

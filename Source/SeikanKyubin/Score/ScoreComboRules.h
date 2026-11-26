@@ -11,13 +11,14 @@ struct FScoreBody
 	float RadiusM = 0.f;
 };
 
-/** One delivery to score: its cargo's reward scale, the penalty for a failed cargo rule and the cargo's name. */
+/** One delivery's point scales and cargo label. */
 struct FScoreDelivery
 {
 	float CargoScale = 1.f;
 	float PenaltyScale = 1.f;
 	/** Appended to the delivery label as "納品：<name>"; empty keeps "納品". */
 	FString CargoName;
+	float MethodScale = 1.f;
 };
 
 /** Everything one rules step reads, in metres, m/s, degrees and seconds. */

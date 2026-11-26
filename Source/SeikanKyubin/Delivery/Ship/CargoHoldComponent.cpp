@@ -41,12 +41,12 @@ FCargoItemId UCargoHoldComponent::Load(const UCargoTypeDefinition* Type, FOrderI
 	return Item.Id;
 }
 
-bool UCargoHoldComponent::Unload(FOrderId OrderId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At)
+bool UCargoHoldComponent::Unload(FOrderId OrderId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At, FCargoItemId ItemId)
 {
 	bool bRemoved = false;
 	for (int32 Index = Items.Num() - 1; Index >= 0; --Index)
 	{
-		if (Items[Index].OrderId != OrderId)
+		if (Items[Index].OrderId != OrderId || (ItemId.IsValid() && Items[Index].Id != ItemId))
 		{
 			continue;
 		}
@@ -91,7 +91,7 @@ void UCargoHoldComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoLaunched)
 	{
-		Unload(Fact.OrderId, ECargoDetachReason::Launched, Fact.Place);
+		Unload(Fact.OrderId, ECargoDetachReason::Launched, Fact.Place, Fact.CargoItemId);
 	}
 }
 

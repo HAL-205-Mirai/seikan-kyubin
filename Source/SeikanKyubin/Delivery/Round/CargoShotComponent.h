@@ -6,6 +6,7 @@
 #include "CargoShotComponent.generated.h"
 
 class APawn;
+class APlanet;
 class UCargoTypeDefinition;
 
 /** One cargo a shooting gate launched, on its way to the target planet. */
@@ -15,6 +16,7 @@ struct FCargoShot
 	GENERATED_BODY()
 
 	FOrderId OrderId;
+	uint64 ShotId = 0;
 	TWeakObjectPtr<APawn> Ship;
 
 	UPROPERTY(Transient)
@@ -46,8 +48,8 @@ class SEIKANKYUBIN_API UCargoShotComponent : public UActorComponent
 public:
 	UCargoShotComponent();
 
-	/** Starts a shot; its duration comes from CargoType's ShotMotion and the target planet's distance now. */
-	void Launch(FOrderId OrderId, APawn* Ship, const UCargoTypeDefinition* CargoType, const FVector& StartLocation,
+	/** Starts a shot and returns its ID. Its duration uses CargoType's ShotMotion and the target's distance. */
+	uint64 Launch(FOrderId OrderId, APawn* Ship, const UCargoTypeDefinition* CargoType, const FVector& StartLocation,
 		const FVector& StartDirection, const FDeliveryPlaceRef& Target);
 
 	/** Moves every shot on by game seconds and reports the ones whose time is up; TickComponent calls it. */
@@ -61,7 +63,7 @@ public:
 	/** The target planet's location now, or the shot's start when the planet is gone. */
 	FVector GetTargetLocation(const FCargoShot& Shot) const;
 
-	/** Broadcast for each shot CancelShotsOf ends, before its order is returned; EndPlay broadcasts nothing. */
+	/** Broadcast for each cancelled shot, before its order is returned; EndPlay broadcasts nothing. */
 	FOnCargoShotCancelled OnShotCancelled;
 
 	/** Broadcast for each shot that reaches its planet without a delivery, as after the round's end. */
@@ -73,10 +75,13 @@ protected:
 		FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	const APlanet* FindTargetPlanet(const FCargoShot& Shot) const;
+	void CancelShot(const FCargoShot& Shot);
 	float ComputeDurationS(const UCargoTypeDefinition* CargoType, const FCargoShot& Shot);
 
 	UPROPERTY(Transient)
 	TArray<FCargoShot> Shots;
 
+	uint64 NextShotId = 1;
 	bool bWarnedNoShotMotion = false;
 };

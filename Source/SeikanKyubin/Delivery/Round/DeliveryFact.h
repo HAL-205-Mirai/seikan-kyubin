@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Delivery/Orders/CargoItem.h"
 #include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryTypes.h"
@@ -20,6 +21,11 @@ struct FDeliveryFact
 	double TimeS = 0.0;
 	/** Set on Cargo.Delivered: whether the order met its cargo's rule. */
 	ECargoRuleResult RuleResult = ECargoRuleResult::NoRule;
+	/** Set on Cargo.Delivered to the route the cargo used. */
+	EDestinationKind DeliveryMethod = EDestinationKind::ShipArrival;
+	/** Set on Cargo.Launched to identify the exact shot and the item it took from the hold. */
+	uint64 ShotId = 0;
+	FCargoItemId CargoItemId;
 };
 
 /** Location defaults to the ship's, or zero without a ship; TimeS is the world's time. */

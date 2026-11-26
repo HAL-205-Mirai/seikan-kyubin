@@ -42,7 +42,7 @@ TOptional<FOrderDraft> UGateShotStrategy::MakeOrder(const FOrderCandidates& Cand
 	FOrderDraft Draft;
 	Draft.CargoType = CargoType;
 	Draft.PickupPlace = Pickups[Stream.RandHelper(Pickups.Num())];
-	Draft.Destination.Kind = EDestinationKind::GateShot;
+	Draft.Destination.Kind = EDestinationKind::ShipArrivalOrGateShot;
 	Draft.Destination.Place = Targets[Stream.RandHelper(Targets.Num())];
 	return Draft;
 }

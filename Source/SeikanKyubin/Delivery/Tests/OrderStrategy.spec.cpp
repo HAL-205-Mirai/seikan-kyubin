@@ -160,7 +160,7 @@ void FOrderStrategySpec::Define()
 				TestTrue(TEXT("pickup is allowed"), GateCandidates.Allowed.Contains(Draft->PickupPlace));
 				TestTrue(TEXT("target system differs"), Draft->Destination.Place.SystemId != Draft->PickupPlace.SystemId);
 				TestTrue(TEXT("target is a capturable planet"), GateCandidates.All.Contains(Draft->Destination.Place));
-				TestEqual(TEXT("kind"), static_cast<int32>(Draft->Destination.Kind), static_cast<int32>(EDestinationKind::GateShot));
+				TestEqual(TEXT("kind"), Draft->Destination.Kind, EDestinationKind::ShipArrivalOrGateShot);
 				TestTrue(TEXT("cargo type"), Draft->CargoType == CargoType);
 				bReachedOutsideAllowed |= !GateCandidates.Allowed.Contains(Draft->Destination.Place);
 			}

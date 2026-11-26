@@ -66,7 +66,19 @@ void FDeliveryHudBannerSpec::Define()
 		TestTrue(TEXT("rule pickup"), Banner.IsSet() && *Banner == EHudBannerKind::RulePickup);
 	});
 
-	It("shows the failed delivery banner only when the requirement failed", [this]()
+	It("shows the perfect delivery banner for a successful gate shot", [this]()
+	{
+		FDeliveryFact Fact = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, PlayerShip, FOrderId{ 1 }, nullptr, {});
+		Fact.DeliveryMethod = EDestinationKind::GateShot;
+		const TOptional<EHudBannerKind> NoRule = DeliveryHudBanner::ForFact(Fact, PlayerShip);
+		TestTrue(TEXT("gate shot with no requirement"), NoRule.IsSet() && *NoRule == EHudBannerKind::PerfectDelivery);
+		Fact.RuleResult = ECargoRuleResult::Achieved;
+		const TOptional<EHudBannerKind> Achieved = DeliveryHudBanner::ForFact(Fact, PlayerShip);
+		TestTrue(TEXT("gate shot with an achieved requirement"),
+			Achieved.IsSet() && *Achieved == EHudBannerKind::PerfectDelivery);
+	});
+
+	It("gives a failed requirement priority over the delivery method", [this]()
 	{
 		FDeliveryFact Fact = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, PlayerShip, FOrderId{ 1 }, nullptr, {});
 		Fact.RuleResult = ECargoRuleResult::Achieved;
@@ -74,7 +86,12 @@ void FDeliveryHudBannerSpec::Define()
 		TestTrue(TEXT("an achieved requirement is a delivery"), Achieved.IsSet() && *Achieved == EHudBannerKind::Delivery);
 		Fact.RuleResult = ECargoRuleResult::Failed;
 		const TOptional<EHudBannerKind> Failed = DeliveryHudBanner::ForFact(Fact, PlayerShip);
-		TestTrue(TEXT("a failed requirement"), Failed.IsSet() && *Failed == EHudBannerKind::RuleFailedDelivery);
+		TestTrue(TEXT("ship arrival with a failed requirement"),
+			Failed.IsSet() && *Failed == EHudBannerKind::RuleFailedDelivery);
+		Fact.DeliveryMethod = EDestinationKind::GateShot;
+		const TOptional<EHudBannerKind> FailedGateShot = DeliveryHudBanner::ForFact(Fact, PlayerShip);
+		TestTrue(TEXT("gate shot with a failed requirement"),
+			FailedGateShot.IsSet() && *FailedGateShot == EHudBannerKind::RuleFailedDelivery);
 	});
 
 	It("shows nothing for another ship's pickup or delivery", [this]()

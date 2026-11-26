@@ -89,6 +89,15 @@ void UOrderRuleComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void UOrderRuleComponent::HandleFact(const FDeliveryFact& Fact)
 {
+	if (Fact.Type == DeliveryTags::CargoLaunched)
+	{
+		const UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
+		const UDeliveryOrder* Order = Board ? Board->FindOrder(Fact.OrderId) : nullptr;
+		if (!Order || Fact.ShotId == 0 || Order->GetActiveShotId() != Fact.ShotId)
+		{
+			return;
+		}
+	}
 	if (Fact.Type == DeliveryTags::CargoPickedUp)
 	{
 		if (UCargoRule* Rule = FindRuleOfOrder(Fact.OrderId))

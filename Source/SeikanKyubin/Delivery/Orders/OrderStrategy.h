@@ -53,8 +53,8 @@ public:
 };
 
 /**
- * One order of CargoType picked up at an allowed planet of PickupSystem and shot through a shooting gate to a planet
- * of any other system, allowed or not. Makes no order while the world has no shooting gate.
+ * One order of CargoType from an allowed planet of PickupSystem to a planet of another system, allowed or not.
+ * The cargo can arrive on the ship or via a shooting gate. Makes no order while the world has no shooting gate.
  */
 UCLASS(meta=(DisplayName="Gate Shot"))
 class SEIKANKYUBIN_API UGateShotStrategy : public UOrderStrategy

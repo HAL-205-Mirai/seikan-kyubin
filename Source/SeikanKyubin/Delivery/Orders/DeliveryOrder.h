@@ -20,13 +20,14 @@ public:
 
 	bool TryPickUp();
 	bool TryReturnToOffered();
-	bool TryMarkDestinationServed(EDestinationKind Kind, const FDeliveryPlaceRef& Place);
+	bool TryMarkDestinationServed(EDestinationKind Method, const FDeliveryPlaceRef& Place);
 	bool TryComplete();
 
 	bool HasUnservedDestination(EDestinationKind Kind, const FDeliveryPlaceRef& Place) const;
 	bool AreAllDestinationsServed() const;
-	/** The first unserved destination of Kind, at any place; null when there is none. */
+	/** The first unserved destination that supports Kind, at any place; null when there is none. */
 	const FDeliveryDestination* FindUnservedDestination(EDestinationKind Kind) const;
+	uint64 GetActiveShotId() const { return ActiveShotId; }
 
 	FOrderId GetId() const { return Id; }
 	EOrderState GetState() const { return State; }
@@ -38,6 +39,11 @@ public:
 	ECargoRuleResult GetRuleResult() const;
 
 private:
+	friend class UDeliveryRouterComponent;
+
+	bool TryMarkDestinationServed(EDestinationKind Method, const FDeliveryPlaceRef& Place, uint64 ShotId);
+	uint64 ActiveShotId = 0;
+
 	int32 FindUnservedDestinationIndex(EDestinationKind Kind, const FDeliveryPlaceRef& Place) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")

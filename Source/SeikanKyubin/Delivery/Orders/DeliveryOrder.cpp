@@ -7,6 +7,7 @@ void UDeliveryOrder::Initialize(FOrderId InId, const UCargoTypeDefinition* InCar
 {
 	Id = InId;
 	State = EOrderState::Offered;
+	ActiveShotId = 0;
 	CargoType = InCargoType;
 	PickupPlace = InPickupPlace;
 	Destinations = { InDestination };
@@ -34,22 +35,35 @@ bool UDeliveryOrder::TryPickUp()
 
 bool UDeliveryOrder::TryReturnToOffered()
 {
-	if (State != EOrderState::Carrying)
+	if (State != EOrderState::Carrying || AreAllDestinationsServed())
 	{
 		return false;
 	}
 	State = EOrderState::Offered;
+	ActiveShotId = 0;
 	return true;
 }
 
-bool UDeliveryOrder::TryMarkDestinationServed(EDestinationKind Kind, const FDeliveryPlaceRef& Place)
+bool UDeliveryOrder::TryMarkDestinationServed(EDestinationKind Method, const FDeliveryPlaceRef& Place)
 {
-	const int32 Index = FindUnservedDestinationIndex(Kind, Place);
-	if (State != EOrderState::Carrying || Index == INDEX_NONE)
+	return TryMarkDestinationServed(Method, Place, 0);
+}
+
+bool UDeliveryOrder::TryMarkDestinationServed(EDestinationKind Method, const FDeliveryPlaceRef& Place, uint64 ShotId)
+{
+	if (State != EOrderState::Carrying || ShotId != ActiveShotId || Method == EDestinationKind::ShipArrivalOrGateShot
+		|| (ShotId != 0 && Method != EDestinationKind::GateShot))
+	{
+		return false;
+	}
+	const int32 Index = FindUnservedDestinationIndex(Method, Place);
+	if (Index == INDEX_NONE || (Method == EDestinationKind::GateShot && ShotId == 0
+		&& Destinations[Index].Kind == EDestinationKind::ShipArrivalOrGateShot))
 	{
 		return false;
 	}
 	Destinations[Index].bServed = true;
+	ActiveShotId = 0;
 	return true;
 }
 
@@ -77,7 +91,7 @@ const FDeliveryDestination* UDeliveryOrder::FindUnservedDestination(EDestination
 {
 	return Destinations.FindByPredicate([Kind](const FDeliveryDestination& Destination)
 	{
-		return !Destination.bServed && Destination.Kind == Kind;
+		return !Destination.bServed && Destination.SupportsDeliveryMethod(Kind);
 	});
 }
 
@@ -85,6 +99,6 @@ int32 UDeliveryOrder::FindUnservedDestinationIndex(EDestinationKind Kind, const 
 {
 	return Destinations.IndexOfByPredicate([Kind, &Place](const FDeliveryDestination& Destination)
 	{
-		return !Destination.bServed && Destination.Kind == Kind && Destination.Place == Place;
+		return !Destination.bServed && Destination.SupportsDeliveryMethod(Kind) && Destination.Place == Place;
 	});
 }

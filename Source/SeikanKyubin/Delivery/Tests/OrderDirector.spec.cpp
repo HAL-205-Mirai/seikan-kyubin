@@ -95,18 +95,12 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 		{
 			return;
 		}
-		const UDeliveryOrder* Order = Orders()[0];
+		UDeliveryOrder* Order = Orders()[0];
 		const FOrderId Id = Order->GetId();
 		const FDeliveryDestination Destination = Order->GetDestinations()[0];
 		Round.Board->TryPickup(Id, nullptr);
-		if (Destination.Kind == EDestinationKind::GateShot)
-		{
-			Round.Router->ReportCargoImpact(nullptr, Id, Destination.Place, FVector::ZeroVector);
-		}
-		else
-		{
-			Round.Router->ReportShipArrival(nullptr, Id, Destination.Place);
-		}
+		TestTrue(TEXT("destination served"), Order->TryMarkDestinationServed(EDestinationKind::ShipArrival, Destination.Place));
+		TestTrue(TEXT("order completed by the board"), Round.Board->Complete(Id));
 		TestEqual(TEXT("order completed"), Orders().Num(), 0);
 	}
 
@@ -323,7 +317,7 @@ void FOrderDirectorSpec::Define()
 			TestTrue(TEXT("both entries picked"), OtherCount > 0 && OtherCount < 40);
 		});
 
-		It("offers no GateShot order while the world has no shooting gate", [this]()
+		It("offers no dual-route order while the world has no shooting gate", [this]()
 		{
 			AddStrategy(MakeGateStrategy(HomeSystem), 1.f);
 			TestFalse(TEXT("offered"), Director->TryOfferOrder());
@@ -345,7 +339,7 @@ void FOrderDirectorSpec::Define()
 			}
 		});
 
-		It("offers a GateShot order to another system once a shooting gate is registered", [this]()
+		It("offers a dual-route order to another system once a shooting gate is registered", [this]()
 		{
 			AddStrategy(MakeGateStrategy(HomeSystem), 1.f);
 			RegisterGate();
@@ -353,7 +347,8 @@ void FOrderDirectorSpec::Define()
 			if (TestTrue(TEXT("offered"), Director->TryOfferOrder()))
 			{
 				const UDeliveryOrder* Order = Orders()[0];
-				TestEqual(TEXT("kind"), static_cast<int32>(OfferedKind()), static_cast<int32>(EDestinationKind::GateShot));
+				TestEqual(TEXT("kind"), OfferedKind(), EDestinationKind::ShipArrivalOrGateShot);
+				TestEqual(TEXT("one destination"), Order->GetDestinations().Num(), 1);
 				TestEqual(TEXT("pickup system"), Order->GetPickupPlace().SystemId, HomeSystem->GetFName());
 				TestTrue(TEXT("target in another system"), Order->GetDestinations()[0].Place.SystemId != HomeSystem->GetFName());
 			}
@@ -369,7 +364,7 @@ void FOrderDirectorSpec::Define()
 			{
 				return;
 			}
-			TestEqual(TEXT("first kind"), static_cast<int32>(OfferedKind()), static_cast<int32>(EDestinationKind::GateShot));
+			TestEqual(TEXT("first kind"), OfferedKind(), EDestinationKind::ShipArrivalOrGateShot);
 			CompleteOnlyOrder();
 			for (int32 Trial = 0; Trial < 5; ++Trial)
 			{

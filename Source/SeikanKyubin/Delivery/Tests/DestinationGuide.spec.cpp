@@ -87,6 +87,17 @@ void FDestinationGuideSpec::Define()
 			ExpectStops(TEXT("carrying gate shot"), { MakeCarryingOrder(PlanetA, PlanetB, EDestinationKind::GateShot) }, { GateStop(PlanetB) });
 		});
 
+		It("gives a dual-route order's pickup before loading and both routes while held", [this]()
+		{
+			UDeliveryOrder* Order = MakeOrder(PlanetA, PlanetB, EDestinationKind::ShipArrivalOrGateShot);
+			ExpectStops(TEXT("offered"), { Order }, { PlanetStop(PlanetA) });
+			Order->TryPickUp();
+			ExpectStops(TEXT("carrying"), { Order }, { PlanetStop(PlanetB), GateStop(PlanetB) });
+			ExpectStops(TEXT("in flight"), { Order }, {}, { Order->GetId() });
+			Order->TryReturnToOffered();
+			ExpectStops(TEXT("reoffered"), { Order }, { PlanetStop(PlanetA) });
+		});
+
 		It("gives no stop for an order whose cargo is in flight", [this]()
 		{
 			const TArray<TObjectPtr<UDeliveryOrder>> Orders = {

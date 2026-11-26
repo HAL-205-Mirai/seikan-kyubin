@@ -13,14 +13,20 @@ namespace DestinationGuide
 			{
 				Stops.Add({ EStopKind::Planet, Order->GetPickupPlace() });
 			}
-			else if (Order->GetState() == EOrderState::Carrying && !OrdersInFlight.Contains(Order->GetId()))
+			else if (Order->GetState() == EOrderState::Carrying && Order->GetActiveShotId() == 0 && !OrdersInFlight.Contains(Order->GetId()))
 			{
 				for (const FDeliveryDestination& Destination : Order->GetDestinations())
 				{
 					if (!Destination.bServed)
 					{
-						const EStopKind Kind = Destination.Kind == EDestinationKind::GateShot ? EStopKind::ShootingGate : EStopKind::Planet;
-						Stops.Add({ Kind, Destination.Place });
+						if (Destination.SupportsDeliveryMethod(EDestinationKind::ShipArrival))
+						{
+							Stops.Add({ EStopKind::Planet, Destination.Place });
+						}
+						if (Destination.SupportsDeliveryMethod(EDestinationKind::GateShot))
+						{
+							Stops.Add({ EStopKind::ShootingGate, Destination.Place });
+						}
 					}
 				}
 			}

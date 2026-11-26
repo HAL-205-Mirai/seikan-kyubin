@@ -56,7 +56,8 @@ namespace
 		const FScoreDelivery& Delivery)
 	{
 		State.ChainCount += 1;
-		const float Base = Params.Delivery.BasePoints * State.ChainCount * Delivery.CargoScale * Delivery.PenaltyScale;
+		const float Base = Params.Delivery.BasePoints * State.ChainCount * Delivery.CargoScale * Delivery.PenaltyScale
+			* Delivery.MethodScale;
 		const FString KindLabel = ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false);
 		const FString Label = Delivery.CargoName.IsEmpty() ? KindLabel : KindLabel + TEXT("：") + Delivery.CargoName;
 		ScoreCombo::ApplyEvent(State, Frame, ESKKBScoreEventKind::Delivery, Label, Base, Params.Delivery,

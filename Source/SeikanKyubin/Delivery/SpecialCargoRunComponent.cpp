@@ -57,9 +57,18 @@ void USpecialCargoRunComponent::HandleShipReset()
 
 void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 {
+	if (Fact.Type != DeliveryTags::OrderOffered && Fact.OrderId != CurrentOrderId)
+	{
+		return;
+	}
 	const UDeliveryOrder* Order = Board->FindOrder(Fact.OrderId);
 	if (Fact.Type == DeliveryTags::OrderOffered)
 	{
+		if (!Order || Order->GetState() != EOrderState::Offered)
+		{
+			return;
+		}
+		DestroySite();
 		CurrentOrderId = Fact.OrderId;
 		UE_LOG(LogSpecialCargo, Log, TEXT("New run: pick up at %s, deliver to %s"),
 			*Fact.Place.PlanetId.ToString(), *Order->GetDestinations()[0].Place.PlanetId.ToString());
@@ -67,9 +76,13 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoPickedUp)
 	{
+		if (!Order || Order->GetState() != EOrderState::Carrying || Order->GetActiveShotId() != 0 || Order->AreAllDestinationsServed())
+		{
+			return;
+		}
 		DismissSite(EDeliverySiteDismissal::Success);
 		const FDeliveryDestination& Destination = Order->GetDestinations()[0];
-		if (Destination.Kind == EDestinationKind::ShipArrival)
+		if (Destination.SupportsDeliveryMethod(EDestinationKind::ShipArrival))
 		{
 			UE_LOG(LogSpecialCargo, Log, TEXT("Picked up at %s; deliver to %s"),
 				*Fact.Place.PlanetId.ToString(), *Destination.Place.PlanetId.ToString());
@@ -83,6 +96,11 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoLaunched)
 	{
+		if (!Order || Fact.ShotId == 0 || Order->GetActiveShotId() != Fact.ShotId)
+		{
+			return;
+		}
+		DismissSite(EDeliverySiteDismissal::Dropped);
 		UE_LOG(LogSpecialCargo, Log, TEXT("Launched through the shooting gate to %s"), *Fact.Place.PlanetId.ToString());
 	}
 	else if (Fact.Type == DeliveryTags::CargoDelivered)
@@ -102,6 +120,10 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	else if (Fact.Type == DeliveryTags::CargoDropped)
 	{
+		if (!Order || Order->GetState() != EOrderState::Offered)
+		{
+			return;
+		}
 		DismissSite(EDeliverySiteDismissal::Dropped);
 		UE_LOG(LogSpecialCargo, Log, TEXT("Dropped; pick up again at %s"), *Fact.Place.PlanetId.ToString());
 		SpawnSite(EDeliverySitePurpose::Pickup, Fact.OrderId, Fact.Place);

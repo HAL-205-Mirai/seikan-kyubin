@@ -37,7 +37,9 @@ enum class EDestinationKind : uint8
 {
 	ShipArrival,
 	/** Served when the cargo a shooting gate launched reaches the place's planet. */
-	GateShot
+	GateShot,
+	/** The same destination can be served by either delivery method. */
+	ShipArrivalOrGateShot
 };
 
 USTRUCT()
@@ -53,6 +55,12 @@ struct FDeliveryDestination
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	bool bServed = false;
+
+	bool SupportsDeliveryMethod(EDestinationKind Method) const
+	{
+		return Kind == Method || (Kind == EDestinationKind::ShipArrivalOrGateShot
+			&& (Method == EDestinationKind::ShipArrival || Method == EDestinationKind::GateShot));
+	}
 };
 
 UENUM()

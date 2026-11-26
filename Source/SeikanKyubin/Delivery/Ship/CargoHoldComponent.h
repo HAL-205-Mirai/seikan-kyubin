@@ -30,8 +30,8 @@ public:
 	/** Records the item picked up At without a capacity check: the board has already handed the order to this ship. */
 	FCargoItemId Load(const UCargoTypeDefinition* Type, FOrderId OrderId, const FDeliveryPlaceRef& At);
 
-	/** Removes the items of the order, delivered or dropped At; false when the hold has none. */
-	bool Unload(FOrderId OrderId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At);
+	/** Removes the order's items, limited to ItemId when set. */
+	bool Unload(FOrderId OrderId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At, FCargoItemId ItemId = {});
 
 	const TArray<FCargoItem>& GetItems() const { return Items; }
 	const FCargoItem* FindItemOfOrder(FOrderId OrderId) const;

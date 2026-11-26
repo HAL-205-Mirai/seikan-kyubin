@@ -18,7 +18,12 @@ namespace DeliveryHudBanner
 		}
 		if (Fact.Type == DeliveryTags::CargoDelivered)
 		{
-			return Fact.RuleResult == ECargoRuleResult::Failed ? EHudBannerKind::RuleFailedDelivery : EHudBannerKind::Delivery;
+			if (Fact.RuleResult == ECargoRuleResult::Failed)
+			{
+				return EHudBannerKind::RuleFailedDelivery;
+			}
+			return Fact.DeliveryMethod == EDestinationKind::GateShot
+				? EHudBannerKind::PerfectDelivery : EHudBannerKind::Delivery;
 		}
 		return {};
 	}

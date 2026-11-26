@@ -534,6 +534,61 @@ void FSKKBScoreComponentSpec::Define()
 			}
 		});
 
+		It("applies the gate bonus and the failed-rule penalty independently to each delivery", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
+				|| !TestNotNull(TEXT("cargo type"), CargoType))
+			{
+				return;
+			}
+			CargoType->DeliveryScoreScale = 1.5f;
+
+			FDeliveryFact GateShot = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 });
+			GateShot.DeliveryMethod = EDestinationKind::GateShot;
+			GateShot.RuleResult = ECargoRuleResult::Achieved;
+			Component->HandleDeliveryFact(GateShot);
+
+			FDeliveryFact FailedGateShot = GateShot;
+			FailedGateShot.OrderId = FOrderId{ 2 };
+			FailedGateShot.RuleResult = ECargoRuleResult::Failed;
+			Component->HandleDeliveryFact(FailedGateShot);
+
+			FDeliveryFact ShipArrival = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 3 });
+			ShipArrival.RuleResult = ECargoRuleResult::Achieved;
+			Component->HandleDeliveryFact(ShipArrival);
+
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("one event per delivery"), Listener->EventCount, 3))
+			{
+				TestEqual(TEXT("gate shot: 400 x 1 x 1.5 x 2"), Listener->EventBases[0], 1200.f, 1e-3f);
+				TestEqual(TEXT("failed gate shot: 400 x 2 x 1.5 x 0.5 x 2"), Listener->EventBases[1], 1200.f, 1e-3f);
+				TestEqual(TEXT("ship arrival: 400 x 3 x 1.5"), Listener->EventBases[2], 1800.f, 1e-3f);
+				TestEqual(TEXT("first chain count"), Listener->EventChains[0], 1);
+				TestEqual(TEXT("second chain count"), Listener->EventChains[1], 2);
+				TestEqual(TEXT("third chain count"), Listener->EventChains[2], 3);
+			}
+		});
+
+		It("reads the gate bonus from the score tuning", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+			USKKBScoreTuning* Tuning = SKKBScoreTest::MakeTestTuning(Ship);
+			Tuning->Score.GateDeliveryScoreScale = 3.f;
+			Component->SetTuningForTest(Tuning);
+
+			FDeliveryFact GateShot = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 });
+			GateShot.DeliveryMethod = EDestinationKind::GateShot;
+			Component->HandleDeliveryFact(GateShot);
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			TestEqual(TEXT("the pool uses the edited gate bonus"), Component->GetSnapshot().Pool, 1200.0, 1e-9);
+		});
+
 		It("counts nothing for another pawn or for no ship", [this]()
 		{
 			USKKBScoreComponent* Component = Score();
