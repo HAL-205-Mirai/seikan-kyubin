@@ -21,6 +21,7 @@ enum class ESKKBCornerSize : uint8
 UENUM(BlueprintType)
 enum class ESKKBLineWeight : uint8
 {
+	Thin,
 	Regular,
 	Strong
 };
@@ -75,6 +76,7 @@ struct SEIKANKYUBIN_API FSKKBStyleLine
 {
 	GENERATED_BODY()
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Line", meta=(ClampMin="0")) float Thin = 1.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Line", meta=(ClampMin="0")) float Regular = 1.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Line", meta=(ClampMin="0")) float Strong = 3.f;
 

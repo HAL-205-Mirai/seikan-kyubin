@@ -17,7 +17,12 @@ float FSKKBStyleCorner::Get(ESKKBCornerSize Size) const
 
 float FSKKBStyleLine::Get(ESKKBLineWeight Weight) const
 {
-	return Weight == ESKKBLineWeight::Strong ? Strong : Regular;
+	switch (Weight)
+	{
+	case ESKKBLineWeight::Thin: return Thin;
+	case ESKKBLineWeight::Strong: return Strong;
+	default: return Regular;
+	}
 }
 
 float FSKKBStyleLift::Get(ESKKBLift Lift) const
