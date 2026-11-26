@@ -269,6 +269,8 @@ void FSKKBScoreComponentSpec::Define()
 			return;
 		}
 		World->SetGameState(GameState);
+		// A bare ship has no collision sphere, so planet contact logs this; the round opening drops the contacts anyway.
+		AddExpectedError(TEXT("planet contact disabled"), EAutomationExpectedMessageFlags::Contains, -1);
 		ASKKBShipPawn* FreshShip = SKKBScoreTest::SpawnShip(World);
 		USKKBScoreComponent* FreshScore = FreshShip ? FreshShip->GetScoreComponent() : nullptr;
 		APlanet* Planet = SKKBScoreTest::SpawnScoreTestPlanet(World, FVector(1000.0, 0.0, 0.0), 400.f);

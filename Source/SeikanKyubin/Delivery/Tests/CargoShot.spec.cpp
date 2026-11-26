@@ -113,6 +113,8 @@ void FCargoShotSpec::Define()
 		World->SetGameState(GameState);
 		TargetPlanet = SpawnTargetPlanet();
 		TestNotNull(TEXT("target planet"), TargetPlanet);
+		// A bare ship has no collision sphere, so planet contact logs this; the spec does not use contact.
+		AddExpectedError(TEXT("planet contact disabled"), EAutomationExpectedMessageFlags::Contains, -1);
 		Ship = World->SpawnActor<ASKKBShipPawn>(ASKKBShipPawn::StaticClass(), FTransform::Identity);
 		if (TestNotNull(TEXT("ship"), Ship) && TestNotNull(TEXT("hold"), Ship->GetCargoHold()))
 		{
