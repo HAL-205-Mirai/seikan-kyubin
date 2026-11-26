@@ -56,7 +56,8 @@ enum class ESKKBTextRole : uint8
 	Number,
 	Tag,
 	Key,
-	Hint
+	Hint,
+	Headline
 };
 
 USTRUCT(BlueprintType)
@@ -165,6 +166,7 @@ struct SEIKANKYUBIN_API FSKKBStyleType
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Type") FSlateFontInfo Display;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Type") FSlateFontInfo Headline;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Type") FSlateFontInfo Subtitle;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Type") FSlateFontInfo ActionLarge;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Type") FSlateFontInfo Action;

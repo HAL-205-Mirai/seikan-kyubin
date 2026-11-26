@@ -49,6 +49,7 @@ const FSlateFontInfo& FSKKBStyleType::Get(ESKKBTextRole Role) const
 	case ESKKBTextRole::Tag: return Tag;
 	case ESKKBTextRole::Key: return Key;
 	case ESKKBTextRole::Hint: return Hint;
+	case ESKKBTextRole::Headline: return Headline;
 	default: return Display;
 	}
 }
