@@ -4,6 +4,8 @@
 #include "FlightControlTuning.h"
 #include "SKKBShipTuning.generated.h"
 
+namespace PlanetContactMath { struct FParams; }
+
 class FProperty;
 #if WITH_EDITOR
 struct FPropertyChangedEvent;
@@ -12,7 +14,7 @@ struct FPropertyChangedEvent;
 /**
  * The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the
  * size of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*) and the
- * scout model's motion and glow (WingSwing*, Dish* and Glow*).
+ * scout model's motion and glow (WingSwing*, Dish* and Glow*), and planet collision (Planet*).
  *
  * A USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest
  * of Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's
@@ -26,6 +28,9 @@ class SEIKANKYUBIN_API USKKBShipTuning : public UFlightControlTuning
 
 public:
 	USKKBShipTuning();
+
+	/** Converts planet collision speeds from m/s to cm/s. */
+	PlanetContactMath::FParams GetPlanetContactParams() const;
 
 	/** How many edits this tuning has had; ships re-apply when it changes. Transient: not saved, 0 on every load. */
 	uint32 GetEditVersion() const;
@@ -61,6 +66,26 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship", meta = (ClampMin = "0.01"))
 	float CollisionRadiusM;
+
+	/** The fraction of the approach speed along the surface normal sent back outward, for planets and stars. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Planet Collision", meta = (ClampMin = "0", ClampMax = "1"))
+	float PlanetBounce;
+
+	/** The fraction of surface-parallel speed kept when the ship bounces off a planet or a star. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Planet Collision", meta = (ClampMin = "0", ClampMax = "1"))
+	float PlanetSlideKeep;
+
+	/** Below this approach speed, m/s, the ship slides along a planet or a star instead of bouncing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Planet Collision", meta = (ClampMin = "0"))
+	float PlanetMinBounceSpeedMs;
+
+	/** The maximum bounce speed off a planet or a star, m/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Planet Collision", meta = (ClampMin = "0"))
+	float PlanetMaxBounceSpeedMs;
+
+	/** After a bounce, contacts with the same planet or star slide without bouncing for this many seconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Planet Collision", meta = (ClampMin = "0"))
+	float PlanetBounceCooldownSeconds;
 
 	/** Wing tip trails: at this ship speed a new point is fully transparent, and once the opacity has faded out the tips lay none, m/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Speed Effects", meta = (ClampMin = "0"))

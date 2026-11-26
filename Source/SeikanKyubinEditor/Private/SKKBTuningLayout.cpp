@@ -44,12 +44,14 @@ namespace SKKBTuningLayout
 	const FName InputSubgroup(TEXT("Input"));
 	const FName CameraProbeSubgroup(TEXT("CameraProbe"));
 	const FName ContactSubgroup(TEXT("Contact"));
+	const FName PlanetCollisionSubgroup(TEXT("PlanetCollision"));
 	const FName TrailSubgroup(TEXT("Trail"));
 	const FName SpeedLinesSubgroup(TEXT("SpeedLines"));
 	const FName GlowSubgroup(TEXT("Glow"));
 	const FName WingSwingSubgroup(TEXT("WingSwing"));
 	const FName RadarSubgroup(TEXT("Radar"));
 
+	const TCHAR* const PlanetCollisionFieldCategory = TEXT("Ship|Planet Collision");
 	const TCHAR* const SpeedEffectsCategory = TEXT("Ship|Speed Effects");
 	const TCHAR* const ModelMotionFieldCategory = TEXT("Ship|Model Motion");
 	const TCHAR* const GlowFieldCategory = TEXT("Ship|Glow");
@@ -120,6 +122,10 @@ namespace SKKBTuningLayout
 		}
 
 		// The ship class's own fields.
+		if (Category == PlanetCollisionFieldCategory)
+		{
+			return { SKKBBodyCategory, PlanetCollisionSubgroup };
+		}
 		if (Category == SpeedEffectsCategory)
 		{
 			const FString PropertyName = Property.GetFName().ToString();
@@ -214,7 +220,7 @@ namespace SKKBTuningLayout
 			SpeedSubgroup, TurningSubgroup, DriftSubgroup, VisualTiltSubgroup, CameraSubgroup
 		};
 		static const FName BodySubgroups[] = {
-			FrameSubgroup, InputSubgroup, CameraProbeSubgroup, ContactSubgroup
+			FrameSubgroup, InputSubgroup, CameraProbeSubgroup, ContactSubgroup, PlanetCollisionSubgroup
 		};
 		static const FName EffectsSubgroups[] = {
 			TrailSubgroup, SpeedLinesSubgroup, GlowSubgroup
@@ -330,6 +336,10 @@ namespace SKKBTuningLayout
 			if (Subgroup == ContactSubgroup)
 			{
 				return LOCTEXT("Contact", "Contact");
+			}
+			if (Subgroup == PlanetCollisionSubgroup)
+			{
+				return LOCTEXT("PlanetCollision", "Planet Collision");
 			}
 		}
 		if (Group == EffectsCategory)

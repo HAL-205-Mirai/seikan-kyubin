@@ -885,27 +885,32 @@ void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& 
 
 void AFlightShipPawn::OnMeshHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit)
 {
-	// This impact costs grip: the drift law runs without it for ContactGripLossSeconds, sharing one timer over the
-	// thread hand-off with SuspendGrip's calls. Said before the broadcast, before a handler teleports the ship away.
-	{
-		FScopeLock Lock(&CommandLock);
-		FlightDriftLink::RequestGripLoss(DriftRequests, GetControlParams().ContactGripLossSeconds);
-	}
-	LastHitTime = GetWorld()->GetTimeSeconds();
-	const float Speed = FlightContact::ImpactSpeedMs(PrevVelocity, Hit.ImpactNormal, GetActorLocation(), Hit.ImpactPoint);
-	if (FlightContact::IsRecordableImpact(Speed, GetBodyParams()))
-	{
-		Telemetry.LastImpactMs = Speed;
-		Telemetry.bHasImpact = true;
-	}
 	// Every hit is reported to the game; what counts as damage is the game's rule, not the flight's.
 	FFlightContactEvent Contact;
-	Contact.ImpactSpeedMs = Speed;
+	Contact.ImpactSpeedMs = FlightContact::ImpactSpeedMs(PrevVelocity, Hit.ImpactNormal, GetActorLocation(), Hit.ImpactPoint);
 	Contact.ImpactPoint = Hit.ImpactPoint;
 	Contact.ImpactNormal = Hit.ImpactNormal;
 	Contact.NormalImpulse = NormalImpulse;
 	Contact.OtherActor = OtherActor;
 	Contact.OtherComponent = OtherComponent;
+	Contact.bNewImpact = true;
+	ReportContact(Contact);
+}
+
+void AFlightShipPawn::ReportContact(const FFlightContactEvent& Contact)
+{
+	// The drift law shares this grip-loss timer with SuspendGrip over the thread hand-off. Request it before the
+	// broadcast, so a handler's reset can clear it.
+	{
+		FScopeLock Lock(&CommandLock);
+		FlightDriftLink::RequestGripLoss(DriftRequests, GetControlParams().ContactGripLossSeconds);
+	}
+	LastHitTime = GetWorld()->GetTimeSeconds();
+	if (FlightContact::IsRecordableImpact(Contact.ImpactSpeedMs, GetBodyParams()))
+	{
+		Telemetry.LastImpactMs = Contact.ImpactSpeedMs;
+		Telemetry.bHasImpact = true;
+	}
 	// The contact is a broadcast scope like the tick's: a handler's ResetTo queues its notifications until the
 	// contact has reached every listener, so a listener bound later hears the hit before the reset caused by it.
 	EnterBroadcast();

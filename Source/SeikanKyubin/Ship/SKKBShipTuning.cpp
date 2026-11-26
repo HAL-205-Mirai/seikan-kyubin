@@ -1,6 +1,7 @@
 #include "Ship/SKKBShipTuning.h"
 
 #include "UObject/UnrealType.h"
+#include "World/PlanetContactMath.h"
 
 USKKBShipTuning::USKKBShipTuning()
 {
@@ -102,7 +103,19 @@ USKKBShipTuning::USKKBShipTuning()
 	ModelYawDeg = -90.f;
 	// Prototype ship.radius: the collision sphere's radius, which is also its centre's height above the hull.
 	CollisionRadiusM = 1.f;
+	// Spec section 5; the cooldown is the user's 1.5 s.
+	PlanetBounce = 0.55f;
+	PlanetSlideKeep = 0.92f;
+	PlanetMinBounceSpeedMs = 2.f;
+	PlanetMaxBounceSpeedMs = 10.f;
+	PlanetBounceCooldownSeconds = 1.5f;
 	NormalizeGroundClearance();
+}
+
+PlanetContactMath::FParams USKKBShipTuning::GetPlanetContactParams() const
+{
+	return { PlanetBounce, PlanetSlideKeep, PlanetMinBounceSpeedMs * 100.0, PlanetMaxBounceSpeedMs * 100.0,
+		PlanetBounceCooldownSeconds };
 }
 
 uint32 USKKBShipTuning::GetEditVersion() const

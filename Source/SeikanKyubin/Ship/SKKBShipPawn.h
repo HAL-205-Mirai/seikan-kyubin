@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Chaos/PhysicsObject.h"
 #include "FlightShipPawn.h"
 #include "SKKBShipAttachPoints.h"
 #include "SKKBShipModuleComponent.h"
@@ -11,7 +12,9 @@ class ACargoRing;
 class AStellarSystemActor;
 class AWorldBoundaryActor;
 class UCargoTargetingComponent;
-class FWorldBoundaryCallback;
+class FPhysScene_Chaos;
+class FSKKBShipContactCallback;
+struct FSKKBPlanetContactGameState;
 class UMaterialInterface;
 class UWorldBoundaryVisualComponent;
 class USphereComponent;
@@ -28,6 +31,12 @@ class USKKBSpeedFxComponent;
 class USKKBTunnelFxComponent;
 class USKKBExpresswayRiderComponent;
 class USKKBShipLightRigComponent;
+namespace SKKBShipContact
+{
+struct FShipSphere;
+struct FStepTrace;
+}
+namespace PlanetContactMath { struct FContact; }
 
 /**
  * The visible model's parts: the hull (ShipModel) and the four meshes that hang on its sockets. A part with no mesh
@@ -344,6 +353,22 @@ public:
 
 	UCargoTargetingComponent* GetTargetingComponent() const { return TargetingComponent; }
 
+#if WITH_DEV_AUTOMATION_TESTS
+	// Test seams of the planet and star contact (SKKB.Ship.ContactWiring and the PIE specs). They read the wiring or feed
+	// it as the physics side would; nothing else uses them.
+	FSKKBShipContactCallback* GetContactCallbackForTest() const { return ContactCallback; }
+	/** A copy of the last 512 steps the physics side kept under skkb.PlanetContact.Trace 1. */
+	TArray<SKKBShipContact::FStepTrace> GetPlanetContactTraceForTest() const;
+	/** The contact generation the physics side last applied. Tests wait on it instead of a frame count. */
+	uint32 GetPhysicsGenerationForTest() const;
+	/** The contact generation of this side: what a delivered contact's tag has to match. */
+	uint32 GetContactGenerationForTest() const;
+	/** Queues Contacts as the physics side would after a step under Generation. */
+	void PushPlanetContactsForTest(const TArray<PlanetContactMath::FContact>& Contacts, uint32 Generation);
+	/** The token the contact wiring gave Actor at its last sample; 0 for an actor it has not sampled. */
+	uint32 GetPlanetContactTokenForTest(const AActor* Actor) const;
+#endif
+
 protected:
 	virtual void OnFlightRelocated() override;
 	virtual void BeginPlay() override;
@@ -354,7 +379,26 @@ protected:
 	virtual void NotifyControllerChanged() override;
 
 private:
-	FWorldBoundaryCallback* BoundaryCallback = nullptr;
+	/** The one physics callback: planets and stars first, then the world boundary. Made in BeginPlay, freed in EndPlay. */
+	FSKKBShipContactCallback* ContactCallback = nullptr;
+	/** The game side of the planet contact: the body tokens the physics side's contacts are matched to. Made with the callback. */
+	TSharedPtr<FSKKBPlanetContactGameState> PlanetContactState;
+	FDelegateHandle PhysScenePreTickHandle;
+	/** Counts OnFlightRelocated calls, so a delivery loop can see that a handler relocated the ship. */
+	uint32 PlanetContactRelocations = 0;
+	/** Said once per failure: the ship's sphere cannot be given to the contact callback. */
+	bool bPlanetContactErrorReported = false;
+
+	/** Creates the callback and binds the physics pre-tick; false while the world has no physics solver. */
+	bool EnsureContactCallback();
+	/** The ship's physics object and its single collision sphere (cm); false, with the reason, when it has no usable one. */
+	bool GetCollisionSphere(Chaos::FPhysicsObjectHandle& OutObject, SKKBShipContact::FShipSphere& OutSphere,
+		const TCHAR*& OutError) const;
+	/** Samples the planets and stars for the physics thread; bound to the physics scene's pre-tick. */
+	void HandlePhysScenePreTick(FPhysScene_Chaos* Scene, float DeltaSeconds);
+	/** Turns the contacts the physics thread queued into OnContact events, boundary contacts into ripples. */
+	void DeliverContacts();
+
 	void RefreshWorldBoundary();
 	bool bBoundaryErrorReported = false;
 	TWeakObjectPtr<AWorldBoundaryActor> BoundaryOwner;

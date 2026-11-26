@@ -408,6 +408,14 @@ void FFlightShipDriftSpec::Define()
 		TestEqual(TEXT("negative ignored"), PendingGripLossSeconds(), 2.f);
 	});
 
+	It("ReportContact costs grip like a hit", [this]()
+	{
+		if (!Ship) return;
+		Ship->ReportContact(FFlightContactEvent());
+		TestEqual(TEXT("the contact's grip loss pending"), PendingGripLossSeconds(),
+			Ship->GetControlParams().ContactGripLossSeconds, 1e-4f);
+	});
+
 	It("a body hit asks for the contact grip loss", [this]()
 	{
 		if (!Ship || !Listener)

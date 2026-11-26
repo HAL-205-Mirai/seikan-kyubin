@@ -63,7 +63,7 @@ The plugin's hooks, used as they are:
 
 - `OnContact` — every physics hit on the body, as an `FFlightContactEvent` (impact speed, point, normal, other
   actor). It also fires each frame while the ship rests against something, so do not treat every event as a new
-  impact; the game decides what counts as damage.
+  impact (`bNewImpact` says which: see "Planet and star contact"); the game decides what counts as damage.
 - `OnReset` — after `ResetTo`. A `ResetTo` called from inside an `OnContact`, `OnAfterburnerChanged`, `OnDriftChanged` or
   `OnDriftBoost` handler moves the ship at once, but its `OnAfterburnerChanged(false)`, `OnDriftChanged(false)` and
   `OnReset` arrive after the current broadcast has reached every listener, in that order, so no listener sees them
@@ -92,6 +92,89 @@ The plugin's hooks, used as they are:
 
 In Blueprint these are the events and the **Block Input** / **Unblock Input** / **Suspend Grip** nodes. The plugin
 README's "Gameplay hooks" section has the details.
+
+## Planet and star contact
+
+Touching a planet (`APlanet`) or a star (`AStar`) is not a Chaos collision (#70, #25). The game moves those bodies with
+`SetActorLocation` every frame, which Chaos sees as a jump: it pushed the ship out like a shot and spun it. So the
+ship's body ignores the `StellarBody` channel (every planet and star uses the `SKKBStellarBody` profile, in
+`Config/DefaultEngine.ini`), and `FSKKBShipContactCallback` resolves the contact itself on the physics thread, after
+each solve step. Every other collider (gates, stations, static meshes) stays Chaos. The contact never writes the
+ship's angular velocity.
+
+**The rule.** `PlanetContactMath::SolveStep` (`World/PlanetContactMath.h`) sweeps the ship's one collision sphere
+against each body's sphere over the step, in the body's own frame, so the ship rides along with a moving planet. A
+touch pushes the ship out to 1 cm off the surface (`SkinCm`).
+
+- A **new impact** (the planet was armed) that approaches at least as fast as `PlanetMinBounceSpeedMs`, outside the
+  cooldown, **bounces**: it leaves along the normal at `PlanetBounce` times the approach speed, at most
+  `PlanetMaxBounceSpeedMs`, and keeps `PlanetSlideKeep` of its surface-parallel speed.
+- Anything else **slides**: the inward part of the velocity is dropped and the sideways part stays whole.
+
+A planet re-arms when the gap is more than 2 cm (`RearmGapCm`); after a bounce, the same planet only slides for
+`PlanetBounceCooldownSeconds`. The five numbers are on `USKKBShipTuning` (Body → Planet Collision; m/s and s, turned
+into cm in `GetPlanetContactParams`): 0.55, 0.92, 2 m/s, 10 m/s and 1.5 s.
+
+**One callback, the boundary last.** In the same post-solve the planets and stars go first and the world boundary
+last, and the result is written back as one change. A ship squeezed between a planet and the boundary therefore ends
+inside the boundary, with both stages run in that step.
+
+**Time alignment.** In `OnPhysScenePreTick` (after the pre-physics ticks have moved the bodies) the game thread
+samples every planet and star: centre, radius and two velocities (next paragraph), stamped with the sim time at the
+end of the frame. The physics thread extrapolates each body from the sample time to each step with the sweep
+velocity, so the planet is where the sim step expects it at any frame rate. `skkb.PlanetContact.LogAlignment` logs
+the error.
+
+**Two velocities, and the `MaxPhysicsDeltaTime` clamp.** The engine clamps the physics delta to
+`UPhysicsSettings::MaxPhysicsDeltaTime` (1/30 s). On a frame longer than that the planets move by the whole game
+delta while physics advances only the clamped time, so every sample carries two velocities of the body:
+
+- the **sweep velocity**, displacement over the physics delta. It places the body at each step (the sim sees the
+  planet where it really is) and measures the approach: how fast the ship arrives, and whether that is a bounce. On a
+  clamped frame it can reach game delta over physics delta times the planet's real speed: up to 12x at the default
+  clamp (the 0.4 s frame limit over 1/30 s). Apart from the bounce speed (read from this approach, and capped at
+  `PlanetMaxBounceSpeedMs`), it never sets what the ship keeps. So on a clamped frame the bounce can be larger than the
+  game-time approach would give, and a slow approach can bounce;
+- the **carry velocity**, displacement over the game delta: the planet's real speed. It is what the ship keeps along
+  the contact normal. After a contact the ship's velocity **along the normal** is the carry velocity's, plus the
+  bounce; its **surface-parallel velocity is kept**, measured against the planet's real motion (times `PlanetSlideKeep`
+  on a bounce). So a hitch while touching a moving planet carries the ship along at the planet's real speed and never
+  flings it, at any angle, and the stretched sweep does not push the ship sideways. For the rest of the clamped frame
+  the planet still sweeps faster, so the ship is pushed out by position (a continuing touch) while its normal velocity
+  stays the carry velocity.
+
+The two are the same whenever the frame was not clamped. The velocity history restarts only when the sample time
+goes backwards (dropped steps): that sample has no velocity. A long frame (a hitch) does not restart it. A PIE case
+that compares against game-time speeds raises the clamp to 0.1 s while it runs.
+
+**Tokens.** Each planet or star gets a token when it is first sampled, and a token is never reused. A planet
+destroyed and respawned (the stellar system's rebuild does that) is a new token, so its old contacts, history and
+cooldown never pass to the new actor. A `ResetTo`, a teleport or a changed ship or boundary starts a new generation,
+which drops everything queued and makes the physics side forget its history: the next touch is a new impact. A
+handler that relocates the ship inside `OnContact` also ends the batch being delivered.
+
+**`bNewImpact` and delivery.** The contacts come back in `Tick`, after the flight's own tick, as one `OnContact` per
+body per frame (through `ReportContact`). `FFlightContactEvent::bNewImpact` is true for an impact and false for a
+frame a touch continues; Chaos hits are always true. A continuing touch is recorded on every physics step while the
+gap stays within 2 cm, so a slide never leaves a gap longer than a frame; a frame without a physics step sends none.
+That is far shorter than the score's re-arm time (`PlanetContactRearmSeconds`, 0.35 s), so the combo timer never sees
+a gap in a slide.
+
+**The queue rule.** Each queue holds 32 contacts, and a long game frame can overflow it (a continuing touch is queued
+every physics step). A full planet queue drops stale-generation records first, then the oldest continuing touch. When
+every queued record is a new impact, an incoming new impact replaces the oldest one and an incoming continuing touch
+is dropped itself.
+
+**A limit: bodies close together.** Two bodies whose surfaces are closer than the ship's diameter can trap it: the
+resolve keeps projecting the ship out of one body into the other, so it jitters in the gap instead of escaping. Levels
+must keep such bodies further apart. The stellar system validation already reports body pairs whose paths come closer
+than their collision radii plus `SafetyMarginCm` (200 cm by default), and no authored level has such a gap.
+
+**The expressway.** The ride's `OnContact` handler latches a hit, and the contact arrives after the ship's tick has
+run the rider's step, so the ride answers in the **next** frame's command; a boundary hit works the same way.
+
+**Dev CVars** (not in a shipping build): `skkb.PlanetContact.Enable 0` skips the body stage, `.Trace 1` keeps the
+last 512 physics steps for the tests, and `.LogAlignment 1` logs the sampling error once a second.
 
 ## Tuning the ship
 
@@ -123,7 +206,8 @@ failure you did not mean.
 - **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`), and the
   scout's glow in Glow (`Glow*`).
 - **Part Motion** — the scout model's own motion: the wings' swing (`WingSwing*`) and the radar (`Dish*`).
-- **Body** — the plugin's `Body.*` values, in the subgroups Frame, Input, Camera Probe and Contact.
+- **Body** — the plugin's `Body.*` values, in the subgroups Frame, Input, Camera Probe and Contact, and the
+  planet and star contact's five numbers (`Planet*`) in Planet Collision.
 
 A field the layout has not learned yet still shows: on the ship, in its group's **Other** subgroup; on the score,
 in one final **Other** group. `Body.GroundClearance` is read-only and always equals `CollisionRadiusM`: tune the
@@ -329,7 +413,8 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 
 ### 項目の並び
 
-- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。
+- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。機体（Body）は、機体基準（Frame）、入力（Input）、カメラの衝突判定（Camera Probe）、接触（Contact）、惑星衝突（Planet Collision）に分かれます。
+- 惑星衝突（Planet Collision）は、惑星や恒星にぶつかったときの跳ね返りと滑りの5項目です（バウンス係数、表面速度保持率、バウンス最低速度、バウンス最大速度、バウンス間隔）。数値は割合（0～1）、m/s、秒で、ゲームを遊んで手触りを確かめながら変えてください。
 - 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
 - スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
 - まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。

@@ -9,6 +9,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Stellar/PlanetVisualDefinition.h"
 #include "Stellar/Star.h"
+#include "Stellar/StellarCollision.h"
 #include "Stellar/StellarOrbitActor.h"
 #include "Stellar/StellarOrbitMath.h"
 #include "TimerManager.h"
@@ -95,7 +96,7 @@ APlanet::APlanet()
 	SetRootComponent(Root);
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
 	Collision->SetupAttachment(Root);
-	Collision->SetCollisionProfileName(TEXT("BlockAll"));
+	Collision->SetCollisionProfileName(StellarCollision::ProfileName);
 	Collision->SetGenerateOverlapEvents(false);
 	RotationPivot = CreateDefaultSubobject<USceneComponent>(TEXT("RotationPivot"));
 	RotationPivot->SetupAttachment(Root);
