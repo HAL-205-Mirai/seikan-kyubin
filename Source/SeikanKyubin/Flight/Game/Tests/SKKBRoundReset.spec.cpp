@@ -9,11 +9,15 @@
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Engine/World.h"
 #include "Flight/Game/SKKBGameState.h"
+#include "Flow/SKKBRoundActions.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
+#include "ViewFlowAsset.h"
+#include "ViewFlowDirector.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -23,17 +27,22 @@ BEGIN_DEFINE_SPEC(FSKKBRoundResetSpec, "SKKB.GameRound.Reset",
 	UWorld* World = nullptr;
 	ASKKBGameState* GameState = nullptr;
 	ASKKBShipPawn* Ship = nullptr;
+	AViewFlowDirector* Director = nullptr;
+	IConsoleVariable* BootToStart = nullptr;
+	int32 BootToStartBefore = 0;
 	const FVector SpawnLocation = FVector(5000.0, 0.0, 0.0);
 
-	/** A world with the game state and player 0's ship, both begun, the ship spawned at SpawnLocation. */
+	/** A director with a Flow asset, not begun; viewflow.BootToStart decides whether it will run. */
+	void SpawnDirector(int32 BootToStartValue)
+	{
+		BootToStart->Set(BootToStartValue, ECVF_SetByCode);
+		Director = World->SpawnActor<AViewFlowDirector>(AViewFlowDirector::StaticClass(), FTransform::Identity);
+		Director->Flow = NewObject<UViewFlowAsset>(Director);
+	}
+
+	/** The game state and player 0's ship, both begun, the ship spawned at SpawnLocation. */
 	bool SpawnPlayWorld()
 	{
-		World = UWorld::CreateWorld(EWorldType::Game, false);
-		if (!TestNotNull(TEXT("world"), World))
-		{
-			return false;
-		}
-		World->InitializeActorsForPlay(FURL());
 		GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
 		Ship = World->SpawnActor<ASKKBShipPawn>(ASKKBShipPawn::StaticClass(), FTransform(SpawnLocation));
 		if (!TestNotNull(TEXT("game state"), GameState) || !TestNotNull(TEXT("ship"), Ship))
@@ -51,8 +60,24 @@ END_DEFINE_SPEC(FSKKBRoundResetSpec)
 
 void FSKKBRoundResetSpec::Define()
 {
+	BeforeEach([this]()
+	{
+		BootToStart = IConsoleManager::Get().FindConsoleVariable(TEXT("viewflow.BootToStart"));
+		TestNotNull(TEXT("viewflow.BootToStart"), BootToStart);
+		BootToStartBefore = BootToStart ? BootToStart->GetInt() : 0;
+		World = UWorld::CreateWorld(EWorldType::Game, false);
+		if (TestNotNull(TEXT("world"), World))
+		{
+			World->InitializeActorsForPlay(FURL());
+		}
+	});
+
 	AfterEach([this]()
 	{
+		if (BootToStart)
+		{
+			BootToStart->Set(BootToStartBefore, ECVF_SetByCode);
+		}
 		if (World)
 		{
 			if (AWorldSettings* WorldSettings = World->GetWorldSettings())
@@ -64,6 +89,50 @@ void FSKKBRoundResetSpec::Define()
 		World = nullptr;
 		GameState = nullptr;
 		Ship = nullptr;
+		Director = nullptr;
+	});
+
+	Describe("BeginPlay", [this]()
+	{
+		It("waits for the flow when a ViewFlow director will run", [this]()
+		{
+			SpawnDirector(1);
+			if (SpawnPlayWorld())
+			{
+				TestTrue(TEXT("waiting"), GameState->GetGameRoundClock()->IsWaitingForRound());
+			}
+		});
+
+		It("begins the round when no ViewFlow director will run", [this]()
+		{
+			SpawnDirector(0);
+			if (SpawnPlayWorld())
+			{
+				TestFalse(TEXT("not waiting"), GameState->GetGameRoundClock()->IsWaitingForRound());
+			}
+		});
+	});
+
+	It("resets the round and begins the next one through the flow's round actions", [this]()
+	{
+		SpawnDirector(1);
+		if (!SpawnPlayWorld())
+		{
+			return;
+		}
+		FViewFlowActionContext Context;
+		Context.Director = Director;
+		Context.Subject = Ship;
+		UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+		RoundClock->BeginRoundForTest(true, 0.f);
+		Ship->SetActorLocation(FVector(-8000.0, 3000.0, 500.0));
+
+		NewObject<USKKBResetRoundAction>(Director)->Execute(Context);
+		TestTrue(TEXT("waiting after the reset action"), RoundClock->IsWaitingForRound());
+		TestTrue(TEXT("ship at its spawn"), Ship->GetActorLocation().Equals(SpawnLocation, 1.0));
+
+		NewObject<USKKBBeginRoundAction>(Director)->Execute(Context);
+		TestFalse(TEXT("not waiting after the begin action"), RoundClock->IsWaitingForRound());
 	});
 
 	It("ends the round's orders, cargo, score and slow motion, puts the ship back at its spawn and waits", [this]()

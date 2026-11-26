@@ -9,8 +9,10 @@
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "Delivery/Presentation/SlowMotionComponent.h"
 #include "Delivery/SpecialCargoRunComponent.h"
+#include "EngineUtils.h"
 #include "GameRound/GameRoundClockComponent.h"
 #include "Ship/SKKBShipPawn.h"
+#include "ViewFlowDirector.h"
 
 ASKKBGameState::ASKKBGameState()
 {
@@ -33,7 +35,27 @@ void ASKKBGameState::BeginPlay()
 	Super::BeginPlay();
 
 	GameRoundClock->OnRoundEnded.AddUObject(OrderBoard.Get(), &UOrderBoardComponent::WithdrawAll);
-	GameRoundClock->BeginRound();
+	// A running flow begins the round on its transition into gameplay.
+	if (IsViewFlowRunning())
+	{
+		GameRoundClock->ResetRound();
+	}
+	else
+	{
+		GameRoundClock->BeginRound();
+	}
+}
+
+bool ASKKBGameState::IsViewFlowRunning() const
+{
+	for (TActorIterator<AViewFlowDirector> Director(GetWorld()); Director; ++Director)
+	{
+		if (Director->WillRun())
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void ASKKBGameState::ResetRound()

@@ -134,6 +134,11 @@ bool AViewFlowDirector::ShouldRun() const
 	return CVarBootToStart.GetValueOnGameThread() != 0;
 }
 
+bool AViewFlowDirector::WillRun() const
+{
+	return ShouldRun() && Flow;
+}
+
 void AViewFlowDirector::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

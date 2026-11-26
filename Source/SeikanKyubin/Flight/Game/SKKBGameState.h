@@ -44,6 +44,9 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	/** A ViewFlow director in the world will start its flow, which then owns the start of each round. */
+	bool IsViewFlowRunning() const;
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "GameRound")
 	TObjectPtr<UGameRoundClockComponent> GameRoundClock;
