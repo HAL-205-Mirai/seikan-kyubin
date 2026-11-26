@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Algo/Count.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Orders/OrderStrategy.h"
@@ -27,6 +28,9 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 	UOrderDirectorConfig* Config = nullptr;
 	UCargoTypeDefinition* CargoType = nullptr;
 	UStellarSystemDefinition* HomeSystem = nullptr;
+	UStellarSystemDefinition* OtherSystem = nullptr;
+	/** HomeSystem's index in Config->Systems, for the specs with several strategies. */
+	int32 Home = INDEX_NONE;
 	TUniquePtr<FStellarScopedPlanetVisual> PlanetVisual;
 
 	UStellarSystemDefinition* MakeDefinition(int32 PlanetCount) const
@@ -45,8 +49,9 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 	}
 
 	// The system builds its planets from APlanet's class, whose runtime defaults a spawned planet does not copy.
-	AStellarSystemActor* SpawnSystem(UStellarSystemDefinition* Definition)
+	UStellarSystemDefinition* SpawnSystem(int32 PlanetCount)
 	{
+		UStellarSystemDefinition* Definition = MakeDefinition(PlanetCount);
 		AStellarSystemActor* System = World->SpawnActorDeferred<AStellarSystemActor>(AStellarSystemActor::StaticClass(), FTransform::Identity);
 		System->Definition = Definition;
 		System->FinishSpawning(FTransform::Identity);
@@ -57,8 +62,8 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 			Entry.Value->ExecuteConstruction(Entry.Value->GetActorTransform(), nullptr, nullptr);
 			TestTrue(*FString::Printf(TEXT("%s can capture"), *Entry.Key.ToString()), Entry.Value->CanCapture());
 		}
-		TestEqual(TEXT("planets built"), System->GetPlanets().Num(), Definition->Planets.Num());
-		return System;
+		TestEqual(TEXT("planets built"), System->GetPlanets().Num(), PlanetCount);
+		return Definition;
 	}
 
 	const TArray<TObjectPtr<UDeliveryOrder>>& Orders() const
@@ -66,29 +71,57 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 		return Round.Board->GetOrders();
 	}
 
-	void AddStrategy(UOrderStrategy* Strategy, float Weight) const
+	int32 CountPickupsIn(const UStellarSystemDefinition* System) const
 	{
-		FWeightedOrderStrategy& Entry = Config->Strategies.AddDefaulted_GetRef();
+		return Algo::CountIf(Orders(), [System](const UDeliveryOrder* Order)
+		{
+			return Order->GetPickupPlace().SystemId == System->GetFName();
+		});
+	}
+
+	int32 AddSystem(UStellarSystemDefinition* System, int32 MinOfferedOrders) const
+	{
+		FSystemOrderSettings& Settings = Config->Systems.AddDefaulted_GetRef();
+		Settings.System = System;
+		Settings.MinOfferedOrders = MinOfferedOrders;
+		return Config->Systems.Num() - 1;
+	}
+
+	void AddStrategy(int32 SystemIndex, UOrderStrategy* Strategy, float Weight) const
+	{
+		FWeightedOrderStrategy& Entry = Config->Systems[SystemIndex].Strategies.AddDefaulted_GetRef();
 		Entry.Strategy = Strategy;
 		Entry.Weight = Weight;
 	}
 
-	URandomPlanetPairStrategy* MakePairStrategy(UCargoTypeDefinition* Cargo) const
+	URandomPlanetPairStrategy* MakePairStrategy(UCargoTypeDefinition* Cargo, EPlanetPairScope Scope = EPlanetPairScope::SameSystem) const
 	{
 		URandomPlanetPairStrategy* Strategy = NewObject<URandomPlanetPairStrategy>(GetTransientPackage());
 		Strategy->CargoType = Cargo;
+		Strategy->Scope = Scope;
 		return Strategy;
 	}
 
-	UGateShotStrategy* MakeGateStrategy(UStellarSystemDefinition* PickupSystem) const
+	UGateShotStrategy* MakeGateStrategy() const
 	{
 		UGateShotStrategy* Strategy = NewObject<UGateShotStrategy>(GetTransientPackage());
 		Strategy->CargoType = CargoType;
-		Strategy->PickupSystem = PickupSystem;
 		return Strategy;
 	}
 
-	/** Serves and completes the board's only order, so the director offers the next one. */
+	void PickUp(UDeliveryOrder& Order)
+	{
+		TestTrue(TEXT("picked up"), Round.Board->TryPickup(Order.GetId(), nullptr));
+	}
+
+	void Deliver(UDeliveryOrder& Order)
+	{
+		const FOrderId Id = Order.GetId();
+		TestTrue(TEXT("destination served"), Order.TryMarkDestinationServed(EDestinationKind::ShipArrival, Order.GetDestinations()[0].Place));
+		TestTrue(TEXT("order completed by the board"), Round.Board->Complete(Id));
+	}
+
+	/** Picks up and delivers the board's only order, so the director offers the next one. */
 	void CompleteOnlyOrder()
 	{
 		if (!TestEqual(TEXT("one order to complete"), Orders().Num(), 1))
@@ -96,11 +129,8 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 			return;
 		}
 		UDeliveryOrder* Order = Orders()[0];
-		const FOrderId Id = Order->GetId();
-		const FDeliveryDestination Destination = Order->GetDestinations()[0];
-		Round.Board->TryPickup(Id, nullptr);
-		TestTrue(TEXT("destination served"), Order->TryMarkDestinationServed(EDestinationKind::ShipArrival, Destination.Place));
-		TestTrue(TEXT("order completed by the board"), Round.Board->Complete(Id));
+		PickUp(*Order);
+		Deliver(*Order);
 		TestEqual(TEXT("order completed"), Orders().Num(), 0);
 	}
 
@@ -132,7 +162,6 @@ void FOrderDirectorSpec::Define()
 		}
 		CargoType = NewObject<UCargoTypeDefinition>(GetTransientPackage());
 		Config = NewObject<UOrderDirectorConfig>(GetTransientPackage());
-		AddStrategy(MakePairStrategy(CargoType), 1.f);
 		if (Director)
 		{
 			Director->SetConfig(Config);
@@ -148,149 +177,145 @@ void FOrderDirectorSpec::Define()
 		Director = nullptr;
 		Config = nullptr;
 		CargoType = nullptr;
+		HomeSystem = nullptr;
+		OtherSystem = nullptr;
+		Home = INDEX_NONE;
 		PlanetVisual.Reset();
 	});
 
-	It("adds one order of the strategy's cargo type to an empty board", [this]()
+	It("tops every system up to its MinOfferedOrders with pickups in that system", [this]()
 	{
-		UStellarSystemDefinition* Home = MakeDefinition(3);
-		SpawnSystem(Home);
-		Config->AllowedSystems = { Home };
+		HomeSystem = SpawnSystem(3);
+		OtherSystem = SpawnSystem(4);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
+		AddStrategy(AddSystem(OtherSystem, 2), MakePairStrategy(CargoType), 1.f);
 
-		TestTrue(TEXT("offered"), Director->TryOfferOrder());
-		if (TestEqual(TEXT("orders"), Orders().Num(), 1))
+		TestEqual(TEXT("added"), Director->TryOfferOrders(), 3);
+		TestEqual(TEXT("home pickups"), CountPickupsIn(HomeSystem), 1);
+		TestEqual(TEXT("other pickups"), CountPickupsIn(OtherSystem), 2);
+		TSet<FName> PickupPlanets;
+		for (const UDeliveryOrder* Order : Orders())
 		{
-			const UDeliveryOrder* Order = Orders()[0];
 			TestTrue(TEXT("cargo type"), Order->GetCargoType() == CargoType);
-			TestEqual(TEXT("pickup system"), Order->GetPickupPlace().SystemId, Home->GetFName());
-			TestTrue(TEXT("distinct places"), Order->GetPickupPlace() != Order->GetDestinations()[0].Place);
+			TestEqual(TEXT("offered"), Order->GetState(), EOrderState::Offered);
+			PickupPlanets.Add(FName(Order->GetPickupPlace().SystemId.ToString() + Order->GetPickupPlace().PlanetId.ToString()));
 		}
+		TestEqual(TEXT("distinct pickups"), PickupPlanets.Num(), 3);
+		TestEqual(TEXT("nothing more while every system is full"), Director->TryOfferOrders(), 0);
 	});
 
-	It("adds no order while the board has one", [this]()
+	It("adds no order while one is carried, then keeps the offered ones and tops up after the delivery", [this]()
 	{
-		UStellarSystemDefinition* Home = MakeDefinition(3);
-		SpawnSystem(Home);
-		Config->AllowedSystems = { Home };
-		Round.Board->Add(nullptr, DeliveryTest::MakePlace(TEXT("PlanetA")), DeliveryTest::MakeShipArrival(TEXT("PlanetB")));
-
-		TestFalse(TEXT("offered"), Director->TryOfferOrder());
-		TestEqual(TEXT("orders"), Orders().Num(), 1);
-	});
-
-	It("never chooses a planet of a system outside AllowedSystems", [this]()
-	{
-		UStellarSystemDefinition* Home = MakeDefinition(2);
-		UStellarSystemDefinition* Other = MakeDefinition(3);
-		SpawnSystem(Home);
-		SpawnSystem(Other);
-		Config->AllowedSystems = { Home };
-
-		const FOrderCandidates Candidates = Director->CollectCandidates();
-		TestEqual(TEXT("allowed candidates"), Candidates.Allowed.Num(), 2);
-		for (const FDeliveryPlaceRef& Place : Candidates.Allowed)
+		HomeSystem = SpawnSystem(4);
+		AddStrategy(AddSystem(HomeSystem, 2), MakePairStrategy(CargoType), 1.f);
+		if (!TestEqual(TEXT("first fill"), Director->TryOfferOrders(), 2))
 		{
-			TestEqual(TEXT("candidate system"), Place.SystemId, Home->GetFName());
+			return;
 		}
+		UDeliveryOrder* Carried = Orders()[0];
+		const FOrderId WaitingId = Orders()[1]->GetId();
+
+		PickUp(*Carried);
+		TestEqual(TEXT("added while carrying"), Director->TryOfferOrders(), 0);
+		Deliver(*Carried);
+		TestEqual(TEXT("added after the delivery"), Director->TryOfferOrders(), 1);
+		TestEqual(TEXT("orders"), Orders().Num(), 2);
+		TestNotNull(TEXT("waiting order kept"), Round.Board->FindOrder(WaitingId));
+	});
+
+	It("offers pickups only in the systems of Config, and never at a pickup already offered", [this]()
+	{
+		HomeSystem = SpawnSystem(2);
+		OtherSystem = SpawnSystem(3);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
+
+		FOrderCandidates Candidates = Director->CollectCandidates(*HomeSystem);
+		TestEqual(TEXT("pickup system"), Candidates.PickupSystemId, HomeSystem->GetFName());
+		TestEqual(TEXT("free pickups"), Candidates.Pickups.Num(), 2);
 		TestEqual(TEXT("every capturable planet"), Candidates.All.Num(), 5);
 		TestFalse(TEXT("no shooting gate"), Candidates.bHasShootingGate);
-		if (TestTrue(TEXT("offered"), Director->TryOfferOrder()))
+
+		if (TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
 		{
-			const UDeliveryOrder* Order = Orders()[0];
-			TestEqual(TEXT("pickup system"), Order->GetPickupPlace().SystemId, Home->GetFName());
-			TestEqual(TEXT("destination system"), Order->GetDestinations()[0].Place.SystemId, Home->GetFName());
+			TestEqual(TEXT("pickup system"), Orders()[0]->GetPickupPlace().SystemId, HomeSystem->GetFName());
+			Candidates = Director->CollectCandidates(*HomeSystem);
+			TestEqual(TEXT("free pickups after the offer"), Candidates.Pickups.Num(), 1);
+			TestFalse(TEXT("offered pickup taken"), Candidates.Pickups.Contains(Orders()[0]->GetPickupPlace()));
 		}
 	});
 
-	It("adds no order when AllowedSystems is empty", [this]()
+	It("adds no order without a config, a system or a strategy", [this]()
 	{
-		SpawnSystem(MakeDefinition(3));
-		TestFalse(TEXT("offered"), Director->TryOfferOrder());
-		TestEqual(TEXT("orders"), Orders().Num(), 0);
-	});
-
-	It("adds no order without a strategy", [this]()
-	{
-		UStellarSystemDefinition* Home = MakeDefinition(3);
-		SpawnSystem(Home);
-		Config->AllowedSystems = { Home };
-		Config->Strategies.Reset();
-		TestFalse(TEXT("no entry"), Director->TryOfferOrder());
-		AddStrategy(nullptr, 1.f);
-		TestFalse(TEXT("an entry without a strategy"), Director->TryOfferOrder());
+		HomeSystem = SpawnSystem(3);
+		TestEqual(TEXT("no system"), Director->TryOfferOrders(), 0);
+		Home = AddSystem(HomeSystem, 1);
+		TestEqual(TEXT("no strategy"), Director->TryOfferOrders(), 0);
+		AddStrategy(Home, nullptr, 1.f);
+		TestEqual(TEXT("an entry without a strategy"), Director->TryOfferOrders(), 0);
+		AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
+		Director->SetConfig(nullptr);
+		TestEqual(TEXT("no config"), Director->TryOfferOrders(), 0);
 		TestEqual(TEXT("orders"), Orders().Num(), 0);
 	});
 
 	It("adds no order while the round opening plays, and adds one once it ends", [this]()
 	{
-		UStellarSystemDefinition* Home = MakeDefinition(3);
-		SpawnSystem(Home);
-		Config->AllowedSystems = { Home };
+		HomeSystem = SpawnSystem(3);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
 		UGameRoundClockComponent* RoundClock = DeliveryTest::AddComponent<UGameRoundClockComponent>(*Round.Board->GetOwner());
 		RoundClock->BeginRoundForTest(true, 5.f);
 
-		TestFalse(TEXT("offered during the opening"), Director->TryOfferOrder());
-		TestEqual(TEXT("orders during the opening"), Orders().Num(), 0);
+		TestEqual(TEXT("added during the opening"), Director->TryOfferOrders(), 0);
 		RoundClock->AdvanceForTest(5.f);
-		TestTrue(TEXT("offered after the opening"), Director->TryOfferOrder());
+		TestEqual(TEXT("added after the opening"), Director->TryOfferOrders(), 1);
 	});
 
 	It("adds no order after the round ends", [this]()
 	{
-		UStellarSystemDefinition* Home = MakeDefinition(3);
-		SpawnSystem(Home);
-		Config->AllowedSystems = { Home };
+		HomeSystem = SpawnSystem(3);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
 		UGameRoundClockComponent* RoundClock = DeliveryTest::AddComponent<UGameRoundClockComponent>(*Round.Board->GetOwner());
 		RoundClock->BeginRoundForTest(true, 0.f);
 		RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
 
-		TestFalse(TEXT("offered after the end"), Director->TryOfferOrder());
-		TestEqual(TEXT("orders after the end"), Orders().Num(), 0);
+		TestEqual(TEXT("added after the end"), Director->TryOfferOrders(), 0);
 	});
 
-	It("adds no order without a config", [this]()
+	It("adds no same-system order when the system has fewer than two planets", [this]()
 	{
-		UStellarSystemDefinition* Home = MakeDefinition(3);
-		SpawnSystem(Home);
-		Director->SetConfig(nullptr);
-		TestFalse(TEXT("offered"), Director->TryOfferOrder());
-		TestEqual(TEXT("orders"), Orders().Num(), 0);
+		HomeSystem = SpawnSystem(1);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
+		TestEqual(TEXT("added"), Director->TryOfferOrders(), 0);
 	});
 
-	It("adds no order when fewer than two planets can be chosen", [this]()
+	It("delivers to another system when the strategy's Scope is OtherSystem", [this]()
 	{
-		UStellarSystemDefinition* Home = MakeDefinition(1);
-		SpawnSystem(Home);
-		Config->AllowedSystems = { Home };
-		TestFalse(TEXT("offered"), Director->TryOfferOrder());
-		TestEqual(TEXT("orders"), Orders().Num(), 0);
+		HomeSystem = SpawnSystem(2);
+		OtherSystem = SpawnSystem(2);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType, EPlanetPairScope::OtherSystem), 1.f);
+		if (TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
+		{
+			TestEqual(TEXT("destination system"), Orders()[0]->GetDestinations()[0].Place.SystemId, OtherSystem->GetFName());
+		}
 	});
 
 	Describe("with several strategies", [this]()
 	{
 		BeforeEach([this]()
 		{
-			HomeSystem = MakeDefinition(2);
-			UStellarSystemDefinition* Other = MakeDefinition(2);
-			SpawnSystem(HomeSystem);
-			SpawnSystem(Other);
-			Config->AllowedSystems = { HomeSystem };
-			Config->Strategies.Reset();
-		});
-
-		AfterEach([this]()
-		{
-			HomeSystem = nullptr;
+			HomeSystem = SpawnSystem(2);
+			OtherSystem = SpawnSystem(2);
+			Home = AddSystem(HomeSystem, 1);
 		});
 
 		It("never picks an entry of weight 0 by chance", [this]()
 		{
 			UCargoTypeDefinition* NeverCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
-			AddStrategy(MakePairStrategy(NeverCargo), 0.f);
-			AddStrategy(MakePairStrategy(CargoType), 1.f);
+			AddStrategy(Home, MakePairStrategy(NeverCargo), 0.f);
+			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
 			for (int32 Trial = 0; Trial < 10; ++Trial)
 			{
-				if (!TestTrue(TEXT("offered"), Director->TryOfferOrder()))
+				if (!TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
 				{
 					return;
 				}
@@ -302,12 +327,12 @@ void FOrderDirectorSpec::Define()
 		It("picks every entry of positive weight over many orders", [this]()
 		{
 			UCargoTypeDefinition* OtherCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
-			AddStrategy(MakePairStrategy(OtherCargo), 1.f);
-			AddStrategy(MakePairStrategy(CargoType), 1.f);
+			AddStrategy(Home, MakePairStrategy(OtherCargo), 1.f);
+			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
 			int32 OtherCount = 0;
 			for (int32 Trial = 0; Trial < 40; ++Trial)
 			{
-				if (!TestTrue(TEXT("offered"), Director->TryOfferOrder()))
+				if (!TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
 				{
 					return;
 				}
@@ -317,50 +342,49 @@ void FOrderDirectorSpec::Define()
 			TestTrue(TEXT("both entries picked"), OtherCount > 0 && OtherCount < 40);
 		});
 
-		It("offers no dual-route order while the world has no shooting gate", [this]()
+		It("offers no gate order while the world has no shooting gate", [this]()
 		{
-			AddStrategy(MakeGateStrategy(HomeSystem), 1.f);
-			TestFalse(TEXT("offered"), Director->TryOfferOrder());
-			TestEqual(TEXT("orders"), Orders().Num(), 0);
+			AddStrategy(Home, MakeGateStrategy(), 1.f);
+			TestEqual(TEXT("added"), Director->TryOfferOrders(), 0);
 		});
 
 		It("falls back to another entry when the picked one makes no order", [this]()
 		{
-			AddStrategy(MakeGateStrategy(HomeSystem), 1000.f);
-			AddStrategy(MakePairStrategy(CargoType), 1.f);
+			AddStrategy(Home, MakeGateStrategy(), 1000.f);
+			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
 			for (int32 Trial = 0; Trial < 5; ++Trial)
 			{
-				if (!TestTrue(TEXT("offered"), Director->TryOfferOrder()))
+				if (!TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
 				{
 					return;
 				}
-				TestEqual(TEXT("fallback kind"), static_cast<int32>(OfferedKind()), static_cast<int32>(EDestinationKind::ShipArrival));
+				TestEqual(TEXT("fallback kind"), OfferedKind(), EDestinationKind::ShipArrival);
 				CompleteOnlyOrder();
 			}
 		});
 
-		It("offers a dual-route order to another system once a shooting gate is registered", [this]()
+		It("offers a gate order to another system once a shooting gate is registered", [this]()
 		{
-			AddStrategy(MakeGateStrategy(HomeSystem), 1.f);
+			AddStrategy(Home, MakeGateStrategy(), 1.f);
 			RegisterGate();
-			TestTrue(TEXT("gate known"), Director->CollectCandidates().bHasShootingGate);
-			if (TestTrue(TEXT("offered"), Director->TryOfferOrder()))
+			TestTrue(TEXT("gate known"), Director->CollectCandidates(*HomeSystem).bHasShootingGate);
+			if (TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
 			{
 				const UDeliveryOrder* Order = Orders()[0];
 				TestEqual(TEXT("kind"), OfferedKind(), EDestinationKind::ShipArrivalOrGateShot);
-				TestEqual(TEXT("one destination"), Order->GetDestinations().Num(), 1);
 				TestEqual(TEXT("pickup system"), Order->GetPickupPlace().SystemId, HomeSystem->GetFName());
-				TestTrue(TEXT("target in another system"), Order->GetDestinations()[0].Place.SystemId != HomeSystem->GetFName());
+				TestEqual(TEXT("target system"), Order->GetDestinations()[0].Place.SystemId, OtherSystem->GetFName());
 			}
 		});
 
-		It("takes the first order from FirstOrderStrategyIndex whatever its weight, then picks by weight", [this]()
+		It("takes FirstOrderSystem's first order from FirstOrderStrategyIndex whatever its weight, then picks by weight", [this]()
 		{
-			AddStrategy(MakePairStrategy(CargoType), 1.f);
-			AddStrategy(MakeGateStrategy(HomeSystem), 0.f);
+			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
+			AddStrategy(Home, MakeGateStrategy(), 0.f);
+			Config->FirstOrderSystem = HomeSystem;
 			Config->FirstOrderStrategyIndex = 1;
 			RegisterGate();
-			if (!TestTrue(TEXT("first offered"), Director->TryOfferOrder()))
+			if (!TestEqual(TEXT("first added"), Director->TryOfferOrders(), 1))
 			{
 				return;
 			}
@@ -368,20 +392,21 @@ void FOrderDirectorSpec::Define()
 			CompleteOnlyOrder();
 			for (int32 Trial = 0; Trial < 5; ++Trial)
 			{
-				if (!TestTrue(TEXT("offered"), Director->TryOfferOrder()))
+				if (!TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
 				{
 					return;
 				}
-				TestEqual(TEXT("later kind"), static_cast<int32>(OfferedKind()), static_cast<int32>(EDestinationKind::ShipArrival));
+				TestEqual(TEXT("later kind"), OfferedKind(), EDestinationKind::ShipArrival);
 				CompleteOnlyOrder();
 			}
 		});
 
-		It("ignores a FirstOrderStrategyIndex outside Strategies", [this]()
+		It("ignores a FirstOrderStrategyIndex outside the system's Strategies", [this]()
 		{
-			AddStrategy(MakePairStrategy(CargoType), 1.f);
+			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
+			Config->FirstOrderSystem = HomeSystem;
 			Config->FirstOrderStrategyIndex = 5;
-			TestTrue(TEXT("offered"), Director->TryOfferOrder());
+			TestEqual(TEXT("added"), Director->TryOfferOrders(), 1);
 		});
 	});
 }

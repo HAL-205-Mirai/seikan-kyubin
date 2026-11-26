@@ -35,35 +35,6 @@ void FSpecialCargoRunSpec::Define()
 			TestTrue(TEXT("inside"), SpecialCargoRun::SegmentHitsSphere(FVector(1050.0, 0.0, 0.0), FVector(1050.0, 0.0, 0.0), PickupSphere));
 		});
 	});
-
-	Describe("PickDistinctPair", [this]()
-	{
-		It("returns two distinct indices in range", [this]()
-		{
-			FRandomStream Stream(1234);
-			for (int32 Count = 2; Count <= 6; ++Count)
-			{
-				for (int32 Trial = 0; Trial < 50; ++Trial)
-				{
-					const TOptional<FSpecialCargoPair> Pair = SpecialCargoRun::PickDistinctPair(Count, Stream);
-					if (!TestTrue(TEXT("pair"), Pair.IsSet()))
-					{
-						return;
-					}
-					TestNotEqual(TEXT("distinct"), Pair->PickupIndex, Pair->DeliveryIndex);
-					TestTrue(TEXT("pickup in range"), Pair->PickupIndex >= 0 && Pair->PickupIndex < Count);
-					TestTrue(TEXT("delivery in range"), Pair->DeliveryIndex >= 0 && Pair->DeliveryIndex < Count);
-				}
-			}
-		});
-
-		It("fails for fewer than two candidates", [this]()
-		{
-			FRandomStream Stream(1234);
-			TestFalse(TEXT("zero"), SpecialCargoRun::PickDistinctPair(0, Stream).IsSet());
-			TestFalse(TEXT("one"), SpecialCargoRun::PickDistinctPair(1, Stream).IsSet());
-		});
-	});
 }
 
 #endif

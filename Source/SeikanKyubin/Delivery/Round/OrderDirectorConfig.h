@@ -17,27 +17,49 @@ struct FWeightedOrderStrategy
 	UPROPERTY(EditAnywhere, Instanced, Category="Orders")
 	TObjectPtr<UOrderStrategy> Strategy;
 
-	/** Chance of being picked, relative to the other entries; 0 is never picked by chance. */
+	/** Chance of being picked, relative to the other entries of the same system; 0 is never picked by chance. */
 	UPROPERTY(EditAnywhere, Category="Orders", meta=(ClampMin="0"))
 	float Weight = 1.f;
 };
 
-/** Where the order director looks for places and how it turns them into orders. */
+/** The orders picked up in one system: how many wait at least, and how they are made. */
+USTRUCT(BlueprintType)
+struct FSystemOrderSettings
+{
+	GENERATED_BODY()
+
+	/** Every order of this entry is picked up at a capturable planet of the systems built from this definition. */
+	UPROPERTY(EditAnywhere, Category="Orders")
+	TObjectPtr<UStellarSystemDefinition> System;
+
+	/** While no order is carried, the director tops the offered orders picked up in System up to this number. */
+	UPROPERTY(EditAnywhere, Category="Orders", meta=(ClampMin="0"))
+	int32 MinOfferedOrders = 1;
+
+	/** Each order comes from an entry picked by weight; when the picked entry makes no order, the others are tried. */
+	UPROPERTY(EditAnywhere, Category="Orders")
+	TArray<FWeightedOrderStrategy> Strategies;
+};
+
+/** Where the order director offers orders and how it makes them. */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API UOrderDirectorConfig : public UDataAsset
 {
 	GENERATED_BODY()
 
 public:
-	/** Only the capturable planets of systems built from these definitions can be a pickup; a strategy says whether its destinations must be too. */
+	/** One entry per pickup system; a system without an entry has no pickup. */
 	UPROPERTY(EditAnywhere, Category="Orders")
-	TArray<TObjectPtr<UStellarSystemDefinition>> AllowedSystems;
+	TArray<FSystemOrderSettings> Systems;
 
-	/** Each order comes from an entry picked by weight; when the picked entry makes no order, the others are tried. */
-	UPROPERTY(EditAnywhere, Category="Orders")
-	TArray<FWeightedOrderStrategy> Strategies;
+	/** The system of the first order below; empty is off. Temporary: to be removed. */
+	UPROPERTY(EditAnywhere, Category="Debug")
+	TObjectPtr<UStellarSystemDefinition> FirstOrderSystem;
 
-	/** When it is an index of Strategies, the first order of a play session comes from that entry, whatever its weight; -1 is off. */
+	/**
+	 * When it is an index of FirstOrderSystem's Strategies, the first order of that system in a play session comes from
+	 * that entry, whatever its weight; -1 is off. Temporary: to be removed.
+	 */
 	UPROPERTY(EditAnywhere, Category="Debug", meta=(ClampMin="-1"))
 	int32 FirstOrderStrategyIndex = INDEX_NONE;
 };

@@ -6,11 +6,12 @@
 #include "OrderDirectorComponent.generated.h"
 
 class UOrderDirectorConfig;
+class UStellarSystemDefinition;
+struct FSystemOrderSettings;
 
 /**
- * Keeps the owner's UOrderBoardComponent supplied: whenever the board is empty, it collects the capturable planets of
- * the world and adds the order one of Config's strategies makes from them. It offers none while the owner's round
- * opening plays.
+ * Keeps the owner's UOrderBoardComponent supplied: while no order is carried, it tops every system of Config up to its
+ * MinOfferedOrders with orders that system's strategies make. It offers none while the owner's round opening plays.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API UOrderDirectorComponent : public UActorComponent
@@ -22,11 +23,11 @@ public:
 
 	void SetConfig(UOrderDirectorConfig* InConfig) { Config = InConfig; }
 
-	/** Adds one order when the board is empty, the round is in play and Config can make one; true when an order was added. */
-	bool TryOfferOrder();
+	/** Adds the orders every system of Config lacks, when the round is in play and no order is carried; the number added. */
+	int32 TryOfferOrders();
 
-	/** The capturable planets of the world, those of Config's AllowedSystems apart, and whether a shooting gate is registered. */
-	FOrderCandidates CollectCandidates() const;
+	/** The capturable planets of the world, those of PickupSystem without an offered pickup apart, and whether a shooting gate is registered. */
+	FOrderCandidates CollectCandidates(const UStellarSystemDefinition& PickupSystem) const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -34,27 +35,22 @@ protected:
 		FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
-	enum class EOfferBlock : uint8
-	{
-		None,
-		NoConfig,
-		NoStrategy,
-		NoAllowedSystems,
-		NoDraft
-	};
+	bool TryOfferOrderIn(const FSystemOrderSettings& Settings);
 
-	/** The indices of Config's strategies to try for the next order, first choice first; only entries with a strategy. */
-	TArray<int32> PickStrategyOrder();
+	/** The indices of Settings' strategies to try for the next order, first choice first; only entries with a strategy. */
+	TArray<int32> PickStrategyOrder(const FSystemOrderSettings& Settings) const;
 
-	void WarnOnce(EOfferBlock Block, int32 CandidateCount);
+	void WarnNoSystemsOnce();
+	void WarnNoDraftOnce(const UStellarSystemDefinition& System, int32 PickupCount);
 	void WarnNoShootingGateOnce(const UOrderStrategy& Strategy);
 
-	/** The allowed systems and the strategies; without it no order is offered. */
+	/** The systems and their strategies; without it no order is offered. */
 	UPROPERTY(EditDefaultsOnly, Category = "Delivery")
 	TObjectPtr<UOrderDirectorConfig> Config;
 
 	FRandomStream Stream;
-	EOfferBlock WarnedBlock = EOfferBlock::None;
-	bool bOfferedAnyOrder = false;
+	bool bOfferedFirstOrder = false;
+	bool bWarnedNoSystems = false;
 	bool bWarnedNoShootingGate = false;
+	TSet<FName> SystemsWarnedNoDraft;
 };

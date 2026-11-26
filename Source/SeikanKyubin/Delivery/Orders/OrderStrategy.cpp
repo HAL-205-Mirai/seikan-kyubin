@@ -1,48 +1,61 @@
 #include "Delivery/Orders/OrderStrategy.h"
 
-#include "Delivery/Orders/CargoTypeDefinition.h"
-#include "Delivery/SpecialCargoRun.h"
-#include "Stellar/StellarSystemDefinition.h"
+namespace OrderStrategyPrivate
+{
+	/** A random pickup and a random target that is not the pickup; unset when either has no candidate. */
+	TOptional<FOrderDraft> PickPickupAndTarget(const FOrderCandidates& Candidates, FRandomStream& Stream,
+		const TFunctionRef<bool(const FDeliveryPlaceRef&)> IsTarget)
+	{
+		if (Candidates.Pickups.IsEmpty())
+		{
+			return {};
+		}
+		FOrderDraft Draft;
+		Draft.PickupPlace = Candidates.Pickups[Stream.RandHelper(Candidates.Pickups.Num())];
+		const TArray<FDeliveryPlaceRef> Targets = Candidates.All.FilterByPredicate([&](const FDeliveryPlaceRef& Place)
+		{
+			return Place != Draft.PickupPlace && IsTarget(Place);
+		});
+		if (Targets.IsEmpty())
+		{
+			return {};
+		}
+		Draft.Destination.Place = Targets[Stream.RandHelper(Targets.Num())];
+		return Draft;
+	}
+}
 
 TOptional<FOrderDraft> URandomPlanetPairStrategy::MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream) const
 {
-	const TArray<FDeliveryPlaceRef>& Allowed = Candidates.Allowed;
-	const TOptional<FSpecialCargoPair> Pair = SpecialCargoRun::PickDistinctPair(Allowed.Num(), Stream);
-	if (!Pair)
+	const bool bSameSystem = Scope == EPlanetPairScope::SameSystem;
+	TOptional<FOrderDraft> Draft = OrderStrategyPrivate::PickPickupAndTarget(Candidates, Stream,
+		[&Candidates, bSameSystem](const FDeliveryPlaceRef& Place)
+		{
+			return (Place.SystemId == Candidates.PickupSystemId) == bSameSystem;
+		});
+	if (Draft)
 	{
-		return {};
+		Draft->CargoType = CargoType;
+		Draft->Destination.Kind = EDestinationKind::ShipArrival;
 	}
-	FOrderDraft Draft;
-	Draft.CargoType = CargoType;
-	Draft.PickupPlace = Allowed[Pair->PickupIndex];
-	Draft.Destination.Kind = EDestinationKind::ShipArrival;
-	Draft.Destination.Place = Allowed[Pair->DeliveryIndex];
 	return Draft;
 }
 
 TOptional<FOrderDraft> UGateShotStrategy::MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream) const
 {
-	if (!Candidates.bHasShootingGate || !PickupSystem)
+	if (!Candidates.bHasShootingGate)
 	{
 		return {};
 	}
-	const FName PickupSystemId = PickupSystem->GetFName();
-	const TArray<FDeliveryPlaceRef> Pickups = Candidates.Allowed.FilterByPredicate([PickupSystemId](const FDeliveryPlaceRef& Place)
+	TOptional<FOrderDraft> Draft = OrderStrategyPrivate::PickPickupAndTarget(Candidates, Stream,
+		[&Candidates](const FDeliveryPlaceRef& Place)
+		{
+			return Place.SystemId != Candidates.PickupSystemId;
+		});
+	if (Draft)
 	{
-		return Place.SystemId == PickupSystemId;
-	});
-	const TArray<FDeliveryPlaceRef> Targets = Candidates.All.FilterByPredicate([PickupSystemId](const FDeliveryPlaceRef& Place)
-	{
-		return Place.SystemId != PickupSystemId;
-	});
-	if (Pickups.IsEmpty() || Targets.IsEmpty())
-	{
-		return {};
+		Draft->CargoType = CargoType;
+		Draft->Destination.Kind = EDestinationKind::ShipArrivalOrGateShot;
 	}
-	FOrderDraft Draft;
-	Draft.CargoType = CargoType;
-	Draft.PickupPlace = Pickups[Stream.RandHelper(Pickups.Num())];
-	Draft.Destination.Kind = EDestinationKind::ShipArrivalOrGateShot;
-	Draft.Destination.Place = Targets[Stream.RandHelper(Targets.Num())];
 	return Draft;
 }

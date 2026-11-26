@@ -1,5 +1,7 @@
 #include "Delivery/Round/OrderDirectorComponent.h"
 
+#include "Algo/Count.h"
+#include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderDirectorConfig.h"
@@ -10,6 +12,25 @@
 #include "Stellar/StellarSystemDefinition.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogOrderDirector, Log, All);
+
+namespace OrderDirectorPrivate
+{
+	bool IsAnyOrderCarried(const UOrderBoardComponent& Board)
+	{
+		return Board.GetOrders().ContainsByPredicate([](const UDeliveryOrder* Order)
+		{
+			return Order->GetState() == EOrderState::Carrying;
+		});
+	}
+
+	int32 CountOfferedPickupsIn(const UOrderBoardComponent& Board, FName SystemId)
+	{
+		return Algo::CountIf(Board.GetOrders(), [SystemId](const UDeliveryOrder* Order)
+		{
+			return Order->GetState() == EOrderState::Offered && Order->GetPickupPlace().SystemId == SystemId;
+		});
+	}
+}
 
 UOrderDirectorComponent::UOrderDirectorComponent()
 {
@@ -23,43 +44,53 @@ void UOrderDirectorComponent::BeginPlay()
 	Stream.GenerateNewSeed();
 }
 
-bool UOrderDirectorComponent::TryOfferOrder()
+int32 UOrderDirectorComponent::TryOfferOrders()
 {
+	using namespace OrderDirectorPrivate;
+
 	if (!UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
 	{
-		return false;
+		return 0;
 	}
-	UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
-	if (!Board || !Board->GetOrders().IsEmpty())
+	const UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
+	if (!Board || IsAnyOrderCarried(*Board))
 	{
-		return false;
+		return 0;
 	}
-	if (!Config)
+	if (!Config || Config->Systems.IsEmpty())
 	{
-		WarnOnce(EOfferBlock::NoConfig, 0);
-		return false;
-	}
-	const TArray<int32> StrategyOrder = PickStrategyOrder();
-	if (StrategyOrder.IsEmpty())
-	{
-		WarnOnce(EOfferBlock::NoStrategy, 0);
-		return false;
-	}
-	if (Config->AllowedSystems.IsEmpty())
-	{
-		WarnOnce(EOfferBlock::NoAllowedSystems, 0);
-		return false;
+		WarnNoSystemsOnce();
+		return 0;
 	}
 
-	const FOrderCandidates Candidates = CollectCandidates();
-	for (const int32 Index : StrategyOrder)
+	int32 AddedCount = 0;
+	for (const FSystemOrderSettings& Settings : Config->Systems)
 	{
-		const UOrderStrategy& Strategy = *Config->Strategies[Index].Strategy;
+		if (!Settings.System)
+		{
+			continue;
+		}
+		int32 OfferedCount = CountOfferedPickupsIn(*Board, Settings.System->GetFName());
+		while (OfferedCount < Settings.MinOfferedOrders && TryOfferOrderIn(Settings))
+		{
+			++OfferedCount;
+			++AddedCount;
+		}
+	}
+	return AddedCount;
+}
+
+bool UOrderDirectorComponent::TryOfferOrderIn(const FSystemOrderSettings& Settings)
+{
+	const FOrderCandidates Candidates = CollectCandidates(*Settings.System);
+	for (const int32 Index : PickStrategyOrder(Settings))
+	{
+		const UOrderStrategy& Strategy = *Settings.Strategies[Index].Strategy;
 		if (const TOptional<FOrderDraft> Draft = Strategy.MakeOrder(Candidates, Stream))
 		{
-			WarnedBlock = EOfferBlock::None;
-			bOfferedAnyOrder = true;
-			Board->Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination);
+			SystemsWarnedNoDraft.Remove(Candidates.PickupSystemId);
+			bOfferedFirstOrder |= Settings.System == Config->FirstOrderSystem;
+			GetOwner()->FindComponentByClass<UOrderBoardComponent>()->Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination);
 			return true;
 		}
 		if (!Candidates.bHasShootingGate && Strategy.IsA<UGateShotStrategy>())
@@ -67,17 +98,22 @@ bool UOrderDirectorComponent::TryOfferOrder()
 			WarnNoShootingGateOnce(Strategy);
 		}
 	}
-	WarnOnce(EOfferBlock::NoDraft, Candidates.All.Num());
+	WarnNoDraftOnce(*Settings.System, Candidates.Pickups.Num());
 	return false;
 }
 
-FOrderCandidates UOrderDirectorComponent::CollectCandidates() const
+FOrderCandidates UOrderDirectorComponent::CollectCandidates(const UStellarSystemDefinition& PickupSystem) const
 {
 	FOrderCandidates Candidates;
-	if (!Config)
+	Candidates.PickupSystemId = PickupSystem.GetFName();
+	const UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
+	const auto IsOfferedPickup = [Board](const FDeliveryPlaceRef& Place)
 	{
-		return Candidates;
-	}
+		return Board && Board->GetOrders().ContainsByPredicate([&Place](const UDeliveryOrder* Order)
+		{
+			return Order->GetState() == EOrderState::Offered && Order->GetPickupPlace() == Place;
+		});
+	};
 	for (TActorIterator<AStellarSystemActor> It(GetWorld()); It; ++It)
 	{
 		const UStellarSystemDefinition* Definition = It->Definition;
@@ -85,7 +121,6 @@ FOrderCandidates UOrderDirectorComponent::CollectCandidates() const
 		{
 			continue;
 		}
-		const bool bAllowed = Config->AllowedSystems.Contains(Definition);
 		for (const TPair<FName, TObjectPtr<APlanet>>& Entry : It->GetPlanets())
 		{
 			if (!IsValid(Entry.Value) || !Entry.Value->CanCapture())
@@ -94,9 +129,9 @@ FOrderCandidates UOrderDirectorComponent::CollectCandidates() const
 			}
 			const FDeliveryPlaceRef Place{ Definition->GetFName(), Entry.Value->PlanetId };
 			Candidates.All.Add(Place);
-			if (bAllowed)
+			if (Definition == &PickupSystem && !IsOfferedPickup(Place))
 			{
-				Candidates.Allowed.Add(Place);
+				Candidates.Pickups.Add(Place);
 			}
 		}
 	}
@@ -109,15 +144,16 @@ void UOrderDirectorComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	TryOfferOrder();
+	TryOfferOrders();
 }
 
-TArray<int32> UOrderDirectorComponent::PickStrategyOrder()
+TArray<int32> UOrderDirectorComponent::PickStrategyOrder(const FSystemOrderSettings& Settings) const
 {
-	const TArray<FWeightedOrderStrategy>& Strategies = Config->Strategies;
+	const TArray<FWeightedOrderStrategy>& Strategies = Settings.Strategies;
 	TArray<int32> Picked;
 	const int32 FirstIndex = Config->FirstOrderStrategyIndex;
-	if (!bOfferedAnyOrder && Strategies.IsValidIndex(FirstIndex) && Strategies[FirstIndex].Strategy)
+	if (!bOfferedFirstOrder && Settings.System == Config->FirstOrderSystem && Strategies.IsValidIndex(FirstIndex)
+		&& Strategies[FirstIndex].Strategy)
 	{
 		Picked.Add(FirstIndex);
 	}
@@ -155,32 +191,26 @@ TArray<int32> UOrderDirectorComponent::PickStrategyOrder()
 	return Picked;
 }
 
-void UOrderDirectorComponent::WarnOnce(EOfferBlock Block, int32 CandidateCount)
+void UOrderDirectorComponent::WarnNoSystemsOnce()
 {
-	if (Block == WarnedBlock)
+	if (bWarnedNoSystems)
 	{
 		return;
 	}
-	WarnedBlock = Block;
-	switch (Block)
+	bWarnedNoSystems = true;
+	UE_LOG(LogOrderDirector, Warning, TEXT("%s has no Config or its Config has no system; no order is offered"), *GetPathName());
+}
+
+void UOrderDirectorComponent::WarnNoDraftOnce(const UStellarSystemDefinition& System, int32 PickupCount)
+{
+	bool bAlreadyWarned = false;
+	SystemsWarnedNoDraft.Add(System.GetFName(), &bAlreadyWarned);
+	if (bAlreadyWarned)
 	{
-	case EOfferBlock::NoConfig:
-		UE_LOG(LogOrderDirector, Warning, TEXT("%s has no Config; no order is offered"), *GetPathName());
-		break;
-	case EOfferBlock::NoStrategy:
-		UE_LOG(LogOrderDirector, Warning, TEXT("Config '%s' has no entry in Strategies with a strategy and a weight above 0; no order is offered"),
-			*Config->GetName());
-		break;
-	case EOfferBlock::NoAllowedSystems:
-		UE_LOG(LogOrderDirector, Warning, TEXT("Config '%s' allows no system; no order is offered"), *Config->GetName());
-		break;
-	case EOfferBlock::NoDraft:
-		UE_LOG(LogOrderDirector, Warning, TEXT("No strategy of '%s' made an order from %d capturable planets in this world"),
-			*Config->GetName(), CandidateCount);
-		break;
-	case EOfferBlock::None:
-		break;
+		return;
 	}
+	UE_LOG(LogOrderDirector, Warning, TEXT("No strategy of '%s' for %s made an order from %d free pickup planets"),
+		*Config->GetName(), *System.GetName(), PickupCount);
 }
 
 void UOrderDirectorComponent::WarnNoShootingGateOnce(const UOrderStrategy& Strategy)
