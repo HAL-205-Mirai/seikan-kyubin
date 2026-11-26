@@ -25,6 +25,8 @@ public:
 	bool TryPickup(FOrderId OrderId, APawn* Ship);
 	bool ReturnToOffered(FOrderId OrderId, APawn* Ship);
 	bool Complete(FOrderId OrderId);
+	/** Takes every order off the board, publishing Order.Withdrawn for each while it is still on the board. */
+	void WithdrawAll();
 
 	UDeliveryOrder* FindOrder(FOrderId OrderId) const;
 	const TArray<TObjectPtr<UDeliveryOrder>>& GetOrders() const { return Orders; }

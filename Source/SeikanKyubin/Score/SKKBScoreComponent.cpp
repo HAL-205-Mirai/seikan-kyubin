@@ -106,6 +106,10 @@ void USKKBScoreComponent::BeginPlay()
 	{
 		DeliveryFactHandle = RoundEvents->OnFact.AddUObject(this, &USKKBScoreComponent::HandleDeliveryFact);
 	}
+	if (UGameRoundClockComponent* Clock = RoundClock.Get())
+	{
+		RoundEndedHandle = Clock->OnRoundEnded.AddUObject(this, &USKKBScoreComponent::SettleMatchEnd);
+	}
 
 	// A HUD starts from its own defaults, a full energy bar among them. This first boundary hands it the real values;
 	// it is not a reset of the score, so OnScoreReset stays quiet.
@@ -120,6 +124,10 @@ void USKKBScoreComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UDeliveryEventsComponent* RoundEvents = DeliveryEvents.Get())
 	{
 		RoundEvents->OnFact.Remove(DeliveryFactHandle);
+	}
+	if (UGameRoundClockComponent* Clock = RoundClock.Get())
+	{
+		Clock->OnRoundEnded.Remove(RoundEndedHandle);
 	}
 	if (ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner()))
 	{
@@ -350,7 +358,7 @@ void USKKBScoreComponent::StepWithSample(const FSKKBScoreSample& Sample, float D
 		// A zero or negative step consumes nothing: pending deliveries, hits and latches wait for a real step.
 		return;
 	}
-	if (const UGameRoundClockComponent* Clock = RoundClock.Get(); Clock && Clock->IsIntroPlaying())
+	if (const UGameRoundClockComponent* Clock = RoundClock.Get(); Clock && !Clock->IsInPlay())
 	{
 		DropPendingInput();
 		return;

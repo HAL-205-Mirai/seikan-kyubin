@@ -57,7 +57,10 @@ void UCargoShotComponent::Advance(float DeltaS)
 	}
 	for (const FCargoShot& Shot : Landed)
 	{
-		Router->ReportCargoImpact(Shot.Ship.Get(), Shot.OrderId, Shot.Target, GetTargetLocation(Shot));
+		if (!Router->ReportCargoImpact(Shot.Ship.Get(), Shot.OrderId, Shot.Target, GetTargetLocation(Shot)))
+		{
+			OnShotLandedUndelivered.Broadcast(Shot);
+		}
 	}
 }
 

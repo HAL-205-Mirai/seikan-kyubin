@@ -6,6 +6,7 @@
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Ship/CargoHoldComponent.h"
+#include "GameRound/GameRoundClockComponent.h"
 
 bool UDeliveryRouterComponent::ReportShipArrival(APawn* Ship, FOrderId OrderId, const FDeliveryPlaceRef& Place)
 {
@@ -14,6 +15,10 @@ bool UDeliveryRouterComponent::ReportShipArrival(APawn* Ship, FOrderId OrderId, 
 
 bool UDeliveryRouterComponent::ReportGatePass(APawn* Ship, const FVector& GateLocation, const FVector& LaunchDirection)
 {
+	if (!UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
+	{
+		return false;
+	}
 	const UCargoHoldComponent* Hold = Ship ? Ship->FindComponentByClass<UCargoHoldComponent>() : nullptr;
 	const UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
 	UCargoShotComponent* CargoShots = GetOwner()->FindComponentByClass<UCargoShotComponent>();
@@ -80,6 +85,10 @@ TArray<FVector> UDeliveryRouterComponent::GetShootingGateLocations() const
 bool UDeliveryRouterComponent::ServeAndComplete(EDestinationKind Kind, APawn* Ship, FOrderId OrderId,
 	const FDeliveryPlaceRef& Place, const TOptional<FVector>& Location)
 {
+	if (!UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
+	{
+		return false;
+	}
 	UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
 	UDeliveryOrder* Order = Board ? Board->FindOrder(OrderId) : nullptr;
 	if (!Order || !Order->TryMarkDestinationServed(Kind, Place))

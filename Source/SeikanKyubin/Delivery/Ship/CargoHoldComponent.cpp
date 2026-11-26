@@ -67,6 +67,12 @@ const FCargoItem* UCargoHoldComponent::FindItemOfOrder(FOrderId OrderId) const
 
 void UCargoHoldComponent::HandleFact(const FDeliveryFact& Fact)
 {
+	// A withdrawal names no ship: the board does not know who carries the order.
+	if (Fact.Type == DeliveryTags::OrderWithdrawn)
+	{
+		Unload(Fact.OrderId, ECargoDetachReason::Withdrawn, Fact.Place);
+		return;
+	}
 	if (Fact.Ship.Get() != GetOwner())
 	{
 		return;

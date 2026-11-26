@@ -1,5 +1,6 @@
 #include "GameRound/GameRoundClockComponent.h"
 
+#include "GameFramework/Actor.h"
 #include "GameRound/SKKBGameRoundSettings.h"
 #include "HAL/IConsoleManager.h"
 
@@ -28,6 +29,12 @@ void UGameRoundClockComponent::BeginPlay()
 	// The HUD shows the full time until the countdown starts.
 	RoundDurationS = GetDefault<USKKBGameRoundSettings>()->RoundDurationS;
 	Clock.TimeLeftS = RoundDurationS;
+}
+
+bool UGameRoundClockComponent::IsRoundInPlayOn(const AActor& Holder)
+{
+	const UGameRoundClockComponent* RoundClock = Holder.FindComponentByClass<UGameRoundClockComponent>();
+	return !RoundClock || RoundClock->IsInPlay();
 }
 
 void UGameRoundClockComponent::BeginRound()

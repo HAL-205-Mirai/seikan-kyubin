@@ -12,7 +12,7 @@ DECLARE_MULTICAST_DELEGATE(FOnGameRoundEnded);
 /**
  * The game round's opening and countdown, in game time: slow motion slows them and a pause stops them. An enabled
  * round plays its opening first, with no orders and no score, then counts down. The clock holds the full time until
- * the countdown starts, and stops at zero; the game goes on after that.
+ * the countdown starts, and stops at zero; the ship flies on after that, with no orders, deliveries or score.
  */
 UCLASS(ClassGroup = (GameRound))
 class SEIKANKYUBIN_API UGameRoundClockComponent : public UActorComponent
@@ -32,11 +32,20 @@ public:
 
 	bool IsIntroPlaying() const { return Intro.bPlaying; }
 
+	/** Orders, deliveries and score count only while this holds: after the opening and before the end. */
+	bool IsInPlay() const { return !IsIntroPlaying() && !HasEnded(); }
+
+	/** IsInPlay of the clock on Holder; true when Holder carries none, as a world without a round plays freely. */
+	static bool IsRoundInPlayOn(const AActor& Holder);
+
+	/** Seconds since the countdown reached zero; unset before the end. */
+	TOptional<float> GetEndAgeS() const { return Clock.bEnded ? Clock.EndAgeS : TOptional<float>(); }
+
 	/** Seconds since the opening began; unset when the round has no opening. */
 	TOptional<float> GetIntroAgeS() const { return Intro.bStarted ? Intro.AgeS : TOptional<float>(); }
 	float GetIntroDurationS() const { return Intro.DurationS; }
 
-	/** Fires once, when the countdown reaches zero. The end-of-game logic binds here; nothing does yet. */
+	/** Fires once, when the countdown reaches zero: the game state withdraws the orders and each score settles its combo. */
 	FOnGameRoundEnded OnRoundEnded;
 
 #if WITH_DEV_AUTOMATION_TESTS

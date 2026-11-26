@@ -76,6 +76,16 @@ void FGameRoundClockSpec::Define()
 		TestFalse(TEXT("running"), State.bRunning);
 	});
 
+	It("ages the end from the step after it reaches zero", [this]()
+	{
+		GameRoundClock::Start(State, 1.f, true);
+		GameRoundClock::Step(State, 2.f);
+		TestEqual(TEXT("end age on the ending step"), State.EndAgeS, 0.f);
+		GameRoundClock::Step(State, 0.5f);
+		GameRoundClock::Step(State, 0.25f);
+		TestEqual(TEXT("end age after it"), State.EndAgeS, 0.75f, 1e-5f);
+	});
+
 	It("starts again from the full time", [this]()
 	{
 		GameRoundClock::Start(State, 1.f, true);
@@ -129,6 +139,28 @@ void FGameRoundClockSpec::Define()
 			TestFalse(TEXT("no countdown"), RoundClock->IsRunning());
 			RoundClock->AdvanceForTest(10.f);
 			TestEqual(TEXT("full time held"), RoundClock->GetTimeLeftS(), RoundClock->GetRoundDurationS());
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS() + 1.f);
+			TestFalse(TEXT("never ends"), RoundClock->HasEnded());
+			TestFalse(TEXT("no end age"), RoundClock->GetEndAgeS().IsSet());
+			TestTrue(TEXT("always in play"), RoundClock->IsInPlay());
+		});
+
+		It("is in play only between the opening and the end, and times the end", [this]()
+		{
+			UGameRoundClockComponent* RoundClock = NewObject<UGameRoundClockComponent>(GetTransientPackage());
+			int32 EndedBroadcasts = 0;
+			RoundClock->OnRoundEnded.AddLambda([&EndedBroadcasts]() { ++EndedBroadcasts; });
+			RoundClock->BeginRoundForTest(true, 5.f);
+			TestFalse(TEXT("not in play during the opening"), RoundClock->IsInPlay());
+			RoundClock->AdvanceForTest(5.f);
+			TestTrue(TEXT("in play after the opening"), RoundClock->IsInPlay());
+			TestFalse(TEXT("no end age before the end"), RoundClock->GetEndAgeS().IsSet());
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+			TestFalse(TEXT("not in play after the end"), RoundClock->IsInPlay());
+			TestEqual(TEXT("end age at the end"), RoundClock->GetEndAgeS().Get(-1.f), 0.f);
+			RoundClock->AdvanceForTest(1.5f);
+			TestEqual(TEXT("end age after the end"), RoundClock->GetEndAgeS().Get(-1.f), 1.5f, 1e-4f);
+			TestEqual(TEXT("one end broadcast"), EndedBroadcasts, 1);
 		});
 
 		It("counts down at once with a 0 s opening", [this]()

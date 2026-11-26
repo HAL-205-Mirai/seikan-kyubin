@@ -6,7 +6,10 @@
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Ship/CargoHoldComponent.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
+#include "Delivery/World/DeliverySite.h"
+#include "EngineUtils.h"
 #include "Flight/Game/SKKBGameState.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
@@ -245,6 +248,81 @@ void FCargoShotSpec::Define()
 		Shots()->Advance(ShotDurationS * 5.f);
 		TestEqual(TEXT("no delivery"), CountFacts(DeliveryTags::CargoDelivered), 0);
 		TestEqual(TEXT("no score"), PendingScoreDeliveries(), 0);
+	});
+
+	Describe("at the round's end", [this]()
+	{
+		It("lands a shot launched before the end without a delivery, and says so once", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			int32 UndeliveredLandings = 0;
+			Shots()->OnShotLandedUndelivered.AddLambda([&UndeliveredLandings](const FCargoShot&) { ++UndeliveredLandings; });
+			AddCarryingGateOrder(GateCargo);
+			GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection);
+			UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+			RoundClock->BeginRoundForTest(true, 0.f);
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+			Board()->WithdrawAll();
+			TestEqual(TEXT("still in flight after the end"), Shots()->GetShots().Num(), 1);
+
+			Shots()->Advance(ShotDurationS + 0.1f);
+			TestEqual(TEXT("no delivery"), CountFacts(DeliveryTags::CargoDelivered), 0);
+			TestEqual(TEXT("no score"), PendingScoreDeliveries(), 0);
+			TestEqual(TEXT("landed"), Shots()->GetShots().Num(), 0);
+			TestEqual(TEXT("one undelivered landing"), UndeliveredLandings, 1);
+		});
+
+		It("launches nothing through a gate after the end", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			const FOrderId Id = AddCarryingGateOrder(GateCargo);
+			UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+			RoundClock->BeginRoundForTest(true, 0.f);
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+
+			TestFalse(TEXT("launched"), GameState->GetDeliveryRouter()->ReportGatePass(Ship, GateLocation, LaunchDirection));
+			TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 0);
+			ExpectState(TEXT("state"), Id, EOrderState::Carrying);
+		});
+
+		It("unloads the hold when the order is withdrawn", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			AddCarryingGateOrder(GateCargo);
+			Board()->WithdrawAll();
+			TestEqual(TEXT("items"), Ship->GetCargoHold()->GetItems().Num(), 0);
+		});
+
+		It("dismisses the order's site and spawns no new one when the order is withdrawn", [this]()
+		{
+			if (!TargetPlanet)
+			{
+				return;
+			}
+			const auto CountLiveSites = [this]()
+			{
+				int32 Count = 0;
+				for (TActorIterator<ADeliverySite> It(World); It; ++It)
+				{
+					Count += It->IsActorBeingDestroyed() ? 0 : 1;
+				}
+				return Count;
+			};
+			GameState->DispatchBeginPlay();
+			Board()->Add(GateCargo, TargetPlace, DeliveryTest::MakeGateShot(TargetPlace.SystemId, TargetPlace.PlanetId));
+			TestEqual(TEXT("pickup site"), CountLiveSites(), 1);
+			Board()->WithdrawAll();
+			TestEqual(TEXT("sites after the withdrawal"), CountLiveSites(), 0);
+		});
 	});
 
 	It("launches nothing for a ship without cargo", [this]()

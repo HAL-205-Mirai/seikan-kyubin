@@ -10,7 +10,7 @@ class APawn;
 
 /**
  * Turns a reported arrival, gate pass or cargo impact into a served destination on the owner's UOrderBoardComponent,
- * and keeps the shooting gates of the world. Never judges positions.
+ * and keeps the shooting gates of the world. Never judges positions. Reports outside the round's play do nothing.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API UDeliveryRouterComponent : public UActorComponent

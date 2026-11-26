@@ -33,11 +33,21 @@ void GameRoundClock::Start(FGameRoundClockState& State, float DurationS, bool bE
 	State.TimeLeftS = FMath::Max(0.f, DurationS);
 	State.bRunning = bEnabled;
 	State.bEnded = false;
+	State.EndAgeS = 0.f;
 }
 
 bool GameRoundClock::Step(FGameRoundClockState& State, float Dt)
 {
-	if (!State.bRunning || Dt <= 0.f)
+	if (Dt <= 0.f)
+	{
+		return false;
+	}
+	if (State.bEnded)
+	{
+		State.EndAgeS += Dt;
+		return false;
+	}
+	if (!State.bRunning)
 	{
 		return false;
 	}

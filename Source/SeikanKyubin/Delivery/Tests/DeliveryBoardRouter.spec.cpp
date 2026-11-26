@@ -5,6 +5,7 @@
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "GameFramework/DefaultPawn.h"
+#include "GameRound/GameRoundClockComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -199,6 +200,73 @@ void FDeliveryBoardRouterSpec::Define()
 			}
 			TestTrue(TEXT("delivered ship"), Facts[2].Ship.Get() == Ship);
 			TestTrue(TEXT("delivered place"), Facts[2].Place == DropoffPlace);
+		});
+	});
+
+	Describe("WithdrawAll", [this]()
+	{
+		It("publishes Order.Withdrawn for each order while it is on the board, then empties the board", [this]()
+		{
+			const FOrderId Offered = AddOrder();
+			const FOrderId Carried = AddCarryingOrder();
+			TArray<bool> FoundOnBoard;
+			Round.Events->OnFact.AddLambda([this, &FoundOnBoard](const FDeliveryFact& Fact)
+			{
+				FoundOnBoard.Add(Round.Board->FindOrder(Fact.OrderId) != nullptr);
+			});
+			Facts.Reset();
+			Round.Board->WithdrawAll();
+
+			TestEqual(TEXT("withdrawn facts"), CountFacts(DeliveryTags::OrderWithdrawn), 2);
+			TestEqual(TEXT("facts"), Facts.Num(), 2);
+			TestTrue(TEXT("each order still on the board when its fact is heard"), !FoundOnBoard.Contains(false) && FoundOnBoard.Num() == 2);
+			if (Facts.Num() == 2)
+			{
+				TestTrue(TEXT("first order"), Facts[0].OrderId == Offered);
+				TestTrue(TEXT("second order"), Facts[1].OrderId == Carried);
+				TestTrue(TEXT("cargo type"), Facts[1].CargoType.Get() == CargoType);
+			}
+			TestEqual(TEXT("orders"), Round.Board->GetOrders().Num(), 0);
+		});
+	});
+
+	Describe("after the round ends", [this]()
+	{
+		BeforeEach([this]()
+		{
+			UGameRoundClockComponent* RoundClock = DeliveryTest::AddComponent<UGameRoundClockComponent>(*Round.Board->GetOwner());
+			RoundClock->BeginRoundForTest(true, 0.f);
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+			TestTrue(TEXT("round ended"), RoundClock->HasEnded());
+		});
+
+		It("refuses a pickup", [this]()
+		{
+			const FOrderId Id = AddOrder();
+			Facts.Reset();
+			TestFalse(TEXT("picked up"), Round.Board->TryPickup(Id, Ship));
+			ExpectState(TEXT("state"), Id, EOrderState::Offered);
+			TestEqual(TEXT("facts"), Facts.Num(), 0);
+		});
+
+		It("does not deliver a carried order on arrival", [this]()
+		{
+			const FOrderId Id = AddOrder();
+			Round.Board->FindOrder(Id)->TryPickUp();
+			Facts.Reset();
+			TestFalse(TEXT("delivered"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+			ExpectState(TEXT("state"), Id, EOrderState::Carrying);
+			TestEqual(TEXT("facts"), Facts.Num(), 0);
+		});
+
+		It("does not deliver a cargo impact", [this]()
+		{
+			const FOrderId Id = Round.Board->Add(CargoType, PickupPlace, DeliveryTest::MakeGateShot(DropoffPlace.SystemId, DropoffPlace.PlanetId));
+			Round.Board->FindOrder(Id)->TryPickUp();
+			Facts.Reset();
+			TestFalse(TEXT("delivered"), Round.Router->ReportCargoImpact(Ship, Id, DropoffPlace, FVector::ZeroVector));
+			ExpectState(TEXT("state"), Id, EOrderState::Carrying);
+			TestEqual(TEXT("facts"), Facts.Num(), 0);
 		});
 	});
 }

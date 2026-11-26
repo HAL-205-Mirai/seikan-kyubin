@@ -57,8 +57,9 @@ if (USKKBScoreComponent* Score = Ship->GetScoreComponent())
 
 ## Match end
 
-`SettleMatchEnd()` pays an open combo out as a `MatchEnd` settle and does nothing when the combo is closed. There is
-no caller yet; the race flow will call it.
+`SettleMatchEnd()` pays an open combo out as a `MatchEnd` settle and does nothing when the combo is closed. The
+component calls it when its round's `UGameRoundClockComponent::OnRoundEnded` fires. After the end, as during the
+round opening, a step drops its pending input and scores nothing.
 
 ## Near-miss targets
 

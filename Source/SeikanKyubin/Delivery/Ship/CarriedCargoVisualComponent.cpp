@@ -33,6 +33,7 @@ void UCarriedCargoVisualComponent::TickComponent(const float DeltaTime, const EL
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	AdvanceCarryMotion(DeltaTime);
+	AdvanceWithdrawals(DeltaTime);
 }
 
 void UCarriedCargoVisualComponent::AdvanceCarryMotion(const float DeltaSeconds)
@@ -66,6 +67,38 @@ void UCarriedCargoVisualComponent::AdvanceCarryMotion(const float DeltaSeconds)
 		const FVector2D SwayDeg = CarriedCargoMotion::GetSwayDeg(*Motion, FloatShare, CarryElapsedS);
 		Carried.Mesh->SetWorldLocationAndRotation(Place + Bob, FollowedModel * FRotator(SwayDeg.X, 0.0, SwayDeg.Y).Quaternion());
 	}
+}
+
+void UCarriedCargoVisualComponent::AdvanceWithdrawals(const float DeltaSeconds)
+{
+	for (FWithdrawingCargoMesh& Entry : Withdrawing)
+	{
+		Entry.ElapsedS += DeltaSeconds;
+		if (!Entry.Mesh)
+		{
+			continue;
+		}
+		const float LinearAlpha = WithdrawAbsorbS > 0.f ? FMath::Clamp(Entry.ElapsedS / WithdrawAbsorbS, 0.f, 1.f) : 1.f;
+		const double Alpha = FMath::InterpEaseIn(0.0, 1.0, double(LinearAlpha), 2.0);
+		Entry.Mesh->SetRelativeLocation(FMath::Lerp(Entry.FromRelativeLocation, FVector::ZeroVector, Alpha));
+		Entry.Mesh->SetRelativeScale3D(FMath::Lerp(Entry.FromRelativeScale, FVector::ZeroVector, Alpha));
+		if (LinearAlpha >= 1.f)
+		{
+			Entry.Mesh->DestroyComponent();
+			Entry.Mesh = nullptr;
+		}
+	}
+	Withdrawing.RemoveAll([](const FWithdrawingCargoMesh& Entry) { return !Entry.Mesh; });
+}
+
+void UCarriedCargoVisualComponent::BeginWithdrawal(FCargoItemId ItemId)
+{
+	FCarriedCargoMesh Carried;
+	if (!CargoByItem.RemoveAndCopyValue(ItemId.Value, Carried) || !Carried.Mesh)
+	{
+		return;
+	}
+	Withdrawing.Add({ Carried.Mesh, Carried.Mesh->GetRelativeLocation(), Carried.Mesh->GetRelativeScale3D(), 0.f });
 }
 
 void UCarriedCargoVisualComponent::AttachCargo(const FCargoItem& Item, const FDeliveryPlaceRef& At)
@@ -106,13 +139,17 @@ void UCarriedCargoVisualComponent::AttachCargo(const FCargoItem& Item, const FDe
 
 void UCarriedCargoVisualComponent::DetachCargo(FCargoItemId ItemId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At)
 {
-	if (Reason == ECargoDetachReason::Dropped || Reason == ECargoDetachReason::Launched)
+	if (Reason == ECargoDetachReason::Dropped || Reason == ECargoDetachReason::Launched || Reason == ECargoDetachReason::Withdrawn)
 	{
 		if (UCargoHandoverMotionComponent* Motion = GetOwner()->FindComponentByClass<UCargoHandoverMotionComponent>())
 		{
 			Motion->Cancel();
 		}
-		if (Reason == ECargoDetachReason::Dropped || !HandMeshToCargoShotVisual(ItemId))
+		if (Reason == ECargoDetachReason::Withdrawn)
+		{
+			BeginWithdrawal(ItemId);
+		}
+		else if (Reason == ECargoDetachReason::Dropped || !HandMeshToCargoShotVisual(ItemId))
 		{
 			DestroyMeshOfItem(ItemId);
 		}
@@ -172,5 +209,13 @@ void UCarriedCargoVisualComponent::EndPlay(const EEndPlayReason::Type EndPlayRea
 		}
 	}
 	CargoByItem.Reset();
+	for (const FWithdrawingCargoMesh& Entry : Withdrawing)
+	{
+		if (Entry.Mesh)
+		{
+			Entry.Mesh->DestroyComponent();
+		}
+	}
+	Withdrawing.Reset();
 	Super::EndPlay(EndPlayReason);
 }

@@ -32,6 +32,7 @@ struct FCargoShot
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnCargoShotCancelled, const FCargoShot&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnCargoShotLanded, const FCargoShot&);
 
 /**
  * Holds the cargo in flight between a shooting gate and its planet, and reports each impact to the owner's
@@ -62,6 +63,9 @@ public:
 
 	/** Broadcast for each shot CancelShotsOf ends, before its order is returned; EndPlay broadcasts nothing. */
 	FOnCargoShotCancelled OnShotCancelled;
+
+	/** Broadcast for each shot that reaches its planet without a delivery, as after the round's end. */
+	FOnCargoShotLanded OnShotLandedUndelivered;
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

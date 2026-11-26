@@ -3,6 +3,7 @@
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
+#include "GameRound/GameRoundClockComponent.h"
 
 FOrderId UOrderBoardComponent::Add(const UCargoTypeDefinition* CargoType, const FDeliveryPlaceRef& PickupPlace,
 	const FDeliveryDestination& Destination)
@@ -17,6 +18,10 @@ FOrderId UOrderBoardComponent::Add(const UCargoTypeDefinition* CargoType, const 
 
 bool UOrderBoardComponent::TryPickup(FOrderId OrderId, APawn* Ship)
 {
+	if (!UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
+	{
+		return false;
+	}
 	UDeliveryOrder* Order = FindOrder(OrderId);
 	if (!Order || !Order->TryPickUp())
 	{
@@ -47,6 +52,16 @@ bool UOrderBoardComponent::Complete(FOrderId OrderId)
 	Orders.Remove(Order);
 	Publish(DeliveryTags::OrderCompleted, nullptr, *Order, Order->GetDestinations().Last().Place);
 	return true;
+}
+
+void UOrderBoardComponent::WithdrawAll()
+{
+	const TArray<TObjectPtr<UDeliveryOrder>> Withdrawn = Orders;
+	for (UDeliveryOrder* Order : Withdrawn)
+	{
+		Publish(DeliveryTags::OrderWithdrawn, nullptr, *Order, Order->GetPickupPlace());
+		Orders.Remove(Order);
+	}
 }
 
 UDeliveryOrder* UOrderBoardComponent::FindOrder(FOrderId OrderId) const

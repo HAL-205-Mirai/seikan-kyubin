@@ -94,6 +94,12 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 	{
 		CurrentOrderId = FOrderId();
 	}
+	else if (Fact.Type == DeliveryTags::OrderWithdrawn)
+	{
+		DismissSite(EDeliverySiteDismissal::Dropped);
+		CurrentOrderId = FOrderId();
+		UE_LOG(LogSpecialCargo, Log, TEXT("Order withdrawn at the round's end"));
+	}
 	else if (Fact.Type == DeliveryTags::CargoDropped)
 	{
 		DismissSite(EDeliverySiteDismissal::Dropped);

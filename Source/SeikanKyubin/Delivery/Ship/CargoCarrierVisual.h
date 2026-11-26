@@ -17,7 +17,9 @@ enum class ECargoDetachReason : uint8
 	Delivered,
 	Dropped,
 	/** A shooting gate took the cargo; it flies on without the ship. */
-	Launched
+	Launched,
+	/** The round ended and took the order off the board. */
+	Withdrawn
 };
 
 /** How a ship shows the cargo its hold carries. At is the place of the pickup or the delivery. */

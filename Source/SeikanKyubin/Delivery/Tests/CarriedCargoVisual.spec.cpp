@@ -136,6 +136,30 @@ void FCarriedCargoVisualSpec::Define()
 		TestEqual(TEXT("mesh components"), GetMeshComponents().Num(), 0);
 	});
 
+	It("draws a withdrawn mesh into the carrier's centre, slow first, and removes it after WithdrawAbsorbS", [this]()
+	{
+		Visual->WithdrawAbsorbS = 0.4f;
+		Visual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
+		Visual->DetachCargo(FCargoItemId{ 1 }, ECargoDetachReason::Withdrawn, PlanetPlace);
+		TArray<UStaticMeshComponent*> Meshes = GetMeshComponents();
+		if (!TestEqual(TEXT("kept while it shrinks"), Meshes.Num(), 1))
+		{
+			return;
+		}
+		TestEqual(TEXT("withdrawing"), Visual->GetWithdrawingCount(), 1);
+
+		Visual->AdvanceWithdrawals(0.2f);
+		const FVector HalfWayLocation = Meshes[0]->GetRelativeLocation();
+		const FVector HalfWayScale = Meshes[0]->GetRelativeScale3D();
+		TestTrue(*FString::Printf(TEXT("closer to the centre half way: %s"), *HalfWayLocation.ToString()), HalfWayLocation.Z < 200.0);
+		TestTrue(TEXT("more than half the way left half way"), HalfWayLocation.Z > 100.0);
+		TestTrue(*FString::Printf(TEXT("smaller half way: %s"), *HalfWayScale.ToString()), HalfWayScale.X < 2.0 && HalfWayScale.X > 0.0);
+
+		Visual->AdvanceWithdrawals(0.25f);
+		TestEqual(TEXT("removed at the end"), GetMeshComponents().Num(), 0);
+		TestEqual(TEXT("withdrawing after the end"), Visual->GetWithdrawingCount(), 0);
+	});
+
 	It("removes the mesh component on detach", [this]()
 	{
 		Visual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);

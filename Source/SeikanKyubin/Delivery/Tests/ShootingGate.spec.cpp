@@ -19,6 +19,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "FlightCoreMath.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "GameFramework/PlayerController.h"
@@ -1121,6 +1122,31 @@ void FShootingGateSpec::Define()
 			}
 			Visual->Refresh();
 			TestEqual(TEXT("still one impact"), Visual->GetImpactsPlayed(), 1);
+		});
+
+		It("plays the impact and the planet impulse for a shot that lands after the round ended, with no delivery", [this]()
+		{
+			APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(World, TargetPlace.SystemId, TargetPlace.PlanetId);
+			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			Planet->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+			RoundClock->BeginRoundForTest(true, 0.f);
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+			TestEqual(TEXT("the end withdrew the order"), GameState->GetOrderBoard()->GetOrders().Num(), 0);
+			Visual->Refresh();
+			TestEqual(TEXT("still drawn after the end"), Visual->GetMeshCount(), 1);
+
+			Shots()->Advance(ShotDurationS + 0.1f);
+			TestEqual(TEXT("one impact"), Visual->GetImpactsPlayed(), 1);
+			TestTrue(TEXT("planet impulse played"), Planet->ImpulseShell->IsVisible());
+			TestEqual(TEXT("drawings after landing"), Visual->GetMeshCount(), 0);
+			TestFalse(TEXT("no delivery"), Facts.ContainsByPredicate([](const FDeliveryFact& Fact) { return Fact.Type == DeliveryTags::CargoDelivered; }));
 		});
 
 		It("plays no impact and no planet impulse for a cancelled shot", [this]()

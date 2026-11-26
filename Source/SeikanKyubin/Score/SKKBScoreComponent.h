@@ -274,8 +274,9 @@ private:
 	TWeakObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
 	FDelegateHandle DeliveryFactHandle;
 
-	/** No step scores while its round opening plays. */
-	TWeakObjectPtr<const UGameRoundClockComponent> RoundClock;
+	/** No step scores outside its round's play; its end settles the open combo. */
+	TWeakObjectPtr<UGameRoundClockComponent> RoundClock;
+	FDelegateHandle RoundEndedHandle;
 
 	/** A planet contact that interrupts at the next step. */
 	bool bPendingPlanetHit = false;

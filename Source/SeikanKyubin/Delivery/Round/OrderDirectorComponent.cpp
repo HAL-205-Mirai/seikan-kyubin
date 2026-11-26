@@ -25,8 +25,7 @@ void UOrderDirectorComponent::BeginPlay()
 
 bool UOrderDirectorComponent::TryOfferOrder()
 {
-	const UGameRoundClockComponent* RoundClock = GetOwner()->FindComponentByClass<UGameRoundClockComponent>();
-	if (RoundClock && RoundClock->IsIntroPlaying())
+	if (!UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
 	{
 		return false;
 	}

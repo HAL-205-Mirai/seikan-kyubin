@@ -98,7 +98,7 @@ void UOrderRuleComponent::HandleFact(const FDeliveryFact& Fact)
 		}
 	}
 	else if (Fact.Type == DeliveryTags::CargoDelivered || Fact.Type == DeliveryTags::CargoLaunched
-		|| Fact.Type == DeliveryTags::CargoDropped)
+		|| Fact.Type == DeliveryTags::CargoDropped || Fact.Type == DeliveryTags::OrderWithdrawn)
 	{
 		Carried.RemoveAll([&Fact](const FCarriedRule& Entry) { return Entry.OrderId == Fact.OrderId; });
 	}

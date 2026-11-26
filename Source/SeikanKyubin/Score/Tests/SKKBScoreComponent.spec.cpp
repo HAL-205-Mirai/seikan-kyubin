@@ -303,6 +303,40 @@ void FSKKBScoreComponentSpec::Define()
 		TestEqual(TEXT("a sharp turn after the opening"), Listener->CountEvents(ESKKBScoreEventKind::SharpTurn), 1);
 	});
 
+	It("settles the open combo as a match end when the round ends, and scores nothing after it", [this]()
+	{
+		ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+		if (!TestNotNull(TEXT("game state"), GameState))
+		{
+			return;
+		}
+		World->SetGameState(GameState);
+		ASKKBShipPawn* FreshShip = SKKBScoreTest::SpawnShip(World);
+		USKKBScoreComponent* FreshScore = FreshShip ? FreshShip->GetScoreComponent() : nullptr;
+		if (!TestNotNull(TEXT("fresh score component"), FreshScore))
+		{
+			return;
+		}
+		FreshShip->DispatchBeginPlay();
+		FreshScore->SetTuningForTest(SKKBScoreTest::MakeTestTuning(FreshShip));
+		USKKBScoreTestListener* Listener = NewObject<USKKBScoreTestListener>(FreshShip);
+		FreshScore->OnScoreEvent.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreEvent);
+		FreshScore->OnScoreSettled.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreSettled);
+		UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+		RoundClock->BeginRoundForTest(true, 0.f);
+
+		FreshScore->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+		RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+		TestEqual(TEXT("the open combo settles at the end"), Listener->CountSettles(ESKKBSettleKind::MatchEnd), 1);
+		TestFalse(TEXT("no combo after the end"), FreshScore->GetSnapshot().bComboActive);
+
+		for (int32 Frame = 0; Frame < 32; ++Frame)
+		{
+			FreshScore->StepForTest(TurnSample(60.f, 0.f, 60.f, 65.f), 1.f / 60.f);
+		}
+		TestEqual(TEXT("no sharp turn after the end"), Listener->CountEvents(ESKKBScoreEventKind::SharpTurn), 0);
+	});
+
 	It("ignores actors that are neither planets nor tagged targets", [this]()
 	{
 		USKKBScoreComponent* Component = Score();

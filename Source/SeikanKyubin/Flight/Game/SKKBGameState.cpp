@@ -31,5 +31,6 @@ void ASKKBGameState::BeginPlay()
 {
 	Super::BeginPlay();
 
+	GameRoundClock->OnRoundEnded.AddUObject(OrderBoard.Get(), &UOrderBoardComponent::WithdrawAll);
 	GameRoundClock->BeginRound();
 }

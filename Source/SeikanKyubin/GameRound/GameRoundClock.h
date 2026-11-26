@@ -8,6 +8,8 @@ struct FGameRoundClockState
 	bool bRunning = false;
 	bool bEnded = false;
 	float TimeLeftS = 0.f;
+	/** Seconds since the countdown reached zero; it counts from the step after that one. */
+	float EndAgeS = 0.f;
 };
 
 /** The opening before the countdown. Its age keeps counting after it ends, so the HUD can time what follows it. */
@@ -32,6 +34,6 @@ namespace GameRoundClock
 	/** Fills the clock to DurationS; it counts down only when bEnabled, else it holds the full time. */
 	SEIKANKYUBIN_API void Start(FGameRoundClockState& State, float DurationS, bool bEnabled);
 
-	/** Counts a running clock down by Dt and stops it at zero. True only on the step that reaches zero. */
+	/** Counts a running clock down by Dt and stops it at zero, then ages the end. True only on the step that reaches zero. */
 	SEIKANKYUBIN_API bool Step(FGameRoundClockState& State, float Dt);
 }

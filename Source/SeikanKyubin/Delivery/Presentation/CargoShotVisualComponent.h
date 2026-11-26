@@ -5,7 +5,9 @@
 #include "Delivery/Orders/DeliveryTypes.h"
 #include "CargoShotVisualComponent.generated.h"
 
+class UCargoShotComponent;
 class UCargoShotMotion;
+class UCargoTypeDefinition;
 class UDeliveryEventsComponent;
 class UNiagaraComponent;
 class UNiagaraSystem;
@@ -56,7 +58,7 @@ struct FCargoShotDrawing
  * planet's location now, shaped by the cargo type's ShotMotion. A mesh a ship hands over with AdoptCargoMesh flies on from
  * where it was on the ship, starting at the ship's speed and rotation; a shot nobody hands a mesh for gets a new mesh at
  * the gate. The motion's launch plays on the ship a mesh is adopted from. The mesh carries the motion's trail, and the
- * motion's impact plays at the planet when the cargo is delivered. A shot that is cancelled loses its mesh and releases its trail, with no impact.
+ * motion's impact plays at the planet when the cargo lands, delivered or not (after the round's end). A shot that is cancelled loses its mesh and releases its trail, with no impact.
  * Changes nothing in the round.
  */
 UCLASS(ClassGroup = (Delivery))
@@ -103,6 +105,8 @@ private:
 	/** Gives the trail the mesh's velocity since the last refresh that advanced the shot; 0 at the first. */
 	static void WriteTrailVelocity(FCargoShotDrawing& Drawing, const FVector& Location, double ElapsedS);
 	void HandleFact(const FDeliveryFact& Fact);
+	void HandleShotLandedUndelivered(const FCargoShot& Shot);
+	void PlayImpactAndRemoveDrawing(FOrderId OrderId, const FDeliveryPlaceRef& Place, const UCargoTypeDefinition* CargoType);
 	void ReleaseTrail(FCargoShotDrawing& Drawing) const;
 	void DestroyDrawing(FCargoShotDrawing& Drawing) const;
 
@@ -121,4 +125,7 @@ private:
 
 	TWeakObjectPtr<UDeliveryEventsComponent> Events;
 	FDelegateHandle FactHandle;
+
+	TWeakObjectPtr<UCargoShotComponent> RoundCargoShots;
+	FDelegateHandle ShotLandedHandle;
 };

@@ -241,6 +241,19 @@ void FOrderDirectorSpec::Define()
 		TestTrue(TEXT("offered after the opening"), Director->TryOfferOrder());
 	});
 
+	It("adds no order after the round ends", [this]()
+	{
+		UStellarSystemDefinition* Home = MakeDefinition(3);
+		SpawnSystem(Home);
+		Config->AllowedSystems = { Home };
+		UGameRoundClockComponent* RoundClock = DeliveryTest::AddComponent<UGameRoundClockComponent>(*Round.Board->GetOwner());
+		RoundClock->BeginRoundForTest(true, 0.f);
+		RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+
+		TestFalse(TEXT("offered after the end"), Director->TryOfferOrder());
+		TestEqual(TEXT("orders after the end"), Orders().Num(), 0);
+	});
+
 	It("adds no order without a config", [this]()
 	{
 		UStellarSystemDefinition* Home = MakeDefinition(3);

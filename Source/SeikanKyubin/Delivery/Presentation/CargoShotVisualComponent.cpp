@@ -204,20 +204,29 @@ void UCargoShotVisualComponent::WriteTrailVelocity(FCargoShotDrawing& Drawing, c
 
 void UCargoShotVisualComponent::HandleFact(const FDeliveryFact& Fact)
 {
-	if (Fact.Type != DeliveryTags::CargoDelivered)
+	if (Fact.Type == DeliveryTags::CargoDelivered)
 	{
-		return;
+		PlayImpactAndRemoveDrawing(Fact.OrderId, Fact.Place, Fact.CargoType.Get());
 	}
-	FCargoShotDrawing* Drawing = DrawingByOrder.Find(Fact.OrderId.Value);
+}
+
+void UCargoShotVisualComponent::HandleShotLandedUndelivered(const FCargoShot& Shot)
+{
+	PlayImpactAndRemoveDrawing(Shot.OrderId, Shot.Target, Shot.CargoType);
+}
+
+void UCargoShotVisualComponent::PlayImpactAndRemoveDrawing(FOrderId OrderId, const FDeliveryPlaceRef& Place,
+	const UCargoTypeDefinition* CargoType)
+{
+	FCargoShotDrawing* Drawing = DrawingByOrder.Find(OrderId.Value);
 	if (!Drawing)
 	{
 		return;
 	}
 
-	APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(GetWorld(), Fact.Place.SystemId, Fact.Place.PlanetId);
+	APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(GetWorld(), Place.SystemId, Place.PlanetId);
 	if (Planet)
 	{
-		const UCargoTypeDefinition* CargoType = Fact.CargoType.Get();
 		const UCargoShotMotion* Motion = CargoType ? CargoType->ShotMotion.Get() : nullptr;
 		if (Motion && Motion->ImpactEffect)
 		{
@@ -233,7 +242,7 @@ void UCargoShotVisualComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 
 	DestroyDrawing(*Drawing);
-	DrawingByOrder.Remove(Fact.OrderId.Value);
+	DrawingByOrder.Remove(OrderId.Value);
 }
 
 void UCargoShotVisualComponent::ReleaseTrail(FCargoShotDrawing& Drawing) const
@@ -266,6 +275,11 @@ void UCargoShotVisualComponent::BeginPlay()
 	{
 		FactHandle = RoundEvents->OnFact.AddUObject(this, &UCargoShotVisualComponent::HandleFact);
 	}
+	RoundCargoShots = GetOwner()->FindComponentByClass<UCargoShotComponent>();
+	if (UCargoShotComponent* RoundShots = RoundCargoShots.Get())
+	{
+		ShotLandedHandle = RoundShots->OnShotLandedUndelivered.AddUObject(this, &UCargoShotVisualComponent::HandleShotLandedUndelivered);
+	}
 }
 
 void UCargoShotVisualComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -273,6 +287,10 @@ void UCargoShotVisualComponent::EndPlay(const EEndPlayReason::Type EndPlayReason
 	if (UDeliveryEventsComponent* RoundEvents = Events.Get())
 	{
 		RoundEvents->OnFact.Remove(FactHandle);
+	}
+	if (UCargoShotComponent* RoundShots = RoundCargoShots.Get())
+	{
+		RoundShots->OnShotLandedUndelivered.Remove(ShotLandedHandle);
 	}
 	for (TPair<int32, FCargoShotDrawing>& Entry : DrawingByOrder)
 	{
