@@ -110,6 +110,46 @@ void FSkyBlendMathSpec::Define()
 			TestEqual(TEXT("far weight"), W[1], 0.05f, 1e-5f);
 		});
 	});
+
+	Describe("NearestTwoSlots", [this]()
+	{
+		It("gives the two nearest slots, nearest first", [this]()
+		{
+			const TStaticArray<int32, 2> Slots = SkyBlendMath::NearestTwoSlots({ 30000.0, 10000.0, 20000.0 });
+			TestEqual(TEXT("nearest"), Slots[0], 1);
+			TestEqual(TEXT("second"), Slots[1], 2);
+		});
+
+		It("keeps slot order between equal distances", [this]()
+		{
+			const TStaticArray<int32, 2> Slots = SkyBlendMath::NearestTwoSlots({ 50000.0, 50000.0, 90000.0 });
+			TestEqual(TEXT("nearest"), Slots[0], 0);
+			TestEqual(TEXT("second"), Slots[1], 1);
+		});
+
+		It("fills both with the only slot", [this]()
+		{
+			const TStaticArray<int32, 2> Slots = SkyBlendMath::NearestTwoSlots({ 5000.0 });
+			TestEqual(TEXT("nearest"), Slots[0], 0);
+			TestEqual(TEXT("second"), Slots[1], 0);
+		});
+	});
+
+	Describe("AtLuminance", [this]()
+	{
+		It("keeps the hue and takes the luminance", [this]()
+		{
+			const FLinearColor Blue(0.2f, 0.4f, 0.8f);
+			const FLinearColor Dim = SkyBlendMath::AtLuminance(Blue, 0.01f);
+			TestEqual(TEXT("luminance"), Dim.GetLuminance(), 0.01f, 1e-5f);
+			TestEqual(TEXT("hue kept"), Dim.B / Dim.R, Blue.B / Blue.R, 1e-3f);
+		});
+
+		It("gives grey for black", [this]()
+		{
+			TestTrue(TEXT("grey"), SkyBlendMath::AtLuminance(FLinearColor::Black, 0.25f).Equals(FLinearColor(0.25f, 0.25f, 0.25f), 1e-5f));
+		});
+	});
 }
 
 #endif

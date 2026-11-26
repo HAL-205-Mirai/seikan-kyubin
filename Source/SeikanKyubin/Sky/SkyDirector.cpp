@@ -62,6 +62,7 @@ void ASkyDirector::WriteEditorPreviewWeights()
 {
 	const bool bShowCollectionDefaults = EditorPreviewSlot == ESkyEditorPreview::CollectionDefaults;
 	const int32 PreviewSlot = static_cast<int32>(EditorPreviewSlot) - static_cast<int32>(ESkyEditorPreview::Slot0);
+	WrittenWeights.Init(0.f, SkyBlendMath::SlotCount);
 	for (int32 Slot = 0; Slot < SkyBlendMath::SlotCount; ++Slot)
 	{
 		const FCollectionScalarParameter* Parameter = Collection->GetScalarParameterByName(SkyWeightNames[Slot]);
@@ -69,8 +70,8 @@ void ASkyDirector::WriteEditorPreviewWeights()
 		{
 			continue;
 		}
-		const float Weight = bShowCollectionDefaults ? Parameter->DefaultValue : (Slot == PreviewSlot ? 1.f : 0.f);
-		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, SkyWeightNames[Slot], Weight);
+		WrittenWeights[Slot] = bShowCollectionDefaults ? Parameter->DefaultValue : (Slot == PreviewSlot ? 1.f : 0.f);
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, SkyWeightNames[Slot], WrittenWeights[Slot]);
 	}
 }
 
@@ -140,14 +141,19 @@ void ASkyDirector::TickPlay(float DeltaSeconds)
 	WriteWeights(CurrentWeights);
 }
 
-TArray<float> ASkyDirector::TargetWeightsAt(const FVector& CameraLocation) const
+TArray<double, TInlineAllocator<SkyBlendMath::SlotCount>> ASkyDirector::DistancesCmTo(const FVector& Point) const
 {
 	TArray<double, TInlineAllocator<SkyBlendMath::SlotCount>> DistancesCm;
 	for (const AStellarSystemActor* System : Systems)
 	{
-		DistancesCm.Add(FVector::Dist(CameraLocation, System->GetActorLocation()));
+		DistancesCm.Add(FVector::Dist(Point, System->GetActorLocation()));
 	}
-	return SkyBlendMath::Weights(DistancesCm, TransitionLengthCm);
+	return DistancesCm;
+}
+
+TArray<float> ASkyDirector::TargetWeightsAt(const FVector& CameraLocation) const
+{
+	return SkyBlendMath::Weights(DistancesCmTo(CameraLocation), TransitionLengthCm);
 }
 
 void ASkyDirector::WriteWeights(TConstArrayView<float> Weights)
@@ -157,6 +163,22 @@ void ASkyDirector::WriteWeights(TConstArrayView<float> Weights)
 		const float Weight = Weights.IsValidIndex(Slot) ? Weights[Slot] : 0.f;
 		UKismetMaterialLibrary::SetScalarParameterValue(this, Collection, SkyWeightNames[Slot], Weight);
 	}
+	WrittenWeights = Weights;
+}
+
+TStaticArray<FLinearColor, 2> ASkyDirector::GetNearestFogTints(const FVector& Point) const
+{
+	TStaticArray<FLinearColor, 2> Tints(InPlace, FLinearColor::White);
+	if (!FindSetupProblem().IsEmpty())
+	{
+		return Tints;
+	}
+	const TStaticArray<int32, 2> Slots = SkyBlendMath::NearestTwoSlots(DistancesCmTo(Point));
+	for (int32 Index = 0; Index < Tints.Num(); ++Index)
+	{
+		Tints[Index] = SkyBlendMath::AtLuminance(FogTints[Slots[Index]], 1.f);
+	}
+	return Tints;
 }
 
 #if WITH_EDITOR

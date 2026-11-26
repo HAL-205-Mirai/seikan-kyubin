@@ -1,6 +1,7 @@
 #include "Sky/SkyBlendMath.h"
 
 #include "Algo/MinElement.h"
+#include "Algo/StableSort.h"
 
 namespace
 {
@@ -60,4 +61,27 @@ double SkyBlendMath::OffsetFromMidpointCm(double FarWeight, double TransitionLen
 {
 	// Two systems: FarWeight = 1 / (1 + exp(dDistance / L)), and dDistance grows by 2 cm per cm moved from the midpoint.
 	return 0.5 * TransitionLengthCm * FMath::Loge(1.0 / FarWeight - 1.0);
+}
+
+TStaticArray<int32, 2> SkyBlendMath::NearestTwoSlots(TConstArrayView<double> DistancesCm)
+{
+	TArray<int32, TInlineAllocator<SlotCount>> ByDistance;
+	for (int32 Slot = 0; Slot < DistancesCm.Num(); ++Slot)
+	{
+		ByDistance.Add(Slot);
+	}
+	Algo::StableSortBy(ByDistance, [DistancesCm](const int32 Slot) { return DistancesCm[Slot]; });
+
+	TStaticArray<int32, 2> Nearest;
+	Nearest[0] = ByDistance[0];
+	Nearest[1] = ByDistance.IsValidIndex(1) ? ByDistance[1] : ByDistance[0];
+	return Nearest;
+}
+
+FLinearColor SkyBlendMath::AtLuminance(const FLinearColor& Colour, const float Luminance)
+{
+	const float Current = Colour.GetLuminance();
+	if (Current <= UE_SMALL_NUMBER) return FLinearColor(Luminance, Luminance, Luminance);
+	const float Scale = Luminance / Current;
+	return FLinearColor(Colour.R * Scale, Colour.G * Scale, Colour.B * Scale);
 }

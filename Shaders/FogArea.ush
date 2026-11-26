@@ -1,0 +1,570 @@
+// Ray march through one fog area: 3D cloud masses inside a box, an ellipsoid or a donut, lit by the two nearest
+// stars. Include from a Custom node as "/Project/FogArea.ush". Positions are relative to the area's centre in world
+// axes; lengths are cm. FogAreaMath.cpp mirrors FogAreaDistance: change both sides together.
+#pragma once
+
+static const int FogAreaMaxMarchSteps = 64;
+static const int FogAreaShapeSphere = 1;
+static const int FogAreaShapeDonut = 2;
+// SKKB.SeparatorFog.Material checks these constants against FogFlowMath.h and FogAreaMaterialContract.h.
+/** The grid in which bodies open the clouds: FogFlowMath's CellsX/Y/Z, CellCm and TilesPerRow. */
+static const float3 FogFlowCells = float3(96.0, 96.0, 24.0);
+static const float FogFlowCellCm = 1000.0;
+static const float FogFlowTilesPerRow = 8.0;
+/** In cells: the flow fades out over this distance before the grid's edge, so a hole never ends at a cut. */
+static const float3 FogFlowEdgeCells = float3(8.0, 8.0, 3.0);
+/** FogAreaMaterialContract::MaxCorridors. */
+static const int FogAreaMaxCorridors = 2;
+/** FogAreaMaterialContract::NoiseCells: cells along one tile in the lowest octave of the noise volume, so one cell is one cloud mass. */
+static const float FogAreaNoiseCells = 4.0;
+
+struct FFogArea
+{
+	int Shape;
+	/** Box half-size, or ellipsoid radii. */
+	float3 Extent;
+	float RingRadius;
+	float TubeRadius;
+	float3 AxisX;
+	float3 AxisY;
+	float3 AxisZ;
+	float3 Bounds;
+	/** The area's world position, so neighbouring areas share one cloud pattern. */
+	float3 NoiseOrigin;
+	float3 Seed;
+	float EdgeFade;
+	float CloudScale;
+	float Coverage;
+	float Softness;
+	float EdgeFalloff;
+	float DetailScale;
+	float Erosion;
+	float3 Drift;
+	float Time;
+	float Density;
+	float Emission;
+	int Steps;
+	float StepLength;
+	float StepGrowth;
+	float Brightness;
+	float Ambient;
+	float StarLight;
+	float PhaseG;
+	float StarRange;
+	float HueScale;
+	float HueAmount;
+	float HazeAmount;
+	float HazeFade;
+	/** Distance fog: start distance, density per cm, largest amount. */
+	float3 DistanceFog;
+	float3 CoreColor;
+	float3 EdgeColor;
+	float3 EdgeColorB;
+	float3 LitColor;
+	float4 LitForward;
+	/** Far cloud loses colour (x) and drifts to the rim colour at the same brightness (y), along the distance fog's curve. */
+	float2 Aerial;
+	float3 StarA;
+	float3 StarB;
+	/** The flow grid's lowest corner; 0 in FlowEnabled leaves this area's clouds alone. */
+	float3 FlowOrigin;
+	float FlowEnabled;
+	float PushDistance;
+	float RimPile;
+	float SwirlDistance;
+	float SwirlScale;
+	float SwirlSpeed;
+	/** The ship lights the cloud near it: its place, where it points, and colour times intensity. */
+	float3 ShipPosition;
+	float ShipLightRange;
+	float3 ShipForward;
+	float ShipLightFocus;
+	float3 ShipLightColor;
+	/** Expressways keep the cloud out of their drawn tunnel; past its wall the cloud comes back over the margin. */
+	float3 CorridorStart[FogAreaMaxCorridors];
+	float3 CorridorEnd[FogAreaMaxCorridors];
+	float CorridorTubeRadius[FogAreaMaxCorridors];
+	float CorridorGateRadius[FogAreaMaxCorridors];
+	float CorridorFunnel[FogAreaMaxCorridors];
+	float CorridorFlare[FogAreaMaxCorridors];
+	bool CorridorActive[FogAreaMaxCorridors];
+	bool CorridorNearRay[FogAreaMaxCorridors];
+	float CorridorMargin;
+	float CorridorRimWidth;
+	float CorridorRimPile;
+	/** 0 to 1: how far the noise moves the margin's end in and out. */
+	float CorridorRagged;
+	/** How far past a tunnel wall the clear zone and its rim can reach. */
+	float CorridorReach;
+};
+
+/** In edge fades: how much deeper the clouds begin where the ragged field is lowest. */
+static const float FogAreaRaggedDepth = 2.5;
+/** A box counts as this many times deeper at its centre than its shortest half-size, so its middle stays full. */
+static const float FogAreaPillowDepth = 3.0;
+
+/** Perlin-Worley: the value noise (x) remapped by the Worley noise (y), so billows come out round and compact. */
+float FogAreaBillow(float2 Noise)
+{
+	return saturate((Noise.x - Noise.y + 1.0) / (2.0 - Noise.y));
+}
+
+float FogAreaPhase(float Cosine, float G)
+{
+	float Denominator = 1.0 + G * G - 2.0 * G * Cosine;
+	return (1.0 - G * G) / (Denominator * sqrt(Denominator));
+}
+
+void FogAreaClipSlab(float Origin, float Direction, float HalfWidth, inout float Near, inout float Far)
+{
+	if (abs(Direction) > 1e-5)
+	{
+		float A = (-HalfWidth - Origin) / Direction;
+		float B = (HalfWidth - Origin) / Direction;
+		Near = max(Near, min(A, B));
+		Far = min(Far, max(A, B));
+	}
+	else if (abs(Origin) > HalfWidth)
+	{
+		Far = -1.0;
+	}
+}
+
+float3 FogAreaLocal(FFogArea Area, float3 P)
+{
+	return float3(dot(P, Area.AxisX), dot(P, Area.AxisY), dot(P, Area.AxisZ));
+}
+
+/** Distance to the shape's surface, negative inside. */
+float FogAreaDistance(FFogArea Area, float3 Local)
+{
+	if (Area.Shape == FogAreaShapeDonut)
+	{
+		return length(float2(length(Local.xy) - Area.RingRadius, Local.z)) - Area.TubeRadius;
+	}
+	if (Area.Shape == FogAreaShapeSphere)
+	{
+		float Scaled = length(Local / Area.Extent);
+		float Gradient = length(Local / (Area.Extent * Area.Extent));
+		return Gradient > 1e-12 ? Scaled * (Scaled - 1.0) / Gradient : -min(Area.Extent.x, min(Area.Extent.y, Area.Extent.z));
+	}
+	float3 Outside = abs(Local) - Area.Extent;
+	return length(max(Outside, 0.0)) + min(max(Outside.x, max(Outside.y, Outside.z)), 0.0);
+}
+
+/**
+ * How deep a point inside the shape lies, for thinning the clouds toward the surface. A box is measured as a rounded
+ * pillow that tapers toward its ends, corners and edges: measured from its flat faces, the clouds showed the box as
+ * a rectangle when seen end-on.
+ */
+float FogAreaDepth(FFogArea Area, float3 Local)
+{
+	if (Area.Shape == FogAreaShapeSphere || Area.Shape == FogAreaShapeDonut) return -FogAreaDistance(Area, Local);
+	float3 Share = abs(Local / Area.Extent);
+	float FromCentre = pow(dot(Share * Share, Share), 1.0 / 3.0);
+	return (1.0 - FromCentre) * FogAreaPillowDepth * min(Area.Extent.x, min(Area.Extent.y, Area.Extent.z));
+}
+
+/** Where a point falls in the cloud noise. */
+float3 FogAreaCloudNoisePoint(FFogArea Area, float3 P)
+{
+	return (P + Area.NoiseOrigin - Area.Drift * Area.Time) * Area.CloudScale + Area.Seed;
+}
+
+/**
+ * A wider field that moves the depth at which clouds begin, so the masses never line up along a flat or straight
+ * surface of the shape.
+ */
+float FogAreaRagged(float3 Q, Texture3D Noise, SamplerState NoiseSampler)
+{
+	return Noise.SampleLevel(NoiseSampler, Q * 0.6 + 0.61, 0).r;
+}
+
+/**
+ * Cloud cover at a point, 0 to 1, before the detail erodes it. Low-frequency 3D billows pass a threshold, so the
+ * area holds separate masses at different depths and heights. Depth is the distance below the shape's surface.
+ * Q and Ragged are FogAreaCloudNoisePoint and FogAreaRagged at the point.
+ */
+float FogAreaCover(FFogArea Area, float3 Q, float Depth, float Ragged, Texture3D Noise, SamplerState NoiseSampler)
+{
+	float Inside = saturate(Depth / Area.EdgeFade - FogAreaRaggedDepth * (1.0 - Ragged));
+	// The billow value stays within about 0.45 to 0.85: stretch it to the whole range.
+	float Billow = smoothstep(0.45, 0.85, FogAreaBillow(Noise.SampleLevel(NoiseSampler, Q, 0).rg));
+	float Threshold = 1.0 - Area.Coverage;
+	float Cover = smoothstep(Threshold, Threshold + Area.Softness, Billow * smoothstep(0.0, 1.0, Inside));
+	// A power above 1 keeps the rim of a mass thin for longer; the core still reaches 1.
+	return pow(Cover, Area.EdgeFalloff);
+}
+
+/**
+ * Thin fog that fills the shape, 0 to HazeAmount. It passes no threshold and grows from the surface inward, so the
+ * area fades out at its rim instead of ending where the cloud masses end. Ragged is the value of FogAreaRagged at the point.
+ */
+float FogAreaHaze(FFogArea Area, float Depth, float Ragged)
+{
+	return Area.HazeAmount * lerp(0.6, 1.0, Ragged) * smoothstep(0.0, 1.0, Depth / max(Area.HazeFade, 1.0));
+}
+
+float4 FogFlowLayer(Texture2D FlowMap, SamplerState FlowSampler, float2 InTile, float Layer)
+{
+	float2 Tile = float2(fmod(Layer, FogFlowTilesPerRow), floor(Layer / FogFlowTilesPerRow));
+	float2 TextureCells = FogFlowCells.xy * float2(FogFlowTilesPerRow, FogFlowCells.z / FogFlowTilesPerRow);
+	return FlowMap.SampleLevel(FlowSampler, (InTile + Tile * FogFlowCells.xy) / TextureCells, 0);
+}
+
+/** How bodies have disturbed the cloud at a point: xyz the push in cm, w the share cleared away. */
+float4 FogFlowAt(FFogArea Area, float3 P, Texture2D FlowMap, SamplerState FlowSampler)
+{
+	float3 Cell = (P - Area.FlowOrigin) / FogFlowCellCm;
+	// Measured from the ship, not the grid, which jumps a whole cell at a time; the ship's cell keeps at least this
+	// many cells of grid on every side.
+	float3 FromShip = abs(P - Area.ShipPosition) / FogFlowCellCm;
+	float3 FromEdge = (FogFlowCells * 0.5 - 1.0 - FromShip) / FogFlowEdgeCells;
+	float Fade = saturate(min(FromEdge.x, min(FromEdge.y, FromEdge.z))) * Area.FlowEnabled;
+	if (Fade <= 0.0) return 0.0;
+	// Texel centres are cell centres; a tap never reaches into the next layer's tile.
+	float2 InTile = clamp(Cell.xy, 0.5, FogFlowCells.xy - 0.5);
+	float Layer = clamp(Cell.z - 0.5, 0.0, FogFlowCells.z - 1.0);
+	float Lower = floor(Layer);
+	float4 Flow = lerp(FogFlowLayer(FlowMap, FlowSampler, InTile, Lower),
+		FogFlowLayer(FlowMap, FlowSampler, InTile, min(Lower + 1.0, FogFlowCells.z - 1.0)), Layer - Lower);
+	float3 Push = (Flow.rgb - 128.0 / 255.0) * (255.0 / 127.0);
+	return float4(Push * Area.PushDistance, Flow.a) * Fade;
+}
+
+/** Closest distance between segments P0-P1 and Q0-Q1 (Ericson, Real-Time Collision Detection, 5.1.9). */
+float FogSegmentSegmentDistance(float3 P0, float3 P1, float3 Q0, float3 Q1)
+{
+	float3 D1 = P1 - P0;
+	float3 D2 = Q1 - Q0;
+	float3 R = P0 - Q0;
+	float A = max(dot(D1, D1), 1.0);
+	float E = max(dot(D2, D2), 1.0);
+	float B = dot(D1, D2);
+	float C = dot(D1, R);
+	float F = dot(D2, R);
+	float Denominator = A * E - B * B;
+	// Near-parallel segments: any start point on the first serves, the clamps below find the rest.
+	float S = Denominator > 1e-4 * A * E ? saturate((B * F - C * E) / Denominator) : 0.0;
+	float T = (B * S + F) / E;
+	if (T < 0.0)
+	{
+		T = 0.0;
+		S = saturate(-C / A);
+	}
+	else if (T > 1.0)
+	{
+		T = 1.0;
+		S = saturate((B - C) / A);
+	}
+	return length(P0 + D1 * S - (Q0 + D2 * T));
+}
+
+/** Marks the corridors whose clear zone and rim the ray's segment can reach; returns whether any can. */
+bool FogCorridorsNearRay(inout FFogArea Area, float3 RayStart, float3 RayEnd)
+{
+	bool bAny = false;
+	[unroll] for (int Index = 0; Index < FogAreaMaxCorridors; Index++)
+	{
+		float Reach = max(Area.CorridorTubeRadius[Index], Area.CorridorGateRadius[Index]) + Area.CorridorReach;
+		Area.CorridorNearRay[Index] = Area.CorridorActive[Index]
+			&& FogSegmentSegmentDistance(RayStart, RayEnd, Area.CorridorStart[Index], Area.CorridorEnd[Index]) < Reach;
+		bAny = bAny || Area.CorridorNearRay[Index];
+	}
+	return bAny;
+}
+
+/** Distance from a point to the nearest marked tunnel's wall, negative inside. FogAreaMath::CorridorWallDistance mirrors it. */
+float FogCorridorWallDistance(FFogArea Area, float3 P)
+{
+	float Nearest = 1e9;
+	[unroll] for (int Index = 0; Index < FogAreaMaxCorridors; Index++)
+	{
+		if (!Area.CorridorNearRay[Index]) continue;
+		float3 Segment = Area.CorridorEnd[Index] - Area.CorridorStart[Index];
+		float Length = max(length(Segment), 1.0);
+		float3 Axis = Segment / Length;
+		float3 FromStart = P - Area.CorridorStart[Index];
+		float Along = dot(FromStart, Axis);
+		float FromAxis = length(FromStart - Axis * Along);
+		// Negative past a gate.
+		float FromNearerGate = min(Along, Length - Along);
+		float Funnel = Area.CorridorFunnel[Index];
+		float TowardGate = Funnel > 0.0 ? saturate(1.0 - FromNearerGate / max(Funnel, 1.0)) : 0.0;
+		float WallRadius = Area.CorridorTubeRadius[Index]
+			+ (Area.CorridorGateRadius[Index] - Area.CorridorTubeRadius[Index]) * pow(max(TowardGate, 1e-6), Area.CorridorFlare[Index]);
+		float Wall = FromNearerGate >= 0.0 ? FromAxis - WallRadius : length(float2(max(FromAxis - WallRadius, 0.0), FromNearerGate));
+		Nearest = min(Nearest, Wall);
+	}
+	return Nearest;
+}
+
+/**
+ * Outside a tunnel wall: the share of cloud kept clear (x), and the rim where the cloud piles up (y), both 0 to 1.
+ * The cloud is full again a margin past the wall, moved in and out by Ragged so the edge follows the cloud's own masses.
+ */
+float2 FogCorridorClear(FFogArea Area, float WallDistance, float Ragged)
+{
+	float Full = Area.CorridorMargin * lerp(1.0 - Area.CorridorRagged, 1.0 + Area.CorridorRagged, Ragged);
+	float Clear = Full > 0.0 ? 1.0 - smoothstep(0.0, Full, WallDistance) : 0.0;
+	float Rim = (1.0 - Clear) * (1.0 - smoothstep(Full, Full + Area.CorridorRimWidth, WallDistance));
+	return float2(Clear, Rim);
+}
+
+/** Churn of pushed cloud, each axis -1 to 1: two taps of a noise field that flows with time. */
+float3 FogFlowSwirl(FFogArea Area, float3 P, Texture3D Noise, SamplerState NoiseSampler)
+{
+	float3 Q = (P + Area.NoiseOrigin) * Area.SwirlScale + Area.Seed + Area.Time * Area.SwirlSpeed * float3(0.31, 1.0, 0.53);
+	float A = Noise.SampleLevel(NoiseSampler, Q, 0).r;
+	float B = Noise.SampleLevel(NoiseSampler, Q.yzx + 0.37, 0).r;
+	return float3(A - 0.5, B - 0.5, 0.5 * (A - B)) * 2.0;
+}
+
+/** Light from the ship on a point: fades to nothing at the range, and with the focus keeps to what lies ahead. */
+float3 FogAreaShipLight(FFogArea Area, float3 P)
+{
+	float3 FromShip = P - Area.ShipPosition;
+	float Distance = length(FromShip);
+	float Near = saturate(1.0 - Distance / Area.ShipLightRange);
+	float Ahead = saturate(dot(FromShip / max(Distance, 1.0), Area.ShipForward));
+	return Area.ShipLightColor * (Near * Near * lerp(1.0, Ahead, Area.ShipLightFocus));
+}
+
+/** Per ray: the direction to a star and its two-lobe phase times distance falloff, taken at the middle of the segment. */
+float4 FogAreaStarRay(FFogArea Area, float3 Point, float3 Star, float3 View)
+{
+	float3 ToStar = Star - Point;
+	float Distance = length(ToStar);
+	float3 L = ToStar / Distance;
+	float Cosine = dot(L, View);
+	float Lobes = lerp(FogAreaPhase(Cosine, -0.25), FogAreaPhase(Cosine, Area.PhaseG), 0.75);
+	float Reach = Distance / Area.StarRange;
+	return float4(L, Lobes / (1.0 + Reach * Reach));
+}
+
+/** A star's light as a ray scatters it: looking toward the star, LitColor drifts to the forward colour by its alpha. */
+float3 FogAreaStarColour(FFogArea Area, float4 Ray, float3 View)
+{
+	float Toward = saturate(dot(Ray.xyz, View));
+	return lerp(Area.LitColor, Area.LitForward.rgb, Toward * Toward * Area.LitForward.a) * Ray.w;
+}
+
+/** Share of a star's light that a sample scatters toward the camera: thin haze, and full cloud. */
+static const float2 FogAreaStarScatter = float2(0.14, 0.22);
+
+float FogAreaDistanceFog(float3 DistanceFog, float Range)
+{
+	return min(DistanceFog.z, 1.0 - exp(-DistanceFog.y * max(Range - DistanceFog.x, 0.0)));
+}
+
+/** Far cloud as seen through the gas between: greyer, and nearer the rim colour, before it grows dimmer. */
+float3 FogAreaAerial(FFogArea Area, float3 Colour, float3 Rim, float Range)
+{
+	float Amount = 1.0 - exp(-Area.DistanceFog.y * max(Range - Area.DistanceFog.x, 0.0));
+	float Luma = dot(Colour, float3(0.2126, 0.7152, 0.0722));
+	float3 Grey = lerp(Colour, Luma, Amount * Area.Aerial.x);
+	return lerp(Grey, Rim * (Luma / max(dot(Rim, float3(0.2126, 0.7152, 0.0722)), 1e-4)), Amount * Area.Aerial.y);
+}
+
+/**
+ * Origin and End are the camera and the bounds' back face, relative to the area's centre. SceneDistance is the
+ * distance along the ray to the nearest opaque surface. Returns premultiplied light and coverage.
+ */
+float4 FogAreaMarch(FFogArea Area, float3 Origin, float3 End, float SceneDistance, float2 PixelPosition, float FrameIndex,
+	Texture3D Noise, SamplerState NoiseSampler, Texture2D FlowMap, SamplerState FlowSampler)
+{
+	float3 ToEnd = End - Origin;
+	float ExitDistance = length(ToEnd);
+	float3 Direction = ToEnd / ExitDistance;
+	float Near = 0.0;
+	float Far = min(ExitDistance, SceneDistance);
+	FogAreaClipSlab(dot(Origin, Area.AxisX), dot(Direction, Area.AxisX), Area.Bounds.x, Near, Far);
+	FogAreaClipSlab(dot(Origin, Area.AxisY), dot(Direction, Area.AxisY), Area.Bounds.y, Near, Far);
+	FogAreaClipSlab(dot(Origin, Area.AxisZ), dot(Direction, Area.AxisZ), Area.Bounds.z, Near, Far);
+	if (Far <= Near) return 0.0;
+
+	// Each step is StepGrowth times the one before, so near cloud is sampled finely and far cloud coarsely. Reach is
+	// how many first steps the step budget covers.
+	float Reach = Area.StepGrowth > 1.0001 ? (pow(Area.StepGrowth, float(Area.Steps)) - 1.0) / (Area.StepGrowth - 1.0) : float(Area.Steps);
+	float NextStep = max(Area.StepLength, (Far - Near) / Reach);
+	float3 Middle = Origin + Direction * (0.5 * (Near + Far));
+	float4 RayA = FogAreaStarRay(Area, Middle, Area.StarA, Direction);
+	float4 RayB = FogAreaStarRay(Area, Middle, Area.StarB, Direction);
+	float3 StarColour = FogAreaStarColour(Area, RayA, Direction) + FogAreaStarColour(Area, RayB, Direction);
+	// Interleaved gradient noise, shifted by the golden ratio each frame, for temporal anti-aliasing to average.
+	float Jitter = frac(52.9829189 * frac(dot(PixelPosition, float2(0.06711056, 0.00583715))) + FrameIndex * 0.618034);
+	bool bNearCorridor = FogCorridorsNearRay(Area, Origin + Direction * Near, Origin + Direction * Far);
+
+	float Transmittance = 1.0;
+	float3 Light = 0.0;
+	float T = Near + Jitter * NextStep;
+	for (int Index = 0; Index < FogAreaMaxMarchSteps; Index++)
+	{
+		if (T >= Far) break;
+		float3 P = Origin + Direction * T;
+		float3 Local = FogAreaLocal(Area, P);
+		float Surface = FogAreaDistance(Area, Local);
+		// Outside the shape nothing lies nearer than the surface: stride straight to it.
+		if (Surface > 0.0)
+		{
+			T += max(Surface, NextStep);
+			continue;
+		}
+		float SampleDistance = T;
+		float StepLength = NextStep;
+		T += StepLength;
+		NextStep *= Area.StepGrowth;
+		float WallDistance = bNearCorridor ? FogCorridorWallDistance(Area, P) : 1e9;
+		if (WallDistance < 0.0) continue;
+		float4 Flow = FogFlowAt(Area, P, FlowMap, FlowSampler);
+		if (Flow.w > 0.995) continue;
+		// The cloud here is the cloud that stood nearer the body's path before it was pushed.
+		float Pushed = length(Flow.xyz) / max(Area.PushDistance, 1.0);
+		float Churn = Pushed * Area.SwirlDistance;
+		if (Churn > 1.0) P -= FogFlowSwirl(Area, P, Noise, NoiseSampler) * Churn;
+		P -= Flow.xyz;
+		float Depth = FogAreaDepth(Area, Local);
+		float3 Q = FogAreaCloudNoisePoint(Area, P);
+		float Ragged = FogAreaRagged(Q, Noise, NoiseSampler);
+		float2 Corridor = bNearCorridor ? FogCorridorClear(Area, WallDistance, Ragged) : 0.0;
+		if (Corridor.x > 0.995) continue;
+		float Cover = FogAreaCover(Area, Q, Depth, Ragged, Noise, NoiseSampler);
+		float Haze = FogAreaHaze(Area, Depth, Ragged);
+		if (max(Cover, Haze) < 1e-3) continue;
+
+		// Haze alone has no billows to erode, so it skips the detail samples.
+		float Detail = 0.5;
+		if (Cover >= 1e-3)
+		{
+			float3 R = (P + Area.NoiseOrigin - Area.Drift * Area.Time) * Area.DetailScale + Area.Seed;
+			float2 Billows = Noise.SampleLevel(NoiseSampler, R, 0).rg;
+			float Fine = Noise.SampleLevel(NoiseSampler, R * 2.7 + float3(0.11, Area.Time * 0.004, 0.23), 0).r;
+			Detail = FogAreaBillow(Billows) * 0.75 + Fine * 0.25;
+		}
+		// Erosion carves billows out of the rim: low detail eats into thin cloud first.
+		float Erode = Area.Erosion * (1.0 - Detail);
+		// The cloud is laid over the haze: a max would leave a crease where the two are equal.
+		float Cloud = saturate((Cover - Erode) / max(1.0 - Erode, 1e-3));
+		Cloud = Haze + Cloud * (1.0 - Haze);
+		Cloud *= (1.0 - max(Flow.w, Corridor.x)) * (1.0 + Area.RimPile * Pushed) * (1.0 + Area.CorridorRimPile * Corridor.y);
+		if (Cloud < 1e-3) continue;
+
+		// The stars cast no shadow inside the cloud: one more cover sample per star and step cost more than it showed.
+		float Lit = lerp(FogAreaStarScatter.x, FogAreaStarScatter.y, Cover);
+		// A low-frequency field drifts the rim colour between two hues, so the area reads as one nebula with regions of
+		// different gas. It is sampled where the gas is: a ray's path through an area spans several of its features, and
+		// one sample at the ray's middle gave neighbouring pixels unrelated hues, in hard-edged patches.
+		float Hue = smoothstep(0.3, 0.7, Noise.SampleLevel(NoiseSampler, (P + Area.NoiseOrigin) * Area.HueScale + float3(0.21, 0.47, Area.Time * 0.002), 0).r);
+		float3 Rim = lerp(Area.EdgeColor, Area.EdgeColorB, Hue * Area.HueAmount);
+		// The cloud interior is shaded; the rim catches more of the sky.
+		float3 Sky = lerp(Area.CoreColor, Rim, saturate(1.0 - Cloud + (1.0 - Detail) * 0.12));
+		float3 Radiance = Sky * Area.Ambient + StarColour * Lit * Area.StarLight + FogAreaShipLight(Area, Origin + Direction * SampleDistance);
+		Radiance = FogAreaAerial(Area, Radiance, Rim, SampleDistance);
+		float Visible = 1.0 - FogAreaDistanceFog(Area.DistanceFog, SampleDistance);
+		float Absorbed = (1.0 - exp(-Area.Density * Cloud * StepLength)) * Visible;
+		// The gas glows on its own, apart from how much light it blocks, so thin cloud stays visible.
+		float3 Glow = Rim * (Area.Emission * Cloud * StepLength * Visible);
+		Light += Transmittance * (Absorbed * Radiance + Glow);
+		Transmittance *= 1.0 - Absorbed;
+		if (Transmittance < 0.01) break;
+	}
+	return float4(Light * Area.Brightness, 1.0 - Transmittance);
+}
+
+/**
+ * Entry point of the Custom node in M_FogArea. ASeparatorFogArea packs the placement, flow, ship and corridor vectors;
+ * the look arguments are the material's own parameters, in the units a material instance shows them. The clamps keep
+ * an instance's out-of-range value from breaking the march.
+ */
+float4 FogAreaPixel(float3 Origin, float3 End, float SceneDistance, float2 PixelPosition, float FrameIndex, float Time,
+	float4 ExtentShape, float4 OriginSeed, float4 AxisXRing, float4 AxisYTube, float EdgeFadeCm, float3 StarA, float3 StarB,
+	float CloudSizeCm, float Coverage, float Softness, float EdgeFalloff, float HazeAmount, float HazeFadeCm, float DetailSizeCm, float Erosion,
+	float3 DriftCmPerS,
+	float DensityPerCm, float EmissionPerCm, float Brightness, float Ambient, float StarLight, float PhaseG, float StarRangeCm,
+	float3 CoreColor, float3 EdgeColor, float3 EdgeColorB, float3 LitColor, float3 LitColorForward, float ForwardAmount,
+	float HueScalePerCm, float HueAmount,
+	float DistanceFogStartCm, float DistanceFogDensityPerCm, float DistanceFogMax, float AerialDesaturate, float AerialTintAmount,
+	float MaxSteps, float StepCm, float StepGrowth,
+	float4 FlowWindow, float4 FlowSettings, float4 FlowSwirl, float4 ShipLight, float4 ShipLightAim, float3 ShipLightColor,
+	float4 CorridorA0, float4 CorridorB0, float4 CorridorA1, float4 CorridorB1, float4 CorridorF0, float4 CorridorF1, float4 CorridorClear,
+	Texture3D Noise, SamplerState NoiseSampler, Texture2D Flow, SamplerState FlowSampler)
+{
+	FFogArea Area;
+	Area.Shape = int(ExtentShape.w + 0.5);
+	Area.Extent = ExtentShape.xyz;
+	Area.RingRadius = AxisXRing.w;
+	Area.TubeRadius = AxisYTube.w;
+	Area.AxisX = AxisXRing.xyz;
+	Area.AxisY = AxisYTube.xyz;
+	Area.AxisZ = cross(Area.AxisX, Area.AxisY);
+	float Outer = Area.RingRadius + Area.TubeRadius;
+	Area.Bounds = Area.Shape == FogAreaShapeDonut ? float3(Outer, Outer, Area.TubeRadius) : Area.Extent;
+	Area.NoiseOrigin = OriginSeed.xyz;
+	Area.Seed = frac(OriginSeed.w * float3(0.137, 0.291, 0.613));
+	Area.EdgeFade = max(EdgeFadeCm, 1.0);
+	Area.CloudScale = 1.0 / (FogAreaNoiseCells * max(CloudSizeCm, 100.0));
+	Area.Coverage = saturate(Coverage);
+	Area.Softness = clamp(Softness, 0.01, 1.0);
+	Area.EdgeFalloff = clamp(EdgeFalloff, 1.0, 4.0);
+	Area.HazeAmount = saturate(HazeAmount);
+	Area.HazeFade = max(HazeFadeCm, 1.0);
+	Area.DetailScale = 1.0 / (FogAreaNoiseCells * max(DetailSizeCm, 100.0));
+	Area.Erosion = saturate(Erosion);
+	Area.Drift = DriftCmPerS;
+	Area.Time = Time;
+	Area.Density = max(DensityPerCm, 0.0);
+	Area.Emission = max(EmissionPerCm, 0.0);
+	Area.Brightness = max(Brightness, 0.0);
+	Area.Ambient = max(Ambient, 0.0);
+	Area.StarLight = max(StarLight, 0.0);
+	Area.PhaseG = clamp(PhaseG, 0.0, 0.95);
+	Area.StarRange = max(StarRangeCm, 1.0);
+	Area.CoreColor = CoreColor;
+	Area.EdgeColor = EdgeColor;
+	Area.EdgeColorB = EdgeColorB;
+	Area.LitColor = LitColor;
+	Area.LitForward = float4(LitColorForward, saturate(ForwardAmount));
+	Area.HueScale = max(HueScalePerCm, 0.0);
+	Area.HueAmount = saturate(HueAmount);
+	Area.DistanceFog = float3(max(DistanceFogStartCm, 0.0), max(DistanceFogDensityPerCm, 0.0), saturate(DistanceFogMax));
+	Area.Aerial = saturate(float2(AerialDesaturate, AerialTintAmount));
+	Area.Steps = clamp(int(MaxSteps + 0.5), 1, FogAreaMaxMarchSteps);
+	Area.StepLength = max(StepCm, 50.0);
+	Area.StepGrowth = clamp(StepGrowth, 1.0, 1.2);
+	Area.StarA = StarA;
+	Area.StarB = StarB;
+	Area.FlowOrigin = FlowWindow.xyz;
+	Area.FlowEnabled = FlowWindow.w;
+	Area.PushDistance = FlowSettings.x;
+	Area.RimPile = FlowSettings.y;
+	Area.SwirlDistance = FlowSwirl.x;
+	Area.SwirlScale = FlowSwirl.y;
+	Area.SwirlSpeed = FlowSwirl.z;
+	Area.ShipPosition = ShipLight.xyz;
+	Area.ShipLightRange = ShipLight.w;
+	Area.ShipForward = ShipLightAim.xyz;
+	Area.ShipLightFocus = ShipLightAim.w;
+	Area.ShipLightColor = ShipLightColor;
+	Area.CorridorStart[0] = CorridorA0.xyz;
+	Area.CorridorEnd[0] = CorridorB0.xyz;
+	Area.CorridorTubeRadius[0] = CorridorA0.w;
+	Area.CorridorGateRadius[0] = CorridorB0.w;
+	Area.CorridorFunnel[0] = CorridorF0.x;
+	Area.CorridorFlare[0] = max(CorridorF0.y, 1.0);
+	Area.CorridorActive[0] = CorridorF0.z > 0.5;
+	Area.CorridorStart[1] = CorridorA1.xyz;
+	Area.CorridorEnd[1] = CorridorB1.xyz;
+	Area.CorridorTubeRadius[1] = CorridorA1.w;
+	Area.CorridorGateRadius[1] = CorridorB1.w;
+	Area.CorridorFunnel[1] = CorridorF1.x;
+	Area.CorridorFlare[1] = max(CorridorF1.y, 1.0);
+	Area.CorridorActive[1] = CorridorF1.z > 0.5;
+	Area.CorridorNearRay[0] = false;
+	Area.CorridorNearRay[1] = false;
+	Area.CorridorMargin = max(CorridorClear.x, 0.0);
+	Area.CorridorRimWidth = max(CorridorClear.y, 1.0);
+	Area.CorridorRimPile = CorridorClear.z;
+	Area.CorridorRagged = saturate(CorridorClear.w);
+	Area.CorridorReach = Area.CorridorMargin * (1.0 + Area.CorridorRagged) + Area.CorridorRimWidth;
+	return FogAreaMarch(Area, Origin, End, SceneDistance, PixelPosition, FrameIndex, Noise, NoiseSampler, Flow, FlowSampler);
+}

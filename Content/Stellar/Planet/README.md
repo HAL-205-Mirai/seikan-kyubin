@@ -984,7 +984,7 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 | 06 Storm | `StormAmount` (0, off), `StormLatitudeDeg` (-22), `StormLongitudeDeg` (0), `StormSizeEast` (0.25), `StormSizeNorth` (0.12), `StormColor` (#d9564a), `StormTwist` (7), `StormInfluence` (2), `StormEdgeSoftness` (0.3), `StormRimDarkness` (0.5), `StormSpinDegPerSec` (10) |
 | 07 Stylize | `ShadeColor` (#7a6fb8), `ShadeStrength` (0.4), `RimColor` (#ffe6f0), `RimIntensity` (0.6), `RimWidth` (0.3), `RimSoftness` (0.1), `RimLightSide` (0) |
 
-| 08 Ring | `RingShadow` (0.7): depth of the ring shadow. The ring radii are not in the MI: `APlanet` writes them to Custom Primitive Data slots 12 (inner) and 13 (outer); they are 0 when there is no ring |
+| 08 Ring | `RingShadow` (0, off): depth of the ring shadow on the planet. No MI overrides it; set it above 0 in an MI to bring the shadow back. The ring radii are not in the MI: `APlanet` writes them to Custom Primitive Data slots 12 (inner) and 13 (outer); they are 0 when there is no ring |
 | 09 Toy | `Bevel` (switch, off), `BevelStrength` (1), `Sparkle` (switch, off), `SparkleStrength` (0.7) |
 | 10 Finish | `Coat` (switch, off), `CoatAmount`, `CoatRoughness`, `Subsurface` (switch, off), `SubsurfaceColor`, `SubsurfaceOpacity` (see `M_Planet_Terrain`) |
 
@@ -1023,7 +1023,6 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 | 03 Colors | `LowColor` #8fd6d9, `MidColor` #a9e4e2, `HighColor` #c8f1ec |
 | 05 Polar Cap | `PolarCapAmount` 0.3, `PolarCapColor` #dff7f2, `PolarCapEdgeNoise` 0.05 |
 | 07 Stylize | `ShadeColor` #5f7fb8, `RimColor` #e6fffb |
-| 08 Ring | `RingShadow` 0.1 |
 
 ### MI_Planet_Neptune
 
@@ -1038,7 +1037,7 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 | 03 Colors | `LowColor` #1f3fae, `MidColor` #3f74e0, `HighColor` #9fd0ff |
 | 06 Storm | `StormAmount` 1, `StormLatitudeDeg` -20, `StormSizeEast` 0.22, `StormSizeNorth` 0.14, `StormColor` #0d1b5e, `StormTwist` 8, `StormSpinDegPerSec` 20 |
 | 07 Stylize | `ShadeColor` #3a2f9a, `RimColor` #bfe0ff |
-| 08 Ring | `RingShadow` 0 |
+| 08 Ring | `RingShadow` 0 (same as the default) |
 
 - The values of both MIs are initial values, for tuning later in the MIs.
 
@@ -1084,11 +1083,11 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 ### MI_Planet_CandyGasGiant
 
 - Parent: `MI_Planet_GasGiant`. `visual-11` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_CandyGasGiant` and `MI_PlanetRing_CandyGasGiant` (`InnerRadius` 1.45, `OuterRadius` 2.5, `Thickness` 0.01).
-- Overrides: `NoiseScale` 2.1, `Warp` 1, `Detail` 2, `FlowSpeed` 0.03, `BandFrequency` 7, `BandTurbulence` 0.8, `BandVariation` 0, `BandSoftness` 0.5, `BandStretch` 1, `BandStreaks` 0, `BandPolarTurbulence` 0, `Bump` 0, `HeightAO` 0.75, `Roughness` 0.55, `LowColor` #ffd1e8, `MidColor` #c9a8ff, `HighColor` #fff3c4, `ShadeColor` #9b7bff, `ShadeStrength` 0.45, `RimColor` #ffd6f0, `RimIntensity` 0.4, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` 0.5, `RingShadow` 0.6.
+- Overrides: `NoiseScale` 2.1, `Warp` 1, `Detail` 2, `FlowSpeed` 0.03, `BandFrequency` 7, `BandTurbulence` 0.8, `BandVariation` 0, `BandSoftness` 0.5, `BandStretch` 1, `BandStreaks` 0, `BandPolarTurbulence` 0, `Bump` 0, `HeightAO` 0.75, `Roughness` 0.55, `LowColor` #ffd1e8, `MidColor` #c9a8ff, `HighColor` #fff3c4, `ShadeColor` #9b7bff, `ShadeStrength` 0.45, `RimColor` #ffd6f0, `RimIntensity` 0.4, `RimWidth` 0.2, `RimSoftness` 0.1, `RimLightSide` 0.5.
 - Mapping from the prototype `Candy Gas Giant` (`tuning.ts`):
   - The prototype bands are `sin` stripes: `BandVariation` 0 (alternate) and `BandSoftness` 0.5 (smooth wave) give the same shape.
   - The prototype samples the band noise at `NoiseScale × 1.5` without stretch: `NoiseScale` 2.1, `BandStretch` 1.
-  - `RingShadow` 0.6 = the prototype 0.7 × ring opacity 0.85.
+  - The prototype ring shadow on the planet (0.7 × ring opacity 0.85) is off: `RingShadow` stays at the default 0.
   - Fuzz and differential rotation are not ported.
 - `MI_PlanetAtmosphere_CandyGasGiant`: `Color` #ffb8e6, `Intensity` 0.8, `Thickness` 0.1.
 - `MI_PlanetRing_CandyGasGiant`: `InnerColor` #ffe9f4, `OuterColor` #b9a4ff, `Opacity` 0.85, `PlanetShadow` 0.7.
@@ -1096,7 +1095,7 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 ### MI_Planet_CandyCircuit
 
 - Parent: `MI_Planet_GasGiant`. `visual-16` in `DA_PlanetVisuals`, with `MI_PlanetAtmosphere_CandyCircuit` and `MI_PlanetRing_CandyCircuit` (`InnerRadius` 1.35, `OuterRadius` 2.1, `Thickness` 0.01).
-- Overrides: `Bevel` on, `Sparkle` on, `NoiseScale` 2.1, `Warp` 0.35, `Detail` 2, `FlowSpeed` 0.03, `BandFrequency` 4, `BandTurbulence` 0.25, `BandVariation` 0, `BandSoftness` 0.5, `BandStretch` 1, `BandStreaks` 0, `BandPolarTurbulence` 0, `Terrace` 1, `Bump` 0.8, `HeightAO` 0.75, `Roughness` 0.3, `LowColor` #ff8fc0, `MidColor` #fff3d0, `HighColor` #6fd8f0, `ShadeColor` #a070d0, `ShadeStrength` 0.12, `RimColor` #ffe0f4, `RimIntensity` 0.6, `RimWidth` 0.22, `RimSoftness` 0.06, `RimLightSide` 0.5, `RingShadow` 0.6. `BevelStrength` 1 and `SparkleStrength` 0.7 are the material defaults.
+- Overrides: `Bevel` on, `Sparkle` on, `NoiseScale` 2.1, `Warp` 0.35, `Detail` 2, `FlowSpeed` 0.03, `BandFrequency` 4, `BandTurbulence` 0.25, `BandVariation` 0, `BandSoftness` 0.5, `BandStretch` 1, `BandStreaks` 0, `BandPolarTurbulence` 0, `Terrace` 1, `Bump` 0.8, `HeightAO` 0.75, `Roughness` 0.3, `LowColor` #ff8fc0, `MidColor` #fff3d0, `HighColor` #6fd8f0, `ShadeColor` #a070d0, `ShadeStrength` 0.12, `RimColor` #ffe0f4, `RimIntensity` 0.6, `RimWidth` 0.22, `RimSoftness` 0.06, `RimLightSide` 0.5. `BevelStrength` 1 and `SparkleStrength` 0.7 are the material defaults.
 - `MI_PlanetAtmosphere_CandyCircuit`: `Color` #ffd0ec, `Intensity` 0.6.
 - `MI_PlanetRing_CandyCircuit`: `InnerColor` #fff3d0, `OuterColor` #ff9ed0, `Opacity` 0.85, `PlanetShadow` 0.7.
 - Prototype: `Candy Circuit` (Toy Squadron v4.0, `galleryPresets.ts`). The same band mapping as `MI_Planet_CandyGasGiant`. Not ported: the toon diffuse (`toonness` 0.5), clear coat, the band speed (differential rotation). The orbit lines: `MI_PlanetOrbit_CandyCircuit_0/_1`.
@@ -1183,7 +1182,8 @@ ReliefHeight ─→ MF_HeightToNormal, MF_HeightAO; Base Color ─→ MF_NPR_Sty
 | Group | Parameter | Description |
 |---|---|---|
 | 01 Look | `InnerColor` (#f2e2bc), `OuterColor` (#cdb48a) | Color from inside to outside |
-| | `Opacity` (0.8) | Opacity at the densest position |
+| | `Opacity` (0.8) | Opacity at the densest position, for a path straight through the thickness; a slanted view is more opaque |
+| | `OpacityLimit` (0.75) | Multiplies the final opacity, after the ray march and the distance fog. At any view angle, at least 1 − `OpacityLimit` of the background shows through. No MI overrides it: change it here to tune all rings |
 | | `Seed` (0) | Moves the density stripes |
 | | `GapPosition` (0.62), `GapWidth` (0.025) | Position and half-width of one gap, as a fraction of the ring width |
 | | `PlanetShadow` (0.7) | Light removed by the planet shadow |

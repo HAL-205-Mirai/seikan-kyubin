@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Sky/SkyBlendMath.h"
 #include "SkyDirector.generated.h"
 
 class AStellarSystemActor;
@@ -40,11 +41,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sky", meta=(ClampMin="0")) float TransitionLengthCm = 15000.f;
 	/** Time constant, in seconds, for the sky to follow a change of weights, so a warp fades the sky instead of cutting it; 0 follows at once. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Sky", meta=(ClampMin="0")) float BlendTimeS = 0.f;
+	/** The colour each sky lends to the fog areas, in sky slot order: an area takes the two skies nearest it. Only the hue counts; white lends none. */
+	UPROPERTY(EditAnywhere, Category="Sky") FLinearColor FogTints[SkyBlendMath::SlotCount] = { FLinearColor::White, FLinearColor::White, FLinearColor::White };
 	/** Follow viewport camera blends as play does, from the active viewport's camera; any other choice fixes the sky for tuning MPC_Sky. Writes the editor world's collection instance only. */
 	UPROPERTY(EditAnywhere, Category="Sky|Editor") ESkyEditorPreview EditorPreviewSlot = ESkyEditorPreview::FollowViewportCamera;
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual bool ShouldTickIfViewportsOnly() const override;
+
+	/** The FogTints of the two skies nearest a point, nearest first, at luminance 1; white while the director is not set up. */
+	TStaticArray<FLinearColor, 2> GetNearestFogTints(const FVector& Point) const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -57,6 +63,7 @@ protected:
 private:
 	/** Empty when the director can blend; otherwise why it cannot. */
 	FString FindSetupProblem() const;
+	TArray<double, TInlineAllocator<SkyBlendMath::SlotCount>> DistancesCmTo(const FVector& Point) const;
 	TArray<float> TargetWeightsAt(const FVector& CameraLocation) const;
 	void WriteWeights(TConstArrayView<float> Weights);
 	void TickPlay(float DeltaSeconds);
@@ -70,4 +77,5 @@ private:
 #endif
 
 	TArray<float> CurrentWeights;
+	TArray<float> WrittenWeights;
 };
