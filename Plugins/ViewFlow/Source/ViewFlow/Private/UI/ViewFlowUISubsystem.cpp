@@ -24,11 +24,9 @@ public:
 
 	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override
 	{
-		if (UViewFlowUISubsystem* Subsystem = Owner.Get())
-		{
-			Subsystem->HandleKeyDown(InKeyEvent.GetKey());
-		}
-		return false;
+		// Slate reads the focus path after the pre-processors: a key that restored the focus must not also press the new focus.
+		UViewFlowUISubsystem* Subsystem = Owner.Get();
+		return Subsystem && Subsystem->HandleKeyDown(InKeyEvent.GetKey());
 	}
 
 	virtual const TCHAR* GetDebugName() const override { return TEXT("ViewFlowGamepadFocus"); }
@@ -58,19 +56,21 @@ UViewFlowStageWidget* UViewFlowUISubsystem::GetOrCreateStage()
 	return Stage;
 }
 
-void UViewFlowUISubsystem::HandleKeyDown(const FKey& Key)
+bool UViewFlowUISubsystem::HandleKeyDown(const FKey& Key)
 {
 	if (!Key.IsGamepadKey())
 	{
-		return;
+		return false;
 	}
+	bool bRestoredFocus = false;
 	for (const TPair<TSubclassOf<UUserWidget>, TObjectPtr<UUserWidget>>& Entry : Panels)
 	{
 		if (UViewFlowRevealPanel* Panel = Cast<UViewFlowRevealPanel>(Entry.Value))
 		{
-			Panel->RestoreFocus();
+			bRestoredFocus |= Panel->RestoreFocus();
 		}
 	}
+	return bRestoredFocus;
 }
 
 UUserWidget* UViewFlowUISubsystem::ShowPanel(const TSubclassOf<UUserWidget> PanelClass, const EViewFlowStageLayer Layer)

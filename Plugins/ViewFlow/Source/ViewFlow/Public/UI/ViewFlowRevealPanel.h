@@ -29,8 +29,8 @@ public:
 	float GetFlowReveal() const { return FlowReveal; }
 	bool IsFlowInteractive() const { return bFlowInteractive; }
 
-	/** When the panel is interactive, the game is not paused and no widget of the panel has focus: focuses the widget that had focus last, else the default one. */
-	void RestoreFocus();
+	/** When the panel is interactive, the game is not paused and no widget of the panel has focus: focuses the widget that had focus last, else the default one. Returns true when it set a focus. */
+	bool RestoreFocus();
 
 protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;

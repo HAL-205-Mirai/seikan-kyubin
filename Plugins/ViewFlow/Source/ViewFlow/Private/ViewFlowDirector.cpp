@@ -115,6 +115,7 @@ void AViewFlowDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		SetLookContextAdded(false);
 		bLookContextAdded = false;
 	}
+	ReleaseSubject();
 	RemoveCameraModifier();
 	Super::EndPlay(EndPlayReason);
 }
@@ -149,7 +150,14 @@ void AViewFlowDirector::TickAdvance(const float DeltaSeconds)
 		{
 			return;
 		}
-		LoadMenuLevel();
+		if (!MenuScene.Streaming)
+		{
+			LoadMenuLevel();
+		}
+		if (MenuScene.IsStreamingIn())
+		{
+			return;
+		}
 		AddCameraModifier();
 #if !UE_BUILD_SHIPPING
 		BindDebugKeys();

@@ -33,6 +33,24 @@ bool FViewFlowMenuSceneInstance::Load(UObject* WorldContextOwner, const FViewFlo
 	return true;
 }
 
+bool FViewFlowMenuSceneInstance::IsStreamingIn() const
+{
+	if (!Streaming)
+	{
+		return false;
+	}
+	switch (Streaming->GetLevelStreamingState())
+	{
+	case ELevelStreamingState::Unloaded:
+	case ELevelStreamingState::Loading:
+	case ELevelStreamingState::LoadedNotVisible:
+	case ELevelStreamingState::MakingVisible:
+		return true;
+	default:
+		return false;
+	}
+}
+
 void FViewFlowMenuSceneInstance::CollectActors(TArray<AActor*>& OutActors) const
 {
 	const ULevel* Level = Streaming ? Streaming->GetLoadedLevel() : nullptr;

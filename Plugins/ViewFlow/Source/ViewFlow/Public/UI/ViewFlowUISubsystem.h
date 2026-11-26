@@ -30,8 +30,8 @@ public:
 
 	UViewFlowStageWidget* GetStage() const { return Stage; }
 
-	/** Restores the focus of the interactive panels when a gamepad key is pressed. Other keys do nothing. */
-	void HandleKeyDown(const FKey& Key);
+	/** Restores the focus of the interactive panels when a gamepad key is pressed. Other keys do nothing. Returns true when a focus was restored, so the key is consumed. */
+	bool HandleKeyDown(const FKey& Key);
 
 	virtual void Deinitialize() override;
 

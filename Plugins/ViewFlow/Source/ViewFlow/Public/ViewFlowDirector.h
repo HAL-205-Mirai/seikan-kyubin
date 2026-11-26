@@ -78,6 +78,9 @@ struct VIEWFLOW_API FViewFlowMenuSceneInstance
 
 	bool Load(UObject* WorldContextOwner, const FViewFlowMenuScene& Settings, const FTransform& Home);
 
+	/** True from Load until the level is visible or has failed to load. */
+	bool IsStreamingIn() const;
+
 	/** The actors of the loaded level; empty until it has loaded. */
 	void CollectActors(TArray<AActor*>& OutActors) const;
 

@@ -56,7 +56,7 @@ void UViewFlowRevealPanel::NativeTick(const FGeometry& MyGeometry, const float I
 	if (WidgetTree)
 	{
 		const FVector2D Parallax = UViewFlowLibrary::GetParallax(this);
-		WidgetTree->ForEachWidget([&Parallax](UWidget* Widget)
+		WidgetTree->ForEachWidgetAndDescendants([&Parallax](UWidget* Widget)
 		{
 			if (UViewFlowTiltBox* TiltBox = Cast<UViewFlowTiltBox>(Widget))
 			{
@@ -67,11 +67,11 @@ void UViewFlowRevealPanel::NativeTick(const FGeometry& MyGeometry, const float I
 	}
 }
 
-void UViewFlowRevealPanel::RestoreFocus()
+bool UViewFlowRevealPanel::RestoreFocus()
 {
 	if (!bFlowInteractive || UGameplayStatics::IsGamePaused(this) || HasFlowFocus())
 	{
-		return;
+		return false;
 	}
 	UWidget* Target = LastFocusedWidget.Get();
 	if (!Target)
@@ -79,6 +79,7 @@ void UViewFlowRevealPanel::RestoreFocus()
 		Target = IViewFlowRevealable::Execute_GetFlowDefaultFocus(this);
 	}
 	FocusFlowWidget(Target);
+	return Target != nullptr;
 }
 
 /** Searches the tree and the trees of the user widgets in it: a focused button usually belongs to a nested user widget. */
