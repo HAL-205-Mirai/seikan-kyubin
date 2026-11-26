@@ -119,6 +119,16 @@ void FDeliveryBoardRouterSpec::Define()
 			TestEqual(TEXT("facts"), Facts.Num(), 0);
 		});
 
+		It("refuses to pick up an order while another is carried", [this]()
+		{
+			AddCarryingOrder();
+			const FOrderId Waiting = Round.Board->Add(nullptr, DeliveryTest::MakePlace(TEXT("PlanetC")), DeliveryTest::MakeShipArrival(TEXT("PlanetD")));
+			Facts.Reset();
+			TestFalse(TEXT("picked up"), Round.Board->TryPickup(Waiting, Ship));
+			TestEqual(TEXT("waiting order state"), Round.Board->FindOrder(Waiting)->GetState(), EOrderState::Offered);
+			TestEqual(TEXT("facts"), Facts.Num(), 0);
+		});
+
 		It("returns only a Carrying order to Offered and publishes Cargo.Dropped", [this]()
 		{
 			const FOrderId Id = AddOrder();

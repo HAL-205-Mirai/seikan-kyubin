@@ -986,7 +986,7 @@ void FShootingGateSpec::Define()
 			TestNotNull(TEXT("stand-in effect"), StandInEffect);
 		});
 
-		It("gives each shot one trail with the trail colour, kept for the whole flight", [this]()
+		It("gives the shot one trail with the trail colour, kept for the whole flight", [this]()
 		{
 			if (!Ship || !Gate || !StandInEffect)
 			{
@@ -994,20 +994,17 @@ void FShootingGateSpec::Define()
 			}
 			UseStandInEffects();
 			LaunchShotAndRefresh();
-			LaunchShotAndRefresh();
-			if (!TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 2))
+			if (!TestEqual(TEXT("shots"), Shots()->GetShots().Num(), 1))
 			{
 				return;
 			}
-			UNiagaraComponent* FirstTrail = GameState->GetCargoShotVisual()->GetTrail(Shots()->GetShots()[0].OrderId.Value);
-			UNiagaraComponent* SecondTrail = GameState->GetCargoShotVisual()->GetTrail(Shots()->GetShots()[1].OrderId.Value);
-			if (TestNotNull(TEXT("first trail"), FirstTrail) && TestNotNull(TEXT("second trail"), SecondTrail))
+			UNiagaraComponent* Trail = GameState->GetCargoShotVisual()->GetTrail(Shots()->GetShots()[0].OrderId.Value);
+			if (TestNotNull(TEXT("trail"), Trail))
 			{
-				TestTrue(TEXT("two different trails"), FirstTrail != SecondTrail);
-				TestTrue(TEXT("trail colour"), SKKBNiagaraTest::ColorParam(FirstTrail, CargoShotFxParams::Color).Equals(TrailColor));
-				TestTrue(TEXT("hangs on the cargo's mesh"), FirstTrail->GetAttachParent() && FirstTrail->GetAttachParent()->IsA<UStaticMeshComponent>());
+				TestTrue(TEXT("trail colour"), SKKBNiagaraTest::ColorParam(Trail, CargoShotFxParams::Color).Equals(TrailColor));
+				TestTrue(TEXT("hangs on the cargo's mesh"), Trail->GetAttachParent() && Trail->GetAttachParent()->IsA<UStaticMeshComponent>());
 				GameState->GetCargoShotVisual()->Refresh();
-				TestTrue(TEXT("same trail after another refresh"), GameState->GetCargoShotVisual()->GetTrail(Shots()->GetShots()[0].OrderId.Value) == FirstTrail);
+				TestTrue(TEXT("same trail after another refresh"), GameState->GetCargoShotVisual()->GetTrail(Shots()->GetShots()[0].OrderId.Value) == Trail);
 			}
 		});
 

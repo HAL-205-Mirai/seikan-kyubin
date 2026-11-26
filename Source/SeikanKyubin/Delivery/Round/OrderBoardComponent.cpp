@@ -22,8 +22,12 @@ bool UOrderBoardComponent::TryPickup(FOrderId OrderId, APawn* Ship)
 	{
 		return false;
 	}
+	const bool bAnyOrderCarried = Orders.ContainsByPredicate([](const UDeliveryOrder* Carried)
+	{
+		return Carried->GetState() == EOrderState::Carrying;
+	});
 	UDeliveryOrder* Order = FindOrder(OrderId);
-	if (!Order || !Order->TryPickUp())
+	if (bAnyOrderCarried || !Order || !Order->TryPickUp())
 	{
 		return false;
 	}

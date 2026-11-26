@@ -22,6 +22,7 @@ class SEIKANKYUBIN_API UOrderBoardComponent : public UActorComponent
 
 public:
 	FOrderId Add(const UCargoTypeDefinition* CargoType, const FDeliveryPlaceRef& PickupPlace, const FDeliveryDestination& Destination);
+	/** Refused while another order is carried: one order at a time. */
 	bool TryPickup(FOrderId OrderId, APawn* Ship);
 	bool ReturnToOffered(FOrderId OrderId, APawn* Ship);
 	bool Complete(FOrderId OrderId);

@@ -31,7 +31,7 @@ void USpecialCargoRunComponent::EndPlay(const EEndPlayReason::Type EndPlayReason
 {
 	Events->OnFact.Remove(FactHandle);
 	BindToShip(nullptr);
-	DestroySite();
+	DestroyAllSites();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -49,30 +49,23 @@ void USpecialCargoRunComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 
 void USpecialCargoRunComponent::HandleShipReset()
 {
-	if (ADeliverySite* Site = CurrentSite.Get())
+	for (const TWeakObjectPtr<ADeliverySite>& Site : Sites)
 	{
-		Site->ForgetShipLocation();
+		if (Site.IsValid())
+		{
+			Site->ForgetShipLocation();
+		}
 	}
 }
 
 void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 {
-	if (Fact.Type != DeliveryTags::OrderOffered && Fact.OrderId != CurrentOrderId)
-	{
-		return;
-	}
 	const UDeliveryOrder* Order = Board->FindOrder(Fact.OrderId);
 	if (Fact.Type == DeliveryTags::OrderOffered)
 	{
-		if (!Order || Order->GetState() != EOrderState::Offered)
-		{
-			return;
-		}
-		DestroySite();
-		CurrentOrderId = Fact.OrderId;
-		UE_LOG(LogSpecialCargo, Log, TEXT("New run: pick up at %s, deliver to %s"),
-			*Fact.Place.PlanetId.ToString(), *Order->GetDestinations()[0].Place.PlanetId.ToString());
-		SpawnSite(EDeliverySitePurpose::Pickup, Fact.OrderId, Fact.Place);
+		UE_LOG(LogSpecialCargo, Log, TEXT("Offered: pick up at %s, deliver to %s"),
+			*Fact.Place.PlanetId.ToString(), Order ? *Order->GetDestinations()[0].Place.PlanetId.ToString() : TEXT("?"));
+		ShowPickupSites();
 	}
 	else if (Fact.Type == DeliveryTags::CargoPickedUp)
 	{
@@ -80,7 +73,8 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 		{
 			return;
 		}
-		DismissSite(EDeliverySiteDismissal::Success);
+		DismissSiteOf(Fact.OrderId, EDeliverySiteDismissal::Success);
+		DismissAllSites(EDeliverySiteDismissal::Dropped);
 		const FDeliveryDestination& Destination = Order->GetDestinations()[0];
 		if (Destination.SupportsDeliveryMethod(EDestinationKind::ShipArrival))
 		{
@@ -100,22 +94,21 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 		{
 			return;
 		}
-		DismissSite(EDeliverySiteDismissal::Dropped);
+		DismissSiteOf(Fact.OrderId, EDeliverySiteDismissal::Dropped);
 		UE_LOG(LogSpecialCargo, Log, TEXT("Launched through the shooting gate to %s"), *Fact.Place.PlanetId.ToString());
 	}
 	else if (Fact.Type == DeliveryTags::CargoDelivered)
 	{
-		DismissSite(EDeliverySiteDismissal::Success);
+		DismissSiteOf(Fact.OrderId, EDeliverySiteDismissal::Success);
 		UE_LOG(LogSpecialCargo, Log, TEXT("Delivered to %s"), *Fact.Place.PlanetId.ToString());
 	}
 	else if (Fact.Type == DeliveryTags::OrderCompleted)
 	{
-		CurrentOrderId = FOrderId();
+		ShowPickupSites();
 	}
 	else if (Fact.Type == DeliveryTags::OrderWithdrawn)
 	{
-		DismissSite(EDeliverySiteDismissal::Dropped);
-		CurrentOrderId = FOrderId();
+		DismissSiteOf(Fact.OrderId, EDeliverySiteDismissal::Dropped);
 		UE_LOG(LogSpecialCargo, Log, TEXT("Order withdrawn at the round's end"));
 	}
 	else if (Fact.Type == DeliveryTags::CargoDropped)
@@ -124,9 +117,9 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 		{
 			return;
 		}
-		DismissSite(EDeliverySiteDismissal::Dropped);
+		DismissSiteOf(Fact.OrderId, EDeliverySiteDismissal::Dropped);
 		UE_LOG(LogSpecialCargo, Log, TEXT("Dropped; pick up again at %s"), *Fact.Place.PlanetId.ToString());
-		SpawnSite(EDeliverySitePurpose::Pickup, Fact.OrderId, Fact.Place);
+		ShowPickupSites();
 	}
 }
 
@@ -158,23 +151,63 @@ void USpecialCargoRunComponent::SpawnSite(EDeliverySitePurpose Purpose, FOrderId
 	Site->Initialize(Purpose, Planet->GetCaptureRadius(), OrderId, Place, Board, Router);
 	Site->AttachToActor(Planet, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 	Site->Appear(Planet->GetBodyRadiusCm());
-	CurrentSite = Site;
+	Sites.Add(Site);
 }
 
-void USpecialCargoRunComponent::DismissSite(EDeliverySiteDismissal Kind)
+void USpecialCargoRunComponent::ShowPickupSites()
 {
-	if (ADeliverySite* Site = CurrentSite.Get())
+	const TArray<TObjectPtr<UDeliveryOrder>>& Orders = Board->GetOrders();
+	if (Orders.ContainsByPredicate([](const UDeliveryOrder* Order) { return Order->GetState() == EOrderState::Carrying; }))
 	{
-		Site->Dismiss(Kind);
+		return;
 	}
-	CurrentSite.Reset();
+	Sites.RemoveAll([](const TWeakObjectPtr<ADeliverySite>& Site) { return !Site.IsValid(); });
+	for (const UDeliveryOrder* Order : Orders)
+	{
+		const bool bHasSite = Sites.ContainsByPredicate([Order](const TWeakObjectPtr<ADeliverySite>& Site)
+		{
+			return Site->GetOrderId() == Order->GetId();
+		});
+		if (Order->GetState() == EOrderState::Offered && !bHasSite)
+		{
+			SpawnSite(EDeliverySitePurpose::Pickup, Order->GetId(), Order->GetPickupPlace());
+		}
+	}
 }
 
-void USpecialCargoRunComponent::DestroySite()
+void USpecialCargoRunComponent::DismissSiteOf(FOrderId OrderId, EDeliverySiteDismissal Kind)
 {
-	if (ADeliverySite* Site = CurrentSite.Get())
+	const int32 Index = Sites.IndexOfByPredicate([OrderId](const TWeakObjectPtr<ADeliverySite>& Site)
 	{
-		Site->Destroy();
+		return Site.IsValid() && Site->GetOrderId() == OrderId;
+	});
+	if (Index != INDEX_NONE)
+	{
+		Sites[Index]->Dismiss(Kind);
+		Sites.RemoveAt(Index);
 	}
-	CurrentSite.Reset();
+}
+
+void USpecialCargoRunComponent::DismissAllSites(EDeliverySiteDismissal Kind)
+{
+	for (const TWeakObjectPtr<ADeliverySite>& Site : Sites)
+	{
+		if (Site.IsValid())
+		{
+			Site->Dismiss(Kind);
+		}
+	}
+	Sites.Reset();
+}
+
+void USpecialCargoRunComponent::DestroyAllSites()
+{
+	for (const TWeakObjectPtr<ADeliverySite>& Site : Sites)
+	{
+		if (Site.IsValid())
+		{
+			Site->Destroy();
+		}
+	}
+	Sites.Reset();
 }
