@@ -19,6 +19,8 @@ namespace
 AViewFlowSubjectPreview::AViewFlowSubjectPreview()
 {
 	PrimaryActorTick.bCanEverTick = false;
+	// A packaged menu level never ran the BeginPlay destroy, so the cook strips the stand-in.
+	bIsEditorOnlyActor = true;
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Root->SetMobility(EComponentMobility::Movable);
