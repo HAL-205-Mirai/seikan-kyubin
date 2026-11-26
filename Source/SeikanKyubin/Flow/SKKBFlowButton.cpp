@@ -52,12 +52,13 @@ const FSKKBFlowButtonLook& USKKBFlowButton::RefreshLook(bool bSelected)
 	static const FSKKBFlowButtonLook NoLook;
 	const ESKKBFlowButtonState State = ResolveFlowButtonState(bLocked, bSelected, IsPressed());
 	const FSKKBFlowButtonLook& Look = Style ? Style->GetLook(State) : NoLook;
+	const USKKBStyleProfile& Profile = USKKBStyleProfile::Get();
 
 	SetColorAndOpacity(Look.ContentToken.IsNone() ? FLinearColor::White : UThemePaletteLibrary::GetThemeColor(this, Look.ContentToken));
 
 	if (UWidget* Content = GetContent())
 	{
-		Content->SetRenderShear(FVector2D(bSlantContent && Look.Plate ? -Look.Plate->SlantDeg : 0.f, 0.));
+		Content->SetRenderShear(FVector2D(bSlantContent ? SKKBPlate::GetContentShearDeg(Look.Plate, Profile) : 0.f, 0.));
 	}
 
 	if (USKKBPlate* ShownPlate = Plate.Get())
@@ -69,7 +70,7 @@ const FSKKBFlowButtonLook& USKKBFlowButton::RefreshLook(bool bSelected)
 		}
 		else if (ShownState.GetValue() != State)
 		{
-			ShownPlate->TransitionTo(Look.Plate, Style ? Style->TransitionSec : 0.f, Style ? Style->SelectionFillSec : 0.f);
+			ShownPlate->TransitionTo(Look.Plate, Profile.Motion.TransitionSec, Profile.Motion.SelectionFillSec);
 		}
 	}
 	else

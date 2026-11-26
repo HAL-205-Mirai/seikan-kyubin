@@ -36,6 +36,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Plate")
 	void SetSelectionOrigin(FVector2D InOrigin);
 
+	/** Shears Content against the slant of the plate's style, so text and icons lean with a slanted plate; a plate that is not slanted clears the shear. */
+	UFUNCTION(BlueprintCallable, Category="Plate")
+	void ShearToSlant(UWidget* Content) const;
+
 	void Advance(float DeltaSeconds);
 
 	const FSKKBPlateParams& GetParams() const { return Current; }

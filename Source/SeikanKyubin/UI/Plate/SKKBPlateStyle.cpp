@@ -1,14 +1,13 @@
 #include "UI/Plate/SKKBPlateStyle.h"
 
 #include "UI/Palette/ThemePaletteAsset.h"
-#include "UI/Palette/ThemePaletteSettings.h"
 #include "UI/Plate/SKKBButtonStyle.h"
 
 namespace
 {
 	TArray<FName> GetDefaultPaletteNames()
 	{
-		const UThemePaletteAsset* DefaultPalette = GetDefault<UThemePaletteSettings>()->DefaultPalette.LoadSynchronous();
+		const UThemePaletteAsset* DefaultPalette = USKKBStyleProfile::Get().DefaultPalette;
 		return DefaultPalette ? DefaultPalette->GetTokenNameOptions() : TArray<FName>();
 	}
 }
@@ -60,7 +59,7 @@ FName SKKBPlate::GetParameterName(ESKKBPlateScalar Value)
 	return Names[static_cast<int32>(Value)];
 }
 
-FSKKBPlateParams SKKBPlate::Resolve(const USKKBPlateStyle* Style, TFunctionRef<FLinearColor(FName)> GetThemeColor)
+FSKKBPlateParams SKKBPlate::Resolve(const USKKBPlateStyle* Style, const USKKBStyleProfile& Profile, TFunctionRef<FLinearColor(FName)> GetThemeColor)
 {
 	FSKKBPlateParams Params;
 	if (!Style)
@@ -85,31 +84,41 @@ FSKKBPlateParams SKKBPlate::Resolve(const USKKBPlateStyle* Style, TFunctionRef<F
 	ResolveLayer(ESKKBPlateColor::Offset, Style->Offset);
 	ResolveLayer(ESKKBPlateColor::SelectionLead, Style->SelectionLead);
 
-	Params.CornerCut = Style->CornerCut;
+	const FSKKBStyleShape& Shape = Profile.Shape;
+	const FSKKBStyleMotion& Motion = Profile.Motion;
+	const float Corner = Shape.Corner.Get(Style->CornerSize);
+	Params.CornerCut = FVector4f(
+		Style->Corners.bTopLeft ? Corner : 0.f, Style->Corners.bTopRight ? Corner : 0.f,
+		Style->Corners.bBottomRight ? Corner : 0.f, Style->Corners.bBottomLeft ? Corner : 0.f);
 	Params.Scalar(ESKKBPlateScalar::Roundness) = Style->CornerShape == ESKKBPlateCornerShape::Round ? 1.f : 0.f;
 	Params.Scalar(ESKKBPlateScalar::Bleed) = Style->Bleed;
 	Params.Scalar(ESKKBPlateScalar::SelectionRadius) = Style->SelectionFill.Radius;
-	Params.Scalar(ESKKBPlateScalar::StripesSpacing) = Style->Stripes.Spacing;
-	Params.Scalar(ESKKBPlateScalar::StripesThickness) = Style->Stripes.Thickness;
-	Params.Scalar(ESKKBPlateScalar::StripesAngleDeg) = Style->Stripes.AngleDeg;
-	Params.Scalar(ESKKBPlateScalar::BorderThickness) = Style->Border.Thickness;
+	Params.Scalar(ESKKBPlateScalar::StripesSpacing) = Shape.Stripes.Spacing;
+	Params.Scalar(ESKKBPlateScalar::StripesThickness) = Shape.Stripes.Thickness;
+	Params.Scalar(ESKKBPlateScalar::StripesAngleDeg) = Shape.Stripes.AngleDeg;
+	Params.Scalar(ESKKBPlateScalar::BorderThickness) = Shape.Line.Get(Style->Border.Weight);
 	Params.Scalar(ESKKBPlateScalar::BorderDashLength) = Style->Border.DashLength;
 	Params.Scalar(ESKKBPlateScalar::BorderDashGap) = Style->Border.DashGap;
 	Params.Scalar(ESKKBPlateScalar::OuterGlowRadius) = Style->OuterGlow.Radius;
 	Params.Scalar(ESKKBPlateScalar::InnerGlowRadius) = Style->InnerGlow.Radius;
-	Params.Scalar(ESKKBPlateScalar::UnderlineHeight) = Style->Underline.Height;
-	Params.Scalar(ESKKBPlateScalar::UnderlineInset) = Style->Underline.Inset;
 	Params.Scalar(ESKKBPlateScalar::BracketsArmLength) = Style->Brackets.ArmLength;
 	Params.Scalar(ESKKBPlateScalar::BracketsThickness) = Style->Brackets.Thickness;
 	Params.Scalar(ESKKBPlateScalar::BracketsOffset) = Style->Brackets.Offset;
 	Params.Scalar(ESKKBPlateScalar::BracketsScale) = Style->Brackets.Scale;
-	Params.Scalar(ESKKBPlateScalar::SelectionWipe) = Style->SelectionFill.Shape == ESKKBPlateSelectionShape::Wipe ? 1.f : 0.f;
-	Params.Scalar(ESKKBPlateScalar::SelectionWipeAngleDeg) = Style->SelectionFill.WipeAngleDeg;
-	Params.Scalar(ESKKBPlateScalar::SlantDeg) = Style->SlantDeg;
-	Params.Scalar(ESKKBPlateScalar::OffsetX) = Style->Offset.Offset.X;
-	Params.Scalar(ESKKBPlateScalar::OffsetY) = Style->Offset.Offset.Y;
-	Params.Scalar(ESKKBPlateScalar::SelectionLeadWidth) = Style->SelectionLead.Width;
+	Params.Scalar(ESKKBPlateScalar::UnderlineHeight) = Shape.Underline.Height;
+	Params.Scalar(ESKKBPlateScalar::UnderlineInset) = Shape.Underline.Inset;
+	Params.Scalar(ESKKBPlateScalar::SelectionWipe) = Motion.SelectionShape == ESKKBPlateSelectionShape::Wipe ? 1.f : 0.f;
+	Params.Scalar(ESKKBPlateScalar::SelectionWipeAngleDeg) = Motion.WipeAngleDeg;
+	Params.Scalar(ESKKBPlateScalar::SlantDeg) = Style->bSlanted ? Shape.SlantDeg : 0.f;
+	Params.Scalar(ESKKBPlateScalar::OffsetX) = Shape.Offset.X;
+	Params.Scalar(ESKKBPlateScalar::OffsetY) = Shape.Offset.Y;
+	Params.Scalar(ESKKBPlateScalar::SelectionLeadWidth) = Motion.SelectionLeadWidth;
 	return Params;
+}
+
+float SKKBPlate::GetContentShearDeg(const USKKBPlateStyle* Style, const USKKBStyleProfile& Profile)
+{
+	return Style && Style->bSlanted ? -Profile.Shape.SlantDeg : 0.f;
 }
 
 FSKKBPlateParams SKKBPlate::Lerp(const FSKKBPlateParams& From, const FSKKBPlateParams& To, float Alpha, float SelectionAlpha)

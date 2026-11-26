@@ -13,6 +13,7 @@
 #include "UI/Palette/ThemePaletteLibrary.h"
 #include "UI/Palette/ThemePaletteSettings.h"
 #include "UI/Palette/ThemePaletteSubsystem.h"
+#include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -278,8 +279,7 @@ void FThemePaletteSpec::Define()
 
 		It("has no colours without a DefaultPalette, and warns once per unknown token", [this]()
 		{
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>());
+			FSKKBStyleProfileTestGuard ProfileGuard(nullptr);
 			UThemePaletteSubsystem* Subsystem = NewObject<UThemePaletteSubsystem>(NewObject<UGameInstance>(GEngine));
 			FSubsystemCollection<UGameInstanceSubsystem> UnusedCollection;
 			Subsystem->Initialize(UnusedCollection);
@@ -298,9 +298,8 @@ void FThemePaletteSpec::Define()
 			Parameter.ParameterName = TEXT("accent");
 			Parameter.DefaultValue = FLinearColor::Black;
 
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
-			TGuardValue<TSoftObjectPtr<UMaterialParameterCollection>> CollectionGuard(Settings->TargetCollection, TSoftObjectPtr<UMaterialParameterCollection>(Collection));
+			FSKKBStyleProfileTestGuard ProfileGuard(MakePalette());
+			TGuardValue<TSoftObjectPtr<UMaterialParameterCollection>> CollectionGuard(GetMutableDefault<UThemePaletteSettings>()->TargetCollection, TSoftObjectPtr<UMaterialParameterCollection>(Collection));
 
 			UGameInstance* GameInstance = NewObject<UGameInstance>(GEngine);
 			UThemePaletteSubsystem* Subsystem = NewObject<UThemePaletteSubsystem>(GameInstance);
@@ -327,8 +326,7 @@ void FThemePaletteSpec::Define()
 	{
 		It("resolves the DefaultPalette without a game instance", [this]()
 		{
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+			FSKKBStyleProfileTestGuard ProfileGuard(MakePalette());
 			TestEqual(TEXT("linear colour"), UThemePaletteLibrary::GetThemeColor(nullptr, TEXT("accent")), Orange);
 			TestEqual(TEXT("slate colour"),
 				UThemePaletteLibrary::GetThemeSlateColor(nullptr, TEXT("accent")).GetSpecifiedColor(), Orange);

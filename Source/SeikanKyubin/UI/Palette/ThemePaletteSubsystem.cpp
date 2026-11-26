@@ -5,11 +5,12 @@
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "UI/Palette/ThemePaletteAsset.h"
 #include "UI/Palette/ThemePaletteSettings.h"
+#include "UI/Style/SKKBStyleProfile.h"
 
 void UThemePaletteSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	Active = GetDefault<UThemePaletteSettings>()->DefaultPalette.LoadSynchronous();
+	Active = USKKBStyleProfile::Get().DefaultPalette;
 	Resolved = Active ? Active->Resolve() : TMap<FName, FLinearColor>();
 	// MPC values are per world, so each new world of this game instance needs its own write.
 	PostWorldInitializationHandle = FWorldDelegates::OnPostWorldInitialization.AddUObject(

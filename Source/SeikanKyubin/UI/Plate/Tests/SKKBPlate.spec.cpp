@@ -1,9 +1,9 @@
 #include "Misc/AutomationTest.h"
 
 #include "UI/Palette/ThemePaletteAsset.h"
-#include "UI/Palette/ThemePaletteSettings.h"
 #include "UI/Plate/SKKBPlate.h"
 #include "UI/Plate/SKKBPlateStyle.h"
+#include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,8 +33,29 @@ namespace SKKBPlateTest
 		Style->SelectionFill.bEnabled = true;
 		Style->SelectionFill.Token = TEXT("sub");
 		Style->SelectionFill.Radius = SelectionRadius;
-		Style->Border.Thickness = SelectionRadius * 4.f;
+		Style->Border.Weight = SelectionRadius > 0.f ? ESKKBLineWeight::Strong : ESKKBLineWeight::Regular;
 		return Style;
+	}
+
+	USKKBStyleProfile* MakeProfile()
+	{
+		USKKBStyleProfile* Profile = NewObject<USKKBStyleProfile>(GetTransientPackage());
+		Profile->Shape.SlantDeg = 12.f;
+		Profile->Shape.Offset = FVector2f(14.f, 15.f);
+		Profile->Shape.Corner.Small = 1.5f;
+		Profile->Shape.Corner.Medium = 2.5f;
+		Profile->Shape.Corner.Large = 3.5f;
+		Profile->Shape.Line.Regular = 1.f;
+		Profile->Shape.Line.Strong = 3.f;
+		Profile->Shape.Stripes.Spacing = 9.f;
+		Profile->Shape.Stripes.Thickness = 2.f;
+		Profile->Shape.Stripes.AngleDeg = 30.f;
+		Profile->Shape.Underline.Height = 4.f;
+		Profile->Shape.Underline.Inset = 0.2f;
+		Profile->Motion.SelectionShape = ESKKBPlateSelectionShape::Wipe;
+		Profile->Motion.WipeAngleDeg = 35.f;
+		Profile->Motion.SelectionLeadWidth = 21.f;
+		return Profile;
 	}
 }
 
@@ -56,7 +77,7 @@ void FSKKBPlateSpec::Define()
 	{
 		It("draws nothing for a null style", [this]()
 		{
-			const FSKKBPlateParams Params = SKKBPlate::Resolve(nullptr, &GetTestColor);
+			const FSKKBPlateParams Params = SKKBPlate::Resolve(nullptr, *MakeProfile(), &GetTestColor);
 			for (const FLinearColor& Color : Params.Colors)
 			{
 				TestEqual(TEXT("alpha"), Color.A, 0.f);
@@ -69,7 +90,7 @@ void FSKKBPlateSpec::Define()
 			Style->Border.bEnabled = true;
 			Style->Border.Token = TEXT("accent");
 			Style->Border.Opacity = 0.5f;
-			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, &GetTestColor);
+			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, *MakeProfile(), &GetTestColor);
 			TestColor(TEXT("border"), Params.Color(ESKKBPlateColor::Border), FLinearColor(1.f, 0.2f, 0.f, 0.4f));
 		});
 
@@ -77,44 +98,65 @@ void FSKKBPlateSpec::Define()
 		{
 			USKKBPlateStyle* Style = NewObject<USKKBPlateStyle>(GetTransientPackage());
 			Style->Stripes.Token = TEXT("sub");
-			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, &GetTestColor);
+			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, *MakeProfile(), &GetTestColor);
 			TestColor(TEXT("stripes"), Params.Color(ESKKBPlateColor::Stripes), FLinearColor(0.f, 0.2f, 1.f, 0.f));
 		});
 
-		It("copies the shape and the values of each layer", [this]()
+		It("takes the lengths, the angles and the selection motion from the style profile, and the rest from the style", [this]()
 		{
 			USKKBPlateStyle* Style = NewObject<USKKBPlateStyle>(GetTransientPackage());
 			Style->CornerShape = ESKKBPlateCornerShape::Round;
-			Style->CornerCut = FVector4f(1.f, 2.f, 3.f, 4.f);
+			Style->CornerSize = ESKKBCornerSize::Medium;
+			Style->Corners.bTopLeft = false;
+			Style->Corners.bBottomRight = false;
+			Style->bSlanted = true;
 			Style->Bleed = 7.f;
 			Style->SelectionFill.Radius = 0.25f;
-			Style->SelectionFill.Shape = ESKKBPlateSelectionShape::Wipe;
-			Style->SelectionFill.WipeAngleDeg = 35.f;
-			Style->Stripes.Spacing = 9.f;
-			Style->Stripes.Thickness = 2.f;
-			Style->Stripes.AngleDeg = 30.f;
-			Style->Border.Thickness = 3.f;
+			Style->Border.Weight = ESKKBLineWeight::Strong;
 			Style->Border.DashLength = 6.f;
 			Style->Border.DashGap = 5.f;
 			Style->OuterGlow.Radius = 11.f;
 			Style->InnerGlow.Radius = 12.f;
-			Style->Underline.Height = 4.f;
-			Style->Underline.Inset = 0.2f;
 			Style->Brackets.ArmLength = 13.f;
 			Style->Brackets.Thickness = 1.f;
 			Style->Brackets.Offset = 8.f;
 			Style->Brackets.Scale = 1.06f;
-			Style->SlantDeg = 10.f;
-			Style->Offset.Offset = FVector2f(14.f, 15.f);
-			Style->SelectionLead.Width = 0.3f;
-			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, &GetTestColor);
-			TestEqual(TEXT("corner cut"), Params.CornerCut, FVector4f(1.f, 2.f, 3.f, 4.f));
+			const FSKKBPlateParams Params = SKKBPlate::Resolve(Style, *MakeProfile(), &GetTestColor);
+			TestEqual(TEXT("corner cut"), Params.CornerCut, FVector4f(0.f, 2.5f, 0.f, 2.5f));
 			const float Expected[] = {1.f, 7.f, 0.25f, 9.f, 2.f, 30.f, 3.f, 6.f, 5.f, 11.f, 12.f, 4.f, 0.2f, 13.f, 1.f, 8.f, 1.06f, 1.f, 35.f,
-				10.f, 14.f, 15.f, 0.3f};
+				12.f, 14.f, 15.f, 21.f};
 			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Expected); ++Index)
 			{
 				TestEqual(*SKKBPlate::GetParameterName(static_cast<ESKKBPlateScalar>(Index)).ToString(), Params.Scalars[Index], Expected[Index]);
 			}
+		});
+
+		It("has square corners, no slant and a regular line unless the style asks for them", [this]()
+		{
+			const FSKKBPlateParams Params = SKKBPlate::Resolve(NewObject<USKKBPlateStyle>(GetTransientPackage()), *MakeProfile(), &GetTestColor);
+			TestEqual(TEXT("corner cut"), Params.CornerCut, FVector4f(0.f, 0.f, 0.f, 0.f));
+			TestEqual(TEXT("slant"), Params.Scalar(ESKKBPlateScalar::SlantDeg), 0.f);
+			TestEqual(TEXT("border thickness"), Params.Scalar(ESKKBPlateScalar::BorderThickness), 1.f);
+		});
+
+		It("gives each corner size its length of the style profile, and a pill the largest corner", [this]()
+		{
+			USKKBPlateStyle* Style = NewObject<USKKBPlateStyle>(GetTransientPackage());
+			const USKKBStyleProfile* Profile = MakeProfile();
+			Style->CornerSize = ESKKBCornerSize::Small;
+			TestEqual(TEXT("small"), SKKBPlate::Resolve(Style, *Profile, &GetTestColor).CornerCut.X, 1.5f);
+			Style->CornerSize = ESKKBCornerSize::Large;
+			TestEqual(TEXT("large"), SKKBPlate::Resolve(Style, *Profile, &GetTestColor).CornerCut.X, 3.5f);
+			Style->CornerSize = ESKKBCornerSize::Pill;
+			TestEqual(TEXT("pill"), SKKBPlate::Resolve(Style, *Profile, &GetTestColor).CornerCut.X, 999.f);
+		});
+
+		It("draws a circle for the selection fill when the style profile says so", [this]()
+		{
+			USKKBStyleProfile* Profile = MakeProfile();
+			Profile->Motion.SelectionShape = ESKKBPlateSelectionShape::Circle;
+			const FSKKBPlateParams Params = SKKBPlate::Resolve(NewObject<USKKBPlateStyle>(GetTransientPackage()), *Profile, &GetTestColor);
+			TestEqual(TEXT("wipe"), Params.Scalar(ESKKBPlateScalar::SelectionWipe), 0.f);
 		});
 	});
 
@@ -122,8 +164,8 @@ void FSKKBPlateSpec::Define()
 	{
 		It("moves every value by Alpha and the selection radius by SelectionAlpha", [this]()
 		{
-			const FSKKBPlateParams From = SKKBPlate::Resolve(MakeStyle(TEXT("accent"), 0.f), &GetTestColor);
-			const FSKKBPlateParams To = SKKBPlate::Resolve(MakeStyle(TEXT("sub"), 1.f), &GetTestColor);
+			const FSKKBPlateParams From = SKKBPlate::Resolve(MakeStyle(TEXT("accent"), 0.f), *MakeProfile(), &GetTestColor);
+			const FSKKBPlateParams To = SKKBPlate::Resolve(MakeStyle(TEXT("sub"), 1.f), *MakeProfile(), &GetTestColor);
 
 			const FSKKBPlateParams Start = SKKBPlate::Lerp(From, To, 0.f, 0.f);
 			TestColor(TEXT("fill at 0"), Start.Color(ESKKBPlateColor::Fill), Orange);
@@ -143,8 +185,7 @@ void FSKKBPlateSpec::Define()
 	{
 		It("does not fade while the fill appears or goes: each frame has the full colour and only the radius moves", [this]()
 		{
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+			FSKKBStyleProfileTestGuard ProfileGuard(MakePalette());
 
 			USKKBPlateStyle* Off = MakeStyle(TEXT("accent"), 0.f);
 			Off->SelectionFill.bEnabled = false;
@@ -183,8 +224,8 @@ void FSKKBPlateSpec::Define()
 			USKKBPlateStyle* On = MakeStyle(TEXT("accent"), 1.f);
 			On->SelectionLead.bEnabled = true;
 			On->SelectionLead.Token = TEXT("accent");
-			const FSKKBPlateParams From = SKKBPlate::Resolve(Off, &GetTestColor);
-			const FSKKBPlateParams To = SKKBPlate::Resolve(On, &GetTestColor);
+			const FSKKBPlateParams From = SKKBPlate::Resolve(Off, *MakeProfile(), &GetTestColor);
+			const FSKKBPlateParams To = SKKBPlate::Resolve(On, *MakeProfile(), &GetTestColor);
 			TestColor(TEXT("lead on its way in"), SKKBPlate::Lerp(From, To, 0.25f, 0.25f).Color(ESKKBPlateColor::SelectionLead), Orange);
 			TestColor(TEXT("lead on its way out"), SKKBPlate::Lerp(To, From, 0.75f, 0.75f).Color(ESKKBPlateColor::SelectionLead), Orange);
 		});
@@ -194,15 +235,15 @@ void FSKKBPlateSpec::Define()
 			USKKBPlateStyle* Style = NewObject<USKKBPlateStyle>(GetTransientPackage());
 			Style->Offset.bEnabled = true;
 			Style->Offset.Token = TEXT("sub");
-			TestColor(TEXT("offset"), SKKBPlate::Resolve(Style, &GetTestColor).Color(ESKKBPlateColor::Offset), Azure);
+			TestColor(TEXT("offset"), SKKBPlate::Resolve(Style, *MakeProfile(), &GetTestColor).Color(ESKKBPlateColor::Offset), Azure);
 		});
 
 		It("still blends between two styles that both show the fill", [this]()
 		{
 			USKKBPlateStyle* OrangeFill = MakeStyle(TEXT("accent"), 1.f);
 			OrangeFill->SelectionFill.Token = TEXT("accent");
-			const FSKKBPlateParams From = SKKBPlate::Resolve(OrangeFill, &GetTestColor);
-			const FSKKBPlateParams To = SKKBPlate::Resolve(MakeStyle(TEXT("accent"), 1.f), &GetTestColor);
+			const FSKKBPlateParams From = SKKBPlate::Resolve(OrangeFill, *MakeProfile(), &GetTestColor);
+			const FSKKBPlateParams To = SKKBPlate::Resolve(MakeStyle(TEXT("accent"), 1.f), *MakeProfile(), &GetTestColor);
 			TestColor(TEXT("halfway"), SKKBPlate::Lerp(From, To, 0.5f, 0.5f).Color(ESKKBPlateColor::SelectionFill), FLinearColor(0.5f, 0.2f, 0.5f, 0.65f));
 		});
 	});
@@ -211,8 +252,7 @@ void FSKKBPlateSpec::Define()
 	{
 		It("shows a style at once with SetStyle", [this]()
 		{
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+			FSKKBStyleProfileTestGuard ProfileGuard(MakePalette());
 
 			USKKBPlate* Plate = NewObject<USKKBPlate>(GetTransientPackage());
 			Plate->SetStyle(MakeStyle(TEXT("accent"), 1.f));
@@ -222,8 +262,7 @@ void FSKKBPlateSpec::Define()
 
 		It("blends to the next style over the transition, and eases the selection radius out over its own time", [this]()
 		{
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+			FSKKBStyleProfileTestGuard ProfileGuard(MakePalette());
 
 			USKKBPlate* Plate = NewObject<USKKBPlate>(GetTransientPackage());
 			Plate->SetStyle(MakeStyle(TEXT("accent"), 0.f));
@@ -243,8 +282,7 @@ void FSKKBPlateSpec::Define()
 
 		It("starts a new transition from what it shows", [this]()
 		{
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+			FSKKBStyleProfileTestGuard ProfileGuard(MakePalette());
 
 			USKKBPlate* Plate = NewObject<USKKBPlate>(GetTransientPackage());
 			USKKBPlateStyle* OrangeStyle = MakeStyle(TEXT("accent"), 0.f);

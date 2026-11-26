@@ -4,8 +4,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "UI/Palette/ThemePaletteAsset.h"
-#include "UI/Palette/ThemePaletteSettings.h"
 #include "UI/Palette/ThemePaletteSubsystem.h"
+#include "UI/Style/SKKBStyleProfile.h"
 
 FLinearColor UThemePaletteLibrary::GetThemeColor(const UObject* WorldContextObject, FName Token)
 {
@@ -15,7 +15,7 @@ FLinearColor UThemePaletteLibrary::GetThemeColor(const UObject* WorldContextObje
 	{
 		return Palette->GetColor(Token);
 	}
-	const UThemePaletteAsset* DefaultPalette = GetDefault<UThemePaletteSettings>()->DefaultPalette.LoadSynchronous();
+	const UThemePaletteAsset* DefaultPalette = USKKBStyleProfile::Get().DefaultPalette;
 	return ThemePaletteColor::GetOrMagenta(DefaultPalette ? DefaultPalette->Resolve() : TMap<FName, FLinearColor>(), Token);
 }
 

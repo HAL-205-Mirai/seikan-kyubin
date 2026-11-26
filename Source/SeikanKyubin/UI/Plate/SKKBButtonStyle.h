@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "UI/Style/SKKBStyleProfile.h"
 #include "SKKBButtonStyle.generated.h"
 
 class USKKBPlateStyle;
@@ -30,25 +31,18 @@ struct SEIKANKYUBIN_API FSKKBFlowButtonLook
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look", meta=(GetOptions="GetThemeTokenOptions"))
 	FName ContentToken;
 
-	/** How far the button moves towards the viewer inside a ViewFlow Tilt Box, in stage units. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look", meta=(ClampMin="0"))
-	float Lift = 0.f;
+	/** How far the button moves towards the viewer inside a ViewFlow Tilt Box: a lift of the style profile. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look")
+	ESKKBLift Lift = ESKKBLift::None;
 };
 
-/** How one kind of flow button looks in each of its states, and how fast it changes between them. */
+/** How one kind of flow button looks in each of its states. The style profile sets how fast it changes between them. */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API USKKBButtonStyle : public UDataAsset
 {
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Timing", meta=(ClampMin="0"))
-	float TransitionSec = 0.12f;
-
-	/** The time the selection fill of the plate takes to grow or shrink. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Timing", meta=(ClampMin="0"))
-	float SelectionFillSec = 0.22f;
-
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Looks") FSKKBFlowButtonLook Normal;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Looks") FSKKBFlowButtonLook Selected;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Looks") FSKKBFlowButtonLook Pressed;

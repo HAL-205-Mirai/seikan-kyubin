@@ -78,6 +78,14 @@ void USKKBPlate::SetSelectionOrigin(FVector2D InOrigin)
 	bMaterialStale = true;
 }
 
+void USKKBPlate::ShearToSlant(UWidget* Content) const
+{
+	if (Content)
+	{
+		Content->SetRenderShear(FVector2D(SKKBPlate::GetContentShearDeg(Style, USKKBStyleProfile::Get()), 0.));
+	}
+}
+
 void USKKBPlate::Advance(float DeltaSeconds)
 {
 	if (bTransitionDone)
@@ -95,7 +103,7 @@ void USKKBPlate::Advance(float DeltaSeconds)
 
 FSKKBPlateParams USKKBPlate::ResolveStyle(const USKKBPlateStyle* InStyle) const
 {
-	return SKKBPlate::Resolve(InStyle, [this](FName Token) { return UThemePaletteLibrary::GetThemeColor(this, Token); });
+	return SKKBPlate::Resolve(InStyle, USKKBStyleProfile::Get(), [this](FName Token) { return UThemePaletteLibrary::GetThemeColor(this, Token); });
 }
 
 void USKKBPlate::HandlePaletteChanged()

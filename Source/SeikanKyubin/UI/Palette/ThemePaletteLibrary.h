@@ -11,7 +11,7 @@ class SEIKANKYUBIN_API UThemePaletteLibrary : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	/** The game instance's palette; without one (UMG designer, editor preview) the settings' DefaultPalette. */
+	/** The game instance's palette; without one (UMG designer, editor preview) the style profile's DefaultPalette. */
 	UFUNCTION(BlueprintPure, Category="Palette", meta=(WorldContext="WorldContextObject"))
 	static FLinearColor GetThemeColor(const UObject* WorldContextObject, FName Token);
 

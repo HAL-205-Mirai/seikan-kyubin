@@ -5,10 +5,10 @@
 #include "Framework/Application/SlateApplication.h"
 #include "InputCoreTypes.h"
 #include "UI/Palette/ThemePaletteAsset.h"
-#include "UI/Palette/ThemePaletteSettings.h"
 #include "UI/Plate/SKKBButtonStyle.h"
 #include "UI/Plate/SKKBPlate.h"
 #include "UI/Plate/SKKBPlateStyle.h"
+#include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
 #include "Widgets/SWidget.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -53,14 +53,13 @@ BEGIN_DEFINE_SPEC(FSKKBFlowButtonSpec, "SKKB.Flow.Button",
 	USKKBButtonStyle* MakeStyle()
 	{
 		USKKBButtonStyle* Style = NewObject<USKKBButtonStyle>(GetTransientPackage());
-		Style->TransitionSec = 0.12f;
 		Style->Normal.Plate = MakePlateStyle(0.5f);
 		Style->Normal.ContentToken = TEXT("sub");
 		Style->Selected.Plate = MakePlateStyle(1.f);
-		Style->Selected.Lift = 38.4f;
-		Style->Pressed.Lift = 11.52f;
-		Style->Locked.Lift = 1.f;
-		Style->LockedSelected.Lift = 15.36f;
+		Style->Selected.Lift = ESKKBLift::Selected;
+		Style->Pressed.Lift = ESKKBLift::Pressed;
+		Style->Locked.Lift = ESKKBLift::Panel;
+		Style->LockedSelected.Lift = ESKKBLift::LockedSelected;
 		return Style;
 	}
 
@@ -109,29 +108,28 @@ void FSKKBFlowButtonSpec::Define()
 		{
 			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
 			Button->Style = MakeStyle();
-			TestEqual(TEXT("not selected"), Button->RefreshLook(false).Lift, 0.f);
-			TestEqual(TEXT("selected"), Button->RefreshLook(true).Lift, 38.4f);
+			TestEqual(TEXT("not selected"), Button->RefreshLook(false).Lift, ESKKBLift::None);
+			TestEqual(TEXT("selected"), Button->RefreshLook(true).Lift, ESKKBLift::Selected);
 			Button->bLocked = true;
-			TestEqual(TEXT("locked"), Button->RefreshLook(false).Lift, 1.f);
-			TestEqual(TEXT("locked selected"), Button->RefreshLook(true).Lift, 15.36f);
+			TestEqual(TEXT("locked"), Button->RefreshLook(false).Lift, ESKKBLift::Panel);
+			TestEqual(TEXT("locked selected"), Button->RefreshLook(true).Lift, ESKKBLift::LockedSelected);
 		});
 
 		It("has a look for the pressed state", [this]()
 		{
-			TestEqual(TEXT("pressed"), MakeStyle()->GetLook(ESKKBFlowButtonState::Pressed).Lift, 11.52f);
+			TestEqual(TEXT("pressed"), MakeStyle()->GetLook(ESKKBFlowButtonState::Pressed).Lift, ESKKBLift::Pressed);
 		});
 
 		It("returns an empty look without a style", [this]()
 		{
 			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
-			TestEqual(TEXT("lift"), Button->RefreshLook(true).Lift, 0.f);
+			TestEqual(TEXT("lift"), Button->RefreshLook(true).Lift, ESKKBLift::None);
 			TestEqual(TEXT("background alpha"), Button->GetBackgroundColor().A, 0.f);
 		});
 
 		It("takes the content colour from the look's token, and its own background from the fill of the look's plate style", [this]()
 		{
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+			FSKKBStyleProfileTestGuard ProfileGuard(MakePalette());
 
 			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
 			Button->Style = MakeStyle();
@@ -140,10 +138,10 @@ void FSKKBFlowButtonSpec::Define()
 			TestEqual(TEXT("background"), Button->GetBackgroundColor(), FLinearColor(Orange.R, Orange.G, Orange.B, Orange.A * 0.5f));
 		});
 
-		It("leaves the background to its plate and moves the plate to the plate style of each state", [this]()
+		It("leaves the background to its plate and moves the plate to the plate style of each state in the transition time of the style profile", [this]()
 		{
-			UThemePaletteSettings* Settings = GetMutableDefault<UThemePaletteSettings>();
-			TGuardValue<TSoftObjectPtr<UThemePaletteAsset>> PaletteGuard(Settings->DefaultPalette, TSoftObjectPtr<UThemePaletteAsset>(MakePalette()));
+			FSKKBStyleProfileTestGuard ProfileGuard(MakePalette());
+			ProfileGuard.Profile->Motion.TransitionSec = 0.12f;
 
 			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
 			Button->Style = MakeStyle();
@@ -162,11 +160,14 @@ void FSKKBFlowButtonSpec::Define()
 			TestEqual(TEXT("plate fill at the end"), Plate->GetParams().Color(ESKKBPlateColor::Fill).A, Orange.A);
 		});
 
-		It("shears its content by the slant of the look's plate style, unless Slant Content is off", [this]()
+		It("shears its content against the slant of the style profile when the look's plate style is slanted, unless Slant Content is off", [this]()
 		{
+			FSKKBStyleProfileTestGuard ProfileGuard(MakePalette());
+			ProfileGuard.Profile->Shape.SlantDeg = 10.f;
+
 			USKKBFlowButton* Button = NewObject<USKKBFlowButton>(GetTransientPackage());
 			Button->Style = MakeStyle();
-			Button->Style->Normal.Plate->SlantDeg = 10.f;
+			Button->Style->Normal.Plate->bSlanted = true;
 			UButton* Content = NewObject<UButton>(Button);
 			Button->SetContent(Content);
 
