@@ -4,12 +4,45 @@
 
 namespace DestinationGuide
 {
+	namespace TripPrivate
+	{
+		struct FTrip
+		{
+			FVector FirstWaypoint = FVector::ZeroVector;
+			double LengthCm = 0.0;
+		};
+
+		// The ride itself counts as free: the flow carries the ship far faster than it flies.
+		FTrip ShortestTrip(const FVector& From, const FVector& Destination, TConstArrayView<FExpresswayEnds> Expressways)
+		{
+			FTrip Shortest{ Destination, FVector::Distance(From, Destination) };
+			const auto ConsiderRide = [&](const FVector& Entrance, const FVector& Exit)
+			{
+				const double LengthCm = FVector::Distance(From, Entrance) + FVector::Distance(Exit, Destination);
+				if (LengthCm < Shortest.LengthCm)
+				{
+					Shortest = { Entrance, LengthCm };
+				}
+			};
+			for (const FExpresswayEnds& Expressway : Expressways)
+			{
+				ConsiderRide(Expressway.GateA, Expressway.GateB);
+				ConsiderRide(Expressway.GateB, Expressway.GateA);
+			}
+			return Shortest;
+		}
+	}
+
 	TArray<FStop> CurrentStops(const TArray<TObjectPtr<UDeliveryOrder>>& Orders, TConstArrayView<FOrderId> OrdersInFlight)
 	{
+		const bool bAnyOrderCarried = Orders.ContainsByPredicate([](const UDeliveryOrder* Order)
+		{
+			return Order->GetState() == EOrderState::Carrying;
+		});
 		TArray<FStop> Stops;
 		for (const UDeliveryOrder* Order : Orders)
 		{
-			if (Order->GetState() == EOrderState::Offered)
+			if (Order->GetState() == EOrderState::Offered && !bAnyOrderCarried)
 			{
 				Stops.Add({ EStopKind::Planet, Order->GetPickupPlace() });
 			}
@@ -34,16 +67,20 @@ namespace DestinationGuide
 		return Stops;
 	}
 
-	TOptional<FVector> ClosestLocation(const FVector& From, TConstArrayView<FVector> Locations)
+	TOptional<FVector> NextWaypoint(const FVector& From, TConstArrayView<FVector> Destinations,
+		TConstArrayView<FExpresswayEnds> Expressways)
 	{
-		TOptional<FVector> Closest;
-		for (const FVector& Location : Locations)
+		using namespace TripPrivate;
+
+		TOptional<FTrip> Shortest;
+		for (const FVector& Destination : Destinations)
 		{
-			if (!Closest.IsSet() || FVector::DistSquared(From, Location) < FVector::DistSquared(From, *Closest))
+			const FTrip Trip = ShortestTrip(From, Destination, Expressways);
+			if (!Shortest.IsSet() || Trip.LengthCm < Shortest->LengthCm)
 			{
-				Closest = Location;
+				Shortest = Trip;
 			}
 		}
-		return Closest;
+		return Shortest.IsSet() ? TOptional<FVector>(Shortest->FirstWaypoint) : TOptional<FVector>();
 	}
 }

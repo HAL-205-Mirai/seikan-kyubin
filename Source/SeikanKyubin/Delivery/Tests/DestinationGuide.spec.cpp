@@ -98,13 +98,13 @@ void FDestinationGuideSpec::Define()
 			ExpectStops(TEXT("reoffered"), { Order }, { PlanetStop(PlanetA) });
 		});
 
-		It("gives no stop for an order whose cargo is in flight", [this]()
+		It("gives no stop while the carried order's cargo is in flight, not even the offered pickups", [this]()
 		{
 			const TArray<TObjectPtr<UDeliveryOrder>> Orders = {
 				MakeCarryingOrder(PlanetA, PlanetB, EDestinationKind::GateShot, 1),
 				MakeOrder(PlanetC, PlanetD, EDestinationKind::ShipArrival, 2)
 			};
-			ExpectStops(TEXT("in flight"), Orders, { PlanetStop(PlanetC) }, { FOrderId{ 1 } });
+			ExpectStops(TEXT("in flight"), Orders, {}, { FOrderId{ 1 } });
 		});
 
 		It("skips a Carrying order's served destination", [this]()
@@ -114,32 +114,56 @@ void FDestinationGuideSpec::Define()
 			ExpectStops(TEXT("served"), { Order }, {});
 		});
 
-		It("gives the stops of every order in board order", [this]()
+		It("gives every offered pickup in board order while nothing is carried", [this]()
 		{
-			ExpectStops(TEXT("mixed"), { MakeOrder(PlanetA, PlanetB), MakeCarryingOrder(PlanetC, PlanetD) },
-				{ PlanetStop(PlanetA), PlanetStop(PlanetD) });
+			ExpectStops(TEXT("offered"), { MakeOrder(PlanetA, PlanetB, EDestinationKind::ShipArrival, 1), MakeOrder(PlanetC, PlanetD, EDestinationKind::ShipArrival, 2) },
+				{ PlanetStop(PlanetA), PlanetStop(PlanetC) });
+		});
+
+		It("hides the offered pickups while an order is carried", [this]()
+		{
+			ExpectStops(TEXT("mixed"), { MakeOrder(PlanetA, PlanetB, EDestinationKind::ShipArrival, 1), MakeCarryingOrder(PlanetC, PlanetD, EDestinationKind::ShipArrival, 2) },
+				{ PlanetStop(PlanetD) });
 		});
 	});
 
-	Describe("ClosestLocation", [this]()
+	Describe("NextWaypoint", [this]()
 	{
-		It("has no result for an empty list", [this]()
+		It("has no result without a destination", [this]()
 		{
-			TestFalse(TEXT("unset"), DestinationGuide::ClosestLocation(FVector::ZeroVector, {}).IsSet());
+			TestFalse(TEXT("unset"), DestinationGuide::NextWaypoint(FVector::ZeroVector, {}, {}).IsSet());
 		});
 
-		It("picks the only location", [this]()
-		{
-			const TOptional<FVector> Closest = DestinationGuide::ClosestLocation(FVector::ZeroVector, { FVector(500.0, 0.0, 0.0) });
-			TestTrue(TEXT("set"), Closest.IsSet() && Closest->Equals(FVector(500.0, 0.0, 0.0)));
-		});
-
-		It("picks the nearest of several locations, wherever it lies in the list", [this]()
+		It("picks the nearest destination without an expressway, wherever it lies in the list", [this]()
 		{
 			const FVector From(100.0, 100.0, 0.0);
-			const TArray<FVector> Locations = { FVector(1000.0, 0.0, 0.0), FVector(100.0, 300.0, 0.0), FVector(-2000.0, 0.0, 500.0) };
-			const TOptional<FVector> Closest = DestinationGuide::ClosestLocation(From, Locations);
-			TestTrue(TEXT("nearest"), Closest.IsSet() && Closest->Equals(FVector(100.0, 300.0, 0.0)));
+			const TArray<FVector> Destinations = { FVector(1000.0, 0.0, 0.0), FVector(100.0, 300.0, 0.0), FVector(-2000.0, 0.0, 500.0) };
+			const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(From, Destinations, {});
+			TestTrue(TEXT("nearest"), Waypoint.IsSet() && Waypoint->Equals(FVector(100.0, 300.0, 0.0)));
+		});
+
+		It("points at the entrance of an expressway whose ride shortens the trip, from either end", [this]()
+		{
+			const DestinationGuide::FExpresswayEnds Expressway{ FVector(1000.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0) };
+			const TOptional<FVector> Outbound = DestinationGuide::NextWaypoint(FVector::ZeroVector, { FVector(101000.0, 0.0, 0.0) }, { Expressway });
+			TestTrue(TEXT("gate A"), Outbound.IsSet() && Outbound->Equals(Expressway.GateA));
+			const TOptional<FVector> Inbound = DestinationGuide::NextWaypoint(FVector(101000.0, 0.0, 0.0), { FVector::ZeroVector }, { Expressway });
+			TestTrue(TEXT("gate B"), Inbound.IsSet() && Inbound->Equals(Expressway.GateB));
+		});
+
+		It("points straight at the destination when the expressway is the longer trip", [this]()
+		{
+			const DestinationGuide::FExpresswayEnds Expressway{ FVector(-5000.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0) };
+			const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(FVector::ZeroVector, { FVector(3000.0, 0.0, 0.0) }, { Expressway });
+			TestTrue(TEXT("destination"), Waypoint.IsSet() && Waypoint->Equals(FVector(3000.0, 0.0, 0.0)));
+		});
+
+		It("picks the destination with the shortest trip, counting the ride", [this]()
+		{
+			const DestinationGuide::FExpresswayEnds Expressway{ FVector(1000.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0) };
+			const TArray<FVector> Destinations = { FVector(0.0, 20000.0, 0.0), FVector(100500.0, 0.0, 0.0) };
+			const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(FVector::ZeroVector, Destinations, { Expressway });
+			TestTrue(TEXT("expressway trip is shorter"), Waypoint.IsSet() && Waypoint->Equals(Expressway.GateA));
 		});
 	});
 }
