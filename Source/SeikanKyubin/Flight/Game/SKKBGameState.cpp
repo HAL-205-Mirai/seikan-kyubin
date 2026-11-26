@@ -11,7 +11,9 @@
 #include "Delivery/SpecialCargoRunComponent.h"
 #include "EngineUtils.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "GameRound/SKKBGameRoundSettings.h"
 #include "Ship/SKKBShipPawn.h"
+#include "TimerManager.h"
 #include "ViewFlowDirector.h"
 
 ASKKBGameState::ASKKBGameState()
@@ -35,9 +37,11 @@ void ASKKBGameState::BeginPlay()
 	Super::BeginPlay();
 
 	GameRoundClock->OnRoundEnded.AddUObject(OrderBoard.Get(), &UOrderBoardComponent::WithdrawAll);
-	// A running flow begins the round on its transition into gameplay.
+	FlowDirector = FindRunningFlowDirector();
+	// A running flow begins the round on its transition into gameplay and shows the ending after the round's closing.
 	if (IsViewFlowRunning())
 	{
+		GameRoundClock->OnRoundEnded.AddUObject(this, &ASKKBGameState::ScheduleEndingView);
 		GameRoundClock->ResetRound();
 	}
 	else
@@ -46,16 +50,35 @@ void ASKKBGameState::BeginPlay()
 	}
 }
 
-bool ASKKBGameState::IsViewFlowRunning() const
+AViewFlowDirector* ASKKBGameState::FindRunningFlowDirector() const
 {
 	for (TActorIterator<AViewFlowDirector> Director(GetWorld()); Director; ++Director)
 	{
 		if (Director->WillRun())
 		{
-			return true;
+			return *Director;
 		}
 	}
-	return false;
+	return nullptr;
+}
+
+void ASKKBGameState::ScheduleEndingView()
+{
+	const float DelayS = GetDefault<USKKBGameRoundSettings>()->EndingViewDelayS;
+	if (DelayS <= 0.f)
+	{
+		GoToEndingView();
+		return;
+	}
+	GetWorldTimerManager().SetTimer(EndingViewTimer, this, &ASKKBGameState::GoToEndingView, DelayS, false);
+}
+
+void ASKKBGameState::GoToEndingView()
+{
+	if (AViewFlowDirector* Director = FlowDirector.Get())
+	{
+		Director->Next();
+	}
 }
 
 void ASKKBGameState::ResetRound()

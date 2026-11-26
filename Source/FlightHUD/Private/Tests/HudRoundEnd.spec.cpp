@@ -29,6 +29,18 @@ void FHudRoundEndSpec::Define()
 		TestEqual(TEXT("HUD shown"), End.HudVisibility(), 1.f, 0.001f);
 	});
 
+	It("keeps the rest of the HUD hidden after the closing when the game holds it, as the ending view follows", [this]()
+	{
+		End = FHudRoundEndState();
+		End.bHoldHudHidden = true;
+		End.Update(0.5f);
+		TestEqual(TEXT("fading out as usual"), End.HudVisibility(), 0.875f, 0.001f);
+		End.Update(5.5f);
+		TestEqual(TEXT("not coming back"), End.HudVisibility(), 0.f, 0.001f);
+		End.Update(60.f);
+		TestEqual(TEXT("still hidden"), End.HudVisibility(), 0.f, 0.001f);
+	});
+
 	It("fades the rest of the HUD out over the first second, easing in", [this]()
 	{
 		At(0.f);

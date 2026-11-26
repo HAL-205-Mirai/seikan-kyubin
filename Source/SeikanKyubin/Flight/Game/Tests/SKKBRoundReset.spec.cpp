@@ -13,7 +13,9 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "GameRound/SKKBGameRoundSettings.h"
 #include "HAL/IConsoleManager.h"
+#include "TimerManager.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "ViewFlowAsset.h"
@@ -38,6 +40,10 @@ BEGIN_DEFINE_SPEC(FSKKBRoundResetSpec, "SKKB.GameRound.Reset",
 		BootToStart->Set(BootToStartValue, ECVF_SetByCode);
 		Director = World->SpawnActor<AViewFlowDirector>(AViewFlowDirector::StaticClass(), FTransform::Identity);
 		Director->Flow = NewObject<UViewFlowAsset>(Director);
+		FViewFlowView& Gameplay = Director->Flow->Views.AddDefaulted_GetRef();
+		Gameplay.Id = TEXT("gameplay");
+		Gameplay.NextView = TEXT("ending");
+		Director->Flow->Views.AddDefaulted_GetRef().Id = TEXT("ending");
 	}
 
 	/** The game state and player 0's ship, both begun, the ship spawned at SpawnLocation. */
@@ -111,6 +117,32 @@ void FSKKBRoundResetSpec::Define()
 				TestFalse(TEXT("not waiting"), GameState->GetGameRoundClock()->IsWaitingForRound());
 			}
 		});
+	});
+
+	It("goes on to the flow's next view once the round's closing has played", [this]()
+	{
+		SpawnDirector(1);
+		if (!SpawnPlayWorld())
+		{
+			return;
+		}
+		Director->Snap(TEXT("gameplay"));
+		UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+		RoundClock->BeginRoundForTest(true, 0.f);
+		RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS() + 0.1f);
+		TestTrue(TEXT("ended"), RoundClock->HasEnded());
+		TestFalse(TEXT("no transition while the closing plays"), Director->IsTransitioning());
+
+		// A timer set before the frame's tick starts at the end of that tick, and the manager ticks once per frame.
+		FTimerManager& Timers = World->GetTimerManager();
+		Timers.Tick(0.f);
+		++GFrameCounter;
+		Timers.Tick(GetDefault<USKKBGameRoundSettings>()->EndingViewDelayS - 0.1f);
+		TestFalse(TEXT("no transition before the delay"), Director->IsTransitioning());
+		++GFrameCounter;
+		Timers.Tick(0.2f);
+		TestTrue(TEXT("transition after the closing"), Director->IsTransitioning());
+		TestTrue(TEXT("to the gameplay view's Next View"), Director->GetTargetView() == TEXT("ending"));
 	});
 
 	It("resets the round and begins the next one through the flow's round actions", [this]()

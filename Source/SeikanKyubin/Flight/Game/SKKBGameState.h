@@ -14,6 +14,7 @@ class UOrderDirectorComponent;
 class UOrderRuleComponent;
 class USlowMotionComponent;
 class USpecialCargoRunComponent;
+class AViewFlowDirector;
 
 /** The match-wide state; it carries the delivery round and the special cargo run. */
 UCLASS()
@@ -41,13 +42,23 @@ public:
 	 */
 	void ResetRound();
 
+	/**
+	 * A ViewFlow director in the world runs its flow, which then owns the start of each round and moves on to its
+	 * ending view after the round's closing.
+	 */
+	bool IsViewFlowRunning() const { return FlowDirector.IsValid(); }
+
 protected:
 	virtual void BeginPlay() override;
 
-	/** A ViewFlow director in the world will start its flow, which then owns the start of each round. */
-	bool IsViewFlowRunning() const;
-
 private:
+	AViewFlowDirector* FindRunningFlowDirector() const;
+	void ScheduleEndingView();
+	void GoToEndingView();
+
+	TWeakObjectPtr<AViewFlowDirector> FlowDirector;
+	FTimerHandle EndingViewTimer;
+
 	UPROPERTY(VisibleAnywhere, Category = "GameRound")
 	TObjectPtr<UGameRoundClockComponent> GameRoundClock;
 

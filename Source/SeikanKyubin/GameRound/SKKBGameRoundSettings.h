@@ -27,4 +27,11 @@ public:
 	/** The opening before the countdown, while the HUD shows the shift title; no orders and no score during it. 0 skips it. */
 	UPROPERTY(Config, EditAnywhere, Category = "Round", meta = (ClampMin = "0", Units = "s"))
 	float IntroDurationS = 5.f;
+
+	/**
+	 * With a running view flow: game seconds from the round's end to the flow's next view (the ending), so the HUD's
+	 * closing plays first. 5 s is the closing's fade-out end (FadeOutStart + FadeOutTime of the HUD round end tuning).
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Round", meta = (ClampMin = "0", Units = "s"))
+	float EndingViewDelayS = 5.f;
 };

@@ -755,6 +755,10 @@ float FHudRoundEndState::HudVisibility() const
 	{
 		return FadeOutFrom(*Age, 0.f, Tuning.HudHideTime);
 	}
+	if (bHoldHudHidden)
+	{
+		return 0.f;
+	}
 	return Tuning.HudRevealTime > 0.f ? FHudEase::CubicOut((*Age - Tuning.HudRevealStart) / Tuning.HudRevealTime) : 1.f;
 }
 

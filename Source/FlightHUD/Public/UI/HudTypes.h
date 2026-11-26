@@ -407,6 +407,9 @@ struct FHudFrameInput
 	/** Seconds since the round's countdown reached zero, in game time. Unset: the round has not ended. */
 	TOptional<float> RoundEndAgeS;
 
+	/** The game moves on after the round's closing, so the HUD that follows the round does not come back. */
+	bool bRoundEndHoldsHudHidden = false;
+
 	bool bSettle = false;
 	FHudSettle Settle;
 	TArray<FHudAimRing> Rings;

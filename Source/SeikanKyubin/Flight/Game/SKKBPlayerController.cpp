@@ -198,6 +198,7 @@ void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 		Out.RoundIntroDurationS = RoundClock.GetIntroDurationS();
 		Out.RoundEndAgeS = RoundClock.GetEndAgeS();
 		Out.bRoundWaiting = RoundClock.IsWaitingForRound();
+		Out.bRoundEndHoldsHudHidden = GameState->IsViewFlowRunning();
 	}
 	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{

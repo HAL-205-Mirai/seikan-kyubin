@@ -273,6 +273,9 @@ struct FHudRoundEndState
 	/** Seconds since the countdown reached zero; unset before the end. */
 	TOptional<float> Age;
 
+	/** The game moves on after the closing (the flow's ending view), so the rest of the HUD does not come back. */
+	bool bHoldHudHidden = false;
+
 	void Update(const TOptional<float>& InAge) { Age = InAge; }
 
 	bool IsShown() const;
