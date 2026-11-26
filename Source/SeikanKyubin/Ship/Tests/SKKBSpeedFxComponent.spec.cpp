@@ -6,6 +6,8 @@
 #include "Engine/World.h"
 #include "FlightTestPlayerController.h"
 #include "NiagaraComponent.h"
+#include "NiagaraEmitter.h"
+#include "NiagaraEmitterHandle.h"
 #include "NiagaraSystem.h"
 #include "NiagaraTypes.h"
 #include "Ship/SKKBShipPawn.h"
@@ -148,8 +150,8 @@ void FSKKBSpeedFxComponentSpec::Define()
 		{
 			return;
 		}
-		TestEqual(TEXT("left ribbon spawn rate"), SKKBNiagaraTest::FloatParam(Left, SKKBSpeedFxParams::SpawnRate), 0.f);
-		TestEqual(TEXT("right ribbon spawn rate"), SKKBNiagaraTest::FloatParam(Right, SKKBSpeedFxParams::SpawnRate), 0.f);
+		TestEqual(TEXT("left ribbon spawn count"), SKKBNiagaraTest::IntParam(Left, SKKBSpeedFxParams::TrailSpawnCount), 0);
+		TestEqual(TEXT("right ribbon spawn count"), SKKBNiagaraTest::IntParam(Right, SKKBSpeedFxParams::TrailSpawnCount), 0);
 		TestEqual(TEXT("lines spawn rate"), SKKBNiagaraTest::FloatParam(Dust, SKKBSpeedFxParams::SpawnRate), 0.f);
 	});
 
@@ -172,7 +174,7 @@ void FSKKBSpeedFxComponentSpec::Define()
 		TestTrue(TEXT("lines on the camera"), Dust->GetAttachParent() == Ship->FindComponentByClass<UCameraComponent>());
 	});
 
-	It("gives both trails 60 points a second only while they lay trail", [this]()
+	It("gives both trails one point a frame only while they lay trail", [this]()
 	{
 		if (!SpeedFx)
 		{
@@ -182,12 +184,31 @@ void FSKKBSpeedFxComponentSpec::Define()
 		FSKKBSpeedFxFrame Frame;
 		Frame.bTrailEmit = true;
 		SpeedFx->ApplyFrame(Frame, *Numbers, FVector2D(1.0, 1.0));
-		TestEqual(TEXT("laying, left"), SKKBNiagaraTest::FloatParam(SpeedFx->GetTrail(true), SKKBSpeedFxParams::SpawnRate), 60.f);
-		TestEqual(TEXT("laying, right"), SKKBNiagaraTest::FloatParam(SpeedFx->GetTrail(false), SKKBSpeedFxParams::SpawnRate), 60.f);
+		TestEqual(TEXT("laying, left"), SKKBNiagaraTest::IntParam(SpeedFx->GetTrail(true), SKKBSpeedFxParams::TrailSpawnCount), 1);
+		TestEqual(TEXT("laying, right"), SKKBNiagaraTest::IntParam(SpeedFx->GetTrail(false), SKKBSpeedFxParams::TrailSpawnCount), 1);
 		Frame.bTrailEmit = false;
 		SpeedFx->ApplyFrame(Frame, *Numbers, FVector2D(1.0, 1.0));
-		TestEqual(TEXT("not laying, left"), SKKBNiagaraTest::FloatParam(SpeedFx->GetTrail(true), SKKBSpeedFxParams::SpawnRate), 0.f);
-		TestEqual(TEXT("not laying, right"), SKKBNiagaraTest::FloatParam(SpeedFx->GetTrail(false), SKKBSpeedFxParams::SpawnRate), 0.f);
+		TestEqual(TEXT("not laying, left"), SKKBNiagaraTest::IntParam(SpeedFx->GetTrail(true), SKKBSpeedFxParams::TrailSpawnCount), 0);
+		TestEqual(TEXT("not laying, right"), SKKBNiagaraTest::IntParam(SpeedFx->GetTrail(false), SKKBSpeedFxParams::TrailSpawnCount), 0);
+	});
+
+	It("reapplies TrailSpawnCount after a jump reinitializes the ribbons", [this]()
+	{
+		if (!SpeedFx)
+		{
+			return;
+		}
+		StartShip();
+		FSKKBSpeedFxFrame Frame;
+		Frame.bTrailEmit = false;
+		Frame.bTrailJumped = true;
+		SpeedFx->ApplyFrame(Frame, *Numbers, FVector2D(1.0, 1.0));
+		TestEqual(TEXT("left stays off after a jump"), SKKBNiagaraTest::IntParam(SpeedFx->GetTrail(true), SKKBSpeedFxParams::TrailSpawnCount), 0);
+		TestEqual(TEXT("right stays off after a jump"), SKKBNiagaraTest::IntParam(SpeedFx->GetTrail(false), SKKBSpeedFxParams::TrailSpawnCount), 0);
+		Frame.bTrailEmit = true;
+		SpeedFx->ApplyFrame(Frame, *Numbers, FVector2D(1.0, 1.0));
+		TestEqual(TEXT("left still lays one point a frame"), SKKBNiagaraTest::IntParam(SpeedFx->GetTrail(true), SKKBSpeedFxParams::TrailSpawnCount), 1);
+		TestEqual(TEXT("right still lays one point a frame"), SKKBNiagaraTest::IntParam(SpeedFx->GetTrail(false), SKKBSpeedFxParams::TrailSpawnCount), 1);
 	});
 
 	It("draws the trail at its end width and hands the material the shares that narrow and fade it", [this]()
@@ -387,8 +408,8 @@ void FSKKBSpeedFxComponentSpec::Define()
 
 		TestFalse(TEXT("no controller"), Ship->IsLocallyControlled());
 		TestEqual(TEXT("no lines"), SKKBNiagaraTest::FloatParam(Dust, SKKBSpeedFxParams::SpawnRate), 0.f);
-		TestEqual(TEXT("no left ribbon"), SKKBNiagaraTest::FloatParam(Left, SKKBSpeedFxParams::SpawnRate), 0.f);
-		TestEqual(TEXT("no right ribbon"), SKKBNiagaraTest::FloatParam(Right, SKKBSpeedFxParams::SpawnRate), 0.f);
+		TestEqual(TEXT("no left ribbon"), SKKBNiagaraTest::IntParam(Left, SKKBSpeedFxParams::TrailSpawnCount), 0);
+		TestEqual(TEXT("no right ribbon"), SKKBNiagaraTest::IntParam(Right, SKKBSpeedFxParams::TrailSpawnCount), 0);
 	});
 
 	It("names only user parameters its Niagara systems expose", [this]()
@@ -404,13 +425,14 @@ void FSKKBSpeedFxComponentSpec::Define()
 		{
 			return;
 		}
+		const FNiagaraTypeDefinition& Int = FNiagaraTypeDefinition::GetIntDef();
 		const FNiagaraTypeDefinition& Float = FNiagaraTypeDefinition::GetFloatDef();
 		const FNiagaraTypeDefinition& Color = FNiagaraTypeDefinition::GetColorDef();
 		const FNiagaraTypeDefinition& Vec2 = FNiagaraTypeDefinition::GetVec2Def();
 		const FNiagaraTypeDefinition& Vec3 = FNiagaraTypeDefinition::GetVec3Def();
 
 		const TPair<const FNiagaraTypeDefinition*, FName> TrailParams[] = {
-			{ &Float, SKKBSpeedFxParams::SpawnRate }, { &Float, SKKBSpeedFxParams::Lifetime }, { &Color, SKKBSpeedFxParams::Color },
+			{ &Int, SKKBSpeedFxParams::TrailSpawnCount }, { &Float, SKKBSpeedFxParams::Lifetime }, { &Color, SKKBSpeedFxParams::Color },
 			{ &Float, SKKBSpeedFxParams::TrailWidth }, { &Float, SKKBSpeedFxParams::TrailWidthShare }, { &Float, SKKBSpeedFxParams::TrailLifeShare },
 		};
 		for (const TPair<const FNiagaraTypeDefinition*, FName>& P : TrailParams)
@@ -425,6 +447,36 @@ void FSKKBSpeedFxComponentSpec::Define()
 		for (const TPair<const FNiagaraTypeDefinition*, FName>& P : DustParams)
 		{
 			TestTrue(*FString::Printf(TEXT("NS_SpeedDust exposes %s"), *P.Value.ToString()), SKKBNiagaraTest::Exposes(Dust, *P.Key, P.Value));
+		}
+	});
+
+	It("disables interpolated spawning on NS_ShipTrail so per-frame points never interpolate backward", [this]()
+	{
+		if (!SpeedFx)
+		{
+			return;
+		}
+		StartShip();
+		const UNiagaraSystem* Trail = SpeedFx->GetTrail(true) ? SpeedFx->GetTrail(true)->GetAsset() : nullptr;
+		if (!TestNotNull(TEXT("NS_ShipTrail"), Trail))
+		{
+			return;
+		}
+		const TArray<FNiagaraEmitterHandle>& Handles = Trail->GetEmitterHandles();
+		if (!TestTrue(TEXT("NS_ShipTrail has an emitter"), Handles.Num() > 0))
+		{
+			return;
+		}
+		for (const FNiagaraEmitterHandle& Handle : Handles)
+		{
+			const FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
+			if (TestNotNull(*FString::Printf(TEXT("%s emitter data"), *Handle.GetName().ToString()), Data))
+			{
+				TestFalse(*FString::Printf(TEXT("%s disables interpolated spawning"), *Handle.GetName().ToString()),
+					Data->UsesInterpolatedSpawning());
+				TestEqual(*FString::Printf(TEXT("%s spawn mode is NoInterpolation"), *Handle.GetName().ToString()),
+					Data->InterpolatedSpawnMode, ENiagaraInterpolatedSpawnMode::NoInterpolation);
+			}
 		}
 	});
 }

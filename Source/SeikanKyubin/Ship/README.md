@@ -558,7 +558,7 @@ controlled ship shows them: on any other ship the trails lay no new points and t
 builds its Niagara components at `BeginPlay` — the ribbons on `WingTipLeft`/`WingTipRight`, the lines on the ship's
 camera — so `BP_SKKBShip` needs no resave.
 
-**Wing tip trails.** The ribbons lay 60 points a second. A new point's opacity is `TrailAlpha` (0.3) times a strength:
+**Wing tip trails.** The ribbons lay one point a frame. A new point's opacity is `TrailAlpha` (0.3) times a strength:
 the ship speed's share of the way from `TrailMinSpeedMs` (20 m/s) to `TrailFullSpeedMs` (60 m/s), eased at
 `TrailFollowRate` (10 /s). A point keeps the opacity it was born with. The tips lay points for as long as the strength
 is above 0, so a slowing or stopping ship's trail thins out to nothing instead of ending in a flat cut, and a drift's

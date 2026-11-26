@@ -14,17 +14,18 @@ class USKKBShipTuning;
 /** The user parameters the speed effects' Niagara systems expose. A name the asset lacks does nothing, so a spec checks them. */
 namespace SKKBSpeedFxParams
 {
-	/** Both systems: new particles a second (float), a particle's life in s (float), its colour and alpha (linear colour). */
-	inline const FName SpawnRate(TEXT("User.SpawnRate"));
+	/** Both systems: a particle's life in s (float), its colour and alpha (linear colour). */
 	inline const FName Lifetime(TEXT("User.Lifetime"));
 	inline const FName Color(TEXT("User.Color"));
 
-	/** NS_ShipTrail: floats. Width in cm; the shares are what M_ShipTrail reads. */
+	/** NS_ShipTrail: SpawnCount is points per frame (int32); Width (cm) and the shares M_ShipTrail reads are floats. */
+	inline const FName TrailSpawnCount(TEXT("User.SpawnCount"));
 	inline const FName TrailWidth(TEXT("User.Width"));
 	inline const FName TrailWidthShare(TEXT("User.WidthShare"));
 	inline const FName TrailLifeShare(TEXT("User.LifeShare"));
 
-	/** NS_SpeedDust: SpriteSize is a 2D vector, BoxCenter, BoxSize and FlowDirection vectors, Near and Far floats. Lengths in cm. */
+	/** NS_SpeedDust: SpawnRate is lines a second (float), SpriteSize a 2D vector, BoxCenter/BoxSize/FlowDirection vectors, Near and Far floats. Lengths in cm. */
+	inline const FName SpawnRate(TEXT("User.SpawnRate"));
 	inline const FName DustSpriteSize(TEXT("User.SpriteSize"));
 	inline const FName DustBoxCenter(TEXT("User.BoxCenter"));
 	inline const FName DustBoxSize(TEXT("User.BoxSize"));
