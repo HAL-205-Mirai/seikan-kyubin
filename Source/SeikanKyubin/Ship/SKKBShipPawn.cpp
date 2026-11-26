@@ -32,6 +32,7 @@
 #include "PBDRigidsSolver.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipGlowComponent.h"
+#include "Ship/SKKBShipLightRigComponent.h"
 #include "Ship/SKKBShipLog.h"
 #include "Ship/SKKBShipModelMotionComponent.h"
 #include "Ship/SKKBSpeedFxComponent.h"
@@ -219,6 +220,8 @@ ASKKBShipPawn::ASKKBShipPawn()
 	// Visual only, like the plugin's VisualMesh: the body carries the collision and the mass.
 	ShipModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShipModel->SetGenerateOverlapEvents(false);
+	// Channel 0 takes the stars like the rest of the world; channel 1 takes only the ship's own light rig.
+	ShipModel->LightingChannels.bChannel1 = true;
 
 	// The numbers live in the USKKBShipTuning asset that Tuning points at; the game's class defaults are the
 	// fallback a game-world ship gets when Tuning is empty (ResolveTuningFallback).
@@ -243,7 +246,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 
 	SpeedFx = CreateDefaultSubobject<USKKBSpeedFxComponent>(TEXT("SpeedFx"));
 
-	TunnelFx = CreateDefaultSubobject<USKKBTunnelFxComponent>(TEXT("TunnelFx"));
+	TunnelFx =CreateDefaultSubobject<USKKBTunnelFxComponent>(TEXT("TunnelFx"));
 
 	// The expressway ride ticks before the ship (the component's BeginPlay adds that prerequisite), so the ship's
 	// flight law and the physics step read the frame's flow, pull and hit levers.
@@ -265,8 +268,11 @@ ASKKBShipPawn::ASKKBShipPawn()
 		// Visual only, like ShipModel: the body carries the collision and the mass.
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetGenerateOverlapEvents(false);
+		Part->LightingChannels.bChannel1 = true;
 		Part->SetVisibility(false, false);
 	}
+
+	LightRig = CreateDefaultSubobject<USKKBShipLightRigComponent>(TEXT("LightRig"));
 
 	// One scene component per attach point, named after it, on its row's parent; GetAttachPoint finds it by that
 	// name. Construction places them.
