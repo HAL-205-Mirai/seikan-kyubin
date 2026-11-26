@@ -55,9 +55,9 @@ const FText UHudElementWidget::GetPaletteCategory()
 }
 #endif
 
-FSlateFontInfo UHudElementWidget::ResolveFont(const UFlightHUDWidget& Hud, const FSlateFontInfo& Font) const
+FSlateFontInfo UHudElementWidget::ResolveFont(const UFlightHUDWidget& Hud, const FSlateFontInfo& Font, FName FontRole) const
 {
-	return Font.FontObject ? Font : Hud.WithHudFace(Font);
+	return Font.FontObject ? Font : Hud.WithRoleFace(Font, FontRole);
 }
 
 FSlateFontInfo UHudElementWidget::MakeHudFont(float SizePt, int32 LetterSpacing, bool bOutline)

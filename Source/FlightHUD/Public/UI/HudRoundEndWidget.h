@@ -35,11 +35,20 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo SubtitleFont;
 
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName SubtitleFontRole = TEXT("Subtitle");
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo TitleFont;
 
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName TitleFontRole = TEXT("Display");
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo MessageFont;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName MessageFontRole = TEXT("Action");
 
 	UPROPERTY(EditAnywhere, Category = "HUD|Color")
 	FLinearColor TextColor = FLinearColor::White;

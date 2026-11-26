@@ -119,7 +119,7 @@ void UHudAimOverlayWidget::PaintTrackFrame(const UFlightHUDWidget& Hud, FHudPain
 	RightBracket.Add(FVector2f(Right - 2.f * Corner, Bottom));
 	Painter.Lines(Layer, MoveTemp(RightBracket), Color, Thickness);
 
-	FSlateFontInfo Label = ResolveFont(Hud, TrackLabelFont);
+	FSlateFontInfo Label = ResolveFont(Hud, TrackLabelFont, TrackLabelFontRole);
 	Label.Size = M.FontSize(Label.Size);
 	Painter.TextCenter(Layer, TEXT("TRACK"), Label, FVector2f(Center.X, Center.Y - M.DesignLen(89.25f)), TrackLabelColor);
 }

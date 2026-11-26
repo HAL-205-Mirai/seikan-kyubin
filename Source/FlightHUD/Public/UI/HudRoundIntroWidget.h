@@ -45,14 +45,26 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo SubtitleFont;
 
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName SubtitleFontRole = TEXT("Subtitle");
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo TitleFont;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName TitleFontRole = TEXT("Display");
 
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo TimeLimitFont;
 
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName TimeLimitFontRole = TEXT("Action");
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo HintFont;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName HintFontRole = TEXT("Hint");
 
 	UPROPERTY(EditAnywhere, Category = "HUD|Color")
 	FLinearColor TextColor = FLinearColor::White;

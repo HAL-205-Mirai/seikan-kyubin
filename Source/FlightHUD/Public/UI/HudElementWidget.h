@@ -40,8 +40,8 @@ protected:
 	/** True for every element the round opening and closing hide and then fade in. */
 	virtual bool FollowsHudReveal() const { return true; }
 
-	/** The owner's font unless this font names its own Font Family. */
-	FSlateFontInfo ResolveFont(const UFlightHUDWidget& Hud, const FSlateFontInfo& Font) const;
+	/** Font as set when it names its own Font Family; otherwise with the family the owner gives FontRole (no role: the HUD font). */
+	FSlateFontInfo ResolveFont(const UFlightHUDWidget& Hud, const FSlateFontInfo& Font, FName FontRole = NAME_None) const;
 
 	/** Size in points, tracking in 1/1000 em; an outlined role gets a one-unit background outline. */
 	static FSlateFontInfo MakeHudFont(float SizePt, int32 LetterSpacing, bool bOutline);

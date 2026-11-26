@@ -53,4 +53,7 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo BannerFont;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName BannerFontRole = TEXT("Headline");
 };

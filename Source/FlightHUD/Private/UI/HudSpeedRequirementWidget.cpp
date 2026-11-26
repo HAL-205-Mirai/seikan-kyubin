@@ -141,7 +141,7 @@ void UHudSpeedRequirementWidget::PaintElement(const UFlightHUDWidget& Hud, FHudP
 	}
 	const FHudSpeedRequirement& Requirement = State.Shown;
 	const FText Threshold = FText::AsNumber(FMath::RoundToInt(Requirement.ThresholdSpeed));
-	const FSlateFontInfo Message = ResolveFont(Hud, MessageFont);
+	const FSlateFontInfo Message = ResolveFont(Hud, MessageFont, MessageFontRole);
 
 	if (const float Opacity = State.Intro.Opacity; Opacity > 0.f)
 	{
@@ -149,13 +149,13 @@ void UHudSpeedRequirementWidget::PaintElement(const UFlightHUDWidget& Hud, FHudP
 	}
 	if (const float Opacity = State.Bar.Opacity; Opacity > 0.f)
 	{
-		Painter.TextCenter(Layer, FText::Format(TitleFormat, Threshold).ToString(), ResolveFont(Hud, TitleFont), Place(CenterX, TitleY), Faded(TitleColor, Opacity));
+		Painter.TextCenter(Layer, FText::Format(TitleFormat, Threshold).ToString(), ResolveFont(Hud, TitleFont, TitleFontRole), Place(CenterX, TitleY), Faded(TitleColor, Opacity));
 		PaintBar(State, Hud.GetFrame().Speed, Painter, Layer, Place, Opacity);
 	}
 	if (const float Opacity = State.Alert.Opacity; Opacity > 0.f)
 	{
 		const FText Seconds = FText::FromString(FString::Printf(TEXT("%.1f"), State.ShownGraceLeftS));
-		Painter.TextCenter(Layer, FText::Format(AlertFormat, Seconds).ToString(), ResolveFont(Hud, AlertFont), Place(CenterX, AlertY), Faded(WarningColor, Opacity));
+		Painter.TextCenter(Layer, FText::Format(AlertFormat, Seconds).ToString(), ResolveFont(Hud, AlertFont, AlertFontRole), Place(CenterX, AlertY), Faded(WarningColor, Opacity));
 	}
 	if (const float Opacity = State.Failed.Opacity; Opacity > 0.f)
 	{

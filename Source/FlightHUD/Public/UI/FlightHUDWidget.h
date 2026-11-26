@@ -193,6 +193,12 @@ public:
 	/** FontInfo with the HUD font as its family; the engine font when Font is not set. */
 	FSlateFontInfo WithHudFace(FSlateFontInfo FontInfo) const;
 
+	/**
+	 * FontInfo with the family and typeface that a style gives Role; size, letter spacing and outline stay. This HUD has
+	 * no styles: every role, and no role, gives the HUD font.
+	 */
+	virtual FSlateFontInfo WithRoleFace(FSlateFontInfo FontInfo, FName Role) const;
+
 	/** The UMG designer never ticks a widget (Widget.h:1032), so the elements call this from their paint; it runs once a frame. */
 	void TickInDesigner();
 
@@ -224,6 +230,12 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Theme")
 	TObjectPtr<UFont> Font;
 
+	UPROPERTY(EditAnywhere, Category = "HUD|Theme", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName ModeTextFontRole = TEXT("Hint");
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Theme", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName StatusTextFontRole = TEXT("Hint");
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Height")
 	EHudHeightMode HeightMode = EHudHeightMode::Offset;
 
@@ -248,11 +260,11 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UHudScoreWidget> Score;
 
-	/** Size and colour are set on the text block; its family is replaced with the HUD font. */
+	/** Size and colour are set on the text block; its family is replaced with the family of Mode Text Font Role. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> ModeText;
 
-	/** Size and colour are set on the text block; its family is replaced with the HUD font. */
+	/** Size and colour are set on the text block; its family is replaced with the family of Status Text Font Role. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusText;
 

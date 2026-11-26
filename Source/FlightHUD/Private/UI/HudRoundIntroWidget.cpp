@@ -39,11 +39,11 @@ void UHudRoundIntroWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter
 	{
 		return;
 	}
-	Painter.TextCenter(Layer, Subtitle.ToString(), ResolveFont(Hud, SubtitleFont), Place(RoundIntroCenterX, RoundIntroSubtitleY),
+	Painter.TextCenter(Layer, Subtitle.ToString(), ResolveFont(Hud, SubtitleFont, SubtitleFontRole), Place(RoundIntroCenterX, RoundIntroSubtitleY),
 		TextColor.CopyWithNewOpacity(TextColor.A * Intro.SubtitleOpacity()));
 	PaintTitle(Hud, Painter, Layer, Place);
 	PaintTimeLimit(Hud, Painter, Layer, Place);
-	Painter.TextCenter(Layer, Hint.ToString(), ResolveFont(Hud, HintFont), Place(RoundIntroCenterX, RoundIntroHintY),
+	Painter.TextCenter(Layer, Hint.ToString(), ResolveFont(Hud, HintFont, HintFontRole), Place(RoundIntroCenterX, RoundIntroHintY),
 		TextColor.CopyWithNewOpacity(TextColor.A * Intro.HintOpacity()));
 }
 
@@ -51,7 +51,7 @@ void UHudRoundIntroWidget::PaintTitle(const UFlightHUDWidget& Hud, FHudPainter& 
 {
 	const FHudRoundIntroState& Intro = Hud.GetRoundIntro();
 	const FString Text = Title.ToString();
-	const FSlateFontInfo Font = ResolveFont(Hud, TitleFont);
+	const FSlateFontInfo Font = ResolveFont(Hud, TitleFont, TitleFontRole);
 	const FVector2f Shake = Intro.TitleShakeOffset();
 	const FVector2f Center = Place(RoundIntroCenterX + Shake.X, RoundIntroTitleY + Shake.Y);
 
@@ -71,7 +71,7 @@ void UHudRoundIntroWidget::PaintTitle(const UFlightHUDWidget& Hud, FHudPainter& 
 void UHudRoundIntroWidget::PaintTimeLimit(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FPlacement& Place) const
 {
 	const FLinearColor Color = TextColor.CopyWithNewOpacity(TextColor.A * Hud.GetRoundIntro().InfoOpacity());
-	const FSlateFontInfo Font = ResolveFont(Hud, TimeLimitFont);
+	const FSlateFontInfo Font = ResolveFont(Hud, TimeLimitFont, TimeLimitFontRole);
 	const FString Text = TimeLimitLabel.ToString() + FHudFormat::TimeLimit(Hud.GetFrame().RoundDurationS);
 	const FVector2f TextSize = Painter.Measure(Text, Font);
 	const float IconSide = TextSize.Y * RoundIntroIconHeightShare;

@@ -79,6 +79,11 @@ FSlateFontInfo UFlightHUDWidget::WithHudFace(FSlateFontInfo FontInfo) const
 	return FontInfo;
 }
 
+FSlateFontInfo UFlightHUDWidget::WithRoleFace(FSlateFontInfo FontInfo, FName Role) const
+{
+	return WithHudFace(MoveTemp(FontInfo));
+}
+
 void UFlightHUDWidget::SetDataSource(UHudDataSource* InDataSource)
 {
 	DataSource = InDataSource;
@@ -100,13 +105,15 @@ void UFlightHUDWidget::NativePreConstruct()
 
 void UFlightHUDWidget::ApplyFontToTextBlocks()
 {
-	for (UTextBlock* const Text : { ModeText.Get(), StatusText.Get() })
+	const auto ApplyRoleFace = [this](UTextBlock* Text, FName Role)
 	{
 		if (Text)
 		{
-			Text->SetFont(WithHudFace(Text->GetFont()));
+			Text->SetFont(WithRoleFace(Text->GetFont(), Role));
 		}
-	}
+	};
+	ApplyRoleFace(ModeText, ModeTextFontRole);
+	ApplyRoleFace(StatusText, StatusTextFontRole);
 }
 
 bool UFlightHUDWidget::IsPreview() const

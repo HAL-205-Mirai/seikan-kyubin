@@ -27,8 +27,8 @@ UHudRoundTimerWidget::UHudRoundTimerWidget()
 
 void UHudRoundTimerWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry, const FPlacement& Place) const
 {
-	const FSlateFontInfo LabelInfo = ResolveFont(Hud, LabelFont);
-	const FSlateFontInfo ValueInfo = ResolveFont(Hud, ValueFont);
+	const FSlateFontInfo LabelInfo = ResolveFont(Hud, LabelFont, LabelFontRole);
+	const FSlateFontInfo ValueInfo = ResolveFont(Hud, ValueFont, ValueFontRole);
 	const FString LabelText = Label.ToString();
 	const FString ValueText = FHudFormat::RoundTime(Hud.GetFrame().RoundTimeLeftS);
 

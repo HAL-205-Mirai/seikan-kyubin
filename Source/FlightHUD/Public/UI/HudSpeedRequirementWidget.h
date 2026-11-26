@@ -173,10 +173,19 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo TitleFont;
 
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName TitleFontRole = TEXT("Action");
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo AlertFont;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName AlertFontRole = TEXT("Action");
 
 	/** The intro and the failure text. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo MessageFont;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName MessageFontRole = TEXT("Headline");
 };

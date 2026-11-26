@@ -32,10 +32,10 @@ void UHudRoundEndWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& 
 	{
 		return;
 	}
-	Painter.TextCenter(Layer, Subtitle.ToString(), ResolveFont(Hud, SubtitleFont), Place(RoundEndCenterX, RoundEndSubtitleY),
+	Painter.TextCenter(Layer, Subtitle.ToString(), ResolveFont(Hud, SubtitleFont, SubtitleFontRole), Place(RoundEndCenterX, RoundEndSubtitleY),
 		TextColor.CopyWithNewOpacity(TextColor.A * End.SubtitleOpacity()));
 	PaintTitle(Hud, Painter, Layer, Place);
-	Painter.TextCenter(Layer, Message.ToString(), ResolveFont(Hud, MessageFont), Place(RoundEndCenterX, RoundEndMessageY),
+	Painter.TextCenter(Layer, Message.ToString(), ResolveFont(Hud, MessageFont, MessageFontRole), Place(RoundEndCenterX, RoundEndMessageY),
 		TextColor.CopyWithNewOpacity(TextColor.A * End.MessageOpacity()));
 }
 
@@ -43,7 +43,7 @@ void UHudRoundEndWidget::PaintTitle(const UFlightHUDWidget& Hud, FHudPainter& Pa
 {
 	const FHudRoundEndState& End = Hud.GetRoundEnd();
 	const FString Text = Title.ToString();
-	const FSlateFontInfo Font = ResolveFont(Hud, TitleFont);
+	const FSlateFontInfo Font = ResolveFont(Hud, TitleFont, TitleFontRole);
 	const FVector2f Shake = End.TitleShakeOffset();
 	const FVector2f Center = Place(RoundEndCenterX + Shake.X, RoundEndTitleY + Shake.Y);
 

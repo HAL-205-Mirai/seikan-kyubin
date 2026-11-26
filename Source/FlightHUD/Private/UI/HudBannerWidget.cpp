@@ -50,7 +50,7 @@ void UHudBannerWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pa
 	}
 	const FHudBannerLook& Look = LookOf(*Banner.Kind);
 	const FString Text = Look.Text.ToString();
-	const FSlateFontInfo Font = ResolveFont(Hud, BannerFont);
+	const FSlateFontInfo Font = ResolveFont(Hud, BannerFont, BannerFontRole);
 	const FVector2f Shake = Banner.ShakeOffset();
 	const FVector2f Center = Place(BannerCenterX + Shake.X, BannerCenterY + Shake.Y);
 	const auto Faded = [&Look](float Opacity) { return Look.Color.CopyWithNewOpacity(Look.Color.A * Opacity); };
