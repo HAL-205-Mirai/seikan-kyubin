@@ -76,10 +76,8 @@ struct VIEWFLOW_API FViewFlowMenuSceneInstance
 
 	FTransform Anchor = FTransform::Identity;
 
+	/** Loads the level and blocks until it is visible, so the first frame already shows it. */
 	bool Load(UObject* WorldContextOwner, const FViewFlowMenuScene& Settings, const FTransform& Home);
-
-	/** True from Load until the level is visible or has failed to load. */
-	bool IsStreamingIn() const;
 
 	/** The actors of the loaded level; empty until it has loaded. */
 	void CollectActors(TArray<AActor*>& OutActors) const;

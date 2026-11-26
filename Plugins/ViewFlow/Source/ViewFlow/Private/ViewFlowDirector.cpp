@@ -105,6 +105,8 @@ void AViewFlowDirector::BeginPlay()
 			UI->AttachDirector(*this);
 		}
 	}
+	// The renderer draws a newly added level correctly only from its second frame, so the level loads before the first one.
+	LoadMenuLevel();
 	Run.Phase = EViewFlowPhase::Starting;
 }
 
@@ -147,14 +149,6 @@ void AViewFlowDirector::TickAdvance(const float DeltaSeconds)
 	if (Run.Phase == EViewFlowPhase::Starting)
 	{
 		if (!GetSubject())
-		{
-			return;
-		}
-		if (!MenuScene.Streaming)
-		{
-			LoadMenuLevel();
-		}
-		if (MenuScene.IsStreamingIn())
 		{
 			return;
 		}

@@ -29,26 +29,9 @@ bool FViewFlowMenuSceneInstance::Load(UObject* WorldContextOwner, const FViewFlo
 		return false;
 	}
 	Anchor = Home;
-	UE_LOG(LogViewFlow, Log, TEXT("Loading the menu level '%s' at %s."), *Settings.Level.ToString(), *LevelTransform.GetLocation().ToString());
+	WorldContextOwner->GetWorld()->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+	UE_LOG(LogViewFlow, Log, TEXT("Loaded the menu level '%s' at %s."), *Settings.Level.ToString(), *LevelTransform.GetLocation().ToString());
 	return true;
-}
-
-bool FViewFlowMenuSceneInstance::IsStreamingIn() const
-{
-	if (!Streaming)
-	{
-		return false;
-	}
-	switch (Streaming->GetLevelStreamingState())
-	{
-	case ELevelStreamingState::Unloaded:
-	case ELevelStreamingState::Loading:
-	case ELevelStreamingState::LoadedNotVisible:
-	case ELevelStreamingState::MakingVisible:
-		return true;
-	default:
-		return false;
-	}
 }
 
 void FViewFlowMenuSceneInstance::CollectActors(TArray<AActor*>& OutActors) const
