@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Camera/CameraComponent.h"
 #include "FlightBodyParams.h"
 #include "FlightChaseCamera.h"
 #include "FlightControlParams.h"
