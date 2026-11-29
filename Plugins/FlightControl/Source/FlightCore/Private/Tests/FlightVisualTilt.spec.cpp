@@ -19,10 +19,10 @@ BEGIN_DEFINE_SPEC(FFlightVisualTiltSpec, "FlightControl.Core.FlightVisualTilt",
 	}
 
 	/** A control-frame vector carried through the tilt: into the mesh frame, rotated by MeshRotation, back out. */
-	FVector Tilted(const FFlightVisualTilt& Tilt, const FVector& V) const
+	FVector Tilted(const FFlightVisualTilt& Tilt, const FVector& V, const FQuat& Offset = FQuat::Identity) const
 	{
 		const FQuat MeshFromControl = FlightCoreMath::MeshFromControl(P);
-		return MeshFromControl.UnrotateVector(Tilt.MeshRotation(P).RotateVector(MeshFromControl.RotateVector(V)));
+		return MeshFromControl.UnrotateVector(Tilt.MeshRotation(P, Offset).RotateVector(MeshFromControl.RotateVector(V)));
 	}
 
 END_DEFINE_SPEC(FFlightVisualTiltSpec)
@@ -169,6 +169,30 @@ void FFlightVisualTiltSpec::Define()
 		Tilt.RollDeg = 70.f;
 		Tilt.PitchDeg = 20.f;
 		TestTrue(TEXT("right wing"), Tilted(Tilt, FVector::RightVector).Equals(FVector(Sin20 * Sin70, Cos70, -Cos20 * Sin70), 1e-6));
+	});
+
+	It("leaves the rotation unchanged with an identity offset", [this]()
+	{
+		P.MeshYawOffsetDeg = 90.f;
+		FFlightVisualTilt Tilt;
+		Tilt.RollDeg = 30.f;
+		Tilt.PitchDeg = 15.f;
+		const FQuat Plain = Tilt.MeshRotation(P);
+		const FQuat WithIdentity = Tilt.MeshRotation(P, FQuat::Identity);
+		TestTrue(TEXT("bit for bit"), Plain.X == WithIdentity.X && Plain.Y == WithIdentity.Y && Plain.Z == WithIdentity.Z && Plain.W == WithIdentity.W);
+	});
+
+	It("applies the offset after the tilt: a roll offset turns about the pitched nose", [this]()
+	{
+		const double Sin20 = FMath::Sin(FMath::DegreesToRadians(20.0));
+		const double Cos20 = FMath::Cos(FMath::DegreesToRadians(20.0));
+		P.MeshYawOffsetDeg = 90.f;
+		FFlightVisualTilt Tilt;
+		Tilt.PitchDeg = 20.f;
+		// Roll right is negative about the nose, as in MeshRotation.
+		const FQuat RollRight90(FVector::ForwardVector, FMath::DegreesToRadians(-90.0));
+		TestTrue(TEXT("the nose stays pitched"), Tilted(Tilt, FVector::ForwardVector, RollRight90).Equals(FVector(Cos20, 0.0, Sin20), 1e-6));
+		TestTrue(TEXT("the right wing drops along minus the pitched up axis"), Tilted(Tilt, FVector::RightVector, RollRight90).Equals(FVector(Sin20, 0.0, -Cos20), 1e-6));
 	});
 
 	It("treats a negative model limit as no tilt", [this]()

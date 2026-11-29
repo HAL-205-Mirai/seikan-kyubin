@@ -35,11 +35,11 @@ void FFlightVisualTilt::Update(const FFlightCommand& Cmd, float BodyPitchDeg, fl
 	PitchDeg = FMath::Clamp(PitchDeg, Lo, Hi);
 }
 
-FQuat FFlightVisualTilt::MeshRotation(const FFlightBodyParams& P) const
+FQuat FFlightVisualTilt::MeshRotation(const FFlightBodyParams& P, const FQuat& ControlFrameOffset) const
 {
 	// Pitch up and roll right are both negative about their axes (see FlightCoreMath::PilotRatesToAngVel). Pitch is the outer
 	// rotation, so the roll turns about the nose after the pitch has raised it.
 	const FQuat Tilt = FQuat(FVector::RightVector, FMath::DegreesToRadians(-PitchDeg)) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-RollDeg));
 	const FQuat C = FlightCoreMath::MeshFromControl(P);
-	return C * Tilt * C.Inverse();
+	return C * (Tilt * ControlFrameOffset) * C.Inverse();
 }
