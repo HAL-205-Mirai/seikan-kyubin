@@ -28,10 +28,16 @@ public:
 
 	void StampDateTime(const FDateTime& DateTime);
 
+	/** Writes the score in the flight HUD's format into the score text. */
+	void StampScore(double TotalScore);
+
 	/** Writes the theme colours to the barcode, the QR block and the tear line. */
 	void ApplyTheme();
 
 protected:
+	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_ScoreValue;
+
 	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_DateValue;
 

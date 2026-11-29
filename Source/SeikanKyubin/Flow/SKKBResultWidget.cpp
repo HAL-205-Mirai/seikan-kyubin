@@ -2,6 +2,8 @@
 
 #include "Components/Button.h"
 #include "Flow/SKKBResultCardWidget.h"
+#include "Score/SKKBScoreComponent.h"
+#include "Ship/SKKBShipPawn.h"
 #include "UI/Button/SKKBButtonWidget.h"
 #include "ViewFlowLibrary.h"
 
@@ -12,6 +14,10 @@ void USKKBResultWidget::SetFlowReveal_Implementation(float Progress, bool bInter
 	if (bRevealStarts && Card)
 	{
 		Card->StampTime();
+		if (const ASKKBShipPawn* Ship = ASKKBShipPawn::GetPlayerShip(this))
+		{
+			Card->StampScore(Ship->GetScoreComponent()->GetSnapshot().TotalScore);
+		}
 	}
 }
 
