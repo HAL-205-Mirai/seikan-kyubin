@@ -6,6 +6,7 @@
 #include "SKKBShipAttachPoints.h"
 #include "SKKBShipModuleComponent.h"
 #include "SKKBShipTuning.h"
+#include "ViewFlowInterfaces.h"
 #include "SKKBShipPawn.generated.h"
 
 class ACargoRing;
@@ -67,12 +68,18 @@ enum class ESKKBShipPart : uint8
  * on a wing (follows its swing too).
  */
 UCLASS(Blueprintable)
-class SEIKANKYUBIN_API ASKKBShipPawn : public AFlightShipPawn
+class SEIKANKYUBIN_API ASKKBShipPawn : public AFlightShipPawn, public IViewFlowControllable
 {
 	GENERATED_BODY()
 
 public:
 	ASKKBShipPawn();
+
+	/** The view flow takes the ship over: every input blocked, the speed left to SetFlowSpeedScale. */
+	virtual void SetFlowControlled_Implementation(bool bControlled) override;
+
+	/** Holds the speed at Scale times the speed the ship had when the flow took it over. */
+	virtual void SetFlowSpeedScale_Implementation(float Scale) override;
 
 	/** Player 0's ship; nullptr without a world, a player controller, or an SKKB ship as the pawn. */
 	UFUNCTION(BlueprintPure, Category = "Ship", meta = (WorldContext = "WorldContextObject"))
@@ -379,6 +386,9 @@ protected:
 	virtual void NotifyControllerChanged() override;
 
 private:
+	/** The speed when the view flow took the ship over, m/s; SetFlowSpeedScale scales it. */
+	float FlowEntrySpeedMs = 0.f;
+
 	/** The one physics callback: planets and stars first, then the world boundary. Made in BeginPlay, freed in EndPlay. */
 	FSKKBShipContactCallback* ContactCallback = nullptr;
 	/** The game side of the planet contact: the body tokens the physics side's contacts are matched to. Made with the callback. */
