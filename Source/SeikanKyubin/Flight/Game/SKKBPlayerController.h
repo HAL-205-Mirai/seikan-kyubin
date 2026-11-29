@@ -10,6 +10,8 @@ class UFlightGraphicsSettings;
 class UInputAction;
 class UInputMappingContext;
 class UPauseMenuWidget;
+class UDeliveryEventsComponent;
+struct FDeliveryFact;
 
 /**
  * Owns the pause menu. IA_Pause (in IMC_Global, above the ship's contexts) toggles it; while it is open
@@ -68,6 +70,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
@@ -94,7 +97,14 @@ protected:
 private:
 	void TogglePauseMenu();
 
+	/** Queues the HUD banner of this player's pickups and deliveries until the next GatherHudFrame. */
+	void HandleDeliveryFact(const FDeliveryFact& Fact);
+
 	bool bAimHeld = false;
+
+	TWeakObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
+	FDelegateHandle DeliveryFactHandle;
+	TArray<EHudBannerKind> PendingHudBanners;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPauseMenuWidget> PauseMenu;
