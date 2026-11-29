@@ -1,5 +1,6 @@
 #include "SeikanKyubinEditor.h"
 
+#include "Delivery/World/ShootingGateShapeComponent.h"
 #include "Editor/UnrealEdEngine.h"
 #include "Expressway/SKKBExpresswayShapeHandles.h"
 #include "Modules/ModuleManager.h"
@@ -7,6 +8,7 @@
 #include "SKKBExpresswayShapeVisualizer.h"
 #include "SKKBExpresswayTuningCustomization.h"
 #include "SKKBScoreTuningCustomization.h"
+#include "SKKBShootingGateVisualizer.h"
 #include "SKKBShipTuningCustomization.h"
 #include "UnrealEdGlobals.h"
 
@@ -27,6 +29,8 @@ void FSeikanKyubinEditorModule::StartupModule()
 	{
 		GUnrealEd->RegisterComponentVisualizer(USKKBExpresswayShapeHandles::StaticClass()->GetFName(),
 			MakeShared<FSKKBExpresswayShapeVisualizer>());
+		GUnrealEd->RegisterComponentVisualizer(UShootingGateShapeComponent::StaticClass()->GetFName(),
+			MakeShared<FSKKBShootingGateVisualizer>());
 	}
 }
 
@@ -36,6 +40,7 @@ void FSeikanKyubinEditorModule::ShutdownModule()
 	if (GUnrealEd)
 	{
 		GUnrealEd->UnregisterComponentVisualizer(USKKBExpresswayShapeHandles::StaticClass()->GetFName());
+		GUnrealEd->UnregisterComponentVisualizer(UShootingGateShapeComponent::StaticClass()->GetFName());
 	}
 
 	if (FModuleManager::Get().IsModuleLoaded(TEXT("PropertyEditor")))
