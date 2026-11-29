@@ -14,10 +14,11 @@ void USKKBResultCardWidgetTestDouble::Assemble()
 	Txt_DateValue = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Txt_DateValue"));
 	Txt_TimeValue = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Txt_TimeValue"));
 	Txt_SlipValue = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Txt_SlipValue"));
+	Txt_ScoreValue = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Txt_ScoreValue"));
 	Img_Barcode = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_Barcode"));
 	Img_Qr = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_Qr"));
 	Img_TearLine = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_TearLine"));
-	for (UWidget* Part : TArray<UWidget*>{ Txt_DateValue, Txt_TimeValue, Txt_SlipValue, Img_Barcode, Img_Qr, Img_TearLine })
+	for (UWidget* Part : TArray<UWidget*>{ Txt_DateValue, Txt_TimeValue, Txt_SlipValue, Txt_ScoreValue, Img_Barcode, Img_Qr, Img_TearLine })
 	{
 		Column->AddChild(Part);
 	}

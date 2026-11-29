@@ -13,4 +13,8 @@ public:
 	/** FDateTime::ToFormattedString: %a weekday, %b month, %e day, %H hour, %M minute; other characters are kept. */
 	UFUNCTION(BlueprintPure, Category="Text")
 	static FText FormatDateTime(const FDateTime& DateTime, const FString& Format);
+
+	/** The score as the flight HUD writes it: floored, with thousands separators. */
+	UFUNCTION(BlueprintPure, Category="Text")
+	static FText FormatScore(double Score);
 };

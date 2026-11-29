@@ -57,9 +57,18 @@ void FSKKBResultCardWidgetSpec::Define()
 			TestTrue(TEXT("time written"), Card->Txt_TimeValue->GetText().ToString().EndsWith(TEXT(" JST")));
 		});
 
+		It("writes the score floored, with thousands separators", [this]()
+		{
+			USKKBResultCardWidgetTestDouble* Card = MakeCard();
+			Card->StampScore(123456.7);
+			TestEqual(TEXT("score"), Card->Txt_ScoreValue->GetText().ToString(), FString(TEXT("123,456")));
+		});
+
 		It("does nothing for a part the widget blueprint does not have", [this]()
 		{
 			USKKBResultCardWidgetTestDouble* Card = MakeCard();
+			Card->Txt_ScoreValue = nullptr;
+			Card->StampScore(1.0);
 			Card->Txt_DateValue = nullptr;
 			Card->Txt_TimeValue = nullptr;
 			Card->Txt_SlipValue = nullptr;
