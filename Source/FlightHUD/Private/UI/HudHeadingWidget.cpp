@@ -7,7 +7,7 @@
 
 namespace
 {
-	constexpr float CenterX = 480.f;
+	constexpr float HeadingCenterX = 480.f;
 	constexpr float RulerHalfWidth = 140.6f;
 	constexpr float SlotDegrees = 9.f;
 	constexpr float CaretTipY = 84.4f;
@@ -47,7 +47,7 @@ void UHudHeadingWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& P
 	const float Last = FMath::FloorToFloat((Yaw + HalfSpanDegrees) / SlotDegrees) * SlotDegrees;
 	for (float Value = First; Value <= Last + KINDA_SMALL_NUMBER; Value += SlotDegrees)
 	{
-		const float X = CenterX + FHudMath::Wrap180(Value - Yaw) * PixelsPerDegree;
+		const float X = HeadingCenterX + FHudMath::Wrap180(Value - Yaw) * PixelsPerDegree;
 		const float Remainder = FMath::Fmod(FMath::Fmod(Value, 45.f) + 45.f, 45.f);
 		const bool bMajor = FMath::Abs(Remainder) < 0.01f || FMath::Abs(Remainder - 45.f) < 0.01f;
 		Painter.Lines(Layer, { Place(X, TickBaseY), Place(X, bMajor ? MajorTopY : TickBaseY - MinorTickLength) }, bMajor ? TickColor : TickColor.CopyWithNewOpacity(TickColor.A * 0.65f), TickThickness);
@@ -59,9 +59,9 @@ void UHudHeadingWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& P
 		}
 	}
 
-	Painter.TextCenter(Layer, FHudFormat::Heading(Frame.HeadingDeg), ResolveFont(Hud, HeadingFont), Place(CenterX, 48.f), HeadingColor);
+	Painter.TextCenter(Layer, FHudFormat::Heading(Frame.HeadingDeg), ResolveFont(Hud, HeadingFont), Place(HeadingCenterX, 48.f), HeadingColor);
 
-	const FVector2f Tip = Place(CenterX, CaretTipY);
+	const FVector2f Tip = Place(HeadingCenterX, CaretTipY);
 	const TArray<FVector2f> Caret = { Tip + FVector2f(-5.f, 6.1f), Tip + FVector2f(5.f, 6.1f), Tip };
 	Painter.Fill(Layer, Caret, CaretFillColor);
 	Painter.ClosedLoop(Layer, Caret, CaretLineColor, CaretThickness);
