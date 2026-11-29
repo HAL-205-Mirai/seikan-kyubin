@@ -203,6 +203,8 @@ namespace
 		{ TEXT("SharpTurnCooldownSeconds"), TEXT("SharpTurn"), nullptr },
 		{ TEXT("Drift"), TEXT("Drift"), nullptr },
 		{ TEXT("Delivery"), TEXT("Delivery"), nullptr },
+		{ TEXT("DeliveryRuleFailedScale"), TEXT("Delivery"), nullptr },
+		{ TEXT("GateDeliveryScoreScale"), TEXT("Delivery"), nullptr },
 		{ TEXT("EnergyMax"), TEXT("Energy"), nullptr },
 		{ TEXT("AfterburnerEnergyCost"), TEXT("Energy"), nullptr },
 	};
