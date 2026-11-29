@@ -267,36 +267,17 @@ void ACargoRing::FollowAttachParentWithLag(const float DeltaSeconds)
 	// The tilt never passes 90 degrees, so its Euler angles lag one by one without gimbal trouble.
 	const FQuat FlightDirection = Ship->GetRootComponent()->GetComponentQuat();
 	const FRotator Tilt = (FlightDirection.Inverse() * AttachParent->GetComponentQuat()).Rotator();
-	const FVector Target = AttachParent->GetComponentLocation();
-	const float ShipSpeed = Ship->GetVelocity().Size();
-	if (!LaggedLocation)
+	if (!PositionOffset.LastAnchorVelocity)
 	{
-		LaggedLocation = Target;
-		LaggedSpeed = ShipSpeed;
 		LaggedPitchDeg = Tilt.Pitch;
 		LaggedRollDeg = Tilt.Roll;
 	}
 	LaggedPitchDeg += FMath::FindDeltaAngleDegrees(LaggedPitchDeg, Tilt.Pitch) * GetLagFollowAlpha(PitchLagS, DeltaSeconds);
 	LaggedRollDeg += FMath::FindDeltaAngleDegrees(LaggedRollDeg, Tilt.Roll) * GetLagFollowAlpha(RollLagS, DeltaSeconds);
 
-	LaggedLocation = PursueTarget(*LaggedLocation, Target, ShipSpeed, DeltaSeconds);
-	SetActorLocationAndRotation(*LaggedLocation, FlightDirection * FRotator(LaggedPitchDeg, Tilt.Yaw, LaggedRollDeg).Quaternion());
-}
-
-FVector ACargoRing::PursueTarget(const FVector& From, const FVector& Target, const float ShipSpeed, const float DeltaSeconds)
-{
-	if (PositionLagS <= 0.f)
-	{
-		LaggedSpeed = ShipSpeed;
-		return Target;
-	}
-	// Straight at the ship's centre at the ship's lagged speed plus a catch-up share of the gap: a steady flight first
-	// leaves the ring behind, then the gap speeds it up until it rides on the centre.
-	LaggedSpeed += (ShipSpeed - LaggedSpeed) * GetLagFollowAlpha(PositionLagS, DeltaSeconds);
-	const FVector ToTarget = Target - From;
-	const double StepCm = (LaggedSpeed + ToTarget.Size() / PositionLagS) * DeltaSeconds;
-	const FVector Pursued = From + ToTarget.GetClampedToMaxSize(StepCm);
-	return Target + (Pursued - Target).GetClampedToMaxSize(MaxPositionLagCm);
+	const FVector OffPoint = PositionOffset.Step(Ship->GetVelocity(), PositionSpringHz, PositionDampingRatio, MaxPositionLagCm, DeltaSeconds);
+	SetActorLocationAndRotation(AttachParent->GetComponentLocation() + OffPoint,
+		FlightDirection * FRotator(LaggedPitchDeg, Tilt.Yaw, LaggedRollDeg).Quaternion());
 }
 
 float ACargoRing::GetRespaceAlpha() const
