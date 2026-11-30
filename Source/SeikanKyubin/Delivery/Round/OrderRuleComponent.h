@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Delivery/Orders/DeliveryTypes.h"
+#include "FlightShipEvents.h"
 #include "OrderRuleComponent.generated.h"
 
 class APawn;
@@ -12,8 +13,8 @@ class UOrderBoardComponent;
 struct FDeliveryFact;
 
 /**
- * Runs the rule of every carried order on its ship's speed, from the pickup until the cargo leaves the ship (delivered,
- * launched or dropped). A failure publishes Order.RuleFailed; the order stays deliverable.
+ * Runs the rule of every carried order on its ship's speed and contacts, from the pickup until the cargo leaves the ship
+ * (delivered, launched or dropped). A failure publishes Order.RuleFailed; the order stays deliverable.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API UOrderRuleComponent : public UActorComponent
@@ -44,6 +45,11 @@ private:
 	};
 
 	void HandleFact(const FDeliveryFact& Fact);
+
+	// ponytail: a dynamic delegate names no sender, so one contact reaches every carried rule; one listener per ship if a second ship carries cargo.
+	UFUNCTION()
+	void HandleShipContact(const FFlightContactEvent& Contact);
+
 	UCargoRule* FindRuleOfOrder(FOrderId OrderId) const;
 
 	TArray<FCarriedRule> Carried;
