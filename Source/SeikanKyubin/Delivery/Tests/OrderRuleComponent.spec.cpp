@@ -238,6 +238,22 @@ void FOrderRuleComponentSpec::Define()
 			}
 		});
 
+		It("delivers as failed when the delivery comes before the next advance", [this]()
+		{
+			UCargoTypeDefinition* FoodCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+			FoodCargo->RuleTemplate = NewObject<UNoContactRule>(FoodCargo);
+			const FOrderId Id = AddCarryingOrder(FoodCargo);
+
+			Fly(3.f);
+			FlightShip->OnContact.Broadcast(FFlightContactEvent());
+			Round.Router->ReportShipArrival(Ship, Id, DropoffPlace);
+			if (const FDeliveryFact* Delivered = FindFact(DeliveryTags::CargoDelivered); TestNotNull(TEXT("delivered fact"), Delivered))
+			{
+				TestEqual(TEXT("failed result on the fact"), static_cast<int32>(Delivered->RuleResult),
+					static_cast<int32>(ECargoRuleResult::Failed));
+			}
+		});
+
 		It("ignores a contact during the arm delay", [this]()
 		{
 			UCargoTypeDefinition* FoodCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());

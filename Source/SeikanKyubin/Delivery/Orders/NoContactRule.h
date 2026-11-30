@@ -29,6 +29,6 @@ public:
 
 private:
 	float ElapsedS = 0.f;
-	bool bContactPending = false;
+	bool bFailureUnreported = false;
 	bool bFailed = false;
 };
