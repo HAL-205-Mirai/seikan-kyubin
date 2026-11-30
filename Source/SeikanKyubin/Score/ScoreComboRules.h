@@ -19,6 +19,8 @@ struct FScoreDelivery
 	/** Appended to the delivery label as "納品：<name>"; empty keeps "納品". */
 	FString CargoName;
 	float MethodScale = 1.f;
+	/** The word before the cargo name instead of 納品; empty keeps it. */
+	FString KindLabel;
 };
 
 /** Everything one rules step reads, in metres, m/s, degrees and seconds. */
