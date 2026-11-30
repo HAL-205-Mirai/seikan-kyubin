@@ -116,6 +116,9 @@ UHudSpeedRequirementWidget::UHudSpeedRequirementWidget()
 	TitleFormat = NSLOCTEXT("FlightHUD", "SpeedRequirementTitle", "冷凍便：速度 {0} 以上");
 	AlertFormat = NSLOCTEXT("FlightHUD", "SpeedRequirementAlert", "—  残り {0}秒  —");
 	FailedText = NSLOCTEXT("FlightHUD", "SpeedRequirementFailedText", "冷凍便 失敗");
+	TimeLimitIntroFormat = NSLOCTEXT("FlightHUD", "TimeLimitIntro", "制限時間{0}秒");
+	TimeLimitTitleFormat = NSLOCTEXT("FlightHUD", "TimeLimitTitle", "特急便：残り {0}秒");
+	TimeLimitFailedText = NSLOCTEXT("FlightHUD", "TimeLimitFailedText", "特急便 失敗");
 	TitleFont = MakeHudFont(12.f, 0, true);
 	AlertFont = MakeHudFont(12.f, 0, true);
 	MessageFont = MakeHudFont(14.f, 0, true);
@@ -140,33 +143,69 @@ void UHudSpeedRequirementWidget::PaintElement(const UFlightHUDWidget& Hud, FHudP
 		return;
 	}
 	const FHudSpeedRequirement& Requirement = State.Shown;
-	const FText Threshold = FText::AsNumber(FMath::RoundToInt(Requirement.ThresholdSpeed));
 	const FSlateFontInfo Message = ResolveFont(Hud, MessageFont, MessageFontRole);
 
 	if (const float Opacity = State.Intro.Opacity; Opacity > 0.f)
 	{
-		Painter.TextCenter(Layer, FText::Format(IntroFormat, Threshold).ToString(), Message, Place(CenterX, BarY), Faded(IntroColor, Opacity));
+		Painter.TextCenter(Layer, IntroTextOf(Requirement).ToString(), Message, Place(CenterX, BarY), Faded(IntroColor, Opacity));
 	}
 	if (const float Opacity = State.Bar.Opacity; Opacity > 0.f)
 	{
-		Painter.TextCenter(Layer, FText::Format(TitleFormat, Threshold).ToString(), ResolveFont(Hud, TitleFont, TitleFontRole), Place(CenterX, TitleY), Faded(TitleColor, Opacity));
+		Painter.TextCenter(Layer, TitleTextOf(Requirement).ToString(), ResolveFont(Hud, TitleFont, TitleFontRole), Place(CenterX, TitleY), Faded(TitleColor, Opacity));
 		PaintBar(State, Hud.GetFrame().Speed, Painter, Layer, Place, Opacity);
 	}
 	if (const float Opacity = State.Alert.Opacity; Opacity > 0.f)
 	{
-		const FText Seconds = FText::FromString(FString::Printf(TEXT("%.1f"), State.ShownGraceLeftS));
-		Painter.TextCenter(Layer, FText::Format(AlertFormat, Seconds).ToString(), ResolveFont(Hud, AlertFont, AlertFontRole), Place(CenterX, AlertY), Faded(WarningColor, Opacity));
+		Painter.TextCenter(Layer, AlertTextOf(Requirement, State.ShownGraceLeftS).ToString(), ResolveFont(Hud, AlertFont, AlertFontRole), Place(CenterX, AlertY), Faded(WarningColor, Opacity));
 	}
 	if (const float Opacity = State.Failed.Opacity; Opacity > 0.f)
 	{
-		Painter.TextCenter(Layer, FailedText.ToString(), Message, Place(CenterX, BarY), Faded(WarningColor, Opacity));
+		Painter.TextCenter(Layer, FailedTextOf(Requirement).ToString(), Message, Place(CenterX, BarY), Faded(WarningColor, Opacity));
 	}
+}
+
+FText UHudSpeedRequirementWidget::IntroTextOf(const FHudSpeedRequirement& Requirement) const
+{
+	if (!Requirement.IntroText.IsEmpty())
+	{
+		return Requirement.IntroText;
+	}
+	return Requirement.TimeLeftS.IsSet()
+		? FText::Format(TimeLimitIntroFormat, FText::AsNumber(FMath::RoundToInt(Requirement.TimeLimitS)))
+		: FText::Format(IntroFormat, FText::AsNumber(FMath::RoundToInt(Requirement.ThresholdSpeed)));
+}
+
+FText UHudSpeedRequirementWidget::TitleTextOf(const FHudSpeedRequirement& Requirement) const
+{
+	if (!Requirement.TitleText.IsEmpty())
+	{
+		return Requirement.TitleText;
+	}
+	return Requirement.TimeLeftS.IsSet()
+		? FText::Format(TimeLimitTitleFormat, FText::AsNumber(FMath::Max(0, FMath::CeilToInt(Requirement.TimeLeftS.GetValue()))))
+		: FText::Format(TitleFormat, FText::AsNumber(FMath::RoundToInt(Requirement.ThresholdSpeed)));
+}
+
+FText UHudSpeedRequirementWidget::AlertTextOf(const FHudSpeedRequirement& Requirement, float GraceLeftS) const
+{
+	const FText& Format = Requirement.AlertFormat.IsEmpty() ? AlertFormat : Requirement.AlertFormat;
+	return FText::Format(Format, FText::FromString(FString::Printf(TEXT("%.1f"), GraceLeftS)));
+}
+
+FText UHudSpeedRequirementWidget::FailedTextOf(const FHudSpeedRequirement& Requirement) const
+{
+	if (!Requirement.FailedText.IsEmpty())
+	{
+		return Requirement.FailedText;
+	}
+	return Requirement.TimeLeftS.IsSet() ? TimeLimitFailedText : FailedText;
 }
 
 void UHudSpeedRequirementWidget::PaintBar(const FHudSpeedRequirementState& State, float Speed, FHudPainter& Painter, uint32 Layer, const FPlacement& Place, float Opacity) const
 {
 	using namespace HudSpeedRequirementLayout;
 	const float ThresholdSpeed = State.Shown.ThresholdSpeed;
+	const bool bTimeLimit = State.Shown.TimeLeftS.IsSet();
 	const float Left = CenterX - BarWidth * 0.5f;
 	const float Right = Left + BarWidth;
 	const auto BarX = [this, Left](float AtSpeed) { return Left + BarWidth * FMath::Clamp(AtSpeed / MaxSpeed, 0.f, 1.f); };
@@ -180,7 +219,10 @@ void UHudSpeedRequirementWidget::PaintBar(const FHudSpeedRequirementState& State
 		Faded(TrackColor, Opacity));
 
 	const FLinearColor* FillColor = &WarningColor;
-	switch (FHudSpeedMargin::Of(State.IsWarning(), Speed, ThresholdSpeed, RiskyMarginSpeed))
+	const EHudSpeedMargin Margin = bTimeLimit
+		? FHudSpeedMargin::OfTimeLeft(State.TimeLeftFraction(), State.Tuning.TimeLimitSafeFraction, State.Tuning.TimeLimitWarningFraction)
+		: FHudSpeedMargin::Of(State.IsWarning(), Speed, ThresholdSpeed, RiskyMarginSpeed);
+	switch (Margin)
 	{
 	case EHudSpeedMargin::Safe:
 		FillColor = &SafeColor;
@@ -192,7 +234,7 @@ void UHudSpeedRequirementWidget::PaintBar(const FHudSpeedRequirementState& State
 		break;
 	}
 	const float FillOpacity = Opacity * State.FillBlinkAlpha();
-	const float HeadX = BarX(Speed);
+	const float HeadX = bTimeLimit ? Left + BarWidth * State.TimeLeftFraction() : BarX(Speed);
 	const float FillLength = HeadX - Left;
 	if (FillLength > 0.f)
 	{
@@ -219,9 +261,12 @@ void UHudSpeedRequirementWidget::PaintBar(const FHudSpeedRequirementState& State
 		}
 	}
 
-	const float TickX = BarX(ThresholdSpeed);
-	const float HalfTick = ThresholdTickLength * 0.5f;
-	Painter.Lines(Layer, { Place(TickX, BarY - HalfTick), Place(TickX, BarY + HalfTick) }, Faded(TickColor, Opacity), ThresholdTickThickness);
+	if (!bTimeLimit)
+	{
+		const float TickX = BarX(ThresholdSpeed);
+		const float HalfTick = ThresholdTickLength * 0.5f;
+		Painter.Lines(Layer, { Place(TickX, BarY - HalfTick), Place(TickX, BarY + HalfTick) }, Faded(TickColor, Opacity), ThresholdTickThickness);
+	}
 
 	const float Swell = FMath::Exp(-FHudEnergyFlow::SinceArrival(State.Clock, PulseRate) * HeadPulseDecay);
 	const float GlowRadius = HeadGlowRadius * (1.f + HeadPulseScale * Swell);

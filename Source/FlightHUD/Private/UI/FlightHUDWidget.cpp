@@ -182,6 +182,11 @@ void UFlightHUDWidget::PreviewBannerRuleFailedDelivery()
 	PendingPreviewBanners.Add(EHudBannerKind::RuleFailedDelivery);
 }
 
+void UFlightHUDWidget::PreviewBannerTimeLimitPickup()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::TimeLimitPickup);
+}
+
 void UFlightHUDWidget::PreviewRoundIntro()
 {
 	PreviewRoundIntroAge = 0.f;
@@ -302,9 +307,9 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 		Combo.Settle(Frame.Settle.Score, Frame.Settle.bInterrupt);
 	}
 	Combo.Update(InDeltaTime, Frame.Score, float(Frame.Pool), Frame.Mult);
-	for (const EHudBannerKind Kind : Frame.NewBanners)
+	for (const FHudBannerRequest& Request : Frame.NewBanners)
 	{
-		Banner.Show(Kind);
+		Banner.Show(Request);
 	}
 	Banner.Update(InDeltaTime);
 	SpeedRequirement.Update(Frame.SpeedRequirement, InDeltaTime);
@@ -468,6 +473,12 @@ FHudFrameInput UFlightHUDWidget::GatherFixedPreviewInput() const
 	if (P.bRequirementWarning)
 	{
 		In.SpeedRequirement.GraceLeftS = P.RequirementGraceLeftS;
+	}
+	if (P.bRequirementTimeLimit)
+	{
+		In.SpeedRequirement.GraceLeftS.Reset();
+		In.SpeedRequirement.TimeLimitS = P.RequirementTimeLimitS;
+		In.SpeedRequirement.TimeLeftS = P.RequirementTimeLimitS * P.RequirementTimeLeftFraction;
 	}
 
 	// The preview combo lapses with its own window, as the game's does.

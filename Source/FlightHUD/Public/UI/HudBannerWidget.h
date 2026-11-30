@@ -51,6 +51,10 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Banner")
 	FHudBannerLook RuleFailedDelivery;
 
+	/** The pickup of cargo with a time limit. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Banner")
+	FHudBannerLook TimeLimitPickup;
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo BannerFont;
 

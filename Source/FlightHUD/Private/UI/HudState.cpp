@@ -410,6 +410,15 @@ EHudSpeedMargin FHudSpeedMargin::Of(bool bWarning, float Speed, float ThresholdS
 	return Speed >= ThresholdSpeed + RiskyMarginSpeed ? EHudSpeedMargin::Safe : EHudSpeedMargin::Risky;
 }
 
+EHudSpeedMargin FHudSpeedMargin::OfTimeLeft(float Fraction, float SafeFraction, float WarningFraction)
+{
+	if (Fraction >= SafeFraction)
+	{
+		return EHudSpeedMargin::Safe;
+	}
+	return Fraction < WarningFraction ? EHudSpeedMargin::Warning : EHudSpeedMargin::Risky;
+}
+
 TArray<float> FHudEnergyFlow::PulseFronts(float Clock, float Rate, float Spacing, float TailX, float HeadX)
 {
 	TArray<float> Fronts;
@@ -474,7 +483,17 @@ bool FHudSpeedRequirementState::IsVisible() const
 
 bool FHudSpeedRequirementState::IsWarning() const
 {
-	return Shown.GraceLeftS.IsSet() && !Shown.bArming && !Shown.bFailed;
+	const bool bUnderWarning = Shown.TimeLeftS.IsSet() ? TimeLeftFraction() < Tuning.TimeLimitWarningFraction : Shown.GraceLeftS.IsSet();
+	return bUnderWarning && !Shown.bArming && !Shown.bFailed;
+}
+
+float FHudSpeedRequirementState::TimeLeftFraction() const
+{
+	if (Shown.TimeLimitS <= 0.f)
+	{
+		return 1.f;
+	}
+	return FMath::Clamp(Shown.TimeLeftS.Get(Shown.TimeLimitS) / Shown.TimeLimitS, 0.f, 1.f);
 }
 
 float FHudSpeedRequirementState::FillBlinkAlpha() const
@@ -490,12 +509,14 @@ float FHudSpeedRequirementState::FillBlinkAlpha() const
 void FHudBannerState::Reset()
 {
 	Kind.Reset();
+	Text = FText();
 	Age = 0.f;
 }
 
-void FHudBannerState::Show(EHudBannerKind InKind)
+void FHudBannerState::Show(const FHudBannerRequest& Request)
 {
-	Kind = InKind;
+	Kind = Request.Kind;
+	Text = Request.Text;
 	Age = 0.f;
 }
 
@@ -518,6 +539,7 @@ const FHudBannerIntensity& FHudBannerState::Intensity() const
 	{
 	case EHudBannerKind::Pickup:
 	case EHudBannerKind::RulePickup:
+	case EHudBannerKind::TimeLimitPickup:
 		return Tuning.Pickup;
 	case EHudBannerKind::PerfectDelivery:
 		return Tuning.PerfectDelivery;

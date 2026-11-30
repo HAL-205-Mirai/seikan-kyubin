@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "UI/HudSpeedRequirementWidget.h"
 #include "UI/HudState.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -19,6 +20,14 @@ BEGIN_DEFINE_SPEC(FHudSpeedRequirementSpec, "FlightHUD.Hud.SpeedRequirement",
 		Requirement.bFailed = Stage == EStage::Failed;
 		Requirement.ThresholdSpeed = 75.f;
 		Requirement.GraceLeftS = GraceLeftS;
+		return Requirement;
+	}
+
+	static FHudSpeedRequirement TimeLimited(EStage Stage, float TimeLeftS, float TimeLimitS = 10.f)
+	{
+		FHudSpeedRequirement Requirement = Active(Stage);
+		Requirement.TimeLeftS = TimeLeftS;
+		Requirement.TimeLimitS = TimeLimitS;
 		return Requirement;
 	}
 
@@ -134,6 +143,63 @@ void FHudSpeedRequirementSpec::Define()
 		TestEqual(TEXT("a warning wins at any speed"), Margin(true, 90.f), static_cast<int32>(EHudSpeedMargin::Warning));
 	});
 
+	It("colours the time limit bar by the share of the limit left", [this]()
+	{
+		const auto Margin = [](float Fraction) { return static_cast<int32>(FHudSpeedMargin::OfTimeLeft(Fraction, 0.7f, 0.3f)); };
+		TestEqual(TEXT("full is safe"), Margin(1.f), static_cast<int32>(EHudSpeedMargin::Safe));
+		TestEqual(TEXT("0.7 is safe"), Margin(0.7f), static_cast<int32>(EHudSpeedMargin::Safe));
+		TestEqual(TEXT("just under 0.7 is risky"), Margin(0.69f), static_cast<int32>(EHudSpeedMargin::Risky));
+		TestEqual(TEXT("0.3 is risky"), Margin(0.3f), static_cast<int32>(EHudSpeedMargin::Risky));
+		TestEqual(TEXT("just under 0.3 is warning"), Margin(0.29f), static_cast<int32>(EHudSpeedMargin::Warning));
+		TestEqual(TEXT("empty is warning"), Margin(0.f), static_cast<int32>(EHudSpeedMargin::Warning));
+	});
+
+	It("blinks the time limit fill only under the warning share", [this]()
+	{
+		Run(TimeLimited(EStage::Judging, 5.f), 0.2f);
+		TestFalse(TEXT("no warning at half"), State.IsWarning());
+		TestEqual(TEXT("solid fill"), State.FillBlinkAlpha(), 1.f, 1e-6f);
+
+		bool bSawOff = false;
+		for (int32 Frame = 0; Frame < 10; ++Frame)
+		{
+			State.Update(TimeLimited(EStage::Judging, 2.9f), 0.05f);
+			bSawOff |= FMath::IsNearlyEqual(State.FillBlinkAlpha(), 0.2f);
+		}
+		TestTrue(TEXT("warning under 0.3"), State.IsWarning());
+		TestTrue(TEXT("the fill blinks"), bSawOff);
+	});
+
+	It("does not blink a time limit bar while arming or failed", [this]()
+	{
+		Run(TimeLimited(EStage::Arming, 1.f), 0.2f);
+		TestFalse(TEXT("no warning while arming"), State.IsWarning());
+		Run(TimeLimited(EStage::Failed, 0.f), 0.2f);
+		TestFalse(TEXT("no warning once failed"), State.IsWarning());
+		TestEqual(TEXT("solid fill"), State.FillBlinkAlpha(), 1.f, 1e-6f);
+	});
+
+	It("never shows the countdown line in time limit mode", [this]()
+	{
+		Run(TimeLimited(EStage::Judging, 1.f), 0.3f);
+		ExpectOpacities(TEXT("time limit warning"), 0.f, 1.f, 0.f, 0.f);
+	});
+
+	It("clamps the remaining share and keeps the last one while the bar fades out", [this]()
+	{
+		State.Update(TimeLimited(EStage::Judging, 20.f), 0.05f);
+		TestEqual(TEXT("over the limit"), State.TimeLeftFraction(), 1.f, 1e-6f);
+		State.Update(TimeLimited(EStage::Judging, -1.f), 0.05f);
+		TestEqual(TEXT("below zero"), State.TimeLeftFraction(), 0.f, 1e-6f);
+		State.Update(TimeLimited(EStage::Judging, 5.f, 0.f), 0.05f);
+		TestEqual(TEXT("no limit"), State.TimeLeftFraction(), 1.f, 1e-6f);
+
+		State.Update(TimeLimited(EStage::Judging, 2.f), 0.05f);
+		State.Update(FHudSpeedRequirement(), 0.05f);
+		TestTrue(TEXT("fading out"), State.Bar.Opacity > 0.f && State.Bar.Opacity < 1.f);
+		TestEqual(TEXT("the last share is kept"), State.TimeLeftFraction(), 0.2f, 1e-6f);
+	});
+
 	It("spaces the energy pulses back from the head, whatever the fill's length", [this]()
 	{
 		const TArray<float> Long = FHudEnergyFlow::PulseFronts(1.f, 0.5f, 100.f, 0.f, 300.f);
@@ -156,6 +222,36 @@ void FHudSpeedRequirementSpec::Define()
 	{
 		TestEqual(TEXT("on the beat"), FHudEnergyFlow::SinceArrival(4.f, 0.5f), 0.f, 1e-5f);
 		TestEqual(TEXT("half a beat later"), FHudEnergyFlow::SinceArrival(3.f, 0.5f), 1.f, 1e-5f);
+	});
+
+	It("shows the game's words where the game gives them", [this]()
+	{
+		const UHudSpeedRequirementWidget* Widget = NewObject<UHudSpeedRequirementWidget>();
+		FHudSpeedRequirement Requirement = Active(EStage::Judging, 2.34f);
+		Requirement.IntroText = FText::FromString(TEXT("Intro"));
+		Requirement.TitleText = FText::FromString(TEXT("Title"));
+		Requirement.FailedText = FText::FromString(TEXT("Failed"));
+		Requirement.AlertFormat = FText::FromString(TEXT("Left {0}"));
+		TestEqual(TEXT("intro"), Widget->IntroTextOf(Requirement).ToString(), FString(TEXT("Intro")));
+		TestEqual(TEXT("title"), Widget->TitleTextOf(Requirement).ToString(), FString(TEXT("Title")));
+		TestEqual(TEXT("failure"), Widget->FailedTextOf(Requirement).ToString(), FString(TEXT("Failed")));
+		TestEqual(TEXT("the HUD fills the countdown's seconds"), Widget->AlertTextOf(Requirement, 2.34f).ToString(), FString(TEXT("Left 2.3")));
+	});
+
+	It("falls back to its own words and numbers without the game's", [this]()
+	{
+		const UHudSpeedRequirementWidget* Widget = NewObject<UHudSpeedRequirementWidget>();
+		const FHudSpeedRequirement Speed = Active(EStage::Judging, 2.34f);
+		TestTrue(TEXT("speed intro names the threshold"), Widget->IntroTextOf(Speed).ToString().Contains(TEXT("75")));
+		TestTrue(TEXT("speed title names the threshold"), Widget->TitleTextOf(Speed).ToString().Contains(TEXT("75")));
+		TestTrue(TEXT("countdown line, one decimal"), Widget->AlertTextOf(Speed, 2.34f).ToString().Contains(TEXT("2.3")));
+		TestFalse(TEXT("speed failure"), Widget->FailedTextOf(Speed).IsEmpty());
+
+		const FHudSpeedRequirement Timed = TimeLimited(EStage::Judging, 12.4f, 30.f);
+		TestTrue(TEXT("time intro names the limit"), Widget->IntroTextOf(Timed).ToString().Contains(TEXT("30")));
+		TestTrue(TEXT("time title rounds the seconds up"), Widget->TitleTextOf(Timed).ToString().Contains(TEXT("13")));
+		TestNotEqual(TEXT("each mode has its own failure text"),
+			Widget->FailedTextOf(Timed).ToString(), Widget->FailedTextOf(Speed).ToString());
 	});
 
 	It("marks a penalised delivery in the event line", [this]()

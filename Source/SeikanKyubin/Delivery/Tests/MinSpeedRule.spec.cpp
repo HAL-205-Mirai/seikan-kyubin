@@ -77,6 +77,57 @@ void FMinSpeedRuleSpec::Define()
 		Fly(100.f, 1.f);
 		ExpectPhase(TEXT("still failed"), MinSpeedRule::EPhase::Failed);
 	});
+
+	It("describes its HUD bar: the threshold, the grace while too slow, with the words from its own formats", [this]()
+	{
+		UMinSpeedRule* Rule = NewObject<UMinSpeedRule>(GetTransientPackage());
+		Rule->Hud.IntroFormat = FText::FromString(TEXT("Keep {0}"));
+		Rule->Hud.TitleFormat = FText::FromString(TEXT("Over {0}"));
+		Rule->Hud.FailedText = FText::FromString(TEXT("Thawed"));
+		Rule->AlertFormat = FText::FromString(TEXT("Left {0}"));
+		Rule->Begin();
+
+		FHudSpeedRequirement Requirement = Rule->HudRequirement();
+		TestTrue(TEXT("active and arming after the pickup"), Requirement.bActive && Requirement.bArming && !Requirement.bFailed);
+		TestEqual(TEXT("threshold"), Requirement.ThresholdSpeed, 75.f);
+		TestFalse(TEXT("no time limit"), Requirement.TimeLeftS.IsSet());
+		TestEqual(TEXT("intro names the threshold"), Requirement.IntroText.ToString(), FString(TEXT("Keep 75")));
+		TestEqual(TEXT("title names the threshold"), Requirement.TitleText.ToString(), FString(TEXT("Over 75")));
+		TestEqual(TEXT("failure text"), Requirement.FailedText.ToString(), FString(TEXT("Thawed")));
+		TestEqual(TEXT("the HUD fills the countdown line"), Requirement.AlertFormat.ToString(), FString(TEXT("Left {0}")));
+
+		for (int32 Step = 0; Step < 12; ++Step)
+		{
+			Rule->Sample(80.f, 0.25f);
+		}
+		Requirement = Rule->HudRequirement();
+		TestTrue(TEXT("judging above the threshold: no grace"), !Requirement.bArming && !Requirement.GraceLeftS.IsSet());
+
+		for (int32 Step = 0; Step < 8; ++Step)
+		{
+			Rule->Sample(60.f, 0.25f);
+		}
+		TestEqual(TEXT("grace left after 2 s too slow"), Rule->HudRequirement().GraceLeftS.Get(-1.f), 3.f, 1e-4f);
+
+		for (int32 Step = 0; Step < 12; ++Step)
+		{
+			Rule->Sample(60.f, 0.25f);
+		}
+		TestTrue(TEXT("failed"), Rule->HudRequirement().bFailed);
+		TestTrue(TEXT("the plain rule pickup banner"), Rule->PickupBannerKind() == EHudBannerKind::RulePickup);
+	});
+
+	It("keeps the frozen cargo words as its defaults", [this]()
+	{
+		const UMinSpeedRule* Defaults = GetDefault<UMinSpeedRule>();
+		const auto Source = [](const FText& Text) { return FTextInspector::GetSourceString(Text) ? *FTextInspector::GetSourceString(Text) : FString(); };
+		TestEqual(TEXT("pickup banner"), Source(Defaults->Hud.PickupBannerText), FString(TEXT("冷凍便開始")));
+		TestEqual(TEXT("failed delivery banner"), Source(Defaults->Hud.FailedDeliveryBannerText), FString(TEXT("納品：溶けちゃった")));
+		TestEqual(TEXT("intro"), Source(Defaults->Hud.IntroFormat), FString(TEXT("速度を{0}以上維持する")));
+		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("冷凍便：速度 {0} 以上")));
+		TestEqual(TEXT("failure"), Source(Defaults->Hud.FailedText), FString(TEXT("冷凍便：溶けちゃった！")));
+		TestEqual(TEXT("countdown line"), Source(Defaults->AlertFormat), FString(TEXT("—  残り {0}秒  —")));
+	});
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

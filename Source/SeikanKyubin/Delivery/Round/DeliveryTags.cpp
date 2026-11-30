@@ -13,5 +13,6 @@ namespace DeliveryTags
 	UE_DEFINE_GAMEPLAY_TAG(CargoTypeSpecial, "Cargo.Type.Special");
 	UE_DEFINE_GAMEPLAY_TAG(CargoTypeGateShot, "Cargo.Type.GateShot");
 	UE_DEFINE_GAMEPLAY_TAG(CargoTypeFrozen, "Cargo.Type.Frozen");
+	UE_DEFINE_GAMEPLAY_TAG(CargoTypeExpress, "Cargo.Type.Express");
 	UE_DEFINE_GAMEPLAY_TAG(CargoSlotSpecial, "Cargo.Slot.Special");
 }
