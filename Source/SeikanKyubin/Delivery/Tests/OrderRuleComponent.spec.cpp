@@ -31,7 +31,7 @@ BEGIN_DEFINE_SPEC(FOrderRuleComponentSpec, "SKKB.Delivery.OrderRules",
 	FOrderId AddCarryingOrder(const UCargoTypeDefinition* CargoType)
 	{
 		const FOrderId Id = Round.Board->Add(CargoType, PickupPlace, DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
-		Round.Board->TryPickup(Id, Ship);
+		TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, Ship));
 		return Id;
 	}
 
@@ -105,7 +105,8 @@ void FOrderRuleComponentSpec::Define()
 	It("gives every order its own copy of the cargo's rule and none to cargo without one", [this]()
 	{
 		const FOrderId Frozen = AddCarryingOrder(FrozenCargo);
-		const FOrderId Plain = AddCarryingOrder(NewObject<UCargoTypeDefinition>(GetTransientPackage()));
+		const FOrderId Plain = Round.Board->Add(NewObject<UCargoTypeDefinition>(GetTransientPackage()), PickupPlace,
+			DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
 		const UDeliveryOrder* FrozenOrder = Round.Board->FindOrder(Frozen);
 		const UDeliveryOrder* PlainOrder = Round.Board->FindOrder(Plain);
 		if (TestNotNull(TEXT("frozen order"), FrozenOrder) && TestNotNull(TEXT("plain order"), PlainOrder))
@@ -279,10 +280,19 @@ void FOrderRuleComponentSpec::Define()
 			TestEqual(TEXT("no failure"), CountFacts(DeliveryTags::OrderRuleFailed), 0);
 		});
 
-		It("does nothing for a contact while no order is carried", [this]()
+		It("does not judge a contact after the carried order left the ship", [this]()
 		{
+			UCargoTypeDefinition* FoodCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+			FoodCargo->RuleTemplate = NewObject<UNoContactRule>(FoodCargo);
+			const FOrderId Id = AddCarryingOrder(FoodCargo);
+
+			Fly(3.f);
+			Round.Board->ReturnToOffered(Id, Ship);
 			FlightShip->OnContact.Broadcast(FFlightContactEvent());
 			Fly(1.f);
+			const UDeliveryOrder* Order = Round.Board->FindOrder(Id);
+			TestTrue(TEXT("the dropped order's rule did not fail"),
+				Order && Order->GetRule() && !Order->GetRule()->HasFailed());
 			TestEqual(TEXT("no failure"), CountFacts(DeliveryTags::OrderRuleFailed), 0);
 		});
 	});
