@@ -22,6 +22,7 @@ UHudBannerWidget::UHudBannerWidget()
 	PerfectDelivery = { NSLOCTEXT("FlightHUD", "BannerPerfectDelivery", "パーフェクト配達"), FHudColors::Hex(0xf2c84b) };
 	RulePickup = { NSLOCTEXT("FlightHUD", "BannerRulePickup", "冷凍便開始"), FHudColors::Hex(0x4dd8ff) };
 	RuleFailedDelivery = { NSLOCTEXT("FlightHUD", "BannerRuleFailedDelivery", "納品"), FHudColors::Hex(0xff6b6b) };
+	TimeLimitPickup = { NSLOCTEXT("FlightHUD", "BannerTimeLimitPickup", "特急便開始"), FHudColors::Hex(0xffb347) };
 }
 
 const FHudBannerLook& UHudBannerWidget::LookOf(EHudBannerKind Kind) const
@@ -36,6 +37,8 @@ const FHudBannerLook& UHudBannerWidget::LookOf(EHudBannerKind Kind) const
 		return RulePickup;
 	case EHudBannerKind::RuleFailedDelivery:
 		return RuleFailedDelivery;
+	case EHudBannerKind::TimeLimitPickup:
+		return TimeLimitPickup;
 	default:
 		return PerfectDelivery;
 	}
@@ -49,7 +52,7 @@ void UHudBannerWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pa
 		return;
 	}
 	const FHudBannerLook& Look = LookOf(*Banner.Kind);
-	const FString Text = Look.Text.ToString();
+	const FString Text = (Banner.Text.IsEmpty() ? Look.Text : Banner.Text).ToString();
 	const FSlateFontInfo Font = ResolveFont(Hud, BannerFont, BannerFontRole);
 	const FVector2f Shake = Banner.ShakeOffset();
 	const FVector2f Center = Place(BannerCenterX + Shake.X, BannerCenterY + Shake.Y);

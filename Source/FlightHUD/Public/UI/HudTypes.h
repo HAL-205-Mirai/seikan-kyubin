@@ -118,6 +118,19 @@ enum class EHudBannerKind : uint8
 	RulePickup,
 	/** The delivery of cargo whose requirement failed. */
 	RuleFailedDelivery,
+	/** The pickup of cargo with a time limit. */
+	TimeLimitPickup,
+};
+
+/** A banner the game asks for: the style, and optionally the word instead of the style's own. */
+struct FHudBannerRequest
+{
+	EHudBannerKind Kind = EHudBannerKind::Delivery;
+	/** Empty: the kind's own text from the widget. */
+	FText Text;
+
+	FHudBannerRequest() = default;
+	FHudBannerRequest(EHudBannerKind InKind, FText InText = FText()) : Kind(InKind), Text(MoveTemp(InText)) {}
 };
 
 /** How hard one banner kind lands; a more rewarding event slams from larger and shakes more. */
@@ -295,9 +308,17 @@ struct FLIGHTHUD_API FHudSpeedRequirementTuning
 	/** The ease-out fade of the intro text, the bar, the countdown and the failure text, in and out. */
 	UPROPERTY(EditAnywhere, Category = "Fade", meta = (ClampMin = 0.01))
 	float FadeTime = 0.15f;
+
+	/** At or over this share of the time limit left the fill is green; under it, yellow. */
+	UPROPERTY(EditAnywhere, Category = "Time Limit", meta = (ClampMin = 0, ClampMax = 1))
+	float TimeLimitSafeFraction = 0.7f;
+
+	/** Under this share of the time limit left the fill is red and blinks. */
+	UPROPERTY(EditAnywhere, Category = "Time Limit", meta = (ClampMin = 0, ClampMax = 1))
+	float TimeLimitWarningFraction = 0.3f;
 };
 
-/** A cargo requirement to keep a speed, as the game hands it to the HUD; inactive hides the bar. */
+/** A cargo requirement to keep a speed or to deliver in time, as the game hands it to the HUD; inactive hides the bar. */
 struct FHudSpeedRequirement
 {
 	bool bActive = false;
@@ -307,6 +328,16 @@ struct FHudSpeedRequirement
 	/** Seconds left before the failure while the ship is judged under the threshold; unset otherwise. */
 	TOptional<float> GraceLeftS;
 	bool bFailed = false;
+	/** Set in time-limit mode: seconds left of the countdown. ThresholdSpeed and GraceLeftS are unused then. */
+	TOptional<float> TimeLeftS;
+	/** The countdown's length in time-limit mode. */
+	float TimeLimitS = 0.f;
+	/** The finished words; empty keeps the widget's own (Designer preview). */
+	FText IntroText;
+	FText TitleText;
+	FText FailedText;
+	/** Under the bar while the ship is too slow; {0} is the seconds left, which the HUD holds through the fade. */
+	FText AlertFormat;
 };
 
 /** One score event as handed to the HUD. The HUD only formats it; it never scores. */
@@ -387,7 +418,7 @@ struct FHudFrameInput
 	TArray<FHudEventLine> NewEvents;
 
 	/** Banners triggered this frame, oldest first; the last one is shown. */
-	TArray<EHudBannerKind> NewBanners;
+	TArray<FHudBannerRequest> NewBanners;
 
 	FHudSpeedRequirement SpeedRequirement;
 

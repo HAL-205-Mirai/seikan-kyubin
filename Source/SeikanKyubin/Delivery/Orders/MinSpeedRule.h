@@ -45,9 +45,12 @@ class SEIKANKYUBIN_API UMinSpeedRule : public UCargoRule
 	GENERATED_BODY()
 
 public:
+	UMinSpeedRule();
+
 	virtual void Begin() override;
 	virtual bool Sample(float SpeedMs, float DeltaS) override;
 	virtual bool HasFailed() const override;
+	virtual FHudSpeedRequirement HudRequirement() const override;
 
 	MinSpeedRule::FParams GetParams() const;
 	const MinSpeedRule::FState& GetState() const { return State; }
@@ -62,6 +65,10 @@ public:
 	/** Time under MinSpeedMs in a row that fails the rule; reaching the speed again restarts it. */
 	UPROPERTY(EditAnywhere, Category="Rule", meta=(ClampMin=0, Units="s"))
 	float GraceSeconds = 5.f;
+
+	/** Under the bar while the carrier is too slow; {0} is the seconds left before the failure. */
+	UPROPERTY(EditAnywhere, Category="Hud")
+	FText AlertFormat;
 
 private:
 	MinSpeedRule::FState State;

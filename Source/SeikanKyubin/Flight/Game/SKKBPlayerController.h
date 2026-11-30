@@ -104,7 +104,7 @@ private:
 
 	TWeakObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
 	FDelegateHandle DeliveryFactHandle;
-	TArray<EHudBannerKind> PendingHudBanners;
+	TArray<FHudBannerRequest> PendingHudBanners;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPauseMenuWidget> PauseMenu;

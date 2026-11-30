@@ -4,14 +4,18 @@
 #include "UI/HudElementWidget.h"
 #include "HudSpeedRequirementWidget.generated.h"
 
+struct FHudSpeedRequirement;
 struct FHudSpeedRequirementState;
 
 /**
- * The cargo speed requirement at the top of the HUD. After the pickup, the intro text; then a title, a horizontal
- * speed bar with a threshold tick, and a countdown under it while the ship is too slow; once failed, the failure text
- * in place of the bar. The bar is an energy line: a tail tapering from the bar's left end to an impulse head at the
- * speed, with pulses flowing into the head on a steady beat. Green with room over the threshold,
- * yellow close to it, red and blinking under it.
+ * The cargo requirement at the top of the HUD. After the pickup, the intro text; then a title, a horizontal bar and
+ * the countdown; once failed, the failure text in place of the bar. The bar is an energy line: a tail tapering from
+ * the bar's left end to an impulse head, with pulses flowing into the head on a steady beat.
+ * With a speed requirement the head sits at the speed, a threshold tick marks the speed to keep and a countdown shows
+ * under the bar while the ship is too slow: green with room over the threshold, yellow close to it, red and blinking
+ * under it.
+ * With a time limit the head sits at the share of the limit left and shrinks towards the left end: green, then
+ * yellow, then red and blinking under the warning share; there is no tick and no countdown line.
  */
 UCLASS()
 class FLIGHTHUD_API UHudSpeedRequirementWidget : public UHudElementWidget
@@ -20,6 +24,12 @@ class FLIGHTHUD_API UHudSpeedRequirementWidget : public UHudElementWidget
 
 public:
 	UHudSpeedRequirementWidget();
+
+	/** The words for Requirement: the game's where it gave them, else this widget's own. */
+	FText IntroTextOf(const FHudSpeedRequirement& Requirement) const;
+	FText TitleTextOf(const FHudSpeedRequirement& Requirement) const;
+	FText AlertTextOf(const FHudSpeedRequirement& Requirement, float GraceLeftS) const;
+	FText FailedTextOf(const FHudSpeedRequirement& Requirement) const;
 
 protected:
 	virtual void PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry, const FPlacement& Place) const override;
@@ -43,6 +53,18 @@ private:
 	/** Shown in place of the bar from the failure until the cargo leaves the ship. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Text")
 	FText FailedText;
+
+	/** Shown in place of the bar before the countdown starts; {0} is the time limit in whole seconds. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Time Limit")
+	FText TimeLimitIntroFormat;
+
+	/** {0} is the seconds left, rounded up. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Time Limit")
+	FText TimeLimitTitleFormat;
+
+	/** Shown in place of the bar from the failure until the cargo leaves the ship. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Time Limit")
+	FText TimeLimitFailedText;
 
 	/** The speed at the bar's right end; faster speeds fill it. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Scale", meta = (ClampMin = 1))
