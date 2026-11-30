@@ -45,13 +45,12 @@ void FNoContactRuleSpec::Define()
 		TestFalse(TEXT("not failed"), Rule->HasFailed());
 	});
 
-	It("fails on the next sample after a contact once armed, and only once", [this]()
+	It("fails at once on a contact once armed, and the next sample reports it only once", [this]()
 	{
 		Fly(3.f);
 		Rule->NotifyContact();
-		TestFalse(TEXT("not failed before the next sample"), Rule->HasFailed());
-		TestTrue(TEXT("the next sample fails"), Rule->Sample(0.f, 0.25f));
-		TestTrue(TEXT("failed"), Rule->HasFailed());
+		TestTrue(TEXT("failed before the next sample"), Rule->HasFailed());
+		TestTrue(TEXT("the next sample reports the failure"), Rule->Sample(0.f, 0.25f));
 		Rule->NotifyContact();
 		TestFalse(TEXT("no second failure"), Fly(2.f));
 		TestTrue(TEXT("still failed"), Rule->HasFailed());

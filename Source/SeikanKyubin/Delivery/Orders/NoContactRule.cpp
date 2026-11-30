@@ -25,31 +25,28 @@ FHudSpeedRequirement UNoContactRule::HudRequirement() const
 void UNoContactRule::Begin()
 {
 	ElapsedS = 0.f;
-	bContactPending = false;
+	bFailureUnreported = false;
 	bFailed = false;
 }
 
 bool UNoContactRule::Sample(float SpeedMs, float DeltaS)
 {
-	if (bFailed)
+	if (!bFailed)
 	{
-		return false;
+		ElapsedS += DeltaS;
 	}
-	ElapsedS += DeltaS;
-	if (!bContactPending)
-	{
-		return false;
-	}
-	bContactPending = false;
-	bFailed = true;
-	return true;
+	const bool bJustFailed = bFailureUnreported;
+	bFailureUnreported = false;
+	return bJustFailed;
 }
 
 void UNoContactRule::NotifyContact()
 {
+	// Fails here, not in Sample: a delivery can read the result before the next Sample.
 	if (!bFailed && ElapsedS >= ArmDelaySeconds)
 	{
-		bContactPending = true;
+		bFailed = true;
+		bFailureUnreported = true;
 	}
 }
 
