@@ -61,6 +61,9 @@ public:
 	/** Advances the rule by DeltaS of game time at the carrier's speed; true on the step the rule fails. */
 	virtual bool Sample(float SpeedMs, float DeltaS) PURE_VIRTUAL(UCargoRule::Sample, return false;);
 
+	/** The carrier touched something; a rule that does not care ignores it. */
+	virtual void NotifyContact() {}
+
 	virtual bool HasFailed() const PURE_VIRTUAL(UCargoRule::HasFailed, return false;);
 
 	/** The bar this rule shows while its cargo is carried. */
