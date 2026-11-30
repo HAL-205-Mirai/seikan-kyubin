@@ -328,6 +328,8 @@ struct FHudSpeedRequirement
 	/** Seconds left before the failure while the ship is judged under the threshold; unset otherwise. */
 	TOptional<float> GraceLeftS;
 	bool bFailed = false;
+	/** The title takes the bar's place: no bar, no tick and no alert line. */
+	bool bTextOnly = false;
 	/** Set in time-limit mode: seconds left of the countdown. ThresholdSpeed and GraceLeftS are unused then. */
 	TOptional<float> TimeLeftS;
 	/** The countdown's length in time-limit mode. */
