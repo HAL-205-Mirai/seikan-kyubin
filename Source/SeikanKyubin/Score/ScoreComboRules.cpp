@@ -58,7 +58,8 @@ namespace
 		State.ChainCount += 1;
 		const float Base = Params.Delivery.BasePoints * State.ChainCount * Delivery.CargoScale * Delivery.PenaltyScale
 			* Delivery.MethodScale;
-		const FString KindLabel = ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false);
+		const FString KindLabel = Delivery.KindLabel.IsEmpty()
+			? ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false) : Delivery.KindLabel;
 		const FString Label = Delivery.CargoName.IsEmpty() ? KindLabel : KindLabel + TEXT("：") + Delivery.CargoName;
 		ScoreCombo::ApplyEvent(State, Frame, ESKKBScoreEventKind::Delivery, Label, Base, Params.Delivery,
 			State.ChainCount, Params);
@@ -230,7 +231,7 @@ FString ScoreCombo::LabelFor(ESKKBScoreEventKind Kind, bool bBurning)
 	case ESKKBScoreEventKind::Drift:
 		return TEXT("ドリフト");
 	case ESKKBScoreEventKind::Delivery:
-		return TEXT("納品");
+		return NSLOCTEXT("SeikanKyubin", "ScoreDeliveryLabel", "納品").ToString();
 	}
 	return FString();
 }
