@@ -185,6 +185,29 @@ void FHudSpeedRequirementSpec::Define()
 		ExpectOpacities(TEXT("time limit warning"), 0.f, 1.f, 0.f, 0.f);
 	});
 
+	It("fades a text only requirement like a bar, with no countdown line and no warning", [this]()
+	{
+		const auto TextOnly = [](EStage Stage)
+		{
+			FHudSpeedRequirement Requirement = Active(Stage);
+			Requirement.bTextOnly = true;
+			return Requirement;
+		};
+		Run(TextOnly(EStage::Arming), 0.2f);
+		TestTrue(TEXT("intro shown while arming"), State.Intro.Opacity > 0.f);
+		TestEqual(TEXT("no bar while arming"), State.Bar.Opacity, 0.f, 1e-6f);
+
+		Run(TextOnly(EStage::Judging), 0.2f);
+		TestTrue(TEXT("title shown while judging"), State.Bar.Opacity > 0.f);
+		TestEqual(TEXT("no countdown line"), State.Alert.Opacity, 0.f, 1e-6f);
+		TestFalse(TEXT("no warning"), State.IsWarning());
+		TestEqual(TEXT("solid fill"), State.FillBlinkAlpha(), 1.f, 1e-6f);
+
+		Run(TextOnly(EStage::Failed), 0.2f);
+		TestTrue(TEXT("failure shown"), State.Failed.Opacity > 0.f);
+		TestEqual(TEXT("title gone"), State.Bar.Opacity, 0.f, 1e-6f);
+	});
+
 	It("clamps the remaining share and keeps the last one while the bar fades out", [this]()
 	{
 		State.Update(TimeLimited(EStage::Judging, 20.f), 0.05f);
@@ -236,6 +259,15 @@ void FHudSpeedRequirementSpec::Define()
 		TestEqual(TEXT("title"), Widget->TitleTextOf(Requirement).ToString(), FString(TEXT("Title")));
 		TestEqual(TEXT("failure"), Widget->FailedTextOf(Requirement).ToString(), FString(TEXT("Failed")));
 		TestEqual(TEXT("the HUD fills the countdown's seconds"), Widget->AlertTextOf(Requirement, 2.34f).ToString(), FString(TEXT("Left 2.3")));
+	});
+
+	It("shows the title of a text only requirement", [this]()
+	{
+		const UHudSpeedRequirementWidget* Widget = NewObject<UHudSpeedRequirementWidget>();
+		FHudSpeedRequirement Requirement = Active(EStage::Judging);
+		Requirement.bTextOnly = true;
+		Requirement.TitleText = FText::FromString(TEXT("Title"));
+		TestEqual(TEXT("title"), Widget->TitleTextOf(Requirement).ToString(), FString(TEXT("Title")));
 	});
 
 	It("falls back to its own words and numbers without the game's", [this]()
