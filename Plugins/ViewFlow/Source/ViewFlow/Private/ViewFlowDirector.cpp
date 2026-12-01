@@ -241,7 +241,6 @@ bool AViewFlowDirector::GoTo(const FName View)
 		UE_LOG(LogViewFlow, Warning, TEXT("GoTo '%s' ignored: there is no current view; Snap to one first."), *View.ToString());
 		return false;
 	}
-
 	BeginTransition(View, *Target);
 	if (Target->SubjectPose.bControlled && TakeControlOfSubject())
 	{

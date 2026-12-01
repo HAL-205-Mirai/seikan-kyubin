@@ -78,9 +78,10 @@ public:
 
 	TArray<bool> IrisActiveCalls;
 
-	/** What the panel reports as its default focus and as having focus, and each widget it was told to focus. */
+	/** What the panel reports as its default focus and as having focus, whether a focus attempt is taken, and each widget it was told to focus. */
 	UWidget* TestDefaultFocus = nullptr;
 	bool bTestHasFocus = false;
+	bool bTestFocusTaken = true;
 	TArray<UWidget*> FocusedWidgets;
 
 	void SetLastFocusedForTest(UWidget* Widget)
@@ -110,12 +111,14 @@ protected:
 		return bTestHasFocus;
 	}
 
-	virtual void FocusFlowWidget(UWidget* Widget) override
+	virtual bool FocusFlowWidget(UWidget* Widget) override
 	{
-		if (Widget)
+		if (!Widget)
 		{
-			FocusedWidgets.Add(Widget);
+			return false;
 		}
+		FocusedWidgets.Add(Widget);
+		return bTestFocusTaken;
 	}
 
 public:
@@ -143,6 +146,19 @@ UCLASS()
 class UViewFlowTestPanelWorld : public UViewFlowTestPanel
 {
 	GENERATED_BODY()
+};
+
+/** The production panel, for a spec that must reach the implementations the test panel overrides. */
+UCLASS()
+class UViewFlowTestPlainPanel : public UViewFlowRevealPanel
+{
+	GENERATED_BODY()
+
+public:
+	void SetDefaultFocusForTest(UWidget* Widget)
+	{
+		DefaultFocus = Widget;
+	}
 };
 
 /** A widget that implements the interface itself, as a Blueprint widget does, and remembers each call. */

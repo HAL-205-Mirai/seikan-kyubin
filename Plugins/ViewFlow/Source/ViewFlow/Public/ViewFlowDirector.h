@@ -225,6 +225,8 @@ private:
 	/** The running transition's step; Advance adds the parallax's. */
 	void AdvanceTransition(float DeltaSeconds);
 
+	/** Runs the GoTo that waited for the subject once it is ready, or drops it when the view or the subject is gone. */
+
 	// Parallax
 	void UpdateParallax(float DeltaSeconds);
 	bool ShouldAddLookContext() const;

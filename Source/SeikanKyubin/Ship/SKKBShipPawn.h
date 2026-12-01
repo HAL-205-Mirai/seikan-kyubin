@@ -78,7 +78,7 @@ public:
 	/** The view flow takes the ship over: every input blocked, the speed left to SetFlowSpeedScale. */
 	virtual void SetFlowControlled_Implementation(bool bControlled) override;
 
-	/** Holds the speed at Scale times the speed the ship had when the flow took it over. */
+	/** Holds the ship's own speed at Scale times its value when the flow took it over. */
 	virtual void SetFlowSpeedScale_Implementation(float Scale) override;
 
 	/** Player 0's ship; nullptr without a world, a player controller, or an SKKB ship as the pawn. */
