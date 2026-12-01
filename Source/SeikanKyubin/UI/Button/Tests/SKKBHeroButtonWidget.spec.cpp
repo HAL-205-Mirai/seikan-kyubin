@@ -86,6 +86,7 @@ void FSKKBHeroButtonWidgetSpec::Define()
 		TestTrue(TEXT("ring bar"), Bar.Equals(Pink, 1e-4f));
 	});
 
+#if WITH_METADATA
 	It("offers the palette names for both tokens", [this]()
 	{
 		const UClass* HeroClass = USKKBHeroButtonWidget::StaticClass();
@@ -95,6 +96,7 @@ void FSKKBHeroButtonWidgetSpec::Define()
 			TestNotNull(*FString::Printf(TEXT("options function of %s"), *TokenProperty.ToString()), Options.IsEmpty() ? nullptr : HeroClass->FindFunctionByName(*Options));
 		}
 	});
+#endif
 
 	It("does nothing without a fill ring", [this]()
 	{

@@ -525,6 +525,7 @@ void FSKKBBoxSpec::Define()
 		});
 	});
 
+#if WITH_EDITOR
 	Describe("override start value", [this]()
 	{
 		It("copies the level before when an override is ticked", [this]()
@@ -588,6 +589,7 @@ void FSKKBBoxSpec::Define()
 			TestEqual(TEXT("token"), Box->States.Active.Border.Token, FName(TEXT("accent")));
 		});
 	});
+#endif
 }
 
 #endif

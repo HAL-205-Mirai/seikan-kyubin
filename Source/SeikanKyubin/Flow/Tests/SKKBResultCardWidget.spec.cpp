@@ -92,6 +92,7 @@ void FSKKBResultCardWidgetSpec::Define()
 			TestEqual(TEXT("tear line"), Card->TearLineColorToken, FName(TEXT("line")));
 		});
 
+#if WITH_METADATA
 		It("offers the palette names for both tokens", [this]()
 		{
 			const UClass* CardClass = USKKBResultCardWidget::StaticClass();
@@ -101,6 +102,7 @@ void FSKKBResultCardWidgetSpec::Define()
 				TestNotNull(*FString::Printf(TEXT("options function of %s"), *TokenProperty.ToString()), Options.IsEmpty() ? nullptr : CardClass->FindFunctionByName(*Options));
 			}
 		});
+#endif
 
 		It("does nothing without the images", [this]()
 		{
