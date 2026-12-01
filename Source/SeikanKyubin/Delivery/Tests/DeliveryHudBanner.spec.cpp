@@ -88,12 +88,31 @@ void FDeliveryHudBannerSpec::Define()
 	{
 		FDeliveryFact Fact = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, PlayerShip, FOrderId{ 1 }, nullptr, {});
 		Fact.DeliveryMethod = EDestinationKind::GateShot;
+		// The router marks an impact perfect; the method alone no longer decides the banner.
+		Fact.bPerfect = true;
 		const TOptional<FHudBannerRequest> NoRule = DeliveryHudBanner::ForFact(Fact, PlayerShip);
 		TestTrue(TEXT("gate shot with no requirement"), NoRule.IsSet() && NoRule->Kind == EHudBannerKind::PerfectDelivery);
 		Fact.RuleResult = ECargoRuleResult::Achieved;
 		const TOptional<FHudBannerRequest> Achieved = DeliveryHudBanner::ForFact(Fact, PlayerShip);
 		TestTrue(TEXT("gate shot with an achieved requirement"),
 			Achieved.IsSet() && Achieved->Kind == EHudBannerKind::PerfectDelivery);
+	});
+
+	It("shows the perfect delivery banner for a Max Speed delivery marked perfect", [this]()
+	{
+		FDeliveryFact Fact = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, PlayerShip, FOrderId{ 1 }, nullptr, {});
+		Fact.bPerfect = true;
+		const TOptional<FHudBannerRequest> Banner = DeliveryHudBanner::ForFact(Fact, PlayerShip);
+		TestTrue(TEXT("perfect"), Banner.IsSet() && Banner->Kind == EHudBannerKind::PerfectDelivery);
+		TestEqual(TEXT("ordinary route"), static_cast<int32>(Fact.DeliveryMethod), static_cast<int32>(EDestinationKind::ShipArrival));
+	});
+
+	It("keeps an ordinary delivery without the perfect mark", [this]()
+	{
+		FDeliveryFact Fact = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, PlayerShip, FOrderId{ 1 }, nullptr, {});
+		Fact.DeliveryMethod = EDestinationKind::GateShot;
+		const TOptional<FHudBannerRequest> Banner = DeliveryHudBanner::ForFact(Fact, PlayerShip);
+		TestTrue(TEXT("the method alone is not perfect"), Banner.IsSet() && Banner->Kind == EHudBannerKind::Delivery);
 	});
 
 	It("gives a failed requirement priority over the delivery method", [this]()

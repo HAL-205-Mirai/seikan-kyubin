@@ -6,11 +6,11 @@
 #include "GameRound/GameRoundClockComponent.h"
 
 FOrderId UOrderBoardComponent::Add(const UCargoTypeDefinition* CargoType, const FDeliveryPlaceRef& PickupPlace,
-	const FDeliveryDestination& Destination)
+	const FDeliveryDestination& Destination, EOrderObjective Objective, float TargetSpeedMs)
 {
 	const FOrderId Id{ NextOrderValue++ };
 	UDeliveryOrder* Order = NewObject<UDeliveryOrder>(this);
-	Order->Initialize(Id, CargoType, PickupPlace, Destination);
+	Order->Initialize(Id, CargoType, PickupPlace, Destination, Objective, TargetSpeedMs);
 	Orders.Add(Order);
 	Publish(DeliveryTags::OrderOffered, nullptr, *Order, PickupPlace);
 	return Id;

@@ -342,6 +342,14 @@ struct FHudSpeedRequirement
 	FText AlertFormat;
 };
 
+/** A carried order's special objective as two lines, as the game hands it to the HUD; hidden when it has none. */
+struct FHudObjectiveText
+{
+	bool bVisible = false;
+	FText Title;
+	FText Detail;
+};
+
 /** One score event as handed to the HUD. The HUD only formats it; it never scores. */
 struct FHudEventLine
 {
@@ -423,6 +431,9 @@ struct FHudFrameInput
 	TArray<FHudBannerRequest> NewBanners;
 
 	FHudSpeedRequirement SpeedRequirement;
+
+	/** The carried order's special objective; hidden without one. */
+	FHudObjectiveText Objective;
 
 	/** The game round's time left; the full length while the round countdown is off. */
 	float RoundTimeLeftS = 0.f;

@@ -22,6 +22,16 @@ BEGIN_DEFINE_SPEC(FDeliveryOrderSpec, "SKKB.Delivery.Order",
 		return Order;
 	}
 
+	UDeliveryOrder* MakeMaxSpeedOrder(float TargetSpeedMs) const
+	{
+		FDeliveryDestination Destination;
+		Destination.Kind = EDestinationKind::ShipArrival;
+		Destination.Place = DropoffPlace;
+		UDeliveryOrder* Order = NewObject<UDeliveryOrder>(GetTransientPackage());
+		Order->Initialize(FOrderId{ 8 }, nullptr, PickupPlace, Destination, EOrderObjective::MaxSpeed, TargetSpeedMs);
+		return Order;
+	}
+
 	UDeliveryOrder* MakeCarryingOrder() const
 	{
 		UDeliveryOrder* Order = MakeOrder();
@@ -166,6 +176,63 @@ void FDeliveryOrderSpec::Define()
 			TestFalse(TEXT("serve"), Order->TryMarkDestinationServed(EDestinationKind::ShipArrival, DropoffPlace));
 			TestFalse(TEXT("complete"), Order->TryComplete());
 			ExpectState(TEXT("state"), *Order, EOrderState::Completed);
+		});
+	});
+
+	Describe("special objective", [this]()
+	{
+		It("keeps a normal order without an objective", [this]()
+		{
+			UDeliveryOrder* Order = MakeOrder();
+			TestEqual(TEXT("objective"), static_cast<int32>(Order->GetObjective()), static_cast<int32>(EOrderObjective::None));
+			TestEqual(TEXT("target"), Order->GetTargetSpeedMs(), 0.f);
+			TestFalse(TEXT("not achieved"), Order->IsObjectiveAchieved());
+			Order->SampleMaxSpeed(120.f);
+			TestEqual(TEXT("a normal order records nothing"), Order->GetSpeedRecordMs(), 0.f);
+		});
+
+		It("keeps the fastest sample and stays achieved after the ship slows down", [this]()
+		{
+			UDeliveryOrder* Order = MakeMaxSpeedOrder(115.f);
+			Order->SampleMaxSpeed(90.f);
+			TestFalse(TEXT("below the target"), Order->IsObjectiveAchieved());
+			Order->SampleMaxSpeed(115.f);
+			TestTrue(TEXT("at the target"), Order->IsObjectiveAchieved());
+			Order->SampleMaxSpeed(80.f);
+			TestEqual(TEXT("the peak is kept"), Order->GetSpeedRecordMs(), 115.f);
+		});
+
+		It("reaches the target at the raw 115 and not at 114.9", [this]()
+		{
+			UDeliveryOrder* Below = MakeMaxSpeedOrder(115.f);
+			Below->SampleMaxSpeed(114.9f);
+			TestFalse(TEXT("114.9 is short"), Below->IsObjectiveAchieved());
+			UDeliveryOrder* At = MakeMaxSpeedOrder(115.f);
+			At->SampleMaxSpeed(114.9f);
+			At->SampleMaxSpeed(115.f);
+			TestTrue(TEXT("115 reaches it"), At->IsObjectiveAchieved());
+		});
+
+		It("starts a new record on the next pickup after a drop", [this]()
+		{
+			UDeliveryOrder* Order = MakeMaxSpeedOrder(115.f);
+			TestTrue(TEXT("picked up"), Order->TryPickUp());
+			Order->SampleMaxSpeed(120.f);
+			TestTrue(TEXT("returned"), Order->TryReturnToOffered());
+			TestEqual(TEXT("dropped record"), Order->GetSpeedRecordMs(), 0.f);
+			TestTrue(TEXT("picked up again"), Order->TryPickUp());
+			TestEqual(TEXT("fresh record"), Order->GetSpeedRecordMs(), 0.f);
+			TestFalse(TEXT("not achieved yet"), Order->IsObjectiveAchieved());
+		});
+
+		It("forgets the record once the order completes", [this]()
+		{
+			UDeliveryOrder* Order = MakeMaxSpeedOrder(115.f);
+			Order->TryPickUp();
+			Order->SampleMaxSpeed(120.f);
+			Order->TryMarkDestinationServed(EDestinationKind::ShipArrival, DropoffPlace);
+			TestTrue(TEXT("completed"), Order->TryComplete());
+			TestEqual(TEXT("record cleared"), Order->GetSpeedRecordMs(), 0.f);
 		});
 	});
 }

@@ -282,6 +282,14 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusText;
 
+	/** The carried order's special objective, first line; the blueprint owns its place, size and colour. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ObjectiveTitleText;
+
+	/** The carried order's special objective, second line. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ObjectiveDetailText;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UHudDataSource> DataSource;
 

@@ -70,3 +70,15 @@ enum class EOrderState : uint8
 	Carrying,
 	Completed
 };
+
+/** What an order asks beyond reaching its destination; drawn with the route, so an order has at most one. */
+UENUM()
+enum class EOrderObjective : uint8
+{
+	/** The order delivers as before. */
+	None,
+	/** The delivery also needs a flight that reached the target speed. */
+	MaxSpeed,
+	/** The cargo can reach its destination through a shooting gate. */
+	ShootingGate
+};

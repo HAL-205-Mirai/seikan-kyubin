@@ -23,6 +23,8 @@ struct FDeliveryFact
 	ECargoRuleResult RuleResult = ECargoRuleResult::NoRule;
 	/** Set on Cargo.Delivered to the route the cargo used. */
 	EDestinationKind DeliveryMethod = EDestinationKind::ShipArrival;
+	/** Set on Cargo.Delivered: a gate impact, or a Max Speed order that reached its target before the delivery. */
+	bool bPerfect = false;
 	/** Set on Cargo.Launched to identify the exact shot and the item it took from the hold. */
 	uint64 ShotId = 0;
 	FCargoItemId CargoItemId;

@@ -5,6 +5,7 @@
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "GameFramework/DefaultPawn.h"
+#include "GameFramework/PawnMovementComponent.h"
 #include "GameRound/GameRoundClockComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -26,11 +27,34 @@ BEGIN_DEFINE_SPEC(FDeliveryBoardRouterSpec, "SKKB.Delivery.BoardRouter",
 		return Round.Board->Add(CargoType, PickupPlace,DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
 	}
 
+	FOrderId AddMaxSpeedOrder(float TargetSpeedMs)
+	{
+		return Round.Board->Add(CargoType, PickupPlace, DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId),
+			EOrderObjective::MaxSpeed, TargetSpeedMs);
+	}
+
 	FOrderId AddCarryingOrder()
 	{
 		const FOrderId Id = AddOrder();
 		Round.Board->TryPickup(Id, Ship);
 		return Id;
+	}
+
+	FOrderId AddCarryingMaxSpeedOrder(float TargetSpeedMs)
+	{
+		const FOrderId Id = AddMaxSpeedOrder(TargetSpeedMs);
+		Round.Board->TryPickup(Id, Ship);
+		return Id;
+	}
+
+	void SetShipSpeedMs(float SpeedMs) const
+	{
+		Ship->GetMovementComponent()->Velocity = FVector(SpeedMs * 100.f, 0.0, 0.0);
+	}
+
+	const FDeliveryFact* FindDelivered() const
+	{
+		return Facts.FindByPredicate([](const FDeliveryFact& Fact) { return Fact.Type == DeliveryTags::CargoDelivered; });
 	}
 
 	void ExpectState(const TCHAR* What, FOrderId Id, EOrderState Expected)
@@ -210,6 +234,64 @@ void FDeliveryBoardRouterSpec::Define()
 			}
 			TestTrue(TEXT("delivered ship"), Facts[2].Ship.Get() == Ship);
 			TestTrue(TEXT("delivered place"), Facts[2].Place == DropoffPlace);
+		});
+
+		It("marks a Max Speed delivery perfect when the delivery frame's own speed reached the target", [this]()
+		{
+			// Nothing sampled before the delivery: the router's own sample is the one that counts.
+			const FOrderId Id = AddCarryingMaxSpeedOrder(115.f);
+			Facts.Reset();
+			SetShipSpeedMs(115.f);
+			TestTrue(TEXT("delivered"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+			const FDeliveryFact* Delivered = FindDelivered();
+			if (TestNotNull(TEXT("delivered fact"), Delivered))
+			{
+				TestTrue(TEXT("perfect"), Delivered->bPerfect);
+				TestEqual(TEXT("ordinary route"), static_cast<int32>(Delivered->DeliveryMethod),
+					static_cast<int32>(EDestinationKind::ShipArrival));
+			}
+		});
+
+		It("leaves a Max Speed delivery below its target ordinary", [this]()
+		{
+			const FOrderId Id = AddCarryingMaxSpeedOrder(115.f);
+			Facts.Reset();
+			SetShipSpeedMs(114.9f);
+			TestTrue(TEXT("delivered"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+			const FDeliveryFact* Delivered = FindDelivered();
+			TestTrue(TEXT("not perfect"), Delivered && !Delivered->bPerfect);
+		});
+
+		It("keeps a reached record perfect after the ship slows down before the delivery", [this]()
+		{
+			const FOrderId Id = AddCarryingMaxSpeedOrder(115.f);
+			UDeliveryOrder* Order = Round.Board->FindOrder(Id);
+			Facts.Reset();
+			SetShipSpeedMs(120.f);
+			if (TestNotNull(TEXT("order"), Order))
+			{
+				Order->SampleMaxSpeed(120.f);
+			}
+			SetShipSpeedMs(60.f);
+			TestTrue(TEXT("delivered"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+			const FDeliveryFact* Delivered = FindDelivered();
+			TestTrue(TEXT("still perfect"), Delivered && Delivered->bPerfect);
+		});
+
+		It("keeps a gate impact perfect", [this]()
+		{
+			const FOrderId Id = Round.Board->Add(CargoType, PickupPlace,
+				DeliveryTest::MakeGateShot(DropoffPlace.SystemId, DropoffPlace.PlanetId));
+			Round.Board->TryPickup(Id, Ship);
+			Facts.Reset();
+			TestTrue(TEXT("served"), Round.Router->ReportCargoImpact(Ship, Id, DropoffPlace, FVector::ZeroVector));
+			const FDeliveryFact* Delivered = FindDelivered();
+			if (TestNotNull(TEXT("delivered fact"), Delivered))
+			{
+				TestTrue(TEXT("perfect"), Delivered->bPerfect);
+				TestEqual(TEXT("gate method"), static_cast<int32>(Delivered->DeliveryMethod),
+					static_cast<int32>(EDestinationKind::GateShot));
+			}
 		});
 	});
 
