@@ -122,7 +122,7 @@ void FMinSpeedRuleSpec::Define()
 		const UMinSpeedRule* Defaults = GetDefault<UMinSpeedRule>();
 		const auto Source = [](const FText& Text) { return FTextInspector::GetSourceString(Text) ? *FTextInspector::GetSourceString(Text) : FString(); };
 		TestEqual(TEXT("pickup banner"), Source(Defaults->Hud.PickupBannerText), FString(TEXT("冷凍便開始")));
-		TestEqual(TEXT("failed delivery banner"), Source(Defaults->Hud.FailedDeliveryBannerText), FString(TEXT("納品：溶けちゃった")));
+		TestEqual(TEXT("failed delivery banner"), Source(Defaults->Hud.FailedDeliveryBannerText), FString(TEXT("冷凍便：溶けちゃった！")));
 		TestEqual(TEXT("intro"), Source(Defaults->Hud.IntroFormat), FString(TEXT("速度を{0}以上維持する")));
 		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("冷凍便：速度 {0} 以上")));
 		TestEqual(TEXT("failure"), Source(Defaults->Hud.FailedText), FString(TEXT("冷凍便：溶けちゃった！")));

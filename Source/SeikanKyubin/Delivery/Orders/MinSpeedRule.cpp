@@ -49,7 +49,7 @@ bool MinSpeedRule::Step(FState& State, float SpeedMs, float DeltaS, const FParam
 UMinSpeedRule::UMinSpeedRule()
 {
 	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "MinSpeedPickupBanner", "冷凍便開始");
-	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "MinSpeedFailedDeliveryBanner", "納品：溶けちゃった");
+	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "MinSpeedFailedDeliveryBanner", "冷凍便：溶けちゃった！");
 	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedIntro", "速度を{0}以上維持する");
 	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedTitle", "冷凍便：速度 {0} 以上");
 	Hud.FailedText = NSLOCTEXT("SeikanKyubin", "MinSpeedFailed", "冷凍便：溶けちゃった！");

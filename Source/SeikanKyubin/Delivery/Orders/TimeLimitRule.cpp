@@ -16,7 +16,7 @@ FString TimeLimitRule::CountdownNumber(float Seconds, float DecimalBelowS, int32
 UTimeLimitRule::UTimeLimitRule()
 {
 	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "TimeLimitPickupBanner", "特急便開始");
-	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "TimeLimitFailedDeliveryBanner", "納品：時間切れ");
+	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "TimeLimitFailedDeliveryBanner", "特急便：時間切れ！");
 	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "TimeLimitIntro", "制限時間{0}秒");
 	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "TimeLimitTitle", "特急便：残り {0}秒");
 	Hud.FailedText = NSLOCTEXT("SeikanKyubin", "TimeLimitFailed", "特急便：時間切れ！");

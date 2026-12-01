@@ -151,7 +151,7 @@ void FTimeLimitRuleSpec::Define()
 		const UTimeLimitRule* Defaults = GetDefault<UTimeLimitRule>();
 		const auto Source = [](const FText& Text) { return FTextInspector::GetSourceString(Text) ? *FTextInspector::GetSourceString(Text) : FString(); };
 		TestEqual(TEXT("pickup banner"), Source(Defaults->Hud.PickupBannerText), FString(TEXT("特急便開始")));
-		TestEqual(TEXT("failed delivery banner"), Source(Defaults->Hud.FailedDeliveryBannerText), FString(TEXT("納品：時間切れ")));
+		TestEqual(TEXT("failed delivery banner"), Source(Defaults->Hud.FailedDeliveryBannerText), FString(TEXT("特急便：時間切れ！")));
 		TestEqual(TEXT("intro"), Source(Defaults->Hud.IntroFormat), FString(TEXT("制限時間{0}秒")));
 		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("特急便：残り {0}秒")));
 		TestEqual(TEXT("failure"), Source(Defaults->Hud.FailedText), FString(TEXT("特急便：時間切れ！")));
