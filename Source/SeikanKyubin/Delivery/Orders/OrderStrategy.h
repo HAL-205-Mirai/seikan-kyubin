@@ -15,7 +15,7 @@ struct FOrderDraft
 	FDeliveryDestination Destination;
 	/** The objective the director drew with the route. */
 	EOrderObjective Objective = EOrderObjective::None;
-	/** Max Speed only: the speed the delivery must reach, m/s. */
+	/** Speed objective target in m/s. Zero for objectives without a speed target. */
 	float TargetSpeedMs = 0.f;
 };
 
