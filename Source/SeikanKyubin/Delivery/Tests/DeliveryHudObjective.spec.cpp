@@ -50,6 +50,17 @@ void FDeliveryHudObjectiveSpec::Define()
 		TestEqual(TEXT("detail"), Text.Detail.ToString(), FString(TEXT("最高速度 116/ 115")));
 	});
 
+	It("shows the current Average Speed floored against the configured target", [this]()
+	{
+		UDeliveryOrder* Order = MakeOrder(EOrderObjective::AverageSpeed, 60.f);
+		Order->SampleAverageSpeed(80.f, 1.f);
+		Order->SampleAverageSpeed(49.f, 2.f);
+		const FHudObjectiveText Text = DeliveryHudObjective::ForOrder(*Order);
+		TestTrue(TEXT("shown"), Text.bVisible);
+		TestEqual(TEXT("title"), Text.Title.ToString(), FString(TEXT("パーフェクト要件")));
+		TestEqual(TEXT("detail"), Text.Detail.ToString(), FString(TEXT("平均速度 59/ 60")));
+	});
+
 	It("shows the gate line for a Shooting Gate order", [this]()
 	{
 		const FHudObjectiveText Text = DeliveryHudObjective::ForOrder(*MakeOrder(EOrderObjective::ShootingGate));

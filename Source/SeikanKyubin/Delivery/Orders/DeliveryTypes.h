@@ -80,5 +80,7 @@ enum class EOrderObjective : uint8
 	/** The delivery also needs a flight that reached the target speed. */
 	MaxSpeed,
 	/** The cargo can reach its destination through a shooting gate. */
-	ShootingGate
+	ShootingGate,
+	/** The delivery needs an average speed at or above the target. */
+	AverageSpeed
 };

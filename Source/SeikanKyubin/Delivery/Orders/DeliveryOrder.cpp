@@ -14,11 +14,20 @@ void UDeliveryOrder::Initialize(FOrderId InId, const UCargoTypeDefinition* InCar
 	Rule = InCargoType && InCargoType->RuleTemplate ? DuplicateObject(InCargoType->RuleTemplate.Get(), this) : nullptr;
 	Objective = InObjective;
 	TargetSpeedMs = InTargetSpeedMs;
-	SpeedRecordMs = 0.f;
+	ResetSpeedRecord();
+}
+
+double UDeliveryOrder::GetAverageSpeedMs() const
+{
+	return AverageSpeedElapsedS > 0.0 ? AverageSpeedDistanceM / AverageSpeedElapsedS : 0.0;
 }
 
 bool UDeliveryOrder::IsObjectiveAchieved() const
 {
+	if (Objective == EOrderObjective::AverageSpeed)
+	{
+		return AverageSpeedElapsedS > 0.0 && GetAverageSpeedMs() >= TargetSpeedMs;
+	}
 	return Objective == EOrderObjective::MaxSpeed && SpeedRecordMs >= TargetSpeedMs;
 }
 
@@ -30,9 +39,20 @@ void UDeliveryOrder::SampleMaxSpeed(float SpeedMs)
 	}
 }
 
+void UDeliveryOrder::SampleAverageSpeed(float SpeedMs, float DeltaS)
+{
+	if (Objective == EOrderObjective::AverageSpeed && DeltaS > 0.f)
+	{
+		AverageSpeedDistanceM += static_cast<double>(SpeedMs) * DeltaS;
+		AverageSpeedElapsedS += DeltaS;
+	}
+}
+
 void UDeliveryOrder::ResetSpeedRecord()
 {
 	SpeedRecordMs = 0.f;
+	AverageSpeedDistanceM = 0.0;
+	AverageSpeedElapsedS = 0.0;
 }
 
 ECargoRuleResult UDeliveryOrder::GetRuleResult() const

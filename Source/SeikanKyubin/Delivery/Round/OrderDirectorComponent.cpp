@@ -194,7 +194,7 @@ bool UOrderDirectorComponent::TryOfferOrderIn(UOrderBoardComponent& Board, const
 	for (const FOrderChoice& Choice : PickOrderChoices(Candidates, Settings))
 	{
 		const UOrderStrategy& Strategy = *Settings.Strategies[Choice.EntryIndex].Strategy;
-		// A Max Speed order flies the route by ship; only a Shooting Gate objective asks the route for the gate.
+		// Only a Shooting Gate objective asks the route for the gate.
 		TOptional<FOrderDraft> Draft = Strategy.MakeOrder(Candidates, Stream,
 			Choice.Objective == EOrderObjective::ShootingGate ? EOrderRoute::ShipOrGate : EOrderRoute::Ship);
 		if (!Draft)
@@ -202,7 +202,17 @@ bool UOrderDirectorComponent::TryOfferOrderIn(UOrderBoardComponent& Board, const
 			continue;
 		}
 		Draft->Objective = Choice.Objective;
-		Draft->TargetSpeedMs = Choice.Objective == EOrderObjective::MaxSpeed ? Config->TargetSpeedMs : 0.f;
+		switch (Choice.Objective)
+		{
+		case EOrderObjective::MaxSpeed:
+			Draft->TargetSpeedMs = Config->TargetSpeedMs;
+			break;
+		case EOrderObjective::AverageSpeed:
+			Draft->TargetSpeedMs = Config->TargetAverageSpeedMs;
+			break;
+		default:
+			break;
+		}
 		SystemsWarnedNoDraft.Remove(Candidates.PickupSystemId);
 		bOfferedFirstOrder |= Settings.System == Config->FirstOrderSystem;
 		Board.Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination, Draft->Objective, Draft->TargetSpeedMs);
@@ -275,6 +285,8 @@ TArray<FOrderChoice> UOrderDirectorComponent::PickOrderChoices(const FOrderCandi
 			return Config->NormalWeight > 0.f;
 		case EOrderObjective::MaxSpeed:
 			return Config->MaxSpeedWeight > 0.f;
+		case EOrderObjective::AverageSpeed:
+			return Config->AverageSpeedWeight > 0.f;
 		case EOrderObjective::ShootingGate:
 			return Config->ShootingGateWeight > 0.f;
 		default:
@@ -303,6 +315,10 @@ TArray<FOrderChoice> UOrderDirectorComponent::PickOrderChoices(const FOrderCandi
 		if (IsObjectiveOn(EOrderObjective::MaxSpeed))
 		{
 			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::MaxSpeed).Entries.Add(Index);
+		}
+		if (IsObjectiveOn(EOrderObjective::AverageSpeed))
+		{
+			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::AverageSpeed).Entries.Add(Index);
 		}
 		if (bGate && IsObjectiveOn(EOrderObjective::ShootingGate) && Candidates.bHasShootingGate)
 		{

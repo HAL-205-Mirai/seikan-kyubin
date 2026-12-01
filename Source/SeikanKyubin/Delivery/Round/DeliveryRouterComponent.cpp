@@ -124,8 +124,7 @@ bool UDeliveryRouterComponent::ServeAndComplete(EDestinationKind Kind, APawn* Sh
 	{
 		return false;
 	}
-	// The delivery frame's own sample, before the fact that judges it: a speed reached now counts even if the rule
-	// component has not ticked this frame.
+	// A Max Speed order can reach its target on the delivery frame. Average Speed only consumes timed samples.
 	if (Ship)
 	{
 		SampleOrderObjective(*Ship, *Order);
@@ -136,7 +135,7 @@ bool UDeliveryRouterComponent::ServeAndComplete(EDestinationKind Kind, APawn* Sh
 			Order->GetCargoType(), Place, Location);
 		Delivered.RuleResult = Order->GetRuleResult();
 		Delivered.DeliveryMethod = Kind;
-		// One perfect outcome for every consumer: the shot landed, or the Max Speed order reached its target.
+		// The shot landed or the order met its speed target.
 		Delivered.bPerfect = Kind == EDestinationKind::GateShot || Order->IsObjectiveAchieved();
 		Events->Publish(Delivered);
 	}

@@ -37,7 +37,7 @@ SEIKANKYUBIN_API void SampleOrderObjective(const APawn& Ship, UDeliveryOrder& Or
 /**
  * Runs the rule of every carried order on its ship's speed and contacts, from the pickup until the cargo leaves the ship
  * (delivered, launched or dropped). A failure publishes Order.RuleFailed; the order stays deliverable. It also records
- * the speed of a carried Max Speed order, whether or not the cargo has a rule.
+ * the speed of carried orders with a speed objective, even when the cargo has no rule.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API UOrderRuleComponent : public UActorComponent

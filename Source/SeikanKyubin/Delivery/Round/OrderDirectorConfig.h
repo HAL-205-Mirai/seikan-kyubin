@@ -71,6 +71,14 @@ public:
 	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0", Units="m/s"))
 	float TargetSpeedMs = 115.f;
 
+	/** 0 turns it off; otherwise the objective is eligible in the same draw as the other enabled objectives. */
+	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0"))
+	float AverageSpeedWeight = 1.f;
+
+	/** The time-weighted speed an Average Speed order must maintain through delivery, in m/s. */
+	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0", Units="m/s"))
+	float TargetAverageSpeedMs = 60.f;
+
 	/** The system of the first order below; empty is off. Temporary: to be removed. */
 	UPROPERTY(EditAnywhere, Category="Debug")
 	TObjectPtr<UStellarSystemDefinition> FirstOrderSystem;
