@@ -42,17 +42,22 @@ public:
 	/** The objective drawn with this order's route. */
 	EOrderObjective GetObjective() const { return Objective; }
 
-	/** The speed a Max Speed order must reach, m/s; 0 without that objective. */
+	/** The target of a speed objective, in m/s. */
 	float GetTargetSpeedMs() const { return TargetSpeedMs; }
 
 	/** The fastest eligible sample since the pickup, m/s; 0 before the first one. */
 	float GetSpeedRecordMs() const { return SpeedRecordMs; }
 
-	/** True when a Max Speed order's record has reached its target. */
+	/** The time-weighted speed since pickup, in m/s; zero before the first eligible sample. */
+	double GetAverageSpeedMs() const;
+
+	/** True when this order's speed objective currently meets its target. */
 	bool IsObjectiveAchieved() const;
 
 	/** One sample of the carrier's flight this frame: an eligible one raises the record, never lowers it. */
 	void SampleMaxSpeed(float SpeedMs);
+
+	void SampleAverageSpeed(float SpeedMs, float DeltaS);
 
 	/** Forgets the record: the next pickup, drop or completion starts again. */
 	void ResetSpeedRecord();
@@ -86,11 +91,14 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	EOrderObjective Objective = EOrderObjective::None;
 
-	/** The speed a Max Speed order must reach, m/s. */
+	/** The target of a speed objective, in m/s. */
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	float TargetSpeedMs = 0.f;
 
 	/** The fastest eligible sample since the pickup, m/s: the HUD shows it and the objective judges it. */
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	float SpeedRecordMs = 0.f;
+
+	double AverageSpeedDistanceM = 0.0;
+	double AverageSpeedElapsedS = 0.0;
 };

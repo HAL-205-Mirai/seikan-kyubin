@@ -24,6 +24,12 @@ namespace OrderRulePrivate
 		constexpr float CentimetresPerMetre = 100.f;
 		return static_cast<float>(Ship.GetVelocity().Size()) / CentimetresPerMetre;
 	}
+
+	bool IsRidingExpressway(const APawn& Ship)
+	{
+		const USKKBExpresswayRiderComponent* Rider = Ship.FindComponentByClass<USKKBExpresswayRiderComponent>();
+		return Rider && (Rider->GetRide() == ESKKBExpresswayRide::Riding || Rider->GetFlow() == ESKKBExpresswayFlow::Ride);
+	}
 }
 
 FOrderFlightAssist ReadOrderFlightAssist(const APawn& Ship)
@@ -105,6 +111,10 @@ void UOrderRuleComponent::Advance(float DeltaS)
 		}
 		const float SpeedMs = OrderRulePrivate::SpeedOfShipMs(*Ship);
 		SampleOrderObjective(*Ship, *Order);
+		if (Order->GetObjective() == EOrderObjective::AverageSpeed && !OrderRulePrivate::IsRidingExpressway(*Ship))
+		{
+			Order->SampleAverageSpeed(SpeedMs, DeltaS);
+		}
 		UCargoRule* Rule = Order->GetRule();
 
 		if (!Rule || !Rule->Sample(SpeedMs, DeltaS))
@@ -177,7 +187,7 @@ void UOrderRuleComponent::HandleFact(const FDeliveryFact& Fact)
 		{
 			Rule->Begin();
 		}
-		// Every carried order is tracked: a Max Speed order records its flight whether or not its cargo has a rule.
+		// A speed objective records its flight even when the cargo has no rule.
 		Carried.Add({ Fact.OrderId, Fact.Ship });
 		if (Rule)
 		{

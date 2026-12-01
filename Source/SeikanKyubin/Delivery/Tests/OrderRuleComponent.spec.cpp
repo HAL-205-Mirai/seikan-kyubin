@@ -8,6 +8,7 @@
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
+#include "Expressway/Tests/SKKBExpresswayTestWorld.h"
 #include "FlightShipPawn.h"
 #include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PawnMovementComponent.h"
@@ -278,6 +279,100 @@ void FOrderRuleComponentSpec::Define()
 			Round.Board->ReturnToOffered(Id, Ship);
 			TestNull(TEXT("no order once it leaves the ship"), Rules->FindCarriedOrder(*Ship));
 		});
+	});
+
+	It("weights average speed by flight time and judges the current average at delivery", [this]()
+	{
+		const FOrderId Id = Round.Board->Add(nullptr, PickupPlace,
+			DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId), EOrderObjective::AverageSpeed, 60.f);
+		if (!TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, Ship)))
+		{
+			return;
+		}
+		const UDeliveryOrder* Order = FindOrder(Id);
+		if (!TestNotNull(TEXT("order"), Order))
+		{
+			return;
+		}
+		SetShipSpeedMs(120.f);
+		Rules->Advance(1.f);
+		TestTrue(TEXT("above target"), Order->IsObjectiveAchieved());
+		SetShipSpeedMs(0.f);
+		Rules->Advance(1.f);
+		TestTrue(TEXT("exactly at target"), Order->IsObjectiveAchieved());
+		Rules->Advance(0.25f);
+		TestFalse(TEXT("below target after more time stopped"), Order->IsObjectiveAchieved());
+		SetShipSpeedMs(120.f);
+		TestTrue(TEXT("delivered normally"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+		const FDeliveryFact* Delivered = FindFact(DeliveryTags::CargoDelivered);
+		TestTrue(TEXT("instantaneous delivery speed does not make it perfect"), Delivered && !Delivered->bPerfect);
+	});
+
+	It("clears Average Speed after a drop and reports a target average as perfect", [this]()
+	{
+		const FOrderId Id = Round.Board->Add(nullptr, PickupPlace,
+			DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId), EOrderObjective::AverageSpeed, 60.f);
+		if (!TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, Ship)))
+		{
+			return;
+		}
+		const UDeliveryOrder* Order = FindOrder(Id);
+		if (!TestNotNull(TEXT("order"), Order))
+		{
+			return;
+		}
+		SetShipSpeedMs(120.f);
+		Rules->Advance(1.f);
+		Round.Board->ReturnToOffered(Id, Ship);
+		TestEqual(TEXT("drop clears the average"), Order->GetAverageSpeedMs(), 0.0);
+		if (!TestTrue(TEXT("picked up again"), Round.Board->TryPickup(Id, Ship)))
+		{
+			return;
+		}
+		SetShipSpeedMs(60.f);
+		Rules->Advance(0.f);
+		TestEqual(TEXT("no elapsed flight"), Order->GetAverageSpeedMs(), 0.0);
+		Rules->Advance(1.f);
+		TestEqual(TEXT("new average"), Order->GetAverageSpeedMs(), 60.0);
+		SetShipSpeedMs(0.f);
+		TestTrue(TEXT("delivered"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+		const FDeliveryFact* Delivered = FindFact(DeliveryTags::CargoDelivered);
+		TestTrue(TEXT("perfect outcome at target"), Delivered && Delivered->bPerfect);
+	});
+
+	It("freezes Average Speed while riding an Expressway and resumes from the same record", [this]()
+	{
+		ASKKBShipPawn* RidingShip = SKKBExpresswayTest::SpawnShip(World);
+		USKKBExpresswayRiderComponent* Rider = SKKBExpresswayTest::GetRider(RidingShip);
+		if (!TestNotNull(TEXT("rider"), Rider))
+		{
+			return;
+		}
+		RidingShip->DispatchBeginPlay();
+		TArray<TObjectPtr<USKKBExpresswayTuning>> Tunings;
+		if (!TestNotNull(TEXT("expressway"), SKKBExpresswayTest::SpawnExpressway(World, FVector::ZeroVector,
+			FVector(200000.0, 0.0, 0.0), SKKBExpresswayTest::MakeTuning(GetTransientPackage(), Tunings))))
+		{
+			return;
+		}
+		const FOrderId Id = Round.Board->Add(nullptr, PickupPlace,
+			DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId), EOrderObjective::AverageSpeed, 60.f);
+		UDeliveryOrder* Order = Round.Board->FindOrder(Id);
+		if (!TestNotNull(TEXT("order"), Order) || !TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, RidingShip)))
+		{
+			return;
+		}
+		Order->SampleAverageSpeed(80.f, 1.f);
+		Rider->StepRide(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
+		if (!TestEqual(TEXT("riding"), Rider->GetRide(), ESKKBExpresswayRide::Riding))
+		{
+			return;
+		}
+		Rules->Advance(10.f);
+		TestEqual(TEXT("the ride leaves the average at its entry value"), Order->GetAverageSpeedMs(), 80.0);
+		Rider->ResetRide();
+		Rules->Advance(1.f);
+		TestEqual(TEXT("one stopped second after exit counts"), Order->GetAverageSpeedMs(), 40.0);
 	});
 
 	Describe("flight assist", [this]()
