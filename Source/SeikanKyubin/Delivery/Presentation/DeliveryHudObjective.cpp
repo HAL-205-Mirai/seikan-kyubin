@@ -11,11 +11,11 @@ namespace DeliveryHudObjective
 		{
 		case EOrderObjective::MaxSpeed:
 			Text.Detail = FText::FromString(FString::Printf(TEXT("最高速度 %d/ %d"),
-				FMath::FloorToInt(Order.GetSpeedRecordMs()), FMath::FloorToInt(Order.GetTargetSpeedMs())));
+				FMath::FloorToInt32(Order.GetSpeedRecordMs()), FMath::FloorToInt32(Order.GetTargetSpeedMs())));
 			break;
 		case EOrderObjective::AverageSpeed:
 			Text.Detail = FText::FromString(FString::Printf(TEXT("平均速度 %d/ %d"),
-				FMath::FloorToInt32(Order.GetAverageSpeedMs()), FMath::FloorToInt(Order.GetTargetSpeedMs())));
+				FMath::FloorToInt32(Order.GetAverageSpeedMs()), FMath::FloorToInt32(Order.GetTargetSpeedMs())));
 			break;
 		case EOrderObjective::ShootingGate:
 			Text.Detail = FText::FromString(TEXT("ゲート射出"));

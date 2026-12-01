@@ -42,7 +42,7 @@ public:
 	/** The objective drawn with this order's route. */
 	EOrderObjective GetObjective() const { return Objective; }
 
-	/** The target of a speed objective, in m/s. */
+	/** Speed objective target in m/s. Zero for objectives without a speed target. */
 	float GetTargetSpeedMs() const { return TargetSpeedMs; }
 
 	/** The fastest eligible sample since the pickup, m/s; 0 before the first one. */
@@ -57,6 +57,7 @@ public:
 	/** One sample of the carrier's flight this frame: an eligible one raises the record, never lowers it. */
 	void SampleMaxSpeed(float SpeedMs);
 
+	/** Accumulates eligible speed weighted by the sample's elapsed game time. */
 	void SampleAverageSpeed(float SpeedMs, float DeltaS);
 
 	/** Forgets the record: the next pickup, drop or completion starts again. */

@@ -111,6 +111,7 @@ void UOrderRuleComponent::Advance(float DeltaS)
 		}
 		const float SpeedMs = OrderRulePrivate::SpeedOfShipMs(*Ship);
 		SampleOrderObjective(*Ship, *Order);
+		// Average Speed pauses only in the corridor. The approach and exit carries still count.
 		if (Order->GetObjective() == EOrderObjective::AverageSpeed && !OrderRulePrivate::IsRidingExpressway(*Ship))
 		{
 			Order->SampleAverageSpeed(SpeedMs, DeltaS);

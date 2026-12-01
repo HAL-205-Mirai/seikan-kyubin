@@ -1,7 +1,6 @@
 #include "Misc/AutomationTest.h"
 #include "Components/InputComponent.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
-#include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Orders/MinSpeedRule.h"
 #include "Delivery/Orders/TimeLimitRule.h"
 #include "Delivery/Round/OrderBoardComponent.h"
@@ -77,8 +76,8 @@ BEGIN_DEFINE_SPEC(FSKKBPlayerControllerSpec, "SKKB.Flight.Game.SKKBPlayerControl
 		return Frame.SpeedRequirement;
 	}
 
-	/** The HUD frame the controller gathers while its ship carries an order with Objective at a 116 m/s record. */
-	FHudFrameInput GatherObjectiveCarrying(EOrderObjective Objective)
+	/** The HUD frame after flying at 116 m/s for half a second and 40 m/s for one and a half seconds. */
+	FHudFrameInput GatherObjectiveCarrying(EOrderObjective Objective, float TargetSpeedMs = 0.f)
 	{
 		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
 		ON_SCOPE_EXIT { World->DestroyWorld(false); };
@@ -94,13 +93,16 @@ BEGIN_DEFINE_SPEC(FSKKBPlayerControllerSpec, "SKKB.Flight.Game.SKKBPlayerControl
 		GameState->DispatchBeginPlay();
 		Controller->Possess(Ship);
 		const FOrderId Id = GameState->GetOrderBoard()->Add(nullptr, DeliveryTest::MakePlace(TEXT("PlanetA")),
-			DeliveryTest::MakeShipArrival(TEXT("PlanetB")), Objective, 115.f);
-		TestTrue(TEXT("picked up"), GameState->GetOrderBoard()->TryPickup(Id, Ship));
-		Ship->GetMovementComponent()->Velocity = FVector(116.f * 100.f, 0.0, 0.0);
-		if (UDeliveryOrder* Order = GameState->GetOrderBoard()->FindOrder(Id))
+			DeliveryTest::MakeShipArrival(TEXT("PlanetB")), Objective, TargetSpeedMs);
+		if (!TestTrue(TEXT("picked up"), GameState->GetOrderBoard()->TryPickup(Id, Ship)))
 		{
-			SampleOrderObjective(*Ship, *Order);
+			return Frame;
 		}
+		UPawnMovementComponent* Movement = Ship->GetMovementComponent();
+		Movement->Velocity = FVector(11600.0, 0.0, 0.0);
+		GameState->GetOrderRules()->Advance(0.5f);
+		Movement->Velocity = FVector(4000.0, 0.0, 0.0);
+		GameState->GetOrderRules()->Advance(1.5f);
 		Controller->GatherHudFrame(Frame);
 		return Frame;
 	}
@@ -308,10 +310,18 @@ void FSKKBPlayerControllerSpec::Define()
 
 	It("gathers the carried Max Speed objective with its record", [this]()
 	{
-		const FHudFrameInput Frame = GatherObjectiveCarrying(EOrderObjective::MaxSpeed);
+		const FHudFrameInput Frame = GatherObjectiveCarrying(EOrderObjective::MaxSpeed, 115.f);
 		TestTrue(TEXT("shown"), Frame.Objective.bVisible);
 		TestEqual(TEXT("title"), Frame.Objective.Title.ToString(), FString(TEXT("パーフェクト要件")));
 		TestEqual(TEXT("detail"), Frame.Objective.Detail.ToString(), FString(TEXT("最高速度 116/ 115")));
+	});
+
+	It("gathers the carried Average Speed objective from timed flight samples", [this]()
+	{
+		const FHudFrameInput Frame = GatherObjectiveCarrying(EOrderObjective::AverageSpeed, 60.f);
+		TestTrue(TEXT("shown"), Frame.Objective.bVisible);
+		TestEqual(TEXT("title"), Frame.Objective.Title.ToString(), FString(TEXT("パーフェクト要件")));
+		TestEqual(TEXT("detail"), Frame.Objective.Detail.ToString(), FString(TEXT("平均速度 59/ 60")));
 	});
 
 	It("gathers the carried Shooting Gate objective", [this]()

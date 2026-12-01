@@ -403,7 +403,9 @@ void FOrderDirectorSpec::Define()
 		{
 			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
 			AddStrategy(Home, MakeGateStrategy(), 1.f);
-			constexpr int32 Trials = 60;
+			constexpr int32 Trials = 120;
+			constexpr int32 MinDraws = 20;
+			constexpr int32 MaxDraws = 60;
 			int32 GateCount = 0;
 			int32 NormalCount = 0;
 			int32 MaxSpeedCount = 0;
@@ -425,7 +427,12 @@ void FOrderDirectorSpec::Define()
 				CompleteOnlyOrder();
 			}
 			TestEqual(TEXT("no gate objective without a gate"), GateCount, 0);
-			TestTrue(TEXT("all ship objectives drawn"), NormalCount > 0 && MaxSpeedCount > 0 && AverageSpeedCount > 0);
+			TestTrue(*FString::Printf(TEXT("Normal drawn %d of %d"), NormalCount, Trials),
+				FMath::IsWithinInclusive(NormalCount, MinDraws, MaxDraws));
+			TestTrue(*FString::Printf(TEXT("Max Speed drawn %d of %d"), MaxSpeedCount, Trials),
+				FMath::IsWithinInclusive(MaxSpeedCount, MinDraws, MaxDraws));
+			TestTrue(*FString::Printf(TEXT("Average Speed drawn %d of %d"), AverageSpeedCount, Trials),
+				FMath::IsWithinInclusive(AverageSpeedCount, MinDraws, MaxDraws));
 		});
 
 		It("offers a cargo that only a gate strategy configures by ship without a shooting gate", [this]()
@@ -509,6 +516,7 @@ void FOrderDirectorSpec::Define()
 			Config->FirstOrderSystem = HomeSystem;
 			Config->FirstOrderStrategyIndex = 1;
 			Config->MaxSpeedWeight = 0.f;
+			Config->AverageSpeedWeight = 0.f;
 			RegisterGate();
 			if (!TestEqual(TEXT("first added"), Director->TryOfferOrders(), 1))
 			{
@@ -525,6 +533,7 @@ void FOrderDirectorSpec::Define()
 					return;
 				}
 				TestEqual(TEXT("later kind"), OfferedKind(), EDestinationKind::ShipArrival);
+				TestEqual(TEXT("later objective"), OfferedObjective(), EOrderObjective::None);
 				CompleteOnlyOrder();
 			}
 		});
