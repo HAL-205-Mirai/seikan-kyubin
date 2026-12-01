@@ -29,7 +29,7 @@ public:
 	float GetFlowReveal() const { return FlowReveal; }
 	bool IsFlowInteractive() const { return bFlowInteractive; }
 
-	/** When the panel is interactive, the game is not paused and no widget of the panel has focus: focuses the widget that had focus last, else the default one. Returns true when it set a focus. */
+	/** When the panel is interactive, the game is not paused and no widget of the panel has focus: focuses the widget that had focus last, else the default one. Returns true only when the focus was taken, because its caller consumes the key. */
 	bool RestoreFocus();
 
 protected:
@@ -38,7 +38,7 @@ protected:
 	virtual void NativeOnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent) override;
 
 	virtual bool HasFlowFocus() const;
-	virtual void FocusFlowWidget(UWidget* Widget);
+	virtual bool FocusFlowWidget(UWidget* Widget);
 
 	/** The widget of the panel that had focus last. */
 	TWeakObjectPtr<UWidget> LastFocusedWidget;

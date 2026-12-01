@@ -174,9 +174,35 @@ void FViewFlowRevealPanelSpec::Define()
 
 	Describe("GetFlowDefaultFocus", [this]()
 	{
-		It("is none when the panel has no DefaultFocus widget", [this]()
+		It("is the panel's DefaultFocus widget, and none without one", [this]()
 		{
-			TestNull(TEXT("focus"), IViewFlowRevealable::Execute_GetFlowDefaultFocus(Panel));
+			UViewFlowTestPlainPanel* PlainPanel = CreateWidget<UViewFlowTestPlainPanel>(World);
+			TestNotNull(TEXT("panel"), PlainPanel);
+			TestNull(TEXT("no DefaultFocus widget"), IViewFlowRevealable::Execute_GetFlowDefaultFocus(PlainPanel));
+			UImage* FocusWidget = NewObject<UImage>(PlainPanel);
+			PlainPanel->SetDefaultFocusForTest(FocusWidget);
+			TestTrue(TEXT("DefaultFocus widget"), IViewFlowRevealable::Execute_GetFlowDefaultFocus(PlainPanel) == FocusWidget);
+		});
+	});
+
+	Describe("RestoreFocus result", [this]()
+	{
+		It("is false when the focus cannot be taken", [this]()
+		{
+			UViewFlowTestPlainPanel* PlainPanel = CreateWidget<UViewFlowTestPlainPanel>(World);
+			TestNotNull(TEXT("panel"), PlainPanel);
+			PlainPanel->SetDefaultFocusForTest(NewObject<UImage>(PlainPanel));
+			IViewFlowRevealable::Execute_SetFlowReveal(PlainPanel, 1.f, true);
+			TestFalse(TEXT("no player to take the focus"), PlainPanel->RestoreFocus());
+		});
+
+		It("reports whether the focus was taken", [this]()
+		{
+			Reveal(1.f, true);
+			Panel->TestDefaultFocus = NewObject<UImage>(Panel);
+			TestTrue(TEXT("focus taken"), Panel->RestoreFocus());
+			Panel->bTestFocusTaken = false;
+			TestFalse(TEXT("focus not taken"), Panel->RestoreFocus());
 		});
 	});
 }

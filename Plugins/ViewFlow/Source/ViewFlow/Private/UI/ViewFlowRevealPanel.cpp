@@ -94,8 +94,7 @@ bool UViewFlowRevealPanel::RestoreFocus()
 	{
 		Target = IViewFlowRevealable::Execute_GetFlowDefaultFocus(this);
 	}
-	FocusFlowWidget(Target);
-	return Target != nullptr;
+	return FocusFlowWidget(Target);
 }
 
 /** Searches the tree and the trees of the user widgets in it: a focused button usually belongs to a nested user widget. */
@@ -163,13 +162,15 @@ bool UViewFlowRevealPanel::IsFocusOnGameViewport() const
 	return ViewportWidget.IsValid() && FSlateApplication::Get().GetKeyboardFocusedWidget() == ViewportWidget;
 }
 
-void UViewFlowRevealPanel::FocusFlowWidget(UWidget* Widget)
+bool UViewFlowRevealPanel::FocusFlowWidget(UWidget* Widget)
 {
 	APlayerController* Player = GetOwningPlayer();
-	if (Player && Widget && FSlateApplication::IsInitialized())
+	if (!Player || !Widget || !FSlateApplication::IsInitialized())
 	{
-		Widget->SetUserFocus(Player);
+		return false;
 	}
+	Widget->SetUserFocus(Player);
+	return Widget->HasUserFocus(Player);
 }
 
 void UViewFlowRevealPanel::ScrubRevealAnimation(const float Progress)
