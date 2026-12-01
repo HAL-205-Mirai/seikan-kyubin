@@ -5,6 +5,7 @@
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
+#include "Delivery/Round/OrderRuleComponent.h"
 #include "Delivery/Ship/CargoHoldComponent.h"
 #include "GameRound/GameRoundClockComponent.h"
 
@@ -123,12 +124,20 @@ bool UDeliveryRouterComponent::ServeAndComplete(EDestinationKind Kind, APawn* Sh
 	{
 		return false;
 	}
+	// The delivery frame's own sample, before the fact that judges it: a speed reached now counts even if the rule
+	// component has not ticked this frame.
+	if (Ship)
+	{
+		SampleOrderObjective(*Ship, *Order);
+	}
 	if (UDeliveryEventsComponent* Events = GetOwner()->FindComponentByClass<UDeliveryEventsComponent>())
 	{
 		FDeliveryFact Delivered = MakeDeliveryFact(GetWorld(), DeliveryTags::CargoDelivered, Ship, OrderId,
 			Order->GetCargoType(), Place, Location);
 		Delivered.RuleResult = Order->GetRuleResult();
 		Delivered.DeliveryMethod = Kind;
+		// One perfect outcome for every consumer: the shot landed, or the Max Speed order reached its target.
+		Delivered.bPerfect = Kind == EDestinationKind::GateShot || Order->IsObjectiveAchieved();
 		Events->Publish(Delivered);
 	}
 	Board->Complete(OrderId);

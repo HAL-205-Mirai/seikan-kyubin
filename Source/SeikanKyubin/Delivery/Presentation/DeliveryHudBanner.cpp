@@ -26,8 +26,7 @@ namespace DeliveryHudBanner
 			{
 				return FHudBannerRequest(EHudBannerKind::RuleFailedDelivery, Rule ? Rule->Hud.FailedDeliveryBannerText : FText());
 			}
-			return FHudBannerRequest(
-				Fact.DeliveryMethod == EDestinationKind::GateShot ? EHudBannerKind::PerfectDelivery : EHudBannerKind::Delivery);
+			return FHudBannerRequest(Fact.bPerfect ? EHudBannerKind::PerfectDelivery : EHudBannerKind::Delivery);
 		}
 		return {};
 	}

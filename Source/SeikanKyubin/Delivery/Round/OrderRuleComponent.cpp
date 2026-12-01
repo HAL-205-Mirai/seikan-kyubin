@@ -5,11 +5,16 @@
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
+#include "Expressway/SKKBExpresswayRiderComponent.h"
 #include "FlightShipPawn.h"
 #include "GameFramework/Pawn.h"
+#include "Ship/SKKBShipReasons.h"
 
 namespace OrderRulePrivate
 {
+	/** A carry under this size is spent: the rider component leaves its own leftovers at the same scale. */
+	constexpr float AssistCarryEpsilonMs = 0.5f;
+
 	float SpeedOfShipMs(const APawn& Ship)
 	{
 		if (const AFlightShipPawn* FlightShip = Cast<AFlightShipPawn>(&Ship))
@@ -19,6 +24,43 @@ namespace OrderRulePrivate
 		constexpr float CentimetresPerMetre = 100.f;
 		return static_cast<float>(Ship.GetVelocity().Size()) / CentimetresPerMetre;
 	}
+}
+
+FOrderFlightAssist ReadOrderFlightAssist(const APawn& Ship)
+{
+	FOrderFlightAssist Assist;
+	const USKKBExpresswayRiderComponent* Rider = Ship.FindComponentByClass<USKKBExpresswayRiderComponent>();
+	if (!Rider)
+	{
+		return Assist;
+	}
+	Assist.bRiding = Rider->GetRide() == ESKKBExpresswayRide::Riding;
+	Assist.bRideFlow = Rider->GetFlow() == ESKKBExpresswayFlow::Ride;
+	// The carries outlive the ride: a gate or side exit's fade, and the pull of a capture outside the corridor.
+	if (const AFlightShipPawn* FlightShip = Cast<AFlightShipPawn>(&Ship))
+	{
+		Assist.FlowCarryMs = FlightShip->GetCarryVelocity(SKKBShipReasons::ExpresswayFlow);
+		Assist.PullCarryMs = FlightShip->GetCarryVelocity(SKKBShipReasons::ExpresswayPull);
+		Assist.StrafeCarryMs = FlightShip->GetCarryVelocity(SKKBShipReasons::ExpresswayStrafe);
+	}
+	return Assist;
+}
+
+bool IsOrderFlightAssistFree(const FOrderFlightAssist& Assist)
+{
+	return !Assist.bRiding && !Assist.bRideFlow
+		&& Assist.FlowCarryMs.Size() <= OrderRulePrivate::AssistCarryEpsilonMs
+		&& Assist.PullCarryMs.Size() <= OrderRulePrivate::AssistCarryEpsilonMs
+		&& Assist.StrafeCarryMs.Size() <= OrderRulePrivate::AssistCarryEpsilonMs;
+}
+
+void SampleOrderObjective(const APawn& Ship, UDeliveryOrder& Order)
+{
+	if (Order.GetObjective() != EOrderObjective::MaxSpeed || !IsOrderFlightAssistFree(ReadOrderFlightAssist(Ship)))
+	{
+		return;
+	}
+	Order.SampleMaxSpeed(OrderRulePrivate::SpeedOfShipMs(Ship));
 }
 
 UOrderRuleComponent::UOrderRuleComponent()
@@ -39,17 +81,36 @@ const UCargoRule* UOrderRuleComponent::FindCarriedRule(const APawn& Ship) const
 	return nullptr;
 }
 
+const UDeliveryOrder* UOrderRuleComponent::FindCarriedOrder(const APawn& Ship) const
+{
+	for (const FCarriedRule& Entry : Carried)
+	{
+		if (Entry.Ship.Get() == &Ship)
+		{
+			return Board.IsValid() ? Board->FindOrder(Entry.OrderId) : nullptr;
+		}
+	}
+	return nullptr;
+}
+
 void UOrderRuleComponent::Advance(float DeltaS)
 {
 	for (const FCarriedRule& Entry : TArray<FCarriedRule>(Carried))
 	{
 		APawn* Ship = Entry.Ship.Get();
-		UCargoRule* Rule = FindRuleOfOrder(Entry.OrderId);
-		if (!Ship || !Rule || !Rule->Sample(OrderRulePrivate::SpeedOfShipMs(*Ship), DeltaS))
+		UDeliveryOrder* Order = Board.IsValid() ? Board->FindOrder(Entry.OrderId) : nullptr;
+		if (!Ship || !Order)
 		{
 			continue;
 		}
-		const UDeliveryOrder* Order = Board->FindOrder(Entry.OrderId);
+		const float SpeedMs = OrderRulePrivate::SpeedOfShipMs(*Ship);
+		SampleOrderObjective(*Ship, *Order);
+		UCargoRule* Rule = Order->GetRule();
+
+		if (!Rule || !Rule->Sample(SpeedMs, DeltaS))
+		{
+			continue;
+		}
 		if (UDeliveryEventsComponent* RoundEvents = Events.Get())
 		{
 			RoundEvents->Publish(MakeDeliveryFact(GetWorld(), DeliveryTags::OrderRuleFailed, Ship, Entry.OrderId,
@@ -106,10 +167,20 @@ void UOrderRuleComponent::HandleFact(const FDeliveryFact& Fact)
 	}
 	if (Fact.Type == DeliveryTags::CargoPickedUp)
 	{
-		if (UCargoRule* Rule = FindRuleOfOrder(Fact.OrderId))
+		const UDeliveryOrder* Order = Board.IsValid() ? Board->FindOrder(Fact.OrderId) : nullptr;
+		if (!Order)
+		{
+			return;
+		}
+		UCargoRule* Rule = Order->GetRule();
+		if (Rule)
 		{
 			Rule->Begin();
-			Carried.Add({ Fact.OrderId, Fact.Ship });
+		}
+		// Every carried order is tracked: a Max Speed order records its flight whether or not its cargo has a rule.
+		Carried.Add({ Fact.OrderId, Fact.Ship });
+		if (Rule)
+		{
 			if (AFlightShipPawn* FlightShip = Cast<AFlightShipPawn>(Fact.Ship.Get()))
 			{
 				FlightShip->OnContact.AddUniqueDynamic(this, &UOrderRuleComponent::HandleShipContact);

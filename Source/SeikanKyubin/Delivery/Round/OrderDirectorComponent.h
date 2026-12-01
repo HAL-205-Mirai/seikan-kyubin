@@ -10,6 +10,13 @@ class UOrderDirectorConfig;
 class UStellarSystemDefinition;
 struct FSystemOrderSettings;
 
+/** One route entry the director may draw, with the objective its mode gives. */
+struct FOrderChoice
+{
+	int32 EntryIndex = INDEX_NONE;
+	EOrderObjective Objective = EOrderObjective::None;
+};
+
 /**
  * Keeps the owner's UOrderBoardComponent supplied: while no order is carried, it tops every system of Config up to its
  * MinOfferedOrders with orders that system's strategies make. It offers none while the owner's round opening plays.
@@ -38,12 +45,15 @@ protected:
 private:
 	bool TryOfferOrderIn(UOrderBoardComponent& Board, const FSystemOrderSettings& Settings);
 
-	/** The indices of Settings' strategies to try for the next order, first choice first; only entries with a strategy. */
-	TArray<int32> PickStrategyOrder(const FSystemOrderSettings& Settings) const;
+	/**
+	 * Settings' route entries and objectives in draw order, first choice first: a cargo uniformly among those that can
+	 * reach a destination, then one of its objectives uniformly, then one of that objective's entries by weight. The
+	 * debug first order comes first. A drawn entry that makes no order is spent for this draw.
+	 */
+	TArray<FOrderChoice> PickOrderChoices(const FOrderCandidates& Candidates, const FSystemOrderSettings& Settings) const;
 
 	void WarnNoSystemsOnce();
 	void WarnNoDraftOnce(const UStellarSystemDefinition& System, int32 PickupCount);
-	void WarnNoShootingGateOnce(const UOrderStrategy& Strategy);
 
 	/** The systems and their strategies; without it no order is offered. */
 	UPROPERTY(EditDefaultsOnly, Category = "Delivery")
@@ -52,6 +62,5 @@ private:
 	FRandomStream Stream;
 	bool bOfferedFirstOrder = false;
 	bool bWarnedNoSystems = false;
-	bool bWarnedNoShootingGate = false;
 	TSet<FName> SystemsWarnedNoDraft;
 };

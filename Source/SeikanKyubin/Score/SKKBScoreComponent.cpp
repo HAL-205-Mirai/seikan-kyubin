@@ -47,7 +47,7 @@ namespace
 		{
 			Delivery.PenaltyScale = Params.DeliveryRuleFailedScale;
 		}
-		if (Fact.DeliveryMethod == EDestinationKind::GateShot)
+		if (Fact.bPerfect)
 		{
 			Delivery.MethodScale = Params.GateDeliveryScoreScale;
 		}

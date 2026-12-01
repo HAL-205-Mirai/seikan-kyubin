@@ -3,7 +3,7 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 
 void UDeliveryOrder::Initialize(FOrderId InId, const UCargoTypeDefinition* InCargoType, const FDeliveryPlaceRef& InPickupPlace,
-	const FDeliveryDestination& InDestination)
+	const FDeliveryDestination& InDestination, EOrderObjective InObjective, float InTargetSpeedMs)
 {
 	Id = InId;
 	State = EOrderState::Offered;
@@ -12,6 +12,27 @@ void UDeliveryOrder::Initialize(FOrderId InId, const UCargoTypeDefinition* InCar
 	PickupPlace = InPickupPlace;
 	Destinations = { InDestination };
 	Rule = InCargoType && InCargoType->RuleTemplate ? DuplicateObject(InCargoType->RuleTemplate.Get(), this) : nullptr;
+	Objective = InObjective;
+	TargetSpeedMs = InTargetSpeedMs;
+	SpeedRecordMs = 0.f;
+}
+
+bool UDeliveryOrder::IsObjectiveAchieved() const
+{
+	return Objective == EOrderObjective::MaxSpeed && SpeedRecordMs >= TargetSpeedMs;
+}
+
+void UDeliveryOrder::SampleMaxSpeed(float SpeedMs)
+{
+	if (Objective == EOrderObjective::MaxSpeed)
+	{
+		SpeedRecordMs = FMath::Max(SpeedRecordMs, SpeedMs);
+	}
+}
+
+void UDeliveryOrder::ResetSpeedRecord()
+{
+	SpeedRecordMs = 0.f;
 }
 
 ECargoRuleResult UDeliveryOrder::GetRuleResult() const
@@ -30,6 +51,7 @@ bool UDeliveryOrder::TryPickUp()
 		return false;
 	}
 	State = EOrderState::Carrying;
+	ResetSpeedRecord();
 	return true;
 }
 
@@ -41,6 +63,7 @@ bool UDeliveryOrder::TryReturnToOffered()
 	}
 	State = EOrderState::Offered;
 	ActiveShotId = 0;
+	ResetSpeedRecord();
 	return true;
 }
 
@@ -74,6 +97,7 @@ bool UDeliveryOrder::TryComplete()
 		return false;
 	}
 	State = EOrderState::Completed;
+	ResetSpeedRecord();
 	return true;
 }
 

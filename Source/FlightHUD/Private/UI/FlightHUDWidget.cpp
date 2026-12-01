@@ -344,7 +344,7 @@ void UFlightHUDWidget::UpdateTextBlocks()
 			Text->SetText(FText::FromString(Value));
 		}
 	};
-	for (UTextBlock* const Text : { ModeText.Get(), StatusText.Get() })
+	for (UTextBlock* const Text : { ModeText.Get(), StatusText.Get(), ObjectiveTitleText.Get(), ObjectiveDetailText.Get() })
 	{
 		if (Text)
 		{
@@ -356,6 +356,22 @@ void UFlightHUDWidget::UpdateTextBlocks()
 	if (!Frame.Status.IsEmpty())
 	{
 		SetIfChanged(StatusText, Frame.Status);
+	}
+
+	// The special objective is hidden, not emptied, so the designer's own text stays in the asset.
+	const ESlateVisibility ObjectiveVisibility =
+		Frame.Objective.bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+	for (UTextBlock* const Text : { ObjectiveTitleText.Get(), ObjectiveDetailText.Get() })
+	{
+		if (Text)
+		{
+			Text->SetVisibility(ObjectiveVisibility);
+		}
+	}
+	if (Frame.Objective.bVisible)
+	{
+		SetIfChanged(ObjectiveTitleText, Frame.Objective.Title.ToString());
+		SetIfChanged(ObjectiveDetailText, Frame.Objective.Detail.ToString());
 	}
 }
 

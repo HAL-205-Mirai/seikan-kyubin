@@ -1,7 +1,9 @@
 #include "Flight/Game/SKKBPlayerController.h"
 
 #include "Delivery/Orders/CargoRule.h"
+#include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Presentation/DeliveryHudBanner.h"
+#include "Delivery/Presentation/DeliveryHudObjective.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "Flight/Game/SKKBGameState.h"
@@ -169,6 +171,15 @@ namespace SKKBPlayerControllerHud
 		const UCargoRule* Carried = Rules ? Rules->FindCarriedRule(Ship) : nullptr;
 		return Carried ? Carried->HudRequirement() : FHudSpeedRequirement();
 	}
+
+	/** The special objective of the order Ship carries; hidden without one. */
+	FHudObjectiveText ObjectiveTextOf(const APawn& Ship)
+	{
+		const ASKKBGameState* GameState = Ship.GetWorld()->GetGameState<ASKKBGameState>();
+		const UOrderRuleComponent* Rules = GameState ? GameState->GetOrderRules() : nullptr;
+		const UDeliveryOrder* Carried = Rules ? Rules->FindCarriedOrder(Ship) : nullptr;
+		return Carried ? DeliveryHudObjective::ForOrder(*Carried) : FHudObjectiveText();
+	}
 }
 
 void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
@@ -196,6 +207,7 @@ void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 	if (const APawn* PlayerShip = GetPawn())
 	{
 		Out.SpeedRequirement = SKKBPlayerControllerHud::SpeedRequirementOf(*PlayerShip);
+		Out.Objective = SKKBPlayerControllerHud::ObjectiveTextOf(*PlayerShip);
 	}
 	if (const ASKKBShipPawn* SKKBShip = Cast<ASKKBShipPawn>(GetPawn()))
 	{

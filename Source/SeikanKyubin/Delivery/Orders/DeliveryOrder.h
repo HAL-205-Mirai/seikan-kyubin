@@ -16,7 +16,8 @@ class SEIKANKYUBIN_API UDeliveryOrder : public UObject
 
 public:
 	void Initialize(FOrderId InId, const UCargoTypeDefinition* InCargoType, const FDeliveryPlaceRef& InPickupPlace,
-		const FDeliveryDestination& InDestination);
+		const FDeliveryDestination& InDestination, EOrderObjective InObjective = EOrderObjective::None,
+		float InTargetSpeedMs = 0.f);
 
 	bool TryPickUp();
 	bool TryReturnToOffered();
@@ -37,6 +38,24 @@ public:
 	/** This order's own copy of its cargo type's rule; null for cargo without one. */
 	UCargoRule* GetRule() const { return Rule; }
 	ECargoRuleResult GetRuleResult() const;
+
+	/** The objective drawn with this order's route. */
+	EOrderObjective GetObjective() const { return Objective; }
+
+	/** The speed a Max Speed order must reach, m/s; 0 without that objective. */
+	float GetTargetSpeedMs() const { return TargetSpeedMs; }
+
+	/** The fastest eligible sample since the pickup, m/s; 0 before the first one. */
+	float GetSpeedRecordMs() const { return SpeedRecordMs; }
+
+	/** True when a Max Speed order's record has reached its target. */
+	bool IsObjectiveAchieved() const;
+
+	/** One sample of the carrier's flight this frame: an eligible one raises the record, never lowers it. */
+	void SampleMaxSpeed(float SpeedMs);
+
+	/** Forgets the record: the next pickup, drop or completion starts again. */
+	void ResetSpeedRecord();
 
 private:
 	friend class UDeliveryRouterComponent;
@@ -63,4 +82,15 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Instanced, Category = "Delivery")
 	TObjectPtr<UCargoRule> Rule;
+
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	EOrderObjective Objective = EOrderObjective::None;
+
+	/** The speed a Max Speed order must reach, m/s. */
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	float TargetSpeedMs = 0.f;
+
+	/** The fastest eligible sample since the pickup, m/s: the HUD shows it and the objective judges it. */
+	UPROPERTY(VisibleAnywhere, Category = "Delivery")
+	float SpeedRecordMs = 0.f;
 };
