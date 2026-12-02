@@ -17,7 +17,7 @@ SEIKANKYUBIN_API FSKKBWingSwingParams SKKBMakeWingSwingParams(const USKKBShipTun
 
 /**
  * The scout model's own motion: each wing swings on a spring-damper whose target the acceleration of its reference
- * point along the model's up axis drives, and the radar dish turns without end and tilts between its limits. Each step
+ * point along the model's up axis drives, and the radar base turns without end. Each step
  * reads the numbers from the owner's tuning, so an edit applies on the next step, and writes the parts' rotations
  * relative to their sockets. The ship owns it and starts it at rest on BeginPlay.
  */
@@ -74,10 +74,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Ship|Model Motion")
 	float GetDishYawDeg() const;
 
-	/** The radar's pitch, deg above horizontal. */
-	UFUNCTION(BlueprintCallable, Category = "Ship|Model Motion")
-	float GetDishPitchDeg() const;
-
 private:
 	/** Measures WingSwings[Side]'s reference point, steps the swing and writes its rotation; a wing without a mesh is level and still. */
 	void StepWing(int32 Side, const FTransform& RootWorld, const FVector& Up, float Dt, const FSKKBWingSwingParams& Params);
@@ -103,7 +99,6 @@ private:
 	/** The radar's time, s; it advances with the game and keeps its phase across a reset. */
 	double RadarTimeS = 0.0;
 
-	/** The radar's angles the last step wrote, deg. */
+	/** The radar base's yaw the last step wrote, deg. */
 	float DishYawDeg = 0.f;
-	float DishPitchDeg = 0.f;
 };

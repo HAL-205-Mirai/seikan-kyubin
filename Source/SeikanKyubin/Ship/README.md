@@ -352,12 +352,10 @@ and damping so that each is at most 1 / (omega (1 + zeta)) and at most 256 in al
 does not blow it up at any setting the panel allows.
 
 **The radar.** The base turns without end at `DishYawSpeedDegS`: **positive is clockwise seen from above** (UE's
-positive yaw turns +X toward +Y; 45 is the start value). The dish pitches between `DishPitchMinDeg` and
-`DishPitchMaxDeg` on a sine of period `DishPitchPeriodS`; the two fields are clamped to 0..68 deg in the asset
-because more hits the yoke. A positive pitch raises the dish, which is a negative UE roll. Each ship starts at phase
-0, so the same numbers give the same picture in a test or a screenshot. The angles are the total time at the current
-numbers, so a live edit of the speed or the period makes the dish jump (a `DishYawSpeedDegS` change moves it by the
-elapsed time times the change); restart PIE to see a new setting from phase 0.
+positive yaw turns +X toward +Y; 45 is the start value). The dish does not move on the base. Each ship starts at
+phase 0, so the same numbers give the same picture in a test or a screenshot. The angle is the total time at the
+current speed, so a live edit of the speed makes the base jump (a `DishYawSpeedDegS` change moves it by the elapsed
+time times the change); restart PIE to see a new setting from phase 0.
 
 **Teleports, resets and spawns.** `OnFlightRelocated` (the flight's hook, called by `ResetTo` and `TeleportTo`)
 resets the expressway ride first — `ResetRide` clears its carried velocities, speed override, steer bias and input
@@ -425,7 +423,7 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 ### 気をつけること
 
 - アセットは1つのバイナリファイルで、ファイルロックはありません。同じアセットを同時に2人で編集すると競合し、片方の変更を失うおそれがあります。**一度に1人だけ**が編集し、編集を始める前に最新を pull してください。
-- レーダーの回転速度（DishYawSpeedDegS）や上下の周期（DishPitchPeriodS）を PIE 中に変えると、皿の向きがその場で飛びます。角度は「PIE 開始からの経過時間 × 今の値」で決まるためです。新しい値は PIE を開始し直すと最初から確認できます。
+- レーダーの回転速度（DishYawSpeedDegS）を PIE 中に変えると、皿の向きがその場で飛びます。角度は「PIE 開始からの経過時間 × 今の値」で決まるためです。新しい値は PIE を開始し直すと最初から確認できます。
 - 保存しただけでは他の人には届きません。保存したアセットをコミットして共有します。Git の操作がわからないときは、保存してから担当のプログラマーに声をかけてください。
 
 ## Attach points

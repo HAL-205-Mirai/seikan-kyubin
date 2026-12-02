@@ -441,25 +441,6 @@ void FSKKBShipModelMotionSpec::Define()
 				TestEqual(*FString::Printf(TEXT("%.7f deg is a full turn"), TimeS), YawDeg, 0.f, 1e-5f);
 			}
 		});
-
-		It("tilts between its limits", [this]()
-		{
-			TestEqual(TEXT("t = 0"), SKKBDishMotion::PitchDeg(0.0, 0.f, 40.f, 4.f), 0.f, 1e-4f);
-			TestEqual(TEXT("t = 1 s"), SKKBDishMotion::PitchDeg(1.0, 0.f, 40.f, 4.f), 20.f, 1e-4f);
-			TestEqual(TEXT("t = 2 s"), SKKBDishMotion::PitchDeg(2.0, 0.f, 40.f, 4.f), 40.f, 1e-4f);
-			TestEqual(TEXT("t = 4 s"), SKKBDishMotion::PitchDeg(4.0, 0.f, 40.f, 4.f), 0.f, 1e-4f);
-
-			for (int32 Sample = 0; Sample < 400; ++Sample)
-			{
-				const double TimeS = Sample * (8.0 / 400.0);
-				const float PitchDeg = SKKBDishMotion::PitchDeg(TimeS, 0.f, 40.f, 4.f);
-				TestTrue(*FString::Printf(TEXT("t = %.3f s: %.4f"), TimeS, PitchDeg), PitchDeg >= -1e-4f && PitchDeg <= 40.f + 1e-4f);
-				TestEqual(*FString::Printf(TEXT("swapped limits at t = %.3f s"), TimeS),
-					SKKBDishMotion::PitchDeg(TimeS, 40.f, 0.f, 4.f), PitchDeg, 1e-6f);
-			}
-
-			TestEqual(TEXT("no period returns MinDeg"), SKKBDishMotion::PitchDeg(3.0, 10.f, 30.f, 0.f), 10.f, 1e-4f);
-		});
 	});
 }
 
