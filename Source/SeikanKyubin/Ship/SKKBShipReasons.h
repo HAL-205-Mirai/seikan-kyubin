@@ -19,6 +19,12 @@ namespace SKKBShipReasons
 	/** The expressway flow's carried velocity, m/s. */
 	inline const FName ExpresswayFlow{TEXT("ExpresswayFlow")};
 
+	/** The shooting gate pull's carried velocity, m/s: brings the ship onto the gate's axis and draws it through the disc. */
+	inline const FName ShootingGatePull{TEXT("ShootingGatePull")};
+
+	/** The shooting gate snap's steer bias: turns the nose toward the gate direction the ship is drawn along. */
+	inline const FName ShootingGateAlign{TEXT("ShootingGateAlign")};
+
 	/** The expressway pull's carried velocity, m/s. */
 	inline const FName ExpresswayPull{TEXT("ExpresswayPull")};
 
@@ -33,4 +39,7 @@ namespace SKKBShipReasons
 
 	/** The expressway ride's input block: the afterburner, the handbrake and the stick's turn and pitch are silenced while riding. */
 	inline const FName Expressway{TEXT("Expressway")};
+
+	/** The view flow's input block and speed override while it controls the ship (menus and ending). */
+	inline const FName ViewFlow{TEXT("ViewFlow")};
 }

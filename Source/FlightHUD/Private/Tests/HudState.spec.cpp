@@ -21,6 +21,12 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("mult rounds 1.75 up"), FHudFormat::Mult(1.75f), FString(TEXT("1.8")));
 	TestEqual(TEXT("mult shows the cap as 5.0"), FHudFormat::Mult(5.f), FString(TEXT("5.0")));
 	TestEqual(TEXT("ghost is signed and grouped"), FHudFormat::Ghost(1200.f), FString(TEXT("+1,200")));
+	TestEqual(TEXT("round time shows a full minute"), FHudFormat::RoundTime(60.f), FString(TEXT("01:00.000")));
+	TestEqual(TEXT("round time keeps milliseconds"), FHudFormat::RoundTime(134.221f), FString(TEXT("02:14.221")));
+	TestEqual(TEXT("round time pads seconds and milliseconds"), FHudFormat::RoundTime(7.25f), FString(TEXT("00:07.250")));
+	TestEqual(TEXT("round time shows the design length"), FHudFormat::RoundTime(180.f), FString(TEXT("03:00.000")));
+	TestEqual(TEXT("round time below half a millisecond is zero"), FHudFormat::RoundTime(0.0004f), FString(TEXT("00:00.000")));
+	TestEqual(TEXT("negative round time is zero"), FHudFormat::RoundTime(-1.f), FString(TEXT("00:00.000")));
 	TestEqual(TEXT("delivery chain"), FHudFormat::EventLine({ TEXT("納品"), 200.f, EHudEventKind::Delivery, 3 }), FString(TEXT("納品 +200 ×3")));
 	TestEqual(TEXT("a single delivery has no chain"), FHudFormat::EventLine({ TEXT("納品"), 200.f, EHudEventKind::Delivery, 1 }), FString(TEXT("納品 +200")));
 
