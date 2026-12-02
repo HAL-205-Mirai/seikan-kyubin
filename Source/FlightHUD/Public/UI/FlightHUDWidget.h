@@ -122,7 +122,7 @@ struct FLIGHTHUD_API FHudPreviewFrame
 
 /**
  * The delivery HUD root. It owns the frame data, the animation state and the font every element shares.
- * The elements are UHudElementWidgets placed in this widget's tree; they paint and read, this widget ticks.
+ * The elements are UHudElementWidget instances placed in this widget's tree; they paint and read, this widget ticks.
  */
 UCLASS()
 class FLIGHTHUD_API UFlightHUDWidget : public UUserWidget
