@@ -382,6 +382,35 @@ the material instances' own preview intensity, and a ship placed in a map is lit
 Judge the colours and glow in PIE. The instances are C++-only today: `Glow->GetGlowMaterial(SlotName)` returns a
 slot's material instance (it is not a `UFUNCTION`), for future glow work.
 
+**Surface materials.** Every other slot uses an instance of `M_SKKBScoutSurface`. The model carries no colour: the base
+colour is the instance's `Tint` alone (the meshes keep their vertex colours, unused), and `Metallic`, `Roughness` and
+`Specular` are per instance. A child instance inherits its parent's surface values and sets its own `Tint`:
+`MI_SKKBScoutHull` (`M_Hull`) > `MI_SKKBScoutHullShade` (`M_HullShade`); `MI_SKKBScoutPlastic` (`M_Panel`) >
+`MI_SKKBScoutDish` (`M_Dish`), `MI_SKKBScoutAccent` (`M_Accent`); `MI_SKKBScoutMetal` (`M_Engine`) >
+`MI_SKKBScoutVent` (`M_Vent`); `MI_SKKBScoutCanopy`. `MI_SKKBScoutHull` is glossy plastic: its `Tint` is cobalt, and it
+has no metal, because a metal has no diffuse colour and would dull the blue. The ship has the same light in the menu
+and in flight (see "Light in the menu"), so one `Tint` serves both. The saved values are a temporary choice made
+without a visual review: hull `Tint` (0.11248, 0.298104, 0.7149) with Roughness 0.3 and Specular 0.5, hull shade
+(0.076732, 0.203009, 0.490625), plastic (0.8240, 0.8414, 0.8766), dish (0.9126, 0.9218, 0.9402), accent
+(0.5893, 0.1199, 0.1064), all linear. Tune them on those instances. `MI_SKKBScoutMetal`'s `Tint` lifts the
+source's near-black to chrome so that the engine housing shows against space from behind, the view the player has.
+No instance uses Clear Coat: the coat's amount and roughness are the engine's pin defaults (1 and 0.1), because no
+editor tool can wire those two pins, and that mirror-sharp second layer showed every facet of the hull and made the
+canopy grey in a bright scene. The canopy is opaque glossy "glass", not translucent, with a near-black base. Its glow
+is `Color` x `Intensity`, and `GlassSheen` 1 shows that glow only where the pane mirrors world up (`GlassSheenPower`
+narrows the band) or is seen edge-on, so each pane has its own tone; `DA_SKKBShipTuning` keeps `GlowCanopyIntensity`
+low (0.3) so the canopy reads as a dark visor. The meshes' normals are smooth where faces meet within 62 degrees
+(`Tools/Ship/SplitScoutGlb.py`): the hull's rounded sections are polygons with 50 to 60 degree steps. On the hull
+and the dish base the same script also splits those faces into curved patches (`ROUND_SEGMENTS` steps per bent edge),
+because a shadow follows the geometry, not the normals: on the plain polygon the hull's own shadow ended on a hard
+line along a triangle edge and jumped from face to face when the ship moved. The rounded hull is up to 1.6 cm wider
+and its landing gear 4.1 cm lower than the source. The wings keep their flat panels (a curve through a panel's
+bevelled rim bows the whole 2.5 m edge). The radar dish's bowl and rim are not patched: the
+script rebuilds them as a surface of revolution (64 steps around the dish axis, 10 rings per layer), with a profile
+curve through the source's three ring radii, because patches on a 10-sided bowl kept the facets and the bowl shadowed
+itself along them. The rim is a circle and keeps its hard join to the bowl. The radar feed and support stay flat shaded;
+the support's feet move down with the bowl surface (up to 3.6 cm).
+
 **The scout assets.** They come from the Polyfork kit under CC BY 4.0; see `CREDITS.md` at the repository root. The
 scout meshes and materials are imported assets owned by the ship's maintainer: to change them, ask the maintainer.
 Never use the editor's **Reimport** on them: it restores Interchange's auto-generated collision and materials.
