@@ -41,6 +41,10 @@
       ]
     },
     {
+      "Name": "ViewFlow",
+      "Enabled": true
+    },
+    {
       "Name": "FlightControl",
       "Enabled": true
     }

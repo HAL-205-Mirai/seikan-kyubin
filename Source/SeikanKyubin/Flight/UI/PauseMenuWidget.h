@@ -44,6 +44,7 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeOnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
@@ -77,6 +78,9 @@ private:
 	UFlightGraphicsSettings* GetGraphicsSettings() const;
 	UButton* MakeButton(const FString& Label, UTextBlock** OutLabel = nullptr);
 	UTextBlock* MakeText(const FString& Text, int32 Size, const FLinearColor& Color = FLinearColor::White);
+
+	/** Restores the tracked button's frame and tracks Button, whose frame takes the focus colour; nullptr restores and tracks nothing. */
+	void SetFocusedButton(UButton* Button);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> TitleText;
@@ -122,6 +126,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> ResumeText;
+
+	TWeakObjectPtr<UButton> FocusedButton;
 
 	PauseMenuInput::FCloseKeyLatch CloseKeys;
 };

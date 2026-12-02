@@ -50,6 +50,9 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo TrackLabelFont;
 
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName TrackLabelFontRole = TEXT("Tag");
+
 	/** Screen pixels; the overlay does not sit inside the design scale. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))
 	float TrackFrameThickness = 1.2f;

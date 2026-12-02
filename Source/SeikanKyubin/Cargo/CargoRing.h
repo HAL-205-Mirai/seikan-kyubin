@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Ship/InertialOffset.h"
 #include "CargoRing.generated.h"
 
 class ACargoActor;
@@ -70,13 +71,18 @@ public:
 	float CargoScale = 1.f;
 
 	/**
-	 * How slowly the ring's centre chases its attach point, straight at it: it flies at the ship's speed lagged by this
-	 * time, plus the gap over this time. A start of flight leaves it behind until it catches up; 0 follows at once.
+	 * How fast the ring's centre swings back to its attach point, as on a damped spring hung from the ship. The centre
+	 * keeps its own velocity when the ship's changes: it falls behind a ship that speeds up, runs ahead of one that
+	 * slows and swings to the outside of a turn. 0 stays on the point.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "s"))
-	float PositionLagS = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "Hz"))
+	float PositionSpringHz = 0.f;
 
-	/** The farthest the centre falls behind: there it is dragged along, and it still chases on to the point. */
+	/** 1 settles without passing the point; lower values swing past it and back. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0"))
+	float PositionDampingRatio = 0.6f;
+
+	/** The farthest the centre is off its attach point. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Lag", meta = (ClampMin = "0", Units = "cm"))
 	float MaxPositionLagCm = 200.f;
 
@@ -161,8 +167,6 @@ private:
 	void DropDestroyedCargo();
 	void ApplyCargoScaleIfChanged();
 	void FollowAttachParentWithLag(float DeltaSeconds);
-	/** One step of the ring's centre flying from From straight at Target, never past it; updates LaggedSpeed. */
-	FVector PursueTarget(const FVector& From, const FVector& Target, float ShipSpeed, float DeltaSeconds);
 	void LaunchPendingIfReady(float DeltaSeconds);
 	/** Launches the held cargo nearest AimPoint's direction; false when none is held or the launch is refused. */
 	bool LaunchOneAt(const FVector& AimPoint);
@@ -183,8 +187,7 @@ private:
 	float AppliedCargoScale = 1.f;
 
 	/** Unset until the first step on a parent, so the ring starts aligned instead of swinging in. */
-	TOptional<FVector> LaggedLocation;
-	float LaggedSpeed = 0.f;
+	FInertialOffset PositionOffset;
 	float LaggedPitchDeg = 0.f;
 	float LaggedRollDeg = 0.f;
 
