@@ -49,6 +49,11 @@ namespace
 	constexpr float PreviewMultStep = 0.4f;
 	constexpr float PreviewComboTime = 3.f;
 	constexpr float PreviewSweepPeriod = 6.f;
+	constexpr float PreviewRoundIntroDuration = 5.f;
+	/** The preview opening ends this long after its end, once the HUD's reveal is over. */
+	constexpr float PreviewRoundIntroTail = 2.f;
+	/** The preview closing ends after the default timeline's HUD has come back, plus a second. */
+	constexpr float PreviewRoundEndLength = 7.f;
 
 	/** Slate draws no glyph for a typeface name the family does not have, so take the family's own first name. */
 	FName FirstTypefaceName(const FCompositeFont* Composite)
@@ -74,6 +79,11 @@ FSlateFontInfo UFlightHUDWidget::WithHudFace(FSlateFontInfo FontInfo) const
 	return FontInfo;
 }
 
+FSlateFontInfo UFlightHUDWidget::WithRoleFace(FSlateFontInfo FontInfo, FName Role) const
+{
+	return WithHudFace(MoveTemp(FontInfo));
+}
+
 void UFlightHUDWidget::SetDataSource(UHudDataSource* InDataSource)
 {
 	DataSource = InDataSource;
@@ -95,13 +105,15 @@ void UFlightHUDWidget::NativePreConstruct()
 
 void UFlightHUDWidget::ApplyFontToTextBlocks()
 {
-	for (UTextBlock* const Text : { ModeText.Get(), StatusText.Get() })
+	const auto ApplyRoleFace = [this](UTextBlock* Text, FName Role)
 	{
 		if (Text)
 		{
-			Text->SetFont(WithHudFace(Text->GetFont()));
+			Text->SetFont(WithRoleFace(Text->GetFont(), Role));
 		}
-	}
+	};
+	ApplyRoleFace(ModeText, ModeTextFontRole);
+	ApplyRoleFace(StatusText, StatusTextFontRole);
 }
 
 bool UFlightHUDWidget::IsPreview() const
@@ -143,6 +155,46 @@ void UFlightHUDWidget::PreviewInterrupt()
 void UFlightHUDWidget::PreviewReset()
 {
 	ResetHud();
+}
+
+void UFlightHUDWidget::PreviewBannerPickup()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::Pickup);
+}
+
+void UFlightHUDWidget::PreviewBannerDelivery()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::Delivery);
+}
+
+void UFlightHUDWidget::PreviewBannerPerfectDelivery()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::PerfectDelivery);
+}
+
+void UFlightHUDWidget::PreviewBannerRulePickup()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::RulePickup);
+}
+
+void UFlightHUDWidget::PreviewBannerRuleFailedDelivery()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::RuleFailedDelivery);
+}
+
+void UFlightHUDWidget::PreviewBannerTimeLimitPickup()
+{
+	PendingPreviewBanners.Add(EHudBannerKind::TimeLimitPickup);
+}
+
+void UFlightHUDWidget::PreviewRoundIntro()
+{
+	PreviewRoundIntroAge = 0.f;
+}
+
+void UFlightHUDWidget::PreviewRoundEnd()
+{
+	PreviewRoundEndAge = 0.f;
 }
 
 void UFlightHUDWidget::PreviewSweepReadouts()
@@ -230,8 +282,20 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		// ResetHud would wipe the frame just gathered and fill the energy bar from the default.
 		HudResetForNewSession(Combo, Aim, Instrument, Frame.Energy01);
+		Banner.Reset();
+		SpeedRequirement.Reset();
 	}
 	Combo.Tuning = AnimationConfig ? AnimationConfig->Combo : FHudComboTuning();
+	Banner.Tuning = AnimationConfig ? AnimationConfig->Banner : FHudBannerTuning();
+	SpeedRequirement.Tuning = AnimationConfig ? AnimationConfig->SpeedRequirement : FHudSpeedRequirementTuning();
+	RoundIntro.Tuning = AnimationConfig ? AnimationConfig->RoundIntro : FHudRoundIntroTuning();
+	RoundIntro.Slam = Banner.Tuning;
+	RoundIntro.bRoundWaiting = Frame.bRoundWaiting;
+	RoundIntro.Update(Frame.RoundIntroAgeS, Frame.RoundIntroDurationS);
+	RoundEnd.Tuning = AnimationConfig ? AnimationConfig->RoundEnd : FHudRoundEndTuning();
+	RoundEnd.Slam = Banner.Tuning;
+	RoundEnd.bHoldHudHidden = Frame.bRoundEndHoldsHudHidden;
+	RoundEnd.Update(Frame.RoundEndAgeS);
 
 	Instrument.Update(Frame.Energy01, InDeltaTime);
 	for (const FHudEventLine& Line : Frame.NewEvents)
@@ -243,6 +307,12 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 		Combo.Settle(Frame.Settle.Score, Frame.Settle.bInterrupt);
 	}
 	Combo.Update(InDeltaTime, Frame.Score, float(Frame.Pool), Frame.Mult);
+	for (const FHudBannerRequest& Request : Frame.NewBanners)
+	{
+		Banner.Show(Request);
+	}
+	Banner.Update(InDeltaTime);
+	SpeedRequirement.Update(Frame.SpeedRequirement, InDeltaTime);
 	if (IsDesignTime() && PreviewSource == EHudPreviewSource::Fixed)
 	{
 		ShowStillDesignerEvents();
@@ -274,6 +344,13 @@ void UFlightHUDWidget::UpdateTextBlocks()
 			Text->SetText(FText::FromString(Value));
 		}
 	};
+	for (UTextBlock* const Text : { ModeText.Get(), StatusText.Get() })
+	{
+		if (Text)
+		{
+			Text->SetRenderOpacity(GetHudReveal());
+		}
+	}
 	SetIfChanged(ModeText, Frame.Mode == EHudMode::FreeCam ? TEXT("FREE CAM / SHIP PARKED") : TEXT("NAV / CARGO DELIVERY"));
 	// A source with no status line must not wipe the text the designer authored.
 	if (!Frame.Status.IsEmpty())
@@ -286,13 +363,22 @@ void UFlightHUDWidget::ResetHud()
 {
 	Combo.Reset();
 	Aim.Reset();
+	Banner.Reset();
+	SpeedRequirement.Reset();
 	Frame = FHudFrameInput();
+	RoundIntro.bRoundWaiting = Frame.bRoundWaiting;
+	RoundIntro.Update(Frame.RoundIntroAgeS, Frame.RoundIntroDurationS);
+	PreviewRoundIntroAge.Reset();
+	RoundEnd.bHoldHudHidden = Frame.bRoundEndHoldsHudHidden;
+	RoundEnd.Update(Frame.RoundEndAgeS);
+	PreviewRoundEndAge.Reset();
 	Instrument.Reset(Frame.Energy01);
 	DemoTime = 0.f;
 	LastDemoTime = 0.f;
 
 	PendingPreviewEvents.Reset();
 	PendingPreviewSettle.Reset();
+	PendingPreviewBanners.Reset();
 	bPreviewSweep = false;
 	PreviewSweepTime = 0.f;
 	PreviewPool = 0.f;
@@ -330,7 +416,31 @@ FHudFrameInput UFlightHUDWidget::GatherFrameInput(float DeltaTime)
 		In.HeadingDeg = 360.f * FMath::Frac(PreviewSweepTime / PreviewSweepPeriod);
 	}
 
+	if (PreviewRoundIntroAge && IsPreview())
+	{
+		*PreviewRoundIntroAge += DeltaTime;
+		In.RoundIntroAgeS = PreviewRoundIntroAge;
+		In.RoundIntroDurationS = PreviewRoundIntroDuration;
+		In.RoundDurationS = GetClass()->GetDefaultObject<UFlightHUDWidget>()->PreviewFrame.RoundTimeLeftS;
+		if (*PreviewRoundIntroAge > PreviewRoundIntroDuration + PreviewRoundIntroTail)
+		{
+			PreviewRoundIntroAge.Reset();
+		}
+	}
+
+	if (PreviewRoundEndAge && IsPreview())
+	{
+		*PreviewRoundEndAge += DeltaTime;
+		In.RoundEndAgeS = PreviewRoundEndAge;
+		In.RoundTimeLeftS = 0.f;
+		if (*PreviewRoundEndAge > PreviewRoundEndLength)
+		{
+			PreviewRoundEndAge.Reset();
+		}
+	}
+
 	In.NewEvents.Append(MoveTemp(PendingPreviewEvents));
+	In.NewBanners.Append(MoveTemp(PendingPreviewBanners));
 	if (PendingPreviewSettle)
 	{
 		In.bSettle = true;
@@ -355,6 +465,21 @@ FHudFrameInput UFlightHUDWidget::GatherFixedPreviewInput() const
 	In.bCargoFull = P.bCargoFull;
 	In.Score = P.Score + PreviewBankedScore;
 	In.Status = P.Status;
+	In.RoundTimeLeftS = P.RoundTimeLeftS;
+	In.SpeedRequirement.bActive = P.bSpeedRequirement;
+	In.SpeedRequirement.ThresholdSpeed = P.RequirementThreshold;
+	In.SpeedRequirement.bArming = P.bRequirementArming;
+	In.SpeedRequirement.bFailed = P.bRequirementFailed;
+	if (P.bRequirementWarning)
+	{
+		In.SpeedRequirement.GraceLeftS = P.RequirementGraceLeftS;
+	}
+	if (P.bRequirementTimeLimit)
+	{
+		In.SpeedRequirement.GraceLeftS.Reset();
+		In.SpeedRequirement.TimeLimitS = P.RequirementTimeLimitS;
+		In.SpeedRequirement.TimeLeftS = P.RequirementTimeLimitS * P.RequirementTimeLeftFraction;
+	}
 
 	// The preview combo lapses with its own window, as the game's does.
 	const bool bButtonCombo = PreviewPool > 0.f && PreviewComboTimeLeft > 0.f;
@@ -391,6 +516,7 @@ FHudFrameInput UFlightHUDWidget::GatherDemoInput() const
 	In.Score = Time < DemoSettleStart ? 850.f : (Time < DemoInterruptStart ? 1250.f : 1500.f);
 	In.Mode = Time >= DemoFreeCamStart ? EHudMode::FreeCam : (Time >= DemoAimStart ? EHudMode::Aiming : EHudMode::Flight);
 	In.Status = TEXT("NAV / 航路維持");
+	In.RoundTimeLeftS = 60.f - Time;
 
 	if (Time >= DemoComboStart && Time < DemoSettleStart)
 	{

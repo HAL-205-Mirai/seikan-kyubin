@@ -7,6 +7,9 @@
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Delivery/Ship/CargoHoldComponent.h"
+#include "Delivery/Presentation/CargoHandoverMotionComponent.h"
+#include "Delivery/Ship/CarriedCargoVisualComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
@@ -19,6 +22,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Expressway/SKKBExpresswayRiderComponent.h"
 #include "Expressway/SKKBTunnelFxComponent.h"
+#include "FlightCoreMath.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputMappingContext.h"
@@ -34,6 +38,7 @@
 #include "Ship/SKKBShipLightRigComponent.h"
 #include "Ship/SKKBShipLog.h"
 #include "Ship/SKKBShipModelMotionComponent.h"
+#include "Ship/SKKBShipReasons.h"
 #include "Ship/SKKBSpeedFxComponent.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
@@ -110,8 +115,9 @@ ASKKBShipPawn::ASKKBShipPawn()
 	// Visual only, like the plugin's VisualMesh: the body carries the collision and the mass.
 	ShipModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShipModel->SetGenerateOverlapEvents(false);
-	// Channel 0 takes the stars like the rest of the world; channel 1 takes only the ship's own light rig.
+	// Channel 0 takes the stars like the rest of the world; channel 1 takes only the ship's own light rig; channel 2 takes the menu studio lights.
 	ShipModel->LightingChannels.bChannel1 = true;
+	ShipModel->LightingChannels.bChannel2 = true;
 
 	// The numbers live in the USKKBShipTuning asset that Tuning points at; the game's class defaults are the
 	// fallback a game-world ship gets when Tuning is empty (ResolveTuningFallback).
@@ -120,6 +126,9 @@ ASKKBShipPawn::ASKKBShipPawn()
 	ScoreComponent = CreateDefaultSubobject<USKKBScoreComponent>(TEXT("ScoreComponent"));
 
 	TargetingComponent = CreateDefaultSubobject<UCargoTargetingComponent>(TEXT("TargetingComponent"));
+	CargoHold = CreateDefaultSubobject<UCargoHoldComponent>(TEXT("CargoHold"));
+	CarriedCargoVisual = CreateDefaultSubobject<UCarriedCargoVisualComponent>(TEXT("CarriedCargoVisual"));
+	CargoHandoverMotion = CreateDefaultSubobject<UCargoHandoverMotionComponent>(TEXT("CargoHandoverMotion"));
 
 	// Only a shape for the pickup query and its gizmo; the absolute scale keeps the extent free of the body's scale.
 	PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
@@ -159,6 +168,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetGenerateOverlapEvents(false);
 		Part->LightingChannels.bChannel1 = true;
+		Part->LightingChannels.bChannel2 = true;
 		Part->SetVisibility(false, false);
 	}
 
@@ -200,6 +210,12 @@ void ASKKBShipPawn::BeginPlay()
 	ApplyShipTuning();
 	RefreshWorldBoundary();
 	SpawnCargoRing();
+	SpawnTransform = GetActorTransform();
+}
+
+void ASKKBShipPawn::ResetToSpawn()
+{
+	ResetTo(SpawnTransform);
 }
 
 bool ASKKBShipPawn::EnsureContactCallback()
@@ -1190,6 +1206,30 @@ void ASKKBShipPawn::DebugRemoveLastCargo()
 	}
 }
 #endif
+
+void ASKKBShipPawn::SetFlowControlled_Implementation(const bool bControlled)
+{
+	if (bControlled)
+	{
+		constexpr EFlightInputMask AllInput = EFlightInputMask::Pitch | EFlightInputMask::Turn | EFlightInputMask::Throttle
+			| EFlightInputMask::Afterburner | EFlightInputMask::AutoLevel | EFlightInputMask::FreeLook | EFlightInputMask::Handbrake;
+		BlockInput(SKKBShipReasons::ViewFlow, static_cast<int32>(AllInput));
+		const FVector BodyVelocityMs = GetFlightVelocity() / FlightCoreMath::CmPerMeter;
+		FlowEntrySpeedMs = (BodyVelocityMs - GetTotalCarryVelocity()).Size();
+	}
+	else
+	{
+		UnblockInput(SKKBShipReasons::ViewFlow);
+		ClearSpeedOverride(SKKBShipReasons::ViewFlow);
+	}
+}
+
+void ASKKBShipPawn::SetFlowSpeedScale_Implementation(const float Scale)
+{
+	// The flow's scale is the smooth part; the rate is only high enough for the hold to reach it every step.
+	constexpr float FollowScaleRateMs2 = 1000.f;
+	SetSpeedOverride(SKKBShipReasons::ViewFlow, FlowEntrySpeedMs * Scale, FollowScaleRateMs2);
+}
 
 void ASKKBShipPawn::NotifyControllerChanged()
 {

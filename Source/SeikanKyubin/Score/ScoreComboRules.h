@@ -11,6 +11,18 @@ struct FScoreBody
 	float RadiusM = 0.f;
 };
 
+/** One delivery's point scales and cargo label. */
+struct FScoreDelivery
+{
+	float CargoScale = 1.f;
+	float PenaltyScale = 1.f;
+	/** Appended to the delivery label as "納品：<name>"; empty keeps "納品". */
+	FString CargoName;
+	float MethodScale = 1.f;
+	/** The word before the cargo name instead of 納品; empty keeps it. */
+	FString KindLabel;
+};
+
 /** Everything one rules step reads, in metres, m/s, degrees and seconds. */
 struct FScoreStepInput
 {
@@ -24,7 +36,7 @@ struct FScoreStepInput
 	bool bDrifting = false;
 	float TurnAmountDeg = 0.f;
 	float TurnRateRatio = 0.f;
-	int32 Deliveries = 0;
+	TArrayView<const FScoreDelivery> Deliveries;
 	bool bPlanetHit = false;
 	TArrayView<const FScoreBody> Bodies;
 	/** Bodies touched this step. */
@@ -41,6 +53,8 @@ struct FScoreEvent
 	int32 Chain = 0;
 	double PoolAfter = 0.0;
 	float MultAfter = 1.f;
+	/** Below 1 on a delivery whose cargo rule failed; Base already includes it. */
+	float PenaltyScale = 1.f;
 };
 
 /** One payout of a combo. */
@@ -90,6 +104,10 @@ namespace ScoreCombo
 	/** One step in the order of 04 §4.4. Dt <= 0 returns an empty frame and changes nothing. */
 	SEIKANKYUBIN_API FScoreFrame Step(FScoreComboState& State, const FScoreStepInput& Input, float Dt,
 		const FSKKBScoreParams& Params);
+
+	/** Applies the deliveries in order, each one worth more than the last while the chain lasts, adding their events to Frame. */
+	SEIKANKYUBIN_API void ApplyDeliveries(FScoreComboState& State, FScoreFrame& Frame,
+		TArrayView<const FScoreDelivery> Deliveries, const FSKKBScoreParams& Params);
 
 	/** Pays out an open combo. Nothing when the combo is closed. */
 	SEIKANKYUBIN_API TOptional<FScoreSettle> Settle(FScoreComboState& State, ESKKBSettleKind Kind,

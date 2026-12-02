@@ -1,12 +1,20 @@
 #include "Misc/AutomationTest.h"
 #include "Components/InputComponent.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Orders/MinSpeedRule.h"
+#include "Delivery/Orders/TimeLimitRule.h"
+#include "Delivery/Round/OrderBoardComponent.h"
+#include "Delivery/Tests/DeliveryTestWorld.h"
 #include "EnhancedActionKeyMapping.h"
 #include "Engine/World.h"
+#include "Flight/Game/SKKBGameState.h"
 #include "Flight/Game/SKKBPlayerController.h"
 #include "FlightShipPawn.h"
+#include "GameFramework/DefaultPawn.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Misc/ScopeExit.h"
+#include "UI/HudTypes.h"
 #include "UObject/UnrealType.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -40,6 +48,30 @@ BEGIN_DEFINE_SPEC(FSKKBPlayerControllerSpec, "SKKB.Flight.Game.SKKBPlayerControl
 			return false;
 		}
 		return true;
+	}
+
+	/** The HUD requirement the controller gathers while its ship carries an order of cargo with a RuleClass rule. */
+	FHudSpeedRequirement GatherRequirementCarrying(TSubclassOf<UCargoRule> RuleClass)
+	{
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+		APawn* Ship = World->SpawnActor<ADefaultPawn>(ADefaultPawn::StaticClass(), FTransform::Identity);
+		ASKKBPlayerController* Controller = World->SpawnActor<ASKKBPlayerController>();
+		FHudFrameInput Frame;
+		if (!TestNotNull(TEXT("game state"), GameState) || !TestNotNull(TEXT("ship"), Ship) || !TestNotNull(TEXT("controller"), Controller))
+		{
+			return Frame.SpeedRequirement;
+		}
+		World->SetGameState(GameState);
+		GameState->DispatchBeginPlay();
+		Controller->Possess(Ship);
+		UCargoTypeDefinition* CargoType = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		CargoType->RuleTemplate = NewObject<UCargoRule>(CargoType, RuleClass);
+		const FOrderId Id = GameState->GetOrderBoard()->Add(CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")), DeliveryTest::MakeShipArrival(TEXT("PlanetB")));
+		TestTrue(TEXT("picked up"), GameState->GetOrderBoard()->TryPickup(Id, Ship));
+		Controller->GatherHudFrame(Frame);
+		return Frame.SpeedRequirement;
 	}
 
 END_DEFINE_SPEC(FSKKBPlayerControllerSpec)
@@ -220,6 +252,27 @@ void FSKKBPlayerControllerSpec::Define()
 			}
 			TestFalse(*FString::Printf(TEXT("nothing bound to %s"), *Key.ToString()), bBound);
 		}
+	});
+
+	It("gathers the time limit countdown while the ship carries express cargo", [this]()
+	{
+		const FHudSpeedRequirement Requirement = GatherRequirementCarrying(UTimeLimitRule::StaticClass());
+		const UTimeLimitRule* Defaults = GetDefault<UTimeLimitRule>();
+		TestTrue(TEXT("active"), Requirement.bActive);
+		TestTrue(TEXT("arming after the pickup"), Requirement.bArming);
+		TestFalse(TEXT("not failed"), Requirement.bFailed);
+		TestEqual(TEXT("limit"), Requirement.TimeLimitS, Defaults->LimitSeconds);
+		TestTrue(TEXT("time left set"), Requirement.TimeLeftS.IsSet());
+		TestEqual(TEXT("time left while arming"), Requirement.TimeLeftS.Get(-1.f), Defaults->LimitSeconds);
+		TestFalse(TEXT("the rule's own title"), Requirement.TitleText.IsEmpty());
+	});
+
+	It("gathers no time limit for the keep-speed rule", [this]()
+	{
+		const FHudSpeedRequirement Requirement = GatherRequirementCarrying(UMinSpeedRule::StaticClass());
+		TestTrue(TEXT("active"), Requirement.bActive);
+		TestFalse(TEXT("no time left"), Requirement.TimeLeftS.IsSet());
+		TestFalse(TEXT("the rule's own title"), Requirement.TitleText.IsEmpty());
 	});
 }
 

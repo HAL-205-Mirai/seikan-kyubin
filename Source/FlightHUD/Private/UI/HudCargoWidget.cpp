@@ -27,8 +27,8 @@ UHudCargoWidget::UHudCargoWidget()
 void UHudCargoWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry, const FPlacement& Place) const
 {
 	const FHudFrameInput& Frame = Hud.GetFrame();
-	const FSlateFontInfo Value = ResolveFont(Hud, ValueFont);
-	const FSlateFontInfo Label = ResolveFont(Hud, LabelFont);
+	const FSlateFontInfo Value = ResolveFont(Hud, ValueFont, ValueFontRole);
+	const FSlateFontInfo Label = ResolveFont(Hud, LabelFont, LabelFontRole);
 
 	const FString LabelText = FString::Printf(TEXT("CARGO / %d"), Frame.CargoMax);
 	const FString ValueText = FString::Printf(TEXT("%d/%d"), Frame.CargoCount, Frame.CargoMax);

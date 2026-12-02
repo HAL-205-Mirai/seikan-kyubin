@@ -124,6 +124,14 @@ struct SEIKANKYUBIN_API FSKKBScoreParams
 	UPROPERTY(EditAnywhere)
 	FSKKBScoreEventParams Delivery{ 400.f, 0.5f, true };
 
+	/** Multiplies a delivery's base points when its cargo's rule failed (冷凍便 kept too slow), factor. */
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0", ClampMax = "1"))
+	float DeliveryRuleFailedScale = 0.5f;
+
+	/** Multiplies the base points for a delivery completed by a gate shot. */
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
+	float GateDeliveryScoreScale = 2.f;
+
 	/** Surface distance of the near-miss band, metres. */
 	UPROPERTY(EditAnywhere, meta = (ClampMin = "0"))
 	float NearMissClearanceM = 3.f;

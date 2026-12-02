@@ -34,6 +34,7 @@ inline FSKKBScoreParams MakeScoreTestParams()
 	P.Delivery.BasePoints = 400.f;
 	P.Delivery.MultStep = 0.5f;
 	P.Delivery.bRefreshesWindow = true;
+	P.DeliveryRuleFailedScale = 0.5f;
 	P.NearMissClearanceM = 3.f;
 	P.NearMissRearmScale = 1.5f;
 	P.NearMissMinSpeed = 30.f;

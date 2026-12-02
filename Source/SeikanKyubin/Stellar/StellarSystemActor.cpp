@@ -3,6 +3,7 @@
 #include "Components/SceneComponent.h"
 #include "CoreGlobals.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInstance.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
@@ -166,6 +167,21 @@ APlanet* AStellarSystemActor::FindPlanet(FName PlanetId) const
 {
 	const TObjectPtr<APlanet>* Planet = PlanetsById.Find(PlanetId);
 	return Planet ? Planet->Get() : nullptr;
+}
+
+APlanet* AStellarSystemActor::FindPlanetInWorld(const UWorld* World, FName SystemId, FName PlanetId)
+{
+	for (TActorIterator<AStellarSystemActor> It(World); It; ++It)
+	{
+		if (It->Definition && It->Definition->GetFName() == SystemId)
+		{
+			if (APlanet* Planet = It->FindPlanet(PlanetId))
+			{
+				return Planet;
+			}
+		}
+	}
+	return nullptr;
 }
 
 AStellarOrbitActor* AStellarSystemActor::FindOrbit(FName OrbitId) const

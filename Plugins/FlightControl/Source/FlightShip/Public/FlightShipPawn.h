@@ -194,6 +194,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Flight") bool GetSteerBias(float& OutTurn, float& OutPitch) const;
 
 	/**
+	 * An extra rotation of the visible model, on top of the model tilt, in the control frame (X the nose, Y the right):
+	 * a roll offset turns about the tilted nose. The body, its collision and the camera stay as they are. Holds until set
+	 * again; ResetTo sets it back to identity.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void SetVisualRotationOffset(const FQuat& ControlFrameOffset);
+
+	/**
 	 * Takes the chase camera's inertia away until UnblockCameraInertia(Reason), e.g. while aiming: the camera follows with
 	 * the plain lag whatever CameraPositionDamping, and the view's offset from the ship eases back to the centre
 	 * (FFlightChaseCamera::bInertiaBlocked). Several reasons can block it at once; blocking a reason again changes nothing.
@@ -349,6 +356,9 @@ private:
 	 *  pitch, each in [-1, 1]. ResetTo and TeleportTo keep them, like they keep the speed overrides. */
 	TArray<TPair<FName, FVector2D>> SteerBiases;
 
+	/** SetVisualRotationOffset's rotation, control frame. ResetTo clears it; TeleportTo keeps it. */
+	FQuat VisualRotationOffset = FQuat::Identity;
+
 	/** Gameplay camera inertia blocks by reason (BlockCameraInertia). ResetTo and TeleportTo keep them too. */
 	TSet<FName> CameraInertiaBlocks;
 	TSet<FName> CameraFramingHolds;
@@ -398,6 +408,7 @@ private:
 	friend class FFlightShipDriftSpec;
 	/** The carry spec writes CarrySnapshot and reads PhysicsCommand under CommandLock; Tick drives the dispatch. */
 	friend class FFlightShipCarrySpec;
+	friend class FSKKBShipFlowControlSpec;
 	/** The steer bias spec reads PhysicsCommand under CommandLock after driving Tick. */
 	friend class FFlightShipSteerBiasSpec;
 	/** The unblocked stick spec reads PhysicsCommand under CommandLock after driving Tick. */
