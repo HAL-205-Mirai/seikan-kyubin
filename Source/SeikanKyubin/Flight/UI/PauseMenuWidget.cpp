@@ -20,12 +20,20 @@ namespace
 {
 	const FLinearColor& ActiveColor = FlightWidgets::AccentColor;
 	const FLinearColor IdleColor(0.2f, 0.2f, 0.2f, 1.f);
+	/** The focused button's frame: white reads on the idle grey and on the accent fill alike. */
+	const FLinearColor FocusFrameColor(1.f, 1.f, 1.f, 0.85f);
 	constexpr int32 TitleTextSize = 36;
 	constexpr int32 ButtonTextSize = 20;
 	/** The settings' captions. */
 	constexpr int32 CaptionTextSize = 18;
 	/** The removed rebind hint line's text size; its empty line keeps the menu's shipped footprint. */
 	constexpr int32 HintRowTextSize = 16;
+
+	/** The frame MakeButton wraps Button in; it carries the focus marker. Null for a button MakeButton did not make. */
+	UBorder* FrameOf(const UButton* Button)
+	{
+		return Button ? Cast<UBorder>(Button->GetParent()) : nullptr;
+	}
 }
 
 void UPauseMenuWidget::NativeOnInitialized()
@@ -54,14 +62,15 @@ void UPauseMenuWidget::NativeOnInitialized()
 	// Settings: a caption and its buttons per row, in the order they are added.
 	UGridPanel* SettingsGrid = WidgetTree->ConstructWidget<UGridPanel>(UGridPanel::StaticClass(), TEXT("Settings"));
 	int32 SettingRows = 0;
-	const auto AddSetting = [this, SettingsGrid, &SettingRows](UTextBlock* Caption, std::initializer_list<UWidget*> Buttons) -> UHorizontalBox*
+	const auto AddSetting = [this, SettingsGrid, &SettingRows](UTextBlock* Caption, std::initializer_list<UButton*> Buttons) -> UHorizontalBox*
 	{
 		const int32 Row = SettingRows++;
 		SettingsGrid->AddChildToGrid(Caption, Row, 0)->SetPadding(FMargin(0.f, 4.f, 24.f, 4.f));
 		UHorizontalBox* Box = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-		for (UWidget* Button : Buttons)
+		for (UButton* Button : Buttons)
 		{
-			Box->AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+			// The panel holds the frame: adding the button instead would move it out of its frame.
+			Box->AddChildToHorizontalBox(FrameOf(Button))->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
 		}
 		SettingsGrid->AddChildToGrid(Box, Row, 1)->SetPadding(FMargin(0.f, 4.f));
 		return Box;
@@ -91,7 +100,7 @@ void UPauseMenuWidget::NativeOnInitialized()
 	UTextBlock* ResumeLabel = nullptr;
 	ResumeButton = MakeButton(FString(), &ResumeLabel);
 	ResumeText = ResumeLabel;
-	Bottom->AddChildToHorizontalBox(ResumeButton);
+	Bottom->AddChildToHorizontalBox(FrameOf(ResumeButton));
 	AddRow(Bottom, 0.f);
 
 	EnglishButton->OnClicked.AddDynamic(this, &UPauseMenuWidget::HandleEnglishClicked);
@@ -118,13 +127,65 @@ UButton* UPauseMenuWidget::MakeButton(const FString& Label, UTextBlock** OutLabe
 	{
 		*OutLabel = Text;
 	}
+	// The frame is the focus marker: the label colour cannot carry it, because the accent already means "selected".
+	UBorder* const Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	Frame->SetPadding(FMargin(2.f));
+	Frame->SetBrushColor(FLinearColor::Transparent);
+	Frame->SetContent(Button);
 	return Button;
 }
 
 void UPauseMenuWidget::OnOpened()
 {
 	CloseKeys.Reset();
+	SetFocusedButton(nullptr);
 	Refresh();
+}
+
+void UPauseMenuWidget::SetFocusedButton(UButton* Button)
+{
+	if (UButton* const Previous = FocusedButton.Get())
+	{
+		if (UBorder* const Frame = FrameOf(Previous))
+		{
+			Frame->SetBrushColor(FLinearColor::Transparent);
+		}
+	}
+	FocusedButton = Button;
+	if (UBorder* const Frame = FrameOf(Button))
+	{
+		Frame->SetBrushColor(FocusFrameColor);
+	}
+}
+
+void UPauseMenuWidget::NativeOnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent)
+{
+	Super::NativeOnFocusChanging(PreviousFocusPath, NewWidgetPath, InFocusEvent);
+
+	// The menu stays in the focus path while its own buttons pass focus between themselves, so this is the only
+	// hook that reports which button holds it: a plain UButton carries no focus event of its own.
+	if (!WidgetTree)
+	{
+		return;
+	}
+	UButton* NewButton = nullptr;
+	for (int32 Index = NewWidgetPath.Widgets.Num() - 1; Index >= 0 && !NewButton; --Index)
+	{
+		const TSharedRef<SWidget> SlateWidget = NewWidgetPath.Widgets[Index].Widget;
+		WidgetTree->ForEachWidget([&NewButton, &SlateWidget](UWidget* Widget)
+		{
+			UButton* const Button = Cast<UButton>(Widget);
+			if (Button && Button->GetCachedWidget() == SlateWidget)
+			{
+				NewButton = Button;
+			}
+		});
+	}
+	if (NewButton == FocusedButton.Get())
+	{
+		return;
+	}
+	SetFocusedButton(NewButton);
 }
 
 void UPauseMenuWidget::Refresh()
