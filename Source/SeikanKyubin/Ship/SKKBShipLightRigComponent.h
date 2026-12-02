@@ -43,8 +43,11 @@ private:
 	UDirectionalLightComponent* MakeLight(FName Name, bool bCastShadows);
 	FSKKBShipLightRigInput GatherInput(float DeltaTime);
 
-	/** 0 (the rig as it is) without a collection or its parameter; 1 hands the ship to the menu studio's lights. */
+	/** 0 in flight, 1 in the menu, where the menu level's own ship lights light the model; 0 without the collection. */
 	float ReadMenuLightWeight() const;
+
+	/** The stars light the model in flight only: a lighting channel cannot fade, so they leave as the menu weight leaves 0. */
+	bool StarsLightModel() const;
 
 #if !UE_BUILD_SHIPPING
 	/** skkb.Light.Solo: hides the other rig lights, and takes the model off the stars' channel 0 for a rig light alone. */

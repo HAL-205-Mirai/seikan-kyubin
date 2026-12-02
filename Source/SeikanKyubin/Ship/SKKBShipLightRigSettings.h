@@ -69,7 +69,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Fill", meta=(ShowOnlyInnerProperties)) FSKKBShipFillLightSettings Fill;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Rim", meta=(ShowOnlyInnerProperties)) FSKKBShipRimLightSettings Rim;
 
-	/** The collection the ViewFlow director writes the menu light weight to; the rig's lights fade out as that weight rises to 1. */
+	/** The collection the ViewFlow director writes the menu light weight to. As the weight rises to 1 the rig fades out and the menu level's ship lights fade in. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Fade") TSoftObjectPtr<UMaterialParameterCollection> MenuCollection = TSoftObjectPtr<UMaterialParameterCollection>(FSoftObjectPath(TEXT("/Game/Flow/MPC_Menu.MPC_Menu")));
 	/** The scalar in MenuCollection that holds the weight. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Menu Fade") FName MenuLightWeightParam = TEXT("MenuLightWeight");

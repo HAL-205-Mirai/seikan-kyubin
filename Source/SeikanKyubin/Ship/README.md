@@ -341,6 +341,23 @@ and `WingRight` sockets, the radar's base on `DishBase`, and the radar's dish on
 are visual only (`NoCollision`, no overlap events) and take the hull's scale, yaw and centring; a part whose mesh is
 empty is hidden and still.
 
+**Light in the menu.** The menu and the flight scene share a level only for the seamless transition; the ship has its
+own light in each. In flight the five parts are on lighting channels 0 (the stars) and 1 (the ship's own light rig,
+`LightRig`). `L_Menu` holds three directional lights on channel 1 alone, `ShipKey`, `ShipFill` and `ShipRim`, at the
+flight light levels, so colours match; tune the menu's look on the ship there. ViewFlow fades them in with
+`MenuLightWeight` (in `MPC_Menu`), and the rig fades out with one minus that weight (`DA_ShipLightRig`, "Menu Fade"),
+so the sum holds through the transition. A lighting channel cannot fade: while the weight is above 0 the rig takes the
+parts off channel 0 and its key gives all of `TargetLux` from the star's direction, the star's share included. The
+parts are never on channel 2 (the menu's studio lights, which light the floor). A light only draws the shadow of a
+caster on one of its channels. The parts themselves cast no
+shadow: a star is a point light hundreds of metres away, its shadow map cannot resolve a part, and the ship's own
+shadow in it lands on the ship as blocks that jump when the radar turns. Each part carries a hidden copy
+(`<Part>ShadowCopy`, a child of its part, so it follows the wings and the dish) with the part's mesh, on channels 1
+and 2, `bCastHiddenShadow`, with no collision and no effect on indirect or distance field lighting. It casts the
+ship's own shadow in the rig's key light and the floor shadow in the menu's key light, and draws nothing else. The
+stars light the ship without a shadow of the ship. The ship's shading follows the star, the floor's shadow follows the
+menu key: the two directions can differ.
+
 **The wings.** Each wing is a spring-damper around its root hinge, driven by the vertical acceleration of its own
 reference point: a point on the wing that follows the visual root (the player's view of the model, bank included).
 Acceleration up swings both tips down; a roll swings them opposite ways; steady flight eases them back level.

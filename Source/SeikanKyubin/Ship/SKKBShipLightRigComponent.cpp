@@ -104,6 +104,11 @@ void USKKBShipLightRigComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	}
 	const FSKKBShipLightRigFrame Frame = Rig.Step(GatherInput(DeltaTime), *Settings);
 	ApplyFrame(Frame);
+	const bool bStarsLightModel = StarsLightModel();
+	for (UPrimitiveComponent* Part : ModelParts)
+	{
+		Part->SetLightingChannels(bStarsLightModel, Part->LightingChannels.bChannel1, Part->LightingChannels.bChannel2);
+	}
 #if !UE_BUILD_SHIPPING
 	ApplySolo();
 	DrawDebugText(Frame);
@@ -143,7 +148,7 @@ void USKKBShipLightRigComponent::ApplySolo()
 	KeyLight->SetVisibility(Solo == ESolo::All || Solo == ESolo::Key);
 	FillLight->SetVisibility(Solo == ESolo::All || Solo == ESolo::Fill);
 	RimLight->SetVisibility(Solo == ESolo::All || Solo == ESolo::Rim);
-	const bool bStarsReachModel = Solo == ESolo::All || Solo == ESolo::StarsOnly;
+	const bool bStarsReachModel = (Solo == ESolo::All || Solo == ESolo::StarsOnly) && StarsLightModel();
 	for (UPrimitiveComponent* Part : ModelParts)
 	{
 		Part->SetLightingChannels(bStarsReachModel, Part->LightingChannels.bChannel1, Part->LightingChannels.bChannel2);
@@ -198,9 +203,15 @@ float USKKBShipLightRigComponent::ReadMenuLightWeight() const
 	return FMath::Clamp(Weight, 0.f, 1.f);
 }
 
+bool USKKBShipLightRigComponent::StarsLightModel() const
+{
+	return ReadMenuLightWeight() <= 0.f;
+}
+
 FSKKBShipLightRigInput USKKBShipLightRigComponent::GatherInput(float DeltaTime)
 {
 	FSKKBShipLightRigInput In;
+	In.bStarsLightShip = StarsLightModel();
 	In.ShipCm = GetOwner()->GetActorLocation();
 	In.CameraRotation = Camera ? Camera->GetComponentQuat() : GetOwner()->GetActorQuat();
 	In.Dt = DeltaTime;
