@@ -344,7 +344,8 @@ empty is hidden and still.
 **Light in the menu.** The menu and the flight scene share a level only for the seamless transition; the ship has its
 own light in each. In flight the five parts are on lighting channels 0 (the stars) and 1 (the ship's own light rig,
 `LightRig`). `L_Menu` holds three directional lights on channel 1 alone, `ShipKey`, `ShipFill` and `ShipRim`, at the
-flight light levels, so colours match; tune the menu's look on the ship there. ViewFlow fades them in with
+flight light levels, so colours match; tune the menu's look on the ship there. `ShipKey` has a 3 degree source angle,
+which softens shadows whose caster is far from the receiver (dish, wings); a shadow at its caster stays sharp. ViewFlow fades them in with
 `MenuLightWeight` (in `MPC_Menu`), and the rig fades out with one minus that weight (`DA_ShipLightRig`, "Menu Fade"),
 so the sum holds through the transition. A lighting channel cannot fade: while the weight is above 0 the rig takes the
 parts off channel 0 and its key gives all of `TargetLux` from the star's direction, the star's share included. The
@@ -416,17 +417,14 @@ editor tool can wire those two pins, and that mirror-sharp second layer showed e
 canopy grey in a bright scene. The canopy is opaque glossy "glass", not translucent, with a near-black base. Its glow
 is `Color` x `Intensity`, and `GlassSheen` 1 shows that glow only where the pane mirrors world up (`GlassSheenPower`
 narrows the band) or is seen edge-on, so each pane has its own tone; `DA_SKKBShipTuning` keeps `GlowCanopyIntensity`
-low (0.3) so the canopy reads as a dark visor. The meshes' normals are smooth where faces meet within 62 degrees
-(`Tools/Ship/SplitScoutGlb.py`): the hull's rounded sections are polygons with 50 to 60 degree steps. On the hull
-and the dish base the same script also splits those faces into curved patches (`ROUND_SEGMENTS` steps per bent edge),
-because a shadow follows the geometry, not the normals: on the plain polygon the hull's own shadow ended on a hard
-line along a triangle edge and jumped from face to face when the ship moved. The rounded hull is up to 1.6 cm wider
-and its landing gear 4.1 cm lower than the source. The wings keep their flat panels (a curve through a panel's
-bevelled rim bows the whole 2.5 m edge). The radar dish's bowl and rim are not patched: the
-script rebuilds them as a surface of revolution (64 steps around the dish axis, 10 rings per layer), with a profile
-curve through the source's three ring radii, because patches on a 10-sided bowl kept the facets and the bowl shadowed
-itself along them. The rim is a circle and keeps its hard join to the bowl. The radar feed and support stay flat shaded;
-the support's feet move down with the bowl surface (up to 3.6 cm).
+low (0.3) so the canopy reads as a dark visor. The curves are in the geometry, because a shadow follows the geometry,
+not the normals: a modified copy of the model's generator script (kept outside this repository; its licence does not
+allow redistribution) makes the hull section a smooth closed curve, lofts it along a curve between stations, and
+makes every ring, the dish bowl and the feed ball from facets a few degrees apart; crisp edges are 45 degrees or
+more. `Tools/Ship/SplitScoutGlb.py` changes no geometry: it splits the export into the five parts, names the
+material slots and smooths the normals where faces meet within 35 degrees. In that generator every shell also enters
+the shell it sits on (canopy sill, plates, antennas, wing roots), so no light passes between parts: each wing root
+reaches 60 cm into the hull, which covers the largest wing swing. The hull is about 9 % narrower than the source.
 
 **The scout assets.** They come from the Polyfork kit under CC BY 4.0; see `CREDITS.md` at the repository root. The
 scout meshes and materials are imported assets owned by the ship's maintainer: to change them, ask the maintainer.
