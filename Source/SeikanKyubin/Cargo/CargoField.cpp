@@ -11,6 +11,7 @@
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarOrbitActor.h"
+#include "Stellar/StellarSystemActor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCargoField, Log, All);
 
@@ -20,17 +21,9 @@ namespace CargoFieldPrivate
 		TEXT("skkb.CargoField.ShowOrbits"), 0,
 		TEXT("1: draws the orbit of every floating cargo of every cargo field each frame."));
 
-	const FLinearColor RangeColour(0.2f, 0.8f, 1.f);
 	const FLinearColor OrbitColour(0.4f, 1.f, 0.4f);
-	constexpr int32 RangeSegments = 24;
 	constexpr int32 OrbitSides = 64;
 	constexpr int32 SweptOrbitSamples = 64;
-
-	FVector GetAnyPerpendicular(const FVector& Axis)
-	{
-		const FVector Helper = FMath::Abs(Axis.Z) < 0.99 ? FVector::UpVector : FVector::ForwardVector;
-		return FVector::CrossProduct(Axis, Helper).GetSafeNormal();
-	}
 
 	/** Points a body passes through: samples of its whole orbit while it moves, else only where it is. */
 	TArray<FVector> SampleBodyPath(const AActor& Body)
@@ -51,14 +44,6 @@ namespace CargoFieldPrivate
 			Path.Add(bPlanetMoves ? Planet->Orbit->GetOrbitPosition(PhaseDeg) : Star->GetOrbitPosition(PhaseDeg));
 		}
 		return Path;
-	}
-
-	/** Uniform in the shell's volume, not its radius, so the cargo do not crowd its inner side. */
-	double GetShellRadius(FRandomStream& Stream, const double MinCm, const double MaxCm)
-	{
-		const double MinCubed = MinCm * MinCm * MinCm;
-		const double MaxCubed = MaxCm * MaxCm * MaxCm;
-		return FMath::Pow(FMath::Lerp(MinCubed, MaxCubed, double(Stream.FRand())), 1.0 / 3.0);
 	}
 }
 
@@ -99,15 +84,19 @@ void ACargoField::BeginPlay()
 	FActorSpawnParameters Params;
 	Params.Owner = this;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	for (const FFieldCargo& Generated : GenerateCargo(GatherObstacles(), GatherSweptRadii()))
+	for (const FResolvedSource& Resolved : ResolveSources())
 	{
-		ACargoActor* NewCargo =
-			GetWorld()->SpawnActor<ACargoActor>(CargoClass, FTransform(Generated.Orbit.GetPoint()), Params);
-		NewCargo->SetDefinition(Definition, CargoScale * Generated.Scale);
-		NewCargo->GetMesh()->SetCachedMaxDrawDistance(MaxDrawDistanceCm);
-		NewCargo->GetGlowShell()->SetCachedMaxDrawDistance(MaxDrawDistanceCm);
-		NewCargo->StartFloating(Generated.Orbit, Generated.Spin);
-		Cargo.Add(NewCargo);
+		const UCargoSource& Source = *Resolved.Source;
+		for (const FFieldCargo& Generated : Source.Generate(Resolved.Context))
+		{
+			ACargoActor* NewCargo =
+				GetWorld()->SpawnActor<ACargoActor>(CargoClass, FTransform(Generated.Orbit.GetPoint()), Params);
+			NewCargo->SetDefinition(Source.Cargo, Source.CargoScale * Generated.Scale);
+			NewCargo->GetMesh()->SetCachedMaxDrawDistance(MaxDrawDistanceCm);
+			NewCargo->GetGlowShell()->SetCachedMaxDrawDistance(MaxDrawDistanceCm);
+			NewCargo->StartFloating(Generated.Orbit, Generated.Spin);
+			Cargo.Add(NewCargo);
+		}
 	}
 }
 
@@ -120,31 +109,6 @@ void ACargoField::Tick(const float DeltaSeconds)
 	}
 }
 
-#if WITH_EDITOR
-void ACargoField::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
-{
-	// Clamped before Super, which reruns construction and so draws with the clamped values.
-	const FName Changed = PropertyChangedEvent.GetMemberPropertyName();
-	if (Changed == GET_MEMBER_NAME_CHECKED(ACargoField, MinRadiusCm))
-	{
-		MinRadiusCm = FMath::Min(MinRadiusCm, MaxRadiusCm);
-	}
-	else if (Changed == GET_MEMBER_NAME_CHECKED(ACargoField, MaxRadiusCm))
-	{
-		MaxRadiusCm = FMath::Max(MaxRadiusCm, MinRadiusCm);
-	}
-	else if (Changed == GET_MEMBER_NAME_CHECKED(ACargoField, MinSpeedCmS))
-	{
-		MinSpeedCmS = FMath::Min(MinSpeedCmS, MaxSpeedCmS);
-	}
-	else if (Changed == GET_MEMBER_NAME_CHECKED(ACargoField, MaxSpeedCmS))
-	{
-		MaxSpeedCmS = FMath::Max(MaxSpeedCmS, MinSpeedCmS);
-	}
-	Super::PostEditChangeProperty(PropertyChangedEvent);
-}
-#endif
-
 void ACargoField::RefreshPreview()
 {
 	// Editor-only components are stripped from cooked builds.
@@ -152,14 +116,20 @@ void ACargoField::RefreshPreview()
 	{
 		return;
 	}
-	const bool bNeedCargo = bDrawPreview || bDrawOrbits;
-	const TArray<FFieldCargo> Generated =
-		bNeedCargo ? GenerateCargo(GatherObstacles(), GatherSweptRadii()) : TArray<FFieldCargo>();
-	DrawPreviewCargo(Generated);
-	DrawEditorLines(Generated);
+	const TArray<FResolvedSource> Resolved = ResolveSources();
+	TArray<FFieldCargo> Generated;
+	if (bDrawPreview || bDrawOrbits)
+	{
+		for (const FResolvedSource& One : Resolved)
+		{
+			Generated.Append(One.Source->Generate(One.Context));
+		}
+	}
+	DrawPreviewCargo(Resolved.IsEmpty() ? nullptr : Resolved[0].Source, Generated);
+	DrawEditorLines(Resolved, Generated);
 }
 
-void ACargoField::DrawPreviewCargo(const TArray<FFieldCargo>& Generated)
+void ACargoField::DrawPreviewCargo(const UCargoSource* LookSource, const TArray<FFieldCargo>& Generated)
 {
 	Preview->ClearInstances();
 	Preview->SetVisibility(bDrawPreview);
@@ -168,8 +138,9 @@ void ACargoField::DrawPreviewCargo(const TArray<FFieldCargo>& Generated)
 		return;
 	}
 
-	const UCargoDefinition* Look = Definition ? Definition.Get() : GetDefault<UCargoDefinition>();
-	Look->ApplyTo(*Preview, CargoScale);
+	// One instanced mesh shows one look, so every item's start points use the first item's.
+	const UCargoDefinition* Look = LookSource && LookSource->Cargo ? LookSource->Cargo.Get() : GetDefault<UCargoDefinition>();
+	Look->ApplyTo(*Preview, LookSource ? LookSource->CargoScale : 1.f);
 	Preview->SetCullDistances(0, FMath::RoundToInt(MaxDrawDistanceCm));
 	const FVector BaseScale = Preview->GetRelativeScale3D();
 	for (const FFieldCargo& One : Generated)
@@ -179,7 +150,7 @@ void ACargoField::DrawPreviewCargo(const TArray<FFieldCargo>& Generated)
 	}
 }
 
-void ACargoField::DrawEditorLines(const TArray<FFieldCargo>& Generated)
+void ACargoField::DrawEditorLines(const TArray<FResolvedSource>& Resolved, const TArray<FFieldCargo>& Generated)
 {
 	using namespace CargoFieldPrivate;
 
@@ -187,9 +158,10 @@ void ACargoField::DrawEditorLines(const TArray<FFieldCargo>& Generated)
 	EditorLines->Flush();
 	if (bDrawRange)
 	{
-		const FVector Centre = GetCentre();
-		EditorLines->DrawSphere(Centre, MinRadiusCm, RangeSegments, RangeColour, 0.f, SDPG_World, 0.f);
-		EditorLines->DrawSphere(Centre, MaxRadiusCm, RangeSegments, RangeColour, 0.f, SDPG_World, 0.f);
+		for (const FResolvedSource& One : Resolved)
+		{
+			One.Source->DrawRange(*EditorLines, One.Context);
+		}
 	}
 	if (bDrawOrbits)
 	{
@@ -225,12 +197,11 @@ ACargoField* ACargoField::FindNearest(const UWorld* World, const FVector& Point)
 	double NearestCm = TNumericLimits<double>::Max();
 	for (TActorIterator<ACargoField> It(World); It; ++It)
 	{
-		const double DistanceToCentre = FVector::Dist(Point, It->GetCentre());
-		const double DistanceToShell = FMath::Abs(DistanceToCentre - FMath::Clamp<double>(DistanceToCentre, It->MinRadiusCm, It->MaxRadiusCm));
-		if (DistanceToShell < NearestCm)
+		const double DistanceCm = FVector::Dist(Point, It->FindNearestSource(Point).Context.CentreCm);
+		if (DistanceCm < NearestCm)
 		{
 			Nearest = *It;
-			NearestCm = DistanceToShell;
+			NearestCm = DistanceCm;
 		}
 	}
 	return Nearest;
@@ -241,11 +212,12 @@ void ACargoField::AdoptCargo(ACargoActor& NewCargo, const FVector& Velocity)
 	using namespace CargoFieldPrivate;
 
 	FRandomStream Stream(FMath::Rand());
-	const FVector Offset = NewCargo.GetActorLocation() - GetCentre();
+	const FResolvedSource Nearest = FindNearestSource(NewCargo.GetActorLocation());
+	const FVector Offset = NewCargo.GetActorLocation() - Nearest.Context.CentreCm;
 
 	FCargoOrbit Orbit;
-	Orbit.CentreActor = OrbitCentre;
-	Orbit.CentreCm = GetCentre();
+	Orbit.CentreActor = Nearest.Context.CentreActor;
+	Orbit.CentreCm = Nearest.Context.CentreCm;
 	Orbit.StartAxis = Offset.GetSafeNormal();
 	Orbit.RadiusCm = Offset.Size();
 	const FVector AroundCentre = FVector::VectorPlaneProject(Velocity, Orbit.StartAxis);
@@ -253,28 +225,91 @@ void ACargoField::AdoptCargo(ACargoActor& NewCargo, const FVector& Velocity)
 	if (AroundCentre.IsNearlyZero())
 	{
 		const FQuat Tilt(Orbit.StartAxis, Stream.FRandRange(0.0, UE_TWO_PI));
-		Orbit.TangentAxis = Tilt.RotateVector(GetAnyPerpendicular(Orbit.StartAxis));
+		Orbit.TangentAxis = Tilt.RotateVector(UCargoSource::GetAnyPerpendicular(Orbit.StartAxis));
 		Turn = Stream.FRand() < 0.5f ? -1.0 : 1.0;
 	}
 	else
 	{
 		Orbit.TangentAxis = AroundCentre.GetSafeNormal();
 	}
-	const double TargetSpeedCmS = Stream.FRandRange(MinSpeedCmS, MaxSpeedCmS);
+	const double TargetSpeedCmS = Stream.FRandRange(AdoptSpeedRangeCmS.Min, AdoptSpeedRangeCmS.Max);
 	const bool bHasRadius = Orbit.RadiusCm > UE_KINDA_SMALL_NUMBER;
 	Orbit.AngularSpeedRadS = bHasRadius ? Turn * AroundCentre.Size() / Orbit.RadiusCm : 0.0;
 	const double TargetAngularSpeedRadS = bHasRadius ? Turn * TargetSpeedCmS / Orbit.RadiusCm : 0.0;
 
-	FCargoSpin Spin = RollSpin(Stream);
+	const UCargoSource& Look = Nearest.Source ? *Nearest.Source : *GetDefault<UCargoSource>();
+	FCargoSpin Spin = Look.RollSpin(Stream);
 	Spin.StartRotation = NewCargo.GetMesh()->GetRelativeRotation().Quaternion();
 
 	NewCargo.StartFloating(Orbit, Spin, TargetAngularSpeedRadS);
 	Cargo.AddUnique(&NewCargo);
 }
 
-FVector ACargoField::GetCentre() const
+AStellarSystemActor* ACargoField::FindSystemActor(const UCargoSource& Source) const
 {
-	return OrbitCentre ? OrbitCentre->GetActorLocation() : GetActorLocation();
+	for (AStellarSystemActor* System : TActorRange<AStellarSystemActor>(GetWorld()))
+	{
+		if (Source.System && System->Definition == Source.System)
+		{
+			return System;
+		}
+	}
+	return nullptr;
+}
+
+TArray<ACargoField::FResolvedSource> ACargoField::ResolveSources() const
+{
+	TArray<FResolvedSource> Resolved;
+	if (!Sources)
+	{
+		return Resolved;
+	}
+	const TArray<FSphere> Obstacles = GatherObstacles();
+	for (int32 Index = 0; Index < Sources->Sources.Num(); ++Index)
+	{
+		const UCargoSource* Source = Sources->Sources[Index];
+		const AStellarSystemActor* System = Source ? FindSystemActor(*Source) : nullptr;
+		if (!System)
+		{
+			if (GetWorld()->IsGameWorld())
+			{
+				UE_LOG(LogCargoField, Warning, TEXT("%s: no system actor for Sources[%d]; left out."), *GetName(), Index);
+			}
+			continue;
+		}
+		FResolvedSource& One = Resolved.AddDefaulted_GetRef();
+		One.Source = Source;
+		One.Context.CentreCm = System->GetActorLocation();
+		One.Context.CentreActor = const_cast<AStellarSystemActor*>(System);
+		One.Context.Obstacles = Obstacles;
+		One.Context.SweptRadii = GatherSweptRadii(*System);
+		One.Context.Seed = Seed + Index;
+	}
+	return Resolved;
+}
+
+ACargoField::FResolvedSource ACargoField::FindNearestSource(const FVector& Point) const
+{
+	FResolvedSource Nearest;
+	Nearest.Context.CentreCm = GetActorLocation();
+	if (!Sources)
+	{
+		return Nearest;
+	}
+	double NearestCm = TNumericLimits<double>::Max();
+	for (const UCargoSource* Source : Sources->Sources)
+	{
+		const AStellarSystemActor* System = Source ? FindSystemActor(*Source) : nullptr;
+		const double DistanceCm = System ? FVector::Dist(Point, System->GetActorLocation()) : NearestCm;
+		if (System && DistanceCm < NearestCm)
+		{
+			Nearest.Source = Source;
+			Nearest.Context.CentreCm = System->GetActorLocation();
+			Nearest.Context.CentreActor = const_cast<AStellarSystemActor*>(System);
+			NearestCm = DistanceCm;
+		}
+	}
+	return Nearest;
 }
 
 TArray<FSphere> ACargoField::GatherObstacles() const
@@ -300,11 +335,11 @@ TArray<FSphere> ACargoField::GatherObstacles() const
 	return Obstacles;
 }
 
-TArray<TInterval<double>> ACargoField::GatherSweptRadii() const
+TArray<TInterval<double>> ACargoField::GatherSweptRadii(const AActor& CentreActor) const
 {
 	using namespace CargoFieldPrivate;
 
-	const TArray<FVector> CentrePath = OrbitCentre ? SampleBodyPath(*OrbitCentre) : TArray<FVector>{ GetActorLocation() };
+	const TArray<FVector> CentrePath = SampleBodyPath(CentreActor);
 	const bool bCentreMoves = CentrePath.Num() > 1;
 	TArray<TInterval<double>> SweptRadii;
 	const auto AddSweptBody = [&](const AActor& Body, const float BodyRadiusCm)
@@ -312,7 +347,7 @@ TArray<TInterval<double>> ACargoField::GatherSweptRadii() const
 		const TArray<FVector> BodyPath = SampleBodyPath(Body);
 		const bool bBodyMoves = BodyPath.Num() > 1;
 		// A still body round a still centre is left to the obstacles.
-		if (&Body == OrbitCentre.Get() || (!bBodyMoves && !bCentreMoves))
+		if (&Body == &CentreActor || (!bBodyMoves && !bCentreMoves))
 		{
 			return;
 		}
@@ -325,7 +360,7 @@ TArray<TInterval<double>> ACargoField::GatherSweptRadii() const
 				Swept.Include(FVector::Dist(CentrePoint, BodyPoint));
 			}
 		}
-		Swept.Expand(BodyRadiusCm + ClearanceCm);
+		Swept.Expand(BodyRadiusCm);
 		SweptRadii.Add(Swept);
 	};
 	for (const APlanet* Planet : TActorRange<APlanet>(GetWorld()))
@@ -337,81 +372,4 @@ TArray<TInterval<double>> ACargoField::GatherSweptRadii() const
 		AddSweptBody(*Star, Star->GetBodyRadiusCm());
 	}
 	return SweptRadii;
-}
-
-bool ACargoField::IsClear(const FVector& Point, const TArray<FSphere>& Obstacles) const
-{
-	return !Obstacles.ContainsByPredicate([&](const FSphere& Obstacle)
-	{
-		return FVector::Dist(Point, Obstacle.Center) < Obstacle.W + ClearanceCm;
-	});
-}
-
-FCargoSpin ACargoField::RollSpin(FRandomStream& Stream) const
-{
-	const auto RollSigned = [&Stream](const FFloatInterval& Range)
-	{
-		const float Speed = FMath::Lerp(Range.Min, Range.Max, Stream.FRand());
-		return Stream.FRand() < 0.5f ? -Speed : Speed;
-	};
-
-	FCargoSpin Spin;
-	Spin.StartRotation = FQuat(Stream.VRand(), Stream.FRandRange(0.0, UE_TWO_PI));
-	Spin.SpinAxis = Stream.VRand();
-	Spin.SpinDegS = RollSigned(SpinDegSRange);
-	Spin.WobbleAxis = Stream.VRand();
-	Spin.WobbleDegS = RollSigned(WobbleDegSRange);
-	return Spin;
-}
-
-TArray<FFieldCargo> ACargoField::GenerateCargo(const TArray<FSphere>& Obstacles,
-	const TArray<TInterval<double>>& SweptRadii) const
-{
-	using namespace CargoFieldPrivate;
-
-	const FVector Centre = GetCentre();
-	// An orbit keeps its radius, so one whose radius is outside every swept interval never meets that planet.
-	const auto IsFree = [&](const FVector& Offset)
-	{
-		const double RadiusCm = Offset.Size();
-		return IsClear(Centre + Offset, Obstacles) && !SweptRadii.ContainsByPredicate(
-			[RadiusCm](const TInterval<double>& Swept) { return Swept.Contains(RadiusCm); });
-	};
-	TArray<FFieldCargo> Generated;
-	for (int32 Index = 0; Index < Count; ++Index)
-	{
-		const uint32 CargoHash = HashCombine(GetTypeHash(Seed), GetTypeHash(Index));
-		FRandomStream Stream(static_cast<int32>(CargoHash));
-		FVector Offset;
-		int32 Tries = 0;
-		do
-		{
-			Offset = Stream.VRand() * GetShellRadius(Stream, MinRadiusCm, MaxRadiusCm);
-			++Tries;
-		}
-		while (!IsFree(Offset) && Tries < MaxPlacementTries);
-		if (!IsFree(Offset))
-		{
-			UE_LOG(LogCargoField, Warning, TEXT("%s: no free start point for cargo %d; left out."), *GetName(), Index);
-			continue;
-		}
-
-		FCargoOrbit Orbit;
-		Orbit.CentreActor = OrbitCentre;
-		Orbit.CentreCm = Centre;
-		Orbit.StartAxis = Offset.GetSafeNormal();
-		const FQuat Tilt(Orbit.StartAxis, Stream.FRandRange(0.0, UE_TWO_PI));
-		Orbit.TangentAxis = Tilt.RotateVector(GetAnyPerpendicular(Orbit.StartAxis));
-		Orbit.RadiusCm = Offset.Size();
-		const double Speed = Stream.FRandRange(MinSpeedCmS, MaxSpeedCmS);
-		const double Turn = Stream.FRand() < 0.5f ? -1.0 : 1.0;
-		Orbit.AngularSpeedRadS = Orbit.RadiusCm > UE_KINDA_SMALL_NUMBER ? Turn * Speed / Orbit.RadiusCm : 0.0;
-
-		FRandomStream LookStream(static_cast<int32>(HashCombine(CargoHash, GetTypeHash(1))));
-		FFieldCargo& One = Generated.AddDefaulted_GetRef();
-		One.Orbit = Orbit;
-		One.Scale = FMath::Lerp(ScaleRange.Min, ScaleRange.Max, LookStream.FRand());
-		One.Spin = RollSpin(LookStream);
-	}
-	return Generated;
 }

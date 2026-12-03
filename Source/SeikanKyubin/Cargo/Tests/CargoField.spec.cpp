@@ -1,18 +1,22 @@
 #include "Misc/AutomationTest.h"
+#include "Misc/DataValidation.h"
 
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoField.h"
+#include "Cargo/CargoSourceList.h"
 #include "Engine/StaticMesh.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LineBatchComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "Score/Tests/ScoreTestWorld.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarOrbitActor.h"
+#include "Stellar/StellarSystemActor.h"
+#include "Stellar/StellarSystemDefinition.h"
+#include "UObject/StrongObjectPtr.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,15 +25,52 @@ BEGIN_DEFINE_SPEC(FCargoFieldSpec, "SKKB.Cargo.Field",
 
 	UWorld* World = nullptr;
 	const FVector FieldLocation = FVector(1000.0, -500.0, 200.0);
+	const int32 FieldSeed = 12345;
+
+	TStrongObjectPtr<UStellarSystemDefinition> HomeSystem;
+	TStrongObjectPtr<UCargoSourceList> List;
+	UScatterCargoSource* Scatter = nullptr;
+	AStellarSystemActor* Home = nullptr;
+
+	UScatterCargoSource* AddScatter(UCargoSourceList& To, UStellarSystemDefinition* System, const int32 Count)
+	{
+		UScatterCargoSource* Source = NewObject<UScatterCargoSource>(&To);
+		Source->System = System;
+		Source->Count = Count;
+		To.Sources.Add(Source);
+		return Source;
+	}
+
+	AStellarSystemActor* SpawnSystem(const FVector& Location, UStellarSystemDefinition* Definition)
+	{
+		AStellarSystemActor* System = World->SpawnActor<AStellarSystemActor>(Location, FRotator::ZeroRotator);
+		System->Definition = Definition;
+		return System;
+	}
 
 	ACargoField* SpawnField()
 	{
-		return World->SpawnActor<ACargoField>(FieldLocation, FRotator::ZeroRotator);
+		ACargoField* Field = World->SpawnActor<ACargoField>(FieldLocation, FRotator::ZeroRotator);
+		Field->Sources = List.Get();
+		return Field;
 	}
 
-	ATargetPoint* SpawnCentre(const FVector& Location)
+	FCargoSourceContext ContextAt(const FVector& Centre) const
 	{
-		return World->SpawnActor<ATargetPoint>(Location, FRotator::ZeroRotator);
+		FCargoSourceContext Context;
+		Context.CentreCm = Centre;
+		Context.Seed = FieldSeed;
+		return Context;
+	}
+
+	TArray<FCargoOrbit> OrbitsOf(const FCargoSourceContext& Context) const
+	{
+		TArray<FCargoOrbit> Orbits;
+		for (const FFieldCargo& One : Scatter->Generate(Context))
+		{
+			Orbits.Add(One.Orbit);
+		}
+		return Orbits;
 	}
 
 	/** A star of RadiusCm that circles the Z axis through SystemCentre, as a system's star with orbital motion. */
@@ -48,28 +89,29 @@ BEGIN_DEFINE_SPEC(FCargoFieldSpec, "SKKB.Cargo.Field",
 		return Star;
 	}
 
-	static TArray<FCargoOrbit> OrbitsOf(const ACargoField* Field, const TArray<FSphere>& Obstacles,
-		const TArray<TInterval<double>>& SweptRadii = TArray<TInterval<double>>())
-	{
-		TArray<FCargoOrbit> Orbits;
-		for (const FFieldCargo& One : Field->GenerateCargo(Obstacles, SweptRadii))
-		{
-			Orbits.Add(One.Orbit);
-		}
-		return Orbits;
-	}
-
 	bool IsSameStart(const FCargoOrbit& A, const FCargoOrbit& B) const
 	{
 		return A.StartAxis.Equals(B.StartAxis) && A.TangentAxis.Equals(B.TangentAxis) && A.RadiusCm == B.RadiusCm
 			&& A.AngularSpeedRadS == B.AngularSpeedRadS;
 	}
 
-#if WITH_EDITOR
-	void EditField(ACargoField* Field, const FName PropertyName)
+	void TestGolden(const FFieldCargo& One, const double RadiusCm, const double AngularSpeedRadS, const FVector& StartAxis,
+		const FVector& TangentAxis, const float Scale, const float SpinDegS, const float WobbleDegS)
 	{
-		FPropertyChangedEvent Event(FindFProperty<FProperty>(ACargoField::StaticClass(), PropertyName));
-		Field->PostEditChangeProperty(Event);
+		TestEqual(TEXT("radius"), One.Orbit.RadiusCm, RadiusCm, 1e-9);
+		TestEqual(TEXT("angular speed"), One.Orbit.AngularSpeedRadS, AngularSpeedRadS, 1e-12);
+		TestTrue(TEXT("start axis"), One.Orbit.StartAxis.Equals(StartAxis, 1e-12));
+		TestTrue(TEXT("tangent axis"), One.Orbit.TangentAxis.Equals(TangentAxis, 1e-12));
+		TestEqual(TEXT("scale"), One.Scale, Scale, 1e-6f);
+		TestEqual(TEXT("spin"), One.Spin.SpinDegS, SpinDegS, 1e-4f);
+		TestEqual(TEXT("wobble"), One.Spin.WobbleDegS, WobbleDegS, 1e-4f);
+	}
+
+#if WITH_EDITOR
+	void EditScatter(const FName PropertyName)
+	{
+		FPropertyChangedEvent Event(FindFProperty<FProperty>(UScatterCargoSource::StaticClass(), PropertyName));
+		Scatter->PostEditChangeProperty(Event);
 	}
 #endif
 
@@ -81,6 +123,10 @@ void FCargoFieldSpec::Define()
 	{
 		World = UWorld::CreateWorld(EWorldType::Game, false);
 		TestNotNull(TEXT("test world"), World);
+		HomeSystem.Reset(NewObject<UStellarSystemDefinition>());
+		List.Reset(NewObject<UCargoSourceList>());
+		Scatter = AddScatter(*List, HomeSystem.Get(), 60);
+		Home = SpawnSystem(FieldLocation, HomeSystem.Get());
 	});
 
 	AfterEach([this]()
@@ -90,75 +136,90 @@ void FCargoFieldSpec::Define()
 			World->DestroyWorld(false);
 		}
 		World = nullptr;
+		Scatter = nullptr;
+		Home = nullptr;
+		List.Reset();
+		HomeSystem.Reset();
 	});
 
 	Describe("orbits", [this]()
 	{
 		It("makes Count orbits when nothing is in the way", [this]()
 		{
-			const ACargoField* Field = SpawnField();
-			TestEqual(TEXT("count"), OrbitsOf(Field,{}).Num(), Field->Count);
+			TestEqual(TEXT("count"), OrbitsOf(ContextAt(FieldLocation)).Num(), Scatter->Count);
+		});
+
+		It("gives the same cargo as the field did before the sources, for the same seed", [this]()
+		{
+			const TArray<FFieldCargo> Generated = Scatter->Generate(ContextAt(FieldLocation));
+			TestEqual(TEXT("count"), Generated.Num(), 60);
+			TestGolden(Generated[0], 18576.104560447966, -0.016246563100368455,
+				FVector(-0.52168406849640769, 0.79432781603533675, -0.31127006497504367),
+				FVector(0.57120517997887188, 0.59621315718478285, 0.56414050870776689), 1.42342019f, -110.601135f, 10.7410421f);
+			TestGolden(Generated[17], 22357.521255603791, 0.037349561765660101,
+				FVector(-0.41672072517099057, 0.90158640171712112, 0.11612836626654928),
+				FVector(-0.88199074098400421, -0.37008169281696413, -0.29177366820914186), 1.11913717f, 81.8324051f, -22.0968094f);
 		});
 
 		It("starts every cargo in the shell, with unit perpendicular axes and a speed in range", [this]()
 		{
-			const ACargoField* Field = SpawnField();
-			for (const FCargoOrbit& Orbit : OrbitsOf(Field,{}))
+			for (const FCargoOrbit& Orbit : OrbitsOf(ContextAt(FieldLocation)))
 			{
 				const double Distance = FVector::Dist(Orbit.GetPoint(), FieldLocation);
-				TestTrue(TEXT("in the shell"), Distance >= Field->MinRadiusCm - 0.01 && Distance <= Field->MaxRadiusCm + 0.01);
+				TestTrue(TEXT("in the shell"), Distance >= Scatter->MinRadiusCm - 0.01 && Distance <= Scatter->MaxRadiusCm + 0.01);
 				TestEqual(TEXT("start unit"), Orbit.StartAxis.Size(), 1.0, 1e-6);
 				TestEqual(TEXT("tangent unit"), Orbit.TangentAxis.Size(), 1.0, 1e-6);
 				TestEqual(TEXT("perpendicular"), FVector::DotProduct(Orbit.StartAxis, Orbit.TangentAxis), 0.0, 1e-6);
 				const double SpeedCmS = FMath::Abs(Orbit.AngularSpeedRadS) * Orbit.RadiusCm;
-				TestTrue(TEXT("speed in range"), SpeedCmS >= Field->MinSpeedCmS - 0.01 && SpeedCmS <= Field->MaxSpeedCmS + 0.01);
+				TestTrue(TEXT("speed in range"), SpeedCmS >= Scatter->SpeedRangeCmS.Min - 0.01 && SpeedCmS <= Scatter->SpeedRangeCmS.Max + 0.01);
 			}
 		});
 
 		It("keeps the earlier cargo when Count grows", [this]()
 		{
-			ACargoField* Field = SpawnField();
-			Field->Count = 10;
-			const TArray<FCargoOrbit> Fewer = OrbitsOf(Field,{});
-			Field->Count = 20;
-			const TArray<FCargoOrbit> More = OrbitsOf(Field,{});
+			Scatter->Count = 10;
+			const TArray<FCargoOrbit> Fewer = OrbitsOf(ContextAt(FieldLocation));
+			Scatter->Count = 20;
+			const TArray<FCargoOrbit> More = OrbitsOf(ContextAt(FieldLocation));
 			for (int32 Index = 0; Index < Fewer.Num(); ++Index)
 			{
 				TestTrue(FString::Printf(TEXT("cargo %d unchanged"), Index), IsSameStart(Fewer[Index], More[Index]));
 			}
-			Field->Seed += 1;
-			TestFalse(TEXT("another seed moves cargo 0"), IsSameStart(Fewer[0], OrbitsOf(Field,{})[0]));
+			FCargoSourceContext OtherSeed = ContextAt(FieldLocation);
+			OtherSeed.Seed += 1;
+			TestFalse(TEXT("another seed moves cargo 0"), IsSameStart(Fewer[0], OrbitsOf(OtherSeed)[0]));
 		});
 
 		It("moves a start point off an obstacle", [this]()
 		{
-			const ACargoField* Field = SpawnField();
-			const FVector Blocked = OrbitsOf(Field,{})[0].GetPoint();
+			const FVector Blocked = OrbitsOf(ContextAt(FieldLocation))[0].GetPoint();
+			FCargoSourceContext Context = ContextAt(FieldLocation);
 			const FSphere Obstacle(Blocked, 2000.0);
-			const FVector Moved = OrbitsOf(Field,{ Obstacle })[0].GetPoint();
-			TestTrue(TEXT("outside the obstacle and clearance"), FVector::Dist(Moved, Blocked) >= Obstacle.W + Field->ClearanceCm);
+			Context.Obstacles.Add(Obstacle);
+			const FVector Moved = OrbitsOf(Context)[0].GetPoint();
+			TestTrue(TEXT("outside the obstacle and clearance"), FVector::Dist(Moved, Blocked) >= Obstacle.W + Scatter->ClearanceCm);
 		});
 
-		It("keeps every orbit's radius out of a swept interval", [this]()
+		It("keeps every orbit's radius out of a swept interval, grown by the clearance", [this]()
 		{
-			const ACargoField* Field = SpawnField();
 			const TInterval<double> Swept(10000.0, 20000.0);
-			const TArray<FCargoOrbit> Orbits = OrbitsOf(Field, {}, { Swept });
-			TestEqual(TEXT("count"), Orbits.Num(), Field->Count);
+			FCargoSourceContext Context = ContextAt(FieldLocation);
+			Context.SweptRadii.Add(Swept);
+			const TArray<FCargoOrbit> Orbits = OrbitsOf(Context);
+			TestEqual(TEXT("count"), Orbits.Num(), Scatter->Count);
 			for (const FCargoOrbit& Orbit : Orbits)
 			{
-				TestFalse(TEXT("outside the swept interval"), Swept.Contains(Orbit.RadiusCm));
+				TestTrue(TEXT("outside the swept interval and its clearance"),
+					Orbit.RadiusCm < Swept.Min - Scatter->ClearanceCm || Orbit.RadiusCm > Swept.Max + Scatter->ClearanceCm);
 			}
 		});
 
-		It("centres the shell on OrbitCentre", [this]()
+		It("centres the shell on the context's centre", [this]()
 		{
-			ACargoField* Field = SpawnField();
 			const FVector CentreLocation(-40000.0, 20000.0, 0.0);
-			Field->OrbitCentre = SpawnCentre(CentreLocation);
-			const FCargoOrbit Orbit = OrbitsOf(Field,{})[0];
+			const FCargoOrbit Orbit = OrbitsOf(ContextAt(CentreLocation))[0];
 			const double Distance = FVector::Dist(Orbit.GetPoint(), CentreLocation);
-			TestTrue(TEXT("in the shell round the centre"), Distance >= Field->MinRadiusCm - 0.01 && Distance <= Field->MaxRadiusCm + 0.01);
+			TestTrue(TEXT("in the shell round the centre"), Distance >= Scatter->MinRadiusCm - 0.01 && Distance <= Scatter->MaxRadiusCm + 0.01);
 		});
 	});
 
@@ -166,14 +227,13 @@ void FCargoFieldSpec::Define()
 	{
 		It("rolls each cargo's size and speeds inside the ranges, with unit axes", [this]()
 		{
-			const ACargoField* Field = SpawnField();
-			for (const FFieldCargo& One : Field->GenerateCargo({}))
+			for (const FFieldCargo& One : Scatter->Generate(ContextAt(FieldLocation)))
 			{
-				TestTrue(TEXT("scale in range"), One.Scale >= Field->ScaleRange.Min && One.Scale <= Field->ScaleRange.Max);
+				TestTrue(TEXT("scale in range"), One.Scale >= Scatter->ScaleRange.Min && One.Scale <= Scatter->ScaleRange.Max);
 				const float Spin = FMath::Abs(One.Spin.SpinDegS);
-				TestTrue(TEXT("spin in range"), Spin >= Field->SpinDegSRange.Min && Spin <= Field->SpinDegSRange.Max);
+				TestTrue(TEXT("spin in range"), Spin >= Scatter->SpinDegSRange.Min && Spin <= Scatter->SpinDegSRange.Max);
 				const float Wobble = FMath::Abs(One.Spin.WobbleDegS);
-				TestTrue(TEXT("wobble in range"), Wobble >= Field->WobbleDegSRange.Min && Wobble <= Field->WobbleDegSRange.Max);
+				TestTrue(TEXT("wobble in range"), Wobble >= Scatter->WobbleDegSRange.Min && Wobble <= Scatter->WobbleDegSRange.Max);
 				TestEqual(TEXT("spin axis unit"), One.Spin.SpinAxis.Size(), 1.0, 1e-6);
 				TestEqual(TEXT("wobble axis unit"), One.Spin.WobbleAxis.Size(), 1.0, 1e-6);
 			}
@@ -181,22 +241,87 @@ void FCargoFieldSpec::Define()
 
 		It("gives different cargo different spin axes", [this]()
 		{
-			const TArray<FFieldCargo> Generated = SpawnField()->GenerateCargo({});
+			const TArray<FFieldCargo> Generated = Scatter->Generate(ContextAt(FieldLocation));
 			TestFalse(TEXT("cargo 0 and 1 differ"), Generated[0].Spin.SpinAxis.Equals(Generated[1].Spin.SpinAxis));
 		});
 
 		It("never moves an orbit when only the look ranges change", [this]()
 		{
-			ACargoField* Field = SpawnField();
-			const TArray<FCargoOrbit> Before = OrbitsOf(Field, {});
-			Field->ScaleRange = FFloatInterval(3.f, 4.f);
-			Field->SpinDegSRange = FFloatInterval(500.f, 600.f);
-			Field->WobbleDegSRange = FFloatInterval(100.f, 200.f);
-			const TArray<FCargoOrbit> After = OrbitsOf(Field, {});
+			const TArray<FCargoOrbit> Before = OrbitsOf(ContextAt(FieldLocation));
+			Scatter->ScaleRange = FFloatInterval(3.f, 4.f);
+			Scatter->SpinDegSRange = FFloatInterval(500.f, 600.f);
+			Scatter->WobbleDegSRange = FFloatInterval(100.f, 200.f);
+			const TArray<FCargoOrbit> After = OrbitsOf(ContextAt(FieldLocation));
 			for (int32 Index = 0; Index < Before.Num(); ++Index)
 			{
 				TestTrue(FString::Printf(TEXT("orbit %d unchanged"), Index), IsSameStart(Before[Index], After[Index]));
 			}
+		});
+	});
+
+	Describe("sources", [this]()
+	{
+		It("makes each item's own Count round its own system, with its own seed", [this]()
+		{
+			const FVector OtherLocation(80000.0, 0.0, 0.0);
+			UStellarSystemDefinition* OtherSystem = NewObject<UStellarSystemDefinition>(List.Get());
+			SpawnSystem(OtherLocation, OtherSystem);
+			Scatter->Count = 5;
+			UScatterCargoSource* Second = AddScatter(*List, OtherSystem, 7);
+
+			ACargoField* Field = SpawnField();
+			Field->DispatchBeginPlay();
+			TestEqual(TEXT("both items spawn"), Field->GetCargo().Num(), 12);
+			for (int32 Index = 0; Index < 12; ++Index)
+			{
+				const FCargoOrbit& Orbit = Field->GetCargo()[Index]->GetOrbit();
+				TestTrue(FString::Printf(TEXT("cargo %d round its item's centre"), Index),
+					Orbit.CentreCm.Equals(Index < 5 ? FieldLocation : OtherLocation));
+			}
+			FCargoSourceContext SecondContext = ContextAt(OtherLocation);
+			SecondContext.Seed = FieldSeed + 1;
+			TestEqual(TEXT("item 1 draws from the seed plus its index"), Field->GetCargo()[5]->GetOrbit().RadiusCm,
+				Second->Generate(SecondContext)[0].Orbit.RadiusCm);
+		});
+
+		It("spawns item 0 as the field did before the sources", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			Field->DispatchBeginPlay();
+			const TArray<FCargoOrbit> Expected = OrbitsOf(ContextAt(FieldLocation));
+			TestEqual(TEXT("count"), Field->GetCargo().Num(), Expected.Num());
+			for (int32 Index = 0; Index < Expected.Num(); ++Index)
+			{
+				TestTrue(FString::Printf(TEXT("orbit %d"), Index), IsSameStart(Field->GetCargo()[Index]->GetOrbit(), Expected[Index]));
+			}
+		});
+
+		It("leaves out an item whose system has no actor in the level, and an empty item", [this]()
+		{
+			AddScatter(*List, NewObject<UStellarSystemDefinition>(List.Get()), 9);
+			AddScatter(*List, nullptr, 9);
+			List->Sources.Add(nullptr);
+
+			ACargoField* Field = SpawnField();
+			AddExpectedError(TEXT("left out"), EAutomationExpectedErrorFlags::Contains, 0);
+			Field->DispatchBeginPlay();
+			TestEqual(TEXT("only the item with a system actor"), Field->GetCargo().Num(), Scatter->Count);
+		});
+
+		It("spawns nothing, and does not crash, without a list or without a resolvable item", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			Field->Sources = nullptr;
+			Field->OnConstruction(Field->GetActorTransform());
+			Field->DispatchBeginPlay();
+			TestEqual(TEXT("no list"), Field->GetCargo().Num(), 0);
+
+			ACargoField* WithoutActor = SpawnField();
+			Scatter->System = NewObject<UStellarSystemDefinition>(List.Get());
+			AddExpectedError(TEXT("left out"), EAutomationExpectedErrorFlags::Contains, 0);
+			WithoutActor->DispatchBeginPlay();
+			TestEqual(TEXT("no actor"), WithoutActor->GetCargo().Num(), 0);
+			TestTrue(TEXT("still the nearest field"), ACargoField::FindNearest(World, FVector::ZeroVector) != nullptr);
 		});
 	});
 
@@ -205,7 +330,7 @@ void FCargoFieldSpec::Define()
 		It("draws one instance per orbit", [this]()
 		{
 			ACargoField* Field = SpawnField();
-			Field->Count = 7;
+			Scatter->Count = 7;
 			Field->OnConstruction(Field->GetActorTransform());
 			TestEqual(TEXT("instances"), Field->GetPreview()->GetInstanceCount(), 7);
 			TestTrue(TEXT("hidden in game"), Field->GetPreview()->bHiddenInGame);
@@ -214,7 +339,7 @@ void FCargoFieldSpec::Define()
 		It("draws nothing when bDrawPreview is off, and draws again when it is back on", [this]()
 		{
 			ACargoField* Field = SpawnField();
-			Field->Count = 7;
+			Scatter->Count = 7;
 			Field->bDrawPreview = false;
 			Field->OnConstruction(Field->GetActorTransform());
 			TestEqual(TEXT("instances off"), Field->GetPreview()->GetInstanceCount(), 0);
@@ -226,13 +351,31 @@ void FCargoFieldSpec::Define()
 			TestTrue(TEXT("visible on"), Field->GetPreview()->GetVisibleFlag());
 		});
 
-		It("draws the range spheres only while bDrawRange is on", [this]()
+		It("draws every item's start points", [this]()
+		{
+			UStellarSystemDefinition* OtherSystem = NewObject<UStellarSystemDefinition>(List.Get());
+			SpawnSystem(FVector(80000.0, 0.0, 0.0), OtherSystem);
+			Scatter->Count = 3;
+			AddScatter(*List, OtherSystem, 4);
+			ACargoField* Field = SpawnField();
+			Field->OnConstruction(Field->GetActorTransform());
+			TestEqual(TEXT("instances"), Field->GetPreview()->GetInstanceCount(), 7);
+		});
+
+		It("draws the range spheres of every item only while bDrawRange is on", [this]()
 		{
 			ACargoField* Field = SpawnField();
 			Field->bDrawOrbits = false;
 			Field->bDrawRange = true;
 			Field->OnConstruction(Field->GetActorTransform());
-			TestTrue(TEXT("lines with the range"), Field->GetEditorLines()->BatchedLines.Num() > 0);
+			const int32 OneItem = Field->GetEditorLines()->BatchedLines.Num();
+			TestTrue(TEXT("lines with the range"), OneItem > 0);
+
+			UStellarSystemDefinition* OtherSystem = NewObject<UStellarSystemDefinition>(List.Get());
+			SpawnSystem(FVector(80000.0, 0.0, 0.0), OtherSystem);
+			AddScatter(*List, OtherSystem, 1);
+			Field->OnConstruction(Field->GetActorTransform());
+			TestEqual(TEXT("two items draw twice the lines"), Field->GetEditorLines()->BatchedLines.Num(), OneItem * 2);
 
 			Field->bDrawRange = false;
 			Field->OnConstruction(Field->GetActorTransform());
@@ -244,10 +387,10 @@ void FCargoFieldSpec::Define()
 			ACargoField* Field = SpawnField();
 			Field->bDrawRange = false;
 			Field->bDrawOrbits = true;
-			Field->Count = 3;
+			Scatter->Count = 3;
 			Field->OnConstruction(Field->GetActorTransform());
 			const int32 ThreeOrbits = Field->GetEditorLines()->BatchedLines.Num();
-			Field->Count = 6;
+			Scatter->Count = 6;
 			Field->OnConstruction(Field->GetActorTransform());
 			TestTrue(TEXT("lines for three orbits"), ThreeOrbits > 0);
 			TestEqual(TEXT("six orbits draw twice the lines"), Field->GetEditorLines()->BatchedLines.Num(), ThreeOrbits * 2);
@@ -260,7 +403,7 @@ void FCargoFieldSpec::Define()
 		It("culls the preview and the spawned cargo at MaxDrawDistanceCm", [this]()
 		{
 			ACargoField* Field = SpawnField();
-			Field->Count = 2;
+			Scatter->Count = 2;
 			Field->MaxDrawDistanceCm = 5000.f;
 			Field->OnConstruction(Field->GetActorTransform());
 			TestEqual(TEXT("preview cull"), Field->GetPreview()->InstanceEndCullDistance, 5000);
@@ -275,14 +418,28 @@ void FCargoFieldSpec::Define()
 	{
 		It("keeps each minimum at or below its maximum", [this]()
 		{
-			ACargoField* Field = SpawnField();
-			Field->MinRadiusCm = Field->MaxRadiusCm + 500.f;
-			EditField(Field, GET_MEMBER_NAME_CHECKED(ACargoField, MinRadiusCm));
-			TestEqual(TEXT("min radius clamped"), Field->MinRadiusCm, Field->MaxRadiusCm);
+			Scatter->MinRadiusCm = Scatter->MaxRadiusCm + 500.f;
+			EditScatter(GET_MEMBER_NAME_CHECKED(UScatterCargoSource, MinRadiusCm));
+			TestEqual(TEXT("min radius clamped"), Scatter->MinRadiusCm, Scatter->MaxRadiusCm);
 
-			Field->MaxSpeedCmS = Field->MinSpeedCmS - 100.f;
-			EditField(Field, GET_MEMBER_NAME_CHECKED(ACargoField, MaxSpeedCmS));
-			TestEqual(TEXT("max speed clamped"), Field->MaxSpeedCmS, Field->MinSpeedCmS);
+			Scatter->SpeedRangeCmS.Max = Scatter->SpeedRangeCmS.Min - 100.f;
+			EditScatter(GET_MEMBER_NAME_CHECKED(UScatterCargoSource, SpeedRangeCmS));
+			TestEqual(TEXT("max speed clamped"), Scatter->SpeedRangeCmS.Max, Scatter->SpeedRangeCmS.Min);
+		});
+
+		It("rejects an empty item and an item without a system when the list is validated", [this]()
+		{
+			FDataValidationContext Valid;
+			TestTrue(TEXT("a complete list"), List->IsDataValid(Valid) != EDataValidationResult::Invalid);
+
+			List->Sources.Add(nullptr);
+			FDataValidationContext EmptyItem;
+			TestTrue(TEXT("empty item"), List->IsDataValid(EmptyItem) == EDataValidationResult::Invalid);
+
+			List->Sources.Pop();
+			Scatter->System = nullptr;
+			FDataValidationContext NoSystem;
+			TestTrue(TEXT("no system"), List->IsDataValid(NoSystem) == EDataValidationResult::Invalid);
 		});
 	});
 #endif
@@ -293,7 +450,7 @@ void FCargoFieldSpec::Define()
 		{
 			ACargoField* Field = SpawnField();
 			Field->DispatchBeginPlay();
-			TestEqual(TEXT("spawned"), Field->GetCargo().Num(), Field->Count);
+			TestEqual(TEXT("spawned"), Field->GetCargo().Num(), Scatter->Count);
 
 			ACargoActor* Cargo = Field->GetCargo()[0];
 			TestTrue(TEXT("floating"), Cargo->GetState() == ECargoState::Floating);
@@ -318,11 +475,11 @@ void FCargoFieldSpec::Define()
 
 			ACargoField* Field = SpawnField();
 			Field->DispatchBeginPlay();
-			TestEqual(TEXT("spawned"), Field->GetCargo().Num(), Field->Count);
+			TestEqual(TEXT("spawned"), Field->GetCargo().Num(), Scatter->Count);
 			for (const ACargoActor* Cargo : Field->GetCargo())
 			{
 				const double GapCm = FMath::Abs(Cargo->GetOrbit().RadiusCm - OrbitRadiusCm);
-				TestTrue(TEXT("clear of the planet's path"), GapCm >= BodyRadiusCm + Field->ClearanceCm);
+				TestTrue(TEXT("clear of the planet's path"), GapCm >= BodyRadiusCm + Scatter->ClearanceCm);
 			}
 		});
 
@@ -338,26 +495,7 @@ void FCargoFieldSpec::Define()
 			for (const ACargoActor* Cargo : Field->GetCargo())
 			{
 				const double GapCm = FMath::Abs(Cargo->GetOrbit().RadiusCm - PathRadiusCm);
-				TestTrue(TEXT("clear of the star's path"), GapCm >= BodyRadiusCm + Field->ClearanceCm);
-			}
-		});
-
-		It("spawns no cargo on a radius that a still planet passes through round a moving centre", [this]()
-		{
-			const double CentrePathRadiusCm = 5000.0;
-			const double PlanetFromAxisCm = 10000.0;
-			const float BodyRadiusCm = 500.f;
-			AStar* Centre = SpawnOrbitingStar(FieldLocation + FVector(CentrePathRadiusCm, 0.0, 0.0), 100.f, FieldLocation);
-			SKKBScoreTest::SpawnScoreTestPlanet(World, FieldLocation - FVector(PlanetFromAxisCm, 0.0, 0.0), BodyRadiusCm);
-
-			ACargoField* Field = SpawnField();
-			Field->OrbitCentre = Centre;
-			Field->DispatchBeginPlay();
-			TestTrue(TEXT("spawned"), Field->GetCargo().Num() > 0);
-			const double FarthestCm = PlanetFromAxisCm + CentrePathRadiusCm + BodyRadiusCm + Field->ClearanceCm;
-			for (const ACargoActor* Cargo : Field->GetCargo())
-			{
-				TestTrue(TEXT("beyond every distance the planet takes from the centre"), Cargo->GetOrbit().RadiusCm > FarthestCm);
+				TestTrue(TEXT("clear of the star's path"), GapCm >= BodyRadiusCm + Scatter->ClearanceCm);
 			}
 		});
 
@@ -374,16 +512,16 @@ void FCargoFieldSpec::Define()
 
 			ACargoField* Field = SpawnField();
 			Field->DispatchBeginPlay();
-			TestEqual(TEXT("spawned"), Field->GetCargo().Num(), Field->Count);
+			TestEqual(TEXT("spawned"), Field->GetCargo().Num(), Scatter->Count);
 		});
 
 		It("tumbles the mesh by its spin and wobble, and sizes it by its rolled scale", [this]()
 		{
+			Scatter->Count = 1;
+			Scatter->ScaleRange = FFloatInterval(2.f, 2.f);
+			Scatter->SpinDegSRange = FFloatInterval(90.f, 90.f);
+			Scatter->WobbleDegSRange = FFloatInterval(10.f, 10.f);
 			ACargoField* Field = SpawnField();
-			Field->Count = 1;
-			Field->ScaleRange = FFloatInterval(2.f, 2.f);
-			Field->SpinDegSRange = FFloatInterval(90.f, 90.f);
-			Field->WobbleDegSRange = FFloatInterval(10.f, 10.f);
 			Field->DispatchBeginPlay();
 
 			ACargoActor* Cargo = Field->GetCargo()[0];
@@ -401,17 +539,15 @@ void FCargoFieldSpec::Define()
 			TestTrue(*FString::Printf(TEXT("mesh turned by the spin (off by %f rad)"), AngleOffRad), AngleOffRad < 1e-3);
 		});
 
-		It("follows OrbitCentre when it moves", [this]()
+		It("follows the system actor when it moves", [this]()
 		{
+			Scatter->Count = 1;
 			ACargoField* Field = SpawnField();
-			ATargetPoint* Centre = SpawnCentre(FVector::ZeroVector);
-			Field->OrbitCentre = Centre;
-			Field->Count = 1;
 			Field->DispatchBeginPlay();
 
 			ACargoActor* Cargo = Field->GetCargo()[0];
 			const FVector Moved(5000.0, -3000.0, 800.0);
-			Centre->SetActorLocation(Moved);
+			Home->SetActorLocation(Moved);
 			static_cast<AActor*>(Cargo)->Tick(1.f);
 			TestEqual(TEXT("radius about the moved centre"), FVector::Dist(Cargo->GetActorLocation(), Moved), Cargo->GetOrbit().RadiusCm, 0.01);
 		});
@@ -431,6 +567,7 @@ void FCargoFieldSpec::Define()
 			TestTrue(TEXT("floating"), Cargo->GetState() == ECargoState::Floating);
 			TestTrue(TEXT("in the field's cargo"), Field->GetCargo().Contains(Cargo));
 			TestTrue(TEXT("orbit passes through the stop point"), Orbit.GetPoint().Equals(Stopped, 0.01));
+			TestTrue(TEXT("round the system actor"), Orbit.CentreActor.Get() == Home);
 			TestTrue(TEXT("tangent along the velocity round the centre"), Orbit.TangentAxis.Equals(FVector(0.0, 1.0, 0.0), 1e-6));
 			TestEqual(TEXT("starts at the residual speed"), Orbit.AngularSpeedRadS * Orbit.RadiusCm, 50.0, 0.01);
 			const double AngleOffRad = Cargo->GetMesh()->GetRelativeRotation().Quaternion().AngularDistance(RotationBefore);
@@ -441,7 +578,33 @@ void FCargoFieldSpec::Define()
 				static_cast<AActor*>(Cargo)->Tick(1.f);
 			}
 			const double SpeedCmS = Cargo->GetOrbit().AngularSpeedRadS * Cargo->GetOrbit().RadiusCm;
-			TestTrue(TEXT("ramped to a speed in range, same direction"), SpeedCmS >= Field->MinSpeedCmS - 0.01 && SpeedCmS <= Field->MaxSpeedCmS + 0.01);
+			TestTrue(TEXT("ramped to a speed in range, same direction"), SpeedCmS >= Field->AdoptSpeedRangeCmS.Min - 0.01 && SpeedCmS <= Field->AdoptSpeedRangeCmS.Max + 0.01);
+		});
+
+		It("adopts a cargo round the nearest item's centre", [this]()
+		{
+			const FVector OtherLocation(80000.0, 0.0, 0.0);
+			UStellarSystemDefinition* OtherSystem = NewObject<UStellarSystemDefinition>(List.Get());
+			SpawnSystem(OtherLocation, OtherSystem);
+			AddScatter(*List, OtherSystem, 1);
+			ACargoField* Field = SpawnField();
+
+			const FVector Stopped = OtherLocation + FVector(0.0, 9000.0, 0.0);
+			ACargoActor* Cargo = World->SpawnActor<ACargoActor>(Stopped, FRotator::ZeroRotator);
+			Field->AdoptCargo(*Cargo, FVector(50.0, 0.0, 0.0));
+			TestTrue(TEXT("round the nearer system"), Cargo->GetOrbit().CentreCm.Equals(OtherLocation));
+			TestEqual(TEXT("radius from that centre"), Cargo->GetOrbit().RadiusCm, 9000.0, 0.01);
+		});
+
+		It("adopts a cargo round the field's own location when no item resolves", [this]()
+		{
+			ACargoField* Field = SpawnField();
+			Field->Sources = nullptr;
+			const FVector Stopped = FieldLocation + FVector(7000.0, 0.0, 0.0);
+			ACargoActor* Cargo = World->SpawnActor<ACargoActor>(Stopped, FRotator::ZeroRotator);
+			Field->AdoptCargo(*Cargo, FVector(0.0, 50.0, 0.0));
+			TestTrue(TEXT("floating"), Cargo->GetState() == ECargoState::Floating);
+			TestTrue(TEXT("round the field"), Cargo->GetOrbit().CentreCm.Equals(FieldLocation));
 		});
 
 		It("fades the glow in over the settle ramp", [this]()
@@ -472,13 +635,17 @@ void FCargoFieldSpec::Define()
 			TestEqual(TEXT("perpendicular"), FVector::DotProduct(Orbit.StartAxis, Orbit.TangentAxis), 0.0, 1e-6);
 		});
 
-		It("finds the field whose shell is nearest", [this]()
+		It("finds the field with the nearest source centre", [this]()
 		{
 			SpawnField();
-			ACargoField* Far = SpawnField();
 			const FVector FarCentre(100000.0, 0.0, 0.0);
-			Far->OrbitCentre = SpawnCentre(FarCentre);
-			TestTrue(TEXT("inside the far shell"), ACargoField::FindNearest(World, FarCentre + FVector(10000.0, 0.0, 0.0)) == Far);
+			UStellarSystemDefinition* FarSystem = NewObject<UStellarSystemDefinition>(List.Get());
+			SpawnSystem(FarCentre, FarSystem);
+			TStrongObjectPtr<UCargoSourceList> FarList(NewObject<UCargoSourceList>());
+			AddScatter(*FarList, FarSystem, 1);
+			ACargoField* Far = SpawnField();
+			Far->Sources = FarList.Get();
+			TestTrue(TEXT("nearer to the far centre"), ACargoField::FindNearest(World, FarCentre + FVector(10000.0, 0.0, 0.0)) == Far);
 		});
 	});
 }

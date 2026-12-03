@@ -2,26 +2,20 @@
 
 #include "CoreMinimal.h"
 #include "Cargo/CargoActor.h"
+#include "Cargo/CargoSourceList.h"
 #include "GameFramework/Actor.h"
 #include "Math/Interval.h"
 #include "CargoField.generated.h"
 
 class UCargoDefinition;
+class AStellarSystemActor;
+class UCargoSource;
 class UInstancedStaticMeshComponent;
 class ULineBatchComponent;
-struct FRandomStream;
-
-/** One generated cargo: where it floats, how it tumbles, and its size as a multiple of the field's CargoScale. */
-struct FFieldCargo
-{
-	FCargoOrbit Orbit;
-	FCargoSpin Spin;
-	float Scale = 1.f;
-};
 
 /**
- * Free cargo scattered in a shell around OrbitCentre. Each cargo floats on its own great circle through its start
- * point, centred on OrbitCentre wherever it moves. The editor previews the start points; play spawns the cargo there.
+ * Free cargo made by the items of a cargo source list, each round the system actor its item names. The editor previews
+ * the start points; play spawns the cargo there.
  */
 UCLASS(Blueprintable, HideCategories = (Rendering, Replication, Collision, HLOD, Input, Networking, LOD, Cooking,
 	WorldPartition, DataLayers, LevelInstance, Physics))
@@ -32,58 +26,19 @@ class SEIKANKYUBIN_API ACargoField : public AActor
 public:
 	ACargoField();
 
-	/** The actor the cargo circle, such as the star or a planet; unset uses this field's location. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field")
-	TObjectPtr<AActor> OrbitCentre;
+	TObjectPtr<UCargoSourceList> Sources;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm"))
-	float MinRadiusCm = 6000.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm"))
-	float MaxRadiusCm = 23200.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0"))
-	int32 Count = 60;
-
-	/** Each cargo draws from its own seed made from this and its index, so a larger Count keeps the cargo before. */
+	/** Each item draws from this plus its index in the list, so a longer list keeps the cargo before. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field")
 	int32 Seed = 12345;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm/s"))
-	float MinSpeedCmS = 300.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm/s"))
-	float MaxSpeedCmS = 1000.f;
-
-	/** The least gap between a start point and a planet's bounds or a player start, and between an orbit and a moving planet's path. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm"))
-	float ClearanceCm = 1000.f;
-
-	/** Start points tried per cargo; a cargo with no free point is left out. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "1"))
-	int32 MaxPlacementTries = 200;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field")
 	TSubclassOf<ACargoActor> CargoClass;
 
-	/** Unset keeps ACargoActor's default look. */
+	/** The speed a settled cargo ramps to; the items' own speeds only cover the cargo they generate. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field")
-	TObjectPtr<UCargoDefinition> Definition;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0.01"))
-	float CargoScale = 1.f;
-
-	/** Each cargo's size is CargoScale times a value in this range. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Look")
-	FFloatInterval ScaleRange = FFloatInterval(0.7f, 1.5f);
-
-	/** The main spin's speed about a random axis; the direction is random too. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Look")
-	FFloatInterval SpinDegSRange = FFloatInterval(20.f, 120.f);
-
-	/** How fast the spin axis itself turns about a second random axis; 0 to 0 spins about one axis only. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Look")
-	FFloatInterval WobbleDegSRange = FFloatInterval(0.f, 30.f);
+	FFloatInterval AdoptSpeedRangeCmS = FFloatInterval(300.f, 1000.f);
 
 	/** Cargo farther than this from the camera are not drawn, in the editor preview and in play; 0 draws them all. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field", meta = (ClampMin = "0", Units = "cm"))
@@ -93,7 +48,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Debug")
 	bool bDrawPreview = true;
 
-	/** Draws the shell's inner and outer spheres in the editor. */
+	/** Draws each item's range in the editor. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Field|Debug")
 	bool bDrawRange = true;
 
@@ -105,22 +60,14 @@ public:
 	UFUNCTION(CallInEditor, Category = "Cargo|Field|Debug")
 	void RefreshPreview();
 
-	/**
-	 * The cargo for this field's settings, each starting outside every obstacle grown by ClearanceCm and orbiting at
-	 * a radius outside every interval of SweptRadii. The look draws from its own stream, so a change to the look
-	 * ranges never moves an orbit.
-	 */
-	TArray<FFieldCargo> GenerateCargo(const TArray<FSphere>& Obstacles,
-		const TArray<TInterval<double>>& SweptRadii = TArray<TInterval<double>>()) const;
-
 	const TArray<TObjectPtr<ACargoActor>>& GetCargo() const { return Cargo; }
 
-	/** The field whose shell is closest to Point; a point inside a shell is at distance 0. Null without a field. */
+	/** The field with a source centre closest to Point. Null without a field. */
 	static ACargoField* FindNearest(const UWorld* World, const FVector& Point);
 
 	/**
 	 * Makes a stopped cargo free cargo of this field: an orbit through where it is now, along the part of Velocity
-	 * round the centre, ramping to a speed in this field's range, and a tumble that starts from its present rotation.
+	 * round the nearest source centre, ramping to a speed in AdoptSpeedRangeCmS, and a tumble that starts from its present rotation.
 	 */
 	void AdoptCargo(ACargoActor& NewCargo, const FVector& Velocity);
 
@@ -132,25 +79,26 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
-#if WITH_EDITOR
-	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
-#endif
-
 protected:
 	virtual void BeginPlay() override;
 
 private:
-	FVector GetCentre() const;
+	struct FResolvedSource
+	{
+		const UCargoSource* Source = nullptr;
+		FCargoSourceContext Context;
+	};
+
+	/** The items whose system has an actor in the world, with obstacles and swept radii gathered; the others are logged in play and left out. */
+	TArray<FResolvedSource> ResolveSources() const;
+	/** The item whose system actor is nearest to Point, with only the centre filled in; no source if none resolves, and then the centre is this field's location. */
+	FResolvedSource FindNearestSource(const FVector& Point) const;
+	AStellarSystemActor* FindSystemActor(const UCargoSource& Source) const;
 	TArray<FSphere> GatherObstacles() const;
-	/**
-	 * The distances from the centre that each moving planet or star passes through, grown by its radius and
-	 * ClearanceCm. While the centre itself moves, still bodies sweep distances too.
-	 */
-	TArray<TInterval<double>> GatherSweptRadii() const;
-	bool IsClear(const FVector& Point, const TArray<FSphere>& Obstacles) const;
-	FCargoSpin RollSpin(FRandomStream& Stream) const;
-	void DrawPreviewCargo(const TArray<FFieldCargo>& Generated);
-	void DrawEditorLines(const TArray<FFieldCargo>& Generated);
+	/** The distances from the centre that each moving planet or star passes through, grown by its radius. While the centre itself moves, still bodies sweep distances too. */
+	TArray<TInterval<double>> GatherSweptRadii(const AActor& CentreActor) const;
+	void DrawPreviewCargo(const UCargoSource* LookSource, const TArray<FFieldCargo>& Generated);
+	void DrawEditorLines(const TArray<FResolvedSource>& Resolved, const TArray<FFieldCargo>& Generated);
 	void DrawLiveOrbits() const;
 
 	/** Editor only: the start points, drawn with the cargo's look. Kept out of the Details panel. */
