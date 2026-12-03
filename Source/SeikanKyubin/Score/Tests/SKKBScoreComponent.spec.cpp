@@ -2,9 +2,16 @@
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Round/DeliveryEventsComponent.h"
+#include "Delivery/Round/DeliveryTags.h"
+#include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Flight/Game/SKKBGameState.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/DefaultPawn.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "Score/ScoreComboRules.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Score/SKKBScoreTuning.h"
@@ -21,6 +28,7 @@ BEGIN_DEFINE_SPEC(FSKKBScoreComponentSpec, "SKKB.Score.Component",
 
 	UWorld* World = nullptr;
 	ASKKBShipPawn* Ship = nullptr;
+	UCargoTypeDefinition* CargoType = nullptr;
 
 	USKKBScoreComponent* Score() const
 	{
@@ -51,6 +59,11 @@ BEGIN_DEFINE_SPEC(FSKKBScoreComponentSpec, "SKKB.Score.Component",
 		}
 	}
 
+	FDeliveryFact MakeFact(const FGameplayTag& Type, APawn* FactShip, FOrderId OrderId) const
+	{
+		return MakeDeliveryFact(World, Type, FactShip, OrderId, CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")));
+	}
+
 	void Contact(AActor* Other)
 	{
 		if (Ship)
@@ -79,6 +92,7 @@ void FSKKBScoreComponentSpec::Define()
 {
 	BeforeEach([this]()
 	{
+		CargoType = NewObject<UCargoTypeDefinition>(GetTransientPackage());
 		World = SKKBScoreTest::CreateWorld();
 		if (!TestNotNull(TEXT("test world"), World))
 		{
@@ -107,6 +121,7 @@ void FSKKBScoreComponentSpec::Define()
 		}
 		World = nullptr;
 		Ship = nullptr;
+		CargoType = nullptr;
 	});
 
 	Describe("when play begins", [this]()
@@ -244,6 +259,113 @@ void FSKKBScoreComponentSpec::Define()
 		Contact(Planet);
 		Step(Rest, 1.f / 60.f);
 		TestEqual(TEXT("0.4 s without contact rearms"), Listener->CountSettles(ESKKBSettleKind::Interrupt), 2);
+	});
+
+	It("scores nothing during the round opening and drops the contacts it saw", [this]()
+	{
+		ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+		if (!TestNotNull(TEXT("game state"), GameState))
+		{
+			return;
+		}
+		World->SetGameState(GameState);
+		// A bare ship has no collision sphere, so planet contact logs this; the round opening drops the contacts anyway.
+		AddExpectedError(TEXT("planet contact disabled"), EAutomationExpectedMessageFlags::Contains, -1);
+		ASKKBShipPawn* FreshShip = SKKBScoreTest::SpawnShip(World);
+		USKKBScoreComponent* FreshScore = FreshShip ? FreshShip->GetScoreComponent() : nullptr;
+		APlanet* Planet = SKKBScoreTest::SpawnScoreTestPlanet(World, FVector(1000.0, 0.0, 0.0), 400.f);
+		if (!TestNotNull(TEXT("fresh score component"), FreshScore) || !TestNotNull(TEXT("planet"), Planet))
+		{
+			return;
+		}
+		FreshShip->DispatchBeginPlay();
+		FreshScore->SetTuningForTest(SKKBScoreTest::MakeTestTuning(FreshShip));
+		USKKBScoreTestListener* Listener = NewObject<USKKBScoreTestListener>(FreshShip);
+		FreshScore->OnScoreEvent.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreEvent);
+		FreshScore->OnScoreSettled.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreSettled);
+		UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+		RoundClock->BeginRoundForTest(true, 5.f);
+
+		FreshScore->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+		for (int32 Frame = 0; Frame < 32; ++Frame)
+		{
+			FreshShip->OnContact.Broadcast(SKKBScoreTest::MakeContact(Planet));
+			FreshScore->StepForTest(TurnSample(60.f, 0.f, 60.f, 65.f), 1.f / 60.f);
+		}
+		TestEqual(TEXT("no sharp turn during the opening"), Listener->CountEvents(ESKKBScoreEventKind::SharpTurn), 0);
+		TestEqual(TEXT("no interrupt during the opening"), Listener->SettleCount, 0);
+
+		RoundClock->AdvanceForTest(5.f);
+		FreshScore->StepForTest(Sample(FVector::ZeroVector), 1.f / 60.f);
+		TestEqual(TEXT("a contact of the opening does not interrupt after it"), Listener->SettleCount, 0);
+		for (int32 Frame = 0; Frame < 32; ++Frame)
+		{
+			FreshScore->StepForTest(TurnSample(60.f, 0.f, 60.f, 65.f), 1.f / 60.f);
+		}
+		TestEqual(TEXT("a sharp turn after the opening"), Listener->CountEvents(ESKKBScoreEventKind::SharpTurn), 1);
+	});
+
+	It("settles the open combo as a match end when the round ends, and scores nothing after it", [this]()
+	{
+		ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+		if (!TestNotNull(TEXT("game state"), GameState))
+		{
+			return;
+		}
+		World->SetGameState(GameState);
+		ASKKBShipPawn* FreshShip = SKKBScoreTest::SpawnShip(World);
+		USKKBScoreComponent* FreshScore = FreshShip ? FreshShip->GetScoreComponent() : nullptr;
+		if (!TestNotNull(TEXT("fresh score component"), FreshScore))
+		{
+			return;
+		}
+		FreshShip->DispatchBeginPlay();
+		FreshScore->SetTuningForTest(SKKBScoreTest::MakeTestTuning(FreshShip));
+		USKKBScoreTestListener* Listener = NewObject<USKKBScoreTestListener>(FreshShip);
+		FreshScore->OnScoreEvent.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreEvent);
+		FreshScore->OnScoreSettled.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreSettled);
+		UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+		RoundClock->BeginRoundForTest(true, 0.f);
+
+		FreshScore->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+		RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+		TestEqual(TEXT("the open combo settles at the end"), Listener->CountSettles(ESKKBSettleKind::MatchEnd), 1);
+		TestFalse(TEXT("no combo after the end"), FreshScore->GetSnapshot().bComboActive);
+
+		for (int32 Frame = 0; Frame < 32; ++Frame)
+		{
+			FreshScore->StepForTest(TurnSample(60.f, 0.f, 60.f, 65.f), 1.f / 60.f);
+		}
+		TestEqual(TEXT("no sharp turn after the end"), Listener->CountEvents(ESKKBScoreEventKind::SharpTurn), 0);
+	});
+
+	It("scores a delivery of the round's last frame in the match end", [this]()
+	{
+		ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+		if (!TestNotNull(TEXT("game state"), GameState))
+		{
+			return;
+		}
+		World->SetGameState(GameState);
+		ASKKBShipPawn* FreshShip = SKKBScoreTest::SpawnShip(World);
+		USKKBScoreComponent* FreshScore = FreshShip ? FreshShip->GetScoreComponent() : nullptr;
+		if (!TestNotNull(TEXT("fresh score component"), FreshScore))
+		{
+			return;
+		}
+		FreshShip->DispatchBeginPlay();
+		FreshScore->SetTuningForTest(SKKBScoreTest::MakeTestTuning(FreshShip));
+		USKKBScoreTestListener* Listener = NewObject<USKKBScoreTestListener>(FreshShip);
+		FreshScore->OnScoreEvent.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreEvent);
+		FreshScore->OnScoreSettled.AddDynamic(Listener, &USKKBScoreTestListener::OnScoreSettled);
+		UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+		RoundClock->BeginRoundForTest(true, 0.f);
+
+		FreshScore->NotifyDelivery();
+		RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+		TestEqual(TEXT("the delivery scores"), Listener->CountEvents(ESKKBScoreEventKind::Delivery), 1);
+		TestEqual(TEXT("its combo settles at the end"), Listener->CountSettles(ESKKBSettleKind::MatchEnd), 1);
+		TestEqual(TEXT("nothing left queued"), FreshScore->GetPendingDeliveriesForTest().Num(), 0);
 	});
 
 	It("ignores actors that are neither planets nor tagged targets", [this]()
@@ -390,6 +512,190 @@ void FSKKBScoreComponentSpec::Define()
 			TestEqual(TEXT("the delivery's base"), Listener->EventBases[0], 400.f, 1e-3f);
 			TestEqual(TEXT("the delivery's chain"), Listener->EventChains[0], 1);
 		}
+	});
+
+	Describe("on a delivery fact", [this]()
+	{
+		It("counts one delivery for a Cargo.Delivered fact of its ship, like NotifyDelivery", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+			{
+				return;
+			}
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 }));
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("one delivery makes one event"), Listener->EventCount, 1))
+			{
+				TestEqual(TEXT("the delivery's base"), Listener->EventBases[0], 400.f, 1e-3f);
+				TestEqual(TEXT("the delivery's chain"), Listener->EventChains[0], 1);
+			}
+			TestEqual(TEXT("the pool matches one NotifyDelivery"), Component->GetSnapshot().Pool, 400.0, 1e-9);
+		});
+
+		It("scales the delivery by its cargo's DeliveryScoreScale and halves it for a failed rule", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
+				|| !TestNotNull(TEXT("cargo type"), CargoType))
+			{
+				return;
+			}
+			CargoType->DeliveryScoreScale = 1.5f;
+
+			FDeliveryFact Failed = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 });
+			Failed.RuleResult = ECargoRuleResult::Failed;
+			Component->HandleDeliveryFact(Failed);
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("one event"), Listener->EventCount, 1))
+			{
+				TestEqual(TEXT("400 x 1.5 x 0.5"), Listener->EventBases[0], 300.f, 1e-3f);
+			}
+
+			FDeliveryFact Achieved = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 2 });
+			Achieved.RuleResult = ECargoRuleResult::Achieved;
+			Component->HandleDeliveryFact(Achieved);
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("two events"), Listener->EventCount, 2))
+			{
+				TestEqual(TEXT("400 x chain 2 x 1.5"), Listener->EventBases[1], 1200.f, 1e-3f);
+			}
+		});
+
+		It("applies the gate bonus and the failed-rule penalty independently to each delivery", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener)
+				|| !TestNotNull(TEXT("cargo type"), CargoType))
+			{
+				return;
+			}
+			CargoType->DeliveryScoreScale = 1.5f;
+
+			FDeliveryFact GateShot = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 });
+			GateShot.DeliveryMethod = EDestinationKind::GateShot;
+			GateShot.RuleResult = ECargoRuleResult::Achieved;
+			Component->HandleDeliveryFact(GateShot);
+
+			FDeliveryFact FailedGateShot = GateShot;
+			FailedGateShot.OrderId = FOrderId{ 2 };
+			FailedGateShot.RuleResult = ECargoRuleResult::Failed;
+			Component->HandleDeliveryFact(FailedGateShot);
+
+			FDeliveryFact ShipArrival = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 3 });
+			ShipArrival.RuleResult = ECargoRuleResult::Achieved;
+			Component->HandleDeliveryFact(ShipArrival);
+
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("one event per delivery"), Listener->EventCount, 3))
+			{
+				TestEqual(TEXT("gate shot: 400 x 1 x 1.5 x 2"), Listener->EventBases[0], 1200.f, 1e-3f);
+				TestEqual(TEXT("failed gate shot: 400 x 2 x 1.5 x 0.5 x 2"), Listener->EventBases[1], 1200.f, 1e-3f);
+				TestEqual(TEXT("ship arrival: 400 x 3 x 1.5"), Listener->EventBases[2], 1800.f, 1e-3f);
+				TestEqual(TEXT("first chain count"), Listener->EventChains[0], 1);
+				TestEqual(TEXT("second chain count"), Listener->EventChains[1], 2);
+				TestEqual(TEXT("third chain count"), Listener->EventChains[2], 3);
+			}
+		});
+
+		It("reads the gate bonus from the score tuning", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+			USKKBScoreTuning* Tuning = SKKBScoreTest::MakeTestTuning(Ship);
+			Tuning->Score.GateDeliveryScoreScale = 3.f;
+			Component->SetTuningForTest(Tuning);
+
+			FDeliveryFact GateShot = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 });
+			GateShot.DeliveryMethod = EDestinationKind::GateShot;
+			Component->HandleDeliveryFact(GateShot);
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			TestEqual(TEXT("the pool uses the edited gate bonus"), Component->GetSnapshot().Pool, 1200.0, 1e-9);
+		});
+
+		It("counts nothing for another pawn or for no ship", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			APawn* OtherPawn = World->SpawnActor<ADefaultPawn>(ADefaultPawn::StaticClass(), FTransform::Identity);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("other pawn"), OtherPawn))
+			{
+				return;
+			}
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, OtherPawn, FOrderId{ 1 }));
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, nullptr, FOrderId{ 2 }));
+			TestEqual(TEXT("nothing is queued"), Component->GetPendingDeliveriesForTest().Num(), 0);
+		});
+
+		It("counts nothing for another fact type of its ship", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoPickedUp, Ship, FOrderId{ 1 }));
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoLaunched, Ship, FOrderId{ 1 }));
+			TestEqual(TEXT("nothing is queued"), Component->GetPendingDeliveriesForTest().Num(), 0);
+		});
+
+		It("keeps the fact's order and cargo type until the step, and a reset clears them", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 5 }));
+			const TArray<FDeliveryFact>& Pending = Component->GetPendingDeliveriesForTest();
+			if (TestEqual(TEXT("one queued delivery"), Pending.Num(), 1))
+			{
+				TestTrue(TEXT("order"), Pending[0].OrderId == FOrderId{ 5 });
+				TestTrue(TEXT("cargo type"), Pending[0].CargoType.Get() == CargoType);
+			}
+
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			TestEqual(TEXT("the step consumes the queue"), Pending.Num(), 0);
+
+			Component->HandleDeliveryFact(MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 6 }));
+			Ship->OnReset.Broadcast();
+			TestEqual(TEXT("a reset clears the queue"), Pending.Num(), 0);
+		});
+
+		It("hears Cargo.Delivered from the round's events component", [this]()
+		{
+			ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+			if (!TestNotNull(TEXT("game state"), GameState) || !TestNotNull(TEXT("events"), GameState->GetDeliveryEvents()))
+			{
+				return;
+			}
+			World->SetGameState(GameState);
+			ASKKBShipPawn* FreshShip = SKKBScoreTest::SpawnShip(World);
+			USKKBScoreComponent* FreshScore = FreshShip ? FreshShip->GetScoreComponent() : nullptr;
+			if (!TestNotNull(TEXT("fresh score component"), FreshScore))
+			{
+				return;
+			}
+			FreshShip->DispatchBeginPlay();
+
+			GameState->GetDeliveryEvents()->Publish(MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 }));
+			TestEqual(TEXT("another ship's delivery is ignored"), FreshScore->GetPendingDeliveriesForTest().Num(), 0);
+			GameState->GetDeliveryEvents()->Publish(MakeFact(DeliveryTags::CargoDelivered, FreshShip, FOrderId{ 2 }));
+			TestEqual(TEXT("its own delivery is queued"), FreshScore->GetPendingDeliveriesForTest().Num(), 1);
+
+			static_cast<UActorComponent*>(FreshScore)->EndPlay(EEndPlayReason::Destroyed);
+			GameState->GetDeliveryEvents()->Publish(MakeFact(DeliveryTags::CargoDelivered, FreshShip, FOrderId{ 3 }));
+			TestEqual(TEXT("it stops listening at EndPlay"), FreshScore->GetPendingDeliveriesForTest().Num(), 1);
+		});
 	});
 
 	It("times a drift from the ship's OnDriftChanged", [this]()

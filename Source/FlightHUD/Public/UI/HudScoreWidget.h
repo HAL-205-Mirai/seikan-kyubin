@@ -29,8 +29,14 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo LabelFont;
 
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName LabelFontRole = TEXT("Tag");
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo ValueFont;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName ValueFontRole = TEXT("NumberLarge");
 
 	/** From the bottom of the label's line box to the top of the total's, in local pixels; negative pulls it up. */
 	UPROPERTY(EditAnywhere, Category = "HUD")

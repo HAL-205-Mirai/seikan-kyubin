@@ -341,6 +341,24 @@ and `WingRight` sockets, the radar's base on `DishBase`, and the radar's dish on
 are visual only (`NoCollision`, no overlap events) and take the hull's scale, yaw and centring; a part whose mesh is
 empty is hidden and still.
 
+**Light in the menu.** The menu and the flight scene share a level only for the seamless transition; the ship has its
+own light in each. In flight the five parts are on lighting channels 0 (the stars) and 1 (the ship's own light rig,
+`LightRig`). `L_Menu` holds three directional lights on channel 1 alone, `ShipKey`, `ShipFill` and `ShipRim`, at the
+flight light levels, so colours match; tune the menu's look on the ship there. `ShipKey` has a 3 degree source angle,
+which softens shadows whose caster is far from the receiver (dish, wings); a shadow at its caster stays sharp. ViewFlow fades them in with
+`MenuLightWeight` (in `MPC_Menu`), and the rig fades out with one minus that weight (`DA_ShipLightRig`, "Menu Fade"),
+so the sum holds through the transition. A lighting channel cannot fade: while the weight is above 0 the rig takes the
+parts off channel 0 and its key gives all of `TargetLux` from the star's direction, the star's share included. The
+parts are never on channel 2 (the menu's studio lights, which light the floor). A light only draws the shadow of a
+caster on one of its channels. The parts themselves cast no
+shadow: a star is a point light hundreds of metres away, its shadow map cannot resolve a part, and the ship's own
+shadow in it lands on the ship as blocks that jump when the radar turns. Each part carries a hidden copy
+(`<Part>ShadowCopy`, a child of its part, so it follows the wings and the dish) with the part's mesh, on channels 1
+and 2, `bCastHiddenShadow`, with no collision and no effect on indirect or distance field lighting. It casts the
+ship's own shadow in the rig's key light and the floor shadow in the menu's key light, and draws nothing else. The
+stars light the ship without a shadow of the ship. The ship's shading follows the star, the floor's shadow follows the
+menu key: the two directions can differ.
+
 **The wings.** Each wing is a spring-damper around its root hinge, driven by the vertical acceleration of its own
 reference point: a point on the wing that follows the visual root (the player's view of the model, bank included).
 Acceleration up swings both tips down; a roll swings them opposite ways; steady flight eases them back level.
@@ -352,12 +370,10 @@ and damping so that each is at most 1 / (omega (1 + zeta)) and at most 256 in al
 does not blow it up at any setting the panel allows.
 
 **The radar.** The base turns without end at `DishYawSpeedDegS`: **positive is clockwise seen from above** (UE's
-positive yaw turns +X toward +Y; 45 is the start value). The dish pitches between `DishPitchMinDeg` and
-`DishPitchMaxDeg` on a sine of period `DishPitchPeriodS`; the two fields are clamped to 0..68 deg in the asset
-because more hits the yoke. A positive pitch raises the dish, which is a negative UE roll. Each ship starts at phase
-0, so the same numbers give the same picture in a test or a screenshot. The angles are the total time at the current
-numbers, so a live edit of the speed or the period makes the dish jump (a `DishYawSpeedDegS` change moves it by the
-elapsed time times the change); restart PIE to see a new setting from phase 0.
+positive yaw turns +X toward +Y; 45 is the start value). The dish does not move on the base. Each ship starts at
+phase 0, so the same numbers give the same picture in a test or a screenshot. The angle is the total time at the
+current speed, so a live edit of the speed makes the base jump (a `DishYawSpeedDegS` change moves it by the elapsed
+time times the change); restart PIE to see a new setting from phase 0.
 
 **Teleports, resets and spawns.** `OnFlightRelocated` (the flight's hook, called by `ResetTo` and `TeleportTo`)
 resets the expressway ride first — `ResetRide` clears its carried velocities, speed override, steer bias and input
@@ -383,6 +399,32 @@ A template (a class default, an archetype) and an editor world are left alone: t
 the material instances' own preview intensity, and a ship placed in a map is lit only once it plays in a game world.
 Judge the colours and glow in PIE. The instances are C++-only today: `Glow->GetGlowMaterial(SlotName)` returns a
 slot's material instance (it is not a `UFUNCTION`), for future glow work.
+
+**Surface materials.** Every other slot uses an instance of `M_SKKBScoutSurface`. The model carries no colour: the base
+colour is the instance's `Tint` alone (the meshes keep their vertex colours, unused), and `Metallic`, `Roughness` and
+`Specular` are per instance. A child instance inherits its parent's surface values and sets its own `Tint`:
+`MI_SKKBScoutHull` (`M_Hull`) > `MI_SKKBScoutHullShade` (`M_HullShade`); `MI_SKKBScoutPlastic` (`M_Panel`) >
+`MI_SKKBScoutDish` (`M_Dish`), `MI_SKKBScoutAccent` (`M_Accent`); `MI_SKKBScoutMetal` (`M_Engine`) >
+`MI_SKKBScoutVent` (`M_Vent`); `MI_SKKBScoutCanopy`. `MI_SKKBScoutHull` is glossy plastic: its `Tint` is cobalt, and it
+has no metal, because a metal has no diffuse colour and would dull the blue. The ship has the same light in the menu
+and in flight (see "Light in the menu"), so one `Tint` serves both. The saved values are a temporary choice made
+without a visual review: hull `Tint` (0.11248, 0.298104, 0.7149) with Roughness 0.3 and Specular 0.5, hull shade
+(0.076732, 0.203009, 0.490625), plastic (0.8240, 0.8414, 0.8766), dish (0.9126, 0.9218, 0.9402), accent
+(0.5893, 0.1199, 0.1064), all linear. Tune them on those instances. `MI_SKKBScoutMetal`'s `Tint` lifts the
+source's near-black to chrome so that the engine housing shows against space from behind, the view the player has.
+No instance uses Clear Coat: the coat's amount and roughness are the engine's pin defaults (1 and 0.1), because no
+editor tool can wire those two pins, and that mirror-sharp second layer showed every facet of the hull and made the
+canopy grey in a bright scene. The canopy is opaque glossy "glass", not translucent, with a near-black base. Its glow
+is `Color` x `Intensity`, and `GlassSheen` 1 shows that glow only where the pane mirrors world up (`GlassSheenPower`
+narrows the band) or is seen edge-on, so each pane has its own tone; `DA_SKKBShipTuning` keeps `GlowCanopyIntensity`
+low (0.3) so the canopy reads as a dark visor. The curves are in the geometry, because a shadow follows the geometry,
+not the normals: a modified copy of the model's generator script (kept outside this repository; its licence does not
+allow redistribution) makes the hull section a smooth closed curve, lofts it along a curve between stations, and
+makes every ring, the dish bowl and the feed ball from facets a few degrees apart; crisp edges are 45 degrees or
+more. `Tools/Ship/SplitScoutGlb.py` changes no geometry: it splits the export into the five parts, names the
+material slots and smooths the normals where faces meet within 35 degrees. In that generator every shell also enters
+the shell it sits on (canopy sill, plates, antennas, wing roots), so no light passes between parts: each wing root
+reaches 60 cm into the hull, which covers the largest wing swing. The hull is about 9 % narrower than the source.
 
 **The scout assets.** They come from the Polyfork kit under CC BY 4.0; see `CREDITS.md` at the repository root. The
 scout meshes and materials are imported assets owned by the ship's maintainer: to change them, ask the maintainer.
@@ -425,7 +467,7 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 ### 気をつけること
 
 - アセットは1つのバイナリファイルで、ファイルロックはありません。同じアセットを同時に2人で編集すると競合し、片方の変更を失うおそれがあります。**一度に1人だけ**が編集し、編集を始める前に最新を pull してください。
-- レーダーの回転速度（DishYawSpeedDegS）や上下の周期（DishPitchPeriodS）を PIE 中に変えると、皿の向きがその場で飛びます。角度は「PIE 開始からの経過時間 × 今の値」で決まるためです。新しい値は PIE を開始し直すと最初から確認できます。
+- レーダーの回転速度（DishYawSpeedDegS）を PIE 中に変えると、皿の向きがその場で飛びます。角度は「PIE 開始からの経過時間 × 今の値」で決まるためです。新しい値は PIE を開始し直すと最初から確認できます。
 - 保存しただけでは他の人には届きません。保存したアセットをコミットして共有します。Git の操作がわからないときは、保存してから担当のプログラマーに声をかけてください。
 
 ## Attach points

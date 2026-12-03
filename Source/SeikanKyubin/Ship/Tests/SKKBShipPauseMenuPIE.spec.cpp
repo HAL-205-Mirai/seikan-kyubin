@@ -4,6 +4,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
@@ -11,6 +12,7 @@
 #include "Flight/Game/SKKBPlayerController.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/UI/FlightText.h"
+#include "Flight/UI/FlightWidgets.h"
 #include "Flight/UI/PauseMenuWidget.h"
 #include "GameFramework/PlayerController.h"
 #include "Ship/SKKBShipPawn.h"
@@ -238,6 +240,45 @@ namespace SKKBShipPauseMenuPIE
 			Test->TestEqualSensitive(TEXT("up from resume reaches Auto"), Menu->NavigateFocus(EUINavigation::Up), GraphicsLabels[0]);
 			Test->TestEqualSensitive(TEXT("up again reaches the language in play"), Menu->NavigateFocus(EUINavigation::Up),
 				FlightText::LanguageName(Language));
+
+			// The focus marker is the frame MakeButton wraps each button in: white on the focused row, transparent on
+			// every other row, so it reads on the selected row's accent fill too.
+			const FLinearColor FocusFrameColor(1.f, 1.f, 1.f, 0.85f);
+			const FString FocusedLabel = Menu->GetFocusedLabel();
+			const UBorder* FocusedFrame = nullptr;
+			const UBorder* UnfocusedFrame = nullptr;
+			int32 FocusFrameCount = 0;
+			Menu->WidgetTree->ForEachWidget([&](UWidget* Widget)
+			{
+				const UButton* Button = Cast<UButton>(Widget);
+				const UBorder* Frame = Button ? Cast<UBorder>(Button->GetParent()) : nullptr;
+				if (!Frame)
+				{
+					return;
+				}
+				if (Frame->GetBrushColor().A > 0.f)
+				{
+					++FocusFrameCount;
+					const UTextBlock* Label = Cast<UTextBlock>(Button->GetContent());
+					if (Label && Label->GetText().ToString() == FocusedLabel)
+					{
+						FocusedFrame = Frame;
+					}
+				}
+				else if (!UnfocusedFrame)
+				{
+					UnfocusedFrame = Frame;
+				}
+			});
+			if (Test->TestNotNull(TEXT("the focused row's frame"), FocusedFrame)
+				&& Test->TestNotNull(TEXT("another row's frame"), UnfocusedFrame))
+			{
+				Test->TestTrue(TEXT("the focused row's frame is the focus colour"),
+					FocusedFrame->GetBrushColor().Equals(FocusFrameColor));
+				Test->TestTrue(TEXT("an unfocused row's frame is transparent"),
+					UnfocusedFrame->GetBrushColor().Equals(FLinearColor::Transparent));
+			}
+			Test->TestEqual(TEXT("exactly one row carries the focus frame"), FocusFrameCount, 1);
 
 			// b. Every effectively visible widget, walked in layout order: a widget counts only when it and every
 			// ancestor are visible, and its Slate widget is what actually takes focus. Exactly the two language

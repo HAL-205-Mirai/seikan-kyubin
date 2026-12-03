@@ -6,6 +6,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Ship/SKKBShipLightRigSettings.h"
 #include "Ship/SKKBShipLog.h"
 #include "Ship/SKKBShipPawn.h"
@@ -72,6 +74,7 @@ void USKKBShipLightRigComponent::BeginPlay()
 		return;
 	}
 	Camera = Owner->FindComponentByClass<UCameraComponent>();
+	MenuCollection = Settings->MenuCollection.LoadSynchronous();
 	if (const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(Owner))
 	{
 		for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
@@ -101,6 +104,11 @@ void USKKBShipLightRigComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	}
 	const FSKKBShipLightRigFrame Frame = Rig.Step(GatherInput(DeltaTime), *Settings);
 	ApplyFrame(Frame);
+	const bool bStarsLightModel = StarsLightModel();
+	for (UPrimitiveComponent* Part : ModelParts)
+	{
+		Part->SetLightingChannels(bStarsLightModel, Part->LightingChannels.bChannel1, Part->LightingChannels.bChannel2);
+	}
 #if !UE_BUILD_SHIPPING
 	ApplySolo();
 	DrawDebugText(Frame);
@@ -113,10 +121,11 @@ void USKKBShipLightRigComponent::ApplyFrame(const FSKKBShipLightRigFrame& Frame)
 	{
 		return;
 	}
-	const auto Apply = [](UDirectionalLightComponent& Light, const FSKKBShipLight& Values, float SpecularScale)
+	const float RigShare = 1.f - ReadMenuLightWeight();
+	const auto Apply = [RigShare](UDirectionalLightComponent& Light, const FSKKBShipLight& Values, float SpecularScale)
 	{
 		Light.SetWorldRotation((-Values.DirectionToLight).Rotation());
-		Light.SetIntensity(Values.Intensity);
+		Light.SetIntensity(Values.Intensity * RigShare);
 		Light.SetLightColor(Values.Color);
 		// SetSpecularScale clamps to 1, but the property takes more: the matte ship model needs a stronger highlight.
 		if (Light.SpecularScale != SpecularScale)
@@ -139,7 +148,7 @@ void USKKBShipLightRigComponent::ApplySolo()
 	KeyLight->SetVisibility(Solo == ESolo::All || Solo == ESolo::Key);
 	FillLight->SetVisibility(Solo == ESolo::All || Solo == ESolo::Fill);
 	RimLight->SetVisibility(Solo == ESolo::All || Solo == ESolo::Rim);
-	const bool bStarsReachModel = Solo == ESolo::All || Solo == ESolo::StarsOnly;
+	const bool bStarsReachModel = (Solo == ESolo::All || Solo == ESolo::StarsOnly) && StarsLightModel();
 	for (UPrimitiveComponent* Part : ModelParts)
 	{
 		Part->SetLightingChannels(bStarsReachModel, Part->LightingChannels.bChannel1, Part->LightingChannels.bChannel2);
@@ -183,9 +192,26 @@ UDirectionalLightComponent* USKKBShipLightRigComponent::MakeLight(FName Name, bo
 	return Light;
 }
 
+float USKKBShipLightRigComponent::ReadMenuLightWeight() const
+{
+	const UMaterialParameterCollectionInstance* Instance = MenuCollection ? GetWorld()->GetParameterCollectionInstance(MenuCollection) : nullptr;
+	float Weight = 0.f;
+	if (Instance)
+	{
+		Instance->GetScalarParameterValue(Settings->MenuLightWeightParam, Weight);
+	}
+	return FMath::Clamp(Weight, 0.f, 1.f);
+}
+
+bool USKKBShipLightRigComponent::StarsLightModel() const
+{
+	return ReadMenuLightWeight() <= 0.f;
+}
+
 FSKKBShipLightRigInput USKKBShipLightRigComponent::GatherInput(float DeltaTime)
 {
 	FSKKBShipLightRigInput In;
+	In.bStarsLightShip = StarsLightModel();
 	In.ShipCm = GetOwner()->GetActorLocation();
 	In.CameraRotation = Camera ? Camera->GetComponentQuat() : GetOwner()->GetActorQuat();
 	In.Dt = DeltaTime;

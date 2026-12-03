@@ -46,9 +46,6 @@ BEGIN_DEFINE_SPEC(FSKKBShipModelMotionComponentSpec, "SKKB.Ship.ModelMotionCompo
 			Tuning->WingSwingFrequencyHz = 2.f;
 			Tuning->WingSwingDampingRatio = 0.4f;
 			Tuning->DishYawSpeedDegS = 45.f;
-			Tuning->DishPitchMinDeg = 0.f;
-			Tuning->DishPitchMaxDeg = 40.f;
-			Tuning->DishPitchPeriodS = 4.f;
 		}
 		return Tuning;
 	}
@@ -406,7 +403,7 @@ void FSKKBShipModelMotionComponentSpec::Define()
 		}
 	});
 
-	It("turns and tilts the radar", [this]()
+	It("turns the radar base and keeps the dish still", [this]()
 	{
 		UStaticMesh* Hull = MakeHull(TEXT("RadarHull"));
 		UStaticMesh* DishBase = MakeDishBase(TEXT("RadarDishBase"));
@@ -421,31 +418,27 @@ void FSKKBShipModelMotionComponentSpec::Define()
 			return;
 		}
 
-		// The dish facing +Y: a point 50 cm out along it proves which way a positive pitch moves the dish.
-		const FVector DishWitness(0.0, 50.0, 0.0);
 		const USceneComponent* DishComponent = Ship->GetPartComponent(ESKKBShipPart::Dish);
 		const USceneComponent* DishBaseComponent = Ship->GetPartComponent(ESKKBShipPart::DishBase);
-		const double WitnessZAtRest = WitnessInRoot(Ship, ESKKBShipPart::Dish, DishWitness).Z;
-		const double DishScale = DishComponent ? DishComponent->GetComponentScale().Z : 1.0;
 
-		// 45 deg/s: one second turns it 45 deg; the 4 s sweep reaches its top at half of it.
+		// 45 deg/s: one second turns the base 45 deg.
 		StepMotionTimes(Motion, 60);
 		TestEqual(TEXT("the yaw after 1 s"), Motion->GetDishYawDeg(), 45.f, 1e-3f);
 		TestTrue(TEXT("the dish base turned"),
 			DishBaseComponent && FMath::IsNearlyEqual(DishBaseComponent->GetRelativeRotation().Yaw, 45.f, 1e-3f));
 
 		StepMotionTimes(Motion, 60);
-		TestEqual(TEXT("the pitch at half the sweep"), Motion->GetDishPitchDeg(), 40.f, 1e-3f);
-		const FRotator DishRotation = DishComponent ? DishComponent->GetRelativeRotation() : FRotator::ZeroRotator;
-		TestTrue(*FString::Printf(TEXT("the dish tilts up by a negative roll: %s"), *DishRotation.ToString()),
-			FMath::IsNearlyZero(DishRotation.Pitch, 1e-3f) && FMath::IsNearlyZero(DishRotation.Yaw, 1e-3f)
-			&& FMath::IsNearlyEqual(DishRotation.Roll, -40.f, 1e-3f));
-		const double WitnessZNow = WitnessInRoot(Ship, ESKKBShipPart::Dish, DishWitness).Z;
-		TestEqual(*FString::Printf(TEXT("the witness rose from %.3f to %.3f"), WitnessZAtRest, WitnessZNow),
-			WitnessZNow - WitnessZAtRest, 50.0 * FMath::Sin(FMath::DegreesToRadians(40.0)) * DishScale, 1e-2);
+		TestEqual(TEXT("the yaw after 2 s"), Motion->GetDishYawDeg(), 90.f, 1e-3f);
+		if (TestNotNull(TEXT("the dish component"), DishComponent))
+		{
+			const FRotator DishRotation = DishComponent->GetRelativeRotation();
+			TestTrue(*FString::Printf(TEXT("the dish stays still: %s"), *DishRotation.ToString()),
+				FMath::IsNearlyZero(DishRotation.Pitch, 1e-3f) && FMath::IsNearlyZero(DishRotation.Yaw, 1e-3f)
+				&& FMath::IsNearlyZero(DishRotation.Roll, 1e-3f));
+		}
 	});
 
-	It("uses edited radar numbers next step", [this]()
+	It("uses an edited radar speed next step", [this]()
 	{
 		UStaticMesh* Hull = MakeHull(TEXT("RadarEditHull"));
 		UStaticMesh* DishBase = MakeDishBase(TEXT("RadarEditDishBase"));
@@ -466,11 +459,6 @@ void FSKKBShipModelMotionComponentSpec::Define()
 		Motion->StepMotion(1.f / 60.f);
 		TestEqual(TEXT("the edited speed applies from the next step"), Motion->GetDishYawDeg(),
 			SKKBDishMotion::YawDeg(61.0 / 60.0, 90.f), 1e-3f);
-
-		Tuning->DishPitchMaxDeg = 20.f;
-		Motion->StepMotion(1.f / 60.f);
-		TestTrue(*FString::Printf(TEXT("the edited range caps the pitch: %.4f"), Motion->GetDishPitchDeg()),
-			Motion->GetDishPitchDeg() <= 20.f + 1e-4f);
 	});
 
 	It("clamps hand-edited wing numbers to the panel's range", [this]()
@@ -749,10 +737,8 @@ void FSKKBShipModelMotionComponentSpec::Define()
 		Motion->StepMotion(std::numeric_limits<float>::infinity());
 		TestEqual(TEXT("an infinite step runs nothing"), Motion->GetStepCount(), Steps);
 		TestEqual(TEXT("an infinite step keeps the angle"), Motion->GetWingAngleDeg(true), LeftAngle, 0.f);
-		TestTrue(*FString::Printf(TEXT("an infinite step keeps the radar: %.3f / %.3f"),
-			Motion->GetDishYawDeg(), Motion->GetDishPitchDeg()),
-			FMath::IsFinite(Motion->GetDishYawDeg()) && FMath::IsFinite(Motion->GetDishPitchDeg())
-				&& Motion->GetDishYawDeg() == DishYaw);
+		TestTrue(*FString::Printf(TEXT("an infinite step keeps the radar: %.3f"), Motion->GetDishYawDeg()),
+			FMath::IsFinite(Motion->GetDishYawDeg()) && Motion->GetDishYawDeg() == DishYaw);
 		TestEqual(TEXT("an infinite step keeps the last step time"), Motion->GetLastStepDt(), LastStepDt, 0.f);
 	});
 }

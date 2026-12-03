@@ -6,11 +6,15 @@
 #include "SKKBShipAttachPoints.h"
 #include "SKKBShipModuleComponent.h"
 #include "SKKBShipTuning.h"
+#include "ViewFlowInterfaces.h"
 #include "SKKBShipPawn.generated.h"
 
 class ACargoRing;
 class AStellarSystemActor;
 class AWorldBoundaryActor;
+class UCargoHoldComponent;
+class UCarriedCargoVisualComponent;
+class UCargoHandoverMotionComponent;
 class UCargoTargetingComponent;
 class FPhysScene_Chaos;
 class FSKKBShipContactCallback;
@@ -67,16 +71,25 @@ enum class ESKKBShipPart : uint8
  * on a wing (follows its swing too).
  */
 UCLASS(Blueprintable)
-class SEIKANKYUBIN_API ASKKBShipPawn : public AFlightShipPawn
+class SEIKANKYUBIN_API ASKKBShipPawn : public AFlightShipPawn, public IViewFlowControllable
 {
 	GENERATED_BODY()
 
 public:
 	ASKKBShipPawn();
 
+	/** The view flow takes the ship over: every input blocked, the speed left to SetFlowSpeedScale. */
+	virtual void SetFlowControlled_Implementation(bool bControlled) override;
+
+	/** Holds the ship's own speed at Scale times its value when the flow took it over. */
+	virtual void SetFlowSpeedScale_Implementation(float Scale) override;
+
 	/** Player 0's ship; nullptr without a world, a player controller, or an SKKB ship as the pawn. */
 	UFUNCTION(BlueprintPure, Category = "Ship", meta = (WorldContext = "WorldContextObject"))
 	static ASKKBShipPawn* GetPlayerShip(const UObject* WorldContextObject);
+
+	/** ResetTo the transform the ship had at BeginPlay: its spawn, where each round starts. */
+	void ResetToSpawn();
 
 	/** The wing tip trails and the speed lines. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
@@ -353,6 +366,20 @@ public:
 
 	UCargoTargetingComponent* GetTargetingComponent() const { return TargetingComponent; }
 
+	/** The delivery cargo this ship carries. Every SKKB ship has one. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
+	TObjectPtr<UCargoHoldComponent> CargoHold;
+
+	UCargoHoldComponent* GetCargoHold() const { return CargoHold; }
+
+	/** Shows the cargo the hold carries on the ship. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
+	TObjectPtr<UCarriedCargoVisualComponent> CarriedCargoVisual;
+
+	/** Spins the model and moves the carried cargo between the ship and a planet's surface on a pickup or a delivery. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
+	TObjectPtr<UCargoHandoverMotionComponent> CargoHandoverMotion;
+
 #if WITH_DEV_AUTOMATION_TESTS
 	// Test seams of the planet and star contact (SKKB.Ship.ContactWiring and the PIE specs). They read the wiring or feed
 	// it as the physics side would; nothing else uses them.
@@ -379,6 +406,11 @@ protected:
 	virtual void NotifyControllerChanged() override;
 
 private:
+	/** The speed when the view flow took the ship over, m/s; SetFlowSpeedScale scales it. */
+	float FlowEntrySpeedMs = 0.f;
+
+	FTransform SpawnTransform;
+
 	/** The one physics callback: planets and stars first, then the world boundary. Made in BeginPlay, freed in EndPlay. */
 	FSKKBShipContactCallback* ContactCallback = nullptr;
 	/** The game side of the planet contact: the body tokens the physics side's contacts are matched to. Made with the callback. */

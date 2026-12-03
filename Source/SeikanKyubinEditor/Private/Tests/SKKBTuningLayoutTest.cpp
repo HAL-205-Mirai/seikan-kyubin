@@ -70,9 +70,6 @@ namespace
 		{ TEXT("WingSwingFrequencyHz"), TEXT("ModelMotion"), TEXT("WingSwing") },
 		{ TEXT("WingSwingDampingRatio"), TEXT("ModelMotion"), TEXT("WingSwing") },
 		{ TEXT("DishYawSpeedDegS"), TEXT("ModelMotion"), TEXT("Radar") },
-		{ TEXT("DishPitchMinDeg"), TEXT("ModelMotion"), TEXT("Radar") },
-		{ TEXT("DishPitchMaxDeg"), TEXT("ModelMotion"), TEXT("Radar") },
-		{ TEXT("DishPitchPeriodS"), TEXT("ModelMotion"), TEXT("Radar") },
 		{ TEXT("GlowThrusterIntensity"), TEXT("Effects"), TEXT("Glow") },
 		{ TEXT("GlowNoseLensIntensity"), TEXT("Effects"), TEXT("Glow") },
 		{ TEXT("GlowCanopyIntensity"), TEXT("Effects"), TEXT("Glow") },
@@ -203,6 +200,8 @@ namespace
 		{ TEXT("SharpTurnCooldownSeconds"), TEXT("SharpTurn"), nullptr },
 		{ TEXT("Drift"), TEXT("Drift"), nullptr },
 		{ TEXT("Delivery"), TEXT("Delivery"), nullptr },
+		{ TEXT("DeliveryRuleFailedScale"), TEXT("Delivery"), nullptr },
+		{ TEXT("GateDeliveryScoreScale"), TEXT("Delivery"), nullptr },
 		{ TEXT("EnergyMax"), TEXT("Energy"), nullptr },
 		{ TEXT("AfterburnerEnergyCost"), TEXT("Energy"), nullptr },
 	};
@@ -775,15 +774,12 @@ void FSKKBTuningLayoutSpec::Define()
 		CheckField(TEXT("PlanetMaxBounceSpeedMs"), TEXT("SKKBBody"), TEXT("PlanetCollision"));
 		CheckField(TEXT("PlanetBounceCooldownSeconds"), TEXT("SKKBBody"), TEXT("PlanetCollision"));
 
-		// The eight Part Motion fields: the wings, then the radar.
+		// The five Part Motion fields: the wings, then the radar.
 		CheckField(TEXT("WingSwingMaxDeg"), TEXT("ModelMotion"), TEXT("WingSwing"));
 		CheckField(TEXT("WingSwingGainDegPerMs2"), TEXT("ModelMotion"), TEXT("WingSwing"));
 		CheckField(TEXT("WingSwingFrequencyHz"), TEXT("ModelMotion"), TEXT("WingSwing"));
 		CheckField(TEXT("WingSwingDampingRatio"), TEXT("ModelMotion"), TEXT("WingSwing"));
 		CheckField(TEXT("DishYawSpeedDegS"), TEXT("ModelMotion"), TEXT("Radar"));
-		CheckField(TEXT("DishPitchMinDeg"), TEXT("ModelMotion"), TEXT("Radar"));
-		CheckField(TEXT("DishPitchMaxDeg"), TEXT("ModelMotion"), TEXT("Radar"));
-		CheckField(TEXT("DishPitchPeriodS"), TEXT("ModelMotion"), TEXT("Radar"));
 
 		// The four glow fields go into Effects' Glow subgroup.
 		CheckField(TEXT("GlowThrusterIntensity"), TEXT("Effects"), TEXT("Glow"));

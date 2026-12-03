@@ -4,6 +4,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Ship/SKKBShipLightRigComponent.h"
 #include "Ship/SKKBShipLightRigSettings.h"
 #include "Ship/SKKBShipPawn.h"
@@ -23,6 +25,17 @@ BEGIN_DEFINE_SPEC(FSKKBShipLightRigComponentSpec, "SKKB.Ship.LightRigComponent",
 	static bool IsOnChannelOneOnly(const FLightingChannels& Channels)
 	{
 		return !Channels.bChannel0 && Channels.bChannel1 && !Channels.bChannel2;
+	}
+
+	/** Every model part is on the stars' channel 0 and the rig's channel 1, and off the menu studio's channel 2. */
+	static bool AreAllPartsOnChannels0And1(const ASKKBShipPawn& OfShip)
+	{
+		for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+		{
+			const FLightingChannels& Channels = OfShip.GetPartComponent(static_cast<ESKKBShipPart>(Index))->LightingChannels;
+			if (!Channels.bChannel0 || !Channels.bChannel1 || Channels.bChannel2) return false;
+		}
+		return true;
 	}
 
 	TArray<UDirectionalLightComponent*> Lights() const
@@ -61,6 +74,28 @@ BEGIN_DEFINE_SPEC(FSKKBShipLightRigComponentSpec, "SKKB.Ship.LightRigComponent",
 		const float StarLuminance = FLinearColor(Star.GetIlluminanceAt(Ship->GetActorLocation())).GetLuminance();
 		const float KeyLuminance = Key->Intensity * Key->GetLightColor().GetLuminance();
 		TestEqual(TEXT("tops the star up"), KeyLuminance, FMath::Max(Numbers.Key.MinLux, Numbers.Key.TargetLux - StarLuminance), 0.02f);
+	}
+
+	/** Writes the weight the ViewFlow director writes, to the test world's instance of MPC_Menu. */
+	void SetMenuLightWeight(float Weight)
+	{
+		UMaterialParameterCollection* Collection = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Flow/MPC_Menu.MPC_Menu"));
+		if (!TestNotNull(TEXT("MPC_Menu (run git lfs pull)"), Collection)) return;
+		UMaterialParameterCollectionInstance* Instance = World->GetParameterCollectionInstance(Collection);
+		if (!TestNotNull(TEXT("the world's MPC_Menu instance"), Instance)) return;
+		TestTrue(TEXT("MenuLightWeight is a scalar of MPC_Menu"), Instance->SetScalarParameterValue(TEXT("MenuLightWeight"), Weight));
+	}
+
+	/** One frame of key 3, fill 2 and rim 5 handed to the lights at the given menu light weight. */
+	void ApplyFrameAtMenuLightWeight(float Weight)
+	{
+		Ship->DispatchBeginPlay();
+		SetMenuLightWeight(Weight);
+		FSKKBShipLightRigFrame Frame;
+		Frame.Key = {FVector::RightVector, 3.f, FLinearColor::White};
+		Frame.Fill = {FVector::UpVector, 2.f, FLinearColor::White};
+		Frame.Rim = {FVector::BackwardVector, 5.f, FLinearColor::White};
+		LightRig->ApplyFrame(Frame);
 	}
 
 	static void SetSolo(int32 Value)
@@ -192,6 +227,46 @@ void FSKKBShipLightRigComponentSpec::Define()
 		TestEqual(TEXT("rim specular"), LightRig->GetRimLight()->SpecularScale, Numbers.Rim.SpecularScale);
 	});
 
+	It("is dark while the menu's MenuLightWeight is 1: the menu level's ship lights have the ship", [this]()
+	{
+		if (!LightRig || !LightRig->Settings) return;
+		ApplyFrameAtMenuLightWeight(1.f);
+		TestEqual(TEXT("key"), LightRig->GetKeyLight()->Intensity, 0.f);
+		TestEqual(TEXT("fill"), LightRig->GetFillLight()->Intensity, 0.f);
+		TestEqual(TEXT("rim"), LightRig->GetRimLight()->Intensity, 0.f);
+	});
+
+	It("keeps the share the menu light weight leaves", [this]()
+	{
+		if (!LightRig || !LightRig->Settings) return;
+		ApplyFrameAtMenuLightWeight(0.25f);
+		TestEqual(TEXT("key"), LightRig->GetKeyLight()->Intensity, 2.25f, 1e-4f);
+		TestEqual(TEXT("fill"), LightRig->GetFillLight()->Intensity, 1.5f, 1e-4f);
+		TestEqual(TEXT("rim"), LightRig->GetRimLight()->Intensity, 3.75f, 1e-4f);
+	});
+
+	It("takes the model off the stars' channel while the menu light weight is above 0, and the key gives the star's share", [this]()
+	{
+		if (!LightRig || !LightRig->Settings) return;
+		const AStar* Star = SpawnStar();
+		Ship->DispatchBeginPlay();
+		SetMenuLightWeight(0.5f);
+		LightRig->TickComponent(0.1f, LEVELTICK_All, nullptr);
+		const UDirectionalLightComponent* Key = LightRig->GetKeyLight();
+		if (!TestNotNull(TEXT("key"), Key)) return;
+		for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+		{
+			const FLightingChannels& Channels = Ship->GetPartComponent(static_cast<ESKKBShipPart>(Index))->LightingChannels;
+			TestTrue(*FString::Printf(TEXT("part %d is on channel 1 only"), Index), IsOnChannelOneOnly(Channels));
+		}
+		TestEqual(TEXT("half of all of TargetLux"), Key->Intensity * Key->GetLightColor().GetLuminance(), LightRig->Settings->Key.TargetLux * 0.5f, 0.02f);
+
+		SetMenuLightWeight(0.f);
+		LightRig->TickComponent(0.1f, LEVELTICK_All, nullptr);
+		TestTrue(TEXT("back on channels 0 and 1 in flight"), AreAllPartsOnChannels0And1(*Ship));
+		TestKeyTurnedTowards(*Star);
+	});
+
 	It("turns the key towards a star in the world and tops its light up", [this]()
 	{
 		if (!LightRig || !LightRig->Settings) return;
@@ -259,23 +334,19 @@ void FSKKBShipLightRigComponentSpec::Define()
 		});
 	});
 
-	It("lights the ship's model on channels 0 and 1", [this]()
+	It("lights the ship's five parts on channels 0 and 1, not 2", [this]()
 	{
 		if (!Ship) return;
-		const FLightingChannels& Channels = Ship->GetShipModel()->LightingChannels;
-		TestTrue(TEXT("channel 0: the stars"), static_cast<bool>(Channels.bChannel0));
-		TestTrue(TEXT("channel 1: the rig"), static_cast<bool>(Channels.bChannel1));
-		TestFalse(TEXT("not channel 2"), static_cast<bool>(Channels.bChannel2));
+		TestTrue(TEXT("channel 0: the stars, channel 1: the rig, channel 2 (the menu studio) off"), AreAllPartsOnChannels0And1(*Ship));
 	});
 
-	It("gives BP_SKKBShip's model channels 0 and 1 and the rig DA_ShipLightRig", [this]()
+	It("gives BP_SKKBShip's parts channels 0 and 1, not 2, and the rig DA_ShipLightRig", [this]()
 	{
 		UClass* ShipClass = LoadClass<ASKKBShipPawn>(nullptr, TEXT("/Game/Ship/BP_SKKBShip.BP_SKKBShip_C"));
 		if (!TestNotNull(TEXT("BP_SKKBShip (run git lfs pull)"), ShipClass)) return;
 		ASKKBShipPawn* BlueprintShip = World->SpawnActor<ASKKBShipPawn>(ShipClass, FTransform::Identity);
 		if (!TestNotNull(TEXT("a BP_SKKBShip instance"), BlueprintShip)) return;
-		const FLightingChannels& Channels = BlueprintShip->GetShipModel()->LightingChannels;
-		TestTrue(TEXT("channels 0 and 1"), Channels.bChannel0 && Channels.bChannel1 && !Channels.bChannel2);
+		TestTrue(TEXT("channels 0 and 1, not 2"), AreAllPartsOnChannels0And1(*BlueprintShip));
 		const USKKBShipLightRigComponent* BlueprintRig = BlueprintShip->FindComponentByClass<USKKBShipLightRigComponent>();
 		if (!TestNotNull(TEXT("the Blueprint's rig"), BlueprintRig)) return;
 		TestTrue(TEXT("DA_ShipLightRig"), BlueprintRig->Settings == LoadObject<USKKBShipLightRigSettings>(nullptr, SettingsPath()));

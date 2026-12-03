@@ -156,6 +156,15 @@ namespace
 		}
 	};
 
+	/** A field's English texts, read in one pass before the switch to ja. */
+	struct FSKKBEnglishRow
+	{
+		const TCHAR* FieldName = nullptr;
+		const FProperty* Property = nullptr;
+		FString EnglishName;
+		FString EnglishToolTip;
+	};
+
 	void AddSKKBFieldText(TArray<FSKKBEditorText>& Out, const FProperty& Property)
 	{
 		FSKKBEditorText& Text = Out.AddDefaulted_GetRef();
@@ -427,14 +436,17 @@ void FSKKBEditorTextSpec::Define()
 		const bool bUseLocalizedPropertyNames = SKKBShouldUseLocalizedPropertyNames();
 		FInternationalization& I18N = FInternationalization::Get();
 
-		const auto CheckToolTip = [this, &Targets, &I18N](const FString& Label, const FProperty& Property)
+		const auto ShownToolTip = [](const FProperty& Property)
 		{
 			// The panel shows the customization's LOCTEXT override for a row that has one, not the metadata tooltip.
 			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(&Property);
-			I18N.SetCurrentCulture(TEXT("en"));
-			const FString English = (Override.IsEmpty() ? Property.GetToolTipText() : Override).ToString();
-			I18N.SetCurrentCulture(TEXT("ja"));
-			const FText Shown = Override.IsEmpty() ? Property.GetToolTipText() : Override;
+			return Override.IsEmpty() ? Property.GetToolTipText() : Override;
+		};
+
+		const auto CheckToolTip = [this, &Targets, &ShownToolTip](
+			const FString& Label, const FProperty& Property, const FString& English)
+		{
+			const FText Shown = ShownToolTip(Property);
 			const FString Japanese = Shown.ToString();
 
 			FString Translation;
@@ -451,23 +463,45 @@ void FSKKBEditorTextSpec::Define()
 		const TCHAR* const ScoutFields[] = {
 			TEXT("WingSwingMaxDeg"), TEXT("WingSwingGainDegPerMs2"),
 			TEXT("WingSwingFrequencyHz"), TEXT("WingSwingDampingRatio"),
-			TEXT("DishYawSpeedDegS"), TEXT("DishPitchMinDeg"), TEXT("DishPitchMaxDeg"),
-			TEXT("DishPitchPeriodS"),
+			TEXT("DishYawSpeedDegS"),
 			TEXT("GlowThrusterIntensity"), TEXT("GlowNoseLensIntensity"),
 			TEXT("GlowCanopyIntensity"), TEXT("GlowFeedBallIntensity")
 		};
+		TArray<FSKKBEnglishRow> Rows;
 		for (const TCHAR* FieldName : ScoutFields)
 		{
 			const FProperty* Property = USKKBShipTuning::StaticClass()->FindPropertyByName(FName(FieldName));
-			if (!TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property))
+			if (TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property))
 			{
-				continue;
+				Rows.Add({FieldName, Property});
 			}
+		}
+		const FProperty* ModelRadius = USKKBShipTuning::StaticClass()->FindPropertyByName(TEXT("ModelRadiusM"));
+		TestNotNull(TEXT("ModelRadiusM exists"), ModelRadius);
 
-			I18N.SetCurrentCulture(TEXT("en"));
-			const FString EnglishName = Property->GetDisplayNameText().ToString();
-			I18N.SetCurrentCulture(TEXT("ja"));
-			const FText JapaneseNameText = Property->GetDisplayNameText();
+		// Each SetCurrentCulture costs about 0.3 s (measured), so read all English first, then switch to ja once.
+		I18N.SetCurrentCulture(TEXT("en"));
+		for (FSKKBEnglishRow& Row : Rows)
+		{
+			Row.EnglishName = Row.Property->GetDisplayNameText().ToString();
+			Row.EnglishToolTip = ShownToolTip(*Row.Property).ToString();
+		}
+		const FString EnglishModelRadiusToolTip = ModelRadius ? ShownToolTip(*ModelRadius).ToString() : FString();
+		const FString EnglishModelMotion =
+			SKKBTuningLayout::GetShipCategoryTitle(FName(TEXT("ModelMotion"))).ToString();
+		const FString EnglishWings =
+			SKKBTuningLayout::GetShipSubgroupTitle(FName(TEXT("ModelMotion")), FName(TEXT("WingSwing"))).ToString();
+		const FString EnglishRadar =
+			SKKBTuningLayout::GetShipSubgroupTitle(FName(TEXT("ModelMotion")), FName(TEXT("Radar"))).ToString();
+		const FString EnglishGlow =
+			SKKBTuningLayout::GetShipSubgroupTitle(SKKBTuningLayout::EffectsCategory, FName(TEXT("Glow"))).ToString();
+
+		I18N.SetCurrentCulture(TEXT("ja"));
+		for (const FSKKBEnglishRow& Row : Rows)
+		{
+			const TCHAR* FieldName = Row.FieldName;
+			const FString& EnglishName = Row.EnglishName;
+			const FText JapaneseNameText = Row.Property->GetDisplayNameText();
 			const FString JapaneseName = JapaneseNameText.ToString();
 
 			FString Translation;
@@ -491,27 +525,15 @@ void FSKKBEditorTextSpec::Define()
 					JapaneseName, EnglishName);
 			}
 
-			CheckToolTip(FString(FieldName), *Property);
+			CheckToolTip(FString(FieldName), *Row.Property, Row.EnglishToolTip);
 		}
 
-		const FProperty* ModelRadius = USKKBShipTuning::StaticClass()->FindPropertyByName(TEXT("ModelRadiusM"));
-		if (TestNotNull(TEXT("ModelRadiusM exists"), ModelRadius))
+		if (ModelRadius)
 		{
-			CheckToolTip(TEXT("ModelRadiusM"), *ModelRadius);
+			CheckToolTip(TEXT("ModelRadiusM"), *ModelRadius, EnglishModelRadiusToolTip);
 		}
 
 		// The new group and subgroup titles.
-		I18N.SetCurrentCulture(TEXT("en"));
-		const FString EnglishModelMotion =
-			SKKBTuningLayout::GetShipCategoryTitle(FName(TEXT("ModelMotion"))).ToString();
-		const FString EnglishWings =
-			SKKBTuningLayout::GetShipSubgroupTitle(FName(TEXT("ModelMotion")), FName(TEXT("WingSwing"))).ToString();
-		const FString EnglishRadar =
-			SKKBTuningLayout::GetShipSubgroupTitle(FName(TEXT("ModelMotion")), FName(TEXT("Radar"))).ToString();
-		const FString EnglishGlow =
-			SKKBTuningLayout::GetShipSubgroupTitle(SKKBTuningLayout::EffectsCategory, FName(TEXT("Glow"))).ToString();
-
-		I18N.SetCurrentCulture(TEXT("ja"));
 		const FText JapaneseModelMotionText =
 			SKKBTuningLayout::GetShipCategoryTitle(FName(TEXT("ModelMotion")));
 		const FText JapaneseWingsText =
@@ -823,15 +845,29 @@ void FSKKBEditorTextSpec::Define()
 			TEXT("CameraLookAheadReleaseRate"),
 			TEXT("bCameraLookAheadFromVelocity"),
 		};
-		FInternationalization& I18N = FInternationalization::Get();
+		TArray<FSKKBEnglishRow> Rows;
 		for (const TCHAR* FieldName : Fields)
 		{
 			const FProperty* Property = FFlightControlParams::StaticStruct()->FindPropertyByName(FName(FieldName));
-			if (!TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property)) { continue; }
-			I18N.SetCurrentCulture(TEXT("en"));
-			const FString EnglishName = Property->GetDisplayNameText().ToString();
-			const FString EnglishTip = Property->GetToolTipText().ToString();
-			I18N.SetCurrentCulture(TEXT("ja"));
+			if (TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property)) { Rows.Add({FieldName, Property}); }
+		}
+
+		// Each SetCurrentCulture costs about 0.3 s (measured), so read all English first, then switch to ja once.
+		FInternationalization& I18N = FInternationalization::Get();
+		I18N.SetCurrentCulture(TEXT("en"));
+		for (FSKKBEnglishRow& Row : Rows)
+		{
+			Row.EnglishName = Row.Property->GetDisplayNameText().ToString();
+			Row.EnglishToolTip = Row.Property->GetToolTipText().ToString();
+		}
+
+		I18N.SetCurrentCulture(TEXT("ja"));
+		for (const FSKKBEnglishRow& Row : Rows)
+		{
+			const TCHAR* FieldName = Row.FieldName;
+			const FProperty* Property = Row.Property;
+			const FString& EnglishName = Row.EnglishName;
+			const FString& EnglishTip = Row.EnglishToolTip;
 			const FText Name = Property->GetDisplayNameText();
 			const FText Tip = Property->GetToolTipText();
 			FString Translation;

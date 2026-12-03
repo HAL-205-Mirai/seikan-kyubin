@@ -72,15 +72,9 @@ private:
 	bool bHasVelocity = false;
 };
 
-/** The scout's radar dish: it turns without end and tilts between two limits. Plain C++, no UObject. */
+/** The scout's radar base: it turns without end. Plain C++, no UObject. */
 namespace SKKBDishMotion
 {
 	/** The yaw after TimeS at SpeedDegS, wrapped to [0, 360): a value that would round to a full turn is 0. */
 	SEIKANKYUBIN_API float YawDeg(double TimeS, float SpeedDegS);
-
-	/**
-	 * The pitch as a smooth back-and-forth between MinDeg and MaxDeg over PeriodS:
-	 * Min + (Max - Min)(1 - cos(2 pi t / P)) / 2. PeriodS <= 0 returns the lower limit, and MinDeg > MaxDeg is swapped.
-	 */
-	SEIKANKYUBIN_API float PitchDeg(double TimeS, float MinDeg, float MaxDeg, float PeriodS);
 }

@@ -31,6 +31,7 @@ struct FLIGHTCORE_API FFlightVisualTilt
 	/**
 	 * The visible mesh's rotation relative to the body's mesh: pitch first, then roll about the pitched nose, both in the
 	 * control frame, carried into the mesh frame (MeshFromControl x tilt x MeshFromControl^-1). Identity with no tilt.
+	 * ControlFrameOffset is applied after the tilt, also in the control frame: a roll offset turns about the tilted nose.
 	 */
-	FQuat MeshRotation(const FFlightBodyParams& P) const;
+	FQuat MeshRotation(const FFlightBodyParams& P, const FQuat& ControlFrameOffset = FQuat::Identity) const;
 };

@@ -36,8 +36,8 @@ TOptional<FVector2f> UHudScoreWidget::GetGhostLandingAbsolute() const
 
 void UHudScoreWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Painter, uint32 Layer, const FGeometry& Geometry, const FPlacement& Place) const
 {
-	const FSlateFontInfo LabelInfo = ResolveFont(Hud, LabelFont);
-	const FSlateFontInfo ValueInfo = ResolveFont(Hud, ValueFont);
+	const FSlateFontInfo LabelInfo = ResolveFont(Hud, LabelFont, LabelFontRole);
+	const FSlateFontInfo ValueInfo = ResolveFont(Hud, ValueFont, ValueFontRole);
 	const FString LabelText = Label.ToString();
 	const FString ValueText = FHudFormat::Score(Hud.GetCombo().DisplayTotal());
 
