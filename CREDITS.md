@@ -16,7 +16,7 @@ Third-party assets used in this project.
 ## Polyfork Scout Ship
 
 - Scout Ship by Polyfork (https://polyfork.dev/asset/scout-ship-289ccc), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
-  Modified: split into hull, wings and radar parts at their pivots, one material slot per colour, smooth normals, rounded hull sections split into curved patches (`Tools/Ship/SplitScoutGlb.py`); hinge sockets and materials added in Unreal.
+  Modified: split into hull, wings and radar parts at their pivots, one material slot per colour, smooth normals (`Tools/Ship/SplitScoutGlb.py`), hull section and details regenerated as smooth curves with every part joined to the hull; hinge sockets and materials added in Unreal.
   Used as Content/Ship/Scout/SM_SKKBScout*.
 
 ## Polyfork Warp Gate

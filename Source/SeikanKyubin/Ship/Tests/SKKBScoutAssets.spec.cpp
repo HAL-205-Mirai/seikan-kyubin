@@ -22,9 +22,9 @@ namespace
 	/** The scout meshes, with the bounds Tools/Ship/SplitScoutGlb.py prints for the part glbs (within 1 cm). */
 	const FSKKBScoutAssetsSpecMesh GSKKBScoutAssetsSpecMeshes[] =
 	{
-		{ TEXT("SM_SKKBScoutHull"), FVector(-161.2, -497.0, 0.0), FVector(161.2, 543.0, 435.6) },
-		{ TEXT("SM_SKKBScoutWingLeft"), FVector(0.0, -175.0, -52.3), FVector(598.5, 105.0, 10.9) },
-		{ TEXT("SM_SKKBScoutWingRight"), FVector(-598.5, -175.0, -52.3), FVector(0.0, 105.0, 10.9) },
+		{ TEXT("SM_SKKBScoutHull"), FVector(-157.7, -496.0, 0.0), FVector(154.1, 543.0, 435.6) },
+		{ TEXT("SM_SKKBScoutWingLeft"), FVector(-59.9, -177.7, -52.3), FVector(598.5, 112.8, 11.2) },
+		{ TEXT("SM_SKKBScoutWingRight"), FVector(-598.5, -177.7, -52.3), FVector(59.9, 112.8, 11.2) },
 		{ TEXT("SM_SKKBScoutDishBase"), FVector(-46.0, -46.0, 0.0), FVector(46.0, 46.0, 65.0) },
 		{ TEXT("SM_SKKBScoutDish"), FVector(-103.0, -70.3, -36.0), FVector(103.0, 104.4, 114.1) },
 	};
