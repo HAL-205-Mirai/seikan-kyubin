@@ -226,7 +226,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestTrue(TEXT("the expressway owns the ship"), Rider->GetExpressway() == Expressway);
 		TestTrue(TEXT("the pull is active"), Output.Pull.bActive);
 		const FVector CapPullMs(0.0, -static_cast<double>(Tuning->MaxPullSpeedMs), 0.0);
-		TestEqual(TEXT("the pull aims at the axis"), Output.Pull.TargetMs, CapPullMs, 1.0e-3);
+		TestEqual(TEXT("the pull aims at the axis"), Output.Pull.TargetMs, CapPullMs, 1.0e-3f);
 		TestTrue(TEXT("the pull has a rate"), Output.Pull.RateMs2 > 0.f);
 		ExpectNoFlowOrder(TEXT("beside the corridor"), Output);
 		TestEqual(TEXT("no flow state"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
@@ -234,7 +234,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		FVector Target = FVector::ZeroVector;
 		float RateMs2 = 0.f;
 		TestTrue(TEXT("the ship has the pull order"), Ship->GetCarryTarget(SKKBShipReasons::ExpresswayPull, Target, RateMs2));
-		TestEqual(TEXT("the ship's pull target"), Target, CapPullMs, 1.0e-3);
+		TestEqual(TEXT("the ship's pull target"), Target, CapPullMs, 1.0e-3f);
 	});
 
 	It("sucks a ship at rest in front of gate A through the gate", [this]()
@@ -263,7 +263,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("captured in the gate's field"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestTrue(TEXT("the pull is active"), Output.Pull.bActive);
 		const FVector CapPullMs(static_cast<double>(Tuning->MaxPullSpeedMs), 0.0, 0.0);
-		TestEqual(TEXT("the pull draws the ship to gate A"), Output.Pull.TargetMs, CapPullMs, 1.0e-3);
+		TestEqual(TEXT("the pull draws the ship to gate A"), Output.Pull.TargetMs, CapPullMs, 1.0e-3f);
 		TestTrue(TEXT("the pull has a rate"), Output.Pull.RateMs2 > 0.f);
 
 		// One metre in front of the gate: still inside the field, and the pull still aims through it.
@@ -271,7 +271,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		Output = Step(SKKBExpresswayTest::MakeSample(FVector(AtTheGateCm, 0.0, 0.0)));
 		TestEqual(TEXT("still captured at the gate"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestTrue(TEXT("the pull is still active"), Output.Pull.bActive);
-		TestEqual(TEXT("the pull still draws it through the gate"), Output.Pull.TargetMs, CapPullMs, 1.0e-3);
+		TestEqual(TEXT("the pull still draws it through the gate"), Output.Pull.TargetMs, CapPullMs, 1.0e-3f);
 		TestTrue(TEXT("the pull still has a rate"), Output.Pull.RateMs2 > 0.f);
 	});
 
@@ -290,7 +290,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("the flow is riding"), Rider->GetFlow(), ESKKBExpresswayFlow::Ride);
 		TestTrue(TEXT("the flow order is active"), Output.Flow.bActive);
 		const FVector FlowTargetMs(static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0);
-		TestEqual(TEXT("the flow target"), Output.Flow.TargetMs, FlowTargetMs, 1.0e-3);
+		TestEqual(TEXT("the flow target"), Output.Flow.TargetMs, FlowTargetMs, 1.0e-3f);
 		TestEqual(TEXT("the flow acceleration"), Output.Flow.RateMs2, Tuning->FlowAccelMs2, 1.0e-3f);
 		TestTrue(TEXT("the input block is on"), Output.bBlockInput);
 		const int32 Blocked = Ship->GetBlockedInput();
@@ -308,7 +308,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		FVector Target = FVector::ZeroVector;
 		float RateMs2 = 0.f;
 		TestTrue(TEXT("the ship has the flow order"), Ship->GetCarryTarget(SKKBShipReasons::ExpresswayFlow, Target, RateMs2));
-		TestEqual(TEXT("the ship's flow target"), Target, FlowTargetMs, 1.0e-3);
+		TestEqual(TEXT("the ship's flow target"), Target, FlowTargetMs, 1.0e-3f);
 		TestEqual(TEXT("the ship's flow rate"), RateMs2, Tuning->FlowAccelMs2, 1.0e-3f);
 	});
 
@@ -341,7 +341,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("captured off the corridor"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestEqual(TEXT("the flow eases sideways"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
 		TestTrue(TEXT("the fade order is active at the exit"), Output.Flow.bActive);
-		TestEqual(TEXT("the fade starts at the exit carry"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3);
+		TestEqual(TEXT("the fade starts at the exit carry"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3f);
 		TestEqual(TEXT("the fade follows its curve"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
 
 		// One second in the curve is V0 * (1 - 7/27); 1.5 s is half.
@@ -351,12 +351,12 @@ void FSKKBExpresswayRiderSpec::Define()
 		OneSecond.TimeS = ExitTimeS + FadeDurationS / 3.0;
 		Output = Step(OneSecond);
 		TestEqual(TEXT("the curve at a third of the fade"), Output.Flow.TargetMs,
-			FVector(FlowTopMs * 20.0 / 27.0, 0.0, 0.0), 1.0e-2);
+			FVector(FlowTopMs * 20.0 / 27.0, 0.0, 0.0), 1.0e-2f);
 
 		FSKKBExpresswaySample HalfWay = OneSecond;
 		HalfWay.TimeS = ExitTimeS + FadeDurationS * 0.5;
 		Output = Step(HalfWay);
-		TestEqual(TEXT("the curve halfway through"), Output.Flow.TargetMs, FVector(FlowTopMs * 0.5, 0.0, 0.0), 1.0e-2);
+		TestEqual(TEXT("the curve halfway through"), Output.Flow.TargetMs, FVector(FlowTopMs * 0.5, 0.0, 0.0), 1.0e-2f);
 
 		// The curve's end is not the carry's end: a frame that jumps past the fade while the physics still carries
 		// the flow keeps publishing a zero target at the follow rate, so the rest of the carry is eased out instead
@@ -365,14 +365,14 @@ void FSKKBExpresswayRiderSpec::Define()
 		Ended.TimeS = ExitTimeS + FadeDurationS + 0.5;
 		Output = Step(Ended);
 		TestTrue(TEXT("the order keeps easing past the curve's end"), Output.Flow.bActive);
-		TestEqual(TEXT("past the end the target is zero"), Output.Flow.TargetMs, FVector::ZeroVector, 1.0e-3);
+		TestEqual(TEXT("past the end the target is zero"), Output.Flow.TargetMs, FVector::ZeroVector, 1.0e-3f);
 		TestEqual(TEXT("the tail follows at the fade rate"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
 		TestEqual(TEXT("the flow is still fading"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
 		FVector Target = FVector::ZeroVector;
 		float RateMs2 = 0.f;
 		TestTrue(TEXT("the ship still has the flow order"),
 			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayFlow, Target, RateMs2));
-		TestEqual(TEXT("the ship's tail target"), Target, FVector::ZeroVector, 1.0e-3);
+		TestEqual(TEXT("the ship's tail target"), Target, FVector::ZeroVector, 1.0e-3f);
 
 		// Only once the carry the same snapshot published is spent does the flow clear.
 		FSKKBExpresswaySample Spent = Ended;
@@ -457,9 +457,9 @@ void FSKKBExpresswayRiderSpec::Define()
 		TimeS = ExitTimeS - Dt;
 		Output = StepOneFrame(OutsideCorridorPointCm(Expressway));
 		TestEqual(TEXT("the flow eases sideways"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
-		TestEqual(TEXT("the exit target is the exit carry"), Output.Flow.TargetMs, FlowTopMs, 1.0e-3);
+		TestEqual(TEXT("the exit target is the exit carry"), Output.Flow.TargetMs, FlowTopMs, 1.0e-3f);
 		BodyMs = FlyFrame(Output, BodyMs);
-		TestEqual(TEXT("the exit does not change own speed"), BodyMs - FlightCarry::Sum(States), OwnMs, 1.0e-3);
+		TestEqual(TEXT("the exit does not change own speed"), BodyMs - FlightCarry::Sum(States), OwnMs, 1.0e-3f);
 
 		// From the next frame the curve's clock is already over. The flow carries the top speed the physics holds;
 		// the order must keep easing it at the follow rate until that carry is spent.
@@ -472,13 +472,13 @@ void FSKKBExpresswayRiderSpec::Define()
 			{
 				TestTrue(*FString::Printf(TEXT("frame %d: the tail order is active"), Frame), Output.Flow.bActive);
 				TestEqual(*FString::Printf(TEXT("frame %d: the tail targets zero"), Frame),
-					Output.Flow.TargetMs, FVector::ZeroVector, 1.0e-3);
+					Output.Flow.TargetMs, FVector::ZeroVector, 1.0e-3f);
 				TestEqual(*FString::Printf(TEXT("frame %d: the flow is still fading"), Frame),
 					Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
 			}
 			BodyMs = FlyFrame(Output, BodyMs);
 			TestEqual(*FString::Printf(TEXT("frame %d: own speed does not jump"), Frame),
-				BodyMs - FlightCarry::Sum(States), OwnMs, 0.51);
+				BodyMs - FlightCarry::Sum(States), OwnMs, 0.51f);
 			const double CarryMs = FlightCarry::Sum(States).Size();
 			TestTrue(*FString::Printf(TEXT("frame %d: the carry keeps falling"), Frame),
 				CarryMs <= PreviousCarryMs + 1.0e-6);
@@ -488,7 +488,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestTrue(TEXT("the tail ran past the curve's end"), bSawTail);
 		TestEqual(TEXT("the spent carry clears the flow"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
 		TestTrue(TEXT("the carry reached zero"), FlightCarry::Sum(States).Size() <= 0.5);
-		TestEqual(TEXT("the whole fade kept own speed"), BodyMs - FlightCarry::Sum(States), OwnMs, 0.51);
+		TestEqual(TEXT("the whole fade kept own speed"), BodyMs - FlightCarry::Sum(States), OwnMs, 0.51f);
 	});
 
 	It("holds the slide in the exited region, then eases it out", [this]()
@@ -522,7 +522,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		FSKKBExpresswayOutput Output = Step(ExitSample);
 		TestEqual(TEXT("captured off the corridor"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestTrue(TEXT("the slide hold order is active"), Output.Strafe.bActive);
-		TestEqual(TEXT("the slide holds its exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3);
+		TestEqual(TEXT("the slide holds its exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3f);
 		TestEqual(TEXT("the slide hold does not move it"), Output.Strafe.RateMs2, 0.f, 1.0e-6f);
 
 		// 1 s later the ship is still in the exited expressway's 80 m region: the hold keeps the slide.
@@ -530,7 +530,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		Held.TimeS = ExitTimeS + 1.0;
 		Output = Step(Held);
 		TestTrue(TEXT("the slide is still held in the region"), Output.Strafe.bActive);
-		TestEqual(TEXT("the held slide target"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3);
+		TestEqual(TEXT("the held slide target"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3f);
 		TestEqual(TEXT("the held slide rate"), Output.Strafe.RateMs2, 0.f, 1.0e-6f);
 
 		// Out of the region at 11.6 s: the hold ends and the ease starts from the exit carry. Its duration makes the
@@ -541,13 +541,13 @@ void FSKKBExpresswayRiderSpec::Define()
 		Output = Step(Left);
 		TestEqual(TEXT("leaving the region releases the ship"), Rider->GetRide(), ESKKBExpresswayRide::Free);
 		TestTrue(TEXT("the slide eases out after the hold"), Output.Strafe.bActive);
-		TestEqual(TEXT("the ease starts at the exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3);
+		TestEqual(TEXT("the ease starts at the exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3f);
 		TestEqual(TEXT("the ease follows its curve"), Output.Strafe.RateMs2, 10000.f, 1.0e-3f);
 
 		FSKKBExpresswaySample HalfEase = Left;
 		HalfEase.TimeS = Left.TimeS + EaseDurationS * 0.5;
 		Output = Step(HalfEase);
-		TestEqual(TEXT("halfway through the ease"), Output.Strafe.TargetMs, SlideCarryMs * 0.5, 1.0e-2);
+		TestEqual(TEXT("halfway through the ease"), Output.Strafe.TargetMs, SlideCarryMs * 0.5, 1.0e-2f);
 
 		// The ease's clock ending is not its carry's end: a frame that jumps past it while the slide is still
 		// carried keeps the zero target at the follow rate, then a spent carry ends the side exit.
@@ -555,7 +555,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		Ended.TimeS = Left.TimeS + EaseDurationS + 0.5;
 		Output = Step(Ended);
 		TestTrue(TEXT("the slide keeps easing past the ease's end"), Output.Strafe.bActive);
-		TestEqual(TEXT("past the end the target is zero"), Output.Strafe.TargetMs, FVector::ZeroVector, 1.0e-3);
+		TestEqual(TEXT("past the end the target is zero"), Output.Strafe.TargetMs, FVector::ZeroVector, 1.0e-3f);
 		TestEqual(TEXT("the tail follows at the fade rate"), Output.Strafe.RateMs2, 10000.f, 1.0e-3f);
 
 		FSKKBExpresswaySample Spent = Ended;
@@ -604,7 +604,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		Held.TimeS = ExitTimeS + HoldCapS - 0.1;
 		FSKKBExpresswayOutput Output = Step(Held);
 		TestTrue(TEXT("the slide is still held before the cap"), Output.Strafe.bActive);
-		TestEqual(TEXT("the held slide target"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3);
+		TestEqual(TEXT("the held slide target"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3f);
 		TestEqual(TEXT("the held slide rate"), Output.Strafe.RateMs2, 0.f, 1.0e-6f);
 
 		// The fade's duration is also the hold's cap: at the cap the hold ends even in the region, and the ease starts.
@@ -612,13 +612,13 @@ void FSKKBExpresswayRiderSpec::Define()
 		Capped.TimeS = ExitTimeS + HoldCapS;
 		Output = Step(Capped);
 		TestTrue(TEXT("the slide starts its ease at the cap"), Output.Strafe.bActive);
-		TestEqual(TEXT("the ease starts at the exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3);
+		TestEqual(TEXT("the ease starts at the exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3f);
 		TestEqual(TEXT("the ease follows its curve"), Output.Strafe.RateMs2, 10000.f, 1.0e-3f);
 
 		FSKKBExpresswaySample HalfEase = Capped;
 		HalfEase.TimeS = ExitTimeS + HoldCapS + EaseDurationS * 0.5;
 		Output = Step(HalfEase);
-		TestEqual(TEXT("halfway through the ease"), Output.Strafe.TargetMs, SlideCarryMs * 0.5, 1.0e-2);
+		TestEqual(TEXT("halfway through the ease"), Output.Strafe.TargetMs, SlideCarryMs * 0.5, 1.0e-2f);
 	});
 
 	It("eases the flow out past gate B like a side exit and refuses to capture in the region", [this]()
@@ -649,7 +649,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("gate cooldown"), Rider->GetRide(), ESKKBExpresswayRide::GateCooldown);
 		TestEqual(TEXT("the flow gate-fades"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
 		TestTrue(TEXT("the gate-fade order is active"), Output.Flow.bActive);
-		TestEqual(TEXT("the ease starts at the exit carry"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3);
+		TestEqual(TEXT("the ease starts at the exit carry"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3f);
 		TestEqual(TEXT("the ease follows its curve"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
 		TestFalse(TEXT("the pull is inactive in the cooldown"), Output.Pull.bActive);
 
@@ -661,12 +661,12 @@ void FSKKBExpresswayRiderSpec::Define()
 		Output = Step(Later);
 		TestEqual(TEXT("still in the cooldown in the gate's field"), Rider->GetRide(), ESKKBExpresswayRide::GateCooldown);
 		TestEqual(TEXT("the curve at a third of the fade"), Output.Flow.TargetMs,
-			FVector(FlowTopMs * 20.0 / 27.0, 0.0, 0.0), 1.0e-2);
+			FVector(FlowTopMs * 20.0 / 27.0, 0.0, 0.0), 1.0e-2f);
 		TestFalse(TEXT("no capture while in the region"), Output.Pull.bActive);
 
 		Later.TimeS = ExitTimeS + FadeDurationS * 0.5;
 		Output = Step(Later);
-		TestEqual(TEXT("the curve halfway through"), Output.Flow.TargetMs, FVector(FlowTopMs * 0.5, 0.0, 0.0), 1.0e-2);
+		TestEqual(TEXT("the curve halfway through"), Output.Flow.TargetMs, FVector(FlowTopMs * 0.5, 0.0, 0.0), 1.0e-2f);
 	});
 
 	It("absorbs the carries on a hit and recovers down to the limit", [this]()
@@ -750,7 +750,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		Output = Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(36000.0, 0.0, 0.0)));
 		TestEqual(TEXT("rides again once unlocked"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 		TestTrue(TEXT("the flow is back"), Output.Flow.bActive);
-		TestEqual(TEXT("the flow target is back"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3);
+		TestEqual(TEXT("the flow target is back"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3f);
 		TestTrue(TEXT("the block is back"), Output.bBlockInput);
 	});
 
@@ -937,7 +937,7 @@ void FSKKBExpresswayRiderSpec::Define()
 			FVector::ZeroVector, FVector(0.0, -20.0, 0.0), FVector(0.0, -20.0, 0.0)));
 		TestEqual(TEXT("still captured while moving away"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestTrue(TEXT("the release order is active"), Output.Pull.bActive);
-		TestEqual(TEXT("the release target is zero"), Output.Pull.TargetMs, FVector::ZeroVector, 1.0e-3);
+		TestEqual(TEXT("the release target is zero"), Output.Pull.TargetMs, FVector::ZeroVector, 1.0e-3f);
 		TestEqual(TEXT("the release rate is the max pull acceleration"), Output.Pull.RateMs2,
 			Tuning->MaxPullAccelMs2, 1.0e-3f);
 
@@ -945,7 +945,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		float RateMs2 = 0.f;
 		TestTrue(TEXT("the ship has the release order"),
 			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayPull, Target, RateMs2));
-		TestEqual(TEXT("the ship's release target"), Target, FVector::ZeroVector, 1.0e-3);
+		TestEqual(TEXT("the ship's release target"), Target, FVector::ZeroVector, 1.0e-3f);
 		TestEqual(TEXT("the ship's release rate"), RateMs2, Tuning->MaxPullAccelMs2, 1.0e-3f);
 	});
 
@@ -1053,7 +1053,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("still captured"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestTrue(TEXT("the pull is active"), Output.Pull.bActive);
 		TestEqual(TEXT("only the first's pull acts"), Output.Pull.TargetMs,
-			FVector(0.0, -static_cast<double>(FirstTuning->MaxPullSpeedMs), 0.0), 1.0e-3);
+			FVector(0.0, -static_cast<double>(FirstTuning->MaxPullSpeedMs), 0.0), 1.0e-3f);
 
 		// Ride the first, then leave its corridor at the exit into a side exit.
 		FSKKBExpresswaySample FirstRide =
@@ -1088,11 +1088,11 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("captured by the second"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestTrue(TEXT("the fade still runs across the release"), Output.Flow.bActive);
 		TestEqual(TEXT("the fade keeps the first's curve"), Output.Flow.TargetMs,
-			FirstFlowCarryMs * (20.0 / 27.0), 1.0e-2);
+			FirstFlowCarryMs * (20.0 / 27.0), 1.0e-2f);
 		TestEqual(TEXT("the fade follows its curve"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
 		TestTrue(TEXT("the slide still eases across the release"), Output.Strafe.bActive);
 		TestEqual(TEXT("the ease starts at the first's exit slide"), Output.Strafe.TargetMs,
-			FirstSlideCarryMs, 1.0e-3);
+			FirstSlideCarryMs, 1.0e-3f);
 		TestEqual(TEXT("at the side fade's rate"), Output.Strafe.RateMs2, 10000.f, 1.0e-3f);
 
 		// Two thirds in, the fade still keeps the first's numbers, not the second's: 372 * 7/27 from the first's
@@ -1106,10 +1106,10 @@ void FSKKBExpresswayRiderSpec::Define()
 		Output = Step(TwoThirds);
 		TestTrue(TEXT("the fade still runs"), Output.Flow.bActive);
 		TestEqual(TEXT("the fade keeps the first's curve"), Output.Flow.TargetMs,
-			FirstFlowCarryMs * (7.0 / 27.0), 1.0e-2);
+			FirstFlowCarryMs * (7.0 / 27.0), 1.0e-2f);
 		TestTrue(TEXT("the slide still eases"), Output.Strafe.bActive);
 		TestEqual(TEXT("the ease keeps the first's slide acceleration"), Output.Strafe.TargetMs,
-			FirstSlideCarryMs * (7.0 / 27.0), 1.0e-2);
+			FirstSlideCarryMs * (7.0 / 27.0), 1.0e-2f);
 
 		// Into the second's corridor: it rides the second's flow.
 		Output = Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 50000.0, 0.0), FVector(0.0, 6000.0, 0.0)));
@@ -1117,7 +1117,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("riding the second"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 		TestTrue(TEXT("the flow is active"), Output.Flow.bActive);
 		TestEqual(TEXT("the flow runs along the second's axis"), Output.Flow.TargetMs,
-			FVector(0.0, static_cast<double>(SecondTuning->FlowTopSpeedMs), 0.0), 1.0e-3);
+			FVector(0.0, static_cast<double>(SecondTuning->FlowTopSpeedMs), 0.0), 1.0e-3f);
 		TestEqual(TEXT("the second's flow acceleration"), Output.Flow.RateMs2, SecondTuning->FlowAccelMs2, 1.0e-3f);
 	});
 
@@ -1231,7 +1231,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		float RateMs2 = 0.f;
 		TestTrue(TEXT("the flow order is set"), Ship->GetCarryTarget(SKKBShipReasons::ExpresswayFlow, Target, RateMs2));
 		TestEqual(TEXT("the ship's velocity picks the ride direction"), Target,
-			FVector(static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0), 1.0e-2);
+			FVector(static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0), 1.0e-2f);
 
 		// The nose decides the ride direction when the speed is too low to.
 		Ship->SetActorLocationAndRotation(FVector(100000.0, 0.0, 0.0), FRotator(0.0, 180.0, 0.0),
@@ -1241,7 +1241,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("still riding at rest"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 		TestTrue(TEXT("the flow order is set"), Ship->GetCarryTarget(SKKBShipReasons::ExpresswayFlow, Target, RateMs2));
 		TestEqual(TEXT("the ship's nose picks the ride direction"), Target,
-			FVector(-static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0), 1.0e-2);
+			FVector(-static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0), 1.0e-2f);
 
 		// The limit comes from the ship's control numbers: 60 m/s without the afterburner.
 		Ship->SetActorLocationAndRotation(FVector(100000.0, 0.0, 0.0), FRotator::ZeroRotator,
@@ -1342,7 +1342,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		Output = Step(Reverse);
 		TestEqual(TEXT("riding toward -X"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 		TestEqual(TEXT("the flow runs toward -X"), Output.Flow.TargetMs,
-			FVector(-static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0), 1.0e-3);
+			FVector(-static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0), 1.0e-3f);
 		TestTrue(TEXT("the align order is active toward -X"), Output.Align.bActive);
 		const float ExpectedTurn = static_cast<float>(
 			FMath::Min(20.0 / static_cast<double>(Tuning->AlignFullErrorDeg), 1.0)
@@ -1369,7 +1369,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("riding"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 		TestTrue(TEXT("the strafe order is active"), Output.Strafe.bActive);
 		TestEqual(TEXT("half a turn slides right at half the slide speed"), Output.Strafe.TargetMs,
-			FVector(0.0, HalfSlideMs, 0.0), 1.0e-3);
+			FVector(0.0, HalfSlideMs, 0.0), 1.0e-3f);
 		TestEqual(TEXT("the slide acceleration"), Output.Strafe.RateMs2, Tuning->StrafeAccelMs2, 1.0e-3f);
 		const int32 Blocked = Ship->GetBlockedInput();
 		TestTrue(TEXT("the turn is blocked while riding"),
@@ -1380,7 +1380,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		float RateMs2 = 0.f;
 		TestTrue(TEXT("the ship has the strafe order"),
 			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayStrafe, Target, RateMs2));
-		TestEqual(TEXT("the ship's strafe target"), Target, FVector(0.0, HalfSlideMs, 0.0), 1.0e-3);
+		TestEqual(TEXT("the ship's strafe target"), Target, FVector(0.0, HalfSlideMs, 0.0), 1.0e-3f);
 		TestEqual(TEXT("the ship's strafe rate"), RateMs2, Tuning->StrafeAccelMs2, 1.0e-3f);
 
 		// Riding toward -X: right (up x flow) flips to -Y.
@@ -1390,8 +1390,8 @@ void FSKKBExpresswayRiderSpec::Define()
 		Output = Step(Reverse);
 		TestEqual(TEXT("riding toward -X"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 		TestEqual(TEXT("the flow runs toward -X"), Output.Flow.TargetMs,
-			FVector(-static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0), 1.0e-3);
-		TestEqual(TEXT("the -X flow's right is -Y"), Output.Strafe.TargetMs, FVector(0.0, -HalfSlideMs, 0.0), 1.0e-3);
+			FVector(-static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0), 1.0e-3f);
+		TestEqual(TEXT("the -X flow's right is -Y"), Output.Strafe.TargetMs, FVector(0.0, -HalfSlideMs, 0.0), 1.0e-3f);
 	});
 
 	It("ends the slide after leaving and clears it on a hit and a reset", [this]()
@@ -1423,7 +1423,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("captured off the corridor"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestEqual(TEXT("the flow eases sideways"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
 		TestTrue(TEXT("the slide's ease is ordered"), Output.Strafe.bActive);
-		TestEqual(TEXT("it starts from the exit carry"), Output.Strafe.TargetMs, ExitSlideMs, 1.0e-3);
+		TestEqual(TEXT("it starts from the exit carry"), Output.Strafe.TargetMs, ExitSlideMs, 1.0e-3f);
 		TestEqual(TEXT("at the side fade's rate"), Output.Strafe.RateMs2, 10000.f, 1.0e-3f);
 		const int32 LeavingBlocked = Ship->GetBlockedInput();
 		TestTrue(TEXT("the block no longer silences the turn"),
@@ -1512,10 +1512,10 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("riding again during the fade"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 		TestEqual(TEXT("the flow is riding again"), Rider->GetFlow(), ESKKBExpresswayFlow::Ride);
 		TestTrue(TEXT("the flow order is active"), Output.Flow.bActive);
-		TestEqual(TEXT("the flow re-targets along the axis"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3);
+		TestEqual(TEXT("the flow re-targets along the axis"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3f);
 		TestEqual(TEXT("at the flow acceleration"), Output.Flow.RateMs2, Tuning->FlowAccelMs2, 1.0e-3f);
 		TestTrue(TEXT("the slide follows the centred stick"), Output.Strafe.bActive);
-		TestEqual(TEXT("the slide's stick target"), Output.Strafe.TargetMs, FVector::ZeroVector, 1.0e-3);
+		TestEqual(TEXT("the slide's stick target"), Output.Strafe.TargetMs, FVector::ZeroVector, 1.0e-3f);
 		TestEqual(TEXT("the slide acceleration"), Output.Strafe.RateMs2, Tuning->StrafeAccelMs2, 1.0e-3f);
 	});
 
@@ -1589,7 +1589,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("the flow is spent at the exit"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
 		TestFalse(TEXT("no flow order"), Output.Flow.bActive);
 		TestTrue(TEXT("the slide still holds"), Output.Strafe.bActive);
-		TestEqual(TEXT("the hold keeps the slide"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3);
+		TestEqual(TEXT("the hold keeps the slide"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3f);
 		TestEqual(TEXT("the hold does not move it"), Output.Strafe.RateMs2, 0.f, 1.0e-6f);
 
 		// A hit 1 s later, still in the region and the slide's hold: the slide is absorbed with everything else.
@@ -1655,7 +1655,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("captured off the corridor"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
 		TestFalse(TEXT("the flow is absorbed at once"), Output.Flow.bActive);
 		TestTrue(TEXT("the slide eases"), Output.Strafe.bActive);
-		TestEqual(TEXT("the ease starts at the exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3);
+		TestEqual(TEXT("the ease starts at the exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3f);
 
 		// A hit 0.3 s into the ease, already outside the region: absorbed, with the exiting expressway's recorded
 		// half-life, not a shorter contrast one.
@@ -1723,13 +1723,13 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestFalse(TEXT("the ship's flow carry is cleared"),
 			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayFlow, Target, RateMs2));
 		TestTrue(TEXT("the slide still eases"), Output.Strafe.bActive);
-		TestEqual(TEXT("from the exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3);
+		TestEqual(TEXT("from the exit carry"), Output.Strafe.TargetMs, SlideCarryMs, 1.0e-3f);
 		TestEqual(TEXT("at the side fade's rate"), Output.Strafe.RateMs2, 10000.f, 1.0e-3f);
 
 		FSKKBExpresswaySample HalfEase = ExitSample;
 		HalfEase.TimeS = ExitTimeS + EaseDurationS * 0.5;
 		Output = Step(HalfEase);
-		TestEqual(TEXT("halfway through the ease"), Output.Strafe.TargetMs, SlideCarryMs * 0.5, 1.0e-2);
+		TestEqual(TEXT("halfway through the ease"), Output.Strafe.TargetMs, SlideCarryMs * 0.5, 1.0e-2f);
 
 		// Past the ease's duration the carry is still there: the zero target keeps easing it, and only a spent carry
 		// ends it (the same rule as the flow's fade).
@@ -1737,7 +1737,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		Ended.TimeS = ExitTimeS + EaseDurationS + 0.5;
 		Output = Step(Ended);
 		TestTrue(TEXT("the slide keeps easing past its duration"), Output.Strafe.bActive);
-		TestEqual(TEXT("past the duration the target is zero"), Output.Strafe.TargetMs, FVector::ZeroVector, 1.0e-3);
+		TestEqual(TEXT("past the duration the target is zero"), Output.Strafe.TargetMs, FVector::ZeroVector, 1.0e-3f);
 		TestEqual(TEXT("the tail follows at the fade rate"), Output.Strafe.RateMs2, 10000.f, 1.0e-3f);
 
 		FSKKBExpresswaySample Spent = Ended;
@@ -1771,7 +1771,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("gate cooldown"), Rider->GetRide(), ESKKBExpresswayRide::GateCooldown);
 		TestEqual(TEXT("the gate fade"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
 		TestTrue(TEXT("the gate fade order is active"), Output.Flow.bActive);
-		TestEqual(TEXT("the gate fade starts at the exit carry"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3);
+		TestEqual(TEXT("the gate fade starts at the exit carry"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3f);
 		TestFalse(TEXT("the slide is not held"), Output.Strafe.bActive);
 
 		// The curve's end is not the carry's end (the side exit's rule): keep the zero target until the carry is spent.
@@ -1779,7 +1779,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		Ended.TimeS = 10.5 + FadeDurationS + 0.5;
 		Output = Step(Ended);
 		TestTrue(TEXT("the order keeps easing past the curve's end"), Output.Flow.bActive);
-		TestEqual(TEXT("past the end the target is zero"), Output.Flow.TargetMs, FVector::ZeroVector, 1.0e-3);
+		TestEqual(TEXT("past the end the target is zero"), Output.Flow.TargetMs, FVector::ZeroVector, 1.0e-3f);
 		TestEqual(TEXT("the tail follows at the curve's rate"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
 		TestEqual(TEXT("the flow is still gate-fading"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
 
@@ -1898,7 +1898,7 @@ void FSKKBExpresswayRiderSpec::Define()
 			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayStrafe, Target, RateMs2));
 		TestEqual(TEXT("the first frame's stick slides the ship"), Target,
 			SKKBExpresswayMath::StrafeTargetMs(FVector::ForwardVector, FirstShaped.Turn, FirstShaped.Pitch, SlideMs),
-			1.0e-3);
+			1.0e-3f);
 
 		// The next frame's stick moves the slide in that same Tick: no frame of lag.
 		FFlightRawInput Second;
@@ -1911,7 +1911,7 @@ void FSKKBExpresswayRiderSpec::Define()
 			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayStrafe, Target, RateMs2));
 		TestEqual(TEXT("the second frame's stick slides the ship in the same Tick"), Target,
 			SKKBExpresswayMath::StrafeTargetMs(FVector::ForwardVector, SecondShaped.Turn, SecondShaped.Pitch, SlideMs),
-			1.0e-3);
+			1.0e-3f);
 		TestTrue(TEXT("the ride's block is on while the ship rides"), Ship->GetBlockedInput() != 0);
 	});
 

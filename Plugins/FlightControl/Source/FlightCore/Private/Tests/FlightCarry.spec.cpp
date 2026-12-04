@@ -47,14 +47,14 @@ void FFlightCarrySpec::Define()
 		{
 			TestEqual(TEXT("372 m/s at 250 m/s^2 over one 120 Hz step"),
 				FlightCarry::StepToward(FVector::ZeroVector, FVector(372.0, 0.0, 0.0), 250.f, 1.f / 120.f),
-				FVector(2.083333, 0.0, 0.0), 1e-4);
+				FVector(2.083333, 0.0, 0.0), 1e-4f);
 		});
 
 		It("stops at the target instead of overshooting", [this]()
 		{
 			TestEqual(TEXT("half a metre per second short"),
 				FlightCarry::StepToward(FVector(371.5, 0.0, 0.0), FVector(372.0, 0.0, 0.0), 250.f, 1.f / 120.f),
-				FVector(372.0, 0.0, 0.0), 1e-9);
+				FVector(372.0, 0.0, 0.0), 1e-9f);
 		});
 
 		It("returns the current velocity for a negative or non-finite rate, a non-finite target, or Dt <= 0", [this]()
@@ -143,8 +143,8 @@ void FFlightCarrySpec::Define()
 			FVector SeenOwn(1.0, 2.0, 3.0);
 			const FVector Next = FlightCarry::Fly(States, Commands, FVector(372.0, 0.0, 0.0),
 				[&SeenOwn](const FVector& OwnMs) { SeenOwn = OwnMs; return OwnMs; }, 1.f / 120.f);
-			TestEqual(TEXT("the law sees the own velocity"), SeenOwn, FVector::ZeroVector, 1e-9);
-			TestEqual(TEXT("the carry comes back"), Next, FVector(372.0, 0.0, 0.0), 1e-9);
+			TestEqual(TEXT("the law sees the own velocity"), SeenOwn, FVector::ZeroVector, 1e-9f);
+			TestEqual(TEXT("the carry comes back"), Next, FVector(372.0, 0.0, 0.0), 1e-9f);
 		});
 
 		It("absorbs a carry whose command is gone and flies the own velocity alone", [this]()
@@ -156,8 +156,8 @@ void FFlightCarrySpec::Define()
 			const FVector Next = FlightCarry::Fly(States, Commands, FVector(100.0, 0.0, 0.0),
 				[&SeenOwn](const FVector& OwnMs) { SeenOwn = OwnMs; return FlightCarry::StepToward(OwnMs, FVector(60.0, 0.0, 0.0), 446.f, 1.f / 120.f); },
 				1.f / 120.f);
-			TestEqual(TEXT("the law sees the whole body velocity"), SeenOwn, FVector(100.0, 0.0, 0.0), 1e-9);
-			TestEqual(TEXT("the law's step is the whole change"), Next, FVector(96.283333, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("the law sees the whole body velocity"), SeenOwn, FVector(100.0, 0.0, 0.0), 1e-9f);
+			TestEqual(TEXT("the law's step is the whole change"), Next, FVector(96.283333, 0.0, 0.0), 1e-4f);
 		});
 
 		It("absorbs a carry whose serial changed and starts its replacement at zero", [this]()
@@ -168,7 +168,7 @@ void FFlightCarrySpec::Define()
 			Commands.Add(Command(ReasonA(), 2, FVector::ZeroVector, 10.f));
 			const FVector Next = FlightCarry::Fly(States, Commands, FVector(100.0, 0.0, 0.0),
 				[](const FVector& OwnMs) { return OwnMs; }, 1.f / 120.f);
-			TestEqual(TEXT("the absorbed velocity stays in the body"), Next, FVector(100.0, 0.0, 0.0), 1e-9);
+			TestEqual(TEXT("the absorbed velocity stays in the body"), Next, FVector(100.0, 0.0, 0.0), 1e-9f);
 			TestEqual(TEXT("one state"), States.Num(), 1);
 			if (States.Num() == 1)
 			{
@@ -187,7 +187,7 @@ void FFlightCarrySpec::Define()
 			Commands.Add(Command(ReasonB(), 5, FVector(50.0, 0.0, 0.0), 250.f));
 			const FVector Next = FlightCarry::Fly(States, Commands, FVector(100.0, 0.0, 0.0),
 				[](const FVector& OwnMs) { return OwnMs; }, 1.f / 120.f);
-			TestEqual(TEXT("B's step"), Next - FVector(100.0, 0.0, 0.0), FVector(2.083333, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("B's step"), Next - FVector(100.0, 0.0, 0.0), FVector(2.083333, 0.0, 0.0), 1e-4f);
 		});
 
 		It("returns the body untouched and changes nothing when Dt is not positive", [this]()

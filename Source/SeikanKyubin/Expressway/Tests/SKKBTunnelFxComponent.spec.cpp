@@ -459,22 +459,22 @@ void FSKKBTunnelFxComponentSpec::Define()
 
 		TunnelFx->ApplyFrame(1.f, Expressway, FlowAxis * 37200.0);
 		TestEqual(TEXT("along the axis: the axis"), FVector(SKKBNiagaraTest::VectorParam(TunnelFx->GetStreaks(),
-			SKKBTunnelFxParams::FlowDirection)), FlowAxis, 1.0e-4);
+			SKKBTunnelFxParams::FlowDirection)), FlowAxis, 1.0e-4f);
 
 		TunnelFx->ApplyFrame(1.f, Expressway, -FlowAxis * 37200.0);
 		TestEqual(TEXT("against the axis: the other way"), FVector(SKKBNiagaraTest::VectorParam(TunnelFx->GetStreaks(),
-			SKKBTunnelFxParams::FlowDirection)), -FlowAxis, 1.0e-4);
+			SKKBTunnelFxParams::FlowDirection)), -FlowAxis, 1.0e-4f);
 
 		// Under 1 m/s along the axis, the nose's sign decides: at the identity rotation the nose is world +X.
 		Ship->SetActorRotation(FRotator::ZeroRotator);
 		TunnelFx->ApplyFrame(1.f, Expressway, FVector(10.0, 0.0, 0.0));
 		TestEqual(TEXT("at rest, the nose's way"), FVector(SKKBNiagaraTest::VectorParam(TunnelFx->GetStreaks(),
-			SKKBTunnelFxParams::FlowDirection)), FlowAxis, 1.0e-4);
+			SKKBTunnelFxParams::FlowDirection)), FlowAxis, 1.0e-4f);
 
 		Ship->SetActorRotation(FRotator(0.0, 180.0, 0.0));
 		TunnelFx->ApplyFrame(1.f, Expressway, FVector(10.0, 0.0, 0.0));
 		TestEqual(TEXT("at rest, the turned nose's way"), FVector(SKKBNiagaraTest::VectorParam(TunnelFx->GetStreaks(),
-			SKKBTunnelFxParams::FlowDirection)), -FlowAxis, 1.0e-4);
+			SKKBTunnelFxParams::FlowDirection)), -FlowAxis, 1.0e-4f);
 	});
 
 	It("spawns nothing for a ship no player controls locally", [this]()

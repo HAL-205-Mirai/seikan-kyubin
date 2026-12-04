@@ -42,10 +42,10 @@ void FExpresswayLookSpec::Define()
 	{
 		SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
 		Shape.GateRadiusCm = 5000.0;
-		TestEqual(TEXT("500 cm opening"), SKKBExpresswayLook::WarpGateTransform(Shape, 0, 500.0).GetScale3D(), FVector(10.0), 1.0e-6);
+		TestEqual(TEXT("500 cm opening"), SKKBExpresswayLook::WarpGateTransform(Shape, 0, 500.0).GetScale3D(), FVector(10.0), 1.0e-6f);
 		for (double Opening : { 0.0, -1.0, std::numeric_limits<double>::quiet_NaN() })
 		{
-			TestEqual(TEXT("invalid opening falls back"), SKKBExpresswayLook::WarpGateTransform(Shape, 0, Opening).GetScale3D(), FVector(5000.0 / 368.0), 1.0e-6);
+			TestEqual(TEXT("invalid opening falls back"), SKKBExpresswayLook::WarpGateTransform(Shape, 0, Opening).GetScale3D(), FVector(5000.0 / 368.0), 1.0e-6f);
 		}
 	});
 
@@ -53,20 +53,20 @@ void FExpresswayLookSpec::Define()
 	{
 		const SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
 		const FTransform LookGate = SKKBExpresswayLook::WarpGateTransform(Shape, 0);
-		TestEqual(TEXT("location"), LookGate.GetLocation(), Shape.GateACm, 1.0e-9);
-		TestEqual(TEXT("+Y faces out of the tunnel"), LookGate.GetUnitAxis(EAxis::Y), FVector(-1.0, 0.0, 0.0), 1.0e-9);
-		TestEqual(TEXT("+Z is world up"), LookGate.GetUnitAxis(EAxis::Z), FVector(0.0, 0.0, 1.0), 1.0e-9);
-		TestEqual(TEXT("scale"), LookGate.GetScale3D(), FVector(3000.0 / 368.0), 1.0e-3);
+		TestEqual(TEXT("location"), LookGate.GetLocation(), Shape.GateACm, 1.0e-9f);
+		TestEqual(TEXT("+Y faces out of the tunnel"), LookGate.GetUnitAxis(EAxis::Y), FVector(-1.0, 0.0, 0.0), 1.0e-9f);
+		TestEqual(TEXT("+Z is world up"), LookGate.GetUnitAxis(EAxis::Z), FVector(0.0, 0.0, 1.0), 1.0e-9f);
+		TestEqual(TEXT("scale"), LookGate.GetScale3D(), FVector(3000.0 / 368.0), 1.0e-3f);
 	});
 
 	It("places gate B's front along +axis", [this]()
 	{
 		const SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
 		const FTransform LookGate = SKKBExpresswayLook::WarpGateTransform(Shape, 1);
-		TestEqual(TEXT("location"), LookGate.GetLocation(), Shape.GateBCm, 1.0e-9);
-		TestEqual(TEXT("+Y faces out of the tunnel"), LookGate.GetUnitAxis(EAxis::Y), FVector(1.0, 0.0, 0.0), 1.0e-9);
-		TestEqual(TEXT("+Z is world up"), LookGate.GetUnitAxis(EAxis::Z), FVector(0.0, 0.0, 1.0), 1.0e-9);
-		TestEqual(TEXT("scale"), LookGate.GetScale3D(), FVector(3000.0 / 368.0), 1.0e-3);
+		TestEqual(TEXT("location"), LookGate.GetLocation(), Shape.GateBCm, 1.0e-9f);
+		TestEqual(TEXT("+Y faces out of the tunnel"), LookGate.GetUnitAxis(EAxis::Y), FVector(1.0, 0.0, 0.0), 1.0e-9f);
+		TestEqual(TEXT("+Z is world up"), LookGate.GetUnitAxis(EAxis::Z), FVector(0.0, 0.0, 1.0), 1.0e-9f);
+		TestEqual(TEXT("scale"), LookGate.GetScale3D(), FVector(3000.0 / 368.0), 1.0e-3f);
 	});
 
 	It("falls back to -X at A and +X at B when both gates are at one point", [this]()
@@ -75,8 +75,8 @@ void FExpresswayLookSpec::Define()
 		Shape.GateBCm = Shape.GateACm;
 		const FTransform LookGateA = SKKBExpresswayLook::WarpGateTransform(Shape, 0);
 		const FTransform LookGateB = SKKBExpresswayLook::WarpGateTransform(Shape, 1);
-		TestEqual(TEXT("A's front is -X"), LookGateA.GetUnitAxis(EAxis::Y), FVector(-1.0, 0.0, 0.0), 1.0e-9);
-		TestEqual(TEXT("B's front is +X"), LookGateB.GetUnitAxis(EAxis::Y), FVector(1.0, 0.0, 0.0), 1.0e-9);
+		TestEqual(TEXT("A's front is -X"), LookGateA.GetUnitAxis(EAxis::Y), FVector(-1.0, 0.0, 0.0), 1.0e-9f);
+		TestEqual(TEXT("B's front is +X"), LookGateB.GetUnitAxis(EAxis::Y), FVector(1.0, 0.0, 0.0), 1.0e-9f);
 		TestFalse(TEXT("A's frame is finite"), LookGateA.ContainsNaN());
 		TestFalse(TEXT("B's frame is finite"), LookGateB.ContainsNaN());
 	});
@@ -86,9 +86,9 @@ void FExpresswayLookSpec::Define()
 		SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
 		Shape.GateBCm = FVector(0.0, 0.0, 200000.0);
 		const FTransform LookGate = SKKBExpresswayLook::WarpGateTransform(Shape, 1);
-		TestEqual(TEXT("+Y faces out of the tunnel"), LookGate.GetUnitAxis(EAxis::Y), FVector(0.0, 0.0, 1.0), 1.0e-9);
+		TestEqual(TEXT("+Y faces out of the tunnel"), LookGate.GetUnitAxis(EAxis::Y), FVector(0.0, 0.0, 1.0), 1.0e-9f);
 		// A vertical outward leaves nothing of world +Z: SlideFrame's fallback is world +X.
-		TestEqual(TEXT("+Z falls back to world +X"), LookGate.GetUnitAxis(EAxis::Z), FVector(1.0, 0.0, 0.0), 1.0e-9);
+		TestEqual(TEXT("+Z falls back to world +X"), LookGate.GetUnitAxis(EAxis::Z), FVector(1.0, 0.0, 0.0), 1.0e-9f);
 		TestFalse(TEXT("the frame is finite"), LookGate.ContainsNaN());
 	});
 
@@ -97,8 +97,8 @@ void FExpresswayLookSpec::Define()
 		SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
 		Shape.GateBCm = FVector(0.0, 0.0, 200000.0);
 		const FTransform LookGate = SKKBExpresswayLook::WarpGateTransform(Shape, 0);
-		TestEqual(TEXT("+Y faces out of the tunnel"), LookGate.GetUnitAxis(EAxis::Y), FVector(0.0, 0.0, -1.0), 1.0e-9);
-		TestEqual(TEXT("+Z falls back to world +X"), LookGate.GetUnitAxis(EAxis::Z), FVector(1.0, 0.0, 0.0), 1.0e-9);
+		TestEqual(TEXT("+Y faces out of the tunnel"), LookGate.GetUnitAxis(EAxis::Y), FVector(0.0, 0.0, -1.0), 1.0e-9f);
+		TestEqual(TEXT("+Z falls back to world +X"), LookGate.GetUnitAxis(EAxis::Z), FVector(1.0, 0.0, 0.0), 1.0e-9f);
 		TestFalse(TEXT("the frame is finite"), LookGate.ContainsNaN());
 	});
 
@@ -110,13 +110,13 @@ void FExpresswayLookSpec::Define()
 		{
 			const FTransform LookGate = SKKBExpresswayLook::WarpGateTransform(Shape, LookGateIndex);
 			TestEqual(*FString::Printf(TEXT("gate %d scale"), LookGateIndex), LookGate.GetScale3D(),
-				FVector::ZeroVector, 1.0e-9);
+				FVector::ZeroVector, 1.0e-9f);
 			TestFalse(*FString::Printf(TEXT("gate %d finite"), LookGateIndex), LookGate.ContainsNaN());
 		}
 		// A negative radius has no opening either.
 		Shape.GateRadiusCm = -3000.0;
 		TestEqual(TEXT("negative radius scale"), SKKBExpresswayLook::WarpGateTransform(Shape, 0).GetScale3D(),
-			FVector::ZeroVector, 1.0e-9);
+			FVector::ZeroVector, 1.0e-9f);
 	});
 
 	It("reads 1 on the axis mid-tube and 0 outside the profile", [this]()

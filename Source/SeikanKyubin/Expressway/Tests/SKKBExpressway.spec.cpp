@@ -861,9 +861,9 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("gate B's front faces away from the tube"),
 			GateB->GetComponentTransform().GetUnitAxis(EAxis::Y), Axis, 1.0e-3f);
 		TestEqual(TEXT("gate A's scale is the gate radius"), GateA->GetComponentTransform().GetScale3D(),
-			FVector(ExpectedScale), 1.0e-3);
+			FVector(ExpectedScale), 1.0e-3f);
 		TestEqual(TEXT("gate B's scale is the gate radius"), GateB->GetComponentTransform().GetScale3D(),
-			FVector(ExpectedScale), 1.0e-3);
+			FVector(ExpectedScale), 1.0e-3f);
 
 		// The Polyfork meshes are the constructor defaults (Task 3's import); the radar parts hang off their sockets.
 		struct FMeshRow
@@ -938,8 +938,8 @@ void FExpresswayActorSpec::Define()
 			TestTrue(TEXT("yaw mesh cleared"), Yaw->GetStaticMesh() == nullptr);
 			TestTrue(TEXT("tilt mesh cleared"), Tilt->GetStaticMesh() == nullptr);
 			TestEqual(TEXT("dish component spins without a mesh"), Yaw->GetRelativeRotation().Yaw, 30.0, 1.0e-2);
-			TestEqual(TEXT("replacement scale"), Ring->GetComponentTransform().GetScale3D(), FVector(10.0), 1.0e-3);
-			TestEqual(TEXT("ring placement"), Ring->GetComponentLocation(), GateIndex == 0 ? Expressway->GetShape().GateACm : Expressway->GetShape().GateBCm, 1.0e-3);
+			TestEqual(TEXT("replacement scale"), Ring->GetComponentTransform().GetScale3D(), FVector(10.0), 1.0e-3f);
+			TestEqual(TEXT("ring placement"), Ring->GetComponentLocation(), GateIndex == 0 ? Expressway->GetShape().GateACm : Expressway->GetShape().GateBCm, 1.0e-3f);
 		}
 	});
 
@@ -962,7 +962,7 @@ void FExpresswayActorSpec::Define()
 				return;
 			}
 			TestEqual(TEXT("the ring's scale follows GateRadiusM"), Ring->GetComponentTransform().GetScale3D(),
-				FVector(6000.0 / Expressway->WarpGateMeshOpeningRadiusCm), 1.0e-3);
+				FVector(6000.0 / Expressway->WarpGateMeshOpeningRadiusCm), 1.0e-3f);
 		}
 	});
 
@@ -998,7 +998,7 @@ void FExpresswayActorSpec::Define()
 				Expected.GetLocation(), 1.0e-2f);
 			TestEqual(TEXT("the ring faces the new axis"), RingTransform.Rotator(), Expected.Rotator(), 1.0e-2f);
 			TestEqual(TEXT("the ring's scale is its new radius"), RingTransform.GetScale3D(),
-				Expected.GetScale3D(), 1.0e-3);
+				Expected.GetScale3D(), 1.0e-3f);
 			TestEqual(TEXT("the dish-yaw sits on the ring's socket, cm"),
 				DishYaw->GetComponentTransform().GetLocation(),
 				RingTransform.TransformPosition(FVector(0.0, 0.0, 513.21)), 0.1f);
@@ -1062,12 +1062,12 @@ void FExpresswayActorSpec::Define()
 		const double ConstructionScale =
 			Expressway->GetShape().GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm;
 		TestEqual(TEXT("placed at construction"), Expressway->GetWarpGate(1)->GetComponentTransform().GetScale3D(),
-			FVector(ConstructionScale), 1.0e-3);
+			FVector(ConstructionScale), 1.0e-3f);
 
 		Expressway->GateB = FVector(100000.0, 50000.0, 0.0);
 		Expressway->GateRadiusM = 45.f;
 		TestEqual(TEXT("stale until BeginPlay"), Expressway->GetWarpGate(1)->GetComponentTransform().GetScale3D(),
-			FVector(ConstructionScale), 1.0e-3);
+			FVector(ConstructionScale), 1.0e-3f);
 
 		Expressway->DispatchBeginPlay();
 
@@ -1083,7 +1083,7 @@ void FExpresswayActorSpec::Define()
 			TestEqual(TEXT("the ring follows the live shape at BeginPlay, cm"),
 				Ring->GetComponentTransform().GetLocation(), Expected.GetLocation(), 1.0e-2f);
 			TestEqual(TEXT("the ring's live scale"), Ring->GetComponentTransform().GetScale3D(),
-				Expected.GetScale3D(), 1.0e-3);
+				Expected.GetScale3D(), 1.0e-3f);
 		}
 	});
 
@@ -1416,7 +1416,7 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("the wall's radius scale"), WallTransform.GetScale3D().X, Span.RadiusCm / 50.0, 1.0e-3);
 		TestEqual(TEXT("the wall's length scale"), WallTransform.GetScale3D().Z, Span.LengthCm / 100.0, 1.0e-3);
 		// A 90 degree yaw turns the actor's +X into world +Y, so the wall runs along +Y.
-		TestEqual(TEXT("the wall runs along +Y"), Span.Axis, FVector(0.0, 1.0, 0.0), 1.0e-3);
+		TestEqual(TEXT("the wall runs along +Y"), Span.Axis, FVector(0.0, 1.0, 0.0), 1.0e-3f);
 
 		// The tunnel funnels run from each gate toward the other, from the gate radius to the tube radius.
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
