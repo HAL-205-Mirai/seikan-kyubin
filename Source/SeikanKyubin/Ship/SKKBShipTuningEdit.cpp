@@ -36,7 +36,7 @@ namespace
 			|| IsRunningCommandlet()
 			|| IsInAsyncLoadingThread()
 			|| UE::GetIsEditorLoadingPackage()
-			|| GIsCookerLoadingPackage
+			|| UE::GetIsCookerLoadingPackage()
 			|| IsReloadActive()
 			|| GIsTransacting
 			|| Package->bIsCookedForEditor)

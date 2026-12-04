@@ -64,29 +64,29 @@ void FFlightSpeedHoldSpec::Define()
 	{
 		It("moves the speed toward the hold at its rate without the thrust", [this]()
 		{
-			TestEqual(TEXT("60 toward 372 at 250"), Step(FVector(60.0, 0.0, 0.0), Hold(372.f, 250.f)), FVector(62.083333, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("60 toward 372 at 250"), Step(FVector(60.0, 0.0, 0.0), Hold(372.f, 250.f)), FVector(62.083333, 0.0, 0.0), 1e-4f);
 		});
 
 		It("stops at the hold instead of overshooting", [this]()
 		{
-			TestEqual(TEXT("371.5 toward 372"), Step(FVector(371.5, 0.0, 0.0), Hold(372.f, 250.f)), FVector(372.0, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("371.5 toward 372"), Step(FVector(371.5, 0.0, 0.0), Hold(372.f, 250.f)), FVector(372.0, 0.0, 0.0), 1e-4f);
 		});
 
 		It("slows a thrusting ship toward a lower hold", [this]()
 		{
-			TestEqual(TEXT("372 toward 60 at 446 with the thrust held"), Step(FVector(372.0, 0.0, 0.0), Hold(60.f, 446.f, 1.f)), FVector(368.28333, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("372 toward 60 at 446 with the thrust held"), Step(FVector(372.0, 0.0, 0.0), Hold(60.f, 446.f, 1.f)), FVector(368.28333, 0.0, 0.0), 1e-4f);
 		});
 
 		It("holds the speed with the handbrake too", [this]()
 		{
-			TestEqual(TEXT("100 toward 372 with the handbrake"), Step(FVector(100.0, 0.0, 0.0), Hold(372.f, 250.f, 0.f, true)), FVector(102.08333, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("100 toward 372 with the handbrake"), Step(FVector(100.0, 0.0, 0.0), Hold(372.f, 250.f, 0.f, true)), FVector(102.08333, 0.0, 0.0), 1e-4f);
 		});
 
 		It("skips a live boost while the hold runs", [this]()
 		{
 			Drift.BoostRemaining = 1.f;
 			Drift.BoostPower = 1.f;
-			TestEqual(TEXT("held at 60"), Step(FVector(60.0, 0.0, 0.0), Hold(60.f, 0.f)), FVector(60.0, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("held at 60"), Step(FVector(60.0, 0.0, 0.0), Hold(60.f, 0.f)), FVector(60.0, 0.0, 0.0), 1e-4f);
 			Drift = FFlightDriftState();
 			Drift.BoostRemaining = 1.f;
 			Drift.BoostPower = 1.f;
@@ -103,7 +103,7 @@ void FFlightSpeedHoldSpec::Define()
 
 		It("reads a negative hold and a negative rate as zero", [this]()
 		{
-			TestEqual(TEXT("200 with a hold of -5 at -10"), Step(FVector(200.0, 0.0, 0.0), Hold(-5.f, -10.f)), FVector(200.0, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("200 with a hold of -5 at -10"), Step(FVector(200.0, 0.0, 0.0), Hold(-5.f, -10.f)), FVector(200.0, 0.0, 0.0), 1e-4f);
 		});
 	});
 
@@ -111,7 +111,7 @@ void FFlightSpeedHoldSpec::Define()
 	{
 		It("rescales an axial backward split to the hold's speed", [this]()
 		{
-			TestEqual(TEXT("-372 toward 60 at 446"), Step(FVector(-372.0, 0.0, 0.0), Hold(60.f, 446.f)), FVector(-368.28333, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("-372 toward 60 at 446"), Step(FVector(-372.0, 0.0, 0.0), Hold(60.f, 446.f)), FVector(-368.28333, 0.0, 0.0), 1e-4f);
 		});
 
 		It("rescales an oblique backward split by its final speed", [this]()
@@ -122,7 +122,7 @@ void FFlightSpeedHoldSpec::Define()
 
 		It("never speeds a ship up backward when the hold is above its speed", [this]()
 		{
-			TestEqual(TEXT("-50 toward 372 at 250"), Step(FVector(-50.0, 0.0, 0.0), Hold(372.f, 250.f)), FVector(-49.83333, 0.0, 0.0), 1e-4);
+			TestEqual(TEXT("-50 toward 372 at 250"), Step(FVector(-50.0, 0.0, 0.0), Hold(372.f, 250.f)), FVector(-49.83333, 0.0, 0.0), 1e-4f);
 		});
 	});
 

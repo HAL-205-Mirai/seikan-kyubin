@@ -183,7 +183,7 @@ void FFlightShipBeforeCommandSpec::Define()
 			return;
 		}
 		TestEqual(TEXT("the carry's reason"), Command.Carries[0].Reason, FName(TEXT("Gameplay")));
-		TestEqual(TEXT("the carry's target"), Command.Carries[0].TargetMs, FVector(10.0, 0.0, 0.0), 1.0e-6);
+		TestEqual(TEXT("the carry's target"), Command.Carries[0].TargetMs, FVector(10.0, 0.0, 0.0), 1.0e-6f);
 	});
 
 	// The hook is a broadcast scope like the Tick's own event block and OnContact: a ResetTo or TeleportTo from a

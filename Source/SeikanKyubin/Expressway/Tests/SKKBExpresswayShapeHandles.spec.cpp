@@ -220,9 +220,9 @@ void FExpresswayShapeHandlesSpec::Define()
 		TestEqual(TEXT("the gates end 2 cm apart"), FVector::Dist(Result.GateACm, Result.GateBCm), 2.0, 1.0e-9);
 		TestEqual(TEXT("the funnel ends at the 1 cm stop"), Result.FunnelLengthM, 0.01, 1.0e-9);
 		TestEqual(TEXT("the mouths meet in the middle"),
-			Result.GateACm + FVector(Result.FunnelLengthM * 100.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0), 1.0e-9);
+			Result.GateACm + FVector(Result.FunnelLengthM * 100.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0), 1.0e-9f);
 		TestEqual(TEXT("the second mouth meets the first"),
-			Result.GateBCm - FVector(Result.FunnelLengthM * 100.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0), 1.0e-9);
+			Result.GateBCm - FVector(Result.FunnelLengthM * 100.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0), 1.0e-9f);
 
 		// The mirrored gap handle at gate B stops at the same separation.
 		const SKKBExpresswayShapeHandles::FFunnelDragResult Mirrored =
