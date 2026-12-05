@@ -9,6 +9,10 @@ struct SEIKANKYUBIN_API FSKKBSpeedMeterMotionParams
 {
 	GENERATED_BODY()
 
+	/** Flashes the outer glow while the afterburner burns; the fill flash and the text keep theirs. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion")
+	bool bBurnFlashGlow = true;
+
 	/** Pulses per second while burning. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.1", Units = "Hz"))
 	float BurnFlashHz = 3.f;
@@ -33,7 +37,7 @@ struct SEIKANKYUBIN_API FSKKBSpeedMeterMotionParams
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float HeadGlowWidth = 0.06f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.0", ClampMax = "1.0", EditCondition = "bBurnFlashGlow"))
 	float GlowMaxOpacity = 0.8f;
 
 	/** Text scale goes from 1.0 to 1.0 + this value. */

@@ -196,6 +196,17 @@ void FSKKBSpeedMeterWidgetSpec::Define()
 		TestEqual(TEXT("text scale Y"), Meter->Txt_Speed->GetRenderTransform().Scale.Y, PeakScale, 1e-4);
 	});
 
+	It("keeps the glow dark while burning when its switch is off", [this]()
+	{
+		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
+		Meter->Motion.bBurnFlashGlow = false;
+		Meter->SetBoostEnergy01(0.5f);
+		Meter->SetBurning(true);
+		Meter->RunTick(0.f);
+		TestEqual(TEXT("glow alpha"), Meter->Img_Glow->GetColorAndOpacity().A, 0.f, 1e-4f);
+		TestEqual(TEXT("text scale"), Meter->Txt_Speed->GetRenderTransform().Scale.X, 1.0 + Meter->Motion.TextPulseAmount, 1e-4);
+	});
+
 	It("tints the glow white while the rainbow runs", [this]()
 	{
 		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();

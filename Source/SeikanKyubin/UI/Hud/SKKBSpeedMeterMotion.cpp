@@ -60,7 +60,7 @@ FSKKBSpeedMeterMotionOutput SKKBSpeedMeterMotion::Step(FSKKBSpeedMeterMotionStat
 	}
 
 	const float Pulse = Pulse01(State.BurnSeconds, Params);
-	Output.Glow01 = Pulse;
+	Output.Glow01 = Params.bBurnFlashGlow ? Pulse : 0.f;
 	Output.TextScale = 1.f + Params.TextPulseAmount * Pulse;
 	Output.Flash01 = Pulse;
 	Output.HeadGlow01 = 1.f;

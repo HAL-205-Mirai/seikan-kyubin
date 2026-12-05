@@ -184,6 +184,18 @@ void FSKKBSpeedMeterMotionSpec::Define()
 		TestEqual(TEXT("head glow"), Output.HeadGlow01, 1.f);
 	});
 
+	It("leaves the outer glow dark when its switch is off", [this]()
+	{
+		Params.bBurnFlashGlow = false;
+		Step(0.5f, true, 0.f);
+		const FSKKBSpeedMeterMotionOutput Output = Step(0.5f, true, 0.1f);
+		const float Pulse = SKKBSpeedMeterMotion::Pulse01(0.1f, Params);
+		TestEqual(TEXT("glow"), Output.Glow01, 0.f);
+		TestEqual(TEXT("fill flash still pulses"), Output.Flash01, Pulse);
+		TestEqual(TEXT("text still scales"), Output.TextScale, 1.f + Params.TextPulseAmount * Pulse, 1e-4f);
+		TestEqual(TEXT("head glow"), Output.HeadGlow01, 1.f);
+	});
+
 	It("shows neither burn effect while not burning", [this]()
 	{
 		const FSKKBSpeedMeterMotionOutput Output = Step(0.5f, false, 0.016f);
@@ -195,6 +207,18 @@ void FSKKBSpeedMeterMotionSpec::Define()
 	{
 		TestEqual(TEXT("not burning"), Step(0.5f, false, 0.016f).TextScale, 1.f);
 		TestEqual(TEXT("first burning frame"), Step(0.5f, true, 0.016f).TextScale, 1.f + Params.TextPulseAmount);
+	});
+
+	It("puts the glow switch first in the group and gates the glow opacity", [this]()
+	{
+		const UScriptStruct* ParamsStruct = FSKKBSpeedMeterMotionParams::StaticStruct();
+		TestEqual(TEXT("first property"), ParamsStruct->PropertyLink->GetFName(), FName(TEXT("bBurnFlashGlow")));
+		const FProperty* Opacity = ParamsStruct->FindPropertyByName(TEXT("GlowMaxOpacity"));
+		TestNotNull(TEXT("glow opacity property"), Opacity);
+		if (Opacity)
+		{
+			TestEqual(TEXT("edit condition"), Opacity->GetMetaData(TEXT("EditCondition")), FString(TEXT("bBurnFlashGlow")));
+		}
 	});
 
 	It("restarts the burn seconds on a second burn", [this]()

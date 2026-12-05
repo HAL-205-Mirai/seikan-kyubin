@@ -8,6 +8,47 @@
 #include "Ship/SKKBShipPawn.h"
 #include "UI/Hud/SKKBSpeedMeterViewModel.h"
 #include "UI/Hud/SKKBSpeedMeterWidget.h"
+#include "ViewFlowTiltBox.h"
+
+float SKKBHudTilt::PerspectiveForFov(float FovDegrees)
+{
+	constexpr float ReferenceBoxHalfWidth = 280.f;
+	return ReferenceBoxHalfWidth / FMath::Tan(FMath::DegreesToRadians(FovDegrees * 0.5f));
+}
+
+USKKBHudWidget::USKKBHudWidget(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	FRichCurve* FovBySpeed = MeterTiltFovBySpeed.GetRichCurve();
+	FovBySpeed->AddKey(0.f, 100.f);
+	FovBySpeed->AddKey(60.f, 100.f);
+	FovBySpeed->AddKey(100.f, 110.f);
+	FovBySpeed->AddKey(120.f, 115.f);
+}
+
+float USKKBHudWidget::GetMeterTiltFovAtSpeed(float SpeedMs) const
+{
+	return MeterTiltFovBySpeed.GetRichCurveConst()->Eval(SpeedMs);
+}
+
+void USKKBHudWidget::RefreshMeterTilt(float SpeedMs) const
+{
+	if (MeterTilt)
+	{
+		MeterTilt->Perspective = SKKBHudTilt::PerspectiveForFov(GetMeterTiltFovAtSpeed(SpeedMs));
+		MeterTilt->RefreshTilt();
+	}
+}
+
+int32 USKKBHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	// The designer does not tick a user widget; without this the tilt preview shows the material's default parameters.
+	if (IsDesignTime() && SpeedMeter)
+	{
+		RefreshMeterTilt(SpeedMeter->SpeedMs);
+	}
+	return Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+}
 
 void USKKBHudWidget::NativeConstruct()
 {
@@ -29,11 +70,16 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		{
 			if (const UFlightHUDWidget* FlightHud = UISubsystem->GetFlightHud())
 			{
-				SetRenderOpacity(FlightHud->GetHudReveal());
+				const float Reveal = FlightHud->GetHudReveal();
+				// A retainer applies an inherited opacity twice (SRetainerWidget), so with the tilt on the fade goes on the box's content.
+				const bool bFadeInsideTilt = MeterTilt && MeterTilt->bTiltEnabled;
+				SetRenderOpacity(bFadeInsideTilt ? 1.f : Reveal);
+				SpeedMeter->SetRenderOpacity(bFadeInsideTilt ? Reveal : 1.f);
 			}
 		}
 	}
 	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwningPlayerPawn());
+	RefreshMeterTilt(Ship ? Ship->GetTelemetry().SpeedMs : 0.f);
 	if (!Ship || !SpeedMeterViewModel)
 	{
 		return;
