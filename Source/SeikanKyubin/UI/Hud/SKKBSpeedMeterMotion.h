@@ -71,6 +71,37 @@ struct SEIKANKYUBIN_API FSKKBSpeedMeterMotionParams
 	/** Size of the star at the front of an impulse band, in ring widths; read by the ring material. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.0"))
 	float DialImpulseStarSize = 1.f;
+
+	/** White flashes per second while the drift charge rises and at the top level. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.1", Units = "Hz"))
+	float DriftFlashHz = 3.f;
+
+	/** White mixed into the drift strip at the peak of a flash, 0..1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float DriftFlashStrength = 0.6f;
+
+	/** The drift flash stays on this long after the charge last rose, so a frame without a physics step keeps it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.0"))
+	float DriftChargingHoldSeconds = 0.1f;
+
+	/** Share of the drift strip that blends to white before the head; read by the drift material. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.001", ClampMax = "1.0"))
+	float DriftHeadFade = 0.12f;
+
+	/** Size of the star at the drift head, in strip heights; 0 hides it; read by the drift material. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.0"))
+	float DriftStarSize = 1.f;
+};
+
+/** Which drift level the strip fills and how far. */
+struct FSKKBDriftLook
+{
+	/** Index of the filling level's colour. */
+	int32 Segment = 0;
+	/** Fill of the current level, 0..1. */
+	float SegmentFill01 = 0.f;
+	/** True when a full lower level stays behind the filling one. */
+	bool bHasBack = false;
 };
 
 /** Memory the motion keeps between frames. */
@@ -105,8 +136,11 @@ namespace SKKBSpeedMeterMotion
 	/** Number of thresholds at or below the energy: 0 below the first divider. */
 	SEIKANKYUBIN_API int32 Level(float Energy01, TConstArrayView<float> Thresholds);
 
-	/** One pulse of the burn clock, 0..1: at its peak at 0 s, a fast rise and an eased fall. */
-	SEIKANKYUBIN_API float Pulse01(float BurnSeconds, const FSKKBSpeedMeterMotionParams& Params);
+	/** One pulse of a clock, 0..1: at its peak at 0 s, a fast rise and an eased fall. */
+	SEIKANKYUBIN_API float Pulse01(float Seconds, float Hz, const FSKKBSpeedMeterMotionParams& Params);
+
+	/** Splits the drift strip value (0..1 over all charge levels) into the filling level and its fill. */
+	SEIKANKYUBIN_API FSKKBDriftLook DriftLook(float Displayed01);
 
 	/** Moves a displayed value toward its target; a displayed value below 0 snaps to the target. */
 	SEIKANKYUBIN_API float Approach(float Displayed, float Target, float DeltaSeconds, float InterpSpeed);

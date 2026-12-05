@@ -86,6 +86,7 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	SpeedMeterViewModel->SetSpeedMs(Ship->GetTelemetry().SpeedMs);
 	SpeedMeterViewModel->SetBurning(Ship->GetTelemetry().bAfterburner);
+	SpeedMeterViewModel->SetDrift01(Ship->GetTelemetry().DriftCharge);
 	if (const USKKBScoreComponent* Score = Ship->GetScoreComponent())
 	{
 		SpeedMeterViewModel->SetBoostEnergy01(Score->GetSnapshot().Energy01);

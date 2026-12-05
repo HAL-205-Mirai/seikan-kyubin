@@ -76,10 +76,10 @@ void USKKBSpeedMeterWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
 	ApplyDialSpeed(InDeltaTime);
 }
 
-float USKKBSpeedMeterWidget::GetBarFillImageWidth() const
+float USKKBSpeedMeterWidget::GetFillImageWidth(const UImage& Image) const
 {
-	const UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Img_BarFill->Slot);
-	return CanvasSlot ? CanvasSlot->GetSize().X : Img_BarFill->GetBrush().GetImageSize().X;
+	const UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Image.Slot);
+	return CanvasSlot ? CanvasSlot->GetSize().X : Image.GetBrush().GetImageSize().X;
 }
 
 void USKKBSpeedMeterWidget::ApplyMotionLook(const FSKKBSpeedMeterMotionOutput& Output)
@@ -100,7 +100,7 @@ void USKKBSpeedMeterWidget::ApplyMotionLook(const FSKKBSpeedMeterMotionOutput& O
 		return;
 	}
 
-	const float ImageWidth = GetBarFillImageWidth();
+	const float ImageWidth = GetFillImageWidth(*Img_BarFill);
 	Img_BarFill->SetColorAndOpacity(FLinearColor::White);
 	Fill->SetVectorParameterValue(TEXT("FillColor"), LevelColour);
 	Fill->SetScalarParameterValue(TEXT("Rainbow"), Output.bRainbow ? 1.f : 0.f);
@@ -118,10 +118,46 @@ float USKKBSpeedMeterWidget::WidthAt(float Value01) const
 	return FMath::Lerp(FillMinWidth, FillMaxWidth, Value01);
 }
 
+void USKKBSpeedMeterWidget::UpdateDriftFlash(float DeltaSeconds)
+{
+	if (PreviousDrift01 < 0.f)
+	{
+		PreviousDrift01 = Drift01;
+	}
+	SecondsSinceDriftRise = Drift01 > PreviousDrift01 ? 0.f : SecondsSinceDriftRise + DeltaSeconds;
+	PreviousDrift01 = Drift01;
+
+	const bool bFlashing = Drift01 > 0.f && (SecondsSinceDriftRise <= Motion.DriftChargingHoldSeconds || Drift01 >= 1.f);
+	DriftFlashClock = bFlashing ? DriftFlashClock + DeltaSeconds : 0.f;
+	DriftFlash01 = bFlashing ? SKKBSpeedMeterMotion::Pulse01(DriftFlashClock, Motion.DriftFlashHz, Motion) * Motion.DriftFlashStrength : 0.f;
+}
+
 void USKKBSpeedMeterWidget::ApplyDriftFill(float DeltaSeconds)
 {
 	DisplayedDrift01 = SKKBSpeedMeterMotion::Approach(DisplayedDrift01, Drift01, DeltaSeconds, Motion.FillInterpSpeed);
-	Clip_DriftFill->SetWidthOverride(WidthAt(DisplayedDrift01));
+	DriftLook = SKKBSpeedMeterMotion::DriftLook(DisplayedDrift01);
+	UpdateDriftFlash(DeltaSeconds);
+
+	const FLinearColor FillColour = GetBarLevelColour(DriftLook.Segment);
+	UMaterialInstanceDynamic* Strip = Img_DriftFill->GetDynamicMaterial();
+	if (!Strip)
+	{
+		Img_DriftFill->SetColorAndOpacity(FillColour);
+		Clip_DriftFill->SetWidthOverride(WidthAt(DriftLook.SegmentFill01));
+		return;
+	}
+
+	const float ImageWidth = GetFillImageWidth(*Img_DriftFill);
+	// The whole image, not WidthAt(1): the head star reaches past the strip's end.
+	Clip_DriftFill->SetWidthOverride(ImageWidth);
+	Img_DriftFill->SetColorAndOpacity(FLinearColor::White);
+	Strip->SetVectorParameterValue(TEXT("FillColor"), FillColour);
+	Strip->SetVectorParameterValue(TEXT("BackColor"), DriftLook.bHasBack ? GetBarLevelColour(DriftLook.Segment - 1) : FLinearColor::Transparent);
+	Strip->SetScalarParameterValue(TEXT("HasBack"), DriftLook.bHasBack ? 1.f : 0.f);
+	Strip->SetScalarParameterValue(TEXT("HeadPosition"), ImageWidth > 0.f ? WidthAt(DriftLook.SegmentFill01) / ImageWidth : 0.f);
+	Strip->SetScalarParameterValue(TEXT("Flash"), DriftFlash01);
+	Strip->SetScalarParameterValue(TEXT("HeadFade"), Motion.DriftHeadFade);
+	Strip->SetScalarParameterValue(TEXT("StarSize"), DisplayedDrift01 > 0.f ? Motion.DriftStarSize : 0.f);
 }
 
 void USKKBSpeedMeterWidget::ApplyTheme()
@@ -139,7 +175,6 @@ void USKKBSpeedMeterWidget::ApplyTheme()
 	Tint(Img_DialFace, DialFaceColourToken);
 	Tint(Img_BarTrack, BarTrackColourToken);
 	Tint(Img_DriftTrack, BarTrackColourToken);
-	Tint(Img_DriftFill, DriftFillColourToken);
 	Tint(Img_BarFrame, BarFrameColourToken);
 
 	const FSlateColor Ink = UThemePaletteLibrary::GetThemeSlateColor(this, InkColourToken);
@@ -164,6 +199,9 @@ void USKKBSpeedMeterWidget::NativePreConstruct()
 {
 	Super::NativePreConstruct();
 	DisplayedDrift01 = -1.f;
+	PreviousDrift01 = -1.f;
+	SecondsSinceDriftRise = TNumericLimits<float>::Max();
+	DriftFlashClock = 0.f;
 	ApplyTheme();
 	ApplyDriftFill(0.f);
 }

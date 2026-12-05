@@ -56,15 +56,16 @@ void FSKKBSpeedMeterWidgetSpec::Define()
 		TestEqual(TEXT("energy clip"), Meter->Clip_BarFill->GetWidthOverride(), 288.f);
 	});
 
-	It("sizes the drift clip to the middle width at 0.5 after ticking", [this]()
+	It("sizes the drift clip to the fill of the current level when there is no material", [this]()
 	{
 		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
-		Meter->SetDrift01(0.5f);
+		Meter->SetDrift01(0.25f);
 		for (int32 Index = 0; Index < 300; ++Index)
 		{
 			Meter->RunTick(0.016f);
 		}
-		TestEqual(TEXT("drift clip"), Meter->Clip_DriftFill->GetWidthOverride(), 288.f, 1e-2f);
+		TestEqual(TEXT("level 0"), Meter->GetDriftLook().Segment, 0);
+		TestEqual(TEXT("drift clip"), Meter->Clip_DriftFill->GetWidthOverride(), 168.f + 0.75f * 240.f, 1e-2f);
 	});
 
 	It("moves the energy clip toward the value over ticks", [this]()
@@ -119,7 +120,8 @@ void FSKKBSpeedMeterWidgetSpec::Define()
 	{
 		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
 		TestEqual(TEXT("energy preview"), Meter->Clip_BarFill->GetWidthOverride(), 168.f + 0.6f * 240.f, 1e-3f);
-		TestEqual(TEXT("drift preview"), Meter->Clip_DriftFill->GetWidthOverride(), 168.f + 0.4f * 240.f, 1e-3f);
+		TestEqual(TEXT("drift preview level"), Meter->GetDriftLook().Segment, 1);
+		TestEqual(TEXT("drift preview"), Meter->Clip_DriftFill->GetWidthOverride(), 168.f + 0.65f * 240.f, 1e-3f);
 	});
 
 	It("tints the images and the texts from the palette tokens", [this]()
@@ -129,12 +131,80 @@ void FSKKBSpeedMeterWidgetSpec::Define()
 		ProfileGuard->Profile->DefaultPalette->Swatches.Pop = Pink;
 		ProfileGuard->Profile->DefaultPalette->Swatches.Sel = Green;
 		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
-		TestTrue(TEXT("drift fill"), Meter->Img_DriftFill->GetColorAndOpacity().Equals(Pink, 1e-4f));
 		TestTrue(TEXT("bar fill at the preview energy 0.6 is level 1"), Meter->Img_BarFill->GetColorAndOpacity().Equals(FLinearColor::FromSRGBColor(FColor(0xEA, 0xC5, 0x48)), 1e-4f));
+	});
 
-		ProfileGuard->Profile->DefaultPalette->Swatches.Pop = Green;
+	It("tints the drift fill with the colour of its level and ignores the palette", [this]()
+	{
+		const FLinearColor Low = FLinearColor::FromSRGBColor(FColor(0x6B, 0xA5, 0xF1));
+		const FLinearColor Mid = FLinearColor::FromSRGBColor(FColor(0xEA, 0xC5, 0x48));
+		const FLinearColor High = FLinearColor::FromSRGBColor(FColor(0xCD, 0x2F, 0x58));
+		ProfileGuard->Profile->DefaultPalette->Swatches.Pop = FLinearColor(1.f, 0.1f, 0.5f, 1.f);
+		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
+		const TArray<TPair<float, FLinearColor>> Cases = { { 0.2f, Low }, { 0.5f, Mid }, { 0.9f, High } };
+		for (const TPair<float, FLinearColor>& Case : Cases)
+		{
+			Meter->SetDrift01(Case.Key);
+			for (int32 Index = 0; Index < 100; ++Index)
+			{
+				Meter->RunTick(0.016f);
+			}
+			TestTrue(*FString::Printf(TEXT("drift fill at %.1f"), Case.Key), Meter->Img_DriftFill->GetColorAndOpacity().Equals(Case.Value, 1e-4f));
+		}
 		Meter->ApplyTheme();
-		TestTrue(TEXT("drift fill re-tinted"), Meter->Img_DriftFill->GetColorAndOpacity().Equals(Green, 1e-4f));
+		TestTrue(TEXT("theme change keeps the level colour"), Meter->Img_DriftFill->GetColorAndOpacity().Equals(High, 1e-4f));
+	});
+
+	It("flashes the drift strip while the charge rises, then stops after the hold", [this]()
+	{
+		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
+		Meter->SetDrift01(0.f);
+		Meter->RunTick(0.016f);
+		TestEqual(TEXT("idle"), Meter->GetDriftFlash01(), 0.f);
+
+		Meter->SetDrift01(0.3f);
+		Meter->RunTick(0.016f);
+		TestTrue(TEXT("on at the rise"), Meter->GetDriftFlash01() > 0.f);
+		Meter->SetDrift01(0.4f);
+		Meter->RunTick(0.016f);
+		TestTrue(TEXT("on while rising"), Meter->GetDriftFlash01() > 0.f);
+
+		for (int32 Index = 0; Index < 10; ++Index)
+		{
+			Meter->RunTick(0.016f);
+		}
+		TestEqual(TEXT("off after the hold with the target paused"), Meter->GetDriftFlash01(), 0.f);
+	});
+
+	It("keeps flashing at the top level without a rise and stops at 0", [this]()
+	{
+		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
+		Meter->SetDrift01(1.f);
+		Meter->RunTick(0.016f);
+		for (int32 Index = 0; Index < 20; ++Index)
+		{
+			Meter->RunTick(0.016f);
+		}
+		float Maximum = 0.f;
+		for (int32 Index = 0; Index < 60; ++Index)
+		{
+			Meter->RunTick(0.016f);
+			Maximum = FMath::Max(Maximum, Meter->GetDriftFlash01());
+		}
+		TestTrue(TEXT("still pulsing long after the last rise"), Maximum > 0.5f * Meter->Motion.DriftFlashStrength);
+		TestTrue(TEXT("within the strength"), Maximum <= Meter->Motion.DriftFlashStrength + 1e-4f);
+		Meter->SetDrift01(0.f);
+		Meter->RunTick(0.016f);
+		TestEqual(TEXT("off at 0"), Meter->GetDriftFlash01(), 0.f);
+	});
+
+	It("does not flash from the first sample after construction", [this]()
+	{
+		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
+		Meter->Drift01 = 0.4f;
+		Meter->RunPreConstruct();
+		Meter->RunTick(0.016f);
+		TestEqual(TEXT("no flash"), Meter->GetDriftFlash01(), 0.f);
 	});
 
 	It("tints the shadow with the dial frame token colour", [this]()

@@ -9,7 +9,7 @@ class UImage;
 class USizeBox;
 class USKKBText;
 
-/** The speed meter: a dial with the speed, and a bar and a drift strip whose fill is a clipped texture. A viewmodel drives it through View Bindings. */
+/** The speed meter: a dial with the speed, a bar whose fill is a clipped texture, and a drift strip drawn by a material. A viewmodel drives it through View Bindings. */
 UCLASS(Abstract)
 class SEIKANKYUBIN_API USKKBSpeedMeterWidget : public UUserWidget
 {
@@ -41,9 +41,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Speed Meter|Colour", meta=(GetOptions="GetThemeTokenOptions"))
 	FName BarFrameColourToken = TEXT("accent");
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Speed Meter|Colour", meta=(GetOptions="GetThemeTokenOptions"))
-	FName DriftFillColourToken = TEXT("pop");
-
 	/** Width of a clip box at a value of 0, in stage units. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Speed Meter|Fill", meta=(ClampMin="0"))
 	float FillMinWidth = 176.f;
@@ -56,9 +53,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, BlueprintSetter=SetBoostEnergy01, Category="Speed Meter|Fill", meta=(ClampMin="0", ClampMax="1"))
 	float BoostEnergy01 = 0.6f;
 
-	/** The drift strip (0 to 1). In the designer this is a preview value; 0 in game until a feeder exists. */
+	/** The drift strip (0 to 1 over the 3 charge levels). In the designer this is a preview value; the HUD feeds it from the ship's drift charge in game. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, BlueprintSetter=SetDrift01, Category="Speed Meter|Fill", meta=(ClampMin="0", ClampMax="1"))
-	float Drift01 = 0.4f;
+	float Drift01 = 0.55f;
 
 	/** Boost energy values where the level rises; they match the dividers drawn in T_SpeedMeter_BarFrame. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Speed Meter|Fill")
@@ -108,6 +105,12 @@ public:
 	/** Ring fill, 0 to 1. */
 	float GetDialSpeed01() const;
 
+	/** The level and fill the drift strip drew last. */
+	const FSKKBDriftLook& GetDriftLook() const { return DriftLook; }
+
+	/** The white flash mix the drift strip drew last, 0..1. */
+	float GetDriftFlash01() const { return DriftFlash01; }
+
 protected:
 	UPROPERTY(BlueprintReadOnly, Category="Speed Meter", meta=(BindWidget)) TObjectPtr<UImage> Img_Glow;
 	UPROPERTY(BlueprintReadOnly, Category="Speed Meter", meta=(BindWidget)) TObjectPtr<UImage> Img_Shadow;
@@ -138,11 +141,18 @@ private:
 	void ApplyMotionLook(const FSKKBSpeedMeterMotionOutput& Output);
 	void ApplyDialSpeed(float DeltaSeconds);
 	float WidthAt(float Value01) const;
-	float GetBarFillImageWidth() const;
+	float GetFillImageWidth(const UImage& Image) const;
+	void UpdateDriftFlash(float DeltaSeconds);
 
 	FSKKBSpeedMeterMotionState MotionState;
 	/** Turns the impulse bands have travelled, 0..1; summed here because the scroll speed changes with the ship speed. */
 	float DialImpulsePhase = 0.f;
 	/** Below 0 means not started: the first use takes the real value. */
 	float DisplayedDrift01 = -1.f;
+	/** Below 0 means not started: the first sample is not a rise. */
+	float PreviousDrift01 = -1.f;
+	float SecondsSinceDriftRise = TNumericLimits<float>::Max();
+	float DriftFlashClock = 0.f;
+	FSKKBDriftLook DriftLook;
+	float DriftFlash01 = 0.f;
 };

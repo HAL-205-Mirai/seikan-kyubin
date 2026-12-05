@@ -10,10 +10,25 @@ int32 SKKBSpeedMeterMotion::Level(float Energy01, TConstArrayView<float> Thresho
 	return Level;
 }
 
-float SKKBSpeedMeterMotion::Pulse01(float BurnSeconds, const FSKKBSpeedMeterMotionParams& Params)
+namespace
+{
+	constexpr int32 DriftChargeLevelCount = 3;
+}
+
+FSKKBDriftLook SKKBSpeedMeterMotion::DriftLook(float Displayed01)
+{
+	const float Scaled = FMath::Clamp(Displayed01, 0.f, 1.f) * DriftChargeLevelCount;
+	FSKKBDriftLook Look;
+	Look.Segment = FMath::Min(FMath::FloorToInt(Scaled + 1e-4f), DriftChargeLevelCount - 1);
+	Look.SegmentFill01 = FMath::Clamp(Scaled - Look.Segment, 0.f, 1.f);
+	Look.bHasBack = Look.Segment >= 1;
+	return Look;
+}
+
+float SKKBSpeedMeterMotion::Pulse01(float Seconds, float Hz, const FSKKBSpeedMeterMotionParams& Params)
 {
 	const float Rise = FMath::Clamp(Params.PulseRiseFraction, 0.f, 1.f);
-	const float Phase = FMath::Frac(BurnSeconds * Params.BurnFlashHz + Rise);
+	const float Phase = FMath::Frac(Seconds * Hz + Rise);
 	if (Phase < Rise)
 	{
 		return Phase / Rise;
@@ -59,7 +74,7 @@ FSKKBSpeedMeterMotionOutput SKKBSpeedMeterMotion::Step(FSKKBSpeedMeterMotionStat
 		return Output;
 	}
 
-	const float Pulse = Pulse01(State.BurnSeconds, Params);
+	const float Pulse = Pulse01(State.BurnSeconds, Params.BurnFlashHz, Params);
 	Output.Glow01 = Params.bBurnFlashGlow ? Pulse : 0.f;
 	Output.TextScale = 1.f + Params.TextPulseAmount * Pulse;
 	Output.Flash01 = Pulse;

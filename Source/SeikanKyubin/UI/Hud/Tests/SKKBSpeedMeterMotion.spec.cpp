@@ -165,12 +165,12 @@ void FSKKBSpeedMeterMotionSpec::Define()
 
 	It("peaks the pulse at 0 s and keeps it within 0..1", [this]()
 	{
-		TestEqual(TEXT("peak at 0 s"), SKKBSpeedMeterMotion::Pulse01(0.f, Params), 1.f);
+		TestEqual(TEXT("peak at 0 s"), SKKBSpeedMeterMotion::Pulse01(0.f, Params.BurnFlashHz, Params), 1.f);
 		bool bWithinRange = true;
 		const float Period = 1.f / Params.BurnFlashHz;
 		for (int32 Index = 0; Index <= 100; ++Index)
 		{
-			const float Pulse = SKKBSpeedMeterMotion::Pulse01(Period * Index / 100.f, Params);
+			const float Pulse = SKKBSpeedMeterMotion::Pulse01(Period * Index / 100.f, Params.BurnFlashHz, Params);
 			bWithinRange &= Pulse >= 0.f && Pulse <= 1.f;
 		}
 		TestTrue(TEXT("within 0..1"), bWithinRange);
@@ -180,7 +180,7 @@ void FSKKBSpeedMeterMotionSpec::Define()
 	{
 		Step(0.5f, true, 0.f);
 		const FSKKBSpeedMeterMotionOutput Output = Step(0.5f, true, 0.1f);
-		TestEqual(TEXT("flash follows the pulse"), Output.Flash01, SKKBSpeedMeterMotion::Pulse01(0.1f, Params));
+		TestEqual(TEXT("flash follows the pulse"), Output.Flash01, SKKBSpeedMeterMotion::Pulse01(0.1f, Params.BurnFlashHz, Params));
 		TestEqual(TEXT("head glow"), Output.HeadGlow01, 1.f);
 	});
 
@@ -189,7 +189,7 @@ void FSKKBSpeedMeterMotionSpec::Define()
 		Params.bBurnFlashGlow = false;
 		Step(0.5f, true, 0.f);
 		const FSKKBSpeedMeterMotionOutput Output = Step(0.5f, true, 0.1f);
-		const float Pulse = SKKBSpeedMeterMotion::Pulse01(0.1f, Params);
+		const float Pulse = SKKBSpeedMeterMotion::Pulse01(0.1f, Params.BurnFlashHz, Params);
 		TestEqual(TEXT("glow"), Output.Glow01, 0.f);
 		TestEqual(TEXT("fill flash still pulses"), Output.Flash01, Pulse);
 		TestEqual(TEXT("text still scales"), Output.TextScale, 1.f + Params.TextPulseAmount * Pulse, 1e-4f);
@@ -219,6 +219,26 @@ void FSKKBSpeedMeterMotionSpec::Define()
 		{
 			TestEqual(TEXT("edit condition"), Opacity->GetMetaData(TEXT("EditCondition")), FString(TEXT("bBurnFlashGlow")));
 		}
+	});
+
+	It("splits the drift value into the filling level and its fill", [this]()
+	{
+		const auto Check = [this](const TCHAR* Label, float Value, int32 Segment, float Fill, bool bBack)
+		{
+			const FSKKBDriftLook Look = SKKBSpeedMeterMotion::DriftLook(Value);
+			TestEqual(FString::Printf(TEXT("%s segment"), Label), Look.Segment, Segment);
+			TestEqual(FString::Printf(TEXT("%s fill"), Label), Look.SegmentFill01, Fill, 1e-3f);
+			TestEqual(FString::Printf(TEXT("%s back"), Label), Look.bHasBack, bBack);
+		};
+		Check(TEXT("empty"), 0.f, 0, 0.f, false);
+		Check(TEXT("half of level 0"), 0.5f / 3.f, 0, 0.5f, false);
+		Check(TEXT("half of level 1"), 1.5f / 3.f, 1, 0.5f, true);
+		Check(TEXT("half of level 2"), 2.5f / 3.f, 2, 0.5f, true);
+		Check(TEXT("full"), 1.f, 2, 1.f, true);
+		Check(TEXT("exactly one third"), 1.f / 3.f, 1, 0.f, true);
+		Check(TEXT("exactly two thirds"), 2.f / 3.f, 2, 0.f, true);
+		Check(TEXT("below range"), -1.f, 0, 0.f, false);
+		Check(TEXT("above range"), 2.f, 2, 1.f, true);
 	});
 
 	It("restarts the burn seconds on a second burn", [this]()
