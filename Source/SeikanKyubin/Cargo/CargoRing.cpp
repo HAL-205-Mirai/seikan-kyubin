@@ -2,6 +2,9 @@
 
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoDefinition.h"
+#include "Cargo/CargoInstances.h"
+#include "Cargo/CargoReceiverComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -9,6 +12,11 @@
 
 namespace
 {
+	const UCargoDefinition& GetKindOrDefault(const UCargoDefinition* Definition)
+	{
+		return Definition ? *Definition : *GetDefault<UCargoDefinition>();
+	}
+
 	/** The share of the remaining gap a lag of LagS closes in DeltaSeconds; frame-rate independent. */
 	float GetLagFollowAlpha(const float LagS, const float DeltaSeconds)
 	{
@@ -33,21 +41,12 @@ ACargoRing::ACargoRing()
 void ACargoRing::BeginPlay()
 {
 	Super::BeginPlay();
-	AppliedCargoScale = CargoScale;
-	AddCargo(InitialCount);
-}
-
-void ACargoRing::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	for (const FCargoRingSlot& Slot : Slots)
+	PlaceStream.Initialize(Seed);
+	if (!Tuning)
 	{
-		if (IsValid(Slot.Cargo))
-		{
-			Slot.Cargo->Destroy();
-		}
+		UE_LOG(LogTemp, Warning, TEXT("%s has no Tuning; the cargo ring uses the class defaults."), *GetName());
 	}
-	Slots.Reset();
-	Super::EndPlay(EndPlayReason);
+	AddCargo(GetTuning().InitialCount);
 }
 
 void ACargoRing::Tick(const float DeltaSeconds)
@@ -58,23 +57,16 @@ void ACargoRing::Tick(const float DeltaSeconds)
 
 int32 ACargoRing::AddCargo(const int32 Count)
 {
-	UWorld* World = GetWorld();
-	const int32 ToAdd = FMath::Clamp(Count, 0, Capacity - Slots.Num());
-	if (!World || ToAdd == 0 || !CargoClass)
+	const int32 ToAdd = FMath::Clamp(Count, 0, GetCapacity() - Slots.Num());
+	if (ToAdd == 0)
 	{
 		return 0;
 	}
 
 	const int32 FirstNew = Slots.Num();
-	FActorSpawnParameters Params;
-	Params.Owner = this;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	for (int32 Added = 0; Added < ToAdd; ++Added)
 	{
-		ACargoActor* Cargo = World->SpawnActor<ACargoActor>(CargoClass, OrbitRoot->GetComponentTransform(), Params);
-		Cargo->SetDefinition(DefaultDefinition, AppliedCargoScale);
-		Cargo->AttachToComponent(OrbitRoot, FAttachmentTransformRules::KeepRelativeTransform);
-		Slots.Add({ Cargo });
+		DrawSlotPlace(Slots.Add_GetRef({ DefaultDefinition.Get() }));
 	}
 
 	Respace();
@@ -83,32 +75,76 @@ int32 ACargoRing::AddCargo(const int32 Count)
 	{
 		Slots[Index].FromDeg = Slots[Index].ToDeg;
 	}
-	PlaceCargoOnRing();
+	DrawCargo();
 	return ToAdd;
 }
 
-bool ACargoRing::PickUp(ACargoActor& FreeCargo)
+bool ACargoRing::PickUp(const FCargoPickup& Pickup)
 {
-	if (IsFull())
+	if (bLocked || IsFull())
 	{
 		return false;
 	}
-	UStaticMeshComponent* Mesh = FreeCargo.GetMesh();
-	const FVector FloatingScale = Mesh->GetRelativeScale3D();
-	FreeCargo.SetDefinition(FreeCargo.GetDefinition(), AppliedCargoScale);
-	const FVector HeldScale = Mesh->GetRelativeScale3D();
-	Mesh->SetRelativeScale3D(FloatingScale);
-	FreeCargo.BeginJoinRing(HeldScale, PickupBlendS);
+	FCargoRingSlot NewSlot{ Pickup.Definition };
+	NewSlot.JoinFrom = Pickup.MeshTransform;
+	DrawSlotPlace(NewSlot);
 
-	const FTransform JoinFrom = FreeCargo.GetActorTransform();
-	FreeCargo.AttachToComponent(OrbitRoot, FAttachmentTransformRules::KeepWorldTransform);
-	Slots.Add({ &FreeCargo });
+	const int32 JoinIndex = FindJoinIndex(Pickup.Definition);
+	Slots.Insert(MoveTemp(NewSlot), JoinIndex);
 	Respace();
-	FCargoRingSlot& Joined = Slots.Last();
-	Joined.FromDeg = Joined.ToDeg;
-	Joined.JoinFrom = JoinFrom;
-	PlaceCargoOnRing();
+	// The joined cargo appears at its angle; the arcs after it slide one slot on.
+	Slots[JoinIndex].FromDeg = Slots[JoinIndex].ToDeg;
+	DrawCargo();
 	return true;
+}
+
+int32 ACargoRing::FindJoinIndex(const UCargoDefinition* Definition) const
+{
+	const int32 LastOfDefinition = Slots.FindLastByPredicate([Definition](const FCargoRingSlot& Slot)
+	{
+		return Slot.Definition == Definition;
+	});
+	return LastOfDefinition == INDEX_NONE ? Slots.Num() : LastOfDefinition + 1;
+}
+
+void ACargoRing::DrawSlotPlace(FCargoRingSlot& Slot)
+{
+	Slot.RadiusAlpha = PlaceStream.FRand();
+	Slot.HeightAlpha = PlaceStream.FRand();
+}
+
+void ACargoRing::AbsorbAll()
+{
+	if (bLocked)
+	{
+		return;
+	}
+	bLocked = true;
+	AbsorbElapsedS = 0.f;
+}
+
+void ACargoRing::RemoveAllCargo()
+{
+	ClearCargo();
+	AbsorbElapsedS.Reset();
+	bLocked = false;
+}
+
+void ACargoRing::ClearCargo()
+{
+	Slots.Reset();
+	Respace();
+	DrawCargo();
+}
+
+float ACargoRing::GetAbsorbAlpha() const
+{
+	if (!AbsorbElapsedS)
+	{
+		return 0.f;
+	}
+	const float TimeAlpha = AbsorbDurationS > 0.f ? FMath::Clamp(*AbsorbElapsedS / AbsorbDurationS, 0.f, 1.f) : 1.f;
+	return FMath::Square(TimeAlpha);
 }
 
 bool ACargoRing::RemoveCargoAt(const int32 Index)
@@ -117,13 +153,9 @@ bool ACargoRing::RemoveCargoAt(const int32 Index)
 	{
 		return false;
 	}
-	if (IsValid(Slots[Index].Cargo))
-	{
-		Slots[Index].Cargo->Destroy();
-	}
 	Slots.RemoveAt(Index);
 	Respace();
-	PlaceCargoOnRing();
+	DrawCargo();
 	return true;
 }
 
@@ -137,9 +169,14 @@ bool ACargoRing::GetSlotAngleDeg(const int32 Index, float& OutDeg) const
 	return true;
 }
 
-ACargoActor* ACargoRing::GetCargoAt(const int32 Index) const
+const UCargoDefinition* ACargoRing::GetSlotDefinition(const int32 Index) const
 {
-	return Slots.IsValidIndex(Index) ? Slots[Index].Cargo.Get() : nullptr;
+	return Slots.IsValidIndex(Index) ? Slots[Index].Definition.Get() : nullptr;
+}
+
+FTransform ACargoRing::GetSlotTransform(const int32 Index) const
+{
+	return Slots.IsValidIndex(Index) ? GetSlotWorldTransform(Slots[Index]) : FTransform::Identity;
 }
 
 float ACargoRing::GetShortestTargetDeg(const float FromDeg, const float TargetDeg)
@@ -149,81 +186,105 @@ float ACargoRing::GetShortestTargetDeg(const float FromDeg, const float TargetDe
 
 void ACargoRing::StepRing(const float DeltaSeconds)
 {
-	DropDestroyedCargo();
-	ApplyCargoScaleIfChanged();
 	FollowAttachParentWithLag(DeltaSeconds);
+	LaunchCooldownLeftS = FMath::Max(0.f, LaunchCooldownLeftS - DeltaSeconds);
 
-	SpinDeg = FMath::Fmod(SpinDeg + OrbitSpeedDegS * DeltaSeconds, 360.f);
+	if (AbsorbElapsedS)
+	{
+		*AbsorbElapsedS += DeltaSeconds;
+	}
+	const float SpinSpeedDegS = OrbitSpeedDegS * FMath::Lerp(1.f, AbsorbSpinMultiplier, GetAbsorbAlpha());
+	SpinDeg = FMath::Fmod(SpinDeg + SpinSpeedDegS * DeltaSeconds, 360.f);
 	const FQuat Spin(FVector::UpVector, FMath::DegreesToRadians(SpinDeg));
 	OrbitRoot->SetRelativeRotation(OrbitPlaneRotation.Quaternion() * Spin);
 
+	SelfSpinClockS += DeltaSeconds;
+	for (FCargoRingSlot& Slot : Slots)
+	{
+		Slot.JoinElapsedS += DeltaSeconds;
+		if (Slot.JoinElapsedS >= PickupBlendS)
+		{
+			Slot.JoinFrom.Reset();
+		}
+	}
+
 	RespaceElapsedS += DeltaSeconds;
-	PlaceCargoOnRing();
-	LaunchPendingIfReady(DeltaSeconds);
-}
-
-void ACargoRing::QueueLaunch(const FVector& AimPoint)
-{
-	QueueVolley({ AimPoint });
-}
-
-void ACargoRing::QueueVolley(TArray<FVector> AimPoints)
-{
-	PendingAimPoints = MoveTemp(AimPoints);
-}
-
-void ACargoRing::LaunchPendingIfReady(const float DeltaSeconds)
-{
-	LaunchCooldownLeftS = FMath::Max(0.f, LaunchCooldownLeftS - DeltaSeconds);
-	const TArray<FVector> AimPoints = MoveTemp(PendingAimPoints);
-	if (LaunchCooldownLeftS > 0.f)
+	if (AbsorbElapsedS && *AbsorbElapsedS >= AbsorbDurationS)
 	{
-		return;
+		ClearCargo();
+		AbsorbElapsedS.Reset();
 	}
-	bool bLaunchedAny = false;
-	for (const FVector& AimPoint : AimPoints)
-	{
-		bLaunchedAny |= LaunchOneAt(AimPoint);
-	}
-	if (bLaunchedAny)
-	{
-		LaunchCooldownLeftS = LaunchCooldownS;
-	}
+	DrawCargo();
 }
 
-bool ACargoRing::LaunchOneAt(const FVector& AimPoint)
+bool ACargoRing::HasCargoOf(const EPlanetColour Colour) const
 {
-	const int32 Index = FindLaunchIndex(AimPoint);
-	if (Index == INDEX_NONE)
+	return Colour != EPlanetColour::None && Slots.ContainsByPredicate([Colour](const FCargoRingSlot& Slot)
+	{
+		return GetKindOrDefault(Slot.Definition).PlanetColour == Colour;
+	});
+}
+
+bool ACargoRing::TryLaunchAt(UCargoReceiverComponent& Receiver)
+{
+	UWorld* World = GetWorld();
+	if (bLocked || !IsLaunchReady() || !World || !CargoClass)
 	{
 		return false;
 	}
-	const AActor* Ship = GetAttachParentActor();
-	// The ship that launched it gets the delivery when the cargo reaches a planet.
-	Slots[Index].Cargo->SetInstigator(Cast<APawn>(GetOwner()));
-	if (!Slots[Index].Cargo->Launch(AimPoint, Ship ? Ship->GetVelocity() : FVector::ZeroVector))
+	const int32 Index = FindLaunchIndex(Receiver);
+	if (Index == INDEX_NONE || !Receiver.TryReserve())
 	{
 		return false;
 	}
+	const FCargoRingSlot& Slot = Slots[Index];
+	const FTransform Drawn = GetSlotWorldTransform(Slot);
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// The drawn rotation, so the cargo's own spin goes on from the angle the ring drew.
+	ACargoActor* Cargo = World->SpawnActor<ACargoActor>(CargoClass, FTransform(Drawn.GetRotation(), Drawn.GetLocation()), Params);
+	if (!Cargo)
+	{
+		Receiver.Release();
+		return false;
+	}
+	Cargo->SetDefinition(Slot.Definition);
+	// The launched cargo keeps the size the ring drew it at.
+	Cargo->GetMesh()->SetWorldScale3D(Drawn.GetScale3D());
+	// The ship that launched it gets the delivery when the cargo arrives.
+	Cargo->SetInstigator(Cast<APawn>(GetOwner()));
+	if (!Cargo->Launch(Receiver))
+	{
+		Receiver.Release();
+		Cargo->Destroy();
+		return false;
+	}
+	LaunchCooldownLeftS = GetTuning().LaunchCooldownS;
 	Slots.RemoveAt(Index);
 	Respace();
-	PlaceCargoOnRing();
+	DrawCargo();
 	return true;
 }
 
-int32 ACargoRing::FindLaunchIndex(const FVector& AimPoint) const
+int32 ACargoRing::FindLaunchIndex(const UCargoReceiverComponent& Receiver) const
 {
-	// The cargo nearest the aim's direction on the ring sits on the side facing the aim, so it never flies through the
+	// The cargo nearest the receiver's direction on the ring sits on the side facing it, so it never flies through the
 	// ship. Of two equally near, the one the spin carries towards that direction wins.
 	constexpr float SpinSideTieDeg = 0.01f;
-	const FVector AimInPlane = (Root->GetComponentQuat() * OrbitPlaneRotation.Quaternion()).UnrotateVector(AimPoint - OrbitRoot->GetComponentLocation());
-	const float AimDeg = FMath::RadiansToDegrees(FMath::Atan2(AimInPlane.Y, AimInPlane.X));
+	const FVector ToReceiver = (Root->GetComponentQuat() * OrbitPlaneRotation.Quaternion()).UnrotateVector(
+		Receiver.GetComponentLocation() - OrbitRoot->GetComponentLocation());
+	const float ReceiverDeg = FMath::RadiansToDegrees(FMath::Atan2(ToReceiver.Y, ToReceiver.X));
 	int32 BestIndex = INDEX_NONE;
 	float BestScore = TNumericLimits<float>::Max();
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
-		const float ToAimDeg = FMath::FindDeltaAngleDegrees(SpinDeg + GetDrawnAngleDeg(Slots[Index]), AimDeg);
-		const float Score = FMath::Abs(ToAimDeg) - (ToAimDeg * OrbitSpeedDegS > 0.f ? SpinSideTieDeg : 0.f);
+		if (Receiver.Colour == EPlanetColour::None || GetKindOrDefault(Slots[Index].Definition).PlanetColour != Receiver.Colour)
+		{
+			continue;
+		}
+		const float ToReceiverDeg = FMath::FindDeltaAngleDegrees(SpinDeg + GetDrawnAngleDeg(Slots[Index]), ReceiverDeg);
+		const float Score = FMath::Abs(ToReceiverDeg) - (ToReceiverDeg * OrbitSpeedDegS > 0.f ? SpinSideTieDeg : 0.f);
 		if (Score < BestScore)
 		{
 			BestScore = Score;
@@ -233,26 +294,42 @@ int32 ACargoRing::FindLaunchIndex(const FVector& AimPoint) const
 	return BestIndex;
 }
 
-void ACargoRing::DropDestroyedCargo()
+float ACargoRing::GetFittingEdgeCm() const
 {
-	// A Blueprint compile while playing replaces this ring and destroys the old one's cargo under the copied slots.
-	if (Slots.RemoveAll([](const FCargoRingSlot& Slot) { return !IsValid(Slot.Cargo); }) > 0)
-	{
-		Respace();
-	}
+	const float ArcShare = FMath::Lerp(FromArcShare, ToArcShare, FMath::SmoothStep(0.f, 1.f, GetRespaceAlpha()));
+	return UE_TWO_PI * InnerRadiusCm * ArcShare * FillRatio;
 }
 
-void ACargoRing::ApplyCargoScaleIfChanged()
+FVector ACargoRing::GetHeldMeshScale(const UCargoDefinition& Kind) const
 {
-	if (AppliedCargoScale == CargoScale)
+	const float FittingScale = Kind.DisplayEdgeCm > UE_KINDA_SMALL_NUMBER ? GetFittingEdgeCm() / Kind.DisplayEdgeCm : MaxCargoScale;
+	return Kind.GetMeshScale(FMath::Min(MaxCargoScale, FittingScale) * (1.f - GetAbsorbAlpha()));
+}
+
+FTransform ACargoRing::GetSlotWorldTransform(const FCargoRingSlot& Slot) const
+{
+	const UCargoDefinition& Kind = GetKindOrDefault(Slot.Definition);
+	const float SelfSpinDeg = FMath::Fmod(SelfSpinClockS * Kind.SelfSpinDegS, 360.0);
+	const FTransform OnRing = FTransform(FRotator(0.f, SelfSpinDeg, 0.f), GetSlotLocation(Slot), GetHeldMeshScale(Kind)) * OrbitRoot->GetComponentTransform();
+	if (!Slot.JoinFrom)
 	{
-		return;
+		return OnRing;
 	}
-	AppliedCargoScale = CargoScale;
-	for (const FCargoRingSlot& Slot : Slots)
-	{
-		Slot.Cargo->SetDefinition(Slot.Cargo->GetDefinition(), AppliedCargoScale);
-	}
+	// The target is read again every frame, so the cargo homes in on its place while the ring spins and flies.
+	const double Alpha = PickupBlendS > 0.f ? FMath::SmoothStep(0.f, 1.f, Slot.JoinElapsedS / PickupBlendS) : 1.0;
+	return FTransform(FQuat::Slerp(Slot.JoinFrom->GetRotation(), OnRing.GetRotation(), Alpha),
+		FMath::Lerp(Slot.JoinFrom->GetLocation(), OnRing.GetLocation(), Alpha),
+		FMath::Lerp(Slot.JoinFrom->GetScale3D(), OnRing.GetScale3D(), Alpha));
+}
+
+FVector ACargoRing::GetSlotLocation(const FCargoRingSlot& Slot) const
+{
+	const float AngleRad = FMath::DegreesToRadians(GetDrawnAngleDeg(Slot));
+	// Uniform in the ring's area, not its radius, as on a cargo star's ring.
+	const double RadiusCm = FMath::Sqrt(FMath::Lerp(FMath::Square(double(InnerRadiusCm)),
+		FMath::Square(double(FMath::Max(InnerRadiusCm, OuterRadiusCm))), double(Slot.RadiusAlpha)));
+	const double HeightCm = FMath::Lerp(HeightRangeCm.Min, HeightRangeCm.Max, Slot.HeightAlpha);
+	return FVector(RadiusCm * FMath::Cos(AngleRad), RadiusCm * FMath::Sin(AngleRad), HeightCm) * (1.0 - GetAbsorbAlpha());
 }
 
 void ACargoRing::FollowAttachParentWithLag(const float DeltaSeconds)
@@ -267,36 +344,17 @@ void ACargoRing::FollowAttachParentWithLag(const float DeltaSeconds)
 	// The tilt never passes 90 degrees, so its Euler angles lag one by one without gimbal trouble.
 	const FQuat FlightDirection = Ship->GetRootComponent()->GetComponentQuat();
 	const FRotator Tilt = (FlightDirection.Inverse() * AttachParent->GetComponentQuat()).Rotator();
-	const FVector Target = AttachParent->GetComponentLocation();
-	const float ShipSpeed = Ship->GetVelocity().Size();
-	if (!LaggedLocation)
+	if (!PositionOffset.LastAnchorVelocity)
 	{
-		LaggedLocation = Target;
-		LaggedSpeed = ShipSpeed;
 		LaggedPitchDeg = Tilt.Pitch;
 		LaggedRollDeg = Tilt.Roll;
 	}
 	LaggedPitchDeg += FMath::FindDeltaAngleDegrees(LaggedPitchDeg, Tilt.Pitch) * GetLagFollowAlpha(PitchLagS, DeltaSeconds);
 	LaggedRollDeg += FMath::FindDeltaAngleDegrees(LaggedRollDeg, Tilt.Roll) * GetLagFollowAlpha(RollLagS, DeltaSeconds);
 
-	LaggedLocation = PursueTarget(*LaggedLocation, Target, ShipSpeed, DeltaSeconds);
-	SetActorLocationAndRotation(*LaggedLocation, FlightDirection * FRotator(LaggedPitchDeg, Tilt.Yaw, LaggedRollDeg).Quaternion());
-}
-
-FVector ACargoRing::PursueTarget(const FVector& From, const FVector& Target, const float ShipSpeed, const float DeltaSeconds)
-{
-	if (PositionLagS <= 0.f)
-	{
-		LaggedSpeed = ShipSpeed;
-		return Target;
-	}
-	// Straight at the ship's centre at the ship's lagged speed plus a catch-up share of the gap: a steady flight first
-	// leaves the ring behind, then the gap speeds it up until it rides on the centre.
-	LaggedSpeed += (ShipSpeed - LaggedSpeed) * GetLagFollowAlpha(PositionLagS, DeltaSeconds);
-	const FVector ToTarget = Target - From;
-	const double StepCm = (LaggedSpeed + ToTarget.Size() / PositionLagS) * DeltaSeconds;
-	const FVector Pursued = From + ToTarget.GetClampedToMaxSize(StepCm);
-	return Target + (Pursued - Target).GetClampedToMaxSize(MaxPositionLagCm);
+	const FVector OffPoint = PositionOffset.Step(Ship->GetVelocity(), PositionSpringHz, PositionDampingRatio, MaxPositionLagCm, DeltaSeconds);
+	SetActorLocationAndRotation(AttachParent->GetComponentLocation() + OffPoint,
+		FlightDirection * FRotator(LaggedPitchDeg, Tilt.Yaw, LaggedRollDeg).Quaternion());
 }
 
 float ACargoRing::GetRespaceAlpha() const
@@ -313,6 +371,10 @@ void ACargoRing::Respace()
 {
 	// Every slide starts from where the cargo is drawn now, so a change in the middle of a slide never jumps.
 	const int32 Count = Slots.Num();
+	// An arc share of 0 marks an empty ring: its first cargo start at their fitting size instead of shrinking to it.
+	const float DrawnArcShare = FMath::Lerp(FromArcShare, ToArcShare, FMath::SmoothStep(0.f, 1.f, GetRespaceAlpha()));
+	ToArcShare = Count > 0 ? 1.f / Count : 0.f;
+	FromArcShare = DrawnArcShare > 0.f ? DrawnArcShare : ToArcShare;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		FCargoRingSlot& Slot = Slots[Index];
@@ -323,30 +385,37 @@ void ACargoRing::Respace()
 	RespaceElapsedS = 0.f;
 }
 
-void ACargoRing::PlaceCargoOnRing()
+UInstancedStaticMeshComponent& ACargoRing::FindOrAddKindMesh(const UCargoDefinition& Kind)
 {
-	for (FCargoRingSlot& Slot : Slots)
+	if (const TObjectPtr<UInstancedStaticMeshComponent>* Found = KindMeshes.Find(&Kind))
 	{
-		if (!IsValid(Slot.Cargo))
-		{
-			continue;
-		}
-		const float AngleRad = FMath::DegreesToRadians(GetDrawnAngleDeg(Slot));
-		const FTransform OnRing(FQuat::Identity,
-			FVector(RadiusCm * FMath::Cos(AngleRad), RadiusCm * FMath::Sin(AngleRad), 0.0));
-		if (!Slot.JoinFrom)
-		{
-			Slot.Cargo->SetActorRelativeTransform(OnRing);
-			continue;
-		}
-		// The target is read again every frame, so the cargo homes in on its place while the ring spins and flies.
-		const FTransform Target = OnRing * OrbitRoot->GetComponentTransform();
-		const double Alpha = Slot.Cargo->GetJoinAlpha();
-		Slot.Cargo->SetActorLocationAndRotation(FMath::Lerp(Slot.JoinFrom->GetLocation(), Target.GetLocation(), Alpha),
-			FQuat::Slerp(Slot.JoinFrom->GetRotation(), Target.GetRotation(), Alpha));
-		if (Alpha >= 1.0)
-		{
-			Slot.JoinFrom.Reset();
-		}
+		return **Found;
+	}
+	UInstancedStaticMeshComponent* Mesh = NewObject<UInstancedStaticMeshComponent>(this);
+	Mesh->SetupAttachment(Root);
+	CargoInstances::PrepareComponent(*Mesh);
+	Mesh->RegisterComponent();
+	Kind.ApplyTo(*Mesh);
+	// ApplyTo scales the component to the cargo's size; here each instance carries its own size.
+	Mesh->SetRelativeScale3D(FVector::OneVector);
+	KindMeshes.Add(&Kind, Mesh);
+	return *Mesh;
+}
+
+void ACargoRing::DrawCargo()
+{
+	TMap<const UCargoDefinition*, TArray<FTransform>> KindTransforms;
+	for (const FCargoRingSlot& Slot : Slots)
+	{
+		const UCargoDefinition& Kind = GetKindOrDefault(Slot.Definition);
+		FindOrAddKindMesh(Kind);
+		KindTransforms.FindOrAdd(&Kind).Add(GetSlotWorldTransform(Slot));
+	}
+	// ponytail: every instance is rewritten each step; fine for 60 cargo, past a few hundred write only what moved.
+	for (const TPair<TObjectPtr<const UCargoDefinition>, TObjectPtr<UInstancedStaticMeshComponent>>& KindMesh : KindMeshes)
+	{
+		const TArray<FTransform>* Transforms = KindTransforms.Find(KindMesh.Key.Get());
+		const TArray<FTransform> None;
+		CargoInstances::Draw(*KindMesh.Value, Transforms ? *Transforms : None);
 	}
 }

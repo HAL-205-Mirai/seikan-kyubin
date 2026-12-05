@@ -92,7 +92,7 @@ void USeparatorFogFlowSubsystem::StepFlow(const float DeltaSeconds)
 	if (Ship) StampBody(*Ship, true, DeltaSeconds, Positions);
 	for (const ACargoActor* Cargo : TActorRange<ACargoActor>(GetWorld()))
 	{
-		if (Cargo->GetState() == ECargoState::Flying || Cargo->GetState() == ECargoState::Absorbed) StampBody(*Cargo, false, DeltaSeconds, Positions);
+		if (Cargo->GetState() == ECargoState::Flying) StampBody(*Cargo, false, DeltaSeconds, Positions);
 	}
 	// A body missing this step forgets its previous position.
 	PreviousPositions = MoveTemp(Positions);

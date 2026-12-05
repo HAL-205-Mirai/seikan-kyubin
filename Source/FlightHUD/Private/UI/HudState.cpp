@@ -82,11 +82,12 @@ FString FHudFormat::Ghost(float Value)
 FString FHudFormat::EventLine(const FHudEventLine& Line)
 {
 	const FString Base = FString::Printf(TEXT("+%s"), *Thousands(Floored(Line.Base)));
+	const FString Penalty = Line.PenaltyScale < 1.f ? FString::Printf(TEXT(" (×%s)"), *Mult(Line.PenaltyScale)) : FString();
 	if (Line.Kind == EHudEventKind::Delivery && Line.Chain >= 2)
 	{
-		return FString::Printf(TEXT("%s %s ×%d"), *Line.Label, *Base, Line.Chain);
+		return FString::Printf(TEXT("%s %s ×%d%s"), *Line.Label, *Base, Line.Chain, *Penalty);
 	}
-	return FString::Printf(TEXT("%s %s"), *Line.Label, *Base);
+	return FString::Printf(TEXT("%s %s%s"), *Line.Label, *Base, *Penalty);
 }
 
 FString FHudFormat::Compass(float Deg)
@@ -95,6 +96,25 @@ FString FHudFormat::Compass(float Deg)
 	// Round the quotient, not the degrees: the sector boundaries are at ±22.5, ±67.5, ...
 	const int32 Index = ((FMath::RoundToInt(Deg / 45.f) % 8) + 8) % 8;
 	return Names[Index];
+}
+
+FString FHudFormat::RoundTime(float Seconds)
+{
+	// Nearest, not floor: a float such as 134.221 is stored just below it and would show 134.220.
+	const int64 Ms = FMath::Max<int64>(0, int64(FMath::RoundToDouble(double(Seconds) * 1000.0)));
+	return FString::Printf(TEXT("%02lld:%02lld.%03lld"), Ms / 60000, Ms / 1000 % 60, Ms % 1000);
+}
+
+FString FHudFormat::TimeLimit(float Seconds)
+{
+	const int32 Total = FMath::Max(0, FMath::RoundToInt32(Seconds));
+	const int32 Minutes = Total / 60;
+	const int32 Rest = Total % 60;
+	if (Minutes == 0)
+	{
+		return FString::Printf(TEXT("%d秒"), Rest);
+	}
+	return Rest == 0 ? FString::Printf(TEXT("%d分"), Minutes) : FString::Printf(TEXT("%d分%02d秒"), Minutes, Rest);
 }
 
 void FHudInstrumentState::Update(float Ratio01, float Dt)
@@ -341,33 +361,420 @@ float FHudComboState::GhostShake() const
 	return FMath::Sin(GhostAge * 2.f * PI * Tuning.InterruptShakeHz) * Tuning.InterruptShakeAmplitude * Decay;
 }
 
-float FHudAimState::Scale(float Age)
-{
-	const float T = FMath::Clamp(Age, 0.f, 1.f);
-	const float Shrink = 1.f - T;
-	return 1.f + 4.f * Shrink * Shrink * Shrink * Shrink;
-}
-
-float FHudAimState::Opacity(float Age)
-{
-	const float Fade = FMath::Clamp(Age / 0.2f, 0.f, 1.f);
-	return 1.f - (1.f - Fade) * (1.f - Fade);
-}
-
-float FHudAimState::Spin(float Age)
-{
-	// Spin only while acquiring, so a locked ring holds its angle.
-	return FMath::Min(Age, 1.f) * 180.f;
-}
-
-bool FHudAimState::IsLocked(float Age)
-{
-	return Age >= 1.f;
-}
-
-void HudResetForNewSession(FHudComboState& Combo, FHudAimState& Aim, FHudInstrumentState& Instrument, float Energy01)
+void HudResetForNewSession(FHudComboState& Combo, FHudInstrumentState& Instrument, float Energy01)
 {
 	Combo.Reset();
-	Aim.Reset();
 	Instrument.Reset(Energy01);
+}
+
+namespace
+{
+	/** A fixed pseudo-random value in [-1, 1] per shake step, so every frame of one step holds the same offset. */
+	float ShakeNoise(float Seed)
+	{
+		return FMath::Frac(FMath::Sin(Seed * 127.1f + 311.7f) * 43758.5453f) * 2.f - 1.f;
+	}
+}
+
+EHudSpeedMargin FHudSpeedMargin::Of(bool bWarning, float Speed, float ThresholdSpeed, float RiskyMarginSpeed)
+{
+	if (bWarning)
+	{
+		return EHudSpeedMargin::Warning;
+	}
+	return Speed >= ThresholdSpeed + RiskyMarginSpeed ? EHudSpeedMargin::Safe : EHudSpeedMargin::Risky;
+}
+
+EHudSpeedMargin FHudSpeedMargin::OfTimeLeft(float Fraction, float SafeFraction, float WarningFraction)
+{
+	if (Fraction >= SafeFraction)
+	{
+		return EHudSpeedMargin::Safe;
+	}
+	return Fraction < WarningFraction ? EHudSpeedMargin::Warning : EHudSpeedMargin::Risky;
+}
+
+TArray<float> FHudEnergyFlow::PulseFronts(float Clock, float Rate, float Spacing, float TailX, float HeadX)
+{
+	TArray<float> Fronts;
+	if (Spacing <= 0.f)
+	{
+		return Fronts;
+	}
+	const float BeatLeft = 1.f - FMath::Frac(Clock * Rate);
+	for (float Front = HeadX - BeatLeft * Spacing; Front > TailX; Front -= Spacing)
+	{
+		Fronts.Add(Front);
+	}
+	return Fronts;
+}
+
+float FHudEnergyFlow::SinceArrival(float Clock, float Rate)
+{
+	return Rate > 0.f ? FMath::Frac(Clock * Rate) / Rate : Clock;
+}
+
+void FHudFade::Update(bool bShown, float Dt, float FadeTime)
+{
+	// An exponential approach eases out both ways and stays continuous when the target flips mid-fade.
+	constexpr float GapLeftAtFadeTime = 0.01f;
+	constexpr float SnapGap = 0.02f;
+	const float Target = bShown ? 1.f : 0.f;
+	const float Rate = -FMath::Loge(GapLeftAtFadeTime) / FMath::Max(FadeTime, KINDA_SMALL_NUMBER);
+	Opacity = FMath::Lerp(Opacity, Target, 1.f - FMath::Exp(-Rate * Dt));
+	if (FMath::Abs(Target - Opacity) < SnapGap)
+	{
+		Opacity = Target;
+	}
+}
+
+void FHudSpeedRequirementState::Reset()
+{
+	Shown = FHudSpeedRequirement();
+	ShownGraceLeftS = 0.f;
+	Clock = 0.f;
+	Intro = Bar = Alert = Failed = FHudFade();
+}
+
+void FHudSpeedRequirementState::Update(const FHudSpeedRequirement& In, float Dt)
+{
+	Clock += Dt;
+	if (In.bActive)
+	{
+		Shown = In;
+		ShownGraceLeftS = In.GraceLeftS.Get(ShownGraceLeftS);
+	}
+	const bool bJudging = In.bActive && !In.bArming && !In.bFailed;
+	Intro.Update(In.bActive && In.bArming && !In.bFailed, Dt, Tuning.FadeTime);
+	Bar.Update(bJudging, Dt, Tuning.FadeTime);
+	Alert.Update(bJudging && In.GraceLeftS.IsSet(), Dt, Tuning.FadeTime);
+	Failed.Update(In.bActive && In.bFailed, Dt, Tuning.FadeTime);
+}
+
+bool FHudSpeedRequirementState::IsVisible() const
+{
+	return Intro.Opacity > 0.f || Bar.Opacity > 0.f || Alert.Opacity > 0.f || Failed.Opacity > 0.f;
+}
+
+bool FHudSpeedRequirementState::IsWarning() const
+{
+	const bool bUnderWarning = Shown.TimeLeftS.IsSet() ? TimeLeftFraction() < Tuning.TimeLimitWarningFraction : Shown.GraceLeftS.IsSet();
+	return bUnderWarning && !Shown.bArming && !Shown.bFailed;
+}
+
+float FHudSpeedRequirementState::TimeLeftFraction() const
+{
+	if (Shown.TimeLimitS <= 0.f)
+	{
+		return 1.f;
+	}
+	return FMath::Clamp(Shown.TimeLeftS.Get(Shown.TimeLimitS) / Shown.TimeLimitS, 0.f, 1.f);
+}
+
+float FHudSpeedRequirementState::FillBlinkAlpha() const
+{
+	if (!IsWarning() || Tuning.BlinkPeriod <= 0.f)
+	{
+		return 1.f;
+	}
+	const bool bBlinkOn = FMath::Fmod(Clock, Tuning.BlinkPeriod) < Tuning.BlinkPeriod * 0.5f;
+	return bBlinkOn ? 1.f : Tuning.BlinkOffAlpha;
+}
+
+void FHudBannerState::Reset()
+{
+	Kind.Reset();
+	Text = FText();
+	Age = 0.f;
+}
+
+void FHudBannerState::Show(const FHudBannerRequest& Request)
+{
+	Kind = Request.Kind;
+	Text = Request.Text;
+	Age = 0.f;
+}
+
+void FHudBannerState::Update(float Dt)
+{
+	if (!Kind)
+	{
+		return;
+	}
+	Age += Dt;
+	if (Age >= Tuning.FadeOutStart + Tuning.FadeOutTime)
+	{
+		Reset();
+	}
+}
+
+const FHudBannerIntensity& FHudBannerState::Intensity() const
+{
+	switch (Kind.Get(EHudBannerKind::Delivery))
+	{
+	case EHudBannerKind::Pickup:
+	case EHudBannerKind::RulePickup:
+	case EHudBannerKind::TimeLimitPickup:
+		return Tuning.Pickup;
+	case EHudBannerKind::PerfectDelivery:
+		return Tuning.PerfectDelivery;
+	default:
+		return Tuning.Delivery;
+	}
+}
+
+namespace
+{
+	float SlamProgress(const FHudBannerTuning& Tuning, float Age)
+	{
+		return FMath::Clamp(Age / Tuning.SlamTime, 0.f, 1.f);
+	}
+
+	float SlamScaleAtProgress(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Progress)
+	{
+		const float Eased = FMath::Pow(FMath::Clamp(Progress, 0.f, 1.f), Tuning.SlamEaseExponent);
+		return FMath::Lerp(Intensity.SlamStartScale, 1.f, Eased);
+	}
+
+	/** Ease-in cubic from 1 to 0 over FadeTime from FadeStart, the closing fade both titles use. */
+	float FadeOutFrom(float Age, float FadeStart, float FadeTime)
+	{
+		const float FadeOut = FadeTime > 0.f ? FMath::Clamp((Age - FadeStart) / FadeTime, 0.f, 1.f) : float(Age >= FadeStart);
+		return 1.f - FadeOut * FadeOut * FadeOut;
+	}
+}
+
+float FHudSlamIn::Scale(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Age)
+{
+	return SlamScaleAtProgress(Tuning, Intensity, SlamProgress(Tuning, Age));
+}
+
+float FHudSlamIn::FadeIn(const FHudBannerTuning& Tuning, float Age)
+{
+	const float FadeInProgress = Tuning.FadeInTime > 0.f ? FMath::Clamp(Age / Tuning.FadeInTime, 0.f, 1.f) : float(Age >= 0.f);
+	return FMath::Pow(FadeInProgress, Tuning.FadeInEaseExponent);
+}
+
+float FHudSlamIn::TrailScale(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Age, int32 Copy)
+{
+	return SlamScaleAtProgress(Tuning, Intensity, SlamProgress(Tuning, Age) - Copy * Tuning.TrailLag);
+}
+
+float FHudSlamIn::TrailShare(const FHudBannerTuning& Tuning, float Age, int32 Copy)
+{
+	if (Copy < 1 || Copy > Tuning.TrailCount || SlamProgress(Tuning, Age) >= 1.f)
+	{
+		return 0.f;
+	}
+	return Tuning.TrailOpacityStep * float(Tuning.TrailCount + 1 - Copy);
+}
+
+FVector2f FHudSlamIn::ShakeOffset(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Age)
+{
+	const float SinceLanding = Age - Tuning.SlamTime;
+	if (SinceLanding < 0.f)
+	{
+		return FVector2f::ZeroVector;
+	}
+	const int32 Step = FMath::FloorToInt32(SinceLanding * Tuning.ShakeStepsPerSecond);
+	if (Step >= Tuning.ShakeSteps)
+	{
+		return FVector2f::ZeroVector;
+	}
+	const float Decay = 1.f - float(Step) / float(Tuning.ShakeSteps);
+	return FVector2f(ShakeNoise(Step * 3.1f + 1.f), ShakeNoise(Step * 5.7f + 10.f)) * Intensity.ShakeAmplitude * Decay;
+}
+
+float FHudBannerState::Scale() const
+{
+	return FHudSlamIn::Scale(Tuning, Intensity(), Age);
+}
+
+float FHudBannerState::Opacity() const
+{
+	if (!Kind)
+	{
+		return 0.f;
+	}
+	return FHudSlamIn::FadeIn(Tuning, Age) * FadeOutFrom(Age, Tuning.FadeOutStart, Tuning.FadeOutTime);
+}
+
+float FHudBannerState::TrailScale(int32 Copy) const
+{
+	return FHudSlamIn::TrailScale(Tuning, Intensity(), Age, Copy);
+}
+
+float FHudBannerState::TrailOpacity(int32 Copy) const
+{
+	return Kind ? FHudSlamIn::TrailShare(Tuning, Age, Copy) * Opacity() : 0.f;
+}
+
+FVector2f FHudBannerState::ShakeOffset() const
+{
+	return Kind ? FHudSlamIn::ShakeOffset(Tuning, Intensity(), Age) : FVector2f::ZeroVector;
+}
+
+void FHudRoundIntroState::Update(const TOptional<float>& InAge, float InDuration)
+{
+	Age = InAge;
+	Duration = InDuration;
+}
+
+bool FHudRoundIntroState::IsShown() const
+{
+	return Age && *Age < Duration;
+}
+
+float FHudRoundIntroState::SubtitleOpacity() const
+{
+	return PartOpacity(Tuning.SubtitleFadeInStart, Tuning.SubtitleFadeInTime);
+}
+
+float FHudRoundIntroState::TitleScale() const
+{
+	return FHudSlamIn::Scale(Slam, Tuning.Title, TitleAge());
+}
+
+float FHudRoundIntroState::TitleOpacity() const
+{
+	return IsShown() ? FHudSlamIn::FadeIn(Slam, TitleAge()) * ClosingFade() : 0.f;
+}
+
+float FHudRoundIntroState::TitleTrailScale(int32 Copy) const
+{
+	return FHudSlamIn::TrailScale(Slam, Tuning.Title, TitleAge(), Copy);
+}
+
+float FHudRoundIntroState::TitleTrailOpacity(int32 Copy) const
+{
+	return FHudSlamIn::TrailShare(Slam, TitleAge(), Copy) * TitleOpacity();
+}
+
+FVector2f FHudRoundIntroState::TitleShakeOffset() const
+{
+	return IsShown() ? FHudSlamIn::ShakeOffset(Slam, Tuning.Title, TitleAge()) : FVector2f::ZeroVector;
+}
+
+float FHudRoundIntroState::InfoOpacity() const
+{
+	return PartOpacity(Tuning.InfoFadeInStart, Tuning.InfoFadeInTime);
+}
+
+float FHudRoundIntroState::HintOpacity() const
+{
+	return PartOpacity(Tuning.HintFadeInStart, Tuning.HintFadeInTime);
+}
+
+float FHudRoundIntroState::HudReveal() const
+{
+	if (bRoundWaiting)
+	{
+		return 0.f;
+	}
+	if (!Age)
+	{
+		return 1.f;
+	}
+	if (*Age < Duration)
+	{
+		return 0.f;
+	}
+	return Tuning.HudRevealTime > 0.f ? FHudEase::CubicOut((*Age - Duration) / Tuning.HudRevealTime) : 1.f;
+}
+
+float FHudRoundIntroState::PartOpacity(float Start, float Time) const
+{
+	if (!IsShown())
+	{
+		return 0.f;
+	}
+	const float FadeIn = Time > 0.f ? FHudEase::CubicOut((*Age - Start) / Time) : float(*Age >= Start);
+	return FadeIn * ClosingFade();
+}
+
+float FHudRoundIntroState::ClosingFade() const
+{
+	return FadeOutFrom(Age.Get(0.f), Duration - Tuning.FadeOutTime, Tuning.FadeOutTime);
+}
+
+float FHudRoundIntroState::TitleAge() const
+{
+	return Age.Get(0.f) - Tuning.TitleStart;
+}
+
+bool FHudRoundEndState::IsShown() const
+{
+	return Age && *Age < Tuning.FadeOutStart + Tuning.FadeOutTime;
+}
+
+float FHudRoundEndState::SubtitleOpacity() const
+{
+	return PartOpacity(Tuning.SubtitleFadeInStart, Tuning.SubtitleFadeInTime);
+}
+
+float FHudRoundEndState::TitleScale() const
+{
+	return FHudSlamIn::Scale(Slam, Tuning.Title, TitleAge());
+}
+
+float FHudRoundEndState::TitleOpacity() const
+{
+	return IsShown() && TitleAge() >= 0.f ? FHudSlamIn::FadeIn(Slam, TitleAge()) * ClosingFade() : 0.f;
+}
+
+float FHudRoundEndState::TitleTrailScale(int32 Copy) const
+{
+	return FHudSlamIn::TrailScale(Slam, Tuning.Title, TitleAge(), Copy);
+}
+
+float FHudRoundEndState::TitleTrailOpacity(int32 Copy) const
+{
+	return FHudSlamIn::TrailShare(Slam, TitleAge(), Copy) * TitleOpacity();
+}
+
+FVector2f FHudRoundEndState::TitleShakeOffset() const
+{
+	return IsShown() ? FHudSlamIn::ShakeOffset(Slam, Tuning.Title, TitleAge()) : FVector2f::ZeroVector;
+}
+
+float FHudRoundEndState::MessageOpacity() const
+{
+	return PartOpacity(Tuning.MessageFadeInStart, Tuning.MessageFadeInTime);
+}
+
+float FHudRoundEndState::HudVisibility() const
+{
+	if (!Age)
+	{
+		return 1.f;
+	}
+	if (*Age < Tuning.HudRevealStart)
+	{
+		return FadeOutFrom(*Age, 0.f, Tuning.HudHideTime);
+	}
+	if (bHoldHudHidden)
+	{
+		return 0.f;
+	}
+	return Tuning.HudRevealTime > 0.f ? FHudEase::CubicOut((*Age - Tuning.HudRevealStart) / Tuning.HudRevealTime) : 1.f;
+}
+
+float FHudRoundEndState::PartOpacity(float Start, float Time) const
+{
+	if (!IsShown())
+	{
+		return 0.f;
+	}
+	const float FadeIn = Time > 0.f ? FHudEase::CubicOut((*Age - Start) / Time) : float(*Age >= Start);
+	return FadeIn * ClosingFade();
+}
+
+float FHudRoundEndState::ClosingFade() const
+{
+	return FadeOutFrom(Age.Get(0.f), Tuning.FadeOutStart, Tuning.FadeOutTime);
+}
+
+float FHudRoundEndState::TitleAge() const
+{
+	return Age.Get(0.f) - Tuning.TitleStart;
 }

@@ -435,9 +435,8 @@ component) or `GetAttachPointTransform(...)` (its world transform); in Blueprint
 dropdown. Attach your effects to the component, or spawn things at its transform.
 
 - `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 1.8 m forward of the ship's centre; the nose
-  itself is about 1.4 m from the pivot); cargo
-  leaves at `GetAttachPointTransform(ESKKBAttachPoint::CargoMuzzle)`. It follows the flight direction, not the
-  model's bank, so cargo leaves where the ship is going.
+  itself is about 1.4 m from the pivot). Cargo does not leave from it: cargo leaves from its slot on the `ACargoRing`
+  (the slot's world transform). The muzzle follows the flight direction, not the model's bank.
 - `WingTipLeft` / `WingTipRight` — on their wings (`WingLeft` / `WingRight`), at the model's sides, read with
   `GetAttachPoint(ESKKBAttachPoint::WingTipLeft / WingTipRight)`. They follow the model's bank and extra pitch and
   the wing's own swing, so trails and speed effects leave from the visible wing tips; on a ship whose wing mesh is
@@ -516,7 +515,11 @@ own actions on the ship's enhanced input component, and needs no change to the s
   bound for a module attached after possession. The ship calls it again whenever it binds a new input component,
   so keep it to bindings, not one-time setup.
 - Free keys: gamepad R3; keyboard E, F, F2 and Q. Gamepad LT and right mouse are aiming (`IA_Aim` in `IMC_Global`),
-  and gamepad X and left mouse are the cargo launch (`IA_CargoLaunch` in `IMC_Cargo`). Gamepad B is the handbrake
+  and only narrow the view and show the crosshair. Gamepad X and left mouse are the cargo launch (`IA_CargoLaunch`
+  in `IMC_Cargo`): it shoots on the button (a tap fires one, holding fires one per 0.25 s cooldown) at the receiver
+  nearest the screen centre inside the shoot area; cargo is also sent automatically to a receiver within
+  `AutoSendRangeM`. The ranges, the cooldown and the hold's capacity are in `DA_ShipCargoTuning`
+  (`UShipCargoTuning`), which the cargo ring references. Gamepad B is the handbrake
   (`Flight_Handbrake_Pad`), and it also closes the pause menu: do not take it. Do not take Esc, P and Menu (the pause
   menu) — `ASKKBPlayerController` owns them. The plugin README's Input section lists what the flight already uses.
 

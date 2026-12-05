@@ -1,69 +1,114 @@
 #include "Cargo/CargoLaunchModule.h"
 
+#include "Cargo/CargoReceiverComponent.h"
+#include "Cargo/CargoReceiverSubsystem.h"
 #include "Cargo/CargoRing.h"
-#include "Cargo/CargoTargetingComponent.h"
 #include "EnhancedInputComponent.h"
-#include "Flight/Game/SKKBPlayerController.h"
+#include "GameFramework/PlayerController.h"
 #include "Ship/SKKBShipPawn.h"
-#include "Stellar/Planet.h"
 
-FVector UCargoLaunchModule::GetAimPoint() const
+namespace CargoLaunchTargets
 {
-	const AFlightShipPawn* Ship = CastChecked<AFlightShipPawn>(GetOwner());
-	const double DistanceCm = AimDistanceM * 100.0;
-	const ASKKBPlayerController* Controller = Cast<ASKKBPlayerController>(Ship->GetController());
-	if (Controller && Controller->IsAimHeld())
+	double SurfaceDistanceCm(const FVector& ShipLocation, const UCargoReceiverComponent& Receiver)
 	{
-		FVector Eye;
-		FRotator View;
-		Controller->GetPlayerViewPoint(Eye, View);
-		return Eye + View.Vector() * DistanceCm;
+		return FVector::Dist(ShipLocation, Receiver.GetComponentLocation()) - Receiver.SurfaceRadiusCm;
 	}
-	const USceneComponent* Visual = Ship->GetVisualRoot();
-	return Visual->GetComponentLocation() + Visual->GetForwardVector() * DistanceCm;
+
+	bool IsEligible(const FVector& ShipLocation, const UCargoReceiverComponent& Receiver, const ACargoRing& Ring, const double RangeCm)
+	{
+		return Receiver.AcceptsCargo() && Ring.HasCargoOf(Receiver.Colour) && SurfaceDistanceCm(ShipLocation, Receiver) <= RangeCm;
+	}
 }
 
-TArray<FVector> UCargoLaunchModule::GetVolleyAimPoints() const
+UCargoReceiverComponent* CargoLaunchTargets::PickAutoSendTarget(const FVector& ShipLocation, TConstArrayView<UCargoReceiverComponent*> Receivers, const ACargoRing& Ring, const double RangeCm)
 {
-	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
-	TArray<FCargoTarget> Targets = Ship ? Ship->GetTargetingComponent()->GetTargets() : TArray<FCargoTarget>();
-	Targets.StableSort([](const FCargoTarget& A, const FCargoTarget& B) { return A.IsLocked() && !B.IsLocked(); });
-
-	// The cone is about the ship's line to the planet; the cargo leaves from the ring a few metres off, close enough.
-	const FVector Origin = Ship ? Ship->GetActorLocation() : FVector::ZeroVector;
-	const float SpreadHalfAngleRad = FMath::DegreesToRadians(AcquiringSpreadDeg);
-	TArray<FVector> AimPoints;
-	for (const FCargoTarget& Target : Targets)
+	UCargoReceiverComponent* Nearest = nullptr;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (UCargoReceiverComponent* Receiver : Receivers)
 	{
-		if (const APlanet* Planet = Target.Planet.Get())
+		const double DistanceCm = SurfaceDistanceCm(ShipLocation, *Receiver);
+		if (IsEligible(ShipLocation, *Receiver, Ring, RangeCm) && DistanceCm < NearestCm)
 		{
-			const FVector Centre = Planet->GetActorLocation();
-			const FVector ToCentre = Centre - Origin;
-			AimPoints.Add(Target.IsLocked()
-				? Centre
-				: Origin + FMath::VRandCone(ToCentre.GetSafeNormal(), SpreadHalfAngleRad) * ToCentre.Size());
+			Nearest = Receiver;
+			NearestCm = DistanceCm;
 		}
 	}
-	if (AimPoints.IsEmpty())
+	return Nearest;
+}
+
+UCargoReceiverComponent* CargoLaunchTargets::PickShootTarget(const FVector& ShipLocation, TConstArrayView<FShootCandidate> Candidates, const FVector2f& ViewportCentrePx, const ACargoRing& Ring, const double RangeCm)
+{
+	UCargoReceiverComponent* Nearest = nullptr;
+	float NearestPx = TNumericLimits<float>::Max();
+	for (const FShootCandidate& Candidate : Candidates)
 	{
-		return { GetAimPoint() };
+		const float DistancePx = FVector2f::Distance(Candidate.ScreenPos, ViewportCentrePx);
+		if (IsEligible(ShipLocation, *Candidate.Receiver, Ring, RangeCm) && DistancePx < NearestPx)
+		{
+			Nearest = Candidate.Receiver;
+			NearestPx = DistancePx;
+		}
 	}
-	return AimPoints;
+	return Nearest;
+}
+
+UCargoLaunchModule::UCargoLaunchModule()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+}
+
+void UCargoLaunchModule::TickComponent(const float DeltaTime, const ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
+	ACargoRing* Ring = Ship ? Ship->GetCargoRing() : nullptr;
+	const UCargoReceiverSubsystem* Receivers = GetWorld()->GetSubsystem<UCargoReceiverSubsystem>();
+	if (!Ring || !Receivers || !Ring->GetTuning().bAutoSendNearby || !Ring->IsLaunchReady())
+	{
+		return;
+	}
+	if (UCargoReceiverComponent* Target = CargoLaunchTargets::PickAutoSendTarget(Ship->GetActorLocation(), Receivers->GetReceivers(), *Ring, Ring->GetTuning().AutoSendRangeM * 100.0))
+	{
+		Ring->TryLaunchAt(*Target);
+	}
 }
 
 void UCargoLaunchModule::BindShipInput_Implementation(UEnhancedInputComponent* Input)
 {
 	if (LaunchAction)
 	{
-		Input->BindAction(LaunchAction, ETriggerEvent::Triggered, this, &UCargoLaunchModule::QueueVolley);
+		Input->BindAction(LaunchAction, ETriggerEvent::Triggered, this, &UCargoLaunchModule::ShootOnButton);
 	}
 }
 
-void UCargoLaunchModule::QueueVolley()
+void UCargoLaunchModule::ShootOnButton()
 {
 	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
-	if (ACargoRing* Ring = Ship ? Ship->GetCargoRing() : nullptr)
+	ACargoRing* Ring = Ship ? Ship->GetCargoRing() : nullptr;
+	const APlayerController* Controller = Ship ? Cast<APlayerController>(Ship->GetController()) : nullptr;
+	if (!Ring || !Controller || !Ring->GetTuning().bShootOnButton || !Ring->IsLaunchReady())
 	{
-		Ring->QueueVolley(GetVolleyAimPoints());
+		return;
+	}
+	int32 ViewportWidth = 0;
+	int32 ViewportHeight = 0;
+	Controller->GetViewportSize(ViewportWidth, ViewportHeight);
+	ShootAtViewport(*Controller, FVector2f(ViewportWidth, ViewportHeight));
+}
+
+void UCargoLaunchModule::ShootAtViewport(const APlayerController& Controller, const FVector2f& ViewportSize)
+{
+	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
+	ACargoRing* Ring = Ship ? Ship->GetCargoRing() : nullptr;
+	if (!Ring)
+	{
+		return;
+	}
+	const UShipCargoTuning& Tuning = Ring->GetTuning();
+	const TArray<FShootCandidate> Candidates = Ship->GetTargetingComponent()->FindShootCandidates(Controller, FVector2f(Tuning.ShootAreaHalfSize), Tuning.ShootAreaCornerRatio);
+	if (UCargoReceiverComponent* Target = CargoLaunchTargets::PickShootTarget(Ship->GetActorLocation(), Candidates, ViewportSize * 0.5f, *Ring, Tuning.ShootRangeM * 100.0))
+	{
+		Ring->TryLaunchAt(*Target);
 	}
 }

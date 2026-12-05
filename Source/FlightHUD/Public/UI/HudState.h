@@ -22,7 +22,7 @@ namespace FHudFormat
 	FString Radius(float Distance);
 
 	/** Floor, with thousands separators. */
-	FString Score(float Value);
+	FLIGHTHUD_API FString Score(float Value);
 
 	FString Mult(float Value);
 	FString Ghost(float Value);
@@ -32,6 +32,31 @@ namespace FHudFormat
 
 	/** N NE E SE S SW W NW for a heading. */
 	FString Compass(float Deg);
+
+	/** "MM:SS.sss", to the nearest millisecond; a negative time shows as zero. */
+	FString RoundTime(float Seconds);
+
+	/** "3分", "1分05秒" or "45秒", to the nearest second. */
+	FString TimeLimit(float Seconds);
+}
+
+/**
+ * A title slamming in: it shrinks from the intensity's start scale with an eased fade-in and a trail of copies, then
+ * shakes as it lands. Age is seconds from the slam's start; the banner and the round opening's title share it.
+ */
+namespace FHudSlamIn
+{
+	float Scale(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Age);
+	float FadeIn(const FHudBannerTuning& Tuning, float Age);
+
+	/** Trail copy 1 is nearest the title. */
+	float TrailScale(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Age, int32 Copy);
+
+	/** A trail copy's share of the title's opacity: 0 for a copy not drawn, and for every copy once the title has landed. */
+	float TrailShare(const FHudBannerTuning& Tuning, float Age, int32 Copy);
+
+	/** Design-unit offset; zero outside the shake after the landing. */
+	FVector2f ShakeOffset(const FHudBannerTuning& Tuning, const FHudBannerIntensity& Intensity, float Age);
 }
 
 /** The energy bar's lagged fill. */
@@ -156,27 +181,201 @@ private:
 	void ShowNextPendingEvent(float Dt);
 };
 
-/** The target rings and their acquisition animation. */
-struct FHudAimState
+/** The pop-up title above the combo row: it slams in from large with a trail, shakes as it lands, holds, then fades. */
+struct FHudBannerState
 {
-	TArray<FHudAimRing> Rings;
+	FHudBannerTuning Tuning;
 
-	void Reset() { Rings.Reset(); }
+	/** Unset while no banner is shown. */
+	TOptional<EHudBannerKind> Kind;
+	/** The shown request's word; empty shows the kind's own. */
+	FText Text;
+	float Age = 0.f;
 
-	/** Shows the feed as it is: the feed owns every ring's age. */
-	void Update(TConstArrayView<FHudAimRing> Feed) { Rings = TArray<FHudAimRing>(Feed); }
+	void Reset();
 
-	/** Screen-pixel radius drawn for a projected target, SizeRatio times its size; a non-finite one gets the floor. */
-	static float Radius(float ProjectedRadiusPx, float SizeRatio)
-	{
-		return FMath::IsFinite(ProjectedRadiusPx) ? FMath::Max(12.f, ProjectedRadiusPx * SizeRatio + 6.f) : 12.f;
-	}
+	/** Starts Request from the beginning, replacing any banner shown. */
+	void Show(const FHudBannerRequest& Request);
 
-	static float Scale(float Age);
-	static float Opacity(float Age);
-	static float Spin(float Age);
-	static bool IsLocked(float Age);
+	void Update(float Dt);
+
+	/** The title's scale: the kind's SlamStartScale at the start, 1 once it has landed. */
+	float Scale() const;
+
+	/** The title's opacity; 0 while no banner is shown. */
+	float Opacity() const;
+
+	/** Trail copy 1 is nearest the title. Opacity is 0 for a copy not drawn, and for every copy once the title has landed. */
+	float TrailScale(int32 Copy) const;
+	float TrailOpacity(int32 Copy) const;
+
+	/** Design-unit offset of the title and its trail; zero outside the shake after the landing. */
+	FVector2f ShakeOffset() const;
+
+private:
+	/** The shown kind's intensity; Delivery's while no banner is shown. */
+	const FHudBannerIntensity& Intensity() const;
 };
 
-/** A new session starts from nothing: the combo row, its rows and ghost, and the rings go; the energy bar starts at Energy01. */
-void HudResetForNewSession(FHudComboState& Combo, FHudAimState& Aim, FHudInstrumentState& Instrument, float Energy01);
+/**
+ * The round opening: the shift title and the time limit over the view, then the rest of the HUD fading in. The game
+ * feeds its age every frame, so the opening follows game time and freezes with a pause.
+ */
+struct FHudRoundIntroState
+{
+	FHudRoundIntroTuning Tuning;
+
+	/** The banner's slam motion; the title lands with Tuning.Title's intensity. */
+	FHudBannerTuning Slam;
+
+	/** Seconds since the opening began; unset when the round has none. */
+	TOptional<float> Age;
+	float Duration = 0.f;
+
+	/** The round waits to begin: the rest of the HUD stays hidden for the opening that follows. */
+	bool bRoundWaiting = false;
+
+	void Update(const TOptional<float>& InAge, float InDuration);
+
+	bool IsShown() const;
+
+	float SubtitleOpacity() const;
+
+	float TitleScale() const;
+	float TitleOpacity() const;
+	float TitleTrailScale(int32 Copy) const;
+	float TitleTrailOpacity(int32 Copy) const;
+	FVector2f TitleShakeOffset() const;
+
+	/** The time limit line. */
+	float InfoOpacity() const;
+	float HintOpacity() const;
+
+	/** The rest of the HUD: 0 through the opening, then easing in to 1; 1 without an opening. */
+	float HudReveal() const;
+
+private:
+	/** Eases a part in from Start over Time, times the opening's closing fade; 0 when the opening is not shown. */
+	float PartOpacity(float Start, float Time) const;
+	float ClosingFade() const;
+	float TitleAge() const;
+};
+
+/**
+ * The round's closing: the rest of the HUD fades out, the shift title and the closing message come over the view and
+ * fade out, then the HUD comes back. The game feeds its age every frame, so it follows game time.
+ */
+struct FHudRoundEndState
+{
+	FHudRoundEndTuning Tuning;
+
+	/** The banner's slam motion; the title lands with Tuning.Title's intensity. */
+	FHudBannerTuning Slam;
+
+	/** Seconds since the countdown reached zero; unset before the end. */
+	TOptional<float> Age;
+
+	/** The game moves on after the closing (the flow's ending view), so the rest of the HUD does not come back. */
+	bool bHoldHudHidden = false;
+
+	void Update(const TOptional<float>& InAge) { Age = InAge; }
+
+	bool IsShown() const;
+
+	float SubtitleOpacity() const;
+
+	float TitleScale() const;
+	float TitleOpacity() const;
+	float TitleTrailScale(int32 Copy) const;
+	float TitleTrailOpacity(int32 Copy) const;
+	FVector2f TitleShakeOffset() const;
+
+	float MessageOpacity() const;
+
+	/** The rest of the HUD: 1 before the end, fading out, hidden through the closing, then easing back in to 1. */
+	float HudVisibility() const;
+
+private:
+	/** Eases a part in from Start over Time, times the closing's fade-out; 0 when the closing is not shown. */
+	float PartOpacity(float Start, float Time) const;
+	float ClosingFade() const;
+	float TitleAge() const;
+};
+
+/** How much room the ship has over a speed requirement; it picks the bar's colour. */
+enum class EHudSpeedMargin : uint8
+{
+	/** At or over the threshold plus the risky margin. */
+	Safe,
+	/** Under the threshold plus the risky margin, not yet judged under the threshold. */
+	Risky,
+	/** Judged under the threshold, or under the warning share of a time limit. */
+	Warning,
+};
+
+namespace FHudSpeedMargin
+{
+	EHudSpeedMargin Of(bool bWarning, float Speed, float ThresholdSpeed, float RiskyMarginSpeed);
+
+	/** For a time limit: Fraction is the share of the limit left. */
+	EHudSpeedMargin OfTimeLeft(float Fraction, float SafeFraction, float WarningFraction);
+}
+
+/**
+ * Energy pulses that flow along a fill to its head at one beat per 1 / Rate seconds. They sit Spacing apart, counted
+ * back from the head, so their speed (Spacing * Rate) and the beat do not depend on the fill's length.
+ */
+namespace FHudEnergyFlow
+{
+	/** The x of each pulse's front between TailX and HeadX, nearest the head first. */
+	TArray<float> PulseFronts(float Clock, float Rate, float Spacing, float TailX, float HeadX);
+
+	/** Seconds since the last pulse reached the head. */
+	float SinceArrival(float Clock, float Rate);
+}
+
+/** An opacity that eases out towards shown or hidden and lands there after about FadeTime. */
+struct FHudFade
+{
+	float Opacity = 0.f;
+
+	void Update(bool bShown, float Dt, float FadeTime);
+};
+
+/**
+ * The speed requirement at the top of the HUD. While arming it shows the intro text; while judged, the bar and, under
+ * the threshold, the countdown; once failed, the failure text until the cargo leaves the ship. Each part fades.
+ */
+struct FHudSpeedRequirementState
+{
+	FHudSpeedRequirementTuning Tuning;
+
+	/** The last active requirement; it stays drawn while its parts fade out. */
+	FHudSpeedRequirement Shown;
+	/** The last countdown value, drawn while the countdown fades out. */
+	float ShownGraceLeftS = 0.f;
+	/** Real seconds; drives the fill's blink and its energy flow. */
+	float Clock = 0.f;
+
+	FHudFade Intro;
+	FHudFade Bar;
+	FHudFade Alert;
+	FHudFade Failed;
+
+	void Reset();
+	void Update(const FHudSpeedRequirement& In, float Dt);
+
+	bool IsVisible() const;
+
+	/** Judged under the threshold and not failed yet (or, with a time limit, under the warning share of it): the bar blinks red. */
+	bool IsWarning() const;
+
+	/** The share of the time limit left, 0 to 1; 1 without a limit. */
+	float TimeLeftFraction() const;
+
+	/** The fill's blink while warning; 1 otherwise. */
+	float FillBlinkAlpha() const;
+};
+
+/** A new session starts from nothing: the combo row, its rows and ghost go; the energy bar starts at Energy01. */
+void HudResetForNewSession(FHudComboState& Combo, FHudInstrumentState& Instrument, float Energy01);

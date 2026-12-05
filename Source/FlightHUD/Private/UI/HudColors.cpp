@@ -15,9 +15,6 @@ FHudColors::FHudColors()
 	Line = InkColor.CopyWithNewOpacity(0.75f);
 	Background = Hex(0x050814);
 	Blue = Hex(0x7fd8ff);
-	BluePale = Hex(0xbfe6ff);
-	RingAcquiring = Hex(0x8fe0ff);
-	RingLocked = InkColor;
 	Interrupt = Hex(0xff6b6b);
 	BarTrack = InkColor.CopyWithNewOpacity(0.1f);
 	BarDesired = InkColor.CopyWithNewOpacity(0.3f);

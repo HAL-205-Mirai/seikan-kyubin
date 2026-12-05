@@ -18,11 +18,10 @@ void FSKKBConsoleCommandsSpec::Define()
 
 		const TCHAR* Commands[] =
 		{
-			TEXT("skkb.Aim.InstantLock"),
 			TEXT("skkb.Cargo.ShowPickupSphere"),
+			TEXT("skkb.Cargo.ShowShootArea"),
 			TEXT("skkb.CargoAdd"),
-			TEXT("skkb.CargoField.ShowOrbits"),
-			TEXT("skkb.CargoLaunch"),
+			TEXT("skkb.CargoSources.ShowOrbits"),
 			TEXT("skkb.CargoRemoveAt"),
 			TEXT("skkb.HudDemo"),
 			TEXT("skkb.Light.Debug"),

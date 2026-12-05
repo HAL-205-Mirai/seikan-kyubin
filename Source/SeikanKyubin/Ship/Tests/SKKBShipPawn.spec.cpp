@@ -500,7 +500,7 @@ void FSKKBShipPawnSpec::Define()
 			return;
 		}
 		// Follow at once: the ring's lag would otherwise hide where the resize put it.
-		Ring->PositionLagS = 0.f;
+		Ring->PositionSpringHz = 0.f;
 		Ring->PitchLagS = 0.f;
 		Ring->RollLagS = 0.f;
 		Ring->StepRing(0.f);

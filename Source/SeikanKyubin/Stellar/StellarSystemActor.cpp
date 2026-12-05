@@ -1,13 +1,17 @@
 #include "Stellar/StellarSystemActor.h"
 
+#include "Cargo/CargoReceiverComponent.h"
 #include "Components/SceneComponent.h"
 #include "CoreGlobals.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/MaterialInstance.h"
 #include "Stellar/Planet.h"
+#include "Stellar/PlanetAttributeDefinition.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarOrbitActor.h"
 #include "Stellar/StellarOrbitMath.h"
+#include "Stellar/StellarReadSet.h"
 #include "Stellar/StellarSystemDefinition.h"
 #include "Stellar/StellarValidation.h"
 #include "UObject/UnrealType.h"
@@ -70,7 +74,6 @@ namespace StellarSystemActorPrivate
 
 AStellarSystemActor::AStellarSystemActor()
 {
-	PrimaryActorTick.bCanEverTick = false;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 
@@ -83,6 +86,11 @@ void AStellarSystemActor::RebuildBodies()
 	TGuardValue<ITransaction*> SuppressTransaction(GUndo, nullptr);
 #endif
 	DestroyBodies();
+#if WITH_EDITOR
+	ReadObjects.Reset();
+	StellarReadSet::AddIfValid(ReadObjects, Definition);
+	StellarReadSet::AddIfValid(ReadObjects, PlanetAttributes);
+#endif
 	UWorld* World = GetWorld();
 	if (!Definition || !World || World->bIsTearingDown) return;
 	const FStellarBuildPlan Plan = StellarValidation::BuildPlan(*Definition);
@@ -111,7 +119,11 @@ void AStellarSystemActor::RebuildBodies()
 		const FStarDefinition& Entry = Definition->Stars[Index];
 		const FTransform LocalTransform(Entry.InitialTransform.GetRotation(), Entry.InitialTransform.GetLocation());
 		const FTransform Transform = LocalTransform * RigidTransform;
-		AStar* Star = World->SpawnActor<AStar>(Entry.StarClass.LoadSynchronous(), Transform, SpawnParams);
+		UClass* StarClass = Entry.StarClass.LoadSynchronous();
+#if WITH_EDITOR
+		StellarReadSet::AddIfValid(ReadObjects, StarClass);
+#endif
+		AStar* Star = World->SpawnActor<AStar>(StarClass, Transform, SpawnParams);
 		if (!Star) continue;
 		FStarSpawnParams Params;
 		Params.StarId = Entry.StarId;
@@ -131,7 +143,15 @@ void AStellarSystemActor::RebuildBodies()
 		AStellarOrbitActor* Orbit = FindOrbit(Entry.OrbitId);
 		if (!Orbit) continue;
 		const FTransform Transform(Orbit->GetActorQuat(), Orbit->GetOrbitPosition(Entry.InitialPhaseDeg));
-		APlanet* Planet = World->SpawnActor<APlanet>(Entry.PlanetClass.LoadSynchronous(), Transform, SpawnParams);
+		UClass* PlanetClass = Entry.PlanetClass.LoadSynchronous();
+#if WITH_EDITOR
+		StellarReadSet::AddIfValid(ReadObjects, PlanetClass);
+		if (const APlanet* Defaults = PlanetClass ? PlanetClass->GetDefaultObject<APlanet>() : nullptr)
+		{
+			StellarReadSet::AddIfValid(ReadObjects, Defaults->VisualDefinition);
+		}
+#endif
+		APlanet* Planet = World->SpawnActor<APlanet>(PlanetClass, Transform, SpawnParams);
 		if (!Planet) continue;
 		FPlanetSpawnParams Params;
 		Params.PlanetId = Entry.PlanetId;
@@ -147,6 +167,10 @@ void AStellarSystemActor::RebuildBodies()
 		Params.Stars = Stars;
 		Planet->InitializeFromSystem(Params);
 		StellarSystemActorPrivate::FinishBody(Planet, Transform, Orbit, Entry.PlanetId);
+		if (const FPlanetAttributes* Row = FindPlanetAttributes(Entry.PlanetId))
+		{
+			Planet->GetCargoReceiver()->Configure(Row->Colour, Row->SatisfactionTarget, Planet->GetBodyRadiusCm());
+		}
 		PlanetsById.Add(Entry.PlanetId, Planet);
 		Orbit->Planets.Add(Planet);
 	}
@@ -168,6 +192,21 @@ APlanet* AStellarSystemActor::FindPlanet(FName PlanetId) const
 	return Planet ? Planet->Get() : nullptr;
 }
 
+APlanet* AStellarSystemActor::FindPlanetInWorld(const UWorld* World, FName SystemId, FName PlanetId)
+{
+	for (TActorIterator<AStellarSystemActor> It(World); It; ++It)
+	{
+		if (It->Definition && It->Definition->GetFName() == SystemId)
+		{
+			if (APlanet* Planet = It->FindPlanet(PlanetId))
+			{
+				return Planet;
+			}
+		}
+	}
+	return nullptr;
+}
+
 AStellarOrbitActor* AStellarSystemActor::FindOrbit(FName OrbitId) const
 {
 	const TObjectPtr<AStellarOrbitActor>* Orbit = OrbitsById.Find(OrbitId);
@@ -178,6 +217,11 @@ AStar* AStellarSystemActor::FindStar(FName StarId) const
 {
 	const TObjectPtr<AStar>* Star = StarsById.Find(StarId);
 	return Star ? Star->Get() : nullptr;
+}
+
+const FPlanetAttributes* AStellarSystemActor::FindPlanetAttributes(FName PlanetId) const
+{
+	return PlanetAttributes ? PlanetAttributes->FindAttributes(PlanetId) : nullptr;
 }
 
 void AStellarSystemActor::PostRegisterAllComponents()
@@ -206,12 +250,18 @@ void AStellarSystemActor::UnregisterAllComponents(bool bForReregister)
 }
 
 #if WITH_EDITOR
+bool AStellarSystemActor::DependsOn(const UObject* Object) const
+{
+	return StellarReadSet::IsAffectedByAny(Object, ReadObjects);
+}
+
 void AStellarSystemActor::PostEditChangeProperty(FPropertyChangedEvent& Event)
 {
 	Super::PostEditChangeProperty(Event);
 	if (GetWorld() && GetWorld()->WorldType == EWorldType::Editor &&
 		!(Event.ChangeType & EPropertyChangeType::Interactive) &&
-		Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(AStellarSystemActor, Definition))
+		(Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(AStellarSystemActor, Definition) ||
+			Event.GetPropertyName() == GET_MEMBER_NAME_CHECKED(AStellarSystemActor, PlanetAttributes)))
 	{
 		RebuildBodies();
 	}

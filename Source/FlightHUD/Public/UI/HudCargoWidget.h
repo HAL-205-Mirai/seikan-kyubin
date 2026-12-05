@@ -20,8 +20,14 @@ private:
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo ValueFont;
 
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName ValueFontRole = TEXT("NumberLarge");
+
 	UPROPERTY(EditAnywhere, Category = "HUD|Font")
 	FSlateFontInfo LabelFont;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Font", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName LabelFontRole = TEXT("Tag");
 
 	/** Design units; the design scale applies, the slot's stretch does not. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Line", meta = (ClampMin = 0))

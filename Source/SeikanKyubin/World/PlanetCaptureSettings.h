@@ -13,12 +13,6 @@ struct FPlanetCaptureTuning
 	/** The capture sphere's radius over the planet's body radius; a larger sphere starts the capture earlier. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta=(ClampMin="0")) float CaptureRadiusScale = 1.1f;
 
-	/** cm/s² on a captured cargo's speed: 0 keeps the speed it came in with, above 0 speeds it up, below slows it. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) float AccelerationCmS2 = 0.f;
-
-	/** The speed a negative AccelerationCmS2 cannot slow a captured cargo below, so it always reaches the surface. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta=(ClampMin="1")) float MinimumSpeedCmS = 100.f;
-
 	/** Seconds the surface impulse ring takes to spread out and fade away after the cargo hits. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta=(ClampMin="0.01")) float ImpulseDurationS = 1.f;
 
@@ -37,12 +31,6 @@ struct FPlanetCaptureOverrides
 
 	UPROPERTY(EditAnywhere, meta=(InlineEditConditionToggle)) bool bOverride_CaptureRadiusScale = false;
 	UPROPERTY(EditAnywhere, meta=(EditCondition="bOverride_CaptureRadiusScale", ClampMin="0")) float CaptureRadiusScale = 1.1f;
-
-	UPROPERTY(EditAnywhere, meta=(InlineEditConditionToggle)) bool bOverride_AccelerationCmS2 = false;
-	UPROPERTY(EditAnywhere, meta=(EditCondition="bOverride_AccelerationCmS2")) float AccelerationCmS2 = 0.f;
-
-	UPROPERTY(EditAnywhere, meta=(InlineEditConditionToggle)) bool bOverride_MinimumSpeedCmS = false;
-	UPROPERTY(EditAnywhere, meta=(EditCondition="bOverride_MinimumSpeedCmS", ClampMin="1")) float MinimumSpeedCmS = 100.f;
 
 	UPROPERTY(EditAnywhere, meta=(InlineEditConditionToggle)) bool bOverride_ImpulseDurationS = false;
 	UPROPERTY(EditAnywhere, meta=(EditCondition="bOverride_ImpulseDurationS", ClampMin="0.01")) float ImpulseDurationS = 1.f;
@@ -64,8 +52,6 @@ struct FPlanetCaptureOverrides
 			}
 		};
 		Pick(bOverride_CaptureRadiusScale, CaptureRadiusScale, Shared.CaptureRadiusScale);
-		Pick(bOverride_AccelerationCmS2, AccelerationCmS2, Shared.AccelerationCmS2);
-		Pick(bOverride_MinimumSpeedCmS, MinimumSpeedCmS, Shared.MinimumSpeedCmS);
 		Pick(bOverride_ImpulseDurationS, ImpulseDurationS, Shared.ImpulseDurationS);
 		Pick(bOverride_ImpulseMaxAngleDeg, ImpulseMaxAngleDeg, Shared.ImpulseMaxAngleDeg);
 		Pick(bOverride_ImpulseWidthDeg, ImpulseWidthDeg, Shared.ImpulseWidthDeg);

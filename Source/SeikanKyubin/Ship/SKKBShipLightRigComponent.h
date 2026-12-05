@@ -7,6 +7,7 @@
 
 class UCameraComponent;
 class UDirectionalLightComponent;
+class UMaterialParameterCollection;
 class UPrimitiveComponent;
 class USKKBShipLightRigSettings;
 
@@ -42,6 +43,9 @@ private:
 	UDirectionalLightComponent* MakeLight(FName Name, bool bCastShadows);
 	FSKKBShipLightRigInput GatherInput(float DeltaTime);
 
+	/** 0 (the rig as it is) without a collection or its parameter; 1 hands the ship to the menu studio's lights. */
+	float ReadMenuLightWeight() const;
+
 #if !UE_BUILD_SHIPPING
 	/** skkb.Light.Solo: hides the other rig lights, and takes the model off the stars' channel 0 for a rig light alone. */
 	void ApplySolo();
@@ -58,6 +62,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UDirectionalLightComponent> RimLight;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> MenuCollection;
 
 	/** The fill and the rim turn with it. */
 	UPROPERTY(Transient)

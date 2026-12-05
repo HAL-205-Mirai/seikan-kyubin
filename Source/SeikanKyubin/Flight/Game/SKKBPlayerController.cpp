@@ -1,6 +1,15 @@
 #include "Flight/Game/SKKBPlayerController.h"
 
+#include "Delivery/Orders/CargoRule.h"
+#include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Presentation/DeliveryHudBanner.h"
+#include "Delivery/Presentation/DeliveryHudObjective.h"
+#include "Delivery/Round/DeliveryEventsComponent.h"
+#include "Delivery/Round/OrderRuleComponent.h"
+#include "Flight/Game/SKKBGameState.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "Engine/LocalPlayer.h"
+#include "GameFramework/GameStateBase.h"
 #include "Engine/GameInstance.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -12,7 +21,6 @@
 #include "Score/SKKBScoreComponent.h"
 #include "Score/SKKBScoreHud.h"
 #include "Cargo/CargoRing.h"
-#include "Cargo/CargoTargetingComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipReasons.h"
 
@@ -57,6 +65,12 @@ void ASKKBPlayerController::BeginPlay()
 	{
 		return;
 	}
+	const AGameStateBase* GameState = GetWorld()->GetGameState();
+	if (UDeliveryEventsComponent* Events = GameState ? GameState->FindComponentByClass<UDeliveryEventsComponent>() : nullptr)
+	{
+		DeliveryEvents = Events;
+		DeliveryFactHandle = Events->OnFact.AddUObject(this, &ASKKBPlayerController::HandleDeliveryFact);
+	}
 	if (UFlightGraphicsSettings* Graphics = GetFlightGraphicsSettings())
 	{
 		Graphics->EnsureApplied();
@@ -69,6 +83,23 @@ void ASKKBPlayerController::BeginPlay()
 	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
 		Subsystem->AddMappingContext(GlobalContext, InputPriority::Global);
+	}
+}
+
+void ASKKBPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UDeliveryEventsComponent* Events = DeliveryEvents.Get())
+	{
+		Events->OnFact.Remove(DeliveryFactHandle);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ASKKBPlayerController::HandleDeliveryFact(const FDeliveryFact& Fact)
+{
+	if (const TOptional<FHudBannerRequest> Banner = DeliveryHudBanner::ForFact(Fact, GetPawn()))
+	{
+		PendingHudBanners.Add(*Banner);
 	}
 }
 
@@ -129,15 +160,53 @@ void ASKKBPlayerController::SetupInputComponent()
 	}
 }
 
+namespace SKKBPlayerControllerHud
+{
+	/** The rule of the cargo Ship carries, as the HUD bar shows it; inactive without one. */
+	FHudSpeedRequirement SpeedRequirementOf(const APawn& Ship)
+	{
+		const ASKKBGameState* GameState = Ship.GetWorld()->GetGameState<ASKKBGameState>();
+		const UOrderRuleComponent* Rules = GameState ? GameState->GetOrderRules() : nullptr;
+		const UCargoRule* Carried = Rules ? Rules->FindCarriedRule(Ship) : nullptr;
+		return Carried ? Carried->HudRequirement() : FHudSpeedRequirement();
+	}
+
+	/** The special objective of the order Ship carries; hidden without one. */
+	FHudObjectiveText ObjectiveTextOf(const APawn& Ship)
+	{
+		const ASKKBGameState* GameState = Ship.GetWorld()->GetGameState<ASKKBGameState>();
+		const UOrderRuleComponent* Rules = GameState ? GameState->GetOrderRules() : nullptr;
+		const UDeliveryOrder* Carried = Rules ? Rules->FindCarriedOrder(Ship) : nullptr;
+		return Carried ? DeliveryHudObjective::ForOrder(*Carried) : FHudObjectiveText();
+	}
+}
+
 void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 {
 	Out.Mode = bAimHeld ? EHudMode::Aiming : EHudMode::Flight;
+	Out.NewBanners = MoveTemp(PendingHudBanners);
+	if (const ASKKBGameState* GameState = GetWorld()->GetGameState<ASKKBGameState>())
+	{
+		const UGameRoundClockComponent& RoundClock = *GameState->GetGameRoundClock();
+		Out.RoundTimeLeftS = RoundClock.GetTimeLeftS();
+		Out.RoundDurationS = RoundClock.GetRoundDurationS();
+		Out.RoundIntroAgeS = RoundClock.GetIntroAgeS();
+		Out.RoundIntroDurationS = RoundClock.GetIntroDurationS();
+		Out.RoundEndAgeS = RoundClock.GetEndAgeS();
+		Out.bRoundWaiting = RoundClock.IsWaitingForRound();
+		Out.bRoundEndHoldsHudHidden = GameState->IsViewFlowRunning();
+	}
 	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
 	{
 		const FFlightTelemetry Telemetry = Ship->GetTelemetry();
 		Out.HeadingDeg = Telemetry.HeadingDeg;
 		Out.Speed = Telemetry.SpeedMs;
 		Out.ShipWorldZM = float(Ship->GetActorLocation().Z / 100.0);
+	}
+	if (const APawn* PlayerShip = GetPawn())
+	{
+		Out.SpeedRequirement = SKKBPlayerControllerHud::SpeedRequirementOf(*PlayerShip);
+		Out.Objective = SKKBPlayerControllerHud::ObjectiveTextOf(*PlayerShip);
 	}
 	if (const ASKKBShipPawn* SKKBShip = Cast<ASKKBShipPawn>(GetPawn()))
 	{
@@ -152,10 +221,6 @@ void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 		{
 			Out.CargoCount = Ring->GetHeldCount();
 			Out.CargoMax = Ring->GetCapacity();
-		}
-		for (const FCargoTarget& Target : SKKBShip->GetTargetingComponent()->GetTargets())
-		{
-			Out.Rings.Add(FHudAimRing{ Target.ScreenPos, Target.ProjectedRadiusPx, Target.AgeS });
 		}
 	}
 }

@@ -2,10 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Delivery/Round/DeliveryFact.h"
 #include "Score/ScoreComboRules.h"
 #include "Score/SKKBScoreTuning.h"
 #include "SKKBScoreComponent.generated.h"
 
+class UDeliveryEventsComponent;
+class UGameRoundClockComponent;
 class UPrimitiveComponent;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogSKKBScore, Log, All);
@@ -141,9 +144,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Score")
 	FSKKBScoreSnapshot GetSnapshot() const;
 
-	/** Counts one delivery; it is applied at the next step. #14 calls this. */
+	/** Counts one delivery without a fact; it is applied at the next step. */
 	UFUNCTION(BlueprintCallable, Category = "Score")
 	void NotifyDelivery();
+
+	/** Counts one delivery that carries its fact; it is applied at the next step. */
+	void NotifyDelivery(const FDeliveryFact& Fact);
+
+	/** Counts a Cargo.Delivered fact of the owner ship; every other fact is ignored. */
+	void HandleDeliveryFact(const FDeliveryFact& Fact);
 
 	/** Settles the open combo now, or right after the running publication; no-op on a closed combo. */
 	UFUNCTION(BlueprintCallable, Category = "Score")
@@ -187,6 +196,8 @@ public:
 	const TSoftObjectPtr<USKKBScoreTuning>& GetTuningAssetForTest() const;
 
 	const TSet<int32>& GetLatchedBodyIdsForTest() const { return State.LatchedBodyIds; }
+
+	const TArray<FDeliveryFact>& GetPendingDeliveriesForTest() const { return PendingDeliveries; }
 #endif
 
 protected:
@@ -211,8 +222,13 @@ private:
 	/** The numbers the rules read this step: the asset's when it loaded, else the C++ defaults. */
 	FSKKBScoreParams GetParams() const;
 
-	/** One rules step from Sample, then the publication. Dt <= 0 consumes nothing. */
+	/** One rules step from Sample, then the publication. Dt <= 0 consumes nothing; a step in the round opening drops its input. */
 	void StepWithSample(const FSKKBScoreSample& Sample, float Dt);
+
+	/** Contacts and positions from the round opening would otherwise score or interrupt at the first step after it. */
+	void DropPendingInput();
+
+	TArray<FScoreDelivery> TakePendingDeliveries(const FSKKBScoreParams& Params);
 
 	FSKKBScoreSnapshot MakeSnapshot() const;
 
@@ -254,8 +270,15 @@ private:
 
 	TArray<FSKKBScoreNotice> Notices;
 
-	/** The delivery count waiting for the next step. */
-	int32 PendingDeliveries = 0;
+	/** The deliveries waiting for the next step; the rules read each one's cargo scale and rule penalty. */
+	TArray<FDeliveryFact> PendingDeliveries;
+
+	TWeakObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
+	FDelegateHandle DeliveryFactHandle;
+
+	/** No step scores outside its round's play; its end settles the open combo. */
+	TWeakObjectPtr<UGameRoundClockComponent> RoundClock;
+	FDelegateHandle RoundEndedHandle;
 
 	/** A planet contact that interrupts at the next step. */
 	bool bPendingPlanetHit = false;

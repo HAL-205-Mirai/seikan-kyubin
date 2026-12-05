@@ -1,22 +1,16 @@
 #include "Cargo/CargoTargetingComponent.h"
 
+#include "Cargo/CargoReceiverComponent.h"
+#include "Cargo/CargoReceiverSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CoreGlobals.h"
-#include "Flight/Game/SKKBPlayerController.h"
-#include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
-#include "Ship/SKKBShipPawn.h"
-#include "UI/HudTypes.h"
 #include "EngineUtils.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
 
 namespace CargoTargetingPrivate
 {
-	TAutoConsoleVariable<int32> CVarInstantLock(
-		TEXT("skkb.Aim.InstantLock"), 0,
-		TEXT("1: a planet that enters the TRACK frame is locked at once, without the one-second acquisition."));
-
 	template <typename TBody>
 	CargoTargeting::FSphere SphereOf(const TBody& Body)
 	{
@@ -24,7 +18,7 @@ namespace CargoTargetingPrivate
 	}
 
 	// ponytail: every body of every system, rebuilt per target; planets are few. Collect once per frame if that grows.
-	TArray<CargoTargeting::FSphere> CollectOccluders(UWorld* World, const APlanet& Target)
+	TArray<CargoTargeting::FSphere> CollectOccluders(UWorld* World, const AActor& TargetOwner)
 	{
 		TArray<CargoTargeting::FSphere> Occluders;
 		for (const AStar* Star : TActorRange<AStar>(World))
@@ -33,7 +27,7 @@ namespace CargoTargetingPrivate
 		}
 		for (const APlanet* Planet : TActorRange<APlanet>(World))
 		{
-			if (Planet != &Target)
+			if (Planet != &TargetOwner)
 			{
 				Occluders.Add(SphereOf(*Planet));
 			}
@@ -42,11 +36,10 @@ namespace CargoTargetingPrivate
 	}
 }
 
-bool CargoTargeting::IsInsideAimFrame(const FVector2f& ScreenPx, const FVector2f& ViewportPx)
+bool CargoTargeting::IsInsideShootArea(const FVector2f& ScreenPx, const FVector2f& ViewportPx, const FVector2f& HalfSizeRatio, const float CornerRatio)
 {
-	const float S = FMath::Min(ViewportPx.X / FHudMetrics::DesignW, ViewportPx.Y / FHudMetrics::DesignH);
-	const FVector2f Half = FVector2f(FHudAimFrame::HalfWidth, FHudAimFrame::HalfHeight) * S;
-	const float Corner = FHudAimFrame::Corner * S;
+	const FVector2f Half = ViewportPx * HalfSizeRatio;
+	const float Corner = CornerRatio * ViewportPx.Y;
 	const FVector2f FromCentre = (ScreenPx - ViewportPx * 0.5f).GetAbs();
 	if (FromCentre.X > Half.X || FromCentre.Y > Half.Y)
 	{
@@ -86,14 +79,6 @@ bool CargoTargeting::IsOccluded(const FVector& Eye, const FSphere& Target, TCons
 	return false;
 }
 
-float CargoTargeting::ProjectedRadiusPx(const FVector& ViewPos, const double Radius, const float HorizontalFovDeg, const float ViewportWidthPx)
-{
-	const double FocalPx = 0.5 * ViewportWidthPx / FMath::Tan(FMath::DegreesToRadians(0.5 * HorizontalFovDeg));
-	const double RadiusSquared = FMath::Square(Radius);
-	return static_cast<float>(FocalPx * Radius * FMath::Sqrt(ViewPos.SizeSquared() - RadiusSquared)
-		/ (FMath::Square(ViewPos.X) - RadiusSquared));
-}
-
 FVector2f CargoTargeting::SilhouetteCentrePx(const FVector2f& CentrePx, const FVector2f& ViewportPx, const FVector& ViewPos, const double Radius)
 {
 	const double DepthSquared = FMath::Square(ViewPos.X);
@@ -102,47 +87,25 @@ FVector2f CargoTargeting::SilhouetteCentrePx(const FVector2f& CentrePx, const FV
 	return ViewportCentre + (CentrePx - ViewportCentre) * OutwardScale;
 }
 
-UCargoTargetingComponent::UCargoTargetingComponent()
+TArray<FShootCandidate> UCargoTargetingComponent::FindShootCandidates(const APlayerController& Controller, const FVector2f& HalfSizeRatio, const float CornerRatio) const
 {
-	PrimaryComponentTick.bCanEverTick = true;
-	// The camera manager updates between TG_PostPhysics and this group, so the rings use the view this frame renders.
-	PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
-}
-
-void UCargoTargetingComponent::TickComponent(const float DeltaTime, const ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
-{
-	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-
-	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner());
-	const ASKKBPlayerController* Controller = Ship ? Cast<ASKKBPlayerController>(Ship->GetController()) : nullptr;
-	if (!Controller || !Controller->IsAimHeld() || !Controller->PlayerCameraManager)
+	TArray<FShootCandidate> Candidates;
+	const UCargoReceiverSubsystem* Receivers = GetWorld()->GetSubsystem<UCargoReceiverSubsystem>();
+	if (!Receivers || !Controller.PlayerCameraManager)
 	{
-		Targets.Reset();
-		return;
+		return Candidates;
 	}
-	RefreshTargets(*Controller, DeltaTime);
-}
-
-void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controller, const float DeltaTime)
-{
 	const APlayerCameraManager& Camera = *Controller.PlayerCameraManager;
 	const FVector Eye = Camera.GetCameraLocation();
 	const FRotator ViewRotation = Camera.GetCameraRotation();
-	const float FovDeg = Camera.GetFOVAngle();
 	int32 ViewportWidth = 0;
 	int32 ViewportHeight = 0;
 	Controller.GetViewportSize(ViewportWidth, ViewportHeight);
 	const FVector2f ViewportPx(ViewportWidth, ViewportHeight);
-	const float StartAgeS = CargoTargetingPrivate::CVarInstantLock.GetValueOnGameThread() != 0 ? FCargoTarget::LockAgeS : 0.f;
 
-	TArray<FCargoTarget> Next;
-	for (APlanet* Planet : TActorRange<APlanet>(GetWorld()))
+	for (UCargoReceiverComponent* Receiver : Receivers->GetReceivers())
 	{
-		if (Next.Num() >= MaxTargets)
-		{
-			break;
-		}
-		const CargoTargeting::FSphere Target = CargoTargetingPrivate::SphereOf(*Planet);
+		const CargoTargeting::FSphere Target{ Receiver->GetComponentLocation(), Receiver->SurfaceRadiusCm };
 		const FVector ViewPos = ViewRotation.UnrotateVector(Target.Centre - Eye);
 		FVector2D CentrePx;
 		if (ViewPos.X <= Target.Radius + GNearClippingPlane
@@ -150,18 +113,12 @@ void UCargoTargetingComponent::RefreshTargets(const APlayerController& Controlle
 		{
 			continue;
 		}
-		const FVector2f RingCentrePx = CargoTargeting::SilhouetteCentrePx(FVector2f(CentrePx), ViewportPx, ViewPos, Target.Radius);
-		if (!CargoTargeting::IsInsideAimFrame(RingCentrePx, ViewportPx)
-			|| CargoTargeting::IsOccluded(Eye, Target, CargoTargetingPrivate::CollectOccluders(GetWorld(), *Planet)))
+		const FVector2f ScreenPos = CargoTargeting::SilhouetteCentrePx(FVector2f(CentrePx), ViewportPx, ViewPos, Target.Radius);
+		if (CargoTargeting::IsInsideShootArea(ScreenPos, ViewportPx, HalfSizeRatio, CornerRatio)
+			&& !CargoTargeting::IsOccluded(Eye, Target, CargoTargetingPrivate::CollectOccluders(GetWorld(), *Receiver->GetOwner())))
 		{
-			continue;
+			Candidates.Add({ Receiver, ScreenPos });
 		}
-		const FCargoTarget* Tracked = Targets.FindByPredicate([Planet](const FCargoTarget& Existing) { return Existing.Planet == Planet; });
-		Next.Add({
-			Planet,
-			Tracked ? Tracked->AgeS + DeltaTime : StartAgeS,
-			RingCentrePx,
-			CargoTargeting::ProjectedRadiusPx(ViewPos, Target.Radius, FovDeg, ViewportPx.X) });
 	}
-	Targets = MoveTemp(Next);
+	return Candidates;
 }

@@ -40,7 +40,7 @@ struct FLIGHTHUD_API FHudPreviewFrame
 {
 	GENERATED_BODY()
 
-	/** Aiming shows the crosshair, the TRACK frame and two demo rings. */
+	/** Aiming shows the crosshair. */
 	UPROPERTY(EditAnywhere, Category = "HUD")
 	EHudMode Mode = EHudMode::Aiming;
 
@@ -82,11 +82,47 @@ struct FLIGHTHUD_API FHudPreviewFrame
 
 	UPROPERTY(EditAnywhere, Category = "HUD")
 	FString Status = TEXT("PREVIEW");
+
+	UPROPERTY(EditAnywhere, Category = "HUD", meta = (ClampMin = 0))
+	float RoundTimeLeftS = 134.221f;
+
+	/** Shows the speed requirement bar at Speed against RequirementThreshold. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement")
+	bool bSpeedRequirement = true;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	float RequirementThreshold = 75.f;
+
+	/** Shows the warning: the bar blinks red and the countdown shows this many seconds. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	bool bRequirementWarning = true;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement && bRequirementWarning", ClampMin = 0))
+	float RequirementGraceLeftS = 3.2f;
+
+	/** Shows the intro text before the judging starts, in place of the bar. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	bool bRequirementArming = false;
+
+	/** Shows the failure text in place of the bar. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	bool bRequirementFailed = false;
+
+	/** Shows the bar as a time limit countdown instead of a speed requirement. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	bool bRequirementTimeLimit = false;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement && bRequirementTimeLimit", ClampMin = 1))
+	float RequirementTimeLimitS = 30.f;
+
+	/** The share of the time limit left. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement && bRequirementTimeLimit", ClampMin = 0, ClampMax = 1))
+	float RequirementTimeLeftFraction = 1.f;
 };
 
 /**
  * The delivery HUD root. It owns the frame data, the animation state and the font every element shares.
- * The elements are UHudElementWidgets placed in this widget's tree; they paint and read, this widget ticks.
+ * The elements are UHudElementWidget instances placed in this widget's tree; they paint and read, this widget ticks.
  */
 UCLASS()
 class FLIGHTHUD_API UFlightHUDWidget : public UUserWidget
@@ -121,6 +157,32 @@ public:
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewReset();
 
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerPickup();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerDelivery();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerPerfectDelivery();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerRulePickup();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerRuleFailedDelivery();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerTimeLimitPickup();
+
+	/** Plays a 5 s round opening and the HUD's reveal after it, with Preview Frame's round time as the time limit. */
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewRoundIntro();
+
+	/** Plays the round's closing: the HUD fading out, the closing title and message, and the HUD coming back. */
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewRoundEnd();
+
 	/** Turns on or off a 6 s sweep: heading through 360, each column's value across its scale and 10 % past both ends. */
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewSweepReadouts();
@@ -131,12 +193,24 @@ public:
 	const FHudFrameInput& GetFrame() const { return Frame; }
 	const FHudComboState& GetCombo() const { return Combo; }
 	const FHudInstrumentState& GetInstrument() const { return Instrument; }
-	const FHudAimState& GetAim() const { return Aim; }
+	const FHudBannerState& GetBanner() const { return Banner; }
+	const FHudSpeedRequirementState& GetSpeedRequirement() const { return SpeedRequirement; }
+	const FHudRoundIntroState& GetRoundIntro() const { return RoundIntro; }
+	const FHudRoundEndState& GetRoundEnd() const { return RoundEnd; }
+
+	/** The opacity of every element that follows the round: the opening's reveal times the closing's visibility. */
+	float GetHudReveal() const { return RoundIntro.HudReveal() * RoundEnd.HudVisibility(); }
 	const FHudMetrics& GetMetrics() const { return Metrics; }
 	const UHudScoreWidget* GetScoreWidget() const { return Score; }
 
 	/** FontInfo with the HUD font as its family; the engine font when Font is not set. */
 	FSlateFontInfo WithHudFace(FSlateFontInfo FontInfo) const;
+
+	/**
+	 * FontInfo with the family and typeface that a style gives Role; size, letter spacing and outline stay. This HUD has
+	 * no styles: every role, and no role, gives the HUD font.
+	 */
+	virtual FSlateFontInfo WithRoleFace(FSlateFontInfo FontInfo, FName Role) const;
 
 	/** The UMG designer never ticks a widget (Widget.h:1032), so the elements call this from their paint; it runs once a frame. */
 	void TickInDesigner();
@@ -161,13 +235,18 @@ private:
 	FHudFrameInput GatherFrameInput(float DeltaTime);
 	FHudFrameInput GatherDemoInput() const;
 	FHudFrameInput GatherFixedPreviewInput() const;
-	void AddDemoRings(FHudFrameInput& In, float AcquiringAge) const;
 
 	void QueuePreviewEvent(const FHudEventLine& Line);
 	void QueuePreviewSettle(bool bInterrupt);
 
 	UPROPERTY(EditAnywhere, Category = "HUD|Theme")
 	TObjectPtr<UFont> Font;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Theme", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName ModeTextFontRole = TEXT("Hint");
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Theme", meta = (GetOptions = "SeikanKyubin.SKKBFlightHUDWidget.GetFontRoleNames"))
+	FName StatusTextFontRole = TEXT("Hint");
 
 	UPROPERTY(EditAnywhere, Category = "HUD|Height")
 	EHudHeightMode HeightMode = EHudHeightMode::Offset;
@@ -193,13 +272,21 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UHudScoreWidget> Score;
 
-	/** Size and colour are set on the text block; its family is replaced with the HUD font. */
+	/** Size and colour are set on the text block; its family is replaced with the family of Mode Text Font Role. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> ModeText;
 
-	/** Size and colour are set on the text block; its family is replaced with the HUD font. */
+	/** Size and colour are set on the text block; its family is replaced with the family of Status Text Font Role. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusText;
+
+	/** The carried order's special objective, first line; the blueprint owns its place, size and colour. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ObjectiveTitleText;
+
+	/** The carried order's special objective, second line. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ObjectiveDetailText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UHudDataSource> DataSource;
@@ -209,7 +296,10 @@ private:
 
 	FHudInstrumentState Instrument;
 	FHudComboState Combo;
-	FHudAimState Aim;
+	FHudBannerState Banner;
+	FHudSpeedRequirementState SpeedRequirement;
+	FHudRoundIntroState RoundIntro;
+	FHudRoundEndState RoundEnd;
 
 	float DemoTime = 0.f;
 	float LastDemoTime = 0.f;
@@ -218,10 +308,13 @@ private:
 	/** Preview button state: a small combo of its own, added on top of Preview Frame. */
 	TArray<FHudEventLine> PendingPreviewEvents;
 	TOptional<FHudSettle> PendingPreviewSettle;
+	TArray<FHudBannerRequest> PendingPreviewBanners;
 	float PreviewPool = 0.f;
 	float PreviewMult = 1.f;
 	float PreviewComboTimeLeft = 0.f;
 	float PreviewBankedScore = 0.f;
 	bool bPreviewSweep = false;
 	float PreviewSweepTime = 0.f;
+	TOptional<float> PreviewRoundIntroAge;
+	TOptional<float> PreviewRoundEndAge;
 };

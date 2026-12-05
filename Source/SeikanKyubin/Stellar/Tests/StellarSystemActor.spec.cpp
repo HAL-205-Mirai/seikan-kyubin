@@ -16,6 +16,8 @@ void AStellarBeginPlayProbe::BeginPlay()
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
+#include "AssetRegistry/AssetData.h"
+#include "Cargo/CargoReceiverComponent.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/Engine.h"
@@ -24,6 +26,7 @@ void AStellarBeginPlayProbe::BeginPlay()
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/WorldSettings.h"
+#include "Stellar/PlanetAttributeDefinition.h"
 #include "Stellar/PlanetVisualDefinition.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarOrbitActor.h"
@@ -196,6 +199,27 @@ void FStellarSystemActorSpec::Define()
 		TestTrue(TEXT("own visual kept"), WithOwnVisual->VisualId.IsNone());
 	});
 
+	It("configures a planet's cargo receiver from its attributes row and leaves a planet without a row at None", [this]()
+	{
+		UPlanetAttributeDefinition* Attributes = NewObject<UPlanetAttributeDefinition>();
+		Attributes->System = Definition;
+		FPlanetAttributes& Row = Attributes->Planets.AddDefaulted_GetRef();
+		Row.PlanetId = TEXT("planet-0");
+		Row.Colour = EPlanetColour::Green;
+		Row.SatisfactionTarget = 4;
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
+		System->PlanetAttributes = Attributes;
+		System->RebuildBodies();
+		APlanet* WithRow = System->FindPlanet(TEXT("planet-0"));
+		APlanet* WithoutRow = System->FindPlanet(TEXT("planet-1"));
+		if (!TestNotNull(TEXT("planet with a row"), WithRow) || !TestNotNull(TEXT("planet without a row"), WithoutRow)) return;
+		const UCargoReceiverComponent* Receiver = WithRow->GetCargoReceiver();
+		TestEqual(TEXT("colour"), Receiver->Colour, EPlanetColour::Green);
+		TestEqual(TEXT("target"), Receiver->SatisfactionTarget, 4);
+		TestEqual(TEXT("surface radius"), Receiver->SurfaceRadiusCm, WithRow->GetBodyRadiusCm());
+		TestEqual(TEXT("no row, no colour"), WithoutRow->GetCargoReceiver()->Colour, EPlanetColour::None);
+	});
+
 	It("rebuilds world line points after a completed editor transform edit", [this]()
 	{
 		Definition->OrbitLineMaterial = NewObject<UMaterialInstanceConstant>();
@@ -265,21 +289,112 @@ void FStellarSystemActorSpec::Define()
 		TestTrue(TEXT("distinct instances"), A->FindPlanet(TEXT("planet-0")) != Shared->FindPlanet(TEXT("planet-0")));
 	});
 
-	It("rebuilds all systems for visual edits and removes its delegate on world cleanup", [this]()
+	It("rebuilds only the systems that use the visual and removes its delegate on world cleanup", [this]()
 	{
+		FStellarScopedPlanetVisual UsedVisual(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
 		AStellarSystemActor* A = StellarSystemActorTest::MakeSystem(World, Definition);
-		AStellarSystemActor* B = StellarSystemActorTest::MakeSystem(World, StellarSystemActorTest::MakeDefinition());
+		UStellarSystemDefinition* WithoutPlanets = StellarSystemActorTest::MakeDefinition();
+		WithoutPlanets->Planets.Reset();
+		AStellarSystemActor* B = StellarSystemActorTest::MakeSystem(World, WithoutPlanets);
+		TestTrue(TEXT("A depends on the visual"), A->DependsOn(UsedVisual.Visual.Get()));
+		TestFalse(TEXT("B does not"), B->DependsOn(UsedVisual.Visual.Get()));
 		APlanet* OldA = A->FindPlanet(TEXT("planet-0"));
-		APlanet* OldB = B->FindPlanet(TEXT("planet-0"));
-		UPlanetVisualDefinition* Visual = NewObject<UPlanetVisualDefinition>();
+		AStar* OldB = B->FindStar(TEXT("star-0"));
 		FPropertyChangedEvent Event(nullptr, EPropertyChangeType::ValueSet);
-		Visual->PostEditChangeProperty(Event);
-		TestTrue(TEXT("A rebuilt for visual"), A->FindPlanet(TEXT("planet-0")) != OldA);
-		TestTrue(TEXT("B rebuilt for visual"), B->FindPlanet(TEXT("planet-0")) != OldB);
+
+		UPlanetVisualDefinition* Unrelated = NewObject<UPlanetVisualDefinition>();
+		Unrelated->PostEditChangeProperty(Event);
+		TestTrue(TEXT("A kept for an unrelated visual"), A->FindPlanet(TEXT("planet-0")) == OldA);
+
+		UsedVisual.Visual->PostEditChangeProperty(Event);
+		TestTrue(TEXT("A rebuilt for its visual"), A->FindPlanet(TEXT("planet-0")) != OldA);
+		TestTrue(TEXT("B kept"), B->FindStar(TEXT("star-0")) == OldB);
 		UStellarSystemSubsystem* Subsystem = World->GetSubsystem<UStellarSystemSubsystem>();
 		TestTrue(TEXT("delegate bound"), FCoreUObjectDelegates::OnObjectPropertyChanged.IsBoundToObject(Subsystem));
 		World->CleanupWorld();
 		TestFalse(TEXT("delegate removed"), FCoreUObjectDelegates::OnObjectPropertyChanged.IsBoundToObject(Subsystem));
+	});
+
+	It("rebuilds a system when its read asset is removed", [this]()
+	{
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
+		APlanet* Original = System->FindPlanet(TEXT("planet-0"));
+		if (!TestNotNull(TEXT("planet before the removal"), Original)) return;
+
+		World->GetSubsystem<UStellarSystemSubsystem>()->HandleAssetRemoved(FAssetData(Definition));
+
+		APlanet* Rebuilt = System->FindPlanet(TEXT("planet-0"));
+		if (!TestNotNull(TEXT("planet after the removal"), Rebuilt)) return;
+		TestTrue(TEXT("the registry holds a different actor"), Rebuilt != Original);
+	});
+
+	It("keeps the bodies when an unrelated asset is removed", [this]()
+	{
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
+		APlanet* Original = System->FindPlanet(TEXT("planet-0"));
+		UStellarSystemSubsystem* Subsystem = World->GetSubsystem<UStellarSystemSubsystem>();
+
+		Subsystem->HandleAssetRemoved(FAssetData(StellarSystemActorTest::MakeDefinition()));
+		Subsystem->HandleAssetRemoved(FAssetData());
+
+		TestTrue(TEXT("the planet is kept"), System->FindPlanet(TEXT("planet-0")) == Original);
+	});
+
+	It("keeps the bodies when a body's own component is replaced", [this]()
+	{
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
+		APlanet* Original = System->FindPlanet(TEXT("planet-0"));
+		if (!TestNotNull(TEXT("planet before the replacement"), Original)) return;
+		FCoreUObjectDelegates::FReplacementObjectMap Replaced;
+		Replaced.Add(Original->GetRootComponent(), Original->GetRootComponent());
+
+		World->GetSubsystem<UStellarSystemSubsystem>()->HandleObjectsReplaced(Replaced);
+
+		TestTrue(TEXT("the planet is kept"), System->FindPlanet(TEXT("planet-0")) == Original);
+	});
+
+	It("rebuilds a system when its definition is replaced", [this]()
+	{
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
+		APlanet* Original = System->FindPlanet(TEXT("planet-0"));
+		if (!TestNotNull(TEXT("planet before the replacement"), Original)) return;
+		FCoreUObjectDelegates::FReplacementObjectMap Replaced;
+		Replaced.Add(Definition, Definition);
+
+		World->GetSubsystem<UStellarSystemSubsystem>()->HandleObjectsReplaced(Replaced);
+
+		TestTrue(TEXT("the registry holds a different actor"), System->FindPlanet(TEXT("planet-0")) != Original);
+	});
+
+	It("keeps its bodies when every actor reruns its construction script", [this]()
+	{
+		UClass* BlueprintStarClass = LoadClass<AStar>(nullptr, TEXT("/Game/Stellar/BP_Star.BP_Star_C"));
+		if (!TestNotNull(TEXT("blueprint star class"), BlueprintStarClass)) return;
+		for (FStarDefinition& Star : Definition->Stars)
+		{
+			Star.StarClass = BlueprintStarClass;
+		}
+		AStellarSystemActor* System = StellarSystemActorTest::MakeSystem(World, Definition);
+		AStar* Original = System->FindStar(TEXT("star-0"));
+		if (!TestNotNull(TEXT("star before the reruns"), Original)) return;
+
+		int32 BroadcastCount = 0;
+		const FDelegateHandle CountHandle = FCoreUObjectDelegates::OnObjectsReplaced.AddLambda(
+			[&BroadcastCount](const FCoreUObjectDelegates::FReplacementObjectMap&) { ++BroadcastCount; });
+		// The snapshot bound is deliberate: a regression that spawns actors fails instead of hanging.
+		const int32 ActorCountBefore = World->PersistentLevel->Actors.Num();
+		for (int32 Index = 0; Index < ActorCountBefore; ++Index)
+		{
+			if (AActor* Actor = World->PersistentLevel->Actors[Index])
+			{
+				Actor->RerunConstructionScripts();
+			}
+		}
+		FCoreUObjectDelegates::OnObjectsReplaced.Remove(CountHandle);
+
+		TestTrue(TEXT("the reruns broadcast OnObjectsReplaced"), BroadcastCount > 0);
+		TestTrue(TEXT("the star is kept"), System->FindStar(TEXT("star-0")) == Original);
+		TestEqual(TEXT("no actor is added"), World->PersistentLevel->Actors.Num(), ActorCountBefore);
 	});
 
 	It("destroys bodies on unregister and recreates them on register or undo", [this]()

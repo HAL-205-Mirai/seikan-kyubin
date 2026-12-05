@@ -1,14 +1,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Cargo/CargoColour.h"
 #include "Engine/DataAsset.h"
 #include "CargoDefinition.generated.h"
 
 class UMaterialInterface;
+class UPrimitiveComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
-/** What one kind of cargo looks like. The colour lives in the material instance. */
+/** What one kind of cargo looks like. The colour reaches the cargo's material through custom primitive data. */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API UCargoDefinition : public UDataAsset
 {
@@ -16,6 +18,14 @@ class SEIKANKYUBIN_API UCargoDefinition : public UDataAsset
 
 public:
 	UCargoDefinition();
+
+	/** Tints the mesh: custom primitive data 1 to 3. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo")
+	FLinearColor Colour = FLinearColor(0.322794f, 1.f, 0.f);
+
+	/** The planet colour this cargo is delivered to; None is never launched. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo")
+	EPlanetColour PlanetColour = EPlanetColour::None;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo")
 	TObjectPtr<UStaticMesh> Mesh;
@@ -32,30 +42,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo", meta = (Units = "deg/s"))
 	float SelfSpinDegS = 90.f;
 
-	/** S in the launch speed: the speed towards the aim point before the ship's velocity along that line is added. */
+	/** The fixed speed of a launched cargo towards its receiver. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "cm/s"))
 	float LaunchSpeed = 8000.f;
 
-	/** The launch speed never drops below this, however fast the ship flies away from the aim point. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "cm/s"))
-	float MinimumLaunchSpeed = 6000.f;
-
-	/** Chaos linear damping after launch. The cargo stops after about speed / damping, so 6000 cm/s at 1 flies ~60 m. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0"))
-	float LinearDamping = 1.f;
-
-	/** Seconds from launch until the cargo destroys itself; 0 keeps it forever. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "s"))
-	float LaunchLifeSpanS = 0.f;
-
-	/** A flying cargo slower than this joins the nearest cargo field as free cargo. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "cm/s"))
-	float SettleSpeedCmS = 100.f;
-
-	/** After settling, the time the orbit speed takes to go from 0 to the field's speed. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0.01", Units = "s"))
-	float SettleRampS = 3.f;
-
-	/** Puts the mesh, its scale and the material on Target. Leaves Target as it was when Mesh is unset. */
+	/** Puts the mesh, its scale, the material and the colour on Target. Leaves Target as it was when Mesh is unset. */
 	void ApplyTo(UStaticMeshComponent& Target, float SizeScale = 1.f) const;
+
+	/** The mesh component scale that draws the mesh's longest side at DisplayEdgeCm times SizeScale. */
+	FVector GetMeshScale(float SizeScale) const;
+
+	/** Writes Colour into Target's custom primitive data 1 to 3. */
+	void ApplyColourTo(UPrimitiveComponent& Target) const;
 };

@@ -1,5 +1,6 @@
 #include "Stellar/Planet.h"
 
+#include "Cargo/CargoReceiverComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -114,6 +115,9 @@ APlanet::APlanet()
 	// The default thin, dim line is near invisible against space after exposure.
 	CaptureSphere->ShapeColor = FColor::Orange;
 	CaptureSphere->SetLineThickness(5.f);
+
+	CargoReceiver = CreateDefaultSubobject<UCargoReceiverComponent>(TEXT("CargoReceiver"));
+	CargoReceiver->SetupAttachment(Root);
 
 	static ConstructorHelpers::FObjectFinder<UPlanetCaptureSettings> CaptureSettingsFinder(PlanetPrivate::CaptureSettingsPath);
 	CaptureSettings = CaptureSettingsFinder.Object;
@@ -240,6 +244,7 @@ void APlanet::OnConstruction(const FTransform& Transform)
 void APlanet::BeginPlay()
 {
 	Super::BeginPlay();
+	CargoReceiver->OnCargoReceived.AddUObject(this, &APlanet::PlayImpulse);
 	ElapsedS = 0.0;
 	SetActorTickEnabled(HasMotion());
 }
