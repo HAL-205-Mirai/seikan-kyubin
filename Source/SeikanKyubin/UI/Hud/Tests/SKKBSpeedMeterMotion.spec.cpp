@@ -1,0 +1,211 @@
+#include "Misc/AutomationTest.h"
+
+#include "UI/Hud/SKKBSpeedMeterMotion.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+BEGIN_DEFINE_SPEC(FSKKBSpeedMeterMotionSpec, "SKKB.Hud.SpeedMeter.Motion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	FSKKBSpeedMeterMotionParams Params;
+	FSKKBSpeedMeterMotionState State;
+	TArray<float> Thresholds;
+
+	FSKKBSpeedMeterMotionOutput Step(float Energy01, bool bAfterburner, float DeltaSeconds = 0.f)
+	{
+		return SKKBSpeedMeterMotion::Step(State, Energy01, bAfterburner, DeltaSeconds, Params, Thresholds);
+	}
+
+END_DEFINE_SPEC(FSKKBSpeedMeterMotionSpec)
+
+void FSKKBSpeedMeterMotionSpec::Define()
+{
+	BeforeEach([this]()
+	{
+		Params = FSKKBSpeedMeterMotionParams();
+		State = FSKKBSpeedMeterMotionState();
+		Thresholds = {1.f / 3.f, 0.75f};
+	});
+
+	It("is level 0 below the first threshold", [this]()
+	{
+		TestEqual(TEXT("below"), SKKBSpeedMeterMotion::Level(0.3f, Thresholds), 0);
+	});
+
+	It("is level 1 on and above the first threshold", [this]()
+	{
+		TestEqual(TEXT("on"), SKKBSpeedMeterMotion::Level(1.f / 3.f, Thresholds), 1);
+		TestEqual(TEXT("above"), SKKBSpeedMeterMotion::Level(0.5f, Thresholds), 1);
+		TestEqual(TEXT("below second"), SKKBSpeedMeterMotion::Level(0.74f, Thresholds), 1);
+	});
+
+	It("is level 2 on and above the second threshold", [this]()
+	{
+		TestEqual(TEXT("on"), SKKBSpeedMeterMotion::Level(0.75f, Thresholds), 2);
+		TestEqual(TEXT("above"), SKKBSpeedMeterMotion::Level(1.f, Thresholds), 2);
+	});
+
+	It("starts the rainbow when the displayed energy is at least 0.99", [this]()
+	{
+		TestFalse(TEXT("below"), Step(0.98f, false).bRainbow);
+		State = FSKKBSpeedMeterMotionState();
+		TestTrue(TEXT("at full"), Step(1.f, false).bRainbow);
+	});
+
+	It("starts the rainbow only after the displayed energy catches up", [this]()
+	{
+		Step(0.5f, false);
+		TestFalse(TEXT("first frame toward full"), Step(1.f, false, 0.016f).bRainbow);
+		bool bRainbow = false;
+		for (int32 Index = 0; Index < 200; ++Index)
+		{
+			bRainbow = Step(1.f, false, 0.016f).bRainbow;
+		}
+		TestTrue(TEXT("displayed caught up"), bRainbow);
+		TestTrue(TEXT("stays while burning as the energy falls"), Step(0.5f, true, 0.016f).bRainbow);
+	});
+
+	It("snaps the displayed energy on the first step", [this]()
+	{
+		TestEqual(TEXT("not started"), State.DisplayedEnergy01, -1.f);
+		const FSKKBSpeedMeterMotionOutput Output = Step(0.7f, false, 0.016f);
+		TestEqual(TEXT("output"), Output.DisplayedEnergy01, 0.7f);
+		TestEqual(TEXT("state"), State.DisplayedEnergy01, 0.7f);
+	});
+
+	It("moves the displayed energy toward the target without reaching it", [this]()
+	{
+		Step(0.2f, false, 0.016f);
+		const float Displayed = Step(0.8f, false, 0.016f).DisplayedEnergy01;
+		TestTrue(TEXT("moved up"), Displayed > 0.2f);
+		TestTrue(TEXT("short of the target"), Displayed < 0.8f);
+		const float Lower = Step(0.f, false, 0.016f).DisplayedEnergy01;
+		TestTrue(TEXT("moved down"), Lower < Displayed && Lower > 0.f);
+	});
+
+	It("converges the displayed energy on the target", [this]()
+	{
+		Step(0.2f, false, 0.016f);
+		float Displayed = 0.f;
+		for (int32 Index = 0; Index < 300; ++Index)
+		{
+			Displayed = Step(0.8f, false, 0.016f).DisplayedEnergy01;
+		}
+		TestEqual(TEXT("converged"), Displayed, 0.8f, 1e-3f);
+	});
+
+	It("takes the level from the displayed energy", [this]()
+	{
+		TestEqual(TEXT("snapped high"), Step(0.9f, false, 0.016f).Level, 2);
+		TestEqual(TEXT("real energy is low, displayed is still high"), Step(0.1f, false, 0.016f).Level, 2);
+	});
+
+	It("puts the displayed energy at the target when the interp speed is 0", [this]()
+	{
+		Params.FillInterpSpeed = 0.f;
+		Step(0.2f, false, 0.016f);
+		TestEqual(TEXT("at target"), Step(0.8f, false, 0.016f).DisplayedEnergy01, 0.8f);
+	});
+
+	It("approaches with a snap on first use", [this]()
+	{
+		TestEqual(TEXT("snap"), SKKBSpeedMeterMotion::Approach(-1.f, 0.4f, 0.016f, 8.f), 0.4f);
+		const float Next = SKKBSpeedMeterMotion::Approach(0.f, 1.f, 0.016f, 8.f);
+		TestTrue(TEXT("moves"), Next > 0.f && Next < 1.f);
+	});
+
+	It("ramps the impulse over the last stretch below the maximum", [this]()
+	{
+		TestEqual(TEXT("below the ramp"), SKKBSpeedMeterMotion::Impulse01(100.f, 120.f, 5.f), 0.f);
+		TestEqual(TEXT("mid ramp"), SKKBSpeedMeterMotion::Impulse01(117.5f, 120.f, 5.f), 0.5f);
+		TestEqual(TEXT("at the maximum"), SKKBSpeedMeterMotion::Impulse01(120.f, 120.f, 5.f), 1.f);
+		TestEqual(TEXT("above the maximum"), SKKBSpeedMeterMotion::Impulse01(130.f, 120.f, 5.f), 1.f);
+	});
+
+	It("switches the impulse at the maximum when the ramp is 0", [this]()
+	{
+		TestEqual(TEXT("below"), SKKBSpeedMeterMotion::Impulse01(119.f, 120.f, 0.f), 0.f);
+		TestEqual(TEXT("at"), SKKBSpeedMeterMotion::Impulse01(120.f, 120.f, 0.f), 1.f);
+		TestEqual(TEXT("above"), SKKBSpeedMeterMotion::Impulse01(121.f, 120.f, 0.f), 1.f);
+	});
+
+	It("measures the speed above the ring maximum", [this]()
+	{
+		TestEqual(TEXT("below the maximum"), SKKBSpeedMeterMotion::OverSpeed01(97.f, 100.f, 120.f), 0.f);
+		TestEqual(TEXT("at the maximum"), SKKBSpeedMeterMotion::OverSpeed01(100.f, 100.f, 120.f), 0.f);
+		TestEqual(TEXT("half way"), SKKBSpeedMeterMotion::OverSpeed01(110.f, 100.f, 120.f), 0.5f);
+		TestEqual(TEXT("at the limit"), SKKBSpeedMeterMotion::OverSpeed01(120.f, 100.f, 120.f), 1.f);
+		TestEqual(TEXT("above the limit"), SKKBSpeedMeterMotion::OverSpeed01(150.f, 100.f, 120.f), 1.f);
+	});
+
+	It("keeps the rainbow while burning as the energy falls", [this]()
+	{
+		Step(1.f, false);
+		TestTrue(TEXT("burning at 0.5"), Step(0.5f, true, 0.016f).bRainbow);
+	});
+
+	It("ends the rainbow when burning stops", [this]()
+	{
+		Step(1.f, false);
+		Step(0.5f, true, 0.016f);
+		TestFalse(TEXT("burn stopped"), Step(0.5f, false, 0.016f).bRainbow);
+	});
+
+	It("does not start the rainbow by burning from below full", [this]()
+	{
+		TestFalse(TEXT("burning at 0.5"), Step(0.5f, true, 0.016f).bRainbow);
+	});
+
+	It("does not burn on an empty bar", [this]()
+	{
+		const FSKKBSpeedMeterMotionOutput Output = Step(0.f, true, 0.016f);
+		TestFalse(TEXT("not burning"), Output.bBurning);
+		TestEqual(TEXT("no glow"), Output.Glow01, 0.f);
+	});
+
+	It("peaks the pulse at 0 s and keeps it within 0..1", [this]()
+	{
+		TestEqual(TEXT("peak at 0 s"), SKKBSpeedMeterMotion::Pulse01(0.f, Params), 1.f);
+		bool bWithinRange = true;
+		const float Period = 1.f / Params.BurnFlashHz;
+		for (int32 Index = 0; Index <= 100; ++Index)
+		{
+			const float Pulse = SKKBSpeedMeterMotion::Pulse01(Period * Index / 100.f, Params);
+			bWithinRange &= Pulse >= 0.f && Pulse <= 1.f;
+		}
+		TestTrue(TEXT("within 0..1"), bWithinRange);
+	});
+
+	It("pulses the whole bar and glows the head while burning", [this]()
+	{
+		Step(0.5f, true, 0.f);
+		const FSKKBSpeedMeterMotionOutput Output = Step(0.5f, true, 0.1f);
+		TestEqual(TEXT("flash follows the pulse"), Output.Flash01, SKKBSpeedMeterMotion::Pulse01(0.1f, Params));
+		TestEqual(TEXT("head glow"), Output.HeadGlow01, 1.f);
+	});
+
+	It("shows neither burn effect while not burning", [this]()
+	{
+		const FSKKBSpeedMeterMotionOutput Output = Step(0.5f, false, 0.016f);
+		TestEqual(TEXT("flash"), Output.Flash01, 0.f);
+		TestEqual(TEXT("head glow"), Output.HeadGlow01, 0.f);
+	});
+
+	It("scales the text on the first burning frame and not otherwise", [this]()
+	{
+		TestEqual(TEXT("not burning"), Step(0.5f, false, 0.016f).TextScale, 1.f);
+		TestEqual(TEXT("first burning frame"), Step(0.5f, true, 0.016f).TextScale, 1.f + Params.TextPulseAmount);
+	});
+
+	It("restarts the burn seconds on a second burn", [this]()
+	{
+		Step(0.5f, true, 0.016f);
+		Step(0.5f, true, 0.3f);
+		Step(0.5f, false, 0.016f);
+		TestEqual(TEXT("seconds reset"), State.BurnSeconds, 0.f);
+		Step(0.5f, true, 0.016f);
+		TestEqual(TEXT("first frame of second burn"), State.BurnSeconds, 0.f);
+	});
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

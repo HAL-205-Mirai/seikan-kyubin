@@ -4,7 +4,12 @@
 
 void USKKBText::SynchronizeProperties()
 {
-	SetFont(USKKBStyleProfile::Get().Type.Get(Role));
+	FSlateFontInfo RoleFont = USKKBStyleProfile::Get().Type.Get(Role);
+	if (FontSizeOverride > 0)
+	{
+		RoleFont.Size = FontSizeOverride;
+	}
+	SetFont(RoleFont);
 	Super::SynchronizeProperties();
 }
 

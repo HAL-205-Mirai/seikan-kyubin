@@ -1,0 +1,68 @@
+#include "UI/Hud/SKKBSpeedMeterMotion.h"
+
+int32 SKKBSpeedMeterMotion::Level(float Energy01, TConstArrayView<float> Thresholds)
+{
+	int32 Level = 0;
+	for (const float Threshold : Thresholds)
+	{
+		Level += Energy01 >= Threshold ? 1 : 0;
+	}
+	return Level;
+}
+
+float SKKBSpeedMeterMotion::Pulse01(float BurnSeconds, const FSKKBSpeedMeterMotionParams& Params)
+{
+	const float Rise = FMath::Clamp(Params.PulseRiseFraction, 0.f, 1.f);
+	const float Phase = FMath::Frac(BurnSeconds * Params.BurnFlashHz + Rise);
+	if (Phase < Rise)
+	{
+		return Phase / Rise;
+	}
+	return FMath::Square(1.f - (Phase - Rise) / (1.f - Rise));
+}
+
+float SKKBSpeedMeterMotion::Approach(float Displayed, float Target, float DeltaSeconds, float InterpSpeed)
+{
+	return Displayed < 0.f ? Target : FMath::FInterpTo(Displayed, Target, DeltaSeconds, InterpSpeed);
+}
+
+float SKKBSpeedMeterMotion::Impulse01(float SpeedMs, float MaxSpeedMs, float RampMs)
+{
+	if (RampMs <= 0.f)
+	{
+		return SpeedMs >= MaxSpeedMs ? 1.f : 0.f;
+	}
+	return FMath::Clamp((SpeedMs - (MaxSpeedMs - RampMs)) / RampMs, 0.f, 1.f);
+}
+
+float SKKBSpeedMeterMotion::OverSpeed01(float SpeedMs, float MaxSpeedMs, float OverSpeedMs)
+{
+	return Impulse01(SpeedMs, OverSpeedMs, OverSpeedMs - MaxSpeedMs);
+}
+
+FSKKBSpeedMeterMotionOutput SKKBSpeedMeterMotion::Step(FSKKBSpeedMeterMotionState& State, float Energy01, bool bAfterburner,
+	float DeltaSeconds, const FSKKBSpeedMeterMotionParams& Params, TConstArrayView<float> Thresholds)
+{
+	const bool bBurning = bAfterburner && Energy01 > 0.f;
+	State.DisplayedEnergy01 = Approach(State.DisplayedEnergy01, Energy01, DeltaSeconds, Params.FillInterpSpeed);
+	State.bRainbow = State.DisplayedEnergy01 >= 0.99f || (State.bRainbow && bBurning);
+	State.BurnSeconds = (bBurning && State.bBurning) ? State.BurnSeconds + DeltaSeconds : 0.f;
+	State.bBurning = bBurning;
+
+	FSKKBSpeedMeterMotionOutput Output;
+	Output.Level = Level(State.DisplayedEnergy01, Thresholds);
+	Output.bRainbow = State.bRainbow;
+	Output.bBurning = bBurning;
+	Output.DisplayedEnergy01 = State.DisplayedEnergy01;
+	if (!bBurning)
+	{
+		return Output;
+	}
+
+	const float Pulse = Pulse01(State.BurnSeconds, Params);
+	Output.Glow01 = Pulse;
+	Output.TextScale = 1.f + Params.TextPulseAmount * Pulse;
+	Output.Flash01 = Pulse;
+	Output.HeadGlow01 = 1.f;
+	return Output;
+}
