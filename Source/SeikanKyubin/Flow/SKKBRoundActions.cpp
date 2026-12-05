@@ -22,6 +22,14 @@ void USKKBResetRoundAction::Execute_Implementation(const FViewFlowActionContext&
 	}
 }
 
+void USKKBAbsorbCargoAction::Execute_Implementation(const FViewFlowActionContext& Context)
+{
+	if (ASKKBGameState* GameState = GameStateOf(Context))
+	{
+		GameState->AbsorbShipCargo();
+	}
+}
+
 void USKKBBeginRoundAction::Execute_Implementation(const FViewFlowActionContext& Context)
 {
 	if (const ASKKBGameState* GameState = GameStateOf(Context))

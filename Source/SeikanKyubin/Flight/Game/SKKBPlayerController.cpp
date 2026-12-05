@@ -21,7 +21,6 @@
 #include "Score/SKKBScoreComponent.h"
 #include "Score/SKKBScoreHud.h"
 #include "Cargo/CargoRing.h"
-#include "Cargo/CargoTargetingComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipReasons.h"
 
@@ -222,10 +221,6 @@ void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 		{
 			Out.CargoCount = Ring->GetHeldCount();
 			Out.CargoMax = Ring->GetCapacity();
-		}
-		for (const FCargoTarget& Target : SKKBShip->GetTargetingComponent()->GetTargets())
-		{
-			Out.Rings.Add(FHudAimRing{ Target.ScreenPos, Target.ProjectedRadiusPx, Target.AgeS });
 		}
 	}
 }

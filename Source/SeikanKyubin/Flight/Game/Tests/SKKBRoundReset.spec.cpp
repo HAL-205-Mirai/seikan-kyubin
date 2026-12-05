@@ -1,5 +1,7 @@
 #include "Misc/AutomationTest.h"
 
+#include "Cargo/CargoReceiverComponent.h"
+#include "Cargo/CargoRing.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Presentation/SlowMotionComponent.h"
 #include "Delivery/Presentation/SlowMotionPreset.h"
@@ -56,6 +58,7 @@ BEGIN_DEFINE_SPEC(FSKKBRoundResetSpec, "SKKB.GameRound.Reset",
 			return false;
 		}
 		World->SetGameState(GameState);
+		Ship->CargoRingClass = ACargoRing::StaticClass();
 		World->SpawnActor<APlayerController>(APlayerController::StaticClass(), FTransform::Identity)->Possess(Ship);
 		Ship->DispatchBeginPlay();
 		GameState->DispatchBeginPlay();
@@ -187,6 +190,62 @@ void FSKKBRoundResetSpec::Define()
 		TestFalse(TEXT("not waiting after the begin action"), RoundClock->IsWaitingForRound());
 	});
 
+	Describe("ring cargo", [this]()
+	{
+		It("is drawn into the ship when the countdown ends", [this]()
+		{
+			if (!SpawnPlayWorld())
+			{
+				return;
+			}
+			ACargoRing* Ring = Ship->GetCargoRing();
+			Ring->AddCargo(3);
+			UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+			RoundClock->BeginRoundForTest(true, 0.f);
+			TestFalse(TEXT("unlocked in play"), Ring->IsLocked());
+
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS() + 0.1f);
+			TestTrue(TEXT("locked at the end"), Ring->IsLocked());
+			Ring->StepRing(Ring->AbsorbDurationS + 0.01f);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 0);
+		});
+
+		It("is drawn in by the flow's absorb action when the round has no countdown", [this]()
+		{
+			SpawnDirector(1);
+			if (!SpawnPlayWorld())
+			{
+				return;
+			}
+			ACargoRing* Ring = Ship->GetCargoRing();
+			Ring->AddCargo(3);
+			GameState->GetGameRoundClock()->BeginRoundForTest(false, 0.f);
+			FViewFlowActionContext Context;
+			Context.Director = Director;
+			Context.Subject = Ship;
+
+			NewObject<USKKBAbsorbCargoAction>(Director)->Execute(Context);
+			TestTrue(TEXT("locked"), Ring->IsLocked());
+			Ring->StepRing(Ring->AbsorbDurationS + 0.01f);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 0);
+		});
+
+		It("is gone and the ring unlocked after the round's reset", [this]()
+		{
+			if (!SpawnPlayWorld())
+			{
+				return;
+			}
+			ACargoRing* Ring = Ship->GetCargoRing();
+			Ring->AddCargo(3);
+			Ring->AbsorbAll();
+
+			GameState->ResetRound();
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 0);
+			TestFalse(TEXT("unlocked"), Ring->IsLocked());
+		});
+	});
+
 	It("ends the round's orders, cargo, score and slow motion, puts the ship back at its spawn and waits", [this]()
 	{
 		if (!SpawnPlayWorld())
@@ -216,9 +275,20 @@ void FSKKBRoundResetSpec::Define()
 		GameState->GetSlowMotion()->Advance(0.1f);
 		TestTrue(TEXT("slowed before the reset"), World->GetWorldSettings()->TimeDilation < 1.f);
 
+		AActor* PlanetCarrier = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity);
+		PlanetCarrier->SetRootComponent(NewObject<USceneComponent>(PlanetCarrier));
+		PlanetCarrier->GetRootComponent()->RegisterComponent();
+		UCargoReceiverComponent* Receiver = NewObject<UCargoReceiverComponent>(PlanetCarrier);
+		Receiver->RegisterComponent();
+		Receiver->Configure(EPlanetColour::Red, 3, 100.f);
+		TestTrue(TEXT("reserved"), Receiver->TryReserve());
+		Receiver->Receive(FVector::ForwardVector);
+		TestEqual(TEXT("satisfied before the reset"), Receiver->Satisfaction, 1);
+
 		Ship->SetActorLocation(FVector(-8000.0, 3000.0, 500.0));
 
 		GameState->ResetRound();
+		TestEqual(TEXT("receiver satisfaction back to zero"), Receiver->Satisfaction, 0);
 
 		TestTrue(TEXT("waiting for the next round"), RoundClock->IsWaitingForRound());
 		TestFalse(TEXT("out of play"), RoundClock->IsInPlay());
