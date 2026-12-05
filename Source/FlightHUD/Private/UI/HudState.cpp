@@ -361,34 +361,9 @@ float FHudComboState::GhostShake() const
 	return FMath::Sin(GhostAge * 2.f * PI * Tuning.InterruptShakeHz) * Tuning.InterruptShakeAmplitude * Decay;
 }
 
-float FHudAimState::Scale(float Age)
-{
-	const float T = FMath::Clamp(Age, 0.f, 1.f);
-	const float Shrink = 1.f - T;
-	return 1.f + 4.f * Shrink * Shrink * Shrink * Shrink;
-}
-
-float FHudAimState::Opacity(float Age)
-{
-	const float Fade = FMath::Clamp(Age / 0.2f, 0.f, 1.f);
-	return 1.f - (1.f - Fade) * (1.f - Fade);
-}
-
-float FHudAimState::Spin(float Age)
-{
-	// Spin only while acquiring, so a locked ring holds its angle.
-	return FMath::Min(Age, 1.f) * 180.f;
-}
-
-bool FHudAimState::IsLocked(float Age)
-{
-	return Age >= 1.f;
-}
-
-void HudResetForNewSession(FHudComboState& Combo, FHudAimState& Aim, FHudInstrumentState& Instrument, float Energy01)
+void HudResetForNewSession(FHudComboState& Combo, FHudInstrumentState& Instrument, float Energy01)
 {
 	Combo.Reset();
-	Aim.Reset();
 	Instrument.Reset(Energy01);
 }
 

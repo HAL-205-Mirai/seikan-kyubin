@@ -30,15 +30,6 @@ struct FLIGHTHUD_API FHudColors
 	FLinearColor Blue;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HUD")
-	FLinearColor BluePale;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HUD")
-	FLinearColor RingAcquiring;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HUD")
-	FLinearColor RingLocked;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HUD")
 	FLinearColor Interrupt;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "HUD")

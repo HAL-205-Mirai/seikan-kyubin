@@ -368,24 +368,6 @@ struct FHudSettle
 	bool bInterrupt = false;
 };
 
-/** A tracked target already projected to screen pixels by the feeding system. */
-struct FHudAimRing
-{
-	FVector2f ScreenPos = FVector2f::ZeroVector;
-	float ProjectedRadiusPx = 0.f;
-
-	/** Seconds since the target was acquired; the feed owns it, so the ring shows the same lock the gameplay fires on. */
-	float Age = 0.f;
-};
-
-/** The TRACK frame round the viewport centre, in design units; targeting and the overlay share it. */
-struct FHudAimFrame
-{
-	static constexpr float HalfWidth = 180.f;
-	static constexpr float HalfHeight = 101.25f;
-	static constexpr float Corner = 14.f;
-};
-
 /**
  * Everything the HUD reads for one frame. Values the game does not have yet keep these defaults: the HUD shows
  * them as they are and never invents its own.
@@ -420,7 +402,7 @@ struct FHudFrameInput
 	/** Highest mult the rules allow; the row shows the mult at cap when it reaches this. */
 	float MultMax = 5.f;
 
-	/** A new session: the combo row, the rows, the ghost, the rings and the energy bar start over from Energy01. */
+	/** A new session: the combo row, the rows, the ghost and the energy bar start over from Energy01. */
 	bool bReset = false;
 
 	FString Status;
@@ -456,7 +438,6 @@ struct FHudFrameInput
 
 	bool bSettle = false;
 	FHudSettle Settle;
-	TArray<FHudAimRing> Rings;
 };
 
 /**

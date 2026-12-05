@@ -130,28 +130,7 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	Energy.Update(1.f, 0.25f);
 	TestEqual(TEXT("one time constant"), Energy.DisplayEnergy, 0.632f, 0.01f);
 
-	// Ring acquisition.
-	TestEqual(TEXT("a fresh ring is five times too big"), FHudAimState::Scale(0.f), 5.f, 0.001f);
-	TestEqual(TEXT("a fresh ring is invisible"), FHudAimState::Opacity(0.f), 0.f, 0.001f);
-	TestEqual(TEXT("the fade is done at 0.2"), FHudAimState::Opacity(0.2f), 1.f, 0.001f);
-	TestEqual(TEXT("a full age ring is at its size"), FHudAimState::Scale(1.f), 1.f, 0.001f);
-	TestFalse(TEXT("a ring is not locked before one second"), FHudAimState::IsLocked(0.9f));
-	TestTrue(TEXT("a ring locks at one second"), FHudAimState::IsLocked(1.f));
-	TestEqual(TEXT("a locked ring holds its angle"), FHudAimState::Spin(2.f), 180.f, 0.001f);
-
-	FHudAimState Aim;
-	const FHudAimRing Ring{ FVector2f(100.f, 100.f), 20.f, 0.3f };
-	Aim.Update(TConstArrayView<FHudAimRing>(&Ring, 1));
-	TestEqual(TEXT("a ring shows the feed's age"), Aim.Rings[0].Age, 0.3f, 0.001f);
-	Aim.Update(TConstArrayView<FHudAimRing>(&Ring, 1));
-	TestEqual(TEXT("the HUD does not age a ring on its own"), Aim.Rings[0].Age, 0.3f, 0.001f);
-	Aim.Update(TConstArrayView<FHudAimRing>());
-	TestTrue(TEXT("rings the feed no longer lists are dropped"), Aim.Rings.IsEmpty());
-
-	// A new session restarts the HUD from the frame's energy and forgets the old combo, rows, ghost and rings.
-	FHudAimState OldAim;
-	const FHudAimRing Locked{ FVector2f(10.f, 10.f), 4.f, 1.f };
-	OldAim.Update(TConstArrayView<FHudAimRing>(&Locked, 1));
+	// A new session restarts the HUD from the frame's energy and forgets the old combo, rows and ghost.
 	FHudInstrumentState OldInstrument;
 	OldInstrument.DisplayEnergy = 0.9f;
 
@@ -160,7 +139,7 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	GhostSession.Settle(100.f, false);
 	GhostSession.Update(0.f, 100.f, 0.f, 1.f);
 	TestTrue(TEXT("the reset test has a ghost to clear"), GhostSession.bGhost);
-	HudResetForNewSession(GhostSession, OldAim, OldInstrument, 0.2f);
+	HudResetForNewSession(GhostSession, OldInstrument, 0.2f);
 	TestFalse(TEXT("a new session has no ghost"), GhostSession.bGhost);
 	TestTrue(TEXT("a new session has no rows"), GhostSession.Events.IsEmpty());
 	TestTrue(TEXT("a new session has no queued rows"), GhostSession.PendingEvents.IsEmpty());
@@ -172,13 +151,12 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	RowSession.Update(0.f, 0.f, 0.f, 1.f);
 	TestTrue(TEXT("the reset test has a shown row to clear"), !RowSession.Events.IsEmpty());
 	TestTrue(TEXT("the reset test has a queued row to clear"), !RowSession.PendingEvents.IsEmpty());
-	HudResetForNewSession(RowSession, OldAim, OldInstrument, 0.2f);
+	HudResetForNewSession(RowSession, OldInstrument, 0.2f);
 	TestFalse(TEXT("a new session has no ghost"), RowSession.bGhost);
 	TestTrue(TEXT("a new session has no rows"), RowSession.Events.IsEmpty());
 	TestTrue(TEXT("a new session has no queued rows"), RowSession.PendingEvents.IsEmpty());
 	TestEqual(TEXT("a new session has no row cooldown"), RowSession.EventCooldown, 0.f, 0.001f);
 
-	TestTrue(TEXT("a new session has no rings"), OldAim.Rings.IsEmpty());
 	TestEqual(TEXT("a new session starts the energy from the frame"), OldInstrument.DisplayEnergy, 0.2f, 0.001f);
 
 	// A combo opened behind a ghost is not on screen yet: its pool stays current, its event rows are dropped,
@@ -301,9 +279,6 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	}
 
 	// The guards the fix series added, pinned so they stay.
-	TestEqual(TEXT("a non-finite projection falls back to the ring floor"), FHudAimState::Radius(std::numeric_limits<float>::quiet_NaN(), 2.f), 12.f, 0.001f);
-	TestEqual(TEXT("the ring is the planet's size times the ratio, plus the clearance"), FHudAimState::Radius(50.f, 2.f), 106.f, 0.001f);
-	TestEqual(TEXT("a far planet's ring keeps the floor"), FHudAimState::Radius(2.f, 2.f), 12.f, 0.001f);
 	{
 		FHudComboState NoBlink;
 		NoBlink.Tuning.TimerBlinkPeriod = 0.f;

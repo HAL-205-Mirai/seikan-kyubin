@@ -281,7 +281,7 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	if (Frame.bReset)
 	{
 		// ResetHud would wipe the frame just gathered and fill the energy bar from the default.
-		HudResetForNewSession(Combo, Aim, Instrument, Frame.Energy01);
+		HudResetForNewSession(Combo, Instrument, Frame.Energy01);
 		Banner.Reset();
 		SpeedRequirement.Reset();
 	}
@@ -317,9 +317,6 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		ShowStillDesignerEvents();
 	}
-
-	const TConstArrayView<FHudAimRing> Feed = Frame.Mode == EHudMode::FreeCam ? TConstArrayView<FHudAimRing>() : TConstArrayView<FHudAimRing>(Frame.Rings);
-	Aim.Update(Feed);
 
 	UpdateTextBlocks();
 }
@@ -378,7 +375,6 @@ void UFlightHUDWidget::UpdateTextBlocks()
 void UFlightHUDWidget::ResetHud()
 {
 	Combo.Reset();
-	Aim.Reset();
 	Banner.Reset();
 	SpeedRequirement.Reset();
 	Frame = FHudFrameInput();
@@ -504,20 +500,7 @@ FHudFrameInput UFlightHUDWidget::GatherFixedPreviewInput() const
 	In.Mult = bButtonCombo ? PreviewMult : P.Mult;
 	In.ComboTimeLeft = bButtonCombo ? PreviewComboTimeLeft : P.ComboTimeLeft;
 
-	if (In.Mode == EHudMode::Aiming)
-	{
-		// A still frame shows the acquiring ring halfway in, not at its invisible first frame.
-		AddDemoRings(In, 0.5f);
-	}
 	return In;
-}
-
-void UFlightHUDWidget::AddDemoRings(FHudFrameInput& In, float AcquiringAge) const
-{
-	// One target that has been held long enough to lock, one that is still being acquired.
-	const FVector2f Center = Metrics.ViewportPx * 0.5f;
-	In.Rings.Add(FHudAimRing{ Center + FVector2f(-150.f, -40.f) * Metrics.S, 46.f * Metrics.S, 1.2f });
-	In.Rings.Add(FHudAimRing{ Center + FVector2f(170.f, 50.f) * Metrics.S, 28.f * Metrics.S, AcquiringAge });
 }
 
 FHudFrameInput UFlightHUDWidget::GatherDemoInput() const
@@ -549,8 +532,7 @@ FHudFrameInput UFlightHUDWidget::GatherDemoInput() const
 	}
 	if (In.Mode == EHudMode::Aiming)
 	{
-		AddDemoRings(In, Time - DemoAimStart);
-		In.Status = TEXT("TARGETING / 2 目標");
+		In.Status = TEXT("TARGETING");
 	}
 	if (In.Mode == EHudMode::FreeCam)
 	{
