@@ -3,11 +3,20 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Curves/CurveFloat.h"
+#include "Score/SKKBScoreComponent.h"
+#include "UI/Hud/SKKBHudOrderFrame.h"
 #include "SKKBHudWidget.generated.h"
 
+class USKKBHudComboWidget;
+class USKKBHudMissionBarWidget;
+class USKKBHudOrderTicketWidget;
+class USKKBHudScoreViewModel;
+class USKKBHudScoreWidget;
+class USKKBHudTimeViewModel;
 class USKKBSpeedMeterViewModel;
 class USKKBSpeedMeterWidget;
 class UViewFlowTiltBox;
+class ASKKBShipPawn;
 
 namespace SKKBHudTilt
 {
@@ -41,11 +50,43 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<UViewFlowTiltBox> MeterTilt;
 
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudScoreWidget> Score;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<UUserWidget> Time;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudComboWidget> Combo;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudOrderTicketWidget> OrderTicket;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudMissionBarWidget> MissionBar;
+
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
 private:
+	void FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeconds);
+
+	FSKKBHudOrderTracker OrderTracker;
+
+	/** Keeps the last carried order alive after the board drops it, so the tracker can read its final state. */
+	UPROPERTY(Transient)
+	TObjectPtr<const UDeliveryOrder> LastCarriedOrder;
+
+	/** The tick's one drain of the score queue: this widget is the queue's only reader, and later components read the notices from here. */
+	FSKKBScoreDrain LastScoreDrain;
+
 	UPROPERTY(Transient)
 	TObjectPtr<USKKBSpeedMeterViewModel> SpeedMeterViewModel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USKKBHudScoreViewModel> ScoreViewModel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USKKBHudTimeViewModel> TimeViewModel;
 };

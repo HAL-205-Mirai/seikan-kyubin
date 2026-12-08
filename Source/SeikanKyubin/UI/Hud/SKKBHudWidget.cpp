@@ -1,11 +1,22 @@
 #include "UI/Hud/SKKBHudWidget.h"
 
+#include "Flight/Game/SKKBGameState.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "MVVMSubsystem.h"
 #include "View/MVVMView.h"
 #include "Score/SKKBScoreComponent.h"
 #include "UI/FlightHUDWidget.h"
 #include "UI/PlayerUISubsystem.h"
 #include "Ship/SKKBShipPawn.h"
+#include "UI/Hud/SKKBHudComboFrame.h"
+#include "UI/Hud/SKKBHudComboWidget.h"
+#include "UI/Hud/SKKBHudMissionBarWidget.h"
+#include "UI/Hud/SKKBHudOrderTicketWidget.h"
+#include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Round/OrderRuleComponent.h"
+#include "UI/Hud/SKKBHudScoreViewModel.h"
+#include "UI/Hud/SKKBHudScoreWidget.h"
+#include "UI/Hud/SKKBHudTimeViewModel.h"
 #include "UI/Hud/SKKBSpeedMeterViewModel.h"
 #include "UI/Hud/SKKBSpeedMeterWidget.h"
 #include "ViewFlowTiltBox.h"
@@ -58,6 +69,16 @@ void USKKBHudWidget::NativeConstruct()
 	{
 		View->SetViewModel(TEXT("SpeedMeter"), SpeedMeterViewModel);
 	}
+	ScoreViewModel = NewObject<USKKBHudScoreViewModel>(this);
+	if (UMVVMView* View = Score ? UMVVMSubsystem::GetViewFromUserWidget(Score) : nullptr)
+	{
+		View->SetViewModel(TEXT("Score"), ScoreViewModel);
+	}
+	TimeViewModel = NewObject<USKKBHudTimeViewModel>(this);
+	if (UMVVMView* View = Time ? UMVVMSubsystem::GetViewFromUserWidget(Time) : nullptr)
+	{
+		View->SetViewModel(TEXT("Time"), TimeViewModel);
+	}
 }
 
 void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -78,8 +99,15 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 			}
 		}
 	}
-	const ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwningPlayerPawn());
+	ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwningPlayerPawn());
 	RefreshMeterTilt(Ship ? Ship->GetTelemetry().SpeedMs : 0.f);
+	if (const ASKKBGameState* GameState = GetWorld() ? GetWorld()->GetGameState<ASKKBGameState>() : nullptr)
+	{
+		if (const UGameRoundClockComponent* Clock = GameState->GetGameRoundClock(); Clock && TimeViewModel)
+		{
+			TimeViewModel->SetTimeLeftS(Clock->GetTimeLeftS());
+		}
+	}
 	if (!Ship || !SpeedMeterViewModel)
 	{
 		return;
@@ -87,8 +115,39 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	SpeedMeterViewModel->SetSpeedMs(Ship->GetTelemetry().SpeedMs);
 	SpeedMeterViewModel->SetBurning(Ship->GetTelemetry().bAfterburner);
 	SpeedMeterViewModel->SetDrift01(Ship->GetTelemetry().DriftCharge);
-	if (const USKKBScoreComponent* Score = Ship->GetScoreComponent())
+	if (USKKBScoreComponent* ScoreComponent = Ship->GetScoreComponent())
 	{
-		SpeedMeterViewModel->SetBoostEnergy01(Score->GetSnapshot().Energy01);
+		LastScoreDrain = ScoreComponent->TakeNotices();
+		SpeedMeterViewModel->SetBoostEnergy01(LastScoreDrain.Snapshot.Energy01);
+		ScoreViewModel->SetScore(LastScoreDrain.Snapshot.TotalScore);
+		if (Combo)
+		{
+			Combo->ApplyFrame(FSKKBHudComboFrame::FromDrain(LastScoreDrain), InDeltaTime);
+		}
+		FeedCarriedOrder(*Ship, InDeltaTime);
+	}
+}
+
+void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeconds)
+{
+	if (!OrderTicket && !MissionBar)
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
+	const UOrderRuleComponent* OrderRules = GameState ? GameState->GetOrderRules() : nullptr;
+	const UDeliveryOrder* Carried = OrderRules ? OrderRules->FindCarriedOrder(Ship) : nullptr;
+	if (Carried)
+	{
+		LastCarriedOrder = Carried;
+	}
+	if (OrderTicket)
+	{
+		OrderTicket->ApplyFrame(OrderTracker.Update(World, Carried, LastScoreDrain), DeltaSeconds);
+	}
+	if (MissionBar)
+	{
+		MissionBar->ApplyFrame(SKKBHudMission::Build(Carried, MissionBar->TimeLimitWarningFraction), DeltaSeconds);
 	}
 }

@@ -1,0 +1,131 @@
+#include "UI/Hud/SKKBHudMissionFrame.h"
+
+#include "Delivery/Orders/CargoRule.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Orders/MinSpeedRule.h"
+#include "UI/Hud/SKKBHudOrderFrame.h"
+
+namespace
+{
+	struct FConditionLook
+	{
+		float Condition01 = 1.f;
+		bool bWarn = false;
+		bool bFailed = false;
+	};
+
+	FConditionLook ReadConditionLook(const UCargoRule& Rule, float TimeWarnFraction)
+	{
+		FConditionLook Look;
+		const FHudSpeedRequirement Requirement = Rule.HudRequirement();
+		Look.bFailed = Requirement.bFailed;
+		if (Requirement.TimeLeftS.IsSet())
+		{
+			Look.Condition01 = Requirement.TimeLimitS > 0.f ? FMath::Clamp(*Requirement.TimeLeftS / Requirement.TimeLimitS, 0.f, 1.f) : 0.f;
+			Look.bWarn = Look.Condition01 < TimeWarnFraction;
+		}
+		else if (Requirement.GraceLeftS.IsSet())
+		{
+			const UMinSpeedRule* MinSpeed = Cast<UMinSpeedRule>(&Rule);
+			Look.Condition01 = MinSpeed && MinSpeed->GraceSeconds > 0.f ? FMath::Clamp(*Requirement.GraceLeftS / MinSpeed->GraceSeconds, 0.f, 1.f) : 1.f;
+			Look.bWarn = true;
+		}
+		if (Look.bFailed)
+		{
+			Look.Condition01 = 0.f;
+		}
+		return Look;
+	}
+
+	float ReadRank01(const UDeliveryOrder& Order)
+	{
+		if (Order.IsObjectiveAchieved())
+		{
+			return 1.f;
+		}
+		const float Target = Order.GetTargetSpeedMs();
+		if (Target <= 0.f)
+		{
+			return 0.f;
+		}
+		switch (Order.GetObjective())
+		{
+		case EOrderObjective::MaxSpeed:
+			return FMath::Clamp(Order.GetSpeedRecordMs() / Target, 0.f, 1.f);
+		case EOrderObjective::AverageSpeed:
+			return FMath::Clamp(static_cast<float>(Order.GetAverageSpeedMs()) / Target, 0.f, 1.f);
+		default:
+			return 0.f;
+		}
+	}
+}
+
+FSKKBHudMissionFrame SKKBHudMission::Build(const UDeliveryOrder* Carried, float TimeWarnFraction)
+{
+	FSKKBHudMissionFrame Frame;
+	if (!Carried || (!Carried->GetRule() && Carried->GetObjective() == EOrderObjective::None))
+	{
+		return Frame;
+	}
+	Frame.bVisible = true;
+	if (const UCargoTypeDefinition* Cargo = Carried->GetCargoType())
+	{
+		Frame.CargoIcon = Cargo->HudIcon;
+		Frame.CargoColour = Cargo->HudColour;
+	}
+	if (const UCargoRule* Rule = Carried->GetRule())
+	{
+		const FConditionLook Look = ReadConditionLook(*Rule, TimeWarnFraction);
+		Frame.bHasRule = true;
+		Frame.Condition01 = Look.Condition01;
+		Frame.bWarn = Look.bWarn;
+		Frame.bFailed = Look.bFailed;
+		Frame.ConditionText = SKKBHudOrder::ConditionText(*Carried);
+	}
+	Frame.Objective = Carried->GetObjective();
+	if (Frame.HasRank())
+	{
+		Frame.Rank01 = ReadRank01(*Carried);
+		Frame.bRankReached = Carried->IsObjectiveAchieved();
+		Frame.TargetSpeed = FMath::FloorToInt32(Carried->GetTargetSpeedMs());
+	}
+	return Frame;
+}
+
+float SKKBHudMission::RankPosition01(int32 Index, int32 Count)
+{
+	return Count > 0 ? static_cast<float>(Index + 1) / static_cast<float>(Count) : 0.f;
+}
+
+FText SKKBHudMission::HintText(EOrderObjective Objective, const FSKKBHudMissionHintFormats& Formats, int32 TargetSpeed)
+{
+	switch (Objective)
+	{
+	case EOrderObjective::MaxSpeed:
+		return FText::Format(Formats.MaxSpeed, FText::AsNumber(TargetSpeed, &FNumberFormattingOptions::DefaultNoGrouping()));
+	case EOrderObjective::AverageSpeed:
+		return FText::Format(Formats.AverageSpeed, FText::AsNumber(TargetSpeed, &FNumberFormattingOptions::DefaultNoGrouping()));
+	case EOrderObjective::ShootingGate:
+		return FText::Format(Formats.ShootingGate, FText::AsNumber(TargetSpeed, &FNumberFormattingOptions::DefaultNoGrouping()));
+	default:
+		return FText::GetEmpty();
+	}
+}
+
+int32 SKKBHudMission::ReachedRanks(float Rank01, bool bRankReached, int32 Count)
+{
+	return bRankReached ? Count : FMath::Clamp(FMath::FloorToInt32(Rank01 * Count), 0, Count);
+}
+
+SKKBHudMission::FMarkerCentres SKKBHudMission::MarkerCentres(float Condition01, float Rank01, bool bHasRank)
+{
+	const float CargoEnd = Middle - HalfWidth * FMath::Clamp(Condition01, 0.f, 1.f);
+	if (!bHasRank)
+	{
+		return { CargoEnd, Middle };
+	}
+	const float RankEnd = Middle + HalfWidth * FMath::Clamp(Rank01, 0.f, 1.f);
+	const float Push = FMath::Max(0.f, (2.f * MarkerRadius - (RankEnd - CargoEnd)) * 0.5f);
+	return { CargoEnd - Push, RankEnd + Push };
+}

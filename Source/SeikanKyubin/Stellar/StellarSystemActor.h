@@ -29,6 +29,8 @@ public:
 	APlanet* FindPlanet(FName PlanetId) const;
 	/** The planet PlanetId of the system whose definition asset is named SystemId, in any system actor of World. */
 	static APlanet* FindPlanetInWorld(const UWorld* World, FName SystemId, FName PlanetId);
+	/** The display name of planet PlanetId in the system whose definition asset is named SystemId; PlanetId as text when it has none or the system is not in World. */
+	static FText FindPlanetDisplayNameInWorld(const UWorld* World, FName SystemId, FName PlanetId);
 	AStellarOrbitActor* FindOrbit(FName OrbitId) const;
 	AStar* FindStar(FName StarId) const;
 	/** The attributes row of PlanetId; null without a PlanetAttributes asset or a row. */

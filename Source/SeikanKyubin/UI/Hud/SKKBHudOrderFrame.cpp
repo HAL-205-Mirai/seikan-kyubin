@@ -1,0 +1,140 @@
+#include "UI/Hud/SKKBHudOrderFrame.h"
+
+#include "Delivery/Orders/CargoRule.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Orders/DeliveryOrder.h"
+#include "Score/SKKBScoreComponent.h"
+#include "Stellar/StellarSystemActor.h"
+
+namespace
+{
+	FText Dash()
+	{
+		return FText::FromString(TEXT("—"));
+	}
+
+	const FDeliveryDestination* FindShownDestination(const UDeliveryOrder& Order)
+	{
+		const TArray<FDeliveryDestination>& Destinations = Order.GetDestinations();
+		for (const FDeliveryDestination& Destination : Destinations)
+		{
+			if (!Destination.bServed)
+			{
+				return &Destination;
+			}
+		}
+		return Destinations.IsEmpty() ? nullptr : &Destinations.Last();
+	}
+}
+
+FText SKKBHudOrder::ConditionText(const UDeliveryOrder& Order)
+{
+	if (const UCargoRule* Rule = Order.GetRule())
+	{
+		const FHudSpeedRequirement Requirement = Rule->HudRequirement();
+		if (!Requirement.TitleText.IsEmpty())
+		{
+			return Requirement.TitleText;
+		}
+	}
+	return Dash();
+}
+
+TOptional<float> SKKBHudOrder::DeliverySum(const FSKKBScoreDrain& Drain)
+{
+	TOptional<float> Sum;
+	for (const FSKKBScoreNotice& Notice : Drain.Notices)
+	{
+		if (Notice.Type == FSKKBScoreNotice::EType::Event && Notice.Event.Kind == ESKKBScoreEventKind::Delivery)
+		{
+			Sum = Sum.Get(0.f) + Notice.Event.Base;
+		}
+	}
+	return Sum;
+}
+
+FSKKBHudOrderContent FSKKBHudOrderTracker::ReadContent(const UWorld* World, const UDeliveryOrder& Order)
+{
+	FSKKBHudOrderContent Content;
+	if (const UCargoTypeDefinition* Cargo = Order.GetCargoType())
+	{
+		Content.CargoName = Cargo->DisplayName;
+		Content.Icon = Cargo->HudIcon;
+	}
+	if (const FDeliveryDestination* Destination = FindShownDestination(Order))
+	{
+		if (!bHasCachedPlace || CachedPlace != Destination->Place)
+		{
+			CachedPlace = Destination->Place;
+			CachedPlaceName = AStellarSystemActor::FindPlanetDisplayNameInWorld(World, CachedPlace.SystemId, CachedPlace.PlanetId);
+			bHasCachedPlace = true;
+		}
+		Content.Destination = CachedPlaceName;
+	}
+	Content.Condition = SKKBHudOrder::ConditionText(Order);
+	return Content;
+}
+
+void FSKKBHudOrderTracker::StopTracking()
+{
+	Tracked.Reset();
+	SeenSum.Reset();
+	bAwaitingSum = false;
+	WaitedTicks = 0;
+	bHasCachedPlace = false;
+}
+
+FSKKBHudOrderFrame FSKKBHudOrderTracker::Update(const UWorld* World, const UDeliveryOrder* Carried, const FSKKBScoreDrain& Drain)
+{
+	FSKKBHudOrderFrame Frame;
+	if (Tracked.IsValid())
+	{
+		if (const TOptional<float> Sum = SKKBHudOrder::DeliverySum(Drain))
+		{
+			SeenSum = SeenSum.Get(0.f) + *Sum;
+		}
+	}
+
+	const UDeliveryOrder* Effective = Carried;
+	if (!Effective && Tracked.IsValid() && Tracked->GetState() == EOrderState::Carrying)
+	{
+		Effective = Tracked.Get();
+	}
+	if (!bAwaitingSum && Effective != Tracked.Get())
+	{
+		const bool bDelivered = Tracked.IsValid() && Tracked->GetState() == EOrderState::Completed;
+		if (bDelivered)
+		{
+			bAwaitingSum = true;
+			WaitedTicks = 0;
+		}
+		else
+		{
+			StopTracking();
+			Tracked = Effective;
+		}
+	}
+
+	if (bAwaitingSum)
+	{
+		++WaitedTicks;
+		if (SeenSum.IsSet() || WaitedTicks > MaxWaitTicks)
+		{
+			Frame.bDelivered = true;
+			Frame.SettlementSum = SeenSum;
+			Frame.Content = LastContent;
+			StopTracking();
+			return Frame;
+		}
+		Frame.bHasOrder = true;
+		Frame.Content = LastContent;
+		return Frame;
+	}
+	if (Tracked.IsValid())
+	{
+		LastContent = ReadContent(World, *Tracked);
+		Frame.bHasOrder = true;
+		Frame.Content = LastContent;
+	}
+	return Frame;
+}

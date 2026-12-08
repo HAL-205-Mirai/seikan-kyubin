@@ -1,0 +1,136 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "UI/Hud/SKKBHudMissionFrame.h"
+#include "UI/Hud/SKKBHudMissionMotion.h"
+#include "SKKBHudMissionBarWidget.generated.h"
+
+class UCanvasPanel;
+class UImage;
+class USizeBox;
+class UTextBlock;
+
+/**
+ * The MISSION bar: the cargo rule's condition on the left half, the special objective's rank on the right half, the docked
+ * condition text and the objective's hint under the bar. The HUD calls ApplyFrame every tick; nothing draws without a special order.
+ * In the designer the widget keeps the WBP's sample.
+ */
+UCLASS(Abstract)
+class SEIKANKYUBIN_API USKKBHudMissionBarWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	/** The most ranks the bar's label and tick slots take. */
+	static constexpr int32 MaxRanks = 3;
+
+	void ApplyFrame(const FSKKBHudMissionFrame& Frame, float DeltaSeconds);
+
+	/** The rank labels from the middle outwards; rank i of N sits at (i + 1) / N of the right half. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank")
+	TArray<FText> RankLabels = { FText::FromString(TEXT("S")) };
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank")
+	FSKKBHudMissionHintFormats HintFormats;
+
+	/** A rank label's right edge sits this far left of its tick (the prototype's 8 plus the glyph's side bearing and lean). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank", meta = (ClampMin = "0.0"))
+	float RankLabelInsetFromTick = 13.32f;
+
+	/** The cargo colour's opacity on the condition fill. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ConditionFillOpacity = 0.55f;
+
+	/** Under this share of a time limit left the bar warns. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float TimeLimitWarningFraction = 0.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour")
+	FLinearColor WarnColour = FLinearColor::FromSRGBColor(FColor(0xF2, 0x71, 0x1C));
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour")
+	FLinearColor PlateColour = FLinearColor::FromSRGBColor(FColor(0xEE, 0xF3, 0xF7));
+
+	/** The cargo icon of a failed condition. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour")
+	FLinearColor DimColour = FLinearColor::FromSRGBColor(FColor(0x3F, 0x55, 0x8F));
+
+	/** The label of the highest rank reached. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour")
+	FLinearColor RankReachedColour = FLinearColor::FromSRGBColor(FColor(0xF0, 0x56, 0x9F));
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Motion")
+	FSKKBHudMissionFade Fade;
+
+protected:
+	virtual void NativeConstruct() override;
+
+	/** Clips the condition fill to the condition's share of the left half; its images hang on the clip's right edge. */
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<USizeBox> Clip_ConditionFill;
+
+	/** The plate under the fill: it hides the hatch behind a translucent fill. */
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_ConditionPlate;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_ConditionFill;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<USizeBox> Clip_RankFill;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_Tick1;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_Tick2;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UTextBlock> Txt_Rank1;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UTextBlock> Txt_Rank2;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UTextBlock> Txt_Rank3;
+
+	/** The cargo marker's group: the disc, the cargo icon, the warning sign and the failed strike. */
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UCanvasPanel> Marker_Cargo;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_CargoIcon;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_WarnSign;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_FailedStrike;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_RankMarker;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_RowIconLeft;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UImage> Img_RowIconRight;
+
+	/** The docked condition text, the row's left side. */
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UTextBlock> Txt_Dock;
+
+	/** The objective's hint, the row's right side; its right edge stays put. */
+	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
+	TObjectPtr<UTextBlock> Txt_Hint;
+
+private:
+	void ApplyCondition(const FSKKBHudMissionFrame& Frame, const SKKBHudMission::FMarkerCentres& Markers);
+	void ApplyRank(const FSKKBHudMissionFrame& Frame, const SKKBHudMission::FMarkerCentres& Markers);
+	void SetCargoIcon(UTexture2D* Icon);
+
+	FSKKBHudMissionFrame Shown;
+	bool bRuntimeReady = false;
+	TWeakObjectPtr<UTexture2D> ShownIcon;
+};

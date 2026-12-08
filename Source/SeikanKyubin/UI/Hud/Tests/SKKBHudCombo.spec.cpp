@@ -1,0 +1,239 @@
+#include "Misc/AutomationTest.h"
+
+#include "Engine/World.h"
+#include "Score/SKKBScoreComponent.h"
+#include "Score/Tests/ScoreTestWorld.h"
+#include "Ship/SKKBShipPawn.h"
+#include "UI/Hud/SKKBHudComboFrame.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+BEGIN_DEFINE_SPEC(FSKKBHudComboSpec, "SKKB.Hud.Combo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	UWorld* World = nullptr;
+	ASKKBShipPawn* Ship = nullptr;
+
+	USKKBScoreComponent* Score() const
+	{
+		return Ship ? Ship->GetScoreComponent() : nullptr;
+	}
+
+	/** One HUD tick's drain, as the HUD reads it. */
+	FSKKBHudComboFrame Gather()
+	{
+		USKKBScoreComponent* Component = Score();
+		return Component ? FSKKBHudComboFrame::FromDrain(Component->TakeNotices()) : FSKKBHudComboFrame();
+	}
+
+END_DEFINE_SPEC(FSKKBHudComboSpec)
+
+void FSKKBHudComboSpec::Define()
+{
+	Describe("the timer", [this]()
+	{
+		It("is the share of the window left", [this]()
+		{
+			TestEqual(TEXT("half"), SKKBHudCombo::TimerRatio(1.5f, 3.f), 0.5f);
+			TestEqual(TEXT("full"), SKKBHudCombo::TimerRatio(3.f, 3.f), 1.f);
+			TestEqual(TEXT("empty"), SKKBHudCombo::TimerRatio(0.f, 3.f), 0.f);
+		});
+
+		It("clamps to 0 and 1", [this]()
+		{
+			TestEqual(TEXT("over the window"), SKKBHudCombo::TimerRatio(4.f, 3.f), 1.f);
+			TestEqual(TEXT("under zero"), SKKBHudCombo::TimerRatio(-1.f, 3.f), 0.f);
+		});
+
+		It("is 0 without a window", [this]()
+		{
+			TestEqual(TEXT("zero window"), SKKBHudCombo::TimerRatio(1.f, 0.f), 0.f);
+		});
+	});
+
+	Describe("a score drain", [this]()
+	{
+		BeforeEach([this]()
+		{
+			World = SKKBScoreTest::CreateWorld();
+			if (!TestNotNull(TEXT("test world"), World))
+			{
+				return;
+			}
+			SKKBScoreTest::InitializeActorsForPlay(World);
+			Ship = SKKBScoreTest::SpawnShip(World);
+			if (!TestNotNull(TEXT("ship spawned"), Ship))
+			{
+				return;
+			}
+			Ship->DispatchBeginPlay();
+			if (USKKBScoreComponent* Component = Score())
+			{
+				Component->SetTuningForTest(SKKBScoreTest::MakeTestTuning(Ship));
+				// BeginPlay queues a reset notice for the first drain; these tests start with an empty queue.
+				Component->TakeNotices();
+			}
+		});
+
+		AfterEach([this]()
+		{
+			if (World)
+			{
+				World->DestroyWorld(false);
+			}
+			World = nullptr;
+			Ship = nullptr;
+		});
+
+		It("copies the combo state", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+			Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+
+			const FSKKBHudComboFrame Frame = Gather();
+			TestEqual(TEXT("the pool"), Frame.Pool, 200.0);
+			TestEqual(TEXT("the multiplier"), Frame.Mult, 1.25f);
+			TestEqual(TEXT("the multiplier cap"), Frame.MultMax, 5.f);
+			TestEqual(TEXT("the combo window left"), Frame.ComboTimeLeft, 3.f);
+			TestEqual(TEXT("the combo window"), Frame.ComboWindowSeconds, 3.f);
+			TestTrue(TEXT("the combo is open"), Frame.bComboActive);
+		});
+
+		It("has no open combo without events", [this]()
+		{
+			const FSKKBHudComboFrame Frame = Gather();
+			TestFalse(TEXT("no combo, so the row is hidden"), Frame.bComboActive);
+			TestEqual(TEXT("no lines"), Frame.NewEvents.Num(), 0);
+			TestFalse(TEXT("no settle"), Frame.Settle.IsSet());
+			TestFalse(TEXT("no reset"), Frame.bReset);
+		});
+
+		It("maps events", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+			// Two deliveries, so the chain cannot pass on FHudEventLine's default of 1.
+			Component->EmitEventForDebug(ESKKBScoreEventKind::Delivery);
+			Component->EmitEventForDebug(ESKKBScoreEventKind::Delivery);
+			Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+			Component->EmitEventForDebug(ESKKBScoreEventKind::SharpTurn);
+			Component->EmitEventForDebug(ESKKBScoreEventKind::Drift);
+
+			const FSKKBHudComboFrame Frame = Gather();
+			if (TestEqual(TEXT("one line per event"), Frame.NewEvents.Num(), 5))
+			{
+				const ESKKBScoreEventKind ScoreKinds[] = {
+					ESKKBScoreEventKind::Delivery,
+					ESKKBScoreEventKind::Delivery,
+					ESKKBScoreEventKind::NearMiss,
+					ESKKBScoreEventKind::SharpTurn,
+					ESKKBScoreEventKind::Drift,
+				};
+				const float Bases[] = { 400.f, 800.f, 200.f, 100.f, 50.f };
+				for (int32 Index = 0; Index < Frame.NewEvents.Num(); ++Index)
+				{
+					const FHudEventLine& Line = Frame.NewEvents[Index];
+					const EHudEventKind ExpectedKind = ScoreKinds[Index] == ESKKBScoreEventKind::Delivery
+						? EHudEventKind::Delivery
+						: EHudEventKind::NearMiss;
+					TestEqual(TEXT("the line's base"), Line.Base, Bases[Index]);
+					TestEqualSensitive(TEXT("the line's label"), Line.Label, ScoreCombo::LabelFor(ScoreKinds[Index], false));
+					TestEqual(TEXT("the line's kind"),
+						static_cast<int32>(Line.Kind), static_cast<int32>(ExpectedKind));
+				}
+				TestEqual(TEXT("the first delivery's chain"), Frame.NewEvents[0].Chain, 1);
+				TestEqual(TEXT("the second delivery's chain"), Frame.NewEvents[1].Chain, 2);
+			}
+		});
+
+		It("maps a settle", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+			Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+			Component->SettleForDebug(ESKKBSettleKind::Auto);
+
+			const FSKKBHudComboFrame Settled = Gather();
+			if (TestTrue(TEXT("the settle is shown with its own drain"), Settled.Settle.IsSet()))
+			{
+				TestEqual(TEXT("the settle's score"), Settled.Settle->Score, 250.f);
+				TestFalse(TEXT("an auto settle is not an interrupt"), Settled.Settle->bInterrupt);
+			}
+			TestEqual(TEXT("the event before the settle came with it"), Settled.NewEvents.Num(), 1);
+			TestFalse(TEXT("the boundary's combo is closed"), Settled.bComboActive);
+
+			TestFalse(TEXT("the settle is shown once"), Gather().Settle.IsSet());
+		});
+
+		It("keeps order across a settle", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+			Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+			Component->SettleForDebug(ESKKBSettleKind::Auto);
+			Component->EmitEventForDebug(ESKKBScoreEventKind::SharpTurn);
+
+			const FSKKBHudComboFrame First = Gather();
+			TestTrue(TEXT("the first drain stops at the settle"), First.Settle.IsSet());
+			TestEqual(TEXT("only the event before the settle came"), First.NewEvents.Num(), 1);
+			// The live state has the sharp turn's pool and mult; the settle's boundary must not.
+			TestEqual(TEXT("the boundary's pool"), First.Pool, 0.0);
+			TestEqual(TEXT("the boundary's multiplier"), First.Mult, 1.f);
+
+			const FSKKBHudComboFrame Second = Gather();
+			TestFalse(TEXT("the settle is not repeated"), Second.Settle.IsSet());
+			if (TestEqual(TEXT("the event after the settle comes now"), Second.NewEvents.Num(), 1))
+			{
+				TestEqual(TEXT("the later event's kind"),
+					static_cast<int32>(Second.NewEvents[0].Kind), static_cast<int32>(EHudEventKind::NearMiss));
+			}
+		});
+
+		It("maps an interrupt and a reset", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+			Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+			Component->SettleForDebug(ESKKBSettleKind::Interrupt);
+
+			const FSKKBHudComboFrame Interrupted = Gather();
+			if (TestTrue(TEXT("the interrupt is shown"), Interrupted.Settle.IsSet()))
+			{
+				TestTrue(TEXT("an interrupt settle says so"), Interrupted.Settle->bInterrupt);
+			}
+
+			// A reset clears what was pending and comes first; the combo settled after it comes on the next drain.
+			Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+			Component->SettleForDebug(ESKKBSettleKind::Auto);
+			Ship->OnReset.Broadcast();
+			Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+			Component->SettleForDebug(ESKKBSettleKind::Auto);
+
+			const FSKKBHudComboFrame Reset = Gather();
+			TestTrue(TEXT("the reset is shown"), Reset.bReset);
+			TestFalse(TEXT("the reset drain stops before the settle"), Reset.Settle.IsSet());
+
+			const FSKKBHudComboFrame Settled = Gather();
+			TestFalse(TEXT("the reset is shown once"), Settled.bReset);
+			TestTrue(TEXT("the settle after the reset"), Settled.Settle.IsSet());
+		});
+	});
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

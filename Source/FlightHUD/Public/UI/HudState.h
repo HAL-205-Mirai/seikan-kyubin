@@ -24,11 +24,11 @@ namespace FHudFormat
 	/** Floor, with thousands separators. */
 	FLIGHTHUD_API FString Score(float Value);
 
-	FString Mult(float Value);
-	FString Ghost(float Value);
+	FLIGHTHUD_API FString Mult(float Value);
+	FLIGHTHUD_API FString Ghost(float Value);
 
 	/** "納品 +200 ×3": chain only for a delivery of two or more. */
-	FString EventLine(const FHudEventLine& Line);
+	FLIGHTHUD_API FString EventLine(const FHudEventLine& Line);
 
 	/** N NE E SE S SW W NW for a heading. */
 	FString Compass(float Deg);
@@ -71,7 +71,7 @@ struct FHudInstrumentState
 };
 
 /** One row of the score event list, with its own animation clock. */
-struct FHudComboEvent
+struct FLIGHTHUD_API FHudComboEvent
 {
 	FString Text;
 	float Age = 0.f;
@@ -87,7 +87,7 @@ struct FHudComboEvent
 };
 
 /** A number shown counting from its previous value to a new one, easing out over Duration. */
-struct FHudCountUp
+struct FLIGHTHUD_API FHudCountUp
 {
 	float Duration = 0.5f;
 	float From = 0.f;
@@ -102,7 +102,7 @@ struct FHudCountUp
 };
 
 /** The score layer: the counted pool and total, the combo row's punch, the event list, the settle ghost. */
-struct FHudComboState
+struct FLIGHTHUD_API FHudComboState
 {
 	/** Layout of the event list, in design units. */
 	static constexpr float EventTop = FHudComboEvent::EventTop;
