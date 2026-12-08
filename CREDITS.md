@@ -24,3 +24,8 @@ Third-party assets used in this project.
 - Warp Gate by Polyfork (https://polyfork.dev/asset/warp-gate-b507bf), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
   Modified: base removed, ring bottom patched, split into ring and radar parts at their pivots, glow material slots separated.
   Used as Content/Expressway/Gate/SM_SKKBWarpGate*.
+
+## Sound effects
+
+- Created by Codex with sfx-skill (<https://github.com/owoevan-dev/sfx-skill>).
+  Used as `Content/Audio/UI/SFX_UI_*`.

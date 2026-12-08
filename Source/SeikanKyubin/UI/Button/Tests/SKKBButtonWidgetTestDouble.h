@@ -43,6 +43,6 @@ public:
 	void RunInitialized() { NativeOnInitialized(); }
 	void RunPreConstruct() { NativePreConstruct(); }
 	void RunConstruct() { NativeConstruct(); }
-	void EnterFocusPath() { NativeOnAddedToFocusPath(FFocusEvent()); }
+	void EnterFocusPath(EFocusCause Cause = EFocusCause::SetDirectly) { NativeOnAddedToFocusPath(FFocusEvent(Cause, 0)); }
 	void LeaveFocusPath() { NativeOnRemovedFromFocusPath(FFocusEvent()); }
 };

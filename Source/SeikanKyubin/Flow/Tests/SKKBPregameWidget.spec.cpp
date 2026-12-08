@@ -6,6 +6,7 @@
 #include "UI/Button/SKKBHeroButtonWidget.h"
 #include "UI/Motion/Tests/SKKBMotionProfileTestGuard.h"
 #include "UI/Palette/ThemePaletteAsset.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 #include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -98,6 +99,25 @@ void FSKKBPregameWidgetSpec::Define()
 				TestTrue(TEXT("rule"), Navigation->Up.Rule == EUINavigationRule::Explicit);
 				TestTrue(TEXT("target"), Navigation->Up.Widget.Get() == Pregame->Btn_Start->GetHit());
 			}
+		});
+	});
+
+	Describe("sound", [this]()
+	{
+		It("requests no View Transition when the director refuses the view", [this]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			TArray<ESKKBUISound> Requested;
+			const FDelegateHandle Handle = SKKBUISound::OnRequested().AddLambda([&Requested](ESKKBUISound Event)
+			{
+				Requested.Add(Event);
+			});
+			Pregame->Btn_Start->OnClicked.Broadcast();
+			Pregame->Btn_Back->OnClicked.Broadcast();
+			SKKBUISound::OnRequested().Remove(Handle);
+
+			TestFalse(TEXT("View Transition requested"), Requested.Contains(ESKKBUISound::ViewTransition));
 		});
 	});
 

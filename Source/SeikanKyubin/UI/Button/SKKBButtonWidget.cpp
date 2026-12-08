@@ -144,6 +144,10 @@ void USKKBButtonWidget::NativeOnAddedToFocusPath(const FFocusEvent& InFocusEvent
 	Super::NativeOnAddedToFocusPath(InFocusEvent);
 	bFocused = true;
 	ShowState(false);
+	if (InFocusEvent.GetCause() == EFocusCause::Navigation)
+	{
+		SKKBUISound::Play(this, ESKKBUISound::FocusMove);
+	}
 }
 
 void USKKBButtonWidget::NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusEvent)
@@ -155,7 +159,17 @@ void USKKBButtonWidget::NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusE
 
 void USKKBButtonWidget::HandleHitClicked()
 {
+	SKKBUISound::Play(this, ResolveClickSound());
 	OnClicked.Broadcast();
+}
+
+ESKKBUISound USKKBButtonWidget::ResolveClickSound() const
+{
+	if (bDisabled)
+	{
+		return ESKKBUISound::ClickDisabled;
+	}
+	return OnClicked.IsBound() ? ClickSound : ESKKBUISound::ClickInvalid;
 }
 
 void USKKBButtonWidget::HandleHitPressed()

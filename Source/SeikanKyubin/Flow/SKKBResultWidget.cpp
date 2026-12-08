@@ -5,7 +5,6 @@
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "UI/Button/SKKBButtonWidget.h"
-#include "ViewFlowLibrary.h"
 
 void USKKBResultWidget::SetFlowReveal_Implementation(float Progress, bool bInteractive)
 {
@@ -39,5 +38,5 @@ void USKKBResultWidget::NativeConstruct()
 
 void USKKBResultWidget::HandleActionClicked()
 {
-	UViewFlowLibrary::GoToView(this, ActionView);
+	GoToFlowView(ActionView);
 }

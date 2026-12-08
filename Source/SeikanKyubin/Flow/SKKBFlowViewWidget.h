@@ -20,6 +20,9 @@ protected:
 	/** The widgets that fade with the reveal. Null entries are skipped. */
 	virtual TArray<UWidget*> GetRevealContents() const { return {}; }
 
+	/** Asks the director to go to the view and plays the View Transition sound when it accepts; false when it has no director or a transition is running. */
+	bool GoToFlowView(FName View);
+
 private:
 	float EaseRevealOpacity(float Progress, float PreviousProgress);
 
