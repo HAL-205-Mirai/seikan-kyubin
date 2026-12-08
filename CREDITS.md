@@ -28,7 +28,7 @@ Third-party assets used in this project.
 ## Sound effects
 
 - Created by Codex with sfx-skill (<https://github.com/owoevan-dev/sfx-skill>).
-  Used as `Content/Audio/UI/SFX_UI_*`.
+  Used as `Content/Audio/UI/SFX_UI_*` and `Content/Audio/SFX/SFX_*`.
 
 ## Background music
 

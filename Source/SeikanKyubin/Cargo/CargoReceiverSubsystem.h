@@ -6,6 +6,9 @@
 
 class UCargoReceiverComponent;
 
+/** Fires when any receiver of the world receives a cargo. */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnAnyCargoReceived, const UCargoReceiverComponent& /*Receiver*/, const FVector& /*HitDirection*/);
+
 /** The cargo receivers of one world, so a launch can find the targets that still accept cargo. */
 UCLASS()
 class SEIKANKYUBIN_API UCargoReceiverSubsystem : public UWorldSubsystem
@@ -20,6 +23,8 @@ public:
 	TArray<UCargoReceiverComponent*> GetReceivers() const;
 
 	void ResetAllSatisfaction();
+
+	FOnAnyCargoReceived OnAnyCargoReceived;
 
 private:
 	TArray<TWeakObjectPtr<UCargoReceiverComponent>> Receivers;

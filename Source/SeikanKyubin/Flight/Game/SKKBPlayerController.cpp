@@ -1,5 +1,6 @@
 #include "Flight/Game/SKKBPlayerController.h"
 
+#include "Audio/SKKBSfx.h"
 #include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Presentation/DeliveryHudBanner.h"
@@ -256,6 +257,7 @@ void ASKKBPlayerController::OpenPauseMenu()
 	PauseMenu->OnOpened();
 	PauseMenu->AddToViewport(PauseMenuZOrder);
 	SetPause(true);
+	SKKB_SFX_PLAY_UI(this, USKKBSfxProfile::Get(), Round, Pause);
 	// Game and UI rather than UI only: if a click moves focus off the menu, Esc / P still reach IA_Pause,
 	// which triggers while paused. Every other action stays inert because the game is paused.
 	FInputModeGameAndUI Mode;
@@ -277,6 +279,7 @@ void ASKKBPlayerController::ClosePauseMenu()
 	}
 	PauseMenu->RemoveFromParent();
 	SetPause(false);
+	SKKB_SFX_PLAY_UI(this, USKKBSfxProfile::Get(), Round, Resume);
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
 }

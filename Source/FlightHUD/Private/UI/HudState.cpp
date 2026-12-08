@@ -176,6 +176,7 @@ void FHudComboState::Reset()
 	bGhost = false;
 	GhostAge = 0.f;
 	bGhostInterrupt = false;
+	bGhostJustLanded = false;
 }
 
 void FHudComboState::Push(const FHudEventLine& Line)
@@ -296,6 +297,7 @@ void FHudComboState::Update(float Dt, float TotalScore, float InPool, float Mult
 		Event.Y += (Target - Event.Y) * (1.f - FMath::Exp(-Dt / Tuning.EventSlideTime));
 	}
 
+	bGhostJustLanded = false;
 	if (bGhost)
 	{
 		GhostAge += Dt;
@@ -303,6 +305,7 @@ void FHudComboState::Update(float Dt, float TotalScore, float InPool, float Mult
 		if (GhostAge >= Tuning.GhostLife)
 		{
 			bGhost = false;
+			bGhostJustLanded = true;
 			GhostAge = 0.f;
 		}
 	}
@@ -486,6 +489,9 @@ void FHudBannerState::Reset()
 	Kind.Reset();
 	Text = FText();
 	Age = 0.f;
+	bSlamStartPending = false;
+	bSlamJustStarted = false;
+	bSlamJustLanded = false;
 }
 
 void FHudBannerState::Show(const FHudBannerRequest& Request)
@@ -493,15 +499,22 @@ void FHudBannerState::Show(const FHudBannerRequest& Request)
 	Kind = Request.Kind;
 	Text = Request.Text;
 	Age = 0.f;
+	bSlamStartPending = true;
 }
 
 void FHudBannerState::Update(float Dt)
 {
+	bSlamJustStarted = false;
+	bSlamJustLanded = false;
 	if (!Kind)
 	{
 		return;
 	}
+	bSlamJustStarted = bSlamStartPending;
+	bSlamStartPending = false;
+	const float AgeBefore = Age;
 	Age += Dt;
+	bSlamJustLanded = AgeBefore < Tuning.SlamTime && Age >= Tuning.SlamTime;
 	if (Age >= Tuning.FadeOutStart + Tuning.FadeOutTime)
 	{
 		Reset();
@@ -616,8 +629,69 @@ FVector2f FHudBannerState::ShakeOffset() const
 
 void FHudRoundIntroState::Update(const TOptional<float>& InAge, float InDuration)
 {
+	LastAge = Age;
 	Age = InAge;
 	Duration = InDuration;
+}
+
+namespace
+{
+	/** A HUD first seen later than this after a time requests nothing: a late sound is worse than silence. */
+	constexpr float LateStartLimitS = 0.25f;
+
+	bool HasJustPassed(const TOptional<float>& Age, const TOptional<float>& LastAge, float Time)
+	{
+		if (!Age || *Age < Time)
+		{
+			return false;
+		}
+		return LastAge ? *LastAge < Time : *Age - Time < LateStartLimitS;
+	}
+}
+
+bool FHudRoundIntroState::HasTitleSlamJustStarted() const
+{
+	return HasJustPassed(Age, LastAge, Tuning.TitleStart);
+}
+
+bool FHudRoundIntroState::HasTitleSlamJustLanded() const
+{
+	return HasJustPassed(Age, LastAge, Tuning.TitleStart + Slam.SlamTime);
+}
+
+bool FHudRoundEndState::HasTitleSlamJustStarted() const
+{
+	return HasJustPassed(Age, LastAge, Tuning.TitleStart);
+}
+
+bool FHudRoundEndState::HasTitleSlamJustLanded() const
+{
+	return HasJustPassed(Age, LastAge, Tuning.TitleStart + Slam.SlamTime);
+}
+
+bool FHudBannerState::HasSlamJustStarted() const
+{
+	return bSlamJustStarted;
+}
+
+bool FHudBannerState::HasSlamJustLanded() const
+{
+	return bSlamJustLanded;
+}
+
+EHudSound FHudBannerState::SlamStartSound() const
+{
+	return Kind.Get(EHudBannerKind::Delivery) == EHudBannerKind::PerfectDelivery ? EHudSound::PerfectDeliveryBannerSlamStart : EHudSound::BannerSlamStart;
+}
+
+EHudSound FHudBannerState::SlamLandSound() const
+{
+	return Kind.Get(EHudBannerKind::Delivery) == EHudBannerKind::PerfectDelivery ? EHudSound::PerfectDeliveryBannerSlamLand : EHudSound::BannerSlamLand;
+}
+
+bool FHudComboState::HasSettleGhostJustLanded() const
+{
+	return bGhostJustLanded;
 }
 
 bool FHudRoundIntroState::IsShown() const

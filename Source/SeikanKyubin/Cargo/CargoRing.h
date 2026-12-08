@@ -187,6 +187,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
 	bool IsLocked() const { return bLocked; }
 
+	/** True from the start of an absorb until the cargo is cleared; IsLocked stays true after it. */
+	bool IsAbsorbing() const { return AbsorbElapsedS.IsSet(); }
+
 	/** Destroys the cargo at Index and re-spaces the rest; false, and nothing changed, for an invalid index. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	bool RemoveCargoAt(int32 Index);

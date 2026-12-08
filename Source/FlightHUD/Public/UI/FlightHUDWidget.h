@@ -120,6 +120,8 @@ struct FLIGHTHUD_API FHudPreviewFrame
 	float RequirementTimeLeftFraction = 1.f;
 };
 
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnHudSoundRequested, EHudSound);
+
 /**
  * The delivery HUD root. It owns the frame data, the animation state and the font every element shares.
  * The elements are UHudElementWidget instances placed in this widget's tree; they paint and read, this widget ticks.
@@ -130,6 +132,9 @@ class FLIGHTHUD_API UFlightHUDWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	/** Broadcast on the HUD tick in which a HUD animation starts or lands. */
+	FOnHudSoundRequested OnSoundRequested;
+
 	/** Back to the pristine HUD: zero total, combo, events, ghost and readouts. */
 	UFUNCTION(BlueprintCallable, Category = "Flight|HUD")
 	void ResetHud();

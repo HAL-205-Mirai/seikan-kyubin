@@ -28,6 +28,17 @@ enum class EDeliverySiteDismissal : uint8
 	Dropped
 };
 
+class ADeliverySite;
+
+/** Fires from Dismiss, before the site's dismissal plays or the site destroys itself. */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnDeliverySiteDismissed, const ADeliverySite& /*Site*/, EDeliverySiteDismissal /*Kind*/);
+
+/** Fires once when a ship's movement first meets the site's sphere, with the site's purpose. */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnDeliverySiteEntered, const ADeliverySite& /*Site*/, EDeliverySitePurpose /*Purpose*/);
+
+/** Fires once at the entry of a ship to a Pickup site, when the ship's hold cannot accept the order's cargo. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnDeliverySitePickupRefused, const ADeliverySite& /*Site*/);
+
 /**
  * A sphere on a planet where player 0's ship picks up or drops off one order's cargo. It reports a hit to the board
  * (Pickup) or the router (Dropoff) and never changes the order itself. It shows as the shell of the order's cargo type
@@ -65,6 +76,10 @@ public:
 	FOrderId GetOrderId() const { return OrderId; }
 	const FDeliveryPlaceRef& GetPlace() const { return Place; }
 	UStaticMeshComponent* GetShell() const { return Shell; }
+
+	FOnDeliverySiteEntered OnShipEntered;
+	FOnDeliverySitePickupRefused OnPickupRefused;
+	FOnDeliverySiteDismissed OnDismissed;
 
 private:
 	/** True for a ship without a cargo hold, or whose hold has room for the order's cargo type. */
@@ -111,4 +126,5 @@ private:
 
 	TWeakObjectPtr<APawn> TrackedShip;
 	FVector LastShipLocation = FVector::ZeroVector;
+	bool bShipInside = false;
 };

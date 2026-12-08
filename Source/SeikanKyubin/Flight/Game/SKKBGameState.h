@@ -13,6 +13,7 @@ class UOrderBoardComponent;
 class UOrderDirectorComponent;
 class UOrderRuleComponent;
 class USKKBBgmComponent;
+class USKKBRoundSfxComponent;
 class USlowMotionComponent;
 class USpecialCargoRunComponent;
 class AViewFlowDirector;
@@ -98,4 +99,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Audio")
 	TObjectPtr<USKKBBgmComponent> Bgm;
+
+	UPROPERTY(VisibleAnywhere, Category = "Audio")
+	TObjectPtr<USKKBRoundSfxComponent> RoundSfx;
 };

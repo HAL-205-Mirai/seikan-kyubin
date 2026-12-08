@@ -30,6 +30,13 @@ void UCargoReceiverComponent::Receive(const FVector& HitDirection)
 	InFlight = FMath::Max(InFlight - 1, 0);
 	Satisfaction = FMath::Min(Satisfaction + 1, SatisfactionTarget);
 	OnCargoReceived.Broadcast(HitDirection);
+	if (const UWorld* World = GetWorld())
+	{
+		if (UCargoReceiverSubsystem* Subsystem = World->GetSubsystem<UCargoReceiverSubsystem>())
+		{
+			Subsystem->OnAnyCargoReceived.Broadcast(*this, HitDirection);
+		}
+	}
 }
 
 void UCargoReceiverComponent::Release()

@@ -1,0 +1,20 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/HudTypes.h"
+
+struct FSKKBSfx;
+class USKKBSfxProfile;
+
+/** The slot that supplies a HUD sound, and the Id its request carries. */
+struct FSKKBHudSfxSlot
+{
+	const FSKKBSfx& Slot;
+	FName Id;
+};
+
+namespace SKKBHudSfx
+{
+	/** An empty slot gives the more general slot's sound; the Id stays the one of Sound's own slot. */
+	SEIKANKYUBIN_API FSKKBHudSfxSlot FindSlot(const USKKBSfxProfile& Profile, EHudSound Sound);
+}

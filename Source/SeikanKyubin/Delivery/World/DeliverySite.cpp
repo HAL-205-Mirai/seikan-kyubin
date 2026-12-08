@@ -99,15 +99,26 @@ void ADeliverySite::CheckShipArrival(APawn& Ship)
 	TrackedShip = &Ship;
 	LastShipLocation = ShipLocation;
 
-	if (!SpecialCargoRun::SegmentHitsSphere(SegmentStart, ShipLocation, { GetActorLocation(), RadiusCm }))
+	const bool bHit = SpecialCargoRun::SegmentHitsSphere(SegmentStart, ShipLocation, { GetActorLocation(), RadiusCm });
+	const bool bJustEntered = bHit && !bShipInside;
+	bShipInside = bHit;
+	if (!bHit)
 	{
 		return;
+	}
+	if (bJustEntered)
+	{
+		OnShipEntered.Broadcast(*this, Purpose);
 	}
 	if (Purpose == EDeliverySitePurpose::Pickup)
 	{
 		if (CanShipHoldOrderCargo(Ship))
 		{
 			Board->TryPickup(OrderId, &Ship);
+		}
+		else if (bJustEntered)
+		{
+			OnPickupRefused.Broadcast(*this);
 		}
 	}
 	else
@@ -156,6 +167,7 @@ void ADeliverySite::Appear(float FromRadiusCm)
 
 void ADeliverySite::Dismiss(EDeliverySiteDismissal Kind)
 {
+	OnDismissed.Broadcast(*this, Kind);
 	if (!Look)
 	{
 		Destroy();

@@ -7,6 +7,7 @@
 class UMaterialParameterCollection;
 class USKKBBgmProfile;
 class USKKBMotionProfile;
+class USKKBSfxProfile;
 class USKKBStyleProfile;
 class USKKBUISoundProfile;
 
@@ -24,6 +25,8 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category="Sound") TSoftObjectPtr<USKKBUISoundProfile> UISoundProfile;
 	/** The one background music profile of the project: the track of each view. */
 	UPROPERTY(Config, EditAnywhere, Category="Sound") TSoftObjectPtr<USKKBBgmProfile> BgmProfile;
+	/** The one gameplay sound effect profile of the project: the sound of each gameplay event. */
+	UPROPERTY(Config, EditAnywhere, Category="Sound") TSoftObjectPtr<USKKBSfxProfile> SfxProfile;
 	/** Each colour goes to the vector parameter of the same name; a name the collection lacks is skipped. */
 	UPROPERTY(Config, EditAnywhere, Category="Palette") TSoftObjectPtr<UMaterialParameterCollection> TargetCollection;
 };
