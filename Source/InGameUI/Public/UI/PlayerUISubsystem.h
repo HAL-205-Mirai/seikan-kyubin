@@ -25,8 +25,6 @@ public:
 private:
 	void CreateRootFor(APlayerController* PlayerController);
 	void RemoveRoot();
-	/** Applies skkb.HudRevamp: 0 old HUD only, 1 both, 2 new HUD only. */
-	void ApplyRevampMode();
 
 	UPROPERTY(Config)
 	TSoftClassPtr<UPlayerUIRoot> RootClass;
@@ -50,6 +48,4 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UUserWidget> RevampHud;
-
-	FDelegateHandle RevampModeChangedHandle;
 };

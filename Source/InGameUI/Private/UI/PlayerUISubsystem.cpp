@@ -14,11 +14,6 @@ namespace
 	constexpr int32 RootViewportZOrder = 5;
 	constexpr int32 HudLayerZOrder = 0;
 	constexpr int32 RevampHudLayerZOrder = 1;
-
-	TAutoConsoleVariable<int32> CVarHudRevamp(
-		TEXT("skkb.HudRevamp"), 1,
-		TEXT("Which HUD is shown: 0 old HUD only, 1 both, 2 new HUD only."),
-		ECVF_Default);
 }
 
 void UPlayerUISubsystem::Deinitialize()
@@ -105,35 +100,18 @@ void UPlayerUISubsystem::CreateRootFor(APlayerController* PlayerController)
 		if (RevampHud)
 		{
 			Root->AddLayer(RevampHud, RevampHudLayerZOrder);
+			RevampHud->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 		else
 		{
-			UE_LOG(LogInGameUI, Error, TEXT("RevampHudClass '%s' does not load or create; only the old HUD is shown."), *RevampHudClass.ToString());
+			UE_LOG(LogInGameUI, Error, TEXT("RevampHudClass '%s' does not load or create; only the round HUD is shown."), *RevampHudClass.ToString());
 		}
 	}
-	RevampModeChangedHandle = CVarHudRevamp->OnChangedDelegate().AddWeakLambda(this, [this](IConsoleVariable*) { ApplyRevampMode(); });
-	ApplyRevampMode();
 	UE_LOG(LogInGameUI, Log, TEXT("UI root %s with HUD %s created for %s."), *LoadedRootClass->GetName(), *LoadedHudClass->GetName(), *PlayerController->GetName());
-}
-
-void UPlayerUISubsystem::ApplyRevampMode()
-{
-	const int32 Mode = CVarHudRevamp.GetValueOnGameThread();
-	// Opacity, not visibility: a collapsed or hidden widget is not ticked, and the old HUD is the only reader of the notice queue.
-	if (FlightHud)
-	{
-		FlightHud->SetRenderOpacity(Mode == 2 ? 0.f : 1.f);
-	}
-	if (RevampHud)
-	{
-		RevampHud->SetVisibility(Mode == 0 ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-	}
 }
 
 void UPlayerUISubsystem::RemoveRoot()
 {
-	CVarHudRevamp->OnChangedDelegate().Remove(RevampModeChangedHandle);
-	RevampModeChangedHandle.Reset();
 	FlightHud = nullptr;
 	RevampHud = nullptr;
 	if (Root)
