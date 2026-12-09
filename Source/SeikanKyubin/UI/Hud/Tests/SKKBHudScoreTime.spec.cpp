@@ -104,11 +104,20 @@ void FSKKBHudScoreCounterSpec::Define()
 		TestEqual(TEXT("no pulse"), Counter.GetPulseScale(Params), 1.f);
 	});
 
-	It("formats a whole number with thousands separators", [this]()
+	It("formats a whole number zero-filled to six digits", [this]()
 	{
-		TestEqual(TEXT("12,000"), SKKBHudScore::FormatScore(12000.0).ToString(), FString(TEXT("12,000")));
-		TestEqual(TEXT("rounded"), SKKBHudScore::FormatScore(1234.6).ToString(), FString(TEXT("1,235")));
-		TestEqual(TEXT("zero"), SKKBHudScore::FormatScore(0.0).ToString(), FString(TEXT("0")));
+		TestEqual(TEXT("zero"), SKKBHudScore::FormatScore(0.0).ToString(), FString(TEXT("000000")));
+		TestEqual(TEXT("2400"), SKKBHudScore::FormatScore(2400.0).ToString(), FString(TEXT("002400")));
+		TestEqual(TEXT("rounded"), SKKBHudScore::FormatScore(1234.6).ToString(), FString(TEXT("001235")));
+		TestEqual(TEXT("six digits"), SKKBHudScore::FormatScore(999999.0).ToString(), FString(TEXT("999999")));
+		TestEqual(TEXT("more than six digits in full"), SKKBHudScore::FormatScore(1234567.0).ToString(), FString(TEXT("1234567")));
+	});
+
+	It("holds a higher total while the ghost flies", [this]()
+	{
+		TestEqual(TEXT("held"), SKKBHudScore::ShownTarget(3000.0, 1000.0, true), 1000.0);
+		TestEqual(TEXT("a lower total passes"), SKKBHudScore::ShownTarget(0.0, 1000.0, true), 0.0);
+		TestEqual(TEXT("no ghost"), SKKBHudScore::ShownTarget(3000.0, 1000.0, false), 3000.0);
 	});
 }
 

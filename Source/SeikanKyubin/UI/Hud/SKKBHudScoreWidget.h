@@ -24,6 +24,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Score")
 	void SetTargetScore(double InScore);
 
+	/** The right edge and mid height of the value's layout box, in absolute Slate units. */
+	FVector2D GetValueRightAnchorAbsolute() const;
+
 protected:
 	UPROPERTY(BlueprintReadOnly, Category="Score", meta=(BindWidget))
 	TObjectPtr<UTextBlock> Txt_Value;

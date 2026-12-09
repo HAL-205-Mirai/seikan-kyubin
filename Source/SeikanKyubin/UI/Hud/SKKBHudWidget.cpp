@@ -119,11 +119,16 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		LastScoreDrain = ScoreComponent->TakeNotices();
 		SpeedMeterViewModel->SetBoostEnergy01(LastScoreDrain.Snapshot.Energy01);
-		ScoreViewModel->SetScore(LastScoreDrain.Snapshot.TotalScore);
 		if (Combo)
 		{
+			if (Score)
+			{
+				Combo->SetGhostTarget(Score->GetValueRightAnchorAbsolute());
+			}
 			Combo->ApplyFrame(FSKKBHudComboFrame::FromDrain(LastScoreDrain), InDeltaTime);
 		}
+		const bool bGhostFlying = Combo && Combo->IsGhostFlying();
+		ScoreViewModel->SetScore(SKKBHudScore::ShownTarget(LastScoreDrain.Snapshot.TotalScore, ScoreViewModel->GetScore(), bGhostFlying));
 		FeedCarriedOrder(*Ship, InDeltaTime);
 	}
 }

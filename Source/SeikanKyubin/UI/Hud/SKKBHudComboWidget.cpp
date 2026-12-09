@@ -153,7 +153,7 @@ void USKKBHudComboWidget::ApplyEvents()
 
 void USKKBHudComboWidget::ApplyGhost()
 {
-	if (!Combo.bGhost)
+	if (!Combo.IsGhostShown())
 	{
 		Txt_Ghost->SetVisibility(ESlateVisibility::Collapsed);
 		return;
@@ -164,8 +164,20 @@ void USKKBHudComboWidget::ApplyGhost()
 	Txt_Ghost->SetColorAndOpacity(FSlateColor(Combo.bGhostInterrupt ? GhostInterruptColor : RowColor));
 	Txt_Ghost->SetRenderOpacity(Combo.GhostOpacity());
 
-	const FVector2D Size = MeasureText(*Txt_Ghost, GhostText);
-	const FVector2D Landing(GhostLanding.X + Size.X * 0.5, GhostLanding.Y);
-	const FVector2D Translation = FMath::Lerp(FVector2D::ZeroVector, Landing, static_cast<double>(Combo.GhostFly())) + FVector2D(Combo.GhostShake() * DesignToStage, 0.0);
+	FVector2D Translation(Combo.GhostShake() * DesignToStage, 0.0);
+	if (GhostTargetAbsolute)
+	{
+		const FVector2D InkSize = MeasureText(*Txt_Ghost, GhostText);
+		const FGeometry& GhostGeometry = Txt_Ghost->GetCachedGeometry();
+		const FSlateLayoutTransform LayoutTransform = GhostGeometry.GetAccumulatedLayoutTransform();
+		const FVector2D InkCentreAbsolute = LayoutTransform.TransformPoint(FVector2D(GhostGeometry.GetLocalSize().X * 0.5, InkSize.Y * 0.5));
+		const FVector2D Landing = SKKBHudCombo::GhostLandingOffset(InkCentreAbsolute, *GhostTargetAbsolute, LayoutTransform.GetScale(), InkSize.X);
+		Translation += FMath::Lerp(FVector2D::ZeroVector, Landing, static_cast<double>(Combo.GhostFly()));
+	}
 	Txt_Ghost->SetRenderTranslation(Translation);
+}
+
+void USKKBHudComboWidget::SetGhostTarget(const FVector2D& TargetAbsolute)
+{
+	GhostTargetAbsolute = TargetAbsolute;
 }

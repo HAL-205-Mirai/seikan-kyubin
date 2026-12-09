@@ -51,6 +51,29 @@ void FSKKBHudComboSpec::Define()
 		});
 	});
 
+	Describe("the ghost landing", [this]()
+	{
+		const auto ExpectOffset = [this](const TCHAR* What, const FVector2D& Actual, const FVector2D& Expected)
+		{
+			TestTrue(*FString::Printf(TEXT("%s: %s is %s"), What, *Actual.ToString(), *Expected.ToString()), Actual.Equals(Expected, 1.e-3));
+		};
+
+		It("moves the ink's right edge onto the target at scale 1", [ExpectOffset]()
+		{
+			ExpectOffset(TEXT("target delta minus half the ink width"), SKKBHudCombo::GhostLandingOffset(FVector2D(500.0, 400.0), FVector2D(100.0, 50.0), 1.f, 80.f), FVector2D(-440.0, -350.0));
+		});
+
+		It("divides the absolute delta by the layout scale", [ExpectOffset]()
+		{
+			ExpectOffset(TEXT("delta over 0.6667 minus half the ink width"), SKKBHudCombo::GhostLandingOffset(FVector2D(600.0, 300.0), FVector2D(0.0, 0.0), 2.f / 3.f, 90.f), FVector2D(-945.0, -450.0));
+		});
+
+		It("is zero without a layout scale", [ExpectOffset]()
+		{
+			ExpectOffset(TEXT("scale 0"), SKKBHudCombo::GhostLandingOffset(FVector2D(500.0, 400.0), FVector2D(100.0, 50.0), 0.f, 80.f), FVector2D::ZeroVector);
+		});
+	});
+
 	Describe("the timer bar", [this]()
 	{
 		constexpr float Tick = 1.f / 60.f;

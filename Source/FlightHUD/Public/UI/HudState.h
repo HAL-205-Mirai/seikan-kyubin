@@ -135,6 +135,12 @@ struct FLIGHTHUD_API FHudComboState
 	bool bGhostInterrupt = false;
 	bool bGhostJustLanded = false;
 
+	/** The landed ghost is still drawn while it fades; the combo logic already treats it as gone. */
+	bool bGhostFading = false;
+	float GhostFadeAge = 0.f;
+
+	bool IsGhostShown() const { return bGhost || bGhostFading; }
+
 	void Reset();
 
 	/** True only on the Update in which the ghost reached GhostLife. */
@@ -171,9 +177,9 @@ struct FLIGHTHUD_API FHudComboState
 	/** Alpha of the timer bar's fill: dimmed on the off beats once the time left is short. */
 	float TimerAlpha(float TimeLeft) const;
 
-	/** 0 before GhostFlyStart, 1 at GhostLife. */
+	/** 0 before GhostFlyStart, 1 at GhostLife and while the landed ghost fades. */
 	float GhostFly() const;
-	/** 1 while the ghost is drawn and fading as it lands; 0 when no ghost is up. */
+	/** 1 while the ghost counts and flies, 1 to 0 over GhostFadeTime after the landing; 0 when no ghost is shown. */
 	float GhostOpacity() const;
 
 	/** Horizontal design-unit jitter of an interrupt ghost during its first InterruptShakeTime. */

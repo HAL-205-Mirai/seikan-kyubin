@@ -48,9 +48,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Colour")
 	FLinearColor GhostInterruptColor = FLinearColor::FromSRGBColor(FColor(0xF2, 0x71, 0x1C));
 
-	/** Where the ghost lands: its ink's left edge and mid height, as an offset from the centre of the pool x mult row. The SCORE value sits at stage (32, 72). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Ghost")
-	FVector2D GhostLanding = FVector2D(-928.0, -765.0);
+	/** Where the settle ghost lands, in absolute Slate units; without one the ghost only shakes. */
+	void SetGhostTarget(const FVector2D& TargetAbsolute);
+
+	/** A settle ghost is up and has not reached SCORE yet. */
+	bool IsGhostFlying() const { return Combo.bGhost && Combo.GhostFly() < 1.f; }
 
 protected:
 	UPROPERTY(BlueprintReadOnly, Category="Combo", meta=(BindWidget))
@@ -102,6 +104,7 @@ private:
 
 	FHudComboState Combo;
 	FSKKBHudComboTimerBar TimerBar;
+	TOptional<FVector2D> GhostTargetAbsolute;
 	TArray<TObjectPtr<UTextBlock>> EventRows;
 
 	FLinearColor RowColor = FLinearColor::White;

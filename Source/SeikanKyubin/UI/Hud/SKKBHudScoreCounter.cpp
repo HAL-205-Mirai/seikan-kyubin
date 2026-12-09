@@ -35,5 +35,10 @@ float FSKKBHudScoreCounter::GetPulseScale(const FSKKBHudScoreCounterParams& Para
 
 FText SKKBHudScore::FormatScore(double Score)
 {
-	return FText::AsNumber(FMath::RoundToInt64(Score), &FNumberFormattingOptions::DefaultWithGrouping());
+	return FText::FromString(FString::Printf(TEXT("%06lld"), FMath::RoundToInt64(Score)));
+}
+
+double SKKBHudScore::ShownTarget(double Total, double Shown, bool bGhostFlying)
+{
+	return bGhostFlying && Total > Shown ? Shown : Total;
 }

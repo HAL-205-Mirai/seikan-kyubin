@@ -94,6 +94,10 @@ struct FLIGHTHUD_API FHudComboTuning
 	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
 	float GhostLife = 0.9f;
 
+	/** Seconds the landed ghost takes to fade out on the score; 0 hides it at the landing. */
+	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
+	float GhostFadeTime = 0.3f;
+
 	UPROPERTY(EditAnywhere, Category = "Settle", meta = (ClampMin = 0))
 	float TotalCountTime = 0.6f;
 

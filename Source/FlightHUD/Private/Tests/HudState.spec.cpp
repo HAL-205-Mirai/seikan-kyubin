@@ -57,11 +57,11 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 
 	Combo.Update(0.35f, 1050.f, 0.f, 1.f);
 	TestTrue(TEXT("ghost is flying at 0.75"), Combo.GhostFly() > 0.f && Combo.GhostFly() < 1.f);
-	TestTrue(TEXT("ghost has faded at 0.75"), Combo.GhostOpacity() < 1.f);
+	TestEqual(TEXT("ghost is opaque while it flies"), Combo.GhostOpacity(), 1.f, 0.001f);
 	TestEqual(TEXT("the total waits while the ghost flies"), Combo.DisplayTotal(), 0.f, 0.001f);
 
 	Combo.Update(0.15f, 1050.f, 0.f, 1.f);
-	TestFalse(TEXT("ghost is gone at 0.9"), Combo.bGhost);
+	TestFalse(TEXT("ghost has landed at 0.9"), Combo.bGhost);
 	Combo.Update(Combo.Tuning.TotalCountTime * 0.5f, 1050.f, 0.f, 1.f);
 	TestTrue(TEXT("the total is counting after the landing"), Combo.DisplayTotal() > 0.f && Combo.DisplayTotal() < 1050.f);
 	Combo.Update(Combo.Tuning.TotalCountTime * 0.5f, 1050.f, 0.f, 1.f);
@@ -123,6 +123,29 @@ bool FHudStateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a longer ghost life keeps the total waiting"), Slow.DisplayTotal(), 0.f, 0.001f);
 	Slow.Update(1.f, 100.f, 0.f, 1.f);
 	TestFalse(TEXT("the ghost lands at the tuned life"), Slow.bGhost);
+
+	// The landed ghost fades on the score; the combo logic ends at the landing.
+	FHudComboState Fade;
+	Fade.Settle(100.f, true);
+	Fade.Update(Fade.Tuning.GhostLife, 100.f, 0.f, 1.f);
+	TestFalse(TEXT("the combo logic ends at the landing"), Fade.bGhost);
+	TestTrue(TEXT("the landed ghost is still shown"), Fade.IsGhostShown());
+	TestEqual(TEXT("the landed ghost stays on the score"), Fade.GhostFly(), 1.f, 0.001f);
+	TestEqual(TEXT("the landed ghost starts opaque"), Fade.GhostOpacity(), 1.f, 0.001f);
+	TestEqual(TEXT("the landed ghost does not shake again"), Fade.GhostShake(), 0.f, 0.001f);
+	Fade.Push({ TEXT("NEXT"), 100.f, EHudEventKind::NearMiss, 1 });
+	Fade.Update(Fade.Tuning.GhostFadeTime * 0.5f, 100.f, 0.f, 1.f);
+	TestEqual(TEXT("half way through the fade"), Fade.GhostOpacity(), 0.5f, 0.01f);
+	TestEqual(TEXT("a row pushed during the fade shows"), Fade.Events.Num(), 1);
+	Fade.Update(Fade.Tuning.GhostFadeTime * 0.5f, 100.f, 0.f, 1.f);
+	TestFalse(TEXT("the ghost is gone after the fade"), Fade.IsGhostShown());
+	TestEqual(TEXT("no opacity after the fade"), Fade.GhostOpacity(), 0.f, 0.001f);
+
+	FHudComboState NoFade;
+	NoFade.Tuning.GhostFadeTime = 0.f;
+	NoFade.Settle(100.f, false);
+	NoFade.Update(NoFade.Tuning.GhostLife, 100.f, 0.f, 1.f);
+	TestFalse(TEXT("no fade time hides the ghost at the landing"), NoFade.IsGhostShown());
 
 	// The energy bar takes one time constant to cover 63.2% of a full jump.
 	FHudInstrumentState Energy;

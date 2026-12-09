@@ -43,4 +43,7 @@ namespace SKKBHudCombo
 {
 	/** The timer fill, 0 to 1; an empty window gives 0. */
 	SEIKANKYUBIN_API float TimerRatio(float TimeLeft, float WindowSeconds);
+
+	/** The render translation, in the ghost's own units, that puts the ink's right edge and mid height on the target; a scale of 0 or less gives zero. */
+	SEIKANKYUBIN_API FVector2D GhostLandingOffset(const FVector2D& GhostInkCentreAbsolute, const FVector2D& TargetAbsolute, float GhostLayoutScale, float InkWidth);
 }

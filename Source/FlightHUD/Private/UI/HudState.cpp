@@ -177,6 +177,8 @@ void FHudComboState::Reset()
 	GhostAge = 0.f;
 	bGhostInterrupt = false;
 	bGhostJustLanded = false;
+	bGhostFading = false;
+	GhostFadeAge = 0.f;
 }
 
 void FHudComboState::Push(const FHudEventLine& Line)
@@ -234,6 +236,7 @@ void FHudComboState::Settle(float InScore, bool bInterrupt)
 
 	bGhost = true;
 	GhostAge = 0.f;
+	bGhostFading = false;
 	GhostCount.Duration = Tuning.GhostCountTime;
 	GhostCount.Snap(Pool.Value());
 	GhostCount.Retarget(InScore);
@@ -298,6 +301,11 @@ void FHudComboState::Update(float Dt, float TotalScore, float InPool, float Mult
 	}
 
 	bGhostJustLanded = false;
+	if (bGhostFading)
+	{
+		GhostFadeAge += Dt;
+		bGhostFading = GhostFadeAge < Tuning.GhostFadeTime;
+	}
 	if (bGhost)
 	{
 		GhostAge += Dt;
@@ -307,6 +315,8 @@ void FHudComboState::Update(float Dt, float TotalScore, float InPool, float Mult
 			bGhost = false;
 			bGhostJustLanded = true;
 			GhostAge = 0.f;
+			bGhostFading = Tuning.GhostFadeTime > 0.f;
+			GhostFadeAge = 0.f;
 		}
 	}
 }
@@ -343,7 +353,7 @@ float FHudComboState::GhostFly() const
 {
 	if (!bGhost)
 	{
-		return 0.f;
+		return bGhostFading ? 1.f : 0.f;
 	}
 	const float FlyTime = Tuning.GhostLife - Tuning.GhostFlyStart;
 	return FlyTime > 0.f ? FMath::Clamp((GhostAge - Tuning.GhostFlyStart) / FlyTime, 0.f, 1.f) : float(GhostAge >= Tuning.GhostFlyStart);
@@ -351,7 +361,11 @@ float FHudComboState::GhostFly() const
 
 float FHudComboState::GhostOpacity() const
 {
-	return bGhost ? 1.f - GhostFly() : 0.f;
+	if (bGhost)
+	{
+		return 1.f;
+	}
+	return bGhostFading ? 1.f - FMath::Clamp(GhostFadeAge / Tuning.GhostFadeTime, 0.f, 1.f) : 0.f;
 }
 
 float FHudComboState::GhostShake() const

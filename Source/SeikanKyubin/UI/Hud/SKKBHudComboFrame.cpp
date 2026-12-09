@@ -7,6 +7,15 @@ float SKKBHudCombo::TimerRatio(float TimeLeft, float WindowSeconds)
 	return WindowSeconds > 0.f ? FMath::Clamp(TimeLeft / WindowSeconds, 0.f, 1.f) : 0.f;
 }
 
+FVector2D SKKBHudCombo::GhostLandingOffset(const FVector2D& GhostInkCentreAbsolute, const FVector2D& TargetAbsolute, float GhostLayoutScale, float InkWidth)
+{
+	if (GhostLayoutScale <= 0.f)
+	{
+		return FVector2D::ZeroVector;
+	}
+	return (TargetAbsolute - GhostInkCentreAbsolute) / GhostLayoutScale - FVector2D(InkWidth * 0.5, 0.0);
+}
+
 void FSKKBHudComboTimerBar::Advance(float TrueRatio, float DeltaSeconds, float TrueRiseSeconds, float DelayedRiseSeconds)
 {
 	if (TrueRatio < True || TrueRiseSeconds <= 0.f)

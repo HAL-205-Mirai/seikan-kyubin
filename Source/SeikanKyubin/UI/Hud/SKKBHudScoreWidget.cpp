@@ -11,6 +11,13 @@ void USKKBHudScoreWidget::SetTargetScore(double InScore)
 	}
 }
 
+FVector2D USKKBHudScoreWidget::GetValueRightAnchorAbsolute() const
+{
+	const FGeometry& Geometry = Txt_Value->GetCachedGeometry();
+	const FVector2D LocalSize = Geometry.GetLocalSize();
+	return Geometry.GetAccumulatedLayoutTransform().TransformPoint(FVector2D(LocalSize.X, LocalSize.Y * 0.5));
+}
+
 void USKKBHudScoreWidget::NativePreConstruct()
 {
 	Super::NativePreConstruct();
