@@ -17,6 +17,7 @@
 #include "UI/Hud/SKKBHudScoreViewModel.h"
 #include "UI/Hud/SKKBHudScoreWidget.h"
 #include "UI/Hud/SKKBHudTimeViewModel.h"
+#include "UI/Hud/SKKBHudWaypointLayerWidget.h"
 #include "UI/Hud/SKKBSpeedMeterViewModel.h"
 #include "UI/Hud/SKKBSpeedMeterWidget.h"
 #include "ViewFlowTiltBox.h"
@@ -78,6 +79,19 @@ void USKKBHudWidget::NativeConstruct()
 	if (UMVVMView* View = Time ? UMVVMSubsystem::GetViewFromUserWidget(Time) : nullptr)
 	{
 		View->SetViewModel(TEXT("Time"), TimeViewModel);
+	}
+	if (WaypointLayer)
+	{
+		TArray<UWidget*> Avoided;
+		for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
+			static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(MissionBar), static_cast<UWidget*>(SpeedMeter) })
+		{
+			if (Panel)
+			{
+				Avoided.Add(Panel);
+			}
+		}
+		WaypointLayer->SetAvoidedWidgets(Avoided);
 	}
 }
 

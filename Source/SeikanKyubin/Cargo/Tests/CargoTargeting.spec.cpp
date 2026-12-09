@@ -78,6 +78,12 @@ void FCargoTargetingSpec::Define()
 		// 90 degrees across 1920 px: f = 960 px.
 		const double FocalPx = 960.0;
 
+		It(TEXT("has the sphere's angular radius on the axis, with f from the horizontal FOV"), [this, FocalPx]()
+		{
+			const float Radius = CargoTargeting::ProjectedRadiusPx(FVector(10000.0, 0.0, 0.0), 500.0, 90.f, 1920.f);
+			TestEqual(TEXT("on axis"), Radius, static_cast<float>(FocalPx * FMath::Tan(FMath::Asin(500.0 / 10000.0))), 0.01f);
+		});
+
 		It(TEXT("centres between the silhouette's edge rays off the axis"), [this, FocalPx]()
 		{
 			// The silhouette's edges along the screen's x axis are the rays at the centre's angle plus and minus the sphere's.
@@ -87,6 +93,9 @@ void FCargoTargetingSpec::Define()
 			const double HalfAngle = FMath::Asin(SphereRadius / ViewPos.Size());
 			const double OuterEdge = FocalPx * FMath::Tan(CentreAngle + HalfAngle);
 			const double InnerEdge = FocalPx * FMath::Tan(CentreAngle - HalfAngle);
+
+			const float Radius = CargoTargeting::ProjectedRadiusPx(ViewPos, SphereRadius, 90.f, 1920.f);
+			TestEqual(TEXT("radius is half the span"), Radius, static_cast<float>(0.5 * (OuterEdge - InnerEdge)), 0.01f);
 
 			const FVector2f CentrePx = Centre + FVector2f(static_cast<float>(FocalPx * ViewPos.Y / ViewPos.X), 0.f);
 			const FVector2f RingCentre = CargoTargeting::SilhouetteCentrePx(CentrePx, Viewport, ViewPos, SphereRadius);

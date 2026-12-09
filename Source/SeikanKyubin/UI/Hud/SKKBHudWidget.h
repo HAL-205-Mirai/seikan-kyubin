@@ -13,6 +13,7 @@ class USKKBHudOrderTicketWidget;
 class USKKBHudScoreViewModel;
 class USKKBHudScoreWidget;
 class USKKBHudTimeViewModel;
+class USKKBHudWaypointLayerWidget;
 class USKKBSpeedMeterViewModel;
 class USKKBSpeedMeterWidget;
 class UViewFlowTiltBox;
@@ -64,6 +65,9 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudMissionBarWidget> MissionBar;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudWaypointLayerWidget> WaypointLayer;
 
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
