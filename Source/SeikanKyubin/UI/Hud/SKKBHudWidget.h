@@ -8,6 +8,7 @@
 #include "SKKBHudWidget.generated.h"
 
 class USKKBHudComboWidget;
+class USKKBHudDestinationArrowWidget;
 class USKKBHudMissionBarWidget;
 class USKKBHudOrderTicketWidget;
 class USKKBHudScoreViewModel;
@@ -68,6 +69,9 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudWaypointLayerWidget> WaypointLayer;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudDestinationArrowWidget> DestinationArrow;
 
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;

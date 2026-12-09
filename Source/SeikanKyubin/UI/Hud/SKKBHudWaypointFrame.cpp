@@ -22,12 +22,12 @@ namespace
 		return FMargin(Box.Left * Scale, Box.Top * Scale, Box.Right * Scale, Box.Bottom * Scale);
 	}
 
-	/** The rectangle the marker centre stays in so that the reserved box keeps the screen margin. */
+	/** The rectangle the marker centre stays in so that the reserved box keeps the screen margin; whole units, so a rounded place on its border stays inside. */
 	FBox2D InsetRectOf(const FVector2D& LayerSize, const FSKKBHudWaypointTuning& Tuning, float Scale = 1.f)
 	{
 		const FMargin Box = ScaledReservedBox(Tuning, Scale);
-		return FBox2D(FVector2D(Tuning.ScreenMargin + Box.Left, Tuning.ScreenMargin + Box.Top),
-			FVector2D(LayerSize.X - Tuning.ScreenMargin - Box.Right, LayerSize.Y - Tuning.ScreenMargin - Box.Bottom));
+		return FBox2D(FVector2D(FMath::CeilToDouble(Tuning.ScreenMargin + Box.Left), FMath::CeilToDouble(Tuning.ScreenMargin + Box.Top)),
+			FVector2D(FMath::FloorToDouble(LayerSize.X - Tuning.ScreenMargin - Box.Right), FMath::FloorToDouble(LayerSize.Y - Tuning.ScreenMargin - Box.Bottom)));
 	}
 
 	FVector2D ClampIntoRect(const FVector2D& Point, const FBox2D& Rect)

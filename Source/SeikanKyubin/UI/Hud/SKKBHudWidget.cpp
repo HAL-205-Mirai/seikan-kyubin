@@ -10,6 +10,7 @@
 #include "Ship/SKKBShipPawn.h"
 #include "UI/Hud/SKKBHudComboFrame.h"
 #include "UI/Hud/SKKBHudComboWidget.h"
+#include "UI/Hud/SKKBHudDestinationArrowWidget.h"
 #include "UI/Hud/SKKBHudMissionBarWidget.h"
 #include "UI/Hud/SKKBHudOrderTicketWidget.h"
 #include "Delivery/Orders/DeliveryOrder.h"
@@ -84,7 +85,7 @@ void USKKBHudWidget::NativeConstruct()
 	{
 		TArray<UWidget*> Avoided;
 		for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
-			static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(MissionBar), static_cast<UWidget*>(SpeedMeter) })
+			static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(MissionBar), static_cast<UWidget*>(SpeedMeter), static_cast<UWidget*>(DestinationArrow) })
 		{
 			if (Panel)
 			{
@@ -112,6 +113,10 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 				SpeedMeter->SetRenderOpacity(bFadeInsideTilt ? Reveal : 1.f);
 			}
 		}
+	}
+	if (DestinationArrow)
+	{
+		DestinationArrow->Refresh(InDeltaTime);
 	}
 	ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwningPlayerPawn());
 	RefreshMeterTilt(Ship ? Ship->GetTelemetry().SpeedMs : 0.f);

@@ -608,6 +608,33 @@ void FSKKBHudWaypointSpec::Define()
 		});
 	});
 
+	Describe("the HUD avoidance on a fractional layer", [this]()
+	{
+		const auto ExpectEdgeMarkerClearOf = [this](const FVector2D& Direction, const FBox2D& Panel)
+		{
+			const FVector2D FractionalLayerSize(1922.67, 1081.83);
+			const TArray<FSKKBHudWaypointTarget> Targets = { EdgeTarget(1, Direction.X, Direction.Y, MidM) };
+			const TArray<FSKKBHudWaypointMarker> Markers = SKKBHudWaypoint::Build(Targets, FractionalLayerSize, Bands, Tuning, { Panel });
+			if (TestEqual(TEXT("one marker"), Markers.Num(), 1))
+			{
+				const FMargin& Box = Tuning.ReservedBox;
+				const FVector2D Centre = Markers[0].Centre;
+				TestFalse(TEXT("box over the panel"), FBox2D(Centre - FVector2D(Box.Left, Box.Top), Centre + FVector2D(Box.Right, Box.Bottom)).Intersect(Panel));
+				TestTrue(TEXT("centre inside the layer"), FBox2D(FVector2D::ZeroVector, FractionalLayerSize).IsInside(Centre));
+			}
+		};
+
+		It("moves a bottom edge marker off a panel", [this, ExpectEdgeMarkerClearOf]()
+		{
+			ExpectEdgeMarkerClearOf(FVector2D(0.0, 1.0), FBox2D(FVector2D(897.0, 969.0), FVector2D(1025.0, 1049.0)));
+		});
+
+		It("moves a right edge marker off a panel", [this, ExpectEdgeMarkerClearOf]()
+		{
+			ExpectEdgeMarkerClearOf(FVector2D(1.0, 0.0), FBox2D(FVector2D(1800.0, 480.0), FVector2D(1922.0, 600.0)));
+		});
+	});
+
 	Describe("the cargo icon", [this]()
 	{
 		It("goes from a target to its marker", [this]()
