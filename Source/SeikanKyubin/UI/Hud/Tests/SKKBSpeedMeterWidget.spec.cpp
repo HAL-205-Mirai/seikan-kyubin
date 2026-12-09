@@ -176,26 +176,30 @@ void FSKKBSpeedMeterWidgetSpec::Define()
 		TestEqual(TEXT("off after the hold with the target paused"), Meter->GetDriftFlash01(), 0.f);
 	});
 
-	It("keeps flashing at the top level without a rise and stops at 0", [this]()
+	It("runs the rainbow without a flash at full and ends it when the charge runs back", [this]()
 	{
 		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
-		Meter->SetDrift01(1.f);
+		Meter->SetDrift01(0.f);
 		Meter->RunTick(0.016f);
-		for (int32 Index = 0; Index < 20; ++Index)
+		Meter->SetDrift01(1.f);
+		for (int32 Index = 0; Index < 300; ++Index)
 		{
 			Meter->RunTick(0.016f);
 		}
+		TestTrue(TEXT("rainbow at full"), Meter->GetDriftLook().bRainbow);
 		float Maximum = 0.f;
 		for (int32 Index = 0; Index < 60; ++Index)
 		{
 			Meter->RunTick(0.016f);
 			Maximum = FMath::Max(Maximum, Meter->GetDriftFlash01());
 		}
-		TestTrue(TEXT("still pulsing long after the last rise"), Maximum > 0.5f * Meter->Motion.DriftFlashStrength);
-		TestTrue(TEXT("within the strength"), Maximum <= Meter->Motion.DriftFlashStrength + 1e-4f);
-		Meter->SetDrift01(0.f);
-		Meter->RunTick(0.016f);
-		TestEqual(TEXT("off at 0"), Meter->GetDriftFlash01(), 0.f);
+		TestEqual(TEXT("no flash at full"), Maximum, 0.f);
+		Meter->SetDrift01(0.5f);
+		for (int32 Index = 0; Index < 300; ++Index)
+		{
+			Meter->RunTick(0.016f);
+		}
+		TestFalse(TEXT("no rainbow after the run-back"), Meter->GetDriftLook().bRainbow);
 	});
 
 	It("does not flash from the first sample after construction", [this]()

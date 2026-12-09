@@ -72,7 +72,7 @@ struct SEIKANKYUBIN_API FSKKBSpeedMeterMotionParams
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.0"))
 	float DialImpulseStarSize = 1.f;
 
-	/** White flashes per second while the drift charge rises and at the top level. */
+	/** White flashes per second while the drift charge rises; none during the rainbow at full. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.1", Units = "Hz"))
 	float DriftFlashHz = 3.f;
 
@@ -102,6 +102,7 @@ struct FSKKBDriftLook
 	float SegmentFill01 = 0.f;
 	/** True when a full lower level stays behind the filling one. */
 	bool bHasBack = false;
+	bool bRainbow = false;
 };
 
 /** Memory the motion keeps between frames. */

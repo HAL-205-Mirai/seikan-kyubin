@@ -241,6 +241,13 @@ void FSKKBSpeedMeterMotionSpec::Define()
 		Check(TEXT("above range"), 2.f, 2, 1.f, true);
 	});
 
+	It("runs the drift rainbow from a displayed value of 0.99", [this]()
+	{
+		TestFalse(TEXT("0.98"), SKKBSpeedMeterMotion::DriftLook(0.98f).bRainbow);
+		TestTrue(TEXT("0.99"), SKKBSpeedMeterMotion::DriftLook(0.99f).bRainbow);
+		TestTrue(TEXT("full"), SKKBSpeedMeterMotion::DriftLook(1.f).bRainbow);
+	});
+
 	It("restarts the burn seconds on a second burn", [this]()
 	{
 		Step(0.5f, true, 0.016f);

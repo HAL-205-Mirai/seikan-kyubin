@@ -127,7 +127,7 @@ void USKKBSpeedMeterWidget::UpdateDriftFlash(float DeltaSeconds)
 	SecondsSinceDriftRise = Drift01 > PreviousDrift01 ? 0.f : SecondsSinceDriftRise + DeltaSeconds;
 	PreviousDrift01 = Drift01;
 
-	const bool bFlashing = Drift01 > 0.f && (SecondsSinceDriftRise <= Motion.DriftChargingHoldSeconds || Drift01 >= 1.f);
+	const bool bFlashing = Drift01 > 0.f && !DriftLook.bRainbow && SecondsSinceDriftRise <= Motion.DriftChargingHoldSeconds;
 	DriftFlashClock = bFlashing ? DriftFlashClock + DeltaSeconds : 0.f;
 	DriftFlash01 = bFlashing ? SKKBSpeedMeterMotion::Pulse01(DriftFlashClock, Motion.DriftFlashHz, Motion) * Motion.DriftFlashStrength : 0.f;
 }
@@ -157,7 +157,11 @@ void USKKBSpeedMeterWidget::ApplyDriftFill(float DeltaSeconds)
 	Strip->SetScalarParameterValue(TEXT("HeadPosition"), ImageWidth > 0.f ? WidthAt(DriftLook.SegmentFill01) / ImageWidth : 0.f);
 	Strip->SetScalarParameterValue(TEXT("Flash"), DriftFlash01);
 	Strip->SetScalarParameterValue(TEXT("HeadFade"), Motion.DriftHeadFade);
-	Strip->SetScalarParameterValue(TEXT("StarSize"), DisplayedDrift01 > 0.f ? Motion.DriftStarSize : 0.f);
+	Strip->SetScalarParameterValue(TEXT("StarSize"), DisplayedDrift01 > 0.f && !DriftLook.bRainbow ? Motion.DriftStarSize : 0.f);
+	Strip->SetScalarParameterValue(TEXT("Rainbow"), DriftLook.bRainbow ? 1.f : 0.f);
+	Strip->SetScalarParameterValue(TEXT("RainbowScrollSpeed"), Motion.RainbowScrollSpeed);
+	Strip->SetScalarParameterValue(TEXT("RainbowRepeat"), Motion.RainbowRepeat);
+	Strip->SetScalarParameterValue(TEXT("RainbowSaturation"), Motion.RainbowSaturation);
 }
 
 void USKKBSpeedMeterWidget::ApplyTheme()

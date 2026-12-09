@@ -13,6 +13,7 @@ int32 SKKBSpeedMeterMotion::Level(float Energy01, TConstArrayView<float> Thresho
 namespace
 {
 	constexpr int32 DriftChargeLevelCount = 3;
+	constexpr float RainbowFrom01 = 0.99f;
 }
 
 FSKKBDriftLook SKKBSpeedMeterMotion::DriftLook(float Displayed01)
@@ -22,6 +23,7 @@ FSKKBDriftLook SKKBSpeedMeterMotion::DriftLook(float Displayed01)
 	Look.Segment = FMath::Min(FMath::FloorToInt(Scaled + 1e-4f), DriftChargeLevelCount - 1);
 	Look.SegmentFill01 = FMath::Clamp(Scaled - Look.Segment, 0.f, 1.f);
 	Look.bHasBack = Look.Segment >= 1;
+	Look.bRainbow = Displayed01 >= RainbowFrom01;
 	return Look;
 }
 
@@ -60,7 +62,7 @@ FSKKBSpeedMeterMotionOutput SKKBSpeedMeterMotion::Step(FSKKBSpeedMeterMotionStat
 {
 	const bool bBurning = bAfterburner && Energy01 > 0.f;
 	State.DisplayedEnergy01 = Approach(State.DisplayedEnergy01, Energy01, DeltaSeconds, Params.FillInterpSpeed);
-	State.bRainbow = State.DisplayedEnergy01 >= 0.99f || (State.bRainbow && bBurning);
+	State.bRainbow = State.DisplayedEnergy01 >= RainbowFrom01 || (State.bRainbow && bBurning);
 	State.BurnSeconds = (bBurning && State.bBurning) ? State.BurnSeconds + DeltaSeconds : 0.f;
 	State.bBurning = bBurning;
 
