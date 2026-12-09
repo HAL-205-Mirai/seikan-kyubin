@@ -128,7 +128,7 @@ void USKKBBox::ApplyChildShear()
 {
 	if (UWidget* Child = GetContent())
 	{
-		Child->SetRenderShear(FVector2D(Look.bSlanted ? -USKKBStyleProfile::Get().Shape.SlantDeg : 0.f, 0.));
+		Child->SetRenderShear(FVector2D(-Look.GetEffectiveSlantDeg(USKKBStyleProfile::Get().Shape.SlantDeg), 0.));
 	}
 }
 

@@ -6,15 +6,17 @@
 #include "UI/Hud/SKKBHudOrderMotion.h"
 #include "SKKBHudOrderTicketWidget.generated.h"
 
-class UCanvasPanel;
+class UBorder;
 class UImage;
+class UOverlay;
 class USizeBox;
 class UTextBlock;
+class UVerticalBox;
 
 /**
  * The ORDER ticket: compact with the empty content, full at a pickup, back to compact while the cargo is carried, full again
  * at the delivery with the sticker and the sum. The HUD calls ApplyFrame every tick; motion is FSKKBHudOrderMotion's.
- * In the designer the widget keeps the WBP's sample, the full ticket with a cargo.
+ * The card is laid out by containers and grows with its content. In the designer the widget keeps the WBP's sample, the full ticket with a cargo.
  */
 UCLASS(Abstract)
 class SEIKANKYUBIN_API USKKBHudOrderTicketWidget : public UUserWidget
@@ -29,10 +31,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order")
 	FSKKBHudOrderTuning Tuning;
 
-	/** The sticker's centre on the full ticket, in stage units from its top-left corner (orderB). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Sum")
-	FVector2D StickerCentre = FVector2D(176.0, 118.0);
-
 	/** The sticker's turn in degrees; the sum starts with it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Sum")
 	float StickerRotationDeg = -7.f;
@@ -41,9 +39,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Sum")
 	FVector2D DoneCentreInSticker = FVector2D(0.0, -2.0);
 
-	/** Where the sum lands, from the full ticket's top-left corner: the SCORE value's centre (stage 120, 72) minus the ticket's (32, 844). */
+	/** Where the sum lands, from the card's bottom-left corner (up is negative): the SCORE value's centre (stage 120, 72) against the corner at (32, 1048). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Sum")
-	FVector2D SumTarget = FVector2D(88.0, -772.0);
+	FVector2D SumTarget = FVector2D(88.0, -976.0);
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
 	FLinearColor TransportColour = FLinearColor::FromSRGBColor(FColor(0x4B, 0x7F, 0xBF));
@@ -53,10 +51,6 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
 	FLinearColor EmptyColour = FLinearColor::FromSRGBColor(FColor(0x7D, 0x8F, 0xB3));
-
-	/** The status segment's opacity, as the band's. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float StatusSegmentOpacity = 0.8f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
 	FLinearColor CargoTextColour = FLinearColor::FromSRGBColor(FColor(0x16, 0x30, 0x6B));
@@ -74,29 +68,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
 	FText EmptyStatusText = FText::FromString(TEXT("空荷"));
 
-	/** The card's width including its shadow, for the clip of the lower section. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Size")
-	float TicketWidth = 356.f;
-
-	/** The card's shadow below its frame; the lower section is clipped above it. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Size")
-	float ShadowHeight = 4.f;
-
 protected:
 	virtual void NativeConstruct() override;
 
+	/** Holds the card, the sticker and the sum; the sum sits at its bottom-left corner, which is the card's. */
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
-	TObjectPtr<USizeBox> Root;
+	TObjectPtr<UOverlay> Root;
 
-	/** The perforation, barcode and the lower texts: clipped at the card's bottom edge while the ticket shrinks. */
+	/** Clips the lower section: its height is Openness times the lower section's desired height. */
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
-	TObjectPtr<UCanvasPanel> Lower;
+	TObjectPtr<USizeBox> LowerClip;
+
+	/** The perforation, barcode and the lower texts. */
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UVerticalBox> Lower;
+
+	/** The triangle of the header's slant that takes the status colour. */
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UImage> Img_HeaderSlant;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
-	TObjectPtr<UImage> Img_Frame;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
-	TObjectPtr<UImage> Img_HeaderStatus;
+	TObjectPtr<UBorder> Border_Status;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UImage> Img_CargoIcon;
@@ -119,19 +111,20 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_Condition;
 
-	/** The receipt sticker: its origin is the sticker's centre; scaled and turned about it. */
+	/** The receipt sticker, centred on the card; scaled and turned about its centre. */
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
-	TObjectPtr<UCanvasPanel> Sticker;
+	TObjectPtr<UOverlay> Sticker;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_Done;
 
-	/** The settlement sum, centred on its slot position. */
+	/** The settlement sum, at the card's bottom-left corner and moved by its render translation. */
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_Sum;
 
 private:
 	FSKKBHudOrderSumPath MakeSumPath() const;
+	void LatchStickerCentreWhileShown();
 	void ApplyMotion(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplyContent(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplySticker(const FSKKBHudOrderMotionFrame& Motion);
@@ -141,7 +134,8 @@ private:
 	FSKKBHudOrderEvents Events;
 	FSKKBHudOrderContent Content;
 	bool bHadOrder = false;
-	bool bRuntimeReady = false;
 	double ClockS = 0.0;
+	/** The sticker's centre from the card's bottom-left corner, as it was last laid out. */
+	FVector2D StickerCentre = FVector2D::ZeroVector;
 	TWeakObjectPtr<UTexture2D> ShownIcon;
 };

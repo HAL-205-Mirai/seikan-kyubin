@@ -9,10 +9,8 @@
 
 namespace
 {
-	/** The fills' textures reach 4 units past the middle (the slant and the antialiasing); a clip adds them to its share. */
-	constexpr float FillOverhang = 4.f;
 	constexpr float CargoMarkerHalfSize = 22.f;
-	constexpr float TickHalfWidth = 4.f;
+	constexpr float TickHalfWidth = 1.f;
 	constexpr float MinVisibleShare = 0.001f;
 
 	UCanvasPanelSlot* CanvasSlotOf(const UWidget& Widget)
@@ -63,6 +61,7 @@ void USKKBHudMissionBarWidget::ApplyFrame(const FSKKBHudMissionFrame& Frame, flo
 	}
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	SetRenderOpacity(Opacity);
+	SetRenderTranslation(FVector2D(0., Fade.SlideY()));
 
 	const float Condition01 = Shown.bFailed ? 0.f : Shown.Condition01;
 	const SKKBHudMission::FMarkerCentres Markers = SKKBHudMission::MarkerCentres(Condition01, Shown.Rank01, Shown.HasRank());
@@ -84,10 +83,10 @@ void USKKBHudMissionBarWidget::ApplyCondition(const FSKKBHudMissionFrame& Frame,
 	const bool bWarn = Frame.bWarn && !Frame.bFailed;
 	const float Condition01 = Frame.bFailed ? 0.f : Frame.Condition01;
 	const bool bFillShown = Frame.bHasRule && Condition01 > MinVisibleShare;
-	SetShown(*Clip_ConditionFill, bFillShown);
+	SetShown(*SizeBox_ConditionFill, bFillShown);
 	if (bFillShown)
 	{
-		Clip_ConditionFill->SetWidthOverride(FillOverhang + SKKBHudMission::HalfWidth * Condition01);
+		SizeBox_ConditionFill->SetWidthOverride(SKKBHudMission::HalfWidth * Condition01);
 		Img_ConditionPlate->SetColorAndOpacity(PlateColour);
 		FLinearColor FillColour = bWarn ? WarnColour : Frame.CargoColour;
 		FillColour.A = bWarn ? 1.f : ConditionFillOpacity;
@@ -110,47 +109,47 @@ void USKKBHudMissionBarWidget::ApplyCondition(const FSKKBHudMissionFrame& Frame,
 void USKKBHudMissionBarWidget::ApplyRank(const FSKKBHudMissionFrame& Frame, const SKKBHudMission::FMarkerCentres& Markers)
 {
 	const bool bRank = Frame.HasRank();
-	const int32 RankCount = FMath::Clamp(RankLabels.Num(), 0, MaxRanks);
+	const int32 ShownRanks = FMath::Clamp(RankCount, 0, FMath::Min(MaxRanks, RankLabels.Num()));
 	ensureMsgf(RankLabels.Num() <= MaxRanks, TEXT("The MISSION bar has slots for %d ranks, RankLabels has %d."), MaxRanks, RankLabels.Num());
 
 	const bool bFillShown = bRank && Frame.Rank01 > MinVisibleShare;
-	SetShown(*Clip_RankFill, bFillShown);
+	SetShown(*SizeBox_RankFill, bFillShown);
 	if (bFillShown)
 	{
-		Clip_RankFill->SetWidthOverride(FillOverhang + SKKBHudMission::HalfWidth * Frame.Rank01);
+		SizeBox_RankFill->SetWidthOverride(SKKBHudMission::HalfWidth * Frame.Rank01);
 	}
 	SetShown(*Img_RankMarker, bRank);
 	SetCanvasX(*Img_RankMarker, Markers.RankX - CargoMarkerHalfSize);
 
-	const int32 Reached = SKKBHudMission::ReachedRanks(Frame.Rank01, Frame.bRankReached, RankCount);
+	const int32 Reached = SKKBHudMission::ReachedRanks(Frame.Rank01, Frame.RankTarget01, Frame.bRankReached, ShownRanks);
 	const TArray<UTextBlock*> Labels = { Txt_Rank1, Txt_Rank2, Txt_Rank3 };
 	const TArray<UImage*> Ticks = { Img_Tick1, Img_Tick2 };
 	for (int32 Index = 0; Index < MaxRanks; ++Index)
 	{
 		UTextBlock& Label = *Labels[Index];
-		const bool bLabelShown = bRank && Index < RankCount;
+		const bool bLabelShown = bRank && Index < ShownRanks;
 		SetShown(Label, bLabelShown);
 		if (bLabelShown)
 		{
-			const float TickX = SKKBHudMission::Middle + SKKBHudMission::HalfWidth * SKKBHudMission::RankPosition01(Index, RankCount);
-			SetCanvasX(Label, TickX - RankLabelInsetFromTick);
-			Label.SetText(RankLabels[Index]);
+			SetCanvasX(Label, SKKBHudMission::RankX(Index, ShownRanks, Frame.RankTarget01) - RankLabelInsetFromTick);
+			Label.SetText(RankLabels[SKKBHudMission::RankLabelIndex(Index, ShownRanks, RankLabels.Num())]);
 			Label.SetColorAndOpacity(FSlateColor(Index == Reached - 1 ? RankReachedColour : PlateColour));
 		}
 		if (Ticks.IsValidIndex(Index))
 		{
-			// The last rank's tick would sit on the track's end, where the prototype draws none.
-			const bool bTickShown = bRank && Index + 1 < RankCount;
+			// A tick on the track's end is not drawn, as in the prototype.
+			const float TrackX = SKKBHudMission::RankX(Index, ShownRanks, Frame.RankTarget01) - SKKBHudMission::Middle;
+			const bool bTickShown = bRank && Index < ShownRanks && TrackX < SKKBHudMission::HalfWidth;
 			SetShown(*Ticks[Index], bTickShown);
 			if (bTickShown)
 			{
-				SetCanvasX(*Ticks[Index], SKKBHudMission::Middle + SKKBHudMission::HalfWidth * SKKBHudMission::RankPosition01(Index, RankCount) - TickHalfWidth);
+				SetCanvasX(*Ticks[Index], SKKBHudMission::HalfWidth + TrackX - TickHalfWidth);
 			}
 		}
 	}
 
-	const FText Hint = SKKBHudMission::HintText(Frame.Objective, HintFormats, Frame.TargetSpeed);
-	const bool bHintShown = bRank && !Frame.bRankReached && !Hint.IsEmpty();
+	const FText Hint = SKKBHudMission::HintText(Frame.Objective, HintFormats, Frame.TargetSpeed, Frame.bRankReached);
+	const bool bHintShown = bRank && !Hint.IsEmpty();
 	SetShown(*Txt_Hint, bHintShown);
 	SetShown(*Img_RowIconRight, bHintShown);
 	if (bHintShown)

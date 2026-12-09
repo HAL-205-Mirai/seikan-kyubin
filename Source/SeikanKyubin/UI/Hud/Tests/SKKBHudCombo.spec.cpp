@@ -51,6 +51,132 @@ void FSKKBHudComboSpec::Define()
 		});
 	});
 
+	Describe("the timer bar", [this]()
+	{
+		constexpr float Tick = 1.f / 60.f;
+		constexpr float TrueRise = 0.1f;
+		constexpr float DelayedRise = 0.2f;
+		constexpr float Tolerance = 1.e-4f;
+
+		It("raises pink first after a refresh, then yellow", [this]()
+		{
+			FSKKBHudComboTimerBar Bar;
+			int32 ArrivalTick = INDEX_NONE;
+			for (int32 TickIndex = 0; TickIndex < 120 && Bar.GetDelayed() < 1.f - Tolerance; ++TickIndex)
+			{
+				Bar.Advance(1.f, Tick, TrueRise, DelayedRise);
+				if (Bar.GetTrue() < 1.f - Tolerance)
+				{
+					TestEqual(TEXT("yellow waits while pink rises"), Bar.GetDelayed(), 0.f, Tolerance);
+				}
+				else if (ArrivalTick == INDEX_NONE)
+				{
+					ArrivalTick = TickIndex;
+				}
+				TestTrue(TEXT("yellow is never above pink"), Bar.GetDelayed() <= Bar.GetTrue() + Tolerance);
+			}
+			TestTrue(TEXT("pink arrives"), ArrivalTick != INDEX_NONE);
+			TestEqual(TEXT("yellow reaches pink"), Bar.GetDelayed(), 1.f, Tolerance);
+		});
+
+		It("keeps yellow at or below pink through refreshes and a countdown", [this]()
+		{
+			FSKKBHudComboTimerBar Bar;
+			float TrueRatio = 0.f;
+			float HighestPink = 0.f;
+			float HighestYellow = 0.f;
+			for (int32 TickIndex = 0; TickIndex < 600; ++TickIndex)
+			{
+				const bool bRefresh = TickIndex % 70 == 0;
+				TrueRatio = bRefresh ? 1.f : FMath::Max(0.f, TrueRatio - Tick / 3.f);
+				Bar.Advance(TrueRatio, Tick, TrueRise, DelayedRise);
+				if (!TestTrue(TEXT("yellow is never above pink"), Bar.GetDelayed() <= Bar.GetTrue() + Tolerance))
+				{
+					return;
+				}
+				TestTrue(TEXT("pink never passes the true value"), Bar.GetTrue() <= TrueRatio + Tolerance);
+				HighestPink = FMath::Max(HighestPink, Bar.GetTrue());
+				HighestYellow = FMath::Max(HighestYellow, Bar.GetDelayed());
+			}
+			TestTrue(TEXT("pink reached the full bar"), HighestPink > 0.95f);
+			TestTrue(TEXT("yellow rose in the sequence"), HighestYellow > 0.5f);
+		});
+
+		It("makes pink and yellow equal the true value while counting down", [this]()
+		{
+			FSKKBHudComboTimerBar Bar;
+			for (int32 TickIndex = 0; TickIndex < 120; ++TickIndex)
+			{
+				Bar.Advance(1.f, Tick, TrueRise, DelayedRise);
+			}
+			float TrueRatio = 1.f;
+			for (int32 TickIndex = 0; TickIndex < 60; ++TickIndex)
+			{
+				TrueRatio -= 0.005f;
+				Bar.Advance(TrueRatio, Tick, TrueRise, DelayedRise);
+				TestEqual(TEXT("pink follows the true value"), Bar.GetTrue(), TrueRatio, Tolerance);
+				TestEqual(TEXT("yellow equals pink"), Bar.GetDelayed(), TrueRatio, Tolerance);
+			}
+		});
+
+		It("lets pink go first again when a refresh comes while yellow is rising", [this]()
+		{
+			FSKKBHudComboTimerBar Bar;
+			for (int32 TickIndex = 0; TickIndex < 20 && Bar.GetDelayed() < 0.3f; ++TickIndex)
+			{
+				Bar.Advance(1.f, Tick, TrueRise, DelayedRise);
+			}
+			const float YellowBeforeCountdown = Bar.GetDelayed();
+			if (!TestTrue(TEXT("yellow is part way"), YellowBeforeCountdown > 0.f && YellowBeforeCountdown < 1.f))
+			{
+				return;
+			}
+
+			Bar.Advance(0.5f, Tick, TrueRise, DelayedRise);
+			TestEqual(TEXT("pink drops to the true value at once"), Bar.GetTrue(), 0.5f, Tolerance);
+			const float YellowAfterDrop = Bar.GetDelayed();
+			TestTrue(TEXT("yellow only drops by the min rule"), YellowAfterDrop >= FMath::Min(YellowBeforeCountdown, 0.5f) - Tolerance && YellowAfterDrop <= 0.5f + Tolerance);
+
+			bool bYellowMovedBeforePink = false;
+			for (int32 TickIndex = 0; TickIndex < 60 && Bar.GetTrue() < 1.f - Tolerance; ++TickIndex)
+			{
+				const float YellowBefore = Bar.GetDelayed();
+				Bar.Advance(1.f, Tick, TrueRise, DelayedRise);
+				if (Bar.GetTrue() < 1.f - Tolerance && Bar.GetDelayed() > YellowBefore + Tolerance)
+				{
+					bYellowMovedBeforePink = true;
+				}
+			}
+			TestFalse(TEXT("yellow waits for pink"), bYellowMovedBeforePink);
+			TestEqual(TEXT("pink arrived"), Bar.GetTrue(), 1.f, Tolerance);
+		});
+
+		It("is empty at a true value of 0", [this]()
+		{
+			FSKKBHudComboTimerBar Bar;
+			Bar.Advance(0.f, Tick, TrueRise, DelayedRise);
+			TestEqual(TEXT("pink from empty"), Bar.GetTrue(), 0.f, Tolerance);
+			TestEqual(TEXT("yellow from empty"), Bar.GetDelayed(), 0.f, Tolerance);
+
+			for (int32 TickIndex = 0; TickIndex < 120; ++TickIndex)
+			{
+				Bar.Advance(1.f, Tick, TrueRise, DelayedRise);
+			}
+			TestEqual(TEXT("both were full"), Bar.GetDelayed(), 1.f, Tolerance);
+			Bar.Advance(0.f, Tick, TrueRise, DelayedRise);
+			TestEqual(TEXT("pink from full"), Bar.GetTrue(), 0.f, Tolerance);
+			TestEqual(TEXT("yellow from full"), Bar.GetDelayed(), 0.f, Tolerance);
+		});
+
+		It("jumps in one tick when the rise times are 0", [this]()
+		{
+			FSKKBHudComboTimerBar Bar;
+			Bar.Advance(1.f, Tick, 0.f, 0.f);
+			TestEqual(TEXT("pink jumps"), Bar.GetTrue(), 1.f, Tolerance);
+			TestEqual(TEXT("yellow jumps"), Bar.GetDelayed(), 1.f, Tolerance);
+		});
+	});
+
 	Describe("a score drain", [this]()
 	{
 		BeforeEach([this]()

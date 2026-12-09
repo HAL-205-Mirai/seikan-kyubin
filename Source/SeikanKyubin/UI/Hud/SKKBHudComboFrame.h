@@ -23,6 +23,22 @@ struct SEIKANKYUBIN_API FSKKBHudComboFrame
 	static FSKKBHudComboFrame FromDrain(const FSKKBScoreDrain& Drain);
 };
 
+/** The two fills of the timer bar: pink follows the true value, yellow is a delayed value that never rises above pink. */
+struct SEIKANKYUBIN_API FSKKBHudComboTimerBar
+{
+	/** Moves both fills one tick toward TrueRatio. A rise time of 0 or less jumps. */
+	void Advance(float TrueRatio, float DeltaSeconds, float TrueRiseSeconds, float DelayedRiseSeconds);
+
+	float GetTrue() const { return True; }
+	float GetDelayed() const { return Delayed; }
+
+	void Reset();
+
+private:
+	float True = 0.f;
+	float Delayed = 0.f;
+};
+
 namespace SKKBHudCombo
 {
 	/** The timer fill, 0 to 1; an empty window gives 0. */

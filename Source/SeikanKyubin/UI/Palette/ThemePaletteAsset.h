@@ -73,6 +73,8 @@ struct FThemeTokens
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Palette") FThemeToken Glass;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Palette") FThemeToken Hair;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Palette") FThemeToken LockSel;
+	/** The fill of a card that holds text and icons. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Palette") FThemeToken Card;
 };
 
 /** One palette: the base colours and the colours derived from them. Every palette has the same colours. */

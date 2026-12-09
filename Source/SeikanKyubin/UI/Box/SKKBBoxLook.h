@@ -24,11 +24,22 @@ struct SEIKANKYUBIN_API FSKKBBoxLook
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape") ESKKBPlateCornerShape CornerShape = ESKKBPlateCornerShape::Bevel;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape") ESKKBCornerSize CornerSize = ESKKBCornerSize::None;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(EditCondition="CornerSize != ESKKBCornerSize::None", EditConditionHides))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(InlineEditConditionToggle)) bool bOverrideCornerRadius = false;
+	/** Replaces the radius of the corner size, for this box only. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(EditCondition="bOverrideCornerRadius", ClampMin="0")) float CornerRadius = 4.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(EditCondition="bOverrideCornerRadius || CornerSize != ESKKBCornerSize::None", EditConditionHides))
 	FSKKBPlateCorners Corners;
 
 	/** Makes the plate a parallelogram about its centre, at the slant of the style profile. Every layer follows it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(DisplayName="Slanted")) bool bSlanted = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(InlineEditConditionToggle)) bool bOverrideSlantDeg = false;
+	/** Replaces the slant of the style profile, for this box only. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(EditCondition="bOverrideSlantDeg", ClampMin="-45", ClampMax="45")) float SlantDeg = 10.f;
+
+	/** The slant in degrees every reader of this look uses: 0 when not slanted. */
+	float GetEffectiveSlantDeg(float ProfileSlantDeg) const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layers") FSKKBPlateLayer Offset;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layers") FSKKBPlateLayer Fill;

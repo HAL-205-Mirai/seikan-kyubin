@@ -28,19 +28,11 @@ struct SEIKANKYUBIN_API FSKKBHudOrderStep
 	ESKKBHudOrderEase Ease = ESKKBHudOrderEase::Linear;
 };
 
-/** The ORDER ticket's timings and sizes. The defaults are the prototype's `tokens.order.motion` and orderB heights, except the pickup hold. */
+/** The ORDER ticket's timings. The defaults are the prototype's `tokens.order.motion`, except the pickup hold. */
 USTRUCT(BlueprintType)
 struct SEIKANKYUBIN_API FSKKBHudOrderTuning
 {
 	GENERATED_BODY()
-
-	/** Frame height (card + 4 shadow) of the full ticket in stage units. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Size", meta = (ClampMin = "0.0"))
-	float FullHeight = 204.f;
-
-	/** Frame height (card + 4 shadow) of the compact ticket in stage units. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Size", meta = (ClampMin = "0.0"))
-	float CompactHeight = 116.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Pickup")
 	FSKKBHudOrderStep IssueOpen = FSKKBHudOrderStep(180.f, ESKKBHudOrderEase::EaseOutCubic);
@@ -96,7 +88,7 @@ struct SEIKANKYUBIN_API FSKKBHudOrderTuning
 	float TransferScaleShrink = 0.42f;
 };
 
-/** Where the settlement sum starts and lands, in stage units from the top-left corner of the full ticket. */
+/** Where the settlement sum starts and lands, in stage units from the bottom-left corner of the card (up is negative). */
 struct SEIKANKYUBIN_API FSKKBHudOrderSumPath
 {
 	FVector2D Start = FVector2D::ZeroVector;
@@ -140,8 +132,8 @@ enum class ESKKBHudOrderPlate : uint8
 struct SEIKANKYUBIN_API FSKKBHudOrderMotionFrame
 {
 	ESKKBHudOrderPhase Phase = ESKKBHudOrderPhase::Empty;
-	/** Frame height, card + shadow. */
-	float Height = 0.f;
+	/** How much of the lower section shows: 0 is the compact ticket, 1 the full one. */
+	float Openness = 0.f;
 	ESKKBHudOrderContent Content = ESKKBHudOrderContent::Empty;
 	float ContentOpacity = 1.f;
 	ESKKBHudOrderPlate Plate = ESKKBHudOrderPlate::Empty;
@@ -150,7 +142,7 @@ struct SEIKANKYUBIN_API FSKKBHudOrderMotionFrame
 	/** The sticker's 納品完了 text. */
 	float StickerDoneOpacity = 1.f;
 	bool bSumVisible = false;
-	/** From the top-left corner of the full ticket. */
+	/** From the bottom-left corner of the card. */
 	FVector2D SumPosition = FVector2D::ZeroVector;
 	float SumScale = 1.f;
 	float SumRotationDeg = 0.f;

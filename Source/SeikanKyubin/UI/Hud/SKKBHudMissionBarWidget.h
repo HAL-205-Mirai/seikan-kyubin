@@ -27,9 +27,13 @@ public:
 
 	void ApplyFrame(const FSKKBHudMissionFrame& Frame, float DeltaSeconds);
 
-	/** The rank labels from the middle outwards; rank i of N sits at (i + 1) / N of the right half. */
+	/** How many ranks the bar shows; rank i of N sits at (i + 1) / N of the way to the objective's target. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank", meta = (ClampMin = "1", ClampMax = "3"))
+	int32 RankCount = 1;
+
+	/** The whole rank ladder, low to high; the shown ranks take its last entries, so the outermost label is always the last one. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank")
-	TArray<FText> RankLabels = { FText::FromString(TEXT("S")) };
+	TArray<FText> RankLabels = { FText::FromString(TEXT("S")), FText::FromString(TEXT("SS")), FText::FromString(TEXT("SSS")) };
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank")
 	FSKKBHudMissionHintFormats HintFormats;
@@ -66,9 +70,9 @@ public:
 protected:
 	virtual void NativeConstruct() override;
 
-	/** Clips the condition fill to the condition's share of the left half; its images hang on the clip's right edge. */
+	/** Sizes the condition fill to the condition's share of the left half; it hangs on the half's right edge, the bar's middle. */
 	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
-	TObjectPtr<USizeBox> Clip_ConditionFill;
+	TObjectPtr<USizeBox> SizeBox_ConditionFill;
 
 	/** The plate under the fill: it hides the hatch behind a translucent fill. */
 	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
@@ -77,8 +81,9 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
 	TObjectPtr<UImage> Img_ConditionFill;
 
+	/** Sizes the rank fill to the objective's share of the right half; it starts at the bar's middle. */
 	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
-	TObjectPtr<USizeBox> Clip_RankFill;
+	TObjectPtr<USizeBox> SizeBox_RankFill;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Mission", meta = (BindWidget))
 	TObjectPtr<UImage> Img_Tick1;

@@ -224,34 +224,92 @@ void FSKKBHudMissionFrameSpec::Define()
 		TestEqual(TEXT("target"), SKKBHudMission::Build(MakeOrder(nullptr, EOrderObjective::MaxSpeed, 110.7f), WarnFraction).TargetSpeed, 110);
 	});
 
-	It("places rank i of N at (i + 1) / N of the right half", [this]()
+	It("reads an average speed objective on the speed meter's scale and puts its target there", [this]()
 	{
-		TestEqual(TEXT("1 of 1"), SKKBHudMission::RankPosition01(0, 1), 1.f);
-		TestEqual(TEXT("1 of 2"), SKKBHudMission::RankPosition01(0, 2), 0.5f);
-		TestEqual(TEXT("2 of 2"), SKKBHudMission::RankPosition01(1, 2), 1.f);
-		TestEqual(TEXT("1 of 3"), SKKBHudMission::RankPosition01(0, 3), 1.f / 3.f);
-		TestEqual(TEXT("2 of 3"), SKKBHudMission::RankPosition01(1, 3), 2.f / 3.f);
-		TestEqual(TEXT("3 of 3"), SKKBHudMission::RankPosition01(2, 3), 1.f);
+		UDeliveryOrder* Order = MakeOrder(nullptr, EOrderObjective::AverageSpeed, 60.f);
+		Order->SampleAverageSpeed(30.f, 2.f);
+		const FSKKBHudMissionFrame Frame = SKKBHudMission::Build(Order, WarnFraction, 100.f);
+		TestEqual(TEXT("progress"), Frame.Rank01, 0.3f, 1e-4f);
+		TestEqual(TEXT("target"), Frame.RankTarget01, 0.6f, 1e-4f);
+		TestFalse(TEXT("not reached"), Frame.bRankReached);
+	});
+
+	It("keeps an achieved average speed objective at its average, not at full", [this]()
+	{
+		UDeliveryOrder* Order = MakeOrder(nullptr, EOrderObjective::AverageSpeed, 60.f);
+		Order->SampleAverageSpeed(70.f, 2.f);
+		const FSKKBHudMissionFrame Frame = SKKBHudMission::Build(Order, WarnFraction, 100.f);
+		TestEqual(TEXT("progress"), Frame.Rank01, 0.7f, 1e-4f);
+		TestTrue(TEXT("reached"), Frame.bRankReached);
+	});
+
+	It("lets an average speed objective fall back to not reached", [this]()
+	{
+		UDeliveryOrder* Order = MakeOrder(nullptr, EOrderObjective::AverageSpeed, 60.f);
+		Order->SampleAverageSpeed(50.f, 2.f);
+		const FSKKBHudMissionFrame Frame = SKKBHudMission::Build(Order, WarnFraction, 100.f);
+		TestEqual(TEXT("progress"), Frame.Rank01, 0.5f, 1e-4f);
+		TestFalse(TEXT("not reached"), Frame.bRankReached);
+	});
+
+	It("keeps a max speed objective on its target's scale with the target at the end", [this]()
+	{
+		UDeliveryOrder* Order = MakeOrder(nullptr, EOrderObjective::MaxSpeed, 115.f);
+		Order->SampleMaxSpeed(120.f);
+		const FSKKBHudMissionFrame Frame = SKKBHudMission::Build(Order, WarnFraction, 100.f);
+		TestEqual(TEXT("progress"), Frame.Rank01, 1.f);
+		TestEqual(TEXT("target"), Frame.RankTarget01, 1.f);
+	});
+
+	It("places rank i of N at (i + 1) / N of the way to the target on the right half", [this]()
+	{
+		TestEqual(TEXT("target at 0.6"), SKKBHudMission::RankX(0, 1, 0.6f), SKKBHudMission::Middle + 0.6f * SKKBHudMission::HalfWidth);
+		TestEqual(TEXT("target at the end"), SKKBHudMission::RankX(0, 1, 1.f), SKKBHudMission::Middle + SKKBHudMission::HalfWidth);
+		TestEqual(TEXT("1 of 2"), SKKBHudMission::RankX(0, 2, 1.f), SKKBHudMission::Middle + 0.5f * SKKBHudMission::HalfWidth);
+		TestEqual(TEXT("2 of 3"), SKKBHudMission::RankX(1, 3, 0.6f), SKKBHudMission::Middle + 0.4f * SKKBHudMission::HalfWidth, 1e-3f);
 	});
 
 	It("words the hint per objective with the target", [this]()
 	{
 		const FSKKBHudMissionHintFormats Formats;
-		TestEqual(TEXT("max"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 110).ToString(), FString(TEXT("110km/hに到達しよう！")));
-		TestEqual(TEXT("average"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95).ToString(), FString(TEXT("平均95km/hで届けよう！")));
-		TestEqual(TEXT("gate"), SKKBHudMission::HintText(EOrderObjective::ShootingGate, Formats, 0).ToString(), FString(TEXT("ゲート射出で届けよう！")));
-		TestTrue(TEXT("none"), SKKBHudMission::HintText(EOrderObjective::None, Formats, 0).IsEmpty());
-		TestEqual(TEXT("no grouping"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 1200).ToString(), FString(TEXT("1200km/hに到達しよう！")));
+		TestEqual(TEXT("max"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 110, false).ToString(), FString(TEXT("110km/hに到達しよう！")));
+		TestEqual(TEXT("average"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95, false).ToString(), FString(TEXT("平均95km/hで届けよう！")));
+		TestEqual(TEXT("gate"), SKKBHudMission::HintText(EOrderObjective::ShootingGate, Formats, 0, false).ToString(), FString(TEXT("ゲート射出で届けよう！")));
+		TestTrue(TEXT("none"), SKKBHudMission::HintText(EOrderObjective::None, Formats, 0, false).IsEmpty());
+		TestEqual(TEXT("no grouping"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 1200, false).ToString(), FString(TEXT("1200km/hに到達しよう！")));
+	});
+
+	It("prints the cleared text once an objective is reached, and nothing without an objective", [this]()
+	{
+		const FSKKBHudMissionHintFormats Formats;
+		const FString Cleared = Formats.Cleared.ToString();
+		TestEqual(TEXT("max reached"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 110, true).ToString(), Cleared);
+		TestEqual(TEXT("average reached"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95, true).ToString(), Cleared);
+		TestEqual(TEXT("max not reached"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 110, false).ToString(), FString(TEXT("110km/hに到達しよう！")));
+		TestEqual(TEXT("average not reached"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95, false).ToString(), FString(TEXT("平均95km/hで届けよう！")));
+		TestTrue(TEXT("none reached"), SKKBHudMission::HintText(EOrderObjective::None, Formats, 0, true).IsEmpty());
+	});
+
+	It("labels the ranks from the top of the ladder", [this]()
+	{
+		TestEqual(TEXT("1 shown: SSS"), SKKBHudMission::RankLabelIndex(0, 1, 3), 2);
+		TestEqual(TEXT("2 shown, inner: SS"), SKKBHudMission::RankLabelIndex(0, 2, 3), 1);
+		TestEqual(TEXT("2 shown, outer: SSS"), SKKBHudMission::RankLabelIndex(1, 2, 3), 2);
+		TestEqual(TEXT("3 shown, inner: S"), SKKBHudMission::RankLabelIndex(0, 3, 3), 0);
+		TestEqual(TEXT("3 shown, middle: SS"), SKKBHudMission::RankLabelIndex(1, 3, 3), 1);
+		TestEqual(TEXT("3 shown, outer: SSS"), SKKBHudMission::RankLabelIndex(2, 3, 3), 2);
 	});
 
 	It("counts the ranks reached", [this]()
 	{
-		TestEqual(TEXT("none of 3"), SKKBHudMission::ReachedRanks(0.3f, false, 3), 0);
-		TestEqual(TEXT("one of 3"), SKKBHudMission::ReachedRanks(0.34f, false, 3), 1);
-		TestEqual(TEXT("two of 3"), SKKBHudMission::ReachedRanks(0.7f, false, 3), 2);
-		TestEqual(TEXT("all when reached"), SKKBHudMission::ReachedRanks(0.5f, true, 3), 3);
-		TestEqual(TEXT("one rank, short"), SKKBHudMission::ReachedRanks(0.99f, false, 1), 0);
-		TestEqual(TEXT("one rank, reached"), SKKBHudMission::ReachedRanks(1.f, true, 1), 1);
+		TestEqual(TEXT("none of 3"), SKKBHudMission::ReachedRanks(0.3f, 1.f, false, 3), 0);
+		TestEqual(TEXT("one of 3"), SKKBHudMission::ReachedRanks(0.34f, 1.f, false, 3), 1);
+		TestEqual(TEXT("two of 3"), SKKBHudMission::ReachedRanks(0.7f, 1.f, false, 3), 2);
+		TestEqual(TEXT("all when reached"), SKKBHudMission::ReachedRanks(0.5f, 1.f, true, 3), 3);
+		TestEqual(TEXT("one rank, short"), SKKBHudMission::ReachedRanks(0.99f, 1.f, false, 1), 0);
+		TestEqual(TEXT("one rank, reached"), SKKBHudMission::ReachedRanks(1.f, 1.f, true, 1), 1);
+		TestEqual(TEXT("ticks move with the target"), SKKBHudMission::ReachedRanks(0.3f, 0.6f, false, 3), 1);
+		TestEqual(TEXT("past the target's tick, not reached"), SKKBHudMission::ReachedRanks(0.55f, 0.6f, false, 3), 2);
 	});
 
 	It("rides the markers on the fills' ends and keeps them 40 apart", [this]()
@@ -306,6 +364,37 @@ void FSKKBHudMissionFadeSpec::Define()
 		Fade.Advance(false, 1.f);
 		TestEqual(TEXT("start"), Fade.Advance(true, 0.f), 0.f);
 		TestEqual(TEXT("half"), Fade.Advance(true, 0.09f), 0.875f, 1e-4f);
+	});
+
+	It("slides down into place while it fades in", [this]()
+	{
+		FSKKBHudMissionFade Fade;
+		Fade.Advance(true, 0.f);
+		TestEqual(TEXT("start"), Fade.SlideY(), -40.f, 1e-3f);
+		Fade.Advance(true, 0.09f);
+		TestEqual(TEXT("half"), Fade.SlideY(), -5.f, 1e-3f);
+		Fade.Advance(true, 1.f);
+		TestEqual(TEXT("shown"), Fade.SlideY(), 0.f, 1e-3f);
+	});
+
+	It("slides further down while it fades out, then starts from above again", [this]()
+	{
+		FSKKBHudMissionFade Fade;
+		Fade.Advance(true, 1.f);
+		Fade.Advance(false, 0.08f);
+		TestEqual(TEXT("half out"), Fade.SlideY(), 20.f, 1e-3f);
+		TestEqual(TEXT("gone"), Fade.Advance(false, 0.08f), 0.f, 1e-3f);
+		Fade.Advance(true, 0.f);
+		TestEqual(TEXT("next show"), Fade.SlideY(), -40.f, 1e-3f);
+	});
+
+	It("does not jump when it is dismissed during the fade in", [this]()
+	{
+		FSKKBHudMissionFade Fade;
+		Fade.Advance(true, 0.09f);
+		TestEqual(TEXT("before"), Fade.SlideY(), -5.f, 1e-3f);
+		Fade.Advance(false, 0.f);
+		TestEqual(TEXT("after"), Fade.SlideY(), -5.f, 1e-3f);
 	});
 }
 

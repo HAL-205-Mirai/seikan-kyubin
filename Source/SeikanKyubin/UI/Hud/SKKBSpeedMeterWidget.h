@@ -105,6 +105,8 @@ public:
 	/** Ring fill, 0 to 1. */
 	float GetDialSpeed01() const;
 
+	float GetDialMaxSpeedMs() const { return DialMaxSpeedMs; }
+
 	/** The level and fill the drift strip drew last. */
 	const FSKKBDriftLook& GetDriftLook() const { return DriftLook; }
 

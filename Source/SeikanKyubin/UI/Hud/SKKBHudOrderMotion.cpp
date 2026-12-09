@@ -21,23 +21,22 @@ namespace
 		return Step.Ms / 1000.0;
 	}
 
-	/** Frame height before any delivery: open, hold, collapse. */
-	float HeightBeforeDelivery(double TimeS, const FSKKBHudOrderTimeline& Line, const FSKKBHudOrderTuning& Tuning)
+	/** Openness before any delivery: open, hold, collapse. */
+	float OpennessBeforeDelivery(double TimeS, const FSKKBHudOrderTimeline& Line, const FSKKBHudOrderTuning& Tuning)
 	{
-		const float Span = Tuning.FullHeight - Tuning.CompactHeight;
 		if (TimeS < Line.Pickup)
 		{
-			return Tuning.CompactHeight;
+			return 0.f;
 		}
 		if (TimeS < Line.OpenEnd)
 		{
-			return Tuning.CompactHeight + Span * Eased(Tuning.IssueOpen, TimeS, Line.Pickup);
+			return Eased(Tuning.IssueOpen, TimeS, Line.Pickup);
 		}
 		if (TimeS < Line.HoldEnd)
 		{
-			return Tuning.FullHeight;
+			return 1.f;
 		}
-		return Tuning.FullHeight - Span * Eased(Tuning.Collapse, TimeS, Line.HoldEnd);
+		return 1.f - Eased(Tuning.Collapse, TimeS, Line.HoldEnd);
 	}
 
 	float StickerScaleAt(float Q, const FSKKBHudOrderTuning& Tuning)
@@ -90,7 +89,7 @@ FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBH
 	const FSKKBHudOrderTuning& Tuning, const FSKKBHudOrderSumPath& SumPath)
 {
 	FSKKBHudOrderMotionFrame Frame;
-	Frame.Height = Tuning.CompactHeight;
+	Frame.Openness = 0.f;
 	Frame.Plate = ESKKBHudOrderPlate::Empty;
 	if (!Events.PickupAt.IsSet() || TimeS < Events.PickupAt.GetValue())
 	{
@@ -104,7 +103,7 @@ FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBH
 	if (!bDelivered || TimeS < *Line.Deliver)
 	{
 		Frame.Phase = TimeS < Line.CollapseEnd ? ESKKBHudOrderPhase::Issuing : ESKKBHudOrderPhase::Transporting;
-		Frame.Height = HeightBeforeDelivery(TimeS, Line, Tuning);
+		Frame.Openness = OpennessBeforeDelivery(TimeS, Line, Tuning);
 		Frame.Content = ESKKBHudOrderContent::Cargo;
 		Frame.ContentOpacity = Eased(Tuning.IssueOpen, TimeS, Line.Pickup);
 		Frame.Plate = ESKKBHudOrderPlate::Transport;
@@ -116,8 +115,8 @@ FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBH
 	}
 
 	const float Reopen = Eased(Tuning.Reopen, TimeS, *Line.Deliver);
-	const float HeightAtDelivery = HeightBeforeDelivery(*Line.Deliver, Line, Tuning);
-	Frame.Height = FMath::Lerp(FMath::Lerp(HeightAtDelivery, Tuning.FullHeight, Reopen), Tuning.CompactHeight, Shrink);
+	const float OpennessAtDelivery = OpennessBeforeDelivery(*Line.Deliver, Line, Tuning);
+	Frame.Openness = FMath::Lerp(FMath::Lerp(OpennessAtDelivery, 1.f, Reopen), 0.f, Shrink);
 	Frame.Phase = TimeS < Line.HoldSettleEnd ? ESKKBHudOrderPhase::Receiving : ESKKBHudOrderPhase::Settling;
 	Frame.Content = ESKKBHudOrderContent::Cargo;
 	if (TimeS >= Line.SwapEnd)

@@ -15,10 +15,23 @@ struct SEIKANKYUBIN_API FSKKBHudMissionFade
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission", meta = (ClampMin = "0.0", Units = "s"))
 	float FadeOutS = 0.16f;
 
+	/** The bar starts this far from its place when it shows (negative is above). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
+	float SlideInFromY = -40.f;
+
+	/** The bar ends this far from its place when it is dismissed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
+	float SlideOutToY = 40.f;
+
 	/** Advances the fade by DeltaS and returns the bar's opacity; bShow false starts or continues the fade out. */
 	float Advance(bool bShow, float DeltaS);
 
+	/** The bar's vertical offset from its place, as of the last Advance. */
+	float SlideY() const;
+
 private:
+	float FadeInProgress = 0.f;
+	float FadeOutFactor = 1.f;
 	float ShownS = 0.f;
 	float HiddenS = 0.f;
 };

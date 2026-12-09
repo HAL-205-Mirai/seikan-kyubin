@@ -148,6 +148,7 @@ void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeco
 	}
 	if (MissionBar)
 	{
-		MissionBar->ApplyFrame(SKKBHudMission::Build(Carried, MissionBar->TimeLimitWarningFraction), DeltaSeconds);
+		const float MeterMaxSpeedMs = SpeedMeter ? SpeedMeter->GetDialMaxSpeedMs() : 0.f;
+		MissionBar->ApplyFrame(SKKBHudMission::Build(Carried, MissionBar->TimeLimitWarningFraction, MeterMaxSpeedMs), DeltaSeconds);
 	}
 }

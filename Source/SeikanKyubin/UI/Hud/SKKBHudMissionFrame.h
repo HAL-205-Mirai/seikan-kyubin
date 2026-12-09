@@ -21,6 +21,9 @@ struct SEIKANKYUBIN_API FSKKBHudMissionHintFormats
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
 	FText ShootingGate = FText::FromString(TEXT("ゲート射出で届けよう！"));
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
+	FText Cleared = FText::FromString(TEXT("条件完成"));
 };
 
 /** What the MISSION bar reads for one tick. */
@@ -44,6 +47,8 @@ struct SEIKANKYUBIN_API FSKKBHudMissionFrame
 	EOrderObjective Objective = EOrderObjective::None;
 	/** The special objective's progress, 0..1; the right half shows it. */
 	float Rank01 = 0.f;
+	/** Where the objective's target sits on the right half, 0..1; the last rank's tick and the reached state sit there. */
+	float RankTarget01 = 1.f;
 	bool bRankReached = false;
 	/** The objective's target as the temporary delivery text prints it; 0 without a speed target. */
 	int32 TargetSpeed = 0;
@@ -59,17 +64,21 @@ namespace SKKBHudMission
 	/** The cargo marker's and the rank marker's radius; they keep their centres this far apart twice over. */
 	constexpr float MarkerRadius = 20.f;
 
-	/** The frame for the carried order; Carried null or without a rule and an objective gives a hidden frame. TimeWarnFraction is the share of the time limit left under which the bar warns. */
-	SEIKANKYUBIN_API FSKKBHudMissionFrame Build(const UDeliveryOrder* Carried, float TimeWarnFraction);
+	/** The frame for the carried order; Carried null or without a rule and an objective gives a hidden frame. TimeWarnFraction is the share of the time limit left under which the bar warns.
+	 *  An average speed objective reads on the speed meter's scale, MeterMaxSpeedMs; 0 reads it on the target's scale. */
+	SEIKANKYUBIN_API FSKKBHudMissionFrame Build(const UDeliveryOrder* Carried, float TimeWarnFraction, float MeterMaxSpeedMs = 0.f);
 
-	/** Rank Index (0-based) of Count ranks sits at this share of the right half; one rank sits at 1. */
-	SEIKANKYUBIN_API float RankPosition01(int32 Index, int32 Count);
+	/** Bar x of rank Index (0-based) of Count ranks; the last rank sits at RankTarget01 of the right half. */
+	SEIKANKYUBIN_API float RankX(int32 Index, int32 Count, float RankTarget01);
 
-	/** The hint text of the objective with its format; empty for none. */
-	SEIKANKYUBIN_API FText HintText(EOrderObjective Objective, const FSKKBHudMissionHintFormats& Formats, int32 TargetSpeed);
+	/** The hint text of the objective with its format, or Cleared once reached; empty for none. */
+	SEIKANKYUBIN_API FText HintText(EOrderObjective Objective, const FSKKBHudMissionHintFormats& Formats, int32 TargetSpeed, bool bReached);
 
-	/** Ranks reached out of Count: all when the objective is reached, otherwise by the progress. */
-	SEIKANKYUBIN_API int32 ReachedRanks(float Rank01, bool bRankReached, int32 Count);
+	/** Ladder index (low to high) of the label at Rank (0 = nearest the middle) when ShownRanks show; the outermost rank is the ladder's last entry. */
+	SEIKANKYUBIN_API int32 RankLabelIndex(int32 Rank, int32 ShownRanks, int32 LadderSize);
+
+	/** Ranks reached out of Count: all when the objective is reached, otherwise the ticks the progress has passed. */
+	SEIKANKYUBIN_API int32 ReachedRanks(float Rank01, float RankTarget01, bool bRankReached, int32 Count);
 
 	struct SEIKANKYUBIN_API FMarkerCentres
 	{

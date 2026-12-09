@@ -7,6 +7,30 @@ float SKKBHudCombo::TimerRatio(float TimeLeft, float WindowSeconds)
 	return WindowSeconds > 0.f ? FMath::Clamp(TimeLeft / WindowSeconds, 0.f, 1.f) : 0.f;
 }
 
+void FSKKBHudComboTimerBar::Advance(float TrueRatio, float DeltaSeconds, float TrueRiseSeconds, float DelayedRiseSeconds)
+{
+	if (TrueRatio < True || TrueRiseSeconds <= 0.f)
+	{
+		True = TrueRatio;
+	}
+	else
+	{
+		True = FMath::Min(TrueRatio, True + DeltaSeconds / TrueRiseSeconds);
+	}
+
+	if (True >= TrueRatio)
+	{
+		Delayed = DelayedRiseSeconds > 0.f ? FMath::Min(True, Delayed + DeltaSeconds / DelayedRiseSeconds) : True;
+	}
+	Delayed = FMath::Min(Delayed, True);
+}
+
+void FSKKBHudComboTimerBar::Reset()
+{
+	True = 0.f;
+	Delayed = 0.f;
+}
+
 FSKKBHudComboFrame FSKKBHudComboFrame::FromDrain(const FSKKBScoreDrain& Drain)
 {
 	FSKKBHudComboFrame Frame;

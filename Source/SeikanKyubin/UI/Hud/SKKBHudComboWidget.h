@@ -6,9 +6,10 @@
 #include "UI/Hud/SKKBHudComboFrame.h"
 #include "SKKBHudComboWidget.generated.h"
 
-class UCanvasPanelSlot;
+class UHorizontalBox;
 class UImage;
 class USizeBox;
+class USKKBBox;
 class UTextBlock;
 
 /**
@@ -33,29 +34,42 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Timer", meta=(ClampMin="0"))
 	float TimerFillWidthAtFull = 186.f;
 
+	/** Seconds the pink fill takes to grow from empty to a full bar after a refresh. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Timer", meta=(ClampMin="0"))
+	float TrueRiseSeconds = 0.1f;
+
+	/** Seconds the yellow fill takes to grow from empty to a full bar once pink has arrived. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Timer", meta=(ClampMin="0"))
+	float DelayedRiseSeconds = 0.2f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Colour")
 	FLinearColor MultAtCapColor = FLinearColor::FromSRGBColor(FColor(0xF0, 0x56, 0x9F));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Colour")
 	FLinearColor GhostInterruptColor = FLinearColor::FromSRGBColor(FColor(0xF2, 0x71, 0x1C));
 
-	/** Where the ghost lands: its ink's left edge and mid height in this widget's canvas. The SCORE value sits at stage (32, 72), this widget's canvas starts at (864, 824). */
+	/** Where the ghost lands: its ink's left edge and mid height, as an offset from the centre of the pool x mult row. The SCORE value sits at stage (32, 72). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Ghost")
-	FVector2D GhostLanding = FVector2D(-832.0, -752.0);
+	FVector2D GhostLanding = FVector2D(-928.0, -765.0);
 
 protected:
 	UPROPERTY(BlueprintReadOnly, Category="Combo", meta=(BindWidget))
-	TObjectPtr<UImage> Img_Frame;
+	TObjectPtr<USKKBBox> TimerFrame;
 
 	UPROPERTY(BlueprintReadOnly, Category="Combo", meta=(BindWidget))
 	TObjectPtr<UImage> Img_Track;
 
-	/** Clips the fill image to the timer's share of the track. */
+	/** Clips the pink image to the true value's share of the track. */
+	UPROPERTY(BlueprintReadOnly, Category="Combo", meta=(BindWidget))
+	TObjectPtr<USizeBox> Clip_True;
+
+	/** Clips the yellow image to the delayed value's share of the track; it draws over the pink one. */
 	UPROPERTY(BlueprintReadOnly, Category="Combo", meta=(BindWidget))
 	TObjectPtr<USizeBox> Clip_Fill;
 
+	/** Holds Txt_Pool and Txt_Mult; its box centres the row. */
 	UPROPERTY(BlueprintReadOnly, Category="Combo", meta=(BindWidget))
-	TObjectPtr<UImage> Img_Head;
+	TObjectPtr<UHorizontalBox> Row;
 
 	UPROPERTY(BlueprintReadOnly, Category="Combo", meta=(BindWidget))
 	TObjectPtr<UTextBlock> Txt_Pool;
@@ -79,21 +93,17 @@ protected:
 
 private:
 	void PrepareRuntimeLayout();
-	void ApplyRow(const FSKKBHudComboFrame& Frame, bool bShown);
-	void ApplyTimer(const FSKKBHudComboFrame& Frame);
+	void ApplyRow(const FSKKBHudComboFrame& Frame, bool bShown, float DeltaSeconds);
+	void ApplyTimer(const FSKKBHudComboFrame& Frame, float DeltaSeconds);
+	void HideTimer();
 	void ApplyEvents();
 	void ApplyGhost();
 	FVector2D MeasureText(const UTextBlock& Text, const FString& String) const;
-	static UCanvasPanelSlot* CanvasSlotOf(const UWidget& Widget);
 
 	FHudComboState Combo;
+	FSKKBHudComboTimerBar TimerBar;
 	TArray<TObjectPtr<UTextBlock>> EventRows;
 
 	FLinearColor RowColor = FLinearColor::White;
-	float RowCenterX = 0.f;
-	float PoolTop = 0.f;
-	float EventTop0 = 0.f;
-	float TimerFillLeft = 0.f;
-	float HeadWidth = 0.f;
 	bool bRuntimeLayoutReady = false;
 };

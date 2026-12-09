@@ -38,9 +38,16 @@ namespace
 		return Look;
 	}
 
-	float ReadRank01(const UDeliveryOrder& Order)
+	/** The scale an average speed objective reads on: the speed meter's maximum, or the target without one. */
+	float AverageSpeedScale(const UDeliveryOrder& Order, float MeterMaxSpeedMs)
 	{
-		if (Order.IsObjectiveAchieved())
+		return MeterMaxSpeedMs > 0.f ? MeterMaxSpeedMs : Order.GetTargetSpeedMs();
+	}
+
+	float ReadRank01(const UDeliveryOrder& Order, float MeterMaxSpeedMs)
+	{
+		const bool bAverage = Order.GetObjective() == EOrderObjective::AverageSpeed;
+		if (Order.IsObjectiveAchieved() && !bAverage)
 		{
 			return 1.f;
 		}
@@ -54,14 +61,24 @@ namespace
 		case EOrderObjective::MaxSpeed:
 			return FMath::Clamp(Order.GetSpeedRecordMs() / Target, 0.f, 1.f);
 		case EOrderObjective::AverageSpeed:
-			return FMath::Clamp(static_cast<float>(Order.GetAverageSpeedMs()) / Target, 0.f, 1.f);
+			return FMath::Clamp(static_cast<float>(Order.GetAverageSpeedMs()) / AverageSpeedScale(Order, MeterMaxSpeedMs), 0.f, 1.f);
 		default:
 			return 0.f;
 		}
 	}
+
+	float ReadRankTarget01(const UDeliveryOrder& Order, float MeterMaxSpeedMs)
+	{
+		const float Target = Order.GetTargetSpeedMs();
+		if (Order.GetObjective() != EOrderObjective::AverageSpeed || Target <= 0.f)
+		{
+			return 1.f;
+		}
+		return FMath::Clamp(Target / AverageSpeedScale(Order, MeterMaxSpeedMs), 0.f, 1.f);
+	}
 }
 
-FSKKBHudMissionFrame SKKBHudMission::Build(const UDeliveryOrder* Carried, float TimeWarnFraction)
+FSKKBHudMissionFrame SKKBHudMission::Build(const UDeliveryOrder* Carried, float TimeWarnFraction, float MeterMaxSpeedMs)
 {
 	FSKKBHudMissionFrame Frame;
 	if (!Carried || (!Carried->GetRule() && Carried->GetObjective() == EOrderObjective::None))
@@ -86,20 +103,25 @@ FSKKBHudMissionFrame SKKBHudMission::Build(const UDeliveryOrder* Carried, float 
 	Frame.Objective = Carried->GetObjective();
 	if (Frame.HasRank())
 	{
-		Frame.Rank01 = ReadRank01(*Carried);
+		Frame.Rank01 = ReadRank01(*Carried, MeterMaxSpeedMs);
+		Frame.RankTarget01 = ReadRankTarget01(*Carried, MeterMaxSpeedMs);
 		Frame.bRankReached = Carried->IsObjectiveAchieved();
 		Frame.TargetSpeed = FMath::FloorToInt32(Carried->GetTargetSpeedMs());
 	}
 	return Frame;
 }
 
-float SKKBHudMission::RankPosition01(int32 Index, int32 Count)
+float SKKBHudMission::RankX(int32 Index, int32 Count, float RankTarget01)
 {
-	return Count > 0 ? static_cast<float>(Index + 1) / static_cast<float>(Count) : 0.f;
+	return Count > 0 ? Middle + HalfWidth * RankTarget01 * static_cast<float>(Index + 1) / static_cast<float>(Count) : Middle;
 }
 
-FText SKKBHudMission::HintText(EOrderObjective Objective, const FSKKBHudMissionHintFormats& Formats, int32 TargetSpeed)
+FText SKKBHudMission::HintText(EOrderObjective Objective, const FSKKBHudMissionHintFormats& Formats, int32 TargetSpeed, bool bReached)
 {
+	if (bReached && Objective != EOrderObjective::None)
+	{
+		return Formats.Cleared;
+	}
 	switch (Objective)
 	{
 	case EOrderObjective::MaxSpeed:
@@ -113,9 +135,23 @@ FText SKKBHudMission::HintText(EOrderObjective Objective, const FSKKBHudMissionH
 	}
 }
 
-int32 SKKBHudMission::ReachedRanks(float Rank01, bool bRankReached, int32 Count)
+int32 SKKBHudMission::RankLabelIndex(int32 Rank, int32 ShownRanks, int32 LadderSize)
 {
-	return bRankReached ? Count : FMath::Clamp(FMath::FloorToInt32(Rank01 * Count), 0, Count);
+	return LadderSize - ShownRanks + Rank;
+}
+
+int32 SKKBHudMission::ReachedRanks(float Rank01, float RankTarget01, bool bRankReached, int32 Count)
+{
+	if (bRankReached)
+	{
+		return Count;
+	}
+	int32 Reached = 0;
+	while (Reached + 1 < Count && Rank01 >= RankTarget01 * static_cast<float>(Reached + 1) / static_cast<float>(Count))
+	{
+		++Reached;
+	}
+	return Reached;
 }
 
 SKKBHudMission::FMarkerCentres SKKBHudMission::MarkerCentres(float Condition01, float Rank01, bool bHasRank)

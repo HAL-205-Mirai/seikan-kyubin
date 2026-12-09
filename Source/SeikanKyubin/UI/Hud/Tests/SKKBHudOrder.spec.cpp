@@ -66,17 +66,17 @@ void FSKKBHudOrderMotionSpec::Define()
 		TestEqual(TEXT("length"), static_cast<float>(Line().End - *Line().Deliver), 1.36f, 1e-4f);
 	});
 
-	It("moves the height between compact and full", [this]()
+	It("moves the openness between compact and full", [this]()
 	{
 		const FSKKBHudOrderTimeline L = Line();
-		TestEqual(TEXT("start"), At(0.0).Height, 116.f);
-		TestEqual(TEXT("open"), At(L.OpenEnd).Height, 204.f);
-		TestEqual(TEXT("held"), At(L.HoldEnd - 0.01).Height, 204.f);
-		TestEqual(TEXT("collapsed"), At(L.CollapseEnd).Height, 116.f);
-		TestEqual(TEXT("carried"), At(12.0).Height, 116.f);
-		TestEqual(TEXT("reopened"), At(L.ReopenEnd).Height, 204.f);
-		TestEqual(TEXT("held at settle"), At(L.SwapEnd - 0.01).Height, 204.f);
-		TestEqual(TEXT("collapsed after swap"), At(L.SwapEnd + 0.2).Height, 116.f);
+		TestEqual(TEXT("start"), At(0.0).Openness, 0.f);
+		TestEqual(TEXT("open"), At(L.OpenEnd).Openness, 1.f);
+		TestEqual(TEXT("held"), At(L.HoldEnd - 0.01).Openness, 1.f);
+		TestEqual(TEXT("collapsed"), At(L.CollapseEnd).Openness, 0.f);
+		TestEqual(TEXT("carried"), At(12.0).Openness, 0.f);
+		TestEqual(TEXT("reopened"), At(L.ReopenEnd).Openness, 1.f);
+		TestEqual(TEXT("held at settle"), At(L.SwapEnd - 0.01).Openness, 1.f);
+		TestEqual(TEXT("collapsed after swap"), At(L.SwapEnd + 0.2).Openness, 0.f);
 		TestTrue(TEXT("sticker leaves with the card"), At(L.SwapEnd + 0.1).StickerOpacity < 1.f);
 	});
 
@@ -93,7 +93,7 @@ void FSKKBHudOrderMotionSpec::Define()
 		TestTrue(TEXT("transport plate"), At(12.0).Plate == ESKKBHudOrderPlate::Transport);
 		const FSKKBHudOrderMotionFrame After = At(L.End + 1.0);
 		TestTrue(TEXT("empty again"), After.Content == ESKKBHudOrderContent::Empty && After.Plate == ESKKBHudOrderPlate::Empty);
-		TestEqual(TEXT("compact again"), After.Height, 116.f);
+		TestEqual(TEXT("compact again"), After.Openness, 0.f);
 	});
 
 	It("cross-fades the cargo to the empty content while the ticket collapses", [this]()
@@ -104,7 +104,7 @@ void FSKKBHudOrderMotionSpec::Define()
 		for (double T = L.SwapEnd; T < L.End; T += 0.005)
 		{
 			const FSKKBHudOrderMotionFrame Frame = At(T);
-			if (FMath::IsNearlyEqual(Frame.Height, 116.f))
+			if (FMath::IsNearlyEqual(Frame.Openness, 0.f))
 			{
 				TestTrue(TEXT("compact means empty"), Frame.Content == ESKKBHudOrderContent::Empty && Frame.ContentOpacity > 0.99f);
 			}
@@ -159,15 +159,15 @@ void FSKKBHudOrderMotionSpec::Define()
 		Events.Sum = 0.f;
 		TestTrue(TEXT("issuing"), At(1.09).Phase == ESKKBHudOrderPhase::Issuing);
 		TestTrue(TEXT("receiving"), At(1.11).Phase == ESKKBHudOrderPhase::Receiving);
-		TestTrue(TEXT("between"), At(1.1).Height > 116.f && At(1.1).Height < 204.f);
-		TestEqual(TEXT("full"), At(1.1 + 0.18).Height, 204.f);
+		TestTrue(TEXT("between"), At(1.1).Openness > 0.f && At(1.1).Openness < 1.f);
+		TestEqual(TEXT("full"), At(1.1 + 0.18).Openness, 1.f);
 	});
 
 	It("stays compact while carrying without a delivery", [this]()
 	{
 		Events.DeliverAt.Reset();
 		TestTrue(TEXT("transporting"), At(500.0).Phase == ESKKBHudOrderPhase::Transporting);
-		TestEqual(TEXT("compact"), At(500.0).Height, 116.f);
+		TestEqual(TEXT("compact"), At(500.0).Openness, 0.f);
 	});
 
 	It("is the empty compact ticket without a pickup", [this]()
@@ -175,7 +175,7 @@ void FSKKBHudOrderMotionSpec::Define()
 		Events = FSKKBHudOrderEvents();
 		const FSKKBHudOrderMotionFrame Frame = At(3.0);
 		TestTrue(TEXT("empty"), Frame.Phase == ESKKBHudOrderPhase::Empty && Frame.Content == ESKKBHudOrderContent::Empty);
-		TestEqual(TEXT("compact"), Frame.Height, 116.f);
+		TestEqual(TEXT("compact"), Frame.Openness, 0.f);
 	});
 
 	It("reads the timings from the tuning", [this]()
@@ -190,7 +190,7 @@ void FSKKBHudOrderMotionSpec::Define()
 	{
 		const FSKKBHudOrderMotionFrame A = At(16.7);
 		const FSKKBHudOrderMotionFrame B = At(16.7);
-		TestTrue(TEXT("same"), A.Height == B.Height && A.StickerScale == B.StickerScale && A.SumPosition == B.SumPosition);
+		TestTrue(TEXT("same"), A.Openness == B.Openness && A.StickerScale == B.StickerScale && A.SumPosition == B.SumPosition);
 	});
 }
 

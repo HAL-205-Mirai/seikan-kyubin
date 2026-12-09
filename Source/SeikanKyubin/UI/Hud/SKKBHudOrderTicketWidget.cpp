@@ -1,10 +1,11 @@
 #include "UI/Hud/SKKBHudOrderTicketWidget.h"
 
-#include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
+#include "Components/Border.h"
 #include "Components/Image.h"
+#include "Components/Overlay.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
 #include "Engine/Texture2D.h"
 
 namespace
@@ -13,11 +14,6 @@ namespace
 	{
 		const float Radians = FMath::DegreesToRadians(Degrees);
 		return FVector2D(Point.X * FMath::Cos(Radians) - Point.Y * FMath::Sin(Radians), Point.X * FMath::Sin(Radians) + Point.Y * FMath::Cos(Radians));
-	}
-
-	UCanvasPanelSlot* CanvasSlotOf(const UWidget& Widget)
-	{
-		return Cast<UCanvasPanelSlot>(Widget.Slot);
 	}
 }
 
@@ -31,10 +27,20 @@ void USKKBHudOrderTicketWidget::NativeConstruct()
 	Super::NativeConstruct();
 	if (!IsDesignTime())
 	{
-		Lower->SetClipping(EWidgetClipping::ClipToBounds);
-		Sticker->SetRenderTransformPivot(FVector2D::ZeroVector);
-		bRuntimeReady = CanvasSlotOf(*Img_Frame) && CanvasSlotOf(*Lower) && CanvasSlotOf(*Txt_Sum);
+		LowerClip->SetClipping(EWidgetClipping::ClipToBounds);
 	}
+}
+
+void USKKBHudOrderTicketWidget::LatchStickerCentreWhileShown()
+{
+	const FGeometry& StickerGeometry = Sticker->GetCachedGeometry();
+	if (!Sticker->IsVisible() || StickerGeometry.GetLocalSize().IsNearlyZero())
+	{
+		return;
+	}
+	const FGeometry& RootGeometry = Root->GetCachedGeometry();
+	const FVector2D CentreInRoot(RootGeometry.AbsoluteToLocal(StickerGeometry.GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f))));
+	StickerCentre = CentreInRoot - FVector2D(0.0, RootGeometry.GetLocalSize().Y);
 }
 
 FSKKBHudOrderSumPath USKKBHudOrderTicketWidget::MakeSumPath() const
@@ -48,7 +54,7 @@ FSKKBHudOrderSumPath USKKBHudOrderTicketWidget::MakeSumPath() const
 
 void USKKBHudOrderTicketWidget::ApplyFrame(const FSKKBHudOrderFrame& Frame, float DeltaSeconds)
 {
-	if (IsDesignTime() || !bRuntimeReady)
+	if (IsDesignTime())
 	{
 		return;
 	}
@@ -73,14 +79,13 @@ void USKKBHudOrderTicketWidget::ApplyFrame(const FSKKBHudOrderFrame& Frame, floa
 	}
 	bHadOrder = Frame.bHasOrder;
 
+	LatchStickerCentreWhileShown();
 	ApplyMotion(SKKBHudOrderMotion::Evaluate(ClockS, Events, Tuning, MakeSumPath()));
 }
 
 void USKKBHudOrderTicketWidget::ApplyMotion(const FSKKBHudOrderMotionFrame& Motion)
 {
-	Root->SetHeightOverride(Motion.Height);
-	CanvasSlotOf(*Img_Frame)->SetSize(FVector2D(TicketWidth, Motion.Height));
-	CanvasSlotOf(*Lower)->SetSize(FVector2D(TicketWidth, FMath::Max(Motion.Height - ShadowHeight, 0.f)));
+	LowerClip->SetHeightOverride(Motion.Openness * Lower->GetDesiredSize().Y);
 	ApplyContent(Motion);
 	ApplySticker(Motion);
 	ApplySum(Motion);
@@ -128,8 +133,8 @@ void USKKBHudOrderTicketWidget::ApplyContent(const FSKKBHudOrderMotionFrame& Mot
 		SegmentColour = EmptyColour;
 		Status = EmptyStatusText;
 	}
-	SegmentColour.A = StatusSegmentOpacity;
-	Img_HeaderStatus->SetColorAndOpacity(SegmentColour);
+	Img_HeaderSlant->SetColorAndOpacity(SegmentColour);
+	Border_Status->SetBrushColor(SegmentColour);
 	Txt_Status->SetText(Status);
 }
 
@@ -150,9 +155,9 @@ void USKKBHudOrderTicketWidget::ApplySum(const FSKKBHudOrderMotionFrame& Motion)
 	}
 	const FString Sum = TEXT("+") + FText::AsNumber(FMath::RoundToInt(Events.Sum)).ToString();
 	Txt_Sum->SetText(FText::FromString(Sum));
-	// The path is from the full ticket's top-left corner; the canvas top follows the shrinking ticket.
-	const FVector2D InCanvas = Motion.SumPosition + FVector2D(0.0, Motion.Height - Tuning.FullHeight);
-	CanvasSlotOf(*Txt_Sum)->SetPosition(InCanvas);
-	Txt_Sum->SetRenderTransform(FWidgetTransform(FVector2D::ZeroVector, FVector2D(Motion.SumScale), FVector2D::ZeroVector, Motion.SumRotationDeg));
+	// The text sits at the card's bottom-left corner; its translation puts its centre on the path point.
+	const FVector2D SumSize(Txt_Sum->GetDesiredSize());
+	const FVector2D CentreAtCorner(SumSize.X * 0.5, -SumSize.Y * 0.5);
+	Txt_Sum->SetRenderTransform(FWidgetTransform(Motion.SumPosition - CentreAtCorner, FVector2D(Motion.SumScale), FVector2D::ZeroVector, Motion.SumRotationDeg));
 	Txt_Sum->SetRenderOpacity(Motion.SumOpacity);
 }
