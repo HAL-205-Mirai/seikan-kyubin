@@ -99,6 +99,7 @@ FSKKBHudMissionFrame SKKBHudMission::Build(const UDeliveryOrder* Carried, float 
 		Frame.bWarn = Look.bWarn;
 		Frame.bFailed = Look.bFailed;
 		Frame.ConditionText = SKKBHudOrder::ConditionText(*Carried);
+		Frame.RuleIcon = Rule->Hud.Icon;
 	}
 	Frame.Objective = Carried->GetObjective();
 	if (Frame.HasRank())
@@ -106,6 +107,7 @@ FSKKBHudMissionFrame SKKBHudMission::Build(const UDeliveryOrder* Carried, float 
 		Frame.Rank01 = ReadRank01(*Carried, MeterMaxSpeedMs);
 		Frame.RankTarget01 = ReadRankTarget01(*Carried, MeterMaxSpeedMs);
 		Frame.bRankReached = Carried->IsObjectiveAchieved();
+		Frame.bObjectiveCleared = Frame.Objective == EOrderObjective::MaxSpeed && Frame.bRankReached;
 		Frame.TargetSpeed = FMath::FloorToInt32(Carried->GetTargetSpeedMs());
 	}
 	return Frame;
@@ -116,9 +118,9 @@ float SKKBHudMission::RankX(int32 Index, int32 Count, float RankTarget01)
 	return Count > 0 ? Middle + HalfWidth * RankTarget01 * static_cast<float>(Index + 1) / static_cast<float>(Count) : Middle;
 }
 
-FText SKKBHudMission::HintText(EOrderObjective Objective, const FSKKBHudMissionHintFormats& Formats, int32 TargetSpeed, bool bReached)
+FText SKKBHudMission::HintText(EOrderObjective Objective, const FSKKBHudMissionHintFormats& Formats, int32 TargetSpeed, bool bCleared)
 {
-	if (bReached && Objective != EOrderObjective::None)
+	if (bCleared && Objective != EOrderObjective::None)
 	{
 		return Formats.Cleared;
 	}
@@ -132,6 +134,26 @@ FText SKKBHudMission::HintText(EOrderObjective Objective, const FSKKBHudMissionH
 		return FText::Format(Formats.ShootingGate, FText::AsNumber(TargetSpeed, &FNumberFormattingOptions::DefaultNoGrouping()));
 	default:
 		return FText::GetEmpty();
+	}
+}
+
+bool SKKBHudMission::IsClearedShown(bool bObjectiveCleared, float HintShownSeconds, float MinHintSeconds)
+{
+	return bObjectiveCleared && HintShownSeconds >= MinHintSeconds;
+}
+
+UTexture2D* SKKBHudMission::ObjectiveIcon(EOrderObjective Objective, const FSKKBHudMissionObjectiveIcons& Icons)
+{
+	switch (Objective)
+	{
+	case EOrderObjective::MaxSpeed:
+		return Icons.MaxSpeed;
+	case EOrderObjective::AverageSpeed:
+		return Icons.AverageSpeed;
+	case EOrderObjective::ShootingGate:
+		return Icons.ShootingGate;
+	default:
+		return nullptr;
 	}
 }
 

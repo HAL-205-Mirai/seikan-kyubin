@@ -26,6 +26,22 @@ struct SEIKANKYUBIN_API FSKKBHudMissionHintFormats
 	FText Cleared = FText::FromString(TEXT("条件完成"));
 };
 
+/** The row icon beside the hint, one per objective; empty keeps the bar's own. */
+USTRUCT(BlueprintType)
+struct SEIKANKYUBIN_API FSKKBHudMissionObjectiveIcons
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
+	TObjectPtr<UTexture2D> MaxSpeed;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
+	TObjectPtr<UTexture2D> AverageSpeed;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
+	TObjectPtr<UTexture2D> ShootingGate;
+};
+
 /** What the MISSION bar reads for one tick. */
 struct SEIKANKYUBIN_API FSKKBHudMissionFrame
 {
@@ -43,6 +59,7 @@ struct SEIKANKYUBIN_API FSKKBHudMissionFrame
 	/** The order has a cargo rule: only then the docked condition text shows. */
 	bool bHasRule = false;
 	FText ConditionText;
+	TWeakObjectPtr<UTexture2D> RuleIcon;
 
 	EOrderObjective Objective = EOrderObjective::None;
 	/** The special objective's progress, 0..1; the right half shows it. */
@@ -50,6 +67,8 @@ struct SEIKANKYUBIN_API FSKKBHudMissionFrame
 	/** Where the objective's target sits on the right half, 0..1; the last rank's tick and the reached state sit there. */
 	float RankTarget01 = 1.f;
 	bool bRankReached = false;
+	/** The objective passed its success judgement; an objective judged at delivery is never cleared in flight. */
+	bool bObjectiveCleared = false;
 	/** The objective's target as the temporary delivery text prints it; 0 without a speed target. */
 	int32 TargetSpeed = 0;
 
@@ -71,8 +90,14 @@ namespace SKKBHudMission
 	/** Bar x of rank Index (0-based) of Count ranks; the last rank sits at RankTarget01 of the right half. */
 	SEIKANKYUBIN_API float RankX(int32 Index, int32 Count, float RankTarget01);
 
-	/** The hint text of the objective with its format, or Cleared once reached; empty for none. */
-	SEIKANKYUBIN_API FText HintText(EOrderObjective Objective, const FSKKBHudMissionHintFormats& Formats, int32 TargetSpeed, bool bReached);
+	/** The hint text of the objective with its format, or Cleared once cleared; empty for none. */
+	SEIKANKYUBIN_API FText HintText(EOrderObjective Objective, const FSKKBHudMissionHintFormats& Formats, int32 TargetSpeed, bool bCleared);
+
+	/** A cleared objective shows Cleared only after its hint showed MinHintSeconds, so a pickup that clears at once still shows the hint. */
+	SEIKANKYUBIN_API bool IsClearedShown(bool bObjectiveCleared, float HintShownSeconds, float MinHintSeconds);
+
+	/** The objective's row icon; null for none. */
+	SEIKANKYUBIN_API UTexture2D* ObjectiveIcon(EOrderObjective Objective, const FSKKBHudMissionObjectiveIcons& Icons);
 
 	/** Ladder index (low to high) of the label at Rank (0 = nearest the middle) when ShownRanks show; the outermost rank is the ladder's last entry. */
 	SEIKANKYUBIN_API int32 RankLabelIndex(int32 Rank, int32 ShownRanks, int32 LadderSize);

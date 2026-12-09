@@ -8,6 +8,7 @@
 #include "UI/Hud/SKKBHudMissionFrame.h"
 #include "UI/Hud/SKKBHudMissionMotion.h"
 #include "UI/Hud/SKKBHudOrderFrame.h"
+#include "Engine/Texture2D.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -176,6 +177,16 @@ void FSKKBHudMissionFrameSpec::Define()
 		TestFalse(TEXT("no icon"), Frame.CargoIcon.IsValid());
 	});
 
+	It("reads the rule's row icon, and none without a rule", [this]()
+	{
+		UTexture2D* Icon = NewObject<UTexture2D>(GetTransientPackage());
+		Keep.Emplace(Icon);
+		UMinSpeedRule* Rule = NewObject<UMinSpeedRule>(GetTransientPackage());
+		Rule->Hud.Icon = Icon;
+		TestTrue(TEXT("rule icon"), SKKBHudMission::Build(MakeOrder(Rule), WarnFraction).RuleIcon.Get() == Icon);
+		TestFalse(TEXT("no rule"), SKKBHudMission::Build(MakeOrder(nullptr, EOrderObjective::MaxSpeed, 100.f), WarnFraction).RuleIcon.IsValid());
+	});
+
 	It("follows a max speed objective by the record and clamps it", [this]()
 	{
 		UDeliveryOrder* Order = MakeOrder(nullptr, EOrderObjective::MaxSpeed, 100.f);
@@ -186,10 +197,12 @@ void FSKKBHudMissionFrameSpec::Define()
 		Frame = SKKBHudMission::Build(Order, WarnFraction);
 		TestEqual(TEXT("half"), Frame.Rank01, 0.5f);
 		TestFalse(TEXT("not reached"), Frame.bRankReached);
+		TestFalse(TEXT("not cleared"), Frame.bObjectiveCleared);
 		Order->SampleMaxSpeed(160.f);
 		Frame = SKKBHudMission::Build(Order, WarnFraction);
 		TestEqual(TEXT("clamped"), Frame.Rank01, 1.f);
 		TestTrue(TEXT("reached"), Frame.bRankReached);
+		TestTrue(TEXT("judged in flight: cleared"), Frame.bObjectiveCleared);
 	});
 
 	It("follows an average speed objective by the average", [this]()
@@ -201,6 +214,7 @@ void FSKKBHudMissionFrameSpec::Define()
 		Order->SampleAverageSpeed(120.f, 2.f);
 		Frame = SKKBHudMission::Build(Order, WarnFraction);
 		TestTrue(TEXT("reached at the target"), Frame.bRankReached);
+		TestFalse(TEXT("judged at delivery: not cleared in flight"), Frame.bObjectiveCleared);
 		TestEqual(TEXT("full"), Frame.Rank01, 1.f);
 	});
 
@@ -279,6 +293,19 @@ void FSKKBHudMissionFrameSpec::Define()
 		TestEqual(TEXT("no grouping"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 1200, false).ToString(), FString(TEXT("1200km/hに到達しよう！")));
 	});
 
+	It("picks the row icon per objective, and none without an objective", [this]()
+	{
+		FSKKBHudMissionObjectiveIcons Icons;
+		Icons.MaxSpeed = NewObject<UTexture2D>(GetTransientPackage());
+		Icons.AverageSpeed = NewObject<UTexture2D>(GetTransientPackage());
+		Icons.ShootingGate = NewObject<UTexture2D>(GetTransientPackage());
+		Keep.Append({ TStrongObjectPtr<UObject>(Icons.MaxSpeed), TStrongObjectPtr<UObject>(Icons.AverageSpeed), TStrongObjectPtr<UObject>(Icons.ShootingGate) });
+		TestTrue(TEXT("max"), SKKBHudMission::ObjectiveIcon(EOrderObjective::MaxSpeed, Icons) == Icons.MaxSpeed);
+		TestTrue(TEXT("average"), SKKBHudMission::ObjectiveIcon(EOrderObjective::AverageSpeed, Icons) == Icons.AverageSpeed);
+		TestTrue(TEXT("gate"), SKKBHudMission::ObjectiveIcon(EOrderObjective::ShootingGate, Icons) == Icons.ShootingGate);
+		TestNull(TEXT("none"), SKKBHudMission::ObjectiveIcon(EOrderObjective::None, Icons));
+	});
+
 	It("prints the cleared text once an objective is reached, and nothing without an objective", [this]()
 	{
 		const FSKKBHudMissionHintFormats Formats;
@@ -288,6 +315,14 @@ void FSKKBHudMissionFrameSpec::Define()
 		TestEqual(TEXT("max not reached"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 110, false).ToString(), FString(TEXT("110km/hに到達しよう！")));
 		TestEqual(TEXT("average not reached"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95, false).ToString(), FString(TEXT("平均95km/hで届けよう！")));
 		TestTrue(TEXT("none reached"), SKKBHudMission::HintText(EOrderObjective::None, Formats, 0, true).IsEmpty());
+	});
+
+	It("shows the cleared text only after the objective hint's minimum time", [this]()
+	{
+		TestFalse(TEXT("cleared at pickup"), SKKBHudMission::IsClearedShown(true, 0.f, 2.f));
+		TestFalse(TEXT("cleared before the minimum time"), SKKBHudMission::IsClearedShown(true, 1.9f, 2.f));
+		TestTrue(TEXT("cleared at the minimum time"), SKKBHudMission::IsClearedShown(true, 2.f, 2.f));
+		TestFalse(TEXT("not cleared"), SKKBHudMission::IsClearedShown(false, 5.f, 2.f));
 	});
 
 	It("labels the ranks from the top of the ladder", [this]()

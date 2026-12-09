@@ -38,6 +38,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank")
 	FSKKBHudMissionHintFormats HintFormats;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank")
+	FSKKBHudMissionObjectiveIcons ObjectiveIcons;
+
+	/** The objective's hint shows at least this long after the bar appears before Cleared replaces it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank", meta = (ClampMin = "0.0", Units = "s"))
+	float MinObjectiveHintSeconds = 2.f;
+
 	/** A rank label's right edge sits this far left of its tick (the prototype's 8 plus the glyph's side bearing and lean). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank", meta = (ClampMin = "0.0"))
 	float RankLabelInsetFromTick = 13.32f;
@@ -136,6 +143,10 @@ private:
 	void SetCargoIcon(UTexture2D* Icon);
 
 	FSKKBHudMissionFrame Shown;
+	float HintShownSeconds = 0.f;
 	bool bRuntimeReady = false;
 	TWeakObjectPtr<UTexture2D> ShownIcon;
+	/** The WBP's row icon brushes: an empty icon in the data shows them. */
+	FSlateBrush DefaultRowIconLeft;
+	FSlateBrush DefaultRowIconRight;
 };

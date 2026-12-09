@@ -28,6 +28,17 @@ namespace
 		UCanvasPanelSlot* Slot = CanvasSlotOf(Widget);
 		Slot->SetPosition(FVector2D(X, Slot->GetPosition().Y));
 	}
+
+	void SetRowIcon(UImage& Image, UTexture2D* Icon, const FSlateBrush& Default)
+	{
+		UObject* Wanted = Icon ? Icon : Default.GetResourceObject();
+		if (Image.GetBrush().GetResourceObject() != Wanted)
+		{
+			FSlateBrush Brush = Default;
+			Brush.SetResourceObject(Wanted);
+			Image.SetBrush(Brush);
+		}
+	}
 }
 
 void USKKBHudMissionBarWidget::NativeConstruct()
@@ -39,6 +50,8 @@ void USKKBHudMissionBarWidget::NativeConstruct()
 	}
 	bRuntimeReady = CanvasSlotOf(*Marker_Cargo) && CanvasSlotOf(*Img_RankMarker) && CanvasSlotOf(*Img_Tick1) && CanvasSlotOf(*Img_Tick2)
 		&& CanvasSlotOf(*Txt_Rank1) && CanvasSlotOf(*Txt_Rank2) && CanvasSlotOf(*Txt_Rank3);
+	DefaultRowIconLeft = Img_RowIconLeft->GetBrush();
+	DefaultRowIconRight = Img_RowIconRight->GetBrush();
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 
@@ -51,6 +64,11 @@ void USKKBHudMissionBarWidget::ApplyFrame(const FSKKBHudMissionFrame& Frame, flo
 	if (Frame.bVisible)
 	{
 		Shown = Frame;
+		HintShownSeconds += DeltaSeconds;
+	}
+	else
+	{
+		HintShownSeconds = 0.f;
 	}
 	const float Opacity = Fade.Advance(Frame.bVisible, DeltaSeconds);
 	if (Opacity <= 0.f)
@@ -102,6 +120,7 @@ void USKKBHudMissionBarWidget::ApplyCondition(const FSKKBHudMissionFrame& Frame,
 	SetShown(*Img_FailedStrike, Frame.bFailed);
 
 	SetShown(*Img_RowIconLeft, Frame.bHasRule);
+	SetRowIcon(*Img_RowIconLeft, Frame.RuleIcon.Get(), DefaultRowIconLeft);
 	SetShown(*Txt_Dock, Frame.bHasRule);
 	Txt_Dock->SetText(Frame.ConditionText);
 }
@@ -148,12 +167,14 @@ void USKKBHudMissionBarWidget::ApplyRank(const FSKKBHudMissionFrame& Frame, cons
 		}
 	}
 
-	const FText Hint = SKKBHudMission::HintText(Frame.Objective, HintFormats, Frame.TargetSpeed, Frame.bRankReached);
+	const bool bClearedShown = SKKBHudMission::IsClearedShown(Frame.bObjectiveCleared, HintShownSeconds, MinObjectiveHintSeconds);
+	const FText Hint = SKKBHudMission::HintText(Frame.Objective, HintFormats, Frame.TargetSpeed, bClearedShown);
 	const bool bHintShown = bRank && !Hint.IsEmpty();
 	SetShown(*Txt_Hint, bHintShown);
 	SetShown(*Img_RowIconRight, bHintShown);
 	if (bHintShown)
 	{
+		SetRowIcon(*Img_RowIconRight, SKKBHudMission::ObjectiveIcon(Frame.Objective, ObjectiveIcons), DefaultRowIconRight);
 		Txt_Hint->SetText(Hint);
 	}
 }
