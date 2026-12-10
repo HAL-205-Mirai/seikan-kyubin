@@ -1,0 +1,20 @@
+{
+  "material": "/Game/FX/Fx_Boost/Neon3D/M_NeonGate3D",
+  "parentDefaults": {
+    "NeonGain": 3.2,
+    "Intensity": 2,
+    "Opacity": 1,
+    "PulseAmount": 0.06,
+    "PulseHz": 0.45,
+    "UseActorColor": 0,
+    "Pink": [0.9, 0.025, 0.65],
+    "Gold": [1, 0.48, 0.045],
+    "Blue": [0.08, 0.35, 1],
+    "Color": [1, 1, 1]
+  },
+  "instances": {
+    "FrameGlass": { "asset": "/Game/FX/Fx_Boost/Neon3D/MI_NeonGateFrame", "overrides": { "NeonGain": 0.28, "Opacity": 0.28 } },
+    "Energy": { "asset": "/Game/FX/Fx_Boost/Neon3D/MI_NeonGateEnergy", "overrides": {} },
+    "Accent": { "asset": "/Game/FX/Fx_Boost/Neon3D/MI_NeonGateAccent", "overrides": { "NeonGain": 1.8 } }
+  }
+}
