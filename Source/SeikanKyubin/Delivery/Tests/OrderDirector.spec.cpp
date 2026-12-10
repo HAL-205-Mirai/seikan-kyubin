@@ -476,7 +476,7 @@ void FOrderDirectorSpec::Define()
 			TestTrue(TEXT("ship cargo offered"), OfferedCargo.Contains(ShipCargo));
 		});
 
-		It("leaves out an entry whose route cannot reach a target", [this]()
+		It("falls back to ship arrival for a gate entry when no gate is registered", [this]()
 		{
 			AddStrategy(Home, MakeGateStrategy(), 1000.f);
 			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
