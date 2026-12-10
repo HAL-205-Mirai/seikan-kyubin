@@ -2318,6 +2318,14 @@ void FSKKBSfxSpec::Define()
 			TestTrue(TEXT("own empty slot"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::SettleGhostLand).Slot == &Hud.SettleGhostLand);
 		});
 
+		It("gives a sound it does not know an empty slot", [this]()
+		{
+			Guard->Profile->Hud.SlamStart.Sound = MakeWave(false);
+			const FSKKBHudSfxSlot Found = SKKBHudSfx::FindSlot(*Guard->Profile, static_cast<EHudSound>(255));
+			TestNull(TEXT("no sound"), Found.Slot.Sound.Get());
+			TestEqual(TEXT("no Id"), Found.Id, FName());
+		});
+
 		It("returns the own slot of every sound when all slots are empty", [this]()
 		{
 			FSKKBHudSfx& Hud = Guard->Profile->Hud;

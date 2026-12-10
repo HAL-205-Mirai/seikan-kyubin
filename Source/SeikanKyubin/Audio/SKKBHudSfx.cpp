@@ -60,7 +60,11 @@ FSKKBHudSfxSlot SKKBHudSfx::FindSlot(const USKKBSfxProfile& Profile, EHudSound S
 		break;
 	}
 
-	check(Own);
+	if (!Own)
+	{
+		static const FSKKBSfx NoSound;
+		return {NoSound, NAME_None};
+	}
 	if (Own->Sound)
 	{
 		return {*Own, Id};
