@@ -2,20 +2,23 @@
 
 #include "Blueprint/WidgetNavigation.h"
 #include "Components/Button.h"
+#include "Engine/World.h"
 #include "Flow/Tests/SKKBPregameWidgetTestDouble.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
 #include "UI/Motion/Tests/SKKBMotionProfileTestGuard.h"
 #include "UI/Palette/ThemePaletteAsset.h"
 #include "UI/Sound/SKKBUISoundProfile.h"
 #include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
+#include "ViewFlowAsset.h"
+#include "ViewFlowDirector.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 namespace SKKBPregameWidgetTest
 {
-	USKKBPregameWidgetTestDouble* MakePregame()
+	USKKBPregameWidgetTestDouble* MakePregame(UObject* Outer = GetTransientPackage())
 	{
-		USKKBPregameWidgetTestDouble* Pregame = NewObject<USKKBPregameWidgetTestDouble>(GetTransientPackage());
+		USKKBPregameWidgetTestDouble* Pregame = NewObject<USKKBPregameWidgetTestDouble>(Outer);
 		Pregame->Assemble();
 		return Pregame;
 	}
@@ -118,6 +121,35 @@ void FSKKBPregameWidgetSpec::Define()
 			SKKBUISound::OnRequested().Remove(Handle);
 
 			TestFalse(TEXT("View Transition requested"), Requested.Contains(ESKKBUISound::ViewTransition));
+		});
+
+		It("requests View Transition once when the director starts the transition", [this]()
+		{
+			UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+			ON_SCOPE_EXIT { World->DestroyWorld(false); };
+			AViewFlowDirector* Director = World->SpawnActor<AViewFlowDirector>();
+			UViewFlowAsset* Flow = NewObject<UViewFlowAsset>(GetTransientPackage());
+			Flow->Views.AddDefaulted_GetRef().Id = TEXT("pregame");
+			Flow->Views.AddDefaulted_GetRef().Id = TEXT("gameplay");
+			Director->Flow = Flow;
+			Director->Snap(TEXT("pregame"));
+
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame(World);
+			Pregame->RunConstruct();
+			TArray<ESKKBUISound> Requested;
+			const FDelegateHandle Handle = SKKBUISound::OnRequested().AddLambda([&Requested](ESKKBUISound Event)
+			{
+				Requested.Add(Event);
+			});
+			Pregame->Btn_Start->OnClicked.Broadcast();
+			Pregame->Btn_Start->OnClicked.Broadcast();
+			SKKBUISound::OnRequested().Remove(Handle);
+
+			TestTrue(TEXT("transitioning"), Director->IsTransitioning());
+			TestEqual(TEXT("View Transition requests"), Requested.FilterByPredicate([](ESKKBUISound Event)
+			{
+				return Event == ESKKBUISound::ViewTransition;
+			}).Num(), 1);
 		});
 	});
 
