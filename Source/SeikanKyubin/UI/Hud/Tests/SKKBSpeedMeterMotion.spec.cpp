@@ -215,10 +215,12 @@ void FSKKBSpeedMeterMotionSpec::Define()
 		TestEqual(TEXT("first property"), ParamsStruct->PropertyLink->GetFName(), FName(TEXT("bBurnFlashGlow")));
 		const FProperty* Opacity = ParamsStruct->FindPropertyByName(TEXT("GlowMaxOpacity"));
 		TestNotNull(TEXT("glow opacity property"), Opacity);
+#if WITH_METADATA
 		if (Opacity)
 		{
 			TestEqual(TEXT("edit condition"), Opacity->GetMetaData(TEXT("EditCondition")), FString(TEXT("bBurnFlashGlow")));
 		}
+#endif
 	});
 
 	It("splits the drift value into the filling level and its fill", [this]()
