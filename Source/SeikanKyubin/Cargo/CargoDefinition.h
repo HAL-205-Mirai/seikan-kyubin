@@ -43,7 +43,7 @@ public:
 	float SelfSpinDegS = 90.f;
 
 	/** The fixed speed of a launched cargo towards its receiver. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "0", Units = "cm/s"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Launch", meta = (ClampMin = "100", Units = "cm/s"))
 	float LaunchSpeed = 8000.f;
 
 	/** Puts the mesh, its scale, the material and the colour on Target. Leaves Target as it was when Mesh is unset. */
