@@ -117,6 +117,7 @@ TArray<FName> USKKBHudShiftCardWidget::GetThemeTokenOptions() const
 
 void USKKBHudShiftCardWidget::Apply(TOptional<float> AgeS, float RoundDurationS)
 {
+	Age.Update(AgeS);
 	const FSKKBHudShiftCardSample Sample = SKKBHudShiftCardMotion::Sample(AgeS, Motion);
 	UpdateVisibility(Sample.bShown);
 	if (!Sample.bShown)

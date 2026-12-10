@@ -1,5 +1,6 @@
 #include "UI/Hud/SKKBHudWidget.h"
 
+#include "Audio/SKKBHudSfx.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "GameRound/GameRoundClockComponent.h"
 #include "GameRound/SKKBGameRoundSettings.h"
@@ -144,6 +145,10 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 				Combo->SetGhostTarget(Score->GetValueRightAnchorAbsolute());
 			}
 			Combo->ApplyFrame(FSKKBHudComboFrame::FromDrain(LastScoreDrain), InDeltaTime);
+			if (Combo->HasSettleGhostJustLanded())
+			{
+				SKKBHudSfx::Play(this, EHudSound::SettleGhostLand);
+			}
 		}
 		const bool bGhostFlying = Combo && Combo->IsGhostFlying();
 		ScoreViewModel->SetScore(SKKBHudScore::ShownTarget(LastScoreDrain.Snapshot.TotalScore, ScoreViewModel->GetScore(), bGhostFlying));
@@ -175,6 +180,7 @@ void USKKBHudWidget::FeedShiftCards()
 	if (ShiftStart)
 	{
 		ShiftStart->Apply(Clock ? Clock->GetIntroAgeS() : TOptional<float>(), Clock ? Clock->GetRoundDurationS() : 0.f);
+		RequestTitleSounds(*ShiftStart, EHudSound::RoundIntroTitleSlamStart, EHudSound::RoundIntroTitleSlamLand);
 	}
 	if (ShiftEnd)
 	{
@@ -184,6 +190,19 @@ void USKKBHudWidget::FeedShiftCards()
 			EndAgeS = Clock->GetEndAgeS().GetValue() - ShiftEndDelayS;
 		}
 		ShiftEnd->Apply(EndAgeS, Clock ? Clock->GetRoundDurationS() : 0.f);
+		RequestTitleSounds(*ShiftEnd, EHudSound::RoundEndTitleSlamStart, EHudSound::RoundEndTitleSlamLand);
+	}
+}
+
+void USKKBHudWidget::RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHudSound StartSound, EHudSound LandSound) const
+{
+	if (Card.HasTitleJustStarted())
+	{
+		SKKBHudSfx::Play(this, StartSound);
+	}
+	if (Card.HasTitleJustLanded())
+	{
+		SKKBHudSfx::Play(this, LandSound);
 	}
 }
 

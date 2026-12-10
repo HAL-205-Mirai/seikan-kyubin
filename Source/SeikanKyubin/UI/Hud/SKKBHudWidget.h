@@ -20,6 +20,7 @@ class USKKBSpeedMeterViewModel;
 class USKKBSpeedMeterWidget;
 class UViewFlowTiltBox;
 class ASKKBShipPawn;
+enum class EHudSound : uint8;
 
 namespace SKKBHudTilt
 {
@@ -95,6 +96,7 @@ protected:
 private:
 	void FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeconds);
 	void FeedShiftCards();
+	void RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHudSound StartSound, EHudSound LandSound) const;
 	void ApplyReveal(float Reveal);
 
 	FSKKBHudOrderTracker OrderTracker;

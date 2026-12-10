@@ -240,6 +240,12 @@ private:
 };
 
 /**
+ * True on the one Update in which an animation's Age passed Time, for a HUD sound request. A HUD first seen 0.25 s or
+ * more after Time requests nothing: a late sound is worse than silence.
+ */
+FLIGHTHUD_API bool HudHasJustPassed(const TOptional<float>& Age, const TOptional<float>& LastAge, float Time);
+
+/**
  * The round opening: the shift title and the time limit over the view, then the rest of the HUD fading in. The game
  * feeds its age every frame, so the opening follows game time and freezes with a pause.
  */

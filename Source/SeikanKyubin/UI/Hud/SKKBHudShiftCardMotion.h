@@ -77,6 +77,20 @@ struct FSKKBHudShiftCardSample
 	float StatusOpacity = 0.f;
 };
 
+/** The card's age on this HUD tick and the one before: when the hero title, the card's large word, starts and lands. */
+struct SEIKANKYUBIN_API FSKKBHudShiftCardAge
+{
+	TOptional<float> AgeS;
+	TOptional<float> LastAgeS;
+
+	void Update(TOptional<float> NewAgeS);
+
+	bool HasTitleJustStarted() const;
+
+	/** The hero's pop ends, PopDurationS after the card starts. */
+	bool HasTitleJustLanded(const FSKKBHudShiftCardTuning& Tuning) const;
+};
+
 namespace SKKBHudShiftCardMotion
 {
 	/** The card at AgeS; not shown without an age, before the start and from the tuning's total on. */

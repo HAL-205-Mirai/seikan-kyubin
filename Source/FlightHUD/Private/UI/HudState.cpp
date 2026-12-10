@@ -648,39 +648,34 @@ void FHudRoundIntroState::Update(const TOptional<float>& InAge, float InDuration
 	Duration = InDuration;
 }
 
-namespace
+bool HudHasJustPassed(const TOptional<float>& Age, const TOptional<float>& LastAge, float Time)
 {
-	/** A HUD first seen later than this after a time requests nothing: a late sound is worse than silence. */
 	constexpr float LateStartLimitS = 0.25f;
-
-	bool HasJustPassed(const TOptional<float>& Age, const TOptional<float>& LastAge, float Time)
+	if (!Age || *Age < Time)
 	{
-		if (!Age || *Age < Time)
-		{
-			return false;
-		}
-		return LastAge ? *LastAge < Time : *Age - Time < LateStartLimitS;
+		return false;
 	}
+	return LastAge ? *LastAge < Time : *Age - Time < LateStartLimitS;
 }
 
 bool FHudRoundIntroState::HasTitleSlamJustStarted() const
 {
-	return HasJustPassed(Age, LastAge, Tuning.TitleStart);
+	return HudHasJustPassed(Age, LastAge, Tuning.TitleStart);
 }
 
 bool FHudRoundIntroState::HasTitleSlamJustLanded() const
 {
-	return HasJustPassed(Age, LastAge, Tuning.TitleStart + Slam.SlamTime);
+	return HudHasJustPassed(Age, LastAge, Tuning.TitleStart + Slam.SlamTime);
 }
 
 bool FHudRoundEndState::HasTitleSlamJustStarted() const
 {
-	return HasJustPassed(Age, LastAge, Tuning.TitleStart);
+	return HudHasJustPassed(Age, LastAge, Tuning.TitleStart);
 }
 
 bool FHudRoundEndState::HasTitleSlamJustLanded() const
 {
-	return HasJustPassed(Age, LastAge, Tuning.TitleStart + Slam.SlamTime);
+	return HudHasJustPassed(Age, LastAge, Tuning.TitleStart + Slam.SlamTime);
 }
 
 bool FHudBannerState::HasSlamJustStarted() const

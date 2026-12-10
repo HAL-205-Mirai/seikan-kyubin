@@ -30,6 +30,12 @@ public:
 	/** Collapsed without an age or outside the motion's [0, total); the date and time are taken when the card shows. */
 	void Apply(TOptional<float> AgeS, float RoundDurationS);
 
+	/** True on the Apply in which the hero title starts its pop. */
+	bool HasTitleJustStarted() const { return Age.HasTitleJustStarted(); }
+
+	/** True on the Apply in which the hero title lands. */
+	bool HasTitleJustLanded() const { return Age.HasTitleJustLanded(Motion); }
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shift Card")
 	ESKKBHudShiftKind Kind = ESKKBHudShiftKind::Start;
 
@@ -194,4 +200,5 @@ private:
 	void ApplyStamp(const FSKKBHudShiftCardSample& Sample);
 
 	bool bWasShown = false;
+	FSKKBHudShiftCardAge Age;
 };

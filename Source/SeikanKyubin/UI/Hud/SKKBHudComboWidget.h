@@ -54,6 +54,9 @@ public:
 	/** A settle ghost is up and has not reached SCORE yet. */
 	bool IsGhostFlying() const { return Combo.bGhost && Combo.GhostFly() < 1.f; }
 
+	/** True on the ApplyFrame in which the settle ghost reaches SCORE. */
+	bool HasSettleGhostJustLanded() const { return Combo.HasSettleGhostJustLanded(); }
+
 protected:
 	UPROPERTY(BlueprintReadOnly, Category="Combo", meta=(BindWidget))
 	TObjectPtr<USKKBBox> TimerFrame;

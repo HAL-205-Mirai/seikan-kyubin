@@ -102,6 +102,58 @@ void FSKKBHudShiftCardMotionSpec::Define()
 		TestFalse(TEXT("gone at the total"), At(5.35f).bShown);
 	});
 
+	It("requests the hero title's start and land once each, as the card's ticks pass them", [this]()
+	{
+		FSKKBHudShiftCardAge Age;
+		TArray<float> Starts;
+		TArray<float> Lands;
+		Age.Update(TOptional<float>());
+		for (int32 Tick = 0; Tick * 0.05f < Tuning.GetTotalS(); ++Tick)
+		{
+			const float AgeS = Tick * 0.05f;
+			Age.Update(AgeS);
+			if (Age.HasTitleJustStarted())
+			{
+				Starts.Add(AgeS);
+			}
+			if (Age.HasTitleJustLanded(Tuning))
+			{
+				Lands.Add(AgeS);
+			}
+		}
+		if (TestEqual(TEXT("one start"), Starts.Num(), 1))
+		{
+			TestEqual(TEXT("start on the first tick"), Starts[0], 0.f, Tolerance);
+		}
+		if (TestEqual(TEXT("one land"), Lands.Num(), 1))
+		{
+			TestTrue(TEXT("land on the tick that reaches the pop's end"), Lands[0] >= Tuning.PopDurationS && Lands[0] < Tuning.PopDurationS + 0.05f);
+		}
+	});
+
+	It("requests nothing for a card first seen late or without an age", [this]()
+	{
+		FSKKBHudShiftCardAge Late;
+		Late.Update(Tuning.PopDurationS + 0.3f);
+		TestFalse(TEXT("late start"), Late.HasTitleJustStarted());
+		TestFalse(TEXT("late land"), Late.HasTitleJustLanded(Tuning));
+
+		FSKKBHudShiftCardAge Gone;
+		Gone.Update(0.1f);
+		Gone.Update(TOptional<float>());
+		TestFalse(TEXT("no age, start"), Gone.HasTitleJustStarted());
+		TestFalse(TEXT("no age, land"), Gone.HasTitleJustLanded(Tuning));
+	});
+
+	It("requests the start again for the next round's card", [this]()
+	{
+		FSKKBHudShiftCardAge Age;
+		Age.Update(1.f);
+		Age.Update(TOptional<float>());
+		Age.Update(0.f);
+		TestTrue(TEXT("new card starts"), Age.HasTitleJustStarted());
+	});
+
 	It("is not shown without an age or before the start", [this]()
 	{
 		TestFalse(TEXT("no age"), SKKBHudShiftCardMotion::Sample(TOptional<float>(), Tuning).bShown);

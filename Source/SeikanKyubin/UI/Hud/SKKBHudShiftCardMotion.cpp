@@ -1,5 +1,7 @@
 #include "UI/Hud/SKKBHudShiftCardMotion.h"
 
+#include "UI/HudState.h"
+
 namespace
 {
 	constexpr float LandUnderAt = 0.48f;
@@ -80,4 +82,20 @@ FString SKKBHudShiftCardMotion::FormatDuration(float Seconds)
 {
 	const int32 WholeSeconds = FMath::Max(0, FMath::CeilToInt(Seconds));
 	return FString::Printf(TEXT("%02d:%02d"), WholeSeconds / 60, WholeSeconds % 60);
+}
+
+void FSKKBHudShiftCardAge::Update(TOptional<float> NewAgeS)
+{
+	LastAgeS = AgeS;
+	AgeS = NewAgeS;
+}
+
+bool FSKKBHudShiftCardAge::HasTitleJustStarted() const
+{
+	return HudHasJustPassed(AgeS, LastAgeS, 0.f);
+}
+
+bool FSKKBHudShiftCardAge::HasTitleJustLanded(const FSKKBHudShiftCardTuning& Tuning) const
+{
+	return HudHasJustPassed(AgeS, LastAgeS, Tuning.PopDurationS);
 }
