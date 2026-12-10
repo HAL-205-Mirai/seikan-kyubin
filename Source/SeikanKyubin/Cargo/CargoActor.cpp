@@ -99,7 +99,8 @@ void ACargoActor::Tick(const float DeltaSeconds)
 			return;
 		}
 		ApplyNearSurfaceLook(static_cast<float>(ToSurfaceCm), Receiver->SurfaceRadiusCm, DeltaSeconds);
-		SetActorLocation(GetActorLocation() - FromReceiver.GetSafeNormal() * StepCm);
+		FlightVelocity = -FromReceiver.GetSafeNormal() * GetDefinitionOrDefault().LaunchSpeed;
+		SetActorLocation(GetActorLocation() + FlightVelocity * DeltaSeconds);
 		return;
 	}
 	SelfSpinDeg = FMath::Fmod(SelfSpinDeg + GetDefinitionOrDefault().SelfSpinDegS * DeltaSeconds, 360.f);

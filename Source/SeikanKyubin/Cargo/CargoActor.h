@@ -154,6 +154,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** The velocity of the last flight step; the kinematic move leaves the root's velocity at zero. */
+	virtual FVector GetVelocity() const override { return FlightVelocity; }
+
 protected:
 	virtual void EndPlay(EEndPlayReason::Type EndPlayReason) override;
 
@@ -180,6 +183,8 @@ private:
 	ECargoState State = ECargoState::Held;
 
 	float SelfSpinDeg = 0.f;
+
+	FVector FlightVelocity = FVector::ZeroVector;
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Cargo")
 	TWeakObjectPtr<UCargoReceiverComponent> FlyingReceiver;

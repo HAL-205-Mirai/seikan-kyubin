@@ -80,6 +80,15 @@ void FCargoHomingSpec::Define()
 		TestEqual(TEXT("still in flight"), Receiver->InFlight, 1);
 	});
 
+	It("reports its flight velocity, so the fog clears ahead of it", [this]()
+	{
+		UCargoReceiverComponent* Receiver = SpawnReceiver(FVector(60000.0, 80000.0, 0.0), 100.f);
+		ACargoActor* Cargo = LaunchCargoAt(*Receiver, FVector::ZeroVector);
+		TickCargo(Cargo, 0.1f);
+		const FVector Expected = FVector(0.6, 0.8, 0.0) * GetLaunchSpeed();
+		TestTrue(FString::Printf(TEXT("velocity %s"), *Cargo->GetVelocity().ToString()), Cargo->GetVelocity().Equals(Expected, 0.5));
+	});
+
 	It("reaches a receiver that moves sideways every tick", [this]()
 	{
 		UCargoReceiverComponent* Receiver = SpawnReceiver(FVector(20000.0, 0.0, 0.0), 100.f);
