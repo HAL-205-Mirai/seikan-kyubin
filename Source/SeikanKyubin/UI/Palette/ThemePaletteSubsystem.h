@@ -6,7 +6,10 @@
 #include "ThemePaletteSubsystem.generated.h"
 
 class UThemePaletteAsset;
+class USKKBBgmProfile;
+class USKKBSfxProfile;
 class USKKBStyleProfile;
+class USKKBUISoundProfile;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnThemePaletteChanged);
 
@@ -29,8 +32,11 @@ private:
 	void HandlePostWorldInitialization(UWorld* World, const UWorld::InitializationValues Values);
 	void WriteCollection(UWorld* World) const;
 
-	/** Keeps the soft-loaded profile alive in a cooked game, where USKKBStyleProfile::Get would reload it after each GC. */
+	/** Keep the soft-loaded profiles alive in a cooked game, where each profile's Get would reload it after each GC. */
 	UPROPERTY() TObjectPtr<const USKKBStyleProfile> StyleProfile;
+	UPROPERTY() TObjectPtr<const USKKBUISoundProfile> UISoundProfile;
+	UPROPERTY() TObjectPtr<const USKKBBgmProfile> BgmProfile;
+	UPROPERTY() TObjectPtr<const USKKBSfxProfile> SfxProfile;
 	UPROPERTY() TObjectPtr<UThemePaletteAsset> Active;
 	TMap<FName, FLinearColor> Resolved;
 	FDelegateHandle PostWorldInitializationHandle;

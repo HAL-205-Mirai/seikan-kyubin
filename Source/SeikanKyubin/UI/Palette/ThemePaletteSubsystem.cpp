@@ -1,16 +1,22 @@
 #include "UI/Palette/ThemePaletteSubsystem.h"
 
+#include "Audio/SKKBBgmProfile.h"
+#include "Audio/SKKBSfxProfile.h"
 #include "Engine/GameInstance.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "UI/Palette/ThemePaletteAsset.h"
 #include "UI/Palette/ThemePaletteSettings.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 #include "UI/Style/SKKBStyleProfile.h"
 
 void UThemePaletteSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	StyleProfile = &USKKBStyleProfile::Get();
+	UISoundProfile = &USKKBUISoundProfile::Get();
+	BgmProfile = &USKKBBgmProfile::Get();
+	SfxProfile = &USKKBSfxProfile::Get();
 	Active = StyleProfile->DefaultPalette;
 	Resolved = Active ? Active->Resolve() : TMap<FName, FLinearColor>();
 	// MPC values are per world, so each new world of this game instance needs its own write.
