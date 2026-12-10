@@ -57,8 +57,8 @@ struct FSKKBRoundInput
 	float TimeLeftS = 0.f;
 	float RoundDurationS = 0.f;
 	bool bSlowMotionPlaying = false;
-	/** The first stop of the destination guide; unset when the guide has none. */
-	TOptional<DestinationGuide::FStop> GuideFirstStop;
+	/** The stop the destination arrow points to; unset when the guide has none. */
+	TOptional<DestinationGuide::FStop> GuideTargetStop;
 };
 
 /** Requests the order, cargo and round sounds from the owner's delivery facts and round clock, and the carried cargo's sounds from its rule. Only reads gameplay. */
@@ -72,7 +72,7 @@ public:
 
 #if WITH_DEV_AUTOMATION_TESTS
 	void StepRoundForTest(const FSKKBRoundInput& Input) { StepRound(Input); }
-	FSKKBRoundInput ReadRoundForTest(bool bInGameplayView) const { return ReadRound(bInGameplayView); }
+	FSKKBRoundInput ReadRoundForTest(bool bInGameplayView, const APawn* Ship) const { return ReadRound(bInGameplayView, Ship); }
 	void StepCarryForTest(const FSKKBCarryInput& Input, float DeltaTime) { StepCarry(Input, DeltaTime); }
 	FSKKBCarryInput ReadCarriedForTest(const APawn& Ship, bool bInGameplayView) const { return ReadCarried(Ship, bInGameplayView); }
 	const FSKKBSfxLoopVoice& GetCarryVoiceForTest() const { return CarryVoice; }
@@ -94,13 +94,13 @@ private:
 
 	/** The cargo type of the first shot in flight; invalid when none flies. */
 	FGameplayTag ReadFirstShotType() const;
-	TOptional<DestinationGuide::FStop> ReadGuideFirstStop() const;
+	TOptional<DestinationGuide::FStop> ReadGuideTargetStop(const APawn* Ship) const;
 
 	/** Switches the shot flight loop of WantedType; ponytail: one voice follows the first shot, so a second shot in flight adds no loop. */
 	void StepShotLoop(const FGameplayTag& WantedType, bool bInGameplayView);
 
 	FSKKBCarryInput ReadCarried(const APawn& Ship, bool bInGameplayView) const;
-	FSKKBRoundInput ReadRound(bool bInGameplayView) const;
+	FSKKBRoundInput ReadRound(bool bInGameplayView, const APawn* Ship) const;
 
 	/** Requests the round's edge sounds against the last input; the first input only records. Outside the gameplay view it records only. */
 	void StepRound(const FSKKBRoundInput& Input);

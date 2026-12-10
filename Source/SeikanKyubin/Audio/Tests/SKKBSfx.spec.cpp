@@ -38,6 +38,9 @@
 #include "SeparatorFog/SeparatorFogAreaActor.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Sound/SoundWave.h"
+#include "Stellar/Planet.h"
+#include "Stellar/StellarSystemActor.h"
+#include "Stellar/StellarSystemDefinition.h"
 #include "ViewFlowAsset.h"
 #include "ViewFlowDirector.h"
 #include "World/WorldBoundaryActor.h"
@@ -238,7 +241,7 @@ BEGIN_DEFINE_SPEC(FSKKBSfxSpec, "SKKB.Sfx",
 		FSKKBRoundInput Input = WaitingRound();
 		DestinationGuide::FStop Stop;
 		Stop.Place = DeliveryTest::MakePlace(PlanetId);
-		Input.GuideFirstStop = Stop;
+		Input.GuideTargetStop = Stop;
 		return Input;
 	}
 
@@ -1122,13 +1125,13 @@ void FSKKBSfxSpec::Define()
 		It("reads the intro and the countdown from the round clock", [this]()
 		{
 			Clock->BeginRoundForTest(true, 5.f);
-			FSKKBRoundInput Read = RoundSfx->ReadRoundForTest(true);
+			FSKKBRoundInput Read = RoundSfx->ReadRoundForTest(true, nullptr);
 			TestTrue(TEXT("intro"), Read.bHasClock && Read.bIntroPlaying && !Read.bInPlay && !Read.bRunning);
 			TestEqual(TEXT("intro left"), Read.IntroLeftS, 5.f);
 			Clock->AdvanceForTest(1.f);
-			TestEqual(TEXT("intro aged"), RoundSfx->ReadRoundForTest(true).IntroLeftS, 4.f);
+			TestEqual(TEXT("intro aged"), RoundSfx->ReadRoundForTest(true, nullptr).IntroLeftS, 4.f);
 			Clock->AdvanceForTest(4.f);
-			Read = RoundSfx->ReadRoundForTest(true);
+			Read = RoundSfx->ReadRoundForTest(true, nullptr);
 			TestTrue(TEXT("counting"), !Read.bIntroPlaying && Read.bInPlay && Read.bRunning);
 			TestEqual(TEXT("duration"), Read.RoundDurationS, Clock->GetRoundDurationS());
 			TestFalse(TEXT("no slow motion"), Read.bSlowMotionPlaying);
@@ -1511,7 +1514,7 @@ void FSKKBSfxSpec::Define()
 			ExpectIds(TEXT("received"), {TEXT("Cargo.Received")});
 		});
 
-		It("requests the guide sound when the first stop changes, never on the first sample", [this]()
+		It("requests the guide sound when the target stop changes, never on the first sample", [this]()
 		{
 			StepRound(GuideRound(TEXT("PlanetA")));
 			StepRound(GuideRound(TEXT("PlanetA")));
@@ -1524,17 +1527,29 @@ void FSKKBSfxSpec::Define()
 			ExpectIds(TEXT("back"), {TEXT("Order.GuideTargetChanged")});
 		});
 
-		It("reads the guide's first stop from the order board", [this]()
+		It("reads the stop the destination arrow chooses, not the board's first stop", [this]()
 		{
+			SpawnShip();
 			UOrderBoardComponent* Board = DeliveryTest::AddComponent<UOrderBoardComponent>(*RoundHolder);
-			TestFalse(TEXT("no order"), RoundSfx->ReadRoundForTest(true).GuideFirstStop.IsSet());
-			const FDeliveryPlaceRef Pickup = DeliveryTest::MakePlace(TEXT("PlanetA"));
-			Board->Add(nullptr, Pickup, DeliveryTest::MakeShipArrival(TEXT("PlanetB")));
-			const TOptional<DestinationGuide::FStop> Stop = RoundSfx->ReadRoundForTest(true).GuideFirstStop;
-			if (TestTrue(TEXT("offered order"), Stop.IsSet()))
+			TestFalse(TEXT("no order"), RoundSfx->ReadRoundForTest(true, Ship).GuideTargetStop.IsSet());
+
+			UStellarSystemDefinition* Definition = NewObject<UStellarSystemDefinition>(World, DeliveryTest::MakePlace(NAME_None).SystemId);
+			Definition->Orbits.AddDefaulted();
+			Definition->Planets.AddDefaulted_GetRef().PlanetClass = APlanet::StaticClass();
+			Definition->AssignMissingIds();
+			AStellarSystemActor* System = World->SpawnActorDeferred<AStellarSystemActor>(AStellarSystemActor::StaticClass(), FTransform::Identity);
+			System->Definition = Definition;
+			System->FinishSpawning(FTransform::Identity);
+			const FDeliveryPlaceRef PlacedPickup = DeliveryTest::MakePlace(TEXT("planet-0"));
+			Board->Add(nullptr, DeliveryTest::MakePlace(TEXT("NoSuchPlanet")), DeliveryTest::MakeShipArrival(TEXT("PlanetB")));
+			Board->Add(nullptr, PlacedPickup, DeliveryTest::MakeShipArrival(TEXT("PlanetB")));
+
+			const TOptional<DestinationGuide::FStop> Stop = RoundSfx->ReadRoundForTest(true, Ship).GuideTargetStop;
+			if (TestTrue(TEXT("a stop with a location"), Stop.IsSet()))
 			{
-				TestTrue(TEXT("its pickup planet"), Stop->Place == Pickup);
+				TestTrue(TEXT("the placed pickup planet"), Stop->Place == PlacedPickup);
 			}
+			TestFalse(TEXT("no ship, no target"), RoundSfx->ReadRoundForTest(true, nullptr).GuideTargetStop.IsSet());
 		});
 	});
 

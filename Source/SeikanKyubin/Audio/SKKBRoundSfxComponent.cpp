@@ -8,9 +8,11 @@
 #include "Delivery/Orders/MinSpeedRule.h"
 #include "Delivery/Orders/NoContactRule.h"
 #include "Delivery/Orders/TimeLimitRule.h"
+#include "Delivery/Presentation/DestinationGuideWorld.h"
 #include "Delivery/Presentation/SlowMotionComponent.h"
 #include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
+#include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
@@ -145,10 +147,10 @@ void USKKBRoundSfxComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	const APawn* Ship = ASKKBShipPawn::GetPlayerShip(this);
 	StepCarry(Ship ? ReadCarried(*Ship, bInGameplayView) : FSKKBCarryInput{bInGameplayView}, DeltaTime);
 	StepShotLoop(ReadFirstShotType(), bInGameplayView);
-	StepRound(ReadRound(bInGameplayView));
+	StepRound(ReadRound(bInGameplayView, Ship));
 }
 
-FSKKBRoundInput USKKBRoundSfxComponent::ReadRound(bool bInGameplayView) const
+FSKKBRoundInput USKKBRoundSfxComponent::ReadRound(bool bInGameplayView, const APawn* Ship) const
 {
 	FSKKBRoundInput Input;
 	Input.bInGameplayView = bInGameplayView;
@@ -166,7 +168,7 @@ FSKKBRoundInput USKKBRoundSfxComponent::ReadRound(bool bInGameplayView) const
 	{
 		Input.bSlowMotionPlaying = SlowMotion->IsPlaying();
 	}
-	Input.GuideFirstStop = ReadGuideFirstStop();
+	Input.GuideTargetStop = ReadGuideTargetStop(Ship);
 	return Input;
 }
 
@@ -183,23 +185,16 @@ FGameplayTag USKKBRoundSfxComponent::ReadFirstShotType() const
 	return FGameplayTag();
 }
 
-TOptional<DestinationGuide::FStop> USKKBRoundSfxComponent::ReadGuideFirstStop() const
+TOptional<DestinationGuide::FStop> USKKBRoundSfxComponent::ReadGuideTargetStop(const APawn* Ship) const
 {
 	const UOrderBoardComponent* Board = GetOwner() ? GetOwner()->FindComponentByClass<UOrderBoardComponent>() : nullptr;
-	if (!Board)
+	if (!Board || !Ship)
 	{
 		return {};
 	}
-	TArray<FOrderId> OrdersInFlight;
-	if (const UCargoShotComponent* Shots = GetOwner()->FindComponentByClass<UCargoShotComponent>())
-	{
-		for (const FCargoShot& Shot : Shots->GetShots())
-		{
-			OrdersInFlight.Add(Shot.OrderId);
-		}
-	}
-	const TArray<DestinationGuide::FStop> Stops = DestinationGuide::CurrentStops(Board->GetOrders(), OrdersInFlight);
-	return Stops.IsEmpty() ? TOptional<DestinationGuide::FStop>() : TOptional<DestinationGuide::FStop>(Stops[0]);
+	const TOptional<DestinationGuide::FTarget> Target = DestinationGuide::FindTarget(*GetWorld(), *Ship, *Board,
+		GetOwner()->FindComponentByClass<UCargoShotComponent>(), GetOwner()->FindComponentByClass<UDeliveryRouterComponent>());
+	return Target.IsSet() ? TOptional<DestinationGuide::FStop>(Target->Stop) : TOptional<DestinationGuide::FStop>();
 }
 
 FSKKBCarryInput USKKBRoundSfxComponent::ReadCarried(const APawn& Ship, bool bInGameplayView) const
@@ -237,7 +232,7 @@ void USKKBRoundSfxComponent::StepRound(const FSKKBRoundInput& Input)
 	{
 		SKKB_SFX_PLAY(this, Profile, Cargo, SlowMotionOut);
 	}
-	if (Input.GuideFirstStop.IsSet() && !(Input.GuideFirstStop == Last.GuideFirstStop))
+	if (Input.GuideTargetStop.IsSet() && !(Input.GuideTargetStop == Last.GuideTargetStop))
 	{
 		SKKB_SFX_PLAY(this, Profile, Order, GuideTargetChanged);
 	}
