@@ -76,4 +76,7 @@ private:
 	FSKKBHudWaypointMotion Motion;
 	FSKKBHudWaypointFades Fades;
 	TArray<FPaintedLine> PaintedLines;
+
+	/** The layer spec builds markers through MarkerWidgetAt and reads the pool. */
+	friend class FSKKBHudWaypointLayerSpec;
 };

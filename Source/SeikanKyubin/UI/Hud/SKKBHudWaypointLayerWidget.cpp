@@ -71,8 +71,7 @@ void USKKBHudWaypointLayerWidget::NativeTick(const FGeometry& MyGeometry, float 
 	}
 	Fades.Advance(Keys, InDeltaTime);
 
-	const FMargin& Box = Tuning.ReservedBox;
-	const FVector2D IconCentrePivot(Box.Left / (Box.Left + Box.Right), Box.Top / (Box.Top + Box.Bottom));
+	const FVector2D IconCentrePivot = SKKBHudWaypoint::IconCentrePivot(Tuning.ReservedBox);
 	PaintedLines.Reset();
 	for (int32 Index = 0; Index < Markers.Num(); ++Index)
 	{
@@ -167,15 +166,18 @@ TArray<FSKKBHudWaypointTarget> USKKBHudWaypointLayerWidget::CollectTargets(const
 			? AStellarSystemActor::FindPlanetInWorld(GetWorld(), Place.SystemId, Place.PlanetId)
 			: nullptr;
 		const bool bGateShot = Stops.Contains(DestinationGuide::FStop{ DestinationGuide::EStopKind::ShootingGate, Place });
-		const TOptional<FVector> StopPoint = SKKBHudWaypoint::NearerPoint(ShipLocation,
-			Planet ? TOptional<FVector>(Planet->GetActorLocation()) : TOptional<FVector>(),
-			bGateShot ? TConstArrayView<FVector>(ShootingGates) : TConstArrayView<FVector>());
-		if (!StopPoint)
+		TArray<FVector> StopPoints = bGateShot ? ShootingGates : TArray<FVector>();
+		if (Planet)
+		{
+			StopPoints.Add(Planet->GetActorLocation());
+		}
+		const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(ShipLocation, StopPoints, Expressways);
+		if (!Waypoint)
 		{
 			continue;
 		}
 
-		const FVector Point = *DestinationGuide::NextWaypoint(ShipLocation, { *StopPoint }, Expressways);
+		const FVector Point = *Waypoint;
 		if (SeenPoints.Contains(Point))
 		{
 			continue;
@@ -184,11 +186,11 @@ TArray<FSKKBHudWaypointTarget> USKKBHudWaypointLayerWidget::CollectTargets(const
 
 		const bool bPlanet = Planet && Point == Planet->GetActorLocation();
 		const double* EntryRadiusCm = GateRadiusCmByEntry.Find(Point);
-		const double DrawnRadiusCm = bPlanet ? Planet->GetBodyRadiusCm() : (Point != *StopPoint && EntryRadiusCm ? *EntryRadiusCm : 0.0);
+		const double DrawnRadiusCm = bPlanet ? Planet->GetBodyRadiusCm() : (!StopPoints.Contains(Point) && EntryRadiusCm ? *EntryRadiusCm : 0.0);
 		const double SurfaceRadiusCm = bPlanet ? DrawnRadiusCm : 0.0;
 		const FVector ViewPos = CameraRotation.UnrotateVector(Point - CameraLocation);
 		FVector2D Position;
-		const bool bOnScreen = ViewPos.X > SurfaceRadiusCm + GNearClippingPlane
+		const bool bOnScreen = SKKBHudWaypoint::IsDeeperThanSphere(ViewPos, FMath::Max(SurfaceRadiusCm, DrawnRadiusCm), GNearClippingPlane)
 			&& UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Player, Point, Position, true)
 			&& Position.X >= 0.0 && Position.X <= LayerSize.X && Position.Y >= 0.0 && Position.Y <= LayerSize.Y;
 

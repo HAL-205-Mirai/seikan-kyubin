@@ -230,19 +230,6 @@ namespace
 	}
 }
 
-TOptional<FVector> SKKBHudWaypoint::NearerPoint(const FVector& From, const TOptional<FVector>& Planet, TConstArrayView<FVector> ShootingGates)
-{
-	TOptional<FVector> Nearest = Planet;
-	for (const FVector& Gate : ShootingGates)
-	{
-		if (!Nearest || FVector::DistSquared(From, Gate) < FVector::DistSquared(From, *Nearest))
-		{
-			Nearest = Gate;
-		}
-	}
-	return Nearest;
-}
-
 ESKKBHudWaypointRange SKKBHudWaypoint::RangeOf(float DistanceM, const FSKKBHudWaypointBands& Bands)
 {
 	if (DistanceM < Bands.CloseM)
@@ -289,6 +276,18 @@ FVector2D SKKBHudWaypoint::EdgeDirectionOfView(const FVector& ViewPos)
 {
 	const FVector2D Direction(ViewPos.Y, -ViewPos.Z);
 	return Direction.IsNearlyZero() ? FVector2D(0.0, 1.0) : Direction.GetSafeNormal();
+}
+
+bool SKKBHudWaypoint::IsDeeperThanSphere(const FVector& ViewPos, double RadiusCm, double NearClipCm)
+{
+	return ViewPos.X > RadiusCm + NearClipCm;
+}
+
+FVector2D SKKBHudWaypoint::IconCentrePivot(const FMargin& ReservedBox)
+{
+	const float Width = FMath::Max(ReservedBox.Left + ReservedBox.Right, 1.f);
+	const float Height = FMath::Max(ReservedBox.Top + ReservedBox.Bottom, 1.f);
+	return FVector2D(ReservedBox.Left / Width, ReservedBox.Top / Height);
 }
 
 FVector2D SKKBHudWaypoint::EdgePlace(const FVector2D& Direction, const FVector2D& LayerSize, const FSKKBHudWaypointTuning& Tuning)

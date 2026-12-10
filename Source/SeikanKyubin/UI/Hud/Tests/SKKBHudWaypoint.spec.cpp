@@ -407,6 +407,29 @@ void FSKKBHudWaypointSpec::Define()
 			ExpectVector(TEXT("right and up"), SKKBHudWaypoint::EdgeDirectionOfView(FVector(-100.0, 300.0, 400.0)), FVector2D(0.6, -0.8));
 			ExpectVector(TEXT("on the view axis"), SKKBHudWaypoint::EdgeDirectionOfView(FVector(-10.0, 0.0, 0.0)), FVector2D(0.0, 1.0));
 		});
+
+		It("projects a sphere only when its centre is deeper than its radius and the near plane", [this]()
+		{
+			constexpr double GateRadiusCm = 3000.0;
+			constexpr double NearClipCm = 10.0;
+			TestTrue(TEXT("far ahead"), SKKBHudWaypoint::IsDeeperThanSphere(FVector(5000.0, 0.0, 0.0), GateRadiusCm, NearClipCm));
+			TestFalse(TEXT("inside the sphere"), SKKBHudWaypoint::IsDeeperThanSphere(FVector(2000.0, 0.0, 0.0), GateRadiusCm, NearClipCm));
+			TestFalse(TEXT("outside the sphere but shallower than its radius"), SKKBHudWaypoint::IsDeeperThanSphere(FVector(2000.0, 4000.0, 0.0), GateRadiusCm, NearClipCm));
+			TestFalse(TEXT("on the near plane"), SKKBHudWaypoint::IsDeeperThanSphere(FVector(3010.0, 0.0, 0.0), GateRadiusCm, NearClipCm));
+		});
+	});
+
+	Describe("the icon centre pivot", [this]()
+	{
+		It("is the icon centre's share of the reserved box", [this]()
+		{
+			ExpectVector(TEXT("default box"), SKKBHudWaypoint::IconCentrePivot(Tuning.ReservedBox), FVector2D(104.0 / 144.0, 0.5));
+		});
+
+		It("stays finite for a box whose sides sum to zero", [this]()
+		{
+			ExpectVector(TEXT("empty box"), SKKBHudWaypoint::IconCentrePivot(FMargin(0.f)), FVector2D::ZeroVector);
+		});
 	});
 
 	Describe("the chevron offset", [this]()
@@ -953,64 +976,6 @@ void FSKKBHudWaypointSpec::Define()
 			Fades.Advance({ Key }, 0.016f);
 			TestEqual(TEXT("zero fade time"), Fades.OpacityOf(Key, 0.f), 1.f, Tolerance);
 			TestEqual(TEXT("unknown key"), Fades.OpacityOf(Other, Fade), 1.f, Tolerance);
-		});
-	});
-
-	Describe("the nearer point of a destination", [this]()
-	{
-		const FVector Ship = FVector::ZeroVector;
-		const FVector Planet = FVector(1000.0, 0.0, 0.0);
-		const FVector NearGate = FVector(0.0, 400.0, 0.0);
-		const FVector FarGate = FVector(0.0, 0.0, 5000.0);
-
-		It("is the planet without a shooting gate", [this, Ship, Planet]()
-		{
-			const TOptional<FVector> Point = SKKBHudWaypoint::NearerPoint(Ship, Planet, {});
-			if (TestTrue(TEXT("set"), Point.IsSet()))
-			{
-				TestEqual(TEXT("point"), *Point, Planet);
-			}
-		});
-
-		It("is the nearest shooting gate without a planet", [this, Ship, NearGate, FarGate]()
-		{
-			const TOptional<FVector> Point = SKKBHudWaypoint::NearerPoint(Ship, {}, { FarGate, NearGate });
-			if (TestTrue(TEXT("set"), Point.IsSet()))
-			{
-				TestEqual(TEXT("point"), *Point, NearGate);
-			}
-		});
-
-		It("is the shooting gate when it is nearer than the planet", [this, Ship, Planet, NearGate, FarGate]()
-		{
-			const TOptional<FVector> Point = SKKBHudWaypoint::NearerPoint(Ship, Planet, { FarGate, NearGate });
-			if (TestTrue(TEXT("set"), Point.IsSet()))
-			{
-				TestEqual(TEXT("point"), *Point, NearGate);
-			}
-		});
-
-		It("is the planet when every shooting gate is farther", [this, Ship, Planet, FarGate]()
-		{
-			const TOptional<FVector> Point = SKKBHudWaypoint::NearerPoint(Ship, Planet, { FarGate });
-			if (TestTrue(TEXT("set"), Point.IsSet()))
-			{
-				TestEqual(TEXT("point"), *Point, Planet);
-			}
-		});
-
-		It("is the planet on a tie", [this, Ship, Planet]()
-		{
-			const TOptional<FVector> Point = SKKBHudWaypoint::NearerPoint(Ship, Planet, { FVector(0.0, 1000.0, 0.0) });
-			if (TestTrue(TEXT("set"), Point.IsSet()))
-			{
-				TestEqual(TEXT("point"), *Point, Planet);
-			}
-		});
-
-		It("is unset with no planet and no shooting gate", [this, Ship]()
-		{
-			TestFalse(TEXT("set"), SKKBHudWaypoint::NearerPoint(Ship, {}, {}).IsSet());
 		});
 	});
 }

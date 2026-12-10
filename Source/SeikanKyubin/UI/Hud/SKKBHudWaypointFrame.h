@@ -149,9 +149,6 @@ struct SEIKANKYUBIN_API FSKKBHudWaypointMarker
 
 namespace SKKBHudWaypoint
 {
-	/** Where the marker of one destination stands: its planet or the nearest shooting gate, whichever is nearer to From (the planet on a tie); unset with neither. */
-	SEIKANKYUBIN_API TOptional<FVector> NearerPoint(const FVector& From, const TOptional<FVector>& Planet, TConstArrayView<FVector> ShootingGates);
-
 	SEIKANKYUBIN_API ESKKBHudWaypointRange RangeOf(float DistanceM, const FSKKBHudWaypointBands& Bands);
 
 	/** Under 1000 m whole metres, else km with one decimal (port of formatDistance: round to whole metres first). */
@@ -165,6 +162,12 @@ namespace SKKBHudWaypoint
 
 	/** The unit screen direction (+Y down) of a point in camera space (X forward, Y right, Z up); straight down for a point on the view axis. */
 	SEIKANKYUBIN_API FVector2D EdgeDirectionOfView(const FVector& ViewPos);
+
+	/** True when the camera space point is deeper than RadiusCm plus NearClipCm, so a sphere of RadiusCm round it projects to a finite size. */
+	SEIKANKYUBIN_API bool IsDeeperThanSphere(const FVector& ViewPos, double RadiusCm, double NearClipCm);
+
+	/** The marker's render pivot: the icon centre's share of the reserved box on each axis; 0 on an axis whose two sides sum to under 1. */
+	SEIKANKYUBIN_API FVector2D IconCentrePivot(const FMargin& ReservedBox);
 
 	/** Where the ray from the layer centre along Direction meets the rectangle the reserved box stays in (as PlaceAbovePlanet); rounded to whole units. */
 	SEIKANKYUBIN_API FVector2D EdgePlace(const FVector2D& Direction, const FVector2D& LayerSize, const FSKKBHudWaypointTuning& Tuning);
