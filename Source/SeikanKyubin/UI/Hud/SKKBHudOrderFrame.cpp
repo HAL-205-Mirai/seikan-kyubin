@@ -40,17 +40,19 @@ FText SKKBHudOrder::ConditionText(const UDeliveryOrder& Order)
 	return Dash();
 }
 
-TOptional<float> SKKBHudOrder::DeliverySum(const FSKKBScoreDrain& Drain)
+TOptional<FSKKBHudOrderSettlement> SKKBHudOrder::AddDeliveries(const FSKKBScoreDrain& Drain, TOptional<FSKKBHudOrderSettlement> Seen)
 {
-	TOptional<float> Sum;
 	for (const FSKKBScoreNotice& Notice : Drain.Notices)
 	{
 		if (Notice.Type == FSKKBScoreNotice::EType::Event && Notice.Event.Kind == ESKKBScoreEventKind::Delivery)
 		{
-			Sum = Sum.Get(0.f) + Notice.Event.Base;
+			FSKKBHudOrderSettlement& Settlement = Seen.IsSet() ? Seen.GetValue() : Seen.Emplace();
+			Settlement.Sum += Notice.Event.Base;
+			Settlement.Scale = Notice.Event.Scale;
+			Settlement.BasePoints = Notice.Event.Scale > 0.f ? Notice.Event.Base / Notice.Event.Scale : 0.f;
 		}
 	}
-	return Sum;
+	return Seen;
 }
 
 FSKKBHudOrderContent FSKKBHudOrderTracker::ReadContent(const UWorld* World, const UDeliveryOrder& Order)
@@ -78,7 +80,7 @@ FSKKBHudOrderContent FSKKBHudOrderTracker::ReadContent(const UWorld* World, cons
 void FSKKBHudOrderTracker::StopTracking()
 {
 	Tracked.Reset();
-	SeenSum.Reset();
+	Seen.Reset();
 	bAwaitingSum = false;
 	WaitedTicks = 0;
 	bHasCachedPlace = false;
@@ -89,10 +91,7 @@ FSKKBHudOrderFrame FSKKBHudOrderTracker::Update(const UWorld* World, const UDeli
 	FSKKBHudOrderFrame Frame;
 	if (Tracked.IsValid())
 	{
-		if (const TOptional<float> Sum = SKKBHudOrder::DeliverySum(Drain))
-		{
-			SeenSum = SeenSum.Get(0.f) + *Sum;
-		}
+		Seen = SKKBHudOrder::AddDeliveries(Drain, Seen);
 	}
 
 	const UDeliveryOrder* Effective = Carried;
@@ -118,10 +117,10 @@ FSKKBHudOrderFrame FSKKBHudOrderTracker::Update(const UWorld* World, const UDeli
 	if (bAwaitingSum)
 	{
 		++WaitedTicks;
-		if (SeenSum.IsSet() || WaitedTicks > MaxWaitTicks)
+		if (Seen.IsSet() || WaitedTicks > MaxWaitTicks)
 		{
 			Frame.bDelivered = true;
-			Frame.SettlementSum = SeenSum;
+			Frame.Settlement = Seen;
 			Frame.Content = LastContent;
 			StopTracking();
 			return Frame;

@@ -55,6 +55,8 @@ struct FScoreEvent
 	float MultAfter = 1.f;
 	/** Below 1 on a delivery whose cargo rule failed; Base already includes it. */
 	float PenaltyScale = 1.f;
+	/** A delivery's chain, cargo, penalty and method scales multiplied: Base is the delivery's base points times this. */
+	float Scale = 1.f;
 };
 
 /** One payout of a combo. */

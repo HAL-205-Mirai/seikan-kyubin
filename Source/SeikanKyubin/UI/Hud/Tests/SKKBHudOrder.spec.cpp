@@ -61,9 +61,35 @@ void FSKKBHudOrderMotionSpec::Define()
 		TestTrue(TEXT("done"), At(L.End).Phase == ESKKBHudOrderPhase::Empty);
 	});
 
-	It("takes 1360 ms from the delivery to the empty ticket with a sum", [this]()
+	It("takes 3800 ms from the delivery to the empty ticket with a sum", [this]()
 	{
-		TestEqual(TEXT("length"), static_cast<float>(Line().End - *Line().Deliver), 1.36f, 1e-4f);
+		const FSKKBHudOrderTimeline L = Line();
+		const double Deliver = *L.Deliver;
+		TestEqual(TEXT("stamp hold ends"), L.HoldSettleEnd - Deliver, 1.55, 1e-4);
+		TestEqual(TEXT("calc in"), L.CalcInEnd - Deliver, 1.85, 1e-4);
+		TestEqual(TEXT("calc held"), L.CalcHoldEnd - Deliver, 2.55, 1e-4);
+		TestEqual(TEXT("sum in"), L.SumInEnd - Deliver, 2.85, 1e-4);
+		TestEqual(TEXT("transfer starts"), L.TransferStart - Deliver, 3.35, 1e-4);
+		TestEqual(TEXT("length"), L.End - Deliver, 3.8, 1e-4);
+	});
+
+	It("plays the delivery from the delivery to the end of its sequence", [this]()
+	{
+		const FSKKBHudOrderTimeline L = Line();
+		TestFalse(TEXT("carrying"), SKKBHudOrderMotion::IsDeliveryPlaying(12.0, Events, Tuning));
+		TestTrue(TEXT("at the delivery"), SKKBHudOrderMotion::IsDeliveryPlaying(*L.Deliver, Events, Tuning));
+		TestTrue(TEXT("before the end"), SKKBHudOrderMotion::IsDeliveryPlaying(L.End - 0.01, Events, Tuning));
+		TestFalse(TEXT("at the end"), SKKBHudOrderMotion::IsDeliveryPlaying(L.End, Events, Tuning));
+		Events.DeliverAt.Reset();
+		TestFalse(TEXT("no delivery"), SKKBHudOrderMotion::IsDeliveryPlaying(20.0, Events, Tuning));
+	});
+
+	It("gives every step a player must notice 250 ms or more", [this]()
+	{
+		for (const FSKKBHudOrderStep* Step : { &Tuning.IssueOpen, &Tuning.Collapse, &Tuning.Reopen, &Tuning.Stamp, &Tuning.Swap, &Tuning.CalcHold, &Tuning.SumHold, &Tuning.Transfer })
+		{
+			TestTrue(TEXT("at least 250 ms"), Step->Ms >= 250.f);
+		}
 	});
 
 	It("moves the openness between compact and full", [this]()
@@ -75,9 +101,9 @@ void FSKKBHudOrderMotionSpec::Define()
 		TestEqual(TEXT("collapsed"), At(L.CollapseEnd).Openness, 0.f);
 		TestEqual(TEXT("carried"), At(12.0).Openness, 0.f);
 		TestEqual(TEXT("reopened"), At(L.ReopenEnd).Openness, 1.f);
-		TestEqual(TEXT("held at settle"), At(L.SwapEnd - 0.01).Openness, 1.f);
-		TestEqual(TEXT("collapsed after swap"), At(L.SwapEnd + 0.2).Openness, 0.f);
-		TestTrue(TEXT("sticker leaves with the card"), At(L.SwapEnd + 0.1).StickerOpacity < 1.f);
+		TestEqual(TEXT("held at settle"), At(L.TransferStart - 0.01).Openness, 1.f);
+		TestEqual(TEXT("collapsed after the transfer starts"), At(L.TransferStart + 0.25).Openness, 0.f);
+		TestTrue(TEXT("sticker leaves with the card"), At(L.TransferStart + 0.1).StickerOpacity < 1.f);
 	});
 
 	It("shows the cargo from the pickup, fading in, and the empty content before and after", [this]()
@@ -99,9 +125,9 @@ void FSKKBHudOrderMotionSpec::Define()
 	It("cross-fades the cargo to the empty content while the ticket collapses", [this]()
 	{
 		const FSKKBHudOrderTimeline L = Line();
-		TestTrue(TEXT("cargo first half"), At(L.SwapEnd + 0.05).Content == ESKKBHudOrderContent::Cargo);
-		TestTrue(TEXT("empty second half"), At(L.SwapEnd + 0.15).Content == ESKKBHudOrderContent::Empty);
-		for (double T = L.SwapEnd; T < L.End; T += 0.005)
+		TestTrue(TEXT("cargo first half"), At(L.TransferStart + 0.05).Content == ESKKBHudOrderContent::Cargo);
+		TestTrue(TEXT("empty second half"), At(L.TransferStart + 0.15).Content == ESKKBHudOrderContent::Empty);
+		for (double T = L.TransferStart; T < L.End; T += 0.005)
 		{
 			const FSKKBHudOrderMotionFrame Frame = At(T);
 			if (FMath::IsNearlyEqual(Frame.Openness, 0.f))
@@ -120,19 +146,31 @@ void FSKKBHudOrderMotionSpec::Define()
 		TestEqual(TEXT("start scale"), At(L.ReopenEnd).StickerScale, 1.52f);
 		TestEqual(TEXT("end scale"), At(L.StampEnd).StickerScale, 1.f);
 		TestEqual(TEXT("opaque"), At(L.StampEnd).StickerOpacity, 1.f);
-		TestEqual(TEXT("scale at 65 percent"), At(L.ReopenEnd + 0.22 * 0.65).StickerScale, 0.92f, 1e-3f);
+		TestEqual(TEXT("scale at 65 percent"), At(L.ReopenEnd + 0.3 * 0.65).StickerScale, 0.92f, 1e-3f);
 	});
 
-	It("swaps the sticker text for the sum, which flies to the target upright", [this]()
+	It("swaps the sticker text for the calc line, then the calc line for the sum", [this]()
 	{
 		const FSKKBHudOrderTimeline L = Line();
 		TestEqual(TEXT("text before swap"), At(L.HoldSettleEnd - 0.001).StickerDoneOpacity, 1.f);
-		TestFalse(TEXT("no sum before swap"), At(L.HoldSettleEnd - 0.001).bSumVisible);
-		const FSKKBHudOrderMotionFrame Mid = At((L.HoldSettleEnd + L.SwapEnd) * 0.5);
+		TestEqual(TEXT("no calc before swap"), At(L.HoldSettleEnd - 0.001).CalcOpacity, 0.f);
+		const FSKKBHudOrderMotionFrame Mid = At((L.HoldSettleEnd + L.CalcInEnd) * 0.5);
 		TestTrue(TEXT("text gone at the middle"), Mid.StickerDoneOpacity < 1e-4f);
-		TestTrue(TEXT("sum not yet in"), Mid.SumOpacity < 1e-4f);
-		const FSKKBHudOrderMotionFrame End = At(L.SwapEnd - 1e-6);
-		TestTrue(TEXT("sum in at the end of the swap"), End.SumOpacity > 0.99f);
+		TestTrue(TEXT("calc not yet in"), Mid.CalcOpacity < 1e-4f);
+		TestEqual(TEXT("calc held"), At((L.CalcInEnd + L.CalcHoldEnd) * 0.5).CalcOpacity, 1.f);
+		TestFalse(TEXT("no sum while the calc holds"), At(L.CalcHoldEnd - 0.001).bSumVisible);
+		const FSKKBHudOrderMotionFrame SecondMid = At((L.CalcHoldEnd + L.SumInEnd) * 0.5);
+		TestTrue(TEXT("calc gone at the second middle"), SecondMid.CalcOpacity < 1e-4f);
+		TestTrue(TEXT("sum not yet in"), SecondMid.SumOpacity < 1e-4f);
+		TestEqual(TEXT("sum held"), At(L.TransferStart - 0.001).SumOpacity, 1.f);
+		TestEqual(TEXT("no calc while the sum holds"), At(L.TransferStart - 0.001).CalcOpacity, 0.f);
+	});
+
+	It("flies the sum from the sticker to the target upright", [this]()
+	{
+		const FSKKBHudOrderTimeline L = Line();
+		const FSKKBHudOrderMotionFrame End = At(L.TransferStart - 1e-6);
+		TestTrue(TEXT("sum in before the transfer"), End.SumOpacity > 0.99f);
 		TestTrue(TEXT("at the start"), End.SumPosition.Equals(Path.Start, 1e-3) && FMath::IsNearlyEqual(End.SumRotationDeg, -7.f, 1e-3f));
 		const FSKKBHudOrderMotionFrame Landing = At(L.TransferEnd - 1e-6);
 		TestTrue(TEXT("upright at the end"), FMath::Abs(Landing.SumRotationDeg) < 1e-2f);
@@ -145,7 +183,7 @@ void FSKKBHudOrderMotionSpec::Define()
 		Events.Sum = 0.f;
 		const FSKKBHudOrderTimeline L = Line();
 		TestEqual(TEXT("no transfer"), L.TransferEnd, L.HoldSettleEnd);
-		TestEqual(TEXT("collapse starts after the hold"), static_cast<float>(L.End - L.HoldSettleEnd), 0.2f, 1e-4f);
+		TestEqual(TEXT("collapse starts after the hold"), static_cast<float>(L.End - L.HoldSettleEnd), 0.25f, 1e-4f);
 		for (double T = 0.0; T < 25.0; T += 0.02)
 		{
 			TestFalse(TEXT("no sum"), At(T).bSumVisible);
@@ -160,7 +198,7 @@ void FSKKBHudOrderMotionSpec::Define()
 		TestTrue(TEXT("issuing"), At(1.09).Phase == ESKKBHudOrderPhase::Issuing);
 		TestTrue(TEXT("receiving"), At(1.11).Phase == ESKKBHudOrderPhase::Receiving);
 		TestTrue(TEXT("between"), At(1.1).Openness > 0.f && At(1.1).Openness < 1.f);
-		TestEqual(TEXT("full"), At(1.1 + 0.18).Openness, 1.f);
+		TestEqual(TEXT("full"), At(1.1 + 0.25).Openness, 1.f);
 	});
 
 	It("stays compact while carrying without a delivery", [this]()
@@ -181,8 +219,8 @@ void FSKKBHudOrderMotionSpec::Define()
 	It("reads the timings from the tuning", [this]()
 	{
 		const FSKKBHudOrderTimeline Before = Line();
-		Tuning.Stamp.Ms = 440.f;
-		TestEqual(TEXT("slower stamp"), static_cast<float>(Line().StampEnd - Before.StampEnd), 0.22f, 1e-4f);
+		Tuning.Stamp.Ms = 600.f;
+		TestEqual(TEXT("slower stamp"), static_cast<float>(Line().StampEnd - Before.StampEnd), 0.3f, 1e-4f);
 		TestEqual(TEXT("smoothstep"), SKKBHudOrderMotion::ApplyEase(ESKKBHudOrderEase::Smoothstep, 0.5f), 0.5f);
 	});
 
@@ -244,8 +282,24 @@ void FSKKBHudOrderTrackerSpec::Define()
 		FSKKBScoreDrain Drain = DrainWith(ESKKBScoreEventKind::Delivery, 400.f);
 		Drain.Notices.Append(DrainWith(ESKKBScoreEventKind::NearMiss, 200.f).Notices);
 		Drain.Notices.Append(DrainWith(ESKKBScoreEventKind::Delivery, 100.f).Notices);
-		TestEqual(TEXT("sum"), SKKBHudOrder::DeliverySum(Drain).Get(-1.f), 500.f);
-		TestFalse(TEXT("none"), SKKBHudOrder::DeliverySum(DrainWith(ESKKBScoreEventKind::Drift, 50.f)).IsSet());
+		TestEqual(TEXT("sum"), SKKBHudOrder::AddDeliveries(Drain).Get({}).Sum, 500.f);
+		TestFalse(TEXT("none"), SKKBHudOrder::AddDeliveries(DrainWith(ESKKBScoreEventKind::Drift, 50.f)).IsSet());
+	});
+
+	It("takes base points and scale from the last Delivery event", [this]()
+	{
+		FSKKBScoreDrain Drain = DrainWith(ESKKBScoreEventKind::Delivery, 1200.f);
+		Drain.Notices[0].Event.Scale = 3.f;
+		const FSKKBHudOrderSettlement Raised = SKKBHudOrder::AddDeliveries(Drain).Get({});
+		TestEqual(TEXT("base points"), Raised.BasePoints, 400.f);
+		TestEqual(TEXT("scale"), Raised.Scale, 3.f);
+
+		Drain.Notices[0].Event.Base = 200.f;
+		Drain.Notices[0].Event.Scale = 0.5f;
+		const FSKKBHudOrderSettlement Added = SKKBHudOrder::AddDeliveries(Drain, Raised).Get({});
+		TestEqual(TEXT("sum of both"), Added.Sum, 1400.f);
+		TestEqual(TEXT("last base points"), Added.BasePoints, 400.f);
+		TestEqual(TEXT("last scale"), Added.Scale, 0.5f);
 	});
 
 	It("has no order without a carried one", [this]()
@@ -287,7 +341,7 @@ void FSKKBHudOrderTrackerSpec::Define()
 		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, DrainWith(ESKKBScoreEventKind::Delivery, 400.f));
 		TestTrue(TEXT("delivered"), Frame.bDelivered);
 		TestFalse(TEXT("order"), Frame.bHasOrder);
-		TestEqual(TEXT("sum"), Frame.SettlementSum.Get(-1.f), 400.f);
+		TestEqual(TEXT("sum"), Frame.Settlement.Get({}).Sum, 400.f);
 		TestTrue(TEXT("content"), Frame.Content.IsSet());
 		TestFalse(TEXT("one tick only"), Tracker.Update(nullptr, nullptr, FSKKBScoreDrain()).bDelivered);
 	});
@@ -299,7 +353,7 @@ void FSKKBHudOrderTrackerSpec::Define()
 		CompleteOrder();
 		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, FSKKBScoreDrain());
 		TestTrue(TEXT("delivered"), Frame.bDelivered);
-		TestEqual(TEXT("sum"), Frame.SettlementSum.Get(-1.f), 300.f);
+		TestEqual(TEXT("sum"), Frame.Settlement.Get({}).Sum, 300.f);
 	});
 
 	It("waits for a late event, then settles without a sum", [this]()
@@ -313,7 +367,7 @@ void FSKKBHudOrderTrackerSpec::Define()
 		}
 		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, FSKKBScoreDrain());
 		TestTrue(TEXT("delivered"), Frame.bDelivered);
-		TestFalse(TEXT("no sum"), Frame.SettlementSum.IsSet());
+		TestFalse(TEXT("no sum"), Frame.Settlement.IsSet());
 	});
 }
 

@@ -7,6 +7,7 @@
 #include "SKKBHudOrderTicketWidget.generated.h"
 
 class UBorder;
+class UHorizontalBox;
 class UImage;
 class UOverlay;
 class USizeBox;
@@ -54,6 +55,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
 	FLinearColor CargoTextColour = FLinearColor::FromSRGBColor(FColor(0x16, 0x30, 0x6B));
+
+	/** The calc line's ×scale below 1, a penalty; from 1 up it keeps the text colour set in the designer. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
+	FLinearColor ScaleBelowOneColour = FLinearColor::FromSRGBColor(FColor(0xCD, 0x2F, 0x58));
 
 	/** The dashes of the empty ticket. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
@@ -118,21 +123,39 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_Done;
 
+	/** The calc line, base points ×scale, at the card's bottom-left corner and moved by its render translation, as the sum. */
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UHorizontalBox> Calc;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UTextBlock> Txt_CalcBase;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UTextBlock> Txt_CalcScale;
+
 	/** The settlement sum, at the card's bottom-left corner and moved by its render translation. */
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_Sum;
 
 private:
 	FSKKBHudOrderSumPath MakeSumPath() const;
+	void StartPickup();
 	void LatchStickerCentreWhileShown();
 	void ApplyMotion(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplyContent(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplySticker(const FSKKBHudOrderMotionFrame& Motion);
+	void ApplyCalc(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplySum(const FSKKBHudOrderMotionFrame& Motion);
+	static void PlaceAtCorner(UWidget& Widget, const FVector2D& Centre, float Scale, float RotationDeg);
 	void SetCargoIcon(UTexture2D* Icon);
 
 	FSKKBHudOrderEvents Events;
+	FSKKBHudOrderSettlement Settlement;
+	FSlateColor CalcScaleNormalColour;
 	FSKKBHudOrderContent Content;
+	/** A pickup during a delivery's sequence waits for its end; its content waits here. */
+	FSKKBHudOrderContent WaitingContent;
+	bool bPickupWaiting = false;
 	bool bHadOrder = false;
 	double ClockS = 0.0;
 	/** The sticker's centre from the card's bottom-left corner, as it was last laid out. */

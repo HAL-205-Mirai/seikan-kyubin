@@ -28,14 +28,14 @@ struct SEIKANKYUBIN_API FSKKBHudOrderStep
 	ESKKBHudOrderEase Ease = ESKKBHudOrderEase::Linear;
 };
 
-/** The ORDER ticket's timings. The defaults are the prototype's `tokens.order.motion`, except the pickup hold. */
+/** The ORDER ticket's timings. Each step a player must notice takes 250 ms or more, longer than the prototype's `tokens.order.motion`. */
 USTRUCT(BlueprintType)
 struct SEIKANKYUBIN_API FSKKBHudOrderTuning
 {
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Pickup")
-	FSKKBHudOrderStep IssueOpen = FSKKBHudOrderStep(180.f, ESKKBHudOrderEase::EaseOutCubic);
+	FSKKBHudOrderStep IssueOpen = FSKKBHudOrderStep(250.f, ESKKBHudOrderEase::EaseOutCubic);
 
 	/** Seconds the full ticket stays open after a pickup (the prototype holds 1.8). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Pickup", meta = (ClampMin = "0.0", Units = "s"))
@@ -43,13 +43,13 @@ struct SEIKANKYUBIN_API FSKKBHudOrderTuning
 
 	/** Full to compact; also the delivery's collapse. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Pickup")
-	FSKKBHudOrderStep Collapse = FSKKBHudOrderStep(200.f, ESKKBHudOrderEase::EaseOutCubic);
+	FSKKBHudOrderStep Collapse = FSKKBHudOrderStep(250.f, ESKKBHudOrderEase::EaseOutCubic);
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
-	FSKKBHudOrderStep Reopen = FSKKBHudOrderStep(180.f, ESKKBHudOrderEase::EaseOutCubic);
+	FSKKBHudOrderStep Reopen = FSKKBHudOrderStep(250.f, ESKKBHudOrderEase::EaseOutCubic);
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
-	FSKKBHudOrderStep Stamp = FSKKBHudOrderStep(220.f, ESKKBHudOrderEase::EaseOutCubic);
+	FSKKBHudOrderStep Stamp = FSKKBHudOrderStep(300.f, ESKKBHudOrderEase::EaseOutCubic);
 
 	/** Sticker scale at the start of the stamp, at StampMidAt, and at the end (1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
@@ -67,15 +67,23 @@ struct SEIKANKYUBIN_API FSKKBHudOrderTuning
 	float StampOpacityRate = 8.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
-	FSKKBHudOrderStep StampHold = FSKKBHudOrderStep(300.f, ESKKBHudOrderEase::Linear);
+	FSKKBHudOrderStep StampHold = FSKKBHudOrderStep(1000.f, ESKKBHudOrderEase::Linear);
 
-	/** The sticker's text fades out (first half), the sum fades in (second half). */
+	/** One text fades out (first half), the next fades in (second half): the sticker's text to the calc line, then the calc line to the sum. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
-	FSKKBHudOrderStep Swap = FSKKBHudOrderStep(240.f, ESKKBHudOrderEase::EaseOutCubic);
+	FSKKBHudOrderStep Swap = FSKKBHudOrderStep(300.f, ESKKBHudOrderEase::EaseOutCubic);
+
+	/** The calc line, base points ×scale, stays this long. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
+	FSKKBHudOrderStep CalcHold = FSKKBHudOrderStep(700.f, ESKKBHudOrderEase::Linear);
+
+	/** The sum stays this long before it flies. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
+	FSKKBHudOrderStep SumHold = FSKKBHudOrderStep(500.f, ESKKBHudOrderEase::Linear);
 
 	/** The sum flies to the score. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
-	FSKKBHudOrderStep Transfer = FSKKBHudOrderStep(420.f, ESKKBHudOrderEase::Smoothstep);
+	FSKKBHudOrderStep Transfer = FSKKBHudOrderStep(450.f, ESKKBHudOrderEase::Smoothstep);
 
 	/** Sideways arc of the flight in stage units. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
@@ -141,6 +149,8 @@ struct SEIKANKYUBIN_API FSKKBHudOrderMotionFrame
 	float StickerScale = 1.f;
 	/** The sticker's 納品完了 text. */
 	float StickerDoneOpacity = 1.f;
+	/** The calc line sits where the sum starts, turned with it. */
+	float CalcOpacity = 0.f;
 	bool bSumVisible = false;
 	/** From the bottom-left corner of the card. */
 	FVector2D SumPosition = FVector2D::ZeroVector;
@@ -161,7 +171,13 @@ struct SEIKANKYUBIN_API FSKKBHudOrderTimeline
 	double StampEnd = 0.0;
 	/** Receiving ends, settling starts. */
 	double HoldSettleEnd = 0.0;
-	double SwapEnd = 0.0;
+	/** The calc line is in. */
+	double CalcInEnd = 0.0;
+	double CalcHoldEnd = 0.0;
+	/** The sum is in. */
+	double SumInEnd = 0.0;
+	/** The sum starts to fly and the ticket to collapse. */
+	double TransferStart = 0.0;
 	double TransferEnd = 0.0;
 	/** The ticket is back to the empty compact one. */
 	double End = 0.0;
@@ -175,6 +191,9 @@ namespace SKKBHudOrderMotion
 
 	/** Needs Events.PickupAt. */
 	SEIKANKYUBIN_API FSKKBHudOrderTimeline Timeline(const FSKKBHudOrderEvents& Events, const FSKKBHudOrderTuning& Tuning);
+
+	/** True from a delivery until its sequence ends; a new pickup waits for it. */
+	SEIKANKYUBIN_API bool IsDeliveryPlaying(double TimeS, const FSKKBHudOrderEvents& Events, const FSKKBHudOrderTuning& Tuning);
 
 	SEIKANKYUBIN_API float ApplyEase(ESKKBHudOrderEase Ease, float Q);
 }

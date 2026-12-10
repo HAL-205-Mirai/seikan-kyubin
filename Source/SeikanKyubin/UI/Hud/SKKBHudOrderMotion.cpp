@@ -78,11 +78,25 @@ FSKKBHudOrderTimeline SKKBHudOrderMotion::Timeline(const FSKKBHudOrderEvents& Ev
 		Line.ReopenEnd = *Line.Deliver + Seconds(Tuning.Reopen);
 		Line.StampEnd = Line.ReopenEnd + Seconds(Tuning.Stamp);
 		Line.HoldSettleEnd = Line.StampEnd + Seconds(Tuning.StampHold);
-		Line.SwapEnd = Line.HoldSettleEnd + (bHasSum ? Seconds(Tuning.Swap) : 0.0);
-		Line.TransferEnd = Line.SwapEnd + (bHasSum ? Seconds(Tuning.Transfer) : 0.0);
-		Line.End = FMath::Max(Line.TransferEnd, Line.SwapEnd + Seconds(Tuning.Collapse));
+		const auto SumStep = [bHasSum](const FSKKBHudOrderStep& Step) { return bHasSum ? Seconds(Step) : 0.0; };
+		Line.CalcInEnd = Line.HoldSettleEnd + SumStep(Tuning.Swap);
+		Line.CalcHoldEnd = Line.CalcInEnd + SumStep(Tuning.CalcHold);
+		Line.SumInEnd = Line.CalcHoldEnd + SumStep(Tuning.Swap);
+		Line.TransferStart = Line.SumInEnd + SumStep(Tuning.SumHold);
+		Line.TransferEnd = Line.TransferStart + SumStep(Tuning.Transfer);
+		Line.End = FMath::Max(Line.TransferEnd, Line.TransferStart + Seconds(Tuning.Collapse));
 	}
 	return Line;
+}
+
+bool SKKBHudOrderMotion::IsDeliveryPlaying(double TimeS, const FSKKBHudOrderEvents& Events, const FSKKBHudOrderTuning& Tuning)
+{
+	if (!Events.PickupAt.IsSet() || !Events.DeliverAt.IsSet())
+	{
+		return false;
+	}
+	const FSKKBHudOrderTimeline Line = Timeline(Events, Tuning);
+	return TimeS >= *Line.Deliver && TimeS < Line.End;
 }
 
 FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBHudOrderEvents& Events,
@@ -98,7 +112,7 @@ FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBH
 
 	const FSKKBHudOrderTimeline Line = Timeline(Events, Tuning);
 	const bool bDelivered = Line.Deliver.IsSet();
-	const float Shrink = bDelivered ? Eased(Tuning.Collapse, TimeS, Line.SwapEnd) : 0.f;
+	const float Shrink = bDelivered ? Eased(Tuning.Collapse, TimeS, Line.TransferStart) : 0.f;
 
 	if (!bDelivered || TimeS < *Line.Deliver)
 	{
@@ -119,10 +133,10 @@ FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBH
 	Frame.Openness = FMath::Lerp(FMath::Lerp(OpennessAtDelivery, 1.f, Reopen), 0.f, Shrink);
 	Frame.Phase = TimeS < Line.HoldSettleEnd ? ESKKBHudOrderPhase::Receiving : ESKKBHudOrderPhase::Settling;
 	Frame.Content = ESKKBHudOrderContent::Cargo;
-	if (TimeS >= Line.SwapEnd)
+	if (TimeS >= Line.TransferStart)
 	{
 		// The compact ticket never shows the delivered cargo: it fades out, then the empty content fades in.
-		const float Q = Progress(TimeS, Line.SwapEnd, Tuning.Collapse.Ms);
+		const float Q = Progress(TimeS, Line.TransferStart, Tuning.Collapse.Ms);
 		if (Q < 0.5f)
 		{
 			Frame.ContentOpacity = 1.f - SKKBHudOrderMotion::ApplyEase(Tuning.Collapse.Ease, Q * 2.f);
@@ -146,19 +160,31 @@ FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBH
 
 	if (Events.Sum > 0.f && TimeS >= Line.HoldSettleEnd)
 	{
-		if (TimeS < Line.SwapEnd)
+		const auto FadeOut = [&Tuning](float Q) { return 1.f - SKKBHudOrderMotion::ApplyEase(Tuning.Swap.Ease, Q * 2.f); };
+		const auto FadeIn = [&Tuning](float Q) { return SKKBHudOrderMotion::ApplyEase(Tuning.Swap.Ease, Q * 2.f - 1.f); };
+		Frame.StickerDoneOpacity = 0.f;
+		if (TimeS < Line.CalcInEnd)
 		{
 			const float Q = Progress(TimeS, Line.HoldSettleEnd, Tuning.Swap.Ms);
-			Frame.StickerDoneOpacity = 1.f - SKKBHudOrderMotion::ApplyEase(Tuning.Swap.Ease, Q * 2.f);
+			Frame.StickerDoneOpacity = FadeOut(Q);
+			Frame.CalcOpacity = FadeIn(Q);
+		}
+		else if (TimeS < Line.CalcHoldEnd)
+		{
+			Frame.CalcOpacity = 1.f;
+		}
+		else if (TimeS < Line.TransferStart)
+		{
+			const float Q = Progress(TimeS, Line.CalcHoldEnd, Tuning.Swap.Ms);
+			Frame.CalcOpacity = TimeS < Line.SumInEnd ? FadeOut(Q) : 0.f;
 			Frame.bSumVisible = true;
 			Frame.SumPosition = SumPath.Start;
 			Frame.SumRotationDeg = SumPath.StartRotationDeg;
-			Frame.SumOpacity = SKKBHudOrderMotion::ApplyEase(Tuning.Swap.Ease, Q * 2.f - 1.f);
+			Frame.SumOpacity = TimeS < Line.SumInEnd ? FadeIn(Q) : 1.f;
 		}
 		else if (TimeS < Line.TransferEnd)
 		{
-			Frame.StickerDoneOpacity = 0.f;
-			const float Q = Progress(TimeS, Line.SwapEnd, Tuning.Transfer.Ms);
+			const float Q = Progress(TimeS, Line.TransferStart, Tuning.Transfer.Ms);
 			const float K = SKKBHudOrderMotion::ApplyEase(Tuning.Transfer.Ease, Q);
 			const float Arc = FMath::Sin(UE_PI * Q);
 			Frame.bSumVisible = true;
@@ -166,10 +192,6 @@ FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBH
 			Frame.SumScale = 1.f + Tuning.TransferScaleBump * Arc - Tuning.TransferScaleShrink * Q;
 			Frame.SumRotationDeg = FMath::Lerp(SumPath.StartRotationDeg, 0.f, K);
 			Frame.SumOpacity = 1.f;
-		}
-		else
-		{
-			Frame.StickerDoneOpacity = 0.f;
 		}
 	}
 	return Frame;

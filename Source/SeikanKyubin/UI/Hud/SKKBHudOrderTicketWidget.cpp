@@ -1,6 +1,7 @@
 #include "UI/Hud/SKKBHudOrderTicketWidget.h"
 
 #include "Components/Border.h"
+#include "Components/HorizontalBox.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/SizeBox.h"
@@ -25,6 +26,7 @@ USKKBHudOrderTicketWidget::USKKBHudOrderTicketWidget(const FObjectInitializer& O
 void USKKBHudOrderTicketWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	CalcScaleNormalColour = Txt_CalcScale->GetColorAndOpacity();
 	if (!IsDesignTime())
 	{
 		LowerClip->SetClipping(EWidgetClipping::ClipToBounds);
@@ -59,23 +61,38 @@ void USKKBHudOrderTicketWidget::ApplyFrame(const FSKKBHudOrderFrame& Frame, floa
 		return;
 	}
 	ClockS += DeltaSeconds;
+	const bool bDeliveryPlaying = SKKBHudOrderMotion::IsDeliveryPlaying(ClockS, Events, Tuning);
 	if (Frame.Content)
 	{
-		Content = *Frame.Content;
+		(bDeliveryPlaying && !Frame.bDelivered ? WaitingContent : Content) = *Frame.Content;
 	}
 	if (Frame.bHasOrder && !bHadOrder)
 	{
-		Events = FSKKBHudOrderEvents();
-		Events.PickupAt = ClockS;
+		bPickupWaiting = bDeliveryPlaying;
+		if (!bPickupWaiting)
+		{
+			StartPickup();
+		}
 	}
 	else if (Frame.bDelivered && Events.PickupAt.IsSet())
 	{
+		Settlement = Frame.Settlement.Get(FSKKBHudOrderSettlement());
 		Events.DeliverAt = ClockS;
-		Events.Sum = Frame.SettlementSum.Get(0.f);
+		Events.Sum = Settlement.Sum;
 	}
 	else if (!Frame.bHasOrder && bHadOrder)
 	{
-		Events = FSKKBHudOrderEvents();
+		bPickupWaiting = false;
+		if (!bDeliveryPlaying)
+		{
+			Events = FSKKBHudOrderEvents();
+		}
+	}
+	if (bPickupWaiting && !bDeliveryPlaying)
+	{
+		bPickupWaiting = false;
+		Content = WaitingContent;
+		StartPickup();
 	}
 	bHadOrder = Frame.bHasOrder;
 
@@ -83,12 +100,45 @@ void USKKBHudOrderTicketWidget::ApplyFrame(const FSKKBHudOrderFrame& Frame, floa
 	ApplyMotion(SKKBHudOrderMotion::Evaluate(ClockS, Events, Tuning, MakeSumPath()));
 }
 
+void USKKBHudOrderTicketWidget::StartPickup()
+{
+	Events = FSKKBHudOrderEvents();
+	Events.PickupAt = ClockS;
+}
+
 void USKKBHudOrderTicketWidget::ApplyMotion(const FSKKBHudOrderMotionFrame& Motion)
 {
 	LowerClip->SetHeightOverride(Motion.Openness * Lower->GetDesiredSize().Y);
 	ApplyContent(Motion);
 	ApplySticker(Motion);
+	ApplyCalc(Motion);
 	ApplySum(Motion);
+}
+
+void USKKBHudOrderTicketWidget::PlaceAtCorner(UWidget& Widget, const FVector2D& Centre, float Scale, float RotationDeg)
+{
+	// The widget sits at the card's bottom-left corner; its translation puts its centre on the path point.
+	const FVector2D Size(Widget.GetDesiredSize());
+	const FVector2D CentreAtCorner(Size.X * 0.5, -Size.Y * 0.5);
+	Widget.SetRenderTransform(FWidgetTransform(Centre - CentreAtCorner, FVector2D(Scale), FVector2D::ZeroVector, RotationDeg));
+}
+
+void USKKBHudOrderTicketWidget::ApplyCalc(const FSKKBHudOrderMotionFrame& Motion)
+{
+	const bool bVisible = Motion.CalcOpacity > 0.f;
+	Calc->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	if (!bVisible)
+	{
+		return;
+	}
+	Txt_CalcBase->SetText(FText::AsNumber(FMath::RoundToInt(Settlement.BasePoints)));
+	FNumberFormattingOptions ScaleFormat;
+	ScaleFormat.SetMaximumFractionalDigits(2);
+	Txt_CalcScale->SetText(FText::FromString(TEXT("×") + FText::AsNumber(Settlement.Scale, &ScaleFormat).ToString()));
+	Txt_CalcScale->SetColorAndOpacity(Settlement.Scale < 1.f ? FSlateColor(ScaleBelowOneColour) : CalcScaleNormalColour);
+	const FSKKBHudOrderSumPath Path = MakeSumPath();
+	PlaceAtCorner(*Calc, Path.Start, 1.f, Path.StartRotationDeg);
+	Calc->SetRenderOpacity(Motion.CalcOpacity);
 }
 
 void USKKBHudOrderTicketWidget::SetCargoIcon(UTexture2D* Icon)
@@ -155,9 +205,6 @@ void USKKBHudOrderTicketWidget::ApplySum(const FSKKBHudOrderMotionFrame& Motion)
 	}
 	const FString Sum = TEXT("+") + FText::AsNumber(FMath::RoundToInt(Events.Sum)).ToString();
 	Txt_Sum->SetText(FText::FromString(Sum));
-	// The text sits at the card's bottom-left corner; its translation puts its centre on the path point.
-	const FVector2D SumSize(Txt_Sum->GetDesiredSize());
-	const FVector2D CentreAtCorner(SumSize.X * 0.5, -SumSize.Y * 0.5);
-	Txt_Sum->SetRenderTransform(FWidgetTransform(Motion.SumPosition - CentreAtCorner, FVector2D(Motion.SumScale), FVector2D::ZeroVector, Motion.SumRotationDeg));
+	PlaceAtCorner(*Txt_Sum, Motion.SumPosition, Motion.SumScale, Motion.SumRotationDeg);
 	Txt_Sum->SetRenderOpacity(Motion.SumOpacity);
 }

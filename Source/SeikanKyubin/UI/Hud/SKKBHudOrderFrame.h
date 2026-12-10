@@ -19,6 +19,17 @@ struct SEIKANKYUBIN_API FSKKBHudOrderContent
 	FText Condition;
 };
 
+/** A delivery's points as the ticket shows them: base points ×scale, then the sum. */
+struct SEIKANKYUBIN_API FSKKBHudOrderSettlement
+{
+	/** The Base of every Delivery event, added. */
+	float Sum = 0.f;
+	/** The last Delivery event's points before its scale. */
+	float BasePoints = 0.f;
+	/** The last Delivery event's Scale. */
+	float Scale = 1.f;
+};
+
 /** What the ORDER ticket reads for one tick. */
 struct SEIKANKYUBIN_API FSKKBHudOrderFrame
 {
@@ -26,16 +37,16 @@ struct SEIKANKYUBIN_API FSKKBHudOrderFrame
 	bool bHasOrder = false;
 	/** True on the one tick the carried order counts as delivered; bHasOrder is false then. */
 	bool bDelivered = false;
-	/** The base points of the delivery's score event, set with bDelivered; unset when no event came in time. */
-	TOptional<float> SettlementSum;
+	/** The delivery's score events, set with bDelivered; unset when no event came in time. */
+	TOptional<FSKKBHudOrderSettlement> Settlement;
 	/** Set while an order is tracked, and on the tick bDelivered is true. */
 	TOptional<FSKKBHudOrderContent> Content;
 };
 
 namespace SKKBHudOrder
 {
-	/** The sum of the base points of the Delivery events in Drain; unset when it holds none. */
-	SEIKANKYUBIN_API TOptional<float> DeliverySum(const FSKKBScoreDrain& Drain);
+	/** The Delivery events in Drain, added onto Seen; unset when neither holds one. */
+	SEIKANKYUBIN_API TOptional<FSKKBHudOrderSettlement> AddDeliveries(const FSKKBScoreDrain& Drain, TOptional<FSKKBHudOrderSettlement> Seen = {});
 
 	/** The order's cargo rule title for the HUD; a dash without a rule or without a title. */
 	SEIKANKYUBIN_API FText ConditionText(const UDeliveryOrder& Order);
@@ -61,7 +72,7 @@ private:
 	/** Weak: the order belongs to the world; the owner of the tracker keeps it alive while it is read. */
 	TWeakObjectPtr<const UDeliveryOrder> Tracked;
 	FSKKBHudOrderContent LastContent;
-	TOptional<float> SeenSum;
+	TOptional<FSKKBHudOrderSettlement> Seen;
 	bool bAwaitingSum = false;
 	int32 WaitedTicks = 0;
 	FDeliveryPlaceRef CachedPlace;
