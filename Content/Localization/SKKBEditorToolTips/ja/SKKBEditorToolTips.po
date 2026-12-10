@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-10 05:28\n"
-"PO-Revision-Date: 2026-12-10 05:28\n"
+"POT-Creation-Date: 2026-12-10 21:47\n"
+"PO-Revision-Date: 2026-12-10 21:47\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -501,7 +501,7 @@ msgstr "この横滑り角以上でハンドブレーキ中がドリフトと判
 #: Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:DriftMinSpeed"
 msgid "Drifting needs more than this, m/s."
-msgstr ""
+msgstr "これより速いときだけドリフトできます（m/s）。"
 
 #. Key:	FlightControlParams:DriftSecondsPerLevel
 #. SourceLocation:	Meta-data for key ToolTip of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
