@@ -2,6 +2,7 @@
 
 #include "Flight/Game/SKKBGameState.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "GameRound/SKKBGameRoundSettings.h"
 #include "MVVMSubsystem.h"
 #include "View/MVVMView.h"
 #include "Score/SKKBScoreComponent.h"
@@ -17,6 +18,7 @@
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "UI/Hud/SKKBHudScoreViewModel.h"
 #include "UI/Hud/SKKBHudScoreWidget.h"
+#include "UI/Hud/SKKBHudShiftCardWidget.h"
 #include "UI/Hud/SKKBHudTimeViewModel.h"
 #include "UI/Hud/SKKBHudWaypointLayerWidget.h"
 #include "UI/Hud/SKKBSpeedMeterViewModel.h"
@@ -106,14 +108,11 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		{
 			if (const UFlightHUDWidget* FlightHud = UISubsystem->GetFlightHud())
 			{
-				const float Reveal = FlightHud->GetHudReveal();
-				// A retainer applies an inherited opacity twice (SRetainerWidget), so with the tilt on the fade goes on the box's content.
-				const bool bFadeInsideTilt = MeterTilt && MeterTilt->bTiltEnabled;
-				SetRenderOpacity(bFadeInsideTilt ? 1.f : Reveal);
-				SpeedMeter->SetRenderOpacity(bFadeInsideTilt ? Reveal : 1.f);
+				ApplyReveal(FlightHud->GetHudReveal());
 			}
 		}
 	}
+	FeedShiftCards();
 	if (DestinationArrow)
 	{
 		DestinationArrow->Refresh(InDeltaTime);
@@ -149,6 +148,42 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		const bool bGhostFlying = Combo && Combo->IsGhostFlying();
 		ScoreViewModel->SetScore(SKKBHudScore::ShownTarget(LastScoreDrain.Snapshot.TotalScore, ScoreViewModel->GetScore(), bGhostFlying));
 		FeedCarriedOrder(*Ship, InDeltaTime);
+	}
+}
+
+void USKKBHudWidget::ApplyReveal(float Reveal)
+{
+	// The speed meter is the tilt box's content: a retainer applies an inherited opacity twice (SRetainerWidget), so the fade goes on the content.
+	if (MissionBar)
+	{
+		MissionBar->HudReveal = Reveal;
+	}
+	for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
+		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(WaypointLayer), static_cast<UWidget*>(DestinationArrow), static_cast<UWidget*>(SpeedMeter) })
+	{
+		if (Panel)
+		{
+			Panel->SetRenderOpacity(Reveal);
+		}
+	}
+}
+
+void USKKBHudWidget::FeedShiftCards()
+{
+	const ASKKBGameState* GameState = GetWorld() ? GetWorld()->GetGameState<ASKKBGameState>() : nullptr;
+	const UGameRoundClockComponent* Clock = GameState ? GameState->GetGameRoundClock() : nullptr;
+	if (ShiftStart)
+	{
+		ShiftStart->Apply(Clock ? Clock->GetIntroAgeS() : TOptional<float>(), Clock ? Clock->GetRoundDurationS() : 0.f);
+	}
+	if (ShiftEnd)
+	{
+		TOptional<float> EndAgeS;
+		if (Clock && Clock->GetEndAgeS().IsSet())
+		{
+			EndAgeS = Clock->GetEndAgeS().GetValue() - ShiftEndDelayS;
+		}
+		ShiftEnd->Apply(EndAgeS, Clock ? Clock->GetRoundDurationS() : 0.f);
 	}
 }
 

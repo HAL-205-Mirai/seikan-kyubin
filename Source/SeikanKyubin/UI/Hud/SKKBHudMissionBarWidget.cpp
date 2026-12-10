@@ -78,7 +78,7 @@ void USKKBHudMissionBarWidget::ApplyFrame(const FSKKBHudMissionFrame& Frame, flo
 		return;
 	}
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-	SetRenderOpacity(Opacity);
+	SetRenderOpacity(Opacity * HudReveal);
 	SetRenderTranslation(FVector2D(0., Fade.SlideY()));
 
 	const float Condition01 = Shown.bFailed ? 0.f : Shown.Condition01;

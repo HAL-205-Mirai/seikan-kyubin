@@ -27,6 +27,9 @@ public:
 
 	void ApplyFrame(const FSKKBHudMissionFrame& Frame, float DeltaSeconds);
 
+	/** The HUD's reveal, multiplied into the bar's own fade. */
+	float HudReveal = 1.f;
+
 	/** How many ranks the bar shows; rank i of N sits at (i + 1) / N of the way to the objective's target. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Rank", meta = (ClampMin = "1", ClampMax = "3"))
 	int32 RankCount = 1;

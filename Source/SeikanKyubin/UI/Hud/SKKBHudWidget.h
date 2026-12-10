@@ -13,6 +13,7 @@ class USKKBHudMissionBarWidget;
 class USKKBHudOrderTicketWidget;
 class USKKBHudScoreViewModel;
 class USKKBHudScoreWidget;
+class USKKBHudShiftCardWidget;
 class USKKBHudTimeViewModel;
 class USKKBHudWaypointLayerWidget;
 class USKKBSpeedMeterViewModel;
@@ -39,6 +40,8 @@ public:
 
 	/** Sets the meter tilt's perspective for the speed and redraws the tilt. */
 	void RefreshMeterTilt(float SpeedMs) const;
+
+	float GetShiftEndDelayS() const { return ShiftEndDelayS; }
 
 protected:
 	/** The speed meter tilt's field of view in degrees by the ship's speed in m/s. A wider one makes the perspective stronger. */
@@ -73,12 +76,26 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudDestinationArrowWidget> DestinationArrow;
 
+	/** The round's start card, shown during the opening. */
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudShiftCardWidget> ShiftStart;
+
+	/** The round's end card, shown after the HUD has hidden. */
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudShiftCardWidget> ShiftEnd;
+
+	/** The end card starts this long after the round's end, when the HUD has hidden. */
+	UPROPERTY(EditAnywhere, Category="Hud", meta=(ClampMin="0.0", Units="s"))
+	float ShiftEndDelayS = 1.f;
+
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
 private:
 	void FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeconds);
+	void FeedShiftCards();
+	void ApplyReveal(float Reveal);
 
 	FSKKBHudOrderTracker OrderTracker;
 
