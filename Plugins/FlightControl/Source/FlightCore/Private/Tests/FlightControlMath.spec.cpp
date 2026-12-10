@@ -484,6 +484,20 @@ void FFlightControlMathSpec::Define()
 			TestTrue(TEXT("state untouched"), Drift.ChargeSeconds == 1.5f && Drift.bDrifting && Drift.BoostRemaining == 0.3f && Drift.BoostPower == 0.4f
 				&& Drift.GripLossRemaining == 0.2f && Drift.DriftTransitions == 2 && Drift.BoostCount == 1 && Drift.bHandbrakeHeld);
 		});
+		It("does nothing at a non-finite Dt and leaves the drift state alone", [this]()
+		{
+			for (const float Dt : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity() })
+			{
+				const FString What = FString::Printf(TEXT("Dt %f"), Dt);
+				ResetDrift();
+				Drift.ChargeSeconds = 1.5f;
+				Drift.bDrifting = true;
+				const FVector Out = FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, FVector(50.0, 40.0, -10.0) * FlightCoreMath::CmPerMeter, Cmd(1.f, true), false, C, Dt);
+				TestTrue(*(What + TEXT(": no accel")), Out.IsZero());
+				FlightControlMath::UpdateDrift(Drift, FVector(50.0, 40.0, -10.0), FVector::ForwardVector, Cmd(1.f, true), false, C, Dt);
+				TestTrue(*(What + TEXT(": state untouched")), Drift.ChargeSeconds == 1.5f && Drift.bDrifting);
+			}
+		});
 		It("charges the same when TopSpeed is zero, without a NaN", [this]()
 		{
 			C.TopSpeed = 0.f;

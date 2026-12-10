@@ -620,6 +620,27 @@ void FFlightShipDriftSpec::Define()
 		ExpectRestedTelemetry(TEXT("after a tick without input"));
 	});
 
+	It("the drift telemetry's charge is the reported charge seconds over three levels", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		FFlightControlParams Control;
+		Ship->GetEffectiveControlParams(Control);
+		const float SecondsPerLevel = Control.DriftSecondsPerLevel;
+		const TArray<TPair<float, float>> Cases = { { 1.f, 1.f / 3.f }, { 2.f, 2.f / 3.f }, { 3.f, 1.f } };
+		for (const TPair<float, float>& Case : Cases)
+		{
+			FFlightDriftState State;
+			State.bDrifting = true;
+			State.ChargeSeconds = Case.Key * SecondsPerLevel;
+			InjectSnapshot(State, 0);
+			TickShip(0.016f);
+			TestEqual(*FString::Printf(TEXT("charge at %.0f levels"), Case.Key), Ship->GetTelemetry().DriftCharge, Case.Value, 1e-5f);
+		}
+	});
+
 	It("the telemetry's handbrake follows a blocked handbrake", [this]()
 	{
 		if (!Ship)

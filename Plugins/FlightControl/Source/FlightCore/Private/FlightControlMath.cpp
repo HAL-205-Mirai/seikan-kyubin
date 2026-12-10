@@ -117,7 +117,7 @@ namespace FlightControlMath
 
 	void UpdateDrift(FFlightDriftState& S, const FVector& VelocityMs, const FVector& Nose, const FFlightCommand& Cmd, bool bHandbrakeCancelled, const FFlightControlParams& C, float Dt)
 	{
-		if (Dt <= 0.f)
+		if (!(Dt > 0.f) || !FMath::IsFinite(Dt))
 		{
 			return;
 		}
@@ -317,7 +317,7 @@ namespace FlightControlMath
 
 	FVector LinearAccelWorld(FFlightDriftState& S, const FQuat& ControlWorld, const FVector& VelocityCmS, const FFlightCommand& Cmd, bool bHandbrakeCancelled, const FFlightControlParams& C, float Dt)
 	{
-		if (Dt <= UE_KINDA_SMALL_NUMBER)
+		if (!(Dt > UE_KINDA_SMALL_NUMBER) || !FMath::IsFinite(Dt))
 		{
 			return FVector::ZeroVector;
 		}

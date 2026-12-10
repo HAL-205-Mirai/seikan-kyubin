@@ -134,7 +134,7 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
 - **Control** (`FFlightControlParams`) — speed (`Acceleration`, `Deceleration`, `TopSpeed`,
   `AfterburnerMultiplier`, `AlignGain`, `ContactGripLossSeconds`), turn (`TurnRate`, `PitchRate`, `bInvertPitch`,
   `ControlInterpSpeed`, `MaxAngularAccel`, `AutoLevelGain`, `MaxPitch`, `PitchLimitGain`), the drift (the `Drift…`
-  values: turn multiplier, steer rate, align gain, charge rate, min and max speed, min slip, boost charge, seconds,
+  values: turn multiplier, steer rate, align gain, seconds per level, min and max speed, min slip, boost seconds,
   acceleration and speed — listed in [Drift](#drift)), the model tilt (`MaxVisualRoll`, `MaxVisualPitch`,
   `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free look, the chase
   camera: `bChaseCamera`, the inertia (`CameraPositionDamping`, `CameraLookLagSpeed`, `CameraLookDamping`,
