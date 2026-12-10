@@ -15,6 +15,10 @@ float StartFadeSeconds(const FSKKBBgmTrack& Track)
 {
 	return Track.bFade ? Track.FadeSeconds : 0.f;
 }
+
+// -60 dB: inaudible, above au.WaveInstanceMinVolume (1e-4) so the source is not virtualized, and not zero, which
+// UAudioComponent::AdjustVolume treats as a fade-out that stops the sound (AdjustVolumeInternal).
+constexpr float PausedViewVolume = 0.001f;
 }
 
 USKKBBgmComponent::USKKBBgmComponent()
@@ -50,6 +54,7 @@ void USKKBBgmComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		}
 	}
 	SetGamePaused(GetWorld()->IsPaused());
+	AdvancePauseFade(DeltaTime);
 }
 
 void USKKBBgmComponent::SetView(FName View)
@@ -67,7 +72,7 @@ void USKKBBgmComponent::SetView(FName View)
 		UE_LOG(LogSKKBBgm, Verbose, TEXT("%s -> %s"), *View.ToString(), *GetNameSafe(ViewTrack.Sound));
 		if (ViewTrack.Sound)
 		{
-			ViewLayer = StartLayer(ViewTrack, bPauseMusicActive ? 0.f : Profile.Volume, StartFadeSeconds(ViewTrack));
+			ViewLayer = StartViewLayer(StartFadeSeconds(ViewTrack));
 		}
 	}
 	else
@@ -99,7 +104,9 @@ void USKKBBgmComponent::SetGamePaused(bool bPaused)
 
 	if (bPaused)
 	{
-		FadeViewLayerTo(0.f);
+		FadeViewLayerTo(PausedViewVolume);
+		ViewLayerPausesInS = StartFadeSeconds(ViewTrack);
+		AdvancePauseFade(0.f);
 		if (Profile.PauseMusic.Sound)
 		{
 			PauseLayer = StartLayer(Profile.PauseMusic, Profile.Volume, StartFadeSeconds(Profile.PauseMusic));
@@ -108,8 +115,40 @@ void USKKBBgmComponent::SetGamePaused(bool bPaused)
 	else
 	{
 		EndLayer(PauseLayer, Profile.PauseMusic);
+		ViewLayerPausesInS.Reset();
+		if (ViewLayer)
+		{
+			ViewLayer->SetPaused(false);
+		}
 		FadeViewLayerTo(Profile.Volume);
 	}
+}
+
+void USKKBBgmComponent::AdvancePauseFade(float DeltaSeconds)
+{
+	if (!ViewLayerPausesInS.IsSet())
+	{
+		return;
+	}
+	ViewLayerPausesInS = *ViewLayerPausesInS - DeltaSeconds;
+	if (*ViewLayerPausesInS <= 0.f)
+	{
+		ViewLayerPausesInS.Reset();
+		if (ViewLayer)
+		{
+			ViewLayer->SetPaused(true);
+		}
+	}
+}
+
+UAudioComponent* USKKBBgmComponent::StartViewLayer(float FadeInSeconds)
+{
+	UAudioComponent* Layer = StartLayer(ViewTrack, bPauseMusicActive ? PausedViewVolume : USKKBBgmProfile::Get().Volume, FadeInSeconds);
+	if (Layer && bPauseMusicActive)
+	{
+		Layer->SetPaused(true);
+	}
+	return Layer;
 }
 
 UAudioComponent* USKKBBgmComponent::StartLayer(const FSKKBBgmTrack& Track, float VolumeLevel, float FadeInSeconds)
@@ -155,7 +194,7 @@ void USKKBBgmComponent::HandlePlaybackPercent(const UAudioComponent* Layer, cons
 	UE_LOG(LogSKKBBgm, Verbose, TEXT("next pass of %s, crossfade %.1f s"), *GetNameSafe(Track.Sound), CrossfadeSeconds);
 	TObjectPtr<UAudioComponent>& Current = bIsViewLayer ? ViewLayer : PauseLayer;
 	Current->FadeOut(CrossfadeSeconds, 0.f);
-	Current = StartLayer(Track, bIsViewLayer && bPauseMusicActive ? 0.f : Profile.Volume, CrossfadeSeconds);
+	Current = bIsViewLayer ? StartViewLayer(CrossfadeSeconds) : StartLayer(Track, Profile.Volume, CrossfadeSeconds);
 	if (bIsViewLayer && Current)
 	{
 		Current->SetStringParameter(TEXT("View"), CurrentView.ToString());
@@ -166,7 +205,8 @@ void USKKBBgmComponent::EndLayer(TObjectPtr<UAudioComponent>& Layer, const FSKKB
 {
 	if (Layer)
 	{
-		if (Track.bFade && Track.FadeSeconds > 0.f)
+		// A paused layer is already silent: it needs no fade.
+		if (Track.bFade && Track.FadeSeconds > 0.f && !Layer->bIsPaused)
 		{
 			Layer->FadeOut(Track.FadeSeconds, 0.f);
 		}

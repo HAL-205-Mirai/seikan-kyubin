@@ -27,12 +27,18 @@ public:
 	/** The game is paused and the profile switches to the pause music. */
 	bool IsPauseMusicActive() const { return bPauseMusicActive; }
 
+	/** Pauses the view layer once its fade toward silence has run; TickComponent calls it with the frame time. */
+	void AdvancePauseFade(float DeltaSeconds);
+
+	UAudioComponent* GetViewLayer() const { return ViewLayer; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
 	UAudioComponent* StartLayer(const FSKKBBgmTrack& Track, float VolumeLevel, float FadeInSeconds);
+	UAudioComponent* StartViewLayer(float FadeInSeconds);
 	void HandlePlaybackPercent(const UAudioComponent* Layer, const USoundWave* Wave, float PlaybackPercent);
 	void EndLayer(TObjectPtr<UAudioComponent>& Layer, const FSKKBBgmTrack& Track);
 	void FadeViewLayerTo(float VolumeLevel);
@@ -47,5 +53,6 @@ private:
 	FName CurrentView;
 	bool bGamePaused = false;
 	bool bPauseMusicActive = false;
+	TOptional<float> ViewLayerPausesInS;
 	TWeakObjectPtr<AViewFlowDirector> FlowDirector;
 };

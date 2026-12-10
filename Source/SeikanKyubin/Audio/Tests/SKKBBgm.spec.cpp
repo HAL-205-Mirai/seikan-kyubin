@@ -3,6 +3,8 @@
 #include "Audio/SKKBBgmComponent.h"
 #include "Audio/SKKBBgmProfile.h"
 #include "Audio/Tests/SKKBBgmProfileTestGuard.h"
+#include "Components/AudioComponent.h"
+#include "Engine/World.h"
 #include "Sound/SoundWave.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -10,6 +12,7 @@
 BEGIN_DEFINE_SPEC(FSKKBBgmSpec, "SKKB.Bgm",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 	TUniquePtr<FSKKBBgmProfileTestGuard> Guard;
+	UWorld* World = nullptr;
 	TObjectPtr<USKKBBgmComponent> Bgm;
 	TObjectPtr<USoundBase> Title;
 	TObjectPtr<USoundBase> Gameplay;
@@ -94,6 +97,71 @@ void FSKKBBgmSpec::Define()
 			TestTrue(TEXT("view updated while paused"), Bgm->GetViewMusic() == Title);
 			Bgm->SetGamePaused(false);
 			TestFalse(TEXT("pause music off"), Bgm->IsPauseMusicActive());
+		});
+	});
+
+	Describe("pause with audio", [this]()
+	{
+		BeforeEach([this]()
+		{
+			World = UWorld::CreateWorld(EWorldType::Game, false);
+			AActor* Owner = World->SpawnActor<AActor>();
+			Bgm = NewObject<USKKBBgmComponent>(Owner);
+			Guard->Profile->bSwitchToPauseMusic = true;
+			FSKKBBgmTrack Track{LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/BGM/BGM_Gameplay.BGM_Gameplay"))};
+			Track.FadeSeconds = 1.f;
+			Guard->Profile->ViewMusic.Add(TEXT("gameplay"), Track);
+		});
+
+		AfterEach([this]()
+		{
+			if (UAudioComponent* Layer = Bgm->GetViewLayer())
+			{
+				Layer->Stop();
+			}
+			World->DestroyWorld(false);
+			World = nullptr;
+		});
+
+		It("keeps the view layer alive through a pause and resumes it", [this]()
+		{
+			Bgm->SetView(TEXT("gameplay"));
+			const UAudioComponent* Layer = Bgm->GetViewLayer();
+			if (!Layer)
+			{
+				AddError(TEXT("no view layer: this test needs an audio device"));
+				return;
+			}
+
+			Bgm->SetGamePaused(true);
+			TestTrue(TEXT("active while fading for the pause"), Layer->IsActive());
+			TestFalse(TEXT("fading toward silence is not a fade-out"), Layer->GetPlayState() == EAudioComponentPlayState::FadingOut);
+			TestFalse(TEXT("not paused before the fade ends"), static_cast<bool>(Layer->bIsPaused));
+			Bgm->AdvancePauseFade(1.1f);
+			TestTrue(TEXT("paused after the fade"), static_cast<bool>(Layer->bIsPaused));
+
+			Bgm->SetGamePaused(false);
+			TestTrue(TEXT("same layer after resume"), Bgm->GetViewLayer() == Layer);
+			TestTrue(TEXT("active after resume"), Layer->IsActive());
+			TestFalse(TEXT("playing after resume"), static_cast<bool>(Layer->bIsPaused));
+			TestFalse(TEXT("no fade-out after resume"), Layer->GetPlayState() == EAudioComponentPlayState::FadingOut);
+		});
+
+		It("starts a view layer paused while the pause music plays", [this]()
+		{
+			Bgm->SetGamePaused(true);
+			Bgm->SetView(TEXT("gameplay"));
+			const UAudioComponent* Layer = Bgm->GetViewLayer();
+			if (!Layer)
+			{
+				AddError(TEXT("no view layer: this test needs an audio device"));
+				return;
+			}
+			TestTrue(TEXT("paused"), static_cast<bool>(Layer->bIsPaused));
+			TestFalse(TEXT("not a fade-out"), Layer->GetPlayState() == EAudioComponentPlayState::FadingOut);
+			Bgm->SetGamePaused(false);
+			TestTrue(TEXT("active after resume"), Layer->IsActive());
+			TestFalse(TEXT("playing after resume"), static_cast<bool>(Layer->bIsPaused));
 		});
 	});
 
