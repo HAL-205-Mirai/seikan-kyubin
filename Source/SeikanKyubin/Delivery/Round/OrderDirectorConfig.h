@@ -17,7 +17,7 @@ struct FWeightedOrderStrategy
 	UPROPERTY(EditAnywhere, Instanced, Category="Orders")
 	TObjectPtr<UOrderStrategy> Strategy;
 
-	/** Chance of being picked, relative to the other entries of the same system; 0 is never picked by chance. */
+	/** Chance of being picked among this system's entries with the same cargo and objective; cargo and objective are drawn uniformly first, so a higher weight does not make a cargo appear more often. 0 is never picked by chance. */
 	UPROPERTY(EditAnywhere, Category="Orders", meta=(ClampMin="0"))
 	float Weight = 1.f;
 };
