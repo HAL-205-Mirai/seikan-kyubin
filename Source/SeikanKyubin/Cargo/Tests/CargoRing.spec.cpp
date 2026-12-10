@@ -13,6 +13,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Ship/SKKBShipPawn.h"
 
@@ -269,6 +271,16 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SKKB.Cargo.Ring",
 		}
 		Ring->StepRing(Ring->PickupBlendS + Ring->RespaceS + 0.1f);
 		return Ring;
+	}
+
+	/** A game state carrying a round clock, set as the world's. */
+	UGameRoundClockComponent* AddRoundClock()
+	{
+		AGameStateBase* GameState = World->SpawnActor<AGameStateBase>();
+		World->SetGameState(GameState);
+		UGameRoundClockComponent* RoundClock = NewObject<UGameRoundClockComponent>(GameState);
+		RoundClock->RegisterComponent();
+		return RoundClock;
 	}
 
 END_DEFINE_SPEC(FCargoRingSpec)
@@ -725,6 +737,72 @@ void FCargoRingSpec::Define()
 			TestEqual(TEXT("the picked-up cargo stays, at full size"), Ring->GetHeldCount(), 1);
 			TestEqual(TEXT("edge"), GetEdgeCm(Ring, 0), 50.0, 0.01);
 			TestTrue(TEXT("on the radius"), FMath::IsNearlyEqual(GetPlaceOnRing(Ring, 0).Size(), double(Ring->InnerRadiusCm), 0.01));
+		});
+
+		It("destroys its flying cargo on RemoveAllCargo and frees the receiver", [this]()
+		{
+			// Without initialised actors and a begun play, a destroyed actor never reaches EndPlay.
+			World->InitializeActorsForPlay(FURL());
+			ACargoRing* Ring = SpawnRingOf({ EPlanetColour::Red, EPlanetColour::Red });
+			UCargoReceiverComponent* Receiver = SpawnReceiver(GetAimAtRingDeg(Ring, 0.f), EPlanetColour::Red, 1);
+			TestTrue(TEXT("launched"), Ring->TryLaunchAt(*Receiver));
+			if (ACargoActor* Launched = GetLaunchedCargo(Ring))
+			{
+				Launched->DispatchBeginPlay();
+			}
+			Ring->RemoveAllCargo();
+			TestEqual(TEXT("no cargo flies"), CountCargoActors(), 0);
+			TestEqual(TEXT("in flight"), Receiver->InFlight, 0);
+			TestEqual(TEXT("satisfaction"), Receiver->Satisfaction, 0);
+		});
+
+		It("destroys its flying cargo on AbsorbAll and frees the receiver", [this]()
+		{
+			World->InitializeActorsForPlay(FURL());
+			ACargoRing* Ring = SpawnRingOf({ EPlanetColour::Red, EPlanetColour::Red });
+			UCargoReceiverComponent* Receiver = SpawnReceiver(GetAimAtRingDeg(Ring, 0.f), EPlanetColour::Red, 1);
+			TestTrue(TEXT("launched"), Ring->TryLaunchAt(*Receiver));
+			if (ACargoActor* Launched = GetLaunchedCargo(Ring))
+			{
+				Launched->DispatchBeginPlay();
+			}
+			Ring->AbsorbAll();
+			TestEqual(TEXT("no cargo flies"), CountCargoActors(), 0);
+			TestEqual(TEXT("in flight"), Receiver->InFlight, 0);
+			TestEqual(TEXT("satisfaction"), Receiver->Satisfaction, 0);
+		});
+	});
+
+	Describe("round", [this]()
+	{
+		It("refuses pickup and launch while the round opening plays, and takes them once it ends", [this]()
+		{
+			ACargoRing* Ring = SpawnRingOf({ EPlanetColour::Red });
+			UCargoReceiverComponent* Receiver = SpawnReceiver(GetAimAtRingDeg(Ring, 0.f), EPlanetColour::Red, 5);
+			UGameRoundClockComponent* RoundClock = AddRoundClock();
+			RoundClock->BeginRoundForTest(true, 1.f);
+
+			TestFalse(TEXT("pickup refused"), Ring->PickUp(MakeFreePickup(FVector(3000.0, 0.0, 0.0))));
+			TestFalse(TEXT("launch refused"), Ring->TryLaunchAt(*Receiver));
+			TestEqual(TEXT("nothing reserved"), Receiver->InFlight, 0);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 1);
+
+			RoundClock->AdvanceForTest(1.f);
+			TestTrue(TEXT("launch after the opening"), Ring->TryLaunchAt(*Receiver));
+			TestTrue(TEXT("pickup after the opening"), Ring->PickUp(MakeFreePickup(FVector(3000.0, 0.0, 0.0))));
+		});
+
+		It("refuses pickup and launch after the round ends", [this]()
+		{
+			ACargoRing* Ring = SpawnRingOf({ EPlanetColour::Red });
+			UCargoReceiverComponent* Receiver = SpawnReceiver(GetAimAtRingDeg(Ring, 0.f), EPlanetColour::Red, 5);
+			UGameRoundClockComponent* RoundClock = AddRoundClock();
+			RoundClock->BeginRoundForTest(true, 0.f);
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS());
+
+			TestFalse(TEXT("pickup refused"), Ring->PickUp(MakeFreePickup(FVector(3000.0, 0.0, 0.0))));
+			TestFalse(TEXT("launch refused"), Ring->TryLaunchAt(*Receiver));
+			TestEqual(TEXT("nothing reserved"), Receiver->InFlight, 0);
 		});
 	});
 

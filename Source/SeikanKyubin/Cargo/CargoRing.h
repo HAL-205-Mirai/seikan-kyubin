@@ -144,7 +144,7 @@ public:
 	/**
 	 * Launches the held cargo of Receiver's colour that sits nearest the receiver's direction on the ring, at once from
 	 * where it is drawn, and reserves its place at Receiver. False, and nothing changed, while the cooldown runs, when
-	 * no held cargo has that colour, or when Receiver accepts no more cargo.
+	 * no held cargo has that colour, when Receiver accepts no more cargo, or while the round is out of play.
 	 */
 	bool TryLaunchAt(UCargoReceiverComponent& Receiver);
 
@@ -159,7 +159,7 @@ public:
 	/**
 	 * Takes a cargo onto the ring: it joins after the last cargo of its definition, or as the last slot, and blends
 	 * from where its mesh is over PickupBlendS, while the ring keeps spinning. False, and nothing changed, when the ring
-	 * is full or locked.
+	 * is full or locked, or the round is out of play.
 	 */
 	bool PickUp(const FCargoPickup& Pickup);
 
@@ -173,13 +173,14 @@ public:
 
 	/**
 	 * Locks the ring and draws the held cargo into its centre over AbsorbDurationS: the spin speeds up while each
-	 * cargo's radius, height and size fall to zero, then the cargo are destroyed. A locked ring takes no pickup and no
-	 * launch until RemoveAllCargo. Does nothing on a locked ring.
+	 * cargo's radius, height and size fall to zero, then the cargo are destroyed. The cargo it launched that still fly
+	 * are destroyed at once. A locked ring takes no pickup and no launch until RemoveAllCargo. Does nothing on a locked
+	 * ring.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	void AbsorbAll();
 
-	/** Destroys every held cargo at once and unlocks the ring. */
+	/** Destroys every held cargo and every cargo it launched that still flies at once, and unlocks the ring. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	void RemoveAllCargo();
 
@@ -231,6 +232,10 @@ private:
 	/** Writes every slot's drawn transform into its kind's instanced mesh. */
 	void DrawCargo();
 	void ClearCargo();
+	/** Destroys the cargo this ring launched that still fly; their EndPlay releases each receiver's reservation. */
+	void DestroyFlyingCargo();
+	/** The round clock on the world's game state is in play; true without a game state or a clock. */
+	bool IsRoundInPlay() const;
 	void DrawSlotPlace(FCargoRingSlot& Slot);
 	int32 FindJoinIndex(const UCargoDefinition* Definition) const;
 	/** The largest edge that fits one cargo's arc on the inner radius now, blended while the ring re-spaces. */

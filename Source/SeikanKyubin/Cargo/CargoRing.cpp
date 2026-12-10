@@ -8,7 +8,10 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
+#include "GameRound/GameRoundClockComponent.h"
 
 namespace
 {
@@ -79,9 +82,15 @@ int32 ACargoRing::AddCargo(const int32 Count)
 	return ToAdd;
 }
 
+bool ACargoRing::IsRoundInPlay() const
+{
+	const AGameStateBase* GameState = GetWorld()->GetGameState();
+	return !GameState || UGameRoundClockComponent::IsRoundInPlayOn(*GameState);
+}
+
 bool ACargoRing::PickUp(const FCargoPickup& Pickup)
 {
-	if (bLocked || IsFull())
+	if (bLocked || IsFull() || !IsRoundInPlay())
 	{
 		return false;
 	}
@@ -121,6 +130,7 @@ void ACargoRing::AbsorbAll()
 	}
 	bLocked = true;
 	AbsorbElapsedS = 0.f;
+	DestroyFlyingCargo();
 }
 
 void ACargoRing::RemoveAllCargo()
@@ -128,6 +138,18 @@ void ACargoRing::RemoveAllCargo()
 	ClearCargo();
 	AbsorbElapsedS.Reset();
 	bLocked = false;
+	DestroyFlyingCargo();
+}
+
+void ACargoRing::DestroyFlyingCargo()
+{
+	for (ACargoActor* Cargo : TActorRange<ACargoActor>(GetWorld()))
+	{
+		if (Cargo->GetOwner() == this && Cargo->GetState() == ECargoState::Flying)
+		{
+			Cargo->Destroy();
+		}
+	}
 }
 
 void ACargoRing::ClearCargo()
@@ -228,7 +250,7 @@ bool ACargoRing::HasCargoOf(const EPlanetColour Colour) const
 bool ACargoRing::TryLaunchAt(UCargoReceiverComponent& Receiver)
 {
 	UWorld* World = GetWorld();
-	if (bLocked || !IsLaunchReady() || !World || !CargoClass)
+	if (bLocked || !IsLaunchReady() || !World || !CargoClass || !IsRoundInPlay())
 	{
 		return false;
 	}
