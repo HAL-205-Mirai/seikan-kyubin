@@ -30,4 +30,8 @@ namespace FlightCoreLimits
 	inline constexpr float MaxCameraRoll = 45.f;
 	/** Ceiling for FFlightControlParams::CameraSpeedTiltDeg: the chase camera's speed tilt keeps the ship in view. */
 	inline constexpr float MaxCameraSpeedTilt = 30.f;
+	/** Charge levels of a drift; the release boost's power is level / DriftChargeLevels. */
+	inline constexpr int32 DriftChargeLevels = 3;
+	/** Floor for FFlightControlParams::DriftSecondsPerLevel. */
+	inline constexpr float MinDriftSecondsPerLevel = 0.05f;
 }

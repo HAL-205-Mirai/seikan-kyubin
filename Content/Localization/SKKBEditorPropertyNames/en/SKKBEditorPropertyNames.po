@@ -545,13 +545,6 @@ msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostAccel"
 msgid "Drift Boost Accel"
 msgstr "Drift Boost Accel"
 
-#. Key:	FlightControlParams:DriftBoostMinCharge
-#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostMinCharge"
-msgid "Drift Boost Min Charge"
-msgstr "Drift Boost Min Charge"
-
 #. Key:	FlightControlParams:DriftBoostSeconds
 #. SourceLocation:	Meta-data for key DisplayName of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -565,13 +558,6 @@ msgstr "Drift Boost Seconds"
 msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostSpeed"
 msgid "Drift Boost Speed"
 msgstr "Drift Boost Speed"
-
-#. Key:	FlightControlParams:DriftChargeRate
-#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftChargeRate"
-msgid "Drift Charge Rate"
-msgstr "Drift Charge Rate"
 
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -593,6 +579,13 @@ msgstr "Drift Min Slip"
 msgctxt "UObjectDisplayNames,FlightControlParams:DriftMinSpeed"
 msgid "Drift Min Speed"
 msgstr "Drift Min Speed"
+
+#. Key:	FlightControlParams:DriftSecondsPerLevel
+#. SourceLocation:	Meta-data for key DisplayName of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftSecondsPerLevel"
+msgid "Drift Seconds Per Level"
+msgstr "Drift Seconds Per Level"
 
 #. Key:	FlightControlParams:DriftSteerRate
 #. SourceLocation:	Meta-data for key DisplayName of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

@@ -41,13 +41,13 @@ BEGIN_DEFINE_SPEC(FFlightShipDriftSpec, "FlightControl.Ship.Drift",
 		Ship->DriftSnapshot.Generation = Generation;
 	}
 
-	/** A snapshot counting DriftEdges drift edges and Boosts boosts of BoostCharge, as Generation. */
-	void InjectSnapshot(uint32 Generation, int32 DriftEdges, int32 Boosts = 0, float BoostCharge = 0.f)
+	/** A snapshot counting DriftEdges drift edges and Boosts boosts of BoostLevel, as Generation. */
+	void InjectSnapshot(uint32 Generation, int32 DriftEdges, int32 Boosts = 0, int32 BoostLevel = 0)
 	{
 		FFlightDriftState State;
 		State.DriftTransitions = DriftEdges;
 		State.BoostCount = Boosts;
-		State.LastBoostCharge = BoostCharge;
+		State.LastBoostLevel = BoostLevel;
 		InjectSnapshot(State, Generation);
 	}
 
@@ -263,7 +263,7 @@ void FFlightShipDriftSpec::Define()
 		FFlightDriftState State;
 		State.DriftTransitions = 1;
 		State.BoostCount = 1;
-		State.LastBoostCharge = 0.9f;
+		State.LastBoostLevel = 2;
 		InjectSnapshot(State, 0);
 		Listener->ResetTarget = Ship;
 		Listener->bResetOnBoost = true;
@@ -271,7 +271,7 @@ void FFlightShipDriftSpec::Define()
 		// The boost's handler reset the flight: the reset closed the reported drift, and the batch had nothing
 		// before or after the boost to send.
 		ExpectEventOrder(TEXT("the boost handler's reset"), { TEXT("boost"), TEXT("drift off"), TEXT("reset") });
-		TestEqual(TEXT("the boost's charge"), Listener->LastBoostCharge, 0.9f);
+		TestEqual(TEXT("the boost's level"), Listener->LastBoostLevel, 2);
 	});
 
 	It("a drift handler's reset reaches every observer as true, false, reset, and nothing after", [this]()
@@ -566,11 +566,11 @@ void FFlightShipDriftSpec::Define()
 		State.bDrifting = true;
 		State.DriftTransitions = 1;
 		State.bHandbrakeHeld = true;
-		State.Charge = 0.5f;
+		State.ChargeSeconds = 1.5f;
 		FlightControlMath::LinearAccelWorld(State, FQuat::Identity, FVector(0.0, 30.0, 0.0) * FlightCoreMath::CmPerMeter,
 			Stored.Command, Stored.bHandbrakeCancelled, Stored.ControlParams, 1.f / 120.f);
 		TestEqual(TEXT("no boost counted"), State.BoostCount, 0);
-		TestEqual(TEXT("the charge is gone"), State.Charge, 0.f, 1e-6f);
+		TestEqual(TEXT("the charge is gone"), State.ChargeSeconds, 0.f, 1e-6f);
 		TestFalse(TEXT("the drift is off"), State.bDrifting);
 	});
 

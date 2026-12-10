@@ -384,7 +384,7 @@ void FSKKBSfxSpec::Define()
 
 		It("requests the drift boost", [this]()
 		{
-			Ship->OnDriftBoost.Broadcast(0.5f);
+			Ship->OnDriftBoost.Broadcast(1);
 			ExpectIds(TEXT("boost"), {TEXT("Ship.DriftBoost")});
 		});
 

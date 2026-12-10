@@ -91,7 +91,7 @@ struct FLIGHTCORE_API FFlightTelemetry
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	bool bDrifting = false;
 
-	/** The released handbrake's boost charge, 0-1. */
+	/** The drift charge fraction, 0-1: ChargeSeconds / (3 x DriftSecondsPerLevel). */
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	float DriftCharge = 0.f;
 

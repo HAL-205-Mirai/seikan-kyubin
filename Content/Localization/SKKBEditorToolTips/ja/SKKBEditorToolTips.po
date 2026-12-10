@@ -468,13 +468,6 @@ msgctxt "UObjectToolTips,FlightControlParams:DriftBoostAccel"
 msgid "Release boost: speed gained per second at full boost power, m/s^2."
 msgstr "離したときのブースト：ブースト全力で1秒あたりに増える速度（m/s²）。"
 
-#. Key:	FlightControlParams:DriftBoostMinCharge
-#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftBoostMinCharge"
-msgid "Least charge a released handbrake grants its boost from, 0-1; a release still needs a charge above 0, so 0 grants none."
-msgstr "ハンドブレーキを離したとき、ブーストが発生する最小チャージ量（0〜1）。チャージが0より大きい必要があるため、0 ではブーストは発生しません。"
-
 #. Key:	FlightControlParams:DriftBoostSeconds
 #. SourceLocation:	Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -488,13 +481,6 @@ msgstr "離したときのブーストの持続時間（秒）。"
 msgctxt "UObjectToolTips,FlightControlParams:DriftBoostSpeed"
 msgid "Speed cap during a release boost, m/s."
 msgstr "離したときのブースト中の速度上限（m/s）。"
-
-#. Key:	FlightControlParams:DriftChargeRate
-#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftChargeRate"
-msgid "How fast the release boost charges while drifting and thrusting, 1/s."
-msgstr "ドリフトしながら推力を入れているときにブーストのチャージがたまる速さ（1/秒）。"
 
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -514,8 +500,15 @@ msgstr "この横滑り角以上でハンドブレーキ中がドリフトと判
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:DriftMinSpeed"
-msgid "Drifting needs more than this; a release boosts only above it, m/s."
-msgstr "これより速いときだけドリフトできます。離したときのブーストも、この速度を超えている場合にだけ発生します（m/s）。"
+msgid "Drifting needs more than this, m/s."
+msgstr ""
+
+#. Key:	FlightControlParams:DriftSecondsPerLevel
+#. SourceLocation:	Meta-data for key ToolTip of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftSecondsPerLevel"
+msgid "Seconds of drift (handbrake held, slipping, thrusting) per charge level; three levels, the release boost's power is level / 3."
+msgstr "ドリフト（ハンドブレーキ中・横滑り中・スロットル中）が1段階のチャージに必要な秒数。段階は3つで、離したときのブースト威力は段階 / 3 です。"
 
 #. Key:	FlightControlParams:DriftSteerRate
 #. SourceLocation:	Meta-data for key ToolTip of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

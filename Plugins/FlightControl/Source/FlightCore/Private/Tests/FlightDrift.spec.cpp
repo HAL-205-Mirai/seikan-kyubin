@@ -93,17 +93,36 @@ BEGIN_DEFINE_SPEC(FFlightDriftSpec, "FlightControl.Core.FlightDrift",
 		// backward split, which a slide that topped out under 90 deg would never exercise.
 		TestTrue(*(What + FString::Printf(TEXT("slip %.4f in (90, %.0f]"), Slip, SlipTop)), Slip > 90.0 && Slip <= SlipTop);
 		TestTrue(*(What + TEXT("drifting")), Drift.bDrifting);
-		TestTrue(*(What + FString::Printf(TEXT("charge %.4f > 0.9"), Drift.Charge)), Drift.Charge > 0.9f);
+		TestTrue(*(What + FString::Printf(TEXT("charge %.4f s over 1.5"), Drift.ChargeSeconds)), Drift.ChargeSeconds > 1.5f);
 		TestTrue(*(What + FString::Printf(TEXT("speed %.4f in (70, 80.5]"), SpeedMs())), SpeedMs() > 70.0 && SpeedMs() <= 80.5);
 		return Slip;
 	}
 
-	/** A's 2.5 s of drift at Dt, then one release step with the thrust held (or without, per Thrust). */
-	void SlideAndRelease(float Dt, float ReleaseThrust = 1.f, bool bCancelled = false)
+	/** A's SlideSeconds of drift at Dt (3.5 s reaches level 3), then one release step with the thrust held (or without, per Thrust). */
+	void SlideAndRelease(float Dt, float ReleaseThrust = 1.f, bool bCancelled = false, float SlideSeconds = 2.5f)
 	{
 		ResetShip(120.f);
-		Run(1.f, 1.f, true, 2.5f, Dt);
+		Run(1.f, 1.f, true, SlideSeconds, Dt);
 		Step(Cmd(ReleaseThrust, 0.f, false), Dt, bCancelled);
+	}
+
+	/** Holds the handbrake for Seconds in 1/60 s steps of UpdateDrift alone, at a fixed slip (deg) and speed (m/s) against a +X nose. */
+	void HoldDrift(float Seconds, float SlipDegrees = 45.f, float SpeedMsValue = 40.f, float Thrust = 1.f)
+	{
+		const double SlipRadians = FMath::DegreesToRadians(static_cast<double>(SlipDegrees));
+		const FVector Velocity = FVector(FMath::Cos(SlipRadians), FMath::Sin(SlipRadians), 0.0) * SpeedMsValue;
+		const float Dt = 1.f / 60.f;
+		const int32 Steps = FMath::RoundToInt(Seconds / Dt);
+		for (int32 Index = 0; Index < Steps; ++Index)
+		{
+			FlightControlMath::UpdateDrift(Drift, Velocity, FVector::ForwardVector, Cmd(Thrust, 0.f, true), false, C, Dt);
+		}
+	}
+
+	/** One step with the handbrake released, at a speed along the nose. */
+	void ReleaseHandbrake(float Thrust = 1.f, float SpeedMsValue = 40.f, bool bCancelled = false)
+	{
+		FlightControlMath::UpdateDrift(Drift, FVector(SpeedMsValue, 0.0, 0.0), FVector::ForwardVector, Cmd(Thrust, 0.f, false), bCancelled, C, 1.f / 60.f);
 	}
 
 	/** The It label's Hz prefix shared by the checks inside a timestep loop. */
@@ -138,11 +157,11 @@ void FFlightDriftSpec::Define()
 				SlideAndRelease(Dt);
 				const FString What = HzLabel(Dt);
 				TestTrue(*(What + FString::Printf(TEXT("boost remaining %.5f in (0, 0.6001]"), Drift.BoostRemaining)), Drift.BoostRemaining > 0.f && Drift.BoostRemaining <= 0.6001f);
-				TestTrue(*(What + FString::Printf(TEXT("boost power %.4f > 0.9"), Drift.BoostPower)), Drift.BoostPower > 0.9f);
-				TestEqual(*(What + TEXT("charge cleared")), Drift.Charge, 0.f);
+				TestTrue(*(What + FString::Printf(TEXT("boost power %.4f over 0.6"), Drift.BoostPower)), Drift.BoostPower > 0.6f);
+				TestEqual(*(What + TEXT("charge cleared")), Drift.ChargeSeconds, 0.f);
 				TestEqual(*(What + TEXT("boost count")), Drift.BoostCount, 1);
 				TestEqual(*(What + TEXT("drift transitions")), Drift.DriftTransitions, 2);
-				TestEqual(*(What + TEXT("last boost charge")), Drift.LastBoostCharge, Drift.BoostPower);
+				TestEqual(*(What + TEXT("last boost level")), Drift.BoostPower, static_cast<float>(Drift.LastBoostLevel) / 3.f);
 			}
 		});
 
@@ -150,7 +169,7 @@ void FFlightDriftSpec::Define()
 		{
 			for (const float Dt : { 1.f / 120.f, 1.f / 60.f })
 			{
-				SlideAndRelease(Dt);
+				SlideAndRelease(Dt, 1.f, false, 3.5f);
 				const int32 Steps = FMath::RoundToInt(0.5f / Dt) - 1;
 				for (int32 Index = 0; Index < Steps; ++Index)
 				{
@@ -167,7 +186,7 @@ void FFlightDriftSpec::Define()
 		{
 			for (const float Dt : { 1.f / 120.f, 1.f / 60.f })
 			{
-				SlideAndRelease(Dt);
+				SlideAndRelease(Dt, 1.f, false, 3.5f);
 				for (int32 Index = 0; Index < FMath::RoundToInt(0.5f / Dt) - 1; ++Index)
 				{
 					Step(Cmd(1.f, 0.f, false), Dt);
@@ -194,14 +213,129 @@ void FFlightDriftSpec::Define()
 				const FString What = HzLabel(Dt);
 				Run(0.f, 1.f, true, 0.5f, Dt);
 				TestTrue(*(What + TEXT("coasting still drifts")), Drift.bDrifting);
-				TestEqual(*(What + TEXT("coast charges nothing")), Drift.Charge, 0.f);
+				TestEqual(*(What + TEXT("coast charges nothing")), Drift.ChargeSeconds, 0.f);
 				Run(1.f, 1.f, true, 1.0f, Dt);
-				TestTrue(*(What + FString::Printf(TEXT("thrust charges, %.4f over 0.05"), Drift.Charge)), Drift.Charge > 0.05f);
-				const float Charged = Drift.Charge;
+				TestTrue(*(What + FString::Printf(TEXT("thrust charges one second, %.4f"), Drift.ChargeSeconds)), FMath::Abs(Drift.ChargeSeconds - 1.f) < 0.03f);
+				const float Charged = Drift.ChargeSeconds;
 				Run(0.f, 0.f, true, 0.5f, Dt);
 				TestTrue(*(What + TEXT("still drifting")), Drift.bDrifting);
-				TestTrue(*(What + FString::Printf(TEXT("charge held, %.6f against %.6f"), Drift.Charge, Charged)), FMath::Abs(Drift.Charge - Charged) <= 1e-5f);
+				TestTrue(*(What + FString::Printf(TEXT("charge held, %.6f against %.6f"), Drift.ChargeSeconds, Charged)), FMath::Abs(Drift.ChargeSeconds - Charged) <= 1e-5f);
 			}
+		});
+
+		It("0.99 s of drift is level 0 and a release grants nothing", [this]()
+		{
+			ResetShip(120.f);
+			HoldDrift(0.99f);
+			TestEqual(TEXT("level"), FlightDriftCharge::Level(Drift.ChargeSeconds, C.DriftSecondsPerLevel), 0);
+			ReleaseHandbrake();
+			TestEqual(TEXT("boost count"), Drift.BoostCount, 0);
+			TestEqual(TEXT("no boost timer"), Drift.BoostRemaining, 0.f);
+			TestEqual(TEXT("charge cleared"), Drift.ChargeSeconds, 0.f);
+		});
+
+		It("1, 2 and 3 s of drift release into levels 1, 2 and 3", [this]()
+		{
+			for (int32 Level = 1; Level <= 3; ++Level)
+			{
+				ResetShip(120.f);
+				HoldDrift(static_cast<float>(Level));
+				ReleaseHandbrake();
+				const FString What = FString::Printf(TEXT("level %d: "), Level);
+				TestEqual(*(What + TEXT("boost count")), Drift.BoostCount, 1);
+				TestEqual(*(What + TEXT("last boost level")), Drift.LastBoostLevel, Level);
+				TestEqual(*(What + TEXT("boost power")), Drift.BoostPower, static_cast<float>(Level) / 3.f);
+				TestEqual(*(What + TEXT("boost timer")), Drift.BoostRemaining, C.DriftBoostSeconds);
+				TestEqual(*(What + TEXT("charge cleared")), Drift.ChargeSeconds, 0.f);
+			}
+		});
+
+		It("10 s of drift holds level 3 with the charge capped at 3 s", [this]()
+		{
+			ResetShip(120.f);
+			HoldDrift(10.f);
+			TestEqual(TEXT("level"), FlightDriftCharge::Level(Drift.ChargeSeconds, C.DriftSecondsPerLevel), 3);
+			TestEqual(TEXT("charge capped"), Drift.ChargeSeconds, 3.f);
+			ReleaseHandbrake();
+			TestEqual(TEXT("last boost level"), Drift.LastBoostLevel, 3);
+		});
+
+		It("pauses the timer while the slip is under DriftMinSlip with the handbrake held", [this]()
+		{
+			ResetShip(120.f);
+			HoldDrift(0.6f);
+			const float Before = Drift.ChargeSeconds;
+			HoldDrift(0.5f, 2.f);
+			TestFalse(TEXT("not drifting in the straight"), Drift.bDrifting);
+			TestEqual(TEXT("timer paused"), Drift.ChargeSeconds, Before);
+			HoldDrift(0.6f);
+			ReleaseHandbrake();
+			TestEqual(TEXT("last boost level"), Drift.LastBoostLevel, 1);
+		});
+
+		It("pauses the timer while the thrust is released", [this]()
+		{
+			ResetShip(120.f);
+			HoldDrift(0.6f);
+			HoldDrift(0.5f, 45.f, 40.f, 0.f);
+			TestTrue(TEXT("still drifting"), Drift.bDrifting);
+			TestTrue(TEXT("timer paused"), FMath::Abs(Drift.ChargeSeconds - 0.6f) < 0.02f);
+		});
+
+		It("a release without thrust at level 3 boosts nothing and clears the charge", [this]()
+		{
+			ResetShip(120.f);
+			HoldDrift(3.f);
+			ReleaseHandbrake(0.f);
+			TestEqual(TEXT("boost count"), Drift.BoostCount, 0);
+			TestEqual(TEXT("no boost timer"), Drift.BoostRemaining, 0.f);
+			TestEqual(TEXT("charge cleared"), Drift.ChargeSeconds, 0.f);
+		});
+
+		It("a release under DriftMinSpeed at level 1 still boosts", [this]()
+		{
+			ResetShip(120.f);
+			HoldDrift(1.f);
+			ReleaseHandbrake(1.f, C.DriftMinSpeed * 0.5f);
+			TestEqual(TEXT("boost count"), Drift.BoostCount, 1);
+			TestEqual(TEXT("last boost level"), Drift.LastBoostLevel, 1);
+		});
+
+		It("a blocked handbrake at level 3 gives no boost and clears the charge", [this]()
+		{
+			ResetShip(120.f);
+			HoldDrift(3.f);
+			ReleaseHandbrake(1.f, 40.f, /*bCancelled=*/true);
+			TestEqual(TEXT("boost count"), Drift.BoostCount, 0);
+			TestEqual(TEXT("charge cleared"), Drift.ChargeSeconds, 0.f);
+		});
+
+		It("charges at the same rate at 20 and 80 deg of slip and at any speed", [this]()
+		{
+			float Charged[2] = { 0.f, 0.f };
+			int32 Levels[2] = { 0, 0 };
+			const float Slips[] = { 20.f, 80.f };
+			const float Speeds[] = { 20.f, 100.f };
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				ResetShip(120.f);
+				HoldDrift(1.f, Slips[Index], Speeds[Index]);
+				Charged[Index] = Drift.ChargeSeconds;
+				Levels[Index] = FlightDriftCharge::Level(Drift.ChargeSeconds, C.DriftSecondsPerLevel);
+			}
+			TestEqual(TEXT("20 deg level"), Levels[0], 1);
+			TestEqual(TEXT("80 deg level"), Levels[1], 1);
+			TestEqual(TEXT("same charge"), Charged[0], Charged[1]);
+		});
+
+		It("honours DriftSecondsPerLevel: 0.5 s per level reaches level 3 at 1.5 s", [this]()
+		{
+			C.DriftSecondsPerLevel = 0.5f;
+			ResetShip(120.f);
+			HoldDrift(1.5f);
+			TestEqual(TEXT("level"), FlightDriftCharge::Level(Drift.ChargeSeconds, C.DriftSecondsPerLevel), 3);
+			ReleaseHandbrake();
+			TestEqual(TEXT("boost power"), Drift.BoostPower, 1.f);
 		});
 
 		It("charges nothing on a straight handbrake line and does not drift", [this]()
@@ -212,7 +346,7 @@ void FFlightDriftSpec::Define()
 				Run(1.f, 0.f, true, 0.5f, Dt);
 				const FString What = HzLabel(Dt);
 				TestFalse(*(What + TEXT("straight handbrake is no drift")), Drift.bDrifting);
-				TestEqual(*(What + TEXT("charge")), Drift.Charge, 0.f);
+				TestEqual(*(What + TEXT("charge")), Drift.ChargeSeconds, 0.f);
 				TestTrue(*(What + FString::Printf(TEXT("speed %.4f under 115"), SpeedMs())), SpeedMs() < 115.0);
 			}
 		});
@@ -228,13 +362,13 @@ void FFlightDriftSpec::Define()
 				Run(1.f, 1.f, true, 1.5f, Dt);
 				const double Heading0 = VelHeadingDeg();
 				const double Slip0 = SlipDeg();
-				const float Charge0 = Drift.Charge;
+				const float Charge0 = Drift.ChargeSeconds;
 				const FString What = HzLabel(Dt);
 				TestTrue(*(What + FString::Printf(TEXT("mid-drift slip %.4f sane"), Slip0)), Slip0 > 45.0 && Slip0 < 70.0);
 				Run(1.f, 0.f, true, 0.5f, Dt);
 				TestTrue(*(What + FString::Printf(TEXT("path locked, heading moved %.5f"), FMath::Abs(VelHeadingDeg() - Heading0))), FMath::Abs(VelHeadingDeg() - Heading0) < 5.0);
 				TestTrue(*(What + FString::Printf(TEXT("slip %.4f not under %.4f"), SlipDeg(), Slip0)), SlipDeg() >= Slip0);
-				TestTrue(*(What + FString::Printf(TEXT("charge %.4f not under %.4f"), Drift.Charge, Charge0)), Drift.Charge >= Charge0);
+				TestTrue(*(What + FString::Printf(TEXT("charge %.4f not under %.4f"), Drift.ChargeSeconds, Charge0)), Drift.ChargeSeconds >= Charge0);
 			}
 		});
 
@@ -278,7 +412,7 @@ void FFlightDriftSpec::Define()
 				const FString What = HzLabel(Dt);
 				TestEqual(*(What + TEXT("no boost timer")), Drift.BoostRemaining, 0.f);
 				TestEqual(*(What + TEXT("no boost power")), Drift.BoostPower, 0.f);
-				TestEqual(*(What + TEXT("charge dropped")), Drift.Charge, 0.f);
+				TestEqual(*(What + TEXT("charge dropped")), Drift.ChargeSeconds, 0.f);
 				TestEqual(*(What + TEXT("boost count")), Drift.BoostCount, 0);
 				Run(1.f, 0.f, false, 0.5f, Dt);
 				TestEqual(*(What + TEXT("still no boost count")), Drift.BoostCount, 0);
@@ -286,7 +420,7 @@ void FFlightDriftSpec::Define()
 			}
 		});
 
-		It("releases below DriftMinSpeed without a boost", [this]()
+		It("releases below DriftMinSpeed with a boost", [this]()
 		{
 			for (const float Dt : { 1.f / 120.f, 1.f / 60.f })
 			{
@@ -300,45 +434,12 @@ void FFlightDriftSpec::Define()
 					Step(Coast, Dt);
 				}
 				TestTrue(*(What + FString::Printf(TEXT("coasted under 14.4, speed %.4f"), SpeedMs())), SpeedMs() < 14.4);
-				TestTrue(*(What + FString::Printf(TEXT("charge survived the coast, %.4f"), Drift.Charge)), Drift.Charge > 0.9f);
+				TestTrue(*(What + FString::Printf(TEXT("charge survived the coast, %.4f"), Drift.ChargeSeconds)), Drift.ChargeSeconds > 1.5f);
 				Step(Cmd(1.f, 0.f, false), Dt);
-				TestEqual(*(What + TEXT("no boost timer")), Drift.BoostRemaining, 0.f);
-				TestEqual(*(What + TEXT("boost count")), Drift.BoostCount, 0);
-				TestEqual(*(What + TEXT("charge cleared")), Drift.Charge, 0.f);
-			}
-		});
-
-		It("a release with a charge under DriftBoostMinCharge boosts nothing and spends the charge", [this]()
-		{
-			for (const float Dt : { 1.f / 120.f, 1.f / 60.f })
-			{
-				ResetShip(120.f);
-				Drift.bHandbrakeHeld = true;
-				Drift.bDrifting = true;
-				Drift.Charge = 0.10f;
-				Step(Cmd(1.f, 0.f, false), Dt);
-				const FString What = HzLabel(Dt);
-				TestTrue(*(What + TEXT("the charge was under the threshold")), 0.10f < C.DriftBoostMinCharge);
-				TestEqual(*(What + TEXT("boost count")), Drift.BoostCount, 0);
-				TestEqual(*(What + TEXT("no boost timer")), Drift.BoostRemaining, 0.f);
-				TestEqual(*(What + TEXT("charge cleared")), Drift.Charge, 0.f);
-			}
-		});
-
-		It("a release with exactly DriftBoostMinCharge boosts", [this]()
-		{
-			for (const float Dt : { 1.f / 120.f, 1.f / 60.f })
-			{
-				ResetShip(120.f);
-				Drift.bHandbrakeHeld = true;
-				Drift.bDrifting = true;
-				Drift.Charge = C.DriftBoostMinCharge;
-				Step(Cmd(1.f, 0.f, false), Dt);
-				const FString What = HzLabel(Dt);
+				TestTrue(*(What + TEXT("boost timer running")), Drift.BoostRemaining > 0.f);
 				TestEqual(*(What + TEXT("boost count")), Drift.BoostCount, 1);
-				TestTrue(*(What + FString::Printf(TEXT("boost timer %.5f running"), Drift.BoostRemaining)), Drift.BoostRemaining > 0.f);
-				TestEqual(*(What + TEXT("boost power is the charge")), Drift.BoostPower, C.DriftBoostMinCharge);
-				TestEqual(*(What + TEXT("charge cleared")), Drift.Charge, 0.f);
+				TestTrue(*(What + TEXT("level 2 or 3")), Drift.LastBoostLevel >= 2);
+				TestEqual(*(What + TEXT("charge cleared")), Drift.ChargeSeconds, 0.f);
 			}
 		});
 
@@ -347,7 +448,7 @@ void FFlightDriftSpec::Define()
 			SlideAndRelease(1.f / 120.f, 1.f, /*bCancelled=*/true);
 			TestEqual(TEXT("no boost timer"), Drift.BoostRemaining, 0.f);
 			TestEqual(TEXT("boost count"), Drift.BoostCount, 0);
-			TestEqual(TEXT("charge dropped"), Drift.Charge, 0.f);
+			TestEqual(TEXT("charge dropped"), Drift.ChargeSeconds, 0.f);
 			TestFalse(TEXT("no longer drifting"), Drift.bDrifting);
 		});
 	});

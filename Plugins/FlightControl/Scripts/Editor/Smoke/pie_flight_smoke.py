@@ -307,10 +307,10 @@ def evaluate(state):
                             and abs(s["stop"]["roll"]) < 3.0 and s["stop"]["ang_speed"] < 1.0
                             and abs(t["stop"]["visual_roll"]) < 2.0
                             and abs(t["stop"]["visual_pitch"]) < 2.0,
-        # A boost was due (the charge cleared DriftBoostMinCharge, 0.15, while drifting) and the block took it away: one
+        # A boost was due (the charge reached level 1, DriftCharge 1/3, while drifting) and the block took it away: one
         # drift end and no new boost across the blocked phase, the charge dropped and the handbrake silenced.
         "blocked_handbrake_cancels_the_drift_without_a_boost": s["drift_for_block"]["drifting"]
-                                                                and s["drift_for_block"]["drift_charge"] > 0.15
+                                                                and s["drift_for_block"]["drift_charge"] >= 0.33
                                                                 and ends.get("drift_blocked", {}).get("drift_off", 0)
                                                                     - ends.get("drift_for_block", {}).get("drift_off", 0) == 1
                                                                 and ends.get("drift_blocked", {}).get("boost", 0)

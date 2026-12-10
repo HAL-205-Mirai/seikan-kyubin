@@ -11,13 +11,13 @@ struct FLIGHTCORE_API FFlightDriftState
 	/** The handbrake has the ship drifting: fast enough over DriftMinSpeed and slipping at least DriftMinSlip. */
 	bool bDrifting = false;
 
-	/** The release boost's charge, 0-1: fills at DriftChargeRate while drifting and thrusting. */
-	float Charge = 0.f;
+	/** Seconds of drift charged (handbrake held, drifting, thrusting), capped at DriftChargeLevels x seconds per level. */
+	float ChargeSeconds = 0.f;
 
 	/** Seconds left of the release boost, s. */
 	float BoostRemaining = 0.f;
 
-	/** The release boost's power, 0-1: the charge it was granted with. */
+	/** The release boost's power, 0-1: the charge level it was granted with / DriftChargeLevels. */
 	float BoostPower = 0.f;
 
 	/** Seconds of lost grip left after the last hull impact, s. */
@@ -32,9 +32,19 @@ struct FLIGHTCORE_API FFlightDriftState
 	/** Release boosts started so far, counted within one Reset generation. */
 	int32 BoostCount = 0;
 
-	/** The charge the last boost was granted with; 0 before the first. */
-	float LastBoostCharge = 0.f;
+	/** The charge level the last boost was granted with; 0 before the first. */
+	int32 LastBoostLevel = 0;
 
 	/** Back to all zero / false (respawning, ResetTo): it clears the counters too. */
 	void Reset();
 };
+
+/** Charge level and fraction from the charged seconds; both floor the seconds per level at MinDriftSecondsPerLevel. */
+namespace FlightDriftCharge
+{
+	/** Whole levels reached, 0 to DriftChargeLevels. */
+	FLIGHTCORE_API int32 Level(float ChargeSeconds, float SecondsPerLevel);
+
+	/** ChargeSeconds / (DriftChargeLevels x SecondsPerLevel), 0-1. */
+	FLIGHTCORE_API float Fraction(float ChargeSeconds, float SecondsPerLevel);
+}

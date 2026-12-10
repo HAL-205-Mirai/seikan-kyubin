@@ -468,13 +468,6 @@ msgctxt "UObjectToolTips,FlightControlParams:DriftBoostAccel"
 msgid "Release boost: speed gained per second at full boost power, m/s^2."
 msgstr "Release boost: speed gained per second at full boost power, m/s^2."
 
-#. Key:	FlightControlParams:DriftBoostMinCharge
-#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftBoostMinCharge"
-msgid "Least charge a released handbrake grants its boost from, 0-1; a release still needs a charge above 0, so 0 grants none."
-msgstr "Least charge a released handbrake grants its boost from, 0-1; a release still needs a charge above 0, so 0 grants none."
-
 #. Key:	FlightControlParams:DriftBoostSeconds
 #. SourceLocation:	Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -488,13 +481,6 @@ msgstr "How long a release boost runs, s."
 msgctxt "UObjectToolTips,FlightControlParams:DriftBoostSpeed"
 msgid "Speed cap during a release boost, m/s."
 msgstr "Speed cap during a release boost, m/s."
-
-#. Key:	FlightControlParams:DriftChargeRate
-#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftChargeRate"
-msgid "How fast the release boost charges while drifting and thrusting, 1/s."
-msgstr "How fast the release boost charges while drifting and thrusting, 1/s."
 
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -514,8 +500,15 @@ msgstr "Sideslip angle at which the held handbrake counts as a drift, deg."
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:DriftMinSpeed"
-msgid "Drifting needs more than this; a release boosts only above it, m/s."
-msgstr "Drifting needs more than this; a release boosts only above it, m/s."
+msgid "Drifting needs more than this, m/s."
+msgstr "Drifting needs more than this, m/s."
+
+#. Key:	FlightControlParams:DriftSecondsPerLevel
+#. SourceLocation:	Meta-data for key ToolTip of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftSecondsPerLevel"
+msgid "Seconds of drift (handbrake held, slipping, thrusting) per charge level; three levels, the release boost's power is level / 3."
+msgstr "Seconds of drift (handbrake held, slipping, thrusting) per charge level; three levels, the release boost's power is level / 3."
 
 #. Key:	FlightControlParams:DriftSteerRate
 #. SourceLocation:	Meta-data for key ToolTip of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
