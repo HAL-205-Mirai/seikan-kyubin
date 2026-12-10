@@ -5,6 +5,7 @@
 #include "Curves/CurveFloat.h"
 #include "Score/SKKBScoreComponent.h"
 #include "UI/Hud/SKKBHudOrderFrame.h"
+#include "UI/Hud/SKKBHudToastQueue.h"
 #include "SKKBHudWidget.generated.h"
 
 class USKKBHudComboWidget;
@@ -14,6 +15,7 @@ class USKKBHudOrderTicketWidget;
 class USKKBHudScoreViewModel;
 class USKKBHudScoreWidget;
 class USKKBHudShiftCardWidget;
+class USKKBHudToastWidget;
 class USKKBHudTimeViewModel;
 class USKKBHudWaypointLayerWidget;
 class USKKBSpeedMeterViewModel;
@@ -43,6 +45,14 @@ public:
 	void RefreshMeterTilt(float SpeedMs) const;
 
 	float GetShiftEndDelayS() const { return ShiftEndDelayS; }
+
+	/** False without a toast, or when 10 messages already wait: the message is ignored. */
+	UFUNCTION(BlueprintCallable, Category="Hud")
+	bool PushToast(const FSKKBHudToastMessage& Message);
+
+	/** Bind OnDismiss here; null when the HUD has no toast. */
+	UFUNCTION(BlueprintPure, Category="Hud")
+	USKKBHudToastWidget* GetToast() const { return Toast; }
 
 protected:
 	/** The speed meter tilt's field of view in degrees by the ship's speed in m/s. A wider one makes the perspective stronger. */
@@ -77,6 +87,9 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudDestinationArrowWidget> DestinationArrow;
 
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudToastWidget> Toast;
+
 	/** The round's start card, shown during the opening. */
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudShiftCardWidget> ShiftStart;
@@ -84,6 +97,10 @@ protected:
 	/** The round's end card, shown after the HUD has hidden. */
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudShiftCardWidget> ShiftEnd;
+
+	/** Pushed when the ship picks up a special order; its icon is the cargo's. After its dismiss the MISSION bar's hints flash. */
+	UPROPERTY(EditAnywhere, Category="Hud|Toast")
+	FSKKBHudToastMessage SpecialOrderStartToast;
 
 	/** The end card starts this long after the round's end, when the HUD has hidden. */
 	UPROPERTY(EditAnywhere, Category="Hud", meta=(ClampMin="0.0", Units="s"))
@@ -98,6 +115,9 @@ private:
 	void FeedShiftCards();
 	void RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHudSound StartSound, EHudSound LandSound) const;
 	void ApplyReveal(float Reveal);
+
+	UFUNCTION()
+	void HandleToastDismissed(const FSKKBHudToastMessage& Message);
 
 	FSKKBHudOrderTracker OrderTracker;
 

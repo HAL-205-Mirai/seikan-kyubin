@@ -162,7 +162,7 @@ void FThemePaletteSpec::Define()
 
 		It("has every swatch and token when each token has a source", [this]()
 		{
-			TestEqual(TEXT("8 swatches and 19 tokens"), MakeValidPalette()->Resolve().Num(), 27);
+			TestEqual(TEXT("8 swatches and 20 tokens"), MakeValidPalette()->Resolve().Num(), 28);
 		});
 
 		It("has a surface colour for what cannot be used", [this]()

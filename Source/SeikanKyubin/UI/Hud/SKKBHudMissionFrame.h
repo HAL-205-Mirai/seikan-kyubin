@@ -96,6 +96,9 @@ namespace SKKBHudMission
 	/** A cleared objective shows Cleared only after its hint showed MinHintSeconds, so a pickup that clears at once still shows the hint. */
 	SEIKANKYUBIN_API bool IsClearedShown(bool bObjectiveCleared, float HintShownSeconds, float MinHintSeconds);
 
+	/** The hint texts flash Count times, PeriodS each; the first half of a period shows the flash colour. */
+	SEIKANKYUBIN_API bool IsHintFlashOn(float ElapsedS, int32 Count, float PeriodS);
+
 	/** The objective's row icon; null for none. */
 	SEIKANKYUBIN_API UTexture2D* ObjectiveIcon(EOrderObjective Objective, const FSKKBHudMissionObjectiveIcons& Icons);
 

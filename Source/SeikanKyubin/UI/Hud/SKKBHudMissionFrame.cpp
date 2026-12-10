@@ -142,6 +142,11 @@ bool SKKBHudMission::IsClearedShown(bool bObjectiveCleared, float HintShownSecon
 	return bObjectiveCleared && HintShownSeconds >= MinHintSeconds;
 }
 
+bool SKKBHudMission::IsHintFlashOn(float ElapsedS, int32 Count, float PeriodS)
+{
+	return PeriodS > 0.f && ElapsedS >= 0.f && ElapsedS < Count * PeriodS && FMath::Fmod(ElapsedS, PeriodS) < PeriodS * 0.5f;
+}
+
 UTexture2D* SKKBHudMission::ObjectiveIcon(EOrderObjective Objective, const FSKKBHudMissionObjectiveIcons& Icons)
 {
 	switch (Objective)

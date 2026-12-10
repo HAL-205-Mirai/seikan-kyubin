@@ -2298,6 +2298,7 @@ void FSKKBSfxSpec::Define()
 				{EHudSound::PerfectDeliveryBannerSlamStart, TEXT("Hud.PerfectDeliveryBannerSlamStart")},
 				{EHudSound::PerfectDeliveryBannerSlamLand, TEXT("Hud.PerfectDeliveryBannerSlamLand")},
 				{EHudSound::SettleGhostLand, TEXT("Hud.SettleGhostLand")},
+				{EHudSound::ToastShow, TEXT("Hud.ToastShow")},
 			};
 			for (const TPair<EHudSound, const TCHAR*>& Pair : Expected)
 			{

@@ -325,6 +325,17 @@ void FSKKBHudMissionFrameSpec::Define()
 		TestFalse(TEXT("not cleared"), SKKBHudMission::IsClearedShown(false, 5.f, 2.f));
 	});
 
+	It("flashes the hints on the first half of each period, for the count of periods", [this]()
+	{
+		TestTrue(TEXT("start"), SKKBHudMission::IsHintFlashOn(0.f, 3, 0.4f));
+		TestTrue(TEXT("first half"), SKKBHudMission::IsHintFlashOn(0.19f, 3, 0.4f));
+		TestFalse(TEXT("second half"), SKKBHudMission::IsHintFlashOn(0.21f, 3, 0.4f));
+		TestTrue(TEXT("third flash"), SKKBHudMission::IsHintFlashOn(0.9f, 3, 0.4f));
+		TestFalse(TEXT("after the third period"), SKKBHudMission::IsHintFlashOn(1.21f, 3, 0.4f));
+		TestFalse(TEXT("no count"), SKKBHudMission::IsHintFlashOn(0.f, 0, 0.4f));
+		TestFalse(TEXT("no period"), SKKBHudMission::IsHintFlashOn(0.f, 3, 0.f));
+	});
+
 	It("labels the ranks from the top of the ladder", [this]()
 	{
 		TestEqual(TEXT("1 shown: SSS"), SKKBHudMission::RankLabelIndex(0, 1, 3), 2);

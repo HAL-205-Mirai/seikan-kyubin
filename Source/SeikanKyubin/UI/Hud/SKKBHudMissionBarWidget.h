@@ -27,6 +27,9 @@ public:
 
 	void ApplyFrame(const FSKKBHudMissionFrame& Frame, float DeltaSeconds);
 
+	/** Flashes the docked condition text and the objective's hint in the flash colour; a hidden bar drops it. */
+	void FlashHints() { HintFlashElapsedS = 0.f; }
+
 	/** The HUD's reveal, multiplied into the bar's own fade. */
 	float HudReveal = 1.f;
 
@@ -76,6 +79,16 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Motion")
 	FSKKBHudMissionFade Fade;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Hint Flash")
+	FLinearColor HintFlashColour = FLinearColor::FromSRGBColor(FColor(0xE5, 0x39, 0x35));
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Hint Flash", meta = (ClampMin = "0"))
+	int32 HintFlashCount = 3;
+
+	/** One flash: the flash colour for the first half, the text's own colour for the second. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Hint Flash", meta = (ClampMin = "0.0", Units = "s"))
+	float HintFlashPeriodS = 0.4f;
 
 protected:
 	virtual void NativeConstruct() override;
@@ -144,9 +157,15 @@ private:
 	void ApplyCondition(const FSKKBHudMissionFrame& Frame, const SKKBHudMission::FMarkerCentres& Markers);
 	void ApplyRank(const FSKKBHudMissionFrame& Frame, const SKKBHudMission::FMarkerCentres& Markers);
 	void SetCargoIcon(UTexture2D* Icon);
+	void ApplyHintFlash(float DeltaSeconds);
 
 	FSKKBHudMissionFrame Shown;
 	float HintShownSeconds = 0.f;
+	TOptional<float> HintFlashElapsedS;
+	bool bHintFlashOn = false;
+	/** The WBP's text colours, restored between and after the flashes. */
+	FSlateColor DefaultDockColour;
+	FSlateColor DefaultHintColour;
 	bool bRuntimeReady = false;
 	TWeakObjectPtr<UTexture2D> ShownIcon;
 	/** The WBP's row icon brushes: an empty icon in the data shows them. */

@@ -52,6 +52,8 @@ void USKKBHudMissionBarWidget::NativeConstruct()
 		&& CanvasSlotOf(*Txt_Rank1) && CanvasSlotOf(*Txt_Rank2) && CanvasSlotOf(*Txt_Rank3);
 	DefaultRowIconLeft = Img_RowIconLeft->GetBrush();
 	DefaultRowIconRight = Img_RowIconRight->GetBrush();
+	DefaultDockColour = Txt_Dock->GetColorAndOpacity();
+	DefaultHintColour = Txt_Hint->GetColorAndOpacity();
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 
@@ -75,6 +77,8 @@ void USKKBHudMissionBarWidget::ApplyFrame(const FSKKBHudMissionFrame& Frame, flo
 	{
 		SetVisibility(ESlateVisibility::Collapsed);
 		Shown = FSKKBHudMissionFrame();
+		HintFlashElapsedS.Reset();
+		ApplyHintFlash(0.f);
 		return;
 	}
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
@@ -85,6 +89,27 @@ void USKKBHudMissionBarWidget::ApplyFrame(const FSKKBHudMissionFrame& Frame, flo
 	const SKKBHudMission::FMarkerCentres Markers = SKKBHudMission::MarkerCentres(Condition01, Shown.Rank01, Shown.HasRank());
 	ApplyCondition(Shown, Markers);
 	ApplyRank(Shown, Markers);
+	ApplyHintFlash(DeltaSeconds);
+}
+
+void USKKBHudMissionBarWidget::ApplyHintFlash(float DeltaSeconds)
+{
+	bool bOn = false;
+	if (HintFlashElapsedS)
+	{
+		bOn = SKKBHudMission::IsHintFlashOn(*HintFlashElapsedS, HintFlashCount, HintFlashPeriodS);
+		*HintFlashElapsedS += DeltaSeconds;
+		if (*HintFlashElapsedS >= HintFlashCount * HintFlashPeriodS)
+		{
+			HintFlashElapsedS.Reset();
+		}
+	}
+	if (bOn != bHintFlashOn)
+	{
+		bHintFlashOn = bOn;
+		Txt_Dock->SetColorAndOpacity(bOn ? FSlateColor(HintFlashColour) : DefaultDockColour);
+		Txt_Hint->SetColorAndOpacity(bOn ? FSlateColor(HintFlashColour) : DefaultHintColour);
+	}
 }
 
 void USKKBHudMissionBarWidget::SetCargoIcon(UTexture2D* Icon)

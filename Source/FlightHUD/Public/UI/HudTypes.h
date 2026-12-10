@@ -138,6 +138,7 @@ enum class EHudSound : uint8
 	PerfectDeliveryBannerSlamStart,
 	PerfectDeliveryBannerSlamLand,
 	SettleGhostLand,
+	ToastShow,
 };
 
 /** A banner the game asks for: the style, and optionally the word instead of the style's own. */

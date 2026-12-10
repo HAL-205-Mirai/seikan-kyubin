@@ -1,7 +1,10 @@
 #include "UI/Hud/SKKBHudWidget.h"
 
 #include "Audio/SKKBHudSfx.h"
+#include "Engine/Texture2D.h"
 #include "Flight/Game/SKKBGameState.h"
+#include "HAL/IConsoleManager.h"
+#include "UObject/UObjectIterator.h"
 #include "GameRound/GameRoundClockComponent.h"
 #include "GameRound/SKKBGameRoundSettings.h"
 #include "MVVMSubsystem.h"
@@ -15,6 +18,7 @@
 #include "UI/Hud/SKKBHudDestinationArrowWidget.h"
 #include "UI/Hud/SKKBHudMissionBarWidget.h"
 #include "UI/Hud/SKKBHudOrderTicketWidget.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
@@ -22,6 +26,7 @@
 #include "UI/Hud/SKKBHudScoreWidget.h"
 #include "UI/Hud/SKKBHudShiftCardWidget.h"
 #include "UI/Hud/SKKBHudTimeViewModel.h"
+#include "UI/Hud/SKKBHudToastWidget.h"
 #include "UI/Hud/SKKBHudWaypointLayerWidget.h"
 #include "UI/Hud/SKKBSpeedMeterViewModel.h"
 #include "UI/Hud/SKKBSpeedMeterWidget.h"
@@ -44,6 +49,8 @@ USKKBHudWidget::USKKBHudWidget(const FObjectInitializer& ObjectInitializer)
 	FovBySpeed->AddKey(60.f, 100.f);
 	FovBySpeed->AddKey(100.f, 110.f);
 	FovBySpeed->AddKey(120.f, 115.f);
+	SpecialOrderStartToast.bIconOwnColours = true;
+	SpecialOrderStartToast.Message = FText::FromString(TEXT("指定された惑星へ向かい、特殊な貨物を届けよう！"));
 }
 
 float USKKBHudWidget::GetMeterTiltFovAtSpeed(float SpeedMs) const
@@ -100,6 +107,18 @@ void USKKBHudWidget::NativeConstruct()
 			}
 		}
 		WaypointLayer->SetAvoidedWidgets(Avoided);
+	}
+	if (Toast)
+	{
+		Toast->OnDismiss.AddUniqueDynamic(this, &USKKBHudWidget::HandleToastDismissed);
+	}
+}
+
+void USKKBHudWidget::HandleToastDismissed(const FSKKBHudToastMessage& Message)
+{
+	if (MissionBar && Message.Message.EqualTo(SpecialOrderStartToast.Message))
+	{
+		MissionBar->FlashHints();
 	}
 }
 
@@ -165,6 +184,11 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 }
 
+bool USKKBHudWidget::PushToast(const FSKKBHudToastMessage& Message)
+{
+	return Toast && Toast->Push(Message);
+}
+
 void USKKBHudWidget::ApplyReveal(float Reveal)
 {
 	// The speed meter is the tilt box's content: a retainer applies an inherited opacity twice (SRetainerWidget), so the fade goes on the content.
@@ -173,7 +197,8 @@ void USKKBHudWidget::ApplyReveal(float Reveal)
 		MissionBar->HudReveal = Reveal;
 	}
 	for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
-		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(WaypointLayer), static_cast<UWidget*>(DestinationArrow), static_cast<UWidget*>(SpeedMeter) })
+		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(WaypointLayer), static_cast<UWidget*>(DestinationArrow), static_cast<UWidget*>(SpeedMeter),
+		static_cast<UWidget*>(Toast) })
 	{
 		if (Panel)
 		{
@@ -227,6 +252,16 @@ void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeco
 	const UDeliveryOrder* Carried = OrderRules ? OrderRules->FindCarriedOrder(Ship) : nullptr;
 	if (Carried)
 	{
+		const bool bSpecial = Carried->GetRule() || Carried->GetObjective() != EOrderObjective::None;
+		if (bSpecial && Carried != LastCarriedOrder)
+		{
+			FSKKBHudToastMessage Message = SpecialOrderStartToast;
+			if (const UCargoTypeDefinition* Cargo = Carried->GetCargoType())
+			{
+				Message.Icon = Cargo->HudIcon;
+			}
+			PushToast(Message);
+		}
 		LastCarriedOrder = Carried;
 	}
 	if (OrderTicket)
@@ -244,3 +279,41 @@ void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeco
 		MissionBar->ApplyFrame(SKKBHudMission::Build(Carried, MissionBar->TimeLimitWarningFraction, MeterMaxSpeedMs), DeltaSeconds);
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+namespace
+{
+	void PushToastCommand(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
+	{
+		FSKKBHudToastMessage Message;
+		TArray<FString> Words = Args;
+		while (!Words.IsEmpty() && (Words[0] == TEXT("-icon") || Words[0] == TEXT("-nochevrons")))
+		{
+			if (Words[0] == TEXT("-icon"))
+			{
+				Message.Icon = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/Hud/T_Hud_Rule_TimeLimit.T_Hud_Rule_TimeLimit"));
+			}
+			else
+			{
+				Message.bShowChevrons = false;
+			}
+			Words.RemoveAt(0);
+		}
+		Message.Message = FText::FromString(FString::Join(Words, TEXT(" ")));
+		for (TObjectIterator<USKKBHudWidget> It; It; ++It)
+		{
+			if (It->GetWorld() == World)
+			{
+				Out.Logf(TEXT("skkb.Toast: %s"), It->PushToast(Message) ? TEXT("queued") : TEXT("ignored"));
+				return;
+			}
+		}
+		Out.Logf(TEXT("skkb.Toast: no HUD in this world"));
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice ToastConsoleCommand(
+		TEXT("skkb.Toast"),
+		TEXT("skkb.Toast [-icon] [-nochevrons] <text>: pushes one toast with the default show time to the HUD."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&PushToastCommand));
+}
+#endif
