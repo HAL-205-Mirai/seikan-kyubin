@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-09 09:21\n"
-"PO-Revision-Date: 2026-12-09 09:21\n"
+"POT-Creation-Date: 2026-12-10 03:26\n"
+"PO-Revision-Date: 2026-12-10 03:26\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -1382,15 +1382,15 @@ msgstr "The feel this expressway flies: the pull, flow and exit numbers. Default
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelColorA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelColorA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelColorA"
-msgid "The tunnel's colour at gate A, the near end (the target image's cyan-blue)."
-msgstr "The tunnel's colour at gate A, the near end (the target image's cyan-blue)."
+msgid "The tunnel's first colour. Each line of the wall takes one of the two colours: about 85 % of the lines are this\none at gate A, half and half in the middle, and about 85 % are TunnelColorB at gate B."
+msgstr "The tunnel's first colour. Each line of the wall takes one of the two colours: about 85 % of the lines are this\none at gate A, half and half in the middle, and about 85 % are TunnelColorB at gate B."
 
 #. Key:	SKKBExpressway:TunnelColorB
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelColorB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelColorB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelColorB"
-msgid "The tunnel's colour at gate B, the far end (the target image's pink-orange)."
-msgstr "The tunnel's colour at gate B, the far end (the target image's pink-orange)."
+msgid "The tunnel's second colour: the majority of the lines at gate B, the far end (see TunnelColorA)."
+msgstr "The tunnel's second colour: the majority of the lines at gate B, the far end (see TunnelColorA)."
 
 #. Key:	SKKBExpressway:TunnelFringe
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelFringe in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1417,29 +1417,29 @@ msgstr "How far past a gate, in metres, the camera layer is fully on: about 0.2 
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelGlow in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelGlow in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelGlow"
-msgid "How brightly the wall's nebula, streaks and sparkles burn."
-msgstr "How brightly the wall's nebula, streaks and sparkles burn."
+msgid "How brightly the whole wall burns: comets, rails, thick lines, rings and haze."
+msgstr "How brightly the whole wall burns: comets, rails, thick lines, rings and haze."
 
 #. Key:	SKKBExpressway:TunnelOpacity
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelOpacity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelOpacity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelOpacity"
-msgid "How opaque the wall gets where its haze is densest: 0 invisible, 1 solid."
-msgstr "How opaque the wall gets where its haze is densest: 0 invisible, 1 solid."
+msgid "How much the lines of the wall hide what is behind them: 0 hides the whole tunnel, 1 makes the lines solid. It\ndoes not set the brightness; TunnelGlow does."
+msgstr "How much the lines of the wall hide what is behind them: 0 hides the whole tunnel, 1 makes the lines solid. It\ndoes not set the brightness; TunnelGlow does."
 
 #. Key:	SKKBExpressway:TunnelSparkleDensity
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelSparkleDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelSparkleDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelSparkleDensity"
-msgid "How brightly the wall's small sparkles twinkle: 0 leaves the haze alone."
-msgstr "How brightly the wall's small sparkles twinkle: 0 leaves the haze alone."
+msgid "How brightly the wall's small sparkles twinkle: 0 removes them."
+msgstr "How brightly the wall's small sparkles twinkle: 0 removes them."
 
 #. Key:	SKKBExpressway:TunnelStreakDensity
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelStreakDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelStreakDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelStreakDensity"
-msgid "How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius; the\ndefault 0.25 draws 30."
-msgstr "How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius; the\ndefault 0.25 draws 30."
+msgid "How many comet lines run around the tunnel: 120 primary lines at 1, their spacing growing with the radius; the\ndefault 0.3 draws 36."
+msgstr "How many comet lines run around the tunnel: 120 primary lines at 1, their spacing growing with the radius; the\ndefault 0.3 draws 36."
 
 #. Key:	SKKBExpressway:TunnelStreaksPerSecond
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelStreaksPerSecond in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1466,8 +1466,8 @@ msgstr "How far inside the tunnel wall, in metres, the camera layer is fully on.
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelWallMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelWallMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelWallMaterial"
-msgid "The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the\nworld position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides\nthe tunnel (the wall and both funnels)."
-msgstr "The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the\nworld position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides\nthe tunnel (the wall and both funnels)."
+msgid "The tunnel wall's material: unlit, translucent and two-sided, made of light only (comets, rails, thick lines, rings\nand a haze), computed from the world position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides\nthe tunnel (the wall and both funnels)."
+msgstr "The tunnel wall's material: unlit, translucent and two-sided, made of light only (comets, rails, thick lines, rings\nand a haze), computed from the world position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides\nthe tunnel (the wall and both funnels)."
 
 #. Key:	FlightControlParams:TurnRate
 #. SourceLocation:	Meta-data for key ToolTip of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

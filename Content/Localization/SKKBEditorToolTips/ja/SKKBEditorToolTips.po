@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-09 09:21\n"
-"PO-Revision-Date: 2026-12-09 09:21\n"
+"POT-Creation-Date: 2026-12-10 03:26\n"
+"PO-Revision-Date: 2026-12-10 03:26\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -1382,15 +1382,15 @@ msgstr "この高速道の手触り（引力・流れ・出口の数値）。既
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelColorA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelColorA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelColorA"
-msgid "The tunnel's colour at gate A, the near end (the target image's cyan-blue)."
-msgstr "ゲート A（手前の端）でのトンネルの色（目標画像のシアン寄りの青）。"
+msgid "The tunnel's first colour. Each line of the wall takes one of the two colours: about 85 % of the lines are this\none at gate A, half and half in the middle, and about 85 % are TunnelColorB at gate B."
+msgstr "トンネルの第1の色。壁の各ラインは2色のどちらかになります。ゲートAでは約85%のラインがこの色、中間では半々、ゲートBでは約85%がTunnelColorBになります。"
 
 #. Key:	SKKBExpressway:TunnelColorB
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelColorB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelColorB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelColorB"
-msgid "The tunnel's colour at gate B, the far end (the target image's pink-orange)."
-msgstr "ゲート B（奥の端）でのトンネルの色（目標画像のピンクがかったオレンジ）。"
+msgid "The tunnel's second colour: the majority of the lines at gate B, the far end (see TunnelColorA)."
+msgstr "トンネルの第2の色。奥のゲートBで多数派になるラインの色です（TunnelColorAを参照）。"
 
 #. Key:	SKKBExpressway:TunnelFringe
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelFringe in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1417,29 +1417,29 @@ msgstr "ゲートを越えてからカメラの演出が完全にオンになる
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelGlow in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelGlow in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelGlow"
-msgid "How brightly the wall's nebula, streaks and sparkles burn."
-msgstr "壁の星雲、光の筋、きらめきが光る明るさ。"
+msgid "How brightly the whole wall burns: comets, rails, thick lines, rings and haze."
+msgstr "壁全体の明るさ。コメット、レール、太いライン、リング、もやが対象です。"
 
 #. Key:	SKKBExpressway:TunnelOpacity
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelOpacity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelOpacity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelOpacity"
-msgid "How opaque the wall gets where its haze is densest: 0 invisible, 1 solid."
-msgstr "壁のかすみが最も濃いところの不透明度。0 で見えなくなり、1 で完全に不透明になります。"
+msgid "How much the lines of the wall hide what is behind them: 0 hides the whole tunnel, 1 makes the lines solid. It\ndoes not set the brightness; TunnelGlow does."
+msgstr "壁のラインが背後をどれだけ隠すか。0でトンネル全体が隠れ（見えなくなり）、1でラインが不透明になります。明るさは決めません。明るさはTunnelGlowで決まります。"
 
 #. Key:	SKKBExpressway:TunnelSparkleDensity
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelSparkleDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelSparkleDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelSparkleDensity"
-msgid "How brightly the wall's small sparkles twinkle: 0 leaves the haze alone."
-msgstr "壁の小さなきらめきの強さ。0 にすると、かすみだけになります。"
+msgid "How brightly the wall's small sparkles twinkle: 0 removes them."
+msgstr "壁の小さなきらめきの明るさ。0できらめきが消えます。"
 
 #. Key:	SKKBExpressway:TunnelStreakDensity
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelStreakDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelStreakDensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelStreakDensity"
-msgid "How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius; the\ndefault 0.25 draws 30."
-msgstr "トンネルの周りを走る光の筋の数。1 で 120 本の帯になり、本数は整数に丸められます。既定の 0.25 では 30 本になります。間隔は半径が大きいほど広がります。"
+msgid "How many comet lines run around the tunnel: 120 primary lines at 1, their spacing growing with the radius; the\ndefault 0.3 draws 36."
+msgstr "トンネルの周囲を走るコメットラインの本数。1で主ラインが120本、半径が大きいほど間隔が広がります。初期値0.3では36本描かれます。"
 
 #. Key:	SKKBExpressway:TunnelStreaksPerSecond
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelStreaksPerSecond in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1466,8 +1466,8 @@ msgstr "トンネルの壁の内側にこの距離（m）入ると、カメラ�
 #. SourceLocation:	Meta-data for key ToolTip of member TunnelWallMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member TunnelWallMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:TunnelWallMaterial"
-msgid "The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the\nworld position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides\nthe tunnel (the wall and both funnels)."
-msgstr "トンネルの壁と両端の漏斗に共通する半透明のマテリアル。外すと壁と漏斗が非表示になります。"
+msgid "The tunnel wall's material: unlit, translucent and two-sided, made of light only (comets, rails, thick lines, rings\nand a haze), computed from the world position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides\nthe tunnel (the wall and both funnels)."
+msgstr "トンネル壁のマテリアル。アンリット、半透明、両面で、光だけ（コメット、レール、太いライン、リング、もや）で構成され、ゲート間のワールド位置から計算されます。壁と両方のファンネルで1つのMIDを共有します。クリアするとトンネル（壁と両方のファンネル）が非表示になります。"
 
 #. Key:	FlightControlParams:TurnRate
 #. SourceLocation:	Meta-data for key ToolTip of member TurnRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

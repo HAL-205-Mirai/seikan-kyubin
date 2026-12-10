@@ -23,6 +23,7 @@ const look = {
 };
 
 // Fixed thick lines, rings and a textured haze, at the strengths the user chose on 2026-12-10.
+// The engine uses HazeStrengthInside 0.25 (Shaders/ExpresswayTunnel.ush): over the project's scene and bloom 0.45 greys the gaps.
 const THICK_LINES_RINGS_AND_HAZE = {
   ThickLineStrength: 0.3,
   RingStrength: 0.5,

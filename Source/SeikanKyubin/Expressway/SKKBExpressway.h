@@ -250,8 +250,8 @@ public:
 	FExpresswayWarpGateColors WarpGateColorsB;
 
 	/**
-	 * The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the
-	 * world position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides
+	 * The tunnel wall's material: unlit, translucent and two-sided, made of light only (comets, rails, thick lines, rings
+	 * and a haze), computed from the world position between the gates. One MID of it is shared by the wall and both tunnel funnels. Clearing it hides
 	 * the tunnel (the wall and both funnels).
 	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
@@ -266,30 +266,36 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "1", UIMax = "6"))
 	float TunnelFunnelFlare = 3.f;
 
-	/** The tunnel's colour at gate A, the near end (the target image's cyan-blue). */
+	/**
+	 * The tunnel's first colour. Each line of the wall takes one of the two colours: about 85 % of the lines are this
+	 * one at gate A, half and half in the middle, and about 85 % are TunnelColorB at gate B.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
 	FLinearColor TunnelColorA = FLinearColor(0.10f, 0.55f, 1.0f, 1.0f);
 
-	/** The tunnel's colour at gate B, the far end (the target image's pink-orange). */
+	/** The tunnel's second colour: the majority of the lines at gate B, the far end (see TunnelColorA). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
 	FLinearColor TunnelColorB = FLinearColor(1.0f, 0.40f, 0.55f, 1.0f);
 
-	/** How opaque the wall gets where its haze is densest: 0 invisible, 1 solid. */
+	/**
+	 * How much the lines of the wall hide what is behind them: 0 hides the whole tunnel, 1 makes the lines solid. It
+	 * does not set the brightness; TunnelGlow does.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
 	float TunnelOpacity = 0.3f;
 
-	/** How brightly the wall's nebula, streaks and sparkles burn. */
+	/** How brightly the whole wall burns: comets, rails, thick lines, rings and haze. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
-	float TunnelGlow = 1.5f;
+	float TunnelGlow = 1.2f;
 
 	/**
-	 * How many light streaks run around the tunnel: 120 whole bands at 1, their spacing growing with the radius; the
-	 * default 0.25 draws 30.
+	 * How many comet lines run around the tunnel: 120 primary lines at 1, their spacing growing with the radius; the
+	 * default 0.3 draws 36.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
-	float TunnelStreakDensity = 0.25f;
+	float TunnelStreakDensity = 0.3f;
 
-	/** How brightly the wall's small sparkles twinkle: 0 leaves the haze alone. */
+	/** How brightly the wall's small sparkles twinkle: 0 removes them. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
 	float TunnelSparkleDensity = 1.f;
 

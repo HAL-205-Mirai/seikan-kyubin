@@ -214,19 +214,20 @@ drawn funnel is narrower than the ride's corridor (`GateRadiusM`), and with a fl
 the edge between the ends. This is drawing only and has no collision, and the camera layer (`TunnelInsideAmount`) still
 reads the circular profile. With no funnel (`FunnelLengthM` 0, as in the test map) there is no flare, so drawing and
 corridor agree. A dynamic instance of `MI_SKKBTunnelWall` (parent `M_SKKBTunnelWall`) is shared by the wall and both
-funnels: unlit, translucent and two-sided, so things outside show through dimmed, and its nebula, light streaks and
-sparkles are computed from the world position between the gates. It sorts under everything else
-(`TranslucencySortPriority` -1), so the ship's trails and speed lines stay over it when seen from inside; the price is
+funnels: unlit, translucent and two-sided, so things outside show through, and the wall is made of light only (comets,
+rails, thick lines, rings and a textured haze), computed from the world position between the gates. It sorts under
+everything else (`TranslucencySortPriority` -1), so the ship's trails and speed lines stay over it when seen from inside; the price is
 that translucent and additive space objects seen through the wall - star glow, atmospheres, rings, cargo glow - are not
 dimmed by it. At every placement the actor writes all parameters exposed by the parent material: vectors `GateACm`,
 `AxisDir`, `SideDir`, `ColorA`, `ColorB` and scalars `LengthM`, `Opacity`, `Glow`, `StreakDensity`, `SparkleDensity`.
 These values override the MI; the material exposes no remaining parameters for a planner to change on the MI. The MI is
 the slot to copy or re-parent when a new tunnel material adds parameters; leave its base property overrides off. The
-colour fades from `TunnelColorA` at gate A to `TunnelColorB` at gate B. `TunnelOpacity` is how opaque the densest haze
-gets (0 invisible, 1 solid) and `TunnelGlow` how brightly it all burns. `TunnelStreakDensity` counts the light bands
-around the circumference - 120 whole bands at 1, rounded, so their spacing grows with the tube radius - and
-`TunnelSparkleDensity` the small twinkles. The funnels stop at the half-distance clamp. A cleared `TunnelWallMaterial`
-hides the whole tunnel: clearing it clears the material override on the wall, and the mesh's own slot is empty, so
+colour is by majority: each line takes one of `TunnelColorA` and `TunnelColorB`, about 85 % `TunnelColorA` at gate A,
+half and half in the middle and about 85 % `TunnelColorB` at gate B. `TunnelOpacity` is how much the lines hide what is
+behind them (0 hides the tunnel, 1 makes the lines solid); it does not set brightness. `TunnelGlow` is how brightly it
+all burns. `TunnelStreakDensity` counts the primary comet lines around the circumference - 120 at 1, rounded, so their
+spacing grows with the tube radius; the default 0.3 draws 36 - and `TunnelSparkleDensity` the small twinkles. The
+funnels stop at the half-distance clamp. A cleared `TunnelWallMaterial` hides the whole tunnel: clearing it clears the material override on the wall, and the mesh's own slot is empty, so
 without the hide the wall would fall back to the engine's default material. A glow slot with no material falls back to
 the warp gate ring mesh's own slot material. Nothing collides.
 
@@ -269,12 +270,12 @@ gravity range), so the numbers below are starting points, to be tuned by eye in 
 |---|---|---|---|
 | `bShowGravityRange` | switch | off | Shows the gravity-range shells in play too (and in the editor). |
 | `bShowGravityRangeInEditor` | switch | on | Draws the gravity-range shells in the editor viewport. |
-| `TunnelColorA` | linear colour | (0.10, 0.55, 1.0) | The near end (gate A) takes another colour; the default is the target image's cyan-blue. |
-| `TunnelColorB` | linear colour | (1.0, 0.40, 0.55) | The far end (gate B) takes another colour; the default is the target image's pink-orange. |
-| `TunnelOpacity` | 0-1 | 0.3 | The densest haze gets more opaque; 0 is invisible, 1 solid. |
-| `TunnelGlow` | multiplier | 1.5 | The nebula, streaks and sparkles burn brighter. |
-| `TunnelStreakDensity` | bands per revolution | 0.25 | More whole light bands around the tunnel (120 at 1, rounded); their spacing grows with the tube radius. |
-| `TunnelSparkleDensity` | multiplier | 1 | The small sparkles twinkle brighter; 0 leaves the haze alone. |
+| `TunnelColorA` | linear colour | (0.10, 0.55, 1.0) | The first line colour changes: about 85 % of the lines at gate A, half in the middle; the default is cyan-blue. |
+| `TunnelColorB` | linear colour | (1.0, 0.40, 0.55) | The second line colour changes: about 85 % of the lines at gate B, half in the middle; the default is pink-orange. |
+| `TunnelOpacity` | 0-1 | 0.3 | The lines hide more of what is behind them; 0 hides the tunnel, 1 makes the lines solid. It does not set brightness. |
+| `TunnelGlow` | multiplier | 1.2 | The whole wall (comets, rails, thick lines, rings, haze) burns brighter. |
+| `TunnelStreakDensity` | lines per revolution | 0.3 | More primary comet lines around the tunnel (120 at 1, rounded, so 36 at the default); their spacing grows with the tube radius. |
+| `TunnelSparkleDensity` | multiplier | 1 | The small sparkles twinkle brighter; 0 removes them. |
 | `TunnelFunnelFlare` | exponent | 3 | The funnel's cross-section blends from the star gate's inner outline to the tube's circle as u^flare; it leaves the tube flatter and flares harder at the gate; 1 is the straight blend. |
 | `TunnelGateFadeM` | m | 80 | The camera layer fades in over a longer distance past a gate; 0 makes it a step. |
 | `TunnelWallFadeM` | m | 10 | The camera layer fades in over a longer distance inside the wall; 0 makes it a step. |
@@ -294,7 +295,9 @@ mesh's own cm (default 371.41), and `WarpGateRingSizeScale` to the per-axis resi
 The Polyfork gate assets under `/Game/Expressway/Gate` now serve the shooting gate only. They are script-made, as are
 the tunnel's: the seven gate assets by the project's gate import script (kept with the
 project's tools, outside this repository, and run headless with no editor of the worktree open),
-`M_SKKBTunnelWall` by its own material script, and `NS_SKKBTunnelStreaks` and `M_SKKBTunnelStreak` by the Niagara
+`M_SKKBTunnelWall` through Monolith from `Tools/ExpresswayTunnel/TunnelWallMaterialGraph.json` with the shader in
+`Shaders/ExpresswayTunnel.ush` (the nodes of its earlier node graph are still in the asset, unconnected: Monolith's
+delete of them crashed the editor), and `NS_SKKBTunnelStreaks` and `M_SKKBTunnelStreak` by the Niagara
 build script through Monolith. Do not use the editor's Reimport on `SM_SKKBWarpGate*`: their Interchange source data
 points at a deleted scratch folder and a reimport could reassign the material slots. Do not hand-edit any of these
 assets without updating the script that makes them.

@@ -56,8 +56,8 @@ namespace SKKBExpresswayLookDefaults
 		{ TEXT("WarpGateMeshOpeningRadiusCm"), 371.41f, EGroup::WarpGate },
 		// The tunnel wall's placement numbers.
 		{ TEXT("TunnelOpacity"), 0.3, EGroup::Tunnel },
-		{ TEXT("TunnelGlow"), 1.5, EGroup::Tunnel },
-		{ TEXT("TunnelStreakDensity"), 0.25, EGroup::Tunnel },
+		{ TEXT("TunnelGlow"), 1.2, EGroup::Tunnel },
+		{ TEXT("TunnelStreakDensity"), 0.3, EGroup::Tunnel },
 		{ TEXT("TunnelSparkleDensity"), 1.0, EGroup::Tunnel },
 		// The funnel flare's shape: the exponent the tunnel mesh and the camera layer draw with.
 		{ TEXT("TunnelFunnelFlare"), 3.0, EGroup::Tunnel },
