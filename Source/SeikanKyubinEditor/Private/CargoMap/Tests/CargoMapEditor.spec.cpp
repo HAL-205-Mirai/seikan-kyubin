@@ -6,16 +6,66 @@
 #include "Cargo/ShipCargoTuning.h"
 #include "CargoMap/CargoMapModel.h"
 #include "CargoMap/SCargoMapEditor.h"
+#include "IDetailsView.h"
 #include "Stellar/PlanetAttributeDefinition.h"
 #include "Stellar/PlanetVisualDefinition.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
 
 BEGIN_DEFINE_SPEC(FCargoMapEditorSpec, "SKKB.Editor.CargoMap.Editor",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+	static void FindDetailsViews(const TSharedRef<SWidget>& Widget, TArray<TSharedRef<IDetailsView>>& OutViews)
+	{
+		if (Widget->GetType() == TEXT("SDetailsView"))
+		{
+			OutViews.Add(StaticCastSharedRef<IDetailsView>(Widget));
+		}
+		FChildren* Children = Widget->GetChildren();
+		for (int32 Index = 0; Children && Index < Children->Num(); ++Index)
+		{
+			FindDetailsViews(Children->GetChildAt(Index), OutViews);
+		}
+	}
+
 END_DEFINE_SPEC(FCargoMapEditorSpec)
 
 void FCargoMapEditorSpec::Define()
 {
+	It("saves only the packages its Details edited, not every package it read", [this]
+	{
+		const TSharedRef<SCargoMapEditor> Editor = SNew(SCargoMapEditor);
+		if (!TestTrue(TEXT("shows the home system"), Editor->ShowSystem(TEXT("DA_StellarSystem_Home"))))
+		{
+			return;
+		}
+		UPlanetAttributeDefinition* Attributes = LoadObject<UPlanetAttributeDefinition>(nullptr,
+			TEXT("/Game/Stellar/DA_PlanetAttributes_Home.DA_PlanetAttributes_Home"));
+		if (!TestNotNull(TEXT("home attributes"), Attributes) || !TestTrue(TEXT("has a row"), Attributes->Planets.Num() > 0))
+		{
+			return;
+		}
+		TestEqual(TEXT("nothing edited yet"), Editor->GetEditedPackagesForTest().Num(), 0);
+
+		Editor->Select(FCargoMapSelection::OfPlanet(Attributes->Planets[0].PlanetId));
+		TArray<TSharedRef<IDetailsView>> Views;
+		FindDetailsViews(Editor, Views);
+		const TSharedRef<IDetailsView>* AttributeView = Views.FindByPredicate([Attributes](const TSharedRef<IDetailsView>& View)
+		{
+			return View->GetSelectedObjects().Contains(Attributes);
+		});
+		if (!TestNotNull(TEXT("a Details view shows the attributes"), AttributeView))
+		{
+			return;
+		}
+		const UObject* Edited[] = { Attributes };
+		const FPropertyChangedEvent Event(nullptr, EPropertyChangeType::ValueSet, Edited);
+		(*AttributeView)->OnFinishedChangingProperties().Broadcast(Event);
+
+		const TSet<TWeakObjectPtr<UPackage>>& Packages = Editor->GetEditedPackagesForTest();
+		TestEqual(TEXT("one package to save"), Packages.Num(), 1);
+		TestTrue(TEXT("the attributes' package"), Packages.Contains(Attributes->GetPackage()));
+	});
+
 	It("rebuilds the map when the shown system's planet attributes change", [this]
 	{
 		const TSharedRef<SCargoMapEditor> Editor = SNew(SCargoMapEditor);

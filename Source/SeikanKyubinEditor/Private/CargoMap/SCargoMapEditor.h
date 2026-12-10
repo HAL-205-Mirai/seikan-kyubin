@@ -10,8 +10,10 @@
 #include "UObject/WeakObjectPtrTemplates.h"
 #include "Widgets/SCompoundWidget.h"
 
+class IDetailsView;
 class SHorizontalBox;
 class SVerticalBox;
+class UPackage;
 class UPlanetAttributeDefinition;
 class UShipCargoTuning;
 class UStellarSystemDefinition;
@@ -48,6 +50,11 @@ public:
 	int32 GetBoundAttributeRow() const { return BoundAttributeRow; }
 	int32 GetBoundPlanetRow() const { return BoundPlanetRow; }
 
+#if WITH_DEV_AUTOMATION_TESTS
+	/** The packages the next Save writes, when dirty. */
+	const TSet<TWeakObjectPtr<UPackage>>& GetEditedPackagesForTest() const { return EditedPackages; }
+#endif
+
 #if WITH_EDITOR
 	/** The map rebuilds when an object it read is removed or replaced. */
 	void HandleAssetRemoved(const FAssetData& RemovedAsset);
@@ -67,7 +74,10 @@ private:
 	void RebuildDetails();
 	void AddPlanetDetails();
 	bool IsTrackedChange(const UObject* Object) const;
-	void SaveTrackedPackages() const;
+	/** Records the package of every object View edits, so Save writes only what this tab changed. */
+	TSharedRef<IDetailsView> RecordEditsOf(TSharedRef<IDetailsView> View);
+	void HandleDetailsEdit(const FPropertyChangedEvent& Event);
+	void SaveEditedPackages();
 	void HandleObjectPropertyChanged(UObject* Object, FPropertyChangedEvent& Event);
 
 	TArray<TSharedPtr<FAssetData>> SystemOptions;
@@ -89,6 +99,8 @@ private:
 	TWeakObjectPtr<UShipCargoTuning> ShipCargo;
 	/** Everything the model and the lists and the ship cargo lookup read: a change to one rebuilds the model. */
 	StellarReadSet::FReadObjects TrackedObjects;
+	/** The packages this tab's Details edited since the last Save. */
+	TSet<TWeakObjectPtr<UPackage>> EditedPackages;
 	FString SeedLabel;
 	int32 ModelRevision = 0;
 	FCargoMapSelection Selection;

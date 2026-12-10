@@ -142,7 +142,7 @@ void SCargoMapEditor::Construct(const FArguments& InArgs)
 				.Text(INVTEXT("Save"))
 				.OnClicked_Lambda([this]()
 				{
-					SaveTrackedPackages();
+					SaveEditedPackages();
 					return FReply::Handled();
 				})
 			]
@@ -435,7 +435,7 @@ void SCargoMapEditor::RebuildDetails()
 	}
 	else if (UObject* Item = Selection.Asset.Get())
 	{
-		const TSharedRef<IDetailsView> View = CreateDetailsView();
+		const TSharedRef<IDetailsView> View = RecordEditsOf(CreateDetailsView());
 		View->SetObject(Item);
 		DetailsColumn->AddSlot().FillHeight(1.f)[View];
 	}
@@ -455,7 +455,7 @@ void SCargoMapEditor::AddPlanetDetails()
 	if (BoundAttributeRow != INDEX_NONE)
 	{
 		DetailsColumn->AddSlot().FillHeight(1.f)
-			[CreateRowDetailsView(*Attributes.Get(), GET_MEMBER_NAME_CHECKED(UPlanetAttributeDefinition, Planets), BoundAttributeRow)];
+			[RecordEditsOf(CreateRowDetailsView(*Attributes.Get(), GET_MEMBER_NAME_CHECKED(UPlanetAttributeDefinition, Planets), BoundAttributeRow))];
 	}
 	else
 	{
@@ -473,7 +473,7 @@ void SCargoMapEditor::AddPlanetDetails()
 			[
 				SNew(SBox).HeightOverride(OrbitAndBodyDetailsHeight)
 				[
-					CreateRowDetailsView(*System.Get(), GET_MEMBER_NAME_CHECKED(UStellarSystemDefinition, Planets), BoundPlanetRow)
+					RecordEditsOf(CreateRowDetailsView(*System.Get(), GET_MEMBER_NAME_CHECKED(UStellarSystemDefinition, Planets), BoundPlanetRow))
 				]
 			]
 		];
@@ -503,21 +503,35 @@ bool SCargoMapEditor::IsTrackedChange(const UObject* Object) const
 	return StellarReadSet::IsAffectedByAny(Object, TrackedObjects);
 }
 
-void SCargoMapEditor::SaveTrackedPackages() const
+TSharedRef<IDetailsView> SCargoMapEditor::RecordEditsOf(const TSharedRef<IDetailsView> View)
+{
+	View->OnFinishedChangingProperties().AddSP(this, &SCargoMapEditor::HandleDetailsEdit);
+	return View;
+}
+
+void SCargoMapEditor::HandleDetailsEdit(const FPropertyChangedEvent& Event)
+{
+	for (int32 Index = 0; Index < Event.GetNumObjectsBeingEdited(); ++Index)
+	{
+		if (const UObject* Object = Event.GetObjectBeingEdited(Index))
+		{
+			EditedPackages.Add(Object->GetPackage());
+		}
+	}
+}
+
+void SCargoMapEditor::SaveEditedPackages()
 {
 	TArray<UPackage*> Packages;
-	for (const TWeakObjectPtr<const UObject>& Tracked : TrackedObjects)
+	for (const TWeakObjectPtr<UPackage>& Edited : EditedPackages)
 	{
-		if (const UObject* Object = Tracked.Get())
+		if (UPackage* Package = Edited.Get())
 		{
-			UPackage* Package = Object->GetPackage();
-			if (!Package->HasAnyPackageFlags(PKG_CompiledIn))
-			{
-				Packages.AddUnique(Package);
-			}
+			Packages.Add(Package);
 		}
 	}
 	UEditorLoadingAndSavingUtils::SavePackages(Packages, /*bOnlyDirty*/ true);
+	EditedPackages.Reset();
 }
 
 void SCargoMapEditor::HandleObjectPropertyChanged(UObject* Object, FPropertyChangedEvent& Event)
