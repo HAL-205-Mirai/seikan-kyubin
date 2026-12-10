@@ -16,6 +16,8 @@ public:
 	using USKKBSpeedMeterWidget::Img_BarFill;
 	using USKKBSpeedMeterWidget::Img_DriftFill;
 	using USKKBSpeedMeterWidget::Img_DialFace;
+	using USKKBSpeedMeterWidget::Img_DialFrame;
+	using USKKBSpeedMeterWidget::Img_BarFrame;
 	using USKKBSpeedMeterWidget::Clip_BarFill;
 	using USKKBSpeedMeterWidget::Clip_DriftFill;
 	using USKKBSpeedMeterWidget::Txt_Speed;

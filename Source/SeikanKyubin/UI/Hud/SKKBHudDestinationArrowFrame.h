@@ -10,10 +10,12 @@ struct SEIKANKYUBIN_API FSKKBHudDestinationArrowShape
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arrow")
+	/** Ahead of the centre, so the arrow keeps a length. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arrow", meta = (ClampMin = "1"))
 	float NoseX = 52.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arrow")
+	/** Behind the centre, so the arrow keeps a length. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Arrow", meta = (ClampMax = "-1"))
 	float TailX = -50.f;
 
 	/** Each wing tip is this far from the centre line. */

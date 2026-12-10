@@ -24,7 +24,7 @@ enum class EHudSound : uint8;
 
 namespace SKKBHudTilt
 {
-	/** The tilt box perspective for a field of view in degrees across the speed meter's 560-unit reference box. */
+	/** The tilt box perspective for a field of view in degrees across the speed meter's 560-unit reference box; the field of view is clamped to 10-170, the camera's range. */
 	SEIKANKYUBIN_API float PerspectiveForFov(float FovDegrees);
 }
 

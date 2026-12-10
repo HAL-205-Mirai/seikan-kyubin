@@ -32,6 +32,10 @@ void USKKBHudScoreWidget::NativePreConstruct()
 void USKKBHudScoreWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (const UWorld* World = GetWorld(); World && World->IsPaused())
+	{
+		return;
+	}
 	Counter.Advance(TargetScore, InDeltaTime, CountUp);
 	if (Txt_Value)
 	{

@@ -235,6 +235,21 @@ void FSKKBHudDestinationArrowSpec::Define()
 			TestEqual(TEXT("count"), SKKBHudDestinationArrow::Destinations({}, {}).Num(), 0);
 		});
 	});
+
+#if WITH_EDITOR
+	It("keeps the nose ahead of and the tail behind the centre in the Details panel", [this]()
+	{
+		const UScriptStruct* ShapeStruct = FSKKBHudDestinationArrowShape::StaticStruct();
+		const FProperty* Nose = ShapeStruct->FindPropertyByName(GET_MEMBER_NAME_CHECKED(FSKKBHudDestinationArrowShape, NoseX));
+		const FProperty* Tail = ShapeStruct->FindPropertyByName(GET_MEMBER_NAME_CHECKED(FSKKBHudDestinationArrowShape, TailX));
+		if (!TestTrue(TEXT("properties"), Nose && Tail))
+		{
+			return;
+		}
+		TestEqual(TEXT("nose minimum"), Nose->GetMetaData(TEXT("ClampMin")), FString(TEXT("1")));
+		TestEqual(TEXT("tail maximum"), Tail->GetMetaData(TEXT("ClampMax")), FString(TEXT("-1")));
+	});
+#endif
 }
 
 #endif

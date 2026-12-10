@@ -30,7 +30,10 @@
 float SKKBHudTilt::PerspectiveForFov(float FovDegrees)
 {
 	constexpr float ReferenceBoxHalfWidth = 280.f;
-	return ReferenceBoxHalfWidth / FMath::Tan(FMath::DegreesToRadians(FovDegrees * 0.5f));
+	constexpr float MinFovDegrees = 10.f;
+	constexpr float MaxFovDegrees = 170.f;
+	const float ClampedFovDegrees = FMath::Clamp(FovDegrees, MinFovDegrees, MaxFovDegrees);
+	return ReferenceBoxHalfWidth / FMath::Tan(FMath::DegreesToRadians(ClampedFovDegrees * 0.5f));
 }
 
 USKKBHudWidget::USKKBHudWidget(const FObjectInitializer& ObjectInitializer)
@@ -103,6 +106,11 @@ void USKKBHudWidget::NativeConstruct()
 void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	// UMG ticks widgets while the game is paused; the HUD's clock must not.
+	if (const UWorld* World = GetWorld(); World && World->IsPaused())
+	{
+		return;
+	}
 	// Temporary link: the round intro and round end still live in the old HUD.
 	if (const ULocalPlayer* LocalPlayer = GetOwningLocalPlayer())
 	{

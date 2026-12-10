@@ -128,8 +128,16 @@ void FSKKBSpeedMeterWidgetSpec::Define()
 	{
 		const FLinearColor Pink(1.f, 0.1f, 0.5f, 1.f);
 		const FLinearColor Green(0.1f, 1.f, 0.2f, 1.f);
-		ProfileGuard->Profile->DefaultPalette->Swatches.Pop = Pink;
-		ProfileGuard->Profile->DefaultPalette->Swatches.Sel = Green;
+		ProfileGuard->Profile->DefaultPalette->Swatches.Accent = Pink;
+		ProfileGuard->Profile->DefaultPalette->Swatches.Ink = Green;
+		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
+		TestTrue(TEXT("dial frame takes the accent"), Meter->Img_DialFrame->GetColorAndOpacity().Equals(Pink, 1e-4f));
+		TestTrue(TEXT("bar frame takes the accent"), Meter->Img_BarFrame->GetColorAndOpacity().Equals(Pink, 1e-4f));
+		TestTrue(TEXT("speed text takes the ink"), Meter->Txt_Speed->GetColorAndOpacity().GetSpecifiedColor().Equals(Green, 1e-4f));
+	});
+
+	It("tints the bar fill with the colour of its level", [this]()
+	{
 		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
 		TestTrue(TEXT("bar fill at the preview energy 0.6 is level 1"), Meter->Img_BarFill->GetColorAndOpacity().Equals(FLinearColor::FromSRGBColor(FColor(0xEA, 0xC5, 0x48)), 1e-4f));
 	});

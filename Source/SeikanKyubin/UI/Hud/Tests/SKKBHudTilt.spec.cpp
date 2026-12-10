@@ -22,6 +22,16 @@ void FSKKBHudTiltSpec::Define()
 		TestNearlyEqual(TEXT("115 degrees"), SKKBHudTilt::PerspectiveForFov(115.f), 178.38f, 0.01f);
 	});
 
+	It("clamps the field of view to the camera's 10-170 degrees", [this]()
+	{
+		const float AtMin = SKKBHudTilt::PerspectiveForFov(10.f);
+		const float AtMax = SKKBHudTilt::PerspectiveForFov(170.f);
+		TestTrue(TEXT("finite at the limits"), FMath::IsFinite(AtMin) && FMath::IsFinite(AtMax));
+		TestEqual(TEXT("0 degrees"), SKKBHudTilt::PerspectiveForFov(0.f), AtMin);
+		TestEqual(TEXT("negative"), SKKBHudTilt::PerspectiveForFov(-20.f), AtMin);
+		TestEqual(TEXT("over 170"), SKKBHudTilt::PerspectiveForFov(200.f), AtMax);
+	});
+
 	It("widens the meter's field of view with the speed", [this]()
 	{
 		const USKKBHudWidget* Hud = GetDefault<USKKBHudWidget>();
