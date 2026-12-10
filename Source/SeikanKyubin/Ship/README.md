@@ -407,8 +407,8 @@ colour is the instance's `Tint` alone (the meshes keep their vertex colours, unu
 `MI_SKKBScoutDish` (`M_Dish`), `MI_SKKBScoutAccent` (`M_Accent`); `MI_SKKBScoutMetal` (`M_Engine`) >
 `MI_SKKBScoutVent` (`M_Vent`); `MI_SKKBScoutCanopy`. `MI_SKKBScoutHull` is glossy plastic: its `Tint` is cobalt, and it
 has no metal, because a metal has no diffuse colour and would dull the blue. The ship has the same light in the menu
-and in flight (see "Light in the menu"), so one `Tint` serves both. The saved values are a temporary choice made
-without a visual review: hull `Tint` (0.11248, 0.298104, 0.7149) with Roughness 0.3 and Specular 0.5, hull shade
+and in flight (see "Light in the menu"), so one `Tint` serves both. The saved values were confirmed on
+2026-12-03: hull `Tint` (0.11248, 0.298104, 0.7149) with Roughness 0.3 and Specular 0.5, hull shade
 (0.076732, 0.203009, 0.490625), plastic (0.8240, 0.8414, 0.8766), dish (0.9126, 0.9218, 0.9402), accent
 (0.5893, 0.1199, 0.1064), all linear. Tune them on those instances. `MI_SKKBScoutMetal`'s `Tint` lifts the
 source's near-black to chrome so that the engine housing shows against space from behind, the view the player has.
