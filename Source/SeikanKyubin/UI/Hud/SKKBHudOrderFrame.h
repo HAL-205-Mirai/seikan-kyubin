@@ -28,6 +28,8 @@ struct SEIKANKYUBIN_API FSKKBHudOrderSettlement
 	float BasePoints = 0.f;
 	/** The last Delivery event's Scale. */
 	float Scale = 1.f;
+	/** The last Delivery event's PenaltyScale; under 1 a cargo rule failed. */
+	float PenaltyScale = 1.f;
 };
 
 /** What the ORDER ticket reads for one tick. */
@@ -54,7 +56,7 @@ namespace SKKBHudOrder
 
 /**
  * Turns the carried order and the score drain into FSKKBHudOrderFrame. An order that is no longer carried counts as delivered
- * when its state is Completed and as lost otherwise; a cargo in flight from a shooting gate stays tracked until it lands.
+ * when its state is Completed and as lost otherwise; a cargo in flight from a shooting gate stays tracked while its order is on the board.
  */
 class SEIKANKYUBIN_API FSKKBHudOrderTracker
 {
@@ -63,7 +65,9 @@ public:
 	static constexpr int32 MaxWaitTicks = 2;
 
 	/** Carried is the order the player's ship carries now, null for none. World may be null: the destination then shows its PlanetId. */
-	FSKKBHudOrderFrame Update(const UWorld* World, const UDeliveryOrder* Carried, const FSKKBScoreDrain& Drain);
+	FSKKBHudOrderFrame Update(const UWorld* World, const UDeliveryOrder* Carried, TConstArrayView<TObjectPtr<UDeliveryOrder>> BoardOrders, const FSKKBScoreDrain& Drain);
+
+	bool IsTracking() const { return Tracked.IsValid(); }
 
 private:
 	FSKKBHudOrderContent ReadContent(const UWorld* World, const UDeliveryOrder& Order);

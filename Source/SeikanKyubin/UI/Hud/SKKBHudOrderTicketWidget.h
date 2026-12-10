@@ -56,7 +56,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
 	FLinearColor CargoTextColour = FLinearColor::FromSRGBColor(FColor(0x16, 0x30, 0x6B));
 
-	/** The calc line's ×scale below 1, a penalty; from 1 up it keeps the text colour set in the designer. */
+	/** The calc line's ×scale of a delivery with a penalty; without one it keeps the text colour set in the designer. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
 	FLinearColor ScaleBelowOneColour = FLinearColor::FromSRGBColor(FColor(0xCD, 0x2F, 0x58));
 
@@ -140,6 +140,7 @@ protected:
 private:
 	FSKKBHudOrderSumPath MakeSumPath() const;
 	void StartPickup();
+	void StartDelivery(const FSKKBHudOrderSettlement& DeliveredSettlement);
 	void LatchStickerCentreWhileShown();
 	void ApplyMotion(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplyContent(const FSKKBHudOrderMotionFrame& Motion);
@@ -155,10 +156,15 @@ private:
 	FSKKBHudOrderContent Content;
 	/** A pickup during a delivery's sequence waits for its end; its content waits here. */
 	FSKKBHudOrderContent WaitingContent;
+	/** The waiting order's delivery when it came before the sequence ended; it plays right after the waiting pickup. */
+	TOptional<FSKKBHudOrderSettlement> WaitingSettlement;
 	bool bPickupWaiting = false;
 	bool bHadOrder = false;
 	double ClockS = 0.0;
 	/** The sticker's centre from the card's bottom-left corner, as it was last laid out. */
 	FVector2D StickerCentre = FVector2D::ZeroVector;
 	TWeakObjectPtr<UTexture2D> ShownIcon;
+
+	/** The ticket spec drives ApplyFrame and reads Events. */
+	friend class FSKKBHudOrderTicketSpec;
 };

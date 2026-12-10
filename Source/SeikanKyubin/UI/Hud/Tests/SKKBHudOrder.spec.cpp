@@ -236,6 +236,7 @@ BEGIN_DEFINE_SPEC(FSKKBHudOrderTrackerSpec, "SKKB.Hud.Order.Tracker",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	TStrongObjectPtr<UDeliveryOrder> Order;
+	TArray<TObjectPtr<UDeliveryOrder>> Board;
 	FSKKBHudOrderTracker Tracker;
 	FDeliveryPlaceRef Place;
 
@@ -270,10 +271,12 @@ void FSKKBHudOrderTrackerSpec::Define()
 		Order.Reset(NewObject<UDeliveryOrder>(GetTransientPackage()));
 		Order->Initialize(FOrderId{ 1 }, nullptr, Place, Destination);
 		Order->TryPickUp();
+		Board = { Order.Get() };
 	});
 
 	AfterEach([this]()
 	{
+		Board.Reset();
 		Order.Reset();
 	});
 
@@ -302,9 +305,17 @@ void FSKKBHudOrderTrackerSpec::Define()
 		TestEqual(TEXT("last scale"), Added.Scale, 0.5f);
 	});
 
+	It("takes the penalty scale from the last Delivery event", [this]()
+	{
+		FSKKBScoreDrain Drain = DrainWith(ESKKBScoreEventKind::Delivery, 400.f);
+		Drain.Notices[0].Event.Scale = 1.f;
+		Drain.Notices[0].Event.PenaltyScale = 0.5f;
+		TestEqual(TEXT("penalty scale"), SKKBHudOrder::AddDeliveries(Drain).Get({}).PenaltyScale, 0.5f);
+	});
+
 	It("has no order without a carried one", [this]()
 	{
-		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, FSKKBScoreDrain());
+		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, Board,FSKKBScoreDrain());
 		TestFalse(TEXT("order"), Frame.bHasOrder);
 		TestFalse(TEXT("delivered"), Frame.bDelivered);
 		TestFalse(TEXT("content"), Frame.Content.IsSet());
@@ -312,7 +323,7 @@ void FSKKBHudOrderTrackerSpec::Define()
 
 	It("reads the carried order, with the planet id as destination without a system", [this]()
 	{
-		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, Order.Get(), FSKKBScoreDrain());
+		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, Order.Get(), Board,FSKKBScoreDrain());
 		TestTrue(TEXT("order"), Frame.bHasOrder);
 		TestTrue(TEXT("content"), Frame.Content.IsSet());
 		TestEqual(TEXT("destination"), Frame.Content->Destination.ToString(), FString(TEXT("Planet_A")));
@@ -321,51 +332,61 @@ void FSKKBHudOrderTrackerSpec::Define()
 
 	It("treats an order that is no longer carried and not completed as lost", [this]()
 	{
-		Tracker.Update(nullptr, Order.Get(), FSKKBScoreDrain());
+		Tracker.Update(nullptr, Order.Get(), Board,FSKKBScoreDrain());
 		Order->TryReturnToOffered();
-		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, FSKKBScoreDrain());
+		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, Board,FSKKBScoreDrain());
 		TestFalse(TEXT("order"), Frame.bHasOrder);
 		TestFalse(TEXT("delivered"), Frame.bDelivered);
 	});
 
+	It("treats an order withdrawn from the board while carried as lost", [this]()
+	{
+		Tracker.Update(nullptr, Order.Get(), Board, FSKKBScoreDrain());
+		Board.Reset();
+		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, Board, FSKKBScoreDrain());
+		TestFalse(TEXT("order"), Frame.bHasOrder);
+		TestFalse(TEXT("delivered"), Frame.bDelivered);
+		TestFalse(TEXT("tracking"), Tracker.IsTracking());
+	});
+
 	It("keeps a cargo in flight tracked until it lands", [this]()
 	{
-		Tracker.Update(nullptr, Order.Get(), FSKKBScoreDrain());
-		TestTrue(TEXT("in flight"), Tracker.Update(nullptr, nullptr, FSKKBScoreDrain()).bHasOrder);
+		Tracker.Update(nullptr, Order.Get(), Board,FSKKBScoreDrain());
+		TestTrue(TEXT("in flight"), Tracker.Update(nullptr, nullptr, Board,FSKKBScoreDrain()).bHasOrder);
 	});
 
 	It("reports the delivery with the Delivery event's base", [this]()
 	{
-		Tracker.Update(nullptr, Order.Get(), FSKKBScoreDrain());
+		Tracker.Update(nullptr, Order.Get(), Board,FSKKBScoreDrain());
 		CompleteOrder();
-		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, DrainWith(ESKKBScoreEventKind::Delivery, 400.f));
+		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, Board,DrainWith(ESKKBScoreEventKind::Delivery, 400.f));
 		TestTrue(TEXT("delivered"), Frame.bDelivered);
 		TestFalse(TEXT("order"), Frame.bHasOrder);
 		TestEqual(TEXT("sum"), Frame.Settlement.Get({}).Sum, 400.f);
 		TestTrue(TEXT("content"), Frame.Content.IsSet());
-		TestFalse(TEXT("one tick only"), Tracker.Update(nullptr, nullptr, FSKKBScoreDrain()).bDelivered);
+		TestFalse(TEXT("one tick only"), Tracker.Update(nullptr, nullptr, Board,FSKKBScoreDrain()).bDelivered);
 	});
 
 	It("remembers a Delivery event that came before the completion", [this]()
 	{
-		Tracker.Update(nullptr, Order.Get(), FSKKBScoreDrain());
-		Tracker.Update(nullptr, Order.Get(), DrainWith(ESKKBScoreEventKind::Delivery, 300.f));
+		Tracker.Update(nullptr, Order.Get(), Board,FSKKBScoreDrain());
+		Tracker.Update(nullptr, Order.Get(), Board,DrainWith(ESKKBScoreEventKind::Delivery, 300.f));
 		CompleteOrder();
-		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, FSKKBScoreDrain());
+		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, Board,FSKKBScoreDrain());
 		TestTrue(TEXT("delivered"), Frame.bDelivered);
 		TestEqual(TEXT("sum"), Frame.Settlement.Get({}).Sum, 300.f);
 	});
 
 	It("waits for a late event, then settles without a sum", [this]()
 	{
-		Tracker.Update(nullptr, Order.Get(), FSKKBScoreDrain());
+		Tracker.Update(nullptr, Order.Get(), Board,FSKKBScoreDrain());
 		CompleteOrder();
 		for (int32 Tick = 0; Tick < FSKKBHudOrderTracker::MaxWaitTicks; ++Tick)
 		{
-			const FSKKBHudOrderFrame Waiting = Tracker.Update(nullptr, nullptr, FSKKBScoreDrain());
+			const FSKKBHudOrderFrame Waiting = Tracker.Update(nullptr, nullptr, Board,FSKKBScoreDrain());
 			TestTrue(TEXT("still waiting"), Waiting.bHasOrder && !Waiting.bDelivered);
 		}
-		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, FSKKBScoreDrain());
+		const FSKKBHudOrderFrame Frame = Tracker.Update(nullptr, nullptr, Board,FSKKBScoreDrain());
 		TestTrue(TEXT("delivered"), Frame.bDelivered);
 		TestFalse(TEXT("no sum"), Frame.Settlement.IsSet());
 	});

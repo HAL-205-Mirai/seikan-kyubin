@@ -16,6 +16,7 @@
 #include "UI/Hud/SKKBHudMissionBarWidget.h"
 #include "UI/Hud/SKKBHudOrderTicketWidget.h"
 #include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "UI/Hud/SKKBHudScoreViewModel.h"
 #include "UI/Hud/SKKBHudScoreWidget.h"
@@ -222,7 +223,12 @@ void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeco
 	}
 	if (OrderTicket)
 	{
-		OrderTicket->ApplyFrame(OrderTracker.Update(World, Carried, LastScoreDrain), DeltaSeconds);
+		const UOrderBoardComponent* OrderBoard = GameState ? GameState->GetOrderBoard() : nullptr;
+		OrderTicket->ApplyFrame(OrderTracker.Update(World, Carried, OrderBoard ? TConstArrayView<TObjectPtr<UDeliveryOrder>>(OrderBoard->GetOrders()) : TConstArrayView<TObjectPtr<UDeliveryOrder>>(), LastScoreDrain), DeltaSeconds);
+		if (!OrderTracker.IsTracking())
+		{
+			LastCarriedOrder = nullptr;
+		}
 	}
 	if (MissionBar)
 	{

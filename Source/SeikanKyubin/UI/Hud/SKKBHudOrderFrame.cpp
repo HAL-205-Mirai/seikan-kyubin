@@ -49,6 +49,7 @@ TOptional<FSKKBHudOrderSettlement> SKKBHudOrder::AddDeliveries(const FSKKBScoreD
 			FSKKBHudOrderSettlement& Settlement = Seen.IsSet() ? Seen.GetValue() : Seen.Emplace();
 			Settlement.Sum += Notice.Event.Base;
 			Settlement.Scale = Notice.Event.Scale;
+			Settlement.PenaltyScale = Notice.Event.PenaltyScale;
 			Settlement.BasePoints = Notice.Event.Scale > 0.f ? Notice.Event.Base / Notice.Event.Scale : 0.f;
 		}
 	}
@@ -86,7 +87,7 @@ void FSKKBHudOrderTracker::StopTracking()
 	bHasCachedPlace = false;
 }
 
-FSKKBHudOrderFrame FSKKBHudOrderTracker::Update(const UWorld* World, const UDeliveryOrder* Carried, const FSKKBScoreDrain& Drain)
+FSKKBHudOrderFrame FSKKBHudOrderTracker::Update(const UWorld* World, const UDeliveryOrder* Carried, TConstArrayView<TObjectPtr<UDeliveryOrder>> BoardOrders, const FSKKBScoreDrain& Drain)
 {
 	FSKKBHudOrderFrame Frame;
 	if (Tracked.IsValid())
@@ -95,7 +96,8 @@ FSKKBHudOrderFrame FSKKBHudOrderTracker::Update(const UWorld* World, const UDeli
 	}
 
 	const UDeliveryOrder* Effective = Carried;
-	if (!Effective && Tracked.IsValid() && Tracked->GetState() == EOrderState::Carrying)
+	const bool bTrackedOnBoard = BoardOrders.ContainsByPredicate([this](const UDeliveryOrder* Order) { return Order == Tracked.Get(); });
+	if (!Effective && bTrackedOnBoard && Tracked->GetState() == EOrderState::Carrying)
 	{
 		Effective = Tracked.Get();
 	}

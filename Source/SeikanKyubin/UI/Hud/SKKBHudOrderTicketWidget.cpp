@@ -64,21 +64,24 @@ void USKKBHudOrderTicketWidget::ApplyFrame(const FSKKBHudOrderFrame& Frame, floa
 	const bool bDeliveryPlaying = SKKBHudOrderMotion::IsDeliveryPlaying(ClockS, Events, Tuning);
 	if (Frame.Content)
 	{
-		(bDeliveryPlaying && !Frame.bDelivered ? WaitingContent : Content) = *Frame.Content;
+		(bDeliveryPlaying ? WaitingContent : Content) = *Frame.Content;
 	}
 	if (Frame.bHasOrder && !bHadOrder)
 	{
 		bPickupWaiting = bDeliveryPlaying;
+		WaitingSettlement.Reset();
 		if (!bPickupWaiting)
 		{
 			StartPickup();
 		}
 	}
+	else if (Frame.bDelivered && bPickupWaiting)
+	{
+		WaitingSettlement = Frame.Settlement.Get(FSKKBHudOrderSettlement());
+	}
 	else if (Frame.bDelivered && Events.PickupAt.IsSet())
 	{
-		Settlement = Frame.Settlement.Get(FSKKBHudOrderSettlement());
-		Events.DeliverAt = ClockS;
-		Events.Sum = Settlement.Sum;
+		StartDelivery(Frame.Settlement.Get(FSKKBHudOrderSettlement()));
 	}
 	else if (!Frame.bHasOrder && bHadOrder)
 	{
@@ -93,6 +96,11 @@ void USKKBHudOrderTicketWidget::ApplyFrame(const FSKKBHudOrderFrame& Frame, floa
 		bPickupWaiting = false;
 		Content = WaitingContent;
 		StartPickup();
+		if (WaitingSettlement)
+		{
+			StartDelivery(*WaitingSettlement);
+			WaitingSettlement.Reset();
+		}
 	}
 	bHadOrder = Frame.bHasOrder;
 
@@ -104,6 +112,13 @@ void USKKBHudOrderTicketWidget::StartPickup()
 {
 	Events = FSKKBHudOrderEvents();
 	Events.PickupAt = ClockS;
+}
+
+void USKKBHudOrderTicketWidget::StartDelivery(const FSKKBHudOrderSettlement& DeliveredSettlement)
+{
+	Settlement = DeliveredSettlement;
+	Events.DeliverAt = ClockS;
+	Events.Sum = Settlement.Sum;
 }
 
 void USKKBHudOrderTicketWidget::ApplyMotion(const FSKKBHudOrderMotionFrame& Motion)
@@ -135,7 +150,7 @@ void USKKBHudOrderTicketWidget::ApplyCalc(const FSKKBHudOrderMotionFrame& Motion
 	FNumberFormattingOptions ScaleFormat;
 	ScaleFormat.SetMaximumFractionalDigits(2);
 	Txt_CalcScale->SetText(FText::FromString(TEXT("×") + FText::AsNumber(Settlement.Scale, &ScaleFormat).ToString()));
-	Txt_CalcScale->SetColorAndOpacity(Settlement.Scale < 1.f ? FSlateColor(ScaleBelowOneColour) : CalcScaleNormalColour);
+	Txt_CalcScale->SetColorAndOpacity(Settlement.PenaltyScale < 1.f ? FSlateColor(ScaleBelowOneColour) : CalcScaleNormalColour);
 	const FSKKBHudOrderSumPath Path = MakeSumPath();
 	PlaceAtCorner(*Calc, Path.Start, 1.f, Path.StartRotationDeg);
 	Calc->SetRenderOpacity(Motion.CalcOpacity);
