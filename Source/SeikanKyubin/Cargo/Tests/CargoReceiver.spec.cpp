@@ -67,6 +67,31 @@ void FCargoReceiverSpec::Define()
 		TestEqual(TEXT("reported"), ReceivedCount, 2);
 	});
 
+	It("reports satisfied once when the target is reached, and again after a reset", [this]()
+	{
+		UCargoReceiverSubsystem* Subsystem = World->GetSubsystem<UCargoReceiverSubsystem>();
+		if (!TestNotNull(TEXT("subsystem"), Subsystem)) return;
+		Receiver->Configure(EPlanetColour::Red, 2, 100.f);
+		int32 SatisfiedCount = 0;
+		const UCargoReceiverComponent* Reported = nullptr;
+		Subsystem->OnAnyReceiverSatisfied.AddLambda([&SatisfiedCount, &Reported](const UCargoReceiverComponent& Satisfied)
+		{
+			++SatisfiedCount;
+			Reported = &Satisfied;
+		});
+		Receiver->Receive(FVector::ForwardVector);
+		TestEqual(TEXT("below the target"), SatisfiedCount, 0);
+		Receiver->Receive(FVector::ForwardVector);
+		TestEqual(TEXT("at the target"), SatisfiedCount, 1);
+		TestTrue(TEXT("the receiver"), Reported == Receiver);
+		Receiver->Receive(FVector::ForwardVector);
+		TestEqual(TEXT("an extra cargo"), SatisfiedCount, 1);
+		Receiver->ResetSatisfaction();
+		Receiver->Receive(FVector::ForwardVector);
+		Receiver->Receive(FVector::ForwardVector);
+		TestEqual(TEXT("after a reset"), SatisfiedCount, 2);
+	});
+
 	It("frees the reservation of a released cargo", [this]()
 	{
 		Receiver->Configure(EPlanetColour::Blue, 1, 100.f);
