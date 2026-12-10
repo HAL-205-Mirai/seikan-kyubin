@@ -21,7 +21,7 @@ struct FExpresswayTubeSpan;
  * tunnel drawn between them from an open cylinder, and the tuning asset holding its feel. The ride reads GetShape()
  * and GetTuning().
  *
- * The look is a Polyfork warp gate standing at each gate, front away from the tube, and the tunnel wall with a
+ * The look is a neon star gate standing at each gate, front away from the tube, and the tunnel wall with a
  * power flare from each gate; the camera layer inside it (streaks, a vignette and a scene-colour fringe) lives
  * on the ship's TunnelFx. The gates are in the actor's own frame, in centimetres, so moving or turning the actor moves
  * the whole expressway.
@@ -54,23 +54,8 @@ public:
 	/** The gates in world centimetres and this actor's shape sizes converted to centimetres. */
 	SKKBExpresswayMath::FShape GetShape() const;
 
-	/**
-	 * The Polyfork warp gate's ring at gate 0 (A) or 1 (B): the real gate, scaled to the gate radius and facing away
-	 * from the tube. The dish parts hang from its sockets.
-	 */
+	/** The warp gate's ring at gate 0 (A) or 1 (B), scaled to the gate radius and facing away from the tube. */
 	UStaticMeshComponent* GetWarpGate(int32 GateIndex) const { return GateIndex == 0 ? WarpGateA.Get() : WarpGateB.Get(); }
-
-	/** The warp gate's dish-yaw (radar turntable) at gate 0 (A) or 1 (B), seated on the ring's DishYaw socket. */
-	UStaticMeshComponent* GetWarpGateDishYaw(int32 GateIndex) const
-	{
-		return GateIndex == 0 ? WarpGateDishYawA.Get() : WarpGateDishYawB.Get();
-	}
-
-	/** The warp gate's dish (radar) at gate 0 (A) or 1 (B), seated on the dish-yaw's DishTilt socket. */
-	UStaticMeshComponent* GetWarpGateDishTilt(int32 GateIndex) const
-	{
-		return GateIndex == 0 ? WarpGateDishTiltA.Get() : WarpGateDishTiltB.Get();
-	}
 
 	/** The translucent tunnel wall spanning the tube: the open cylinder the tube field's cylinder also uses. */
 	UStaticMeshComponent* GetTunnelWall() const { return TunnelWall; }
@@ -194,34 +179,22 @@ public:
 	bool bShowGravityRangeInEditor = true;
 
 	/**
-	 * The warp gate ring mesh: front on local +Y. Set WarpGateMeshOpeningRadiusCm to its opening radius; dishes
-	 * attach at its DishYaw socket.
+	 * The warp gate ring mesh: front on local +Y, wearing the materials the mesh assigns. Set
+	 * WarpGateMeshOpeningRadiusCm to its opening radius.
 	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
 	TObjectPtr<UStaticMesh> WarpGateRingMesh;
-
-	/** The radar turntable, attached to the ring's DishYaw socket. Clear both dish meshes for a ring without a dish. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UStaticMesh> WarpGateDishYawMesh;
-
-	/** The radar dish, attached to the turntable's DishTilt socket. Clear both dish meshes for a ring without a dish. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UStaticMesh> WarpGateDishTiltMesh;
 
 	/**
 	 * The ring mesh opening radius in its own units, cm. Set this to match a replacement mesh; 0 or below and NaN
 	 * use 368 cm.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "1"))
-	float WarpGateMeshOpeningRadiusCm = 368.f;
+	float WarpGateMeshOpeningRadiusCm = 382.41f;
 
-	/** The ring's energy band material (slot 1); its MID takes the WarpGate colour, intensity and pulse numbers. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UMaterialInterface> WarpGateEnergyMaterial;
-
-	/** The ring's status lamp material (slot 2); its MID takes the WarpGate colour, intensity and pulse numbers. */
-	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
-	TObjectPtr<UMaterialInterface> WarpGateLampMaterial;
+	/** Multiplies the ring's size per mesh axis after the opening fit: X width, Y thickness, Z height. 0 or below uses 1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
+	FVector WarpGateRingSizeScale = FVector(0.83, 2.65, 0.82);
 
 	/**
 	 * The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the
@@ -290,59 +263,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "5"))
 	float TunnelFringe = 2.f;
 
-	/** How fast the two dishes spin, degrees per second about each dish-yaw's local Z. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Expressway|Look", meta = (ClampMin = "0"))
-	float WarpGateDishSpinDegS = 20.f;
-
-	/**
-	 * The dishes' fixed tilt, degrees about the dish's local X, opening raised toward the ring's +Z: 0 level with the
-	 * tube, 50 the design's limit where the dish starts to hit the mount.
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "50"))
-	float WarpGateDishTiltDeg = 25.f;
-
-	/** The ring's energy band glow colour (the Polyfork night cyan by default). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
-	FLinearColor WarpGateEnergyColor = FLinearColor(0.0685f, 0.6584f, 0.6584f, 1.f);
-
-	/** The ring's energy band glow intensity. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
-	float WarpGateEnergyIntensity = 2.f;
-
-	/** The ring's status lamp glow colour (the Polyfork night amber by default). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
-	FLinearColor WarpGateLampColor = FLinearColor(1.f, 0.4793f, 0.0685f, 1.f);
-
-	/** The ring's status lamp glow intensity. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
-	float WarpGateLampIntensity = 1.6f;
-
-	/** How much the gate glow pulses: 0 steady, 1 the full sine of the glow material. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0", ClampMax = "1"))
-	float WarpGatePulseAmount = 0.25f;
-
-	/** The gate glow's pulse rate, Hz. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "0"))
-	float WarpGatePulseHz = 0.5f;
-
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> WarpGateA;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> WarpGateB;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> WarpGateDishYawA;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> WarpGateDishYawB;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> WarpGateDishTiltA;
-
-	UPROPERTY(VisibleAnywhere, Category = "Expressway")
-	TObjectPtr<UStaticMeshComponent> WarpGateDishTiltB;
 
 	UPROPERTY(VisibleAnywhere, Category = "Expressway")
 	TObjectPtr<UStaticMeshComponent> TunnelWall;
@@ -381,10 +307,7 @@ private:
 	/** Places the warp gates, the tunnel and the field shells from one FShape. */
 	void PlaceTubeMesh();
 
-	/**
-	 * Places the two warp gates and their dishes from the shape; only a degenerate shape (no gate to stand one on)
-	 * hides them.
-	 */
+	/** Places the two warp gates from the shape; only a degenerate shape (no gate to stand one on) hides them. */
 	void PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape);
 
 	/**

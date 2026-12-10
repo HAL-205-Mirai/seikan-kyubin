@@ -202,8 +202,7 @@ namespace
 	/**
 	 * The dynamic instance one material slot wears: the slot's current MID when it already follows ParentMaterial,
 	 * otherwise a fresh one set in its place, so a re-placement only updates parameters. A cleared parent material
-	 * restores the mesh's own slot material instead of keeping the old MID. The warp gate's glow slots and the tunnel
-	 * wall's slot all go through here.
+	 * restores the mesh's own slot material instead of keeping the old MID.
 	 */
 	UMaterialInstanceDynamic* MakeExpresswaySlotMid(UMeshComponent* const Component, const int32 SlotIndex,
 		UMaterialInterface* const ParentMaterial)
@@ -228,16 +227,6 @@ namespace
 			Component->SetMaterial(SlotIndex, Mid);
 		}
 		return Mid;
-	}
-
-	/** Writes the four parameters M_SKKBGateGlow reads, so every glow slot's names live in one place. */
-	void SetExpresswayGlowParameters(UMaterialInstanceDynamic* const Mid, const FLinearColor& Color,
-		const float Intensity, const float PulseAmount, const float PulseHz)
-	{
-		Mid->SetVectorParameterValue(TEXT("Color"), Color);
-		Mid->SetScalarParameterValue(TEXT("Intensity"), Intensity);
-		Mid->SetScalarParameterValue(TEXT("PulseAmount"), PulseAmount);
-		Mid->SetScalarParameterValue(TEXT("PulseHz"), PulseHz);
 	}
 
 	/** Writes the ten parameters M_SKKBTunnelWall reads, so the wall's parameter names live in one place. */
@@ -302,28 +291,15 @@ ASKKBExpressway::ASKKBExpressway()
 	static ConstructorHelpers::FObjectFinder<USKKBExpresswayTuning> SharedTuning(
 		TEXT("/Game/Expressway/DA_ExpresswayTuning.DA_ExpresswayTuning"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateRingAssetFinder(
-		TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateRing.SM_SKKBWarpGateRing"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateDishYawAssetFinder(
-		TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishYaw.SM_SKKBWarpGateDishYaw"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateDishTiltAssetFinder(
-		TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishTilt.SM_SKKBWarpGateDishTilt"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WarpGateEnergyMaterialFinder(
-		TEXT("/Game/Expressway/Gate/MI_SKKBGateEnergy.MI_SKKBGateEnergy"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WarpGateLampMaterialFinder(
-		TEXT("/Game/Expressway/Gate/MI_SKKBGateLamp.MI_SKKBGateLamp"));
+		TEXT("/Game/FX/Fx_Boost/Neon3D/SM_NeonStarGate.SM_NeonStarGate"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TunnelWallMaterialFinder(
 		TEXT("/Game/Expressway/Tunnel/MI_SKKBTunnelWall.MI_SKKBTunnelWall"));
 
 	TubeMeshAsset = TubeAssetFinder.Object;
 	FieldMaterial = FieldMaterialAssetFinder.Object;
 	WarpGateRingMesh = WarpGateRingAssetFinder.Object;
-	WarpGateDishYawMesh = WarpGateDishYawAssetFinder.Object;
-	WarpGateDishTiltMesh = WarpGateDishTiltAssetFinder.Object;
-	WarpGateEnergyMaterial = WarpGateEnergyMaterialFinder.Object;
-	WarpGateLampMaterial = WarpGateLampMaterialFinder.Object;
 	TunnelWallMaterial = TunnelWallMaterialFinder.Object;
 
-	// The dish parts hang from the ring's and the dish-yaw's own sockets, so a ring transform places the whole gate.
 	WarpGateA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateA"));
 	WarpGateA->SetupAttachment(GetRootComponent());
 	WarpGateA->SetStaticMesh(WarpGateRingMesh);
@@ -333,26 +309,6 @@ ASKKBExpressway::ASKKBExpressway()
 	WarpGateB->SetupAttachment(GetRootComponent());
 	WarpGateB->SetStaticMesh(WarpGateRingMesh);
 	ConfigureLookComponent(WarpGateB);
-
-	WarpGateDishYawA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishYawA"));
-	WarpGateDishYawA->SetupAttachment(WarpGateA, TEXT("DishYaw"));
-	WarpGateDishYawA->SetStaticMesh(WarpGateDishYawMesh);
-	ConfigureLookComponent(WarpGateDishYawA);
-
-	WarpGateDishYawB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishYawB"));
-	WarpGateDishYawB->SetupAttachment(WarpGateB, TEXT("DishYaw"));
-	WarpGateDishYawB->SetStaticMesh(WarpGateDishYawMesh);
-	ConfigureLookComponent(WarpGateDishYawB);
-
-	WarpGateDishTiltA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishTiltA"));
-	WarpGateDishTiltA->SetupAttachment(WarpGateDishYawA, TEXT("DishTilt"));
-	WarpGateDishTiltA->SetStaticMesh(WarpGateDishTiltMesh);
-	ConfigureLookComponent(WarpGateDishTiltA);
-
-	WarpGateDishTiltB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishTiltB"));
-	WarpGateDishTiltB->SetupAttachment(WarpGateDishYawB, TEXT("DishTilt"));
-	WarpGateDishTiltB->SetStaticMesh(WarpGateDishTiltMesh);
-	ConfigureLookComponent(WarpGateDishTiltB);
 
 	// The tunnel wall is the open cylinder the tube field also uses, wearing the shared translucent material. Its
 	// translucency sorts under the trails and speed lines so they stay readable over it from inside.
@@ -457,18 +413,6 @@ void ASKKBExpressway::Tick(const float DeltaSeconds)
 	// The gravity-range cvar is read every frame in game worlds, so it follows without a placement.
 	if (const UWorld* World = GetWorld(); World && World->IsGameWorld())
 	{
-		// The two dishes turn about their own Z; the editor's viewport keeps them still.
-		const float SpinDegrees = WarpGateDishSpinDegS * DeltaSeconds;
-		if (SpinDegrees != 0.f)
-		{
-			for (int32 WarpGateIndex = 0; WarpGateIndex < 2; ++WarpGateIndex)
-			{
-				if (UStaticMeshComponent* DishYaw = GetWarpGateDishYaw(WarpGateIndex))
-				{
-					DishYaw->AddLocalRotation(FRotator(0.0f, SpinDegrees, 0.0f));
-				}
-			}
-		}
 		UpdateFieldVisibility();
 	}
 #if ENABLE_DRAW_DEBUG
@@ -517,41 +461,14 @@ void ASKKBExpressway::ApplyLookAssets()
 	// The look is actor-editable, so every placement applies it to the components: a planner can swap a mesh or a
 	// material and see it at once.
 
-	// The warp gate's three meshes and its two glow slots, re-applied so a planner's asset swap shows at once. The
-	// ring's slot 0 stays the imported vertex-colour material; slots 1 and 2 take MIDs of the glow materials.
-	UStaticMeshComponent* const WarpGateRings[] = { WarpGateA.Get(), WarpGateB.Get() };
-	for (UStaticMeshComponent* WarpGateRing : WarpGateRings)
+	// A level saved with the Polyfork ring keeps glow material overrides on slots 1 and 2; emptying the overrides
+	// lets the ring wear the materials its mesh assigns.
+	for (UStaticMeshComponent* const WarpGateRing : { WarpGateA.Get(), WarpGateB.Get() })
 	{
-		if (!WarpGateRing)
+		if (WarpGateRing)
 		{
-			continue;
-		}
-		WarpGateRing->SetStaticMesh(WarpGateRingMesh);
-		if (UMaterialInstanceDynamic* EnergyMid = MakeExpresswaySlotMid(WarpGateRing, 1, WarpGateEnergyMaterial))
-		{
-			SetExpresswayGlowParameters(EnergyMid, WarpGateEnergyColor, WarpGateEnergyIntensity, WarpGatePulseAmount,
-				WarpGatePulseHz);
-		}
-		if (UMaterialInstanceDynamic* LampMid = MakeExpresswaySlotMid(WarpGateRing, 2, WarpGateLampMaterial))
-		{
-			SetExpresswayGlowParameters(LampMid, WarpGateLampColor, WarpGateLampIntensity, WarpGatePulseAmount,
-				WarpGatePulseHz);
-		}
-	}
-	UStaticMeshComponent* const WarpGateDishYaws[] = { WarpGateDishYawA.Get(), WarpGateDishYawB.Get() };
-	for (UStaticMeshComponent* DishYaw : WarpGateDishYaws)
-	{
-		if (DishYaw)
-		{
-			DishYaw->SetStaticMesh(WarpGateDishYawMesh);
-		}
-	}
-	UStaticMeshComponent* const WarpGateDishTilts[] = { WarpGateDishTiltA.Get(), WarpGateDishTiltB.Get() };
-	for (UStaticMeshComponent* DishTilt : WarpGateDishTilts)
-	{
-		if (DishTilt)
-		{
-			DishTilt->SetStaticMesh(WarpGateDishTiltMesh);
+			WarpGateRing->SetStaticMesh(WarpGateRingMesh);
+			WarpGateRing->EmptyOverrideMaterials();
 		}
 	}
 
@@ -643,7 +560,7 @@ void ASKKBExpressway::PlaceTubeMesh()
 	const double TubeFieldRadiusCm = FMath::Max(ExpresswayShape.TubeFieldRadiusCm, TubeRadiusCm);
 	const FExpresswayTubeSpan TubeSpan = MakeExpresswayTubeSpan(ExpresswayShape);
 
-	// The Polyfork warp gate at each gate, dish and all, and the translucent tunnel wall with its two funnels.
+	// The warp gate at each gate, and the translucent tunnel wall with its two funnels.
 	PlaceWarpGates(ExpresswayShape);
 	PlaceTunnel(ExpresswayShape, Axis, AxisRotation, TubeSpan, GateDistanceCm, FunnelClampCm, TubeRadiusCm);
 
@@ -703,25 +620,16 @@ void ASKKBExpressway::PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape)
 	for (int32 WarpGateIndex = 0; WarpGateIndex < 2; ++WarpGateIndex)
 	{
 		UStaticMeshComponent* const WarpGate = GetWarpGate(WarpGateIndex);
-		UStaticMeshComponent* const DishYaw = GetWarpGateDishYaw(WarpGateIndex);
-		UStaticMeshComponent* const DishTilt = GetWarpGateDishTilt(WarpGateIndex);
-		if (!WarpGate || !DishYaw || !DishTilt)
+		if (!WarpGate)
 		{
 			continue;
 		}
 
-		// The ring carries the gate: its frame is the look math's (at the gate, front out of the tunnel, up following
-		// the slide) and its uniform scale makes WarpGateMeshOpeningRadiusCm match the gate radius. The dish parts
-		// hang from its sockets; the yaw keeps its spin across a placement, the tilt is the actor's number (negative
-		// roll raises the dish's +Y opening towards the ring's +Z).
-		WarpGate->SetWorldTransform(
-			SKKBExpresswayLook::WarpGateTransform(Shape, WarpGateIndex, WarpGateMeshOpeningRadiusCm));
-		DishTilt->SetRelativeRotation(FRotator(0.0f, 0.0f, -WarpGateDishTiltDeg));
-		USceneComponent* const GateParts[] = { WarpGate, DishYaw, DishTilt };
-		for (USceneComponent* const Part : GateParts)
-		{
-			Part->SetVisibility(bWarpGatesVisible);
-		}
+		// The ring's frame is the look math's (at the gate, front out of the tunnel, up following the slide); its scale
+		// makes WarpGateMeshOpeningRadiusCm match the gate radius, then WarpGateRingSizeScale resizes each mesh axis.
+		WarpGate->SetWorldTransform(SKKBExpresswayLook::WarpGateTransform(Shape, WarpGateIndex,
+			WarpGateMeshOpeningRadiusCm, WarpGateRingSizeScale));
+		WarpGate->SetVisibility(bWarpGatesVisible);
 	}
 }
 
@@ -729,7 +637,7 @@ void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const
 	const FRotator& AxisRotation, const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm,
 	const double FunnelClampCm, const double TubeRadiusCm)
 {
-	// No tunnel material means no tunnel (unlike the glow slots, whose cleared material falls back to the mesh's own):
+	// No tunnel material means no tunnel:
 	// clearing the material clears the wall component's override, and the mesh's own slot is empty, so without the hide
 	// the wall would fall back to the engine's default material. The parts hide instead.
 	UMaterialInstanceDynamic* const TunnelMid = GetTunnelMaterial();

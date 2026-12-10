@@ -49,6 +49,18 @@ void FExpresswayLookSpec::Define()
 		}
 	});
 
+	It("scales each mesh axis by the size scale and reads an invalid component as 1", [this]()
+	{
+		SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
+		Shape.GateRadiusCm = 5000.0;
+		TestEqual(TEXT("width, thickness, height"),
+			SKKBExpresswayLook::WarpGateTransform(Shape, 0, 500.0, FVector(0.5, 2.0, 3.0)).GetScale3D(),
+			FVector(5.0, 20.0, 30.0), 1.0e-6);
+		const FVector Invalid(0.0, -1.0, std::numeric_limits<double>::quiet_NaN());
+		TestEqual(TEXT("invalid components read as 1"),
+			SKKBExpresswayLook::WarpGateTransform(Shape, 0, 500.0, Invalid).GetScale3D(), FVector(10.0), 1.0e-6);
+	});
+
 	It("places gate A's front along -axis", [this]()
 	{
 		const SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();

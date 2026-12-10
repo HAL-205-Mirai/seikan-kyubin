@@ -22,7 +22,8 @@ namespace SKKBExpresswayLook
 		return FlarePower > 1.0 ? FlarePower : 1.0;
 	}
 
-	FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex, double OpeningRadiusCm)
+	FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex, double OpeningRadiusCm,
+		const FVector& SizeScale)
 	{
 		const FVector LookLocationCm = GateIndex == 0 ? Shape.GateACm : Shape.GateBCm;
 
@@ -42,8 +43,10 @@ namespace SKKBExpresswayLook
 
 		const double LookOpeningCm = OpeningRadiusCm > 0.0 ? OpeningRadiusCm : WarpGateInnerRadiusCm;
 		const double LookScale = Shape.GateRadiusCm > 0.0 ? Shape.GateRadiusCm / LookOpeningCm : 0.0;
+		// NaN fails the comparison, so it reads as 1 like 0 and below.
+		const auto LookAxisScale = [](const double AxisScale) { return AxisScale > 0.0 ? AxisScale : 1.0; };
 		return FTransform(FRotationMatrix::MakeFromYZ(LookOutward, LookUp).ToQuat(), LookLocationCm,
-			FVector(LookScale));
+			FVector(LookAxisScale(SizeScale.X), LookAxisScale(SizeScale.Y), LookAxisScale(SizeScale.Z)) * LookScale);
 	}
 
 	double LookProfileRadiusCm(const SKKBExpresswayMath::FShape& Shape, const double AlongCm,

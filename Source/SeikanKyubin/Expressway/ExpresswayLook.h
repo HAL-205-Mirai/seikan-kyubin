@@ -11,9 +11,8 @@
 namespace SKKBExpresswayLook
 {
 	/**
-	 * The warp gate ring's opening radius in warp-gate-ring.glb, measured to the vertices (nominal). The ring is a
-	 * 14-gon, so its inner edges come in to 358.77 cm (368 * cos(pi/14)): a 30 m gate's narrowest clearance is
-	 * 29.25 m. Accepted: the ring has no collision and ships pass through its body (design 5.1).
+	 * The fallback opening radius when a caller passes none: the old 14-gon ring's (warp-gate-ring.glb), measured to
+	 * the vertices. The default gate is now SM_NeonStarGate, whose opening is the actor's WarpGateMeshOpeningRadiusCm.
 	 */
 	constexpr double WarpGateInnerRadiusCm = 368.0;
 
@@ -24,12 +23,13 @@ namespace SKKBExpresswayLook
 	 * The transform that puts a warp gate on a gate of the shape: gate 0 is A, any other index is B. The gate's
 	 * location is the gate's, local +Y is outward (A: from B toward A; B: from A toward B, so each gate faces away
 	 * from the tunnel) and local +Z is the SlideFrame Up of that outward direction (world +Z without its outward
-	 * part, world +X when the axis is vertical). The scale is uniform, GateRadiusCm / OpeningRadiusCm (invalid
-	 * openings fall back to 368 cm), and 0 when the gate radius is 0 or below. With the gates under 1 cm apart the
-	 * axis falls back to +X, like the math's, so A's front is -X and B's is +X.
+	 * part, world +X when the axis is vertical). The scale is GateRadiusCm / OpeningRadiusCm (invalid openings fall
+	 * back to 368 cm) times SizeScale on each mesh axis (X width, Y thickness, Z height; a component that is 0, below
+	 * 0 or NaN reads as 1), and 0 when the gate radius is 0 or below. With the gates under 1 cm apart the axis falls
+	 * back to +X, like the math's, so A's front is -X and B's is +X.
 	 */
 	SEIKANKYUBIN_API FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex,
-		double OpeningRadiusCm = WarpGateInnerRadiusCm);
+		double OpeningRadiusCm = WarpGateInnerRadiusCm, const FVector& SizeScale = FVector::OneVector);
 
 	/**
 	 * The look's corridor radius at AlongCm: the gameplay's ProfileRadiusCm with each funnel drawn as a power flare

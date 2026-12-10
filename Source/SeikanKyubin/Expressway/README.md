@@ -187,17 +187,15 @@ between them. The editor draws that look by default, and the gravity-range shell
 
 ### The look
 
-**Warp gates.** A Polyfork warp gate stands at each gate: a ring whose opening (`WarpGateMeshOpeningRadiusCm`, 368 cm
-for the Polyfork ring) is scaled up to `GateRadiusM`, with the radar dish hanging from sockets on the warp gate ring.
-Each gate's front (its status lamps and dish rest direction) faces away from the tube, so a ship arriving from either
-direction sees a gate front. The gates' frames follow the same slide rule as everything else, so a vertical axis falls
-back to world +X up (the slide's fallback) instead of producing NaNs. The dish turns about its turntable at
-`WarpGateDishSpinDegS` in play (the editor viewport keeps it still); it is fixed at `WarpGateDishTiltDeg` degrees (0-50;
-50 is the design's limit, where the dish starts to hit its mount). The warp gate ring's energy band (slot 1) and status
-lamps (slot 2) are MIs of `M_SKKBGateGlow` fed from `WarpGateEnergyColor`/`WarpGateEnergyIntensity` and
-`WarpGateLampColor`/`WarpGateLampIntensity`, and they pulse at `WarpGatePulseAmount` (0 steady, 1 the glow material's
-full sine) and `WarpGatePulseHz`. The body keeps the Polyfork vertex colours. Nothing collides. The warp gates hide when
-the gate radius is 0 or the two gates are under 1 cm apart.
+**Warp gates.** A neon star gate (`SM_NeonStarGate`, a hollow five-point star) stands at each gate: its clear opening
+(`WarpGateMeshOpeningRadiusCm`, 382.41 cm) is scaled up to `GateRadiusM`, then `WarpGateRingSizeScale` (0.83, 2.65,
+0.82) resizes its width, thickness and height so that the star fills the old ring's bounds (140 m wide, 31 m thick and
+132 m high at a 50 m gate). Its clear opening is then 0.83 of the gate radius. Each gate's front (local +Y) faces away from
+the tube, so a ship arriving from either direction sees a gate front. The gates' frames follow the same slide rule as
+everything else, so a vertical axis falls back to world +X up (the slide's fallback) instead of producing NaNs. The
+gate wears the three materials its mesh assigns (`MI_NeonGateFrame`, `MI_NeonGateEnergy`, `MI_NeonGateAccent`, all
+instances of `M_NeonGate3D`: unlit and additive); tune the glow in those instances. Nothing collides. The warp gates
+hide when the gate radius is 0 or the two gates are under 1 cm apart.
 
 **Tunnel.** The corridor is drawn as a translucent wall and two entrance flares. The funnel components are transient:
 their mesh sections are rebuilt on registration rather than saved in the level. Before registration, attachments to
@@ -266,14 +264,6 @@ gravity range), so the numbers below are starting points, to be tuned by eye in 
 |---|---|---|---|
 | `bShowGravityRange` | switch | off | Shows the gravity-range shells in play too (and in the editor). |
 | `bShowGravityRangeInEditor` | switch | on | Draws the gravity-range shells in the editor viewport. |
-| `WarpGateDishSpinDegS` | deg/s | 20 | The two dishes turn faster about their turntables. |
-| `WarpGateDishTiltDeg` | deg | 25 | The dishes tilt up more toward the warp gate ring's +Z; 50 is the mount's design limit. |
-| `WarpGateEnergyColor` | linear colour | (0.0685, 0.6584, 0.6584) | The ring's energy band glows in another colour (the default is Polyfork night cyan). |
-| `WarpGateEnergyIntensity` | multiplier | 2 | The energy band glows brighter. |
-| `WarpGateLampColor` | linear colour | (1.0, 0.4793, 0.0685) | The status lamps glow in another colour (the default is Polyfork night amber). |
-| `WarpGateLampIntensity` | multiplier | 1.6 | The status lamps glow brighter. |
-| `WarpGatePulseAmount` | 0-1 | 0.25 | The gate glow pulses deeper; 0 is steady, 1 the glow material's full sine. |
-| `WarpGatePulseHz` | Hz | 0.5 | The gate glow pulses faster. |
 | `TunnelColorA` | linear colour | (0.10, 0.55, 1.0) | The near end (gate A) takes another colour; the default is the target image's cyan-blue. |
 | `TunnelColorB` | linear colour | (1.0, 0.40, 0.55) | The far end (gate B) takes another colour; the default is the target image's pink-orange. |
 | `TunnelOpacity` | 0-1 | 0.3 | The densest haze gets more opaque; 0 is invisible, 1 solid. |
@@ -288,18 +278,16 @@ gravity range), so the numbers below are starting points, to be tuned by eye in 
 | `TunnelFringe` | 0-5 | 2 | The camera's scene-colour fringe gets stronger inside the tunnel, over the camera's own value. |
 
 The look slots are on the actor too, not in the tuning asset: `TubeMeshAsset` (the open cylinder the tunnel wall and
-the tube field's cylinder use), `FieldMaterial` (the shells), `WarpGateRingMesh`, `WarpGateDishYawMesh`,
-`WarpGateDishTiltMesh`, `WarpGateEnergyMaterial`, `WarpGateLampMaterial` and `TunnelWallMaterial`. Their defaults are
-`/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayField`, `/Game/Expressway/Gate/SM_SKKBWarpGateRing`,
-`SM_SKKBWarpGateDishYaw`, `SM_SKKBWarpGateDishTilt`, `MI_SKKBGateEnergy`, `MI_SKKBGateLamp` and
+the tube field's cylinder use), `FieldMaterial` (the shells), `WarpGateRingMesh` and `TunnelWallMaterial`. Their defaults are
+`/Game/Expressway/SM_ExpresswayTube`, `M_ExpresswayField`, `/Game/FX/Fx_Boost/Neon3D/SM_NeonStarGate` and
 `/Game/Expressway/Tunnel/MI_SKKBTunnelWall`. The field spheres are the engine's `Sphere`. The tube mesh keeps the
 engine cylinder's 100 cm across, 100 cm tall convention, so the placement scaling is unchanged.
 
 To use another warp gate ring, set `WarpGateRingMesh` and `WarpGateMeshOpeningRadiusCm` to its opening radius in the
-mesh's own cm (default 368). The front faces local +Y; the radar parts attach at the ring's `DishYaw` socket and the
-turntable's `DishTilt` socket. Clear both dish mesh slots for a ring without a dish.
+mesh's own cm (default 382.41), and `WarpGateRingSizeScale` to the per-axis resize it needs (1, 1, 1 for none). The front faces local +Y, and the ring wears the materials its mesh assigns.
 
-The real look's assets are script-made: the seven gate assets by the project's gate import script (kept with the
+The Polyfork gate assets under `/Game/Expressway/Gate` now serve the shooting gate only. They are script-made, as are
+the tunnel's: the seven gate assets by the project's gate import script (kept with the
 project's tools, outside this repository, and run headless with no editor of the worktree open),
 `M_SKKBTunnelWall` by its own material script, and `NS_SKKBTunnelStreaks` and `M_SKKBTunnelStreak` by the Niagara
 build script through Monolith. Do not use the editor's Reimport on `SM_SKKBWarpGate*`: their Interchange source data
@@ -311,8 +299,8 @@ assets without updating the script that makes them.
 All of the look text is editor text like the rest: every number and switch above has a Japanese display name and
 tooltip for planners, as do the `SetShowGravityRange` function and the shape tool's undo label, Drag Expressway
 Shape, while the asset and material slots, the components and the class text stay English (the Task 16 ruling). The
-strict editor-text test (`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the actor's 30
-planner fields and its one callable function.
+strict editor-text test (`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the actor's 24
+planner fields, its asset slots and components, and its one callable function.
 
 The warp gate model is by Polyfork: Warp Gate (https://polyfork.dev/asset/warp-gate-b507bf), CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/). It was modified for this project (base removed, ring bottom patched,

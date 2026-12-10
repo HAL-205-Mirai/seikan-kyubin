@@ -206,14 +206,7 @@ namespace
 			TEXT("bShowGravityRange"),
 			TEXT("bShowGravityRangeInEditor"),
 			TEXT("WarpGateMeshOpeningRadiusCm"),
-			TEXT("WarpGateDishSpinDegS"),
-			TEXT("WarpGateDishTiltDeg"),
-			TEXT("WarpGateEnergyColor"),
-			TEXT("WarpGateEnergyIntensity"),
-			TEXT("WarpGateLampColor"),
-			TEXT("WarpGateLampIntensity"),
-			TEXT("WarpGatePulseAmount"),
-			TEXT("WarpGatePulseHz"),
+			TEXT("WarpGateRingSizeScale"),
 			TEXT("TunnelColorA"),
 			TEXT("TunnelColorB"),
 			TEXT("TunnelOpacity"),
@@ -237,20 +230,17 @@ namespace
 		}
 	}
 
-	/** Gather the asset slots and components; retain the nine tooltips required even if metadata is removed. */
+	/** Gather the asset slots and components; retain the five tooltips required even if metadata is removed. */
 	void AddSKKBExpresswayAssetTexts(FAutomationTestBase& Test, TArray<FSKKBEditorText>& Out)
 	{
 		const TCHAR* const ExtraFields[] = {
 			TEXT("FieldMaterial"), TEXT("GateFieldSphereA"), TEXT("GateFieldSphereB"), TEXT("ShapeHandles"),
 			TEXT("TubeFieldCylinder"), TEXT("TubeFieldEndSphereA"), TEXT("TubeFieldEndSphereB"), TEXT("TubeMeshAsset"),
 			TEXT("TunnelFunnelA"), TEXT("TunnelFunnelB"), TEXT("TunnelWall"), TEXT("TunnelWallMaterial"),
-			TEXT("WarpGateA"), TEXT("WarpGateB"), TEXT("WarpGateDishTiltA"), TEXT("WarpGateDishTiltB"),
-			TEXT("WarpGateDishTiltMesh"), TEXT("WarpGateDishYawA"), TEXT("WarpGateDishYawB"),
-			TEXT("WarpGateDishYawMesh"), TEXT("WarpGateEnergyMaterial"), TEXT("WarpGateLampMaterial"), TEXT("WarpGateRingMesh")
+			TEXT("WarpGateA"), TEXT("WarpGateB"), TEXT("WarpGateRingMesh")
 		};
 		const TSet<FString> ExtraWithToolTips = { TEXT("FieldMaterial"), TEXT("ShapeHandles"), TEXT("TubeMeshAsset"),
-			TEXT("TunnelWallMaterial"), TEXT("WarpGateDishTiltMesh"), TEXT("WarpGateDishYawMesh"),
-			TEXT("WarpGateEnergyMaterial"), TEXT("WarpGateLampMaterial"), TEXT("WarpGateRingMesh") };
+			TEXT("TunnelWallMaterial"), TEXT("WarpGateRingMesh") };
 		for (const TCHAR* FieldName : ExtraFields)
 		{
 			const FProperty* Property = FindFProperty<FProperty>(ASKKBExpressway::StaticClass(), FName(FieldName));
@@ -773,12 +763,12 @@ void FSKKBEditorTextSpec::Define()
 		// planner-facing Look knobs and the real look's numbers.
 		TArray<FSKKBEditorText> ActorFields;
 		AddSKKBExpresswayFieldTexts(*this, ActorFields);
-		TestEqual(TEXT("the expressway actor's thirty-one planner fields are gathered"), ActorFields.Num(), 31);
+		TestEqual(TEXT("the expressway actor's twenty-four planner fields are gathered"), ActorFields.Num(), 24);
 		Fields.Append(ActorFields);
 
 		TArray<FSKKBEditorText> AssetFields;
 		AddSKKBExpresswayAssetTexts(*this, AssetFields);
-		TestEqual(TEXT("the expressway actor's twenty-three asset and component fields are gathered"), AssetFields.Num(), 23);
+		TestEqual(TEXT("the expressway actor's fifteen asset and component fields are gathered"), AssetFields.Num(), 15);
 		for (const FSKKBEditorText& Field : AssetFields)
 		{
 			FString AssetTranslation;

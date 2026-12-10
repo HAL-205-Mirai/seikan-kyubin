@@ -122,14 +122,10 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 		return Expressway;
 	}
 
-	/** Every component of the warp gate at gate 0 (A) or 1 (B): its ring, its dish-yaw and its dish-tilt. */
+	/** Every component of the warp gate at gate 0 (A) or 1 (B): its ring. */
 	TArray<USceneComponent*> GetWarpGateParts(ASKKBExpressway& Expressway, const int32 GateIndex) const
 	{
-		return {
-			Expressway.GetWarpGate(GateIndex),
-			Expressway.GetWarpGateDishYaw(GateIndex),
-			Expressway.GetWarpGateDishTilt(GateIndex),
-		};
+		return { Expressway.GetWarpGate(GateIndex) };
 	}
 
 	/** The real tunnel's parts: its wall and the two funnels. */
@@ -844,7 +840,10 @@ void FExpresswayActorSpec::Define()
 		}
 		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
 		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
-		const double ExpectedScale = ExpresswayShape.GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm;
+		TestEqual(TEXT("the ring's size scale default: width, thickness, height"), Expressway->WarpGateRingSizeScale,
+			FVector(0.83, 2.65, 0.82), 1.0e-6);
+		const FVector ExpectedScale = Expressway->WarpGateRingSizeScale
+			* (ExpresswayShape.GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm);
 
 		UStaticMeshComponent* GateA = Expressway->GetWarpGate(0);
 		UStaticMeshComponent* GateB = Expressway->GetWarpGate(1);
@@ -861,33 +860,34 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("gate B's front faces away from the tube"),
 			GateB->GetComponentTransform().GetUnitAxis(EAxis::Y), Axis, 1.0e-3f);
 		TestEqual(TEXT("gate A's scale is the gate radius"), GateA->GetComponentTransform().GetScale3D(),
-			FVector(ExpectedScale), 1.0e-3);
+			ExpectedScale, 1.0e-3);
 		TestEqual(TEXT("gate B's scale is the gate radius"), GateB->GetComponentTransform().GetScale3D(),
-			FVector(ExpectedScale), 1.0e-3);
+			ExpectedScale, 1.0e-3);
 
-		// The Polyfork meshes are the constructor defaults (Task 3's import); the radar parts hang off their sockets.
-		struct FMeshRow
+		// The neon star gate is the constructor default, and it wears the three materials its asset assigns.
+		const TCHAR* const SlotMaterialPaths[] =
 		{
-			UStaticMeshComponent* Component;
-			const TCHAR* Path;
+			TEXT("/Game/FX/Fx_Boost/Neon3D/MI_NeonGateFrame.MI_NeonGateFrame"),
+			TEXT("/Game/FX/Fx_Boost/Neon3D/MI_NeonGateEnergy.MI_NeonGateEnergy"),
+			TEXT("/Game/FX/Fx_Boost/Neon3D/MI_NeonGateAccent.MI_NeonGateAccent"),
 		};
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
-			const FMeshRow Rows[] =
+			UStaticMeshComponent* const Ring = Expressway->GetWarpGate(GateIndex);
+			UStaticMesh* const Mesh = Ring->GetStaticMesh();
+			if (!TestNotNull(TEXT("the warp gate mesh"), Mesh))
 			{
-				{ Expressway->GetWarpGate(GateIndex),
-					TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateRing.SM_SKKBWarpGateRing") },
-				{ Expressway->GetWarpGateDishYaw(GateIndex),
-					TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishYaw.SM_SKKBWarpGateDishYaw") },
-				{ Expressway->GetWarpGateDishTilt(GateIndex),
-					TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishTilt.SM_SKKBWarpGateDishTilt") },
-			};
-			for (const FMeshRow& Row : Rows)
+				return;
+			}
+			TestEqualSensitive(TEXT("the neon star gate mesh"), Mesh->GetPathName(),
+				FString(TEXT("/Game/FX/Fx_Boost/Neon3D/SM_NeonStarGate.SM_NeonStarGate")));
+			for (int32 SlotIndex = 0; SlotIndex < UE_ARRAY_COUNT(SlotMaterialPaths); ++SlotIndex)
 			{
-				UStaticMesh* const Mesh = Row.Component ? Row.Component->GetStaticMesh() : nullptr;
-				if (TestNotNull(TEXT("a warp gate mesh"), Mesh))
+				UMaterialInterface* const Material = Ring->GetMaterial(SlotIndex);
+				if (TestNotNull(*FString::Printf(TEXT("slot %d's material"), SlotIndex), Material))
 				{
-					TestEqualSensitive(TEXT("the Polyfork mesh"), Mesh->GetPathName(), FString(Row.Path));
+					TestEqualSensitive(*FString::Printf(TEXT("slot %d wears the mesh's own material"), SlotIndex),
+						Material->GetPathName(), FString(SlotMaterialPaths[SlotIndex]));
 				}
 			}
 		}
@@ -912,7 +912,7 @@ void FExpresswayActorSpec::Define()
 			FVector(0.0, 1.0, 0.0), 1.0e-3f);
 	});
 
-	It("places replacement rings with both dishes cleared", [this]()
+	It("places a replacement ring from its opening radius", [this]()
 	{
 		if (!TestNotNull(TEXT("test world"), World)) return;
 		World->InitializeActorsForPlay(FURL());
@@ -921,9 +921,7 @@ void FExpresswayActorSpec::Define()
 			{
 				Actor.GateRadiusM = 50.f;
 				Actor.WarpGateMeshOpeningRadiusCm = 500.f;
-				Actor.WarpGateDishSpinDegS = 30.f;
-				Actor.WarpGateDishYawMesh = nullptr;
-				Actor.WarpGateDishTiltMesh = nullptr;
+				Actor.WarpGateRingSizeScale = FVector(1.0, 2.0, 0.5);
 			});
 		if (!TestNotNull(TEXT("expressway"), Expressway)) return;
 		Expressway->DispatchBeginPlay();
@@ -931,14 +929,9 @@ void FExpresswayActorSpec::Define()
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
 			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
-			UStaticMeshComponent* Yaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			UStaticMeshComponent* Tilt = Expressway->GetWarpGateDishTilt(GateIndex);
-			if (!TestNotNull(TEXT("ring"), Ring) || !TestNotNull(TEXT("yaw"), Yaw) || !TestNotNull(TEXT("tilt"), Tilt)) return;
+			if (!TestNotNull(TEXT("ring"), Ring)) return;
 			TestTrue(TEXT("ring mesh"), Ring->GetStaticMesh() != nullptr);
-			TestTrue(TEXT("yaw mesh cleared"), Yaw->GetStaticMesh() == nullptr);
-			TestTrue(TEXT("tilt mesh cleared"), Tilt->GetStaticMesh() == nullptr);
-			TestEqual(TEXT("dish component spins without a mesh"), Yaw->GetRelativeRotation().Yaw, 30.0, 1.0e-2);
-			TestEqual(TEXT("replacement scale"), Ring->GetComponentTransform().GetScale3D(), FVector(10.0), 1.0e-3);
+			TestEqual(TEXT("replacement scale"), Ring->GetComponentTransform().GetScale3D(), FVector(10.0, 20.0, 5.0), 1.0e-3);
 			TestEqual(TEXT("ring placement"), Ring->GetComponentLocation(), GateIndex == 0 ? Expressway->GetShape().GateACm : Expressway->GetShape().GateBCm, 1.0e-3);
 		}
 	});
@@ -962,7 +955,7 @@ void FExpresswayActorSpec::Define()
 				return;
 			}
 			TestEqual(TEXT("the ring's scale follows GateRadiusM"), Ring->GetComponentTransform().GetScale3D(),
-				FVector(6000.0 / Expressway->WarpGateMeshOpeningRadiusCm), 1.0e-3);
+				Expressway->WarpGateRingSizeScale * (6000.0 / Expressway->WarpGateMeshOpeningRadiusCm), 1.0e-3);
 		}
 	});
 
@@ -985,26 +978,17 @@ void FExpresswayActorSpec::Define()
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
 			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
-			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			UStaticMeshComponent* DishTilt = Expressway->GetWarpGateDishTilt(GateIndex);
-			if (!TestNotNull(TEXT("the ring"), Ring) || !TestNotNull(TEXT("the dish-yaw"), DishYaw)
-				|| !TestNotNull(TEXT("the dish-tilt"), DishTilt))
+			if (!TestNotNull(TEXT("the ring"), Ring))
 			{
 				return;
 			}
-			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm);
+			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm, Expressway->WarpGateRingSizeScale);
 			const FTransform RingTransform = Ring->GetComponentTransform();
 			TestEqual(TEXT("the ring is at its new transform, cm"), RingTransform.GetLocation(),
 				Expected.GetLocation(), 1.0e-2f);
 			TestEqual(TEXT("the ring faces the new axis"), RingTransform.Rotator(), Expected.Rotator(), 1.0e-2f);
 			TestEqual(TEXT("the ring's scale is its new radius"), RingTransform.GetScale3D(),
 				Expected.GetScale3D(), 1.0e-3);
-			TestEqual(TEXT("the dish-yaw sits on the ring's socket, cm"),
-				DishYaw->GetComponentTransform().GetLocation(),
-				RingTransform.TransformPosition(FVector(0.0, 0.0, 513.21)), 0.1f);
-			TestEqual(TEXT("the dish-tilt sits on the dish-yaw's socket, cm"),
-				DishTilt->GetComponentTransform().GetLocation(),
-				DishYaw->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, 18.0)), 0.1f);
 		}
 
 		// The tunnel follows the same moved, turned and re-dragged shape: the wall spans the funnel-clamped section
@@ -1059,15 +1043,15 @@ void FExpresswayActorSpec::Define()
 		{
 			return;
 		}
-		const double ConstructionScale =
-			Expressway->GetShape().GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm;
+		const FVector ConstructionScale = Expressway->WarpGateRingSizeScale
+			* (Expressway->GetShape().GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm);
 		TestEqual(TEXT("placed at construction"), Expressway->GetWarpGate(1)->GetComponentTransform().GetScale3D(),
-			FVector(ConstructionScale), 1.0e-3);
+			ConstructionScale, 1.0e-3);
 
 		Expressway->GateB = FVector(100000.0, 50000.0, 0.0);
 		Expressway->GateRadiusM = 45.f;
 		TestEqual(TEXT("stale until BeginPlay"), Expressway->GetWarpGate(1)->GetComponentTransform().GetScale3D(),
-			FVector(ConstructionScale), 1.0e-3);
+			ConstructionScale, 1.0e-3);
 
 		Expressway->DispatchBeginPlay();
 
@@ -1079,7 +1063,7 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm);
+			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm, Expressway->WarpGateRingSizeScale);
 			TestEqual(TEXT("the ring follows the live shape at BeginPlay, cm"),
 				Ring->GetComponentTransform().GetLocation(), Expected.GetLocation(), 1.0e-2f);
 			TestEqual(TEXT("the ring's live scale"), Ring->GetComponentTransform().GetScale3D(),
@@ -1172,154 +1156,6 @@ void FExpresswayActorSpec::Define()
 				TestTrue(TEXT("the warp gate has something to draw"), Part->GetVisibleFlag());
 				TestFalse(TEXT("the warp gate stays visible in game"), Part->bHiddenInGame);
 			}
-		}
-	});
-
-	It("seats the dish on the ring and tilts it upward", [this]()
-	{
-		// A distinctive tilt, not the default: the test pins the angle the property asks for, not only its sign. A
-		// hard-coded tilt (or a wrong use of the property) fails the magnitude checks below.
-		constexpr float DishTiltDeg = 35.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
-			[DishTiltDeg](ASKKBExpressway& Actor)
-			{
-				Actor.WarpGateDishTiltDeg = DishTiltDeg;
-			});
-		if (!TestNotNull(TEXT("expressway"), Expressway))
-		{
-			return;
-		}
-		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
-		{
-			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
-			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			UStaticMeshComponent* DishTilt = Expressway->GetWarpGateDishTilt(GateIndex);
-			if (!TestNotNull(TEXT("the ring"), Ring) || !TestNotNull(TEXT("the dish-yaw"), DishYaw)
-				|| !TestNotNull(TEXT("the dish-tilt"), DishTilt))
-			{
-				return;
-			}
-			const FTransform RingTransform = Ring->GetComponentTransform();
-			TestEqual(TEXT("the dish-yaw sits on the ring's socket, cm"),
-				DishYaw->GetComponentTransform().GetLocation(),
-				RingTransform.TransformPosition(FVector(0.0, 0.0, 513.21)), 1.0f);
-			// The dish's opening is its local +Y; a negative roll raises it towards the ring's +Z by exactly the
-			// property's angle (usage note section 5), so the tilt's magnitude is pinned, not only its direction.
-			TestEqual(TEXT("the dish-tilt's relative roll is the negated property"),
-				DishTilt->GetRelativeRotation().Roll, static_cast<double>(-DishTiltDeg), 1.0e-3);
-			const FVector DishOpening = DishTilt->GetComponentTransform().GetUnitAxis(EAxis::Y);
-			const FVector RingUp = RingTransform.GetUnitAxis(EAxis::Z);
-			TestEqual(TEXT("the dish's opening rises by the property's angle"),
-				FVector::DotProduct(DishOpening, RingUp),
-				static_cast<double>(FMath::Sin(FMath::DegreesToRadians(DishTiltDeg))), 1.0e-4);
-		}
-	});
-
-	It("spins the dish in play", [this]()
-	{
-		constexpr float SpinDegS = 30.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
-			[SpinDegS](ASKKBExpressway& Actor)
-			{
-				Actor.WarpGateDishSpinDegS = SpinDegS;
-			});
-		if (!TestNotNull(TEXT("expressway"), Expressway))
-		{
-			return;
-		}
-		float BeforeYawDeg[2] = { 0.f, 0.f };
-		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
-		{
-			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			if (!TestNotNull(TEXT("a dish-yaw"), DishYaw))
-			{
-				return;
-			}
-			BeforeYawDeg[GateIndex] = DishYaw->GetRelativeRotation().Yaw;
-		}
-
-		Expressway->Tick(1.0f);
-
-		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
-		{
-			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			const double SpinDeltaDeg = FMath::FindDeltaAngleDegrees(
-				static_cast<double>(BeforeYawDeg[GateIndex]),
-				static_cast<double>(DishYaw->GetRelativeRotation().Yaw));
-			TestEqual(TEXT("the dish-yaw spun a second's worth (mod 360)"), SpinDeltaDeg,
-				static_cast<double>(SpinDegS), 1.0e-2);
-		}
-	});
-
-	It("feeds the glow numbers to the ring's glow slots", [this]()
-	{
-		const FLinearColor EnergyColor(0.1f, 0.2f, 0.3f, 1.0f);
-		const FLinearColor LampColor(0.4f, 0.5f, 0.6f, 1.0f);
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
-			[&EnergyColor, &LampColor](ASKKBExpressway& Actor)
-			{
-				Actor.WarpGateEnergyColor = EnergyColor;
-				Actor.WarpGateEnergyIntensity = 3.5f;
-				Actor.WarpGateLampColor = LampColor;
-				Actor.WarpGateLampIntensity = 1.25f;
-				Actor.WarpGatePulseAmount = 0.75f;
-				Actor.WarpGatePulseHz = 1.5f;
-			});
-		if (!TestNotNull(TEXT("expressway"), Expressway))
-		{
-			return;
-		}
-
-		const auto CheckGlow = [this](UMaterialInstanceDynamic* Mid, const FLinearColor& ExpectedColor,
-			const float ExpectedIntensity, const float ExpectedPulseAmount, const float ExpectedPulseHz)
-		{
-			FLinearColor Color;
-			if (TestTrue(TEXT("the glow Color is readable"),
-				Mid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Color")), Color)))
-			{
-				TestEqual(TEXT("the glow Color R"), Color.R, ExpectedColor.R, 1.0e-6f);
-				TestEqual(TEXT("the glow Color G"), Color.G, ExpectedColor.G, 1.0e-6f);
-				TestEqual(TEXT("the glow Color B"), Color.B, ExpectedColor.B, 1.0e-6f);
-				TestEqual(TEXT("the glow Color A"), Color.A, ExpectedColor.A, 1.0e-6f);
-			}
-			float Value = 0.0f;
-			if (TestTrue(TEXT("Intensity is readable"),
-				Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Intensity")), Value)))
-			{
-				TestEqual(TEXT("Intensity"), Value, ExpectedIntensity, 1.0e-6f);
-			}
-			if (TestTrue(TEXT("PulseAmount is readable"),
-				Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("PulseAmount")), Value)))
-			{
-				TestEqual(TEXT("PulseAmount"), Value, ExpectedPulseAmount, 1.0e-6f);
-			}
-			if (TestTrue(TEXT("PulseHz is readable"),
-				Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("PulseHz")), Value)))
-			{
-				TestEqual(TEXT("PulseHz"), Value, ExpectedPulseHz, 1.0e-6f);
-			}
-		};
-
-		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
-		{
-			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
-			if (!TestNotNull(TEXT("the ring"), Ring))
-			{
-				return;
-			}
-			UMaterialInstanceDynamic* EnergyMid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1));
-			UMaterialInstanceDynamic* LampMid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(2));
-			if (!TestNotNull(TEXT("the energy slot is a MID"), EnergyMid)
-				|| !TestNotNull(TEXT("the lamp slot is a MID"), LampMid))
-			{
-				return;
-			}
-			TestTrue(TEXT("the energy MID follows WarpGateEnergyMaterial"),
-				EnergyMid->Parent == Expressway->WarpGateEnergyMaterial);
-			TestTrue(TEXT("the lamp MID follows WarpGateLampMaterial"),
-				LampMid->Parent == Expressway->WarpGateLampMaterial);
-			CheckGlow(EnergyMid, EnergyColor, 3.5f, 0.75f, 1.5f);
-			CheckGlow(LampMid, LampColor, 1.25f, 0.75f, 1.5f);
 		}
 	});
 
@@ -1650,11 +1486,10 @@ void FExpresswayActorSpec::Define()
 
 	It("keeps the placement-only look numbers out of Blueprint's write reach", [this]()
 	{
-		// A runtime Blueprint write to these would leave the tunnel wall's MID (or a dish's rotation) stale until the
-		// next placement, so they are BlueprintReadOnly; the details panel still edits them. TunnelColorA and
-		// TunnelColorB are also read every frame by the camera layer, but their write is still only applied at
-		// placement, so the same staleness applies. The dish spin and the five camera-layer numbers take a write at
-		// once and stay writable.
+		// A runtime Blueprint write to these would leave the tunnel wall's MID stale until the next placement, so they
+		// are BlueprintReadOnly; the details panel still edits them. TunnelColorA and TunnelColorB are also read every
+		// frame by the camera layer, but their write is still only applied at placement, so the same staleness
+		// applies. The five camera-layer numbers take a write at once and stay writable.
 		static const TCHAR* const PlacementOnly[] =
 		{
 			TEXT("TunnelColorA"),
@@ -1664,13 +1499,6 @@ void FExpresswayActorSpec::Define()
 			TEXT("TunnelStreakDensity"),
 			TEXT("TunnelSparkleDensity"),
 			TEXT("TunnelFunnelFlare"),
-			TEXT("WarpGateDishTiltDeg"),
-			TEXT("WarpGateEnergyColor"),
-			TEXT("WarpGateEnergyIntensity"),
-			TEXT("WarpGateLampColor"),
-			TEXT("WarpGateLampIntensity"),
-			TEXT("WarpGatePulseAmount"),
-			TEXT("WarpGatePulseHz"),
 		};
 		for (const TCHAR* FieldName : PlacementOnly)
 		{
@@ -1688,7 +1516,6 @@ void FExpresswayActorSpec::Define()
 			TEXT("TunnelStreaksPerSecond"),
 			TEXT("TunnelVignette"),
 			TEXT("TunnelFringe"),
-			TEXT("WarpGateDishSpinDegS"),
 		};
 		for (const TCHAR* FieldName : PerFrame)
 		{
@@ -2286,33 +2113,24 @@ void FExpresswayActorSpec::Define()
 	});
 
 #if WITH_EDITOR
-	It("keeps the glow and tunnel MIDs across a re-placement", [this]()
+	It("keeps the tunnel MID across a re-placement", [this]()
 	{
 		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
 		}
-		UStaticMeshComponent* Ring = Expressway->GetWarpGate(0);
-		UMaterialInstanceDynamic* EnergyMid = Ring ? Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1)) : nullptr;
 		UMaterialInstanceDynamic* TunnelMid = Expressway->GetTunnelMaterial();
-		if (!TestNotNull(TEXT("the energy MID"), EnergyMid) || !TestNotNull(TEXT("the tunnel MID"), TunnelMid))
+		if (!TestNotNull(TEXT("the tunnel MID"), TunnelMid))
 		{
 			return;
 		}
 
-		Expressway->WarpGateEnergyIntensity = 4.25f;
 		Expressway->TunnelOpacity = 0.7f;
 		Expressway->RerunConstructionScripts();
 
-		TestTrue(TEXT("the energy slot keeps its MID"), Ring->GetMaterial(1) == EnergyMid);
 		TestTrue(TEXT("the tunnel keeps its MID"), Expressway->GetTunnelMaterial() == TunnelMid);
 		float Value = 0.0f;
-		if (TestTrue(TEXT("the energy Intensity is readable"),
-			EnergyMid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Intensity")), Value)))
-		{
-			TestEqual(TEXT("the reused energy MID takes the new intensity"), Value, 4.25f, 1.0e-6f);
-		}
 		if (TestTrue(TEXT("the tunnel Opacity is readable"),
 			TunnelMid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Opacity")), Value)))
 		{
@@ -2320,33 +2138,26 @@ void FExpresswayActorSpec::Define()
 		}
 	});
 
-	It("falls back to the mesh's own material for a cleared glow and hides a cleared tunnel", [this]()
+	It("hides a cleared tunnel", [this]()
 	{
 		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
 		}
-		UStaticMeshComponent* Ring = Expressway->GetWarpGate(0);
 		UStaticMeshComponent* TunnelWall = Expressway->GetTunnelWall();
-		if (!TestNotNull(TEXT("the ring"), Ring) || !TestNotNull(TEXT("the tunnel wall"), TunnelWall))
+		if (!TestNotNull(TEXT("the tunnel wall"), TunnelWall))
 		{
 			return;
 		}
-		TestNotNull(TEXT("the energy slot starts as a MID"), Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1)));
 		TestNotNull(TEXT("the tunnel starts as a MID"),
 			Cast<UMaterialInstanceDynamic>(TunnelWall->GetMaterial(0)));
 
-		Expressway->WarpGateEnergyMaterial = nullptr;
 		Expressway->TunnelWallMaterial = nullptr;
 		Expressway->RerunConstructionScripts();
 
-		// A cleared glow material falls back to the mesh's own slot material instead of keeping the old MID...
-		TestNull(TEXT("the energy slot no longer holds a MID"), Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1)));
-		TestTrue(TEXT("the energy slot is the mesh's own material"),
-			Ring->GetMaterial(1) == (Ring->GetStaticMesh() ? Ring->GetStaticMesh()->GetMaterial(1) : nullptr));
-		// ...but no tunnel material means no tunnel: the wall and both funnels hide rather than showing the mesh's
-		// own material (the ruling).
+		// No tunnel material means no tunnel: the wall and both funnels hide rather than showing the mesh's own
+		// material (the ruling).
 		TestNull(TEXT("GetTunnelMaterial is null"), Expressway->GetTunnelMaterial());
 		for (USceneComponent* Part : GetTunnelParts(*Expressway))
 		{
