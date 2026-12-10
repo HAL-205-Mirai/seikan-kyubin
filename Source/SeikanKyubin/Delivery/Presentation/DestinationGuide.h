@@ -36,11 +36,13 @@ namespace DestinationGuide
 	{
 		FVector GateA = FVector::ZeroVector;
 		FVector GateB = FVector::ZeroVector;
+		/** The ship rides this expressway now: it is never offered as a ride, so no entrance behind the ship is chosen. */
+		bool bRidden = false;
 	};
 
 	/**
 	 * Where to fly first for the shortest trip from From to any of Destinations: that destination, or the entrance of
-	 * an expressway when riding it shortens the trip. Unset when Destinations is empty.
+	 * an expressway that is not ridden when riding it shortens the trip. Unset when Destinations is empty.
 	 */
 	SEIKANKYUBIN_API TOptional<FVector> NextWaypoint(const FVector& From, TConstArrayView<FVector> Destinations,
 		TConstArrayView<FExpresswayEnds> Expressways);

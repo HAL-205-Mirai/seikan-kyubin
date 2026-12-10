@@ -165,6 +165,15 @@ void FDestinationGuideSpec::Define()
 			const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(FVector::ZeroVector, Destinations, { Expressway });
 			TestTrue(TEXT("expressway trip is shorter"), Waypoint.IsSet() && Waypoint->Equals(Expressway.GateA));
 		});
+
+		It("does not point back at the entrance of the expressway the ship rides", [this]()
+		{
+			DestinationGuide::FExpresswayEnds Expressway{ FVector::ZeroVector, FVector(10000.0, 0.0, 0.0) };
+			Expressway.bRidden = true;
+			const FVector Stop(11000.0, 0.0, 0.0);
+			const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(FVector(2000.0, 0.0, 0.0), { Stop }, { Expressway });
+			TestTrue(TEXT("the stop, not gate A"), Waypoint.IsSet() && Waypoint->Equals(Stop));
+		});
 	});
 }
 

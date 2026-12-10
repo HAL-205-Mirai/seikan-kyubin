@@ -26,6 +26,10 @@ namespace DestinationGuide
 			};
 			for (const FExpresswayEnds& Expressway : Expressways)
 			{
+				if (Expressway.bRidden)
+				{
+					continue;
+				}
 				ConsiderRide(Expressway.GateA, Expressway.GateB);
 				ConsiderRide(Expressway.GateB, Expressway.GateA);
 			}

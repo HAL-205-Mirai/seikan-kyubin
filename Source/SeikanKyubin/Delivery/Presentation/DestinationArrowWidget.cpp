@@ -13,6 +13,7 @@
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "EngineUtils.h"
 #include "Expressway/SKKBExpressway.h"
+#include "Expressway/SKKBExpresswayRiderComponent.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Ship/SKKBShipPawn.h"
@@ -142,11 +143,13 @@ TOptional<FVector> UDestinationArrowWidget::FindDirectionInCameraSpace() const
 			StopLocations.Add(Planet->GetActorLocation());
 		}
 	}
+	const USKKBExpresswayRiderComponent* Rider = Ship->ExpresswayRider;
+	const ASKKBExpressway* RiddenExpressway = Rider->GetRide() == ESKKBExpresswayRide::Riding ? Rider->GetExpressway() : nullptr;
 	TArray<DestinationGuide::FExpresswayEnds> Expressways;
 	for (const ASKKBExpressway* Expressway : TActorRange<ASKKBExpressway>(GetWorld()))
 	{
 		const SKKBExpresswayMath::FShape Shape = Expressway->GetShape();
-		Expressways.Add({ Shape.GateACm, Shape.GateBCm });
+		Expressways.Add({ Shape.GateACm, Shape.GateBCm, Expressway == RiddenExpressway });
 	}
 	const FVector ShipLocation = Ship->GetActorLocation();
 	const TOptional<FVector> Destination = DestinationGuide::NextWaypoint(ShipLocation, StopLocations, Expressways);
