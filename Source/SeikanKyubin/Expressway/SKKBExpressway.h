@@ -25,11 +25,17 @@ struct FExpresswayWarpGateColors
 {
 	GENERATED_BODY()
 
-	/** The energy tube in front, away from the tunnel. */
+	/**
+	 * The energy tube in front, away from the tunnel. When the energy material blends by position (PlanarColorMix 1,
+	 * as on SM_NeonStarGateHK), it is the left end of the blend across the gate's front instead.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Warp Gate")
 	FLinearColor EnergyFront = FLinearColor(1.0f, 0.0284f, 0.3916f, 1.0f);
 
-	/** The energy tube at the back, toward the tunnel. */
+	/**
+	 * The energy tube at the back, toward the tunnel. When the energy material blends by position (PlanarColorMix 1,
+	 * as on SM_NeonStarGateHK), it is the right end of the blend across the gate's front instead.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Warp Gate")
 	FLinearColor EnergyRear = FLinearColor(1.0f, 0.0284f, 0.3916f, 1.0f);
 

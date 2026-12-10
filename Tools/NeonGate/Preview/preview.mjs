@@ -33,7 +33,7 @@ const V05_PARENT_DEFAULTS = {
 };
 // Every part's parameter at its neutral value: these change nothing on the v0.5 look.
 const NEW_PARENT_DEFAULTS = {
-  EdgeSaturation: 0, GasColorMix: 0, GasColorA: [1, 1, 1], GasColorB: [1, 1, 1],
+  EdgeSaturation: 0, GasColorMix: 0, GasColorA: [1, 1, 1], GasColorB: [1, 1, 1], PlanarColorMix: 0,
   PathColorMix: 0, PathColorRepeat: 1, PathColorSoftness: 1, PathColorOffset: 0,
   ChaseAmount: 0, ChaseMode: 0, ChaseWidth: 0.22, ChaseLoopSeconds: 6, ChaseSteps: 0, ChaseFlash: 0,
   ProgramSweepBoost: 0, ProgramFlashBoost: 0,
@@ -117,7 +117,7 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform vec3 Pink, Gold, Blue, Color, GasColorA, GasColorB, RibColorA, RibColorB;
   uniform float NeonGain, Intensity, Opacity, PulseAmount, PulseHz, UseActorColor, Seconds;
-  uniform float EdgeSaturation, GasColorMix, PathColorMix, PathColorRepeat, PathColorSoftness, PathColorOffset;
+  uniform float EdgeSaturation, GasColorMix, PlanarColorMix, PathColorMix, PathColorRepeat, PathColorSoftness, PathColorOffset;
   uniform float ChaseAmount, ChaseMode, ChaseWidth, ChaseLoopSeconds, ChaseSteps, ChaseFlash;
   uniform float ProgramStepSeconds, ProgramHoldSeconds, ProgramBlinkCount, ProgramBlinkSeconds, ProgramGapSeconds;
   uniform float ProgramLagSteps, ProgramAttackSeconds, ProgramAfterglowSeconds, ProgramSweepBoost, ProgramFlashBoost;
@@ -206,8 +206,9 @@ const fragmentShader = /* glsl */ `
     float blue = exp(-d * d) * smoothstep(0.65, 0.95, vUv.x) * 0.38;
     tint = mix(tint, Blue, blue);
 
-    // Gas colour: one colour per tube.
-    tint = mix(tint, vTubeIndex < 0.5 ? GasColorA : GasColorB, GasColorMix);
+    // Gas colour: one colour per tube, or (PlanarColorMix 1) colour A to B from left to right across the gate's front.
+    vec3 gas = mix(vTubeIndex < 0.5 ? GasColorA : GasColorB, mix(GasColorA, GasColorB, warm), PlanarColorMix);
+    tint = mix(tint, gas, GasColorMix);
 
     // Colour along the path: softness 0 switches hard at each third, 1 blends across the whole third.
     float c = wrap01(pathT * PathColorRepeat + PathColorOffset) * 3.0;
@@ -644,6 +645,7 @@ editSlider(lightFolder, 'EdgeSaturation', 'Saturated edge', 0, 1, 0.01);
 const colourFolder = gui.addFolder('Colour');
 partToggle(colourFolder, 'gas', 'Gas colour on');
 editSlider(colourFolder, 'GasColorMix', 'Gas colour mix', 0, 1, 0.01);
+editSlider(colourFolder, 'PlanarColorMix', 'A to B left to right (0 = per tube)', 0, 1, 0.01);
 editColor(colourFolder, 'GasColorA', 'Tube A (front / inner)');
 editPalette(colourFolder, 'GasColorA', 'Tube A swatch');
 editColor(colourFolder, 'GasColorB', 'Tube B (rear / outer)');

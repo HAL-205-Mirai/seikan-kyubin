@@ -612,8 +612,8 @@ msgstr "スピードライン：白さ（0〜1）。0 はプロトタイプの�
 #. SourceLocation:	Meta-data for key ToolTip of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
 #: Meta-data for key ToolTip of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
 msgctxt "UObjectToolTips,ExpresswayWarpGateColors:EnergyFront"
-msgid "The energy tube in front, away from the tunnel."
-msgstr "前側（トンネルと反対側）のエネルギー管。"
+msgid "The energy tube in front, away from the tunnel. When the energy material blends by position (PlanarColorMix 1,\nas on SM_NeonStarGateHK), it is the left end of the blend across the gate's front instead."
+msgstr "前側（トンネルと反対側）のエネルギー管。エネルギーマテリアルが位置で色を混ぜる場合（PlanarColorMix 1、SM_NeonStarGateHK など）は、\nゲート正面を左から右へ混ぜる色の左端になります。"
 
 #. Key:	SKKBScoreParams:EnergyMax
 #. SourceLocation:	Meta-data for key ToolTip of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -626,8 +626,8 @@ msgstr "保持できるエネルギーの最大値（エネルギー）。"
 #. SourceLocation:	Meta-data for key ToolTip of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
 #: Meta-data for key ToolTip of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
 msgctxt "UObjectToolTips,ExpresswayWarpGateColors:EnergyRear"
-msgid "The energy tube at the back, toward the tunnel."
-msgstr "後ろ側（トンネル側）のエネルギー管。"
+msgid "The energy tube at the back, toward the tunnel. When the energy material blends by position (PlanarColorMix 1,\nas on SM_NeonStarGateHK), it is the right end of the blend across the gate's front instead."
+msgstr "後側（トンネル側）のエネルギー管。エネルギーマテリアルが位置で色を混ぜる場合（PlanarColorMix 1、SM_NeonStarGateHK など）は、\nゲート正面を左から右へ混ぜる色の右端になります。"
 
 #. Key:	ESKKBScoreEventKind
 #. SourceLocation:	Meta-data for key ToolTip of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)

@@ -9,6 +9,7 @@
     "EdgeSaturation": 0,
     "GasColorA": [1, 1, 1],
     "GasColorB": [1, 1, 1],
+    "PlanarColorMix": 0,
     "ProgramSweepBoost": 0,
     "ProgramFlashBoost": 0,
     "ProgramLagSteps": 0,
@@ -40,7 +41,9 @@
     "Breathing": 0.015,
     "ScanAmount": 0,
     "GlitchAmount": 0,
-    "RibCount": 2
+    "RibCount": 2,
+    "PlanarColorStart": 0.25,
+    "PlanarColorEnd": 0.72
   },
   "instances": {
     "FrameGlass": {
@@ -58,7 +61,7 @@
       "asset": "/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Energy",
       "overrides": {
         "NeonGain": 1, "EdgeSaturation": 0.6,
-        "GasColorA": [1, 0.0284, 0.3916], "GasColorB": [1, 0.0284, 0.3916],
+        "GasColorA": [1, 0.0284, 0.3916], "GasColorB": [1, 0.0284, 0.3916], "PlanarColorMix": 1,
         "ProgramSweepBoost": 0.15, "ProgramFlashBoost": 0.35,
         "FlickerAmount": 0.2, "FlickerWidth": 0.2, "FlickerBurstSeconds": 3, "Unevenness": 0.04
       }

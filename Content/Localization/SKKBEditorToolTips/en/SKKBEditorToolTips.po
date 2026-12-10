@@ -612,8 +612,8 @@ msgstr "Speed lines: how white they are, 0-1: 0 is the prototype's blue-white, 1
 #. SourceLocation:	Meta-data for key ToolTip of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
 #: Meta-data for key ToolTip of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
 msgctxt "UObjectToolTips,ExpresswayWarpGateColors:EnergyFront"
-msgid "The energy tube in front, away from the tunnel."
-msgstr "The energy tube in front, away from the tunnel."
+msgid "The energy tube in front, away from the tunnel. When the energy material blends by position (PlanarColorMix 1,\nas on SM_NeonStarGateHK), it is the left end of the blend across the gate's front instead."
+msgstr "The energy tube in front, away from the tunnel. When the energy material blends by position (PlanarColorMix 1,\nas on SM_NeonStarGateHK), it is the left end of the blend across the gate's front instead."
 
 #. Key:	SKKBScoreParams:EnergyMax
 #. SourceLocation:	Meta-data for key ToolTip of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -626,8 +626,8 @@ msgstr "Energy held at most, energy points."
 #. SourceLocation:	Meta-data for key ToolTip of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
 #: Meta-data for key ToolTip of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
 msgctxt "UObjectToolTips,ExpresswayWarpGateColors:EnergyRear"
-msgid "The energy tube at the back, toward the tunnel."
-msgstr "The energy tube at the back, toward the tunnel."
+msgid "The energy tube at the back, toward the tunnel. When the energy material blends by position (PlanarColorMix 1,\nas on SM_NeonStarGateHK), it is the right end of the blend across the gate's front instead."
+msgstr "The energy tube at the back, toward the tunnel. When the energy material blends by position (PlanarColorMix 1,\nas on SM_NeonStarGateHK), it is the right end of the blend across the gate's front instead."
 
 #. Key:	ESKKBScoreEventKind
 #. SourceLocation:	Meta-data for key ToolTip of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)

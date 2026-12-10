@@ -1,7 +1,7 @@
 // The Hong Kong neon star gate's emissive colour. Include from M_NeonStarGateHK's Custom node as
 // "/Project/NeonStarGateHK.ush". A port of the parts in use in Tools/NeonGate/Preview/preview.mjs: change both
 // together. The hard-coded values are NeonGateLook.json "hardCoded".
-// Mesh data (Tools/NeonGate/NeonStarGateMesh.mjs): UV1 pathCS, UV2 (flickerAt, tubeIndex), UV3 (joint share,
+// Mesh data (Tools/NeonGate/NeonStarGateMesh.mjs): UV0 front planar, UV1 pathCS, UV2 (flickerAt, tubeIndex), UV3 (joint share,
 // centre line length in cm).
 #pragma once
 
@@ -17,6 +17,8 @@ static const float NeonProgramAfterglowSeconds = 0.4;
 static const float NeonUnevennessWaves = 3.0;
 static const float NeonBreathing = 0.015;
 static const float NeonShellLinesPerEdge = 2.0;
+static const float NeonPlanarColorStart = 0.25;
+static const float NeonPlanarColorEnd = 0.72;
 
 // HLSL frac() of a negative number differs from GLSL fract(); this form matches the preview.
 float NeonWrap01(float X) { return X - floor(X); }
@@ -99,7 +101,8 @@ float3 NeonStarGateEmissive(float2 PathCS, float2 TubeData, float2 CentreLine, f
 	float Seconds, float NeonGain, float Intensity, float PulseAmount, float PulseHz, float EdgeSaturation,
 	float3 GasColorA, float3 GasColorB, float ProgramSweepBoost, float ProgramFlashBoost, float ProgramLagSteps,
 	float FlickerAmount, float FlickerWidth, float FlickerBurstSeconds, float Unevenness,
-	float RibAmount, float RibWidthCm, float RibColorMix, float3 RibColorA, float3 RibColorB)
+	float RibAmount, float RibWidthCm, float RibColorMix, float3 RibColorA, float3 RibColorB,
+	float2 FrontUV, float PlanarColorMix)
 {
 	const float FlickerAt = TubeData.x;
 	const float TubeIndex = TubeData.y;
@@ -108,8 +111,9 @@ float3 NeonStarGateEmissive(float2 PathCS, float2 TubeData, float2 CentreLine, f
 	const float PathT = NeonWrap01(atan2(PathCS.y, PathCS.x) / NeonTau);
 	const float TubeSeed = TubeIndex * 0.37 + max(FlickerAt, 0.0);
 
-	// Gas colour: one colour per tube.
-	float3 Tint = TubeIndex < 0.5 ? GasColorA : GasColorB;
+	// Gas colour: one colour per tube, or (PlanarColorMix 1) colour A to B from left to right across the gate's front.
+	const float3 PlanarColor = lerp(GasColorA, GasColorB, smoothstep(NeonPlanarColorStart, NeonPlanarColorEnd, FrontUV.x));
+	float3 Tint = lerp(TubeIndex < 0.5 ? GasColorA : GasColorB, PlanarColor, PlanarColorMix);
 
 	// Saturated edge: towards the silhouette, a darker and more saturated version of the same colour.
 	const float Facing = abs(dot(normalize(NormalWS), normalize(ToCameraWS)));
