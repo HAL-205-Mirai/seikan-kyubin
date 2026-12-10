@@ -12,7 +12,7 @@ namespace SKKBExpresswayLook
 {
 	/**
 	 * The fallback opening radius when a caller passes none: the old 14-gon ring's (warp-gate-ring.glb), measured to
-	 * the vertices. The default gate is now SM_NeonStarGate, whose opening is the actor's WarpGateMeshOpeningRadiusCm.
+	 * the vertices. The default gate is now SM_NeonStarGateHK, whose opening is the actor's WarpGateMeshOpeningRadiusCm.
 	 */
 	constexpr double WarpGateInnerRadiusCm = 368.0;
 

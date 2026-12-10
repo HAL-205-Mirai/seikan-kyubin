@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-12-09 03:34\n"
-"PO-Revision-Date: 2026-12-09 03:34\n"
+"POT-Creation-Date: 2026-12-09 09:21\n"
+"PO-Revision-Date: 2026-12-09 09:21\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -82,6 +82,20 @@ msgstr "Sharp Turn"
 msgctxt "UObjectDisplayNames,FlightControlParams:Acceleration"
 msgid "Acceleration"
 msgstr "Acceleration"
+
+#. Key:	ExpresswayWarpGateColors:AccentInner
+#. SourceLocation:	Meta-data for key DisplayName of member AccentInner in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member AccentInner in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:AccentInner"
+msgid "Accent Inner"
+msgstr "Accent Inner"
+
+#. Key:	ExpresswayWarpGateColors:AccentOuter
+#. SourceLocation:	Meta-data for key DisplayName of member AccentOuter in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member AccentOuter in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:AccentOuter"
+msgid "Accent Outer"
+msgstr "Accent Outer"
 
 #. Key:	SKKBScoreParams:AfterburnerEnergyCost
 #. SourceLocation:	Meta-data for key DisplayName of member AfterburnerEnergyCost in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -671,12 +685,26 @@ msgctxt "UObjectDisplayNames,SKKBShipTuning:DustWhiteness"
 msgid "Dust Whiteness"
 msgstr "Dust Whiteness"
 
+#. Key:	ExpresswayWarpGateColors:EnergyFront
+#. SourceLocation:	Meta-data for key DisplayName of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:EnergyFront"
+msgid "Energy Front"
+msgstr "Energy Front"
+
 #. Key:	SKKBScoreParams:EnergyMax
 #. SourceLocation:	Meta-data for key DisplayName of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 #: Meta-data for key DisplayName of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 msgctxt "UObjectDisplayNames,SKKBScoreParams:EnergyMax"
 msgid "Energy Max"
 msgstr "Energy Max"
+
+#. Key:	ExpresswayWarpGateColors:EnergyRear
+#. SourceLocation:	Meta-data for key DisplayName of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:EnergyRear"
+msgid "Energy Rear"
+msgstr "Energy Rear"
 
 #. Key:	ESKKBScoreEventKind
 #. SourceLocation:	Meta-data for key DisplayName of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)
@@ -691,6 +719,13 @@ msgstr "ESKKBScore Event Kind"
 msgctxt "UObjectDisplayNames,ESKKBSettleKind"
 msgid "ESKKBSettle Kind"
 msgstr "ESKKBSettle Kind"
+
+#. Key:	ExpresswayWarpGateColors
+#. SourceLocation:	Meta-data for key DisplayName of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors"
+msgid "Expressway Warp Gate Colors"
+msgstr "Expressway Warp Gate Colors"
 
 #. Key:	SKKBExpressway:FieldMaterial
 #. SourceLocation:	Meta-data for key DisplayName of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
@@ -1217,6 +1252,27 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurnRateRatio"
 msgid "Sharp Turn Rate Ratio"
 msgstr "Sharp Turn Rate Ratio"
 
+#. Key:	ExpresswayWarpGateColors:Shell
+#. SourceLocation:	Meta-data for key DisplayName of member Shell in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member Shell in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:Shell"
+msgid "Shell"
+msgstr "Shell"
+
+#. Key:	ExpresswayWarpGateColors:ShellLineA
+#. SourceLocation:	Meta-data for key DisplayName of member ShellLineA in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member ShellLineA in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:ShellLineA"
+msgid "Shell Line A"
+msgstr "Shell Line A"
+
+#. Key:	ExpresswayWarpGateColors:ShellLineB
+#. SourceLocation:	Meta-data for key DisplayName of member ShellLineB in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member ShellLineB in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:ShellLineB"
+msgid "Shell Line B"
+msgstr "Shell Line B"
+
 #. Key:	SKKBExpresswayTuning:SideExitFadeS
 #. SourceLocation:	Meta-data for key DisplayName of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key DisplayName of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -1594,6 +1650,20 @@ msgstr "Warp Gate A"
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateB"
 msgid "Warp Gate B"
 msgstr "Warp Gate B"
+
+#. Key:	SKKBExpressway:WarpGateColorsA
+#. SourceLocation:	Meta-data for key DisplayName of member WarpGateColorsA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member WarpGateColorsA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateColorsA"
+msgid "Warp Gate Colors A"
+msgstr "Warp Gate Colors A"
+
+#. Key:	SKKBExpressway:WarpGateColorsB
+#. SourceLocation:	Meta-data for key DisplayName of member WarpGateColorsB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member WarpGateColorsB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateColorsB"
+msgid "Warp Gate Colors B"
+msgstr "Warp Gate Colors B"
 
 #. Key:	SKKBExpressway:WarpGateMeshOpeningRadiusCm
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateMeshOpeningRadiusCm in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)

@@ -248,6 +248,31 @@ namespace
 		Mid->SetScalarParameterValue(TEXT("SparkleDensity"), SparkleDensity);
 	}
 
+	/** Writes the gas (and shell line) colours of one neon star gate slot, chosen by its material slot name. */
+	void SetWarpGateSlotColors(UMaterialInstanceDynamic* const Mid, const FName SlotName,
+		const FExpresswayWarpGateColors& Colors)
+	{
+		auto SetGasColors = [Mid](const FLinearColor& ColorA, const FLinearColor& ColorB)
+		{
+			Mid->SetVectorParameterValue(TEXT("GasColorA"), ColorA);
+			Mid->SetVectorParameterValue(TEXT("GasColorB"), ColorB);
+		};
+		if (SlotName == TEXT("FrameGlass"))
+		{
+			SetGasColors(Colors.Shell, Colors.Shell);
+			Mid->SetVectorParameterValue(TEXT("RibColorA"), Colors.ShellLineA);
+			Mid->SetVectorParameterValue(TEXT("RibColorB"), Colors.ShellLineB);
+		}
+		else if (SlotName == TEXT("Energy"))
+		{
+			SetGasColors(Colors.EnergyFront, Colors.EnergyRear);
+		}
+		else if (SlotName == TEXT("Accent"))
+		{
+			SetGasColors(Colors.AccentInner, Colors.AccentOuter);
+		}
+	}
+
 }
 
 namespace
@@ -291,7 +316,7 @@ ASKKBExpressway::ASKKBExpressway()
 	static ConstructorHelpers::FObjectFinder<USKKBExpresswayTuning> SharedTuning(
 		TEXT("/Game/Expressway/DA_ExpresswayTuning.DA_ExpresswayTuning"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateRingAssetFinder(
-		TEXT("/Game/FX/Fx_Boost/Neon3D/SM_NeonStarGate.SM_NeonStarGate"));
+		TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/SM_NeonStarGateHK.SM_NeonStarGateHK"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TunnelWallMaterialFinder(
 		TEXT("/Game/Expressway/Tunnel/MI_SKKBTunnelWall.MI_SKKBTunnelWall"));
 
@@ -461,14 +486,30 @@ void ASKKBExpressway::ApplyLookAssets()
 	// The look is actor-editable, so every placement applies it to the components: a planner can swap a mesh or a
 	// material and see it at once.
 
-	// A level saved with the Polyfork ring keeps glow material overrides on slots 1 and 2; emptying the overrides
-	// lets the ring wear the materials its mesh assigns.
-	for (UStaticMeshComponent* const WarpGateRing : { WarpGateA.Get(), WarpGateB.Get() })
+	// Each slot wears a MID of the mesh's own slot material; a level saved with the Polyfork ring keeps glow
+	// overrides, which the MIDs replace (or emptying them, without a mesh).
+	const TPair<UStaticMeshComponent*, const FExpresswayWarpGateColors*> WarpGates[] =
+		{ { WarpGateA.Get(), &WarpGateColorsA }, { WarpGateB.Get(), &WarpGateColorsB } };
+	for (const auto& [WarpGateRing, Colors] : WarpGates)
 	{
-		if (WarpGateRing)
+		if (!WarpGateRing)
 		{
-			WarpGateRing->SetStaticMesh(WarpGateRingMesh);
+			continue;
+		}
+		WarpGateRing->SetStaticMesh(WarpGateRingMesh);
+		if (!WarpGateRingMesh)
+		{
 			WarpGateRing->EmptyOverrideMaterials();
+			continue;
+		}
+		const TArray<FStaticMaterial>& Slots = WarpGateRingMesh->GetStaticMaterials();
+		for (int32 SlotIndex = 0; SlotIndex < Slots.Num(); ++SlotIndex)
+		{
+			if (UMaterialInstanceDynamic* const Mid =
+					MakeExpresswaySlotMid(WarpGateRing, SlotIndex, Slots[SlotIndex].MaterialInterface))
+			{
+				SetWarpGateSlotColors(Mid, Slots[SlotIndex].MaterialSlotName, *Colors);
+			}
 		}
 	}
 

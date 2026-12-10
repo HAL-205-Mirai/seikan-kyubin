@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-09 03:34\n"
-"PO-Revision-Date: 2026-12-09 03:34\n"
+"POT-Creation-Date: 2026-12-09 09:21\n"
+"PO-Revision-Date: 2026-12-09 09:21\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -19,6 +19,20 @@ msgstr ""
 msgctxt "UObjectToolTips,FlightControlParams:Acceleration"
 msgid "Thrust at full trigger pull, m/s^2; the pull scales it linearly. Along the nose; along the velocity with the handbrake held."
 msgstr "Thrust at full trigger pull, m/s^2; the pull scales it linearly. Along the nose; along the velocity with the handbrake held."
+
+#. Key:	ExpresswayWarpGateColors:AccentInner
+#. SourceLocation:	Meta-data for key ToolTip of member AccentInner in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key ToolTip of member AccentInner in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectToolTips,ExpresswayWarpGateColors:AccentInner"
+msgid "The inner accent line."
+msgstr "The inner accent line."
+
+#. Key:	ExpresswayWarpGateColors:AccentOuter
+#. SourceLocation:	Meta-data for key ToolTip of member AccentOuter in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key ToolTip of member AccentOuter in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectToolTips,ExpresswayWarpGateColors:AccentOuter"
+msgid "The outer accent line."
+msgstr "The outer accent line."
 
 #. Key:	SKKBScoreParams:AfterburnerEnergyCost
 #. SourceLocation:	Meta-data for key ToolTip of member AfterburnerEnergyCost in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -594,12 +608,26 @@ msgctxt "UObjectToolTips,SKKBShipTuning:DustWhiteness"
 msgid "Speed lines: how white they are, 0-1: 0 is the prototype's blue-white, 1 is pure white."
 msgstr "Speed lines: how white they are, 0-1: 0 is the prototype's blue-white, 1 is pure white."
 
+#. Key:	ExpresswayWarpGateColors:EnergyFront
+#. SourceLocation:	Meta-data for key ToolTip of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key ToolTip of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectToolTips,ExpresswayWarpGateColors:EnergyFront"
+msgid "The energy tube in front, away from the tunnel."
+msgstr "The energy tube in front, away from the tunnel."
+
 #. Key:	SKKBScoreParams:EnergyMax
 #. SourceLocation:	Meta-data for key ToolTip of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 #: Meta-data for key ToolTip of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 msgctxt "UObjectToolTips,SKKBScoreParams:EnergyMax"
 msgid "Energy held at most, energy points."
 msgstr "Energy held at most, energy points."
+
+#. Key:	ExpresswayWarpGateColors:EnergyRear
+#. SourceLocation:	Meta-data for key ToolTip of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key ToolTip of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectToolTips,ExpresswayWarpGateColors:EnergyRear"
+msgid "The energy tube at the back, toward the tunnel."
+msgstr "The energy tube at the back, toward the tunnel."
 
 #. Key:	ESKKBScoreEventKind
 #. SourceLocation:	Meta-data for key ToolTip of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)
@@ -614,6 +642,13 @@ msgstr "Which trick produced a score event."
 msgctxt "UObjectToolTips,ESKKBSettleKind"
 msgid "Why a combo was settled."
 msgstr "Why a combo was settled."
+
+#. Key:	ExpresswayWarpGateColors
+#. SourceLocation:	Meta-data for key ToolTip of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
+#: Meta-data for key ToolTip of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectToolTips,ExpresswayWarpGateColors"
+msgid "One neon star gate's colours, written into its slot materials by material slot name: FrameGlass (Shell and the\nshell lines), Energy and Accent. A slot of another name, or a material without these parameters, ignores them."
+msgstr "One neon star gate's colours, written into its slot materials by material slot name: FrameGlass (Shell and the\nshell lines), Energy and Accent. A slot of another name, or a material without these parameters, ignores them."
 
 #. Key:	SKKBExpressway:FieldMaterial
 #. SourceLocation:	Meta-data for key ToolTip of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
@@ -1105,6 +1140,27 @@ msgctxt "UObjectToolTips,SKKBScoreParams:SharpTurnRateRatio"
 msgid "Lowest turn rate ratio for a sharp turn, ratio of the reachable rate."
 msgstr "Lowest turn rate ratio for a sharp turn, ratio of the reachable rate."
 
+#. Key:	ExpresswayWarpGateColors:Shell
+#. SourceLocation:	Meta-data for key ToolTip of member Shell in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key ToolTip of member Shell in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectToolTips,ExpresswayWarpGateColors:Shell"
+msgid "The translucent shell joining the tubes."
+msgstr "The translucent shell joining the tubes."
+
+#. Key:	ExpresswayWarpGateColors:ShellLineA
+#. SourceLocation:	Meta-data for key ToolTip of member ShellLineA in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key ToolTip of member ShellLineA in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectToolTips,ExpresswayWarpGateColors:ShellLineA"
+msgid "The first colour of the lines on the shell."
+msgstr "The first colour of the lines on the shell."
+
+#. Key:	ExpresswayWarpGateColors:ShellLineB
+#. SourceLocation:	Meta-data for key ToolTip of member ShellLineB in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key ToolTip of member ShellLineB in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectToolTips,ExpresswayWarpGateColors:ShellLineB"
+msgid "The second colour of the lines on the shell."
+msgstr "The second colour of the lines on the shell."
+
 #. Key:	SKKBExpresswayTuning:SideExitFadeS
 #. SourceLocation:	Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -1427,6 +1483,20 @@ msgctxt "UObjectToolTips,FlightControlParams:VisualTiltSpeed"
 msgid "How fast the model's roll and pitch follow the stick, 1/s (0 = at once)."
 msgstr "How fast the model's roll and pitch follow the stick, 1/s (0 = at once)."
 
+#. Key:	SKKBExpressway:WarpGateColorsA
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateColorsA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateColorsA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateColorsA"
+msgid "Gate A's neon colours: each slot wears a dynamic instance of the mesh's own material with these colours."
+msgstr "Gate A's neon colours: each slot wears a dynamic instance of the mesh's own material with these colours."
+
+#. Key:	SKKBExpressway:WarpGateColorsB
+#. SourceLocation:	Meta-data for key ToolTip of member WarpGateColorsB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key ToolTip of member WarpGateColorsB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectToolTips,SKKBExpressway:WarpGateColorsB"
+msgid "Gate B's neon colours: each slot wears a dynamic instance of the mesh's own material with these colours."
+msgstr "Gate B's neon colours: each slot wears a dynamic instance of the mesh's own material with these colours."
+
 #. Key:	SKKBExpressway:WarpGateMeshOpeningRadiusCm
 #. SourceLocation:	Meta-data for key ToolTip of member WarpGateMeshOpeningRadiusCm in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member WarpGateMeshOpeningRadiusCm in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1438,8 +1508,8 @@ msgstr "The ring mesh opening radius in its own units, cm. Set this to match a r
 #. SourceLocation:	Meta-data for key ToolTip of member WarpGateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key ToolTip of member WarpGateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectToolTips,SKKBExpressway:WarpGateRingMesh"
-msgid "The warp gate ring mesh: front on local +Y, wearing the materials the mesh assigns. Set\nWarpGateMeshOpeningRadiusCm to its opening radius."
-msgstr "The warp gate ring mesh: front on local +Y, wearing the materials the mesh assigns. Set\nWarpGateMeshOpeningRadiusCm to its opening radius."
+msgid "The warp gate ring mesh: front on local +Y, wearing the materials the mesh assigns, coloured by\nWarpGateColorsA / WarpGateColorsB. Set\nWarpGateMeshOpeningRadiusCm to its opening radius."
+msgstr "The warp gate ring mesh: front on local +Y, wearing the materials the mesh assigns, coloured by\nWarpGateColorsA / WarpGateColorsB. Set\nWarpGateMeshOpeningRadiusCm to its opening radius."
 
 #. Key:	SKKBExpressway:WarpGateRingSizeScale
 #. SourceLocation:	Meta-data for key ToolTip of member WarpGateRingSizeScale in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)

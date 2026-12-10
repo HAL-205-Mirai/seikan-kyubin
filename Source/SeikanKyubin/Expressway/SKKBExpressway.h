@@ -17,6 +17,44 @@ class USKKBExpresswayTuning;
 struct FExpresswayTubeSpan;
 
 /**
+ * One neon star gate's colours, written into its slot materials by material slot name: FrameGlass (Shell and the
+ * shell lines), Energy and Accent. A slot of another name, or a material without these parameters, ignores them.
+ */
+USTRUCT(BlueprintType)
+struct FExpresswayWarpGateColors
+{
+	GENERATED_BODY()
+
+	/** The energy tube in front, away from the tunnel. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Warp Gate")
+	FLinearColor EnergyFront = FLinearColor(1.0f, 0.0284f, 0.3916f, 1.0f);
+
+	/** The energy tube at the back, toward the tunnel. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Warp Gate")
+	FLinearColor EnergyRear = FLinearColor(1.0f, 0.0284f, 0.3916f, 1.0f);
+
+	/** The inner accent line. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Warp Gate")
+	FLinearColor AccentInner = FLinearColor(0.0284f, 0.7913f, 1.0f, 1.0f);
+
+	/** The outer accent line. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Warp Gate")
+	FLinearColor AccentOuter = FLinearColor(1.0f, 0.4342f, 0.0144f, 1.0f);
+
+	/** The translucent shell joining the tubes. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Warp Gate")
+	FLinearColor Shell = FLinearColor(0.807f, 0.9047f, 1.0f, 1.0f);
+
+	/** The first colour of the lines on the shell. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Warp Gate")
+	FLinearColor ShellLineA = FLinearColor(1.0f, 0.0284f, 0.3916f, 1.0f);
+
+	/** The second colour of the lines on the shell. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Warp Gate")
+	FLinearColor ShellLineB = FLinearColor(0.0284f, 0.7913f, 1.0f, 1.0f);
+};
+
+/**
  * One expressway: two gates the planner drags in the level, its own shape (gate, funnel and tube sizes), a translucent
  * tunnel drawn between them from an open cylinder, and the tuning asset holding its feel. The ride reads GetShape()
  * and GetTuning().
@@ -179,7 +217,8 @@ public:
 	bool bShowGravityRangeInEditor = true;
 
 	/**
-	 * The warp gate ring mesh: front on local +Y, wearing the materials the mesh assigns. Set
+	 * The warp gate ring mesh: front on local +Y, wearing the materials the mesh assigns, coloured by
+	 * WarpGateColorsA / WarpGateColorsB. Set
 	 * WarpGateMeshOpeningRadiusCm to its opening radius.
 	 */
 	UPROPERTY(EditAnywhere, Category = "Expressway|Look")
@@ -190,11 +229,19 @@ public:
 	 * use 368 cm.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look", meta = (ClampMin = "1"))
-	float WarpGateMeshOpeningRadiusCm = 382.41f;
+	float WarpGateMeshOpeningRadiusCm = 371.41f;
 
 	/** Multiplies the ring's size per mesh axis after the opening fit: X width, Y thickness, Z height. 0 or below uses 1. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
-	FVector WarpGateRingSizeScale = FVector(0.83, 2.65, 0.82);
+	FVector WarpGateRingSizeScale = FVector(0.83, 0.83, 0.82);
+
+	/** Gate A's neon colours: each slot wears a dynamic instance of the mesh's own material with these colours. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
+	FExpresswayWarpGateColors WarpGateColorsA;
+
+	/** Gate B's neon colours: each slot wears a dynamic instance of the mesh's own material with these colours. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Expressway|Look")
+	FExpresswayWarpGateColors WarpGateColorsB;
 
 	/**
 	 * The tunnel wall's material: unlit, translucent and two-sided, its nebula, streaks and sparkles computed from the

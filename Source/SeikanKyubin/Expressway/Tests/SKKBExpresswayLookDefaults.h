@@ -52,8 +52,8 @@ namespace SKKBExpresswayLookDefaults
 	/** The float look numbers. */
 	inline const FFloatRow FloatRows[] =
 	{
-		// The warp gate: SM_NeonStarGate's clear opening radius.
-		{ TEXT("WarpGateMeshOpeningRadiusCm"), 382.41f, EGroup::WarpGate },
+		// The warp gate: SM_NeonStarGateHK's clear opening radius.
+		{ TEXT("WarpGateMeshOpeningRadiusCm"), 371.41f, EGroup::WarpGate },
 		// The tunnel wall's placement numbers.
 		{ TEXT("TunnelOpacity"), 0.3, EGroup::Tunnel },
 		{ TEXT("TunnelGlow"), 1.5, EGroup::Tunnel },

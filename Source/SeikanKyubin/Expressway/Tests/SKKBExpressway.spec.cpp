@@ -841,7 +841,7 @@ void FExpresswayActorSpec::Define()
 		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
 		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
 		TestEqual(TEXT("the ring's size scale default: width, thickness, height"), Expressway->WarpGateRingSizeScale,
-			FVector(0.83, 2.65, 0.82), 1.0e-6);
+			FVector(0.83, 0.83, 0.82), 1.0e-6);
 		const FVector ExpectedScale = Expressway->WarpGateRingSizeScale
 			* (ExpresswayShape.GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm);
 
@@ -864,12 +864,12 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("gate B's scale is the gate radius"), GateB->GetComponentTransform().GetScale3D(),
 			ExpectedScale, 1.0e-3);
 
-		// The neon star gate is the constructor default, and it wears the three materials its asset assigns.
+		// The neon star gate is the constructor default; each slot wears a MID of the material its asset assigns.
 		const TCHAR* const SlotMaterialPaths[] =
 		{
-			TEXT("/Game/FX/Fx_Boost/Neon3D/MI_NeonGateFrame.MI_NeonGateFrame"),
-			TEXT("/Game/FX/Fx_Boost/Neon3D/MI_NeonGateEnergy.MI_NeonGateEnergy"),
-			TEXT("/Game/FX/Fx_Boost/Neon3D/MI_NeonGateAccent.MI_NeonGateAccent"),
+			TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Frame.MI_NeonStarGateHK_Frame"),
+			TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Energy.MI_NeonStarGateHK_Energy"),
+			TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Accent.MI_NeonStarGateHK_Accent"),
 		};
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
@@ -880,17 +880,75 @@ void FExpresswayActorSpec::Define()
 				return;
 			}
 			TestEqualSensitive(TEXT("the neon star gate mesh"), Mesh->GetPathName(),
-				FString(TEXT("/Game/FX/Fx_Boost/Neon3D/SM_NeonStarGate.SM_NeonStarGate")));
+				FString(TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/SM_NeonStarGateHK.SM_NeonStarGateHK")));
 			for (int32 SlotIndex = 0; SlotIndex < UE_ARRAY_COUNT(SlotMaterialPaths); ++SlotIndex)
 			{
-				UMaterialInterface* const Material = Ring->GetMaterial(SlotIndex);
-				if (TestNotNull(*FString::Printf(TEXT("slot %d's material"), SlotIndex), Material))
+				const UMaterialInstanceDynamic* const Mid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(SlotIndex));
+				if (TestNotNull(*FString::Printf(TEXT("slot %d wears a MID"), SlotIndex), Mid)
+					&& TestNotNull(*FString::Printf(TEXT("slot %d's MID parent"), SlotIndex), Mid->Parent.Get()))
 				{
-					TestEqualSensitive(*FString::Printf(TEXT("slot %d wears the mesh's own material"), SlotIndex),
-						Material->GetPathName(), FString(SlotMaterialPaths[SlotIndex]));
+					TestEqualSensitive(*FString::Printf(TEXT("slot %d's MID follows the mesh's own material"), SlotIndex),
+						Mid->Parent->GetPathName(), FString(SlotMaterialPaths[SlotIndex]));
 				}
 			}
 		}
+	});
+
+	It("colours each warp gate from its own colour set", [this]()
+	{
+		const ASKKBExpressway* const ClassDefaults = GetDefault<ASKKBExpressway>();
+		const FExpresswayWarpGateColors DefaultColors;
+		for (const FExpresswayWarpGateColors* const Colors : { &ClassDefaults->WarpGateColorsA, &ClassDefaults->WarpGateColorsB })
+		{
+			TestEqual(TEXT("the energy front default is the MI's pink"), Colors->EnergyFront,
+				FLinearColor(1.0f, 0.0284f, 0.3916f, 1.0f));
+			TestEqual(TEXT("the accent outer default is the MI's gold"), Colors->AccentOuter,
+				FLinearColor(1.0f, 0.4342f, 0.0144f, 1.0f));
+			TestEqual(TEXT("the shell default is the MI's cool white"), Colors->Shell,
+				FLinearColor(0.807f, 0.9047f, 1.0f, 1.0f));
+		}
+
+		const FLinearColor Green(0.0f, 1.0f, 0.0f, 1.0f);
+		const FLinearColor Blue(0.0f, 0.0f, 1.0f, 1.0f);
+		const FLinearColor Red(1.0f, 0.0f, 0.0f, 1.0f);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			[&](ASKKBExpressway& Actor)
+			{
+				Actor.WarpGateColorsB.EnergyFront = Green;
+				Actor.WarpGateColorsB.AccentInner = Blue;
+				Actor.WarpGateColorsB.ShellLineB = Red;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		const auto ReadColor = [this](const UStaticMeshComponent* Ring, const int32 SlotIndex, const TCHAR* Name)
+		{
+			FLinearColor Value = FLinearColor::Black;
+			const UMaterialInstanceDynamic* const Mid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(SlotIndex));
+			if (TestNotNull(TEXT("the slot's MID"), Mid))
+			{
+				Mid->GetVectorParameterValue(FHashedMaterialParameterInfo(Name), Value);
+			}
+			return Value;
+		};
+		const UStaticMeshComponent* const GateA = Expressway->GetWarpGate(0);
+		const UStaticMeshComponent* const GateB = Expressway->GetWarpGate(1);
+		if (!TestNotNull(TEXT("gate A's ring"), GateA) || !TestNotNull(TEXT("gate B's ring"), GateB))
+		{
+			return;
+		}
+		// Slots: 0 FrameGlass, 1 Energy, 2 Accent.
+		TestEqual(TEXT("gate B's front energy tube"), ReadColor(GateB, 1, TEXT("GasColorA")), Green);
+		TestEqual(TEXT("gate B's rear energy tube keeps its default"), ReadColor(GateB, 1, TEXT("GasColorB")),
+			DefaultColors.EnergyRear);
+		TestEqual(TEXT("gate B's inner accent"), ReadColor(GateB, 2, TEXT("GasColorA")), Blue);
+		TestEqual(TEXT("gate B's second shell line"), ReadColor(GateB, 0, TEXT("RibColorB")), Red);
+		TestEqual(TEXT("gate B's shell"), ReadColor(GateB, 0, TEXT("GasColorA")), DefaultColors.Shell);
+		TestEqual(TEXT("gate A's front energy tube keeps its default"), ReadColor(GateA, 1, TEXT("GasColorA")),
+			DefaultColors.EnergyFront);
+		TestEqual(TEXT("gate A's inner accent keeps its default"), ReadColor(GateA, 2, TEXT("GasColorA")),
+			DefaultColors.AccentInner);
 	});
 
 	It("places the warp gates from a rotated actor", [this]()

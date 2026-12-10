@@ -207,6 +207,8 @@ namespace
 			TEXT("bShowGravityRangeInEditor"),
 			TEXT("WarpGateMeshOpeningRadiusCm"),
 			TEXT("WarpGateRingSizeScale"),
+			TEXT("WarpGateColorsA"),
+			TEXT("WarpGateColorsB"),
 			TEXT("TunnelColorA"),
 			TEXT("TunnelColorB"),
 			TEXT("TunnelOpacity"),
@@ -763,8 +765,11 @@ void FSKKBEditorTextSpec::Define()
 		// planner-facing Look knobs and the real look's numbers.
 		TArray<FSKKBEditorText> ActorFields;
 		AddSKKBExpresswayFieldTexts(*this, ActorFields);
-		TestEqual(TEXT("the expressway actor's twenty-four planner fields are gathered"), ActorFields.Num(), 24);
+		TestEqual(TEXT("the expressway actor's twenty-six planner fields are gathered"), ActorFields.Num(), 26);
 		Fields.Append(ActorFields);
+		const int32 FieldCountBeforeGateColors = Fields.Num();
+		AddSKKBFieldTexts(Fields, FExpresswayWarpGateColors::StaticStruct());
+		TestEqual(TEXT("the warp gate's seven colours are gathered"), Fields.Num(), FieldCountBeforeGateColors + 7);
 
 		TArray<FSKKBEditorText> AssetFields;
 		AddSKKBExpresswayAssetTexts(*this, AssetFields);
