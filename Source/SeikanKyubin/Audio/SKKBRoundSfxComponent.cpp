@@ -116,8 +116,8 @@ void USKKBRoundSfxComponent::BeginPlay()
 
 void USKKBRoundSfxComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	StepCarry(FSKKBCarryInput(), 0.f);
-	StepShotLoop(FGameplayTag(), false);
+	SKKBSfx::StopLoop(SKKB_SFX_TYPE_ID(CarryVoiceType, CarryLoop), CarryVoice);
+	SKKBSfx::StopLoop(SKKB_SFX_TYPE_ID(ShotVoiceType, ShotFlightLoop), ShotVoice);
 	if (UCargoShotComponent* Shots = GetOwner() ? GetOwner()->FindComponentByClass<UCargoShotComponent>() : nullptr)
 	{
 		Shots->OnShotCancelled.RemoveAll(this);

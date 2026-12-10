@@ -209,6 +209,27 @@ void SKKBSfx::SetLoopAttached(const UObject* WorldContext, const FSKKBSfxLoop& S
 	ApplyLoop(WorldContext, Slot, Id, Voice, bOn && AttachTo, 1.f, AttachTo);
 }
 
+void SKKBSfx::StopLoop(FName Id, FSKKBSfxLoopVoice& Voice)
+{
+	if (Voice.bOn)
+	{
+		AnnounceLoopSet(FSKKBSfxLoop(), Id, false, 0);
+	}
+	StopLoopAttached(Voice);
+}
+
+void SKKBSfx::StopLoopAttached(FSKKBSfxLoopVoice& Voice)
+{
+	static const FSKKBSfxLoop NoFade = []()
+	{
+		FSKKBSfxLoop Slot;
+		Slot.FadeSeconds = 0.f;
+		return Slot;
+	}();
+	Voice.bOn = false;
+	StopLoopComponent(NoFade, Voice);
+}
+
 void SKKBSfx::Play(const UObject* WorldContext, const FSKKBSfx& Slot, FName Id, const TOptional<FVector>& Location, float PitchMultiplier, bool bUISound)
 {
 	if (!IsInGameplayView(WorldContext))

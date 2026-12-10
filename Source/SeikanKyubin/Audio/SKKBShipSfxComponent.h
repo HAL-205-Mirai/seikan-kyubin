@@ -167,6 +167,10 @@ private:
 	/** Switches the 3D loop of every source in the set; announces the set once when its first source goes on or its last goes off. */
 	void StepWorldLoopSet(const FSKKBSfxLoop& Slot, FName Id, FSKKBWorldLoopSet& Set, bool bInGameplayView, TFunctionRef<bool(const USceneComponent&)> IsWanted);
 	void StepWorldLoops(bool bInGameplayView);
+	static void StopWorldLoopSet(FName Id, FSKKBWorldLoopSet& Set);
+
+	/** Stops every loop and world loop at once without reading the profile; EndPlay can run inside garbage collection. */
+	void StopAllLoopsAtEndPlay();
 
 	bool IsInsideAnyFog(const FVector& Location);
 
