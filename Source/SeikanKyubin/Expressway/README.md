@@ -204,13 +204,15 @@ hide when the gate radius is 0 or the two gates are under 1 cm apart.
 their mesh sections are rebuilt on registration rather than saved in the level. Before registration, attachments to
 foreign actors or templates are restored to the expressway's own root, including for Blueprint and PIE instances. The
 wall spans the same funnel-clamped section the corridor math reads (the first funnel's mouth to the second's, at the
-tube radius). Each flare follows `TunnelFunnelFlare`: with u running from 0 at the mouth to 1 at the gate, its radius is
-`TubeRadiusM` + (`GateRadiusM` - `TubeRadiusM`) x u^`TunnelFunnelFlare` - a trombone bell that meets the tube flat and
-flares hardest at the gate. 1 is the straight taper the ride's corridor edge reads, 3 is the default, and higher values
-flare harder at the gate. The ride's corridor edge keeps the gameplay math's straight taper, so with a flare above 1 the
-drawn wall and the corridor edge part company between the ends, and the drawn wall lies inside the edge: at the default
-flare of 3 they are about 3.85 m apart at their widest for a 40 m gate narrowing to a 30 m tube (about 42 m from the
-gate on a 100 m funnel). With no funnel (`FunnelLengthM` 0, as in the test map) there is no flare, so drawing and
+tube radius). Each flare starts at the star gate's inner outline at the gate's drawn size (it follows
+`WarpGateRingSizeScale` and `GateRadiusM`) and its cross-section blends into the tube's circle by
+u^`TunnelFunnelFlare`, with u running from 0 at the mouth to 1 at the gate - a trombone bell that meets the tube flat
+and flares hardest at the gate. The funnel takes the gate ring's right and up, so a star tip points along the gate's up.
+1 is the straight blend, 3 is the default, and higher values flare harder at the gate. The ride's corridor edge keeps
+the gameplay math's circular straight taper, so the drawn funnel and the corridor edge part company: at a notch the
+drawn funnel is narrower than the ride's corridor (`GateRadiusM`), and with a flare above 1 the drawn wall lies inside
+the edge between the ends. This is drawing only and has no collision, and the camera layer (`TunnelInsideAmount`) still
+reads the circular profile. With no funnel (`FunnelLengthM` 0, as in the test map) there is no flare, so drawing and
 corridor agree. A dynamic instance of `MI_SKKBTunnelWall` (parent `M_SKKBTunnelWall`) is shared by the wall and both
 funnels: unlit, translucent and two-sided, so things outside show through dimmed, and its nebula, light streaks and
 sparkles are computed from the world position between the gates. It sorts under everything else
@@ -273,7 +275,7 @@ gravity range), so the numbers below are starting points, to be tuned by eye in 
 | `TunnelGlow` | multiplier | 1.5 | The nebula, streaks and sparkles burn brighter. |
 | `TunnelStreakDensity` | bands per revolution | 0.25 | More whole light bands around the tunnel (120 at 1, rounded); their spacing grows with the tube radius. |
 | `TunnelSparkleDensity` | multiplier | 1 | The small sparkles twinkle brighter; 0 leaves the haze alone. |
-| `TunnelFunnelFlare` | exponent | 3 | The entrance flare leaves the tube flatter and flares harder at the gate; 1 is the straight taper. |
+| `TunnelFunnelFlare` | exponent | 3 | The funnel's cross-section blends from the star gate's inner outline to the tube's circle as u^flare; it leaves the tube flatter and flares harder at the gate; 1 is the straight blend. |
 | `TunnelGateFadeM` | m | 80 | The camera layer fades in over a longer distance past a gate; 0 makes it a step. |
 | `TunnelWallFadeM` | m | 10 | The camera layer fades in over a longer distance inside the wall; 0 makes it a step. |
 | `TunnelStreaksPerSecond` | particles/s | 600 | More camera streaks at full strength; the sparkles add about a fifth more. |

@@ -13,6 +13,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "KismetProceduralMeshLibrary.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -46,7 +47,7 @@ namespace
 		FieldShellTubeCapB = 1u << 4,
 	};
 
-	/** An open flare in the arrays CreateMeshSection_LinearColor reads, built along local +Z. */
+	/** An open flare in the arrays CreateMeshSection_LinearColor reads, in a gate ring's rotation-only frame. */
 	struct FExpresswayFunnelMesh
 	{
 		TArray<FVector> Vertices;
@@ -57,17 +58,16 @@ namespace
 	};
 
 	/**
-	 * The tunnel funnel from a gate of the shape's gate radius to the tube's mouth at the tube radius: 16 bands (17
-	 * rings, both ends included) and 64 segments, no caps. Each ring sits at LookProfileRadiusCm for the flare exponent,
-	 * so the surface is the power flare the look draws: u^FlarePower from the gate (u = 1) to the mouth (u = 0), the
-	 * trombone bell that meets the tube flat and flares hardest at the gate. Its normal follows that curved profile.
-	 * Built along local +Z from the gate at z = 0 to the mouth at the clamped funnel length; gate B's funnel is the
-	 * same curve, placed with its local +Z toward gate A. The triangle order follows the tube mesh's (the ring nearer
-	 * the gate first, the ring further along second), so the tube material's front face is the outside.
+	 * The tunnel funnel from a gate's star outline to the tube's mouth circle: 16 bands (17 rings, both ends included)
+	 * and SKKBExpresswayLook::FunnelSegments segments, no caps. Vertices are SKKBExpresswayLook::FunnelLocalPointCm in
+	 * the gate ring's rotation-only frame (local +Y outward, so the mouth is at Y = minus the clamped funnel length);
+	 * gate B's funnel is the same surface in its own ring frame. The rings are even in the blend weight. The triangle
+	 * order follows the tube mesh's, so the front face is the outside; normals are calculated from the surface.
 	 */
-	FExpresswayFunnelMesh MakeExpresswayFunnelMesh(const SKKBExpresswayMath::FShape& Shape, const double FlarePower)
+	FExpresswayFunnelMesh MakeExpresswayFunnelMesh(const SKKBExpresswayMath::FShape& Shape,
+		const double OpeningRadiusCm, const FVector& SizeScale, const double FlarePower)
 	{
-		constexpr int32 FunnelSegments = 64;
+		constexpr int32 FunnelSegments = SKKBExpresswayLook::FunnelSegments;
 		constexpr int32 FunnelBands = 16;
 		constexpr int32 FunnelRings = FunnelBands + 1;
 
@@ -85,23 +85,15 @@ namespace
 			const double RadiusFraction = 1.0 - static_cast<double>(Ring) / static_cast<double>(FunnelBands);
 			const double Flare = SKKBExpresswayLook::LookFlarePower(FlarePower);
 			const double AlongCm = FunnelLengthCm * (1.0 - FMath::Pow(RadiusFraction, 1.0 / Flare));
-			const double RadiusCm = SKKBExpresswayLook::LookProfileRadiusCm(Shape, AlongCm, FlarePower);
-			// The drawn profile's own slope at this ring: the surface's outward normal's axial part is minus it, so
-			// the radii and the normals always share one flare.
-			const double SlopeCm = SKKBExpresswayLook::LookProfileSlope(Shape, AlongCm, FlarePower);
 
 			for (int32 Segment = 0; Segment < FunnelSegments; ++Segment)
 			{
 				const double AngleRad = 2.0 * UE_DOUBLE_PI * static_cast<double>(Segment)
 					/ static_cast<double>(FunnelSegments);
-				const FVector Radial(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.0);
-				const FVector TangentX(-FMath::Sin(AngleRad), FMath::Cos(AngleRad), 0.0);
-				const FVector Normal = FVector(Radial.X, Radial.Y, -SlopeCm).GetSafeNormal();
-				Mesh.Vertices.Add(Radial * RadiusCm + FVector(0.0, 0.0, AlongCm));
-				Mesh.Normals.Add(Normal);
+				Mesh.Vertices.Add(SKKBExpresswayLook::FunnelLocalPointCm(Shape, OpeningRadiusCm, SizeScale, FlarePower,
+					AlongCm, AngleRad));
 				Mesh.UVs.Add(FVector2D(static_cast<double>(Segment) / FunnelSegments,
 					static_cast<double>(Ring) / FunnelBands));
-				Mesh.Tangents.Add(FProcMeshTangent(TangentX, false));
 			}
 		}
 
@@ -123,6 +115,9 @@ namespace
 				Mesh.Triangles.Add(Far1);
 			}
 		}
+
+		UKismetProceduralMeshLibrary::CalculateTangentsForMesh(Mesh.Vertices, Mesh.Triangles, Mesh.UVs, Mesh.Normals,
+			Mesh.Tangents);
 		return Mesh;
 	}
 
@@ -138,11 +133,11 @@ namespace
 
 	/**
 	 * Puts one funnel flare on a procedural mesh component: no section when it has nothing to draw, otherwise the flare
-	 * built along the component's local +Z from the gate at its origin to the mouth at the shape's clamped funnel
-	 * length. The tunnel's two entrances are the same flare, so both go through here.
+	 * in the component's frame, which is the gate ring's (its location and rotation, scale 1). The tunnel's two
+	 * entrances are the same surface, so both go through here.
 	 */
 	void PlaceExpresswayFunnelMesh(UProceduralMeshComponent* const Funnel, const FExpresswayFunnelMesh& Mesh,
-		const FVector& GateCm, const FRotator& Rotation, const bool bVisible)
+		const FVector& GateCm, const FQuat& Rotation, const bool bVisible)
 	{
 		if (!Funnel)
 		{
@@ -603,7 +598,7 @@ void ASKKBExpressway::PlaceTubeMesh()
 
 	// The warp gate at each gate, and the translucent tunnel wall with its two funnels.
 	PlaceWarpGates(ExpresswayShape);
-	PlaceTunnel(ExpresswayShape, Axis, AxisRotation, TubeSpan, GateDistanceCm, FunnelClampCm, TubeRadiusCm);
+	PlaceTunnel(ExpresswayShape, Axis, TubeSpan, GateDistanceCm, FunnelClampCm, TubeRadiusCm);
 
 	// The gravity range: a sphere at each gate for its field, and the tube field's capsule - a cylinder between the
 	// two mouths and a sphere at each end. The switch only decides whether the placed shells show.
@@ -675,7 +670,7 @@ void ASKKBExpressway::PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape)
 }
 
 void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const FVector& Axis,
-	const FRotator& AxisRotation, const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm,
+	const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm,
 	const double FunnelClampCm, const double TubeRadiusCm)
 {
 	// No tunnel material means no tunnel:
@@ -714,14 +709,19 @@ void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const
 			PlaceExpresswayTubeSpanMesh(TunnelWall, TubeSpan);
 		}
 	}
-	// The look's power flare, built only when there is one to draw. Gate B wears the same mesh turned 180 degrees,
-	// because its funnel is the same curve.
+	// The star-to-circle flare, built only when there is one to draw. Each funnel takes its gate ring's location and
+	// rotation, so the one mesh serves both gates.
 	const FExpresswayFunnelMesh FunnelMesh = bFunnelsVisible
-		? MakeExpresswayFunnelMesh(Shape, static_cast<double>(TunnelFunnelFlare))
+		? MakeExpresswayFunnelMesh(Shape, WarpGateMeshOpeningRadiusCm, WarpGateRingSizeScale,
+			static_cast<double>(TunnelFunnelFlare))
 		: FExpresswayFunnelMesh();
-	PlaceExpresswayFunnelMesh(TunnelFunnelA, FunnelMesh, Shape.GateACm, AxisRotation, bFunnelsVisible);
-	PlaceExpresswayFunnelMesh(TunnelFunnelB, FunnelMesh, Shape.GateBCm,
-		FRotationMatrix::MakeFromZ(-Axis).Rotator(), bFunnelsVisible);
+	for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+	{
+		const FTransform GateRing = SKKBExpresswayLook::WarpGateTransform(Shape, GateIndex, WarpGateMeshOpeningRadiusCm,
+			WarpGateRingSizeScale);
+		PlaceExpresswayFunnelMesh(GetTunnelFunnel(GateIndex), FunnelMesh, GateRing.GetLocation(), GateRing.GetRotation(),
+			bFunnelsVisible);
+	}
 
 	// The one MID the wall and both funnels share, fed from the shape and this actor's Tunnel* numbers.
 	// The material's around coordinate is the (SideDir, AxisDir x SideDir) frame the shape handles and the slide use.

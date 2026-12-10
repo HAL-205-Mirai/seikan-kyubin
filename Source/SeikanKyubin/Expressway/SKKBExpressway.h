@@ -104,7 +104,7 @@ public:
 	/** The translucent tunnel wall spanning the tube: the open cylinder the tube field's cylinder also uses. */
 	UStaticMeshComponent* GetTunnelWall() const { return TunnelWall; }
 
-	/** The tunnel's funnel flare at gate 0 (A) or 1 (B), or none when there is no tunnel funnel to draw. */
+	/** The tunnel's funnel flare at gate 0 (A) or 1 (B); always set, with an empty mesh when there is no funnel to draw. */
 	UProceduralMeshComponent* GetTunnelFunnel(int32 GateIndex) const
 	{
 		return GateIndex == 0 ? TunnelFunnelA.Get() : TunnelFunnelB.Get();
@@ -368,7 +368,7 @@ private:
 	 * and feeds the one MID they share from the shape and the Tunnel* numbers. The flares run to the half-length
 	 * funnel clamp; no tunnel material hides the whole tunnel. No switch hides it otherwise.
 	 */
-	void PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const FVector& Axis, const FRotator& AxisRotation,
+	void PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const FVector& Axis,
 		const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm, const double FunnelClampCm,
 		const double TubeRadiusCm);
 

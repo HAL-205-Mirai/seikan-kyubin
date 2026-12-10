@@ -20,6 +20,47 @@ namespace
 		Shape.TubeFieldRadiusCm = 8000.0;
 		return Shape;
 	}
+
+	/** The SM_NeonStarGateHK clear opening radius the actor defaults to, cm. */
+	constexpr double ExpresswayLookOpeningCm = 371.41;
+
+	/** A shape on no world axis: the gates differ in X, Y and Z; 50 m gate radius, 30 m tube, 130 m funnel. */
+	SKKBExpresswayMath::FShape ExpresswayLookSlantedShape()
+	{
+		SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
+		Shape.GateACm = FVector(1000.0, 2000.0, 300.0);
+		Shape.GateBCm = FVector(301000.0, 152000.0, 80300.0);
+		Shape.GateRadiusCm = 5000.0;
+		Shape.TubeRadiusCm = 3000.0;
+		Shape.FunnelLengthCm = 13000.0;
+		return Shape;
+	}
+
+	/** The actor's default ring size scale: width, thickness, height. */
+	FVector ExpresswayLookSizeScale()
+	{
+		return FVector(0.83, 0.83, 0.82);
+	}
+
+	/** A point of the unscaled mesh's XZ plane at an angle from +X toward +Z, in degrees. */
+	FVector ExpresswayLookMeshPoint(const double RadiusCm, const double AngleDegrees)
+	{
+		const double AngleRad = FMath::DegreesToRadians(AngleDegrees);
+		return FVector(RadiusCm * FMath::Cos(AngleRad), 0.0, RadiusCm * FMath::Sin(AngleRad));
+	}
+
+	/** How far the star outline at AngleDegrees lies off the straight line from one tip to one notch, cm. */
+	double ExpresswayLookDistanceToEdgeCm(const double NotchRadiusCm, const double TipDegrees,
+		const double NotchDegrees, const double AngleDegrees)
+	{
+		const FVector Tip = ExpresswayLookMeshPoint(SKKBExpresswayLook::WarpGateStarTipRatio * NotchRadiusCm, TipDegrees);
+		const FVector Notch = ExpresswayLookMeshPoint(NotchRadiusCm, NotchDegrees);
+		const FVector Point = ExpresswayLookMeshPoint(SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(
+			NotchRadiusCm, FMath::DegreesToRadians(AngleDegrees)), AngleDegrees);
+		const FVector2D Edge(Notch.X - Tip.X, Notch.Z - Tip.Z);
+		const FVector2D FromTip(Point.X - Tip.X, Point.Z - Tip.Z);
+		return FMath::Abs(FVector2D::CrossProduct(FromTip, Edge)) / Edge.Size();
+	}
 }
 
 BEGIN_DEFINE_SPEC(FExpresswayLookSpec, "SKKB.Expressway.Look",
@@ -301,61 +342,6 @@ void FExpresswayLookSpec::Define()
 			SKKBExpresswayLook::LookProfileRadiusCm(Shape, 2500.0, 3.0) < SKKBExpresswayMath::ProfileRadiusCm(Shape, 2500.0));
 	});
 
-	It("matches the look profile's slope to a finite difference", [this]()
-	{
-		SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
-		Shape.GateRadiusCm = 4000.0;
-		Shape.TubeRadiusCm = 3000.0;
-		Shape.FunnelLengthCm = 10000.0;
-		constexpr double LookStepCm = 1.0;
-		// Interior points of both funnels and of the straight tube, for flares 1, 3 and 5: the analytic slope is the
-		// profile's central difference.
-		for (const double FlarePower : { 1.0, 3.0, 5.0 })
-		{
-			for (const double AlongCm : { 2500.0, 5000.0, 7500.0, 192500.0, 195000.0, 197500.0, 100000.0 })
-			{
-				const double Difference = (SKKBExpresswayLook::LookProfileRadiusCm(Shape, AlongCm + LookStepCm,
-					FlarePower) - SKKBExpresswayLook::LookProfileRadiusCm(Shape, AlongCm - LookStepCm, FlarePower))
-					/ (2.0 * LookStepCm);
-				TestEqual(*FString::Printf(TEXT("flare %.0f slope at %.0f"), FlarePower, AlongCm),
-					SKKBExpresswayLook::LookProfileSlope(Shape, AlongCm, FlarePower), Difference, 1.0e-6);
-			}
-			// One centimetre in, the one-sided difference is close to the gate's analytic slope.
-			const double OneSided = (SKKBExpresswayLook::LookProfileRadiusCm(Shape, LookStepCm, FlarePower)
-				- SKKBExpresswayLook::LookProfileRadiusCm(Shape, 0.0, FlarePower)) / LookStepCm;
-			TestEqual(*FString::Printf(TEXT("flare %.0f one-sided at gate A"), FlarePower),
-				SKKBExpresswayLook::LookProfileSlope(Shape, 0.0, FlarePower), OneSided, 1.0e-3);
-		}
-		// The mouth is flat for a flare above 1; flare 1 keeps the straight taper's slope there.
-		TestEqual(TEXT("the A mouth at flare 3"), SKKBExpresswayLook::LookProfileSlope(Shape, 10000.0, 3.0), 0.0,
-			1.0e-9);
-		TestEqual(TEXT("the B mouth at flare 5"), SKKBExpresswayLook::LookProfileSlope(Shape, 190000.0, 5.0), 0.0,
-			1.0e-9);
-		TestEqual(TEXT("the A mouth at flare 1"), SKKBExpresswayLook::LookProfileSlope(Shape, 10000.0, 1.0), -0.1,
-			1.0e-9);
-		TestEqual(TEXT("the B mouth at flare 1"), SKKBExpresswayLook::LookProfileSlope(Shape, 190000.0, 1.0), 0.1,
-			1.0e-9);
-		// The gate flares hardest for a flare above 1: d r / d along = -(R_g - R_t)·n / funnel there.
-		TestEqual(TEXT("at gate A, flare 3"), SKKBExpresswayLook::LookProfileSlope(Shape, 0.0, 3.0), -0.3, 1.0e-9);
-		TestEqual(TEXT("at gate A, flare 5"), SKKBExpresswayLook::LookProfileSlope(Shape, 0.0, 5.0), -0.5, 1.0e-9);
-		TestEqual(TEXT("at gate B, flare 3"), SKKBExpresswayLook::LookProfileSlope(Shape, 200000.0, 3.0), 0.3, 1.0e-9);
-		// The direction flips with the end: the A funnel falls toward its mouth, the B funnel rises toward gate B.
-		TestTrue(TEXT("the A funnel falls toward the mouth"),
-			SKKBExpresswayLook::LookProfileSlope(Shape, 2500.0, 3.0) < 0.0);
-		TestTrue(TEXT("the B funnel rises toward gate B"),
-			SKKBExpresswayLook::LookProfileSlope(Shape, 197500.0, 3.0) > 0.0);
-		// A flare below 1 reads as 1 there too.
-		TestEqual(TEXT("a flare below 1 at gate A"), SKKBExpresswayLook::LookProfileSlope(Shape, 0.0, 0.0), -0.1,
-			1.0e-9);
-		// A tube with no funnel has no slope, and outside the corridor there is no profile to slope.
-		Shape.FunnelLengthCm = 0.0;
-		TestEqual(TEXT("no funnel at the gate"), SKKBExpresswayLook::LookProfileSlope(Shape, 0.0, 3.0), 0.0);
-		TestEqual(TEXT("no funnel mid-tube"), SKKBExpresswayLook::LookProfileSlope(Shape, 100000.0, 3.0), 0.0);
-		Shape.FunnelLengthCm = 10000.0;
-		TestEqual(TEXT("before gate A"), SKKBExpresswayLook::LookProfileSlope(Shape, -1.0, 3.0), 0.0);
-		TestEqual(TEXT("past gate B"), SKKBExpresswayLook::LookProfileSlope(Shape, 200001.0, 3.0), 0.0);
-	});
-
 	It("reads the tube with no funnel and follows the funnel clamp", [this]()
 	{
 		SKKBExpresswayMath::FShape Shape = ExpresswayLookBaseShape();
@@ -407,13 +393,11 @@ void FExpresswayLookSpec::Define()
 		Shape.TubeRadiusCm = 3000.0;
 		Shape.FunnelLengthCm = 10000.0;
 		// Flare 2.5 at both ends and just past the mouths: u is clamped to [0, 1] before the power, so a rounded
-		// negative u can never reach Pow and turn the radius or the slope into NaN.
+		// negative u can never reach Pow and turn the radius into NaN.
 		for (const double AlongCm : { 0.0, 10000.0, 10001.0, 189999.0, 190000.0, 190001.0, 200000.0 })
 		{
 			TestFalse(*FString::Printf(TEXT("the radius at %.0f is not NaN"), AlongCm),
 				FMath::IsNaN(SKKBExpresswayLook::LookProfileRadiusCm(Shape, AlongCm, 2.5)));
-			TestFalse(*FString::Printf(TEXT("the slope at %.0f is not NaN"), AlongCm),
-				FMath::IsNaN(SKKBExpresswayLook::LookProfileSlope(Shape, AlongCm, 2.5)));
 		}
 		TestEqual(TEXT("the gate radius at flare 2.5"), SKKBExpresswayLook::LookProfileRadiusCm(Shape, 0.0, 2.5),
 			4000.0, 1.0e-9);
@@ -425,11 +409,143 @@ void FExpresswayLookSpec::Define()
 			3000.0, 1.0e-9);
 		TestEqual(TEXT("gate B's radius at flare 2.5"), SKKBExpresswayLook::LookProfileRadiusCm(Shape, 200000.0, 2.5),
 			4000.0, 1.0e-9);
-		TestEqual(TEXT("the gate slope at flare 2.5"), SKKBExpresswayLook::LookProfileSlope(Shape, 0.0, 2.5), -0.25,
-			1.0e-9);
-		TestEqual(TEXT("the mouth slope at flare 2.5"), SKKBExpresswayLook::LookProfileSlope(Shape, 10000.0, 2.5), 0.0,
-			1.0e-9);
 		TestEqual(TEXT("outside past gate B"), SKKBExpresswayLook::LookProfileRadiusCm(Shape, 200001.0, 2.5), 0.0);
+	});
+
+	It("draws the star outline with tips, notches and straight edges", [this]()
+	{
+		const double Notch = ExpresswayLookOpeningCm;
+		const double Tip = SKKBExpresswayLook::WarpGateStarTipRatio * Notch;
+		for (int32 Point = 0; Point < 5; ++Point)
+		{
+			TestEqual(*FString::Printf(TEXT("tip %d"), Point), SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch,
+				FMath::DegreesToRadians(90.0 + 72.0 * Point)), Tip, 1.0e-6);
+			TestEqual(*FString::Printf(TEXT("notch %d"), Point), SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch,
+				FMath::DegreesToRadians(54.0 + 72.0 * Point)), Notch, 1.0e-6);
+		}
+		// Half way along the angle between a tip and a notch the outline is on the line joining them, on both sides.
+		TestEqual(TEXT("top tip to the right notch"), ExpresswayLookDistanceToEdgeCm(Notch, 90.0, 54.0, 72.0), 0.0, 1.0e-6);
+		TestEqual(TEXT("top tip to the left notch"), ExpresswayLookDistanceToEdgeCm(Notch, 90.0, 126.0, 108.0), 0.0, 1.0e-6);
+		TestEqual(TEXT("second tip to its notch"), ExpresswayLookDistanceToEdgeCm(Notch, 162.0, 126.0, 144.0), 0.0, 1.0e-6);
+		// The outline is not a circle: between the tip and the notch it lies inside the tip's radius.
+		TestTrue(TEXT("a mid-edge point is inside the tip radius"),
+			SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch, FMath::DegreesToRadians(72.0)) < Tip);
+	});
+
+	It("repeats the star outline for any angle and reads an invalid notch as 0", [this]()
+	{
+		const double Notch = ExpresswayLookOpeningCm;
+		for (const double AngleRad : { 0.3, 1.1, 2.9, 5.0 })
+		{
+			const double Expected = SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch, AngleRad);
+			TestEqual(TEXT("one turn down"), SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch, AngleRad - UE_DOUBLE_TWO_PI),
+				Expected, 1.0e-6);
+			TestEqual(TEXT("two turns up"), SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch, AngleRad + 2.0 * UE_DOUBLE_TWO_PI),
+				Expected, 1.0e-6);
+			TestEqual(TEXT("three turns down"), SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch, AngleRad - 3.0 * UE_DOUBLE_TWO_PI),
+				Expected, 1.0e-6);
+		}
+		TestEqual(TEXT("a negative angle reads as the same angle a turn up"),
+			SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch, -0.7),
+			SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch, UE_DOUBLE_TWO_PI - 0.7), 1.0e-6);
+		TestEqual(TEXT("one fifth of a turn"), SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch, 0.3),
+			SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(Notch, 0.3 + UE_DOUBLE_TWO_PI / 5.0), 1.0e-6);
+		for (const double InvalidNotch : { 0.0, -1.0, -371.41, std::numeric_limits<double>::quiet_NaN() })
+		{
+			TestEqual(TEXT("an invalid notch radius has no outline"),
+				SKKBExpresswayLook::WarpGateStarOutlineRadiusCm(InvalidNotch, 1.0), 0.0);
+		}
+	});
+
+	It("puts the funnel's gate ring on the star as the scaled gate mesh draws it", [this]()
+	{
+		const SKKBExpresswayMath::FShape Shape = ExpresswayLookSlantedShape();
+		const double Notch = ExpresswayLookOpeningCm;
+		const double Tip = SKKBExpresswayLook::WarpGateStarTipRatio * Notch;
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			const FTransform Gate = SKKBExpresswayLook::WarpGateTransform(Shape, GateIndex, Notch, ExpresswayLookSizeScale());
+			const FTransform Frame(Gate.GetRotation(), Gate.GetLocation());
+			// Two tips and two notches: the non-uniform size scale moves each differently.
+			const struct { const TCHAR* Name; double RadiusCm; double AngleDegrees; } Points[] =
+			{
+				{ TEXT("the top tip"), Tip, 90.0 },
+				{ TEXT("the right notch"), Notch, 54.0 },
+				{ TEXT("the second tip"), Tip, 162.0 },
+				{ TEXT("the second notch"), Notch, 126.0 },
+			};
+			for (const auto& Point : Points)
+			{
+				const FVector Ring = Frame.TransformPosition(SKKBExpresswayLook::FunnelLocalPointCm(Shape, Notch,
+					ExpresswayLookSizeScale(), 3.0, 0.0, FMath::DegreesToRadians(Point.AngleDegrees)));
+				TestEqual(*FString::Printf(TEXT("gate %d: %s is on the drawn star, cm"), GateIndex, Point.Name), Ring,
+					Gate.TransformPosition(ExpresswayLookMeshPoint(Point.RadiusCm, Point.AngleDegrees)), 0.1);
+			}
+		}
+	});
+
+	It("points the funnel's ring tip along the gate's up", [this]()
+	{
+		const SKKBExpresswayMath::FShape Shape = ExpresswayLookSlantedShape();
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			const FTransform Gate = SKKBExpresswayLook::WarpGateTransform(Shape, GateIndex, ExpresswayLookOpeningCm,
+				ExpresswayLookSizeScale());
+			const FTransform Frame(Gate.GetRotation(), Gate.GetLocation());
+			const FVector Tip = Frame.TransformPosition(SKKBExpresswayLook::FunnelLocalPointCm(Shape,
+				ExpresswayLookOpeningCm, ExpresswayLookSizeScale(), 3.0, 0.0, FMath::DegreesToRadians(90.0)));
+			TestEqual(*FString::Printf(TEXT("gate %d: the tip direction is the up axis"), GateIndex),
+				(Tip - Gate.GetLocation()).GetSafeNormal(), Gate.GetUnitAxis(EAxis::Z), 1.0e-6);
+		}
+	});
+
+	It("ends the funnel in the tube's circle at its mouth", [this]()
+	{
+		const SKKBExpresswayMath::FShape Shape = ExpresswayLookSlantedShape();
+		const double FunnelCm = SKKBExpresswayMath::FunnelCm(Shape);
+		TestEqual(TEXT("the funnel is not clamped"), FunnelCm, 13000.0, 1.0e-6);
+		for (int32 Step = 0; Step < 8; ++Step)
+		{
+			const double AngleRad = UE_DOUBLE_TWO_PI * Step / 8.0 + 0.2;
+			const FVector Mouth = SKKBExpresswayLook::FunnelLocalPointCm(Shape, ExpresswayLookOpeningCm,
+				ExpresswayLookSizeScale(), 3.0, FunnelCm, AngleRad);
+			TestEqual(*FString::Printf(TEXT("mouth point %d: the tube radius, cm"), Step),
+				FVector2D(Mouth.X, Mouth.Z).Size(), 3000.0, 0.1);
+			TestEqual(*FString::Printf(TEXT("mouth point %d: the funnel's length inside, cm"), Step), Mouth.Y,
+				-FunnelCm, 0.1);
+		}
+	});
+
+	It("blends the star into the circle along the flare", [this]()
+	{
+		const SKKBExpresswayMath::FShape Shape = ExpresswayLookSlantedShape();
+		const double FunnelCm = SKKBExpresswayMath::FunnelCm(Shape);
+		const FVector Scale = SKKBExpresswayLook::WarpGateTransform(Shape, 0, ExpresswayLookOpeningCm,
+			ExpresswayLookSizeScale()).GetScale3D();
+		const double Notch = ExpresswayLookOpeningCm;
+		const double Tip = SKKBExpresswayLook::WarpGateStarTipRatio * Notch;
+		// Half way along, with flare 3: u = 1/2 and the weight of the star is u^3 = 1/8.
+		const struct { const TCHAR* Name; double StarRadiusCm; double AngleDegrees; } Points[] =
+		{
+			{ TEXT("a tip"), Tip, 90.0 },
+			{ TEXT("a notch"), Notch, 54.0 },
+		};
+		for (const auto& Point : Points)
+		{
+			const FVector Unit = ExpresswayLookMeshPoint(1.0, Point.AngleDegrees);
+			const FVector Star(Scale.X * Point.StarRadiusCm * Unit.X, 0.0, Scale.Z * Point.StarRadiusCm * Unit.Z);
+			const FVector Circle = Unit * Shape.TubeRadiusCm;
+			FVector Expected = Circle + (Star - Circle) * 0.125;
+			Expected.Y = -FunnelCm * 0.5;
+			TestEqual(*FString::Printf(TEXT("%s half way along the flare, cm"), Point.Name),
+				SKKBExpresswayLook::FunnelLocalPointCm(Shape, Notch, ExpresswayLookSizeScale(), 3.0, FunnelCm * 0.5,
+					FMath::DegreesToRadians(Point.AngleDegrees)), Expected, 0.1);
+		}
+	});
+
+	It("keeps the star tip ratio near the measured 1.57", [this]()
+	{
+		TestEqual(TEXT("the tip ratio"), SKKBExpresswayLook::WarpGateStarTipRatio, 1.57, 1.57 * 0.02);
 	});
 }
 
