@@ -14,7 +14,8 @@
  * Per vertex for the effects: pathCS = (cos, sin) of 2 pi x the ring's share of its tube's arc length, so the
  * position along the tube wraps without a seam where the tube closes; flickerAt = the tube's flicker position
  * along the path (0 to 1), or -1 for none; tubeIndex = the tube's order inside its material slot (0, 1);
- * segment = the star edge the ring belongs to (0 to 2 x points - 1), with the joints at the middle of each bend.
+ * centreLine = (arc share of the first segment joint, centre line length in cm) of the vertex's tube. The 10 star
+ * segments are equal, joint to joint, so a shader finds a segment as floor(wrap01(share - joint share) x 10).
  */
 export const STAR = {
   points: 5,
@@ -109,15 +110,6 @@ function buildOutwardNormals(path) {
   });
 }
 
-/** The star edge of a path sample: each corner is split between its two edges at its middle. */
-function segmentOfPiece({ piece, s }) {
-  const { points } = STAR;
-  const arm = Math.floor(piece / 4);
-  const secondHalf = s >= 0.5 ? 1 : 0;
-  const edge = [2 * arm - 1 + secondHalf, 2 * arm, 2 * arm + secondHalf, 2 * arm + 1][piece % 4];
-  return (edge + 2 * points) % (2 * points);
-}
-
 /** Seeded hash in [0, 1): the same bend on every build. */
 const hash = (n) => {
   const x = Math.sin(n * 12.9898) * 43758.5453;
@@ -162,14 +154,18 @@ function tubeCentreLine(tube, starScale, options = {}) {
  * A tube's closed centre line length (cm) and the arc share of the first segment joint (the middle of the
  * first tip corner, where segment 9 meets segment 0); the joints repeat every 1/10 of the path.
  */
-export function centreLineInfo(tubeName, starScale, options) {
-  const tube = TUBES.find((t) => t.name === tubeName);
-  const { centres } = tubeCentreLine(tube, starScale ?? tube.starScale, options);
+function centreLineInfo(centres) {
   const lengthCm = centres.reduce((sum, c, k) => {
     const next = centres[(k + 1) % centres.length];
     return sum + Math.hypot(next[0] - c[0], next[1] - c[1]);
   }, 0);
   return { lengthCm, firstJointShare: arcShares(centres)[STAR.samplesPerPiece / 2] };
+}
+
+/** buildMesh options from the `mesh` block of NeonGateLook.json (the preview's JSON form). */
+export function meshOptionsFromLook(mesh = {}) {
+  const { all = 1, ...perTube } = mesh.thickness ?? {};
+  return { ...mesh, thickness: perTube, thicknessAll: all };
 }
 
 /** The tip corner's leg along each edge, in cm. */
@@ -199,14 +195,15 @@ function arcShares(centres) {
  */
 export function buildMesh(options = {}) {
   const sections = MATERIAL_SLOTS.map((material) => ({
-    material, positions: [], uvs: [], triangles: [], pathCS: [], flickerAt: [], tubeIndex: [], segment: [], maxBendCm: 0,
+    material, positions: [], uvs: [], triangles: [], pathCS: [], flickerAt: [], tubeIndex: [], centreLine: [], maxBendCm: 0,
   }));
   for (const tube of TUBES) {
     const section = sections.find((s) => s.material === tube.material);
     const base = section.positions.length;
     const tubeIndex = TUBES.filter((t) => t.material === tube.material).indexOf(tube);
-    const { centres, normals, bends, pieces } = tubeCentreLine(tube, options.starScale?.[tube.name] ?? tube.starScale, options);
+    const { centres, normals, bends } = tubeCentreLine(tube, options.starScale?.[tube.name] ?? tube.starScale, options);
     const shares = arcShares(centres);
+    const { lengthCm, firstJointShare } = centreLineInfo(centres);
     const ringCount = centres.length;
     const thickness = (options.thicknessAll ?? 1) * (options.thickness?.[tube.name] ?? tube.thickness);
     const depth = options.depth ?? 1;
@@ -225,7 +222,7 @@ export function buildMesh(options = {}) {
         section.pathCS.push([Math.cos(pathAngle), Math.sin(pathAngle)]);
         section.flickerAt.push(tube.flickerAt);
         section.tubeIndex.push(tubeIndex);
-        section.segment.push(segmentOfPiece(pieces[k]));
+        section.centreLine.push([firstJointShare, lengthCm]);
       }
     }
     const index = (k, j) => base + (k % ringCount) * SECTION_POINTS + (j % SECTION_POINTS);

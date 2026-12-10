@@ -1,7 +1,9 @@
 /**
  * Live preview of the neon star gate: the mesh comes straight from NeonStarGateMesh.mjs and each slot is drawn
- * with a GLSL copy of M_NeonGate3D (Unlit, Additive, two-sided) plus the planned parts of the Hong Kong neon look.
- * Each part has an on/off toggle; off sends its neutral value, so all parts off is the gate as it is in Unreal.
+ * with v0.5's M_NeonGate3D (Unlit, Additive, two-sided) plus every part of the Hong Kong neon look; the parts in use
+ * are ported to M_NeonStarGateHK (Shaders/NeonStarGateHK.ush). Each part has an on/off toggle; off sends its neutral
+ * value, so all parts off is the v0.5 gate. NeonGateLook.json is the Unreal state: "Hold: UE today" and the reset
+ * show it.
  * The panel is grouped by part and edits the selected slots together; "Advanced" holds the raw per-slot values.
  * The tuning is kept in the browser's local storage. "Show JSON" / "Copy JSON" print the material overrides
  * against the parent, the star sizes, the toggles and the preview-only halo.
@@ -14,7 +16,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import {
-  STAR, TUBES, buildMesh, centreLineInfo, tipCornerLegCm, clearOpeningRadius, starDimensions, toGltfDirection, toGltfPosition, toGltfUv,
+  STAR, TUBES, buildMesh, meshOptionsFromLook, tipCornerLegCm, clearOpeningRadius, starDimensions, toGltfDirection, toGltfPosition, toGltfUv,
 } from '../NeonStarGateMesh.mjs';
 
 const STORAGE_KEY = 'neon-gate-preview/v5';
@@ -24,7 +26,12 @@ const HALO_OFF = { exposure: 0.35, strength: 0.35, radius: 0.2, threshold: 1 };
 // Halo on: faint and wide, so the tubes stay crisp (stronger values fill the star with haze).
 const HALO_START = { exposure: 0.35, strength: 0.3, radius: 0.8, threshold: 1, background: '#0b1730' };
 
-// The planned parameters of M_NeonGate3D (not in Unreal yet); these parent defaults change nothing.
+// v0.5's M_NeonGate3D parameters: the base colour gradient that every part starts from.
+const V05_PARENT_DEFAULTS = {
+  NeonGain: 3.2, Intensity: 2, Opacity: 1, PulseAmount: 0.06, PulseHz: 0.45, UseActorColor: 0,
+  Pink: [0.9, 0.025, 0.65], Gold: [1, 0.48, 0.045], Blue: [0.08, 0.35, 1], Color: [1, 1, 1],
+};
+// Every part's parameter at its neutral value: these change nothing on the v0.5 look.
 const NEW_PARENT_DEFAULTS = {
   EdgeSaturation: 0, GasColorMix: 0, GasColorA: [1, 1, 1], GasColorB: [1, 1, 1],
   PathColorMix: 0, PathColorRepeat: 1, PathColorSoftness: 1, PathColorOffset: 0,
@@ -74,7 +81,7 @@ const HK_NEON = {
   FrameGlass: { NeonGain: 0.2 }, Energy: { NeonGain: 1 }, Accent: { NeonGain: 1.6 },
 };
 const PRESETS = {
-  'UE today': { parts: [] },
+  'v0.5 (all parts off)': { parts: [] },
   'HK neon': HK_NEON,
   'HK neon + cyber': { ...HK_NEON, parts: [...HK_NEON.parts, 'cyber'] },
 };
@@ -83,8 +90,8 @@ const vertexShader = /* glsl */ `
   attribute vec2 pathCS;
   attribute float flickerAt;
   attribute float tubeIndex;
-  attribute float segment;
-  flat varying float vSegment; // ponytail: flat in WebGL2; Unreal has no flat UVs, round with a guard at the 9 -> 0 joint
+  attribute vec2 centreLine;
+  varying vec2 vCentreLine;
   varying vec2 vUv;
   varying vec2 vPathCS;
   varying float vFlickerAt;
@@ -96,7 +103,7 @@ const vertexShader = /* glsl */ `
     vPathCS = pathCS;
     vFlickerAt = flickerAt;
     vTubeIndex = tubeIndex;
-    vSegment = segment;
+    vCentreLine = centreLine;
     vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
     vViewPosition = viewPosition.xyz;
     vNormalView = normalize(normalMatrix * normal);
@@ -106,7 +113,7 @@ const vertexShader = /* glsl */ `
 
 // M_NeonGate3D's Custom node line for line, then the planned parts. Additive output is emissive * Opacity.
 // Wrapping uses x - floor(x): HLSL's frac() of a negative number is not GLSL's fract(), so Unreal needs the same form.
-// Unreal inputs for the varyings: UV1 (pathCS), UV2 (flickerAt, tubeIndex), PixelNormalWS and CameraVector.
+// Unreal inputs for the varyings: UV1 (pathCS), UV2 (flickerAt, tubeIndex), UV3 (centreLine), PixelNormalWS and CameraVector.
 const fragmentShader = /* glsl */ `
   uniform vec3 Pink, Gold, Blue, Color, GasColorA, GasColorB, RibColorA, RibColorB;
   uniform float NeonGain, Intensity, Opacity, PulseAmount, PulseHz, UseActorColor, Seconds;
@@ -116,8 +123,8 @@ const fragmentShader = /* glsl */ `
   uniform float ProgramLagSteps, ProgramAttackSeconds, ProgramAfterglowSeconds, ProgramSweepBoost, ProgramFlashBoost;
   uniform float FlickerAmount, FlickerWidth, FlickerStyle, FlickerBurstSeconds;
   uniform float Unevenness, UnevennessScale, Breathing, ScanAmount, ScanSeconds, GlitchAmount;
-  uniform float RibAmount, RibCount, RibWidthCm, RibColorMix, ShellPathLengthCm, ShellLineOffset;
-  flat varying float vSegment;
+  uniform float RibAmount, RibCount, RibWidthCm, RibColorMix;
+  varying vec2 vCentreLine;
   varying vec2 vUv;
   varying vec2 vPathCS;
   varying float vFlickerAt;
@@ -229,7 +236,8 @@ const fragmentShader = /* glsl */ `
     // Chase: the sign program, or a smooth band (with steps >= 1 it jumps segment by segment; flash at the loop end).
     float brightness;
     if (ChaseMode > 0.5) {
-      vec2 program = signProgramLevel(vSegment, Seconds);
+      // The 10 segments are equal joint to joint, so the segment comes from the path position (Unreal has no flat UVs).
+      vec2 program = signProgramLevel(floor(wrap01(pathT - vCentreLine.x) * PROGRAM_SEGMENTS), Seconds);
       brightness = 1.0 + ProgramSweepBoost * program.x + ProgramFlashBoost * program.y;
     } else {
     float steps = floor(ChaseSteps + 0.5);
@@ -258,12 +266,12 @@ const fragmentShader = /* glsl */ `
     brightness *= 1.0 - Breathing * (0.5 + 0.3 * sin(TAU * 0.2 * Seconds + tubeSeed * 7.0) + 0.2 * sin(TAU * 0.53 * Seconds + tubeSeed * 3.0));
 
     // Shell lines (直紋): rings around the shell's cross-section at fixed places on the path, so they run from
-    // the front face to the rear face. RibCount per star edge, one at every segment joint (ShellLineOffset);
+    // the front face to the rear face. RibCount per star edge, one at every segment joint (vCentreLine.x);
     // width in cm of the centre line. The edge is one screen pixel wide (fwidth of the seamless pathCS).
     float ribLines = PROGRAM_SEGMENTS * max(floor(RibCount + 0.5), 1.0);
-    float ribU = (pathT - ShellLineOffset) * ribLines;
-    float ribDistance = abs(ribU - floor(ribU + 0.5)) / ribLines * ShellPathLengthCm;
-    float ribEdge = length(fwidth(vPathCS)) / TAU * ShellPathLengthCm;
+    float ribU = (pathT - vCentreLine.x) * ribLines;
+    float ribDistance = abs(ribU - floor(ribU + 0.5)) / ribLines * vCentreLine.y;
+    float ribEdge = length(fwidth(vPathCS)) / TAU * vCentreLine.y;
     float rib = 1.0 - smoothstep(RibWidthCm * 0.5 - ribEdge, RibWidthCm * 0.5 + ribEdge, ribDistance);
     brightness *= 1.0 + RibAmount * rib;
     // Line colours alternate A, B along the path; the line count is always even (10 per line per edge), so no seam.
@@ -281,7 +289,8 @@ const fragmentShader = /* glsl */ `
 `;
 
 const look = await (await fetch('../NeonGateLook.json', { cache: 'no-store' })).json();
-const parentDefaults = { ...look.parentDefaults, ...NEW_PARENT_DEFAULTS };
+// Unreal's values: v0.5 base, neutral parts, the values the HK material hard-codes, then its parameter defaults.
+const parentDefaults = { ...V05_PARENT_DEFAULTS, ...NEW_PARENT_DEFAULTS, ...look.hardCoded, ...look.parentDefaults };
 const SLOTS = Object.keys(look.instances);
 const ueValuesOf = (slot) => ({ ...parentDefaults, ...look.instances[slot].overrides });
 const toRgb = ([r, g, b]) => ({ r, g, b });
@@ -299,19 +308,19 @@ const view = { compare: false };
 
 function resetState() {
   for (const slot of SLOTS) {
-    const merged = { ...ueValuesOf(slot), ...TUNING_START.all, ...TUNING_START[slot] };
+    const merged = { ...parentDefaults, ...TUNING_START.all, ...TUNING_START[slot], ...look.hardCoded, ...look.instances[slot].overrides };
     values[slot] ??= {};
     for (const name of SCALARS) values[slot][name] = merged[name];
     // Colours are {r, g, b} objects that the panel edits in place; linear values, as in the material.
     for (const name of COLORS) values[slot][name] = Object.assign(values[slot][name] ?? {}, toRgb(merged[name]));
   }
-  for (const tube of TUBES) starScale[tube.name] = tube.starScale;
-  thickness.all = 1;
-  for (const tube of TUBES) thickness[tube.name] = tube.thickness;
-  depth.Depth = 1;
-  Object.assign(handBend, HAND_BEND_START);
-  tipRounding.Tip = STAR.cornerFraction;
-  for (const part of Object.keys(PARTS)) parts[part] = false;
+  for (const tube of TUBES) starScale[tube.name] = look.mesh.starScale?.[tube.name] ?? tube.starScale;
+  thickness.all = look.mesh.thickness?.all ?? 1;
+  for (const tube of TUBES) thickness[tube.name] = look.mesh.thickness?.[tube.name] ?? tube.thickness;
+  depth.Depth = look.mesh.depth ?? 1;
+  Object.assign(handBend, HAND_BEND_START, look.mesh.handBend);
+  tipRounding.Tip = look.mesh.tipRounding ?? STAR.cornerFraction;
+  for (const part of Object.keys(PARTS)) parts[part] = look.parts.includes(part);
   Object.assign(halo, HALO_START);
 }
 
@@ -348,6 +357,7 @@ function shaderValuesOf(slot) {
 
 /** buildMesh options: the tuning of each mesh part that is on; UE today while comparing. */
 function meshOptions() {
+  if (view.compare) return meshOptionsFromLook(look.mesh);
   const own = (key) => Object.fromEntries(TUBES.map((tube) => [tube.name, tube[key]]));
   const thicknessOn = parts.thickness && !view.compare;
   const { all, ...perTube } = thickness;
@@ -406,7 +416,7 @@ controls.enableDamping = true;
 
 const materials = {};
 for (const slot of SLOTS) {
-  const uniforms = { Seconds: { value: 0 }, ShellPathLengthCm: { value: 1 }, ShellLineOffset: { value: 0 } };
+  const uniforms = { Seconds: { value: 0 } };
   for (const name of SCALARS) uniforms[name] = { value: 0 };
   for (const name of COLORS) uniforms[name] = { value: new THREE.Vector3() };
   materials[slot] = new THREE.ShaderMaterial({
@@ -451,11 +461,6 @@ function rebuildMesh() {
   }
   const options = meshOptions();
   const sections = buildMesh(options);
-  const shellLine = centreLineInfo('Frame', options.starScale.Frame, options);
-  for (const material of Object.values(materials)) {
-    material.uniforms.ShellPathLengthCm.value = shellLine.lengthCm;
-    material.uniforms.ShellLineOffset.value = shellLine.firstJointShare;
-  }
   for (const section of sections) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(section.positions.flatMap(toGltfPosition), 3));
@@ -464,7 +469,7 @@ function rebuildMesh() {
     geometry.setAttribute('pathCS', new THREE.Float32BufferAttribute(section.pathCS.flat(), 2));
     geometry.setAttribute('flickerAt', new THREE.Float32BufferAttribute(section.flickerAt, 1));
     geometry.setAttribute('tubeIndex', new THREE.Float32BufferAttribute(section.tubeIndex, 1));
-    geometry.setAttribute('segment', new THREE.Float32BufferAttribute(section.segment, 1));
+    geometry.setAttribute('centreLine', new THREE.Float32BufferAttribute(section.centreLine.flat(), 2));
     geometry.setIndex(section.triangles.flat());
     const mesh = new THREE.Mesh(geometry, materials[section.material]);
     meshes.push(mesh);

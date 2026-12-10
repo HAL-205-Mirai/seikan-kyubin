@@ -1,15 +1,19 @@
 /**
- * Writes the neon star gate mesh (NeonStarGateMesh.mjs) as a GLB for Unreal: reimport the GLB over
- * /Game/FX/Fx_Boost/Neon3D/SM_NeonStarGate after a change of the mesh parameters.
+ * Writes the tuned neon star gate (NeonStarGateMesh.mjs with the `mesh` options of NeonGateLook.json) as a GLB for
+ * Unreal: reimport the GLB over /Game/FX/Fx_Boost/NeonStarGateHK/SM_NeonStarGateHK after a change of the options.
+ * TEXCOORD_0 is the front planar UV; TEXCOORD_1 pathCS, TEXCOORD_2 (flickerAt, tubeIndex), TEXCOORD_3 centreLine,
+ * written as they are (Unreal's glTF import keeps V).
  *
  *   bun Tools/NeonGate/GenerateNeonStarGate.mjs [--out <file.glb>] [--check <file.obj>]
  *
- * --check compares the mesh with an OBJ (vertex order, positions, UVs and triangles) and exits 1 on a difference.
+ * --check builds the default mesh (no options) and compares it with an OBJ (vertex order, positions, UVs and
+ * triangles); it exits 1 on a difference.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { MATERIAL_SLOTS, buildMesh, toGltfDirection, toGltfPosition, toGltfUv } from './NeonStarGateMesh.mjs';
+import { MATERIAL_SLOTS, buildMesh, meshOptionsFromLook, toGltfDirection, toGltfPosition, toGltfUv } from './NeonStarGateMesh.mjs';
 
-const DEFAULT_OUT = 'Extras/BoostTransit/SourceArt/SM_NeonStarGate.glb';
+const DEFAULT_OUT = 'Extras/NeonStarGateHK/SM_NeonStarGateHK.glb';
+const LOOK_PATH = new URL('./NeonGateLook.json', import.meta.url);
 
 function writeGlb(sections, outPath) {
   const chunks = [];
@@ -42,23 +46,27 @@ function writeGlb(sections, outPath) {
       bufferView: addView(new Float32Array(section.normals.map(toGltfDirection).flat()), ARRAY_BUFFER),
       componentType: FLOAT, count, type: 'VEC3',
     });
-    const uv = addAccessor({
-      bufferView: addView(new Float32Array(section.uvs.map(toGltfUv).flat()), ARRAY_BUFFER),
-      componentType: FLOAT, count, type: 'VEC2',
+    const vec2 = (pairs) => addAccessor({
+      bufferView: addView(new Float32Array(pairs.flat()), ARRAY_BUFFER), componentType: FLOAT, count, type: 'VEC2',
     });
+    const uv = vec2(section.uvs.map(toGltfUv));
+    const pathCS = vec2(section.pathCS);
+    const tubeData = vec2(section.flickerAt.map((flickerAt, i) => [flickerAt, section.tubeIndex[i]]));
+    const centreLine = vec2(section.centreLine);
     const indices = addAccessor({
       bufferView: addView(new Uint32Array(section.triangles.flat()), ELEMENT_ARRAY_BUFFER),
       componentType: UNSIGNED_INT, count: section.triangles.length * 3, type: 'SCALAR',
     });
-    return { attributes: { POSITION: position, NORMAL: normal, TEXCOORD_0: uv }, indices, material: materialIndex };
+    const attributes = { POSITION: position, NORMAL: normal, TEXCOORD_0: uv, TEXCOORD_1: pathCS, TEXCOORD_2: tubeData, TEXCOORD_3: centreLine };
+    return { attributes, indices, material: materialIndex };
   });
 
   const json = {
     asset: { version: '2.0', generator: 'Tools/NeonGate/GenerateNeonStarGate.mjs' },
     scene: 0,
     scenes: [{ nodes: [0] }],
-    nodes: [{ name: 'SM_NeonStarGate', mesh: 0 }],
-    meshes: [{ name: 'SM_NeonStarGate', primitives }],
+    nodes: [{ name: 'SM_NeonStarGateHK', mesh: 0 }],
+    meshes: [{ name: 'SM_NeonStarGateHK', primitives }],
     materials: MATERIAL_SLOTS.map((name) => ({ name })),
     buffers: [{ byteLength }],
     bufferViews,
@@ -137,7 +145,8 @@ const option = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const sections = buildMesh();
+const look = JSON.parse(readFileSync(LOOK_PATH, 'utf8'));
+const sections = buildMesh(meshOptionsFromLook(look.mesh));
 const outPath = option('--out') ?? DEFAULT_OUT;
 writeGlb(sections, outPath);
 const triangleCount = sections.reduce((sum, s) => sum + s.triangles.length, 0);
@@ -145,7 +154,7 @@ console.log(`wrote ${outPath}: ${sections.map((s) => `${s.material} ${s.position
 
 const objPath = option('--check');
 if (objPath) {
-  const problems = checkAgainstObj(sections, objPath);
+  const problems = checkAgainstObj(buildMesh(), objPath);
   for (const problem of problems) console.error(`check failed: ${problem}`);
   process.exit(problems.length ? 1 : 0);
 }
