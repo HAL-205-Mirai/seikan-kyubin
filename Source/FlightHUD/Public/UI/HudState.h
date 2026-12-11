@@ -188,12 +188,14 @@ struct FHudBannerState
 
 	/** Unset while no banner is shown. */
 	TOptional<EHudBannerKind> Kind;
+	/** The shown request's word; empty shows the kind's own. */
+	FText Text;
 	float Age = 0.f;
 
 	void Reset();
 
-	/** Starts Kind from the beginning, replacing any banner shown. */
-	void Show(EHudBannerKind InKind);
+	/** Starts Request from the beginning, replacing any banner shown. */
+	void Show(const FHudBannerRequest& Request);
 
 	void Update(float Dt);
 
@@ -329,13 +331,16 @@ enum class EHudSpeedMargin : uint8
 	Safe,
 	/** Under the threshold plus the risky margin, not yet judged under the threshold. */
 	Risky,
-	/** Judged under the threshold. */
+	/** Judged under the threshold, or under the warning share of a time limit. */
 	Warning,
 };
 
 namespace FHudSpeedMargin
 {
 	EHudSpeedMargin Of(bool bWarning, float Speed, float ThresholdSpeed, float RiskyMarginSpeed);
+
+	/** For a time limit: Fraction is the share of the limit left. */
+	EHudSpeedMargin OfTimeLeft(float Fraction, float SafeFraction, float WarningFraction);
 }
 
 /**
@@ -384,8 +389,11 @@ struct FHudSpeedRequirementState
 
 	bool IsVisible() const;
 
-	/** Judged under the threshold and not failed yet: the bar blinks red and the countdown shows. */
+	/** Judged under the threshold and not failed yet (or, with a time limit, under the warning share of it): the bar blinks red. */
 	bool IsWarning() const;
+
+	/** The share of the time limit left, 0 to 1; 1 without a limit. */
+	float TimeLeftFraction() const;
 
 	/** The fill's blink while warning; 1 otherwise. */
 	float FillBlinkAlpha() const;

@@ -443,6 +443,24 @@ void FScoreComboRulesSpec::Define()
 		}
 	});
 
+	It("labels a delivery with its own word in place of the default one", [this]()
+	{
+		FScoreComboState State;
+		FScoreDelivery Rush{ 1.f, 1.f, TEXT("Express") };
+		Rush.KindLabel = TEXT("Rushed");
+		const TArray<FScoreDelivery> Deliveries = { Rush, FScoreDelivery{ 1.f, 1.f, TEXT("Express") } };
+		FScoreStepInput Input = MakeInput();
+		Input.Deliveries = Deliveries;
+		const FScoreFrame Frame = ScoreCombo::Step(State, Input, 1.f / 60.f, P);
+
+		if (TestEqual(TEXT("two events"), Frame.Events.Num(), 2))
+		{
+			TestEqualSensitive(TEXT("its own word"), Frame.Events[0].Label, FString(TEXT("Rushed：Express")));
+			TestEqualSensitive(TEXT("the default word without one"), Frame.Events[1].Label,
+				ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false) + TEXT("：Express"));
+		}
+	});
+
 	It("puts a same-step delivery in before the hit", [this]()
 	{
 		FScoreComboState State;

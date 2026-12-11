@@ -1,6 +1,7 @@
 #include "Score/SKKBScoreComponent.h"
 
 #include "Components/PrimitiveComponent.h"
+#include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Engine/World.h"
@@ -37,6 +38,10 @@ namespace
 		{
 			Delivery.CargoScale = CargoType->DeliveryScoreScale;
 			Delivery.CargoName = CargoType->DisplayName.ToString();
+			if (const UCargoRule* Rule = CargoType->RuleTemplate)
+			{
+				Delivery.KindLabel = Rule->Hud.DeliveryScoreLabel.ToString();
+			}
 		}
 		if (Fact.RuleResult == ECargoRuleResult::Failed)
 		{

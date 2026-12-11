@@ -3,6 +3,7 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Orders/MinSpeedRule.h"
+#include "Delivery/Orders/TimeLimitRule.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
@@ -139,6 +140,46 @@ void FOrderRuleComponentSpec::Define()
 		SetShipSpeedMs(80.f);
 		Fly(20.f);
 		TestNotNull(TEXT("the ship's carried rule"), Rules->FindCarriedRule(*Ship));
+		Round.Router->ReportShipArrival(Ship, Id, DropoffPlace);
+		if (const FDeliveryFact* Delivered = FindFact(DeliveryTags::CargoDelivered); TestNotNull(TEXT("delivered fact"), Delivered))
+		{
+			TestEqual(TEXT("achieved"), static_cast<int32>(Delivered->RuleResult),
+				static_cast<int32>(ECargoRuleResult::Achieved));
+		}
+	});
+
+	It("publishes Order.RuleFailed once after the time limit while carried and delivers as failed", [this]()
+	{
+		UCargoTypeDefinition* ExpressCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		UTimeLimitRule* Template = NewObject<UTimeLimitRule>(ExpressCargo);
+		Template->LimitSeconds = 30.f;
+		Template->ArmDelaySeconds = 3.f;
+		ExpressCargo->RuleTemplate = Template;
+
+		const FOrderId Id = AddCarryingOrder(ExpressCargo);
+		SetShipSpeedMs(80.f);
+		Fly(3.f + 29.75f);
+		TestEqual(TEXT("no failure inside the limit"), CountFacts(DeliveryTags::OrderRuleFailed), 0);
+		Fly(0.25f);
+		TestEqual(TEXT("one failure"), CountFacts(DeliveryTags::OrderRuleFailed), 1);
+		Fly(2.f);
+		TestEqual(TEXT("still one failure"), CountFacts(DeliveryTags::OrderRuleFailed), 1);
+
+		Round.Router->ReportShipArrival(Ship, Id, DropoffPlace);
+		if (const FDeliveryFact* Delivered = FindFact(DeliveryTags::CargoDelivered); TestNotNull(TEXT("delivered fact"), Delivered))
+		{
+			TestEqual(TEXT("failed result on the fact"), static_cast<int32>(Delivered->RuleResult),
+				static_cast<int32>(ECargoRuleResult::Failed));
+		}
+	});
+
+	It("delivers as achieved inside the time limit", [this]()
+	{
+		UCargoTypeDefinition* ExpressCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		ExpressCargo->RuleTemplate = NewObject<UTimeLimitRule>(ExpressCargo);
+
+		const FOrderId Id = AddCarryingOrder(ExpressCargo);
+		Fly(20.f);
 		Round.Router->ReportShipArrival(Ship, Id, DropoffPlace);
 		if (const FDeliveryFact* Delivered = FindFact(DeliveryTags::CargoDelivered); TestNotNull(TEXT("delivered fact"), Delivered))
 		{

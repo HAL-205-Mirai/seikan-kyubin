@@ -1,6 +1,6 @@
 #include "Flight/Game/SKKBPlayerController.h"
 
-#include "Delivery/Orders/MinSpeedRule.h"
+#include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Presentation/DeliveryHudBanner.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
@@ -96,7 +96,7 @@ void ASKKBPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ASKKBPlayerController::HandleDeliveryFact(const FDeliveryFact& Fact)
 {
-	if (const TOptional<EHudBannerKind> Banner = DeliveryHudBanner::ForFact(Fact, GetPawn()))
+	if (const TOptional<FHudBannerRequest> Banner = DeliveryHudBanner::ForFact(Fact, GetPawn()))
 	{
 		PendingHudBanners.Add(*Banner);
 	}
@@ -161,27 +161,13 @@ void ASKKBPlayerController::SetupInputComponent()
 
 namespace SKKBPlayerControllerHud
 {
-	/** The keep-speed rule of the cargo Ship carries, as the HUD bar shows it; inactive without one. */
+	/** The rule of the cargo Ship carries, as the HUD bar shows it; inactive without one. */
 	FHudSpeedRequirement SpeedRequirementOf(const APawn& Ship)
 	{
 		const ASKKBGameState* GameState = Ship.GetWorld()->GetGameState<ASKKBGameState>();
 		const UOrderRuleComponent* Rules = GameState ? GameState->GetOrderRules() : nullptr;
-		const UMinSpeedRule* Rule = Rules ? Cast<UMinSpeedRule>(Rules->FindCarriedRule(Ship)) : nullptr;
-		FHudSpeedRequirement Requirement;
-		if (!Rule)
-		{
-			return Requirement;
-		}
-		const MinSpeedRule::FState& State = Rule->GetState();
-		Requirement.bActive = true;
-		Requirement.bArming = State.Phase == MinSpeedRule::EPhase::Arming;
-		Requirement.ThresholdSpeed = Rule->MinSpeedMs;
-		Requirement.bFailed = State.Phase == MinSpeedRule::EPhase::Failed;
-		if (State.Phase == MinSpeedRule::EPhase::Below)
-		{
-			Requirement.GraceLeftS = MinSpeedRule::GraceLeftS(State, Rule->GetParams());
-		}
-		return Requirement;
+		const UCargoRule* Carried = Rules ? Rules->FindCarriedRule(Ship) : nullptr;
+		return Carried ? Carried->HudRequirement() : FHudSpeedRequirement();
 	}
 }
 

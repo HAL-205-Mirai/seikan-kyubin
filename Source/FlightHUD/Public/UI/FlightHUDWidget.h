@@ -107,6 +107,17 @@ struct FLIGHTHUD_API FHudPreviewFrame
 	/** Shows the failure text in place of the bar. */
 	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
 	bool bRequirementFailed = false;
+
+	/** Shows the bar as a time limit countdown instead of a speed requirement. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement"))
+	bool bRequirementTimeLimit = false;
+
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement && bRequirementTimeLimit", ClampMin = 1))
+	float RequirementTimeLimitS = 30.f;
+
+	/** The share of the time limit left. */
+	UPROPERTY(EditAnywhere, Category = "HUD|Requirement", meta = (EditCondition = "bSpeedRequirement && bRequirementTimeLimit", ClampMin = 0, ClampMax = 1))
+	float RequirementTimeLeftFraction = 1.f;
 };
 
 /**
@@ -160,6 +171,9 @@ public:
 
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
 	void PreviewBannerRuleFailedDelivery();
+
+	UFUNCTION(CallInEditor, Category = "HUD|Preview")
+	void PreviewBannerTimeLimitPickup();
 
 	/** Plays a 5 s round opening and the HUD's reveal after it, with Preview Frame's round time as the time limit. */
 	UFUNCTION(CallInEditor, Category = "HUD|Preview")
@@ -289,7 +303,7 @@ private:
 	/** Preview button state: a small combo of its own, added on top of Preview Frame. */
 	TArray<FHudEventLine> PendingPreviewEvents;
 	TOptional<FHudSettle> PendingPreviewSettle;
-	TArray<EHudBannerKind> PendingPreviewBanners;
+	TArray<FHudBannerRequest> PendingPreviewBanners;
 	float PreviewPool = 0.f;
 	float PreviewMult = 1.f;
 	float PreviewComboTimeLeft = 0.f;

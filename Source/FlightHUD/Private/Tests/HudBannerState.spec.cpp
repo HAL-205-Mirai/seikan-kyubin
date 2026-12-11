@@ -48,6 +48,14 @@ void FHudBannerStateSpec::Define()
 		TestEqual(TEXT("perfect delivery start scale"), Banner.Scale(), 3.5f, 0.001f);
 	});
 
+	It("slams the time limit pickup like the pickup", [this]()
+	{
+		ShowAt(EHudBannerKind::TimeLimitPickup, 0.f);
+		TestEqual(TEXT("time limit pickup start scale"), Banner.Scale(), 2.f, 0.001f);
+		ShowAt(EHudBannerKind::TimeLimitPickup, 0.21f);
+		TestTrue(TEXT("it lands without a shake"), Banner.ShakeOffset().IsNearlyZero());
+	});
+
 	It("trails larger, fainter copies during the slam and drops them on landing", [this]()
 	{
 		ShowAt(EHudBannerKind::Delivery, 0.1f);
@@ -99,10 +107,28 @@ void FHudBannerStateSpec::Define()
 		TestEqual(TEXT("from the start"), Banner.Scale(), 3.f, 0.001f);
 	});
 
+	It("carries the request's word, and none for a request without one", [this]()
+	{
+		Banner.Show(FHudBannerRequest(EHudBannerKind::RuleFailedDelivery, FText::FromString(TEXT("Late"))));
+		TestEqual(TEXT("the request's word"), Banner.Text.ToString(), FString(TEXT("Late")));
+		TestTrue(TEXT("the style is still the kind's"), *Banner.Kind == EHudBannerKind::RuleFailedDelivery);
+
+		Banner.Show(EHudBannerKind::Delivery);
+		TestTrue(TEXT("the next banner does not keep the old word"), Banner.Text.IsEmpty());
+	});
+
+	It("slams by the kind alone, whatever the word", [this]()
+	{
+		Banner.Show(FHudBannerRequest(EHudBannerKind::Pickup, FText::FromString(TEXT("Any"))));
+		TestEqual(TEXT("pickup start scale"), Banner.Scale(), 2.f, 0.001f);
+	});
+
 	It("shows nothing after a reset", [this]()
 	{
-		ShowAt(EHudBannerKind::Delivery, 1.f);
+		Banner.Show(FHudBannerRequest(EHudBannerKind::Delivery, FText::FromString(TEXT("Word"))));
+		Banner.Update(1.f);
 		Banner.Reset();
+		TestTrue(TEXT("no word"), Banner.Text.IsEmpty());
 		TestFalse(TEXT("cleared"), Banner.Kind.IsSet());
 		TestEqual(TEXT("invisible"), Banner.Opacity(), 0.f, 0.001f);
 	});
