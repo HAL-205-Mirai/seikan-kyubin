@@ -83,6 +83,13 @@ void UOrderRuleComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		RoundEvents->OnFact.Remove(FactHandle);
 	}
+	for (const FCarriedRule& Entry : Carried)
+	{
+		if (AFlightShipPawn* FlightShip = Cast<AFlightShipPawn>(Entry.Ship.Get()))
+		{
+			FlightShip->OnContact.RemoveDynamic(this, &UOrderRuleComponent::HandleShipContact);
+		}
+	}
 	Carried.Reset();
 	Super::EndPlay(EndPlayReason);
 }
@@ -103,12 +110,27 @@ void UOrderRuleComponent::HandleFact(const FDeliveryFact& Fact)
 		{
 			Rule->Begin();
 			Carried.Add({ Fact.OrderId, Fact.Ship });
+			if (AFlightShipPawn* FlightShip = Cast<AFlightShipPawn>(Fact.Ship.Get()))
+			{
+				FlightShip->OnContact.AddUniqueDynamic(this, &UOrderRuleComponent::HandleShipContact);
+			}
 		}
 	}
 	else if (Fact.Type == DeliveryTags::CargoDelivered || Fact.Type == DeliveryTags::CargoLaunched
 		|| Fact.Type == DeliveryTags::CargoDropped || Fact.Type == DeliveryTags::OrderWithdrawn)
 	{
 		Carried.RemoveAll([&Fact](const FCarriedRule& Entry) { return Entry.OrderId == Fact.OrderId; });
+	}
+}
+
+void UOrderRuleComponent::HandleShipContact(const FFlightContactEvent& Contact)
+{
+	for (const FCarriedRule& Entry : Carried)
+	{
+		if (UCargoRule* Rule = FindRuleOfOrder(Entry.OrderId))
+		{
+			Rule->NotifyContact();
+		}
 	}
 }
 

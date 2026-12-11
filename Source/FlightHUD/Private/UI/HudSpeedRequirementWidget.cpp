@@ -151,8 +151,15 @@ void UHudSpeedRequirementWidget::PaintElement(const UFlightHUDWidget& Hud, FHudP
 	}
 	if (const float Opacity = State.Bar.Opacity; Opacity > 0.f)
 	{
-		Painter.TextCenter(Layer, TitleTextOf(Requirement).ToString(), ResolveFont(Hud, TitleFont, TitleFontRole), Place(CenterX, TitleY), Faded(TitleColor, Opacity));
-		PaintBar(State, Hud.GetFrame().Speed, Painter, Layer, Place, Opacity);
+		if (Requirement.bTextOnly)
+		{
+			Painter.TextCenter(Layer, TitleTextOf(Requirement).ToString(), Message, Place(CenterX, BarY), Faded(TitleColor, Opacity));
+		}
+		else
+		{
+			Painter.TextCenter(Layer, TitleTextOf(Requirement).ToString(), ResolveFont(Hud, TitleFont, TitleFontRole), Place(CenterX, TitleY), Faded(TitleColor, Opacity));
+			PaintBar(State, Hud.GetFrame().Speed, Painter, Layer, Place, Opacity);
+		}
 	}
 	if (const float Opacity = State.Alert.Opacity; Opacity > 0.f)
 	{
