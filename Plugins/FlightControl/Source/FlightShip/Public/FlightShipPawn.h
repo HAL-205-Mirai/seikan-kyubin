@@ -398,6 +398,7 @@ private:
 	friend class FFlightShipDriftSpec;
 	/** The carry spec writes CarrySnapshot and reads PhysicsCommand under CommandLock; Tick drives the dispatch. */
 	friend class FFlightShipCarrySpec;
+	friend class FSKKBShipFlowControlSpec;
 	/** The steer bias spec reads PhysicsCommand under CommandLock after driving Tick. */
 	friend class FFlightShipSteerBiasSpec;
 	/** The unblocked stick spec reads PhysicsCommand under CommandLock after driving Tick. */

@@ -33,4 +33,7 @@ namespace SKKBShipReasons
 
 	/** The expressway ride's input block: the afterburner, the handbrake and the stick's turn and pitch are silenced while riding. */
 	inline const FName Expressway{TEXT("Expressway")};
+
+	/** The view flow's input block and speed override while it controls the ship (menus and ending). */
+	inline const FName ViewFlow{TEXT("ViewFlow")};
 }
