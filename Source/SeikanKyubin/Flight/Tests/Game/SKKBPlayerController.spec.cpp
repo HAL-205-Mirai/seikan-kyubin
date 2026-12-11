@@ -4,6 +4,7 @@
 #include "Delivery/Orders/MinSpeedRule.h"
 #include "Delivery/Orders/TimeLimitRule.h"
 #include "Delivery/Round/OrderBoardComponent.h"
+#include "Delivery/Round/OrderRuleComponent.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "EnhancedActionKeyMapping.h"
 #include "Engine/World.h"
@@ -11,6 +12,7 @@
 #include "Flight/Game/SKKBPlayerController.h"
 #include "FlightShipPawn.h"
 #include "GameFramework/DefaultPawn.h"
+#include "GameFramework/PawnMovementComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Misc/ScopeExit.h"
@@ -50,7 +52,7 @@ BEGIN_DEFINE_SPEC(FSKKBPlayerControllerSpec, "SKKB.Flight.Game.SKKBPlayerControl
 		return true;
 	}
 
-	/** The HUD requirement the controller gathers while its ship carries an order of cargo with a RuleClass rule. */
+	/** The HUD frame the controller gathers while its ship carries an order of cargo with a RuleClass rule. */
 	FHudSpeedRequirement GatherRequirementCarrying(TSubclassOf<UCargoRule> RuleClass)
 	{
 		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
@@ -72,6 +74,37 @@ BEGIN_DEFINE_SPEC(FSKKBPlayerControllerSpec, "SKKB.Flight.Game.SKKBPlayerControl
 		TestTrue(TEXT("picked up"), GameState->GetOrderBoard()->TryPickup(Id, Ship));
 		Controller->GatherHudFrame(Frame);
 		return Frame.SpeedRequirement;
+	}
+
+	/** The HUD frame after flying at 116 m/s for half a second and 40 m/s for one and a half seconds. */
+	FHudFrameInput GatherObjectiveCarrying(EOrderObjective Objective, float TargetSpeedMs = 0.f)
+	{
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+		APawn* Ship = World->SpawnActor<ADefaultPawn>(ADefaultPawn::StaticClass(), FTransform::Identity);
+		ASKKBPlayerController* Controller = World->SpawnActor<ASKKBPlayerController>();
+		FHudFrameInput Frame;
+		if (!TestNotNull(TEXT("game state"), GameState) || !TestNotNull(TEXT("ship"), Ship) || !TestNotNull(TEXT("controller"), Controller))
+		{
+			return Frame;
+		}
+		World->SetGameState(GameState);
+		GameState->DispatchBeginPlay();
+		Controller->Possess(Ship);
+		const FOrderId Id = GameState->GetOrderBoard()->Add(nullptr, DeliveryTest::MakePlace(TEXT("PlanetA")),
+			DeliveryTest::MakeShipArrival(TEXT("PlanetB")), Objective, TargetSpeedMs);
+		if (!TestTrue(TEXT("picked up"), GameState->GetOrderBoard()->TryPickup(Id, Ship)))
+		{
+			return Frame;
+		}
+		UPawnMovementComponent* Movement = Ship->GetMovementComponent();
+		Movement->Velocity = FVector(11600.0, 0.0, 0.0);
+		GameState->GetOrderRules()->Advance(0.5f);
+		Movement->Velocity = FVector(4000.0, 0.0, 0.0);
+		GameState->GetOrderRules()->Advance(1.5f);
+		Controller->GatherHudFrame(Frame);
+		return Frame;
 	}
 
 END_DEFINE_SPEC(FSKKBPlayerControllerSpec)
@@ -273,6 +306,36 @@ void FSKKBPlayerControllerSpec::Define()
 		TestTrue(TEXT("active"), Requirement.bActive);
 		TestFalse(TEXT("no time left"), Requirement.TimeLeftS.IsSet());
 		TestFalse(TEXT("the rule's own title"), Requirement.TitleText.IsEmpty());
+	});
+
+	It("gathers the carried Max Speed objective with its record", [this]()
+	{
+		const FHudFrameInput Frame = GatherObjectiveCarrying(EOrderObjective::MaxSpeed, 115.f);
+		TestTrue(TEXT("shown"), Frame.Objective.bVisible);
+		TestEqual(TEXT("title"), Frame.Objective.Title.ToString(), FString(TEXT("パーフェクト要件")));
+		TestEqual(TEXT("detail"), Frame.Objective.Detail.ToString(), FString(TEXT("最高速度 116/ 115")));
+	});
+
+	It("gathers the carried Average Speed objective from timed flight samples", [this]()
+	{
+		const FHudFrameInput Frame = GatherObjectiveCarrying(EOrderObjective::AverageSpeed, 60.f);
+		TestTrue(TEXT("shown"), Frame.Objective.bVisible);
+		TestEqual(TEXT("title"), Frame.Objective.Title.ToString(), FString(TEXT("パーフェクト要件")));
+		TestEqual(TEXT("detail"), Frame.Objective.Detail.ToString(), FString(TEXT("平均速度 59/ 60")));
+	});
+
+	It("gathers the carried Shooting Gate objective", [this]()
+	{
+		const FHudFrameInput Frame = GatherObjectiveCarrying(EOrderObjective::ShootingGate);
+		TestTrue(TEXT("shown"), Frame.Objective.bVisible);
+		TestEqual(TEXT("detail"), Frame.Objective.Detail.ToString(), FString(TEXT("ゲート射出")));
+	});
+
+	It("gathers no objective line for an ordinary order", [this]()
+	{
+		const FHudFrameInput Frame = GatherObjectiveCarrying(EOrderObjective::None);
+		TestFalse(TEXT("hidden"), Frame.Objective.bVisible);
+		TestTrue(TEXT("no detail"), Frame.Objective.Detail.IsEmpty());
 	});
 }
 

@@ -3,7 +3,7 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 
 void UDeliveryOrder::Initialize(FOrderId InId, const UCargoTypeDefinition* InCargoType, const FDeliveryPlaceRef& InPickupPlace,
-	const FDeliveryDestination& InDestination)
+	const FDeliveryDestination& InDestination, EOrderObjective InObjective, float InTargetSpeedMs)
 {
 	Id = InId;
 	State = EOrderState::Offered;
@@ -12,6 +12,47 @@ void UDeliveryOrder::Initialize(FOrderId InId, const UCargoTypeDefinition* InCar
 	PickupPlace = InPickupPlace;
 	Destinations = { InDestination };
 	Rule = InCargoType && InCargoType->RuleTemplate ? DuplicateObject(InCargoType->RuleTemplate.Get(), this) : nullptr;
+	Objective = InObjective;
+	TargetSpeedMs = InTargetSpeedMs;
+	ResetSpeedRecord();
+}
+
+double UDeliveryOrder::GetAverageSpeedMs() const
+{
+	return AverageSpeedElapsedS > 0.0 ? AverageSpeedDistanceM / AverageSpeedElapsedS : 0.0;
+}
+
+bool UDeliveryOrder::IsObjectiveAchieved() const
+{
+	if (Objective == EOrderObjective::AverageSpeed)
+	{
+		return AverageSpeedElapsedS > 0.0 && GetAverageSpeedMs() >= TargetSpeedMs;
+	}
+	return Objective == EOrderObjective::MaxSpeed && SpeedRecordMs >= TargetSpeedMs;
+}
+
+void UDeliveryOrder::SampleMaxSpeed(float SpeedMs)
+{
+	if (Objective == EOrderObjective::MaxSpeed)
+	{
+		SpeedRecordMs = FMath::Max(SpeedRecordMs, SpeedMs);
+	}
+}
+
+void UDeliveryOrder::SampleAverageSpeed(float SpeedMs, float DeltaS)
+{
+	if (Objective == EOrderObjective::AverageSpeed && DeltaS > 0.f)
+	{
+		AverageSpeedDistanceM += static_cast<double>(SpeedMs) * DeltaS;
+		AverageSpeedElapsedS += DeltaS;
+	}
+}
+
+void UDeliveryOrder::ResetSpeedRecord()
+{
+	SpeedRecordMs = 0.f;
+	AverageSpeedDistanceM = 0.0;
+	AverageSpeedElapsedS = 0.0;
 }
 
 ECargoRuleResult UDeliveryOrder::GetRuleResult() const
@@ -30,6 +71,7 @@ bool UDeliveryOrder::TryPickUp()
 		return false;
 	}
 	State = EOrderState::Carrying;
+	ResetSpeedRecord();
 	return true;
 }
 
@@ -41,6 +83,7 @@ bool UDeliveryOrder::TryReturnToOffered()
 	}
 	State = EOrderState::Offered;
 	ActiveShotId = 0;
+	ResetSpeedRecord();
 	return true;
 }
 
@@ -74,6 +117,7 @@ bool UDeliveryOrder::TryComplete()
 		return false;
 	}
 	State = EOrderState::Completed;
+	ResetSpeedRecord();
 	return true;
 }
 

@@ -578,6 +578,7 @@ void FSKKBScoreComponentSpec::Define()
 
 			FDeliveryFact GateShot = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 });
 			GateShot.DeliveryMethod = EDestinationKind::GateShot;
+			GateShot.bPerfect = true;
 			GateShot.RuleResult = ECargoRuleResult::Achieved;
 			Component->HandleDeliveryFact(GateShot);
 
@@ -615,9 +616,39 @@ void FSKKBScoreComponentSpec::Define()
 
 			FDeliveryFact GateShot = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 });
 			GateShot.DeliveryMethod = EDestinationKind::GateShot;
+			GateShot.bPerfect = true;
 			Component->HandleDeliveryFact(GateShot);
 			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
 			TestEqual(TEXT("the pool uses the edited gate bonus"), Component->GetSnapshot().Pool, 1200.0, 1e-9);
+		});
+
+		It("gives a Max Speed delivery marked perfect the same method scale", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			USKKBScoreTestListener* Listener = Listen(Component);
+			if (!TestNotNull(TEXT("score component"), Component) || !TestNotNull(TEXT("listener"), Listener))
+			{
+				return;
+			}
+
+			FDeliveryFact MaxSpeed = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 1 });
+			MaxSpeed.RuleResult = ECargoRuleResult::Achieved;
+			MaxSpeed.bPerfect = true;
+			Component->HandleDeliveryFact(MaxSpeed);
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("one event"), Listener->EventCount, 1))
+			{
+				TestEqual(TEXT("400 x 1 x 1 x 2"), Listener->EventBases[0], 800.f, 1e-3f);
+			}
+
+			FDeliveryFact Ordinary = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ 2 });
+			Ordinary.RuleResult = ECargoRuleResult::Achieved;
+			Component->HandleDeliveryFact(Ordinary);
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+			if (TestEqual(TEXT("two events"), Listener->EventCount, 2))
+			{
+				TestEqual(TEXT("400 x 2 x 1"), Listener->EventBases[1], 800.f, 1e-3f);
+			}
 		});
 
 		It("counts nothing for another pawn or for no ship", [this]()

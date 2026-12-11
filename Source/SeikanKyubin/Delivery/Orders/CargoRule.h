@@ -24,7 +24,7 @@ struct FCargoRuleHud
 	UPROPERTY(EditAnywhere)
 	FText PickupBannerText;
 
-	/** The failed delivery's banner word, e.g. 納品. */
+	/** The failed delivery's banner line, e.g. 特急便：時間切れ！. */
 	UPROPERTY(EditAnywhere)
 	FText FailedDeliveryBannerText;
 

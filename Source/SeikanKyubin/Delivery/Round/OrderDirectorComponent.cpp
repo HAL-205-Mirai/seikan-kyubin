@@ -15,6 +15,14 @@ DEFINE_LOG_CATEGORY_STATIC(LogOrderDirector, Log, All);
 
 namespace OrderDirectorPrivate
 {
+	/** One objective's drawable entries of one cargo. */
+	struct FObjectiveGroup
+	{
+		const UCargoTypeDefinition* CargoType = nullptr;
+		EOrderObjective Objective = EOrderObjective::None;
+		TArray<int32> Entries;
+	};
+
 	bool IsAnyOrderCarried(const UOrderBoardComponent& Board)
 	{
 		return Board.GetOrders().ContainsByPredicate([](const UDeliveryOrder* Order)
@@ -29,6 +37,106 @@ namespace OrderDirectorPrivate
 		{
 			return Order->GetState() == EOrderState::Offered && Order->GetPickupPlace().SystemId == SystemId;
 		});
+	}
+
+	/** True when some free pickup has a target in its own system, or outside it. */
+	bool CanReachTarget(const FOrderCandidates& Candidates, bool bSameSystem)
+	{
+		for (const FDeliveryPlaceRef& Pickup : Candidates.Pickups)
+		{
+			for (const FDeliveryPlaceRef& Place : Candidates.All)
+			{
+				if (Place != Pickup && (Place.SystemId == Pickup.SystemId) == bSameSystem)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** The reach a strategy's own system scope needs. */
+	bool CanReachScope(const UOrderStrategy& Strategy, bool bSameSystemReach, bool bOtherSystemReach)
+	{
+		if (Strategy.IsA<UGateShotStrategy>())
+		{
+			return bOtherSystemReach;
+		}
+		if (const URandomPlanetPairStrategy* Pair = Cast<URandomPlanetPairStrategy>(&Strategy))
+		{
+			return Pair->Scope == EPlanetPairScope::SameSystem ? bSameSystemReach : bOtherSystemReach;
+		}
+		// A route this code does not know stays in the draw; its MakeOrder decides.
+		return bSameSystemReach || bOtherSystemReach;
+	}
+
+	FObjectiveGroup& FindOrAddGroup(TArray<FObjectiveGroup>& Groups, const UCargoTypeDefinition* CargoType,
+		EOrderObjective Objective)
+	{
+		for (FObjectiveGroup& Group : Groups)
+		{
+			if (Group.CargoType == CargoType && Group.Objective == Objective)
+			{
+				return Group;
+			}
+		}
+		FObjectiveGroup& Added = Groups.AddDefaulted_GetRef();
+		Added.CargoType = CargoType;
+		Added.Objective = Objective;
+		return Added;
+	}
+
+	/** One draw: a cargo, one of its objectives, one of that objective's entries by weight. Spends the entry. */
+	bool PickOne(TArray<FObjectiveGroup>& Groups, const FSystemOrderSettings& Settings, const FRandomStream& Stream,
+		FOrderChoice& OutChoice)
+	{
+		TArray<const UCargoTypeDefinition*> Cargos;
+		for (const FObjectiveGroup& Group : Groups)
+		{
+			Cargos.AddUnique(Group.CargoType);
+		}
+		if (Cargos.IsEmpty())
+		{
+			return false;
+		}
+		const UCargoTypeDefinition* Cargo = Cargos[Stream.RandHelper(Cargos.Num())];
+
+
+		TArray<int32> ObjectiveSlots;
+		for (int32 Slot = 0; Slot < Groups.Num(); ++Slot)
+		{
+			if (Groups[Slot].CargoType == Cargo)
+			{
+				ObjectiveSlots.Add(Slot);
+			}
+		}
+		const int32 Slot = ObjectiveSlots[Stream.RandHelper(ObjectiveSlots.Num())];
+		FObjectiveGroup& Group = Groups[Slot];
+
+		float TotalWeight = 0.f;
+		for (const int32 Entry : Group.Entries)
+		{
+			TotalWeight += Settings.Strategies[Entry].Weight;
+		}
+		float Roll = Stream.FRand() * TotalWeight;
+		int32 Drawn = Group.Entries.Last();
+		for (const int32 Entry : Group.Entries)
+		{
+			Roll -= Settings.Strategies[Entry].Weight;
+			if (Roll < 0.f)
+			{
+				Drawn = Entry;
+				break;
+			}
+		}
+		OutChoice = { Drawn, Group.Objective };
+
+		Group.Entries.Remove(Drawn);
+		if (Group.Entries.IsEmpty())
+		{
+			Groups.RemoveAt(Slot);
+		}
+		return true;
 	}
 }
 
@@ -83,20 +191,32 @@ int32 UOrderDirectorComponent::TryOfferOrders()
 bool UOrderDirectorComponent::TryOfferOrderIn(UOrderBoardComponent& Board, const FSystemOrderSettings& Settings)
 {
 	const FOrderCandidates Candidates = CollectCandidates(Board, *Settings.System);
-	for (const int32 Index : PickStrategyOrder(Settings))
+	for (const FOrderChoice& Choice : PickOrderChoices(Candidates, Settings))
 	{
-		const UOrderStrategy& Strategy = *Settings.Strategies[Index].Strategy;
-		if (const TOptional<FOrderDraft> Draft = Strategy.MakeOrder(Candidates, Stream))
+		const UOrderStrategy& Strategy = *Settings.Strategies[Choice.EntryIndex].Strategy;
+		// Only a Shooting Gate objective asks the route for the gate.
+		TOptional<FOrderDraft> Draft = Strategy.MakeOrder(Candidates, Stream,
+			Choice.Objective == EOrderObjective::ShootingGate ? EOrderRoute::ShipOrGate : EOrderRoute::Ship);
+		if (!Draft)
 		{
-			SystemsWarnedNoDraft.Remove(Candidates.PickupSystemId);
-			bOfferedFirstOrder |= Settings.System == Config->FirstOrderSystem;
-			Board.Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination);
-			return true;
+			continue;
 		}
-		if (!Candidates.bHasShootingGate && Strategy.IsA<UGateShotStrategy>())
+		Draft->Objective = Choice.Objective;
+		switch (Choice.Objective)
 		{
-			WarnNoShootingGateOnce(Strategy);
+		case EOrderObjective::MaxSpeed:
+			Draft->TargetSpeedMs = Config->TargetSpeedMs;
+			break;
+		case EOrderObjective::AverageSpeed:
+			Draft->TargetSpeedMs = Config->TargetAverageSpeedMs;
+			break;
+		default:
+			break;
 		}
+		SystemsWarnedNoDraft.Remove(Candidates.PickupSystemId);
+		bOfferedFirstOrder |= Settings.System == Config->FirstOrderSystem;
+		Board.Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination, Draft->Objective, Draft->TargetSpeedMs);
+		return true;
 	}
 	WarnNoDraftOnce(*Settings.System, Candidates.Pickups.Num());
 	return false;
@@ -147,48 +267,85 @@ void UOrderDirectorComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	TryOfferOrders();
 }
 
-TArray<int32> UOrderDirectorComponent::PickStrategyOrder(const FSystemOrderSettings& Settings) const
+TArray<FOrderChoice> UOrderDirectorComponent::PickOrderChoices(const FOrderCandidates& Candidates,
+	const FSystemOrderSettings& Settings) const
 {
-	const TArray<FWeightedOrderStrategy>& Strategies = Settings.Strategies;
-	TArray<int32> Picked;
-	const int32 FirstIndex = Config->FirstOrderStrategyIndex;
-	if (!bOfferedFirstOrder && Settings.System == Config->FirstOrderSystem && Strategies.IsValidIndex(FirstIndex)
-		&& Strategies[FirstIndex].Strategy)
+	using namespace OrderDirectorPrivate;
+
+	TArray<FOrderChoice> Choices;
+	if (!Config || Candidates.Pickups.IsEmpty())
 	{
-		Picked.Add(FirstIndex);
+		return Choices;
+	}
+	const auto IsObjectiveOn = [this](EOrderObjective Objective)
+	{
+		switch (Objective)
+		{
+		case EOrderObjective::None:
+			return Config->NormalWeight > 0.f;
+		case EOrderObjective::MaxSpeed:
+			return Config->MaxSpeedWeight > 0.f;
+		case EOrderObjective::AverageSpeed:
+			return Config->AverageSpeedWeight > 0.f;
+		case EOrderObjective::ShootingGate:
+			return Config->ShootingGateWeight > 0.f;
+		default:
+			return false;
+		}
+	};
+
+	// The cargo and objective groups every enabled mode can serve; an entry of weight 0 is never in them.
+	const bool bSameSystemReach = CanReachTarget(Candidates, true);
+	const bool bOtherSystemReach = CanReachTarget(Candidates, false);
+	TArray<FObjectiveGroup> Groups;
+	for (int32 Index = 0; Index < Settings.Strategies.Num(); ++Index)
+	{
+		const FWeightedOrderStrategy& Entry = Settings.Strategies[Index];
+		if (!Entry.Strategy || Entry.Weight <= 0.f
+			|| !CanReachScope(*Entry.Strategy, bSameSystemReach, bOtherSystemReach))
+		{
+			continue;
+		}
+		// Only a gate strategy makes a Shooting Gate order; every other route is an ordinary ship route.
+		const bool bGate = Entry.Strategy->IsA<UGateShotStrategy>();
+		if (!bGate && IsObjectiveOn(EOrderObjective::None))
+		{
+			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::None).Entries.Add(Index);
+		}
+		if (IsObjectiveOn(EOrderObjective::MaxSpeed))
+		{
+			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::MaxSpeed).Entries.Add(Index);
+		}
+		if (IsObjectiveOn(EOrderObjective::AverageSpeed))
+		{
+			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::AverageSpeed).Entries.Add(Index);
+		}
+		if (bGate && IsObjectiveOn(EOrderObjective::ShootingGate) && Candidates.bHasShootingGate)
+		{
+			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::ShootingGate).Entries.Add(Index);
+		}
 	}
 
-	TArray<int32> Remaining;
-	for (int32 Index = 0; Index < Strategies.Num(); ++Index)
+	// The temporary debug order takes its entry first whatever the draw; -1 is off.
+	const int32 FirstIndex = Config->FirstOrderStrategyIndex;
+	if (!bOfferedFirstOrder && Settings.System == Config->FirstOrderSystem
+		&& Settings.Strategies.IsValidIndex(FirstIndex) && Settings.Strategies[FirstIndex].Strategy)
 	{
-		if (Strategies[Index].Strategy && Strategies[Index].Weight > 0.f && !Picked.Contains(Index))
+		const UOrderStrategy& First = *Settings.Strategies[FirstIndex].Strategy;
+		Choices.Add({ FirstIndex, First.IsA<UGateShotStrategy>() ? EOrderObjective::ShootingGate : EOrderObjective::None });
+		for (FObjectiveGroup& Group : Groups)
 		{
-			Remaining.Add(Index);
+			Group.Entries.Remove(FirstIndex);
 		}
+		Groups.RemoveAll([](const FObjectiveGroup& Group) { return Group.Entries.IsEmpty(); });
 	}
-	// A weighted draw without replacement: the picked entry first, the others as the fallbacks in drawn order.
-	while (!Remaining.IsEmpty())
+
+	FOrderChoice Choice;
+	while (PickOne(Groups, Settings, Stream, Choice))
 	{
-		float TotalWeight = 0.f;
-		for (const int32 Index : Remaining)
-		{
-			TotalWeight += Strategies[Index].Weight;
-		}
-		float Roll = Stream.FRand() * TotalWeight;
-		int32 Drawn = Remaining.Num() - 1;
-		for (int32 Slot = 0; Slot < Remaining.Num(); ++Slot)
-		{
-			Roll -= Strategies[Remaining[Slot]].Weight;
-			if (Roll < 0.f)
-			{
-				Drawn = Slot;
-				break;
-			}
-		}
-		Picked.Add(Remaining[Drawn]);
-		Remaining.RemoveAt(Drawn);
+		Choices.Add(Choice);
 	}
-	return Picked;
+	return Choices;
 }
 
 void UOrderDirectorComponent::WarnNoSystemsOnce()
@@ -211,15 +368,4 @@ void UOrderDirectorComponent::WarnNoDraftOnce(const UStellarSystemDefinition& Sy
 	}
 	UE_LOG(LogOrderDirector, Warning, TEXT("No strategy of '%s' for %s made an order from %d free pickup planets"),
 		*Config->GetName(), *System.GetName(), PickupCount);
-}
-
-void UOrderDirectorComponent::WarnNoShootingGateOnce(const UOrderStrategy& Strategy)
-{
-	if (bWarnedNoShootingGate)
-	{
-		return;
-	}
-	bWarnedNoShootingGate = true;
-	UE_LOG(LogOrderDirector, Warning, TEXT("Strategy %s of '%s' is skipped: this world has no shooting gate"),
-		*Strategy.GetName(), *Config->GetName());
 }

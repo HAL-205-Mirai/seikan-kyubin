@@ -139,6 +139,11 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 		return Orders().Num() > 0 ? Orders()[0]->GetDestinations()[0].Kind : EDestinationKind::ShipArrival;
 	}
 
+	EOrderObjective OfferedObjective() const
+	{
+		return Orders().Num() > 0 ? Orders()[0]->GetObjective() : EOrderObjective::None;
+	}
+
 	void RegisterGate() const
 	{
 		Round.Router->RegisterShootingGate(World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity));
@@ -342,13 +347,136 @@ void FOrderDirectorSpec::Define()
 			TestTrue(TEXT("both entries picked"), OtherCount > 0 && OtherCount < 40);
 		});
 
-		It("offers no gate order while the world has no shooting gate", [this]()
+		It("gives each cargo the same chance however many entries it has", [this]()
 		{
-			AddStrategy(Home, MakeGateStrategy(), 1.f);
-			TestEqual(TEXT("added"), Director->TryOfferOrders(), 0);
+			UCargoTypeDefinition* FourEntryCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
+			for (int32 Entry = 0; Entry < 4; ++Entry)
+			{
+				AddStrategy(Home, MakePairStrategy(FourEntryCargo), 1.f);
+			}
+			constexpr int32 Trials = 80;
+			int32 SingleCount = 0;
+			for (int32 Trial = 0; Trial < Trials; ++Trial)
+			{
+				if (!TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
+				{
+					return;
+				}
+				SingleCount += Orders()[0]->GetCargoType() == CargoType ? 1 : 0;
+				CompleteOnlyOrder();
+			}
+			TestTrue(*FString::Printf(TEXT("the single-entry cargo takes about half: %d of %d"), SingleCount, Trials),
+				SingleCount > Trials / 3 && SingleCount < Trials * 2 / 3);
 		});
 
-		It("falls back to another entry when the picked one makes no order", [this]()
+		It("draws the four objectives equally when the cargo can use all of them", [this]()
+		{
+			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
+			AddStrategy(Home, MakeGateStrategy(), 1.f);
+			RegisterGate();
+			constexpr int32 Trials = 160;
+			int32 Counts[4] = {};
+			for (int32 Trial = 0; Trial < Trials; ++Trial)
+			{
+				if (!TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
+				{
+					return;
+				}
+				switch (OfferedObjective())
+				{
+				case EOrderObjective::None: ++Counts[0]; break;
+				case EOrderObjective::MaxSpeed: ++Counts[1]; break;
+				case EOrderObjective::ShootingGate: ++Counts[2]; break;
+				case EOrderObjective::AverageSpeed: ++Counts[3]; break;
+				}
+				CompleteOnlyOrder();
+			}
+			for (int32 Index = 0; Index < UE_ARRAY_COUNT(Counts); ++Index)
+			{
+				TestTrue(*FString::Printf(TEXT("objective %d drawn %d of %d"), Index, Counts[Index], Trials),
+					Counts[Index] > Trials / 8 && Counts[Index] < Trials * 3 / 8);
+			}
+		});
+
+		It("draws all ship objectives when the cargo has no gate route", [this]()
+		{
+			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
+			AddStrategy(Home, MakeGateStrategy(), 1.f);
+			constexpr int32 Trials = 120;
+			constexpr int32 MinDraws = 20;
+			constexpr int32 MaxDraws = 60;
+			int32 GateCount = 0;
+			int32 NormalCount = 0;
+			int32 MaxSpeedCount = 0;
+			int32 AverageSpeedCount = 0;
+			for (int32 Trial = 0; Trial < Trials; ++Trial)
+			{
+				if (!TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
+				{
+					return;
+				}
+				switch (OfferedObjective())
+				{
+				case EOrderObjective::None: ++NormalCount; break;
+				case EOrderObjective::MaxSpeed: ++MaxSpeedCount; break;
+				case EOrderObjective::ShootingGate: ++GateCount; break;
+				case EOrderObjective::AverageSpeed: ++AverageSpeedCount; break;
+				}
+				TestEqual(TEXT("ship route"), OfferedKind(), EDestinationKind::ShipArrival);
+				CompleteOnlyOrder();
+			}
+			TestEqual(TEXT("no gate objective without a gate"), GateCount, 0);
+			TestTrue(*FString::Printf(TEXT("Normal drawn %d of %d"), NormalCount, Trials),
+				FMath::IsWithinInclusive(NormalCount, MinDraws, MaxDraws));
+			TestTrue(*FString::Printf(TEXT("Max Speed drawn %d of %d"), MaxSpeedCount, Trials),
+				FMath::IsWithinInclusive(MaxSpeedCount, MinDraws, MaxDraws));
+			TestTrue(*FString::Printf(TEXT("Average Speed drawn %d of %d"), AverageSpeedCount, Trials),
+				FMath::IsWithinInclusive(AverageSpeedCount, MinDraws, MaxDraws));
+		});
+
+		It("offers a cargo that only a gate strategy configures by ship without a shooting gate", [this]()
+		{
+			AddStrategy(Home, MakeGateStrategy(), 1.f);
+			Config->AverageSpeedWeight = 0.f;
+			if (TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
+			{
+				TestEqual(TEXT("kind"), OfferedKind(), EDestinationKind::ShipArrival);
+				TestEqual(TEXT("objective"), static_cast<int32>(OfferedObjective()),
+					static_cast<int32>(EOrderObjective::MaxSpeed));
+				TestEqual(TEXT("target"), Orders()[0]->GetTargetSpeedMs(), 115.f);
+				TestEqual(TEXT("destination system"), Orders()[0]->GetDestinations()[0].Place.SystemId,
+					OtherSystem->GetFName());
+			}
+		});
+
+		It("offers Average Speed by ship to every cargo, including a gate-only cargo", [this]()
+		{
+			AddStrategy(Home, MakeGateStrategy(), 1.f);
+			UCargoTypeDefinition* ShipCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+			AddStrategy(Home, MakePairStrategy(ShipCargo), 1.f);
+			Config->NormalWeight = 0.f;
+			Config->MaxSpeedWeight = 0.f;
+			Config->ShootingGateWeight = 0.f;
+			TSet<const UCargoTypeDefinition*> OfferedCargo;
+			for (int32 Trial = 0; Trial < 30 && OfferedCargo.Num() < 2; ++Trial)
+			{
+				if (!TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
+				{
+					return;
+				}
+				const UDeliveryOrder* Order = Orders()[0];
+				TestEqual(TEXT("average speed objective"), Order->GetObjective(), EOrderObjective::AverageSpeed);
+				TestEqual(TEXT("ship arrival"), OfferedKind(), EDestinationKind::ShipArrival);
+				TestEqual(TEXT("default target"), Order->GetTargetSpeedMs(), 60.f);
+				OfferedCargo.Add(Order->GetCargoType());
+				CompleteOnlyOrder();
+			}
+			TestTrue(TEXT("gate cargo offered"), OfferedCargo.Contains(CargoType));
+			TestTrue(TEXT("ship cargo offered"), OfferedCargo.Contains(ShipCargo));
+		});
+
+		It("falls back to ship arrival for a gate entry when no gate is registered", [this]()
 		{
 			AddStrategy(Home, MakeGateStrategy(), 1000.f);
 			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
@@ -366,29 +494,37 @@ void FOrderDirectorSpec::Define()
 		It("offers a gate order to another system once a shooting gate is registered", [this]()
 		{
 			AddStrategy(Home, MakeGateStrategy(), 1.f);
+			Config->MaxSpeedWeight = 0.f;
+			Config->AverageSpeedWeight = 0.f;
 			RegisterGate();
 			TestTrue(TEXT("gate known"), Director->CollectCandidates(*Round.Board, *HomeSystem).bHasShootingGate);
 			if (TestEqual(TEXT("added"), Director->TryOfferOrders(), 1))
 			{
 				const UDeliveryOrder* Order = Orders()[0];
 				TestEqual(TEXT("kind"), OfferedKind(), EDestinationKind::ShipArrivalOrGateShot);
+				TestEqual(TEXT("objective"), static_cast<int32>(OfferedObjective()),
+					static_cast<int32>(EOrderObjective::ShootingGate));
 				TestEqual(TEXT("pickup system"), Order->GetPickupPlace().SystemId, HomeSystem->GetFName());
 				TestEqual(TEXT("target system"), Order->GetDestinations()[0].Place.SystemId, OtherSystem->GetFName());
 			}
 		});
 
-		It("takes FirstOrderSystem's first order from FirstOrderStrategyIndex whatever its weight, then picks by weight", [this]()
+		It("takes FirstOrderSystem's first order from FirstOrderStrategyIndex whatever its weight, then draws", [this]()
 		{
 			AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
 			AddStrategy(Home, MakeGateStrategy(), 0.f);
 			Config->FirstOrderSystem = HomeSystem;
 			Config->FirstOrderStrategyIndex = 1;
+			Config->MaxSpeedWeight = 0.f;
+			Config->AverageSpeedWeight = 0.f;
 			RegisterGate();
 			if (!TestEqual(TEXT("first added"), Director->TryOfferOrders(), 1))
 			{
 				return;
 			}
 			TestEqual(TEXT("first kind"), OfferedKind(), EDestinationKind::ShipArrivalOrGateShot);
+			TestEqual(TEXT("first objective"), static_cast<int32>(OfferedObjective()),
+				static_cast<int32>(EOrderObjective::ShootingGate));
 			CompleteOnlyOrder();
 			for (int32 Trial = 0; Trial < 5; ++Trial)
 			{
@@ -397,6 +533,7 @@ void FOrderDirectorSpec::Define()
 					return;
 				}
 				TestEqual(TEXT("later kind"), OfferedKind(), EDestinationKind::ShipArrival);
+				TestEqual(TEXT("later objective"), OfferedObjective(), EOrderObjective::None);
 				CompleteOnlyOrder();
 			}
 		});

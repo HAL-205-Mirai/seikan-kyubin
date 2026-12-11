@@ -8,6 +8,7 @@
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
+#include "Expressway/Tests/SKKBExpresswayTestWorld.h"
 #include "FlightShipPawn.h"
 #include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PawnMovementComponent.h"
@@ -33,6 +34,19 @@ BEGIN_DEFINE_SPEC(FOrderRuleComponentSpec, "SKKB.Delivery.OrderRules",
 		const FOrderId Id = Round.Board->Add(CargoType, PickupPlace, DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
 		TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, Ship));
 		return Id;
+	}
+
+	FOrderId AddCarryingMaxSpeedOrder(const UCargoTypeDefinition* CargoType, float TargetSpeedMs)
+	{
+		const FOrderId Id = Round.Board->Add(CargoType, PickupPlace,
+			DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId), EOrderObjective::MaxSpeed, TargetSpeedMs);
+		TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, Ship));
+		return Id;
+	}
+
+	const UDeliveryOrder* FindOrder(FOrderId Id) const
+	{
+		return Round.Board->FindOrder(Id);
 	}
 
 	void SetShipSpeedMs(float SpeedMs)
@@ -206,6 +220,191 @@ void FOrderRuleComponentSpec::Define()
 		Round.Board->TryPickup(Id, Ship);
 		const UCargoRule* Rule = Rules->FindCarriedRule(*Ship);
 		TestTrue(TEXT("the rule starts over"), Rule && !Rule->HasFailed());
+	});
+
+	Describe("max speed record", [this]()
+	{
+		It("records the fastest eligible speed of the carried order and keeps it after slowing down", [this]()
+		{
+			const FOrderId Id = AddCarryingMaxSpeedOrder(nullptr, 115.f);
+			SetShipSpeedMs(120.f);
+			Fly(0.5f);
+			SetShipSpeedMs(70.f);
+			Fly(1.f);
+			const UDeliveryOrder* Order = FindOrder(Id);
+			if (TestNotNull(TEXT("order"), Order))
+			{
+				TestEqual(TEXT("peak kept"), Order->GetSpeedRecordMs(), 120.f);
+				TestTrue(TEXT("achieved"), Order->IsObjectiveAchieved());
+			}
+		});
+
+		It("records an order whose cargo has no rule", [this]()
+		{
+			const FOrderId Id = AddCarryingMaxSpeedOrder(nullptr, 115.f);
+			TestNull(TEXT("no rule"), FindOrder(Id) ? FindOrder(Id)->GetRule() : nullptr);
+			SetShipSpeedMs(116.f);
+			Fly(0.25f);
+			TestEqual(TEXT("record"), FindOrder(Id) ? FindOrder(Id)->GetSpeedRecordMs() : 0.f, 116.f);
+		});
+
+		It("judges the cargo's own rule beside the record", [this]()
+		{
+			const FOrderId Id = AddCarryingMaxSpeedOrder(FrozenCargo, 100.f);
+			SetShipSpeedMs(60.f);
+			Fly(3.f + 5.25f);
+			TestEqual(TEXT("the cargo rule failed"), CountFacts(DeliveryTags::OrderRuleFailed), 1);
+			const UDeliveryOrder* Order = FindOrder(Id);
+			TestTrue(TEXT("the record is judged on its own"), Order && !Order->IsObjectiveAchieved());
+			TestEqual(TEXT("its own peak"), Order ? Order->GetSpeedRecordMs() : 0.f, 60.f);
+		});
+
+		It("starts the record over on the next pickup after a drop", [this]()
+		{
+			const FOrderId Id = AddCarryingMaxSpeedOrder(nullptr, 115.f);
+			SetShipSpeedMs(120.f);
+			Fly(0.25f);
+			Round.Board->ReturnToOffered(Id, Ship);
+			Fly(0.25f);
+			TestEqual(TEXT("dropped record"), FindOrder(Id) ? FindOrder(Id)->GetSpeedRecordMs() : -1.f, 0.f);
+			Round.Board->TryPickup(Id, Ship);
+			TestEqual(TEXT("fresh record"), FindOrder(Id) ? FindOrder(Id)->GetSpeedRecordMs() : -1.f, 0.f);
+		});
+
+		It("reports the carried order of the ship", [this]()
+		{
+			const FOrderId Id = AddCarryingMaxSpeedOrder(nullptr, 115.f);
+			const UDeliveryOrder* Carried = Rules->FindCarriedOrder(*Ship);
+			TestTrue(TEXT("the carried order"), Carried && Carried->GetId() == Id);
+			Round.Board->ReturnToOffered(Id, Ship);
+			TestNull(TEXT("no order once it leaves the ship"), Rules->FindCarriedOrder(*Ship));
+		});
+	});
+
+	It("weights average speed by flight time and judges the current average at delivery", [this]()
+	{
+		const FOrderId Id = Round.Board->Add(nullptr, PickupPlace,
+			DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId), EOrderObjective::AverageSpeed, 60.f);
+		if (!TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, Ship)))
+		{
+			return;
+		}
+		const UDeliveryOrder* Order = FindOrder(Id);
+		if (!TestNotNull(TEXT("order"), Order))
+		{
+			return;
+		}
+		SetShipSpeedMs(120.f);
+		Rules->Advance(1.f);
+		TestTrue(TEXT("above target"), Order->IsObjectiveAchieved());
+		SetShipSpeedMs(0.f);
+		Rules->Advance(1.f);
+		TestTrue(TEXT("exactly at target"), Order->IsObjectiveAchieved());
+		Rules->Advance(0.25f);
+		TestFalse(TEXT("below target after more time stopped"), Order->IsObjectiveAchieved());
+		SetShipSpeedMs(120.f);
+		TestTrue(TEXT("delivered normally"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+		const FDeliveryFact* Delivered = FindFact(DeliveryTags::CargoDelivered);
+		TestTrue(TEXT("instantaneous delivery speed does not make it perfect"), Delivered && !Delivered->bPerfect);
+	});
+
+	It("clears Average Speed after a drop and reports a target average as perfect", [this]()
+	{
+		const FOrderId Id = Round.Board->Add(nullptr, PickupPlace,
+			DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId), EOrderObjective::AverageSpeed, 60.f);
+		if (!TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, Ship)))
+		{
+			return;
+		}
+		const UDeliveryOrder* Order = FindOrder(Id);
+		if (!TestNotNull(TEXT("order"), Order))
+		{
+			return;
+		}
+		SetShipSpeedMs(120.f);
+		Rules->Advance(1.f);
+		Round.Board->ReturnToOffered(Id, Ship);
+		TestEqual(TEXT("drop clears the average"), Order->GetAverageSpeedMs(), 0.0);
+		if (!TestTrue(TEXT("picked up again"), Round.Board->TryPickup(Id, Ship)))
+		{
+			return;
+		}
+		SetShipSpeedMs(60.f);
+		Rules->Advance(0.f);
+		TestEqual(TEXT("no elapsed flight"), Order->GetAverageSpeedMs(), 0.0);
+		Rules->Advance(1.f);
+		TestEqual(TEXT("new average"), Order->GetAverageSpeedMs(), 60.0);
+		SetShipSpeedMs(0.f);
+		TestTrue(TEXT("delivered"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+		const FDeliveryFact* Delivered = FindFact(DeliveryTags::CargoDelivered);
+		TestTrue(TEXT("perfect outcome at target"), Delivered && Delivered->bPerfect);
+	});
+
+	It("freezes Average Speed while riding an Expressway and resumes from the same record", [this]()
+	{
+		ASKKBShipPawn* RidingShip = SKKBExpresswayTest::SpawnShip(World);
+		USKKBExpresswayRiderComponent* Rider = SKKBExpresswayTest::GetRider(RidingShip);
+		if (!TestNotNull(TEXT("rider"), Rider))
+		{
+			return;
+		}
+		RidingShip->DispatchBeginPlay();
+		TArray<TObjectPtr<USKKBExpresswayTuning>> Tunings;
+		if (!TestNotNull(TEXT("expressway"), SKKBExpresswayTest::SpawnExpressway(World, FVector::ZeroVector,
+			FVector(200000.0, 0.0, 0.0), SKKBExpresswayTest::MakeTuning(GetTransientPackage(), Tunings))))
+		{
+			return;
+		}
+		const FOrderId Id = Round.Board->Add(nullptr, PickupPlace,
+			DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId), EOrderObjective::AverageSpeed, 60.f);
+		UDeliveryOrder* Order = Round.Board->FindOrder(Id);
+		if (!TestNotNull(TEXT("order"), Order) || !TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, RidingShip)))
+		{
+			return;
+		}
+		Order->SampleAverageSpeed(80.f, 1.f);
+		Rider->StepRide(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
+		if (!TestEqual(TEXT("riding"), Rider->GetRide(), ESKKBExpresswayRide::Riding))
+		{
+			return;
+		}
+		Rules->Advance(10.f);
+		TestEqual(TEXT("the ride leaves the average at its entry value"), Order->GetAverageSpeedMs(), 80.0);
+		Rider->ResetRide();
+		Rules->Advance(1.f);
+		TestEqual(TEXT("one stopped second after exit counts"), Order->GetAverageSpeedMs(), 40.0);
+	});
+
+	Describe("flight assist", [this]()
+	{
+		It("counts a speed only without expressway help", [this]()
+		{
+			TestTrue(TEXT("free flight"), IsOrderFlightAssistFree(FOrderFlightAssist()));
+
+			FOrderFlightAssist Riding;
+			Riding.bRiding = true;
+			TestFalse(TEXT("riding"), IsOrderFlightAssistFree(Riding));
+
+			FOrderFlightAssist RideFlow;
+			RideFlow.bRideFlow = true;
+			TestFalse(TEXT("the flow still rides"), IsOrderFlightAssistFree(RideFlow));
+
+			FOrderFlightAssist GateFade;
+			GateFade.FlowCarryMs = FVector(0.0, 0.0, 6.0);
+			TestFalse(TEXT("a gate exit's fade carries the ship"), IsOrderFlightAssistFree(GateFade));
+
+			FOrderFlightAssist CapturePull;
+			CapturePull.PullCarryMs = FVector(3.0, 0.0, 0.0);
+			TestFalse(TEXT("the capture pull outlives the ride"), IsOrderFlightAssistFree(CapturePull));
+
+			FOrderFlightAssist SideFade;
+			SideFade.StrafeCarryMs = FVector(0.0, 4.0, 0.0);
+			TestFalse(TEXT("a side exit's slide carries the ship"), IsOrderFlightAssistFree(SideFade));
+
+			FOrderFlightAssist Spent;
+			Spent.FlowCarryMs = FVector(0.0, 0.0, 0.4);
+			TestTrue(TEXT("a spent carry is no help"), IsOrderFlightAssistFree(Spent));
+		});
 	});
 
 	Describe("ship contact", [this]()

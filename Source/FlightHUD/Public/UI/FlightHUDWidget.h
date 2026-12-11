@@ -122,7 +122,7 @@ struct FLIGHTHUD_API FHudPreviewFrame
 
 /**
  * The delivery HUD root. It owns the frame data, the animation state and the font every element shares.
- * The elements are UHudElementWidgets placed in this widget's tree; they paint and read, this widget ticks.
+ * The elements are UHudElementWidget instances placed in this widget's tree; they paint and read, this widget ticks.
  */
 UCLASS()
 class FLIGHTHUD_API UFlightHUDWidget : public UUserWidget
@@ -281,6 +281,14 @@ private:
 	/** Size and colour are set on the text block; its family is replaced with the family of Status Text Font Role. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusText;
+
+	/** The carried order's special objective, first line; the blueprint owns its place, size and colour. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ObjectiveTitleText;
+
+	/** The carried order's special objective, second line. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ObjectiveDetailText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UHudDataSource> DataSource;

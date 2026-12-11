@@ -3,7 +3,7 @@
 UNoContactRule::UNoContactRule()
 {
 	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "NoContactPickupBanner", "グルメ便開始");
-	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "NoContactFailedDeliveryBanner", "納品：こぼれちゃった");
+	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "NoContactFailedDeliveryBanner", "グルメ便：こぼれちゃった！");
 	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "NoContactIntro", "衝突厳禁");
 	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "NoContactTitle", "ぶつからずに届けよう！");
 	Hud.FailedText = NSLOCTEXT("SeikanKyubin", "NoContactFailed", "グルメ便：こぼれちゃった！");

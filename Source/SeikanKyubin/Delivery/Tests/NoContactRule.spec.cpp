@@ -104,7 +104,7 @@ void FNoContactRuleSpec::Define()
 		const UNoContactRule* Defaults = GetDefault<UNoContactRule>();
 		const auto Source = [](const FText& Text) { return FTextInspector::GetSourceString(Text) ? *FTextInspector::GetSourceString(Text) : FString(); };
 		TestEqual(TEXT("pickup banner"), Source(Defaults->Hud.PickupBannerText), FString(TEXT("グルメ便開始")));
-		TestEqual(TEXT("failed delivery banner"), Source(Defaults->Hud.FailedDeliveryBannerText), FString(TEXT("納品：こぼれちゃった")));
+		TestEqual(TEXT("failed delivery banner"), Source(Defaults->Hud.FailedDeliveryBannerText), FString(TEXT("グルメ便：こぼれちゃった！")));
 		TestEqual(TEXT("intro"), Source(Defaults->Hud.IntroFormat), FString(TEXT("衝突厳禁")));
 		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("ぶつからずに届けよう！")));
 		TestEqual(TEXT("failure"), Source(Defaults->Hud.FailedText), FString(TEXT("グルメ便：こぼれちゃった！")));

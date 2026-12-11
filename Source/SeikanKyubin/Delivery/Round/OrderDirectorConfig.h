@@ -17,7 +17,7 @@ struct FWeightedOrderStrategy
 	UPROPERTY(EditAnywhere, Instanced, Category="Orders")
 	TObjectPtr<UOrderStrategy> Strategy;
 
-	/** Chance of being picked, relative to the other entries of the same system; 0 is never picked by chance. */
+	/** Chance of being picked among this system's entries with the same cargo and objective; cargo and objective are drawn uniformly first, so a higher weight does not make a cargo appear more often. 0 is never picked by chance. */
 	UPROPERTY(EditAnywhere, Category="Orders", meta=(ClampMin="0"))
 	float Weight = 1.f;
 };
@@ -51,6 +51,33 @@ public:
 	/** One entry per pickup system; a system without an entry has no pickup. */
 	UPROPERTY(EditAnywhere, Category="Orders")
 	TArray<FSystemOrderSettings> Systems;
+
+	/**
+	 * 0 turns the objective off. Every objective that is on has the same chance for a cargo whose route can serve it;
+	 * Normal orders its ordinary ship route.
+	 */
+	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0"))
+	float NormalWeight = 1.f;
+
+	/** 0 turns it off; the order must reach TargetSpeedMs in eligible flight before the delivery. */
+	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0"))
+	float MaxSpeedWeight = 1.f;
+
+	/** 0 turns it off; the order may be served by the world's shooting gate. */
+	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0"))
+	float ShootingGateWeight = 1.f;
+
+	/** The speed a Max Speed order must reach, m/s; the HUD floors the record it shows. */
+	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0", Units="m/s"))
+	float TargetSpeedMs = 115.f;
+
+	/** 0 turns it off; otherwise the objective is eligible in the same draw as the other enabled objectives. */
+	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0"))
+	float AverageSpeedWeight = 1.f;
+
+	/** The time-weighted speed an Average Speed order must maintain through delivery, in m/s. */
+	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0", Units="m/s"))
+	float TargetAverageSpeedMs = 60.f;
 
 	/** The system of the first order below; empty is off. Temporary: to be removed. */
 	UPROPERTY(EditAnywhere, Category="Debug")
