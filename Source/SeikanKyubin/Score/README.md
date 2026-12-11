@@ -99,8 +99,8 @@ if (USKKBScoreComponent* Score = Ship->GetScoreComponent())
 - `OnScoreReset()` — the ship's `ResetTo`.
 
 They fire after the step's state is final and in the rules' order (events, then settles), so a listener cannot
-reorder or change what the rules did. For the HUD, `SKKBScoreHud::FillFrame` is the single consumer of
-`TakeNotices()`: it reads `TakeNotices().Snapshot` together with the ordered queue of events/settles/resets up to the
+reorder or change what the rules did. For the HUD, `USKKBHudWidget::NativeTick` is the single consumer of
+`TakeNotices()` (`SKKBScoreHud::FillFrame`, the legacy gather, reads `GetSnapshot()` only): it reads `TakeNotices().Snapshot` together with the ordered queue of events/settles/resets up to the
 first settle or reset (so a lagging HUD stays coherent). `TakeNotices` has one consumer, so a second gather would
 steal notices; scoring never depends on the HUD. The queue starts with one reset notice, with no `OnScoreReset`
 broadcast, so the HUD takes the real values (the energy bar among them) on its first gather instead of its own

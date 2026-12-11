@@ -25,6 +25,13 @@ namespace CargoTargeting
 	SEIKANKYUBIN_API bool IsOccluded(const FVector& Eye, const FSphere& Target, TConstArrayView<FSphere> Occluders);
 
 	/**
+	 * The semi-major axis of the sphere's silhouette ellipse, so a circle of this radius round SilhouetteCentrePx just
+	 * covers it. ViewPos is in UE view axes (X depth, Y right, Z up) and must be deeper than Radius; HorizontalFovDeg is a
+	 * UE camera's FOV, which is horizontal.
+	 */
+	SEIKANKYUBIN_API float ProjectedRadiusPx(const FVector& ViewPos, double Radius, float HorizontalFovDeg, float ViewportWidthPx);
+
+	/**
 	 * The sphere's silhouette ellipse's centre, from the projection of the sphere's centre: off the axis it lies farther out.
 	 * ViewPos.X must exceed Radius.
 	 */

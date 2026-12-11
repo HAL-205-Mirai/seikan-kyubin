@@ -454,14 +454,14 @@ void FFlightControlMathSpec::Define()
 			ResetDrift();
 			FFlightCommand Held = Cmd(1.f);
 			Held.bHandbrake = true;
-			const FVector Sliding = Fly(FVector(0.0, 80.0, 0.0), Held, 0.5f, nullptr, nullptr, 1.f / 120.f);
-			TestTrue(*FString::Printf(TEXT("charge %.4f built"), Drift.Charge), Drift.Charge >= C.DriftBoostMinCharge);
+			const FVector Sliding = Fly(FVector(0.0, 80.0, 0.0), Held, 1.2f, nullptr, nullptr, 1.f / 120.f);
+			TestTrue(*FString::Printf(TEXT("charge %.4f s built to level 1"), Drift.ChargeSeconds), FlightDriftCharge::Level(Drift.ChargeSeconds, C.DriftSecondsPerLevel) >= 1);
 			Fly(Sliding, Cmd(1.f), 1.f / 120.f, nullptr, nullptr, 1.f / 120.f);
 			// A boost with no seconds never runs, so the release must not report one to the game either.
 			TestEqual(TEXT("no boost counted"), Drift.BoostCount, 0);
 			TestEqual(TEXT("no time"), Drift.BoostRemaining, 0.f);
 			TestEqual(TEXT("no power"), Drift.BoostPower, 0.f);
-			TestEqual(TEXT("the charge is spent anyway"), Drift.Charge, 0.f);
+			TestEqual(TEXT("the charge is spent anyway"), Drift.ChargeSeconds, 0.f);
 		});
 		It("has no gravity", [this]()
 		{
@@ -471,7 +471,7 @@ void FFlightControlMathSpec::Define()
 		It("does nothing at Dt 0 and leaves the drift state alone", [this]()
 		{
 			ResetDrift();
-			Drift.Charge = 0.5f;
+			Drift.ChargeSeconds = 1.5f;
 			Drift.bDrifting = true;
 			Drift.BoostRemaining = 0.3f;
 			Drift.BoostPower = 0.4f;
@@ -481,17 +481,31 @@ void FFlightControlMathSpec::Define()
 			Drift.bHandbrakeHeld = true;
 			const FVector Out = FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, FVector(50.0, 40.0, -10.0) * FlightCoreMath::CmPerMeter, Cmd(1.f), false, C, 0.f);
 			TestTrue(TEXT("no accel"), Out.IsNearlyZero());
-			TestTrue(TEXT("state untouched"), Drift.Charge == 0.5f && Drift.bDrifting && Drift.BoostRemaining == 0.3f && Drift.BoostPower == 0.4f
+			TestTrue(TEXT("state untouched"), Drift.ChargeSeconds == 1.5f && Drift.bDrifting && Drift.BoostRemaining == 0.3f && Drift.BoostPower == 0.4f
 				&& Drift.GripLossRemaining == 0.2f && Drift.DriftTransitions == 2 && Drift.BoostCount == 1 && Drift.bHandbrakeHeld);
 		});
-		It("charges at the full rate when TopSpeed is zero, without a NaN", [this]()
+		It("does nothing at a non-finite Dt and leaves the drift state alone", [this]()
+		{
+			for (const float Dt : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity() })
+			{
+				const FString What = FString::Printf(TEXT("Dt %f"), Dt);
+				ResetDrift();
+				Drift.ChargeSeconds = 1.5f;
+				Drift.bDrifting = true;
+				const FVector Out = FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, FVector(50.0, 40.0, -10.0) * FlightCoreMath::CmPerMeter, Cmd(1.f, true), false, C, Dt);
+				TestTrue(*(What + TEXT(": no accel")), Out.IsZero());
+				FlightControlMath::UpdateDrift(Drift, FVector(50.0, 40.0, -10.0), FVector::ForwardVector, Cmd(1.f, true), false, C, Dt);
+				TestTrue(*(What + TEXT(": state untouched")), Drift.ChargeSeconds == 1.5f && Drift.bDrifting);
+			}
+		});
+		It("charges the same when TopSpeed is zero, without a NaN", [this]()
 		{
 			C.TopSpeed = 0.f;
 			ResetDrift();
 			FFlightCommand Held = Cmd(1.f);
 			Held.bHandbrake = true;
 			Fly(FVector(0.0, 80.0, 0.0), Held, 0.5f, nullptr, nullptr, 1.f / 120.f);
-			TestTrue(*FString::Printf(TEXT("charge %.5f finite and above 0.4"), Drift.Charge), FMath::IsFinite(Drift.Charge) && Drift.Charge > 0.4f);
+			TestTrue(*FString::Printf(TEXT("charge %.5f s finite and above 0.4"), Drift.ChargeSeconds), FMath::IsFinite(Drift.ChargeSeconds) && Drift.ChargeSeconds > 0.4f);
 		});
 		It("clamps DriftMinSlip at 90", [this]()
 		{
@@ -501,16 +515,15 @@ void FFlightControlMathSpec::Define()
 			Held.bHandbrake = true;
 			Fly(FVector(0.0, 80.0, 0.0), Held, 0.2f);
 			TestTrue(TEXT("drifting at a right-angle slip"), Drift.bDrifting);
-			TestTrue(*FString::Printf(TEXT("charging, %.4f"), Drift.Charge), Drift.Charge > 0.1f);
+			TestTrue(*FString::Printf(TEXT("charging, %.4f"), Drift.ChargeSeconds), Drift.ChargeSeconds > 0.1f);
 		});
-		It("grants no boost on plain flight with a zero charge threshold", [this]()
+		It("grants no boost on plain flight", [this]()
 		{
-			C.DriftBoostMinCharge = 0.f;
 			ResetDrift();
 			Fly(FVector(120.0, 0.0, 0.0), Cmd(1.f), 1.f);
 			TestEqual(TEXT("no boost"), Drift.BoostCount, 0);
 			TestEqual(TEXT("no timer"), Drift.BoostRemaining, 0.f);
-			TestEqual(TEXT("no charge"), Drift.Charge, 0.f);
+			TestEqual(TEXT("no charge"), Drift.ChargeSeconds, 0.f);
 		});
 		It("stays finite with degenerate and negative tuning", [this]()
 		{
@@ -530,9 +543,9 @@ void FFlightControlMathSpec::Define()
 			}
 			C.Acceleration = -20.f; C.Deceleration = -20.f; C.TopSpeed = -120.f; C.AlignGain = -8.f;
 			C.AfterburnerMultiplier = -0.5f;
-			C.DriftChargeRate = -1.f; C.DriftSteerRate = -40.f; C.DriftTurnMultiplier = -1.5f; C.DriftAlignGain = -1.f;
+			C.DriftSecondsPerLevel = -1.f; C.DriftSteerRate = -40.f; C.DriftTurnMultiplier = -1.5f; C.DriftAlignGain = -1.f;
 			C.DriftBoostAccel = -360.f; C.DriftBoostSpeed = -240.f; C.DriftMaxSpeed = -80.f; C.DriftMinSpeed = -16.f;
-			C.ContactGripLossSeconds = -0.35f; C.DriftBoostMinCharge = -0.5f; C.DriftBoostSeconds = -0.6f;
+			C.ContactGripLossSeconds = -0.35f; C.DriftBoostSeconds = -0.6f;
 			for (const float Dt : { 0.f, 1.f / 120.f })
 			{
 				for (const double Speed : { -50.0, 0.0, 50.0 })
@@ -540,7 +553,7 @@ void FFlightControlMathSpec::Define()
 					ResetDrift();
 					const FVector Out = FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, FVector(Speed - 30.0, 40.0, -10.0) * FlightCoreMath::CmPerMeter, Cmd(1.f, true), false, C, Dt);
 					TestFalse(TEXT("negative-tuning finite"), Out.ContainsNaN());
-					TestFalse(TEXT("charge finite"), FMath::IsNaN(Drift.Charge));
+					TestFalse(TEXT("charge finite"), FMath::IsNaN(Drift.ChargeSeconds));
 					TestFalse(TEXT("boost finite"), FMath::IsNaN(Drift.BoostRemaining));
 				}
 			}

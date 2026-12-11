@@ -30,8 +30,8 @@ public:
 
 	/**
 	 * With a running view flow: game seconds from the round's end to the flow's next view (the ending), so the HUD's
-	 * closing plays first. 5 s is the closing's fade-out end (FadeOutStart + FadeOutTime of the HUD round end tuning).
+	 * end card plays first. 6.4 s covers the card's start delay (1 s) and its motion (5.35 s).
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Round", meta = (ClampMin = "0", Units = "s"))
-	float EndingViewDelayS = 5.f;
+	float EndingViewDelayS = 6.4f;
 };

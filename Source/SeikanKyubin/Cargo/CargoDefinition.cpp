@@ -19,6 +19,9 @@ void UCargoDefinition::ApplyTo(UStaticMeshComponent& Target, const float SizeSca
 	}
 	Target.SetStaticMesh(Mesh);
 	Target.SetRelativeScale3D(GetMeshScale(SizeScale));
+	// A star's point light is too far away to resolve a small part's shadow, so it falls on the cargo as blocks (as on
+	// the ship's parts).
+	Target.SetCastShadow(false);
 
 	Target.EmptyOverrideMaterials();
 	if (Material)
@@ -29,12 +32,6 @@ void UCargoDefinition::ApplyTo(UStaticMeshComponent& Target, const float SizeSca
 		}
 	}
 	ApplyColourTo(Target);
-
-	// M_Cargo draws its edges from the mesh's own box. The material's object bounds are the whole component's, which
-	// is every instance together on an instanced mesh, so the box is passed in: MeshBoundsMin at 5, MeshBoundsMax at 9.
-	const FBox MeshBox = Mesh->GetBoundingBox();
-	Target.SetCustomPrimitiveDataVector3(5, MeshBox.Min);
-	Target.SetCustomPrimitiveDataVector3(9, MeshBox.Max);
 }
 
 FVector UCargoDefinition::GetMeshScale(const float SizeScale) const
@@ -47,4 +44,5 @@ FVector UCargoDefinition::GetMeshScale(const float SizeScale) const
 void UCargoDefinition::ApplyColourTo(UPrimitiveComponent& Target) const
 {
 	Target.SetCustomPrimitiveDataVector3(1, FVector(Colour.R, Colour.G, Colour.B));
+	Target.SetCustomPrimitiveDataFloat(4, GlowBoost);
 }

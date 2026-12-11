@@ -52,18 +52,12 @@ namespace SKKBExpresswayLookDefaults
 	/** The float look numbers. */
 	inline const FFloatRow FloatRows[] =
 	{
-		// The warp gate: its dishes' tilt and the two glow slots' numbers. The spin is read every frame.
-		{ TEXT("WarpGateMeshOpeningRadiusCm"), 368.0, EGroup::WarpGate },
-		{ TEXT("WarpGateDishSpinDegS"), 20.0, EGroup::WarpGate },
-		{ TEXT("WarpGateDishTiltDeg"), 25.0, EGroup::WarpGate },
-		{ TEXT("WarpGateEnergyIntensity"), 2.0, EGroup::WarpGate },
-		{ TEXT("WarpGateLampIntensity"), 1.6, EGroup::WarpGate },
-		{ TEXT("WarpGatePulseAmount"), 0.25, EGroup::WarpGate },
-		{ TEXT("WarpGatePulseHz"), 0.5, EGroup::WarpGate },
+		// The warp gate: SM_NeonStarGateHK's clear opening radius.
+		{ TEXT("WarpGateMeshOpeningRadiusCm"), 371.41f, EGroup::WarpGate },
 		// The tunnel wall's placement numbers.
 		{ TEXT("TunnelOpacity"), 0.3, EGroup::Tunnel },
-		{ TEXT("TunnelGlow"), 1.5, EGroup::Tunnel },
-		{ TEXT("TunnelStreakDensity"), 0.25, EGroup::Tunnel },
+		{ TEXT("TunnelGlow"), 1.2, EGroup::Tunnel },
+		{ TEXT("TunnelStreakDensity"), 0.3, EGroup::Tunnel },
 		{ TEXT("TunnelSparkleDensity"), 1.0, EGroup::Tunnel },
 		// The funnel flare's shape: the exponent the tunnel mesh and the camera layer draw with.
 		{ TEXT("TunnelFunnelFlare"), 3.0, EGroup::Tunnel },
@@ -78,8 +72,6 @@ namespace SKKBExpresswayLookDefaults
 	/** The colour look numbers. */
 	inline const FColorRow ColorRows[] =
 	{
-		{ TEXT("WarpGateEnergyColor"), FLinearColor(0.0685f, 0.6584f, 0.6584f, 1.0f), EGroup::WarpGate },
-		{ TEXT("WarpGateLampColor"), FLinearColor(1.0f, 0.4793f, 0.0685f, 1.0f), EGroup::WarpGate },
 		{ TEXT("TunnelColorA"), FLinearColor(0.10f, 0.55f, 1.0f, 1.0f), EGroup::Tunnel },
 		{ TEXT("TunnelColorB"), FLinearColor(1.0f, 0.40f, 0.55f, 1.0f), EGroup::Tunnel },
 	};

@@ -60,4 +60,8 @@ namespace DestinationGuide
 	 */
 	SEIKANKYUBIN_API TOptional<FTarget> ChooseTarget(const FVector& From, TConstArrayView<FStopLocation> Candidates,
 		TConstArrayView<FExpresswayEnds> Expressways);
+
+	/** ChooseTarget's first waypoint for plain locations, which carry no stop. Unset when Destinations is empty. */
+	SEIKANKYUBIN_API TOptional<FVector> NextWaypoint(const FVector& From, TConstArrayView<FVector> Destinations,
+		TConstArrayView<FExpresswayEnds> Expressways);
 }

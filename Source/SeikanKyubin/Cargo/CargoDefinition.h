@@ -23,6 +23,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo")
 	FLinearColor Colour = FLinearColor(0.322794f, 1.f, 0.f);
 
+	/** Extra emissive on top of the material's glow, times the tinted base colour: custom primitive data 4. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo", meta = (ClampMin = "0"))
+	float GlowBoost = 0.f;
+
 	/** The planet colour this cargo is delivered to; None is never launched. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo")
 	EPlanetColour PlanetColour = EPlanetColour::None;
@@ -52,6 +56,6 @@ public:
 	/** The mesh component scale that draws the mesh's longest side at DisplayEdgeCm times SizeScale. */
 	FVector GetMeshScale(float SizeScale) const;
 
-	/** Writes Colour into Target's custom primitive data 1 to 3. */
+	/** Writes Colour into Target's custom primitive data 1 to 3 and GlowBoost into 4. */
 	void ApplyColourTo(UPrimitiveComponent& Target) const;
 };

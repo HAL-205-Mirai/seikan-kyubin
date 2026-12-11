@@ -3,6 +3,7 @@
 #include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoInstances.h"
 #include "Cargo/CargoRing.h"
+#include "Cargo/CargoSunLight.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LineBatchComponent.h"
 #include "DrawDebugHelpers.h"
@@ -215,11 +216,18 @@ void ACargoSourceActor::DrawCargo()
 	LiveCount = Live.Num();
 
 	TArray<FTransform> CargoTransforms;
+	FVector LocationSum = FVector::ZeroVector;
 	for (const FFloatingCargo* One : Live)
 	{
 		CargoTransforms.Add(One->GetMeshTransform());
+		LocationSum += CargoTransforms.Last().GetLocation();
 	}
 	CargoInstances::Draw(*CargoMesh, CargoTransforms);
+	if (!CargoTransforms.IsEmpty())
+	{
+		// The instances are in world space and the mesh sits at the origin, so the stars are weighed at their centre.
+		CargoSunLight::ApplySun(*CargoMesh, LocationSum / CargoTransforms.Num());
+	}
 }
 
 void ACargoSourceActor::Tick(const float DeltaSeconds)

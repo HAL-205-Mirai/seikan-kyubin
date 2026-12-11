@@ -44,12 +44,12 @@ DEBUG_TOOLS = {}
 # The distance the ship flew before the reset and how far from the spawn it came back; the reset event count.
 RESET = {}
 # The delegate counts and where each one came from: "reset", "contact" (and each contact in "contacts"), the drift
-# edges "drift_on" / "drift_off", and "boost" with the "boost_charge" it was granted with. Every event appends its
+# edges "drift_on" / "drift_off", and "boost" with the "boost_level" it was granted with. Every event appends its
 # kind to "order" in turn, so a check can read what led into the reset and what followed it.
 EVENTS = {}
 # The ship's effective tuning, read when the full-thrust phase starts.
 TUNING = {}
-# The delegate counts as each phase ended: phase -> {"drift_on", "drift_off", "boost", "boost_charge"}. The phase
+# The delegate counts as each phase ended: phase -> {"drift_on", "drift_off", "boost", "boost_level"}. The phase
 # checks read these, not the run's final counts: later drift phases legitimately add more of the same events.
 PHASE_ENDS = {}
 # The world frame time seen during the phases: {"min": ..., "max": ...} seconds.
@@ -69,7 +69,7 @@ PHASES = [
     ("level_again", 3.0, {}),
     ("full_thrust", 9.0, {"throttle": 1.0}),
     ("handbrake_straight", 0.5, {"throttle": 1.0, "handbrake": True}),   # braking toward the drift cap, slip 0: no drift
-    ("drift", 2.5, {"throttle": 1.0, "turn": 1.0, "handbrake": True}),   # full spin: slide, charge, camera banks
+    ("drift", 3.5, {"throttle": 1.0, "turn": 1.0, "handbrake": True}),   # full spin: slide, charge, camera banks
     ("drift_release", 0.5, {"throttle": 1.0}),             # the handbrake let go: the charge becomes the boost
     ("drift_settle", 7.0, {"throttle": 1.0}),              # the boost spent, the speed back to the top speed
     ("drift_for_block", 1.5, {"throttle": 1.0, "turn": 1.0, "handbrake": True}),   # drifting again, charge ~0.5
@@ -118,10 +118,10 @@ def _on_drift_changed(drifting):
     EVENTS[kind] = EVENTS.get(kind, 0) + 1
 
 
-def _on_drift_boost(charge):
+def _on_drift_boost(level):
     _record("boost")
     EVENTS["boost"] = EVENTS.get("boost", 0) + 1
-    EVENTS["boost_charge"] = charge
+    EVENTS["boost_level"] = level
 
 
 def _on_contact(contact):
@@ -157,7 +157,7 @@ def on_phase_end(name, pawn):
         "drift_on": EVENTS.get("drift_on", 0),
         "drift_off": EVENTS.get("drift_off", 0),
         "boost": EVENTS.get("boost", 0),
-        "boost_charge": EVENTS.get("boost_charge", 0.0),
+        "boost_level": EVENTS.get("boost_level", 0),
     }
 
 
@@ -229,6 +229,11 @@ def on_tick(name, pawn):
     track["visual_pitch"] = t.visual_pitch_deg
 
 
+def drift_level(drift_charge):
+    """The charge level 0-3 of a DriftCharge fraction, with the epsilon of FlightDriftState's Level."""
+    return math.floor(drift_charge * 3 + 1e-4)
+
+
 def evaluate(state):
     s = state["samples"]
     s["track"] = TRACK  # reported with the samples
@@ -291,7 +296,7 @@ def evaluate(state):
                                                                and s["drift"]["camera_roll"] > 13.0
                                                                and ends.get("drift", {}).get("drift_on", 0) == 1,
         "releasing_the_handbrake_boosts": ends.get("drift_release", {}).get("boost", 0) == 1
-                                           and ends.get("drift_release", {}).get("boost_charge", 0.0) > 0.9
+                                           and ends.get("drift_release", {}).get("boost_level", 0) == 3
                                            and ends.get("drift_release", {}).get("drift_off", 0) == 1
                                            and s["drift_release"]["speed"] > 230.0
                                            and s["drift_release"]["slip_deg"] < 5.0,
@@ -307,10 +312,10 @@ def evaluate(state):
                             and abs(s["stop"]["roll"]) < 3.0 and s["stop"]["ang_speed"] < 1.0
                             and abs(t["stop"]["visual_roll"]) < 2.0
                             and abs(t["stop"]["visual_pitch"]) < 2.0,
-        # A boost was due (the charge cleared DriftBoostMinCharge, 0.15, while drifting) and the block took it away: one
+        # A boost was due (the charge reached level 1, DriftCharge 1/3, while drifting) and the block took it away: one
         # drift end and no new boost across the blocked phase, the charge dropped and the handbrake silenced.
         "blocked_handbrake_cancels_the_drift_without_a_boost": s["drift_for_block"]["drifting"]
-                                                                and s["drift_for_block"]["drift_charge"] > 0.15
+                                                                and drift_level(s["drift_for_block"]["drift_charge"]) >= 1
                                                                 and ends.get("drift_blocked", {}).get("drift_off", 0)
                                                                     - ends.get("drift_for_block", {}).get("drift_off", 0) == 1
                                                                 and ends.get("drift_blocked", {}).get("boost", 0)

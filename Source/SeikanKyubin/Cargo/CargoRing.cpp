@@ -4,6 +4,7 @@
 #include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoInstances.h"
 #include "Cargo/CargoReceiverComponent.h"
+#include "Cargo/CargoSunLight.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -439,5 +440,6 @@ void ACargoRing::DrawCargo()
 		const TArray<FTransform>* Transforms = KindTransforms.Find(KindMesh.Key.Get());
 		const TArray<FTransform> None;
 		CargoInstances::Draw(*KindMesh.Value, Transforms ? *Transforms : None);
+		CargoSunLight::ApplySun(*KindMesh.Value, GetActorLocation());
 	}
 }

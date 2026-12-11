@@ -17,4 +17,7 @@ namespace SKKBHudSfx
 {
 	/** An empty slot gives the more general slot's sound; the Id stays the one of Sound's own slot. */
 	SEIKANKYUBIN_API FSKKBHudSfxSlot FindSlot(const USKKBSfxProfile& Profile, EHudSound Sound);
+
+	/** Requests Sound's slot of the settings' SFX profile through SKKBSfx::Play. */
+	SEIKANKYUBIN_API void Play(const UObject* WorldContext, EHudSound Sound);
 }

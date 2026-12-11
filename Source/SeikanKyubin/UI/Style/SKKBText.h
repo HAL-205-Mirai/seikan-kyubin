@@ -15,6 +15,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Appearance")
 	ESKKBTextRole Role = ESKKBTextRole::Action;
 
+	/** 0 keeps the role's size. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Appearance", meta=(ClampMin="0"))
+	int32 FontSizeOverride = 0;
+
 	virtual void SynchronizeProperties() override;
 
 #if WITH_EDITOR

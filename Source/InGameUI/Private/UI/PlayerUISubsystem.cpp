@@ -1,5 +1,6 @@
 #include "UI/PlayerUISubsystem.h"
 
+#include "Blueprint/UserWidget.h"
 #include "GameFramework/PlayerController.h"
 #include "UI/FlightHUDWidget.h"
 #include "UI/HudMockDataSource.h"
@@ -12,6 +13,7 @@ namespace
 	/** Under the pause menu (100), which the player controller adds to the viewport. */
 	constexpr int32 RootViewportZOrder = 5;
 	constexpr int32 HudLayerZOrder = 0;
+	constexpr int32 RevampHudLayerZOrder = 1;
 }
 
 void UPlayerUISubsystem::Deinitialize()
@@ -87,11 +89,31 @@ void UPlayerUISubsystem::CreateRootFor(APlayerController* PlayerController)
 		UE_LOG(LogInGameUI, Error, TEXT("DataSourceClass '%s' does not load; the HUD shows stub values."), *DataSourceClass.ToString());
 	}
 	Root->AddLayer(Hud, HudLayerZOrder);
+	FlightHud = Hud;
+
+	if (!RevampHudClass.IsNull())
+	{
+		if (const TSubclassOf<UUserWidget> LoadedRevampClass = RevampHudClass.LoadSynchronous())
+		{
+			RevampHud = CreateWidget<UUserWidget>(PlayerController, LoadedRevampClass);
+		}
+		if (RevampHud)
+		{
+			Root->AddLayer(RevampHud, RevampHudLayerZOrder);
+			RevampHud->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			UE_LOG(LogInGameUI, Error, TEXT("RevampHudClass '%s' does not load or create; only the round HUD is shown."), *RevampHudClass.ToString());
+		}
+	}
 	UE_LOG(LogInGameUI, Log, TEXT("UI root %s with HUD %s created for %s."), *LoadedRootClass->GetName(), *LoadedHudClass->GetName(), *PlayerController->GetName());
 }
 
 void UPlayerUISubsystem::RemoveRoot()
 {
+	FlightHud = nullptr;
+	RevampHud = nullptr;
 	if (Root)
 	{
 		Root->RemoveFromParent();

@@ -91,8 +91,7 @@ void USKKBShipSfxComponent::BeginPlay()
 
 void USKKBShipSfxComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	StopLoops();
-	StepWorldLoops(false);
+	StopAllLoopsAtEndPlay();
 	if (AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetOwner()))
 	{
 		Ship->OnAfterburnerChanged.RemoveDynamic(this, &USKKBShipSfxComponent::HandleAfterburnerChanged);
@@ -402,6 +401,40 @@ void USKKBShipSfxComponent::StepWorldLoops(bool bInGameplayView)
 	StepWorldLoopSet(Profile.Environment.SiteLoop, SKKB_SFX_ID(Environment, SiteLoop), WorldLoops.Site, bInGameplayView, Always);
 }
 
+void USKKBShipSfxComponent::StopWorldLoopSet(FName Id, FSKKBWorldLoopSet& Set)
+{
+	for (TPair<TWeakObjectPtr<USceneComponent>, FSKKBSfxLoopVoice>& Source : Set.Sources)
+	{
+		SKKBSfx::StopLoopAttached(Source.Value);
+	}
+	Set.Sources.Reset();
+	if (Set.bOn)
+	{
+		Set.bOn = false;
+		SKKBSfx::AnnounceLoopSet(FSKKBSfxLoop(), Id, false, 0);
+	}
+}
+
+void USKKBShipSfxComponent::StopAllLoopsAtEndPlay()
+{
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, EngineLoop), Voices.Engine);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, WindLoop), Voices.Wind);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, AfterburnerLoop), Voices.Afterburner);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, DriftLoop), Voices.Drift);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, BrakeLoop), Voices.Brake);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Contact, SlideLoop), Voices.Slide);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Score, ComboLowLoop), Voices.ComboLow);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Expressway, RideLoop), Voices.ExpresswayRide);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Contact, BoundaryWarningLoop), Voices.BoundaryWarning);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Cargo, AbsorbLoop), Voices.CargoAbsorb);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Environment, FogLoop), Voices.Fog);
+	StopWorldLoopSet(SKKB_SFX_ID(GateShot, GateHumLoop), WorldLoops.ShootingGate);
+	StopWorldLoopSet(SKKB_SFX_ID(Expressway, GateHumLoop), WorldLoops.ExpresswayGate);
+	StopWorldLoopSet(SKKB_SFX_ID(Environment, PlanetRingLoop), WorldLoops.PlanetRing);
+	StopWorldLoopSet(SKKB_SFX_ID(Environment, StarLoop), WorldLoops.Star);
+	StopWorldLoopSet(SKKB_SFX_ID(Environment, SiteLoop), WorldLoops.Site);
+}
+
 bool USKKBShipSfxComponent::IsInsideAnyFog(const FVector& Location)
 {
 	FogAreas.RemoveAll([](const TWeakObjectPtr<ASeparatorFogArea>& Area) { return !Area.IsValid(); });
@@ -516,7 +549,7 @@ void USKKBShipSfxComponent::HandleDriftChanged(bool bDrifting)
 	}
 }
 
-void USKKBShipSfxComponent::HandleDriftBoost(float Charge)
+void USKKBShipSfxComponent::HandleDriftBoost(int32 Level)
 {
 	SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Ship, DriftBoost);
 }

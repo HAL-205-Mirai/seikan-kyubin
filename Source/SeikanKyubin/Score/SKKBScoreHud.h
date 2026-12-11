@@ -5,15 +5,9 @@
 struct FHudFrameInput;
 class USKKBScoreComponent;
 
-/**
- * The score's side of the HUD gather. FillFrame is the notice queue's single consumer: it takes the queue and never
- * changes the score.
- */
+/** The score's side of the legacy HUD gather. It reads the live snapshot and never touches the notice queue or the score. */
 namespace SKKBScoreHud
 {
-	/**
-	 * One gather: takes up to the first settle or reset, then copies that boundary's coherent snapshot into Out, and
-	 * maps the notices to the HUD's event lines, settle and reset flags.
-	 */
-	void FillFrame(USKKBScoreComponent& Score, FHudFrameInput& Out);
+	/** Copies the live snapshot into Out. Events, settles and resets are the notice queue's, which the new HUD reads. */
+	void FillFrame(const USKKBScoreComponent& Score, FHudFrameInput& Out);
 }
