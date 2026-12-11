@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-10 21:47\n"
-"PO-Revision-Date: 2026-12-10 21:47\n"
+"POT-Creation-Date: 2026-12-11 01:18\n"
+"PO-Revision-Date: 2026-12-11 01:18\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -418,27 +418,6 @@ msgstr "配送：BasePoints は点数×連鎖数 n です。倍率の増分と�
 msgctxt "UObjectToolTips,SKKBScoreParams:DeliveryRuleFailedScale"
 msgid "Multiplies a delivery's base points when its cargo's rule failed (冷凍便 kept too slow), factor."
 msgstr ""
-
-#. Key:	SKKBShipTuning:DishPitchMaxDeg
-#. SourceLocation:	Meta-data for key ToolTip of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key ToolTip of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchMaxDeg"
-msgid "Radar: the highest angle of the dish's up/down sweep, deg above horizontal (0 = level); above 68 the dish hits the yoke."
-msgstr "レーダー：上下の首振りが一番上になる角度（水平から上向きの角度、度。0 で水平）。68 を超えるとディッシュが支柱に当たります。"
-
-#. Key:	SKKBShipTuning:DishPitchMinDeg
-#. SourceLocation:	Meta-data for key ToolTip of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key ToolTip of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchMinDeg"
-msgid "Radar: the lowest angle of the dish's up/down sweep, deg above horizontal (0 = level)."
-msgstr "レーダー：上下の首振りが一番下になる角度（水平から上向きの角度、度。0 で水平）。"
-
-#. Key:	SKKBShipTuning:DishPitchPeriodS
-#. SourceLocation:	Meta-data for key ToolTip of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key ToolTip of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchPeriodS"
-msgid "Radar: how long the dish's up/down sweep takes, lowest to highest and back, s."
-msgstr "レーダー：上下の首振りが一番下から一番上へ行って戻るまでの時間（秒）。"
 
 #. Key:	SKKBShipTuning:DishYawSpeedDegS
 #. SourceLocation:	Meta-data for key ToolTip of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-10 21:47\n"
-"PO-Revision-Date: 2026-12-10 21:47\n"
+"POT-Creation-Date: 2026-12-11 01:18\n"
+"PO-Revision-Date: 2026-12-11 01:18\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -418,27 +418,6 @@ msgstr "Delivery: BasePoints is points times the chain count n, plus its multipl
 msgctxt "UObjectToolTips,SKKBScoreParams:DeliveryRuleFailedScale"
 msgid "Multiplies a delivery's base points when its cargo's rule failed (冷凍便 kept too slow), factor."
 msgstr "Multiplies a delivery's base points when its cargo's rule failed (冷凍便 kept too slow), factor."
-
-#. Key:	SKKBShipTuning:DishPitchMaxDeg
-#. SourceLocation:	Meta-data for key ToolTip of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key ToolTip of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchMaxDeg"
-msgid "Radar: the highest angle of the dish's up/down sweep, deg above horizontal (0 = level); above 68 the dish hits the yoke."
-msgstr "Radar: the highest angle of the dish's up/down sweep, deg above horizontal (0 = level); above 68 the dish hits the yoke."
-
-#. Key:	SKKBShipTuning:DishPitchMinDeg
-#. SourceLocation:	Meta-data for key ToolTip of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key ToolTip of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchMinDeg"
-msgid "Radar: the lowest angle of the dish's up/down sweep, deg above horizontal (0 = level)."
-msgstr "Radar: the lowest angle of the dish's up/down sweep, deg above horizontal (0 = level)."
-
-#. Key:	SKKBShipTuning:DishPitchPeriodS
-#. SourceLocation:	Meta-data for key ToolTip of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key ToolTip of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchPeriodS"
-msgid "Radar: how long the dish's up/down sweep takes, lowest to highest and back, s."
-msgstr "Radar: how long the dish's up/down sweep takes, lowest to highest and back, s."
 
 #. Key:	SKKBShipTuning:DishYawSpeedDegS
 #. SourceLocation:	Meta-data for key ToolTip of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

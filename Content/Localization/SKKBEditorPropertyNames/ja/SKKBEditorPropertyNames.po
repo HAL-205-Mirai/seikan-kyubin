@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-12-10 21:47\n"
-"PO-Revision-Date: 2026-12-10 21:47\n"
+"POT-Creation-Date: 2026-12-11 01:18\n"
+"PO-Revision-Date: 2026-12-11 01:18\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -495,27 +495,6 @@ msgstr "配送"
 msgctxt "UObjectDisplayNames,SKKBScoreParams:DeliveryRuleFailedScale"
 msgid "Delivery Rule Failed Scale"
 msgstr ""
-
-#. Key:	SKKBShipTuning:DishPitchMaxDeg
-#. SourceLocation:	Meta-data for key DisplayName of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key DisplayName of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectDisplayNames,SKKBShipTuning:DishPitchMaxDeg"
-msgid "Dish Pitch Max Deg"
-msgstr "レーダーの最大仰角"
-
-#. Key:	SKKBShipTuning:DishPitchMinDeg
-#. SourceLocation:	Meta-data for key DisplayName of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key DisplayName of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectDisplayNames,SKKBShipTuning:DishPitchMinDeg"
-msgid "Dish Pitch Min Deg"
-msgstr "レーダーの最小仰角"
-
-#. Key:	SKKBShipTuning:DishPitchPeriodS
-#. SourceLocation:	Meta-data for key DisplayName of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key DisplayName of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectDisplayNames,SKKBShipTuning:DishPitchPeriodS"
-msgid "Dish Pitch Period S"
-msgstr "レーダーの上下首振り周期"
 
 #. Key:	SKKBShipTuning:DishYawSpeedDegS
 #. SourceLocation:	Meta-data for key DisplayName of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
