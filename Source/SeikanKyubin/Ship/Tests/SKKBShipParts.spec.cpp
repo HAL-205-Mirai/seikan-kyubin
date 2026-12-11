@@ -360,6 +360,58 @@ void FSKKBShipPartsSpec::Define()
 		}
 	});
 
+	It("gives each part a hidden shadow-only copy on lighting channel 2", [this]()
+	{
+		UStaticMesh* Hull = MakeHull(TEXT("ShadowHull"));
+		UStaticMesh* DishBase = MakeDishBase(TEXT("ShadowDishBase"));
+		UStaticMesh* WingLeft = CopyCube(TEXT("ShadowWingLeft"));
+		UStaticMesh* Dish = CopyCube(TEXT("ShadowDish"));
+		USKKBShipTuning* Tuning = MakeTuning();
+		// The right wing stays empty: its copy has no mesh either.
+		ASKKBShipPawn* Ship = SpawnWithParts(Hull, WingLeft, nullptr, DishBase, Dish, Tuning);
+		if (!TestNotNull(TEXT("ship spawned"), Ship))
+		{
+			return;
+		}
+
+		for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+		{
+			const ESKKBShipPart Part = static_cast<ESKKBShipPart>(Index);
+			const UStaticMeshComponent* PartComponent = Ship->GetPartComponent(Part);
+			const FString Label = FString::Printf(TEXT("part %d"), Index);
+			if (!TestNotNull(*Label, PartComponent))
+			{
+				continue;
+			}
+			const FLightingChannels& PartChannels = PartComponent->LightingChannels;
+			TestTrue(*(Label + TEXT(" is on channels 0 and 1, not 2")), PartChannels.bChannel0 && PartChannels.bChannel1 && !PartChannels.bChannel2);
+			TestFalse(*(Label + TEXT(" casts no shadow itself")), static_cast<bool>(PartComponent->CastShadow));
+
+			const UStaticMeshComponent* Copy = nullptr;
+			for (const USceneComponent* Child : PartComponent->GetAttachChildren())
+			{
+				if (Child->GetName().EndsWith(TEXT("ShadowCopy")))
+				{
+					Copy = Cast<UStaticMeshComponent>(Child);
+				}
+			}
+			if (!TestNotNull(*(Label + TEXT(" has a shadow copy on it")), Copy))
+			{
+				continue;
+			}
+			const FLightingChannels& CopyChannels = Copy->LightingChannels;
+			TestTrue(*(Label + TEXT(" copy is on channels 1 and 2, not 0")), !CopyChannels.bChannel0 && CopyChannels.bChannel1 && CopyChannels.bChannel2);
+			TestFalse(*(Label + TEXT(" copy is hidden")), Copy->IsVisible());
+			TestTrue(*(Label + TEXT(" copy casts a hidden shadow")), static_cast<bool>(Copy->bCastHiddenShadow) && static_cast<bool>(Copy->CastShadow));
+			TestTrue(*(Label + TEXT(" copy shows its part's mesh")), Copy->GetStaticMesh() == Ship->GetPartMesh(Part));
+			TestTrue(*(Label + TEXT(" copy has no collision")), Copy->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+			TestFalse(*(Label + TEXT(" copy generates no overlap events")), Copy->GetGenerateOverlapEvents());
+			TestFalse(*(Label + TEXT(" copy takes no part in indirect lighting")), static_cast<bool>(Copy->bAffectDynamicIndirectLighting));
+			TestFalse(*(Label + TEXT(" copy takes no part in distance field lighting")), static_cast<bool>(Copy->bAffectDistanceFieldLighting));
+		}
+		TestNull(TEXT("the empty right wing's copy has no mesh"), Ship->GetPartMesh(ESKKBShipPart::WingRight));
+	});
+
 	It("sizes the whole model", [this]()
 	{
 		UStaticMesh* Hull = MakeHull(TEXT("BoundsHull"));

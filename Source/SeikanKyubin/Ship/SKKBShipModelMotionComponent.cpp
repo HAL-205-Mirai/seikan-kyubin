@@ -8,9 +8,6 @@
 
 namespace
 {
-	/** The dish's yoke: above this pitch it hits the yoke, so the tuning's limits are clamped here. */
-	constexpr float SKKBMotionDishPitchLimitDeg = 68.f;
-
 	/** The details panel's range for the spring's two fields; a hand-edited asset is clamped to the same range. */
 	constexpr float SKKBMotionWingFrequencyMinHz = 0.1f;
 	constexpr float SKKBMotionWingFrequencyMaxHz = 10.f;
@@ -27,12 +24,6 @@ namespace
 	float SKKBMotionClamp(const float Value, const float Min, const float Max)
 	{
 		return FMath::IsFinite(Value) ? FMath::Clamp(Value, Min, Max) : Min;
-	}
-
-	/** The pitch limits stay inside the yoke's range; the details panel clamps, but a hand-edited asset may not. */
-	float SKKBMotionDishPitchDeg(const float Value)
-	{
-		return FMath::IsFinite(Value) ? FMath::Clamp(Value, 0.f, SKKBMotionDishPitchLimitDeg) : 0.f;
 	}
 }
 
@@ -98,26 +89,15 @@ void USKKBShipModelMotionComponent::StepMotion(const float Dt)
 		StepWing(Side, RootWorld, Up, Dt, Params);
 	}
 
-	// The radar's phase advances with the game even while both its parts are empty; only its parts' rotations skip.
+	// The radar's phase advances with the game even while the base's mesh is empty; only the rotation write skips.
 	RadarTimeS += static_cast<double>(Dt);
 	const float YawSpeedDegS = FMath::IsFinite(Numbers->DishYawSpeedDegS) ? Numbers->DishYawSpeedDegS : 0.f;
-	const float PitchPeriodS = FMath::IsFinite(Numbers->DishPitchPeriodS) ? Numbers->DishPitchPeriodS : 0.f;
 	DishYawDeg = SKKBDishMotion::YawDeg(RadarTimeS, YawSpeedDegS);
-	DishPitchDeg = SKKBDishMotion::PitchDeg(RadarTimeS, SKKBMotionDishPitchDeg(Numbers->DishPitchMinDeg),
-		SKKBMotionDishPitchDeg(Numbers->DishPitchMaxDeg), PitchPeriodS);
 	if (UStaticMeshComponent* DishBaseComponent = Ship->GetPartComponent(ESKKBShipPart::DishBase))
 	{
 		if (Ship->GetPartMesh(ESKKBShipPart::DishBase))
 		{
 			DishBaseComponent->SetRelativeRotation(FRotator(0.f, DishYawDeg, 0.f));
-		}
-	}
-	if (UStaticMeshComponent* DishComponent = Ship->GetPartComponent(ESKKBShipPart::Dish))
-	{
-		if (Ship->GetPartMesh(ESKKBShipPart::Dish))
-		{
-			// UE positive roll sends +Y toward -Z, and the dish faces +Y: raising the dish is a negative roll.
-			DishComponent->SetRelativeRotation(FRotator(0.f, 0.f, -DishPitchDeg));
 		}
 	}
 
@@ -217,9 +197,4 @@ int64 USKKBShipModelMotionComponent::GetStepCount() const
 float USKKBShipModelMotionComponent::GetDishYawDeg() const
 {
 	return DishYawDeg;
-}
-
-float USKKBShipModelMotionComponent::GetDishPitchDeg() const
-{
-	return DishPitchDeg;
 }

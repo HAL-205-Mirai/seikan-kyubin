@@ -463,8 +463,7 @@ void FSKKBEditorTextSpec::Define()
 		const TCHAR* const ScoutFields[] = {
 			TEXT("WingSwingMaxDeg"), TEXT("WingSwingGainDegPerMs2"),
 			TEXT("WingSwingFrequencyHz"), TEXT("WingSwingDampingRatio"),
-			TEXT("DishYawSpeedDegS"), TEXT("DishPitchMinDeg"), TEXT("DishPitchMaxDeg"),
-			TEXT("DishPitchPeriodS"),
+			TEXT("DishYawSpeedDegS"),
 			TEXT("GlowThrusterIntensity"), TEXT("GlowNoseLensIntensity"),
 			TEXT("GlowCanopyIntensity"), TEXT("GlowFeedBallIntensity")
 		};

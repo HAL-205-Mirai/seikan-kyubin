@@ -19,14 +19,14 @@ namespace
 		FVector Max;
 	};
 
-	/** The scout meshes, with the bounds decoded from the source glbs (within 1 cm). */
+	/** The scout meshes, with the bounds Tools/Ship/SplitScoutGlb.py prints for the part glbs (within 1 cm). */
 	const FSKKBScoutAssetsSpecMesh GSKKBScoutAssetsSpecMeshes[] =
 	{
-		{ TEXT("SM_SKKBScoutHull"), FVector(-159.6, -496.0, 0.0), FVector(159.6, 543.0, 435.6) },
-		{ TEXT("SM_SKKBScoutWingLeft"), FVector(0.0, -175.0, -52.3), FVector(598.5, 105.0, 10.9) },
-		{ TEXT("SM_SKKBScoutWingRight"), FVector(-598.5, -175.0, -52.3), FVector(0.0, 105.0, 10.9) },
+		{ TEXT("SM_SKKBScoutHull"), FVector(-157.7, -496.0, 0.0), FVector(154.1, 543.0, 435.6) },
+		{ TEXT("SM_SKKBScoutWingLeft"), FVector(-59.9, -177.7, -52.3), FVector(598.5, 112.8, 11.2) },
+		{ TEXT("SM_SKKBScoutWingRight"), FVector(-598.5, -177.7, -52.3), FVector(59.9, 112.8, 11.2) },
 		{ TEXT("SM_SKKBScoutDishBase"), FVector(-46.0, -46.0, 0.0), FVector(46.0, 46.0, 65.0) },
-		{ TEXT("SM_SKKBScoutDish"), FVector(-103.0, -66.1, -32.4), FVector(103.0, 100.2, 114.1) },
+		{ TEXT("SM_SKKBScoutDish"), FVector(-103.0, -70.3, -36.0), FVector(103.0, 104.4, 114.1) },
 	};
 
 	UStaticMesh* SKKBScoutAssetsSpecLoadMesh(const TCHAR* Name)
@@ -118,40 +118,42 @@ void FSKKBScoutAssetsSpec::Define()
 		}
 	});
 
-	It("uses the vertex colour material and the glow instances", [this]()
+	It("uses the surface instances and the glow instances", [this]()
 	{
-		const TCHAR* VertexColorName = TEXT("M_SKKBPolyforkVertexColor");
-		const TCHAR* GlowName = TEXT("M_SKKBShipGlow");
-		UMaterialInterface* VertexColor = SKKBScoutAssetsSpecLoadMaterial(VertexColorName);
-		UMaterialInterface* Glow = SKKBScoutAssetsSpecLoadMaterial(GlowName);
-		if (!TestNotNull(TEXT("M_SKKBPolyforkVertexColor (run the scout import, #51)"), VertexColor)
+		UMaterialInterface* Surface = SKKBScoutAssetsSpecLoadMaterial(TEXT("M_SKKBScoutSurface"));
+		UMaterialInterface* Glow = SKKBScoutAssetsSpecLoadMaterial(TEXT("M_SKKBShipGlow"));
+		if (!TestNotNull(TEXT("M_SKKBScoutSurface"), Surface)
 			|| !TestNotNull(TEXT("M_SKKBShipGlow (run the scout import, #51)"), Glow))
 		{
 			return;
 		}
 
 		// The five scout meshes are imported as Nanite: without bUsedWithNanite on the parent materials, PIE logs
-		// "missing bUsedWithNanite=True" and the game draws the default material instead of the vertex colours
-		// and the glow. The instances inherit the flag from M_SKKBShipGlow.
-		TestTrue(TEXT("M_SKKBPolyforkVertexColor is used with Nanite"), SKKBScoutAssetsSpecUsesNanite(VertexColor));
+		// "missing bUsedWithNanite=True" and the game draws the default material. The instances inherit the flag.
+		TestTrue(TEXT("M_SKKBScoutSurface is used with Nanite"), SKKBScoutAssetsSpecUsesNanite(Surface));
 		TestTrue(TEXT("M_SKKBShipGlow is used with Nanite"), SKKBScoutAssetsSpecUsesNanite(Glow));
 
-		// The interface the runtime writes: the parent exposes Color (the instances' colours) and the scalar
-		// Intensity (the tuning's brightness written over the preview), and its emissive is Color x Intensity.
-		// A rebuild that dropped either parameter would leave every other test green while the glow died.
-		if (UMaterial* GlowParent = Cast<UMaterial>(Glow))
+		// The interface the runtime writes: both parents expose Color (the instances' colours) and the scalar
+		// Intensity (the tuning's brightness written over the preview). A rebuild that dropped either parameter
+		// would leave every other test green while the glow died.
+		for (UMaterialInterface* GlowWritten : { Surface, Glow })
 		{
-			TArray<FMaterialParameterInfo> ScalarInfo;
-			TArray<FGuid> ScalarIds;
-			GlowParent->GetAllScalarParameterInfo(ScalarInfo, ScalarIds);
-			TestTrue(TEXT("M_SKKBShipGlow exposes the scalar Intensity"), ScalarInfo.ContainsByPredicate(
-				[](const FMaterialParameterInfo& Info) { return Info.Name == FName(TEXT("Intensity")); }));
+			if (UMaterial* Parent = Cast<UMaterial>(GlowWritten))
+			{
+				TArray<FMaterialParameterInfo> ScalarInfo;
+				TArray<FGuid> ScalarIds;
+				Parent->GetAllScalarParameterInfo(ScalarInfo, ScalarIds);
+				TestTrue(*FString::Printf(TEXT("%s exposes the scalar Intensity"), *Parent->GetName()),
+					ScalarInfo.ContainsByPredicate(
+						[](const FMaterialParameterInfo& Info) { return Info.Name == FName(TEXT("Intensity")); }));
 
-			TArray<FMaterialParameterInfo> VectorInfo;
-			TArray<FGuid> VectorIds;
-			GlowParent->GetAllVectorParameterInfo(VectorInfo, VectorIds);
-			TestTrue(TEXT("M_SKKBShipGlow exposes the vector Color"), VectorInfo.ContainsByPredicate(
-				[](const FMaterialParameterInfo& Info) { return Info.Name == FName(TEXT("Color")); }));
+				TArray<FMaterialParameterInfo> VectorInfo;
+				TArray<FGuid> VectorIds;
+				Parent->GetAllVectorParameterInfo(VectorInfo, VectorIds);
+				TestTrue(*FString::Printf(TEXT("%s exposes the vector Color"), *Parent->GetName()),
+					VectorInfo.ContainsByPredicate(
+						[](const FMaterialParameterInfo& Info) { return Info.Name == FName(TEXT("Color")); }));
+			}
 		}
 
 		/** A mesh's slot count. */
@@ -162,11 +164,29 @@ void FSKKBScoutAssetsSpec::Define()
 		};
 		const FSKKBScoutAssetsSpecSlotCount SlotCounts[] =
 		{
-			{ TEXT("SM_SKKBScoutHull"), 4 },
-			{ TEXT("SM_SKKBScoutWingLeft"), 1 },
-			{ TEXT("SM_SKKBScoutWingRight"), 1 },
+			{ TEXT("SM_SKKBScoutHull"), 9 },
+			{ TEXT("SM_SKKBScoutWingLeft"), 3 },
+			{ TEXT("SM_SKKBScoutWingRight"), 3 },
 			{ TEXT("SM_SKKBScoutDishBase"), 1 },
-			{ TEXT("SM_SKKBScoutDish"), 2 },
+			{ TEXT("SM_SKKBScoutDish"), 4 },
+		};
+		/** A non-glow slot name, the surface instance every mesh uses for it, and that instance's parent. The model
+		 *  carries no colour: each slot's colour is its own instance's Tint, and a child keeps its parent's surface values. */
+		struct FSKKBScoutAssetsSpecSurfaceSlot
+		{
+			const TCHAR* Slot;
+			const TCHAR* Instance;
+			const TCHAR* Parent;
+		};
+		const FSKKBScoutAssetsSpecSurfaceSlot SurfaceSlots[] =
+		{
+			{ TEXT("M_Hull"), TEXT("MI_SKKBScoutHull"), TEXT("M_SKKBScoutSurface") },
+			{ TEXT("M_HullShade"), TEXT("MI_SKKBScoutHullShade"), TEXT("MI_SKKBScoutHull") },
+			{ TEXT("M_Engine"), TEXT("MI_SKKBScoutMetal"), TEXT("M_SKKBScoutSurface") },
+			{ TEXT("M_Vent"), TEXT("MI_SKKBScoutVent"), TEXT("MI_SKKBScoutMetal") },
+			{ TEXT("M_Panel"), TEXT("MI_SKKBScoutPlastic"), TEXT("M_SKKBScoutSurface") },
+			{ TEXT("M_Dish"), TEXT("MI_SKKBScoutDish"), TEXT("MI_SKKBScoutPlastic") },
+			{ TEXT("M_Accent"), TEXT("MI_SKKBScoutAccent"), TEXT("MI_SKKBScoutPlastic") },
 		};
 		for (const FSKKBScoutAssetsSpecSlotCount& Row : SlotCounts)
 		{
@@ -177,27 +197,43 @@ void FSKKBScoutAssetsSpec::Define()
 			}
 			const TArray<FStaticMaterial>& Slots = Mesh->GetStaticMaterials();
 			TestEqual(*FString::Printf(TEXT("%s's material slots"), Row.Mesh), Slots.Num(), Row.Count);
-			if (Slots.Num() > 0)
-			{
-				TestEqual(*FString::Printf(TEXT("%s's slot 0 is M_SKKBPolyforkVertexColor"), Row.Mesh),
-					SKKBScoutAssetsSpecPath(Slots[0].MaterialInterface.Get()), SKKBScoutAssetsSpecPath(VertexColor));
-			}
 			for (int32 SlotIndex = 0; SlotIndex < Slots.Num(); ++SlotIndex)
 			{
 				UMaterialInterface* SlotMaterial = Slots[SlotIndex].MaterialInterface.Get();
 				TestTrue(*FString::Printf(TEXT("%s's slot %d (%s) is used with Nanite"),
 					Row.Mesh, SlotIndex, *SKKBScoutAssetsSpecPath(SlotMaterial)),
 					SKKBScoutAssetsSpecUsesNanite(SlotMaterial));
+				for (const FSKKBScoutAssetsSpecSurfaceSlot& SurfaceSlot : SurfaceSlots)
+				{
+					if (Slots[SlotIndex].MaterialSlotName != FName(SurfaceSlot.Slot))
+					{
+						continue;
+					}
+					UMaterialInstanceConstant* Instance = Cast<UMaterialInstanceConstant>(
+						SKKBScoutAssetsSpecLoadMaterial(SurfaceSlot.Instance));
+					if (TestNotNull(SurfaceSlot.Instance, Instance))
+					{
+						TestEqual(*FString::Printf(TEXT("%s's %s slot"), Row.Mesh, SurfaceSlot.Slot),
+							SKKBScoutAssetsSpecPath(SlotMaterial), SKKBScoutAssetsSpecPath(Instance));
+						TestEqual(*FString::Printf(TEXT("%s's parent"), SurfaceSlot.Instance),
+							SKKBScoutAssetsSpecPath(Instance->Parent.Get()),
+							SKKBScoutAssetsSpecPath(SKKBScoutAssetsSpecLoadMaterial(SurfaceSlot.Parent)));
+						TestTrue(*FString::Printf(TEXT("%s sets its own Tint"), SurfaceSlot.Instance),
+							Instance->VectorParameterValues.ContainsByPredicate([](const FVectorParameterValue& Value)
+								{ return Value.ParameterInfo.Name == FName(TEXT("Tint")); }));
+					}
+				}
 			}
 		}
 
-		/** A glow slot: the mesh and slot name the import must keep, the instance that must fill it, its colour and
-		 *  the instance's own preview Intensity (the tuning's start values replace it in play). */
+		/** A glow slot: the mesh and slot name the import must keep, the instance that must fill it and its parent,
+		 *  its colour and the instance's own preview Intensity (the tuning's start values replace it in play). */
 		struct FSKKBScoutAssetsSpecGlowSlot
 		{
 			const TCHAR* Mesh;
 			const TCHAR* Slot;
 			const TCHAR* Instance;
+			UMaterialInterface* Parent;
 			uint8 Red;
 			uint8 Green;
 			uint8 Blue;
@@ -205,10 +241,10 @@ void FSKKBScoutAssetsSpec::Define()
 		};
 		const FSKKBScoutAssetsSpecGlowSlot GlowSlots[] =
 		{
-			{ TEXT("SM_SKKBScoutHull"), TEXT("M_Thruster"), TEXT("MI_SKKBScoutThruster"), 0xff, 0xb8, 0x4a, 2.f },
-			{ TEXT("SM_SKKBScoutHull"), TEXT("M_NoseLens"), TEXT("MI_SKKBScoutNoseLens"), 0xbf, 0xf4, 0xff, 2.f },
-			{ TEXT("SM_SKKBScoutHull"), TEXT("M_CanopyGlass"), TEXT("MI_SKKBScoutCanopy"), 0x7f, 0xf0, 0xff, 1.f },
-			{ TEXT("SM_SKKBScoutDish"), TEXT("M_FeedBall"), TEXT("MI_SKKBScoutFeedBall"), 0xff, 0x4d, 0x4d, 2.f },
+			{ TEXT("SM_SKKBScoutHull"), TEXT("M_Thruster"), TEXT("MI_SKKBScoutThruster"), Glow, 0xff, 0xb8, 0x4a, 2.f },
+			{ TEXT("SM_SKKBScoutHull"), TEXT("M_NoseLens"), TEXT("MI_SKKBScoutNoseLens"), Glow, 0xbf, 0xf4, 0xff, 2.f },
+			{ TEXT("SM_SKKBScoutHull"), TEXT("M_CanopyGlass"), TEXT("MI_SKKBScoutCanopy"), Surface, 0x7f, 0x8d, 0xe5, 1.f },
+			{ TEXT("SM_SKKBScoutDish"), TEXT("M_FeedBall"), TEXT("MI_SKKBScoutFeedBall"), Glow, 0xff, 0x4d, 0x4d, 2.f },
 		};
 		for (const FSKKBScoutAssetsSpecGlowSlot& Row : GlowSlots)
 		{
@@ -237,7 +273,7 @@ void FSKKBScoutAssetsSpec::Define()
 				}
 			}
 			TestEqual(*FString::Printf(TEXT("%s's parent"), Row.Instance),
-				SKKBScoutAssetsSpecPath(Instance->Parent.Get()), SKKBScoutAssetsSpecPath(Glow));
+				SKKBScoutAssetsSpecPath(Instance->Parent.Get()), SKKBScoutAssetsSpecPath(Row.Parent));
 			const FLinearColor ExpectedColor = FLinearColor::FromSRGBColor(FColor(Row.Red, Row.Green, Row.Blue, 255));
 			FLinearColor ActualColor = FLinearColor(ForceInit);
 			bool bFoundColor = false;

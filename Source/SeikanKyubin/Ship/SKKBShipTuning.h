@@ -187,18 +187,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion")
 	float DishYawSpeedDegS;
 
-	/** Radar: the lowest angle of the dish's up/down sweep, deg above horizontal (0 = level). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0", ClampMax = "68"))
-	float DishPitchMinDeg;
-
-	/** Radar: the highest angle of the dish's up/down sweep, deg above horizontal (0 = level); above 68 the dish hits the yoke. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0", ClampMax = "68"))
-	float DishPitchMaxDeg;
-
-	/** Radar: how long the dish's up/down sweep takes, lowest to highest and back, s. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion", meta = (ClampMin = "0.1"))
-	float DishPitchPeriodS;
-
 	/** Glow: the thruster's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowThrusterIntensity;

@@ -141,7 +141,8 @@ FSKKBShipLightRigFrame FSKKBShipLightRig::Step(const FSKKBShipLightRigInput& In,
 
 	Frame.Key.DirectionToLight = TransitionAlpha < 1.f ? TurnOverUp(FromDirection, TargetDirection, Eased) : TargetDirection;
 	Frame.Key.Color = TransitionAlpha < 1.f ? FMath::Lerp(FromColor, TargetColor, Eased) : TargetColor;
-	const float KeyLuminance = FMath::Max(Settings.Key.MinLux, Settings.Key.TargetLux - Frame.StarLuminance);
+	const float StarLuminanceOnShip = In.bStarsLightShip ? Frame.StarLuminance : 0.f;
+	const float KeyLuminance = FMath::Max(Settings.Key.MinLux, Settings.Key.TargetLux - StarLuminanceOnShip);
 	Frame.Key.Intensity = IntensityForLuminance(KeyLuminance, Frame.Key.Color);
 
 	Frame.Fill.DirectionToLight = LightFromCamera(In.CameraRotation, Settings.Fill.PitchDeg, Settings.Fill.YawDeg);

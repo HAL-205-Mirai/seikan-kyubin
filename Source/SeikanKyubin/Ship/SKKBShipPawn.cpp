@@ -66,6 +66,12 @@ namespace
 		return PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr;
 	}
 
+	// The default subobject name of a part's shadow-only copy; ApplyShipTuning finds the copy by it.
+	FName ShadowCopyName(const UStaticMeshComponent& Part)
+	{
+		return FName(*(Part.GetName() + TEXT("ShadowCopy")));
+	}
+
 	// Whether the world has anything planet contact could act on. A ship whose body cannot give the contact callback its
 	// sphere only has something to report when there is a planet or a star to touch.
 	bool WorldHasStellarBodies(const UWorld& World)
@@ -115,9 +121,9 @@ ASKKBShipPawn::ASKKBShipPawn()
 	// Visual only, like the plugin's VisualMesh: the body carries the collision and the mass.
 	ShipModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShipModel->SetGenerateOverlapEvents(false);
-	// Channel 0 takes the stars like the rest of the world; channel 1 takes only the ship's own light rig; channel 2 takes the menu studio lights.
+	// Channel 0 takes the stars like the rest of the world; channel 1 takes only the ship's own light rig. The menu
+	// studio lights (channel 2) never light the ship: see ShadowCopies.
 	ShipModel->LightingChannels.bChannel1 = true;
-	ShipModel->LightingChannels.bChannel2 = true;
 
 	// The numbers live in the USKKBShipTuning asset that Tuning points at; the game's class defaults are the
 	// fallback a game-world ship gets when Tuning is empty (ResolveTuningFallback).
@@ -168,8 +174,28 @@ ASKKBShipPawn::ASKKBShipPawn()
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetGenerateOverlapEvents(false);
 		Part->LightingChannels.bChannel1 = true;
-		Part->LightingChannels.bChannel2 = true;
 		Part->SetVisibility(false, false);
+	}
+
+	// A light draws the shadow of a caster on one of its channels only. Each part has a hidden copy on channels 1 and 2
+	// that casts for the rig's key and the menu's key, and the part itself casts nothing: a star's point light is too
+	// far away to resolve a part, and its shadow of the ship lands on the ship as blocks. The copy hangs on its part to
+	// follow the wings and the dish; ApplyShipTuning gives it the part's mesh.
+	for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+	{
+		UStaticMeshComponent* Part = GetPartComponent(static_cast<ESKKBShipPart>(Index));
+		Part->SetCastShadow(false);
+		UStaticMeshComponent* Copy = CreateDefaultSubobject<UStaticMeshComponent>(ShadowCopyName(*Part));
+		Copy->SetupAttachment(Part);
+		Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Copy->SetGenerateOverlapEvents(false);
+		Copy->LightingChannels.bChannel0 = false;
+		Copy->LightingChannels.bChannel1 = true;
+		Copy->LightingChannels.bChannel2 = true;
+		Copy->SetVisibility(false, false);
+		Copy->bCastHiddenShadow = true;
+		Copy->bAffectDynamicIndirectLighting = false;
+		Copy->bAffectDistanceFieldLighting = false;
 	}
 
 	LightRig = CreateDefaultSubobject<USKKBShipLightRigComponent>(TEXT("LightRig"));
@@ -841,6 +867,12 @@ void ASKKBShipPawn::ApplyShipTuning()
 		Component->SetStaticMesh(Mesh);
 		Component->SetVisibility(Mesh != nullptr, false);
 		WarnIfPartSocketMissing(Part);
+	}
+	for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+	{
+		const ESKKBShipPart Part = static_cast<ESKKBShipPart>(Index);
+		const FName CopyName = ShadowCopyName(*GetPartComponent(Part));
+		Cast<UStaticMeshComponent>(GetDefaultSubobjectByName(CopyName))->SetStaticMesh(GetPartMesh(Part));
 	}
 
 	// The glow slots live on the meshes just set: put a dynamic instance on each and write the tuning's intensities.

@@ -55,9 +55,6 @@ BEGIN_DEFINE_SPEC(FSKKBShipScoutLifecycleSpec, "SKKB.Ship.ScoutLifecycle",
 			Tuning->WingSwingFrequencyHz = 2.f;
 			Tuning->WingSwingDampingRatio = 0.4f;
 			Tuning->DishYawSpeedDegS = 45.f;
-			Tuning->DishPitchMinDeg = 0.f;
-			Tuning->DishPitchMaxDeg = 40.f;
-			Tuning->DishPitchPeriodS = 4.f;
 			Tuning->NotifyEdited();
 		}
 		return Tuning;

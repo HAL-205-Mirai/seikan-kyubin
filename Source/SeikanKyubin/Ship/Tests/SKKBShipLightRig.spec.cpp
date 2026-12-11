@@ -70,6 +70,15 @@ void FSKKBShipLightRigSpec::Define()
 			TestEqual(TEXT("key adds the rest"), KeyLuminance(Frame), 4.f - Luminance(FVector(3.0)), 1e-4f);
 		});
 
+		It("gives all of TargetLux from the star's direction while the stars do not light the ship", [this]()
+		{
+			FSKKBShipLightRigInput In = With({Star(FVector(1000, 0, 0), FVector(3.0))});
+			In.bStarsLightShip = false;
+			const FSKKBShipLightRigFrame Frame = Rig.Step(In, *Settings);
+			TestEqual(TEXT("TargetLux"), KeyLuminance(Frame), 4.f, 1e-4f);
+			TestTrue(TEXT("from the star"), Frame.Key.DirectionToLight.Equals(FVector::ForwardVector, 1e-4));
+		});
+
 		It("adds at least MinLux under a bright star", [this]()
 		{
 			const FSKKBShipLightRigFrame Frame = Rig.Step(With({Star(FVector(1000, 0, 0), FVector(3.8))}), *Settings);

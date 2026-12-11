@@ -91,9 +91,6 @@ USKKBShipTuning::USKKBShipTuning()
 	WingSwingFrequencyHz = 2.f;
 	WingSwingDampingRatio = 0.4f;
 	DishYawSpeedDegS = 45.f;
-	DishPitchMinDeg = 0.f;
-	DishPitchMaxDeg = 40.f;
-	DishPitchPeriodS = 4.f;
 	GlowThrusterIntensity = 2.f;
 	GlowNoseLensIntensity = 2.f;
 	GlowCanopyIntensity = 1.f;

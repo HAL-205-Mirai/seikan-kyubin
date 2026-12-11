@@ -157,17 +157,3 @@ float SKKBDishMotion::YawDeg(const double TimeS, const float SpeedDegS)
 	const float Result = static_cast<float>(Yaw);
 	return Result >= 360.0f ? 0.0f : Result;
 }
-
-float SKKBDishMotion::PitchDeg(const double TimeS, const float MinDeg, const float MaxDeg, const float PeriodS)
-{
-	const float LowDeg = FMath::Min(MinDeg, MaxDeg);
-	const float HighDeg = FMath::Max(MinDeg, MaxDeg);
-	if (PeriodS <= 0.f)
-	{
-		return LowDeg;
-	}
-
-	const double Phase = 2.0 * UE_DOUBLE_PI * TimeS / static_cast<double>(PeriodS);
-	const double Share = (1.0 - FMath::Cos(Phase)) * 0.5;
-	return LowDeg + (HighDeg - LowDeg) * static_cast<float>(Share);
-}

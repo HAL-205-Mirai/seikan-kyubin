@@ -21,6 +21,8 @@ struct FSKKBShipLightRigInput
 	FQuat CameraRotation = FQuat::Identity;
 	TArray<FSKKBShipLightStar> Stars;
 	float Dt = 0.f;
+	/** False while the ship is off the stars' lighting channel: the key still follows the stars and gives all of TargetLux. */
+	bool bStarsLightShip = true;
 };
 
 struct FSKKBShipLight
