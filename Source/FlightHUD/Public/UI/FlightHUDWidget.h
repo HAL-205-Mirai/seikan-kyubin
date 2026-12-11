@@ -40,7 +40,7 @@ struct FLIGHTHUD_API FHudPreviewFrame
 {
 	GENERATED_BODY()
 
-	/** Aiming shows the crosshair, the TRACK frame and two demo rings. */
+	/** Aiming shows the crosshair. */
 	UPROPERTY(EditAnywhere, Category = "HUD")
 	EHudMode Mode = EHudMode::Aiming;
 
@@ -193,7 +193,6 @@ public:
 	const FHudFrameInput& GetFrame() const { return Frame; }
 	const FHudComboState& GetCombo() const { return Combo; }
 	const FHudInstrumentState& GetInstrument() const { return Instrument; }
-	const FHudAimState& GetAim() const { return Aim; }
 	const FHudBannerState& GetBanner() const { return Banner; }
 	const FHudSpeedRequirementState& GetSpeedRequirement() const { return SpeedRequirement; }
 	const FHudRoundIntroState& GetRoundIntro() const { return RoundIntro; }
@@ -236,7 +235,6 @@ private:
 	FHudFrameInput GatherFrameInput(float DeltaTime);
 	FHudFrameInput GatherDemoInput() const;
 	FHudFrameInput GatherFixedPreviewInput() const;
-	void AddDemoRings(FHudFrameInput& In, float AcquiringAge) const;
 
 	void QueuePreviewEvent(const FHudEventLine& Line);
 	void QueuePreviewSettle(bool bInterrupt);
@@ -298,7 +296,6 @@ private:
 
 	FHudInstrumentState Instrument;
 	FHudComboState Combo;
-	FHudAimState Aim;
 	FHudBannerState Banner;
 	FHudSpeedRequirementState SpeedRequirement;
 	FHudRoundIntroState RoundIntro;

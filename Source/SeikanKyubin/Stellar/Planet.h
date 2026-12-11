@@ -10,6 +10,7 @@
 
 class AStar;
 class AStellarOrbitActor;
+class UCargoReceiverComponent;
 class UMaterialInterface;
 class USceneComponent;
 class USphereComponent;
@@ -96,6 +97,9 @@ public:
 
 	bool CanCapture() const { return GetCaptureRadius() > 0.f; }
 
+	/** The target that counts the cargo delivered to this planet; its OnCargoReceived plays the impulse. */
+	UCargoReceiverComponent* GetCargoReceiver() const { return CargoReceiver; }
+
 	/** Called when a captured cargo reaches the surface; HitDirection points from the centre to where it hit. */
 	void PlayImpulse(const FVector& HitDirection);
 
@@ -127,6 +131,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<USphereComponent> Collision;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<USceneComponent> RotationPivot;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components") TObjectPtr<UStaticMeshComponent> PrimaryMesh;
+	UPROPERTY(VisibleAnywhere, Category="Cargo") TObjectPtr<UCargoReceiverComponent> CargoReceiver;
 
 private:
 	void ApplyVisualDefinition();

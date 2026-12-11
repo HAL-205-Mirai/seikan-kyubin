@@ -1,5 +1,7 @@
 #include "Flight/Game/SKKBGameState.h"
 
+#include "Cargo/CargoReceiverSubsystem.h"
+#include "Cargo/CargoRing.h"
 #include "Delivery/Presentation/CargoShotVisualComponent.h"
 #include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
@@ -37,6 +39,7 @@ void ASKKBGameState::BeginPlay()
 	Super::BeginPlay();
 
 	GameRoundClock->OnRoundEnded.AddUObject(OrderBoard.Get(), &UOrderBoardComponent::WithdrawAll);
+	GameRoundClock->OnRoundEnded.AddUObject(this, &ASKKBGameState::AbsorbShipCargo);
 	FlowDirector = FindRunningFlowDirector();
 	// A running flow begins the round on its transition into gameplay and shows the ending after the round's closing.
 	if (IsViewFlowRunning())
@@ -81,6 +84,15 @@ void ASKKBGameState::GoToEndingView()
 	}
 }
 
+void ASKKBGameState::AbsorbShipCargo()
+{
+	const ASKKBShipPawn* Ship = ASKKBShipPawn::GetPlayerShip(this);
+	if (ACargoRing* Ring = Ship ? Ship->GetCargoRing() : nullptr)
+	{
+		Ring->AbsorbAll();
+	}
+}
+
 void ASKKBGameState::ResetRound()
 {
 	GetWorldTimerManager().ClearTimer(EndingViewTimer);
@@ -92,4 +104,5 @@ void ASKKBGameState::ResetRound()
 	}
 	OrderBoard->WithdrawAll();
 	SlowMotion->Stop();
+	GetWorld()->GetSubsystem<UCargoReceiverSubsystem>()->ResetAllSatisfaction();
 }

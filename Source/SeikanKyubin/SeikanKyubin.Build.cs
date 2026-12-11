@@ -23,10 +23,10 @@ public class SeikanKyubin : ModuleRules
 
 		// UnrealEd: the ship's PIE automation tests (SKKBShipModulePIE and SKKBShipPauseMenuPIE) end their play session
 		// (FEndPlayMapCommand, Tests/AutomationEditorCommon.h), and skkb.Tune records an editor undo step
-		// (FScopedTransaction); editor builds only.
+		// (FScopedTransaction); editor builds only. AssetRegistry: UStellarSystemSubsystem listens for asset removal.
 		if (Target.bBuildEditor)
 		{
-			PrivateDependencyModuleNames.Add("UnrealEd");
+			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "AssetRegistry" });
 		}
 
 		// Uncomment if you are using online features

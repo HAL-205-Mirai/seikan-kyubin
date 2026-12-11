@@ -42,6 +42,9 @@ public:
 	 */
 	void ResetRound();
 
+	/** Draws the cargo on the player's ship's ring into the ship (ACargoRing::AbsorbAll): when the countdown ends, and from the flow on its way to the ending view. */
+	void AbsorbShipCargo();
+
 	/**
 	 * A ViewFlow director in the world runs its flow, which then owns the start of each round and moves on to its
 	 * ending view after the round's closing.

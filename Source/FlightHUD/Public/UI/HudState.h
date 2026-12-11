@@ -302,28 +302,6 @@ private:
 	float TitleAge() const;
 };
 
-/** The target rings and their acquisition animation. */
-struct FHudAimState
-{
-	TArray<FHudAimRing> Rings;
-
-	void Reset() { Rings.Reset(); }
-
-	/** Shows the feed as it is: the feed owns every ring's age. */
-	void Update(TConstArrayView<FHudAimRing> Feed) { Rings = TArray<FHudAimRing>(Feed); }
-
-	/** Screen-pixel radius drawn for a projected target, SizeRatio times its size; a non-finite one gets the floor. */
-	static float Radius(float ProjectedRadiusPx, float SizeRatio)
-	{
-		return FMath::IsFinite(ProjectedRadiusPx) ? FMath::Max(12.f, ProjectedRadiusPx * SizeRatio + 6.f) : 12.f;
-	}
-
-	static float Scale(float Age);
-	static float Opacity(float Age);
-	static float Spin(float Age);
-	static bool IsLocked(float Age);
-};
-
 /** How much room the ship has over a speed requirement; it picks the bar's colour. */
 enum class EHudSpeedMargin : uint8
 {
@@ -399,5 +377,5 @@ struct FHudSpeedRequirementState
 	float FillBlinkAlpha() const;
 };
 
-/** A new session starts from nothing: the combo row, its rows and ghost, and the rings go; the energy bar starts at Energy01. */
-void HudResetForNewSession(FHudComboState& Combo, FHudAimState& Aim, FHudInstrumentState& Instrument, float Energy01);
+/** A new session starts from nothing: the combo row, its rows and ghost go; the energy bar starts at Energy01. */
+void HudResetForNewSession(FHudComboState& Combo, FHudInstrumentState& Instrument, float Energy01);

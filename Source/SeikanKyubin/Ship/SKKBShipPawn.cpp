@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoRing.h"
+#include "Cargo/CargoSourceActor.h"
 #include "Cargo/CargoTargetingComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
@@ -573,10 +574,15 @@ void ASKKBShipPawn::SpawnCargoRing()
 	Params.Owner = this;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	CargoRing = GetWorld()->SpawnActor<ACargoRing>(CargoRingClass, Point->GetComponentTransform(), Params);
+	if (!CargoRing)
+	{
+		return;
+	}
 	CargoRing->AttachToComponent(Point, FAttachmentTransformRules::KeepRelativeTransform);
 	CargoRing->SetActorRelativeTransform(FTransform::Identity);
 	// The ring's lag reads this frame's bank and pitch, so it ticks after the ship.
 	CargoRing->AddTickPrerequisiteActor(this);
+	OnReset.AddDynamic(CargoRing.Get(), &ACargoRing::RemoveAllCargo);
 }
 
 const USKKBShipTuning* ASKKBShipPawn::GetShipNumbers() const
@@ -1020,14 +1026,17 @@ void ASKKBShipPawn::PickUpCargoInSphere()
 	{
 		return;
 	}
-	TArray<FOverlapResult> Overlaps;
-	GetWorld()->OverlapMultiByObjectType(Overlaps, PickupSphere->GetComponentLocation(), FQuat::Identity,
-		FCollisionObjectQueryParams(ACargoActor::CollisionChannel),
-		FCollisionShape::MakeSphere(PickupSphere->GetScaledSphereRadius()));
-	for (const FOverlapResult& Overlap : Overlaps)
+	const float TunedRadiusCm = CargoRing->GetTuning().PickupRadiusCm;
+	if (PickupSphere->GetUnscaledSphereRadius() != TunedRadiusCm)
 	{
-		ACargoActor* FreeCargo = Cast<ACargoActor>(Overlap.GetActor());
-		if (FreeCargo && FreeCargo->GetState() == ECargoState::Floating && !CargoRing->PickUp(*FreeCargo))
+		PickupSphere->SetSphereRadius(TunedRadiusCm);
+	}
+	const FVector Centre = PickupSphere->GetComponentLocation();
+	const double RadiusCm = PickupSphere->GetScaledSphereRadius();
+	for (ACargoSourceActor* Source : TActorRange<ACargoSourceActor>(GetWorld()))
+	{
+		Source->TakeCargoInSphere(Centre, RadiusCm, [this](const FCargoPickup& Pickup) { return CargoRing->PickUp(Pickup); });
+		if (CargoRing->IsFull())
 		{
 			return;
 		}
