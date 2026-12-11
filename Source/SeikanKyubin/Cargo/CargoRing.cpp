@@ -1,5 +1,6 @@
 #include "Cargo/CargoRing.h"
 
+#include "Algo/Count.h"
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoInstances.h"
@@ -61,7 +62,9 @@ void ACargoRing::Tick(const float DeltaSeconds)
 
 int32 ACargoRing::AddCargo(const int32 Count)
 {
-	const int32 ToAdd = FMath::Clamp(Count, 0, GetCapacity() - Slots.Num());
+	const EPlanetColour Colour = GetKindOrDefault(DefaultDefinition).PlanetColour;
+	const int32 Room = FMath::Min(GetCapacity() - Slots.Num(), GetColourCapacity() - GetHeldCountOf(Colour));
+	const int32 ToAdd = FMath::Clamp(Count, 0, FMath::Max(0, Room));
 	if (ToAdd == 0)
 	{
 		return 0;
@@ -91,7 +94,7 @@ bool ACargoRing::IsRoundInPlay() const
 
 bool ACargoRing::PickUp(const FCargoPickup& Pickup)
 {
-	if (bLocked || IsFull() || !IsRoundInPlay())
+	if (bLocked || !CanTake(GetKindOrDefault(Pickup.Definition).PlanetColour) || !IsRoundInPlay())
 	{
 		return false;
 	}
@@ -246,6 +249,24 @@ bool ACargoRing::HasCargoOf(const EPlanetColour Colour) const
 	{
 		return GetKindOrDefault(Slot.Definition).PlanetColour == Colour;
 	});
+}
+
+int32 ACargoRing::GetColourCapacity() const
+{
+	return FMath::Max(1, FMath::FloorToInt32(GetCapacity() * GetTuning().MaxColourShare));
+}
+
+int32 ACargoRing::GetHeldCountOf(const EPlanetColour Colour) const
+{
+	return Algo::CountIf(Slots, [Colour](const FCargoRingSlot& Slot)
+	{
+		return GetKindOrDefault(Slot.Definition).PlanetColour == Colour;
+	});
+}
+
+bool ACargoRing::CanTake(const EPlanetColour Colour) const
+{
+	return !IsFull() && GetHeldCountOf(Colour) < GetColourCapacity();
 }
 
 bool ACargoRing::TryLaunchAt(UCargoReceiverComponent& Receiver)

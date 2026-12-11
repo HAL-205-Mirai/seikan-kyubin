@@ -30,6 +30,8 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SKKB.Cargo.Ring",
 		UShipCargoTuning* Tuning = NewObject<UShipCargoTuning>();
 		Tuning->InitialCount = InitialCount;
 		Tuning->Capacity = Capacity;
+		// The "colour share" specs set the share; the rest fill the ring with one colour.
+		Tuning->MaxColourShare = 1.f;
 		return Tuning;
 	}
 
@@ -1024,6 +1026,61 @@ void FCargoRingSpec::Define()
 			TestTrue(TEXT("full"), Ring->IsFull());
 			TestFalse(TEXT("refused"), Ring->PickUp(MakeFreePickup(FVector(3000.0, 0.0, 0.0))));
 			TestEqual(TEXT("held"), Ring->GetHeldCount(), 5);
+		});
+	});
+
+	Describe("colour share", [this]()
+	{
+		auto SpawnSharedRing = [this](const int32 Capacity)
+		{
+			ACargoRing* Ring = SpawnRing(0, Capacity);
+			Ring->Tuning->MaxColourShare = 0.4f;
+			return Ring;
+		};
+		auto PickUpColour = [this](ACargoRing* Ring, const EPlanetColour Colour)
+		{
+			return Ring->PickUp(MakeFreePickup(FVector(3000.0, 0.0, 0.0), NewKind(FLinearColor::White, Colour)));
+		};
+
+		It("caps one colour at 2/5 of the capacity and still takes the other colours", [this, SpawnSharedRing, PickUpColour]()
+		{
+			ACargoRing* Ring = SpawnSharedRing(5);
+			TestEqual(TEXT("colour capacity"), Ring->GetColourCapacity(), 2);
+			TestTrue(TEXT("first red"), PickUpColour(Ring, EPlanetColour::Red));
+			TestTrue(TEXT("second red"), PickUpColour(Ring, EPlanetColour::Red));
+			TestFalse(TEXT("third red refused"), PickUpColour(Ring, EPlanetColour::Red));
+			TestFalse(TEXT("red is full"), Ring->CanTake(EPlanetColour::Red));
+			TestFalse(TEXT("the ring is not full"), Ring->IsFull());
+			TestTrue(TEXT("green taken"), PickUpColour(Ring, EPlanetColour::Green));
+			TestEqual(TEXT("held red"), Ring->GetHeldCountOf(EPlanetColour::Red), 2);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 3);
+		});
+
+		It("still stops a mixed ring at the capacity", [this, SpawnSharedRing, PickUpColour]()
+		{
+			ACargoRing* Ring = SpawnSharedRing(5);
+			for (const EPlanetColour Colour : { EPlanetColour::Red, EPlanetColour::Red, EPlanetColour::Green, EPlanetColour::Green, EPlanetColour::Blue })
+			{
+				PickUpColour(Ring, Colour);
+			}
+			TestTrue(TEXT("full"), Ring->IsFull());
+			TestFalse(TEXT("blue refused"), PickUpColour(Ring, EPlanetColour::Blue));
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 5);
+		});
+
+		It("rounds the colour capacity down, never below 1, and follows the upgraded capacity", [this, SpawnSharedRing]()
+		{
+			TestEqual(TEXT("capacity 2"), SpawnSharedRing(2)->GetColourCapacity(), 1);
+			ACargoRing* Ring = SpawnSharedRing(5);
+			Ring->SetUpgradedCapacity(90);
+			TestEqual(TEXT("upgraded to 90"), Ring->GetColourCapacity(), 36);
+		});
+
+		It("adds the default look only up to its colour's capacity", [this, SpawnSharedRing]()
+		{
+			ACargoRing* Ring = SpawnSharedRing(5);
+			TestEqual(TEXT("added"), Ring->AddCargo(5), 2);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 2);
 		});
 	});
 

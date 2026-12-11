@@ -156,7 +156,7 @@ public:
 	 */
 	bool TryLaunchAt(UCargoReceiverComponent& Receiver);
 
-	/** Adds up to Count cargo, never past Capacity; returns how many were added. */
+	/** Adds up to Count cargo of the default look, never past Capacity or its colour's capacity; returns how many were added. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	int32 AddCargo(int32 Count = 1);
 
@@ -167,7 +167,7 @@ public:
 	/**
 	 * Takes a cargo onto the ring: it joins after the last cargo of its definition, or as the last slot, and blends
 	 * from where its mesh is over PickupBlendS, while the ring keeps spinning. False, and nothing changed, when the ring
-	 * is full or locked, or the round is out of play.
+	 * or the cargo's colour share is full, or the ring is locked, or the round is out of play.
 	 */
 	bool PickUp(const FCargoPickup& Pickup);
 
@@ -213,6 +213,16 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
 	bool IsFull() const { return Slots.Num() >= GetCapacity(); }
+
+	/** The most cargo of one colour the ring holds: the capacity times the tuning's MaxColourShare, at least 1. */
+	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
+	int32 GetColourCapacity() const;
+
+	/** Held cargo whose definition (the default look's when it has none) has this PlanetColour; None counts as a colour. */
+	int32 GetHeldCountOf(EPlanetColour Colour) const;
+
+	/** True when neither the ring nor Colour's share of it is full. */
+	bool CanTake(EPlanetColour Colour) const;
 
 	/** The cargo's angle on the ring now, in [0, 360), without the ring's spin; false for an invalid index. */
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
