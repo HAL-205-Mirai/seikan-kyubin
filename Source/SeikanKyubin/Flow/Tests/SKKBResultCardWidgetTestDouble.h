@@ -14,6 +14,7 @@ public:
 	using USKKBResultCardWidget::Txt_DateValue;
 	using USKKBResultCardWidget::Txt_TimeValue;
 	using USKKBResultCardWidget::Txt_SlipValue;
+	using USKKBResultCardWidget::Txt_ScoreValue;
 	using USKKBResultCardWidget::Img_Barcode;
 	using USKKBResultCardWidget::Img_Qr;
 	using USKKBResultCardWidget::Img_TearLine;

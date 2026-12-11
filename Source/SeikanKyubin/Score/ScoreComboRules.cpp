@@ -52,12 +52,17 @@ namespace
 	}
 
 	/** Applies one delivery at the next chain count and returns the event it added. */
-	FScoreEvent ApplyDelivery(FScoreComboState& State, FScoreFrame& Frame, const FSKKBScoreParams& Params)
+	FScoreEvent ApplyDelivery(FScoreComboState& State, FScoreFrame& Frame, const FSKKBScoreParams& Params,
+		const FScoreDelivery& Delivery)
 	{
 		State.ChainCount += 1;
-		ScoreCombo::ApplyEvent(State, Frame, ESKKBScoreEventKind::Delivery,
-			ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false),
-			Params.Delivery.BasePoints * State.ChainCount, Params.Delivery, State.ChainCount, Params);
+		const float Base = Params.Delivery.BasePoints * State.ChainCount * Delivery.CargoScale * Delivery.PenaltyScale
+			* Delivery.MethodScale;
+		const FString KindLabel = ScoreCombo::LabelFor(ESKKBScoreEventKind::Delivery, false);
+		const FString Label = Delivery.CargoName.IsEmpty() ? KindLabel : KindLabel + TEXT("：") + Delivery.CargoName;
+		ScoreCombo::ApplyEvent(State, Frame, ESKKBScoreEventKind::Delivery, Label, Base, Params.Delivery,
+			State.ChainCount, Params);
+		Frame.Events.Last().PenaltyScale = Delivery.PenaltyScale;
 		return Frame.Events.Last();
 	}
 }
@@ -105,11 +110,8 @@ FScoreFrame ScoreCombo::Step(FScoreComboState& State, const FScoreStepInput& Inp
 			Params);
 	}
 
-	// 6. Deliveries, each one worth more than the last while the chain lasts.
-	for (int32 Index = 0; Index < Input.Deliveries; ++Index)
-	{
-		ApplyDelivery(State, Frame, Params);
-	}
+	// 6. Deliveries.
+	ApplyDeliveries(State, Frame, Input.Deliveries, Params);
 
 	// 7. A planet hit settles the combo immediately and ends the step.
 	if (Input.bPlanetHit)
@@ -135,6 +137,15 @@ FScoreFrame ScoreCombo::Step(FScoreComboState& State, const FScoreStepInput& Inp
 	}
 
 	return Frame;
+}
+
+void ScoreCombo::ApplyDeliveries(FScoreComboState& State, FScoreFrame& Frame,
+	TArrayView<const FScoreDelivery> Deliveries, const FSKKBScoreParams& Params)
+{
+	for (const FScoreDelivery& Delivery : Deliveries)
+	{
+		ApplyDelivery(State, Frame, Params, Delivery);
+	}
 }
 
 TOptional<FScoreSettle> ScoreCombo::Settle(FScoreComboState& State, ESKKBSettleKind Kind,
@@ -177,7 +188,7 @@ FScoreEvent ScoreCombo::EmitForDebug(FScoreComboState& State, ESKKBScoreEventKin
 			Params);
 		break;
 	case ESKKBScoreEventKind::Delivery:
-		return ApplyDelivery(State, Frame, Params);
+		return ApplyDelivery(State, Frame, Params, FScoreDelivery());
 	}
 	return Frame.Events.Last();
 }

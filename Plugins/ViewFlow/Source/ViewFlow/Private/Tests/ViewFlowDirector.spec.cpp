@@ -771,6 +771,16 @@ void FViewFlowDirectorSpec::Define()
 			TestFalse(TEXT("tick"), Director->IsActorTickEnabled());
 		});
 
+		It("says before BeginPlay whether it will run: viewflow.BootToStart on and a Flow asset set", [this]()
+		{
+			BootToStart->Set(0, ECVF_SetByCode);
+			TestFalse(TEXT("BootToStart 0"), Director->WillRun());
+			BootToStart->Set(1, ECVF_SetByCode);
+			TestTrue(TEXT("BootToStart 1 with a Flow"), Director->WillRun());
+			Director->Flow = nullptr;
+			TestFalse(TEXT("BootToStart 1 without a Flow"), Director->WillRun());
+		});
+
 		It("is Starting after BeginPlay and InView after the first tick with a subject", [this]()
 		{
 			BootToStart->Set(1, ECVF_SetByCode);

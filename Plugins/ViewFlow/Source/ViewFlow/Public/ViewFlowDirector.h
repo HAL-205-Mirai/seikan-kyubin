@@ -170,6 +170,9 @@ public:
 	/** Writes the flow's camera into POV for this frame; the camera modifier calls it. Leaves POV alone when the flow wants the live camera. */
 	void EvaluateCamera(FMinimalViewInfo& InOutPOV, const FVector2D& ViewSizePx);
 
+	/** Whether BeginPlay will start the flow: viewflow.BootToStart is on and Flow is set. Valid before BeginPlay. */
+	bool WillRun() const;
+
 	EViewFlowPhase GetPhase() const { return Run.Phase; }
 	FName GetCurrentView() const { return Run.CurrentView; }
 	FName GetTargetView() const { return Run.PendingView; }

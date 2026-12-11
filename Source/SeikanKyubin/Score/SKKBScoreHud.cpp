@@ -34,6 +34,7 @@ namespace SKKBScoreHud
 						? EHudEventKind::Delivery
 						: EHudEventKind::NearMiss;
 					Line.Chain = Notice.Event.Chain;
+					Line.PenaltyScale = Notice.Event.PenaltyScale;
 					Out.NewEvents.Add(Line);
 				}
 				break;

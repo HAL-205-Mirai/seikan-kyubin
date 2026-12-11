@@ -29,6 +29,14 @@ void USKKBResultCardWidget::StampDateTime(const FDateTime& DateTime)
 	}
 }
 
+void USKKBResultCardWidget::StampScore(double TotalScore)
+{
+	if (Txt_ScoreValue)
+	{
+		Txt_ScoreValue->SetText(USKKBTextLibrary::FormatScore(TotalScore));
+	}
+}
+
 void USKKBResultCardWidget::ApplyTheme()
 {
 	const FLinearColor CodeColor = UThemePaletteLibrary::GetThemeColor(this, CodeColorToken);

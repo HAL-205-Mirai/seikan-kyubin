@@ -44,6 +44,9 @@ public:
 
 	void Rect(uint32 Layer, const FVector2f& Min, const FVector2f& Max, const FLinearColor& Color) const;
 
+	/** The brush's image stretched over the box; Color multiplies it, so a white image takes Color as it is. */
+	void Image(uint32 Layer, const FSlateBrush& Brush, const FVector2f& TopLeft, const FVector2f& Size, const FLinearColor& Color) const;
+
 	/** Shaped size, so letter spacing counts. */
 	FVector2f Measure(const FString& Text, const FSlateFontInfo& Font) const;
 
@@ -59,6 +62,9 @@ public:
 	void Stroke(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float Thickness, bool bClosed = false) const;
 
 	void ClosedLoop(uint32 Layer, const TArray<FVector2f>& Points, const FLinearColor& Color, float Thickness) const;
+
+	/** Triangles with one colour per point, blended across each triangle; not antialiased. */
+	void GradientMesh(uint32 Layer, const TArray<FVector2f>& Points, const TArray<FLinearColor>& Colors, const TArray<SlateIndex>& Indexes) const;
 
 private:
 	/** MakeText ignores letter spacing; only the shaper applies it. */

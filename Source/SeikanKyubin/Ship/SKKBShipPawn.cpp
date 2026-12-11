@@ -7,6 +7,9 @@
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Delivery/Ship/CargoHoldComponent.h"
+#include "Delivery/Presentation/CargoHandoverMotionComponent.h"
+#include "Delivery/Ship/CarriedCargoVisualComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
@@ -123,6 +126,9 @@ ASKKBShipPawn::ASKKBShipPawn()
 	ScoreComponent = CreateDefaultSubobject<USKKBScoreComponent>(TEXT("ScoreComponent"));
 
 	TargetingComponent = CreateDefaultSubobject<UCargoTargetingComponent>(TEXT("TargetingComponent"));
+	CargoHold = CreateDefaultSubobject<UCargoHoldComponent>(TEXT("CargoHold"));
+	CarriedCargoVisual = CreateDefaultSubobject<UCarriedCargoVisualComponent>(TEXT("CarriedCargoVisual"));
+	CargoHandoverMotion = CreateDefaultSubobject<UCargoHandoverMotionComponent>(TEXT("CargoHandoverMotion"));
 
 	// Only a shape for the pickup query and its gizmo; the absolute scale keeps the extent free of the body's scale.
 	PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
@@ -204,6 +210,12 @@ void ASKKBShipPawn::BeginPlay()
 	ApplyShipTuning();
 	RefreshWorldBoundary();
 	SpawnCargoRing();
+	SpawnTransform = GetActorTransform();
+}
+
+void ASKKBShipPawn::ResetToSpawn()
+{
+	ResetTo(SpawnTransform);
 }
 
 bool ASKKBShipPawn::EnsureContactCallback()

@@ -46,7 +46,7 @@ void UHudComboWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pai
 	if (bDrawRow)
 	{
 		// One centred run of pool, separator and mult; the mult grows from its own centre.
-		const FSlateFontInfo Font = ResolveFont(Hud, ComboFont);
+		const FSlateFontInfo Font = ResolveFont(Hud, ComboFont, ComboFontRole);
 		const FString PoolText = FHudFormat::Score(Combo.DisplayPool());
 		const FString SeparatorText = TEXT(" × ");
 		const FString MultText = FHudFormat::Mult(Frame.Mult);
@@ -77,7 +77,7 @@ void UHudComboWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pai
 		}
 	}
 
-	const FSlateFontInfo Event = ResolveFont(Hud, EventFont);
+	const FSlateFontInfo Event = ResolveFont(Hud, EventFont, EventFontRole);
 	for (const FHudComboEvent& Line : Combo.Events)
 	{
 		// Y follows the slot; the entry offset rides on top of it, so a new row slides in over the chase.
@@ -88,7 +88,7 @@ void UHudComboWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pai
 
 	if (Combo.bGhost)
 	{
-		const FSlateFontInfo Font = ResolveFont(Hud, SettleFont);
+		const FSlateFontInfo Font = ResolveFont(Hud, SettleFont, SettleFontRole);
 		const FString GhostText = FHudFormat::Ghost(Combo.GhostValue());
 		const FVector2f Start = Place(FHudComboState::RowX, FHudComboState::RowY);
 

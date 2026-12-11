@@ -127,6 +127,14 @@ void FHudPainter::Fill(uint32 Layer, const TArray<FVector2f>& Points, const FLin
 
 void FHudPainter::Mesh(uint32 Layer, const TArray<FVector2f>& Points, const TArray<SlateIndex>& Indexes, const FLinearColor& Color) const
 {
+	TArray<FLinearColor> Colors;
+	Colors.Init(Color, Points.Num());
+	GradientMesh(Layer, Points, Colors, Indexes);
+}
+
+void FHudPainter::GradientMesh(uint32 Layer, const TArray<FVector2f>& Points, const TArray<FLinearColor>& Colors, const TArray<SlateIndex>& Indexes) const
+{
+	check(Points.Num() == Colors.Num());
 	// Filled shapes go through the vertex path: Slate has no polygon element, and a box brush would only give a rect.
 	const FSlateBrush* const Brush = FCoreStyle::Get().GetBrush("GenericWhiteBox");
 	if (!Brush)
@@ -137,13 +145,11 @@ void FHudPainter::Mesh(uint32 Layer, const TArray<FVector2f>& Points, const TArr
 	const FSlateResourceHandle White = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*Brush);
 
 	const FSlateRenderTransform& Transform = Geo.GetAccumulatedRenderTransform();
-	const FColor VertexColor = ApplyTint(Color).ToFColor(true);
-
 	TArray<FSlateVertex> Verts;
 	Verts.Reserve(Points.Num());
-	for (const FVector2f& Point : Points)
+	for (int32 Index = 0; Index < Points.Num(); ++Index)
 	{
-		Verts.Add(FSlateVertex::Make(Transform, Point, FVector2f(0.5f, 0.5f), VertexColor));
+		Verts.Add(FSlateVertex::Make(Transform, Points[Index], FVector2f(0.5f, 0.5f), ApplyTint(Colors[Index]).ToFColor(true)));
 	}
 	FSlateDrawElement::MakeCustomVerts(Elements, Layer, White, Verts, Indexes, nullptr, 0, 0);
 }
@@ -151,6 +157,11 @@ void FHudPainter::Mesh(uint32 Layer, const TArray<FVector2f>& Points, const TArr
 void FHudPainter::Rect(uint32 Layer, const FVector2f& Min, const FVector2f& Max, const FLinearColor& Color) const
 {
 	Fill(Layer, { Min, FVector2f(Max.X, Min.Y), Max, FVector2f(Min.X, Max.Y) }, Color);
+}
+
+void FHudPainter::Image(uint32 Layer, const FSlateBrush& Brush, const FVector2f& TopLeft, const FVector2f& Size, const FLinearColor& Color) const
+{
+	FSlateDrawElement::MakeBox(Elements, Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(TopLeft)), &Brush, ESlateDrawEffect::None, ApplyTint(Color));
 }
 
 float FHudPainter::LayoutScale() const
