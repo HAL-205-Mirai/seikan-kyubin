@@ -1,6 +1,6 @@
 /**
  * Live preview of the neon star gate: the mesh comes straight from NeonStarGateMesh.mjs and each slot is drawn
- * with v0.5's M_NeonGate3D (Unlit, Additive, two-sided) plus every part of the Hong Kong neon look; the parts in use
+ * with v0.5's M_NeonGate3D (Unlit, Additive, two-sided; the asset is removed, its look is ported here) plus every part of the Hong Kong neon look; the parts in use
  * are ported to M_NeonStarGateHK (Shaders/NeonStarGateHK.ush). Each part has an on/off toggle; off sends its neutral
  * value, so all parts off is the v0.5 gate. NeonGateLook.json is the Unreal state: "Hold: UE today" and the reset
  * show it.

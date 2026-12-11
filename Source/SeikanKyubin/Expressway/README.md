@@ -292,6 +292,20 @@ engine cylinder's 100 cm across, 100 cm tall convention, so the placement scalin
 To use another warp gate ring, set `WarpGateRingMesh` and `WarpGateMeshOpeningRadiusCm` to its opening radius in the
 mesh's own cm (default 371.41), and `WarpGateRingSizeScale` to the per-axis resize it needs (1, 1, 1 for none). The front faces local +Y, and the ring wears the materials its mesh assigns.
 
+The neon star gate is made from sources in this repository:
+
+- Mesh: `bun Tools/NeonGate/GenerateNeonStarGate.mjs` builds the star from `Tools/NeonGate/NeonStarGateMesh.mjs` and
+  the `mesh` block of `Tools/NeonGate/NeonGateLook.json`, and writes `Extras/NeonStarGateHK/SM_NeonStarGateHK.glb`
+  (generated, not committed). Reimport it over `/Game/FX/Fx_Boost/NeonStarGateHK/SM_NeonStarGateHK` with four UV
+  channels at full precision, no lightmap UVs, Nanite off and no collision: UV1 to UV3 carry the effect data.
+- Reference: `--check Extras/BoostTransit/SourceArt/SM_NeonStarGate.obj` builds the default star and compares it with
+  the v0.5 source mesh (Git LFS) by vertex order, positions, UVs and triangles; it exits 1 on a difference.
+- Material: `M_NeonStarGateHK` is one Custom node that calls `Shaders/NeonStarGateHK.ush`; the three MIs hold the
+  `instances` values of `NeonGateLook.json`.
+- Previews: `Tools/NeonGate/Preview/` (the gate) and `Tools/ExpresswayTunnel/Preview/` (the tunnel wall) are ES module
+  pages. Serve the repository root over HTTP (for example `python -m http.server`) and open the folder; `file://`
+  blocks the module imports.
+
 The Polyfork gate assets under `/Game/Expressway/Gate` now serve the shooting gate only. They are script-made, as are
 the tunnel's: the seven gate assets by the project's gate import script (kept with the
 project's tools, outside this repository, and run headless with no editor of the worktree open),

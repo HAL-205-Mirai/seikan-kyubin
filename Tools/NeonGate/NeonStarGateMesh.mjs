@@ -1,5 +1,5 @@
 /**
- * The neon star gate mesh (/Game/FX/Fx_Boost/Neon3D/SM_NeonStarGate) as parameters and a pure builder.
+ * The neon star gate mesh (/Game/FX/Fx_Boost/NeonStarGateHK/SM_NeonStarGateHK) as parameters and a pure builder.
  * No Node API: GenerateNeonStarGate.mjs (GLB for Unreal) and Preview/ (browser) both import it.
  *
  * Build frame: right-handed, Z up, centimetres; the star lies in the XZ plane, depth is Y. This is the frame of
