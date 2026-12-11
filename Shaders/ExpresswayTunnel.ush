@@ -1,0 +1,300 @@
+// The expressway tunnel wall: comets, rails, thick lines, rings and a textured haze, made of light only. Include from
+// a Custom node as "/Project/ExpresswayTunnel.ush" and call ExpresswayTunnelWall. Positions are relative to gate A, in
+// cm. Port of the fragment shader in Tools/ExpresswayTunnel/Preview/preview.mjs: change both sides together.
+#pragma once
+
+// Tuning numbers of the accepted look. They are constants, not material parameters.
+static const float SecondaryRatio = 3.0;
+static const float StreakWidth = 0.07;
+static const float StreakLengthM = 300.0;
+static const float FlowSpeedMps = 30.0;
+static const float CoreStrength = 1.5;
+static const float RailStrength = 0.5;
+static const float OutsideBoost = 2.5;
+static const float GrazeFadeStart = 0.03;
+static const float GrazeFadeEnd = 0.2;
+static const float ThickLineStrength = 0.3;
+static const float ThickLineCount = 4.0;
+static const float ThickLineWidth = 0.003;
+static const float ThickLineSpreadDeg = 30.0;
+static const float ThickLinePinch = 0.8;
+static const float RingStrength = 0.5;
+static const float RingSpacingM = 200.0;
+static const float RingWidthM = 0.5;
+static const float RingFadeM = 25.0;
+static const float RingSpacingVariation = 0.4;
+static const float RingSizeVariation = 1.0;
+// The preview uses 0.45: over this project's scene and bloom that value greys the space between the lines.
+static const float HazeStrengthInside = 0.25;
+static const float HazeStrengthOutside = 0.1;
+static const float NearCoreTint = 0.8;
+static const float ColourAlongLength = 1.0;
+
+// Set once by ExpresswayTunnelWall, so that the layer functions need not carry them.
+static float3 ColorA;
+static float3 ColorB;
+static float LengthM;
+static float SparkleDensity;
+static float TimeS;
+
+float Hash(float2 Seed)
+{
+	return frac(sin(dot(Seed, float2(127.1, 311.7))) * 43758.5453);
+}
+
+// Every line takes one of the two colours. ColourAlongLength shifts the share from gate A to gate B: at 1 about
+// 85 % of the lines are ColorA at gate A and 85 % are ColorB at gate B; the middle stays half and half.
+float ColourShift(float AlongM)
+{
+	return (AlongM / LengthM - 0.5) * 0.7 * ColourAlongLength;
+}
+
+float3 LineColour(float Pick, float AlongM)
+{
+	return lerp(ColorA, ColorB, smoothstep(0.3, 0.7, Pick + ColourShift(AlongM)));
+}
+
+// rgb: emissive of the layer; a: how much of the pixel the streak covers.
+// CoreTint: how far the white core takes the streak's own colour (0 = white).
+float4 StreakLayer(float AngleTurns, float AnglePerPixelTurns, float AlongM, float CellCount, float LayerSeed,
+                   float WidthScale, float CoreTint)
+{
+	float AngleInCells = AngleTurns * CellCount;
+	float2 CellId = float2(floor(AngleInCells), LayerSeed);
+
+	float CentreInCell = 0.5 + (Hash(CellId + 0.11) - 0.5) * 0.5;
+	float Brightness = lerp(0.15, 1.0, pow(Hash(CellId + 0.23), 2.0));
+	float Width = WidthScale * StreakWidth * lerp(0.4, 1.6, Hash(CellId + 0.37));
+	float PeriodM = StreakLengthM * lerp(0.6, 2.2, Hash(CellId + 0.41));
+	float SpeedMps = FlowSpeedMps * lerp(0.5, 1.5, Hash(CellId + 0.53));
+	float FilledPart = lerp(0.7, 1.0, Hash(CellId + 0.71));
+
+	// Half the streaks travel toward gate A and half toward gate B, so the tunnel reads the same flown either way.
+	// The pattern moves toward lower TravelM, so the low-phase end leads: that end is the comet's head.
+	float TravelM = AlongM * (step(0.5, Hash(CellId + 0.97)) * 2.0 - 1.0);
+	float Periods = (TravelM + SpeedMps * TimeS) / PeriodM + Hash(CellId + 0.67);
+	float PhaseInPeriod = frac(Periods);
+
+	// Each period along one line is its own comet: some periods stay empty and the lengths differ. Identical comets
+	// nose to tail would show, far down the tube, as an even row of bright heads on one line.
+	float2 CometId = CellId + float2(floor(Periods) * 0.137, 0.5);
+	Brightness *= step(0.3, Hash(CometId + 0.19)) * lerp(0.5, 1.0, Hash(CometId + 0.29));
+	FilledPart *= lerp(0.45, 1.0, Hash(CometId + 0.31));
+	float HeadToTail = min(PhaseInPeriod / FilledPart, 1.0);
+	float TailFade = pow(1.0 - HeadToTail, 1.4);
+	float HeadFlare = 1.0 + 2.0 * exp(-HeadToTail * 25.0);
+	float Envelope = smoothstep(0.0, 0.02, HeadToTail) * TailFade * HeadFlare;
+	Width *= lerp(0.2, 1.0, TailFade);
+
+	// A core or glow thinner than a pixel is drawn one pixel wide and dimmed by the same factor. Without this the
+	// pixel centres miss the core along most of a streak and it breaks into a row of dots.
+	float PixelWidth = AnglePerPixelTurns * CellCount;
+	float CoreWidth = max(Width * 0.3, PixelWidth);
+	float GlowWidth = max(Width * 2.5, PixelWidth);
+	float Shown = Brightness * Envelope;
+
+	float Across = abs(frac(AngleInCells) - CentreInCell);
+	float GlowShape = 1.0 - smoothstep(0.0, GlowWidth, Across);
+	GlowShape *= GlowShape * (Width * 2.5 / GlowWidth);
+	float CoreShape = (1.0 - smoothstep(0.0, CoreWidth, Across)) * (Width * 0.3 / CoreWidth);
+
+	// Most streaks take one of the two colours; few sit in between, which keeps them saturated.
+	float3 Colour = LineColour(Hash(CellId + 0.83), AlongM);
+	float3 CoreColour = lerp(float3(1.0, 1.0, 1.0), Colour, CoreTint);
+	return float4(Colour * (2.0 * GlowShape * Shown) + CoreColour * (CoreStrength * CoreShape * Shown), GlowShape * Shown);
+}
+
+// Faint unbroken lines along the whole tunnel. The comets are short and sparse, so these lines are what shows
+// the tube's surface, mostly from outside.
+float4 RailLayer(float AngleTurns, float AnglePerPixelTurns, float AlongM, float CellCount)
+{
+	float AngleInCells = AngleTurns * CellCount;
+	float2 CellId = float2(floor(AngleInCells), 3.0);
+
+	float CentreInCell = 0.5 + (Hash(CellId + 0.11) - 0.5) * 0.6;
+	float Width = 0.04 * lerp(0.5, 1.5, Hash(CellId + 0.37));
+	float DrawnWidth = max(Width, AnglePerPixelTurns * CellCount);
+	float Across = abs(frac(AngleInCells) - CentreInCell);
+	float Line = (1.0 - smoothstep(0.0, DrawnWidth, Across)) * (Width / DrawnWidth);
+
+	float WavesPerM = 0.01 * lerp(0.5, 2.0, Hash(CellId + 0.41));
+	float Swell = 0.6 + 0.4 * sin(AlongM * WavesPerM + Hash(CellId + 0.67) * 6.2831853);
+	float Shown = RailStrength * lerp(0.2, 1.0, Hash(CellId + 0.23)) * Swell * Line;
+
+	float3 Colour = LineColour(Hash(CellId + 0.83), AlongM);
+	return float4(Colour * Shown, Shown);
+}
+
+// A few thick, bright lines that stay in place along the whole tunnel.
+// The lines sit only on the two sides of the tunnel (along SideDir and against it): each side's lines are spaced
+// evenly from -ThickLineSpreadDeg to +ThickLineSpreadDeg around it. The colour differs per line. With
+// ThickLinePinch each line also swells and thins slowly along the tunnel, out of step with the others, so no two
+// lines match at one place while the average width and the layout stay the same.
+// The loop exits early: nothing in it may take a screen derivative.
+float4 ThickLineLayer(float AngleTurns, float AnglePerPixelTurns, float AlongM, float CoreTint)
+{
+	const int MaxThickLines = 12;
+	float LinesPerSide = ceil(ThickLineCount * 0.5);
+
+	float4 Lines = float4(0.0, 0.0, 0.0, 0.0);
+	for (int Index = 0; Index < MaxThickLines; Index++)
+	{
+		float LineNumber = float(Index);
+		if (LineNumber >= ThickLineCount)
+		{
+			break;
+		}
+		float SideTurns = fmod(LineNumber, 2.0) * 0.5;
+		float PlaceOnSide = LinesPerSide > 1.0 ? floor(LineNumber * 0.5) / (LinesPerSide - 1.0) * 2.0 - 1.0 : 0.0;
+		float CentreTurns = SideTurns + PlaceOnSide * ThickLineSpreadDeg / 360.0;
+		float Across = abs(frac(AngleTurns - CentreTurns + 0.5) - 0.5);
+
+		// Two waves of unrelated length, so the swell does not repeat within sight. Stays within 0.5 to 1.5.
+		float2 LineId = float2(LineNumber, 4.0);
+		float Wave = 0.6 * sin(AlongM * 0.0105 * lerp(0.7, 1.3, Hash(LineId + 0.41)) + Hash(LineId + 0.67) * 6.2831853)
+		           + 0.4 * sin(AlongM * 0.0283 + Hash(LineId + 0.29) * 6.2831853);
+		float Swell = 1.0 + 0.5 * ThickLinePinch * Wave;
+		float Width = ThickLineWidth * Swell;
+		float CoreWidth = max(Width, AnglePerPixelTurns);
+		float GlowWidth = max(Width * 4.0, AnglePerPixelTurns);
+
+		float CoreShape = (1.0 - smoothstep(0.0, CoreWidth, Across)) * (Width / CoreWidth);
+		float GlowShape = 1.0 - smoothstep(0.0, GlowWidth, Across);
+		GlowShape *= GlowShape * (Width * 4.0 / GlowWidth);
+
+		float3 Colour = LineColour(Hash(float2(LineNumber, 4.83)), AlongM);
+		float3 CoreColour = lerp(float3(1.0, 1.0, 1.0), Colour, CoreTint);
+		float Shown = ThickLineStrength * Swell;
+		Lines += float4((Colour * GlowShape + CoreColour * (2.0 * CoreShape)) * Shown, GlowShape * Shown);
+	}
+	return Lines;
+}
+
+// Rings of light around the tunnel at an even spacing. The ship flies through them. A ring has no
+// edge: a thin bright middle and a glow that fades out over RingFadeM to each side, so it melts into the tunnel.
+// RingSpacingVariation moves each ring off its even place by up to that share of half the spacing (0.4: gaps of
+// 0.6 to 1.4 spacings). RingSizeVariation makes three sizes: most rings as set, some thin and dim, a few wide and
+// bright. Every ring stays a whole, even circle.
+float4 RingAt(float AlongM, float PixelM, float RingNumber)
+{
+	float2 RingId = float2(RingNumber, 8.0);
+	float PlaceM = (RingNumber + (Hash(RingId + 0.47) - 0.5) * RingSpacingVariation) * RingSpacingM;
+	float AcrossM = abs(AlongM - PlaceM);
+
+	float SizeDraw = Hash(RingId + 0.59);
+	float Size = lerp(1.0, SizeDraw < 0.6 ? 1.0 : (SizeDraw < 0.9 ? 0.5 : 1.6), RingSizeVariation);
+	float WidthM = RingWidthM * Size;
+
+	float CoreWidthM = max(WidthM, PixelM);
+	float CoreShape = (1.0 - smoothstep(0.0, CoreWidthM, AcrossM)) * (WidthM / CoreWidthM);
+	float GlowShape = 1.0 - smoothstep(0.0, max(RingFadeM * Size, PixelM), AcrossM);
+	GlowShape *= GlowShape * GlowShape;
+
+	float Shown = RingStrength * lerp(0.5, 1.0, Hash(RingId + 0.23)) * lerp(1.0, 0.4 + 0.6 * Size, RingSizeVariation);
+	float3 Colour = LineColour(Hash(RingId + 0.83), AlongM);
+	float3 CoreLight = float3(0.5, 0.5, 0.5) * CoreShape;
+	return float4((Colour * GlowShape + CoreLight) * Shown, GlowShape * Shown);
+}
+
+float4 RingLayer(float AlongM, float PixelM)
+{
+	float RingBefore = floor(AlongM / RingSpacingM);
+	return RingAt(AlongM, PixelM, RingBefore) + RingAt(AlongM, PixelM, RingBefore + 1.0);
+}
+
+float SmoothCellNoise(float AngleTurns, float CellCount, float Seed)
+{
+	float AngleInCells = AngleTurns * CellCount;
+	float Cell = floor(AngleInCells);
+	float Blend = smoothstep(0.0, 1.0, frac(AngleInCells));
+	return lerp(Hash(float2(Cell, Seed)), Hash(float2(fmod(Cell + 1.0, CellCount), Seed)), Blend);
+}
+
+// A haze with a grain of fine lines along the tunnel and patches of the two colours, brighter where the
+// wall is seen at a slant. A flat haze shows the cylinder mesh; this one is uneven everywhere.
+// rgb: colour; a: amount.
+float4 Haze(float AngleTurns, float AnglePerPixelTurns, float AlongM, float FacingWall)
+{
+	const float GrainCells = 400.0;
+	float Grain = SmoothCellNoise(AngleTurns, GrainCells, 5.0);
+	Grain = lerp(0.5, Grain, clamp(1.0 - AnglePerPixelTurns * GrainCells, 0.0, 1.0));
+	float AlongSwell = 0.7 + 0.3 * sin(AlongM * 0.015 + SmoothCellNoise(AngleTurns, 12.0, 6.0) * 6.2831853);
+	float Slant = 1.0 - FacingWall;
+	float Amount = (0.3 + 0.7 * Grain) * AlongSwell * (0.25 + 0.75 * Slant * Slant);
+	float3 Colour = lerp(ColorA, ColorB, clamp(SmoothCellNoise(AngleTurns, 5.0, 7.0) + ColourShift(AlongM), 0.0, 1.0));
+	return float4(Colour, Amount);
+}
+
+float Sparkles(float AngleTurns, float AlongM)
+{
+	float2 Grid = float2(AngleTurns * 90.0, AlongM * 0.5);
+	float2 GridId = floor(Grid);
+	float Present = step(0.99, Hash(GridId));
+	float DotShape = 1.0 - smoothstep(0.0, 0.15, length(frac(Grid) - 0.5));
+	float Twinkle = 0.5 + 0.5 * sin(TimeS * 6.0 + Hash(GridId + 0.5) * 6.2831853);
+	return SparkleDensity * Present * DotShape * Twinkle;
+}
+
+// rgb: emissive, light already divided by alpha; a: opacity.
+float4 ExpresswayTunnelWall(float3 FromGateCm, float3 CameraFromGateCm, float3 AxisDir, float3 SideDir,
+                            float3 ColorAIn, float3 ColorBIn, float LengthMIn, float Opacity, float Glow,
+                            float StreakDensity, float SparkleDensityIn, float TimeSIn)
+{
+	ColorA = ColorAIn;
+	ColorB = ColorBIn;
+	LengthM = LengthMIn;
+	SparkleDensity = SparkleDensityIn;
+	TimeS = TimeSIn;
+
+	float3 FromGateM = FromGateCm * 0.01;
+	float AlongM = dot(FromGateM, AxisDir);
+	float3 Radial = FromGateM - AxisDir * AlongM;
+	float3 UpDir = cross(AxisDir, SideDir);
+	float2 OnCircle = normalize(float2(dot(Radial, SideDir), dot(Radial, UpDir)));
+	float AngleTurns = atan2(OnCircle.y, OnCircle.x) * 0.15915494 + 0.5;
+
+	// Every screen derivative is taken here, outside any loop or branch: HLSL rejects one inside a loop with an
+	// early exit. From the circle point, not from the angle: the angle jumps at the seam and its derivative would
+	// draw a line.
+	float2 OnCircleStep = abs(ddx(OnCircle)) + abs(ddy(OnCircle));
+	float AnglePerPixelTurns = length(OnCircleStep) * 0.15915494;
+	float PixelM = abs(ddx(AlongM)) + abs(ddy(AlongM));
+
+	// The wall far down the tube is seen at a grazing angle; fading it there leaves the vanishing point dark.
+	float3 ViewDir = normalize(CameraFromGateCm - FromGateCm);
+	float FacingWall = abs(dot(ViewDir, normalize(Radial)));
+
+	// A camera further from the axis than the wall it looks at is outside: there the lines are thin and far away,
+	// so they are not faded at the tube's edges and are drawn brighter.
+	float3 CameraFromGateM = CameraFromGateCm * 0.01;
+	float CameraRadialM = length(CameraFromGateM - AxisDir * dot(CameraFromGateM, AxisDir));
+	float SeenFromOutside = smoothstep(1.0, 1.5, CameraRadialM / length(Radial));
+	float GrazeFade = lerp(smoothstep(GrazeFadeStart, GrazeFadeEnd, FacingWall), 1.0, SeenFromOutside);
+
+	// No fade at the ends, unlike the preview's open tube: the funnels' gate ends sit under the gate frame.
+	float Shown = GrazeFade * lerp(1.0, OutsideBoost, SeenFromOutside);
+
+	// Seen from inside, the wall beside the camera fills the frame's edges and its white cores add up to white
+	// there. NearCoreTint gives those cores the line's colour; far down the tube the cores stay white.
+	float CoreTint = NearCoreTint * smoothstep(0.1, 0.6, FacingWall) * (1.0 - SeenFromOutside);
+
+	float PrimaryCount = max(1.0, floor(120.0 * StreakDensity + 0.5));
+	float4 Streaks = StreakLayer(AngleTurns, AnglePerPixelTurns, AlongM, PrimaryCount, 1.0, 1.0, CoreTint)
+	               + 0.7 * StreakLayer(AngleTurns, AnglePerPixelTurns, AlongM, PrimaryCount * SecondaryRatio, 2.0, 0.8,
+	                                   CoreTint)
+	               + RailLayer(AngleTurns, AnglePerPixelTurns, AlongM, PrimaryCount * 2.0);
+	float Sparkle = Sparkles(AngleTurns, AlongM);
+
+	// Thick lines, rings and haze keep going into the distance: they are not faded at a grazing angle.
+	float4 ThickLines = ThickLineLayer(AngleTurns, AnglePerPixelTurns, AlongM, CoreTint) + RingLayer(AlongM, PixelM);
+	float4 HazeLight = Haze(AngleTurns, AnglePerPixelTurns, AlongM, FacingWall);
+	HazeLight.a *= lerp(HazeStrengthInside, HazeStrengthOutside, SeenFromOutside);
+
+	float3 SparkleLight = float3(Sparkle, Sparkle, Sparkle);
+	float3 Light = Glow * (Shown * (Streaks.rgb + SparkleLight) + ThickLines.rgb + HazeLight.rgb * HazeLight.a);
+	float Alpha = clamp(Opacity * (Shown * (3.3 * Streaks.a + Sparkle) + 3.3 * ThickLines.a + HazeLight.a), 0.0, 1.0);
+
+	// Same as Unreal's Translucent unlit: the frame gets Emissive * Opacity + Scene * (1 - Opacity). Dividing by the
+	// opacity first puts Light on the frame as it is; without it a faint line is dimmed twice and disappears.
+	return float4(Light / max(Alpha, 0.001), Alpha);
+}
