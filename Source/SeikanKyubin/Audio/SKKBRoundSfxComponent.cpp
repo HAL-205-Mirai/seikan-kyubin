@@ -1,0 +1,453 @@
+#include "Audio/SKKBRoundSfxComponent.h"
+
+#include "Audio/SKKBSfx.h"
+#include "Cargo/CargoReceiverComponent.h"
+#include "Cargo/CargoReceiverSubsystem.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Orders/MinSpeedRule.h"
+#include "Delivery/Orders/NoContactRule.h"
+#include "Delivery/Orders/TimeLimitRule.h"
+#include "Delivery/Presentation/DestinationGuideWorld.h"
+#include "Delivery/Presentation/SlowMotionComponent.h"
+#include "Delivery/Round/CargoShotComponent.h"
+#include "Delivery/Round/DeliveryEventsComponent.h"
+#include "Delivery/Round/DeliveryRouterComponent.h"
+#include "Delivery/Round/DeliveryTags.h"
+#include "Delivery/Round/OrderBoardComponent.h"
+#include "Delivery/Round/OrderRuleComponent.h"
+#include "Engine/World.h"
+#include "GameRound/GameRoundClockComponent.h"
+#include "Ship/SKKBShipPawn.h"
+
+namespace
+{
+const FSKKBCargoTypeSfx* FindTypeEntry(const USKKBSfxProfile& Profile, const FGameplayTag& CargoType)
+{
+	return CargoType.IsValid() ? Profile.CargoTypes.Find(CargoType) : nullptr;
+}
+
+FGameplayTag CargoTypeOf(const FDeliveryFact& Fact)
+{
+	const UCargoTypeDefinition* CargoType = Fact.CargoType.Get();
+	return CargoType ? CargoType->TypeId : FGameplayTag();
+}
+
+float Share(float Left, float Whole)
+{
+	return Whole > 0.f ? FMath::Clamp(Left / Whole, 0.f, 1.f) : 0.f;
+}
+}
+
+FSKKBRulePhase SKKBCarryRules::FromMinSpeed(const UMinSpeedRule& Rule)
+{
+	const MinSpeedRule::FState& State = Rule.GetState();
+	FSKKBRulePhase Phase;
+	Phase.bArming = State.Phase == MinSpeedRule::EPhase::Arming;
+	Phase.bWarning = State.Phase == MinSpeedRule::EPhase::Below;
+	Phase.WarningLeft01 = Share(MinSpeedRule::GraceLeftS(State, Rule.GetParams()), Rule.GraceSeconds);
+	Phase.bFailed = State.Phase == MinSpeedRule::EPhase::Failed;
+	return Phase;
+}
+
+FSKKBRulePhase SKKBCarryRules::FromTimeLimit(const UTimeLimitRule& Rule, float WarningLeadSeconds)
+{
+	FSKKBRulePhase Phase;
+	Phase.bArming = Rule.IsArming();
+	Phase.bFailed = Rule.HasFailed();
+	Phase.bWarning = !Phase.bArming && !Phase.bFailed && Rule.GetTimeLeftS() <= WarningLeadSeconds;
+	Phase.WarningLeft01 = Share(Rule.GetTimeLeftS(), WarningLeadSeconds);
+	return Phase;
+}
+
+FSKKBRulePhase SKKBCarryRules::FromNoContact(const UNoContactRule& Rule)
+{
+	FSKKBRulePhase Phase;
+	Phase.bArming = Rule.IsArming();
+	Phase.bFailed = Rule.HasFailed();
+	return Phase;
+}
+
+FSKKBRulePhase SKKBCarryRules::FromRule(const UCargoRule* Rule, float WarningLeadSeconds)
+{
+	if (const UMinSpeedRule* MinSpeed = Cast<UMinSpeedRule>(Rule))
+	{
+		return FromMinSpeed(*MinSpeed);
+	}
+	if (const UTimeLimitRule* TimeLimit = Cast<UTimeLimitRule>(Rule))
+	{
+		return FromTimeLimit(*TimeLimit, WarningLeadSeconds);
+	}
+	if (const UNoContactRule* NoContact = Cast<UNoContactRule>(Rule))
+	{
+		return FromNoContact(*NoContact);
+	}
+	return FSKKBRulePhase();
+}
+
+USKKBRoundSfxComponent::USKKBRoundSfxComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bTickEvenWhenPaused = false;
+}
+
+void USKKBRoundSfxComponent::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (UDeliveryEventsComponent* Events = GetOwner() ? GetOwner()->FindComponentByClass<UDeliveryEventsComponent>() : nullptr)
+	{
+		Events->OnFact.AddUObject(this, &USKKBRoundSfxComponent::HandleFact);
+	}
+	if (UGameRoundClockComponent* Clock = GetOwner() ? GetOwner()->FindComponentByClass<UGameRoundClockComponent>() : nullptr)
+	{
+		Clock->OnRoundEnded.AddUObject(this, &USKKBRoundSfxComponent::HandleRoundEnded);
+	}
+	if (UCargoShotComponent* Shots = GetOwner() ? GetOwner()->FindComponentByClass<UCargoShotComponent>() : nullptr)
+	{
+		Shots->OnShotCancelled.AddUObject(this, &USKKBRoundSfxComponent::HandleShotEndedUndelivered);
+		Shots->OnShotLandedUndelivered.AddUObject(this, &USKKBRoundSfxComponent::HandleShotEndedUndelivered);
+	}
+	if (UCargoReceiverSubsystem* Receivers = GetWorld() ? GetWorld()->GetSubsystem<UCargoReceiverSubsystem>() : nullptr)
+	{
+		CargoReceivedHandle = Receivers->OnAnyCargoReceived.AddUObject(this, &USKKBRoundSfxComponent::HandleCargoReceived);
+	}
+}
+
+void USKKBRoundSfxComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	StepCarry(FSKKBCarryInput(), 0.f);
+	StepShotLoop(FGameplayTag(), false);
+	if (UCargoShotComponent* Shots = GetOwner() ? GetOwner()->FindComponentByClass<UCargoShotComponent>() : nullptr)
+	{
+		Shots->OnShotCancelled.RemoveAll(this);
+		Shots->OnShotLandedUndelivered.RemoveAll(this);
+	}
+	if (UCargoReceiverSubsystem* Receivers = GetWorld() ? GetWorld()->GetSubsystem<UCargoReceiverSubsystem>() : nullptr)
+	{
+		Receivers->OnAnyCargoReceived.Remove(CargoReceivedHandle);
+	}
+	if (UDeliveryEventsComponent* Events = GetOwner() ? GetOwner()->FindComponentByClass<UDeliveryEventsComponent>() : nullptr)
+	{
+		Events->OnFact.RemoveAll(this);
+	}
+	if (UGameRoundClockComponent* Clock = GetOwner() ? GetOwner()->FindComponentByClass<UGameRoundClockComponent>() : nullptr)
+	{
+		Clock->OnRoundEnded.RemoveAll(this);
+	}
+
+	Super::EndPlay(EndPlayReason);
+}
+
+void USKKBRoundSfxComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	const bool bInGameplayView = SKKBSfx::IsInGameplayView(this, ViewGate);
+	const APawn* Ship = ASKKBShipPawn::GetPlayerShip(this);
+	StepCarry(Ship ? ReadCarried(*Ship, bInGameplayView) : FSKKBCarryInput{bInGameplayView}, DeltaTime);
+	StepShotLoop(ReadFirstShotType(), bInGameplayView);
+	StepRound(ReadRound(bInGameplayView, Ship));
+}
+
+FSKKBRoundInput USKKBRoundSfxComponent::ReadRound(bool bInGameplayView, const APawn* Ship) const
+{
+	FSKKBRoundInput Input;
+	Input.bInGameplayView = bInGameplayView;
+	if (const UGameRoundClockComponent* Clock = GetOwner() ? GetOwner()->FindComponentByClass<UGameRoundClockComponent>() : nullptr)
+	{
+		Input.bHasClock = true;
+		Input.bInPlay = Clock->IsInPlay();
+		Input.bRunning = Clock->IsRunning();
+		Input.bIntroPlaying = Clock->IsIntroPlaying();
+		Input.IntroLeftS = FMath::Max(Clock->GetIntroDurationS() - Clock->GetIntroAgeS().Get(0.f), 0.f);
+		Input.TimeLeftS = Clock->GetTimeLeftS();
+		Input.RoundDurationS = Clock->GetRoundDurationS();
+	}
+	if (const USlowMotionComponent* SlowMotion = GetOwner() ? GetOwner()->FindComponentByClass<USlowMotionComponent>() : nullptr)
+	{
+		Input.bSlowMotionPlaying = SlowMotion->IsPlaying();
+	}
+	Input.GuideTargetStop = ReadGuideTargetStop(Ship);
+	return Input;
+}
+
+FGameplayTag USKKBRoundSfxComponent::ReadFirstShotType() const
+{
+	const UCargoShotComponent* Shots = GetOwner() ? GetOwner()->FindComponentByClass<UCargoShotComponent>() : nullptr;
+	for (const FCargoShot& Shot : Shots ? Shots->GetShots() : TConstArrayView<FCargoShot>())
+	{
+		if (const UCargoTypeDefinition* CargoType = Shot.CargoType.Get())
+		{
+			return CargoType->TypeId;
+		}
+	}
+	return FGameplayTag();
+}
+
+TOptional<DestinationGuide::FStop> USKKBRoundSfxComponent::ReadGuideTargetStop(const APawn* Ship) const
+{
+	const UOrderBoardComponent* Board = GetOwner() ? GetOwner()->FindComponentByClass<UOrderBoardComponent>() : nullptr;
+	if (!Board || !Ship)
+	{
+		return {};
+	}
+	const TOptional<DestinationGuide::FTarget> Target = DestinationGuide::FindTarget(*GetWorld(), *Ship, *Board,
+		GetOwner()->FindComponentByClass<UCargoShotComponent>(), GetOwner()->FindComponentByClass<UDeliveryRouterComponent>());
+	return Target.IsSet() ? TOptional<DestinationGuide::FStop>(Target->Stop) : TOptional<DestinationGuide::FStop>();
+}
+
+FSKKBCarryInput USKKBRoundSfxComponent::ReadCarried(const APawn& Ship, bool bInGameplayView) const
+{
+	FSKKBCarryInput Input;
+	Input.bInGameplayView = bInGameplayView;
+	const UOrderRuleComponent* Rules = GetOwner() ? GetOwner()->FindComponentByClass<UOrderRuleComponent>() : nullptr;
+	const UDeliveryOrder* Order = Rules ? Rules->FindCarriedOrder(Ship) : nullptr;
+	const UCargoTypeDefinition* CargoType = Order ? Order->GetCargoType() : nullptr;
+	if (!CargoType)
+	{
+		return Input;
+	}
+	Input.CargoType = CargoType->TypeId;
+	const FSKKBCargoTypeSfx* Entry = FindTypeEntry(USKKBSfxProfile::Get(), Input.CargoType);
+	Input.Phase = SKKBCarryRules::FromRule(Rules->FindCarriedRule(Ship), Entry ? Entry->WarningLeadSeconds : 0.f);
+	return Input;
+}
+
+void USKKBRoundSfxComponent::StepRound(const FSKKBRoundInput& Input)
+{
+	const USKKBSfxProfile& Profile = USKKBSfxProfile::Get();
+	const FSKKBRoundInput Last = LastRound.Get(Input);
+	LastRound = Input;
+	if (!Input.bInGameplayView)
+	{
+		return;
+	}
+
+	if (!Last.bSlowMotionPlaying && Input.bSlowMotionPlaying)
+	{
+		SKKB_SFX_PLAY(this, Profile, Cargo, SlowMotionIn);
+	}
+	else if (Last.bSlowMotionPlaying && !Input.bSlowMotionPlaying)
+	{
+		SKKB_SFX_PLAY(this, Profile, Cargo, SlowMotionOut);
+	}
+	if (Input.GuideTargetStop.IsSet() && !(Input.GuideTargetStop == Last.GuideTargetStop))
+	{
+		SKKB_SFX_PLAY(this, Profile, Order, GuideTargetChanged);
+	}
+	if (!Input.bHasClock)
+	{
+		return;
+	}
+
+	if (Input.bIntroPlaying)
+	{
+		const int32 BeatNow = FMath::CeilToInt(Input.IntroLeftS);
+		const int32 BeatBefore = Last.bIntroPlaying ? FMath::CeilToInt(Last.IntroLeftS) : MAX_int32;
+		if (BeatNow != BeatBefore && BeatNow >= 1 && BeatNow <= Profile.Round.IntroCountdownBeats)
+		{
+			SKKB_SFX_PLAY(this, Profile, Round, CountdownBeep);
+		}
+	}
+	if (Input.bInPlay && !Last.bInPlay)
+	{
+		SKKB_SFX_PLAY(this, Profile, Round, Start);
+	}
+	if (!(Input.bInPlay && Input.bRunning && Last.bInPlay && Last.bRunning))
+	{
+		return;
+	}
+
+	for (const float WarningS : Profile.Round.TimeWarningsS)
+	{
+		if (WarningS > 0.f && WarningS < Input.RoundDurationS && Last.TimeLeftS > WarningS && Input.TimeLeftS <= WarningS)
+		{
+			SKKB_SFX_PLAY(this, Profile, Round, TimeWarning);
+		}
+	}
+	const int32 SecondNow = FMath::CeilToInt(Input.TimeLeftS);
+	if (SecondNow != FMath::CeilToInt(Last.TimeLeftS) && SecondNow >= 1 && SecondNow <= FMath::CeilToInt(Profile.Round.FinalCountdownS))
+	{
+		SKKB_SFX_PLAY(this, Profile, Round, FinalCountdownTick);
+	}
+}
+
+void USKKBRoundSfxComponent::StepCarry(const FSKKBCarryInput& Input, float DeltaTime)
+{
+	const FSKKBCargoTypeSfx* Entry = FindTypeEntry(USKKBSfxProfile::Get(), Input.CargoType);
+	StepCarryLoop(Input.CargoType, Entry && Input.bInGameplayView && !Input.Phase.bFailed);
+	if (!Entry)
+	{
+		LastPhase.Reset();
+		return;
+	}
+	if (LastCargoType != Input.CargoType)
+	{
+		LastCargoType = Input.CargoType;
+		LastPhase.Reset();
+	}
+	StepRuleEdges(*Entry, Input.CargoType, Input.Phase, DeltaTime);
+}
+
+void USKKBRoundSfxComponent::StepCarryLoop(const FGameplayTag& WantedType, bool bWanted)
+{
+	const USKKBSfxProfile& Profile = USKKBSfxProfile::Get();
+	if (CarryVoice.bOn && (!bWanted || WantedType != CarryVoiceType))
+	{
+		static const FSKKBSfxLoop NoSlot;
+		const FSKKBCargoTypeSfx* Started = FindTypeEntry(Profile, CarryVoiceType);
+		SKKBSfx::SetLoop(this, Started ? Started->CarryLoop : NoSlot, SKKB_SFX_TYPE_ID(CarryVoiceType, CarryLoop), CarryVoice, false);
+	}
+	if (bWanted && !CarryVoice.bOn)
+	{
+		if (const FSKKBCargoTypeSfx* Entry = FindTypeEntry(Profile, WantedType))
+		{
+			CarryVoiceType = WantedType;
+			SKKB_SFX_TYPE_LOOP(this, *Entry, WantedType, CarryLoop, CarryVoice, true);
+		}
+	}
+}
+
+void USKKBRoundSfxComponent::StepShotLoop(const FGameplayTag& WantedType, bool bInGameplayView)
+{
+	const USKKBSfxProfile& Profile = USKKBSfxProfile::Get();
+	const FSKKBCargoTypeSfx* Wanted = FindTypeEntry(Profile, WantedType);
+	const bool bWanted = Wanted && bInGameplayView;
+	if (ShotVoice.bOn && (!bWanted || WantedType != ShotVoiceType))
+	{
+		static const FSKKBSfxLoop NoSlot;
+		const FSKKBCargoTypeSfx* Started = FindTypeEntry(Profile, ShotVoiceType);
+		SKKBSfx::SetLoop(this, Started ? Started->ShotFlightLoop : NoSlot, SKKB_SFX_TYPE_ID(ShotVoiceType, ShotFlightLoop), ShotVoice, false);
+	}
+	if (bWanted && !ShotVoice.bOn)
+	{
+		ShotVoiceType = WantedType;
+		SKKB_SFX_TYPE_LOOP(this, *Wanted, WantedType, ShotFlightLoop, ShotVoice, true);
+	}
+}
+
+void USKKBRoundSfxComponent::StepRuleEdges(const FSKKBCargoTypeSfx& Entry, const FGameplayTag& CargoType, const FSKKBRulePhase& Phase, float DeltaTime)
+{
+	const auto TickInterval = [&Entry](float WarningLeft01)
+	{
+		return FMath::Lerp(Entry.WarningTickIntervalMinS, Entry.WarningTickIntervalMaxS, FMath::Clamp(WarningLeft01, 0.f, 1.f));
+	};
+
+	const bool bFirstSample = !LastPhase.IsSet();
+	const FSKKBRulePhase Last = LastPhase.Get(Phase);
+	LastPhase = Phase;
+
+	if (Phase.bFailed)
+	{
+		return;
+	}
+	if (Last.bArming && !Phase.bArming)
+	{
+		SKKB_SFX_TYPE_PLAY(this, Entry, CargoType, RuleArmed);
+	}
+	if (Phase.bWarning && (bFirstSample || !Last.bWarning))
+	{
+		WarningTickLeftS = TickInterval(Phase.WarningLeft01);
+		if (!bFirstSample)
+		{
+			SKKB_SFX_TYPE_PLAY(this, Entry, CargoType, WarningStart);
+		}
+	}
+	else if (Phase.bWarning)
+	{
+		WarningTickLeftS -= DeltaTime;
+		if (WarningTickLeftS <= 0.f)
+		{
+			SKKB_SFX_TYPE_PLAY(this, Entry, CargoType, WarningTick);
+			WarningTickLeftS = FMath::Max(WarningTickLeftS + TickInterval(Phase.WarningLeft01), 0.f);
+		}
+	}
+	else if (Last.bWarning)
+	{
+		SKKB_SFX_TYPE_PLAY(this, Entry, CargoType, WarningClear);
+	}
+}
+
+void USKKBRoundSfxComponent::HandleFact(const FDeliveryFact& Fact)
+{
+	const USKKBSfxProfile& Profile = USKKBSfxProfile::Get();
+	const FGameplayTag CargoType = CargoTypeOf(Fact);
+	const FSKKBCargoTypeSfx* TypeEntry = FindTypeEntry(Profile, CargoType);
+	if (Fact.Type == DeliveryTags::OrderOffered)
+	{
+		SKKB_SFX_PLAY(this, Profile, Order, Offered);
+	}
+	else if (Fact.Type == DeliveryTags::OrderCompleted)
+	{
+		SKKB_SFX_PLAY(this, Profile, Order, Completed);
+	}
+	else if (Fact.Type == DeliveryTags::OrderRuleFailed)
+	{
+		if (TypeEntry)
+		{
+			SKKB_SFX_TYPE_PLAY(this, *TypeEntry, CargoType, Failed);
+		}
+		SKKB_SFX_PLAY(this, Profile, Order, RuleFailed);
+	}
+	else if (Fact.Type == DeliveryTags::OrderWithdrawn)
+	{
+		SKKB_SFX_PLAY(this, Profile, Order, Withdrawn);
+	}
+	else if (Fact.Type == DeliveryTags::CargoPickedUp)
+	{
+		if (TypeEntry && TypeEntry->Pickup.Sound)
+		{
+			SKKB_SFX_TYPE_PLAY(this, *TypeEntry, CargoType, Pickup);
+		}
+		else
+		{
+			SKKB_SFX_PLAY(this, Profile, Cargo, Pickup);
+		}
+	}
+	else if (Fact.Type == DeliveryTags::CargoDelivered)
+	{
+		if (TypeEntry && TypeEntry->Delivered.Sound)
+		{
+			SKKB_SFX_TYPE_PLAY(this, *TypeEntry, CargoType, Delivered);
+		}
+		else
+		{
+			SKKB_SFX_PLAY(this, Profile, Cargo, Delivered);
+		}
+		if (TypeEntry && Fact.DeliveryMethod == EDestinationKind::GateShot)
+		{
+			SKKB_SFX_TYPE_PLAY_AT(this, *TypeEntry, CargoType, ShotHit, TOptional<FVector>(Fact.Location));
+		}
+	}
+	else if (Fact.Type == DeliveryTags::CargoDropped)
+	{
+		SKKB_SFX_PLAY(this, Profile, Cargo, Dropped);
+	}
+	else if (Fact.Type == DeliveryTags::CargoLaunched && TypeEntry)
+	{
+		SKKB_SFX_TYPE_PLAY_AT(this, *TypeEntry, CargoType, Launched, TOptional<FVector>(Fact.Location));
+	}
+}
+
+void USKKBRoundSfxComponent::HandleRoundEnded()
+{
+	SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Round, End);
+}
+
+void USKKBRoundSfxComponent::HandleShotEndedUndelivered(const FCargoShot& Shot)
+{
+	const UCargoTypeDefinition* ShotType = Shot.CargoType.Get();
+	const FGameplayTag CargoType = ShotType ? ShotType->TypeId : FGameplayTag();
+	if (const FSKKBCargoTypeSfx* TypeEntry = FindTypeEntry(USKKBSfxProfile::Get(), CargoType))
+	{
+		const UCargoShotComponent* Shots = GetOwner() ? GetOwner()->FindComponentByClass<UCargoShotComponent>() : nullptr;
+		const FVector At = Shots ? Shots->GetTargetLocation(Shot) : Shot.StartLocation;
+		SKKB_SFX_TYPE_PLAY_AT(this, *TypeEntry, CargoType, ShotMissed, TOptional<FVector>(At));
+	}
+}
+
+void USKKBRoundSfxComponent::HandleCargoReceived(const UCargoReceiverComponent& Receiver, const FVector& HitDirection)
+{
+	SKKB_SFX_PLAY_AT(this, USKKBSfxProfile::Get(), Cargo, Received, TOptional<FVector>(Receiver.GetComponentLocation()));
+}

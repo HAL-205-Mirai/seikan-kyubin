@@ -3,7 +3,6 @@
 #include "Components/Button.h"
 #include "UI/Box/SKKBBox.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
-#include "ViewFlowLibrary.h"
 #include "ViewFlowTiltBox.h"
 
 namespace
@@ -39,5 +38,5 @@ void USKKBMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 
 void USKKBMainMenuWidget::HandleStartClicked()
 {
-	UViewFlowLibrary::GoToView(this, ActionView);
+	GoToFlowView(ActionView);
 }

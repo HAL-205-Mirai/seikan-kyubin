@@ -1,5 +1,6 @@
 #include "Ship/SKKBShipPawn.h"
 
+#include "Audio/SKKBShipSfxComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoRing.h"
@@ -136,6 +137,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 	CargoHold = CreateDefaultSubobject<UCargoHoldComponent>(TEXT("CargoHold"));
 	CarriedCargoVisual = CreateDefaultSubobject<UCarriedCargoVisualComponent>(TEXT("CarriedCargoVisual"));
 	CargoHandoverMotion = CreateDefaultSubobject<UCargoHandoverMotionComponent>(TEXT("CargoHandoverMotion"));
+	ShipSfx = CreateDefaultSubobject<USKKBShipSfxComponent>(TEXT("ShipSfx"));
 
 	// Only a shape for the pickup query and its gizmo; the absolute scale keeps the extent free of the body's scale.
 	PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
@@ -969,6 +971,7 @@ void ASKKBShipPawn::DeliverContacts()
 	for (const SKKBShipContact::FBoundaryContact& Contact : BoundaryContacts)
 	{
 		if (BoundaryVisual) BoundaryVisual->StartRipple(Contact.Point);
+		OnBoundaryImpact.Broadcast(Contact.Point);
 		// The boundary is not a body contact, so the ship's OnContact never sees it: the ride takes its hit here.
 		// This runs after the rider's step (inside Super::Tick), so the ride handles the hit on its next step.
 		if (ExpresswayRider) ExpresswayRider->NotifyHit();

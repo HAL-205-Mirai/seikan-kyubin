@@ -1,5 +1,8 @@
 #include "UI/Style/SKKBFlightHUDWidget.h"
 
+#include "Audio/SKKBHudSfx.h"
+#include "Audio/SKKBSfx.h"
+#include "Audio/SKKBSfxProfile.h"
 #include "UI/Style/SKKBStyleProfile.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSKKBHudFont, Log, All);
@@ -37,6 +40,18 @@ FSlateFontInfo USKKBFlightHUDWidget::WithRoleFace(FSlateFontInfo FontInfo, FName
 	FontInfo.CompositeFont = RoleFont.CompositeFont;
 	FontInfo.TypefaceFontName = RoleFont.TypefaceFontName;
 	return FontInfo;
+}
+
+void USKKBFlightHUDWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	OnSoundRequested.AddUObject(this, &USKKBFlightHUDWidget::PlayHudSound);
+}
+
+void USKKBFlightHUDWidget::PlayHudSound(EHudSound Sound) const
+{
+	const FSKKBHudSfxSlot Found = SKKBHudSfx::FindSlot(USKKBSfxProfile::Get(), Sound);
+	SKKBSfx::Play(this, Found.Slot, Found.Id);
 }
 
 TArray<FName> USKKBFlightHUDWidget::GetFontRoleNames()

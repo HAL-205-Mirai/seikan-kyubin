@@ -127,52 +127,81 @@ void FDestinationGuideSpec::Define()
 		});
 	});
 
-	Describe("NextWaypoint", [this]()
+	Describe("ChooseTarget", [this]()
 	{
-		It("has no result without a destination", [this]()
+		/** One planet stop per location, named Planet0, Planet1, ... in list order. */
+		const auto PlanetStops = [](TConstArrayView<FVector> Locations)
 		{
-			TestFalse(TEXT("unset"), DestinationGuide::NextWaypoint(FVector::ZeroVector, {}, {}).IsSet());
+			TArray<DestinationGuide::FStopLocation> Candidates;
+			for (int32 Index = 0; Index < Locations.Num(); ++Index)
+			{
+				DestinationGuide::FStop Stop;
+				Stop.Place = { TEXT("DA_StellarSystem_Test"), *FString::Printf(TEXT("Planet%d"), Index) };
+				Candidates.Add({ Stop, Locations[Index] });
+			}
+			return Candidates;
+		};
+		const auto WaypointIs = [](const TOptional<DestinationGuide::FTarget>& Target, const FVector& Expected)
+		{
+			return Target.IsSet() && Target->FirstWaypoint.Equals(Expected);
+		};
+
+		It("has no result without a candidate", [this]()
+		{
+			TestFalse(TEXT("unset"), DestinationGuide::ChooseTarget(FVector::ZeroVector, {}, {}).IsSet());
 		});
 
-		It("picks the nearest destination without an expressway, wherever it lies in the list", [this]()
+		It("picks the nearest candidate without an expressway, wherever it lies in the list", [this, PlanetStops, WaypointIs]()
 		{
 			const FVector From(100.0, 100.0, 0.0);
-			const TArray<FVector> Destinations = { FVector(1000.0, 0.0, 0.0), FVector(100.0, 300.0, 0.0), FVector(-2000.0, 0.0, 500.0) };
-			const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(From, Destinations, {});
-			TestTrue(TEXT("nearest"), Waypoint.IsSet() && Waypoint->Equals(FVector(100.0, 300.0, 0.0)));
+			const TOptional<DestinationGuide::FTarget> Target = DestinationGuide::ChooseTarget(From,
+				PlanetStops({ FVector(1000.0, 0.0, 0.0), FVector(100.0, 300.0, 0.0), FVector(-2000.0, 0.0, 500.0) }), {});
+			TestTrue(TEXT("nearest"), WaypointIs(Target, FVector(100.0, 300.0, 0.0)));
+			TestTrue(TEXT("its stop"), Target.IsSet() && Target->Stop.Place.PlanetId == TEXT("Planet1"));
 		});
 
-		It("points at the entrance of an expressway whose ride shortens the trip, from either end", [this]()
+		It("points at the entrance of an expressway whose ride shortens the trip, from either end", [this, PlanetStops, WaypointIs]()
 		{
 			const DestinationGuide::FExpresswayEnds Expressway{ FVector(1000.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0) };
-			const TOptional<FVector> Outbound = DestinationGuide::NextWaypoint(FVector::ZeroVector, { FVector(101000.0, 0.0, 0.0) }, { Expressway });
-			TestTrue(TEXT("gate A"), Outbound.IsSet() && Outbound->Equals(Expressway.GateA));
-			const TOptional<FVector> Inbound = DestinationGuide::NextWaypoint(FVector(101000.0, 0.0, 0.0), { FVector::ZeroVector }, { Expressway });
-			TestTrue(TEXT("gate B"), Inbound.IsSet() && Inbound->Equals(Expressway.GateB));
+			TestTrue(TEXT("gate A"), WaypointIs(DestinationGuide::ChooseTarget(FVector::ZeroVector, PlanetStops({ FVector(101000.0, 0.0, 0.0) }), { Expressway }), Expressway.GateA));
+			TestTrue(TEXT("gate B"), WaypointIs(DestinationGuide::ChooseTarget(FVector(101000.0, 0.0, 0.0), PlanetStops({ FVector::ZeroVector }), { Expressway }), Expressway.GateB));
 		});
 
-		It("points straight at the destination when the expressway is the longer trip", [this]()
+		It("points straight at the candidate when the expressway is the longer trip", [this, PlanetStops, WaypointIs]()
 		{
 			const DestinationGuide::FExpresswayEnds Expressway{ FVector(-5000.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0) };
-			const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(FVector::ZeroVector, { FVector(3000.0, 0.0, 0.0) }, { Expressway });
-			TestTrue(TEXT("destination"), Waypoint.IsSet() && Waypoint->Equals(FVector(3000.0, 0.0, 0.0)));
+			TestTrue(TEXT("destination"), WaypointIs(DestinationGuide::ChooseTarget(FVector::ZeroVector, PlanetStops({ FVector(3000.0, 0.0, 0.0) }), { Expressway }), FVector(3000.0, 0.0, 0.0)));
 		});
 
-		It("picks the destination with the shortest trip, counting the ride", [this]()
+		It("picks the candidate with the shortest trip, counting the ride", [this, PlanetStops, WaypointIs]()
 		{
 			const DestinationGuide::FExpresswayEnds Expressway{ FVector(1000.0, 0.0, 0.0), FVector(100000.0, 0.0, 0.0) };
-			const TArray<FVector> Destinations = { FVector(0.0, 20000.0, 0.0), FVector(100500.0, 0.0, 0.0) };
-			const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(FVector::ZeroVector, Destinations, { Expressway });
-			TestTrue(TEXT("expressway trip is shorter"), Waypoint.IsSet() && Waypoint->Equals(Expressway.GateA));
+			const TOptional<DestinationGuide::FTarget> Target = DestinationGuide::ChooseTarget(FVector::ZeroVector,
+				PlanetStops({ FVector(0.0, 20000.0, 0.0), FVector(100500.0, 0.0, 0.0) }), { Expressway });
+			TestTrue(TEXT("expressway trip is shorter"), WaypointIs(Target, Expressway.GateA));
+			TestTrue(TEXT("the far planet's stop"), Target.IsSet() && Target->Stop.Place.PlanetId == TEXT("Planet1"));
 		});
 
-		It("does not point back at the entrance of the expressway the ship rides", [this]()
+		It("names the same stop for each gate of a shooting gate stop", [this]()
+		{
+			const DestinationGuide::FStop GateStop{ DestinationGuide::EStopKind::ShootingGate, PlanetB };
+			const DestinationGuide::FStop PlanetStop{ DestinationGuide::EStopKind::Planet, PlanetA };
+			const TArray<DestinationGuide::FStopLocation> Candidates = {
+				{ PlanetStop, FVector(5000.0, 0.0, 0.0) }, { GateStop, FVector(-1000.0, 0.0, 0.0) }, { GateStop, FVector(0.0, 800.0, 0.0) } };
+			const TOptional<DestinationGuide::FTarget> Near = DestinationGuide::ChooseTarget(FVector::ZeroVector, Candidates, {});
+			TestTrue(TEXT("nearer gate"), Near.IsSet() && Near->Stop == GateStop && Near->FirstWaypoint.Equals(FVector(0.0, 800.0, 0.0)));
+			const TOptional<DestinationGuide::FTarget> Other = DestinationGuide::ChooseTarget(FVector(-900.0, 0.0, 0.0), Candidates, {});
+			TestTrue(TEXT("other gate, same stop"), Other.IsSet() && Other->Stop == GateStop && Other->FirstWaypoint.Equals(FVector(-1000.0, 0.0, 0.0)));
+			const TOptional<DestinationGuide::FTarget> Planet = DestinationGuide::ChooseTarget(FVector(4000.0, 0.0, 0.0), Candidates, {});
+			TestTrue(TEXT("planet stop"), Planet.IsSet() && Planet->Stop == PlanetStop);
+		});
+
+		It("does not point back at the entrance of the expressway the ship rides", [this, PlanetStops, WaypointIs]()
 		{
 			DestinationGuide::FExpresswayEnds Expressway{ FVector::ZeroVector, FVector(10000.0, 0.0, 0.0) };
 			Expressway.bRidden = true;
 			const FVector Stop(11000.0, 0.0, 0.0);
-			const TOptional<FVector> Waypoint = DestinationGuide::NextWaypoint(FVector(2000.0, 0.0, 0.0), { Stop }, { Expressway });
-			TestTrue(TEXT("the stop, not gate A"), Waypoint.IsSet() && Waypoint->Equals(Stop));
+			TestTrue(TEXT("the stop, not gate A"), WaypointIs(DestinationGuide::ChooseTarget(FVector(2000.0, 0.0, 0.0), PlanetStops({ Stop }), { Expressway }), Stop));
 		});
 	});
 }

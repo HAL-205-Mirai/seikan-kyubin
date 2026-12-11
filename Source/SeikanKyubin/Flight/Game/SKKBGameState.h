@@ -12,6 +12,8 @@ class UGameRoundClockComponent;
 class UOrderBoardComponent;
 class UOrderDirectorComponent;
 class UOrderRuleComponent;
+class USKKBBgmComponent;
+class USKKBRoundSfxComponent;
 class USlowMotionComponent;
 class USpecialCargoRunComponent;
 class AViewFlowDirector;
@@ -50,6 +52,9 @@ public:
 	 * ending view after the round's closing.
 	 */
 	bool IsViewFlowRunning() const { return FlowDirector.IsValid(); }
+
+	/** Finds the director now: the components' BeginPlay runs before this actor's BeginPlay sets FlowDirector. */
+	AViewFlowDirector* GetRunningFlowDirector() const { return FindRunningFlowDirector(); }
 
 protected:
 	virtual void BeginPlay() override;
@@ -91,4 +96,10 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TObjectPtr<UOrderRuleComponent> OrderRules;
+
+	UPROPERTY(VisibleAnywhere, Category = "Audio")
+	TObjectPtr<USKKBBgmComponent> Bgm;
+
+	UPROPERTY(VisibleAnywhere, Category = "Audio")
+	TObjectPtr<USKKBRoundSfxComponent> RoundSfx;
 };

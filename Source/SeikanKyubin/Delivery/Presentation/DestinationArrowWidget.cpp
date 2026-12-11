@@ -7,18 +7,10 @@
 #include "Delivery/Presentation/DestinationArrowConfig.h"
 #include "Delivery/Presentation/DestinationArrowLook.h"
 #include "Delivery/Presentation/DestinationArrowPose.h"
-#include "Delivery/Presentation/DestinationGuide.h"
-#include "Delivery/Round/CargoShotComponent.h"
-#include "Delivery/Round/DeliveryRouterComponent.h"
-#include "Delivery/Round/OrderBoardComponent.h"
-#include "EngineUtils.h"
-#include "Expressway/SKKBExpressway.h"
-#include "Expressway/SKKBExpresswayRiderComponent.h"
+#include "Delivery/Presentation/DestinationGuideWorld.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Ship/SKKBShipPawn.h"
-#include "Stellar/Planet.h"
-#include "Stellar/StellarSystemActor.h"
 
 namespace
 {
@@ -126,36 +118,12 @@ TOptional<FVector> UDestinationArrowWidget::FindDirectionInCameraSpace() const
 	{
 		return {};
 	}
-	TArray<FOrderId> OrdersInFlight;
-	for (const FCargoShot& Shot : GameState->GetCargoShot()->GetShots())
-	{
-		OrdersInFlight.Add(Shot.OrderId);
-	}
-	TArray<FVector> StopLocations;
-	for (const DestinationGuide::FStop& Stop : DestinationGuide::CurrentStops(GameState->GetOrderBoard()->GetOrders(), OrdersInFlight))
-	{
-		if (Stop.Kind == DestinationGuide::EStopKind::ShootingGate)
-		{
-			StopLocations.Append(GameState->GetDeliveryRouter()->GetShootingGateLocations());
-		}
-		else if (const APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(GetWorld(), Stop.Place.SystemId, Stop.Place.PlanetId))
-		{
-			StopLocations.Add(Planet->GetActorLocation());
-		}
-	}
-	const USKKBExpresswayRiderComponent* Rider = Ship->ExpresswayRider;
-	const ASKKBExpressway* RiddenExpressway = Rider->GetRide() == ESKKBExpresswayRide::Riding ? Rider->GetExpressway() : nullptr;
-	TArray<DestinationGuide::FExpresswayEnds> Expressways;
-	for (const ASKKBExpressway* Expressway : TActorRange<ASKKBExpressway>(GetWorld()))
-	{
-		const SKKBExpresswayMath::FShape Shape = Expressway->GetShape();
-		Expressways.Add({ Shape.GateACm, Shape.GateBCm, Expressway == RiddenExpressway });
-	}
 	const FVector ShipLocation = Ship->GetActorLocation();
-	const TOptional<FVector> Destination = DestinationGuide::NextWaypoint(ShipLocation, StopLocations, Expressways);
-	if (!Destination.IsSet())
+	const TOptional<DestinationGuide::FTarget> Target = DestinationGuide::FindTarget(*GetWorld(), *Ship,
+		*GameState->GetOrderBoard(), GameState->GetCargoShot(), GameState->GetDeliveryRouter());
+	if (!Target.IsSet())
 	{
 		return {};
 	}
-	return Player->PlayerCameraManager->GetCameraRotation().UnrotateVector(*Destination - ShipLocation);
+	return Player->PlayerCameraManager->GetCameraRotation().UnrotateVector(Target->FirstWaypoint - ShipLocation);
 }

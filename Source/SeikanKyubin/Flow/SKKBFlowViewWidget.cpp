@@ -1,5 +1,8 @@
 #include "Flow/SKKBFlowViewWidget.h"
 
+#include "UI/Sound/SKKBUISoundProfile.h"
+#include "ViewFlowLibrary.h"
+
 namespace
 {
 	constexpr float RevealEaseExponent = 3.f;
@@ -18,6 +21,16 @@ void USKKBFlowViewWidget::SetFlowReveal_Implementation(float Progress, bool bInt
 			Content->SetRenderOpacity(Eased);
 		}
 	}
+}
+
+bool USKKBFlowViewWidget::GoToFlowView(FName View)
+{
+	const bool bStarted = UViewFlowLibrary::GoToView(this, View);
+	if (bStarted)
+	{
+		SKKBUISound::Play(this, ESKKBUISound::ViewTransition);
+	}
+	return bStarted;
 }
 
 // A turn mid-transition rescales the new curve to start at the opacity shown now, so the fade never jumps.

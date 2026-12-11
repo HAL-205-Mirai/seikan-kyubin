@@ -13,6 +13,9 @@
 #include "UI/Palette/ThemePaletteSettings.h"
 #include "UI/Palette/ThemePaletteSubsystem.h"
 #include "UI/Palette/Tests/ThemePaletteTestListener.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
+#include "Audio/Tests/SKKBBgmProfileTestGuard.h"
+#include "Audio/Tests/SKKBSfxProfileTestGuard.h"
 #include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -280,6 +283,32 @@ void FThemePaletteSpec::Define()
 			Subsystem->SetPalette(MakePalette(Azure));
 			TestEqual(TEXT("second palette"), Subsystem->GetColor(TEXT("accent")), Azure);
 			TestEqual(TEXT("one more broadcast"), Listener->BroadcastCount, 2);
+		});
+
+		It("keeps the sound profiles through a garbage collection", [this]()
+		{
+			FSKKBBgmProfileTestGuard BgmGuard;
+			FSKKBSfxProfileTestGuard SfxGuard;
+			USKKBUISoundProfile* UISound = NewObject<USKKBUISoundProfile>(GetTransientPackage());
+			TGuardValue<TSoftObjectPtr<USKKBUISoundProfile>> UISoundGuard(GetMutableDefault<UThemePaletteSettings>()->UISoundProfile, UISound);
+			const TWeakObjectPtr<USKKBBgmProfile> Bgm = BgmGuard.Profile;
+			const TWeakObjectPtr<USKKBSfxProfile> Sfx = SfxGuard.Profile;
+			const TWeakObjectPtr<USKKBUISoundProfile> UISoundWeak = UISound;
+
+			UThemePaletteSubsystem* Subsystem = NewObject<UThemePaletteSubsystem>(NewObject<UGameInstance>(GEngine));
+			FSubsystemCollection<UGameInstanceSubsystem> UnusedCollection;
+			Subsystem->Initialize(UnusedCollection);
+			Subsystem->AddToRoot();
+			ON_SCOPE_EXIT
+			{
+				Subsystem->RemoveFromRoot();
+				Subsystem->Deinitialize();
+			};
+			CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+
+			TestTrue(TEXT("BGM profile"), Bgm.IsValid());
+			TestTrue(TEXT("SFX profile"), Sfx.IsValid());
+			TestTrue(TEXT("UI sound profile"), UISoundWeak.IsValid());
 		});
 
 		It("has no colours without a DefaultPalette, and warns once per unknown token", [this]()

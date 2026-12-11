@@ -122,6 +122,20 @@ enum class EHudBannerKind : uint8
 	TimeLimitPickup,
 };
 
+/** A sound the HUD asks for; one value per slot of the SFX profile's Hud group. */
+enum class EHudSound : uint8
+{
+	RoundIntroTitleSlamStart,
+	RoundIntroTitleSlamLand,
+	RoundEndTitleSlamStart,
+	RoundEndTitleSlamLand,
+	BannerSlamStart,
+	BannerSlamLand,
+	PerfectDeliveryBannerSlamStart,
+	PerfectDeliveryBannerSlamLand,
+	SettleGhostLand,
+};
+
 /** A banner the game asks for: the style, and optionally the word instead of the style's own. */
 struct FHudBannerRequest
 {

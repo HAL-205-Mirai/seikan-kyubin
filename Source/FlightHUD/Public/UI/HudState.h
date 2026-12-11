@@ -133,8 +133,12 @@ struct FHudComboState
 	bool bGhost = false;
 	float GhostAge = 0.f;
 	bool bGhostInterrupt = false;
+	bool bGhostJustLanded = false;
 
 	void Reset();
+
+	/** True only on the Update in which the ghost reached GhostLife. */
+	bool HasSettleGhostJustLanded() const;
 
 	/**
 	 * Queues the line; Update shows one queued line every EventInterval. A line pushed while a ghost is up is
@@ -192,12 +196,24 @@ struct FHudBannerState
 	FText Text;
 	float Age = 0.f;
 
+	bool bSlamStartPending = false;
+	bool bSlamJustStarted = false;
+	bool bSlamJustLanded = false;
+
 	void Reset();
 
 	/** Starts Request from the beginning, replacing any banner shown. */
 	void Show(const FHudBannerRequest& Request);
 
 	void Update(float Dt);
+
+	/** True only on the Update that follows a Show. */
+	bool HasSlamJustStarted() const;
+	/** True only on the Update in which the age reached SlamTime. */
+	bool HasSlamJustLanded() const;
+
+	EHudSound SlamStartSound() const;
+	EHudSound SlamLandSound() const;
 
 	/** The title's scale: the kind's SlamStartScale at the start, 1 once it has landed. */
 	float Scale() const;
@@ -230,12 +246,19 @@ struct FHudRoundIntroState
 
 	/** Seconds since the opening began; unset when the round has none. */
 	TOptional<float> Age;
+	/** The Age of the Update before; unset after an Update with no age. */
+	TOptional<float> LastAge;
 	float Duration = 0.f;
 
 	/** The round waits to begin: the rest of the HUD stays hidden for the opening that follows. */
 	bool bRoundWaiting = false;
 
 	void Update(const TOptional<float>& InAge, float InDuration);
+
+	/** True only on the Update in which the age passed the title's slam start. */
+	bool HasTitleSlamJustStarted() const;
+	/** True only on the Update in which the age passed the title's landing. */
+	bool HasTitleSlamJustLanded() const;
 
 	bool IsShown() const;
 
@@ -274,11 +297,22 @@ struct FHudRoundEndState
 
 	/** Seconds since the countdown reached zero; unset before the end. */
 	TOptional<float> Age;
+	/** The Age of the Update before; unset after an Update with no age. */
+	TOptional<float> LastAge;
 
 	/** The game moves on after the closing (the flow's ending view), so the rest of the HUD does not come back. */
 	bool bHoldHudHidden = false;
 
-	void Update(const TOptional<float>& InAge) { Age = InAge; }
+	void Update(const TOptional<float>& InAge)
+	{
+		LastAge = Age;
+		Age = InAge;
+	}
+
+	/** True only on the Update in which the age passed the title's slam start. */
+	bool HasTitleSlamJustStarted() const;
+	/** True only on the Update in which the age passed the title's landing. */
+	bool HasTitleSlamJustLanded() const;
 
 	bool IsShown() const;
 

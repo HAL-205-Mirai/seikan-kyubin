@@ -26,6 +26,7 @@ class UEnhancedInputComponent;
 class UEnhancedInputLocalPlayerSubsystem;
 class UInputMappingContext;
 class USKKBScoreComponent;
+class USKKBShipSfxComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
@@ -63,6 +64,9 @@ enum class ESKKBShipPart : uint8
 	Count UMETA(Hidden)
 };
 
+/** Fires for each contact of the ship with the world boundary, with the contact point. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnShipBoundaryImpact, const FVector& /*Point*/);
+
 /**
  * The game's ship: the flight plugin's ship with the game's visible scout model and the attach points gameplay
  * reads, plus the distance to the solar system's centre the HUD shows. The attach points come from the table in
@@ -90,6 +94,8 @@ public:
 
 	/** ResetTo the transform the ship had at BeginPlay: its spawn, where each round starts. */
 	void ResetToSpawn();
+
+	FOnShipBoundaryImpact OnBoundaryImpact;
 
 	/** The wing tip trails and the speed lines. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
@@ -379,6 +385,9 @@ public:
 	/** Spins the model and moves the carried cargo between the ship and a planet's surface on a pickup or a delivery. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
 	TObjectPtr<UCargoHandoverMotionComponent> CargoHandoverMotion;
+
+	UPROPERTY(VisibleAnywhere, Category = "Audio")
+	TObjectPtr<USKKBShipSfxComponent> ShipSfx;
 
 #if WITH_DEV_AUTOMATION_TESTS
 	// Test seams of the planet and star contact (SKKB.Ship.ContactWiring and the PIE specs). They read the wiring or feed

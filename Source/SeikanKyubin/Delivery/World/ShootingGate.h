@@ -14,6 +14,11 @@ class UShootingGateTuning;
 class UStaticMeshComponent;
 enum class EGateCrossing : int8;
 
+class AShootingGate;
+
+/** Fires after a ship crossed the gate's disc, in either direction. */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnShootingGateCrossed, const AShootingGate& /*Gate*/, EGateCrossing /*Crossing*/);
+
 /** A ring or star material the flash drives, with the intensity and colour it has at no charge. */
 USTRUCT()
 struct FGateFlashMaterial
@@ -61,6 +66,8 @@ public:
 	float GetCharge() const { return Charge; }
 
 	UStaticMeshComponent* GetStar() const { return Star; }
+
+	FOnShootingGateCrossed OnShipCrossed;
 
 	/** The disc's radius; the ring mesh is scaled so its opening matches. */
 	UPROPERTY(EditAnywhere, Category = "Shooting Gate")

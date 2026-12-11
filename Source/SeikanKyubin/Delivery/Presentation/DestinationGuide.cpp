@@ -71,20 +71,22 @@ namespace DestinationGuide
 		return Stops;
 	}
 
-	TOptional<FVector> NextWaypoint(const FVector& From, TConstArrayView<FVector> Destinations,
+	TOptional<FTarget> ChooseTarget(const FVector& From, TConstArrayView<FStopLocation> Candidates,
 		TConstArrayView<FExpresswayEnds> Expressways)
 	{
 		using namespace TripPrivate;
 
-		TOptional<FTrip> Shortest;
-		for (const FVector& Destination : Destinations)
+		TOptional<FTarget> Target;
+		double ShortestLengthCm = 0.0;
+		for (const FStopLocation& Candidate : Candidates)
 		{
-			const FTrip Trip = ShortestTrip(From, Destination, Expressways);
-			if (!Shortest.IsSet() || Trip.LengthCm < Shortest->LengthCm)
+			const FTrip Trip = ShortestTrip(From, Candidate.Location, Expressways);
+			if (!Target.IsSet() || Trip.LengthCm < ShortestLengthCm)
 			{
-				Shortest = Trip;
+				Target = FTarget{ Candidate.Stop, Trip.FirstWaypoint };
+				ShortestLengthCm = Trip.LengthCm;
 			}
 		}
-		return Shortest.IsSet() ? TOptional<FVector>(Shortest->FirstWaypoint) : TOptional<FVector>();
+		return Target;
 	}
 }

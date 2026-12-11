@@ -313,6 +313,36 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	Banner.Update(InDeltaTime);
 	SpeedRequirement.Update(Frame.SpeedRequirement, InDeltaTime);
+
+	if (RoundIntro.HasTitleSlamJustStarted())
+	{
+		OnSoundRequested.Broadcast(EHudSound::RoundIntroTitleSlamStart);
+	}
+	if (RoundIntro.HasTitleSlamJustLanded())
+	{
+		OnSoundRequested.Broadcast(EHudSound::RoundIntroTitleSlamLand);
+	}
+	if (RoundEnd.HasTitleSlamJustStarted())
+	{
+		OnSoundRequested.Broadcast(EHudSound::RoundEndTitleSlamStart);
+	}
+	if (RoundEnd.HasTitleSlamJustLanded())
+	{
+		OnSoundRequested.Broadcast(EHudSound::RoundEndTitleSlamLand);
+	}
+	if (Banner.HasSlamJustStarted())
+	{
+		OnSoundRequested.Broadcast(Banner.SlamStartSound());
+	}
+	if (Banner.HasSlamJustLanded())
+	{
+		OnSoundRequested.Broadcast(Banner.SlamLandSound());
+	}
+	if (Combo.HasSettleGhostJustLanded())
+	{
+		OnSoundRequested.Broadcast(EHudSound::SettleGhostLand);
+	}
+
 	if (IsDesignTime() && PreviewSource == EHudPreviewSource::Fixed)
 	{
 		ShowStillDesignerEvents();

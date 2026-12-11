@@ -2,7 +2,6 @@
 
 #include "Components/Button.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
-#include "ViewFlowLibrary.h"
 
 UWidget* USKKBPregameWidget::GetFlowDefaultFocus_Implementation()
 {
@@ -25,10 +24,10 @@ void USKKBPregameWidget::NativeConstruct()
 
 void USKKBPregameWidget::HandleStartClicked()
 {
-	UViewFlowLibrary::GoToView(this, ActionView);
+	GoToFlowView(ActionView);
 }
 
 void USKKBPregameWidget::HandleBackClicked()
 {
-	UViewFlowLibrary::GoToView(this, BackView);
+	GoToFlowView(BackView);
 }

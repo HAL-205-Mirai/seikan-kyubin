@@ -40,10 +40,24 @@ namespace DestinationGuide
 		bool bRidden = false;
 	};
 
+	/** A stop at one place in the world; a shooting gate stop has one location per gate. */
+	struct FStopLocation
+	{
+		FStop Stop;
+		FVector Location = FVector::ZeroVector;
+	};
+
+	/** The stop the guide points to, and where to fly first for it. */
+	struct FTarget
+	{
+		FStop Stop;
+		FVector FirstWaypoint = FVector::ZeroVector;
+	};
+
 	/**
-	 * Where to fly first for the shortest trip from From to any of Destinations: that destination, or the entrance of
-	 * an expressway that is not ridden when riding it shortens the trip. Unset when Destinations is empty.
+	 * The candidate with the shortest trip from From, and where to fly first for it: its location, or the entrance of
+	 * an expressway that is not ridden when riding it shortens the trip. Unset when Candidates is empty.
 	 */
-	SEIKANKYUBIN_API TOptional<FVector> NextWaypoint(const FVector& From, TConstArrayView<FVector> Destinations,
+	SEIKANKYUBIN_API TOptional<FTarget> ChooseTarget(const FVector& From, TConstArrayView<FStopLocation> Candidates,
 		TConstArrayView<FExpresswayEnds> Expressways);
 }

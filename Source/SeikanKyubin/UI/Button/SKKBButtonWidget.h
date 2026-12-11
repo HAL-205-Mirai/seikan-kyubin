@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "UI/Box/SKKBBoxLook.h"
 #include "UI/Motion/SKKBMotionProfile.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 #include "UI/Style/SKKBStyleProfile.h"
 #include "SKKBButtonWidget.generated.h"
 
@@ -61,6 +62,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Motion")
 	FSKKBTransition ElevationTransition;
 
+	/** The sound of a click on an enabled button that has a listener; a disabled or unbound button has its own sound. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound")
+	ESKKBUISound ClickSound = ESKKBUISound::Confirm;
+
 	/** The state every part shows in the designer; it has no effect in a running game. */
 	UPROPERTY(EditAnywhere, Category="Preview")
 	ESKKBUIState PreviewState = ESKKBUIState::Default;
@@ -113,6 +118,7 @@ private:
 	UFUNCTION() void HandleHitPressed();
 	UFUNCTION() void HandleHitReleased();
 
+	ESKKBUISound ResolveClickSound() const;
 	void PushProps();
 	void ShowState(bool bSnap);
 	void StartElevationTowards(ESKKBUIState State, bool bSnap);

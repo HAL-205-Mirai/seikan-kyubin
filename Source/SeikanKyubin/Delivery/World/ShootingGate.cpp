@@ -179,6 +179,7 @@ void AShootingGate::ReportCrossing(APawn& Ship, AFlightShipPawn* FlightShip, EGa
 	UE_LOG(LogSpecialCargo, Log, TEXT("Ship crossed shooting gate %s %s the axis; cargo %s; boost %.0f m/s"), *GetName(),
 		Crossing == EGateCrossing::AlongAxis ? TEXT("along") : TEXT("against"), bLaunched ? TEXT("launched") : TEXT("not launched"),
 		bBoosted ? Tuning->BoostSpeedMs : 0.f);
+	OnShipCrossed.Broadcast(*this, Crossing);
 }
 
 void AShootingGate::UpdateSnap(AFlightShipPawn& Ship)

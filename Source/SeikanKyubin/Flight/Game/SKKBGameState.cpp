@@ -1,5 +1,7 @@
 #include "Flight/Game/SKKBGameState.h"
 
+#include "Audio/SKKBBgmComponent.h"
+#include "Audio/SKKBRoundSfxComponent.h"
 #include "Cargo/CargoReceiverSubsystem.h"
 #include "Cargo/CargoRing.h"
 #include "Delivery/Presentation/CargoShotVisualComponent.h"
@@ -32,6 +34,8 @@ ASKKBGameState::ASKKBGameState()
 	SlowMotion = CreateDefaultSubobject<USlowMotionComponent>(TEXT("SlowMotion"));
 	OrderRules = CreateDefaultSubobject<UOrderRuleComponent>(TEXT("OrderRules"));
 	GameRoundClock = CreateDefaultSubobject<UGameRoundClockComponent>(TEXT("GameRoundClock"));
+	Bgm = CreateDefaultSubobject<USKKBBgmComponent>(TEXT("Bgm"));
+	RoundSfx = CreateDefaultSubobject<USKKBRoundSfxComponent>(TEXT("RoundSfx"));
 }
 
 void ASKKBGameState::BeginPlay()

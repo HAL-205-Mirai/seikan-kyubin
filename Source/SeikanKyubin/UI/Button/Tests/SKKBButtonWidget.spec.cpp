@@ -10,6 +10,7 @@
 #include "UI/Button/Tests/SKKBButtonWidgetTestDouble.h"
 #include "UI/Motion/Tests/SKKBMotionProfileTestGuard.h"
 #include "UI/Palette/ThemePaletteAsset.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 #include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
 #include "ViewFlowTiltBox.h"
 
@@ -39,6 +40,18 @@ namespace SKKBButtonWidgetTest
 	{
 		Button.ElevationTransition.bOverrideSeconds = true;
 		Button.ElevationTransition.OverrideSeconds = 1.f;
+	}
+
+	TArray<ESKKBUISound> CaptureSoundRequests(TFunctionRef<void()> Action)
+	{
+		TArray<ESKKBUISound> Requested;
+		const FDelegateHandle Handle = SKKBUISound::OnRequested().AddLambda([&Requested](ESKKBUISound Event)
+		{
+			Requested.Add(Event);
+		});
+		Action();
+		SKKBUISound::OnRequested().Remove(Handle);
+		return Requested;
 	}
 }
 
@@ -173,6 +186,59 @@ void FSKKBButtonWidgetSpec::Define()
 			Button->Hit->OnClicked.Broadcast();
 			TestEqual(TEXT("click count"), Listener->ClickCount, 1);
 			TestTrue(TEXT("hit button enabled"), Button->Hit->GetIsEnabled());
+		});
+	});
+
+	Describe("sound", [this]()
+	{
+		It("requests Click Disabled when a disabled button is clicked", [this]()
+		{
+			USKKBButtonWidgetTestDouble* Button = MakeButton();
+			USKKBButtonWidgetTestListener* Listener = NewObject<USKKBButtonWidgetTestListener>(GetTransientPackage());
+			Button->OnClicked.AddDynamic(Listener, &USKKBButtonWidgetTestListener::OnClicked);
+			Button->SetDisabled(true);
+			const TArray<ESKKBUISound> Requested = CaptureSoundRequests([Button]() { Button->Hit->OnClicked.Broadcast(); });
+			TestTrue(TEXT("requests are exactly [ClickDisabled]"), Requested == TArray<ESKKBUISound>{ ESKKBUISound::ClickDisabled });
+		});
+
+		It("requests Click Invalid when an enabled button with no listener is clicked", [this]()
+		{
+			USKKBButtonWidgetTestDouble* Button = MakeButton();
+			const TArray<ESKKBUISound> Requested = CaptureSoundRequests([Button]() { Button->Hit->OnClicked.Broadcast(); });
+			TestTrue(TEXT("requests are exactly [ClickInvalid]"), Requested == TArray<ESKKBUISound>{ ESKKBUISound::ClickInvalid });
+		});
+
+		It("requests Confirm by default when an enabled button with a listener is clicked", [this]()
+		{
+			USKKBButtonWidgetTestDouble* Button = MakeButton();
+			USKKBButtonWidgetTestListener* Listener = NewObject<USKKBButtonWidgetTestListener>(GetTransientPackage());
+			Button->OnClicked.AddDynamic(Listener, &USKKBButtonWidgetTestListener::OnClicked);
+			const TArray<ESKKBUISound> Requested = CaptureSoundRequests([Button]() { Button->Hit->OnClicked.Broadcast(); });
+			TestTrue(TEXT("requests are exactly [Confirm]"), Requested == TArray<ESKKBUISound>{ ESKKBUISound::Confirm });
+		});
+
+		It("requests the Click Sound of the button when it is set", [this]()
+		{
+			USKKBButtonWidgetTestDouble* Button = MakeButton();
+			USKKBButtonWidgetTestListener* Listener = NewObject<USKKBButtonWidgetTestListener>(GetTransientPackage());
+			Button->OnClicked.AddDynamic(Listener, &USKKBButtonWidgetTestListener::OnClicked);
+			Button->ClickSound = ESKKBUISound::Back;
+			const TArray<ESKKBUISound> Requested = CaptureSoundRequests([Button]() { Button->Hit->OnClicked.Broadcast(); });
+			TestTrue(TEXT("requests are exactly [Back]"), Requested == TArray<ESKKBUISound>{ ESKKBUISound::Back });
+		});
+
+		It("requests Focus Move when the focus path is entered by navigation", [this]()
+		{
+			USKKBButtonWidgetTestDouble* Button = MakeButton();
+			const TArray<ESKKBUISound> Requested = CaptureSoundRequests([Button]() { Button->EnterFocusPath(EFocusCause::Navigation); });
+			TestTrue(TEXT("requests are exactly [FocusMove]"), Requested == TArray<ESKKBUISound>{ ESKKBUISound::FocusMove });
+		});
+
+		It("requests nothing when the focus path is entered by a direct set", [this]()
+		{
+			USKKBButtonWidgetTestDouble* Button = MakeButton();
+			const TArray<ESKKBUISound> Requested = CaptureSoundRequests([Button]() { Button->EnterFocusPath(EFocusCause::SetDirectly); });
+			TestEqual(TEXT("request count"), Requested.Num(), 0);
 		});
 	});
 
