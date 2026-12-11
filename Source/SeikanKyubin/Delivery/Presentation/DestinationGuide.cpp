@@ -89,4 +89,16 @@ namespace DestinationGuide
 		}
 		return Target;
 	}
+
+	TOptional<FVector> NextWaypoint(const FVector& From, TConstArrayView<FVector> Destinations,
+		TConstArrayView<FExpresswayEnds> Expressways)
+	{
+		TArray<FStopLocation> Candidates;
+		for (const FVector& Destination : Destinations)
+		{
+			Candidates.Add({ FStop(), Destination });
+		}
+		const TOptional<FTarget> Target = ChooseTarget(From, Candidates, Expressways);
+		return Target.IsSet() ? TOptional<FVector>(Target->FirstWaypoint) : TOptional<FVector>();
+	}
 }

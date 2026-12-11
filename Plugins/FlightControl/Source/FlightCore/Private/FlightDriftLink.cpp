@@ -44,7 +44,7 @@ void FFlightDriftReporter::Reset(uint32 NewGeneration)
 	bDrifting = false;
 	SeenTransitions = 0;
 	SeenBoosts = 0;
-	Charge = 0.f;
+	ChargeSeconds = 0.f;
 	BoostRemaining = 0.f;
 	BoostPower = 0.f;
 }
@@ -73,13 +73,13 @@ void FFlightDriftReporter::Collect(const FFlightDriftSnapshot& Snap, TArray<FFli
 	{
 		FFlightDriftEvent Event;
 		Event.bIsBoost = true;
-		Event.Charge = Snap.State.LastBoostCharge;
+		Event.Level = Snap.State.LastBoostLevel;
 		Out.Add(Event);
 		SeenBoosts = Snap.State.BoostCount;
 	}
 
 	// The latest telemetry of this generation's state.
-	Charge = Snap.State.Charge;
+	ChargeSeconds = Snap.State.ChargeSeconds;
 	BoostRemaining = Snap.State.BoostRemaining;
 	BoostPower = Snap.State.BoostPower;
 }

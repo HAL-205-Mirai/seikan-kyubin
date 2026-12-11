@@ -24,11 +24,11 @@ namespace FHudFormat
 	/** Floor, with thousands separators. */
 	FLIGHTHUD_API FString Score(float Value);
 
-	FString Mult(float Value);
-	FString Ghost(float Value);
+	FLIGHTHUD_API FString Mult(float Value);
+	FLIGHTHUD_API FString Ghost(float Value);
 
 	/** "納品 +200 ×3": chain only for a delivery of two or more. */
-	FString EventLine(const FHudEventLine& Line);
+	FLIGHTHUD_API FString EventLine(const FHudEventLine& Line);
 
 	/** N NE E SE S SW W NW for a heading. */
 	FString Compass(float Deg);
@@ -71,7 +71,7 @@ struct FHudInstrumentState
 };
 
 /** One row of the score event list, with its own animation clock. */
-struct FHudComboEvent
+struct FLIGHTHUD_API FHudComboEvent
 {
 	FString Text;
 	float Age = 0.f;
@@ -87,7 +87,7 @@ struct FHudComboEvent
 };
 
 /** A number shown counting from its previous value to a new one, easing out over Duration. */
-struct FHudCountUp
+struct FLIGHTHUD_API FHudCountUp
 {
 	float Duration = 0.5f;
 	float From = 0.f;
@@ -102,7 +102,7 @@ struct FHudCountUp
 };
 
 /** The score layer: the counted pool and total, the combo row's punch, the event list, the settle ghost. */
-struct FHudComboState
+struct FLIGHTHUD_API FHudComboState
 {
 	/** Layout of the event list, in design units. */
 	static constexpr float EventTop = FHudComboEvent::EventTop;
@@ -134,6 +134,12 @@ struct FHudComboState
 	float GhostAge = 0.f;
 	bool bGhostInterrupt = false;
 	bool bGhostJustLanded = false;
+
+	/** The landed ghost is still drawn while it fades; the combo logic already treats it as gone. */
+	bool bGhostFading = false;
+	float GhostFadeAge = 0.f;
+
+	bool IsGhostShown() const { return bGhost || bGhostFading; }
 
 	void Reset();
 
@@ -171,9 +177,9 @@ struct FHudComboState
 	/** Alpha of the timer bar's fill: dimmed on the off beats once the time left is short. */
 	float TimerAlpha(float TimeLeft) const;
 
-	/** 0 before GhostFlyStart, 1 at GhostLife. */
+	/** 0 before GhostFlyStart, 1 at GhostLife and while the landed ghost fades. */
 	float GhostFly() const;
-	/** 1 while the ghost is drawn and fading as it lands; 0 when no ghost is up. */
+	/** 1 while the ghost counts and flies, 1 to 0 over GhostFadeTime after the landing; 0 when no ghost is shown. */
 	float GhostOpacity() const;
 
 	/** Horizontal design-unit jitter of an interrupt ghost during its first InterruptShakeTime. */
@@ -232,6 +238,12 @@ private:
 	/** The shown kind's intensity; Delivery's while no banner is shown. */
 	const FHudBannerIntensity& Intensity() const;
 };
+
+/**
+ * True on the one Update in which an animation's Age passed Time, for a HUD sound request. A HUD first seen 0.25 s or
+ * more after Time requests nothing: a late sound is worse than silence.
+ */
+FLIGHTHUD_API bool HudHasJustPassed(const TOptional<float>& Age, const TOptional<float>& LastAge, float Time);
 
 /**
  * The round opening: the shift title and the time limit over the view, then the rest of the HUD fading in. The game

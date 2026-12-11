@@ -53,22 +53,74 @@ namespace
 		return Span;
 	}
 
-	/** The tunnel funnel at gate 0 (A) or 1 (B): its gate, and its local +Z from that gate toward the other. */
+	/** The tunnel funnel at gate 0 (A) or 1 (B): the gate ring's frame (its location and rotation, scale 1). */
 	struct FTunnelFunnelFrame
 	{
 		FVector GateCm = FVector::ZeroVector;
-		FVector Axis = FVector::ForwardVector;
+		FQuat Rotation = FQuat::Identity;
 	};
 
-	FTunnelFunnelFrame ExpectedTunnelFunnel(const SKKBExpresswayMath::FShape& Shape, const int32 GateIndex)
+	FTunnelFunnelFrame ExpectedTunnelFunnel(const ASKKBExpressway& Actor, const SKKBExpresswayMath::FShape& Shape,
+		const int32 GateIndex)
 	{
-		const FVector SegmentCm = Shape.GateBCm - Shape.GateACm;
-		const double GateDistanceCm = SegmentCm.Size();
-		const FVector Axis = GateDistanceCm >= 1.0 ? SegmentCm / GateDistanceCm : FVector::ForwardVector;
+		const FTransform Gate = SKKBExpresswayLook::WarpGateTransform(Shape, GateIndex,
+			Actor.WarpGateMeshOpeningRadiusCm, Actor.WarpGateRingSizeScale);
 		FTunnelFunnelFrame Frame;
-		Frame.GateCm = GateIndex == 0 ? Shape.GateACm : Shape.GateBCm;
-		Frame.Axis = GateIndex == 0 ? Axis : -Axis;
+		Frame.GateCm = Gate.GetLocation();
+		Frame.Rotation = Gate.GetRotation();
 		return Frame;
+	}
+
+	void ExpectFunnelFrame(FAutomationTestBase& Test, const UProceduralMeshComponent& Funnel,
+		const FTunnelFunnelFrame& Frame)
+	{
+		const FTransform FunnelTransform = Funnel.GetComponentTransform();
+		Test.TestEqual(TEXT("the tunnel funnel sits at its gate, cm"), FunnelTransform.GetLocation(), Frame.GateCm,
+			1.0e-2f);
+		Test.TestTrue(TEXT("the tunnel funnel wears its gate ring's rotation"),
+			FMath::Abs(FunnelTransform.GetRotation() | Frame.Rotation) > 1.0 - 1.0e-5);
+		Test.TestEqual(TEXT("the tunnel funnel has scale 1"), FunnelTransform.GetScale3D(), FVector::OneVector, 1.0e-3);
+	}
+
+	constexpr int32 FunnelBandCount = 16;
+	constexpr int32 FunnelSegmentCount = SKKBExpresswayLook::FunnelSegments;
+
+	/**
+	 * Where the funnel mesh puts ring Ring (0 at the gate) at segment Segment: the look's surface in the gate ring's
+	 * frame. The rings are even in the blend weight and the segments even in the mesh angle from +X toward +Z.
+	 */
+	FVector ExpectedFunnelVertexCm(const ASKKBExpressway& Actor, const SKKBExpresswayMath::FShape& Shape,
+		const int32 Ring, const int32 Segment)
+	{
+		const double Flare = SKKBExpresswayLook::LookFlarePower(Actor.TunnelFunnelFlare);
+		const double RadiusFraction = 1.0 - static_cast<double>(Ring) / FunnelBandCount;
+		const double AlongCm = SKKBExpresswayMath::FunnelCm(Shape) * (1.0 - FMath::Pow(RadiusFraction, 1.0 / Flare));
+		const double AngleRad = UE_DOUBLE_TWO_PI * static_cast<double>(Segment) / FunnelSegmentCount;
+		return SKKBExpresswayLook::FunnelLocalPointCm(Shape, Actor.WarpGateMeshOpeningRadiusCm,
+			Actor.WarpGateRingSizeScale, Actor.TunnelFunnelFlare, AlongCm, AngleRad);
+	}
+
+	/** The funnel's vertices all lie on the look's surface; reports the one largest deviation, not one failure each. */
+	void ExpectFunnelOnLookSurface(FAutomationTestBase& Test, const ASKKBExpressway& Actor,
+		const SKKBExpresswayMath::FShape& Shape, const FProcMeshSection& Section)
+	{
+		if (!Test.TestEqual(TEXT("the funnel's vertices"), Section.ProcVertexBuffer.Num(),
+			(FunnelBandCount + 1) * FunnelSegmentCount))
+		{
+			return;
+		}
+		double LargestDeviationCm = 0.0;
+		for (int32 Ring = 0; Ring <= FunnelBandCount; ++Ring)
+		{
+			for (int32 Segment = 0; Segment < FunnelSegmentCount; ++Segment)
+			{
+				LargestDeviationCm = FMath::Max(LargestDeviationCm, FVector::Dist(
+					Section.ProcVertexBuffer[Ring * FunnelSegmentCount + Segment].Position,
+					ExpectedFunnelVertexCm(Actor, Shape, Ring, Segment)));
+			}
+		}
+		Test.TestEqual(TEXT("the funnel's vertices lie on the look's surface, largest deviation, cm"),
+			LargestDeviationCm, 0.0, 0.1);
 	}
 }
 
@@ -122,14 +174,10 @@ BEGIN_DEFINE_SPEC(FExpresswayActorSpec, "SKKB.Expressway.Actor",
 		return Expressway;
 	}
 
-	/** Every component of the warp gate at gate 0 (A) or 1 (B): its ring, its dish-yaw and its dish-tilt. */
+	/** Every component of the warp gate at gate 0 (A) or 1 (B): its ring. */
 	TArray<USceneComponent*> GetWarpGateParts(ASKKBExpressway& Expressway, const int32 GateIndex) const
 	{
-		return {
-			Expressway.GetWarpGate(GateIndex),
-			Expressway.GetWarpGateDishYaw(GateIndex),
-			Expressway.GetWarpGateDishTilt(GateIndex),
-		};
+		return { Expressway.GetWarpGate(GateIndex) };
 	}
 
 	/** The real tunnel's parts: its wall and the two funnels. */
@@ -844,7 +892,10 @@ void FExpresswayActorSpec::Define()
 		}
 		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
 		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
-		const double ExpectedScale = ExpresswayShape.GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm;
+		TestEqual(TEXT("the ring's size scale default: width, thickness, height"), Expressway->WarpGateRingSizeScale,
+			FVector(0.83, 0.83, 0.82), 1.0e-6);
+		const FVector ExpectedScale = Expressway->WarpGateRingSizeScale
+			* (ExpresswayShape.GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm);
 
 		UStaticMeshComponent* GateA = Expressway->GetWarpGate(0);
 		UStaticMeshComponent* GateB = Expressway->GetWarpGate(1);
@@ -861,36 +912,95 @@ void FExpresswayActorSpec::Define()
 		TestEqual(TEXT("gate B's front faces away from the tube"),
 			GateB->GetComponentTransform().GetUnitAxis(EAxis::Y), Axis, 1.0e-3f);
 		TestEqual(TEXT("gate A's scale is the gate radius"), GateA->GetComponentTransform().GetScale3D(),
-			FVector(ExpectedScale), 1.0e-3);
+			ExpectedScale, 1.0e-3);
 		TestEqual(TEXT("gate B's scale is the gate radius"), GateB->GetComponentTransform().GetScale3D(),
-			FVector(ExpectedScale), 1.0e-3);
+			ExpectedScale, 1.0e-3);
 
-		// The Polyfork meshes are the constructor defaults (Task 3's import); the radar parts hang off their sockets.
-		struct FMeshRow
+		// The neon star gate is the constructor default; each slot wears a MID of the material its asset assigns.
+		const TCHAR* const SlotMaterialPaths[] =
 		{
-			UStaticMeshComponent* Component;
-			const TCHAR* Path;
+			TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Frame.MI_NeonStarGateHK_Frame"),
+			TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Energy.MI_NeonStarGateHK_Energy"),
+			TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Accent.MI_NeonStarGateHK_Accent"),
 		};
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
-			const FMeshRow Rows[] =
+			UStaticMeshComponent* const Ring = Expressway->GetWarpGate(GateIndex);
+			UStaticMesh* const Mesh = Ring->GetStaticMesh();
+			if (!TestNotNull(TEXT("the warp gate mesh"), Mesh))
 			{
-				{ Expressway->GetWarpGate(GateIndex),
-					TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateRing.SM_SKKBWarpGateRing") },
-				{ Expressway->GetWarpGateDishYaw(GateIndex),
-					TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishYaw.SM_SKKBWarpGateDishYaw") },
-				{ Expressway->GetWarpGateDishTilt(GateIndex),
-					TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishTilt.SM_SKKBWarpGateDishTilt") },
-			};
-			for (const FMeshRow& Row : Rows)
+				return;
+			}
+			TestEqualSensitive(TEXT("the neon star gate mesh"), Mesh->GetPathName(),
+				FString(TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/SM_NeonStarGateHK.SM_NeonStarGateHK")));
+			for (int32 SlotIndex = 0; SlotIndex < UE_ARRAY_COUNT(SlotMaterialPaths); ++SlotIndex)
 			{
-				UStaticMesh* const Mesh = Row.Component ? Row.Component->GetStaticMesh() : nullptr;
-				if (TestNotNull(TEXT("a warp gate mesh"), Mesh))
+				const UMaterialInstanceDynamic* const Mid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(SlotIndex));
+				if (TestNotNull(*FString::Printf(TEXT("slot %d wears a MID"), SlotIndex), Mid)
+					&& TestNotNull(*FString::Printf(TEXT("slot %d's MID parent"), SlotIndex), Mid->Parent.Get()))
 				{
-					TestEqualSensitive(TEXT("the Polyfork mesh"), Mesh->GetPathName(), FString(Row.Path));
+					TestEqualSensitive(*FString::Printf(TEXT("slot %d's MID follows the mesh's own material"), SlotIndex),
+						Mid->Parent->GetPathName(), FString(SlotMaterialPaths[SlotIndex]));
 				}
 			}
 		}
+	});
+
+	It("colours each warp gate from its own colour set", [this]()
+	{
+		const ASKKBExpressway* const ClassDefaults = GetDefault<ASKKBExpressway>();
+		const FExpresswayWarpGateColors DefaultColors;
+		for (const FExpresswayWarpGateColors* const Colors : { &ClassDefaults->WarpGateColorsA, &ClassDefaults->WarpGateColorsB })
+		{
+			TestEqual(TEXT("the energy front default is the MI's pink"), Colors->EnergyFront,
+				FLinearColor(1.0f, 0.0284f, 0.3916f, 1.0f));
+			TestEqual(TEXT("the accent outer default is the MI's gold"), Colors->AccentOuter,
+				FLinearColor(1.0f, 0.4342f, 0.0144f, 1.0f));
+			TestEqual(TEXT("the shell default is the MI's cool white"), Colors->Shell,
+				FLinearColor(0.807f, 0.9047f, 1.0f, 1.0f));
+		}
+
+		const FLinearColor Green(0.0f, 1.0f, 0.0f, 1.0f);
+		const FLinearColor Blue(0.0f, 0.0f, 1.0f, 1.0f);
+		const FLinearColor Red(1.0f, 0.0f, 0.0f, 1.0f);
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
+			[&](ASKKBExpressway& Actor)
+			{
+				Actor.WarpGateColorsB.EnergyFront = Green;
+				Actor.WarpGateColorsB.AccentInner = Blue;
+				Actor.WarpGateColorsB.ShellLineB = Red;
+			});
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		const auto ReadColor = [this](const UStaticMeshComponent* Ring, const int32 SlotIndex, const TCHAR* Name)
+		{
+			FLinearColor Value = FLinearColor::Black;
+			const UMaterialInstanceDynamic* const Mid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(SlotIndex));
+			if (TestNotNull(TEXT("the slot's MID"), Mid))
+			{
+				Mid->GetVectorParameterValue(FHashedMaterialParameterInfo(Name), Value);
+			}
+			return Value;
+		};
+		const UStaticMeshComponent* const GateA = Expressway->GetWarpGate(0);
+		const UStaticMeshComponent* const GateB = Expressway->GetWarpGate(1);
+		if (!TestNotNull(TEXT("gate A's ring"), GateA) || !TestNotNull(TEXT("gate B's ring"), GateB))
+		{
+			return;
+		}
+		// Slots: 0 FrameGlass, 1 Energy, 2 Accent.
+		TestEqual(TEXT("gate B's front energy tube"), ReadColor(GateB, 1, TEXT("GasColorA")), Green);
+		TestEqual(TEXT("gate B's rear energy tube keeps its default"), ReadColor(GateB, 1, TEXT("GasColorB")),
+			DefaultColors.EnergyRear);
+		TestEqual(TEXT("gate B's inner accent"), ReadColor(GateB, 2, TEXT("GasColorA")), Blue);
+		TestEqual(TEXT("gate B's second shell line"), ReadColor(GateB, 0, TEXT("RibColorB")), Red);
+		TestEqual(TEXT("gate B's shell"), ReadColor(GateB, 0, TEXT("GasColorA")), DefaultColors.Shell);
+		TestEqual(TEXT("gate A's front energy tube keeps its default"), ReadColor(GateA, 1, TEXT("GasColorA")),
+			DefaultColors.EnergyFront);
+		TestEqual(TEXT("gate A's inner accent keeps its default"), ReadColor(GateA, 2, TEXT("GasColorA")),
+			DefaultColors.AccentInner);
 	});
 
 	It("places the warp gates from a rotated actor", [this]()
@@ -912,7 +1022,7 @@ void FExpresswayActorSpec::Define()
 			FVector(0.0, 1.0, 0.0), 1.0e-3f);
 	});
 
-	It("places replacement rings with both dishes cleared", [this]()
+	It("places a replacement ring from its opening radius", [this]()
 	{
 		if (!TestNotNull(TEXT("test world"), World)) return;
 		World->InitializeActorsForPlay(FURL());
@@ -921,9 +1031,7 @@ void FExpresswayActorSpec::Define()
 			{
 				Actor.GateRadiusM = 50.f;
 				Actor.WarpGateMeshOpeningRadiusCm = 500.f;
-				Actor.WarpGateDishSpinDegS = 30.f;
-				Actor.WarpGateDishYawMesh = nullptr;
-				Actor.WarpGateDishTiltMesh = nullptr;
+				Actor.WarpGateRingSizeScale = FVector(1.0, 2.0, 0.5);
 			});
 		if (!TestNotNull(TEXT("expressway"), Expressway)) return;
 		Expressway->DispatchBeginPlay();
@@ -931,14 +1039,9 @@ void FExpresswayActorSpec::Define()
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
 			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
-			UStaticMeshComponent* Yaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			UStaticMeshComponent* Tilt = Expressway->GetWarpGateDishTilt(GateIndex);
-			if (!TestNotNull(TEXT("ring"), Ring) || !TestNotNull(TEXT("yaw"), Yaw) || !TestNotNull(TEXT("tilt"), Tilt)) return;
+			if (!TestNotNull(TEXT("ring"), Ring)) return;
 			TestTrue(TEXT("ring mesh"), Ring->GetStaticMesh() != nullptr);
-			TestTrue(TEXT("yaw mesh cleared"), Yaw->GetStaticMesh() == nullptr);
-			TestTrue(TEXT("tilt mesh cleared"), Tilt->GetStaticMesh() == nullptr);
-			TestEqual(TEXT("dish component spins without a mesh"), Yaw->GetRelativeRotation().Yaw, 30.0, 1.0e-2);
-			TestEqual(TEXT("replacement scale"), Ring->GetComponentTransform().GetScale3D(), FVector(10.0), 1.0e-3);
+			TestEqual(TEXT("replacement scale"), Ring->GetComponentTransform().GetScale3D(), FVector(10.0, 20.0, 5.0), 1.0e-3);
 			TestEqual(TEXT("ring placement"), Ring->GetComponentLocation(), GateIndex == 0 ? Expressway->GetShape().GateACm : Expressway->GetShape().GateBCm, 1.0e-3);
 		}
 	});
@@ -962,7 +1065,7 @@ void FExpresswayActorSpec::Define()
 				return;
 			}
 			TestEqual(TEXT("the ring's scale follows GateRadiusM"), Ring->GetComponentTransform().GetScale3D(),
-				FVector(6000.0 / Expressway->WarpGateMeshOpeningRadiusCm), 1.0e-3);
+				Expressway->WarpGateRingSizeScale * (6000.0 / Expressway->WarpGateMeshOpeningRadiusCm), 1.0e-3);
 		}
 	});
 
@@ -985,26 +1088,17 @@ void FExpresswayActorSpec::Define()
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
 			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
-			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			UStaticMeshComponent* DishTilt = Expressway->GetWarpGateDishTilt(GateIndex);
-			if (!TestNotNull(TEXT("the ring"), Ring) || !TestNotNull(TEXT("the dish-yaw"), DishYaw)
-				|| !TestNotNull(TEXT("the dish-tilt"), DishTilt))
+			if (!TestNotNull(TEXT("the ring"), Ring))
 			{
 				return;
 			}
-			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm);
+			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm, Expressway->WarpGateRingSizeScale);
 			const FTransform RingTransform = Ring->GetComponentTransform();
 			TestEqual(TEXT("the ring is at its new transform, cm"), RingTransform.GetLocation(),
 				Expected.GetLocation(), 1.0e-2f);
 			TestEqual(TEXT("the ring faces the new axis"), RingTransform.Rotator(), Expected.Rotator(), 1.0e-2f);
 			TestEqual(TEXT("the ring's scale is its new radius"), RingTransform.GetScale3D(),
 				Expected.GetScale3D(), 1.0e-3);
-			TestEqual(TEXT("the dish-yaw sits on the ring's socket, cm"),
-				DishYaw->GetComponentTransform().GetLocation(),
-				RingTransform.TransformPosition(FVector(0.0, 0.0, 513.21)), 0.1f);
-			TestEqual(TEXT("the dish-tilt sits on the dish-yaw's socket, cm"),
-				DishTilt->GetComponentTransform().GetLocation(),
-				DishYaw->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, 18.0)), 0.1f);
 		}
 
 		// The tunnel follows the same moved, turned and re-dragged shape: the wall spans the funnel-clamped section
@@ -1031,13 +1125,8 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			const FTunnelFunnelFrame FunnelFrame = ExpectedTunnelFunnel(ExpresswayShape, GateIndex);
 			TestTrue(TEXT("the tunnel funnel has something to draw"), TunnelFunnel->GetVisibleFlag());
-			TestEqual(TEXT("the tunnel funnel sits at its gate, cm"),
-				TunnelFunnel->GetComponentTransform().GetLocation(), FunnelFrame.GateCm, 1.0e-2f);
-			TestEqual(TEXT("the tunnel funnel's +Z runs toward the other gate"),
-				TunnelFunnel->GetComponentTransform().GetUnitAxis(EAxis::Z), FunnelFrame.Axis,
-				1.0e-3f);
+			ExpectFunnelFrame(*this, *TunnelFunnel, ExpectedTunnelFunnel(*Expressway, ExpresswayShape, GateIndex));
 			TestEqual(TEXT("the tunnel funnel has one section"), TunnelFunnel->GetNumSections(), 1);
 		}
 
@@ -1059,15 +1148,15 @@ void FExpresswayActorSpec::Define()
 		{
 			return;
 		}
-		const double ConstructionScale =
-			Expressway->GetShape().GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm;
+		const FVector ConstructionScale = Expressway->WarpGateRingSizeScale
+			* (Expressway->GetShape().GateRadiusCm / Expressway->WarpGateMeshOpeningRadiusCm);
 		TestEqual(TEXT("placed at construction"), Expressway->GetWarpGate(1)->GetComponentTransform().GetScale3D(),
-			FVector(ConstructionScale), 1.0e-3);
+			ConstructionScale, 1.0e-3);
 
 		Expressway->GateB = FVector(100000.0, 50000.0, 0.0);
 		Expressway->GateRadiusM = 45.f;
 		TestEqual(TEXT("stale until BeginPlay"), Expressway->GetWarpGate(1)->GetComponentTransform().GetScale3D(),
-			FVector(ConstructionScale), 1.0e-3);
+			ConstructionScale, 1.0e-3);
 
 		Expressway->DispatchBeginPlay();
 
@@ -1079,7 +1168,7 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm);
+			const FTransform Expected = SKKBExpresswayLook::WarpGateTransform(ExpresswayShape, GateIndex, Expressway->WarpGateMeshOpeningRadiusCm, Expressway->WarpGateRingSizeScale);
 			TestEqual(TEXT("the ring follows the live shape at BeginPlay, cm"),
 				Ring->GetComponentTransform().GetLocation(), Expected.GetLocation(), 1.0e-2f);
 			TestEqual(TEXT("the ring's live scale"), Ring->GetComponentTransform().GetScale3D(),
@@ -1172,154 +1261,6 @@ void FExpresswayActorSpec::Define()
 				TestTrue(TEXT("the warp gate has something to draw"), Part->GetVisibleFlag());
 				TestFalse(TEXT("the warp gate stays visible in game"), Part->bHiddenInGame);
 			}
-		}
-	});
-
-	It("seats the dish on the ring and tilts it upward", [this]()
-	{
-		// A distinctive tilt, not the default: the test pins the angle the property asks for, not only its sign. A
-		// hard-coded tilt (or a wrong use of the property) fails the magnitude checks below.
-		constexpr float DishTiltDeg = 35.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
-			[DishTiltDeg](ASKKBExpressway& Actor)
-			{
-				Actor.WarpGateDishTiltDeg = DishTiltDeg;
-			});
-		if (!TestNotNull(TEXT("expressway"), Expressway))
-		{
-			return;
-		}
-		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
-		{
-			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
-			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			UStaticMeshComponent* DishTilt = Expressway->GetWarpGateDishTilt(GateIndex);
-			if (!TestNotNull(TEXT("the ring"), Ring) || !TestNotNull(TEXT("the dish-yaw"), DishYaw)
-				|| !TestNotNull(TEXT("the dish-tilt"), DishTilt))
-			{
-				return;
-			}
-			const FTransform RingTransform = Ring->GetComponentTransform();
-			TestEqual(TEXT("the dish-yaw sits on the ring's socket, cm"),
-				DishYaw->GetComponentTransform().GetLocation(),
-				RingTransform.TransformPosition(FVector(0.0, 0.0, 513.21)), 1.0f);
-			// The dish's opening is its local +Y; a negative roll raises it towards the ring's +Z by exactly the
-			// property's angle (usage note section 5), so the tilt's magnitude is pinned, not only its direction.
-			TestEqual(TEXT("the dish-tilt's relative roll is the negated property"),
-				DishTilt->GetRelativeRotation().Roll, static_cast<double>(-DishTiltDeg), 1.0e-3);
-			const FVector DishOpening = DishTilt->GetComponentTransform().GetUnitAxis(EAxis::Y);
-			const FVector RingUp = RingTransform.GetUnitAxis(EAxis::Z);
-			TestEqual(TEXT("the dish's opening rises by the property's angle"),
-				FVector::DotProduct(DishOpening, RingUp),
-				static_cast<double>(FMath::Sin(FMath::DegreesToRadians(DishTiltDeg))), 1.0e-4);
-		}
-	});
-
-	It("spins the dish in play", [this]()
-	{
-		constexpr float SpinDegS = 30.f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
-			[SpinDegS](ASKKBExpressway& Actor)
-			{
-				Actor.WarpGateDishSpinDegS = SpinDegS;
-			});
-		if (!TestNotNull(TEXT("expressway"), Expressway))
-		{
-			return;
-		}
-		float BeforeYawDeg[2] = { 0.f, 0.f };
-		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
-		{
-			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			if (!TestNotNull(TEXT("a dish-yaw"), DishYaw))
-			{
-				return;
-			}
-			BeforeYawDeg[GateIndex] = DishYaw->GetRelativeRotation().Yaw;
-		}
-
-		Expressway->Tick(1.0f);
-
-		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
-		{
-			UStaticMeshComponent* DishYaw = Expressway->GetWarpGateDishYaw(GateIndex);
-			const double SpinDeltaDeg = FMath::FindDeltaAngleDegrees(
-				static_cast<double>(BeforeYawDeg[GateIndex]),
-				static_cast<double>(DishYaw->GetRelativeRotation().Yaw));
-			TestEqual(TEXT("the dish-yaw spun a second's worth (mod 360)"), SpinDeltaDeg,
-				static_cast<double>(SpinDegS), 1.0e-2);
-		}
-	});
-
-	It("feeds the glow numbers to the ring's glow slots", [this]()
-	{
-		const FLinearColor EnergyColor(0.1f, 0.2f, 0.3f, 1.0f);
-		const FLinearColor LampColor(0.4f, 0.5f, 0.6f, 1.0f);
-		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(), FVector(200000.0, 0.0, 0.0),
-			[&EnergyColor, &LampColor](ASKKBExpressway& Actor)
-			{
-				Actor.WarpGateEnergyColor = EnergyColor;
-				Actor.WarpGateEnergyIntensity = 3.5f;
-				Actor.WarpGateLampColor = LampColor;
-				Actor.WarpGateLampIntensity = 1.25f;
-				Actor.WarpGatePulseAmount = 0.75f;
-				Actor.WarpGatePulseHz = 1.5f;
-			});
-		if (!TestNotNull(TEXT("expressway"), Expressway))
-		{
-			return;
-		}
-
-		const auto CheckGlow = [this](UMaterialInstanceDynamic* Mid, const FLinearColor& ExpectedColor,
-			const float ExpectedIntensity, const float ExpectedPulseAmount, const float ExpectedPulseHz)
-		{
-			FLinearColor Color;
-			if (TestTrue(TEXT("the glow Color is readable"),
-				Mid->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Color")), Color)))
-			{
-				TestEqual(TEXT("the glow Color R"), Color.R, ExpectedColor.R, 1.0e-6f);
-				TestEqual(TEXT("the glow Color G"), Color.G, ExpectedColor.G, 1.0e-6f);
-				TestEqual(TEXT("the glow Color B"), Color.B, ExpectedColor.B, 1.0e-6f);
-				TestEqual(TEXT("the glow Color A"), Color.A, ExpectedColor.A, 1.0e-6f);
-			}
-			float Value = 0.0f;
-			if (TestTrue(TEXT("Intensity is readable"),
-				Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Intensity")), Value)))
-			{
-				TestEqual(TEXT("Intensity"), Value, ExpectedIntensity, 1.0e-6f);
-			}
-			if (TestTrue(TEXT("PulseAmount is readable"),
-				Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("PulseAmount")), Value)))
-			{
-				TestEqual(TEXT("PulseAmount"), Value, ExpectedPulseAmount, 1.0e-6f);
-			}
-			if (TestTrue(TEXT("PulseHz is readable"),
-				Mid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("PulseHz")), Value)))
-			{
-				TestEqual(TEXT("PulseHz"), Value, ExpectedPulseHz, 1.0e-6f);
-			}
-		};
-
-		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
-		{
-			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
-			if (!TestNotNull(TEXT("the ring"), Ring))
-			{
-				return;
-			}
-			UMaterialInstanceDynamic* EnergyMid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1));
-			UMaterialInstanceDynamic* LampMid = Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(2));
-			if (!TestNotNull(TEXT("the energy slot is a MID"), EnergyMid)
-				|| !TestNotNull(TEXT("the lamp slot is a MID"), LampMid))
-			{
-				return;
-			}
-			TestTrue(TEXT("the energy MID follows WarpGateEnergyMaterial"),
-				EnergyMid->Parent == Expressway->WarpGateEnergyMaterial);
-			TestTrue(TEXT("the lamp MID follows WarpGateLampMaterial"),
-				LampMid->Parent == Expressway->WarpGateLampMaterial);
-			CheckGlow(EnergyMid, EnergyColor, 3.5f, 0.75f, 1.5f);
-			CheckGlow(LampMid, LampColor, 1.25f, 0.75f, 1.5f);
 		}
 	});
 
@@ -1426,13 +1367,8 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			const FTunnelFunnelFrame FunnelFrame = ExpectedTunnelFunnel(ExpresswayShape, GateIndex);
 			TestTrue(TEXT("the tunnel funnel has something to draw"), TunnelFunnel->GetVisibleFlag());
-			TestEqual(TEXT("the tunnel funnel sits at its gate, cm"),
-				TunnelFunnel->GetComponentTransform().GetLocation(), FunnelFrame.GateCm, 1.0e-2f);
-			TestEqual(TEXT("the tunnel funnel's +Z runs toward the other gate"),
-				TunnelFunnel->GetComponentTransform().GetUnitAxis(EAxis::Z), FunnelFrame.Axis,
-				1.0e-3f);
+			ExpectFunnelFrame(*this, *TunnelFunnel, ExpectedTunnelFunnel(*Expressway, ExpresswayShape, GateIndex));
 			if (!TestEqual(TEXT("the tunnel funnel has one section"), TunnelFunnel->GetNumSections(), 1))
 			{
 				return;
@@ -1442,30 +1378,21 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			// The look's flare: 16 bands of 64 segments (17 rings, both ends included), two triangles per segment, no
-			// caps.
-			TestEqual(TEXT("funnel vertices"), Section->ProcVertexBuffer.Num(), 17 * 64);
-			TestEqual(TEXT("funnel indices"), Section->ProcIndexBuffer.Num(), 16 * 64 * 6);
-			double GateEndRadiusCm = 0.0;
+			// The look's flare: 16 bands of FunnelSegments (17 rings, both ends included), two triangles per segment, no
+			// caps. The gate ring lies on the gate star and the mouth ring is the tube's circle, 100 m inside.
+			TestEqual(TEXT("funnel indices"), Section->ProcIndexBuffer.Num(),
+				FunnelBandCount * FunnelSegmentCount * 6);
+			ExpectFunnelOnLookSurface(*this, *Expressway, ExpresswayShape, *Section);
 			double MouthRadiusCm = 0.0;
-			const FTransform FunnelTransform = TunnelFunnel->GetComponentTransform();
-			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
+			double MouthDepthCm = 0.0;
+			for (int32 Segment = 0; Segment < FunnelSegmentCount; ++Segment)
 			{
-				const FVector WorldCm = FunnelTransform.TransformPosition(Vertex.Position);
-				const FVector FromGate = WorldCm - FunnelFrame.GateCm;
-				const double AlongCm = FVector::DotProduct(FromGate, Span.Axis);
-				const double RadiusCm = (FromGate - Span.Axis * AlongCm).Size();
-				if (FMath::Abs(Vertex.Position.Z) < 1.0e-6)
-				{
-					GateEndRadiusCm = FMath::Max(GateEndRadiusCm, RadiusCm);
-				}
-				else if (FMath::Abs(Vertex.Position.Z - 10000.0) < 1.0e-6)
-				{
-					MouthRadiusCm = FMath::Max(MouthRadiusCm, RadiusCm);
-				}
+				const FVector& Mouth = Section->ProcVertexBuffer[FunnelBandCount * FunnelSegmentCount + Segment].Position;
+				MouthRadiusCm = FMath::Max(MouthRadiusCm, FVector2D(Mouth.X, Mouth.Z).Size());
+				MouthDepthCm = -Mouth.Y;
 			}
-			TestEqual(TEXT("the funnel's gate end, cm"), GateEndRadiusCm, 4000.0, 1.0);
 			TestEqual(TEXT("the funnel's mouth, cm"), MouthRadiusCm, 3000.0, 1.0);
+			TestEqual(TEXT("the funnel's mouth is 100 m inside, cm"), MouthDepthCm, 10000.0, 1.0);
 		}
 
 		TestTunnelMidFollowsShape(TunnelMid, ExpresswayShape);
@@ -1522,13 +1449,8 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			const FTunnelFunnelFrame FunnelFrame = ExpectedTunnelFunnel(ExpresswayShape, GateIndex);
 			TestTrue(TEXT("the tunnel funnel has something to draw"), TunnelFunnel->GetVisibleFlag());
-			TestEqual(TEXT("the tunnel funnel sits at its gate, cm"),
-				TunnelFunnel->GetComponentTransform().GetLocation(), FunnelFrame.GateCm, 1.0e-2f);
-			TestEqual(TEXT("the tunnel funnel's +Z runs toward the other gate"),
-				TunnelFunnel->GetComponentTransform().GetUnitAxis(EAxis::Z), FunnelFrame.Axis,
-				1.0e-3f);
+			ExpectFunnelFrame(*this, *TunnelFunnel, ExpectedTunnelFunnel(*Expressway, ExpresswayShape, GateIndex));
 			TestEqual(TEXT("one tunnel funnel section"), TunnelFunnel->GetNumSections(), 1);
 		}
 		TestTunnelMidFollowsShape(TunnelMid, ExpresswayShape);
@@ -1650,11 +1572,10 @@ void FExpresswayActorSpec::Define()
 
 	It("keeps the placement-only look numbers out of Blueprint's write reach", [this]()
 	{
-		// A runtime Blueprint write to these would leave the tunnel wall's MID (or a dish's rotation) stale until the
-		// next placement, so they are BlueprintReadOnly; the details panel still edits them. TunnelColorA and
-		// TunnelColorB are also read every frame by the camera layer, but their write is still only applied at
-		// placement, so the same staleness applies. The dish spin and the five camera-layer numbers take a write at
-		// once and stay writable.
+		// A runtime Blueprint write to these would leave the tunnel wall's MID stale until the next placement, so they
+		// are BlueprintReadOnly; the details panel still edits them. TunnelColorA and TunnelColorB are also read every
+		// frame by the camera layer, but their write is still only applied at placement, so the same staleness
+		// applies. The five camera-layer numbers take a write at once and stay writable.
 		static const TCHAR* const PlacementOnly[] =
 		{
 			TEXT("TunnelColorA"),
@@ -1664,13 +1585,6 @@ void FExpresswayActorSpec::Define()
 			TEXT("TunnelStreakDensity"),
 			TEXT("TunnelSparkleDensity"),
 			TEXT("TunnelFunnelFlare"),
-			TEXT("WarpGateDishTiltDeg"),
-			TEXT("WarpGateEnergyColor"),
-			TEXT("WarpGateEnergyIntensity"),
-			TEXT("WarpGateLampColor"),
-			TEXT("WarpGateLampIntensity"),
-			TEXT("WarpGatePulseAmount"),
-			TEXT("WarpGatePulseHz"),
 		};
 		for (const TCHAR* FieldName : PlacementOnly)
 		{
@@ -1688,7 +1602,6 @@ void FExpresswayActorSpec::Define()
 			TEXT("TunnelStreaksPerSecond"),
 			TEXT("TunnelVignette"),
 			TEXT("TunnelFringe"),
-			TEXT("WarpGateDishSpinDegS"),
 		};
 		for (const TCHAR* FieldName : PerFrame)
 		{
@@ -1721,12 +1634,11 @@ void FExpresswayActorSpec::Define()
 		const FVector Axis = (ExpresswayShape.GateBCm - ExpresswayShape.GateACm).GetSafeNormal();
 		const double GateDistanceCm = FVector::Dist(ExpresswayShape.GateACm, ExpresswayShape.GateBCm);
 		const double FunnelLengthCm = SKKBExpresswayMath::FunnelCm(ExpresswayShape);
-		const double FlarePower = static_cast<double>(Expressway->TunnelFunnelFlare);
 		TestEqual(TEXT("the math's funnel length, cm"), FunnelLengthCm, 10000.0, 1.0e-3);
-		// 16 bands: 17 rings including both ends, each 64 segments around, no caps.
+		// 16 bands: 17 rings including both ends, each FunnelSegments around, no caps.
 		constexpr int32 FunnelBands = 16;
 		constexpr int32 FunnelRings = FunnelBands + 1;
-		constexpr int32 FunnelSegments = 64;
+		constexpr int32 FunnelSegments = SKKBExpresswayLook::FunnelSegments;
 
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
@@ -1750,11 +1662,11 @@ void FExpresswayActorSpec::Define()
 			TestEqual(TEXT("the tunnel funnel's indices"), Section->ProcIndexBuffer.Num(),
 				FunnelBands * FunnelSegments * 6);
 
-			// Both funnels are built along local +Z and placed with that axis toward the other gate, so the gate end
-			// is local z = 0 and the mouth local z = the clamped funnel length.
-			const FTunnelFunnelFrame FunnelFrame = ExpectedTunnelFunnel(ExpresswayShape, GateIndex);
+			// Both funnels are built in their gate ring's frame, where local +Y is outward: the gate end is local y = 0
+			// and the mouth local y = minus the clamped funnel length.
+			ExpectFunnelFrame(*this, *TunnelFunnel, ExpectedTunnelFunnel(*Expressway, ExpresswayShape, GateIndex));
+			ExpectFunnelOnLookSurface(*this, *Expressway, ExpresswayShape, *Section);
 			const FTransform FunnelTransform = TunnelFunnel->GetComponentTransform();
-			double GateEndRadiusCm = 0.0;
 			double MouthRadiusCm = 0.0;
 			double NearAlongCm = TNumericLimits<double>::Max();
 			double FarAlongCm = -TNumericLimits<double>::Max();
@@ -1762,62 +1674,101 @@ void FExpresswayActorSpec::Define()
 			{
 				const FVector WorldCm = FunnelTransform.TransformPosition(Vertex.Position);
 				TestFalse(TEXT("no NaN in a funnel vertex"), WorldCm.ContainsNaN());
-				const FVector FromGate = WorldCm - FunnelFrame.GateCm;
-				const double AlongCm = FVector::DotProduct(FromGate, Axis);
-				const double RadiusCm = (FromGate - Axis * AlongCm).Size();
+				const double AlongCm = FVector::DotProduct(WorldCm - ExpresswayShape.GateACm, Axis);
 				// The corridor coordinate from gate A: B's funnel is measured back from its own gate, so its points
 				// run 190-200 m on the A-to-B axis.
-				const double CorridorAlongCm = GateIndex == 0 ? AlongCm : GateDistanceCm + AlongCm;
-				NearAlongCm = FMath::Min(NearAlongCm, CorridorAlongCm);
-				FarAlongCm = FMath::Max(FarAlongCm, CorridorAlongCm);
-				// Each ring sits on the look's power flare, at the radius the look draws the tunnel wall at. The
-				// clamp absorbs the rotation's float-sized overshoot at a gate ring.
-				const double ProfileAlongCm = FMath::Clamp(CorridorAlongCm, 0.0, GateDistanceCm);
-				TestEqual(TEXT("a funnel ring follows the look profile"), RadiusCm,
-					SKKBExpresswayLook::LookProfileRadiusCm(ExpresswayShape, ProfileAlongCm, FlarePower), 1.0e-2);
+				NearAlongCm = FMath::Min(NearAlongCm, AlongCm);
+				FarAlongCm = FMath::Max(FarAlongCm, AlongCm);
 				// The normals point out of the surface: away from the axis.
 				TestTrue(TEXT("the funnel normal points outward from the axis"),
-					FVector::DotProduct(Vertex.Normal, FVector(Vertex.Position.X, Vertex.Position.Y, 0.0)) > 0.0);
-				// The normal's tilt is the drawn profile's slope at this ring (the mesh's local +Z runs toward the
-				// mouth): the axial part is minus the slope, normalised with the radial part.
-				const double SlopeCm = SKKBExpresswayLook::LookProfileSlope(ExpresswayShape, Vertex.Position.Z,
-					FlarePower);
-				const double ExpectedNormalZ = -SlopeCm / FMath::Sqrt(1.0 + SlopeCm * SlopeCm);
-				TestEqual(TEXT("the funnel normal's tilt follows the look profile"), Vertex.Normal.Z, ExpectedNormalZ,
-					1.0e-6);
+					FVector::DotProduct(Vertex.Normal, FVector(Vertex.Position.X, 0.0, Vertex.Position.Z)) > 0.0);
 				// With a flare above 1 the bell meets the tube flat at the mouth, while the gate ring flares hard;
-				// every other ring tilts toward the mouth too.
-				if (FMath::Abs(Vertex.Position.Z - FunnelLengthCm) < 1.0e-6)
+				// every other ring tilts toward the mouth (local -Y) too.
+				if (FMath::Abs(Vertex.Position.Y + FunnelLengthCm) < 1.0e-6)
 				{
-					TestEqual(TEXT("the mouth ring's normal has no axial part"), Vertex.Normal.Z, 0.0, 1.0e-9);
+					// The normals are calculated from the facets, so the flat bell end reads near zero, not exactly zero.
+					TestEqual(TEXT("the mouth ring's normal has almost no axial part"), Vertex.Normal.Y, 0.0, 0.1);
+					MouthRadiusCm = FMath::Max(MouthRadiusCm, FVector2D(Vertex.Position.X, Vertex.Position.Z).Size());
 				}
 				else
 				{
-					TestTrue(TEXT("a ring's normal tilts toward the mouth"), Vertex.Normal.Z > 0.0);
-				}
-				if (FMath::Abs(Vertex.Position.Z) < 1.0e-6)
-				{
-					GateEndRadiusCm = FMath::Max(GateEndRadiusCm, RadiusCm);
-				}
-				else if (FMath::Abs(Vertex.Position.Z - FunnelLengthCm) < 1.0e-6)
-				{
-					MouthRadiusCm = FMath::Max(MouthRadiusCm, RadiusCm);
+					TestTrue(TEXT("a ring's normal tilts toward the mouth"), Vertex.Normal.Y < 0.0);
 				}
 			}
-			// The flare runs from its gate (local z 0) to the mouth (local z = the clamped funnel length).
+			// The flare runs from its gate (local y 0) to the mouth (local y = minus the clamped funnel length).
 			const double ExpectedNearAlongCm = GateIndex == 0 ? 0.0 : GateDistanceCm - FunnelLengthCm;
 			const double ExpectedFarAlongCm = GateIndex == 0 ? FunnelLengthCm : GateDistanceCm;
 			TestEqual(TEXT("the funnel's near edge, cm"), NearAlongCm, ExpectedNearAlongCm, 1.0e-2);
 			TestEqual(TEXT("the funnel's far edge, cm"), FarAlongCm, ExpectedFarAlongCm, 1.0e-2);
-			TestEqual(TEXT("the tunnel funnel's gate end, cm"), GateEndRadiusCm, 4000.0, 1.0);
 			TestEqual(TEXT("the tunnel funnel's mouth, cm"), MouthRadiusCm, 3000.0, 1.0);
 
-			// The bounds cover the flare: gate to mouth along the axis, the gate radius across it.
+			// The bounds cover the flare: gate to mouth along the axis; across it the gate ring is the scaled star, wider
+			// than the gate radius at its tips and no wider than the star's tip extent (tip 18 degrees off the width axis).
+			const double StarHalfWidthCm = SKKBExpresswayLook::WarpGateStarTipRatio * FMath::Cos(FMath::DegreesToRadians(18.0))
+				* Expressway->WarpGateRingSizeScale.X * 4000.0;
 			const FBox Bounds = TunnelFunnel->Bounds.GetBox();
 			TestEqual(TEXT("the funnel bounds' near edge, cm"), Bounds.Min.X, ExpectedNearAlongCm, 1.0);
 			TestEqual(TEXT("the funnel bounds' far edge, cm"), Bounds.Max.X, ExpectedFarAlongCm, 1.0);
-			TestEqual(TEXT("the bounds' widest radius, cm"), Bounds.Max.Y, 4000.0, 1.0);
-			TestEqual(TEXT("the bounds below the axis, cm"), Bounds.Min.Y, -4000.0, 1.0);
+			TestTrue(TEXT("the bounds reach past the gate radius across the axis"), Bounds.Max.Y > 4000.0 && Bounds.Min.Y < -4000.0);
+			TestTrue(TEXT("the bounds stay inside the star's tip extent across the axis"),
+				Bounds.Max.Y <= StarHalfWidthCm + 1.0 && Bounds.Min.Y >= -StarHalfWidthCm - 1.0);
+		}
+	});
+
+	It("meets the gate ring mesh's inner star tip with the funnel's gate ring", [this]()
+	{
+		ASKKBExpressway* Expressway = SpawnExpressway(FTransform(FRotator(0.0, 30.0, 0.0), FVector(500.0, -300.0, 200.0)),
+			MakeTuning(), FVector(150000.0, 20000.0, 5000.0), [](ASKKBExpressway& Actor) { Actor.FunnelLengthM = 100.f; });
+		if (!TestNotNull(TEXT("expressway"), Expressway))
+		{
+			return;
+		}
+		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+		{
+			UStaticMeshComponent* Ring = Expressway->GetWarpGate(GateIndex);
+			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
+			if (!TestNotNull(TEXT("the gate ring"), Ring) || !TestNotNull(TEXT("tunnel funnel"), TunnelFunnel))
+			{
+				return;
+			}
+			const FProcMeshSection* Section = TunnelFunnel->GetProcMeshSection(0);
+			if (!TestNotNull(TEXT("the tunnel funnel section"), Section)
+				|| !TestTrue(TEXT("the section holds the gate ring"), Section->ProcVertexBuffer.Num() >= FunnelSegmentCount))
+			{
+				return;
+			}
+			// The top tip, one notch and a second tip of the ring mesh's inner star, in the mesh's XZ plane.
+			const double OpeningCm = Expressway->WarpGateMeshOpeningRadiusCm;
+			const double TipCm = SKKBExpresswayLook::WarpGateStarTipRatio * OpeningCm;
+			const struct { const TCHAR* Name; double RadiusCm; double AngleDegrees; } Points[] =
+			{
+				{ TEXT("top tip"), TipCm, 90.0 },
+				{ TEXT("notch"), OpeningCm, 54.0 },
+				{ TEXT("second tip"), TipCm, 162.0 },
+			};
+			for (const auto& Point : Points)
+			{
+				const double AngleRad = FMath::DegreesToRadians(Point.AngleDegrees);
+				const FVector MeshPointWorldCm = Ring->GetComponentTransform().TransformPosition(
+					FVector(Point.RadiusCm * FMath::Cos(AngleRad), 0.0, Point.RadiusCm * FMath::Sin(AngleRad)));
+				double NearestCm = TNumericLimits<double>::Max();
+				for (int32 Segment = 0; Segment < FunnelSegmentCount; ++Segment)
+				{
+					NearestCm = FMath::Min(NearestCm, FVector::Dist(MeshPointWorldCm, TunnelFunnel->GetComponentTransform()
+						.TransformPosition(Section->ProcVertexBuffer[Segment].Position)));
+				}
+				TestEqual(*FString::Printf(TEXT("gate %d: a funnel gate-ring vertex is on the mesh's %s, cm"), GateIndex,
+					Point.Name), NearestCm, 0.0, 1.0);
+			}
+
+			// The normals face out: a gate-ring vertex's normal has a positive dot with its outward XZ direction.
+			bool bNormalFacesOut = false;
+			for (int32 Segment = 0; Segment < FunnelSegmentCount; ++Segment)
+			{
+				const FProcMeshVertex& Vertex = Section->ProcVertexBuffer[Segment];
+				bNormalFacesOut |= FVector::DotProduct(Vertex.Normal, FVector(Vertex.Position.X, 0.0, Vertex.Position.Z)) > 0.0;
+			}
+			TestTrue(*FString::Printf(TEXT("gate %d: the gate-ring normals face out"), GateIndex), bNormalFacesOut);
 		}
 	});
 
@@ -1851,58 +1802,47 @@ void FExpresswayActorSpec::Define()
 			return;
 		}
 
-		// The ring at half the radius difference (3500 cm): the rings are even in the radius, so every flare has one.
-		// Its position along the axis and its normal both move with the flare.
-		const auto HalfRadiusRing = [TunnelFunnel](double& OutAlongCm, double& OutRadiusCm, double& OutNormalZ)
+		// Ring 8 of 16 is the half-blend ring: the rings are even in the blend weight, so every flare has one. Its depth
+		// inside the funnel and its normal both move with the flare.
+		const auto HalfBlendRing = [TunnelFunnel](FVector& OutPositionCm, double& OutNormalY)
 		{
-			OutAlongCm = 0.0;
-			OutRadiusCm = -1.0;
-			OutNormalZ = 0.0;
+			OutPositionCm = FVector::ZeroVector;
+			OutNormalY = 0.0;
 			const FProcMeshSection* Section = TunnelFunnel->GetProcMeshSection(0);
-			if (!Section)
+			if (!Section || Section->ProcVertexBuffer.Num() != (FunnelBandCount + 1) * FunnelSegmentCount)
 			{
 				return;
 			}
-			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
-			{
-				const double RadiusCm = FVector(Vertex.Position.X, Vertex.Position.Y, 0.0).Size();
-				if (FMath::Abs(RadiusCm - 3500.0) < 0.5)
-				{
-					OutAlongCm = Vertex.Position.Z;
-					OutRadiusCm = RadiusCm;
-					OutNormalZ = Vertex.Normal.Z;
-					return;
-				}
-			}
+			const FProcMeshVertex& Vertex = Section->ProcVertexBuffer[(FunnelBandCount / 2) * FunnelSegmentCount];
+			OutPositionCm = Vertex.Position;
+			OutNormalY = Vertex.Normal.Y;
 		};
 
-		double AlongCm = 0.0;
-		double RadiusCm = 0.0;
-		double NormalZ = 0.0;
-		HalfRadiusRing(AlongCm, RadiusCm, NormalZ);
-		TestEqual(TEXT("the half-radius ring"), RadiusCm, 3500.0, 0.5);
-		TestEqual(TEXT("the flare-3 half-radius ring's along, cm"), AlongCm,
+		FVector PositionCm = FVector::ZeroVector;
+		double NormalY = 0.0;
+		HalfBlendRing(PositionCm, NormalY);
+		TestEqual(TEXT("the flare-3 half-blend ring's along, cm"), -PositionCm.Y,
 			FunnelLengthCm * (1.0 - FMath::Pow(0.5, 1.0 / 3.0)), 1.0e-2);
-		const double DefaultSlope = SKKBExpresswayLook::LookProfileSlope(ExpresswayShape, AlongCm, 3.0);
-		TestEqual(TEXT("the flare-3 half-radius normal"), NormalZ,
-			-DefaultSlope / FMath::Sqrt(1.0 + DefaultSlope * DefaultSlope), 1.0e-6);
+		TestEqual(TEXT("the flare-3 half-blend ring's point, cm"), PositionCm,
+			ExpectedFunnelVertexCm(*Expressway, ExpresswayShape, FunnelBandCount / 2, 0), 0.1);
+		TestTrue(TEXT("the flare-3 half-blend ring's normal tilts toward the mouth"), NormalY < 0.0);
+		const double DefaultNormalY = NormalY;
 
 		Expressway->TunnelFunnelFlare = 5.f;
 		Expressway->DispatchBeginPlay();
-		HalfRadiusRing(AlongCm, RadiusCm, NormalZ);
-		TestEqual(TEXT("the half-radius ring after the change"), RadiusCm, 3500.0, 0.5);
-		TestEqual(TEXT("the flare-5 half-radius ring's along, cm"), AlongCm,
+		HalfBlendRing(PositionCm, NormalY);
+		TestEqual(TEXT("the flare-5 half-blend ring's along, cm"), -PositionCm.Y,
 			FunnelLengthCm * (1.0 - FMath::Pow(0.5, 1.0 / 5.0)), 1.0e-2);
-		const double ChangedSlope = SKKBExpresswayLook::LookProfileSlope(ExpresswayShape, AlongCm, 5.0);
-		TestEqual(TEXT("the flare-5 half-radius normal"), NormalZ,
-			-ChangedSlope / FMath::Sqrt(1.0 + ChangedSlope * ChangedSlope), 1.0e-6);
+		TestEqual(TEXT("the flare-5 half-blend ring's point, cm"), PositionCm,
+			ExpectedFunnelVertexCm(*Expressway, ExpresswayShape, FunnelBandCount / 2, 0), 0.1);
+		TestTrue(TEXT("the flare-5 normal differs from the flare-3 normal"), !FMath::IsNearlyEqual(NormalY, DefaultNormalY, 1.0e-6));
 	});
 
 	It("spaces the funnel rings evenly in the radius at a high flare", [this]()
 	{
-		// A big flare turns hardest just inside the gate. The rings are even in the radius, not along the axis, so
-		// every band drops the same 1000/16 = 62.5 cm at 40 -> 30 m and the gate band never swallows a big share of
-		// the curve; a ring step above 70 cm would show the bell as faceted.
+		// A big flare turns hardest just inside the gate. The rings are even in the blend weight from the gate's star to
+		// the tube's circle, not along the axis, so every band moves a segment's point the same sixteenth of the way
+		// across the cross-section and the gate band never swallows a big share of the curve.
 		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning(),
 			FVector(200000.0, 0.0, 0.0), [](ASKKBExpressway& Actor)
 			{
@@ -1915,11 +1855,6 @@ void FExpresswayActorSpec::Define()
 		{
 			return;
 		}
-		constexpr int32 FunnelBands = 16;
-		constexpr int32 FunnelSegments = 64;
-		constexpr double GateRadiusCm = 4000.0;
-		constexpr double TubeRadiusCm = 3000.0;
-		constexpr double MaxRadiusStepCm = 70.0;
 		for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
 		{
 			UProceduralMeshComponent* TunnelFunnel = Expressway->GetTunnelFunnel(GateIndex);
@@ -1936,22 +1871,23 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			TestEqual(TEXT("the ring count"), Section->ProcVertexBuffer.Num(), (FunnelBands + 1) * FunnelSegments);
-			// The buffer is ring-major, so each ring's first vertex carries its radius.
-			for (int32 Ring = 0; Ring <= FunnelBands; ++Ring)
+			if (!TestEqual(TEXT("the ring count"), Section->ProcVertexBuffer.Num(),
+				(FunnelBandCount + 1) * FunnelSegmentCount))
 			{
-				const FProcMeshVertex& Vertex = Section->ProcVertexBuffer[Ring * FunnelSegments];
-				const double RadiusCm = FVector(Vertex.Position.X, Vertex.Position.Y, 0.0).Size();
-				TestEqual(*FString::Printf(TEXT("ring %d's radius at flare 6"), Ring), RadiusCm,
-					GateRadiusCm + (TubeRadiusCm - GateRadiusCm) * static_cast<double>(Ring)
-						/ static_cast<double>(FunnelBands), 1.0e-2);
-				if (Ring > 0)
-				{
-					const FProcMeshVertex& Previous = Section->ProcVertexBuffer[(Ring - 1) * FunnelSegments];
-					const double PreviousRadiusCm = FVector(Previous.Position.X, Previous.Position.Y, 0.0).Size();
-					TestTrue(*FString::Printf(TEXT("ring %d's radius step stays small at flare 6"), Ring),
-						PreviousRadiusCm - RadiusCm <= MaxRadiusStepCm);
-				}
+				return;
+			}
+			// The buffer is ring-major: segment 0 of each ring, in the gate ring's frame (cross-section X and Z), moves
+			// from the gate's star point to the mouth's circle point in sixteen equal steps.
+			const FVector GatePointCm = Section->ProcVertexBuffer[0].Position;
+			const FVector MouthPointCm = Section->ProcVertexBuffer[FunnelBandCount * FunnelSegmentCount].Position;
+			const FVector2D GateXZ(GatePointCm.X, GatePointCm.Z);
+			const FVector2D MouthXZ(MouthPointCm.X, MouthPointCm.Z);
+			for (int32 Ring = 0; Ring <= FunnelBandCount; ++Ring)
+			{
+				const FVector& Vertex = Section->ProcVertexBuffer[Ring * FunnelSegmentCount].Position;
+				const FVector2D Expected = GateXZ + (MouthXZ - GateXZ) * (static_cast<double>(Ring) / FunnelBandCount);
+				TestTrue(*FString::Printf(TEXT("ring %d's cross-section point at flare 6 is even"), Ring),
+					FVector2D(Vertex.X, Vertex.Z).Equals(Expected, 1.0e-2));
 			}
 		}
 	});
@@ -2088,29 +2024,22 @@ void FExpresswayActorSpec::Define()
 			{
 				return;
 			}
-			// The gate end is local z = 0 and the mouth local z = the clamped 100000 cm at the midway point.
+			ExpectFunnelFrame(*this, *TunnelFunnel, ExpectedTunnelFunnel(*Expressway, ExpresswayShape, GateIndex));
+			ExpectFunnelOnLookSurface(*this, *Expressway, ExpresswayShape, *Section);
+			// The gate end is local y = 0 and the mouth local y = minus the clamped 100000 cm at the midway point.
 			const FTransform FunnelTransform = TunnelFunnel->GetComponentTransform();
-			double GateEndRadiusCm = 0.0;
 			double MouthRadiusCm = 0.0;
 			double MouthAlongCm = 0.0;
 			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
 			{
 				const FVector WorldCm = FunnelTransform.TransformPosition(Vertex.Position);
-				const FVector FromGateA = WorldCm - ExpresswayShape.GateACm;
-				const double AlongCm = FVector::DotProduct(FromGateA, Axis);
-				const double RadiusCm = (FromGateA - Axis * AlongCm).Size();
 				TestFalse(TEXT("no NaN in a half-clamp funnel vertex"), WorldCm.ContainsNaN());
-				if (FMath::Abs(Vertex.Position.Z) < 1.0e-6)
+				if (FMath::Abs(Vertex.Position.Y + 100000.0) < 1.0e-6)
 				{
-					GateEndRadiusCm = FMath::Max(GateEndRadiusCm, RadiusCm);
-				}
-				else if (FMath::Abs(Vertex.Position.Z - 100000.0) < 1.0e-6)
-				{
-					MouthRadiusCm = FMath::Max(MouthRadiusCm, RadiusCm);
-					MouthAlongCm = AlongCm;
+					MouthRadiusCm = FMath::Max(MouthRadiusCm, FVector2D(Vertex.Position.X, Vertex.Position.Z).Size());
+					MouthAlongCm = FVector::DotProduct(WorldCm - ExpresswayShape.GateACm, Axis);
 				}
 			}
-			TestEqual(TEXT("the gate end's radius, cm"), GateEndRadiusCm, 4000.0, 1.0);
 			TestEqual(TEXT("the mouth's radius, cm"), MouthRadiusCm, 3000.0, 1.0);
 			TestEqual(TEXT("the mouth sits at the midpoint, cm"), MouthAlongCm, 100000.0, 1.0);
 		}
@@ -2286,33 +2215,24 @@ void FExpresswayActorSpec::Define()
 	});
 
 #if WITH_EDITOR
-	It("keeps the glow and tunnel MIDs across a re-placement", [this]()
+	It("keeps the tunnel MID across a re-placement", [this]()
 	{
 		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
 		}
-		UStaticMeshComponent* Ring = Expressway->GetWarpGate(0);
-		UMaterialInstanceDynamic* EnergyMid = Ring ? Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1)) : nullptr;
 		UMaterialInstanceDynamic* TunnelMid = Expressway->GetTunnelMaterial();
-		if (!TestNotNull(TEXT("the energy MID"), EnergyMid) || !TestNotNull(TEXT("the tunnel MID"), TunnelMid))
+		if (!TestNotNull(TEXT("the tunnel MID"), TunnelMid))
 		{
 			return;
 		}
 
-		Expressway->WarpGateEnergyIntensity = 4.25f;
 		Expressway->TunnelOpacity = 0.7f;
 		Expressway->RerunConstructionScripts();
 
-		TestTrue(TEXT("the energy slot keeps its MID"), Ring->GetMaterial(1) == EnergyMid);
 		TestTrue(TEXT("the tunnel keeps its MID"), Expressway->GetTunnelMaterial() == TunnelMid);
 		float Value = 0.0f;
-		if (TestTrue(TEXT("the energy Intensity is readable"),
-			EnergyMid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Intensity")), Value)))
-		{
-			TestEqual(TEXT("the reused energy MID takes the new intensity"), Value, 4.25f, 1.0e-6f);
-		}
 		if (TestTrue(TEXT("the tunnel Opacity is readable"),
 			TunnelMid->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Opacity")), Value)))
 		{
@@ -2320,33 +2240,26 @@ void FExpresswayActorSpec::Define()
 		}
 	});
 
-	It("falls back to the mesh's own material for a cleared glow and hides a cleared tunnel", [this]()
+	It("hides a cleared tunnel", [this]()
 	{
 		ASKKBExpressway* Expressway = SpawnExpressway(FTransform::Identity, MakeTuning());
 		if (!TestNotNull(TEXT("expressway"), Expressway))
 		{
 			return;
 		}
-		UStaticMeshComponent* Ring = Expressway->GetWarpGate(0);
 		UStaticMeshComponent* TunnelWall = Expressway->GetTunnelWall();
-		if (!TestNotNull(TEXT("the ring"), Ring) || !TestNotNull(TEXT("the tunnel wall"), TunnelWall))
+		if (!TestNotNull(TEXT("the tunnel wall"), TunnelWall))
 		{
 			return;
 		}
-		TestNotNull(TEXT("the energy slot starts as a MID"), Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1)));
 		TestNotNull(TEXT("the tunnel starts as a MID"),
 			Cast<UMaterialInstanceDynamic>(TunnelWall->GetMaterial(0)));
 
-		Expressway->WarpGateEnergyMaterial = nullptr;
 		Expressway->TunnelWallMaterial = nullptr;
 		Expressway->RerunConstructionScripts();
 
-		// A cleared glow material falls back to the mesh's own slot material instead of keeping the old MID...
-		TestNull(TEXT("the energy slot no longer holds a MID"), Cast<UMaterialInstanceDynamic>(Ring->GetMaterial(1)));
-		TestTrue(TEXT("the energy slot is the mesh's own material"),
-			Ring->GetMaterial(1) == (Ring->GetStaticMesh() ? Ring->GetStaticMesh()->GetMaterial(1) : nullptr));
-		// ...but no tunnel material means no tunnel: the wall and both funnels hide rather than showing the mesh's
-		// own material (the ruling).
+		// No tunnel material means no tunnel: the wall and both funnels hide rather than showing the mesh's own
+		// material (the ruling).
 		TestNull(TEXT("GetTunnelMaterial is null"), Expressway->GetTunnelMaterial());
 		for (USceneComponent* Part : GetTunnelParts(*Expressway))
 		{

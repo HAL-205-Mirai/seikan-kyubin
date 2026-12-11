@@ -563,7 +563,7 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 		}
 		if (Event.bIsBoost)
 		{
-			OnDriftBoost.Broadcast(Event.Charge);
+			OnDriftBoost.Broadcast(Event.Level);
 		}
 		else
 		{
@@ -871,7 +871,7 @@ void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& 
 	// handbrake is the shaped command's (the input blocks already took their share).
 	Telemetry.bHandbrake = Cmd.bHandbrake;
 	Telemetry.bDrifting = DriftReporter.bDrifting;
-	Telemetry.DriftCharge = DriftReporter.Charge;
+	Telemetry.DriftCharge = FlightDriftCharge::Fraction(DriftReporter.ChargeSeconds, C.DriftSecondsPerLevel);
 	Telemetry.BoostRemaining = DriftReporter.BoostRemaining;
 	Telemetry.BoostPower = DriftReporter.BoostPower;
 	Telemetry.CameraRollDeg = CameraRoll.RollDeg;

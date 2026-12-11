@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-11-24 06:24\n"
-"PO-Revision-Date: 2026-11-24 06:24\n"
+"POT-Creation-Date: 2026-12-11 01:18\n"
+"PO-Revision-Date: 2026-12-11 01:18\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -82,6 +82,20 @@ msgstr "Sharp Turn"
 msgctxt "UObjectDisplayNames,FlightControlParams:Acceleration"
 msgid "Acceleration"
 msgstr "Acceleration"
+
+#. Key:	ExpresswayWarpGateColors:AccentInner
+#. SourceLocation:	Meta-data for key DisplayName of member AccentInner in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member AccentInner in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:AccentInner"
+msgid "Accent Inner"
+msgstr "Accent Inner"
+
+#. Key:	ExpresswayWarpGateColors:AccentOuter
+#. SourceLocation:	Meta-data for key DisplayName of member AccentOuter in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member AccentOuter in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:AccentOuter"
+msgid "Accent Outer"
+msgstr "Accent Outer"
 
 #. Key:	SKKBScoreParams:AfterburnerEnergyCost
 #. SourceLocation:	Meta-data for key DisplayName of member AfterburnerEnergyCost in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
@@ -475,26 +489,12 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:Delivery"
 msgid "Delivery"
 msgstr "Delivery"
 
-#. Key:	SKKBShipTuning:DishPitchMaxDeg
-#. SourceLocation:	Meta-data for key DisplayName of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key DisplayName of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectDisplayNames,SKKBShipTuning:DishPitchMaxDeg"
-msgid "Dish Pitch Max Deg"
-msgstr "Dish Pitch Max Deg"
-
-#. Key:	SKKBShipTuning:DishPitchMinDeg
-#. SourceLocation:	Meta-data for key DisplayName of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key DisplayName of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectDisplayNames,SKKBShipTuning:DishPitchMinDeg"
-msgid "Dish Pitch Min Deg"
-msgstr "Dish Pitch Min Deg"
-
-#. Key:	SKKBShipTuning:DishPitchPeriodS
-#. SourceLocation:	Meta-data for key DisplayName of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key DisplayName of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectDisplayNames,SKKBShipTuning:DishPitchPeriodS"
-msgid "Dish Pitch Period S"
-msgstr "Dish Pitch Period S"
+#. Key:	SKKBScoreParams:DeliveryRuleFailedScale
+#. SourceLocation:	Meta-data for key DisplayName of member DeliveryRuleFailedScale in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member DeliveryRuleFailedScale in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:DeliveryRuleFailedScale"
+msgid "Delivery Rule Failed Scale"
+msgstr "Delivery Rule Failed Scale"
 
 #. Key:	SKKBShipTuning:DishYawSpeedDegS
 #. SourceLocation:	Meta-data for key DisplayName of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -524,13 +524,6 @@ msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostAccel"
 msgid "Drift Boost Accel"
 msgstr "Drift Boost Accel"
 
-#. Key:	FlightControlParams:DriftBoostMinCharge
-#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostMinCharge"
-msgid "Drift Boost Min Charge"
-msgstr "Drift Boost Min Charge"
-
 #. Key:	FlightControlParams:DriftBoostSeconds
 #. SourceLocation:	Meta-data for key DisplayName of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -544,13 +537,6 @@ msgstr "Drift Boost Seconds"
 msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostSpeed"
 msgid "Drift Boost Speed"
 msgstr "Drift Boost Speed"
-
-#. Key:	FlightControlParams:DriftChargeRate
-#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftChargeRate"
-msgid "Drift Charge Rate"
-msgstr "Drift Charge Rate"
 
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -572,6 +558,13 @@ msgstr "Drift Min Slip"
 msgctxt "UObjectDisplayNames,FlightControlParams:DriftMinSpeed"
 msgid "Drift Min Speed"
 msgstr "Drift Min Speed"
+
+#. Key:	FlightControlParams:DriftSecondsPerLevel
+#. SourceLocation:	Meta-data for key DisplayName of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftSecondsPerLevel"
+msgid "Drift Seconds Per Level"
+msgstr "Drift Seconds Per Level"
 
 #. Key:	FlightControlParams:DriftSteerRate
 #. SourceLocation:	Meta-data for key DisplayName of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -664,12 +657,26 @@ msgctxt "UObjectDisplayNames,SKKBShipTuning:DustWhiteness"
 msgid "Dust Whiteness"
 msgstr "Dust Whiteness"
 
+#. Key:	ExpresswayWarpGateColors:EnergyFront
+#. SourceLocation:	Meta-data for key DisplayName of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member EnergyFront in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:EnergyFront"
+msgid "Energy Front"
+msgstr "Energy Front"
+
 #. Key:	SKKBScoreParams:EnergyMax
 #. SourceLocation:	Meta-data for key DisplayName of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 #: Meta-data for key DisplayName of member EnergyMax in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
 msgctxt "UObjectDisplayNames,SKKBScoreParams:EnergyMax"
 msgid "Energy Max"
 msgstr "Energy Max"
+
+#. Key:	ExpresswayWarpGateColors:EnergyRear
+#. SourceLocation:	Meta-data for key DisplayName of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member EnergyRear in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:EnergyRear"
+msgid "Energy Rear"
+msgstr "Energy Rear"
 
 #. Key:	ESKKBScoreEventKind
 #. SourceLocation:	Meta-data for key DisplayName of member ESKKBScoreEventKind in None (type: Enum, owner: <null>)
@@ -684,6 +691,13 @@ msgstr "ESKKBScore Event Kind"
 msgctxt "UObjectDisplayNames,ESKKBSettleKind"
 msgid "ESKKBSettle Kind"
 msgstr "ESKKBSettle Kind"
+
+#. Key:	ExpresswayWarpGateColors
+#. SourceLocation:	Meta-data for key DisplayName of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors"
+msgid "Expressway Warp Gate Colors"
+msgstr "Expressway Warp Gate Colors"
 
 #. Key:	SKKBExpressway:FieldMaterial
 #. SourceLocation:	Meta-data for key DisplayName of member FieldMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
@@ -810,6 +824,13 @@ msgstr "Gate A"
 msgctxt "UObjectDisplayNames,SKKBExpressway:GateB"
 msgid "Gate B"
 msgstr "Gate B"
+
+#. Key:	SKKBScoreParams:GateDeliveryScoreScale
+#. SourceLocation:	Meta-data for key DisplayName of member GateDeliveryScoreScale in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+#: Meta-data for key DisplayName of member GateDeliveryScoreScale in SKKBScoreParams (type: FloatProperty, owner: SKKBScoreParams)
+msgctxt "UObjectDisplayNames,SKKBScoreParams:GateDeliveryScoreScale"
+msgid "Gate Delivery Score Scale"
+msgstr "Gate Delivery Score Scale"
 
 #. Key:	SKKBExpresswayTuning:GateExitFadeS
 #. SourceLocation:	Meta-data for key DisplayName of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -1203,6 +1224,27 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:SharpTurnRateRatio"
 msgid "Sharp Turn Rate Ratio"
 msgstr "Sharp Turn Rate Ratio"
 
+#. Key:	ExpresswayWarpGateColors:Shell
+#. SourceLocation:	Meta-data for key DisplayName of member Shell in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member Shell in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:Shell"
+msgid "Shell"
+msgstr "Shell"
+
+#. Key:	ExpresswayWarpGateColors:ShellLineA
+#. SourceLocation:	Meta-data for key DisplayName of member ShellLineA in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member ShellLineA in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:ShellLineA"
+msgid "Shell Line A"
+msgstr "Shell Line A"
+
+#. Key:	ExpresswayWarpGateColors:ShellLineB
+#. SourceLocation:	Meta-data for key DisplayName of member ShellLineB in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+#: Meta-data for key DisplayName of member ShellLineB in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
+msgctxt "UObjectDisplayNames,ExpresswayWarpGateColors:ShellLineB"
+msgid "Shell Line B"
+msgstr "Shell Line B"
+
 #. Key:	SKKBExpresswayTuning:SideExitFadeS
 #. SourceLocation:	Meta-data for key DisplayName of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key DisplayName of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
@@ -1581,103 +1623,19 @@ msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateB"
 msgid "Warp Gate B"
 msgstr "Warp Gate B"
 
-#. Key:	SKKBExpressway:WarpGateDishSpinDegS
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishSpinDegS in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateDishSpinDegS in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishSpinDegS"
-msgid "Warp Gate Dish Spin Deg S"
-msgstr "Warp Gate Dish Spin Deg S"
+#. Key:	SKKBExpressway:WarpGateColorsA
+#. SourceLocation:	Meta-data for key DisplayName of member WarpGateColorsA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member WarpGateColorsA in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateColorsA"
+msgid "Warp Gate Colors A"
+msgstr "Warp Gate Colors A"
 
-#. Key:	SKKBExpressway:WarpGateDishTiltA
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishTiltA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateDishTiltA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishTiltA"
-msgid "Warp Gate Dish Tilt A"
-msgstr "Warp Gate Dish Tilt A"
-
-#. Key:	SKKBExpressway:WarpGateDishTiltB
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishTiltB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateDishTiltB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishTiltB"
-msgid "Warp Gate Dish Tilt B"
-msgstr "Warp Gate Dish Tilt B"
-
-#. Key:	SKKBExpressway:WarpGateDishTiltDeg
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishTiltDeg in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateDishTiltDeg in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishTiltDeg"
-msgid "Warp Gate Dish Tilt Deg"
-msgstr "Warp Gate Dish Tilt Deg"
-
-#. Key:	SKKBExpressway:WarpGateDishTiltMesh
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishTiltMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateDishTiltMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishTiltMesh"
-msgid "Warp Gate Dish Tilt Mesh"
-msgstr "Warp Gate Dish Tilt Mesh"
-
-#. Key:	SKKBExpressway:WarpGateDishYawA
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishYawA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateDishYawA in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishYawA"
-msgid "Warp Gate Dish Yaw A"
-msgstr "Warp Gate Dish Yaw A"
-
-#. Key:	SKKBExpressway:WarpGateDishYawB
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishYawB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateDishYawB in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishYawB"
-msgid "Warp Gate Dish Yaw B"
-msgstr "Warp Gate Dish Yaw B"
-
-#. Key:	SKKBExpressway:WarpGateDishYawMesh
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateDishYawMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateDishYawMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateDishYawMesh"
-msgid "Warp Gate Dish Yaw Mesh"
-msgstr "Warp Gate Dish Yaw Mesh"
-
-#. Key:	SKKBExpressway:WarpGateEnergyColor
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateEnergyColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateEnergyColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateEnergyColor"
-msgid "Warp Gate Energy Color"
-msgstr "Warp Gate Energy Color"
-
-#. Key:	SKKBExpressway:WarpGateEnergyIntensity
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateEnergyIntensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateEnergyIntensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateEnergyIntensity"
-msgid "Warp Gate Energy Intensity"
-msgstr "Warp Gate Energy Intensity"
-
-#. Key:	SKKBExpressway:WarpGateEnergyMaterial
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateEnergyMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateEnergyMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateEnergyMaterial"
-msgid "Warp Gate Energy Material"
-msgstr "Warp Gate Energy Material"
-
-#. Key:	SKKBExpressway:WarpGateLampColor
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateLampColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateLampColor in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateLampColor"
-msgid "Warp Gate Lamp Color"
-msgstr "Warp Gate Lamp Color"
-
-#. Key:	SKKBExpressway:WarpGateLampIntensity
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateLampIntensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateLampIntensity in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateLampIntensity"
-msgid "Warp Gate Lamp Intensity"
-msgstr "Warp Gate Lamp Intensity"
-
-#. Key:	SKKBExpressway:WarpGateLampMaterial
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGateLampMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGateLampMaterial in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateLampMaterial"
-msgid "Warp Gate Lamp Material"
-msgstr "Warp Gate Lamp Material"
+#. Key:	SKKBExpressway:WarpGateColorsB
+#. SourceLocation:	Meta-data for key DisplayName of member WarpGateColorsB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member WarpGateColorsB in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateColorsB"
+msgid "Warp Gate Colors B"
+msgstr "Warp Gate Colors B"
 
 #. Key:	SKKBExpressway:WarpGateMeshOpeningRadiusCm
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateMeshOpeningRadiusCm in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1686,26 +1644,19 @@ msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateMeshOpeningRadiusCm"
 msgid "Warp Gate Mesh Opening Radius Cm"
 msgstr "Warp Gate Mesh Opening Radius Cm"
 
-#. Key:	SKKBExpressway:WarpGatePulseAmount
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGatePulseAmount in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGatePulseAmount in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGatePulseAmount"
-msgid "Warp Gate Pulse Amount"
-msgstr "Warp Gate Pulse Amount"
-
-#. Key:	SKKBExpressway:WarpGatePulseHz
-#. SourceLocation:	Meta-data for key DisplayName of member WarpGatePulseHz in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-#: Meta-data for key DisplayName of member WarpGatePulseHz in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
-msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGatePulseHz"
-msgid "Warp Gate Pulse Hz"
-msgstr "Warp Gate Pulse Hz"
-
 #. Key:	SKKBExpressway:WarpGateRingMesh
 #. SourceLocation:	Meta-data for key DisplayName of member WarpGateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 #: Meta-data for key DisplayName of member WarpGateRingMesh in SKKBExpressway (type: ObjectProperty, owner: SKKBExpressway)
 msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateRingMesh"
 msgid "Warp Gate Ring Mesh"
 msgstr "Warp Gate Ring Mesh"
+
+#. Key:	SKKBExpressway:WarpGateRingSizeScale
+#. SourceLocation:	Meta-data for key DisplayName of member WarpGateRingSizeScale in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+#: Meta-data for key DisplayName of member WarpGateRingSizeScale in SKKBExpressway (type: StructProperty, owner: SKKBExpressway)
+msgctxt "UObjectDisplayNames,SKKBExpressway:WarpGateRingSizeScale"
+msgid "Warp Gate Ring Size Scale"
+msgstr "Warp Gate Ring Size Scale"
 
 #. Key:	SKKBShipTuning:WingSwingDampingRatio
 #. SourceLocation:	Meta-data for key DisplayName of member WingSwingDampingRatio in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

@@ -88,153 +88,24 @@ void FSKKBScoreHudSpec::Define()
 		TestEqual(TEXT("nothing has been paid out yet"), Frame.Score, 0.f);
 	});
 
-	It("maps events", [this]()
+	It("leaves the notice queue to the new HUD", [this]()
 	{
 		USKKBScoreComponent* Component = Score();
 		if (!TestNotNull(TEXT("score component"), Component))
 		{
 			return;
 		}
-		// Two deliveries, so the chain cannot pass on FHudEventLine's default of 1.
-		Component->EmitEventForDebug(ESKKBScoreEventKind::Delivery);
-		Component->EmitEventForDebug(ESKKBScoreEventKind::Delivery);
 		Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
-		Component->EmitEventForDebug(ESKKBScoreEventKind::SharpTurn);
-		Component->EmitEventForDebug(ESKKBScoreEventKind::Drift);
+		Component->SettleForDebug(ESKKBSettleKind::Auto);
 
 		const FHudFrameInput Frame = Gather();
-		if (TestEqual(TEXT("one line per event"), Frame.NewEvents.Num(), 5))
-		{
-			const ESKKBScoreEventKind ScoreKinds[] = {
-				ESKKBScoreEventKind::Delivery,
-				ESKKBScoreEventKind::Delivery,
-				ESKKBScoreEventKind::NearMiss,
-				ESKKBScoreEventKind::SharpTurn,
-				ESKKBScoreEventKind::Drift,
-			};
-			const float Bases[] = { 400.f, 800.f, 200.f, 100.f, 50.f };
-			for (int32 Index = 0; Index < Frame.NewEvents.Num(); ++Index)
-			{
-				const FHudEventLine& Line = Frame.NewEvents[Index];
-				const EHudEventKind ExpectedKind = ScoreKinds[Index] == ESKKBScoreEventKind::Delivery
-					? EHudEventKind::Delivery
-					: EHudEventKind::NearMiss;
-				TestEqual(TEXT("the line's base"), Line.Base, Bases[Index]);
-				TestEqualSensitive(TEXT("the line's label"), Line.Label, ScoreCombo::LabelFor(ScoreKinds[Index], false));
-				TestEqual(TEXT("the line's kind"),
-					static_cast<int32>(Line.Kind), static_cast<int32>(ExpectedKind));
-			}
-			TestEqual(TEXT("the first delivery's chain"), Frame.NewEvents[0].Chain, 1);
-			TestEqual(TEXT("the second delivery's chain"), Frame.NewEvents[1].Chain, 2);
-		}
-	});
+		TestEqual(TEXT("no event line"), Frame.NewEvents.Num(), 0);
+		TestFalse(TEXT("no settle"), Frame.bSettle);
+		TestFalse(TEXT("no reset"), Frame.bReset);
+		TestEqual(TEXT("the total is the live one"), Frame.Score, 250.f);
 
-	It("writes score and settle together", [this]()
-	{
-		USKKBScoreComponent* Component = Score();
-		if (!TestNotNull(TEXT("score component"), Component))
-		{
-			return;
-		}
-		Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
-		Component->SettleForDebug(ESKKBSettleKind::Auto);
-
-		const FHudFrameInput Settled = Gather();
-		TestTrue(TEXT("the settle is shown with its own gather"), Settled.bSettle);
-		TestEqual(TEXT("the total already includes the settle"), Settled.Score, 250.f);
-		TestEqual(TEXT("the settle's score"), Settled.Settle.Score, 250.f);
-		TestFalse(TEXT("an auto settle is not an interrupt"), Settled.Settle.bInterrupt);
-		TestEqual(TEXT("the event before the settle came with it"), Settled.NewEvents.Num(), 1);
-
-		const FHudFrameInput Next = Gather();
-		TestFalse(TEXT("the settle is shown once"), Next.bSettle);
-		TestEqual(TEXT("the total is unchanged"), Next.Score, 250.f);
-	});
-
-	It("stays coherent over two settles", [this]()
-	{
-		USKKBScoreComponent* Component = Score();
-		if (!TestNotNull(TEXT("score component"), Component))
-		{
-			return;
-		}
-		Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
-		Component->SettleForDebug(ESKKBSettleKind::Auto);
-		Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
-		Component->SettleForDebug(ESKKBSettleKind::Auto);
-
-		const FHudFrameInput First = Gather();
-		TestTrue(TEXT("the first settle"), First.bSettle);
-		TestEqual(TEXT("the first settle's total"), First.Score, 250.f);
-		TestEqual(TEXT("the first settle's score"), First.Settle.Score, 250.f);
-
-		const FHudFrameInput Second = Gather();
-		TestTrue(TEXT("the second settle"), Second.bSettle);
-		TestEqual(TEXT("the second settle's total"), Second.Score, 500.f);
-		TestEqual(TEXT("the second settle's score"), Second.Settle.Score, 250.f);
-	});
-
-	It("keeps order across a settle", [this]()
-	{
-		USKKBScoreComponent* Component = Score();
-		if (!TestNotNull(TEXT("score component"), Component))
-		{
-			return;
-		}
-		Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
-		Component->SettleForDebug(ESKKBSettleKind::Auto);
-		Component->EmitEventForDebug(ESKKBScoreEventKind::SharpTurn);
-
-		const FHudFrameInput First = Gather();
-		TestTrue(TEXT("the first gather stops at the settle"), First.bSettle);
-		TestEqual(TEXT("only the event before the settle came"), First.NewEvents.Num(), 1);
-		TestEqual(TEXT("the total at the settle"), First.Score, 250.f);
-		// The live state has the sharp turn's pool, mult and open combo; the settle's boundary must not.
-		TestEqual(TEXT("the boundary's pool"), First.Pool, 0);
-		TestEqual(TEXT("the boundary's multiplier"), First.Mult, 1.f);
-		TestFalse(TEXT("the boundary's combo is closed"), First.bComboActive);
-
-		const FHudFrameInput Second = Gather();
-		TestFalse(TEXT("the settle is not repeated"), Second.bSettle);
-		if (TestEqual(TEXT("the event after the settle comes now"), Second.NewEvents.Num(), 1))
-		{
-			TestEqual(TEXT("the later event's kind"),
-				static_cast<int32>(Second.NewEvents[0].Kind), static_cast<int32>(EHudEventKind::NearMiss));
-		}
-	});
-
-	It("maps an interrupt and a reset", [this]()
-	{
-		USKKBScoreComponent* Component = Score();
-		if (!TestNotNull(TEXT("score component"), Component))
-		{
-			return;
-		}
-		Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
-		Component->SettleForDebug(ESKKBSettleKind::Interrupt);
-
-		const FHudFrameInput Interrupted = Gather();
-		TestTrue(TEXT("the interrupt is shown"), Interrupted.bSettle);
-		TestTrue(TEXT("an interrupt settle says so"), Interrupted.Settle.bInterrupt);
-		TestEqual(TEXT("the interrupt's total"), Interrupted.Score, 250.f);
-
-		// A reset clears what was pending and comes first; the combo settled after it comes on the next gather.
-		Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
-		Component->SettleForDebug(ESKKBSettleKind::Auto);
-		Ship->OnReset.Broadcast();
-		Component->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
-		Component->SettleForDebug(ESKKBSettleKind::Auto);
-
-		const FHudFrameInput Reset = Gather();
-		TestTrue(TEXT("the reset is shown"), Reset.bReset);
-		TestFalse(TEXT("the reset gather stops before the settle"), Reset.bSettle);
-		TestEqual(TEXT("the reset's total"), Reset.Score, 0.f);
-		TestEqual(TEXT("the reset's energy"), Reset.Energy01, 0.f);
-
-		const FHudFrameInput Settled = Gather();
-		TestFalse(TEXT("the reset is shown once"), Settled.bReset);
-		TestTrue(TEXT("the settle after the reset"), Settled.bSettle);
-		TestEqual(TEXT("the settle after the reset's total"), Settled.Score, 250.f);
+		const FSKKBScoreDrain Drain = Component->TakeNotices();
+		TestEqual(TEXT("both notices are still queued"), Drain.Notices.Num(), 2);
 	});
 
 	It("the controller gathers from its ship", [this]()
@@ -257,12 +128,11 @@ void FSKKBScoreHudSpec::Define()
 
 		FHudFrameInput Frame;
 		Controller->GatherHudFrame(Frame);
-		TestTrue(TEXT("the controller shows the ship's settle"), Frame.bSettle);
 		TestEqual(TEXT("the controller shows the ship's score"), Frame.Score, 250.f);
-		TestEqual(TEXT("the controller shows the ship's event"), Frame.NewEvents.Num(), 1);
+		TestEqual(TEXT("the controller leaves the notices"), Component->TakeNotices().Notices.Num(), 2);
 	});
 
-	It("starts the first gather from the real energy and a reset", [this]()
+	It("shows the real energy and no score at the start", [this]()
 	{
 		ASKKBShipPawn* FreshShip = SKKBScoreTest::SpawnShip(World);
 		USKKBScoreComponent* FreshScore = FreshShip ? FreshShip->GetScoreComponent() : nullptr;
@@ -274,15 +144,11 @@ void FSKKBScoreHudSpec::Define()
 
 		FHudFrameInput FirstFrame;
 		SKKBScoreHud::FillFrame(*FreshScore, FirstFrame);
-		TestTrue(TEXT("the first gather resets the HUD"), FirstFrame.bReset);
-		TestEqual(TEXT("the first gather shows the real energy"), FirstFrame.Energy01, 0.f);
-		TestEqual(TEXT("the first gather shows no score"), FirstFrame.Score, 0.f);
-		TestTrue(TEXT("the reset replaces the frame's full energy bar"),
+		TestEqual(TEXT("the real energy"), FirstFrame.Energy01, 0.f);
+		TestEqual(TEXT("no score"), FirstFrame.Score, 0.f);
+		TestTrue(TEXT("the real energy replaces the frame's full energy bar"),
 			!FMath::IsNearlyEqual(FHudFrameInput().Energy01, FirstFrame.Energy01));
-
-		FHudFrameInput SecondFrame;
-		SKKBScoreHud::FillFrame(*FreshScore, SecondFrame);
-		TestFalse(TEXT("the next gather is normal"), SecondFrame.bReset);
+		TestEqual(TEXT("the start reset is still queued"), FreshScore->TakeNotices().Notices.Num(), 1);
 	});
 }
 

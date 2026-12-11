@@ -1,5 +1,14 @@
 #include "UI/Box/SKKBBoxLook.h"
 
+float FSKKBBoxLook::GetEffectiveSlantDeg(float ProfileSlantDeg) const
+{
+	if (!bSlanted)
+	{
+		return 0.f;
+	}
+	return bOverrideSlantDeg ? SlantDeg : ProfileSlantDeg;
+}
+
 void FSKKBBoxStateOverride::ApplyTo(FSKKBBoxLook& Look) const
 {
 	if (bOverride_Offset) Look.Offset = Offset;

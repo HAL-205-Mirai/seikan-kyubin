@@ -214,8 +214,7 @@ void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
 		Out.DistanceToSystemCentreM = SKKBShip->GetDistanceToSystemCentreM();
 		if (USKKBScoreComponent* Score = SKKBShip->GetScoreComponent())
 		{
-			// The queue's single consumer: it never changes the score, which runs whether or not a HUD gathers it.
-			// A ship without a score component keeps the defaults.
+			// The snapshot only: the notice queue belongs to USKKBHudWidget. A ship without a score component keeps the defaults.
 			SKKBScoreHud::FillFrame(*Score, Out);
 		}
 		if (const ACargoRing* Ring = SKKBShip->GetCargoRing())
