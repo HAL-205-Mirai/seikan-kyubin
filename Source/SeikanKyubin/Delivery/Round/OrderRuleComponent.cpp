@@ -1,5 +1,6 @@
 #include "Delivery/Round/OrderRuleComponent.h"
 
+#include "Cargo/CargoReceiverSubsystem.h"
 #include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
@@ -147,6 +148,10 @@ void UOrderRuleComponent::BeginPlay()
 	{
 		FactHandle = RoundEvents->OnFact.AddUObject(this, &UOrderRuleComponent::HandleFact);
 	}
+	if (UCargoReceiverSubsystem* Receivers = GetWorld() ? GetWorld()->GetSubsystem<UCargoReceiverSubsystem>() : nullptr)
+	{
+		CargoReceivedHandle = Receivers->OnAnyCargoReceived.AddUObject(this, &UOrderRuleComponent::HandleCargoReceived);
+	}
 }
 
 void UOrderRuleComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -154,6 +159,10 @@ void UOrderRuleComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UDeliveryEventsComponent* RoundEvents = Events.Get())
 	{
 		RoundEvents->OnFact.Remove(FactHandle);
+	}
+	if (UCargoReceiverSubsystem* Receivers = GetWorld() ? GetWorld()->GetSubsystem<UCargoReceiverSubsystem>() : nullptr)
+	{
+		Receivers->OnAnyCargoReceived.Remove(CargoReceivedHandle);
 	}
 	for (const FCarriedRule& Entry : Carried)
 	{
@@ -202,6 +211,30 @@ void UOrderRuleComponent::HandleFact(const FDeliveryFact& Fact)
 		|| Fact.Type == DeliveryTags::CargoDropped || Fact.Type == DeliveryTags::OrderWithdrawn)
 	{
 		Carried.RemoveAll([&Fact](const FCarriedRule& Entry) { return Entry.OrderId == Fact.OrderId; });
+	}
+}
+
+void UOrderRuleComponent::HandleCargoReceived(const UCargoReceiverComponent& Receiver, const FVector& HitDirection)
+{
+	for (const FCarriedRule& Entry : TArray<FCarriedRule>(Carried))
+	{
+		UDeliveryOrder* Order = Board.IsValid() ? Board->FindOrder(Entry.OrderId) : nullptr;
+		UCargoRule* Rule = Order ? Order->GetRule() : nullptr;
+		if (!Rule)
+		{
+			continue;
+		}
+		const bool bCouldDeliver = Rule->CanDeliver();
+		Rule->NotifyCargoReceived();
+		if (bCouldDeliver || !Rule->CanDeliver())
+		{
+			continue;
+		}
+		if (UDeliveryEventsComponent* RoundEvents = Events.Get())
+		{
+			RoundEvents->Publish(MakeDeliveryFact(GetWorld(), DeliveryTags::OrderRuleSatisfied, Entry.Ship.Get(),
+				Entry.OrderId, Order->GetCargoType(), Order->GetPickupPlace()));
+		}
 	}
 }
 

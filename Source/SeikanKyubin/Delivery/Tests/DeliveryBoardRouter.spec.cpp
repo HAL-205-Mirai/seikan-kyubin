@@ -2,6 +2,8 @@
 
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Orders/SeedRule.h"
+#include "Delivery/Orders/TimeLimitRule.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "GameFramework/DefaultPawn.h"
@@ -212,6 +214,35 @@ void FDeliveryBoardRouterSpec::Define()
 			TestEqual(TEXT("completed facts"), CountFacts(DeliveryTags::OrderCompleted), 1);
 			TestNull(TEXT("order removed"), Round.Board->FindOrder(Id));
 			TestEqual(TEXT("orders"), Round.Board->GetOrders().Num(), 0);
+		});
+
+		It("keeps a carried seed order undelivered until its rule can deliver", [this]()
+		{
+			CargoType->RuleTemplate = NewObject<USeedRule>(CargoType);
+			const FOrderId Id = AddCarryingOrder();
+			UCargoRule* Rule = Round.Board->FindOrder(Id)->GetRule();
+			if (!TestNotNull(TEXT("rule"), Rule))
+			{
+				return;
+			}
+			Facts.Reset();
+			TestFalse(TEXT("refused"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+			ExpectState(TEXT("still carrying"), Id, EOrderState::Carrying);
+			TestEqual(TEXT("facts"), Facts.Num(), 0);
+
+			for (int32 Index = 0; Index < Cast<USeedRule>(Rule)->RequiredCargoCount; ++Index)
+			{
+				Rule->NotifyCargoReceived();
+			}
+			TestTrue(TEXT("delivered once met"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
+			TestEqual(TEXT("delivered facts"), CountFacts(DeliveryTags::CargoDelivered), 1);
+		});
+
+		It("still delivers a time limit order whatever the seed rule does", [this]()
+		{
+			CargoType->RuleTemplate = NewObject<UTimeLimitRule>(CargoType);
+			const FOrderId Id = AddCarryingOrder();
+			TestTrue(TEXT("delivered"), Round.Router->ReportShipArrival(Ship, Id, DropoffPlace));
 		});
 
 		It("publishes Offered, PickedUp, Delivered, Completed in order for a full run", [this]()

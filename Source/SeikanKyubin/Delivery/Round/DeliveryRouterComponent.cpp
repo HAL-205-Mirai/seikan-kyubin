@@ -112,6 +112,10 @@ bool UDeliveryRouterComponent::ServeAndComplete(EDestinationKind Kind, APawn* Sh
 	{
 		return false;
 	}
+	if (const UCargoRule* Rule = Order->GetRule(); Rule && !Rule->CanDeliver())
+	{
+		return false;
+	}
 	if (Kind == EDestinationKind::ShipArrival && Destination->Kind == EDestinationKind::ShipArrivalOrGateShot)
 	{
 		const UCargoHoldComponent* Hold = Ship ? Ship->FindComponentByClass<UCargoHoldComponent>() : nullptr;
