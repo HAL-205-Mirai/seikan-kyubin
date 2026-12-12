@@ -63,7 +63,7 @@ struct FCargoRuleHud
 	FText ReadyToastText;
 
 	/** Seconds without progress before the hint flash; 0 means no hint. */
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, meta=(ClampMin=0, Units="s"))
 	float HintRepeatSeconds = 0.f;
 };
 

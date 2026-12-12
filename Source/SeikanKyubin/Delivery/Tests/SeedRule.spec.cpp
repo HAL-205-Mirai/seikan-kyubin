@@ -110,6 +110,29 @@ void FSeedRuleSpec::Define()
 		TestEqual(TEXT("hint repeat"), Defaults->Hud.HintRepeatSeconds, 15.f);
 		TestEqual(TEXT("required"), Defaults->RequiredCargoCount, 10);
 		TestTrue(TEXT("no failed texts"), Defaults->Hud.FailedText.IsEmpty() && Defaults->Hud.FailedDeliveryBannerText.IsEmpty());
+		TestEqual(TEXT("intro"), Source(Defaults->Hud.IntroFormat), FString(TEXT("カーゴを{0}個届けて種を育てよう")));
+		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("種子便：育成中 {0}/{1}")));
+		TestEqual(TEXT("start toast"), Source(Defaults->Hud.StartToastText), FString(TEXT("カーゴを{0}個届けて、種を育てよう！")));
+		TestEqual(TEXT("hint toast"), Source(Defaults->Hud.HintToastText), FString(TEXT("カーゴを惑星に届けると、種が育つよ")));
+		TestEqual(TEXT("ready toast"), Source(Defaults->Hud.ReadyToastText), FString(TEXT("種が育った！目的地へ届けよう！")));
+		TestEqual(TEXT("ready title"), Source(Defaults->ReadyText), FString(TEXT("種子便：育った！届けよう")));
+	});
+
+	It("delivers after one cargo when one is required", [this]()
+	{
+		Rule->RequiredCargoCount = 1;
+		TestFalse(TEXT("none received"), Rule->CanDeliver());
+		Receive(1);
+		TestTrue(TEXT("met"), Rule->CanDeliver());
+		TestEqual(TEXT("progress"), Rule->Progress01(), 1.f, 1e-4f);
+	});
+
+	It("keeps the progress at one after more cargo than required", [this]()
+	{
+		Receive(10);
+		Receive(5);
+		TestEqual(TEXT("progress"), Rule->Progress01(), 1.f, 1e-4f);
+		TestTrue(TEXT("still met"), Rule->CanDeliver());
 	});
 }
 

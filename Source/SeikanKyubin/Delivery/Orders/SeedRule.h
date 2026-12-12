@@ -35,7 +35,7 @@ public:
 	float IntroSeconds = 3.f;
 
 	/** The title once the requirement is met. */
-	UPROPERTY(EditAnywhere, Category="Hud")
+	UPROPERTY(EditAnywhere, Category="Rule")
 	FText ReadyText;
 
 private:

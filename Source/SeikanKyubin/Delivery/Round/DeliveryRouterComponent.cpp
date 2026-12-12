@@ -39,7 +39,8 @@ bool UDeliveryRouterComponent::ReportGatePass(APawn* Ship, const FVector& GateLo
 		}
 		const FCargoItem* CurrentItem = Hold->FindItemOfOrder(Item.OrderId);
 		UDeliveryOrder* Order = Board->FindOrder(Item.OrderId);
-		const FDeliveryDestination* Target = Order && Order->GetState() == EOrderState::Carrying && Order->GetActiveShotId() == 0
+		const bool bRuleAllowsDelivery = Order && (!Order->GetRule() || Order->GetRule()->CanDeliver());
+		const FDeliveryDestination* Target = bRuleAllowsDelivery && Order->GetState() == EOrderState::Carrying && Order->GetActiveShotId() == 0
 			? Order->FindUnservedDestination(EDestinationKind::GateShot)
 			: nullptr;
 		if (!Target || !CurrentItem || CurrentItem->Id != Item.Id)

@@ -238,7 +238,7 @@ void FDeliveryBoardRouterSpec::Define()
 			TestEqual(TEXT("delivered facts"), CountFacts(DeliveryTags::CargoDelivered), 1);
 		});
 
-		It("still delivers a time limit order whatever the seed rule does", [this]()
+		It("still delivers a time limit order", [this]()
 		{
 			CargoType->RuleTemplate = NewObject<UTimeLimitRule>(CargoType);
 			const FOrderId Id = AddCarryingOrder();

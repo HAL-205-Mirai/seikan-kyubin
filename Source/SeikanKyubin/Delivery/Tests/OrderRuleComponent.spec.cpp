@@ -161,6 +161,55 @@ void FOrderRuleComponentSpec::Define()
 		TestEqual(TEXT("no fact"), CountFacts(DeliveryTags::OrderRuleSatisfied), 0);
 	});
 
+	It("does not count a normal cargo received before the seed order's pickup", [this]()
+	{
+		UCargoTypeDefinition* SeedCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		SeedCargo->RuleTemplate = NewObject<USeedRule>(SeedCargo);
+		UCargoReceiverSubsystem* Receivers = World->GetSubsystem<UCargoReceiverSubsystem>();
+		if (!TestNotNull(TEXT("receivers"), Receivers))
+		{
+			return;
+		}
+		const FOrderId Id = Round.Board->Add(SeedCargo, PickupPlace, DeliveryTest::MakeShipArrival(DropoffPlace.PlanetId));
+		const UCargoReceiverComponent* Receiver = NewObject<UCargoReceiverComponent>(GetTransientPackage());
+		Receivers->OnAnyCargoReceived.Broadcast(*Receiver, FVector::ForwardVector);
+		TestTrue(TEXT("picked up"), Round.Board->TryPickup(Id, Ship));
+		const USeedRule* Rule = Cast<USeedRule>(FindOrder(Id)->GetRule());
+		if (TestNotNull(TEXT("rule"), Rule))
+		{
+			TestEqual(TEXT("counted from the pickup"), Rule->GetDeliveredCount(), 0);
+		}
+	});
+
+	It("does not count a normal cargo while the seed order is dropped and counts from zero after the next pickup", [this]()
+	{
+		UCargoTypeDefinition* SeedCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		SeedCargo->RuleTemplate = NewObject<USeedRule>(SeedCargo);
+		UCargoReceiverSubsystem* Receivers = World->GetSubsystem<UCargoReceiverSubsystem>();
+		if (!TestNotNull(TEXT("receivers"), Receivers))
+		{
+			return;
+		}
+		const FOrderId Id = AddCarryingOrder(SeedCargo);
+		const USeedRule* Rule = Cast<USeedRule>(FindOrder(Id)->GetRule());
+		if (!TestNotNull(TEXT("rule"), Rule))
+		{
+			return;
+		}
+		const UCargoReceiverComponent* Receiver = NewObject<UCargoReceiverComponent>(GetTransientPackage());
+		Receivers->OnAnyCargoReceived.Broadcast(*Receiver, FVector::ForwardVector);
+		TestEqual(TEXT("counted while carried"), Rule->GetDeliveredCount(), 1);
+
+		TestTrue(TEXT("dropped"), Round.Board->ReturnToOffered(Id, Ship));
+		Receivers->OnAnyCargoReceived.Broadcast(*Receiver, FVector::ForwardVector);
+		TestEqual(TEXT("not counted while dropped"), Rule->GetDeliveredCount(), 1);
+
+		TestTrue(TEXT("picked up again"), Round.Board->TryPickup(Id, Ship));
+		TestEqual(TEXT("from zero after the pickup"), Rule->GetDeliveredCount(), 0);
+		Receivers->OnAnyCargoReceived.Broadcast(*Receiver, FVector::ForwardVector);
+		TestEqual(TEXT("counted again"), Rule->GetDeliveredCount(), 1);
+	});
+
 	It("gives every order its own copy of the cargo's rule and none to cargo without one", [this]()
 	{
 		const FOrderId Frozen = AddCarryingOrder(FrozenCargo);

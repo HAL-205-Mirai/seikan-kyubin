@@ -5,6 +5,7 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Orders/SeedRule.h"
+#include "Delivery/Orders/TimeLimitRule.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/SpecialCargoRun.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
@@ -181,6 +182,38 @@ void FSpecialCargoRunSitesSpec::Define()
 		UCargoTypeDefinition* PlainCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
 		const FOrderId Id = AddCarryingOrder(PlainCargo);
 		TestEqual(TEXT("one dropoff at the pickup"), CountDropoffSites(Id), 1);
+	});
+
+	It("spawns the dropoff site of a special cargo with a time limit rule at the pickup", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UCargoTypeDefinition* TimedCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		TimedCargo->RuleTemplate = NewObject<UTimeLimitRule>(TimedCargo);
+		const FOrderId Id = AddCarryingOrder(TimedCargo);
+		TestEqual(TEXT("one dropoff at the pickup"), CountDropoffSites(Id), 1);
+	});
+
+	It("spawns no dropoff site for a seed order one cargo short", [this]()
+	{
+		UCargoTypeDefinition* SeedCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		USeedRule* Template = NewObject<USeedRule>(SeedCargo);
+		Template->RequiredCargoCount = 5;
+		SeedCargo->RuleTemplate = Template;
+		UCargoReceiverSubsystem* Receivers = World->GetSubsystem<UCargoReceiverSubsystem>();
+		if (!Ship || !TestNotNull(TEXT("receivers"), Receivers))
+		{
+			return;
+		}
+		const FOrderId Id = AddCarryingOrder(SeedCargo);
+		const UCargoReceiverComponent* Receiver = NewObject<UCargoReceiverComponent>(GetTransientPackage());
+		for (int32 Index = 0; Index < Template->RequiredCargoCount - 1; ++Index)
+		{
+			Receivers->OnAnyCargoReceived.Broadcast(*Receiver, FVector::ForwardVector);
+		}
+		TestEqual(TEXT("no dropoff one short"), CountDropoffSites(Id), 0);
 	});
 }
 
