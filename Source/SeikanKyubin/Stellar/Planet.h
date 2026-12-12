@@ -103,6 +103,9 @@ public:
 	/** Called when a captured cargo reaches the surface; HitDirection points from the centre to where it hit. */
 	void PlayImpulse(const FVector& HitDirection);
 
+	/** Hides the impulse at once; another effect answers this hit. */
+	void StopImpulse();
+
 	/** Shows CaptureSphere when bDrawCaptureSphere or the console variable asks for it. */
 	void ApplyCaptureSphereVisibility();
 
