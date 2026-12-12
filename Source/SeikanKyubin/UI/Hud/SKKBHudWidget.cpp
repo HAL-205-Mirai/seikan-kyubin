@@ -21,7 +21,6 @@
 #include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
-#include "Delivery/Orders/SeedRule.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "UI/Hud/SKKBHudScoreViewModel.h"
@@ -118,14 +117,9 @@ void USKKBHudWidget::NativeConstruct()
 
 void USKKBHudWidget::HandleToastDismissed(const FSKKBHudToastMessage& Message)
 {
-	const bool bRuleStartToast = !RuleStartToastText.IsEmpty() && Message.Message.EqualTo(RuleStartToastText);
-	if (bRuleStartToast || Message.Message.EqualTo(SpecialOrderStartToast.Message))
+	if (RuleToasts.NoteToastDismissed(Message.Message) && MissionBar)
 	{
-		bRuleHintArmed = true;
-		if (MissionBar)
-		{
-			MissionBar->FlashHints();
-		}
+		MissionBar->FlashHints();
 	}
 }
 
@@ -257,35 +251,15 @@ void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeco
 	const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
 	const UOrderRuleComponent* OrderRules = GameState ? GameState->GetOrderRules() : nullptr;
 	const UDeliveryOrder* Carried = OrderRules ? OrderRules->FindCarriedOrder(Ship) : nullptr;
+	const FSKKBHudRuleToastFrame RuleFrame = RuleToasts.Advance(Carried, SpecialOrderStartToast.Message, DeltaSeconds);
 	if (Carried)
 	{
-		const bool bSpecial = Carried->GetRule() || Carried->GetObjective() != EOrderObjective::None;
-		if (bSpecial && Carried != LastCarriedOrder)
-		{
-			ResetRuleToastState();
-			FText StartText = SpecialOrderStartToast.Message;
-			if (const UCargoRule* Rule = Carried->GetRule())
-			{
-				bRuleCouldDeliver = Rule->CanDeliver();
-				if (!Rule->Hud.StartToastText.IsEmpty())
-				{
-					FFormatOrderedArguments Arguments;
-					if (const USeedRule* Seed = Cast<USeedRule>(Rule))
-					{
-						Arguments.Add(FText::AsNumber(Seed->RequiredCargoCount));
-					}
-					RuleStartToastText = FText::Format(Rule->Hud.StartToastText, Arguments);
-					StartText = RuleStartToastText;
-				}
-			}
-			PushToast(MakeSpecialOrderToast(*Carried, StartText));
-		}
+		PushRuleToasts(*Carried, RuleFrame);
 		LastCarriedOrder = Carried;
-		FeedRuleToasts(*Carried, DeltaSeconds);
 	}
-	else
+	if (RuleFrame.bFlashHints && MissionBar)
 	{
-		ResetRuleToastState();
+		MissionBar->FlashHints(2);
 	}
 	if (OrderTicket)
 	{
@@ -314,39 +288,21 @@ FSKKBHudToastMessage USKKBHudWidget::MakeSpecialOrderToast(const UDeliveryOrder&
 	return Message;
 }
 
-void USKKBHudWidget::ResetRuleToastState()
+void USKKBHudWidget::PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHudRuleToastFrame& Frame)
 {
-	RuleHintTimer.Reset();
-	RuleStartToastText = FText::GetEmpty();
-	bRuleHintArmed = false;
-	bRuleCouldDeliver = true;
-}
-
-void USKKBHudWidget::FeedRuleToasts(const UDeliveryOrder& Carried, float DeltaSeconds)
-{
-	const UCargoRule* Rule = Carried.GetRule();
-	if (!Rule)
+	if (Frame.StartToast)
 	{
-		return;
+		RuleToasts.NoteStartToastPushed(PushToast(MakeSpecialOrderToast(Carried, *Frame.StartToast)));
 	}
-	const bool bCanDeliver = Rule->CanDeliver();
-	if (bCanDeliver && !bRuleCouldDeliver && !Rule->Hud.ReadyToastText.IsEmpty())
+	if (Frame.ReadyToast)
 	{
-		FSKKBHudToastMessage Ready = MakeSpecialOrderToast(Carried, Rule->Hud.ReadyToastText);
+		FSKKBHudToastMessage Ready = MakeSpecialOrderToast(Carried, *Frame.ReadyToast);
 		Ready.bShowNow = true;
 		PushToast(Ready);
 	}
-	bRuleCouldDeliver = bCanDeliver;
-
-	const USeedRule* Seed = Cast<USeedRule>(Rule);
-	const ESKKBHudRuleHintAction Action = RuleHintTimer.Advance(DeltaSeconds, bRuleHintArmed, Rule->Hud.HintRepeatSeconds, bCanDeliver, Seed ? Seed->GetDeliveredCount() : 0);
-	if (Action == ESKKBHudRuleHintAction::FlashAndToast && !Rule->Hud.HintToastText.IsEmpty())
+	if (Frame.HintToast)
 	{
-		PushToast(MakeSpecialOrderToast(Carried, Rule->Hud.HintToastText));
-	}
-	if (Action != ESKKBHudRuleHintAction::None && MissionBar)
-	{
-		MissionBar->FlashHints(2);
+		PushToast(MakeSpecialOrderToast(Carried, *Frame.HintToast));
 	}
 }
 

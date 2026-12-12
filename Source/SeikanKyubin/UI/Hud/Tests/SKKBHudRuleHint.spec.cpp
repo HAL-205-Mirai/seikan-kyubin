@@ -61,6 +61,11 @@ void FSKKBHudRuleHintSpec::Define()
 		TestTrue(TEXT("zero"), Tick(100.f, true, 0.f) == ESKKBHudRuleHintAction::None);
 	});
 
+	It("does nothing with a negative repeat time", [this]()
+	{
+		TestTrue(TEXT("negative"), Tick(100.f, true, -1.f) == ESKKBHudRuleHintAction::None);
+	});
+
 	It("asks for the hint toast again only after a reset", [this]()
 	{
 		TestTrue(TEXT("first"), Tick(15.f) == ESKKBHudRuleHintAction::FlashAndToast);
