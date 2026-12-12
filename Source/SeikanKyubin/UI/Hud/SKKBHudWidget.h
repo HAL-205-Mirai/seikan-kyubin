@@ -5,6 +5,7 @@
 #include "Curves/CurveFloat.h"
 #include "Score/SKKBScoreComponent.h"
 #include "UI/Hud/SKKBHudOrderFrame.h"
+#include "UI/Hud/SKKBHudRuleHint.h"
 #include "UI/Hud/SKKBHudToastQueue.h"
 #include "SKKBHudWidget.generated.h"
 
@@ -115,11 +116,25 @@ private:
 	void FeedShiftCards();
 	void RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHudSound StartSound, EHudSound LandSound) const;
 	void ApplyReveal(float Reveal);
+	void FeedRuleToasts(const UDeliveryOrder& Carried, float DeltaSeconds);
+	void ResetRuleToastState();
+	FSKKBHudToastMessage MakeSpecialOrderToast(const UDeliveryOrder& Order, const FText& Text) const;
 
 	UFUNCTION()
 	void HandleToastDismissed(const FSKKBHudToastMessage& Message);
 
 	FSKKBHudOrderTracker OrderTracker;
+
+	FSKKBHudRuleHintTimer RuleHintTimer;
+
+	/** The start toast text of the carried order's rule, after its {0} is filled; empty when the shared start toast was pushed. */
+	FText RuleStartToastText;
+
+	/** The start toast was dismissed: the rule's hint timer runs. */
+	bool bRuleHintArmed = false;
+
+	/** The carried rule's CanDeliver of the last tick, to catch the change to true. */
+	bool bRuleCouldDeliver = true;
 
 	/** Keeps the last carried order alive after the board drops it, so the tracker can read its final state. */
 	UPROPERTY(Transient)

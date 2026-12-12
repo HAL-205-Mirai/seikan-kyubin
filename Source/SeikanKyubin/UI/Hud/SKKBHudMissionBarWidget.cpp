@@ -97,9 +97,9 @@ void USKKBHudMissionBarWidget::ApplyHintFlash(float DeltaSeconds)
 	bool bOn = false;
 	if (HintFlashElapsedS)
 	{
-		bOn = SKKBHudMission::IsHintFlashOn(*HintFlashElapsedS, HintFlashCount, HintFlashPeriodS);
+		bOn = SKKBHudMission::IsHintFlashOn(*HintFlashElapsedS, ActiveHintFlashCount, HintFlashPeriodS);
 		*HintFlashElapsedS += DeltaSeconds;
-		if (*HintFlashElapsedS >= HintFlashCount * HintFlashPeriodS)
+		if (*HintFlashElapsedS >= ActiveHintFlashCount * HintFlashPeriodS)
 		{
 			HintFlashElapsedS.Reset();
 		}

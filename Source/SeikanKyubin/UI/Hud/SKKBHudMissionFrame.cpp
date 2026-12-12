@@ -4,6 +4,7 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Orders/MinSpeedRule.h"
+#include "Delivery/Orders/SeedRule.h"
 #include "UI/Hud/SKKBHudOrderFrame.h"
 
 namespace
@@ -20,7 +21,11 @@ namespace
 		FConditionLook Look;
 		const FHudSpeedRequirement Requirement = Rule.HudRequirement();
 		Look.bFailed = Requirement.bFailed;
-		if (Requirement.TimeLeftS.IsSet())
+		if (const USeedRule* Seed = Cast<USeedRule>(&Rule))
+		{
+			Look.Condition01 = Seed->Progress01();
+		}
+		else if (Requirement.TimeLeftS.IsSet())
 		{
 			Look.Condition01 = Requirement.TimeLimitS > 0.f ? FMath::Clamp(*Requirement.TimeLeftS / Requirement.TimeLimitS, 0.f, 1.f) : 0.f;
 			Look.bWarn = Look.Condition01 < TimeWarnFraction;

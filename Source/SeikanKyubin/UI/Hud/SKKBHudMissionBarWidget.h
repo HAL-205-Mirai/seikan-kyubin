@@ -28,7 +28,14 @@ public:
 	void ApplyFrame(const FSKKBHudMissionFrame& Frame, float DeltaSeconds);
 
 	/** Flashes the docked condition text and the objective's hint in the flash colour; a hidden bar drops it. */
-	void FlashHints() { HintFlashElapsedS = 0.f; }
+	void FlashHints() { FlashHints(HintFlashCount); }
+
+	/** The same flash, Count times instead of HintFlashCount. */
+	void FlashHints(int32 Count)
+	{
+		HintFlashElapsedS = 0.f;
+		ActiveHintFlashCount = Count;
+	}
 
 	/** The HUD's reveal, multiplied into the bar's own fade. */
 	float HudReveal = 1.f;
@@ -162,6 +169,7 @@ private:
 	FSKKBHudMissionFrame Shown;
 	float HintShownSeconds = 0.f;
 	TOptional<float> HintFlashElapsedS;
+	int32 ActiveHintFlashCount = 0;
 	bool bHintFlashOn = false;
 	/** The WBP's text colours, restored between and after the flashes. */
 	FSlateColor DefaultDockColour;

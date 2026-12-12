@@ -29,6 +29,10 @@ struct SEIKANKYUBIN_API FSKKBHudToastMessage
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Toast")
 	bool bShowChevrons = true;
+
+	/** Shown at once: goes to the front of the queue and the shown message starts its fade out now; other waiting messages keep their order. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Toast")
+	bool bShowNow = false;
 };
 
 /** A message on one of the two cards. */
@@ -67,7 +71,8 @@ struct FSKKBHudToastEvents
 /**
  * The toast queue and motion, without widgets. A message fades in, shows its ShowS (at least MinShowS), then fades out.
  * A waiting message cuts the shown one to MinShowS; the old one fades out while the next one fades in. The fades are
- * not part of the show time. At most MaxWaiting messages wait; a push to a full queue is ignored.
+ * not part of the show time. At most MaxWaiting messages wait; a push to a full queue is ignored. A show now message
+ * goes to the front and cuts the shown message at once, whatever its minimum time.
  */
 USTRUCT()
 struct SEIKANKYUBIN_API FSKKBHudToastQueue
@@ -78,7 +83,7 @@ struct SEIKANKYUBIN_API FSKKBHudToastQueue
 	static constexpr float MinShowS = 2.f;
 	static constexpr int32 MaxWaiting = 10;
 
-	/** False when the queue is full: the message is ignored. */
+	/** False when the queue is full: the message is ignored. A show now message always enters; a full queue drops its newest waiting message. */
 	bool Push(const FSKKBHudToastMessage& Message);
 
 	FSKKBHudToastEvents Advance(float DeltaS);
@@ -101,4 +106,7 @@ private:
 
 	UPROPERTY()
 	TOptional<FSKKBHudToastCard> Leaving;
+
+	/** A show now message was pushed: the next Advance starts the shown message's fade out. */
+	bool bCutShownMessage = false;
 };

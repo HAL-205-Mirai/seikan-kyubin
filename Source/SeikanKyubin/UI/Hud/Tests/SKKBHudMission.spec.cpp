@@ -4,6 +4,7 @@
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Orders/MinSpeedRule.h"
 #include "Delivery/Orders/NoContactRule.h"
+#include "Delivery/Orders/SeedRule.h"
 #include "Delivery/Orders/TimeLimitRule.h"
 #include "UI/Hud/SKKBHudMissionFrame.h"
 #include "UI/Hud/SKKBHudMissionMotion.h"
@@ -109,6 +110,29 @@ void FSKKBHudMissionFrameSpec::Define()
 		Frame = SKKBHudMission::Build(Order, WarnFraction);
 		TestTrue(TEXT("failed"), Frame.bFailed);
 		TestEqual(TEXT("empty"), Frame.Condition01, 0.f);
+	});
+
+	It("fills a seed condition with the share of cargo delivered, without a warn", [this]()
+	{
+		UDeliveryOrder* Order = MakeOrder(NewObject<USeedRule>(GetTransientPackage()));
+		FSKKBHudMissionFrame Frame = SKKBHudMission::Build(Order, WarnFraction);
+		TestEqual(TEXT("0 of 10"), Frame.Condition01, 0.f, 1e-4f);
+		TestFalse(TEXT("no warn at 0"), Frame.bWarn);
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			Order->GetRule()->NotifyCargoReceived();
+		}
+		Frame = SKKBHudMission::Build(Order, WarnFraction);
+		TestEqual(TEXT("3 of 10"), Frame.Condition01, 0.3f, 1e-4f);
+		TestFalse(TEXT("no warn at 3"), Frame.bWarn);
+		for (int32 Index = 0; Index < 7; ++Index)
+		{
+			Order->GetRule()->NotifyCargoReceived();
+		}
+		Frame = SKKBHudMission::Build(Order, WarnFraction);
+		TestEqual(TEXT("10 of 10"), Frame.Condition01, 1.f, 1e-4f);
+		TestFalse(TEXT("no warn at 10"), Frame.bWarn);
+		TestFalse(TEXT("not failed"), Frame.bFailed);
 	});
 
 	It("keeps a min speed condition full while arming and over the threshold", [this]()
@@ -332,6 +356,8 @@ void FSKKBHudMissionFrameSpec::Define()
 		TestFalse(TEXT("second half"), SKKBHudMission::IsHintFlashOn(0.21f, 3, 0.4f));
 		TestTrue(TEXT("third flash"), SKKBHudMission::IsHintFlashOn(0.9f, 3, 0.4f));
 		TestFalse(TEXT("after the third period"), SKKBHudMission::IsHintFlashOn(1.21f, 3, 0.4f));
+		TestTrue(TEXT("second flash of two"), SKKBHudMission::IsHintFlashOn(0.4f, 2, 0.4f));
+		TestFalse(TEXT("none after two"), SKKBHudMission::IsHintFlashOn(0.81f, 2, 0.4f));
 		TestFalse(TEXT("no count"), SKKBHudMission::IsHintFlashOn(0.f, 0, 0.4f));
 		TestFalse(TEXT("no period"), SKKBHudMission::IsHintFlashOn(0.f, 3, 0.f));
 	});

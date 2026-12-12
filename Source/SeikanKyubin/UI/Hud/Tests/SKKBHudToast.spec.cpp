@@ -115,6 +115,83 @@ void FSKKBHudToastSpec::Define()
 		TestEqual(TEXT("waiting"), Queue.NumWaiting(), 10);
 	});
 
+	It("starts a show now message at once: the shown one fades out and the new one fades in", [this]()
+	{
+		Queue.Push(Make(TEXT("A"), 10.f));
+		Run(0.6f);
+		FSKKBHudToastMessage Now = Make(TEXT("N"));
+		Now.bShowNow = true;
+		Queue.Push(Now);
+		Run(Step);
+		TestEqual(TEXT("N is current"), CurrentText(), FString(TEXT("N")));
+		if (TestTrue(TEXT("A fades out"), Queue.GetLeaving().IsSet()))
+		{
+			TestEqual(TEXT("A"), Queue.GetLeaving()->Message.Message.ToString(), FString(TEXT("A")));
+			TestNotEqual(TEXT("on the other card"), Queue.GetLeaving()->Slot, Queue.GetCurrent()->Slot);
+		}
+		TestEqual(TEXT("started in order"), Started, TArray<FString>{TEXT("A"), TEXT("N")});
+	});
+
+	It("puts a show now message before the waiting ones, which keep their order", [this]()
+	{
+		Queue.Push(Make(TEXT("A")));
+		Run(Step);
+		Queue.Push(Make(TEXT("W1")));
+		Queue.Push(Make(TEXT("W2")));
+		FSKKBHudToastMessage Now = Make(TEXT("N"));
+		Now.bShowNow = true;
+		Queue.Push(Now);
+		Run(20.f);
+		TestEqual(TEXT("started in order"), Started, TArray<FString>{TEXT("A"), TEXT("N"), TEXT("W1"), TEXT("W2")});
+	});
+
+	It("ends a fading out message at once when a show now message cuts the shown one", [this]()
+	{
+		Queue.Push(Make(TEXT("A"), 10.f));
+		Queue.Push(Make(TEXT("B"), 10.f));
+		Run(2.55f);
+		TestEqual(TEXT("B is current, A fades out"), CurrentText(), FString(TEXT("B")));
+		FSKKBHudToastMessage Now = Make(TEXT("N"));
+		Now.bShowNow = true;
+		Queue.Push(Now);
+		Run(Step);
+		TestEqual(TEXT("A dismissed at once"), Dismissed, TArray<FString>{TEXT("A")});
+		TestEqual(TEXT("N is current"), CurrentText(), FString(TEXT("N")));
+		if (TestTrue(TEXT("B fades out"), Queue.GetLeaving().IsSet()))
+		{
+			TestEqual(TEXT("B"), Queue.GetLeaving()->Message.Message.ToString(), FString(TEXT("B")));
+		}
+	});
+
+	It("lets a show now message into a full queue by dropping the newest waiting one", [this]()
+	{
+		Queue.Push(Make(TEXT("shown")));
+		Run(Step);
+		for (int32 Index = 0; Index < 10; ++Index)
+		{
+			Queue.Push(Make(*FString::Printf(TEXT("W%d"), Index)));
+		}
+		FSKKBHudToastMessage Now = Make(TEXT("N"));
+		Now.bShowNow = true;
+		TestTrue(TEXT("accepted"), Queue.Push(Now));
+		TestEqual(TEXT("still 10 waiting"), Queue.NumWaiting(), 10);
+		Run(60.f);
+		TestEqual(TEXT("N second"), Started[1], FString(TEXT("N")));
+		TestEqual(TEXT("W0 after it"), Started[2], FString(TEXT("W0")));
+		TestFalse(TEXT("W9 dropped"), Started.Contains(TEXT("W9")));
+		TestEqual(TEXT("all others shown"), Started.Num(), 11);
+	});
+
+	It("keeps a message without show now behind the shown one's minimum", [this]()
+	{
+		Queue.Push(Make(TEXT("A"), 10.f));
+		Run(0.6f);
+		Queue.Push(Make(TEXT("B")));
+		Run(Step);
+		TestEqual(TEXT("A stays"), CurrentText(), FString(TEXT("A")));
+		TestFalse(TEXT("A does not fade out"), Queue.GetLeaving().IsSet());
+	});
+
 	It("fades in with ease out cubic from 40 below and out linearly to 40 below", [this]()
 	{
 		FSKKBHudToastCard Card;
