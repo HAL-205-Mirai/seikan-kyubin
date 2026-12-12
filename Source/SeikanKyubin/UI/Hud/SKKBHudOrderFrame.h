@@ -17,6 +17,8 @@ struct SEIKANKYUBIN_API FSKKBHudOrderContent
 	TWeakObjectPtr<UTexture2D> Icon;
 	FText Destination;
 	FText Condition;
+	/** The order's rule cannot deliver yet: the ticket hides the destination. */
+	bool bDestinationSealed = false;
 };
 
 /** A delivery's points as the ticket shows them: base points ×scale, then the sum. */

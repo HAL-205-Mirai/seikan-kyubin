@@ -73,6 +73,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
 	FText EmptyStatusText = FText::FromString(TEXT("空荷"));
 
+	/** Shown as the destination while the order's rule cannot deliver yet. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
+	FText SealedDestinationText = NSLOCTEXT("SeikanKyubin", "OrderSealedDestination", "？？？");
+
 protected:
 	virtual void NativeConstruct() override;
 

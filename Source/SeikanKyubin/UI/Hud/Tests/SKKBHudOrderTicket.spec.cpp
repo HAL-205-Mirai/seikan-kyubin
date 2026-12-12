@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #include "Blueprint/UserWidget.h"
+#include "Components/TextBlock.h"
 #include "UI/Hud/SKKBHudOrderTicketWidget.h"
 #if WITH_EDITOR
 #include "Editor.h"
@@ -43,6 +44,27 @@ END_DEFINE_SPEC(FSKKBHudOrderTicketSpec)
 void FSKKBHudOrderTicketSpec::Define()
 {
 #if WITH_EDITOR
+	It("shows the sealed destination text while the destination is sealed, and the planet name otherwise", [this]()
+	{
+		UClass* TicketClass = LoadClass<USKKBHudOrderTicketWidget>(nullptr, TEXT("/Game/UI/Hud/WBP_HudOrderTicket.WBP_HudOrderTicket_C"));
+		if (!TestNotNull(TEXT("WBP_HudOrderTicket class"), TicketClass))
+		{
+			return;
+		}
+		USKKBHudOrderTicketWidget* Ticket = CreateWidget<USKKBHudOrderTicketWidget>(GEditor->GetEditorWorldContext().World(), TicketClass);
+		const TSharedRef<SWidget> TicketSlate = Ticket->TakeWidget();
+
+		FSKKBHudOrderFrame Frame = Carrying(TEXT("Seed"));
+		Frame.Content->Destination = FText::FromString(TEXT("Planet B"));
+		Frame.Content->bDestinationSealed = true;
+		Step(*Ticket, Frame, 2);
+		TestEqual(TEXT("sealed"), Ticket->Txt_Destination->GetText().ToString(), Ticket->SealedDestinationText.ToString());
+
+		Frame.Content->bDestinationSealed = false;
+		Step(*Ticket, Frame);
+		TestEqual(TEXT("open"), Ticket->Txt_Destination->GetText().ToString(), FString(TEXT("Planet B")));
+	});
+
 	It("plays a delivery that comes during the previous delivery's sequence after it, with its own sum", [this]()
 	{
 		UClass* TicketClass = LoadClass<USKKBHudOrderTicketWidget>(nullptr, TEXT("/Game/UI/Hud/WBP_HudOrderTicket.WBP_HudOrderTicket_C"));
