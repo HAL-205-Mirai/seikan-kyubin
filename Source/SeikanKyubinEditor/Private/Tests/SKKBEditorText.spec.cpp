@@ -758,8 +758,8 @@ void FSKKBEditorTextSpec::Define()
 			return Fields.ContainsByPredicate(
 				[FieldName](const FSKKBEditorText& Text) { return Text.Label.Contains(FieldName); });
 		};
-		TestTrue(TEXT("the gate exit's fade time is a tuning field"), HasField(TEXT("GateExitFadeS")));
-		TestFalse(TEXT("the old gate exit deceleration is gone"), HasField(TEXT("GateExitDecelMs2")));
+		TestTrue(TEXT("the exit glide rate is a tuning field"), HasField(TEXT("ExitGlideRateMs2")));
+		TestFalse(TEXT("the old gate exit fade time is gone"), HasField(TEXT("GateExitFadeS")));
 
 		// The shape lives on the actor (R20), so the shape, gate and tuning rows ship with Japanese too, as do the
 		// planner-facing Look knobs and the real look's numbers.

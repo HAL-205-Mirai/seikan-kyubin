@@ -168,6 +168,13 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Flight") void ClearCarryVelocity(FName Reason);
 	/**
+	 * ClearCarryVelocity(Reason), and the speed it leaves above the cap glides down to the cap at
+	 * max(GlideRateMs2, Deceleration), m/s^2, with or without thrust; the cap is the flight law's own (afterburner,
+	 * handbrake and upgrades included). The glide ends at the cap, under a speed override, or at ResetTo. A rate that
+	 * is not finite or not above 0 only clears the carry.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Flight") void ReleaseCarryVelocity(FName Reason, float GlideRateMs2);
+	/**
 	 * The carried velocity physics last published for Reason, m/s, world, but only while the reason is set with the
 	 * published serial and of the current carry generation; zero otherwise.
 	 */
@@ -314,6 +321,8 @@ private:
 	TArray<FFlightCarryState> CarryStates;
 	/** The carry generation CarryStates belongs to; a command of another generation empties them first. */
 	uint32 CarryStateGeneration = 0;
+	/** The last glide serial the physics thread armed. */
+	uint32 GlideStateSerial = 0;
 	/** The camera's roll: eased from the body's world yaw rate, shown by the camera component's relative roll. The plugin
 	 *  owns that component's whole relative rotation (it is set every tick), so a ship that wants a camera pitch or yaw
 	 *  sets it on the spring arm. */
@@ -362,6 +371,9 @@ private:
 	/** Bumped by ResetTo: the getters ignore snapshots of an older generation, and the physics thread empties its
 	 *  carried velocity states when it sees the new one. */
 	uint32 CarryGeneration = 0;
+	/** ReleaseCarryVelocity's last glide, game thread: Tick copies both into FPhysicsCommand. */
+	uint32 GlideSerial = 0;
+	float GlideRateMs2 = 0.f;
 
 	/** Gameplay speed overrides by reason, in setting order: the last one is the one that applies. ResetTo and
 	 *  TeleportTo keep them, like they keep the FOV overrides. */
@@ -395,6 +407,10 @@ private:
 		TArray<FFlightCarryCommand> Carries;
 		/** The carry generation the command belongs to; a step of another generation empties the states first. */
 		uint32 CarryGeneration = 0;
+		/** ReleaseCarryVelocity's glide: a serial the step has not seen arms the drift state's glide at the rate. It
+		 *  rides with Carries so the glide never reaches physics before the carry it releases is dropped. */
+		uint32 GlideSerial = 0;
+		float GlideRateMs2 = 0.f;
 		/** True while the handbrake is blocked (GetBlockedInput's mask bit): any release physics sees during the block
 		 *  discards the charge instead of boosting. */
 		bool bHandbrakeCancelled = false;
@@ -430,4 +446,6 @@ private:
 	friend class FFlightShipUnblockedStickSpec;
 	/** The before-command spec reads PhysicsCommand under CommandLock after driving Tick. */
 	friend class FFlightShipBeforeCommandSpec;
+	/** The expressway rider spec reads the glide an exit release armed. */
+	friend class FSKKBExpresswayRiderSpec;
 };

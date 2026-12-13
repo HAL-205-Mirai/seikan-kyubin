@@ -157,7 +157,8 @@ void FFlightShipPawnSpec::Define()
 		Ship->SetControlScale(1.5f, 1.2f, 2.f);
 		const FFlightControlParams& Scaled = Ship->GetControlParams();
 		TestEqual(TEXT("TopSpeed"), Scaled.TopSpeed, Base.TopSpeed * 1.5f);
-		TestEqual(TEXT("AfterburnerMultiplier"), Scaled.AfterburnerMultiplier, Base.AfterburnerMultiplier * 1.2f);
+		TestEqual(TEXT("boost cap follows both speed scales"), Scaled.TopSpeed * Scaled.AfterburnerMultiplier,
+			FMath::CeilToFloat(Base.TopSpeed * 1.5f * Base.AfterburnerMultiplier * 1.2f - 0.01f), 1e-3f);
 		TestEqual(TEXT("TurnRate"), Scaled.TurnRate, Base.TurnRate * 2.f);
 		TestEqual(TEXT("PitchRate"), Scaled.PitchRate, Base.PitchRate * 2.f);
 		TestEqual(TEXT("Acceleration follows both speed scales"), Scaled.Acceleration, Base.Acceleration * 1.5f * 1.2f);
@@ -174,6 +175,27 @@ void FFlightShipPawnSpec::Define()
 		Ship->SetControlScale(1.f, 1.f, 1.f);
 		TestEqual(TEXT("TopSpeed restored"), Ship->GetControlParams().TopSpeed, Base.TopSpeed);
 		TestEqual(TEXT("TurnRate restored"), Ship->GetControlParams().TurnRate, Base.TurnRate);
+	});
+
+	It("rounds the scaled speed caps up to whole m/s", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		const FFlightControlParams Base = Ship->GetControlParams();
+		Ship->SetControlScale(1.15f, 1.1f, 1.f);
+		const FFlightControlParams& Scaled = Ship->GetControlParams();
+		TestEqual(TEXT("TopSpeed 69"), Scaled.TopSpeed, FMath::CeilToFloat(Base.TopSpeed * 1.15f - 0.01f));
+		const float ExpectedBoostCap = FMath::CeilToFloat(Scaled.TopSpeed * Base.AfterburnerMultiplier * 1.1f - 0.01f);
+		TestEqual(TEXT("whole boost cap"), Scaled.TopSpeed * Scaled.AfterburnerMultiplier, ExpectedBoostCap, 1e-3f);
+		TestEqual(TEXT("DriftMaxSpeed whole"), Scaled.DriftMaxSpeed, FMath::RoundToFloat(Scaled.DriftMaxSpeed));
+		TestEqual(TEXT("DriftBoostSpeed whole"), Scaled.DriftBoostSpeed, FMath::RoundToFloat(Scaled.DriftBoostSpeed));
+		if (Base.TopSpeed == 60.f && FMath::IsNearlyEqual(Base.AfterburnerMultiplier, 100.f / 60.f))
+		{
+			TestEqual(TEXT("126.5 becomes 127"), ExpectedBoostCap, 127.f);
+		}
+		Ship->SetControlScale(1.f, 1.f, 1.f);
 	});
 
 	It("follows the camera collision setting from construction and OnConstruction on", [this]()

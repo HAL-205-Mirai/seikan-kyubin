@@ -270,8 +270,9 @@ void FSKKBRoundResetSpec::Define()
 		Progression->RaiseLevel(EShipUpgrade::PickupRange);
 		Progression->RaiseLevel(EShipUpgrade::PickupRange);
 		TestEqual(TEXT("TopSpeed"), Ship->GetControlParams().TopSpeed, Base.TopSpeed * Upgrades->TopSpeedScale[0]);
-		TestEqual(TEXT("AfterburnerMultiplier"), Ship->GetControlParams().AfterburnerMultiplier,
-			Base.AfterburnerMultiplier * Upgrades->AfterburnerScale[0]);
+		const FFlightControlParams& Upgraded = Ship->GetControlParams();
+		TestEqual(TEXT("boost cap, rounded up to whole m/s"), Upgraded.TopSpeed * Upgraded.AfterburnerMultiplier,
+			FMath::CeilToFloat(Upgraded.TopSpeed * Base.AfterburnerMultiplier * Upgrades->AfterburnerScale[0] - 0.01f), 1e-3f);
 		TestEqual(TEXT("TurnRate"), Ship->GetControlParams().TurnRate, Base.TurnRate * Upgrades->TurnRateScale[0]);
 		TestEqual(TEXT("PitchRate"), Ship->GetControlParams().PitchRate, Base.PitchRate * Upgrades->TurnRateScale[0]);
 		static_cast<AActor*>(Ship)->Tick(0.01f);

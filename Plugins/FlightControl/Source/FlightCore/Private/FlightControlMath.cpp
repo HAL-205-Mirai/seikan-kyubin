@@ -182,6 +182,7 @@ namespace FlightControlMath
 			// Its backward part brakes to a stop (at most 0) at the braking rate -- a pulled trigger brakes at least as
 			// fast as none -- and its sideways part turns onto the nose at the align gain, like a right-angle slip.
 			// No thrust is gained through it, no boost scales it, and no magnitude cap slows it.
+			S.OverCapGlideRateMs2 = 0.f;
 			const double Along = FVector::DotProduct(VelocityMs, UnitNose);
 			const FVector Across = VelocityMs - UnitNose * Along;
 			const double BrakeRate = Cmd.Thrust > 0.f
@@ -216,6 +217,7 @@ namespace FlightControlMath
 			{
 				// The speed hold replaces the thrust, the deceleration and the cap: the speed moves toward the hold at
 				// the hold's rate, keeping the velocity's direction (the nose's at rest), and no boost scales it.
+				S.OverCapGlideRateMs2 = 0.f;
 				const FVector Direction = Speed > DriftSteering::RestSpeedMs ? VelocityMs / Speed : UnitNose;
 				const double HoldSpeed = FMath::Max(static_cast<double>(Cmd.SpeedHoldMs), 0.0);
 				const double HoldStep = FMath::Max(static_cast<double>(Cmd.SpeedHoldRateMs2), 0.0) * static_cast<double>(Dt);
@@ -229,9 +231,15 @@ namespace FlightControlMath
 				// steering, the grip turn and the backward-slip sweep.
 				const double Cap = Cmd.bHandbrake ? DriftSteering::SpeedCap(C.DriftMaxSpeed) : SpeedLimit(Cmd.bAfterburner, C);
 				const double DecelRate = DriftSteering::RatePerSecond(C.Deceleration);
+				const bool bGliding = S.OverCapGlideRateMs2 > 0.f && Speed > Cap;
+				const double OverCapRate = bGliding ? FMath::Max(static_cast<double>(S.OverCapGlideRateMs2), DecelRate) : DecelRate;
 				// A speed the slip and the turns call rest has no direction to follow: the thrust goes along the nose.
 				const FVector Direction = Cmd.bHandbrake && Speed > DriftSteering::RestSpeedMs ? VelocityMs / Speed : UnitNose;
-				if (Cmd.Thrust <= 0.f)
+				if (bGliding)
+				{
+					Next = VelocityMs * FMath::Max(Cap, Speed - OverCapRate * Dt) / Speed;
+				}
+				else if (Cmd.Thrust <= 0.f)
 				{
 					if (Speed > 0.0)
 					{
@@ -250,6 +258,10 @@ namespace FlightControlMath
 					{
 						Next = Next * (Cap / NextSpeed);
 					}
+				}
+				if (Next.Size() <= Cap)
+				{
+					S.OverCapGlideRateMs2 = 0.f;
 				}
 				// The boost scales the speed toward DriftBoostSpeed, only while the slip is at most 90 deg
 				// (12.4): a bounce back can meet a live boost, and only the forward-looking speed may use it.

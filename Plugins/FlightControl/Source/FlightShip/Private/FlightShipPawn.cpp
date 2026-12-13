@@ -79,6 +79,27 @@ const FFlightControlParams& AFlightShipPawn::GetUnscaledControlParams() const
 	return Tuning ? Tuning->Control : DefaultControlParams;
 }
 
+namespace
+{
+	/** A cap at x.5 m/s makes the shown whole speed flip at the cap; the tolerance keeps 69.000001 at 69. */
+	float RoundUpToWholeMs(const float SpeedMs)
+	{
+		return FMath::CeilToFloat(SpeedMs - 0.01f);
+	}
+
+	void RoundSpeedCapsUpToWholeMs(FFlightControlParams& C)
+	{
+		const float BoostCap = RoundUpToWholeMs(C.TopSpeed * C.AfterburnerMultiplier);
+		C.TopSpeed = RoundUpToWholeMs(C.TopSpeed);
+		if (C.TopSpeed > 0.f)
+		{
+			C.AfterburnerMultiplier = BoostCap / C.TopSpeed;
+		}
+		C.DriftMaxSpeed = RoundUpToWholeMs(C.DriftMaxSpeed);
+		C.DriftBoostSpeed = RoundUpToWholeMs(C.DriftBoostSpeed);
+	}
+}
+
 const FFlightControlParams& AFlightShipPawn::GetControlParams() const
 {
 	const FFlightControlParams& Base = GetUnscaledControlParams();
@@ -98,6 +119,7 @@ const FFlightControlParams& AFlightShipPawn::GetControlParams() const
 	ScaledControlParams.Deceleration *= SpeedCapScale;
 	ScaledControlParams.DriftMaxSpeed *= TopSpeedScale;
 	ScaledControlParams.DriftBoostSpeed *= TopSpeedScale;
+	RoundSpeedCapsUpToWholeMs(ScaledControlParams);
 	return ScaledControlParams;
 }
 
@@ -203,6 +225,16 @@ void AFlightShipPawn::ClearCarryVelocity(FName Reason)
 			LoggedCarryClears.Add(Reason);
 			UE_LOG(LogFlightControl, Log, TEXT("ClearCarryVelocity: no carry velocity for reason '%s'"), *Reason.ToString());
 		}
+	}
+}
+
+void AFlightShipPawn::ReleaseCarryVelocity(FName Reason, float GlideRateMs2In)
+{
+	ClearCarryVelocity(Reason);
+	if (FMath::IsFinite(GlideRateMs2In) && GlideRateMs2In > 0.f)
+	{
+		++GlideSerial;
+		GlideRateMs2 = GlideRateMs2In;
 	}
 }
 
@@ -547,6 +579,8 @@ void AFlightShipPawn::Tick(float DeltaSeconds)
 		PhysicsCommand.Command = FlightCmd;
 		PhysicsCommand.Carries = Carries;
 		PhysicsCommand.CarryGeneration = CarryGeneration;
+		PhysicsCommand.GlideSerial = GlideSerial;
+		PhysicsCommand.GlideRateMs2 = GlideRateMs2;
 		PhysicsCommand.bHandbrakeCancelled = bHandbrakeCancelled;
 		PhysicsCommand.bValid = true;
 	}
@@ -627,6 +661,11 @@ void AFlightShipPawn::AsyncPhysicsTickActor(float DeltaTime, float SimTime)
 	{
 		CarryStates.Reset();
 		CarryStateGeneration = Cmd.CarryGeneration;
+	}
+	if (Cmd.GlideSerial != GlideStateSerial)
+	{
+		GlideStateSerial = Cmd.GlideSerial;
+		DriftState.OverCapGlideRateMs2 = Cmd.GlideRateMs2;
 	}
 	const FQuat MeshWorld = Handle->R();
 	const FQuat ControlWorld = FlightCoreMath::ControlToWorld(MeshWorld, Cmd.BodyParams);

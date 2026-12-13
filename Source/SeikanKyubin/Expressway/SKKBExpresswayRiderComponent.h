@@ -25,8 +25,8 @@ enum class ESKKBExpresswayRide : uint8
 };
 
 /**
- * What the flow is doing this frame: riding along the corridor, or one of the two exits' fades (an ease-out from the
- * exit speed, through a gate or through the side).
+ * What the flow is doing this frame: riding along the corridor, or one of the two exits' glides (the released flow
+ * speed gliding down to the ship's cap, through a gate or through the side).
  */
 UENUM(BlueprintType)
 enum class ESKKBExpresswayFlow : uint8
@@ -56,12 +56,15 @@ struct FSKKBExpresswaySample
 	double TimeS = 0.0;
 };
 
-/** One carry reason's order for the frame: set TargetMs at RateMs2, or clear it when inactive. */
+/** One carry reason's order for the frame: set TargetMs at RateMs2, or clear it when inactive; bRelease clears it with
+ *  AFlightShipPawn::ReleaseCarryVelocity at GlideRateMs2 instead. */
 struct FSKKBCarryOrder
 {
 	bool bActive = false;
 	FVector TargetMs = FVector::ZeroVector;
 	float RateMs2 = 0.f;
+	bool bRelease = false;
+	float GlideRateMs2 = 0.f;
 };
 
 /** The flow's steer bias order for the frame: set Turn and Pitch, or clear it when inactive. */
@@ -214,12 +217,10 @@ private:
 	double FadeStrafeAccelMs2 = -1.0;
 	SKKBExpresswayMath::FShape SideFadeShape;
 
-	/** An exit's fade, gate or side: the flow eases out from ExitFadeFlowMs over ExitFadeDurationS (GateExitFadeS or
-	 *  SideExitFadeS, snapshotted at the exit). A side exit's slide holds its exit carry while the ship is in the exited
-	 *  expressway's region (up to the same duration), then eases out. */
+	/** A side exit's slide: it holds its exit carry while the ship is in the exited expressway's region, from
+	 *  ExitFadeStartS for up to ExitFadeDurationS (SideExitFadeS, snapshotted at the exit), then eases out. */
 	double ExitFadeStartS = 0.0;
 	double ExitFadeDurationS = 0.0;
-	FVector ExitFadeFlowMs = FVector::ZeroVector;
 
 	/** True during a side exit's slide: its hold and its ease (the flow's own fade is the Flow state). */
 	bool bSideFade = false;

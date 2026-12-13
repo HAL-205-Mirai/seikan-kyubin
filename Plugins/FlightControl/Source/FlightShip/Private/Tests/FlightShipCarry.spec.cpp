@@ -167,6 +167,32 @@ void FFlightShipCarrySpec::Define()
 		TestNotNull(TEXT("B is kept"), FindCarry(Command.Carries, TEXT("B")));
 	});
 
+	It("ReleaseCarryVelocity drops the reason and hands a new glide to the same command", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		Ship->SetCarryVelocity(TEXT("A"), FVector(10.0, 0.0, 0.0), 5.f);
+		TickShip(1.f / 60.f);
+		const uint32 SerialBefore = StoredCommand().GlideSerial;
+
+		Ship->ReleaseCarryVelocity(TEXT("A"), 360.f);
+		TickShip(1.f / 60.f);
+		const AFlightShipPawn::FPhysicsCommand Command = StoredCommand();
+		TestNull(TEXT("A is gone"), FindCarry(Command.Carries, TEXT("A")));
+		TestTrue(TEXT("a new glide serial"), Command.GlideSerial != SerialBefore);
+		TestEqual(TEXT("the glide's rate"), Command.GlideRateMs2, 360.f);
+
+		Ship->SetCarryVelocity(TEXT("B"), FVector(10.0, 0.0, 0.0), 5.f);
+		Ship->ReleaseCarryVelocity(TEXT("B"), std::numeric_limits<float>::quiet_NaN());
+		Ship->ReleaseCarryVelocity(TEXT("B"), 0.f);
+		TickShip(1.f / 60.f);
+		const AFlightShipPawn::FPhysicsCommand Unarmed = StoredCommand();
+		TestNull(TEXT("B is gone"), FindCarry(Unarmed.Carries, TEXT("B")));
+		TestTrue(TEXT("no glide for a NaN or zero rate"), Unarmed.GlideSerial == Command.GlideSerial);
+	});
+
 	It("logs a clear of an unknown reason once", [this]()
 	{
 		if (!Ship)
