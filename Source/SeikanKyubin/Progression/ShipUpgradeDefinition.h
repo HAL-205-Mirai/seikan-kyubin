@@ -20,6 +20,21 @@ namespace ShipUpgrade
 	inline constexpr int32 Count = static_cast<int32>(EShipUpgrade::Count);
 }
 
+class UTexture2D;
+
+/** How one upgrade shows on the HUD: the UPGRADE row's slot and a planet tag's reward. */
+USTRUCT(BlueprintType)
+struct FShipUpgradeHudLook
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hud")
+	TObjectPtr<UTexture2D> Icon;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hud")
+	FText DisplayName;
+};
+
 /** What each level of each ship upgrade is worth. Entry 0 is level 1; level 0 is the ship's own tuning. */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API UShipUpgradeDefinition : public UDataAsset
@@ -47,9 +62,17 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Upgrades", meta = (ClampMin = "0"))
 	float TurnRateScale[3] = { 1.15f, 1.3f, 1.5f };
 
+	/** One entry per upgrade, in EShipUpgrade order. */
+	UPROPERTY(EditAnywhere, Category = "Hud", meta = (ArraySizeEnum = "EShipUpgrade"))
+	FShipUpgradeHudLook Looks[4];
+
+	const FShipUpgradeHudLook& GetHudLook(EShipUpgrade Upgrade) const { return Looks[static_cast<int32>(Upgrade)]; }
+
 	/** Upgrade's value at Level (clamped to MaxLevel); Level0Value at level 0 or below. */
 	float GetValue(EShipUpgrade Upgrade, int32 Level, float Level0Value) const;
 
 	/** The cargo capacity at this PickupRange level (clamped to MaxLevel); Level0Capacity at level 0 or below. */
 	int32 GetCargoCapacity(int32 PickupLevel, int32 Level0Capacity) const;
 };
+
+static_assert(sizeof(UShipUpgradeDefinition::Looks) / sizeof(FShipUpgradeHudLook) == ShipUpgrade::Count);

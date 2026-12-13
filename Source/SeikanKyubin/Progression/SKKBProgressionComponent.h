@@ -69,6 +69,7 @@ public:
 	static USKKBProgressionComponent* Get(const UObject* WorldContextObject);
 
 	void SetUpgrades(UShipUpgradeDefinition* InUpgrades) { Upgrades = InUpgrades; }
+	const UShipUpgradeDefinition* GetUpgrades() const { return Upgrades; }
 
 	/** Clears every level and unlock and deals the planets' rewards again. */
 	void Reset();

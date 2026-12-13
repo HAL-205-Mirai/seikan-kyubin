@@ -19,6 +19,9 @@
 #include "UI/Hud/SKKBHudDestinationArrowWidget.h"
 #include "UI/Hud/SKKBHudMissionBarWidget.h"
 #include "UI/Hud/SKKBHudOrderTicketWidget.h"
+#include "UI/Hud/SKKBHudPlanetTagWidget.h"
+#include "UI/Hud/SKKBHudCargoRowWidget.h"
+#include "UI/Hud/SKKBHudUpgradeRowWidget.h"
 #include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
@@ -97,18 +100,29 @@ void USKKBHudWidget::NativeConstruct()
 	{
 		View->SetViewModel(TEXT("Time"), TimeViewModel);
 	}
+	TArray<UWidget*> Avoided;
+	for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
+		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(MissionBar), static_cast<UWidget*>(SpeedMeter), static_cast<UWidget*>(DestinationArrow) })
+	{
+		if (Panel)
+		{
+			Avoided.Add(Panel);
+		}
+	}
 	if (WaypointLayer)
 	{
-		TArray<UWidget*> Avoided;
-		for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
-			static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(MissionBar), static_cast<UWidget*>(SpeedMeter), static_cast<UWidget*>(DestinationArrow) })
+		WaypointLayer->SetAvoidedWidgets(Avoided);
+	}
+	if (PlanetTag)
+	{
+		for (UWidget* Row : { static_cast<UWidget*>(UpgradeRow), static_cast<UWidget*>(CargoRow) })
 		{
-			if (Panel)
+			if (Row)
 			{
-				Avoided.Add(Panel);
+				Avoided.Add(Row);
 			}
 		}
-		WaypointLayer->SetAvoidedWidgets(Avoided);
+		PlanetTag->SetAvoidedWidgets(Avoided);
 	}
 	if (Toast)
 	{
@@ -201,8 +215,8 @@ void USKKBHudWidget::ApplyReveal(float Reveal)
 		MissionBar->HudReveal = Reveal;
 	}
 	for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
-		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(WaypointLayer), static_cast<UWidget*>(DestinationArrow), static_cast<UWidget*>(SpeedMeter),
-		static_cast<UWidget*>(Toast) })
+		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(WaypointLayer), static_cast<UWidget*>(DestinationArrow), static_cast<UWidget*>(PlanetTag), static_cast<UWidget*>(SpeedMeter),
+		static_cast<UWidget*>(Toast), static_cast<UWidget*>(UpgradeRow), static_cast<UWidget*>(CargoRow) })
 	{
 		if (Panel)
 		{

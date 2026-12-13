@@ -267,6 +267,16 @@ void FSKKBBoxSpec::Define()
 			TestColor(TEXT("border"), Params.Color(ESKKBPlateColor::Border), FLinearColor(1.f, 0.2f, 0.f, 0.4f));
 		});
 
+		It("takes the look's offset instead of the style profile's when the look overrides it", [this]()
+		{
+			FSKKBBoxLook Look;
+			Look.bOverrideOffsetDistance = true;
+			Look.OffsetDistance = FVector2f(2.f, 3.f);
+			const FSKKBPlateParams Params = SKKBPlate::Resolve(Look, *MakeProfile(), WideSize, &GetTestColor);
+			TestEqual(TEXT("offset x"), Params.Scalar(ESKKBPlateScalar::OffsetX), 2.f);
+			TestEqual(TEXT("offset y"), Params.Scalar(ESKKBPlateScalar::OffsetY), 3.f);
+		});
+
 		It("takes the bleed from ComputeBleed", [this]()
 		{
 			FSKKBBoxLook Look;
@@ -325,6 +335,15 @@ void FSKKBBoxSpec::Define()
 			FSKKBBoxLook Look;
 			Look.Offset.bEnabled = true;
 			TestEqual(TEXT("bleed"), GetBleed(Look), 9.f);
+		});
+
+		It("covers the look's offset when the look overrides it", [this, GetBleed]()
+		{
+			FSKKBBoxLook Look;
+			Look.Offset.bEnabled = true;
+			Look.bOverrideOffsetDistance = true;
+			Look.OffsetDistance = FVector2f(2.f, -3.f);
+			TestEqual(TEXT("bleed"), GetBleed(Look), 3.f);
 		});
 
 		It("covers the radius of the outer glow when it is on", [this, GetBleed]()

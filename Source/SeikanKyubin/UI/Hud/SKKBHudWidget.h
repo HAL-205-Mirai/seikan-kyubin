@@ -13,6 +13,9 @@ class USKKBHudComboWidget;
 class USKKBHudDestinationArrowWidget;
 class USKKBHudMissionBarWidget;
 class USKKBHudOrderTicketWidget;
+class USKKBHudCargoRowWidget;
+class USKKBHudPlanetTagWidget;
+class USKKBHudUpgradeRowWidget;
 class USKKBHudScoreViewModel;
 class USKKBHudScoreWidget;
 class USKKBHudShiftCardWidget;
@@ -87,6 +90,15 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudDestinationArrowWidget> DestinationArrow;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudPlanetTagWidget> PlanetTag;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudUpgradeRowWidget> UpgradeRow;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudCargoRowWidget> CargoRow;
 
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudToastWidget> Toast;

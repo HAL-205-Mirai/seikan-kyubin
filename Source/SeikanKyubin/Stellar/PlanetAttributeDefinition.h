@@ -26,15 +26,6 @@ struct SEIKANKYUBIN_API FPlanetAttributes
 	UPROPERTY(EditAnywhere, Category="Planet") EPlanetRewardType RewardType = EPlanetRewardType::Upgrade;
 };
 
-namespace PlanetAttributeDebug
-{
-	/** "R 3/10": the colour's letter ("?" for None), the current satisfaction and the target. */
-	SEIKANKYUBIN_API FString Label(EPlanetColour Colour, int32 Satisfaction, int32 Target);
-
-	/** True when the viewer is within RangeM metres of the planet's surface (centre distance minus body radius). */
-	SEIKANKYUBIN_API bool IsWithinTextRange(const FVector& ViewerLocation, const FVector& PlanetCentre, double BodyRadiusCm, double RangeM);
-}
-
 /** Gameplay attributes of the planets of one stellar system, kept apart from the system's layout. */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API UPlanetAttributeDefinition : public UDataAsset
