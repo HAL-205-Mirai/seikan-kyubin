@@ -2,14 +2,7 @@
 
 #include "Components/PanelWidget.h"
 #include "Progression/SKKBProgressionComponent.h"
-#include "UI/Hud/SKKBHudOrderMotion.h"
 #include "UI/Hud/SKKBHudSideSlotWidget.h"
-
-namespace
-{
-	constexpr float LandShare = 0.48f;
-	constexpr float FadeShare = 0.6f;
-}
 
 TArray<EShipUpgrade> SKKBHudUpgradeRow::SlotOrder(TConstArrayView<EShipUpgrade> GainOrder, TConstArrayView<EShipUpgrade> RestOrder)
 {
@@ -21,16 +14,16 @@ TArray<EShipUpgrade> SKKBHudUpgradeRow::SlotOrder(TConstArrayView<EShipUpgrade> 
 	return Order;
 }
 
-float SKKBHudUpgradeRow::PopScale(float Progress, float From, float Under)
+USKKBHudSideSlotWidget* USKKBHudUpgradeRowWidget::GetWaitingSlot() const
 {
-	return Progress < LandShare
-		? FMath::Lerp(From, Under, SKKBHudOrderMotion::ApplyEase(ESKKBHudOrderEase::EaseOutCubic, Progress / LandShare))
-		: FMath::Lerp(Under, 1.f, FMath::SmoothStep(0.f, 1.f, (Progress - LandShare) / (1.f - LandShare)));
-}
-
-float SKKBHudUpgradeRow::FadeInShare(float Progress)
-{
-	return SKKBHudOrderMotion::ApplyEase(ESKKBHudOrderEase::EaseOutCubic, Progress / FadeShare);
+	for (int32 Kind = 0; Kind < ShipUpgrade::Count; ++Kind)
+	{
+		if (Lights[Kind].IsWaitingForFlash())
+		{
+			return SlotsByKind[Kind].Get();
+		}
+	}
+	return nullptr;
 }
 
 void USKKBHudUpgradeRowWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -42,9 +35,11 @@ void USKKBHudUpgradeRowWidget::NativeTick(const FGeometry& MyGeometry, float InD
 		return;
 	}
 	TrackLevels(*Progression);
-	for (float& Age : PopAgeSeconds)
+	const float DeltaS = SKKBHudRewardLight::WorldDeltaS(GetWorld());
+	const float FlashDelayS = SKKBHudRewardLight::FlashDelayS(GetWorld());
+	for (FSKKBHudRewardLight& KindLight : Lights)
 	{
-		Age += InDeltaTime;
+		KindLight.Advance(DeltaS, FlashDelayS, Light);
 	}
 
 	const UShipUpgradeDefinition* Upgrades = Progression->GetUpgrades();
@@ -58,11 +53,14 @@ void USKKBHudUpgradeRowWidget::NativeTick(const FGeometry& MyGeometry, float InD
 		}
 		const EShipUpgrade Upgrade = Order[Index];
 		const int32 Kind = static_cast<int32>(Upgrade);
+		SlotsByKind[Kind] = SideSlot;
 		const int32 Level = Progression->GetLevel(Upgrade);
-		const float Progress = FMath::Clamp(PopAgeSeconds[Kind] / Pop.Seconds, 0.f, 1.f);
-		const float DisabledShare = Level == 0 ? 1.f : bPopFadesIn[Kind] ? 1.f - SKKBHudUpgradeRow::FadeInShare(Progress) : 0.f;
-		SideSlot->Show(Upgrades ? Upgrades->GetHudLook(Upgrade).Icon.Get() : nullptr, Level, DisabledShare);
-		SideSlot->SetRenderScale(FVector2D(Level > 0 ? SKKBHudUpgradeRow::PopScale(Progress, Pop.From, Pop.Under) : 1.f));
+		const FSKKBHudRewardLightLook Look = Lights[Kind].GetLook(Light);
+		const bool bNewSlot = LevelsBeforeGain[Kind] == 0;
+		const float DisabledShare = Level == 0 ? 1.f : FMath::Max(bNewSlot ? 1.f - Look.FadeIn : 0.f, Look.Ink);
+		SideSlot->Show(Upgrades ? Upgrades->GetHudLook(Upgrade).Icon.Get() : nullptr, Look.bShowNewLevel ? Level : LevelsBeforeGain[Kind], DisabledShare);
+		SideSlot->SetRenderScale(FVector2D(Look.Scale));
+		SideSlot->ShowLight(Look);
 	}
 }
 
@@ -74,14 +72,16 @@ void USKKBHudUpgradeRowWidget::TrackLevels(const USKKBProgressionComponent& Prog
 		const int32 Level = Progression.GetLevel(Upgrade);
 		if (Level > SeenLevels[Kind])
 		{
-			bPopFadesIn[Kind] = !GainOrder.Contains(Upgrade);
 			GainOrder.AddUnique(Upgrade);
-			PopAgeSeconds[Kind] = 0.f;
+			LevelsBeforeGain[Kind] = SeenLevels[Kind];
+			Lights[Kind].Start();
 		}
 		else if (Level == 0)
 		{
 			// Reset clears every level: the slot goes back to the rest.
 			GainOrder.Remove(Upgrade);
+			LevelsBeforeGain[Kind] = 0;
+			Lights[Kind] = FSKKBHudRewardLight();
 		}
 		SeenLevels[Kind] = Level;
 	}

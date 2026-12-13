@@ -178,6 +178,10 @@ struct FSKKBRewardShipSettings
 
 	UPROPERTY(EditAnywhere, Category = "Pop", meta = (ClampMin = "0"))
 	float ShakeScale = 1.f;
+
+	/** The last helix particle of NS_RewardShip after the pop; keep it equal to the system's lifetimes. The HUD slot flashes then. */
+	UPROPERTY(EditAnywhere, Category = "Pop", meta = (ClampMin = "0", Units = "s"))
+	float HelixEndAfterPopS = 55.f / 60.f;
 };
 
 /** Everything outside a hole around the ship darkens and loses colour around the pop. Times count from the pop. */

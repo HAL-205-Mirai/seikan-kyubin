@@ -79,6 +79,8 @@ namespace SKKBRewardFx
 	/** From the shot to the end of the hull's part: the pop and its flash. */
 	SEIKANKYUBIN_API float ShipEndS(float ArrivalS, const FSKKBRewardShipSettings& Settings);
 
+	SEIKANKYUBIN_API float HelixEndS(float ArrivalS, const FSKKBRewardShipSettings& Settings);
+
 	/** The screen space layer's values; radii are shares of the screen height. */
 	struct FScreenFx
 	{

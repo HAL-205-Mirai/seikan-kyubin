@@ -158,6 +158,11 @@ namespace SKKBRewardFx
 		return ArrivalS + Settings.PopDelayS + FMath::Max(Settings.PopDurationS, Settings.PopFlashDurationS);
 	}
 
+	float HelixEndS(const float ArrivalS, const FSKKBRewardShipSettings& Settings)
+	{
+		return ArrivalS + Settings.PopDelayS + Settings.HelixEndAfterPopS;
+	}
+
 	FScreenFx ScreenFxAt(const float SincePopS, const FSKKBRewardScreenSettings& Settings)
 	{
 		const FSKKBRewardScreenDimSettings& Dim = Settings.Dim;

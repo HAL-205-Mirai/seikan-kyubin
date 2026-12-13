@@ -1,6 +1,11 @@
 #include "UI/Hud/SKKBHudWidget.h"
 
 #include "Audio/SKKBHudSfx.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UI/Hud/SKKBHudSideSlotWidget.h"
 #include "Engine/Texture2D.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "FlightControlMath.h"
@@ -164,6 +169,7 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwningPlayerPawn());
 	RefreshMeterTilt(Ship ? Ship->GetTelemetry().SpeedMs : 0.f);
+	FlyRewardMote(MyGeometry, Ship);
 	if (const ASKKBGameState* GameState = GetWorld() ? GetWorld()->GetGameState<ASKKBGameState>() : nullptr)
 	{
 		if (const UGameRoundClockComponent* Clock = GameState->GetGameRoundClock(); Clock && TimeViewModel)
@@ -223,6 +229,55 @@ void USKKBHudWidget::ApplyReveal(float Reveal)
 			Panel->SetRenderOpacity(Reveal);
 		}
 	}
+}
+
+void USKKBHudWidget::FlyRewardMote(const FGeometry& MyGeometry, const ASKKBShipPawn* Ship) const
+{
+	if (!Img_RewardMote)
+	{
+		return;
+	}
+	const float FlashDelayS = SKKBHudRewardLight::FlashDelayS(GetWorld());
+	USKKBHudSideSlotWidget* Target = UpgradeRow ? UpgradeRow->GetWaitingSlot() : nullptr;
+	if (!Target && CargoRow)
+	{
+		Target = CargoRow->GetWaitingSlot();
+	}
+	if (!Target || FlashDelayS <= 0.f || FlashDelayS > RewardMote.FlightS)
+	{
+		Img_RewardMote->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+	const FVector2D ScreenSize = MyGeometry.GetLocalSize();
+	FVector2D Start = ScreenSize * 0.5;
+	FVector2D ShipOnScreen;
+	if (Ship && UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(GetOwningPlayer(), Ship->GetActorLocation(), ShipOnScreen, true))
+	{
+		Start = ShipOnScreen;
+	}
+	const FVector2D End = MyGeometry.AbsoluteToLocal(Target->GetCachedGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)));
+	const float ArcPx = RewardMote.ArcHeight * ScreenSize.Y;
+	const auto PointWithDelay = [&](const float DelayS)
+	{
+		const float Progress = FMath::Clamp(1.f - DelayS / RewardMote.FlightS, 0.f, 1.f);
+		return SKKBHudRewardMote::PointAt(Start, End, ArcPx, SKKBHudRewardMote::EaseInOutCubic(Progress));
+	};
+	const FVector2D Head = PointWithDelay(FlashDelayS);
+	const FVector2D Streak = Head - PointWithDelay(FlashDelayS + RewardMote.TailS);
+	const FVector2D Direction = Streak.IsNearlyZero() ? FVector2D(1.0, 0.0) : Streak.GetSafeNormal();
+	const double LengthPx = Streak.Size() + RewardMote.HeadPx;
+	if (UCanvasPanelSlot* MoteSlot = Cast<UCanvasPanelSlot>(Img_RewardMote->Slot))
+	{
+		MoteSlot->SetPosition(Head + Direction * (RewardMote.HeadPx * 0.5));
+		MoteSlot->SetSize(FVector2D(LengthPx, RewardMote.HeadPx));
+	}
+	if (UMaterialInstanceDynamic* MoteMaterial = Img_RewardMote->GetDynamicMaterial())
+	{
+		MoteMaterial->SetScalarParameterValue(TEXT("Aspect"), LengthPx / RewardMote.HeadPx);
+	}
+	Img_RewardMote->SetRenderTransformPivot(FVector2D(1.0, 0.5));
+	Img_RewardMote->SetRenderTransformAngle(FMath::RadiansToDegrees(FMath::Atan2(Direction.Y, Direction.X)));
+	Img_RewardMote->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
 void USKKBHudWidget::FeedShiftCards()

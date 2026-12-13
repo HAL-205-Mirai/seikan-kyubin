@@ -27,26 +27,6 @@ void FSKKBHudUpgradeRowSpec::Define()
 			TestEqual(TEXT("slots"), SKKBHudUpgradeRow::SlotOrder(GainOrder, RestOrder), Expected);
 		});
 	});
-
-	Describe("PopScale", [this]()
-	{
-		It("lands from From down to Under at 48 %, then back to 1", [this]()
-		{
-			TestEqual(TEXT("start"), SKKBHudUpgradeRow::PopScale(0.f, 1.15f, 0.97f), 1.15f);
-			TestEqual(TEXT("48 %"), SKKBHudUpgradeRow::PopScale(0.48f, 1.15f, 0.97f), 0.97f, 1e-4f);
-			TestEqual(TEXT("end"), SKKBHudUpgradeRow::PopScale(1.f, 1.15f, 0.97f), 1.f, 1e-4f);
-		});
-	});
-
-	Describe("FadeInShare", [this]()
-	{
-		It("eases a new slot in over the first 60 % of the pop", [this]()
-		{
-			TestEqual(TEXT("start"), SKKBHudUpgradeRow::FadeInShare(0.f), 0.f);
-			TestEqual(TEXT("half way"), SKKBHudUpgradeRow::FadeInShare(0.3f), 0.875f, 1e-4f);
-			TestEqual(TEXT("60 %"), SKKBHudUpgradeRow::FadeInShare(0.6f), 1.f, 1e-4f);
-		});
-	});
 }
 
 #endif

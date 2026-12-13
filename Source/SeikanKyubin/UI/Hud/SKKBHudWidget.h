@@ -5,6 +5,7 @@
 #include "Curves/CurveFloat.h"
 #include "Score/SKKBScoreComponent.h"
 #include "UI/Hud/SKKBHudOrderFrame.h"
+#include "UI/Hud/SKKBHudRewardLight.h"
 #include "UI/Hud/SKKBHudRuleHint.h"
 #include "UI/Hud/SKKBHudToastQueue.h"
 #include "SKKBHudWidget.generated.h"
@@ -25,6 +26,7 @@ class USKKBHudWaypointLayerWidget;
 class USKKBSpeedMeterViewModel;
 class USKKBSpeedMeterWidget;
 class UViewFlowTiltBox;
+class UImage;
 class ASKKBShipPawn;
 enum class EHudSound : uint8;
 
@@ -111,6 +113,16 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudShiftCardWidget> ShiftEnd;
 
+	/**
+	 * The reward mote: the last child of the root canvas, anchored top left with alignment (1, 0.5), its head at the right end.
+	 * Its material (M_UIRewardMote) takes the scalar Aspect, its length over its height.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<UImage> Img_RewardMote;
+
+	UPROPERTY(EditAnywhere, Category="Hud|Reward")
+	FSKKBHudRewardMoteTuning RewardMote;
+
 	/** Pushed when the ship picks up a special order; its icon is the cargo's. After its dismiss the MISSION bar's hints flash. */
 	UPROPERTY(EditAnywhere, Category="Hud|Toast")
 	FSKKBHudToastMessage SpecialOrderStartToast;
@@ -128,6 +140,8 @@ private:
 	void FeedShiftCards();
 	void RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHudSound StartSound, EHudSound LandSound) const;
 	void ApplyReveal(float Reveal);
+	/** Flies the mote from the ship to the slot that waits for the flash, over the last FlightS before it. */
+	void FlyRewardMote(const FGeometry& MyGeometry, const ASKKBShipPawn* Ship) const;
 	void PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHudRuleToastFrame& Frame);
 	FSKKBHudToastMessage MakeSpecialOrderToast(const UDeliveryOrder& Order, const FText& Text) const;
 

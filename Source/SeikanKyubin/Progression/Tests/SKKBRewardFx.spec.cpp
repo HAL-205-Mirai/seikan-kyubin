@@ -298,6 +298,11 @@ void FSKKBRewardFxSpec::Define()
 			TestEqual(TEXT("rest"), SKKBRewardFx::PopStretchAt(Ship.PopDurationS, Ship), 1.f, 0.001f);
 			TestTrue(TEXT("ends after the pop"), SKKBRewardFx::ShipEndS(0.5f, Ship) >= 0.5f + Ship.PopDelayS + Ship.PopDurationS);
 		});
+
+		It("ends the helix HelixEndAfterPopS after the pop", [this]()
+		{
+			TestEqual(TEXT("helix end"), SKKBRewardFx::HelixEndS(0.5f, Ship), 0.5f + Ship.PopDelayS + Ship.HelixEndAfterPopS, 1e-5f);
+		});
 	});
 
 	Describe("the screen layer", [this]()
@@ -357,6 +362,27 @@ void FSKKBRewardFxSpec::Define()
 			HitAndSatisfy(0);
 			Fx->Advance(1.f);
 			TestEqual(TEXT("over"), Fx->GetRunCount(), 0);
+		});
+
+		It("tells the HUD how long until the helix ends and plays until then", [this]()
+		{
+			TestEqual(TEXT("no run"), Fx->GetHudFlashDelayS(), 0.f);
+			SpawnPlayerShipBesidePlanet();
+			HitAndSatisfy(0);
+			TestEqual(TEXT("before the arrival"), Fx->GetHudFlashDelayS(), UE_BIG_NUMBER);
+			if (!PlayUntilTheOrbArrives())
+			{
+				return;
+			}
+			const float HelixEndS = SKKBRewardFx::HelixEndS(*Fx->GetRuns()[0].ArrivalS, Fx->GetSettings()->Ship);
+			TestEqual(TEXT("after the arrival"), Fx->GetHudFlashDelayS(), HelixEndS - Fx->GetRuns()[0].ElapsedS, 1e-4f);
+			float LastElapsedS = 0.f;
+			for (int32 Step = 0; Step < 600 && Fx->GetRunCount() > 0; ++Step)
+			{
+				LastElapsedS = Fx->GetRuns()[0].ElapsedS;
+				Fx->Advance(Frame);
+			}
+			TestTrue(TEXT("plays until the helix ends"), LastElapsedS + Frame >= HelixEndS);
 		});
 
 		It("stops every run at once", [this]()

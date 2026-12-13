@@ -325,6 +325,21 @@ void USKKBRewardFxComponent::ArriveOrb(FSKKBRewardFxRun& Run) const
 	}
 }
 
+float USKKBRewardFxComponent::GetHudFlashDelayS() const
+{
+	if (Runs.IsEmpty())
+	{
+		return 0.f;
+	}
+	const FSKKBRewardFxRun& Latest = Runs.Last();
+	// A run without its ship or planet is removed on the next advance; until then it is one that has not arrived.
+	if (!Latest.ArrivalS || !Latest.Ship.IsValid() || !Latest.Planet.IsValid())
+	{
+		return UE_BIG_NUMBER;
+	}
+	return SKKBRewardFx::HelixEndS(*Latest.ArrivalS, Settings->Ship) - Latest.ElapsedS;
+}
+
 bool USKKBRewardFxComponent::IsRunOver(const FSKKBRewardFxRun& Run) const
 {
 	if (!Run.Ship.IsValid() || !Run.Planet.IsValid())
@@ -336,7 +351,8 @@ bool USKKBRewardFxComponent::IsRunOver(const FSKKBRewardFxRun& Run) const
 		return false;
 	}
 	const float ScreenEndS = *Run.ArrivalS + Settings->Ship.PopDelayS + SKKBRewardFx::ScreenEndAfterPopS(Settings->Screen);
-	return Run.ElapsedS >= FMath::Max(SKKBRewardFx::ShipEndS(*Run.ArrivalS, Settings->Ship), ScreenEndS);
+	const float HelixEndS = SKKBRewardFx::HelixEndS(*Run.ArrivalS, Settings->Ship);
+	return Run.ElapsedS >= FMath::Max3(SKKBRewardFx::ShipEndS(*Run.ArrivalS, Settings->Ship), ScreenEndS, HelixEndS);
 }
 
 void USKKBRewardFxComponent::ApplyShipLook()
