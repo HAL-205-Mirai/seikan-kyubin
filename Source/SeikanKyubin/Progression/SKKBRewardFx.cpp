@@ -157,4 +157,24 @@ namespace SKKBRewardFx
 	{
 		return ArrivalS + Settings.PopDelayS + FMath::Max(Settings.PopDurationS, Settings.PopFlashDurationS);
 	}
+
+	FScreenFx ScreenFxAt(const float SincePopS, const FSKKBRewardScreenSettings& Settings)
+	{
+		const FSKKBRewardScreenDimSettings& Dim = Settings.Dim;
+		const FSKKBRewardScreenWaveSettings& Wave = Settings.Wave;
+		FScreenFx Fx;
+		Fx.Dim = Dim.Amount * Envelope(SincePopS, Dim.StartS, Dim.PeakS, Dim.EndS);
+		if (SincePopS >= Wave.StartS && SincePopS <= Wave.EndS)
+		{
+			const float Travel = (SincePopS - Wave.StartS) / (Wave.EndS - Wave.StartS);
+			Fx.WaveRadius = FMath::Lerp(Wave.FromRadius, Wave.ToRadius, EaseOutCubic(Travel));
+			Fx.WaveAmount = 1.f - Travel;
+		}
+		return Fx;
+	}
+
+	float ScreenEndAfterPopS(const FSKKBRewardScreenSettings& Settings)
+	{
+		return FMath::Max(Settings.Dim.EndS, Settings.Wave.EndS);
+	}
 }

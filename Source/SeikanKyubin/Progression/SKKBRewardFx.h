@@ -4,6 +4,7 @@
 
 struct FSKKBRewardBurstSettings;
 struct FSKKBRewardOrbSettings;
+struct FSKKBRewardScreenSettings;
 struct FSKKBRewardShipSettings;
 
 /** The reward effect's geometry and timing, apart from the world, so specs can check them. Lengths in cm. */
@@ -77,4 +78,19 @@ namespace SKKBRewardFx
 
 	/** From the shot to the end of the hull's part: the pop and its flash. */
 	SEIKANKYUBIN_API float ShipEndS(float ArrivalS, const FSKKBRewardShipSettings& Settings);
+
+	/** The screen space layer's values; radii are shares of the screen height. */
+	struct FScreenFx
+	{
+		float Dim = 0.f;
+		float WaveRadius = 0.f;
+		float WaveAmount = 0.f;
+
+		bool IsActive() const { return Dim > 0.f || WaveAmount > 0.f; }
+	};
+
+	SEIKANKYUBIN_API FScreenFx ScreenFxAt(float SincePopS, const FSKKBRewardScreenSettings& Settings);
+
+	/** From the pop to the end of the screen space layer. */
+	SEIKANKYUBIN_API float ScreenEndAfterPopS(const FSKKBRewardScreenSettings& Settings);
 }

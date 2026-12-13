@@ -1,11 +1,13 @@
 #include "Progression/SKKBRewardFxComponent.h"
 
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Cargo/CargoReceiverComponent.h"
 #include "Cargo/CargoReceiverSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "Progression/SKKBProgressionComponent.h"
@@ -31,6 +33,16 @@ namespace RewardFxParams
 	const FName ViewHeightPx(TEXT("ViewHeightPx"));
 	const FName ViewOffset(TEXT("ViewOffset"));
 	const FName Arrived(TEXT("Arrived"));
+}
+
+/** The parameters the code writes to M_RewardScreen. */
+namespace RewardScreenParams
+{
+	const FName ShipUV(TEXT("ShipUV"));
+	const FName Aspect(TEXT("Aspect"));
+	const FName Dim(TEXT("Dim"));
+	const FName WaveRadius(TEXT("WaveRadius"));
+	const FName WaveAmount(TEXT("WaveAmount"));
 }
 
 namespace
@@ -165,6 +177,7 @@ void USKKBRewardFxComponent::Advance(const float DeltaS)
 		return true;
 	});
 	ApplyShipLook();
+	ApplyScreenLook();
 	if (Runs.IsEmpty())
 	{
 		SetComponentTickEnabled(false);
@@ -318,7 +331,12 @@ bool USKKBRewardFxComponent::IsRunOver(const FSKKBRewardFxRun& Run) const
 	{
 		return Run.bBurstPlayed && Run.ElapsedS >= Run.LaunchS;
 	}
-	return Run.ArrivalS && Run.ElapsedS >= SKKBRewardFx::ShipEndS(*Run.ArrivalS, Settings->Ship);
+	if (!Run.ArrivalS)
+	{
+		return false;
+	}
+	const float ScreenEndS = *Run.ArrivalS + Settings->Ship.PopDelayS + SKKBRewardFx::ScreenEndAfterPopS(Settings->Screen);
+	return Run.ElapsedS >= FMath::Max(SKKBRewardFx::ShipEndS(*Run.ArrivalS, Settings->Ship), ScreenEndS);
 }
 
 void USKKBRewardFxComponent::ApplyShipLook()
@@ -419,6 +437,78 @@ void USKKBRewardFxComponent::ClearPopStretch()
 	StretchedModel.Reset();
 }
 
+void USKKBRewardFxComponent::ApplyScreenLook()
+{
+	ASKKBShipPawn* Ship = BoundShip.Get();
+	SKKBRewardFx::FScreenFx Fx;
+	for (const FSKKBRewardFxRun& Run : Runs)
+	{
+		if (Run.Ship.Get() != Ship || !Run.ArrivalS)
+		{
+			continue;
+		}
+		const SKKBRewardFx::FScreenFx RunFx =
+			SKKBRewardFx::ScreenFxAt(Run.ElapsedS - *Run.ArrivalS - Settings->Ship.PopDelayS, Settings->Screen);
+		Fx.Dim = FMath::Max(Fx.Dim, RunFx.Dim);
+		if (RunFx.WaveAmount > 0.f)
+		{
+			// Two waves at once: the later run's wins.
+			Fx.WaveRadius = RunFx.WaveRadius;
+			Fx.WaveAmount = RunFx.WaveAmount;
+		}
+	}
+	UCameraComponent* Camera = Ship ? Ship->FindComponentByClass<UCameraComponent>() : nullptr;
+	if (!Camera || !Settings->Screen.Material || !Fx.IsActive())
+	{
+		ClearScreenLook();
+		return;
+	}
+	if (ScreenCamera.Get() != Camera)
+	{
+		ClearScreenLook();
+		if (!ScreenMaterial || ScreenMaterial->Parent != Settings->Screen.Material)
+		{
+			ScreenMaterial = UMaterialInstanceDynamic::Create(Settings->Screen.Material, this);
+		}
+		Camera->PostProcessSettings.AddBlendable(ScreenMaterial, 1.f);
+		ScreenCamera = Camera;
+	}
+	SetScreenParameters(*Ship, Fx);
+}
+
+void USKKBRewardFxComponent::SetScreenParameters(const ASKKBShipPawn& Ship, const SKKBRewardFx::FScreenFx& Fx) const
+{
+	FVector2D ShipUV(0.5, 0.5);
+	float Aspect = 16.f / 9.f;
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	int32 Width = 0;
+	int32 Height = 0;
+	if (Player)
+	{
+		Player->GetViewportSize(Width, Height);
+	}
+	FVector2D ShipPx;
+	if (Height > 0 && Player->ProjectWorldLocationToScreen(Ship.GetActorLocation(), ShipPx))
+	{
+		ShipUV = ShipPx / FVector2D(Width, Height);
+		Aspect = static_cast<float>(Width) / Height;
+	}
+	ScreenMaterial->SetVectorParameterValue(RewardScreenParams::ShipUV, FLinearColor(ShipUV.X, ShipUV.Y, 0.f, 0.f));
+	ScreenMaterial->SetScalarParameterValue(RewardScreenParams::Aspect, Aspect);
+	ScreenMaterial->SetScalarParameterValue(RewardScreenParams::Dim, Fx.Dim);
+	ScreenMaterial->SetScalarParameterValue(RewardScreenParams::WaveRadius, Fx.WaveRadius);
+	ScreenMaterial->SetScalarParameterValue(RewardScreenParams::WaveAmount, Fx.WaveAmount);
+}
+
+void USKKBRewardFxComponent::ClearScreenLook()
+{
+	if (UCameraComponent* Camera = ScreenCamera.Get())
+	{
+		Camera->PostProcessSettings.RemoveBlendable(ScreenMaterial);
+	}
+	ScreenCamera.Reset();
+}
+
 void USKKBRewardFxComponent::StopAll()
 {
 	for (const FSKKBRewardFxRun& Run : Runs)
@@ -431,6 +521,7 @@ void USKKBRewardFxComponent::StopAll()
 	Runs.Reset();
 	ClearHullGlow();
 	ClearPopStretch();
+	ClearScreenLook();
 	SetComponentTickEnabled(false);
 }
 
@@ -446,6 +537,7 @@ void USKKBRewardFxComponent::BindToShip(ASKKBShipPawn* Ship)
 	}
 	ClearHullGlow();
 	ClearPopStretch();
+	ClearScreenLook();
 	BoundShip = Ship;
 	if (Ship)
 	{

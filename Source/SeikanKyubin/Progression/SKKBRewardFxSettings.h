@@ -6,6 +6,7 @@
 #include "SKKBRewardFxSettings.generated.h"
 
 class UCameraShakeBase;
+class UMaterialInterface;
 class UNiagaraSystem;
 
 /** The planet's burst. Times count from the shot that satisfied the planet. */
@@ -179,6 +180,63 @@ struct FSKKBRewardShipSettings
 	float ShakeScale = 1.f;
 };
 
+/** Everything outside a hole around the ship darkens and loses colour around the pop. Times count from the pop. */
+USTRUCT(BlueprintType)
+struct FSKKBRewardScreenDimSettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Dim", meta = (Units = "s"))
+	float StartS = -3.f / 60.f;
+
+	UPROPERTY(EditAnywhere, Category = "Dim", meta = (Units = "s"))
+	float PeakS = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Dim", meta = (Units = "s"))
+	float EndS = 6.f / 60.f;
+
+	UPROPERTY(EditAnywhere, Category = "Dim", meta = (ClampMin = "0", ClampMax = "1"))
+	float Amount = 0.6f;
+};
+
+/** A refracting band that travels out from the ship and fades. Radii are shares of the screen height. */
+USTRUCT(BlueprintType)
+struct FSKKBRewardScreenWaveSettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Wave", meta = (Units = "s"))
+	float StartS = 1.f / 60.f;
+
+	UPROPERTY(EditAnywhere, Category = "Wave", meta = (Units = "s"))
+	float EndS = 22.f / 60.f;
+
+	UPROPERTY(EditAnywhere, Category = "Wave", meta = (ClampMin = "0"))
+	float FromRadius = 0.05f;
+
+	UPROPERTY(EditAnywhere, Category = "Wave", meta = (ClampMin = "0"))
+	float ToRadius = 0.95f;
+};
+
+/**
+ * The screen space layer at the pop, a post-process material on the player ship's camera. The material's own
+ * parameters hold its shape; these hold its timing and strength. No material: no layer.
+ */
+USTRUCT(BlueprintType)
+struct FSKKBRewardScreenSettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Screen")
+	TObjectPtr<UMaterialInterface> Material;
+
+	UPROPERTY(EditAnywhere, Category = "Screen")
+	FSKKBRewardScreenDimSettings Dim;
+
+	UPROPERTY(EditAnywhere, Category = "Screen")
+	FSKKBRewardScreenWaveSettings Wave;
+};
+
 /** The unlock and upgrade reward effect: planet burst, orb to the ship, collection and pop. */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API USKKBRewardFxSettings : public UDataAsset
@@ -213,4 +271,7 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Timing")
 	FSKKBRewardShipSettings Ship;
+
+	UPROPERTY(EditAnywhere, Category = "Screen")
+	FSKKBRewardScreenSettings Screen;
 };

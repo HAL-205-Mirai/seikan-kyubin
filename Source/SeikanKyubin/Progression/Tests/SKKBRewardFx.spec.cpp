@@ -1,7 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Cargo/CargoReceiverComponent.h"
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Ship/SKKBShipPawn.h"
@@ -297,6 +300,26 @@ void FSKKBRewardFxSpec::Define()
 		});
 	});
 
+	Describe("the screen layer", [this]()
+	{
+		It("stays off outside its window, darkens most at the pop and widens the wave as it fades", [this]()
+		{
+			const FSKKBRewardScreenSettings Screen;
+			TestFalse(TEXT("off before"), SKKBRewardFx::ScreenFxAt(Screen.Dim.StartS - Frame, Screen).IsActive());
+			TestEqual(TEXT("dim peak at the pop"), SKKBRewardFx::ScreenFxAt(Screen.Dim.PeakS, Screen).Dim, Screen.Dim.Amount, 0.001f);
+			const float Early = FMath::Lerp(Screen.Wave.StartS, Screen.Wave.EndS, 0.25f);
+			const float Late = FMath::Lerp(Screen.Wave.StartS, Screen.Wave.EndS, 0.75f);
+			const SKKBRewardFx::FScreenFx EarlyFx = SKKBRewardFx::ScreenFxAt(Early, Screen);
+			const SKKBRewardFx::FScreenFx LateFx = SKKBRewardFx::ScreenFxAt(Late, Screen);
+			TestTrue(TEXT("wave inside its radii"), EarlyFx.WaveRadius > Screen.Wave.FromRadius && LateFx.WaveRadius < Screen.Wave.ToRadius);
+			TestTrue(TEXT("wave widens"), LateFx.WaveRadius > EarlyFx.WaveRadius);
+			TestTrue(TEXT("wave fades"), LateFx.WaveAmount < EarlyFx.WaveAmount && LateFx.WaveAmount > 0.f);
+			const float End = SKKBRewardFx::ScreenEndAfterPopS(Screen);
+			TestTrue(TEXT("ends after both"), End >= Screen.Dim.EndS && End >= Screen.Wave.EndS);
+			TestFalse(TEXT("off after"), SKKBRewardFx::ScreenFxAt(End + Frame, Screen).IsActive());
+		});
+	});
+
 	Describe("the component", [this]()
 	{
 		BeforeEach([this]()
@@ -409,6 +432,37 @@ void FSKKBRewardFxSpec::Define()
 				FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), TEXT("User.CmPerPxPerCm")));
 			TestTrue(TEXT("camera offset"), FVector(Offset).Equals(ExpectedOffset, 1.f));
 			TestTrue(TEXT("pixel scale from the camera"), FMath::IsNearlyEqual(CmPerPxPerCm, ExpectedCmPerPxPerCm, 1e-6f));
+		});
+
+		It("puts its screen material on the player ship's camera for the pop and gives the camera back after", [this]()
+		{
+			USKKBRewardFxSettings* Settings = NewObject<USKKBRewardFxSettings>(GetTransientPackage());
+			Settings->Screen.Material = UMaterial::GetDefaultMaterial(MD_PostProcess);
+			Fx->SetSettings(Settings);
+			ASKKBShipPawn* PlayerShip = SpawnPlayerShipBesidePlanet();
+			const UCameraComponent* Camera = PlayerShip->FindComponentByClass<UCameraComponent>();
+			const auto Blendables = [Camera]() -> const TArray<FWeightedBlendable>& { return Camera->PostProcessSettings.WeightedBlendables.Array; };
+			if (!TestNotNull(TEXT("ship camera"), Camera) || !PlayUntilTheOrbArrives())
+			{
+				return;
+			}
+			const float PopS = *Fx->GetRuns()[0].ArrivalS + Settings->Ship.PopDelayS;
+			while (Fx->GetRunCount() > 0 && Fx->GetRuns()[0].ElapsedS < PopS)
+			{
+				Fx->Advance(Frame);
+			}
+			const UMaterialInstanceDynamic* Added = Blendables().Num() == 1 ? Cast<UMaterialInstanceDynamic>(Blendables()[0].Object) : nullptr;
+			if (TestNotNull(TEXT("screen material on the camera at the pop"), Added))
+			{
+				TestEqual(TEXT("its parent"), Added->Parent.Get(), Settings->Screen.Material.Get());
+				TestEqual(TEXT("full weight"), Blendables()[0].Weight, 1.f);
+			}
+			for (int32 Step = 0; Step < 120 && Fx->GetRunCount() > 0; ++Step)
+			{
+				Fx->Advance(Frame);
+			}
+			TestEqual(TEXT("run over"), Fx->GetRunCount(), 0);
+			TestEqual(TEXT("camera given back"), Blendables().Num(), 0);
 		});
 	});
 }

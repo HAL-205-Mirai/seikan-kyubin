@@ -7,7 +7,9 @@
 
 class APlanet;
 class ASKKBShipPawn;
+class UCameraComponent;
 class UCargoReceiverComponent;
+class UMaterialInstanceDynamic;
 class UNiagaraComponent;
 class UNiagaraSystem;
 class UPrimitiveComponent;
@@ -79,6 +81,10 @@ private:
 	void SetHullGlowData(const SKKBRewardFx::FHullGlow& Glow) const;
 	void ApplyPopStretch(ASKKBShipPawn& Ship, float Stretch);
 	void ClearPopStretch();
+	void ApplyScreenLook();
+	void SetScreenParameters(const ASKKBShipPawn& Ship, const SKKBRewardFx::FScreenFx& Fx) const;
+	/** Takes the screen material off the camera; the camera's other blendables stay as they were. */
+	void ClearScreenLook();
 	void BindToShip(ASKKBShipPawn* Ship);
 
 	UFUNCTION()
@@ -95,6 +101,12 @@ private:
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> LitParts;
 	TWeakObjectPtr<ASKKBShipPawn> BoundShip;
 	TWeakObjectPtr<USceneComponent> StretchedModel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> ScreenMaterial;
+
+	/** The camera that holds ScreenMaterial now; unset while the layer is off. */
+	TWeakObjectPtr<UCameraComponent> ScreenCamera;
 	FVector ModelRestScale = FVector::OneVector;
 	FDelegateHandle SatisfiedHandle;
 };
