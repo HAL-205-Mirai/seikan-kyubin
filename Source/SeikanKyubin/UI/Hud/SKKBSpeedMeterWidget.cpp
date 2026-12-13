@@ -30,28 +30,39 @@ void USKKBSpeedMeterWidget::SetSpeedMs(float InSpeedMs)
 	SpeedMs = FMath::Max(InSpeedMs, 0.f);
 }
 
-float USKKBSpeedMeterWidget::GetDialSpeed01() const
+void USKKBSpeedMeterWidget::SetCruiseCapMs(float InCruiseCapMs)
 {
-	return DialMaxSpeedMs > 0.f ? FMath::Clamp(SpeedMs / DialMaxSpeedMs, 0.f, 1.f) : 0.f;
+	CruiseCapMs = FMath::Max(InCruiseCapMs, 1.f);
+}
+
+void USKKBSpeedMeterWidget::SetBoostCapMs(float InBoostCapMs)
+{
+	BoostCapMs = FMath::Max(InBoostCapMs, 1.f);
 }
 
 void USKKBSpeedMeterWidget::ApplyDialSpeed(float DeltaSeconds)
 {
+	DialLook = SKKBSpeedMeterMotion::DialLook(SpeedMs, CruiseCapMs, BoostCapMs, ExpresswayTopSpeedMs);
+	const float ImpulseStartMs = CruiseCapMs * DialImpulseStartShare;
+	DialImpulse01 = SKKBSpeedMeterMotion::Impulse01(SpeedMs, ImpulseStartMs + DialImpulseRampMs, DialImpulseRampMs);
 	UMaterialInstanceDynamic* Ring = Img_DialSpeed->GetDynamicMaterial();
 	if (!Ring)
 	{
 		return;
 	}
-	const float OverSpeed01 = SKKBSpeedMeterMotion::OverSpeed01(SpeedMs, DialMaxSpeedMs, DialOverSpeedMs);
+	const float OverSpeed01 = SKKBSpeedMeterMotion::OverSpeed01(SpeedMs, BoostCapMs, BoostCapMs + DialOverSpeedAboveBoostMs);
 	const float ScrollSpeed = FMath::Lerp(Motion.DialImpulseScrollSpeed, Motion.DialImpulseScrollSpeedOver, OverSpeed01);
 	DialImpulsePhase = FMath::Frac(DialImpulsePhase + ScrollSpeed * DeltaSeconds);
 
-	const float OverSpeedColour01 = SKKBSpeedMeterMotion::Impulse01(SpeedMs, DialMaxSpeedMs + DialImpulseRampMs, DialImpulseRampMs);
-	const FLinearColor FillColour = FMath::Lerp(GetBarLevelColour(0), GetBarLevelColour(BarLevelColours.Num() - 1), OverSpeedColour01);
-
-	Ring->SetScalarParameterValue(TEXT("Speed01"), GetDialSpeed01());
-	Ring->SetScalarParameterValue(TEXT("Impulse"), SKKBSpeedMeterMotion::Impulse01(SpeedMs, DialMaxSpeedMs, DialImpulseRampMs));
-	Ring->SetVectorParameterValue(TEXT("FillColor"), FillColour);
+	Ring->SetScalarParameterValue(TEXT("Speed01"), DialLook.SegmentFill01);
+	Ring->SetScalarParameterValue(TEXT("Impulse"), DialImpulse01);
+	Ring->SetVectorParameterValue(TEXT("FillColor"), GetBarLevelColour(DialLook.Segment));
+	Ring->SetVectorParameterValue(TEXT("BackColor"), DialLook.bHasBack ? GetBarLevelColour(DialLook.Segment - 1) : FLinearColor::Transparent);
+	Ring->SetScalarParameterValue(TEXT("HasBack"), DialLook.bHasBack ? 1.f : 0.f);
+	Ring->SetScalarParameterValue(TEXT("Rainbow"), DialLook.bRainbow ? 1.f : 0.f);
+	Ring->SetScalarParameterValue(TEXT("RainbowScrollSpeed"), Motion.RainbowScrollSpeed);
+	Ring->SetScalarParameterValue(TEXT("RainbowRepeat"), Motion.RainbowRepeat);
+	Ring->SetScalarParameterValue(TEXT("RainbowSaturation"), Motion.RainbowSaturation);
 	Ring->SetScalarParameterValue(TEXT("ImpulsePhase"), DialImpulsePhase);
 	Ring->SetScalarParameterValue(TEXT("ImpulseCount"), Motion.DialImpulseCount);
 	Ring->SetScalarParameterValue(TEXT("HeadFade"), Motion.DialHeadFade);

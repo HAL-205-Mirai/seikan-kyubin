@@ -3,6 +3,7 @@
 #include "Audio/SKKBHudSfx.h"
 #include "Engine/Texture2D.h"
 #include "Flight/Game/SKKBGameState.h"
+#include "FlightControlMath.h"
 #include "HAL/IConsoleManager.h"
 #include "UObject/UObjectIterator.h"
 #include "GameRound/GameRoundClockComponent.h"
@@ -161,6 +162,8 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		return;
 	}
 	SpeedMeterViewModel->SetSpeedMs(Ship->GetTelemetry().SpeedMs);
+	const FFlightControlParams& Control = Ship->GetControlParams();
+	SpeedMeterViewModel->SetSpeedCaps(Control.TopSpeed, static_cast<float>(FlightControlMath::SpeedLimit(true, Control)));
 	SpeedMeterViewModel->SetBurning(Ship->GetTelemetry().bAfterburner);
 	SpeedMeterViewModel->SetDrift01(Ship->GetTelemetry().DriftCharge);
 	if (USKKBScoreComponent* ScoreComponent = Ship->GetScoreComponent())

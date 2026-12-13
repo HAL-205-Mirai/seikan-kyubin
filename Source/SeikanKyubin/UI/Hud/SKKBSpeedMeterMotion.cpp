@@ -16,10 +16,27 @@ namespace
 	constexpr float RainbowFrom01 = 0.99f;
 }
 
-FSKKBDriftLook SKKBSpeedMeterMotion::DriftLook(float Displayed01)
+FSKKBRoundLook SKKBSpeedMeterMotion::DialLook(float SpeedMs, float CruiseCapMs, float BoostCapMs, float ExpresswayTopSpeedMs)
+{
+	constexpr int32 LastRound = 2;
+	const float RoundEnds[LastRound + 1] = { CruiseCapMs, BoostCapMs, ExpresswayTopSpeedMs };
+	FSKKBRoundLook Look;
+	while (Look.Segment < LastRound && SpeedMs >= RoundEnds[Look.Segment])
+	{
+		++Look.Segment;
+	}
+	const float RoundStart = Look.Segment > 0 ? RoundEnds[Look.Segment - 1] : 0.f;
+	const float RoundLength = FMath::Max(RoundEnds[Look.Segment] - RoundStart, 1.f);
+	Look.SegmentFill01 = FMath::Clamp((SpeedMs - RoundStart) / RoundLength, 0.f, 1.f);
+	Look.bHasBack = Look.Segment >= 1;
+	Look.bRainbow = Look.Segment == LastRound && Look.SegmentFill01 >= RainbowFrom01;
+	return Look;
+}
+
+FSKKBRoundLook SKKBSpeedMeterMotion::DriftLook(float Displayed01)
 {
 	const float Scaled = FMath::Clamp(Displayed01, 0.f, 1.f) * DriftChargeLevelCount;
-	FSKKBDriftLook Look;
+	FSKKBRoundLook Look;
 	Look.Segment = FMath::Min(FMath::FloorToInt(Scaled + 1e-4f), DriftChargeLevelCount - 1);
 	Look.SegmentFill01 = FMath::Clamp(Scaled - Look.Segment, 0.f, 1.f);
 	Look.bHasBack = Look.Segment >= 1;

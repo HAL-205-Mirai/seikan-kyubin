@@ -62,7 +62,7 @@ struct SEIKANKYUBIN_API FSKKBSpeedMeterMotionParams
 
 	/** Colour strength of the rainbow: 1 is full colour, 0 is white; read by the fill material. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float RainbowSaturation = 0.45f;
+	float RainbowSaturation = 0.65f;
 
 	/** Tail of an impulse band, as a share of the spacing between two bands; read by the ring material. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Speed Meter|Motion", meta = (ClampMin = "0.001", ClampMax = "1.0"))
@@ -93,14 +93,14 @@ struct SEIKANKYUBIN_API FSKKBSpeedMeterMotionParams
 	float DriftStarSize = 1.f;
 };
 
-/** Which drift level the strip fills and how far. */
-struct FSKKBDriftLook
+/** Which round a drawn level fills and how far: the drift strip's charge levels, the dial's speed rounds. */
+struct FSKKBRoundLook
 {
-	/** Index of the filling level's colour. */
+	/** Index of the filling round's colour. */
 	int32 Segment = 0;
-	/** Fill of the current level, 0..1. */
+	/** Fill of the current round, 0..1. */
 	float SegmentFill01 = 0.f;
-	/** True when a full lower level stays behind the filling one. */
+	/** True when a full lower round stays behind the filling one. */
 	bool bHasBack = false;
 	bool bRainbow = false;
 };
@@ -141,7 +141,10 @@ namespace SKKBSpeedMeterMotion
 	SEIKANKYUBIN_API float Pulse01(float Seconds, float Hz, const FSKKBSpeedMeterMotionParams& Params);
 
 	/** Splits the drift strip value (0..1 over all charge levels) into the filling level and its fill. */
-	SEIKANKYUBIN_API FSKKBDriftLook DriftLook(float Displayed01);
+	SEIKANKYUBIN_API FSKKBRoundLook DriftLook(float Displayed01);
+
+	/** Splits the speed into the dial's rounds: 0 to the cruise cap, to the boost cap, to the expressway top speed. */
+	SEIKANKYUBIN_API FSKKBRoundLook DialLook(float SpeedMs, float CruiseCapMs, float BoostCapMs, float ExpresswayTopSpeedMs);
 
 	/** Moves a displayed value toward its target; a displayed value below 0 snaps to the target. */
 	SEIKANKYUBIN_API float Approach(float Displayed, float Target, float DeltaSeconds, float InterpSpeed);

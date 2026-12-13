@@ -27,6 +27,12 @@ void USKKBSpeedMeterViewModel::SetDrift01(float InDrift01)
 	UE_MVVM_SET_PROPERTY_VALUE(Drift01, FMath::Clamp(InDrift01, 0.f, 1.f));
 }
 
+void USKKBSpeedMeterViewModel::SetSpeedCaps(float InCruiseCapMs, float InBoostCapMs)
+{
+	UE_MVVM_SET_PROPERTY_VALUE(CruiseCapMs, InCruiseCapMs);
+	UE_MVVM_SET_PROPERTY_VALUE(BoostCapMs, InBoostCapMs);
+}
+
 void USKKBSpeedMeterViewModel::SetBurning(bool bInBurning)
 {
 	UE_MVVM_SET_PROPERTY_VALUE(bBurning, bInBurning);
