@@ -111,6 +111,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Size", meta = (ClampMin = "0.01", ClampMax = "1"))
 	float FillRatio = 0.8f;
 
+	/** Past this many held cargo, the cargo keep their size and the ring grows thicker instead, like an asteroid belt. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Size", meta = (ClampMin = "1"))
+	int32 ShrinkStopCount = 60;
+
+	/** Added to HeightRangeCm for each further ShrinkStopCount cargo held. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Size", meta = (ClampMin = "0", Units = "cm"))
+	float ThicknessPerExtraRingCm = 30.f;
+
 	/**
 	 * How fast the ring's centre swings back to its attach point, as on a damped spring hung from the ship. The centre
 	 * keeps its own velocity when the ship's changes: it falls behind a ship that speeds up, runs ahead of one that
@@ -198,7 +206,10 @@ public:
 	int32 GetHeldCount() const { return Slots.Num(); }
 
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
-	int32 GetCapacity() const { return GetTuning().Capacity; }
+	int32 GetCapacity() const { return UpgradedCapacity > 0 ? UpgradedCapacity : GetTuning().Capacity; }
+
+	/** Replaces the tuning's Capacity (the ship's PickupRange upgrade); 0 goes back to it. Held cargo past it stay. */
+	void SetUpgradedCapacity(int32 InCapacity) { UpgradedCapacity = InCapacity; }
 
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
 	bool IsFull() const { return Slots.Num() >= GetCapacity(); }
@@ -270,9 +281,13 @@ private:
 	double SelfSpinClockS = 0.0;
 	float SpinDeg = 0.f;
 	float RespaceElapsedS = 0.f;
-	/** One cargo's share of the ring before and after the last count change: 1 / count, and 0 for an empty ring. */
+	/** One cargo's share of the ring before and after the last count change: 1 / count (at most ShrinkStopCount), and 0 for an empty ring. */
 	float FromArcShare = 0.f;
 	float ToArcShare = 0.f;
+	/** The height range's widening before and after the last count change (ShrinkStopCount, ThicknessPerExtraRingCm). */
+	float FromExtraThicknessCm = 0.f;
+	float ToExtraThicknessCm = 0.f;
+	int32 UpgradedCapacity = 0;
 	FRandomStream PlaceStream;
 
 	bool bLocked = false;

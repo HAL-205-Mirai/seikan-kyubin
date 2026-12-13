@@ -72,6 +72,16 @@ public:
 	const FFlightBodyParams& GetBodyParams() const;
 	const FFlightControlParams& GetControlParams() const;
 
+	/** The active tuning without SetControlScale: the level-0 ship the chase camera and speed effects measure against. */
+	const FFlightControlParams& GetUnscaledControlParams() const;
+
+	/**
+	 * Multiplies the active tuning's TopSpeed, its AfterburnerMultiplier, and its TurnRate and PitchRate, for every
+	 * reader of GetControlParams; 1 leaves a value as the tuning has it. Acceleration and Deceleration follow both speed
+	 * scales, DriftMaxSpeed and DriftBoostSpeed follow the top speed scale. The tuning asset is never written.
+	 */
+	void SetControlScale(float InTopSpeedScale, float InAfterburnerScale, float InTurnScale);
+
 	/** The control tuning flown this frame: the active one with UFlightPlayerSettings applied. */
 	UFUNCTION(BlueprintPure, Category = "Flight")
 	void GetEffectiveControlParams(FFlightControlParams& OutControl) const;
@@ -286,6 +296,11 @@ private:
 
 	FFlightBodyParams DefaultBodyParams;
 	FFlightControlParams DefaultControlParams;
+	float TopSpeedScale = 1.f;
+	float AfterburnerScale = 1.f;
+	float TurnScale = 1.f;
+	/** What GetControlParams returns while a scale is on. */
+	mutable FFlightControlParams ScaledControlParams;
 	FFlightPilot Pilot;
 	FFlightVisualTilt Tilt;
 	FFlightTelemetry Telemetry;

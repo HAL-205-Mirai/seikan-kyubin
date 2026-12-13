@@ -30,12 +30,21 @@ public:
 	UOrderDirectorComponent();
 
 	void SetConfig(UOrderDirectorConfig* InConfig) { Config = InConfig; }
+	const UOrderDirectorConfig* GetConfig() const { return Config; }
 
 	/** Adds the orders every system of Config lacks, when the round is in play and no order is carried; the number added. */
 	int32 TryOfferOrders();
 
 	/** The capturable planets of the world, those of PickupSystem without an offered pickup apart, and whether a shooting gate is registered. */
 	FOrderCandidates CollectCandidates(const UOrderBoardComponent& Board, const UStellarSystemDefinition& PickupSystem) const;
+
+	/**
+	 * A cargo that was just unlocked: among the offered orders picked up in a system with a strategy of Cargo, the one
+	 * whose pickup planet is nearest to ShipLocation is withdrawn and that system offers a new order at once, also while
+	 * an order is carried. Cargo's entries are drawn first until one order of it is offered. False when no order was
+	 * replaced; the next order of a system that has Cargo is then the first of it.
+	 */
+	bool ReplaceNearestOffer(const UCargoTypeDefinition& Cargo, const FVector& ShipLocation);
 
 protected:
 	virtual void BeginPlay() override;
@@ -52,12 +61,21 @@ private:
 	 */
 	TArray<FOrderChoice> PickOrderChoices(const FOrderCandidates& Candidates, const FSystemOrderSettings& Settings) const;
 
+	/** False for a cargo the owner's progression component keeps locked; true without that component. */
+	bool IsCargoOffered(const UCargoTypeDefinition* Cargo) const;
+	void HandleCargoUnlocked(const UCargoTypeDefinition& Cargo);
+	void HandleProgressionChanged();
+
 	void WarnNoSystemsOnce();
 	void WarnNoDraftOnce(const UStellarSystemDefinition& System, int32 PickupCount);
 
 	/** The systems and their strategies; without it no order is offered. */
 	UPROPERTY(EditDefaultsOnly, Category = "Delivery")
 	TObjectPtr<UOrderDirectorConfig> Config;
+
+	/** The unlocked cargo whose first order is still to be offered. */
+	UPROPERTY(Transient)
+	TObjectPtr<const UCargoTypeDefinition> ForcedCargo;
 
 	FRandomStream Stream;
 	bool bOfferedFirstOrder = false;

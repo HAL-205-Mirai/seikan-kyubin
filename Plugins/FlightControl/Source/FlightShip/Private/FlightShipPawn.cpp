@@ -74,9 +74,38 @@ const FFlightBodyParams& AFlightShipPawn::GetBodyParams() const
 	return Tuning ? Tuning->Body : DefaultBodyParams;
 }
 
-const FFlightControlParams& AFlightShipPawn::GetControlParams() const
+const FFlightControlParams& AFlightShipPawn::GetUnscaledControlParams() const
 {
 	return Tuning ? Tuning->Control : DefaultControlParams;
+}
+
+const FFlightControlParams& AFlightShipPawn::GetControlParams() const
+{
+	const FFlightControlParams& Base = GetUnscaledControlParams();
+	if (TopSpeedScale == 1.f && AfterburnerScale == 1.f && TurnScale == 1.f)
+	{
+		return Base;
+	}
+	// ponytail: copied on every call while a scale is on, so a live tuning edit still shows; cache it if a profile shows the copy.
+	ScaledControlParams = Base;
+	ScaledControlParams.TopSpeed *= TopSpeedScale;
+	ScaledControlParams.AfterburnerMultiplier *= AfterburnerScale;
+	ScaledControlParams.TurnRate *= TurnScale;
+	ScaledControlParams.PitchRate *= TurnScale;
+	// The throttle reaches the higher cap in the level-0 time, and a drift keeps its share of the cap.
+	const float SpeedCapScale = TopSpeedScale * AfterburnerScale;
+	ScaledControlParams.Acceleration *= SpeedCapScale;
+	ScaledControlParams.Deceleration *= SpeedCapScale;
+	ScaledControlParams.DriftMaxSpeed *= TopSpeedScale;
+	ScaledControlParams.DriftBoostSpeed *= TopSpeedScale;
+	return ScaledControlParams;
+}
+
+void AFlightShipPawn::SetControlScale(const float InTopSpeedScale, const float InAfterburnerScale, const float InTurnScale)
+{
+	TopSpeedScale = InTopSpeedScale;
+	AfterburnerScale = InAfterburnerScale;
+	TurnScale = InTurnScale;
 }
 
 void AFlightShipPawn::GetEffectiveControlParams(FFlightControlParams& OutControl) const
@@ -812,9 +841,13 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	// free look here. Its FOV widens with the speed rather than with the lit afterburner.
 	UFlightChaseArmComponent* ChaseArm = Cast<UFlightChaseArmComponent>(SpringArm);
 	const bool bChase = C.bChaseCamera && ChaseArm;
+	// The view measures speed against the unscaled cap, so a ship flying faster than level 0 shows a wider view.
+	FFlightControlParams CameraControl = C;
+	CameraControl.TopSpeed = GetUnscaledControlParams().TopSpeed;
+	CameraControl.AfterburnerMultiplier = GetUnscaledControlParams().AfterburnerMultiplier;
 	if (ChaseArm)
 	{
-		ChaseArm->SetChase(bChase, P, C, FreeLook);
+		ChaseArm->SetChase(bChase, P, CameraControl, FreeLook);
 		ChaseArm->SetInertiaBlocked(IsCameraInertiaBlocked());
 		ChaseArm->SetFramingHeld(IsCameraFramingHeld());
 		ChaseArm->SetFOVInputs(Camera, OverrideFOV);
@@ -828,7 +861,7 @@ void AFlightShipPawn::ApplyFlightCamera(float DeltaSeconds, const FFlightBodyPar
 	}
 	if (!bChase)
 	{
-		Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, C, OverrideFOV));
+		Camera->SetFieldOfView(FlightLookMath::UpdateFOV(Camera->FieldOfView, bAfterburner, DeltaSeconds, CameraControl, OverrideFOV));
 	}
 	// The camera's roll is its own relative roll. FRotator roll + is clockwise looking forward, i.e. the camera's
 	// right side down for a right turn — the same sense as CameraRollDeg; it is FlightVisualTilt's quaternion form

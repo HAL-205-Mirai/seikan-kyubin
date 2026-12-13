@@ -33,6 +33,7 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "Physics/Experimental/PhysScene_Chaos.h"
 #include "PBDRigidsSolver.h"
+#include "Progression/SKKBProgressionComponent.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBPlanetContact.h"
 #include "Ship/SKKBShipContactCallback.h"
@@ -240,6 +241,25 @@ void ASKKBShipPawn::BeginPlay()
 	RefreshWorldBoundary();
 	SpawnCargoRing();
 	SpawnTransform = GetActorTransform();
+	Progression = USKKBProgressionComponent::Get(this);
+	if (Progression.IsValid())
+	{
+		Progression->OnProgressionChanged.AddUObject(this, &ASKKBShipPawn::ApplyProgression);
+		ApplyProgression();
+	}
+}
+
+void ASKKBShipPawn::ApplyProgression()
+{
+	if (const USKKBProgressionComponent* Round = Progression.Get())
+	{
+		SetControlScale(Round->GetUpgradeValue(EShipUpgrade::MaxSpeed, 1.f), Round->GetUpgradeValue(EShipUpgrade::Afterburner, 1.f),
+			Round->GetUpgradeValue(EShipUpgrade::Turning, 1.f));
+		if (CargoRing)
+		{
+			CargoRing->SetUpgradedCapacity(Round->GetCargoCapacity(0));
+		}
+	}
 }
 
 void ASKKBShipPawn::ResetToSpawn()
@@ -1029,7 +1049,8 @@ void ASKKBShipPawn::PickUpCargoInSphere()
 	{
 		return;
 	}
-	const float TunedRadiusCm = CargoRing->GetTuning().PickupRadiusCm;
+	const float BaseRadiusCm = CargoRing->GetTuning().PickupRadiusCm;
+	const float TunedRadiusCm = Progression.IsValid() ? Progression->GetUpgradeValue(EShipUpgrade::PickupRange, BaseRadiusCm) : BaseRadiusCm;
 	if (PickupSphere->GetUnscaledSphereRadius() != TunedRadiusCm)
 	{
 		PickupSphere->SetSphereRadius(TunedRadiusCm);

@@ -16,7 +16,9 @@
 #include "GameFramework/WorldSettings.h"
 #include "GameRound/GameRoundClockComponent.h"
 #include "GameRound/SKKBGameRoundSettings.h"
+#include "Components/SphereComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "Progression/SKKBProgressionComponent.h"
 #include "TimerManager.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
@@ -244,6 +246,45 @@ void FSKKBRoundResetSpec::Define()
 			TestEqual(TEXT("held"), Ring->GetHeldCount(), 0);
 			TestFalse(TEXT("unlocked"), Ring->IsLocked());
 		});
+	});
+
+	It("flies the ship with the round's upgrades, and the round's reset takes them away", [this]()
+	{
+		if (!SpawnPlayWorld())
+		{
+			return;
+		}
+		USKKBProgressionComponent* Progression = GameState->GetProgression();
+		UShipUpgradeDefinition* Upgrades = NewObject<UShipUpgradeDefinition>(GameState);
+		Progression->SetUpgrades(Upgrades);
+		const FFlightControlParams Base = Ship->GetControlParams();
+		const USphereComponent* PickupSphere = Cast<USphereComponent>(Ship->GetDefaultSubobjectByName(TEXT("PickupSphere")));
+		if (!TestNotNull(TEXT("pickup sphere"), PickupSphere))
+		{
+			return;
+		}
+
+		Progression->RaiseLevel(EShipUpgrade::MaxSpeed);
+		Progression->RaiseLevel(EShipUpgrade::Afterburner);
+		Progression->RaiseLevel(EShipUpgrade::Turning);
+		Progression->RaiseLevel(EShipUpgrade::PickupRange);
+		Progression->RaiseLevel(EShipUpgrade::PickupRange);
+		TestEqual(TEXT("TopSpeed"), Ship->GetControlParams().TopSpeed, Base.TopSpeed * Upgrades->TopSpeedScale[0]);
+		TestEqual(TEXT("AfterburnerMultiplier"), Ship->GetControlParams().AfterburnerMultiplier,
+			Base.AfterburnerMultiplier * Upgrades->AfterburnerScale[0]);
+		TestEqual(TEXT("TurnRate"), Ship->GetControlParams().TurnRate, Base.TurnRate * Upgrades->TurnRateScale[0]);
+		TestEqual(TEXT("PitchRate"), Ship->GetControlParams().PitchRate, Base.PitchRate * Upgrades->TurnRateScale[0]);
+		static_cast<AActor*>(Ship)->Tick(0.01f);
+		TestEqual(TEXT("pickup radius at level 2"), PickupSphere->GetUnscaledSphereRadius(), Upgrades->PickupRadiusCm[1]);
+		TestEqual(TEXT("cargo capacity at level 2"), Ship->GetCargoRing()->GetCapacity(), Upgrades->CargoCapacity[1]);
+
+		GameState->ResetRound();
+		TestEqual(TEXT("level after the reset"), Progression->GetLevel(EShipUpgrade::MaxSpeed), 0);
+		TestEqual(TEXT("TopSpeed after the reset"), Ship->GetControlParams().TopSpeed, Base.TopSpeed);
+		TestEqual(TEXT("TurnRate after the reset"), Ship->GetControlParams().TurnRate, Base.TurnRate);
+		static_cast<AActor*>(Ship)->Tick(0.01f);
+		TestEqual(TEXT("pickup radius after the reset"), PickupSphere->GetUnscaledSphereRadius(), Ship->GetCargoRing()->GetTuning().PickupRadiusCm);
+		TestEqual(TEXT("cargo capacity after the reset"), Ship->GetCargoRing()->GetCapacity(), Ship->GetCargoRing()->GetTuning().Capacity);
 	});
 
 	It("ends the round's orders, cargo, score and slow motion, puts the ship back at its spawn and waits", [this]()

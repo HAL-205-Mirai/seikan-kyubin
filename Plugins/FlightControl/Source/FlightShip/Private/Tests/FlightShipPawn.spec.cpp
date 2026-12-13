@@ -147,6 +147,35 @@ void FFlightShipPawnSpec::Define()
 		TestEqual(TEXT("MaxPitchRateDeg"), Ship->GetTelemetry().MaxPitchRateDeg, 65.f);
 	});
 
+	It("scales the top speed, the afterburner and both turn rates over the tuning, and 1 restores them", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		const FFlightControlParams Base = Ship->GetControlParams();
+		Ship->SetControlScale(1.5f, 1.2f, 2.f);
+		const FFlightControlParams& Scaled = Ship->GetControlParams();
+		TestEqual(TEXT("TopSpeed"), Scaled.TopSpeed, Base.TopSpeed * 1.5f);
+		TestEqual(TEXT("AfterburnerMultiplier"), Scaled.AfterburnerMultiplier, Base.AfterburnerMultiplier * 1.2f);
+		TestEqual(TEXT("TurnRate"), Scaled.TurnRate, Base.TurnRate * 2.f);
+		TestEqual(TEXT("PitchRate"), Scaled.PitchRate, Base.PitchRate * 2.f);
+		TestEqual(TEXT("Acceleration follows both speed scales"), Scaled.Acceleration, Base.Acceleration * 1.5f * 1.2f);
+		TestEqual(TEXT("Deceleration follows both speed scales"), Scaled.Deceleration, Base.Deceleration * 1.5f * 1.2f);
+		TestEqual(TEXT("DriftMaxSpeed follows the top speed"), Scaled.DriftMaxSpeed, Base.DriftMaxSpeed * 1.5f);
+		TestEqual(TEXT("DriftBoostSpeed follows the top speed"), Scaled.DriftBoostSpeed, Base.DriftBoostSpeed * 1.5f);
+		TestEqual(TEXT("the unscaled tuning keeps TopSpeed"), Ship->GetUnscaledControlParams().TopSpeed, Base.TopSpeed);
+		FFlightControlParams Effective;
+		Ship->GetEffectiveControlParams(Effective);
+		TestEqual(TEXT("the flown tuning is scaled"), Effective.TopSpeed, Base.TopSpeed * 1.5f);
+		TickShip(0.01f);
+		TestEqual(TEXT("the flight uses the scaled pitch rate"), Ship->GetTelemetry().MaxPitchRateDeg, Base.PitchRate * 2.f);
+
+		Ship->SetControlScale(1.f, 1.f, 1.f);
+		TestEqual(TEXT("TopSpeed restored"), Ship->GetControlParams().TopSpeed, Base.TopSpeed);
+		TestEqual(TEXT("TurnRate restored"), Ship->GetControlParams().TurnRate, Base.TurnRate);
+	});
+
 	It("follows the camera collision setting from construction and OnConstruction on", [this]()
 	{
 		if (!Ship)

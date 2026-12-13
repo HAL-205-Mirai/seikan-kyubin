@@ -6,7 +6,10 @@
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderDirectorConfig.h"
 #include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Progression/SKKBProgressionComponent.h"
 #include "Stellar/Planet.h"
 #include "Stellar/StellarSystemActor.h"
 #include "Stellar/StellarSystemDefinition.h"
@@ -150,6 +153,79 @@ void UOrderDirectorComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	Stream.GenerateNewSeed();
+	if (USKKBProgressionComponent* Progression = GetOwner()->FindComponentByClass<USKKBProgressionComponent>())
+	{
+		Progression->OnCargoUnlocked.AddUObject(this, &UOrderDirectorComponent::HandleCargoUnlocked);
+		Progression->OnProgressionChanged.AddUObject(this, &UOrderDirectorComponent::HandleProgressionChanged);
+	}
+}
+
+bool UOrderDirectorComponent::IsCargoOffered(const UCargoTypeDefinition* Cargo) const
+{
+	const USKKBProgressionComponent* Progression = GetOwner()->FindComponentByClass<USKKBProgressionComponent>();
+	return !Progression || Progression->IsUnlocked(Cargo);
+}
+
+void UOrderDirectorComponent::HandleCargoUnlocked(const UCargoTypeDefinition& Cargo)
+{
+	const APawn* Ship = UGameplayStatics::GetPlayerPawn(this, 0);
+	ReplaceNearestOffer(Cargo, Ship ? Ship->GetActorLocation() : FVector::ZeroVector);
+}
+
+void UOrderDirectorComponent::HandleProgressionChanged()
+{
+	// A round reset locks the cargo again before its first order came.
+	if (ForcedCargo && !IsCargoOffered(ForcedCargo))
+	{
+		ForcedCargo = nullptr;
+	}
+}
+
+bool UOrderDirectorComponent::ReplaceNearestOffer(const UCargoTypeDefinition& Cargo, const FVector& ShipLocation)
+{
+	ForcedCargo = &Cargo;
+	UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
+	if (!Board || !Config || !UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
+	{
+		return false;
+	}
+	const auto HasCargo = [&Cargo](const FWeightedOrderStrategy& Entry)
+	{
+		return Entry.Strategy && Entry.Weight > 0.f && Entry.Strategy->CargoType == &Cargo;
+	};
+	const UDeliveryOrder* Nearest = nullptr;
+	const FSystemOrderSettings* NearestSettings = nullptr;
+	double NearestDistanceSquared = TNumericLimits<double>::Max();
+	for (const UDeliveryOrder* Order : Board->GetOrders())
+	{
+		if (Order->GetState() != EOrderState::Offered)
+		{
+			continue;
+		}
+		const FDeliveryPlaceRef& Pickup = Order->GetPickupPlace();
+		const FSystemOrderSettings* Settings = Config->Systems.FindByPredicate([&Pickup, &HasCargo](const FSystemOrderSettings& Candidate)
+		{
+			return Candidate.System && Candidate.System->GetFName() == Pickup.SystemId && Candidate.Strategies.ContainsByPredicate(HasCargo);
+		});
+		const APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(GetWorld(), Pickup.SystemId, Pickup.PlanetId);
+		if (!Settings || !Planet)
+		{
+			continue;
+		}
+		const double DistanceSquared = FVector::DistSquared(Planet->GetActorLocation(), ShipLocation);
+		if (DistanceSquared < NearestDistanceSquared)
+		{
+			Nearest = Order;
+			NearestSettings = Settings;
+			NearestDistanceSquared = DistanceSquared;
+		}
+	}
+	if (!Nearest)
+	{
+		return false;
+	}
+	Board->Withdraw(Nearest->GetId());
+	return TryOfferOrderIn(*Board, *NearestSettings);
 }
 
 int32 UOrderDirectorComponent::TryOfferOrders()
@@ -215,6 +291,10 @@ bool UOrderDirectorComponent::TryOfferOrderIn(UOrderBoardComponent& Board, const
 		}
 		SystemsWarnedNoDraft.Remove(Candidates.PickupSystemId);
 		bOfferedFirstOrder |= Settings.System == Config->FirstOrderSystem;
+		if (Draft->CargoType == ForcedCargo)
+		{
+			ForcedCargo = nullptr;
+		}
 		Board.Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination, Draft->Objective, Draft->TargetSpeedMs);
 		return true;
 	}
@@ -301,7 +381,7 @@ TArray<FOrderChoice> UOrderDirectorComponent::PickOrderChoices(const FOrderCandi
 	for (int32 Index = 0; Index < Settings.Strategies.Num(); ++Index)
 	{
 		const FWeightedOrderStrategy& Entry = Settings.Strategies[Index];
-		if (!Entry.Strategy || Entry.Weight <= 0.f
+		if (!Entry.Strategy || Entry.Weight <= 0.f || !IsCargoOffered(Entry.Strategy->CargoType)
 			|| !CanReachScope(*Entry.Strategy, bSameSystemReach, bOtherSystemReach))
 		{
 			continue;
@@ -329,7 +409,8 @@ TArray<FOrderChoice> UOrderDirectorComponent::PickOrderChoices(const FOrderCandi
 	// The temporary debug order takes its entry first whatever the draw; -1 is off.
 	const int32 FirstIndex = Config->FirstOrderStrategyIndex;
 	if (!bOfferedFirstOrder && Settings.System == Config->FirstOrderSystem
-		&& Settings.Strategies.IsValidIndex(FirstIndex) && Settings.Strategies[FirstIndex].Strategy)
+		&& Settings.Strategies.IsValidIndex(FirstIndex) && Settings.Strategies[FirstIndex].Strategy
+		&& IsCargoOffered(Settings.Strategies[FirstIndex].Strategy->CargoType))
 	{
 		const UOrderStrategy& First = *Settings.Strategies[FirstIndex].Strategy;
 		Choices.Add({ FirstIndex, First.IsA<UGateShotStrategy>() ? EOrderObjective::ShootingGate : EOrderObjective::None });
@@ -340,8 +421,15 @@ TArray<FOrderChoice> UOrderDirectorComponent::PickOrderChoices(const FOrderCandi
 		Groups.RemoveAll([](const FObjectiveGroup& Group) { return Group.Entries.IsEmpty(); });
 	}
 
+	// A just-unlocked cargo's entries come before every other cargo's, so its first order is the next one made.
+	TArray<FObjectiveGroup> ForcedGroups;
+	if (ForcedCargo)
+	{
+		ForcedGroups = Groups.FilterByPredicate([this](const FObjectiveGroup& Group) { return Group.CargoType == ForcedCargo; });
+		Groups.RemoveAll([this](const FObjectiveGroup& Group) { return Group.CargoType == ForcedCargo; });
+	}
 	FOrderChoice Choice;
-	while (PickOne(Groups, Settings, Stream, Choice))
+	while (PickOne(ForcedGroups, Settings, Stream, Choice) || PickOne(Groups, Settings, Stream, Choice))
 	{
 		Choices.Add(Choice);
 	}

@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Progression/SKKBProgressionComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
 #include "Stellar/PlanetAttributeDefinition.h"
@@ -23,6 +24,10 @@ namespace SKKBHUDPrivate
 	TAutoConsoleVariable<float> CVarAttributeTextRangeM(
 		TEXT("skkb.Planet.AttributeTextRangeM"), 150.f,
 		TEXT("Distance in metres from a planet's surface within which its attributes are drawn."));
+
+	TAutoConsoleVariable<int32> CVarShowProgression(
+		TEXT("skkb.Progression.Show"), 1,
+		TEXT("1: draws every upgrade's level and the cargos unlocked this round."));
 
 	TAutoConsoleVariable<int32> CVarShowShootArea(
 		TEXT("skkb.Cargo.ShowShootArea"), 0,
@@ -67,6 +72,14 @@ void ASKKBHUD::DrawHUD()
 		}
 	}
 	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const USKKBProgressionComponent* Progression = USKKBProgressionComponent::Get(this);
+	if (SKKBHUDPrivate::CVarShowProgression.GetValueOnGameThread() != 0 && Progression && Canvas && Font)
+	{
+		FCanvasTextItem Status(FVector2D(32.0, 96.0), FText::FromString(ProgressionDebug::StatusLine(*Progression)), Font, FLinearColor::White);
+		Status.EnableShadow(FLinearColor::Black);
+		Status.Scale = FVector2D(1.5, 1.5);
+		Canvas->DrawItem(Status);
+	}
 	if (SKKBHUDPrivate::CVarShowAttributes.GetValueOnGameThread() == 0 || !Canvas || !Font) return;
 	const ASKKBShipPawn* Ship = ASKKBShipPawn::GetPlayerShip(this);
 	const APlayerController* Controller = GetOwningPlayerController();
@@ -88,7 +101,12 @@ void ASKKBHUD::DrawHUD()
 			if (!PlanetAttributeDebug::IsWithinTextRange(Ship->GetActorLocation(), Centre, BodyRadiusCm, RangeM)) continue;
 			const FVector Screen = Canvas->Project(Centre + CameraRight * BodyRadiusCm);
 			if (Screen.Z <= 0.0) continue;
-			FCanvasTextItem Item(FVector2D(Screen.X, Screen.Y), FText::FromString(PlanetAttributeDebug::Label(Receiver->Colour, Receiver->Satisfaction, Receiver->SatisfactionTarget)), Font,
+			FString Label = PlanetAttributeDebug::Label(Receiver->Colour, Receiver->Satisfaction, Receiver->SatisfactionTarget);
+			if (Progression)
+			{
+				Label += TEXT(" ") + ProgressionDebug::RewardLabel(Progression->GetPlanetReward(Planet));
+			}
+			FCanvasTextItem Item(FVector2D(Screen.X, Screen.Y), FText::FromString(Label), Font,
 				FLinearColor(SKKBHUDPrivate::TextColour(Row->Colour)));
 			Item.EnableShadow(FLinearColor::Black);
 			Item.Scale = FVector2D(2.0, 2.0);

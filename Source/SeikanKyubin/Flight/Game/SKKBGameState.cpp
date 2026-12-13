@@ -16,6 +16,7 @@
 #include "EngineUtils.h"
 #include "GameRound/GameRoundClockComponent.h"
 #include "GameRound/SKKBGameRoundSettings.h"
+#include "Progression/SKKBProgressionComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "TimerManager.h"
 #include "ViewFlowDirector.h"
@@ -34,6 +35,7 @@ ASKKBGameState::ASKKBGameState()
 	SlowMotion = CreateDefaultSubobject<USlowMotionComponent>(TEXT("SlowMotion"));
 	OrderRules = CreateDefaultSubobject<UOrderRuleComponent>(TEXT("OrderRules"));
 	GameRoundClock = CreateDefaultSubobject<UGameRoundClockComponent>(TEXT("GameRoundClock"));
+	Progression = CreateDefaultSubobject<USKKBProgressionComponent>(TEXT("Progression"));
 	Bgm = CreateDefaultSubobject<USKKBBgmComponent>(TEXT("Bgm"));
 	RoundSfx = CreateDefaultSubobject<USKKBRoundSfxComponent>(TEXT("RoundSfx"));
 }
@@ -109,4 +111,5 @@ void ASKKBGameState::ResetRound()
 	OrderBoard->WithdrawAll();
 	SlowMotion->Stop();
 	GetWorld()->GetSubsystem<UCargoReceiverSubsystem>()->ResetAllSatisfaction();
+	Progression->Reset();
 }

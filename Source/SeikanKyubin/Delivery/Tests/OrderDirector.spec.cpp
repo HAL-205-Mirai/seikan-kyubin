@@ -10,6 +10,7 @@
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "Progression/SKKBProgressionComponent.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
 #include "Stellar/StellarSystemActor.h"
@@ -27,6 +28,8 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 	UOrderDirectorComponent* Director = nullptr;
 	UOrderDirectorConfig* Config = nullptr;
 	UCargoTypeDefinition* CargoType = nullptr;
+	UCargoTypeDefinition* LockedCargo = nullptr;
+	USKKBProgressionComponent* Progression = nullptr;
 	UStellarSystemDefinition* HomeSystem = nullptr;
 	UStellarSystemDefinition* OtherSystem = nullptr;
 	/** HomeSystem's index in Config->Systems, for the specs with several strategies. */
@@ -144,6 +147,30 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 		return Orders().Num() > 0 ? Orders()[0]->GetObjective() : EOrderObjective::None;
 	}
 
+	/** The owner gets a progression component: CargoType is unlocked at start, LockedCargo is not. */
+	void AddProgression()
+	{
+		Progression = DeliveryTest::AddComponent<USKKBProgressionComponent>(*Round.Board->GetOwner());
+		CargoType->bUnlockedAtStart = true;
+		LockedCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+	}
+
+	/** One home system that offers MinOfferedOrders orders of CargoType or LockedCargo with the same chance. */
+	void SpawnHomeWithBothCargos(int32 PlanetCount, int32 MinOfferedOrders)
+	{
+		AddProgression();
+		HomeSystem = SpawnSystem(PlanetCount);
+		Home = AddSystem(HomeSystem, MinOfferedOrders);
+		AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
+		AddStrategy(Home, MakePairStrategy(LockedCargo), 1.f);
+	}
+
+	FVector PickupLocation(const UDeliveryOrder& Order) const
+	{
+		const FDeliveryPlaceRef& Pickup = Order.GetPickupPlace();
+		return AStellarSystemActor::FindPlanetInWorld(World, Pickup.SystemId, Pickup.PlanetId)->GetActorLocation();
+	}
+
 	void RegisterGate() const
 	{
 		Round.Router->RegisterShootingGate(World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity));
@@ -182,6 +209,8 @@ void FOrderDirectorSpec::Define()
 		Director = nullptr;
 		Config = nullptr;
 		CargoType = nullptr;
+		LockedCargo = nullptr;
+		Progression = nullptr;
 		HomeSystem = nullptr;
 		OtherSystem = nullptr;
 		Home = INDEX_NONE;
@@ -247,6 +276,92 @@ void FOrderDirectorSpec::Define()
 			TestEqual(TEXT("free pickups after the offer"), Candidates.Pickups.Num(), 1);
 			TestFalse(TEXT("offered pickup taken"), Candidates.Pickups.Contains(Orders()[0]->GetPickupPlace()));
 		}
+	});
+
+	Describe("with a progression component on its owner", [this]()
+	{
+		It("never offers a locked cargo, and offers it once it is unlocked", [this]()
+		{
+			SpawnHomeWithBothCargos(3, 1);
+			for (int32 Draw = 0; Draw < 20; ++Draw)
+			{
+				Director->TryOfferOrders();
+				if (!TestEqual(TEXT("one order"), Orders().Num(), 1)) return;
+				TestTrue(TEXT("the unlocked cargo"), Orders()[0]->GetCargoType() == CargoType);
+				CompleteOnlyOrder();
+			}
+
+			Progression->Unlock(*LockedCargo);
+			bool bOfferedUnlocked = false;
+			for (int32 Draw = 0; Draw < 40 && !bOfferedUnlocked; ++Draw)
+			{
+				Director->TryOfferOrders();
+				bOfferedUnlocked = Orders()[0]->GetCargoType() == LockedCargo;
+				CompleteOnlyOrder();
+			}
+			TestTrue(TEXT("offered after the unlock"), bOfferedUnlocked);
+		});
+
+		It("replaces the offered order nearest to the ship with an order of the unlocked cargo", [this]()
+		{
+			SpawnHomeWithBothCargos(4, 2);
+			if (!TestEqual(TEXT("first fill"), Director->TryOfferOrders(), 2)) return;
+			const FOrderId KeptId = Orders()[0]->GetId();
+			const FOrderId NearId = Orders()[1]->GetId();
+			const FVector ShipLocation = PickupLocation(*Orders()[1]);
+
+			Progression->Unlock(*LockedCargo);
+			TestTrue(TEXT("replaced"), Director->ReplaceNearestOffer(*LockedCargo, ShipLocation));
+			TestEqual(TEXT("orders"), Orders().Num(), 2);
+			TestNotNull(TEXT("the far order stays"), Round.Board->FindOrder(KeptId));
+			TestNull(TEXT("the near order is withdrawn"), Round.Board->FindOrder(NearId));
+			for (const UDeliveryOrder* Order : Orders())
+			{
+				if (Order->GetId() != KeptId)
+				{
+					TestTrue(TEXT("the new order carries the unlocked cargo"), Order->GetCargoType() == LockedCargo);
+				}
+			}
+		});
+
+		It("replaces an offered order while another order is carried", [this]()
+		{
+			SpawnHomeWithBothCargos(4, 2);
+			if (!TestEqual(TEXT("first fill"), Director->TryOfferOrders(), 2)) return;
+			UDeliveryOrder* Carried = Orders()[0];
+			PickUp(*Carried);
+
+			Progression->Unlock(*LockedCargo);
+			TestTrue(TEXT("replaced"), Director->ReplaceNearestOffer(*LockedCargo, FVector::ZeroVector));
+			TestEqual(TEXT("orders"), Orders().Num(), 2);
+			TestEqual(TEXT("the carried order stays carried"), Carried->GetState(), EOrderState::Carrying);
+			TestTrue(TEXT("the new order carries the unlocked cargo"), Orders()[1]->GetCargoType() == LockedCargo);
+		});
+
+		It("makes the next order of the unlocked cargo when no offered order can be replaced", [this]()
+		{
+			SpawnHomeWithBothCargos(3, 1);
+			Progression->Unlock(*LockedCargo);
+			for (int32 Round = 0; Round < 10; ++Round)
+			{
+				TestFalse(TEXT("nothing to replace"), Director->ReplaceNearestOffer(*LockedCargo, FVector::ZeroVector));
+				Director->TryOfferOrders();
+				if (!TestEqual(TEXT("one order"), Orders().Num(), 1)) return;
+				TestTrue(TEXT("the unlocked cargo comes first"), Orders()[0]->GetCargoType() == LockedCargo);
+				CompleteOnlyOrder();
+			}
+		});
+
+		It("binds to the progression at BeginPlay, so an unlock replaces an offer by itself", [this]()
+		{
+			SpawnHomeWithBothCargos(4, 2);
+			Round.Board->GetOwner()->DispatchBeginPlay();
+			if (!TestEqual(TEXT("first fill"), Director->TryOfferOrders(), 2)) return;
+
+			Progression->Unlock(*LockedCargo);
+			TestTrue(TEXT("an offer carries the unlocked cargo"), Orders().ContainsByPredicate(
+				[this](const UDeliveryOrder* Order) { return Order->GetCargoType() == LockedCargo; }));
+		});
 	});
 
 	It("adds no order without a config, a system or a strategy", [this]()

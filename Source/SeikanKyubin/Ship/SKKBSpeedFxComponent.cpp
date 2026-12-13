@@ -83,15 +83,13 @@ void USKKBSpeedFxComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	{
 		return;
 	}
-	FFlightControlParams Control;
-	Ship->GetEffectiveControlParams(Control);
-
 	FSKKBSpeedFxInput In;
 	// The body's physics velocity, the one the telemetry's speed comes from.
 	In.ShipVelocityMs = Ship->GetFlightVelocity() / FlightCoreMath::CmPerMeter;
 	In.TipLeftCm = Ship->GetAttachPointTransform(ESKKBAttachPoint::WingTipLeft).GetLocation();
 	In.TipRightCm = Ship->GetAttachPointTransform(ESKKBAttachPoint::WingTipRight).GetLocation();
-	In.TopSpeedMs = FlightControlMath::SpeedLimit(true, Control);
+	// The level-0 cap, so a ship flying faster than level 0 shows more speed lines.
+	In.TopSpeedMs = FlightControlMath::SpeedLimit(true, Ship->GetUnscaledControlParams());
 	In.Dt = DeltaTime;
 	In.bActive = Ship->IsLocallyControlled();
 
