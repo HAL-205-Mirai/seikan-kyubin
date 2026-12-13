@@ -81,6 +81,37 @@ BEGIN_DEFINE_SPEC(FSKKBProgressionSpec, "SKKB.Progression",
 	{
 		Planet(Index)->GetCargoReceiver()->Receive(FVector::ForwardVector);
 	}
+
+	FPlanetReward Reward(int32 Index) const
+	{
+		return Progression->GetPlanetReward(Planet(Index));
+	}
+
+	int32 CountPlanetsShowing(const FPlanetReward& Wanted) const
+	{
+		int32 Count = 0;
+		for (int32 Index = 0; Index < System->PlanetAttributes->Planets.Num(); ++Index)
+		{
+			const FPlanetReward Shown = Reward(Index);
+			Count += Shown.Content == Wanted.Content && Shown.Upgrade == Wanted.Upgrade && Shown.Cargo == Wanted.Cargo;
+		}
+		return Count;
+	}
+
+	void MaxUpgrade(EShipUpgrade Upgrade) const
+	{
+		while (Progression->RaiseLevel(Upgrade)) {}
+	}
+
+	void ClaimEverything() const
+	{
+		Progression->Unlock(*LockedCargoA);
+		Progression->Unlock(*LockedCargoB);
+		for (int32 Index = 0; Index < ShipUpgrade::Count; ++Index)
+		{
+			MaxUpgrade(static_cast<EShipUpgrade>(Index));
+		}
+	}
 END_DEFINE_SPEC(FSKKBProgressionSpec)
 
 void FSKKBProgressionSpec::Define()
@@ -109,69 +140,87 @@ void FSKKBProgressionSpec::Define()
 
 	Describe("the deal", [this]()
 	{
-		It("gives every upgrade MaxLevel cards and leaves the other planets empty", [this]()
+		It("gives every planet a reward of its preferred kind while that kind lasts", [this]()
 		{
-			FRandomStream Stream(7);
-			const TArray<TOptional<EShipUpgrade>> Dealt = ProgressionDeal::DealUpgrades(18, Stream);
-			TestEqual(TEXT("one entry per planet"), Dealt.Num(), 18);
-			int32 Counts[ShipUpgrade::Count] = {};
-			int32 EmptyCount = 0;
-			for (const TOptional<EShipUpgrade>& Card : Dealt)
+			SpawnSystem(16, 14);
+			BeginProgression();
+			for (int32 Index = 0; Index < 16; ++Index)
 			{
-				Card ? ++Counts[static_cast<int32>(*Card)] : ++EmptyCount;
-			}
-			for (const int32 Count : Counts)
-			{
-				TestEqual(TEXT("cards of one upgrade"), Count, ShipUpgrade::MaxLevel);
-			}
-			TestEqual(TEXT("empty planets"), EmptyCount, 6);
-		});
-
-		It("fills every planet when there are fewer planets than cards", [this]()
-		{
-			FRandomStream Stream(7);
-			const TArray<TOptional<EShipUpgrade>> Dealt = ProgressionDeal::DealUpgrades(5, Stream);
-			TestEqual(TEXT("entries"), Dealt.Num(), 5);
-			TestFalse(TEXT("no empty planet"), Dealt.Contains(TOptional<EShipUpgrade>()));
-		});
-
-		It("deals the same result from the same seed", [this]()
-		{
-			FRandomStream First(42);
-			FRandomStream Second(42);
-			TestTrue(TEXT("upgrades"), ProgressionDeal::DealUpgrades(18, First) == ProgressionDeal::DealUpgrades(18, Second));
-			TestTrue(TEXT("unlocks"), ProgressionDeal::DealUnlocks({ 2, 3, 1 }, 3, First) == ProgressionDeal::DealUnlocks({ 2, 3, 1 }, 3, Second));
-		});
-
-		It("never gives one system a cargo twice and spreads the cargos over the systems", [this]()
-		{
-			FRandomStream Stream(11);
-			const TArray<TArray<int32>> Dealt = ProgressionDeal::DealUnlocks({ 2, 3, 1 }, 3, Stream);
-			if (!TestEqual(TEXT("systems"), Dealt.Num(), 3)) return;
-			int32 Counts[3] = {};
-			for (const TArray<int32>& SystemCargos : Dealt)
-			{
-				TestEqual(TEXT("distinct in the system"), TSet<int32>(SystemCargos).Num(), SystemCargos.Num());
-				for (const int32 Cargo : SystemCargos)
-				{
-					++Counts[Cargo];
-				}
-			}
-			TestEqual(TEXT("planets of system 0"), Dealt[0].Num(), 2);
-			TestEqual(TEXT("planets of system 1"), Dealt[1].Num(), 3);
-			for (const int32 Count : Counts)
-			{
-				TestEqual(TEXT("each cargo held twice"), Count, 2);
+				const EPlanetRewardContent Preferred = Index < 14 ? EPlanetRewardContent::Upgrade : EPlanetRewardContent::Unlock;
+				TestTrue(FString::Printf(TEXT("planet %d"), Index), Reward(Index).Content == Preferred);
 			}
 		});
 
-		It("leaves the Unlock planets beyond the cargo count empty", [this]()
+		It("spreads the upgrades and the cargos evenly over the planets", [this]()
 		{
-			FRandomStream Stream(11);
-			const TArray<int32> Dealt = ProgressionDeal::DealUnlocks({ 4 }, 2, Stream)[0];
-			TestTrue(TEXT("two different cargos"), Dealt[0] != Dealt[1] && Dealt[0] != INDEX_NONE && Dealt[1] != INDEX_NONE);
-			TestEqual(TEXT("third planet"), Dealt[2], static_cast<int32>(INDEX_NONE));
-			TestEqual(TEXT("fourth planet"), Dealt[3], static_cast<int32>(INDEX_NONE));
+			SpawnSystem(12, 8);
+			BeginProgression();
+			for (int32 Upgrade = 0; Upgrade < ShipUpgrade::Count; ++Upgrade)
+			{
+				TestEqual(TEXT("planets per upgrade"), CountPlanetsShowing({ EPlanetRewardContent::Upgrade, static_cast<EShipUpgrade>(Upgrade), nullptr }), 2);
+			}
+			for (const UCargoTypeDefinition* Cargo : { LockedCargoA, LockedCargoB })
+			{
+				TestEqual(TEXT("planets per cargo"), CountPlanetsShowing({ EPlanetRewardContent::Unlock, EShipUpgrade::PickupRange, Cargo }), 2);
+			}
+		});
+	});
+
+	Describe("a used-up reward", [this]()
+	{
+		It("moves the other planets off a claimed cargo and keeps the satisfied planet's record", [this]()
+		{
+			SpawnSystem(4, 0);
+			BeginProgression();
+			const UCargoTypeDefinition* Claimed = Reward(0).Cargo;
+			const UCargoTypeDefinition* Other = Claimed == LockedCargoA ? LockedCargoB : LockedCargoA;
+
+			Satisfy(0);
+			TestTrue(TEXT("the claiming planet keeps it"), Reward(0).Cargo == Claimed);
+			for (int32 Index = 1; Index < 4; ++Index)
+			{
+				TestTrue(FString::Printf(TEXT("planet %d shows the other cargo"), Index), Reward(Index).Cargo == Other);
+			}
+		});
+
+		It("falls back to the other kind", [this]()
+		{
+			SpawnSystem(2, 0);
+			BeginProgression();
+			Progression->Unlock(*LockedCargoA);
+			Progression->Unlock(*LockedCargoB);
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				TestTrue(FString::Printf(TEXT("planet %d shows an upgrade"), Index), Reward(Index).Content == EPlanetRewardContent::Upgrade);
+			}
+		});
+
+		It("moves the unsatisfied planets off a maxed upgrade", [this]()
+		{
+			SpawnSystem(8, 8);
+			BeginProgression();
+			const EShipUpgrade Upgrade = Reward(0).Upgrade;
+			Satisfy(0);
+			MaxUpgrade(Upgrade);
+			TestEqual(TEXT("only the satisfied planet shows it"), CountPlanetsShowing({ EPlanetRewardContent::Upgrade, Upgrade, nullptr }), 1);
+			TestTrue(TEXT("the satisfied planet keeps it"), Reward(0).Upgrade == Upgrade);
+		});
+
+		It("leaves no planet with a reward only when everything is claimed", [this]()
+		{
+			SpawnSystem(3, 1);
+			BeginProgression();
+			Progression->Unlock(*LockedCargoA);
+			Progression->Unlock(*LockedCargoB);
+			for (int32 Index = 1; Index < ShipUpgrade::Count; ++Index)
+			{
+				MaxUpgrade(static_cast<EShipUpgrade>(Index));
+			}
+			const EShipUpgrade Last = static_cast<EShipUpgrade>(0);
+			TestEqual(TEXT("all show the last upgrade"), CountPlanetsShowing({ EPlanetRewardContent::Upgrade, Last, nullptr }), 3);
+
+			MaxUpgrade(Last);
+			TestEqual(TEXT("all empty"), CountPlanetsShowing(FPlanetReward()), 3);
 		});
 	});
 
@@ -228,23 +277,13 @@ void FSKKBProgressionSpec::Define()
 
 	It("gives nothing from a planet that holds nothing", [this]()
 	{
-		// Three Unlock planets for two locked cargos: one holds nothing.
-		SpawnSystem(3, 0);
+		SpawnSystem(1, 0);
 		BeginProgression();
-		int32 EmptyIndex = INDEX_NONE;
-		for (int32 Index = 0; Index < 3; ++Index)
-		{
-			if (Progression->GetPlanetReward(Planet(Index)).Content == EPlanetRewardContent::None)
-			{
-				EmptyIndex = Index;
-			}
-		}
-		if (!TestNotEqual(TEXT("an empty planet"), EmptyIndex, static_cast<int32>(INDEX_NONE))) return;
+		ClaimEverything();
 		int32 ChangedCount = 0;
 		Progression->OnProgressionChanged.AddLambda([&ChangedCount]() { ++ChangedCount; });
-		Satisfy(EmptyIndex);
+		Satisfy(0);
 		TestEqual(TEXT("no change"), ChangedCount, 0);
-		TestEqual(TEXT("no unlock"), Progression->GetUnlockedCargos().Num(), 0);
 	});
 
 	It("labels a reward and the round's status for the debug text", [this]()
@@ -273,6 +312,7 @@ void FSKKBProgressionSpec::Define()
 		TestEqual(TEXT("level before"), Progression->GetLevel(Upgrade), 1);
 		TestTrue(TEXT("unlocked before"), Progression->IsUnlocked(Cargo));
 
+		ClaimEverything();
 		Progression->Reset();
 		for (int32 Index = 0; Index < ShipUpgrade::Count; ++Index)
 		{

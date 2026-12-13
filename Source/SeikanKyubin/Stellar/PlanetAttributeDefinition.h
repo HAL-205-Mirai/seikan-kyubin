@@ -23,6 +23,7 @@ struct SEIKANKYUBIN_API FPlanetAttributes
 	UPROPERTY(EditAnywhere, Category="Planet", meta=(GetOptions="GetPlanetIdOptions")) FName PlanetId;
 	UPROPERTY(EditAnywhere, Category="Planet") EPlanetColour Colour = EPlanetColour::Red;
 	UPROPERTY(EditAnywhere, Category="Planet", meta=(ClampMin="1")) int32 SatisfactionTarget = 10;
+	/** The preferred kind; the planet shows the other kind once this one is used up. */
 	UPROPERTY(EditAnywhere, Category="Planet") EPlanetRewardType RewardType = EPlanetRewardType::Upgrade;
 };
 

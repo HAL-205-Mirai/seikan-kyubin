@@ -13,58 +13,6 @@
 #include "Stellar/PlanetAttributeDefinition.h"
 #include "Stellar/StellarSystemActor.h"
 
-namespace ProgressionDeal
-{
-	template <typename ElementType>
-	void Shuffle(TArray<ElementType>& Elements, FRandomStream& Stream)
-	{
-		for (int32 Index = Elements.Num() - 1; Index > 0; --Index)
-		{
-			Elements.Swap(Index, Stream.RandRange(0, Index));
-		}
-	}
-
-	TArray<TOptional<EShipUpgrade>> DealUpgrades(const int32 PlanetCount, FRandomStream& Stream)
-	{
-		TArray<TOptional<EShipUpgrade>> Deck;
-		for (int32 Upgrade = 0; Upgrade < ShipUpgrade::Count; ++Upgrade)
-		{
-			for (int32 Level = 0; Level < ShipUpgrade::MaxLevel; ++Level)
-			{
-				Deck.Add(static_cast<EShipUpgrade>(Upgrade));
-			}
-		}
-		// Empty cards, so the planets without an upgrade are spread instead of being the last ones dealt.
-		Deck.SetNum(FMath::Max(Deck.Num(), PlanetCount));
-		Shuffle(Deck, Stream);
-		Deck.SetNum(PlanetCount);
-		return Deck;
-	}
-
-	TArray<TArray<int32>> DealUnlocks(const TConstArrayView<int32> UnlockPlanetCounts, const int32 CargoCount, FRandomStream& Stream)
-	{
-		TArray<int32> Ring;
-		for (int32 Cargo = 0; Cargo < CargoCount; ++Cargo)
-		{
-			Ring.Add(Cargo);
-		}
-		Shuffle(Ring, Stream);
-
-		TArray<TArray<int32>> Dealt;
-		int32 Cursor = 0;
-		for (const int32 PlanetCount : UnlockPlanetCounts)
-		{
-			TArray<int32>& System = Dealt.AddDefaulted_GetRef();
-			for (int32 Planet = 0; Planet < PlanetCount; ++Planet)
-			{
-				System.Add(Planet < CargoCount ? Ring[(Cursor + Planet) % CargoCount] : INDEX_NONE);
-			}
-			Cursor += FMath::Min(PlanetCount, CargoCount);
-		}
-		return Dealt;
-	}
-}
-
 namespace ProgressionDebug
 {
 	FString UpgradeName(const EShipUpgrade Upgrade)
@@ -144,8 +92,8 @@ void USKKBProgressionComponent::Reset()
 
 FPlanetReward USKKBProgressionComponent::GetPlanetReward(const APlanet* Planet) const
 {
-	const FPlanetReward* Reward = PlanetRewards.Find(Planet);
-	return Reward ? *Reward : FPlanetReward();
+	const FPlanetRewardRecord* Record = PlanetRewards.Find(Planet);
+	return Record ? Record->Reward : FPlanetReward();
 }
 
 float USKKBProgressionComponent::GetUpgradeValue(const EShipUpgrade Upgrade, const float Level0Value) const
@@ -201,44 +149,110 @@ void USKKBProgressionComponent::DealRewards()
 	// A fixed order, so one seed deals one result.
 	Systems.Sort([](const AStellarSystemActor& Left, const AStellarSystemActor& Right) { return Left.GetName() < Right.GetName(); });
 
-	TArray<const APlanet*> UpgradePlanets;
-	TArray<TArray<const APlanet*>> UnlockPlanets;
-	TArray<int32> UnlockPlanetCounts;
-	for (const AStellarSystemActor* System : Systems)
+	for (int32 SystemIndex = 0; SystemIndex < Systems.Num(); ++SystemIndex)
 	{
-		TArray<const APlanet*>& SystemUnlocks = UnlockPlanets.AddDefaulted_GetRef();
-		for (const FPlanetAttributes& Row : System->PlanetAttributes->Planets)
+		for (const FPlanetAttributes& Row : Systems[SystemIndex]->PlanetAttributes->Planets)
 		{
-			if (const APlanet* Planet = System->FindPlanet(Row.PlanetId))
+			if (const APlanet* Planet = Systems[SystemIndex]->FindPlanet(Row.PlanetId))
 			{
-				(Row.RewardType == EPlanetRewardType::Unlock ? SystemUnlocks : UpgradePlanets).Add(Planet);
-			}
-		}
-		UnlockPlanetCounts.Add(SystemUnlocks.Num());
-	}
-
-	const TArray<TOptional<EShipUpgrade>> DealtUpgrades = ProgressionDeal::DealUpgrades(UpgradePlanets.Num(), Stream);
-	for (int32 Index = 0; Index < UpgradePlanets.Num(); ++Index)
-	{
-		if (DealtUpgrades[Index])
-		{
-			PlanetRewards.Add(UpgradePlanets[Index], { EPlanetRewardContent::Upgrade, *DealtUpgrades[Index], nullptr });
-		}
-	}
-
-	const TArray<const UCargoTypeDefinition*> Lockable = CollectLockableCargos();
-	const TArray<TArray<int32>> DealtUnlocks = ProgressionDeal::DealUnlocks(UnlockPlanetCounts, Lockable.Num(), Stream);
-	for (int32 System = 0; System < UnlockPlanets.Num(); ++System)
-	{
-		for (int32 Index = 0; Index < UnlockPlanets[System].Num(); ++Index)
-		{
-			const int32 Cargo = DealtUnlocks[System][Index];
-			if (Cargo != INDEX_NONE)
-			{
-				PlanetRewards.Add(UnlockPlanets[System][Index], { EPlanetRewardContent::Unlock, EShipUpgrade::PickupRange, Lockable[Cargo] });
+				FPlanetRewardRecord Record{ FPlanetReward(), Row.RewardType, SystemIndex };
+				AssignReward(Record);
+				PlanetRewards.Add(Planet, Record);
 			}
 		}
 	}
+}
+
+static bool IsSatisfied(const APlanet& Planet)
+{
+	const UCargoReceiverComponent* Receiver = Planet.GetCargoReceiver();
+	return Receiver->Satisfaction >= Receiver->SatisfactionTarget;
+}
+
+void USKKBProgressionComponent::ReassignUsedUpRewards()
+{
+	for (TPair<TWeakObjectPtr<const APlanet>, FPlanetRewardRecord>& Entry : PlanetRewards)
+	{
+		const APlanet* Planet = Entry.Key.Get();
+		if (Planet && !IsSatisfied(*Planet) && IsUsedUp(Entry.Value.Reward))
+		{
+			AssignReward(Entry.Value);
+		}
+	}
+}
+
+void USKKBProgressionComponent::AssignReward(FPlanetRewardRecord& Record)
+{
+	const bool bPrefersUnlock = Record.PreferredKind == EPlanetRewardType::Unlock;
+	TArray<FPlanetReward> Candidates = CollectAvailableRewards(Record.PreferredKind);
+	if (Candidates.IsEmpty())
+	{
+		Candidates = CollectAvailableRewards(bPrefersUnlock ? EPlanetRewardType::Upgrade : EPlanetRewardType::Unlock);
+	}
+
+	TArray<FPlanetReward> LeastShown;
+	TPair<int32, int32> FewestPlanets(MAX_int32, MAX_int32);
+	for (const FPlanetReward& Candidate : Candidates)
+	{
+		const TPair<int32, int32> Planets = CountPlanetsShowing(Candidate, Record.SystemIndex);
+		if (Planets < FewestPlanets)
+		{
+			FewestPlanets = Planets;
+			LeastShown.Reset();
+		}
+		if (Planets == FewestPlanets)
+		{
+			LeastShown.Add(Candidate);
+		}
+	}
+	Record.Reward = LeastShown.IsEmpty() ? FPlanetReward() : LeastShown[Stream.RandRange(0, LeastShown.Num() - 1)];
+}
+
+bool USKKBProgressionComponent::IsUsedUp(const FPlanetReward& Reward) const
+{
+	switch (Reward.Content)
+	{
+	case EPlanetRewardContent::Upgrade: return GetLevel(Reward.Upgrade) >= ShipUpgrade::MaxLevel;
+	case EPlanetRewardContent::Unlock: return IsUnlocked(Reward.Cargo);
+	default: return false;
+	}
+}
+
+TArray<FPlanetReward> USKKBProgressionComponent::CollectAvailableRewards(const EPlanetRewardType Kind) const
+{
+	TArray<FPlanetReward> Rewards;
+	if (Kind == EPlanetRewardType::Upgrade)
+	{
+		for (int32 Upgrade = 0; Upgrade < ShipUpgrade::Count; ++Upgrade)
+		{
+			Rewards.Add({ EPlanetRewardContent::Upgrade, static_cast<EShipUpgrade>(Upgrade), nullptr });
+		}
+	}
+	else
+	{
+		for (const UCargoTypeDefinition* Cargo : CollectLockableCargos())
+		{
+			Rewards.Add({ EPlanetRewardContent::Unlock, EShipUpgrade::PickupRange, Cargo });
+		}
+	}
+	Rewards.RemoveAll([this](const FPlanetReward& Reward) { return IsUsedUp(Reward); });
+	return Rewards;
+}
+
+TPair<int32, int32> USKKBProgressionComponent::CountPlanetsShowing(const FPlanetReward& Reward, const int32 SystemIndex) const
+{
+	TPair<int32, int32> Planets(0, 0);
+	for (const TPair<TWeakObjectPtr<const APlanet>, FPlanetRewardRecord>& Entry : PlanetRewards)
+	{
+		const FPlanetReward& Shown = Entry.Value.Reward;
+		const APlanet* Planet = Entry.Key.Get();
+		if (Planet && !IsSatisfied(*Planet) && Shown.Content == Reward.Content && Shown.Upgrade == Reward.Upgrade && Shown.Cargo == Reward.Cargo)
+		{
+			Planets.Key += Entry.Value.SystemIndex == SystemIndex;
+			++Planets.Value;
+		}
+	}
+	return Planets;
 }
 
 void USKKBProgressionComponent::HandleReceiverSatisfied(const UCargoReceiverComponent& Receiver)
@@ -262,6 +276,7 @@ bool USKKBProgressionComponent::RaiseLevel(const EShipUpgrade Upgrade)
 		return false;
 	}
 	++Level;
+	ReassignUsedUpRewards();
 	OnProgressionChanged.Broadcast();
 	return true;
 }
@@ -273,6 +288,7 @@ bool USKKBProgressionComponent::Unlock(const UCargoTypeDefinition& Cargo)
 		return false;
 	}
 	UnlockedCargos.Add(&Cargo);
+	ReassignUsedUpRewards();
 	OnCargoUnlocked.Broadcast(Cargo);
 	OnProgressionChanged.Broadcast();
 	return true;

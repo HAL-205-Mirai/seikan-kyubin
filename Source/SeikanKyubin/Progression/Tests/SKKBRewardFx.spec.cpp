@@ -39,11 +39,12 @@ BEGIN_DEFINE_SPEC(FSKKBRewardFxSpec, "SKKB.Progression.RewardFx",
 	UWorld* World = nullptr;
 	AStellarSystemActor* System = nullptr;
 	USKKBRewardFxComponent* Fx = nullptr;
+	USKKBProgressionComponent* Progression = nullptr;
 	FSKKBRewardBurstSettings Burst;
 	FSKKBRewardOrbSettings Orb;
 	FSKKBRewardShipSettings Ship;
 
-	/** Planet 0 holds an upgrade; planet 1 is an Unlock planet with no locked cargo to give, so it holds nothing. */
+	/** Planet 0 holds an upgrade; planet 1 is an Unlock planet with no locked cargo to give, so it holds an upgrade too. */
 	void SpawnRewardRound()
 	{
 		UStellarSystemDefinition* Definition = NewObject<UStellarSystemDefinition>(GetTransientPackage());
@@ -78,7 +79,7 @@ BEGIN_DEFINE_SPEC(FSKKBRewardFxSpec, "SKKB.Progression.RewardFx",
 		Strategy->CargoType = OpenCargo;
 		Config->Systems.AddDefaulted_GetRef().Strategies.AddDefaulted_GetRef().Strategy = Strategy;
 		DeliveryTest::AddComponent<UOrderDirectorComponent>(*Holder)->SetConfig(Config);
-		USKKBProgressionComponent* Progression = DeliveryTest::AddComponent<USKKBProgressionComponent>(*Holder);
+		Progression = DeliveryTest::AddComponent<USKKBProgressionComponent>(*Holder);
 		Progression->SetUpgrades(NewObject<UShipUpgradeDefinition>(GetTransientPackage()));
 		static_cast<UActorComponent*>(Progression)->BeginPlay();
 		Fx = DeliveryTest::AddComponent<USKKBRewardFxComponent>(*Holder);
@@ -95,6 +96,14 @@ BEGIN_DEFINE_SPEC(FSKKBRewardFxSpec, "SKKB.Progression.RewardFx",
 	{
 		Planet(Index)->PlayImpulse(FVector::ForwardVector);
 		Planet(Index)->GetCargoReceiver()->Receive(FVector::ForwardVector);
+	}
+
+	void ClaimEveryUpgrade() const
+	{
+		for (int32 Index = 0; Index < ShipUpgrade::Count; ++Index)
+		{
+			while (Progression->RaiseLevel(static_cast<EShipUpgrade>(Index))) {}
+		}
 	}
 
 	ASKKBShipPawn* SpawnPlayerShipBesidePlanet()
@@ -341,6 +350,7 @@ void FSKKBRewardFxSpec::Define()
 			World = nullptr;
 			System = nullptr;
 			Fx = nullptr;
+			Progression = nullptr;
 		});
 
 		It("plays for a planet with a reward and stops its impulse", [this]()
@@ -352,6 +362,7 @@ void FSKKBRewardFxSpec::Define()
 
 		It("leaves a planet without a reward to its impulse", [this]()
 		{
+			ClaimEveryUpgrade();
 			HitAndSatisfy(1);
 			TestEqual(TEXT("no run"), Fx->GetRunCount(), 0);
 			TestTrue(TEXT("impulse plays"), Planet(1)->ImpulseShell->IsVisible());
