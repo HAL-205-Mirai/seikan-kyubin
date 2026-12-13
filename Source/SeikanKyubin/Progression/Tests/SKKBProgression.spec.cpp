@@ -258,6 +258,29 @@ void FSKKBProgressionSpec::Define()
 		TestEqual(TEXT("changes reported"), ChangedCount, 1);
 	});
 
+	It("broadcasts OnUpgradeRaised with the new level, and not at MaxLevel or on Reset", [this]()
+	{
+		SpawnSystem(0, 0);
+		BeginProgression();
+		TArray<TPair<EShipUpgrade, int32>> Raised;
+		Progression->OnUpgradeRaised.AddLambda([&Raised](EShipUpgrade Upgrade, int32 NewLevel) { Raised.Add({ Upgrade, NewLevel }); });
+
+		Progression->RaiseLevel(EShipUpgrade::Turning);
+		Progression->RaiseLevel(EShipUpgrade::Turning);
+		if (!TestEqual(TEXT("two raises"), Raised.Num(), 2)) return;
+		TestTrue(TEXT("first upgrade"), Raised[0].Key == EShipUpgrade::Turning);
+		TestEqual(TEXT("first level"), Raised[0].Value, 1);
+		TestEqual(TEXT("next level"), Raised[1].Value, 2);
+
+		MaxUpgrade(EShipUpgrade::Turning);
+		TestEqual(TEXT("one per level up to MaxLevel"), Raised.Num(), ShipUpgrade::MaxLevel);
+		TestFalse(TEXT("refused at MaxLevel"), Progression->RaiseLevel(EShipUpgrade::Turning));
+		TestEqual(TEXT("nothing at MaxLevel"), Raised.Num(), ShipUpgrade::MaxLevel);
+
+		Progression->Reset();
+		TestEqual(TEXT("nothing on Reset"), Raised.Num(), ShipUpgrade::MaxLevel);
+	});
+
 	It("unlocks the dealt cargo when its planet is satisfied", [this]()
 	{
 		SpawnSystem(1, 0);

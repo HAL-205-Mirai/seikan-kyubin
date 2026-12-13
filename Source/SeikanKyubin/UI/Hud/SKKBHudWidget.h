@@ -28,12 +28,24 @@ class USKKBSpeedMeterWidget;
 class UViewFlowTiltBox;
 class UImage;
 class ASKKBShipPawn;
+class UCargoTypeDefinition;
+class USKKBProgressionComponent;
 enum class EHudSound : uint8;
+enum class EShipUpgrade : uint8;
 
 namespace SKKBHudTilt
 {
 	/** The tilt box perspective for a field of view in degrees across the speed meter's 560-unit reference box; the field of view is clamped to 10-170, the camera's range. */
 	SEIKANKYUBIN_API float PerspectiveForFov(float FovDegrees);
+}
+
+namespace SKKBHudRewardToast
+{
+	/** Format takes {Name} and {Level}. */
+	SEIKANKYUBIN_API FSKKBHudToastMessage ForUpgrade(const FText& Format, const FText& Name, const FLinearColor& NameColour, UTexture2D* Icon, int32 NewLevel);
+
+	/** Format takes {Name}. */
+	SEIKANKYUBIN_API FSKKBHudToastMessage ForUnlock(const FText& Format, const FText& Name, const FLinearColor& NameColour, UTexture2D* Icon);
 }
 
 /** The new HUD layer. It owns the viewmodels, feeds them from the player's ship each tick and hands them to the child views. */
@@ -127,11 +139,24 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Hud|Toast")
 	FSKKBHudToastMessage SpecialOrderStartToast;
 
+	/** Pushed when an upgrade level goes up. {Name} is the upgrade's display name, {Level} the new level. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toast")
+	FText UpgradeToastFormat;
+
+	/** Pushed when a cargo is unlocked. {Name} is the cargo's display name. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toast")
+	FText UnlockToastFormat;
+
+	/** The colour of an upgrade's name in its toast. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toast")
+	FLinearColor UpgradeToastNameColour = FLinearColor(0.871367f, 0.093059f, 0.346704f);
+
 	/** The end card starts this long after the round's end, when the HUD has hidden. */
 	UPROPERTY(EditAnywhere, Category="Hud", meta=(ClampMin="0.0", Units="s"))
 	float ShiftEndDelayS = 1.f;
 
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
@@ -147,6 +172,16 @@ private:
 
 	UFUNCTION()
 	void HandleToastDismissed(const FSKKBHudToastMessage& Message);
+
+	/** The game state's progression component may not exist yet at construct: NativeTick tries again until it is bound. */
+	void BindProgression();
+	void UnbindProgression();
+	void HandleUpgradeRaised(EShipUpgrade Upgrade, int32 NewLevel);
+	void HandleCargoUnlocked(const UCargoTypeDefinition& Cargo);
+
+	TWeakObjectPtr<USKKBProgressionComponent> BoundProgression;
+	FDelegateHandle UpgradeRaisedHandle;
+	FDelegateHandle CargoUnlockedHandle;
 
 	FSKKBHudOrderTracker OrderTracker;
 

@@ -277,6 +277,7 @@ bool USKKBProgressionComponent::RaiseLevel(const EShipUpgrade Upgrade)
 	}
 	++Level;
 	ReassignUsedUpRewards();
+	OnUpgradeRaised.Broadcast(Upgrade, Level);
 	OnProgressionChanged.Broadcast();
 	return true;
 }

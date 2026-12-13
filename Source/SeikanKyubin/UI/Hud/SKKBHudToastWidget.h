@@ -6,7 +6,8 @@
 #include "SKKBHudToastWidget.generated.h"
 
 class UImage;
-class UTextBlock;
+class USKKBBox;
+class USKKBRichText;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSKKBHudToastDismissed, const FSKKBHudToastMessage&, Message);
 
@@ -23,11 +24,17 @@ public:
 	void ApplyFrame(const FSKKBHudToastCardFrame& Frame);
 
 protected:
+	virtual void NativePreConstruct() override;
+
+	/** The plate; its slant leans the whole row, and the icon is leaned back by the same angle. */
+	UPROPERTY(BlueprintReadOnly, Category = "Toast", meta = (BindWidgetOptional))
+	TObjectPtr<USKKBBox> Box;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Toast", meta = (BindWidgetOptional))
 	TObjectPtr<UImage> Image_Icon;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Toast", meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> Text_Message;
+	TObjectPtr<USKKBRichText> Text_Message;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Toast", meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> Image_Chevrons;

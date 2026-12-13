@@ -40,6 +40,7 @@ namespace ProgressionDebug
 
 DECLARE_MULTICAST_DELEGATE(FOnProgressionChanged);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnCargoUnlocked, const UCargoTypeDefinition& /*Cargo*/);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnUpgradeRaised, EShipUpgrade /*Upgrade*/, int32 /*NewLevel*/);
 
 /**
  * The round's ship upgrades and cargo unlocks. Before the round it deals one expected reward to every planet with an
@@ -87,6 +88,8 @@ public:
 	/** After a level or an unlock changed, and after Reset. */
 	FOnProgressionChanged OnProgressionChanged;
 	FOnCargoUnlocked OnCargoUnlocked;
+	/** After RaiseLevel raised a level; not at MaxLevel and not on Reset. */
+	FOnUpgradeRaised OnUpgradeRaised;
 
 protected:
 	virtual void BeginPlay() override;

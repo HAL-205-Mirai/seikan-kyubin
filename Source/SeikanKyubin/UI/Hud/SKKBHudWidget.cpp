@@ -30,6 +30,7 @@
 #include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
+#include "Progression/SKKBProgressionComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
 #include "UI/Hud/SKKBHudScoreViewModel.h"
@@ -40,6 +41,7 @@
 #include "UI/Hud/SKKBHudWaypointLayerWidget.h"
 #include "UI/Hud/SKKBSpeedMeterViewModel.h"
 #include "UI/Hud/SKKBSpeedMeterWidget.h"
+#include "UI/Style/SKKBRichText.h"
 #include "ViewFlowTiltBox.h"
 
 float SKKBHudTilt::PerspectiveForFov(float FovDegrees)
@@ -49,6 +51,26 @@ float SKKBHudTilt::PerspectiveForFov(float FovDegrees)
 	constexpr float MaxFovDegrees = 170.f;
 	const float ClampedFovDegrees = FMath::Clamp(FovDegrees, MinFovDegrees, MaxFovDegrees);
 	return ReferenceBoxHalfWidth / FMath::Tan(FMath::DegreesToRadians(ClampedFovDegrees * 0.5f));
+}
+
+FSKKBHudToastMessage SKKBHudRewardToast::ForUpgrade(const FText& Format, const FText& Name, const FLinearColor& NameColour, UTexture2D* Icon, int32 NewLevel)
+{
+	FSKKBHudToastMessage Message;
+	Message.Message = FText::FormatNamed(Format, TEXT("Name"), SKKBRichText::Coloured(Name, NameColour), TEXT("Level"), FText::AsNumber(NewLevel));
+	Message.Icon = Icon;
+	Message.bIconOwnColours = true;
+	Message.bShowChevrons = false;
+	return Message;
+}
+
+FSKKBHudToastMessage SKKBHudRewardToast::ForUnlock(const FText& Format, const FText& Name, const FLinearColor& NameColour, UTexture2D* Icon)
+{
+	FSKKBHudToastMessage Message;
+	Message.Message = FText::FormatNamed(Format, TEXT("Name"), SKKBRichText::Coloured(Name, NameColour));
+	Message.Icon = Icon;
+	Message.bIconOwnColours = true;
+	Message.bShowChevrons = false;
+	return Message;
 }
 
 USKKBHudWidget::USKKBHudWidget(const FObjectInitializer& ObjectInitializer)
@@ -61,6 +83,8 @@ USKKBHudWidget::USKKBHudWidget(const FObjectInitializer& ObjectInitializer)
 	FovBySpeed->AddKey(120.f, 115.f);
 	SpecialOrderStartToast.bIconOwnColours = true;
 	SpecialOrderStartToast.Message = FText::FromString(TEXT("指定された惑星へ向かい、特殊な貨物を届けよう！"));
+	UpgradeToastFormat = FText::FromString(TEXT("{Name}が強化された！Lv.{Level}になった！"));
+	UnlockToastFormat = FText::FromString(TEXT("{Name}が解放された！"));
 }
 
 float USKKBHudWidget::GetMeterTiltFovAtSpeed(float SpeedMs) const
@@ -133,6 +157,54 @@ void USKKBHudWidget::NativeConstruct()
 	{
 		Toast->OnDismiss.AddUniqueDynamic(this, &USKKBHudWidget::HandleToastDismissed);
 	}
+	BindProgression();
+}
+
+void USKKBHudWidget::NativeDestruct()
+{
+	UnbindProgression();
+	Super::NativeDestruct();
+}
+
+void USKKBHudWidget::BindProgression()
+{
+	USKKBProgressionComponent* Progression = USKKBProgressionComponent::Get(this);
+	if (!Progression || BoundProgression == Progression)
+	{
+		return;
+	}
+	UnbindProgression();
+	BoundProgression = Progression;
+	UpgradeRaisedHandle = Progression->OnUpgradeRaised.AddUObject(this, &USKKBHudWidget::HandleUpgradeRaised);
+	CargoUnlockedHandle = Progression->OnCargoUnlocked.AddUObject(this, &USKKBHudWidget::HandleCargoUnlocked);
+}
+
+void USKKBHudWidget::UnbindProgression()
+{
+	if (USKKBProgressionComponent* Progression = BoundProgression.Get())
+	{
+		Progression->OnUpgradeRaised.Remove(UpgradeRaisedHandle);
+		Progression->OnCargoUnlocked.Remove(CargoUnlockedHandle);
+	}
+	BoundProgression.Reset();
+	UpgradeRaisedHandle.Reset();
+	CargoUnlockedHandle.Reset();
+}
+
+void USKKBHudWidget::HandleUpgradeRaised(EShipUpgrade Upgrade, int32 NewLevel)
+{
+	const UShipUpgradeDefinition* Upgrades = BoundProgression.IsValid() ? BoundProgression->GetUpgrades() : nullptr;
+	if (!Upgrades)
+	{
+		return;
+	}
+	const FShipUpgradeHudLook& Look = Upgrades->GetHudLook(Upgrade);
+	PushToast(SKKBHudRewardToast::ForUpgrade(UpgradeToastFormat, Look.DisplayName, UpgradeToastNameColour, Look.Icon, NewLevel));
+}
+
+void USKKBHudWidget::HandleCargoUnlocked(const UCargoTypeDefinition& Cargo)
+{
+	PushToast(SKKBHudRewardToast::ForUnlock(UnlockToastFormat, Cargo.DisplayName, Cargo.HudColour, Cargo.HudIcon));
 }
 
 void USKKBHudWidget::HandleToastDismissed(const FSKKBHudToastMessage& Message)
@@ -146,6 +218,7 @@ void USKKBHudWidget::HandleToastDismissed(const FSKKBHudToastMessage& Message)
 void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	BindProgression();
 	// UMG ticks widgets while the game is paused; the HUD's clock must not.
 	if (const UWorld* World = GetWorld(); World && World->IsPaused())
 	{

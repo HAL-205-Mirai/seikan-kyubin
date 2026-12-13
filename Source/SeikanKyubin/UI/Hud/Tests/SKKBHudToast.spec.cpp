@@ -1,6 +1,8 @@
 #include "Misc/AutomationTest.h"
 
 #include "UI/Hud/SKKBHudToastQueue.h"
+#include "UI/Hud/SKKBHudWidget.h"
+#include "UI/Style/SKKBRichText.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -53,6 +55,30 @@ void FSKKBHudToastSpec::Define()
 		Queue = FSKKBHudToastQueue();
 		Started.Reset();
 		Dismissed.Reset();
+	});
+
+	It("builds the upgrade toast from the format, the coloured name and the new level", [this]()
+	{
+		const FText Format = FText::FromString(TEXT("{Name}が強化された！Lv.{Level}になった！"));
+		const FText Name = FText::FromString(TEXT("ブースト"));
+		const FLinearColor Colour = FLinearColor::FromSRGBColor(FColor(0xFF, 0x5C, 0x8A));
+		const FSKKBHudToastMessage Message = SKKBHudRewardToast::ForUpgrade(Format, Name, Colour, nullptr, 2);
+		TestEqual(TEXT("text"), Message.Message.ToString(),
+			FText::FormatNamed(Format, TEXT("Name"), SKKBRichText::Coloured(Name, Colour), TEXT("Level"), FText::AsNumber(2)).ToString());
+		TestFalse(TEXT("no chevrons"), Message.bShowChevrons);
+		TestTrue(TEXT("own-colour icon"), Message.bIconOwnColours);
+	});
+
+	It("builds the unlock toast from the format and the coloured name", [this]()
+	{
+		const FText Format = FText::FromString(TEXT("{Name}が解放された！"));
+		const FText Name = FText::FromString(TEXT("冷凍便"));
+		const FLinearColor Colour = FLinearColor::FromSRGBColor(FColor(0x35, 0xC3, 0xEA));
+		const FSKKBHudToastMessage Message = SKKBHudRewardToast::ForUnlock(Format, Name, Colour, nullptr);
+		TestEqual(TEXT("text"), Message.Message.ToString(),
+			FText::FormatNamed(Format, TEXT("Name"), SKKBRichText::Coloured(Name, Colour)).ToString());
+		TestFalse(TEXT("no chevrons"), Message.bShowChevrons);
+		TestTrue(TEXT("own-colour icon"), Message.bIconOwnColours);
 	});
 
 	It("shows a message for 0.5 s fade in, 3 s by default, 0.5 s fade out, then dismisses it", [this]()
