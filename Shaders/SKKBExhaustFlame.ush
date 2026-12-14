@@ -1,0 +1,258 @@
+// The exhaust flame's pixel shader, ported from the Candidate H prototype (proto-threejs/src/exhaust/candidateH.js;
+// the port was taken from snapshot 8471eea, and the current export layout has the readable shader blocks at :103
+// (root), :357 (flame) and :613 (sparkle)). Include it from a Custom node as "/Project/SKKBExhaustFlame.ush"; the
+// engine maps the project Shaders/ folder to /Project at startup (the Planet*.ush files are included the same way).
+//
+// Every function returns straight (not premultiplied) colour, as the prototype's gl_FragColor did: the material's
+// translucent blend applies the alpha. The prototype's GLSL conversions, line for line:
+//   mod -> x - y * floor(x / y);  fract -> frac;  mix -> lerp;  atan(y, x) -> atan2(y, x);
+//   every smoothstep -> SKKBSmoothstep (which is also defined for reversed edges);  discard -> return alpha 0.
+// Only warpPureHue and the settled ui_bar warpSlot are kept (PORTING §11).
+#pragma once
+
+/**
+ * The GPU smoothstep: t = clamp((X - E0) / (E1 - E0), 0, 1); t * t * (3 - 2t).
+ * The prototype uses reversed edges (E0 > E1) at candidateH.js:117 (the root block), :488 (the flame block)
+ * and :619-620 (the sparkle block); this form is defined there.
+ */
+float SKKBSmoothstep(float E0, float E1, float X)
+{
+	const float T = saturate((X - E0) / (E1 - E0));
+	return T * T * (3.0 - 2.0 * T);
+}
+
+// ---------------------------------------------------------------- noise (candidateH.js:9-43, the shared GLSL_NOISE_H; the flame block imports it at :358)
+
+float SKKBHash21(float2 P)
+{
+	// INVARIANT (Platform.ush's precise): the Step 5 pixel strip showed the D3D12 shader compiler
+	// reassociating the noise's corner-cell products, (I + 1) * 127.1 -> I * 127.1 + 127.1. The
+	// extra rounding differs from the prototype's GLSL at the large cell coordinates the flame's
+	// noise reaches (the hash fraction moves by up to half a float ulp there, and the ridged noise
+	// amplifies it to 1-2% on five flame rows). precise pins each product to the single float
+	// multiply the prototype performs; the prototype's math is unchanged.
+	P = frac(INVARIANT(P * float2(127.1, 311.7)));
+	P += dot(P, P + 34.53);
+	return frac(INVARIANT(P.x * P.y));
+}
+
+float SKKBVnoise(float2 P)
+{
+	const float2 I = floor(P);
+	const float2 F = frac(P);
+	const float2 U = F * F * (3.0 - 2.0 * F);
+	return lerp(
+		lerp(SKKBHash21(I), SKKBHash21(I + float2(1.0, 0.0)), U.x),
+		lerp(SKKBHash21(I + float2(0.0, 1.0)), SKKBHash21(I + float2(1.0, 1.0)), U.x),
+		U.y);
+}
+
+float SKKBFbm3(float2 P)
+{
+	float V = 0.0;
+	float A = 0.54;
+	for (int I = 0; I < 3; ++I)
+	{
+		V += A * SKKBVnoise(P);
+		// The prototype's mat2(0.80, 0.60, -0.60, 0.80) * P (GLSL fills columns), written out.
+		P = float2(0.80 * P.x - 0.60 * P.y, 0.60 * P.x + 0.80 * P.y) * 2.05 + float2(11.3, 7.9);
+		A *= 0.48;
+	}
+	return V;
+}
+
+float SKKBRidged2(float2 P)
+{
+	const float N1 = 1.0 - abs(SKKBVnoise(P) * 2.0 - 1.0);
+	const float N2 = 1.0 - abs(SKKBVnoise(P * 2.11 + float2(4.7, 8.3)) * 2.0 - 1.0);
+	return N1 * 0.66 + N2 * 0.34;
+}
+
+// ---------------------------------------------------------------- warp (candidateH.js:382-404, the flame block; ui_bar only)
+
+/** The HUD speed bar's hue wheel: warpPureHue(h) at candidateH.js:382-384 (JS twin colorState.js:155-158). */
+float3 SKKBPureHue(float H)
+{
+	return clamp(abs(frac(H + float3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+}
+
+/**
+ * The settled ui_bar branch of warpSlot() at candidateH.js:400-405 (JS twin warpSlotToLinearRgb at
+ * colorState.js:174-184): a linear mix from white by UiScale x WarpSaturation, scaled by Val^2.2. The
+ * prototype's uWarpUiSat is the ExhaustWarpSaturation tuning field.
+ */
+float3 SKKBWarpSlot(float H, float UiScale, float Val, float WarpSaturation)
+{
+	return lerp(float3(1.0, 1.0, 1.0), SKKBPureHue(H), saturate(UiScale * WarpSaturation)) * pow(Val, 2.2);
+}
+
+// ---------------------------------------------------------------- the flame pieces (candidateH.js:357, the flame block; main at :415)
+
+/**
+ * One flame piece's pixel, from Task 5's interpolated vertices: UV0 = (u, s), UV1 = (alpha, thickness),
+ * UV2.x = spike. NormalWS and CameraVectorWS stand in for the prototype's view-space N and V (the dot is
+ * frame-independent); ViewDistanceCm / UnitsToCm is the prototype's view distance in raw GLB metres.
+ * Returns straight colour and alpha, and alpha 0 where the prototype discarded.
+ */
+float4 SKKBExhaustFlame(float U, float S, float Alpha, float Thickness, float Spike,
+	float3 NormalWS, float3 CameraVectorWS, float ViewDistanceCm,
+	float IsCentral, float Seed, float SkirtIndex, float TeethAmp, float PieceFade, float Intensity,
+	float ThickWhiteThresh, float EdgeSoftness, float TailOpacity,
+	float WarpMix, float WarpPhase, float WarpBandFreq, float WarpSaturation,
+	float UnitsToCm, float DebugCoverage,
+	float3 CoreColour, float3 TeethColour, float3 DeepColour)
+{
+	// Near-camera soft fade (candidateH.js:417, the flame block): protects close rear inspection. At chase
+	// distance the factor is one, so the fade has no effect there.
+	const float CamFade = SKKBSmoothstep(1.0, 3.4, ViewDistanceCm / max(UnitsToCm, 1e-4));
+	if (CamFade <= 0.003)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+
+	const float3 V = normalize(CameraVectorWS);
+	const float3 N = normalize(NormalWS);
+	const float Ndv = max(0.0, dot(N, V));
+
+	const float2 SeedA = float2(Seed * 17.31, Seed * 8.93);
+	const float2 SeedB = float2(Seed * 29.17 + 4.1, Seed * 13.73 + 5.7);
+
+	// Seamless coordinate along the skirt hem: s on a skirt piece, the periodic angle on the central clump.
+	const float2 HemCoord = IsCentral > 0.5
+		? float2(cos(Alpha), sin(Alpha)) * 2.2
+		: float2(S * 4.8, sin(Alpha) * 0.45);
+
+	// Fine jagged anime flame teeth sharpening the 3D hem and teeth (candidateH.js:433-437, the flame block).
+	const float Warp = (SKKBFbm3(HemCoord * 0.75 + float2(U * 2.1, 0.0) + SeedA) - 0.5) * 0.26
+		* SKKBSmoothstep(0.10, 0.55, U);
+	const float ToothMain = pow(SKKBRidged2(HemCoord * 1.45 + float2(Warp, U * 0.65) + SeedB), 1.30);
+	const float ToothFine = SKKBRidged2(HemCoord * 2.75 + float2(-Warp, U * 1.25) + SeedA);
+	const float ToothVal = ToothMain * 0.72 + ToothFine * 0.28;
+
+	// Crisp-soft hem cutoff: keeps the drawn-out 3D spikes to u = 0.98 while carving teeth into the skirt hem.
+	const float TipReach = IsCentral > 0.5
+		? clamp(0.95 + ToothVal * 0.045, 0.94, 0.995)
+		: clamp(0.75 + ToothVal * TeethAmp + Spike * 0.17, 0.65, 0.99);
+	const float HemSoft = lerp(0.055, 0.090, Spike);
+	const float AftMask = 1.0 - SKKBSmoothstep(TipReach - HemSoft * 1.25, TipReach + HemSoft * 0.40, U);
+
+	// Smooth root entry tucked inside the nozzle bore (no slab, no seam).
+	const float RootEntry = SKKBSmoothstep(0.0, 0.06, U);
+
+	// Volumetric Fresnel silhouette feathering: never flat cut-out edges, never thin slivers.
+	const float EdgeSoft = max(0.08, EdgeSoftness * (0.80 + 0.30 * SKKBSmoothstep(0.48, 0.95, U)));
+	const float VolEdge = SKKBSmoothstep(0.02, EdgeSoft, Ndv);
+
+	const float ShapeMask = AftMask * RootEntry * VolEdge;
+	if (ShapeMask <= 0.003)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+
+	// Thickness-driven look: thick parts (the root and body) are the opaque core; thin parts (the jagged hem
+	// and the narrow teeth) take the saturated colour.
+	const float EffThick = Thickness + (ToothVal - 0.50) * 0.34 - (1.0 - Ndv) * 0.15;
+	// Shorter skirts turn to the teeth colour slightly further up their hem, so their rows pop over the core.
+	const float SkirtBias = (SkirtIndex < 0.5 ? +0.10 : (SkirtIndex < 1.5 ? +0.06 : (SkirtIndex < 2.5 ? +0.01 : +0.02)));
+	const float Thresh = ThickWhiteThresh + SkirtBias;
+	const float WhiteMask = SKKBSmoothstep(Thresh - 0.08, Thresh + 0.07, EffThick);
+
+	// The active family, faded into the live flowing warp rainbow along the flame length.
+	float3 CoreCol = CoreColour;
+	float3 TeethCol = TeethColour;
+	float3 DeepCol = DeepColour;
+	if (WarpMix > 0.001)
+	{
+		const float AzShift = IsCentral > 0.5 ? sin(Alpha) * 0.04 : S * 0.06;
+		const float WHue = frac(WarpPhase - U * WarpBandFreq + AzShift);
+		// A pastel core of the same hue (its weakest channel stays well below 254 -> never washed-out white),
+		// rich saturated teeth, and a darker deep layer for crisp rows.
+		const float3 WCore = SKKBWarpSlot(WHue, 0.40, 0.94, WarpSaturation);
+		const float3 WTeeth = SKKBWarpSlot(WHue + 0.03, 1.0, 0.92, WarpSaturation);
+		const float3 WDeep = SKKBWarpSlot(WHue + 0.055, 1.35, 0.80, WarpSaturation);
+		CoreCol = lerp(CoreCol, WCore, WarpMix);
+		TeethCol = lerp(TeethCol, WTeeth, WarpMix);
+		DeepCol = lerp(DeepCol, WDeep, WarpMix);
+	}
+
+	// Layered row contrast: shorter skirts shift slightly deeper so their teeth stay razor-readable.
+	const float CyanDepth = SKKBSmoothstep(Thresh + 0.05, 0.04, EffThick);
+	const float RowPop = (SkirtIndex < 0.5 ? 0.56 : (SkirtIndex < 1.5 ? 0.42 : 0.20));
+	const float3 TailCol = lerp(TeethCol, DeepCol, saturate(CyanDepth * 0.48 + RowPop));
+
+	// Un-premultiplied pure bright RGB: luminous tinted core + crisp saturated family hem and teeth.
+	float3 Colour = lerp(TailCol * 1.04, CoreCol * 1.32, WhiteMask) * Intensity;
+	// The geometry check: white with the alpha below untouched (the Custom body skips the display match).
+	if (DebugCoverage > 0.5)
+	{
+		Colour = 1.0;
+	}
+
+	// Thickness-driven opacity plus the smooth per-piece ramp fade (zero pop on 7 -> 10 -> 13 growth).
+	const float TipFeather = 1.0 - 0.26 * SKKBSmoothstep(0.76, 0.99, U);
+	const float BaseAlpha = lerp(TailOpacity * TipFeather, 0.98, WhiteMask);
+	const float OutAlpha = saturate(ShapeMask * BaseAlpha * CamFade * PieceFade);
+
+	return float4(Colour, OutAlpha);
+}
+
+// ---------------------------------------------------------------- the recessed root glow (candidateH.js:103, the root block)
+
+/**
+ * The compact throat glow that fills the nozzle bore without a flat white disc. LocalZ is the unscaled local z
+ * of the prototype's sphere (UV0.x, -0.5..0.5 P).
+ */
+float4 SKKBExhaustRootGlow(float3 NormalWS, float3 CameraVectorWS, float LocalZ, float Power,
+	float3 CoreColour, float3 RimColour)
+{
+	const float3 V = normalize(CameraVectorWS);
+	const float3 N = normalize(NormalWS);
+	const float Ndv = max(0.0, dot(N, V));
+	// Compact centre throat fill: removes the dead-centre pinhole at 0 degrees.
+	const float Radial = pow(Ndv, 1.45);
+	const float AftFade = 1.0 - 0.30 * SKKBSmoothstep(-0.04, -0.5, LocalZ);
+	const float OutAlpha = clamp(Radial * AftFade * Power, 0.0, 0.92);
+	const float3 Colour = lerp(RimColour, CoreColour * 1.10, SKKBSmoothstep(0.25, 0.85, Radial));
+	return float4(Colour, OutAlpha);
+}
+
+// ---------------------------------------------------------------- the nozzle glow billboard (bloom.js:284-312, Call 4)
+
+/**
+ * The prototype's nozzle-only bloom blob as one additive billboard: a Gaussian around the sprite's centre.
+ * There is no prototype fragment shader; this is the plan's Call 4 formula.
+ */
+float4 SKKBExhaustNozzleGlow(float2 UV, float3 Colour, float Strength)
+{
+	const float2 P = UV * 2.0 - 1.0;
+	const float3 Rgb = Colour * Strength * exp(-dot(P, P) / (0.4 * 0.4));
+	return float4(Rgb, 1.0);
+}
+
+// ---------------------------------------------------------------- the burner sparkles (candidateH.js:613, the sparkle block)
+
+/**
+ * The four-point star, drawn at Size as a fraction of the fixed billboard quad: p runs 0..1 out to the
+ * star's edge, so Size 1 is the prototype's sparkle, whose quad was itself the star's size.
+ */
+float4 SKKBExhaustSparkle(float2 UV, float3 Colour, float Alpha, float Size)
+{
+	const float2 P = abs(UV * 2.0 - 1.0) / max(Size, 1e-4);
+	const float CrossX = exp(-P.y * 14.0) * SKKBSmoothstep(1.0, 0.0, P.x);
+	const float CrossY = exp(-P.x * 14.0) * SKKBSmoothstep(1.0, 0.0, P.y);
+	const float Centre = exp(-dot(P, P) * 18.0);
+	const float Star = saturate((CrossX + CrossY) * 0.78 + Centre * 0.95);
+	return float4(Colour * 1.24, saturate(Star * Alpha));
+}
+
+// ---------------------------------------------------------------- the display match (Task 8 fills this in)
+
+/**
+ * The engine display chain's measured inverse (design §3.5, Call 1). The colour goes straight through until
+ * Task 8 adds the inverse LUT and its exponent; the flame, root-glow and sparkle Custom bodies call it so the
+ * texture input can be added there without touching the .ush again.
+ */
+float3 SKKBExhaustDisplayMatch(float3 Colour, float Alpha)
+{
+	return Colour;
+}
