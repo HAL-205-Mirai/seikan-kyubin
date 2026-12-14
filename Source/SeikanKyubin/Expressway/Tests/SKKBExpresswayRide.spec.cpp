@@ -6,7 +6,7 @@
 
 namespace
 {
-	/** Task 3's base shape: 2 km of 15 m tube between 15 m gates, both fields 80 m. */
+	/** The ride tests' base shape: 2 km of 15 m tube between 15 m gates, both fields 80 m. */
 	SKKBExpresswayMath::FShape ExpresswayRideBaseShape()
 	{
 		SKKBExpresswayMath::FShape Shape;

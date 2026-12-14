@@ -29,7 +29,7 @@ namespace SKKBTuningLayout
 	const FName ScoreOtherGroup(TEXT("Other"));
 
 	// The expressway tuning's UPROPERTY categories. The layout shows them in this order rather than the header's.
-	// There is no Shape category: the shape lives on each ASKKBExpressway actor (Task 16).
+	// There is no Shape category: the shape lives on each ASKKBExpressway actor.
 	const FName ExpresswayFlowCategory(TEXT("Flow"));
 	const FName ExpresswayExitCategory(TEXT("Exit"));
 	const FName ExpresswayPullCategory(TEXT("Pull"));

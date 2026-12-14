@@ -463,8 +463,8 @@ void FWarpGateAssetsSpec::Define()
 
 	It("makes the tunnel wall unlit, translucent and two-sided with its parameters", [this]()
 	{
-		// Task 5's material: the wall's pattern is computed in the material from the world position, so the actor only
-		// feeds its parameters. _tools\StarGate\t5\make_tunnel_wall.py builds it.
+		// The tunnel wall's material: its pattern is computed in the material from the world position, so the actor
+		// only feeds its parameters. _tools\StarGate\t5\make_tunnel_wall.py builds it.
 		UMaterial* TunnelWall = LoadObject<UMaterial>(nullptr,
 			TEXT("/Game/Expressway/Tunnel/M_SKKBTunnelWall.M_SKKBTunnelWall"));
 		if (!TestNotNull(TEXT("M_SKKBTunnelWall loads (run _tools\\StarGate\\t5\\make_tunnel_wall.py)"), TunnelWall))

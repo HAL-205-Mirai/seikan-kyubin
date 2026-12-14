@@ -1212,7 +1212,7 @@ void FSKKBScoreComponentSpec::Define()
 		}
 	});
 
-	Describe("after the near-miss detector (Task 2)", [this]()
+	Describe("after the near-miss detector", [this]()
 	{
 		It("latches a tagged target the ship touched, so a pass by it scores nothing", [this]()
 		{
