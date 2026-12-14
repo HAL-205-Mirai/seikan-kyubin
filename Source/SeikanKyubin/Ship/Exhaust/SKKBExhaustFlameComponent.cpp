@@ -39,7 +39,6 @@ namespace SKKBExhaustFlameComponentDetail
 	/** The M_Thruster material's vector parameter the exhaust writes its colour into. */
 	const FName ThrusterColourParam(TEXT("Color"));
 
-	/** The prototype's sparkle roll draws Size in [0.55, 1.11) P; MaxSparkleSizeP pins the upper bound. */
 	constexpr int32 PieceCount = SKKBExhaustShape::PieceCount;
 	constexpr int32 SparkleCount = SKKBExhaustShape::SparkleCount;
 
@@ -106,7 +105,7 @@ USKKBExhaustFlameComponent::USKKBExhaustFlameComponent()
 	// After the flight's own tick, which moves the body the exhaust hangs on.
 	PrimaryComponentTick.TickGroup = TG_PostPhysics;
 
-	// The four Task 6 materials: their names are the pipeline's, so a missing one is a real error at construction.
+	// The four exhaust materials: their names are the pipeline's, so a missing one is a real error at construction.
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FlameAsset(
 		TEXT("/Game/FX/Exhaust/M_SKKBExhaustFlame.M_SKKBExhaustFlame"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> RootGlowAsset(
@@ -203,6 +202,7 @@ int32 USKKBExhaustFlameComponent::PieceRank(const int32 Index)
 
 void USKKBExhaustFlameComponent::StepExhaust(const FSKKBExhaustInput& Input, const float DeltaSeconds)
 {
+	CSV_SCOPED_TIMING_STAT(SKKBExhaust, ExhaustFrame);
 	if (!bBegunPlay)
 	{
 		return;
@@ -709,7 +709,27 @@ bool USKKBExhaustFlameComponent::RebuildGeometry(const FSKKBExhaustFrame& Frame,
 				SKKBExhaustShape::BuildRootGlow(Frame, UnitsToCm, RootMesh);
 			}
 		}
+	}
 
+	// Use the original double offsets for straight geometry so captures keep the same transforms.
+	const bool bBent = !AppliedTurnBendDeg.IsZero();
+	for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
+	{
+		if (!SparkleComponents.IsValidIndex(Index) || !SparkleComponents[Index])
+		{
+			continue;
+		}
+		const FSKKBExhaustRolledSparkle& Sparkle = Rolled.Sparkles[Index];
+		const FVector3d Offset = bBent ? FVector3d(Frame.SparkleOffsetP[Index]) : FVector3d(Sparkle.X, Sparkle.Y, Sparkle.Z);
+		SparkleComponents[Index]->SetRelativeLocation(SKKBExhaustShape::ToUe(Offset, UnitsToCm));
+	}
+
+	// The parents' bounds must already cover this step's geometry when the child meshes are submitted, so the shared
+	// sphere and the sparkles' reach are updated after the CPU build and before the uploads.
+	GrowBounds(Tuning, UnitsToCm, PieceMeshes, bBuildRoot ? &RootMesh : nullptr);
+
+	if (bHasWork)
+	{
 		{
 			CSV_SCOPED_TIMING_STAT(SKKBExhaust, ExhaustUpload);
 			SCOPE_CYCLE_COUNTER(STAT_SKKBExhaust_Upload);
@@ -730,20 +750,6 @@ bool USKKBExhaustFlameComponent::RebuildGeometry(const FSKKBExhaustFrame& Frame,
 		}
 	}
 
-	// Use the original double offsets for straight geometry so captures keep the same transforms.
-	const bool bBent = !AppliedTurnBendDeg.IsZero();
-	for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
-	{
-		if (!SparkleComponents.IsValidIndex(Index) || !SparkleComponents[Index])
-		{
-			continue;
-		}
-		const FSKKBExhaustRolledSparkle& Sparkle = Rolled.Sparkles[Index];
-		const FVector3d Offset = bBent ? FVector3d(Frame.SparkleOffsetP[Index]) : FVector3d(Sparkle.X, Sparkle.Y, Sparkle.Z);
-		SparkleComponents[Index]->SetRelativeLocation(SKKBExhaustShape::ToUe(Offset, UnitsToCm));
-	}
-
-	GrowBounds(Tuning, UnitsToCm, PieceMeshes, bBuildRoot ? &RootMesh : nullptr);
 	return bUploaded;
 }
 
@@ -844,7 +850,12 @@ void USKKBExhaustFlameComponent::ApplyMaterials(const FSKKBExhaustFrame& Frame, 
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::EdgeSoftness, Tuning.ExhaustEdgeSoftness);
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::TailOpacity, Tuning.ExhaustTailOpacity);
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::WarpMix, Levels.WarpMix);
-		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::WarpPhase, Levels.WarpPhase);
+		// The shader skips the rainbow below WarpMix 0, so a phase written every frame would only send a render-thread
+		// parameter update; the first frame with a positive mix writes it before the shader reads it.
+		if (Levels.WarpMix > 0.f)
+		{
+			Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::WarpPhase, Levels.WarpPhase);
+		}
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::WarpBandFreq, Tuning.ExhaustWarpBandFreq);
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::WarpSaturation, Tuning.ExhaustWarpSaturation);
 		Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::CoreColour, Colours.Core);

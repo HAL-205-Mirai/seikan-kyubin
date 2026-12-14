@@ -465,7 +465,7 @@ void FSKKBExhaustShapeSpec::Define()
 		TestEqual(TEXT("the golden vertex sample count"), SampleCount, 3840);
 		TestEqual(TEXT("the requests cover every sample"), Requests[3].FirstRow + Requests[3].RowCount, SampleCount);
 
-		// Ruling 1's diagnostics (kept by Ruling 2): the normal-dot statistics per state and the ten worst samples.
+		// The normal-dot diagnostics: the per-state statistics and the ten worst samples.
 		struct FNormalSample
 		{
 			int32 State;
@@ -512,8 +512,8 @@ void FSKKBExhaustShapeSpec::Define()
 			}
 		}
 
-		// The measured normal statistics of Ruling 1: per state the minimum, 1st percentile and median (a sorted
-		// sample at floor(0.01 * (N - 1)) and N / 2), then the ten worst samples with their grid coordinates.
+		// The measured normal statistics: per state the minimum, 1st percentile and median (a sorted sample at
+		// floor(0.01 * (N - 1)) and N / 2), then the ten worst samples with their grid coordinates.
 		for (int32 State = 0; State < 4; ++State)
 		{
 			TArray<double> Dots;
@@ -533,7 +533,7 @@ void FSKKBExhaustShapeSpec::Define()
 			{
 				Below099 += Dot < 0.99 ? 1 : 0;
 			}
-			AddInfo(FString::Printf(TEXT("Ruling 1 normal stats, state %d: N=%d min=%.6f p1=%.6f median=%.6f below 0.99: %d (%.3f%%)"),
+			AddInfo(FString::Printf(TEXT("Normal stats, state %d: N=%d min=%.6f p1=%.6f median=%.6f below 0.99: %d (%.3f%%)"),
 				State, Count, Dots[0], P1, Dots[Count / 2], Below099, 100.0 * Below099 / Count));
 		}
 		TArray<FNormalSample> WorstSamples = NormalSamples;
@@ -541,15 +541,15 @@ void FSKKBExhaustShapeSpec::Define()
 		for (int32 Rank = 0; Rank < FMath::Min(10, WorstSamples.Num()); ++Rank)
 		{
 			const FNormalSample& Worst = WorstSamples[Rank];
-			AddInfo(FString::Printf(TEXT("Ruling 1 worst normal %d: state %d piece %d IU %d IA %d dot %.6f"),
+			AddInfo(FString::Printf(TEXT("Worst normal %d: state %d piece %d IU %d IA %d dot %.6f"),
 				Rank + 1, Worst.State, Worst.Piece, Worst.IU, Worst.IA, Worst.Dot));
 		}
 	});
 
 	It("builds the same surface as the direct evaluation", [this]()
 	{
-		// Ruling 2 (task-5-ruling-2.md section 3): BuildPiece's hoisted path must reproduce the direct EvalSurface
-		// path (the line-by-line reference) for every vertex of the golden's four states.
+		// BuildPiece's hoisted path must reproduce the direct EvalSurface path (the line-by-line reference) for every
+		// vertex of the golden's four states.
 		USKKBShipTuning* Tuning = MakeSKKBExhaustProtoTuning();
 		if (!TestNotNull(TEXT("a transient prototype tuning"), Tuning))
 		{
@@ -648,7 +648,7 @@ void FSKKBExhaustShapeSpec::Define()
 			}
 		}
 		AddInfo(FString::Printf(
-			TEXT("Ruling 2 equivalence: worst position diff %.3e P, worst normal dot %.15f, worst UV/varying diff %.3e"),
+			TEXT("Hoisted-path equivalence: worst position diff %.3e P, worst normal dot %.15f, worst UV/varying diff %.3e"),
 			WorstPosition, WorstNormalDot, WorstUV));
 	});
 
@@ -758,7 +758,7 @@ void FSKKBExhaustShapeSpec::Define()
 		TestTrue(TEXT("root glow indices are in range"), bRootIndicesInRange);
 
 		// A hidden frame leaves the glow's Width and Depth at zero, where the inverse transpose is undefined: the
-		// normals fall back to the unit sphere's own, and the mesh must still be finite (Task 7 may build it).
+		// normals fall back to the unit sphere's own, and the mesh must still be finite (the component may build it).
 		const FSKKBExhaustFrame HiddenFrame = SKKBExhaustShape::Scale(Rolled, 0.f, 0.f, *Tuning);
 		TestFalse(TEXT("root glow is hidden at zero throttle"), HiddenFrame.bRootGlowVisible);
 		FSKKBExhaustMeshData HiddenGlow;
@@ -874,8 +874,8 @@ void FSKKBExhaustShapeSpec::Define()
 
 	It("measures the burner frame's build cost", [this]()
 	{
-		// The cost screen of the plan (Task 7's gate follows in Step 6). Logged, never asserted: the controller reads
-		// the median and takes a Ruling above 3.0 ms.
+		// The shape's build cost screen. Logged, never asserted: the cost check reads the median against the 3.0 ms
+		// budget.
 		USKKBShipTuning* Tuning = MakeSKKBExhaustProtoTuning();
 		if (!TestNotNull(TEXT("a transient prototype tuning"), Tuning))
 		{

@@ -1471,6 +1471,86 @@ void FSKKBExhaustComponentSpec::Define()
 		}
 	});
 
+	It("rebuilds on an edit under the same hold", [this]()
+	{
+		if (!Ship || !Exhaust || !Numbers)
+		{
+			return;
+		}
+		Begin();
+		// One visible state at one step; the held draw is the only step that has advanced.
+		HoldLevels(5, 1.f, 1.f, 0.f, 0.f);
+		UProceduralMeshComponent* Piece = Exhaust->GetPiece(0);
+		const FProcMeshSection* Before = Piece ? Piece->GetProcMeshSection(0) : nullptr;
+		if (!TestNotNull(TEXT("the central piece's section"), Before))
+		{
+			return;
+		}
+		const float ExtentBefore = SKKBExhaustComponentSpecDetail::SectionExtentX(*Before);
+		const int32 UploadsBefore = Exhaust->GetRebuildCountForTest();
+
+		// The same tuning object records an edit; the hold does not change and no step advances.
+		Numbers->ExhaustLengthFull *= 2.f;
+		Numbers->NotifyEdited();
+		HoldLevels(5, 1.f, 1.f, 0.f, 0.f);
+
+		// The edit-version trigger alone must submit every visible section again before the next step, and the central
+		// piece's tail must follow the edited length.
+		TestEqual(TEXT("the edit uploads the visible sections before the next step"),
+			Exhaust->GetRebuildCountForTest(), UploadsBefore + 14);
+		const FProcMeshSection* After = Piece->GetProcMeshSection(0);
+		if (TestNotNull(TEXT("the held section after the edit"), After))
+		{
+			TestTrue(TEXT("the central tail extent grows with the edited length"),
+				SKKBExhaustComponentSpecDetail::SectionExtentX(*After) > ExtentBefore + 1.f);
+		}
+	});
+
+	It("rebuilds on a units change under the same hold", [this]()
+	{
+		if (!Ship || !Exhaust || !Numbers)
+		{
+			return;
+		}
+		Begin();
+		HoldLevels(5, 1.f, 1.f, 0.f, 0.f);
+		UProceduralMeshComponent* Piece = Exhaust->GetPiece(0);
+		const FProcMeshSection* Before = Piece ? Piece->GetProcMeshSection(0) : nullptr;
+		if (!TestNotNull(TEXT("the central piece's section"), Before))
+		{
+			return;
+		}
+		const uint32 EditVersion = Numbers->GetEditVersion();
+		const float UnitsBefore = Exhaust->GetUnitsToCm();
+		const float ExtentBefore = SKKBExhaustComponentSpecDetail::SectionExtentX(*Before);
+		const int32 UploadsBefore = Exhaust->GetRebuildCountForTest();
+
+		// Only the units input changes: the same tuning object, no edit notification (so the edit version stays) and the
+		// same hold, pumped through the component without a step.
+		Numbers->ModelRadiusM = 2.f * Numbers->ModelRadiusM;
+		TestTrue(TEXT("the ship still uses the same tuning"), Ship->GetShipNumbers() == Numbers);
+		TestEqual(TEXT("the edit version stays put"), Numbers->GetEditVersion(), EditVersion);
+		HoldLevels(5, 1.f, 1.f, 0.f, 0.f);
+
+		// The units trigger alone must submit the visible sections at the new scale.
+		const float UnitsAfter = Exhaust->GetUnitsToCm();
+		TestEqual(TEXT("the units double"), UnitsAfter, 2.f * UnitsBefore, 1e-3f);
+		TestEqual(TEXT("the units change uploads the visible sections"),
+			Exhaust->GetRebuildCountForTest(), UploadsBefore + 14);
+		const FProcMeshSection* After = Piece->GetProcMeshSection(0);
+		if (TestNotNull(TEXT("the held section after the resize"), After))
+		{
+			TestEqual(TEXT("the section vertices scale with the units"),
+				SKKBExhaustComponentSpecDetail::SectionExtentX(*After), 2.f * ExtentBefore, 0.01f);
+		}
+		UMaterialInstanceDynamic* Mid = PieceMid(0);
+		if (TestNotNull(TEXT("the flame MID"), Mid))
+		{
+			TestEqual(TEXT("the flame MID's UnitsToCm is the new value"),
+				Scalar(Mid, SKKBExhaustMaterialParams::UnitsToCm), UnitsAfter, 1e-4f);
+		}
+	});
+
 	It("rebuilds for a tuning that reuses a collected one's address", [this]()
 	{
 		if (!Ship || !Exhaust || !Numbers)

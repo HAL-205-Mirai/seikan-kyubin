@@ -1536,8 +1536,8 @@ msgstr "Exhaust: the afterburner flame's core colour."
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustBurnerDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustBurnerDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustBurnerDeepColour"
-msgid "Exhaust: the afterburner flame's deep edge colour."
-msgstr "Exhaust: the afterburner flame's deep edge colour."
+msgid "Exhaust: the darker shade mixed into the thinnest hem at afterburner; strongest on the short skirts."
+msgstr "Exhaust: the darker shade mixed into the thinnest hem at afterburner; strongest on the short skirts."
 
 #. Key:	SKKBShipTuning:ExhaustBurnerFlareMult
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustBurnerFlareMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1564,8 +1564,8 @@ msgstr "Exhaust: how long the afterburner takes to ramp in or out, s."
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustBurnerTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustBurnerTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustBurnerTeethColour"
-msgid "Exhaust: the afterburner flame's teeth colour."
-msgstr "Exhaust: the afterburner flame's teeth colour."
+msgid "Exhaust: the colour of the flame's hem and teeth at afterburner."
+msgstr "Exhaust: the colour of the flame's hem and teeth at afterburner."
 
 #. Key:	SKKBShipTuning:ExhaustCentralLenMult
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustCentralLenMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1599,15 +1599,15 @@ msgstr "Exhaust: the full-throttle flame's core colour."
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustFullDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustFullDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustFullDeepColour"
-msgid "Exhaust: the full-throttle flame's deep edge colour."
-msgstr "Exhaust: the full-throttle flame's deep edge colour."
+msgid "Exhaust: the darker shade mixed into the thinnest hem at full throttle; strongest on the short skirts."
+msgstr "Exhaust: the darker shade mixed into the thinnest hem at full throttle; strongest on the short skirts."
 
 #. Key:	SKKBShipTuning:ExhaustFullTeethColour
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustFullTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustFullTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustFullTeethColour"
-msgid "Exhaust: the full-throttle flame's teeth colour."
-msgstr "Exhaust: the full-throttle flame's teeth colour."
+msgid "Exhaust: the colour of the flame's hem and teeth at full throttle."
+msgstr "Exhaust: the colour of the flame's hem and teeth at full throttle."
 
 #. Key:	SKKBShipTuning:ExhaustFullThrottle
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustFullThrottle in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1634,8 +1634,8 @@ msgstr "Exhaust: the flame's length at full throttle, in nozzle units: lengths w
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLightIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustLightIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustLightIntensity"
-msgid "Exhaust: the exhaust light's brightness at full thrust, cd; 0 = no light. A start value, matched in PIE."
-msgstr "Exhaust: the exhaust light's brightness at full thrust, cd; 0 = no light. A start value, matched in PIE."
+msgid "Exhaust: the exhaust light's brightness at full thrust, cd, matched to the approved look in the game view; 0 turns the light off."
+msgstr "Exhaust: the exhaust light's brightness at full thrust, cd, matched to the approved look in the game view; 0 turns the light off."
 
 #. Key:	SKKBShipTuning:ExhaustLightRadius
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLightRadius in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1655,8 +1655,8 @@ msgstr "Exhaust: the low-throttle flame's core colour."
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLowDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustLowDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustLowDeepColour"
-msgid "Exhaust: the low-throttle flame's deep edge colour."
-msgstr "Exhaust: the low-throttle flame's deep edge colour."
+msgid "Exhaust: the darker shade mixed into the thinnest hem at low throttle; strongest on the short skirts."
+msgstr "Exhaust: the darker shade mixed into the thinnest hem at low throttle; strongest on the short skirts."
 
 #. Key:	SKKBShipTuning:ExhaustLowEndThrottle
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLowEndThrottle in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1669,8 +1669,8 @@ msgstr "Exhaust: the throttle up to which the flame stays in the low (blue) fami
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLowTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustLowTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustLowTeethColour"
-msgid "Exhaust: the low-throttle flame's teeth colour."
-msgstr "Exhaust: the low-throttle flame's teeth colour."
+msgid "Exhaust: the colour of the flame's hem and teeth at low throttle."
+msgstr "Exhaust: the colour of the flame's hem and teeth at low throttle."
 
 #. Key:	SKKBShipTuning:ExhaustMidFrac
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustMidFrac in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1697,8 +1697,8 @@ msgstr "Exhaust: the nozzle glow's radius as a multiple of the nozzle's outer ra
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustNozzleGlowStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustNozzleGlowStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustNozzleGlowStrength"
-msgid "Exhaust: the strength of the glow around the nozzle; a start value, matched against the reference look in PIE."
-msgstr "Exhaust: the strength of the glow around the nozzle; a start value, matched against the reference look in PIE."
+msgid "Exhaust: the strength of the glow around the nozzle, matched to the approved look in the game view."
+msgstr "Exhaust: the strength of the glow around the nozzle, matched to the approved look in the game view."
 
 #. Key:	SKKBShipTuning:ExhaustRerollHz
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustRerollHz in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1739,8 +1739,8 @@ msgstr "Exhaust: how far a narrow long tooth is stretched, x."
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustTailOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustTailOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustTailOpacity"
-msgid "Exhaust: the short skirts' opacity over the longer ones, 0-1."
-msgstr "Exhaust: the short skirts' opacity over the longer ones, 0-1."
+msgid "Exhaust: the opacity of the flame's thin coloured hem and teeth, 0-1 (the core stays near-opaque)."
+msgstr "Exhaust: the opacity of the flame's thin coloured hem and teeth, 0-1 (the core stays near-opaque)."
 
 #. Key:	SKKBShipTuning:ExhaustTeethAmp
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustTeethAmp in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

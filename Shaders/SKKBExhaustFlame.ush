@@ -89,7 +89,7 @@ float3 SKKBWarpSlot(float H, float UiScale, float Val, float WarpSaturation)
 // ---------------------------------------------------------------- the flame pieces (candidateH.js:357, the flame block; main at :415)
 
 /**
- * One flame piece's pixel, from Task 5's interpolated vertices: UV0 = (u, s), UV1 = (alpha, thickness),
+ * One flame piece's pixel, from the flame shape's interpolated vertices: UV0 = (u, s), UV1 = (alpha, thickness),
  * UV2.x = spike. NormalWS and CameraVectorWS stand in for the prototype's view-space N and V (the dot is
  * frame-independent); ViewDistanceCm / UnitsToCm is the prototype's view distance in raw GLB metres.
  * Returns straight colour and alpha, and alpha 0 where the prototype discarded.
@@ -216,11 +216,11 @@ float4 SKKBExhaustRootGlow(float3 NormalWS, float3 CameraVectorWS, float LocalZ,
 	return float4(Colour, OutAlpha);
 }
 
-// ---------------------------------------------------------------- the nozzle glow billboard (bloom.js:284-312, Call 4)
+// ---------------------------------------------------------------- the nozzle glow billboard (bloom.js:284-312)
 
 /**
  * The prototype's nozzle-only bloom blob as one additive billboard: a Gaussian around the sprite's centre.
- * There is no prototype fragment shader; this is the plan's Call 4 formula.
+ * There is no prototype fragment shader; this is the nozzle glow's own formula.
  */
 float4 SKKBExhaustNozzleGlow(float2 UV, float3 Colour, float Strength)
 {
@@ -245,7 +245,7 @@ float4 SKKBExhaustSparkle(float2 UV, float3 Colour, float Alpha, float Size)
 	return float4(Colour * 1.24, saturate(Star * Alpha));
 }
 
-// ---------------------------------------------------------------- the display match (Task 8, design 3.5 Call 1)
+// ---------------------------------------------------------------- the display match (the display-match LUT)
 
 /**
  * The engine's display chain is not the prototype's: the film tone mapper, its gamut expansion and the exposure
@@ -266,8 +266,8 @@ float4 SKKBExhaustSparkle(float2 UV, float3 Colour, float Alpha, float Size)
  * The material's translucent blend multiplies the emitted colour by the alpha, so the colour that goes into the table
  * is C * a^k and what comes out is divided by a^k again: k = 0 matches the prototype's straight colour (a faint
  * fringe shows at full strength), k = 1 matches the premultiplied one. K = 1 is the exponent the scan over
- * k = 0, 0.1 ... 1 chose (Task 8 step 3: the smallest worst-case median error over core and teeth in the game
- * view, 8/255 at k = 1, falling steadily from 11/255 at k = 0).
+ * k = 0, 0.1 ... 1 chose (the smallest worst-case median error over core and teeth in the game view, 8/255 at
+ * k = 1, falling steadily from 11/255 at k = 0).
  */
 static const float SKKBExhaustDisplayK = 1.0;
 static const float SKKBExhaustDisplayKneeStart = 0.82;

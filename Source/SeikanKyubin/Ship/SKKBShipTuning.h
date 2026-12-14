@@ -284,7 +284,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustEdgeSoftness;
 
-	/** Exhaust: the short skirts' opacity over the longer ones, 0-1. */
+	/** Exhaust: the opacity of the flame's thin coloured hem and teeth, 0-1 (the core stays near-opaque). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
 	float ExhaustTailOpacity;
 
@@ -320,11 +320,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustLowCoreColour;
 
-	/** Exhaust: the low-throttle flame's teeth colour. */
+	/** Exhaust: the colour of the flame's hem and teeth at low throttle. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustLowTeethColour;
 
-	/** Exhaust: the low-throttle flame's deep edge colour. */
+	/** Exhaust: the darker shade mixed into the thinnest hem at low throttle; strongest on the short skirts. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustLowDeepColour;
 
@@ -332,11 +332,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustFullCoreColour;
 
-	/** Exhaust: the full-throttle flame's teeth colour. */
+	/** Exhaust: the colour of the flame's hem and teeth at full throttle. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustFullTeethColour;
 
-	/** Exhaust: the full-throttle flame's deep edge colour. */
+	/** Exhaust: the darker shade mixed into the thinnest hem at full throttle; strongest on the short skirts. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustFullDeepColour;
 
@@ -344,15 +344,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustBurnerCoreColour;
 
-	/** Exhaust: the afterburner flame's teeth colour. */
+	/** Exhaust: the colour of the flame's hem and teeth at afterburner. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustBurnerTeethColour;
 
-	/** Exhaust: the afterburner flame's deep edge colour. */
+	/** Exhaust: the darker shade mixed into the thinnest hem at afterburner; strongest on the short skirts. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustBurnerDeepColour;
 
-	/** Exhaust: the strength of the glow around the nozzle; a start value, matched against the reference look in PIE. */
+	/** Exhaust: the strength of the glow around the nozzle, matched to the approved look in the game view. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustNozzleGlowStrength;
 
@@ -372,7 +372,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustThrusterBurnerIntensity;
 
-	/** Exhaust: the exhaust light's brightness at full thrust, cd; 0 = no light. A start value, matched in PIE. */
+	/** Exhaust: the exhaust light's brightness at full thrust, cd, matched to the approved look in the game view; 0 turns the light off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustLightIntensity;
 
@@ -385,7 +385,7 @@ public:
 	float ExhaustTurnBendMaxDeg;
 
 	/** Exhaust: the nozzle's turn rate that gives the largest bend, deg/s (90 = the drift turn). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "1"))
 	float ExhaustTurnBendFullRateDegS;
 
 	/** Exhaust: how long the bend lags behind the turn, s; 0 follows at once. */

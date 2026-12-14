@@ -4,6 +4,12 @@
 
 class USKKBShipTuning;
 
+/** The prototype's fixed counts, declared before the structs that hold the arrays. */
+namespace SKKBExhaustShape
+{
+	inline constexpr int32 PieceCount = 13, SparkleCount = 5;
+}
+
 /**
  * The prototype's Mulberry32 PRNG (common.js:8-16), keyed by the reroll step and a salt: every step of the same
  * build draws the same numbers. The seed is built in double (JS number) arithmetic and only then wrapped to
@@ -41,8 +47,8 @@ struct FSKKBExhaustRolledSparkle
 /** One 30 Hz reroll: 13 pieces and 5 sparkles. */
 struct FSKKBExhaustRoll
 {
-	FSKKBExhaustRolledPiece Pieces[13];
-	FSKKBExhaustRolledSparkle Sparkles[5];
+	FSKKBExhaustRolledPiece Pieces[SKKBExhaustShape::PieceCount];
+	FSKKBExhaustRolledSparkle Sparkles[SKKBExhaustShape::SparkleCount];
 };
 
 /**
@@ -67,14 +73,14 @@ struct FSKKBExhaustPiece
  */
 struct FSKKBExhaustFrame
 {
-	FSKKBExhaustPiece Pieces[13];
+	FSKKBExhaustPiece Pieces[SKKBExhaustShape::PieceCount];
 	bool bRootGlowVisible = false;
 	float RootGlowWidth = 0.f, RootGlowDepth = 0.f, RootGlowPower = 0.f, RootGlowDz = 0.f;
 	float SparkleFade = 0.f;
-	bool bSparkleVisible[5] = {};
-	float SparkleAlpha[5] = {}, SparkleSizeP[5] = {};
-	FVector3f SparkleOffsetP[5] = { FVector3f::ZeroVector, FVector3f::ZeroVector, FVector3f::ZeroVector,
-		FVector3f::ZeroVector, FVector3f::ZeroVector };   // FVector3f's default constructor does not zero
+	bool bSparkleVisible[SKKBExhaustShape::SparkleCount] = {};
+	float SparkleAlpha[SKKBExhaustShape::SparkleCount] = {}, SparkleSizeP[SKKBExhaustShape::SparkleCount] = {};
+	FVector3f SparkleOffsetP[SKKBExhaustShape::SparkleCount] = { FVector3f::ZeroVector, FVector3f::ZeroVector,
+		FVector3f::ZeroVector, FVector3f::ZeroVector, FVector3f::ZeroVector };   // FVector3f's default constructor does not zero
 };
 
 /**
@@ -95,7 +101,7 @@ struct FSKKBExhaustMeshData
  */
 namespace SKKBExhaustShape
 {
-	inline constexpr int32 PieceCount = 13, SparkleCount = 5, SegU = 14, SegAlpha = 44;
+	inline constexpr int32 SegU = 14, SegAlpha = 44;
 	inline constexpr uint32 RollSalt = 1777;
 
 	/** rollStep() for one step: the same 13 pieces and 5 sparkles the prototype draws at that step. */

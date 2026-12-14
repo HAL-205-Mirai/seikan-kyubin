@@ -1705,7 +1705,7 @@ msgstr "アフターバーナー時の炎の芯の色"
 #: Meta-data for key DisplayName of member ExhaustBurnerDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustBurnerDeepColour"
 msgid "Exhaust Burner Deep Colour"
-msgstr "アフターバーナー時の炎の外縁の色"
+msgstr "アフターバーナー時の炎の縁の濃い色"
 
 #. Key:	SKKBShipTuning:ExhaustBurnerFlareMult
 #. SourceLocation:	Meta-data for key DisplayName of member ExhaustBurnerFlareMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1768,7 +1768,7 @@ msgstr "全開時の炎の芯の色"
 #: Meta-data for key DisplayName of member ExhaustFullDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustFullDeepColour"
 msgid "Exhaust Full Deep Colour"
-msgstr "全開時の炎の外縁の色"
+msgstr "全開時の炎の縁の濃い色"
 
 #. Key:	SKKBShipTuning:ExhaustFullTeethColour
 #. SourceLocation:	Meta-data for key DisplayName of member ExhaustFullTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
@@ -1824,7 +1824,7 @@ msgstr "低出力時の炎の芯の色"
 #: Meta-data for key DisplayName of member ExhaustLowDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustLowDeepColour"
 msgid "Exhaust Low Deep Colour"
-msgstr "低出力時の炎の外縁の色"
+msgstr "低出力時の炎の縁の濃い色"
 
 #. Key:	SKKBShipTuning:ExhaustLowEndThrottle
 #. SourceLocation:	Meta-data for key DisplayName of member ExhaustLowEndThrottle in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

@@ -55,8 +55,8 @@ namespace SKKBExhaustShapeDetail
 	constexpr double EpsA = 0.025;
 
 	/**
-	 * The alpha-only terms of evalSurface, computed once per alpha column and stencil offset (Ruling 2): s, the hem
-	 * profile, phi and its trig and the arc edge fade; for the central clump the flute wave and cos/sin(aC). The
+	 * The alpha-only terms of evalSurface, computed once per alpha column and stencil offset: s, the hem profile,
+	 * phi and its trig and the arc edge fade; for the central clump the flute wave and cos/sin(aC). The
 	 * source is candidateH.js:221-245 (evalHemProfile) and 248-318 (evalSurface).
 	 */
 	struct FAlphaTerms
@@ -102,9 +102,9 @@ namespace SKKBExhaustShapeDetail
 	}
 
 	/**
-	 * The u-only terms of evalSurface, computed once per grid row and stencil offset (Ruling 2): uC, the central
-	 * radius profile and its pow, the flute smoothstep, the bell curve, the spike smoothsteps, alongThin, tipClosure
-	 * and the lean scale. Source: candidateH.js:248-318.
+	 * The u-only terms of evalSurface, computed once per grid row and stencil offset: uC, the central radius profile
+	 * and its pow, the flute smoothstep, the bell curve, the spike smoothsteps, alongThin, tipClosure and the lean
+	 * scale. Source: candidateH.js:248-318.
 	 */
 	struct FUTerms
 	{
@@ -573,9 +573,10 @@ namespace SKKBExhaustShape
 
 	void BuildPiece(const FSKKBExhaustPiece& Piece, const float UnitsToCm, FSKKBExhaustMeshData& Out)
 	{
-		// Ruling 2 (task-5-ruling-2.md): the normals stay the prototype's five-evaluation finite differences, but the
-		// alpha-only and u-only terms of evalSurface are computed once per piece: 15 rows x 3 u offsets and 45
-		// columns x 3 alpha offsets (180 evaluations), then every stencil point is a cheap combine.
+		// The normals stay the prototype's five-evaluation finite differences, but the alpha-only and u-only terms of
+		// evalSurface are cached and computed once per piece: 15 rows x 3 u offsets and 45 columns x 3 alpha offsets
+		// (180 evaluations), then every stencil point is a cheap combine. SKKB.Ship.Exhaust.Shape pins this path
+		// equal to the direct EvalSurface.
 		constexpr int32 Stride = SegAlpha + 1;
 		const int32 VertexCount = (SegU + 1) * Stride;
 		Out.Positions.Reset(VertexCount);
@@ -715,7 +716,7 @@ namespace SKKBExhaustShape
 				// The sphere's own normal (SphereGeometry normalizes the vertex), scaled by the mesh's (Width,
 				// Width, Depth) and carried to UE by the inverse transpose, as the prototype's normalMatrix does.
 				// A hidden frame has Width = Depth = 0, where the inverse transpose is undefined: fall back to the
-				// unit sphere's own normals so the mesh stays finite (Task 7 may build on a hidden frame).
+				// unit sphere's own normals so the mesh stays finite (the component may build on a hidden frame).
 				const FVector3d LocalNormal = FVector3d(X, Y, Z).GetSafeNormal();
 				FVector3d ScaledNormal = LocalNormal;
 				if (Width > 0.0 && Depth > 0.0)

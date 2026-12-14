@@ -10,17 +10,20 @@
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionEyeAdaptationInverse.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureBase.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObject.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialInterface.h"
 #include "Ship/Exhaust/SKKBExhaustMaterialParams.h"
 
 namespace
 {
-	/** The folder _tools\SeikanExhaustFx\ue\build_exhaust_materials.py writes the exhaust's assets to (Task 6). */
+	/** The folder the exhaust's four materials and its display-match LUT live in. */
 	const TCHAR* const GSKKBExhaustAssetsDirectory = TEXT("/Game/FX/Exhaust");
 
-	/** The display chain's measured inverse (Task 8): the volume texture the display match samples. */
+	/** The display chain's measured inverse: the volume texture the display match samples. */
 	const TCHAR* const GSKKBExhaustAssetsInverseName = TEXT("VT_SKKBExhaustDisplayInverse");
 
 	/** The Custom-node input that carries the inverse, so the .ush sees `DisplayInverse` and `DisplayInverseSampler`. */
@@ -53,10 +56,97 @@ namespace
 		return LoadObject<UMaterial>(nullptr, *SKKBExhaustAssetsSpecPath(Name));
 	}
 
-	/** How a material is missing in a failure message: which script builds it. */
+	/** Where the exhaust assets' recipe lives, for the failure messages. */
+	const TCHAR* const GSKKBExhaustAssetsRecipe = TEXT("unreal-proj-docs/seikan-kyubin/work/"
+		"2026-11-18-issue74-exhaust-flame/2026-12-13-issue74-exhaust-assets-recipe.md");
+
+	/**
+	 * How a material is missing in a failure message: restore the shipped package first. The materials are edited in
+	 * place, never rebuilt from scratch on a checkout the component references (the component holds them loaded).
+	 */
 	FString SKKBExhaustAssetsSpecHint(const TCHAR* Name)
 	{
-		return FString::Printf(TEXT("%s (run _tools\\SeikanExhaustFx\\ue\\build_exhaust_materials.py)"), Name);
+		return FString::Printf(TEXT("%s does not load; restore the shipped asset first (git lfs pull, or check it out "
+			"again). To change a material, edit it in place as section (b) of %s describes"), Name,
+			GSKKBExhaustAssetsRecipe);
+	}
+
+	/** The Custom input with this name, or null. */
+	const FCustomInput* SKKBExhaustAssetsSpecInput(const UMaterialExpressionCustom& Custom, const FName Name)
+	{
+		return Custom.Inputs.FindByPredicate([Name](const FCustomInput& Input) { return Input.InputName == Name; });
+	}
+
+	/**
+	 * True when every scalar and vector parameter the material exposes is read by the Custom input of the same name,
+	 * directly from that parameter and nothing else, a vector one through its RGB pin. A graph edit that exchanges two
+	 * parameters still exposes both names, so only reading each input's source catches it.
+	 */
+	bool SKKBExhaustAssetsSpecInputsMatchParameters(const UMaterial& Material, const UMaterialExpressionCustom& Custom,
+		FString& OutProblem)
+	{
+		TArray<FMaterialParameterInfo> ParameterInfo;
+		TArray<FGuid> ParameterIds;
+		Material.GetAllScalarParameterInfo(ParameterInfo, ParameterIds);
+		for (const FMaterialParameterInfo& Info : ParameterInfo)
+		{
+			const FCustomInput* Input = SKKBExhaustAssetsSpecInput(Custom, Info.Name);
+			const UMaterialExpressionScalarParameter* Parameter =
+				Input ? Cast<UMaterialExpressionScalarParameter>(Input->Input.Expression) : nullptr;
+			if (!Parameter || Parameter->ParameterName != Info.Name)
+			{
+				OutProblem = FString::Printf(TEXT("Custom input %s does not read the scalar parameter of that name"),
+					*Info.Name.ToString());
+				return false;
+			}
+		}
+		Material.GetAllVectorParameterInfo(ParameterInfo, ParameterIds);
+		for (const FMaterialParameterInfo& Info : ParameterInfo)
+		{
+			const FCustomInput* Input = SKKBExhaustAssetsSpecInput(Custom, Info.Name);
+			const UMaterialExpressionVectorParameter* Parameter =
+				Input ? Cast<UMaterialExpressionVectorParameter>(Input->Input.Expression) : nullptr;
+			if (!Parameter || Parameter->ParameterName != Info.Name)
+			{
+				OutProblem = FString::Printf(TEXT("Custom input %s does not read the vector parameter of that name"),
+					*Info.Name.ToString());
+				return false;
+			}
+			// The RGB pin (output 0, mask RGB without A): a single channel pin would broadcast one value as a colour.
+			const FExpressionInput& Pin = Input->Input;
+			if (Pin.OutputIndex != 0 || Pin.Mask == 0 || Pin.MaskR == 0 || Pin.MaskG == 0 || Pin.MaskB == 0
+				|| Pin.MaskA != 0)
+			{
+				OutProblem = FString::Printf(TEXT("Custom input %s reads its vector parameter through output %d, "
+					"not the RGB pin"), *Info.Name.ToString(), Pin.OutputIndex);
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** True when the named Custom input reads exactly one channel of one UV set through a ComponentMask. */
+	bool SKKBExhaustAssetsSpecUvInput(const UMaterialExpressionCustom& Custom, const TCHAR* InputName,
+		const int32 UvIndex, const int32 Channel)
+	{
+		const FCustomInput* Input = SKKBExhaustAssetsSpecInput(Custom, FName(InputName));
+		const UMaterialExpressionComponentMask* Mask =
+			Input ? Cast<UMaterialExpressionComponentMask>(Input->Input.Expression) : nullptr;
+		if (!Mask)
+		{
+			return false;
+		}
+		const int32 KeptCount = (Mask->R != 0 ? 1 : 0) + (Mask->G != 0 ? 1 : 0) + (Mask->B != 0 ? 1 : 0)
+			+ (Mask->A != 0 ? 1 : 0);
+		const bool bChannelKept = Channel == 0 ? Mask->R != 0 : (Channel == 1 ? Mask->G != 0
+			: (Channel == 2 ? Mask->B != 0 : Mask->A != 0));
+		if (KeptCount != 1 || !bChannelKept)
+		{
+			return false;
+		}
+		const UMaterialExpressionTextureCoordinate* Coordinates =
+			Cast<UMaterialExpressionTextureCoordinate>(Mask->Input.Expression);
+		return Coordinates && Coordinates->CoordinateIndex == UvIndex;
 	}
 }
 
@@ -269,6 +359,130 @@ void FSKKBExhaustAssetsSpec::Define()
 		}
 	});
 
+	It("wires each Custom input to its own parameter", [this]()
+	{
+		const TCHAR* const MaterialNames[] =
+		{
+			TEXT("M_SKKBExhaustFlame"),
+			TEXT("M_SKKBExhaustRootGlow"),
+			TEXT("M_SKKBExhaustNozzleGlow"),
+			TEXT("M_SKKBExhaustSparkle"),
+		};
+		for (const TCHAR* Name : MaterialNames)
+		{
+			UMaterial* Material = SKKBExhaustAssetsSpecLoadMaterial(Name);
+			if (!TestNotNull(*SKKBExhaustAssetsSpecHint(Name), Material))
+			{
+				continue;
+			}
+			TArray<UMaterialExpressionCustom*> Customs;
+			for (UMaterialExpression* Expression : Material->GetExpressions())
+			{
+				if (UMaterialExpressionCustom* Custom = Cast<UMaterialExpressionCustom>(Expression))
+				{
+					Customs.Add(Custom);
+				}
+			}
+			if (!TestEqual(*FString::Printf(TEXT("%s's Custom nodes"), Name), Customs.Num(), 1))
+			{
+				continue;
+			}
+			FString Problem;
+			const bool bWired = SKKBExhaustAssetsSpecInputsMatchParameters(*Material, *Customs[0], Problem);
+			TestTrue(*FString::Printf(TEXT("%s wires every parameter input by name (%s)"), Name,
+				bWired ? TEXT("ok") : *Problem), bWired);
+		}
+
+		// The flame's UV channel masks: alpha and thickness share UV1, so a channel swap would leave both inputs
+		// looking connected to a name-only check.
+		UMaterial* Flame = SKKBExhaustAssetsSpecLoadMaterial(TEXT("M_SKKBExhaustFlame"));
+		UMaterialExpressionCustom* FlameCustom = nullptr;
+		if (TestNotNull(TEXT("M_SKKBExhaustFlame"), Flame))
+		{
+			for (UMaterialExpression* Expression : Flame->GetExpressions())
+			{
+				if (UMaterialExpressionCustom* Custom = Cast<UMaterialExpressionCustom>(Expression))
+				{
+					FlameCustom = Custom;
+					break;
+				}
+			}
+		}
+		if (!TestNotNull(TEXT("the flame's Custom node"), FlameCustom))
+		{
+			return;
+		}
+		TestTrue(TEXT("U reads UV0's R channel"), SKKBExhaustAssetsSpecUvInput(*FlameCustom, TEXT("U"), 0, 0));
+		TestTrue(TEXT("S reads UV0's G channel"), SKKBExhaustAssetsSpecUvInput(*FlameCustom, TEXT("S"), 0, 1));
+		TestTrue(TEXT("Alpha reads UV1's R channel"), SKKBExhaustAssetsSpecUvInput(*FlameCustom, TEXT("Alpha"), 1, 0));
+		TestTrue(TEXT("Thickness reads UV1's G channel"),
+			SKKBExhaustAssetsSpecUvInput(*FlameCustom, TEXT("Thickness"), 1, 1));
+		TestTrue(TEXT("Spike reads UV2's R channel"), SKKBExhaustAssetsSpecUvInput(*FlameCustom, TEXT("Spike"), 2, 0));
+
+		// A swap of CoreColour and DeepColour must fail the by-name check: run the same predicate on a transient Custom
+		// node whose two inputs exchange their source expressions. Nothing is saved: the asset graph is only read.
+		UMaterialExpressionCustom* Swapped = NewObject<UMaterialExpressionCustom>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the transient Custom node"), Swapped))
+		{
+			return;
+		}
+		Swapped->Inputs = FlameCustom->Inputs;
+		const auto FindInput = [Swapped](const TCHAR* InputName) -> FCustomInput*
+		{
+			return Swapped->Inputs.FindByPredicate([InputName](const FCustomInput& Candidate)
+				{ return Candidate.InputName == FName(InputName); });
+		};
+		FCustomInput* Core = FindInput(TEXT("CoreColour"));
+		FCustomInput* Deep = FindInput(TEXT("DeepColour"));
+		if (TestNotNull(TEXT("the CoreColour input"), Core) && TestNotNull(TEXT("the DeepColour input"), Deep))
+		{
+			Swap(Core->Input.Expression, Deep->Input.Expression);
+			FString Problem;
+			TestFalse(TEXT("a CoreColour/DeepColour swap fails the by-name check"),
+				SKKBExhaustAssetsSpecInputsMatchParameters(*Flame, *Swapped, Problem));
+			TestFalse(TEXT("the swap's failure names the input"), Problem.IsEmpty());
+			AddInfo(FString::Printf(TEXT("CoreColour/DeepColour swap rejected: %s"), *Problem));
+
+			// The same mutation proves the UV pin catches a thickness/alpha channel swap.
+			FCustomInput* AlphaInput = FindInput(TEXT("Alpha"));
+			FCustomInput* ThicknessInput = FindInput(TEXT("Thickness"));
+			if (TestNotNull(TEXT("the Alpha input"), AlphaInput)
+				&& TestNotNull(TEXT("the Thickness input"), ThicknessInput))
+			{
+				Swap(AlphaInput->Input.Expression, ThicknessInput->Input.Expression);
+				const bool bAlphaStillReadsAlpha = SKKBExhaustAssetsSpecUvInput(*Swapped, TEXT("Alpha"), 1, 0);
+				const bool bThicknessStillReadsThickness =
+					SKKBExhaustAssetsSpecUvInput(*Swapped, TEXT("Thickness"), 1, 1);
+				TestFalse(TEXT("a thickness/alpha swap fails the UV channel pin"),
+					bAlphaStillReadsAlpha && bThicknessStillReadsThickness);
+				AddInfo(FString::Printf(TEXT("thickness/alpha swap: Alpha still read: %s, Thickness still read: %s"),
+					bAlphaStillReadsAlpha ? TEXT("yes") : TEXT("no"),
+					bThicknessStillReadsThickness ? TEXT("yes") : TEXT("no")));
+			}
+		}
+
+		// The right parameter read through one channel pin must fail too: the shader's float3 input would take the
+		// scalar R and broadcast it, so the graph still compiles with a grey core.
+		UMaterialExpressionCustom* OneChannel = NewObject<UMaterialExpressionCustom>(GetTransientPackage());
+		if (!TestNotNull(TEXT("the second transient Custom node"), OneChannel))
+		{
+			return;
+		}
+		OneChannel->Inputs = FlameCustom->Inputs;
+		FCustomInput* CoreThroughR = OneChannel->Inputs.FindByPredicate([](const FCustomInput& Candidate)
+			{ return Candidate.InputName == FName(TEXT("CoreColour")); });
+		if (TestNotNull(TEXT("the CoreColour input"), CoreThroughR))
+		{
+			CoreThroughR->Input.OutputIndex = 1;
+			CoreThroughR->Input.SetMask(1, 1, 0, 0, 0);
+			FString Problem;
+			TestFalse(TEXT("CoreColour read through its R pin fails the by-name check"),
+				SKKBExhaustAssetsSpecInputsMatchParameters(*Flame, *OneChannel, Problem));
+			TestFalse(TEXT("the R pin's failure names the input"), Problem.IsEmpty());
+			AddInfo(FString::Printf(TEXT("CoreColour through R rejected: %s"), *Problem));
+		}
+	});
+
 	It("matches the display through the inverse volume texture", [this]()
 	{
 		// The texture: 32 x 32 x 32, RGBA16F, no mips, clamped, uncompressed, and standing alone (the saved asset
@@ -276,8 +490,9 @@ void FSKKBExhaustAssetsSpec::Define()
 		const FString VolumePath = FString::Printf(TEXT("%s/%s.%s"), GSKKBExhaustAssetsDirectory,
 			GSKKBExhaustAssetsInverseName, GSKKBExhaustAssetsInverseName);
 		UVolumeTexture* Volume = LoadObject<UVolumeTexture>(nullptr, *VolumePath);
-		if (TestNotNull(*FString::Printf(TEXT("%s (run _tools\\SeikanExhaustFx\\ue\\exhaust_display_fit.py, then the import)"),
-			*VolumePath), Volume))
+		if (TestNotNull(*FString::Printf(TEXT("%s does not load; restore the shipped asset first (git lfs pull, or "
+			"check it out again). To rebuild it, reimport the shipped LUT as section (a) of %s describes"), *VolumePath,
+			GSKKBExhaustAssetsRecipe), Volume))
 		{
 			TestEqual(TEXT("the volume's width"), static_cast<int32>(Volume->Source.GetSizeX()), 32);
 			TestEqual(TEXT("the volume's height"), static_cast<int32>(Volume->Source.GetSizeY()), 32);

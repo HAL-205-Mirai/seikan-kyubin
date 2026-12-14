@@ -13,9 +13,9 @@ BEGIN_DEFINE_SPEC(FSKKBExhaustDriveSpec, "SKKB.Ship.Exhaust.Drive",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 	/**
-	 * The spec's tuning: Task 2's prototype tuning, which gives the golden ramps (rise 2.2/s, fall 1.8/s, burner
-	 * 0.3 s, warp fade 0.5 s, warp cycle 1.5 s, 30 Hz). The warp's minimum speed is set here because this spec
-	 * asserts on it; Task 2 leaves it at the class default for the tests that do not.
+	 * The spec's tuning: the prototype tuning, which gives the golden ramps (rise 2.2/s, fall 1.8/s, burner 0.3 s,
+	 * warp fade 0.5 s, warp cycle 1.5 s, 30 Hz). The warp's minimum speed is set here because this spec asserts on
+	 * it; the shared helper leaves it at the class default for the tests that do not.
 	 */
 	USKKBShipTuning* MakeDriveTuning()
 	{

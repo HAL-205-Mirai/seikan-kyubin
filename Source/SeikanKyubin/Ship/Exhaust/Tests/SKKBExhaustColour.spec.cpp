@@ -33,8 +33,8 @@ namespace
 	 * The expected colours were computed by the prototype's own evaluateHColorState, rootGlowColours and sparkleColour
 	 * from the read-only source, with every drive level and tuning number rounded to float32 the way this fixture
 	 * passes them, then rounded to float32 for the comparison; the script is
-	 * D:\WORKPLACE\UE_proj\_tools\SeikanExhaustFx\ue\t4\colour_branch_cases.mjs (run with node; its output is in the
-	 * Task 4 report). The comments state each case's inputs and the prototype's break-point positions.
+	 * D:\WORKPLACE\UE_proj\_tools\SeikanExhaustFx\ue\t4\colour_branch_cases.mjs (run with node). The comments state
+	 * each case's inputs and the prototype's break-point positions.
 	 */
 	struct FSKKBExhaustColourBranchCase
 	{

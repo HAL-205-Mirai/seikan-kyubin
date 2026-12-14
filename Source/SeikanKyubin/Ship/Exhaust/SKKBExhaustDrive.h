@@ -7,7 +7,7 @@ class USKKBShipTuning;
 
 /**
  * The drive's input for one frame: the flight state the exhaust's ramps read, and whether the ship is riding an
- * expressway (the rainbow's second condition). Task 7 fills it with InputFrom.
+ * expressway (the rainbow's second condition). InputFrom fills it from the ship's flight telemetry.
  */
 struct FSKKBExhaustInput
 {
@@ -23,7 +23,7 @@ struct FSKKBExhaustInput
 	bool bRiding = false;
 };
 
-/** The exhaust's smoothed levels and its discrete shape step, as Task 7's component samples them. */
+/** The exhaust's smoothed levels and its discrete shape step, as the flame component samples them. */
 struct FSKKBExhaustLevels
 {
 	/** The throttle ramp, 0..1. */
@@ -34,7 +34,7 @@ struct FSKKBExhaustLevels
 	float WarpMix = 0.f;
 	/** The rainbow's hue phase, 0..1. */
 	float WarpPhase = 0.f;
-	/** The shape re-roll counter; its parity and history seed the piece roll (Task 5). */
+	/** The shape re-roll counter; the piece roll is seeded by this value. */
 	uint32 Step = 0;
 
 	/** The throttle the flame is drawn at: the greater of the throttle and burner ramps (the prototype's effThH). */

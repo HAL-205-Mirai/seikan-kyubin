@@ -1536,8 +1536,8 @@ msgstr "噴射：アフターバーナー時の炎の芯の色。"
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustBurnerDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustBurnerDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustBurnerDeepColour"
-msgid "Exhaust: the afterburner flame's deep edge colour."
-msgstr "噴射：アフターバーナー時の炎の外縁の色。"
+msgid "Exhaust: the darker shade mixed into the thinnest hem at afterburner; strongest on the short skirts."
+msgstr "噴射：アフターバーナー時に、いちばん薄い縁に混ざる濃い色。短い炎でいちばん目立ちます。"
 
 #. Key:	SKKBShipTuning:ExhaustBurnerFlareMult
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustBurnerFlareMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1564,8 +1564,8 @@ msgstr "噴射：アフターバーナーの入り切りにかかる時間（秒
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustBurnerTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustBurnerTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustBurnerTeethColour"
-msgid "Exhaust: the afterburner flame's teeth colour."
-msgstr "噴射：アフターバーナー時の炎の縁の色。"
+msgid "Exhaust: the colour of the flame's hem and teeth at afterburner."
+msgstr "噴射：アフターバーナー時の炎の縁とギザギザの色。"
 
 #. Key:	SKKBShipTuning:ExhaustCentralLenMult
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustCentralLenMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1599,15 +1599,15 @@ msgstr "噴射：全開時の炎の芯の色。"
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustFullDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustFullDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustFullDeepColour"
-msgid "Exhaust: the full-throttle flame's deep edge colour."
-msgstr "噴射：全開時の炎の外縁の色。"
+msgid "Exhaust: the darker shade mixed into the thinnest hem at full throttle; strongest on the short skirts."
+msgstr "噴射：全開時に、いちばん薄い縁に混ざる濃い色。短い炎でいちばん目立ちます。"
 
 #. Key:	SKKBShipTuning:ExhaustFullTeethColour
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustFullTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustFullTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustFullTeethColour"
-msgid "Exhaust: the full-throttle flame's teeth colour."
-msgstr "噴射：全開時の炎の縁の色。"
+msgid "Exhaust: the colour of the flame's hem and teeth at full throttle."
+msgstr "噴射：全開時の炎の縁とギザギザの色。"
 
 #. Key:	SKKBShipTuning:ExhaustFullThrottle
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustFullThrottle in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1634,8 +1634,8 @@ msgstr "噴射：全開時の炎の長さ。噴射口の外径を 2.12 とした
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLightIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustLightIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustLightIntensity"
-msgid "Exhaust: the exhaust light's brightness at full thrust, cd; 0 = no light. A start value, matched in PIE."
-msgstr "噴射：噴射の照り返しの強さ（cd、全開時）。0 で光りません。最初の値で、PIE で見ながら合わせます。"
+msgid "Exhaust: the exhaust light's brightness at full thrust, cd, matched to the approved look in the game view; 0 turns the light off."
+msgstr "噴射：噴射の照り返しの強さ（cd、全開時）。ゲーム画面で承認済みの見た目に合わせた値です。0 にすると光らなくなります。"
 
 #. Key:	SKKBShipTuning:ExhaustLightRadius
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLightRadius in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1655,8 +1655,8 @@ msgstr "噴射：低出力時の炎の芯の色。"
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLowDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustLowDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustLowDeepColour"
-msgid "Exhaust: the low-throttle flame's deep edge colour."
-msgstr "噴射：低出力時の炎の外縁の色。"
+msgid "Exhaust: the darker shade mixed into the thinnest hem at low throttle; strongest on the short skirts."
+msgstr "噴射：低出力時に、いちばん薄い縁に混ざる濃い色。短い炎でいちばん目立ちます。"
 
 #. Key:	SKKBShipTuning:ExhaustLowEndThrottle
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLowEndThrottle in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1669,8 +1669,8 @@ msgstr "噴射：この出力までは青い炎のまま（0～1）。"
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustLowTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustLowTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustLowTeethColour"
-msgid "Exhaust: the low-throttle flame's teeth colour."
-msgstr "噴射：低出力時の炎の縁の色。"
+msgid "Exhaust: the colour of the flame's hem and teeth at low throttle."
+msgstr "噴射：低出力時の炎の縁とギザギザの色。"
 
 #. Key:	SKKBShipTuning:ExhaustMidFrac
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustMidFrac in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1697,8 +1697,8 @@ msgstr "噴射：噴射口の光の大きさ。噴射口の外半径に対する
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustNozzleGlowStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustNozzleGlowStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustNozzleGlowStrength"
-msgid "Exhaust: the strength of the glow around the nozzle; a start value, matched against the reference look in PIE."
-msgstr "噴射：噴射口の光の強さ。最初の値で、PIE で見ながら合わせます。"
+msgid "Exhaust: the strength of the glow around the nozzle, matched to the approved look in the game view."
+msgstr "噴射：噴射口の光の強さ。ゲーム画面で承認済みの見た目に合わせた値です。"
 
 #. Key:	SKKBShipTuning:ExhaustRerollHz
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustRerollHz in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1739,8 +1739,8 @@ msgstr "噴射：細く長い歯を伸ばす倍率（×）。"
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustTailOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member ExhaustTailOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustTailOpacity"
-msgid "Exhaust: the short skirts' opacity over the longer ones, 0-1."
-msgstr "噴射：短い炎を長い炎の上に重ねるときの不透明度（0～1）。"
+msgid "Exhaust: the opacity of the flame's thin coloured hem and teeth, 0-1 (the core stays near-opaque)."
+msgstr "噴射：炎の薄い色の縁とギザギザの不透明度（0～1）。芯はほぼ不透明のままです。"
 
 #. Key:	SKKBShipTuning:ExhaustTeethAmp
 #. SourceLocation:	Meta-data for key ToolTip of member ExhaustTeethAmp in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

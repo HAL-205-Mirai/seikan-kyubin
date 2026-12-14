@@ -96,8 +96,7 @@ USKKBShipTuning::USKKBShipTuning()
 	GlowCanopyIntensity = 1.f;
 	GlowFeedBallIntensity = 2.f;
 	// The exhaust flame (#74): the approved three.js Candidate H's numbers from the prototype's params.js. The nozzle
-	// glow, the light and the thruster's idle and burner brightness are start values, matched in PIE against the
-	// reference frames.
+	// glow, the light and the thruster's idle and burner brightness are matched to the approved look in the game view.
 	ExhaustThrottleRiseRate = 2.2f;
 	ExhaustThrottleFallRate = 1.8f;
 	ExhaustBurnerRampS = 0.3f;
@@ -139,7 +138,7 @@ USKKBShipTuning::USKKBShipTuning()
 	ExhaustBurnerDeepColour = FLinearColor(FColor(0xEB, 0x71, 0x5E, 255));
 	ExhaustNozzleGlowStrength = 0.21f;
 	ExhaustNozzleGlowRadius = 1.3f;
-	ExhaustThrusterIdleColour = FLinearColor(FColor(0x22, 0x60, 0x78, 255)); // the prototype's #226078 (U1)
+	ExhaustThrusterIdleColour = FLinearColor(FColor(0x22, 0x60, 0x78, 255)); // the prototype's #226078
 	ExhaustThrusterIdleIntensity = 0.2f;
 	ExhaustThrusterBurnerIntensity = 2.5f;
 	ExhaustLightIntensity = 0.4f;

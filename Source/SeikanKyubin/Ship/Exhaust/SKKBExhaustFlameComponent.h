@@ -109,7 +109,7 @@ private:
 	/** Makes the bounds parent and every part whose material is set, once. Logs one warning when a material is missing. */
 	void MakeParts(ASKKBShipPawn& Ship, const USKKBShipTuning& Tuning);
 
-	/** True when every built mesh and billboard reach fits the bounds; grows the radius to 1.1x when it does not. */
+	/** Grows the shared sphere (x1.1 margin, never shrinks) to every built mesh's and billboard's reach. */
 	void GrowBounds(const USKKBShipTuning& Tuning, float UnitsToCm,
 		const FSKKBExhaustMeshData* PieceMeshes, const FSKKBExhaustMeshData* RootGlowMesh);
 
@@ -184,7 +184,7 @@ private:
 	float LastLightRadiusCm = -1.f;
 	float LastLightOffsetCm = -1.f;
 
-	/** True once each material's MIDs are known to expose UnitsToCm (Task 6's flame material does; the others do not). */
+	/** True once each material's MIDs are known to expose UnitsToCm (the flame material does; the others do not). */
 	bool bPieceMidsExposeUnitsToCm = false;
 	bool bRootGlowMidExposesUnitsToCm = false;
 	bool bNozzleGlowMidExposesUnitsToCm = false;
@@ -199,7 +199,7 @@ private:
 	bool bForceRebuild = true;
 	bool bWarnedMissingMaterials = false;
 
-	/** UpdateMeshSection calls so far; Task 7's rebuild test reads it. */
+	/** UpdateMeshSection calls so far; the rebuild tests read it. */
 	int32 RebuildCount = 0;
 
 	UPROPERTY(Transient)

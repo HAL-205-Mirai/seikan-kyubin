@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 
 /**
- * The parameter names the exhaust materials expose (Task 6).
+ * The parameter names the exhaust materials expose.
  *
  * The flame component writes these names on the materials' dynamic instances, and SKKB.Ship.Exhaust.Assets
  * checks each material still exposes the ones it is written with. A name that drifts between this header and
