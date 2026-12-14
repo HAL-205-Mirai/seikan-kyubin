@@ -95,6 +95,55 @@ USKKBShipTuning::USKKBShipTuning()
 	GlowNoseLensIntensity = 2.f;
 	GlowCanopyIntensity = 1.f;
 	GlowFeedBallIntensity = 2.f;
+	// The exhaust flame (#74): the approved three.js Candidate H's numbers from the prototype's params.js. The nozzle
+	// glow, the light and the thruster's idle and burner brightness are start values, matched in PIE against the
+	// reference frames.
+	ExhaustThrottleRiseRate = 2.2f;
+	ExhaustThrottleFallRate = 1.8f;
+	ExhaustBurnerRampS = 0.3f;
+	ExhaustWarpFadeS = 0.5f;
+	ExhaustWarpCycleS = 1.5f;
+	ExhaustWarpMinSpeedMs = 200.f;
+	ExhaustRerollHz = 30.f;
+	ExhaustLengthFull = 5.55f;
+	ExhaustCentralLenMult = 1.32f;
+	ExhaustBurnerLenMult = 1.40f;
+	ExhaustBurnerFlareMult = 1.16f;
+	ExhaustFlareSlope = 0.31f;
+	ExhaustRootThick = 0.50f;
+	ExhaustMinTipThick = 0.058f;
+	ExhaustShortFrac = 0.40f;
+	ExhaustMidFrac = 0.62f;
+	ExhaustSpikeBoost = 1.28f;
+	ExhaustThickWhiteThresh = 0.37f;
+	ExhaustTeethAmp = 0.27f;
+	ExhaustEdgeSoftness = 0.20f;
+	ExhaustTailOpacity = 0.95f;
+	ExhaustIntensity = 1.15f;
+	ExhaustRootGlow = 0.80f;
+	bExhaustBurnerSparkles = true;
+	ExhaustLowEndThrottle = 0.70f;
+	ExhaustFullThrottle = 1.00f;
+	ExhaustWarpBandFreq = 0.85f;
+	ExhaustWarpSaturation = 0.60f;
+	// The settled colour families, from the prototype's sRGB bytes with alpha 255 (the golden headers carry the same
+	// bytes). Never build these with FColor(uint32).
+	ExhaustLowCoreColour = FLinearColor(FColor(0xB8, 0xEC, 0xFF, 255));
+	ExhaustLowTeethColour = FLinearColor(FColor(0x73, 0xF3, 0xFF, 255));
+	ExhaustLowDeepColour = FLinearColor(FColor(0x66, 0xE0, 0xFF, 255));
+	ExhaustFullCoreColour = FLinearColor(FColor(0xFF, 0xED, 0xB8, 255));
+	ExhaustFullTeethColour = FLinearColor(FColor(0xFF, 0xB9, 0x73, 255));
+	ExhaustFullDeepColour = FLinearColor(FColor(0xF2, 0x9B, 0x61, 255));
+	ExhaustBurnerCoreColour = FLinearColor(FColor(0xFF, 0xD9, 0xBA, 255));
+	ExhaustBurnerTeethColour = FLinearColor(FColor(0xFF, 0x8F, 0x73, 255));
+	ExhaustBurnerDeepColour = FLinearColor(FColor(0xEB, 0x71, 0x5E, 255));
+	ExhaustNozzleGlowStrength = 0.48f;
+	ExhaustNozzleGlowRadius = 1.6f;
+	ExhaustThrusterIdleColour = FLinearColor(FColor(0x22, 0x60, 0x78, 255)); // the prototype's #226078 (U1)
+	ExhaustThrusterIdleIntensity = 0.2f;
+	ExhaustThrusterBurnerIntensity = 2.5f;
+	ExhaustLightIntensity = 0.11f;
+	ExhaustLightRadius = 9.5f;
 	// The scout model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;

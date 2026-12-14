@@ -2,6 +2,7 @@
 
 #include "FlightBodyParams.h"
 #include "FlightControlParams.h"
+#include "Ship/Exhaust/Tests/SKKBExhaustTestTuning.h"
 #include "Ship/SKKBShipTuning.h"
 #include "World/PlanetContactMath.h"
 #include "Ship/Tests/SKKBShipTuningDefaultsTestTypes.h"
@@ -23,6 +24,17 @@ namespace
 	{
 		const TCHAR* Path;
 		bool bValue;
+	};
+
+	/**
+	 * One colour of the class defaults, as the sRGB bytes alpha 255 it is built from. The exhaust's colour families
+	 * live in tuning as FLinearColor, built with FLinearColor(FColor(R, G, B, 255)); the bytes match the golden
+	 * headers, so the pin reads as the prototype's params.js values.
+	 */
+	struct FSKKBShipTunableColourDefault
+	{
+		const TCHAR* Path;
+		uint8 R, G, B;
 	};
 
 	/**
@@ -73,6 +85,42 @@ namespace
 		{ TEXT("GlowNoseLensIntensity"), 2.0 },
 		{ TEXT("GlowCanopyIntensity"), 1.0 },
 		{ TEXT("GlowFeedBallIntensity"), 2.0 },
+		// The exhaust flame (#74), in declaration order: the ramps, the warp's timing and speed, the roll rate, the
+		// shape, the colour state's thresholds, then the nozzle glow, the thruster and the light. The nine colour
+		// families are pinned in GSKKBShipTunableColourDefaults below.
+		{ TEXT("ExhaustThrottleRiseRate"), 2.2 },
+		{ TEXT("ExhaustThrottleFallRate"), 1.8 },
+		{ TEXT("ExhaustBurnerRampS"), 0.3 },
+		{ TEXT("ExhaustWarpFadeS"), 0.5 },
+		{ TEXT("ExhaustWarpCycleS"), 1.5 },
+		{ TEXT("ExhaustWarpMinSpeedMs"), 200.0 },
+		{ TEXT("ExhaustRerollHz"), 30.0 },
+		{ TEXT("ExhaustLengthFull"), 5.55 },
+		{ TEXT("ExhaustCentralLenMult"), 1.32 },
+		{ TEXT("ExhaustBurnerLenMult"), 1.40 },
+		{ TEXT("ExhaustBurnerFlareMult"), 1.16 },
+		{ TEXT("ExhaustFlareSlope"), 0.31 },
+		{ TEXT("ExhaustRootThick"), 0.50 },
+		{ TEXT("ExhaustMinTipThick"), 0.058 },
+		{ TEXT("ExhaustShortFrac"), 0.40 },
+		{ TEXT("ExhaustMidFrac"), 0.62 },
+		{ TEXT("ExhaustSpikeBoost"), 1.28 },
+		{ TEXT("ExhaustThickWhiteThresh"), 0.37 },
+		{ TEXT("ExhaustTeethAmp"), 0.27 },
+		{ TEXT("ExhaustEdgeSoftness"), 0.20 },
+		{ TEXT("ExhaustTailOpacity"), 0.95 },
+		{ TEXT("ExhaustIntensity"), 1.15 },
+		{ TEXT("ExhaustRootGlow"), 0.80 },
+		{ TEXT("ExhaustLowEndThrottle"), 0.70 },
+		{ TEXT("ExhaustFullThrottle"), 1.00 },
+		{ TEXT("ExhaustWarpBandFreq"), 0.85 },
+		{ TEXT("ExhaustWarpSaturation"), 0.60 },
+		{ TEXT("ExhaustNozzleGlowStrength"), 0.48 },
+		{ TEXT("ExhaustNozzleGlowRadius"), 1.6 },
+		{ TEXT("ExhaustThrusterIdleIntensity"), 0.2 },
+		{ TEXT("ExhaustThrusterBurnerIntensity"), 2.5 },
+		{ TEXT("ExhaustLightIntensity"), 0.11 },
+		{ TEXT("ExhaustLightRadius"), 9.5 },
 		// FFlightBodyParams, in declaration order.
 		{ TEXT("Body.MeshYawOffsetDeg"), 0.0 },
 		{ TEXT("Body.StickDeadzone"), 0.15 },
@@ -167,6 +215,27 @@ namespace
 		{ TEXT("Control.bCameraLookAheadFromVelocity"), true },
 		{ TEXT("Control.bCameraCollisionTest"), false },
 		{ TEXT("Control.bInvertFreeLookPitch"), false },
+		// The exhaust flame's burner sparkle switch (#74), in declaration order with the fields above it.
+		{ TEXT("bExhaustBurnerSparkles"), true },
+	};
+
+	/**
+	 * The exhaust's colours, in declaration order: the three families the flame blends between (low throttle, full
+	 * throttle, afterburner; core, teeth and deep per family), then the thruster plate's rest colour. Built as
+	 * FLinearColor(FColor(R, G, B, 255)), never FColor(uint32); the bytes are the prototype's params.js sRGB values.
+	 */
+	const FSKKBShipTunableColourDefault GSKKBShipTunableColourDefaults[] =
+	{
+		{ TEXT("ExhaustLowCoreColour"), 0xB8, 0xEC, 0xFF },
+		{ TEXT("ExhaustLowTeethColour"), 0x73, 0xF3, 0xFF },
+		{ TEXT("ExhaustLowDeepColour"), 0x66, 0xE0, 0xFF },
+		{ TEXT("ExhaustFullCoreColour"), 0xFF, 0xED, 0xB8 },
+		{ TEXT("ExhaustFullTeethColour"), 0xFF, 0xB9, 0x73 },
+		{ TEXT("ExhaustFullDeepColour"), 0xF2, 0x9B, 0x61 },
+		{ TEXT("ExhaustBurnerCoreColour"), 0xFF, 0xD9, 0xBA },
+		{ TEXT("ExhaustBurnerTeethColour"), 0xFF, 0x8F, 0x73 },
+		{ TEXT("ExhaustBurnerDeepColour"), 0xEB, 0x71, 0x5E },
+		{ TEXT("ExhaustThrusterIdleColour"), 0x22, 0x60, 0x78 },
 	};
 
 	/** A tunable field of the class defaults: where it lives and the object whose value it is. */
@@ -177,11 +246,24 @@ namespace
 		const void* Container = nullptr;
 	};
 
-	/** The property types skkb.Tune lists, and the ones an asset's unedited fields follow: float, double, int, bool. */
+	/**
+	 * The property types the class-default tripwire pins, and the ones an asset's unedited fields follow: float,
+	 * double, int, bool and FLinearColor. The exhaust's colour families are FLinearColor tuning values, so the
+	 * tripwire pins them too. skkb.Tune still lists numbers and bools only: a colour is not a value it can print or
+	 * set, so SKKBShipTuneCommands.cpp leaves FLinearColor out of its own IsTunableType.
+	 */
 	bool IsSKKBShipTunableType(const FProperty& Property)
 	{
-		return Property.IsA<FFloatProperty>() || Property.IsA<FDoubleProperty>()
-			|| Property.IsA<FIntProperty>() || Property.IsA<FBoolProperty>();
+		if (Property.IsA<FFloatProperty>() || Property.IsA<FDoubleProperty>()
+			|| Property.IsA<FIntProperty>() || Property.IsA<FBoolProperty>())
+		{
+			return true;
+		}
+		if (const FStructProperty* StructProperty = CastField<FStructProperty>(&Property))
+		{
+			return StructProperty->Struct == TBaseStructure<FLinearColor>::Get();
+		}
+		return false;
 	}
 
 	/**
@@ -297,6 +379,14 @@ namespace
 		{
 			return FString::Printf(TEXT("%g"), DoubleProperty->GetPropertyValue_InContainer(Container));
 		}
+		if (const FStructProperty* StructProperty = CastField<FStructProperty>(Field.Property))
+		{
+			if (StructProperty->Struct == TBaseStructure<FLinearColor>::Get())
+			{
+				const FLinearColor& Value = *StructProperty->ContainerPtrToValuePtr<FLinearColor>(Container);
+				return FString::Printf(TEXT("(R=%g, G=%g, B=%g, A=%g)"), Value.R, Value.G, Value.B, Value.A);
+			}
+		}
 		return TEXT("<not a tunable type>");
 	}
 
@@ -326,6 +416,22 @@ namespace
 	{
 		const FBoolProperty* BoolProperty = CastField<FBoolProperty>(Field.Property);
 		return BoolProperty && BoolProperty->GetPropertyValue_InContainer(Field.Container) == bExpected;
+	}
+
+	/**
+	 * Colours as their sRGB bytes with alpha 255: the field must be an FLinearColor and equal the bytes' linear value
+	 * within 1e-6 per channel. The default is authored as FLinearColor(FColor(R, G, B, 255)), so it converts through
+	 * the same sRGB table and matches exactly.
+	 */
+	bool DoesSKKBShipColourMatch(const FSKKBShipTunableField& Field, const FSKKBShipTunableColourDefault& Row)
+	{
+		const FStructProperty* StructProperty = CastField<FStructProperty>(Field.Property);
+		if (!StructProperty || StructProperty->Struct != TBaseStructure<FLinearColor>::Get())
+		{
+			return false;
+		}
+		const FLinearColor& Value = *StructProperty->ContainerPtrToValuePtr<FLinearColor>(Field.Container);
+		return FLinearColor(FColor(Row.R, Row.G, Row.B, 255)).Equals(Value, 1.0e-6f);
 	}
 
 	/** The message a changed default fails with. */
@@ -393,6 +499,17 @@ void FSKKBShipTuningDefaultsSpec::Define()
 			const FString Expected = Row.bValue ? TEXT("true") : TEXT("false");
 			TestTrue(*DescribeSKKBShipDefaultChange(*Field, Expected), DoesSKKBShipBoolMatch(*Field, Row.bValue));
 		}
+
+		for (const FSKKBShipTunableColourDefault& Row : GSKKBShipTunableColourDefaults)
+		{
+			const FSKKBShipTunableField* Field = FieldsByPath.Find(Row.Path);
+			if (!Field)
+			{
+				continue; // The next test reports the missing row.
+			}
+			const FString Expected = FString::Printf(TEXT("#%02X%02X%02X"), Row.R, Row.G, Row.B);
+			TestTrue(*DescribeSKKBShipDefaultChange(*Field, Expected), DoesSKKBShipColourMatch(*Field, Row));
+		}
 	});
 
 	It("has a row for every tunable field and no other", [this]()
@@ -421,6 +538,10 @@ void FSKKBShipTuningDefaultsSpec::Define()
 			AddRow(Row.Path);
 		}
 		for (const FSKKBShipTunableBoolDefault& Row : GSKKBShipTunableBoolDefaults)
+		{
+			AddRow(Row.Path);
+		}
+		for (const FSKKBShipTunableColourDefault& Row : GSKKBShipTunableColourDefaults)
 		{
 			AddRow(Row.Path);
 		}
@@ -455,7 +576,90 @@ void FSKKBShipTuningDefaultsSpec::Define()
 			FindSKKBShipUnpinnedFields(USKKBShipTuningDefaultsTestTuning::StaticClass());
 		TestEqual(TEXT("one unpinned field"), Unpinned.Num(), 1);
 		TestEqualSensitive(TEXT("the unpinned field is named by its path"),
-			Unpinned.Num() > 0 ? Unpinned[0] : FString(), FString(TEXT("TrailColor")));
+			Unpinned.Num() > 0 ? Unpinned[0] : FString(), FString(TEXT("TrailSize")));
+	});
+
+	It("builds the exhaust prototype tuning from the golden values", [this]()
+	{
+		// MakeSKKBExhaustProtoTuning is how the exhaust's other specs read the prototype's numbers, so its mapping is
+		// checked here: every golden-mapped field is compared with the golden header. Today every golden value equals
+		// the class default, so this pins the mapping (a cross-wired field such as ShortFrac <- MidFrac fails) and the
+		// compile of the helper and the golden header, not the assignment itself; once a golden value moves away from
+		// its default, the same checks pin the assignment too.
+		USKKBShipTuning* Proto = MakeSKKBExhaustProtoTuning();
+		if (!TestNotNull(TEXT("the prototype tuning"), Proto))
+		{
+			return;
+		}
+		const USKKBShipTuning* ClassDefaults = GetDefault<USKKBShipTuning>();
+		if (!TestNotNull(TEXT("USKKBShipTuning defaults"), ClassDefaults))
+		{
+			return;
+		}
+
+		const auto CheckFloat = [this](const TCHAR* FieldName, const float Value, const double Golden)
+		{
+			TestEqual(*FString::Printf(TEXT("%s is the golden value"), FieldName), Value,
+				static_cast<float>(Golden), 1.0e-6f);
+		};
+		const auto CheckColour = [this](const TCHAR* FieldName, const FLinearColor& Value,
+			const SKKBExhaustGolden::FSrgb& Golden)
+		{
+			TestTrue(*FString::Printf(TEXT("%s is the golden sRGB bytes with alpha 255"), FieldName),
+				Value.Equals(FLinearColor(FColor(Golden.R, Golden.G, Golden.B, 255)), 1.0e-6f));
+		};
+
+		// The ramps and the roll rate.
+		CheckFloat(TEXT("ExhaustThrottleRiseRate"), Proto->ExhaustThrottleRiseRate, SKKBExhaustGolden::RiseRate);
+		CheckFloat(TEXT("ExhaustThrottleFallRate"), Proto->ExhaustThrottleFallRate, SKKBExhaustGolden::FallRate);
+		CheckFloat(TEXT("ExhaustBurnerRampS"), Proto->ExhaustBurnerRampS, SKKBExhaustGolden::BurnerRampSec);
+		CheckFloat(TEXT("ExhaustWarpFadeS"), Proto->ExhaustWarpFadeS, SKKBExhaustGolden::WarpFadeSec);
+		CheckFloat(TEXT("ExhaustWarpCycleS"), Proto->ExhaustWarpCycleS, SKKBExhaustGolden::WarpCycleSec);
+		CheckFloat(TEXT("ExhaustRerollHz"), Proto->ExhaustRerollHz, SKKBExhaustGolden::RerollHz);
+
+		// The shape, the colour state's thresholds and the nozzle glow.
+		CheckFloat(TEXT("ExhaustLengthFull"), Proto->ExhaustLengthFull, SKKBExhaustGolden::LengthFull);
+		CheckFloat(TEXT("ExhaustCentralLenMult"), Proto->ExhaustCentralLenMult, SKKBExhaustGolden::CentralLenMult);
+		CheckFloat(TEXT("ExhaustBurnerLenMult"), Proto->ExhaustBurnerLenMult, SKKBExhaustGolden::BurnerLenMult);
+		CheckFloat(TEXT("ExhaustBurnerFlareMult"), Proto->ExhaustBurnerFlareMult, SKKBExhaustGolden::BurnerFlareMult);
+		CheckFloat(TEXT("ExhaustFlareSlope"), Proto->ExhaustFlareSlope, SKKBExhaustGolden::FlareSlope);
+		CheckFloat(TEXT("ExhaustRootThick"), Proto->ExhaustRootThick, SKKBExhaustGolden::RootThick);
+		CheckFloat(TEXT("ExhaustMinTipThick"), Proto->ExhaustMinTipThick, SKKBExhaustGolden::MinTipThick);
+		CheckFloat(TEXT("ExhaustShortFrac"), Proto->ExhaustShortFrac, SKKBExhaustGolden::ShortFrac);
+		CheckFloat(TEXT("ExhaustMidFrac"), Proto->ExhaustMidFrac, SKKBExhaustGolden::MidFrac);
+		CheckFloat(TEXT("ExhaustSpikeBoost"), Proto->ExhaustSpikeBoost, SKKBExhaustGolden::SpikeBoost);
+		CheckFloat(TEXT("ExhaustThickWhiteThresh"), Proto->ExhaustThickWhiteThresh, SKKBExhaustGolden::ThickWhiteThresh);
+		CheckFloat(TEXT("ExhaustTeethAmp"), Proto->ExhaustTeethAmp, SKKBExhaustGolden::TeethAmp);
+		CheckFloat(TEXT("ExhaustEdgeSoftness"), Proto->ExhaustEdgeSoftness, SKKBExhaustGolden::EdgeSoftness);
+		CheckFloat(TEXT("ExhaustTailOpacity"), Proto->ExhaustTailOpacity, SKKBExhaustGolden::TailOpacity);
+		CheckFloat(TEXT("ExhaustIntensity"), Proto->ExhaustIntensity, SKKBExhaustGolden::Intensity);
+		CheckFloat(TEXT("ExhaustRootGlow"), Proto->ExhaustRootGlow, SKKBExhaustGolden::RootGlow);
+		CheckFloat(TEXT("ExhaustLowEndThrottle"), Proto->ExhaustLowEndThrottle, SKKBExhaustGolden::LowEndThrottle);
+		CheckFloat(TEXT("ExhaustFullThrottle"), Proto->ExhaustFullThrottle, SKKBExhaustGolden::FullThrottle);
+		CheckFloat(TEXT("ExhaustWarpBandFreq"), Proto->ExhaustWarpBandFreq, SKKBExhaustGolden::WarpBandFreq);
+		CheckFloat(TEXT("ExhaustWarpSaturation"), Proto->ExhaustWarpSaturation, SKKBExhaustGolden::WarpUiSat);
+		CheckFloat(TEXT("ExhaustNozzleGlowStrength"), Proto->ExhaustNozzleGlowStrength, SKKBExhaustGolden::WashStrength);
+		CheckFloat(TEXT("ExhaustNozzleGlowRadius"), Proto->ExhaustNozzleGlowRadius, SKKBExhaustGolden::NozzleGlowRadius);
+
+		// The burner sparkle switch, then the three colour families and the thruster's rest colour.
+		TestEqual(TEXT("bExhaustBurnerSparkles is the golden switch"), Proto->bExhaustBurnerSparkles,
+			SKKBExhaustGolden::BurnerSparkles);
+		CheckColour(TEXT("ExhaustLowCoreColour"), Proto->ExhaustLowCoreColour, SKKBExhaustGolden::LowCore);
+		CheckColour(TEXT("ExhaustLowTeethColour"), Proto->ExhaustLowTeethColour, SKKBExhaustGolden::LowTeeth);
+		CheckColour(TEXT("ExhaustLowDeepColour"), Proto->ExhaustLowDeepColour, SKKBExhaustGolden::LowDeep);
+		CheckColour(TEXT("ExhaustFullCoreColour"), Proto->ExhaustFullCoreColour, SKKBExhaustGolden::FullCore);
+		CheckColour(TEXT("ExhaustFullTeethColour"), Proto->ExhaustFullTeethColour, SKKBExhaustGolden::FullTeeth);
+		CheckColour(TEXT("ExhaustFullDeepColour"), Proto->ExhaustFullDeepColour, SKKBExhaustGolden::FullDeep);
+		CheckColour(TEXT("ExhaustBurnerCoreColour"), Proto->ExhaustBurnerCoreColour, SKKBExhaustGolden::BurnCore);
+		CheckColour(TEXT("ExhaustBurnerTeethColour"), Proto->ExhaustBurnerTeethColour, SKKBExhaustGolden::BurnTeeth);
+		CheckColour(TEXT("ExhaustBurnerDeepColour"), Proto->ExhaustBurnerDeepColour, SKKBExhaustGolden::BurnDeep);
+		CheckColour(TEXT("ExhaustThrusterIdleColour"), Proto->ExhaustThrusterIdleColour, SKKBExhaustGolden::ThrusterIdle);
+
+		// The fields without a golden counterpart, and every other tuning field, keep the class defaults.
+		TestEqual(TEXT("a field with no golden counterpart keeps the class default"),
+			Proto->ExhaustWarpMinSpeedMs, ClassDefaults->ExhaustWarpMinSpeedMs, 1.0e-6f);
+		TestEqual(TEXT("a non-exhaust field keeps the class default"),
+			Proto->ModelRadiusM, ClassDefaults->ModelRadiusM, 1.0e-6f);
 	});
 }
 

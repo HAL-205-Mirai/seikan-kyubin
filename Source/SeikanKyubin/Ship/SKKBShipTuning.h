@@ -14,7 +14,8 @@ struct FPropertyChangedEvent;
 /**
  * The game's ship numbers: the flight plugin's tuning with the prototype's speed, view and model tilt, plus the
  * size of the visible model and of the collision sphere, the speed effects' numbers (Trail* and Dust*) and the
- * scout model's motion and glow (WingSwing*, Dish* and Glow*), and planet collision (Planet*).
+ * scout model's motion and glow (WingSwing*, Dish* and Glow*), planet collision (Planet*) and the exhaust flame
+ * (Exhaust*).
  *
  * A USKKBShipTuning asset is where the numbers are edited. The constructor assigns the game's own values; the rest
  * of Body and Control follow the plugin structs' member initialisers. These class defaults are what the asset's
@@ -187,7 +188,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion")
 	float DishYawSpeedDegS;
 
-	/** Glow: the thruster's brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
+	/** Glow: the thruster's brightness at full throttle; at rest and at afterburner it follows ExhaustThrusterIdleIntensity and ExhaustThrusterBurnerIntensity. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowThrusterIntensity;
 
@@ -202,6 +203,183 @@ public:
 	/** Glow: the radar tip's (feed ball's) brightness. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowFeedBallIntensity;
+
+	/** Exhaust: how fast the flame's throttle level rises toward a higher throttle, 1/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustThrottleRiseRate;
+
+	/** Exhaust: how fast the flame's throttle level falls toward a lower throttle, 1/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustThrottleFallRate;
+
+	/** Exhaust: how long the afterburner takes to ramp in or out, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustBurnerRampS;
+
+	/** Exhaust: how long the rainbow fades in or out, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustWarpFadeS;
+
+	/** Exhaust: how long the rainbow takes to cycle once, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustWarpCycleS;
+
+	/** Exhaust: the lowest speed that shows the rainbow, m/s; it only counts inside an expressway. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustWarpMinSpeedMs;
+
+	/** Exhaust: how often the flame's shape is re-rolled, Hz, 1-120. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "1", ClampMax = "120"))
+	float ExhaustRerollHz;
+
+	/** Exhaust: the flame's length at full throttle, in nozzle units: lengths where the nozzle's outer diameter is 2.12. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustLengthFull;
+
+	/** Exhaust: the central flame's length multiplier, x. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustCentralLenMult;
+
+	/** Exhaust: the flame's length multiplier at afterburner, x. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustBurnerLenMult;
+
+	/** Exhaust: the flame's flare multiplier at afterburner, x. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustBurnerFlareMult;
+
+	/** Exhaust: how steeply the flame flares outward from the nozzle. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustFlareSlope;
+
+	/** Exhaust: the flame's radial wall thickness at the root, in nozzle units: lengths where the nozzle's outer diameter is 2.12. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustRootThick;
+
+	/** Exhaust: the minimum radial thickness along the teeth, in nozzle units, so no tooth becomes an edge-on sliver. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustMinTipThick;
+
+	/** Exhaust: the short skirt group's length fraction, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustShortFrac;
+
+	/** Exhaust: the mid skirt group's length fraction, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustMidFrac;
+
+	/** Exhaust: how far a narrow long tooth is stretched, x. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustSpikeBoost;
+
+	/** Exhaust: the thickness above which the flame shows the core colour, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustThickWhiteThresh;
+
+	/** Exhaust: how deep the flame's hem teeth are cut. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustTeethAmp;
+
+	/** Exhaust: how soft the flame's silhouette edge is. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustEdgeSoftness;
+
+	/** Exhaust: the short skirts' opacity over the longer ones, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustTailOpacity;
+
+	/** Exhaust: the flame's brightness. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustIntensity;
+
+	/** Exhaust: the brightness of the glow in the nozzle's throat. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustRootGlow;
+
+	/** Exhaust: whether the four-point sparkles show at afterburner. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	bool bExhaustBurnerSparkles;
+
+	/** Exhaust: the throttle up to which the flame stays in the low (blue) family, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustLowEndThrottle;
+
+	/** Exhaust: the throttle at which the flame is fully the full (yellow) family, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustFullThrottle;
+
+	/** Exhaust: the rainbow's colour cycles from root to tip. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustWarpBandFreq;
+
+	/** Exhaust: how saturated the rainbow is, 0-1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustWarpSaturation;
+
+	/** Exhaust: the low-throttle flame's core colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustLowCoreColour;
+
+	/** Exhaust: the low-throttle flame's teeth colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustLowTeethColour;
+
+	/** Exhaust: the low-throttle flame's deep edge colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustLowDeepColour;
+
+	/** Exhaust: the full-throttle flame's core colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustFullCoreColour;
+
+	/** Exhaust: the full-throttle flame's teeth colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustFullTeethColour;
+
+	/** Exhaust: the full-throttle flame's deep edge colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustFullDeepColour;
+
+	/** Exhaust: the afterburner flame's core colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustBurnerCoreColour;
+
+	/** Exhaust: the afterburner flame's teeth colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustBurnerTeethColour;
+
+	/** Exhaust: the afterburner flame's deep edge colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustBurnerDeepColour;
+
+	/** Exhaust: the strength of the glow around the nozzle; a start value, matched against the reference look in PIE. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustNozzleGlowStrength;
+
+	/** Exhaust: the nozzle glow's radius as a multiple of the nozzle's outer radius, x. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustNozzleGlowRadius;
+
+	/** Exhaust: the thruster plate's colour at rest. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustThrusterIdleColour;
+
+	/** Exhaust: the thruster plate's brightness at rest; full throttle uses GlowThrusterIntensity. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustThrusterIdleIntensity;
+
+	/** Exhaust: the thruster plate's brightness at afterburner. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustThrusterBurnerIntensity;
+
+	/** Exhaust: the exhaust light's brightness at full thrust, cd; 0 = no light. A start value, matched in PIE. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustLightIntensity;
+
+	/** Exhaust: how far the exhaust light reaches, in nozzle units: lengths where the nozzle's outer diameter is 2.12. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustLightRadius;
+
 private:
 	/** Keeps the derived values in step: Body.GroundClearance = CollisionRadiusM. */
 	void NormalizeGroundClearance();

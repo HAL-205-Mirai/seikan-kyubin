@@ -74,6 +74,52 @@ namespace
 		{ TEXT("GlowNoseLensIntensity"), TEXT("Effects"), TEXT("Glow") },
 		{ TEXT("GlowCanopyIntensity"), TEXT("Effects"), TEXT("Glow") },
 		{ TEXT("GlowFeedBallIntensity"), TEXT("Effects"), TEXT("Glow") },
+		// The exhaust flame (#74), in declaration order: the ramps and timings, the roll rate, the shape, the
+		// colours, then the nozzle glow, the thruster and the light. They all go into Effects' Exhaust subgroup.
+		{ TEXT("ExhaustThrottleRiseRate"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrottleFallRate"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerRampS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpFadeS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpCycleS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpMinSpeedMs"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustRerollHz"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLengthFull"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustCentralLenMult"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerLenMult"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerFlareMult"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFlareSlope"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustRootThick"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMinTipThick"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustShortFrac"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMidFrac"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustSpikeBoost"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThickWhiteThresh"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTeethAmp"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustEdgeSoftness"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTailOpacity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustRootGlow"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("bExhaustBurnerSparkles"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLowEndThrottle"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFullThrottle"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpBandFreq"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpSaturation"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLowCoreColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLowTeethColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLowDeepColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFullCoreColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFullTeethColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFullDeepColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerCoreColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerTeethColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerDeepColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustNozzleGlowStrength"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustNozzleGlowRadius"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterIdleColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterIdleIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterBurnerIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLightIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLightRadius"), TEXT("Effects"), TEXT("Exhaust") },
 	};
 
 	/** Every field of FFlightControlParams, in the groups the layout puts it in. */
@@ -526,6 +572,7 @@ void FSKKBTuningLayoutSpec::Define()
 		Check(TEXT("DustWidthM"), NAME_None, TEXT("Effects"), TEXT("SpeedLines"));
 		Check(TEXT("SparkleValue"), NAME_None, TEXT("Effects"), TEXT("Other"));
 		Check(TEXT("GlowTestValue"), NAME_None, TEXT("Effects"), TEXT("Glow"));
+		Check(TEXT("ExhaustTestValue"), NAME_None, TEXT("Effects"), TEXT("Exhaust"));
 		Check(TEXT("WingSwingTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("WingSwing"));
 		Check(TEXT("DishTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("Radar"));
 		Check(TEXT("ModelMotionUnlistedValue"), NAME_None, TEXT("ModelMotion"), TEXT("Other"));
@@ -551,7 +598,7 @@ void FSKKBTuningLayoutSpec::Define()
 		const TArrayView<const FName> EffectsSubgroups =
 			SKKBTuningLayout::GetShipSubgroups(SKKBTuningLayout::EffectsCategory);
 		const FName ExpectedEffectsSubgroups[] = {
-			FName(TEXT("Trail")), FName(TEXT("SpeedLines")), FName(TEXT("Glow"))
+			FName(TEXT("Trail")), FName(TEXT("SpeedLines")), FName(TEXT("Glow")), FName(TEXT("Exhaust"))
 		};
 		TestEqual(TEXT("the Effects subgroup count"), EffectsSubgroups.Num(),
 			static_cast<int32>(UE_ARRAY_COUNT(ExpectedEffectsSubgroups)));
@@ -785,6 +832,11 @@ void FSKKBTuningLayoutSpec::Define()
 		CheckField(TEXT("GlowNoseLensIntensity"), TEXT("Effects"), TEXT("Glow"));
 		CheckField(TEXT("GlowCanopyIntensity"), TEXT("Effects"), TEXT("Glow"));
 		CheckField(TEXT("GlowFeedBallIntensity"), TEXT("Effects"), TEXT("Glow"));
+
+		// The exhaust flame's rows go into Effects' Exhaust subgroup, after Glow.
+		CheckField(TEXT("ExhaustLengthFull"), TEXT("Effects"), TEXT("Exhaust"));
+		CheckField(TEXT("ExhaustLowCoreColour"), TEXT("Effects"), TEXT("Exhaust"));
+		CheckField(TEXT("bExhaustBurnerSparkles"), TEXT("Effects"), TEXT("Exhaust"));
 	});
 
 	It("keeps the Combo category when a field's original Category is Combo", [this]()
