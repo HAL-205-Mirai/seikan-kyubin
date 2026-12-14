@@ -189,7 +189,7 @@ TArray<FSKKBHudWaypointTarget> USKKBHudWaypointLayerWidget::CollectTargets(const
 		const double DrawnRadiusCm = bPlanet ? Planet->GetBodyRadiusCm() : (!StopPoints.Contains(Point) && EntryRadiusCm ? *EntryRadiusCm : 0.0);
 		const double SurfaceRadiusCm = bPlanet ? DrawnRadiusCm : 0.0;
 		const FVector ViewPos = CameraRotation.UnrotateVector(Point - CameraLocation);
-		FVector2D Position;
+		FVector2D Position = FVector2D::ZeroVector;
 		const bool bOnScreen = SKKBHudWaypoint::IsDeeperThanSphere(ViewPos, FMath::Max(SurfaceRadiusCm, DrawnRadiusCm), GNearClippingPlane)
 			&& UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Player, Point, Position, true)
 			&& Position.X >= 0.0 && Position.X <= LayerSize.X && Position.Y >= 0.0 && Position.Y <= LayerSize.Y;
