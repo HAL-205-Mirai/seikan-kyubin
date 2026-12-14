@@ -144,6 +144,11 @@ USKKBShipTuning::USKKBShipTuning()
 	ExhaustThrusterBurnerIntensity = 2.5f;
 	ExhaustLightIntensity = 0.11f;
 	ExhaustLightRadius = 9.5f;
+
+	ExhaustTurnBendMaxDeg = 20.f;
+	ExhaustTurnBendFullRateDegS = 90.f;
+	ExhaustTurnBendLagS = 0.15f;
+
 	// The scout model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;

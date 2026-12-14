@@ -121,6 +121,10 @@ namespace
 		{ TEXT("ExhaustThrusterBurnerIntensity"), 2.5 },
 		{ TEXT("ExhaustLightIntensity"), 0.11 },
 		{ TEXT("ExhaustLightRadius"), 9.5 },
+
+		{ TEXT("ExhaustTurnBendMaxDeg"), 20.0 },
+		{ TEXT("ExhaustTurnBendFullRateDegS"), 90.0 },
+		{ TEXT("ExhaustTurnBendLagS"), 0.15 },
 		// FFlightBodyParams, in declaration order.
 		{ TEXT("Body.MeshYawOffsetDeg"), 0.0 },
 		{ TEXT("Body.StickDeadzone"), 0.15 },

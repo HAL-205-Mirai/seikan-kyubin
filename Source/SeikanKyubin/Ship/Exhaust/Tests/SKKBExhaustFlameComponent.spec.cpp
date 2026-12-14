@@ -280,6 +280,80 @@ BEGIN_DEFINE_SPEC(FSKKBExhaustComponentSpec, "SKKB.Ship.Exhaust.Component",
 		return SKKBExhaustShape::Scale(Rolled, Levels.Throttle, Levels.Burner, *Numbers);
 	}
 
+	void RunTurn(const FRotator& Start, const FRotator& PerTick)
+	{
+		for (int32 Tick = 1; Tick <= 60; ++Tick)
+		{
+			Ship->SetActorRotation(Start + PerTick * Tick);
+			Step(MakeInput(1.f), 1.f / 60.f);
+		}
+	}
+
+	void CheckTurnSections(const FSKKBExhaustFrame& Frame)
+	{
+		for (int32 Index = 0; Index < SKKBExhaustShape::PieceCount; ++Index)
+		{
+			const FString Label = FString::Printf(TEXT("piece %d"), Index);
+			UProceduralMeshComponent* Piece = Exhaust->GetPiece(Index);
+			if (!TestNotNull(*Label, Piece))
+			{
+				continue;
+			}
+			TestEqual(Label + TEXT(" visibility"), Piece->IsVisible(), Frame.Pieces[Index].bVisible);
+			if (!Frame.Pieces[Index].bVisible)
+			{
+				continue;
+			}
+			const FProcMeshSection* Section = Piece->GetProcMeshSection(0);
+			if (!TestNotNull(*(Label + TEXT(" section")), Section))
+			{
+				continue;
+			}
+			FSKKBExhaustMeshData Expected;
+			SKKBExhaustShape::BuildPiece(Frame.Pieces[Index], Exhaust->GetUnitsToCm(), Expected);
+			if (!TestEqual(Label + TEXT(" vertex count"), Section->ProcVertexBuffer.Num(), Expected.Positions.Num()))
+			{
+				continue;
+			}
+			for (int32 VertexIndex = 0; VertexIndex < Expected.Positions.Num(); ++VertexIndex)
+			{
+				const FProcMeshVertex& Vertex = Section->ProcVertexBuffer[VertexIndex];
+				if (!TestTrue(FString::Printf(TEXT("%s vertex %d matches the built mesh"), *Label, VertexIndex),
+					Vertex.Position.Equals(Expected.Positions[VertexIndex], 1e-4)
+					&& Vertex.Normal.Equals(Expected.Normals[VertexIndex], 1e-4)
+					&& Vertex.UV0.Equals(Expected.UV0[VertexIndex], 1e-4)
+					&& Vertex.UV1.Equals(Expected.UV1[VertexIndex], 1e-4)
+					&& Vertex.UV2.Equals(Expected.UV2[VertexIndex], 1e-4)))
+				{
+					break;
+				}
+			}
+		}
+	}
+
+	void CheckTurnTail(const FSKKBExhaustFrame& Straight, const FVector& Direction)
+	{
+		UProceduralMeshComponent* Central = Exhaust->GetPiece(0);
+		const FProcMeshSection* Section = Central ? Central->GetProcMeshSection(0) : nullptr;
+		if (!TestNotNull(TEXT("central piece section"), Section))
+		{
+			return;
+		}
+		FSKKBExhaustMeshData Mesh;
+		SKKBExhaustShape::BuildPiece(Straight.Pieces[0], Exhaust->GetUnitsToCm(), Mesh);
+		if (!TestEqual(TEXT("central piece vertex count"), Section->ProcVertexBuffer.Num(), Mesh.Positions.Num()))
+		{
+			return;
+		}
+		constexpr int32 LastRow = SKKBExhaustShape::SegU * (SKKBExhaustShape::SegAlpha + 1);
+		for (int32 Index = LastRow; Index < Mesh.Positions.Num(); ++Index)
+		{
+			const FVector Delta = Section->ProcVertexBuffer[Index].Position - Mesh.Positions[Index];
+			TestTrue(FString::Printf(TEXT("tail vertex %d moves toward the turn"), Index),
+				FVector::DotProduct(Delta, Direction) > 0.0);
+		}
+	}
+
 	/** A copy of the engine cube with the part sockets and, optionally, the M_Thruster slot. */
 	UStaticMesh* MakeHullCopy(const TCHAR* Name, const bool bWithThruster)
 	{
@@ -394,6 +468,144 @@ void FSKKBExhaustComponentSpec::Define()
 		ExpresswayTunings.Reset();
 		MeshCopies.Reset();
 		Sources.Reset();
+	});
+
+	Describe("Turn bend", [this]()
+	{
+		BeforeEach([this]()
+		{
+			if (Ship && Exhaust && Numbers)
+			{
+				Numbers->ExhaustTurnBendMaxDeg = 10.f;
+				Numbers->ExhaustTurnBendFullRateDegS = 90.f;
+				Numbers->ExhaustTurnBendLagS = 0.15f;
+				Begin();
+			}
+		});
+
+		It("bends toward a right turn", [this]()
+		{
+			if (!Ship || !Exhaust || !Numbers)
+			{
+				return;
+			}
+			Numbers->bExhaustBurnerSparkles = true;
+			Numbers->ExhaustBurnerRampS = 0.02f;
+			RunTurn(FRotator::ZeroRotator, FRotator(0.0, 1.5, 0.0));
+			TestTrue(TEXT("the live bend is nearly full yaw"),
+				Exhaust->GetTurnBendDeg().Equals(FVector2f(9.985778f, 0.f), 1e-3f));
+			const FVector2f Applied = Exhaust->GetAppliedTurnBendDeg();
+			TestTrue(TEXT("the last rebuild used near-full right bend"), Applied.X > 9.5f);
+			const FSKKBExhaustFrame Straight = ExpectedFrame();
+			FSKKBExhaustFrame Bent = Straight;
+			const FSKKBExhaustRoll Rolled = SKKBExhaustShape::Roll(Exhaust->GetLevels().Step);
+			for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
+			{
+				const FSKKBExhaustRolledSparkle& Sparkle = Rolled.Sparkles[Index];
+				Bent.SparkleOffsetP[Index] = FVector3f(static_cast<float>(Sparkle.X),
+					static_cast<float>(Sparkle.Y), static_cast<float>(Sparkle.Z));
+			}
+			SKKBExhaustShape::ApplyTurnBend(Bent, Applied);
+			CheckTurnSections(Bent);
+			CheckTurnTail(Straight, FVector::RightVector);
+
+			const int32 Uploads = Exhaust->GetRebuildCountForTest();
+			const FVector2f LiveBend = Exhaust->GetTurnBendDeg();
+			// The burner reveals sparkles before the next reroll, so they need the bend sampled while they were hidden.
+			Step(MakeInput(1.f, true), 1.f / 120.f);
+			TestTrue(TEXT("the live bend decays between rebuilds"), Exhaust->GetTurnBendDeg().X < LiveBend.X);
+			TestTrue(TEXT("the applied bend stays on its sampled value"), Exhaust->GetAppliedTurnBendDeg() == Applied);
+			TestEqual(TEXT("changing bend and burner between rerolls uploads nothing"),
+				Exhaust->GetRebuildCountForTest(), Uploads);
+
+			const USphereComponent* Bounds = Exhaust->GetBoundsParent();
+			if (!TestNotNull(TEXT("shared sparkle bounds"), Bounds))
+			{
+				return;
+			}
+			bool bSawVisibleSparkle = false;
+			for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
+			{
+				const FString Label = FString::Printf(TEXT("sparkle %d"), Index);
+				const UMaterialBillboardComponent* Sparkle = Exhaust->GetSparkle(Index);
+				if (!TestNotNull(Label, Sparkle))
+				{
+					continue;
+				}
+				TestEqual(Label + TEXT(" visibility"), Sparkle->IsVisible(), Rolled.Sparkles[Index].bActive);
+				if (!Sparkle->IsVisible())
+				{
+					continue;
+				}
+				bSawVisibleSparkle = true;
+				const FVector ExpectedOffset = SKKBExhaustShape::ToUe(FVector3d(Bent.SparkleOffsetP[Index]),
+					Exhaust->GetUnitsToCm());
+				TestEqual(Label + TEXT(" uses its bent roll position"), Sparkle->GetRelativeLocation(),
+					ExpectedOffset, 1e-3f);
+				if (TestEqual(Label + TEXT(" billboard element count"), Sparkle->Elements.Num(), 1))
+				{
+					const FMaterialSpriteElement& Element = Sparkle->Elements[0];
+					const double HalfDiagonal = FMath::Sqrt(FMath::Square(Element.BaseSizeX)
+						+ FMath::Square(Element.BaseSizeY));
+					const double Distance = FVector::Dist(Sparkle->GetComponentLocation(), Bounds->Bounds.Origin);
+					TestTrue(Label + TEXT(" fits in the shared sphere"),
+						Distance + HalfDiagonal <= Bounds->Bounds.SphereRadius + 1e-3);
+				}
+			}
+			TestTrue(TEXT("the burner reveals at least one sparkle between rebuilds"), bSawVisibleSparkle);
+		});
+
+		It("bends up in a pitch-up", [this]()
+		{
+			if (!Ship || !Exhaust || !Numbers)
+			{
+				return;
+			}
+			RunTurn(FRotator(-45.0, 0.0, 0.0), FRotator(1.5, 0.0, 0.0));
+			const FVector2f Applied = Exhaust->GetAppliedTurnBendDeg();
+			TestTrue(TEXT("the last rebuild used near-full upward bend"), Applied.Y > 9.5f);
+			TestTrue(TEXT("pitch gives less than 0.01 deg of live yaw bend"), FMath::Abs(Exhaust->GetTurnBendDeg().X) < 0.01f);
+			TestTrue(TEXT("pitch gives less than 0.01 deg of applied yaw bend"), FMath::Abs(Applied.X) < 0.01f);
+			CheckTurnTail(ExpectedFrame(), FVector::UpVector);
+		});
+
+		It("keeps straight in a roll", [this]()
+		{
+			if (!Ship || !Exhaust || !Numbers)
+			{
+				return;
+			}
+			RunTurn(FRotator::ZeroRotator, FRotator(0.0, 0.0, 1.5));
+			TestTrue(TEXT("roll gives less than 0.01 deg of bend"), Exhaust->GetTurnBendDeg().Size() < 0.01f);
+		});
+
+		It("holds without a bend", [this]()
+		{
+			if (!Ship || !Exhaust || !Numbers)
+			{
+				return;
+			}
+			HoldLevels(5, 1.f, 1.f, 0.f, 0.f);
+			RunTurn(FRotator::ZeroRotator, FRotator(0.0, 1.5, 0.0));
+			TestTrue(TEXT("the live bend continues to follow the turn"), Exhaust->GetTurnBendDeg().X > 9.5f);
+			TestTrue(TEXT("held geometry applies zero bend"), Exhaust->GetAppliedTurnBendDeg() == FVector2f::ZeroVector);
+			CheckTurnSections(ExpectedFrame());
+		});
+
+		It("forgets the turn on a reset", [this]()
+		{
+			if (!Ship || !Exhaust || !Numbers)
+			{
+				return;
+			}
+			RunTurn(FRotator::ZeroRotator, FRotator(0.0, 1.5, 0.0));
+			TestTrue(TEXT("the turn has bent the flame"), Exhaust->GetTurnBendDeg().X > 9.5f);
+			Exhaust->ResetExhaust();
+			TestTrue(TEXT("reset clears the bend immediately"), Exhaust->GetTurnBendDeg() == FVector2f::ZeroVector);
+			Ship->SetActorRotation(FRotator(0.0, 180.0, 0.0));
+			Step(MakeInput(1.f), 1.f / 60.f);
+			TestTrue(TEXT("the first step samples the new orientation"), Exhaust->GetTurnBendDeg() == FVector2f::ZeroVector);
+		});
 	});
 
 	It("makes its parts in a game world only", [this]()

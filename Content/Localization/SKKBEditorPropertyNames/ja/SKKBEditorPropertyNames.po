@@ -1993,3 +1993,24 @@ msgstr "虹色になる最低速度"
 msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustWarpSaturation"
 msgid "Exhaust Warp Saturation"
 msgstr "虹色の濃さ"
+
+#. Key:	SKKBShipTuning:ExhaustTurnBendFullRateDegS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustTurnBendFullRateDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustTurnBendFullRateDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustTurnBendFullRateDegS"
+msgid "Exhaust Turn Bend Full Rate Deg S"
+msgstr "最大まで曲がる旋回速度"
+
+#. Key:	SKKBShipTuning:ExhaustTurnBendLagS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustTurnBendLagS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustTurnBendLagS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustTurnBendLagS"
+msgid "Exhaust Turn Bend Lag S"
+msgstr "曲がりの遅れ"
+
+#. Key:	SKKBShipTuning:ExhaustTurnBendMaxDeg
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustTurnBendMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustTurnBendMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustTurnBendMaxDeg"
+msgid "Exhaust Turn Bend Max Deg"
+msgstr "旋回時の最大曲がり角"

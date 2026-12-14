@@ -214,6 +214,21 @@ void USKKBExhaustFlameComponent::StepExhaust(const FSKKBExhaustInput& Input, con
 		return;
 	}
 
+	if (BoundsParent && DeltaSeconds > 0.f && FMath::IsFinite(DeltaSeconds))
+	{
+		const FQuat CurrentRotation = BoundsParent->GetComponentQuat();
+		FVector2f SwingRateDegS = FVector2f::ZeroVector;
+		if (bHasPreviousNozzleRotation)
+		{
+			const FRotator Swing = (PreviousNozzleRotation.Inverse() * CurrentRotation).Rotator();
+			SwingRateDegS = FVector2f(static_cast<float>(Swing.Yaw / DeltaSeconds),
+				static_cast<float>(Swing.Pitch / DeltaSeconds));
+		}
+		PreviousNozzleRotation = CurrentRotation;
+		bHasPreviousNozzleRotation = true;
+		TurnBend.Advance(SwingRateDegS, DeltaSeconds, *Tuning);
+	}
+
 	if (Hold.IsSet())
 	{
 		Levels = Hold.GetValue();
@@ -242,6 +257,8 @@ void USKKBExhaustFlameComponent::ResetExhaust()
 		return;
 	}
 	Drive.Reset();
+	TurnBend.Reset();
+	bHasPreviousNozzleRotation = false;
 	Levels = Drive.GetLevels();
 	bForceRebuild = true;
 	bool bDrew = false;
@@ -577,6 +594,18 @@ void USKKBExhaustFlameComponent::UpdateRender(const USKKBShipTuning& Tuning, con
 			bHasRoll = true;
 		}
 		StepFrame = SKKBExhaustShape::Scale(Rolled, Levels.Throttle, Levels.Burner, Tuning);
+		AppliedTurnBendDeg = Hold.IsSet() ? FVector2f::ZeroVector : TurnBend.GetBendDeg();
+		if (!AppliedTurnBendDeg.IsZero())
+		{
+			// Sparkle visibility follows the live levels, so a sparkle may appear before the next rebuild.
+			for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
+			{
+				const FSKKBExhaustRolledSparkle& Sparkle = Rolled.Sparkles[Index];
+				StepFrame.SparkleOffsetP[Index] = FVector3f(static_cast<float>(Sparkle.X),
+					static_cast<float>(Sparkle.Y), static_cast<float>(Sparkle.Z));
+			}
+			SKKBExhaustShape::ApplyTurnBend(StepFrame, AppliedTurnBendDeg);
+		}
 		bUploaded = RebuildGeometry(StepFrame, Tuning, UnitsToCm);
 		LastRenderedStep = Levels.Step;
 		LastTuning = &Tuning;
@@ -701,7 +730,8 @@ bool USKKBExhaustFlameComponent::RebuildGeometry(const FSKKBExhaustFrame& Frame,
 		}
 	}
 
-	// The sparkles sit where this step's roll put them; only their offsets and the fixed quad size define their reach.
+	// Use the original double offsets for straight geometry so captures keep the same transforms.
+	const bool bBent = !AppliedTurnBendDeg.IsZero();
 	for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
 	{
 		if (!SparkleComponents.IsValidIndex(Index) || !SparkleComponents[Index])
@@ -709,15 +739,15 @@ bool USKKBExhaustFlameComponent::RebuildGeometry(const FSKKBExhaustFrame& Frame,
 			continue;
 		}
 		const FSKKBExhaustRolledSparkle& Sparkle = Rolled.Sparkles[Index];
-		SparkleComponents[Index]->SetRelativeLocation(
-			SKKBExhaustShape::ToUe(FVector3d(Sparkle.X, Sparkle.Y, Sparkle.Z), UnitsToCm));
+		const FVector3d Offset = bBent ? FVector3d(Frame.SparkleOffsetP[Index]) : FVector3d(Sparkle.X, Sparkle.Y, Sparkle.Z);
+		SparkleComponents[Index]->SetRelativeLocation(SKKBExhaustShape::ToUe(Offset, UnitsToCm));
 	}
 
-	GrowBounds(Frame, Tuning, UnitsToCm, PieceMeshes, bBuildRoot ? &RootMesh : nullptr);
+	GrowBounds(Tuning, UnitsToCm, PieceMeshes, bBuildRoot ? &RootMesh : nullptr);
 	return bUploaded;
 }
 
-void USKKBExhaustFlameComponent::GrowBounds(const FSKKBExhaustFrame& Frame, const USKKBShipTuning& Tuning,
+void USKKBExhaustFlameComponent::GrowBounds(const USKKBShipTuning& Tuning,
 	const float UnitsToCm, const FSKKBExhaustMeshData* PieceMeshes, const FSKKBExhaustMeshData* RootGlowMesh)
 {
 	if (!BoundsParent)
@@ -752,10 +782,13 @@ void USKKBExhaustFlameComponent::GrowBounds(const FSKKBExhaustFrame& Frame, cons
 	// The billboard's centre is 10 cm aft of the exit; its quad's half diagonal reaches out from there.
 	Reach = FMath::Max(Reach, 10.0f + FMath::Sqrt(2.f) * NozzleHalf);
 	const float SparkleHalf = SparkleHalfExtentCm(Tuning, UnitsToCm);
-	for (const FSKKBExhaustRolledSparkle& Sparkle : Rolled.Sparkles)
+	for (const TObjectPtr<UMaterialBillboardComponent>& Sparkle : SparkleComponents)
 	{
-		const FVector Offset = SKKBExhaustShape::ToUe(FVector3d(Sparkle.X, Sparkle.Y, Sparkle.Z), UnitsToCm);
-		Reach = FMath::Max(Reach, static_cast<float>(Offset.Size()) + FMath::Sqrt(2.f) * SparkleHalf);
+		if (Sparkle)
+		{
+			const FVector Offset = Sparkle->GetRelativeLocation();
+			Reach = FMath::Max(Reach, static_cast<float>(Offset.Size()) + FMath::Sqrt(2.f) * SparkleHalf);
+		}
 	}
 
 	const float CurrentRadius = BoundsParent->GetUnscaledSphereRadius();

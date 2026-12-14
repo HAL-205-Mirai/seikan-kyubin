@@ -105,6 +105,9 @@ namespace SKKBExhaustShape
 	SEIKANKYUBIN_API FSKKBExhaustFrame Scale(const FSKKBExhaustRoll& Rolled, float Throttle, float Burner,
 		const USKKBShipTuning& Tuning);
 
+	/** Adds turn lean to the pieces and moves the sparkles. A zero bend leaves the frame untouched. */
+	SEIKANKYUBIN_API void ApplyTurnBend(FSKKBExhaustFrame& Frame, const FVector2f& BendDeg);
+
 	/** Piece-local P, the vertex shader's evalSurface; Alpha as the shader passes it (radians). */
 	SEIKANKYUBIN_API FVector3d EvalSurface(const FSKKBExhaustPiece& Piece, double U, double Alpha,
 		double& OutThickness, double& OutSpike);

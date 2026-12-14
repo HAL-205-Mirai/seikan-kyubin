@@ -380,6 +380,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustLightRadius;
 
+	/** Exhaust: the largest bend in a turn, deg; 0 turns the bend off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "45"))
+	float ExhaustTurnBendMaxDeg;
+
+	/** Exhaust: the nozzle's turn rate that gives the largest bend, deg/s (90 = the drift turn). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustTurnBendFullRateDegS;
+
+	/** Exhaust: how long the bend lags behind the turn, s; 0 follows at once. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustTurnBendLagS;
+
 private:
 	/** Keeps the derived values in step: Body.GroundClearance = CollisionRadiusM. */
 	void NormalizeGroundClearance();

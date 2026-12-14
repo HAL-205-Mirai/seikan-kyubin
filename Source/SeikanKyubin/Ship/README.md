@@ -414,6 +414,7 @@ the recessed root glow, one nozzle glow, five burner sparkles and one point ligh
 `ExhaustRerollHz` and the materials take their live values every frame. A hull without the slot (the engine-cube
 fallback) gets no parts and no log, and a live hull swap to one hides everything until a hull with the slot returns.
 The flame is visual only: no collision and no shadows, and the light lights only the ship's model (channel 1).
+The flame bends toward the inside of a turn by up to `ExhaustTurnBendMaxDeg`, reaching full bend at `ExhaustTurnBendFullRateDegS`.
 `SKKB.Ship.Exhaust.*` pins the geometry, the colours and the material names.
 
 **Surface materials.** Every other slot uses an instance of `M_SKKBScoutSurface`. The model carries no colour: the base
@@ -475,6 +476,7 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 - 惑星衝突（Planet Collision）は、惑星や恒星にぶつかったときの跳ね返りと滑りの5項目です（バウンス係数、表面速度保持率、バウンス最低速度、バウンス最大速度、バウンス間隔）。数値は割合（0～1）、m/s、秒で、ゲームを遊んで手触りを確かめながら変えてください。
 - 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。ただし推進器の色はプレイ中だけ噴射（Exhaust）が持ち、停止時の色（`ExhaustThrusterIdleColour`）から炎の色へ変わります。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
 - 噴射（Exhaust）は炎の形（`ExhaustLengthFull` などの形状値）、昇降の速さ、色、ノズルの光、バーナーの火花、光源、推進器の明るさをまとめて変えます。噴射は機体のノズル（`ExhaustNozzle`）から出て、`M_Thruster` スロットを持つ船体でのみ動きます。色の確認は PIE で行ってください。ノズルの位置はサイズ変更後に数センチずれるので、翼端と同じく `skkb.NudgeAttachPoint` で置き直してください。
+  旋回すると炎が内側へ最大 `ExhaustTurnBendMaxDeg` 度曲がります。旋回速度が `ExhaustTurnBendFullRateDegS` に達すると最大まで曲がります。
 - スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
 - まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。
 - 「原点から船底までの距離」の項目は編集できません。衝突半径に連動しています。

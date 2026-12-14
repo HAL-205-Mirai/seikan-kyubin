@@ -120,6 +120,9 @@ namespace
 		{ TEXT("ExhaustThrusterBurnerIntensity"), TEXT("Effects"), TEXT("Exhaust") },
 		{ TEXT("ExhaustLightIntensity"), TEXT("Effects"), TEXT("Exhaust") },
 		{ TEXT("ExhaustLightRadius"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTurnBendMaxDeg"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTurnBendFullRateDegS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTurnBendLagS"), TEXT("Effects"), TEXT("Exhaust") },
 	};
 
 	/** Every field of FFlightControlParams, in the groups the layout puts it in. */

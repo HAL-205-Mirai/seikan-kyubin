@@ -461,6 +461,35 @@ namespace SKKBExhaustShape
 		return Frame;
 	}
 
+	void ApplyTurnBend(FSKKBExhaustFrame& Frame, const FVector2f& BendDeg)
+	{
+		if (BendDeg.IsZero())
+		{
+			return;
+		}
+
+		const double AngleDeg = FVector2D(BendDeg).Size();
+		const double TanPerDegree = FMath::Tan(FMath::DegreesToRadians(AngleDeg)) / AngleDeg;
+		// Prototype axes are -X for the ship's right and +Y for up.
+		const FVector2D TurnLean(-BendDeg.X * TanPerDegree, BendDeg.Y * TanPerDegree);
+		for (FSKKBExhaustPiece& Piece : Frame.Pieces)
+		{
+			Piece.Lean = FVector2f(FVector2D(Piece.Lean) + TurnLean);
+		}
+
+		const double CentralLength = Frame.Pieces[0].Length;
+		if (CentralLength > 0.0)
+		{
+			for (FVector3f& Offset : Frame.SparkleOffsetP)
+			{
+				const double Depth = -Offset.Z;
+				const FVector2D Shift = TurnLean * (Depth * Depth / CentralLength);
+				Offset.X = static_cast<float>(Offset.X + Shift.X);
+				Offset.Y = static_cast<float>(Offset.Y + Shift.Y);
+			}
+		}
+	}
+
 	FVector3d EvalSurface(const FSKKBExhaustPiece& Piece, const double U, const double Alpha,
 		double& OutThickness, double& OutSpike)
 	{

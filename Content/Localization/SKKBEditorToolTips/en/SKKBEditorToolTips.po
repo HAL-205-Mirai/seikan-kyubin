@@ -1825,3 +1825,24 @@ msgstr "Exhaust: the lowest speed that shows the rainbow, m/s; it only counts in
 msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustWarpSaturation"
 msgid "Exhaust: how saturated the rainbow is, 0-1."
 msgstr "Exhaust: how saturated the rainbow is, 0-1."
+
+#. Key:	SKKBShipTuning:ExhaustTurnBendFullRateDegS
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustTurnBendFullRateDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustTurnBendFullRateDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustTurnBendFullRateDegS"
+msgid "Exhaust: the nozzle's turn rate that gives the largest bend, deg/s (90 = the drift turn)."
+msgstr "Exhaust: the nozzle's turn rate that gives the largest bend, deg/s (90 = the drift turn)."
+
+#. Key:	SKKBShipTuning:ExhaustTurnBendLagS
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustTurnBendLagS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustTurnBendLagS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustTurnBendLagS"
+msgid "Exhaust: how long the bend lags behind the turn, s; 0 follows at once."
+msgstr "Exhaust: how long the bend lags behind the turn, s; 0 follows at once."
+
+#. Key:	SKKBShipTuning:ExhaustTurnBendMaxDeg
+#. SourceLocation:	Meta-data for key ToolTip of member ExhaustTurnBendMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member ExhaustTurnBendMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:ExhaustTurnBendMaxDeg"
+msgid "Exhaust: the largest bend in a turn, deg; 0 turns the bend off."
+msgstr "Exhaust: the largest bend in a turn, deg; 0 turns the bend off."

@@ -217,6 +217,76 @@ void FSKKBExhaustShapeSpec::TestMeshFaces(const FString& Label, const SKKBExhaus
 
 void FSKKBExhaustShapeSpec::Define()
 {
+	It("leaves a straight frame alone", [this]()
+	{
+		FSKKBExhaustFrame Frame = SKKBExhaustShape::Scale(SKKBExhaustShape::Roll(0), 1.f, 1.f, *MakeSKKBExhaustProtoTuning());
+		uint8 Original[sizeof(Frame)];
+		FMemory::Memcpy(Original, &Frame, sizeof(Frame));
+		SKKBExhaustShape::ApplyTurnBend(Frame, FVector2f::ZeroVector);
+		TestEqual(TEXT("every frame byte is unchanged"), FMemory::Memcmp(Original, &Frame, sizeof(Frame)), 0);
+	});
+
+	It("leans every piece by tan theta", [this]()
+	{
+		const FSKKBExhaustFrame Straight = SKKBExhaustShape::Scale(SKKBExhaustShape::Roll(0), 1.f, 1.f,
+			*MakeSKKBExhaustProtoTuning());
+		FSKKBExhaustFrame Right = Straight;
+		FSKKBExhaustFrame Up = Straight;
+		SKKBExhaustShape::ApplyTurnBend(Right, FVector2f(10.f, 0.f));
+		SKKBExhaustShape::ApplyTurnBend(Up, FVector2f(0.f, 10.f));
+		for (int32 Index = 0; Index < SKKBExhaustShape::PieceCount; ++Index)
+		{
+			const FVector2f RightDelta = Right.Pieces[Index].Lean - Straight.Pieces[Index].Lean;
+			const FVector2f UpDelta = Up.Pieces[Index].Lean - Straight.Pieces[Index].Lean;
+			TestTrue(FString::Printf(TEXT("piece %d leans along prototype -X for yaw"), Index),
+				RightDelta.Equals(FVector2f(-0.176327f, 0.f), 1e-6f));
+			TestTrue(FString::Printf(TEXT("piece %d leans along prototype +Y for pitch"), Index),
+				UpDelta.Equals(FVector2f(0.f, 0.176327f), 1e-6f));
+		}
+	});
+
+	It("moves the sparkles along the bend", [this]()
+	{
+		const FSKKBExhaustFrame Straight = SKKBExhaustShape::Scale(SKKBExhaustShape::Roll(0), 1.f, 1.f,
+			*MakeSKKBExhaustProtoTuning());
+		FSKKBExhaustFrame Bent = Straight;
+		SKKBExhaustShape::ApplyTurnBend(Bent, FVector2f(10.f, 0.f));
+		for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
+		{
+			const FVector3f& Offset = Straight.SparkleOffsetP[Index];
+			const float Depth = -Offset.Z;
+			const float ExpectedX = -0.176327f * Depth * Depth / Straight.Pieces[0].Length;
+			TestTrue(FString::Printf(TEXT("sparkle %d moves across the flame with its squared depth"), Index),
+				(Bent.SparkleOffsetP[Index] - Offset).Equals(FVector3f(ExpectedX, 0.f, 0.f), 1e-5f));
+		}
+	});
+
+	It("bends the built tail toward the turn", [this]()
+	{
+		constexpr float UnitsToCm = 25.66146f;
+		const FSKKBExhaustFrame Straight = SKKBExhaustShape::Scale(SKKBExhaustShape::Roll(0), 1.f, 1.f,
+			*MakeSKKBExhaustProtoTuning());
+		FSKKBExhaustFrame Right = Straight;
+		FSKKBExhaustFrame Up = Straight;
+		SKKBExhaustShape::ApplyTurnBend(Right, FVector2f(10.f, 0.f));
+		SKKBExhaustShape::ApplyTurnBend(Up, FVector2f(0.f, 10.f));
+		FSKKBExhaustMeshData StraightMesh, RightMesh, UpMesh;
+		SKKBExhaustShape::BuildPiece(Straight.Pieces[0], UnitsToCm, StraightMesh);
+		SKKBExhaustShape::BuildPiece(Right.Pieces[0], UnitsToCm, RightMesh);
+		SKKBExhaustShape::BuildPiece(Up.Pieces[0], UnitsToCm, UpMesh);
+		const double ShiftCm = 0.176327 * Straight.Pieces[0].Length * UnitsToCm;
+		constexpr int32 LastRow = SKKBExhaustShape::SegU * (SKKBExhaustShape::SegAlpha + 1);
+		for (int32 Index = LastRow; Index < StraightMesh.Positions.Num(); ++Index)
+		{
+			const FVector RightDelta = RightMesh.Positions[Index] - StraightMesh.Positions[Index];
+			const FVector UpDelta = UpMesh.Positions[Index] - StraightMesh.Positions[Index];
+			TestTrue(FString::Printf(TEXT("tail vertex %d moves toward UE +Y"), Index),
+				RightDelta.Equals(FVector(0.0, ShiftCm, 0.0), 1e-3));
+			TestTrue(FString::Printf(TEXT("tail vertex %d moves toward UE +Z"), Index),
+				UpDelta.Equals(FVector(0.0, 0.0, ShiftCm), 1e-3));
+		}
+	});
+
 	It("draws the prototype's random numbers", [this]()
 	{
 		for (const SKKBExhaustGolden::FRngRow& Row : SKKBExhaustGolden::RngRows)

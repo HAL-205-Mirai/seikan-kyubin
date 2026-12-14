@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Ship/Exhaust/SKKBExhaustBend.h"
 #include "Ship/Exhaust/SKKBExhaustColour.h"
 #include "Ship/Exhaust/SKKBExhaustDrive.h"
 #include "Ship/Exhaust/SKKBExhaustShape.h"
@@ -61,6 +62,12 @@ public:
 
 	const FSKKBExhaustLevels& GetLevels() const { return Levels; }
 
+	/** The live turn bend in degrees, with X yawing right and Y pitching up. */
+	FVector2f GetTurnBendDeg() const { return TurnBend.GetBendDeg(); }
+
+	/** The turn bend sampled by the last rebuild. Held frames use zero. */
+	FVector2f GetAppliedTurnBendDeg() const { return AppliedTurnBendDeg; }
+
 	/** cm per prototype unit at the ship's current ModelRadiusM; the measured value before any ship exists. */
 	float GetUnitsToCm() const;
 
@@ -103,7 +110,7 @@ private:
 	void MakeParts(ASKKBShipPawn& Ship, const USKKBShipTuning& Tuning);
 
 	/** True when every built mesh and billboard reach fits the bounds; grows the radius to 1.1x when it does not. */
-	void GrowBounds(const FSKKBExhaustFrame& Frame, const USKKBShipTuning& Tuning, float UnitsToCm,
+	void GrowBounds(const USKKBShipTuning& Tuning, float UnitsToCm,
 		const FSKKBExhaustMeshData* PieceMeshes, const FSKKBExhaustMeshData* RootGlowMesh);
 
 	/** Re-rolls and rebuilds the step's geometry when the step, the hold, the tuning or UnitsToCm changed. */
@@ -145,6 +152,11 @@ private:
 	/** The drive's smoothed levels and its discrete shape step. */
 	FSKKBExhaustDrive Drive;
 	FSKKBExhaustLevels Levels;
+
+	FSKKBExhaustBend TurnBend;
+	FVector2f AppliedTurnBendDeg = FVector2f::ZeroVector;
+	FQuat PreviousNozzleRotation = FQuat::Identity;
+	bool bHasPreviousNozzleRotation = false;
 
 	/** Fixed levels and step for captures, when set. */
 	TOptional<FSKKBExhaustLevels> Hold;
