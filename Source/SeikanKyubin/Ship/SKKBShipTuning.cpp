@@ -137,12 +137,12 @@ USKKBShipTuning::USKKBShipTuning()
 	ExhaustBurnerCoreColour = FLinearColor(FColor(0xFF, 0xD9, 0xBA, 255));
 	ExhaustBurnerTeethColour = FLinearColor(FColor(0xFF, 0x8F, 0x73, 255));
 	ExhaustBurnerDeepColour = FLinearColor(FColor(0xEB, 0x71, 0x5E, 255));
-	ExhaustNozzleGlowStrength = 0.48f;
-	ExhaustNozzleGlowRadius = 1.6f;
+	ExhaustNozzleGlowStrength = 0.21f;
+	ExhaustNozzleGlowRadius = 1.3f;
 	ExhaustThrusterIdleColour = FLinearColor(FColor(0x22, 0x60, 0x78, 255)); // the prototype's #226078 (U1)
 	ExhaustThrusterIdleIntensity = 0.2f;
 	ExhaustThrusterBurnerIntensity = 2.5f;
-	ExhaustLightIntensity = 0.11f;
+	ExhaustLightIntensity = 0.4f;
 	ExhaustLightRadius = 9.5f;
 
 	ExhaustTurnBendMaxDeg = 20.f;

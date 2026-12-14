@@ -3,11 +3,15 @@
 
 #include "Misc/AutomationTest.h"
 
+#include "AssetRegistry/IAssetRegistry.h"
+#include "Engine/VolumeTexture.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionEyeAdaptationInverse.h"
+#include "Materials/MaterialExpressionTextureBase.h"
+#include "Materials/MaterialExpressionTextureObject.h"
 #include "Materials/MaterialInterface.h"
 #include "Ship/Exhaust/SKKBExhaustMaterialParams.h"
 
@@ -15,6 +19,12 @@ namespace
 {
 	/** The folder _tools\SeikanExhaustFx\ue\build_exhaust_materials.py writes the exhaust's assets to (Task 6). */
 	const TCHAR* const GSKKBExhaustAssetsDirectory = TEXT("/Game/FX/Exhaust");
+
+	/** The display chain's measured inverse (Task 8): the volume texture the display match samples. */
+	const TCHAR* const GSKKBExhaustAssetsInverseName = TEXT("VT_SKKBExhaustDisplayInverse");
+
+	/** The Custom-node input that carries the inverse, so the .ush sees `DisplayInverse` and `DisplayInverseSampler`. */
+	const TCHAR* const GSKKBExhaustAssetsInverseInput = TEXT("DisplayInverse");
 
 	/** One of the four exhaust materials and the settings the brief pins for it. */
 	struct FSKKBExhaustAssetsSpecMaterial
@@ -256,6 +266,106 @@ void FSKKBExhaustAssetsSpec::Define()
 				Row.bVector ? TEXT("vector") : TEXT("scalar"), *Row.Name.ToString()),
 				ParameterInfo.ContainsByPredicate([&Row](const FMaterialParameterInfo& Info)
 					{ return Info.Name == Row.Name; }));
+		}
+	});
+
+	It("matches the display through the inverse volume texture", [this]()
+	{
+		// The texture: 32 x 32 x 32, RGBA16F, no mips, clamped, uncompressed, and standing alone (the saved asset
+		// must not need the 2D atlas it was built from, or a cook would pull the atlas in).
+		const FString VolumePath = FString::Printf(TEXT("%s/%s.%s"), GSKKBExhaustAssetsDirectory,
+			GSKKBExhaustAssetsInverseName, GSKKBExhaustAssetsInverseName);
+		UVolumeTexture* Volume = LoadObject<UVolumeTexture>(nullptr, *VolumePath);
+		if (TestNotNull(*FString::Printf(TEXT("%s (run _tools\\SeikanExhaustFx\\ue\\exhaust_display_fit.py, then the import)"),
+			*VolumePath), Volume))
+		{
+			TestEqual(TEXT("the volume's width"), static_cast<int32>(Volume->Source.GetSizeX()), 32);
+			TestEqual(TEXT("the volume's height"), static_cast<int32>(Volume->Source.GetSizeY()), 32);
+			TestEqual(TEXT("the volume's depth"), Volume->Source.GetNumSlices(), 32);
+			TestEqual(TEXT("the volume's source format"), static_cast<int32>(Volume->Source.GetFormat()),
+				static_cast<int32>(TSF_RGBA16F));
+			TestEqual(TEXT("the volume's source mips"), Volume->Source.GetNumMips(), 1);
+			TestEqual(TEXT("the volume has no mips"), static_cast<int32>(Volume->MipGenSettings.GetValue()),
+				static_cast<int32>(TMGS_NoMipmaps));
+			TestEqual(TEXT("the volume is uncompressed HDR"), static_cast<int32>(Volume->CompressionSettings.GetValue()),
+				static_cast<int32>(TC_HDR));
+			TestFalse(TEXT("the volume is linear, not sRGB"), Volume->SRGB);
+			TestEqual(TEXT("the volume clamps"), static_cast<int32>(Volume->AddressMode.GetValue()),
+				static_cast<int32>(TA_Clamp));
+			TestNull(TEXT("the volume keeps no source atlas"), Volume->Source2DTexture.Get());
+
+			TArray<FName> Dependencies;
+			IAssetRegistry::GetChecked().GetDependencies(Volume->GetOutermost()->GetFName(), Dependencies,
+				UE::AssetRegistry::EDependencyCategory::Package);
+			for (const FName Dependency : Dependencies)
+			{
+				TestFalse(*FString::Printf(TEXT("the volume depends on %s"), *Dependency.ToString()),
+					Dependency.ToString().StartsWith(TEXT("/Game/")));
+			}
+		}
+
+		// The materials: the flame, the root glow and the sparkle sample it; the nozzle glow does not.
+		struct FSKKBExhaustAssetsSpecInverse
+		{
+			const TCHAR* Name;
+			bool bSamples;
+		};
+		const FSKKBExhaustAssetsSpecInverse Rows[] =
+		{
+			{ TEXT("M_SKKBExhaustFlame"), true },
+			{ TEXT("M_SKKBExhaustRootGlow"), true },
+			{ TEXT("M_SKKBExhaustNozzleGlow"), false },
+			{ TEXT("M_SKKBExhaustSparkle"), true },
+		};
+		for (const FSKKBExhaustAssetsSpecInverse& Row : Rows)
+		{
+			UMaterial* Material = SKKBExhaustAssetsSpecLoadMaterial(Row.Name);
+			if (!TestNotNull(*SKKBExhaustAssetsSpecHint(Row.Name), Material))
+			{
+				continue;
+			}
+			UMaterialExpressionCustom* Custom = nullptr;
+			int32 TextureExpressions = 0;
+			for (UMaterialExpression* Expression : Material->GetExpressions())
+			{
+				if (UMaterialExpressionCustom* Candidate = Cast<UMaterialExpressionCustom>(Expression))
+				{
+					Custom = Candidate;
+				}
+				else if (Cast<UMaterialExpressionTextureBase>(Expression))
+				{
+					++TextureExpressions;
+				}
+			}
+			if (!TestNotNull(*FString::Printf(TEXT("%s's Custom node"), Row.Name), Custom))
+			{
+				continue;
+			}
+
+			const FCustomInput* Input = Custom->Inputs.FindByPredicate([](const FCustomInput& Candidate)
+				{ return Candidate.InputName == GSKKBExhaustAssetsInverseInput; });
+			const UMaterialExpressionTextureObject* Object = Input
+				? Cast<UMaterialExpressionTextureObject>(Input->Input.Expression) : nullptr;
+			if (Row.bSamples)
+			{
+				TestNotNull(*FString::Printf(TEXT("%s has the %s input"), Row.Name, GSKKBExhaustAssetsInverseInput), Input);
+				TestNotNull(*FString::Printf(TEXT("%s's %s reads a texture object"), Row.Name,
+					GSKKBExhaustAssetsInverseInput), Object);
+				TestTrue(*FString::Printf(TEXT("%s's %s reads %s"), Row.Name, GSKKBExhaustAssetsInverseInput,
+					GSKKBExhaustAssetsInverseName),
+					Object != nullptr && Volume != nullptr && Object->Texture == Volume);
+				TestEqual(*FString::Printf(TEXT("%s's texture expressions"), Row.Name), TextureExpressions, 1);
+				TestTrue(*FString::Printf(TEXT("%s passes the volume and its sampler to the match"), Row.Name),
+					Custom->Code.Contains(TEXT("SKKBExhaustDisplayMatch(")) &&
+					Custom->Code.Contains(TEXT("DisplayInverse, DisplayInverseSampler")));
+			}
+			else
+			{
+				TestNull(*FString::Printf(TEXT("%s has no %s input"), Row.Name, GSKKBExhaustAssetsInverseInput), Input);
+				TestEqual(*FString::Printf(TEXT("%s's texture expressions"), Row.Name), TextureExpressions, 0);
+				TestFalse(*FString::Printf(TEXT("%s does not call the display match"), Row.Name),
+					Custom->Code.Contains(TEXT("SKKBExhaustDisplayMatch(")));
+			}
 		}
 	});
 }

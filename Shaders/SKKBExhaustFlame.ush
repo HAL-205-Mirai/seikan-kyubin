@@ -245,14 +245,56 @@ float4 SKKBExhaustSparkle(float2 UV, float3 Colour, float Alpha, float Size)
 	return float4(Colour * 1.24, saturate(Star * Alpha));
 }
 
-// ---------------------------------------------------------------- the display match (Task 8 fills this in)
+// ---------------------------------------------------------------- the display match (Task 8, design 3.5 Call 1)
 
 /**
- * The engine display chain's measured inverse (design §3.5, Call 1). The colour goes straight through until
- * Task 8 adds the inverse LUT and its exponent; the flame, root-glow and sparkle Custom bodies call it so the
- * texture input can be added there without touching the .ush again.
+ * The engine's display chain is not the prototype's: the film tone mapper, its gamut expansion and the exposure
+ * leave an emissive colour E showing as some code T(E), per channel, with strong cross-channel terms at the bright end.
+ * The look to match is the prototype's: the straight colour C goes through its per-channel soft knee, then through
+ * pow(., 1 / 2.2) to a displayed code. T^-1 is measured from the engine (a 17^3 lattice of patches plus a grey ramp)
+ * and stored as a 32^3 RGBA16F volume texture, VT_SKKBExhaustDisplayInverse:
+ *   the table's coordinate is the displayed code / 255, mapped to texel centres over [0, 253 / 255] (the codes the
+ *   engine reaches without clipping); R, G and B index X, Y and Z; the value is the emissive E that shows that code;
+ *   the entry for black is zero, and the stored E may be negative where the display cannot reach the code (the fit
+ *   carries a smooth continuation so trilinear sampling stays accurate up to the edge of the reachable set), so the
+ *   sample is clamped at zero.
+ *   The table was measured on the real game viewport (the engine's screenshot of the game view, bloom off), not on a
+ *   scene capture: the two tone curves differ in the dark tones. The measurement ran with the vignette off, and the
+ *   stored E is divided by the vignette's gain at the calibration pixel (0.981), so the flame reads right where the
+ *   game view dims it.
+ *
+ * The material's translucent blend multiplies the emitted colour by the alpha, so the colour that goes into the table
+ * is C * a^k and what comes out is divided by a^k again: k = 0 matches the prototype's straight colour (a faint
+ * fringe shows at full strength), k = 1 matches the premultiplied one. K = 1 is the exponent the scan over
+ * k = 0, 0.1 ... 1 chose (Task 8 step 3: the smallest worst-case median error over core and teeth in the game
+ * view, 8/255 at k = 1, falling steadily from 11/255 at k = 0).
  */
-float3 SKKBExhaustDisplayMatch(float3 Colour, float Alpha)
+static const float SKKBExhaustDisplayK = 1.0;
+static const float SKKBExhaustDisplayKneeStart = 0.82;
+static const float SKKBExhaustDisplayCodeMax = 253.0 / 255.0;
+
+/** The prototype's per-channel soft knee (bloom.js:178-180). */
+float3 SKKBExhaustKnee(float3 C)
 {
-	return Colour;
+	const float3 Over = max(C - SKKBExhaustDisplayKneeStart, 0.0);
+	return min(C, SKKBExhaustDisplayKneeStart)
+		+ (Over / (1.0 + Over * 1.35)) * (1.0 - SKKBExhaustDisplayKneeStart) * 1.45;
+}
+
+/** SKKBExhaustDisplayMatch with the exponent as an argument (the scan over k uses it; the shipped call fixes K). */
+float3 SKKBExhaustDisplayMatchK(float3 Colour, float Alpha, Texture3D Lut, SamplerState LutSampler, float K)
+{
+	if (Alpha < 1e-3)
+	{
+		return 0.0;
+	}
+	const float AlphaK = pow(Alpha, K);
+	const float3 Shown = pow(saturate(SKKBExhaustKnee(max(Colour, 0.0) * AlphaK)), 1.0 / 2.2);
+	const float3 Uvw = saturate(Shown / SKKBExhaustDisplayCodeMax) * (31.0 / 32.0) + 0.5 / 32.0;
+	return max(Texture3DSampleLevel(Lut, LutSampler, Uvw, 0).rgb, 0.0) / AlphaK;
+}
+
+float3 SKKBExhaustDisplayMatch(float3 Colour, float Alpha, Texture3D Lut, SamplerState LutSampler)
+{
+	return SKKBExhaustDisplayMatchK(Colour, Alpha, Lut, LutSampler, SKKBExhaustDisplayK);
 }
