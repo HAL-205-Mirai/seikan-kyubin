@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Progression/SKKBProgressionComponent.h"
 #include "Progression/SKKBRewardFx.h"
 #include "SKKBRewardFxComponent.generated.h"
 
@@ -22,6 +23,7 @@ struct FSKKBRewardFxRun
 	GENERATED_BODY()
 
 	TWeakObjectPtr<APlanet> Planet;
+	FPlanetReward Reward;
 	TWeakObjectPtr<ASKKBShipPawn> Ship;
 	float ElapsedS = 0.f;
 	bool bPlanetOnScreen = true;
@@ -56,8 +58,11 @@ public:
 	int32 GetRunCount() const { return Runs.Num(); }
 	const TArray<FSKKBRewardFxRun>& GetRuns() const { return Runs; }
 
-	/** Time left until the latest run's helix ends: 0 without a run, UE_BIG_NUMBER before its orb arrives, negative after. */
-	float GetHudFlashDelayS() const;
+	/**
+	 * Time left until the helix ends, for the latest run whose reward IsSlotReward accepts: 0 without one, UE_BIG_NUMBER
+	 * before its orb arrives, negative after.
+	 */
+	float GetHudFlashDelayS(TFunctionRef<bool(const FPlanetReward&)> IsSlotReward) const;
 
 	/** Ends every run at once and gives the ship back its model scale and unlit hull. */
 	void StopAll();

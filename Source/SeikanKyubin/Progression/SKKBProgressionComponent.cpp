@@ -246,7 +246,7 @@ TPair<int32, int32> USKKBProgressionComponent::CountPlanetsShowing(const FPlanet
 	{
 		const FPlanetReward& Shown = Entry.Value.Reward;
 		const APlanet* Planet = Entry.Key.Get();
-		if (Planet && !IsSatisfied(*Planet) && Shown.Content == Reward.Content && Shown.Upgrade == Reward.Upgrade && Shown.Cargo == Reward.Cargo)
+		if (Planet && !IsSatisfied(*Planet) && Shown == Reward)
 		{
 			Planets.Key += Entry.Value.SystemIndex == SystemIndex;
 			++Planets.Value;

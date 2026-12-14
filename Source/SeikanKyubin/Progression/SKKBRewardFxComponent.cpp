@@ -123,7 +123,8 @@ void USKKBRewardFxComponent::HandleReceiverSatisfied(const UCargoReceiverCompone
 {
 	APlanet* Planet = Cast<APlanet>(Receiver.GetOwner());
 	const USKKBProgressionComponent* Progression = GetOwner()->FindComponentByClass<USKKBProgressionComponent>();
-	if (!Settings || !Planet || !Progression || Progression->GetPlanetReward(Planet).Content == EPlanetRewardContent::None)
+	const FPlanetReward Reward = Progression && Planet ? Progression->GetPlanetReward(Planet) : FPlanetReward();
+	if (!Settings || Reward.Content == EPlanetRewardContent::None)
 	{
 		return;
 	}
@@ -132,6 +133,7 @@ void USKKBRewardFxComponent::HandleReceiverSatisfied(const UCargoReceiverCompone
 
 	FSKKBRewardFxRun& Run = Runs.AddDefaulted_GetRef();
 	Run.Planet = Planet;
+	Run.Reward = Reward;
 	ASKKBShipPawn* Ship = ASKKBShipPawn::GetPlayerShip(this);
 	Run.Ship = Ship;
 	// Judged where the camera will be at the launch: a fast ship can carry the planet out of view before the orb leaves.
@@ -325,19 +327,20 @@ void USKKBRewardFxComponent::ArriveOrb(FSKKBRewardFxRun& Run) const
 	}
 }
 
-float USKKBRewardFxComponent::GetHudFlashDelayS() const
+float USKKBRewardFxComponent::GetHudFlashDelayS(TFunctionRef<bool(const FPlanetReward&)> IsSlotReward) const
 {
-	if (Runs.IsEmpty())
+	const int32 LatestIndex = Runs.FindLastByPredicate([&IsSlotReward](const FSKKBRewardFxRun& Run) { return IsSlotReward(Run.Reward); });
+	if (LatestIndex == INDEX_NONE)
 	{
 		return 0.f;
 	}
-	const FSKKBRewardFxRun& Latest = Runs.Last();
+	const FSKKBRewardFxRun* Latest = &Runs[LatestIndex];
 	// A run without its ship or planet is removed on the next advance; until then it is one that has not arrived.
-	if (!Latest.ArrivalS || !Latest.Ship.IsValid() || !Latest.Planet.IsValid())
+	if (!Latest->ArrivalS || !Latest->Ship.IsValid() || !Latest->Planet.IsValid())
 	{
 		return UE_BIG_NUMBER;
 	}
-	return SKKBRewardFx::HelixEndS(*Latest.ArrivalS, Settings->Ship) - Latest.ElapsedS;
+	return SKKBRewardFx::HelixEndS(*Latest->ArrivalS, Settings->Ship) - Latest->ElapsedS;
 }
 
 bool USKKBRewardFxComponent::IsRunOver(const FSKKBRewardFxRun& Run) const

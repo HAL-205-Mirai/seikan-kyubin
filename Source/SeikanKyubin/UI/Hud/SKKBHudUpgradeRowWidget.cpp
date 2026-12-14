@@ -14,16 +14,24 @@ TArray<EShipUpgrade> SKKBHudUpgradeRow::SlotOrder(TConstArrayView<EShipUpgrade> 
 	return Order;
 }
 
-USKKBHudSideSlotWidget* USKKBHudUpgradeRowWidget::GetWaitingSlot() const
+FSKKBHudWaitingSlot USKKBHudUpgradeRowWidget::GetWaitingSlot() const
 {
 	for (int32 Kind = 0; Kind < ShipUpgrade::Count; ++Kind)
 	{
 		if (Lights[Kind].IsWaitingForFlash())
 		{
-			return SlotsByKind[Kind].Get();
+			return { SlotsByKind[Kind].Get(), FlashDelayS(static_cast<EShipUpgrade>(Kind)) };
 		}
 	}
-	return nullptr;
+	return {};
+}
+
+float USKKBHudUpgradeRowWidget::FlashDelayS(const EShipUpgrade Upgrade) const
+{
+	return SKKBHudRewardLight::FlashDelayS(GetWorld(), [Upgrade](const FPlanetReward& Reward)
+	{
+		return Reward.Content == EPlanetRewardContent::Upgrade && Reward.Upgrade == Upgrade;
+	});
 }
 
 void USKKBHudUpgradeRowWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -36,10 +44,9 @@ void USKKBHudUpgradeRowWidget::NativeTick(const FGeometry& MyGeometry, float InD
 	}
 	TrackLevels(*Progression);
 	const float DeltaS = SKKBHudRewardLight::WorldDeltaS(GetWorld());
-	const float FlashDelayS = SKKBHudRewardLight::FlashDelayS(GetWorld());
-	for (FSKKBHudRewardLight& KindLight : Lights)
+	for (int32 Kind = 0; Kind < ShipUpgrade::Count; ++Kind)
 	{
-		KindLight.Advance(DeltaS, FlashDelayS, Light);
+		Lights[Kind].Advance(DeltaS, FlashDelayS(static_cast<EShipUpgrade>(Kind)), Light);
 	}
 
 	const UShipUpgradeDefinition* Upgrades = Progression->GetUpgrades();

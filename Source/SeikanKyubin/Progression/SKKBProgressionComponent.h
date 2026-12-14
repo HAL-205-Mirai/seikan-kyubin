@@ -25,6 +25,8 @@ struct FPlanetReward
 	EShipUpgrade Upgrade = EShipUpgrade::PickupRange;
 	/** Read with Content == Unlock: this cargo is unlocked. */
 	const UCargoTypeDefinition* Cargo = nullptr;
+
+	bool operator==(const FPlanetReward& Other) const = default;
 };
 
 class USKKBProgressionComponent;

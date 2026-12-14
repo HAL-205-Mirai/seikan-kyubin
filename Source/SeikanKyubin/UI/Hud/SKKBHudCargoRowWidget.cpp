@@ -5,16 +5,24 @@
 #include "Progression/SKKBProgressionComponent.h"
 #include "UI/Hud/SKKBHudSideSlotWidget.h"
 
-USKKBHudSideSlotWidget* USKKBHudCargoRowWidget::GetWaitingSlot() const
+FSKKBHudWaitingSlot USKKBHudCargoRowWidget::GetWaitingSlot() const
 {
 	for (int32 Index = 0; Index < Lights.Num() && Index < Slots->GetChildrenCount(); ++Index)
 	{
 		if (Lights[Index].IsWaitingForFlash())
 		{
-			return Cast<USKKBHudSideSlotWidget>(Slots->GetChildAt(Index));
+			return { Cast<USKKBHudSideSlotWidget>(Slots->GetChildAt(Index)), FlashDelayS(CargoSlots[Index]) };
 		}
 	}
-	return nullptr;
+	return {};
+}
+
+float USKKBHudCargoRowWidget::FlashDelayS(const FSKKBHudCargoSlot& Entry) const
+{
+	return SKKBHudRewardLight::FlashDelayS(GetWorld(), [&Entry](const FPlanetReward& Reward)
+	{
+		return Reward.Content == EPlanetRewardContent::Unlock && Entry.Cargos.Contains(Reward.Cargo);
+	});
 }
 
 void USKKBHudCargoRowWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -32,7 +40,6 @@ void USKKBHudCargoRowWidget::NativeTick(const FGeometry& MyGeometry, float InDel
 		Lights.Init(FSKKBHudRewardLight(), CargoSlots.Num());
 	}
 	const float DeltaS = SKKBHudRewardLight::WorldDeltaS(GetWorld());
-	const float FlashDelayS = SKKBHudRewardLight::FlashDelayS(GetWorld());
 	for (int32 Index = 0; Index < CargoSlots.Num() && Index < Slots->GetChildrenCount(); ++Index)
 	{
 		USKKBHudSideSlotWidget* SideSlot = Cast<USKKBHudSideSlotWidget>(Slots->GetChildAt(Index));
@@ -52,7 +59,7 @@ void USKKBHudCargoRowWidget::NativeTick(const FGeometry& MyGeometry, float InDel
 			EntryLight = FSKKBHudRewardLight();
 		}
 		WasUnlocked[Index] = bUnlocked;
-		EntryLight.Advance(DeltaS, FlashDelayS, Light);
+		EntryLight.Advance(DeltaS, FlashDelayS(Entry), Light);
 
 		const FSKKBHudRewardLightLook Look = EntryLight.GetLook(Light);
 		SideSlot->Show(Entry.Icon, {}, bUnlocked ? FMath::Max(1.f - Look.FadeIn, Look.Ink) : 1.f);

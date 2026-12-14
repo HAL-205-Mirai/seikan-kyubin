@@ -4,6 +4,15 @@
 #include "SKKBHudRewardLight.generated.h"
 
 class UWorld;
+class USKKBHudSideSlotWidget;
+struct FPlanetReward;
+
+/** A slot whose light waits for its flash, and the time left until that flash. */
+struct FSKKBHudWaitingSlot
+{
+	USKKBHudSideSlotWidget* Slot = nullptr;
+	float FlashDelayS = 0.f;
+};
 
 /** A gained slot's light: a soft fade at the gain, a charge while it waits, then two hard flashes when the reward effect ends. */
 USTRUCT(BlueprintType)
@@ -147,8 +156,8 @@ namespace SKKBHudRewardLight
 	SEIKANKYUBIN_API FSKKBHudRewardLightLook LookAt(float SinceGainS, float FlashDelayS, TOptional<float> SinceFlashS,
 		const FSKKBHudRewardLightTuning& Tuning);
 
-	/** The reward effect's time left until its helix ends; 0 without a reward effect. */
-	SEIKANKYUBIN_API float FlashDelayS(const UWorld* World);
+	/** Time left until the helix ends, for the latest reward effect whose reward IsSlotReward accepts; 0 without one. */
+	SEIKANKYUBIN_API float FlashDelayS(const UWorld* World, TFunctionRef<bool(const FPlanetReward&)> IsSlotReward);
 
 	/** The world's frame time, 0 while paused: UMG ticks while the game is paused and ignores time dilation. */
 	SEIKANKYUBIN_API float WorldDeltaS(const UWorld* World);

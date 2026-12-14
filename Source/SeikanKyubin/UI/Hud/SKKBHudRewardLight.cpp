@@ -135,11 +135,11 @@ FSKKBHudRewardLightLook SKKBHudRewardLight::LookAt(const float SinceGainS, const
 	return Look;
 }
 
-float SKKBHudRewardLight::FlashDelayS(const UWorld* World)
+float SKKBHudRewardLight::FlashDelayS(const UWorld* World, TFunctionRef<bool(const FPlanetReward&)> IsSlotReward)
 {
 	const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
 	const USKKBRewardFxComponent* RewardFx = GameState ? GameState->GetRewardFx() : nullptr;
-	return RewardFx ? RewardFx->GetHudFlashDelayS() : 0.f;
+	return RewardFx ? RewardFx->GetHudFlashDelayS(IsSlotReward) : 0.f;
 }
 
 float SKKBHudRewardLight::WorldDeltaS(const UWorld* World)

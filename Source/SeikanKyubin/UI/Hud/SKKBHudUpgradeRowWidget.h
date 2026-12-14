@@ -27,8 +27,8 @@ class SEIKANKYUBIN_API USKKBHudUpgradeRowWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** The first slot whose light waits for the flash; null when none waits. */
-	USKKBHudSideSlotWidget* GetWaitingSlot() const;
+	/** The first slot whose light waits for the flash; its Slot is null when none waits. */
+	FSKKBHudWaitingSlot GetWaitingSlot() const;
 
 protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -46,6 +46,7 @@ protected:
 
 private:
 	void TrackLevels(const USKKBProgressionComponent& Progression);
+	float FlashDelayS(EShipUpgrade Upgrade) const;
 
 	TArray<EShipUpgrade> GainOrder;
 	int32 SeenLevels[ShipUpgrade::Count] = {};

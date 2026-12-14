@@ -33,8 +33,8 @@ class SEIKANKYUBIN_API USKKBHudCargoRowWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** The first slot whose light waits for the flash; null when none waits. */
-	USKKBHudSideSlotWidget* GetWaitingSlot() const;
+	/** The first slot whose light waits for the flash; its Slot is null when none waits. */
+	FSKKBHudWaitingSlot GetWaitingSlot() const;
 
 protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -51,6 +51,8 @@ protected:
 	TObjectPtr<UPanelWidget> Slots;
 
 private:
+	float FlashDelayS(const FSKKBHudCargoSlot& Entry) const;
+
 	/** Per entry of CargoSlots; empty until the first tick, which takes the unlocks the round started with. */
 	TArray<bool> WasUnlocked;
 	TArray<FSKKBHudRewardLight> Lights;

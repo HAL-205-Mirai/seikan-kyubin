@@ -310,12 +310,13 @@ void USKKBHudWidget::FlyRewardMote(const FGeometry& MyGeometry, const ASKKBShipP
 	{
 		return;
 	}
-	const float FlashDelayS = SKKBHudRewardLight::FlashDelayS(GetWorld());
-	USKKBHudSideSlotWidget* Target = UpgradeRow ? UpgradeRow->GetWaitingSlot() : nullptr;
-	if (!Target && CargoRow)
+	FSKKBHudWaitingSlot Waiting = UpgradeRow ? UpgradeRow->GetWaitingSlot() : FSKKBHudWaitingSlot();
+	if (!Waiting.Slot && CargoRow)
 	{
-		Target = CargoRow->GetWaitingSlot();
+		Waiting = CargoRow->GetWaitingSlot();
 	}
+	USKKBHudSideSlotWidget* Target = Waiting.Slot;
+	const float FlashDelayS = Waiting.FlashDelayS;
 	if (!Target || FlashDelayS <= 0.f || FlashDelayS > RewardMote.FlightS)
 	{
 		Img_RewardMote->SetVisibility(ESlateVisibility::Collapsed);

@@ -32,6 +32,13 @@ namespace RewardFxSpec
 {
 	constexpr float Frame = 1.f / 60.f;
 	constexpr float WideAspect = 16.f / 9.f;
+
+	constexpr auto AnyReward = [](const FPlanetReward&) { return true; };
+
+	auto RewardIs(const FPlanetReward& Wanted)
+	{
+		return [Wanted](const FPlanetReward& Reward) { return Reward == Wanted; };
+	}
 }
 
 BEGIN_DEFINE_SPEC(FSKKBRewardFxSpec, "SKKB.Progression.RewardFx",
@@ -377,16 +384,16 @@ void FSKKBRewardFxSpec::Define()
 
 		It("tells the HUD how long until the helix ends and plays until then", [this]()
 		{
-			TestEqual(TEXT("no run"), Fx->GetHudFlashDelayS(), 0.f);
+			TestEqual(TEXT("no run"), Fx->GetHudFlashDelayS(AnyReward), 0.f);
 			SpawnPlayerShipBesidePlanet();
 			HitAndSatisfy(0);
-			TestEqual(TEXT("before the arrival"), Fx->GetHudFlashDelayS(), UE_BIG_NUMBER);
+			TestEqual(TEXT("before the arrival"), Fx->GetHudFlashDelayS(AnyReward), UE_BIG_NUMBER);
 			if (!PlayUntilTheOrbArrives())
 			{
 				return;
 			}
 			const float HelixEndS = SKKBRewardFx::HelixEndS(*Fx->GetRuns()[0].ArrivalS, Fx->GetSettings()->Ship);
-			TestEqual(TEXT("after the arrival"), Fx->GetHudFlashDelayS(), HelixEndS - Fx->GetRuns()[0].ElapsedS, 1e-4f);
+			TestEqual(TEXT("after the arrival"), Fx->GetHudFlashDelayS(AnyReward), HelixEndS - Fx->GetRuns()[0].ElapsedS, 1e-4f);
 			float LastElapsedS = 0.f;
 			for (int32 Step = 0; Step < 600 && Fx->GetRunCount() > 0; ++Step)
 			{
@@ -394,6 +401,30 @@ void FSKKBRewardFxSpec::Define()
 				Fx->Advance(Frame);
 			}
 			TestTrue(TEXT("plays until the helix ends"), LastElapsedS + Frame >= HelixEndS);
+		});
+
+		It("tells each reward's HUD slot the time left on its own run", [this]()
+		{
+			SpawnPlayerShipBesidePlanet();
+			if (!PlayUntilTheOrbArrives())
+			{
+				return;
+			}
+			HitAndSatisfy(1);
+			if (!TestEqual(TEXT("two runs"), Fx->GetRunCount(), 2))
+			{
+				return;
+			}
+			const FSKKBRewardFxRun& First = Fx->GetRuns()[0];
+			const FPlanetReward SecondReward = Fx->GetRuns()[1].Reward;
+			if (!TestFalse(TEXT("different rewards"), First.Reward == SecondReward))
+			{
+				return;
+			}
+			const float HelixEndS = SKKBRewardFx::HelixEndS(*First.ArrivalS, Fx->GetSettings()->Ship);
+			TestEqual(TEXT("the first follows its own run"), Fx->GetHudFlashDelayS(RewardIs(First.Reward)), HelixEndS - First.ElapsedS, 1e-4f);
+			TestEqual(TEXT("the second waits for its orb"), Fx->GetHudFlashDelayS(RewardIs(SecondReward)), UE_BIG_NUMBER);
+			TestEqual(TEXT("no run for another reward"), Fx->GetHudFlashDelayS([](const FPlanetReward&) { return false; }), 0.f);
 		});
 
 		It("stops every run at once", [this]()
