@@ -11,6 +11,19 @@
 
 namespace DestinationGuide
 {
+	TArray<FExpresswayEnds> CollectExpressways(const UWorld& World, const AActor& Ship)
+	{
+		const USKKBExpresswayRiderComponent* Rider = Ship.FindComponentByClass<USKKBExpresswayRiderComponent>();
+		const ASKKBExpressway* RiddenExpressway = Rider && Rider->GetRide() == ESKKBExpresswayRide::Riding ? Rider->GetExpressway() : nullptr;
+		TArray<FExpresswayEnds> Expressways;
+		for (const ASKKBExpressway* Expressway : TActorRange<ASKKBExpressway>(&World))
+		{
+			const SKKBExpresswayMath::FShape Shape = Expressway->GetShape();
+			Expressways.Add({ Shape.GateACm, Shape.GateBCm, Expressway == RiddenExpressway });
+		}
+		return Expressways;
+	}
+
 	TOptional<FTarget> FindTarget(UWorld& World, const AActor& Ship,
 		const UOrderBoardComponent& Board, const UCargoShotComponent* Shots, const UDeliveryRouterComponent* Router)
 	{
@@ -34,14 +47,6 @@ namespace DestinationGuide
 				Candidates.Add({ Stop, Planet->GetActorLocation() });
 			}
 		}
-		const USKKBExpresswayRiderComponent* Rider = Ship.FindComponentByClass<USKKBExpresswayRiderComponent>();
-		const ASKKBExpressway* RiddenExpressway = Rider && Rider->GetRide() == ESKKBExpresswayRide::Riding ? Rider->GetExpressway() : nullptr;
-		TArray<FExpresswayEnds> Expressways;
-		for (const ASKKBExpressway* Expressway : TActorRange<ASKKBExpressway>(&World))
-		{
-			const SKKBExpresswayMath::FShape Shape = Expressway->GetShape();
-			Expressways.Add({ Shape.GateACm, Shape.GateBCm, Expressway == RiddenExpressway });
-		}
-		return ChooseTarget(Ship.GetActorLocation(), Candidates, Expressways);
+		return ChooseTarget(Ship.GetActorLocation(), Candidates, CollectExpressways(World, Ship));
 	}
 }

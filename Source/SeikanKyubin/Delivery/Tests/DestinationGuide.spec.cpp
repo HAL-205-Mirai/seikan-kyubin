@@ -2,6 +2,8 @@
 
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Presentation/DestinationGuide.h"
+#include "Delivery/Presentation/DestinationGuideWorld.h"
+#include "Expressway/Tests/SKKBExpresswayTestWorld.h"
 #include "UObject/Package.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -13,6 +15,22 @@ BEGIN_DEFINE_SPEC(FDestinationGuideSpec, "SKKB.Delivery.DestinationGuide",
 	const FDeliveryPlaceRef PlanetB{ TEXT("DA_StellarSystem_Test"), TEXT("PlanetB") };
 	const FDeliveryPlaceRef PlanetC{ TEXT("DA_StellarSystem_Test"), TEXT("PlanetC") };
 	const FDeliveryPlaceRef PlanetD{ TEXT("DA_StellarSystem_Test"), TEXT("PlanetD") };
+
+	UWorld* World = nullptr;
+	ASKKBShipPawn* Ship = nullptr;
+	TArray<TObjectPtr<USKKBExpresswayTuning>> Tunings;
+
+	/** Expects both spawned expressways, with bRidden set on exactly those whose GateA is in RiddenGateAs. */
+	void ExpectRidden(const TCHAR* What, const TArray<FVector>& RiddenGateAs)
+	{
+		const TArray<DestinationGuide::FExpresswayEnds> Expressways = DestinationGuide::CollectExpressways(*World, *Ship);
+		TestEqual(*FString::Printf(TEXT("%s: expressways"), What), Expressways.Num(), 2);
+		for (const DestinationGuide::FExpresswayEnds& Expressway : Expressways)
+		{
+			TestEqual(*FString::Printf(TEXT("%s: ridden at %s"), What, *Expressway.GateA.ToString()),
+				Expressway.bRidden, RiddenGateAs.ContainsByPredicate([&Expressway](const FVector& GateA) { return GateA.Equals(Expressway.GateA); }));
+		}
+	}
 
 	UDeliveryOrder* MakeOrder(const FDeliveryPlaceRef& Pickup, const FDeliveryPlaceRef& Dropoff,
 		EDestinationKind Kind = EDestinationKind::ShipArrival, int32 IdValue = 1) const
@@ -202,6 +220,53 @@ void FDestinationGuideSpec::Define()
 			Expressway.bRidden = true;
 			const FVector Stop(11000.0, 0.0, 0.0);
 			TestTrue(TEXT("the stop, not gate A"), WaypointIs(DestinationGuide::ChooseTarget(FVector(2000.0, 0.0, 0.0), PlanetStops({ Stop }), { Expressway }), Stop));
+		});
+	});
+
+	Describe("CollectExpressways", [this]()
+	{
+		BeforeEach([this]()
+		{
+			World = SKKBExpresswayTest::CreateWorld();
+			Ship = SKKBExpresswayTest::SpawnShip(World);
+			if (!TestNotNull(TEXT("ship"), Ship))
+			{
+				return;
+			}
+			Ship->DispatchBeginPlay();
+			USKKBExpresswayTuning* Tuning = SKKBExpresswayTest::MakeTuning(GetTransientPackage(), Tunings);
+			SKKBExpresswayTest::SpawnExpressway(World, FVector::ZeroVector, FVector(200000.0, 0.0, 0.0), Tuning);
+			SKKBExpresswayTest::SpawnExpressway(World, FVector(0.0, 500000.0, 0.0), FVector(200000.0, 500000.0, 0.0), Tuning);
+		});
+
+		AfterEach([this]()
+		{
+			if (World)
+			{
+				World->DestroyWorld(false);
+				World = nullptr;
+			}
+			Ship = nullptr;
+			Tunings.Reset();
+		});
+
+		It("marks no expressway while the ship rides none", [this]()
+		{
+			ExpectRidden(TEXT("free"), {});
+		});
+
+		It("marks only the expressway the ship rides", [this]()
+		{
+			USKKBExpresswayRiderComponent* Rider = SKKBExpresswayTest::GetRider(Ship);
+			if (!TestNotNull(TEXT("rider"), Rider))
+			{
+				return;
+			}
+			Rider->StepRide(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
+			if (TestEqual(TEXT("riding"), Rider->GetRide(), ESKKBExpresswayRide::Riding))
+			{
+				ExpectRidden(TEXT("riding the first"), { FVector::ZeroVector });
+			}
 		});
 	});
 }

@@ -2,11 +2,11 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "Delivery/Presentation/DestinationGuide.h"
+#include "Delivery/Presentation/DestinationGuideWorld.h"
 #include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "EngineUtils.h"
-#include "Expressway/SKKBExpressway.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
@@ -122,14 +122,9 @@ TOptional<FVector> USKKBHudDestinationArrowWidget::FindDirectionInWorld() const
 	{
 		PlanetLocations.Add(Planet->GetActorLocation());
 	}
-	TArray<DestinationGuide::FExpresswayEnds> Expressways;
-	for (const ASKKBExpressway* Expressway : TActorRange<ASKKBExpressway>(World))
-	{
-		const SKKBExpresswayMath::FShape ExpresswayShape = Expressway->GetShape();
-		Expressways.Add({ ExpresswayShape.GateACm, ExpresswayShape.GateBCm });
-	}
 	const FVector ShipLocation = Ship->GetActorLocation();
-	const TOptional<FVector> Destination = DestinationGuide::NextWaypoint(ShipLocation, SKKBHudDestinationArrow::Destinations(StopLocations, PlanetLocations), Expressways);
+	const TOptional<FVector> Destination = DestinationGuide::NextWaypoint(ShipLocation,
+		SKKBHudDestinationArrow::Destinations(StopLocations, PlanetLocations), DestinationGuide::CollectExpressways(*World, *Ship));
 	const FVector Direction = Destination ? (*Destination - ShipLocation).GetSafeNormal() : FVector::ZeroVector;
 	return Direction.IsZero() ? TOptional<FVector>() : Direction;
 }

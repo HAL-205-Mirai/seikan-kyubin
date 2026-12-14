@@ -8,6 +8,7 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Presentation/DestinationGuide.h"
+#include "Delivery/Presentation/DestinationGuideWorld.h"
 #include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
@@ -142,12 +143,11 @@ TArray<FSKKBHudWaypointTarget> USKKBHudWaypointLayerWidget::CollectTargets(const
 	const FVector ShipLocation = Ship->GetActorLocation();
 
 	const TArray<FVector> ShootingGates = GameState->GetDeliveryRouter()->GetShootingGateLocations();
-	TArray<DestinationGuide::FExpresswayEnds> Expressways;
+	const TArray<DestinationGuide::FExpresswayEnds> Expressways = DestinationGuide::CollectExpressways(*GetWorld(), *Ship);
 	TMap<FVector, double> GateRadiusCmByEntry;
 	for (const ASKKBExpressway* Expressway : TActorRange<ASKKBExpressway>(GetWorld()))
 	{
 		const SKKBExpresswayMath::FShape Shape = Expressway->GetShape();
-		Expressways.Add({ Shape.GateACm, Shape.GateBCm });
 		GateRadiusCmByEntry.Add(Shape.GateACm, Shape.GateRadiusCm);
 		GateRadiusCmByEntry.Add(Shape.GateBCm, Shape.GateRadiusCm);
 	}
