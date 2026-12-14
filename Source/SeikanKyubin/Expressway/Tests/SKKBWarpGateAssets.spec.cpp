@@ -165,6 +165,68 @@ void FWarpGateAssetsSpec::Define()
 		}
 		TestTrue(TEXT("the lamp triangles' centroid is on the front (+Y) side"), CentroidY / CornerCount > 0.0);
 	});
+
+	It("measures the neon star's notch and tip radii against the funnel's constants", [this]()
+	{
+		// The funnel's gate ring is built from WarpGateStarTipRatio and the opening, so both must match the mesh.
+		UStaticMesh* Star = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/SM_NeonStarGateHK.SM_NeonStarGateHK"));
+		if (!TestNotNull(TEXT("SM_NeonStarGateHK loads"), Star))
+		{
+			return;
+		}
+		const FStaticMeshRenderData* RenderData = Star->GetRenderData();
+		if (!TestNotNull(TEXT("the star's render data"), RenderData)
+			|| !TestTrue(TEXT("the star has an LOD0"), RenderData->LODResources.Num() > 0))
+		{
+			return;
+		}
+		const FPositionVertexBuffer& Positions = RenderData->LODResources[0].VertexBuffers.PositionVertexBuffer;
+		if (!TestTrue(TEXT("LOD0 has vertex positions"), Positions.GetNumVertices() > 0))
+		{
+			return;
+		}
+
+		// The notch is the smallest XZ radius of any vertex; a tip's inner radius is the smallest XZ radius among the
+		// vertices within 1.5 degrees of that tip's direction (90 degrees + 72 per tip, from +X toward +Z).
+		constexpr double TipWindowDegrees = 1.5;
+		double NotchCm = TNumericLimits<double>::Max();
+		double TipRadiiCm[5];
+		for (double& TipRadiusCm : TipRadiiCm)
+		{
+			TipRadiusCm = TNumericLimits<double>::Max();
+		}
+		for (uint32 VertexIndex = 0; VertexIndex < Positions.GetNumVertices(); ++VertexIndex)
+		{
+			const FVector3f Position = Positions.VertexPosition(VertexIndex);
+			const double RadiusCm = FMath::Sqrt(
+				static_cast<double>(Position.X) * Position.X + static_cast<double>(Position.Z) * Position.Z);
+			NotchCm = FMath::Min(NotchCm, RadiusCm);
+			const double AngleDegrees = FMath::RadiansToDegrees(FMath::Atan2(Position.Z, Position.X));
+			for (int32 Tip = 0; Tip < 5; ++Tip)
+			{
+				const double OffsetDegrees = FMath::Abs(FMath::FindDeltaAngleDegrees(90.0 + 72.0 * Tip, AngleDegrees));
+				if (OffsetDegrees <= TipWindowDegrees)
+				{
+					TipRadiiCm[Tip] = FMath::Min(TipRadiiCm[Tip], RadiusCm);
+				}
+			}
+		}
+
+		double TipSumCm = 0.0;
+		for (int32 Tip = 0; Tip < 5; ++Tip)
+		{
+			if (!TestTrue(*FString::Printf(TEXT("tip %d has vertices in its direction"), Tip),
+				TipRadiiCm[Tip] < TNumericLimits<double>::Max()))
+			{
+				return;
+			}
+			TipSumCm += TipRadiiCm[Tip];
+		}
+		TestEqual(TEXT("the notch radius, cm"), NotchCm, 371.41, 1.0);
+		TestEqual(TEXT("the average tip radius over the notch radius"), (TipSumCm / 5.0) / NotchCm,
+			SKKBExpresswayLook::WarpGateStarTipRatio, SKKBExpresswayLook::WarpGateStarTipRatio * 0.03);
+	});
 #endif // WITH_EDITOR
 
 	It("gives the ring three slots with the gate materials", [this]()

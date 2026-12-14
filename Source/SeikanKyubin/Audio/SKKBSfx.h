@@ -96,6 +96,15 @@ SEIKANKYUBIN_API void SetLoop(const UObject* WorldContext, const FSKKBSfxLoop& S
  */
 SEIKANKYUBIN_API void SetLoopAttached(const UObject* WorldContext, const FSKKBSfxLoop& Slot, FName Id, FSKKBSfxLoopVoice& Voice, USceneComponent* AttachTo, bool bOn);
 
+/**
+ * Stops a loop at once without its slot, for EndPlay: the engine can run EndPlay inside garbage collection, where reading
+ * the profile would load it and assert. Logs and broadcasts the change only when the loop was on.
+ */
+SEIKANKYUBIN_API void StopLoop(FName Id, FSKKBSfxLoopVoice& Voice);
+
+/** StopLoop for one source of a 3D loop; like SetLoopAttached it logs and broadcasts nothing. */
+SEIKANKYUBIN_API void StopLoopAttached(FSKKBSfxLoopVoice& Voice);
+
 /** Logs and broadcasts the change of a loop's set: its first source on or its last source off. A SourceCount of 0 omits the count. */
 SEIKANKYUBIN_API void AnnounceLoopSet(const FSKKBSfxLoop& Slot, FName Id, bool bOn, int32 SourceCount);
 

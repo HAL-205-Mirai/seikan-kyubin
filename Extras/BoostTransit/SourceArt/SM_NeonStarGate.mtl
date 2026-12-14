@@ -1,0 +1,8 @@
+newmtl FrameGlass
+Kd 1 1 1
+
+newmtl Energy
+Kd 1 1 1
+
+newmtl Accent
+Kd 1 1 1

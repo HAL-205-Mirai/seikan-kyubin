@@ -1,0 +1,158 @@
+// The Hong Kong neon star gate's emissive colour. Include from M_NeonStarGateHK's Custom node as
+// "/Project/NeonStarGateHK.ush". A port of the parts in use in Tools/NeonGate/Preview/preview.mjs: change both
+// together. The hard-coded values are NeonGateLook.json "hardCoded".
+// Mesh data (Tools/NeonGate/NeonStarGateMesh.mjs): UV0 front planar, UV1 pathCS, UV2 (flickerAt, tubeIndex), UV3 (joint share,
+// centre line length in cm).
+#pragma once
+
+static const float NeonTau = 6.2831853;
+static const float NeonSegments = 10.0;
+static const float NeonProgramStepSeconds = 0.5;
+static const float NeonProgramHoldSeconds = 3.0;
+static const float NeonProgramBlinkCount = 2.0;
+static const float NeonProgramBlinkSeconds = 0.6;
+static const float NeonProgramGapSeconds = 3.0;
+static const float NeonProgramAttackSeconds = 0.15;
+static const float NeonProgramAfterglowSeconds = 0.4;
+static const float NeonUnevennessWaves = 3.0;
+static const float NeonBreathing = 0.015;
+static const float NeonShellLinesPerEdge = 2.0;
+static const float NeonPlanarColorStart = 0.25;
+static const float NeonPlanarColorEnd = 0.72;
+
+// HLSL frac() of a negative number differs from GLSL fract(); this form matches the preview.
+float NeonWrap01(float X) { return X - floor(X); }
+float NeonPathDistance(float A, float B) { return abs(NeonWrap01(A - B + 0.5) - 0.5); }
+// Hash without sin(): sin precision differs between GPUs, HLSL and the preview's JS copy.
+float NeonHash11(float X)
+{
+	X = NeonWrap01(X * 0.1031);
+	X *= X + 33.33;
+	X *= X + X;
+	return NeonWrap01(X);
+}
+
+// Sign program, one controller for the gate: x = sweep (segments brighten one by one, hold, ease back),
+// y = flash (each blink normal -> brighter -> normal). It only adds light.
+float2 NeonSignProgramLevel(float Segment, float Seconds, float LagSteps)
+{
+	const float HoldEnd = NeonSegments * NeonProgramStepSeconds + NeonProgramHoldSeconds;
+	const float BlinkEnd = HoldEnd + NeonProgramBlinkCount * NeonProgramBlinkSeconds;
+	const float LoopSeconds = BlinkEnd + NeonProgramGapSeconds;
+	const float U = LoopSeconds * NeonWrap01((Seconds - LagSteps * NeonProgramStepSeconds) / LoopSeconds);
+	const float Attack = NeonProgramAttackSeconds;
+	const float Afterglow = NeonProgramAfterglowSeconds;
+
+	const float SegmentOn = Segment * NeonProgramStepSeconds;
+	const float Sweep = U < SegmentOn ? 1.0 - smoothstep(0.0, Afterglow, U + LoopSeconds - HoldEnd)
+		: (U < HoldEnd ? smoothstep(0.0, Attack, U - SegmentOn) : 1.0 - smoothstep(0.0, Afterglow, U - HoldEnd));
+
+	float Flash = 0.0;
+	const float FlashOn = 0.5 * NeonProgramBlinkSeconds;
+	if (U >= HoldEnd)
+	{
+		if (U < BlinkEnd)
+		{
+			const float SinceHold = U - HoldEnd;
+			const float W = SinceHold - NeonProgramBlinkSeconds * floor(SinceHold / NeonProgramBlinkSeconds);
+			const float Residue = SinceHold >= NeonProgramBlinkSeconds
+				? 1.0 - smoothstep(0.0, Afterglow, W + NeonProgramBlinkSeconds - FlashOn) : 0.0;
+			Flash = W < FlashOn ? max(smoothstep(0.0, Attack, W), Residue) : 1.0 - smoothstep(0.0, Afterglow, W - FlashOn);
+		}
+		else
+		{
+			Flash = 1.0 - smoothstep(0.0, Afterglow, U - (BlinkEnd - NeonProgramBlinkSeconds + FlashOn));
+		}
+	}
+	return float2(Sweep, Flash);
+}
+
+// Failing tube: brightness strings sampled at 12 Hz and interpolated.
+static const float NeonStutter[7] = { 1.0, 0.45, 0.95, 0.6, 1.0, 0.3, 1.0 };
+static const float NeonRestrike[9] = { 1.0, 0.1, 0.05, 0.08, 0.5, 0.1, 0.7, 0.2, 1.0 };
+static const float NeonSag[3] = { 1.0, 0.55, 1.0 };
+float NeonPatternSample(float Pattern, float Index)
+{
+	const int I = (int)Index;
+	return Pattern < 0.5 ? NeonStutter[min(I, 6)] : (Pattern < 1.5 ? NeonRestrike[min(I, 8)] : NeonSag[min(I, 2)]);
+}
+// One possible episode per window at a random start, about one window in four quiet. 1 = normal brightness.
+float NeonFailingTubeLevel(float Seconds, float Seed, float WindowSeconds)
+{
+	const float Window = max(WindowSeconds, 1.0);
+	const float Cell = floor(Seconds / Window);
+	if (NeonHash11(Cell * 1.31 + Seed * 17.0) < 0.25)
+	{
+		return 1.0;
+	}
+	const float Pattern = floor(NeonHash11(Cell * 2.17 + Seed * 29.0) * 3.0);
+	const float LastIndex = Pattern < 0.5 ? 6.0 : (Pattern < 1.5 ? 8.0 : 2.0);
+	const float Start = NeonHash11(Cell + Seed * 13.0) * (Window - LastIndex / 12.0);
+	const float X = (Seconds - Cell * Window - Start) * 12.0;
+	if (X < 0.0 || X > LastIndex)
+	{
+		return 1.0;
+	}
+	const float I = floor(X);
+	return lerp(NeonPatternSample(Pattern, I), NeonPatternSample(Pattern, min(I + 1.0, LastIndex)), X - I);
+}
+
+float3 NeonStarGateEmissive(float2 PathCS, float2 TubeData, float2 CentreLine, float3 NormalWS, float3 ToCameraWS,
+	float Seconds, float NeonGain, float Intensity, float PulseAmount, float PulseHz, float EdgeSaturation,
+	float3 GasColorA, float3 GasColorB, float ProgramSweepBoost, float ProgramFlashBoost, float ProgramLagSteps,
+	float FlickerAmount, float FlickerWidth, float FlickerBurstSeconds, float Unevenness,
+	float RibAmount, float RibWidthCm, float RibColorMix, float3 RibColorA, float3 RibColorB,
+	float2 FrontUV, float PlanarColorMix)
+{
+	const float FlickerAt = TubeData.x;
+	const float TubeIndex = TubeData.y;
+	const float JointShare = CentreLine.x;
+	const float LengthCm = CentreLine.y;
+	const float PathT = NeonWrap01(atan2(PathCS.y, PathCS.x) / NeonTau);
+	const float TubeSeed = TubeIndex * 0.37 + max(FlickerAt, 0.0);
+
+	// Gas colour: one colour per tube, or (PlanarColorMix 1) colour A to B from left to right across the gate's front.
+	const float3 PlanarColor = lerp(GasColorA, GasColorB, smoothstep(NeonPlanarColorStart, NeonPlanarColorEnd, FrontUV.x));
+	float3 Tint = lerp(TubeIndex < 0.5 ? GasColorA : GasColorB, PlanarColor, PlanarColorMix);
+
+	// Saturated edge: towards the silhouette, a darker and more saturated version of the same colour.
+	const float Facing = abs(dot(normalize(NormalWS), normalize(ToCameraWS)));
+	const float Luminance = dot(Tint, float3(0.2126, 0.7152, 0.0722));
+	const float3 Deep = max(lerp(Luminance.xxx, Tint, 1.6), 0.0) * 0.45;
+	Tint = lerp(Tint, Deep, EdgeSaturation * (1.0 - Facing));
+
+	const float Pulse = 1.0 - PulseAmount * 0.5 + PulseAmount * 0.5 * sin(Seconds * NeonTau * PulseHz);
+
+	// The 10 segments are equal joint to joint, so the segment comes from the path position.
+	const float Segment = floor(NeonWrap01(PathT - JointShare) * NeonSegments);
+	const float2 Program = NeonSignProgramLevel(Segment, Seconds, ProgramLagSteps);
+	float Brightness = 1.0 + ProgramSweepBoost * Program.x + ProgramFlashBoost * Program.y;
+
+	if (FlickerAt >= 0.0)
+	{
+		const float Envelope = 1.0 - smoothstep(0.0, FlickerWidth * 0.5, NeonPathDistance(PathT, FlickerAt));
+		const float Dip = 1.0 - NeonFailingTubeLevel(Seconds + TubeSeed * 37.0, TubeSeed, FlickerBurstSeconds);
+		Brightness *= 1.0 - FlickerAmount * Envelope * Dip;
+	}
+
+	// Old tube: uneven brightness along the tube (whole waves, so no seam) and a slow breathing per tube.
+	const float Uneven = 0.5 + 0.3 * sin(NeonTau * PathT * NeonUnevennessWaves + TubeSeed * 11.0)
+		+ 0.2 * sin(NeonTau * PathT * (2.0 * NeonUnevennessWaves + 1.0) + TubeSeed * 5.0);
+	Brightness *= 1.0 - Unevenness * Uneven;
+	Brightness *= 1.0 - NeonBreathing * (0.5 + 0.3 * sin(NeonTau * 0.2 * Seconds + TubeSeed * 7.0)
+		+ 0.2 * sin(NeonTau * 0.53 * Seconds + TubeSeed * 3.0));
+
+	// Shell lines: rings around the tube at fixed path places, one at every segment joint; width in cm; the edge
+	// is one screen pixel wide (fwidth of the seamless pathCS). Colours alternate A, B (always an even count).
+	const float RibLines = NeonSegments * NeonShellLinesPerEdge;
+	const float RibU = (PathT - JointShare) * RibLines;
+	const float RibDistance = abs(RibU - floor(RibU + 0.5)) / RibLines * LengthCm;
+	const float RibEdge = length(fwidth(PathCS)) / NeonTau * LengthCm;
+	const float Rib = 1.0 - smoothstep(RibWidthCm * 0.5 - RibEdge, RibWidthCm * 0.5 + RibEdge, RibDistance);
+	Brightness *= 1.0 + RibAmount * Rib;
+	const float RibIndex = floor(RibU + 0.5);
+	const float3 RibColor = RibIndex - 2.0 * floor(RibIndex * 0.5) < 0.5 ? RibColorA : RibColorB;
+	Tint = lerp(Tint, RibColor, RibColorMix * Rib);
+
+	return Tint * Intensity * NeonGain * Pulse * Brightness;
+}

@@ -1,0 +1,87 @@
+{
+  "material": "/Game/FX/Fx_Boost/NeonStarGateHK/M_NeonStarGateHK",
+  "parentDefaults": {
+    "NeonGain": 3.2,
+    "Intensity": 2,
+    "Opacity": 1,
+    "PulseAmount": 0.06,
+    "PulseHz": 0.45,
+    "EdgeSaturation": 0,
+    "GasColorA": [1, 1, 1],
+    "GasColorB": [1, 1, 1],
+    "PlanarColorMix": 0,
+    "ProgramSweepBoost": 0,
+    "ProgramFlashBoost": 0,
+    "ProgramLagSteps": 0,
+    "FlickerAmount": 0,
+    "FlickerWidth": 0.05,
+    "FlickerBurstSeconds": 7,
+    "Unevenness": 0,
+    "RibAmount": 0,
+    "RibWidthCm": 6,
+    "RibColorMix": 0,
+    "RibColorA": [1, 1, 1],
+    "RibColorB": [1, 1, 1]
+  },
+  "hardCoded": {
+    "UseActorColor": 0,
+    "GasColorMix": 1,
+    "PathColorMix": 0,
+    "ChaseMode": 1,
+    "ChaseFlash": 0,
+    "ProgramStepSeconds": 0.5,
+    "ProgramHoldSeconds": 3,
+    "ProgramBlinkCount": 2,
+    "ProgramBlinkSeconds": 0.6,
+    "ProgramGapSeconds": 3,
+    "ProgramAttackSeconds": 0.15,
+    "ProgramAfterglowSeconds": 0.4,
+    "FlickerStyle": 2,
+    "UnevennessScale": 3,
+    "Breathing": 0.015,
+    "ScanAmount": 0,
+    "GlitchAmount": 0,
+    "RibCount": 2,
+    "PlanarColorStart": 0.25,
+    "PlanarColorEnd": 0.72
+  },
+  "instances": {
+    "FrameGlass": {
+      "asset": "/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Frame",
+      "overrides": {
+        "NeonGain": 0.2, "Opacity": 0.28, "EdgeSaturation": 0.6,
+        "GasColorA": [0.807, 0.9047, 1], "GasColorB": [0.807, 0.9047, 1],
+        "ProgramSweepBoost": 0.15, "ProgramFlashBoost": 0.35,
+        "FlickerAmount": 0.35, "FlickerBurstSeconds": 15, "Unevenness": 0.04,
+        "RibAmount": 6, "RibWidthCm": 8, "RibColorMix": 1,
+        "RibColorA": [1, 0.0284, 0.3916], "RibColorB": [0.0284, 0.7913, 1]
+      }
+    },
+    "Energy": {
+      "asset": "/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Energy",
+      "overrides": {
+        "NeonGain": 1, "EdgeSaturation": 0.6,
+        "GasColorA": [1, 0.0284, 0.3916], "GasColorB": [1, 0.0284, 0.3916], "PlanarColorMix": 1,
+        "ProgramSweepBoost": 0.15, "ProgramFlashBoost": 0.35,
+        "FlickerAmount": 0.2, "FlickerWidth": 0.2, "FlickerBurstSeconds": 3, "Unevenness": 0.04
+      }
+    },
+    "Accent": {
+      "asset": "/Game/FX/Fx_Boost/NeonStarGateHK/MI_NeonStarGateHK_Accent",
+      "overrides": {
+        "NeonGain": 1.6, "EdgeSaturation": 0.6,
+        "GasColorA": [0.0284, 0.7913, 1], "GasColorB": [1, 0.4342, 0.0144],
+        "ProgramSweepBoost": 0.15, "ProgramFlashBoost": 0.35, "ProgramLagSteps": 1,
+        "FlickerAmount": 0.2, "FlickerWidth": 0.2, "FlickerBurstSeconds": 3, "Unevenness": 0.04
+      }
+    }
+  },
+  "parts": ["thickness", "depth", "handBend", "tipRounding", "edge", "gas", "chase", "flicker", "oldTube", "ribs"],
+  "mesh": {
+    "starScale": { "Frame": 1, "EnergyFront": 1, "EnergyRear": 1, "AccentInner": 1, "AccentOuter": 1 },
+    "thickness": { "all": 1.2, "Frame": 1.2, "EnergyFront": 1, "EnergyRear": 1, "AccentInner": 1, "AccentOuter": 1 },
+    "depth": 2,
+    "handBend": { "amountCm": 4, "waves": 2, "seed": 10 },
+    "tipRounding": 0.08
+  }
+}

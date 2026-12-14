@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Expressway tunnel preview</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #03061a; color: #d8e2f0; font: 13px system-ui, sans-serif; overflow: hidden; }
+      #viewport { display: block; width: 100%; height: 100%; }
+      #views { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; }
+      #views button { background: #142238; color: inherit; border: 1px solid #2c4262; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <canvas id="viewport"></canvas>
+    <div id="views">
+      <button data-view="inside">Inside (ship)</button>
+      <button data-view="far">Outside far</button>
+      <button data-view="near">Outside near</button>
+    </div>
+    <script type="module" src="./preview.mjs"></script>
+  </body>
+</html>

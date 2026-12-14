@@ -1,0 +1,14 @@
+{
+  "front_axis": "+Y",
+  "up_axis": "+Z",
+  "units": "cm",
+  "clear_opening_radius_cm": 382.4105,
+  "depth_cm": 90,
+  "vertices": 14400,
+  "triangles": 28800,
+  "material_slots": [
+    "FrameGlass",
+    "Energy",
+    "Accent"
+  ]
+}

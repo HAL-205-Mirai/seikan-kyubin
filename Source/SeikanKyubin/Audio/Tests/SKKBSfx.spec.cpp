@@ -31,6 +31,7 @@
 #include "GameFramework/PawnMovementComponent.h"
 #include "GameRound/GameRoundClockComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/DataValidation.h"
 #include "UI/Style/SKKBFlightHUDWidget.h"
 #include "Score/SKKBScoreComponent.h"
@@ -142,6 +143,18 @@ BEGIN_DEFINE_SPEC(FSKKBSfxSpec, "SKKB.Sfx",
 	float MultMax() const
 	{
 		return Ship->GetScoreComponent()->GetSnapshot().MultMax;
+	}
+
+	/** EndPlay can run inside garbage collection, where a synchronous load asserts: count the loads Teardown starts while the profile is not in memory. */
+	static int32 CountSyncLoadsWithProfileNotLoaded(TFunctionRef<void()> Teardown)
+	{
+		TGuardValue<TSoftObjectPtr<USKKBSfxProfile>> NotLoaded(GetMutableDefault<UThemePaletteSettings>()->SfxProfile,
+			TSoftObjectPtr<USKKBSfxProfile>(FSoftObjectPath(TEXT("/Game/SKKBSfxSpec/NotLoaded.NotLoaded"))));
+		int32 Loads = 0;
+		const FDelegateHandle Handle = FCoreDelegates::OnSyncLoadPackage.AddLambda([&Loads](const FString&) { ++Loads; });
+		Teardown();
+		FCoreDelegates::OnSyncLoadPackage.Remove(Handle);
+		return Loads;
 	}
 
 	void ExpectIds(const TCHAR* What, const TArray<FString>& Expected)
@@ -804,6 +817,14 @@ void FSKKBSfxSpec::Define()
 			StepCarry(MakePhase(false, false, 1.f, false), 0.1f);
 			Ids.Reset();
 			RoundHolder->Destroy();
+			ExpectIds(TEXT("end play"), {TEXT("CargoType.Frozen.CarryLoop off")});
+		});
+
+		It("goes off at the end of play without loading the SFX profile", [this]()
+		{
+			StepCarry(MakePhase(false, false, 1.f, false), 0.1f);
+			Ids.Reset();
+			TestEqual(TEXT("sync loads"), CountSyncLoadsWithProfileNotLoaded([this]() { RoundHolder->Destroy(); }), 0);
 			ExpectIds(TEXT("end play"), {TEXT("CargoType.Frozen.CarryLoop off")});
 		});
 	});
@@ -1912,6 +1933,15 @@ void FSKKBSfxSpec::Define()
 			TestFalse(TEXT("engine off"), Voices.Engine.bOn);
 			TestNull(TEXT("engine component"), Voices.Engine.Component.Get());
 			TestNull(TEXT("slide component"), Voices.Slide.Component.Get());
+		});
+
+		It("turns the loops off at the end of play without loading the SFX profile", [this]()
+		{
+			FillLoopSlots();
+			Sfx()->StepLoopsForTest(ViewInput());
+			Ids.Reset();
+			TestEqual(TEXT("sync loads"), CountSyncLoadsWithProfileNotLoaded([this]() { Ship->Destroy(); }), 0);
+			ExpectIds(TEXT("end play"), {TEXT("Ship.EngineLoop off"), TEXT("Ship.WindLoop off")});
 		});
 
 		It("makes the loop requests with no sound and no profile in the settings, and creates no component", [this]()

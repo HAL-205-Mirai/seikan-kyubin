@@ -13,6 +13,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "KismetProceduralMeshLibrary.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -46,7 +47,7 @@ namespace
 		FieldShellTubeCapB = 1u << 4,
 	};
 
-	/** An open flare in the arrays CreateMeshSection_LinearColor reads, built along local +Z. */
+	/** An open flare in the arrays CreateMeshSection_LinearColor reads, in a gate ring's rotation-only frame. */
 	struct FExpresswayFunnelMesh
 	{
 		TArray<FVector> Vertices;
@@ -57,17 +58,16 @@ namespace
 	};
 
 	/**
-	 * The tunnel funnel from a gate of the shape's gate radius to the tube's mouth at the tube radius: 16 bands (17
-	 * rings, both ends included) and 64 segments, no caps. Each ring sits at LookProfileRadiusCm for the flare exponent,
-	 * so the surface is the power flare the look draws: u^FlarePower from the gate (u = 1) to the mouth (u = 0), the
-	 * trombone bell that meets the tube flat and flares hardest at the gate. Its normal follows that curved profile.
-	 * Built along local +Z from the gate at z = 0 to the mouth at the clamped funnel length; gate B's funnel is the
-	 * same curve, placed with its local +Z toward gate A. The triangle order follows the tube mesh's (the ring nearer
-	 * the gate first, the ring further along second), so the tube material's front face is the outside.
+	 * The tunnel funnel from a gate's star outline to the tube's mouth circle: 16 bands (17 rings, both ends included)
+	 * and SKKBExpresswayLook::FunnelSegments segments, no caps. Vertices are SKKBExpresswayLook::FunnelLocalPointCm in
+	 * the gate ring's rotation-only frame (local +Y outward, so the mouth is at Y = minus the clamped funnel length);
+	 * gate B's funnel is the same surface in its own ring frame. The rings are even in the blend weight. The triangle
+	 * order follows the tube mesh's, so the front face is the outside; normals are calculated from the surface.
 	 */
-	FExpresswayFunnelMesh MakeExpresswayFunnelMesh(const SKKBExpresswayMath::FShape& Shape, const double FlarePower)
+	FExpresswayFunnelMesh MakeExpresswayFunnelMesh(const SKKBExpresswayMath::FShape& Shape,
+		const double OpeningRadiusCm, const FVector& SizeScale, const double FlarePower)
 	{
-		constexpr int32 FunnelSegments = 64;
+		constexpr int32 FunnelSegments = SKKBExpresswayLook::FunnelSegments;
 		constexpr int32 FunnelBands = 16;
 		constexpr int32 FunnelRings = FunnelBands + 1;
 
@@ -85,23 +85,15 @@ namespace
 			const double RadiusFraction = 1.0 - static_cast<double>(Ring) / static_cast<double>(FunnelBands);
 			const double Flare = SKKBExpresswayLook::LookFlarePower(FlarePower);
 			const double AlongCm = FunnelLengthCm * (1.0 - FMath::Pow(RadiusFraction, 1.0 / Flare));
-			const double RadiusCm = SKKBExpresswayLook::LookProfileRadiusCm(Shape, AlongCm, FlarePower);
-			// The drawn profile's own slope at this ring: the surface's outward normal's axial part is minus it, so
-			// the radii and the normals always share one flare.
-			const double SlopeCm = SKKBExpresswayLook::LookProfileSlope(Shape, AlongCm, FlarePower);
 
 			for (int32 Segment = 0; Segment < FunnelSegments; ++Segment)
 			{
 				const double AngleRad = 2.0 * UE_DOUBLE_PI * static_cast<double>(Segment)
 					/ static_cast<double>(FunnelSegments);
-				const FVector Radial(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.0);
-				const FVector TangentX(-FMath::Sin(AngleRad), FMath::Cos(AngleRad), 0.0);
-				const FVector Normal = FVector(Radial.X, Radial.Y, -SlopeCm).GetSafeNormal();
-				Mesh.Vertices.Add(Radial * RadiusCm + FVector(0.0, 0.0, AlongCm));
-				Mesh.Normals.Add(Normal);
+				Mesh.Vertices.Add(SKKBExpresswayLook::FunnelLocalPointCm(Shape, OpeningRadiusCm, SizeScale, FlarePower,
+					AlongCm, AngleRad));
 				Mesh.UVs.Add(FVector2D(static_cast<double>(Segment) / FunnelSegments,
 					static_cast<double>(Ring) / FunnelBands));
-				Mesh.Tangents.Add(FProcMeshTangent(TangentX, false));
 			}
 		}
 
@@ -123,6 +115,9 @@ namespace
 				Mesh.Triangles.Add(Far1);
 			}
 		}
+
+		UKismetProceduralMeshLibrary::CalculateTangentsForMesh(Mesh.Vertices, Mesh.Triangles, Mesh.UVs, Mesh.Normals,
+			Mesh.Tangents);
 		return Mesh;
 	}
 
@@ -138,11 +133,11 @@ namespace
 
 	/**
 	 * Puts one funnel flare on a procedural mesh component: no section when it has nothing to draw, otherwise the flare
-	 * built along the component's local +Z from the gate at its origin to the mouth at the shape's clamped funnel
-	 * length. The tunnel's two entrances are the same flare, so both go through here.
+	 * in the component's frame, which is the gate ring's (its location and rotation, scale 1). The tunnel's two
+	 * entrances are the same surface, so both go through here.
 	 */
 	void PlaceExpresswayFunnelMesh(UProceduralMeshComponent* const Funnel, const FExpresswayFunnelMesh& Mesh,
-		const FVector& GateCm, const FRotator& Rotation, const bool bVisible)
+		const FVector& GateCm, const FQuat& Rotation, const bool bVisible)
 	{
 		if (!Funnel)
 		{
@@ -202,8 +197,7 @@ namespace
 	/**
 	 * The dynamic instance one material slot wears: the slot's current MID when it already follows ParentMaterial,
 	 * otherwise a fresh one set in its place, so a re-placement only updates parameters. A cleared parent material
-	 * restores the mesh's own slot material instead of keeping the old MID. The warp gate's glow slots and the tunnel
-	 * wall's slot all go through here.
+	 * restores the mesh's own slot material instead of keeping the old MID.
 	 */
 	UMaterialInstanceDynamic* MakeExpresswaySlotMid(UMeshComponent* const Component, const int32 SlotIndex,
 		UMaterialInterface* const ParentMaterial)
@@ -230,16 +224,6 @@ namespace
 		return Mid;
 	}
 
-	/** Writes the four parameters M_SKKBGateGlow reads, so every glow slot's names live in one place. */
-	void SetExpresswayGlowParameters(UMaterialInstanceDynamic* const Mid, const FLinearColor& Color,
-		const float Intensity, const float PulseAmount, const float PulseHz)
-	{
-		Mid->SetVectorParameterValue(TEXT("Color"), Color);
-		Mid->SetScalarParameterValue(TEXT("Intensity"), Intensity);
-		Mid->SetScalarParameterValue(TEXT("PulseAmount"), PulseAmount);
-		Mid->SetScalarParameterValue(TEXT("PulseHz"), PulseHz);
-	}
-
 	/** Writes the ten parameters M_SKKBTunnelWall reads, so the wall's parameter names live in one place. */
 	void SetExpresswayTunnelParameters(UMaterialInstanceDynamic* const Mid, const FVector& GateACm,
 		const FVector& AxisDir, const FVector& SideDir, const double LengthM, const FLinearColor& ColorA,
@@ -257,6 +241,31 @@ namespace
 		Mid->SetScalarParameterValue(TEXT("Glow"), Glow);
 		Mid->SetScalarParameterValue(TEXT("StreakDensity"), StreakDensity);
 		Mid->SetScalarParameterValue(TEXT("SparkleDensity"), SparkleDensity);
+	}
+
+	/** Writes the gas (and shell line) colours of one neon star gate slot, chosen by its material slot name. */
+	void SetWarpGateSlotColors(UMaterialInstanceDynamic* const Mid, const FName SlotName,
+		const FExpresswayWarpGateColors& Colors)
+	{
+		auto SetGasColors = [Mid](const FLinearColor& ColorA, const FLinearColor& ColorB)
+		{
+			Mid->SetVectorParameterValue(TEXT("GasColorA"), ColorA);
+			Mid->SetVectorParameterValue(TEXT("GasColorB"), ColorB);
+		};
+		if (SlotName == TEXT("FrameGlass"))
+		{
+			SetGasColors(Colors.Shell, Colors.Shell);
+			Mid->SetVectorParameterValue(TEXT("RibColorA"), Colors.ShellLineA);
+			Mid->SetVectorParameterValue(TEXT("RibColorB"), Colors.ShellLineB);
+		}
+		else if (SlotName == TEXT("Energy"))
+		{
+			SetGasColors(Colors.EnergyFront, Colors.EnergyRear);
+		}
+		else if (SlotName == TEXT("Accent"))
+		{
+			SetGasColors(Colors.AccentInner, Colors.AccentOuter);
+		}
 	}
 
 }
@@ -302,28 +311,15 @@ ASKKBExpressway::ASKKBExpressway()
 	static ConstructorHelpers::FObjectFinder<USKKBExpresswayTuning> SharedTuning(
 		TEXT("/Game/Expressway/DA_ExpresswayTuning.DA_ExpresswayTuning"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateRingAssetFinder(
-		TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateRing.SM_SKKBWarpGateRing"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateDishYawAssetFinder(
-		TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishYaw.SM_SKKBWarpGateDishYaw"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> WarpGateDishTiltAssetFinder(
-		TEXT("/Game/Expressway/Gate/SM_SKKBWarpGateDishTilt.SM_SKKBWarpGateDishTilt"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WarpGateEnergyMaterialFinder(
-		TEXT("/Game/Expressway/Gate/MI_SKKBGateEnergy.MI_SKKBGateEnergy"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WarpGateLampMaterialFinder(
-		TEXT("/Game/Expressway/Gate/MI_SKKBGateLamp.MI_SKKBGateLamp"));
+		TEXT("/Game/FX/Fx_Boost/NeonStarGateHK/SM_NeonStarGateHK.SM_NeonStarGateHK"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TunnelWallMaterialFinder(
 		TEXT("/Game/Expressway/Tunnel/MI_SKKBTunnelWall.MI_SKKBTunnelWall"));
 
 	TubeMeshAsset = TubeAssetFinder.Object;
 	FieldMaterial = FieldMaterialAssetFinder.Object;
 	WarpGateRingMesh = WarpGateRingAssetFinder.Object;
-	WarpGateDishYawMesh = WarpGateDishYawAssetFinder.Object;
-	WarpGateDishTiltMesh = WarpGateDishTiltAssetFinder.Object;
-	WarpGateEnergyMaterial = WarpGateEnergyMaterialFinder.Object;
-	WarpGateLampMaterial = WarpGateLampMaterialFinder.Object;
 	TunnelWallMaterial = TunnelWallMaterialFinder.Object;
 
-	// The dish parts hang from the ring's and the dish-yaw's own sockets, so a ring transform places the whole gate.
 	WarpGateA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateA"));
 	WarpGateA->SetupAttachment(GetRootComponent());
 	WarpGateA->SetStaticMesh(WarpGateRingMesh);
@@ -333,26 +329,6 @@ ASKKBExpressway::ASKKBExpressway()
 	WarpGateB->SetupAttachment(GetRootComponent());
 	WarpGateB->SetStaticMesh(WarpGateRingMesh);
 	ConfigureLookComponent(WarpGateB);
-
-	WarpGateDishYawA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishYawA"));
-	WarpGateDishYawA->SetupAttachment(WarpGateA, TEXT("DishYaw"));
-	WarpGateDishYawA->SetStaticMesh(WarpGateDishYawMesh);
-	ConfigureLookComponent(WarpGateDishYawA);
-
-	WarpGateDishYawB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishYawB"));
-	WarpGateDishYawB->SetupAttachment(WarpGateB, TEXT("DishYaw"));
-	WarpGateDishYawB->SetStaticMesh(WarpGateDishYawMesh);
-	ConfigureLookComponent(WarpGateDishYawB);
-
-	WarpGateDishTiltA = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishTiltA"));
-	WarpGateDishTiltA->SetupAttachment(WarpGateDishYawA, TEXT("DishTilt"));
-	WarpGateDishTiltA->SetStaticMesh(WarpGateDishTiltMesh);
-	ConfigureLookComponent(WarpGateDishTiltA);
-
-	WarpGateDishTiltB = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpGateDishTiltB"));
-	WarpGateDishTiltB->SetupAttachment(WarpGateDishYawB, TEXT("DishTilt"));
-	WarpGateDishTiltB->SetStaticMesh(WarpGateDishTiltMesh);
-	ConfigureLookComponent(WarpGateDishTiltB);
 
 	// The tunnel wall is the open cylinder the tube field also uses, wearing the shared translucent material. Its
 	// translucency sorts under the trails and speed lines so they stay readable over it from inside.
@@ -457,18 +433,6 @@ void ASKKBExpressway::Tick(const float DeltaSeconds)
 	// The gravity-range cvar is read every frame in game worlds, so it follows without a placement.
 	if (const UWorld* World = GetWorld(); World && World->IsGameWorld())
 	{
-		// The two dishes turn about their own Z; the editor's viewport keeps them still.
-		const float SpinDegrees = WarpGateDishSpinDegS * DeltaSeconds;
-		if (SpinDegrees != 0.f)
-		{
-			for (int32 WarpGateIndex = 0; WarpGateIndex < 2; ++WarpGateIndex)
-			{
-				if (UStaticMeshComponent* DishYaw = GetWarpGateDishYaw(WarpGateIndex))
-				{
-					DishYaw->AddLocalRotation(FRotator(0.0f, SpinDegrees, 0.0f));
-				}
-			}
-		}
 		UpdateFieldVisibility();
 	}
 #if ENABLE_DRAW_DEBUG
@@ -517,41 +481,30 @@ void ASKKBExpressway::ApplyLookAssets()
 	// The look is actor-editable, so every placement applies it to the components: a planner can swap a mesh or a
 	// material and see it at once.
 
-	// The warp gate's three meshes and its two glow slots, re-applied so a planner's asset swap shows at once. The
-	// ring's slot 0 stays the imported vertex-colour material; slots 1 and 2 take MIDs of the glow materials.
-	UStaticMeshComponent* const WarpGateRings[] = { WarpGateA.Get(), WarpGateB.Get() };
-	for (UStaticMeshComponent* WarpGateRing : WarpGateRings)
+	// Each slot wears a MID of the mesh's own slot material; a level saved with the Polyfork ring keeps glow
+	// overrides, which the MIDs replace (or emptying them, without a mesh).
+	const TPair<UStaticMeshComponent*, const FExpresswayWarpGateColors*> WarpGates[] =
+		{ { WarpGateA.Get(), &WarpGateColorsA }, { WarpGateB.Get(), &WarpGateColorsB } };
+	for (const auto& [WarpGateRing, Colors] : WarpGates)
 	{
 		if (!WarpGateRing)
 		{
 			continue;
 		}
 		WarpGateRing->SetStaticMesh(WarpGateRingMesh);
-		if (UMaterialInstanceDynamic* EnergyMid = MakeExpresswaySlotMid(WarpGateRing, 1, WarpGateEnergyMaterial))
+		if (!WarpGateRingMesh)
 		{
-			SetExpresswayGlowParameters(EnergyMid, WarpGateEnergyColor, WarpGateEnergyIntensity, WarpGatePulseAmount,
-				WarpGatePulseHz);
+			WarpGateRing->EmptyOverrideMaterials();
+			continue;
 		}
-		if (UMaterialInstanceDynamic* LampMid = MakeExpresswaySlotMid(WarpGateRing, 2, WarpGateLampMaterial))
+		const TArray<FStaticMaterial>& Slots = WarpGateRingMesh->GetStaticMaterials();
+		for (int32 SlotIndex = 0; SlotIndex < Slots.Num(); ++SlotIndex)
 		{
-			SetExpresswayGlowParameters(LampMid, WarpGateLampColor, WarpGateLampIntensity, WarpGatePulseAmount,
-				WarpGatePulseHz);
-		}
-	}
-	UStaticMeshComponent* const WarpGateDishYaws[] = { WarpGateDishYawA.Get(), WarpGateDishYawB.Get() };
-	for (UStaticMeshComponent* DishYaw : WarpGateDishYaws)
-	{
-		if (DishYaw)
-		{
-			DishYaw->SetStaticMesh(WarpGateDishYawMesh);
-		}
-	}
-	UStaticMeshComponent* const WarpGateDishTilts[] = { WarpGateDishTiltA.Get(), WarpGateDishTiltB.Get() };
-	for (UStaticMeshComponent* DishTilt : WarpGateDishTilts)
-	{
-		if (DishTilt)
-		{
-			DishTilt->SetStaticMesh(WarpGateDishTiltMesh);
+			if (UMaterialInstanceDynamic* const Mid =
+					MakeExpresswaySlotMid(WarpGateRing, SlotIndex, Slots[SlotIndex].MaterialInterface))
+			{
+				SetWarpGateSlotColors(Mid, Slots[SlotIndex].MaterialSlotName, *Colors);
+			}
 		}
 	}
 
@@ -643,9 +596,9 @@ void ASKKBExpressway::PlaceTubeMesh()
 	const double TubeFieldRadiusCm = FMath::Max(ExpresswayShape.TubeFieldRadiusCm, TubeRadiusCm);
 	const FExpresswayTubeSpan TubeSpan = MakeExpresswayTubeSpan(ExpresswayShape);
 
-	// The Polyfork warp gate at each gate, dish and all, and the translucent tunnel wall with its two funnels.
+	// The warp gate at each gate, and the translucent tunnel wall with its two funnels.
 	PlaceWarpGates(ExpresswayShape);
-	PlaceTunnel(ExpresswayShape, Axis, AxisRotation, TubeSpan, GateDistanceCm, FunnelClampCm, TubeRadiusCm);
+	PlaceTunnel(ExpresswayShape, Axis, TubeSpan, GateDistanceCm, FunnelClampCm, TubeRadiusCm);
 
 	// The gravity range: a sphere at each gate for its field, and the tube field's capsule - a cylinder between the
 	// two mouths and a sphere at each end. The switch only decides whether the placed shells show.
@@ -703,33 +656,24 @@ void ASKKBExpressway::PlaceWarpGates(const SKKBExpresswayMath::FShape& Shape)
 	for (int32 WarpGateIndex = 0; WarpGateIndex < 2; ++WarpGateIndex)
 	{
 		UStaticMeshComponent* const WarpGate = GetWarpGate(WarpGateIndex);
-		UStaticMeshComponent* const DishYaw = GetWarpGateDishYaw(WarpGateIndex);
-		UStaticMeshComponent* const DishTilt = GetWarpGateDishTilt(WarpGateIndex);
-		if (!WarpGate || !DishYaw || !DishTilt)
+		if (!WarpGate)
 		{
 			continue;
 		}
 
-		// The ring carries the gate: its frame is the look math's (at the gate, front out of the tunnel, up following
-		// the slide) and its uniform scale makes WarpGateMeshOpeningRadiusCm match the gate radius. The dish parts
-		// hang from its sockets; the yaw keeps its spin across a placement, the tilt is the actor's number (negative
-		// roll raises the dish's +Y opening towards the ring's +Z).
-		WarpGate->SetWorldTransform(
-			SKKBExpresswayLook::WarpGateTransform(Shape, WarpGateIndex, WarpGateMeshOpeningRadiusCm));
-		DishTilt->SetRelativeRotation(FRotator(0.0f, 0.0f, -WarpGateDishTiltDeg));
-		USceneComponent* const GateParts[] = { WarpGate, DishYaw, DishTilt };
-		for (USceneComponent* const Part : GateParts)
-		{
-			Part->SetVisibility(bWarpGatesVisible);
-		}
+		// The ring's frame is the look math's (at the gate, front out of the tunnel, up following the slide); its scale
+		// makes WarpGateMeshOpeningRadiusCm match the gate radius, then WarpGateRingSizeScale resizes each mesh axis.
+		WarpGate->SetWorldTransform(SKKBExpresswayLook::WarpGateTransform(Shape, WarpGateIndex,
+			WarpGateMeshOpeningRadiusCm, WarpGateRingSizeScale));
+		WarpGate->SetVisibility(bWarpGatesVisible);
 	}
 }
 
 void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const FVector& Axis,
-	const FRotator& AxisRotation, const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm,
+	const FExpresswayTubeSpan& TubeSpan, const double GateDistanceCm,
 	const double FunnelClampCm, const double TubeRadiusCm)
 {
-	// No tunnel material means no tunnel (unlike the glow slots, whose cleared material falls back to the mesh's own):
+	// No tunnel material means no tunnel:
 	// clearing the material clears the wall component's override, and the mesh's own slot is empty, so without the hide
 	// the wall would fall back to the engine's default material. The parts hide instead.
 	UMaterialInstanceDynamic* const TunnelMid = GetTunnelMaterial();
@@ -765,14 +709,19 @@ void ASKKBExpressway::PlaceTunnel(const SKKBExpresswayMath::FShape& Shape, const
 			PlaceExpresswayTubeSpanMesh(TunnelWall, TubeSpan);
 		}
 	}
-	// The look's power flare, built only when there is one to draw. Gate B wears the same mesh turned 180 degrees,
-	// because its funnel is the same curve.
+	// The star-to-circle flare, built only when there is one to draw. Each funnel takes its gate ring's location and
+	// rotation, so the one mesh serves both gates.
 	const FExpresswayFunnelMesh FunnelMesh = bFunnelsVisible
-		? MakeExpresswayFunnelMesh(Shape, static_cast<double>(TunnelFunnelFlare))
+		? MakeExpresswayFunnelMesh(Shape, WarpGateMeshOpeningRadiusCm, WarpGateRingSizeScale,
+			static_cast<double>(TunnelFunnelFlare))
 		: FExpresswayFunnelMesh();
-	PlaceExpresswayFunnelMesh(TunnelFunnelA, FunnelMesh, Shape.GateACm, AxisRotation, bFunnelsVisible);
-	PlaceExpresswayFunnelMesh(TunnelFunnelB, FunnelMesh, Shape.GateBCm,
-		FRotationMatrix::MakeFromZ(-Axis).Rotator(), bFunnelsVisible);
+	for (int32 GateIndex = 0; GateIndex < 2; ++GateIndex)
+	{
+		const FTransform GateRing = SKKBExpresswayLook::WarpGateTransform(Shape, GateIndex, WarpGateMeshOpeningRadiusCm,
+			WarpGateRingSizeScale);
+		PlaceExpresswayFunnelMesh(GetTunnelFunnel(GateIndex), FunnelMesh, GateRing.GetLocation(), GateRing.GetRotation(),
+			bFunnelsVisible);
+	}
 
 	// The one MID the wall and both funnels share, fed from the shape and this actor's Tunnel* numbers.
 	// The material's around coordinate is the (SideDir, AxisDir x SideDir) frame the shape handles and the slide use.

@@ -1,0 +1,63 @@
+{
+  "asset_path": "/Game/Expressway/Tunnel/M_SKKBTunnelWall",
+  "note": "Applied with Monolith material_query on the existing material, in this order. The ten parameter nodes, WorldPosition_0, Subtract_0 (WorldPosition - GateACm) and Time_0 already exist and are reused. clear_existing and clear_graph crash the editor on this asset (!IsRooted), so the earlier nodes stay unconnected.",
+  "steps": [
+    {
+      "action": "create_custom_hlsl_node",
+      "params": {
+        "code": "return ExpresswayTunnelWall(FromGateCm, CameraFromGateCm, AxisDir, SideDir, ColorA, ColorB, LengthM, Opacity, Glow, StreakDensity, SparkleDensity, TimeS);",
+        "description": "ExpresswayTunnelWall",
+        "output_type": "float4",
+        "inputs": [
+          { "name": "FromGateCm" }, { "name": "CameraFromGateCm" }, { "name": "AxisDir" }, { "name": "SideDir" },
+          { "name": "ColorA" }, { "name": "ColorB" }, { "name": "LengthM" }, { "name": "Opacity" }, { "name": "Glow" },
+          { "name": "StreakDensity" }, { "name": "SparkleDensity" }, { "name": "TimeS" }
+        ]
+      }
+    },
+    {
+      "action": "update_custom_hlsl_node",
+      "params": { "expression_name": "MaterialExpressionCustom_0", "include_file_paths": ["/Project/ExpresswayTunnel.ush"] }
+    },
+    {
+      "action": "build_material_graph",
+      "params": {
+        "clear_existing": false,
+        "graph_spec": {
+          "nodes": [
+            { "id": "CameraPosition", "class": "MaterialExpressionCameraPositionWS" },
+            { "id": "CameraFromGate", "class": "MaterialExpressionSubtract" },
+            { "id": "LightMask", "class": "MaterialExpressionComponentMask", "props": { "R": true, "G": true, "B": true, "A": false } },
+            { "id": "AlphaMask", "class": "MaterialExpressionComponentMask", "props": { "R": false, "G": false, "B": false, "A": true } }
+          ],
+          "connections": [
+            { "from": "CameraPosition", "to": "CameraFromGate", "to_pin": "A" },
+            { "from": "MaterialExpressionVectorParameter_0", "from_pin": "RGB", "to": "CameraFromGate", "to_pin": "B" },
+            { "from": "MaterialExpressionSubtract_0", "to": "MaterialExpressionCustom_0", "to_pin": "FromGateCm" },
+            { "from": "CameraFromGate", "to": "MaterialExpressionCustom_0", "to_pin": "CameraFromGateCm" },
+            { "from": "MaterialExpressionVectorParameter_1", "from_pin": "RGB", "to": "MaterialExpressionCustom_0", "to_pin": "AxisDir" },
+            { "from": "MaterialExpressionVectorParameter_2", "from_pin": "RGB", "to": "MaterialExpressionCustom_0", "to_pin": "SideDir" },
+            { "from": "MaterialExpressionVectorParameter_3", "from_pin": "RGB", "to": "MaterialExpressionCustom_0", "to_pin": "ColorA" },
+            { "from": "MaterialExpressionVectorParameter_4", "from_pin": "RGB", "to": "MaterialExpressionCustom_0", "to_pin": "ColorB" },
+            { "from": "MaterialExpressionScalarParameter_0", "to": "MaterialExpressionCustom_0", "to_pin": "LengthM" },
+            { "from": "MaterialExpressionScalarParameter_1", "to": "MaterialExpressionCustom_0", "to_pin": "Opacity" },
+            { "from": "MaterialExpressionScalarParameter_2", "to": "MaterialExpressionCustom_0", "to_pin": "Glow" },
+            { "from": "MaterialExpressionScalarParameter_3", "to": "MaterialExpressionCustom_0", "to_pin": "StreakDensity" },
+            { "from": "MaterialExpressionScalarParameter_4", "to": "MaterialExpressionCustom_0", "to_pin": "SparkleDensity" },
+            { "from": "MaterialExpressionTime_0", "to": "MaterialExpressionCustom_0", "to_pin": "TimeS" },
+            { "from": "MaterialExpressionCustom_0", "to": "LightMask" },
+            { "from": "MaterialExpressionCustom_0", "to": "AlphaMask" }
+          ],
+          "outputs": [
+            { "from": "LightMask", "to_property": "EmissiveColor" },
+            { "from": "AlphaMask", "to_property": "Opacity" }
+          ]
+        }
+      }
+    },
+    {
+      "action": "set_expression_property",
+      "params": { "expression_name": "MaterialExpressionScalarParameter_2", "property_name": "DefaultValue", "value": 1.2 }
+    }
+  ]
+}

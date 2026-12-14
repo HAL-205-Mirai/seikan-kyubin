@@ -22,7 +22,8 @@ namespace SKKBExpresswayLook
 		return FlarePower > 1.0 ? FlarePower : 1.0;
 	}
 
-	FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex, double OpeningRadiusCm)
+	FTransform WarpGateTransform(const SKKBExpresswayMath::FShape& Shape, int32 GateIndex, double OpeningRadiusCm,
+		const FVector& SizeScale)
 	{
 		const FVector LookLocationCm = GateIndex == 0 ? Shape.GateACm : Shape.GateBCm;
 
@@ -42,8 +43,57 @@ namespace SKKBExpresswayLook
 
 		const double LookOpeningCm = OpeningRadiusCm > 0.0 ? OpeningRadiusCm : WarpGateInnerRadiusCm;
 		const double LookScale = Shape.GateRadiusCm > 0.0 ? Shape.GateRadiusCm / LookOpeningCm : 0.0;
+		// NaN fails the comparison, so it reads as 1 like 0 and below.
+		const auto LookAxisScale = [](const double AxisScale) { return AxisScale > 0.0 ? AxisScale : 1.0; };
 		return FTransform(FRotationMatrix::MakeFromYZ(LookOutward, LookUp).ToQuat(), LookLocationCm,
-			FVector(LookScale));
+			FVector(LookAxisScale(SizeScale.X), LookAxisScale(SizeScale.Y), LookAxisScale(SizeScale.Z)) * LookScale);
+	}
+
+	double WarpGateStarOutlineRadiusCm(const double NotchRadiusCm, const double MeshAngleRad)
+	{
+		if (!(NotchRadiusCm > 0.0))
+		{
+			return 0.0;
+		}
+		// The angle to the nearest tip: tips repeat every 72 degrees from 90, so the offset folds into +-36 degrees.
+		const double LookPeriodRad = UE_DOUBLE_TWO_PI / 5.0;
+		double LookOffsetRad = FMath::Fmod(MeshAngleRad - UE_DOUBLE_HALF_PI, LookPeriodRad);
+		if (LookOffsetRad > LookPeriodRad * 0.5)
+		{
+			LookOffsetRad -= LookPeriodRad;
+		}
+		else if (LookOffsetRad < -LookPeriodRad * 0.5)
+		{
+			LookOffsetRad += LookPeriodRad;
+		}
+		const double LookT = FMath::Abs(LookOffsetRad);
+		const double LookSin36 = FMath::Sin(UE_DOUBLE_PI / 5.0);
+		const double LookCos36 = FMath::Cos(UE_DOUBLE_PI / 5.0);
+		const double LookTipRadiusCm = WarpGateStarTipRatio * NotchRadiusCm;
+		return LookTipRadiusCm * NotchRadiusCm * LookSin36
+			/ (NotchRadiusCm * LookSin36 * FMath::Cos(LookT) + (LookTipRadiusCm - NotchRadiusCm * LookCos36) * FMath::Sin(LookT));
+	}
+
+	FVector FunnelLocalPointCm(const SKKBExpresswayMath::FShape& Shape, const double OpeningRadiusCm,
+		const FVector& SizeScale, const double FlarePower, const double AlongFromGateCm, const double MeshAngleRad)
+	{
+		const FVector LookScale = WarpGateTransform(Shape, 0, OpeningRadiusCm, SizeScale).GetScale3D();
+		const double LookNotchCm = OpeningRadiusCm > 0.0 ? OpeningRadiusCm : WarpGateInnerRadiusCm;
+		const double LookCos = FMath::Cos(MeshAngleRad);
+		const double LookSin = FMath::Sin(MeshAngleRad);
+
+		const double LookStarRadiusCm = WarpGateStarOutlineRadiusCm(LookNotchCm, MeshAngleRad);
+		const FVector LookStar(LookScale.X * LookStarRadiusCm * LookCos, 0.0, LookScale.Z * LookStarRadiusCm * LookSin);
+		const double LookTubeRadiusCm = FMath::Max(Shape.TubeRadiusCm, 0.0);
+		const FVector LookCircle(LookTubeRadiusCm * LookCos, 0.0, LookTubeRadiusCm * LookSin);
+
+		const double LookFunnelCm = SKKBExpresswayMath::FunnelCm(Shape);
+		const double LookU = LookFunnelCm > 0.0 ? FMath::Clamp(1.0 - AlongFromGateCm / LookFunnelCm, 0.0, 1.0) : 0.0;
+		const double LookWeight = FMath::Pow(LookU, LookFlarePower(FlarePower));
+
+		FVector LookPoint = LookCircle + (LookStar - LookCircle) * LookWeight;
+		LookPoint.Y = -AlongFromGateCm;
+		return LookPoint;
 	}
 
 	double LookProfileRadiusCm(const SKKBExpresswayMath::FShape& Shape, const double AlongCm,
@@ -79,44 +129,6 @@ namespace SKKBExpresswayLook
 			return LookTubeRadiusCm + LookRadiusGainCm * FMath::Pow(LookU, LookFlare);
 		}
 		return LookTubeRadiusCm;
-	}
-
-	double LookProfileSlope(const SKKBExpresswayMath::FShape& Shape, const double AlongCm, const double FlarePower)
-	{
-		const double LookLengthCm = FVector::Dist(Shape.GateACm, Shape.GateBCm);
-		if (!(AlongCm >= 0.0) || AlongCm > LookLengthCm)
-		{
-			return 0.0;
-		}
-
-		const double LookFunnelCm = SKKBExpresswayMath::FunnelCm(Shape);
-		if (LookFunnelCm <= 0.0)
-		{
-			return 0.0;
-		}
-
-		// dR/dAlong = (Rg - Rt)·n·u^(n-1)·du/dAlong, with du/dAlong = -1/funnel on gate A's side and +1/funnel on
-		// gate B's. For a flare above 1 this is 0 at the mouth (u = 0) and steepest at the gate (u = 1).
-		const double LookFlare = LookFlarePower(FlarePower);
-		const double LookGateRadiusCm = FMath::Max(Shape.GateRadiusCm, 0.0);
-		const double LookTubeRadiusCm = FMath::Max(Shape.TubeRadiusCm, 0.0);
-		const double LookRadiusGainCm = LookGateRadiusCm - LookTubeRadiusCm;
-		const auto LookSlopeAt = [LookRadiusGainCm, LookFlare, LookFunnelCm](const double LookU)
-		{
-			return LookRadiusGainCm * LookFlare * FMath::Pow(FMath::Clamp(LookU, 0.0, 1.0), LookFlare - 1.0) / LookFunnelCm;
-		};
-		// The mouth belongs to the funnel side: flare 1's straight cone keeps its slope right up to the mouth (a
-		// flare above 1 reads 0 there anyway, from u = 0), so the mesh's mouth ring shares the surface's slope.
-		if (AlongCm <= LookFunnelCm)
-		{
-			return -LookSlopeAt(1.0 - AlongCm / LookFunnelCm);
-		}
-		const double LookFunnelStartCm = LookLengthCm - LookFunnelCm;
-		if (AlongCm >= LookFunnelStartCm)
-		{
-			return LookSlopeAt(1.0 - (LookLengthCm - AlongCm) / LookFunnelCm);
-		}
-		return 0.0;
 	}
 
 	double TunnelInsideAmount(const SKKBExpresswayMath::FShape& Shape, const FVector& PointCm, double GateFadeCm,
