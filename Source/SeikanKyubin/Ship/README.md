@@ -203,8 +203,9 @@ failure you did not mean.
 - **Size** — `ModelRadiusM`, `ModelYawDeg`, `CollisionRadiusM`.
 - **Flight and Camera** — the plugin's `Control.*` values, in the subgroups Speed, Turning, Drift, Visual Tilt and
   Camera.
-- **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`), and the
-  scout's glow in Glow (`Glow*`).
+- **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`), the
+  scout's glow in Glow (`Glow*`), and the exhaust in Exhaust (`Exhaust*`): the flame's shape, its ramps, the
+  colours, the nozzle glow, the burner sparkles, the light and the thruster plate's brightness.
 - **Part Motion** — the scout model's own motion: the wings' swing (`WingSwing*`) and the radar (`Dish*`).
 - **Body** — the plugin's `Body.*` values, in the subgroups Frame, Input, Camera Probe and Contact, and the
   planet and star contact's five numbers (`Planet*`) in Planet Collision.
@@ -400,6 +401,21 @@ the material instances' own preview intensity, and a ship placed in a map is lit
 Judge the colours and glow in PIE. The instances are C++-only today: `Glow->GetGlowMaterial(SlotName)` returns a
 slot's material instance (it is not a `UFUNCTION`), for future glow work.
 
+**The thruster in play is the exhaust's.** On a ship whose hull has the `M_Thruster` slot, the exhaust component
+(`USKKBExhaustFlameComponent`) takes the thruster slot over after `ApplyShipTuning`: its `Intensity` follows the
+flame's throttle and burner levels from `ExhaustThrusterIdleIntensity` through `GlowThrusterIntensity` to
+`ExhaustThrusterBurnerIntensity`, and its `Color` fades from `ExhaustThrusterIdleColour` to the active flame colour.
+So for that slot the colour does not live on the material instance while the ship plays; the other three glow slots
+keep theirs.
+
+**Exhaust.** Every SKKB ship carries the component, but it makes parts only on a hull whose mesh has the
+`M_Thruster` slot (the scout). It hangs one hidden bounds sphere on `ExhaustNozzle` and builds the 13 flame pieces,
+the recessed root glow, one nozzle glow, five burner sparkles and one point light under it; the pieces re-roll at
+`ExhaustRerollHz` and the materials take their live values every frame. A hull without the slot (the engine-cube
+fallback) gets no parts and no log, and a live hull swap to one hides everything until a hull with the slot returns.
+The flame is visual only: no collision and no shadows, and the light lights only the ship's model (channel 1).
+`SKKB.Ship.Exhaust.*` pins the geometry, the colours and the material names.
+
 **Surface materials.** Every other slot uses an instance of `M_SKKBScoutSurface`. The model carries no colour: the base
 colour is the instance's `Tint` alone (the meshes keep their vertex colours, unused), and `Metallic`, `Roughness` and
 `Specular` are per instance. A child instance inherits its parent's surface values and sets its own `Tint`:
@@ -455,9 +471,10 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 
 ### 項目の並び
 
-- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。機体（Body）は、機体基準（Frame）、入力（Input）、カメラの衝突判定（Camera Probe）、接触（Contact）、惑星衝突（Planet Collision）に分かれます。
+- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）、噴射（Exhaust）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。機体（Body）は、機体基準（Frame）、入力（Input）、カメラの衝突判定（Camera Probe）、接触（Contact）、惑星衝突（Planet Collision）に分かれます。
 - 惑星衝突（Planet Collision）は、惑星や恒星にぶつかったときの跳ね返りと滑りの5項目です（バウンス係数、表面速度保持率、バウンス最低速度、バウンス最大速度、バウンス間隔）。数値は割合（0～1）、m/s、秒で、ゲームを遊んで手触りを確かめながら変えてください。
-- 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
+- 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。ただし推進器の色はプレイ中だけ噴射（Exhaust）が持ち、停止時の色（`ExhaustThrusterIdleColour`）から炎の色へ変わります。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
+- 噴射（Exhaust）は炎の形（`ExhaustLengthFull` などの形状値）、昇降の速さ、色、ノズルの光、バーナーの火花、光源、推進器の明るさをまとめて変えます。噴射は機体のノズル（`ExhaustNozzle`）から出て、`M_Thruster` スロットを持つ船体でのみ動きます。色の確認は PIE で行ってください。ノズルの位置はサイズ変更後に数センチずれるので、翼端と同じく `skkb.NudgeAttachPoint` で置き直してください。
 - スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
 - まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。
 - 「原点から船底までの距離」の項目は編集できません。衝突半径に連動しています。
@@ -479,6 +496,10 @@ dropdown. Attach your effects to the component, or spawn things at its transform
 - `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 1.8 m forward of the ship's centre; the nose
   itself is about 1.4 m from the pivot). Cargo does not leave from it: cargo leaves from its slot on the `ACargoRing`
   (the slot's world transform). The muzzle follows the flight direction, not the model's bank.
+- `ExhaustNozzle` — the nozzle exit's centre, on the visual root (it follows the model's bank and extra pitch). The
+  exhaust hangs its bounds sphere and every part here, so effects can too. The offset is fixed metres measured at
+  `ModelRadiusM` 2.6: after a size change the point sits a few centimetres off the exit, so re-place it with
+  `skkb.NudgeAttachPoint`, like the wing tips.
 - `WingTipLeft` / `WingTipRight` — on their wings (`WingLeft` / `WingRight`), at the model's sides, read with
   `GetAttachPoint(ESKKBAttachPoint::WingTipLeft / WingTipRight)`. They follow the model's bank and extra pitch and
   the wing's own swing, so trails and speed effects leave from the visible wing tips; on a ship whose wing mesh is

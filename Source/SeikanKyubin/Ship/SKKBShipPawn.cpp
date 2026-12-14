@@ -36,6 +36,7 @@
 #include "PBDRigidsSolver.h"
 #include "Progression/SKKBProgressionComponent.h"
 #include "Score/SKKBScoreComponent.h"
+#include "Ship/Exhaust/SKKBExhaustFlameComponent.h"
 #include "Ship/SKKBPlanetContact.h"
 #include "Ship/SKKBShipContactCallback.h"
 #include "Ship/SKKBShipGlowComponent.h"
@@ -221,9 +222,11 @@ ASKKBShipPawn::ASKKBShipPawn()
 	}
 
 	// The scout model's own motion and its glow ride on every SKKB ship: ApplyShipTuning shows the parts and lights the
-	// glow, and the motion component ticks itself.
+	// glow, and the motion component ticks itself. The exhaust makes its parts only on a hull whose mesh has an
+	// M_Thruster slot (RefreshFromShip), so an engine-cube fallback gets none.
 	ModelMotion = CreateDefaultSubobject<USKKBShipModelMotionComponent>(TEXT("ModelMotion"));
 	Glow = CreateDefaultSubobject<USKKBShipGlowComponent>(TEXT("Glow"));
+	Exhaust = CreateDefaultSubobject<USKKBExhaustFlameComponent>(TEXT("Exhaust"));
 }
 
 void ASKKBShipPawn::BeginPlay()
@@ -502,9 +505,13 @@ void ASKKBShipPawn::OnFlightRelocated()
 	{
 		ExpresswayRider->ResetRide();
 	}
-	// A teleport, a reset or a respawn must not flick the wings: they go level at once and drop their acceleration
-	// history, so the jump is not measured. The radar keeps its phase.
+	// A teleport, a reset or a respawn must not flick the wings or leave a flame behind: the wings go level at once
+	// and drop their acceleration history, and the exhaust goes dark at once while its step counter carries on.
 	ModelMotion->ResetMotion();
+	if (Exhaust)
+	{
+		Exhaust->ResetExhaust();
+	}
 	Super::OnFlightRelocated();
 	// The pose is queued by now: a new generation reaches the physics side with it, so no contact or history from before
 	// the jump outlives it. The counter lets a delivery loop see that one of its own handlers relocated the ship.
@@ -935,6 +942,12 @@ void ASKKBShipPawn::ApplyShipTuning()
 	// The glow slots live on the meshes just set: put a dynamic instance on each and write the tuning's intensities.
 	// In an editor world this does nothing, so the viewport shows the material instances' preview intensity.
 	Glow->ApplyGlow();
+	// The exhaust reads the hull mesh just set (it decides eligibility from the M_Thruster slot) and, in play, takes
+	// the thruster back from the glow with its own rest/flying rule.
+	if (Exhaust)
+	{
+		Exhaust->RefreshFromShip();
+	}
 
 	const float Scale = ComputeBodyScale();
 	// The body is the physics root: scaling it scales the collision sphere. The visual root, the camera and the

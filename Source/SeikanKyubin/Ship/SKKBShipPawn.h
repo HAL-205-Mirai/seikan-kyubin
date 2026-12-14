@@ -29,6 +29,7 @@ class UEnhancedInputLocalPlayerSubsystem;
 class UInputMappingContext;
 class USKKBScoreComponent;
 class USKKBShipSfxComponent;
+class USKKBExhaustFlameComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
@@ -122,6 +123,13 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBShipModelMotionComponent> ModelMotion;
+
+	/**
+	 * The scout's exhaust (Candidate H): the flame pieces, root glow, nozzle glow, sparkles and light, made only on a
+	 * hull whose mesh has an M_Thruster slot, and the thruster plate's colour and intensity while it flies.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBExhaustFlameComponent> Exhaust;
 
 	/**
 	 * The scout's glow slots: one dynamic material instance per slot, lit with the tuning's Glow intensities whenever

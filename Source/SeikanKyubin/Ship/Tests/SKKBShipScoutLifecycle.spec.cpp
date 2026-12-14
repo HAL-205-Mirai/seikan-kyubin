@@ -96,8 +96,12 @@ BEGIN_DEFINE_SPEC(FSKKBShipScoutLifecycleSpec, "SKKB.Ship.ScoutLifecycle",
 		});
 	}
 
-	/** Every glow slot's MID on InShip carries Numbers' intensity; says which check failed. */
-	void CheckSlotIntensities(const ASKKBShipPawn& InShip, const USKKBShipTuning& Numbers, const TCHAR* When)
+	/**
+	 * Every glow slot's MID on InShip carries Numbers' intensity; says which check failed. In play the exhaust owns
+	 * the thruster: after BeginPlay its rest rule overwrites the glow's value, and the slot shows the idle colour.
+	 */
+	void CheckSlotIntensities(const ASKKBShipPawn& InShip, const USKKBShipTuning& Numbers, const TCHAR* When,
+		const bool bAfterBeginPlay = false)
 	{
 		if (!InShip.Glow)
 		{
@@ -109,6 +113,16 @@ BEGIN_DEFINE_SPEC(FSKKBShipScoutLifecycleSpec, "SKKB.Ship.ScoutLifecycle",
 			UMaterialInstanceDynamic* Material = InShip.Glow->GetGlowMaterial(Slot.SlotName);
 			if (!TestNotNull(*FString::Printf(TEXT("%s: %s's MID"), When, *Name), Material))
 			{
+				continue;
+			}
+			if (bAfterBeginPlay && Slot.SlotName == FName(TEXT("M_Thruster")))
+			{
+				TestEqual(*FString::Printf(TEXT("%s: %s's exhaust rest intensity"), When, *Name),
+					Material->K2_GetScalarParameterValue(SKKBShipGlow::IntensityParam),
+					Numbers.ExhaustThrusterIdleIntensity, 1e-4f);
+				const FLinearColor Colour = Material->K2_GetVectorParameterValue(TEXT("Color"));
+				TestTrue(*FString::Printf(TEXT("%s: %s's exhaust rest colour"), When, *Name),
+					Colour.Equals(Numbers.ExhaustThrusterIdleColour, 1e-4f));
 				continue;
 			}
 			TestEqual(*FString::Printf(TEXT("%s: %s's intensity"), When, *Name),
@@ -504,7 +518,7 @@ void FSKKBShipScoutLifecycleSpec::Define()
 		}
 		MapWorld->WorldType = EWorldType::Game;
 		Placed->DispatchBeginPlay();
-		CheckSlotIntensities(*Placed, *Numbers, TEXT("BeginPlay"));
+		CheckSlotIntensities(*Placed, *Numbers, TEXT("BeginPlay"), /*bAfterBeginPlay*/ true);
 
 		MapWorld->DestroyWorld(false);
 	});
@@ -531,7 +545,7 @@ void FSKKBShipScoutLifecycleSpec::Define()
 		Edited->NotifyEdited();
 		SetShipTuning(Ship, Edited);
 		TestTrue(TEXT("the live edit applies"), Ship->RefreshTuningIfChanged());
-		CheckSlotIntensities(*Ship, *Edited, TEXT("the live edit"));
+		CheckSlotIntensities(*Ship, *Edited, TEXT("the live edit"), /*bAfterBeginPlay*/ true);
 	});
 }
 
