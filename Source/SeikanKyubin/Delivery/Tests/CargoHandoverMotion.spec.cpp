@@ -95,7 +95,7 @@ BEGIN_DEFINE_SPEC(FCargoHandoverMotionSpec, "SKKB.Delivery.CargoHandoverMotion",
 		{
 			Events.Add({ TEXT("CargoLeft"), &Motion, HandoverMotion::FSpinPlan(), Location, Planet, FVector::ZeroVector });
 		});
-		MotionComponent->OnCargoArrived.AddLambda([this](const USpinHandoverMotion& Motion, const FVector& Location, APlanet* Planet, const FVector& Normal)
+		MotionComponent->OnCargoArrived.AddLambda([this](const USpinHandoverMotion& Motion, const FVector& Location, APlanet* Planet, const FVector& Normal, TOptional<float>)
 		{
 			Events.Add({ TEXT("CargoArrived"), &Motion, HandoverMotion::FSpinPlan(), Location, Planet, Normal });
 		});
@@ -906,7 +906,29 @@ void FCargoHandoverMotionSpec::Define()
 			TestTrue(TEXT("landing: surface normal"),
 				FVector(SKKBNiagaraTest::VectorParam(Landing, CargoHandoverFxParams::SurfaceNormal)).Equals(Normal, 1e-4));
 			TestEqual(TEXT("landing: no camera, full size"), SKKBNiagaraTest::FloatParam(Landing, CargoHandoverFxParams::ViewDistanceScale), 1.f);
-			TestTrue(TEXT("the spin effect has the arrival time"), SKKBNiagaraTest::FloatParam(Fx->GetSpinEffect(), CargoHandoverFxParams::AccentS) >= 0.f);
+			TestEqual(TEXT("the spin effect has the landing's time in the spin"),
+				SKKBNiagaraTest::FloatParam(Fx->GetSpinEffect(), CargoHandoverFxParams::AccentS), 1.1f, 1e-3f);
+		});
+
+		It("gives the new spin effect no arrival time when an earlier delivery lands", [this]()
+		{
+			if (!MotionComponent || !StandInEffect)
+			{
+				return;
+			}
+			UCargoHandoverFxComponent* Fx = Ship->CargoHandoverFx;
+			APlanet* Planet = SpawnPlanetAt(-VisualControlFrame().GetUpVector());
+			const USpinHandoverMotion* Motion = MakeMotionWithEffects(ECargoTravel::ToSurface);
+			MotionComponent->Play(*Motion, AttachCargoMesh(), Planet);
+			MotionComponent->Advance(0.6f);
+			MotionComponent->Play(*Motion, AttachCargoMesh(), Planet);
+			MotionComponent->Advance(0.5f);
+			TestEqual(TEXT("the earlier landing's effect and the new release's added"), Fx->GetLiveEffectCount(), 5);
+			TestEqual(TEXT("not written by the earlier landing"),
+				SKKBNiagaraTest::FloatParam(Fx->GetSpinEffect(), CargoHandoverFxParams::AccentS), -1.f);
+			MotionComponent->Advance(0.5f);
+			TestEqual(TEXT("its own landing's time"),
+				SKKBNiagaraTest::FloatParam(Fx->GetSpinEffect(), CargoHandoverFxParams::AccentS), 1.f, 1e-3f);
 		});
 
 		It("plays a pickup's rise effect on the planet and its attach effect on the ship, one each", [this]()
@@ -943,6 +965,8 @@ void FCargoHandoverMotionSpec::Define()
 			TestTrue(TEXT("attach: its place on the ship"), Attach->GetComponentLocation().Equals(Cargo->GetComponentLocation(), 1e-2));
 			TestTrue(TEXT("attach: from the planet to the ship"),
 				FVector(SKKBNiagaraTest::VectorParam(Attach, CargoHandoverFxParams::SurfaceNormal)).Equals(OutwardNormal(*Planet, ShipLocation()), 1e-4));
+			TestEqual(TEXT("the spin effect has the attach's time in the spin"),
+				SKKBNiagaraTest::FloatParam(Fx->GetSpinEffect(), CargoHandoverFxParams::AccentS), 0.511f, 1e-3f);
 		});
 
 		It("plays nothing for an effect field that is empty", [this]()

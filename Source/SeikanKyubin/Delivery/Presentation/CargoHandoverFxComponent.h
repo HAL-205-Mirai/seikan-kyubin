@@ -82,7 +82,8 @@ private:
 
 	void HandleSpinStarted(const USpinHandoverMotion& Motion, const HandoverMotion::FSpinPlan& Plan, APlanet* Planet);
 	void HandleCargoLeft(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet);
-	void HandleCargoArrived(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet, const FVector& SurfaceNormal);
+	void HandleCargoArrived(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet, const FVector& SurfaceNormal,
+		TOptional<float> SinceSpinStartRealS);
 
 	ASKKBShipPawn* GetShip() const;
 	/** Built by hand, as UCargoShotVisualComponent does: the library's spawn helpers return null without a renderer. */
@@ -107,10 +108,6 @@ private:
 	float RingMinFacing = 0.f;
 	/** The latest spin's far side (HandoverMotion::FarSideFromSpinAxis) of the wing tip and the nose, in the control frame at rest. */
 	FVector SpinFarSide = FVector::ZeroVector;
-
-	/** The motion of the latest spin and the real time it started, to time the cargo's arrival within it. */
-	TWeakObjectPtr<const USpinHandoverMotion> SpinMotion;
-	double SpinStartRealS = 0.0;
 
 	TWeakObjectPtr<UCargoHandoverMotionComponent> MotionComponent;
 

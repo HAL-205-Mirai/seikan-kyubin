@@ -14,8 +14,11 @@ class USpinHandoverMotion;
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnHandoverSpinStarted, const USpinHandoverMotion&, const HandoverMotion::FSpinPlan&, APlanet*);
 /** The cargo leaves: the ship (ToSurface) or the surface (FromSurface). The location is where it is at that moment, world. */
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnHandoverCargoLeft, const USpinHandoverMotion&, const FVector&, APlanet*);
-/** The cargo arrives: the surface (ToSurface) or its place on the ship (FromSurface). Parameters: motion, world location, planet, outward surface normal. */
-DECLARE_MULTICAST_DELEGATE_FourParams(FOnHandoverCargoArrived, const USpinHandoverMotion&, const FVector&, APlanet*, const FVector&);
+/**
+ * The cargo arrives: the surface (ToSurface) or its place on the ship (FromSurface). Parameters: motion, world location, planet,
+ * outward surface normal, real seconds from the latest spin's start to this arrival (unset for a cargo an earlier Play launched).
+ */
+DECLARE_MULTICAST_DELEGATE_FiveParams(FOnHandoverCargoArrived, const USpinHandoverMotion&, const FVector&, APlanet*, const FVector&, TOptional<float>);
 /** Everything ended at once. */
 DECLARE_MULTICAST_DELEGATE(FOnHandoverCancelled);
 
@@ -35,6 +38,9 @@ struct FCargoFlightToSurface
 	/** Where the cargo left the ship, world. */
 	FVector StartLocation = FVector::ZeroVector;
 	float ElapsedRealS = 0.f;
+	/** The Play that launched it, and that spin's elapsed real time at the launch. */
+	int32 PlaySerial = 0;
+	float LaunchedAtSpinS = 0.f;
 };
 
 /**
@@ -112,6 +118,8 @@ private:
 	TWeakObjectPtr<APlanet> TargetPlanet;
 	/** The spin's axis in the control frame and its trigger angle. */
 	HandoverMotion::FSpinPlan SpinPlan;
+	/** Counts the Plays, so a cargo in flight knows whether the latest spin launched it. */
+	int32 PlaySerial = 0;
 	float ElapsedRealS = 0.f;
 	float LastSpinAngleDeg = 0.f;
 	/** The elapsed real time, fixed at Play, from which the cargo travels; the first Advance to reach it starts the travel. */

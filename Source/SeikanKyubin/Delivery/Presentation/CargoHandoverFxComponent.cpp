@@ -144,6 +144,7 @@ void UCargoHandoverFxComponent::HandleShipReset()
 
 void UCargoHandoverFxComponent::HandleSpinStarted(const USpinHandoverMotion& Motion, const HandoverMotion::FSpinPlan& Plan, APlanet*)
 {
+	SpinEffect = nullptr;
 	if (!Motion.SpinEffect)
 	{
 		return;
@@ -172,8 +173,6 @@ void UCargoHandoverFxComponent::HandleSpinStarted(const USpinHandoverMotion& Mot
 		Effect->SetVariableFloat(CargoHandoverFxParams::AccentDueS, HandoverMotion::CargoTravelStartS(Motion, Plan) + Motion.CargoTravelDurationS);
 	}
 	SpinEffect = Effect;
-	SpinMotion = &Motion;
-	SpinStartRealS = GetWorld()->GetRealTimeSeconds();
 	RingMinFacing = Motion.RingMinFacing;
 	UpdateSpinEffect();
 	PlayEffect(*Effect);
@@ -187,13 +186,13 @@ void UCargoHandoverFxComponent::HandleCargoLeft(const USpinHandoverMotion& Motio
 }
 
 void UCargoHandoverFxComponent::HandleCargoArrived(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet,
-	const FVector& SurfaceNormal)
+	const FVector& SurfaceNormal, TOptional<float> SinceSpinStartRealS)
 {
 	StartHullRimAccent(CargoArrivedRim, Motion.HullRimOnCargoArrived, Motion.HullRimFadeS);
 	const bool bOnPlanet = Motion.CargoTravel == ECargoTravel::ToSurface;
-	if (IsValid(SpinEffect) && SpinMotion == &Motion)
+	if (IsValid(SpinEffect) && SinceSpinStartRealS)
 	{
-		SpinEffect->SetVariableFloat(CargoHandoverFxParams::AccentS, static_cast<float>(GetWorld()->GetRealTimeSeconds() - SpinStartRealS));
+		SpinEffect->SetVariableFloat(CargoHandoverFxParams::AccentS, *SinceSpinStartRealS);
 	}
 	PlayCargoEffect(Motion.CargoArrivedEffect, bOnPlanet, WorldLocation, Planet, SurfaceNormal);
 }
