@@ -27,6 +27,8 @@ namespace CargoHandoverFxParams
 	inline const FName RingRadiusCm(TEXT("User.RingRadiusCm"));
 	/** Spin effect, float, once the cargo has arrived: real seconds from the spin's start to that arrival. */
 	inline const FName AccentS(TEXT("User.AccentS"));
+	/** Spin effect, float, once, only for a cargo that comes from the surface: real seconds from the spin's start to its planned arrival. */
+	inline const FName AccentDueS(TEXT("User.AccentDueS"));
 	/** Cargo effects, vector: the outward unit normal of the surface at the effect. */
 	inline const FName SurfaceNormal(TEXT("User.SurfaceNormal"));
 	/** Cargo effects, float in (0, 1]: an effect nearer the camera than the ship keeps the screen size it has at the ship's distance. */

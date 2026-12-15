@@ -167,6 +167,10 @@ void UCargoHandoverFxComponent::HandleSpinStarted(const USpinHandoverMotion& Mot
 	Effect->SetVariableFloat(CargoHandoverFxParams::SwingStartDeg, HandoverMotion::SwingStartAngleDeg(Motion));
 	Effect->SetVariableFloat(CargoHandoverFxParams::SpinEndS, HandoverMotion::SpinTimeAtAngleS(Motion, 360.f));
 	Effect->SetVariableFloat(CargoHandoverFxParams::SwingStartS, HandoverMotion::SpinTimeAtAngleS(Motion, HandoverMotion::SwingStartAngleDeg(Motion)));
+	if (Motion.CargoTravel == ECargoTravel::FromSurface)
+	{
+		Effect->SetVariableFloat(CargoHandoverFxParams::AccentDueS, HandoverMotion::CargoTravelStartS(Motion, Plan) + Motion.CargoTravelDurationS);
+	}
 	SpinEffect = Effect;
 	SpinMotion = &Motion;
 	SpinStartRealS = GetWorld()->GetRealTimeSeconds();

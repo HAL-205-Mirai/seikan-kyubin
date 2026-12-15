@@ -33,6 +33,12 @@ namespace HandoverMotion
 	/** The real time at which the forward swing first reaches AngleDeg: the wind-up's end for an angle <= -WindUpDeg, the motion's end for >= 360. */
 	SEIKANKYUBIN_API float SpinTimeAtAngleS(const USpinHandoverMotion& Motion, float AngleDeg);
 
+	/**
+	 * The real time from the spin's start at which the cargo starts its travel: the trigger for a cargo that leaves the ship;
+	 * CargoTravelDurationS before the trigger, not below 0, for a cargo that comes from the surface.
+	 */
+	SEIKANKYUBIN_API float CargoTravelStartS(const USpinHandoverMotion& Motion, const FSpinPlan& Plan);
+
 	/** The cargo's travel alpha at ElapsedRealS after it starts: 0 to 1 over CargoTravelDurationS, then 1. */
 	SEIKANKYUBIN_API float CargoTravelAlpha(const USpinHandoverMotion& Motion, float ElapsedRealS);
 

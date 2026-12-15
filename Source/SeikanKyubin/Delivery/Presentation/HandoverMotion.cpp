@@ -80,6 +80,12 @@ float HandoverMotion::SpinTimeAtAngleS(const USpinHandoverMotion& Motion, float 
 	return ReachedS;
 }
 
+float HandoverMotion::CargoTravelStartS(const USpinHandoverMotion& Motion, const FSpinPlan& Plan)
+{
+	const float TriggerS = SpinTimeAtAngleS(Motion, Plan.TriggerAngleDeg);
+	return Motion.CargoTravel == ECargoTravel::ToSurface ? TriggerS : FMath::Max(TriggerS - Motion.CargoTravelDurationS, 0.f);
+}
+
 float HandoverMotion::CargoTravelAlpha(const USpinHandoverMotion& Motion, float ElapsedRealS)
 {
 	if (ElapsedRealS >= Motion.CargoTravelDurationS)

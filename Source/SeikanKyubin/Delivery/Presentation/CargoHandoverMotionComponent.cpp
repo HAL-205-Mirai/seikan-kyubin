@@ -31,7 +31,7 @@ void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, USta
 	ElapsedRealS = 0.f;
 	LastSpinAngleDeg = 0.f;
 	const float TriggerS = HandoverMotion::SpinTimeAtAngleS(Motion, SpinPlan.TriggerAngleDeg);
-	CargoTravelDueS = Motion.CargoTravel == ECargoTravel::ToSurface ? TriggerS : FMath::Max(TriggerS - Motion.CargoTravelDurationS, 0.f);
+	CargoTravelDueS = HandoverMotion::CargoTravelStartS(Motion, SpinPlan);
 	CargoTravelStartS.Reset();
 	bCargoTravelDone = false;
 	CargoAttachTransform = CargoMesh->GetRelativeTransform();

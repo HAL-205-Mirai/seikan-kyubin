@@ -919,6 +919,8 @@ void FCargoHandoverMotionSpec::Define()
 			USpinHandoverMotion* Motion = MakeMotionWithEffects(ECargoTravel::FromSurface);
 			Motion->CargoTravelDurationS = 0.2f;
 			MotionComponent->Play(*Motion, Cargo, Planet);
+			TestEqual(TEXT("the spin effect has the time the cargo is due on the ship"),
+				SKKBNiagaraTest::FloatParam(Fx->GetSpinEffect(), CargoHandoverFxParams::AccentDueS), 0.5f, 1e-3f);
 			MotionComponent->Advance(0.301f);
 			if (!TestEqual(TEXT("the rise effect added"), Fx->GetLiveEffectCount(), 2))
 			{
@@ -1168,7 +1170,8 @@ void FCargoHandoverMotionSpec::Define()
 					continue;
 				}
 				for (const FName& Param : { CargoHandoverFxParams::SpinAngleDeg, CargoHandoverFxParams::SwingStartDeg, CargoHandoverFxParams::SpinEndS,
-					CargoHandoverFxParams::SwingStartS, CargoHandoverFxParams::AccentS, CargoHandoverFxParams::RingRadiusCm })
+					CargoHandoverFxParams::SwingStartS, CargoHandoverFxParams::AccentS, CargoHandoverFxParams::AccentDueS,
+					CargoHandoverFxParams::RingRadiusCm })
 				{
 					TestTrue(*FString::Printf(TEXT("%s exposes %s"), Path, *Param.ToString()), SKKBNiagaraTest::Exposes(System, Float, Param));
 				}
