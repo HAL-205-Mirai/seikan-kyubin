@@ -199,4 +199,24 @@ and uploads, forces submissions onto the offline path and disables Flush. Use
 
 ## Round end
 
-TBD
+`USKKBRecordRoundHook` is a world subsystem (game and PIE worlds) that submits the play when the round's countdown
+reaches zero, and clears the previous result when the next round starts. It follows the game state's
+`UGameRoundClockComponent`, so a new game state gets a new subscription.
+
+- On `OnRoundEnded` it begins the pending record at once, which clears the previous play's display. On the next tick
+  it reads the player ship's `USKKBScoreComponent` snapshot, after `SettleMatchEnd` has settled the open combo, and
+  calls `SubmitScore(ToApiInt(TotalScore), ToApiInt(BestComboScore))`. `BestComboScore` is the round's best single
+  combo payout (issue #149). The conversion is the same floor-to-int used by the result card.
+- It does **not** submit when the play is a debug skip: a running `AViewFlowDirector` was not in the round view
+  (`USKKBRecordSettings::RoundViewName`, `gameplay`) at the hook's last tick before the end, including while the flow
+  was transitioning. The decision uses that tick's sample, so it does not depend on which `OnRoundEnded` listener runs
+  first.
+- It **clears instead of submitting** when the player's ship or its score component is gone (Warning), or when the
+  next round has already started by the time the next tick reads the snapshot.
+- A new round's `IsInPlay()` turning true clears the last play, so a skipped round never shows the previous play's
+  result.
+- The countdown is off by default (`USKKBGameRoundSettings::bRoundEnabled`). Only a round that runs the countdown
+  broadcasts `OnRoundEnded`, so start the session with `skkb.Round.Enabled 1` to exercise the hook. The console
+  variable is read when a round starts.
+- For the result screen (#151): bind `OnPlayRecorded`, or read `GetLastPlayRecord()` and check
+  `IsPlayRecordPending()` when the screen opens after the round has ended, since the submission may still be running.
