@@ -21,7 +21,7 @@ FSKKBRecordClient::FSKKBRecordClient(const FConfig& InConfig, TSharedRef<ISKKBRe
 		RecordRandom.Initialize(FPlatformTime::Cycles() ^ GetTypeHash(FGuid::NewGuid()));
 		RecordQueue = MakeUnique<FSKKBRecordQueue>(Config.QueueRoot, Config.Endpoint.Environment, MoveTemp(RecordFileOps));
 		// Reserve codes even from files that recovery is about to retire.
-		RecordIssued = RecordQueue->LoadIssuedCodes();
+		bRecordHistoryReady = RecordQueue->LoadIssuedCodes(RecordIssued);
 		RecordPending = RecordQueue->LoadPending();
 		for (auto& RecordPlay : RecordPending)
 		{
@@ -97,6 +97,24 @@ void FSKKBRecordClient::BeginPending()
 
 void FSKKBRecordClient::Submit(int32 Score, int32 MaxCombo)
 {
+	if (Score < 0 || MaxCombo < 0)
+	{
+		// The shared boundary used by Blueprint, the console path and the round hook: refuse before a UUID,
+		// a queue write or a POST can happen.
+		BeginPending();
+		LastRecord.Score = Score;
+		LastRecord.MaxCombo = MaxCombo;
+		UE_LOG(LogSKKBRecord, Error, TEXT("Rejecting negative score=%d max_combo=%d"), Score, MaxCombo);
+		FRecordSubmit RecordRejected;
+		RecordRejected.Generation = DisplayGeneration;
+		RecordRejected.Play.Score = Score;
+		RecordRejected.Play.MaxCombo = MaxCombo;
+		FSKKBPlayRecord RecordFailed;
+		RecordFailed.Status = ESKKBPlayRecordStatus::Failed;
+		Publish(RecordRejected, MoveTemp(RecordFailed));
+		return;
+	}
+
 	const double RecordNow = Clock.NowSeconds();
 	BeginPending();
 	LastRecord.Score = Score;
@@ -206,8 +224,8 @@ void FSKKBRecordClient::OnProbeResult(const FSKKBHttpResult& Result)
 				ClockSkew = *RecordSkew;
 				RecordProbeSkew(*RecordSkew);
 			}
-			// With no coded play available for a trial, let the next foreground POST test writes.
-			if (RecordQueue && bWriteBlocked && GetQueuedCount() == 0)
+			// With no uploadable play available for a trial, let the next foreground POST test writes.
+			if (RecordQueue && bWriteBlocked && GetUploadableCount() == 0)
 			{
 				bWriteBlocked = false;
 			}
@@ -243,22 +261,19 @@ void FSKKBRecordClient::RecordProbeSkew(double Skew)
 		return;
 	}
 	LastClockWarningSkew = Skew;
-	const int32 RecordWholeSeconds = FMath::RoundToInt32(FMath::Abs(Skew));
-	UE_LOG(LogSKKBRecord, Warning, TEXT("Clock is %d s %s the server"), RecordWholeSeconds,
+	const int64 RecordWholeSeconds = FMath::RoundToInt64(FMath::Abs(Skew));
+	UE_LOG(LogSKKBRecord, Warning, TEXT("Clock is %lld s %s the server"), RecordWholeSeconds,
 		Skew >= 0.0 ? TEXT("ahead of") : TEXT("behind"));
 }
 
 void FSKKBRecordClient::OnSubmitResult(const FSKKBHttpResult& Result)
 {
 	using namespace SKKBRecordProtocol;
-	const double RecordNow = Clock.NowSeconds();
 	ActiveSubmit->Handle = 0;
-	if (RecordNow >= ActiveSubmit->Deadline)
-	{
-		FallBack(ESKKBOnlineState::Offline);
-		return;
-	}
 
+	// A parsed success or a definitive rejection is handled even at the deadline. A success means the server
+	// already holds the record, and falling back would publish a venue code that supersedes it; a rejection
+	// must be archived rather than queued for another upload. Only the other outcomes consult the deadline.
 	const auto RecordKind = Classify(Result);
 	FSKKBScoreResponse RecordScore;
 	if (RecordKind == ESKKBResponseKind::Success && ParseScoreResponse(Result.Body, RecordScore))
@@ -284,6 +299,13 @@ void FSKKBRecordClient::OnSubmitResult(const FSKKBHttpResult& Result)
 		FSKKBPlayRecord RecordFailed;
 		RecordFailed.Status = ESKKBPlayRecordStatus::Failed;
 		Publish(RecordFinished, MoveTemp(RecordFailed));
+		return;
+	}
+
+	const double RecordNow = Clock.NowSeconds();
+	if (RecordNow >= ActiveSubmit->Deadline)
+	{
+		FallBack(ESKKBOnlineState::Offline);
 		return;
 	}
 	if (RecordKind == ESKKBResponseKind::ConfigError || RecordKind == ESKKBResponseKind::NotFound)
@@ -341,6 +363,11 @@ void FSKKBRecordClient::FallBack(TOptional<ESKKBOnlineState> NewState)
 
 bool FSKKBRecordClient::IssueCode(FSKKBPlayData& RecordPlay)
 {
+	if (!bRecordHistoryReady)
+	{
+		UE_LOG(LogSKKBRecord, Error, TEXT("Cannot issue venue code without history request_id=%s"), *RecordPlay.RequestId);
+		return false;
+	}
 	RecordPlay.PlayerId = SKKBRecordCodes::IssueVenueCode(Config.MachinePrefix, RecordIssued, RecordRandom, Config.VenueCodeMaxTries);
 	if (RecordPlay.PlayerId.IsEmpty())
 	{
@@ -352,11 +379,13 @@ bool FSKKBRecordClient::IssueCode(FSKKBPlayData& RecordPlay)
 	{
 		UE_LOG(LogSKKBRecord, Error, TEXT("Cannot append issued code request_id=%s code=%s"),
 			*RecordPlay.RequestId, *RecordPlay.PlayerId);
+		// The play's file is the only other copy of the code until the history is repaired.
+		RecordUnappendedCodes.Add(RecordPlay.PlayerId);
 	}
 	RecordPlay.State = ESKKBPlayState::Queued;
 	if (!RecordQueue->SavePending(RecordPlay))
 	{
-		UE_LOG(LogSKKBRecord, Error, TEXT("request_id=%s code=%s not saved; lost if the game closes before the upload"),
+		UE_LOG(LogSKKBRecord, Error, TEXT("request_id=%s code=%s not saved; may be lost if the game closes before the upload"),
 			*RecordPlay.RequestId, *RecordPlay.PlayerId);
 	}
 	return true;
@@ -364,24 +393,49 @@ bool FSKKBRecordClient::IssueCode(FSKKBPlayData& RecordPlay)
 
 void FSKKBRecordClient::FinishSuccess(FSKKBPlayData& RecordPlay, const FString& RecordCode)
 {
-	if (RecordQueue && !RecordQueue->RemovePending(RecordPlay.RequestId))
+	if (!RecordQueue) return;
+
+	// A code whose history append failed is protected only by this play's pending file. Repair the history before
+	// that last copy is retired, whether by removal or by the done marker.
+	if (RecordUnappendedCodes.Remove(RecordPlay.PlayerId) > 0
+		&& !RecordQueue->AppendIssuedCode(RecordPlay.PlayerId))
 	{
-		RecordPlay.State = ESKKBPlayState::Done;
-		RecordPlay.PlayerId = RecordCode;
-		if (!RecordQueue->SavePending(RecordPlay))
-		{
-			UE_LOG(LogSKKBRecord, Error, TEXT("request_id=%s could not mark done. A venue code may replace this play after restart."),
-				*RecordPlay.RequestId);
-		}
+		UE_LOG(LogSKKBRecord, Error, TEXT("Cannot repair issued code request_id=%s code=%s"),
+			*RecordPlay.RequestId, *RecordPlay.PlayerId);
+	}
+	FSKKBPlayData RecordDone = RecordPlay;
+	RecordDone.State = ESKKBPlayState::Done;
+	RecordDone.PlayerId = RecordCode;
+	if (RecordQueue->RetireAcknowledged(RecordDone) == ESKKBRetireResult::AtRisk)
+	{
+		UE_LOG(LogSKKBRecord, Error,
+			TEXT("request_id=%s retirement could not be verified; the play may upload again after restart"),
+			*RecordPlay.RequestId);
 	}
 }
 
 void FSKKBRecordClient::DropRejected(const FSKKBPlayData& RecordPlay, const FString& RecordError)
 {
 	const bool bRecordFailed = RecordQueue && !RecordQueue->MoveToDropped(RecordPlay, RecordError);
-	UE_LOG(LogSKKBRecord, Error, TEXT("%s rejected request_id=%s code=%s error=%s%s"),
+	// A foreground play has no venue code; leave the field out instead of printing an empty code=.
+	const FString RecordCodeText = RecordPlay.PlayerId.IsEmpty()
+		? FString()
+		: FString::Printf(TEXT(" code=%s"), *RecordPlay.PlayerId);
+	UE_LOG(LogSKKBRecord, Error, TEXT("%s rejected request_id=%s%s error=%s%s"),
 		RecordPlay.State == ESKKBPlayState::Queued ? TEXT("Upload") : TEXT("Score"),
-		*RecordPlay.RequestId, *RecordPlay.PlayerId, *RecordError, bRecordFailed ? TEXT(" (could not save dropped)") : TEXT(""));
+		*RecordPlay.RequestId, *RecordCodeText, *RecordError, bRecordFailed ? TEXT(" (could not save dropped)") : TEXT(""));
+}
+
+bool FSKKBRecordClient::IsUploadable(const FSKKBPlayData& RecordPlay) const
+{
+	// A mismatched success keeps the play for reconciliation but skips it for the rest of this run.
+	return RecordPlay.State == ESKKBPlayState::Queued && !RecordSkippedUploads.Contains(RecordPlay.RequestId);
+}
+
+int32 FSKKBRecordClient::GetUploadableCount() const
+{
+	return static_cast<int32>(Algo::CountIf(RecordPending,
+		[this](const FSKKBPlayData& RecordPlay) { return IsUploadable(RecordPlay); }));
 }
 
 int32 FSKKBRecordClient::GetQueuedCount() const
@@ -417,7 +471,7 @@ void FSKKBRecordClient::TryStartUpload(bool bTrialOnly)
 	for (int32 RecordIndex = 0; RecordIndex < RecordPending.Num(); ++RecordIndex)
 	{
 		const auto& RecordPlay = RecordPending[RecordIndex];
-		if (RecordPlay.State != ESKKBPlayState::Queued)
+		if (!IsUploadable(RecordPlay))
 		{
 			continue;
 		}
@@ -430,16 +484,25 @@ void FSKKBRecordClient::TryStartUpload(bool bTrialOnly)
 	}
 	if (RecordOldest != INDEX_NONE)
 	{
-		// Only an upload completion removes entries. A foreground submit cancels the callback first.
+		// No entry is removed or reordered while an upload is in flight: only this completion removes one, and a
+		// foreground submit cancels the callback first. The request id is still looked up on completion so a future
+		// removal path cannot make the index stale.
+		const FString RecordUploadId = RecordPending[RecordOldest].RequestId;
 		RecordUploadHandle = PostScore(RecordPending[RecordOldest], Config.SubmitAttemptTimeoutS,
-			[this, RecordOldest](const FSKKBHttpResult& RecordResult) { OnUploadResult(RecordOldest, RecordResult); });
+			[this, RecordUploadId](const FSKKBHttpResult& RecordResult) { OnUploadResult(RecordUploadId, RecordResult); });
 	}
 }
 
-void FSKKBRecordClient::OnUploadResult(int32 RecordIndex, const FSKKBHttpResult& RecordResult)
+void FSKKBRecordClient::OnUploadResult(const FString& RecordRequestId, const FSKKBHttpResult& RecordResult)
 {
 	using namespace SKKBRecordProtocol;
 	RecordUploadHandle = 0;
+	const int32 RecordIndex = RecordPending.IndexOfByPredicate(
+		[&RecordRequestId](const FSKKBPlayData& RecordPlay) { return RecordPlay.RequestId == RecordRequestId; });
+	if (RecordIndex == INDEX_NONE)
+	{
+		return;
+	}
 	auto& RecordPlay = RecordPending[RecordIndex];
 	auto RecordKind = Classify(RecordResult);
 	FSKKBScoreResponse RecordScore;
@@ -448,6 +511,7 @@ void FSKKBRecordClient::OnUploadResult(int32 RecordIndex, const FSKKBHttpResult&
 		++RecordPlay.Attempts;
 	}
 	RecordPlay.LastError = FString::Printf(TEXT("HTTP %d"), RecordResult.Status);
+	bool bRecordMismatch = false;
 	if (RecordKind == ESKKBResponseKind::Success)
 	{
 		if (!ParseScoreResponse(RecordResult.Body, RecordScore))
@@ -457,9 +521,14 @@ void FSKKBRecordClient::OnUploadResult(int32 RecordIndex, const FSKKBHttpResult&
 		}
 		else if (!RecordScore.PlayerId.Equals(RecordPlay.PlayerId, ESearchCase::CaseSensitive))
 		{
-			RecordPlay.LastError = TEXT("Upload player_id mismatch");
-			UE_LOG(LogSKKBRecord, Warning, TEXT("Upload player_id mismatch request_id=%s"), *RecordPlay.RequestId);
-			RecordKind = ESKKBResponseKind::Transient;
+			// A valid 2xx whose code differs reached the application: keep the entry for reconciliation but do not
+			// let it block the queue. The returned code is recorded for the operator.
+			RecordPlay.LastError = FString::Printf(TEXT("Upload player_id mismatch expected=%s returned=%s"),
+				*RecordPlay.PlayerId, *RecordScore.PlayerId);
+			UE_LOG(LogSKKBRecord, Warning,
+				TEXT("Upload player_id mismatch request_id=%s expected=%s returned=%s"),
+				*RecordPlay.RequestId, *RecordPlay.PlayerId, *RecordScore.PlayerId);
+			bRecordMismatch = true;
 		}
 		else
 		{
@@ -475,9 +544,26 @@ void FSKKBRecordClient::OnUploadResult(int32 RecordIndex, const FSKKBHttpResult&
 		RecordPlay.LastError = RecordResult.bTimedOut ? TEXT("Timeout") : TEXT("No connection");
 	}
 
-	if (!RecordQueue->SavePending(RecordPlay))
+	// Only a play that stays queued records its attempt. A success or a rejection retires the file, so saving
+	// there would be pointless work and a file lock on it could only produce a misleading warning. A mismatched
+	// success keeps its file, so it records the attempt too.
+	const bool bRecordKept = bRecordMismatch
+		|| (RecordKind != ESKKBResponseKind::Success && RecordKind != ESKKBResponseKind::Rejected);
+	if (bRecordKept && !RecordQueue->SavePending(RecordPlay))
 	{
-		UE_LOG(LogSKKBRecord, Warning, TEXT("Cannot save upload attempt request_id=%s"), *RecordPlay.RequestId);
+		UE_LOG(LogSKKBRecord, Warning, TEXT("Cannot save upload attempt operation=SavePending request_id=%s"),
+			*RecordPlay.RequestId);
+	}
+
+	if (bRecordMismatch)
+	{
+		// The POST reached the application, so the write route works. Keep the entry on disk for reconciliation
+		// but skip it for the rest of this run so one bad reply cannot block the queue; the next launch retries it.
+		RecordSkippedUploads.Add(RecordPlay.RequestId);
+		bWriteBlocked = false;
+		SetOnlineState(ESKKBOnlineState::Online);
+		TryStartUpload(false);
+		return;
 	}
 
 	if (RecordKind == ESKKBResponseKind::Success || RecordKind == ESKKBResponseKind::Rejected)
@@ -538,6 +624,11 @@ void FSKKBRecordClient::SetOnlineState(ESKKBOnlineState State)
 
 void FSKKBRecordClient::SetForceOffline(bool bForce)
 {
+	if (!bForce && !bForceOffline)
+	{
+		// Releasing when not forced must not reset the online state or restart the probe interval.
+		return;
+	}
 	bForceOffline = bForce;
 	if (bForce)
 	{
@@ -564,6 +655,12 @@ void FSKKBRecordClient::SetForceOffline(bool bForce)
 
 void FSKKBRecordClient::GetRankings(int32 Offset, int32 Count, TFunction<void(bool, const TArray<FSKKBRankingEntry>&)> OnDone)
 {
+	if (bForceOffline)
+	{
+		// Forced offline means no network at all, reads included; fail fast without a GET.
+		OnDone(false, {});
+		return;
+	}
 	const FString RecordPath = FString::Printf(TEXT("/api/rankings?offset=%d&count=%d"), Offset, Count);
 	Send(MakeRequest(TEXT("GET"), RecordPath, Config.ProbeTimeoutS),
 		[RecordDone = MoveTemp(OnDone)](const FSKKBHttpResult& RecordResult)

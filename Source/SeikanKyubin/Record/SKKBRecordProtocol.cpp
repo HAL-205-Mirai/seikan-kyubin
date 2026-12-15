@@ -1,6 +1,7 @@
 #include "Record/SKKBRecordProtocol.h"
 
 #include "Policies/CondensedJsonPrintPolicy.h"
+#include "Record/SKKBRecordCodes.h"
 #include "Serialization/JsonSerializer.h"
 
 namespace SKKBRecordProtocol
@@ -76,7 +77,22 @@ namespace SKKBRecordProtocol
 			{
 				return ESKKBResponseKind::ConfigError;
 			}
-			return Result.Status == 404 ? ESKKBResponseKind::NotFound : ESKKBResponseKind::Rejected;
+			// Only a JSON 400 or 409 rejects the play (api.ja.md: do not retry those automatically). 401 and 403
+			// are access problems, a JSON 404 is a configuration error by ruling, and any other JSON 4xx means the
+			// request may work later.
+			if (Result.Status == 400 || Result.Status == 409)
+			{
+				return ESKKBResponseKind::Rejected;
+			}
+			if (Result.Status == 401 || Result.Status == 403)
+			{
+				return ESKKBResponseKind::ConfigError;
+			}
+			if (Result.Status == 404)
+			{
+				return ESKKBResponseKind::NotFound;
+			}
+			return ESKKBResponseKind::Transient;
 		}
 		return ESKKBResponseKind::Transient;
 	}
@@ -99,18 +115,80 @@ namespace SKKBRecordProtocol
 		return RecordObject.HasTypedField<EJson::String>(RecordKey) && RecordObject.TryGetStringField(RecordKey, RecordOut);
 	}
 
+	// The response datetime is exactly "YYYY-MM-DDTHH:MM:SS(.f{1,9})?Z" in UTC. UE's parser also accepts a
+	// date-only value, any date separator and anything after the Z, so the whole shape is checked character by
+	// character; FDateTime::ParseIso8601 then rejects impossible values such as February 30th or hour 24.
+	static bool RecordIsIso8601(const FString& RecordText)
+	{
+		const TCHAR* const RecordSecondsTemplate = TEXT("nnnn-nn-nnTnn:nn:nn");
+		const int32 RecordSecondsLength = FCString::Strlen(RecordSecondsTemplate);
+		const int32 RecordLength = RecordText.Len();
+		if (RecordLength < RecordSecondsLength + 1)
+		{
+			return false;
+		}
+		for (int32 RecordIndex = 0; RecordIndex < RecordSecondsLength; ++RecordIndex)
+		{
+			const TCHAR RecordChar = RecordText[RecordIndex];
+			const TCHAR RecordExpected = RecordSecondsTemplate[RecordIndex];
+			if (RecordExpected == TEXT('n'))
+			{
+				if (RecordChar < TEXT('0') || RecordChar > TEXT('9'))
+				{
+					return false;
+				}
+			}
+			else if (RecordChar != RecordExpected)
+			{
+				return false;
+			}
+		}
+		int32 RecordIndex = RecordSecondsLength;
+		if (RecordText[RecordIndex] == TEXT('.'))
+		{
+			++RecordIndex;
+			const int32 RecordFractionStart = RecordIndex;
+			while (RecordIndex < RecordLength && RecordText[RecordIndex] >= TEXT('0') && RecordText[RecordIndex] <= TEXT('9'))
+			{
+				++RecordIndex;
+			}
+			const int32 RecordFractionDigits = RecordIndex - RecordFractionStart;
+			if (RecordFractionDigits < 1 || RecordFractionDigits > 9)
+			{
+				return false;
+			}
+		}
+		if (RecordIndex != RecordLength - 1 || RecordText[RecordIndex] != TEXT('Z'))
+		{
+			return false;
+		}
+		FDateTime RecordParsed;
+		return FDateTime::ParseIso8601(*RecordText, RecordParsed);
+	}
+
 	bool ParseScoreResponse(const FString& Body, FSKKBScoreResponse& Out)
 	{
 		TSharedPtr<FJsonObject> RecordObject;
 		FSKKBScoreResponse RecordScore;
-		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Body), RecordObject)
-			|| !RecordString(*RecordObject, TEXT("player_id"), RecordScore.PlayerId) || RecordScore.PlayerId.IsEmpty()
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Body), RecordObject) || !RecordObject.IsValid()
+			|| !RecordString(*RecordObject, TEXT("player_id"), RecordScore.PlayerId)
+			|| !SKKBRecordCodes::IsValidPlayerCode(RecordScore.PlayerId)
 			|| !RecordInteger(*RecordObject, TEXT("rank"), RecordScore.Rank)
-			|| !RecordInteger(*RecordObject, TEXT("total"), RecordScore.Total))
+			|| !RecordInteger(*RecordObject, TEXT("total"), RecordScore.Total)
+			// The contract's rank is one-based among the total records. POST datetime stays optional.
+			|| RecordScore.Rank < 1 || RecordScore.Total < RecordScore.Rank)
 		{
 			return false;
 		}
-		RecordString(*RecordObject, TEXT("datetime"), RecordScore.PlayedAt);
+		if (RecordObject->HasField(TEXT("datetime")))
+		{
+			FString RecordDatetime;
+			if (!RecordString(*RecordObject, TEXT("datetime"), RecordDatetime) || !RecordIsIso8601(RecordDatetime))
+			{
+				return false;
+			}
+			RecordScore.PlayedAt = RecordDatetime;
+		}
 		Out = MoveTemp(RecordScore);
 		return true;
 	}
@@ -132,11 +210,13 @@ namespace SKKBRecordProtocol
 			}
 			const FJsonObject& RecordObject = *RecordValue->AsObject();
 			auto& RecordEntry = RecordEntries.AddDefaulted_GetRef();
-			if (!RecordString(RecordObject, TEXT("player_id"), RecordEntry.PlayerId) || RecordEntry.PlayerId.IsEmpty()
-				|| !RecordInteger(RecordObject, TEXT("score"), RecordEntry.Score)
-				|| !RecordInteger(RecordObject, TEXT("max_combo"), RecordEntry.MaxCombo)
-				|| !RecordInteger(RecordObject, TEXT("rank"), RecordEntry.Rank)
-				|| !RecordString(RecordObject, TEXT("datetime"), RecordEntry.PlayedAt) || RecordEntry.PlayedAt.IsEmpty())
+			if (!RecordString(RecordObject, TEXT("player_id"), RecordEntry.PlayerId)
+				|| !SKKBRecordCodes::IsValidPlayerCode(RecordEntry.PlayerId)
+				|| !RecordInteger(RecordObject, TEXT("score"), RecordEntry.Score) || RecordEntry.Score < 0
+				|| !RecordInteger(RecordObject, TEXT("max_combo"), RecordEntry.MaxCombo) || RecordEntry.MaxCombo < 0
+				|| !RecordInteger(RecordObject, TEXT("rank"), RecordEntry.Rank) || RecordEntry.Rank < 1
+				|| !RecordString(RecordObject, TEXT("datetime"), RecordEntry.PlayedAt)
+				|| !RecordIsIso8601(RecordEntry.PlayedAt))
 			{
 				return false;
 			}

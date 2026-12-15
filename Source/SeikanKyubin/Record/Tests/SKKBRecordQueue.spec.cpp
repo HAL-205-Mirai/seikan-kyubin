@@ -2,789 +2,725 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-#include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
-#include "Misc/Guid.h"
-#include "Misc/Paths.h"
-#include "Policies/CondensedJsonPrintPolicy.h"
 #include "Record/SKKBRecordQueue.h"
-#include "Record/SKKBRecordTypes.h"
 #include "Record/Tests/SKKBRecordLogCapture.h"
-#include "Serialization/JsonReader.h"
-#include "Serialization/JsonSerializer.h"
-#include "Serialization/JsonWriter.h"
 
 BEGIN_DEFINE_SPEC(FSKKBRecordQueueSpec, "SKKB.Record.Queue",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+	using FRecordStore = FSKKBRecordQueue;
+	using FRecordResult = ESKKBRetireResult;
+	const ESKKBRecordEnvironment RecordEnv = ESKKBRecordEnvironment::Dev;
+	FSKKBPlayData RecordPlay;
+	FSKKBRecordFileOps RecordOps;
+	FString RecordRoot, RecordTrace, RecordWritten, RecordUnreadable, RecordListFailure, RecordAppendedLine;
+	int32 RecordStop, RecordDeletes;
+	bool bRecordLie, bRecordOmit, bRecordFailWrite, bRecordPartial, bRecordFailHistoryList;
 
-	FString RecordTestRoot;
-
-	FString RecordPath(const ESKKBRecordEnvironment RecordEnvironment, const TCHAR* RecordFolder,
-		const FString& RecordFileName) const
+	FString Path(const FString& RecordSuffix, bool bRecordArchive = false) const
 	{
-		return FPaths::Combine(RecordTestRoot, LexToString(RecordEnvironment), RecordFolder, RecordFileName);
+		return RecordRoot / (bRecordArchive ? TEXT("dev/dropped") : TEXT("dev/pending")) / (RecordPlay.RequestId + RecordSuffix);
 	}
 
-	FString RecordPendingPath(const FString& RecordRequestId,
-		const ESKKBRecordEnvironment RecordEnvironment = ESKKBRecordEnvironment::Dev) const
+	static bool Write(const FString& RecordPath, const FString& RecordText)
 	{
-		return RecordPath(RecordEnvironment, TEXT("pending"), RecordRequestId + TEXT(".json"));
+		return FFileHelper::SaveStringToFile(RecordText, *RecordPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	}
 
-	FString RecordDroppedPath(const FString& RecordRequestId,
-		const ESKKBRecordEnvironment RecordEnvironment = ESKKBRecordEnvironment::Dev) const
+	FSKKBPlayData Done() const
 	{
-		return RecordPath(RecordEnvironment, TEXT("dropped"), RecordRequestId + TEXT(".json"));
+		auto RecordDone = RecordPlay;
+		RecordDone.State = ESKKBPlayState::Done;
+		RecordDone.PlayerId = TEXT("4K7M2P");
+		return RecordDone;
 	}
 
-	FString RecordIssuedCodesPath(
-		const ESKKBRecordEnvironment RecordEnvironment = ESKKBRecordEnvironment::Dev) const
+	FString Json(const FString& RecordState = TEXT("submitting"), const FString& RecordCode = TEXT("")) const
 	{
-		return FPaths::Combine(RecordTestRoot, LexToString(RecordEnvironment), TEXT("issued-codes.txt"));
+		return FString::Printf(TEXT(R"({"request_id":"%s","env":"dev","state":"%s","player_id":"%s","score":50,"max_combo":1,"attempts":0,"last_error":"","created_utc":"2026-07-02T12:00:00.000Z","datetime":"2026-07-02T12:00:00.000Z"})"),
+			*RecordPlay.RequestId, *RecordState, *RecordCode);
 	}
 
-	FSKKBPlayData RecordMakePlay(const FString& RecordRequestId, const FDateTime& RecordCreatedUtc) const
+	void Seed(int32 RecordSeq, const FString& RecordText)
 	{
-		FSKKBPlayData RecordPlay;
-		RecordPlay.RequestId = RecordRequestId;
-		RecordPlay.Environment = ESKKBRecordEnvironment::Dev;
-		RecordPlay.State = ESKKBPlayState::Submitting;
-		RecordPlay.Score = 1234;
-		RecordPlay.MaxCombo = 56;
-		RecordPlay.PlayedAtUtc = FDateTime(2026, 7, 2, 12, 0, 0, 123);
-		RecordPlay.CreatedUtc = RecordCreatedUtc;
-		RecordPlay.Attempts = 0;
-		return RecordPlay;
+		TestTrue(TEXT("seed"), Write(Path(FString::Printf(TEXT(".%d.json"), RecordSeq)), RecordText));
 	}
 
-	bool RecordWriteFile(const FString& RecordFilePath, const FString& RecordText) const
+	bool Exists(const FString& RecordSuffix, bool bRecordArchive = false) const
 	{
-		IFileManager::Get().MakeDirectory(*FPaths::GetPath(RecordFilePath), true);
-		return FFileHelper::SaveStringToFile(RecordText, *RecordFilePath,
-			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		return IFileManager::Get().FileExists(*Path(RecordSuffix, bRecordArchive));
 	}
 
-	FString RecordReadFile(const FString& RecordFilePath) const
+	template<typename FRecordAction>
+	void Logs(const TCHAR* RecordMessage, ELogVerbosity::Type RecordLevel, int32 RecordCount, FRecordAction RecordRun)
 	{
-		FString RecordText;
-		FFileHelper::LoadFileToString(RecordText, *RecordFilePath);
-		return RecordText;
-	}
-
-	TSharedPtr<FJsonObject> RecordParseJsonFile(const FString& RecordFilePath) const
-	{
-		FString RecordText;
-		if (!FFileHelper::LoadFileToString(RecordText, *RecordFilePath))
+		AddExpectedErrorPlain(RecordMessage, EAutomationExpectedErrorFlags::Contains, RecordCount);
+		FSKKBRecordLogCapture RecordCapture;
+		RecordRun();
+		for (auto RecordSeverity : {ELogVerbosity::Error, ELogVerbosity::Warning})
 		{
-			return nullptr;
+			TestEqual(RecordMessage, RecordCapture.Count(RecordSeverity, RecordMessage),
+				RecordSeverity == RecordLevel ? RecordCount : 0);
 		}
-		TSharedPtr<FJsonObject> RecordObject;
-		const TSharedRef<TJsonReader<TCHAR>> RecordReader = TJsonReaderFactory<TCHAR>::Create(RecordText);
-		if (!FJsonSerializer::Deserialize(RecordReader, RecordObject))
-		{
-			return nullptr;
-		}
-		return RecordObject;
 	}
 
-	/** A queue file built field by field; PlayerId is omitted when empty. Score args are raw JSON. */
-	FString RecordQueueJson(const FString& RecordRequestId, const FString& RecordEnv = TEXT("dev"),
-		const FString& RecordState = TEXT("submitting"), const FString& RecordPlayerId = FString(),
-		const FString& RecordDatetime = TEXT("2026-07-02T12:00:00.123Z"),
-		const FString& RecordCreatedUtc = TEXT("2026-07-02T12:00:00.123Z"),
-		const TCHAR* RecordScoreJson = TEXT("100"), const TCHAR* RecordMaxComboJson = TEXT("10")) const
+	void CheckLoad(int32 RecordScore)
 	{
-		FString RecordJson;
-		const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> RecordWriter =
-			TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&RecordJson);
-		RecordWriter->WriteObjectStart();
-		RecordWriter->WriteValue(TEXT("request_id"), RecordRequestId);
-		RecordWriter->WriteValue(TEXT("env"), RecordEnv);
-		RecordWriter->WriteValue(TEXT("state"), RecordState);
-		if (!RecordPlayerId.IsEmpty())
+		auto RecordLoaded = FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadPending();
+		if (TestEqual(TEXT("one play"), RecordLoaded.Num(), 1))
 		{
-			RecordWriter->WriteValue(TEXT("player_id"), RecordPlayerId);
+			TestEqual(TEXT("score"), RecordLoaded[0].Score, RecordScore);
 		}
-		RecordWriter->WriteRawJSONValue(TEXT("score"), RecordScoreJson);
-		RecordWriter->WriteRawJSONValue(TEXT("max_combo"), RecordMaxComboJson);
-		RecordWriter->WriteValue(TEXT("datetime"), RecordDatetime);
-		RecordWriter->WriteValue(TEXT("created_utc"), RecordCreatedUtc);
-		RecordWriter->WriteValue(TEXT("attempts"), 0);
-		RecordWriter->WriteValue(TEXT("last_error"), FString());
-		RecordWriter->WriteObjectEnd();
-		RecordWriter->Close();
-		return RecordJson;
 	}
-
 END_DEFINE_SPEC(FSKKBRecordQueueSpec)
 
 void FSKKBRecordQueueSpec::Define()
 {
 	BeforeEach([this]()
 	{
-		RecordTestRoot = FPaths::Combine(FPaths::AutomationTransientDir(), TEXT("RecordQueueTest"),
-			FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower));
+		RecordRoot = FPaths::AutomationTransientDir() / FGuid::NewGuid().ToString();
+		RecordTrace.Reset();
+		RecordWritten.Reset();
+		RecordUnreadable.Reset();
+		RecordAppendedLine.Reset();
+		RecordListFailure.Reset();
+		RecordDeletes = RecordStop = 0;
+		bRecordLie = bRecordOmit = bRecordFailWrite = bRecordPartial = bRecordFailHistoryList = false;
+		RecordPlay = {};
+		RecordPlay.RequestId = TEXT("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+		RecordPlay.Score = 50;
+		RecordPlay.CreatedUtc = RecordPlay.PlayedAtUtc = FDateTime(2026, 7, 2);
+		RecordOps.List = [this](const FString& RecordDir, TArray<FString>& RecordNames)
+		{
+			const FString RecordFolder = FPaths::GetCleanFilename(RecordDir);
+			RecordTrace += RecordFolder.Left(1);
+			if (RecordFolder == RecordListFailure) return false;
+			IFileManager::Get().FindFiles(RecordNames, *(RecordDir / TEXT("*")), true, false);
+			if (bRecordOmit && RecordFolder == TEXT("pending"))
+			{
+				RecordNames.Remove(RecordPlay.RequestId + TEXT(".1.json"));
+				bRecordOmit = false;
+			}
+			return true;
+		};
+		RecordOps.ReadText = [this](const FString& RecordPath, FString& RecordText)
+		{
+			return RecordPath != RecordUnreadable && FFileHelper::LoadFileToString(RecordText, *RecordPath);
+		};
+		RecordOps.WriteText = [this](const FString& RecordPath, const FString& RecordText)
+		{
+			RecordTrace += TEXT("W") + FPaths::GetExtension(FPaths::GetBaseFilename(RecordPath));
+			RecordWritten = RecordText;
+			const bool bRecordSaved = Write(RecordPath, bRecordPartial ? RecordText.Left(RecordText.Len()/2) : RecordText);
+			RecordTrace += TEXT("!");
+			return bRecordSaved && !bRecordFailWrite && !bRecordPartial;
+		};
+		RecordOps.Delete = [this](const FString& RecordPath)
+		{
+			RecordTrace += TEXT("D") + FPaths::GetExtension(FPaths::GetBaseFilename(RecordPath));
+			return (!RecordStop || ++RecordDeletes < RecordStop)
+				&& (bRecordLie || IFileManager::Get().Delete(*RecordPath));
+		};
 	});
 
 	AfterEach([this]()
 	{
-		if (!RecordTestRoot.IsEmpty())
-		{
-			IFileManager::Get().DeleteDirectory(*RecordTestRoot, false, true);
-		}
+		IFileManager::Get().DeleteDirectory(*RecordRoot, false, true);
 	});
 
-	It("loads pending plays oldest first", [this]()
+	It("creates both directories and round trips UTF8 without BOM", [this]()
 	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordIdEarly = TEXT("00000000-0000-0000-0000-0000000000c0");
-		const FString RecordIdLate = TEXT("00000000-0000-0000-0000-0000000000b0");
-		const FString RecordIdTieA = TEXT("00000000-0000-0000-0000-0000000000a0");
-		const FString RecordIdTieB = TEXT("00000000-0000-0000-0000-0000000000a1");
-		const FDateTime RecordTimeEarly(2026, 7, 2, 12, 0, 0, 100);
-		const FDateTime RecordTimeLate(2026, 7, 2, 12, 0, 0, 200);
-		const FDateTime RecordTimeTie(2026, 7, 2, 12, 0, 0, 300);
-
-		FSKKBPlayData RecordLate = RecordMakePlay(RecordIdLate, RecordTimeLate);
-		RecordLate.State = ESKKBPlayState::Queued;
-		RecordLate.PlayerId = TEXT("Y2A3B4");
-		RecordLate.Attempts = 3;
-		RecordLate.LastError = TEXT("previous timeout");
-		TestTrue(TEXT("the late play saved"), RecordStore.SavePending(RecordLate));
-		TestTrue(TEXT("tie b saved"), RecordStore.SavePending(RecordMakePlay(RecordIdTieB, RecordTimeTie)));
-		TestTrue(TEXT("the early play saved"), RecordStore.SavePending(RecordMakePlay(RecordIdEarly, RecordTimeEarly)));
-		TestTrue(TEXT("tie a saved"), RecordStore.SavePending(RecordMakePlay(RecordIdTieA, RecordTimeTie)));
-
-		const TArray<FSKKBPlayData> RecordLoaded = RecordStore.LoadPending();
-		if (!TestEqual(TEXT("four plays"), RecordLoaded.Num(), 4))
-		{
-			return;
-		}
-		TestEqualSensitive(TEXT("oldest first"), RecordLoaded[0].RequestId, RecordIdEarly);
-		TestEqualSensitive(TEXT("then the late play"), RecordLoaded[1].RequestId, RecordIdLate);
-		TestEqualSensitive(TEXT("a tie sorts by request_id: a0"), RecordLoaded[2].RequestId, RecordIdTieA);
-		TestEqualSensitive(TEXT("a tie sorts by request_id: a1"), RecordLoaded[3].RequestId, RecordIdTieB);
-
-		const FSKKBPlayData& RecordReloaded = RecordLoaded[1];
-		TestEqual(TEXT("state"), static_cast<int32>(RecordReloaded.State),
-			static_cast<int32>(ESKKBPlayState::Queued));
-		TestEqual(TEXT("env"), static_cast<int32>(RecordReloaded.Environment),
-			static_cast<int32>(ESKKBRecordEnvironment::Dev));
-		TestEqualSensitive(TEXT("player_id"), RecordReloaded.PlayerId, FString(TEXT("Y2A3B4")));
-		TestEqual(TEXT("score"), RecordReloaded.Score, 1234);
-		TestEqual(TEXT("max_combo"), RecordReloaded.MaxCombo, 56);
-		TestTrue(TEXT("datetime"), RecordReloaded.PlayedAtUtc == FDateTime(2026, 7, 2, 12, 0, 0, 123));
-		TestTrue(TEXT("created_utc"), RecordReloaded.CreatedUtc == RecordTimeLate);
-		TestEqual(TEXT("attempts"), RecordReloaded.Attempts, 3);
-		TestEqualSensitive(TEXT("last_error"), RecordReloaded.LastError, FString(TEXT("previous timeout")));
-	});
-
-	It("writes UTF-8 without a BOM", [this]()
-	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000101");
-		FSKKBPlayData RecordPlay = RecordMakePlay(RecordId, FDateTime(2026, 7, 2, 12, 0, 0, 123));
-		RecordPlay.LastError = TEXT("\u63A5\u7D9A\u5931\u6557");
-		TestTrue(TEXT("saved"), RecordStore.SavePending(RecordPlay));
-
+		FRecordStore RecordStore(RecordRoot, RecordEnv);
+		TestTrue(TEXT("first"), RecordStore.SavePending(RecordPlay));
+		RecordPlay.LastError = TEXT("\u98db\u884c");
+		TestTrue(TEXT("second"), RecordStore.SavePending(RecordPlay));
+		TestFalse(TEXT("old gone"), Exists(TEXT(".1.json")));
 		TArray<uint8> RecordBytes;
-		TestTrue(TEXT("the file read for the BOM check"),
-			FFileHelper::LoadFileToArray(RecordBytes, *RecordPendingPath(RecordId)));
-		if (RecordBytes.Num() > 0)
-		{
-			TestEqual(TEXT("the first byte is {"), static_cast<int32>(RecordBytes[0]), static_cast<int32>('{'));
-		}
-		else
-		{
-			AddError(TEXT("the queue file is empty"));
-		}
-
-		const TArray<FSKKBPlayData> RecordLoaded = RecordStore.LoadPending();
-		if (TestEqual(TEXT("one play"), RecordLoaded.Num(), 1))
-		{
-			TestEqualSensitive(TEXT("the Japanese last_error round-trips"), RecordLoaded[0].LastError,
-				FString(TEXT("\u63A5\u7D9A\u5931\u6557")));
-		}
+		TestTrue(TEXT("raw"), FFileHelper::LoadFileToArray(RecordBytes, *Path(TEXT(".2.json")))
+			&& !RecordBytes.IsEmpty() && RecordBytes[0] == '{' && RecordBytes.Last() == '}');
+		auto RecordLoaded = RecordStore.LoadPending();
+		if (TestEqual(TEXT("one"), RecordLoaded.Num(), 1))
+			TestEqualSensitive(TEXT("unicode"), RecordLoaded[0].LastError, RecordPlay.LastError);
+		RecordPlay.RequestId = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower);
+		TestTrue(TEXT("fresh drop"), RecordStore.MoveToDropped(RecordPlay, TEXT("")));
+		TestTrue(TEXT("archive"), Exists(TEXT(".1.json"), true));
 	});
 
-	It("removes a pending play", [this]()
+	for (bool bRecordTorn : {true, false})
 	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordIdKeep = TEXT("00000000-0000-0000-0000-000000000201");
-		const FString RecordIdRemove = TEXT("00000000-0000-0000-0000-000000000202");
-		TestTrue(TEXT("keep saved"), RecordStore.SavePending(RecordMakePlay(RecordIdKeep, FDateTime(2026, 7, 2, 12, 0, 0, 100))));
-		TestTrue(TEXT("remove saved"), RecordStore.SavePending(RecordMakePlay(RecordIdRemove, FDateTime(2026, 7, 2, 12, 0, 0, 200))));
-
-		TestTrue(TEXT("removed"), RecordStore.RemovePending(RecordIdRemove));
-		TestFalse(TEXT("the pending file is gone"), IFileManager::Get().FileExists(*RecordPendingPath(RecordIdRemove)));
-
-		const TArray<FSKKBPlayData> RecordLoaded = RecordStore.LoadPending();
-		if (TestEqual(TEXT("one play is left"), RecordLoaded.Num(), 1))
+		It(bRecordTorn ? "recovers before a torn write" : "uses complete bytes after flush failure", [this, bRecordTorn]()
 		{
-			TestEqualSensitive(TEXT("the other play"), RecordLoaded[0].RequestId, RecordIdKeep);
-		}
+			FRecordStore RecordStore(RecordRoot, RecordEnv, RecordOps);
+			TestTrue(TEXT("initial"), RecordStore.SavePending(RecordPlay));
+			RecordPlay.Score++;
+			bRecordPartial = bRecordTorn;
+			bRecordFailWrite = true;
+			TestFalse(TEXT("failed"), RecordStore.SavePending(RecordPlay));
+			TestEqualSensitive(TEXT("no deletes"), RecordTrace, TEXT("pdW1!pdW2!"));
+			TestTrue(TEXT("first intact"), Exists(TEXT(".1.json")));
+			if (bRecordTorn)
+				Logs(TEXT("invalid queue file"), ELogVerbosity::Error, 1, [this]() { CheckLoad(50); });
+			else CheckLoad(51);
+		});
+	}
+
+	It("lists two versions and skips directories through the default operations", [this]()
+	{
+		const FString RecordOtherId = FGuid(0, 0, 0, 7).ToString(EGuidFormats::DigitsWithHyphensLower);
+		const FString RecordPendingDir = RecordRoot / TEXT("dev/pending");
+		TestTrue(TEXT("pending dir"), IFileManager::Get().MakeDirectory(*RecordPendingDir, true));
+		TestTrue(TEXT("nested dir"), IFileManager::Get().MakeDirectory(*(RecordPendingDir / TEXT("nested")), true));
+		TestTrue(TEXT("version-named dir"), IFileManager::Get().MakeDirectory(
+			*(RecordPendingDir / (RecordPlay.RequestId + TEXT(".3.json"))), true));
+		TestTrue(TEXT("first"), Write(Path(TEXT(".1.json")), Json(TEXT("queued"), TEXT("Y2A3B4"))));
+		TestTrue(TEXT("second"), Write(RecordPendingDir / (RecordOtherId + TEXT(".1.json")),
+			Json(TEXT("queued"), TEXT("Y2A3B5")).Replace(*RecordPlay.RequestId, *RecordOtherId)));
+		FSKKBRecordLogCapture RecordCapture;
+		auto RecordLoaded = FRecordStore(RecordRoot, RecordEnv).LoadPending();
+		TestEqual(TEXT("two plays"), RecordLoaded.Num(), 2);
+		TestEqual(TEXT("no unreadable warning"), RecordCapture.Count(ELogVerbosity::Warning, TEXT("Cannot read version")), 0);
+		TestEqual(TEXT("no error"), RecordCapture.Count(ELogVerbosity::Error, TEXT("Cannot")), 0);
 	});
 
-	It("moves a rejected play to dropped", [this]()
+	It("treats a missing directory as empty through the default operations", [this]()
 	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000301");
-		FSKKBPlayData RecordPlay = RecordMakePlay(RecordId, FDateTime(2026, 7, 2, 12, 0, 0, 123));
-		RecordPlay.State = ESKKBPlayState::Queued;
-		RecordPlay.PlayerId = TEXT("X2A3B4");
-		TestTrue(TEXT("saved"), RecordStore.SavePending(RecordPlay));
-
-		TestTrue(TEXT("moved"), RecordStore.MoveToDropped(RecordPlay, TEXT("player code already used")));
-		TestFalse(TEXT("the pending file is gone"), IFileManager::Get().FileExists(*RecordPendingPath(RecordId)));
-		TestTrue(TEXT("the dropped file is there"), IFileManager::Get().FileExists(*RecordDroppedPath(RecordId)));
-
-		const TSharedPtr<FJsonObject> RecordDropped = RecordParseJsonFile(RecordDroppedPath(RecordId));
-		if (TestNotNull(TEXT("the dropped file parses"), RecordDropped.Get()))
-		{
-			FString RecordServerError;
-			TestTrue(TEXT("server_error is there"),
-				RecordDropped->TryGetStringField(TEXT("server_error"), RecordServerError));
-			TestEqualSensitive(TEXT("server_error"), RecordServerError, FString(TEXT("player code already used")));
-			FString RecordDroppedUtcText;
-			FDateTime RecordDroppedUtc;
-			TestTrue(TEXT("dropped_utc is there"),
-				RecordDropped->TryGetStringField(TEXT("dropped_utc"), RecordDroppedUtcText));
-			TestTrue(TEXT("dropped_utc is ISO 8601"), FDateTime::ParseIso8601(*RecordDroppedUtcText, RecordDroppedUtc));
-			FString RecordStateText;
-			TestTrue(TEXT("state is there"), RecordDropped->TryGetStringField(TEXT("state"), RecordStateText));
-			TestEqualSensitive(TEXT("state is still queued"), RecordStateText, FString(TEXT("queued")));
-		}
-		TestEqual(TEXT("the queue is empty"), RecordStore.LoadPending().Num(), 0);
+		FSKKBRecordLogCapture RecordCapture;
+		TestTrue(TEXT("empty pending"), FRecordStore(RecordRoot, RecordEnv).LoadPending().IsEmpty());
+		TSet<FString> RecordCodes;
+		TestTrue(TEXT("empty history"), FRecordStore(RecordRoot, RecordEnv).LoadIssuedCodes(RecordCodes)
+			&& RecordCodes.IsEmpty());
+		TestEqual(TEXT("no error"), RecordCapture.Count(ELogVerbosity::Error, TEXT("Cannot")), 0);
 	});
 
-	It("keeps the pending file when the delete fails, and recovers it later", [this]()
+	It("retries cleanup after a successful save", [this]()
 	{
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000401");
-		FSKKBPlayData RecordPlay = RecordMakePlay(RecordId, FDateTime(2026, 7, 2, 12, 0, 0, 123));
-		RecordPlay.State = ESKKBPlayState::Queued;
-		RecordPlay.PlayerId = TEXT("X2A3B4");
-
-		FSKKBRecordFileOps RecordOps;
-		RecordOps.Delete = [](const FString&) { return false; };
-		FSKKBRecordQueue RecordFailingStore(RecordTestRoot, ESKKBRecordEnvironment::Dev, MoveTemp(RecordOps));
-		TestTrue(TEXT("saved"), RecordFailingStore.SavePending(RecordPlay));
-		TestTrue(TEXT("the dropped file was written"), RecordFailingStore.MoveToDropped(RecordPlay, TEXT("rejected")));
-		TestTrue(TEXT("the dropped file is there"), IFileManager::Get().FileExists(*RecordDroppedPath(RecordId)));
-		TestTrue(TEXT("the pending file is still there"), IFileManager::Get().FileExists(*RecordPendingPath(RecordId)));
-
-		FSKKBRecordQueue RecordRecoverStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		TestEqual(TEXT("a play that is already dropped is not returned"), RecordRecoverStore.LoadPending().Num(), 0);
-		TestFalse(TEXT("the pending file is removed on load"),
-			IFileManager::Get().FileExists(*RecordPendingPath(RecordId)));
+		Seed(1, Json());
+		RecordStop = 1;
+		RecordPlay.Score++;
+		Logs(TEXT("Cannot delete"), ELogVerbosity::Warning, 1, [this]()
+		{
+			TestTrue(TEXT("saved"), FRecordStore(RecordRoot, RecordEnv, RecordOps).SavePending(RecordPlay));
+		});
+		RecordStop = 0;
+		CheckLoad(51);
+		TestEqualSensitive(TEXT("order"), RecordTrace, TEXT("pdW2!D1pdD1"));
 	});
 
-	It("keeps the old file when the replace fails", [this]()
+	It("verifies siblings before removing acknowledged code", [this]()
 	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000501");
-		FSKKBPlayData RecordOriginal = RecordMakePlay(RecordId, FDateTime(2026, 7, 2, 12, 0, 0, 123));
-		TestTrue(TEXT("the original saved"), RecordStore.SavePending(RecordOriginal));
-		const FString RecordOriginalText = RecordReadFile(RecordPendingPath(RecordId));
-
-		FSKKBRecordFileOps RecordOps;
-		RecordOps.Replace = [](const FString&, const FString&) { return false; };
-		FSKKBRecordQueue RecordFailingStore(RecordTestRoot, ESKKBRecordEnvironment::Dev, MoveTemp(RecordOps));
-		FSKKBPlayData RecordChanged = RecordOriginal;
-		RecordChanged.State = ESKKBPlayState::Queued;
-		RecordChanged.PlayerId = TEXT("X2A3B4");
-		RecordChanged.Score = 999;
-		TestFalse(TEXT("the second save fails"), RecordFailingStore.SavePending(RecordChanged));
-
-		TestEqualSensitive(TEXT("the old file is unchanged"), RecordReadFile(RecordPendingPath(RecordId)), RecordOriginalText);
-		// The temp must survive a failed replace: on a platform whose move is not atomic the final file can be gone.
-		TestTrue(TEXT("the tmp is kept"), IFileManager::Get().FileExists(*(RecordPendingPath(RecordId) + TEXT(".tmp"))));
-
-		FSKKBRecordQueue RecordReadStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const TArray<FSKKBPlayData> RecordLoaded = RecordReadStore.LoadPending();
-		if (TestEqual(TEXT("the old play loads"), RecordLoaded.Num(), 1))
-		{
-			TestEqual(TEXT("the old score"), RecordLoaded[0].Score, 1234);
-			TestEqual(TEXT("the old state"), static_cast<int32>(RecordLoaded[0].State),
-				static_cast<int32>(ESKKBPlayState::Submitting));
-		}
-		TestFalse(TEXT("the stale tmp is deleted next to its json"),
-			IFileManager::Get().FileExists(*(RecordPendingPath(RecordId) + TEXT(".tmp"))));
+		Seed(1, Json());
+		Seed(2, Json());
+		TestTrue(TEXT("retired"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done()) == FRecordResult::Retired);
+		TestTrue(TEXT("confirmed"), RecordWritten.Contains(TEXT("\"player_id\":\"4K7M2P\"")));
+		TestEqualSensitive(TEXT("order"), RecordTrace, TEXT("pdW3!pdD1D2pD3"));
+		TestFalse(TEXT("empty"), Exists(TEXT(".1.json")) || Exists(TEXT(".2.json")) || Exists(TEXT(".3.json")));
 	});
 
-	It("promotes a lone tmp file", [this]()
+	for (int32 RecordAt = 1; RecordAt <= 4; ++RecordAt)
 	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000601");
-		TestTrue(TEXT("saved"), RecordStore.SavePending(RecordMakePlay(RecordId, FDateTime(2026, 7, 2, 12, 0, 0, 123))));
-		const FString RecordJsonPath = RecordPendingPath(RecordId);
-		const FString RecordTempPath = RecordJsonPath + TEXT(".tmp");
-		TestTrue(TEXT("the json was renamed to tmp"), IFileManager::Get().Move(*RecordTempPath, *RecordJsonPath));
-
-		const TArray<FSKKBPlayData> RecordLoaded = RecordStore.LoadPending();
-		if (TestEqual(TEXT("one play"), RecordLoaded.Num(), 1))
+		It(FString::Printf(TEXT("restarts after delete failure %d"), RecordAt), [this, RecordAt]()
 		{
-			TestEqualSensitive(TEXT("the id"), RecordLoaded[0].RequestId, RecordId);
-		}
-		TestTrue(TEXT("the json now exists"), IFileManager::Get().FileExists(*RecordJsonPath));
-		TestFalse(TEXT("the tmp is gone"), IFileManager::Get().FileExists(*RecordTempPath));
-	});
-
-	It("drops a tmp file next to its json", [this]()
-	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000701");
-		FSKKBPlayData RecordPlay = RecordMakePlay(RecordId, FDateTime(2026, 7, 2, 12, 0, 0, 123));
-		RecordPlay.Score = 1234;
-		TestTrue(TEXT("saved"), RecordStore.SavePending(RecordPlay));
-		const FString RecordTempPath = RecordPendingPath(RecordId) + TEXT(".tmp");
-		TestTrue(TEXT("a different valid tmp was written"), RecordWriteFile(RecordTempPath,
-			RecordQueueJson(RecordId, TEXT("dev"), TEXT("submitting"), FString(), TEXT("2026-07-02T12:00:00.123Z"),
-				TEXT("2026-07-02T12:00:00.123Z"), TEXT("999"), TEXT("56"))));
-
-		const TArray<FSKKBPlayData> RecordLoaded = RecordStore.LoadPending();
-		if (TestEqual(TEXT("one play"), RecordLoaded.Num(), 1))
-		{
-			TestEqual(TEXT("the json content wins"), RecordLoaded[0].Score, 1234);
-		}
-		TestFalse(TEXT("the tmp is gone"), IFileManager::Get().FileExists(*RecordTempPath));
-		TestTrue(TEXT("the json is still there"), IFileManager::Get().FileExists(*RecordPendingPath(RecordId)));
-	});
-
-	It("skips bad files with one error each and keeps them", [this]()
-	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordIdGood = TEXT("10000000-0000-0000-0000-000000000001");
-		TestTrue(TEXT("the good play saved"),
-			RecordStore.SavePending(RecordMakePlay(RecordIdGood, FDateTime(2026, 7, 2, 12, 0, 0, 100))));
-
-		const FString RecordIdBadJson = TEXT("10000000-0000-0000-0000-000000000002");
-		TestTrue(TEXT("the bad JSON was written"), RecordWriteFile(RecordPendingPath(RecordIdBadJson), TEXT("{not json")));
-
-		const FString RecordIdEmpty = TEXT("10000000-0000-0000-0000-000000000003");
-		TestTrue(TEXT("the empty request_id was written"),
-			RecordWriteFile(RecordPendingPath(RecordIdEmpty), RecordQueueJson(TEXT(""))));
-
-		const FString RecordIdMismatch = TEXT("10000000-0000-0000-0000-000000000004");
-		TestTrue(TEXT("the mismatched request_id was written"), RecordWriteFile(RecordPendingPath(RecordIdMismatch),
-			RecordQueueJson(TEXT("10000000-0000-0000-0000-0000000000ff"))));
-
-		const FString RecordIdEnv = TEXT("10000000-0000-0000-0000-000000000005");
-		TestTrue(TEXT("the prod env was written"),
-			RecordWriteFile(RecordPendingPath(RecordIdEnv), RecordQueueJson(RecordIdEnv, TEXT("prod"))));
-
-		const FString RecordIdDate = TEXT("10000000-0000-0000-0000-000000000006");
-		TestTrue(TEXT("the bad date was written"), RecordWriteFile(RecordPendingPath(RecordIdDate),
-			RecordQueueJson(RecordIdDate, TEXT("dev"), TEXT("submitting"), FString(), TEXT("not-a-date"))));
-
-		const FString RecordIdCode = TEXT("10000000-0000-0000-0000-000000000007");
-		TestTrue(TEXT("the invalid code was written"), RecordWriteFile(RecordPendingPath(RecordIdCode),
-			RecordQueueJson(RecordIdCode, TEXT("dev"), TEXT("queued"), TEXT("A2B3C4"))));
-
-		const FString RecordIdPlayer = TEXT("10000000-0000-0000-0000-000000000008");
-		TestTrue(TEXT("the submitting play with a code was written"), RecordWriteFile(RecordPendingPath(RecordIdPlayer),
-			RecordQueueJson(RecordIdPlayer, TEXT("dev"), TEXT("submitting"), TEXT("X2A3B4"))));
-
-		const FString RecordIdScoreString = TEXT("10000000-0000-0000-0000-000000000009");
-		TestTrue(TEXT("the string score was written"), RecordWriteFile(RecordPendingPath(RecordIdScoreString),
-			RecordQueueJson(RecordIdScoreString, TEXT("dev"), TEXT("submitting"), FString(),
-				TEXT("2026-07-02T12:00:00.123Z"), TEXT("2026-07-02T12:00:00.123Z"), TEXT("\"50\""), TEXT("10"))));
-
-		const FString RecordIdScoreBool = TEXT("10000000-0000-0000-0000-00000000000a");
-		TestTrue(TEXT("the boolean score was written"), RecordWriteFile(RecordPendingPath(RecordIdScoreBool),
-			RecordQueueJson(RecordIdScoreBool, TEXT("dev"), TEXT("submitting"), FString(),
-				TEXT("2026-07-02T12:00:00.123Z"), TEXT("2026-07-02T12:00:00.123Z"), TEXT("true"), TEXT("10"))));
-
-		const FString RecordIdScoreDecimal = TEXT("10000000-0000-0000-0000-00000000000b");
-		TestTrue(TEXT("the decimal score was written"), RecordWriteFile(RecordPendingPath(RecordIdScoreDecimal),
-			RecordQueueJson(RecordIdScoreDecimal, TEXT("dev"), TEXT("submitting"), FString(),
-				TEXT("2026-07-02T12:00:00.123Z"), TEXT("2026-07-02T12:00:00.123Z"), TEXT("50.5"), TEXT("10"))));
-
-		const FString RecordIdMaxComboExponent = TEXT("10000000-0000-0000-0000-00000000000c");
-		TestTrue(TEXT("the exponent max_combo was written"), RecordWriteFile(RecordPendingPath(RecordIdMaxComboExponent),
-			RecordQueueJson(RecordIdMaxComboExponent, TEXT("dev"), TEXT("submitting"), FString(),
-				TEXT("2026-07-02T12:00:00.123Z"), TEXT("2026-07-02T12:00:00.123Z"), TEXT("100"), TEXT("5e1"))));
-
-		// Eleven bad files, one Error each. The declaration only pins the count and the levels cannot be told
-		// apart there; the capture asserts both the count and the level.
-		AddExpectedErrorPlain(TEXT("Skipping invalid queue file"), EAutomationExpectedErrorFlags::Contains, 11);
-		{
-			FSKKBRecordLogCapture RecordCapture;
-			const TArray<FSKKBPlayData> RecordLoaded = RecordStore.LoadPending();
-			if (TestEqual(TEXT("only the good file is returned"), RecordLoaded.Num(), 1))
+			for (int32 RecordI = 1; RecordI <= 3; ++RecordI) Seed(RecordI, Json());
+			RecordStop = RecordAt;
+			Logs(TEXT("Cannot delete"), ELogVerbosity::Warning, 1, [this]()
 			{
-				TestEqualSensitive(TEXT("the good id"), RecordLoaded[0].RequestId, RecordIdGood);
-			}
-			TestEqual(TEXT("eleven errors"),
-				RecordCapture.Count(ELogVerbosity::Error, TEXT("Skipping invalid queue file")), 11);
-			TestEqual(TEXT("no warnings"),
-				RecordCapture.Count(ELogVerbosity::Warning, TEXT("Skipping invalid queue file")), 0);
-			TestEqual(TEXT("one error for the bad JSON"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdBadJson + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the empty request_id"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdEmpty + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the mismatched request_id"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdMismatch + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the wrong env"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdEnv + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the bad date"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdDate + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the invalid code"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdCode + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the submitting play with a code"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdPlayer + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the string score"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdScoreString + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the boolean score"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdScoreBool + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the decimal score"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdScoreDecimal + TEXT(".json"))), 1);
-			TestEqual(TEXT("one error for the exponent max_combo"),
-				RecordCapture.Count(ELogVerbosity::Error, *(RecordIdMaxComboExponent + TEXT(".json"))), 1);
-		}
+				TestTrue(TEXT("marker"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done()) == FRecordResult::MarkerKept);
+			});
+			TestEqualSensitive(TEXT("stops"), RecordTrace, FString(TEXT("pdW4!pdD1D2D3pD4")).Left(7 + 2*RecordAt + (RecordAt == 4)));
+			RecordStop = 0;
+			FRecordStore RecordRestart(RecordRoot, RecordEnv, RecordOps);
+			TSet<FString> RecordCodes;
+			TestTrue(TEXT("protected"), RecordRestart.LoadIssuedCodes(RecordCodes) && RecordCodes.Contains(TEXT("4K7M2P")));
+			TestTrue(TEXT("retired"), RecordRestart.LoadPending().IsEmpty() && !Exists(TEXT(".4.json")));
+		});
+	}
 
-		TArray<FString> RecordBadPaths;
-		RecordBadPaths.Add(RecordPendingPath(RecordIdBadJson));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdEmpty));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdMismatch));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdEnv));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdDate));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdCode));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdPlayer));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdScoreString));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdScoreBool));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdScoreDecimal));
-		RecordBadPaths.Add(RecordPendingPath(RecordIdMaxComboExponent));
-		for (const FString& RecordBadPath : RecordBadPaths)
+	It("cleans even without a marker and protects the newest code on failure", [this]()
+	{
+		Seed(1, Json());
+		bRecordPartial = true;
+		TestTrue(TEXT("retired"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done()) == FRecordResult::Retired);
+		TestFalse(TEXT("empty"), Exists(TEXT(".1.json")) || Exists(TEXT(".2.json")));
+		RecordTrace.Reset();
+		Seed(1, Json());
+		Seed(2, Json(TEXT("queued"), TEXT("Y2A3B4")));
+		RecordStop = 1;
+		Logs(TEXT("Cannot delete"), ELogVerbosity::Warning, 1, [this]()
 		{
-			TestTrue(*FString::Printf(TEXT("%s is kept"), *FPaths::GetCleanFilename(RecordBadPath)),
-				IFileManager::Get().FileExists(*RecordBadPath));
-		}
-	});
-
-	It("deletes a done file without returning it", [this]()
-	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000801");
-		TestTrue(TEXT("the done file was written"), RecordWriteFile(RecordPendingPath(RecordId),
-			RecordQueueJson(RecordId, TEXT("dev"), TEXT("done"), TEXT("Y2A3B4"))));
-
-		TestEqual(TEXT("a done play is not returned"), RecordStore.LoadPending().Num(), 0);
-		TestFalse(TEXT("the done file is deleted"), IFileManager::Get().FileExists(*RecordPendingPath(RecordId)));
-	});
-
-	It("loads issued codes from the history and the queue", [this]()
-	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		TestTrue(TEXT("the first code appended"), RecordStore.AppendIssuedCode(TEXT("X2A3B4")));
-		TestTrue(TEXT("the second code appended"), RecordStore.AppendIssuedCode(TEXT("Y9Z8W7")));
-
-		const FString RecordIdQueued = TEXT("00000000-0000-0000-0000-000000000901");
-		FSKKBPlayData RecordQueued = RecordMakePlay(RecordIdQueued, FDateTime(2026, 7, 2, 12, 0, 0, 100));
-		RecordQueued.State = ESKKBPlayState::Queued;
-		RecordQueued.PlayerId = TEXT("X2C3D4");
-		TestTrue(TEXT("the queued play saved"), RecordStore.SavePending(RecordQueued));
-
-		const FString RecordIdDropped = TEXT("00000000-0000-0000-0000-000000000902");
-		FSKKBPlayData RecordDropped = RecordMakePlay(RecordIdDropped, FDateTime(2026, 7, 2, 12, 0, 0, 200));
-		RecordDropped.State = ESKKBPlayState::Queued;
-		RecordDropped.PlayerId = TEXT("Y2E3F4");
-		TestTrue(TEXT("the dropped play saved"), RecordStore.SavePending(RecordDropped));
-		TestTrue(TEXT("the dropped play moved"), RecordStore.MoveToDropped(RecordDropped, TEXT("rejected")));
-
-		const TSet<FString> RecordCodes = RecordStore.LoadIssuedCodes();
-		TestTrue(TEXT("the first history code"), RecordCodes.Contains(TEXT("X2A3B4")));
-		TestTrue(TEXT("the second history code"), RecordCodes.Contains(TEXT("Y9Z8W7")));
-		TestTrue(TEXT("the queued code"), RecordCodes.Contains(TEXT("X2C3D4")));
-		TestTrue(TEXT("the dropped code"), RecordCodes.Contains(TEXT("Y2E3F4")));
-		TestEqual(TEXT("four codes"), RecordCodes.Num(), 4);
-	});
-
-	It("keeps dev and prod apart", [this]()
-	{
-		FSKKBRecordQueue RecordDevStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		FSKKBRecordQueue RecordProdStore(RecordTestRoot, ESKKBRecordEnvironment::Prod);
-		const FString RecordIdDev = TEXT("00000000-0000-0000-0000-000000000a01");
-		const FString RecordIdProd = TEXT("00000000-0000-0000-0000-000000000a02");
-
-		FSKKBPlayData RecordDevPlay = RecordMakePlay(RecordIdDev, FDateTime(2026, 7, 2, 12, 0, 0, 100));
-		RecordDevPlay.State = ESKKBPlayState::Queued;
-		RecordDevPlay.PlayerId = TEXT("X2A3B4");
-		FSKKBPlayData RecordProdPlay = RecordMakePlay(RecordIdProd, FDateTime(2026, 7, 2, 12, 0, 0, 200));
-		RecordProdPlay.Environment = ESKKBRecordEnvironment::Prod;
-		RecordProdPlay.State = ESKKBPlayState::Queued;
-		RecordProdPlay.PlayerId = TEXT("Y2A3B4");
-		TestTrue(TEXT("the dev play saved"), RecordDevStore.SavePending(RecordDevPlay));
-		TestTrue(TEXT("the prod play saved"), RecordProdStore.SavePending(RecordProdPlay));
-
-		const TArray<FSKKBPlayData> RecordDevLoaded = RecordDevStore.LoadPending();
-		if (TestEqual(TEXT("the dev queue has one play"), RecordDevLoaded.Num(), 1))
+			TestTrue(TEXT("risk"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done()) == FRecordResult::AtRisk);
+		});
+		TestEqualSensitive(TEXT("stop"), RecordTrace, TEXT("pdW3!pdD1"));
+		RecordStop = 0;
+		Logs(TEXT("invalid queue file"), ELogVerbosity::Error, 1, [this]()
 		{
-			TestEqualSensitive(TEXT("the dev id"), RecordDevLoaded[0].RequestId, RecordIdDev);
-		}
-		const TArray<FSKKBPlayData> RecordProdLoaded = RecordProdStore.LoadPending();
-		if (TestEqual(TEXT("the prod queue has one play"), RecordProdLoaded.Num(), 1))
-		{
-			TestEqualSensitive(TEXT("the prod id"), RecordProdLoaded[0].RequestId, RecordIdProd);
-		}
-		TestFalse(TEXT("prod does not see the dev code"), RecordProdStore.LoadIssuedCodes().Contains(TEXT("X2A3B4")));
-		TestFalse(TEXT("dev does not see the prod code"), RecordDevStore.LoadIssuedCodes().Contains(TEXT("Y2A3B4")));
+			auto RecordLoaded = FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadPending();
+			if (TestEqual(TEXT("one"), RecordLoaded.Num(), 1))
+				TestEqualSensitive(TEXT("same code"), RecordLoaded[0].PlayerId, TEXT("Y2A3B4"));
+		});
 	});
 
-	It("retires a done marker and its stale temp together", [this]()
+	It("accepts a complete marker despite write failure", [this]()
 	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000b01");
-		TestTrue(TEXT("the done marker was written"), RecordWriteFile(RecordPendingPath(RecordId),
-			RecordQueueJson(RecordId, TEXT("dev"), TEXT("done"), TEXT("Y2A3B4"))));
-		const FString RecordTempPath = RecordPendingPath(RecordId) + TEXT(".tmp");
-		TestTrue(TEXT("the stale temp was written"), RecordWriteFile(RecordTempPath,
-			RecordQueueJson(RecordId, TEXT("dev"), TEXT("submitting"))));
-
-		// The stale submitting temp must not become an orphan that a later load promotes.
-		TestEqual(TEXT("nothing is returned"), RecordStore.LoadPending().Num(), 0);
-		TestFalse(TEXT("the marker is gone"), IFileManager::Get().FileExists(*RecordPendingPath(RecordId)));
-		TestFalse(TEXT("the stale temp is gone"), IFileManager::Get().FileExists(*RecordTempPath));
+		Seed(1, Json());
+		bRecordFailWrite = true;
+		RecordStop = 1;
+		Logs(TEXT("Cannot delete"), ELogVerbosity::Warning, 1, [this]()
+		{
+			TestTrue(TEXT("kept"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done()) == FRecordResult::MarkerKept);
+		});
+		RecordStop = 0;
+		TestTrue(TEXT("terminal"), FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadPending().IsEmpty());
+		TestEqualSensitive(TEXT("order"), RecordTrace, TEXT("pdW2!pdD1pdD1pD2"));
 	});
 
-	It("keeps a done marker while its stale temp cannot be deleted", [this]()
+	It("done beats higher queued and blocks saving", [this]()
 	{
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000b02");
-		const FString RecordMarkerPath = RecordPendingPath(RecordId);
-		const FString RecordTempPath = RecordMarkerPath + TEXT(".tmp");
-		TestTrue(TEXT("the done marker was written"), RecordWriteFile(RecordMarkerPath,
-			RecordQueueJson(RecordId, TEXT("dev"), TEXT("done"), TEXT("Y2A3B4"))));
-		TestTrue(TEXT("the stale temp was written"), RecordWriteFile(RecordTempPath,
-			RecordQueueJson(RecordId, TEXT("dev"), TEXT("submitting"))));
-
-		FSKKBRecordFileOps RecordOps;
-		RecordOps.Delete = [RecordTempPath](const FString& RecordPath)
+		Seed(2, Json(TEXT("done"), TEXT("Y2A3B4")));
+		Seed(5, Json(TEXT("queued"), TEXT("Y2A3B5")));
+		FRecordStore RecordStore(RecordRoot, RecordEnv, RecordOps);
+		Logs(TEXT("terminal"), ELogVerbosity::Warning, 1, [&]()
 		{
-			return RecordPath != RecordTempPath;
+			TestFalse(TEXT("refused"), RecordStore.SavePending(RecordPlay));
+		});
+		TestTrue(TEXT("terminal"), RecordStore.LoadPending().IsEmpty());
+		TestEqualSensitive(TEXT("order"), RecordTrace, TEXT("pdpdD5pD2"));
+	});
+
+	It("refuses saving beside a valid archive", [this]()
+	{
+		TestTrue(TEXT("archive"), FRecordStore(RecordRoot, RecordEnv).MoveToDropped(RecordPlay, TEXT("bad")));
+		Seed(2, Json());
+		Logs(TEXT("terminal"), ELogVerbosity::Warning, 1, [this]()
+		{
+			TestFalse(TEXT("refused"), FRecordStore(RecordRoot, RecordEnv, RecordOps).SavePending(RecordPlay));
+		});
+		TestEqualSensitive(TEXT("scan only"), RecordTrace, TEXT("pd"));
+		TestTrue(TEXT("archive kept"), Exists(TEXT(".1.json"), true));
+		TestTrue(TEXT("pending kept"), Exists(TEXT(".2.json")));
+	});
+
+	It("archives rejection before cleaning pending and retries after restart", [this]()
+	{
+		FRecordStore RecordStore(RecordRoot, RecordEnv, RecordOps);
+		Seed(1, Json());
+		bRecordPartial = true;
+		TestFalse(TEXT("failed"), RecordStore.MoveToDropped(RecordPlay, TEXT("bad")));
+		TestTrue(TEXT("intact"), Exists(TEXT(".1.json")));
+		bRecordPartial = false;
+		RecordStop = 1;
+		Logs(TEXT("Cannot delete"), ELogVerbosity::Warning, 1, [&]()
+		{
+			TestTrue(TEXT("saved"), RecordStore.MoveToDropped(RecordPlay, TEXT("")));
+		});
+		TestTrue(TEXT("fields"), RecordWritten.Contains(TEXT("\"server_error\":\"\"")) && RecordWritten.Contains(TEXT("dropped_utc")));
+		TestEqualSensitive(TEXT("order"), RecordTrace, TEXT("pdW2!pdW3!D1"));
+		RecordStop = 0;
+		TestTrue(TEXT("terminal"), FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadPending().IsEmpty());
+		TestTrue(TEXT("archive kept"), Exists(TEXT(".3.json"), true) && !Exists(TEXT(".1.json")));
+	});
+
+	It("requires archive fields and shares numbering", [this]()
+	{
+		Seed(1, Json());
+		FRecordStore RecordStore(RecordRoot, RecordEnv);
+		TestTrue(TEXT("drop"), RecordStore.MoveToDropped(RecordPlay, TEXT("bad")));
+		TestTrue(TEXT("second"), Exists(TEXT(".2.json"), true) && !Exists(TEXT(".1.json")));
+		TestTrue(TEXT("ordinary"), Write(Path(TEXT(".2.json"), true), Json()));
+		Seed(1, Json());
+		Logs(TEXT("invalid queue file"), ELogVerbosity::Error, 1, [this]() { CheckLoad(50); });
+	});
+
+	It("counts torn unknown failed and preexisting numeric versions", [this]()
+	{
+		Seed(1, Json());
+		Seed(2, TEXT("{"));
+		FRecordStore RecordStore(RecordRoot, RecordEnv, RecordOps);
+		TestTrue(TEXT("third"), RecordStore.SavePending(RecordPlay) && Exists(TEXT(".3.json")));
+		RecordUnreadable = Path(TEXT(".3.json"));
+		TestTrue(TEXT("fourth"), FRecordStore(RecordRoot, RecordEnv, RecordOps).SavePending(RecordPlay) && Exists(TEXT(".4.json")));
+		TestTrue(TEXT("unknown kept"), Exists(TEXT(".3.json")));
+		Seed(9, Json());
+		Seed(10, Json());
+		TestTrue(TEXT("eleven"), FRecordStore(RecordRoot, RecordEnv).SavePending(RecordPlay) && Exists(TEXT(".11.json")));
+		RecordTrace.Reset();
+		TestTrue(TEXT("limit"), Write(Path(TEXT(".999999999999999999.json")), Json()));
+		Logs(TEXT("sequence exhausted"), ELogVerbosity::Error, 1, [&]()
+		{
+			TestFalse(TEXT("overflow"), RecordStore.SavePending(RecordPlay));
+		});
+		TestEqualSensitive(TEXT("scan only"), RecordTrace, TEXT("pd"));
+	});
+
+	It("ignores nonversions and reports legacy names together", [this]()
+	{
+		for (const TCHAR* RecordSuffix : {TEXT(".01.json"), TEXT(".0.json"), TEXT(".-1.json"), TEXT(".+1.json"),
+			TEXT(".x.json"), TEXT(".1000000000000000000.json"), TEXT(".1.json.bak"), TEXT(".json"),
+			TEXT(".json.tmp"), TEXT(".json.new")})
+			TestTrue(TEXT("fixture"), Write(Path(RecordSuffix), Json()));
+		TestTrue(TEXT("uppercase"), Write(Path(TEXT(".8.json")).Replace(*RecordPlay.RequestId, *RecordPlay.RequestId.ToUpper()), Json()));
+		TestTrue(TEXT("dots"), Write(Path(TEXT(".1.json")).Replace(*RecordPlay.RequestId, TEXT("a.b")),
+			Json().Replace(*RecordPlay.RequestId, TEXT("a.b"))));
+		// Fix the listing order so the bare .json cannot match a longer name by prefix.
+		auto RecordList = RecordOps.List;
+		RecordOps.List = [RecordList](const FString& RecordDir, TArray<FString>& RecordNames)
+		{
+			if (!RecordList(RecordDir, RecordNames)) return false;
+			RecordNames.Sort();
+			return true;
 		};
-		FSKKBRecordQueue RecordFailingStore(RecordTestRoot, ESKKBRecordEnvironment::Dev, MoveTemp(RecordOps));
-		TestEqual(TEXT("nothing is returned while the temp cannot be deleted"),
-			RecordFailingStore.LoadPending().Num(), 0);
-		TestTrue(TEXT("the marker is kept"), IFileManager::Get().FileExists(*RecordMarkerPath));
-		TestTrue(TEXT("the temp is kept"), IFileManager::Get().FileExists(*RecordTempPath));
-
-		// Once the temp can be deleted, the marker goes with it and the play is still not returned.
-		FSKKBRecordQueue RecordRecoverStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		TestEqual(TEXT("still nothing returned"), RecordRecoverStore.LoadPending().Num(), 0);
-		TestFalse(TEXT("the marker is gone now"), IFileManager::Get().FileExists(*RecordMarkerPath));
-		TestFalse(TEXT("the temp is gone now"), IFileManager::Get().FileExists(*RecordTempPath));
-	});
-
-	It("defers a play whose temp promotion failed and returns it on retry", [this]()
-	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000b03");
-		TestTrue(TEXT("saved"),
-			RecordStore.SavePending(RecordMakePlay(RecordId, FDateTime(2026, 7, 2, 12, 0, 0, 123))));
-		const FString RecordJsonPath = RecordPendingPath(RecordId);
-		const FString RecordTempPath = RecordJsonPath + TEXT(".tmp");
-		TestTrue(TEXT("the json was renamed to tmp"), IFileManager::Get().Move(*RecordTempPath, *RecordJsonPath));
-
-		FSKKBRecordFileOps RecordOps;
-		RecordOps.Replace = [](const FString&, const FString&) { return false; };
-		FSKKBRecordQueue RecordFailingStore(RecordTestRoot, ESKKBRecordEnvironment::Dev, MoveTemp(RecordOps));
-		TestEqual(TEXT("not returned while the promotion fails"), RecordFailingStore.LoadPending().Num(), 0);
-		TestTrue(TEXT("the temp is kept"), IFileManager::Get().FileExists(*RecordTempPath));
-		TestFalse(TEXT("there is no json yet"), IFileManager::Get().FileExists(*RecordJsonPath));
-
-		FSKKBRecordQueue RecordRetryStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const TArray<FSKKBPlayData> RecordLoaded = RecordRetryStore.LoadPending();
-		if (TestEqual(TEXT("the retry returns the play"), RecordLoaded.Num(), 1))
 		{
-			TestEqualSensitive(TEXT("the id"), RecordLoaded[0].RequestId, RecordId);
-		}
-		TestTrue(TEXT("the json exists after the retry"), IFileManager::Get().FileExists(*RecordJsonPath));
-		TestFalse(TEXT("the temp is gone after the retry"), IFileManager::Get().FileExists(*RecordTempPath));
-	});
-
-	It("a removal or save after a failed promotion retires the recovery temp", [this]()
-	{
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const FString RecordIdRemove = TEXT("00000000-0000-0000-0000-000000000b04");
-		TestTrue(TEXT("the play to remove saved"), RecordStore.SavePending(
-			RecordMakePlay(RecordIdRemove, FDateTime(2026, 7, 2, 12, 0, 0, 100))));
-		const FString RecordRemoveJsonPath = RecordPendingPath(RecordIdRemove);
-		const FString RecordRemoveTempPath = RecordRemoveJsonPath + TEXT(".tmp");
-		TestTrue(TEXT("the json was renamed to tmp"),
-			IFileManager::Get().Move(*RecordRemoveTempPath, *RecordRemoveJsonPath));
-
-		FSKKBRecordFileOps RecordRemoveOps;
-		RecordRemoveOps.Replace = [](const FString&, const FString&) { return false; };
-		FSKKBRecordQueue RecordRemoveFailingStore(RecordTestRoot, ESKKBRecordEnvironment::Dev,
-			MoveTemp(RecordRemoveOps));
-		TestEqual(TEXT("not returned while the promotion fails"), RecordRemoveFailingStore.LoadPending().Num(), 0);
-
-		FSKKBRecordQueue RecordRemovalStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		TestTrue(TEXT("the removal succeeds"), RecordRemovalStore.RemovePending(RecordIdRemove));
-		TestFalse(TEXT("the recovery temp is retired"), IFileManager::Get().FileExists(*RecordRemoveTempPath));
-		TestEqual(TEXT("nothing is left to load"), RecordRemovalStore.LoadPending().Num(), 0);
-
-		const FString RecordIdSave = TEXT("00000000-0000-0000-0000-000000000b05");
-		TestTrue(TEXT("the play to save again saved"), RecordStore.SavePending(
-			RecordMakePlay(RecordIdSave, FDateTime(2026, 7, 2, 12, 0, 0, 200))));
-		const FString RecordSaveJsonPath = RecordPendingPath(RecordIdSave);
-		const FString RecordSaveTempPath = RecordSaveJsonPath + TEXT(".tmp");
-		TestTrue(TEXT("the second json was renamed to tmp"),
-			IFileManager::Get().Move(*RecordSaveTempPath, *RecordSaveJsonPath));
-
-		FSKKBRecordFileOps RecordSaveOps;
-		RecordSaveOps.Replace = [](const FString&, const FString&) { return false; };
-		FSKKBRecordQueue RecordSaveFailingStore(RecordTestRoot, ESKKBRecordEnvironment::Dev, MoveTemp(RecordSaveOps));
-		TestEqual(TEXT("not returned while the promotion fails again"),
-			RecordSaveFailingStore.LoadPending().Num(), 0);
-
-		FSKKBRecordQueue RecordSaveStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		FSKKBPlayData RecordNewer = RecordMakePlay(RecordIdSave, FDateTime(2026, 7, 2, 12, 0, 0, 200));
-		RecordNewer.Score = 300;
-		TestTrue(TEXT("the newer save succeeds"), RecordSaveStore.SavePending(RecordNewer));
-		const TArray<FSKKBPlayData> RecordLoaded = RecordSaveStore.LoadPending();
-		if (TestEqual(TEXT("the newer play loads"), RecordLoaded.Num(), 1))
-		{
-			TestEqual(TEXT("the newer score"), RecordLoaded[0].Score, 300);
-		}
-		TestFalse(TEXT("the recovery temp is retired by the save"),
-			IFileManager::Get().FileExists(*RecordSaveTempPath));
-	});
-
-	It("keeps the temp of a failed save so the next load recovers it", [this]()
-	{
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000b06");
-		FSKKBRecordFileOps RecordOps;
-		RecordOps.Replace = [](const FString&, const FString&) { return false; };
-		FSKKBRecordQueue RecordFailingStore(RecordTestRoot, ESKKBRecordEnvironment::Dev, MoveTemp(RecordOps));
-		FSKKBPlayData RecordPlay = RecordMakePlay(RecordId, FDateTime(2026, 7, 2, 12, 0, 0, 123));
-		RecordPlay.Score = 777;
-		TestFalse(TEXT("the save fails"), RecordFailingStore.SavePending(RecordPlay));
-		const FString RecordJsonPath = RecordPendingPath(RecordId);
-		const FString RecordTempPath = RecordJsonPath + TEXT(".tmp");
-		TestTrue(TEXT("the temp is kept"), IFileManager::Get().FileExists(*RecordTempPath));
-		TestFalse(TEXT("there is no json"), IFileManager::Get().FileExists(*RecordJsonPath));
-
-		FSKKBRecordQueue RecordRecoverStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const TArray<FSKKBPlayData> RecordLoaded = RecordRecoverStore.LoadPending();
-		if (TestEqual(TEXT("the load recovers the play"), RecordLoaded.Num(), 1))
-		{
-			TestEqualSensitive(TEXT("the id"), RecordLoaded[0].RequestId, RecordId);
-			TestEqual(TEXT("the score"), RecordLoaded[0].Score, 777);
-		}
-		TestTrue(TEXT("the json exists now"), IFileManager::Get().FileExists(*RecordJsonPath));
-		TestFalse(TEXT("the temp is gone now"), IFileManager::Get().FileExists(*RecordTempPath));
-	});
-
-	It("rejects a play from another environment before touching disk", [this]()
-	{
-		FSKKBRecordQueue RecordProdStore(RecordTestRoot, ESKKBRecordEnvironment::Prod);
-		const FString RecordIdKeep = TEXT("00000000-0000-0000-0000-000000000b07");
-		FSKKBPlayData RecordProdPlay = RecordMakePlay(RecordIdKeep, FDateTime(2026, 7, 2, 12, 0, 0, 100));
-		RecordProdPlay.Environment = ESKKBRecordEnvironment::Prod;
-		RecordProdPlay.Score = 111;
-		TestTrue(TEXT("the matching prod play saved"), RecordProdStore.SavePending(RecordProdPlay));
-		const FString RecordProdJsonPath = RecordPendingPath(RecordIdKeep, ESKKBRecordEnvironment::Prod);
-		const FString RecordOriginalText = RecordReadFile(RecordProdJsonPath);
-
-		const FString RecordIdRefused = TEXT("00000000-0000-0000-0000-000000000b08");
-		FSKKBPlayData RecordDevPlay = RecordMakePlay(RecordIdKeep, FDateTime(2026, 7, 2, 12, 0, 0, 200));
-		RecordDevPlay.Score = 999;
-		FSKKBPlayData RecordDevDropped = RecordMakePlay(RecordIdRefused, FDateTime(2026, 7, 2, 12, 0, 0, 300));
-
-		AddExpectedErrorPlain(TEXT("Refusing play"), EAutomationExpectedErrorFlags::Contains, 2);
-		{
+			AddExpectedErrorPlain(TEXT("legacy"), EAutomationExpectedErrorFlags::Contains, 1);
 			FSKKBRecordLogCapture RecordCapture;
-			TestFalse(TEXT("a dev play is not saved in the prod queue"), RecordProdStore.SavePending(RecordDevPlay));
-			TestFalse(TEXT("a dev play is not moved to dropped"),
-				RecordProdStore.MoveToDropped(RecordDevDropped, TEXT("rejected")));
-			TestEqual(TEXT("two errors"), RecordCapture.Count(ELogVerbosity::Error, TEXT("Refusing play")), 2);
-			TestEqual(TEXT("no warnings"), RecordCapture.Count(ELogVerbosity::Warning, TEXT("Refusing play")), 0);
+			TestTrue(TEXT("ignored"), FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadPending().IsEmpty());
+			const FString RecordMessage = TEXT("Ignoring legacy queue files ") + Path(TEXT(".json"))
+				+ TEXT(", ") + Path(TEXT(".json.new")) + TEXT(", ") + Path(TEXT(".json.tmp"));
+			TestEqual(TEXT("all legacy names"), RecordCapture.Count(ELogVerbosity::Warning, *RecordMessage), 1);
+			TestEqual(TEXT("no legacy error"), RecordCapture.Count(ELogVerbosity::Error, TEXT("legacy")), 0);
 		}
-
-		TestEqualSensitive(TEXT("the matching prod file is unchanged"), RecordReadFile(RecordProdJsonPath),
-			RecordOriginalText);
-		TestFalse(TEXT("the refused pending file was not written"),
-			IFileManager::Get().FileExists(*RecordPendingPath(RecordIdRefused, ESKKBRecordEnvironment::Prod)));
-		TestFalse(TEXT("the refused dropped file was not written"),
-			IFileManager::Get().FileExists(*RecordDroppedPath(RecordIdRefused, ESKKBRecordEnvironment::Prod)));
-		TestFalse(TEXT("no temp was left behind"),
-			IFileManager::Get().FileExists(*(RecordProdJsonPath + TEXT(".tmp"))));
-	});
-
-	It("appends an issued code on a fresh line after a torn tail", [this]()
-	{
-		const FString RecordCodesPath = RecordIssuedCodesPath();
-		TestTrue(TEXT("the torn tail was written"), RecordWriteFile(RecordCodesPath, TEXT("X2A")));
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		TestTrue(TEXT("the code appended"), RecordStore.AppendIssuedCode(TEXT("Y9Z8W7")));
-
-		// Nothing else holds Y9Z8W7, so the history alone must contain it as its own line.
-		const TSet<FString> RecordCodes = RecordStore.LoadIssuedCodes();
-		TestTrue(TEXT("the new code is a line of its own"), RecordCodes.Contains(TEXT("Y9Z8W7")));
-		TestFalse(TEXT("the torn fragment did not swallow it"), RecordCodes.Contains(TEXT("X2AY9Z8W7")));
-	});
-
-	It("appends on a fresh line when the history tail cannot be read", [this]()
-	{
-		const FString RecordCodesPath = RecordIssuedCodesPath();
-		TestTrue(TEXT("the torn tail was written"), RecordWriteFile(RecordCodesPath, TEXT("X2A")));
-
-		// The history can be writable while a read is denied; then the tail is unknown.
-		FSKKBRecordFileOps RecordOps;
-		RecordOps.ReadText = [](const FString&, FString&) { return false; };
-		FSKKBRecordQueue RecordStore(RecordTestRoot, ESKKBRecordEnvironment::Dev, MoveTemp(RecordOps));
-		TestTrue(TEXT("the code appended"), RecordStore.AppendIssuedCode(TEXT("Y9Z8W7")));
-
-		// A separator is written when the tail is unknown; an empty line is harmless to the loader.
-		TestEqualSensitive(TEXT("the separator was written"), RecordReadFile(RecordCodesPath),
-			FString(TEXT("X2A\nY9Z8W7\n")));
-		const TSet<FString> RecordCodes = RecordStore.LoadIssuedCodes();
-		TestTrue(TEXT("the new code is a line of its own"), RecordCodes.Contains(TEXT("Y9Z8W7")));
-		TestFalse(TEXT("the torn fragment did not swallow it"), RecordCodes.Contains(TEXT("X2AY9Z8W7")));
-
-		// An empty history whose tail cannot be read gets the separator too; the empty line is ignored.
-		TestTrue(TEXT("the history was emptied"), RecordWriteFile(RecordCodesPath, FString()));
-		TestTrue(TEXT("the second code appended"), RecordStore.AppendIssuedCode(TEXT("X2C3D4")));
-		TestTrue(TEXT("the code after an empty line is loaded"),
-			RecordStore.LoadIssuedCodes().Contains(TEXT("X2C3D4")));
-	});
-
-	It("keeps the recovery temp when a save retry fails during writing", [this]()
-	{
-		const FString RecordId = TEXT("00000000-0000-0000-0000-000000000b09");
-		FSKKBRecordFileOps RecordFirstOps;
-		RecordFirstOps.Replace = [](const FString&, const FString&) { return false; };
-		FSKKBRecordQueue RecordFirstStore(RecordTestRoot, ESKKBRecordEnvironment::Dev, MoveTemp(RecordFirstOps));
-		FSKKBPlayData RecordFirst = RecordMakePlay(RecordId, FDateTime(2026, 7, 2, 12, 0, 0, 100));
-		RecordFirst.Score = 777;
-		TestFalse(TEXT("the first save fails"), RecordFirstStore.SavePending(RecordFirst));
-		const FString RecordTempPath = RecordPendingPath(RecordId) + TEXT(".tmp");
-		TestTrue(TEXT("the first failed save left a recovery temp"),
-			IFileManager::Get().FileExists(*RecordTempPath));
-
-		// The retry truncates whatever it is asked to write and then fails. The first temp must survive.
-		FSKKBRecordFileOps RecordRetryOps;
-		RecordRetryOps.WriteText = [](const FString& RecordPath, const FString&)
+		TestTrue(TEXT("untouched"), Exists(TEXT(".json")) && Exists(TEXT(".json.tmp")) && Exists(TEXT(".json.new")));
+		Seed(3, Json().Replace(*RecordPlay.RequestId, TEXT("different")));
+		IFileManager::Get().Delete(*Path(TEXT(".json")));
+		IFileManager::Get().Delete(*Path(TEXT(".json.tmp")));
+		IFileManager::Get().Delete(*Path(TEXT(".json.new")));
+		Logs(TEXT("invalid queue file"), ELogVerbosity::Error, 1, [this]()
 		{
-			FFileHelper::SaveStringToFile(FString(), *RecordPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+			TestTrue(TEXT("mismatch"), FRecordStore(RecordRoot, RecordEnv).LoadPending().IsEmpty());
+		});
+	});
+
+	It("keeps malformed numbers and missing codes beside a valid version", [this]()
+	{
+		Seed(1, Json(TEXT("done")));
+		Seed(2, Json(TEXT("queued")));
+		int32 RecordSeq = 2;
+		for (const TCHAR* RecordToken : {TEXT("\"50\""), TEXT("true"), TEXT("50.5"), TEXT("5e1")})
+			Seed(++RecordSeq, Json().Replace(TEXT(":50,"), *(FString(TEXT(":")) + RecordToken + TEXT(","))));
+		Logs(TEXT("invalid queue file"), ELogVerbosity::Error, 6, [this]()
+		{
+			TestTrue(TEXT("none"), FRecordStore(RecordRoot, RecordEnv).LoadPending().IsEmpty());
+		});
+		Seed(7, Json());
+		Logs(TEXT("invalid queue file"), ELogVerbosity::Error, 6, [this]() { CheckLoad(50); });
+		for (int32 RecordI = 1; RecordI <= 6; ++RecordI)
+			TestTrue(TEXT("kept"), Exists(FString::Printf(TEXT(".%d.json"), RecordI)));
+	});
+
+	for (bool bRecordLower : {true, false})
+	{
+		It(bRecordLower ? "defers unknown lower version" : "defers unknown marker", [this, bRecordLower]()
+		{
+			Seed(1, Json());
+			Seed(2, Json(TEXT("done"), TEXT("4K7M2P")));
+			auto RecordOther = RecordPlay;
+			RecordOther.RequestId = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower);
+			RecordOther.Score++;
+			TestTrue(TEXT("other"), FRecordStore(RecordRoot, RecordEnv).SavePending(RecordOther));
+			RecordUnreadable = Path(bRecordLower ? TEXT(".1.json") : TEXT(".2.json"));
+			Logs(TEXT("Cannot read version"), ELogVerbosity::Warning, 1, [this]() { CheckLoad(51); });
+			TestEqualSensitive(TEXT("untouched"), RecordTrace, TEXT("pd"));
+			RecordUnreadable.Reset();
+			CheckLoad(51);
+			TestEqualSensitive(TEXT("clean"), RecordTrace, TEXT("pdpdD1pD2"));
+		});
+	}
+
+	It("defers an ID whose archive cannot be read", [this]()
+	{
+		TestTrue(TEXT("archive"), FRecordStore(RecordRoot, RecordEnv).MoveToDropped(RecordPlay, TEXT("bad")));
+		Seed(2, Json());
+		RecordUnreadable = Path(TEXT(".1.json"), true);
+		Logs(TEXT("Cannot read version"), ELogVerbosity::Warning, 1, [this]()
+		{
+			TestTrue(TEXT("deferred"), FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadPending().IsEmpty());
+		});
+		TestEqualSensitive(TEXT("untouched"), RecordTrace, TEXT("pd"));
+		RecordUnreadable.Reset();
+		TestTrue(TEXT("terminal"), FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadPending().IsEmpty());
+		TestEqualSensitive(TEXT("cleaned"), RecordTrace, TEXT("pdpdD2"));
+		TestTrue(TEXT("archive remains"), Exists(TEXT(".1.json"), true));
+		TestFalse(TEXT("pending gone"), Exists(TEXT(".2.json")));
+	});
+
+	It("keeps the archive bytes from a failed write", [this]()
+	{
+		Seed(1, Json());
+		bRecordFailWrite = true;
+		TestFalse(TEXT("failed"), FRecordStore(RecordRoot, RecordEnv, RecordOps).MoveToDropped(RecordPlay, TEXT("bad")));
+		TestEqualSensitive(TEXT("no cleanup"), RecordTrace, TEXT("pdW2!"));
+		TestTrue(TEXT("pending kept"), Exists(TEXT(".1.json")));
+		TestTrue(TEXT("archive bytes"), Exists(TEXT(".2.json"), true));
+		bRecordFailWrite = false;
+		TestTrue(TEXT("terminal"), FRecordStore(RecordRoot, RecordEnv).LoadPending().IsEmpty());
+		TestTrue(TEXT("archive kept"), Exists(TEXT(".2.json"), true));
+		TestFalse(TEXT("pending cleaned"), Exists(TEXT(".1.json")));
+	});
+
+	It("aborts incomplete scans", [this]()
+	{
+		Seed(1, Json(TEXT("done"), TEXT("4K7M2P")));
+		for (const TCHAR* RecordFolder : {TEXT("pending"), TEXT("dropped")})
+		{
+			RecordListFailure = RecordFolder;
+			Logs(TEXT("Cannot list"), ELogVerbosity::Error, 2, [this]()
+			{
+				FRecordStore RecordStore(RecordRoot, RecordEnv, RecordOps);
+				TSet<FString> RecordCodes;
+				TestFalse(TEXT("history"), RecordStore.LoadIssuedCodes(RecordCodes));
+				TestTrue(TEXT("empty"), RecordStore.LoadPending().IsEmpty());
+			});
+		}
+		TestTrue(TEXT("untouched"), Exists(TEXT(".1.json")) && !RecordTrace.Contains(TEXT("D"), ESearchCase::CaseSensitive));
+	});
+
+	for (bool bRecordFalseDelete : {true, false})
+	{
+		It(bRecordFalseDelete ? "detects false delete" : "detects omitted sibling", [this, bRecordFalseDelete]()
+		{
+			Seed(1, Json());
+			Seed(2, Json());
+			bRecordLie = bRecordFalseDelete;
+			// Omit on the post-write scan, then report all siblings on verification.
+			auto RecordList = RecordOps.List;
+			RecordOps.List = [this, RecordList, bRecordFalseDelete](const FString& RecordDir, TArray<FString>& RecordNames)
+			{
+				bRecordOmit = !bRecordFalseDelete && RecordTrace == TEXT("pdW3!");
+				return RecordList(RecordDir, RecordNames);
+			};
+			Logs(TEXT("Cannot verify"), ELogVerbosity::Warning, 1, [this]()
+			{
+				TestTrue(TEXT("kept"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done()) == FRecordResult::MarkerKept);
+			});
+			TestEqualSensitive(TEXT("no marker delete"), RecordTrace,
+				bRecordFalseDelete ? TEXT("pdW3!pdD1D2p") : TEXT("pdW3!pdD2p"));
+			TestTrue(TEXT("protected"), Exists(TEXT(".1.json")) && Exists(TEXT(".3.json")));
+		});
+	}
+
+	It("keeps the confirmed marker and unreadable sibling untouched", [this]()
+	{
+		Seed(1, Json());
+		RecordUnreadable = Path(TEXT(".1.json"));
+		Logs(TEXT("Cannot read version"), ELogVerbosity::Warning, 1, [this]()
+		{
+			TestTrue(TEXT("marker kept"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done())
+				== FRecordResult::MarkerKept);
+		});
+		TestEqualSensitive(TEXT("no deletes"), RecordTrace, TEXT("pdW2!pd"));
+		TestTrue(TEXT("both retained"), Exists(TEXT(".1.json")) && Exists(TEXT(".2.json")));
+	});
+
+	for (bool bRecordAfterWrite : {false, true})
+	{
+		It(bRecordAfterWrite ? "stops retirement on failed rescan" : "stops retirement on failed initial scan",
+			[this, bRecordAfterWrite]()
+		{
+			Seed(1, Json());
+			auto RecordList = RecordOps.List;
+			RecordOps.List = [this, RecordList, bRecordAfterWrite](const FString& RecordDir, TArray<FString>& RecordNames)
+			{
+				if (!bRecordAfterWrite || RecordTrace.Contains(TEXT("!"))) RecordListFailure = TEXT("pending");
+				return RecordList(RecordDir, RecordNames);
+			};
+			Logs(TEXT("Cannot list"), ELogVerbosity::Error, 1, [this]()
+			{
+				TestTrue(TEXT("unverified"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done())
+					== FRecordResult::AtRisk);
+			});
+			TestEqualSensitive(TEXT("no deletes"), RecordTrace, bRecordAfterWrite ? TEXT("pdW2!p") : TEXT("p"));
+			TestTrue(TEXT("original intact"), Exists(TEXT(".1.json")));
+			TestEqual(TEXT("write attempted"), Exists(TEXT(".2.json")), bRecordAfterWrite);
+		});
+	}
+
+	It("retains an existing rejection archive and clears all pending versions", [this]()
+	{
+		TestTrue(TEXT("archive"), FRecordStore(RecordRoot, RecordEnv).MoveToDropped(RecordPlay, TEXT("bad")));
+		Seed(2, Json());
+		TestTrue(TEXT("archive kept"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done())
+			== FRecordResult::MarkerKept);
+		TestEqualSensitive(TEXT("archive wins"), RecordTrace, TEXT("pdW3!pdD2D3"));
+		TestTrue(TEXT("archive remains"), Exists(TEXT(".1.json"), true));
+		TestFalse(TEXT("no pending"), Exists(TEXT(".2.json")) || Exists(TEXT(".3.json")));
+	});
+
+	It("reports risk when a successful write leaves no valid marker and cleanup fails", [this]()
+	{
+		Seed(1, Json());
+		bRecordPartial = true;
+		RecordStop = 1;
+		auto RecordWrite = RecordOps.WriteText;
+		RecordOps.WriteText = [RecordWrite](const FString& RecordPath, const FString& RecordText)
+		{
+			RecordWrite(RecordPath, RecordText);
+			return true;
+		};
+		Logs(TEXT("Cannot delete"), ELogVerbosity::Warning, 1, [this]()
+		{
+			TestTrue(TEXT("unprotected"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done())
+				== FRecordResult::AtRisk);
+		});
+		TestEqualSensitive(TEXT("live copy protected"), RecordTrace, TEXT("pdW2!pdD2"));
+		TestTrue(TEXT("both retained"), Exists(TEXT(".1.json")) && Exists(TEXT(".2.json")));
+	});
+
+	It("unions history with every valid pending and dropped code", [this]()
+	{
+		FRecordStore RecordStore(RecordRoot, RecordEnv, RecordOps);
+		TSet<FString> RecordCodes;
+		TestTrue(TEXT("missing"), RecordStore.LoadIssuedCodes(RecordCodes));
+		RecordPlay.State = ESKKBPlayState::Queued;
+		RecordPlay.PlayerId = TEXT("Y2A3B4");
+		TestTrue(TEXT("archive"), RecordStore.MoveToDropped(RecordPlay, TEXT("bad")));
+		Seed(2, Json(TEXT("queued"), TEXT("Y2A3B5")));
+		Seed(3, Json(TEXT("done"), TEXT("4K7M2P")));
+		const FString RecordHistory = RecordRoot / TEXT("dev/issued-codes.txt");
+		TestTrue(TEXT("tail"), Write(RecordHistory, TEXT("Y2A3B6")));
+		TestTrue(TEXT("append"), RecordStore.AppendIssuedCode(TEXT("Y2A3B7")));
+		TestTrue(TEXT("read"), RecordStore.LoadIssuedCodes(RecordCodes));
+		for (const TCHAR* RecordCode : {TEXT("Y2A3B4"), TEXT("Y2A3B5"), TEXT("4K7M2P"), TEXT("Y2A3B6"), TEXT("Y2A3B7")})
+			TestTrue(RecordCode, RecordCodes.Contains(RecordCode));
+		RecordUnreadable = RecordHistory;
+		Logs(TEXT("Cannot read issued"), ELogVerbosity::Error, 1, [&]()
+		{
+			TestFalse(TEXT("unreadable"), RecordStore.LoadIssuedCodes(RecordCodes));
+		});
+		TestTrue(TEXT("safe append"), RecordStore.AppendIssuedCode(TEXT("Y2A3B8")));
+	});
+
+	It("fails history when the environment listing is incomplete", [this]()
+	{
+		TestTrue(TEXT("history"), FRecordStore(RecordRoot, RecordEnv).AppendIssuedCode(TEXT("Y2A3B4")));
+		auto RecordList = RecordOps.List;
+		RecordOps.List = [RecordList](const FString& RecordDir, TArray<FString>& RecordNames)
+		{
+			if (FPaths::GetCleanFilename(RecordDir) == TEXT("dev")) return false;
+			return RecordList(RecordDir, RecordNames);
+		};
+		Logs(TEXT("Cannot list"), ELogVerbosity::Error, 1, [this]()
+		{
+			TSet<FString> RecordCodes;
+			TestFalse(TEXT("history"), FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadIssuedCodes(RecordCodes));
+		});
+	});
+
+	It("separates an append when the history listing is incomplete", [this]()
+	{
+		TestTrue(TEXT("first"), FRecordStore(RecordRoot, RecordEnv).AppendIssuedCode(TEXT("Y2A3B4")));
+		RecordOps.AppendLine = [this](const FString& RecordPath, const FString& RecordText)
+		{
+			RecordAppendedLine = RecordText;
+			return FFileHelper::SaveStringToFile(RecordText + TEXT("\n"), *RecordPath,
+				FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
+		};
+		auto RecordList = RecordOps.List;
+		bRecordFailHistoryList = true;
+		RecordOps.List = [this, RecordList](const FString& RecordDir, TArray<FString>& RecordNames)
+		{
+			if (bRecordFailHistoryList && FPaths::GetCleanFilename(RecordDir) == TEXT("dev")) return false;
+			return RecordList(RecordDir, RecordNames);
+		};
+		TestTrue(TEXT("second"), FRecordStore(RecordRoot, RecordEnv, RecordOps).AppendIssuedCode(TEXT("Y2A3B5")));
+		TestTrue(TEXT("new line"), RecordAppendedLine.StartsWith(TEXT("\n")));
+		bRecordFailHistoryList = false;
+		TSet<FString> RecordCodes;
+		TestTrue(TEXT("reload"), FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadIssuedCodes(RecordCodes));
+		TestTrue(TEXT("first code"), RecordCodes.Contains(TEXT("Y2A3B4")));
+		TestTrue(TEXT("second code"), RecordCodes.Contains(TEXT("Y2A3B5")));
+	});
+
+	It("never truncates a version omitted from the initial listing", [this]()
+	{
+		Seed(1, Json());
+		bRecordOmit = true;
+		RecordOps.WriteText = nullptr;
+		RecordPlay.Score++;
+		TestFalse(TEXT("collision"), FRecordStore(RecordRoot, RecordEnv, RecordOps).SavePending(RecordPlay));
+		CheckLoad(50);
+	});
+
+	It("retains the marker when the first scan missed a sibling", [this]()
+	{
+		Seed(1, Json());
+		Seed(2, Json());
+		bRecordOmit = true;
+		Logs(TEXT("Cannot verify"), ELogVerbosity::Warning, 1, [this]()
+		{
+			TestTrue(TEXT("marker"), FRecordStore(RecordRoot, RecordEnv, RecordOps).RetireAcknowledged(Done()) == FRecordResult::MarkerKept);
+		});
+		TestEqualSensitive(TEXT("stops at rescan"), RecordTrace, TEXT("pdW3!pd"));
+		TestTrue(TEXT("protected"), Exists(TEXT(".1.json")) && Exists(TEXT(".3.json")));
+		TestTrue(TEXT("restart"), FRecordStore(RecordRoot, RecordEnv, RecordOps).LoadPending().IsEmpty());
+	});
+
+	It("reserves a failed sequence even when no bytes reached disk", [this]()
+	{
+		RecordOps.WriteText = [this](const FString& RecordPath, const FString& RecordText)
+		{
+			RecordTrace += TEXT("W") + FPaths::GetExtension(FPaths::GetBaseFilename(RecordPath));
 			return false;
 		};
-		FSKKBRecordQueue RecordRetryStore(RecordTestRoot, ESKKBRecordEnvironment::Dev, MoveTemp(RecordRetryOps));
-		FSKKBPlayData RecordRetry = RecordFirst;
-		RecordRetry.Score = 999;
-		TestFalse(TEXT("the retry save fails"), RecordRetryStore.SavePending(RecordRetry));
-		TestTrue(TEXT("the recovery temp survives the failed retry"),
-			IFileManager::Get().FileExists(*RecordTempPath));
-		TestFalse(TEXT("no staging file is left behind"),
-			IFileManager::Get().FileExists(*(RecordPendingPath(RecordId) + TEXT(".new"))));
+		FRecordStore RecordStore(RecordRoot, RecordEnv, RecordOps);
+		TestFalse(TEXT("pending"), RecordStore.SavePending(RecordPlay));
+		TestFalse(TEXT("archive"), RecordStore.MoveToDropped(RecordPlay, TEXT("bad")));
+		TestEqualSensitive(TEXT("distinct"), RecordTrace, TEXT("pdW1pdW2"));
+	});
 
-		FSKKBRecordQueue RecordRecoverStore(RecordTestRoot, ESKKBRecordEnvironment::Dev);
-		const TArray<FSKKBPlayData> RecordLoaded = RecordRecoverStore.LoadPending();
-		if (TestEqual(TEXT("the first play is recovered"), RecordLoaded.Num(), 1))
+	It("rejects malformed ids and state combinations before IO", [this]()
+	{
+		FRecordStore RecordStore(RecordRoot, RecordEnv, RecordOps);
+		Logs(TEXT("Refusing play"), ELogVerbosity::Error, 5, [&]()
 		{
-			TestEqual(TEXT("the recovered score is the first one"), RecordLoaded[0].Score, 777);
+			TestFalse(TEXT("done"), RecordStore.SavePending(Done()));
+			TestFalse(TEXT("done archive"), RecordStore.MoveToDropped(Done(), TEXT("")));
+			RecordPlay.PlayerId = TEXT("4K7M2P");
+			TestFalse(TEXT("coded submitting"), RecordStore.SavePending(RecordPlay));
+			RecordPlay.State = ESKKBPlayState::Queued;
+			TestFalse(TEXT("server code"), RecordStore.SavePending(RecordPlay));
+			RecordPlay.PlayerId = TEXT("Y2A3B4");
+			RecordPlay.RequestId = TEXT("../invalid");
+			TestFalse(TEXT("path"), RecordStore.SavePending(RecordPlay));
+		});
+		TestTrue(TEXT("no IO"), RecordTrace.IsEmpty());
+	});
+
+	It("requires typed metadata and canonical UTC", [this]()
+	{
+		Seed(1, Json().Replace(TEXT("\"attempts\":0"), TEXT("\"attempts\":true")));
+		Seed(2, Json().Replace(TEXT("\"last_error\":\"\""), TEXT("\"last_error\":0")));
+		Seed(3, Json().Replace(TEXT(".000Z"), TEXT("+00:00")));
+		Seed(4, Json().Replace(TEXT("\"dev\""), TEXT("\"prod\"")));
+		Seed(5, Json().Replace(TEXT("\"player_id\":\"\""), TEXT("\"player_id\":false")));
+		Logs(TEXT("invalid queue file"), ELogVerbosity::Error, 5, [this]()
+		{
+			TestTrue(TEXT("none"), FRecordStore(RecordRoot, RecordEnv).LoadPending().IsEmpty());
+		});
+	});
+
+	It("rejects wrong environment before IO and sorts by time then id", [this]()
+	{
+		FRecordStore RecordStore(RecordRoot, RecordEnv, RecordOps);
+		RecordPlay.Environment = ESKKBRecordEnvironment::Prod;
+		Logs(TEXT("Refusing play"), ELogVerbosity::Error, 3, [&]()
+		{
+			TestFalse(TEXT("pending"), RecordStore.SavePending(RecordPlay));
+			TestFalse(TEXT("archive"), RecordStore.MoveToDropped(RecordPlay, TEXT("")));
+			TestTrue(TEXT("retire"), RecordStore.RetireAcknowledged(Done()) == FRecordResult::AtRisk);
+		});
+		TestTrue(TEXT("no calls"), RecordTrace.IsEmpty());
+		RecordPlay.Environment = RecordEnv;
+		for (int32 RecordI : {1, 3, 2})
+		{
+			RecordPlay.RequestId = FGuid(0,0,0,RecordI).ToString(EGuidFormats::DigitsWithHyphensLower);
+			RecordPlay.Score = RecordI;
+			RecordPlay.CreatedUtc = FDateTime(2026, 7, RecordI == 1 ? 3 : 2);
+			TestTrue(TEXT("save"), RecordStore.SavePending(RecordPlay));
 		}
+		auto RecordLoaded = RecordStore.LoadPending();
+		if (!TestEqual(TEXT("three"), RecordLoaded.Num(), 3)) return;
+		TestEqual(TEXT("first"), RecordLoaded[0].Score, 2);
+		TestEqual(TEXT("tie"), RecordLoaded[1].Score, 3);
+		TestEqual(TEXT("latest"), RecordLoaded[2].Score, 1);
 	});
 }
 

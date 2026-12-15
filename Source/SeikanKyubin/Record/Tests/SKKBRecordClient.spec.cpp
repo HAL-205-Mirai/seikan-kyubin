@@ -193,7 +193,7 @@ void FSKKBRecordClientSpec::Define()
 		TestEqual(TEXT("no repeated state"), RecordStates.Num(), 1);
 	});
 
-	It("cancels at the deadline and ignores late success", [this]()
+	It("cancels at the deadline and ignores late success and rejections", [this]()
 	{
 		RecordClient->Submit(50, 3);
 		TickAt(14.99);
@@ -202,18 +202,41 @@ void FSKKBRecordClientSpec::Define()
 		TickAt(15);
 		TestTrue(TEXT("cancelled"), RecordHttp->CancelledHandles.Contains(RecordHttp->Requests[0].Handle));
 		CheckOffline();
-		RecordHttp->ForceComplete(0, RecordSuccess());
-		CheckOffline();
-		TestEqual(TEXT("one publication"), RecordEvents.Num(), 1);
+		FSKKBRecordLogCapture RecordCapture;
+		// Every late result is ignored: the deadline tick removed the handle from the in-flight map, so neither
+		// a success nor a definitive rejection can reach the state machine after the fallback was published.
+		for (const FSKKBHttpResult& RecordLate : {RecordSuccess(),
+			FRecordFake::Json(400, TEXT(R"({"error":"late rejection"})")),
+			FRecordFake::Json(409, TEXT(R"({"error":"late rejection"})"))})
+		{
+			RecordHttp->ForceComplete(0, RecordLate);
+			CheckOffline();
+			TestEqual(TEXT("one publication"), RecordEvents.Num(), 1);
+		}
+		TestEqual(TEXT("no rejection log"), RecordCapture.Count(ELogVerbosity::Error, TEXT("Score rejected")), 0);
+		TestEqual(TEXT("no rejection warning"), RecordCapture.Count(ELogVerbosity::Warning, TEXT("Score rejected")), 0);
 	});
 
-	It("checks the deadline in the callback before the next tick", [this]()
+	It("accepts a parsed success that arrives exactly at the deadline", [this]()
 	{
 		RecordClient->Submit(50, 3);
 		RecordNow = 15;
 		RecordHttp->Complete(0, RecordSuccess());
-		CheckOffline();
+		TestTrue(TEXT("online"), RecordClient->GetLastRecord().Status == ESKKBPlayRecordStatus::Online);
+		TestEqualSensitive(TEXT("code"), RecordClient->GetLastRecord().PlayCode, TEXT("4K7M2P"));
+		TestTrue(TEXT("online state"), RecordClient->GetOnlineState() == ESKKBOnlineState::Online);
 		TestEqual(TEXT("one publication"), RecordEvents.Num(), 1);
+	});
+
+	It("retries a rate-limited JSON error instead of dropping the play", [this]()
+	{
+		RecordClient->Submit(50, 3);
+		RecordHttp->Complete(0, FRecordFake::Json(429, TEXT(R"({"error":"slow down"})")));
+		TickAt(1);
+		if (!CheckRequests(2)) return;
+		TestTrue(TEXT("still pending"), RecordClient->IsPending());
+		TestTrue(TEXT("no publication"), RecordEvents.IsEmpty());
+		TestTrue(TEXT("not failed"), RecordClient->GetLastRecord().Status == ESKKBPlayRecordStatus::Pending);
 	});
 
 	It("logs a rejected request ID and server error once without retrying", [this]()

@@ -850,6 +850,14 @@ void FSKKBScoreComponentSpec::Define()
 		RecordComponent->SettleForDebug(ESKKBSettleKind::Auto);
 		TestEqual(TEXT("the settle's score becomes the best"), RecordComponent->GetSnapshot().BestComboScore, 250.0,
 			1e-9);
+
+		// A second, smaller payout must leave the best alone while the total keeps growing.
+		RecordComponent->EmitEventForDebug(ESKKBScoreEventKind::SharpTurn);
+		RecordComponent->SettleForDebug(ESKKBSettleKind::Auto);
+		const FSKKBScoreSnapshot RecordSnapshot = RecordComponent->GetSnapshot();
+		TestEqual(TEXT("the second payout is smaller"), RecordSnapshot.TotalScore - 250.0, 125.0, 1e-9);
+		TestEqual(TEXT("the best stays the first payout"), RecordSnapshot.BestComboScore, 250.0, 1e-9);
+		TestEqual(TEXT("the total is the sum of both payouts"), RecordSnapshot.TotalScore, 375.0, 1e-9);
 	});
 
 	It("publishes a step's events with their payloads", [this]()

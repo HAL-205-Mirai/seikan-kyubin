@@ -50,6 +50,8 @@ void USKKBRecordSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void USKKBRecordSubsystem::Start(const FSKKBRecordStartup& Startup, TFunction<TSharedRef<ISKKBRecordTransport>()> MakeTransport)
 {
+	// One start per subsystem object; a second one would leak the first ticker and client.
+	check(!Client && !RecordTicker.IsValid());
 	DisabledReason = Startup.DisabledReason;
 	if (!Startup.bEnabled)
 	{
@@ -206,8 +208,11 @@ FString USKKBRecordSubsystem::DescribeStatus() const
 		RecordSkew = Client->GetClockSkewSeconds();
 	}
 	const FString RecordSkewText = RecordSkew ? FString::Printf(TEXT("%.1f s"), *RecordSkew) : TEXT("unknown");
-	return FString::Printf(TEXT("Record server: %s %s\nenv=%s url=%s\nonline=%s skew=%s\nprefix=%c queued=%d queue=%s\nlast=%s score=%d maxCombo=%d code=%s rank=%d total=%d card=%s"),
-		IsEnabled() ? TEXT("enabled") : TEXT("disabled"), *DisabledReason,
+	const FString RecordHead = IsEnabled()
+		? FString(TEXT("Record server: enabled"))
+		: FString::Printf(TEXT("Record server: disabled %s"), *DisabledReason);
+	return FString::Printf(TEXT("%s\nenv=%s url=%s\nonline=%s skew=%s\nprefix=%c queued=%d queue=%s\nlast=%s score=%d maxCombo=%d code=%s rank=%d total=%d card=%s"),
+		*RecordHead,
 		IsEnabled() ? LexToString(Endpoint.Environment) : TEXT("unknown"), *Endpoint.BaseUrl,
 		*StaticEnum<ESKKBOnlineState>()->GetNameStringByValue(static_cast<int64>(GetOnlineState())), *RecordSkewText,
 		RecordMachinePrefix, GetQueuedCount(), *RecordQueueDir,

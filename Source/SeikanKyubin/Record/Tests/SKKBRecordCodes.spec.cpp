@@ -14,6 +14,8 @@ void FSKKBRecordCodesSpec::Define()
 	It("draws valid codes from every position", [this]()
 	{
 		FRandomStream RecordRandom(20260702);
+		// Every generated position must actually vary; a constant generator would still pass a format check.
+		TSet<TCHAR> RecordPositionChars[5];
 		for (int32 RecordIndex = 0; RecordIndex < 1000; ++RecordIndex)
 		{
 			const FString RecordCode = SKKBRecordCodes::MakeVenueCode(TEXT('Y'), RecordRandom);
@@ -30,6 +32,15 @@ void FSKKBRecordCodesSpec::Define()
 				FCString::Strchr(TEXT("23456789"), RecordCode[3]) != nullptr);
 			TestTrue(*FString::Printf(TEXT("code %s has a digit at 5"), *RecordCode),
 				FCString::Strchr(TEXT("23456789"), RecordCode[5]) != nullptr);
+			for (int32 RecordPosition = 1; RecordPosition < 6; ++RecordPosition)
+			{
+				RecordPositionChars[RecordPosition - 1].Add(RecordCode[RecordPosition]);
+			}
+		}
+		for (int32 RecordPosition = 1; RecordPosition < 6; ++RecordPosition)
+		{
+			TestTrue(*FString::Printf(TEXT("position %d varies"), RecordPosition),
+				RecordPositionChars[RecordPosition - 1].Num() > 3);
 		}
 	});
 
@@ -144,6 +155,30 @@ void FSKKBRecordCodesSpec::Define()
 		TestFalse(TEXT("the problem has no CR"), RecordProblem.Contains(TEXT("\r")));
 		TestFalse(TEXT("the problem has no LF"), RecordProblem.Contains(TEXT("\n")));
 		TestTrue(TEXT("the CR is shown escaped"), RecordProblem.Contains(TEXT("\\r")));
+	});
+
+	It("rejects NUL characters and a prefix that is not X or Y", [this]()
+	{
+		FString RecordNulDigit(TEXT("X2A3B4"));
+		RecordNulDigit[5] = TEXT('\0');
+		TestFalse(TEXT("a NUL is not a digit"), SKKBRecordCodes::IsValidVenueCode(RecordNulDigit));
+
+		FString RecordNulLetter(TEXT("X2A3B4"));
+		RecordNulLetter[2] = TEXT('\0');
+		TestFalse(TEXT("a NUL is not a letter"), SKKBRecordCodes::IsValidVenueCode(RecordNulLetter));
+
+		FString RecordNulPrefix(TEXT("X2A3B4"));
+		RecordNulPrefix[0] = TEXT('\0');
+		TestFalse(TEXT("a NUL is not a prefix"), SKKBRecordCodes::IsValidVenueCode(RecordNulPrefix));
+
+		FRandomStream RecordRandom(20260702);
+		TSet<FString> RecordIssued;
+		TestTrue(TEXT("a bad prefix yields no code"),
+			SKKBRecordCodes::IssueVenueCode(TEXT('Z'), RecordIssued, RecordRandom).IsEmpty());
+		TestTrue(TEXT("a NUL prefix yields no code"),
+			SKKBRecordCodes::IssueVenueCode(TEXT('\0'), RecordIssued, RecordRandom).IsEmpty());
+		TestTrue(TEXT("a good prefix still yields a valid code"),
+			SKKBRecordCodes::IsValidVenueCode(SKKBRecordCodes::IssueVenueCode(TEXT('X'), RecordIssued, RecordRandom)));
 	});
 }
 

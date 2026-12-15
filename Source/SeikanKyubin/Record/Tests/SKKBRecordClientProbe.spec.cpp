@@ -116,9 +116,18 @@ void FSKKBRecordProbeSpec::Define()
 		RecordHttp->Complete(0, FRecordFake::Html(200));
 		TestTrue(TEXT("html offline"), RecordClient->GetOnlineState() == ESKKBOnlineState::Offline);
 		TickAt(30);
-		RecordHttp->Complete(1, FRecordFake::Json(200, TEXT(R"({"portal":true})")));
+		RecordHttp->Complete(1, RecordProbeJson(TEXT("")));
+		TestTrue(TEXT("online again"), RecordClient->GetOnlineState() == ESKKBOnlineState::Online);
+		// The portal body must cause the Online -> Offline transition instead of inheriting an Offline state.
+		TickAt(60);
+		RecordHttp->Complete(2, FRecordFake::Json(200, TEXT(R"({"portal":true})")));
 		TestTrue(TEXT("portal offline"), RecordClient->GetOnlineState() == ESKKBOnlineState::Offline);
-		TestEqual(TEXT("one transition"), RecordStates.Num(), 1);
+		if (TestEqual(TEXT("three transitions"), RecordStates.Num(), 3))
+		{
+			TestTrue(TEXT("offline"), RecordStates[0] == ESKKBOnlineState::Offline);
+			TestTrue(TEXT("online"), RecordStates[1] == ESKKBOnlineState::Online);
+			TestTrue(TEXT("offline again"), RecordStates[2] == ESKKBOnlineState::Offline);
+		}
 	});
 
 	It("treats server errors and a missing connection as offline", [this]()
@@ -128,12 +137,27 @@ void FSKKBRecordProbeSpec::Define()
 		RecordHttp->Complete(0, FRecordFake::Json(503, TEXT("{}")));
 		TestTrue(TEXT("503"), RecordClient->GetOnlineState() == ESKKBOnlineState::Offline);
 		TickAt(30);
-		RecordHttp->Complete(1, FRecordFake::Html(524));
-		TestTrue(TEXT("524"), RecordClient->GetOnlineState() == ESKKBOnlineState::Offline);
+		RecordHttp->Complete(1, RecordProbeJson(TEXT("")));
+		TestTrue(TEXT("online again"), RecordClient->GetOnlineState() == ESKKBOnlineState::Online);
+		// Each failure below starts from Online, so it must cause its own transition.
 		TickAt(60);
-		RecordHttp->Complete(2, FRecordFake::NoConnection());
+		RecordHttp->Complete(2, FRecordFake::Html(524));
+		TestTrue(TEXT("524"), RecordClient->GetOnlineState() == ESKKBOnlineState::Offline);
+		TickAt(90);
+		RecordHttp->Complete(3, RecordProbeJson(TEXT("")));
+		TestTrue(TEXT("online once more"), RecordClient->GetOnlineState() == ESKKBOnlineState::Online);
+		TickAt(120);
+		RecordHttp->Complete(4, FRecordFake::NoConnection());
 		TestTrue(TEXT("no connection"), RecordClient->GetOnlineState() == ESKKBOnlineState::Offline);
-		TestEqual(TEXT("three probes"), RecordHttp->Requests.Num(), 3);
+		TestEqual(TEXT("five probes"), RecordHttp->Requests.Num(), 5);
+		if (TestEqual(TEXT("five transitions"), RecordStates.Num(), 5))
+		{
+			TestTrue(TEXT("offline"), RecordStates[0] == ESKKBOnlineState::Offline);
+			TestTrue(TEXT("online"), RecordStates[1] == ESKKBOnlineState::Online);
+			TestTrue(TEXT("offline"), RecordStates[2] == ESKKBOnlineState::Offline);
+			TestTrue(TEXT("online"), RecordStates[3] == ESKKBOnlineState::Online);
+			TestTrue(TEXT("offline"), RecordStates[4] == ESKKBOnlineState::Offline);
+		}
 	});
 
 	It("recovers from a probe configuration error", [this]()
@@ -184,6 +208,7 @@ void FSKKBRecordProbeSpec::Define()
 		RecordClient->Submit(70, 5);
 		CheckRequests(4);
 		TestEqual(TEXT("submit error"), RecordCapture.Count(ELogVerbosity::Error, TEXT("submit status=401")), 1);
+		TestEqual(TEXT("submit warning"), RecordCapture.Count(ELogVerbosity::Warning, TEXT("submit status=401")), 0);
 		TestEqual(TEXT("no probe error"), RecordCapture.Count(ELogVerbosity::Error, TEXT("probe status=")), 0);
 	});
 
@@ -251,6 +276,64 @@ void FSKKBRecordProbeSpec::Define()
 		}
 		TestTrue(TEXT("unknown"), RecordClient->GetOnlineState() == ESKKBOnlineState::Unknown);
 		TestTrue(TEXT("no events"), RecordStates.IsEmpty());
+	});
+
+	It("fails a rankings request fast while forced offline", [this]()
+	{
+		StartClient(30);
+		TickAt(0);
+		if (!CheckRequests(1)) return;
+		RecordHttp->Complete(0, RecordProbeJson(TEXT("")));
+		TestTrue(TEXT("online"), RecordClient->GetOnlineState() == ESKKBOnlineState::Online);
+		RecordClient->SetForceOffline(true);
+		int32 RecordCalls = 0;
+		bool bRecordSuccess = true;
+		RecordClient->GetRankings(0, 1, [&RecordCalls, &bRecordSuccess](bool bRecordOk, const TArray<FSKKBRankingEntry>&)
+		{
+			++RecordCalls;
+			bRecordSuccess = bRecordOk;
+		});
+		TestEqual(TEXT("the callback runs immediately"), RecordCalls, 1);
+		TestFalse(TEXT("it reports failure"), bRecordSuccess);
+		CheckRequests(1);
+	});
+
+	It("ignores a redundant forced-offline release", [this]()
+	{
+		StartClient(30);
+		TickAt(0);
+		if (!CheckRequests(1)) return;
+		RecordHttp->Complete(0, RecordProbeJson(TEXT("")));
+		TestTrue(TEXT("online"), RecordClient->GetOnlineState() == ESKKBOnlineState::Online);
+		RecordClient->SetForceOffline(false);
+		TestTrue(TEXT("the state is untouched"), RecordClient->GetOnlineState() == ESKKBOnlineState::Online);
+		TickAt(1);
+		// A release that was not forced must not restart the probe interval.
+		CheckRequests(1);
+		TickAt(30);
+		CheckRequests(2);
+	});
+
+	It("prints the full clock skew without narrowing it", [this]()
+	{
+		StartClient(30);
+		TickAt(0);
+		if (!CheckRequests(1)) return;
+		FDateTime RecordServerUtc;
+		if (!TestTrue(TEXT("the old HTTP date parses"),
+			FDateTime::ParseHttpDate(TEXT("Mon, 01 Jan 1900 00:00:00 GMT"), RecordServerUtc)))
+		{
+			return;
+		}
+		const int64 RecordExpected = FMath::RoundToInt64(FMath::Abs((RecordUtcNow - RecordServerUtc).GetTotalSeconds()));
+		TestTrue(TEXT("the skew does not fit in int32"), RecordExpected > MAX_int32);
+		AddExpectedErrorPlain(TEXT("Clock is"), EAutomationExpectedErrorFlags::Contains, 1);
+		FSKKBRecordLogCapture RecordCapture;
+		RecordHttp->Complete(0, RecordProbeJson(TEXT("Mon, 01 Jan 1900 00:00:00 GMT")));
+		const FString RecordFragment = FString::Printf(TEXT("Clock is %lld s ahead of the server"), RecordExpected);
+		TestEqual(TEXT("the full magnitude is logged"),
+			RecordCapture.Count(ELogVerbosity::Warning, *RecordFragment), 1);
+		TestEqual(TEXT("not an error"), RecordCapture.Count(ELogVerbosity::Error, TEXT("Clock is")), 0);
 	});
 
 	It("reports Disabled and no clock skew when the subsystem is disabled", [this]()

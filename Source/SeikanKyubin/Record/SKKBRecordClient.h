@@ -52,6 +52,11 @@ public:
 	bool IsForceOffline() const { return bForceOffline; }
 	void GetRankings(int32 Offset, int32 Count, TFunction<void(bool, const TArray<FSKKBRankingEntry>&)> OnDone);
 
+#if WITH_DEV_AUTOMATION_TESTS
+	/** Restarts the venue-code draw sequence, so a test can force a repeat deterministically. */
+	void SetRandomSeedForTest(int32 Seed) { RecordRandom.Initialize(Seed); }
+#endif
+
 	TFunction<void(const FSKKBPlayRecord&)> OnRecorded;
 	TFunction<void(ESKKBOnlineState)> OnStateChanged;
 
@@ -87,8 +92,10 @@ private:
 	bool IssueCode(FSKKBPlayData& RecordPlay);
 	void FinishSuccess(FSKKBPlayData& RecordPlay, const FString& RecordCode);
 	void DropRejected(const FSKKBPlayData& RecordPlay, const FString& RecordError);
+	bool IsUploadable(const FSKKBPlayData& RecordPlay) const;
+	int32 GetUploadableCount() const;
 	void TryStartUpload(bool bTrialOnly);
-	void OnUploadResult(int32 RecordIndex, const FSKKBHttpResult& RecordResult);
+	void OnUploadResult(const FString& RecordRequestId, const FSKKBHttpResult& RecordResult);
 	void CancelUpload();
 	void Publish(const FRecordSubmit& Submission, FSKKBPlayRecord Record);
 	void SetOnlineState(ESKKBOnlineState State);
@@ -103,7 +110,12 @@ private:
 	// ActiveSubmit owns the live submitting play. This list holds recovered and fallen-back plays.
 	TUniquePtr<FSKKBRecordQueue> RecordQueue;
 	TArray<FSKKBPlayData> RecordPending;
+	bool bRecordHistoryReady = false;
 	TSet<FString> RecordIssued;
+	// Codes whose history append failed; FinishSuccess retries the append before the play's last copy is retired.
+	TSet<FString> RecordUnappendedCodes;
+	// Uploads whose valid 2xx returned a different code. They stay on disk and are retried on the next launch.
+	TSet<FString> RecordSkippedUploads;
 	FRandomStream RecordRandom;
 	int32 RecordUploadHandle = 0;
 	uint64 DisplayGeneration = 0;

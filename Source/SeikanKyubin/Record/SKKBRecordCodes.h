@@ -13,6 +13,9 @@ namespace SKKBRecordCodes
 	/** True for the server's pattern and an X/Y first character; upper case only. */
 	SEIKANKYUBIN_API bool IsValidVenueCode(const FString& Code);
 
+	/** The documented player code: six upper-case characters alternating between the server's letter and digit sets. */
+	SEIKANKYUBIN_API bool IsValidPlayerCode(const FString& RecordCode);
+
 	/** A code with Prefix and five characters drawn one by one from the server's digit and letter sets. */
 	SEIKANKYUBIN_API FString MakeVenueCode(TCHAR Prefix, FRandomStream& Random);
 

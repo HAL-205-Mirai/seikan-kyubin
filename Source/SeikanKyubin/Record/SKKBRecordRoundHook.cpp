@@ -45,7 +45,6 @@ void USKKBRecordRoundHook::Initialize(FSubsystemCollectionBase& Collection)
 			RecordSubsystem->SubmitScore(RecordScore, RecordMaxCombo);
 		}
 	};
-	RoundViewName = GetDefault<USKKBRecordSettings>()->RoundViewName;
 }
 
 void USKKBRecordRoundHook::Deinitialize()
@@ -123,9 +122,20 @@ void USKKBRecordRoundHook::HandleRoundEnded()
 	// The decision uses the last tick's sample: another listener may move the flow in this same broadcast.
 	if (!bInRoundView)
 	{
-		UE_LOG(LogSKKBRecord, Log, TEXT("Round end: the flow showed view '%s'%s, not '%s'; the play was not submitted."),
-			*SampledViewName.ToString(), bSampledTransitioning ? TEXT(" (transitioning)") : TEXT(""),
-			*RoundViewName.ToString());
+		// A view that is neither the round view nor a transition is config or flow-asset drift and would silently
+		// stop every submission, so it warns. The debug-skip transition path keeps its Log level.
+		if (!bSampledTransitioning)
+		{
+			UE_LOG(LogSKKBRecord, Warning,
+				TEXT("Round end: the flow showed view '%s', not '%s'; the play was not submitted."),
+				*SampledViewName.ToString(), *RoundViewName.ToString());
+		}
+		else
+		{
+			UE_LOG(LogSKKBRecord, Log,
+				TEXT("Round end: the flow showed view '%s' (transitioning), not '%s'; the play was not submitted."),
+				*SampledViewName.ToString(), *RoundViewName.ToString());
+		}
 		return;
 	}
 

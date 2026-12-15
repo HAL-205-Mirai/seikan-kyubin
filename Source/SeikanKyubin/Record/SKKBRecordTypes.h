@@ -55,7 +55,7 @@ struct FSKKBRecordEndpoint
 };
 
 /** Where a play is: "submitting" (online try, no code), "queued" (has a venue code, waits for upload),
- *  "done" (the server has it; only left on disk when deleting the file failed). */
+ *  "done" (the server confirmed this code, retained until sibling cleanup completes). */
 enum class ESKKBPlayState : uint8 { Submitting, Queued, Done };
 
 /** One play: what is sent, and what the offline queue stores. */

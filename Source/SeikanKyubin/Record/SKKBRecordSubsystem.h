@@ -59,11 +59,12 @@ public:
 	UFUNCTION(BlueprintPure, Category="Record")
 	ESKKBOnlineState GetOnlineState() const;
 
-	/** True only while the server accepts writes: a successful probe with no blocked POST. */
+	/** True only while no write block is known. A successful POST or a rejected upload proves the write route;
+	 *  a successful probe clears the block only when no uploadable play is waiting to try one. */
 	UFUNCTION(BlueprintPure, Category="Record")
 	bool IsOnline() const;
 
-	/** Coded plays waiting for confirmation, including an upload in flight. */
+	/** Coded plays waiting for confirmation, including an upload in flight and a play skipped for this run. */
 	UFUNCTION(BlueprintPure, Category="Record")
 	int32 GetQueuedCount() const;
 

@@ -25,11 +25,6 @@ namespace
 	const TCHAR* const RecordQueuePendingFolder = TEXT("pending");
 	const TCHAR* const RecordQueueDroppedFolder = TEXT("dropped");
 	const TCHAR* const RecordQueueCodesFileName = TEXT("issued-codes.txt");
-	const TCHAR* const RecordQueueJsonWildcard = TEXT("*.json");
-	const TCHAR* const RecordQueueTempWildcard = TEXT("*.json.tmp");
-	const TCHAR* const RecordQueueJsonSuffix = TEXT(".json");
-	const TCHAR* const RecordQueueTempSuffix = TEXT(".json.tmp");
-	const TCHAR* const RecordQueueStagingSuffix = TEXT(".json.new");
 
 	using FRecordQueueJsonWriter = TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>;
 
@@ -61,11 +56,6 @@ namespace
 		RecordWriter->WriteObjectEnd();
 		RecordWriter->Close();
 		return RecordJson;
-	}
-
-	void RecordLogInvalidFile(const FString& FileName, const FString& Reason)
-	{
-		UE_LOG(LogSKKBRecord, Error, TEXT("Skipping invalid queue file %s: %s"), *FileName, *Reason);
 	}
 
 	/** True for a JSON number token made of digits only: no sign, decimal point or exponent. */
@@ -122,119 +112,121 @@ namespace
 		return false;
 	}
 
-	/** Parses and validates one queue file; false fills OutReason and leaves OutPlay untouched. */
-	bool RecordTryReadPlay(const FString& Text, const FString& FileRequestId,
-		ESKKBRecordEnvironment ExpectedEnvironment, FSKKBPlayData& OutPlay, FString& OutReason)
+	bool RecordValidId(const FString& RecordId)
 	{
-		OutReason.Reset();
+		FGuid RecordGuid;
+		return RecordId.Len() == 36 && FGuid::ParseExact(RecordId, EGuidFormats::DigitsWithHyphensLower, RecordGuid)
+			&& RecordGuid.ToString(EGuidFormats::DigitsWithHyphensLower).Equals(RecordId, ESearchCase::CaseSensitive);
+	}
 
-		TSharedPtr<FJsonObject> RecordObject;
-		const TSharedRef<TJsonReader<TCHAR>> RecordReader = TJsonReaderFactory<TCHAR>::Create(Text);
-		if (!FJsonSerializer::Deserialize(RecordReader, RecordObject,
-			FJsonSerializer::EFlags::StoreNumbersAsStrings) || !RecordObject.IsValid())
+	bool RecordVersionName(const FString& RecordName, FString& RecordId, int64& RecordSeq)
+	{
+		if (RecordName.Len() < 43 || RecordName.Len() > 60 || RecordName[36] != '.'
+			|| !RecordName.EndsWith(TEXT(".json"), ESearchCase::CaseSensitive) || RecordName[37] == '0')
 		{
-			OutReason = TEXT("not valid JSON");
 			return false;
 		}
-
-		FString RecordRequestId;
-		if (!RecordObject->TryGetStringField(TEXT("request_id"), RecordRequestId) || RecordRequestId.IsEmpty())
+		RecordId = RecordName.Left(36);
+		if (!RecordValidId(RecordId))
 		{
-			OutReason = TEXT("request_id is missing or empty");
 			return false;
 		}
-		if (!RecordRequestId.Equals(FileRequestId, ESearchCase::CaseSensitive))
+		RecordSeq = 0;
+		for (int32 RecordI = 37; RecordI < RecordName.Len() - 5; ++RecordI)
 		{
-			OutReason = TEXT("request_id does not match the file name");
-			return false;
-		}
-
-		FString RecordEnvironmentText;
-		if (!RecordObject->TryGetStringField(TEXT("env"), RecordEnvironmentText) ||
-			!RecordEnvironmentText.Equals(LexToString(ExpectedEnvironment), ESearchCase::CaseSensitive))
-		{
-			OutReason = TEXT("env does not match this queue");
-			return false;
-		}
-
-		FString RecordStateText;
-		ESKKBPlayState RecordState = ESKKBPlayState::Submitting;
-		if (!RecordObject->TryGetStringField(TEXT("state"), RecordStateText) ||
-			!RecordTryParseState(RecordStateText, RecordState))
-		{
-			OutReason = TEXT("state is not submitting, queued or done");
-			return false;
-		}
-
-		FString RecordDatetimeText;
-		FDateTime RecordPlayedAtUtc;
-		if (!RecordObject->TryGetStringField(TEXT("datetime"), RecordDatetimeText) ||
-			!FDateTime::ParseIso8601(*RecordDatetimeText, RecordPlayedAtUtc))
-		{
-			OutReason = TEXT("datetime is not ISO 8601");
-			return false;
-		}
-
-		FString RecordCreatedUtcText;
-		FDateTime RecordCreatedUtc;
-		if (!RecordObject->TryGetStringField(TEXT("created_utc"), RecordCreatedUtcText) ||
-			!FDateTime::ParseIso8601(*RecordCreatedUtcText, RecordCreatedUtc))
-		{
-			OutReason = TEXT("created_utc is not ISO 8601");
-			return false;
-		}
-
-		int32 RecordScore = 0;
-		if (!RecordTryGetNonNegativeInt(RecordObject, TEXT("score"), RecordScore))
-		{
-			OutReason = TEXT("score is not a non-negative integer");
-			return false;
-		}
-
-		int32 RecordMaxCombo = 0;
-		if (!RecordTryGetNonNegativeInt(RecordObject, TEXT("max_combo"), RecordMaxCombo))
-		{
-			OutReason = TEXT("max_combo is not a non-negative integer");
-			return false;
-		}
-
-		FString RecordPlayerId;
-		const bool bRecordHasPlayerId = RecordObject->TryGetStringField(TEXT("player_id"), RecordPlayerId);
-		if (RecordState == ESKKBPlayState::Queued &&
-			(!bRecordHasPlayerId || !SKKBRecordCodes::IsValidVenueCode(RecordPlayerId)))
-		{
-			OutReason = TEXT("queued play has no valid player_id");
-			return false;
-		}
-		if (RecordState == ESKKBPlayState::Submitting && RecordObject->HasField(TEXT("player_id")))
-		{
-			OutReason = TEXT("submitting play has a player_id");
-			return false;
-		}
-
-		OutPlay.RequestId = RecordRequestId;
-		OutPlay.Environment = ExpectedEnvironment;
-		OutPlay.State = RecordState;
-		OutPlay.Score = RecordScore;
-		OutPlay.MaxCombo = RecordMaxCombo;
-		OutPlay.PlayedAtUtc = RecordPlayedAtUtc;
-		OutPlay.CreatedUtc = RecordCreatedUtc;
-		OutPlay.PlayerId = bRecordHasPlayerId ? RecordPlayerId : FString();
-		OutPlay.Attempts = 0;
-		OutPlay.LastError.Reset();
-		int32 RecordAttempts = 0;
-		if (RecordObject->TryGetNumberField(TEXT("attempts"), RecordAttempts) && RecordAttempts >= 0)
-		{
-			OutPlay.Attempts = RecordAttempts;
-		}
-		FString RecordLastError;
-		if (RecordObject->TryGetStringField(TEXT("last_error"), RecordLastError))
-		{
-			OutPlay.LastError = RecordLastError;
+			const TCHAR RecordDigit = RecordName[RecordI];
+			if (RecordDigit < '0' || RecordDigit > '9')
+			{
+				return false;
+			}
+			RecordSeq = RecordSeq * 10 + RecordDigit - '0';
 		}
 		return true;
 	}
+
+	bool RecordValidPlay(const FSKKBPlayData& RecordPlay)
+	{
+		if (!RecordValidId(RecordPlay.RequestId) || RecordPlay.Score < 0 || RecordPlay.MaxCombo < 0
+			|| RecordPlay.Attempts < 0) return false;
+		switch (RecordPlay.State)
+		{
+		case ESKKBPlayState::Submitting: return RecordPlay.PlayerId.IsEmpty();
+		case ESKKBPlayState::Queued: return SKKBRecordCodes::IsValidVenueCode(RecordPlay.PlayerId);
+		case ESKKBPlayState::Done: return SKKBRecordCodes::IsValidPlayerCode(RecordPlay.PlayerId);
+		default: return false;
+		}
+	}
+
+	bool RecordTryReadPlay(const FString& RecordText, const FString& RecordId, ESKKBRecordEnvironment RecordEnv,
+		bool bRecordArchive, FSKKBPlayData& RecordPlay)
+	{
+		TSharedPtr<FJsonObject> RecordObject;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(RecordText), RecordObject,
+			FJsonSerializer::EFlags::StoreNumbersAsStrings) || !RecordObject) return false;
+
+		auto RecordStringField = [&](const TCHAR* RecordKey, FString& RecordValue)
+		{
+			return RecordObject->HasTypedField<EJson::String>(RecordKey)
+				&& RecordObject->TryGetStringField(RecordKey, RecordValue);
+		};
+		auto RecordUtcField = [&](const TCHAR* RecordKey, FDateTime& RecordTime)
+		{
+			FString RecordIso;
+			return RecordStringField(RecordKey, RecordIso) && FDateTime::ParseIso8601(*RecordIso, RecordTime)
+				&& RecordIso.Equals(RecordTime.ToIso8601(), ESearchCase::CaseSensitive);
+		};
+		FString RecordEnvText, RecordStateText, RecordError;
+		FDateTime RecordDropped;
+		RecordPlay.Environment = RecordEnv;
+		return RecordStringField(TEXT("request_id"), RecordPlay.RequestId)
+			&& RecordPlay.RequestId.Equals(RecordId, ESearchCase::CaseSensitive)
+			&& RecordStringField(TEXT("env"), RecordEnvText)
+			&& RecordEnvText.Equals(LexToString(RecordEnv), ESearchCase::CaseSensitive)
+			&& RecordStringField(TEXT("state"), RecordStateText) && RecordTryParseState(RecordStateText, RecordPlay.State)
+			&& (!RecordObject->HasField(TEXT("player_id")) || RecordStringField(TEXT("player_id"), RecordPlay.PlayerId))
+			&& RecordTryGetNonNegativeInt(RecordObject, TEXT("score"), RecordPlay.Score)
+			&& RecordTryGetNonNegativeInt(RecordObject, TEXT("max_combo"), RecordPlay.MaxCombo)
+			&& RecordTryGetNonNegativeInt(RecordObject, TEXT("attempts"), RecordPlay.Attempts)
+			&& RecordUtcField(TEXT("datetime"), RecordPlay.PlayedAtUtc)
+			&& RecordUtcField(TEXT("created_utc"), RecordPlay.CreatedUtc)
+			&& RecordStringField(TEXT("last_error"), RecordPlay.LastError)
+			&& (!bRecordArchive || (RecordPlay.State != ESKKBPlayState::Done
+				&& RecordStringField(TEXT("server_error"), RecordError) && RecordUtcField(TEXT("dropped_utc"), RecordDropped)))
+			&& RecordValidPlay(RecordPlay);
+	}
+
+	struct FRecordVersion
+	{
+		FString Path;
+		int64 Sequence = 0;
+		FSKKBPlayData Play;
+		bool bValid = false;
+		bool IsDone() const { return bValid && Play.State == ESKKBPlayState::Done; }
+	};
 }
+
+struct FSKKBRecordQueue::FRecordGroup
+{
+	TArray<FRecordVersion> Pending;
+	TArray<FString> Unknown;
+	TArray<FString> Invalid;
+	TArray<FString> Codes;
+	bool bDropped = false;
+
+	// Pending is sorted by sequence. A terminal marker always outranks a live play.
+	const FRecordVersion* Authority() const
+	{
+		const FRecordVersion* RecordBest = nullptr;
+		for (const auto& RecordFile : Pending)
+		{
+			if (RecordFile.IsDone() || (RecordFile.bValid && (!RecordBest || !RecordBest->IsDone())))
+			{
+				RecordBest = &RecordFile;
+			}
+		}
+		return RecordBest;
+	}
+};
 
 FSKKBRecordQueue::FSKKBRecordQueue(const FString& Root, ESKKBRecordEnvironment InEnvironment,
 	FSKKBRecordFileOps InOps)
@@ -246,30 +238,79 @@ FSKKBRecordQueue::FSKKBRecordQueue(const FString& Root, ESKKBRecordEnvironment I
 	{
 		Ops.WriteText = [](const FString& RecordPath, const FString& RecordText)
 		{
-			return FFileHelper::SaveStringToFile(RecordText, *RecordPath,
-				FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
-		};
-	}
-	if (!Ops.Replace)
-	{
-		Ops.Replace = [](const FString& RecordFrom, const FString& RecordTo)
-		{
-#if PLATFORM_WINDOWS
-			return ::MoveFileExW(*RecordFrom, *RecordTo,
-				MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
-#else
-			// rename() on Unix replaces the target atomically and leaves it alone on failure. Do not use
-			// IFileManager::Move: it deletes the target first and retries with a sleep.
-			return FPlatformFileManager::Get().GetPlatformFile().MoveFile(*RecordTo, *RecordFrom);
-#endif
+			auto& RecordPlatform = FPlatformFileManager::Get().GetPlatformFile();
+			if (!RecordPlatform.CreateDirectoryTree(*FPaths::GetPath(RecordPath))) return false;
+			// A successful listing can still omit an entry. OpenWrite would truncate it.
+			if (RecordPlatform.FileExists(*RecordPath)) return false;
+			TUniquePtr<IFileHandle> RecordHandle(RecordPlatform.OpenWrite(*RecordPath));
+			FTCHARToUTF8 RecordBytes(*RecordText);
+			return RecordHandle && RecordHandle->Write(reinterpret_cast<const uint8*>(RecordBytes.Get()), RecordBytes.Length())
+				&& RecordHandle->Flush(true);
 		};
 	}
 	if (!Ops.Delete)
 	{
 		Ops.Delete = [](const FString& RecordPath)
 		{
-			return IFileManager::Get().Delete(*RecordPath, false, false, true);
+			return FPlatformFileManager::Get().GetPlatformFile().DeleteFile(*RecordPath);
 		};
+	}
+	if (!Ops.List)
+	{
+#if PLATFORM_WINDOWS
+		Ops.List = [](const FString& RecordDir, TArray<FString>& RecordNames)
+		{
+			RecordNames.Reset();
+			// Win32 enumeration reports its own failures. IterateDirectory treats a failed FindFirstFileW or
+			// FindNextFileW as the end of the directory, so a short listing would look complete.
+			const FString RecordPattern = FPaths::Combine(RecordDir, TEXT("*"));
+			WIN32_FIND_DATAW RecordFindData;
+			const HANDLE RecordFind = ::FindFirstFileW(*RecordPattern, &RecordFindData);
+			if (RecordFind == INVALID_HANDLE_VALUE)
+			{
+				const DWORD RecordError = ::GetLastError();
+				return RecordError == ERROR_PATH_NOT_FOUND || RecordError == ERROR_FILE_NOT_FOUND;
+			}
+			bool bRecordComplete = true;
+			for (;;)
+			{
+				const FString RecordName(RecordFindData.cFileName);
+				if (RecordName != TEXT(".") && RecordName != TEXT("..")
+					&& (RecordFindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+				{
+					RecordNames.Add(RecordName);
+				}
+				if (!::FindNextFileW(RecordFind, &RecordFindData))
+				{
+					bRecordComplete = ::GetLastError() == ERROR_NO_MORE_FILES;
+					break;
+				}
+			}
+			::FindClose(RecordFind);
+			if (!bRecordComplete)
+			{
+				RecordNames.Reset();
+			}
+			return bRecordComplete;
+		};
+#else
+		Ops.List = [](const FString& RecordDir, TArray<FString>& RecordNames)
+		{
+			// This platform's directory enumeration cannot report a failure or a short listing: a missing
+			// directory, an unreadable one and an empty one all look the same.
+			RecordNames.Reset();
+			auto& RecordPlatform = FPlatformFileManager::Get().GetPlatformFile();
+			return !RecordPlatform.DirectoryExists(*RecordDir) || RecordPlatform.IterateDirectory(*RecordDir,
+				[&](const TCHAR* RecordPath, bool bRecordDirectory)
+				{
+					if (!bRecordDirectory)
+					{
+						RecordNames.Add(FPaths::GetCleanFilename(RecordPath));
+					}
+					return true;
+				});
+		};
+#endif
 	}
 	if (!Ops.AppendLine)
 	{
@@ -293,189 +334,271 @@ FString FSKKBRecordQueue::DefaultRoot()
 	return FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("SeikanKyubin"), TEXT("RecordQueue"));
 }
 
-bool FSKKBRecordQueue::SavePending(const FSKKBPlayData& Play)
+bool FSKKBRecordQueue::Scan(TMap<FString, FRecordGroup>& RecordGroups, const FString& RecordOnlyId,
+	TArray<FString>* RecordLegacy) const
 {
-	if (IsWrongEnvironment(Play))
+	for (bool bRecordArchive : {false, true})
 	{
-		return false;
-	}
-	const FString RecordTempPath = GetPendingTempPath(Play.RequestId);
-	const FString RecordFinalPath = GetPendingPath(Play.RequestId);
-	const FString RecordJson = RecordSerializePlay(Play, nullptr);
-	if (!IFileManager::Get().FileExists(*RecordTempPath))
-	{
-		// Nothing to preserve: the temp itself stages the first copy.
-		if (!Ops.WriteText(RecordTempPath, RecordJson))
+		const FString RecordDir = bRecordArchive ? GetDroppedDir() : GetPendingDir();
+		TArray<FString> RecordNames;
+		if (!Ops.List(RecordDir, RecordNames))
 		{
-			Ops.Delete(RecordTempPath);
+			UE_LOG(LogSKKBRecord, Error, TEXT("Cannot list queue directory %s"), *RecordDir);
 			return false;
 		}
-	}
-	else
-	{
-		// A complete temp left by an earlier failed save is the only copy of that play. Stage the new copy
-		// under a different name and retire the old temp only once the new copy is complete.
-		const FString RecordStagingPath = GetPendingStagingPath(Play.RequestId);
-		if (!Ops.WriteText(RecordStagingPath, RecordJson))
+		for (const FString& RecordName : RecordNames)
 		{
-			Ops.Delete(RecordStagingPath);
-			return false;
-		}
-		if (!Ops.Replace(RecordStagingPath, RecordTempPath))
-		{
-			Ops.Delete(RecordStagingPath);
-			return false;
+			FString RecordId;
+			FRecordVersion RecordFile;
+			if (!RecordVersionName(RecordName, RecordId, RecordFile.Sequence))
+			{
+				if (RecordLegacy && RecordValidId(RecordName.Left(36)))
+				{
+					const FString RecordSuffix = RecordName.Mid(36);
+					if (RecordSuffix.Equals(TEXT(".json"), ESearchCase::CaseSensitive)
+						|| RecordSuffix.Equals(TEXT(".json.tmp"), ESearchCase::CaseSensitive)
+						|| RecordSuffix.Equals(TEXT(".json.new"), ESearchCase::CaseSensitive))
+						RecordLegacy->Add(RecordDir / RecordName);
+				}
+				continue;
+			}
+			int64& RecordHigh = RecordHighestSeen.FindOrAdd(RecordId);
+			RecordHigh = FMath::Max(RecordHigh, RecordFile.Sequence);
+			if (!RecordOnlyId.IsEmpty() && RecordOnlyId != RecordId) continue;
+
+			auto& RecordGroup = RecordGroups.FindOrAdd(RecordId);
+			RecordFile.Path = RecordDir / RecordName;
+			FString RecordText;
+			if (!Ops.ReadText(RecordFile.Path, RecordText))
+			{
+				RecordGroup.Unknown.Add(RecordFile.Path);
+			}
+			else if (RecordTryReadPlay(RecordText, RecordId, Environment, bRecordArchive, RecordFile.Play))
+			{
+				RecordFile.bValid = true;
+				if (bRecordArchive) RecordGroup.bDropped = true;
+				if (!RecordFile.Play.PlayerId.IsEmpty()) RecordGroup.Codes.Add(RecordFile.Play.PlayerId);
+			}
+			else
+			{
+				RecordGroup.Invalid.Add(RecordFile.Path);
+			}
+			if (!bRecordArchive) RecordGroup.Pending.Add(MoveTemp(RecordFile));
 		}
 	}
-	if (!Ops.Replace(RecordTempPath, RecordFinalPath))
+	for (auto& RecordPair : RecordGroups)
 	{
-		// Keep the temp: a platform whose move is not atomic can have removed the final file, and the
-		// next load promotes the temp. Deleting it here would lose the last copy.
-		return false;
+		RecordPair.Value.Pending.Sort([](const FRecordVersion& RecordA, const FRecordVersion& RecordB)
+		{
+			return RecordA.Sequence < RecordB.Sequence;
+		});
 	}
 	return true;
 }
 
-bool FSKKBRecordQueue::RemovePending(const FString& RequestId)
+bool FSKKBRecordQueue::Prepare(const FSKKBPlayData& RecordPlay, FRecordGroup& RecordGroup, FString& RecordName,
+	bool bRecordAcknowledged)
 {
-	// A recovery temp left by a failed save must not be promoted after the play is removed.
-	if (!RetirePendingTemp(RequestId))
+	if (RecordPlay.Environment != Environment || !RecordValidPlay(RecordPlay)
+		|| (RecordPlay.State == ESKKBPlayState::Done) != bRecordAcknowledged)
 	{
+		UE_LOG(LogSKKBRecord, Error, TEXT("Refusing play %s: invalid fields, state or environment"), *RecordPlay.RequestId);
 		return false;
 	}
-	return Ops.Delete(GetPendingPath(RequestId));
+	TMap<FString, FRecordGroup> RecordGroups;
+	if (!Scan(RecordGroups, RecordPlay.RequestId)) return false;
+	RecordGroup = MoveTemp(RecordGroups.FindOrAdd(RecordPlay.RequestId));
+	int64& RecordHigh = RecordHighestSeen.FindOrAdd(RecordPlay.RequestId);
+	if (RecordHigh >= 999999999999999999LL)
+	{
+		UE_LOG(LogSKKBRecord, Error, TEXT("Queue sequence exhausted request_id=%s"), *RecordPlay.RequestId);
+		return false;
+	}
+	RecordName = FString::Printf(TEXT("%s.%lld.json"), *RecordPlay.RequestId, ++RecordHigh);
+	return true;
+}
+
+bool FSKKBRecordQueue::DeleteVersion(const FString& RecordPath) const
+{
+	if (Ops.Delete(RecordPath))
+	{
+		return true;
+	}
+	UE_LOG(LogSKKBRecord, Warning, TEXT("Cannot delete queue version %s"), *RecordPath);
+	return false;
+}
+
+void FSKKBRecordQueue::CleanOlder(const FRecordGroup& RecordGroup, int64 RecordBefore) const
+{
+	if (!RecordGroup.Unknown.IsEmpty()) return;
+	for (const auto& RecordFile : RecordGroup.Pending)
+	{
+		if (RecordFile.bValid && !RecordFile.IsDone() && RecordFile.Sequence < RecordBefore
+			&& !DeleteVersion(RecordFile.Path))
+		{
+			break;
+		}
+	}
+}
+
+void FSKKBRecordQueue::CleanDropped(const FRecordGroup& RecordGroup) const
+{
+	for (const auto& RecordFile : RecordGroup.Pending)
+	{
+		DeleteVersion(RecordFile.Path);
+	}
+}
+
+bool FSKKBRecordQueue::SavePending(const FSKKBPlayData& Play)
+{
+	FRecordGroup RecordGroup;
+	FString RecordName;
+	if (!Prepare(Play, RecordGroup, RecordName)) return false;
+	const auto* RecordBest = RecordGroup.Authority();
+	if (RecordGroup.bDropped || (RecordBest && RecordBest->IsDone()))
+	{
+		UE_LOG(LogSKKBRecord, Warning, TEXT("Skipping terminal request_id=%s"), *Play.RequestId);
+		return false;
+	}
+	if (!Ops.WriteText(GetPendingDir() / RecordName, RecordSerializePlay(Play, nullptr))) return false;
+	CleanOlder(RecordGroup, MAX_int64);
+	return true;
 }
 
 bool FSKKBRecordQueue::MoveToDropped(const FSKKBPlayData& Play, const FString& ServerError)
 {
-	if (IsWrongEnvironment(Play))
-	{
-		return false;
-	}
-	const FString RecordTempPath = GetDroppedTempPath(Play.RequestId);
-	const FString RecordFinalPath = GetDroppedPath(Play.RequestId);
-	FString RecordServerError = ServerError;
-	if (!Ops.WriteText(RecordTempPath, RecordSerializePlay(Play, &RecordServerError)))
-	{
-		Ops.Delete(RecordTempPath);
-		return false;
-	}
-	if (!Ops.Replace(RecordTempPath, RecordFinalPath))
-	{
-		Ops.Delete(RecordTempPath);
-		return false;
-	}
-	// The dropped file is the safe copy now; a failed delete here is recovered on the next load.
-	Ops.Delete(GetPendingPath(Play.RequestId));
+	FRecordGroup RecordGroup;
+	FString RecordName;
+	if (!Prepare(Play, RecordGroup, RecordName)
+		|| !Ops.WriteText(GetDroppedDir() / RecordName, RecordSerializePlay(Play, &ServerError))) return false;
+	CleanDropped(RecordGroup);
 	return true;
+}
+
+bool FSKKBRecordQueue::Retire(const FString& RecordId, const FRecordGroup& RecordGroup) const
+{
+	const auto* RecordBest = RecordGroup.Authority();
+	// Keep the best copy (even a live one after a failed marker write) through every earlier failure.
+	for (bool bRecordDone : {false, true})
+	{
+		for (const auto& RecordFile : RecordGroup.Pending)
+		{
+			if (&RecordFile != RecordBest && RecordFile.IsDone() == bRecordDone
+				&& !DeleteVersion(RecordFile.Path)) return false;
+		}
+	}
+
+	TArray<FString> RecordNames;
+	bool bRecordVerified = Ops.List(GetPendingDir(), RecordNames);
+	bool bRecordFound = false;
+	for (const FString& RecordName : RecordNames)
+	{
+		FString RecordOtherId;
+		int64 RecordSeq;
+		if (!RecordVersionName(RecordName, RecordOtherId, RecordSeq) || RecordOtherId != RecordId) continue;
+		int64& RecordHigh = RecordHighestSeen.FindOrAdd(RecordId);
+		RecordHigh = FMath::Max(RecordHigh, RecordSeq);
+		if (RecordBest && RecordBest->Sequence == RecordSeq) bRecordFound = true;
+		else bRecordVerified = false;
+	}
+	if (!bRecordVerified || (RecordBest && !bRecordFound))
+	{
+		UE_LOG(LogSKKBRecord, Warning, TEXT("Cannot verify retirement request_id=%s"), *RecordId);
+		return false;
+	}
+	return !RecordBest || DeleteVersion(RecordBest->Path);
+}
+
+ESKKBRetireResult FSKKBRecordQueue::RetireAcknowledged(const FSKKBPlayData& Play)
+{
+	FRecordGroup RecordBefore;
+	FString RecordName;
+	if (!Prepare(Play, RecordBefore, RecordName, true)) return ESKKBRetireResult::AtRisk;
+	const int64 RecordAttempt = RecordHighestSeen.FindChecked(Play.RequestId);
+	Ops.WriteText(GetPendingDir() / RecordName, RecordSerializePlay(Play, nullptr));
+
+	// A failed flush may still have left a valid marker.
+	TMap<FString, FRecordGroup> RecordGroups;
+	if (!Scan(RecordGroups, Play.RequestId)) return ESKKBRetireResult::AtRisk;
+	const auto& RecordGroup = RecordGroups.FindOrAdd(Play.RequestId);
+	const auto* RecordBest = RecordGroup.Authority();
+	const auto RecordRemaining = RecordGroup.bDropped || (RecordBest && RecordBest->IsDone())
+		? ESKKBRetireResult::MarkerKept : ESKKBRetireResult::AtRisk;
+	if (!RecordGroup.Unknown.IsEmpty())
+	{
+		for (const auto& RecordPath : RecordGroup.Unknown)
+		{
+			UE_LOG(LogSKKBRecord, Warning, TEXT("Cannot read version %s"), *RecordPath);
+		}
+		return RecordRemaining;
+	}
+	if (RecordGroup.bDropped)
+	{
+		CleanDropped(RecordGroup);
+		return ESKKBRetireResult::MarkerKept;
+	}
+	// A sibling absent from the initial listing makes this scan inconsistent.
+	// Keep the marker and let startup recover from a fresh snapshot.
+	TSet<int64> RecordKnown;
+	for (const auto& RecordFile : RecordBefore.Pending) RecordKnown.Add(RecordFile.Sequence);
+	for (const auto& RecordFile : RecordGroup.Pending)
+	{
+		if (RecordFile.Sequence != RecordAttempt && !RecordKnown.Contains(RecordFile.Sequence))
+		{
+			UE_LOG(LogSKKBRecord, Warning, TEXT("Cannot verify initial listing request_id=%s"), *Play.RequestId);
+			return RecordRemaining;
+		}
+	}
+	if (Retire(Play.RequestId, RecordGroup)) return ESKKBRetireResult::Retired;
+	return RecordRemaining;
 }
 
 TArray<FSKKBPlayData> FSKKBRecordQueue::LoadPending()
 {
+	TMap<FString, FRecordGroup> RecordGroups;
+	TArray<FString> RecordLegacy;
+	if (!Scan(RecordGroups, {}, &RecordLegacy)) return {};
+	if (!RecordLegacy.IsEmpty())
+	{
+		UE_LOG(LogSKKBRecord, Warning, TEXT("Ignoring legacy queue files %s"), *FString::Join(RecordLegacy, TEXT(", ")));
+	}
 	TArray<FSKKBPlayData> RecordPlays;
-	const FString RecordPendingDir = GetPendingDir();
-	const FString RecordDroppedDir = GetDroppedDir();
-
-	// Complete files first: a tmp promoted while walking the list must not be seen twice.
-	TArray<FString> RecordJsonNames;
-	IFileManager::Get().FindFiles(RecordJsonNames, *FPaths::Combine(RecordPendingDir, RecordQueueJsonWildcard),
-		true, false);
-	for (const FString& RecordJsonName : RecordJsonNames)
+	for (const auto& RecordPair : RecordGroups)
 	{
-		const FString RecordPath = FPaths::Combine(RecordPendingDir, RecordJsonName);
-		const FString RecordFileRequestId = FPaths::GetBaseFilename(RecordJsonName);
-
-		FString RecordText;
-		if (!FFileHelper::LoadFileToString(RecordText, *RecordPath))
+		const auto& RecordGroup = RecordPair.Value;
+		if (!RecordGroup.Unknown.IsEmpty())
 		{
-			RecordLogInvalidFile(RecordJsonName, TEXT("could not be read"));
-			continue;
-		}
-
-		FSKKBPlayData RecordPlay;
-		FString RecordReason;
-		if (!RecordTryReadPlay(RecordText, RecordFileRequestId, Environment, RecordPlay, RecordReason))
-		{
-			RecordLogInvalidFile(RecordJsonName, RecordReason);
-			continue;
-		}
-		if (RecordPlay.State == ESKKBPlayState::Done)
-		{
-			// Retire a stale temp before the done marker disappears. Afterwards the temp would look like
-			// an orphan, be promoted, get a venue code and supersede the play the server already has.
-			if (!RetirePendingTemp(RecordPlay.RequestId))
+			for (const auto& RecordPath : RecordGroup.Unknown)
 			{
-				continue;
+				UE_LOG(LogSKKBRecord, Warning, TEXT("Cannot read version %s"), *RecordPath);
 			}
-			Ops.Delete(RecordPath);
 			continue;
 		}
-		if (IFileManager::Get().FileExists(*FPaths::Combine(RecordDroppedDir,
-			RecordPlay.RequestId + RecordQueueJsonSuffix)))
+		if (RecordGroup.bDropped)
 		{
-			Ops.Delete(RecordPath);
+			CleanDropped(RecordGroup);
 			continue;
 		}
-		RecordPlays.Add(RecordPlay);
+		const auto* RecordBest = RecordGroup.Authority();
+		if (RecordBest && RecordBest->IsDone())
+		{
+			Retire(RecordPair.Key, RecordGroup);
+			continue;
+		}
+		for (const auto& RecordPath : RecordGroup.Invalid)
+		{
+			UE_LOG(LogSKKBRecord, Error, TEXT("Skipping invalid queue file %s"), *RecordPath);
+		}
+		if (RecordBest)
+		{
+			RecordPlays.Add(RecordBest->Play);
+			CleanOlder(RecordGroup, RecordBest->Sequence);
+		}
 	}
-
-	// A lone, valid tmp is the file a crash left just before the replace; promote it and use it.
-	TArray<FString> RecordTempNames;
-	IFileManager::Get().FindFiles(RecordTempNames, *FPaths::Combine(RecordPendingDir, RecordQueueTempWildcard),
-		true, false);
-	for (const FString& RecordTempName : RecordTempNames)
+	RecordPlays.Sort([](const FSKKBPlayData& RecordA, const FSKKBPlayData& RecordB)
 	{
-		const FString RecordTempPath = FPaths::Combine(RecordPendingDir, RecordTempName);
-		const FString RecordFileRequestId = RecordTempName.LeftChop(FCString::Strlen(RecordQueueTempSuffix));
-		const FString RecordFinalPath = FPaths::Combine(RecordPendingDir,
-			RecordFileRequestId + RecordQueueJsonSuffix);
-		if (IFileManager::Get().FileExists(*RecordFinalPath))
-		{
-			Ops.Delete(RecordTempPath);
-			continue;
-		}
-
-		FString RecordText;
-		if (!FFileHelper::LoadFileToString(RecordText, *RecordTempPath))
-		{
-			RecordLogInvalidFile(RecordTempName, TEXT("could not be read"));
-			continue;
-		}
-
-		FSKKBPlayData RecordPlay;
-		FString RecordReason;
-		if (!RecordTryReadPlay(RecordText, RecordFileRequestId, Environment, RecordPlay, RecordReason))
-		{
-			RecordLogInvalidFile(RecordTempName, RecordReason);
-			continue;
-		}
-		if (RecordPlay.State == ESKKBPlayState::Done)
-		{
-			Ops.Delete(RecordTempPath);
-			continue;
-		}
-		if (IFileManager::Get().FileExists(*FPaths::Combine(RecordDroppedDir,
-			RecordPlay.RequestId + RecordQueueJsonSuffix)))
-		{
-			Ops.Delete(RecordTempPath);
-			continue;
-		}
-		// Hand the play out only once it is committed. Until then the temp is its only copy, and a later
-		// save or removal for the same id must not make the caller treat that copy as safe to overwrite.
-		if (!Ops.Replace(RecordTempPath, RecordFinalPath))
-		{
-			continue;
-		}
-		RecordPlays.Add(RecordPlay);
-	}
-
-	RecordPlays.Sort([](const FSKKBPlayData& RecordLeft, const FSKKBPlayData& RecordRight)
-	{
-		if (RecordLeft.CreatedUtc != RecordRight.CreatedUtc)
-		{
-			return RecordLeft.CreatedUtc < RecordRight.CreatedUtc;
-		}
-		return RecordLeft.RequestId.Compare(RecordRight.RequestId, ESearchCase::CaseSensitive) < 0;
+		return RecordA.CreatedUtc == RecordB.CreatedUtc ? RecordA.RequestId < RecordB.RequestId
+			: RecordA.CreatedUtc < RecordB.CreatedUtc;
 	});
 	return RecordPlays;
 }
@@ -484,7 +607,14 @@ bool FSKKBRecordQueue::AppendIssuedCode(const FString& Code)
 {
 	const FString RecordPath = GetIssuedCodesPath();
 	bool bRecordOnFreshLine = true;
-	if (IFileManager::Get().FileExists(*RecordPath))
+	TArray<FString> RecordNames;
+	if (!Ops.List(EnvironmentDir, RecordNames))
+	{
+		// The listing could not tell whether the history exists or how it ends. Start with a separator: an
+		// empty history line is harmless, a glued code is lost from the history.
+		bRecordOnFreshLine = false;
+	}
+	else if (RecordNames.Contains(FString(RecordQueueCodesFileName)))
 	{
 		FString RecordExisting;
 		if (Ops.ReadText(RecordPath, RecordExisting))
@@ -505,82 +635,54 @@ bool FSKKBRecordQueue::AppendIssuedCode(const FString& Code)
 	return Ops.AppendLine(RecordPath, RecordLine);
 }
 
-TSet<FString> FSKKBRecordQueue::LoadIssuedCodes() const
+bool FSKKBRecordQueue::LoadIssuedCodes(TSet<FString>& OutCodes) const
 {
-	TSet<FString> RecordCodes;
-
-	FString RecordIssuedText;
-	if (FFileHelper::LoadFileToString(RecordIssuedText, *GetIssuedCodesPath()))
+	OutCodes.Reset();
+	// The listing decides whether history exists: FileExists collapses a failed attribute query into
+	// "missing", which would accept an inaccessible history as empty and keep venue issuance enabled.
+	TArray<FString> RecordNames;
+	if (!Ops.List(EnvironmentDir, RecordNames))
 	{
+		UE_LOG(LogSKKBRecord, Error, TEXT("Cannot list queue directory %s"), *EnvironmentDir);
+		return false;
+	}
+	if (RecordNames.Contains(FString(RecordQueueCodesFileName)))
+	{
+		const FString RecordPath = GetIssuedCodesPath();
+		FString RecordText;
+		if (!Ops.ReadText(RecordPath, RecordText))
+		{
+			UE_LOG(LogSKKBRecord, Error, TEXT("Cannot read issued codes %s"), *RecordPath);
+			return false;
+		}
 		TArray<FString> RecordLines;
-		RecordIssuedText.ParseIntoArrayLines(RecordLines);
-		for (const FString& RecordLine : RecordLines)
+		RecordText.ParseIntoArrayLines(RecordLines);
+		for (const auto& RecordLine : RecordLines)
 		{
 			if (!RecordLine.IsEmpty())
 			{
-				RecordCodes.Add(RecordLine);
+				OutCodes.Add(RecordLine);
 			}
 		}
 	}
-
-	// A code that is still on disk must not be issued again, whatever state its file is in.
-	TArray<FString> RecordFolders;
-	RecordFolders.Add(GetPendingDir());
-	RecordFolders.Add(GetDroppedDir());
-	for (const FString& RecordFolder : RecordFolders)
+	TMap<FString, FRecordGroup> RecordGroups;
+	if (!Scan(RecordGroups))
 	{
-		TArray<FString> RecordNames;
-		IFileManager::Get().FindFiles(RecordNames, *FPaths::Combine(RecordFolder, RecordQueueJsonWildcard),
-			true, false);
-		IFileManager::Get().FindFiles(RecordNames, *FPaths::Combine(RecordFolder, RecordQueueTempWildcard),
-			true, false);
-		for (const FString& RecordName : RecordNames)
+		return false;
+	}
+	for (const auto& RecordPair : RecordGroups)
+	{
+		for (const auto& RecordCode : RecordPair.Value.Codes)
 		{
-			FString RecordText;
-			if (!FFileHelper::LoadFileToString(RecordText, *FPaths::Combine(RecordFolder, RecordName)))
-			{
-				continue;
-			}
-			TSharedPtr<FJsonObject> RecordObject;
-			const TSharedRef<TJsonReader<TCHAR>> RecordReader = TJsonReaderFactory<TCHAR>::Create(RecordText);
-			if (!FJsonSerializer::Deserialize(RecordReader, RecordObject) || !RecordObject.IsValid())
-			{
-				continue;
-			}
-			FString RecordPlayerId;
-			if (RecordObject->TryGetStringField(TEXT("player_id"), RecordPlayerId) && !RecordPlayerId.IsEmpty())
-			{
-				RecordCodes.Add(RecordPlayerId);
-			}
+			OutCodes.Add(RecordCode);
 		}
 	}
-	return RecordCodes;
+	return true;
 }
 
 FString FSKKBRecordQueue::GetEnvironmentDir() const
 {
 	return EnvironmentDir;
-}
-
-bool FSKKBRecordQueue::IsWrongEnvironment(const FSKKBPlayData& Play) const
-{
-	if (Play.Environment == Environment)
-	{
-		return false;
-	}
-	UE_LOG(LogSKKBRecord, Error, TEXT("Refusing play %s: its environment %s is not this queue's %s"),
-		*Play.RequestId, LexToString(Play.Environment), LexToString(Environment));
-	return true;
-}
-
-bool FSKKBRecordQueue::RetirePendingTemp(const FString& RequestId)
-{
-	const FString RecordTempPath = GetPendingTempPath(RequestId);
-	if (!IFileManager::Get().FileExists(*RecordTempPath))
-	{
-		return true;
-	}
-	return Ops.Delete(RecordTempPath);
 }
 
 FString FSKKBRecordQueue::GetPendingDir() const
@@ -596,29 +698,4 @@ FString FSKKBRecordQueue::GetDroppedDir() const
 FString FSKKBRecordQueue::GetIssuedCodesPath() const
 {
 	return FPaths::Combine(EnvironmentDir, RecordQueueCodesFileName);
-}
-
-FString FSKKBRecordQueue::GetPendingPath(const FString& RequestId) const
-{
-	return FPaths::Combine(GetPendingDir(), RequestId + RecordQueueJsonSuffix);
-}
-
-FString FSKKBRecordQueue::GetPendingTempPath(const FString& RequestId) const
-{
-	return FPaths::Combine(GetPendingDir(), RequestId + RecordQueueTempSuffix);
-}
-
-FString FSKKBRecordQueue::GetPendingStagingPath(const FString& RequestId) const
-{
-	return FPaths::Combine(GetPendingDir(), RequestId + RecordQueueStagingSuffix);
-}
-
-FString FSKKBRecordQueue::GetDroppedPath(const FString& RequestId) const
-{
-	return FPaths::Combine(GetDroppedDir(), RequestId + RecordQueueJsonSuffix);
-}
-
-FString FSKKBRecordQueue::GetDroppedTempPath(const FString& RequestId) const
-{
-	return FPaths::Combine(GetDroppedDir(), RequestId + RecordQueueTempSuffix);
 }

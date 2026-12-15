@@ -23,9 +23,14 @@ namespace SKKBRecordProtocol
 		FString PlayedAt;
 	};
 
-	/** Requires a non-empty string player_id and integer rank and total. Reads datetime when present. */
+	/** Requires the documented player code, rank >= 1, total >= rank and, when present, an ISO 8601 datetime.
+	 *  The POST response's datetime stays optional; when the field is present it must be a valid timestamp in
+	 *  the server's exact UTC shape YYYY-MM-DDTHH:MM:SS with optional 1-9 fraction digits, ending in Z (an
+	 *  empty string is rejected). */
 	bool ParseScoreResponse(const FString& Body, FSKKBScoreResponse& Out);
-	/** Requires a top-level JSON array (empty is fine) whose entries all parse. */
+	/** Requires a top-level JSON array (empty is fine) whose entries all parse: a documented player code, a
+	 *  non-negative score and max_combo, rank >= 1 and a UTC datetime in the server's exact shape
+	 *  YYYY-MM-DDTHH:MM:SS with optional 1-9 fraction digits, ending in Z. */
 	bool ParseRankings(const FString& Body, TArray<FSKKBRankingEntry>& Out);
 	FString ServerError(const FString& Body);
 	FString CardUrl(const FString& Template, const FString& Code);

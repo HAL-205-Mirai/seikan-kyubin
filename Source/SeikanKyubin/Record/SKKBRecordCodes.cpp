@@ -22,7 +22,8 @@ namespace
 
 	bool RecordVenueSetContains(const TCHAR* RecordSet, TCHAR RecordChar)
 	{
-		return FCString::Strchr(RecordSet, RecordChar) != nullptr;
+		// Strchr finds the terminator for a NUL, which must not count as a member of the alphabet.
+		return RecordChar != 0 && FCString::Strchr(RecordSet, RecordChar) != nullptr;
 	}
 
 	/** X and Y are the only prefixes the server accepts, in either case. */
@@ -143,6 +144,11 @@ FString SKKBRecordCodes::IssueVenueCode(TCHAR Prefix, const TSet<FString>& Issue
 	for (int32 RecordTry = 0; RecordTry < MaxTries; ++RecordTry)
 	{
 		const FString RecordCode = MakeVenueCode(Prefix, Random);
+		// Check the generator's own output: a caller prefix that is not X or Y cannot escape as an invalid code.
+		if (!IsValidVenueCode(RecordCode))
+		{
+			return FString();
+		}
 		if (!Issued.Contains(RecordCode))
 		{
 			return RecordCode;
@@ -209,9 +215,41 @@ TCHAR SKKBRecordCodes::ResolveMachinePrefix(const TCHAR* CommandLine, const FStr
 	return ResolveMachinePrefixFromArgs(RecordArgs, ConfigPrefix, OutProblem);
 #else
 	// Compile-guarded fallback for platforms without CommandLineToArgvW; not exercised on Win64.
-	const TCHAR* RecordCommandLine = (CommandLine != nullptr) ? CommandLine : FCommandLine::Get();
+	if (CommandLine == nullptr)
+	{
+		// A null command line means no arguments; never read the global one behind the caller's back.
+		return ResolveMachinePrefixFromArgs(TArray<FString>(), ConfigPrefix, OutProblem);
+	}
 	TArray<FString> RecordArgs;
-	RecordSplitCommandLineArguments(RecordCommandLine, RecordArgs);
+	RecordSplitCommandLineArguments(CommandLine, RecordArgs);
 	return ResolveMachinePrefixFromArgs(RecordArgs, ConfigPrefix, OutProblem);
 #endif
+}
+
+bool SKKBRecordCodes::IsValidPlayerCode(const FString& RecordCode)
+{
+	if (RecordCode.Len() != 6)
+	{
+		return false;
+	}
+	const TCHAR* const RecordLetters = TEXT("ABCDEFGHJKMNPQRSTUVWXYZ");
+	const TCHAR* const RecordDigits = TEXT("23456789");
+	const TCHAR RecordFirst = RecordCode[0];
+	const bool bRecordFirstIsLetter = RecordFirst != 0 && FCString::Strchr(RecordLetters, RecordFirst) != nullptr;
+	const bool bRecordFirstIsDigit = RecordFirst != 0 && FCString::Strchr(RecordDigits, RecordFirst) != nullptr;
+	if (!bRecordFirstIsLetter && !bRecordFirstIsDigit)
+	{
+		return false;
+	}
+	for (int32 RecordIndex = 0; RecordIndex < 6; ++RecordIndex)
+	{
+		const TCHAR RecordChar = RecordCode[RecordIndex];
+		const bool bRecordLetterSlot = (RecordIndex % 2 == 0) == bRecordFirstIsLetter;
+		const TCHAR* const RecordSet = bRecordLetterSlot ? RecordLetters : RecordDigits;
+		if (RecordChar == 0 || FCString::Strchr(RecordSet, RecordChar) == nullptr)
+		{
+			return false;
+		}
+	}
+	return true;
 }

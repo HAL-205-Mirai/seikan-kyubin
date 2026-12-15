@@ -41,6 +41,10 @@ public:
 
 	void Complete(int32 Index, const FSKKBHttpResult& Result)
 	{
+		if (!Requests.IsValidIndex(Index))
+		{
+			return;
+		}
 		if (!Requests[Index].bCancelled)
 		{
 			ForceComplete(Index, Result);
@@ -50,6 +54,10 @@ public:
 	/** Deliberately allow late and duplicate callbacks. The callback itself can grow Requests. */
 	void ForceComplete(int32 Index, const FSKKBHttpResult& Result)
 	{
+		if (!Requests.IsValidIndex(Index))
+		{
+			return;
+		}
 		auto RecordCallback = Requests[Index].OnDone;
 		RecordCallback(Result);
 	}

@@ -74,8 +74,11 @@ void FSKKBRecordProtocolSpec::Define()
 		const TPair<FSKKBHttpResult, ERecordKind> RecordCases[] = {
 			{FRecordFake::Html(200), ERecordKind::Transient}, {RecordCreated, ERecordKind::Success},
 			{FRecordFake::Html(401), ERecordKind::ConfigError}, {FRecordFake::Html(403), ERecordKind::ConfigError},
-			{FRecordFake::Json(403, {}), ERecordKind::Rejected}, {FRecordFake::Json(409, {}), ERecordKind::Rejected},
+			{FRecordFake::Json(401, {}), ERecordKind::ConfigError}, {FRecordFake::Json(403, {}), ERecordKind::ConfigError},
+			{FRecordFake::Json(409, {}), ERecordKind::Rejected},
 			{FRecordFake::Json(400, {}), ERecordKind::Rejected}, {FRecordFake::Json(404, {}), ERecordKind::NotFound},
+			{FRecordFake::Json(408, {}), ERecordKind::Transient}, {FRecordFake::Json(413, {}), ERecordKind::Transient},
+			{FRecordFake::Json(429, {}), ERecordKind::Transient}, {FRecordFake::Json(405, {}), ERecordKind::Transient},
 			{FRecordFake::Html(502), ERecordKind::Transient}, {FRecordFake::Html(524), ERecordKind::Transient},
 			{FRecordFake::Html(530), ERecordKind::Transient}, {FRecordFake::Json(503, {}), ERecordKind::Transient},
 			{FRecordFake::NoConnection(), ERecordKind::Transient}, {FRecordFake::TimedOut(), ERecordKind::Transient},
@@ -111,7 +114,19 @@ void FSKKBRecordProtocolSpec::Define()
 			TEXT(R"({"rank":2,"total":3})"), TEXT(R"({"player_id":"","rank":2,"total":3})"),
 			TEXT(R"({"player_id":4,"rank":2,"total":3})"), TEXT(R"({"player_id":"X","rank":"2","total":3})"),
 			TEXT(R"({"player_id":"X","rank":2.5,"total":3})"), TEXT(R"({"player_id":"X","rank":2,"total":2147483648})"),
-			TEXT(R"({"player_id":"X","rank":2})"), TEXT("[]"), TEXT(R"({"portal":true})"), TEXT("<html>")})
+			TEXT(R"({"player_id":"X","rank":2})"), TEXT("[]"), TEXT(R"({"portal":true})"), TEXT("<html>"),
+			// Documented domain rules: a player code is six alternating letter/digit characters, rank is one-based,
+			// total is the number of records, and a present datetime must parse.
+			TEXT(R"({"player_id":"X2A3B4","rank":0,"total":3})"),
+			TEXT(R"({"player_id":"X2A3B4","rank":4,"total":3})"),
+			TEXT(R"({"player_id":" X2A3B4","rank":1,"total":1})"),
+			TEXT(R"({"player_id":"x2a3b4","rank":1,"total":1})"),
+			TEXT(R"({"player_id":"X2A3I4","rank":1,"total":1})"),
+			TEXT(R"({"player_id":"X2A3B4","rank":1,"total":1,"datetime":"not-a-date"})"),
+			TEXT(R"({"player_id":"X2A3B4","rank":1,"total":1,"datetime":5})"),
+			// The documented UTC ISO 8601 response form: a date-only value and a suffix after Z are invalid.
+			TEXT(R"({"player_id":"X2A3B4","rank":1,"total":1,"datetime":"2026-07-02"})"),
+			TEXT(R"({"player_id":"X2A3B4","rank":1,"total":1,"datetime":"2026-07-02T12:00:00Zjunk"})")})
 		{
 			TestFalse(RecordBody, ParseScoreResponse(RecordBody, RecordResponse));
 		}
@@ -130,11 +145,101 @@ void FSKKBRecordProtocolSpec::Define()
 			TestEqual(TEXT("rank"), RecordEntries[0].Rank, 2);
 			TestEqualSensitive(TEXT("datetime"), RecordEntries[0].PlayedAt, TEXT("2026-07-02T12:00:00.123456Z"));
 		}
+		TestTrue(TEXT("a server code can start with a digit"), ParseRankings(
+			TEXT(R"([{"player_id":"4K7M2P","score":50,"max_combo":3,"datetime":"2026-07-02T12:00:00.123456Z","rank":2}])"),
+			RecordEntries));
+		if (TestEqual(TEXT("the digit-first entry"), RecordEntries.Num(), 1))
+		{
+			TestEqualSensitive(TEXT("digit-first code"), RecordEntries[0].PlayerId, TEXT("4K7M2P"));
+		}
 		TestTrue(TEXT("empty array"), ParseRankings(TEXT("[]"), RecordEntries));
 		TestEqual(TEXT("cleared"), RecordEntries.Num(), 0);
 		TestFalse(TEXT("portal"), ParseRankings(TEXT(R"({"portal":true})"), RecordEntries));
 		TestFalse(TEXT("bad second entry"), ParseRankings(TEXT("[") + RecordEntry + TEXT(",{}]"), RecordEntries));
 		TestTrue(TEXT("no partial list"), RecordEntries.IsEmpty());
+		for (const TCHAR* RecordBody : {
+			TEXT(R"([{"player_id":"X2A3B4","score":-1,"max_combo":3,"datetime":"2026-07-02T12:00:00Z","rank":2}])"),
+			TEXT(R"([{"player_id":"X2A3B4","score":50,"max_combo":-3,"datetime":"2026-07-02T12:00:00Z","rank":2}])"),
+			TEXT(R"([{"player_id":"X2A3B4","score":50,"max_combo":3,"datetime":"2026-07-02T12:00:00Z","rank":0}])"),
+			TEXT(R"([{"player_id":"X2A3B4","score":50,"max_combo":3,"datetime":"not-a-date","rank":2}])"),
+			TEXT(R"([{"player_id":"X2A3B4","score":50,"max_combo":3,"rank":2}])"),
+			TEXT(R"([{"player_id":"x2a3b4","score":50,"max_combo":3,"datetime":"2026-07-02T12:00:00Z","rank":2}])"),
+			TEXT(R"([{"player_id":"X2A3B4","score":50,"max_combo":3,"datetime":"2026-07-02","rank":2}])"),
+			TEXT(R"([{"player_id":"X2A3B4","score":50,"max_combo":3,"datetime":"2026-07-02T12:00:00Zjunk","rank":2}])")})
+		{
+			TestFalse(RecordBody, ParseRankings(RecordBody, RecordEntries));
+		}
+	});
+
+	It("requires the whole UTC response timestamp shape in both parsers", [this]()
+	{
+		// Reject: text after the Z, a bare date, other date separators, a space instead of T, a numeric offset,
+		// a bare dot, a tenth fractional digit, impossible values, and a present but empty field.
+		const TCHAR* const RecordRejectedDatetimes[] = {
+			TEXT("2026-07-02T12:00:00ZjunkZ"),
+			TEXT("2026-07-02T12:00:00Zjunk"),
+			TEXT("2026-07-02"),
+			TEXT("2026/07/02T12:00:00Z"),
+			TEXT("2026-07-02 12:00:00Z"),
+			TEXT("2026-07-02T12:00:00+09:00"),
+			TEXT("2026-07-02T12:00:00.Z"),
+			TEXT("2026-07-02T12:00:00.1234567890Z"),
+			TEXT("2026-02-30T12:00:00Z"),
+			TEXT("2026-07-02T24:00:00Z"),
+			TEXT("")
+		};
+		for (const TCHAR* RecordDatetime : RecordRejectedDatetimes)
+		{
+			FSKKBScoreResponse RecordResponse;
+			const FString RecordScoreBody = FString::Printf(
+				TEXT(R"({"player_id":"X2A3B4","rank":1,"total":1,"datetime":"%s"})"), RecordDatetime);
+			TestFalse(FString::Printf(TEXT("POST rejects %s"), RecordDatetime),
+				ParseScoreResponse(RecordScoreBody, RecordResponse));
+			TArray<FSKKBRankingEntry> RecordEntries;
+			const FString RecordRankingBody = FString::Printf(
+				TEXT(R"([{"player_id":"X2A3B4","score":50,"max_combo":3,"rank":1,"datetime":"%s"}])"), RecordDatetime);
+			TestFalse(FString::Printf(TEXT("ranking rejects %s"), RecordDatetime),
+				ParseRankings(RecordRankingBody, RecordEntries));
+		}
+		// Accept the documented form with zero, one, six or nine fractional digits and keep the original string.
+		const TCHAR* const RecordAcceptedDatetimes[] = {
+			TEXT("2026-07-02T12:00:00Z"),
+			TEXT("2026-07-02T12:00:00.1Z"),
+			TEXT("2026-07-02T12:00:00.123456Z"),
+			TEXT("2026-07-02T12:00:00.123456789Z")
+		};
+		for (const TCHAR* RecordDatetime : RecordAcceptedDatetimes)
+		{
+			FSKKBScoreResponse RecordResponse;
+			const FString RecordScoreBody = FString::Printf(
+				TEXT(R"({"player_id":"X2A3B4","rank":1,"total":1,"datetime":"%s"})"), RecordDatetime);
+			if (TestTrue(FString::Printf(TEXT("POST accepts %s"), RecordDatetime),
+				ParseScoreResponse(RecordScoreBody, RecordResponse)))
+			{
+				TestEqualSensitive(FString::Printf(TEXT("POST keeps %s"), RecordDatetime), RecordResponse.PlayedAt,
+					RecordDatetime);
+			}
+			TArray<FSKKBRankingEntry> RecordEntries;
+			const FString RecordRankingBody = FString::Printf(
+				TEXT(R"([{"player_id":"X2A3B4","score":50,"max_combo":3,"rank":1,"datetime":"%s"}])"), RecordDatetime);
+			if (TestTrue(FString::Printf(TEXT("ranking accepts %s"), RecordDatetime),
+				ParseRankings(RecordRankingBody, RecordEntries)))
+			{
+				if (TestEqual(TEXT("one entry"), RecordEntries.Num(), 1))
+				{
+					TestEqualSensitive(FString::Printf(TEXT("ranking keeps %s"), RecordDatetime),
+						RecordEntries[0].PlayedAt, RecordDatetime);
+				}
+			}
+		}
+		// A POST response may omit the datetime; a ranking entry may not.
+		FSKKBScoreResponse RecordResponse;
+		TestTrue(TEXT("POST without datetime"),
+			ParseScoreResponse(TEXT(R"({"player_id":"X2A3B4","rank":1,"total":1})"), RecordResponse));
+		TestTrue(TEXT("POST datetime stays empty"), RecordResponse.PlayedAt.IsEmpty());
+		TArray<FSKKBRankingEntry> RecordEntries;
+		TestFalse(TEXT("ranking without datetime"),
+			ParseRankings(TEXT(R"([{"player_id":"X2A3B4","score":50,"max_combo":3,"rank":1}])"), RecordEntries));
 	});
 
 	It("extracts server errors and fills the card template", [this]()
