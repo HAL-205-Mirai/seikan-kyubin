@@ -62,6 +62,15 @@ counts, then pays an open combo out as a `MatchEnd` settle; with no delivery and
 component calls it when its round's `UGameRoundClockComponent::OnRoundEnded` fires. After the end, as during the
 round opening, a step drops its pending input and scores nothing.
 
+## Best combo payout
+
+The rules also keep the round's best single combo payout: the largest `FScoreSettle::Score` any settle has paid so
+far. Every kind counts — an `Auto` expiry, an `Interrupt` at its discounted payout, and the `MatchEnd` settle — so
+the number is what the player actually earned from the best combo, not the pool it was computed from. It lives in
+`FScoreComboState::BestSettleScore` (default 0), `USKKBScoreComponent::GetSnapshot()` exposes it as
+`FSKKBScoreSnapshot::BestComboScore`, and `ResetTo` clears it with the rest of the round. The record client uploads
+it as the ranking API's `max_combo`.
+
 ## Near-miss targets
 
 Every `APlanet` and `AStar` is a near-miss body; a planet's radius is `GetCollisionRadiusCm()`, a star's is

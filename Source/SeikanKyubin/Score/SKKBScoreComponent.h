@@ -46,6 +46,10 @@ struct SEIKANKYUBIN_API FSKKBScoreSnapshot
 	UPROPERTY(BlueprintReadOnly, Category = "Score")
 	double TotalScore = 0.0;
 
+	/** The round's best single combo payout; the record client uploads it as the ranking API's max_combo. */
+	UPROPERTY(BlueprintReadOnly, Category = "Score")
+	double BestComboScore = 0.0;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Score")
 	float Energy = 0.f;
 

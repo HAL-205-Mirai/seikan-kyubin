@@ -320,6 +320,86 @@ void FScoreComboRulesSpec::Define()
 		}
 	});
 
+	Describe("BestSettleScore", [this]()
+	{
+		It("records the score of an auto settle", [this]()
+		{
+			FScoreComboState RecordAutoState;
+			ScoreCombo::EmitForDebug(RecordAutoState, ESKKBScoreEventKind::NearMiss, false, P);
+			const TOptional<FScoreSettle> RecordSettled =
+				ScoreCombo::Settle(RecordAutoState, ESKKBSettleKind::Auto, P);
+
+			if (TestTrue(TEXT("the settle is set"), RecordSettled.IsSet()))
+			{
+				TestEqual(TEXT("the best is the settle's score"), RecordAutoState.BestSettleScore, RecordSettled->Score,
+					1e-9);
+			}
+			TestEqual(TEXT("200 x 1.25"), RecordAutoState.BestSettleScore, 250.0, 1e-9);
+		});
+
+		It("keeps the best over a smaller settle", [this]()
+		{
+			FScoreComboState RecordBestState;
+			ScoreCombo::EmitForDebug(RecordBestState, ESKKBScoreEventKind::NearMiss, false, P);
+			ScoreCombo::Settle(RecordBestState, ESKKBSettleKind::Auto, P);
+			TestEqual(TEXT("the first settle"), RecordBestState.BestSettleScore, 250.0, 1e-9);
+
+			ScoreCombo::EmitForDebug(RecordBestState, ESKKBScoreEventKind::SharpTurn, false, P);
+			const TOptional<FScoreSettle> RecordSmaller =
+				ScoreCombo::Settle(RecordBestState, ESKKBSettleKind::Auto, P);
+			if (TestTrue(TEXT("the smaller settle is set"), RecordSmaller.IsSet()))
+			{
+				TestEqual(TEXT("it pays 125"), RecordSmaller->Score, 125.0, 1e-9);
+			}
+			TestEqual(TEXT("the best stays the larger"), RecordBestState.BestSettleScore, 250.0, 1e-9);
+		});
+
+		It("counts an interrupt at its discounted score", [this]()
+		{
+			FSKKBScoreParams RecordHalfPayout = MakeScoreTestParams();
+			RecordHalfPayout.InterruptPayoutRatio = 0.5f;
+
+			FScoreComboState RecordInterruptState;
+			ScoreCombo::EmitForDebug(RecordInterruptState, ESKKBScoreEventKind::NearMiss, false, RecordHalfPayout);
+			const TOptional<FScoreSettle> RecordSettled =
+				ScoreCombo::Settle(RecordInterruptState, ESKKBSettleKind::Interrupt, RecordHalfPayout);
+			if (TestTrue(TEXT("the interrupt settle is set"), RecordSettled.IsSet()))
+			{
+				TestEqual(TEXT("half of 250"), RecordSettled->Score, 125.0, 1e-9);
+				TestEqual(TEXT("the best is the discounted score"), RecordInterruptState.BestSettleScore, 125.0,
+					1e-9);
+			}
+		});
+
+		It("lets a match end raise the best", [this]()
+		{
+			FScoreComboState RecordMatchState;
+			ScoreCombo::EmitForDebug(RecordMatchState, ESKKBScoreEventKind::NearMiss, false, P);
+			ScoreCombo::Settle(RecordMatchState, ESKKBSettleKind::Auto, P);
+
+			ScoreCombo::EmitForDebug(RecordMatchState, ESKKBScoreEventKind::Delivery, false, P);
+			ScoreCombo::EmitForDebug(RecordMatchState, ESKKBScoreEventKind::Delivery, false, P);
+			const TOptional<FScoreSettle> RecordSettled =
+				ScoreCombo::Settle(RecordMatchState, ESKKBSettleKind::MatchEnd, P);
+			if (TestTrue(TEXT("the match end settle is set"), RecordSettled.IsSet()))
+			{
+				TestEqual(TEXT("1200 x 2"), RecordSettled->Score, 2400.0, 1e-9);
+			}
+			TestEqual(TEXT("the match end raises the best"), RecordMatchState.BestSettleScore, 2400.0, 1e-9);
+		});
+
+		It("clears on reset", [this]()
+		{
+			FScoreComboState RecordResetState;
+			ScoreCombo::EmitForDebug(RecordResetState, ESKKBScoreEventKind::NearMiss, false, P);
+			ScoreCombo::Settle(RecordResetState, ESKKBSettleKind::Auto, P);
+			TestEqual(TEXT("a settle recorded a best"), RecordResetState.BestSettleScore, 250.0, 1e-9);
+
+			ScoreCombo::Reset(RecordResetState);
+			TestEqual(TEXT("reset clears the best"), RecordResetState.BestSettleScore, 0.0, 1e-9);
+		});
+	});
+
 	It("fires a sharp turn and cools down", [this]()
 	{
 		FScoreComboState State;

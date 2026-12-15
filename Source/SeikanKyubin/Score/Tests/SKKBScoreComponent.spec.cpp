@@ -836,6 +836,22 @@ void FSKKBScoreComponentSpec::Define()
 		TestEqual(TEXT("a closed combo queues nothing"), Component->TakeNotices().Notices.Num(), 0);
 	});
 
+	It("records the best settle in the snapshot", [this]()
+	{
+		USKKBScoreComponent* RecordComponent = Score();
+		if (!TestNotNull(TEXT("score component"), RecordComponent))
+		{
+			return;
+		}
+
+		RecordComponent->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+		TestEqual(TEXT("an unsettled combo has no best"), RecordComponent->GetSnapshot().BestComboScore, 0.0, 1e-9);
+
+		RecordComponent->SettleForDebug(ESKKBSettleKind::Auto);
+		TestEqual(TEXT("the settle's score becomes the best"), RecordComponent->GetSnapshot().BestComboScore, 250.0,
+			1e-9);
+	});
+
 	It("publishes a step's events with their payloads", [this]()
 	{
 		USKKBScoreComponent* Component = Score();

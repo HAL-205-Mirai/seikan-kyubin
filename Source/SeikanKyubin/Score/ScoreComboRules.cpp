@@ -163,6 +163,7 @@ TOptional<FScoreSettle> ScoreCombo::Settle(FScoreComboState& State, ESKKBSettleK
 	// The settle carries the numbers its payout used, so take them before the state is cleared.
 	const FScoreSettle Settled{ Kind, Score, State.Pool, State.Mult };
 	State.TotalScore += Score;
+	State.BestSettleScore = FMath::Max(State.BestSettleScore, Score);
 	State.Pool = 0.0;
 	State.Mult = 1.f;
 	State.ChainCount = 0;

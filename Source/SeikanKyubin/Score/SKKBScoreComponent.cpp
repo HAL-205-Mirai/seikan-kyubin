@@ -468,6 +468,7 @@ FSKKBScoreSnapshot USKKBScoreComponent::MakeSnapshot() const
 
 	FSKKBScoreSnapshot Snapshot;
 	Snapshot.TotalScore = State.TotalScore;
+	Snapshot.BestComboScore = State.BestSettleScore;
 	Snapshot.Energy = static_cast<float>(State.Energy);
 	Snapshot.Energy01 = Params.EnergyMax > 0.f
 		? static_cast<float>(State.Energy / static_cast<double>(Params.EnergyMax))
