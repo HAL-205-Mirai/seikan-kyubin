@@ -60,6 +60,27 @@ void FCargoDefinitionSpec::Define()
 		TestColourAt(TEXT("target"), *Target, 1);
 	});
 
+	It("ApplyTo puts the glow boost into custom primitive data 4", [this]()
+	{
+		TStrongObjectPtr<UCargoDefinition> Definition(NewObject<UCargoDefinition>());
+		Definition->GlowBoost = 0.2f;
+		UStaticMeshComponent* Target = NewObject<UStaticMeshComponent>(GetTransientPackage());
+		Definition->ApplyTo(*Target);
+		const TArray<float>& Data = Target->GetCustomPrimitiveData().Data;
+		if (TestTrue(TEXT("target has index 4"), Data.Num() >= 5))
+		{
+			TestEqual(TEXT("glow boost"), Data[4], 0.2f);
+		}
+	});
+
+	It("ApplyTo turns off the cargo's shadow", [this]()
+	{
+		TStrongObjectPtr<UCargoDefinition> Definition(NewObject<UCargoDefinition>());
+		UStaticMeshComponent* Target = NewObject<UStaticMeshComponent>(GetTransientPackage());
+		Definition->ApplyTo(*Target);
+		TestFalse(TEXT("cast shadow"), Target->CastShadow);
+	});
+
 	It("a cargo from a field item carries its kind's colour on the mesh", [this]()
 	{
 		TStrongObjectPtr<UCargoDefinition> Definition(NewObject<UCargoDefinition>());

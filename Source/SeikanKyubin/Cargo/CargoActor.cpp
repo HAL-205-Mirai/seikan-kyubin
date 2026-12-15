@@ -2,6 +2,7 @@
 
 #include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoReceiverComponent.h"
+#include "Cargo/CargoSunLight.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -78,6 +79,7 @@ void ACargoActor::ApplyNearSurfaceLook(const float ToSurfaceCm, const float Surf
 void ACargoActor::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	CargoSunLight::ApplySun(*Mesh, Mesh->GetComponentLocation());
 	if (State == ECargoState::Flying)
 	{
 		UCargoReceiverComponent* Receiver = FlyingReceiver.Get();
