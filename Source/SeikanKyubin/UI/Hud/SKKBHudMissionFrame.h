@@ -14,16 +14,16 @@ struct SEIKANKYUBIN_API FSKKBHudMissionHintFormats
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
-	FText MaxSpeed = FText::FromString(TEXT("{0}km/hに到達しよう！"));
+	FText MaxSpeed = FText::FromString(TEXT("{0} km/hに到達しよう！"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
 	FText AverageSpeed = FText::FromString(TEXT("平均{0}km/hで届けよう！"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
-	FText ShootingGate = FText::FromString(TEXT("ゲート射出で届けよう！"));
+	FText ShootingGate = FText::FromString(TEXT("ゲートをくぐって荷物を射出しよう！"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
-	FText Cleared = FText::FromString(TEXT("条件完成"));
+	FText Cleared = FText::FromString(TEXT("条件達成"));
 };
 
 /** The row icon beside the hint, one per objective; empty keeps the bar's own. */
