@@ -20,7 +20,7 @@ enum class ECargoTravel : uint8
  * the axis that turns its up toward the planet (roll and pitch, never yaw). The cargo leaves or arrives on the forward
  * swing at the trigger angle: where the model's up faces the planet, less ReleaseLeadDeg, not before the wind-up's end.
  * Times are real seconds. The defaults have no effect: every tuned value belongs in the asset, and IsDataValid rejects one
- * left at them, except the Effect category, whose empty fields play nothing.
+ * left at them, except the Effect category, whose empty fields play nothing; a hull rim strength needs HullRimFadeS.
  */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API USpinHandoverMotion : public UDataAsset

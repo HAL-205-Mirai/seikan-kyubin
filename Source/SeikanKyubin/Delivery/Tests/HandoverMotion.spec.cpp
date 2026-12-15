@@ -340,6 +340,19 @@ void FHandoverMotionSpec::Define()
 		TestEqual(TEXT("the wind-up error"), static_cast<int32>(NoAngleContext.GetNumErrors()), 1);
 	});
 
+	It("is invalid data with a hull rim strength but no fade time", [this]()
+	{
+		USpinHandoverMotion* Motion = MakeMotion(0.9f, 0.4f);
+		Motion->HullRimOnCargoArrived = 0.4f;
+		FDataValidationContext NoFadeContext;
+		TestTrue(TEXT("no fade time"), Motion->IsDataValid(NoFadeContext) == EDataValidationResult::Invalid);
+		TestEqual(TEXT("the hull rim error"), static_cast<int32>(NoFadeContext.GetNumErrors()), 1);
+
+		Motion->HullRimFadeS = 0.133f;
+		FDataValidationContext FadeContext;
+		TestTrue(TEXT("with a fade time"), Motion->IsDataValid(FadeContext) == EDataValidationResult::Valid);
+	});
+
 	It("is valid data with the wind-up switched off, whatever its values", [this]()
 	{
 		USpinHandoverMotion* Motion = MakeWindUpMotion(60.f, 0.f);
