@@ -109,7 +109,39 @@ through the same path as Blueprint. This writes a real record when enabled, so c
 
 ## Online state
 
-TBD
+The subsystem probes the record server in the background and exposes the result to Blueprint through
+`GetOnlineState()`, `IsOnline()` and the `OnOnlineStateChanged` event. The event fires only when the state
+actually changes.
+
+| State | Meaning |
+| --- | --- |
+| Unknown | No result yet: before the first probe, or after forced offline is released. |
+| Online | A probe returned valid rankings and no submit is blocked. `IsOnline()` is true only in this state. |
+| Offline | The server could not be reached, timed out, answered with a server error, or returned a body that is not a valid rankings array (HTML login pages and portal JSON included). Submits fall back to the offline path without waiting for the network. |
+| Misconfigured | A request hit a configuration problem: a 4xx with a non-JSON body (blocked or wrong route), or a 4xx rejection on the probe. The server may still be readable; check whether writes are blocked. |
+| Disabled | The subsystem is disabled (editor cvar 0, missing or invalid `Secrets.ini`). `GetOnlineState()` reports Disabled and `GetClockSkewSeconds()` returns false. |
+
+**Probing.** With `ProbeIntervalS` above zero (default 30 seconds) the first client tick sends
+`GET <BaseUrl>/api/rankings?count=1` with the Cloudflare Access headers and `Accept: application/json`, and
+times out after `ProbeTimeoutS` (default 5 seconds). After that a new probe starts once the interval has
+elapsed since the previous probe was sent. Only one probe is in flight at a time; a probe and a score
+submission can run at the same time. `ProbeIntervalS <= 0` turns probing off. While forced offline the client
+cancels an in-flight probe, reports Offline and stops probing; after it is released the state is Unknown and
+the next tick probes immediately. Late probe results never change the state after forced offline. A submission
+never changes the online state by itself; the submission result does (success to Online, exhausted transient
+failures to Offline), so a failed submit recovers through the next successful probe.
+
+**Reading but not writing.** The GET endpoint can answer while the POST is blocked at the WAF. A submit
+configuration error sets an internal "write blocked" flag and makes the state Misconfigured; a later successful
+probe does not clear the flag or report Online. Only a successful POST clears it. While the flag is set,
+`IsOnline()` stays false even though the server is reachable.
+
+**Clock skew.** A successful probe compares the response `Date` header with this machine's UTC.
+`GetClockSkewSeconds(OutSeconds)` returns true and this machine's UTC minus the server's, in seconds, once a
+header has been parsed. When the absolute value exceeds 60 seconds the client logs one Warning such as
+`Clock is 120 s ahead of the server`, and logs again only when the value has changed by at least 30 seconds
+since the last warning. The server rejects re-uploads dated more than five minutes in the future, so
+`skkb.Record.Status` prints the state and the skew to check a venue PC's clock.
 
 ## Offline queue and venue codes
 

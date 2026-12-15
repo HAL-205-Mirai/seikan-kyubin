@@ -134,6 +134,83 @@ void FSKKBRecordClient::Tick()
 			SendSubmit(RecordNow);
 		}
 	}
+	TickProbe(RecordNow);
+}
+
+void FSKKBRecordClient::TickProbe(double Now)
+{
+	if (Config.ProbeIntervalS <= 0.f || bForceOffline || ProbeHandle != 0)
+	{
+		return;
+	}
+	if (!LastProbeSentAt || Now >= *LastProbeSentAt + Config.ProbeIntervalS)
+	{
+		SendProbe(Now);
+	}
+}
+
+void FSKKBRecordClient::SendProbe(double Now)
+{
+	LastProbeSentAt = Now;
+	ProbeHandle = Send(MakeRequest(TEXT("GET"), TEXT("/api/rankings?count=1"), Config.ProbeTimeoutS),
+		[this](const FSKKBHttpResult& Result) { OnProbeResult(Result); });
+}
+
+void FSKKBRecordClient::OnProbeResult(const FSKKBHttpResult& Result)
+{
+	using namespace SKKBRecordProtocol;
+	ProbeHandle = 0;
+	if (bForceOffline)
+	{
+		return;
+	}
+	const auto RecordKind = Classify(Result);
+	if (RecordKind == ESKKBResponseKind::Success)
+	{
+		TArray<FSKKBRankingEntry> RecordEntries;
+		if (ParseRankings(Result.Body, RecordEntries))
+		{
+			if (const auto RecordSkew = ClockSkewSeconds(Result.DateHeader, Clock.UtcNow()))
+			{
+				ClockSkew = *RecordSkew;
+				RecordProbeSkew(*RecordSkew);
+			}
+			// A probe proves the server is reachable, not that it accepts writes. A blocked write stays
+			// visible as Misconfigured even after the state was moved by a transient probe or forced offline.
+			SetOnlineState(bWriteBlocked ? ESKKBOnlineState::Misconfigured : ESKKBOnlineState::Online);
+			return;
+		}
+		SetOnlineState(ESKKBOnlineState::Offline);
+		return;
+	}
+	if (RecordKind == ESKKBResponseKind::ConfigError)
+	{
+		LogConfigError(TEXT("probe"), Result);
+		SetOnlineState(ESKKBOnlineState::Misconfigured);
+		return;
+	}
+	if (RecordKind == ESKKBResponseKind::Rejected || RecordKind == ESKKBResponseKind::NotFound)
+	{
+		SetOnlineState(ESKKBOnlineState::Misconfigured);
+		return;
+	}
+	SetOnlineState(ESKKBOnlineState::Offline);
+}
+
+void FSKKBRecordClient::RecordProbeSkew(double Skew)
+{
+	if (FMath::Abs(Skew) <= 60.0)
+	{
+		return;
+	}
+	if (LastClockWarningSkew && FMath::Abs(Skew - *LastClockWarningSkew) < 30.0)
+	{
+		return;
+	}
+	LastClockWarningSkew = Skew;
+	const int32 RecordWholeSeconds = FMath::RoundToInt32(FMath::Abs(Skew));
+	UE_LOG(LogSKKBRecord, Warning, TEXT("Clock is %d s %s the server"), RecordWholeSeconds,
+		Skew >= 0.0 ? TEXT("ahead of") : TEXT("behind"));
 }
 
 void FSKKBRecordClient::OnSubmitResult(const FSKKBHttpResult& Result)
@@ -243,14 +320,26 @@ void FSKKBRecordClient::SetOnlineState(ESKKBOnlineState State)
 void FSKKBRecordClient::SetForceOffline(bool bForce)
 {
 	bForceOffline = bForce;
-	if (bForce && ActiveSubmit)
+	if (bForce)
 	{
-		FallBack(ESKKBOnlineState::Offline);
+		if (ProbeHandle != 0)
+		{
+			const int32 RecordProbeHandle = ProbeHandle;
+			ProbeHandle = 0;
+			Cancel(RecordProbeHandle);
+		}
+		if (ActiveSubmit)
+		{
+			FallBack(ESKKBOnlineState::Offline);
+		}
+		else
+		{
+			SetOnlineState(ESKKBOnlineState::Offline);
+		}
+		return;
 	}
-	else
-	{
-		SetOnlineState(bForce ? ESKKBOnlineState::Offline : ESKKBOnlineState::Unknown);
-	}
+	LastProbeSentAt.Reset();
+	SetOnlineState(ESKKBOnlineState::Unknown);
 }
 
 void FSKKBRecordClient::GetRankings(int32 Offset, int32 Count, TFunction<void(bool, const TArray<FSKKBRankingEntry>&)> OnDone)

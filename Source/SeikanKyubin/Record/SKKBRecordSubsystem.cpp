@@ -60,6 +60,7 @@ void USKKBRecordSubsystem::Start(const FSKKBRecordStartup& Startup, TFunction<TS
 	Transport = MakeTransport();
 	Client = MakeUnique<FSKKBRecordClient>(Startup.Config, Transport.ToSharedRef());
 	Client->OnRecorded = [this](const FSKKBPlayRecord& Record) { OnPlayRecorded.Broadcast(Record); };
+	Client->OnStateChanged = [this](ESKKBOnlineState RecordState) { OnOnlineStateChanged.Broadcast(RecordState); };
 	RecordTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
 	{
 		Client->Tick();
@@ -116,6 +117,31 @@ bool USKKBRecordSubsystem::IsPlayRecordPending() const
 	return Client && Client->IsPending();
 }
 
+ESKKBOnlineState USKKBRecordSubsystem::GetOnlineState() const
+{
+	return Client ? Client->GetOnlineState() : ESKKBOnlineState::Disabled;
+}
+
+bool USKKBRecordSubsystem::IsOnline() const
+{
+	return GetOnlineState() == ESKKBOnlineState::Online;
+}
+
+bool USKKBRecordSubsystem::GetClockSkewSeconds(float& OutSeconds) const
+{
+	if (!Client)
+	{
+		return false;
+	}
+	const auto RecordSkew = Client->GetClockSkewSeconds();
+	if (!RecordSkew)
+	{
+		return false;
+	}
+	OutSeconds = static_cast<float>(*RecordSkew);
+	return true;
+}
+
 void USKKBRecordSubsystem::GetRankings(int32 Offset, int32 Count, FSKKBOnRankingsLoaded OnLoaded)
 {
 	GetRankingsNative(Offset, Count, [OnLoaded](bool bRecordSuccess, const TArray<FSKKBRankingEntry>& RecordEntries)
@@ -140,9 +166,16 @@ void USKKBRecordSubsystem::GetRankingsNative(int32 Offset, int32 Count,
 FString USKKBRecordSubsystem::DescribeStatus() const
 {
 	const auto RecordPlay = GetLastPlayRecord();
-	return FString::Printf(TEXT("Record server: %s %s\nenv=%s url=%s\nlast=%s score=%d maxCombo=%d code=%s rank=%d total=%d card=%s"),
+	TOptional<double> RecordSkew;
+	if (Client)
+	{
+		RecordSkew = Client->GetClockSkewSeconds();
+	}
+	const FString RecordSkewText = RecordSkew ? FString::Printf(TEXT("%.1f s"), *RecordSkew) : TEXT("unknown");
+	return FString::Printf(TEXT("Record server: %s %s\nenv=%s url=%s\nonline=%s skew=%s\nlast=%s score=%d maxCombo=%d code=%s rank=%d total=%d card=%s"),
 		IsEnabled() ? TEXT("enabled") : TEXT("disabled"), *DisabledReason,
 		IsEnabled() ? LexToString(Endpoint.Environment) : TEXT("unknown"), *Endpoint.BaseUrl,
+		*StaticEnum<ESKKBOnlineState>()->GetNameStringByValue(static_cast<int64>(GetOnlineState())), *RecordSkewText,
 		*StaticEnum<ESKKBPlayRecordStatus>()->GetNameStringByValue(static_cast<int64>(RecordPlay.Status)),
 		RecordPlay.Score, RecordPlay.MaxCombo, *RecordPlay.PlayCode, RecordPlay.Rank, RecordPlay.Total, *RecordPlay.CardUrl);
 }

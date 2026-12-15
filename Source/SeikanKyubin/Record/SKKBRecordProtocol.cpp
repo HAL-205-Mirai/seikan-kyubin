@@ -160,4 +160,14 @@ namespace SKKBRecordProtocol
 	{
 		return Template.Replace(TEXT("{PLAY_CODE}"), *Code, ESearchCase::CaseSensitive);
 	}
+
+	TOptional<double> ClockSkewSeconds(const FString& DateHeader, const FDateTime& LocalUtc)
+	{
+		FDateTime RecordServerUtc;
+		if (!FDateTime::ParseHttpDate(DateHeader, RecordServerUtc))
+		{
+			return {};
+		}
+		return (LocalUtc - RecordServerUtc).GetTotalSeconds();
+	}
 }

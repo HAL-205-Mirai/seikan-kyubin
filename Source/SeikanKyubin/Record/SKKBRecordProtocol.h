@@ -29,4 +29,6 @@ namespace SKKBRecordProtocol
 	bool ParseRankings(const FString& Body, TArray<FSKKBRankingEntry>& Out);
 	FString ServerError(const FString& Body);
 	FString CardUrl(const FString& Template, const FString& Code);
+	/** Local UTC minus the server's Date header, in seconds. Empty when the header is not an HTTP date. */
+	TOptional<double> ClockSkewSeconds(const FString& DateHeader, const FDateTime& LocalUtc);
 }

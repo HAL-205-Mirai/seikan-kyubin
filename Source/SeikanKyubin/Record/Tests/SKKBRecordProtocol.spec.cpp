@@ -144,6 +144,20 @@ void FSKKBRecordProtocolSpec::Define()
 		TestEqualSensitive(TEXT("card"), CardUrl(TEXT("https://play-dev.seikan-kyubin.top/{PLAY_CODE}"), TEXT("X2A3B4")),
 			TEXT("https://play-dev.seikan-kyubin.top/X2A3B4"));
 	});
+
+	Describe("clock skew", [this]()
+	{
+		It("subtracts the server date from the local UTC and rejects other text", [this]()
+		{
+			const auto RecordSkew = ClockSkewSeconds(TEXT("Mon, 14 Dec 2026 13:00:00 GMT"), FDateTime(2026, 12, 14, 13, 2, 0));
+			if (TestTrue(TEXT("parsed"), RecordSkew.IsSet()))
+			{
+				TestEqual(TEXT("two minutes"), *RecordSkew, 120.0);
+			}
+			TestFalse(TEXT("garbage"), ClockSkewSeconds(TEXT("not an HTTP date"), FDateTime(2026, 12, 14, 13, 2, 0)).IsSet());
+			TestFalse(TEXT("empty"), ClockSkewSeconds(TEXT(""), FDateTime(2026, 12, 14, 13, 2, 0)).IsSet());
+		});
+	});
 }
 
 #endif

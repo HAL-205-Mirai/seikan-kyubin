@@ -16,6 +16,7 @@ struct FSKKBRecordStartup
 
 DECLARE_DYNAMIC_DELEGATE_TwoParams(FSKKBOnRankingsLoaded, bool, bSuccess, const TArray<FSKKBRankingEntry>&, Entries);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSKKBOnPlayRecorded, const FSKKBPlayRecord&, Record);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSKKBOnOnlineStateChanged, ESKKBOnlineState, State);
 
 UCLASS()
 class SEIKANKYUBIN_API USKKBRecordSubsystem : public UGameInstanceSubsystem
@@ -54,8 +55,24 @@ public:
 	UFUNCTION(BlueprintPure, Category="Record")
 	bool IsPlayRecordPending() const;
 
+	/** Disabled when the subsystem is disabled; otherwise the client's state. */
+	UFUNCTION(BlueprintPure, Category="Record")
+	ESKKBOnlineState GetOnlineState() const;
+
+	/** True only while the server accepts writes: a successful probe with no blocked POST. */
+	UFUNCTION(BlueprintPure, Category="Record")
+	bool IsOnline() const;
+
+	/** This machine's UTC minus the server's, in seconds, from the last successful probe.
+	 *  Returns false until a Date header has been parsed. */
+	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Record")
+	bool GetClockSkewSeconds(float& OutSeconds) const;
+
 	UPROPERTY(BlueprintAssignable, Category="Record")
 	FSKKBOnPlayRecorded OnPlayRecorded;
+
+	UPROPERTY(BlueprintAssignable, Category="Record")
+	FSKKBOnOnlineStateChanged OnOnlineStateChanged;
 
 	void GetRankingsNative(int32 Offset, int32 Count, TFunction<void(bool, const TArray<FSKKBRankingEntry>&)> OnDone);
 	FString DescribeStatus() const;

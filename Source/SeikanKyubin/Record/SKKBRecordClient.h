@@ -41,6 +41,8 @@ public:
 	const FSKKBPlayRecord& GetLastRecord() const { return LastRecord; }
 	bool IsPending() const { return LastRecord.Status == ESKKBPlayRecordStatus::Pending; }
 	ESKKBOnlineState GetOnlineState() const { return OnlineState; }
+	/** Local UTC minus the server's last Date header, in seconds. Empty until a probe parses one. */
+	TOptional<double> GetClockSkewSeconds() const { return ClockSkew; }
 	void SetForceOffline(bool bForce);
 	bool IsForceOffline() const { return bForceOffline; }
 	void GetRankings(int32 Offset, int32 Count, TFunction<void(bool, const TArray<FSKKBRankingEntry>&)> OnDone);
@@ -70,6 +72,10 @@ private:
 	void Cancel(int32 Handle);
 	void SendSubmit(double Now);
 	void OnSubmitResult(const FSKKBHttpResult& Result);
+	void TickProbe(double Now);
+	void SendProbe(double Now);
+	void OnProbeResult(const FSKKBHttpResult& Result);
+	void RecordProbeSkew(double Skew);
 	FRecordSubmit TakeSubmit();
 	void FallBack(TOptional<ESKKBOnlineState> NewState = {});
 	void Publish(const FRecordSubmit& Submission, FSKKBPlayRecord Record);
@@ -88,4 +94,8 @@ private:
 	bool bForceOffline = false;
 	bool bWriteBlocked = false;
 	bool bLoggedConfigError = false;
+	TOptional<double> ClockSkew;
+	TOptional<double> LastProbeSentAt; // Empty means the next tick probes immediately.
+	TOptional<double> LastClockWarningSkew;
+	int32 ProbeHandle = 0; // Zero while no probe is in flight.
 };
