@@ -14,6 +14,7 @@ class AStellarSystemActor;
 class AWorldBoundaryActor;
 class UCargoHoldComponent;
 class UCarriedCargoVisualComponent;
+class UCargoHandoverFxComponent;
 class UCargoHandoverMotionComponent;
 class UCargoTargetingComponent;
 class FPhysScene_Chaos;
@@ -385,6 +386,10 @@ public:
 	/** Spins the model and moves the carried cargo between the ship and a planet's surface on a pickup or a delivery. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
 	TObjectPtr<UCargoHandoverMotionComponent> CargoHandoverMotion;
+
+	/** Plays the handover motion's Niagara effects on the motion's events. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
+	TObjectPtr<UCargoHandoverFxComponent> CargoHandoverFx;
 
 	UPROPERTY(VisibleAnywhere, Category = "Audio")
 	TObjectPtr<USKKBShipSfxComponent> ShipSfx;

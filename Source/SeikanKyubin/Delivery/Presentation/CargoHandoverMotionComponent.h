@@ -10,6 +10,15 @@ class APlanet;
 class UStaticMeshComponent;
 class USpinHandoverMotion;
 
+/** The spin begins. */
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnHandoverSpinStarted, const USpinHandoverMotion&, const HandoverMotion::FSpinPlan&, APlanet*);
+/** The cargo leaves: the ship (ToSurface) or the surface (FromSurface). The location is where it is at that moment, world. */
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnHandoverCargoLeft, const USpinHandoverMotion&, const FVector&, APlanet*);
+/** The cargo arrives: the surface (ToSurface) or its place on the ship (FromSurface). Parameters: motion, world location, planet, outward surface normal. */
+DECLARE_MULTICAST_DELEGATE_FourParams(FOnHandoverCargoArrived, const USpinHandoverMotion&, const FVector&, APlanet*, const FVector&);
+/** Everything ended at once. */
+DECLARE_MULTICAST_DELEGATE(FOnHandoverCancelled);
+
 /** A cargo mesh that left the ship for a planet's surface. */
 USTRUCT()
 struct FCargoFlightToSurface
@@ -58,6 +67,17 @@ public:
 	/** Moves the motion on by real seconds; TickComponent calls it with the undilated frame time. */
 	void Advance(float RealDeltaS);
 	bool IsPlaying() const { return CurrentMotion != nullptr || !FlightsToSurface.IsEmpty(); }
+	/** Whether a spin is running; unlike IsPlaying, not while only a cargo is in flight. */
+	bool IsSpinning() const { return CurrentMotion != nullptr; }
+	/** The last spin angle, deg: it stays at the final value after the spin ends, and is 0 before the first spin and after Cancel. */
+	float GetSpinAngleDeg() const { return LastSpinAngleDeg; }
+	/** The last spin's plan; the axis is in the control frame. */
+	const HandoverMotion::FSpinPlan& GetSpinPlan() const { return SpinPlan; }
+
+	FOnHandoverSpinStarted OnSpinStarted;
+	FOnHandoverCargoLeft OnCargoLeft;
+	FOnHandoverCargoArrived OnCargoArrived;
+	FOnHandoverCancelled OnCancelled;
 
 protected:
 	virtual void BeginPlay() override;
@@ -76,6 +96,8 @@ private:
 	void AdvanceFlightsToSurface(float RealDeltaS);
 	void LaunchCargoToSurface();
 	void RaiseCargoFromSurface(const APlanet& Planet, float TravelAlpha);
+	/** Where a rising cargo starts: the planet's surface under the ship. */
+	FVector SurfacePointUnderShip(const APlanet& Planet) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<const USpinHandoverMotion> CurrentMotion;
@@ -91,6 +113,7 @@ private:
 	/** The spin's axis in the control frame and its trigger angle. */
 	HandoverMotion::FSpinPlan SpinPlan;
 	float ElapsedRealS = 0.f;
+	float LastSpinAngleDeg = 0.f;
 	/** The elapsed real time, fixed at Play, from which the cargo travels; the first Advance to reach it starts the travel. */
 	float CargoTravelDueS = 0.f;
 	TOptional<float> CargoTravelStartS;

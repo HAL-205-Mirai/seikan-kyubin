@@ -35,4 +35,15 @@ namespace HandoverMotion
 
 	/** The cargo's travel alpha at ElapsedRealS after it starts: 0 to 1 over CargoTravelDurationS, then 1. */
 	SEIKANKYUBIN_API float CargoTravelAlpha(const USpinHandoverMotion& Motion, float ElapsedRealS);
+
+	/** The signed spin angle at which the forward swing starts: -WindUpDeg, or 0 without a wind-up. */
+	SEIKANKYUBIN_API float SwingStartAngleDeg(const USpinHandoverMotion& Motion);
+
+	/**
+	 * The world rotation of the spin ring: its Z axis is the plane's normal (SpinAxis) and its X axis is InPlaneReference, both
+	 * unit and turned the same way. The plane turns about normal x view toward DirectionToViewer (a unit vector) until
+	 * |normal . view| reaches MinFacing, and not at all when it already faces the viewer that much; a normal on either side
+	 * of the plane counts alike.
+	 */
+	SEIKANKYUBIN_API FQuat RingRotation(const FVector& SpinAxis, const FVector& InPlaneReference, const FVector& DirectionToViewer, float MinFacing);
 }

@@ -2,6 +2,7 @@
 
 #include "Delivery/Presentation/SpinHandoverMotion.h"
 #include "Kismet/KismetMathLibrary.h"
+#include "Math/RotationMatrix.h"
 
 namespace
 {
@@ -86,4 +87,28 @@ float HandoverMotion::CargoTravelAlpha(const USpinHandoverMotion& Motion, float 
 		return 1.f;
 	}
 	return UKismetMathLibrary::Ease(0.f, 1.f, ElapsedRealS / Motion.CargoTravelDurationS, Motion.CargoTravelEaseFunc);
+}
+
+float HandoverMotion::SwingStartAngleDeg(const USpinHandoverMotion& Motion)
+{
+	return -WindUpDeg(Motion);
+}
+
+FQuat HandoverMotion::RingRotation(const FVector& SpinAxis, const FVector& InPlaneReference, const FVector& DirectionToViewer, float MinFacing)
+{
+	const FVector Normal = SpinAxis.GetSafeNormal();
+	const FVector Reference = (InPlaneReference - Normal * FVector::DotProduct(InPlaneReference, Normal)).GetSafeNormal();
+	const FQuat Untilted = FRotationMatrix::MakeFromXZ(Reference, Normal).ToQuat();
+
+	const double FacingCosine = FVector::DotProduct(Normal, DirectionToViewer);
+	const double HaveRad = FMath::Acos(FMath::Min(1.0, FMath::Abs(FacingCosine)));
+	const double WantRad = FMath::Acos(FMath::Clamp<double>(MinFacing, 0.0, 1.0));
+	if (HaveRad <= WantRad)
+	{
+		return Untilted;
+	}
+	// Turning toward the viewer's side of the plane: the side the normal already leans to.
+	const FVector TowardViewer = FacingCosine < 0.0 ? -DirectionToViewer : DirectionToViewer;
+	const FVector TurnAxis = FVector::CrossProduct(Normal, TowardViewer).GetSafeNormal();
+	return FQuat(TurnAxis, HaveRad - WantRad) * Untilted;
 }

@@ -204,6 +204,67 @@ void FHandoverMotionSpec::Define()
 		TestEqual(TEXT("no duration"), HandoverMotion::CargoTravelAlpha(*MakeMotion(0.9f, 0.f), 0.f), 1.f, KINDA_SMALL_NUMBER);
 	});
 
+	It("starts the forward swing at -WindUpDeg with a wind-up and at 0 without", [this]()
+	{
+		TestEqual(TEXT("no wind-up"), HandoverMotion::SwingStartAngleDeg(*MakeMotion(0.9f, 0.4f)), 0.f);
+		TestEqual(TEXT("wind-up"), HandoverMotion::SwingStartAngleDeg(*MakeWindUpMotion(60.f, 0.3f)), -60.f);
+		TestEqual(TEXT("a wind-up with no time is none"), HandoverMotion::SwingStartAngleDeg(*MakeWindUpMotion(60.f, 0.f)), 0.f);
+		const USpinHandoverMotion* Motion = MakeWindUpMotion(60.f, 0.3f);
+		TestEqual(TEXT("the angle the swing starts from"), HandoverMotion::SpinAngleDeg(*Motion, 0.3f), HandoverMotion::SwingStartAngleDeg(*Motion), 1e-3f);
+	});
+
+	Describe("the ring's rotation", [this]()
+	{
+		const FVector Normal = FVector::UpVector;
+		const FVector Reference = FVector::ForwardVector;
+
+		It("keeps the plane as it is when it faces the viewer more than MinFacing, from either side", [this, Normal, Reference]()
+		{
+			const FVector Views[] = {
+				Normal,
+				-Normal,
+				FVector(FMath::Sin(FMath::DegreesToRadians(30.0)), 0.0, FMath::Cos(FMath::DegreesToRadians(30.0))),
+				FVector(0.0, -FMath::Sin(FMath::DegreesToRadians(40.0)), -FMath::Cos(FMath::DegreesToRadians(40.0))),
+			};
+			for (const FVector& View : Views)
+			{
+				const FQuat Rotation = HandoverMotion::RingRotation(Normal, Reference, View, 0.35f);
+				TestTrue(*FString::Printf(TEXT("normal kept for view %s"), *View.ToCompactString()), Rotation.GetUpVector().Equals(Normal, 1e-4));
+				TestTrue(*FString::Printf(TEXT("reference kept for view %s"), *View.ToCompactString()), Rotation.GetForwardVector().Equals(Reference, 1e-4));
+			}
+		});
+
+		It("turns an edge-on plane toward the viewer until |normal . view| is MinFacing, taking the reference along", [this, Normal, Reference]()
+		{
+			const float MinFacing = 0.35f;
+			const FVector View = FVector::ForwardVector;
+			const FQuat Rotation = HandoverMotion::RingRotation(Normal, Reference, View, MinFacing);
+			TestEqual(TEXT("facing"), FVector::DotProduct(Rotation.GetUpVector(), View), static_cast<double>(MinFacing), 1e-4);
+			TestTrue(TEXT("turned toward the viewer"), Rotation.GetUpVector().X > 0.0);
+			TestEqual(TEXT("reference stays in the plane"), FVector::DotProduct(Rotation.GetForwardVector(), Rotation.GetUpVector()), 0.0, 1e-4);
+			// About normal x view = +Y by asin(MinFacing), the reference (+X) turns to (cos, 0, -sin).
+			const double Sin = MinFacing;
+			TestTrue(TEXT("reference turned the same way"), Rotation.GetForwardVector().Equals(FVector(FMath::Sqrt(1.0 - Sin * Sin), 0.0, -Sin), 1e-4));
+		});
+
+		It("turns the plane the shorter way when the viewer is on its other side", [this, Normal, Reference]()
+		{
+			const float MinFacing = 0.35f;
+			const FVector View = FVector(1.0, 0.0, -0.1).GetSafeNormal();
+			const FQuat Rotation = HandoverMotion::RingRotation(Normal, Reference, View, MinFacing);
+			TestEqual(TEXT("facing"), FVector::DotProduct(Rotation.GetUpVector(), View), -static_cast<double>(MinFacing), 1e-4);
+			TestTrue(TEXT("away from the viewer's side, the normal turns toward -view"), Rotation.GetUpVector().X < 0.0);
+		});
+
+		It("does not turn at MinFacing 0, and turns a tilted plane fully face-on at MinFacing 1", [this, Normal, Reference]()
+		{
+			const FVector EdgeOn = FVector::ForwardVector;
+			TestTrue(TEXT("0: kept"), HandoverMotion::RingRotation(Normal, Reference, EdgeOn, 0.f).GetUpVector().Equals(Normal, 1e-4));
+			const FVector Tilted = FVector(1.0, 0.0, 1.0).GetSafeNormal();
+			TestTrue(TEXT("1: face-on"), HandoverMotion::RingRotation(Normal, Reference, Tilted, 1.f).GetUpVector().Equals(Tilted, 1e-4));
+		});
+	});
+
 #if WITH_EDITOR
 	It("is invalid data while a duration is 0", [this]()
 	{
