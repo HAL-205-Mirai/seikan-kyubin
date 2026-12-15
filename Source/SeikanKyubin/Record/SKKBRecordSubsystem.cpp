@@ -1,0 +1,148 @@
+#include "Record/SKKBRecordSubsystem.h"
+
+#include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Record/SKKBRecordSecrets.h"
+#include "Record/SKKBRecordSettings.h"
+
+FSKKBRecordStartup USKKBRecordSubsystem::MakeStartup(bool bIsEditor, int32 EditorCVar, const FString& SecretsPath,
+	const USKKBRecordSettings& Settings, const TCHAR* CommandLine)
+{
+	FSKKBRecordStartup RecordStartup;
+	if (bIsEditor && EditorCVar != 1)
+	{
+		RecordStartup.DisabledReason = TEXT("disabled in the editor (skkb.Record.Editor 0)");
+		return RecordStartup;
+	}
+	auto& RecordConfig = RecordStartup.Config;
+	if (!SKKBRecordSecrets::Load(SecretsPath, RecordConfig.Secrets, RecordStartup.DisabledReason))
+	{
+		return RecordStartup;
+	}
+	RecordConfig.Endpoint = SKKBRecordSecrets::ResolveEndpoint(Settings, RecordConfig.Secrets.Environment);
+	RecordConfig.ProbeIntervalS = Settings.ProbeIntervalS;
+	RecordConfig.ProbeTimeoutS = Settings.ProbeTimeoutS;
+	RecordConfig.SubmitAttemptTimeoutS = Settings.SubmitAttemptTimeoutS;
+	RecordConfig.SubmitRetries = Settings.SubmitRetries;
+	RecordConfig.SubmitRetryDelayS = Settings.SubmitRetryDelayS;
+	RecordConfig.SubmitDeadlineS = Settings.SubmitDeadlineS;
+	RecordStartup.bEnabled = true;
+	return RecordStartup;
+}
+
+void USKKBRecordSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	const auto* RecordCVar = IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Record.Editor"));
+	const auto RecordStartup = MakeStartup(GIsEditor, RecordCVar ? RecordCVar->GetInt() : 0,
+		SKKBRecordSecrets::DefaultPath(), *GetDefault<USKKBRecordSettings>(), FCommandLine::Get());
+	Start(RecordStartup, []() -> TSharedRef<ISKKBRecordTransport> { return MakeShared<FSKKBHttpRecordTransport>(); });
+}
+
+void USKKBRecordSubsystem::Start(const FSKKBRecordStartup& Startup, TFunction<TSharedRef<ISKKBRecordTransport>()> MakeTransport)
+{
+	DisabledReason = Startup.DisabledReason;
+	if (!Startup.bEnabled)
+	{
+		if (GIsEditor)
+		{
+			UE_LOG(LogSKKBRecord, Display, TEXT("Record server: %s"), *DisabledReason);
+		}
+		else
+		{
+			UE_LOG(LogSKKBRecord, Error, TEXT("Record server: %s"), *DisabledReason);
+		}
+		return;
+	}
+
+	Endpoint = Startup.Config.Endpoint;
+	UE_LOG(LogSKKBRecord, Display, TEXT("Record server: env=%s url=%s"), LexToString(Endpoint.Environment), *Endpoint.BaseUrl);
+	Transport = MakeTransport();
+	Client = MakeUnique<FSKKBRecordClient>(Startup.Config, Transport.ToSharedRef());
+	Client->OnRecorded = [this](const FSKKBPlayRecord& Record) { OnPlayRecorded.Broadcast(Record); };
+	RecordTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+	{
+		Client->Tick();
+		return true;
+	}), 0.1f);
+}
+
+void USKKBRecordSubsystem::Deinitialize()
+{
+	FTSTicker::RemoveTicker(RecordTicker);
+	Client.Reset();
+	Transport.Reset();
+	Super::Deinitialize();
+}
+
+void USKKBRecordSubsystem::SubmitScore(int32 Score, int32 MaxCombo)
+{
+	if (Client)
+	{
+		Client->Submit(Score, MaxCombo);
+		return;
+	}
+	DisabledRecord = {};
+	DisabledRecord.Status = ESKKBPlayRecordStatus::Disabled;
+	DisabledRecord.Score = Score;
+	DisabledRecord.MaxCombo = MaxCombo;
+	OnPlayRecorded.Broadcast(DisabledRecord);
+}
+
+void USKKBRecordSubsystem::BeginPendingRecord()
+{
+	if (Client)
+	{
+		Client->BeginPending();
+	}
+}
+
+void USKKBRecordSubsystem::ClearLastPlayRecord()
+{
+	if (Client)
+	{
+		Client->ClearLastRecord();
+	}
+	DisabledRecord = {};
+}
+
+FSKKBPlayRecord USKKBRecordSubsystem::GetLastPlayRecord() const
+{
+	return Client ? Client->GetLastRecord() : DisabledRecord;
+}
+
+bool USKKBRecordSubsystem::IsPlayRecordPending() const
+{
+	return Client && Client->IsPending();
+}
+
+void USKKBRecordSubsystem::GetRankings(int32 Offset, int32 Count, FSKKBOnRankingsLoaded OnLoaded)
+{
+	GetRankingsNative(Offset, Count, [OnLoaded](bool bRecordSuccess, const TArray<FSKKBRankingEntry>& RecordEntries)
+	{
+		OnLoaded.ExecuteIfBound(bRecordSuccess, RecordEntries);
+	});
+}
+
+void USKKBRecordSubsystem::GetRankingsNative(int32 Offset, int32 Count,
+	TFunction<void(bool, const TArray<FSKKBRankingEntry>&)> OnDone)
+{
+	if (Client)
+	{
+		Client->GetRankings(Offset, Count, MoveTemp(OnDone));
+	}
+	else
+	{
+		OnDone(false, {});
+	}
+}
+
+FString USKKBRecordSubsystem::DescribeStatus() const
+{
+	const auto RecordPlay = GetLastPlayRecord();
+	return FString::Printf(TEXT("Record server: %s %s\nenv=%s url=%s\nlast=%s score=%d maxCombo=%d code=%s rank=%d total=%d card=%s"),
+		IsEnabled() ? TEXT("enabled") : TEXT("disabled"), *DisabledReason,
+		IsEnabled() ? LexToString(Endpoint.Environment) : TEXT("unknown"), *Endpoint.BaseUrl,
+		*StaticEnum<ESKKBPlayRecordStatus>()->GetNameStringByValue(static_cast<int64>(RecordPlay.Status)),
+		RecordPlay.Score, RecordPlay.MaxCombo, *RecordPlay.PlayCode, RecordPlay.Rank, RecordPlay.Total, *RecordPlay.CardUrl);
+}

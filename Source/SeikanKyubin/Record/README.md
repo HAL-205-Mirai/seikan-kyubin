@@ -66,7 +66,46 @@ four URL values there are quoted: the engine's config reader swallows an unquote
 
 ## API
 
-TBD
+Get the **SKKB Record Subsystem** from the game instance. In the editor it stays disabled by default.
+Set `skkb.Record.Editor 1` before starting PIE to enable it with a valid `Secrets.ini`. Changes take effect
+at the start of the **next PIE session**. Set it back to `0` for local play.
+
+### Blueprint results
+
+- Call `SubmitScore(Score, MaxCombo)` once per play. Each submission gets a new request ID.
+- Bind `OnPlayRecorded` before submitting because some outcomes are immediate. A screen that opens later
+  can read `GetLastPlayRecord()` and check `IsPlayRecordPending()`.
+- Use `BeginPendingRecord()` to clear the old result while the score is being finalized.
+  `ClearLastPlayRecord()` clears the display for a new round. Each of these calls and each submission
+  starts a new display generation. Only the current generation can update the display and broadcast a
+  result, at most once. Submitting again cancels the previous attempt or scheduled retry.
+- `GetRankings(Offset, Count, OnLoaded)` returns success and an array of entries with player ID, score,
+  max combo, rank and the server's ISO 8601 timestamp. Failure returns false and an empty array.
+
+| Play status | What the screen can show |
+| --- | --- |
+| None | No result yet or the display was cleared. |
+| Pending | Waiting for the score or the submission result. |
+| Online | The server confirmed the play. Use `PlayCode`, `CardUrl`, `Rank` and `Total`. |
+| Offline | No confirmed server result. Rank and total are zero. Check for a code before showing a card. |
+| Failed | The server rejected the score. The client logs the request ID and server error. |
+| Disabled | Recording is off. The submitted score and max combo are still available. |
+
+When disabled, the subsystem creates no client or transport. Submitting immediately broadcasts Disabled.
+Beginning a pending record does nothing, the pending check returns false, clearing returns the display to
+None, and rankings immediately report failure.
+
+### Retries and console checks
+
+The defaults allow 10 seconds per attempt and two retries one second apart, using the same request ID.
+The entire submission has a 15-second deadline. Each attempt gets at most the remaining time. A retry
+must start before the deadline. A response arriving exactly at the deadline already counts as offline.
+Connection failures, timeouts, server outages and invalid success bodies (including login pages) can
+retry. An API rejection or a blocked or missing submission route ends the attempt immediately.
+
+In PIE or a development game, `skkb.Record.Status` prints the environment, base URL, enabled state,
+reason if disabled and last play. `skkb.Record.Submit 50 3` submits a score of 50 and a max combo of 3
+through the same path as Blueprint. This writes a real record when enabled, so check the environment first.
 
 ## Online state
 
