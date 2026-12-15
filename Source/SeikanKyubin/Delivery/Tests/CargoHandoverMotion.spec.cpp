@@ -789,6 +789,45 @@ void FCargoHandoverMotionSpec::Define()
 			TestTrue(TEXT("zero angle stays on the rest position while the model turns"), Rotation.GetForwardVector().Equals(ZeroAngle, 1e-3));
 		});
 
+		It("starts the ring at the model point farthest from the spin axis and gives the ring that point's radius", [this]()
+		{
+			if (!MotionComponent || !StandInEffect)
+			{
+				return;
+			}
+			UCargoHandoverFxComponent* Fx = Ship->CargoHandoverFx;
+			const FQuat ControlFrame = VisualControlFrame();
+			// A cube hull, so the model has a nose; the port wing tip is 200 cm out.
+			Ship->ShipModelMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+			Ship->GetAttachPoint(ESKKBAttachPoint::WingTipLeft)->SetWorldLocation(ShipLocation() - ControlFrame.GetRightVector() * 200.0);
+			const USpinHandoverMotion* Motion = MakeMotionWithEffects(ECargoTravel::ToSurface);
+
+			MotionComponent->Play(*Motion, AttachCargoMesh(), SpawnPlanetAt(ControlFrame.GetRightVector()));
+			UNiagaraComponent* Roll = Fx->GetSpinEffect();
+			if (TestNotNull(TEXT("roll: spin effect"), Roll))
+			{
+				TestTrue(TEXT("roll: zero angle toward the port wing tip"), Roll->GetComponentQuat().GetForwardVector().Equals(-ControlFrame.GetRightVector(), 1e-3));
+				TestEqual(TEXT("roll: the tip's radius"), SKKBNiagaraTest::FloatParam(Roll, CargoHandoverFxParams::RingRadiusCm), 200.f, 1e-2f);
+			}
+			MotionComponent->Cancel();
+
+			MotionComponent->Play(*Motion, AttachCargoMesh(), SpawnPlanetAt(ControlFrame.GetForwardVector()));
+			UNiagaraComponent* Pitch = Fx->GetSpinEffect();
+			if (!TestNotNull(TEXT("pitch: spin effect"), Pitch))
+			{
+				return;
+			}
+			TestTrue(TEXT("pitch: zero angle toward the nose"), Pitch->GetComponentQuat().GetForwardVector().Equals(ControlFrame.GetForwardVector(), 1e-3));
+			const float NoseCm = static_cast<float>(Ship->GetModelBox().Max.X);
+			TestTrue(TEXT("pitch: the model has a nose"), NoseCm > 1.f);
+			TestEqual(TEXT("pitch: the nose's radius"), SKKBNiagaraTest::FloatParam(Pitch, CargoHandoverFxParams::RingRadiusCm), NoseCm, 1e-2f);
+
+			MotionComponent->Advance(0.25f);
+			TickShip();
+			Fx->Refresh();
+			TestTrue(TEXT("pitch: zero angle stays where the nose was while the model turns"), Pitch->GetComponentQuat().GetForwardVector().Equals(ControlFrame.GetForwardVector(), 1e-3));
+		});
+
 		It("runs every live effect in real seconds under the frame's own dilation, not the world setting that is already the next frame's", [this]()
 		{
 			if (!MotionComponent || !StandInEffect)
@@ -1129,7 +1168,7 @@ void FCargoHandoverMotionSpec::Define()
 					continue;
 				}
 				for (const FName& Param : { CargoHandoverFxParams::SpinAngleDeg, CargoHandoverFxParams::SwingStartDeg, CargoHandoverFxParams::SpinEndS,
-					CargoHandoverFxParams::SwingStartS, CargoHandoverFxParams::AccentS })
+					CargoHandoverFxParams::SwingStartS, CargoHandoverFxParams::AccentS, CargoHandoverFxParams::RingRadiusCm })
 				{
 					TestTrue(*FString::Printf(TEXT("%s exposes %s"), Path, *Param.ToString()), SKKBNiagaraTest::Exposes(System, Float, Param));
 				}
@@ -1181,8 +1220,8 @@ void FCargoHandoverMotionSpec::Define()
 			}
 			TestEqual(TEXT("pickup ring system"), GetNameSafe(Pickup->SpinEffect), FString(TEXT("NS_HandoverPickupSpin")));
 			TestEqual(TEXT("delivery ring system"), GetNameSafe(Delivery->SpinEffect), FString(TEXT("NS_HandoverDeliverySpin")));
-			TestEqual(TEXT("pickup ring facing"), Pickup->RingMinFacing, 0.35f, 1e-4f);
-			TestEqual(TEXT("delivery ring facing"), Delivery->RingMinFacing, 0.35f, 1e-4f);
+			TestEqual(TEXT("pickup ring facing"), Pickup->RingMinFacing, 0.5f, 1e-4f);
+			TestEqual(TEXT("delivery ring facing"), Delivery->RingMinFacing, 0.5f, 1e-4f);
 		});
 	});
 }

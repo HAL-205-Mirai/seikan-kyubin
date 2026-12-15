@@ -43,6 +43,13 @@ namespace HandoverMotion
 	SEIKANKYUBIN_API float SwingStartAngleDeg(const USpinHandoverMotion& Motion);
 
 	/**
+	 * Of ModelPoints (from the spin's centre), the one farthest from the line along SpinAxis: the point that draws the
+	 * widest circle in the spin. Returns its part normal to the axis, whose length is that circle's radius; the first of
+	 * equals, and zero when every point lies on the axis.
+	 */
+	SEIKANKYUBIN_API FVector FarSideFromSpinAxis(const FVector& SpinAxis, TConstArrayView<FVector> ModelPoints);
+
+	/**
 	 * The world rotation of the spin ring: its Z axis is the plane's normal (SpinAxis) and its X axis is InPlaneReference, both
 	 * unit and turned the same way. The plane turns about normal x view toward DirectionToViewer (a unit vector) until
 	 * |normal . view| reaches MinFacing, and not at all when it already faces the viewer that much; a normal on either side

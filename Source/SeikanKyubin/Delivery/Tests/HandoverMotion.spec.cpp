@@ -213,6 +213,36 @@ void FHandoverMotionSpec::Define()
 		TestEqual(TEXT("the angle the swing starts from"), HandoverMotion::SpinAngleDeg(*Motion, 0.3f), HandoverMotion::SwingStartAngleDeg(*Motion), 1e-3f);
 	});
 
+	Describe("the far side from the spin axis", [this]()
+	{
+		const FVector PortTip(-47.0, -208.0, -30.0);
+		const FVector Nose(143.0, 0.0, 0.0);
+
+		It("is the wing tip in a roll, the nose in a pitch, and whichever is farther from a slanted axis", [this, PortTip, Nose]()
+		{
+			const FVector Points[] = { PortTip, Nose };
+			TestTrue(TEXT("roll: the wing tip, without its part along the axis"),
+				HandoverMotion::FarSideFromSpinAxis(-FVector::ForwardVector, Points).Equals(FVector(0.0, -208.0, -30.0), 1e-6));
+			TestTrue(TEXT("pitch: the nose"), HandoverMotion::FarSideFromSpinAxis(FVector::RightVector, Points).Equals(Nose, 1e-6));
+
+			const FVector Slanted = FVector(1.0, 1.0, 0.0).GetSafeNormal();
+			const FVector FarSide = HandoverMotion::FarSideFromSpinAxis(Slanted, Points);
+			TestEqual(TEXT("slanted: normal to the axis"), FVector::DotProduct(FarSide, Slanted), 0.0, 1e-6);
+			// The tip is 117.7 cm from this axis and the nose 101.1 cm.
+			TestEqual(TEXT("slanted: the tip's radius"), FarSide.Size(), 117.7, 0.1);
+			TestTrue(TEXT("slanted: on the tip's side"), FVector::DotProduct(FarSide, PortTip) > 0.0);
+		});
+
+		It("is the first of equals, and zero when every point lies on the axis", [this, PortTip]()
+		{
+			const FVector Mirrored[] = { PortTip, FVector(PortTip.X, -PortTip.Y, PortTip.Z) };
+			TestTrue(TEXT("port before starboard"), HandoverMotion::FarSideFromSpinAxis(FVector::ForwardVector, Mirrored).Y < 0.0);
+			const FVector OnAxis[] = { FVector(0.0, 300.0, 0.0), FVector::ZeroVector };
+			TestTrue(TEXT("on the axis"), HandoverMotion::FarSideFromSpinAxis(FVector::RightVector, OnAxis).IsZero());
+			TestTrue(TEXT("no points"), HandoverMotion::FarSideFromSpinAxis(FVector::RightVector, TConstArrayView<FVector>()).IsZero());
+		});
+	});
+
 	Describe("the ring's rotation", [this]()
 	{
 		const FVector Normal = FVector::UpVector;

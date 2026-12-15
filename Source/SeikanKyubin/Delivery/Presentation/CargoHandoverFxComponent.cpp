@@ -142,13 +142,28 @@ void UCargoHandoverFxComponent::HandleShipReset()
 	DestroyAllEffects();
 }
 
-void UCargoHandoverFxComponent::HandleSpinStarted(const USpinHandoverMotion& Motion, const HandoverMotion::FSpinPlan&, APlanet*)
+void UCargoHandoverFxComponent::HandleSpinStarted(const USpinHandoverMotion& Motion, const HandoverMotion::FSpinPlan& Plan, APlanet*)
 {
 	if (!Motion.SpinEffect)
 	{
 		return;
 	}
-	UNiagaraComponent* Effect = CreateEffect(*Motion.SpinEffect, GetShip()->GetVisualRoot());
+	const ASKKBShipPawn* Ship = GetShip();
+	USceneComponent* VisualRoot = Ship->GetVisualRoot();
+	const FQuat MeshFromControl = FlightCoreMath::MeshFromControl(Ship->GetBodyParams());
+	const FVector PortTip = (VisualRoot->GetComponentQuat() * MeshFromControl).UnrotateVector(
+		Ship->GetAttachPointTransform(ESKKBAttachPoint::WingTipLeft).GetLocation() - VisualRoot->GetComponentLocation());
+	const FBox ModelBox = Ship->GetModelBox();
+	const FVector NoseDirection = MeshFromControl.RotateVector(FVector::ForwardVector);
+	const double NoseCm = ModelBox.IsValid ? FVector::DotProduct(NoseDirection, ModelBox.GetCenter()) + FVector::DotProduct(NoseDirection.GetAbs(), ModelBox.GetExtent()) : 0.0;
+	SpinFarSide = HandoverMotion::FarSideFromSpinAxis(Plan.Axis, { PortTip, FVector::ForwardVector * NoseCm });
+
+	UNiagaraComponent* Effect = CreateEffect(*Motion.SpinEffect, VisualRoot);
+	// Without a far side the ring keeps the radius its system has.
+	if (!SpinFarSide.IsNearlyZero())
+	{
+		Effect->SetVariableFloat(CargoHandoverFxParams::RingRadiusCm, static_cast<float>(SpinFarSide.Size()));
+	}
 	Effect->SetVariableFloat(CargoHandoverFxParams::SwingStartDeg, HandoverMotion::SwingStartAngleDeg(Motion));
 	Effect->SetVariableFloat(CargoHandoverFxParams::SpinEndS, HandoverMotion::SpinTimeAtAngleS(Motion, 360.f));
 	Effect->SetVariableFloat(CargoHandoverFxParams::SwingStartS, HandoverMotion::SpinTimeAtAngleS(Motion, HandoverMotion::SwingStartAngleDeg(Motion)));
@@ -236,10 +251,9 @@ void UCargoHandoverFxComponent::UpdateSpinEffect()
 	const FQuat ControlFrame = FlightCoreMath::ControlToWorld(VisualRoot->GetComponentQuat(), Ship->GetBodyParams());
 	const FVector& SpinAxis = Motion->GetSpinPlan().Axis;
 	const FVector SpinAxisWorld = ControlFrame.RotateVector(SpinAxis);
-	// The model's own turn is taken off, so the ring's zero angle stays where the port wing tip is before the spin.
+	// The model's own turn is taken off, so the ring's zero angle stays where the far side is before the spin.
 	const FQuat RestControlFrame = Motion->IsSpinning() ? ControlFrame * FQuat(SpinAxis, -FMath::DegreesToRadians(SpinAngleDeg)) : ControlFrame;
-	const FVector PortTipFromRoot = Ship->GetAttachPointTransform(ESKKBAttachPoint::WingTipLeft).GetLocation() - VisualRoot->GetComponentLocation();
-	const FVector ZeroAngleDirection = PortTipFromRoot.IsNearlyZero() ? RestControlFrame.GetUpVector() : RestControlFrame.RotateVector(ControlFrame.UnrotateVector(PortTipFromRoot));
+	const FVector ZeroAngleDirection = SpinFarSide.IsNearlyZero() ? RestControlFrame.GetUpVector() : RestControlFrame.RotateVector(SpinFarSide);
 	const TOptional<FVector> Camera = GetPlayerCameraLocation(*GetWorld());
 	// Without a camera the plane stays as it is.
 	const FVector DirectionToViewer = Camera ? (*Camera - VisualRoot->GetComponentLocation()).GetSafeNormal() : SpinAxisWorld;

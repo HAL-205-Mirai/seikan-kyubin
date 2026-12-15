@@ -23,6 +23,8 @@ namespace CargoHandoverFxParams
 	inline const FName SpinEndS(TEXT("User.SpinEndS"));
 	/** Spin effect, float, once: real seconds from the spin's start to the angle where the forward swing starts (the wind-up's length). */
 	inline const FName SwingStartS(TEXT("User.SwingStartS"));
+	/** Spin effect, float, once: the radius, cm, of the circle that the model point farthest from the spin axis draws. */
+	inline const FName RingRadiusCm(TEXT("User.RingRadiusCm"));
 	/** Spin effect, float, once the cargo has arrived: real seconds from the spin's start to that arrival. */
 	inline const FName AccentS(TEXT("User.AccentS"));
 	/** Cargo effects, vector: the outward unit normal of the surface at the effect. */
@@ -101,6 +103,8 @@ private:
 
 	/** The ring's tilt limit of the latest spin's motion. */
 	float RingMinFacing = 0.f;
+	/** The latest spin's far side (HandoverMotion::FarSideFromSpinAxis) of the wing tip and the nose, in the control frame at rest. */
+	FVector SpinFarSide = FVector::ZeroVector;
 
 	/** The motion of the latest spin and the real time it started, to time the cargo's arrival within it. */
 	TWeakObjectPtr<const USpinHandoverMotion> SpinMotion;

@@ -103,6 +103,21 @@ float HandoverMotion::SwingStartAngleDeg(const USpinHandoverMotion& Motion)
 	return -WindUpDeg(Motion);
 }
 
+FVector HandoverMotion::FarSideFromSpinAxis(const FVector& SpinAxis, TConstArrayView<FVector> ModelPoints)
+{
+	const FVector Axis = SpinAxis.GetSafeNormal();
+	FVector FarSide = FVector::ZeroVector;
+	for (const FVector& Point : ModelPoints)
+	{
+		const FVector FromAxis = Point - Axis * FVector::DotProduct(Point, Axis);
+		if (FromAxis.SizeSquared() > FarSide.SizeSquared())
+		{
+			FarSide = FromAxis;
+		}
+	}
+	return FarSide;
+}
+
 FQuat HandoverMotion::RingRotation(const FVector& SpinAxis, const FVector& InPlaneReference, const FVector& DirectionToViewer, float MinFacing)
 {
 	const FVector Normal = SpinAxis.GetSafeNormal();
