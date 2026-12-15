@@ -46,7 +46,7 @@ void FFlightDriftLinkSpec::Define()
 			TestTrue(TEXT("start reports on"), Events[0].bDrifting);
 			TestFalse(TEXT("end is not a boost"), Events[1].bIsBoost);
 			TestFalse(TEXT("end reports off"), Events[1].bDrifting);
-			TestEqual(TEXT("drift events carry no charge"), Events[0].Charge, 0.f);
+			TestEqual(TEXT("drift events carry no level"), Events[0].Level, 0);
 		}
 		TestFalse(TEXT("reported off at the end"), Rep.bDrifting);
 		TestEqual(TEXT("transitions played"), Rep.SeenTransitions, 2);
@@ -94,7 +94,7 @@ void FFlightDriftLinkSpec::Define()
 		TestEqual(TEXT("transitions played"), Rep.SeenTransitions, 3);
 	});
 
-	It("plays a boost that started and ended between collects once, with its charge", [this]()
+	It("plays a boost that started and ended between collects once, with its level", [this]()
 	{
 		FFlightDriftState S;
 		uint32 StateGen = 0;
@@ -108,11 +108,11 @@ void FFlightDriftLinkSpec::Define()
 		TestEqual(TEXT("quiet collect"), Events.Num(), 0);
 
 		// The whole boost, start and end, happened in physics before the game looked.
-		S.Charge = 0.25f;
+		S.ChargeSeconds = 0.25f;
 		S.BoostRemaining = 0.f;
-		S.BoostPower = 0.6f;
+		S.BoostPower = 2.f / 3.f;
 		S.BoostCount = 1;
-		S.LastBoostCharge = 0.6f;
+		S.LastBoostLevel = 2;
 		FlightDriftLink::EndStep(S, StateGen, Snap);
 
 		Rep.Collect(Snap, Events);
@@ -120,7 +120,7 @@ void FFlightDriftLinkSpec::Define()
 		if (Events.Num() == 1)
 		{
 			TestTrue(TEXT("is a boost"), Events[0].bIsBoost);
-			TestEqual(TEXT("carries the boost's charge"), Events[0].Charge, 0.6f);
+			TestEqual(TEXT("carries the boost's level"), Events[0].Level, 2);
 			TestFalse(TEXT("boost's drift flag unused"), Events[0].bDrifting);
 		}
 
@@ -130,9 +130,9 @@ void FFlightDriftLinkSpec::Define()
 		TestEqual(TEXT("boosts played"), Rep.SeenBoosts, 1);
 
 		// Telemetry follows this generation's latest state.
-		TestEqual(TEXT("telemetry charge"), Rep.Charge, 0.25f);
+		TestEqual(TEXT("telemetry charge seconds"), Rep.ChargeSeconds, 0.25f);
 		TestEqual(TEXT("telemetry boost remaining"), Rep.BoostRemaining, 0.f);
-		TestEqual(TEXT("telemetry boost power"), Rep.BoostPower, 0.6f);
+		TestEqual(TEXT("telemetry boost power"), Rep.BoostPower, 2.f / 3.f);
 	});
 
 	It("a reset discards an uncollected drift edge and boost", [this]()
@@ -153,11 +153,11 @@ void FFlightDriftLinkSpec::Define()
 		S.DriftTransitions = 1;
 		S.bDrifting = false;
 		S.DriftTransitions = 2;
-		S.Charge = 0.4f;
+		S.ChargeSeconds = 0.4f;
 		S.BoostRemaining = 0.3f;
-		S.BoostPower = 0.5f;
+		S.BoostPower = 1.f / 3.f;
 		S.BoostCount = 1;
-		S.LastBoostCharge = 0.5f;
+		S.LastBoostLevel = 1;
 		FlightDriftLink::EndStep(S, StateGen, Snap);
 
 		// The game respawns first: a new generation, and the reporter is pointed at it.
@@ -167,12 +167,12 @@ void FFlightDriftLinkSpec::Define()
 		TestFalse(TEXT("reported drift cleared"), Rep.bDrifting);
 		TestEqual(TEXT("seen transitions cleared"), Rep.SeenTransitions, 0);
 		TestEqual(TEXT("seen boosts cleared"), Rep.SeenBoosts, 0);
-		TestEqual(TEXT("telemetry cleared"), Rep.Charge, 0.f);
+		TestEqual(TEXT("telemetry cleared"), Rep.ChargeSeconds, 0.f);
 
 		// The old-generation snapshot yields nothing, not even its telemetry.
 		Rep.Collect(Snap, Events);
 		TestEqual(TEXT("stale snapshot"), Events.Num(), 0);
-		TestEqual(TEXT("stale telemetry ignored"), Rep.Charge, 0.f);
+		TestEqual(TEXT("stale telemetry ignored"), Rep.ChargeSeconds, 0.f);
 
 		// Physics steps under the new generation: the state is zero and its counters restart.
 		FlightDriftLink::BeginStep(S, StateGen, R);
@@ -181,10 +181,10 @@ void FFlightDriftLinkSpec::Define()
 		TestEqual(TEXT("transitions restart"), S.DriftTransitions, 0);
 		TestEqual(TEXT("boosts restart"), S.BoostCount, 0);
 		TestEqual(TEXT("grip loss cleared"), S.GripLossRemaining, 0.f);
-		TestEqual(TEXT("charge cleared"), S.Charge, 0.f);
+		TestEqual(TEXT("charge cleared"), S.ChargeSeconds, 0.f);
 		TestEqual(TEXT("boost remaining cleared"), S.BoostRemaining, 0.f);
 		TestEqual(TEXT("boost power cleared"), S.BoostPower, 0.f);
-		TestEqual(TEXT("last boost charge cleared"), S.LastBoostCharge, 0.f);
+		TestEqual(TEXT("last boost level cleared"), S.LastBoostLevel, 0);
 
 		// The first snapshot of the new generation: the fresh counters equal the seen ones, nothing plays.
 		FlightDriftLink::EndStep(S, StateGen, Snap);
@@ -192,16 +192,16 @@ void FFlightDriftLinkSpec::Define()
 		TestEqual(TEXT("fresh generation is empty"), Events.Num(), 0);
 
 		// A later boost reports exactly once.
-		S.BoostPower = 0.8f;
+		S.BoostPower = 1.f;
 		S.BoostCount = 1;
-		S.LastBoostCharge = 0.8f;
+		S.LastBoostLevel = 3;
 		FlightDriftLink::EndStep(S, StateGen, Snap);
 		Rep.Collect(Snap, Events);
 		TestEqual(TEXT("one boost after the reset"), Events.Num(), 1);
 		if (Events.Num() == 1)
 		{
 			TestTrue(TEXT("is the later boost"), Events[0].bIsBoost);
-			TestEqual(TEXT("later boost charge"), Events[0].Charge, 0.8f);
+			TestEqual(TEXT("later boost level"), Events[0].Level, 3);
 		}
 	});
 
@@ -219,9 +219,9 @@ void FFlightDriftLinkSpec::Define()
 		TestEqual(TEXT("quiet collect"), Events.Num(), 0);
 
 		// A boost the game saw.
-		S.BoostPower = 0.4f;
+		S.BoostPower = 1.f / 3.f;
 		S.BoostCount = 1;
-		S.LastBoostCharge = 0.4f;
+		S.LastBoostLevel = 1;
 		FlightDriftLink::EndStep(S, StateGen, Snap);
 		Rep.Collect(Snap, Events);
 		TestEqual(TEXT("collected boost"), Events.Num(), 1);
@@ -250,7 +250,7 @@ void FFlightDriftLinkSpec::Define()
 
 		// A later boost reports exactly once, even though the last generation already had one.
 		S.BoostCount = 1;
-		S.LastBoostCharge = 0.9f;
+		S.LastBoostLevel = 2;
 		FlightDriftLink::EndStep(S, StateGen, Snap);
 		Events.Reset();
 		Rep.Collect(Snap, Events);
@@ -258,7 +258,7 @@ void FFlightDriftLinkSpec::Define()
 		if (Events.Num() == 1)
 		{
 			TestTrue(TEXT("is the later boost"), Events[0].bIsBoost);
-			TestEqual(TEXT("later boost charge"), Events[0].Charge, 0.9f);
+			TestEqual(TEXT("later boost level"), Events[0].Level, 2);
 		}
 	});
 
@@ -275,7 +275,7 @@ void FFlightDriftLinkSpec::Define()
 		// telemetry is up.
 		S.bDrifting = true;
 		S.DriftTransitions = 1;
-		S.Charge = 0.7f;
+		S.ChargeSeconds = 2.1f;
 		S.BoostRemaining = 0.2f;
 		S.BoostPower = 0.6f;
 		FlightDriftLink::EndStep(S, StateGen, Snap);
@@ -283,14 +283,14 @@ void FFlightDriftLinkSpec::Define()
 		TestEqual(TEXT("drift start collected"), Events.Num(), 1);
 		TestTrue(TEXT("reporter on"), Rep.bDrifting);
 		TestEqual(TEXT("reporter saw the transition"), Rep.SeenTransitions, 1);
-		TestEqual(TEXT("telemetry charge in"), Rep.Charge, 0.7f);
+		TestEqual(TEXT("telemetry charge in"), Rep.ChargeSeconds, 2.1f);
 
 		// A respawn mid-drift points the reporter at the new generation.
 		const uint32 NewGen = FlightDriftLink::RequestReset(R);
 		Rep.Reset(NewGen);
 		TestFalse(TEXT("reported drift cleared"), Rep.bDrifting);
 		TestEqual(TEXT("seen transitions cleared"), Rep.SeenTransitions, 0);
-		TestEqual(TEXT("telemetry charge cleared"), Rep.Charge, 0.f);
+		TestEqual(TEXT("telemetry charge cleared"), Rep.ChargeSeconds, 0.f);
 		TestEqual(TEXT("telemetry boost remaining cleared"), Rep.BoostRemaining, 0.f);
 		TestEqual(TEXT("telemetry boost power cleared"), Rep.BoostPower, 0.f);
 
@@ -423,9 +423,9 @@ void FFlightDriftLinkSpec::Define()
 		// together.
 		S.bDrifting = false;
 		S.DriftTransitions = 2;
-		S.BoostPower = 0.55f;
+		S.BoostPower = 1.f;
 		S.BoostCount = 1;
-		S.LastBoostCharge = 0.55f;
+		S.LastBoostLevel = 3;
 		FlightDriftLink::EndStep(S, StateGen, Snap);
 
 		Rep.Collect(Snap, Events);
@@ -435,7 +435,7 @@ void FFlightDriftLinkSpec::Define()
 			TestFalse(TEXT("drift end first"), Events[1].bIsBoost);
 			TestFalse(TEXT("drift end state"), Events[1].bDrifting);
 			TestTrue(TEXT("boost second"), Events[2].bIsBoost);
-			TestEqual(TEXT("boost charge"), Events[2].Charge, 0.55f);
+			TestEqual(TEXT("boost level"), Events[2].Level, 3);
 		}
 		TestFalse(TEXT("reported off"), Rep.bDrifting);
 		TestEqual(TEXT("transitions played"), Rep.SeenTransitions, 2);

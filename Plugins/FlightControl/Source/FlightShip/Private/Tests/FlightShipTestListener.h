@@ -50,10 +50,10 @@ public:
 	}
 
 	UFUNCTION()
-	void OnDriftBoost(float Charge)
+	void OnDriftBoost(int32 Level)
 	{
 		++BoostCount;
-		LastBoostCharge = Charge;
+		LastBoostLevel = Level;
 		EventOrder.Add(TEXT("boost"));
 		ResetIf(bResetOnBoost);
 	}
@@ -75,9 +75,9 @@ public:
 	int32 DriftCount = 0;
 	TArray<bool> DriftStates;
 
-	/** Times OnDriftBoost fired, and the last charge it reported. */
+	/** Times OnDriftBoost fired, and the last charge level it reported. */
 	int32 BoostCount = 0;
-	float LastBoostCharge = 0.f;
+	int32 LastBoostLevel = 0;
 
 	/** The ship's events in the order they fired: "contact", "reset", "afterburner lit" or "afterburner out",
 	 *  "drift on" or "drift off", or "boost". */

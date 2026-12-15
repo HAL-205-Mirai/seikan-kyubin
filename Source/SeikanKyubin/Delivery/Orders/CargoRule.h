@@ -5,6 +5,8 @@
 #include "UObject/Object.h"
 #include "CargoRule.generated.h"
 
+class UTexture2D;
+
 /** Whether a delivered order met its cargo's rule. */
 UENUM()
 enum class ECargoRuleResult : uint8
@@ -43,6 +45,10 @@ struct FCargoRuleHud
 	/** The score line's word before the cargo name; empty keeps 納品. */
 	UPROPERTY(EditAnywhere)
 	FText DeliveryScoreLabel;
+
+	/** The MISSION bar's row icon beside the condition text; empty keeps the bar's own. */
+	UPROPERTY(EditAnywhere)
+	TObjectPtr<UTexture2D> Icon;
 };
 
 /**

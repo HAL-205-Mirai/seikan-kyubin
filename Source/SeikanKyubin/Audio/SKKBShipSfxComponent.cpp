@@ -549,7 +549,7 @@ void USKKBShipSfxComponent::HandleDriftChanged(bool bDrifting)
 	}
 }
 
-void USKKBShipSfxComponent::HandleDriftBoost(float Charge)
+void USKKBShipSfxComponent::HandleDriftBoost(int32 Level)
 {
 	SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Ship, DriftBoost);
 }

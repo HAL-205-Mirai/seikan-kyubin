@@ -64,6 +64,8 @@ struct SEIKANKYUBIN_API FPlanetDefinition
 
 	/** Assigned automatically; the system actor finds the planet by this ID (FindPlanet). */
 	UPROPERTY(VisibleAnywhere, Category="Identity") FName PlanetId;
+	/** The name the HUD shows for this planet, e.g. as an order's destination; empty shows PlanetId. */
+	UPROPERTY(EditAnywhere, Category="Identity") FText DisplayName;
 	/** The planet Blueprint to spawn; must derive from APlanet and select a visual with a mesh. */
 	UPROPERTY(EditAnywhere, Category="Class") TSoftClassPtr<APlanet> PlanetClass;
 	/** The look in PlanetClass's VisualDefinition; None uses the class's own VisualId. */

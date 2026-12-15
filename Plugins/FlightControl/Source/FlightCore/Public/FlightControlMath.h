@@ -27,7 +27,7 @@ namespace FlightControlMath
 	 * The drift step (design 4.1 with 13.2), stepped in place on the physics thread: whether the ship is drifting and
 	 * how hard the released handbrake's charge becomes a boost — which only a held-to-released edge, over the charge
 	 * threshold, with the trigger pulled, above DriftMinSpeed, and not cancelled, can grant. Counts each bDrifting
-	 * change in DriftTransitions; every release clears the charge. Dt <= 0 changes nothing.
+	 * change in DriftTransitions; every release clears the charge. Dt <= 0 or a non-finite Dt changes nothing.
 	 */
 	FLIGHTCORE_API void UpdateDrift(FFlightDriftState& S, const FVector& VelocityMs, const FVector& Nose, const FFlightCommand& Cmd, bool bHandbrakeCancelled, const FFlightControlParams& C, float Dt);
 
@@ -49,7 +49,7 @@ namespace FlightControlMath
 	/**
 	 * The drift translation law, cm/s^2: steps the drift state and flies one physics step's velocity through
 	 * NextVelocityMs, answering with the acceleration that carries the velocity there within Dt. Dt <=
-	 * UE_KINDA_SMALL_NUMBER answers 0 and leaves the state alone.
+	 * UE_KINDA_SMALL_NUMBER or a non-finite Dt answers 0 and leaves the state alone.
 	 */
 	FLIGHTCORE_API FVector LinearAccelWorld(FFlightDriftState& S, const FQuat& ControlWorld, const FVector& VelocityCmS, const FFlightCommand& Cmd, bool bHandbrakeCancelled, const FFlightControlParams& C, float Dt);
 

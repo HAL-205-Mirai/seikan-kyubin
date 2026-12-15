@@ -438,8 +438,30 @@ void FScoreComboRulesSpec::Define()
 			TestEqual(TEXT("base 400 x chain 2 x 1.5 x 0.5"), Frame.Events[0].Base, 600.f, 1e-3f);
 			TestEqual(TEXT("chain still grows"), Frame.Events[0].Chain, 2);
 			TestEqual(TEXT("penalty recorded"), Frame.Events[0].PenaltyScale, 0.5f, 1e-6f);
+			TestEqual(TEXT("scale 2 x 1.5 x 0.5"), Frame.Events[0].Scale, 1.5f, 1e-6f);
 			TestEqual(TEXT("multiplier steps as usual"), Frame.Events[0].MultAfter, 2.f, 1e-6f);
 			TestEqualSensitive(TEXT("label names the cargo"), Frame.Events[0].Label, FString(TEXT("納品：冷凍便")));
+		}
+	});
+
+	It("records a delivery's combined scale: base points times scale is its base", [this]()
+	{
+		FScoreComboState State;
+		FScoreStepInput First = MakeInput();
+		First.Deliveries = OneDelivery;
+		ScoreCombo::Step(State, First, 1.f / 60.f, P);
+		ScoreCombo::Step(State, First, 1.f / 60.f, P);
+
+		const TArray<FScoreDelivery> FailedGate = { FScoreDelivery{ 1.f, 0.5f, FString(), 2.f } };
+		FScoreStepInput Third = MakeInput();
+		Third.Deliveries = FailedGate;
+		const FScoreFrame Frame = ScoreCombo::Step(State, Third, 1.f / 60.f, P);
+
+		if (TestEqual(TEXT("one event"), Frame.Events.Num(), 1))
+		{
+			TestEqual(TEXT("scale chain 3 x gate 2 x penalty 0.5"), Frame.Events[0].Scale, 3.f, 1e-6f);
+			TestEqual(TEXT("base unchanged: 400 x 3"), Frame.Events[0].Base, 1200.f, 1e-3f);
+			TestEqual(TEXT("base points"), Frame.Events[0].Base / Frame.Events[0].Scale, 400.f, 1e-3f);
 		}
 	});
 

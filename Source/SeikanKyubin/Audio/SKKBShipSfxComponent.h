@@ -136,7 +136,7 @@ private:
 	void HandleDriftChanged(bool bDrifting);
 
 	UFUNCTION()
-	void HandleDriftBoost(float Charge);
+	void HandleDriftBoost(int32 Level);
 
 	UFUNCTION()
 	void HandleReset();

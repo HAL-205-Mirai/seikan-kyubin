@@ -104,6 +104,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Parallax")
 	FVector2D ParallaxOffset = FVector2D(-11.52, -11.52);
 
+	/** Off for a box outside the menu (a HUD instrument): its switches then leave the director's parallax alone. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Parallax", meta=(DisplayName="Report To Director"))
+	bool bReportParallaxToDirector = true;
+
 	UFUNCTION(BlueprintCallable, Category="3D Tilt")
 	void SetTiltEnabled(bool bEnabled);
 

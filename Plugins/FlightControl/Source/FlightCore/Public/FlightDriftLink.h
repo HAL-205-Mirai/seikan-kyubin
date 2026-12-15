@@ -35,8 +35,8 @@ struct FFlightDriftEvent
 	/** The drift state after that edge; false and unused on boost events. */
 	bool bDrifting = false;
 
-	/** The boost's charge, 0-1 (LastBoostCharge); only meaningful on boost events. */
-	float Charge = 0.f;
+	/** The boost's charge level, 1-3 (LastBoostLevel); only meaningful on boost events. */
+	int32 Level = 0;
 };
 
 /**
@@ -58,8 +58,8 @@ struct FLIGHTCORE_API FFlightDriftReporter
 	/** How many boosts have already been turned into a boost event. */
 	int32 SeenBoosts = 0;
 
-	/** The latest charge, 0-1, of this generation's snapshots (for the pawn's HUD telemetry). */
-	float Charge = 0.f;
+	/** The latest charged drift seconds of this generation's snapshots (for the pawn's HUD telemetry). */
+	float ChargeSeconds = 0.f;
 
 	/** The latest boost seconds left, s. */
 	float BoostRemaining = 0.f;
@@ -72,7 +72,7 @@ struct FLIGHTCORE_API FFlightDriftReporter
 
 	/**
 	 * Plays a snapshot into Out: one drift event per unseen transition (alternating from the reported state), then one
-	 * boost event with LastBoostCharge when BoostCount passed SeenBoosts. A snapshot of another generation does
+	 * boost event with LastBoostLevel when BoostCount passed SeenBoosts. A snapshot of another generation does
 	 * nothing. Bookkeeping updates before returning, so a callback that re-enters sees a consistent state.
 	 */
 	void Collect(const FFlightDriftSnapshot& Snap, TArray<FFlightDriftEvent>& Out);

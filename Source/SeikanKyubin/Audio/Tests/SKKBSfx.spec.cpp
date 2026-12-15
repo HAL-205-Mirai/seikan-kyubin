@@ -384,7 +384,7 @@ void FSKKBSfxSpec::Define()
 
 		It("requests the drift boost", [this]()
 		{
-			Ship->OnDriftBoost.Broadcast(0.5f);
+			Ship->OnDriftBoost.Broadcast(1);
 			ExpectIds(TEXT("boost"), {TEXT("Ship.DriftBoost")});
 		});
 
@@ -2298,6 +2298,7 @@ void FSKKBSfxSpec::Define()
 				{EHudSound::PerfectDeliveryBannerSlamStart, TEXT("Hud.PerfectDeliveryBannerSlamStart")},
 				{EHudSound::PerfectDeliveryBannerSlamLand, TEXT("Hud.PerfectDeliveryBannerSlamLand")},
 				{EHudSound::SettleGhostLand, TEXT("Hud.SettleGhostLand")},
+				{EHudSound::ToastShow, TEXT("Hud.ToastShow")},
 			};
 			for (const TPair<EHudSound, const TCHAR*>& Pair : Expected)
 			{

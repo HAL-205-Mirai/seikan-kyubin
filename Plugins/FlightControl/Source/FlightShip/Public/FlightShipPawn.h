@@ -94,7 +94,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightAfterburnerSignature OnAfterburnerChanged;
 	/** When the drift starts or ends. */
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightDriftSignature OnDriftChanged;
-	/** When releasing the handbrake granted a boost, with its charge (0-1). */
+	/** When releasing the handbrake granted a boost, with its charge level (1-3). */
 	UPROPERTY(BlueprintAssignable, Category = "Flight|Events") FFlightDriftBoostSignature OnDriftBoost;
 
 	/**

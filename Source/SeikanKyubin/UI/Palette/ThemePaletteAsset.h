@@ -73,6 +73,10 @@ struct FThemeTokens
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Palette") FThemeToken Glass;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Palette") FThemeToken Hair;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Palette") FThemeToken LockSel;
+	/** The fill of a card that holds text and icons. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Palette") FThemeToken Card;
+	/** The HUD's off-white surface (MISSION bar paper); pure white is never used on the HUD. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Palette") FThemeToken Paper;
 };
 
 /** One palette: the base colours and the colours derived from them. Every palette has the same colours. */

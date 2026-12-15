@@ -1255,9 +1255,9 @@ void ASKKBShipPawn::SetFlowControlled_Implementation(const bool bControlled)
 {
 	if (bControlled)
 	{
-		constexpr EFlightInputMask AllInput = EFlightInputMask::Pitch | EFlightInputMask::Turn | EFlightInputMask::Throttle
-			| EFlightInputMask::Afterburner | EFlightInputMask::AutoLevel | EFlightInputMask::FreeLook | EFlightInputMask::Handbrake;
-		BlockInput(SKKBShipReasons::ViewFlow, static_cast<int32>(AllInput));
+		constexpr EFlightInputMask AllPlayerInput = EFlightInputMask::Pitch | EFlightInputMask::Turn | EFlightInputMask::Throttle
+			| EFlightInputMask::Afterburner | EFlightInputMask::FreeLook | EFlightInputMask::Handbrake;
+		BlockInput(SKKBShipReasons::ViewFlow, static_cast<int32>(AllPlayerInput));
 		const FVector BodyVelocityMs = GetFlightVelocity() / FlightCoreMath::CmPerMeter;
 		FlowEntrySpeedMs = (BodyVelocityMs - GetTotalCarryVelocity()).Size();
 	}

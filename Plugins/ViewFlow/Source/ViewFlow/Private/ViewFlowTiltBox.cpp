@@ -204,7 +204,7 @@ void UViewFlowTiltBox::ApplyEnabledState()
 void UViewFlowTiltBox::ReportParallaxActive() const
 {
 	const UWorld* World = GetWorld();
-	if (World && World->IsGameWorld())
+	if (bReportParallaxToDirector && World && World->IsGameWorld())
 	{
 		UViewFlowLibrary::SetParallaxActive(this, IsParallaxEffective());
 	}

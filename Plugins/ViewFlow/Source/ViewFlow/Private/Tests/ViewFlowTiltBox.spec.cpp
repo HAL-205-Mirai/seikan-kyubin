@@ -172,6 +172,23 @@ void FViewFlowTiltBoxSpec::Define()
 
 			World->DestroyWorld(false);
 		});
+
+		It("leaves the director alone while its report is off", [this]()
+		{
+			UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+			World->InitializeActorsForPlay(FURL());
+			AViewFlowDirector* Director = World->SpawnActor<AViewFlowDirector>();
+			UViewFlowTiltBox* Box = NewObject<UViewFlowTiltBox>(World);
+			TestTrue(TEXT("reports by default"), Box->bReportParallaxToDirector);
+
+			Box->bReportParallaxToDirector = false;
+			Box->SetParallaxEnabled(false);
+			TestTrue(TEXT("parallax switch off"), Director->IsParallaxActive());
+			Box->SetTiltEnabled(false);
+			TestTrue(TEXT("tilt switch off"), Director->IsParallaxActive());
+
+			World->DestroyWorld(false);
+		});
 	});
 
 	Describe("parallax offset", [this]()

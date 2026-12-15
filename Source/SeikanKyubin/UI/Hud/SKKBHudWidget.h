@@ -1,0 +1,139 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "Curves/CurveFloat.h"
+#include "Score/SKKBScoreComponent.h"
+#include "UI/Hud/SKKBHudOrderFrame.h"
+#include "UI/Hud/SKKBHudToastQueue.h"
+#include "SKKBHudWidget.generated.h"
+
+class USKKBHudComboWidget;
+class USKKBHudDestinationArrowWidget;
+class USKKBHudMissionBarWidget;
+class USKKBHudOrderTicketWidget;
+class USKKBHudScoreViewModel;
+class USKKBHudScoreWidget;
+class USKKBHudShiftCardWidget;
+class USKKBHudToastWidget;
+class USKKBHudTimeViewModel;
+class USKKBHudWaypointLayerWidget;
+class USKKBSpeedMeterViewModel;
+class USKKBSpeedMeterWidget;
+class UViewFlowTiltBox;
+class ASKKBShipPawn;
+enum class EHudSound : uint8;
+
+namespace SKKBHudTilt
+{
+	/** The tilt box perspective for a field of view in degrees across the speed meter's 560-unit reference box; the field of view is clamped to 10-170, the camera's range. */
+	SEIKANKYUBIN_API float PerspectiveForFov(float FovDegrees);
+}
+
+/** The new HUD layer. It owns the viewmodels, feeds them from the player's ship each tick and hands them to the child views. */
+UCLASS(Abstract)
+class SEIKANKYUBIN_API USKKBHudWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	USKKBHudWidget(const FObjectInitializer& ObjectInitializer);
+
+	float GetMeterTiltFovAtSpeed(float SpeedMs) const;
+
+	/** Sets the meter tilt's perspective for the speed and redraws the tilt. */
+	void RefreshMeterTilt(float SpeedMs) const;
+
+	float GetShiftEndDelayS() const { return ShiftEndDelayS; }
+
+	/** False without a toast, or when 10 messages already wait: the message is ignored. */
+	UFUNCTION(BlueprintCallable, Category="Hud")
+	bool PushToast(const FSKKBHudToastMessage& Message);
+
+	/** Bind OnDismiss here; null when the HUD has no toast. */
+	UFUNCTION(BlueprintPure, Category="Hud")
+	USKKBHudToastWidget* GetToast() const { return Toast; }
+
+protected:
+	/** The speed meter tilt's field of view in degrees by the ship's speed in m/s. A wider one makes the perspective stronger. */
+	UPROPERTY(EditAnywhere, Category="Hud")
+	FRuntimeFloatCurve MeterTiltFovBySpeed;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidget))
+	TObjectPtr<USKKBSpeedMeterWidget> SpeedMeter;
+
+	/** The box that leans the speed meter towards the screen centre. */
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<UViewFlowTiltBox> MeterTilt;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudScoreWidget> Score;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<UUserWidget> Time;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudComboWidget> Combo;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudOrderTicketWidget> OrderTicket;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudMissionBarWidget> MissionBar;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudWaypointLayerWidget> WaypointLayer;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudDestinationArrowWidget> DestinationArrow;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudToastWidget> Toast;
+
+	/** The round's start card, shown during the opening. */
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudShiftCardWidget> ShiftStart;
+
+	/** The round's end card, shown after the HUD has hidden. */
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudShiftCardWidget> ShiftEnd;
+
+	/** Pushed when the ship picks up a special order; its icon is the cargo's. After its dismiss the MISSION bar's hints flash. */
+	UPROPERTY(EditAnywhere, Category="Hud|Toast")
+	FSKKBHudToastMessage SpecialOrderStartToast;
+
+	/** The end card starts this long after the round's end, when the HUD has hidden. */
+	UPROPERTY(EditAnywhere, Category="Hud", meta=(ClampMin="0.0", Units="s"))
+	float ShiftEndDelayS = 1.f;
+
+	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
+
+private:
+	void FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeconds);
+	void FeedShiftCards();
+	void RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHudSound StartSound, EHudSound LandSound) const;
+	void ApplyReveal(float Reveal);
+
+	UFUNCTION()
+	void HandleToastDismissed(const FSKKBHudToastMessage& Message);
+
+	FSKKBHudOrderTracker OrderTracker;
+
+	/** Keeps the last carried order alive after the board drops it, so the tracker can read its final state. */
+	UPROPERTY(Transient)
+	TObjectPtr<const UDeliveryOrder> LastCarriedOrder;
+
+	/** The tick's one drain of the score queue: this widget is the queue's only reader, and later components read the notices from here. */
+	FSKKBScoreDrain LastScoreDrain;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USKKBSpeedMeterViewModel> SpeedMeterViewModel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USKKBHudScoreViewModel> ScoreViewModel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USKKBHudTimeViewModel> TimeViewModel;
+};

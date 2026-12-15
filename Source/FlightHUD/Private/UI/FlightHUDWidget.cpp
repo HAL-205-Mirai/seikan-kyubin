@@ -314,22 +314,7 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	Banner.Update(InDeltaTime);
 	SpeedRequirement.Update(Frame.SpeedRequirement, InDeltaTime);
 
-	if (RoundIntro.HasTitleSlamJustStarted())
-	{
-		OnSoundRequested.Broadcast(EHudSound::RoundIntroTitleSlamStart);
-	}
-	if (RoundIntro.HasTitleSlamJustLanded())
-	{
-		OnSoundRequested.Broadcast(EHudSound::RoundIntroTitleSlamLand);
-	}
-	if (RoundEnd.HasTitleSlamJustStarted())
-	{
-		OnSoundRequested.Broadcast(EHudSound::RoundEndTitleSlamStart);
-	}
-	if (RoundEnd.HasTitleSlamJustLanded())
-	{
-		OnSoundRequested.Broadcast(EHudSound::RoundEndTitleSlamLand);
-	}
+	// Round titles and the settle ghost request from USKKBHudWidget; the banner stays here until the MISSION toast.
 	if (Banner.HasSlamJustStarted())
 	{
 		OnSoundRequested.Broadcast(Banner.SlamStartSound());
@@ -337,10 +322,6 @@ void UFlightHUDWidget::TickHud(const FGeometry& MyGeometry, float InDeltaTime)
 	if (Banner.HasSlamJustLanded())
 	{
 		OnSoundRequested.Broadcast(Banner.SlamLandSound());
-	}
-	if (Combo.HasSettleGhostJustLanded())
-	{
-		OnSoundRequested.Broadcast(EHudSound::SettleGhostLand);
 	}
 
 	if (IsDesignTime() && PreviewSource == EHudPreviewSource::Fixed)

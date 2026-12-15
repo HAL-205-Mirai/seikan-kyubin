@@ -134,7 +134,7 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
 - **Control** (`FFlightControlParams`) — speed (`Acceleration`, `Deceleration`, `TopSpeed`,
   `AfterburnerMultiplier`, `AlignGain`, `ContactGripLossSeconds`), turn (`TurnRate`, `PitchRate`, `bInvertPitch`,
   `ControlInterpSpeed`, `MaxAngularAccel`, `AutoLevelGain`, `MaxPitch`, `PitchLimitGain`), the drift (the `Drift…`
-  values: turn multiplier, steer rate, align gain, charge rate, min and max speed, min slip, boost charge, seconds,
+  values: turn multiplier, steer rate, align gain, seconds per level, min and max speed, min slip, boost seconds,
   acceleration and speed — listed in [Drift](#drift)), the model tilt (`MaxVisualRoll`, `MaxVisualPitch`,
   `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free look, the chase
   camera: `bChaseCamera`, the inertia (`CameraPositionDamping`, `CameraLookLagSpeed`, `CameraLookDamping`,
@@ -215,13 +215,13 @@ is held: it speeds the slide up along its path (from a standstill, along the nos
 faster than `DriftMinSpeed` (16 m/s) and slips at least `DriftMinSlip` (10 deg); drifting is what fires
 `OnDriftChanged` and fills the charge.
 
-Thrusting (the trigger, or the pad's A) while drifting charges the release boost at `DriftChargeRate` (1 /s) × sin(slip) ×
-min(speed / `TopSpeed`, 1), capped at 1 — about 0.7 /s at the cap on the sample ship. Releasing the handbrake with
-at least `DriftBoostMinCharge` (0.15) charged — the charge must sit above 0 as well, so even a threshold of 0
-boosts nothing from a handbrake that never charged — and thrust still held (the trigger, or the pad's A) starts the
-release boost: `DriftBoostAccel` (360 m/s²) toward `DriftBoostSpeed` (240 m/s) for `DriftBoostSeconds` (0.6 s),
-and `OnDriftBoost` carries the charge it was granted with. A release without the charge, without thrust or below
-the drift's minimum speed grants nothing, and neither does any release while gameplay keeps the handbrake blocked:
+Thrusting (the trigger, or the pad's A) while drifting charges the release boost by time: every
+`DriftSecondsPerLevel` (1 s) of drift (handbrake held, slipping, thrusting) adds one charge level, up to three
+levels. Slip angle and speed do not change the rate. Releasing the handbrake with at least level 1 reached and thrust
+still held (the trigger, or the pad's A) starts the release boost with power level / 3 (1/3, 2/3 or 1):
+`DriftBoostAccel` (360 m/s²) toward `DriftBoostSpeed` (240 m/s) for `DriftBoostSeconds` (0.6 s),
+and `OnDriftBoost` carries the level it was granted with (1-3). A release below level 1 or without thrust
+grants nothing (speed is not a release condition), and neither does any release while gameplay keeps the handbrake blocked:
 as long as a block holds `EFlightInputMask::Handbrake`, every release — the block's or the player's — cancels the
 drift and drops its charge, so no boost can follow. The afterburner
 never lights while the handbrake is held, and it does not raise the drift's speed cap either.
@@ -231,11 +231,10 @@ never lights while the handbrake is held, and it does not raise the drift's spee
 | `DriftTurnMultiplier` | 1.5 |
 | `DriftSteerRate` | 40 deg/s |
 | `DriftAlignGain` | 0 /s |
-| `DriftChargeRate` | 1 /s |
+| `DriftSecondsPerLevel` | 1 s |
 | `DriftMinSpeed` | 16 m/s |
 | `DriftMaxSpeed` | 80 m/s |
 | `DriftMinSlip` | 10 deg |
-| `DriftBoostMinCharge` | 0.15 |
 | `DriftBoostSeconds` | 0.6 s |
 | `DriftBoostAccel` | 360 m/s² |
 | `DriftBoostSpeed` | 240 m/s |
@@ -269,9 +268,9 @@ camera on, the arm's own rotation is not used: the camera looks at the ship). `R
 at once.
 
 The drift state is on the telemetry too: `bHandbrake` (held, after input blocks), `bDrifting`, `DriftCharge`
-(0-1), `SlipDeg` (the velocity's angle against the nose), `BoostRemaining` / `BoostPower` (the running release
+(0-1, charge seconds / (3 × `DriftSecondsPerLevel`)), `SlipDeg` (the velocity's angle against the nose), `BoostRemaining` / `BoostPower` (the running release
 boost) and `CameraRollDeg`. The events are `OnDriftChanged(bool bDrifting)` on every drift start and end and
-`OnDriftBoost(float Charge)` when the release boost fires. `ResetTo` closes a running drift as part of the reset:
+`OnDriftBoost(int32 Level)` when the release boost fires. `ResetTo` closes a running drift as part of the reset:
 an `OnDriftChanged(false)` before `OnReset`, and never a boost.
 
 ## Gameplay hooks
@@ -299,7 +298,7 @@ an `OnDriftChanged(false)` before `OnReset`, and never a boost.
 - `OnReset` — after `ResetTo`.
 - `OnAfterburnerChanged(bool bLit)` — the afterburner lit or went out.
 - `OnDriftChanged(bool bDrifting)` — the drift started or ended.
-- `OnDriftBoost(float Charge)` — the handbrake's release boost fired, `Charge` the charge it was granted with.
+- `OnDriftBoost(int32 Level)` — the handbrake's release boost fired, `Level` (1-3) the charge level it was granted with.
 
 ### The frame, and acting on this frame's stick
 

@@ -41,6 +41,10 @@
       ]
     },
     {
+      "Name": "ModelViewViewModel",
+      "Enabled": true
+    },
+    {
       "Name": "ViewFlow",
       "Enabled": true
     },

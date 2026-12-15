@@ -69,6 +69,21 @@ void FSKKBStyleProfileSpec::Define()
 			Text->SynchronizeProperties();
 			TestEqual(TEXT("display size"), Text->GetFont().Size, 56.f);
 		});
+
+		It("keeps the role size at an override of 0 and uses the override above 0", [this]()
+		{
+			FSKKBStyleProfileTestGuard ProfileGuard(nullptr);
+			ProfileGuard.Profile->Type.Display.Size = 56.f;
+
+			USKKBText* Text = NewObject<USKKBText>(GetTransientPackage());
+			Text->Role = ESKKBTextRole::Display;
+			Text->SynchronizeProperties();
+			TestEqual(TEXT("override 0"), Text->GetFont().Size, 56.f);
+
+			Text->FontSizeOverride = 44;
+			Text->SynchronizeProperties();
+			TestEqual(TEXT("override 44"), Text->GetFont().Size, 44.f);
+		});
 	});
 }
 

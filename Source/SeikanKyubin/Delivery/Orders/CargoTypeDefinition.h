@@ -15,6 +15,7 @@ class USlowMotionPreset;
 class USpinHandoverMotion;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UTexture2D;
 
 USTRUCT(BlueprintType)
 struct FCarriedCargoLook
@@ -47,6 +48,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(Categories="Cargo.Type")) FGameplayTag TypeId;
 	/** The cargo hold slot this cargo takes, e.g. Cargo.Slot.Special; a ship without that slot cannot pick it up. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(Categories="Cargo.Slot")) FGameplayTag SlotTag;
+	/** The cargo's icon on the ORDER ticket; empty shows no icon. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") TObjectPtr<UTexture2D> HudIcon;
+	/** The cargo's colour on the MISSION bar's fill; the default is the ice blue #35C3EA. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud", meta=(sRGB="true")) FLinearColor HudColour = FLinearColor::FromSRGBColor(FColor(0x35, 0xC3, 0xEA));
 	/** The look of the cargo while it is carried. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FCarriedCargoLook Look;
 	/** How the carried cargo floats above the ship and follows it late; empty fixes it to the ship. */

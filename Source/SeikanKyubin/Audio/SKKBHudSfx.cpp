@@ -58,6 +58,10 @@ FSKKBHudSfxSlot SKKBHudSfx::FindSlot(const USKKBSfxProfile& Profile, EHudSound S
 		Own = &Hud.SettleGhostLand;
 		Id = SKKB_SFX_ID(Hud, SettleGhostLand);
 		break;
+	case EHudSound::ToastShow:
+		Own = &Hud.ToastShow;
+		Id = SKKB_SFX_ID(Hud, ToastShow);
+		break;
 	}
 
 	if (!Own)
@@ -77,4 +81,10 @@ FSKKBHudSfxSlot SKKBHudSfx::FindSlot(const USKKBSfxProfile& Profile, EHudSound S
 		}
 	}
 	return {*Own, Id};
+}
+
+void SKKBHudSfx::Play(const UObject* WorldContext, EHudSound Sound)
+{
+	const FSKKBHudSfxSlot Found = FindSlot(USKKBSfxProfile::Get(), Sound);
+	SKKBSfx::Play(WorldContext, Found.Slot, Found.Id);
 }

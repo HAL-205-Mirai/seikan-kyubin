@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-10 03:26\n"
-"PO-Revision-Date: 2026-12-10 03:26\n"
+"POT-Creation-Date: 2026-12-11 01:18\n"
+"PO-Revision-Date: 2026-12-11 01:18\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -419,27 +419,6 @@ msgctxt "UObjectToolTips,SKKBScoreParams:DeliveryRuleFailedScale"
 msgid "Multiplies a delivery's base points when its cargo's rule failed (冷凍便 kept too slow), factor."
 msgstr "Multiplies a delivery's base points when its cargo's rule failed (冷凍便 kept too slow), factor."
 
-#. Key:	SKKBShipTuning:DishPitchMaxDeg
-#. SourceLocation:	Meta-data for key ToolTip of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key ToolTip of member DishPitchMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchMaxDeg"
-msgid "Radar: the highest angle of the dish's up/down sweep, deg above horizontal (0 = level); above 68 the dish hits the yoke."
-msgstr "Radar: the highest angle of the dish's up/down sweep, deg above horizontal (0 = level); above 68 the dish hits the yoke."
-
-#. Key:	SKKBShipTuning:DishPitchMinDeg
-#. SourceLocation:	Meta-data for key ToolTip of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key ToolTip of member DishPitchMinDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchMinDeg"
-msgid "Radar: the lowest angle of the dish's up/down sweep, deg above horizontal (0 = level)."
-msgstr "Radar: the lowest angle of the dish's up/down sweep, deg above horizontal (0 = level)."
-
-#. Key:	SKKBShipTuning:DishPitchPeriodS
-#. SourceLocation:	Meta-data for key ToolTip of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-#: Meta-data for key ToolTip of member DishPitchPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
-msgctxt "UObjectToolTips,SKKBShipTuning:DishPitchPeriodS"
-msgid "Radar: how long the dish's up/down sweep takes, lowest to highest and back, s."
-msgstr "Radar: how long the dish's up/down sweep takes, lowest to highest and back, s."
-
 #. Key:	SKKBShipTuning:DishYawSpeedDegS
 #. SourceLocation:	Meta-data for key ToolTip of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
 #: Meta-data for key ToolTip of member DishYawSpeedDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -468,13 +447,6 @@ msgctxt "UObjectToolTips,FlightControlParams:DriftBoostAccel"
 msgid "Release boost: speed gained per second at full boost power, m/s^2."
 msgstr "Release boost: speed gained per second at full boost power, m/s^2."
 
-#. Key:	FlightControlParams:DriftBoostMinCharge
-#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftBoostMinCharge in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftBoostMinCharge"
-msgid "Least charge a released handbrake grants its boost from, 0-1; a release still needs a charge above 0, so 0 grants none."
-msgstr "Least charge a released handbrake grants its boost from, 0-1; a release still needs a charge above 0, so 0 grants none."
-
 #. Key:	FlightControlParams:DriftBoostSeconds
 #. SourceLocation:	Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -488,13 +460,6 @@ msgstr "How long a release boost runs, s."
 msgctxt "UObjectToolTips,FlightControlParams:DriftBoostSpeed"
 msgid "Speed cap during a release boost, m/s."
 msgstr "Speed cap during a release boost, m/s."
-
-#. Key:	FlightControlParams:DriftChargeRate
-#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftChargeRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftChargeRate"
-msgid "How fast the release boost charges while drifting and thrusting, 1/s."
-msgstr "How fast the release boost charges while drifting and thrusting, 1/s."
 
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -514,8 +479,15 @@ msgstr "Sideslip angle at which the held handbrake counts as a drift, deg."
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:DriftMinSpeed"
-msgid "Drifting needs more than this; a release boosts only above it, m/s."
-msgstr "Drifting needs more than this; a release boosts only above it, m/s."
+msgid "Drifting needs more than this, m/s."
+msgstr "Drifting needs more than this, m/s."
+
+#. Key:	FlightControlParams:DriftSecondsPerLevel
+#. SourceLocation:	Meta-data for key ToolTip of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftSecondsPerLevel"
+msgid "Seconds of drift (handbrake held, slipping, thrusting) per charge level; three levels, the release boost's power is level / 3."
+msgstr "Seconds of drift (handbrake held, slipping, thrusting) per charge level; three levels, the release boost's power is level / 3."
 
 #. Key:	FlightControlParams:DriftSteerRate
 #. SourceLocation:	Meta-data for key ToolTip of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

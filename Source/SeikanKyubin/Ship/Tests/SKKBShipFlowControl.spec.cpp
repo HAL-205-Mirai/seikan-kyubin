@@ -38,6 +38,9 @@ BEGIN_DEFINE_SPEC(FSKKBShipFlowControlSpec, "SKKB.Ship.FlowControl",
 		State.VelocityMs = AppliedMs;
 	}
 
+	static constexpr int32 FlowBlockedInput = static_cast<int32>(EFlightInputMask::Pitch | EFlightInputMask::Turn | EFlightInputMask::Throttle
+		| EFlightInputMask::Afterburner | EFlightInputMask::FreeLook | EFlightInputMask::Handbrake);
+
 	void ExpectSpeedTarget(const TCHAR* Label, float ExpectedMs)
 	{
 		float SpeedMs = -1.f;
@@ -75,7 +78,7 @@ void FSKKBShipFlowControlSpec::Define()
 		Ship = nullptr;
 	});
 
-	It("blocks every input when the flow takes BP_SKKBShip over and leaves the speed to the scale", [this]()
+	It("blocks every player input when the flow takes BP_SKKBShip over and leaves the speed to the scale", [this]()
 	{
 		if (!Ship)
 		{
@@ -87,7 +90,7 @@ void FSKKBShipFlowControlSpec::Define()
 		TestTrue(TEXT("the ship flies at take-over"), EntrySpeedMs > 1.f);
 
 		IViewFlowControllable::Execute_SetFlowControlled(Ship, true);
-		TestEqual(TEXT("every input blocked"), Ship->GetBlockedInput(), 127);
+		TestEqual(TEXT("every player input blocked, the level-off left on"), Ship->GetBlockedInput(), FlowBlockedInput);
 		float SpeedMs = 0.f;
 		float RateMs2 = 0.f;
 		TestFalse(TEXT("no speed override before the first scale"), Ship->GetSpeedOverride(SpeedMs, RateMs2));
@@ -95,6 +98,17 @@ void FSKKBShipFlowControlSpec::Define()
 		IViewFlowControllable::Execute_SetFlowSpeedScale(Ship, 0.5f);
 		TestTrue(TEXT("the scale sets the speed override"), Ship->GetSpeedOverride(SpeedMs, RateMs2));
 		TestEqual(TEXT("half of the speed at take-over"), SpeedMs, 0.5f * EntrySpeedMs, 1e-3f);
+	});
+
+	It("levels the ship off while the flow controls BP_SKKBShip", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		IViewFlowControllable::Execute_SetFlowControlled(Ship, true);
+		static_cast<AActor*>(Ship)->Tick(1.f / 60.f);
+		TestTrue(TEXT("the flight command levels the pitch"), Ship->GetTelemetry().bAutoLevel);
 	});
 
 	It("gives the input and the speed back when the flow releases BP_SKKBShip", [this]()
@@ -190,7 +204,7 @@ void FSKKBShipFlowControlSpec::Define()
 		static_cast<AActor*>(Ship)->Tick(1.f / 60.f);
 		TestTrue(TEXT("the ending starts on the GoTo call"), Director->GoTo(TEXT("ending")) && Director->IsTransitioning());
 		TestEqual(TEXT("the transition targets ending"), Director->GetTargetView(), FName(TEXT("ending")));
-		TestEqual(TEXT("flight input is already blocked"), Ship->GetBlockedInput(), 127);
+		TestEqual(TEXT("flight input is already blocked"), Ship->GetBlockedInput(), FlowBlockedInput);
 		ExpectSpeedTarget(TEXT("the initial hold excludes the carry"), 50.f);
 		Director->Advance(0.5f);
 		ExpectSpeedTarget(TEXT("the transition halves own speed halfway through"), 25.f);

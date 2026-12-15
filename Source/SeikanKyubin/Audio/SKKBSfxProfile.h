@@ -206,6 +206,8 @@ struct SEIKANKYUBIN_API FSKKBHudSfx
 	/** With no sound, the BannerSlamLand sound plays, then the SlamLand sound. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx PerfectDeliveryBannerSlamLand;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx SettleGhostLand;
+	/** A toast starts its fade in. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx ToastShow;
 };
 
 /** The sounds of one cargo type. They replace the general cargo sounds for that type. */

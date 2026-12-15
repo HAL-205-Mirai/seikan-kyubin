@@ -40,8 +40,8 @@ The ship also carries the score and combo system: `GetScoreComponent()` returns 
   closest `AStellarSystemActor` (`GetNearestStellarSystem()`), or the world origin in a level without one. Intended
   for the HUD's RAD readout (#7; whether #7's "height" means this is still open).
 - The handbrake and the drift: `bHandbrake` is the handbrake held, `bDrifting` says the ship is drifting (its speed
-  and slip are past the drift thresholds) and `DriftCharge` is the boost charge a released handbrake grants (0–1; a
-  boost needs a charge above 0 and at least `DriftBoostMinCharge`, 0.15, with the throttle held); `SlipDeg` is the
+  and slip are past the drift thresholds) and `DriftCharge` is the boost charge a released handbrake grants (0–1, in
+  three levels of `DriftSecondsPerLevel`, 1 s, each; a boost needs level 1 and the throttle held); `SlipDeg` is the
   angle between the
   velocity and the nose; `BoostRemaining` (s) and `BoostPower` (0–1) describe the running release boost;
   `CameraRollDeg` is the camera's roll, + = the camera's right side down, the way `VisualRollDeg` is the model's.
@@ -72,7 +72,7 @@ The plugin's hooks, used as they are:
 - `OnDriftChanged(bool bDrifting)` — the drift started or ended. Time a drifting run from these events (score #8):
   add the time between `OnDriftChanged(true)` and the next `OnDriftChanged(false)`, and settle it when the drift
   ends, the way the prototype settles a drift at its end.
-- `OnDriftBoost(float Charge)` — releasing the handbrake granted a release boost, with its charge (0–1). It fires
+- `OnDriftBoost(int32 Level)` — releasing the handbrake granted a release boost, with its charge level (1–3). It fires
   once for that boost, even when the boost began and ended within the same frame.
 - `SuspendGrip(Seconds)` — asks the flight to do without grip for at least `Seconds`: while the wait lasts, the
   grip pulls stop (`AlignGain`, `DriftAlignGain`, and the backward split's sideways turn), and the velocity keeps its

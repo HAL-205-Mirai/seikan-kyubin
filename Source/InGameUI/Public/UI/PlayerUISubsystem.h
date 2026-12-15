@@ -7,6 +7,7 @@
 class UFlightHUDWidget;
 class UHudDataSource;
 class UPlayerUIRoot;
+class UUserWidget;
 
 /** Owns the local player's UI root and the layers in it; the root follows the player's current controller. */
 UCLASS(Config = Game)
@@ -17,6 +18,9 @@ class INGAMEUI_API UPlayerUISubsystem : public ULocalPlayerSubsystem
 public:
 	virtual void Deinitialize() override;
 	virtual void PlayerControllerChanged(APlayerController* NewPlayerController) override;
+
+	/** The old flight HUD; null while no root exists. */
+	UFlightHUDWidget* GetFlightHud() const { return FlightHud; }
 
 private:
 	void CreateRootFor(APlayerController* PlayerController);
@@ -32,6 +36,16 @@ private:
 	UPROPERTY(Config)
 	TSoftClassPtr<UHudDataSource> DataSourceClass;
 
+	/** The new HUD layer; unset keeps the old HUD alone. */
+	UPROPERTY(Config)
+	TSoftClassPtr<UUserWidget> RevampHudClass;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UPlayerUIRoot> Root;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFlightHUDWidget> FlightHud;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UUserWidget> RevampHud;
 };

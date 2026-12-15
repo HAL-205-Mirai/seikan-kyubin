@@ -79,6 +79,14 @@ bool CargoTargeting::IsOccluded(const FVector& Eye, const FSphere& Target, TCons
 	return false;
 }
 
+float CargoTargeting::ProjectedRadiusPx(const FVector& ViewPos, const double Radius, const float HorizontalFovDeg, const float ViewportWidthPx)
+{
+	const double FocalPx = 0.5 * ViewportWidthPx / FMath::Tan(FMath::DegreesToRadians(0.5 * HorizontalFovDeg));
+	const double RadiusSquared = FMath::Square(Radius);
+	return static_cast<float>(FocalPx * Radius * FMath::Sqrt(ViewPos.SizeSquared() - RadiusSquared)
+		/ (FMath::Square(ViewPos.X) - RadiusSquared));
+}
+
 FVector2f CargoTargeting::SilhouetteCentrePx(const FVector2f& CentrePx, const FVector2f& ViewportPx, const FVector& ViewPos, const double Radius)
 {
 	const double DepthSquared = FMath::Square(ViewPos.X);

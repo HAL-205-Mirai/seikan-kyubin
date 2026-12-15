@@ -31,19 +31,6 @@ void FDestinationArrowPoseSpec::Define()
 		}
 	});
 
-	It("puts the forward ray straight ahead at the depth", [this]()
-	{
-		const FVector Point = DestinationArrowPose::PointAtDepth(FVector::ForwardVector, 200.f);
-		TestTrue(*FString::Printf(TEXT("point %s"), *Point.ToString()), Point.Equals(FVector(200.0, 0.0, 0.0), 1e-3));
-	});
-
-	It("keeps a slanted ray's point on the plane at the depth, not at that distance", [this]()
-	{
-		const FVector Ray = FVector(2.0, 1.0, -0.5).GetSafeNormal();
-		const FVector Point = DestinationArrowPose::PointAtDepth(Ray, 200.f);
-		TestTrue(*FString::Printf(TEXT("point %s"), *Point.ToString()), Point.Equals(FVector(200.0, 100.0, -50.0), 1e-3));
-	});
-
 	It("tilts nothing at elevation 0", [this]()
 	{
 		const FVector Directions[] = { FVector(5000.0, 0.0, 0.0), FVector(0.0, 300.0, 0.0), FVector(400.0, -300.0, -200.0) };

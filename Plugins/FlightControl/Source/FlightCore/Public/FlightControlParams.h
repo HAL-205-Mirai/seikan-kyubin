@@ -49,11 +49,11 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
 	float DriftAlignGain = 0.f;
 
-	/** How fast the release boost charges while drifting and thrusting, 1/s. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
-	float DriftChargeRate = 1.f;
+	/** Seconds of drift (handbrake held, slipping, thrusting) per charge level; three levels, the release boost's power is level / 3. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0.05"))
+	float DriftSecondsPerLevel = 1.f;
 
-	/** Drifting needs more than this; a release boosts only above it, m/s. */
+	/** Drifting needs more than this, m/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
 	float DriftMinSpeed = 16.f;
 
@@ -64,10 +64,6 @@ struct FLIGHTCORE_API FFlightControlParams
 	/** Sideslip angle at which the held handbrake counts as a drift, deg. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0", ClampMax = "90"))
 	float DriftMinSlip = 10.f;
-
-	/** Least charge a released handbrake grants its boost from, 0-1; a release still needs a charge above 0, so 0 grants none. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0", ClampMax = "1"))
-	float DriftBoostMinCharge = 0.15f;
 
 	/** How long a release boost runs, s. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))

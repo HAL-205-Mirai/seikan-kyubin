@@ -207,6 +207,26 @@ APlanet* AStellarSystemActor::FindPlanetInWorld(const UWorld* World, FName Syste
 	return nullptr;
 }
 
+FText AStellarSystemActor::FindPlanetDisplayNameInWorld(const UWorld* World, FName SystemId, FName PlanetId)
+{
+	if (World)
+	{
+		for (TActorIterator<AStellarSystemActor> It(World); It; ++It)
+		{
+			if (It->Definition && It->Definition->GetFName() == SystemId)
+			{
+				const FPlanetDefinition* Entry = It->Definition->Planets.FindByPredicate(
+					[PlanetId](const FPlanetDefinition& Planet) { return Planet.PlanetId == PlanetId; });
+				if (Entry && !Entry->DisplayName.IsEmpty())
+				{
+					return Entry->DisplayName;
+				}
+			}
+		}
+	}
+	return FText::FromName(PlanetId);
+}
+
 AStellarOrbitActor* AStellarSystemActor::FindOrbit(FName OrbitId) const
 {
 	const TObjectPtr<AStellarOrbitActor>* Orbit = OrbitsById.Find(OrbitId);

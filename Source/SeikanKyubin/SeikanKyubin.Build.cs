@@ -14,12 +14,12 @@ public class SeikanKyubin : ModuleRules
 		// FlightCore/FlightShip: the ship's public header includes FlightShipPawn.h, so the flight plugin's modules are
 		// part of this module's public interface. FlightHUD: UFlightHudDataSource feeds the HUD. GameplayTags: the
 		// delivery facts' type tags.
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Niagara", "FlightCore", "FlightShip", "FlightHUD", "ViewFlow", "GameplayTags" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Niagara", "FlightCore", "FlightShip", "FlightHUD", "ViewFlow", "GameplayTags", "ModelViewViewModel", "FieldNotification" });
 
 		// Chaos: async physics tick body handle. PhysicsCore: runtime physical material.
 		// Slate/SlateCore: the pause menu's C++-built widget tree.
 		// DeveloperSettings: the FlightInputSettings spec's EnhancedInputDeveloperSettings.h include.
-		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "DeveloperSettings", "RHI", "ProceduralMeshComponent" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "DeveloperSettings", "RHI", "ProceduralMeshComponent", "InGameUI" });
 
 		// UnrealEd: the ship's PIE automation tests (SKKBShipModulePIE and SKKBShipPauseMenuPIE) end their play session
 		// (FEndPlayMapCommand, Tests/AutomationEditorCommon.h), and skkb.Tune records an editor undo step

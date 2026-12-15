@@ -39,7 +39,7 @@ void UHudComboWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pai
 
 	// The rows outlive the combo row, so only a frame with nothing at all to draw returns here.
 	const bool bDrawRow = Frame.bComboActive && !Combo.bGhost;
-	if (!bDrawRow && !Combo.bGhost && Combo.Events.IsEmpty() && Combo.PendingEvents.IsEmpty())
+	if (!bDrawRow && !Combo.IsGhostShown() && Combo.Events.IsEmpty() && Combo.PendingEvents.IsEmpty())
 	{
 		return;
 	}
@@ -86,7 +86,7 @@ void UHudComboWidget::PaintElement(const UFlightHUDWidget& Hud, FHudPainter& Pai
 		Painter.TextCenter(Layer, Line.Text, Event, Place(FHudComboState::RowX, LineY), Color, Combo.EventScale(Line));
 	}
 
-	if (Combo.bGhost)
+	if (Combo.IsGhostShown())
 	{
 		const FSlateFontInfo Font = ResolveFont(Hud, SettleFont, SettleFontRole);
 		const FString GhostText = FHudFormat::Ghost(Combo.GhostValue());

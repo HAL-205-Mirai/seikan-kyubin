@@ -137,6 +137,39 @@ void FSKKBPlateSpec::Define()
 			TestEqual(TEXT("pill"), Resolve(Look, *Profile).CornerCut.X, 999.f);
 		});
 
+		It("takes the corner radius of the look when it overrides the corner size", [this]()
+		{
+			FSKKBBoxLook Look;
+			const USKKBStyleProfile* Profile = MakeProfile();
+			Look.bOverrideCornerRadius = true;
+			Look.CornerRadius = 4.f;
+			TestEqual(TEXT("override on, size None"), Resolve(Look, *Profile).CornerCut, FVector4f(4.f, 4.f, 4.f, 4.f));
+			Look.CornerSize = ESKKBCornerSize::Large;
+			TestEqual(TEXT("override on beats the size"), Resolve(Look, *Profile).CornerCut, FVector4f(4.f, 4.f, 4.f, 4.f));
+			Look.bOverrideCornerRadius = false;
+			TestEqual(TEXT("override off keeps the size"), Resolve(Look, *Profile).CornerCut.X, 3.5f);
+		});
+
+		It("takes the slant of the look when it overrides the style profile, and none when not slanted", [this]()
+		{
+			FSKKBBoxLook Look;
+			const USKKBStyleProfile* Profile = MakeProfile();
+			Look.bSlanted = true;
+			Look.bOverrideSlantDeg = true;
+			Look.SlantDeg = 14.f;
+			const FSKKBPlateParams Overridden = Resolve(Look, *Profile);
+			TestEqual(TEXT("override on"), Overridden.Scalar(ESKKBPlateScalar::SlantDeg), 14.f);
+			const float OverhangOf14 = FMath::Tan(FMath::DegreesToRadians(14.f)) * static_cast<float>(PlateSize.Y) * 0.5f;
+			TestEqual(TEXT("overhang follows the override"), Overridden.Scalar(ESKKBPlateScalar::Bleed), OverhangOf14);
+			Look.bOverrideSlantDeg = false;
+			TestEqual(TEXT("override off keeps the profile"), Resolve(Look, *Profile).Scalar(ESKKBPlateScalar::SlantDeg), 12.f);
+			Look.bOverrideSlantDeg = true;
+			Look.bSlanted = false;
+			const FSKKBPlateParams Flat = Resolve(Look, *Profile);
+			TestEqual(TEXT("not slanted"), Flat.Scalar(ESKKBPlateScalar::SlantDeg), 0.f);
+			TestEqual(TEXT("no overhang when not slanted"), Flat.Scalar(ESKKBPlateScalar::Bleed), 0.f);
+		});
+
 		It("draws a circle for the selection fill when the style profile says so", [this]()
 		{
 			USKKBStyleProfile* Profile = MakeProfile();

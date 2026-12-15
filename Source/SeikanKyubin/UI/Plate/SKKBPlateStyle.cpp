@@ -60,7 +60,7 @@ namespace
 		ResolveLayer(ESKKBPlateColor::SelectionLead, Look.SelectionLead);
 
 		const FSKKBStyleShape& Shape = Profile.Shape;
-		const float Corner = Shape.Corner.Get(Look.CornerSize);
+		const float Corner = Look.bOverrideCornerRadius ? Look.CornerRadius : Shape.Corner.Get(Look.CornerSize);
 		Params.CornerCut = FVector4f(
 			Look.Corners.bTopLeft ? Corner : 0.f, Look.Corners.bTopRight ? Corner : 0.f,
 			Look.Corners.bBottomRight ? Corner : 0.f, Look.Corners.bBottomLeft ? Corner : 0.f);
@@ -80,7 +80,7 @@ namespace
 		Params.Scalar(ESKKBPlateScalar::BracketsScale) = Look.Brackets.Scale;
 		Params.Scalar(ESKKBPlateScalar::UnderlineHeight) = Shape.Underline.Height;
 		Params.Scalar(ESKKBPlateScalar::UnderlineInset) = Shape.Underline.Inset;
-		Params.Scalar(ESKKBPlateScalar::SlantDeg) = Look.bSlanted ? Shape.SlantDeg : 0.f;
+		Params.Scalar(ESKKBPlateScalar::SlantDeg) = Look.GetEffectiveSlantDeg(Shape.SlantDeg);
 		Params.Scalar(ESKKBPlateScalar::OffsetX) = Shape.Offset.X;
 		Params.Scalar(ESKKBPlateScalar::OffsetY) = Shape.Offset.Y;
 		return Params;
@@ -101,7 +101,7 @@ FSKKBPlateParams SKKBPlate::Resolve(const FSKKBBoxLook& Look, const USKKBStylePr
 
 float SKKBPlate::ComputeBleed(const FSKKBBoxLook& Look, const USKKBStyleProfile& Profile, const FVector2D& PlateSize)
 {
-	const float SlantOverhang = Look.bSlanted ? FMath::Tan(FMath::DegreesToRadians(FMath::Abs(Profile.Shape.SlantDeg))) * static_cast<float>(PlateSize.Y) * 0.5f : 0.f;
+	const float SlantOverhang = FMath::Tan(FMath::DegreesToRadians(FMath::Abs(Look.GetEffectiveSlantDeg(Profile.Shape.SlantDeg)))) * static_cast<float>(PlateSize.Y) * 0.5f;
 
 	float LayerExtent = 0.f;
 	if (Look.Offset.bEnabled)

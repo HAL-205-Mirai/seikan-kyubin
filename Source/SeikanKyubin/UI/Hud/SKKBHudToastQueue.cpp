@@ -1,0 +1,64 @@
+#include "UI/Hud/SKKBHudToastQueue.h"
+
+#include "UI/Hud/SKKBHudOrderMotion.h"
+
+bool FSKKBHudToastQueue::Push(const FSKKBHudToastMessage& Message)
+{
+	if (Waiting.Num() >= MaxWaiting)
+	{
+		return false;
+	}
+	Waiting.Add(Message);
+	return true;
+}
+
+FSKKBHudToastEvents FSKKBHudToastQueue::Advance(float DeltaS)
+{
+	FSKKBHudToastEvents Events;
+	for (TOptional<FSKKBHudToastCard>* Card : { &Current, &Leaving })
+	{
+		if (Card->IsSet())
+		{
+			(*Card)->AgeS += DeltaS;
+		}
+	}
+	if (Leaving && Leaving->AgeS >= *Leaving->ExitAtS + FadeS)
+	{
+		Events.Dismissed.Add(Leaving->Message);
+		Leaving.Reset();
+	}
+	if (Current)
+	{
+		const float ShownS = Current->AgeS - FadeS;
+		const bool bShowEnded = ShownS >= FMath::Max(Current->Message.ShowS, MinShowS);
+		const bool bNextMayCut = !Waiting.IsEmpty() && ShownS >= MinShowS;
+		if (bShowEnded || bNextMayCut)
+		{
+			Current->ExitAtS = Current->AgeS;
+			Leaving = MoveTemp(Current);
+			Current.Reset();
+		}
+	}
+	if (!Current && !Waiting.IsEmpty())
+	{
+		StartNext();
+		Events.Started.Add(*Current);
+	}
+	return Events;
+}
+
+FSKKBHudToastCardFrame FSKKBHudToastQueue::Sample(const FSKKBHudToastCard& Card, float SlideY)
+{
+	const float FadeIn = SKKBHudOrderMotion::ApplyEase(ESKKBHudOrderEase::EaseOutCubic, FMath::Clamp(Card.AgeS / FadeS, 0.f, 1.f));
+	const float FadeOut = Card.ExitAtS ? FMath::Clamp((Card.AgeS - *Card.ExitAtS) / FadeS, 0.f, 1.f) : 0.f;
+	return { FadeIn * (1.f - FadeOut), SlideY * (1.f - FadeIn) + SlideY * FadeOut };
+}
+
+void FSKKBHudToastQueue::StartNext()
+{
+	FSKKBHudToastCard Card;
+	Card.Message = Waiting[0];
+	Card.Slot = Leaving ? 1 - Leaving->Slot : 0;
+	Waiting.RemoveAt(0);
+	Current = MoveTemp(Card);
+}

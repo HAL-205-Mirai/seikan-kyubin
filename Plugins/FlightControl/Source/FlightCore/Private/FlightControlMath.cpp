@@ -117,7 +117,7 @@ namespace FlightControlMath
 
 	void UpdateDrift(FFlightDriftState& S, const FVector& VelocityMs, const FVector& Nose, const FFlightCommand& Cmd, bool bHandbrakeCancelled, const FFlightControlParams& C, float Dt)
 	{
-		if (Dt <= 0.f)
+		if (!(Dt > 0.f) || !FMath::IsFinite(Dt))
 		{
 			return;
 		}
@@ -134,13 +134,11 @@ namespace FlightControlMath
 			// as the spec and the model do; a right-angle slip meets a 90 deg threshold to the bit.
 			bDrifting = Speed > DriftSteering::SpeedCap(C.DriftMinSpeed)
 				&& SlipRadians >= FMath::DegreesToRadians(static_cast<double>(FMath::Clamp(C.DriftMinSlip, 0.f, FlightCoreLimits::MaxDriftMinSlip)));
-			// The charge fills while drifting and thrusting: rate x sin(slip) x the speed's share of TopSpeed, capped at 1.
-			// A TopSpeed of 0 (or under) reads as the full speed.
+			// The charge is drift time: it runs while drifting and thrusting, pauses (keeps its value) when either breaks.
 			if (bDrifting && bThrusting)
 			{
-				const double Ratio = C.TopSpeed > 0.f ? FMath::Min(Speed / static_cast<double>(C.TopSpeed), 1.0) : 1.0;
-				const double Gain = FMath::Max<double>(C.DriftChargeRate, 0.0) * FMath::Sin(SlipRadians) * Ratio * Dt;
-				S.Charge = FMath::Min(S.Charge + static_cast<float>(Gain), 1.f);
+				const float SecondsPerLevel = FMath::Max(C.DriftSecondsPerLevel, FlightCoreLimits::MinDriftSecondsPerLevel);
+				S.ChargeSeconds = FMath::Min(S.ChargeSeconds + Dt, FlightCoreLimits::DriftChargeLevels * SecondsPerLevel);
 			}
 		}
 		else
@@ -149,15 +147,15 @@ namespace FlightControlMath
 			// held-to-released edge alone, dropped otherwise (a cancelled or conditionless release discards it). A boost
 			// with no seconds never runs, so it is neither granted, counted nor reported.
 			bDrifting = false;
-			if (S.bHandbrakeHeld && S.Charge > 0.f && static_cast<double>(S.Charge) >= C.DriftBoostMinCharge && bThrusting
-				&& Speed > DriftSteering::SpeedCap(C.DriftMinSpeed) && !bHandbrakeCancelled && C.DriftBoostSeconds > 0.f)
+			const int32 Level = FlightDriftCharge::Level(S.ChargeSeconds, C.DriftSecondsPerLevel);
+			if (S.bHandbrakeHeld && Level >= 1 && bThrusting && !bHandbrakeCancelled && C.DriftBoostSeconds > 0.f)
 			{
 				S.BoostRemaining = C.DriftBoostSeconds;
-				S.BoostPower = S.Charge;
-				S.LastBoostCharge = S.Charge;
+				S.BoostPower = static_cast<float>(Level) / FlightCoreLimits::DriftChargeLevels;
+				S.LastBoostLevel = Level;
 				++S.BoostCount;
 			}
-			S.Charge = 0.f;
+			S.ChargeSeconds = 0.f;
 		}
 		if (bDrifting != bWasDrifting)
 		{
@@ -319,7 +317,7 @@ namespace FlightControlMath
 
 	FVector LinearAccelWorld(FFlightDriftState& S, const FQuat& ControlWorld, const FVector& VelocityCmS, const FFlightCommand& Cmd, bool bHandbrakeCancelled, const FFlightControlParams& C, float Dt)
 	{
-		if (Dt <= UE_KINDA_SMALL_NUMBER)
+		if (!(Dt > UE_KINDA_SMALL_NUMBER) || !FMath::IsFinite(Dt))
 		{
 			return FVector::ZeroVector;
 		}

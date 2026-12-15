@@ -82,7 +82,7 @@ class SEIKANKYUBIN_API ASKKBShipPawn : public AFlightShipPawn, public IViewFlowC
 public:
 	ASKKBShipPawn();
 
-	/** The view flow takes the ship over: every input blocked, the speed left to SetFlowSpeedScale. */
+	/** The view flow takes the ship over: every player input blocked, the pitch levelled off, the speed left to SetFlowSpeedScale. */
 	virtual void SetFlowControlled_Implementation(bool bControlled) override;
 
 	/** Holds the ship's own speed at Scale times its value when the flow took it over. */
