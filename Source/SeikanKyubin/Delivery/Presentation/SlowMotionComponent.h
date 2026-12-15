@@ -11,7 +11,8 @@ struct FDeliveryFact;
 
 /**
  * Slows the whole world through its time dilation when the player's ship picks up, launches or delivers cargo whose
- * type has a slow motion preset for it. A drop of the cargo or a reset of the player's ship sets the time dilation back to 1 at once.
+ * type has a slow motion preset for it; a delivery that landed through a gate plays none. A drop of the cargo or a reset of the
+ * player's ship sets the time dilation back to 1 at once.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API USlowMotionComponent : public UActorComponent

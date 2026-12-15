@@ -1,6 +1,8 @@
 #include "Misc/AutomationTest.h"
 
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Components/StaticMeshComponent.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Presentation/CargoHandoverFxComponent.h"
 #include "Delivery/Presentation/CargoHandoverMotionComponent.h"
 #include "Delivery/Presentation/SpinHandoverMotion.h"
@@ -1226,6 +1228,30 @@ void FCargoHandoverMotionSpec::Define()
 			TestEqual(TEXT("pickup ring facing"), Pickup->RingMinFacing, 0.5f, 1e-4f);
 			TestEqual(TEXT("delivery ring facing"), Delivery->RingMinFacing, 0.5f, 1e-4f);
 		});
+
+#if WITH_EDITOR
+		It("gives every cargo type a motion and a slow motion for both the pickup and the delivery", [this]()
+		{
+			IAssetRegistry& Registry = IAssetRegistry::GetChecked();
+			Registry.ScanPathsSynchronous({ TEXT("/Game/Delivery") });
+			TArray<FAssetData> CargoTypes;
+			Registry.GetAssetsByClass(UCargoTypeDefinition::StaticClass()->GetClassPathName(), CargoTypes);
+			TestTrue(TEXT("found cargo types"), CargoTypes.Num() > 0);
+			for (const FAssetData& Asset : CargoTypes)
+			{
+				const UCargoTypeDefinition* CargoType = Cast<UCargoTypeDefinition>(Asset.GetAsset());
+				const FString Name = Asset.AssetName.ToString();
+				if (!TestNotNull(*Name, CargoType))
+				{
+					continue;
+				}
+				TestNotNull(*(Name + TEXT(" PickupMotion")), CargoType->PickupMotion.Get());
+				TestNotNull(*(Name + TEXT(" DeliveryMotion")), CargoType->DeliveryMotion.Get());
+				TestNotNull(*(Name + TEXT(" PickupSlowMotion")), CargoType->PickupSlowMotion.Get());
+				TestNotNull(*(Name + TEXT(" DeliverySlowMotion")), CargoType->DeliverySlowMotion.Get());
+			}
+		});
+#endif
 	});
 }
 
