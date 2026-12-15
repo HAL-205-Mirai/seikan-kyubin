@@ -43,6 +43,12 @@ END_DEFINE_SPEC(FSKKBHudOrderTicketSpec)
 
 void FSKKBHudOrderTicketSpec::Define()
 {
+	It("defaults the empty ticket status text", [this]()
+	{
+		const USKKBHudOrderTicketWidget* Defaults = GetDefault<USKKBHudOrderTicketWidget>();
+		TestEqual(TEXT("empty status"), Defaults->EmptyStatusText.ToString(), FString(TEXT("未積載")));
+	});
+
 #if WITH_EDITOR
 	It("shows the sealed destination text while the destination is sealed, and the planet name otherwise", [this]()
 	{

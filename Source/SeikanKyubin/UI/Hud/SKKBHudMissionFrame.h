@@ -17,7 +17,7 @@ struct SEIKANKYUBIN_API FSKKBHudMissionHintFormats
 	FText MaxSpeed = FText::FromString(TEXT("{0} km/hに到達しよう！"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
-	FText AverageSpeed = FText::FromString(TEXT("平均{0}km/hで届けよう！"));
+	FText AverageSpeed = FText::FromString(TEXT("平均{0} km/h以上で届けよう！"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
 	FText ShootingGate = FText::FromString(TEXT("ゲートをくぐって荷物を射出しよう！"));

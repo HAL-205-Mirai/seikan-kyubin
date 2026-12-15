@@ -50,8 +50,8 @@ UMinSpeedRule::UMinSpeedRule()
 {
 	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "MinSpeedPickupBanner", "冷凍便 配達開始");
 	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "MinSpeedFailedDeliveryBanner", "冷凍便：溶けちゃった！");
-	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedIntro", "速度を{0}以上維持する");
-	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedTitle", "冷凍便：速度 {0} 以上");
+	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedIntro", "{0} km/h以上を維持");
+	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedTitle", "冷凍便：{0} km/h以上を維持");
 	Hud.FailedText = NSLOCTEXT("SeikanKyubin", "MinSpeedFailed", "冷凍便：溶けちゃった！");
 	AlertFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedAlert", "残り{0}秒");
 }

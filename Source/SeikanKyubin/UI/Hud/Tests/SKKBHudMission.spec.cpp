@@ -311,7 +311,7 @@ void FSKKBHudMissionFrameSpec::Define()
 	{
 		const FSKKBHudMissionHintFormats Formats;
 		TestEqual(TEXT("max"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 110, false).ToString(), FString(TEXT("110 km/hに到達しよう！")));
-		TestEqual(TEXT("average"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95, false).ToString(), FString(TEXT("平均95km/hで届けよう！")));
+		TestEqual(TEXT("average"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95, false).ToString(), FString(TEXT("平均95 km/h以上で届けよう！")));
 		TestEqual(TEXT("gate"), SKKBHudMission::HintText(EOrderObjective::ShootingGate, Formats, 0, false).ToString(), FString(TEXT("ゲートをくぐって荷物を射出しよう！")));
 		TestTrue(TEXT("none"), SKKBHudMission::HintText(EOrderObjective::None, Formats, 0, false).IsEmpty());
 		TestEqual(TEXT("no grouping"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 1200, false).ToString(), FString(TEXT("1200 km/hに到達しよう！")));
@@ -337,7 +337,7 @@ void FSKKBHudMissionFrameSpec::Define()
 		TestEqual(TEXT("max reached"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 110, true).ToString(), Cleared);
 		TestEqual(TEXT("average reached"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95, true).ToString(), Cleared);
 		TestEqual(TEXT("max not reached"), SKKBHudMission::HintText(EOrderObjective::MaxSpeed, Formats, 110, false).ToString(), FString(TEXT("110 km/hに到達しよう！")));
-		TestEqual(TEXT("average not reached"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95, false).ToString(), FString(TEXT("平均95km/hで届けよう！")));
+		TestEqual(TEXT("average not reached"), SKKBHudMission::HintText(EOrderObjective::AverageSpeed, Formats, 95, false).ToString(), FString(TEXT("平均95 km/h以上で届けよう！")));
 		TestTrue(TEXT("none reached"), SKKBHudMission::HintText(EOrderObjective::None, Formats, 0, true).IsEmpty());
 	});
 
