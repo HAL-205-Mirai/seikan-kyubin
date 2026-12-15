@@ -1,5 +1,6 @@
 #include "Delivery/SpecialCargoRunComponent.h"
 
+#include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
@@ -75,6 +76,13 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 		}
 		DismissSiteOf(Fact.OrderId, EDeliverySiteDismissal::Success);
 		DismissAllSites(EDeliverySiteDismissal::Dropped);
+		const UCargoRule* Rule = Order->GetRule();
+		if (Rule && !Rule->CanDeliver())
+		{
+			UE_LOG(LogSpecialCargo, Log, TEXT("Picked up at %s; the destination stays hidden until the cargo rule is met"),
+				*Fact.Place.PlanetId.ToString());
+			return;
+		}
 		const FDeliveryDestination& Destination = Order->GetDestinations()[0];
 		if (Destination.SupportsDeliveryMethod(EDestinationKind::ShipArrival))
 		{
@@ -86,6 +94,19 @@ void USpecialCargoRunComponent::HandleFact(const FDeliveryFact& Fact)
 		{
 			UE_LOG(LogSpecialCargo, Log, TEXT("Picked up at %s; fly through the shooting gate to send it to %s"),
 				*Fact.Place.PlanetId.ToString(), *Destination.Place.PlanetId.ToString());
+		}
+	}
+	else if (Fact.Type == DeliveryTags::OrderRuleSatisfied)
+	{
+		if (!Order || Order->GetState() != EOrderState::Carrying || Order->GetActiveShotId() != 0 || Order->AreAllDestinationsServed())
+		{
+			return;
+		}
+		const FDeliveryDestination& Destination = Order->GetDestinations()[0];
+		if (Destination.SupportsDeliveryMethod(EDestinationKind::ShipArrival))
+		{
+			UE_LOG(LogSpecialCargo, Log, TEXT("Cargo rule met; deliver to %s"), *Destination.Place.PlanetId.ToString());
+			SpawnSite(EDeliverySitePurpose::Dropoff, Fact.OrderId, Destination.Place);
 		}
 	}
 	else if (Fact.Type == DeliveryTags::CargoLaunched)

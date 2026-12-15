@@ -49,11 +49,28 @@ struct FCargoRuleHud
 	/** The MISSION bar's row icon beside the condition text; empty keeps the bar's own. */
 	UPROPERTY(EditAnywhere)
 	TObjectPtr<UTexture2D> Icon;
+
+	/** Replaces the shared special-order start toast; {0} is the rule's required count. Empty keeps the shared one. */
+	UPROPERTY(EditAnywhere)
+	FText StartToastText;
+
+	/** Shown once, at the first hint flash. Empty shows none. */
+	UPROPERTY(EditAnywhere)
+	FText HintToastText;
+
+	/** Shown at once when the rule's requirement is met. Empty shows none. */
+	UPROPERTY(EditAnywhere)
+	FText ReadyToastText;
+
+	/** Seconds without progress before the hint flash; 0 means no hint. */
+	UPROPERTY(EditAnywhere, meta=(ClampMin=0, Units="s"))
+	float HintRepeatSeconds = 0.f;
 };
 
 /**
  * A requirement the cargo puts on its carrier, e.g. keep a speed. Each order runs its own copy of the cargo type's
- * template. A rule only records whether it was met: it never blocks the delivery or cancels the order.
+ * template. A rule records whether it was met and never cancels the order; only a rule whose CanDeliver is false
+ * blocks the delivery.
  */
 UCLASS(Abstract, EditInlineNew, DefaultToInstanced, CollapseCategories)
 class SEIKANKYUBIN_API UCargoRule : public UObject
@@ -69,6 +86,12 @@ public:
 
 	/** The carrier touched something; a rule that does not care ignores it. */
 	virtual void NotifyContact() {}
+
+	/** A normal cargo reached a planet; a rule that does not care ignores it. */
+	virtual void NotifyCargoReceived() {}
+
+	/** False hides the destination and keeps the order from being delivered. */
+	virtual bool CanDeliver() const { return true; }
 
 	virtual bool HasFailed() const PURE_VIRTUAL(UCargoRule::HasFailed, return false;);
 

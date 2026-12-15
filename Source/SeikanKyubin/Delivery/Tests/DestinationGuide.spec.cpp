@@ -1,6 +1,8 @@
 #include "Misc/AutomationTest.h"
 
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Orders/SeedRule.h"
 #include "Delivery/Presentation/DestinationGuide.h"
 #include "Delivery/Presentation/DestinationGuideWorld.h"
 #include "Expressway/Tests/SKKBExpresswayTestWorld.h"
@@ -142,6 +144,24 @@ void FDestinationGuideSpec::Define()
 		{
 			ExpectStops(TEXT("mixed"), { MakeOrder(PlanetA, PlanetB, EDestinationKind::ShipArrival, 1), MakeCarryingOrder(PlanetC, PlanetD, EDestinationKind::ShipArrival, 2) },
 				{ PlanetStop(PlanetD) });
+		});
+
+		It("gives a carried seed order no stop until its rule can deliver", [this]()
+		{
+			UCargoTypeDefinition* SeedCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+			USeedRule* Template = NewObject<USeedRule>(SeedCargo);
+			Template->RequiredCargoCount = 2;
+			SeedCargo->RuleTemplate = Template;
+			FDeliveryDestination Destination;
+			Destination.Place = PlanetB;
+			UDeliveryOrder* Order = NewObject<UDeliveryOrder>(GetTransientPackage());
+			Order->Initialize(FOrderId{ 1 }, SeedCargo, PlanetA, Destination);
+			Order->TryPickUp();
+			ExpectStops(TEXT("seed not met"), { Order }, {});
+			Order->GetRule()->NotifyCargoReceived();
+			ExpectStops(TEXT("seed one short"), { Order }, {});
+			Order->GetRule()->NotifyCargoReceived();
+			ExpectStops(TEXT("seed met"), { Order }, { PlanetStop(PlanetB) });
 		});
 	});
 

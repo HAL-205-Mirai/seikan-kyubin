@@ -3,6 +3,7 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Orders/MinSpeedRule.h"
+#include "Delivery/Orders/SeedRule.h"
 #include "Delivery/Presentation/CargoShotMotion.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderRuleComponent.h"
@@ -196,6 +197,31 @@ void FCargoShotSpec::Define()
 
 		Shots()->Advance(ShotDurationS * 5.f);
 		TestEqual(TEXT("delivered only once"), CountFacts(DeliveryTags::CargoDelivered), 1);
+	});
+
+	It("launches a seed order at a gate only once its rule can deliver", [this]()
+	{
+		if (!Ship || !TargetPlanet)
+		{
+			return;
+		}
+		USeedRule* Template = NewObject<USeedRule>(GateCargo);
+		Template->RequiredCargoCount = 1;
+		GateCargo->RuleTemplate = Template;
+		const FOrderId Id = AddCarryingGateOrder(GateCargo);
+		UCargoRule* Rule = Board()->FindOrder(Id)->GetRule();
+		UDeliveryRouterComponent* Router = GameState->GetDeliveryRouter();
+
+		TestFalse(TEXT("no launch before the rule is met"), Router->ReportGatePass(Ship, GateLocation, LaunchDirection));
+		TestEqual(TEXT("no shot"), Shots()->GetShots().Num(), 0);
+		TestEqual(TEXT("no shot id"), Board()->FindOrder(Id)->GetActiveShotId(), uint64{ 0 });
+		ExpectState(TEXT("still carrying"), Id, EOrderState::Carrying);
+
+		Rule->NotifyCargoReceived();
+		TestTrue(TEXT("launched once met"), Router->ReportGatePass(Ship, GateLocation, LaunchDirection));
+		Shots()->Advance(ShotDurationS + 0.1f);
+		TestEqual(TEXT("delivered"), CountFacts(DeliveryTags::CargoDelivered), 1);
+		TestNull(TEXT("order removed"), Board()->FindOrder(Id));
 	});
 
 	Describe("dual-route delivery", [this]()

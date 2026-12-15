@@ -1,5 +1,6 @@
 #include "Delivery/Presentation/DestinationGuide.h"
 
+#include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 
 namespace DestinationGuide
@@ -50,7 +51,8 @@ namespace DestinationGuide
 			{
 				Stops.Add({ EStopKind::Planet, Order->GetPickupPlace() });
 			}
-			else if (Order->GetState() == EOrderState::Carrying && Order->GetActiveShotId() == 0 && !OrdersInFlight.Contains(Order->GetId()))
+			else if (Order->GetState() == EOrderState::Carrying && Order->GetActiveShotId() == 0 && !OrdersInFlight.Contains(Order->GetId())
+				&& !(Order->GetRule() && !Order->GetRule()->CanDeliver()))
 			{
 				for (const FDeliveryDestination& Destination : Order->GetDestinations())
 				{

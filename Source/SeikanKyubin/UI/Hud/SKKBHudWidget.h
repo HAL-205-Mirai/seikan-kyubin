@@ -5,6 +5,7 @@
 #include "Curves/CurveFloat.h"
 #include "Score/SKKBScoreComponent.h"
 #include "UI/Hud/SKKBHudOrderFrame.h"
+#include "UI/Hud/SKKBHudRuleHint.h"
 #include "UI/Hud/SKKBHudToastQueue.h"
 #include "SKKBHudWidget.generated.h"
 
@@ -115,11 +116,15 @@ private:
 	void FeedShiftCards();
 	void RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHudSound StartSound, EHudSound LandSound) const;
 	void ApplyReveal(float Reveal);
+	void PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHudRuleToastFrame& Frame);
+	FSKKBHudToastMessage MakeSpecialOrderToast(const UDeliveryOrder& Order, const FText& Text) const;
 
 	UFUNCTION()
 	void HandleToastDismissed(const FSKKBHudToastMessage& Message);
 
 	FSKKBHudOrderTracker OrderTracker;
+
+	FSKKBHudRuleToasts RuleToasts;
 
 	/** Keeps the last carried order alive after the board drops it, so the tracker can read its final state. */
 	UPROPERTY(Transient)

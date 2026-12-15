@@ -4,6 +4,16 @@
 
 bool FSKKBHudToastQueue::Push(const FSKKBHudToastMessage& Message)
 {
+	if (Message.bShowNow)
+	{
+		if (Waiting.Num() >= MaxWaiting)
+		{
+			Waiting.Pop();
+		}
+		Waiting.Insert(Message, 0);
+		bCutShownMessage = true;
+		return true;
+	}
 	if (Waiting.Num() >= MaxWaiting)
 	{
 		return false;
@@ -27,6 +37,19 @@ FSKKBHudToastEvents FSKKBHudToastQueue::Advance(float DeltaS)
 		Events.Dismissed.Add(Leaving->Message);
 		Leaving.Reset();
 	}
+	if (bCutShownMessage && Current)
+	{
+		// Both cards are busy: the older fade out ends now so the shown one can take its card.
+		if (Leaving)
+		{
+			Events.Dismissed.Add(Leaving->Message);
+			Leaving.Reset();
+		}
+		Current->ExitAtS = Current->AgeS;
+		Leaving = MoveTemp(Current);
+		Current.Reset();
+	}
+	bCutShownMessage = false;
 	if (Current)
 	{
 		const float ShownS = Current->AgeS - FadeS;

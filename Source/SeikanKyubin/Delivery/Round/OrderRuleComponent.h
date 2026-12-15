@@ -7,6 +7,7 @@
 #include "OrderRuleComponent.generated.h"
 
 class APawn;
+class UCargoReceiverComponent;
 class UCargoRule;
 class UDeliveryEventsComponent;
 class UDeliveryOrder;
@@ -36,7 +37,8 @@ SEIKANKYUBIN_API void SampleOrderObjective(const APawn& Ship, UDeliveryOrder& Or
 
 /**
  * Runs the rule of every carried order on its ship's speed and contacts, from the pickup until the cargo leaves the ship
- * (delivered, launched or dropped). A failure publishes Order.RuleFailed; the order stays deliverable. It also records
+ * (delivered, launched or dropped). A failure publishes Order.RuleFailed; the order stays deliverable. A normal cargo
+ * received by a planet reaches every carried rule; the step to CanDeliver publishes Order.RuleSatisfied. It also records
  * the speed of carried orders with a speed objective, even when the cargo has no rule.
  */
 UCLASS(ClassGroup = (Delivery))
@@ -71,6 +73,7 @@ private:
 	};
 
 	void HandleFact(const FDeliveryFact& Fact);
+	void HandleCargoReceived(const UCargoReceiverComponent& Receiver, const FVector& HitDirection);
 
 	// ponytail: a dynamic delegate names no sender, so one contact reaches every carried rule; one listener per ship if a second ship carries cargo.
 	UFUNCTION()
@@ -82,4 +85,5 @@ private:
 	TWeakObjectPtr<UOrderBoardComponent> Board;
 	TWeakObjectPtr<UDeliveryEventsComponent> Events;
 	FDelegateHandle FactHandle;
+	FDelegateHandle CargoReceivedHandle;
 };

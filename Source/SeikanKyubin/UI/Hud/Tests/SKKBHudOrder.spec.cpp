@@ -1,6 +1,8 @@
 #include "Misc/AutomationTest.h"
 
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Orders/SeedRule.h"
 #include "Score/SKKBScoreComponent.h"
 #include "UI/Hud/SKKBHudOrderFrame.h"
 #include "UI/Hud/SKKBHudOrderMotion.h"
@@ -328,6 +330,29 @@ void FSKKBHudOrderTrackerSpec::Define()
 		TestTrue(TEXT("content"), Frame.Content.IsSet());
 		TestEqual(TEXT("destination"), Frame.Content->Destination.ToString(), FString(TEXT("Planet_A")));
 		TestEqual(TEXT("no rule"), Frame.Content->Condition.ToString(), FString(TEXT("—")));
+	});
+
+	It("seals the destination of a carried order whose rule cannot deliver yet", [this]()
+	{
+		UCargoTypeDefinition* SeedCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		USeedRule* Template = NewObject<USeedRule>(SeedCargo);
+		Template->RequiredCargoCount = 1;
+		SeedCargo->RuleTemplate = Template;
+		FDeliveryDestination Destination;
+		Destination.Place = Place;
+		UDeliveryOrder* SeedOrder = NewObject<UDeliveryOrder>(GetTransientPackage());
+		SeedOrder->Initialize(FOrderId{ 2 }, SeedCargo, Place, Destination);
+		SeedOrder->TryPickUp();
+		Board = { SeedOrder };
+
+		const FSKKBHudOrderFrame Sealed = Tracker.Update(nullptr, SeedOrder, Board, FSKKBScoreDrain());
+		TestTrue(TEXT("sealed before met"), Sealed.Content.IsSet() && Sealed.Content->bDestinationSealed);
+		SeedOrder->GetRule()->NotifyCargoReceived();
+		const FSKKBHudOrderFrame Open = Tracker.Update(nullptr, SeedOrder, Board, FSKKBScoreDrain());
+		TestTrue(TEXT("open after met"), Open.Content.IsSet() && !Open.Content->bDestinationSealed);
+		Board = { Order.Get() };
+		const FSKKBHudOrderFrame Plain = Tracker.Update(nullptr, Order.Get(), Board, FSKKBScoreDrain());
+		TestTrue(TEXT("an order without a rule is never sealed"), Plain.Content.IsSet() && !Plain.Content->bDestinationSealed);
 	});
 
 	It("treats an order that is no longer carried and not completed as lost", [this]()

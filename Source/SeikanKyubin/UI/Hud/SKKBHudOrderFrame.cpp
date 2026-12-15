@@ -75,6 +75,7 @@ FSKKBHudOrderContent FSKKBHudOrderTracker::ReadContent(const UWorld* World, cons
 		Content.Destination = CachedPlaceName;
 	}
 	Content.Condition = SKKBHudOrder::ConditionText(Order);
+	Content.bDestinationSealed = Order.GetRule() && !Order.GetRule()->CanDeliver();
 	return Content;
 }
 

@@ -18,6 +18,7 @@
 #include "UI/Hud/SKKBHudDestinationArrowWidget.h"
 #include "UI/Hud/SKKBHudMissionBarWidget.h"
 #include "UI/Hud/SKKBHudOrderTicketWidget.h"
+#include "Delivery/Orders/CargoRule.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/OrderBoardComponent.h"
@@ -116,7 +117,7 @@ void USKKBHudWidget::NativeConstruct()
 
 void USKKBHudWidget::HandleToastDismissed(const FSKKBHudToastMessage& Message)
 {
-	if (MissionBar && Message.Message.EqualTo(SpecialOrderStartToast.Message))
+	if (RuleToasts.NoteToastDismissed(Message.Message) && MissionBar)
 	{
 		MissionBar->FlashHints();
 	}
@@ -250,19 +251,15 @@ void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeco
 	const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
 	const UOrderRuleComponent* OrderRules = GameState ? GameState->GetOrderRules() : nullptr;
 	const UDeliveryOrder* Carried = OrderRules ? OrderRules->FindCarriedOrder(Ship) : nullptr;
+	const FSKKBHudRuleToastFrame RuleFrame = RuleToasts.Advance(Carried, SpecialOrderStartToast.Message, DeltaSeconds);
 	if (Carried)
 	{
-		const bool bSpecial = Carried->GetRule() || Carried->GetObjective() != EOrderObjective::None;
-		if (bSpecial && Carried != LastCarriedOrder)
-		{
-			FSKKBHudToastMessage Message = SpecialOrderStartToast;
-			if (const UCargoTypeDefinition* Cargo = Carried->GetCargoType())
-			{
-				Message.Icon = Cargo->HudIcon;
-			}
-			PushToast(Message);
-		}
+		PushRuleToasts(*Carried, RuleFrame);
 		LastCarriedOrder = Carried;
+	}
+	if (RuleFrame.bFlashHints && MissionBar)
+	{
+		MissionBar->FlashHints(2);
 	}
 	if (OrderTicket)
 	{
@@ -277,6 +274,35 @@ void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeco
 	{
 		const float MeterMaxSpeedMs = SpeedMeter ? SpeedMeter->GetDialMaxSpeedMs() : 0.f;
 		MissionBar->ApplyFrame(SKKBHudMission::Build(Carried, MissionBar->TimeLimitWarningFraction, MeterMaxSpeedMs), DeltaSeconds);
+	}
+}
+
+FSKKBHudToastMessage USKKBHudWidget::MakeSpecialOrderToast(const UDeliveryOrder& Order, const FText& Text) const
+{
+	FSKKBHudToastMessage Message = SpecialOrderStartToast;
+	Message.Message = Text;
+	if (const UCargoTypeDefinition* Cargo = Order.GetCargoType())
+	{
+		Message.Icon = Cargo->HudIcon;
+	}
+	return Message;
+}
+
+void USKKBHudWidget::PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHudRuleToastFrame& Frame)
+{
+	if (Frame.StartToast)
+	{
+		RuleToasts.NoteStartToastPushed(PushToast(MakeSpecialOrderToast(Carried, *Frame.StartToast)));
+	}
+	if (Frame.ReadyToast)
+	{
+		FSKKBHudToastMessage Ready = MakeSpecialOrderToast(Carried, *Frame.ReadyToast);
+		Ready.bShowNow = true;
+		PushToast(Ready);
+	}
+	if (Frame.HintToast)
+	{
+		PushToast(MakeSpecialOrderToast(Carried, *Frame.HintToast));
 	}
 }
 

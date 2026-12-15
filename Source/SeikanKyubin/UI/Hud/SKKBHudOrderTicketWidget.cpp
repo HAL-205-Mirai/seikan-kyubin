@@ -176,7 +176,7 @@ void USKKBHudOrderTicketWidget::ApplyContent(const FSKKBHudOrderMotionFrame& Mot
 
 	const FText Dash = FText::FromString(TEXT("—"));
 	Txt_CargoName->SetText(bCargo ? Content.CargoName : Dash);
-	Txt_Destination->SetText(bCargo ? Content.Destination : Dash);
+	Txt_Destination->SetText(!bCargo ? Dash : Content.bDestinationSealed ? SealedDestinationText : Content.Destination);
 	Txt_Condition->SetText(bCargo ? Content.Condition : FText::GetEmpty());
 	const FSlateColor TextColour(bCargo ? CargoTextColour : EmptyTextColour);
 	Txt_CargoName->SetColorAndOpacity(TextColour);
