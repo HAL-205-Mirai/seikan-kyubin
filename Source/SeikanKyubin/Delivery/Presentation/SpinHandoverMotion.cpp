@@ -21,6 +21,11 @@ EDataValidationResult USpinHandoverMotion::IsDataValid(FDataValidationContext& C
 		Context.AddError(FText::FromString(TEXT("CargoTravelDurationS is 0: the cargo does not travel.")));
 		Result = EDataValidationResult::Invalid;
 	}
+	if ((HullRimOnCargoLeft > 0.f || HullRimOnCargoArrived > 0.f) && HullRimFadeS <= 0.f)
+	{
+		Context.AddError(FText::FromString(TEXT("A hull rim strength is set but HullRimFadeS is 0: the rim does not light.")));
+		Result = EDataValidationResult::Invalid;
+	}
 	return Result;
 }
 #endif

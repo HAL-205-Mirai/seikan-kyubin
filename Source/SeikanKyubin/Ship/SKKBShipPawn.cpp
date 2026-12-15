@@ -10,6 +10,7 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Delivery/Ship/CargoHoldComponent.h"
+#include "Delivery/Presentation/CargoHandoverFxComponent.h"
 #include "Delivery/Presentation/CargoHandoverMotionComponent.h"
 #include "Delivery/Ship/CarriedCargoVisualComponent.h"
 #include "DrawDebugHelpers.h"
@@ -138,6 +139,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 	CargoHold = CreateDefaultSubobject<UCargoHoldComponent>(TEXT("CargoHold"));
 	CarriedCargoVisual = CreateDefaultSubobject<UCarriedCargoVisualComponent>(TEXT("CarriedCargoVisual"));
 	CargoHandoverMotion = CreateDefaultSubobject<UCargoHandoverMotionComponent>(TEXT("CargoHandoverMotion"));
+	CargoHandoverFx = CreateDefaultSubobject<UCargoHandoverFxComponent>(TEXT("CargoHandoverFx"));
 	ShipSfx = CreateDefaultSubobject<USKKBShipSfxComponent>(TEXT("ShipSfx"));
 
 	// Only a shape for the pickup query and its gizmo; the absolute scale keeps the extent free of the body's scale.
@@ -663,6 +665,33 @@ USceneComponent* ASKKBShipPawn::ResolveAttachParent(const ESKKBAttachPoint Point
 	case ESKKBAttachParent::Visual:
 	default:
 		return GetVisualRoot();
+	}
+}
+
+void ASKKBShipPawn::SetHullGlow(const FName Source, const SKKBRewardFx::FHullGlow& SourceGlowNow)
+{
+	const bool bLit = SourceGlowNow.Rim > 0.f || SourceGlowNow.Flash > 0.f;
+	if (bLit)
+	{
+		HullGlowBySource.Add(Source, SourceGlowNow);
+	}
+	else if (HullGlowBySource.Remove(Source) == 0)
+	{
+		return;
+	}
+	SKKBRewardFx::FHullGlow Brightest;
+	for (const TPair<FName, SKKBRewardFx::FHullGlow>& SourceGlow : HullGlowBySource)
+	{
+		Brightest.Rim = FMath::Max(Brightest.Rim, SourceGlow.Value.Rim);
+		Brightest.Flash = FMath::Max(Brightest.Flash, SourceGlow.Value.Flash);
+	}
+	for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+	{
+		if (UStaticMeshComponent* Part = GetPartComponent(static_cast<ESKKBShipPart>(Index)))
+		{
+			Part->SetCustomPrimitiveDataFloat(SKKBRewardFx::HullRimDataIndex, Brightest.Rim);
+			Part->SetCustomPrimitiveDataFloat(SKKBRewardFx::HullFlashDataIndex, Brightest.Flash);
+		}
 	}
 }
 

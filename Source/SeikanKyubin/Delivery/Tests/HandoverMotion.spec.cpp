@@ -204,6 +204,114 @@ void FHandoverMotionSpec::Define()
 		TestEqual(TEXT("no duration"), HandoverMotion::CargoTravelAlpha(*MakeMotion(0.9f, 0.f), 0.f), 1.f, KINDA_SMALL_NUMBER);
 	});
 
+	It("starts the forward swing at -WindUpDeg with a wind-up and at 0 without", [this]()
+	{
+		TestEqual(TEXT("no wind-up"), HandoverMotion::SwingStartAngleDeg(*MakeMotion(0.9f, 0.4f)), 0.f);
+		TestEqual(TEXT("wind-up"), HandoverMotion::SwingStartAngleDeg(*MakeWindUpMotion(60.f, 0.3f)), -60.f);
+		TestEqual(TEXT("a wind-up with no time is none"), HandoverMotion::SwingStartAngleDeg(*MakeWindUpMotion(60.f, 0.f)), 0.f);
+		const USpinHandoverMotion* Motion = MakeWindUpMotion(60.f, 0.3f);
+		TestEqual(TEXT("the angle the swing starts from"), HandoverMotion::SpinAngleDeg(*Motion, 0.3f), HandoverMotion::SwingStartAngleDeg(*Motion), 1e-3f);
+	});
+
+	Describe("the far side from the spin axis", [this]()
+	{
+		const FVector PortTip(-47.0, -208.0, -30.0);
+		const FVector Nose(143.0, 0.0, 0.0);
+
+		It("is the wing tip in a roll, the nose in a pitch, and whichever is farther from a slanted axis", [this, PortTip, Nose]()
+		{
+			const FVector Points[] = { PortTip, Nose };
+			TestTrue(TEXT("roll: the wing tip, without its part along the axis"),
+				HandoverMotion::FarSideFromSpinAxis(-FVector::ForwardVector, Points).Equals(FVector(0.0, -208.0, -30.0), 1e-6));
+			TestTrue(TEXT("pitch: the nose"), HandoverMotion::FarSideFromSpinAxis(FVector::RightVector, Points).Equals(Nose, 1e-6));
+
+			const FVector Slanted = FVector(1.0, 1.0, 0.0).GetSafeNormal();
+			const FVector FarSide = HandoverMotion::FarSideFromSpinAxis(Slanted, Points);
+			TestEqual(TEXT("slanted: normal to the axis"), FVector::DotProduct(FarSide, Slanted), 0.0, 1e-6);
+			// The tip is 117.7 cm from this axis and the nose 101.1 cm.
+			TestEqual(TEXT("slanted: the tip's radius"), FarSide.Size(), 117.7, 0.1);
+			TestTrue(TEXT("slanted: on the tip's side"), FVector::DotProduct(FarSide, PortTip) > 0.0);
+		});
+
+		It("is the first of equals, and zero when every point lies on the axis", [this, PortTip]()
+		{
+			const FVector Mirrored[] = { PortTip, FVector(PortTip.X, -PortTip.Y, PortTip.Z) };
+			TestTrue(TEXT("port before starboard"), HandoverMotion::FarSideFromSpinAxis(FVector::ForwardVector, Mirrored).Y < 0.0);
+			const FVector OnAxis[] = { FVector(0.0, 300.0, 0.0), FVector::ZeroVector };
+			TestTrue(TEXT("on the axis"), HandoverMotion::FarSideFromSpinAxis(FVector::RightVector, OnAxis).IsZero());
+			TestTrue(TEXT("no points"), HandoverMotion::FarSideFromSpinAxis(FVector::RightVector, TConstArrayView<FVector>()).IsZero());
+		});
+	});
+
+	Describe("the ring's rotation", [this]()
+	{
+		const FVector Normal = FVector::UpVector;
+		const FVector Reference = FVector::ForwardVector;
+
+		It("keeps the plane as it is when it faces the viewer more than MinFacing, from either side", [this, Normal, Reference]()
+		{
+			const FVector Views[] = {
+				Normal,
+				-Normal,
+				FVector(FMath::Sin(FMath::DegreesToRadians(30.0)), 0.0, FMath::Cos(FMath::DegreesToRadians(30.0))),
+				FVector(0.0, -FMath::Sin(FMath::DegreesToRadians(40.0)), -FMath::Cos(FMath::DegreesToRadians(40.0))),
+			};
+			for (const FVector& View : Views)
+			{
+				const FQuat Rotation = HandoverMotion::RingRotation(Normal, Reference, View, 0.35f);
+				TestTrue(*FString::Printf(TEXT("normal kept for view %s"), *View.ToCompactString()), Rotation.GetUpVector().Equals(Normal, 1e-4));
+				TestTrue(*FString::Printf(TEXT("reference kept for view %s"), *View.ToCompactString()), Rotation.GetForwardVector().Equals(Reference, 1e-4));
+			}
+		});
+
+		It("turns an edge-on plane toward the viewer until |normal . view| is MinFacing, taking the reference along", [this, Normal, Reference]()
+		{
+			const float MinFacing = 0.35f;
+			const FVector View = FVector::ForwardVector;
+			const FQuat Rotation = HandoverMotion::RingRotation(Normal, Reference, View, MinFacing);
+			TestEqual(TEXT("facing"), FVector::DotProduct(Rotation.GetUpVector(), View), static_cast<double>(MinFacing), 1e-4);
+			TestTrue(TEXT("turned toward the viewer"), Rotation.GetUpVector().X > 0.0);
+			TestEqual(TEXT("reference stays in the plane"), FVector::DotProduct(Rotation.GetForwardVector(), Rotation.GetUpVector()), 0.0, 1e-4);
+			// About normal x view = +Y by asin(MinFacing), the reference (+X) turns to (cos, 0, -sin).
+			const double Sin = MinFacing;
+			TestTrue(TEXT("reference turned the same way"), Rotation.GetForwardVector().Equals(FVector(FMath::Sqrt(1.0 - Sin * Sin), 0.0, -Sin), 1e-4));
+		});
+
+		It("turns the plane the shorter way when the viewer is on its other side", [this, Normal, Reference]()
+		{
+			const float MinFacing = 0.35f;
+			const FVector View = FVector(1.0, 0.0, -0.1).GetSafeNormal();
+			const FQuat Rotation = HandoverMotion::RingRotation(Normal, Reference, View, MinFacing);
+			TestEqual(TEXT("facing"), FVector::DotProduct(Rotation.GetUpVector(), View), -static_cast<double>(MinFacing), 1e-4);
+			TestTrue(TEXT("away from the viewer's side, the normal turns toward -view"), Rotation.GetUpVector().X < 0.0);
+		});
+
+		It("does not turn at MinFacing 0, and turns a tilted plane fully face-on at MinFacing 1", [this, Normal, Reference]()
+		{
+			const FVector EdgeOn = FVector::ForwardVector;
+			TestTrue(TEXT("0: kept"), HandoverMotion::RingRotation(Normal, Reference, EdgeOn, 0.f).GetUpVector().Equals(Normal, 1e-4));
+			const FVector Tilted = FVector(1.0, 0.0, 1.0).GetSafeNormal();
+			TestTrue(TEXT("1: face-on"), HandoverMotion::RingRotation(Normal, Reference, Tilted, 1.f).GetUpVector().Equals(Tilted, 1e-4));
+		});
+	});
+
+	Describe("the hull rim after an accent", [this]()
+	{
+		It("is the full strength on the accent, half of it half way and gone once the fade is over", [this]()
+		{
+			TestEqual(TEXT("on the accent"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, 0.f), 0.4f);
+			TestEqual(TEXT("half way"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, 0.1f), 0.2f, 1e-5f);
+			TestEqual(TEXT("at the fade's end"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, 0.2f), 0.f);
+			TestEqual(TEXT("after the fade"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, 1.f), 0.f);
+		});
+
+		It("is dark before the accent and, without a fade, after it", [this]()
+		{
+			TestEqual(TEXT("before"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, -0.01f), 0.f);
+			TestEqual(TEXT("no fade"), HandoverMotion::HullRimAfterAccent(0.4f, 0.f, 0.001f), 0.f);
+		});
+	});
+
 #if WITH_EDITOR
 	It("is invalid data while a duration is 0", [this]()
 	{
@@ -230,6 +338,19 @@ void FHandoverMotionSpec::Define()
 		FDataValidationContext NoAngleContext;
 		TestTrue(TEXT("no angle"), MakeWindUpMotion(0.f, 0.3f)->IsDataValid(NoAngleContext) == EDataValidationResult::Invalid);
 		TestEqual(TEXT("the wind-up error"), static_cast<int32>(NoAngleContext.GetNumErrors()), 1);
+	});
+
+	It("is invalid data with a hull rim strength but no fade time", [this]()
+	{
+		USpinHandoverMotion* Motion = MakeMotion(0.9f, 0.4f);
+		Motion->HullRimOnCargoArrived = 0.4f;
+		FDataValidationContext NoFadeContext;
+		TestTrue(TEXT("no fade time"), Motion->IsDataValid(NoFadeContext) == EDataValidationResult::Invalid);
+		TestEqual(TEXT("the hull rim error"), static_cast<int32>(NoFadeContext.GetNumErrors()), 1);
+
+		Motion->HullRimFadeS = 0.133f;
+		FDataValidationContext FadeContext;
+		TestTrue(TEXT("with a fade time"), Motion->IsDataValid(FadeContext) == EDataValidationResult::Valid);
 	});
 
 	It("is valid data with the wind-up switched off, whatever its values", [this]()

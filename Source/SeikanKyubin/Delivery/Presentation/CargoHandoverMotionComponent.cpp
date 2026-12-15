@@ -28,9 +28,11 @@ void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, USta
 	CurrentMotion = &Motion;
 	Cargo = CargoMesh;
 	TargetPlanet = Planet;
+	++PlaySerial;
 	ElapsedRealS = 0.f;
+	LastSpinAngleDeg = 0.f;
 	const float TriggerS = HandoverMotion::SpinTimeAtAngleS(Motion, SpinPlan.TriggerAngleDeg);
-	CargoTravelDueS = Motion.CargoTravel == ECargoTravel::ToSurface ? TriggerS : FMath::Max(TriggerS - Motion.CargoTravelDurationS, 0.f);
+	CargoTravelDueS = HandoverMotion::CargoTravelStartS(Motion, SpinPlan);
 	CargoTravelStartS.Reset();
 	bCargoTravelDone = false;
 	CargoAttachTransform = CargoMesh->GetRelativeTransform();
@@ -41,6 +43,7 @@ void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, USta
 	SetComponentTickEnabled(true);
 	UE_LOG(LogSpecialCargo, Log, TEXT("Handover motion %s started at %s: control axis %s, wind-up %.0f deg, trigger at %.0f deg (%.2f s), cargo travels from %.2f s"),
 		*Motion.GetName(), *Planet->GetName(), *SpinPlan.Axis.ToCompactString(), Motion.WindUpDeg, SpinPlan.TriggerAngleDeg, TriggerS, CargoTravelDueS);
+	OnSpinStarted.Broadcast(Motion, SpinPlan, Planet);
 }
 
 void UCargoHandoverMotionComponent::EndSpin()
@@ -63,7 +66,9 @@ void UCargoHandoverMotionComponent::Cancel()
 		}
 	}
 	FlightsToSurface.Reset();
+	LastSpinAngleDeg = 0.f;
 	SetComponentTickEnabled(false);
+	OnCancelled.Broadcast();
 }
 
 void UCargoHandoverMotionComponent::StopSpin()
@@ -121,6 +126,7 @@ void UCargoHandoverMotionComponent::AdvanceSpin(float RealDeltaS)
 	}
 	ElapsedRealS += RealDeltaS;
 	const float SpinAngleDeg = HandoverMotion::SpinAngleDeg(*Motion, ElapsedRealS);
+	LastSpinAngleDeg = SpinAngleDeg;
 	GetShip()->SetVisualRotationOffset(FQuat(SpinPlan.Axis, FMath::DegreesToRadians(SpinAngleDeg)));
 	if (!CargoTravelStartS.IsSet() && ElapsedRealS >= CargoTravelDueS)
 	{
@@ -133,6 +139,7 @@ void UCargoHandoverMotionComponent::AdvanceSpin(float RealDeltaS)
 		else
 		{
 			Cargo->SetVisibility(true);
+			OnCargoLeft.Broadcast(*Motion, SurfacePointUnderShip(*Planet), TargetPlanet.Get());
 		}
 	}
 	if (CargoTravelStartS.IsSet() && !bCargoTravelDone)
@@ -164,6 +171,8 @@ void UCargoHandoverMotionComponent::AdvanceFlightsToSurface(float RealDeltaS)
 				continue;
 			}
 			Planet->PlayImpulse(HitDirection);
+			const TOptional<float> SinceSpinStartS = Flight.PlaySerial == PlaySerial ? Flight.LaunchedAtSpinS + Flight.ElapsedRealS : TOptional<float>();
+			OnCargoArrived.Broadcast(*Flight.Motion, Centre + HitDirection * Planet->GetBodyRadiusCm(), Planet, HitDirection, SinceSpinStartS);
 		}
 		if (IsValid(Flight.Mesh))
 		{
@@ -218,20 +227,29 @@ void UCargoHandoverMotionComponent::LaunchCargoToSurface()
 	Flight.Motion = CurrentMotion;
 	Flight.Planet = TargetPlanet;
 	Flight.StartLocation = Cargo->GetComponentLocation();
+	Flight.PlaySerial = PlaySerial;
+	Flight.LaunchedAtSpinS = ElapsedRealS;
 	Cargo->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	Cargo = nullptr;
+	OnCargoLeft.Broadcast(*Flight.Motion, Flight.StartLocation, TargetPlanet.Get());
 }
 
 void UCargoHandoverMotionComponent::RaiseCargoFromSurface(const APlanet& Planet, float TravelAlpha)
 {
-	const FVector Centre = Planet.GetActorLocation();
-	const double RadiusCm = Planet.GetBodyRadiusCm();
-	const FVector SurfacePoint = Centre + (GetShip()->GetVisualRoot()->GetComponentLocation() - Centre).GetSafeNormal() * RadiusCm;
+	const FVector SurfacePoint = SurfacePointUnderShip(Planet);
 	const FVector AttachLocation = Cargo->GetAttachParent()->GetComponentTransform().TransformPosition(CargoAttachTransform.GetLocation());
 	Cargo->SetWorldLocation(FMath::Lerp(SurfacePoint, AttachLocation, double(TravelAlpha)));
 	if (TravelAlpha >= 1.f)
 	{
 		Cargo->SetRelativeTransform(CargoAttachTransform);
 		bCargoTravelDone = true;
+		const FVector ShipLocation = GetShip()->GetVisualRoot()->GetComponentLocation();
+		OnCargoArrived.Broadcast(*CurrentMotion, AttachLocation, TargetPlanet.Get(), (ShipLocation - Planet.GetActorLocation()).GetSafeNormal(), ElapsedRealS);
 	}
+}
+
+FVector UCargoHandoverMotionComponent::SurfacePointUnderShip(const APlanet& Planet) const
+{
+	const FVector Centre = Planet.GetActorLocation();
+	return Centre + (GetShip()->GetVisualRoot()->GetComponentLocation() - Centre).GetSafeNormal() * Planet.GetBodyRadiusCm();
 }

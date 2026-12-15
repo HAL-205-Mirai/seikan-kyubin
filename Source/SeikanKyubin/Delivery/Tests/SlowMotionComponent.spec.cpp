@@ -113,6 +113,16 @@ void FSlowMotionComponentSpec::Define()
 		TestEqual(TEXT("time dilation"), TimeDilation(), DeliveryPreset->TimeScale, KINDA_SMALL_NUMBER);
 	});
 
+	It("plays no delivery preset when the cargo landed through the gate", [this]()
+	{
+		FDeliveryFact Landed = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, PlayerShip, FOrderId{ 1 }, SpecialCargo,
+			DeliveryTest::MakePlace(TEXT("PlanetA")));
+		Landed.DeliveryMethod = EDestinationKind::GateShot;
+		Round.Events->Publish(Landed);
+		TestFalse(TEXT("playing"), SlowMotion->IsPlaying());
+		TestEqual(TEXT("time dilation"), TimeDilation(), 1.f, KINDA_SMALL_NUMBER);
+	});
+
 	It("plays the launch preset on the player's Cargo.Launched fact", [this]()
 	{
 		USlowMotionPreset* LaunchPreset = MakePreset(0.3f, 0.5f);

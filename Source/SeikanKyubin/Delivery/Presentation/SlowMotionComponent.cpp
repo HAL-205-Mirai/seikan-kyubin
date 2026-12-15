@@ -29,7 +29,7 @@ void USlowMotionComponent::HandleFact(const FDeliveryFact& Fact)
 	{
 		Play(CargoType ? CargoType->PickupSlowMotion.Get() : nullptr);
 	}
-	else if (Fact.Type == DeliveryTags::CargoDelivered)
+	else if (Fact.Type == DeliveryTags::CargoDelivered && Fact.DeliveryMethod != EDestinationKind::GateShot)
 	{
 		Play(CargoType ? CargoType->DeliverySlowMotion.Get() : nullptr);
 	}

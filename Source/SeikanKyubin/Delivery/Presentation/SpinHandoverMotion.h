@@ -5,6 +5,8 @@
 #include "Kismet/KismetMathLibrary.h"
 #include "SpinHandoverMotion.generated.h"
 
+class UNiagaraSystem;
+
 /** Which way the cargo moves between the ship and the planet's surface. */
 UENUM(BlueprintType)
 enum class ECargoTravel : uint8
@@ -18,7 +20,7 @@ enum class ECargoTravel : uint8
  * the axis that turns its up toward the planet (roll and pitch, never yaw). The cargo leaves or arrives on the forward
  * swing at the trigger angle: where the model's up faces the planet, less ReleaseLeadDeg, not before the wind-up's end.
  * Times are real seconds. The defaults have no effect: every tuned value belongs in the asset, and IsDataValid rejects one
- * left at them.
+ * left at them, except the Effect category, whose empty fields play nothing; a hull rim strength needs HullRimFadeS.
  */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API USpinHandoverMotion : public UDataAsset
@@ -56,6 +58,28 @@ public:
 	/** The curve of the cargo's travel. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo")
 	TEnumAsByte<EEasingFunc::Type> CargoTravelEaseFunc = EEasingFunc::Linear;
+
+	/** Plays around the ship from the start of the spin, turned to the spin's plane. Empty plays nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect")
+	TObjectPtr<UNiagaraSystem> SpinEffect;
+	/** Plays where the cargo leaves: the surface (FromSurface) or the ship (ToSurface). Empty plays nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect")
+	TObjectPtr<UNiagaraSystem> CargoLeftEffect;
+	/** Plays where the cargo lands: the ship (FromSurface) or the surface (ToSurface). Empty plays nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect")
+	TObjectPtr<UNiagaraSystem> CargoArrivedEffect;
+	/** The least |ring plane normal . direction to the camera|: the ring turns toward the camera until it faces it this much. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect", meta=(ClampMin="0", ClampMax="1"))
+	float RingMinFacing = 0.f;
+	/** The hull rim's strength when the cargo leaves. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect", meta=(ClampMin="0"))
+	float HullRimOnCargoLeft = 0.f;
+	/** The hull rim's strength when the cargo arrives. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect", meta=(ClampMin="0"))
+	float HullRimOnCargoArrived = 0.f;
+	/** Real seconds the hull rim takes to fade out. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Effect", meta=(ClampMin="0"))
+	float HullRimFadeS = 0.f;
 
 #if WITH_EDITOR
 	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;

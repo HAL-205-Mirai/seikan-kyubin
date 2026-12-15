@@ -6,6 +6,7 @@
 #include "SKKBShipAttachPoints.h"
 #include "SKKBShipModuleComponent.h"
 #include "SKKBShipTuning.h"
+#include "Progression/SKKBRewardFx.h"
 #include "ViewFlowInterfaces.h"
 #include "SKKBShipPawn.generated.h"
 
@@ -14,6 +15,7 @@ class AStellarSystemActor;
 class AWorldBoundaryActor;
 class UCargoHoldComponent;
 class UCarriedCargoVisualComponent;
+class UCargoHandoverFxComponent;
 class UCargoHandoverMotionComponent;
 class UCargoTargetingComponent;
 class FPhysScene_Chaos;
@@ -172,6 +174,12 @@ public:
 
 	/** The component that shows Part; Hull is ShipModel. */
 	UStaticMeshComponent* GetPartComponent(ESKKBShipPart Part) const;
+
+	/**
+	 * Sets what Source lights the hull with: the rim and flash that M_SKKBScoutSurface reads from the primitive data of every
+	 * part. The hull shows, per channel, the largest value over all sources; a source with both values 0 is dropped.
+	 */
+	void SetHullGlow(FName Source, const SKKBRewardFx::FHullGlow& SourceGlowNow);
 
 	/** The mesh Part shows, as authored (ShipModelMesh for the hull); an empty part has none. */
 	UStaticMesh* GetPartMesh(ESKKBShipPart Part) const;
@@ -386,6 +394,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
 	TObjectPtr<UCargoHandoverMotionComponent> CargoHandoverMotion;
 
+	/** Plays the handover motion's Niagara effects on the motion's events. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cargo")
+	TObjectPtr<UCargoHandoverFxComponent> CargoHandoverFx;
+
 	UPROPERTY(VisibleAnywhere, Category = "Audio")
 	TObjectPtr<USKKBShipSfxComponent> ShipSfx;
 
@@ -522,6 +534,9 @@ private:
 	 * mesh's own bounds change drops the wings' measurement too.
 	 */
 	FVector AppliedWingReferencePointsCm[2] = { FVector::ZeroVector, FVector::ZeroVector };
+
+	/** What each source lights the hull with now, by source. */
+	TMap<FName, SKKBRewardFx::FHullGlow> HullGlowBySource;
 
 	/** Said once per ship: Tuning was empty, so it flies the USKKBShipTuning class defaults. */
 	bool bWarnedNoTuning = false;
