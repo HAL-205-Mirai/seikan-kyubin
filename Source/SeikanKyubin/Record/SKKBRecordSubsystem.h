@@ -63,6 +63,13 @@ public:
 	UFUNCTION(BlueprintPure, Category="Record")
 	bool IsOnline() const;
 
+	/** Coded plays waiting for confirmation, including an upload in flight. */
+	UFUNCTION(BlueprintPure, Category="Record")
+	int32 GetQueuedCount() const;
+
+	void Flush();
+	void SetForceOffline(bool bRecordForce);
+
 	/** This machine's UTC minus the server's, in seconds, from the last successful probe.
 	 *  Returns false until a Date header has been parsed. */
 	UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Record")
@@ -85,6 +92,8 @@ private:
 	TSharedPtr<ISKKBRecordTransport> Transport;
 	TUniquePtr<FSKKBRecordClient> Client;
 	FSKKBRecordEndpoint Endpoint;
+	FString RecordQueueDir;
+	TCHAR RecordMachinePrefix = TEXT('?');
 	FString DisabledReason;
 	FSKKBPlayRecord DisabledRecord;
 };

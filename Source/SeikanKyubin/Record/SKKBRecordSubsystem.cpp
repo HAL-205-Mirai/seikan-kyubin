@@ -2,6 +2,8 @@
 
 #include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
+#include "Record/SKKBRecordCodes.h"
+#include "Record/SKKBRecordQueue.h"
 #include "Record/SKKBRecordSecrets.h"
 #include "Record/SKKBRecordSettings.h"
 
@@ -26,6 +28,13 @@ FSKKBRecordStartup USKKBRecordSubsystem::MakeStartup(bool bIsEditor, int32 Edito
 	RecordConfig.SubmitRetries = Settings.SubmitRetries;
 	RecordConfig.SubmitRetryDelayS = Settings.SubmitRetryDelayS;
 	RecordConfig.SubmitDeadlineS = Settings.SubmitDeadlineS;
+	RecordConfig.QueueRoot = FSKKBRecordQueue::DefaultRoot();
+	FString RecordProblem;
+	RecordConfig.MachinePrefix = SKKBRecordCodes::ResolveMachinePrefix(CommandLine, Settings.MachinePrefix, RecordProblem);
+	if (!RecordProblem.IsEmpty())
+	{
+		UE_LOG(LogSKKBRecord, Error, TEXT("%s"), *RecordProblem);
+	}
 	RecordStartup.bEnabled = true;
 	return RecordStartup;
 }
@@ -56,7 +65,11 @@ void USKKBRecordSubsystem::Start(const FSKKBRecordStartup& Startup, TFunction<TS
 	}
 
 	Endpoint = Startup.Config.Endpoint;
-	UE_LOG(LogSKKBRecord, Display, TEXT("Record server: env=%s url=%s"), LexToString(Endpoint.Environment), *Endpoint.BaseUrl);
+	RecordMachinePrefix = Startup.Config.MachinePrefix;
+	RecordQueueDir = Startup.Config.QueueRoot.IsEmpty() ? FString() :
+		FPaths::Combine(Startup.Config.QueueRoot, LexToString(Endpoint.Environment));
+	UE_LOG(LogSKKBRecord, Display, TEXT("Record server: env=%s url=%s prefix=%c queue=%s"),
+		LexToString(Endpoint.Environment), *Endpoint.BaseUrl, RecordMachinePrefix, *RecordQueueDir);
 	Transport = MakeTransport();
 	Client = MakeUnique<FSKKBRecordClient>(Startup.Config, Transport.ToSharedRef());
 	Client->OnRecorded = [this](const FSKKBPlayRecord& Record) { OnPlayRecorded.Broadcast(Record); };
@@ -127,6 +140,27 @@ bool USKKBRecordSubsystem::IsOnline() const
 	return GetOnlineState() == ESKKBOnlineState::Online;
 }
 
+int32 USKKBRecordSubsystem::GetQueuedCount() const
+{
+	return Client ? Client->GetQueuedCount() : 0;
+}
+
+void USKKBRecordSubsystem::Flush()
+{
+	if (Client)
+	{
+		Client->Flush();
+	}
+}
+
+void USKKBRecordSubsystem::SetForceOffline(bool bRecordForce)
+{
+	if (Client)
+	{
+		Client->SetForceOffline(bRecordForce);
+	}
+}
+
 bool USKKBRecordSubsystem::GetClockSkewSeconds(float& OutSeconds) const
 {
 	if (!Client)
@@ -172,10 +206,11 @@ FString USKKBRecordSubsystem::DescribeStatus() const
 		RecordSkew = Client->GetClockSkewSeconds();
 	}
 	const FString RecordSkewText = RecordSkew ? FString::Printf(TEXT("%.1f s"), *RecordSkew) : TEXT("unknown");
-	return FString::Printf(TEXT("Record server: %s %s\nenv=%s url=%s\nonline=%s skew=%s\nlast=%s score=%d maxCombo=%d code=%s rank=%d total=%d card=%s"),
+	return FString::Printf(TEXT("Record server: %s %s\nenv=%s url=%s\nonline=%s skew=%s\nprefix=%c queued=%d queue=%s\nlast=%s score=%d maxCombo=%d code=%s rank=%d total=%d card=%s"),
 		IsEnabled() ? TEXT("enabled") : TEXT("disabled"), *DisabledReason,
 		IsEnabled() ? LexToString(Endpoint.Environment) : TEXT("unknown"), *Endpoint.BaseUrl,
 		*StaticEnum<ESKKBOnlineState>()->GetNameStringByValue(static_cast<int64>(GetOnlineState())), *RecordSkewText,
+		RecordMachinePrefix, GetQueuedCount(), *RecordQueueDir,
 		*StaticEnum<ESKKBPlayRecordStatus>()->GetNameStringByValue(static_cast<int64>(RecordPlay.Status)),
 		RecordPlay.Score, RecordPlay.MaxCombo, *RecordPlay.PlayCode, RecordPlay.Rank, RecordPlay.Total, *RecordPlay.CardUrl);
 }

@@ -145,7 +145,57 @@ since the last warning. The server rejects re-uploads dated more than five minut
 
 ## Offline queue and venue codes
 
-TBD
+The game keeps separate `dev` and `prod` folders under `%LOCALAPPDATA%\SeikanKyubin\RecordQueue`.
+Check `skkb.Record.Status` for the active folder, machine prefix and queued count. Blueprint's
+`GetQueuedCount()` counts plays with a venue code awaiting confirmation, including an upload in flight.
+
+### Files and recovery
+
+Each `pending/<request_id>.json` holds one play. It contains `request_id`, `env`, `state`, `score`,
+`max_combo`, `datetime` (play time in UTC), `created_utc`, upload `attempts` and `last_error`.
+The game writes a temporary file before replacing the previous copy.
+
+| State | What happens |
+| --- | --- |
+| `submitting` | Saved before the first POST without a `player_id`. On restart the game issues a venue code and queues the play silently. |
+| `queued` | The venue code is stored as `player_id`. The result screen gets Offline, the code and the card URL. |
+| `done` | The server confirmed the play but deletion failed. The file holds the confirmed code and is retired at startup. |
+
+If the network is unavailable, writes are blocked, time runs out or another play takes priority,
+the client reserves a unique X or Y code and appends it to `issued-codes.txt` (one per line) before
+saving the coded play. Only the current play updates the screen. A failed code allocation gives
+Failed and leaves the submission for restart. If the log reports an unsaved play, keep the game
+open until it uploads. The in-memory queue can still send it.
+
+### Uploads and console controls
+
+A successful probe, a successful foreground submission or `skkb.Record.Flush` starts uploads.
+They share one POST channel with submissions. A new submission cancels an upload and leaves it
+queued. Plays go oldest first by `created_utc`, then `request_id`, using the original ID, code and
+play time. Only a valid success with the same code confirms an upload. A connection failure,
+invalid success body, mismatched code or configuration problem stops the run and retains the play.
+There is no attempt limit.
+
+When writes are blocked, a successful probe or Flush tries one play. A matching success or an API
+rejection proves the write route works, clears the block and continues the queue. With no queued
+play, a successful probe clears the block so the next submission can try. Flush works even when the
+last probe reported Offline. In PIE or a development game, `skkb.Record.ForceOffline 1` cancels probes
+and uploads, forces submissions onto the offline path and disables Flush. Use
+`skkb.Record.ForceOffline 0` to resume probing on the next tick.
+
+### Venue checklist
+
+- Add `-SKKBMachine=X` to one PC's shortcut and `-SKKBMachine=Y` to the other. Confirm both prefixes
+  and environments in the startup log. Sharing a prefix risks code collisions.
+- Synchronize both PC clocks. The server rejects play times before 2026-07-01 or more than five
+  minutes ahead of its clock.
+- Use the same Windows account throughout the event on each PC. If a machine changes, close the
+  game and copy the entire `%LOCALAPPDATA%\SeikanKyubin\RecordQueue` folder to the replacement
+  under the event account. Keep the original machine prefix.
+- Review `dropped/<request_id>.json` for API rejections such as 400 and 409. It includes
+  `server_error` and `dropped_utc`. Keep the file and match the logged `request_id` and venue code
+  (if issued) against the CMS. An earlier online record may still exist under a different code.
+  Dropped plays are excluded from automatic uploads.
 
 ## Round end
 

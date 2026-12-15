@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Math/RandomStream.h"
+#include "Record/SKKBRecordQueue.h"
 #include "Record/SKKBRecordTransport.h"
 #include "Record/SKKBRecordTypes.h"
 
@@ -18,7 +20,7 @@ public:
 		float ProbeIntervalS = 30.f;
 		float ProbeTimeoutS = 5.f;
 		TCHAR MachinePrefix = TEXT('X');
-		FString QueueRoot;
+		FString QueueRoot; // Empty disables persistence, venue codes and uploads.
 		int32 VenueCodeMaxTries = 1000;
 	};
 
@@ -29,7 +31,8 @@ public:
 		TFunction<FDateTime()> UtcNow;
 	};
 
-	FSKKBRecordClient(const FConfig& Config, TSharedRef<ISKKBRecordTransport> Transport, FClock Clock = {});
+	FSKKBRecordClient(const FConfig& Config, TSharedRef<ISKKBRecordTransport> Transport, FClock Clock = {},
+		FSKKBRecordFileOps FileOps = {});
 	~FSKKBRecordClient();
 	FSKKBRecordClient(const FSKKBRecordClient&) = delete;
 	FSKKBRecordClient& operator=(const FSKKBRecordClient&) = delete;
@@ -44,6 +47,8 @@ public:
 	/** Local UTC minus the server's last Date header, in seconds. Empty until a probe parses one. */
 	TOptional<double> GetClockSkewSeconds() const { return ClockSkew; }
 	void SetForceOffline(bool bForce);
+	void Flush();
+	int32 GetQueuedCount() const;
 	bool IsForceOffline() const { return bForceOffline; }
 	void GetRankings(int32 Offset, int32 Count, TFunction<void(bool, const TArray<FSKKBRankingEntry>&)> OnDone);
 
@@ -70,6 +75,7 @@ private:
 	FSKKBHttpRequest MakeRequest(const TCHAR* Verb, const FString& Path, float TimeoutS) const;
 	int32 Send(const FSKKBHttpRequest& Request, TFunction<void(const FSKKBHttpResult&)> OnDone);
 	void Cancel(int32 Handle);
+	int32 PostScore(const FSKKBPlayData& RecordPlay, float RecordTimeout, TFunction<void(const FSKKBHttpResult&)> RecordDone);
 	void SendSubmit(double Now);
 	void OnSubmitResult(const FSKKBHttpResult& Result);
 	void TickProbe(double Now);
@@ -78,6 +84,12 @@ private:
 	void RecordProbeSkew(double Skew);
 	FRecordSubmit TakeSubmit();
 	void FallBack(TOptional<ESKKBOnlineState> NewState = {});
+	bool IssueCode(FSKKBPlayData& RecordPlay);
+	void FinishSuccess(FSKKBPlayData& RecordPlay, const FString& RecordCode);
+	void DropRejected(const FSKKBPlayData& RecordPlay, const FString& RecordError);
+	void TryStartUpload(bool bTrialOnly);
+	void OnUploadResult(int32 RecordIndex, const FSKKBHttpResult& RecordResult);
+	void CancelUpload();
 	void Publish(const FRecordSubmit& Submission, FSKKBPlayRecord Record);
 	void SetOnlineState(ESKKBOnlineState State);
 	void LogConfigError(const TCHAR* Operation, const FSKKBHttpResult& Result);
@@ -88,6 +100,12 @@ private:
 	FClock Clock;
 	TMap<int32, TSharedPtr<FRecordCallback>> InFlight;
 	TOptional<FRecordSubmit> ActiveSubmit;
+	// ActiveSubmit owns the live submitting play. This list holds recovered and fallen-back plays.
+	TUniquePtr<FSKKBRecordQueue> RecordQueue;
+	TArray<FSKKBPlayData> RecordPending;
+	TSet<FString> RecordIssued;
+	FRandomStream RecordRandom;
+	int32 RecordUploadHandle = 0;
 	uint64 DisplayGeneration = 0;
 	FSKKBPlayRecord LastRecord;
 	ESKKBOnlineState OnlineState = ESKKBOnlineState::Unknown;

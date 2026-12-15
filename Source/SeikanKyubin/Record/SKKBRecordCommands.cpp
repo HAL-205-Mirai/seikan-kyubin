@@ -47,6 +47,35 @@ namespace
 		RecordSub->SubmitScore(RecordScore, RecordCombo);
 	}
 
+	void SKKBRecordFlush(const TArray<FString>&, UWorld* RecordWorld, FOutputDevice& RecordOut)
+	{
+		if (auto* RecordSub = SKKBRecordForWorld(RecordWorld, RecordOut))
+		{
+			RecordSub->Flush();
+		}
+	}
+
+	void SKKBRecordForceOffline(const TArray<FString>& RecordArgs, UWorld* RecordWorld, FOutputDevice& RecordOut)
+	{
+		if (RecordArgs.Num() != 1 || (RecordArgs[0] != TEXT("0") && RecordArgs[0] != TEXT("1")))
+		{
+			RecordOut.Log(TEXT("Usage: skkb.Record.ForceOffline 0|1"));
+			return;
+		}
+		if (auto* RecordSub = SKKBRecordForWorld(RecordWorld, RecordOut))
+		{
+			RecordSub->SetForceOffline(RecordArgs[0] == TEXT("1"));
+		}
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice SKKBRecordFlushCommand(
+		TEXT("skkb.Record.Flush"), TEXT("Try uploading queued plays now."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&SKKBRecordFlush));
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice SKKBRecordForceOfflineCommand(
+		TEXT("skkb.Record.ForceOffline"), TEXT("skkb.Record.ForceOffline 0|1 releases or forces offline mode."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&SKKBRecordForceOffline));
+
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice SKKBRecordStatusCommand(
 		TEXT("skkb.Record.Status"), TEXT("Show the record server configuration and last play."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&SKKBRecordStatus));
