@@ -58,13 +58,24 @@ bool UOrderBoardComponent::Complete(FOrderId OrderId)
 	return true;
 }
 
+bool UOrderBoardComponent::Withdraw(FOrderId OrderId)
+{
+	UDeliveryOrder* Order = FindOrder(OrderId);
+	if (!Order)
+	{
+		return false;
+	}
+	Publish(DeliveryTags::OrderWithdrawn, nullptr, *Order, Order->GetPickupPlace());
+	Orders.Remove(Order);
+	return true;
+}
+
 void UOrderBoardComponent::WithdrawAll()
 {
 	const TArray<TObjectPtr<UDeliveryOrder>> Withdrawn = Orders;
-	for (UDeliveryOrder* Order : Withdrawn)
+	for (const UDeliveryOrder* Order : Withdrawn)
 	{
-		Publish(DeliveryTags::OrderWithdrawn, nullptr, *Order, Order->GetPickupPlace());
-		Orders.Remove(Order);
+		Withdraw(Order->GetId());
 	}
 }
 

@@ -227,7 +227,7 @@ void FSKKBSpeedMeterMotionSpec::Define()
 	{
 		const auto Check = [this](const TCHAR* Label, float Value, int32 Segment, float Fill, bool bBack)
 		{
-			const FSKKBDriftLook Look = SKKBSpeedMeterMotion::DriftLook(Value);
+			const FSKKBRoundLook Look = SKKBSpeedMeterMotion::DriftLook(Value);
 			TestEqual(FString::Printf(TEXT("%s segment"), Label), Look.Segment, Segment);
 			TestEqual(FString::Printf(TEXT("%s fill"), Label), Look.SegmentFill01, Fill, 1e-3f);
 			TestEqual(FString::Printf(TEXT("%s back"), Label), Look.bHasBack, bBack);
@@ -241,6 +241,35 @@ void FSKKBSpeedMeterMotionSpec::Define()
 		Check(TEXT("exactly two thirds"), 2.f / 3.f, 2, 0.f, true);
 		Check(TEXT("below range"), -1.f, 0, 0.f, false);
 		Check(TEXT("above range"), 2.f, 2, 1.f, true);
+	});
+
+	It("splits the speed into the cruise, boost and expressway rounds", [this]()
+	{
+		const auto Check = [this](float SpeedMs, int32 Segment, float Fill, bool bBack, bool bRainbow)
+		{
+			const FSKKBRoundLook Look = SKKBSpeedMeterMotion::DialLook(SpeedMs, 69.f, 127.f, 372.f);
+			const FString Label = FString::Printf(TEXT("%.1f m/s"), SpeedMs);
+			TestEqual(Label + TEXT(" round"), Look.Segment, Segment);
+			TestEqual(Label + TEXT(" fill"), Look.SegmentFill01, Fill, 1e-3f);
+			TestEqual(Label + TEXT(" back"), Look.bHasBack, bBack);
+			TestEqual(Label + TEXT(" rainbow"), Look.bRainbow, bRainbow);
+		};
+		Check(0.f, 0, 0.f, false, false);
+		Check(34.5f, 0, 0.5f, false, false);
+		Check(69.f, 1, 0.f, true, false);
+		Check(98.f, 1, 0.5f, true, false);
+		Check(127.f, 2, 0.f, true, false);
+		Check(249.5f, 2, 0.5f, true, false);
+		Check(372.f, 2, 1.f, true, true);
+		Check(500.f, 2, 1.f, true, true);
+		Check(-5.f, 0, 0.f, false, false);
+	});
+
+	It("starts the dial rainbow at 99 % of the expressway round", [this]()
+	{
+		const float RainbowFromMs = 127.f + (372.f - 127.f) * 0.99f;
+		TestFalse(TEXT("just below"), SKKBSpeedMeterMotion::DialLook(RainbowFromMs - 0.5f, 69.f, 127.f, 372.f).bRainbow);
+		TestTrue(TEXT("at"), SKKBSpeedMeterMotion::DialLook(RainbowFromMs + 0.01f, 69.f, 127.f, 372.f).bRainbow);
 	});
 
 	It("runs the drift rainbow from a displayed value of 0.99", [this]()

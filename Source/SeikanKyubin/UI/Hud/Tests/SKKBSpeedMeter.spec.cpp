@@ -111,6 +111,23 @@ void FSKKBSpeedMeterSpec::Define()
 		ViewModel->SetBurning(true);
 		TestEqual(TEXT("same value, still one"), BurningBroadcasts, 1);
 	});
+
+	It("broadcasts the speed caps only when they change", [this]()
+	{
+		int32 CapBroadcasts = 0;
+		for (const UE::FieldNotification::FFieldId Field : { USKKBSpeedMeterViewModel::FFieldNotificationClassDescriptor::CruiseCapMs,
+			USKKBSpeedMeterViewModel::FFieldNotificationClassDescriptor::BoostCapMs })
+		{
+			ViewModel->AddFieldValueChangedDelegate(Field, INotifyFieldValueChanged::FFieldValueChangedDelegate::CreateLambda(
+				[&CapBroadcasts](UObject*, UE::FieldNotification::FFieldId) { ++CapBroadcasts; }));
+		}
+		ViewModel->SetSpeedCaps(69.f, 127.f);
+		TestEqual(TEXT("cruise"), ViewModel->GetCruiseCapMs(), 69.f);
+		TestEqual(TEXT("boost"), ViewModel->GetBoostCapMs(), 127.f);
+		TestEqual(TEXT("both broadcast"), CapBroadcasts, 2);
+		ViewModel->SetSpeedCaps(69.f, 127.f);
+		TestEqual(TEXT("same caps, no broadcast"), CapBroadcasts, 2);
+	});
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-12-11 01:18\n"
-"PO-Revision-Date: 2026-12-11 01:18\n"
+"POT-Creation-Date: 2026-12-11 01:23\n"
+"PO-Revision-Date: 2026-12-11 01:23\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -692,6 +692,13 @@ msgctxt "UObjectDisplayNames,ESKKBSettleKind"
 msgid "ESKKBSettle Kind"
 msgstr "ESKKBSettle Kind"
 
+#. Key:	SKKBExpresswayTuning:ExitGlideRateMs2
+#. SourceLocation:	Meta-data for key DisplayName of member ExitGlideRateMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member ExitGlideRateMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:ExitGlideRateMs2"
+msgid "Exit Glide Rate Ms 2"
+msgstr "Exit Glide Rate Ms 2"
+
 #. Key:	ExpresswayWarpGateColors
 #. SourceLocation:	Meta-data for key DisplayName of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
 #: Meta-data for key DisplayName of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
@@ -831,13 +838,6 @@ msgstr "Gate B"
 msgctxt "UObjectDisplayNames,SKKBScoreParams:GateDeliveryScoreScale"
 msgid "Gate Delivery Score Scale"
 msgstr "Gate Delivery Score Scale"
-
-#. Key:	SKKBExpresswayTuning:GateExitFadeS
-#. SourceLocation:	Meta-data for key DisplayName of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateExitFadeS"
-msgid "Gate Exit Fade S"
-msgstr "Gate Exit Fade S"
 
 #. Key:	SKKBExpressway:GateFieldRadiusM
 #. SourceLocation:	Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)

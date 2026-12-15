@@ -35,23 +35,23 @@ flow, pull and slide as carried velocities, the hit recovery as a speed override
   full stick beats the pull's capped speed, so holding full stick slides the ship out of the 30 m tube in under a
   second, and a light touch is pulled back to the centre. The slide is a carried velocity (`StrafeAccelMs2`), so
   leaving the corridor is a quick slide rather than a hard turn, and the controls are normal again once out.
-- **Gate exit.** Leaving through a gate's opening keeps the ship's momentum: the flow eases out from the speed it had at
-  the gate, with the same smoothstep as a side exit, over `GateExitFadeS` (default 1 s). At 372 m/s that carries the
-  ship about 186 m past the gate (half the speed times the time) before the flow is gone; it brakes hardest in the
-  middle (about 558 m/s^2) and ends gently. A 0.7 s fade carries it about 130 m. A longer `GateExitFadeS` carries it
-  farther (3 s flies about 558 m, with a peak of about 186 m/s^2); 0 leaves the flow's speed with the ship at once. The
-  expressway then ignores the ship (GateCooldown) until it has left the region, so it cannot be pulled back through the
+- **Exit glide.** Both exits release the flow into the ship's own velocity
+  (`AFlightShipPawn::ReleaseCarryVelocity`): the ship keeps the speed it had, then glides down at `ExitGlideRateMs2`
+  (default 360 m/s^2) to its own top speed as the flight law sees it at that moment: the boost top speed with the
+  afterburner held, the cruise top speed with the trigger only, upgrades included. It stays there while the trigger is
+  held; with the trigger released the usual deceleration takes it on from the top speed. At the defaults a gate exit
+  at 432 m/s (the flow plus a 60 m/s cruise) glides about 250 m in about 1 s. The flight law runs the glide, so the
+  afterburner, the handbrake and the stick work during it.
+- **Gate exit.** Leaving through a gate's opening glides on past the gate (above). The expressway then ignores the ship (GateCooldown) until it has left the region, so it cannot be pulled back through the
   gate it just left; a gate exit has no pull and holds no slide. Which exit it is comes from the ship's path between the
   previous and the current frame: only a path that crosses the gate plane inside the gate's opening (the corridor's
   radius at that end) is a gate exit; a path that crossed the wall first is a side exit, even when the current frame is
   already past the plane.
-- **Side exit.** Leaving the corridor anywhere else eases the flow out from the speed it had when the ship left: a
-  smoothstep curve to zero over `SideExitFadeS` (default 0.7 s). It barely brakes at first (the "thrown out" feel),
-  brakes hardest in the middle (about 797 m/s^2 at the default 372 m/s) and ends gently; the flow carries the ship
-  about 130 m while it does. The pull still acts, so the slide keeps its exit speed while the ship is inside the
-  exited expressway's region: a full-stick slide is thrown clear of the field, and a weak one is pulled back. Once
-  the ship leaves the region (or the fade ends, whichever comes first) the slide eases out too, over a duration
-  chosen so its peak deceleration is `StrafeAccelMs2`. `SideExitFadeS` 0 absorbs the flow at once.
+- **Side exit.** Leaving the corridor anywhere else glides the same way (above). The pull still acts, so the slide
+  keeps its exit speed while the ship is inside the exited expressway's region, for up to `SideExitFadeS` (default
+  0.7 s): a full-stick slide is thrown clear of the field, and a weak one is pulled back. Once the ship leaves the
+  region (or that time runs out, whichever comes first) the slide eases out, over a duration chosen so its peak
+  deceleration is `StrafeAccelMs2`. `SideExitFadeS` 0 eases the slide at once.
 - **Hits.** A hit (a planet, cargo, or the world boundary) while riding, or while any flow or the side exit's slide
   is still running, absorbs the flow, the pull and the slide at once: their velocity stays with the ship as its own,
   the input block lifts, and a speed override brings the ship's own speed down to its flight limit at the half-life
@@ -73,10 +73,10 @@ flow, pull and slide as carried velocities, the hit recovery as a speed override
 | `Free` | No expressway holds the ship. | The rider scans every expressway; the first whose region holds the ship and which the ship approaches takes it. |
 | `Captured` | A field holds the ship, but it is not in the corridor (or its re-entry is locked). | The pull acts while the ship approaches; a side exit's flow ease, slide hold and slide ease keep running from their exit snapshots. |
 | `Riding` | The ship is in the corridor. | The flow accelerates it along the axis and turns the nose toward the flow, capped below full stick; the pull centres it; the stick slides it across the flow (up and down too); the afterburner, handbrake and the stick's turn and pitch are silenced. |
-| `GateCooldown` | The ship left through a gate. | That expressway ignores it (no pull, no capture) until it is outside the region; the flow's gate ease runs down. |
+| `GateCooldown` | The ship left through a gate. | That expressway ignores it (no pull, no capture) until it is outside the region; the exit glide runs on. |
 
-The flow is one of `None`, `Ride`, `GateFade` or `SideFade` (the last two: a smoothstep ease from the exit speed to
-zero, over `GateExitFadeS` or `SideExitFadeS`). A hit clears it to `None` and starts the recovery.
+The flow is one of `None`, `Ride`, `GateFade` or `SideFade` (the last two: the exit glide, from the release until the
+ship's own speed is down to its top speed). A hit clears it to `None` and starts the recovery.
 
 Frame order, on the ship and the rider (the ship's own tick is in `Plugins/FlightControl/README.md`):
 
@@ -105,7 +105,7 @@ Frame order, on the ship and the rider (the ship's own tick is in `Plugins/Fligh
 
 When the rider's component ends while the ship lives on, it clears everything it set (the carries, the speed override,
 the align push and the input block) before it unbinds. A hit that lands in the same frame in which another expressway
-captures a ship that is still easing out of the first one keeps the fade's recorded half-life, and the re-entry lock
+captures a ship that is still gliding out of the first one keeps the glide's recorded half-life, and the re-entry lock
 stays with the expressway whose flow was absorbed, not the one that has just captured the ship.
 
 Because physics is asynchronous, a carried velocity that is cleared on the game thread can still be flown by the
@@ -172,8 +172,8 @@ defaults; `SKKBExpresswayTuningDefaults` pins them.
 | `AlignFullErrorDeg` | deg | 10 | The nose's angle off the flow at which the push is full: smaller snaps the nose back harder, larger pushes gently over a wider error. |
 | `StrafeSpeedMs` | m/s | 100 | The slide across the flow at full stick: larger slides the ship out of the corridor faster, and a lighter stick beats the pull. |
 | `StrafeAccelMs2` | m/s^2 | 120 | How fast the slide starts and stops: larger is a snappier, twitchier slide, smaller glides into and out of it. |
-| `GateExitFadeS` | s | 1 | The gate exit's flow ease is longer and the ship carries on farther into what lies past the gate (half the flow speed times this time: about 186 m at 372 m/s over the 1 s default; 0.7 s is about 130 m and 3 s is about 558 m). 0 leaves the flow's speed with the ship at once (see R5). |
-| `SideExitFadeS` | s | 0.7 | The side exit's flow ease is longer and the ship is thrown farther (half the flow speed times this time: about 130 m at 372 m/s); it also caps the slide's hold, which lasts until the ship leaves the region or this time runs out. 0 does not hold the slide and absorbs the flow at once. |
+| `ExitGlideRateMs2` | m/s^2 | 360 | Lower: both exits glide farther before the ship is down to its own top speed (about 250 m past a gate at the default; 180 is about 500 m). Below the ship's own deceleration it reads as that deceleration. |
+| `SideExitFadeS` | s | 0.7 | The slide's hold after a side exit lasts longer: it holds until the ship leaves the region or this time runs out. 0 does not hold the slide. |
 | `HitRecoveryHalfLifeS` | s | 0.3 | The hit's speed recovery lingers longer; the ship flies farther before its own speed is back to its flight limit. 0 or below reads as 0.01 s. |
 
 For a different feel on one expressway, duplicate `DA_ExpresswayTuning`, edit the copy, and assign it to that
@@ -336,10 +336,9 @@ split into ring and radar parts at their pivots, glow material slots separated);
   five shape numbers (`GateRadiusM`, `GateFieldRadiusM`, `FunnelLengthM`, `TubeRadiusM`, `TubeFieldRadiusM`) are on the
   actor too, in the `Expressway|Shape` category of its Details panel; changing them changes only that expressway. The
   whole look follows in the editor; in play it is placed again from the live numbers.
-- Keep each gate **150-200 m outside the outermost orbit** of its system. A gate exit carries the flow on a little:
-  about 186 m at the defaults (372 m/s over `GateExitFadeS` 1 s), plus whatever speed the ship has of its own; the
-  ship then flies on under its own power. Check what lies on the lane behind each gate; a longer `GateExitFadeS`
-  carries it farther (3 s is about 558 m), a shorter one stops it sooner.
+- Keep each gate **150-200 m outside the outermost orbit** of its system. A gate exit glides on a little: about 250 m
+  at the defaults before the ship is down to its own top speed, where it flies on under its own power. Check what lies
+  on the lane behind each gate; a lower `ExitGlideRateMs2` carries it farther, a higher one stops it sooner.
 - Keep the axis within **60 degrees of horizontal** (the ship's maximum pitch is 70 degrees).
 - `skkb.Expressway.Show 1` draws the gates (yellow), the two fields (green), the axis (grey) and the funnel rings
   (cyan) while playing. `0` hides them. Development builds only; Shipping has no drawing.
@@ -352,9 +351,9 @@ split into ring and radar parts at their pivots, glow material slots separated);
 
 ## Known transients
 
-- **R5: a zero gate exit fade.** `GateExitFadeS` at 0 clears the flow the moment the ship crosses the gate. The
-  ship keeps its velocity and slows down by its own flight law (and its trigger). That is a documented degrade, not
-  an ease; `SideExitFadeS` 0 does the same at the side. A hit recovery's half-life of 0 or below reads as 0.01 s.
+- **R5: a zero exit glide rate.** `ExitGlideRateMs2` at 0 releases the flow with no glide: the ship keeps its
+  velocity and slows down by its own `Deceleration` (and its trigger). A hit recovery's half-life of 0 or below reads
+  as 0.01 s.
 - **R6: a running drift boost.** A drift boost already running when the ship enters an expressway is not
   cancelled. The ship's own speed may briefly reach 120 m/s (the drift's boost cap), so the total can be about
   490 m/s instead of 432. The expressway does not fight it.

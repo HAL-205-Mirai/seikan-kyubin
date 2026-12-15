@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-12-11 01:18\n"
-"PO-Revision-Date: 2026-12-11 01:18\n"
+"POT-Creation-Date: 2026-12-11 01:23\n"
+"PO-Revision-Date: 2026-12-11 01:23\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -692,6 +692,13 @@ msgctxt "UObjectDisplayNames,ESKKBSettleKind"
 msgid "ESKKBSettle Kind"
 msgstr "コンボ確定の理由"
 
+#. Key:	SKKBExpresswayTuning:ExitGlideRateMs2
+#. SourceLocation:	Meta-data for key DisplayName of member ExitGlideRateMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key DisplayName of member ExitGlideRateMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:ExitGlideRateMs2"
+msgid "Exit Glide Rate Ms 2"
+msgstr "出口の減速率"
+
 #. Key:	ExpresswayWarpGateColors
 #. SourceLocation:	Meta-data for key DisplayName of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
 #: Meta-data for key DisplayName of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
@@ -831,13 +838,6 @@ msgstr "ゲート B"
 msgctxt "UObjectDisplayNames,SKKBScoreParams:GateDeliveryScoreScale"
 msgid "Gate Delivery Score Scale"
 msgstr ""
-
-#. Key:	SKKBExpresswayTuning:GateExitFadeS
-#. SourceLocation:	Meta-data for key DisplayName of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key DisplayName of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:GateExitFadeS"
-msgid "Gate Exit Fade S"
-msgstr "ゲート出口の減速時間"
 
 #. Key:	SKKBExpressway:GateFieldRadiusM
 #. SourceLocation:	Meta-data for key DisplayName of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1250,7 +1250,7 @@ msgstr "外殻の線 B"
 #: Meta-data for key DisplayName of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectDisplayNames,SKKBExpresswayTuning:SideExitFadeS"
 msgid "Side Exit Fade S"
-msgstr "横抜けの減速時間"
+msgstr "横抜けの横滑り保持時間"
 
 #. Key:	SKKBExpressway
 #. SourceLocation:	Meta-data for key DisplayName of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)

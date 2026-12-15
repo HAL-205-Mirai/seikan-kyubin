@@ -13,6 +13,8 @@ class UOrderBoardComponent;
 class UOrderDirectorComponent;
 class UOrderRuleComponent;
 class USKKBBgmComponent;
+class USKKBProgressionComponent;
+class USKKBRewardFxComponent;
 class USKKBRoundSfxComponent;
 class USlowMotionComponent;
 class USpecialCargoRunComponent;
@@ -37,6 +39,8 @@ public:
 	USlowMotionComponent* GetSlowMotion() const { return SlowMotion; }
 	UOrderRuleComponent* GetOrderRules() const { return OrderRules; }
 	UGameRoundClockComponent* GetGameRoundClock() const { return GameRoundClock; }
+	USKKBProgressionComponent* GetProgression() const { return Progression; }
+	USKKBRewardFxComponent* GetRewardFx() const { return RewardFx; }
 
 	/**
 	 * Ends what the last round left and waits for the next BeginRound: the player's ship back at its spawn with its
@@ -96,6 +100,12 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TObjectPtr<UOrderRuleComponent> OrderRules;
+
+	UPROPERTY(VisibleAnywhere, Category = "Progression")
+	TObjectPtr<USKKBProgressionComponent> Progression;
+
+	UPROPERTY(VisibleAnywhere, Category = "Progression")
+	TObjectPtr<USKKBRewardFxComponent> RewardFx;
 
 	UPROPERTY(VisibleAnywhere, Category = "Audio")
 	TObjectPtr<USKKBBgmComponent> Bgm;

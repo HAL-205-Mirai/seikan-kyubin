@@ -222,6 +222,15 @@ void APlanet::PlayImpulse(const FVector& HitDirection)
 	}), Tuning.ImpulseDurationS, false);
 }
 
+void APlanet::StopImpulse()
+{
+	ImpulseShell->SetVisibility(false);
+	if (const UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ImpulseHideTimer);
+	}
+}
+
 TArray<FPropertyTextFName> APlanet::GetVisualIdOptions() const
 {
 	return VisualDefinition ? VisualDefinition->GetVisualIdOptions() : TArray<FPropertyTextFName>();

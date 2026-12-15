@@ -3,24 +3,6 @@
 #include "Misc/DataValidation.h"
 #include "Stellar/StellarSystemDefinition.h"
 
-FString PlanetAttributeDebug::Label(EPlanetColour Colour, int32 Satisfaction, int32 Target)
-{
-	const TCHAR* Letter = TEXT("?");
-	switch (Colour)
-	{
-	case EPlanetColour::Red: Letter = TEXT("R"); break;
-	case EPlanetColour::Green: Letter = TEXT("G"); break;
-	case EPlanetColour::Blue: Letter = TEXT("B"); break;
-	default: break;
-	}
-	return FString::Printf(TEXT("%s %d/%d"), Letter, Satisfaction, Target);
-}
-
-bool PlanetAttributeDebug::IsWithinTextRange(const FVector& ViewerLocation, const FVector& PlanetCentre, double BodyRadiusCm, double RangeM)
-{
-	return FVector::Dist(ViewerLocation, PlanetCentre) - BodyRadiusCm <= RangeM * 100.0;
-}
-
 const FPlanetAttributes* UPlanetAttributeDefinition::FindAttributes(FName PlanetId) const
 {
 	return Planets.FindByPredicate([PlanetId](const FPlanetAttributes& Row) { return Row.PlanetId == PlanetId; });

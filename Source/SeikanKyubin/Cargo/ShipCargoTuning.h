@@ -14,6 +14,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hold", meta = (ClampMin = "1", ClampMax = "60"))
 	int32 Capacity = 5;
 
+	/** The share of the capacity one cargo colour may fill, rounded down and at least 1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hold", meta = (ClampMin = "0.01", ClampMax = "1"))
+	float MaxColourShare = 0.4f;
+
 	/** Clamped to 0..Capacity when play begins. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hold", meta = (ClampMin = "0", ClampMax = "60"))
 	int32 InitialCount = 0;

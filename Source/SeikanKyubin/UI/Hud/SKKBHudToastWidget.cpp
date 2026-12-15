@@ -2,8 +2,10 @@
 
 #include "Audio/SKKBHudSfx.h"
 #include "Components/Image.h"
-#include "Components/TextBlock.h"
 #include "HAL/IConsoleManager.h"
+#include "UI/Box/SKKBBox.h"
+#include "UI/Style/SKKBRichText.h"
+#include "UI/Style/SKKBStyleProfile.h"
 
 namespace
 {
@@ -12,6 +14,15 @@ namespace
 		1.f,
 		TEXT("Scales the toast's clock, for capturing its motion frame by frame (0.1 = ten times slower)."),
 		ECVF_Cheat);
+}
+
+void USKKBHudToastCardWidget::NativePreConstruct()
+{
+	Super::NativePreConstruct();
+	if (Image_Icon && Box)
+	{
+		Image_Icon->SetRenderShear(FVector2D(Box->Look.GetEffectiveSlantDeg(USKKBStyleProfile::Get().Shape.SlantDeg), 0.));
+	}
 }
 
 void USKKBHudToastCardWidget::ShowMessage(const FSKKBHudToastMessage& Message)

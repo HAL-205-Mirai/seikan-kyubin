@@ -451,6 +451,10 @@ private:
 	/** Hands every free cargo inside PickupSphere to the cargo ring, until the ring is full. */
 	void PickUpCargoInSphere();
 
+	/** Takes the round's speed and turn upgrades from the game state's progression. */
+	void ApplyProgression();
+	TWeakObjectPtr<class USKKBProgressionComponent> Progression;
+
 #if !UE_BUILD_SHIPPING
 	/** Debug keys: '=' adds one cargo, '-' removes the last one. */
 	void DebugAddCargo();

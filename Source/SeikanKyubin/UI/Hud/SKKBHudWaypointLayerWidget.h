@@ -10,6 +10,12 @@ class USKKBHudWaypointRanges;
 class USKKBHudWaypointWidget;
 class UWidget;
 
+namespace SKKBHudWaypoint
+{
+	/** The bounding boxes of the visible widgets in the local space of LayerGeometry. */
+	SEIKANKYUBIN_API TArray<FBox2D> VisibleRectsInLayer(TConstArrayView<TWeakObjectPtr<UWidget>> Widgets, const FGeometry& LayerGeometry);
+}
+
 /** A full-screen layer of waypoint markers above the planets of the current stops. It reads the world and ticks itself. */
 UCLASS(Abstract)
 class SEIKANKYUBIN_API USKKBHudWaypointLayerWidget : public UUserWidget
@@ -62,9 +68,6 @@ private:
 	 * expressway entry the trip there starts with. None without a ship, a game state or a camera.
 	 */
 	TArray<FSKKBHudWaypointTarget> CollectTargets(const FVector2D& LayerSize) const;
-
-	/** The bounding boxes of the visible avoided widgets in this layer's local space. */
-	TArray<FBox2D> CollectAvoidRects(const FGeometry& MyGeometry) const;
 
 	USKKBHudWaypointWidget* MarkerWidgetAt(int32 Index);
 

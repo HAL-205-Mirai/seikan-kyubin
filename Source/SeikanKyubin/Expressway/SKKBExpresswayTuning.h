@@ -72,11 +72,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Flow", meta = (ClampMin = "0"))
 	float StrafeAccelMs2 = 120.f;
 
-	/** How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly: the default 1 s carries it about 186 m past the gate at 372 m/s and brakes hardest at about 558 m/s^2; 0.7 s carries it about 130 m and 3 s about 558 m. 0 does not slow it: the flow's speed stays with the ship at once. */
+	/** How fast the ship slows after leaving the tube, through a gate or the side, m/s^2. The flow's speed stays with the ship and glides down to the ship's own top speed (its boost top speed with the afterburner held, upgrades included), where it stays while the trigger is held. The default 360 carries the ship about 250 m past a gate in about 1 s; lowering it carries the ship farther. Below the ship's own deceleration it reads as that deceleration. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0"))
-	float GateExitFadeS = 1.f;
+	float ExitGlideRateMs2 = 360.f;
 
-	/** How long the flow takes to ease to a stop after leaving the tube sideways, s. The default 0.7 s throws the ship about 130 m at the flow's top speed; a longer time throws it farther. It also caps how long the slide keeps its exit speed inside the exited region; 0 does not hold the slide, and the flow's speed stays with the ship at once. */
+	/** How long the slide keeps its exit speed after leaving the tube sideways, at most, s: it holds while the ship is still in the exited region, then eases out. 0 does not hold the slide. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Exit", meta = (ClampMin = "0"))
 	float SideExitFadeS = 0.7f;
 

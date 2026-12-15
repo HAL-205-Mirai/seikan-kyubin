@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-11 01:18\n"
-"PO-Revision-Date: 2026-12-11 01:18\n"
+"POT-Creation-Date: 2026-12-11 01:23\n"
+"PO-Revision-Date: 2026-12-11 01:23\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -615,6 +615,13 @@ msgctxt "UObjectToolTips,ESKKBSettleKind"
 msgid "Why a combo was settled."
 msgstr "コンボが確定した理由。"
 
+#. Key:	SKKBExpresswayTuning:ExitGlideRateMs2
+#. SourceLocation:	Meta-data for key ToolTip of member ExitGlideRateMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+#: Meta-data for key ToolTip of member ExitGlideRateMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
+msgctxt "UObjectToolTips,SKKBExpresswayTuning:ExitGlideRateMs2"
+msgid "How fast the ship slows after leaving the tube, through a gate or the side, m/s^2. The flow's speed stays with the ship and glides down to the ship's own top speed (its boost top speed with the afterburner held, upgrades included), where it stays while the trigger is held. The default 360 carries the ship about 250 m past a gate in about 1 s; lowering it carries the ship farther. Below the ship's own deceleration it reads as that deceleration."
+msgstr "チューブを抜けた後（ゲートからでも横からでも）、船が減速する速さ（m/s^2）。流れの速度はそのまま船に残り、船自身の最高速度（アフターバーナー中はブースト時の最高速度、アップグレード込み）まで滑らかに下がり、トリガーを引いている間はその速度を保ちます。既定の 360 ではゲートの先へ約 1 秒で約 250 m 進みます。小さくするとさらに遠くまで進みます。船自身の減速度より小さい値は、その減速度として扱われます。"
+
 #. Key:	ExpresswayWarpGateColors
 #. SourceLocation:	Meta-data for key ToolTip of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
 #: Meta-data for key ToolTip of member ExpresswayWarpGateColors in None (type: ScriptStruct, owner: ExpresswayWarpGateColors)
@@ -747,13 +754,6 @@ msgstr "アクター自身の座標系で、トンネルの奥の端にあたる
 msgctxt "UObjectToolTips,SKKBScoreParams:GateDeliveryScoreScale"
 msgid "Multiplies the base points for a delivery completed by a gate shot."
 msgstr ""
-
-#. Key:	SKKBExpresswayTuning:GateExitFadeS
-#. SourceLocation:	Meta-data for key ToolTip of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-#: Meta-data for key ToolTip of member GateExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
-msgctxt "UObjectToolTips,SKKBExpresswayTuning:GateExitFadeS"
-msgid "How long the flow takes to ease to a stop after leaving the tube through a gate, s. The ship keeps the flow's speed at the gate and slows smoothly: the default 1 s carries it about 186 m past the gate at 372 m/s and brakes hardest at about 558 m/s^2; 0.7 s carries it about 130 m and 3 s about 558 m. 0 does not slow it: the flow's speed stays with the ship at once."
-msgstr "ゲートから抜けた後、流れがなめらかに止まるまでの時間（秒）。ゲートを抜けた時点の流れの速度を保ったままなめらかに減速します。既定の 1 秒では 372 m/s でゲートの先へ約 186 m 進み、最大の減速は約 558 m/s^2 です。0.7 秒では約 130 m、3 秒では約 558 m 進みます。0 では減速せず、流れの速度はそのまま船の速度になります。"
 
 #. Key:	SKKBExpressway:GateFieldRadiusM
 #. SourceLocation:	Meta-data for key ToolTip of member GateFieldRadiusM in SKKBExpressway (type: FloatProperty, owner: SKKBExpressway)
@@ -1137,8 +1137,8 @@ msgstr "外殻の線の 2 つ目の色。"
 #. SourceLocation:	Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 #: Meta-data for key ToolTip of member SideExitFadeS in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)
 msgctxt "UObjectToolTips,SKKBExpresswayTuning:SideExitFadeS"
-msgid "How long the flow takes to ease to a stop after leaving the tube sideways, s. The default 0.7 s throws the ship about 130 m at the flow's top speed; a longer time throws it farther. It also caps how long the slide keeps its exit speed inside the exited region; 0 does not hold the slide, and the flow's speed stays with the ship at once."
-msgstr "横から抜けた後、流れがなめらかに止まるまでの時間（秒）。既定の 0.7 秒では流れの最高速度で約 130 m 飛ばされ、大きくするとさらに遠くまで飛ばされます。抜けた高速道の範囲内にいる間、横滑りが出たときの速度を保つ時間の上限にもなります。0 では横滑りを保たず、流れの速度はそのまま船の速度になります。"
+msgid "How long the slide keeps its exit speed after leaving the tube sideways, at most, s: it holds while the ship is still in the exited region, then eases out. 0 does not hold the slide."
+msgstr "横から抜けた後、横滑りが抜けたときの速度を保つ最長の時間（秒）。抜けた高速道の範囲内にいる間は保ち、その後なめらかに止まります。0 では横滑りを保ちません。"
 
 #. Key:	SKKBExpressway
 #. SourceLocation:	Meta-data for key ToolTip of member SKKBExpressway in None (type: Class, owner: SKKBExpressway)

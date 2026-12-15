@@ -30,6 +30,8 @@ BEGIN_DEFINE_SPEC(FCargoRingSpec, "SKKB.Cargo.Ring",
 		UShipCargoTuning* Tuning = NewObject<UShipCargoTuning>();
 		Tuning->InitialCount = InitialCount;
 		Tuning->Capacity = Capacity;
+		// The "colour share" specs set the share; the rest fill the ring with one colour.
+		Tuning->MaxColourShare = 1.f;
 		return Tuning;
 	}
 
@@ -340,6 +342,18 @@ void FCargoRingSpec::Define()
 			TestEqual(TEXT("added"), Ring->AddCargo(1), 1);
 		});
 
+		It("takes an upgraded capacity over the tuning's, and 0 goes back to it", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(0, 3);
+			Ring->SetUpgradedCapacity(6);
+			TestEqual(TEXT("upgraded"), Ring->GetCapacity(), 6);
+			TestEqual(TEXT("added"), Ring->AddCargo(10), 6);
+			Ring->SetUpgradedCapacity(0);
+			TestEqual(TEXT("back to the tuning"), Ring->GetCapacity(), 3);
+			TestEqual(TEXT("the held cargo stay"), Ring->GetHeldCount(), 6);
+			TestTrue(TEXT("full"), Ring->IsFull());
+		});
+
 		It("the saved ring Blueprint keeps the game's numbers", [this]()
 		{
 			const UClass* RingClass = LoadClass<ACargoRing>(nullptr, TEXT("/Game/Cargo/BP_SaturnRing.BP_SaturnRing_C"));
@@ -542,6 +556,41 @@ void FCargoRingSpec::Define()
 				Ring->StepRing(0.02f);
 			}
 			TestEqual(TEXT("edge"), GetEdgeCm(Ring, 29), UE_TWO_PI * Ring->InnerRadiusCm / 30.0 * Ring->FillRatio, 0.01);
+		});
+
+		It("stops shrinking past ShrinkStopCount and grows the ring thicker instead", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(0, 200);
+			Ring->ShrinkStopCount = 30;
+			Ring->ThicknessPerExtraRingCm = 40.f;
+			Ring->AddCargo(90);
+			FinishRespace(Ring);
+			TestEqual(TEXT("the size at 30 cargo"), GetEdgeCm(Ring, 0), UE_TWO_PI * Ring->InnerRadiusCm / 30.0 * Ring->FillRatio, 0.01);
+
+			// 90 / 30 - 1 = 2 extra rings of 40 cm: the height range (0 to 0) widens to -40 to 40.
+			double LowestCm = TNumericLimits<double>::Max();
+			double HighestCm = TNumericLimits<double>::Lowest();
+			for (int32 Index = 0; Index < Ring->GetHeldCount(); ++Index)
+			{
+				const double HeightCm = GetPlaceOnRing(Ring, Index).Z;
+				LowestCm = FMath::Min(LowestCm, HeightCm);
+				HighestCm = FMath::Max(HighestCm, HeightCm);
+			}
+			TestTrue(FString::Printf(TEXT("inside -40 to 40: %.2f to %.2f"), LowestCm, HighestCm), LowestCm >= -40.01 && HighestCm <= 40.01);
+			TestTrue(FString::Printf(TEXT("spread over the thickness: %.2f to %.2f"), LowestCm, HighestCm), HighestCm - LowestCm > 60.0);
+		});
+
+		It("keeps a ring at ShrinkStopCount flat", [this]()
+		{
+			ACargoRing* Ring = SpawnRing(0, 200);
+			Ring->ShrinkStopCount = 30;
+			Ring->ThicknessPerExtraRingCm = 40.f;
+			Ring->AddCargo(30);
+			FinishRespace(Ring);
+			for (int32 Index = 0; Index < Ring->GetHeldCount(); ++Index)
+			{
+				TestEqual(TEXT("height"), GetPlaceOnRing(Ring, Index).Z, 0.0, 0.01);
+			}
 		});
 	});
 
@@ -977,6 +1026,61 @@ void FCargoRingSpec::Define()
 			TestTrue(TEXT("full"), Ring->IsFull());
 			TestFalse(TEXT("refused"), Ring->PickUp(MakeFreePickup(FVector(3000.0, 0.0, 0.0))));
 			TestEqual(TEXT("held"), Ring->GetHeldCount(), 5);
+		});
+	});
+
+	Describe("colour share", [this]()
+	{
+		auto SpawnSharedRing = [this](const int32 Capacity)
+		{
+			ACargoRing* Ring = SpawnRing(0, Capacity);
+			Ring->Tuning->MaxColourShare = 0.4f;
+			return Ring;
+		};
+		auto PickUpColour = [this](ACargoRing* Ring, const EPlanetColour Colour)
+		{
+			return Ring->PickUp(MakeFreePickup(FVector(3000.0, 0.0, 0.0), NewKind(FLinearColor::White, Colour)));
+		};
+
+		It("caps one colour at 2/5 of the capacity and still takes the other colours", [this, SpawnSharedRing, PickUpColour]()
+		{
+			ACargoRing* Ring = SpawnSharedRing(5);
+			TestEqual(TEXT("colour capacity"), Ring->GetColourCapacity(), 2);
+			TestTrue(TEXT("first red"), PickUpColour(Ring, EPlanetColour::Red));
+			TestTrue(TEXT("second red"), PickUpColour(Ring, EPlanetColour::Red));
+			TestFalse(TEXT("third red refused"), PickUpColour(Ring, EPlanetColour::Red));
+			TestFalse(TEXT("red is full"), Ring->CanTake(EPlanetColour::Red));
+			TestFalse(TEXT("the ring is not full"), Ring->IsFull());
+			TestTrue(TEXT("green taken"), PickUpColour(Ring, EPlanetColour::Green));
+			TestEqual(TEXT("held red"), Ring->GetHeldCountOf(EPlanetColour::Red), 2);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 3);
+		});
+
+		It("still stops a mixed ring at the capacity", [this, SpawnSharedRing, PickUpColour]()
+		{
+			ACargoRing* Ring = SpawnSharedRing(5);
+			for (const EPlanetColour Colour : { EPlanetColour::Red, EPlanetColour::Red, EPlanetColour::Green, EPlanetColour::Green, EPlanetColour::Blue })
+			{
+				PickUpColour(Ring, Colour);
+			}
+			TestTrue(TEXT("full"), Ring->IsFull());
+			TestFalse(TEXT("blue refused"), PickUpColour(Ring, EPlanetColour::Blue));
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 5);
+		});
+
+		It("rounds the colour capacity down, never below 1, and follows the upgraded capacity", [this, SpawnSharedRing]()
+		{
+			TestEqual(TEXT("capacity 2"), SpawnSharedRing(2)->GetColourCapacity(), 1);
+			ACargoRing* Ring = SpawnSharedRing(5);
+			Ring->SetUpgradedCapacity(90);
+			TestEqual(TEXT("upgraded to 90"), Ring->GetColourCapacity(), 36);
+		});
+
+		It("adds the default look only up to its colour's capacity", [this, SpawnSharedRing]()
+		{
+			ACargoRing* Ring = SpawnSharedRing(5);
+			TestEqual(TEXT("added"), Ring->AddCargo(5), 2);
+			TestEqual(TEXT("held"), Ring->GetHeldCount(), 2);
 		});
 	});
 

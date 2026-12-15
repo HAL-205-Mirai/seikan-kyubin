@@ -35,6 +35,13 @@ struct FLIGHTCORE_API FFlightDriftState
 	/** The charge level the last boost was granted with; 0 before the first. */
 	int32 LastBoostLevel = 0;
 
+	/**
+	 * A released carry's glide, m/s^2: while it is above 0 and the speed is above the cap, the speed falls to the cap at
+	 * max(this, Deceleration) with or without thrust. Back to 0 once the speed is at or below the cap, under a speed
+	 * hold, or in the backward split.
+	 */
+	float OverCapGlideRateMs2 = 0.f;
+
 	/** Back to all zero / false (respawning, ResetTo): it clears the counters too. */
 	void Reset();
 };

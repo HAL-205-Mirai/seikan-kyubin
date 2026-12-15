@@ -222,7 +222,7 @@ namespace
 		{ TEXT("AlignFullErrorDeg"), TEXT("Flow"), nullptr },
 		{ TEXT("StrafeSpeedMs"), TEXT("Flow"), nullptr },
 		{ TEXT("StrafeAccelMs2"), TEXT("Flow"), nullptr },
-		{ TEXT("GateExitFadeS"), TEXT("Exit"), nullptr },
+		{ TEXT("ExitGlideRateMs2"), TEXT("Exit"), nullptr },
 		{ TEXT("SideExitFadeS"), TEXT("Exit"), nullptr },
 		{ TEXT("HitRecoveryHalfLifeS"), TEXT("Exit"), nullptr },
 	};

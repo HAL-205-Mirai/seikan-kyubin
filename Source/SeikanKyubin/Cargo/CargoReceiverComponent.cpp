@@ -28,6 +28,7 @@ bool UCargoReceiverComponent::TryReserve()
 void UCargoReceiverComponent::Receive(const FVector& HitDirection)
 {
 	InFlight = FMath::Max(InFlight - 1, 0);
+	const bool bWasBelowTarget = Satisfaction < SatisfactionTarget;
 	Satisfaction = FMath::Min(Satisfaction + 1, SatisfactionTarget);
 	OnCargoReceived.Broadcast(HitDirection);
 	if (const UWorld* World = GetWorld())
@@ -35,6 +36,10 @@ void UCargoReceiverComponent::Receive(const FVector& HitDirection)
 		if (UCargoReceiverSubsystem* Subsystem = World->GetSubsystem<UCargoReceiverSubsystem>())
 		{
 			Subsystem->OnAnyCargoReceived.Broadcast(*this, HitDirection);
+			if (bWasBelowTarget && Satisfaction == SatisfactionTarget)
+			{
+				Subsystem->OnAnyReceiverSatisfied.Broadcast(*this);
+			}
 		}
 	}
 }

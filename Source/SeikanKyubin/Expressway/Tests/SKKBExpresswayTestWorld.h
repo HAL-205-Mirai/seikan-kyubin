@@ -65,7 +65,7 @@ namespace SKKBExpresswayTest
 		float AlignFullErrorDeg = 10.f;
 		float StrafeSpeedMs = 100.f;
 		float StrafeAccelMs2 = 120.f;
-		float GateExitFadeS = 3.f;
+		float ExitGlideRateMs2 = 360.f;
 		float SideExitFadeS = 3.f;
 		float HitRecoveryHalfLifeS = 0.3f;
 	};
@@ -95,7 +95,7 @@ namespace SKKBExpresswayTest
 		Tuning->AlignFullErrorDeg = TestFeel.AlignFullErrorDeg;
 		Tuning->StrafeSpeedMs = TestFeel.StrafeSpeedMs;
 		Tuning->StrafeAccelMs2 = TestFeel.StrafeAccelMs2;
-		Tuning->GateExitFadeS = TestFeel.GateExitFadeS;
+		Tuning->ExitGlideRateMs2 = TestFeel.ExitGlideRateMs2;
 		Tuning->SideExitFadeS = TestFeel.SideExitFadeS;
 		Tuning->HitRecoveryHalfLifeS = TestFeel.HitRecoveryHalfLifeS;
 		if (FRichCurve* const PullCurve = Tuning->PullCurve.GetRichCurve())

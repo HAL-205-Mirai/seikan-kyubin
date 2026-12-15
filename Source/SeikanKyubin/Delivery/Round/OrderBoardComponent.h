@@ -27,6 +27,8 @@ public:
 	bool TryPickup(FOrderId OrderId, APawn* Ship);
 	bool ReturnToOffered(FOrderId OrderId, APawn* Ship);
 	bool Complete(FOrderId OrderId);
+	/** Takes one order off the board, publishing Order.Withdrawn while it is still on the board; false for an unknown id. */
+	bool Withdraw(FOrderId OrderId);
 	/** Takes every order off the board, publishing Order.Withdrawn for each while it is still on the board. */
 	void WithdrawAll();
 

@@ -16,6 +16,11 @@ public:
 	void SetBoostEnergy01(float Energy01);
 	void SetDrift01(float InDrift01);
 	void SetBurning(bool bInBurning);
+	/** The ship's top speed and boost cap: the ends of the dial's first two rounds. */
+	void SetSpeedCaps(float InCruiseCapMs, float InBoostCapMs);
+
+	float GetCruiseCapMs() const { return CruiseCapMs; }
+	float GetBoostCapMs() const { return BoostCapMs; }
 
 	FText GetSpeedText() const { return SpeedText; }
 	float GetSpeedMs() const { return SpeedMs; }
@@ -38,6 +43,12 @@ private:
 
 	UPROPERTY(BlueprintReadOnly, FieldNotify, meta=(AllowPrivateAccess="true"))
 	bool bBurning = false;
+
+	UPROPERTY(BlueprintReadOnly, FieldNotify, meta=(AllowPrivateAccess="true"))
+	float CruiseCapMs = 60.f;
+
+	UPROPERTY(BlueprintReadOnly, FieldNotify, meta=(AllowPrivateAccess="true"))
+	float BoostCapMs = 100.f;
 
 	int32 LastShownSpeed = INDEX_NONE;
 };

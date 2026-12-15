@@ -111,6 +111,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Size", meta = (ClampMin = "0.01", ClampMax = "1"))
 	float FillRatio = 0.8f;
 
+	/** Past this many held cargo, the cargo keep their size and the ring grows thicker instead, like an asteroid belt. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Size", meta = (ClampMin = "1"))
+	int32 ShrinkStopCount = 60;
+
+	/** Added to HeightRangeCm for each further ShrinkStopCount cargo held. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cargo|Ring|Size", meta = (ClampMin = "0", Units = "cm"))
+	float ThicknessPerExtraRingCm = 30.f;
+
 	/**
 	 * How fast the ring's centre swings back to its attach point, as on a damped spring hung from the ship. The centre
 	 * keeps its own velocity when the ship's changes: it falls behind a ship that speeds up, runs ahead of one that
@@ -148,7 +156,7 @@ public:
 	 */
 	bool TryLaunchAt(UCargoReceiverComponent& Receiver);
 
-	/** Adds up to Count cargo, never past Capacity; returns how many were added. */
+	/** Adds up to Count cargo of the default look, never past Capacity or its colour's capacity; returns how many were added. */
 	UFUNCTION(BlueprintCallable, Category = "Cargo|Ring")
 	int32 AddCargo(int32 Count = 1);
 
@@ -159,7 +167,7 @@ public:
 	/**
 	 * Takes a cargo onto the ring: it joins after the last cargo of its definition, or as the last slot, and blends
 	 * from where its mesh is over PickupBlendS, while the ring keeps spinning. False, and nothing changed, when the ring
-	 * is full or locked, or the round is out of play.
+	 * or the cargo's colour share is full, or the ring is locked, or the round is out of play.
 	 */
 	bool PickUp(const FCargoPickup& Pickup);
 
@@ -198,10 +206,23 @@ public:
 	int32 GetHeldCount() const { return Slots.Num(); }
 
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
-	int32 GetCapacity() const { return GetTuning().Capacity; }
+	int32 GetCapacity() const { return UpgradedCapacity > 0 ? UpgradedCapacity : GetTuning().Capacity; }
+
+	/** Replaces the tuning's Capacity (the ship's PickupRange upgrade); 0 goes back to it. Held cargo past it stay. */
+	void SetUpgradedCapacity(int32 InCapacity) { UpgradedCapacity = InCapacity; }
 
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
 	bool IsFull() const { return Slots.Num() >= GetCapacity(); }
+
+	/** The most cargo of one colour the ring holds: the capacity times the tuning's MaxColourShare, at least 1. */
+	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
+	int32 GetColourCapacity() const;
+
+	/** Held cargo whose definition (the default look's when it has none) has this PlanetColour; None counts as a colour. */
+	int32 GetHeldCountOf(EPlanetColour Colour) const;
+
+	/** True when neither the ring nor Colour's share of it is full. */
+	bool CanTake(EPlanetColour Colour) const;
 
 	/** The cargo's angle on the ring now, in [0, 360), without the ring's spin; false for an invalid index. */
 	UFUNCTION(BlueprintPure, Category = "Cargo|Ring")
@@ -270,9 +291,13 @@ private:
 	double SelfSpinClockS = 0.0;
 	float SpinDeg = 0.f;
 	float RespaceElapsedS = 0.f;
-	/** One cargo's share of the ring before and after the last count change: 1 / count, and 0 for an empty ring. */
+	/** One cargo's share of the ring before and after the last count change: 1 / count (at most ShrinkStopCount), and 0 for an empty ring. */
 	float FromArcShare = 0.f;
 	float ToArcShare = 0.f;
+	/** The height range's widening before and after the last count change (ShrinkStopCount, ThicknessPerExtraRingCm). */
+	float FromExtraThicknessCm = 0.f;
+	float ToExtraThicknessCm = 0.f;
+	int32 UpgradedCapacity = 0;
 	FRandomStream PlaceStream;
 
 	bool bLocked = false;

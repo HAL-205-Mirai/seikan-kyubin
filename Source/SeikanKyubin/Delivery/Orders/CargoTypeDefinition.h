@@ -48,6 +48,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(Categories="Cargo.Type")) FGameplayTag TypeId;
 	/** The cargo hold slot this cargo takes, e.g. Cargo.Slot.Special; a ship without that slot cannot pick it up. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(Categories="Cargo.Slot")) FGameplayTag SlotTag;
+	/** Off: no order carries this cargo until a planet's reward unlocks it in the round. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") bool bUnlockedAtStart = false;
 	/** The cargo's icon on the ORDER ticket; empty shows no icon. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") TObjectPtr<UTexture2D> HudIcon;
 	/** The cargo's colour on the MISSION bar's fill; the default is the ice blue #35C3EA. */

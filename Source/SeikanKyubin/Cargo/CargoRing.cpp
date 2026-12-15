@@ -1,5 +1,6 @@
 #include "Cargo/CargoRing.h"
 
+#include "Algo/Count.h"
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoInstances.h"
@@ -61,7 +62,9 @@ void ACargoRing::Tick(const float DeltaSeconds)
 
 int32 ACargoRing::AddCargo(const int32 Count)
 {
-	const int32 ToAdd = FMath::Clamp(Count, 0, GetCapacity() - Slots.Num());
+	const EPlanetColour Colour = GetKindOrDefault(DefaultDefinition).PlanetColour;
+	const int32 Room = FMath::Min(GetCapacity() - Slots.Num(), GetColourCapacity() - GetHeldCountOf(Colour));
+	const int32 ToAdd = FMath::Clamp(Count, 0, FMath::Max(0, Room));
 	if (ToAdd == 0)
 	{
 		return 0;
@@ -91,7 +94,7 @@ bool ACargoRing::IsRoundInPlay() const
 
 bool ACargoRing::PickUp(const FCargoPickup& Pickup)
 {
-	if (bLocked || IsFull() || !IsRoundInPlay())
+	if (bLocked || !CanTake(GetKindOrDefault(Pickup.Definition).PlanetColour) || !IsRoundInPlay())
 	{
 		return false;
 	}
@@ -248,6 +251,24 @@ bool ACargoRing::HasCargoOf(const EPlanetColour Colour) const
 	});
 }
 
+int32 ACargoRing::GetColourCapacity() const
+{
+	return FMath::Max(1, FMath::FloorToInt32(GetCapacity() * GetTuning().MaxColourShare));
+}
+
+int32 ACargoRing::GetHeldCountOf(const EPlanetColour Colour) const
+{
+	return Algo::CountIf(Slots, [Colour](const FCargoRingSlot& Slot)
+	{
+		return GetKindOrDefault(Slot.Definition).PlanetColour == Colour;
+	});
+}
+
+bool ACargoRing::CanTake(const EPlanetColour Colour) const
+{
+	return !IsFull() && GetHeldCountOf(Colour) < GetColourCapacity();
+}
+
 bool ACargoRing::TryLaunchAt(UCargoReceiverComponent& Receiver)
 {
 	UWorld* World = GetWorld();
@@ -351,7 +372,8 @@ FVector ACargoRing::GetSlotLocation(const FCargoRingSlot& Slot) const
 	// Uniform in the ring's area, not its radius, as on a cargo star's ring.
 	const double RadiusCm = FMath::Sqrt(FMath::Lerp(FMath::Square(double(InnerRadiusCm)),
 		FMath::Square(double(FMath::Max(InnerRadiusCm, OuterRadiusCm))), double(Slot.RadiusAlpha)));
-	const double HeightCm = FMath::Lerp(HeightRangeCm.Min, HeightRangeCm.Max, Slot.HeightAlpha);
+	const float HalfExtraCm = 0.5f * FMath::Lerp(FromExtraThicknessCm, ToExtraThicknessCm, FMath::SmoothStep(0.f, 1.f, GetRespaceAlpha()));
+	const double HeightCm = FMath::Lerp(HeightRangeCm.Min - HalfExtraCm, HeightRangeCm.Max + HalfExtraCm, Slot.HeightAlpha);
 	return FVector(RadiusCm * FMath::Cos(AngleRad), RadiusCm * FMath::Sin(AngleRad), HeightCm) * (1.0 - GetAbsorbAlpha());
 }
 
@@ -396,8 +418,10 @@ void ACargoRing::Respace()
 	const int32 Count = Slots.Num();
 	// An arc share of 0 marks an empty ring: its first cargo start at their fitting size instead of shrinking to it.
 	const float DrawnArcShare = FMath::Lerp(FromArcShare, ToArcShare, FMath::SmoothStep(0.f, 1.f, GetRespaceAlpha()));
-	ToArcShare = Count > 0 ? 1.f / Count : 0.f;
+	ToArcShare = Count > 0 ? 1.f / FMath::Min(Count, ShrinkStopCount) : 0.f;
 	FromArcShare = DrawnArcShare > 0.f ? DrawnArcShare : ToArcShare;
+	FromExtraThicknessCm = FMath::Lerp(FromExtraThicknessCm, ToExtraThicknessCm, FMath::SmoothStep(0.f, 1.f, GetRespaceAlpha()));
+	ToExtraThicknessCm = FMath::Max(0.f, static_cast<float>(Count) / FMath::Max(ShrinkStopCount, 1) - 1.f) * ThicknessPerExtraRingCm;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		FCargoRingSlot& Slot = Slots[Index];

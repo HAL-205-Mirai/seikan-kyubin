@@ -69,15 +69,31 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, BlueprintSetter=SetSpeedMs, Category="Speed Meter|Dial", meta=(ClampMin="0"))
 	float SpeedMs = 60.f;
 
-	/** Speed where the ring is full. */
+	/** End of the ring's first (cruise) round: the ship's top speed. In the designer this is a preview value; the binding drives it in game. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, BlueprintSetter=SetCruiseCapMs, Category="Speed Meter|Dial", meta=(ClampMin="1"))
+	float CruiseCapMs = 60.f;
+
+	/** End of the ring's second (afterburner) round: the ship's boost cap. In the designer this is a preview value; the binding drives it in game. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, BlueprintSetter=SetBoostCapMs, Category="Speed Meter|Dial", meta=(ClampMin="1"))
+	float BoostCapMs = 100.f;
+
+	/** End of the ring's third (expressway) round, where the rainbow runs; keep it at the expressway tuning's FlowTopSpeedMs. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Speed Meter|Dial", meta=(ClampMin="1"))
+	float ExpresswayTopSpeedMs = 372.f;
+
+	/** Scale of an average speed objective on the mission bar. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Speed Meter|Dial", meta=(ClampMin="1"))
 	float DialMaxSpeedMs = 100.f;
 
-	/** Speed where the impulse bands reach their top scroll speed. */
+	/** The impulse bands reach their top scroll speed this many m/s above the boost cap. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Speed Meter|Dial", meta=(ClampMin="1"))
-	float DialOverSpeedMs = 120.f;
+	float DialOverSpeedAboveBoostMs = 20.f;
 
-	/** The impulse bands fade in over this many m/s below the ring maximum; the over-speed colour blends in over the same range above it. */
+	/** The impulse bands (rotating star) start at this share of the first round. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Speed Meter|Dial", meta=(ClampMin="0", ClampMax="1"))
+	float DialImpulseStartShare = 0.5f;
+
+	/** The impulse bands fade in over this many m/s after their start. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Speed Meter|Dial", meta=(ClampMin="0"))
 	float DialImpulseRampMs = 5.f;
 
@@ -96,19 +112,28 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Speed Meter")
 	void SetSpeedMs(float InSpeedMs);
 
+	UFUNCTION(BlueprintCallable, Category="Speed Meter")
+	void SetCruiseCapMs(float InCruiseCapMs);
+
+	UFUNCTION(BlueprintCallable, Category="Speed Meter")
+	void SetBoostCapMs(float InBoostCapMs);
+
 	/** Writes the theme colours to every image and to both texts. */
 	void ApplyTheme();
 
 	/** Colour of a bar level; an out-of-range level takes the nearest entry. */
 	FLinearColor GetBarLevelColour(int32 Level) const;
 
-	/** Ring fill, 0 to 1. */
-	float GetDialSpeed01() const;
-
 	float GetDialMaxSpeedMs() const { return DialMaxSpeedMs; }
 
+	/** The round and fill the speed ring drew last. */
+	const FSKKBRoundLook& GetDialLook() const { return DialLook; }
+
+	/** Strength of the rotating star the speed ring drew last, 0..1. */
+	float GetDialImpulse01() const { return DialImpulse01; }
+
 	/** The level and fill the drift strip drew last. */
-	const FSKKBDriftLook& GetDriftLook() const { return DriftLook; }
+	const FSKKBRoundLook& GetDriftLook() const { return DriftLook; }
 
 	/** The white flash mix the drift strip drew last, 0..1. */
 	float GetDriftFlash01() const { return DriftFlash01; }
@@ -155,6 +180,8 @@ private:
 	float PreviousDrift01 = -1.f;
 	float SecondsSinceDriftRise = TNumericLimits<float>::Max();
 	float DriftFlashClock = 0.f;
-	FSKKBDriftLook DriftLook;
+	FSKKBRoundLook DriftLook;
+	FSKKBRoundLook DialLook;
+	float DialImpulse01 = 0.f;
 	float DriftFlash01 = 0.f;
 };

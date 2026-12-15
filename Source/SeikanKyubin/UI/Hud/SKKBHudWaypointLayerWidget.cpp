@@ -61,7 +61,7 @@ void USKKBHudWaypointLayerWidget::NativeTick(const FGeometry& MyGeometry, float 
 
 	const FVector2D LayerSize = MyGeometry.GetLocalSize();
 	TArray<FSKKBHudWaypointMarker> Markers = Ranges
-		? SKKBHudWaypoint::Build(CollectTargets(LayerSize), LayerSize, Ranges->GetBands(), Tuning, CollectAvoidRects(MyGeometry))
+		? SKKBHudWaypoint::Build(CollectTargets(LayerSize), LayerSize, Ranges->GetBands(), Tuning, SKKBHudWaypoint::VisibleRectsInLayer(AvoidedWidgets, MyGeometry))
 		: TArray<FSKKBHudWaypointMarker>();
 	Motion.Advance(Markers, InDeltaTime, Tuning.SmoothingSpeed, Tuning);
 
@@ -218,10 +218,10 @@ TArray<FSKKBHudWaypointTarget> USKKBHudWaypointLayerWidget::CollectTargets(const
 	return Targets;
 }
 
-TArray<FBox2D> USKKBHudWaypointLayerWidget::CollectAvoidRects(const FGeometry& MyGeometry) const
+TArray<FBox2D> SKKBHudWaypoint::VisibleRectsInLayer(TConstArrayView<TWeakObjectPtr<UWidget>> Widgets, const FGeometry& LayerGeometry)
 {
 	TArray<FBox2D> Rects;
-	for (const TWeakObjectPtr<UWidget>& Weak : AvoidedWidgets)
+	for (const TWeakObjectPtr<UWidget>& Weak : Widgets)
 	{
 		const UWidget* Widget = Weak.Get();
 		if (!Widget || !Widget->IsVisible())
@@ -237,7 +237,7 @@ TArray<FBox2D> USKKBHudWaypointLayerWidget::CollectAvoidRects(const FGeometry& M
 		FBox2D Box(ForceInit);
 		for (const FVector2D& Corner : { FVector2D(0.0, 0.0), FVector2D(Size.X, 0.0), FVector2D(0.0, Size.Y), Size })
 		{
-			Box += MyGeometry.AbsoluteToLocal(Geometry.LocalToAbsolute(Corner));
+			Box += LayerGeometry.AbsoluteToLocal(Geometry.LocalToAbsolute(Corner));
 		}
 		Rects.Add(Box);
 	}

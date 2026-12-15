@@ -20,8 +20,8 @@ namespace
 		| static_cast<int32>(EFlightInputMask::Turn) | static_cast<int32>(EFlightInputMask::Pitch)
 		| static_cast<int32>(EFlightInputMask::AutoLevel);
 
-	/** The rate a side exit's flow and slide fades follow their curve at, m/s^2: high enough that the ship flies the
-	 *  curve itself rather than lagging behind it. */
+	/** The rate a side exit's slide ease follows its curve at, m/s^2: high enough that the ship flies the curve itself
+	 *  rather than lagging behind it. */
 	constexpr float ExpresswaySideFadeRateMs2 = 10000.f;
 
 	/** The expressway's numbers, or the class defaults when it has no tuning asset and no owner. */
@@ -152,7 +152,6 @@ void USKKBExpresswayRiderComponent::ResetRide()
 	bSideFade = false;
 	ExitFadeStartS = 0.0;
 	ExitFadeDurationS = 0.0;
-	ExitFadeFlowMs = FVector::ZeroVector;
 	SideFadeStrafeMs = FVector::ZeroVector;
 	bSideSlideHeld = false;
 	SideSlideEaseStartS = 0.0;
@@ -185,6 +184,10 @@ void USKKBExpresswayRiderComponent::ApplyOutput(const FSKKBExpresswayOutput& Out
 	if (Output.Flow.bActive)
 	{
 		Ship->SetCarryVelocity(SKKBShipReasons::ExpresswayFlow, Output.Flow.TargetMs, Output.Flow.RateMs2);
+	}
+	else if (Output.Flow.bRelease)
+	{
+		Ship->ReleaseCarryVelocity(SKKBShipReasons::ExpresswayFlow, Output.Flow.GlideRateMs2);
 	}
 	else
 	{
@@ -367,9 +370,9 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 	const USKKBExpresswayTuning& Tuning = ExpresswayRiderTuningOf(Owner.Get());
 	const bool bFlowFaded = SKKBExpresswayMath::IsFaded(Sample.FlowCarryMs.Size(), 0.0);
 
-	// 5. Flow. Riding sets the flow along the ride direction; leaving it starts one of the two exits' fades: the flow
-	//    eases out from the speed it had at the exit, over GateExitFadeS through a gate and SideExitFadeS through the
-	//    side (the same smoothstep); a fade keeps its snapshot, and a new ride replaces it.
+	// 5. Flow. Riding sets the flow along the ride direction; leaving it, through a gate or the side, releases the flow
+	//    into the ship's own velocity, which glides down to the ship's cap at ExitGlideRateMs2. The exit's state lasts
+	//    while the own speed is above the cap; a new ride replaces it.
 	if (Ride == ESKKBExpresswayRide::Riding)
 	{
 		FlowSource = Owner;
@@ -385,32 +388,20 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 	}
 	else if (PreviousRide == ESKKBExpresswayRide::Riding && Ride == ESKKBExpresswayRide::GateCooldown)
 	{
-		// A gate exit: the flow eases from the carry it had at the gate, like a side exit's, so the ship keeps its
-		// momentum into what lies beyond. No slide is held (the strafe only runs down).
+		// A gate exit: the ship keeps the flow's momentum into what lies beyond. No slide is held (the strafe only
+		// runs down).
 		FadeHitRecoveryHalfLifeS = static_cast<double>(Tuning.HitRecoveryHalfLifeS);
-		ExitFadeStartS = Sample.TimeS;
-		ExitFadeDurationS = static_cast<double>(Tuning.GateExitFadeS);
-		ExitFadeFlowMs = Sample.FlowCarryMs;
-		Flow = ESKKBExpresswayFlow::GateFade;
+		Flow = bFlowFaded ? ESKKBExpresswayFlow::None : ESKKBExpresswayFlow::GateFade;
 		bSideFade = false;
 		bSideSlideHeld = false;
-		if (!(ExitFadeDurationS > 0.0) || bFlowFaded)
-		{
-			// R5: no fade means no ease; the flow's speed stays with the ship, which then slows by its own law.
-			Flow = ESKKBExpresswayFlow::None;
-		}
-		else
-		{
-			Output.Flow.bActive = true;
-			Output.Flow.TargetMs = ExitFadeFlowMs;
-			Output.Flow.RateMs2 = ExpresswaySideFadeRateMs2;
-		}
+		Output.Flow.bRelease = true;
+		Output.Flow.GlideRateMs2 = Tuning.ExitGlideRateMs2;
 	}
 	else if (PreviousRide == ESKKBExpresswayRide::Riding)
 	{
-		// A side exit: the flow eases from the carry it had at the exit, and the slide's exit behaviour starts at the
-		// same moment (step 8). Both keep the exiting expressway's numbers and region, so they survive an owner
-		// release in the usual full-stick exit.
+		// A side exit: the flow is released as through a gate, and the slide's exit behaviour starts at the same
+		// moment (step 8). The slide keeps the exiting expressway's numbers and region, so it survives an owner release
+		// in the usual full-stick exit.
 		const ASKKBExpressway* Exiting = Owner.Get();
 		FadeHitRecoveryHalfLifeS = static_cast<double>(Tuning.HitRecoveryHalfLifeS);
 		FadeStrafeAccelMs2 = static_cast<double>(Tuning.StrafeAccelMs2);
@@ -418,7 +409,6 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 		bSideFade = true;
 		ExitFadeStartS = Sample.TimeS;
 		ExitFadeDurationS = static_cast<double>(Tuning.SideExitFadeS);
-		ExitFadeFlowMs = Sample.FlowCarryMs;
 		SideFadeStrafeMs = Sample.StrafeCarryMs;
 		if (ExitFadeDurationS > 0.0)
 		{
@@ -431,37 +421,17 @@ FSKKBExpresswayOutput USKKBExpresswayRiderComponent::StepRide(const FSKKBExpress
 			bSideSlideHeld = false;
 			SideSlideEaseStartS = Sample.TimeS;
 		}
-		Flow = ESKKBExpresswayFlow::SideFade;
-		if (!(ExitFadeDurationS > 0.0) || bFlowFaded)
-		{
-			// No fade absorbs the flow at once, like R5's gate case.
-			Flow = ESKKBExpresswayFlow::None;
-		}
-		else
-		{
-			Output.Flow.bActive = true;
-			Output.Flow.TargetMs = ExitFadeFlowMs;
-			Output.Flow.RateMs2 = ExpresswaySideFadeRateMs2;
-		}
+		Flow = bFlowFaded ? ESKKBExpresswayFlow::None : ESKKBExpresswayFlow::SideFade;
+		Output.Flow.bRelease = true;
+		Output.Flow.GlideRateMs2 = Tuning.ExitGlideRateMs2;
 	}
 	else if (Flow == ESKKBExpresswayFlow::GateFade || Flow == ESKKBExpresswayFlow::SideFade)
 	{
-		// Both exits follow the same curve from their own snapshot.
-		const double ElapsedS = Sample.TimeS - ExitFadeStartS;
-		// The curve's clock ending is not the carry's end: the physics may still be following a target the game
-		// thread outran (a fade shorter than a frame, or a frame that jumped past the end). Keep publishing the zero
-		// target at the follow rate - EaseOutSpeed clamps at the end - until the carry the same snapshot reports is
-		// spent, then clear. A new Riding or a hit overrides the tail as before.
-		if (bFlowFaded)
+		// The ship's own law flies the glide; the exit's state ends once the own speed is down to the cap.
+		const double OwnMs = (VelocityMs - Sample.TotalCarryMs).Size();
+		if (SKKBExpresswayMath::IsFaded(OwnMs, Sample.LimitMs))
 		{
 			Flow = ESKKBExpresswayFlow::None;
-		}
-		else
-		{
-			Output.Flow.bActive = true;
-			Output.Flow.TargetMs = ExitFadeFlowMs *
-				SKKBExpresswayMath::EaseOutSpeed(1.0, ElapsedS, ExitFadeDurationS);
-			Output.Flow.RateMs2 = ExpresswaySideFadeRateMs2;
 		}
 	}
 	else

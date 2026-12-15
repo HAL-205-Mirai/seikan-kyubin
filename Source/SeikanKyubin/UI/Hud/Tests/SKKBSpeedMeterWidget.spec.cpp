@@ -6,6 +6,7 @@
 #include "Components/Image.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Expressway/SKKBExpresswayTuning.h"
 #include "MVVMSubsystem.h"
 #include "View/MVVMView.h"
 #include "UI/Hud/SKKBHudWidget.h"
@@ -46,6 +47,19 @@ void FSKKBSpeedMeterWidgetSpec::Define()
 	AfterEach([this]()
 	{
 		ProfileGuard.Reset();
+	});
+
+	It("ends the shipped dial's third round at the expressway tuning's flow top speed", [this]()
+	{
+		const UWidgetBlueprintGeneratedClass* Hud = Cast<UWidgetBlueprintGeneratedClass>(
+			LoadClass<USKKBHudWidget>(nullptr, TEXT("/Game/UI/Hud/WBP_Hud.WBP_Hud_C")));
+		const USKKBExpresswayTuning* Tuning = LoadObject<USKKBExpresswayTuning>(nullptr,
+			TEXT("/Game/Expressway/DA_ExpresswayTuning.DA_ExpresswayTuning"));
+		if (!TestTrue(TEXT("shipped assets"), Hud && Hud->GetWidgetTreeArchetype() && Tuning)) return;
+
+		const USKKBSpeedMeterWidget* Meter = Hud->GetWidgetTreeArchetype()->FindWidget<USKKBSpeedMeterWidget>(TEXT("SpeedMeter"));
+		if (!TestNotNull(TEXT("the HUD's meter"), Meter)) return;
+		TestEqual(TEXT("dial end"), Meter->ExpresswayTopSpeedMs, Tuning->FlowTopSpeedMs);
 	});
 
 	It("sizes the energy clip to the middle width at 0.5 on the first tick", [this]()
@@ -311,15 +325,39 @@ void FSKKBSpeedMeterWidgetSpec::Define()
 		TestEqual(TEXT("text scale"), Meter->Txt_Speed->GetRenderTransform().Scale.X, 1.0, 1e-4);
 	});
 
-	It("fills the speed ring in proportion to the speed and clamps it", [this]()
+	It("fills the speed ring round by round from the ship's caps", [this]()
 	{
 		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
-		const TArray<TPair<float, float>> Cases = { { 50.f, 0.5f }, { 100.f, 1.f }, { 120.f, 1.f }, { -5.f, 0.f } };
-		for (const TPair<float, float>& Case : Cases)
+		Meter->SetCruiseCapMs(80.f);
+		Meter->SetBoostCapMs(160.f);
+		const TArray<TTuple<float, int32, float>> Cases = { { 40.f, 0, 0.5f }, { 120.f, 1, 0.5f }, { 266.f, 2, 0.5f }, { -5.f, 0, 0.f } };
+		for (const TTuple<float, int32, float>& Case : Cases)
 		{
-			Meter->SetSpeedMs(Case.Key);
-			TestEqual(*FString::Printf(TEXT("ring fill at %.0f m/s"), Case.Key), Meter->GetDialSpeed01(), Case.Value, 1e-4f);
+			Meter->SetSpeedMs(Case.Get<0>());
+			Meter->RunTick(0.016f);
+			const FString Label = FString::Printf(TEXT("%.0f m/s"), Case.Get<0>());
+			TestEqual(Label + TEXT(" round"), Meter->GetDialLook().Segment, Case.Get<1>());
+			TestEqual(Label + TEXT(" fill"), Meter->GetDialLook().SegmentFill01, Case.Get<2>(), 1e-4f);
 		}
+	});
+
+	It("starts the rotating star at half of the first round", [this]()
+	{
+		USKKBSpeedMeterWidgetTestDouble* Meter = MakeMeter();
+		const auto ImpulseAt = [Meter](float CruiseCapMs, float SpeedMs)
+		{
+			Meter->SetCruiseCapMs(CruiseCapMs);
+			Meter->SetBoostCapMs(CruiseCapMs * 2.f);
+			Meter->SetSpeedMs(SpeedMs);
+			Meter->RunTick(0.016f);
+			return Meter->GetDialImpulse01();
+		};
+		TestEqual(TEXT("none at half of 60"), ImpulseAt(60.f, 30.f), 0.f, 1e-4f);
+		TestEqual(TEXT("half way through the fade"), ImpulseAt(60.f, 32.5f), 0.5f, 1e-4f);
+		TestEqual(TEXT("full 5 m/s later"), ImpulseAt(60.f, 35.f), 1.f, 1e-4f);
+		TestEqual(TEXT("full in the boost round"), ImpulseAt(60.f, 100.f), 1.f, 1e-4f);
+		TestEqual(TEXT("none at half of an upgraded 90"), ImpulseAt(90.f, 45.f), 0.f, 1e-4f);
+		TestEqual(TEXT("full above it"), ImpulseAt(90.f, 50.f), 1.f, 1e-4f);
 	});
 
 	It("stores the burning flag", [this]()
@@ -375,7 +413,10 @@ void FSKKBSpeedMeterWidgetSpec::Define()
 		ViewModel->SetBoostEnergy01(0.5f);
 		ViewModel->SetDrift01(0.25f);
 		ViewModel->SetSpeedMs(100.f);
+		ViewModel->SetSpeedCaps(69.f, 127.f);
 		View->ExecuteViewModelBindings(TEXT("SpeedMeter"));
+		TestEqual(TEXT("cruise cap"), Meter->CruiseCapMs, 69.f);
+		TestEqual(TEXT("boost cap"), Meter->BoostCapMs, 127.f);
 		TestEqual(TEXT("energy"), Meter->BoostEnergy01, 0.5f);
 		TestEqual(TEXT("drift"), Meter->Drift01, 0.25f);
 		TestEqual(TEXT("speed text"), Meter->WidgetTree->FindWidget<UTextBlock>(TEXT("Txt_Speed"))->GetText().ToString(), FString(TEXT("100")));

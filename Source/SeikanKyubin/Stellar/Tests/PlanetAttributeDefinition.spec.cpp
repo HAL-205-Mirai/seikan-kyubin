@@ -133,29 +133,6 @@ void FPlanetAttributesSpec::Define()
 		});
 	});
 
-	Describe("the debug text", [this]()
-	{
-		It("labels each colour with its letter and the target", [this]()
-		{
-			TestEqual(TEXT("red"), PlanetAttributeDebug::Label(EPlanetColour::Red, 3, 7), TEXT("R 3/7"));
-			TestEqual(TEXT("green"), PlanetAttributeDebug::Label(EPlanetColour::Green, 0, 7), TEXT("G 0/7"));
-			TestEqual(TEXT("blue"), PlanetAttributeDebug::Label(EPlanetColour::Blue, 7, 7), TEXT("B 7/7"));
-			TestEqual(TEXT("none"), PlanetAttributeDebug::Label(EPlanetColour::None, 0, 7), TEXT("? 0/7"));
-		});
-
-		It("measures the text range from the planet surface, not its centre", [this]()
-		{
-			const FVector Centre(1000.0, 0.0, 0.0);
-			const double BodyRadiusCm = 50000.0;
-			const double RangeM = 150.0;
-			const double SurfaceDistanceCm = RangeM * 100.0;
-			const FVector AtSurface = Centre - FVector(BodyRadiusCm, 0.0, 0.0);
-			TestTrue(TEXT("at the surface"), PlanetAttributeDebug::IsWithinTextRange(AtSurface, Centre, BodyRadiusCm, RangeM));
-			TestTrue(TEXT("just inside"), PlanetAttributeDebug::IsWithinTextRange(AtSurface - FVector(SurfaceDistanceCm - 1.0, 0.0, 0.0), Centre, BodyRadiusCm, RangeM));
-			TestFalse(TEXT("just outside"), PlanetAttributeDebug::IsWithinTextRange(AtSurface - FVector(SurfaceDistanceCm + 1.0, 0.0, 0.0), Centre, BodyRadiusCm, RangeM));
-		});
-	});
-
 	Describe("the system actor", [this]()
 	{
 		It("finds the attributes of a planet only when the asset has a row", [this]()

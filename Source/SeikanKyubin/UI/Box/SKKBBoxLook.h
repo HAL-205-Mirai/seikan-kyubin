@@ -41,6 +41,12 @@ struct SEIKANKYUBIN_API FSKKBBoxLook
 	/** The slant in degrees every reader of this look uses: 0 when not slanted. */
 	float GetEffectiveSlantDeg(float ProfileSlantDeg) const;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(InlineEditConditionToggle)) bool bOverrideOffsetDistance = false;
+	/** Replaces how far the style profile puts the offset layer from the plate, for this box only: X to the right, Y down. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shape", meta=(EditCondition="bOverrideOffsetDistance")) FVector2f OffsetDistance = FVector2f(6.f, 6.f);
+
+	FVector2f GetEffectiveOffsetDistance(const FVector2f& ProfileOffset) const { return bOverrideOffsetDistance ? OffsetDistance : ProfileOffset; }
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layers") FSKKBPlateLayer Offset;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layers") FSKKBPlateLayer Fill;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layers") FSKKBPlateSelectionFill SelectionFill;

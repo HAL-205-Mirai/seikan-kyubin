@@ -167,7 +167,7 @@ BEGIN_DEFINE_SPEC(FSKKBExpresswayRiderSpec, "SKKB.Expressway.Rider",
 		}
 		if (Stage == 2 || Stage == 3)
 		{
-			return Ship->GetCarryTarget(SKKBShipReasons::ExpresswayFlow, Target, RateMs2);
+			return Rider->GetFlow() != ESKKBExpresswayFlow::None;
 		}
 		float SpeedMs = 0.f;
 		return Ship->GetSpeedOverride(SpeedMs, RateMs2);
@@ -312,7 +312,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("the ship's flow rate"), RateMs2, Tuning->FlowAccelMs2, 1.0e-3f);
 	});
 
-	It("eases the flow out after a side exit", [this]()
+	It("releases the flow into a glide after a side exit", [this]()
 	{
 		USKKBExpresswayTuning* Tuning = MakeTuning();
 		ASKKBExpressway* Expressway = SpawnExpressway(FVector::ZeroVector, FVector(200000.0, 0.0, 0.0), Tuning);
@@ -321,174 +321,35 @@ void FSKKBExpresswayRiderSpec::Define()
 			return;
 		}
 
-		const double FlowTopMs = static_cast<double>(Tuning->FlowTopSpeedMs);
-		const FVector FlowCarryMs(FlowTopMs, 0.0, 0.0);
-		const double ExitTimeS = 10.5;
-		const double FadeDurationS = static_cast<double>(Tuning->SideExitFadeS);
+		const FVector FlowCarryMs(static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0);
 
-		FSKKBExpresswaySample RidingSample =
-			SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0));
-		RidingSample.TimeS = ExitTimeS - 0.5;
-		Step(RidingSample);
+		Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
 		TestEqual(TEXT("riding first"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 
-		// The side exit at 10.5 s with a live flow: the ease starts from the carry it had at the exit, at once.
-		FSKKBExpresswaySample ExitSample = SKKBExpresswayTest::WithCarries(
-			SKKBExpresswayTest::MakeSample(OutsideCorridorPointCm(Expressway), FVector(6000.0, 0.0, 0.0)),
-			FlowCarryMs, FVector::ZeroVector, FlowCarryMs);
-		ExitSample.TimeS = ExitTimeS;
-		FSKKBExpresswayOutput Output = Step(ExitSample);
+		// The side exit with a live flow: the flow is released at once, with the tuning's glide.
+		FSKKBExpresswayOutput Output = Step(SKKBExpresswayTest::WithCarries(
+			SKKBExpresswayTest::MakeSample(OutsideCorridorPointCm(Expressway), FVector(43200.0, 0.0, 0.0)),
+			FlowCarryMs, FVector::ZeroVector, FlowCarryMs));
 		TestEqual(TEXT("captured off the corridor"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
-		TestEqual(TEXT("the flow eases sideways"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
-		TestTrue(TEXT("the fade order is active at the exit"), Output.Flow.bActive);
-		TestEqual(TEXT("the fade starts at the exit carry"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3);
-		TestEqual(TEXT("the fade follows its curve"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
+		TestEqual(TEXT("the side exit's glide"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
+		TestFalse(TEXT("no flow carry order"), Output.Flow.bActive);
+		TestTrue(TEXT("the flow is released"), Output.Flow.bRelease);
+		TestEqual(TEXT("at the tuning's glide"), Output.Flow.GlideRateMs2, Tuning->ExitGlideRateMs2, 1.0e-3f);
+		ExpectNoFlowOrder(TEXT("released"), Output);
+		const AFlightShipPawn* Flown = Ship;
+		TestEqual(TEXT("the ship glides, not just drops the carry"), Flown->GlideRateMs2, Tuning->ExitGlideRateMs2, 1.0e-3f);
 
-		// One second in the curve is V0 * (1 - 7/27); 1.5 s is half.
-		FSKKBExpresswaySample OneSecond = SKKBExpresswayTest::WithCarries(
-			SKKBExpresswayTest::MakeSample(OutsideCorridorPointCm(Expressway), FVector(6000.0, 0.0, 0.0)),
-			FlowCarryMs, FVector::ZeroVector, FlowCarryMs);
-		OneSecond.TimeS = ExitTimeS + FadeDurationS / 3.0;
-		Output = Step(OneSecond);
-		TestEqual(TEXT("the curve at a third of the fade"), Output.Flow.TargetMs,
-			FVector(FlowTopMs * 20.0 / 27.0, 0.0, 0.0), 1.0e-2);
+		// The released speed is the ship's own now: above the 60 m/s limit the glide state stays, with no new order.
+		Output = Step(SKKBExpresswayTest::MakeSample(OutsideCorridorPointCm(Expressway), FVector(30000.0, 0.0, 0.0)));
+		TestEqual(TEXT("still gliding above the limit"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
+		TestFalse(TEXT("released once"), Output.Flow.bRelease);
+		TestFalse(TEXT("still no flow carry order"), Output.Flow.bActive);
 
-		FSKKBExpresswaySample HalfWay = OneSecond;
-		HalfWay.TimeS = ExitTimeS + FadeDurationS * 0.5;
-		Output = Step(HalfWay);
-		TestEqual(TEXT("the curve halfway through"), Output.Flow.TargetMs, FVector(FlowTopMs * 0.5, 0.0, 0.0), 1.0e-2);
-
-		// The curve's end is not the carry's end: a frame that jumps past the fade while the physics still carries
-		// the flow keeps publishing a zero target at the follow rate, so the rest of the carry is eased out instead
-		// of being handed to the ship's own speed.
-		FSKKBExpresswaySample Ended = OneSecond;
-		Ended.TimeS = ExitTimeS + FadeDurationS + 0.5;
-		Output = Step(Ended);
-		TestTrue(TEXT("the order keeps easing past the curve's end"), Output.Flow.bActive);
-		TestEqual(TEXT("past the end the target is zero"), Output.Flow.TargetMs, FVector::ZeroVector, 1.0e-3);
-		TestEqual(TEXT("the tail follows at the fade rate"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
-		TestEqual(TEXT("the flow is still fading"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
-		FVector Target = FVector::ZeroVector;
-		float RateMs2 = 0.f;
-		TestTrue(TEXT("the ship still has the flow order"),
-			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayFlow, Target, RateMs2));
-		TestEqual(TEXT("the ship's tail target"), Target, FVector::ZeroVector, 1.0e-3);
-
-		// Only once the carry the same snapshot published is spent does the flow clear.
-		FSKKBExpresswaySample Spent = Ended;
-		Spent.FlowCarryMs = FVector(0.4, 0.0, 0.0);
-		Spent.TotalCarryMs = FVector(0.4, 0.0, 0.0);
-		Spent.TimeS = ExitTimeS + FadeDurationS + 0.6;
-		Output = Step(Spent);
-		TestFalse(TEXT("a spent carry ends the fade"), Output.Flow.bActive);
-		TestEqual(TEXT("the flow is forgotten"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
-		TestFalse(TEXT("the ship's flow carry is cleared"),
-			Ship->GetCarryTarget(SKKBShipReasons::ExpresswayFlow, Target, RateMs2));
+		// Down at the limit the glide state ends.
+		Output = Step(SKKBExpresswayTest::MakeSample(OutsideCorridorPointCm(Expressway), FVector(6040.0, 0.0, 0.0)));
+		TestEqual(TEXT("the glide ends at the limit"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
 		TestFalse(TEXT("the block is off"), Output.bBlockInput);
 		TestEqual(TEXT("the input is unblocked"), Ship->GetBlockedInput(), 0);
-	});
-
-	It("keeps a fade shorter than one game step easing inside the carry step", [this]()
-	{
-		// The fade's clock runs out before a single 60 Hz frame is over, so the curve never publishes a target the
-		// physics could follow: the rider must keep publishing the zero target until the carry the same snapshot
-		// reports is spent, and the carry step must take it to zero (own speed never jumps).
-		USKKBExpresswayTuning* Tuning = MakeTuning();
-		Tuning->SideExitFadeS = 0.01f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FVector::ZeroVector, FVector(200000.0, 0.0, 0.0), Tuning);
-		if (!Rider || !TestNotNull(TEXT("expressway"), Expressway))
-		{
-			return;
-		}
-
-		const double Dt = 1.0 / 60.0;
-		const double ExitTimeS = 10.5;
-		const FVector OwnMs(50.0, 0.0, 0.0);
-		const FVector FlowTopMs(static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0);
-
-		// The physics the ship would run: one carried state stepped by FlightCarry::Fly with the output's command.
-		TArray<FFlightCarryState> States;
-		FFlightCarryState FlowState;
-		FlowState.Reason = SKKBShipReasons::ExpresswayFlow;
-		FlowState.Serial = 7;
-		FlowState.VelocityMs = FlowTopMs;
-		States.Add(FlowState);
-
-		auto CommandsOf = [](const FSKKBExpresswayOutput& Output)
-		{
-			TArray<FFlightCarryCommand> Commands;
-			if (Output.Flow.bActive)
-			{
-				FFlightCarryCommand Command;
-				Command.Reason = SKKBShipReasons::ExpresswayFlow;
-				Command.Serial = 7;
-				Command.TargetMs = Output.Flow.TargetMs;
-				Command.RateMs2 = Output.Flow.RateMs2;
-				Commands.Add(Command);
-			}
-			return Commands;
-		};
-		auto FlyFrame = [&States, &CommandsOf, &Dt](const FSKKBExpresswayOutput& Output, const FVector& BodyMs)
-		{
-			const TArray<FFlightCarryCommand> Commands = CommandsOf(Output);
-			// Own speed flies itself unchanged here: this test checks that the carries never hand it a jump.
-			return FlightCarry::Fly(States, Commands, BodyMs, [](const FVector& OwnMs) { return OwnMs; },
-				static_cast<float>(Dt));
-		};
-
-		FVector BodyMs = OwnMs + FlowTopMs;
-		double TimeS = ExitTimeS - 0.5;
-		auto StepOneFrame = [this, &Dt, &TimeS, &BodyMs, &States](const FVector& PositionCm)
-		{
-			TimeS += Dt;
-			FSKKBExpresswaySample Sample =
-				SKKBExpresswayTest::MakeSample(PositionCm, BodyMs * 100.0);
-			Sample.TimeS = TimeS;
-			Sample.FlowCarryMs = FlightCarry::Sum(States);
-			Sample.TotalCarryMs = Sample.FlowCarryMs;
-			return Step(Sample);
-		};
-
-		FSKKBExpresswayOutput Output = StepOneFrame(FVector(100000.0, 0.0, 0.0));
-		TestEqual(TEXT("riding first"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
-		BodyMs = FlyFrame(Output, BodyMs);
-
-		// The side exit at 10.5 s publishes the exit carry as the faded curve's first target.
-		TimeS = ExitTimeS - Dt;
-		Output = StepOneFrame(OutsideCorridorPointCm(Expressway));
-		TestEqual(TEXT("the flow eases sideways"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
-		TestEqual(TEXT("the exit target is the exit carry"), Output.Flow.TargetMs, FlowTopMs, 1.0e-3);
-		BodyMs = FlyFrame(Output, BodyMs);
-		TestEqual(TEXT("the exit does not change own speed"), BodyMs - FlightCarry::Sum(States), OwnMs, 1.0e-3);
-
-		// From the next frame the curve's clock is already over. The flow carries the top speed the physics holds;
-		// the order must keep easing it at the follow rate until that carry is spent.
-		bool bSawTail = false;
-		double PreviousCarryMs = FlightCarry::Sum(States).Size();
-		for (int32 Frame = 0; Frame < 8 && Rider->GetFlow() != ESKKBExpresswayFlow::None; ++Frame)
-		{
-			Output = StepOneFrame(OutsideCorridorPointCm(Expressway));
-			if (FlightCarry::Sum(States).Size() > 0.5)
-			{
-				TestTrue(*FString::Printf(TEXT("frame %d: the tail order is active"), Frame), Output.Flow.bActive);
-				TestEqual(*FString::Printf(TEXT("frame %d: the tail targets zero"), Frame),
-					Output.Flow.TargetMs, FVector::ZeroVector, 1.0e-3);
-				TestEqual(*FString::Printf(TEXT("frame %d: the flow is still fading"), Frame),
-					Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
-			}
-			BodyMs = FlyFrame(Output, BodyMs);
-			TestEqual(*FString::Printf(TEXT("frame %d: own speed does not jump"), Frame),
-				BodyMs - FlightCarry::Sum(States), OwnMs, 0.51);
-			const double CarryMs = FlightCarry::Sum(States).Size();
-			TestTrue(*FString::Printf(TEXT("frame %d: the carry keeps falling"), Frame),
-				CarryMs <= PreviousCarryMs + 1.0e-6);
-			PreviousCarryMs = CarryMs;
-			bSawTail = bSawTail || Output.Flow.bActive;
-		}
-		TestTrue(TEXT("the tail ran past the curve's end"), bSawTail);
-		TestEqual(TEXT("the spent carry clears the flow"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
-		TestTrue(TEXT("the carry reached zero"), FlightCarry::Sum(States).Size() <= 0.5);
-		TestEqual(TEXT("the whole fade kept own speed"), BodyMs - FlightCarry::Sum(States), OwnMs, 0.51);
 	});
 
 	It("holds the slide in the exited region, then eases it out", [this]()
@@ -621,7 +482,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("halfway through the ease"), Output.Strafe.TargetMs, SlideCarryMs * 0.5, 1.0e-2);
 	});
 
-	It("eases the flow out past gate B like a side exit and refuses to capture in the region", [this]()
+	It("releases the flow into a glide past gate B and refuses to capture in the region", [this]()
 	{
 		USKKBExpresswayTuning* Tuning = MakeTuning();
 		ASKKBExpressway* Expressway = SpawnExpressway(FVector::ZeroVector, FVector(200000.0, 0.0, 0.0), Tuning);
@@ -629,44 +490,28 @@ void FSKKBExpresswayRiderSpec::Define()
 		{
 			return;
 		}
-		const double FlowTopMs = static_cast<double>(Tuning->FlowTopSpeedMs);
-		const FVector FlowCarryMs(FlowTopMs, 0.0, 0.0);
-		const double ExitTimeS = 10.5;
-		const double FadeDurationS = static_cast<double>(Tuning->GateExitFadeS);
+		const FVector FlowCarryMs(static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0);
 
-		FSKKBExpresswaySample RidingSample =
-			SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0));
-		RidingSample.TimeS = ExitTimeS - 0.5;
-		Step(RidingSample);
+		Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
 		TestEqual(TEXT("riding first"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 
-		// The gate exit starts the ease at the flow the ship had: no step down at the gate.
-		FSKKBExpresswaySample ExitSample = SKKBExpresswayTest::WithCarries(
-			SKKBExpresswayTest::MakeSample(FVector(205000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)),
-			FlowCarryMs, FVector::ZeroVector, FlowCarryMs);
-		ExitSample.TimeS = ExitTimeS;
-		FSKKBExpresswayOutput Output = Step(ExitSample);
+		// The gate exit releases the flow the ship had: no step down at the gate.
+		FSKKBExpresswayOutput Output = Step(SKKBExpresswayTest::WithCarries(
+			SKKBExpresswayTest::MakeSample(FVector(205000.0, 0.0, 0.0), FVector(43200.0, 0.0, 0.0)),
+			FlowCarryMs, FVector::ZeroVector, FlowCarryMs));
 		TestEqual(TEXT("gate cooldown"), Rider->GetRide(), ESKKBExpresswayRide::GateCooldown);
-		TestEqual(TEXT("the flow gate-fades"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
-		TestTrue(TEXT("the gate-fade order is active"), Output.Flow.bActive);
-		TestEqual(TEXT("the ease starts at the exit carry"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3);
-		TestEqual(TEXT("the ease follows its curve"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
+		TestEqual(TEXT("the gate exit's glide"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
+		TestTrue(TEXT("the flow is released"), Output.Flow.bRelease);
+		TestEqual(TEXT("at the tuning's glide"), Output.Flow.GlideRateMs2, Tuning->ExitGlideRateMs2, 1.0e-3f);
+		ExpectNoFlowOrder(TEXT("released at the gate"), Output);
 		TestFalse(TEXT("the pull is inactive in the cooldown"), Output.Pull.bActive);
 
-		// The same smoothstep as the side exit: a third in is V0 * (1 - 7/27), halfway is half.
-		FSKKBExpresswaySample Later = SKKBExpresswayTest::WithCarries(
-			SKKBExpresswayTest::MakeSample(FVector(203000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)),
-			FlowCarryMs, FVector::ZeroVector, FlowCarryMs);
-		Later.TimeS = ExitTimeS + FadeDurationS / 3.0;
-		Output = Step(Later);
+		// Gliding on its own speed in the gate's field: still in the cooldown, and no capture.
+		Output = Step(SKKBExpresswayTest::MakeSample(FVector(203000.0, 0.0, 0.0), FVector(30000.0, 0.0, 0.0)));
 		TestEqual(TEXT("still in the cooldown in the gate's field"), Rider->GetRide(), ESKKBExpresswayRide::GateCooldown);
-		TestEqual(TEXT("the curve at a third of the fade"), Output.Flow.TargetMs,
-			FVector(FlowTopMs * 20.0 / 27.0, 0.0, 0.0), 1.0e-2);
+		TestEqual(TEXT("still gliding"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
+		TestFalse(TEXT("released once"), Output.Flow.bRelease);
 		TestFalse(TEXT("no capture while in the region"), Output.Pull.bActive);
-
-		Later.TimeS = ExitTimeS + FadeDurationS * 0.5;
-		Output = Step(Later);
-		TestEqual(TEXT("the curve halfway through"), Output.Flow.TargetMs, FVector(FlowTopMs * 0.5, 0.0, 0.0), 1.0e-2);
 	});
 
 	It("absorbs the carries on a hit and recovers down to the limit", [this]()
@@ -1069,9 +914,9 @@ void FSKKBExpresswayRiderSpec::Define()
 		Step(FirstExit);
 		TestEqual(TEXT("sideways exit on the first"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
 
-		// Out of the first's region a third of the fade in, in the second's field only: the second captures, and the
-		// fade keeps the first's snapshot through the owner release. The second's 1 s fade would already be over, and
-		// leaving the region has ended the slide's hold, so the slide starts its ease from the first's exit carry.
+		// Out of the first's region a third of the slide's hold cap in, in the second's field only: the second
+		// captures, and the first's glide state survives the owner release. Leaving the region has ended the slide's
+		// hold, so the slide starts its ease from the first's exit carry.
 		const FVector FirstOutsideCm(105000.0, FirstShape.TubeFieldRadiusCm + 1000.0, 0.0);
 		const double FirstOutsideTimeS = ExitTimeS + FadeDurationS / 3.0;
 		TestTrue(TEXT("the second-field point is outside the first's region"),
@@ -1086,27 +931,21 @@ void FSKKBExpresswayRiderSpec::Define()
 		Output = Step(SecondField);
 		TestTrue(TEXT("the second expressway owns the ship"), Rider->GetExpressway() == Second);
 		TestEqual(TEXT("captured by the second"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
-		TestTrue(TEXT("the fade still runs across the release"), Output.Flow.bActive);
-		TestEqual(TEXT("the fade keeps the first's curve"), Output.Flow.TargetMs,
-			FirstFlowCarryMs * (20.0 / 27.0), 1.0e-2);
-		TestEqual(TEXT("the fade follows its curve"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
+		TestEqual(TEXT("the glide state survives the release"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
+		TestFalse(TEXT("no flow carry order"), Output.Flow.bActive);
 		TestTrue(TEXT("the slide still eases across the release"), Output.Strafe.bActive);
 		TestEqual(TEXT("the ease starts at the first's exit slide"), Output.Strafe.TargetMs,
 			FirstSlideCarryMs, 1.0e-3);
 		TestEqual(TEXT("at the side fade's rate"), Output.Strafe.RateMs2, 10000.f, 1.0e-3f);
 
-		// Two thirds in, the fade still keeps the first's numbers, not the second's: 372 * 7/27 from the first's
-		// curve, and the slide's ease uses the first's 30 m/s^2 (its own duration; the second's 120 would have ended
-		// it already).
+		// Two thirds in, the slide's ease still uses the first's 30 m/s^2 (its own duration; the second's 120 would
+		// have ended it already).
 		FSKKBExpresswaySample TwoThirds = SKKBExpresswayTest::WithCarries(
 			SKKBExpresswayTest::MakeSample(FirstOutsideCm),
 			FirstFlowCarryMs, FVector::ZeroVector, FirstFlowCarryMs + FirstSlideCarryMs);
 		TwoThirds.StrafeCarryMs = FirstSlideCarryMs;
 		TwoThirds.TimeS = ExitTimeS + 2.0 * FadeDurationS / 3.0;
 		Output = Step(TwoThirds);
-		TestTrue(TEXT("the fade still runs"), Output.Flow.bActive);
-		TestEqual(TEXT("the fade keeps the first's curve"), Output.Flow.TargetMs,
-			FirstFlowCarryMs * (7.0 / 27.0), 1.0e-2);
 		TestTrue(TEXT("the slide still eases"), Output.Strafe.bActive);
 		TestEqual(TEXT("the ease keeps the first's slide acceleration"), Output.Strafe.TargetMs,
 			FirstSlideCarryMs * (7.0 / 27.0), 1.0e-2);
@@ -1179,10 +1018,10 @@ void FSKKBExpresswayRiderSpec::Define()
 		ExpectCleared(TEXT("destroyed owner"));
 	});
 
-	It("keeps the flow's speed with the ship at once when the gate exit's fade is zero", [this]()
+	It("releases the flow with no glide when the exit glide rate is zero", [this]()
 	{
 		USKKBExpresswayTuning* Tuning = MakeTuning();
-		Tuning->GateExitFadeS = 0.f;
+		Tuning->ExitGlideRateMs2 = 0.f;
 		ASKKBExpressway* Expressway = SpawnExpressway(FVector::ZeroVector, FVector(200000.0, 0.0, 0.0), Tuning);
 		if (!Rider || !TestNotNull(TEXT("expressway"), Expressway))
 		{
@@ -1195,8 +1034,9 @@ void FSKKBExpresswayRiderSpec::Define()
 			SKKBExpresswayTest::MakeSample(FVector(205000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)),
 			FlowCarryMs, FVector::ZeroVector, FlowCarryMs));
 		TestEqual(TEXT("gate cooldown"), Rider->GetRide(), ESKKBExpresswayRide::GateCooldown);
-		TestEqual(TEXT("the flow is gone at once"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
-		ExpectNoFlowOrder(TEXT("zero gate exit fade"), Output);
+		TestTrue(TEXT("the flow is released"), Output.Flow.bRelease);
+		TestEqual(TEXT("with no glide rate"), Output.Flow.GlideRateMs2, 0.f, 1.0e-6f);
+		ExpectNoFlowOrder(TEXT("zero exit glide"), Output);
 	});
 
 	It("builds the sample from the ship on a real tick", [this]()
@@ -1686,7 +1526,7 @@ void FSKKBExpresswayRiderSpec::Define()
 				ShorterHalfLifeS))) > 0.1f);
 	});
 
-	It("absorbs the flow at once when the side exit's fade is zero", [this]()
+	It("releases the flow and eases the slide at once when the side exit's slide hold is zero", [this]()
 	{
 		USKKBExpresswayTuning* Tuning = MakeTuning();
 		Tuning->SideExitFadeS = 0.f;
@@ -1707,8 +1547,8 @@ void FSKKBExpresswayRiderSpec::Define()
 		Step(RidingSample);
 		TestEqual(TEXT("riding first"), Rider->GetRide(), ESKKBExpresswayRide::Riding);
 
-		// No fade: the flow is absorbed at the exit frame (it stays with the body), and the slide still eases from
-		// the exit carry over its own duration.
+		// No hold: the flow is released at the exit frame (it stays with the body), and the slide eases from the exit
+		// carry over its own duration at once.
 		FSKKBExpresswaySample ExitSample = SKKBExpresswayTest::WithCarries(
 			SKKBExpresswayTest::MakeSample(OutsideCorridorPointCm(Expressway), FVector(6000.0, 0.0, 0.0)),
 			FlowCarryMs, FVector::ZeroVector, FlowCarryMs + SlideCarryMs);
@@ -1716,7 +1556,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		ExitSample.TimeS = ExitTimeS;
 		FSKKBExpresswayOutput Output = Step(ExitSample);
 		TestEqual(TEXT("captured off the corridor"), Rider->GetRide(), ESKKBExpresswayRide::Captured);
-		TestEqual(TEXT("the flow is gone at once"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
+		TestTrue(TEXT("the flow is released"), Output.Flow.bRelease);
 		TestFalse(TEXT("no flow order is set"), Output.Flow.bActive);
 		FVector Target = FVector::ZeroVector;
 		float RateMs2 = 0.f;
@@ -1732,7 +1572,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestEqual(TEXT("halfway through the ease"), Output.Strafe.TargetMs, SlideCarryMs * 0.5, 1.0e-2);
 
 		// Past the ease's duration the carry is still there: the zero target keeps easing it, and only a spent carry
-		// ends it (the same rule as the flow's fade).
+		// ends it.
 		FSKKBExpresswaySample Ended = ExitSample;
 		Ended.TimeS = ExitTimeS + EaseDurationS + 0.5;
 		Output = Step(Ended);
@@ -1748,7 +1588,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		TestFalse(TEXT("a spent slide ends the ease"), Output.Strafe.bActive);
 	});
 
-	It("holds no slide at a gate exit and eases the flow to the end of the curve, then the spent carry", [this]()
+	It("holds no slide at a gate exit and ends the glide state at the limit", [this]()
 	{
 		USKKBExpresswayTuning* Tuning = MakeTuning();
 		ASKKBExpressway* Expressway = SpawnExpressway(FVector::ZeroVector, FVector(200000.0, 0.0, 0.0), Tuning);
@@ -1757,79 +1597,26 @@ void FSKKBExpresswayRiderSpec::Define()
 			return;
 		}
 
-		FSKKBExpresswaySample RidingSample =
-			SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0));
-		RidingSample.TimeS = 10.0;
-		Step(RidingSample);
+		Step(SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)));
 		const FVector FlowCarryMs(static_cast<double>(Tuning->FlowTopSpeedMs), 0.0, 0.0);
-		const double FadeDurationS = static_cast<double>(Tuning->GateExitFadeS);
-		FSKKBExpresswaySample GateSample = SKKBExpresswayTest::WithCarries(
-			SKKBExpresswayTest::MakeSample(FVector(205000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)),
-			FlowCarryMs, FVector::ZeroVector, FlowCarryMs);
-		GateSample.TimeS = 10.5;
-		FSKKBExpresswayOutput Output = Step(GateSample);
+		FSKKBExpresswayOutput Output = Step(SKKBExpresswayTest::WithCarries(
+			SKKBExpresswayTest::MakeSample(FVector(205000.0, 0.0, 0.0), FVector(43200.0, 0.0, 0.0)),
+			FlowCarryMs, FVector::ZeroVector, FlowCarryMs));
 		TestEqual(TEXT("gate cooldown"), Rider->GetRide(), ESKKBExpresswayRide::GateCooldown);
-		TestEqual(TEXT("the gate fade"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
-		TestTrue(TEXT("the gate fade order is active"), Output.Flow.bActive);
-		TestEqual(TEXT("the gate fade starts at the exit carry"), Output.Flow.TargetMs, FlowCarryMs, 1.0e-3);
+		TestEqual(TEXT("the gate exit's glide"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
 		TestFalse(TEXT("the slide is not held"), Output.Strafe.bActive);
 
-		// The curve's end is not the carry's end (the side exit's rule): keep the zero target until the carry is spent.
-		FSKKBExpresswaySample Ended = GateSample;
-		Ended.TimeS = 10.5 + FadeDurationS + 0.5;
-		Output = Step(Ended);
-		TestTrue(TEXT("the order keeps easing past the curve's end"), Output.Flow.bActive);
-		TestEqual(TEXT("past the end the target is zero"), Output.Flow.TargetMs, FVector::ZeroVector, 1.0e-3);
-		TestEqual(TEXT("the tail follows at the curve's rate"), Output.Flow.RateMs2, 10000.f, 1.0e-3f);
-		TestEqual(TEXT("the flow is still gate-fading"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
-
-		FSKKBExpresswaySample Spent = Ended;
-		Spent.FlowCarryMs = FVector(0.4, 0.0, 0.0);
-		Spent.TotalCarryMs = FVector(0.4, 0.0, 0.0);
-		Spent.TimeS = Ended.TimeS + 0.1;
-		Output = Step(Spent);
-		TestFalse(TEXT("a spent carry ends the fade"), Output.Flow.bActive);
-		TestEqual(TEXT("the flow is forgotten"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
-		ExpectNoFlowOrder(TEXT("spent gate fade"), Output);
+		// The limit is the sample's: with the afterburner's higher limit the glide ends sooner.
+		FSKKBExpresswaySample Boosted = SKKBExpresswayTest::MakeSample(FVector(210000.0, 0.0, 0.0), FVector(10040.0, 0.0, 0.0));
+		Output = Step(Boosted);
+		TestEqual(TEXT("above the 60 m/s limit"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
+		Boosted.LimitMs = 100.0;
+		Output = Step(Boosted);
+		TestEqual(TEXT("at the 100 m/s limit"), Rider->GetFlow(), ESKKBExpresswayFlow::None);
+		ExpectNoFlowOrder(TEXT("glide over"), Output);
 	});
 
-	It("gives a short gate exit fade back as a hard brake and keeps the fade's numbers after a tuning edit", [this]()
-	{
-		USKKBExpresswayTuning* Tuning = MakeTuning();
-		Tuning->GateExitFadeS = 0.7f;
-		ASKKBExpressway* Expressway = SpawnExpressway(FVector::ZeroVector, FVector(200000.0, 0.0, 0.0), Tuning);
-		if (!Rider || !TestNotNull(TEXT("expressway"), Expressway))
-		{
-			return;
-		}
-		const double FlowTopMs = static_cast<double>(Tuning->FlowTopSpeedMs);
-		const FVector FlowCarryMs(FlowTopMs, 0.0, 0.0);
-
-		FSKKBExpresswaySample RidingSample =
-			SKKBExpresswayTest::MakeSample(FVector(100000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0));
-		RidingSample.TimeS = 10.0;
-		Step(RidingSample);
-		FSKKBExpresswaySample GateSample = SKKBExpresswayTest::WithCarries(
-			SKKBExpresswayTest::MakeSample(FVector(205000.0, 0.0, 0.0), FVector(6000.0, 0.0, 0.0)),
-			FlowCarryMs, FVector::ZeroVector, FlowCarryMs);
-		GateSample.TimeS = 10.5;
-		Step(GateSample);
-
-		// A later edit of the asset does not retune a fade that already started.
-		Tuning->GateExitFadeS = 10.f;
-
-		// The curve's steepest slope, at the middle, is 1.5 * V0 / Duration: about 797 m/s^2, a hard brake.
-		const double StepS = 0.01;
-		GateSample.TimeS = 10.5 + 0.35 - StepS;
-		const double Before = Step(GateSample).Flow.TargetMs.X;
-		GateSample.TimeS = 10.5 + 0.35 + StepS;
-		const double After = Step(GateSample).Flow.TargetMs.X;
-		TestEqual(TEXT("the fade keeps its 0.7 s"), (Before - After) / (2.0 * StepS), 1.5 * FlowTopMs / 0.7, 5.0);
-		GateSample.TimeS = 10.5 + 0.35;
-		TestEqual(TEXT("halfway through the 0.7 s"), Step(GateSample).Flow.TargetMs.X, FlowTopMs * 0.5, 1.0e-2);
-	});
-
-	It("absorbs a hit during the gate exit's fade with the exiting expressway's half-life", [this]()
+	It("absorbs a hit during the gate exit's glide with the exiting expressway's half-life", [this]()
 	{
 		USKKBExpresswayTuning* Tuning = MakeTuning();
 		Tuning->HitRecoveryHalfLifeS = 0.5f;
@@ -1849,7 +1636,7 @@ void FSKKBExpresswayRiderSpec::Define()
 			FlowCarryMs, FVector::ZeroVector, FlowCarryMs);
 		GateSample.TimeS = 10.5;
 		Step(GateSample);
-		TestEqual(TEXT("gate-fading"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
+		TestEqual(TEXT("gate exit gliding"), Rider->GetFlow(), ESKKBExpresswayFlow::GateFade);
 
 		// A hit while the ship is still in the gate's region: the flow becomes the ship's own, and the recovery runs.
 		FSKKBExpresswaySample HitSample = GateSample;
@@ -2232,7 +2019,7 @@ void FSKKBExpresswayRiderSpec::Define()
 		Away.TimeS = 10.2;
 		Step(Away);
 		TestNull(TEXT("the owner let the ship go"), Rider->GetExpressway());
-		TestEqual(TEXT("the fade still runs"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
+		TestEqual(TEXT("the glide still runs"), Rider->GetFlow(), ESKKBExpresswayFlow::SideFade);
 
 		FSKKBExpresswaySample Back = SKKBExpresswayTest::WithCarries(
 			SKKBExpresswayTest::MakeSample(OutsideCorridorPointCm(Expressway), FVector(6000.0, 0.0, 0.0)),

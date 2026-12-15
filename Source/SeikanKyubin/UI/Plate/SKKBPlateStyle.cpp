@@ -81,8 +81,9 @@ namespace
 		Params.Scalar(ESKKBPlateScalar::UnderlineHeight) = Shape.Underline.Height;
 		Params.Scalar(ESKKBPlateScalar::UnderlineInset) = Shape.Underline.Inset;
 		Params.Scalar(ESKKBPlateScalar::SlantDeg) = Look.GetEffectiveSlantDeg(Shape.SlantDeg);
-		Params.Scalar(ESKKBPlateScalar::OffsetX) = Shape.Offset.X;
-		Params.Scalar(ESKKBPlateScalar::OffsetY) = Shape.Offset.Y;
+		const FVector2f Offset = Look.GetEffectiveOffsetDistance(Shape.Offset);
+		Params.Scalar(ESKKBPlateScalar::OffsetX) = Offset.X;
+		Params.Scalar(ESKKBPlateScalar::OffsetY) = Offset.Y;
 		return Params;
 	}
 }
@@ -106,7 +107,8 @@ float SKKBPlate::ComputeBleed(const FSKKBBoxLook& Look, const USKKBStyleProfile&
 	float LayerExtent = 0.f;
 	if (Look.Offset.bEnabled)
 	{
-		LayerExtent = FMath::Max(LayerExtent, FMath::Max(FMath::Abs(Profile.Shape.Offset.X), FMath::Abs(Profile.Shape.Offset.Y)));
+		const FVector2f Offset = Look.GetEffectiveOffsetDistance(Profile.Shape.Offset);
+		LayerExtent = FMath::Max(LayerExtent, FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y)));
 	}
 	if (Look.OuterGlow.bEnabled)
 	{
