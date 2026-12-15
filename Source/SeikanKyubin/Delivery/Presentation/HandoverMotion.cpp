@@ -89,6 +89,15 @@ float HandoverMotion::CargoTravelAlpha(const USpinHandoverMotion& Motion, float 
 	return UKismetMathLibrary::Ease(0.f, 1.f, ElapsedRealS / Motion.CargoTravelDurationS, Motion.CargoTravelEaseFunc);
 }
 
+float HandoverMotion::HullRimAfterAccent(float StrengthAtAccent, float FadeS, float SinceAccentS)
+{
+	if (SinceAccentS < 0.f || SinceAccentS >= FadeS)
+	{
+		return 0.f;
+	}
+	return StrengthAtAccent * (1.f - SinceAccentS / FadeS);
+}
+
 float HandoverMotion::SwingStartAngleDeg(const USpinHandoverMotion& Motion)
 {
 	return -WindUpDeg(Motion);

@@ -668,6 +668,33 @@ USceneComponent* ASKKBShipPawn::ResolveAttachParent(const ESKKBAttachPoint Point
 	}
 }
 
+void ASKKBShipPawn::SetHullGlow(const FName Source, const SKKBRewardFx::FHullGlow& SourceGlowNow)
+{
+	const bool bLit = SourceGlowNow.Rim > 0.f || SourceGlowNow.Flash > 0.f;
+	if (bLit)
+	{
+		HullGlowBySource.Add(Source, SourceGlowNow);
+	}
+	else if (HullGlowBySource.Remove(Source) == 0)
+	{
+		return;
+	}
+	SKKBRewardFx::FHullGlow Brightest;
+	for (const TPair<FName, SKKBRewardFx::FHullGlow>& SourceGlow : HullGlowBySource)
+	{
+		Brightest.Rim = FMath::Max(Brightest.Rim, SourceGlow.Value.Rim);
+		Brightest.Flash = FMath::Max(Brightest.Flash, SourceGlow.Value.Flash);
+	}
+	for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+	{
+		if (UStaticMeshComponent* Part = GetPartComponent(static_cast<ESKKBShipPart>(Index)))
+		{
+			Part->SetCustomPrimitiveDataFloat(SKKBRewardFx::HullRimDataIndex, Brightest.Rim);
+			Part->SetCustomPrimitiveDataFloat(SKKBRewardFx::HullFlashDataIndex, Brightest.Flash);
+		}
+	}
+}
+
 UStaticMeshComponent* ASKKBShipPawn::GetPartComponent(const ESKKBShipPart Part) const
 {
 	switch (Part)

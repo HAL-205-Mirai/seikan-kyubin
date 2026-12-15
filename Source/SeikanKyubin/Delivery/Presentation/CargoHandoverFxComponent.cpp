@@ -7,7 +7,6 @@
 #include "Engine/World.h"
 #include "FlightCoreMath.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/WorldSettings.h"
 #include "Math/RotationMatrix.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
@@ -28,12 +27,15 @@ namespace
 		return Camera->GetCameraLocation();
 	}
 
-	/** The custom time dilation that turns the world's dilated time back into real seconds. */
+	/**
+	 * The custom time dilation that turns this frame's dilated delta back into real seconds. Read from the frame's own two
+	 * deltas: the world's dilation setting is already the next frame's while the dilation ramps in or out.
+	 */
 	float RealTimeDilation(const UWorld& World)
 	{
-		const AWorldSettings* Settings = World.GetWorldSettings();
-		const float WorldDilation = Settings ? Settings->GetEffectiveTimeDilation() : 1.f;
-		return 1.f / FMath::Max(WorldDilation, UE_KINDA_SMALL_NUMBER);
+		const float FrameDeltaS = World.GetDeltaSeconds();
+		const float FrameRealDeltaS = World.DeltaRealTimeSeconds;
+		return FrameDeltaS > UE_KINDA_SMALL_NUMBER && FrameRealDeltaS > UE_KINDA_SMALL_NUMBER ? FrameRealDeltaS / FrameDeltaS : 1.f;
 	}
 
 	void PlayEffect(UNiagaraComponent& Effect)
@@ -76,7 +78,9 @@ void UCargoHandoverFxComponent::Refresh()
 		Effect->SetCustomTimeDilation(Dilation);
 	}
 	UpdateSpinEffect();
-	if (LiveEffects.IsEmpty())
+	AdvanceHullRimAccent(CargoLeftRim, GetWorld()->DeltaRealTimeSeconds);
+	AdvanceHullRimAccent(CargoArrivedRim, GetWorld()->DeltaRealTimeSeconds);
+	if (LiveEffects.IsEmpty() && !CargoLeftRim.bRunning && !CargoArrivedRim.bRunning)
 	{
 		SetComponentTickEnabled(false);
 	}
@@ -158,6 +162,7 @@ void UCargoHandoverFxComponent::HandleSpinStarted(const USpinHandoverMotion& Mot
 
 void UCargoHandoverFxComponent::HandleCargoLeft(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet)
 {
+	StartHullRimAccent(CargoLeftRim, Motion.HullRimOnCargoLeft, Motion.HullRimFadeS);
 	const bool bOnPlanet = Motion.CargoTravel == ECargoTravel::FromSurface;
 	PlayCargoEffect(Motion.CargoLeftEffect, bOnPlanet, WorldLocation, Planet, (WorldLocation - Planet->GetActorLocation()).GetSafeNormal());
 }
@@ -165,6 +170,7 @@ void UCargoHandoverFxComponent::HandleCargoLeft(const USpinHandoverMotion& Motio
 void UCargoHandoverFxComponent::HandleCargoArrived(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet,
 	const FVector& SurfaceNormal)
 {
+	StartHullRimAccent(CargoArrivedRim, Motion.HullRimOnCargoArrived, Motion.HullRimFadeS);
 	const bool bOnPlanet = Motion.CargoTravel == ECargoTravel::ToSurface;
 	if (IsValid(SpinEffect) && SpinMotion == &Motion)
 	{
@@ -251,5 +257,56 @@ void UCargoHandoverFxComponent::DestroyAllEffects()
 	}
 	LiveEffects.Reset();
 	SpinEffect = nullptr;
+	ClearHullRimAccents();
 	SetComponentTickEnabled(false);
+}
+
+void UCargoHandoverFxComponent::StartHullRimAccent(FHullRimAccent& Accent, float Strength, float FadeS)
+{
+	if (Strength <= 0.f)
+	{
+		return;
+	}
+	Accent.Strength = Strength;
+	Accent.FadeS = FadeS;
+	Accent.AgeS = 0.f;
+	Accent.bRunning = true;
+	Accent.bAwaitingFirstRefresh = true;
+	WriteHullRimAccent(Accent);
+	SetComponentTickEnabled(true);
+}
+
+void UCargoHandoverFxComponent::AdvanceHullRimAccent(FHullRimAccent& Accent, float DeltaRealS)
+{
+	if (!Accent.bRunning)
+	{
+		return;
+	}
+	if (!Accent.bAwaitingFirstRefresh)
+	{
+		Accent.AgeS += DeltaRealS;
+	}
+	Accent.bAwaitingFirstRefresh = false;
+	Accent.bRunning = Accent.AgeS < Accent.FadeS;
+	WriteHullRimAccent(Accent);
+}
+
+void UCargoHandoverFxComponent::WriteHullRimAccent(const FHullRimAccent& Accent) const
+{
+	if (ASKKBShipPawn* Ship = GetShip())
+	{
+		Ship->SetHullGlow(Accent.Source, { HandoverMotion::HullRimAfterAccent(Accent.Strength, Accent.FadeS, Accent.AgeS), 0.f });
+	}
+}
+
+void UCargoHandoverFxComponent::ClearHullRimAccents()
+{
+	for (FHullRimAccent* Accent : { &CargoLeftRim, &CargoArrivedRim })
+	{
+		Accent->bRunning = false;
+		if (ASKKBShipPawn* Ship = GetShip())
+		{
+			Ship->SetHullGlow(Accent->Source, {});
+		}
+	}
 }

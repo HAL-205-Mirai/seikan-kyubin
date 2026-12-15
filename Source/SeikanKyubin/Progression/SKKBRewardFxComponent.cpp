@@ -35,6 +35,11 @@ namespace RewardFxParams
 	const FName Arrived(TEXT("Arrived"));
 }
 
+namespace RewardHullGlow
+{
+	const FName Source(TEXT("Reward"));
+}
+
 /** The parameters the code writes to M_RewardScreen. */
 namespace RewardScreenParams
 {
@@ -376,13 +381,9 @@ void USKKBRewardFxComponent::ApplyShipLook()
 			Stretch = RunStretch != 1.f ? RunStretch : Stretch;
 		}
 	}
-	if (Ship && (Glow.Rim > 0.f || Glow.Flash > 0.f))
+	if (Ship)
 	{
-		ApplyHullGlow(*Ship, Glow);
-	}
-	else
-	{
-		ClearHullGlow();
+		Ship->SetHullGlow(RewardHullGlow::Source, Glow);
 	}
 	if (Ship && Stretch != 1.f)
 	{
@@ -394,36 +395,11 @@ void USKKBRewardFxComponent::ApplyShipLook()
 	}
 }
 
-void USKKBRewardFxComponent::ApplyHullGlow(ASKKBShipPawn& Ship, const SKKBRewardFx::FHullGlow& Glow)
-{
-	if (LitParts.IsEmpty())
-	{
-		for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
-		{
-			if (UStaticMeshComponent* Part = Ship.GetPartComponent(static_cast<ESKKBShipPart>(Index)))
-			{
-				LitParts.Add(Part);
-			}
-		}
-	}
-	SetHullGlowData(Glow);
-}
-
 void USKKBRewardFxComponent::ClearHullGlow()
 {
-	SetHullGlowData({});
-	LitParts.Reset();
-}
-
-void USKKBRewardFxComponent::SetHullGlowData(const SKKBRewardFx::FHullGlow& Glow) const
-{
-	for (const TWeakObjectPtr<UPrimitiveComponent>& WeakPart : LitParts)
+	if (ASKKBShipPawn* Ship = BoundShip.Get())
 	{
-		if (UPrimitiveComponent* Part = WeakPart.Get())
-		{
-			Part->SetCustomPrimitiveDataFloat(SKKBRewardFx::HullRimDataIndex, Glow.Rim);
-			Part->SetCustomPrimitiveDataFloat(SKKBRewardFx::HullFlashDataIndex, Glow.Flash);
-		}
+		Ship->SetHullGlow(RewardHullGlow::Source, {});
 	}
 }
 

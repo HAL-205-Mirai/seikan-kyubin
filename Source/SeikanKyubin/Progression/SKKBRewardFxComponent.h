@@ -12,7 +12,6 @@ class UCargoReceiverComponent;
 class UMaterialInstanceDynamic;
 class UNiagaraComponent;
 class UNiagaraSystem;
-class UPrimitiveComponent;
 class USKKBRewardFxSettings;
 
 /** One running reward effect, from the satisfying shot to the end of the pop. */
@@ -59,7 +58,7 @@ public:
 	/** Time left until the latest run's helix ends: 0 without a run, UE_BIG_NUMBER before its orb arrives, negative after. */
 	float GetHudFlashDelayS() const;
 
-	/** Ends every run at once and gives the ship back its model scale and unlit hull. */
+	/** Ends every run at once, gives the ship back its model scale and takes the reward's light off the hull; other sources keep theirs. */
 	void StopAll();
 
 	void Advance(float DeltaS);
@@ -79,9 +78,7 @@ private:
 	void ArriveOrb(FSKKBRewardFxRun& Run) const;
 	bool IsRunOver(const FSKKBRewardFxRun& Run) const;
 	void ApplyShipLook();
-	void ApplyHullGlow(ASKKBShipPawn& Ship, const SKKBRewardFx::FHullGlow& Glow);
 	void ClearHullGlow();
-	void SetHullGlowData(const SKKBRewardFx::FHullGlow& Glow) const;
 	void ApplyPopStretch(ASKKBShipPawn& Ship, float Stretch);
 	void ClearPopStretch();
 	void ApplyScreenLook();
@@ -101,7 +98,6 @@ private:
 	UPROPERTY(Transient)
 	TArray<FSKKBRewardFxRun> Runs;
 
-	TArray<TWeakObjectPtr<UPrimitiveComponent>> LitParts;
 	TWeakObjectPtr<ASKKBShipPawn> BoundShip;
 	TWeakObjectPtr<USceneComponent> StretchedModel;
 

@@ -36,6 +36,9 @@ namespace HandoverMotion
 	/** The cargo's travel alpha at ElapsedRealS after it starts: 0 to 1 over CargoTravelDurationS, then 1. */
 	SEIKANKYUBIN_API float CargoTravelAlpha(const USpinHandoverMotion& Motion, float ElapsedRealS);
 
+	/** The hull rim SinceAccentS after its accent: StrengthAtAccent on the accent, falling linearly to 0 over FadeS; 0 before the accent. */
+	SEIKANKYUBIN_API float HullRimAfterAccent(float StrengthAtAccent, float FadeS, float SinceAccentS);
+
 	/** The signed spin angle at which the forward swing starts: -WindUpDeg, or 0 without a wind-up. */
 	SEIKANKYUBIN_API float SwingStartAngleDeg(const USpinHandoverMotion& Motion);
 

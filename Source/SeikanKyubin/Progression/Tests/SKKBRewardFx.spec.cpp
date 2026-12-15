@@ -433,6 +433,36 @@ void FSKKBRewardFxSpec::Define()
 			}
 		});
 
+		It("lights the hull to the larger of the reward's glow and another source's, and a clear takes only its own", [this]()
+		{
+			ASKKBShipPawn* PlayerShip = SpawnPlayerShipBesidePlanet();
+			if (!PlayUntilTheOrbArrives())
+			{
+				return;
+			}
+			Fx->Advance(Frame);
+			const auto RimOf = [PlayerShip]()
+			{
+				const TArray<float>& Data = PlayerShip->GetPartComponent(ESKKBShipPart::Hull)->GetCustomPrimitiveData().Data;
+				return Data.IsValidIndex(SKKBRewardFx::HullRimDataIndex) ? Data[SKKBRewardFx::HullRimDataIndex] : 0.f;
+			};
+			const float RewardRim = RimOf();
+			TestTrue(TEXT("the reward lights the hull"), RewardRim > 0.f);
+
+			PlayerShip->SetHullGlow(TEXT("Brighter"), { RewardRim + 1.f, 0.f });
+			Fx->Advance(Frame);
+			TestEqual(TEXT("the brighter source wins"), RimOf(), RewardRim + 1.f);
+
+			PlayerShip->SetHullGlow(TEXT("Brighter"), {});
+			TestTrue(TEXT("the reward's glow stays"), RimOf() > 0.f);
+
+			PlayerShip->SetHullGlow(TEXT("Dimmer"), { 0.0001f, 0.f });
+			Fx->StopAll();
+			TestEqual(TEXT("the stop clears only the reward's glow"), RimOf(), 0.0001f);
+			PlayerShip->SetHullGlow(TEXT("Dimmer"), {});
+			TestEqual(TEXT("dark"), RimOf(), 0.f);
+		});
+
 		It("gives the ship effect the camera in the effect's own frame and the pixel scale", [this]()
 		{
 			USKKBRewardFxSettings* Settings = NewObject<USKKBRewardFxSettings>(GetTransientPackage());

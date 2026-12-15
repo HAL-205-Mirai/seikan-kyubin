@@ -10,6 +10,7 @@
 #include "GameFramework/WorldSettings.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "Progression/SKKBRewardFx.h"
 #include "Score/Tests/ScoreTestWorld.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
@@ -788,7 +789,7 @@ void FCargoHandoverMotionSpec::Define()
 			TestTrue(TEXT("zero angle stays on the rest position while the model turns"), Rotation.GetForwardVector().Equals(ZeroAngle, 1e-3));
 		});
 
-		It("runs every live effect in real seconds under a slowed world", [this]()
+		It("runs every live effect in real seconds under the frame's own dilation, not the world setting that is already the next frame's", [this]()
 		{
 			if (!MotionComponent || !StandInEffect)
 			{
@@ -799,13 +800,22 @@ void FCargoHandoverMotionSpec::Define()
 			MotionComponent->Advance(0.6f);
 			TestEqual(TEXT("spin effect and release effect"), Fx->GetLiveEffectCount(), 2);
 
+			World->DeltaRealTimeSeconds = 1.f / 60.f;
+			World->DeltaTimeSeconds = 0.25f / 60.f;
 			World->GetWorldSettings()->SetTimeDilation(0.25f);
 			Fx->Refresh();
 			for (const UNiagaraComponent* Effect : Fx->GetLiveEffects())
 			{
 				TestEqual(TEXT("custom dilation 1 / 0.25"), Effect->GetCustomTimeDilation(), 4.f, 1e-3f);
 			}
+			World->DeltaTimeSeconds = 0.5f / 60.f;
+			Fx->Refresh();
+			for (const UNiagaraComponent* Effect : Fx->GetLiveEffects())
+			{
+				TestEqual(TEXT("the frame still dilated by 0.5 while the setting is 0.25"), Effect->GetCustomTimeDilation(), 2.f, 1e-3f);
+			}
 			World->GetWorldSettings()->SetTimeDilation(1.f);
+			World->DeltaTimeSeconds = 1.f / 60.f;
 			Fx->Refresh();
 			for (const UNiagaraComponent* Effect : Fx->GetLiveEffects())
 			{
@@ -985,6 +995,121 @@ void FCargoHandoverMotionSpec::Define()
 					TestFalse(TEXT("effect destroyed"), Effect.IsValid());
 				}
 			});
+		});
+	});
+
+	Describe("hull rim", [this]()
+	{
+		const float FadeS = 0.2f;
+
+		const auto HullRim = [this]()
+		{
+			const TArray<float>& Data = Ship->GetPartComponent(ESKKBShipPart::Hull)->GetCustomPrimitiveData().Data;
+			return Data.IsValidIndex(SKKBRewardFx::HullRimDataIndex) ? Data[SKKBRewardFx::HullRimDataIndex] : 0.f;
+		};
+
+		const auto PlayWithRims = [this, FadeS](float OnCargoLeft, float OnCargoArrived)
+		{
+			USpinHandoverMotion* Motion = DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface);
+			Motion->HullRimOnCargoLeft = OnCargoLeft;
+			Motion->HullRimOnCargoArrived = OnCargoArrived;
+			Motion->HullRimFadeS = FadeS;
+			MotionComponent->Play(*Motion, AttachCargoMesh(), SpawnPlanetAt(-VisualControlFrame().GetUpVector()));
+		};
+
+		const auto RefreshAfterRealSeconds = [this](float DeltaRealS)
+		{
+			World->DeltaRealTimeSeconds = DeltaRealS;
+			Ship->CargoHandoverFx->Refresh();
+		};
+
+		It("lights the hull to the strength on the cargo leaving and fades it over the fade time in real seconds", [this, HullRim, PlayWithRims, RefreshAfterRealSeconds]()
+		{
+			if (!MotionComponent)
+			{
+				return;
+			}
+			PlayWithRims(0.3f, 0.5f);
+			TestEqual(TEXT("dark before the cargo leaves"), HullRim(), 0.f);
+			MotionComponent->Advance(0.6f);
+			TestEqual(TEXT("on the accent"), HullRim(), 0.3f);
+			RefreshAfterRealSeconds(0.05f);
+			TestEqual(TEXT("the accent's own frame stays full"), HullRim(), 0.3f);
+			RefreshAfterRealSeconds(0.05f);
+			TestEqual(TEXT("a quarter of the fade"), HullRim(), 0.225f, 1e-4f);
+			RefreshAfterRealSeconds(0.05f);
+			TestEqual(TEXT("half way"), HullRim(), 0.15f, 1e-4f);
+			for (int32 Step = 0; Step < 4; ++Step)
+			{
+				RefreshAfterRealSeconds(0.05f);
+			}
+			TestEqual(TEXT("after the fade"), HullRim(), 0.f);
+		});
+
+		It("lights the hull to its own strength on the cargo's arrival", [this, HullRim, PlayWithRims]()
+		{
+			if (!MotionComponent)
+			{
+				return;
+			}
+			PlayWithRims(0.f, 0.4f);
+			MotionComponent->Advance(0.6f);
+			TestEqual(TEXT("nothing on the leaving"), HullRim(), 0.f);
+			MotionComponent->Advance(0.5f);
+			TestEqual(TEXT("on the arrival"), HullRim(), 0.4f);
+		});
+
+		It("shows the larger of the two running accents", [this, HullRim, PlayWithRims, RefreshAfterRealSeconds]()
+		{
+			if (!MotionComponent)
+			{
+				return;
+			}
+			PlayWithRims(0.6f, 0.4f);
+			MotionComponent->Advance(0.6f);
+			MotionComponent->Advance(0.5f);
+			TestEqual(TEXT("the leaving's is larger"), HullRim(), 0.6f);
+			RefreshAfterRealSeconds(0.05f);
+			RefreshAfterRealSeconds(0.1f);
+			TestEqual(TEXT("the leaving's, half faded, still wins over the arrival's"), HullRim(), 0.3f, 1e-4f);
+			RefreshAfterRealSeconds(0.1f);
+			TestEqual(TEXT("both gone"), HullRim(), 0.f);
+		});
+
+		It("keeps the accent of another source while its own is gone, and lights the larger of the two", [this, HullRim, PlayWithRims]()
+		{
+			if (!MotionComponent)
+			{
+				return;
+			}
+			Ship->SetHullGlow(TEXT("OtherSource"), { 0.35f, 0.1f });
+			PlayWithRims(0.3f, 0.5f);
+			TestEqual(TEXT("the other source alone"), HullRim(), 0.35f);
+			MotionComponent->Advance(0.6f);
+			TestEqual(TEXT("the other source is larger"), HullRim(), 0.35f);
+			MotionComponent->Cancel();
+			TestEqual(TEXT("the cancel takes only the handover's accents"), HullRim(), 0.35f);
+			Ship->SetHullGlow(TEXT("OtherSource"), {});
+			TestEqual(TEXT("dark"), HullRim(), 0.f);
+		});
+
+		It("clears on a cancel and on the ship's reset", [this, HullRim, PlayWithRims]()
+		{
+			if (!MotionComponent)
+			{
+				return;
+			}
+			PlayWithRims(0.3f, 0.5f);
+			MotionComponent->Advance(0.6f);
+			TestEqual(TEXT("lit"), HullRim(), 0.3f);
+			MotionComponent->Cancel();
+			TestEqual(TEXT("cancelled"), HullRim(), 0.f);
+
+			PlayWithRims(0.3f, 0.5f);
+			MotionComponent->Advance(0.6f);
+			TestEqual(TEXT("lit again"), HullRim(), 0.3f);
+			Ship->OnReset.Broadcast();
+			TestEqual(TEXT("reset"), HullRim(), 0.f);
 		});
 	});
 

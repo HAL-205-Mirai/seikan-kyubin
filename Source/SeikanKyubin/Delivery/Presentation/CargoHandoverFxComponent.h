@@ -35,7 +35,8 @@ namespace CargoHandoverFxParams
  * Plays the Niagara systems of the owner ship's handover motion (USpinHandoverMotion, Effect category) on the motion
  * component's events: the spin effect around the ship from the start of the spin, and one effect where the cargo leaves and
  * one where it arrives. The effects run in real seconds whatever the world's time dilation, and the spin effect follows the
- * spin angle and turns its plane toward the camera. Changes nothing in the motion.
+ * spin angle and turns its plane toward the camera. It also lights the ship's hull rim on the cargo's leaving and arrival, for
+ * the motion's HullRim values. Changes nothing in the motion.
  */
 UCLASS(ClassGroup = (Delivery))
 class SEIKANKYUBIN_API UCargoHandoverFxComponent : public UActorComponent
@@ -63,6 +64,18 @@ private:
 	UFUNCTION()
 	void HandleShipReset();
 
+	/** One hull rim accent: it starts at Strength and falls to 0 over FadeS real seconds. */
+	struct FHullRimAccent
+	{
+		FName Source;
+		float Strength = 0.f;
+		float FadeS = 0.f;
+		float AgeS = 0.f;
+		bool bRunning = false;
+		/** The frame of the accent shows its full strength: the frame's own time is not counted. */
+		bool bAwaitingFirstRefresh = false;
+	};
+
 	void HandleSpinStarted(const USpinHandoverMotion& Motion, const HandoverMotion::FSpinPlan& Plan, APlanet* Planet);
 	void HandleCargoLeft(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet);
 	void HandleCargoArrived(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet, const FVector& SurfaceNormal);
@@ -75,6 +88,10 @@ private:
 	/** Writes the spin angle to the latest spin effect and turns its plane toward the camera. */
 	void UpdateSpinEffect();
 	void DestroyAllEffects();
+	void StartHullRimAccent(FHullRimAccent& Accent, float Strength, float FadeS);
+	void AdvanceHullRimAccent(FHullRimAccent& Accent, float DeltaRealS);
+	void WriteHullRimAccent(const FHullRimAccent& Accent) const;
+	void ClearHullRimAccents();
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UNiagaraComponent>> LiveEffects;
@@ -90,4 +107,7 @@ private:
 	double SpinStartRealS = 0.0;
 
 	TWeakObjectPtr<UCargoHandoverMotionComponent> MotionComponent;
+
+	FHullRimAccent CargoLeftRim { TEXT("HandoverCargoLeft") };
+	FHullRimAccent CargoArrivedRim { TEXT("HandoverCargoArrived") };
 };

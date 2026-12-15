@@ -265,6 +265,23 @@ void FHandoverMotionSpec::Define()
 		});
 	});
 
+	Describe("the hull rim after an accent", [this]()
+	{
+		It("is the full strength on the accent, half of it half way and gone once the fade is over", [this]()
+		{
+			TestEqual(TEXT("on the accent"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, 0.f), 0.4f);
+			TestEqual(TEXT("half way"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, 0.1f), 0.2f, 1e-5f);
+			TestEqual(TEXT("at the fade's end"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, 0.2f), 0.f);
+			TestEqual(TEXT("after the fade"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, 1.f), 0.f);
+		});
+
+		It("is dark before the accent and, without a fade, after it", [this]()
+		{
+			TestEqual(TEXT("before"), HandoverMotion::HullRimAfterAccent(0.4f, 0.2f, -0.01f), 0.f);
+			TestEqual(TEXT("no fade"), HandoverMotion::HullRimAfterAccent(0.4f, 0.f, 0.001f), 0.f);
+		});
+	});
+
 #if WITH_EDITOR
 	It("is invalid data while a duration is 0", [this]()
 	{
