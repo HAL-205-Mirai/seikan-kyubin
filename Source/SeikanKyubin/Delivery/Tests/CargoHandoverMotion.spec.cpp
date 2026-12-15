@@ -400,6 +400,31 @@ void FCargoHandoverMotionSpec::Define()
 		TestTrue(TEXT("on the ship after the full travel"), Cargo->GetRelativeLocation().Equals(CargoOffset, 1e-3));
 	});
 
+	It("hides and shows a FromSurface cargo together with what is attached to it", [this]()
+	{
+		if (!MotionComponent)
+		{
+			return;
+		}
+		APlanet* Planet = SpawnPlanetAt(-VisualControlFrame().GetUpVector());
+		UStaticMeshComponent* Cargo = AttachCargoMesh();
+		USceneComponent* Attached = NewObject<USceneComponent>(Ship);
+		Attached->SetupAttachment(Cargo);
+		Attached->RegisterComponent();
+		USpinHandoverMotion* Motion = DeliveryTest::MakeSpinMotion(ECargoTravel::FromSurface);
+		Motion->CargoTravelDurationS = 0.2f;
+
+		MotionComponent->Play(*Motion, Cargo, Planet);
+		TestFalse(TEXT("hidden while the cargo waits"), Attached->IsVisible());
+		MotionComponent->Advance(0.301f);
+		TestTrue(TEXT("shown when the cargo rises"), Attached->IsVisible());
+
+		MotionComponent->Play(*Motion, Cargo, Planet);
+		TestFalse(TEXT("hidden by the next pickup"), Attached->IsVisible());
+		MotionComponent->Cancel();
+		TestTrue(TEXT("shown when the motion is cancelled"), Attached->IsVisible());
+	});
+
 	Describe("on the ship's reset", [this]()
 	{
 		It("destroys a ToSurface cargo in flight and levels the model", [this]()

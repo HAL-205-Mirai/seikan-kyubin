@@ -25,3 +25,18 @@ UStaticMeshComponent* FCarriedCargoLook::NewMeshComponent(AActor& Owner) const
 	Component->SetGenerateOverlapEvents(false);
 	return Component;
 }
+
+void FCarriedCargoLook::DestroyMeshComponent(UStaticMeshComponent* Mesh)
+{
+	if (!IsValid(Mesh))
+	{
+		return;
+	}
+	TArray<USceneComponent*> Children;
+	Mesh->GetChildrenComponents(true, Children);
+	for (USceneComponent* Child : Children)
+	{
+		Child->DestroyComponent();
+	}
+	Mesh->DestroyComponent();
+}

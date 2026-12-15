@@ -6,6 +6,7 @@
 #include "Delivery/Presentation/CargoHandoverMotionComponent.h"
 #include "Delivery/Presentation/SpinHandoverMotion.h"
 #include "Delivery/Ship/CarriedCargoVisualComponent.h"
+#include "Delivery/Tests/CarriedCargoEffectTestTypes.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -207,6 +208,25 @@ void FCarriedCargoVisualSpec::Define()
 			Ship->CarriedCargoVisual->DetachCargo(FCargoItemId{ 1 }, ECargoDetachReason::Delivered, PlanetPlace);
 			TestEqual(TEXT("cargo meshes"), GetShipCargoMeshes().Num(), 1);
 			TestTrue(TEXT("motion playing"), Ship->CargoHandoverMotion->IsPlaying());
+		});
+
+		It("ends the effect of a mesh it hands to the delivery motion", [this]()
+		{
+			if (!Ship)
+			{
+				return;
+			}
+			URecordingCarriedCargoEffect::Begun.Reset();
+			CubeCargo->Look.Effect = NewObject<URecordingCarriedCargoEffect>(CubeCargo);
+			CubeCargo->DeliveryMotion = DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface);
+			Ship->CarriedCargoVisual->AttachCargo(MakeItem(1, CubeCargo), PlanetPlace);
+			Ship->CarriedCargoVisual->DetachCargo(FCargoItemId{ 1 }, ECargoDetachReason::Delivered, PlanetPlace);
+			TestTrue(TEXT("motion playing"), Ship->CargoHandoverMotion->IsPlaying());
+			if (TestEqual(TEXT("effects begun"), URecordingCarriedCargoEffect::Begun.Num(), 1))
+			{
+				TestEqual(TEXT("end calls"), URecordingCarriedCargoEffect::Begun[0]->EndCalls, 1);
+			}
+			URecordingCarriedCargoEffect::Begun.Reset();
 		});
 
 		It("plays the pickup motion on attach, and a drop cancels it and destroys the mesh", [this]()

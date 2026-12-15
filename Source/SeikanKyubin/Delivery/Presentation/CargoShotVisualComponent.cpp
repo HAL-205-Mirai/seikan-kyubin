@@ -256,10 +256,7 @@ void UCargoShotVisualComponent::ReleaseTrail(FCargoShotDrawing& Drawing) const
 void UCargoShotVisualComponent::DestroyDrawing(FCargoShotDrawing& Drawing) const
 {
 	ReleaseTrail(Drawing);
-	if (Drawing.Mesh)
-	{
-		Drawing.Mesh->DestroyComponent();
-	}
+	FCarriedCargoLook::DestroyMeshComponent(Drawing.Mesh);
 	Drawing.Mesh = nullptr;
 }
 
@@ -295,10 +292,7 @@ void UCargoShotVisualComponent::EndPlay(const EEndPlayReason::Type EndPlayReason
 		{
 			Entry.Value.Trail->DestroyComponent();
 		}
-		if (Entry.Value.Mesh)
-		{
-			Entry.Value.Mesh->DestroyComponent();
-		}
+		FCarriedCargoLook::DestroyMeshComponent(Entry.Value.Mesh);
 	}
 	DrawingByOrder.Reset();
 	Super::EndPlay(EndPlayReason);

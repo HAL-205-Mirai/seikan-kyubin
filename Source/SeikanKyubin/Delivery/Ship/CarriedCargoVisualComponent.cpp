@@ -2,15 +2,52 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Presentation/CarriedCargoEffect.h"
 #include "Delivery/Presentation/CarriedCargoMotion.h"
 #include "Delivery/Presentation/CargoHandoverMotionComponent.h"
 #include "Delivery/Presentation/CargoShotVisualComponent.h"
+#include "Delivery/Round/OrderBoardComponent.h"
 #include "Engine/World.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "FlightShipPawn.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/GameStateBase.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/StellarSystemActor.h"
+
+namespace
+{
+	void EndEffect(const FCarriedCargoMesh& Carried)
+	{
+		if (Carried.Effect)
+		{
+			Carried.Effect->End();
+		}
+	}
+
+	const UCargoRule* FindRuleOfOrder(const UWorld* World, FOrderId OrderId)
+	{
+		const AGameStateBase* GameState = World ? World->GetGameState() : nullptr;
+		const UOrderBoardComponent* Board = GameState ? GameState->FindComponentByClass<UOrderBoardComponent>() : nullptr;
+		const UDeliveryOrder* Order = Board ? Board->FindOrder(OrderId) : nullptr;
+		return Order ? Order->GetRule() : nullptr;
+	}
+
+	/** Children an effect added take the body's lighting channels, as the body takes the ship model's. */
+	void ShareLightingChannels(const UStaticMeshComponent& Body)
+	{
+		TArray<USceneComponent*> Children;
+		Body.GetChildrenComponents(true, Children);
+		for (USceneComponent* Child : Children)
+		{
+			if (UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Child))
+			{
+				Primitive->SetLightingChannels(Body.LightingChannels.bChannel0, Body.LightingChannels.bChannel1, Body.LightingChannels.bChannel2);
+			}
+		}
+	}
+}
 
 UCarriedCargoVisualComponent::UCarriedCargoVisualComponent()
 {
@@ -31,6 +68,7 @@ void UCarriedCargoVisualComponent::TickComponent(const float DeltaTime, const EL
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	AdvanceCarryMotion(DeltaTime);
+	AdvanceEffects(DeltaTime);
 	AdvanceWithdrawals(DeltaTime);
 }
 
@@ -67,6 +105,20 @@ void UCarriedCargoVisualComponent::AdvanceCarryMotion(const float DeltaSeconds)
 	}
 }
 
+void UCarriedCargoVisualComponent::AdvanceEffects(const float DeltaSeconds)
+{
+	const AActor* Owner = GetOwner();
+	const USceneComponent* Root = Owner->GetRootComponent();
+	const FCarriedCargoEffectFrame Frame{ Root->GetComponentLocation(), Root->GetForwardVector(), static_cast<float>(Owner->GetVelocity().Size()) };
+	for (const TPair<int32, FCarriedCargoMesh>& Entry : CargoByItem)
+	{
+		if (Entry.Value.Effect)
+		{
+			Entry.Value.Effect->Advance(DeltaSeconds, Frame);
+		}
+	}
+}
+
 void UCarriedCargoVisualComponent::AdvanceWithdrawals(const float DeltaSeconds)
 {
 	for (FWithdrawingCargoMesh& Entry : Withdrawing)
@@ -82,7 +134,7 @@ void UCarriedCargoVisualComponent::AdvanceWithdrawals(const float DeltaSeconds)
 		Entry.Mesh->SetRelativeScale3D(FMath::Lerp(Entry.FromRelativeScale, FVector::ZeroVector, Alpha));
 		if (LinearAlpha >= 1.f)
 		{
-			Entry.Mesh->DestroyComponent();
+			FCarriedCargoLook::DestroyMeshComponent(Entry.Mesh);
 			Entry.Mesh = nullptr;
 		}
 	}
@@ -96,6 +148,7 @@ void UCarriedCargoVisualComponent::BeginWithdrawal(FCargoItemId ItemId)
 	{
 		return;
 	}
+	EndEffect(Carried);
 	Withdrawing.Add({ Carried.Mesh, Carried.Mesh->GetRelativeLocation(), Carried.Mesh->GetRelativeScale3D(), 0.f });
 }
 
@@ -120,7 +173,13 @@ void UCarriedCargoVisualComponent::AttachCargo(const FCargoItem& Item, const FDe
 	}
 	Cargo->RegisterComponent();
 	DestroyMeshOfItem(Item.Id);
-	CargoByItem.Add(Item.Id.Value, FCarriedCargoMesh{ Cargo, CargoType, Item.OrderId });
+	UCarriedCargoEffect* Effect = Look.Effect ? DuplicateObject(Look.Effect.Get(), this) : nullptr;
+	if (Effect)
+	{
+		Effect->Begin(*Cargo, FindRuleOfOrder(GetWorld(), Item.OrderId));
+		ShareLightingChannels(*Cargo);
+	}
+	CargoByItem.Add(Item.Id.Value, FCarriedCargoMesh{ Cargo, CargoType, Effect, Item.OrderId });
 	PlayHandoverMotion(CargoType->PickupMotion, Cargo, At);
 }
 
@@ -145,6 +204,7 @@ void UCarriedCargoVisualComponent::DetachCargo(FCargoItemId ItemId, ECargoDetach
 	const FCarriedCargoMesh* Carried = CargoByItem.Find(ItemId.Value);
 	if (Carried && Carried->Mesh && Carried->Type && PlayHandoverMotion(Carried->Type->DeliveryMotion, Carried->Mesh, At))
 	{
+		EndEffect(*Carried);
 		CargoByItem.Remove(ItemId.Value);
 		return;
 	}
@@ -156,7 +216,8 @@ void UCarriedCargoVisualComponent::DestroyMeshOfItem(FCargoItemId ItemId)
 	FCarriedCargoMesh Carried;
 	if (CargoByItem.RemoveAndCopyValue(ItemId.Value, Carried) && Carried.Mesh)
 	{
-		Carried.Mesh->DestroyComponent();
+		EndEffect(Carried);
+		FCarriedCargoLook::DestroyMeshComponent(Carried.Mesh);
 	}
 }
 
@@ -169,6 +230,7 @@ bool UCarriedCargoVisualComponent::HandMeshToCargoShotVisual(FCargoItemId ItemId
 	{
 		return false;
 	}
+	EndEffect(Carried);
 	ShotVisual->AdoptCargoMesh(Carried.OrderId, Carried.Mesh, GetOwner()->GetVelocity());
 	return true;
 }
@@ -190,18 +252,13 @@ void UCarriedCargoVisualComponent::EndPlay(const EEndPlayReason::Type EndPlayRea
 {
 	for (const TPair<int32, FCarriedCargoMesh>& Entry : CargoByItem)
 	{
-		if (Entry.Value.Mesh)
-		{
-			Entry.Value.Mesh->DestroyComponent();
-		}
+		EndEffect(Entry.Value);
+		FCarriedCargoLook::DestroyMeshComponent(Entry.Value.Mesh);
 	}
 	CargoByItem.Reset();
 	for (const FWithdrawingCargoMesh& Entry : Withdrawing)
 	{
-		if (Entry.Mesh)
-		{
-			Entry.Mesh->DestroyComponent();
-		}
+		FCarriedCargoLook::DestroyMeshComponent(Entry.Mesh);
 	}
 	Withdrawing.Reset();
 	Super::EndPlay(EndPlayReason);

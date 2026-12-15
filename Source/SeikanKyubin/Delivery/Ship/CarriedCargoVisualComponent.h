@@ -6,6 +6,7 @@
 #include "CarriedCargoVisualComponent.generated.h"
 
 class UCargoTypeDefinition;
+class UCarriedCargoEffect;
 class UStaticMeshComponent;
 class USpinHandoverMotion;
 
@@ -20,6 +21,10 @@ struct FCarriedCargoMesh
 
 	UPROPERTY(Transient)
 	TObjectPtr<const UCargoTypeDefinition> Type;
+
+	/** This item's copy of the type's Look.Effect; null when the type has none. */
+	UPROPERTY(Transient)
+	TObjectPtr<UCarriedCargoEffect> Effect;
 
 	FOrderId OrderId;
 
@@ -66,6 +71,9 @@ public:
 
 	/** Draws every withdrawn mesh one step into the ship's centre and destroys it on arrival; TickComponent calls it. */
 	void AdvanceWithdrawals(float DeltaSeconds);
+
+	/** Advances the effect of every carried item with the ship's pose and speed; TickComponent calls it with the frame time. */
+	void AdvanceEffects(float DeltaSeconds);
 
 	int32 GetWithdrawingCount() const { return Withdrawing.Num(); }
 
