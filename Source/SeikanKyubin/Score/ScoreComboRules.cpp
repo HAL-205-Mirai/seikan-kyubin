@@ -65,6 +65,7 @@ namespace
 			State.ChainCount, Params);
 		Frame.Events.Last().PenaltyScale = Delivery.PenaltyScale;
 		Frame.Events.Last().Scale = Scale;
+		Frame.Events.Last().Outcome = Delivery.Outcome;
 		return Frame.Events.Last();
 	}
 }

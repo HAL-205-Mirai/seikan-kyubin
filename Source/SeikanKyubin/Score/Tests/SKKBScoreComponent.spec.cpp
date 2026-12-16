@@ -603,6 +603,38 @@ void FSKKBScoreComponentSpec::Define()
 			}
 		});
 
+		It("reports each delivery's outcome in its notice, a failed rule before a perfect delivery", [this]()
+		{
+			USKKBScoreComponent* Component = Score();
+			if (!TestNotNull(TEXT("score component"), Component))
+			{
+				return;
+			}
+			const auto Deliver = [this, Component](int32 Id, bool bPerfect, ECargoRuleResult RuleResult)
+			{
+				FDeliveryFact Fact = MakeFact(DeliveryTags::CargoDelivered, Ship, FOrderId{ Id });
+				Fact.bPerfect = bPerfect;
+				Fact.RuleResult = RuleResult;
+				Component->HandleDeliveryFact(Fact);
+			};
+			Deliver(1, true, ECargoRuleResult::Achieved);
+			Deliver(2, true, ECargoRuleResult::Failed);
+			Deliver(3, false, ECargoRuleResult::Failed);
+			Deliver(4, false, ECargoRuleResult::Achieved);
+			Step(Sample(FVector::ZeroVector), 1.f / 60.f);
+
+			TArray<EDeliveryOutcome> Outcomes;
+			for (const FSKKBScoreNotice& Notice : Component->TakeNotices().Notices)
+			{
+				if (Notice.Type == FSKKBScoreNotice::EType::Event && Notice.Event.Kind == ESKKBScoreEventKind::Delivery)
+				{
+					Outcomes.Add(Notice.Event.Outcome);
+				}
+			}
+			TestTrue(TEXT("perfect, failed, failed, normal"), Outcomes == TArray<EDeliveryOutcome>{
+				EDeliveryOutcome::Perfect, EDeliveryOutcome::Failed, EDeliveryOutcome::Failed, EDeliveryOutcome::Normal });
+		});
+
 		It("reads the gate bonus from the score tuning", [this]()
 		{
 			USKKBScoreComponent* Component = Score();

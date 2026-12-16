@@ -158,14 +158,14 @@ void USKKBHudOrderTicketWidget::ApplyCalc(const FSKKBHudOrderMotionFrame& Motion
 	FNumberFormattingOptions ScaleFormat;
 	ScaleFormat.SetMaximumFractionalDigits(2);
 	Txt_CalcScale->SetText(FText::FromString(TEXT("×") + FText::AsNumber(Settlement.Scale, &ScaleFormat).ToString()));
-	const bool bPenalty = Settlement.PenaltyScale < 1.f;
+	const bool bFailed = Settlement.Outcome == EDeliveryOutcome::Failed;
 	FSlateFontInfo ScaleFont = CalcScaleNormalFont;
-	if (bPenalty)
+	if (bFailed)
 	{
 		ScaleFont.OutlineSettings = FFontOutlineSettings(AlertTextOutline, CargoTextColour);
 	}
 	Txt_CalcScale->SetFont(ScaleFont);
-	Txt_CalcScale->SetColorAndOpacity(bPenalty ? UThemePaletteLibrary::GetThemeSlateColor(this, AlertToken) : CalcScaleNormalColour);
+	Txt_CalcScale->SetColorAndOpacity(bFailed ? UThemePaletteLibrary::GetThemeSlateColor(this, AlertToken) : CalcScaleNormalColour);
 	const FSKKBHudOrderSumPath Path = MakeSumPath();
 	PlaceAtCorner(*Calc, Path.Start, 1.f, Path.StartRotationDeg);
 	Calc->SetRenderOpacity(Motion.CalcOpacity);

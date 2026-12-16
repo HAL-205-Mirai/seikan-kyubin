@@ -465,6 +465,26 @@ void FScoreComboRulesSpec::Define()
 		}
 	});
 
+	It("passes a delivery's outcome on to its event", [this]()
+	{
+		FScoreComboState State;
+		FScoreDelivery Failed;
+		Failed.Outcome = EDeliveryOutcome::Failed;
+		FScoreDelivery Perfect;
+		Perfect.Outcome = EDeliveryOutcome::Perfect;
+		const TArray<FScoreDelivery> Deliveries = { Failed, Perfect, FScoreDelivery() };
+		FScoreStepInput Input = MakeInput();
+		Input.Deliveries = Deliveries;
+		const FScoreFrame Frame = ScoreCombo::Step(State, Input, 1.f / 60.f, P);
+
+		if (TestEqual(TEXT("three events"), Frame.Events.Num(), 3))
+		{
+			TestTrue(TEXT("failed"), Frame.Events[0].Outcome == EDeliveryOutcome::Failed);
+			TestTrue(TEXT("perfect"), Frame.Events[1].Outcome == EDeliveryOutcome::Perfect);
+			TestTrue(TEXT("normal"), Frame.Events[2].Outcome == EDeliveryOutcome::Normal);
+		}
+	});
+
 	It("labels a delivery with its own word in place of the default one", [this]()
 	{
 		FScoreComboState State;

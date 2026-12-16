@@ -307,12 +307,13 @@ void FSKKBHudOrderTrackerSpec::Define()
 		TestEqual(TEXT("last scale"), Added.Scale, 0.5f);
 	});
 
-	It("takes the penalty scale from the last Delivery event", [this]()
+	It("takes the outcome from the last Delivery event", [this]()
 	{
 		FSKKBScoreDrain Drain = DrainWith(ESKKBScoreEventKind::Delivery, 400.f);
-		Drain.Notices[0].Event.Scale = 1.f;
-		Drain.Notices[0].Event.PenaltyScale = 0.5f;
-		TestEqual(TEXT("penalty scale"), SKKBHudOrder::AddDeliveries(Drain).Get({}).PenaltyScale, 0.5f);
+		Drain.Notices.Append(DrainWith(ESKKBScoreEventKind::Delivery, 400.f).Notices);
+		Drain.Notices[0].Event.Outcome = EDeliveryOutcome::Failed;
+		Drain.Notices[1].Event.Outcome = EDeliveryOutcome::Perfect;
+		TestTrue(TEXT("perfect"), SKKBHudOrder::AddDeliveries(Drain).Get({}).Outcome == EDeliveryOutcome::Perfect);
 	});
 
 	It("has no order without a carried one", [this]()

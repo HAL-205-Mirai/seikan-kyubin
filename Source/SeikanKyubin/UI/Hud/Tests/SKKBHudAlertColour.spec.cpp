@@ -88,7 +88,7 @@ void FSKKBHudAlertColourSpec::Define()
 		TestIsAlert(TEXT("ghost"), *Combo, TextColour(*Combo, TEXT("Txt_Ghost")));
 	});
 
-	It("colours the ORDER calc line's scale after a penalty, with an outline, and not without one", [this]()
+	It("colours the ORDER calc line's scale after a failed delivery, with an outline, and not after a normal one", [this]()
 	{
 		USKKBHudOrderTicketWidget* Ticket = MakeHudWidget<USKKBHudOrderTicketWidget>(TEXT("/Game/UI/Hud/WBP_HudOrderTicket.WBP_HudOrderTicket_C"));
 		if (!Ticket)
@@ -96,7 +96,7 @@ void FSKKBHudAlertColourSpec::Define()
 			return;
 		}
 		const FLinearColor NormalColour = TextColour(*Ticket, TEXT("Txt_CalcScale"));
-		const auto PlayToCalcLine = [Ticket](float PenaltyScale)
+		const auto PlayToCalcLine = [Ticket](EDeliveryOutcome Outcome)
 		{
 			FSKKBHudOrderFrame Carrying;
 			Carrying.bHasOrder = true;
@@ -104,17 +104,17 @@ void FSKKBHudAlertColourSpec::Define()
 			Ticket->ApplyFrame(Carrying, 10.f);
 			FSKKBHudOrderFrame Delivered;
 			Delivered.bDelivered = true;
-			Delivered.Settlement = FSKKBHudOrderSettlement{ 400.f * PenaltyScale, 400.f, PenaltyScale, PenaltyScale };
+			Delivered.Settlement = FSKKBHudOrderSettlement{ 400.f, 400.f, 1.f, Outcome };
 			Ticket->ApplyFrame(Delivered, 0.1f);
 			Ticket->ApplyFrame(FSKKBHudOrderFrame(), 2.2f);
 		};
 		const UTextBlock* Scale = Ticket->WidgetTree->FindWidget<UTextBlock>(TEXT("Txt_CalcScale"));
 
-		PlayToCalcLine(0.5f);
+		PlayToCalcLine(EDeliveryOutcome::Failed);
 		TestIsAlert(TEXT("scale"), *Ticket, TextColour(*Ticket, TEXT("Txt_CalcScale")));
 		TestTrue(TEXT("outlined"), Scale->GetFont().OutlineSettings.OutlineSize > 0);
 
-		PlayToCalcLine(1.f);
+		PlayToCalcLine(EDeliveryOutcome::Normal);
 		TestTrue(TEXT("normal colour"), TextColour(*Ticket, TEXT("Txt_CalcScale")).Equals(NormalColour));
 		TestEqual(TEXT("no outline"), Scale->GetFont().OutlineSettings.OutlineSize, 0);
 	});

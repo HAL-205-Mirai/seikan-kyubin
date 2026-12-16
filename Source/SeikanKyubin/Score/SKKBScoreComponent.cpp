@@ -34,6 +34,7 @@ namespace
 	FScoreDelivery ScoreDeliveryOf(const FDeliveryFact& Fact, const FSKKBScoreParams& Params)
 	{
 		FScoreDelivery Delivery;
+		Delivery.Outcome = Fact.GetOutcome();
 		if (const UCargoTypeDefinition* CargoType = Fact.CargoType.Get())
 		{
 			Delivery.CargoScale = CargoType->DeliveryScoreScale;

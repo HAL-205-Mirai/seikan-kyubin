@@ -63,6 +63,16 @@ struct FDeliveryDestination
 	}
 };
 
+/** How a delivered order turned out. */
+enum class EDeliveryOutcome : uint8
+{
+	Normal,
+	/** A gate impact, or a fulfilled speed objective. */
+	Perfect,
+	/** The cargo arrived, but its rule was broken. */
+	Failed
+};
+
 UENUM()
 enum class EOrderState : uint8
 {
