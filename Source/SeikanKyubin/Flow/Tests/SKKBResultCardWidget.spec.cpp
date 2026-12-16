@@ -489,6 +489,10 @@ void FSKKBResultCardWidgetSpec::Define()
 
 		It("says so when the world has no card", [this]()
 		{
+			if (!TestNotNull(TEXT("test world"), PreviewWorld))
+			{
+				return;
+			}
 			FStringOutputDevice Output;
 			IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.RecordUi.PreviewCard 7Q3R4G https://a.b/c"), Output, PreviewWorld);
 			TestTrue(TEXT("message"), Output.Contains(TEXT("No result card in this world")));
