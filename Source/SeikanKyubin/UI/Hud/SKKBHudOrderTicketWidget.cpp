@@ -2,6 +2,7 @@
 
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/SizeBox.h"
@@ -30,6 +31,7 @@ USKKBHudOrderTicketWidget::USKKBHudOrderTicketWidget(const FObjectInitializer& O
 void USKKBHudOrderTicketWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	StatusNormalColour = Txt_Status->GetColorAndOpacity();
 	CalcScaleNormalColour = Txt_CalcScale->GetColorAndOpacity();
 	CalcScaleNormalFont = Txt_CalcScale->GetFont();
 	if (!IsDesignTime())
@@ -66,12 +68,20 @@ FSKKBHudOrderSumPath USKKBHudOrderTicketWidget::MakeSumPath() const
 
 void USKKBHudOrderTicketWidget::SetRainbowFrom(const FSKKBSpeedMeterMotionParams& SpeedMeterMotion)
 {
-	if (UMaterialInstanceDynamic* Band = Img_StickerBand->GetDynamicMaterial())
+	for (UImage* Image : { Img_StickerBand.Get(), Img_StatusRainbow.Get() })
 	{
-		Band->SetScalarParameterValue(TEXT("RainbowScrollSpeed"), SpeedMeterMotion.RainbowScrollSpeed);
-		Band->SetScalarParameterValue(TEXT("RainbowRepeat"), SpeedMeterMotion.RainbowRepeat);
-		Band->SetScalarParameterValue(TEXT("RainbowSaturation"), SpeedMeterMotion.RainbowSaturation);
+		if (UMaterialInstanceDynamic* Rainbow = Image->GetDynamicMaterial())
+		{
+			Rainbow->SetScalarParameterValue(TEXT("RainbowScrollSpeed"), SpeedMeterMotion.RainbowScrollSpeed);
+			Rainbow->SetScalarParameterValue(TEXT("RainbowRepeat"), SpeedMeterMotion.RainbowRepeat);
+			Rainbow->SetScalarParameterValue(TEXT("RainbowSaturation"), SpeedMeterMotion.RainbowSaturation);
+		}
 	}
+}
+
+FLinearColor USKKBHudOrderTicketWidget::OutcomeColour() const
+{
+	return Settlement.Outcome == EDeliveryOutcome::Failed ? UThemePaletteLibrary::GetThemeColor(this, AlertToken) : DeliveredColour;
 }
 
 void USKKBHudOrderTicketWidget::ApplyOutcome()
@@ -82,7 +92,7 @@ void USKKBHudOrderTicketWidget::ApplyOutcome()
 	if (UMaterialInstanceDynamic* Band = Img_StickerBand->GetDynamicMaterial())
 	{
 		Band->SetScalarParameterValue(TEXT("Rainbow"), bPerfect ? 1.f : 0.f);
-		Band->SetVectorParameterValue(TEXT("FillColor"), bFailed ? UThemePaletteLibrary::GetThemeColor(this, AlertToken) : DeliveredColour);
+		Band->SetVectorParameterValue(TEXT("FillColor"), OutcomeColour());
 	}
 }
 
@@ -182,15 +192,22 @@ void USKKBHudOrderTicketWidget::ApplyCalc(const FSKKBHudOrderMotionFrame& Motion
 	Txt_CalcBase->SetText(FText::AsNumber(FMath::RoundToInt(Settlement.BasePoints)));
 	FNumberFormattingOptions ScaleFormat;
 	ScaleFormat.SetMaximumFractionalDigits(2);
-	Txt_CalcScale->SetText(FText::FromString(TEXT("×") + FText::AsNumber(Settlement.Scale, &ScaleFormat).ToString()));
+	Txt_CalcScale->SetText(FText::AsNumber(Settlement.Scale, &ScaleFormat));
 	const bool bFailed = Settlement.Outcome == EDeliveryOutcome::Failed;
 	FSlateFontInfo ScaleFont = CalcScaleNormalFont;
 	if (bFailed)
 	{
 		ScaleFont.OutlineSettings = FFontOutlineSettings(AlertTextOutline, CargoTextColour);
 	}
-	Txt_CalcScale->SetFont(ScaleFont);
-	Txt_CalcScale->SetColorAndOpacity(bFailed ? UThemePaletteLibrary::GetThemeSlateColor(this, AlertToken) : CalcScaleNormalColour);
+	const FSlateColor ScaleColour = bFailed ? UThemePaletteLibrary::GetThemeSlateColor(this, AlertToken) : CalcScaleNormalColour;
+	for (UTextBlock* Text : { Txt_CalcTimes.Get(), Txt_CalcScale.Get() })
+	{
+		Text->SetFont(ScaleFont);
+		Text->SetColorAndOpacity(ScaleColour);
+	}
+	// Slate widens each text by its outline; without this the outlined "×" stands apart from its number.
+	const float OutlineGap = 2.f * ScaleFont.OutlineSettings.OutlineSize;
+	CastChecked<UHorizontalBoxSlot>(Txt_CalcScale->Slot)->SetPadding(FMargin(-OutlineGap, 0.f, 0.f, 0.f));
 	const FSKKBHudOrderSumPath Path = MakeSumPath();
 	PlaceAtCorner(*Calc, Path.Start, 1.f, Path.StartRotationDeg);
 	Calc->SetRenderOpacity(Motion.CalcOpacity);
@@ -226,11 +243,12 @@ void USKKBHudOrderTicketWidget::ApplyContent(const FSKKBHudOrderMotionFrame& Mot
 		Text->SetRenderOpacity(Opacity);
 	}
 
+	const bool bRainbow = Motion.Plate == ESKKBHudOrderPlate::Delivered && Settlement.Outcome == EDeliveryOutcome::Perfect;
 	FLinearColor SegmentColour = TransportColour;
 	FText Status = TransportStatusText;
 	if (Motion.Plate == ESKKBHudOrderPlate::Delivered)
 	{
-		SegmentColour = DeliveredColour;
+		SegmentColour = bRainbow ? FLinearColor::Transparent : OutcomeColour();
 		Status = DeliveredStatusText;
 	}
 	else if (Motion.Plate == ESKKBHudOrderPlate::Empty)
@@ -240,7 +258,9 @@ void USKKBHudOrderTicketWidget::ApplyContent(const FSKKBHudOrderMotionFrame& Mot
 	}
 	Img_HeaderSlant->SetColorAndOpacity(SegmentColour);
 	Border_Status->SetBrushColor(SegmentColour);
+	Img_StatusRainbow->SetVisibility(bRainbow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	Txt_Status->SetText(Status);
+	Txt_Status->SetColorAndOpacity(bRainbow ? FSlateColor(CargoTextColour) : StatusNormalColour);
 }
 
 void USKKBHudOrderTicketWidget::ApplySticker(const FSKKBHudOrderMotionFrame& Motion)

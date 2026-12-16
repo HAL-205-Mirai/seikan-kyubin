@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #include "Blueprint/UserWidget.h"
+#include "Components/Border.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -94,7 +95,7 @@ void FSKKBHudOrderTicketSpec::Define()
 		TestEqual(TEXT("counted up"), Ticket->Txt_Sum->GetText().ToString(), FString(TEXT("+1,600")));
 	});
 
-	It("shows each outcome in the sticker's text and band, and the same status in every one", [this]()
+	It("shows each outcome in the sticker's text and band and in the status segment's colour, with one status text", [this]()
 	{
 		UClass* TicketClass = LoadClass<USKKBHudOrderTicketWidget>(nullptr, TEXT("/Game/UI/Hud/WBP_HudOrderTicket.WBP_HudOrderTicket_C"));
 		if (!TestNotNull(TEXT("WBP_HudOrderTicket class"), TicketClass))
@@ -121,7 +122,14 @@ void FSKKBHudOrderTicketSpec::Define()
 			{
 				TestTrue(FString::Printf(TEXT("%s: band colour"), StickerText), Band->K2_GetVectorParameterValue(TEXT("FillColor")).Equals(BandColour, 1e-3f));
 			}
+			const FLinearColor SegmentColour = bRainbow ? FLinearColor::Transparent : BandColour;
+			TestEqual(FString::Printf(TEXT("%s: segment rainbow"), StickerText), Ticket->Img_StatusRainbow->IsVisible(), bRainbow);
+			TestTrue(FString::Printf(TEXT("%s: segment colour"), StickerText), Ticket->Border_Status->GetBrushColor().Equals(SegmentColour, 1e-3f));
+			TestTrue(FString::Printf(TEXT("%s: slant colour"), StickerText), Ticket->Img_HeaderSlant->GetColorAndOpacity().Equals(SegmentColour, 1e-3f));
+			TestEqual(FString::Printf(TEXT("%s: dark status text"), StickerText),
+				Ticket->Txt_Status->GetColorAndOpacity().GetSpecifiedColor().Equals(Ticket->CargoTextColour, 1e-3f), bRainbow);
 			Step(*Ticket, FSKKBHudOrderFrame(), 50);
+			TestFalse(FString::Printf(TEXT("%s: no rainbow on the empty ticket"), StickerText), Ticket->Img_StatusRainbow->IsVisible());
 		};
 		TestOutcome(EDeliveryOutcome::Failed, TEXT("納品失敗"), false, UThemePaletteLibrary::GetThemeColor(Ticket, TEXT("Warn")));
 		TestOutcome(EDeliveryOutcome::Perfect, TEXT("パーフェクト納品"), true, FLinearColor::White);
@@ -137,19 +145,22 @@ void FSKKBHudOrderTicketSpec::Define()
 		}
 		USKKBHudOrderTicketWidget* Ticket = CreateWidget<USKKBHudOrderTicketWidget>(GEditor->GetEditorWorldContext().World(), TicketClass);
 		const TSharedRef<SWidget> TicketSlate = Ticket->TakeWidget();
-		UMaterialInstanceDynamic* Band = Ticket->Img_StickerBand ? Ticket->Img_StickerBand->GetDynamicMaterial() : nullptr;
-		if (!TestNotNull(TEXT("the band's material"), Band))
-		{
-			return;
-		}
 		FSKKBSpeedMeterMotionParams Motion;
 		Motion.RainbowScrollSpeed = 2.5f;
 		Motion.RainbowRepeat = 3.f;
 		Motion.RainbowSaturation = 0.25f;
 		Ticket->SetRainbowFrom(Motion);
-		TestEqual(TEXT("scroll"), Band->K2_GetScalarParameterValue(TEXT("RainbowScrollSpeed")), 2.5f);
-		TestEqual(TEXT("repeat"), Band->K2_GetScalarParameterValue(TEXT("RainbowRepeat")), 3.f);
-		TestEqual(TEXT("saturation"), Band->K2_GetScalarParameterValue(TEXT("RainbowSaturation")), 0.25f);
+		for (UImage* Image : { Ticket->Img_StickerBand.Get(), Ticket->Img_StatusRainbow.Get() })
+		{
+			UMaterialInstanceDynamic* Rainbow = Image->GetDynamicMaterial();
+			if (!TestNotNull(FString::Printf(TEXT("%s's material"), *Image->GetName()), Rainbow))
+			{
+				continue;
+			}
+			TestEqual(TEXT("scroll"), Rainbow->K2_GetScalarParameterValue(TEXT("RainbowScrollSpeed")), 2.5f);
+			TestEqual(TEXT("repeat"), Rainbow->K2_GetScalarParameterValue(TEXT("RainbowRepeat")), 3.f);
+			TestEqual(TEXT("saturation"), Rainbow->K2_GetScalarParameterValue(TEXT("RainbowSaturation")), 0.25f);
+		}
 	});
 
 	It("plays a delivery that comes during the previous delivery's sequence after it, with its own sum", [this]()

@@ -30,7 +30,7 @@ public:
 
 	void ApplyFrame(const FSKKBHudOrderFrame& Frame, float DeltaSeconds);
 
-	/** A perfect delivery's sticker band flows as the speed meter's rainbow does. */
+	/** A perfect delivery's sticker band and status segment flow as the speed meter's rainbow does. */
 	void SetRainbowFrom(const FSKKBSpeedMeterMotionParams& SpeedMeterMotion);
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order")
@@ -114,6 +114,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UBorder> Border_Status;
 
+	/** Under the slant and the status border, as one shape: a perfect delivery's rainbow. */
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UImage> Img_StatusRainbow;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UImage> Img_CargoIcon;
 
@@ -153,6 +157,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_CalcBase;
 
+	/** The scale's "×"; its render translation centres it on the digits. */
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UTextBlock> Txt_CalcTimes;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_CalcScale;
 
@@ -170,6 +178,8 @@ private:
 	void ApplyMotion(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplyContent(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplySticker(const FSKKBHudOrderMotionFrame& Motion);
+	/** The colour of a delivery without a rainbow. */
+	FLinearColor OutcomeColour() const;
 	void ApplyOutcome();
 	void ApplyCalc(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplySum(const FSKKBHudOrderMotionFrame& Motion);
@@ -178,6 +188,7 @@ private:
 
 	FSKKBHudOrderEvents Events;
 	FSKKBHudOrderSettlement Settlement;
+	FSlateColor StatusNormalColour;
 	/** The calc line's ×scale as set in the designer. */
 	FSlateColor CalcScaleNormalColour;
 	FSlateFontInfo CalcScaleNormalFont;

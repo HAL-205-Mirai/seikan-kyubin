@@ -114,6 +114,8 @@ void FSKKBHudAlertColourSpec::Define()
 
 		PlayToCalcLine(EDeliveryOutcome::Failed);
 		TestIsAlert(TEXT("scale"), *Ticket, TextColour(*Ticket, TEXT("Txt_CalcScale")));
+		TestIsAlert(TEXT("times sign"), *Ticket, TextColour(*Ticket, TEXT("Txt_CalcTimes")));
+		TestEqual(TEXT("the scale has no second times sign"), Scale->GetText().ToString(), FString(TEXT("1")));
 		TestTrue(TEXT("outlined"), Scale->GetFont().OutlineSettings.OutlineSize > 0);
 
 		PlayToCalcLine(EDeliveryOutcome::Normal);
