@@ -34,3 +34,9 @@ Third-party assets used in this project.
 
 - Created with Suno (<https://suno.com/>).
   Used as `Content/Audio/BGM/BGM_*`.
+
+## QR Code generator
+
+- QR Code generator library (C) by Project Nayuki, v1.8.0, MIT License (<https://github.com/nayuki/QR-Code-generator>, <https://www.nayuki.io/page/qr-code-generator-library>).
+  Unchanged except for a comment at the top of each file naming the upstream source. License text: `Source/SeikanKyubin/Record/ThirdParty/qrcodegen/LICENSE`.
+  Used by `Source/SeikanKyubin/Record/SKKBQrCode.cpp` (the QR code on the result card).
