@@ -54,7 +54,8 @@ bool UOrderBoardComponent::Complete(FOrderId OrderId)
 		return false;
 	}
 	Orders.Remove(Order);
-	Publish(DeliveryTags::OrderCompleted, nullptr, *Order, Order->GetDestinations().Last().Place);
+	LastDeliveryPlace = Order->GetDestinations().Last().Place;
+	Publish(DeliveryTags::OrderCompleted, nullptr, *Order, *LastDeliveryPlace);
 	return true;
 }
 
@@ -77,6 +78,7 @@ void UOrderBoardComponent::WithdrawAll()
 	{
 		Withdraw(Order->GetId());
 	}
+	LastDeliveryPlace.Reset();
 }
 
 UDeliveryOrder* UOrderBoardComponent::FindOrder(FOrderId OrderId) const

@@ -58,7 +58,9 @@ protected:
 		FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	/** Keeps pickups away from deliveries; a system too small for that uses every free pickup. */
 	bool TryOfferOrderIn(UOrderBoardComponent& Board, const FSystemOrderSettings& Settings);
+	bool TryOfferOrderFrom(const FOrderCandidates& Candidates, UOrderBoardComponent& Board, const FSystemOrderSettings& Settings);
 
 	/**
 	 * Settings' route entries and objectives in draw order, first choice first: a cargo uniformly among those that can

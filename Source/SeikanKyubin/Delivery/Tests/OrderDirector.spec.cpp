@@ -281,6 +281,88 @@ void FOrderDirectorSpec::Define()
 		}
 	});
 
+	It("never offers the next pickup at the planet of the last delivery", [this]()
+	{
+		HomeSystem = SpawnSystem(3);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
+		for (int32 Trial = 0; Trial < 30; ++Trial)
+		{
+			Director->TryOfferOrders();
+			if (!TestEqual(TEXT("one order"), Orders().Num(), 1)) return;
+			const FDeliveryPlaceRef Delivered = Orders()[0]->GetDestinations()[0].Place;
+			CompleteOnlyOrder();
+			Director->TryOfferOrders();
+			if (!TestEqual(TEXT("the next order"), Orders().Num(), 1)) return;
+			TestFalse(TEXT("picked up where the last cargo arrived"), Orders()[0]->GetPickupPlace() == Delivered);
+		}
+	});
+
+	It("never lets an order wait at the destination of another order", [this]()
+	{
+		HomeSystem = SpawnSystem(6);
+		AddStrategy(AddSystem(HomeSystem, 3), MakePairStrategy(CargoType), 1.f);
+		for (int32 Trial = 0; Trial < 30; ++Trial)
+		{
+			Director->TryOfferOrders();
+			if (!TestEqual(TEXT("three orders"), Orders().Num(), 3)) return;
+			for (const UDeliveryOrder* Delivering : Orders())
+			{
+				TestFalse(TEXT("an order waits at a destination"), Orders().ContainsByPredicate([Delivering](const UDeliveryOrder* Waiting)
+				{
+					return Waiting->GetPickupPlace() == Delivering->GetDestinations()[0].Place;
+				}));
+			}
+			UDeliveryOrder* Order = Orders()[0];
+			PickUp(*Order);
+			Deliver(*Order);
+		}
+	});
+
+	It("keeps an order of AddOrderOfCargo away from the planets of the waiting orders", [this]()
+	{
+		HomeSystem = SpawnSystem(3);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
+		for (int32 Trial = 0; Trial < 20; ++Trial)
+		{
+			Director->TryOfferOrders();
+			FOrderId Id;
+			TestTrue(TEXT("added"), Director->AddOrderOfCargo(*CargoType, Id));
+			if (!TestEqual(TEXT("two orders"), Orders().Num(), 2)) return;
+			const UDeliveryOrder* Waiting = Orders()[0];
+			const UDeliveryOrder* Added = Orders()[1];
+			TestFalse(TEXT("delivers where an order waits"), Added->GetDestinations()[0].Place == Waiting->GetPickupPlace());
+			TestFalse(TEXT("waits at a destination"), Added->GetPickupPlace() == Waiting->GetDestinations()[0].Place);
+			Round.Board->WithdrawAll();
+		}
+	});
+
+	It("still fills a system whose planets are all taken by other orders", [this]()
+	{
+		HomeSystem = SpawnSystem(2);
+		AddStrategy(AddSystem(HomeSystem, 2), MakePairStrategy(CargoType), 1.f);
+		TestEqual(TEXT("added"), Director->TryOfferOrders(), 2);
+	});
+
+	It("forgets the last delivery when the round's orders are withdrawn", [this]()
+	{
+		HomeSystem = SpawnSystem(3);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
+		bool bOfferedAtDelivery = false;
+		for (int32 Trial = 0; Trial < 40 && !bOfferedAtDelivery; ++Trial)
+		{
+			Director->TryOfferOrders();
+			if (!TestEqual(TEXT("one order"), Orders().Num(), 1)) return;
+			const FDeliveryPlaceRef Delivered = Orders()[0]->GetDestinations()[0].Place;
+			CompleteOnlyOrder();
+			Round.Board->WithdrawAll();
+			Director->TryOfferOrders();
+			if (!TestEqual(TEXT("the new round's order"), Orders().Num(), 1)) return;
+			bOfferedAtDelivery = Orders()[0]->GetPickupPlace() == Delivered;
+			Round.Board->WithdrawAll();
+		}
+		TestTrue(TEXT("the planet is offered again"), bOfferedAtDelivery);
+	});
+
 	Describe("with a progression component on its owner", [this]()
 	{
 		It("never offers a locked cargo, and offers it once it is unlocked", [this]()
