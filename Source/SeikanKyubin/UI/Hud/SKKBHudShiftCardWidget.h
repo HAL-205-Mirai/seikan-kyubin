@@ -46,7 +46,7 @@ public:
 	FText Title = FText::FromString(TEXT("業務開始"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shift Card|Texts")
-	FText CardTitle = FText::FromString(TEXT("TIME CARD / 勤務記録"));
+	FText CardTitle = FText::FromString(TEXT("TIME CARD / タイムカード"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shift Card|Texts")
 	FText ClockLabel = FText::FromString(TEXT("CLOCK IN"));
@@ -67,7 +67,7 @@ public:
 	FText Status = FText::FromString(TEXT("出勤打刻完了"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shift Card|Texts")
-	FText FooterText = FText::FromString(TEXT("通常貨物を届けて特殊貨物を出現させ、特殊配送で高得点を狙おう！"));
+	FText FooterText = FText::FromString(TEXT("通常貨物を届けると特殊貨物が出現！ 特殊配送で高得点を狙おう！"));
 
 	/** The accent bar, the scan, the stamp's contact outline. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shift Card|Colour", meta = (GetOptions = "GetThemeTokenOptions"))

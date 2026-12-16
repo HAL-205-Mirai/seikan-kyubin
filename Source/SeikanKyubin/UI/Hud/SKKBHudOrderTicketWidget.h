@@ -71,7 +71,7 @@ public:
 	FText DeliveredStatusText = FText::FromString(TEXT("納品完了"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
-	FText EmptyStatusText = FText::FromString(TEXT("空荷"));
+	FText EmptyStatusText = FText::FromString(TEXT("未積載"));
 
 	/** Shown as the destination while the order's rule cannot deliver yet. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")

@@ -106,12 +106,12 @@ void FSeedRuleSpec::Define()
 	{
 		const USeedRule* Defaults = GetDefault<USeedRule>();
 		const auto Source = [](const FText& Text) { return FTextInspector::GetSourceString(Text) ? *FTextInspector::GetSourceString(Text) : FString(); };
-		TestEqual(TEXT("pickup banner"), Source(Defaults->Hud.PickupBannerText), FString(TEXT("種子便開始")));
+		TestEqual(TEXT("pickup banner"), Source(Defaults->Hud.PickupBannerText), FString(TEXT("種子便 配達開始")));
 		TestEqual(TEXT("hint repeat"), Defaults->Hud.HintRepeatSeconds, 15.f);
 		TestEqual(TEXT("required"), Defaults->RequiredCargoCount, 10);
 		TestTrue(TEXT("no failed texts"), Defaults->Hud.FailedText.IsEmpty() && Defaults->Hud.FailedDeliveryBannerText.IsEmpty());
 		TestEqual(TEXT("intro"), Source(Defaults->Hud.IntroFormat), FString(TEXT("貨物を{0}個届けて種を育てよう")));
-		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("種子便：育成中 {0}/{1}")));
+		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("種子便：育成中{0}/{1}")));
 		TestEqual(TEXT("start toast"), Source(Defaults->Hud.StartToastText), FString(TEXT("貨物を{0}個届けて、種を育てよう！")));
 		TestEqual(TEXT("hint toast"), Source(Defaults->Hud.HintToastText), FString(TEXT("貨物を惑星に届けると、種が育つよ")));
 		TestEqual(TEXT("ready toast"), Source(Defaults->Hud.ReadyToastText), FString(TEXT("種が育った！目的地へ届けよう！")));

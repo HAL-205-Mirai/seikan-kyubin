@@ -2,9 +2,9 @@
 
 USeedRule::USeedRule()
 {
-	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "SeedPickupBanner", "種子便開始");
+	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "SeedPickupBanner", "種子便 配達開始");
 	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "SeedIntro", "貨物を{0}個届けて種を育てよう");
-	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "SeedTitle", "種子便：育成中 {0}/{1}");
+	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "SeedTitle", "種子便：育成中{0}/{1}");
 	Hud.StartToastText = NSLOCTEXT("SeikanKyubin", "SeedStartToast", "貨物を{0}個届けて、種を育てよう！");
 	Hud.HintToastText = NSLOCTEXT("SeikanKyubin", "SeedHintToast", "貨物を惑星に届けると、種が育つよ");
 	Hud.ReadyToastText = NSLOCTEXT("SeikanKyubin", "SeedReadyToast", "種が育った！目的地へ届けよう！");
