@@ -71,6 +71,25 @@ void FSKKBHudOrderTicketSpec::Define()
 		TestEqual(TEXT("open"), Ticket->Txt_Destination->GetText().ToString(), FString(TEXT("Planet B")));
 	});
 
+	It("counts the sum's text up", [this]()
+	{
+		UClass* TicketClass = LoadClass<USKKBHudOrderTicketWidget>(nullptr, TEXT("/Game/UI/Hud/WBP_HudOrderTicket.WBP_HudOrderTicket_C"));
+		if (!TestNotNull(TEXT("WBP_HudOrderTicket class"), TicketClass))
+		{
+			return;
+		}
+		USKKBHudOrderTicketWidget* Ticket = CreateWidget<USKKBHudOrderTicketWidget>(GEditor->GetEditorWorldContext().World(), TicketClass);
+		const TSharedRef<SWidget> TicketSlate = Ticket->TakeWidget();
+
+		Step(*Ticket, Carrying(TEXT("A")));
+		Step(*Ticket, Delivered(TEXT("A"), 1600.f));
+		const FSKKBHudOrderTimeline Line = SKKBHudOrderMotion::Timeline(Ticket->Events, Ticket->Tuning);
+		Ticket->ApplyFrame(FSKKBHudOrderFrame(), static_cast<float>(Line.CalcHoldEnd + 0.2 - Ticket->ClockS));
+		TestEqual(TEXT("half the time"), Ticket->Txt_Sum->GetText().ToString(), FString(TEXT("+1,400")));
+		Ticket->ApplyFrame(FSKKBHudOrderFrame(), 0.25f);
+		TestEqual(TEXT("counted up"), Ticket->Txt_Sum->GetText().ToString(), FString(TEXT("+1,600")));
+	});
+
 	It("plays a delivery that comes during the previous delivery's sequence after it, with its own sum", [this]()
 	{
 		UClass* TicketClass = LoadClass<USKKBHudOrderTicketWidget>(nullptr, TEXT("/Game/UI/Hud/WBP_HudOrderTicket.WBP_HudOrderTicket_C"));

@@ -233,8 +233,9 @@ void USKKBHudOrderTicketWidget::ApplySum(const FSKKBHudOrderMotionFrame& Motion)
 	{
 		return;
 	}
-	const FString Sum = TEXT("+") + FText::AsNumber(FMath::RoundToInt(Events.Sum)).ToString();
-	Txt_Sum->SetText(FText::FromString(Sum));
+	const int32 ShownPoints = FMath::FloorToInt(FMath::RoundToInt(Events.Sum) * Motion.SumShare01);
+	Txt_Sum->SetText(FText::FromString(TEXT("+") + FText::AsNumber(ShownPoints).ToString()));
+	// PlaceAtCorner reads the desired size, which follows the text only after a prepass.
+	Txt_Sum->ForceLayoutPrepass();
 	PlaceAtCorner(*Txt_Sum, Motion.SumPosition, Motion.SumScale, Motion.SumRotationDeg);
-	Txt_Sum->SetRenderOpacity(Motion.SumOpacity);
 }
