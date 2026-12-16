@@ -13,6 +13,7 @@ class UOverlay;
 class USizeBox;
 class UTextBlock;
 class UVerticalBox;
+struct FSKKBSpeedMeterMotionParams;
 
 /**
  * The ORDER ticket: compact with the empty content, full at a pickup, back to compact while the cargo is carried, full again
@@ -29,6 +30,9 @@ public:
 
 	void ApplyFrame(const FSKKBHudOrderFrame& Frame, float DeltaSeconds);
 
+	/** A perfect delivery's sticker band flows as the speed meter's rainbow does. */
+	void SetRainbowFrom(const FSKKBSpeedMeterMotionParams& SpeedMeterMotion);
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order")
 	FSKKBHudOrderTuning Tuning;
 
@@ -36,7 +40,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Sum")
 	float StickerRotationDeg = -7.f;
 
-	/** The centre of the sticker's 納品完了 text, from the sticker's centre before its turn: the sum appears there. */
+	/** The centre of the sticker's outcome text, from the sticker's centre before its turn: the sum appears there. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Sum")
 	FVector2D DoneCentreInSticker = FVector2D(0.0, -2.0);
 
@@ -73,6 +77,13 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
 	FText DeliveredStatusText = FText::FromString(TEXT("納品完了"));
+
+	/** The sticker's text; a normal delivery shows DeliveredStatusText. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
+	FText PerfectStickerText = FText::FromString(TEXT("パーフェクト納品"));
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
+	FText FailedStickerText = FText::FromString(TEXT("納品失敗"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
 	FText EmptyStatusText = FText::FromString(TEXT("未積載"));
@@ -128,6 +139,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UOverlay> Sticker;
 
+	/** The sticker's top band; its material draws the outcome's colour or the rainbow. */
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UImage> Img_StickerBand;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_Done;
 
@@ -155,6 +170,7 @@ private:
 	void ApplyMotion(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplyContent(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplySticker(const FSKKBHudOrderMotionFrame& Motion);
+	void ApplyOutcome();
 	void ApplyCalc(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplySum(const FSKKBHudOrderMotionFrame& Motion);
 	static void PlaceAtCorner(UWidget& Widget, const FVector2D& Centre, float Scale, float RotationDeg);

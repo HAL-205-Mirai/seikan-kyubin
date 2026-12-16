@@ -8,6 +8,8 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UI/Hud/SKKBSpeedMeterMotion.h"
 #include "UI/Palette/ThemePaletteLibrary.h"
 #include "UI/Plate/SKKBPlateStyle.h"
 
@@ -60,6 +62,28 @@ FSKKBHudOrderSumPath USKKBHudOrderTicketWidget::MakeSumPath() const
 	Path.Target = SumTarget;
 	Path.StartRotationDeg = StickerRotationDeg;
 	return Path;
+}
+
+void USKKBHudOrderTicketWidget::SetRainbowFrom(const FSKKBSpeedMeterMotionParams& SpeedMeterMotion)
+{
+	if (UMaterialInstanceDynamic* Band = Img_StickerBand->GetDynamicMaterial())
+	{
+		Band->SetScalarParameterValue(TEXT("RainbowScrollSpeed"), SpeedMeterMotion.RainbowScrollSpeed);
+		Band->SetScalarParameterValue(TEXT("RainbowRepeat"), SpeedMeterMotion.RainbowRepeat);
+		Band->SetScalarParameterValue(TEXT("RainbowSaturation"), SpeedMeterMotion.RainbowSaturation);
+	}
+}
+
+void USKKBHudOrderTicketWidget::ApplyOutcome()
+{
+	const bool bPerfect = Settlement.Outcome == EDeliveryOutcome::Perfect;
+	const bool bFailed = Settlement.Outcome == EDeliveryOutcome::Failed;
+	Txt_Done->SetText(bFailed ? FailedStickerText : bPerfect ? PerfectStickerText : DeliveredStatusText);
+	if (UMaterialInstanceDynamic* Band = Img_StickerBand->GetDynamicMaterial())
+	{
+		Band->SetScalarParameterValue(TEXT("Rainbow"), bPerfect ? 1.f : 0.f);
+		Band->SetVectorParameterValue(TEXT("FillColor"), bFailed ? UThemePaletteLibrary::GetThemeColor(this, AlertToken) : DeliveredColour);
+	}
 }
 
 void USKKBHudOrderTicketWidget::ApplyFrame(const FSKKBHudOrderFrame& Frame, float DeltaSeconds)
@@ -127,6 +151,7 @@ void USKKBHudOrderTicketWidget::StartDelivery(const FSKKBHudOrderSettlement& Del
 	Settlement = DeliveredSettlement;
 	Events.DeliverAt = ClockS;
 	Events.Sum = Settlement.Sum;
+	ApplyOutcome();
 }
 
 void USKKBHudOrderTicketWidget::ApplyMotion(const FSKKBHudOrderMotionFrame& Motion)
