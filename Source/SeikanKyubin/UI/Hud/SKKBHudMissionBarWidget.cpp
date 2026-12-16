@@ -139,7 +139,7 @@ void USKKBHudMissionBarWidget::ApplyCondition(const FSKKBHudMissionFrame& Frame,
 	{
 		SizeBox_ConditionFill->SetWidthOverride(SKKBHudMission::HalfWidth * Condition01);
 		Img_ConditionPlate->SetColorAndOpacity(PlateColour);
-		FLinearColor FillColour = bWarn ? UThemePaletteLibrary::GetThemeColor(this, AlertToken) : Frame.CargoColour;
+		FLinearColor FillColour = Frame.CargoColour;
 		FillColour.A = bWarn ? 1.f : ConditionFillOpacity;
 		Img_ConditionFill->SetColorAndOpacity(FillColour);
 	}

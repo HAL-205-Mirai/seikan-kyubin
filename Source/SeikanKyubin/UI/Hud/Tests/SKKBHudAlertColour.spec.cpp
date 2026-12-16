@@ -52,7 +52,7 @@ void FSKKBHudAlertColourSpec::Define()
 		Slate.Reset();
 	});
 
-	It("colours the MISSION bar's warning fill and hint flash", [this]()
+	It("colours the MISSION bar's hint flash and keeps the cargo colour on its warning fill", [this]()
 	{
 		USKKBHudMissionBarWidget* Bar = MakeHudWidget<USKKBHudMissionBarWidget>(TEXT("/Game/UI/Hud/WBP_HudMissionBar.WBP_HudMissionBar_C"));
 		if (!Bar)
@@ -64,8 +64,10 @@ void FSKKBHudAlertColourSpec::Define()
 		Frame.bHasRule = true;
 		Frame.bWarn = true;
 		Frame.Condition01 = 0.2f;
+		Frame.CargoColour = FLinearColor(0.1f, 0.2f, 0.3f);
 		Bar->ApplyFrame(Frame, 1.f);
-		TestIsAlert(TEXT("warning fill"), *Bar, Bar->WidgetTree->FindWidget<UImage>(TEXT("Img_ConditionFill"))->GetColorAndOpacity());
+		const FLinearColor Fill = Bar->WidgetTree->FindWidget<UImage>(TEXT("Img_ConditionFill"))->GetColorAndOpacity();
+		TestTrue(TEXT("the warning fill is the cargo colour, opaque"), Fill.Equals(Frame.CargoColour, 1e-3f));
 
 		Bar->FlashHints(2);
 		Bar->ApplyFrame(Frame, 0.01f);
