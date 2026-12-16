@@ -84,6 +84,10 @@ struct FScoreFrame
 struct FScoreComboState
 {
 	double TotalScore = 0.0;
+
+	/** The round's highest single settle payout; every settle kind counts, at its paid (possibly discounted) score. */
+	double BestSettleScore = 0.0;
+
 	double Energy = 0.0;
 	double Pool = 0.0;
 	float Mult = 1.f;

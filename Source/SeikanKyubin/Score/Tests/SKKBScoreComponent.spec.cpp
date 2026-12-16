@@ -836,6 +836,30 @@ void FSKKBScoreComponentSpec::Define()
 		TestEqual(TEXT("a closed combo queues nothing"), Component->TakeNotices().Notices.Num(), 0);
 	});
 
+	It("records the best settle in the snapshot", [this]()
+	{
+		USKKBScoreComponent* RecordComponent = Score();
+		if (!TestNotNull(TEXT("score component"), RecordComponent))
+		{
+			return;
+		}
+
+		RecordComponent->EmitEventForDebug(ESKKBScoreEventKind::NearMiss);
+		TestEqual(TEXT("an unsettled combo has no best"), RecordComponent->GetSnapshot().BestComboScore, 0.0, 1e-9);
+
+		RecordComponent->SettleForDebug(ESKKBSettleKind::Auto);
+		TestEqual(TEXT("the settle's score becomes the best"), RecordComponent->GetSnapshot().BestComboScore, 250.0,
+			1e-9);
+
+		// A second, smaller payout must leave the best alone while the total keeps growing.
+		RecordComponent->EmitEventForDebug(ESKKBScoreEventKind::SharpTurn);
+		RecordComponent->SettleForDebug(ESKKBSettleKind::Auto);
+		const FSKKBScoreSnapshot RecordSnapshot = RecordComponent->GetSnapshot();
+		TestEqual(TEXT("the second payout is smaller"), RecordSnapshot.TotalScore - 250.0, 125.0, 1e-9);
+		TestEqual(TEXT("the best stays the first payout"), RecordSnapshot.BestComboScore, 250.0, 1e-9);
+		TestEqual(TEXT("the total is the sum of both payouts"), RecordSnapshot.TotalScore, 375.0, 1e-9);
+	});
+
 	It("publishes a step's events with their payloads", [this]()
 	{
 		USKKBScoreComponent* Component = Score();

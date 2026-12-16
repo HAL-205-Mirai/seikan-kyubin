@@ -92,6 +92,9 @@ Plugins/UnrealMcp
 # Personal Config
 .local
 
+# Record server token, copied from Config/Secrets.ini.example
+Config/Secrets.ini
+
 # Personal test-runner engine path (copy Scripts/testing.config.json.example)
 Plugins/FlightControl/Scripts/testing.config.json
 
