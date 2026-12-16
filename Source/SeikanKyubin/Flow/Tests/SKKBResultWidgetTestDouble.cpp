@@ -4,6 +4,7 @@
 #include "Components/Border.h"
 #include "Components/VerticalBox.h"
 #include "Flow/Tests/SKKBResultCardWidgetTestDouble.h"
+#include "Record/SKKBRecordSubsystem.h"
 #include "UI/Button/Tests/SKKBButtonWidgetTestDouble.h"
 
 void USKKBResultWidgetTestDouble::Assemble()
@@ -17,9 +18,9 @@ void USKKBResultWidgetTestDouble::Assemble()
 	Action->RunInitialized();
 	Btn_Action = Action;
 
-	USKKBResultCardWidgetTestDouble* CardDouble = WidgetTree->ConstructWidget<USKKBResultCardWidgetTestDouble>(USKKBResultCardWidgetTestDouble::StaticClass(), TEXT("Card"));
-	CardDouble->Assemble();
-	Card = CardDouble;
+	USKKBResultCardWidgetTestDouble* CardPart = WidgetTree->ConstructWidget<USKKBResultCardWidgetTestDouble>(USKKBResultCardWidgetTestDouble::StaticClass(), TEXT("Card"));
+	CardPart->Assemble();
+	Card = CardPart;
 
 	HeaderContent = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HeaderContent"));
 	StickerContent = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StickerContent"));
@@ -35,4 +36,15 @@ void USKKBResultWidgetTestDouble::Assemble()
 bool USKKBResultWidgetTestDouble::ActionClickIsBound() const
 {
 	return Btn_Action->OnClicked.Contains(const_cast<USKKBResultWidgetTestDouble*>(this), TEXT("HandleActionClicked"));
+}
+
+USKKBResultCardWidgetTestDouble* USKKBResultWidgetTestDouble::CardDouble() const
+{
+	return static_cast<USKKBResultCardWidgetTestDouble*>(Card.Get());
+}
+
+bool USKKBResultWidgetTestDouble::IsListeningTo(const USKKBRecordSubsystem* Subsystem) const
+{
+	return Subsystem != nullptr
+		&& Subsystem->OnPlayRecorded.Contains(const_cast<USKKBResultWidgetTestDouble*>(this), TEXT("HandlePlayRecorded"));
 }

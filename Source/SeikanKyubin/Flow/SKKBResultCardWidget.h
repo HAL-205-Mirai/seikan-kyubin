@@ -2,19 +2,24 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/SlateWrapperTypes.h"
+#include "Record/SKKBRecordTypes.h"
 #include "SKKBResultCardWidget.generated.h"
 
 class UImage;
 class UTextBlock;
 
-/** The time card of the result screen: stamps the current time into its texts and colours its images from the theme palette. */
+/**
+ * The time card of the result screen: stamps the current time into its texts, shows the play code and its QR, and
+ * colours its images from the theme palette.
+ */
 UCLASS(Abstract)
 class SEIKANKYUBIN_API USKKBResultCardWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
 public:
-	/** The theme palette name of the barcode and the QR block. */
+	/** The theme palette name of the barcode and the QR block. Must stay dark against the card: the QR is scanned by this colour. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Card", meta=(GetOptions="GetThemeTokenOptions"))
 	FName CodeColorToken = TEXT("ink");
 
@@ -30,6 +35,25 @@ public:
 
 	/** Writes the score in the flight HUD's format into the score text. */
 	void StampScore(double TotalScore);
+
+	/** Shown in the code text while the record is still being sent. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Card")
+	FText PendingCodeText = NSLOCTEXT("SKKBResultCard", "PendingCode", "SENDING\u2026");
+
+	/** Shown in the code text when the record has no play code (failed, disabled, none, or offline without a venue code). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Card")
+	FText NoCodeText = NSLOCTEXT("SKKBResultCard", "NoCode", "------");
+
+	/**
+	 * Writes the record's play code into the code text, and a QR of its card URL into the QR image. The QR shows only
+	 * for a record that is not Pending, has a play code, and whose card URL encodes; otherwise the image is hidden
+	 * (it keeps its layout space) and a QR shown before is removed.
+	 */
+	void StampPlayRecord(const FSKKBPlayRecord& Record);
+
+	/** Editor and dev preview without the server: stamps a synthetic Online record, or a Pending one. */
+	UFUNCTION(BlueprintCallable, Category="Card")
+	void StampPreview(const FString& PlayCode, const FString& CardUrl, bool bPending);
 
 	/** Writes the theme colours to the barcode, the QR block and the tear line. */
 	void ApplyTheme();
@@ -48,6 +72,9 @@ protected:
 	TObjectPtr<UTextBlock> Txt_SlipValue;
 
 	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_CodeValue;
+
+	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
 	TObjectPtr<UImage> Img_Barcode;
 
 	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
@@ -56,11 +83,22 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
 	TObjectPtr<UImage> Img_TearLine;
 
+	virtual void NativeOnInitialized() override;
 	virtual void NativePreConstruct() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 
 private:
+	/** Remembers the designer's QR size and visibility once, before this class changes either. */
+	void CaptureQrDesign();
+
+	/** Shows a QR of Url, or hides the image (and drops its texture) when Url is empty or does not encode. */
+	void ShowQr(const FString& Url);
+
 	UFUNCTION() void HandlePaletteChanged();
 	UFUNCTION() TArray<FName> GetThemeTokenOptions() const;
+
+	bool bQrDesignCaptured = false;
+	FVector2D QrDesignSize = FVector2D::ZeroVector;
+	ESlateVisibility QrDesignVisibility = ESlateVisibility::SelfHitTestInvisible;
 };

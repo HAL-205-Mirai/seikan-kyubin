@@ -3,6 +3,8 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Texture2D.h"
+#include "Record/SKKBQrCode.h"
 #include "UI/Palette/ThemePaletteLibrary.h"
 #include "UI/Palette/ThemePaletteSubsystem.h"
 #include "UI/Plate/SKKBPlateStyle.h"
@@ -35,6 +37,78 @@ void USKKBResultCardWidget::StampScore(double TotalScore)
 	{
 		Txt_ScoreValue->SetText(USKKBTextLibrary::FormatScore(TotalScore));
 	}
+}
+
+void USKKBResultCardWidget::StampPlayRecord(const FSKKBPlayRecord& Record)
+{
+	const bool bPending = Record.Status == ESKKBPlayRecordStatus::Pending;
+	const bool bHasCode = !bPending && !Record.PlayCode.IsEmpty();
+	if (Txt_CodeValue)
+	{
+		Txt_CodeValue->SetText(bHasCode ? FText::FromString(Record.PlayCode) : (bPending ? PendingCodeText : NoCodeText));
+	}
+	// A record that is still sending, or has no code, has no QR whatever its URL says.
+	ShowQr(bHasCode ? Record.CardUrl : FString());
+}
+
+void USKKBResultCardWidget::StampPreview(const FString& PlayCode, const FString& CardUrl, bool bPending)
+{
+	FSKKBPlayRecord Record;
+	Record.Status = bPending ? ESKKBPlayRecordStatus::Pending : ESKKBPlayRecordStatus::Online;
+	Record.PlayCode = PlayCode;
+	Record.CardUrl = CardUrl;
+	StampPlayRecord(Record);
+}
+
+void USKKBResultCardWidget::CaptureQrDesign()
+{
+	if (bQrDesignCaptured || !Img_Qr)
+	{
+		return;
+	}
+	bQrDesignCaptured = true;
+	QrDesignSize = FVector2D(Img_Qr->GetBrush().GetImageSize());
+	QrDesignVisibility = Img_Qr->GetVisibility();
+}
+
+void USKKBResultCardWidget::ShowQr(const FString& Url)
+{
+	if (!Img_Qr)
+	{
+		return;
+	}
+	CaptureQrDesign();
+
+	// The texture is not rooted. Nothing between here and SetBrush can run a garbage collection; once the brush holds it,
+	// the brush's ResourceObject (a UPROPERTY of the image) keeps it alive.
+	UTexture2D* Texture = SKKBQrCode::MakeTextureForText(Url);
+	if (Texture == nullptr)
+	{
+		// Hidden keeps the layout. The old texture goes too, so a QR of the previous record can never show again.
+		Img_Qr->SetVisibility(ESlateVisibility::Hidden);
+		if (Img_Qr->GetBrush().GetResourceObject() != nullptr)
+		{
+			FSlateBrush Blank = Img_Qr->GetBrush();
+			Blank.SetResourceObject(nullptr);
+			Img_Qr->SetBrush(Blank);
+		}
+		return;
+	}
+
+	FSlateBrush Brush;
+	Brush.DrawAs = ESlateBrushDrawType::Image;
+	Brush.Tiling = ESlateBrushTileType::NoTile;
+	Brush.Margin = FMargin(0.f);
+	Brush.SetImageSize(QrDesignSize);
+	Brush.SetResourceObject(Texture);
+	Img_Qr->SetBrush(Brush);
+	Img_Qr->SetVisibility(QrDesignVisibility);
+}
+
+void USKKBResultCardWidget::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	CaptureQrDesign();
 }
 
 void USKKBResultCardWidget::ApplyTheme()
