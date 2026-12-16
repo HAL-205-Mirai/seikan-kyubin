@@ -31,15 +31,9 @@ struct FOrderCandidates
 	bool bHasShootingGate = false;
 };
 
-/** How an order may reach its destination. */
-UENUM()
-enum class EOrderRoute : uint8
-{
-	/** The ship arrives at the planet. */
-	Ship,
-	/** The ship arrives, or a shooting gate launches the cargo there. */
-	ShipOrGate
-};
+/** An order of CargoType from a random pickup to a planet of another system, by the ship or a shooting gate. */
+SEIKANKYUBIN_API TOptional<FOrderDraft> MakeShootingGateDraft(const UCargoTypeDefinition* CargoType,
+	const FOrderCandidates& Candidates, FRandomStream& Stream);
 
 /** Turns the candidate places into the next order. Never touches the world. */
 UCLASS(Abstract, BlueprintType, EditInlineNew, DefaultToInstanced)
@@ -49,8 +43,7 @@ class SEIKANKYUBIN_API UOrderStrategy : public UObject
 
 public:
 	/** Unset when the candidates cannot make an order. */
-	virtual TOptional<FOrderDraft> MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream,
-		EOrderRoute Route = EOrderRoute::ShipOrGate) const
+	virtual TOptional<FOrderDraft> MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream) const
 		PURE_VIRTUAL(UOrderStrategy::MakeOrder, return {};);
 
 	/** The cargo every order of this strategy carries. */
@@ -74,25 +67,8 @@ class SEIKANKYUBIN_API URandomPlanetPairStrategy : public UOrderStrategy
 	GENERATED_BODY()
 
 public:
-	/** A planet pair always delivers by ship, so Route is not read. */
-	virtual TOptional<FOrderDraft> MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream,
-		EOrderRoute Route = EOrderRoute::ShipOrGate) const override;
+	virtual TOptional<FOrderDraft> MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream) const override;
 
 	UPROPERTY(EditAnywhere, Category="Order")
 	EPlanetPairScope Scope = EPlanetPairScope::SameSystem;
-};
-
-/**
- * One order of CargoType from a random pickup candidate to a planet of another system. With ShipOrGate the cargo can
- * arrive on the ship or via a shooting gate, and the order needs a shooting gate in the world; with Ship it is an
- * ordinary inter-system ship route.
- */
-UCLASS(meta=(DisplayName="Gate Shot"))
-class SEIKANKYUBIN_API UGateShotStrategy : public UOrderStrategy
-{
-	GENERATED_BODY()
-
-public:
-	virtual TOptional<FOrderDraft> MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream,
-		EOrderRoute Route = EOrderRoute::ShipOrGate) const override;
 };

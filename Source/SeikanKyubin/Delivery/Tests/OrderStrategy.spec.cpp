@@ -11,7 +11,6 @@ BEGIN_DEFINE_SPEC(FOrderStrategySpec, "SKKB.Delivery.OrderStrategy",
 
 	UCargoTypeDefinition* CargoType = nullptr;
 	URandomPlanetPairStrategy* PairStrategy = nullptr;
-	UGateShotStrategy* GateStrategy = nullptr;
 	FOrderCandidates Candidates;
 
 	const FName HomeId = TEXT("DA_StellarSystem_Home");
@@ -30,10 +29,15 @@ BEGIN_DEFINE_SPEC(FOrderStrategySpec, "SKKB.Delivery.OrderStrategy",
 
 	void ExpectDrafts(const UOrderStrategy& Strategy, TFunctionRef<void(const FOrderDraft&)> Check)
 	{
+		ExpectDrafts([this, &Strategy](FRandomStream& Stream) { return Strategy.MakeOrder(Candidates, Stream); }, Check);
+	}
+
+	void ExpectDrafts(TFunctionRef<TOptional<FOrderDraft>(FRandomStream&)> MakeDraft, TFunctionRef<void(const FOrderDraft&)> Check)
+	{
 		FRandomStream Stream(1234);
 		for (int32 Trial = 0; Trial < 50; ++Trial)
 		{
-			const TOptional<FOrderDraft> Draft = Strategy.MakeOrder(Candidates, Stream);
+			const TOptional<FOrderDraft> Draft = MakeDraft(Stream);
 			if (!TestTrue(TEXT("draft"), Draft.IsSet()))
 			{
 				return;
@@ -56,8 +60,6 @@ void FOrderStrategySpec::Define()
 		CargoType = NewObject<UCargoTypeDefinition>(GetTransientPackage());
 		PairStrategy = NewObject<URandomPlanetPairStrategy>(GetTransientPackage());
 		PairStrategy->CargoType = CargoType;
-		GateStrategy = NewObject<UGateShotStrategy>(GetTransientPackage());
-		GateStrategy->CargoType = CargoType;
 		Candidates = MakeCandidates(HomeId, DenseId);
 	});
 
@@ -65,7 +67,6 @@ void FOrderStrategySpec::Define()
 	{
 		CargoType = nullptr;
 		PairStrategy = nullptr;
-		GateStrategy = nullptr;
 	});
 
 	Describe("RandomPlanetPair", [this]()
@@ -128,35 +129,24 @@ void FOrderStrategySpec::Define()
 		});
 	});
 
-	Describe("GateShot", [this]()
+	Describe("ShootingGateDraft", [this]()
 	{
-		BeforeEach([this]()
-		{
-			Candidates.bHasShootingGate = true;
-		});
-
 		It("delivers to another system by the ship or a shooting gate", [this]()
 		{
-			ExpectDrafts(*GateStrategy, [this](const FOrderDraft& Draft)
-			{
-				TestEqual(TEXT("pickup system"), Draft.PickupPlace.SystemId, HomeId);
-				TestEqual(TEXT("destination system"), Draft.Destination.Place.SystemId, DenseId);
-				TestEqual(TEXT("kind"), Draft.Destination.Kind, EDestinationKind::ShipArrivalOrGateShot);
-			});
-		});
-
-		It("makes no order without a shooting gate", [this]()
-		{
-			FRandomStream Stream(1234);
-			Candidates.bHasShootingGate = false;
-			TestFalse(TEXT("draft"), GateStrategy->MakeOrder(Candidates, Stream).IsSet());
+			ExpectDrafts([this](FRandomStream& Stream) { return MakeShootingGateDraft(CargoType, Candidates, Stream); },
+				[this](const FOrderDraft& Draft)
+				{
+					TestEqual(TEXT("pickup system"), Draft.PickupPlace.SystemId, HomeId);
+					TestEqual(TEXT("destination system"), Draft.Destination.Place.SystemId, DenseId);
+					TestEqual(TEXT("kind"), Draft.Destination.Kind, EDestinationKind::ShipArrivalOrGateShot);
+				});
 		});
 
 		It("makes no order when every capturable planet is in the pickup's system", [this]()
 		{
 			FRandomStream Stream(1234);
 			Candidates.All = Candidates.Pickups;
-			TestFalse(TEXT("draft"), GateStrategy->MakeOrder(Candidates, Stream).IsSet());
+			TestFalse(TEXT("draft"), MakeShootingGateDraft(CargoType, Candidates, Stream).IsSet());
 		});
 	});
 }

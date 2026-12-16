@@ -25,8 +25,23 @@ namespace OrderStrategyPrivate
 	}
 }
 
-TOptional<FOrderDraft> URandomPlanetPairStrategy::MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream,
-	EOrderRoute Route) const
+TOptional<FOrderDraft> MakeShootingGateDraft(const UCargoTypeDefinition* CargoType, const FOrderCandidates& Candidates,
+	FRandomStream& Stream)
+{
+	TOptional<FOrderDraft> Draft = OrderStrategyPrivate::PickPickupAndTarget(Candidates, Stream,
+		[&Candidates](const FDeliveryPlaceRef& Place)
+		{
+			return Place.SystemId != Candidates.PickupSystemId;
+		});
+	if (Draft)
+	{
+		Draft->CargoType = CargoType;
+		Draft->Destination.Kind = EDestinationKind::ShipArrivalOrGateShot;
+	}
+	return Draft;
+}
+
+TOptional<FOrderDraft> URandomPlanetPairStrategy::MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream) const
 {
 	const bool bSameSystem = Scope == EPlanetPairScope::SameSystem;
 	TOptional<FOrderDraft> Draft = OrderStrategyPrivate::PickPickupAndTarget(Candidates, Stream,
@@ -38,27 +53,6 @@ TOptional<FOrderDraft> URandomPlanetPairStrategy::MakeOrder(const FOrderCandidat
 	{
 		Draft->CargoType = CargoType;
 		Draft->Destination.Kind = EDestinationKind::ShipArrival;
-	}
-	return Draft;
-}
-
-TOptional<FOrderDraft> UGateShotStrategy::MakeOrder(const FOrderCandidates& Candidates, FRandomStream& Stream,
-	EOrderRoute Route) const
-{
-	if (Route == EOrderRoute::ShipOrGate && !Candidates.bHasShootingGate)
-	{
-		return {};
-	}
-	TOptional<FOrderDraft> Draft = OrderStrategyPrivate::PickPickupAndTarget(Candidates, Stream,
-		[&Candidates](const FDeliveryPlaceRef& Place)
-		{
-			return Place.SystemId != Candidates.PickupSystemId;
-		});
-	if (Draft)
-	{
-		Draft->CargoType = CargoType;
-		Draft->Destination.Kind = Route == EOrderRoute::Ship ? EDestinationKind::ShipArrival
-			: EDestinationKind::ShipArrivalOrGateShot;
 	}
 	return Draft;
 }

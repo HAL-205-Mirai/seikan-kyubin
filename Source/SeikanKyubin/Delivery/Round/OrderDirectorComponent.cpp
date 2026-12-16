@@ -1,6 +1,7 @@
 #include "Delivery/Round/OrderDirectorComponent.h"
 
 #include "Algo/Count.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/OrderBoardComponent.h"
@@ -18,7 +19,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogOrderDirector, Log, All);
 
 namespace OrderDirectorPrivate
 {
-	/** One objective's drawable entries of one cargo. */
+	/** One objective of one cargo and the ship route entries that serve it; Shooting Gate has none. */
 	struct FObjectiveGroup
 	{
 		const UCargoTypeDefinition* CargoType = nullptr;
@@ -88,10 +89,6 @@ namespace OrderDirectorPrivate
 	/** The reach a strategy's own system scope needs. */
 	bool CanReachScope(const UOrderStrategy& Strategy, bool bSameSystemReach, bool bOtherSystemReach)
 	{
-		if (Strategy.IsA<UGateShotStrategy>())
-		{
-			return bOtherSystemReach;
-		}
 		if (const URandomPlanetPairStrategy* Pair = Cast<URandomPlanetPairStrategy>(&Strategy))
 		{
 			return Pair->Scope == EPlanetPairScope::SameSystem ? bSameSystemReach : bOtherSystemReach;
@@ -116,7 +113,7 @@ namespace OrderDirectorPrivate
 		return Added;
 	}
 
-	/** One draw: a cargo, one of its objectives, one of that objective's entries by weight. Spends the entry. */
+	/** One draw: a cargo, one of its objectives, one of that objective's entries by weight. Spends the choice. */
 	bool PickOne(TArray<FObjectiveGroup>& Groups, const FSystemOrderSettings& Settings, const FRandomStream& Stream,
 		FOrderChoice& OutChoice)
 	{
@@ -131,7 +128,6 @@ namespace OrderDirectorPrivate
 		}
 		const UCargoTypeDefinition* Cargo = Cargos[Stream.RandHelper(Cargos.Num())];
 
-
 		TArray<int32> ObjectiveSlots;
 		for (int32 Slot = 0; Slot < Groups.Num(); ++Slot)
 		{
@@ -142,6 +138,12 @@ namespace OrderDirectorPrivate
 		}
 		const int32 Slot = ObjectiveSlots[Stream.RandHelper(ObjectiveSlots.Num())];
 		FObjectiveGroup& Group = Groups[Slot];
+		if (Group.Objective == EOrderObjective::ShootingGate)
+		{
+			OutChoice = { Cargo, EOrderObjective::ShootingGate, INDEX_NONE };
+			Groups.RemoveAt(Slot);
+			return true;
+		}
 
 		float TotalWeight = 0.f;
 		for (const int32 Entry : Group.Entries)
@@ -159,7 +161,7 @@ namespace OrderDirectorPrivate
 				break;
 			}
 		}
-		OutChoice = { Drawn, Group.Objective };
+		OutChoice = { Cargo, Group.Objective, Drawn };
 
 		Group.Entries.Remove(Drawn);
 		if (Group.Entries.IsEmpty())
@@ -280,10 +282,10 @@ bool UOrderDirectorComponent::AddOrderOfCargo(const UCargoTypeDefinition& Cargo,
 			{
 				continue;
 			}
-			TOptional<FOrderDraft> Draft = Entry.Strategy->MakeOrder(QuietCandidates, Stream, EOrderRoute::Ship);
+			TOptional<FOrderDraft> Draft = Entry.Strategy->MakeOrder(QuietCandidates, Stream);
 			if (!Draft)
 			{
-				Draft = Entry.Strategy->MakeOrder(Candidates, Stream, EOrderRoute::Ship);
+				Draft = Entry.Strategy->MakeOrder(Candidates, Stream);
 			}
 			if (!Draft)
 			{
@@ -352,10 +354,9 @@ bool UOrderDirectorComponent::TryOfferOrderFrom(const FOrderCandidates& Candidat
 {
 	for (const FOrderChoice& Choice : PickOrderChoices(Candidates, Settings))
 	{
-		const UOrderStrategy& Strategy = *Settings.Strategies[Choice.EntryIndex].Strategy;
-		// Only a Shooting Gate objective asks the route for the gate.
-		TOptional<FOrderDraft> Draft = Strategy.MakeOrder(Candidates, Stream,
-			Choice.Objective == EOrderObjective::ShootingGate ? EOrderRoute::ShipOrGate : EOrderRoute::Ship);
+		TOptional<FOrderDraft> Draft = Choice.Objective == EOrderObjective::ShootingGate
+			? MakeShootingGateDraft(Choice.CargoType, Candidates, Stream)
+			: Settings.Strategies[Choice.EntryIndex].Strategy->MakeOrder(Candidates, Stream);
 		if (!Draft)
 		{
 			continue;
@@ -456,35 +457,34 @@ TArray<FOrderChoice> UOrderDirectorComponent::PickOrderChoices(const FOrderCandi
 		}
 	};
 
-	// The cargo and objective groups every enabled mode can serve; an entry of weight 0 is never in them.
+	// An entry of weight 0 is never in a group.
 	const bool bSameSystemReach = CanReachTarget(Candidates, true);
 	const bool bOtherSystemReach = CanReachTarget(Candidates, false);
+	const bool bGateReach = Settings.bOffersShootingGate && IsObjectiveOn(EOrderObjective::ShootingGate)
+		&& Candidates.bHasShootingGate && bOtherSystemReach;
 	TArray<FObjectiveGroup> Groups;
 	for (int32 Index = 0; Index < Settings.Strategies.Num(); ++Index)
 	{
 		const FWeightedOrderStrategy& Entry = Settings.Strategies[Index];
-		if (!Entry.Strategy || Entry.Weight <= 0.f || !IsCargoOffered(Entry.Strategy->CargoType)
-			|| !CanReachScope(*Entry.Strategy, bSameSystemReach, bOtherSystemReach))
+		const UCargoTypeDefinition* Cargo = Entry.Strategy ? Entry.Strategy->CargoType.Get() : nullptr;
+		if (!Cargo || Entry.Weight <= 0.f || !IsCargoOffered(Cargo))
 		{
 			continue;
 		}
-		// Only a gate strategy makes a Shooting Gate order; every other route is an ordinary ship route.
-		const bool bGate = Entry.Strategy->IsA<UGateShotStrategy>();
-		if (!bGate && IsObjectiveOn(EOrderObjective::None))
+		if (bGateReach && Cargo->bAllowsShootingGate)
 		{
-			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::None).Entries.Add(Index);
+			FindOrAddGroup(Groups, Cargo, EOrderObjective::ShootingGate);
 		}
-		if (IsObjectiveOn(EOrderObjective::MaxSpeed))
+		if (!CanReachScope(*Entry.Strategy, bSameSystemReach, bOtherSystemReach))
 		{
-			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::MaxSpeed).Entries.Add(Index);
+			continue;
 		}
-		if (IsObjectiveOn(EOrderObjective::AverageSpeed))
+		for (const EOrderObjective Objective : { EOrderObjective::None, EOrderObjective::MaxSpeed, EOrderObjective::AverageSpeed })
 		{
-			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::AverageSpeed).Entries.Add(Index);
-		}
-		if (bGate && IsObjectiveOn(EOrderObjective::ShootingGate) && Candidates.bHasShootingGate)
-		{
-			FindOrAddGroup(Groups, Entry.Strategy->CargoType, EOrderObjective::ShootingGate).Entries.Add(Index);
+			if (IsObjectiveOn(Objective))
+			{
+				FindOrAddGroup(Groups, Cargo, Objective).Entries.Add(Index);
+			}
 		}
 	}
 
@@ -494,13 +494,7 @@ TArray<FOrderChoice> UOrderDirectorComponent::PickOrderChoices(const FOrderCandi
 		&& Settings.Strategies.IsValidIndex(FirstIndex) && Settings.Strategies[FirstIndex].Strategy
 		&& IsCargoOffered(Settings.Strategies[FirstIndex].Strategy->CargoType))
 	{
-		const UOrderStrategy& First = *Settings.Strategies[FirstIndex].Strategy;
-		Choices.Add({ FirstIndex, First.IsA<UGateShotStrategy>() ? EOrderObjective::ShootingGate : EOrderObjective::None });
-		for (FObjectiveGroup& Group : Groups)
-		{
-			Group.Entries.Remove(FirstIndex);
-		}
-		Groups.RemoveAll([](const FObjectiveGroup& Group) { return Group.Entries.IsEmpty(); });
+		Choices.Add({ Settings.Strategies[FirstIndex].Strategy->CargoType, EOrderObjective::None, FirstIndex });
 	}
 
 	// A just-unlocked cargo's entries come before every other cargo's, so its first order is the next one made.
