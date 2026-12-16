@@ -45,8 +45,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Colour")
 	FLinearColor MultAtCapColor = FLinearColor::FromSRGBColor(FColor(0xF0, 0x56, 0x9F));
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Colour")
-	FLinearColor GhostInterruptColor = FLinearColor::FromSRGBColor(FColor(0xF2, 0x71, 0x1C));
+	/** The palette colour of a warning, a failure or a penalty. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Colour", meta=(GetOptions="GetThemeTokenOptions"))
+	FName AlertToken = TEXT("Warn");
 
 	/** Where the settle ghost lands, in absolute Slate units; without one the ghost only shakes. */
 	void SetGhostTarget(const FVector2D& TargetAbsolute);
@@ -97,6 +98,8 @@ protected:
 	virtual void NativeConstruct() override;
 
 private:
+	UFUNCTION() TArray<FName> GetThemeTokenOptions() const;
+
 	void PrepareRuntimeLayout();
 	void ApplyRow(const FSKKBHudComboFrame& Frame, bool bShown, float DeltaSeconds);
 	void ApplyTimer(const FSKKBHudComboFrame& Frame, float DeltaSeconds);

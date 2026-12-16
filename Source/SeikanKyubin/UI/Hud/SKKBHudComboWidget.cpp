@@ -8,6 +8,8 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
 #include "UI/Box/SKKBBox.h"
+#include "UI/Palette/ThemePaletteLibrary.h"
+#include "UI/Plate/SKKBPlateStyle.h"
 
 namespace
 {
@@ -56,6 +58,11 @@ void USKKBHudComboWidget::PrepareRuntimeLayout()
 	Txt_Mult->SetRenderTransformPivot(FVector2D(0.5, 0.5));
 	Txt_Ghost->SetColorAndOpacity(FSlateColor(RowColor));
 	bRuntimeLayoutReady = true;
+}
+
+TArray<FName> USKKBHudComboWidget::GetThemeTokenOptions() const
+{
+	return SKKBPlate::GetDefaultPaletteTokenNames();
 }
 
 void USKKBHudComboWidget::ApplyFrame(const FSKKBHudComboFrame& Frame, float DeltaSeconds)
@@ -161,7 +168,7 @@ void USKKBHudComboWidget::ApplyGhost()
 	const FString GhostText = FHudFormat::Ghost(Combo.GhostValue());
 	Txt_Ghost->SetVisibility(ESlateVisibility::HitTestInvisible);
 	Txt_Ghost->SetText(FText::FromString(GhostText));
-	Txt_Ghost->SetColorAndOpacity(FSlateColor(Combo.bGhostInterrupt ? GhostInterruptColor : RowColor));
+	Txt_Ghost->SetColorAndOpacity(FSlateColor(Combo.bGhostInterrupt ? UThemePaletteLibrary::GetThemeColor(this, AlertToken) : RowColor));
 	Txt_Ghost->SetRenderOpacity(Combo.GhostOpacity());
 
 	FVector2D Translation(Combo.GhostShake() * DesignToStage, 0.0);

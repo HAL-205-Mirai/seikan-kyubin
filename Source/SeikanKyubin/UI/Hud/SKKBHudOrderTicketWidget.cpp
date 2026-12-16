@@ -8,6 +8,8 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/Texture2D.h"
+#include "UI/Palette/ThemePaletteLibrary.h"
+#include "UI/Plate/SKKBPlateStyle.h"
 
 namespace
 {
@@ -27,10 +29,16 @@ void USKKBHudOrderTicketWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	CalcScaleNormalColour = Txt_CalcScale->GetColorAndOpacity();
+	CalcScaleNormalFont = Txt_CalcScale->GetFont();
 	if (!IsDesignTime())
 	{
 		LowerClip->SetClipping(EWidgetClipping::ClipToBounds);
 	}
+}
+
+TArray<FName> USKKBHudOrderTicketWidget::GetThemeTokenOptions() const
+{
+	return SKKBPlate::GetDefaultPaletteTokenNames();
 }
 
 void USKKBHudOrderTicketWidget::LatchStickerCentreWhileShown()
@@ -150,7 +158,14 @@ void USKKBHudOrderTicketWidget::ApplyCalc(const FSKKBHudOrderMotionFrame& Motion
 	FNumberFormattingOptions ScaleFormat;
 	ScaleFormat.SetMaximumFractionalDigits(2);
 	Txt_CalcScale->SetText(FText::FromString(TEXT("×") + FText::AsNumber(Settlement.Scale, &ScaleFormat).ToString()));
-	Txt_CalcScale->SetColorAndOpacity(Settlement.PenaltyScale < 1.f ? FSlateColor(ScaleBelowOneColour) : CalcScaleNormalColour);
+	const bool bPenalty = Settlement.PenaltyScale < 1.f;
+	FSlateFontInfo ScaleFont = CalcScaleNormalFont;
+	if (bPenalty)
+	{
+		ScaleFont.OutlineSettings = FFontOutlineSettings(AlertTextOutline, CargoTextColour);
+	}
+	Txt_CalcScale->SetFont(ScaleFont);
+	Txt_CalcScale->SetColorAndOpacity(bPenalty ? UThemePaletteLibrary::GetThemeSlateColor(this, AlertToken) : CalcScaleNormalColour);
 	const FSKKBHudOrderSumPath Path = MakeSumPath();
 	PlaceAtCorner(*Calc, Path.Start, 1.f, Path.StartRotationDeg);
 	Calc->SetRenderOpacity(Motion.CalcOpacity);

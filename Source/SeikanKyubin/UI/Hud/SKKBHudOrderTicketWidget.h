@@ -56,9 +56,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
 	FLinearColor CargoTextColour = FLinearColor::FromSRGBColor(FColor(0x16, 0x30, 0x6B));
 
-	/** The calc line's ×scale of a delivery with a penalty; without one it keeps the text colour set in the designer. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
-	FLinearColor ScaleBelowOneColour = FLinearColor::FromSRGBColor(FColor(0xCD, 0x2F, 0x58));
+	/** The palette colour of a warning, a failure or a penalty. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour", meta = (GetOptions = "GetThemeTokenOptions"))
+	FName AlertToken = TEXT("Warn");
+
+	/** Outline of the calc line's ×scale in the alert colour, in CargoTextColour: the colour alone is too light on the sticker. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour", meta = (ClampMin = "0"))
+	int32 AlertTextOutline = 2;
 
 	/** The dashes of the empty ticket. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
@@ -142,6 +146,8 @@ protected:
 	TObjectPtr<UTextBlock> Txt_Sum;
 
 private:
+	UFUNCTION() TArray<FName> GetThemeTokenOptions() const;
+
 	FSKKBHudOrderSumPath MakeSumPath() const;
 	void StartPickup();
 	void StartDelivery(const FSKKBHudOrderSettlement& DeliveredSettlement);
@@ -156,7 +162,9 @@ private:
 
 	FSKKBHudOrderEvents Events;
 	FSKKBHudOrderSettlement Settlement;
+	/** The calc line's ×scale as set in the designer. */
 	FSlateColor CalcScaleNormalColour;
+	FSlateFontInfo CalcScaleNormalFont;
 	FSKKBHudOrderContent Content;
 	/** A pickup during a delivery's sequence waits for its end; its content waits here. */
 	FSKKBHudOrderContent WaitingContent;
