@@ -81,8 +81,8 @@ FSKKBHudOrderTimeline SKKBHudOrderMotion::Timeline(const FSKKBHudOrderEvents& Ev
 		const auto SumStep = [bHasSum](const FSKKBHudOrderStep& Step) { return bHasSum ? Seconds(Step) : 0.0; };
 		Line.CalcInEnd = Line.HoldSettleEnd + SumStep(Tuning.Swap);
 		Line.CalcHoldEnd = Line.CalcInEnd + SumStep(Tuning.CalcHold);
-		Line.SumInEnd = Line.CalcHoldEnd + SumStep(Tuning.Swap);
-		Line.TransferStart = Line.SumInEnd + SumStep(Tuning.SumHold);
+		Line.CountEnd = Line.CalcHoldEnd + SumStep(Tuning.CountUp);
+		Line.TransferStart = Line.CountEnd + SumStep(Tuning.SumHold);
 		Line.TransferEnd = Line.TransferStart + SumStep(Tuning.Transfer);
 		Line.End = FMath::Max(Line.TransferEnd, Line.TransferStart + Seconds(Tuning.Collapse));
 	}
@@ -175,12 +175,10 @@ FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBH
 		}
 		else if (TimeS < Line.TransferStart)
 		{
-			const float Q = Progress(TimeS, Line.CalcHoldEnd, Tuning.Swap.Ms);
-			Frame.CalcOpacity = TimeS < Line.SumInEnd ? FadeOut(Q) : 0.f;
 			Frame.bSumVisible = true;
+			Frame.SumShare01 = Eased(Tuning.CountUp, TimeS, Line.CalcHoldEnd);
 			Frame.SumPosition = SumPath.Start;
 			Frame.SumRotationDeg = SumPath.StartRotationDeg;
-			Frame.SumOpacity = TimeS < Line.SumInEnd ? FadeIn(Q) : 1.f;
 		}
 		else if (TimeS < Line.TransferEnd)
 		{
@@ -188,10 +186,10 @@ FSKKBHudOrderMotionFrame SKKBHudOrderMotion::Evaluate(double TimeS, const FSKKBH
 			const float K = SKKBHudOrderMotion::ApplyEase(Tuning.Transfer.Ease, Q);
 			const float Arc = FMath::Sin(UE_PI * Q);
 			Frame.bSumVisible = true;
+			Frame.SumShare01 = 1.f;
 			Frame.SumPosition = FMath::Lerp(SumPath.Start, SumPath.Target, static_cast<double>(K)) + FVector2D(Tuning.TransferArcX * Arc, 0.0);
 			Frame.SumScale = 1.f + Tuning.TransferScaleBump * Arc - Tuning.TransferScaleShrink * Q;
 			Frame.SumRotationDeg = FMath::Lerp(SumPath.StartRotationDeg, 0.f, K);
-			Frame.SumOpacity = 1.f;
 		}
 	}
 	return Frame;

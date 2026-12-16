@@ -192,14 +192,9 @@ void UOrderRuleComponent::HandleFact(const FDeliveryFact& Fact)
 		{
 			return;
 		}
-		UCargoRule* Rule = Order->GetRule();
-		if (Rule)
-		{
-			Rule->Begin();
-		}
 		// A speed objective records its flight even when the cargo has no rule.
 		Carried.Add({ Fact.OrderId, Fact.Ship });
-		if (Rule)
+		if (Order->GetRule())
 		{
 			if (AFlightShipPawn* FlightShip = Cast<AFlightShipPawn>(Fact.Ship.Get()))
 			{

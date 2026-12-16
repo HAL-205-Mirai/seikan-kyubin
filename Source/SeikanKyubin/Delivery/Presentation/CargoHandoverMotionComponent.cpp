@@ -1,6 +1,7 @@
 #include "Delivery/Presentation/CargoHandoverMotionComponent.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Presentation/SpinHandoverMotion.h"
 #include "Delivery/SpecialCargoRunComponent.h"
 #include "Engine/World.h"
@@ -38,7 +39,7 @@ void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, USta
 	CargoAttachTransform = CargoMesh->GetRelativeTransform();
 	if (Motion.CargoTravel == ECargoTravel::FromSurface)
 	{
-		CargoMesh->SetVisibility(false);
+		CargoMesh->SetVisibility(false, true);
 	}
 	SetComponentTickEnabled(true);
 	UE_LOG(LogSpecialCargo, Log, TEXT("Handover motion %s started at %s: control axis %s, wind-up %.0f deg, trigger at %.0f deg (%.2f s), cargo travels from %.2f s"),
@@ -62,7 +63,7 @@ void UCargoHandoverMotionComponent::Cancel()
 	{
 		if (IsValid(Flight.Mesh))
 		{
-			Flight.Mesh->DestroyComponent();
+			FCarriedCargoLook::DestroyMeshComponent(Flight.Mesh);
 		}
 	}
 	FlightsToSurface.Reset();
@@ -82,12 +83,12 @@ void UCargoHandoverMotionComponent::StopSpin()
 	{
 		if (Motion->CargoTravel == ECargoTravel::ToSurface)
 		{
-			Cargo->DestroyComponent();
+			FCarriedCargoLook::DestroyMeshComponent(Cargo);
 		}
 		else
 		{
 			Cargo->SetRelativeTransform(CargoAttachTransform);
-			Cargo->SetVisibility(true);
+			Cargo->SetVisibility(true, true);
 		}
 	}
 	if (AFlightShipPawn* Ship = GetShip())
@@ -138,7 +139,7 @@ void UCargoHandoverMotionComponent::AdvanceSpin(float RealDeltaS)
 		}
 		else
 		{
-			Cargo->SetVisibility(true);
+			Cargo->SetVisibility(true, true);
 			OnCargoLeft.Broadcast(*Motion, SurfacePointUnderShip(*Planet), TargetPlanet.Get());
 		}
 	}
@@ -176,7 +177,7 @@ void UCargoHandoverMotionComponent::AdvanceFlightsToSurface(float RealDeltaS)
 		}
 		if (IsValid(Flight.Mesh))
 		{
-			Flight.Mesh->DestroyComponent();
+			FCarriedCargoLook::DestroyMeshComponent(Flight.Mesh);
 		}
 		FlightsToSurface.RemoveAt(Index);
 	}

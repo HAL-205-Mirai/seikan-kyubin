@@ -69,7 +69,7 @@ struct SEIKANKYUBIN_API FSKKBHudOrderTuning
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
 	FSKKBHudOrderStep StampHold = FSKKBHudOrderStep(1000.f, ESKKBHudOrderEase::Linear);
 
-	/** One text fades out (first half), the next fades in (second half): the sticker's text to the calc line, then the calc line to the sum. */
+	/** The sticker's text fades out (first half), then the calc line fades in (second half). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
 	FSKKBHudOrderStep Swap = FSKKBHudOrderStep(300.f, ESKKBHudOrderEase::EaseOutCubic);
 
@@ -77,7 +77,11 @@ struct SEIKANKYUBIN_API FSKKBHudOrderTuning
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
 	FSKKBHudOrderStep CalcHold = FSKKBHudOrderStep(700.f, ESKKBHudOrderEase::Linear);
 
-	/** The sum stays this long before it flies. */
+	/** The calc line goes and the sum counts up from 0, at the pace of the settled combo's count. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
+	FSKKBHudOrderStep CountUp = FSKKBHudOrderStep(400.f, ESKKBHudOrderEase::EaseOutCubic);
+
+	/** The full sum stays this long before it flies. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Delivery")
 	FSKKBHudOrderStep SumHold = FSKKBHudOrderStep(500.f, ESKKBHudOrderEase::Linear);
 
@@ -156,7 +160,8 @@ struct SEIKANKYUBIN_API FSKKBHudOrderMotionFrame
 	FVector2D SumPosition = FVector2D::ZeroVector;
 	float SumScale = 1.f;
 	float SumRotationDeg = 0.f;
-	float SumOpacity = 0.f;
+	/** The share of the sum shown, counting from 0 to 1. */
+	float SumShare01 = 0.f;
 };
 
 /** The boundaries of the sequence in seconds; the delivery ones are unset without a delivery. */
@@ -174,8 +179,8 @@ struct SEIKANKYUBIN_API FSKKBHudOrderTimeline
 	/** The calc line is in. */
 	double CalcInEnd = 0.0;
 	double CalcHoldEnd = 0.0;
-	/** The sum is in. */
-	double SumInEnd = 0.0;
+	/** The sum has counted up. */
+	double CountEnd = 0.0;
 	/** The sum starts to fly and the ticket to collapse. */
 	double TransferStart = 0.0;
 	double TransferEnd = 0.0;
@@ -185,7 +190,7 @@ struct SEIKANKYUBIN_API FSKKBHudOrderTimeline
 
 namespace SKKBHudOrderMotion
 {
-	/** The prototype's orderMotion.js `orderFrame` for the orderB design, as a pure function of the clock; no particles, no count-up. */
+	/** The prototype's orderMotion.js `orderFrame` for the orderB design, as a pure function of the clock; no particles. */
 	SEIKANKYUBIN_API FSKKBHudOrderMotionFrame Evaluate(double TimeS, const FSKKBHudOrderEvents& Events,
 		const FSKKBHudOrderTuning& Tuning, const FSKKBHudOrderSumPath& SumPath);
 

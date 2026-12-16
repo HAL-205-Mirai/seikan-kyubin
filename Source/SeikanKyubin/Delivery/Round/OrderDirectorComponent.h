@@ -46,13 +46,21 @@ public:
 	 */
 	bool ReplaceNearestOffer(const UCargoTypeDefinition& Cargo, const FVector& ShipLocation);
 
+	/**
+	 * Adds one order of Cargo through its first matching strategy in Config, with no objective and the ship route; false
+	 * when the round is not in play or nothing made a draft. The debug command, which ignores the cargo lock.
+	 */
+	bool AddOrderOfCargo(const UCargoTypeDefinition& Cargo, FOrderId& OutOrderId);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 		FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	/** Keeps pickups away from deliveries; a system too small for that uses every free pickup. */
 	bool TryOfferOrderIn(UOrderBoardComponent& Board, const FSystemOrderSettings& Settings);
+	bool TryOfferOrderFrom(const FOrderCandidates& Candidates, UOrderBoardComponent& Board, const FSystemOrderSettings& Settings);
 
 	/**
 	 * Settings' route entries and objectives in draw order, first choice first: a cargo uniformly among those that can

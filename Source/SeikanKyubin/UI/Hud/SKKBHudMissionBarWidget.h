@@ -70,8 +70,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float TimeLimitWarningFraction = 0.3f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour")
-	FLinearColor WarnColour = FLinearColor::FromSRGBColor(FColor(0xF2, 0x71, 0x1C));
+	/** The palette colour of a warning, a failure or a penalty. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour", meta = (GetOptions = "GetThemeTokenOptions"))
+	FName AlertToken = TEXT("Warn");
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Colour")
 	FLinearColor PlateColour = FLinearColor::FromSRGBColor(FColor(0xEE, 0xF3, 0xF7));
@@ -87,13 +88,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Motion")
 	FSKKBHudMissionFade Fade;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Hint Flash")
-	FLinearColor HintFlashColour = FLinearColor::FromSRGBColor(FColor(0xE5, 0x39, 0x35));
-
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Hint Flash", meta = (ClampMin = "0"))
 	int32 HintFlashCount = 3;
 
-	/** One flash: the flash colour for the first half, the text's own colour for the second. */
+	/** One flash: the alert colour for the first half, the text's own colour for the second. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission|Hint Flash", meta = (ClampMin = "0.0", Units = "s"))
 	float HintFlashPeriodS = 0.4f;
 
@@ -161,6 +159,8 @@ protected:
 	TObjectPtr<UTextBlock> Txt_Hint;
 
 private:
+	UFUNCTION() TArray<FName> GetThemeTokenOptions() const;
+
 	void ApplyCondition(const FSKKBHudMissionFrame& Frame, const SKKBHudMission::FMarkerCentres& Markers);
 	void ApplyRank(const FSKKBHudMissionFrame& Frame, const SKKBHudMission::FMarkerCentres& Markers);
 	void SetCargoIcon(UTexture2D* Icon);

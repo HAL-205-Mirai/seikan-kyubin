@@ -30,8 +30,8 @@ struct SEIKANKYUBIN_API FSKKBHudOrderSettlement
 	float BasePoints = 0.f;
 	/** The last Delivery event's Scale. */
 	float Scale = 1.f;
-	/** The last Delivery event's PenaltyScale; under 1 a cargo rule failed. */
-	float PenaltyScale = 1.f;
+	/** The last Delivery event's. */
+	EDeliveryOutcome Outcome = EDeliveryOutcome::Normal;
 };
 
 /** What the ORDER ticket reads for one tick. */

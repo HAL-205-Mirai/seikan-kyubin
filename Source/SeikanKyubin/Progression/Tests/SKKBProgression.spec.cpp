@@ -7,7 +7,10 @@
 #include "Delivery/Round/OrderDirectorConfig.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Engine/Engine.h"
+#include "GameFramework/GameStateBase.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/StringOutputDevice.h"
 #include "Progression/SKKBProgressionComponent.h"
 #include "Stellar/Planet.h"
 #include "Stellar/PlanetAttributeDefinition.h"
@@ -54,10 +57,9 @@ BEGIN_DEFINE_SPEC(FSKKBProgressionSpec, "SKKB.Progression",
 		System->RebuildBodies();
 	}
 
-	/** The game state stand-in: a director whose config offers the three cargos, and the progression component, begun. */
-	void BeginProgression()
+	/** On Holder: a director whose config offers the three cargos, and the progression component, begun. */
+	void BeginProgressionOn(AActor& Holder)
 	{
-		AActor* Holder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity);
 		UOrderDirectorConfig* Config = NewObject<UOrderDirectorConfig>(GetTransientPackage());
 		FSystemOrderSettings& Settings = Config->Systems.AddDefaulted_GetRef();
 		for (UCargoTypeDefinition* Cargo : { NormalCargo, LockedCargoA, LockedCargoB })
@@ -66,10 +68,17 @@ BEGIN_DEFINE_SPEC(FSKKBProgressionSpec, "SKKB.Progression",
 			Strategy->CargoType = Cargo;
 			Settings.Strategies.AddDefaulted_GetRef().Strategy = Strategy;
 		}
-		DeliveryTest::AddComponent<UOrderDirectorComponent>(*Holder)->SetConfig(Config);
-		Progression = DeliveryTest::AddComponent<USKKBProgressionComponent>(*Holder);
+		DeliveryTest::AddComponent<UOrderDirectorComponent>(Holder)->SetConfig(Config);
+		Progression = DeliveryTest::AddComponent<USKKBProgressionComponent>(Holder);
 		Progression->SetUpgrades(Upgrades);
 		static_cast<UActorComponent*>(Progression)->BeginPlay();
+	}
+
+	/** The game state stand-in: a director whose config offers the three cargos, and the progression component, begun. */
+	void BeginProgression()
+	{
+		AActor* Holder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity);
+		BeginProgressionOn(*Holder);
 	}
 
 	APlanet* Planet(int32 Index) const
@@ -344,6 +353,67 @@ void FSKKBProgressionSpec::Define()
 		TestFalse(TEXT("locked after"), Progression->IsUnlocked(Cargo));
 		TestTrue(TEXT("dealt again"), Progression->GetPlanetReward(Planet(0)).Content == EPlanetRewardContent::Upgrade);
 		TestTrue(TEXT("dealt again"), Progression->GetPlanetReward(Planet(1)).Content == EPlanetRewardContent::Unlock);
+	});
+
+	It("unlocks every lockable cargo from UnlockAllCargos, once", [this]()
+	{
+		SpawnSystem(0, 0);
+		BeginProgression();
+		TestEqual(TEXT("newly unlocked"), Progression->UnlockAllCargos(), 2);
+		TestTrue(TEXT("cargo A"), Progression->IsUnlocked(LockedCargoA));
+		TestTrue(TEXT("cargo B"), Progression->IsUnlocked(LockedCargoB));
+		TestEqual(TEXT("idempotent"), Progression->UnlockAllCargos(), 0);
+	});
+
+	It("raises every upgrade to MaxLevel from RaiseAllUpgrades", [this]()
+	{
+		SpawnSystem(0, 0);
+		BeginProgression();
+		for (int32 Pass = 0; Pass < 2; ++Pass)
+		{
+			Progression->RaiseAllUpgrades();
+			for (int32 Index = 0; Index < ShipUpgrade::Count; ++Index)
+			{
+				TestEqual(TEXT("level"), Progression->GetLevel(static_cast<EShipUpgrade>(Index)), ShipUpgrade::MaxLevel);
+			}
+		}
+	});
+
+	It("runs the skkb.Progression commands on the game state's progression", [this]()
+	{
+		SpawnSystem(0, 0);
+		FStringOutputDevice NoRoundOutput;
+		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("skkb.Progression.UnlockAllCargos"), NoRoundOutput, World));
+		TestTrue(TEXT("no round"), NoRoundOutput.Contains(TEXT("skkb.Progression.UnlockAllCargos: a running round only")));
+
+		AGameStateBase* GameState = World->SpawnActor<AGameStateBase>();
+		World->SetGameState(GameState);
+		BeginProgressionOn(*GameState);
+
+		FStringOutputDevice UnlockOutput;
+		TestTrue(TEXT("the unlock command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("skkb.Progression.UnlockAllCargos"), UnlockOutput, World));
+		TestTrue(TEXT("reports the count"), UnlockOutput.Contains(TEXT("2 unlocked;")));
+		TestTrue(TEXT("cargo A"), Progression->IsUnlocked(LockedCargoA));
+		TestTrue(TEXT("cargo B"), Progression->IsUnlocked(LockedCargoB));
+
+		FStringOutputDevice UpgradeOutput;
+		TestTrue(TEXT("the upgrade command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("skkb.Progression.UpgradeAll"), UpgradeOutput, World));
+		TestTrue(TEXT("reports MaxLevel"), UpgradeOutput.Contains(TEXT("PickupRange 3")));
+		TestEqual(TEXT("turning"), Progression->GetLevel(EShipUpgrade::Turning), ShipUpgrade::MaxLevel);
+
+		Progression->Reset();
+		FStringOutputDevice AllOutput;
+		TestTrue(TEXT("the unlock-all command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
+			TEXT("skkb.Progression.UnlockAll"), AllOutput, World));
+		TestTrue(TEXT("cargo A"), Progression->IsUnlocked(LockedCargoA));
+		TestEqual(TEXT("pickup range"), Progression->GetLevel(EShipUpgrade::PickupRange), ShipUpgrade::MaxLevel);
+
+		FStringOutputDevice UsageOutput;
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Progression.UnlockAll extra"), UsageOutput, World);
+		TestTrue(TEXT("names the usage"), UsageOutput.Contains(TEXT("Usage: skkb.Progression.UnlockAll")));
 	});
 }
 

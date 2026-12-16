@@ -36,6 +36,9 @@ namespace ProgressionDebug
 	/** The upgrade's name, the cargo asset's name without its DA_CargoType_ prefix, or "-" for no reward. */
 	SEIKANKYUBIN_API FString RewardLabel(const FPlanetReward& Reward);
 
+	/** The cargo asset's name without its DA_CargoType_ prefix. */
+	SEIKANKYUBIN_API FString CargoName(const UCargoTypeDefinition& Cargo);
+
 	/** Every upgrade's level, then the cargos unlocked this round. */
 	SEIKANKYUBIN_API FString StatusLine(const USKKBProgressionComponent& Progression);
 }
@@ -69,6 +72,12 @@ public:
 
 	/** False when Cargo is already unlocked. A satisfied planet's reward, and the debug command. */
 	bool Unlock(const UCargoTypeDefinition& Cargo);
+
+	/** Unlocks every cargo of the owner's director config that is not unlocked at start; the number newly unlocked. */
+	int32 UnlockAllCargos();
+
+	/** Raises every ship upgrade to MaxLevel. */
+	void RaiseAllUpgrades();
 
 	/** The reward Planet shows now; Content None once nothing is left to claim. */
 	FPlanetReward GetPlanetReward(const APlanet* Planet) const;

@@ -49,7 +49,7 @@ TOptional<FSKKBHudOrderSettlement> SKKBHudOrder::AddDeliveries(const FSKKBScoreD
 			FSKKBHudOrderSettlement& Settlement = Seen.IsSet() ? Seen.GetValue() : Seen.Emplace();
 			Settlement.Sum += Notice.Event.Base;
 			Settlement.Scale = Notice.Event.Scale;
-			Settlement.PenaltyScale = Notice.Event.PenaltyScale;
+			Settlement.Outcome = Notice.Event.Outcome;
 			Settlement.BasePoints = Notice.Event.Scale > 0.f ? Notice.Event.Base / Notice.Event.Scale : 0.f;
 		}
 	}

@@ -28,6 +28,16 @@ struct FDeliveryFact
 	/** Set on Cargo.Launched to identify the exact shot and the item it took from the hold. */
 	uint64 ShotId = 0;
 	FCargoItemId CargoItemId;
+
+	/** A failed cargo rule wins over a perfect delivery. */
+	EDeliveryOutcome GetOutcome() const
+	{
+		if (RuleResult == ECargoRuleResult::Failed)
+		{
+			return EDeliveryOutcome::Failed;
+		}
+		return bPerfect ? EDeliveryOutcome::Perfect : EDeliveryOutcome::Normal;
+	}
 };
 
 /** Location defaults to the ship's, or zero without a ship; TimeS is the world's time. */

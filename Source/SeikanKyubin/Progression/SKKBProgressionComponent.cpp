@@ -294,3 +294,21 @@ bool USKKBProgressionComponent::Unlock(const UCargoTypeDefinition& Cargo)
 	OnProgressionChanged.Broadcast();
 	return true;
 }
+
+int32 USKKBProgressionComponent::UnlockAllCargos()
+{
+	int32 UnlockedCount = 0;
+	for (const UCargoTypeDefinition* Cargo : CollectLockableCargos())
+	{
+		UnlockedCount += Unlock(*Cargo) ? 1 : 0;
+	}
+	return UnlockedCount;
+}
+
+void USKKBProgressionComponent::RaiseAllUpgrades()
+{
+	for (int32 Index = 0; Index < ShipUpgrade::Count; ++Index)
+	{
+		while (RaiseLevel(static_cast<EShipUpgrade>(Index))) {}
+	}
+}

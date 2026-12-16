@@ -6,6 +6,8 @@
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
+#include "UI/Palette/ThemePaletteLibrary.h"
+#include "UI/Plate/SKKBPlateStyle.h"
 
 namespace
 {
@@ -55,6 +57,11 @@ void USKKBHudMissionBarWidget::NativeConstruct()
 	DefaultDockColour = Txt_Dock->GetColorAndOpacity();
 	DefaultHintColour = Txt_Hint->GetColorAndOpacity();
 	SetVisibility(ESlateVisibility::Collapsed);
+}
+
+TArray<FName> USKKBHudMissionBarWidget::GetThemeTokenOptions() const
+{
+	return SKKBPlate::GetDefaultPaletteTokenNames();
 }
 
 void USKKBHudMissionBarWidget::ApplyFrame(const FSKKBHudMissionFrame& Frame, float DeltaSeconds)
@@ -107,8 +114,9 @@ void USKKBHudMissionBarWidget::ApplyHintFlash(float DeltaSeconds)
 	if (bOn != bHintFlashOn)
 	{
 		bHintFlashOn = bOn;
-		Txt_Dock->SetColorAndOpacity(bOn ? FSlateColor(HintFlashColour) : DefaultDockColour);
-		Txt_Hint->SetColorAndOpacity(bOn ? FSlateColor(HintFlashColour) : DefaultHintColour);
+		const FSlateColor AlertColour = UThemePaletteLibrary::GetThemeSlateColor(this, AlertToken);
+		Txt_Dock->SetColorAndOpacity(bOn ? AlertColour : DefaultDockColour);
+		Txt_Hint->SetColorAndOpacity(bOn ? AlertColour : DefaultHintColour);
 	}
 }
 
@@ -131,7 +139,7 @@ void USKKBHudMissionBarWidget::ApplyCondition(const FSKKBHudMissionFrame& Frame,
 	{
 		SizeBox_ConditionFill->SetWidthOverride(SKKBHudMission::HalfWidth * Condition01);
 		Img_ConditionPlate->SetColorAndOpacity(PlateColour);
-		FLinearColor FillColour = bWarn ? WarnColour : Frame.CargoColour;
+		FLinearColor FillColour = Frame.CargoColour;
 		FillColour.A = bWarn ? 1.f : ConditionFillOpacity;
 		Img_ConditionFill->SetColorAndOpacity(FillColour);
 	}

@@ -8,6 +8,7 @@
 class AActor;
 class UCargoRule;
 class UCargoShotMotion;
+class UCarriedCargoEffect;
 class UCarriedCargoMotion;
 class UDeliverySiteLook;
 class UMaterialInterface;
@@ -31,8 +32,14 @@ struct FCarriedCargoLook
 	/** Scale of Mesh relative to the ship's visual root. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector Scale = FVector::OneVector;
 
+	/** What the carried cargo shows beyond its mesh; each carried item runs its own copy. Empty shows none. */
+	UPROPERTY(EditAnywhere, Instanced, Category="Look") TObjectPtr<UCarriedCargoEffect> Effect;
+
 	/** A component of Owner with Mesh and Material and no collision, not registered; null without a mesh. */
 	UStaticMeshComponent* NewMeshComponent(AActor& Owner) const;
+
+	/** Destroys every component attached below Mesh, then Mesh; does nothing for an invalid Mesh. */
+	static void DestroyMeshComponent(UStaticMeshComponent* Mesh);
 };
 
 /** One kind of cargo an order can carry: its identity and how it looks on the ship. */

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Delivery/Orders/DeliveryTypes.h"
 #include "Score/ScoreComboParams.h"
 
 /** One body the near-miss check can score, in rules units: position and radius in metres. */
@@ -21,6 +22,7 @@ struct FScoreDelivery
 	float MethodScale = 1.f;
 	/** The word before the cargo name instead of 納品; empty keeps it. */
 	FString KindLabel;
+	EDeliveryOutcome Outcome = EDeliveryOutcome::Normal;
 };
 
 /** Everything one rules step reads, in metres, m/s, degrees and seconds. */
@@ -57,6 +59,8 @@ struct FScoreEvent
 	float PenaltyScale = 1.f;
 	/** A delivery's chain, cargo, penalty and method scales multiplied: Base is the delivery's base points times this. */
 	float Scale = 1.f;
+	/** Set on a delivery. */
+	EDeliveryOutcome Outcome = EDeliveryOutcome::Normal;
 };
 
 /** One payout of a combo. */

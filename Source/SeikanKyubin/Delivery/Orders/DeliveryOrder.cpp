@@ -72,6 +72,11 @@ bool UDeliveryOrder::TryPickUp()
 	}
 	State = EOrderState::Carrying;
 	ResetSpeedRecord();
+	// Before the pickup is published: its subscribers read the rule, in no fixed order.
+	if (Rule)
+	{
+		Rule->Begin();
+	}
 	return true;
 }
 

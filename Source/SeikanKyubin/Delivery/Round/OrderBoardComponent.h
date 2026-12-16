@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Delivery/Orders/DeliveryTypes.h"
+#include "Misc/Optional.h"
 #include "OrderBoardComponent.generated.h"
 
 class APawn;
@@ -29,17 +30,21 @@ public:
 	bool Complete(FOrderId OrderId);
 	/** Takes one order off the board, publishing Order.Withdrawn while it is still on the board; false for an unknown id. */
 	bool Withdraw(FOrderId OrderId);
-	/** Takes every order off the board, publishing Order.Withdrawn for each while it is still on the board. */
+	/** Takes every order off the board, publishing Order.Withdrawn for each while it is still on the board; forgets the last delivery. */
 	void WithdrawAll();
 
 	UDeliveryOrder* FindOrder(FOrderId OrderId) const;
 	const TArray<TObjectPtr<UDeliveryOrder>>& GetOrders() const { return Orders; }
+	/** Where the round's last completed order was delivered; unset before the first one. */
+	const TOptional<FDeliveryPlaceRef>& GetLastDeliveryPlace() const { return LastDeliveryPlace; }
 
 private:
 	void Publish(const FGameplayTag& Type, APawn* Ship, const UDeliveryOrder& Order, const FDeliveryPlaceRef& Place) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TArray<TObjectPtr<UDeliveryOrder>> Orders;
+
+	TOptional<FDeliveryPlaceRef> LastDeliveryPlace;
 
 	int32 NextOrderValue = 1;
 };

@@ -42,6 +42,33 @@ namespace OrderDirectorPrivate
 		});
 	}
 
+	/**
+	 * Candidates whose order neither waits where the ship delivers nor delivers where another order waits: an arriving
+	 * ship would pick that order up at once.
+	 */
+	FOrderCandidates WithoutBusyPlaces(FOrderCandidates Candidates, const UOrderBoardComponent& Board)
+	{
+		Candidates.Pickups.RemoveAll([&Board](const FDeliveryPlaceRef& Place)
+		{
+			return Board.GetLastDeliveryPlace() == Place
+				|| Board.GetOrders().ContainsByPredicate([&Place](const UDeliveryOrder* Order)
+				{
+					return Order->GetDestinations().ContainsByPredicate([&Place](const FDeliveryDestination& Destination)
+					{
+						return Destination.Place == Place;
+					});
+				});
+		});
+		Candidates.All.RemoveAll([&Board](const FDeliveryPlaceRef& Place)
+		{
+			return Board.GetOrders().ContainsByPredicate([&Place](const UDeliveryOrder* Order)
+			{
+				return Order->GetPickupPlace() == Place;
+			});
+		});
+		return Candidates;
+	}
+
 	/** True when some free pickup has a target in its own system, or outside it. */
 	bool CanReachTarget(const FOrderCandidates& Candidates, bool bSameSystem)
 	{
@@ -228,6 +255,50 @@ bool UOrderDirectorComponent::ReplaceNearestOffer(const UCargoTypeDefinition& Ca
 	return TryOfferOrderIn(*Board, *NearestSettings);
 }
 
+bool UOrderDirectorComponent::AddOrderOfCargo(const UCargoTypeDefinition& Cargo, FOrderId& OutOrderId)
+{
+	UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
+	if (!Board || !Config || !UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
+	{
+		return false;
+	}
+	const auto MatchesCargo = [&Cargo](const FWeightedOrderStrategy& Entry)
+	{
+		return Entry.Strategy && Entry.Weight > 0.f && Entry.Strategy->CargoType == &Cargo;
+	};
+	for (const FSystemOrderSettings& Settings : Config->Systems)
+	{
+		if (!Settings.System || !Settings.Strategies.ContainsByPredicate(MatchesCargo))
+		{
+			continue;
+		}
+		const FOrderCandidates Candidates = CollectCandidates(*Board, *Settings.System);
+		const FOrderCandidates QuietCandidates = OrderDirectorPrivate::WithoutBusyPlaces(Candidates, *Board);
+		for (const FWeightedOrderStrategy& Entry : Settings.Strategies)
+		{
+			if (!MatchesCargo(Entry))
+			{
+				continue;
+			}
+			TOptional<FOrderDraft> Draft = Entry.Strategy->MakeOrder(QuietCandidates, Stream, EOrderRoute::Ship);
+			if (!Draft)
+			{
+				Draft = Entry.Strategy->MakeOrder(Candidates, Stream, EOrderRoute::Ship);
+			}
+			if (!Draft)
+			{
+				continue;
+			}
+			Draft->Objective = EOrderObjective::None;
+			Draft->TargetSpeedMs = 0.f;
+			OutOrderId = Board->Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination,
+				Draft->Objective, Draft->TargetSpeedMs);
+			return true;
+		}
+	}
+	return false;
+}
+
 int32 UOrderDirectorComponent::TryOfferOrders()
 {
 	using namespace OrderDirectorPrivate;
@@ -267,6 +338,18 @@ int32 UOrderDirectorComponent::TryOfferOrders()
 bool UOrderDirectorComponent::TryOfferOrderIn(UOrderBoardComponent& Board, const FSystemOrderSettings& Settings)
 {
 	const FOrderCandidates Candidates = CollectCandidates(Board, *Settings.System);
+	if (TryOfferOrderFrom(OrderDirectorPrivate::WithoutBusyPlaces(Candidates, Board), Board, Settings)
+		|| TryOfferOrderFrom(Candidates, Board, Settings))
+	{
+		return true;
+	}
+	WarnNoDraftOnce(*Settings.System, Candidates.Pickups.Num());
+	return false;
+}
+
+bool UOrderDirectorComponent::TryOfferOrderFrom(const FOrderCandidates& Candidates, UOrderBoardComponent& Board,
+	const FSystemOrderSettings& Settings)
+{
 	for (const FOrderChoice& Choice : PickOrderChoices(Candidates, Settings))
 	{
 		const UOrderStrategy& Strategy = *Settings.Strategies[Choice.EntryIndex].Strategy;
@@ -298,7 +381,6 @@ bool UOrderDirectorComponent::TryOfferOrderIn(UOrderBoardComponent& Board, const
 		Board.Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination, Draft->Objective, Draft->TargetSpeedMs);
 		return true;
 	}
-	WarnNoDraftOnce(*Settings.System, Candidates.Pickups.Num());
 	return false;
 }
 

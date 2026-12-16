@@ -13,6 +13,7 @@ class UOverlay;
 class USizeBox;
 class UTextBlock;
 class UVerticalBox;
+struct FSKKBSpeedMeterMotionParams;
 
 /**
  * The ORDER ticket: compact with the empty content, full at a pickup, back to compact while the cargo is carried, full again
@@ -29,6 +30,9 @@ public:
 
 	void ApplyFrame(const FSKKBHudOrderFrame& Frame, float DeltaSeconds);
 
+	/** A perfect delivery's sticker band and status segment flow as the speed meter's rainbow does. */
+	void SetRainbowFrom(const FSKKBSpeedMeterMotionParams& SpeedMeterMotion);
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order")
 	FSKKBHudOrderTuning Tuning;
 
@@ -36,7 +40,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Sum")
 	float StickerRotationDeg = -7.f;
 
-	/** The centre of the sticker's 納品完了 text, from the sticker's centre before its turn: the sum appears there. */
+	/** The centre of the sticker's outcome text, from the sticker's centre before its turn: the sum appears there. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Sum")
 	FVector2D DoneCentreInSticker = FVector2D(0.0, -2.0);
 
@@ -56,9 +60,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
 	FLinearColor CargoTextColour = FLinearColor::FromSRGBColor(FColor(0x16, 0x30, 0x6B));
 
-	/** The calc line's ×scale of a delivery with a penalty; without one it keeps the text colour set in the designer. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
-	FLinearColor ScaleBelowOneColour = FLinearColor::FromSRGBColor(FColor(0xCD, 0x2F, 0x58));
+	/** The palette colour of a warning, a failure or a penalty. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour", meta = (GetOptions = "GetThemeTokenOptions"))
+	FName AlertToken = TEXT("Warn");
+
+	/** Outline of the calc line's ×scale in the alert colour, in CargoTextColour: the colour alone is too light on the sticker. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour", meta = (ClampMin = "0"))
+	int32 AlertTextOutline = 2;
 
 	/** The dashes of the empty ticket. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Colour")
@@ -69,6 +77,13 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
 	FText DeliveredStatusText = FText::FromString(TEXT("納品完了"));
+
+	/** The sticker's text; a normal delivery shows DeliveredStatusText. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
+	FText PerfectStickerText = FText::FromString(TEXT("パーフェクト納品"));
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
+	FText FailedStickerText = FText::FromString(TEXT("納品失敗"));
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Text")
 	FText EmptyStatusText = FText::FromString(TEXT("未積載"));
@@ -99,6 +114,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UBorder> Border_Status;
 
+	/** Under the slant and the status border, as one shape: a perfect delivery's rainbow. */
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UImage> Img_StatusRainbow;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UImage> Img_CargoIcon;
 
@@ -124,6 +143,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UOverlay> Sticker;
 
+	/** The sticker's top band; its material draws the outcome's colour or the rainbow. */
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UImage> Img_StickerBand;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_Done;
 
@@ -134,6 +157,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_CalcBase;
 
+	/** The scale's "×"; its render translation centres it on the digits. */
+	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
+	TObjectPtr<UTextBlock> Txt_CalcTimes;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Order", meta = (BindWidget))
 	TObjectPtr<UTextBlock> Txt_CalcScale;
 
@@ -142,6 +169,8 @@ protected:
 	TObjectPtr<UTextBlock> Txt_Sum;
 
 private:
+	UFUNCTION() TArray<FName> GetThemeTokenOptions() const;
+
 	FSKKBHudOrderSumPath MakeSumPath() const;
 	void StartPickup();
 	void StartDelivery(const FSKKBHudOrderSettlement& DeliveredSettlement);
@@ -149,6 +178,9 @@ private:
 	void ApplyMotion(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplyContent(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplySticker(const FSKKBHudOrderMotionFrame& Motion);
+	/** The colour of a delivery without a rainbow. */
+	FLinearColor OutcomeColour() const;
+	void ApplyOutcome();
 	void ApplyCalc(const FSKKBHudOrderMotionFrame& Motion);
 	void ApplySum(const FSKKBHudOrderMotionFrame& Motion);
 	static void PlaceAtCorner(UWidget& Widget, const FVector2D& Centre, float Scale, float RotationDeg);
@@ -156,7 +188,10 @@ private:
 
 	FSKKBHudOrderEvents Events;
 	FSKKBHudOrderSettlement Settlement;
+	FSlateColor StatusNormalColour;
+	/** The calc line's ×scale as set in the designer. */
 	FSlateColor CalcScaleNormalColour;
+	FSlateFontInfo CalcScaleNormalFont;
 	FSKKBHudOrderContent Content;
 	/** A pickup during a delivery's sequence waits for its end; its content waits here. */
 	FSKKBHudOrderContent WaitingContent;

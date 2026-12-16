@@ -129,6 +129,10 @@ void USKKBHudWidget::NativeConstruct()
 	{
 		View->SetViewModel(TEXT("Time"), TimeViewModel);
 	}
+	if (OrderTicket && SpeedMeter)
+	{
+		OrderTicket->SetRainbowFrom(SpeedMeter->Motion);
+	}
 	TArray<UWidget*> Avoided;
 	for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
 		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(MissionBar), static_cast<UWidget*>(SpeedMeter), static_cast<UWidget*>(DestinationArrow) })
