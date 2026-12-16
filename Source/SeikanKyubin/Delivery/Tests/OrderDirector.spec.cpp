@@ -9,7 +9,10 @@
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/StringOutputDevice.h"
 #include "Progression/SKKBProgressionComponent.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
@@ -362,6 +365,92 @@ void FOrderDirectorSpec::Define()
 			TestTrue(TEXT("an offer carries the unlocked cargo"), Orders().ContainsByPredicate(
 				[this](const UDeliveryOrder* Order) { return Order->GetCargoType() == LockedCargo; }));
 		});
+
+		It("adds a locked cargo from AddOrderOfCargo", [this]()
+		{
+			SpawnHomeWithBothCargos(3, 1);
+			FOrderId Id;
+			TestTrue(TEXT("added"), Director->AddOrderOfCargo(*LockedCargo, Id));
+			TestEqual(TEXT("one order"), Orders().Num(), 1);
+			TestTrue(TEXT("the locked cargo"), Orders()[0]->GetCargoType() == LockedCargo);
+		});
+	});
+
+	It("adds one order of the requested cargo from AddOrderOfCargo", [this]()
+	{
+		HomeSystem = SpawnSystem(2);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
+		FOrderId Id;
+		TestTrue(TEXT("added"), Director->AddOrderOfCargo(*CargoType, Id));
+		if (TestEqual(TEXT("one order"), Orders().Num(), 1))
+		{
+			const UDeliveryOrder* Order = Orders()[0];
+			TestEqual(TEXT("the id"), Order->GetId().Value, Id.Value);
+			TestTrue(TEXT("the cargo"), Order->GetCargoType() == CargoType);
+			TestEqual(TEXT("no objective"), Order->GetObjective(), EOrderObjective::None);
+			TestEqual(TEXT("no target speed"), Order->GetTargetSpeedMs(), 0.f);
+			TestEqual(TEXT("pickup system"), Order->GetPickupPlace().SystemId, HomeSystem->GetFName());
+		}
+	});
+
+	It("adds no order from AddOrderOfCargo while the round is not in play", [this]()
+	{
+		HomeSystem = SpawnSystem(2);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
+		UGameRoundClockComponent* RoundClock = DeliveryTest::AddComponent<UGameRoundClockComponent>(*Round.Board->GetOwner());
+		RoundClock->BeginRoundForTest(true, 5.f);
+		FOrderId Id;
+		TestFalse(TEXT("refused"), Director->AddOrderOfCargo(*CargoType, Id));
+		TestEqual(TEXT("no order"), Orders().Num(), 0);
+	});
+
+	It("makes no order from AddOrderOfCargo for a cargo with no matching strategy entry", [this]()
+	{
+		HomeSystem = SpawnSystem(2);
+		Home = AddSystem(HomeSystem, 1);
+		AddStrategy(Home, MakePairStrategy(CargoType), 1.f);
+		UCargoTypeDefinition* OtherCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		AddStrategy(Home, MakePairStrategy(OtherCargo), 0.f);
+		UCargoTypeDefinition* UnknownCargo = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		FOrderId Id;
+		TestFalse(TEXT("no entry of positive weight"), Director->AddOrderOfCargo(*OtherCargo, Id));
+		TestFalse(TEXT("a cargo the config never mentions"), Director->AddOrderOfCargo(*UnknownCargo, Id));
+		TestEqual(TEXT("no order"), Orders().Num(), 0);
+	});
+
+	It("adds an order from skkb.Delivery.AddOrder and lists the cargos for an unknown name", [this]()
+	{
+		HomeSystem = SpawnSystem(2);
+		AddStrategy(AddSystem(HomeSystem, 1), MakePairStrategy(CargoType), 1.f);
+		AGameStateBase* GameState = World->SpawnActor<AGameStateBase>();
+		World->SetGameState(GameState);
+		UOrderBoardComponent* StateBoard = DeliveryTest::AddComponent<UOrderBoardComponent>(*GameState);
+		DeliveryTest::AddComponent<UOrderDirectorComponent>(*GameState)->SetConfig(Config);
+
+		FStringOutputDevice Output;
+		TestTrue(TEXT("the command ran"), IConsoleManager::Get().ProcessUserConsoleInput(
+			*FString::Printf(TEXT("skkb.Delivery.AddOrder %s"), *CargoType->GetName()), Output, World));
+		TestTrue(*FString::Printf(TEXT("prints the cargo: %s"), *Output), Output.Contains(ProgressionDebug::CargoName(*CargoType)));
+		if (TestEqual(TEXT("one order"), StateBoard->GetOrders().Num(), 1))
+		{
+			TestTrue(TEXT("the cargo"), StateBoard->GetOrders()[0]->GetCargoType() == CargoType);
+		}
+
+		FStringOutputDevice UnknownOutput;
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Delivery.AddOrder Nope"), UnknownOutput, World);
+		TestTrue(*FString::Printf(TEXT("lists the cargos: %s"), *UnknownOutput),
+			UnknownOutput.Contains(TEXT("no cargo named Nope; cargos: ")));
+		TestEqual(TEXT("still one order"), StateBoard->GetOrders().Num(), 1);
+
+		FStringOutputDevice UsageOutput;
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Delivery.AddOrder"), UsageOutput, World);
+		TestTrue(TEXT("names the usage"), UsageOutput.Contains(TEXT("Usage: skkb.Delivery.AddOrder <CargoType>")));
+
+		UWorld* EditorWorld = UWorld::CreateWorld(EWorldType::Editor, false);
+		FStringOutputDevice EditorOutput;
+		IConsoleManager::Get().ProcessUserConsoleInput(TEXT("skkb.Delivery.AddOrder Special"), EditorOutput, EditorWorld);
+		TestTrue(TEXT("refuses outside a game world"), EditorOutput.Contains(TEXT("PIE or a game world only")));
+		EditorWorld->DestroyWorld(false);
 	});
 
 	It("adds no order without a config, a system or a strategy", [this]()

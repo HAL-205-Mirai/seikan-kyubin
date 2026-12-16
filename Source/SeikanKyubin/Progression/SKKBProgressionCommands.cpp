@@ -76,6 +76,74 @@ namespace
 		TEXT("skkb.Progression.Reset"),
 		TEXT("skkb.Progression.Reset: clears every planet's satisfaction, every upgrade level and unlock, and deals the rewards again."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&ResetCommand));
+
+	void UnlockAllCargosCommand(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
+	{
+		if (!Args.IsEmpty())
+		{
+			Out.Logf(TEXT("Usage: skkb.Progression.UnlockAllCargos"));
+			return;
+		}
+		USKKBProgressionComponent* Progression = USKKBProgressionComponent::Get(World);
+		if (!Progression)
+		{
+			Out.Logf(TEXT("skkb.Progression.UnlockAllCargos: a running round only"));
+			return;
+		}
+		const int32 UnlockedCount = Progression->UnlockAllCargos();
+		Out.Logf(TEXT("skkb.Progression.UnlockAllCargos: %d unlocked; %s"), UnlockedCount,
+			*ProgressionDebug::StatusLine(*Progression));
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice UnlockAllCargosConsoleCommand(
+		TEXT("skkb.Progression.UnlockAllCargos"),
+		TEXT("skkb.Progression.UnlockAllCargos: unlocks every cargo the order director config offers, ignoring the cargo lock."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&UnlockAllCargosCommand));
+
+	void UpgradeAllCommand(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
+	{
+		if (!Args.IsEmpty())
+		{
+			Out.Logf(TEXT("Usage: skkb.Progression.UpgradeAll"));
+			return;
+		}
+		USKKBProgressionComponent* Progression = USKKBProgressionComponent::Get(World);
+		if (!Progression)
+		{
+			Out.Logf(TEXT("skkb.Progression.UpgradeAll: a running round only"));
+			return;
+		}
+		Progression->RaiseAllUpgrades();
+		Out.Logf(TEXT("skkb.Progression.UpgradeAll: %s"), *ProgressionDebug::StatusLine(*Progression));
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice UpgradeAllConsoleCommand(
+		TEXT("skkb.Progression.UpgradeAll"),
+		TEXT("skkb.Progression.UpgradeAll: raises every ship upgrade to MaxLevel."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&UpgradeAllCommand));
+
+	void UnlockAllCommand(const TArray<FString>& Args, UWorld* World, FOutputDevice& Out)
+	{
+		if (!Args.IsEmpty())
+		{
+			Out.Logf(TEXT("Usage: skkb.Progression.UnlockAll"));
+			return;
+		}
+		USKKBProgressionComponent* Progression = USKKBProgressionComponent::Get(World);
+		if (!Progression)
+		{
+			Out.Logf(TEXT("skkb.Progression.UnlockAll: a running round only"));
+			return;
+		}
+		Progression->UnlockAllCargos();
+		Progression->RaiseAllUpgrades();
+		Out.Logf(TEXT("skkb.Progression.UnlockAll: %s"), *ProgressionDebug::StatusLine(*Progression));
+	}
+
+	FAutoConsoleCommandWithWorldArgsAndOutputDevice UnlockAllConsoleCommand(
+		TEXT("skkb.Progression.UnlockAll"),
+		TEXT("skkb.Progression.UnlockAll: unlocks every cargo and raises every ship upgrade to MaxLevel."),
+		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&UnlockAllCommand));
 }
 
 #endif

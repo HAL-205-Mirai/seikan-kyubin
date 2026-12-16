@@ -46,6 +46,12 @@ public:
 	 */
 	bool ReplaceNearestOffer(const UCargoTypeDefinition& Cargo, const FVector& ShipLocation);
 
+	/**
+	 * Adds one order of Cargo through its first matching strategy in Config, with no objective and the ship route; false
+	 * when the round is not in play or nothing made a draft. The debug command, which ignores the cargo lock.
+	 */
+	bool AddOrderOfCargo(const UCargoTypeDefinition& Cargo, FOrderId& OutOrderId);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,

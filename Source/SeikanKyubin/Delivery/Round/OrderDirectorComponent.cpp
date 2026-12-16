@@ -228,6 +228,45 @@ bool UOrderDirectorComponent::ReplaceNearestOffer(const UCargoTypeDefinition& Ca
 	return TryOfferOrderIn(*Board, *NearestSettings);
 }
 
+bool UOrderDirectorComponent::AddOrderOfCargo(const UCargoTypeDefinition& Cargo, FOrderId& OutOrderId)
+{
+	UOrderBoardComponent* Board = GetOwner()->FindComponentByClass<UOrderBoardComponent>();
+	if (!Board || !Config || !UGameRoundClockComponent::IsRoundInPlayOn(*GetOwner()))
+	{
+		return false;
+	}
+	const auto MatchesCargo = [&Cargo](const FWeightedOrderStrategy& Entry)
+	{
+		return Entry.Strategy && Entry.Weight > 0.f && Entry.Strategy->CargoType == &Cargo;
+	};
+	for (const FSystemOrderSettings& Settings : Config->Systems)
+	{
+		if (!Settings.System || !Settings.Strategies.ContainsByPredicate(MatchesCargo))
+		{
+			continue;
+		}
+		const FOrderCandidates Candidates = CollectCandidates(*Board, *Settings.System);
+		for (const FWeightedOrderStrategy& Entry : Settings.Strategies)
+		{
+			if (!MatchesCargo(Entry))
+			{
+				continue;
+			}
+			TOptional<FOrderDraft> Draft = Entry.Strategy->MakeOrder(Candidates, Stream, EOrderRoute::Ship);
+			if (!Draft)
+			{
+				continue;
+			}
+			Draft->Objective = EOrderObjective::None;
+			Draft->TargetSpeedMs = 0.f;
+			OutOrderId = Board->Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination,
+				Draft->Objective, Draft->TargetSpeedMs);
+			return true;
+		}
+	}
+	return false;
+}
+
 int32 UOrderDirectorComponent::TryOfferOrders()
 {
 	using namespace OrderDirectorPrivate;
