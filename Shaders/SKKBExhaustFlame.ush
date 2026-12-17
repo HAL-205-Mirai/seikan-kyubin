@@ -10,6 +10,8 @@
 // Only warpPureHue and the settled ui_bar warpSlot are kept (PORTING §11).
 #pragma once
 
+#include "/Project/SKKBDriftBoost.ush"
+
 /**
  * The GPU smoothstep: t = clamp((X - E0) / (E1 - E0), 0, 1); t * t * (3 - 2t).
  * The prototype uses reversed edges (E0 > E1) at candidateH.js:117 (the root block), :488 (the flame block)
@@ -108,7 +110,9 @@ float4 SKKBExhaustFlame(float U, float S, float Alpha, float Thickness, float Sp
 	float ThickWhiteThresh, float EdgeSoftness, float TailOpacity,
 	float WarpMix, float WarpPhase, float WarpBandFreq, float WarpSaturation,
 	float UnitsToCm, float DebugCoverage, float AfterburnerMix, float PacketStart, float PacketEnd,
-	float3 CoreColour, float3 TeethColour, float3 DeepColour)
+	float BoostWeight, float BoostAge, float BoostLevel, float BoostHighlight, float BoostRedRoot, float BoostRainbowStart,
+	float BoostPositionHue,
+	float3 CoreColour, float3 TeethColour, float3 DeepColour, float3 BoostBody, float3 BoostEdge, float3 BoostRed)
 {
 	// Near-camera soft fade (candidateH.js:417, the flame block): protects close rear inspection. At chase
 	// distance the factor is one, so the fade has no effect there.
@@ -197,7 +201,32 @@ float4 SKKBExhaustFlame(float U, float S, float Alpha, float Thickness, float Sp
 	const float CoreMask = WhiteMask * (1.0 - BurnerTint * SKKBSmoothstep(0.08, 0.42, DistanceAlong));
 
 	// Un-premultiplied pure bright RGB: luminous tinted core + crisp saturated family hem and teeth.
-	float3 Colour = lerp(TailCol * 1.04, CoreCol * 1.32, CoreMask) * Intensity;
+	float3 Colour = lerp(TailCol * 1.04, CoreCol * 1.32, CoreMask);
+
+	// The drift boost: the released level's palette over the finished colour (exhaust prototype shaders.ts, the
+	// BoostWeight block). Level 1 is blue, level 2 yellow to red, level 3 red into the rainbow.
+	if (BoostWeight > 0.0)
+	{
+		float3 BoostTint;
+		if (BoostLevel < 1.5)
+		{
+			BoostTint = lerp(BoostBody, BoostEdge, SKKBSmoothstep(0.54, 1.0, DistanceAlong) * 0.85 + 0.15 * CyanDepth);
+		}
+		else
+		{
+			BoostTint = SKKBBoostWarmRamp(DistanceAlong, BoostBody, BoostEdge, BoostRed);
+		}
+		if (BoostLevel > 2.5)
+		{
+			const float3 Spectrum = SKKBWarpSlot(SKKBBoostHue(BoostPositionHue, BoostAge),
+				lerp(1.0, 1.35, CyanDepth), lerp(0.92, 0.80, CyanDepth), WarpSaturation);
+			BoostTint = lerp(BoostRed, Spectrum, SKKBSmoothstep(BoostRedRoot, BoostRainbowStart, DistanceAlong));
+		}
+		const float BoostWhite = WhiteMask * (1.0 - SKKBSmoothstep(0.0, 0.32, DistanceAlong));
+		Colour = lerp(Colour, lerp(BoostTint * (1.04 + 0.28 * WhiteMask), float3(1.32, 1.32, 1.32), BoostWhite), BoostWeight);
+		Colour = lerp(Colour, float3(1.0, 1.0, 1.0), BoostHighlight);
+	}
+	Colour *= Intensity;
 	// The geometry check: white with the alpha below untouched (the Custom body skips the display match).
 	if (DebugCoverage > 0.5)
 	{

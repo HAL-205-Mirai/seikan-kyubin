@@ -1,0 +1,96 @@
+// The drift boost's nozzle burst pixel shader, ported from the exhaust prototype (src/exhaust/burst.ts, the fragment
+// shader). Include it from a Custom node as "/Project/SKKBDriftBurst.ush". It lives apart from SKKBDriftBoost.ush because
+// it needs the noise and the warp slot of SKKBExhaustFlame.ush, which itself includes SKKBDriftBoost.ush.
+//
+// Like the flame functions it returns straight colour and alpha. The prototype's colours above 1 (1.45 and 1.6) stay as
+// they are: the material's display match runs after this function.
+#pragma once
+
+#include "/Project/SKKBExhaustFlame.ush"
+
+/**
+ * One burst pixel. UV0 = (U, SignedV) along and across the strip, UV1 = (Kind, Phase) with Kind 0 for a tongue, 1 for the
+ * ring and 2 for a fleck, UV2.x = PositionHue. Level 1 is blue, 2 yellow to red, 3 red into the rainbow.
+ */
+float4 SKKBDriftBurst(float U, float SignedV, float Kind, float Phase, float PositionHue,
+	float AgeFrames, float Flash, float Alpha, float RingAlpha, float Tear, float Fragments, float Erosion, float RimNoise,
+	float Tier, float Impact, float Accent, float RimDepth, float RedRoot, float RainbowStart, float Level,
+	float WarpSaturation, float3 Body, float3 Edge, float3 Red)
+{
+	const bool bWarm = Level > 1.5 && Level < 2.5;
+	const bool bRainbow = Level > 2.5;
+	const float V = abs(SignedV);
+	const float Ridge = 1.0 - smoothstep(0.45, 1.0, V);
+	float Heat = (1.0 - U) * (0.64 + 0.36 * Ridge);
+	const float Hue = SKKBBoostHue(PositionHue, AgeFrames);
+
+	float3 Col = lerp(Body, Edge, smoothstep(0.54, 1.0, U) * 0.85 + 0.15 * V);
+	// The ring's U is an angle. Both the ring and the detached flecks carry the tip colour.
+	if (bWarm)
+	{
+		Col = Red;
+	}
+	if (bRainbow)
+	{
+		Col = SKKBWarpSlot(Hue, 1.0, 0.92, WarpSaturation);
+	}
+
+	float Opacity;
+	if (Kind > 0.5 && Kind < 1.5)
+	{
+		const float Angle = U * 6.2831853;
+		const float Gaps = smoothstep(-0.25, 0.25,
+			sin(Angle * 7.0) + 0.65 * sin(Angle * 17.0 + AgeFrames * 0.35) - 0.7 * (1.0 - RingAlpha));
+		Opacity = RingAlpha * Ridge * Gaps * (1.0 - smoothstep(0.12, 0.62 + 0.14 * Tier, sin(Angle)));
+		Col = lerp(Col, float3(1.0, 1.0, 1.0), Flash * 0.65);
+	}
+	else if (Kind > 1.5)
+	{
+		Opacity = Fragments * Ridge;
+	}
+	else
+	{
+		// Notches advect along the strip. The signed transverse coordinate keeps the two edges independent.
+		const float2 Flow = float2((U - AgeFrames * 0.043) * 9.0, SignedV * 2.4) + Phase * 13.0;
+		const float NoiseField = SKKBVnoise(Flow) - 0.43 + 0.42 * (SKKBVnoise(Flow * 2.53) - 0.5);
+		const float Cut = Erosion * NoiseField;
+		const float Rim = smoothstep(0.15, 0.55, U) * smoothstep(0.28, 0.68, max(V, U));
+		const float EdgeCut = Cut + RimNoise * Rim * NoiseField;
+		const float Fork = smoothstep(0.5, 0.85, U) * smoothstep(0.2, 0.8, sin(Phase)) * (1.0 - smoothstep(0.02, 0.32, V));
+		const float Contour = 1.0 - smoothstep(0.67, 0.96, V + EdgeCut + 0.26 * U * U + Fork);
+		const float Detach = Tear * (0.95 + 0.33 * sin(Phase));
+		Opacity = Alpha * Contour * (1.0 - smoothstep(0.83, 1.0, U));
+		Opacity *= smoothstep(Detach - 0.24, Detach + 0.04, U + Cut * 0.45);
+
+		if (bRainbow)
+		{
+			const float SpectrumRim = smoothstep(0.3, 0.9, max(U, V));
+			const float3 Spectrum = SKKBWarpSlot(Hue, lerp(1.0, 1.35, SpectrumRim), lerp(0.92, 0.8, SpectrumRim), WarpSaturation);
+			const float3 Base = lerp(Body, Edge, 0.35 * V) * (0.8 + 0.8 * Ridge);
+			// The coloured span is measured outside the white ignition point.
+			const float Coloured = smoothstep(0.0, 0.08, U);
+			const float DistanceAlong = max(0.0, (U - 0.08) / 0.92);
+			Col = lerp(Base, Spectrum, smoothstep(RedRoot, RainbowStart, DistanceAlong));
+			Heat *= 1.0 - Coloured;
+		}
+		else
+		{
+			if (bWarm)
+			{
+				Col = SKKBBoostWarmRamp(U, Body, Edge, Red);
+			}
+			Col *= 0.8 + 0.8 * Ridge;
+		}
+		Col = lerp(Col, float3(1.6, 1.6, 1.6), smoothstep(0.42, 0.9, Heat + 0.43 * Flash * (1.0 - U * U) + 0.07 * sin(Phase)));
+		const float Border = smoothstep(0.44, 0.75, V + EdgeCut + 0.26 * U * U + Fork);
+		if (Impact > 0.5)
+		{
+			const float3 Ink = bRainbow ? SKKBWarpSlot(Hue, 1.35, 0.6, WarpSaturation) : (bWarm ? Red : Body) * 0.32;
+			const float Facet = step(0.62, U + 0.29 * V + 0.11 * sin(Phase));
+			const float3 Pose = lerp(float3(1.45, 1.45, 1.45), Impact > 1.5 ? Col : Ink, Facet);
+			Col = lerp(Col, Pose, Accent);
+		}
+		Col *= 1.0 - RimDepth * Border * smoothstep(0.15, 0.55, U);
+	}
+	return float4(Col, Opacity);
+}

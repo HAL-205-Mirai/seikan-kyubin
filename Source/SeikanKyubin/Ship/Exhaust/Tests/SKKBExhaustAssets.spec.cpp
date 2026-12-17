@@ -315,9 +315,18 @@ void FSKKBExhaustAssetsSpec::Define()
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::AfterburnerMix, false },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::PacketStart, false },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::PacketEnd, false },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::BoostWeight, false },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::BoostAge, false },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::BoostLevel, false },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::BoostHighlight, false },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::BoostRedRoot, false },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::BoostRainbowStart, false },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::CoreColour, true },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::TeethColour, true },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::DeepColour, true },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::BoostBody, true },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::BoostEdge, true },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::BoostRed, true },
 
 			{ TEXT("M_SKKBExhaustRootGlow"), SKKBExhaustMaterialParams::Power, false },
 			{ TEXT("M_SKKBExhaustRootGlow"), SKKBExhaustMaterialParams::DebugCoverage, false },
@@ -435,6 +444,30 @@ void FSKKBExhaustAssetsSpec::Define()
 		}
 		TestTrue(TEXT("the flame's Custom code passes the burner mix and the packet span to the shader"),
 			FlameCustom->Code.Contains(TEXT("DebugCoverage, AfterburnerMix, PacketStart, PacketEnd,")));
+		for (const TCHAR* BoostInputName : { TEXT("BoostWeight"), TEXT("BoostAge"), TEXT("BoostLevel"),
+			TEXT("BoostHighlight"), TEXT("BoostRedRoot"), TEXT("BoostRainbowStart") })
+		{
+			const FCustomInput* Input = SKKBExhaustAssetsSpecInput(*FlameCustom, FName(BoostInputName));
+			const UMaterialExpressionScalarParameter* Parameter =
+				Input ? Cast<UMaterialExpressionScalarParameter>(Input->Input.Expression) : nullptr;
+			TestTrue(*FString::Printf(TEXT("%s reads the scalar parameter of that name"), BoostInputName),
+				Parameter != nullptr && Parameter->ParameterName == FName(BoostInputName));
+		}
+		for (const TCHAR* BoostColourName : { TEXT("BoostBody"), TEXT("BoostEdge"), TEXT("BoostRed") })
+		{
+			const FCustomInput* Input = SKKBExhaustAssetsSpecInput(*FlameCustom, FName(BoostColourName));
+			const UMaterialExpressionVectorParameter* Parameter =
+				Input ? Cast<UMaterialExpressionVectorParameter>(Input->Input.Expression) : nullptr;
+			TestTrue(*FString::Printf(TEXT("%s reads the vector parameter of that name"), BoostColourName),
+				Parameter != nullptr && Parameter->ParameterName == FName(BoostColourName));
+		}
+		TestTrue(TEXT("BoostPositionHue reads UV3's R channel"),
+			SKKBExhaustAssetsSpecUvInput(*FlameCustom, TEXT("BoostPositionHue"), 3, 0));
+		TestTrue(TEXT("the flame's Custom code passes the drift boost tint to the shader"),
+			FlameCustom->Code.Contains(TEXT("PacketEnd, BoostWeight, BoostAge, BoostLevel, BoostHighlight, BoostRedRoot, "
+				"BoostRainbowStart, BoostPositionHue,")));
+		TestTrue(TEXT("the flame's Custom code passes the boost colours after the families"),
+			FlameCustom->Code.Contains(TEXT("DeepColour, BoostBody, BoostEdge, BoostRed")));
 
 		// A swap of CoreColour and DeepColour must fail the by-name check: run the same predicate on a transient Custom
 		// node whose two inputs exchange their source expressions. Nothing is saved: the asset graph is only read.

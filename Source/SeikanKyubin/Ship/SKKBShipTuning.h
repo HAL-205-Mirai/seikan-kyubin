@@ -412,6 +412,54 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustTurnBendLagS;
 
+	/** Drift boost: the flame's body colour after a level 1 release. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost")
+	FLinearColor DriftBoostBlueBodyColour;
+
+	/** Drift boost: the flame's edge colour after a level 1 release. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost")
+	FLinearColor DriftBoostBlueEdgeColour;
+
+	/** Drift boost: the flame's body colour after a level 2 release. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost")
+	FLinearColor DriftBoostYellowBodyColour;
+
+	/** Drift boost: the flame's edge colour after a level 2 release. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost")
+	FLinearColor DriftBoostYellowEdgeColour;
+
+	/** Drift boost: the flame's body colour after a level 3 release, and the root colour of its rainbow. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost")
+	FLinearColor DriftBoostRedBodyColour;
+
+	/** Drift boost: the flame's edge colour after a level 3 release. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost")
+	FLinearColor DriftBoostRedEdgeColour;
+
+	/** Drift boost: the strength of the white flash as the level 1 blue comes in, 0..1; 0 turns the flash off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost", meta = (ClampMin = "0", ClampMax = "1"))
+	float DriftBoostFlashStrength;
+
+	/** Drift boost: the size of the burst at the nozzle, x. 1 is the exhaust prototype's full size. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost", meta = (ClampMin = "0.3333", ClampMax = "1"))
+	float DriftBoostBurstScale;
+
+	/** Drift boost: the time from the release to the burst's widest spread, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost", meta = (ClampMin = "0.0667", ClampMax = "0.3333"))
+	float DriftBoostBurstPeakS;
+
+	/** Drift boost: the time the burst takes to fade out after its widest spread, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost", meta = (ClampMin = "0.05", ClampMax = "0.3333"))
+	float DriftBoostBurstDecayS;
+
+	/** Drift boost: how far the camera moves back at a level 3 release, m; level 2 uses 45 % of it and level 1 none. 0 turns the pullback off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost", meta = (ClampMin = "0", ClampMax = "0.8"))
+	float DriftBoostCameraPullbackM;
+
+	/** Drift boost: how far the burst's ripple pushes the picture behind the nozzle, px at 1280x720 for level 3; 0 turns the ripple off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost", meta = (ClampMin = "0", ClampMax = "5"))
+	float DriftBoostRefractionPx;
+
 private:
 	/** Keeps the derived values in step: Body.GroundClearance = CollisionRadiusM. */
 	void NormalizeGroundClearance();

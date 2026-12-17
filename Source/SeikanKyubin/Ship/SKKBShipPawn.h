@@ -30,6 +30,7 @@ class UInputMappingContext;
 class USKKBScoreComponent;
 class USKKBShipSfxComponent;
 class USKKBExhaustFlameComponent;
+class USKKBDriftBoostComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
@@ -130,6 +131,10 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBExhaustFlameComponent> Exhaust;
+
+	/** Keeps the last drift boost release while it accelerates the ship; the exhaust flame asks it for its tint. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBDriftBoostComponent> DriftBoost;
 
 	/**
 	 * The scout's glow slots: one dynamic material instance per slot, lit with the tuning's Glow intensities whenever

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-16 07:59\n"
-"PO-Revision-Date: 2026-12-16 07:59\n"
+"POT-Creation-Date: 2026-12-16 09:08\n"
+"PO-Revision-Date: 2026-12-16 09:08\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -454,6 +454,76 @@ msgctxt "UObjectToolTips,FlightControlParams:DriftBoostAccel"
 msgid "Release boost: speed gained per second at full boost power, m/s^2."
 msgstr "Release boost: speed gained per second at full boost power, m/s^2."
 
+#. Key:	SKKBShipTuning:DriftBoostBlueBodyColour
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostBlueBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostBlueBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostBlueBodyColour"
+msgid "Drift boost: the flame's body colour after a level 1 release."
+msgstr "Drift boost: the flame's body colour after a level 1 release."
+
+#. Key:	SKKBShipTuning:DriftBoostBlueEdgeColour
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostBlueEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostBlueEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostBlueEdgeColour"
+msgid "Drift boost: the flame's edge colour after a level 1 release."
+msgstr "Drift boost: the flame's edge colour after a level 1 release."
+
+#. Key:	SKKBShipTuning:DriftBoostBurstDecayS
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostBurstDecayS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostBurstDecayS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostBurstDecayS"
+msgid "Drift boost: the time the burst takes to fade out after its widest spread, s."
+msgstr "Drift boost: the time the burst takes to fade out after its widest spread, s."
+
+#. Key:	SKKBShipTuning:DriftBoostBurstPeakS
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostBurstPeakS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostBurstPeakS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostBurstPeakS"
+msgid "Drift boost: the time from the release to the burst's widest spread, s."
+msgstr "Drift boost: the time from the release to the burst's widest spread, s."
+
+#. Key:	SKKBShipTuning:DriftBoostBurstScale
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostBurstScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostBurstScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostBurstScale"
+msgid "Drift boost: the size of the burst at the nozzle, x. 1 is the exhaust prototype's full size."
+msgstr "Drift boost: the size of the burst at the nozzle, x. 1 is the exhaust prototype's full size."
+
+#. Key:	SKKBShipTuning:DriftBoostCameraPullbackM
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostCameraPullbackM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostCameraPullbackM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostCameraPullbackM"
+msgid "Drift boost: how far the camera moves back at a level 3 release, m; level 2 uses 45 % of it and level 1 none. 0 turns the pullback off."
+msgstr "Drift boost: how far the camera moves back at a level 3 release, m; level 2 uses 45 % of it and level 1 none. 0 turns the pullback off."
+
+#. Key:	SKKBShipTuning:DriftBoostFlashStrength
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostFlashStrength"
+msgid "Drift boost: the strength of the white flash as the level 1 blue comes in, 0..1; 0 turns the flash off."
+msgstr "Drift boost: the strength of the white flash as the level 1 blue comes in, 0..1; 0 turns the flash off."
+
+#. Key:	SKKBShipTuning:DriftBoostRedBodyColour
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostRedBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostRedBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostRedBodyColour"
+msgid "Drift boost: the flame's body colour after a level 3 release, and the root colour of its rainbow."
+msgstr "Drift boost: the flame's body colour after a level 3 release, and the root colour of its rainbow."
+
+#. Key:	SKKBShipTuning:DriftBoostRedEdgeColour
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostRedEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostRedEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostRedEdgeColour"
+msgid "Drift boost: the flame's edge colour after a level 3 release."
+msgstr "Drift boost: the flame's edge colour after a level 3 release."
+
+#. Key:	SKKBShipTuning:DriftBoostRefractionPx
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostRefractionPx in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostRefractionPx in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostRefractionPx"
+msgid "Drift boost: how far the burst's ripple pushes the picture behind the nozzle, px at 1280x720 for level 3; 0 turns the ripple off."
+msgstr "Drift boost: how far the burst's ripple pushes the picture behind the nozzle, px at 1280x720 for level 3; 0 turns the ripple off."
+
 #. Key:	FlightControlParams:DriftBoostSeconds
 #. SourceLocation:	Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -467,6 +537,20 @@ msgstr "How long a release boost runs, s."
 msgctxt "UObjectToolTips,FlightControlParams:DriftBoostSpeed"
 msgid "Speed cap during a release boost, m/s."
 msgstr "Speed cap during a release boost, m/s."
+
+#. Key:	SKKBShipTuning:DriftBoostYellowBodyColour
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostYellowBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostYellowBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostYellowBodyColour"
+msgid "Drift boost: the flame's body colour after a level 2 release."
+msgstr "Drift boost: the flame's body colour after a level 2 release."
+
+#. Key:	SKKBShipTuning:DriftBoostYellowEdgeColour
+#. SourceLocation:	Meta-data for key ToolTip of member DriftBoostYellowEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftBoostYellowEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostYellowEdgeColour"
+msgid "Drift boost: the flame's edge colour after a level 2 release."
+msgstr "Drift boost: the flame's edge colour after a level 2 release."
 
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

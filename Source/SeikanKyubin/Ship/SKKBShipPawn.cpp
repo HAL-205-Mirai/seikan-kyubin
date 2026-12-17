@@ -36,6 +36,7 @@
 #include "PBDRigidsSolver.h"
 #include "Progression/SKKBProgressionComponent.h"
 #include "Score/SKKBScoreComponent.h"
+#include "Ship/Exhaust/SKKBDriftBoostComponent.h"
 #include "Ship/Exhaust/SKKBExhaustFlameComponent.h"
 #include "Ship/SKKBPlanetContact.h"
 #include "Ship/SKKBShipContactCallback.h"
@@ -227,6 +228,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 	ModelMotion = CreateDefaultSubobject<USKKBShipModelMotionComponent>(TEXT("ModelMotion"));
 	Glow = CreateDefaultSubobject<USKKBShipGlowComponent>(TEXT("Glow"));
 	Exhaust = CreateDefaultSubobject<USKKBExhaustFlameComponent>(TEXT("Exhaust"));
+	DriftBoost = CreateDefaultSubobject<USKKBDriftBoostComponent>(TEXT("DriftBoost"));
 }
 
 void ASKKBShipPawn::BeginPlay()
@@ -511,6 +513,10 @@ void ASKKBShipPawn::OnFlightRelocated()
 	if (Exhaust)
 	{
 		Exhaust->ResetExhaust();
+	}
+	if (DriftBoost)
+	{
+		DriftBoost->ClearRelease();
 	}
 	Super::OnFlightRelocated();
 	// The pose is queued by now: a new generation reaches the physics side with it, so no contact or history from before

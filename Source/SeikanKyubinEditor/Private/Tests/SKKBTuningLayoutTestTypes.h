@@ -50,6 +50,10 @@ struct FSKKBTuningLayoutTestParams
 	/** The exhaust flame (#74): goes to Effects / Exhaust. */
 	UPROPERTY(EditAnywhere, Category = "Ship|Exhaust")
 	float ExhaustTestValue = 1.f;
+
+	/** The drift boost's flame tint (#74): goes to Effects / DriftBoost. */
+	UPROPERTY(EditAnywhere, Category = "Ship|DriftBoost")
+	float DriftBoostTestValue = 1.f;
 };
 
 /**

@@ -1,0 +1,16 @@
+// The drift boost's palette functions, ported from the exhaust prototype (src/exhaust/shaders.ts boostPalette). The flame
+// (SKKBExhaustFlame.ush) and the boost burst include it. Self-contained: both callers pass the values the prototype's
+// shader had in scope. Every smoothstep here has E0 < E1, where HLSL's own smoothstep equals the prototype's.
+#pragma once
+
+/** The level 3 rainbow's hue at a point: PositionHue is dot(P, (0.10, 0.04, 0.095)) with P relative to the nozzle exit. */
+float SKKBBoostHue(float PositionHue, float AgeFrames)
+{
+	return 0.58 + PositionHue - AgeFrames * 0.028;
+}
+
+/** The level 2 and 3 body-to-edge-to-red ramp along the flame length U (0 root, 1 tip). */
+float3 SKKBBoostWarmRamp(float U, float3 Body, float3 Edge, float3 Red)
+{
+	return lerp(lerp(Body, Edge, smoothstep(0.44, 0.61, U)), Red, smoothstep(0.61, 0.78, U));
+}

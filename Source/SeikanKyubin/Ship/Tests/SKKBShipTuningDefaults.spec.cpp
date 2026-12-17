@@ -129,6 +129,14 @@ namespace
 		{ TEXT("ExhaustTurnBendMaxDeg"), 20.0 },
 		{ TEXT("ExhaustTurnBendFullRateDegS"), 90.0 },
 		{ TEXT("ExhaustTurnBendLagS"), 0.15 },
+
+		// The drift boost's flame tint (#74): the colours are pinned in GSKKBShipTunableColourDefaults.
+		{ TEXT("DriftBoostFlashStrength"), 1.0 },
+		{ TEXT("DriftBoostBurstScale"), 0.6667 },
+		{ TEXT("DriftBoostBurstPeakS"), 0.1667 },
+		{ TEXT("DriftBoostBurstDecayS"), 0.1167 },
+		{ TEXT("DriftBoostCameraPullbackM"), 0.40 },
+		{ TEXT("DriftBoostRefractionPx"), 2.4 },
 		// FFlightBodyParams, in declaration order.
 		{ TEXT("Body.MeshYawOffsetDeg"), 0.0 },
 		{ TEXT("Body.StickDeadzone"), 0.15 },
@@ -245,6 +253,12 @@ namespace
 		{ TEXT("ExhaustBurnerDeepColour"), 0xFF, 0x34, 0x3C },
 		{ TEXT("ExhaustThrusterIdleColour"), 0x22, 0x60, 0x78 },
 		{ TEXT("ExhaustThrusterPreheatColour"), 0xFF, 0xB6, 0x50 },
+		{ TEXT("DriftBoostBlueBodyColour"), 0x26, 0x84, 0xFF },
+		{ TEXT("DriftBoostBlueEdgeColour"), 0x63, 0xE7, 0xFF },
+		{ TEXT("DriftBoostYellowBodyColour"), 0xFF, 0xD5, 0x2E },
+		{ TEXT("DriftBoostYellowEdgeColour"), 0xFF, 0x95, 0x1F },
+		{ TEXT("DriftBoostRedBodyColour"), 0xFF, 0x34, 0x3C },
+		{ TEXT("DriftBoostRedEdgeColour"), 0xD9, 0x09, 0x42 },
 	};
 
 	/** A tunable field of the class defaults: where it lives and the object whose value it is. */

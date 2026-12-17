@@ -16,6 +16,7 @@
 #include "Materials/MaterialParameters.h"
 #include "ProceduralMeshComponent.h"
 #include "ProfilingDebugging/CsvProfiler.h"
+#include "Ship/Exhaust/SKKBDriftBoostComponent.h"
 #include "Ship/Exhaust/SKKBExhaustMaterialParams.h"
 #include "Ship/Exhaust/SKKBExhaustNozzle.h"
 #include "Ship/SKKBShipGlowComponent.h"
@@ -91,10 +92,9 @@ namespace SKKBExhaustFlameComponentDetail
 	/** Writes one built mesh into section 0; the caller counts the call where the tests need it. */
 	void UploadMeshSection(UProceduralMeshComponent& Component, const FSKKBExhaustMeshData& Mesh)
 	{
-		TArray<FVector2D> UV3;
 		TArray<FLinearColor> Colours;
 		TArray<FProcMeshTangent> Tangents;
-		Component.UpdateMeshSection_LinearColor(0, Mesh.Positions, Mesh.Normals, Mesh.UV0, Mesh.UV1, Mesh.UV2, UV3,
+		Component.UpdateMeshSection_LinearColor(0, Mesh.Positions, Mesh.Normals, Mesh.UV0, Mesh.UV1, Mesh.UV2, Mesh.UV3,
 			Colours, Tangents);
 	}
 }
@@ -133,6 +133,11 @@ void USKKBExhaustFlameComponent::BeginPlay()
 		if (Ship->ModelMotion)
 		{
 			AddTickPrerequisiteComponent(Ship->ModelMotion.Get());
+		}
+		// The drift boost's tint is read in UpdateRender, so its tick must have run first.
+		if (Ship->DriftBoost)
+		{
+			AddTickPrerequisiteComponent(Ship->DriftBoost.Get());
 		}
 	}
 	RefreshFromShip();
@@ -611,6 +616,9 @@ void USKKBExhaustFlameComponent::UpdateRender(const USKKBShipTuning& Tuning, con
 
 	Colours = SKKBExhaustColour::Evaluate(Levels.Throttle, Levels.Burner, Levels.AfterburnerMix, Levels.WarpMix,
 		Levels.WarpPhase, Tuning);
+	const ASKKBShipPawn* Ship = GetShip();
+	BoostTint = Ship && Ship->DriftBoost ? Ship->DriftBoost->GetFlameTint() : SKKBDriftBoost::FFlameTint();
+	SKKBDriftBoost::ApplyTint(Colours, BoostTint, Tuning.ExhaustWarpSaturation);
 
 	ResizeBillboards(Tuning, UnitsToCm);
 	ApplyMaterials(DrawnFrame, Tuning, UnitsToCm);
@@ -859,6 +867,19 @@ void USKKBExhaustFlameComponent::ApplyMaterials(const FSKKBExhaustFrame& Frame, 
 		Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::CoreColour, Colours.Core);
 		Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::TeethColour, Colours.Teeth);
 		Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::DeepColour, Colours.Deep);
+		// The shader skips the tint at weight 0, so the other values are written only while it shows.
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::BoostWeight, BoostTint.Weight);
+		if (BoostTint.Weight > 0.f)
+		{
+			Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::BoostAge, BoostTint.AgeFrames);
+			Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::BoostLevel, static_cast<float>(BoostTint.Level));
+			Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::BoostHighlight, BoostTint.Highlight);
+			Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::BoostRedRoot, BoostTint.RedRoot);
+			Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::BoostRainbowStart, BoostTint.RainbowStart);
+			Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::BoostBody, BoostTint.Body);
+			Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::BoostEdge, BoostTint.Edge);
+			Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::BoostRed, BoostTint.Red);
+		}
 		if (bPieceMidsExposeUnitsToCm)
 		{
 			Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::UnitsToCm, UnitsToCm);

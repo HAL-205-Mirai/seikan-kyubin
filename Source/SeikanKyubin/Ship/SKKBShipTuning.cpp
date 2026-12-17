@@ -153,6 +153,20 @@ USKKBShipTuning::USKKBShipTuning()
 	ExhaustTurnBendFullRateDegS = 90.f;
 	ExhaustTurnBendLagS = 0.15f;
 
+	// The drift boost's flame colours, sRGB bytes with alpha 255 (the exhaust prototype's boost palette).
+	DriftBoostBlueBodyColour = FLinearColor(FColor(0x26, 0x84, 0xFF, 255));
+	DriftBoostBlueEdgeColour = FLinearColor(FColor(0x63, 0xE7, 0xFF, 255));
+	DriftBoostYellowBodyColour = FLinearColor(FColor(0xFF, 0xD5, 0x2E, 255));
+	DriftBoostYellowEdgeColour = FLinearColor(FColor(0xFF, 0x95, 0x1F, 255));
+	DriftBoostRedBodyColour = FLinearColor(FColor(0xFF, 0x34, 0x3C, 255));
+	DriftBoostRedEdgeColour = FLinearColor(FColor(0xD9, 0x09, 0x42, 255));
+	DriftBoostFlashStrength = 1.f;
+	DriftBoostBurstScale = 0.6667f;
+	DriftBoostBurstPeakS = 0.1667f;
+	DriftBoostBurstDecayS = 0.1167f;
+	DriftBoostCameraPullbackM = 0.40f;
+	DriftBoostRefractionPx = 2.4f;
+
 	// The scout model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;

@@ -34,6 +34,17 @@ namespace SKKBExhaustMaterialParams
 	inline const FName TeethColour(TEXT("TeethColour"));
 	inline const FName DeepColour(TEXT("DeepColour"));
 
+	// The drift boost's tint (SKKBDriftBoost::FFlameTint). The rainbow's position term comes from UV3, not a parameter.
+	inline const FName BoostWeight(TEXT("BoostWeight"));
+	inline const FName BoostAge(TEXT("BoostAge"));
+	inline const FName BoostLevel(TEXT("BoostLevel"));
+	inline const FName BoostHighlight(TEXT("BoostHighlight"));
+	inline const FName BoostRedRoot(TEXT("BoostRedRoot"));
+	inline const FName BoostRainbowStart(TEXT("BoostRainbowStart"));
+	inline const FName BoostBody(TEXT("BoostBody"));
+	inline const FName BoostEdge(TEXT("BoostEdge"));
+	inline const FName BoostRed(TEXT("BoostRed"));
+
 	// M_SKKBExhaustRootGlow: the throat glow's brightness and its two colours.
 	inline const FName Power(TEXT("Power"));
 	inline const FName RimColour(TEXT("RimColour"));

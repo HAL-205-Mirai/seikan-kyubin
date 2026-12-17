@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Ship/Exhaust/SKKBDriftBoost.h"
 #include "Ship/Exhaust/SKKBExhaustBend.h"
 #include "Ship/Exhaust/SKKBExhaustColour.h"
 #include "Ship/Exhaust/SKKBExhaustDrive.h"
@@ -163,6 +164,9 @@ private:
 	FSKKBExhaustRoll SparkleRoll;
 	FSKKBExhaustFrame DrawnFrame;
 	FSKKBExhaustColours Colours;
+
+	/** The drift boost's tint this frame, taken from the ship's USKKBDriftBoostComponent; Level 0 when there is none. */
+	SKKBDriftBoost::FFlameTint BoostTint;
 
 	double LastRenderedMotionTimeS = -1.0;
 	uint32 LastSparkleStep = MAX_uint32;

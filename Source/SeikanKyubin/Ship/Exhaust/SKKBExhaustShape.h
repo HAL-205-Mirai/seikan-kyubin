@@ -99,13 +99,14 @@ struct FSKKBExhaustFrame
 
 /**
  * A built mesh, UE cm relative to the nozzle exit. UV0 = (u, s), UV1 = (alpha, thickness), UV2 = (spike, flow
- * displacement); for the root glow UV0 = (local z, 0).
+ * displacement), UV3 = (the drift boost's position hue term, 0); for the root glow UV0 = (local z, 0) and UV3 is empty.
+ * UV3 holds one number because a procedural mesh channel has two components and the rainbow needs only the weighted sum.
  */
 struct FSKKBExhaustMeshData
 {
 	TArray<FVector> Positions;
 	TArray<FVector> Normals;
-	TArray<FVector2D> UV0, UV1, UV2;
+	TArray<FVector2D> UV0, UV1, UV2, UV3;
 };
 
 /**
@@ -150,6 +151,12 @@ namespace SKKBExhaustShape
 
 	/** P (prototype axes) -> UE cm: (z, -x, y) * UnitsToCm. Also used for normals with UnitsToCm 1. */
 	SEIKANKYUBIN_API FVector ToUe(const FVector3d& P, double UnitsToCm);
+
+	/** The drift boost's rainbow hue term of a point relative to the nozzle exit, in P: dot(P, (0.10, 0.04, 0.095)). */
+	inline double BoostPositionHue(const FVector3d& PositionP)
+	{
+		return 0.10 * PositionP.X + 0.04 * PositionP.Y + 0.095 * PositionP.Z;
+	}
 
 	/** 15 x 45 vertices relative to the nozzle exit (AnchorDz included), UE cm. */
 	SEIKANKYUBIN_API void BuildPiece(const FSKKBExhaustPiece& Piece, float UnitsToCm, FSKKBExhaustMeshData& Out);

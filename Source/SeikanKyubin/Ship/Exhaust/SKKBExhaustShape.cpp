@@ -711,6 +711,7 @@ namespace SKKBExhaustShape
 		Out.UV0.Reset(VertexCount);
 		Out.UV1.Reset(VertexCount);
 		Out.UV2.Reset(VertexCount);
+		Out.UV3.Reset(VertexCount);
 
 		// The u-only cache: index 0 = max(0, u - epsU), 1 = u, 2 = min(1, u + epsU), as hEvaluateVertex clamps. Both
 		// caches are fixed-size stack storage (45 u entries and 135 alpha entries), so a build allocates no heap.
@@ -780,6 +781,7 @@ namespace SKKBExhaustShape
 				Out.UV0.Add(FVector2D(U, A0.CosAlpha));
 				Out.UV1.Add(FVector2D(Alpha, Thickness));
 				Out.UV2.Add(FVector2D(Spike, Displacement));
+				Out.UV3.Add(FVector2D(BoostPositionHue(PositionP), 0.0));
 			}
 		}
 	}
