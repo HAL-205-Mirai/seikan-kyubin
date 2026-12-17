@@ -1185,6 +1185,33 @@ void FCargoHandoverMotionSpec::Define()
 			TestEqual(TEXT("dark"), HullRim(), 0.f);
 		});
 
+		It("writes the flash gold on every part, and a flashing source's colour wins over it", [this, PlayWithRims]()
+		{
+			if (!MotionComponent)
+			{
+				return;
+			}
+			const auto ColourOf = [this](const ESKKBShipPart Part)
+			{
+				const TArray<float>& Data = Ship->GetPartComponent(Part)->GetCustomPrimitiveData().Data;
+				const int32 First = SKKBRewardFx::HullFlashColourDataIndex;
+				return Data.IsValidIndex(First + 2) ? FLinearColor(Data[First], Data[First + 1], Data[First + 2]) : FLinearColor(-1.f, -1.f, -1.f);
+			};
+			PlayWithRims(0.3f, 0.5f);
+			MotionComponent->Advance(0.6f);
+			for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+			{
+				TestTrue(FString::Printf(TEXT("part %d is gold"), Index),
+					ColourOf(static_cast<ESKKBShipPart>(Index)).Equals(SKKBRewardFx::HullFlashGold, 1e-5f));
+			}
+			const FLinearColor Blue(0.f, 0.f, 1.f);
+			Ship->SetHullGlow(TEXT("Flashing"), { 0.f, 0.2f, Blue });
+			TestTrue(TEXT("the flashing source's colour"), ColourOf(ESKKBShipPart::Hull).Equals(Blue, 1e-5f));
+			TestEqual(TEXT("the handover's rim still shows"), Ship->GetPartComponent(ESKKBShipPart::Hull)->GetCustomPrimitiveData().Data[SKKBRewardFx::HullRimDataIndex], 0.3f);
+			Ship->SetHullGlow(TEXT("Flashing"), {});
+			TestTrue(TEXT("flash gold again"), ColourOf(ESKKBShipPart::Hull).Equals(SKKBRewardFx::HullFlashGold, 1e-5f));
+		});
+
 		It("clears on a cancel and on the ship's reset", [this, HullRim, PlayWithRims]()
 		{
 			if (!MotionComponent)

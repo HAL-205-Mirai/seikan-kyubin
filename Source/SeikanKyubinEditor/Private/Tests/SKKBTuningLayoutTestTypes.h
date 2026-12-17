@@ -54,6 +54,10 @@ struct FSKKBTuningLayoutTestParams
 	/** The drift boost's flame tint (#74): goes to Effects / DriftBoost. */
 	UPROPERTY(EditAnywhere, Category = "Ship|DriftBoost")
 	float DriftBoostTestValue = 1.f;
+
+	/** The drift charge's sphere (#74): goes to Effects / DriftCharge. */
+	UPROPERTY(EditAnywhere, Category = "Ship|DriftCharge")
+	float DriftChargeTestValue = 1.f;
 };
 
 /**

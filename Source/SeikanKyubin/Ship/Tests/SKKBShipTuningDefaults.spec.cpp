@@ -137,6 +137,13 @@ namespace
 		{ TEXT("DriftBoostBurstDecayS"), 0.1167 },
 		{ TEXT("DriftBoostCameraPullbackM"), 0.40 },
 		{ TEXT("DriftBoostRefractionPx"), 2.4 },
+		// The drift charge's sphere (#74): the colours are pinned in GSKKBShipTunableColourDefaults.
+		{ TEXT("DriftChargeShellDiameter"), 1.15 },
+		{ TEXT("DriftChargeAirflowOpacity"), 0.22 },
+		{ TEXT("DriftChargeExplosionStrength"), 1.50 },
+		{ TEXT("DriftChargeIntakeOpacity"), 0.45 },
+		{ TEXT("DriftChargeHullFlashStrength"), 0.55 },
+		{ TEXT("DriftChargeHullFlashPeriodS"), 0.10 },
 		// FFlightBodyParams, in declaration order.
 		{ TEXT("Body.MeshYawOffsetDeg"), 0.0 },
 		{ TEXT("Body.StickDeadzone"), 0.15 },
@@ -259,6 +266,9 @@ namespace
 		{ TEXT("DriftBoostYellowEdgeColour"), 0xFF, 0x95, 0x1F },
 		{ TEXT("DriftBoostRedBodyColour"), 0xFF, 0x34, 0x3C },
 		{ TEXT("DriftBoostRedEdgeColour"), 0xD9, 0x09, 0x42 },
+		{ TEXT("DriftChargeBlueColour"), 0x25, 0x8A, 0xFF },
+		{ TEXT("DriftChargeYellowColour"), 0xFF, 0xCE, 0x13 },
+		{ TEXT("DriftChargeRedColour"), 0xFF, 0x23, 0x3C },
 	};
 
 	/** A tunable field of the class defaults: where it lives and the object whose value it is. */

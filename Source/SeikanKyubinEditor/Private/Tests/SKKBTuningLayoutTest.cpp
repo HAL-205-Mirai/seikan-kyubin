@@ -140,6 +140,15 @@ namespace
 		{ TEXT("DriftBoostBurstDecayS"), TEXT("Effects"), TEXT("DriftBoost") },
 		{ TEXT("DriftBoostCameraPullbackM"), TEXT("Effects"), TEXT("DriftBoost") },
 		{ TEXT("DriftBoostRefractionPx"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftChargeBlueColour"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeYellowColour"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeRedColour"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeShellDiameter"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeAirflowOpacity"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeExplosionStrength"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeIntakeOpacity"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeHullFlashStrength"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeHullFlashPeriodS"), TEXT("Effects"), TEXT("DriftCharge") },
 	};
 
 	/** Every field of FFlightControlParams, in the groups the layout puts it in. */
@@ -594,6 +603,7 @@ void FSKKBTuningLayoutSpec::Define()
 		Check(TEXT("GlowTestValue"), NAME_None, TEXT("Effects"), TEXT("Glow"));
 		Check(TEXT("ExhaustTestValue"), NAME_None, TEXT("Effects"), TEXT("Exhaust"));
 		Check(TEXT("DriftBoostTestValue"), NAME_None, TEXT("Effects"), TEXT("DriftBoost"));
+		Check(TEXT("DriftChargeTestValue"), NAME_None, TEXT("Effects"), TEXT("DriftCharge"));
 		Check(TEXT("WingSwingTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("WingSwing"));
 		Check(TEXT("DishTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("Radar"));
 		Check(TEXT("ModelMotionUnlistedValue"), NAME_None, TEXT("ModelMotion"), TEXT("Other"));
@@ -620,7 +630,7 @@ void FSKKBTuningLayoutSpec::Define()
 			SKKBTuningLayout::GetShipSubgroups(SKKBTuningLayout::EffectsCategory);
 		const FName ExpectedEffectsSubgroups[] = {
 			FName(TEXT("Trail")), FName(TEXT("SpeedLines")), FName(TEXT("Glow")), FName(TEXT("Exhaust")),
-			FName(TEXT("DriftBoost"))
+			FName(TEXT("DriftBoost")), FName(TEXT("DriftCharge"))
 		};
 		TestEqual(TEXT("the Effects subgroup count"), EffectsSubgroups.Num(),
 			static_cast<int32>(UE_ARRAY_COUNT(ExpectedEffectsSubgroups)));
@@ -863,6 +873,10 @@ void FSKKBTuningLayoutSpec::Define()
 		// The drift boost's tint rows go into Effects' Drift Boost subgroup, after Exhaust.
 		CheckField(TEXT("DriftBoostBlueBodyColour"), TEXT("Effects"), TEXT("DriftBoost"));
 		CheckField(TEXT("DriftBoostFlashStrength"), TEXT("Effects"), TEXT("DriftBoost"));
+
+		// The drift charge's rows go into Effects' Drift Charge subgroup, after Drift Boost.
+		CheckField(TEXT("DriftChargeBlueColour"), TEXT("Effects"), TEXT("DriftCharge"));
+		CheckField(TEXT("DriftChargeAirflowOpacity"), TEXT("Effects"), TEXT("DriftCharge"));
 	});
 
 	It("keeps the Combo category when a field's original Category is Combo", [this]()

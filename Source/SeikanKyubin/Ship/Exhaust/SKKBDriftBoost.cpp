@@ -199,7 +199,7 @@ namespace
 	constexpr float SparkleSlotScale = 1.f;
 	constexpr float SparkleSlotValue = 0.92f;
 
-	double MoveToward(const double Current, const double Target, const double MaxDelta)
+	double MoveActivityToward(const double Current, const double Target, const double MaxDelta)
 	{
 		return Current < Target ? FMath::Min(Target, Current + MaxDelta) : FMath::Max(Target, Current - MaxDelta);
 	}
@@ -267,7 +267,7 @@ bool SKKBDriftBoost::Advance(FRelease& Release, const double DeltaSeconds, const
 	const bool bBoostRunning = BoostRemaining > 0.f;
 	const bool bLive = bBoostRunning && SlipDeg <= MaxLiveSlipDeg;
 	Release.AgeS += DeltaSeconds;
-	Release.Activity = static_cast<float>(MoveToward(Release.Activity, bLive ? 1.0 : 0.0, DeltaSeconds / FadeS));
+	Release.Activity = static_cast<float>(MoveActivityToward(Release.Activity, bLive ? 1.0 : 0.0, DeltaSeconds / FadeS));
 	return bBoostRunning || Release.Activity > 0.f;
 }
 

@@ -31,6 +31,7 @@ class USKKBScoreComponent;
 class USKKBShipSfxComponent;
 class USKKBExhaustFlameComponent;
 class USKKBDriftBoostComponent;
+class USKKBDriftChargeComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
@@ -136,6 +137,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBDriftBoostComponent> DriftBoost;
 
+	/** The sphere with a windward airflow that surrounds the ship while a drift charges, and the explosion events of its level ups and releases. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBDriftChargeComponent> DriftCharge;
+
 	/**
 	 * The scout's glow slots: one dynamic material instance per slot, lit with the tuning's Glow intensities whenever
 	 * ApplyShipTuning runs. A template or an editor-world ship is left alone.
@@ -189,8 +194,9 @@ public:
 	UStaticMeshComponent* GetPartComponent(ESKKBShipPart Part) const;
 
 	/**
-	 * Sets what Source lights the hull with: the rim and flash that M_SKKBScoutSurface reads from the primitive data of every
-	 * part. The hull shows, per channel, the largest value over all sources; a source with both values 0 is dropped.
+	 * Sets what Source lights the hull with: the rim, the flash and the flash colour that M_SKKBScoutSurface reads from the
+	 * primitive data of every part (the rim is always gold). The hull shows the largest rim and the largest flash over all
+	 * sources, the flash in the colour of the source with the strongest flash; a source with both values 0 is dropped.
 	 */
 	void SetHullGlow(FName Source, const SKKBRewardFx::FHullGlow& SourceGlowNow);
 

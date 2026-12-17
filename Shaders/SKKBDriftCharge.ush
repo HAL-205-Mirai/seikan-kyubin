@@ -1,0 +1,149 @@
+// The drift charge's sphere with its windward airflow, and the explosion's facets, ported from the drift shell prototype
+// (src/effects/drift-shell/draw.ts). Include it from a Custom node as "/Project/SKKBDriftCharge.ush". The node sits in a
+// translucent, unlit material on a sphere mesh that is turned to the camera every frame: UV0 = (x, y) and UV1.x = z of the
+// vertex normal in the prototype's view space (x right, y up, z to the viewer). The resting coefficients are always used.
+#pragma once
+
+float SKKBShellSoft(float X)
+{
+	return exp(-X * X);
+}
+
+/** The airflow's opacity at the normal N, with the front lobe and up to three bands travelling away from the windward side. */
+float SKKBShellAirflow(float3 N, float Face, float Side, float4 Air, float3 Bands[3], float AirCap)
+{
+	// Polar distance and azimuth about the windward axis, in chase space.
+	const float PolarDistance = acos(clamp(Side * N.x, -1.0, 1.0));
+	const float Azimuth = atan2(N.y, max(0.001, N.z));
+	const float Front = SKKBShellSoft((Face - 0.24) / 0.145) * SKKBShellSoft(N.y / 0.63) * smoothstep(0.44, 0.93, Side * N.x);
+	float Result = Air.y * Front;
+	for (int Index = 0; Index < 3; ++Index)
+	{
+		const float3 Band = Bands[Index];
+		if (Band.y <= 0.0)
+		{
+			continue;
+		}
+		const float Jitter = sin(5.0 * Azimuth + Band.z) * 0.045 + 0.019 * sin(12.0 * Azimuth - Band.z);
+		const float Delta = PolarDistance - Band.x + Jitter;
+		const float Width = 0.165 + 0.055 * sin(4.0 * Azimuth + Band.z);
+		const float Broken = smoothstep(-0.72, 0.68, sin(5.0 * Azimuth + Band.z) + 0.55 * sin(9.0 * Azimuth - Band.z));
+		const float Crest = SKKBShellSoft(Delta / Width) + 0.31 * SKKBShellSoft((Delta + 0.10) / 0.26);
+		const float Wisp = SKKBShellSoft((Delta + 0.16) / 0.29) * pow(max(0.0, cos(Azimuth * 13.0 + Band.z + Jitter * 9.0)), 3.0);
+		Result += Band.y * lerp(0.35, 1.0, smoothstep(0.12, 0.53, abs(N.y)))
+			* (Air.z * Crest * (0.12 + 0.88 * Broken) + Air.w * Wisp * (0.24 + 0.76 * Broken));
+	}
+	return min(AirCap, Result * Air.x * smoothstep(0.02, 0.17, Face) * (1.0 - smoothstep(0.62, 0.94, Face)));
+}
+
+/** The prototype's sin-free hash: the same on every GPU. */
+float SKKBBurstHash(float2 V)
+{
+	float3 P = frac(V.xyx * float3(0.1031, 0.1030, 0.0973));
+	P += dot(P, P.yzx + 33.33);
+	return frac((P.x + P.y) * P.z);
+}
+
+/** A stable polygon on the sphere: x = how far from the seam between the two nearest sites, y = the side of the fold, z = the polygon's id. */
+float3 SKKBFoldedCell(float2 UV, float Pattern)
+{
+	const float2 Base = floor(UV);
+	const float2 Local = frac(UV);
+	float First = 8.0;
+	float Second = 8.0;
+	float Id = 0.0;
+	float2 Relative = float2(0.0, 0.0);
+	for (int Y = -1; Y <= 1; ++Y)
+	{
+		for (int X = -1; X <= 1; ++X)
+		{
+			const float2 Step = float2(X, Y);
+			const float2 Cell = Base + Step + Pattern;
+			const float2 Delta = Local - Step - 0.15 - 0.7 * float2(SKKBBurstHash(Cell), SKKBBurstHash(Cell + 31.0));
+			const float Distance = dot(Delta, Delta);
+			if (Distance < First)
+			{
+				Second = First;
+				First = Distance;
+				Relative = Delta;
+				Id = SKKBBurstHash(Cell + 17.0);
+			}
+			else
+			{
+				Second = min(Second, Distance);
+			}
+		}
+	}
+	const float2 Axis = float2(cos(Id * 6.283), sin(Id * 6.283));
+	return float3(sqrt(Second) - sqrt(First), dot(Relative, Axis), Id);
+}
+
+/**
+ * The explosion's facets (the prototype's `burst` branch with facet size 1). Shape = kick, fracture, tier, pattern; Cut
+ * above 0.5 is the hard-cut look of the first frame.
+ */
+float4 SKKBDriftBurst(float3 N, float Face, float3 Colour, float PatchLight, float4 Shape, float Cut)
+{
+	const float Kick = Shape.x;
+	const float Fracture = Shape.y;
+	const float2 Rotated = float2(0.86 * N.x - 0.5 * N.y, 0.5 * N.x + 0.86 * N.y);
+	const float2 FacetUV = Rotated / max(1.0 + N.z, 0.001) * 4.7;
+	const float3 Cell = SKKBFoldedCell(FacetUV, Shape.w);
+
+	const float Fold = smoothstep(-0.022, 0.022, Cell.y);
+	const float Crease = SKKBShellSoft(Cell.y / 0.045) * smoothstep(0.36, 0.82, Cell.z);
+	// Whole facets are dropped so the highlight band breaks instead of closing into a rim.
+	const float Open = smoothstep(0.30, 0.44, frac(Cell.z * 9.37 + 0.27));
+	const float Coverage = 0.06 + 0.94 * smoothstep(0.17, 0.60, Cell.z + 0.045 * Shape.z);
+	const float Rim = smoothstep(0.05, 0.36, Face) * (1.0 - smoothstep(0.39, 0.82, Face + 0.29 * (Cell.z - 0.5)));
+	const float Gap = Fracture * (1.18 - 0.63 * Cell.z);
+	const float Intact = smoothstep(Gap - 0.045, Gap + 0.23, Cell.x);
+	const float Light = (0.67 + 0.43 * PatchLight) * (0.72 + 0.28 * Cell.z);
+
+	float3 Ink = Colour * lerp(0.65, 1.35, Fold) + 0.19 * Fold + 0.64 * Crease;
+	float Alpha = Kick * Rim * Light * Coverage * Open * lerp(0.63, 0.93, Fold);
+	Alpha *= lerp(0.27 * (1.0 - smoothstep(0.0, 0.35, Fracture)), 1.0, Intact);
+	if (Cut > 0.5)
+	{
+		Ink = lerp(Colour * 0.25, Colour * 1.65 + 0.51, Fold) + 0.75 * Crease;
+		Alpha = Kick * Rim * lerp(0.21, 1.0, Coverage) * Open * (1.13 + 0.54 * Fold);
+	}
+	return float4(Ink, min(1.0, Alpha));
+}
+
+/**
+ * One sphere pixel: rgb is the ink, a the opacity. ViewNormal is the prototype-space normal, Face the cosine between the
+ * world normal and the direction to the camera. Rainbow above 0.5 makes the colour the hue wheel at the normal. Burst
+ * above 0.5 draws the explosion's facets (BurstShape, Cut) instead of the charge and its airflow.
+ */
+float4 SKKBDriftShell(float3 ViewNormal, float Face, float3 Tint, float Side, float Gain, float RainbowPhase, float Saturation,
+	float Rainbow, float4 Air, float AirTint, float AirCap, float3 Band0, float3 Band1, float3 Band2, float Burst, float4 BurstShape,
+	float Cut)
+{
+	const float3 N = normalize(ViewNormal);
+	const float3 Bands[3] = { Band0, Band1, Band2 };
+	const float PatchLight = smoothstep(-0.18, 0.96, Side * N.x);
+	const float Feather = pow(Face, 4.0);
+
+	float3 Ink = Tint;
+	if (Rainbow > 0.5)
+	{
+		const float3 Hue = frac(RainbowPhase + N.y * 0.44 + N.x * 0.27 + float3(0.0, 0.66667, 0.33333));
+		Ink = lerp(float3(1.0, 1.0, 1.0), saturate(abs(Hue * 6.0 - 3.0) - 1.0), Saturation);
+	}
+	if (Burst > 0.5)
+	{
+		return SKKBDriftBurst(N, Face, Ink, PatchLight, BurstShape, Cut);
+	}
+
+	float Alpha = 0.50 * PatchLight * Feather * Gain;
+	if (Air.x > 0.0)
+	{
+		const float Flow = SKKBShellAirflow(N, Face, Side, Air, Bands, AirCap);
+		const float Combined = Flow + Alpha * (1.0 - Flow);
+		const float3 Wind = lerp(float3(0.87, 0.94, 1.0), Ink, AirTint);
+		Ink = lerp(Ink, Wind, Flow / max(0.00001, Combined));
+		Alpha = Combined;
+	}
+	return float4(Ink, min(1.0, Alpha));
+}

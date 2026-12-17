@@ -50,6 +50,7 @@ namespace SKKBTuningLayout
 	const FName GlowSubgroup(TEXT("Glow"));
 	const FName ExhaustSubgroup(TEXT("Exhaust"));
 	const FName DriftBoostSubgroup(TEXT("DriftBoost"));
+	const FName DriftChargeSubgroup(TEXT("DriftCharge"));
 	const FName WingSwingSubgroup(TEXT("WingSwing"));
 	const FName RadarSubgroup(TEXT("Radar"));
 
@@ -59,6 +60,7 @@ namespace SKKBTuningLayout
 	const TCHAR* const GlowFieldCategory = TEXT("Ship|Glow");
 	const TCHAR* const ExhaustFieldCategory = TEXT("Ship|Exhaust");
 	const TCHAR* const DriftBoostFieldCategory = TEXT("Ship|DriftBoost");
+	const TCHAR* const DriftChargeFieldCategory = TEXT("Ship|DriftCharge");
 	const TCHAR* const ShipCategory = TEXT("Ship");
 
 	bool IsDetailsRow(const FProperty& Property)
@@ -170,6 +172,10 @@ namespace SKKBTuningLayout
 		{
 			return { EffectsCategory, DriftBoostSubgroup };
 		}
+		if (Category == DriftChargeFieldCategory)
+		{
+			return { EffectsCategory, DriftChargeSubgroup };
+		}
 		if (Category == ShipCategory)
 		{
 			return { SizeCategory, NAME_None };
@@ -235,7 +241,7 @@ namespace SKKBTuningLayout
 			FrameSubgroup, InputSubgroup, CameraProbeSubgroup, ContactSubgroup, PlanetCollisionSubgroup
 		};
 		static const FName EffectsSubgroups[] = {
-			TrailSubgroup, SpeedLinesSubgroup, GlowSubgroup, ExhaustSubgroup, DriftBoostSubgroup
+			TrailSubgroup, SpeedLinesSubgroup, GlowSubgroup, ExhaustSubgroup, DriftBoostSubgroup, DriftChargeSubgroup
 		};
 		static const FName ModelMotionSubgroups[] = {
 			WingSwingSubgroup, RadarSubgroup
@@ -375,6 +381,10 @@ namespace SKKBTuningLayout
 			if (Subgroup == DriftBoostSubgroup)
 			{
 				return LOCTEXT("DriftBoost", "Drift Boost");
+			}
+			if (Subgroup == DriftChargeSubgroup)
+			{
+				return LOCTEXT("DriftCharge", "Drift Charge");
 			}
 		}
 		if (Group == ModelMotionCategory)

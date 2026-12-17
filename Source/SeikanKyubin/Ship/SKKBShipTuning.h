@@ -460,6 +460,42 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftBoost", meta = (ClampMin = "0", ClampMax = "5"))
 	float DriftBoostRefractionPx;
 
+	/** Drift charge: the colour of the sphere and its airflow while level 0 is charging, the first third of the charge. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftCharge")
+	FLinearColor DriftChargeBlueColour;
+
+	/** Drift charge: the colour of the sphere and its airflow while level 1 is charging, the second third of the charge. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftCharge")
+	FLinearColor DriftChargeYellowColour;
+
+	/** Drift charge: the colour of the sphere and its airflow while level 2 is charging, the last third of the charge; level 3 is the rainbow. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftCharge")
+	FLinearColor DriftChargeRedColour;
+
+	/** Drift charge: the sphere's diameter, x the longest side of the hull's bounding box. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftCharge", meta = (ClampMin = "1", ClampMax = "1.6"))
+	float DriftChargeShellDiameter;
+
+	/** Drift charge: the strongest the airflow over the sphere gets, 0..1 of opacity. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftCharge", meta = (ClampMin = "0", ClampMax = "1"))
+	float DriftChargeAirflowOpacity;
+
+	/** Drift charge: how opaque and bright the sphere's burst is at a level up and at a release; 0 turns the burst off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftCharge", meta = (ClampMin = "0", ClampMax = "2"))
+	float DriftChargeExplosionStrength;
+
+	/** Drift charge: the opacity at the folded centre of each shard that flies into the ship, 0..1; 0 hides the shards. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftCharge", meta = (ClampMin = "0", ClampMax = "1"))
+	float DriftChargeIntakeOpacity;
+
+	/** Drift charge: how brightly the hull flashes in the charge colour at each pulse while charging, 0..1; 0 turns the flash off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftCharge", meta = (ClampMin = "0", ClampMax = "1"))
+	float DriftChargeHullFlashStrength;
+
+	/** Drift charge: the time between two pulses of the hull flash, s of charge; each pulse lasts one frame. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|DriftCharge", meta = (ClampMin = "0.05"))
+	float DriftChargeHullFlashPeriodS;
+
 private:
 	/** Keeps the derived values in step: Body.GroundClearance = CollisionRadiusM. */
 	void NormalizeGroundClearance();

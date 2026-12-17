@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-16 09:08\n"
-"PO-Revision-Date: 2026-12-16 09:08\n"
+"POT-Creation-Date: 2026-12-16 13:16\n"
+"PO-Revision-Date: 2026-12-16 13:16\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -551,6 +551,69 @@ msgstr "ドリフトブースト：レベル2で放した後の炎の本体の�
 msgctxt "UObjectToolTips,SKKBShipTuning:DriftBoostYellowEdgeColour"
 msgid "Drift boost: the flame's edge colour after a level 2 release."
 msgstr "ドリフトブースト：レベル2で放した後の炎の縁の色。"
+
+#. Key:	SKKBShipTuning:DriftChargeAirflowOpacity
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeAirflowOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftChargeAirflowOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeAirflowOpacity"
+msgid "Drift charge: the strongest the airflow over the sphere gets, 0..1 of opacity."
+msgstr "ドリフトチャージ：球の上を流れる気流の最大の濃さ（不透明度0〜1）。"
+
+#. Key:	SKKBShipTuning:DriftChargeBlueColour
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeBlueColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftChargeBlueColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeBlueColour"
+msgid "Drift charge: the colour of the sphere and its airflow while level 0 is charging, the first third of the charge."
+msgstr "ドリフトチャージ：レベル0（チャージの最初の3分の1）をためている間の球と気流の色。"
+
+#. Key:	SKKBShipTuning:DriftChargeExplosionStrength
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeExplosionStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftChargeExplosionStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeExplosionStrength"
+msgid "Drift charge: how opaque and bright the sphere's burst is at a level up and at a release; 0 turns the burst off."
+msgstr "ドリフトチャージ：レベルアップ時とリリース時に球が弾ける爆発の濃さと明るさ。0で爆発が出なくなります。"
+
+#. Key:	SKKBShipTuning:DriftChargeHullFlashPeriodS
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeHullFlashPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftChargeHullFlashPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeHullFlashPeriodS"
+msgid "Drift charge: the time between two pulses of the hull flash, s of charge; each pulse lasts one frame."
+msgstr "ドリフトチャージ：機体フラッシュの間隔（チャージ時間の秒数）。1回のフラッシュは1フレームです。"
+
+#. Key:	SKKBShipTuning:DriftChargeHullFlashStrength
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeHullFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftChargeHullFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeHullFlashStrength"
+msgid "Drift charge: how brightly the hull flashes in the charge colour at each pulse while charging, 0..1; 0 turns the flash off."
+msgstr "ドリフトチャージ：チャージ中に機体がチャージ色で光る強さ（0〜1）。0でフラッシュが出なくなります。"
+
+#. Key:	SKKBShipTuning:DriftChargeIntakeOpacity
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeIntakeOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftChargeIntakeOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeIntakeOpacity"
+msgid "Drift charge: the opacity at the folded centre of each shard that flies into the ship, 0..1; 0 hides the shards."
+msgstr "ドリフトチャージ：機体に吸い込まれる折れ曲がった破片の、折り目の中心での不透明度（0〜1）。0で破片が出なくなります。"
+
+#. Key:	SKKBShipTuning:DriftChargeRedColour
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeRedColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftChargeRedColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeRedColour"
+msgid "Drift charge: the colour of the sphere and its airflow while level 2 is charging, the last third of the charge; level 3 is the rainbow."
+msgstr "ドリフトチャージ：レベル2（チャージの最後の3分の1）をためている間の球と気流の色。レベル3は虹色です。"
+
+#. Key:	SKKBShipTuning:DriftChargeShellDiameter
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeShellDiameter in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftChargeShellDiameter in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeShellDiameter"
+msgid "Drift charge: the sphere's diameter, x the longest side of the hull's bounding box."
+msgstr "ドリフトチャージ：球の直径。機体のバウンディングボックスの最長辺に対する倍率です。"
+
+#. Key:	SKKBShipTuning:DriftChargeYellowColour
+#. SourceLocation:	Meta-data for key ToolTip of member DriftChargeYellowColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key ToolTip of member DriftChargeYellowColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeYellowColour"
+msgid "Drift charge: the colour of the sphere and its airflow while level 1 is charging, the second third of the charge."
+msgstr "ドリフトチャージ：レベル1（チャージの中間の3分の1）をためている間の球と気流の色。"
 
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

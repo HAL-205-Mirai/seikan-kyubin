@@ -36,6 +36,7 @@
 #include "PBDRigidsSolver.h"
 #include "Progression/SKKBProgressionComponent.h"
 #include "Score/SKKBScoreComponent.h"
+#include "Ship/DriftCharge/SKKBDriftChargeComponent.h"
 #include "Ship/Exhaust/SKKBDriftBoostComponent.h"
 #include "Ship/Exhaust/SKKBExhaustFlameComponent.h"
 #include "Ship/SKKBPlanetContact.h"
@@ -229,6 +230,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 	Glow = CreateDefaultSubobject<USKKBShipGlowComponent>(TEXT("Glow"));
 	Exhaust = CreateDefaultSubobject<USKKBExhaustFlameComponent>(TEXT("Exhaust"));
 	DriftBoost = CreateDefaultSubobject<USKKBDriftBoostComponent>(TEXT("DriftBoost"));
+	DriftCharge = CreateDefaultSubobject<USKKBDriftChargeComponent>(TEXT("DriftCharge"));
 }
 
 void ASKKBShipPawn::BeginPlay()
@@ -518,6 +520,10 @@ void ASKKBShipPawn::OnFlightRelocated()
 	{
 		DriftBoost->ClearRelease();
 	}
+	if (DriftCharge)
+	{
+		DriftCharge->Clear();
+	}
 	Super::OnFlightRelocated();
 	// The pose is queued by now: a new generation reaches the physics side with it, so no contact or history from before
 	// the jump outlives it. The counter lets a delivery loop see that one of its own handlers relocated the ship.
@@ -692,16 +698,16 @@ void ASKKBShipPawn::SetHullGlow(const FName Source, const SKKBRewardFx::FHullGlo
 	{
 		return;
 	}
-	SKKBRewardFx::FHullGlow Brightest;
-	for (const TPair<FName, SKKBRewardFx::FHullGlow>& SourceGlow : HullGlowBySource)
-	{
-		Brightest.Rim = FMath::Max(Brightest.Rim, SourceGlow.Value.Rim);
-		Brightest.Flash = FMath::Max(Brightest.Flash, SourceGlow.Value.Flash);
-	}
+	TArray<SKKBRewardFx::FHullGlow> Sources;
+	HullGlowBySource.GenerateValueArray(Sources);
+	const SKKBRewardFx::FHullGlow Brightest = SKKBRewardFx::MergeHullGlows(Sources);
+	const FVector FlashColour(Brightest.FlashColour.R, Brightest.FlashColour.G, Brightest.FlashColour.B);
 	for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
 	{
 		if (UStaticMeshComponent* Part = GetPartComponent(static_cast<ESKKBShipPart>(Index)))
 		{
+			// A primitive without data reads 0 in the material, not the parameter's default: the flash colour goes on every part with the glow.
+			Part->SetCustomPrimitiveDataVector3(SKKBRewardFx::HullFlashColourDataIndex, FlashColour);
 			Part->SetCustomPrimitiveDataFloat(SKKBRewardFx::HullRimDataIndex, Brightest.Rim);
 			Part->SetCustomPrimitiveDataFloat(SKKBRewardFx::HullFlashDataIndex, Brightest.Flash);
 		}
@@ -967,6 +973,10 @@ void ASKKBShipPawn::ApplyShipTuning()
 	Camera->SetRelativeScale3D(FVector(1.0 / Scale));
 	const FTransform ModelTransform = ComputeModelTransform();
 	ShipModel->SetRelativeTransform(ModelTransform);
+	if (DriftCharge)
+	{
+		DriftCharge->RefreshShape();
+	}
 	// A changed model transform moves both wing reference points in one frame (a size, yaw or tuning edit). A part's
 	// rest transform can change without it (a swapped part mesh or socket), and a wing mesh's bounds origin moves its
 	// reference point even when the socket and the union box stay the same. Each is tracked so any of them drops the

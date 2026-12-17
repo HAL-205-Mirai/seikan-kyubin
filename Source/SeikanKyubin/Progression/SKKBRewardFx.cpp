@@ -139,6 +139,23 @@ namespace SKKBRewardFx
 		return Glow;
 	}
 
+	FHullGlow MergeHullGlows(const TConstArrayView<FHullGlow> Sources)
+	{
+		FHullGlow Merged;
+		const FHullGlow* StrongestFlash = nullptr;
+		for (const FHullGlow& Source : Sources)
+		{
+			Merged.Rim = FMath::Max(Merged.Rim, Source.Rim);
+			Merged.Flash = FMath::Max(Merged.Flash, Source.Flash);
+			StrongestFlash = !StrongestFlash || Source.Flash > StrongestFlash->Flash ? &Source : StrongestFlash;
+		}
+		if (StrongestFlash && Merged.Flash > 0.f)
+		{
+			Merged.FlashColour = StrongestFlash->FlashColour;
+		}
+		return Merged;
+	}
+
 	float PopStretchAt(const float SincePopS, const FSKKBRewardShipSettings& Settings)
 	{
 		if (SincePopS < 0.f || SincePopS >= Settings.PopDurationS)

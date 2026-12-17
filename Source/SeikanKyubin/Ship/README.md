@@ -204,8 +204,9 @@ failure you did not mean.
 - **Flight and Camera** — the plugin's `Control.*` values, in the subgroups Speed, Turning, Drift, Visual Tilt and
   Camera.
 - **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`), the
-  scout's glow in Glow (`Glow*`), and the exhaust in Exhaust (`Exhaust*`): the flame's shape, its ramps, the
-  colours, the nozzle glow, the burner sparkles, the light and the thruster plate's brightness.
+  scout's glow in Glow (`Glow*`), the exhaust in Exhaust (`Exhaust*`): the flame's shape, its ramps, the
+  colours, the nozzle glow, the burner sparkles, the light and the thruster plate's brightness; the released boost in
+  Drift Boost (`DriftBoost*`) and the charge around the ship in Drift Charge (`DriftCharge*`).
 - **Part Motion** — the scout model's own motion: the wings' swing (`WingSwing*`) and the radar (`Dish*`).
 - **Body** — the plugin's `Body.*` values, in the subgroups Frame, Input, Camera Probe and Contact, and the
   planet and star contact's five numbers (`Planet*`) in Planet Collision.
@@ -423,7 +424,7 @@ motion does not depend on the frame rate. Only the burner sparkles change at `Ex
 The drive keeps two burner levels: `Burner` (the afterburner or a drift boost) drives the length, flare, brightness, sparkles
 and light, and `AfterburnerMix` (the afterburner alone, same ramp `ExhaustBurnerRampS`) picks the colours. Each colour family goes
 linearly from low to full by the throttle (or `AfterburnerMix`, whichever is higher), then through white to the burner colours as
-`AfterburnerMix` rises, so a drift boost keeps the full colours. In normal flight the outer pieces' flare is multiplied by
+`AfterburnerMix` rises. A drift boost takes its colours from its level instead (see Drift boost below). In normal flight the outer pieces' flare is multiplied by
 `ExhaustNormalFlareMult` (0.75); the factor returns to 1 as `Burner` or the warp rainbow comes in.
 Debug: `skkb.Exhaust.Hold <step> <throttle> <burner> <afterburnerMix> <warpMix> <warpPhase> <motionTimeS> | off`, `skkb.Exhaust.CaptureParts <mask>`
 and `skkb.Exhaust.Coverage 1|0` (non-shipping).
@@ -432,6 +433,30 @@ The design and plan are `unreal-proj-docs/seikan-kyubin/work/2026-11-18-issue74-
 and `unreal-proj-docs/seikan-kyubin/work/2026-11-18-issue74-exhaust-flame/2026-12-11-issue74-exhaust-flame-h.md`.
 How to reimport the display LUT or edit the four materials safely is in
 `unreal-proj-docs/seikan-kyubin/work/2026-11-18-issue74-exhaust-flame/2026-12-13-issue74-exhaust-assets-recipe.md`.
+
+**Drift charge and drift boost.** Both show a gameplay value and change none. The colour is the level:
+
+| Level | While it charges | Completing the next level | Releasing at this level |
+|---|---|---|---|
+| 0 | blue | blue explosion | nothing |
+| 1 | yellow | yellow explosion | blue explosion and boost |
+| 2 | red | red explosion | yellow-to-red boost, yellow explosion |
+| 3 | rainbow | - | rainbow explosion and boost |
+
+- *Drift charge* (`USKKBDriftChargeComponent`, rules in `SKKBDriftCharge`, shards in `SKKBDriftShards`) runs while the ship
+  drifts with throttle: a sphere lit on the windward side, shards that fly in, and a one-frame hull flash every
+  `DriftChargeHullFlashPeriodS`. It fades in 0.1 s when the throttle or the drift stops and comes back at the same level.
+  The windward side is the side the ship slides to off its nose, not off the camera, which turns later; a visible sphere
+  carries its light over in 0.15 s. An explosion lasts 8 frames at 60 fps; a release hides the sphere at once. The hull
+  flash goes through `ASKKBShipPawn::SetHullGlow`, where the strongest flash picks the colour.
+- *Drift boost* (`USKKBDriftBoostComponent`, rules in `SKKBDriftBoost`) starts on `OnDriftBoost` only. The flame tint
+  stays while the boost accelerates the ship; the nozzle burst plays 17 frames. Levels 2 and 3 also pull the camera back
+  (up to `DriftBoostCameraPullbackM`) and refract the background behind the nozzle. The expressway's warp ends all of it.
+- Both run in game time, so a pause stops them, and a relocation clears them.
+
+Debug (non-shipping): `skkb.DriftBoost.Hold <level 1-3> <ageFrames> | off` and
+`skkb.DriftCharge.Hold <level 0-3> <clockFrames> <side -1|1> [<explosionLevel 1-3> <explosionFrame> <release 0|1>] | off`.
+`SKKB.Ship.Exhaust.DriftBoost`, `SKKB.Ship.Exhaust.DriftBurst` and `SKKB.Ship.DriftCharge` pin the rules and the assets.
 
 **Surface materials.** Every other slot uses an instance of `M_SKKBScoutSurface`. The model carries no colour: the base
 colour is the instance's `Tint` alone (the meshes keep their vertex colours, unused), and `Metallic`, `Roughness` and
@@ -488,13 +513,15 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 
 ### 項目の並び
 
-- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）、噴射（Exhaust）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。機体（Body）は、機体基準（Frame）、入力（Input）、カメラの衝突判定（Camera Probe）、接触（Contact）、惑星衝突（Planet Collision）に分かれます。
+- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）、噴射（Exhaust）、ドリフトブースト（Drift Boost）、ドリフトチャージ（Drift Charge）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。機体（Body）は、機体基準（Frame）、入力（Input）、カメラの衝突判定（Camera Probe）、接触（Contact）、惑星衝突（Planet Collision）に分かれます。
 - 惑星衝突（Planet Collision）は、惑星や恒星にぶつかったときの跳ね返りと滑りの5項目です（バウンス係数、表面速度保持率、バウンス最低速度、バウンス最大速度、バウンス間隔）。数値は割合（0～1）、m/s、秒で、ゲームを遊んで手触りを確かめながら変えてください。
 - 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。ただし推進器の色はプレイ中だけ噴射（Exhaust）が持ち、動き出した直後の色（`ExhaustThrusterIdleColour`）から炎の色へ変わります。完全に止まっている間は予熱の色（`ExhaustThrusterPreheatColour`）でゆっくり明滅します。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
 - 噴射（Exhaust）は炎の形（`ExhaustLengthFull` などの形状値）、昇降の速さ、色、ノズルの光、バーナーの火花、光源、推進器の明るさをまとめて変えます。噴射は機体のノズル（`ExhaustNozzle`）から出て、`M_Thruster` スロットを持つ船体でのみ動きます。色の確認は PIE で行ってください。ノズルの位置はサイズ変更後に数センチずれるので、翼端と同じく `skkb.NudgeAttachPoint` で置き直してください。
   旋回すると炎が内側へ最大 `ExhaustTurnBendMaxDeg` 度曲がります。旋回速度が `ExhaustTurnBendFullRateDegS` に達すると最大まで曲がります。
   炎は毎フレーム動きます。炎の舌は約0.22秒で生まれ、流れ、分かれて消えます。`ExhaustRerollHz`（30 Hz）で変わるのはバーナーの火花だけです。
-  通常飛行では外側の炎の広がりに `ExhaustNormalFlareMult` が掛かります。バーナーや虹色のワープが入るほど1に戻ります。炎の色はアフターバーナーだけがバーナーの色へ変え、ドリフトブーストでは変わりません。
+  通常飛行では外側の炎の広がりに `ExhaustNormalFlareMult` が掛かります。バーナーや虹色のワープが入るほど1に戻ります。アフターバーナーは炎をバーナーの色へ変え、ドリフトブースト中は炎が放ったレベルの色になります。
+- ドリフトチャージ（Drift Charge）は、ドリフトしながら推進している間に機体を包む球、吸い込まれる破片、機体の点滅、レベルアップと解放時の爆発です。色はレベル0から順に青、黄、赤、虹です。
+- ドリフトブースト（Drift Boost）は、解放したときの炎の色、ノズルの噴き出し、カメラの引き、背景のゆがみです。レベル1は青、レベル2は黄から赤、レベル3は虹です。カメラの引きと背景のゆがみはレベル2と3だけです。
 - スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
 - まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。
 - 「原点から船底までの距離」の項目は編集できません。衝突半径に連動しています。

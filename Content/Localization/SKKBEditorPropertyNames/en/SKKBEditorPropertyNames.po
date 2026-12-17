@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-12-16 09:08\n"
-"PO-Revision-Date: 2026-12-16 09:08\n"
+"POT-Creation-Date: 2026-12-16 11:08\n"
+"PO-Revision-Date: 2026-12-16 11:08\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -628,6 +628,69 @@ msgstr "Drift Boost Yellow Body Colour"
 msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostYellowEdgeColour"
 msgid "Drift Boost Yellow Edge Colour"
 msgstr "Drift Boost Yellow Edge Colour"
+
+#. Key:	SKKBShipTuning:DriftChargeAirflowOpacity
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeAirflowOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeAirflowOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeAirflowOpacity"
+msgid "Drift Charge Airflow Opacity"
+msgstr "Drift Charge Airflow Opacity"
+
+#. Key:	SKKBShipTuning:DriftChargeBlueColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeBlueColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeBlueColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeBlueColour"
+msgid "Drift Charge Blue Colour"
+msgstr "Drift Charge Blue Colour"
+
+#. Key:	SKKBShipTuning:DriftChargeExplosionStrength
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeExplosionStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeExplosionStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeExplosionStrength"
+msgid "Drift Charge Explosion Strength"
+msgstr "Drift Charge Explosion Strength"
+
+#. Key:	SKKBShipTuning:DriftChargeHullFlashPeriodS
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeHullFlashPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeHullFlashPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeHullFlashPeriodS"
+msgid "Drift Charge Hull Flash Period S"
+msgstr "Drift Charge Hull Flash Period S"
+
+#. Key:	SKKBShipTuning:DriftChargeHullFlashStrength
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeHullFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeHullFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeHullFlashStrength"
+msgid "Drift Charge Hull Flash Strength"
+msgstr "Drift Charge Hull Flash Strength"
+
+#. Key:	SKKBShipTuning:DriftChargeIntakeOpacity
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeIntakeOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeIntakeOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeIntakeOpacity"
+msgid "Drift Charge Intake Opacity"
+msgstr "Drift Charge Intake Opacity"
+
+#. Key:	SKKBShipTuning:DriftChargeRedColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeRedColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeRedColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeRedColour"
+msgid "Drift Charge Red Colour"
+msgstr "Drift Charge Red Colour"
+
+#. Key:	SKKBShipTuning:DriftChargeShellDiameter
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeShellDiameter in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeShellDiameter in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeShellDiameter"
+msgid "Drift Charge Shell Diameter"
+msgstr "Drift Charge Shell Diameter"
+
+#. Key:	SKKBShipTuning:DriftChargeYellowColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeYellowColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeYellowColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeYellowColour"
+msgid "Drift Charge Yellow Colour"
+msgstr "Drift Charge Yellow Colour"
 
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

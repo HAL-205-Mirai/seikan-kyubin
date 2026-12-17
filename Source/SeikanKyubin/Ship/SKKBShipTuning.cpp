@@ -167,6 +167,17 @@ USKKBShipTuning::USKKBShipTuning()
 	DriftBoostCameraPullbackM = 0.40f;
 	DriftBoostRefractionPx = 2.4f;
 
+	// The drift charge's sphere: sRGB bytes with alpha 255 (the drift shell prototype's palette).
+	DriftChargeBlueColour = FLinearColor(FColor(0x25, 0x8A, 0xFF, 255));
+	DriftChargeYellowColour = FLinearColor(FColor(0xFF, 0xCE, 0x13, 255));
+	DriftChargeRedColour = FLinearColor(FColor(0xFF, 0x23, 0x3C, 255));
+	DriftChargeShellDiameter = 1.15f;
+	DriftChargeAirflowOpacity = 0.22f;
+	DriftChargeExplosionStrength = 1.50f;
+	DriftChargeIntakeOpacity = 0.45f;
+	DriftChargeHullFlashStrength = 0.55f;
+	DriftChargeHullFlashPeriodS = 0.10f;
+
 	// The scout model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;
