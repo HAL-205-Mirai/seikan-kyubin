@@ -1,17 +1,24 @@
 #include "Misc/AutomationTest.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/MaterialBillboardComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Delivery/Presentation/CargoShotMotion.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+#include "Progression/SKKBRewardFx.h"
 #include "Ship/GateBubble/SKKBGateBubbleComponent.h"
 #include "Ship/GateBubble/SKKBGateBubbleLook.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipTuning.h"
 #include "Ship/Tests/SKKBShipTestTuning.h"
+#include "Tests/SKKBNiagaraTestHelpers.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,6 +28,7 @@ namespace SKKBGateBubbleComponentSpecDetail
 
 	const TCHAR* FilmAsset = TEXT("/Game/FX/GateShot/M_SKKBGateBubble.M_SKKBGateBubble");
 	const TCHAR* LensAsset = TEXT("/Game/FX/GateShot/M_SKKBGateBubbleLens.M_SKKBGateBubbleLens");
+	const TCHAR* SparkleAsset = TEXT("/Game/FX/GateShot/NS_GateBubbleSparkle.NS_GateBubbleSparkle");
 	const TCHAR* MotionAsset = TEXT("/Game/Delivery/DA_CargoShotMotion.DA_CargoShotMotion");
 
 	UMaterialInstanceDynamic* MidOf(const UMaterialBillboardComponent* Billboard)
@@ -77,6 +85,18 @@ BEGIN_DEFINE_SPEC(FSKKBGateBubbleComponentSpec, "SKKB.Ship.GateBubble.Component"
 	{
 		const UMaterialBillboardComponent* Lens = Bubble->GetLens();
 		return Lens && Lens->IsVisible();
+	}
+
+	/** The hull rim by the hull part's custom primitive data; 0 where there is none. */
+	float HullRim() const
+	{
+		const UStaticMeshComponent* Part = Ship ? Ship->GetPartComponent(ESKKBShipPart::Hull) : nullptr;
+		if (!Part)
+		{
+			return -1.f;
+		}
+		const TArray<float>& Data = Part->GetCustomPrimitiveData().Data;
+		return Data.IsValidIndex(SKKBRewardFx::HullRimDataIndex) ? Data[SKKBRewardFx::HullRimDataIndex] : 0.f;
 	}
 
 END_DEFINE_SPEC(FSKKBGateBubbleComponentSpec)
@@ -417,8 +437,171 @@ void FSKKBGateBubbleComponentSpec::Define()
 			}
 			TestEqual(TEXT("BubbleDiameter"), Motion->Bubble.BubbleDiameter, 1.25f, 1e-6f);
 			TestEqual(TEXT("BubbleGrowScale"), Motion->Bubble.BubbleGrowScale, 1.4f, 1e-6f);
-			TestEqual(TEXT("BubbleIntensity"), Motion->Bubble.BubbleIntensity, 1.f, 1e-6f);
+			TestEqual(TEXT("BubbleIntensity"), Motion->Bubble.BubbleIntensity, 3.5f, 1e-6f);
 			TestEqual(TEXT("LensStrength"), Motion->Bubble.LensStrength, 0.015f, 1e-6f);
+		});
+
+		Describe("The sparkles", [this]()
+		{
+			It("defaults to no sparkle effect", [this]()
+			{
+				TestNull(TEXT("the default SparkleEffect"), FSKKBGateBubbleLook().SparkleEffect.Get());
+			});
+
+			It("draws the sparkle system at the bubble centre from the drawn age and radius, and follows the camera", [this]()
+			{
+				if (!Bubble)
+				{
+					return;
+				}
+				UNiagaraSystem* Sparkles = LoadObject<UNiagaraSystem>(nullptr, SparkleAsset);
+				if (!TestNotNull(TEXT("NS_GateBubbleSparkle"), Sparkles))
+				{
+					return;
+				}
+				FSKKBGateBubbleLook Look = LoadLook();
+				Look.SparkleEffect = Sparkles;
+				Bubble->Play(Look, 1.0);
+				UNiagaraComponent* Sparkle = Bubble->GetSparkle();
+				if (!TestNotNull(TEXT("the sparkle component is made by Play"), Sparkle))
+				{
+					return;
+				}
+				TickToAge(0.3);
+				TestEqual(TEXT("User.AgeS"), SKKBNiagaraTest::FloatParam(Sparkle, SKKBGateBubbleParams::SparkleAgeS),
+					static_cast<float>(Bubble->GetAgeS()), 1e-4f);
+				TestEqual(TEXT("User.RadiusCm"), SKKBNiagaraTest::FloatParam(Sparkle, SKKBGateBubbleParams::SparkleRadiusCm),
+					static_cast<float>(Bubble->GetRadiusCm()), 1e-2f);
+				TestEqual(TEXT("User.PopStartS"), SKKBNiagaraTest::FloatParam(Sparkle, SKKBGateBubbleParams::SparklePopStartS), 1.f, 1e-5f);
+				if (const UMaterialBillboardComponent* Film = Bubble->GetFilm())
+				{
+					TestTrue(TEXT("at the bubble centre"), Sparkle->GetComponentLocation().Equals(Film->GetComponentLocation(), 1.0));
+				}
+				// The script's world has no player camera, so the sparkle faces identity.
+				TestTrue(TEXT("identity rotation without a camera"), Sparkle->GetComponentQuat().Equals(FQuat::Identity, 1e-5));
+
+				APlayerController* Controller = World->SpawnActor<APlayerController>(APlayerController::StaticClass(), FTransform::Identity);
+				if (TestNotNull(TEXT("player controller"), Controller))
+				{
+					World->AddController(Controller);
+					Controller->SpawnPlayerCameraManager();
+					APlayerCameraManager* Camera = Controller->PlayerCameraManager;
+					if (TestNotNull(TEXT("player camera manager"), Camera))
+					{
+						FMinimalViewInfo Pov;
+						Pov.Location = FVector(0.0, -2000.0, 300.0);
+						Pov.Rotation = FRotator(10.0, 25.0, 0.0);
+						Pov.FOV = 90.f;
+						Camera->SetCameraCachePOV(Pov);
+						TickFrame();
+						TestTrue(TEXT("faces the camera"), Sparkle->GetComponentQuat().Equals(Pov.Rotation.Quaternion(), 1e-4));
+						World->RemoveController(Controller);
+					}
+				}
+			});
+
+			It("freezes the written age and radius on a hold and stops the sparkles on Clear", [this]()
+			{
+				if (!Bubble)
+				{
+					return;
+				}
+				UNiagaraSystem* Sparkles = LoadObject<UNiagaraSystem>(nullptr, SparkleAsset);
+				if (!TestNotNull(TEXT("NS_GateBubbleSparkle"), Sparkles))
+				{
+					return;
+				}
+				FSKKBGateBubbleLook Look = LoadLook();
+				Look.SparkleEffect = Sparkles;
+				Bubble->Play(Look, 1.0);
+				UNiagaraComponent* Sparkle = Bubble->GetSparkle();
+				if (!TestNotNull(TEXT("the sparkle component"), Sparkle))
+				{
+					return;
+				}
+				TickToAge(0.3);
+				Bubble->SetHold(0.6);
+				const float HeldRadius = static_cast<float>(Bubble->GetRadiusCm());
+				TickFrame();
+				TestEqual(TEXT("held AgeS"), SKKBNiagaraTest::FloatParam(Sparkle, SKKBGateBubbleParams::SparkleAgeS), 0.6f, 1e-5f);
+				TestEqual(TEXT("held RadiusCm"), SKKBNiagaraTest::FloatParam(Sparkle, SKKBGateBubbleParams::SparkleRadiusCm), HeldRadius, 1e-2f);
+				Bubble->Clear();
+				TestFalse(TEXT("inactive after Clear"), Sparkle->IsActive());
+			});
+
+			It("makes no sparkle component without a sparkle effect", [this]()
+			{
+				if (!Bubble)
+				{
+					return;
+				}
+				Bubble->Play(LoadLook(), 1.0);
+				TickToAge(0.3);
+				TestNull(TEXT("no sparkle component"), Bubble->GetSparkle());
+			});
+		});
+
+		Describe("The launch hull rim", [this]()
+		{
+			It("writes 0.4 at once, 0.1 at 0.10 s and removes the source at 0.20 s", [this]()
+			{
+				if (!Bubble)
+				{
+					return;
+				}
+				Bubble->Play(LoadLook(), 1.0);
+				Bubble->PlayRim(0.4f);
+				TestEqual(TEXT("full on the crossing"), HullRim(), 0.4f, 1e-5f);
+				TickFrame();
+				TestEqual(TEXT("the play frame does not advance the rim"), HullRim(), 0.4f, 1e-5f);
+				for (int32 Frame = 0; Frame < 6; ++Frame)
+				{
+					TickFrame();
+				}
+				TestEqual(TEXT("0.10 s"), HullRim(), 0.1f, 1e-3f);
+				for (int32 Frame = 0; Frame < 3; ++Frame)
+				{
+					TickFrame();
+				}
+				TestEqual(TEXT("0.15 s"), HullRim(), 0.025f, 1e-3f);
+				for (int32 Frame = 0; Frame < 3; ++Frame)
+				{
+					TickFrame();
+				}
+				TestEqual(TEXT("0.20 s removes the source"), HullRim(), 0.f, 1e-6f);
+			});
+
+			It("does nothing for a level of 0", [this]()
+			{
+				if (!Bubble)
+				{
+					return;
+				}
+				Bubble->Play(LoadLook(), 1.0);
+				Bubble->PlayRim(0.f);
+				TickFrame();
+				TestEqual(TEXT("no rim"), HullRim(), 0.f, 1e-6f);
+			});
+
+			It("removes the rim on a relocation and on EndPlay", [this]()
+			{
+				if (!Bubble)
+				{
+					return;
+				}
+				Bubble->Play(LoadLook(), 1.0);
+				Bubble->PlayRim(0.4f);
+				TestEqual(TEXT("lit"), HullRim(), 0.4f, 1e-5f);
+				TickFrame();
+				Ship->ResetTo(FTransform(FVector(500.0, 0.0, 0.0)));
+				TestEqual(TEXT("removed on a relocation"), HullRim(), 0.f, 1e-6f);
+
+				Bubble->Play(LoadLook(), 1.0);
+				Bubble->PlayRim(0.4f);
+				TestEqual(TEXT("lit again"), HullRim(), 0.4f, 1e-5f);
+				Bubble->EndPlay(EEndPlayReason::Quit);
+				TestEqual(TEXT("removed on EndPlay"), HullRim(), 0.f, 1e-6f);
+			});
 		});
 	});
 }

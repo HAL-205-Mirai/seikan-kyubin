@@ -4,11 +4,14 @@
 #include "Components/SceneComponent.h"
 #include "Components/SphereComponent.h"
 #include "Delivery/Presentation/CargoShotMotion.h"
+#include "Delivery/Presentation/CargoShotRealTime.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "Ship/SKKBShipLog.h"
 #include "Ship/SKKBShipPawn.h"
 
@@ -21,6 +24,8 @@ namespace SKKBGateBubbleComponentDetail
 	constexpr float LensSortOffset = -301.f;
 	/** model.ts bubble(): phase: (f - start) * 0.075, radians per 60 fps frame. */
 	constexpr double RefractionPhaseRadPerFrame = 0.075;
+	/** The hull glow source of the launch rim; the handover accents use their own sources. */
+	const FName HullRimSource(TEXT("GateLaunch"));
 
 	/** One billboard element with Mid as its material, sized as a world-space quad with half extents (HalfCm, HalfCm). */
 	void SetQuadElement(UMaterialBillboardComponent& Billboard, UMaterialInstanceDynamic* Mid, const float HalfCm)
@@ -65,6 +70,7 @@ void USKKBGateBubbleComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		PreviousAgeS = DrawnAgeS;
 	}
 	UpdateDrawing();
+	AdvanceRim(*World);
 }
 
 void USKKBGateBubbleComponent::Play(const FSKKBGateBubbleLook& InLook, const double InPopStartS)
@@ -77,7 +83,67 @@ void USKKBGateBubbleComponent::Play(const FSKKBGateBubbleLook& InLook, const dou
 	bFreshPlay = true;
 	bPlaying = true;
 	bHeld = false;
+	if (EnsureSparkle())
+	{
+		Sparkle->Activate(true);
+	}
 	UpdateDrawing();
+}
+
+void USKKBGateBubbleComponent::PlayRim(const float Level)
+{
+	ClearRim();
+	if (Level <= 0.f)
+	{
+		return;
+	}
+	RimLevel = Level;
+	RimAgeS = 0.0;
+	bRimRunning = true;
+	bRimFresh = true;
+	if (ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner()))
+	{
+		Ship->SetHullGlow(SKKBGateBubbleComponentDetail::HullRimSource, { SKKBShotRealTime::LaunchRimAt(Level, 0.0), 0.f });
+	}
+}
+
+void USKKBGateBubbleComponent::ClearRim()
+{
+	if (!bRimRunning)
+	{
+		return;
+	}
+	bRimRunning = false;
+	bRimFresh = false;
+	if (ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner()))
+	{
+		Ship->SetHullGlow(SKKBGateBubbleComponentDetail::HullRimSource, {});
+	}
+}
+
+void USKKBGateBubbleComponent::AdvanceRim(const UWorld& World)
+{
+	if (!bRimRunning)
+	{
+		return;
+	}
+	if (bRimFresh)
+	{
+		bRimFresh = false;
+	}
+	else
+	{
+		RimAgeS += World.DeltaRealTimeSeconds;
+	}
+	if (RimAgeS >= 0.20)
+	{
+		ClearRim();
+		return;
+	}
+	if (ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwner()))
+	{
+		Ship->SetHullGlow(SKKBGateBubbleComponentDetail::HullRimSource, { SKKBShotRealTime::LaunchRimAt(RimLevel, RimAgeS), 0.f });
+	}
 }
 
 void USKKBGateBubbleComponent::Clear()
@@ -91,6 +157,13 @@ void USKKBGateBubbleComponent::Clear()
 	State = SKKBGateBubble::FState();
 	RadiusCm = 0.0;
 	Hide();
+	ClearRim();
+}
+
+void USKKBGateBubbleComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	Clear();
+	Super::EndPlay(EndPlayReason);
 }
 
 void USKKBGateBubbleComponent::SetHold(const double HeldAgeS)
@@ -125,6 +198,34 @@ bool USKKBGateBubbleComponent::EnsureBounds(USceneComponent& VisualRoot)
 	Bounds->RegisterComponent();
 	Bounds->SetRelativeLocation(FVector::ZeroVector);
 	Bounds->UpdateBounds();
+	return true;
+}
+
+bool USKKBGateBubbleComponent::EnsureSparkle()
+{
+	if (Sparkle)
+	{
+		return true;
+	}
+	if (Look.SparkleEffect == nullptr)
+	{
+		return false;
+	}
+	AActor* Owner = GetOwner();
+	UObject* Outer = Owner ? static_cast<UObject*>(Owner) : static_cast<UObject*>(GetTransientPackage());
+	Sparkle = NewObject<UNiagaraComponent>(Outer, TEXT("GateBubbleSparkle"));
+	Sparkle->SetAutoActivate(false);
+	Sparkle->SetAutoDestroy(false);
+	Sparkle->SetForceSolo(true);
+	Sparkle->SetAsset(Look.SparkleEffect);
+	if (Owner && Owner->GetRootComponent())
+	{
+		Sparkle->SetupAttachment(Owner->GetRootComponent());
+	}
+	Sparkle->SetUsingAbsoluteLocation(true);
+	Sparkle->SetUsingAbsoluteRotation(true);
+	Sparkle->SetUsingAbsoluteScale(true);
+	Sparkle->RegisterComponent();
 	return true;
 }
 
@@ -258,6 +359,19 @@ void USKKBGateBubbleComponent::UpdateDrawing()
 	{
 		Lens->SetVisibility(false, false);
 	}
+
+	if (EnsureSparkle())
+	{
+		const SKKBShotRealTime::FPlayerView View = SKKBShotRealTime::PlayerView(*World);
+		Sparkle->SetWorldLocationAndRotation(Centre, View.bValid ? View.Rotation : FQuat::Identity);
+		Sparkle->SetVariableFloat(SKKBGateBubbleParams::SparkleAgeS, static_cast<float>(DrawnAgeS));
+		Sparkle->SetVariableFloat(SKKBGateBubbleParams::SparkleRadiusCm, static_cast<float>(RadiusCm));
+		Sparkle->SetVariableFloat(SKKBGateBubbleParams::SparklePopStartS, static_cast<float>(PopStartS));
+		if (!Sparkle->IsActive())
+		{
+			Sparkle->Activate(false);
+		}
+	}
 }
 
 void USKKBGateBubbleComponent::Hide()
@@ -269,6 +383,10 @@ void USKKBGateBubbleComponent::Hide()
 	if (Lens)
 	{
 		Lens->SetVisibility(false, false);
+	}
+	if (Sparkle)
+	{
+		Sparkle->Deactivate();
 	}
 }
 

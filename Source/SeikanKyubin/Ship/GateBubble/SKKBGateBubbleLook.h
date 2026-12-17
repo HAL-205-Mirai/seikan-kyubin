@@ -4,6 +4,7 @@
 #include "SKKBGateBubbleLook.generated.h"
 
 class UMaterialInterface;
+class UNiagaraSystem;
 
 /**
  * How the gate shot's ship bubble is drawn. It lives on the cargo shot motion asset (Launch category) and the ship's bubble
@@ -21,6 +22,10 @@ struct SEIKANKYUBIN_API FSKKBGateBubbleLook
 	/** The lens material (M_SKKBGateBubbleLens); null bends no picture. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bubble")
 	TObjectPtr<UMaterialInterface> LensMaterial;
+
+	/** The form glints and pop sparkles (NS_GateBubbleSparkle); null draws no glints and no pop sparkles. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bubble")
+	TObjectPtr<UNiagaraSystem> SparkleEffect;
 
 	/** The bubble's diameter, as a multiple of the longest side of the ship's model box. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bubble", meta = (ClampMin = "0"))

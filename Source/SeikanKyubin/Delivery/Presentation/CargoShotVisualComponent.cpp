@@ -2,13 +2,16 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
+#include "Delivery/Presentation/CargoShotCapture.h"
 #include "Delivery/Presentation/CargoShotMotion.h"
 #include "Delivery/Presentation/CargoShotPath.h"
+#include "Delivery/Presentation/CargoShotRealTime.h"
 #include "Delivery/Presentation/SlowMotionPreset.h"
 #include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/WorldSettings.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "Ship/GateBubble/SKKBGateBubbleComponent.h"
@@ -18,22 +21,8 @@
 
 namespace
 {
-	/** Built by hand: the library's spawn helpers return null without a renderer, which a spec runs under. The caller places, sets floats and activates it. */
-	UNiagaraComponent* MakeEffect(AActor& Owner, UNiagaraSystem& System, USceneComponent* Parent, bool bAutoDestroy,
-		const FLinearColor& Color)
-	{
-		UNiagaraComponent* Effect = NewObject<UNiagaraComponent>(&Owner);
-		Effect->SetAutoActivate(false);
-		Effect->SetAsset(&System);
-		Effect->SetAutoDestroy(bAutoDestroy);
-		if (Parent)
-		{
-			Effect->SetupAttachment(Parent);
-		}
-		Effect->RegisterComponent();
-		Effect->SetVariableLinearColor(CargoShotFxParams::Color, Color);
-		return Effect;
-	}
+	/** Real seconds the capture fades in over, the same time the delivery site's shell fades out. */
+	constexpr float CaptureFadeInS = 0.6f;
 
 	const UCargoShotMotion* ShotMotionOf(const UCargoTypeDefinition* CargoType)
 	{
@@ -57,6 +46,60 @@ UCargoShotVisualComponent::UCargoShotVisualComponent()
 	PrimaryComponentTick.bTickEvenWhenPaused = false;
 }
 
+UNiagaraComponent* UCargoShotVisualComponent::MakeEffect(AActor& EffectOwner, UNiagaraSystem& System, USceneComponent* Parent,
+	const FLinearColor& Color, float DetailScale)
+{
+	// Built by hand: the library's spawn helpers return null without a renderer, which a spec runs under. The caller places, sets floats and activates it.
+	UNiagaraComponent* Effect = NewObject<UNiagaraComponent>(&EffectOwner);
+	Effect->SetAutoActivate(false);
+	Effect->SetAsset(&System);
+	if (Parent)
+	{
+		Effect->SetupAttachment(Parent);
+	}
+	Effect->RegisterComponent();
+	Effect->SetForceSolo(true);
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		Effect->SetCustomTimeDilation(SKKBShotRealTime::RealTimeDilation(*World));
+	}
+	Effect->SetVariableLinearColor(CargoShotFxParams::Color, Color);
+	FLiveEffect& Entry = LiveEffects.AddDefaulted_GetRef();
+	Entry.Effect = Effect;
+	Entry.DetailScale = DetailScale;
+	Entry.StartRealS = World ? World->GetRealTimeSeconds() : 0.0;
+	return Effect;
+}
+
+void UCargoShotVisualComponent::WriteLiveEffects()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	LiveEffects.RemoveAll([](const FLiveEffect& Entry) { return !IsValid(Entry.Effect.Get()); });
+	const SKKBShotRealTime::FPlayerView View = SKKBShotRealTime::PlayerView(*World);
+	const FVector CameraLocation = View.bValid ? View.LocationCm : FVector::ZeroVector;
+	const float Scale = SKKBShotRealTime::PixelScale(View);
+	const float Dilation = SKKBShotRealTime::RealTimeDilation(*World);
+	const double NowRealS = World->GetRealTimeSeconds();
+	for (const FLiveEffect& Entry : LiveEffects)
+	{
+		UNiagaraComponent* Effect = Entry.Effect.Get();
+		if (!IsValid(Effect))
+		{
+			continue;
+		}
+		Effect->SetCustomTimeDilation(Dilation);
+		Effect->SetVariableVec3(CargoShotFxParams::CameraLocation, CameraLocation);
+		Effect->SetVariableFloat(CargoShotFxParams::PixelScale, Scale * Entry.DetailScale);
+		Effect->SetVariableFloat(CargoShotFxParams::AgeS, static_cast<float>(NowRealS - Entry.StartRealS));
+		Effect->SetVariableFloat(CargoShotFxParams::ViewDistanceScale, 1.f);
+	}
+}
+
 void UCargoShotVisualComponent::Refresh()
 {
 	const UCargoShotComponent* Shots = GetOwner()->FindComponentByClass<UCargoShotComponent>();
@@ -77,10 +120,12 @@ void UCargoShotVisualComponent::Refresh()
 				if (Drawing)
 				{
 					ReleaseTrail(*Drawing);
+					DestroyCapture(*Drawing);
 				}
 				Drawing = &DrawingByOrder.Add(Shot.OrderId.Value);
 				Drawing->Mesh = NewMesh;
 				Drawing->Trail = CreateTrail(Shot, *NewMesh);
+				Drawing->Capture = CreateCapture(Shot);
 			}
 
 			const UCargoShotMotion* Motion = ShotMotionOf(Shot.CargoType);
@@ -95,7 +140,7 @@ void UCargoShotVisualComponent::Refresh()
 			const FVector Direction = Path.DirectionAt(Progress);
 			Drawing->Mesh->SetWorldLocationAndRotation(Location, FlightRotation(*Drawing, Motion, Alpha, Direction));
 			Drawing->LastDirection = Direction;
-			WriteTrailVelocity(*Drawing, Location, Shot.ElapsedS);
+			WriteCapture(*Drawing, Shot, Progress, Motion);
 		}
 	}
 
@@ -107,6 +152,7 @@ void UCargoShotVisualComponent::Refresh()
 			It.RemoveCurrent();
 		}
 	}
+	WriteLiveEffects();
 }
 
 void UCargoShotVisualComponent::AdoptCargoMesh(FOrderId OrderId, UStaticMeshComponent* Mesh, const FVector& ShipVelocityCmS)
@@ -138,11 +184,13 @@ void UCargoShotVisualComponent::AdoptCargoMesh(FOrderId OrderId, UStaticMeshComp
 	const double StartSpeedCmS = ShipVelocityCmS.Size() + (Motion ? Motion->LaunchLeadSpeedCmS : 0.f);
 	Drawing.StartSpeedShare = DistanceCm > 0.0 ? FMath::Clamp(StartSpeedCmS * Shot->DurationS / DistanceCm, 0.0, 1.0) : 1.0;
 	Drawing.Trail = CreateTrail(*Shot, *Mesh);
+	Drawing.Capture = CreateCapture(*Shot);
 	if (PlaceOnShip && Motion && Motion->LaunchEffect)
 	{
-		UNiagaraComponent* Launch = MakeEffect(*GetOwner(), *Motion->LaunchEffect, PlaceOnShip, true, Motion->LaunchColor);
+		UNiagaraComponent* Launch = MakeEffect(*GetOwner(), *Motion->LaunchEffect, PlaceOnShip, Motion->LaunchColor);
 		Launch->SetRelativeLocation(LocationOnShip);
 		Launch->Activate(true);
+		Launch->SetAutoDestroy(true);
 		LastLaunch = Launch;
 		++LaunchesPlayed;
 	}
@@ -151,7 +199,9 @@ void UCargoShotVisualComponent::AdoptCargoMesh(FOrderId OrderId, UStaticMeshComp
 		const USlowMotionPreset* SlowMotion = Shot->CargoType ? Shot->CargoType->LaunchSlowMotion.Get() : nullptr;
 		const double PopStartS = SlowMotion ? SlowMotion->GetTotalDurationS() : 1.0;
 		Ship->GateBubble->Play(Motion ? Motion->Bubble : FSKKBGateBubbleLook(), PopStartS);
+		Ship->GateBubble->PlayRim(Motion ? Motion->LaunchHullRim : 0.f);
 	}
+	WriteLiveEffects();
 }
 
 UStaticMeshComponent* UCargoShotVisualComponent::GetMesh(int32 OrderIdValue) const
@@ -164,6 +214,12 @@ UNiagaraComponent* UCargoShotVisualComponent::GetTrail(int32 OrderIdValue) const
 {
 	const FCargoShotDrawing* Drawing = DrawingByOrder.Find(OrderIdValue);
 	return Drawing ? Drawing->Trail.Get() : nullptr;
+}
+
+UNiagaraComponent* UCargoShotVisualComponent::GetCapture(int32 OrderIdValue) const
+{
+	const FCargoShotDrawing* Drawing = DrawingByOrder.Find(OrderIdValue);
+	return Drawing ? Drawing->Capture.Get() : nullptr;
 }
 
 UStaticMeshComponent* UCargoShotVisualComponent::CreateMesh(const FCargoShot& Shot) const
@@ -180,33 +236,64 @@ UStaticMeshComponent* UCargoShotVisualComponent::CreateMesh(const FCargoShot& Sh
 	return Mesh;
 }
 
-UNiagaraComponent* UCargoShotVisualComponent::CreateTrail(const FCargoShot& Shot, UStaticMeshComponent& Mesh) const
+UNiagaraComponent* UCargoShotVisualComponent::CreateTrail(const FCargoShot& Shot, UStaticMeshComponent& Mesh)
 {
 	const UCargoShotMotion* Motion = ShotMotionOf(Shot.CargoType);
 	if (!Motion || !Motion->TrailEffect)
 	{
 		return nullptr;
 	}
-	UNiagaraComponent* Trail = MakeEffect(*GetOwner(), *Motion->TrailEffect, &Mesh, false, Motion->TrailColor);
+	UNiagaraComponent* Trail = MakeEffect(*GetOwner(), *Motion->TrailEffect, &Mesh, Motion->TrailColor);
 	Trail->SetUsingAbsoluteScale(true);
 	Trail->Activate(true);
 	return Trail;
 }
 
-void UCargoShotVisualComponent::WriteTrailVelocity(FCargoShotDrawing& Drawing, const FVector& Location, double ElapsedS)
+UNiagaraComponent* UCargoShotVisualComponent::CreateCapture(const FCargoShot& Shot)
 {
-	const double StepS = ElapsedS - Drawing.LastElapsedS;
-	if (Drawing.LastLocation && StepS <= 0.0)
+	const UCargoShotMotion* Motion = ShotMotionOf(Shot.CargoType);
+	if (!Motion || !Motion->CaptureEffect)
+	{
+		return nullptr;
+	}
+	APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(GetWorld(), Shot.Target.SystemId, Shot.Target.PlanetId);
+	if (!IsValid(Planet) || Planet->IsActorBeingDestroyed() || Planet->GetBodyRadiusCm() <= 0.f)
+	{
+		return nullptr;
+	}
+	// The planet owns the component, so the Niagara Engine.Owner namespace is the planet.
+	UNiagaraComponent* Capture = MakeEffect(*Planet, *Motion->CaptureEffect, Planet->GetRootComponent(), Motion->CaptureColor);
+	Capture->Activate(true);
+	return Capture;
+}
+
+void UCargoShotVisualComponent::WriteCapture(FCargoShotDrawing& Drawing, const FCargoShot& Shot, double Progress, const UCargoShotMotion* Motion)
+{
+	UWorld* World = GetWorld();
+	if (!Drawing.Capture || !World)
 	{
 		return;
 	}
-	if (Drawing.Trail)
+	Drawing.CaptureRingAngleDeg = SKKBCargoShotCapture::RingAngleAt(Drawing.CaptureRingAngleDeg, Progress, World->DeltaRealTimeSeconds);
+	APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(World, Shot.Target.SystemId, Shot.Target.PlanetId);
+	if (!IsValid(Planet))
 	{
-		const FVector Velocity = Drawing.LastLocation ? (Location - *Drawing.LastLocation) / StepS : FVector::ZeroVector;
-		Drawing.Trail->SetVariableVec3(CargoShotFxParams::Velocity, Velocity);
+		return;
 	}
-	Drawing.LastLocation = Location;
-	Drawing.LastElapsedS = ElapsedS;
+	const SKKBShotRealTime::FPlayerView View = SKKBShotRealTime::PlayerView(*World);
+	const double RemainingS = SKKBCargoShotCapture::RemainingRealS(FMath::Max(0.f, Shot.DurationS - Shot.ElapsedS),
+		World->GetWorldSettings()->GetEffectiveTimeDilation());
+	const float BodyRadiusCm = Planet->GetBodyRadiusCm();
+	UNiagaraComponent* Capture = Drawing.Capture;
+	Capture->SetVariableFloat(CargoShotFxParams::BodyRadius, BodyRadiusCm);
+	Capture->SetVariableFloat(CargoShotFxParams::CaptureRadius, Planet->GetCaptureRadius());
+	Capture->SetVariableFloat(CargoShotFxParams::Progress, static_cast<float>(Progress));
+	Capture->SetVariableFloat(CargoShotFxParams::RemainingS, static_cast<float>(RemainingS));
+	Capture->SetVariableFloat(CargoShotFxParams::Closing, static_cast<float>(SKKBCargoShotCapture::ClosingAt(RemainingS, Motion ? Motion->CaptureClosingS : 0.f)));
+	Capture->SetVariableFloat(CargoShotFxParams::RingAngle, static_cast<float>(Drawing.CaptureRingAngleDeg));
+	Capture->SetVariableVec3(CargoShotFxParams::HitDirection, (-Drawing.LastDirection).GetSafeNormal());
+	Capture->SetVariableFloat(CargoShotFxParams::FadeIn, CaptureFadeInS);
+	Capture->SetVariableFloat(CargoShotFxParams::PlanetFade, SKKBShotRealTime::PlanetFade(BodyRadiusCm, Planet->GetActorLocation(), View));
 }
 
 void UCargoShotVisualComponent::HandleFact(const FDeliveryFact& Fact)
@@ -237,17 +324,29 @@ void UCargoShotVisualComponent::PlayImpactAndRemoveDrawing(FOrderId OrderId, con
 		const UCargoShotMotion* Motion = ShotMotionOf(CargoType);
 		if (Motion && Motion->ImpactEffect)
 		{
-			UNiagaraComponent* Impact = MakeEffect(*GetOwner(), *Motion->ImpactEffect, Planet->GetRootComponent(), true, Motion->ImpactColor);
-			Impact->SetVariableFloat(CargoShotFxParams::StartRadius, Planet->GetBodyRadiusCm());
+			// The planet owns the component, so world-space modules read its location from the Niagara Engine.Owner namespace.
+			// Scale the contact flash, glints and ring widths together without inflating the planet.
+			constexpr float ContactDetailScale = 2.5f;
+			UNiagaraComponent* Impact = MakeEffect(*Planet, *Motion->ImpactEffect, Planet->GetRootComponent(),
+				Motion->ImpactColor, ContactDetailScale);
+			const SKKBShotRealTime::FPlayerView View = SKKBShotRealTime::PlayerView(*GetWorld());
+			const float BodyRadiusCm = Planet->GetBodyRadiusCm();
+			Impact->SetVariableFloat(CargoShotFxParams::StartRadius, BodyRadiusCm);
 			Impact->SetVariableFloat(CargoShotFxParams::Radius, Motion->ImpactRadiusCm);
+			// The hit direction points from the planet's centre to the side the cargo came from.
+			Impact->SetVariableVec3(CargoShotFxParams::HitDirection, (-Drawing->LastDirection).GetSafeNormal());
+			Impact->SetVariableVec3(CargoShotFxParams::CameraLocation, View.bValid ? View.LocationCm : FVector::ZeroVector);
+			Impact->SetVariableFloat(CargoShotFxParams::PixelScale, ContactDetailScale * SKKBShotRealTime::PixelScale(View));
+			Impact->SetVariableFloat(CargoShotFxParams::PlanetFade, SKKBShotRealTime::PlanetFade(BodyRadiusCm, Planet->GetActorLocation(), View));
 			Impact->Activate(true);
+			Impact->SetAutoDestroy(true);
 			LastImpact = Impact;
 			++ImpactsPlayed;
 		}
-		// The hit direction points from the planet's centre to the side the cargo came from, as the handover motion's does.
-		Planet->PlayImpulse(-Drawing->LastDirection);
 	}
 
+	// The trail of a landed shot ends at once, with no fade out.
+	DestroyTrail(*Drawing);
 	DestroyDrawing(*Drawing);
 	DrawingByOrder.Remove(OrderId.Value);
 }
@@ -263,8 +362,27 @@ void UCargoShotVisualComponent::ReleaseTrail(FCargoShotDrawing& Drawing) const
 	Drawing.Trail = nullptr;
 }
 
+void UCargoShotVisualComponent::DestroyTrail(FCargoShotDrawing& Drawing) const
+{
+	if (UNiagaraComponent* Trail = Drawing.Trail)
+	{
+		Trail->DestroyComponent();
+	}
+	Drawing.Trail = nullptr;
+}
+
+void UCargoShotVisualComponent::DestroyCapture(FCargoShotDrawing& Drawing) const
+{
+	if (UNiagaraComponent* Capture = Drawing.Capture)
+	{
+		Capture->DestroyComponent();
+	}
+	Drawing.Capture = nullptr;
+}
+
 void UCargoShotVisualComponent::DestroyDrawing(FCargoShotDrawing& Drawing) const
 {
+	DestroyCapture(Drawing);
 	ReleaseTrail(Drawing);
 	FCarriedCargoLook::DestroyMeshComponent(Drawing.Mesh);
 	Drawing.Mesh = nullptr;
@@ -298,10 +416,8 @@ void UCargoShotVisualComponent::EndPlay(const EEndPlayReason::Type EndPlayReason
 	}
 	for (TPair<int32, FCargoShotDrawing>& Entry : DrawingByOrder)
 	{
-		if (Entry.Value.Trail)
-		{
-			Entry.Value.Trail->DestroyComponent();
-		}
+		DestroyTrail(Entry.Value);
+		DestroyCapture(Entry.Value);
 		FCarriedCargoLook::DestroyMeshComponent(Entry.Value.Mesh);
 	}
 	DrawingByOrder.Reset();

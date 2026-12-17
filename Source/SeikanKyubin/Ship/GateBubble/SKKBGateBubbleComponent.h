@@ -9,6 +9,7 @@
 class ASKKBShipPawn;
 class UMaterialBillboardComponent;
 class UMaterialInstanceDynamic;
+class UNiagaraComponent;
 class USceneComponent;
 class USphereComponent;
 
@@ -39,6 +40,12 @@ namespace SKKBGateBubbleParams
 	inline const FName Phase(TEXT("Phase"));
 	/** Lens: the bend at the limb as a share of the view height (the look's LensStrength). */
 	inline const FName Strength(TEXT("Strength"));
+	/** Sparkles: the real age the bubble draws (the drawn age). */
+	inline const FName SparkleAgeS(TEXT("User.AgeS"));
+	/** Sparkles: the drawn bubble radius, cm. */
+	inline const FName SparkleRadiusCm(TEXT("User.RadiusCm"));
+	/** Sparkles: the end of the launch slow motion, real seconds from the crossing. */
+	inline const FName SparklePopStartS(TEXT("User.PopStartS"));
 }
 
 /**
@@ -58,11 +65,15 @@ public:
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 		FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/** (Re)starts the bubble at age 0; a second call replaces the first. PopStartS is the end of the launch slow motion. */
 	void Play(const FSKKBGateBubbleLook& InLook, double InPopStartS);
 
-	/** Drops the bubble and a hold at once: a relocation leaves nothing behind. */
+	/** Starts the launch hull rim at Level; it falls to 0 over 0.20 s real and then removes its source. 0 does nothing. */
+	void PlayRim(float Level);
+
+	/** Drops the bubble, a hold and the hull rim at once: a relocation leaves nothing behind. */
 	void Clear();
 
 	/** Freezes the bubble at HeldAgeS for captures; the quads still follow the ship. */
@@ -74,15 +85,18 @@ public:
 	bool IsHeld() const { return bHeld; }
 
 	/** True between Play and Clear; a hold set without Play counts as playing. */
+	UFUNCTION(BlueprintPure, Category = "GateBubble")
 	bool IsPlaying() const { return bPlaying; }
 
 	/** The bubble's state at the last update. */
 	const SKKBGateBubble::FState& GetState() const { return State; }
 
 	/** The age the last update drew, in real seconds since the crossing. */
+	UFUNCTION(BlueprintPure, Category = "GateBubble")
 	double GetAgeS() const { return DrawnAgeS; }
 
 	/** The drawn radius at the last update, cm: full radius times the state's RadiusShare. */
+	UFUNCTION(BlueprintPure, Category = "GateBubble")
 	double GetRadiusCm() const { return RadiusCm; }
 
 	/** The film quad; null until the look has a film material and the bubble is first drawn. */
@@ -91,7 +105,19 @@ public:
 	/** The lens quad; null until the look has a lens material and the bubble is first drawn. */
 	UMaterialBillboardComponent* GetLens() const { return Lens; }
 
+	/** The sparkle system; null until the look has a sparkle effect and Play. */
+	UNiagaraComponent* GetSparkle() const { return Sparkle; }
+
 private:
+	/** Makes the sparkle component the first time it is needed; false without a sparkle effect. */
+	bool EnsureSparkle();
+
+	/** Stops the hull rim and removes its source. */
+	void ClearRim();
+
+	/** Advances the hull rim by this frame's real delta and writes it, or removes its source at 0.20 s. */
+	void AdvanceRim(const UWorld& World);
+
 	/** Makes the bounds sphere under VisualRoot the first time it is needed; the two quads hang from it. */
 	bool EnsureBounds(USceneComponent& VisualRoot);
 
@@ -140,4 +166,13 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> LensMid;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> Sparkle;
+
+	float RimLevel = 0.f;
+	double RimAgeS = 0.0;
+	bool bRimRunning = false;
+	/** Set by PlayRim so the frame PlayRim was called in does not advance the rim age. */
+	bool bRimFresh = false;
 };

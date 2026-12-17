@@ -3,6 +3,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/DeliveryOrder.h"
+#include "Delivery/Presentation/CargoShotCapture.h"
 #include "Delivery/Presentation/CargoShotMotion.h"
 #include "Delivery/Presentation/CargoShotPath.h"
 #include "Delivery/Presentation/CargoShotVisualComponent.h"
@@ -61,6 +62,17 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 		AStellarSystemActor* System = World->SpawnActorDeferred<AStellarSystemActor>(AStellarSystemActor::StaticClass(), Where);
 		System->Definition = Definition;
 		System->FinishSpawning(Where);
+	}
+
+	/** Gives the target planet a sphere so it has a body radius and a capture radius. */
+	APlanet* GivePlanetABody() const
+	{
+		APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(World, TargetPlace.SystemId, TargetPlace.PlanetId);
+		if (Planet)
+		{
+			Planet->FindComponentByClass<UStaticMeshComponent>()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		}
+		return Planet;
 	}
 
 	UCargoShotComponent* Shots() const { return GameState->GetCargoShot(); }
@@ -174,11 +186,12 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 	const FLinearColor LaunchColor = FLinearColor(0.9f, 0.8f, 0.1f, 1.f);
 	const FLinearColor TrailColor = FLinearColor(0.1f, 0.5f, 0.9f, 1.f);
 	const FLinearColor ImpactColor = FLinearColor(0.2f, 1.f, 0.3f, 1.f);
+	const FLinearColor CaptureColor = FLinearColor(0.3f, 0.7f, 0.2f, 1.f);
 	static constexpr float ImpactRadiusCm = 50000.f;
 	static constexpr float StandInStraightRatio = 0.3f;
 	static constexpr float StandInHeightRatio = 0.2f;
 
-	/** Gives the gate cargo's motion the stand-in system for the launch, the trail and the impact. */
+	/** Gives the gate cargo's motion the stand-in system for the launch, the trail, the capture and the impact. */
 	void UseStandInEffects() const
 	{
 		UCargoShotMotion* Motion = GateCargo->ShotMotion;
@@ -188,6 +201,8 @@ BEGIN_DEFINE_SPEC(FShootingGateSpec, "SKKB.Delivery.ShootingGate",
 		Motion->LaunchColor = LaunchColor;
 		Motion->TrailEffect = StandInEffect;
 		Motion->TrailColor = TrailColor;
+		Motion->CaptureEffect = StandInEffect;
+		Motion->CaptureColor = CaptureColor;
 		Motion->ImpactEffect = StandInEffect;
 		Motion->ImpactColor = ImpactColor;
 		Motion->ImpactRadiusCm = ImpactRadiusCm;
@@ -1012,32 +1027,52 @@ void FShootingGateSpec::Define()
 			}
 		});
 
-		It("gives the trail the cargo's velocity over the last refresh, 0 at the first", [this]()
+		It("destroys the trail at once when the cargo lands", [this]()
 		{
 			if (!Ship || !Gate || !StandInEffect)
 			{
 				return;
 			}
 			UseStandInEffects();
-			LaunchShotAndRefresh();
 			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
 			const int32 OrderIdValue = Shots()->GetShots()[0].OrderId.Value;
 			UNiagaraComponent* Trail = Visual->GetTrail(OrderIdValue);
-			const UStaticMeshComponent* Cargo = Visual->GetMesh(OrderIdValue);
-			if (!TestNotNull(TEXT("trail"), Trail) || !TestNotNull(TEXT("cargo mesh"), Cargo))
+			if (!TestNotNull(TEXT("trail"), Trail))
 			{
 				return;
 			}
-			TestTrue(TEXT("0 at the first refresh"), FVector(SKKBNiagaraTest::VectorParam(Trail, CargoShotFxParams::Velocity)).IsNearlyZero());
-
-			constexpr float StepS = 0.1f;
-			const FVector Before = Cargo->GetComponentLocation();
-			Shots()->Advance(StepS);
+			Shots()->Advance(ShotDurationS + 0.1f);
 			Visual->Refresh();
-			const FVector Expected = (Cargo->GetComponentLocation() - Before) / StepS;
-			const FVector Written(SKKBNiagaraTest::VectorParam(Trail, CargoShotFxParams::Velocity));
-			TestTrue(TEXT("the cargo moved"), Expected.Size() > 1.0);
-			TestTrue(*FString::Printf(TEXT("velocity %s is %s"), *Written.ToString(), *Expected.ToString()), Written.Equals(Expected, 0.5));
+			TestEqual(TEXT("drawings after landing"), Visual->GetMeshCount(), 0);
+			TestNull(TEXT("no trail after landing"), Visual->GetTrail(OrderIdValue));
+			TestTrue(TEXT("the old trail is being destroyed"), Trail->IsBeingDestroyed());
+		});
+
+		It("gives the trail the trail colour, a solo drawing and the frame's real dilation", [this]()
+		{
+			if (!Ship || !Gate || !StandInEffect)
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			World->DeltaRealTimeSeconds = 1.f / 60.f;
+			World->DeltaTimeSeconds = World->DeltaRealTimeSeconds;
+			LaunchShotAndRefresh();
+			UNiagaraComponent* Trail = Visual->GetTrail(Shots()->GetShots()[0].OrderId.Value);
+			if (!TestNotNull(TEXT("trail"), Trail))
+			{
+				return;
+			}
+			TestTrue(TEXT("trail colour"), SKKBNiagaraTest::ColorParam(Trail, CargoShotFxParams::Color).Equals(TrailColor));
+			TestTrue(TEXT("trail is solo"), Trail->GetForceSolo());
+			World->GetWorldSettings()->SetTimeDilation(0.15f);
+			World->DeltaTimeSeconds = 0.15f / 60.f;
+			World->DeltaRealTimeSeconds = 1.f / 60.f;
+			Visual->Refresh();
+			TestEqual(TEXT("trail custom dilation"), Trail->GetCustomTimeDilation(), 1.f / 0.15f, 1e-3f);
+			World->GetWorldSettings()->SetTimeDilation(1.f);
 		});
 
 		It("releases the trail of a cancelled shot and plays no impact", [this]()
@@ -1083,6 +1118,60 @@ void FShootingGateSpec::Define()
 		});
 	});
 
+	Describe("cargo shot real time", [this]()
+	{
+		BeforeEach([this]()
+		{
+			if (GameState)
+			{
+				GameState->DispatchBeginPlay();
+			}
+			StandInEffect = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/Speed/NS_SpeedDust.NS_SpeedDust"));
+			TestNotNull(TEXT("stand-in effect"), StandInEffect);
+		});
+
+		It("runs the launch and the trail in real time with the shared user parameters", [this]()
+		{
+			if (!Ship || !Gate || !StandInEffect)
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			World->DeltaRealTimeSeconds = 1.f / 60.f;
+			World->DeltaTimeSeconds = World->DeltaRealTimeSeconds;
+			World->RealTimeSeconds = 10.0;
+			LaunchShotAndRefresh();
+			UNiagaraComponent* Launch = Visual->GetLastLaunch();
+			UNiagaraComponent* Trail = Visual->GetTrail(Shots()->GetShots()[0].OrderId.Value);
+			if (!TestNotNull(TEXT("launch"), Launch) || !TestNotNull(TEXT("trail"), Trail))
+			{
+				return;
+			}
+			TestTrue(TEXT("launch is solo"), Launch->GetForceSolo());
+			TestTrue(TEXT("trail is solo"), Trail->GetForceSolo());
+			TestEqual(TEXT("no camera: PixelScale 0"), SKKBNiagaraTest::FloatParam(Trail, CargoShotFxParams::PixelScale), 0.f, 1e-9f);
+			TestTrue(TEXT("no camera: CameraLocation zero"),
+				FVector(SKKBNiagaraTest::VectorParam(Trail, CargoShotFxParams::CameraLocation)).IsNearlyZero());
+			TestEqual(TEXT("ViewDistanceScale 1"), SKKBNiagaraTest::FloatParam(Trail, CargoShotFxParams::ViewDistanceScale), 1.f, 1e-6f);
+			TestEqual(TEXT("AgeS at creation"), SKKBNiagaraTest::FloatParam(Trail, CargoShotFxParams::AgeS), 0.f, 1e-4f);
+			TestEqual(TEXT("ViewDistanceScale 1 on the launch"), SKKBNiagaraTest::FloatParam(Launch, CargoShotFxParams::ViewDistanceScale), 1.f, 1e-6f);
+			TestEqual(TEXT("same custom dilation at creation"), Launch->GetCustomTimeDilation(), 1.f, 1e-4f);
+
+			// A frame under world dilation 0.15: the real delta is 1/60 s, the game delta 0.15 / 60 s.
+			World->GetWorldSettings()->SetTimeDilation(0.15f);
+			World->DeltaTimeSeconds = 0.15f / 60.f;
+			World->DeltaRealTimeSeconds = 1.f / 60.f;
+			World->RealTimeSeconds = 10.5;
+			Visual->Refresh();
+			TestEqual(TEXT("launch custom dilation"), Launch->GetCustomTimeDilation(), 1.f / 0.15f, 1e-3f);
+			TestEqual(TEXT("trail custom dilation"), Trail->GetCustomTimeDilation(), 1.f / 0.15f, 1e-3f);
+			TestEqual(TEXT("AgeS in real seconds"), SKKBNiagaraTest::FloatParam(Trail, CargoShotFxParams::AgeS), 0.5f, 1e-3f);
+			TestEqual(TEXT("AgeS on the launch"), SKKBNiagaraTest::FloatParam(Launch, CargoShotFxParams::AgeS), 0.5f, 1e-3f);
+			World->GetWorldSettings()->SetTimeDilation(1.f);
+		});
+	});
+
 	Describe("cargo shot impact", [this]()
 	{
 		BeforeEach([this]()
@@ -1111,22 +1200,25 @@ void FShootingGateSpec::Define()
 
 			TestEqual(TEXT("one impact"), Visual->GetImpactsPlayed(), 1);
 			TestEqual(TEXT("drawings after landing"), Visual->GetMeshCount(), 0);
-			TestTrue(TEXT("planet impulse played"), Planet->ImpulseShell->IsVisible());
+			TestFalse(TEXT("planet impulse not played"), Planet->ImpulseShell->IsVisible());
 			UNiagaraComponent* Impact = Visual->GetLastImpact();
 			if (TestNotNull(TEXT("impact"), Impact))
 			{
 				const float BodyRadiusCm = Planet->GetBodyRadiusCm();
 				TestTrue(TEXT("the planet has a body radius"), BodyRadiusCm > 0.f);
+				TestTrue(TEXT("owned by the planet"), Impact->GetOwner() == Planet);
 				TestTrue(TEXT("at the planet"), Impact->GetComponentLocation().Equals(Planet->GetActorLocation(), 1.e-3));
 				TestTrue(TEXT("impact colour"), SKKBNiagaraTest::ColorParam(Impact, CargoShotFxParams::Color).Equals(ImpactColor));
 				TestEqual(TEXT("start radius is the body radius"), SKKBNiagaraTest::FloatParam(Impact, CargoShotFxParams::StartRadius), BodyRadiusCm);
 				TestEqual(TEXT("radius is the fixed impact radius"), SKKBNiagaraTest::FloatParam(Impact, CargoShotFxParams::Radius), ImpactRadiusCm);
+				TestTrue(TEXT("hit direction is back along the path"),
+					FVector(SKKBNiagaraTest::VectorParam(Impact, CargoShotFxParams::HitDirection)).Equals(FVector(-1.0, 0.0, 0.0), 1e-3));
 			}
 			Visual->Refresh();
 			TestEqual(TEXT("still one impact"), Visual->GetImpactsPlayed(), 1);
 		});
 
-		It("plays the impact and planet impulse for a dual-route shot after the round ended, with no delivery", [this]()
+		It("plays the impact for a dual-route shot after the round ended, with no delivery", [this]()
 		{
 			APlanet* Planet = AStellarSystemActor::FindPlanetInWorld(World, TargetPlace.SystemId, TargetPlace.PlanetId);
 			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
@@ -1148,7 +1240,7 @@ void FShootingGateSpec::Define()
 
 			Shots()->Advance(ShotDurationS + 0.1f);
 			TestEqual(TEXT("one impact"), Visual->GetImpactsPlayed(), 1);
-			TestTrue(TEXT("planet impulse played"), Planet->ImpulseShell->IsVisible());
+			TestFalse(TEXT("planet impulse not played"), Planet->ImpulseShell->IsVisible());
 			TestEqual(TEXT("drawings after landing"), Visual->GetMeshCount(), 0);
 			TestFalse(TEXT("no delivery"), Facts.ContainsByPredicate([](const FDeliveryFact& Fact) { return Fact.Type == DeliveryTags::CargoDelivered; }));
 		});
@@ -1442,21 +1534,229 @@ void FShootingGateSpec::Define()
 		});
 	});
 
-	Describe("cargo shot assets", [this]()
+	Describe("cargo shot capture", [this]()
 	{
-		It("exposes the user parameters the visual component writes", [this]()
+		BeforeEach([this]()
 		{
-			const FNiagaraTypeDefinition Colour = FNiagaraTypeDefinition::GetColorDef();
-			const FNiagaraTypeDefinition Float = FNiagaraTypeDefinition::GetFloatDef();
-			const UNiagaraSystem* Trail = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/CargoShot/NS_CargoShotTrail.NS_CargoShotTrail"));
-			const UNiagaraSystem* Impact = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/CargoShot/NS_CargoShotImpact.NS_CargoShotImpact"));
-			TestTrue(TEXT("trail exposes User.Color"), SKKBNiagaraTest::Exposes(Trail, Colour, CargoShotFxParams::Color));
-			TestTrue(TEXT("trail exposes User.Velocity"), SKKBNiagaraTest::Exposes(Trail, FNiagaraTypeDefinition::GetVec3Def(), CargoShotFxParams::Velocity));
-			TestTrue(TEXT("impact exposes User.Color"), SKKBNiagaraTest::Exposes(Impact, Colour, CargoShotFxParams::Color));
-			TestTrue(TEXT("impact exposes User.StartRadius"), SKKBNiagaraTest::Exposes(Impact, Float, CargoShotFxParams::StartRadius));
-			TestTrue(TEXT("impact exposes User.Radius"), SKKBNiagaraTest::Exposes(Impact, Float, CargoShotFxParams::Radius));
+			if (GameState)
+			{
+				GameState->DispatchBeginPlay();
+			}
+			StandInEffect = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/Speed/NS_SpeedDust.NS_SpeedDust"));
+			TestNotNull(TEXT("stand-in effect"), StandInEffect);
 		});
 
+		It("turns the shot's timing into remaining real seconds, closing, ring angle and fade-in", [this]()
+		{
+			using namespace SKKBCargoShotCapture;
+			TestEqual(TEXT("1.2 game s at 0.15 dilation"), static_cast<float>(RemainingRealS(1.2, 0.15)), 8.f, 1e-4f);
+			TestEqual(TEXT("1.2 game s at 1"), static_cast<float>(RemainingRealS(1.2, 1.0)), 1.2f, 1e-5f);
+			TestEqual(TEXT("none left"), static_cast<float>(RemainingRealS(0.0, 0.15)), 0.f, 1e-9f);
+			TestEqual(TEXT("past arrival"), static_cast<float>(RemainingRealS(-0.1, 0.15)), 0.f, 1e-9f);
+			TestEqual(TEXT("dilation 0 counts as 1"), static_cast<float>(RemainingRealS(0.5, 0.0)), 0.5f, 1e-6f);
+			TestEqual(TEXT("closing 0.2 s out"), static_cast<float>(ClosingAt(0.2, 0.2)), 0.f, 1e-6f);
+			TestEqual(TEXT("closing 0.1 s out"), static_cast<float>(ClosingAt(0.1, 0.2)), 0.5f, 1e-6f);
+			TestEqual(TEXT("closing 0.05 s out"), static_cast<float>(ClosingAt(0.05, 0.2)), 0.75f, 1e-6f);
+			TestEqual(TEXT("closing at arrival"), static_cast<float>(ClosingAt(0.0, 0.2)), 1.f, 1e-6f);
+			TestEqual(TEXT("closing 0.3 s out"), static_cast<float>(ClosingAt(0.3, 0.2)), 0.f, 1e-6f);
+			TestEqual(TEXT("no closing window"), static_cast<float>(ClosingAt(0.3, 0.0)), 1.f, 1e-6f);
+			TestEqual(TEXT("1 s at progress 0"), static_cast<float>(RingAngleAt(0.0, 0.0, 1.0)), 30.f, 1e-5f);
+			TestEqual(TEXT("1 s at progress 1"), static_cast<float>(RingAngleAt(0.0, 1.0, 1.0)), 120.f, 1e-5f);
+			TestEqual(TEXT("1 s at progress 0.5"), static_cast<float>(RingAngleAt(0.0, 0.5, 1.0)), 75.f, 1e-5f);
+			TestEqual(TEXT("0.5 s at 0 then 0.5 s at 1"), static_cast<float>(RingAngleAt(RingAngleAt(0.0, 0.0, 0.5), 1.0, 0.5)), 75.f, 1e-5f);
+			TestEqual(TEXT("fade-in at 0"), static_cast<float>(FadeInAt(0.0, 0.6)), 0.f, 1e-6f);
+			TestEqual(TEXT("fade-in at 0.3"), static_cast<float>(FadeInAt(0.3, 0.6)), 0.5f, 1e-6f);
+			TestEqual(TEXT("fade-in at 1.0"), static_cast<float>(FadeInAt(1.0, 0.6)), 1.f, 1e-6f);
+			TestEqual(TEXT("no fade-in window"), static_cast<float>(FadeInAt(0.0, 0.0)), 1.f, 1e-6f);
+		});
+
+		It("creates one capture on the planet root with the planet radii, progress, hit direction, colour and fade-in", [this]()
+		{
+			APlanet* Planet = GivePlanetABody();
+			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			const int32 OrderIdValue = Shots()->GetShots()[0].OrderId.Value;
+			UNiagaraComponent* Capture = Visual->GetCapture(OrderIdValue);
+			if (!TestNotNull(TEXT("capture"), Capture))
+			{
+				return;
+			}
+			TestTrue(TEXT("attached to the planet root"), Capture->GetAttachParent() == Planet->GetRootComponent());
+			TestTrue(TEXT("owned by the planet"), Capture->GetOwner() == Planet);
+			TestTrue(TEXT("the planet has a body radius"), Planet->GetBodyRadiusCm() > 0.f);
+			TestEqual(TEXT("body radius"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::BodyRadius), Planet->GetBodyRadiusCm(), 1e-3f);
+			TestEqual(TEXT("capture radius"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::CaptureRadius), Planet->GetCaptureRadius(), 1e-3f);
+			TestEqual(TEXT("progress"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::Progress), Shots()->GetShots()[0].GetAlpha(), 1e-4f);
+			TestTrue(TEXT("hit direction is back along the path"),
+				FVector(SKKBNiagaraTest::VectorParam(Capture, CargoShotFxParams::HitDirection)).Equals(FVector(-1.0, 0.0, 0.0), 1e-3));
+			TestTrue(TEXT("capture colour"), SKKBNiagaraTest::ColorParam(Capture, CargoShotFxParams::Color).Equals(CaptureColor));
+			TestEqual(TEXT("fade-in"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::FadeIn), 0.6f, 1e-5f);
+		});
+
+		It("turns the lock ring by the frame's real seconds and reads the remaining time in real seconds under dilation", [this]()
+		{
+			APlanet* Planet = GivePlanetABody();
+			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			World->DeltaRealTimeSeconds = 0.5f;
+			World->DeltaTimeSeconds = 0.f;
+			LaunchShotAndRefresh();
+			const int32 OrderIdValue = Shots()->GetShots()[0].OrderId.Value;
+			UNiagaraComponent* Capture = Visual->GetCapture(OrderIdValue);
+			if (!TestNotNull(TEXT("capture"), Capture))
+			{
+				return;
+			}
+			const double Progress = SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::Progress);
+			const double StepDeg = 0.5 * (30.0 + 90.0 * Progress);
+			TestEqual(TEXT("ring angle after one refresh"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::RingAngle), static_cast<float>(StepDeg), 1e-3f);
+			Visual->Refresh();
+			TestEqual(TEXT("ring angle after two refreshes"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::RingAngle), static_cast<float>(2.0 * StepDeg), 1e-3f);
+
+			World->GetWorldSettings()->SetTimeDilation(0.15f);
+			World->DeltaTimeSeconds = 0.15f / 60.f;
+			World->DeltaRealTimeSeconds = 1.f / 60.f;
+			Shots()->Advance(0.9f);
+			Visual->Refresh();
+			TestEqual(TEXT("remaining real seconds with 0.1 game s at 0.15 dilation"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::RemainingS), static_cast<float>(0.1 / 0.15), 1e-3f);
+			TestEqual(TEXT("closing 0 before the last 0.20 s real"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::Closing), 0.f, 1e-4f);
+			Shots()->Advance(0.085f);
+			Visual->Refresh();
+			TestEqual(TEXT("remaining real seconds with 0.015 game s left"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::RemainingS), static_cast<float>(0.015 / 0.15), 1e-3f);
+			TestEqual(TEXT("closing half way"), SKKBNiagaraTest::FloatParam(Capture, CargoShotFxParams::Closing), 0.5f, 1e-3f);
+			World->GetWorldSettings()->SetTimeDilation(1.f);
+		});
+
+		It("gives two simultaneous shots their own capture and keeps the same component across refreshes", [this]()
+		{
+			APlanet* Planet = GivePlanetABody();
+			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			FOrderId FirstOrder;
+			FirstOrder.Value = 9001;
+			FOrderId SecondOrder;
+			SecondOrder.Value = 9002;
+			Shots()->Launch(FirstOrder, Ship, GateCargo, GateLocation - FVector(1000.0, 0.0, 0.0), FVector::ForwardVector, TargetPlace);
+			Shots()->Launch(SecondOrder, Ship, GateCargo, GateLocation - FVector(1000.0, 0.0, 0.0), FVector::ForwardVector, TargetPlace);
+			Visual->Refresh();
+			UNiagaraComponent* First = Visual->GetCapture(FirstOrder.Value);
+			UNiagaraComponent* Second = Visual->GetCapture(SecondOrder.Value);
+			if (!TestNotNull(TEXT("first capture"), First) || !TestNotNull(TEXT("second capture"), Second))
+			{
+				return;
+			}
+			TestTrue(TEXT("one capture per shot"), First != Second);
+			TestEqual(TEXT("two drawings"), Visual->GetMeshCount(), 2);
+			Visual->Refresh();
+			TestTrue(TEXT("same first capture after another refresh"), Visual->GetCapture(FirstOrder.Value) == First);
+			TestTrue(TEXT("same second capture after another refresh"), Visual->GetCapture(SecondOrder.Value) == Second);
+		});
+
+		It("skips the capture without a body radius or without a target planet, with no crash", [this]()
+		{
+			if (!Ship || !Gate || !StandInEffect)
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			TestNull(TEXT("no capture without a body radius"), Visual->GetCapture(Shots()->GetShots()[0].OrderId.Value));
+			TestEqual(TEXT("still drawn"), Visual->GetMeshCount(), 1);
+
+			FDeliveryPlaceRef Missing = TargetPlace;
+			Missing.PlanetId = TEXT("planet-missing");
+			FOrderId LostOrder;
+			LostOrder.Value = 9003;
+			Shots()->Launch(LostOrder, Ship, GateCargo, GateLocation, FVector::ForwardVector, Missing);
+			Visual->Refresh();
+			TestNull(TEXT("no capture without a target planet"), Visual->GetCapture(LostOrder.Value));
+			TestEqual(TEXT("both drawn"), Visual->GetMeshCount(), 2);
+		});
+
+		It("destroys the capture at once on a cancelled shot and plays no impact", [this]()
+		{
+			APlanet* Planet = GivePlanetABody();
+			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			const int32 OrderIdValue = Shots()->GetShots()[0].OrderId.Value;
+			UNiagaraComponent* Capture = Visual->GetCapture(OrderIdValue);
+			if (!TestNotNull(TEXT("capture"), Capture))
+			{
+				return;
+			}
+			Ship->OnReset.Broadcast();
+			Visual->Refresh();
+			TestEqual(TEXT("drawings after cancel"), Visual->GetMeshCount(), 0);
+			TestNull(TEXT("no capture after cancel"), Visual->GetCapture(OrderIdValue));
+			TestTrue(TEXT("the capture is being destroyed"), Capture->IsBeingDestroyed());
+			TestEqual(TEXT("no impact"), Visual->GetImpactsPlayed(), 0);
+		});
+
+		It("destroys the capture at once when the cargo lands and plays one impact", [this]()
+		{
+			APlanet* Planet = GivePlanetABody();
+			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			const int32 OrderIdValue = Shots()->GetShots()[0].OrderId.Value;
+			UNiagaraComponent* Capture = Visual->GetCapture(OrderIdValue);
+			if (!TestNotNull(TEXT("capture"), Capture))
+			{
+				return;
+			}
+			Shots()->Advance(ShotDurationS + 0.1f);
+			TestNull(TEXT("no capture after landing"), Visual->GetCapture(OrderIdValue));
+			TestTrue(TEXT("the capture is being destroyed"), Capture->IsBeingDestroyed());
+			TestEqual(TEXT("one impact"), Visual->GetImpactsPlayed(), 1);
+		});
+
+		It("destroys the capture on EndPlay", [this]()
+		{
+			APlanet* Planet = GivePlanetABody();
+			if (!Ship || !Gate || !StandInEffect || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			UseStandInEffects();
+			UCargoShotVisualComponent* Visual = GameState->GetCargoShotVisual();
+			LaunchShotAndRefresh();
+			const int32 OrderIdValue = Shots()->GetShots()[0].OrderId.Value;
+			UNiagaraComponent* Capture = Visual->GetCapture(OrderIdValue);
+			if (!TestNotNull(TEXT("capture"), Capture))
+			{
+				return;
+			}
+			static_cast<UActorComponent*>(Visual)->EndPlay(EEndPlayReason::Quit);
+			TestTrue(TEXT("the capture is being destroyed"), Capture->IsBeingDestroyed());
+			TestEqual(TEXT("drawings after EndPlay"), Visual->GetMeshCount(), 0);
+		});
+	});
+
+	Describe("cargo shot assets", [this]()
+	{
 		It("has DA_CargoShotMotion set up with the launch, the trail and the impact and non-neutral numbers", [this]()
 		{
 			const UCargoShotMotion* Motion = LoadObject<UCargoShotMotion>(nullptr, TEXT("/Game/Delivery/DA_CargoShotMotion.DA_CargoShotMotion"));
@@ -1470,6 +1770,107 @@ void FShootingGateSpec::Define()
 			TestTrue(TEXT("ImpactRadiusCm > 0"), Motion->ImpactRadiusCm > 0.f);
 			TestTrue(TEXT("LaunchStraightRatio > 0"), Motion->LaunchStraightRatio > 0.f);
 			TestTrue(TEXT("CurveHeightRatio > 0"), Motion->CurveHeightRatio > 0.f);
+		});
+
+		It("points the launch and the bubble sparkles at the gate shot systems", [this]()
+		{
+			const FNiagaraTypeDefinition Colour = FNiagaraTypeDefinition::GetColorDef();
+			const FNiagaraTypeDefinition Float = FNiagaraTypeDefinition::GetFloatDef();
+			const FNiagaraTypeDefinition Vec3 = FNiagaraTypeDefinition::GetVec3Def();
+			const UNiagaraSystem* Launch = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/GateShot/NS_GateShotLaunch.NS_GateShotLaunch"));
+			const UNiagaraSystem* Sparkle = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/GateShot/NS_GateBubbleSparkle.NS_GateBubbleSparkle"));
+			if (!TestNotNull(TEXT("NS_GateShotLaunch"), Launch) || !TestNotNull(TEXT("NS_GateBubbleSparkle"), Sparkle))
+			{
+				return;
+			}
+			TestTrue(TEXT("launch exposes User.Color"), SKKBNiagaraTest::Exposes(Launch, Colour, CargoShotFxParams::Color));
+			TestTrue(TEXT("launch exposes User.CameraLocation"), SKKBNiagaraTest::Exposes(Launch, Vec3, CargoShotFxParams::CameraLocation));
+			TestTrue(TEXT("launch exposes User.PixelScale"), SKKBNiagaraTest::Exposes(Launch, Float, CargoShotFxParams::PixelScale));
+			TestTrue(TEXT("launch exposes User.AgeS"), SKKBNiagaraTest::Exposes(Launch, Float, CargoShotFxParams::AgeS));
+			TestTrue(TEXT("launch exposes User.ViewDistanceScale"), SKKBNiagaraTest::Exposes(Launch, Float, CargoShotFxParams::ViewDistanceScale));
+			TestTrue(TEXT("sparkles expose User.AgeS"), SKKBNiagaraTest::Exposes(Sparkle, Float, SKKBGateBubbleParams::SparkleAgeS));
+			TestTrue(TEXT("sparkles expose User.RadiusCm"), SKKBNiagaraTest::Exposes(Sparkle, Float, SKKBGateBubbleParams::SparkleRadiusCm));
+			TestTrue(TEXT("sparkles expose User.PopStartS"), SKKBNiagaraTest::Exposes(Sparkle, Float, SKKBGateBubbleParams::SparklePopStartS));
+
+			const UCargoShotMotion* Motion = LoadObject<UCargoShotMotion>(nullptr, TEXT("/Game/Delivery/DA_CargoShotMotion.DA_CargoShotMotion"));
+			if (!TestNotNull(TEXT("DA_CargoShotMotion"), Motion))
+			{
+				return;
+			}
+			TestTrue(TEXT("LaunchEffect is NS_GateShotLaunch"), Motion->LaunchEffect == Launch);
+			TestTrue(TEXT("Bubble.SparkleEffect is NS_GateBubbleSparkle"), Motion->Bubble.SparkleEffect == Sparkle);
+			TestEqual(TEXT("LaunchHullRim"), Motion->LaunchHullRim, 0.4f, 1e-6f);
+		});
+
+		It("points the trail at the gate shot trail system", [this]()
+		{
+			const FNiagaraTypeDefinition Colour = FNiagaraTypeDefinition::GetColorDef();
+			const FNiagaraTypeDefinition Float = FNiagaraTypeDefinition::GetFloatDef();
+			const FNiagaraTypeDefinition Vec3 = FNiagaraTypeDefinition::GetVec3Def();
+			const UNiagaraSystem* Trail = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/GateShot/NS_GateShotTrail.NS_GateShotTrail"));
+			const UCargoShotMotion* Motion = LoadObject<UCargoShotMotion>(nullptr, TEXT("/Game/Delivery/DA_CargoShotMotion.DA_CargoShotMotion"));
+			if (!TestNotNull(TEXT("NS_GateShotTrail"), Trail) || !TestNotNull(TEXT("DA_CargoShotMotion"), Motion))
+			{
+				return;
+			}
+			TestTrue(TEXT("trail exposes User.Color"), SKKBNiagaraTest::Exposes(Trail, Colour, CargoShotFxParams::Color));
+			TestTrue(TEXT("trail exposes User.CameraLocation"), SKKBNiagaraTest::Exposes(Trail, Vec3, CargoShotFxParams::CameraLocation));
+			TestTrue(TEXT("trail exposes User.PixelScale"), SKKBNiagaraTest::Exposes(Trail, Float, CargoShotFxParams::PixelScale));
+			TestTrue(TEXT("trail exposes User.AgeS"), SKKBNiagaraTest::Exposes(Trail, Float, CargoShotFxParams::AgeS));
+			TestTrue(TEXT("TrailEffect is NS_GateShotTrail"), Motion->TrailEffect == Trail);
+			TestTrue(TEXT("TrailColor is white at 1.6"), Motion->TrailColor.Equals(FLinearColor(1.6f, 1.6f, 1.6f, 1.f)));
+		});
+
+		It("points the capture at the gate shot capture system", [this]()
+		{
+			const FNiagaraTypeDefinition Colour = FNiagaraTypeDefinition::GetColorDef();
+			const FNiagaraTypeDefinition Float = FNiagaraTypeDefinition::GetFloatDef();
+			const FNiagaraTypeDefinition Vec3 = FNiagaraTypeDefinition::GetVec3Def();
+			const UNiagaraSystem* Capture = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/GateShot/NS_GateShotCapture.NS_GateShotCapture"));
+			const UCargoShotMotion* Motion = LoadObject<UCargoShotMotion>(nullptr, TEXT("/Game/Delivery/DA_CargoShotMotion.DA_CargoShotMotion"));
+			if (!TestNotNull(TEXT("NS_GateShotCapture"), Capture) || !TestNotNull(TEXT("DA_CargoShotMotion"), Motion))
+			{
+				return;
+			}
+			TestTrue(TEXT("capture exposes User.Color"), SKKBNiagaraTest::Exposes(Capture, Colour, CargoShotFxParams::Color));
+			TestTrue(TEXT("capture exposes User.BodyRadius"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::BodyRadius));
+			TestTrue(TEXT("capture exposes User.CaptureRadius"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::CaptureRadius));
+			TestTrue(TEXT("capture exposes User.Progress"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::Progress));
+			TestTrue(TEXT("capture exposes User.Closing"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::Closing));
+			TestTrue(TEXT("capture exposes User.RemainingS"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::RemainingS));
+			TestTrue(TEXT("capture exposes User.RingAngle"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::RingAngle));
+			TestTrue(TEXT("capture exposes User.HitDirection"), SKKBNiagaraTest::Exposes(Capture, Vec3, CargoShotFxParams::HitDirection));
+			TestTrue(TEXT("capture exposes User.FadeIn"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::FadeIn));
+			TestTrue(TEXT("capture exposes User.PlanetFade"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::PlanetFade));
+			TestTrue(TEXT("capture exposes User.CameraLocation"), SKKBNiagaraTest::Exposes(Capture, Vec3, CargoShotFxParams::CameraLocation));
+			TestTrue(TEXT("capture exposes User.PixelScale"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::PixelScale));
+			TestTrue(TEXT("capture exposes User.AgeS"), SKKBNiagaraTest::Exposes(Capture, Float, CargoShotFxParams::AgeS));
+			TestTrue(TEXT("CaptureEffect is NS_GateShotCapture"), Motion->CaptureEffect == Capture);
+			TestTrue(TEXT("CaptureColor is #ffbf33"), Motion->CaptureColor.Equals(FLinearColor(1.f, 0.520996f, 0.033105f, 1.f), 1e-5f));
+			TestEqual(TEXT("CaptureClosingS"), Motion->CaptureClosingS, 0.2f, 1e-6f);
+		});
+
+		It("points the impact at the gate shot contact system", [this]()
+		{
+			const FNiagaraTypeDefinition Colour = FNiagaraTypeDefinition::GetColorDef();
+			const FNiagaraTypeDefinition Float = FNiagaraTypeDefinition::GetFloatDef();
+			const FNiagaraTypeDefinition Vec3 = FNiagaraTypeDefinition::GetVec3Def();
+			const UNiagaraSystem* Contact = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/FX/GateShot/NS_GateShotContact.NS_GateShotContact"));
+			const UCargoShotMotion* Motion = LoadObject<UCargoShotMotion>(nullptr, TEXT("/Game/Delivery/DA_CargoShotMotion.DA_CargoShotMotion"));
+			if (!TestNotNull(TEXT("NS_GateShotContact"), Contact) || !TestNotNull(TEXT("DA_CargoShotMotion"), Motion))
+			{
+				return;
+			}
+			TestTrue(TEXT("contact exposes User.Color"), SKKBNiagaraTest::Exposes(Contact, Colour, CargoShotFxParams::Color));
+			TestTrue(TEXT("contact exposes User.StartRadius"), SKKBNiagaraTest::Exposes(Contact, Float, CargoShotFxParams::StartRadius));
+			TestTrue(TEXT("contact exposes User.Radius"), SKKBNiagaraTest::Exposes(Contact, Float, CargoShotFxParams::Radius));
+			TestTrue(TEXT("contact exposes User.HitDirection"), SKKBNiagaraTest::Exposes(Contact, Vec3, CargoShotFxParams::HitDirection));
+			TestTrue(TEXT("contact exposes User.CameraLocation"), SKKBNiagaraTest::Exposes(Contact, Vec3, CargoShotFxParams::CameraLocation));
+			TestTrue(TEXT("contact exposes User.PixelScale"), SKKBNiagaraTest::Exposes(Contact, Float, CargoShotFxParams::PixelScale));
+			TestTrue(TEXT("contact exposes User.PlanetFade"), SKKBNiagaraTest::Exposes(Contact, Float, CargoShotFxParams::PlanetFade));
+			TestTrue(TEXT("ImpactEffect is NS_GateShotContact"), Motion->ImpactEffect == Contact);
+			TestTrue(TEXT("ImpactColor is #4dffa0"), Motion->ImpactColor.Equals(FLinearColor(0.074214f, 1.f, 0.351533f, 1.f), 1e-4f));
+			TestEqual(TEXT("ImpactRadiusCm"), Motion->ImpactRadiusCm, 85000.f, 1e-3f);
 		});
 	});
 }
