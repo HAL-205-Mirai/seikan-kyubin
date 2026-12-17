@@ -15,7 +15,12 @@ enum class ESKKBUISound : uint8
 	ClickDisabled,
 	ClickInvalid,
 	ViewTransition,
-	RecordStamp
+	RecordStamp,
+	PageTransition,
+	ScrollStep,
+	ScrollBoundary,
+	TabChange,
+	ValueStep
 };
 
 USTRUCT(BlueprintType)
@@ -31,6 +36,11 @@ struct SEIKANKYUBIN_API FSKKBUISounds
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ClickInvalid;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ViewTransition;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> RecordStamp;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> PageTransition;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ScrollStep;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ScrollBoundary;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> TabChange;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ValueStep;
 
 	USoundBase* Get(ESKKBUISound Event) const;
 };

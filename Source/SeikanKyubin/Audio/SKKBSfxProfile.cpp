@@ -52,6 +52,11 @@ TOptional<FSKKBCargoTypeSfx> USKKBSfxProfile::ResolveCargoSounds(FGameplayTag Ty
 	return Result;
 }
 
+bool USKKBSfxProfile::HasSeedFullGrownCue(FGameplayTag Type) const
+{
+	return Cargo.SeedFullGrown.Sound != nullptr && ResolveCargoSounds(Type).IsSet();
+}
+
 #if WITH_EDITOR
 namespace
 {

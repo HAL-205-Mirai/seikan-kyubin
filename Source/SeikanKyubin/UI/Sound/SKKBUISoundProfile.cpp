@@ -17,6 +17,11 @@ USoundBase* FSKKBUISounds::Get(ESKKBUISound Event) const
 	case ESKKBUISound::ClickInvalid: return ClickInvalid;
 	case ESKKBUISound::ViewTransition: return ViewTransition;
 	case ESKKBUISound::RecordStamp: return RecordStamp;
+	case ESKKBUISound::PageTransition: return PageTransition;
+	case ESKKBUISound::ScrollStep: return ScrollStep;
+	case ESKKBUISound::ScrollBoundary: return ScrollBoundary;
+	case ESKKBUISound::TabChange: return TabChange;
+	case ESKKBUISound::ValueStep: return ValueStep;
 	default: return nullptr;
 	}
 }
@@ -39,6 +44,10 @@ void SKKBUISound::Play(const UObject* WorldContext, ESKKBUISound Event)
 
 	USoundBase* Sound = USKKBUISoundProfile::Get().Sounds.Get(Event);
 	UE_LOG(LogSKKBUISound, Verbose, TEXT("%s: %s"), *UEnum::GetValueAsString(Event), *GetNameSafe(Sound));
+	if (Sound && Event >= ESKKBUISound::PageTransition && Sound->IsLooping())
+	{
+		return;
+	}
 	if (Sound && WorldContext)
 	{
 		UGameplayStatics::PlaySound2D(WorldContext, Sound);

@@ -142,7 +142,8 @@ void USKKBSettingLevelRowWidget::ChangeByPlayer(int32 NewValue)
 	Value = Clamped;
 	ShowValue();
 	Plate->PlayReleased();
-	SKKBUISound::Play(this, ESKKBUISound::FocusMove);
+	const USoundBase* StepSound = USKKBUISoundProfile::Get().Sounds.ValueStep;
+	SKKBUISound::Play(this, StepSound && !StepSound->IsLooping() ? ESKKBUISound::ValueStep : ESKKBUISound::FocusMove);
 	OnValueChanged.Broadcast(Value);
 }
 

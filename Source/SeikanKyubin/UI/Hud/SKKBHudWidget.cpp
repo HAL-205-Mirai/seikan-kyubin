@@ -485,7 +485,8 @@ void USKKBHudWidget::PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHu
 	{
 		FSKKBHudToastMessage Ready = MakeSpecialOrderToast(Carried, *Frame.ReadyToast);
 		Ready.bShowNow = true;
-		Ready.bPlaySound = !USKKBSfxProfile::Get().Cargo.SeedFullGrown.Sound;
+		const UCargoTypeDefinition* CargoType = Carried.GetCargoType();
+		Ready.bPlaySound = !USKKBSfxProfile::Get().HasSeedFullGrownCue(CargoType ? CargoType->TypeId : FGameplayTag());
 		PushToast(Ready);
 	}
 	if (Frame.HintToast)

@@ -111,6 +111,14 @@ private:
 	int32 PickupOrder = INDEX_NONE;
 	TArray<FGameplayTag> ToSurface;
 	TArray<FPendingDelivery> AfterContact;
+	struct FShotAudio
+	{
+		uint64 Id;
+		double PopLeftS;
+		bool bCaptured = false;
+	};
+	TMap<int32, FShotAudio> ShotsByOrder;
+	void AdvanceShots(double RealSeconds);
 	void HandleRoundEnded();
 	void HandleShotEndedUndelivered(const FCargoShot& Shot);
 	void HandleCargoReceived(const UCargoReceiverComponent& Receiver, const FVector& HitDirection);
@@ -135,6 +143,12 @@ private:
 
 	UPROPERTY(Transient)
 	FSKKBSfxLoopVoice CarryVoice;
+
+	UPROPERTY(Transient)
+	FSKKBSfxLoopVoice LeakVoice;
+
+	UPROPERTY(Transient)
+	FSKKBSfxLoopVoice FrostVoice;
 
 	/** The type whose carry slot started the voice, so the same slot ends it. */
 	FGameplayTag CarryVoiceType;

@@ -16,6 +16,7 @@
 #include "FlightShipPawn.h"
 #include "Score/SKKBScoreComponent.h"
 #include "SeparatorFog/SeparatorFogAreaActor.h"
+#include "Ship/DriftCharge/SKKBDriftCharge.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
@@ -140,6 +141,7 @@ void USKKBShipSfxComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 		Input.SpeedShare = State.SpeedShare = TopSpeedMs > 0.0 ? FMath::Clamp(static_cast<float>(Telemetry.SpeedMs / TopSpeedMs), 0.f, 1.f) : 0.f;
 		Input.bAfterburner = Telemetry.bAfterburner;
 		Input.bDrifting = Telemetry.bDrifting;
+		Input.DriftCharge = Telemetry.DriftCharge;
 		Input.bHandbrake = IsBrakeLoopWanted(Telemetry.bHandbrake, Telemetry.bDrifting, Telemetry.SpeedMs, Telemetry.Throttle, Control);
 	}
 	Input.bSliding = GetWorld() && IsSlidingAt(GetWorld()->GetTimeSeconds());
@@ -183,6 +185,33 @@ void USKKBShipSfxComponent::StepLoops(const FSKKBShipLoopInput& Input)
 	SKKB_SFX_LOOP(this, Profile, Ship, WindLoop, Voices.Wind, bView, Input.SpeedShare);
 	SKKB_SFX_LOOP(this, Profile, Ship, AfterburnerLoop, Voices.Afterburner, bView && Input.bAfterburner, 1.f);
 	SKKB_SFX_LOOP(this, Profile, Ship, DriftLoop, Voices.Drift, bView && Input.bDrifting, 1.f);
+	const float Charge = Input.bDrifting && !bBoostReleased ? Input.DriftCharge : 0.f;
+	if (bView && !bBoostReleased)
+	{
+		if (Charge > 0.f && PreviousCharge <= 0.f)
+		{
+			SKKB_SFX_PLAY(this, Profile, Ship, DriftChargeStart);
+		}
+		if (Charge <= 0.f && PreviousCharge > 0.f)
+		{
+			SKKB_SFX_PLAY(this, Profile, Ship, DriftChargeEnd);
+		}
+		const int32 Level = SKKBDriftCharge::LevelOf(Charge);
+		if (Level > SKKBDriftCharge::LevelOf(PreviousCharge))
+		{
+			if (Level == SKKBDriftCharge::HighestLevel && Profile.Ship.DriftChargeMax.Sound && !Profile.Ship.DriftChargeMax.Sound->IsLooping())
+			{
+				SKKB_SFX_PLAY(this, Profile, Ship, DriftChargeMax);
+			}
+			else
+			{
+				SKKB_SFX_PLAY_PITCH(this, Profile, Ship, DriftChargeLevelUp, Profile.Ship.BoostPitch(Level));
+			}
+		}
+	}
+	PreviousCharge = Charge;
+	bBoostReleased = false;
+	SKKB_SFX_LOOP(this, Profile, Ship, DriftChargeLoop, Voices.Charge, bView && Charge > 0.f, Charge);
 	SKKB_SFX_LOOP(this, Profile, Ship, BrakeLoop, Voices.Brake, bView && Input.bHandbrake, 1.f);
 	SKKB_SFX_LOOP(this, Profile, Contact, SlideLoop, Voices.Slide, bView && Input.bSliding, 1.f);
 	SKKB_SFX_LOOP(this, Profile, Score, ComboLowLoop, Voices.ComboLow, bView && Input.bComboLow, 1.f);
@@ -435,6 +464,7 @@ void USKKBShipSfxComponent::StopAllLoopsAtEndPlay()
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, WindLoop), Voices.Wind);
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, AfterburnerLoop), Voices.Afterburner);
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, DriftLoop), Voices.Drift);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, DriftChargeLoop), Voices.Charge);
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Ship, BrakeLoop), Voices.Brake);
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Contact, SlideLoop), Voices.Slide);
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Score, ComboLowLoop), Voices.ComboLow);
@@ -568,6 +598,7 @@ void USKKBShipSfxComponent::HandleDriftChanged(bool bDrifting)
 void USKKBShipSfxComponent::HandleDriftBoost(int32 Level)
 {
 	const USKKBSfxProfile& Profile = USKKBSfxProfile::Get();
+	bBoostReleased = true;
 	SKKB_SFX_PLAY_PITCH(this, Profile, Ship, DriftBoost, Profile.Ship.BoostPitch(Level));
 }
 

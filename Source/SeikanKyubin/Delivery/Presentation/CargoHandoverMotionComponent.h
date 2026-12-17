@@ -73,11 +73,11 @@ public:
 	/** Moves the motion on by real seconds; TickComponent calls it with the undilated frame time. */
 	void Advance(float RealDeltaS);
 	bool IsPlaying() const { return CurrentMotion != nullptr || !FlightsToSurface.IsEmpty(); }
-	/** Whether a spin is running; unlike IsPlaying, not while only a cargo is in flight. */
 	bool IsCargoRising() const;
 	bool IsPickingUp() const;
 	int32 PendingSurfaceCount() const;
 	bool HasCargoFlyingToSurface() const { return !FlightsToSurface.IsEmpty(); }
+	/** Whether a spin is running; unlike IsPlaying, not while only a cargo is in flight. */
 	bool IsSpinning() const { return CurrentMotion != nullptr; }
 	/** The last spin angle, deg: it stays at the final value after the spin ends, and is 0 before the first spin and after Cancel. */
 	float GetSpinAngleDeg() const { return LastSpinAngleDeg; }

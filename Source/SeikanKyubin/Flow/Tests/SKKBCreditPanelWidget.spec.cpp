@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 
 #include "Components/Button.h"
 #include "Components/ScrollBox.h"
@@ -103,6 +104,8 @@ void FSKKBCreditPanelWidgetSpec::Define()
 			const float End = Scroll->GetScrollOffsetOfEnd();
 			TestTrue(TEXT("scrollable content"), End > 200.f);
 
+			TArray<ESKKBUISound> Sounds;
+			const FDelegateHandle Handle = SKKBUISound::OnRequested().AddLambda([&Sounds](ESKKBUISound Event) { Sounds.Add(Event); });
 			FSKKBPadState Pad;
 			Pad.ReportAxis(EKeys::Gamepad_RightY, -1.f);
 			Panel->ScrollFromPad(Pad, 0.05f);
@@ -123,6 +126,10 @@ void FSKKBCreditPanelWidgetSpec::Define()
 			Pad.ReportAxis(EKeys::Gamepad_LeftY, -1.f);
 			Panel->ScrollFromPad(Pad, 0.05f);
 			TestEqual(TEXT("LS reaches bottom"), Scroll->GetScrollOffset(), End);
+			Panel->ScrollFromPad(Pad, 0.2f);
+			SKKBUISound::OnRequested().Remove(Handle);
+			TestEqual(TEXT("throttle and boundaries"), Sounds, TArray<ESKKBUISound>({ ESKKBUISound::ScrollStep,
+				ESKKBUISound::ScrollStep, ESKKBUISound::ScrollBoundary, ESKKBUISound::ScrollBoundary }));
 			Scroll->ReleaseSlateResources(true);
 		});
 

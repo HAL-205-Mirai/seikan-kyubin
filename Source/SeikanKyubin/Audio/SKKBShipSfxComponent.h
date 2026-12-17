@@ -29,6 +29,7 @@ struct FSKKBShipLoopInput
 	float SpeedShare = 0.f;
 	bool bAfterburner = false;
 	bool bDrifting = false;
+	float DriftCharge = 0.f;
 	/** The held drift button really slows the ship (IsBrakeLoopWanted), not just that it is held. */
 	bool bHandbrake = false;
 	bool bSliding = false;
@@ -67,6 +68,7 @@ struct FSKKBShipLoopVoices
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Wind;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Afterburner;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Drift;
+	UPROPERTY(Transient) FSKKBSfxLoopVoice Charge;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Brake;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Slide;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice ComboLow;
@@ -195,7 +197,9 @@ private:
 	/** Requests the one-shot of each state edge against the last input; the first input only records. Outside the gameplay view it records only. */
 	void StepStates(const FSKKBShipStateInput& Input);
 
-	/** Switches the eleven loops by the input; a loop outside the gameplay view is off. */
+	float PreviousCharge = 0.f;
+	bool bBoostReleased = false;
+
 	void StepLoops(const FSKKBShipLoopInput& Input);
 	void StopLoops() { StepLoops(FSKKBShipLoopInput()); }
 	bool IsSlidingAt(double NowSeconds) const;

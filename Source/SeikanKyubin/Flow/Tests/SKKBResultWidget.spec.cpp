@@ -14,6 +14,8 @@
 #include "UI/Button/SKKBButtonWidget.h"
 #include "UI/Motion/Tests/SKKBMotionProfileTestGuard.h"
 #include "UI/Palette/ThemePaletteAsset.h"
+#include "UI/Palette/ThemePaletteSettings.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 #include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -238,6 +240,52 @@ void FSKKBResultWidgetSpec::Define()
 
 	Describe("play record", [this]()
 	{
+		It("plays one stamp on reveal or late success and none on failure", [this]()
+		{
+			TGuardValue<TSoftObjectPtr<USKKBUISoundProfile>> SilentProfile(
+				GetMutableDefault<UThemePaletteSettings>()->UISoundProfile, TSoftObjectPtr<USKKBUISoundProfile>());
+			int32 Stamps = 0;
+			const auto Handle = SKKBUISound::OnRequested().AddLambda([&Stamps](ESKKBUISound Event)
+			{
+				Stamps += Event == ESKKBUISound::RecordStamp;
+			});
+			StartRecord(true);
+			RecordSubsystem->SubmitScore(10, 1);
+			CompleteOnline(0, TEXT("7Q3R4G"));
+			auto* Result = MakeResultWithRecord();
+			SetReveal(Result, 0.3f);
+			TestEqual(TEXT("still revealing"), Stamps, 0);
+			SetReveal(Result, 1.f);
+			SetReveal(Result, 1.f);
+			TestEqual(TEXT("once on reveal"), Stamps, 1);
+
+			SetReveal(Result, 0.f);
+			RecordSubsystem->ClearLastPlayRecord();
+			RecordSubsystem->SubmitScore(20, 2);
+			SetReveal(Result, 1.f);
+			TestEqual(TEXT("pending"), Stamps, 1);
+			CompleteOnline(1, TEXT("K4M9P2"));
+			TestEqual(TEXT("late success"), Stamps, 2);
+
+			SetReveal(Result, 0.f);
+			RecordSubsystem->ClearLastPlayRecord();
+			RecordSubsystem->SubmitScore(30, 3);
+			SetReveal(Result, 1.f);
+			RecordHttp->Complete(2, FSKKBRecordFakeTransport::NoConnection());
+			TestTrue(TEXT("offline"), RecordSubsystem->GetLastPlayRecord().Status == ESKKBPlayRecordStatus::Offline);
+			TestEqual(TEXT("offline success"), Stamps, 3);
+
+			SetReveal(Result, 0.f);
+			RecordSubsystem->ClearLastPlayRecord();
+			RecordSubsystem->BeginPendingRecord();
+			SetReveal(Result, 1.f);
+			AddExpectedErrorPlain(TEXT("Rejecting negative score"), EAutomationExpectedErrorFlags::Contains, 1);
+			RecordSubsystem->SubmitScore(-1, 3);
+			TestTrue(TEXT("rejected"), RecordSubsystem->GetLastPlayRecord().Status == ESKKBPlayRecordStatus::Failed);
+			TestEqual(TEXT("failed"), Stamps, 3);
+			SKKBUISound::OnRequested().Remove(Handle);
+		});
+
 		It("shows the code and the QR of a final record at the first reveal, and listens to nothing", [this]()
 		{
 			StartRecord(false);

@@ -11,6 +11,7 @@
 #include "Record/SKKBRecordSubsystem.h"
 #include "UI/Box/SKKBBox.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 #include "ViewFlowTiltBox.h"
 
 namespace
@@ -204,6 +205,7 @@ void USKKBMainMenuWidget::AdvancePageFade(float DeltaSeconds)
 	{
 		if (PageShare >= 1.f)
 		{
+			SKKBUISound::Play(this, ESKKBUISound::PageTransition);
 			Switcher_Deck->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		}
 		return;

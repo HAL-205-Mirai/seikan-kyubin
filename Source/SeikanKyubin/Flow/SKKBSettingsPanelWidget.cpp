@@ -8,6 +8,7 @@
 #include "Flight/Graphics/FlightWindowMode.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "GameRound/SKKBRoundTimeSettings.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 #include "UI/Button/SKKBButtonWidget.h"
 #include "UI/Components/SKKBSettingLevelRowWidget.h"
 #include "UI/Components/SKKBSettingRowWidget.h"
@@ -184,7 +185,7 @@ void USKKBSettingsPanelWidget::ShowTab(int32 Tab)
 void USKKBSettingsPanelWidget::MoveToTab(int32 Direction)
 {
 	const bool bKeepOnTabs = IsFocusOnTabs();
-	ShowTab(NextTab(ShownTab, Direction));
+	HandleTabChanged(NextTab(ShownTab, Direction));
 	if (!bKeepOnTabs)
 	{
 		FocusWidget(RowHitsOf(ShownTab)[0]);
@@ -221,7 +222,12 @@ void USKKBSettingsPanelWidget::ShowCurrentValues()
 
 void USKKBSettingsPanelWidget::HandleTabChanged(int32 NewIndex)
 {
+	const int32 Previous = ShownTab;
 	ShowTab(NewIndex);
+	if (ShownTab != Previous)
+	{
+		SKKBUISound::Play(this, ESKKBUISound::TabChange);
+	}
 }
 
 void USKKBSettingsPanelWidget::HandleBackClicked()

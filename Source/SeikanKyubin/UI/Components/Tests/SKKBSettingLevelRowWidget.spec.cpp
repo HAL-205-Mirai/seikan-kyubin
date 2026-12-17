@@ -4,6 +4,7 @@
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
+#include "Sound/SoundWave.h"
 #include "UI/Box/SKKBBox.h"
 #include "UI/Components/Tests/SKKBSettingLevelRowWidgetTestDouble.h"
 #include "UI/Components/Tests/SKKBSettingOptionWidgetTestDouble.h"
@@ -179,14 +180,23 @@ void FSKKBSettingLevelRowWidgetSpec::Define()
 			TestEqual(TEXT("low limit"), Row->Value, 0);
 		});
 
-		It("plays the focus move sound for a step", [this]()
+		It("uses an assigned step cue and falls back for an empty or looping cue", [this]()
 		{
 			USKKBSettingLevelRowWidgetTestDouble* Row = MakeRow();
-			const TArray<ESKKBUISound> Sounds = CaptureSoundRequests([&Row]()
+			auto* Profile = NewObject<USKKBUISoundProfile>();
+			TGuardValue<TSoftObjectPtr<USKKBUISoundProfile>> Guard(GetMutableDefault<UThemePaletteSettings>()->UISoundProfile,
+				TSoftObjectPtr<USKKBUISoundProfile>(Profile));
+			const TArray<ESKKBUISound> Sounds = CaptureSoundRequests([&]()
 			{
 				Navigate(*Row, EUINavigation::Right);
+				USoundWave* Wave = NewObject<USoundWave>();
+				Profile->Sounds.ValueStep = Wave;
+				Wave->bLooping = true;
+				Navigate(*Row, EUINavigation::Right);
+				Wave->bLooping = false;
+				Navigate(*Row, EUINavigation::Right);
 			});
-			TestEqual(TEXT("sounds"), Sounds, TArray<ESKKBUISound>({ ESKKBUISound::FocusMove }));
+			TestEqual(TEXT("sounds"), Sounds, TArray<ESKKBUISound>({ ESKKBUISound::FocusMove, ESKKBUISound::FocusMove, ESKKBUISound::ValueStep }));
 		});
 
 		It("shows the ring on the plate while the row has the focus", [this]()

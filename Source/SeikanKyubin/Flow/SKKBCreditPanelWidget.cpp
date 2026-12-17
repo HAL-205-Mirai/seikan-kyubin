@@ -5,6 +5,7 @@
 #include "Engine/LocalPlayer.h"
 #include "UI/Button/SKKBButtonWidget.h"
 #include "UI/Input/SKKBPadInputSubsystem.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 
 namespace
 {
@@ -20,6 +21,7 @@ bool USKKBCreditPanelWidget::IsBackKey(const FKey& Key)
 
 void USKKBCreditPanelWidget::OnOpened()
 {
+	ScrollCooldownS = 0.f;
 	PressedBackKey = FKey();
 	if (Scroll_Body)
 	{
@@ -52,8 +54,19 @@ void USKKBCreditPanelWidget::ScrollBy(float Delta)
 {
 	if (Scroll_Body)
 	{
-		const float Offset = FMath::Clamp(Scroll_Body->GetScrollOffset() + Delta, 0.f, Scroll_Body->GetScrollOffsetOfEnd());
+		const float Before = Scroll_Body->GetScrollOffset();
+		const float End = Scroll_Body->GetScrollOffsetOfEnd();
+		const float Offset = FMath::Clamp(Before + Delta, 0.f, End);
 		Scroll_Body->SetScrollOffset(Offset);
+		if (Offset != Before)
+		{
+			const bool bBoundary = Offset == 0.f || Offset == End;
+			if (bBoundary || ScrollCooldownS <= 0.f)
+			{
+				SKKBUISound::Play(this, bBoundary ? ESKKBUISound::ScrollBoundary : ESKKBUISound::ScrollStep);
+				ScrollCooldownS = 0.1f;
+			}
+		}
 	}
 }
 
@@ -116,10 +129,15 @@ void USKKBCreditPanelWidget::NativeTick(const FGeometry& MyGeometry, float InDel
 	{
 		ScrollFromPad(Input->GetState(), InDeltaTime);
 	}
+	else
+	{
+		ScrollCooldownS = FMath::Max(0.f, ScrollCooldownS - InDeltaTime);
+	}
 }
 
 void USKKBCreditPanelWidget::ScrollFromPad(const FSKKBPadState& Pad, float DeltaSeconds)
 {
+	ScrollCooldownS = FMath::Max(0.f, ScrollCooldownS - DeltaSeconds);
 	const float RightY = Pad.GetStick(ESKKBPadKey::RS).Y;
 	const float Axis = RightY != 0.f ? RightY : Pad.GetStick(ESKKBPadKey::LS).Y;
 	if (Axis != 0.f)

@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 
 #include "Audio/SKKBAudioSettings.h"
 #include "Blueprint/WidgetNavigation.h"
@@ -249,12 +250,19 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 		{
 			USKKBSettingsPanelWidgetTestDouble* Panel = MakePanel();
 			Panel->RunConstruct();
+			int32 Requests = 0;
+			const FDelegateHandle Handle = SKKBUISound::OnRequested().AddLambda([&Requests](ESKKBUISound Event)
+			{
+				Requests += Event == ESKKBUISound::TabChange ? 1 : 0;
+			});
 			Panel->bTabsFocused = true;
 			Panel->PressKey(EKeys::E);
 			TestEqual(TEXT("tab"), Panel->GetShownTab(), 1);
 			TestNull(TEXT("focus stays"), Panel->FocusedWidget.Get());
 			Panel->PressKey(EKeys::E, true);
 			TestEqual(TEXT("a repeat does nothing"), Panel->GetShownTab(), 1);
+			SKKBUISound::OnRequested().Remove(Handle);
+			TestEqual(TEXT("one tab change"), Requests, 1);
 		});
 	});
 
