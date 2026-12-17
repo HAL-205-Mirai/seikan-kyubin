@@ -58,6 +58,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Toast")
 	bool Push(const FSKKBHudToastMessage& Message);
 
+	void DiscardInvalidOrderToasts(const UDeliveryOrder* Carried) { Queue.DiscardInvalidOrderToasts(Carried); }
+	void SetBoundaryWarningActive(bool bActive, const FText& Text, UTexture2D* Icon);
+
 	/** A message's card has ended its fade out. */
 	UPROPERTY(BlueprintAssignable, Category = "Toast")
 	FSKKBHudToastDismissed OnDismiss;

@@ -20,12 +20,10 @@
 #include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
 #include "Stellar/Star.h"
-#include "World/WorldBoundaryActor.h"
 
 namespace
 {
 constexpr float TopSpeedRearmMargin = 0.05f;
-constexpr double BoundarySearchIntervalSeconds = 1.0;
 constexpr double BrakeLoopSpeedMarginMs = 1.0;
 }
 
@@ -159,6 +157,7 @@ void USKKBShipSfxComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	}
 	if (const ASKKBShipPawn* ShipPawn = Cast<ASKKBShipPawn>(GetOwner()))
 	{
+		Input.bNearBoundary = ShipPawn->ShouldPresentBoundaryWarning();
 		if (const ACargoRing* Ring = ShipPawn->GetCargoRing())
 		{
 			Input.bAbsorbing = Ring->IsAbsorbing();
@@ -167,7 +166,6 @@ void USKKBShipSfxComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	}
 	if (const AActor* Owner = GetOwner())
 	{
-		Input.bNearBoundary = IsShipNearBoundary(Owner->GetActorLocation());
 		Input.bInFog = IsInsideAnyFog(Owner->GetActorLocation());
 		StepFog(Input.bInFog);
 		StepGateFields(Owner->GetActorLocation(), Input.bInGameplayView);
@@ -292,35 +290,6 @@ void USKKBShipSfxComponent::StepStates(const FSKKBShipStateInput& Input)
 	{
 		SKKB_SFX_PLAY(this, Profile, Cargo, HoldFull);
 	}
-}
-
-double USKKBShipSfxComponent::DistanceToBoundaryCm(const WorldBoundaryMath::FBoundary& Boundary, const FVector& Location)
-{
-	const FVector Offset = Location - Boundary.Centre;
-	if (Boundary.Shape == EWorldBoundaryShape::Box)
-	{
-		const FVector Local = Boundary.Rotation.UnrotateVector(Offset);
-		return Boundary.Extent - FMath::Max3(FMath::Abs(Local.X), FMath::Abs(Local.Y), FMath::Abs(Local.Z));
-	}
-	return Boundary.Extent - WorldBoundaryMath::ToSphereSpace(Boundary, Offset).Size();
-}
-
-bool USKKBShipSfxComponent::IsShipNearBoundary(const FVector& ShipLocation)
-{
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return false;
-	}
-	if (!BoundaryActor.IsValid() && World->GetTimeSeconds() >= NextBoundarySearchSeconds)
-	{
-		const TCHAR* IgnoredError = nullptr;
-		BoundaryActor = AWorldBoundaryActor::FindSingle(*World, IgnoredError);
-		NextBoundarySearchSeconds = World->GetTimeSeconds() + BoundarySearchIntervalSeconds;
-	}
-	const AWorldBoundaryActor* Boundary = BoundaryActor.Get();
-	const double WarningDistanceCm = USKKBSfxProfile::Get().Contact.BoundaryWarningDistanceM * 100.0;
-	return Boundary && DistanceToBoundaryCm(Boundary->GetBoundary(), ShipLocation) <= WarningDistanceCm;
 }
 
 void USKKBShipSfxComponent::StepGateFields(const FVector& ShipLocation, bool bInGameplayView)

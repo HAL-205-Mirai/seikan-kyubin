@@ -33,6 +33,17 @@ inline FVector ToSphereSpace(const FBoundary& Boundary, const FVector& Vector)
 	return Local;
 }
 
+inline double DistanceToBoundaryCm(const FBoundary& Boundary, const FVector& Location)
+{
+	const FVector Offset = Location - Boundary.Centre;
+	if (Boundary.Shape == EWorldBoundaryShape::Box)
+	{
+		const FVector Local = Boundary.Rotation.UnrotateVector(Offset);
+		return Boundary.Extent - FMath::Max3(FMath::Abs(Local.X), FMath::Abs(Local.Y), FMath::Abs(Local.Z));
+	}
+	return Boundary.Extent - ToSphereSpace(Boundary, Offset).Size();
+}
+
 inline FVector FromSphereSpace(const FBoundary& Boundary, FVector Vector)
 {
 	if (Boundary.Shape != EWorldBoundaryShape::Spheroid) return Vector;

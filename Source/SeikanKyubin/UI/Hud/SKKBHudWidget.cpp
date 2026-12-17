@@ -12,6 +12,7 @@
 #include "Flight/Game/SKKBGameState.h"
 #include "FlightControlMath.h"
 #include "HAL/IConsoleManager.h"
+#include "UObject/ConstructorHelpers.h"
 #include "UObject/UObjectIterator.h"
 #include "GameRound/GameRoundClockComponent.h"
 #include "GameRound/SKKBGameRoundSettings.h"
@@ -82,6 +83,9 @@ USKKBHudWidget::USKKBHudWidget(const FObjectInitializer& ObjectInitializer)
 	FovBySpeed->AddKey(60.f, 100.f);
 	FovBySpeed->AddKey(100.f, 110.f);
 	FovBySpeed->AddKey(120.f, 115.f);
+	BoundaryWarningText = NSLOCTEXT("SKKBHud", "BoundaryWarning", "星系から外れています。");
+	static ConstructorHelpers::FObjectFinder<UTexture2D> WarningIcon(TEXT("/Game/UI/Hud/T_Hud_Mission_WarnSign.T_Hud_Mission_WarnSign"));
+	BoundaryWarningIcon = WarningIcon.Object;
 	SpecialOrderStartToast.bIconOwnColours = true;
 	SpecialOrderStartToast.Message = FText::FromString(TEXT("指定された惑星へ向かい、特殊な貨物を届けよう！"));
 	UpgradeToastFormat = FText::FromString(TEXT("{Name}が強化された！Lv.{Level}になった！"));
@@ -218,7 +222,7 @@ void USKKBHudWidget::HandleCargoUnlocked(const UCargoTypeDefinition& Cargo)
 
 void USKKBHudWidget::HandleToastDismissed(const FSKKBHudToastMessage& Message)
 {
-	if (RuleToasts.NoteToastDismissed(Message.Message) && MissionBar)
+	if (Message.OrderKind == ESKKBOrderToastKind::Start && RuleToasts.NoteToastDismissed(Message.Message) && MissionBar)
 	{
 		MissionBar->FlashHints();
 	}
@@ -233,16 +237,24 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		return;
 	}
-	ApplyReveal(GetRoundReveal(GetWorld() ? GetWorld()->GetGameState<ASKKBGameState>() : nullptr));
+	const ASKKBGameState* GameState = GetWorld() ? GetWorld()->GetGameState<ASKKBGameState>() : nullptr;
+	ApplyReveal(GetRoundReveal(GameState));
 	FeedShiftCards();
 	if (DestinationArrow)
 	{
 		DestinationArrow->Refresh(InDeltaTime);
 	}
 	ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(GetOwningPlayerPawn());
+	const UOrderRuleComponent* Rules = GameState ? GameState->GetOrderRules() : nullptr;
+	const UDeliveryOrder* Carried = Ship && Rules ? Rules->FindCarriedOrder(*Ship) : nullptr;
+	if (Toast)
+	{
+		Toast->DiscardInvalidOrderToasts(Carried);
+		Toast->SetBoundaryWarningActive(Ship && Ship->ShouldPresentBoundaryWarning(), BoundaryWarningText, BoundaryWarningIcon);
+	}
 	RefreshMeterTilt(Ship ? Ship->GetTelemetry().SpeedMs : 0.f);
 	FlyRewardMote(MyGeometry, Ship);
-	if (const ASKKBGameState* GameState = GetWorld() ? GetWorld()->GetGameState<ASKKBGameState>() : nullptr)
+	if (GameState)
 	{
 		if (const UGameRoundClockComponent* Clock = GameState->GetGameRoundClock(); Clock && TimeViewModel)
 		{
@@ -276,7 +288,7 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		}
 		const bool bGhostFlying = Combo && Combo->IsGhostFlying();
 		ScoreViewModel->SetScore(SKKBHudScore::ShownTarget(LastScoreDrain.Snapshot.TotalScore, ScoreViewModel->GetScore(), bGhostFlying));
-		FeedCarriedOrder(*Ship, InDeltaTime);
+		FeedCarriedOrder(Carried, InDeltaTime);
 	}
 }
 
@@ -428,7 +440,7 @@ void USKKBHudWidget::RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHu
 	}
 }
 
-void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeconds)
+void USKKBHudWidget::FeedCarriedOrder(const UDeliveryOrder* Carried, float DeltaSeconds)
 {
 	if (!OrderTicket && !MissionBar)
 	{
@@ -436,8 +448,6 @@ void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeco
 	}
 	const UWorld* World = GetWorld();
 	const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
-	const UOrderRuleComponent* OrderRules = GameState ? GameState->GetOrderRules() : nullptr;
-	const UDeliveryOrder* Carried = OrderRules ? OrderRules->FindCarriedOrder(Ship) : nullptr;
 	const FSKKBHudRuleToastFrame RuleFrame = RuleToasts.Advance(Carried, SpecialOrderStartToast.Message, DeltaSeconds);
 	if (Carried)
 	{
@@ -464,9 +474,11 @@ void USKKBHudWidget::FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeco
 	}
 }
 
-FSKKBHudToastMessage USKKBHudWidget::MakeSpecialOrderToast(const UDeliveryOrder& Order, const FText& Text) const
+FSKKBHudToastMessage USKKBHudWidget::MakeSpecialOrderToast(const UDeliveryOrder& Order, const FText& Text, ESKKBOrderToastKind Kind) const
 {
 	FSKKBHudToastMessage Message = SpecialOrderStartToast;
+	Message.SourceOrder = &Order;
+	Message.OrderKind = Kind;
 	Message.Message = Text;
 	if (const UCargoTypeDefinition* Cargo = Order.GetCargoType())
 	{
@@ -479,11 +491,11 @@ void USKKBHudWidget::PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHu
 {
 	if (Frame.StartToast)
 	{
-		RuleToasts.NoteStartToastPushed(PushToast(MakeSpecialOrderToast(Carried, *Frame.StartToast)));
+		RuleToasts.NoteStartToastPushed(PushToast(MakeSpecialOrderToast(Carried, *Frame.StartToast, ESKKBOrderToastKind::Start)));
 	}
 	if (Frame.ReadyToast)
 	{
-		FSKKBHudToastMessage Ready = MakeSpecialOrderToast(Carried, *Frame.ReadyToast);
+		FSKKBHudToastMessage Ready = MakeSpecialOrderToast(Carried, *Frame.ReadyToast, ESKKBOrderToastKind::Ready);
 		Ready.bShowNow = true;
 		const UCargoTypeDefinition* CargoType = Carried.GetCargoType();
 		Ready.bPlaySound = !USKKBSfxProfile::Get().HasSeedFullGrownCue(CargoType ? CargoType->TypeId : FGameplayTag());
@@ -491,7 +503,7 @@ void USKKBHudWidget::PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHu
 	}
 	if (Frame.HintToast)
 	{
-		PushToast(MakeSpecialOrderToast(Carried, *Frame.HintToast));
+		PushToast(MakeSpecialOrderToast(Carried, *Frame.HintToast, ESKKBOrderToastKind::Hint));
 	}
 }
 

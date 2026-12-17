@@ -101,6 +101,8 @@ public:
 	/** ResetTo the transform the ship had at BeginPlay: its spawn, where each round starts. */
 	void ResetToSpawn();
 
+	bool ShouldPresentBoundaryWarning() const;
+
 	FOnShipBoundaryImpact OnBoundaryImpact;
 
 	/** The wing tip trails and the speed lines. */
@@ -477,6 +479,8 @@ private:
 	void DeliverContacts();
 
 	void RefreshWorldBoundary();
+	UFUNCTION() void ResetBoundaryWarning();
+	bool bBoundaryWarningActive = false;
 	bool bBoundaryErrorReported = false;
 	TWeakObjectPtr<AWorldBoundaryActor> BoundaryOwner;
 	TWeakObjectPtr<UMaterialInterface> ActiveBoundaryMaterial;

@@ -1575,17 +1575,17 @@ void FSKKBSfxSpec::Define()
 		{
 			WorldBoundaryMath::FBoundary Sphere;
 			Sphere.Extent = 1000.0;
-			TestEqual(TEXT("sphere inside"), USKKBShipSfxComponent::DistanceToBoundaryCm(Sphere, FVector(900.0, 0.0, 0.0)), 100.0);
-			TestEqual(TEXT("sphere beyond"), USKKBShipSfxComponent::DistanceToBoundaryCm(Sphere, FVector(1100.0, 0.0, 0.0)), -100.0);
+			TestEqual(TEXT("sphere inside"), WorldBoundaryMath::DistanceToBoundaryCm(Sphere, FVector(900.0, 0.0, 0.0)), 100.0);
+			TestEqual(TEXT("sphere beyond"), WorldBoundaryMath::DistanceToBoundaryCm(Sphere, FVector(1100.0, 0.0, 0.0)), -100.0);
 
 			WorldBoundaryMath::FBoundary Box = Sphere;
 			Box.Shape = EWorldBoundaryShape::Box;
-			TestEqual(TEXT("box"), USKKBShipSfxComponent::DistanceToBoundaryCm(Box, FVector(900.0, 200.0, -300.0)), 100.0);
+			TestEqual(TEXT("box"), WorldBoundaryMath::DistanceToBoundaryCm(Box, FVector(900.0, 200.0, -300.0)), 100.0);
 
 			WorldBoundaryMath::FBoundary Spheroid = Sphere;
 			Spheroid.Shape = EWorldBoundaryShape::Spheroid;
 			Spheroid.Height = 500.0;
-			TestEqual(TEXT("spheroid pole"), USKKBShipSfxComponent::DistanceToBoundaryCm(Spheroid, FVector(0.0, 0.0, 400.0)), 200.0);
+			TestEqual(TEXT("spheroid pole"), WorldBoundaryMath::DistanceToBoundaryCm(Spheroid, FVector(0.0, 0.0, 400.0)), 200.0);
 		});
 
 		It("requests the impact sound at the contact point", [this]()
@@ -1598,20 +1598,36 @@ void FSKKBSfxSpec::Define()
 		It("turns the warning loop on within the warning distance and off away from it", [this]()
 		{
 			SpawnShip();
+			Ship->GetBody()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Ship/SM_SKKBShipCollision.SM_SKKBShipCollision")));
 			AWorldBoundaryActor* Boundary = World->SpawnActor<AWorldBoundaryActor>();
 			Boundary->ExtentCm = 100000.f;
-			const double WarningCm = USKKBSfxProfile::Get().Contact.BoundaryWarningDistanceM * 100.0;
-			MoveShip(FVector(Boundary->ExtentCm - WarningCm * 2.0, 0.0, 0.0));
+			Boundary->DispatchBeginPlay();
+			const auto Sample = [this, Boundary](double ClearanceM)
+			{
+				MoveShip(FVector(Boundary->ExtentCm - ClearanceM * 100.0, 0.0, 0.0));
+				static_cast<AActor*>(Ship)->Tick(0.016f);
+				Sfx()->TickForTest();
+			};
+			Sample(300);
+			ExpectIds(TEXT("delivery route"), {TEXT("Ship.EngineLoop on"), TEXT("Ship.WindLoop on")});
+			Sample(160);
+			ExpectIds(TEXT("approaching"), {});
+			Sample(150);
+			ExpectIds(TEXT("enter"), {TEXT("Contact.BoundaryWarningLoop on")});
+			Sample(149);
+			Sample(160);
+			ExpectIds(TEXT("hysteresis"), {});
+			Sample(175);
+			ExpectIds(TEXT("exit"), {TEXT("Contact.BoundaryWarningLoop off")});
+			Sample(176);
+			ExpectIds(TEXT("safe"), {});
+			Sample(100);
+			ExpectIds(TEXT("re-enter"), {TEXT("Contact.BoundaryWarningLoop on")});
+			Ship->ResetToSpawn();
+			static_cast<AActor*>(Ship)->Tick(0.016f);
 			Sfx()->TickForTest();
-			ExpectIds(TEXT("far"), {TEXT("Ship.EngineLoop on"), TEXT("Ship.WindLoop on")});
-			MoveShip(FVector(Boundary->ExtentCm - WarningCm * 0.5, 0.0, 0.0));
-			Sfx()->TickForTest();
-			ExpectIds(TEXT("near"), {TEXT("Contact.BoundaryWarningLoop on")});
-			Sfx()->TickForTest();
-			ExpectIds(TEXT("still near"), {});
-			MoveShip(FVector::ZeroVector);
-			Sfx()->TickForTest();
-			ExpectIds(TEXT("away"), {TEXT("Contact.BoundaryWarningLoop off")});
+			ExpectIds(TEXT("reset"), {TEXT("Ship.EngineLoop off"), TEXT("Ship.WindLoop off"), TEXT("Contact.BoundaryWarningLoop off"),
+				TEXT("Ship.Reset"), TEXT("Ship.EngineLoop on"), TEXT("Ship.WindLoop on")});
 		});
 
 		It("makes no warning request in a level without a boundary", [this]()

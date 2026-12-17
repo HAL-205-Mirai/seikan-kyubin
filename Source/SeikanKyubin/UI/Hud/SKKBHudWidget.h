@@ -158,6 +158,12 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Hud|Toast")
 	FSKKBHudToastMessage SpecialOrderStartToast;
 
+	UPROPERTY(EditAnywhere, Category="Hud|Boundary Warning")
+	FText BoundaryWarningText;
+
+	UPROPERTY(EditAnywhere, Category="Hud|Boundary Warning")
+	TObjectPtr<UTexture2D> BoundaryWarningIcon;
+
 	/** Pushed when an upgrade level goes up. {Name} is the upgrade's display name, {Level} the new level. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Toast")
 	FText UpgradeToastFormat;
@@ -183,7 +189,7 @@ protected:
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 
 private:
-	void FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeconds);
+	void FeedCarriedOrder(const UDeliveryOrder* Carried, float DeltaSeconds);
 	void FeedShiftCards();
 	void RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHudSound StartSound, EHudSound LandSound) const;
 	float GetRoundReveal(const ASKKBGameState* GameState) const;
@@ -191,7 +197,7 @@ private:
 	/** Flies the mote from the ship to the slot that waits for the flash, over the last FlightS before it. */
 	void FlyRewardMote(const FGeometry& MyGeometry, const ASKKBShipPawn* Ship) const;
 	void PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHudRuleToastFrame& Frame);
-	FSKKBHudToastMessage MakeSpecialOrderToast(const UDeliveryOrder& Order, const FText& Text) const;
+	FSKKBHudToastMessage MakeSpecialOrderToast(const UDeliveryOrder& Order, const FText& Text, ESKKBOrderToastKind Kind) const;
 
 	UFUNCTION()
 	void HandleToastDismissed(const FSKKBHudToastMessage& Message);

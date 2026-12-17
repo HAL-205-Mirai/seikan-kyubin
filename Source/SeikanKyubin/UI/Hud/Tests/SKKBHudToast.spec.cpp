@@ -57,6 +57,52 @@ void FSKKBHudToastSpec::Define()
 		Dismissed.Reset();
 	});
 
+	It("freezes both cards across repeated warnings without a second start or early dismissal", [this]()
+	{
+		Queue.Push(Make(TEXT("First")));
+		Queue.Push(Make(TEXT("Second")));
+		Run(2.7f);
+		if (!TestTrue(TEXT("crossfade"), Queue.GetCurrent().IsSet() && Queue.GetLeaving().IsSet())) return;
+		const float CurrentAge = Queue.GetCurrent()->AgeS;
+		const float LeavingAge = Queue.GetLeaving()->AgeS;
+		Queue.SetBoundaryWarningActive(true);
+		Queue.SetBoundaryWarningActive(true);
+		Run(30.f);
+		if (!TestTrue(TEXT("both cards held"), Queue.GetCurrent().IsSet() && Queue.GetLeaving().IsSet())) return;
+		TestEqual(TEXT("current frozen"), Queue.GetCurrent()->AgeS, CurrentAge);
+		TestEqual(TEXT("leaving frozen"), Queue.GetLeaving()->AgeS, LeavingAge);
+		TestEqual(TEXT("no dismiss"), Dismissed.Num(), 0);
+		Queue.SetBoundaryWarningActive(false);
+		Run(Step);
+		Queue.SetBoundaryWarningActive(true);
+		Run(1.f);
+		Queue.SetBoundaryWarningActive(false);
+		Run(0.6f);
+		TestEqual(TEXT("no replay"), Started.Num(), 2);
+		TestEqual(TEXT("one dismiss"), Dismissed.Num(), 1);
+		TestEqual(TEXT("second continues"), CurrentText(), FString(TEXT("Second")));
+	});
+
+	It("defers immediate messages behind a warning even when the waiting queue fills", [this]()
+	{
+		Queue.SetBoundaryWarningActive(true);
+		Run(Step);
+		for (int32 Index = 0; Index < FSKKBHudToastQueue::MaxWaiting; ++Index)
+		{
+			Queue.Push(Make(TEXT("Waiting")));
+		}
+		TestFalse(TEXT("overflow"), Queue.Push(Make(TEXT("Overflow"))));
+		FSKKBHudToastMessage Now = Make(TEXT("Now"));
+		Now.bShowNow = true;
+		Queue.Push(Now);
+		Run(1.f);
+		TestEqual(TEXT("silent"), Started.Num(), 0);
+		TestEqual(TEXT("capacity"), Queue.NumWaiting(), FSKKBHudToastQueue::MaxWaiting);
+		Queue.SetBoundaryWarningActive(false);
+		Run(Step);
+		TestEqual(TEXT("priority"), CurrentText(), FString(TEXT("Now")));
+	});
+
 	It("builds the upgrade toast from the format, the coloured name and the new level", [this]()
 	{
 		const FText Format = FText::FromString(TEXT("{Name}が強化された！Lv.{Level}になった！"));

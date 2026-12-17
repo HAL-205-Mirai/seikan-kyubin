@@ -88,7 +88,7 @@ struct SEIKANKYUBIN_API FSKKBContactSfx
 
 	/** An impact at or above this approach speed is heavy. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact", meta=(ClampMin="0", Units="m/s")) float HeavyImpactSpeedMs = 60.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact", meta=(ClampMin="0", Units="m")) float BoundaryWarningDistanceM = 500.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact", meta=(ClampMin="0", Units="m")) float BoundaryWarningDistanceM = 150.f;
 	/** The slide loop stays on this long after the last continuing contact. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact", meta=(ClampMin="0", Units="s")) float SlideReleaseSeconds = 0.15f;
 };

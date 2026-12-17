@@ -1,5 +1,7 @@
 #include "UI/Hud/SKKBHudToastQueue.h"
 
+#include "Delivery/Orders/CargoRule.h"
+#include "Delivery/Orders/DeliveryOrder.h"
 #include "UI/Hud/SKKBHudOrderMotion.h"
 
 bool FSKKBHudToastQueue::Push(const FSKKBHudToastMessage& Message)
@@ -22,9 +24,29 @@ bool FSKKBHudToastQueue::Push(const FSKKBHudToastMessage& Message)
 	return true;
 }
 
+void FSKKBHudToastQueue::DiscardInvalidOrderToasts(const UDeliveryOrder* Carried)
+{
+	const auto IsInvalid = [Carried](const FSKKBHudToastMessage& Message)
+	{
+		if (Message.OrderKind == ESKKBOrderToastKind::None) return false;
+		if (!Carried || Message.SourceOrder.Get() != Carried) return true;
+		if (Message.OrderKind == ESKKBOrderToastKind::Start) return false;
+
+		const UCargoRule* Rule = Carried->GetRule();
+		return !Rule || Rule->CanDeliver() != (Message.OrderKind == ESKKBOrderToastKind::Ready);
+	};
+
+	if (Current && IsInvalid(Current->Message)) Current.Reset();
+	if (Leaving && IsInvalid(Leaving->Message)) Leaving.Reset();
+	Waiting.RemoveAll(IsInvalid);
+	if (Waiting.IsEmpty() || !Waiting[0].bShowNow) bCutShownMessage = false;
+}
+
 FSKKBHudToastEvents FSKKBHudToastQueue::Advance(float DeltaS)
 {
 	FSKKBHudToastEvents Events;
+	if (bBoundaryWarningActive) return Events;
+
 	for (TOptional<FSKKBHudToastCard>* Card : { &Current, &Leaving })
 	{
 		if (Card->IsSet())

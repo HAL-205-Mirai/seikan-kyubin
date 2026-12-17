@@ -4,6 +4,7 @@
 #include "Delivery/Orders/DeliveryOrder.h"
 #include "Delivery/Orders/SeedRule.h"
 #include "UI/Hud/SKKBHudRuleHint.h"
+#include "UI/Hud/SKKBHudToastQueue.h"
 #include "UObject/Package.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -83,6 +84,80 @@ void FSKKBHudRuleToastsSpec::Define()
 	AfterEach([this]()
 	{
 		SeedCargo = nullptr;
+	});
+
+	It("cancels stale cards without dismissing them or losing the reward or a new identical order", [this]()
+	{
+		UDeliveryOrder* First = MakeOrder(SeedCargo);
+		UDeliveryOrder* Second = MakeOrder(SeedCargo);
+		FSKKBHudToastQueue Queue;
+		FSKKBHudToastMessage Start;
+		Start.Message = SeedStartText;
+		Start.SourceOrder = First;
+		Start.OrderKind = ESKKBOrderToastKind::Start;
+		Queue.Push(Start);
+		Queue.Advance(0.f);
+		Queue.SetBoundaryWarningActive(true);
+		Queue.Push(FSKKBHudToastMessage());
+		Start.SourceOrder = Second;
+		Queue.Push(Start);
+		Queue.DiscardInvalidOrderToasts(Second);
+		TestFalse(TEXT("old card gone"), Queue.GetCurrent().IsSet());
+		TestEqual(TEXT("reward and new order remain"), Queue.NumWaiting(), 2);
+		Queue.SetBoundaryWarningActive(false);
+		const FSKKBHudToastEvents Events = Queue.Advance(0.f);
+		TestTrue(TEXT("no false dismissal"), Events.Dismissed.IsEmpty());
+		TestTrue(TEXT("reward starts"), Queue.GetCurrent() && Queue.GetCurrent()->Message.OrderKind == ESKKBOrderToastKind::None);
+		Queue.DiscardInvalidOrderToasts(nullptr);
+		TestEqual(TEXT("cancelled order removed"), Queue.NumWaiting(), 0);
+	});
+
+	It("drops obsolete hints and clears the cut from a cancelled ready toast", [this]()
+	{
+		UDeliveryOrder* Order = MakeOrder(SeedCargo);
+		FSKKBHudToastQueue Queue;
+		Queue.Push(FSKKBHudToastMessage());
+		Queue.Advance(0.f);
+		Queue.SetBoundaryWarningActive(true);
+		FSKKBHudToastMessage Message;
+		Message.SourceOrder = Order;
+		Message.OrderKind = ESKKBOrderToastKind::Hint;
+		Queue.Push(Message);
+		ReceiveCargo(Order, 2);
+		Message.OrderKind = ESKKBOrderToastKind::Ready;
+		Message.bShowNow = true;
+		Queue.Push(Message);
+		Queue.DiscardInvalidOrderToasts(Order);
+		TestEqual(TEXT("only ready remains"), Queue.NumWaiting(), 1);
+		Queue.DiscardInvalidOrderToasts(nullptr);
+		Queue.SetBoundaryWarningActive(false);
+		Queue.Advance(0.1f);
+		TestTrue(TEXT("reward continues"), Queue.GetCurrent().IsSet() && !Queue.GetLeaving());
+		TestEqual(TEXT("nothing waiting"), Queue.NumWaiting(), 0);
+	});
+
+	It("arms the mission hint once after an interrupted start actually finishes", [this]()
+	{
+		UDeliveryOrder* Order = MakeOrder(SeedCargo);
+		FSKKBHudToastQueue Queue;
+		FSKKBHudToastMessage Start;
+		Start.Message = Advance(Order).StartToast.GetValue();
+		Start.SourceOrder = Order;
+		Start.OrderKind = ESKKBOrderToastKind::Start;
+		Toasts.NoteStartToastPushed(Queue.Push(Start));
+		Queue.Advance(0.f);
+		Queue.SetBoundaryWarningActive(true);
+		TestTrue(TEXT("held"), Queue.Advance(30.f).Dismissed.IsEmpty());
+		TestTrue(TEXT("not armed"), IsQuiet(Advance(Order, 30.f)));
+		Queue.DiscardInvalidOrderToasts(Order);
+		Queue.SetBoundaryWarningActive(false);
+		Queue.Advance(4.f);
+		const FSKKBHudToastEvents Events = Queue.Advance(1.f);
+		if (TestEqual(TEXT("one dismissal"), Events.Dismissed.Num(), 1))
+		{
+			TestTrue(TEXT("flash"), Toasts.NoteToastDismissed(Events.Dismissed[0].Message));
+		}
+		TestTrue(TEXT("no second dismissal"), Queue.Advance(1.f).Dismissed.IsEmpty());
 	});
 
 	It("shows the rule's start toast with the required count once per carried order", [this]()

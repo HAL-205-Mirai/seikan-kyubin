@@ -6,13 +6,11 @@
 #include "Audio/SKKBSfx.h"
 #include "Expressway/SKKBExpresswayRiderComponent.h"
 #include "Score/ScoreComboParams.h"
-#include "World/WorldBoundaryMath.h"
 #include "SKKBShipSfxComponent.generated.h"
 
 class AShootingGate;
 class ADeliverySite;
 class ASeparatorFogArea;
-class AWorldBoundaryActor;
 enum class EDeliverySiteDismissal : uint8;
 enum class EDeliverySitePurpose : uint8;
 enum class EGateCrossing : int8;
@@ -119,9 +117,6 @@ public:
 	/** True while the combo is open and its window has less than Fraction of its length left. */
 	static bool IsComboLow(const FSKKBScoreSnapshot& Snapshot, float Fraction);
 
-	/** Distance from Location to the boundary's surface, cm; negative beyond it. The ship's own radius is ignored. */
-	static double DistanceToBoundaryCm(const WorldBoundaryMath::FBoundary& Boundary, const FVector& Location);
-
 #if WITH_DEV_AUTOMATION_TESTS
 	void StepStatesForTest(const FSKKBShipStateInput& Input) { StepStates(Input); }
 	void StepLoopsForTest(const FSKKBShipLoopInput& Input) { StepLoops(Input); }
@@ -190,7 +185,6 @@ private:
 
 	/** Requests SnapEnter for each gate whose field the ship has just entered; a gate's first sample only records. */
 	void StepGateFields(const FVector& ShipLocation, bool bInGameplayView);
-	bool IsShipNearBoundary(const FVector& ShipLocation);
 
 	void ForgetMultiplier();
 
@@ -230,7 +224,4 @@ private:
 
 	TArray<TWeakObjectPtr<ASeparatorFogArea>> FogAreas;
 	TOptional<bool> WasInFog;
-
-	TWeakObjectPtr<AWorldBoundaryActor> BoundaryActor;
-	double NextBoundarySearchSeconds = 0.0;
 };

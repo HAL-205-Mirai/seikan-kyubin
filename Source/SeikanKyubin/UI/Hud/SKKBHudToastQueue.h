@@ -4,6 +4,15 @@
 #include "SKKBHudToastQueue.generated.h"
 
 class UTexture2D;
+class UDeliveryOrder;
+
+enum class ESKKBOrderToastKind : uint8
+{
+	None,
+	Start,
+	Hint,
+	Ready
+};
 
 /** One toast: its one line of text, how long it shows and its optional parts. */
 USTRUCT(BlueprintType)
@@ -36,6 +45,9 @@ struct SEIKANKYUBIN_API FSKKBHudToastMessage
 
 	UPROPERTY(Transient)
 	bool bPlaySound = true;
+
+	TWeakObjectPtr<const UDeliveryOrder> SourceOrder;
+	ESKKBOrderToastKind OrderKind = ESKKBOrderToastKind::None;
 };
 
 /** A message on one of the two cards. */
@@ -89,6 +101,10 @@ struct SEIKANKYUBIN_API FSKKBHudToastQueue
 	/** False when the queue is full: the message is ignored. A show now message always enters; a full queue drops its newest waiting message. */
 	bool Push(const FSKKBHudToastMessage& Message);
 
+	void DiscardInvalidOrderToasts(const UDeliveryOrder* Carried);
+	void SetBoundaryWarningActive(bool bActive) { bBoundaryWarningActive = bActive; }
+	bool IsBoundaryWarningActive() const { return bBoundaryWarningActive; }
+
 	FSKKBHudToastEvents Advance(float DeltaS);
 
 	/** The card's opacity and offset; SlideY is the distance below its place at the start of the fade in and the end of the fade out. */
@@ -100,6 +116,8 @@ struct SEIKANKYUBIN_API FSKKBHudToastQueue
 
 private:
 	void StartNext();
+
+	bool bBoundaryWarningActive = false;
 
 	UPROPERTY()
 	TArray<FSKKBHudToastMessage> Waiting;
