@@ -27,6 +27,9 @@ namespace SKKBExhaustMaterialParams
 	inline const FName WarpSaturation(TEXT("WarpSaturation"));
 	inline const FName UnitsToCm(TEXT("UnitsToCm"));
 	inline const FName DebugCoverage(TEXT("DebugCoverage"));
+	inline const FName AfterburnerMix(TEXT("AfterburnerMix"));
+	inline const FName PacketStart(TEXT("PacketStart"));
+	inline const FName PacketEnd(TEXT("PacketEnd"));
 	inline const FName CoreColour(TEXT("CoreColour"));
 	inline const FName TeethColour(TEXT("TeethColour"));
 	inline const FName DeepColour(TEXT("DeepColour"));

@@ -567,6 +567,19 @@ namespace SKKBExhaustShape
 		return Frame;
 	}
 
+	void FocusFlare(FSKKBExhaustFrame& Frame, const float Burner, const float WarpMix, const USKKBShipTuning& Tuning)
+	{
+		const float Weight = (1.f - FMath::Clamp(Burner, 0.f, 1.f)) * (1.f - FMath::Clamp(WarpMix, 0.f, 1.f));
+		const float Factor = FMath::Lerp(1.f, Tuning.ExhaustNormalFlareMult, Weight);
+		for (FSKKBExhaustPiece& Piece : Frame.Pieces)
+		{
+			if (Piece.IsCentral < 0.5f)
+			{
+				Piece.FlareSlope *= Factor;
+			}
+		}
+	}
+
 	void ApplyTurnBend(FSKKBExhaustFrame& Frame, const FVector2f& BendDeg)
 	{
 		if (BendDeg.IsZero())

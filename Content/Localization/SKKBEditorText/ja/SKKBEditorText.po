@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorText\n"
-"POT-Creation-Date: 2026-12-11 01:23\n"
-"PO-Revision-Date: 2026-12-11 01:23\n"
+"POT-Creation-Date: 2026-12-15 18:53\n"
+"PO-Revision-Date: 2026-12-15 18:53\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -153,6 +153,13 @@ msgctxt "SKKBTuningLayout,Glow"
 msgid "Glow"
 msgstr "発光"
 
+#. Key:	Exhaust
+#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(367)
+#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(367)
+msgctxt "SKKBTuningLayout,Exhaust"
+msgid "Exhaust"
+msgstr "噴射"
+
 #. Key:	WingSwing
 #. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(374)
 #: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(374)
@@ -286,9 +293,3 @@ msgctxt "SKKBTuningLayout,InvertFreeLookPitchToolTip"
 msgid "Reverses the free-look pitch input: pushing forward looks up."
 msgstr "フリールックのピッチ入力を反転します。前に倒すと上を向きます。"
 
-#. Key:	Exhaust
-#. SourceLocation:	Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(367)
-#: Source/SeikanKyubinEditor/Private/SKKBTuningLayout.cpp(367)
-msgctxt "SKKBTuningLayout,Exhaust"
-msgid "Exhaust"
-msgstr "噴射"

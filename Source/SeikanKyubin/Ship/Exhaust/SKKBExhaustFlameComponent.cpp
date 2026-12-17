@@ -321,7 +321,7 @@ void USKKBExhaustFlameComponent::SetHold(const TOptional<FSKKBExhaustLevels>& Ne
 {
 	const auto SameLevels = [](const FSKKBExhaustLevels& A, const FSKKBExhaustLevels& B)
 	{
-		return A.Step == B.Step && A.Throttle == B.Throttle && A.Burner == B.Burner
+		return A.Step == B.Step && A.Throttle == B.Throttle && A.Burner == B.Burner && A.AfterburnerMix == B.AfterburnerMix
 			&& A.WarpMix == B.WarpMix && A.WarpPhase == B.WarpPhase && A.MotionTimeS == B.MotionTimeS;
 	};
 	// Re-applying the same hold must not force another upload: only a changed hold invalidates the geometry. The
@@ -599,6 +599,7 @@ void USKKBExhaustFlameComponent::UpdateRender(const USKKBShipTuning& Tuning, con
 			Rolled.Sparkles[Index] = SparkleRoll.Sparkles[Index];
 		}
 		DrawnFrame = SKKBExhaustShape::Scale(Rolled, Levels.Throttle, Levels.Burner, Tuning);
+		SKKBExhaustShape::FocusFlare(DrawnFrame, Levels.Burner, Levels.WarpMix, Tuning);
 		AppliedTurnBendDeg = Hold.IsSet() ? FVector2f::ZeroVector : TurnBend.GetBendDeg();
 		SKKBExhaustShape::ApplyTurnBend(DrawnFrame, AppliedTurnBendDeg);
 		bUploaded = RebuildGeometry(DrawnFrame, Tuning, UnitsToCm);
@@ -608,7 +609,8 @@ void USKKBExhaustFlameComponent::UpdateRender(const USKKBShipTuning& Tuning, con
 		LastUnitsToCm = UnitsToCm;
 	}
 
-	Colours = SKKBExhaustColour::Evaluate(Levels.Throttle, Levels.Burner, Levels.WarpMix, Levels.WarpPhase, Tuning);
+	Colours = SKKBExhaustColour::Evaluate(Levels.Throttle, Levels.Burner, Levels.AfterburnerMix, Levels.WarpMix,
+		Levels.WarpPhase, Tuning);
 
 	ResizeBillboards(Tuning, UnitsToCm);
 	ApplyMaterials(DrawnFrame, Tuning, UnitsToCm);
@@ -849,6 +851,11 @@ void USKKBExhaustFlameComponent::ApplyMaterials(const FSKKBExhaustFrame& Frame, 
 		}
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::WarpBandFreq, Tuning.ExhaustWarpBandFreq);
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::WarpSaturation, Tuning.ExhaustWarpSaturation);
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::AfterburnerMix, Levels.AfterburnerMix);
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::PacketStart,
+			Piece.Packet.IsSet() ? static_cast<float>(Piece.Packet->Start) : 0.f);
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::PacketEnd,
+			Piece.Packet.IsSet() ? static_cast<float>(Piece.Packet->End) : 1.f);
 		Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::CoreColour, Colours.Core);
 		Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::TeethColour, Colours.Teeth);
 		Mid->SetVectorParameterValue(SKKBExhaustMaterialParams::DeepColour, Colours.Deep);
@@ -981,6 +988,17 @@ void USKKBExhaustFlameComponent::WriteThruster(const USKKBShipTuning& Tuning)
 	{
 		return;
 	}
+	// Exact compare: the drive's ramps clamp to exactly 0, and any level above 0 must already leave the preheat.
+	if (Levels.Throttle == 0.f && Levels.Burner == 0.f && Levels.WarpMix == 0.f)
+	{
+		const double PeriodS = FMath::Max(0.1f, Tuning.ExhaustThrusterPreheatPeriodS);
+		const float Pulse = static_cast<float>(0.5 - 0.5 * FMath::Cos(UE_DOUBLE_TWO_PI * Levels.MotionTimeS / PeriodS));
+		Thruster->SetScalarParameterValue(SKKBShipGlow::IntensityParam,
+			FMath::Lerp(Tuning.ExhaustThrusterPreheatIntensityMin, Tuning.ExhaustThrusterPreheatIntensityMax, Pulse));
+		Thruster->SetVectorParameterValue(
+			SKKBExhaustFlameComponentDetail::ThrusterColourParam, Tuning.ExhaustThrusterPreheatColour);
+		return;
+	}
 	const float Intensity = FMath::Lerp(
 		FMath::Lerp(Tuning.ExhaustThrusterIdleIntensity, Tuning.GlowThrusterIntensity, Levels.Throttle),
 		Tuning.ExhaustThrusterBurnerIntensity, Levels.Burner);
@@ -1018,19 +1036,20 @@ namespace SKKBExhaustConsoleDetail
 			});
 			return;
 		}
-		if (Args.Num() != 6)
+		if (Args.Num() != 7)
 		{
 			UE_LOG(LogSKKBShip, Warning,
-				TEXT("usage: skkb.Exhaust.Hold <step> <throttle> <burner> <warpMix> <warpPhase> <motionTimeS> | off"));
+				TEXT("usage: skkb.Exhaust.Hold <step> <throttle> <burner> <afterburnerMix> <warpMix> <warpPhase> <motionTimeS> | off"));
 			return;
 		}
 		FSKKBExhaustLevels Held;
 		Held.Step = static_cast<uint32>(FMath::Max(0, FCString::Atoi(*Args[0])));
 		Held.Throttle = FMath::Clamp(FCString::Atof(*Args[1]), 0.f, 1.f);
 		Held.Burner = FMath::Clamp(FCString::Atof(*Args[2]), 0.f, 1.f);
-		Held.WarpMix = FMath::Clamp(FCString::Atof(*Args[3]), 0.f, 1.f);
-		Held.WarpPhase = FCString::Atof(*Args[4]);
-		Held.MotionTimeS = FMath::Max(0.0, FCString::Atod(*Args[5]));
+		Held.AfterburnerMix = FMath::Clamp(FCString::Atof(*Args[3]), 0.f, 1.f);
+		Held.WarpMix = FMath::Clamp(FCString::Atof(*Args[4]), 0.f, 1.f);
+		Held.WarpPhase = FCString::Atof(*Args[5]);
+		Held.MotionTimeS = FMath::Max(0.0, FCString::Atod(*Args[6]));
 		const TOptional<FSKKBExhaustLevels> NewHold(Held);
 		ForEachExhaust(World, [&NewHold](USKKBExhaustFlameComponent& Exhaust)
 		{
@@ -1067,7 +1086,7 @@ namespace SKKBExhaustConsoleDetail
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs ConsoleHold(TEXT("skkb.Exhaust.Hold"),
-		TEXT("Holds the exhaust at a step, levels and motion time for captures: <step> <throttle> <burner> <warpMix> <warpPhase> <motionTimeS>, or off."),
+		TEXT("Holds the exhaust at a step, levels and motion time for captures: <step> <throttle> <burner> <afterburnerMix> <warpMix> <warpPhase> <motionTimeS>, or off."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Hold));
 	FAutoConsoleCommandWithWorldAndArgs ConsoleCaptureParts(TEXT("skkb.Exhaust.CaptureParts"),
 		TEXT("Shows only the masked exhaust parts: 1 flame pieces and root glow, 2 nozzle glow, 4 sparkles, 8 light."),

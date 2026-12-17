@@ -158,6 +158,40 @@ void FSKKBExhaustDriveSpec::Define()
 		TestLevel(TEXT("burner at a small boost"), Drive.GetLevels().Burner, 0.05f);
 	});
 
+	It("ramps the afterburner mix over the burner time", [this]()
+	{
+		FSKKBExhaustDrive Drive;
+		const USKKBShipTuning* Tuning = MakeDriveTuning();
+		FSKKBExhaustInput Input;
+		Input.bAfterburner = true;
+
+		Run(Drive, Input, *Tuning, { 0.1f });
+		TestLevel(TEXT("afterburner mix after 0.1 s"), Drive.GetLevels().AfterburnerMix, 0.333333f);
+
+		Run(Drive, Input, *Tuning, { 0.2f });
+		TestLevel(TEXT("afterburner mix after 0.3 s"), Drive.GetLevels().AfterburnerMix, 1.f);
+
+		Input.bAfterburner = false;
+		Run(Drive, Input, *Tuning, { 0.15f });
+		TestLevel(TEXT("afterburner mix falls with the afterburner released"), Drive.GetLevels().AfterburnerMix, 0.5f);
+
+		Run(Drive, Input, *Tuning, { 0.15f });
+		TestLevel(TEXT("afterburner mix after 0.3 s released"), Drive.GetLevels().AfterburnerMix, 0.f);
+	});
+
+	It("leaves the afterburner mix at 0 in a drift boost", [this]()
+	{
+		FSKKBExhaustDrive Drive;
+		const USKKBShipTuning* Tuning = MakeDriveTuning();
+		FSKKBExhaustInput Input;
+		Input.BoostRemaining = 1.f;
+		Input.BoostPower = 1.f;
+
+		Run(Drive, Input, *Tuning, { 0.3f });
+		TestLevel(TEXT("burner in a drift boost"), Drive.GetLevels().Burner, 1.f);
+		TestLevel(TEXT("afterburner mix in a drift boost"), Drive.GetLevels().AfterburnerMix, 0.f);
+	});
+
 	It("warps only when riding fast", [this]()
 	{
 		FSKKBExhaustDrive Drive;
@@ -333,6 +367,7 @@ void FSKKBExhaustDriveSpec::Define()
 		Drive.Advance(Input, 0.f, *Tuning);
 		TestLevel(TEXT("throttle on a zero step"), Drive.GetLevels().Throttle, Before.Throttle);
 		TestLevel(TEXT("burner on a zero step"), Drive.GetLevels().Burner, Before.Burner);
+		TestLevel(TEXT("afterburner mix on a zero step"), Drive.GetLevels().AfterburnerMix, Before.AfterburnerMix);
 		TestLevel(TEXT("warp mix on a zero step"), Drive.GetLevels().WarpMix, Before.WarpMix);
 		TestLevel(TEXT("warp phase on a zero step"), Drive.GetLevels().WarpPhase, Before.WarpPhase);
 		TestStep(TEXT("step on a zero step"), Drive.GetLevels(), static_cast<int32>(Before.Step));
@@ -431,7 +466,7 @@ void FSKKBExhaustDriveSpec::Define()
 
 		const FSKKBExhaustLevels Before = Drive.GetLevels();
 		TestTrue(TEXT("the burn is lit before the reset"),
-			Before.Throttle > 0.f && Before.Burner > 0.f && Before.WarpMix > 0.f);
+			Before.Throttle > 0.f && Before.Burner > 0.f && Before.AfterburnerMix > 0.f && Before.WarpMix > 0.f);
 		TestTrue(TEXT("the step has turned before the reset"), Before.Step > 0u);
 		TestTrue(TEXT("the warp phase has moved before the reset"), Before.WarpPhase > 0.f);
 
@@ -439,6 +474,7 @@ void FSKKBExhaustDriveSpec::Define()
 		const FSKKBExhaustLevels& Levels = Drive.GetLevels();
 		TestLevel(TEXT("throttle after the reset"), Levels.Throttle, 0.f);
 		TestLevel(TEXT("burner after the reset"), Levels.Burner, 0.f);
+		TestLevel(TEXT("afterburner mix after the reset"), Levels.AfterburnerMix, 0.f);
 		TestLevel(TEXT("warp mix after the reset"), Levels.WarpMix, 0.f);
 		TestStep(TEXT("step after the reset"), Levels, static_cast<int32>(Before.Step));
 		TestLevel(TEXT("warp phase after the reset"), Levels.WarpPhase, Before.WarpPhase);

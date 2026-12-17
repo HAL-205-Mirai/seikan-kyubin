@@ -289,7 +289,9 @@ BEGIN_DEFINE_SPEC(FSKKBExhaustComponentSpec, "SKKB.Ship.Exhaust.Component",
 	FSKKBExhaustFrame ExpectedFrame() const
 	{
 		const FSKKBExhaustLevels& Levels = Exhaust->GetLevels();
-		return SKKBExhaustShape::Scale(ExpectedRoll(), Levels.Throttle, Levels.Burner, *Numbers);
+		FSKKBExhaustFrame Frame = SKKBExhaustShape::Scale(ExpectedRoll(), Levels.Throttle, Levels.Burner, *Numbers);
+		SKKBExhaustShape::FocusFlare(Frame, Levels.Burner, Levels.WarpMix, *Numbers);
+		return Frame;
 	}
 
 	/** A copy of the positions in piece Index's section 0; empty when the piece has no section. */
@@ -429,6 +431,39 @@ BEGIN_DEFINE_SPEC(FSKKBExhaustComponentSpec, "SKKB.Ship.Exhaust.Component",
 		Exhaust->SetHold(Held);
 	}
 
+	/** The preheat's intensity: the minimum at time 0, the maximum at half a period. */
+	float ExpectedPreheatIntensity(const double MotionTimeS) const
+	{
+		const double Pulse = 0.5 - 0.5 * FMath::Cos(UE_DOUBLE_TWO_PI * MotionTimeS / Numbers->ExhaustThrusterPreheatPeriodS);
+		return FMath::Lerp(Numbers->ExhaustThrusterPreheatIntensityMin, Numbers->ExhaustThrusterPreheatIntensityMax,
+			static_cast<float>(Pulse));
+	}
+
+	/** The plate shows the preheat at MotionTimeS: the pulse's intensity and the preheat colour. */
+	void CheckThrusterPreheat(UMaterialInstanceDynamic* Thruster, const double MotionTimeS, const FString& Label)
+	{
+		TestEqual(Label + TEXT(": the preheat intensity"), Scalar(Thruster, SKKBShipGlow::IntensityParam),
+			ExpectedPreheatIntensity(MotionTimeS), 1e-4f);
+		TestTrue(Label + TEXT(": the preheat colour"),
+			SKKBExhaustComponentSpecDetail::ColoursNear(Vector(Thruster, SKKBExhaustComponentSpecDetail::ColourParam),
+				Numbers->ExhaustThrusterPreheatColour, 1e-4f));
+	}
+
+	/** The plate shows the rule above rest for Levels: idle to full by the throttle, then to the burner, the colour by OffFade. */
+	void CheckThrusterOldRule(UMaterialInstanceDynamic* Thruster, const FSKKBExhaustLevels& Levels, const FString& Label)
+	{
+		const float ExpectedIntensity = FMath::Lerp(
+			FMath::Lerp(Numbers->ExhaustThrusterIdleIntensity, Numbers->GlowThrusterIntensity, Levels.Throttle),
+			Numbers->ExhaustThrusterBurnerIntensity, Levels.Burner);
+		const FSKKBExhaustColours Colours = SKKBExhaustColour::Evaluate(Levels.Throttle, Levels.Burner,
+			Levels.AfterburnerMix, Levels.WarpMix, Levels.WarpPhase, *Numbers);
+		TestEqual(Label + TEXT(": the old rule's intensity"), Scalar(Thruster, SKKBShipGlow::IntensityParam),
+			ExpectedIntensity, 1e-4f);
+		TestTrue(Label + TEXT(": the old rule's colour"),
+			SKKBExhaustComponentSpecDetail::ColoursNear(Vector(Thruster, SKKBExhaustComponentSpecDetail::ColourParam),
+				FMath::Lerp(Numbers->ExhaustThrusterIdleColour, Colours.Thruster, Levels.OffFade()), 1e-4f));
+	}
+
 END_DEFINE_SPEC(FSKKBExhaustComponentSpec)
 
 void FSKKBExhaustComponentSpec::Define()
@@ -467,7 +502,7 @@ void FSKKBExhaustComponentSpec::Define()
 			TEXT("/Game/Ship/Scout/M_SKKBShipGlow.M_SKKBShipGlow"));
 		TestNotNull(TEXT("the glow material (Intensity and Color)"), ThrusterMaterial);
 
-		// The prototype's numbers, with the four values the brief names pinned on this test's own tuning.
+		// The prototype's numbers, with the values the brief names pinned on this test's own tuning.
 		Numbers = MakeSKKBExhaustProtoTuning();
 		if (TestNotNull(TEXT("the transient tuning"), Numbers))
 		{
@@ -476,6 +511,10 @@ void FSKKBExhaustComponentSpec::Define()
 			Numbers->ExhaustThrusterIdleIntensity = 0.2f;
 			Numbers->ExhaustThrusterBurnerIntensity = 2.5f;
 			Numbers->ExhaustThrusterIdleColour = FLinearColor(FColor(0x22, 0x60, 0x78, 255));
+			Numbers->ExhaustThrusterPreheatColour = FLinearColor(FColor(0xFF, 0xB6, 0x50, 255));
+			Numbers->ExhaustThrusterPreheatIntensityMin = 0.3f;
+			Numbers->ExhaustThrusterPreheatIntensityMax = 0.7f;
+			Numbers->ExhaustThrusterPreheatPeriodS = 2.f;
 			Numbers->ExhaustLightIntensity = 0.11f;
 			Numbers->ExhaustLightRadius = 9.5f;
 		}
@@ -876,11 +915,7 @@ void FSKKBExhaustComponentSpec::Define()
 		UMaterialInstanceDynamic* Thruster = ThrusterMid();
 		if (TestNotNull(TEXT("the thruster MID"), Thruster))
 		{
-			TestEqual(TEXT("the thruster idles"), Scalar(Thruster, SKKBShipGlow::IntensityParam),
-				Numbers->ExhaustThrusterIdleIntensity, 1e-4f);
-			TestTrue(TEXT("the thruster shows the rest colour"),
-				SKKBExhaustComponentSpecDetail::ColoursNear(Vector(Thruster, SKKBExhaustComponentSpecDetail::ColourParam),
-					Numbers->ExhaustThrusterIdleColour, 1e-4f));
+			CheckThrusterPreheat(Thruster, Exhaust->GetLevels().MotionTimeS, TEXT("the thruster preheats at rest"));
 		}
 	});
 
@@ -974,7 +1009,7 @@ void FSKKBExhaustComponentSpec::Define()
 			2.5f, 1e-4f);
 		const FSKKBExhaustLevels& Levels = Exhaust->GetLevels();
 		const FSKKBExhaustColours Colours = SKKBExhaustColour::Evaluate(Levels.Throttle, Levels.Burner,
-			Levels.WarpMix, Levels.WarpPhase, *Numbers);
+			Levels.AfterburnerMix, Levels.WarpMix, Levels.WarpPhase, *Numbers);
 		TestTrue(TEXT("full throttle shows the thruster colour"),
 			SKKBExhaustComponentSpecDetail::ColoursNear(Vector(Thruster, SKKBExhaustComponentSpecDetail::ColourParam),
 				Colours.Thruster, 1e-4f));
@@ -1012,7 +1047,7 @@ void FSKKBExhaustComponentSpec::Define()
 		// The evaluator returns linear RGB; the light stores sRGB bytes, so the round trip must stay within 8 bits.
 		const FSKKBExhaustLevels& LightLevels = Exhaust->GetLevels();
 		const FSKKBExhaustColours LightColours = SKKBExhaustColour::Evaluate(LightLevels.Throttle,
-			LightLevels.Burner, LightLevels.WarpMix, LightLevels.WarpPhase, *Numbers);
+			LightLevels.Burner, LightLevels.AfterburnerMix, LightLevels.WarpMix, LightLevels.WarpPhase, *Numbers);
 		const FColor ExpectedLight = LightColours.Light.ToFColor(true);
 		const FColor ActualLight = Light->GetLightColor().ToFColor(true);
 		TestTrue(TEXT("the light colour is the linear colour's sRGB encoding"),
@@ -1320,11 +1355,7 @@ void FSKKBExhaustComponentSpec::Define()
 		TestFalse(TEXT("the light is off"), Exhaust->GetLight()->IsVisible());
 		if (Thruster)
 		{
-			TestEqual(TEXT("the thruster is at rest"), Scalar(Thruster, SKKBShipGlow::IntensityParam),
-				Numbers->ExhaustThrusterIdleIntensity, 1e-4f);
-			TestTrue(TEXT("the thruster shows the rest colour"),
-				SKKBExhaustComponentSpecDetail::ColoursNear(Vector(Thruster, SKKBExhaustComponentSpecDetail::ColourParam),
-					Numbers->ExhaustThrusterIdleColour, 1e-4f));
+			CheckThrusterPreheat(Thruster, Exhaust->GetLevels().MotionTimeS, TEXT("the thruster is at rest"));
 		}
 	});
 
@@ -1387,11 +1418,7 @@ void FSKKBExhaustComponentSpec::Define()
 		UMaterialInstanceDynamic* Thruster = ThrusterMid();
 		if (TestNotNull(TEXT("the thruster MID"), Thruster))
 		{
-			TestEqual(TEXT("the thruster is at rest"), Scalar(Thruster, SKKBShipGlow::IntensityParam),
-				Numbers->ExhaustThrusterIdleIntensity, 1e-4f);
-			TestTrue(TEXT("the thruster shows the rest colour"),
-				SKKBExhaustComponentSpecDetail::ColoursNear(Vector(Thruster, SKKBExhaustComponentSpecDetail::ColourParam),
-					Numbers->ExhaustThrusterIdleColour, 1e-4f));
+			CheckThrusterPreheat(Thruster, Exhaust->GetLevels().MotionTimeS, TEXT("the thruster is at rest"));
 		}
 
 		// Released: the next real ticks stay dark.
@@ -1400,6 +1427,103 @@ void FSKKBExhaustComponentSpec::Define()
 		TickComponent(1.f / 60.f);
 		TestEqual(TEXT("the released trigger keeps it dark"), Exhaust->GetLevels().Throttle, 0.f, 1e-4f);
 		TestEqual(TEXT("still dark"), VisiblePieceCount(), 0);
+	});
+
+	It("preheats the thruster only at exact rest", [this]()
+	{
+		if (!Ship || !Exhaust || !Numbers)
+		{
+			return;
+		}
+		Begin();
+		UMaterialInstanceDynamic* Thruster = ThrusterMid();
+		if (!TestNotNull(TEXT("the thruster MID"), Thruster))
+		{
+			return;
+		}
+		Exhaust->ResetExhaust();
+		CheckThrusterPreheat(Thruster, Exhaust->GetLevels().MotionTimeS, TEXT("after a reset"));
+
+		HoldLevels(0, 0.f, 0.f, 0.f, 0.f, 0.75);
+		CheckThrusterPreheat(Thruster, 0.75, TEXT("a zero-level hold"));
+
+		HoldLevels(0, FLT_MIN, 0.f, 0.f, 0.f, 0.5);
+		CheckThrusterOldRule(Thruster, Exhaust->GetLevels(), TEXT("the smallest throttle"));
+		HoldLevels(0, 0.f, FLT_MIN, 0.f, 0.f, 0.5);
+		CheckThrusterOldRule(Thruster, Exhaust->GetLevels(), TEXT("the smallest burner"));
+		HoldLevels(0, 0.f, 0.f, FLT_MIN, 0.f, 0.5);
+		CheckThrusterOldRule(Thruster, Exhaust->GetLevels(), TEXT("the smallest warp mix"));
+	});
+
+	It("pulses the preheat on the motion clock", [this]()
+	{
+		if (!Ship || !Exhaust || !Numbers)
+		{
+			return;
+		}
+		Begin();
+		UMaterialInstanceDynamic* Thruster = ThrusterMid();
+		if (!TestNotNull(TEXT("the thruster MID"), Thruster))
+		{
+			return;
+		}
+		const double PeriodS = Numbers->ExhaustThrusterPreheatPeriodS;
+		const float Min = Numbers->ExhaustThrusterPreheatIntensityMin;
+		const float Max = Numbers->ExhaustThrusterPreheatIntensityMax;
+		struct FPulsePoint
+		{
+			const TCHAR* Label;
+			double MotionTimeS;
+			float Expected;
+		};
+		const FPulsePoint Points[] =
+		{
+			{ TEXT("time 0 is the minimum"), 0.0, Min },
+			{ TEXT("a quarter period is the middle"), PeriodS * 0.25, (Min + Max) * 0.5f },
+			{ TEXT("half a period is the maximum"), PeriodS * 0.5, Max },
+			{ TEXT("a full period is the minimum again"), PeriodS, Min },
+		};
+		for (const FPulsePoint& Point : Points)
+		{
+			HoldLevels(0, 0.f, 0.f, 0.f, 0.f, Point.MotionTimeS);
+			TestEqual(Point.Label, Scalar(Thruster, SKKBShipGlow::IntensityParam), Point.Expected, 1e-4f);
+		}
+	});
+
+	It("leaves the preheat until the flame has run down", [this]()
+	{
+		if (!Ship || !Exhaust || !Numbers)
+		{
+			return;
+		}
+		Begin();
+		Run(MakeInput(1.f), 1.f / 30.f, 1.f);
+		UMaterialInstanceDynamic* Thruster = ThrusterMid();
+		if (!TestNotNull(TEXT("the thruster MID"), Thruster))
+		{
+			return;
+		}
+		TestEqual(TEXT("the flame is at full throttle"), Exhaust->GetLevels().Throttle, 1.f, 1e-4f);
+
+		int32 RunDownFrames = 0;
+		bool bReachedRest = false;
+		for (int32 Frame = 0; Frame < 120 && !bReachedRest; ++Frame)
+		{
+			Step(MakeInput(0.f), 1.f / 30.f);
+			const FSKKBExhaustLevels& Levels = Exhaust->GetLevels();
+			if (Levels.Throttle > 0.f)
+			{
+				++RunDownFrames;
+				CheckThrusterOldRule(Thruster, Levels, FString::Printf(TEXT("run-down frame %d"), Frame));
+			}
+			else
+			{
+				bReachedRest = true;
+				CheckThrusterPreheat(Thruster, Levels.MotionTimeS, TEXT("the first frame at level 0"));
+			}
+		}
+		TestTrue(TEXT("the throttle ran down to exactly 0"), bReachedRest);
+		TestTrue(TEXT("the run-down took several frames"), RunDownFrames > 1);
 	});
 
 	It("resumes a held flame after a reset", [this]()
@@ -1453,8 +1577,8 @@ void FSKKBExhaustComponentSpec::Define()
 		if (TestNotNull(TEXT("the thruster MID"), Thruster))
 		{
 			const FSKKBExhaustLevels& Levels = Exhaust->GetLevels();
-			const FSKKBExhaustColours Held = SKKBExhaustColour::Evaluate(Levels.Throttle, Levels.Burner, Levels.WarpMix,
-				Levels.WarpPhase, *Numbers);
+			const FSKKBExhaustColours Held = SKKBExhaustColour::Evaluate(Levels.Throttle, Levels.Burner,
+				Levels.AfterburnerMix, Levels.WarpMix, Levels.WarpPhase, *Numbers);
 			TestTrue(TEXT("the thruster colour matches the held levels"),
 				SKKBExhaustComponentSpecDetail::ColoursNear(Vector(Thruster, SKKBExhaustComponentSpecDetail::ColourParam),
 					FMath::Lerp(Numbers->ExhaustThrusterIdleColour, Held.Thruster, Levels.OffFade()), 1e-4f));
@@ -1714,7 +1838,7 @@ void FSKKBExhaustComponentSpec::Define()
 		TestEqual(TEXT("the same call shows the new value"), Scalar(Thruster, SKKBShipGlow::IntensityParam), 1.6f, 1e-4f);
 		const FSKKBExhaustLevels& Levels = Exhaust->GetLevels();
 		const FSKKBExhaustColours Colours = SKKBExhaustColour::Evaluate(Levels.Throttle, Levels.Burner,
-			Levels.WarpMix, Levels.WarpPhase, *Numbers);
+			Levels.AfterburnerMix, Levels.WarpMix, Levels.WarpPhase, *Numbers);
 		TestTrue(TEXT("and the exhaust rule's colour"),
 			SKKBExhaustComponentSpecDetail::ColoursNear(Vector(Thruster, SKKBExhaustComponentSpecDetail::ColourParam),
 				Colours.Thruster, 1e-4f));
@@ -1739,7 +1863,7 @@ void FSKKBExhaustComponentSpec::Define()
 			Numbers->GlowThrusterIntensity, 1e-4f);
 		const FSKKBExhaustLevels& NewLevels = Exhaust->GetLevels();
 		const FSKKBExhaustColours NewColours = SKKBExhaustColour::Evaluate(NewLevels.Throttle, NewLevels.Burner,
-			NewLevels.WarpMix, NewLevels.WarpPhase, *Numbers);
+			NewLevels.AfterburnerMix, NewLevels.WarpMix, NewLevels.WarpPhase, *Numbers);
 		TestTrue(TEXT("and the new MID gets the colour"),
 			SKKBExhaustComponentSpecDetail::ColoursNear(Vector(NewThruster, SKKBExhaustComponentSpecDetail::ColourParam),
 				NewColours.Thruster, 1e-4f));
@@ -1833,6 +1957,39 @@ void FSKKBExhaustComponentSpec::Define()
 		TestEqual(TEXT("the live input is back"), Exhaust->GetLevels().Throttle, 0.22f, 1e-3f);
 	});
 
+	It("writes the burner mix and each piece's packet span to the piece materials", [this]()
+	{
+		if (!Ship || !Exhaust || !Numbers)
+		{
+			return;
+		}
+		Begin();
+		FSKKBExhaustLevels Held;
+		Held.Throttle = 1.f;
+		Held.Burner = 1.f;
+		Held.AfterburnerMix = 0.6f;
+		Held.MotionTimeS = 1.0;
+		Exhaust->SetHold(Held);
+
+		const FSKKBExhaustFrame Expected = ExpectedFrame();
+		int32 PiecesWithPacket = 0;
+		for (int32 Index = 0; Index < SKKBExhaustShape::PieceCount; ++Index)
+		{
+			const FSKKBExhaustPiece& Piece = Expected.Pieces[Index];
+			const FString Label = FString::Printf(TEXT("piece %d"), Index);
+			TestEqual(Label + TEXT(": the burner mix"),
+				Scalar(PieceMid(Index), SKKBExhaustMaterialParams::AfterburnerMix), 0.6f, 1e-6f);
+			TestEqual(Label + TEXT(": the packet start"), Scalar(PieceMid(Index), SKKBExhaustMaterialParams::PacketStart),
+				Piece.Packet.IsSet() ? static_cast<float>(Piece.Packet->Start) : 0.f, 1e-6f);
+			TestEqual(Label + TEXT(": the packet end"), Scalar(PieceMid(Index), SKKBExhaustMaterialParams::PacketEnd),
+				Piece.Packet.IsSet() ? static_cast<float>(Piece.Packet->End) : 1.f, 1e-6f);
+			PiecesWithPacket += Piece.Packet.IsSet() ? 1 : 0;
+		}
+		TestTrue(TEXT("the held frame has detached packets, so the check is not trivial"), PiecesWithPacket > 0);
+		TestTrue(TEXT("the central piece has no packet, so it keeps the whole span"),
+			!Expected.Pieces[0].Packet.IsSet());
+	});
+
 	It("draws the held motion time", [this]()
 	{
 		if (!Ship || !Exhaust || !Numbers)
@@ -1846,8 +2003,9 @@ void FSKKBExhaustComponentSpec::Define()
 		for (int32 TimeIndex = 0; TimeIndex < 2; ++TimeIndex)
 		{
 			HoldLevels(0, 1.f, 0.f, 0.f, 0.f, TimesS[TimeIndex]);
-			const FSKKBExhaustFrame Expected = SKKBExhaustShape::Scale(
+			FSKKBExhaustFrame Expected = SKKBExhaustShape::Scale(
 				SKKBExhaustShape::LifecycleRoll(TimesS[TimeIndex]), 1.f, 0.f, *Numbers);
+			SKKBExhaustShape::FocusFlare(Expected, 0.f, 0.f, *Numbers);
 			for (int32 SampleIndex = 0; SampleIndex < 2; ++SampleIndex)
 			{
 				const int32 PieceIndex = SampledPieces[SampleIndex];

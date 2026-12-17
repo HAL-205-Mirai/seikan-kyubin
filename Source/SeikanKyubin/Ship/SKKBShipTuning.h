@@ -188,7 +188,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Model Motion")
 	float DishYawSpeedDegS;
 
-	/** Glow: the thruster's brightness at full throttle; at rest and at afterburner it follows ExhaustThrusterIdleIntensity and ExhaustThrusterBurnerIntensity. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
+	/** Glow: the thruster's brightness at full throttle; just above rest and at afterburner it follows ExhaustThrusterIdleIntensity and ExhaustThrusterBurnerIntensity, and at full rest the preheat fields. In play it is written into the material instance's Intensity (the instance's own Intensity is only the editor preview). 0 = off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Glow", meta = (ClampMin = "0"))
 	float GlowThrusterIntensity;
 
@@ -228,7 +228,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustWarpMinSpeedMs;
 
-	/** Exhaust: how often the flame's shape is re-rolled, Hz, 1-120. */
+	/** Exhaust: how often the burner sparkles are re-rolled, Hz, 1-120. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "1", ClampMax = "120"))
 	float ExhaustRerollHz;
 
@@ -251,6 +251,10 @@ public:
 	/** Exhaust: how steeply the flame flares outward from the nozzle. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustFlareSlope;
+
+	/** Exhaust: the flare multiplier of the outer flame pieces in normal flight, x. It returns to 1 as the burner or the warp rainbow comes in. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0", ClampMax = "1"))
+	float ExhaustNormalFlareMult;
 
 	/** Exhaust: the flame's radial wall thickness at the root, in nozzle units: lengths where the nozzle's outer diameter is 2.12. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
@@ -360,17 +364,33 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustNozzleGlowRadius;
 
-	/** Exhaust: the thruster plate's colour at rest. */
+	/** Exhaust: the thruster plate's colour just above rest; it fades to the flame colour as the flame grows. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
 	FLinearColor ExhaustThrusterIdleColour;
 
-	/** Exhaust: the thruster plate's brightness at rest; full throttle uses GlowThrusterIntensity. */
+	/** Exhaust: the thruster plate's brightness just above rest; full throttle uses GlowThrusterIntensity. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustThrusterIdleIntensity;
 
 	/** Exhaust: the thruster plate's brightness at afterburner. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
 	float ExhaustThrusterBurnerIntensity;
+
+	/** Exhaust: the thruster plate's colour while the engine is fully at rest (no throttle, burner or warp); it pulses between ExhaustThrusterPreheatIntensityMin and ExhaustThrusterPreheatIntensityMax. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust")
+	FLinearColor ExhaustThrusterPreheatColour;
+
+	/** Exhaust: the thruster plate's lowest brightness in the preheat pulse. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustThrusterPreheatIntensityMin;
+
+	/** Exhaust: the thruster plate's highest brightness in the preheat pulse. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))
+	float ExhaustThrusterPreheatIntensityMax;
+
+	/** Exhaust: how long the preheat pulse takes to cycle once, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0.1"))
+	float ExhaustThrusterPreheatPeriodS;
 
 	/** Exhaust: the exhaust light's brightness at full thrust, cd, matched to the approved look in the game view; 0 turns the light off. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ship|Exhaust", meta = (ClampMin = "0"))

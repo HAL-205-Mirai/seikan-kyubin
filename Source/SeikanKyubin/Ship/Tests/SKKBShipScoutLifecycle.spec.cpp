@@ -117,12 +117,13 @@ BEGIN_DEFINE_SPEC(FSKKBShipScoutLifecycleSpec, "SKKB.Ship.ScoutLifecycle",
 			}
 			if (bAfterBeginPlay && Slot.SlotName == FName(TEXT("M_Thruster")))
 			{
-				TestEqual(*FString::Printf(TEXT("%s: %s's exhaust rest intensity"), When, *Name),
-					Material->K2_GetScalarParameterValue(SKKBShipGlow::IntensityParam),
-					Numbers.ExhaustThrusterIdleIntensity, 1e-4f);
+				const float RestIntensity = Material->K2_GetScalarParameterValue(SKKBShipGlow::IntensityParam);
+				TestTrue(*FString::Printf(TEXT("%s: %s's exhaust rest intensity is inside the preheat pulse"), When, *Name),
+					RestIntensity >= Numbers.ExhaustThrusterPreheatIntensityMin - 1e-4f
+					&& RestIntensity <= Numbers.ExhaustThrusterPreheatIntensityMax + 1e-4f);
 				const FLinearColor Colour = Material->K2_GetVectorParameterValue(TEXT("Color"));
 				TestTrue(*FString::Printf(TEXT("%s: %s's exhaust rest colour"), When, *Name),
-					Colour.Equals(Numbers.ExhaustThrusterIdleColour, 1e-4f));
+					Colour.Equals(Numbers.ExhaustThrusterPreheatColour, 1e-4f));
 				continue;
 			}
 			TestEqual(*FString::Printf(TEXT("%s: %s's intensity"), When, *Name),

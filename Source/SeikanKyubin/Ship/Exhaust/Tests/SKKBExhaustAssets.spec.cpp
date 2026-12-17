@@ -312,6 +312,9 @@ void FSKKBExhaustAssetsSpec::Define()
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::WarpSaturation, false },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::UnitsToCm, false },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::DebugCoverage, false },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::AfterburnerMix, false },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::PacketStart, false },
+			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::PacketEnd, false },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::CoreColour, true },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::TeethColour, true },
 			{ TEXT("M_SKKBExhaustFlame"), SKKBExhaustMaterialParams::DeepColour, true },
@@ -418,6 +421,20 @@ void FSKKBExhaustAssetsSpec::Define()
 		TestTrue(TEXT("Thickness reads UV1's G channel"),
 			SKKBExhaustAssetsSpecUvInput(*FlameCustom, TEXT("Thickness"), 1, 1));
 		TestTrue(TEXT("Spike reads UV2's R channel"), SKKBExhaustAssetsSpecUvInput(*FlameCustom, TEXT("Spike"), 2, 0));
+		TestTrue(TEXT("Displacement reads UV2's G channel"),
+			SKKBExhaustAssetsSpecUvInput(*FlameCustom, TEXT("Displacement"), 2, 1));
+		TestTrue(TEXT("the flame's Custom code passes Displacement to the shader"),
+			FlameCustom->Code.Contains(TEXT("Spike, Displacement,")));
+		for (const TCHAR* BurnerInputName : { TEXT("AfterburnerMix"), TEXT("PacketStart"), TEXT("PacketEnd") })
+		{
+			const FCustomInput* Input = SKKBExhaustAssetsSpecInput(*FlameCustom, FName(BurnerInputName));
+			const UMaterialExpressionScalarParameter* Parameter =
+				Input ? Cast<UMaterialExpressionScalarParameter>(Input->Input.Expression) : nullptr;
+			TestTrue(*FString::Printf(TEXT("%s reads the scalar parameter of that name"), BurnerInputName),
+				Parameter != nullptr && Parameter->ParameterName == FName(BurnerInputName));
+		}
+		TestTrue(TEXT("the flame's Custom code passes the burner mix and the packet span to the shader"),
+			FlameCustom->Code.Contains(TEXT("DebugCoverage, AfterburnerMix, PacketStart, PacketEnd,")));
 
 		// A swap of CoreColour and DeepColour must fail the by-name check: run the same predicate on a transient Custom
 		// node whose two inputs exchange their source expressions. Nothing is saved: the asset graph is only read.

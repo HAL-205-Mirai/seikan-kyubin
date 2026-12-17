@@ -88,18 +88,26 @@ float3 SKKBWarpSlot(float H, float UiScale, float Val, float WarpSaturation)
 
 // ---------------------------------------------------------------- the flame pieces (candidateH.js:357, the flame block; main at :415)
 
+// The translucent core (exhaust prototype shaders.ts:92-120): a wider white transition, a see-through white end
+// and a lighter central piece, so the core reads as a volume instead of an opaque white shape.
+static const float SKKBExhaustCoreTransitionWidth = 2.5;
+static const float SKKBExhaustCoreOpacity = 0.55;
+static const float SKKBExhaustCentralOpacity = 0.80;
+// Scales the alpha of every blended exhaust layer (flame pieces, root glow, sparkles), so the scene shows through.
+static const float SKKBExhaustOverallOpacity = 0.80;
+
 /**
  * One flame piece's pixel, from the flame shape's interpolated vertices: UV0 = (u, s), UV1 = (alpha, thickness),
- * UV2.x = spike. NormalWS and CameraVectorWS stand in for the prototype's view-space N and V (the dot is
+ * UV2 = (spike, flow displacement). NormalWS and CameraVectorWS stand in for the prototype's view-space N and V (the dot is
  * frame-independent); ViewDistanceCm / UnitsToCm is the prototype's view distance in raw GLB metres.
  * Returns straight colour and alpha, and alpha 0 where the prototype discarded.
  */
-float4 SKKBExhaustFlame(float U, float S, float Alpha, float Thickness, float Spike,
+float4 SKKBExhaustFlame(float U, float S, float Alpha, float Thickness, float Spike, float Displacement,
 	float3 NormalWS, float3 CameraVectorWS, float ViewDistanceCm,
 	float IsCentral, float Seed, float SkirtIndex, float TeethAmp, float PieceFade, float Intensity,
 	float ThickWhiteThresh, float EdgeSoftness, float TailOpacity,
 	float WarpMix, float WarpPhase, float WarpBandFreq, float WarpSaturation,
-	float UnitsToCm, float DebugCoverage,
+	float UnitsToCm, float DebugCoverage, float AfterburnerMix, float PacketStart, float PacketEnd,
 	float3 CoreColour, float3 TeethColour, float3 DeepColour)
 {
 	// Near-camera soft fade (candidateH.js:417, the flame block): protects close rear inspection. At chase
@@ -118,9 +126,11 @@ float4 SKKBExhaustFlame(float U, float S, float Alpha, float Thickness, float Sp
 	const float2 SeedB = float2(Seed * 29.17 + 4.1, Seed * 13.73 + 5.7);
 
 	// Seamless coordinate along the skirt hem: s on a skirt piece, the periodic angle on the central clump.
-	const float2 HemCoord = IsCentral > 0.5
+	float2 HemCoord = IsCentral > 0.5
 		? float2(cos(Alpha), sin(Alpha)) * 2.2
 		: float2(S * 4.8, sin(Alpha) * 0.45);
+	// The teeth ride the flow wave that moves the surface (exhaust prototype shaders.ts:74).
+	HemCoord.y += Displacement * 0.12;
 
 	// Fine jagged anime flame teeth sharpening the 3D hem and teeth (candidateH.js:433-437, the flame block).
 	const float Warp = (SKKBFbm3(HemCoord * 0.75 + float2(U * 2.1, 0.0) + SeedA) - 0.5) * 0.26
@@ -155,7 +165,8 @@ float4 SKKBExhaustFlame(float U, float S, float Alpha, float Thickness, float Sp
 	// Shorter skirts turn to the teeth colour slightly further up their hem, so their rows pop over the core.
 	const float SkirtBias = (SkirtIndex < 0.5 ? +0.10 : (SkirtIndex < 1.5 ? +0.06 : (SkirtIndex < 2.5 ? +0.01 : +0.02)));
 	const float Thresh = ThickWhiteThresh + SkirtBias;
-	const float WhiteMask = SKKBSmoothstep(Thresh - 0.08, Thresh + 0.07, EffThick);
+	const float WhiteMask = SKKBSmoothstep(Thresh - 0.08 * SKKBExhaustCoreTransitionWidth,
+		Thresh + 0.07 * SKKBExhaustCoreTransitionWidth, EffThick);
 
 	// The active family, faded into the live flowing warp rainbow along the flame length.
 	float3 CoreCol = CoreColour;
@@ -178,10 +189,15 @@ float4 SKKBExhaustFlame(float U, float S, float Alpha, float Thickness, float Sp
 	// Layered row contrast: shorter skirts shift slightly deeper so their teeth stay razor-readable.
 	const float CyanDepth = SKKBSmoothstep(Thresh + 0.05, 0.04, EffThick);
 	const float RowPop = (SkirtIndex < 0.5 ? 0.56 : (SkirtIndex < 1.5 ? 0.42 : 0.20));
-	const float3 TailCol = lerp(TeethCol, DeepCol, saturate(CyanDepth * 0.48 + RowPop));
+	const float DeepMix = saturate(CyanDepth * 0.48 + RowPop);
+	// A detached packet continues along the same gradient as the attached flame.
+	const float DistanceAlong = lerp(PacketStart, PacketEnd, U);
+	const float BurnerTint = AfterburnerMix * (1.0 - WarpMix);
+	const float3 TailCol = lerp(TeethCol, DeepCol, lerp(DeepMix, SKKBSmoothstep(0.65, 0.88, DistanceAlong), BurnerTint));
+	const float CoreMask = WhiteMask * (1.0 - BurnerTint * SKKBSmoothstep(0.08, 0.42, DistanceAlong));
 
 	// Un-premultiplied pure bright RGB: luminous tinted core + crisp saturated family hem and teeth.
-	float3 Colour = lerp(TailCol * 1.04, CoreCol * 1.32, WhiteMask) * Intensity;
+	float3 Colour = lerp(TailCol * 1.04, CoreCol * 1.32, CoreMask) * Intensity;
 	// The geometry check: white with the alpha below untouched (the Custom body skips the display match).
 	if (DebugCoverage > 0.5)
 	{
@@ -190,8 +206,9 @@ float4 SKKBExhaustFlame(float U, float S, float Alpha, float Thickness, float Sp
 
 	// Thickness-driven opacity plus the smooth per-piece ramp fade (zero pop on 7 -> 10 -> 13 growth).
 	const float TipFeather = 1.0 - 0.26 * SKKBSmoothstep(0.76, 0.99, U);
-	const float BaseAlpha = lerp(TailOpacity * TipFeather, 0.98, WhiteMask);
-	const float OutAlpha = saturate(ShapeMask * BaseAlpha * CamFade * PieceFade);
+	const float BaseAlpha = lerp(TailOpacity * TipFeather, SKKBExhaustCoreOpacity, WhiteMask);
+	const float CentralAlpha = IsCentral > 0.5 ? SKKBExhaustCentralOpacity : 1.0;
+	const float OutAlpha = saturate(ShapeMask * BaseAlpha * CamFade * PieceFade) * CentralAlpha * SKKBExhaustOverallOpacity;
 
 	return float4(Colour, OutAlpha);
 }
@@ -211,7 +228,7 @@ float4 SKKBExhaustRootGlow(float3 NormalWS, float3 CameraVectorWS, float LocalZ,
 	// Compact centre throat fill: removes the dead-centre pinhole at 0 degrees.
 	const float Radial = pow(Ndv, 1.45);
 	const float AftFade = 1.0 - 0.30 * SKKBSmoothstep(-0.04, -0.5, LocalZ);
-	const float OutAlpha = clamp(Radial * AftFade * Power, 0.0, 0.92);
+	const float OutAlpha = clamp(Radial * AftFade * Power, 0.0, 0.92) * SKKBExhaustOverallOpacity;
 	const float3 Colour = lerp(RimColour, CoreColour * 1.10, SKKBSmoothstep(0.25, 0.85, Radial));
 	return float4(Colour, OutAlpha);
 }
@@ -242,7 +259,7 @@ float4 SKKBExhaustSparkle(float2 UV, float3 Colour, float Alpha, float Size)
 	const float CrossY = exp(-P.x * 14.0) * SKKBSmoothstep(1.0, 0.0, P.y);
 	const float Centre = exp(-dot(P, P) * 18.0);
 	const float Star = saturate((CrossX + CrossY) * 0.78 + Centre * 0.95);
-	return float4(Colour * 1.24, saturate(Star * Alpha));
+	return float4(Colour * 1.24, saturate(Star * Alpha) * SKKBExhaustOverallOpacity);
 }
 
 // ---------------------------------------------------------------- the display match (the display-match LUT)

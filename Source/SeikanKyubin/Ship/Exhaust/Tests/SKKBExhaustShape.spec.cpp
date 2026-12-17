@@ -575,6 +575,42 @@ void FSKKBExhaustShapeSpec::Define()
 		TestEqual(TEXT("visible pieces at afterburner"), CountVisiblePieces(Burner), 13);
 	});
 
+	It("narrows the outer pieces' flare in normal flight", [this]()
+	{
+		USKKBShipTuning* Tuning = MakeSKKBExhaustProtoTuning();
+		if (!TestNotNull(TEXT("a transient prototype tuning"), Tuning))
+		{
+			return;
+		}
+		Tuning->ExhaustNormalFlareMult = 0.75f;
+
+		const FSKKBExhaustRoll Rolled = SKKBExhaustShape::LifecycleRoll(0.123);
+		const FSKKBExhaustFrame Scaled = SKKBExhaustShape::Scale(Rolled, 1.f, 0.f, *Tuning);
+
+		const auto CheckFactor = [this, &Scaled, Tuning](const TCHAR* Label, const float Burner, const float WarpMix,
+			const float ExpectedFactor)
+		{
+			FSKKBExhaustFrame Focused = Scaled;
+			SKKBExhaustShape::FocusFlare(Focused, Burner, WarpMix, *Tuning);
+			int32 OuterWithFlare = 0;
+			for (int32 PieceIndex = 0; PieceIndex < SKKBExhaustShape::PieceCount; ++PieceIndex)
+			{
+				const float Before = Scaled.Pieces[PieceIndex].FlareSlope;
+				const float After = Focused.Pieces[PieceIndex].FlareSlope;
+				const float Factor = Scaled.Pieces[PieceIndex].IsCentral > 0.5f ? 1.f : ExpectedFactor;
+				TestEqual(*FString::Printf(TEXT("%s: piece %d's flare slope"), Label, PieceIndex), After, Before * Factor, 1e-6f);
+				OuterWithFlare += (Scaled.Pieces[PieceIndex].IsCentral < 0.5f && Before > 0.f) ? 1 : 0;
+			}
+			TestTrue(*FString::Printf(TEXT("%s: the frame has outer pieces with a flare"), Label), OuterWithFlare > 0);
+		};
+
+		CheckFactor(TEXT("burner 0, warp 0"), 0.f, 0.f, 0.75f);
+		CheckFactor(TEXT("burner 0.5, warp 0"), 0.5f, 0.f, 0.875f);
+		CheckFactor(TEXT("burner 0, warp 0.5"), 0.f, 0.5f, 0.875f);
+		CheckFactor(TEXT("burner 1, warp 0"), 1.f, 0.f, 1.f);
+		CheckFactor(TEXT("burner 0, warp 1"), 0.f, 1.f, 1.f);
+	});
+
 	It("builds the prototype's vertices", [this]()
 	{
 		USKKBShipTuning* Tuning = MakeSKKBExhaustProtoTuning();

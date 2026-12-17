@@ -131,6 +131,13 @@ namespace SKKBExhaustShape
 	SEIKANKYUBIN_API FSKKBExhaustFrame Scale(const FSKKBExhaustRoll& Rolled, float Throttle, float Burner,
 		const USKKBShipTuning& Tuning);
 
+	/**
+	 * Narrows the flame in normal flight: every piece that is not central has its FlareSlope multiplied by
+	 * lerp(1, ExhaustNormalFlareMult, (1 - Burner) * (1 - WarpMix)), so the narrowing is gone at full burner or warp.
+	 * Scale does not apply it: the shape goldens test Scale as the prototype's export has it.
+	 */
+	SEIKANKYUBIN_API void FocusFlare(FSKKBExhaustFrame& Frame, float Burner, float WarpMix, const USKKBShipTuning& Tuning);
+
 	/** Adds turn lean to the pieces and moves the sparkles. A zero bend leaves the frame untouched. */
 	SEIKANKYUBIN_API void ApplyTurnBend(FSKKBExhaustFrame& Frame, const FVector2f& BendDeg);
 

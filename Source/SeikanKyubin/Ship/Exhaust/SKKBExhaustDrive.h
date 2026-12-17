@@ -30,6 +30,8 @@ struct FSKKBExhaustLevels
 	float Throttle = 0.f;
 	/** The burner ramp, 0..1: the afterburner, or the drift boost. */
 	float Burner = 0.f;
+	/** The afterburner alone, 0..1: it picks the burner colours, a drift boost leaves it at 0. */
+	float AfterburnerMix = 0.f;
 	/** The rainbow's mix, 0..1. */
 	float WarpMix = 0.f;
 	/** The rainbow's hue phase, 0..1. */
@@ -68,7 +70,7 @@ struct SEIKANKYUBIN_API FSKKBExhaustDrive
 	const FSKKBExhaustLevels& Advance(const FSKKBExhaustInput& Input, float DeltaSeconds, const USKKBShipTuning& Tuning);
 
 	/**
-	 * Returns the flame to rest: Throttle, Burner and WarpMix to 0. Step, WarpPhase, MotionTimeS and the step
+	 * Returns the flame to rest: Throttle, Burner, AfterburnerMix and WarpMix to 0. Step, WarpPhase, MotionTimeS and the step
 	 * remainder stay, so a reset in mid-burn goes dark at once but the shape cadence carries on where it was.
 	 */
 	void Reset();

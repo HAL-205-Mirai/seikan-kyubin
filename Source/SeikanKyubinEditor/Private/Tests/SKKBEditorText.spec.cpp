@@ -692,8 +692,8 @@ void FSKKBEditorTextSpec::Define()
 				ExhaustFields.Add(*FieldIt);
 			}
 		}
-		TestEqual(TEXT("the Ship|Exhaust fields match the defaults tripwire's 47 exhaust rows"),
-			ExhaustFields.Num(), 47);
+		TestEqual(TEXT("the Ship|Exhaust fields match the defaults tripwire's 52 exhaust rows"),
+			ExhaustFields.Num(), 52);
 
 		// Each SetCurrentCulture costs about 0.3 s (measured), so read all English first, then switch to ja once.
 		I18N.SetCurrentCulture(TEXT("en"));

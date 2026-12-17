@@ -59,6 +59,8 @@ const FSKKBExhaustLevels& FSKKBExhaustDrive::Advance(const FSKKBExhaustInput& In
 	const float WarpRate = 1.f / FMath::Max(0.02f, Tuning.ExhaustWarpFadeS);
 	Levels.Throttle = SKKBExhaustDriveDetail::MoveToward(Levels.Throttle, TargetThrottle, ThrottleRate * DeltaSeconds);
 	Levels.Burner = SKKBExhaustDriveDetail::MoveToward(Levels.Burner, TargetBurner, BurnerRate * DeltaSeconds);
+	Levels.AfterburnerMix = SKKBExhaustDriveDetail::MoveToward(
+		Levels.AfterburnerMix, Input.bAfterburner ? 1.f : 0.f, BurnerRate * DeltaSeconds);
 	Levels.WarpMix = SKKBExhaustDriveDetail::MoveToward(Levels.WarpMix, TargetWarp, WarpRate * DeltaSeconds);
 
 	// The rainbow's phase advances every frame, whether or not the rainbow is showing (src/main.js:648).
@@ -85,5 +87,6 @@ void FSKKBExhaustDrive::Reset()
 {
 	Levels.Throttle = 0.f;
 	Levels.Burner = 0.f;
+	Levels.AfterburnerMix = 0.f;
 	Levels.WarpMix = 0.f;
 }

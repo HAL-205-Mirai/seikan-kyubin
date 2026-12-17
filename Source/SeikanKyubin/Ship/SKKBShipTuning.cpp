@@ -104,11 +104,12 @@ USKKBShipTuning::USKKBShipTuning()
 	ExhaustWarpCycleS = 1.5f;
 	ExhaustWarpMinSpeedMs = 200.f;
 	ExhaustRerollHz = 30.f;
-	ExhaustLengthFull = 5.55f;
+	ExhaustLengthFull = 4.72f;
 	ExhaustCentralLenMult = 1.32f;
 	ExhaustBurnerLenMult = 1.40f;
 	ExhaustBurnerFlareMult = 1.16f;
 	ExhaustFlareSlope = 0.31f;
+	ExhaustNormalFlareMult = 0.75f;
 	ExhaustRootThick = 0.50f;
 	ExhaustMinTipThick = 0.058f;
 	ExhaustShortFrac = 0.40f;
@@ -125,22 +126,26 @@ USKKBShipTuning::USKKBShipTuning()
 	ExhaustFullThrottle = 1.00f;
 	ExhaustWarpBandFreq = 0.85f;
 	ExhaustWarpSaturation = 0.60f;
-	// The settled colour families, from the prototype's sRGB bytes with alpha 255 (the golden headers carry the same
-	// bytes). Never build these with FColor(uint32).
+	// The colour families, sRGB bytes with alpha 255; the golden headers carry the same bytes for the low family only.
+	// Never build these with FColor(uint32).
 	ExhaustLowCoreColour = FLinearColor(FColor(0xB8, 0xEC, 0xFF, 255));
 	ExhaustLowTeethColour = FLinearColor(FColor(0x73, 0xF3, 0xFF, 255));
 	ExhaustLowDeepColour = FLinearColor(FColor(0x66, 0xE0, 0xFF, 255));
-	ExhaustFullCoreColour = FLinearColor(FColor(0xFF, 0xED, 0xB8, 255));
-	ExhaustFullTeethColour = FLinearColor(FColor(0xFF, 0xB9, 0x73, 255));
-	ExhaustFullDeepColour = FLinearColor(FColor(0xF2, 0x9B, 0x61, 255));
-	ExhaustBurnerCoreColour = FLinearColor(FColor(0xFF, 0xD9, 0xBA, 255));
-	ExhaustBurnerTeethColour = FLinearColor(FColor(0xFF, 0x8F, 0x73, 255));
-	ExhaustBurnerDeepColour = FLinearColor(FColor(0xEB, 0x71, 0x5E, 255));
+	ExhaustFullCoreColour = FLinearColor(FColor(0xFF, 0xFF, 0xFF, 255));
+	ExhaustFullTeethColour = FLinearColor(FColor(0x26, 0x84, 0xFF, 255));
+	ExhaustFullDeepColour = FLinearColor(FColor(0x63, 0xE7, 0xFF, 255));
+	ExhaustBurnerCoreColour = FLinearColor(FColor(0xFF, 0xFF, 0xFF, 255));
+	ExhaustBurnerTeethColour = FLinearColor(FColor(0xFF, 0xD5, 0x2E, 255));
+	ExhaustBurnerDeepColour = FLinearColor(FColor(0xFF, 0x34, 0x3C, 255));
 	ExhaustNozzleGlowStrength = 0.21f;
 	ExhaustNozzleGlowRadius = 1.3f;
 	ExhaustThrusterIdleColour = FLinearColor(FColor(0x22, 0x60, 0x78, 255)); // the prototype's #226078
 	ExhaustThrusterIdleIntensity = 0.2f;
 	ExhaustThrusterBurnerIntensity = 2.5f;
+	ExhaustThrusterPreheatColour = FLinearColor(FColor(0xFF, 0xB6, 0x50, 255)); // amber #FFB650
+	ExhaustThrusterPreheatIntensityMin = 0.2f;
+	ExhaustThrusterPreheatIntensityMax = 0.6f;
+	ExhaustThrusterPreheatPeriodS = 2.f;
 	ExhaustLightIntensity = 0.4f;
 	ExhaustLightRadius = 9.5f;
 
