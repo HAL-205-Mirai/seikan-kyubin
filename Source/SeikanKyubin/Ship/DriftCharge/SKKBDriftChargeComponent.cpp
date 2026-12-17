@@ -4,6 +4,7 @@
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "FlightCoreMath.h"
 #include "FlightShipPawn.h"
 #include "FlightTelemetry.h"
 #include "HAL/IConsoleManager.h"
@@ -32,10 +33,10 @@ namespace SKKBDriftChargeComponentDetail
 
 	/** The colour rules both spheres share: the tint, the rainbow and the windward side the shader lights. */
 	void WriteColour(UMaterialInstanceDynamic& Material, const SKKBDriftCharge::EDriftColour Colour, const float RainbowPhase,
-		const float ShownSide, const USKKBShipTuning& Tuning)
+		const float Side, const USKKBShipTuning& Tuning)
 	{
 		Material.SetVectorParameterValue(SKKBDriftShellParams::Tint, SKKBDriftCharge::TintOf(Colour, Tuning));
-		Material.SetScalarParameterValue(SKKBDriftShellParams::Side, ShownSide);
+		Material.SetScalarParameterValue(SKKBDriftShellParams::Side, Side);
 		Material.SetScalarParameterValue(SKKBDriftShellParams::RainbowPhase, RainbowPhase);
 		Material.SetScalarParameterValue(SKKBDriftShellParams::WarpSaturation, Tuning.ExhaustWarpSaturation);
 		Material.SetScalarParameterValue(SKKBDriftShellParams::Rainbow, Colour == SKKBDriftCharge::EDriftColour::Rainbow ? 1.f : 0.f);
@@ -118,18 +119,16 @@ void USKKBDriftChargeComponent::TickComponent(const float DeltaTime, const ELeve
 		SKKBDriftCharge::FInput Input;
 		Input.DriftCharge = Telemetry.DriftCharge;
 		Input.bDrifting = Telemetry.bDrifting;
-		Input.Throttle = Telemetry.Throttle;
 		Input.ReleaseLevel = PendingReleaseLevel;
 		PendingReleaseLevel = 0;
-		const bool bWasVisible = State.Alpha > 0.f || State.Explosion.IsSet();
 		SKKBDriftCharge::Advance(State, Input, DeltaTime);
 
-		if (const UCameraComponent* View = GetCamera())
+		const UCameraComponent* View = GetCamera();
+		if (Telemetry.bDrifting && View)
 		{
-			Side = SKKBDriftCharge::SideAfter(Side,
-				SKKBDriftCharge::LateralSpeedInView(Ship->GetVelocity(), Ship->GetFlightForward(), View->GetRightVector()));
+			const FVector ShipRight = FlightCoreMath::ControlToWorld(Ship->GetActorQuat(), Ship->GetBodyParams()).GetRightVector();
+			Side = SKKBDriftCharge::WindwardSideOf(Telemetry.DriftSlide, ShipRight, View->GetRightVector());
 		}
-		ShownSide = SKKBDriftCharge::ShownSideAfter(ShownSide, Side, bWasVisible, DeltaTime);
 	}
 	UpdateShell();
 }
@@ -320,7 +319,7 @@ void USKKBDriftChargeComponent::UpdateChargeSphere(const SKKBDriftCharge::FShell
 	}
 	ShellMesh->SetWorldTransform(FTransform(CameraRotation, ShellBounds->GetComponentLocation(), FVector(ShellRadiusCm)));
 
-	SKKBDriftChargeComponentDetail::WriteColour(*ShellMid, Shell.Colour, Shell.RainbowPhase, ShownSide, Tuning);
+	SKKBDriftChargeComponentDetail::WriteColour(*ShellMid, Shell.Colour, Shell.RainbowPhase, Side, Tuning);
 	ShellMid->SetScalarParameterValue(SKKBDriftShellParams::Gain, Shell.Gain);
 	ShellMid->SetVectorParameterValue(SKKBDriftShellParams::Air,
 		FLinearColor(Shell.Air.Gain, Shell.Air.Front, SKKBDriftCharge::AirWave, SKKBDriftCharge::AirStreaks));
@@ -347,7 +346,7 @@ void USKKBDriftChargeComponent::UpdateExplosionSphere(const USKKBShipTuning& Tun
 	}
 	ExplosionMesh->SetWorldTransform(FTransform(CameraRotation, ShellBounds->GetComponentLocation(), FVector(ShellRadiusCm * Pose.Scale)));
 
-	SKKBDriftChargeComponentDetail::WriteColour(*ExplosionMid, SKKBDriftCharge::ExplosionColourOf(*Explosion), Pose.RainbowPhase, ShownSide, Tuning);
+	SKKBDriftChargeComponentDetail::WriteColour(*ExplosionMid, SKKBDriftCharge::ExplosionColourOf(*Explosion), Pose.RainbowPhase, Side, Tuning);
 	ExplosionMid->SetScalarParameterValue(SKKBDriftShellParams::Burst, 1.f);
 	ExplosionMid->SetVectorParameterValue(SKKBDriftShellParams::BurstShape,
 		FLinearColor(Pose.Kick, Pose.Fracture, static_cast<float>(Explosion->Level), Explosion->PatternSeed));
@@ -398,8 +397,7 @@ void USKKBDriftChargeComponent::SetHold(const SKKBDriftCharge::FState& HeldState
 {
 	bHeld = true;
 	State = HeldState;
-	Side = HeldSide < 0 ? -1 : 1;
-	ShownSide = static_cast<float>(Side);
+	Side = HeldSide < 0 ? -1.f : 1.f;
 	UpdateShell();
 }
 

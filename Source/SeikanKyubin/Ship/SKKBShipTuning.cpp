@@ -14,6 +14,7 @@ USKKBShipTuning::USKKBShipTuning()
 	// The drift's prototype numbers (game.ts ship.driftMinSpeed / driftMaxSpeed / driftBoostAccel / driftBoostSpeed;
 	// decision 2 of #3, design 15.1 item 2: the game ship keeps the prototype's drift values).
 	Control.DriftMinSpeed = 8.f;
+	Control.DriftHoldSpeed = 30.f;
 	Control.DriftMaxSpeed = 40.f;
 	Control.DriftBoostAccel = 180.f;
 	Control.DriftBoostSpeed = 120.f;

@@ -2,6 +2,7 @@
 
 #include "FlightCoreLimits.h"
 #include "FlightCoreMath.h"
+#include "FlightDriftMode.h"
 
 namespace FlightControlMath
 {
@@ -25,7 +26,7 @@ namespace FlightControlMath
 		const float Trigger = FlightCoreMath::ShapeTrigger(FMath::Max(Raw.Throttle, 0.f), P.TriggerDeadzone);
 		Out.Thrust = Raw.bThrustButton ? 1.f : Trigger;
 		Out.bHandbrake = Raw.bHandbrake;
-		// The handbrake holds the afterburner dark: the drift's speed cap ignores the afterburner anyway, and lighting
+		// The handbrake holds the afterburner dark: the drift's speed ignores the afterburner anyway, and lighting
 		// it would fire its FOV bonus and events for nothing.
 		Out.bAfterburner = Raw.bAfterburner && Trigger > 0.f && !Raw.bHandbrake;
 		// Whether the trigger is pulled makes no difference: a centred pitch levels off whenever it is released. A block
@@ -48,8 +49,8 @@ namespace FlightControlMath
 		/** A boost's timer this small is the subtraction's rounding dust, not a running boost, s. */
 		constexpr float BoostDoneSeconds = 1e-6f;
 
-		/** Slip between the velocity and the nose, rad; 0 at rest (under RestSpeedMs). */
-		double SlipRad(const FVector& VelocityMs, const FVector& UnitNose)
+		/** Slip between the velocity and the nose, deg; 0 at rest (under RestSpeedMs). */
+		double SlipDeg(const FVector& VelocityMs, const FVector& UnitNose)
 		{
 			const double Speed = VelocityMs.Size();
 			if (Speed < RestSpeedMs)
@@ -57,13 +58,7 @@ namespace FlightControlMath
 				return 0.0;
 			}
 			const double CosSlip = FMath::Clamp(FVector::DotProduct(VelocityMs, UnitNose) / Speed, -1.0, 1.0);
-			return FMath::Acos(CosSlip);
-		}
-
-		/** Slip between the velocity and the nose, deg; 0 at rest (under RestSpeedMs). */
-		double SlipDeg(const FVector& VelocityMs, const FVector& UnitNose)
-		{
-			return FMath::RadiansToDegrees(SlipRad(VelocityMs, UnitNose));
+			return FMath::RadiansToDegrees(FMath::Acos(CosSlip));
 		}
 
 		/**
@@ -113,29 +108,114 @@ namespace FlightControlMath
 		{
 			return FMath::Max<double>(Value, 0.0);
 		}
+
+		/** The speed a speed hold moves to this step, m/s. */
+		double HeldSpeedMs(const FFlightCommand& Cmd, double Speed, float Dt)
+		{
+			const double HoldSpeed = FMath::Max(static_cast<double>(Cmd.SpeedHoldMs), 0.0);
+			const double HoldStep = FMath::Max(static_cast<double>(Cmd.SpeedHoldRateMs2), 0.0) * static_cast<double>(Dt);
+			return HoldSpeed >= Speed ? FMath::Min(HoldSpeed, Speed + HoldStep) : FMath::Max(HoldSpeed, Speed - HoldStep);
+		}
+
+		/**
+		 * The drift button's speed rule, m/s: toward the target, up at Acceleration, down at Deceleration (an over-cap
+		 * glide's rate while it runs above the target); the glide ends at or below the target.
+		 */
+		double DriftButtonSpeedMs(FFlightDriftState& S, double Speed, double Target, const FFlightControlParams& C, float Dt)
+		{
+			double NextSpeed;
+			if (Speed > Target)
+			{
+				const double DecelRate = RatePerSecond(C.Deceleration);
+				const double Rate = S.OverCapGlideRateMs2 > 0.f ? FMath::Max(static_cast<double>(S.OverCapGlideRateMs2), DecelRate) : DecelRate;
+				NextSpeed = FMath::Max(Target, Speed - Rate * Dt);
+			}
+			else
+			{
+				NextSpeed = FMath::Min(Target, Speed + RatePerSecond(C.Acceleration) * Dt);
+			}
+			if (NextSpeed <= Target)
+			{
+				S.OverCapGlideRateMs2 = 0.f;
+			}
+			return NextSpeed;
+		}
+
+		/**
+		 * The boost scales the speed toward DriftBoostSpeed, only while the slip is at most 90 deg (12.4): a bounce back
+		 * can meet a live boost, and only the forward-looking speed may use it.
+		 */
+		FVector WithLiveBoost(const FFlightDriftState& S, const FVector& Next, const FVector& UnitNose, const FFlightControlParams& C, float Dt)
+		{
+			if (S.BoostRemaining <= 0.f)
+			{
+				return Next;
+			}
+			const double NextSpeed = Next.Size();
+			if (NextSpeed > 0.0 && FVector::DotProduct(Next, UnitNose) >= -1e-9 * NextSpeed)
+			{
+				const double Target = FMath::Min(SpeedCap(C.DriftBoostSpeed),
+					NextSpeed + RatePerSecond(C.DriftBoostAccel) * static_cast<double>(S.BoostPower) * Dt);
+				if (Target > NextSpeed)
+				{
+					return Next * (Target / NextSpeed);
+				}
+			}
+			return Next;
+		}
+
+		/** Ready (the handbrake held, no side picked): normal flight's thrust along the nose, with the drift button's speed rule. */
+		FVector ReadyVelocityMs(FFlightDriftState& S, const FVector& VelocityMs, const FVector& UnitNose, double Speed, const FFlightCommand& Cmd, const FFlightControlParams& C, float Dt)
+		{
+			const double NextSpeed = DriftButtonSpeedMs(S, Speed, DriftSpeedMs(Cmd.Thrust, C), C, Dt);
+			FVector Next;
+			if (NextSpeed < Speed)
+			{
+				Next = VelocityMs * (NextSpeed / Speed);
+			}
+			else
+			{
+				Next = VelocityMs + UnitNose * (RatePerSecond(C.Acceleration) * Dt);
+				const double PushedSpeed = Next.Size();
+				if (PushedSpeed > NextSpeed)
+				{
+					Next *= NextSpeed / PushedSpeed;
+				}
+			}
+			return WithLiveBoost(S, Next, UnitNose, C, Dt);
+		}
+
+		/** The drift mode: the path's direction by NextPathDirection, the speed by the speed hold or the drift button's rule. */
+		FVector DriftingVelocityMs(FFlightDriftState& S, const FVector& VelocityMs, const FVector& UnitNose, double Speed, const FFlightCommand& Cmd, const FFlightControlParams& C, float Dt)
+		{
+			const FVector Direction = FlightDriftMode::NextPathDirection(S, VelocityMs, UnitNose, Cmd.Turn, C, Dt);
+			if (Cmd.bSpeedHold)
+			{
+				S.OverCapGlideRateMs2 = 0.f;
+				return Direction * HeldSpeedMs(Cmd, Speed, Dt);
+			}
+			return WithLiveBoost(S, Direction * DriftButtonSpeedMs(S, Speed, DriftSpeedMs(Cmd.Thrust, C), C, Dt), UnitNose, C, Dt);
+		}
 	}
 
-	void UpdateDrift(FFlightDriftState& S, const FVector& VelocityMs, const FVector& Nose, const FFlightCommand& Cmd, bool bHandbrakeCancelled, const FFlightControlParams& C, float Dt)
+	double DriftSpeedMs(float Thrust, const FFlightControlParams& C)
+	{
+		return FMath::Lerp(DriftSteering::SpeedCap(C.DriftHoldSpeed), DriftSteering::SpeedCap(C.DriftMaxSpeed), static_cast<double>(FMath::Clamp(Thrust, 0.f, 1.f)));
+	}
+
+	void UpdateDrift(FFlightDriftState& S, const FVector& VelocityMs, const FFlightCommand& Cmd, bool bHandbrakeCancelled, const FFlightControlParams& C, float Dt)
 	{
 		if (!(Dt > 0.f) || !FMath::IsFinite(Dt))
 		{
 			return;
 		}
-		const double NoseSpeed = Nose.Size();
-		const FVector UnitNose = NoseSpeed > UE_KINDA_SMALL_NUMBER ? Nose / NoseSpeed : FVector::ForwardVector;
-		const double Speed = VelocityMs.Size();
-		const double SlipRadians = DriftSteering::SlipRad(VelocityMs, UnitNose);
-		const bool bThrusting = Cmd.Thrust > 0.f;
 		const bool bWasDrifting = S.bDrifting;
-		bool bDrifting;
 		if (Cmd.bHandbrake)
 		{
-			// Drifting means fast enough, slipping at least DriftMinSlip (clamped to a right angle), compared exactly
-			// as the spec and the model do; a right-angle slip meets a 90 deg threshold to the bit.
-			bDrifting = Speed > DriftSteering::SpeedCap(C.DriftMinSpeed)
-				&& SlipRadians >= FMath::DegreesToRadians(static_cast<double>(FMath::Clamp(C.DriftMinSlip, 0.f, FlightCoreLimits::MaxDriftMinSlip)));
-			// The charge is drift time: it runs while drifting and thrusting, pauses (keeps its value) when either breaks.
-			if (bDrifting && bThrusting)
+			S.Direction = FlightDriftMode::DirectionAfter(S.Direction, Cmd.Turn, VelocityMs.Size(), static_cast<float>(DriftSteering::SpeedCap(C.DriftMinSpeed)));
+			FlightDriftMode::AdvanceSlide(S, C, Dt);
+			// The charge is drift time: it runs in the drift mode and pauses (keeps its value) while the grip is lost.
+			if (S.Direction != 0 && S.GripLossRemaining <= 0.f)
 			{
 				const float SecondsPerLevel = FMath::Max(C.DriftSecondsPerLevel, FlightCoreLimits::MinDriftSecondsPerLevel);
 				S.ChargeSeconds = FMath::Min(S.ChargeSeconds + Dt, FlightCoreLimits::DriftChargeLevels * SecondsPerLevel);
@@ -143,12 +223,11 @@ namespace FlightControlMath
 		}
 		else
 		{
-			// Off the handbrake the ship is not drifting, and the charge is spent: granted as a boost on the
-			// held-to-released edge alone, dropped otherwise (a cancelled or conditionless release discards it). A boost
-			// with no seconds never runs, so it is neither granted, counted nor reported.
-			bDrifting = false;
+			// Off the handbrake the drift mode ends, and the charge is spent: granted as a boost on the held-to-released
+			// edge alone, dropped otherwise (a cancelled release discards it). A boost with no seconds never runs, so it
+			// is neither granted, counted nor reported.
 			const int32 Level = FlightDriftCharge::Level(S.ChargeSeconds, C.DriftSecondsPerLevel);
-			if (S.bHandbrakeHeld && Level >= 1 && bThrusting && !bHandbrakeCancelled && C.DriftBoostSeconds > 0.f)
+			if (S.bHandbrakeHeld && Level >= 1 && !bHandbrakeCancelled && C.DriftBoostSeconds > 0.f)
 			{
 				S.BoostRemaining = C.DriftBoostSeconds;
 				S.BoostPower = static_cast<float>(Level) / FlightCoreLimits::DriftChargeLevels;
@@ -156,12 +235,17 @@ namespace FlightControlMath
 				++S.BoostCount;
 			}
 			S.ChargeSeconds = 0.f;
+			S.Direction = 0;
+			S.Slide = 0.f;
+			S.SlideRate = 0.f;
+			S.SlideAccel = 0.f;
+			S.bSlideBroken = false;
 		}
-		if (bDrifting != bWasDrifting)
+		S.bDrifting = S.Direction != 0;
+		if (S.bDrifting != bWasDrifting)
 		{
 			++S.DriftTransitions;
 		}
-		S.bDrifting = bDrifting;
 		S.bHandbrakeHeld = Cmd.bHandbrake;
 	}
 
@@ -176,9 +260,13 @@ namespace FlightControlMath
 		const double Speed = VelocityMs.Size();
 		FVector Next = VelocityMs;
 
-		if (!Cmd.bHandbrake && FVector::DotProduct(VelocityMs, UnitNose) < 0.0)
+		if (S.Direction != 0)
 		{
-			// The backward split (design 15.5): a backward velocity without the handbrake is nobody's thrust problem.
+			Next = DriftSteering::DriftingVelocityMs(S, VelocityMs, UnitNose, Speed, Cmd, C, Dt);
+		}
+		else if (FVector::DotProduct(VelocityMs, UnitNose) < 0.0)
+		{
+			// The backward split (design 15.5): a backward velocity outside the drift mode is nobody's thrust problem.
 			// Its backward part brakes to a stop (at most 0) at the braking rate -- a pulled trigger brakes at least as
 			// fast as none -- and its sideways part turns onto the nose at the align gain, like a right-angle slip.
 			// No thrust is gained through it, no boost scales it, and no magnitude cap slows it.
@@ -219,22 +307,20 @@ namespace FlightControlMath
 				// the hold's rate, keeping the velocity's direction (the nose's at rest), and no boost scales it.
 				S.OverCapGlideRateMs2 = 0.f;
 				const FVector Direction = Speed > DriftSteering::RestSpeedMs ? VelocityMs / Speed : UnitNose;
-				const double HoldSpeed = FMath::Max(static_cast<double>(Cmd.SpeedHoldMs), 0.0);
-				const double HoldStep = FMath::Max(static_cast<double>(Cmd.SpeedHoldRateMs2), 0.0) * static_cast<double>(Dt);
-				const double HeldSpeed = HoldSpeed >= Speed ? FMath::Min(HoldSpeed, Speed + HoldStep) : FMath::Max(HoldSpeed, Speed - HoldStep);
-				Next = Direction * HeldSpeed;
+				Next = Direction * DriftSteering::HeldSpeedMs(Cmd, Speed, Dt);
+			}
+			else if (Cmd.bHandbrake)
+			{
+				Next = DriftSteering::ReadyVelocityMs(S, VelocityMs, UnitNose, Speed, Cmd, C, Dt);
 			}
 			else
 			{
-				// Design 4.2: the cap first (DriftMaxSpeed with the handbrake, the afterburner's TopSpeed without), the
-				// thrust along the velocity with the handbrake and along the nose without, then the boost, the handbrake's
-				// steering, the grip turn and the backward-slip sweep.
-				const double Cap = Cmd.bHandbrake ? DriftSteering::SpeedCap(C.DriftMaxSpeed) : SpeedLimit(Cmd.bAfterburner, C);
+				// Design 4.2: the cap first (the afterburner's TopSpeed), the thrust along the nose, then the boost, the
+				// grip turn and the backward-slip sweep.
+				const double Cap = SpeedLimit(Cmd.bAfterburner, C);
 				const double DecelRate = DriftSteering::RatePerSecond(C.Deceleration);
 				const bool bGliding = S.OverCapGlideRateMs2 > 0.f && Speed > Cap;
 				const double OverCapRate = bGliding ? FMath::Max(static_cast<double>(S.OverCapGlideRateMs2), DecelRate) : DecelRate;
-				// A speed the slip and the turns call rest has no direction to follow: the thrust goes along the nose.
-				const FVector Direction = Cmd.bHandbrake && Speed > DriftSteering::RestSpeedMs ? VelocityMs / Speed : UnitNose;
 				if (bGliding)
 				{
 					Next = VelocityMs * FMath::Max(Cap, Speed - OverCapRate * Dt) / Speed;
@@ -252,7 +338,7 @@ namespace FlightControlMath
 				}
 				else
 				{
-					Next = VelocityMs + Direction * (static_cast<double>(Cmd.Thrust) * DriftSteering::RatePerSecond(C.Acceleration) * Dt);
+					Next = VelocityMs + UnitNose * (static_cast<double>(Cmd.Thrust) * DriftSteering::RatePerSecond(C.Acceleration) * Dt);
 					const double NextSpeed = Next.Size();
 					if (NextSpeed > Cap)
 					{
@@ -263,31 +349,11 @@ namespace FlightControlMath
 				{
 					S.OverCapGlideRateMs2 = 0.f;
 				}
-				// The boost scales the speed toward DriftBoostSpeed, only while the slip is at most 90 deg
-				// (12.4): a bounce back can meet a live boost, and only the forward-looking speed may use it.
-				if (S.BoostRemaining > 0.f)
-				{
-					const double NextSpeed = Next.Size();
-					if (NextSpeed > 0.0 && FVector::DotProduct(Next, UnitNose) >= -1e-9 * NextSpeed)
-					{
-						const double Target = FMath::Min(DriftSteering::SpeedCap(C.DriftBoostSpeed),
-							NextSpeed + DriftSteering::RatePerSecond(C.DriftBoostAccel) * static_cast<double>(S.BoostPower) * Dt);
-						if (Target > NextSpeed)
-						{
-							Next = Next * (Target / NextSpeed);
-						}
-					}
-				}
+				Next = DriftSteering::WithLiveBoost(S, Next, UnitNose, C, Dt);
 			}
-			// The handbrake steers the velocity's heading by the stick at DriftSteerRate, magnitude kept.
-			if (Cmd.bHandbrake && Cmd.Turn != 0.f)
-			{
-				Next = DriftSteering::TurnedToward(Next, UnitNose,
-					FMath::DegreesToRadians(FMath::Abs(static_cast<double>(Cmd.Turn)) * DriftSteering::RatePerSecond(C.DriftSteerRate) * Dt));
-			}
-			// The grip turns the whole velocity onto the nose in its plane, magnitude kept, at the gain's priority:
-			// nothing under contact grip loss, DriftAlignGain with the handbrake, AlignGain without.
-			const double Gain = S.GripLossRemaining > 0.f ? 0.0 : (Cmd.bHandbrake ? DriftSteering::RatePerSecond(C.DriftAlignGain) : DriftSteering::RatePerSecond(C.AlignGain));
+			// The grip turns the whole velocity onto the nose in its plane, magnitude kept, at AlignGain: nothing under
+			// contact grip loss.
+			const double Gain = S.GripLossRemaining > 0.f ? 0.0 : DriftSteering::RatePerSecond(C.AlignGain);
 			if (Gain > 0.0)
 			{
 				const double SlipDegrees = DriftSteering::SlipDeg(Next, UnitNose);
@@ -295,15 +361,6 @@ namespace FlightControlMath
 				{
 					Next = DriftSteering::TurnedToward(Next, UnitNose,
 						FMath::DegreesToRadians(SlipDegrees * (1.0 - FMath::Exp(-Gain * Dt))));
-				}
-			}
-			// With the handbrake the step cannot end backward: the backward part of the slip comes off (4.2 step 7).
-			if (Cmd.bHandbrake)
-			{
-				const double Along = FVector::DotProduct(Next, UnitNose);
-				if (Along < 0.0)
-				{
-					Next -= UnitNose * Along;
 				}
 			}
 		}
@@ -335,7 +392,7 @@ namespace FlightControlMath
 		}
 		const FVector VelocityMs = VelocityCmS / FlightCoreMath::CmPerMeter;
 		const FVector Nose = ControlWorld.GetForwardVector();
-		UpdateDrift(S, VelocityMs, Nose, Cmd, bHandbrakeCancelled, C, Dt);
+		UpdateDrift(S, VelocityMs, Cmd, bHandbrakeCancelled, C, Dt);
 		const FVector VelocityNextMs = NextVelocityMs(S, VelocityMs, Nose, Cmd, C, Dt);
 		return ((VelocityNextMs - VelocityMs) / Dt) * FlightCoreMath::CmPerMeter;
 	}
@@ -359,7 +416,7 @@ namespace FlightControlMath
 		return TargetAngVelWorld - Right * FMath::DegreesToRadians(Limited - Commanded);
 	}
 
-	FVector TargetAngVelWorld(const FQuat& ControlWorld, const FVector& AngVelWorld, const FFlightCommand& Cmd, const FFlightControlParams& C)
+	FVector TargetAngVelWorld(const FQuat& ControlWorld, const FVector& AngVelWorld, const FFlightCommand& Cmd, const FFlightControlParams& C, const FFlightDriftState& Drift, const FVector& OwnVelocityMs)
 	{
 		float PitchDeg = 0.f;
 		float RollDeg = 0.f;
@@ -368,13 +425,11 @@ namespace FlightControlMath
 		const double PitchMax = FMath::Max<double>(C.PitchRate, 0.0);
 		// A negative gain would level off the wrong way, banking or pitching harder: floor it at 0.
 		const double LevelGain = FMath::Max<double>(C.AutoLevelGain, 0.0);
-		// Turn: a flat turn about world up, which leaves pitch and roll alone. Nothing here depends on speed. The
-		// handbrake multiplies it, floored at 0 so a negative multiplier is no turn, never a reversed one.
-		double TurnRate = Cmd.Turn * FMath::Max<double>(C.TurnRate, 0.0);
-		if (Cmd.bHandbrake)
-		{
-			TurnRate *= FMath::Max<double>(C.DriftTurnMultiplier, 0.0);
-		}
+		// Turn: a flat turn about world up, which leaves pitch and roll alone. Outside the drift mode it depends on
+		// nothing but the stick; in it the drift's slide decides.
+		const double TurnRate = Drift.Direction != 0
+			? FlightDriftMode::NoseYawTargetDeg(Drift, Cmd.Turn, OwnVelocityMs, ControlWorld.GetForwardVector(), FMath::RadiansToDegrees(AngVelWorld.Z), C)
+			: Cmd.Turn * FMath::Max<double>(C.TurnRate, 0.0);
 		// Pitch: nose up is negative about the level right axis.
 		const double PitchRate = Cmd.bAutoLevel ? FMath::Clamp<double>(-PitchDeg * LevelGain, -PitchMax, PitchMax) : Cmd.Pitch * PitchMax;
 		// Wings: back to level whatever knocked them; roll right is negative about the nose.
@@ -386,9 +441,9 @@ namespace FlightControlMath
 		return LimitPitch(ControlWorld, AngVelWorld, Target, C);
 	}
 
-	FVector AngularAccelWorld(const FQuat& ControlWorld, const FVector& AngVelWorld, const FFlightCommand& Cmd, const FFlightControlParams& C)
+	FVector AngularAccelWorld(const FQuat& ControlWorld, const FVector& AngVelWorld, const FFlightCommand& Cmd, const FFlightControlParams& C, const FFlightDriftState& Drift, const FVector& OwnVelocityMs)
 	{
-		const FVector Target = TargetAngVelWorld(ControlWorld, AngVelWorld, Cmd, C);
+		const FVector Target = TargetAngVelWorld(ControlWorld, AngVelWorld, Cmd, C, Drift, OwnVelocityMs);
 		const FVector Current = FlightCoreMath::AngVelToPilotRates(ControlWorld.UnrotateVector(AngVelWorld));
 		const FVector TargetRates = FlightCoreMath::AngVelToPilotRates(ControlWorld.UnrotateVector(Target));
 		const FVector Accel = FlightCoreMath::RateControl(Current, TargetRates, C.ControlInterpSpeed, C.MaxAngularAccel);

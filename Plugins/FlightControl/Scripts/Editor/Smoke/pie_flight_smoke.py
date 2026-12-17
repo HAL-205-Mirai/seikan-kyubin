@@ -7,9 +7,10 @@ with no gravity; it hovers with no input, turns with the left stick while standi
 without moving and the model banks) and lets go (the turn stops and the model rolls back), pitches with the left
 stick (the nose stops at MaxPitch in place and the model adds no pitch there) and lets go (the nose levels and the
 model too), pitches and turns at once (the body stays level) and lets go again (the nose and the model level),
-accelerates on a full trigger to the top speed, holds the handbrake straight (the speed brakes toward the drift cap
-but the ship, slipping nothing, does not drift), drifts on a full-turn handbrake (the nose spins 1.5x, the ship
-slides at the drift cap while the release boost charges and the camera banks into the turn), releases the
+accelerates on a full trigger to the top speed, holds the handbrake straight (the speed brakes toward the drift
+speed but no side is picked, so the ship does not drift), drifts on a full-turn handbrake (the stick picks the side,
+the nose is held DriftAngleDeg, 35 +-5 deg, off the path and the ship slides at the drift speed while the release
+boost charges and the camera banks into the turn), releases the
 handbrake (the drift ends and the charged release boost lights), settles back to the top speed, drifts again into
 a blocked handbrake (silencing the handbrake input cancels the drift without a boost) and settles to the top speed
 again, lights the afterburner, turns while thrusting (the velocity follows the nose and the body stays flat),
@@ -68,8 +69,8 @@ PHASES = [
     ("diagonal", 2.5, {"turn": 1.0, "pitch": 1.0}),        # pitching and turning at once: the body stays level
     ("level_again", 3.0, {}),
     ("full_thrust", 9.0, {"throttle": 1.0}),
-    ("handbrake_straight", 0.5, {"throttle": 1.0, "handbrake": True}),   # braking toward the drift cap, slip 0: no drift
-    ("drift", 3.5, {"throttle": 1.0, "turn": 1.0, "handbrake": True}),   # full spin: slide, charge, camera banks
+    ("handbrake_straight", 0.5, {"throttle": 1.0, "handbrake": True}),   # braking toward the drift speed, no side picked: no drift
+    ("drift", 3.5, {"throttle": 1.0, "turn": 1.0, "handbrake": True}),   # stick picks the side: slide, charge, camera banks
     ("drift_release", 0.5, {"throttle": 1.0}),             # the handbrake let go: the charge becomes the boost
     ("drift_settle", 7.0, {"throttle": 1.0}),              # the boost spent, the speed back to the top speed
     ("drift_for_block", 1.5, {"throttle": 1.0, "turn": 1.0, "handbrake": True}),   # drifting again, charge ~0.5
@@ -290,7 +291,7 @@ def evaluate(state):
                                                        and s["handbrake_straight"]["drift_charge"] == 0.0
                                                        and s["handbrake_straight"]["speed"] < 115.0,
         "handbrake_turn_drifts_charges_and_banks_the_camera": s["drift"]["drifting"]
-                                                               and 80.0 <= s["drift"]["slip_deg"] <= 92.0
+                                                               and 30.0 <= s["drift"]["slip_deg"] <= 40.0
                                                                and s["drift"]["drift_charge"] > 0.9
                                                                and s["drift"]["speed"] <= 81.0
                                                                and s["drift"]["camera_roll"] > 13.0

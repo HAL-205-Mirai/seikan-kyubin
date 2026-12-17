@@ -45,6 +45,7 @@ void FFlightDriftReporter::Reset(uint32 NewGeneration)
 	SeenTransitions = 0;
 	SeenBoosts = 0;
 	ChargeSeconds = 0.f;
+	Slide = 0.f;
 	BoostRemaining = 0.f;
 	BoostPower = 0.f;
 }
@@ -80,6 +81,7 @@ void FFlightDriftReporter::Collect(const FFlightDriftSnapshot& Snap, TArray<FFli
 
 	// The latest telemetry of this generation's state.
 	ChargeSeconds = Snap.State.ChargeSeconds;
+	Slide = Snap.State.Slide;
 	BoostRemaining = Snap.State.BoostRemaining;
 	BoostPower = Snap.State.BoostPower;
 }

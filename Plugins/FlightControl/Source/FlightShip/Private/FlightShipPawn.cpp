@@ -672,14 +672,16 @@ void AFlightShipPawn::AsyncPhysicsTickActor(float DeltaTime, float SimTime)
 	// The body's velocity is the own velocity plus every carried velocity. The law flies the own velocity and
 	// FlightCarry::Fly adds the stepped carries back, so the law's grip, caps and thrust never touch a carry.
 	const FVector BodyMs = Handle->V() / FlightCoreMath::CmPerMeter;
+	FVector FlownOwnMs = BodyMs;
 	const FVector NextMs = FlightCarry::Fly(CarryStates, Cmd.Carries, BodyMs,
 		[&](const FVector& OwnMs)
 		{
+			FlownOwnMs = OwnMs;
 			const FVector OwnAccel = FlightControlMath::LinearAccelWorld(DriftState, ControlWorld, OwnMs * FlightCoreMath::CmPerMeter, Cmd.Command, Cmd.bHandbrakeCancelled, Cmd.ControlParams, DeltaTime);
 			return OwnMs + OwnAccel * DeltaTime / FlightCoreMath::CmPerMeter;
 		},
 		DeltaTime);
-	const FVector AngularAccel = FlightControlMath::AngularAccelWorld(ControlWorld, Handle->W(), Cmd.Command, Cmd.ControlParams);
+	const FVector AngularAccel = FlightControlMath::AngularAccelWorld(ControlWorld, Handle->W(), Cmd.Command, Cmd.ControlParams, DriftState, FlownOwnMs);
 
 	// Each law works in accelerations; scale by mass and inertia once, here. A non-finite next velocity (the law could
 	// in principle produce one) is no velocity to fly: force nothing this step.
@@ -747,6 +749,7 @@ void AFlightShipPawn::ResetTo(const FTransform& Where)
 	CameraRoll.Reset();
 	Telemetry.bHandbrake = false;
 	Telemetry.bDrifting = false;
+	Telemetry.DriftSlide = 0.f;
 	Telemetry.DriftCharge = 0.f;
 	Telemetry.SlipDeg = 0.f;
 	Telemetry.BoostRemaining = 0.f;
@@ -943,6 +946,7 @@ void AFlightShipPawn::UpdateTelemetry(float DeltaSeconds, const FFlightCommand& 
 	// handbrake is the shaped command's (the input blocks already took their share).
 	Telemetry.bHandbrake = Cmd.bHandbrake;
 	Telemetry.bDrifting = DriftReporter.bDrifting;
+	Telemetry.DriftSlide = DriftReporter.Slide;
 	Telemetry.DriftCharge = FlightDriftCharge::Fraction(DriftReporter.ChargeSeconds, C.DriftSecondsPerLevel);
 	Telemetry.BoostRemaining = DriftReporter.BoostRemaining;
 	Telemetry.BoostPower = DriftReporter.BoostPower;

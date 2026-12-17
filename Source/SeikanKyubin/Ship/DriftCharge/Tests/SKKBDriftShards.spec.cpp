@@ -492,7 +492,6 @@ void FSKKBDriftShardsSpec::Define()
 				SKKBDriftCharge::FInput Input;
 				Input.DriftCharge = 0.4f;
 				Input.bDrifting = true;
-				Input.Throttle = 1.f;
 				SKKBDriftCharge::Advance(State, Input, FrameS);
 			}
 			const SKKBDriftCharge::FInput Paused;

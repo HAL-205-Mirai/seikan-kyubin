@@ -1,6 +1,5 @@
 #include "Ship/DriftCharge/SKKBDriftCharge.h"
 
-#include "FlightCoreMath.h"
 #include "Ship/Exhaust/SKKBExhaustMath.h"
 #include "Ship/SKKBShipTuning.h"
 
@@ -70,11 +69,6 @@ int32 SKKBDriftCharge::LevelOf(const float DriftCharge)
 	return FMath::Clamp(FMath::FloorToInt32(Scaled + LevelEpsilon), 0, LevelCount);
 }
 
-bool SKKBDriftCharge::IsActive(const bool bDrifting, const float Throttle)
-{
-	return bDrifting && Throttle > 0.f;
-}
-
 SKKBDriftCharge::EDriftColour SKKBDriftCharge::ChargeColourOf(const int32 Level)
 {
 	return static_cast<EDriftColour>(FMath::Clamp(Level, 0, HighestLevel));
@@ -110,9 +104,8 @@ void SKKBDriftCharge::Advance(FState& State, const FInput& Input, const double D
 	AgeExplosion(State, Delta);
 
 	const int32 Level = LevelOf(Input.DriftCharge);
-	const bool bActive = IsActive(Input.bDrifting, Input.Throttle);
 	const bool bReleased = Input.ReleaseLevel >= LowestLevel && Input.ReleaseLevel <= HighestLevel;
-	const bool bLevelUp = State.bHasPreviousLevel && bActive && Level > State.PreviousLevel;
+	const bool bLevelUp = State.bHasPreviousLevel && Input.bDrifting && Level > State.PreviousLevel;
 	const float AlphaBefore = State.Alpha;
 
 	if (bReleased)
@@ -126,10 +119,10 @@ void SKKBDriftCharge::Advance(FState& State, const FInput& Input, const double D
 		{
 			StartExplosion(State, Level, false);
 		}
-		State.Alpha = static_cast<float>(MoveToward(State.Alpha, bActive ? 1.0 : 0.0, Delta / FadeS));
+		State.Alpha = static_cast<float>(MoveToward(State.Alpha, Input.bDrifting ? 1.0 : 0.0, Delta / FadeS));
 	}
 
-	if (bActive)
+	if (Input.bDrifting)
 	{
 		State.ColourLevel = Level;
 		State.StoppedAtClockS.Reset();
@@ -196,23 +189,11 @@ SKKBDriftCharge::FAir SKKBDriftCharge::AirAt(const double ClockFrames, const dou
 	return Air;
 }
 
-float SKKBDriftCharge::LateralSpeedInView(const FVector& VelocityCmS, const FVector& Nose, const FVector& CameraRight)
+float SKKBDriftCharge::WindwardSideOf(const float DriftSlide, const FVector& ShipRight, const FVector& CameraRight)
 {
-	const FVector ShipRight = (FVector::UpVector ^ Nose).GetSafeNormal();
-	return static_cast<float>((VelocityCmS | ShipRight) * (ShipRight | CameraRight) / FlightCoreMath::CmPerMeter);
-}
-
-int32 SKKBDriftCharge::SideAfter(const int32 PreviousSide, const float LateralSpeedMs)
-{
-	return FMath::Abs(LateralSpeedMs) >= MinSideSpeedMs ? (LateralSpeedMs > 0.f ? 1 : -1) : PreviousSide;
-}
-
-float SKKBDriftCharge::ShownSideAfter(const float ShownSide, const int32 Side, const bool bVisible, const double DeltaSeconds)
-{
-	constexpr double LeftToRight = 2.0;
-	return bVisible
-		? static_cast<float>(MoveToward(ShownSide, Side, FMath::Max(0.0, DeltaSeconds) * LeftToRight / SideSwitchS))
-		: static_cast<float>(Side);
+	// A camera that looks back along the ship sees the picture mirrored.
+	const float Mirror = (ShipRight | CameraRight) < 0.0 ? -1.f : 1.f;
+	return FMath::Clamp(-DriftSlide / FullWindwardSlide, -1.f, 1.f) * Mirror;
 }
 
 SKKBDriftCharge::FState SKKBDriftCharge::HeldState(const int32 Level, const double ClockFrames, const int32 ExplosionLevel,

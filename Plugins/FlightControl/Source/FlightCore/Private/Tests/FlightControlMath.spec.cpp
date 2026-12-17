@@ -13,6 +13,8 @@ BEGIN_DEFINE_SPEC(FFlightControlMathSpec, "FlightControl.Core.FlightControlMath"
 	FFlightControlParams C;
 	/** The drift state the translation flights carry through their steps (physics-thread state, stepped). */
 	FFlightDriftState Drift;
+	/** A drift state outside the drift mode, for the rotation law. */
+	FFlightDriftState NoDrift;
 
 	static FFlightCommand Cmd(float Thrust, bool bAfterburner = false)
 	{
@@ -144,7 +146,7 @@ BEGIN_DEFINE_SPEC(FFlightControlMathSpec, "FlightControl.Core.FlightControlMath"
 		double LowestPitch = PitchOf(Q);
 		for (int32 Step = 0; Step < Steps; ++Step)
 		{
-			W += FlightControlMath::AngularAccelWorld(Q, W, Command, C) * Dt;
+			W += FlightControlMath::AngularAccelWorld(Q, W, Command, C, NoDrift, FVector::ZeroVector) * Dt;
 			Q = FlightCoreMath::IntegrateRotation(Q, W, Dt);
 			MaxAbsBank = FMath::Max(MaxAbsBank, FMath::Abs(static_cast<double>(RollOf(Q))));
 			MaxPitch = FMath::Max(MaxPitch, FMath::Abs(static_cast<double>(PitchOf(Q))));
@@ -454,6 +456,7 @@ void FFlightControlMathSpec::Define()
 			ResetDrift();
 			FFlightCommand Held = Cmd(1.f);
 			Held.bHandbrake = true;
+			Held.Turn = 1.f;
 			const FVector Sliding = Fly(FVector(0.0, 80.0, 0.0), Held, 1.2f, nullptr, nullptr, 1.f / 120.f);
 			TestTrue(*FString::Printf(TEXT("charge %.4f s built to level 1"), Drift.ChargeSeconds), FlightDriftCharge::Level(Drift.ChargeSeconds, C.DriftSecondsPerLevel) >= 1);
 			Fly(Sliding, Cmd(1.f), 1.f / 120.f, nullptr, nullptr, 1.f / 120.f);
@@ -494,7 +497,7 @@ void FFlightControlMathSpec::Define()
 				Drift.bDrifting = true;
 				const FVector Out = FlightControlMath::LinearAccelWorld(Drift, FQuat::Identity, FVector(50.0, 40.0, -10.0) * FlightCoreMath::CmPerMeter, Cmd(1.f, true), false, C, Dt);
 				TestTrue(*(What + TEXT(": no accel")), Out.IsZero());
-				FlightControlMath::UpdateDrift(Drift, FVector(50.0, 40.0, -10.0), FVector::ForwardVector, Cmd(1.f, true), false, C, Dt);
+				FlightControlMath::UpdateDrift(Drift, FVector(50.0, 40.0, -10.0), Cmd(1.f, true), false, C, Dt);
 				TestTrue(*(What + TEXT(": state untouched")), Drift.ChargeSeconds == 1.5f && Drift.bDrifting);
 			}
 		});
@@ -504,18 +507,9 @@ void FFlightControlMathSpec::Define()
 			ResetDrift();
 			FFlightCommand Held = Cmd(1.f);
 			Held.bHandbrake = true;
+			Held.Turn = 1.f;
 			Fly(FVector(0.0, 80.0, 0.0), Held, 0.5f, nullptr, nullptr, 1.f / 120.f);
 			TestTrue(*FString::Printf(TEXT("charge %.5f s finite and above 0.4"), Drift.ChargeSeconds), FMath::IsFinite(Drift.ChargeSeconds) && Drift.ChargeSeconds > 0.4f);
-		});
-		It("clamps DriftMinSlip at 90", [this]()
-		{
-			C.DriftMinSlip = 120.f;
-			ResetDrift();
-			FFlightCommand Held = Cmd(1.f);
-			Held.bHandbrake = true;
-			Fly(FVector(0.0, 80.0, 0.0), Held, 0.2f);
-			TestTrue(TEXT("drifting at a right-angle slip"), Drift.bDrifting);
-			TestTrue(*FString::Printf(TEXT("charging, %.4f"), Drift.ChargeSeconds), Drift.ChargeSeconds > 0.1f);
 		});
 		It("grants no boost on plain flight", [this]()
 		{
@@ -543,7 +537,9 @@ void FFlightControlMathSpec::Define()
 			}
 			C.Acceleration = -20.f; C.Deceleration = -20.f; C.TopSpeed = -120.f; C.AlignGain = -8.f;
 			C.AfterburnerMultiplier = -0.5f;
-			C.DriftSecondsPerLevel = -1.f; C.DriftSteerRate = -40.f; C.DriftTurnMultiplier = -1.5f; C.DriftAlignGain = -1.f;
+			C.DriftSecondsPerLevel = -1.f;
+			C.DriftHoldSpeed = -30.f; C.DriftAngleDeg = -35.f; C.DriftSwitchSeconds = -0.7f;
+			C.DriftArcRateNeutral = -35.f; C.DriftArcRateTight = -60.f; C.DriftArcRateWide = -15.f;
 			C.DriftBoostAccel = -360.f; C.DriftBoostSpeed = -240.f; C.DriftMaxSpeed = -80.f; C.DriftMinSpeed = -16.f;
 			C.ContactGripLossSeconds = -0.35f; C.DriftBoostSeconds = -0.6f;
 			for (const float Dt : { 0.f, 1.f / 120.f })
@@ -628,31 +624,62 @@ void FFlightControlMathSpec::Define()
 	{
 		It("turns flat about world up at TurnRate, with or without thrust", [this]()
 		{
-			const FVector T = FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C);
+			const FVector T = FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C, NoDrift, FVector::ZeroVector);
 			TestEqual(TEXT("yaw"), YawRateDeg(T), 60.0, 1e-6);
 			TestTrue(TEXT("only about world up"), FVector(T.X, T.Y, 0.0).IsNearlyZero(1e-9));
 		});
 
-		It("turns at TurnRate x DriftTurnMultiplier with the handbrake, TurnRate without", [this]()
+		It("turns at TurnRate with the handbrake held too, until a side is picked", [this]()
 		{
 			FFlightCommand Held = Stick(1.f, 0.f);
 			Held.bHandbrake = true;
-			TestEqual(TEXT("with the handbrake: 60 x 1.5"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Held, C)), 90.0, 1e-6);
-			TestEqual(TEXT("without"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C)), 60.0, 1e-6);
+			TestEqual(TEXT("with the handbrake"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Held, C, NoDrift, FVector::ZeroVector)), 60.0, 1e-6);
+			TestEqual(TEXT("without"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C, NoDrift, FVector::ZeroVector)), 60.0, 1e-6);
 		});
 
-		It("floors a negative DriftTurnMultiplier at no turn, not a reversed one", [this]()
+		It("targets the arc rate plus the slide's rate and the slip error in the drift mode", [this]()
 		{
-			C.DriftTurnMultiplier = -2.f;
-			FFlightCommand Held = Stick(1.f, 0.f);
-			Held.bHandbrake = true;
-			TestEqual(TEXT("no turn"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Held, C)), 0.0, 1e-9);
+			C.ControlInterpSpeed = 0.f;
+			FFlightDriftState Sliding;
+			Sliding.Direction = 1;
+			Sliding.Slide = 1.f;
+			const auto YawTarget = [&](float SlipDegrees, float Turn)
+			{
+				const FVector Own = FVector(FMath::Cos(FMath::DegreesToRadians(-SlipDegrees)), FMath::Sin(FMath::DegreesToRadians(-SlipDegrees)), 0.0) * 30.0;
+				return YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(Turn, 0.f), C, Sliding, Own));
+			};
+			TestEqual(TEXT("on the slide, centred: the neutral arc"), YawTarget(35.f, 0.f), 35.0, 1e-3);
+			TestEqual(TEXT("on the slide, full stick toward: the tight arc"), YawTarget(35.f, 1.f), 60.0, 1e-3);
+			TestEqual(TEXT("10 deg short of the slide: 6 per deg more"), YawTarget(25.f, 0.f), 35.0 + 60.0, 1e-3);
+			Sliding.SlideRate = 0.5f;
+			TestEqual(TEXT("the slide's rate times the angle"), YawTarget(35.f, 0.f), 35.0 + 0.5 * 35.0, 1e-3);
+			Sliding.bSlideBroken = true;
+			TestEqual(TEXT("broken: the stick's arc and the slide's rate only"), YawTarget(25.f, 0.f), 35.0 + 0.5 * 35.0, 1e-3);
+			Sliding.bSlideBroken = false;
+			TestEqual(TEXT("no path heading: no error term"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(0.f, 0.f), C, Sliding, FVector::ZeroVector)), 35.0 + 0.5 * 35.0, 1e-6);
+		});
+
+		It("turns the drift's yaw acceleration into the rate controller's target and flies it", [this]()
+		{
+			FFlightDriftState Sliding;
+			Sliding.Direction = 1;
+			Sliding.Slide = 1.f;
+			Sliding.SlideAccel = 2.f;
+			const FVector OnTheSlide = FVector(FMath::Cos(FMath::DegreesToRadians(-35.0)), FMath::Sin(FMath::DegreesToRadians(-35.0)), 0.0) * 30.0;
+			const FVector Spinning(0.0, 0.0, FMath::DegreesToRadians(20.0));
+			// 10 x (35 - 20) + 2 x 35 = 220 deg/s^2, so the target is 20 + 220 / ControlInterpSpeed 5 = 64 deg/s.
+			TestEqual(TEXT("target"), YawRateDeg(FlightControlMath::TargetAngVelWorld(FQuat::Identity, Spinning, Stick(0.f, 0.f), C, Sliding, OnTheSlide)), 64.0, 1e-6);
+			ExpectNear(TEXT("accel"), FlightControlMath::AngularAccelWorld(FQuat::Identity, Spinning, Stick(0.f, 0.f), C, Sliding, OnTheSlide),
+				FlightCoreMath::PilotRatesToAngVel(FVector(0.0, 0.0, 220.0)));
+			Sliding.bSlideBroken = true;
+			ExpectNear(TEXT("broken: no feed-forward"), FlightControlMath::AngularAccelWorld(FQuat::Identity, Spinning, Stick(0.f, 0.f), C, Sliding, OnTheSlide),
+				FlightCoreMath::PilotRatesToAngVel(FVector(0.0, 0.0, 150.0)));
 		});
 
 		It("turns flat with the nose up", [this]()
 		{
 			const FQuat Q = Att(40.0, 0.0);
-			const FVector T = FlightControlMath::TargetAngVelWorld(Q, FVector::ZeroVector, Stick(-1.f, 0.f), C);
+			const FVector T = FlightControlMath::TargetAngVelWorld(Q, FVector::ZeroVector, Stick(-1.f, 0.f), C, NoDrift, FVector::ZeroVector);
 			TestEqual(TEXT("yaw left about world up"), YawRateDeg(T), -60.0, 1e-6);
 			TestEqual(TEXT("no pitch"), PitchRateDeg(Q, T), 0.0, 1e-6);
 			TestTrue(TEXT("only about world up"), FVector(T.X, T.Y, 0.0).IsNearlyZero(1e-9));
@@ -660,44 +687,44 @@ void FFlightControlMathSpec::Define()
 
 		It("pitches about the level right axis at PitchRate", [this]()
 		{
-			TestEqual(TEXT("level, full pull"), PitchRateDeg(FQuat::Identity, FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(0.f, 1.f), C)), 65.0, 1e-6);
-			TestEqual(TEXT("2 below the limit: slowed"), PitchRateDeg(Att(C.MaxPitch - 2.0, 0.0), FlightControlMath::TargetAngVelWorld(Att(C.MaxPitch - 2.0, 0.0), FVector::ZeroVector, Stick(0.f, 1.f), C)), 5.0, 1e-3);
+			TestEqual(TEXT("level, full pull"), PitchRateDeg(FQuat::Identity, FlightControlMath::TargetAngVelWorld(FQuat::Identity, FVector::ZeroVector, Stick(0.f, 1.f), C, NoDrift, FVector::ZeroVector)), 65.0, 1e-6);
+			TestEqual(TEXT("2 below the limit: slowed"), PitchRateDeg(Att(C.MaxPitch - 2.0, 0.0), FlightControlMath::TargetAngVelWorld(Att(C.MaxPitch - 2.0, 0.0), FVector::ZeroVector, Stick(0.f, 1.f), C, NoDrift, FVector::ZeroVector)), 5.0, 1e-3);
 		});
 
 		It("levels the pitch by AutoLevelGain, capped at PitchRate", [this]()
 		{
-			TestEqual(TEXT("10 up"), PitchRateDeg(Att(10.0, 0.0), FlightControlMath::TargetAngVelWorld(Att(10.0, 0.0), FVector::ZeroVector, Stick(0.f, 0.f, true), C)), -25.0, 1e-3);
-			TestEqual(TEXT("30 up"), PitchRateDeg(Att(30.0, 0.0), FlightControlMath::TargetAngVelWorld(Att(30.0, 0.0), FVector::ZeroVector, Stick(0.f, 0.f, true), C)), -65.0, 1e-3);
+			TestEqual(TEXT("10 up"), PitchRateDeg(Att(10.0, 0.0), FlightControlMath::TargetAngVelWorld(Att(10.0, 0.0), FVector::ZeroVector, Stick(0.f, 0.f, true), C, NoDrift, FVector::ZeroVector)), -25.0, 1e-3);
+			TestEqual(TEXT("30 up"), PitchRateDeg(Att(30.0, 0.0), FlightControlMath::TargetAngVelWorld(Att(30.0, 0.0), FVector::ZeroVector, Stick(0.f, 0.f, true), C, NoDrift, FVector::ZeroVector)), -65.0, 1e-3);
 		});
 
 		It("rolls the wings back to level by AutoLevelGain, capped at 140 deg/s", [this]()
 		{
-			TestEqual(TEXT("20 right"), BankRateDeg(Att(0.0, 20.0), FlightControlMath::TargetAngVelWorld(Att(0.0, 20.0), FVector::ZeroVector, Stick(0.f, 0.f), C)), -50.0, 1e-3);
-			TestEqual(TEXT("80 left"), BankRateDeg(Att(0.0, -80.0), FlightControlMath::TargetAngVelWorld(Att(0.0, -80.0), FVector::ZeroVector, Stick(0.f, 0.f), C)), 140.0, 1e-3);
+			TestEqual(TEXT("20 right"), BankRateDeg(Att(0.0, 20.0), FlightControlMath::TargetAngVelWorld(Att(0.0, 20.0), FVector::ZeroVector, Stick(0.f, 0.f), C, NoDrift, FVector::ZeroVector)), -50.0, 1e-3);
+			TestEqual(TEXT("80 left"), BankRateDeg(Att(0.0, -80.0), FlightControlMath::TargetAngVelWorld(Att(0.0, -80.0), FVector::ZeroVector, Stick(0.f, 0.f), C, NoDrift, FVector::ZeroVector)), 140.0, 1e-3);
 		});
 
 		It("floors a negative AutoLevelGain so the level-off cannot reverse", [this]()
 		{
 			C.AutoLevelGain = -2.5f;
 			const FQuat Nose = Att(10.0, 0.0);
-			TestEqual(TEXT("pitch rate"), PitchRateDeg(Nose, FlightControlMath::TargetAngVelWorld(Nose, FVector::ZeroVector, Stick(0.f, 0.f, true), C)), 0.0, 1e-6);
+			TestEqual(TEXT("pitch rate"), PitchRateDeg(Nose, FlightControlMath::TargetAngVelWorld(Nose, FVector::ZeroVector, Stick(0.f, 0.f, true), C, NoDrift, FVector::ZeroVector)), 0.0, 1e-6);
 			const FQuat Banked = Att(0.0, 20.0);
-			TestEqual(TEXT("bank rate"), BankRateDeg(Banked, FlightControlMath::TargetAngVelWorld(Banked, FVector::ZeroVector, Stick(0.f, 0.f), C)), 0.0, 1e-6);
+			TestEqual(TEXT("bank rate"), BankRateDeg(Banked, FlightControlMath::TargetAngVelWorld(Banked, FVector::ZeroVector, Stick(0.f, 0.f), C, NoDrift, FVector::ZeroVector)), 0.0, 1e-6);
 		});
 
 		It("flies the target through the rate controller with its own gain and cap", [this]()
 		{
-			ExpectNear(TEXT("from rest"), FlightControlMath::AngularAccelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C),
+			ExpectNear(TEXT("from rest"), FlightControlMath::AngularAccelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C, NoDrift, FVector::ZeroVector),
 				FlightCoreMath::PilotRatesToAngVel(FVector(0.0, 0.0, 300.0)));
 			C.ControlInterpSpeed = 2.f;
-			ExpectNear(TEXT("its own gain"), FlightControlMath::AngularAccelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C),
+			ExpectNear(TEXT("its own gain"), FlightControlMath::AngularAccelWorld(FQuat::Identity, FVector::ZeroVector, Stick(1.f, 0.f), C, NoDrift, FVector::ZeroVector),
 				FlightCoreMath::PilotRatesToAngVel(FVector(0.0, 0.0, 120.0)));
 		});
 
 		It("keeps the turn's swing within the accel cap", [this]()
 		{
 			C.MaxAngularAccel = 0.f;
-			const FVector Accel = FlightControlMath::AngularAccelWorld(Att(20.0, 60.0), FVector(3.0, -2.0, 4.0), Stick(1.f, 1.f), C);
+			const FVector Accel = FlightControlMath::AngularAccelWorld(Att(20.0, 60.0), FVector(3.0, -2.0, 4.0), Stick(1.f, 1.f), C, NoDrift, FVector::ZeroVector);
 			TestTrue(TEXT("no swing past the cap"), Accel.IsNearlyZero(1e-9));
 		});
 
@@ -706,7 +733,7 @@ void FFlightControlMathSpec::Define()
 			C.ControlInterpSpeed = 0.f; C.AutoLevelGain = 0.f; C.MaxPitch = 0.f; C.TurnRate = 0.f; C.PitchRate = 0.f;
 			for (const FQuat& Q : { Att(90.0, 0.0), Att(-89.0, 30.0), Att(0.0, 180.0) })
 			{
-				TestFalse(TEXT("finite"), FlightControlMath::AngularAccelWorld(Q, FVector(0.1, -0.2, 0.3), Stick(1.f, 1.f), C).ContainsNaN());
+				TestFalse(TEXT("finite"), FlightControlMath::AngularAccelWorld(Q, FVector(0.1, -0.2, 0.3), Stick(1.f, 1.f), C, NoDrift, FVector::ZeroVector).ContainsNaN());
 			}
 		});
 	});
@@ -731,7 +758,7 @@ void FFlightControlMathSpec::Define()
 			}
 		});
 
-		It("with the handbrake the yaw rate reaches up to TurnRate x DriftTurnMultiplier and the wings stay level", [this]()
+		It("with the handbrake held and no side picked the yaw rate reaches TurnRate and the wings stay level", [this]()
 		{
 			for (const float Dt : { 1.f / 120.f, 1.f / 30.f })
 			{
@@ -743,7 +770,7 @@ void FFlightControlMathSpec::Define()
 				double MaxPitch = 0.0;
 				Q = Fly(Q, W, Held, 2.f, MaxAbsBank, MaxPitch, Dt);
 				TestEqual(*FString::Printf(TEXT("%.0f Hz: yaw rate %.4f"), 1.f / Dt, YawRateDeg(W)), YawRateDeg(W),
-					C.TurnRate * static_cast<double>(C.DriftTurnMultiplier), 1.0);
+					static_cast<double>(C.TurnRate), 1.0);
 				TestTrue(*FString::Printf(TEXT("%.0f Hz: wings level, %.4f"), 1.f / Dt, MaxAbsBank), MaxAbsBank < 1.0);
 				TestTrue(*FString::Printf(TEXT("%.0f Hz: pitch %.4f"), 1.f / Dt, PitchOf(Q)), FMath::Abs(PitchOf(Q)) < 0.1);
 			}
@@ -762,7 +789,7 @@ void FFlightControlMathSpec::Define()
 			const int32 Steps = FMath::RoundToInt(2.f / Dt);
 			for (int32 Step = 0; Step < Steps; ++Step)
 			{
-				W += FlightControlMath::AngularAccelWorld(Q, W, Command, C) * Dt;
+				W += FlightControlMath::AngularAccelWorld(Q, W, Command, C, NoDrift, FVector::ZeroVector) * Dt;
 				Q = FlightCoreMath::IntegrateRotation(Q, W, Dt);
 				VelocityMs += FlightControlMath::LinearAccelWorld(Drift, Q, VelocityMs * FlightCoreMath::CmPerMeter, Command, false, C, Dt) / FlightCoreMath::CmPerMeter * Dt;
 				MaxAbsBank = FMath::Max(MaxAbsBank, FMath::Abs(static_cast<double>(RollOf(Q))));

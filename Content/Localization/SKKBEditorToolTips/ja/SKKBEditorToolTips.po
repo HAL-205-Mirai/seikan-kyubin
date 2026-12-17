@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-16 13:16\n"
-"PO-Revision-Date: 2026-12-16 13:16\n"
+"POT-Creation-Date: 2026-12-16 14:19\n"
+"PO-Revision-Date: 2026-12-16 14:19\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -17,8 +17,8 @@ msgstr ""
 #. SourceLocation:	Meta-data for key ToolTip of member Acceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member Acceleration in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:Acceleration"
-msgid "Thrust at full trigger pull, m/s^2; the pull scales it linearly. Along the nose; along the velocity with the handbrake held."
-msgstr "トリガーを引き切ったときの推力（m/s²）。引く量に比例して変わります。通常は機首方向、ハンドブレーキ中は速度方向にかかります。"
+msgid "Thrust at full trigger pull, m/s^2; the pull scales it linearly. Along the nose."
+msgstr "トリガーを最大まで引いたときの推力（m/s^2）。引き量に比例して変わります。機首方向に働きます。"
 
 #. Key:	ExpresswayWarpGateColors:AccentInner
 #. SourceLocation:	Meta-data for key ToolTip of member AccentInner in ExpresswayWarpGateColors (type: StructProperty, owner: ExpresswayWarpGateColors)
@@ -440,12 +440,33 @@ msgctxt "UObjectToolTips,SKKBScoreParams:Drift"
 msgid "Drift: BasePoints is points per second of drift, plus its multiplier step and window refresh."
 msgstr "ドリフト：BasePoints はドリフト1秒あたりの点数です。倍率の増分とコンボ時間のリセットもここで設定します。"
 
-#. Key:	FlightControlParams:DriftAlignGain
-#. SourceLocation:	Meta-data for key ToolTip of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftAlignGain"
-msgid "Grip that turns the velocity back onto the nose while the handbrake is held, 1/s (0 = the drift keeps its slip)."
-msgstr "ハンドブレーキ中に速度の向きを機首へ戻すグリップ（1/秒、0 ではドリフトの滑りが残ります）。"
+#. Key:	FlightControlParams:DriftAngleDeg
+#. SourceLocation:	Meta-data for key ToolTip of member DriftAngleDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftAngleDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftAngleDeg"
+msgid "Angle the slide holds between the nose and the path, deg."
+msgstr "滑りが機首と進行方向の間で保つ角度（度）。"
+
+#. Key:	FlightControlParams:DriftArcRateNeutral
+#. SourceLocation:	Meta-data for key ToolTip of member DriftArcRateNeutral in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftArcRateNeutral in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftArcRateNeutral"
+msgid "Turn rate of the path in a drift with the stick centred, deg/s."
+msgstr "スティックを中立にしたときの、ドリフト中に進行方向が曲がる速さ（度/秒）。"
+
+#. Key:	FlightControlParams:DriftArcRateTight
+#. SourceLocation:	Meta-data for key ToolTip of member DriftArcRateTight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftArcRateTight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftArcRateTight"
+msgid "Turn rate of the path in a drift with the stick fully toward the drift, deg/s."
+msgstr "スティックをドリフト側へいっぱいに倒したときの、ドリフト中に進行方向が曲がる速さ（度/秒）。"
+
+#. Key:	FlightControlParams:DriftArcRateWide
+#. SourceLocation:	Meta-data for key ToolTip of member DriftArcRateWide in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftArcRateWide in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftArcRateWide"
+msgid "Turn rate of the path in a drift with the stick half way against the drift, deg/s."
+msgstr "スティックをドリフトと逆側へ半分倒したときの、ドリフト中に進行方向が曲がる速さ（度/秒）。"
 
 #. Key:	FlightControlParams:DriftBoostAccel
 #. SourceLocation:	Meta-data for key ToolTip of member DriftBoostAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -615,47 +636,40 @@ msgctxt "UObjectToolTips,SKKBShipTuning:DriftChargeYellowColour"
 msgid "Drift charge: the colour of the sphere and its airflow while level 1 is charging, the second third of the charge."
 msgstr "ドリフトチャージ：レベル1（チャージの中間の3分の1）をためている間の球と気流の色。"
 
+#. Key:	FlightControlParams:DriftHoldSpeed
+#. SourceLocation:	Meta-data for key ToolTip of member DriftHoldSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftHoldSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftHoldSpeed"
+msgid "Speed with the drift button alone, without throttle, m/s."
+msgstr "ドリフトボタンのみ（スロットルなし）のときの速度（m/s）。"
+
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:DriftMaxSpeed"
-msgid "Speed cap with the handbrake held; the afterburner does not raise it, m/s."
-msgstr "ハンドブレーキ中の速度上限（m/s）。アフターバーナーでは上がりません。"
-
-#. Key:	FlightControlParams:DriftMinSlip
-#. SourceLocation:	Meta-data for key ToolTip of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftMinSlip"
-msgid "Sideslip angle at which the held handbrake counts as a drift, deg."
-msgstr "この横滑り角以上でハンドブレーキ中がドリフトと判定されます（度）。"
+msgid "Speed with the drift button and full throttle, m/s; the afterburner does not raise it."
+msgstr "ドリフトボタンとフルスロットルのときの速度（m/s）。アフターバーナーでは上がりません。"
 
 #. Key:	FlightControlParams:DriftMinSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:DriftMinSpeed"
-msgid "Drifting needs more than this, m/s."
-msgstr "これより速いときだけドリフトできます（m/s）。"
+msgid "The drift mode starts only above this speed, m/s."
+msgstr "ドリフトモードは、この速度（m/s）を超えたときにだけ始まります。"
 
 #. Key:	FlightControlParams:DriftSecondsPerLevel
 #. SourceLocation:	Meta-data for key ToolTip of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member DriftSecondsPerLevel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:DriftSecondsPerLevel"
-msgid "Seconds of drift (handbrake held, slipping, thrusting) per charge level; three levels, the release boost's power is level / 3."
-msgstr "ドリフト（ハンドブレーキ中・横滑り中・スロットル中）が1段階のチャージに必要な秒数。段階は3つで、離したときのブースト威力は段階 / 3 です。"
+msgid "Seconds of drift (drift mode on, grip held) per charge level; three levels, the release boost's power is level / 3."
+msgstr "チャージ1段階あたりのドリフト秒数（ドリフトモード中でグリップが保たれている間）。段階は3つで、解放時のブーストの強さは段階 / 3 です。"
 
-#. Key:	FlightControlParams:DriftSteerRate
-#. SourceLocation:	Meta-data for key ToolTip of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftSteerRate"
-msgid "Rate the velocity's heading swings toward the nose with the handbrake at full turn, deg/s."
-msgstr "ハンドブレーキ＋旋回いっぱいで、速度の向きが機首へ振れる速さ（度/秒）。"
-
-#. Key:	FlightControlParams:DriftTurnMultiplier
-#. SourceLocation:	Meta-data for key ToolTip of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key ToolTip of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectToolTips,FlightControlParams:DriftTurnMultiplier"
-msgid "Yaw rate multiplier with the handbrake held: 60 x 1.5 = 90 deg/s at the defaults."
-msgstr "ハンドブレーキ中のヨー角速度の倍率。初期値では 60 × 1.5 = 90 度/秒になります。"
+#. Key:	FlightControlParams:DriftSwitchSeconds
+#. SourceLocation:	Meta-data for key ToolTip of member DriftSwitchSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member DriftSwitchSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:DriftSwitchSeconds"
+msgid "Time the slide takes to swing from one side to the other, s."
+msgstr "滑りが片側から反対側へ振れるのにかかる時間（秒）。"
 
 #. Key:	SKKBShipTuning:DustAlpha
 #. SourceLocation:	Meta-data for key ToolTip of member DustAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -1760,8 +1774,8 @@ msgstr "全操舵時の、流れを横切る横滑りの速さ（m/s）。大き
 #. SourceLocation:	Meta-data for key ToolTip of member TopSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member TopSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:TopSpeed"
-msgid "Cap on the speed (the velocity's length), m/s; the afterburner multiplies it. With the handbrake held DriftMaxSpeed caps instead."
-msgstr "速度の上限（m/s）。アフターバーナーで倍率がかかります。ハンドブレーキ中はドリフト最高速度が上限になります。"
+msgid "Cap on the speed (the velocity's length), m/s; the afterburner multiplies it. With the handbrake held DriftHoldSpeed and DriftMaxSpeed set the speed instead."
+msgstr "速度（速度ベクトルの長さ）の上限（m/s）。アフターバーナーで倍率がかかります。ハンドブレーキ中は、代わりに DriftHoldSpeed と DriftMaxSpeed が速度を決めます。"
 
 #. Key:	SKKBShipTuning:TrailAlpha
 #. SourceLocation:	Meta-data for key ToolTip of member TrailAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

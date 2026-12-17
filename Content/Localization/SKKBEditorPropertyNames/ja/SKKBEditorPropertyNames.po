@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-12-16 11:08\n"
-"PO-Revision-Date: 2026-12-16 11:08\n"
+"POT-Creation-Date: 2026-12-16 14:19\n"
+"PO-Revision-Date: 2026-12-16 14:19\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -517,12 +517,33 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:Drift"
 msgid "Drift"
 msgstr "ドリフト"
 
-#. Key:	FlightControlParams:DriftAlignGain
-#. SourceLocation:	Meta-data for key DisplayName of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftAlignGain"
-msgid "Drift Align Gain"
-msgstr "ドリフト時の進行補正"
+#. Key:	FlightControlParams:DriftAngleDeg
+#. SourceLocation:	Meta-data for key DisplayName of member DriftAngleDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftAngleDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftAngleDeg"
+msgid "Drift Angle Deg"
+msgstr "ドリフト角度"
+
+#. Key:	FlightControlParams:DriftArcRateNeutral
+#. SourceLocation:	Meta-data for key DisplayName of member DriftArcRateNeutral in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftArcRateNeutral in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftArcRateNeutral"
+msgid "Drift Arc Rate Neutral"
+msgstr "ドリフト旋回速度（スティック中立）"
+
+#. Key:	FlightControlParams:DriftArcRateTight
+#. SourceLocation:	Meta-data for key DisplayName of member DriftArcRateTight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftArcRateTight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftArcRateTight"
+msgid "Drift Arc Rate Tight"
+msgstr "ドリフト旋回速度（ドリフト側へ倒す）"
+
+#. Key:	FlightControlParams:DriftArcRateWide
+#. SourceLocation:	Meta-data for key DisplayName of member DriftArcRateWide in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftArcRateWide in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftArcRateWide"
+msgid "Drift Arc Rate Wide"
+msgstr "ドリフト旋回速度（逆側へ倒す）"
 
 #. Key:	FlightControlParams:DriftBoostAccel
 #. SourceLocation:	Meta-data for key DisplayName of member DriftBoostAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -692,19 +713,19 @@ msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeYellowColour"
 msgid "Drift Charge Yellow Colour"
 msgstr "レベル1のチャージ球の色"
 
+#. Key:	FlightControlParams:DriftHoldSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member DriftHoldSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftHoldSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftHoldSpeed"
+msgid "Drift Hold Speed"
+msgstr "ドリフト維持速度"
+
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectDisplayNames,FlightControlParams:DriftMaxSpeed"
 msgid "Drift Max Speed"
 msgstr "ドリフト最高速度"
-
-#. Key:	FlightControlParams:DriftMinSlip
-#. SourceLocation:	Meta-data for key DisplayName of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftMinSlip"
-msgid "Drift Min Slip"
-msgstr "ドリフト最小スリップ角"
 
 #. Key:	FlightControlParams:DriftMinSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -720,19 +741,12 @@ msgctxt "UObjectDisplayNames,FlightControlParams:DriftSecondsPerLevel"
 msgid "Drift Seconds Per Level"
 msgstr "1段階あたりのドリフト秒数"
 
-#. Key:	FlightControlParams:DriftSteerRate
-#. SourceLocation:	Meta-data for key DisplayName of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftSteerRate"
-msgid "Drift Steer Rate"
-msgstr "ドリフト旋回速度"
-
-#. Key:	FlightControlParams:DriftTurnMultiplier
-#. SourceLocation:	Meta-data for key DisplayName of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftTurnMultiplier"
-msgid "Drift Turn Multiplier"
-msgstr "ドリフト旋回倍率"
+#. Key:	FlightControlParams:DriftSwitchSeconds
+#. SourceLocation:	Meta-data for key DisplayName of member DriftSwitchSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftSwitchSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftSwitchSeconds"
+msgid "Drift Switch Seconds"
+msgstr "ドリフト切り替え時間"
 
 #. Key:	SKKBShipTuning:DustAlpha
 #. SourceLocation:	Meta-data for key DisplayName of member DustAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)

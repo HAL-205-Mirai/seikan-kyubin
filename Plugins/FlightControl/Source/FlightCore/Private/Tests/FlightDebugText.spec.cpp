@@ -41,7 +41,7 @@ void FFlightDebugTextSpec::Define()
 		TestEqualSensitive(TEXT("throttle"), Lines[5].Text, FString(TEXT("Throttle [|||||.....]  50%  Afterburner on  Auto-level off")));
 		TestEqualSensitive(TEXT("model"), Lines[6].Text, FString(TEXT("Model roll 0.0  pitch 0.0 deg")));
 		TestEqualSensitive(TEXT("drift"), Lines[7].Text,
-			FString(TEXT("Handbrake off  Drift off  Charge [..........] 0%  Slip 0.0 deg  Boost 0.00 s (0%)  Camera roll 0.0 deg")));
+			FString(TEXT("Handbrake off  Drift off  Slide 0.00  Charge [..........] 0%  Slip 0.0 deg  Boost 0.00 s (0%)  Camera roll 0.0 deg")));
 		TestEqualSensitive(TEXT("free look"), Lines[8].Text, FString(TEXT("Free look off (0, 0 deg)")));
 		TestEqualSensitive(TEXT("ground"), Lines[9].Text, FString(TEXT("Altitude no ground  Landed no  Last impact none")));
 		TestEqualSensitive(TEXT("device"), Lines[10].Text, FString(TEXT("Device Keyboard/mouse")));
@@ -63,6 +63,7 @@ void FFlightDebugTextSpec::Define()
 		FFlightTelemetry T;
 		T.bHandbrake = true;
 		T.bDrifting = true;
+		T.DriftSlide = -0.4f;
 		T.DriftCharge = 0.52f;
 		T.SlipDeg = 87.f;
 		T.BoostRemaining = 0.32f;
@@ -73,7 +74,7 @@ void FFlightDebugTextSpec::Define()
 			T, P, FVector::ZeroVector, FRotator::ZeroRotator, FVector::ZeroVector);
 		TestEqual(TEXT("line count"), Lines.Num(), 11);
 		TestEqualSensitive(TEXT("drift line"), Lines[7].Text,
-			FString(TEXT("Handbrake on  Drift on  Charge [|||||.....] 52%  Slip 87.0 deg  Boost 0.32 s (90%)  Camera roll 14.8 deg")));
+			FString(TEXT("Handbrake on  Drift on  Slide -0.40  Charge [|||||.....] 52%  Slip 87.0 deg  Boost 0.32 s (90%)  Camera roll 14.8 deg")));
 	});
 
 	It("shows the measured values when there is ground, an impact and a gamepad", [this]()

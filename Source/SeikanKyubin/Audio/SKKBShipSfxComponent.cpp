@@ -24,6 +24,7 @@ namespace
 {
 constexpr float TopSpeedRearmMargin = 0.05f;
 constexpr double BoundarySearchIntervalSeconds = 1.0;
+constexpr double BrakeLoopSpeedMarginMs = 1.0;
 }
 
 USKKBShipSfxComponent::USKKBShipSfxComponent()
@@ -133,7 +134,7 @@ void USKKBShipSfxComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 		Input.SpeedShare = State.SpeedShare = TopSpeedMs > 0.0 ? FMath::Clamp(static_cast<float>(Telemetry.SpeedMs / TopSpeedMs), 0.f, 1.f) : 0.f;
 		Input.bAfterburner = Telemetry.bAfterburner;
 		Input.bDrifting = Telemetry.bDrifting;
-		Input.bHandbrake = Telemetry.bHandbrake;
+		Input.bHandbrake = IsBrakeLoopWanted(Telemetry.bHandbrake, Telemetry.bDrifting, Telemetry.SpeedMs, Telemetry.Throttle, Control);
 	}
 	Input.bSliding = GetWorld() && IsSlidingAt(GetWorld()->GetTimeSeconds());
 	if (const USKKBScoreComponent* Score = GetOwner() ? GetOwner()->FindComponentByClass<USKKBScoreComponent>() : nullptr)
@@ -183,6 +184,11 @@ void USKKBShipSfxComponent::StepLoops(const FSKKBShipLoopInput& Input)
 	SKKB_SFX_LOOP(this, Profile, Contact, BoundaryWarningLoop, Voices.BoundaryWarning, bView && Input.bNearBoundary, 1.f);
 	SKKB_SFX_LOOP(this, Profile, Cargo, AbsorbLoop, Voices.CargoAbsorb, bView && Input.bAbsorbing, 1.f);
 	SKKB_SFX_LOOP(this, Profile, Environment, FogLoop, Voices.Fog, bView && Input.bInFog, 1.f);
+}
+
+bool USKKBShipSfxComponent::IsBrakeLoopWanted(bool bHandbrake, bool bDrifting, float SpeedMs, float Throttle, const FFlightControlParams& Control)
+{
+	return bHandbrake && !bDrifting && SpeedMs > FlightControlMath::DriftSpeedMs(Throttle, Control) + BrakeLoopSpeedMarginMs;
 }
 
 bool USKKBShipSfxComponent::IsComboLow(const FSKKBScoreSnapshot& Snapshot, float Fraction)

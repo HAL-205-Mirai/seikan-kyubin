@@ -61,6 +61,9 @@ struct FLIGHTCORE_API FFlightDriftReporter
 	/** The latest charged drift seconds of this generation's snapshots (for the pawn's HUD telemetry). */
 	float ChargeSeconds = 0.f;
 
+	/** The latest drift slide, -1 to 1: + = right, 0 outside the drift mode and while the sides switch. */
+	float Slide = 0.f;
+
 	/** The latest boost seconds left, s. */
 	float BoostRemaining = 0.f;
 

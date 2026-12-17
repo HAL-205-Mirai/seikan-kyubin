@@ -9,7 +9,7 @@ namespace SKKBDriftShellParams
 {
 	/** The sphere's colour while it is not the rainbow, linear. */
 	inline const FName Tint(TEXT("Tint"));
-	/** -1: the airflow starts on the left of the picture, 1: on the right. */
+	/** -1: the airflow is on the left of the picture, 1: on the right, 0: in the middle. */
 	inline const FName Side(TEXT("Side"));
 	/** Charge alpha times the explosion's reveal, 0..1. */
 	inline const FName Gain(TEXT("Gain"));
@@ -35,7 +35,7 @@ namespace SKKBDriftShellParams
 
 /**
  * The drift charge's rules, ported from the drift shell prototype (src/effects/drift-shell: state.ts, params.ts and the
- * burst part of draw.ts) with the user's rules on top. While the ship drifts and thrusts, a coloured sphere with a
+ * burst part of draw.ts) with the user's rules on top. While the ship drifts, a coloured sphere with a
  * windward airflow surrounds it; a level up and a release burst the sphere into facets (ExplosionAt gives the burst's
  * pose, the facets themselves are drawn by the shader). Pure logic, no engine world: USKKBDriftChargeComponent keeps the
  * state and feeds Advance.
@@ -51,11 +51,8 @@ namespace SKKBDriftCharge
 	inline constexpr int32 LowestLevel = 1;
 	inline constexpr int32 HighestLevel = 3;
 
-	/** The ship has to move sideways at least this fast to change the windward side, m/s. */
-	inline constexpr float MinSideSpeedMs = 2.f;
-
-	/** A visible sphere takes this long to carry its light and airflow from one side to the other, s. */
-	inline constexpr double SideSwitchS = 0.15;
+	/** The share of the drift slide (Telemetry DriftSlide) at which the airflow is fully on its side. */
+	inline constexpr float FullWindwardSlide = 0.33f;
 
 	/** The rainbow's hue goes round once in this many prototype frames. */
 	inline constexpr double RainbowPeriodFrames = 88;
@@ -134,13 +131,12 @@ namespace SKKBDriftCharge
 		float PatternSeed = 0.f;
 	};
 
-	/** What gameplay says in one frame. */
+	/** What gameplay says in one frame. The charge layer is active exactly while bDrifting. */
 	struct FInput
 	{
 		/** Telemetry DriftCharge, 0..1. */
 		float DriftCharge = 0.f;
 		bool bDrifting = false;
-		float Throttle = 0.f;
 		/** The level OnDriftBoost gave this frame, 1..3; 0 when there was no event. */
 		int32 ReleaseLevel = 0;
 	};
@@ -240,9 +236,6 @@ namespace SKKBDriftCharge
 	/** The HUD's level rule: floor(DriftCharge * 3 + 1e-4), 0..3. */
 	SEIKANKYUBIN_API int32 LevelOf(float DriftCharge);
 
-	/** The charge layer is active while the ship drifts and thrusts. */
-	SEIKANKYUBIN_API bool IsActive(bool bDrifting, float Throttle);
-
 	/** The colour of the level being charged: 0 blue, 1 yellow, 2 red, 3 rainbow. */
 	SEIKANKYUBIN_API EDriftColour ChargeColourOf(int32 Level);
 
@@ -265,17 +258,8 @@ namespace SKKBDriftCharge
 	/** airAt with the prototype's numbers. ReleasedFrames is the frames since the layer stopped, or negative while it runs. */
 	SEIKANKYUBIN_API FAir AirAt(double ClockFrames, double ReleasedFrames, float Gain);
 
-	/**
-	 * How fast the ship slides sideways off its nose, as the picture shows it, m/s: + = to the right. The nose decides the
-	 * slide, because the chase camera turns later than the ship; CameraRight only says which way that is on screen.
-	 */
-	SEIKANKYUBIN_API float LateralSpeedInView(const FVector& VelocityCmS, const FVector& Nose, const FVector& CameraRight);
-
-	/** The windward side: the sign of LateralSpeedInView, kept while it is below MinSideSpeedMs. */
-	SEIKANKYUBIN_API int32 SideAfter(int32 PreviousSide, float LateralSpeedMs);
-
-	/** The side the sphere shows, -1..1: it moves to Side over SideSwitchS while the sphere is visible, and is there at once otherwise. */
-	SEIKANKYUBIN_API float ShownSideAfter(float ShownSide, int32 Side, bool bVisible, double DeltaSeconds);
+	/** The airflow's place on the picture, -1 (left) to 1 (right): the side the ship slides toward, so a right drift gives -1. */
+	SEIKANKYUBIN_API float WindwardSideOf(float DriftSlide, const FVector& ShipRight, const FVector& CameraRight);
 
 	/**
 	 * A state frozen for captures: the layer fully on at Level (colour of Level) with the charge clock at ClockFrames, or

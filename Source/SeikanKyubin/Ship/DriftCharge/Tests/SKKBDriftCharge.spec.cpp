@@ -40,7 +40,13 @@ namespace SKKBDriftChargeSpecDetail
 		FInput Input;
 		Input.DriftCharge = DriftCharge;
 		Input.bDrifting = true;
-		Input.Throttle = 1.f;
+		return Input;
+	}
+
+	FInput Stopped(const float DriftCharge)
+	{
+		FInput Input = Charging(DriftCharge);
+		Input.bDrifting = false;
 		return Input;
 	}
 
@@ -114,6 +120,13 @@ namespace SKKBDriftChargeSpecDetail
 		Explosion.Level = Level;
 		Explosion.AgeS = Frame / SKKBDriftCharge::PrototypeFramesPerSecond;
 		return SKKBDriftCharge::ExplosionAt(Explosion, *Numbers);
+	}
+
+	/** The windward side of a ship that points along +X (its right is +Y), seen by a camera with this yaw and pitch. */
+	float SideSeenBy(const float DriftSlide, const double CameraYawDeg = 0.0, const double CameraPitchDeg = 0.0)
+	{
+		const FVector CameraRight = FRotationMatrix(FRotator(CameraPitchDeg, CameraYawDeg, 0.0)).GetUnitAxis(EAxis::Y);
+		return SKKBDriftCharge::WindwardSideOf(DriftSlide, FVector::RightVector, CameraRight);
 	}
 }
 
@@ -258,14 +271,6 @@ void FSKKBDriftChargeSpec::Define()
 			}
 		});
 
-		It("is active only while the ship drifts and thrusts", [this]()
-		{
-			TestTrue(TEXT("drifting and thrusting"), SKKBDriftCharge::IsActive(true, 0.4f));
-			TestFalse(TEXT("drifting without thrust"), SKKBDriftCharge::IsActive(true, 0.f));
-			TestFalse(TEXT("thrusting without a drift"), SKKBDriftCharge::IsActive(false, 1.f));
-			TestFalse(TEXT("neither"), SKKBDriftCharge::IsActive(false, 0.f));
-		});
-
 		It("colours the level being charged: blue, yellow, red, rainbow", [this]()
 		{
 			TestEqual(TEXT("level 0"), static_cast<int32>(SKKBDriftCharge::ChargeColourOf(0)), static_cast<int32>(EDriftColour::Blue));
@@ -296,7 +301,7 @@ void FSKKBDriftChargeSpec::Define()
 
 	Describe("The charge layer", [this]()
 	{
-		It("rises to 1 over 0.1 s while the ship drifts and thrusts, and shows the colour of the current level", [this]()
+		It("rises to 1 over 0.1 s while the ship drifts, and shows the colour of the current level", [this]()
 		{
 			FState State;
 			Run(State, Charging(InLevel2), 1);
@@ -321,25 +326,23 @@ void FSKKBDriftChargeSpec::Define()
 			}
 		});
 
-		It("falls to 0 over 0.1 s when the throttle pauses it, also at full charge", [this]()
+		It("is active exactly while bDrifting: it shows with no other input and falls when bDrifting ends", [this]()
 		{
-			for (const float DriftCharge : { InLevel2, InLevel3 })
-			{
-				FState State = Primed(DriftCharge);
-				FInput NoThrust = Charging(DriftCharge);
-				NoThrust.Throttle = 0.f;
-				Run(State, NoThrust, 6);
-				TestEqual(*FString::Printf(TEXT("charge %.2f"), DriftCharge), State.Alpha, 0.f, 1e-5f);
-			}
+			FInput DriftingOnly;
+			DriftingOnly.bDrifting = true;
+			FState State;
+			Run(State, DriftingOnly, 6);
+			TestEqual(TEXT("the layer is fully on"), State.Alpha, 1.f, 1e-4f);
+			TestEqual(TEXT("the sphere shows"), SKKBDriftCharge::ShellAt(State).Gain, 1.f, 1e-4f);
+			Run(State, FInput(), 6);
+			TestEqual(TEXT("the layer is gone without bDrifting"), State.Alpha, 0.f, 1e-5f);
 		});
 
 		It("resumes in the colour of the current level and plays no explosion", [this]()
 		{
 			FState State = Primed(InLevel1);
-			FInput NoThrust = Charging(InLevel2);
-			NoThrust.Throttle = 0.f;
 			// The level rose while the layer was paused: that is not a level up on the way back.
-			Run(State, NoThrust, 6);
+			Run(State, Stopped(InLevel2), 6);
 			Run(State, Charging(InLevel2), 1);
 			TestFalse(TEXT("no explosion on the first frame back"), State.Explosion.IsSet());
 			Run(State, Charging(InLevel2), 5);
@@ -358,13 +361,11 @@ void FSKKBDriftChargeSpec::Define()
 			TestFalse(TEXT("a level that drops is no event"), State.Explosion.IsSet());
 		});
 
-		It("only fades, without an explosion, when there is no event: level 0, no thrust, a cancelled drift", [this]()
+		It("only fades, without an explosion, when there is no event: level 0 and a stopped drift, a cancelled drift", [this]()
 		{
 			FState State = Primed(0.f);
 			TestEqual(TEXT("blue at level 0"), static_cast<int32>(SKKBDriftCharge::ShellAt(State).Colour), static_cast<int32>(EDriftColour::Blue));
-			FInput NoThrust = Charging(0.f);
-			NoThrust.Throttle = 0.f;
-			Run(State, NoThrust, 6);
+			Run(State, Stopped(0.f), 6);
 			TestEqual(TEXT("level 0: faded"), State.Alpha, 0.f, 1e-5f);
 			TestFalse(TEXT("level 0: no explosion"), State.Explosion.IsSet());
 
@@ -389,6 +390,27 @@ void FSKKBDriftChargeSpec::Define()
 			TestEqual(TEXT("alpha reached 0: the clock is 0"), State.ClockS, 0.0, 0.0);
 			Run(State, Charging(InLevel1), 1);
 			TestEqual(TEXT("back again: it starts at 0"), State.ClockS, 0.0, 1e-9);
+		});
+
+		It("keeps its alpha and clock through a side switch: bDrifting stays true while the slide sweeps from 1 to -1", [this]()
+		{
+			constexpr int32 SweepFrames = 30;
+			FState State = Primed(InLevel2);
+			double LastClockS = State.ClockS;
+			int32 FramesWithLoweredAlpha = 0;
+			int32 FramesWithRestartedClock = 0;
+			bool bSideCrossedTheMiddle = false;
+			for (int32 Frame = 1; Frame <= SweepFrames; ++Frame)
+			{
+				bSideCrossedTheMiddle |= SideSeenBy(1.f - 2.f * Frame / SweepFrames) == 0.f;
+				Run(State, Charging(InLevel2), 1);
+				FramesWithLoweredAlpha += State.Alpha < 1.f ? 1 : 0;
+				FramesWithRestartedClock += State.ClockS > LastClockS ? 0 : 1;
+				LastClockS = State.ClockS;
+			}
+			TestTrue(TEXT("the sweep passes the middle"), bSideCrossedTheMiddle);
+			TestEqual(TEXT("frames with a lowered alpha"), FramesWithLoweredAlpha, 0);
+			TestEqual(TEXT("frames where the clock did not advance"), FramesWithRestartedClock, 0);
 		});
 	});
 
@@ -441,9 +463,7 @@ void FSKKBDriftChargeSpec::Define()
 		It("is not played while the layer is paused, and not on the first frame after a reset", [this]()
 		{
 			FState State = Primed(0.f);
-			FInput NoThrust = Charging(InLevel1);
-			NoThrust.Throttle = 0.f;
-			Run(State, NoThrust, 1);
+			Run(State, Stopped(InLevel1), 1);
 			TestFalse(TEXT("a rise while paused"), State.Explosion.IsSet());
 
 			FState Fresh;
@@ -489,12 +509,10 @@ void FSKKBDriftChargeSpec::Define()
 			}
 		});
 
-		It("plays after a pause, once the throttle is back", [this]()
+		It("plays after a pause, once the drift is back", [this]()
 		{
 			FState State = Primed(InLevel2);
-			FInput NoThrust = Charging(InLevel2);
-			NoThrust.Throttle = 0.f;
-			Run(State, NoThrust, 6);
+			Run(State, Stopped(InLevel2), 6);
 			Run(State, Released(0.f, 2), 1);
 			TestTrue(TEXT("the event plays"), State.Explosion.IsSet() && State.Explosion->bRelease && State.Explosion->Level == 2);
 		});
@@ -706,54 +724,6 @@ void FSKKBDriftChargeSpec::Define()
 			}()).RainbowPhase, 2.f / 88.f, 1e-5f);
 		});
 
-		It("keeps the last windward side below 2 m/s and follows the lateral speed above it", [this]()
-		{
-			TestEqual(TEXT("right"), SKKBDriftCharge::SideAfter(-1, 3.f), 1);
-			TestEqual(TEXT("left"), SKKBDriftCharge::SideAfter(1, -3.f), -1);
-			TestEqual(TEXT("slow right keeps left"), SKKBDriftCharge::SideAfter(-1, 1.99f), -1);
-			TestEqual(TEXT("slow left keeps right"), SKKBDriftCharge::SideAfter(1, -1.99f), 1);
-			TestEqual(TEXT("at 2 m/s it follows"), SKKBDriftCharge::SideAfter(-1, 2.f), 1);
-			TestEqual(TEXT("standing keeps"), SKKBDriftCharge::SideAfter(1, 0.f), 1);
-		});
-
-		It("takes the slide from the nose, also while the camera still looks past the velocity on the other side", [this]()
-		{
-			const auto Yawed = [](const double YawDeg) { return FRotator(0.0, YawDeg, 0.0); };
-			const FVector Velocity = FVector::ForwardVector * 4000.0;
-			const auto Lateral = [&](const double NoseYawDeg, const double CameraYawDeg)
-			{
-				return SKKBDriftCharge::LateralSpeedInView(Velocity, Yawed(NoseYawDeg).Vector(),
-					FRotationMatrix(Yawed(CameraYawDeg)).GetUnitAxis(EAxis::Y));
-			};
-			const float SlideMs = 40.f * FMath::Sin(FMath::DegreesToRadians(15.f));
-			TestEqual(TEXT("nose right slides left"), Lateral(15.0, 15.0), -SlideMs, 1e-3f);
-			TestEqual(TEXT("nose left slides right"), Lateral(-15.0, -15.0), SlideMs, 1e-3f);
-			TestTrue(TEXT("nose right, camera still left of the velocity"), Lateral(15.0, -10.0) < -SKKBDriftCharge::MinSideSpeedMs);
-			TestTrue(TEXT("nose left, camera still right of the velocity"), Lateral(-15.0, 10.0) > SKKBDriftCharge::MinSideSpeedMs);
-			TestEqual(TEXT("seen from the front the picture is mirrored"), Lateral(15.0, 195.0), SlideMs, 1e-3f);
-			TestEqual(TEXT("a vertical nose has no side"),
-				SKKBDriftCharge::LateralSpeedInView(Velocity, FVector::UpVector, FVector::RightVector), 0.f, 0.f);
-		});
-
-		It("carries a visible sphere from side to side in 0.15 s and a hidden one at once", [this]()
-		{
-			TestEqual(TEXT("hidden"), SKKBDriftCharge::ShownSideAfter(-1.f, 1, false, FrameS), 1.f, 0.f);
-			TestEqual(TEXT("settled"), SKKBDriftCharge::ShownSideAfter(1.f, 1, true, FrameS), 1.f, 0.f);
-			TestEqual(TEXT("halfway is the middle"), SKKBDriftCharge::ShownSideAfter(-1.f, 1, true, 0.075), 0.f, 1e-5f);
-			for (const double Fps : { 30.0, 60.0, 120.0 })
-			{
-				float Shown = -1.f;
-				const int32 Frames = FMath::CeilToInt32(SKKBDriftCharge::SideSwitchS * Fps);
-				for (int32 Frame = 0; Frame < Frames; ++Frame)
-				{
-					const float Next = SKKBDriftCharge::ShownSideAfter(Shown, 1, true, 1.0 / Fps);
-					TestTrue(TEXT("no frame jumps the whole way"), Next > Shown && Next - Shown < 0.5f);
-					Shown = Next;
-				}
-				TestEqual(TEXT("arrives"), Shown, 1.f, 0.f);
-			}
-		});
-
 		It("is a unit sphere whose triangles are wound for the outside and whose UVs carry the normal in view space", [this]()
 		{
 			const SKKBDriftCharge::FSphereMeshData& Mesh = SKKBDriftCharge::GetSphereMesh();
@@ -800,6 +770,52 @@ void FSKKBDriftChargeSpec::Define()
 			}
 			TestEqual(TEXT("triangles with an outward cross product"), Outward, 0);
 			TestTrue(TEXT("triangles with an inward cross product"), Inward > 0);
+		});
+	});
+
+	Describe("The windward side", [this]()
+	{
+		It("puts the airflow on the side the ship slides toward: a right drift is -1, a left drift is +1", [this]()
+		{
+			TestEqual(TEXT("right drift"), SideSeenBy(1.f), -1.f, 0.f);
+			TestEqual(TEXT("left drift"), SideSeenBy(-1.f), 1.f, 0.f);
+			TestEqual(TEXT("fully on its side at the named share of the slide"),
+				SideSeenBy(SKKBDriftCharge::FullWindwardSlide), -1.f, 1e-5f);
+		});
+
+		It("is proportional to a small slide and continuous through 0", [this]()
+		{
+			TestEqual(TEXT("no slide"), SideSeenBy(0.f), 0.f, 0.f);
+			TestEqual(TEXT("half of the share, right"), SideSeenBy(0.165f), -0.5f, 1e-5f);
+			TestEqual(TEXT("quarter of the share, left"), SideSeenBy(-0.0825f), 0.25f, 1e-5f);
+			float Last = SideSeenBy(1.f);
+			for (int32 Step = 1; Step <= 200; ++Step)
+			{
+				const float Slide = 1.f - Step * 0.01f;
+				const float Next = SideSeenBy(Slide);
+				TestTrue(*FString::Printf(TEXT("slide %.2f does not step back or jump"), Slide),
+					Next >= Last && Next - Last <= 0.01f / SKKBDriftCharge::FullWindwardSlide + 1e-5f);
+				Last = Next;
+			}
+			TestEqual(TEXT("the sweep ends on the left drift's side"), Last, 1.f, 0.f);
+		});
+
+		It("mirrors when the camera faces back, and not before the camera turns past the ship's side", [this]()
+		{
+			TestEqual(TEXT("facing back, right drift"), SideSeenBy(1.f, 180.0), 1.f, 0.f);
+			TestEqual(TEXT("facing back, left drift"), SideSeenBy(-1.f, 180.0), -1.f, 0.f);
+			TestEqual(TEXT("facing back, small slide"), SideSeenBy(0.165f, 180.0), 0.5f, 1e-5f);
+			TestEqual(TEXT("30 degrees off, not mirrored"), SideSeenBy(1.f, 30.0), -1.f, 0.f);
+			TestEqual(TEXT("150 degrees off, mirrored"), SideSeenBy(1.f, 150.0), 1.f, 0.f);
+		});
+
+		It("is unaffected by the camera's pitch", [this]()
+		{
+			for (const double PitchDeg : { -80.0, -45.0, 30.0, 80.0 })
+			{
+				TestEqual(*FString::Printf(TEXT("pitch %.0f ahead"), PitchDeg), SideSeenBy(0.165f, 0.0, PitchDeg), SideSeenBy(0.165f), 1e-5f);
+				TestEqual(*FString::Printf(TEXT("pitch %.0f facing back"), PitchDeg), SideSeenBy(0.165f, 180.0, PitchDeg), SideSeenBy(0.165f, 180.0), 1e-5f);
+			}
 		});
 	});
 
@@ -934,8 +950,7 @@ void FSKKBDriftChargeSpec::Define()
 			const USKKBShipTuning* Numbers = NewObject<USKKBShipTuning>();
 			FState State = Primed(InLevel1);
 			TOptional<int32> LastPeriod = SKKBDriftCharge::HullFlashAt(SKKBDriftCharge::ShellAt(State), {}, *Numbers).Period;
-			FInput Paused = Charging(InLevel1);
-			Paused.Throttle = 0.f;
+			const FInput Paused = Stopped(InLevel1);
 			for (int32 Frame = 0; Frame < 12; ++Frame)
 			{
 				SKKBDriftCharge::Advance(State, Paused, FrameS);
@@ -1078,6 +1093,21 @@ void FSKKBDriftChargeSpec::Define()
 			}
 			DriftCharge->TickComponent(FrameS, LEVELTICK_All, nullptr);
 			TestFalse(TEXT("no sphere"), IsShellVisible());
+		});
+
+		It("keeps the windward side while the ship does not drift, after a hold ends and through ticks", [this]()
+		{
+			if (!DriftCharge)
+			{
+				return;
+			}
+			TestEqual(TEXT("starts on the left"), DriftCharge->GetWindwardSide(), -1.f, 0.f);
+			DriftCharge->SetHold(SKKBDriftCharge::HeldState(1, 0.0, 0, 0.0, false), 1);
+			TestEqual(TEXT("a hold sets the side"), DriftCharge->GetWindwardSide(), 1.f, 0.f);
+			DriftCharge->ClearHold();
+			DriftCharge->TickComponent(FrameS, LEVELTICK_All, nullptr);
+			DriftCharge->TickComponent(FrameS, LEVELTICK_All, nullptr);
+			TestEqual(TEXT("kept without bDrifting"), DriftCharge->GetWindwardSide(), 1.f, 0.f);
 		});
 
 		It("sizes the sphere from the hull's box and hangs its bounds at the box's centre", [this]()

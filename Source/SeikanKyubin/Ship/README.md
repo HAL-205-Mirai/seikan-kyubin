@@ -39,9 +39,10 @@ The ship also carries the score and combo system: `GetScoreComponent()` returns 
 - `GetDistanceToSystemCentreM()` — the distance from the ship to the nearest stellar system's centre in metres: the
   closest `AStellarSystemActor` (`GetNearestStellarSystem()`), or the world origin in a level without one. Intended
   for the HUD's RAD readout (#7; whether #7's "height" means this is still open).
-- The handbrake and the drift: `bHandbrake` is the handbrake held, `bDrifting` says the ship is drifting (its speed
-  and slip are past the drift thresholds) and `DriftCharge` is the boost charge a released handbrake grants (0–1, in
-  three levels of `DriftSecondsPerLevel`, 1 s, each; a boost needs level 1 and the throttle held); `SlipDeg` is the
+- The handbrake and the drift: `bHandbrake` is the handbrake held, `bDrifting` says the ship is in the drift mode (the
+  handbrake is held and the stick has picked a side), `DriftSlide` is the side it slides to (-1 to 1, + = right,
+  passing 0 during a side switch) and `DriftCharge` is the boost charge a released handbrake grants (0–1, in
+  three levels of `DriftSecondsPerLevel`, 1 s, each; a boost needs level 1, with or without the throttle); `SlipDeg` is the
   angle between the
   velocity and the nose; `BoostRemaining` (s) and `BoostPower` (0–1) describe the running release boost;
   `CameraRollDeg` is the camera's roll, + = the camera's right side down, the way `VisualRollDeg` is the model's.
@@ -75,9 +76,8 @@ The plugin's hooks, used as they are:
 - `OnDriftBoost(int32 Level)` — releasing the handbrake granted a release boost, with its charge level (1–3). It fires
   once for that boost, even when the boost began and ended within the same frame.
 - `SuspendGrip(Seconds)` — asks the flight to do without grip for at least `Seconds`: while the wait lasts, the
-  grip pulls stop (`AlignGain`, `DriftAlignGain`, and the backward split's sideways turn), and the velocity keeps its
-  outgoing heading — except that a held handbrake's own slide steering keeps working during the wait and still
-  bends the path toward the nose. It shares the impact's own timer: the two merge into one wait, the
+  grip pulls stop (`AlignGain` and the backward split's sideways turn), and the velocity keeps its outgoing heading,
+  also in a drift: the drift stays on, its charge pauses, and the slide is formed again when the wait ends. It shares the impact's own timer: the two merge into one wait, the
   larger wins (an impact asks for `ContactGripLossSeconds`); passing time shortens it, and `ResetTo` clears it (both
   the waiting request and the running wait). Call it for gameplay knock-backs and bounce-offs so the ship keeps its
   outgoing velocity.
@@ -220,10 +220,13 @@ In a game world, a ship with an empty `Tuning` (a pure C++ ship) flies the `USKK
 warns once in PIE. A plain `UFlightControlTuning` asset, the plugin's own class, is flown for `Body` and `Control`
 while the size (and, later, the effects) stay the class defaults; the ship warns once about that too.
 
-The drift values are the prototype's (decision 2 of #3): `DriftMinSpeed` 8, `DriftMaxSpeed` 40, `DriftBoostAccel`
-180 and `DriftBoostSpeed` 120. With the ship's 60 m/s top speed the plugin's ×2 defaults would be wrong: the drift
-speed cap would sit above it, so entering a drift would speed the ship up. They are ordinary `Control.*` values,
-so a PIE edit reaches them like any other, e.g. `skkb.Tune DriftMaxSpeed 45`.
+The drift values are `DriftMinSpeed` 8, `DriftHoldSpeed` 30, `DriftMaxSpeed` 40, `DriftBoostAccel` 180 and
+`DriftBoostSpeed` 120 (all but `DriftHoldSpeed` are the prototype's, decision 2 of #3). The handbrake alone holds 30 m/s
+and the handbrake with the full throttle holds 40 m/s. With the ship's 60 m/s top speed the plugin's defaults (hold 60,
+max 80) would be wrong: the drift speed would sit at or above it, so entering a drift would speed the ship up. The
+slide angle, the arc rates and the switch time keep the plugin's defaults (`DriftAngleDeg` 35, `DriftArcRateTight`
+60, `DriftArcRateNeutral` 35, `DriftArcRateWide` 15 and `DriftSwitchSeconds` 0.7). They are ordinary `Control.*`
+values, so a PIE edit reaches them like any other, e.g. `skkb.Tune DriftMaxSpeed 45`.
 
 The chase camera frames the ship by speed: at rest 11 m and 100° (measured wingspan 15.8% of screen width at 16:9),
 at cruise 60 m/s 12 m and 110° (12.1%), at afterburner 100 m/s 13 m and 120° (9.3%), and at the 432 m/s star gate key
@@ -443,11 +446,13 @@ How to reimport the display LUT or edit the four materials safely is in
 | 2 | red | red explosion | yellow-to-red boost, yellow explosion |
 | 3 | rainbow | - | rainbow explosion and boost |
 
-- *Drift charge* (`USKKBDriftChargeComponent`, rules in `SKKBDriftCharge`, shards in `SKKBDriftShards`) runs while the ship
-  drifts with throttle: a sphere lit on the windward side, shards that fly in, and a one-frame hull flash every
-  `DriftChargeHullFlashPeriodS`. It fades in 0.1 s when the throttle or the drift stops and comes back at the same level.
-  The windward side is the side the ship slides to off its nose, not off the camera, which turns later; a visible sphere
-  carries its light over in 0.15 s. An explosion lasts 8 frames at 60 fps; a release hides the sphere at once. The hull
+- *Drift charge* (`USKKBDriftChargeComponent`, rules in `SKKBDriftCharge`, shards in `SKKBDriftShards`) shows exactly while the ship
+  drifts, with no throttle needed: a sphere lit on the windward side, shards that fly in, and a one-frame hull flash every
+  `DriftChargeHullFlashPeriodS`. It fades in 0.1 s when the drift stops.
+  The windward side is the side the ship slides toward (left for a drift to the right), derived from `DriftSlide` and the
+  camera's right, not from the velocity; in a side switch the airflow crosses the middle continuously. It keeps its last
+  side while the sphere fades or explodes.
+  An explosion lasts 8 frames at 60 fps; a release hides the sphere at once. The hull
   flash goes through `ASKKBShipPawn::SetHullGlow`, where the strongest flash picks the colour.
 - *Drift boost* (`USKKBDriftBoostComponent`, rules in `SKKBDriftBoost`) starts on `OnDriftBoost` only. The flame tint
   stays while the boost accelerates the ship; the nozzle burst plays 17 frames. Levels 2 and 3 also pull the camera back
@@ -520,7 +525,7 @@ Content Browser の検索でアセット名を入力すると開けます。数�
   旋回すると炎が内側へ最大 `ExhaustTurnBendMaxDeg` 度曲がります。旋回速度が `ExhaustTurnBendFullRateDegS` に達すると最大まで曲がります。
   炎は毎フレーム動きます。炎の舌は約0.22秒で生まれ、流れ、分かれて消えます。`ExhaustRerollHz`（30 Hz）で変わるのはバーナーの火花だけです。
   通常飛行では外側の炎の広がりに `ExhaustNormalFlareMult` が掛かります。バーナーや虹色のワープが入るほど1に戻ります。アフターバーナーは炎をバーナーの色へ変え、ドリフトブースト中は炎が放ったレベルの色になります。
-- ドリフトチャージ（Drift Charge）は、ドリフトしながら推進している間に機体を包む球、吸い込まれる破片、機体の点滅、レベルアップと解放時の爆発です。色はレベル0から順に青、黄、赤、虹です。
+- ドリフトチャージ（Drift Charge）は、ドリフトしている間（スロットルは不要）に機体を包む球、吸い込まれる破片、機体の点滅、レベルアップと解放時の爆発です。色はレベル0から順に青、黄、赤、虹です。
 - ドリフトブースト（Drift Boost）は、解放したときの炎の色、ノズルの噴き出し、カメラの引き、背景のゆがみです。レベル1は青、レベル2は黄から赤、レベル3は虹です。カメラの引きと背景のゆがみはレベル2と3だけです。
 - スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
 - まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。

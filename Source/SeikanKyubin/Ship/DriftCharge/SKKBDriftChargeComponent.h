@@ -14,7 +14,7 @@ class USphereComponent;
 class USKKBShipTuning;
 
 /**
- * The drift charge around the ship: while it drifts and thrusts, a coloured sphere with a windward airflow surrounds the
+ * The drift charge around the ship: while it drifts, a coloured sphere with a windward airflow surrounds the
  * hull and grows with the charge level; a level up and a release raise an explosion event, drawn as a second, larger
  * sphere of facets that breaks apart. Folded shards fly into the ship while it charges, and chips fly out when the
  * explosion fractures. The rules are in SKKBDriftCharge and SKKBDriftShards; this component reads the flight telemetry,
@@ -40,8 +40,8 @@ public:
 
 	const SKKBDriftCharge::FState& GetState() const { return State; }
 
-	/** -1: the airflow starts on the left of the picture, 1: on the right. */
-	int32 GetWindwardSide() const { return Side; }
+	/** -1: the airflow is on the left of the picture, 1: on the right; kept while the ship does not drift. */
+	float GetWindwardSide() const { return Side; }
 
 	/** Drops the charge, the explosion and a hold at once: a relocation leaves nothing behind. */
 	void Clear();
@@ -123,9 +123,7 @@ private:
 	UCameraComponent* GetCamera() const;
 
 	SKKBDriftCharge::FState State;
-	int32 Side = -1;
-	/** Side as the spheres show it, -1..1: between the two while they carry over. */
-	float ShownSide = -1.f;
+	float Side = -1.f;
 	/** The level OnDriftBoost gave since the last tick, 0 for none. */
 	int32 PendingReleaseLevel = 0;
 	bool bHeld = false;
