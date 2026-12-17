@@ -75,40 +75,27 @@ void FNoContactRuleSpec::Define()
 		TestFalse(TEXT("a contact while arming again does not fail"), Fly(5.f));
 	});
 
-	It("describes its HUD: text only, arming then judging then failed", [this]()
+	It("describes its HUD: the title, then the failure", [this]()
 	{
-		Rule->Hud.IntroFormat = FText::FromString(TEXT("Intro"));
 		Rule->Hud.TitleFormat = FText::FromString(TEXT("Title"));
-		Rule->Hud.FailedText = FText::FromString(TEXT("Spilled"));
 
 		FHudSpeedRequirement Requirement = Rule->HudRequirement();
-		TestTrue(TEXT("active, text only, arming"), Requirement.bActive && Requirement.bTextOnly && Requirement.bArming);
 		TestFalse(TEXT("not failed"), Requirement.bFailed);
 		TestTrue(TEXT("no grace and no time left"), !Requirement.GraceLeftS.IsSet() && !Requirement.TimeLeftS.IsSet());
-		TestEqual(TEXT("intro"), Requirement.IntroText.ToString(), FString(TEXT("Intro")));
 		TestEqual(TEXT("title"), Requirement.TitleText.ToString(), FString(TEXT("Title")));
-		TestEqual(TEXT("failure text"), Requirement.FailedText.ToString(), FString(TEXT("Spilled")));
 
 		Fly(3.f);
-		TestFalse(TEXT("judging after the delay"), Rule->HudRequirement().bArming);
-
 		Rule->NotifyContact();
 		Fly(0.25f);
 		Requirement = Rule->HudRequirement();
 		TestTrue(TEXT("failed"), Requirement.bFailed);
-		TestFalse(TEXT("not arming once failed"), Requirement.bArming);
 	});
 
-	It("keeps the gourmet words as its defaults and the rule pickup banner", [this]()
+	It("keeps the gourmet words as its defaults", [this]()
 	{
 		const UNoContactRule* Defaults = GetDefault<UNoContactRule>();
 		const auto Source = [](const FText& Text) { return FTextInspector::GetSourceString(Text) ? *FTextInspector::GetSourceString(Text) : FString(); };
-		TestEqual(TEXT("pickup banner"), Source(Defaults->Hud.PickupBannerText), FString(TEXT("グルメ便 配達開始")));
-		TestEqual(TEXT("failed delivery banner"), Source(Defaults->Hud.FailedDeliveryBannerText), FString(TEXT("グルメ便：こぼれちゃった！")));
-		TestEqual(TEXT("intro"), Source(Defaults->Hud.IntroFormat), FString(TEXT("衝突厳禁")));
 		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("ぶつからずに届けよう！")));
-		TestEqual(TEXT("failure"), Source(Defaults->Hud.FailedText), FString(TEXT("グルメ便：こぼれちゃった！")));
-		TestTrue(TEXT("banner kind"), Defaults->PickupBannerKind() == EHudBannerKind::RulePickup);
 	});
 }
 

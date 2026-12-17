@@ -199,12 +199,6 @@ struct SEIKANKYUBIN_API FSKKBHudSfx
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx RoundIntroTitleSlamLand;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx RoundEndTitleSlamStart;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx RoundEndTitleSlamLand;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx BannerSlamStart;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx BannerSlamLand;
-	/** With no sound, the BannerSlamStart sound plays, then the SlamStart sound. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx PerfectDeliveryBannerSlamStart;
-	/** With no sound, the BannerSlamLand sound plays, then the SlamLand sound. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx PerfectDeliveryBannerSlamLand;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx SettleGhostLand;
 	/** A toast starts its fade in. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx ToastShow;

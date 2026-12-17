@@ -107,6 +107,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Shift Card", meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> Footer;
 
+	/** The controller guide's frame; only the Start card shows it. It follows the footer's frame. */
+	UPROPERTY(BlueprintReadOnly, Category = "Shift Card", meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> Guide;
+
 	/** The empty mark's group; shown until the stamp lands. */
 	UPROPERTY(BlueprintReadOnly, Category = "Shift Card", meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> Mark_Waiting;

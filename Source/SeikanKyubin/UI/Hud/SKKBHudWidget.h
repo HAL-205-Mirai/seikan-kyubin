@@ -5,12 +5,15 @@
 #include "Curves/CurveFloat.h"
 #include "Score/SKKBScoreComponent.h"
 #include "UI/Hud/SKKBHudOrderFrame.h"
+#include "UI/Hud/SKKBHudReveal.h"
 #include "UI/Hud/SKKBHudRewardLight.h"
 #include "UI/Hud/SKKBHudRuleHint.h"
 #include "UI/Hud/SKKBHudToastQueue.h"
+#include "ViewFlowInterfaces.h"
 #include "SKKBHudWidget.generated.h"
 
 class USKKBHudComboWidget;
+class USKKBHudControlHintsWidget;
 class USKKBHudDestinationArrowWidget;
 class USKKBHudMissionBarWidget;
 class USKKBHudOrderTicketWidget;
@@ -27,6 +30,8 @@ class USKKBSpeedMeterViewModel;
 class USKKBSpeedMeterWidget;
 class UViewFlowTiltBox;
 class UImage;
+class URetainerBox;
+class ASKKBGameState;
 class ASKKBShipPawn;
 class UCargoTypeDefinition;
 class USKKBProgressionComponent;
@@ -48,9 +53,12 @@ namespace SKKBHudRewardToast
 	SEIKANKYUBIN_API FSKKBHudToastMessage ForUnlock(const FText& Format, const FText& Name, const FLinearColor& NameColour, UTexture2D* Icon);
 }
 
-/** The new HUD layer. It owns the viewmodels, feeds them from the player's ship each tick and hands them to the child views. */
+/**
+ * The HUD. It owns the viewmodels, feeds them from the player's ship each tick and hands them to the child views.
+ * The view flow shows it in the gameplay view and collapses it in the others; a collapsed HUD does not tick.
+ */
 UCLASS(Abstract)
-class SEIKANKYUBIN_API USKKBHudWidget : public UUserWidget
+class SEIKANKYUBIN_API USKKBHudWidget : public UUserWidget, public IViewFlowRevealable
 {
 	GENERATED_BODY()
 
@@ -72,6 +80,9 @@ public:
 	UFUNCTION(BlueprintPure, Category="Hud")
 	USKKBHudToastWidget* GetToast() const { return Toast; }
 
+	virtual void SetFlowReveal_Implementation(float Progress, bool bInteractive) override;
+	virtual void SetFlowIrisActive_Implementation(bool bActive) override;
+
 protected:
 	/** The speed meter tilt's field of view in degrees by the ship's speed in m/s. A wider one makes the perspective stronger. */
 	UPROPERTY(EditAnywhere, Category="Hud")
@@ -79,6 +90,10 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidget))
 	TObjectPtr<USKKBSpeedMeterWidget> SpeedMeter;
+
+	/** Wraps the whole HUD. It draws through its iris material while the flow's iris is over the HUD. */
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<URetainerBox> IrisRetainer;
 
 	/** The box that leans the speed meter towards the screen centre. */
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
@@ -116,6 +131,10 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
 	TObjectPtr<USKKBHudToastWidget> Toast;
+
+	/** The control hints; the waypoints and the planet tag keep clear of it. */
+	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBHudControlHintsWidget> ControlHints;
 
 	/** The round's start card, shown during the opening. */
 	UPROPERTY(BlueprintReadOnly, Category="Hud", meta=(BindWidgetOptional))
@@ -155,6 +174,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Hud", meta=(ClampMin="0.0", Units="s"))
 	float ShiftEndDelayS = 1.f;
 
+	UPROPERTY(EditAnywhere, Category="Hud")
+	FSKKBHudRevealTuning Reveal;
+
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -164,7 +186,8 @@ private:
 	void FeedCarriedOrder(const ASKKBShipPawn& Ship, float DeltaSeconds);
 	void FeedShiftCards();
 	void RequestTitleSounds(const USKKBHudShiftCardWidget& Card, EHudSound StartSound, EHudSound LandSound) const;
-	void ApplyReveal(float Reveal);
+	float GetRoundReveal(const ASKKBGameState* GameState) const;
+	void ApplyReveal(float Opacity);
 	/** Flies the mote from the ship to the slot that waits for the flash, over the last FlightS before it. */
 	void FlyRewardMote(const FGeometry& MyGeometry, const ASKKBShipPawn* Ship) const;
 	void PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHudRuleToastFrame& Frame);

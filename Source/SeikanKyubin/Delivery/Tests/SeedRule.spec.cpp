@@ -25,7 +25,6 @@ void FSeedRuleSpec::Define()
 	{
 		Rule = NewObject<USeedRule>(GetTransientPackage());
 		Rule->RequiredCargoCount = 10;
-		Rule->IntroSeconds = 3.f;
 		Rule->Begin();
 	});
 
@@ -56,7 +55,6 @@ void FSeedRuleSpec::Define()
 		Rule->Begin();
 		TestEqual(TEXT("count"), Rule->GetDeliveredCount(), 0);
 		TestFalse(TEXT("cannot deliver"), Rule->CanDeliver());
-		TestTrue(TEXT("arming again"), Rule->HudRequirement().bArming);
 	});
 
 	It("never fails and ignores speed", [this]()
@@ -80,37 +78,23 @@ void FSeedRuleSpec::Define()
 	It("changes the HUD title from progress to the ready text", [this]()
 	{
 		Rule->Hud.TitleFormat = FText::FromString(TEXT("Growing {0}/{1}"));
-		Rule->Hud.IntroFormat = FText::FromString(TEXT("Deliver {0}"));
 		Rule->ReadyText = FText::FromString(TEXT("Ready"));
 		Receive(3);
 
 		FHudSpeedRequirement Requirement = Rule->HudRequirement();
-		TestTrue(TEXT("active and text only"), Requirement.bActive && Requirement.bTextOnly && !Requirement.bFailed);
+		TestTrue(TEXT("not failed"), !Requirement.bFailed);
 		TestEqual(TEXT("title"), Requirement.TitleText.ToString(), FString(TEXT("Growing 3/10")));
-		TestEqual(TEXT("intro names the count"), Requirement.IntroText.ToString(), FString(TEXT("Deliver 10")));
 
 		Receive(7);
 		TestEqual(TEXT("ready title"), Rule->HudRequirement().TitleText.ToString(), FString(TEXT("Ready")));
-	});
-
-	It("arms only during the intro seconds", [this]()
-	{
-		TestTrue(TEXT("arming at the pickup"), Rule->HudRequirement().bArming);
-		Rule->Sample(0.f, 2.75f);
-		TestTrue(TEXT("still arming"), Rule->HudRequirement().bArming);
-		Rule->Sample(0.f, 0.25f);
-		TestFalse(TEXT("intro over"), Rule->HudRequirement().bArming);
 	});
 
 	It("keeps the seed words as its defaults", [this]()
 	{
 		const USeedRule* Defaults = GetDefault<USeedRule>();
 		const auto Source = [](const FText& Text) { return FTextInspector::GetSourceString(Text) ? *FTextInspector::GetSourceString(Text) : FString(); };
-		TestEqual(TEXT("pickup banner"), Source(Defaults->Hud.PickupBannerText), FString(TEXT("種子便 配達開始")));
 		TestEqual(TEXT("hint repeat"), Defaults->Hud.HintRepeatSeconds, 15.f);
 		TestEqual(TEXT("required"), Defaults->RequiredCargoCount, 10);
-		TestTrue(TEXT("no failed texts"), Defaults->Hud.FailedText.IsEmpty() && Defaults->Hud.FailedDeliveryBannerText.IsEmpty());
-		TestEqual(TEXT("intro"), Source(Defaults->Hud.IntroFormat), FString(TEXT("貨物を{0}個届けて種を育てよう")));
 		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("種子便：育成中{0}/{1}")));
 		TestEqual(TEXT("start toast"), Source(Defaults->Hud.StartToastText), FString(TEXT("貨物を{0}個届けて、種を育てよう！")));
 		TestEqual(TEXT("hint toast"), Source(Defaults->Hud.HintToastText), FString(TEXT("貨物を惑星に届けると、種が育つよ")));

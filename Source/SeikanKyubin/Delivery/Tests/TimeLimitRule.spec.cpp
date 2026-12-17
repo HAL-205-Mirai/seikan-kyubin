@@ -114,21 +114,15 @@ void FTimeLimitRuleSpec::Define()
 
 	It("describes its HUD bar: the countdown, with the words from its own formats", [this]()
 	{
-		Rule->Hud.IntroFormat = FText::FromString(TEXT("Limit {0}"));
 		Rule->Hud.TitleFormat = FText::FromString(TEXT("Left {0}"));
-		Rule->Hud.FailedText = FText::FromString(TEXT("Late"));
 
 		FHudSpeedRequirement Requirement = Rule->HudRequirement();
-		TestTrue(TEXT("active and arming after the pickup"), Requirement.bActive && Requirement.bArming && !Requirement.bFailed);
+		TestTrue(TEXT("not failed after the pickup"), !Requirement.bFailed);
 		TestEqual(TEXT("limit"), Requirement.TimeLimitS, 30.f);
 		TestEqual(TEXT("time left while arming"), Requirement.TimeLeftS.Get(-1.f), 30.f);
-		TestEqual(TEXT("intro names the limit"), Requirement.IntroText.ToString(), FString(TEXT("Limit 30")));
-		TestEqual(TEXT("failure text"), Requirement.FailedText.ToString(), FString(TEXT("Late")));
-		TestTrue(TEXT("no countdown line under the bar"), Requirement.AlertFormat.IsEmpty() && !Requirement.GraceLeftS.IsSet());
 
 		Fly(3.f + 17.5f);
 		Requirement = Rule->HudRequirement();
-		TestFalse(TEXT("judging"), Requirement.bArming);
 		TestEqual(TEXT("whole seconds at 12.5 left"), Requirement.TitleText.ToString(), FString(TEXT("Left 13")));
 
 		Fly(3.25f);
@@ -141,20 +135,11 @@ void FTimeLimitRuleSpec::Define()
 		TestTrue(TEXT("failed"), Rule->HudRequirement().bFailed);
 	});
 
-	It("asks for the time limit pickup banner", [this]()
-	{
-		TestTrue(TEXT("kind"), Rule->PickupBannerKind() == EHudBannerKind::TimeLimitPickup);
-	});
-
 	It("keeps the express words and decimals as its defaults", [this]()
 	{
 		const UTimeLimitRule* Defaults = GetDefault<UTimeLimitRule>();
 		const auto Source = [](const FText& Text) { return FTextInspector::GetSourceString(Text) ? *FTextInspector::GetSourceString(Text) : FString(); };
-		TestEqual(TEXT("pickup banner"), Source(Defaults->Hud.PickupBannerText), FString(TEXT("特急便 配達開始")));
-		TestEqual(TEXT("failed delivery banner"), Source(Defaults->Hud.FailedDeliveryBannerText), FString(TEXT("特急便：時間切れ！")));
-		TestEqual(TEXT("intro"), Source(Defaults->Hud.IntroFormat), FString(TEXT("制限時間：{0}秒")));
 		TestEqual(TEXT("title"), Source(Defaults->Hud.TitleFormat), FString(TEXT("特急便：残り{0}秒")));
-		TestEqual(TEXT("failure"), Source(Defaults->Hud.FailedText), FString(TEXT("特急便：時間切れ！")));
 		TestEqual(TEXT("decimals under"), Defaults->DecimalBelowS, 10.f);
 		TestEqual(TEXT("decimal places"), Defaults->DecimalPlaces, 1);
 	});

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/HudTypes.h"
 #include "UObject/Object.h"
 #include "CargoRule.generated.h"
 
@@ -22,25 +21,9 @@ struct FCargoRuleHud
 {
 	GENERATED_BODY()
 
-	/** The pickup banner's word, e.g. 特急便開始. */
-	UPROPERTY(EditAnywhere)
-	FText PickupBannerText;
-
-	/** The failed delivery's banner line, e.g. 特急便：時間切れ！. */
-	UPROPERTY(EditAnywhere)
-	FText FailedDeliveryBannerText;
-
-	/** Shown before the judging starts; {0} is the rule's own number: the threshold speed or the time limit. */
-	UPROPERTY(EditAnywhere)
-	FText IntroFormat;
-
-	/** Shown over the bar; {0} is the rule's own number: the threshold speed or the seconds left. */
+	/** The condition text; {0} is the rule's own number: the threshold speed or the seconds left. */
 	UPROPERTY(EditAnywhere)
 	FText TitleFormat;
-
-	/** Shown in place of the bar from the failure until the cargo leaves the ship. */
-	UPROPERTY(EditAnywhere)
-	FText FailedText;
 
 	/** The score line's word before the cargo name; empty keeps 納品. */
 	UPROPERTY(EditAnywhere)
@@ -65,6 +48,20 @@ struct FCargoRuleHud
 	/** Seconds without progress before the hint flash; 0 means no hint. */
 	UPROPERTY(EditAnywhere, meta=(ClampMin=0, Units="s"))
 	float HintRepeatSeconds = 0.f;
+};
+
+/** The state of a cargo's requirement, as the rule hands it to the HUD. */
+struct FHudSpeedRequirement
+{
+	bool bFailed = false;
+	/** Seconds left before the failure while the ship is judged under the threshold; unset otherwise. */
+	TOptional<float> GraceLeftS;
+	/** Seconds left of a time limit; unset for a rule without one. */
+	TOptional<float> TimeLeftS;
+	/** The time limit's length. */
+	float TimeLimitS = 0.f;
+	/** The finished condition text. */
+	FText TitleText;
 };
 
 /**
@@ -95,11 +92,8 @@ public:
 
 	virtual bool HasFailed() const PURE_VIRTUAL(UCargoRule::HasFailed, return false;);
 
-	/** The bar this rule shows while its cargo is carried. */
+	/** What the HUD shows of this rule while its cargo is carried. */
 	virtual FHudSpeedRequirement HudRequirement() const PURE_VIRTUAL(UCargoRule::HudRequirement, return FHudSpeedRequirement(););
-
-	/** The style of the pickup banner. */
-	virtual EHudBannerKind PickupBannerKind() const { return EHudBannerKind::RulePickup; }
 
 	UPROPERTY(EditAnywhere, Category="Hud")
 	FCargoRuleHud Hud;

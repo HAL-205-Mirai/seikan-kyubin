@@ -30,15 +30,10 @@ public:
 	UPROPERTY(EditAnywhere, Category="Rule", meta=(ClampMin=1))
 	int32 RequiredCargoCount = 10;
 
-	/** The HUD shows the intro text this long after the pickup. */
-	UPROPERTY(EditAnywhere, Category="Rule", meta=(ClampMin=0, Units="s"))
-	float IntroSeconds = 3.f;
-
 	/** The title once the requirement is met. */
 	UPROPERTY(EditAnywhere, Category="Rule")
 	FText ReadyText;
 
 private:
 	int32 DeliveredCount = 0;
-	float ElapsedS = 0.f;
 };

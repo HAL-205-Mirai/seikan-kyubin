@@ -2,8 +2,6 @@
 
 USeedRule::USeedRule()
 {
-	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "SeedPickupBanner", "種子便 配達開始");
-	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "SeedIntro", "貨物を{0}個届けて種を育てよう");
 	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "SeedTitle", "種子便：育成中{0}/{1}");
 	Hud.StartToastText = NSLOCTEXT("SeikanKyubin", "SeedStartToast", "貨物を{0}個届けて、種を育てよう！");
 	Hud.HintToastText = NSLOCTEXT("SeikanKyubin", "SeedHintToast", "貨物を惑星に届けると、種が育つよ");
@@ -15,12 +13,10 @@ USeedRule::USeedRule()
 void USeedRule::Begin()
 {
 	DeliveredCount = 0;
-	ElapsedS = 0.f;
 }
 
 bool USeedRule::Sample(float SpeedMs, float DeltaS)
 {
-	ElapsedS += DeltaS;
 	return false;
 }
 
@@ -47,10 +43,6 @@ float USeedRule::Progress01() const
 FHudSpeedRequirement USeedRule::HudRequirement() const
 {
 	FHudSpeedRequirement Requirement;
-	Requirement.bActive = true;
-	Requirement.bTextOnly = true;
-	Requirement.bArming = ElapsedS < IntroSeconds;
-	Requirement.IntroText = FText::Format(Hud.IntroFormat, FText::AsNumber(RequiredCargoCount));
 	Requirement.TitleText = CanDeliver()
 		? ReadyText
 		: FText::Format(Hud.TitleFormat, FText::AsNumber(DeliveredCount), FText::AsNumber(RequiredCargoCount));

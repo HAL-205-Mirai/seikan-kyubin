@@ -1,6 +1,6 @@
 #include "UI/Style/SKKBTextLibrary.h"
 
-#include "UI/HudState.h"
+#include "UI/Hud/SKKBHudFormat.h"
 
 FText USKKBTextLibrary::FormatDateTime(const FDateTime& DateTime, const FString& Format)
 {

@@ -15,25 +15,17 @@ FString TimeLimitRule::CountdownNumber(float Seconds, float DecimalBelowS, int32
 
 UTimeLimitRule::UTimeLimitRule()
 {
-	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "TimeLimitPickupBanner", "特急便 配達開始");
-	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "TimeLimitFailedDeliveryBanner", "特急便：時間切れ！");
-	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "TimeLimitIntro", "制限時間：{0}秒");
 	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "TimeLimitTitle", "特急便：残り{0}秒");
-	Hud.FailedText = NSLOCTEXT("SeikanKyubin", "TimeLimitFailed", "特急便：時間切れ！");
 }
 
 FHudSpeedRequirement UTimeLimitRule::HudRequirement() const
 {
 	FHudSpeedRequirement Requirement;
-	Requirement.bActive = true;
-	Requirement.bArming = IsArming();
 	Requirement.bFailed = HasFailed();
 	Requirement.TimeLimitS = LimitSeconds;
 	Requirement.TimeLeftS = GetTimeLeftS();
-	Requirement.IntroText = FText::Format(Hud.IntroFormat, FText::AsNumber(FMath::RoundToInt(LimitSeconds)));
 	Requirement.TitleText = FText::Format(Hud.TitleFormat,
 		FText::FromString(TimeLimitRule::CountdownNumber(GetTimeLeftS(), DecimalBelowS, DecimalPlaces)));
-	Requirement.FailedText = Hud.FailedText;
 	return Requirement;
 }
 

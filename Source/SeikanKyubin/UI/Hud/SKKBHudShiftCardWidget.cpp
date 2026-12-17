@@ -75,6 +75,7 @@ void USKKBHudShiftCardWidget::NativePreConstruct()
 			Turned->SetRenderTransformAngle(StampAngleDeg);
 		}
 	}
+	SetShown(Guide, Kind == ESKKBHudShiftKind::Start);
 	ApplyTexts();
 	ApplyColours();
 	if (IsDesignTime())
@@ -128,6 +129,7 @@ void USKKBHudShiftCardWidget::Apply(TOptional<float> AgeS, float RoundDurationS)
 	ApplyRootFrame(Hero, Sample.Hero);
 	ApplyRootFrame(Card, Sample.Card);
 	ApplyRootFrame(Footer, Sample.Footer);
+	ApplyRootFrame(Guide, Sample.Footer);
 	ApplyScan(Sample);
 	ApplyStamp(Sample);
 }

@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
-#include "UI/HudTypes.h"
 #include "SKKBPlayerController.generated.h"
 
 class UFlightInputSettings;
@@ -10,8 +9,6 @@ class UFlightGraphicsSettings;
 class UInputAction;
 class UInputMappingContext;
 class UPauseMenuWidget;
-class UDeliveryEventsComponent;
-struct FDeliveryFact;
 
 /**
  * Owns the pause menu. IA_Pause (in IMC_Global, above the ship's contexts) toggles it; while it is open
@@ -24,12 +21,6 @@ class SEIKANKYUBIN_API ASKKBPlayerController : public APlayerController
 
 public:
     ASKKBPlayerController();
-
-	/**
-	 * This frame's HUD values: ship telemetry, aim and, when the ship has a score component, its snapshot and
-	 * notices. UFlightHudDataSource calls it.
-	 */
-	void GatherHudFrame(FHudFrameInput& Out);
 
 	/** Pauses the game and shows the menu. Does nothing if it is already open. */
 	UFUNCTION(BlueprintCallable, Category = "Pause")
@@ -70,7 +61,6 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
@@ -97,14 +87,7 @@ protected:
 private:
 	void TogglePauseMenu();
 
-	/** Queues the HUD banner of this player's pickups and deliveries until the next GatherHudFrame. */
-	void HandleDeliveryFact(const FDeliveryFact& Fact);
-
 	bool bAimHeld = false;
-
-	TWeakObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
-	FDelegateHandle DeliveryFactHandle;
-	TArray<FHudBannerRequest> PendingHudBanners;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPauseMenuWidget> PauseMenu;

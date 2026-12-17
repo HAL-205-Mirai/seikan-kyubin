@@ -1,10 +1,20 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/HudTypes.h"
 
 struct FSKKBSfx;
 class USKKBSfxProfile;
+
+/** A sound the HUD asks for; one value per slot of the SFX profile's Hud group. */
+enum class EHudSound : uint8
+{
+	RoundIntroTitleSlamStart,
+	RoundIntroTitleSlamLand,
+	RoundEndTitleSlamStart,
+	RoundEndTitleSlamLand,
+	SettleGhostLand,
+	ToastShow,
+};
 
 /** The slot that supplies a HUD sound, and the Id its request carries. */
 struct FSKKBHudSfxSlot
