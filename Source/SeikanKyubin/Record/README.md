@@ -91,7 +91,7 @@ at the start of the **next PIE session**. Set it back to `0` for local play.
 | None | No result yet or the display was cleared. |
 | Pending | Waiting for the score or the submission result. |
 | Online | The server confirmed the play. Use `PlayCode`, `CardUrl`, `Rank` and `Total`. |
-| Offline | No confirmed server result. Rank and total are zero. Check for a code before showing a card. |
+| Offline | No confirmed server result. Rank and total are zero. The result screen hides the code and the QR: the card page does not exist until the play is uploaded. |
 | Failed | This attempt did not confirm the play: the server rejected it, the venue code could not be allocated, or the submitted score or max combo was negative. The client logs the request ID and the server error when there is one. A play whose rejection could not be archived can be retried on restart. |
 | Disabled | Recording is off. The submitted score and max combo are still available. |
 
@@ -186,7 +186,7 @@ before removing older copies. A complete valid file counts even if the flush rep
 | State | What happens |
 | --- | --- |
 | `submitting` | Saved before POST without a code. On restart the game silently issues a venue code and queues the play. |
-| `queued` | The venue code is stored as `player_id`. The current result screen shows Offline, the code and the card URL. |
+| `queued` | The venue code is stored as `player_id`. The play record is Offline and carries the code and the card URL; the result screen does not show them. |
 | `done` | The server confirmed `player_id`. Cleanup removes siblings first, checks the directory again and deletes the remaining marker last. |
 
 A failed or truncated directory listing on Win64 is detected and affects the scan that hit it; other

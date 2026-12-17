@@ -49,12 +49,6 @@ namespace SKKBResultWidgetTest
 	{
 		IViewFlowRevealable::Execute_SetFlowReveal(Result, Progress, false);
 	}
-
-	/** The card URL the test template makes of a play code. Not the dev route, so a card that builds its own link fails. */
-	FString VenueCardUrl(const FString& Code)
-	{
-		return FString::Printf(TEXT("https://cards.invalid/m/%s?src=venue"), *Code);
-	}
 }
 
 BEGIN_DEFINE_SPEC(FSKKBResultWidgetSpec, "SKKB.Result",
@@ -273,7 +267,7 @@ void FSKKBResultWidgetSpec::Define()
 			TestFalse(TEXT("listener removed on completion"), Result->IsListeningTo(RecordSubsystem));
 		});
 
-		It("shows the venue code and the QR when the pending record falls back to offline", [this]()
+		It("hides the code and the QR when the pending record falls back to offline", [this]()
 		{
 			StartRecord(true);
 			RecordSubsystem->SubmitScore(10, 1);
@@ -285,9 +279,8 @@ void FSKKBResultWidgetSpec::Define()
 			const FSKKBPlayRecord Last = RecordSubsystem->GetLastPlayRecord();
 			TestTrue(TEXT("the record is offline"), Last.Status == ESKKBPlayRecordStatus::Offline);
 			TestTrue(TEXT("with a venue code"), Last.PlayCode.StartsWith(TEXT("Y")));
-			ExpectCardCode(*Result, Last.PlayCode);
-			ExpectCardQrOfLastRecord(*Result);
-			ExpectCardQrOfUrl(*Result, VenueCardUrl(Last.PlayCode));
+			ExpectCardCode(*Result, FString());
+			ExpectCardQrHidden(*Result);
 			TestFalse(TEXT("listener removed on completion"), Result->IsListeningTo(RecordSubsystem));
 		});
 
@@ -381,13 +374,13 @@ void FSKKBResultWidgetSpec::Define()
 			RecordSubsystem->ClearLastPlayRecord();
 			ExpectCardCode(*Result, PendingText());
 			SetReveal(Result, 0.6f);
-			ExpectCardCode(*Result, TEXT("------"));
+			ExpectCardCode(*Result, FString());
 			ExpectCardQrHidden(*Result);
 			TestFalse(TEXT("listener removed"), Result->IsListeningTo(RecordSubsystem));
 
 			CompleteOnline(0, TEXT("7Q3R4G"));
 			SetReveal(Result, 1.f);
-			ExpectCardCode(*Result, TEXT("------"));
+			ExpectCardCode(*Result, FString());
 		});
 
 		It("shows no code at a full reveal that repeats exactly 1.0 when the record is cleared while pending", [this]()
@@ -406,7 +399,7 @@ void FSKKBResultWidgetSpec::Define()
 			RecordSubsystem->ClearLastPlayRecord();
 			ExpectCardCode(*Result, PendingText());
 			SetReveal(Result, 1.f);
-			ExpectCardCode(*Result, TEXT("------"));
+			ExpectCardCode(*Result, FString());
 			ExpectCardQrHidden(*Result);
 			TestNull(TEXT("the QR brush holds no resource"), Result->CardDouble()->Img_Qr->GetBrush().GetResourceObject());
 			TestFalse(TEXT("listener removed"), Result->IsListeningTo(RecordSubsystem));
@@ -447,7 +440,7 @@ void FSKKBResultWidgetSpec::Define()
 			USKKBResultWidgetTestDouble* Result = MakeResult();
 			Result->CardDouble()->Txt_CodeValue->SetText(FText::FromString(TEXT("placeholder")));
 			SetReveal(Result, 0.3f);
-			ExpectCardCode(*Result, TEXT("------"));
+			ExpectCardCode(*Result, FString());
 			ExpectCardQrHidden(*Result);
 			SetReveal(Result, 0.6f);
 			SetReveal(Result, 0.f);

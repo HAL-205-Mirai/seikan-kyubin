@@ -42,13 +42,16 @@ void USKKBResultCardWidget::StampScore(double TotalScore)
 void USKKBResultCardWidget::StampPlayRecord(const FSKKBPlayRecord& Record)
 {
 	const bool bPending = Record.Status == ESKKBPlayRecordStatus::Pending;
-	const bool bHasCode = !bPending && !Record.PlayCode.IsEmpty();
+	const bool bConfirmed = Record.Status == ESKKBPlayRecordStatus::Online && !Record.PlayCode.IsEmpty();
+	if (CodeRow)
+	{
+		CodeRow->SetVisibility(bPending || bConfirmed ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden);
+	}
 	if (Txt_CodeValue)
 	{
-		Txt_CodeValue->SetText(bHasCode ? FText::FromString(Record.PlayCode) : (bPending ? PendingCodeText : NoCodeText));
+		Txt_CodeValue->SetText(bConfirmed ? FText::FromString(Record.PlayCode) : (bPending ? PendingCodeText : FText::GetEmpty()));
 	}
-	// A record that is still sending, or has no code, has no QR whatever its URL says.
-	ShowQr(bHasCode ? Record.CardUrl : FString());
+	ShowQr(bConfirmed ? Record.CardUrl : FString());
 }
 
 void USKKBResultCardWidget::StampPreview(const FString& PlayCode, const FString& CardUrl, bool bPending)
