@@ -272,12 +272,40 @@ BEGIN_DEFINE_SPEC(FSKKBExhaustComponentSpec, "SKKB.Ship.Exhaust.Component",
 		return Mid ? Mid->K2_GetVectorParameterValue(Name) : FLinearColor::Black;
 	}
 
-	/** The frame the last StepExhaust drew its materials from, rebuilt from the levels it holds. */
+	/** The roll the last StepExhaust drew: the pieces at the motion time, the sparkles of the step. */
+	FSKKBExhaustRoll ExpectedRoll() const
+	{
+		const FSKKBExhaustLevels& Levels = Exhaust->GetLevels();
+		FSKKBExhaustRoll Rolled = SKKBExhaustShape::LifecycleRoll(Levels.MotionTimeS);
+		const FSKKBExhaustRoll Stepped = SKKBExhaustShape::Roll(Levels.Step);
+		for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
+		{
+			Rolled.Sparkles[Index] = Stepped.Sparkles[Index];
+		}
+		return Rolled;
+	}
+
+	/** The frame the last StepExhaust drew its geometry and materials from, rebuilt from the levels it holds. */
 	FSKKBExhaustFrame ExpectedFrame() const
 	{
 		const FSKKBExhaustLevels& Levels = Exhaust->GetLevels();
-		const FSKKBExhaustRoll Rolled = SKKBExhaustShape::Roll(Levels.Step);
-		return SKKBExhaustShape::Scale(Rolled, Levels.Throttle, Levels.Burner, *Numbers);
+		return SKKBExhaustShape::Scale(ExpectedRoll(), Levels.Throttle, Levels.Burner, *Numbers);
+	}
+
+	/** A copy of the positions in piece Index's section 0; empty when the piece has no section. */
+	TArray<FVector> PieceVertices(const int32 Index) const
+	{
+		TArray<FVector> Positions;
+		UProceduralMeshComponent* Piece = Exhaust->GetPiece(Index);
+		const FProcMeshSection* Section = Piece ? Piece->GetProcMeshSection(0) : nullptr;
+		if (Section)
+		{
+			for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
+			{
+				Positions.Add(Vertex.Position);
+			}
+		}
+		return Positions;
 	}
 
 	void RunTurn(const FRotator& Start, const FRotator& PerTick)
@@ -389,7 +417,7 @@ BEGIN_DEFINE_SPEC(FSKKBExhaustComponentSpec, "SKKB.Ship.Exhaust.Component",
 	}
 
 	void HoldLevels(const uint32 StepIndex, const float Throttle, const float Burner, const float WarpMix,
-		const float WarpPhase)
+		const float WarpPhase, const double MotionTimeS = 0.0)
 	{
 		FSKKBExhaustLevels Held;
 		Held.Step = StepIndex;
@@ -397,6 +425,7 @@ BEGIN_DEFINE_SPEC(FSKKBExhaustComponentSpec, "SKKB.Ship.Exhaust.Component",
 		Held.Burner = Burner;
 		Held.WarpMix = WarpMix;
 		Held.WarpPhase = WarpPhase;
+		Held.MotionTimeS = MotionTimeS;
 		Exhaust->SetHold(Held);
 	}
 
@@ -498,25 +527,21 @@ void FSKKBExhaustComponentSpec::Define()
 			TestTrue(TEXT("the last rebuild used near-full right bend"), Applied.X > 9.5f);
 			const FSKKBExhaustFrame Straight = ExpectedFrame();
 			FSKKBExhaustFrame Bent = Straight;
-			const FSKKBExhaustRoll Rolled = SKKBExhaustShape::Roll(Exhaust->GetLevels().Step);
-			for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
-			{
-				const FSKKBExhaustRolledSparkle& Sparkle = Rolled.Sparkles[Index];
-				Bent.SparkleOffsetP[Index] = FVector3f(static_cast<float>(Sparkle.X),
-					static_cast<float>(Sparkle.Y), static_cast<float>(Sparkle.Z));
-			}
 			SKKBExhaustShape::ApplyTurnBend(Bent, Applied);
 			CheckTurnSections(Bent);
 			CheckTurnTail(Straight, FVector::RightVector);
 
 			const int32 Uploads = Exhaust->GetRebuildCountForTest();
 			const FVector2f LiveBend = Exhaust->GetTurnBendDeg();
-			// The burner reveals sparkles before the next reroll, so they need the bend sampled while they were hidden.
 			Step(MakeInput(1.f, true), 1.f / 120.f);
-			TestTrue(TEXT("the live bend decays between rebuilds"), Exhaust->GetTurnBendDeg().X < LiveBend.X);
-			TestTrue(TEXT("the applied bend stays on its sampled value"), Exhaust->GetAppliedTurnBendDeg() == Applied);
-			TestEqual(TEXT("changing bend and burner between rerolls uploads nothing"),
-				Exhaust->GetRebuildCountForTest(), Uploads);
+			TestTrue(TEXT("the live bend decays"), Exhaust->GetTurnBendDeg().X < LiveBend.X);
+			TestTrue(TEXT("the applied bend follows the live bend on the same frame"),
+				Exhaust->GetAppliedTurnBendDeg() == Exhaust->GetTurnBendDeg());
+			TestEqual(TEXT("the advanced frame uploads the visible sections"),
+				Exhaust->GetRebuildCountForTest(), Uploads + VisiblePieceCount() + 1);
+			FSKKBExhaustFrame BentAfter = ExpectedFrame();
+			SKKBExhaustShape::ApplyTurnBend(BentAfter, Exhaust->GetAppliedTurnBendDeg());
+			CheckTurnSections(BentAfter);
 
 			const USphereComponent* Bounds = Exhaust->GetBoundsParent();
 			if (!TestNotNull(TEXT("shared sparkle bounds"), Bounds))
@@ -532,13 +557,13 @@ void FSKKBExhaustComponentSpec::Define()
 				{
 					continue;
 				}
-				TestEqual(Label + TEXT(" visibility"), Sparkle->IsVisible(), Rolled.Sparkles[Index].bActive);
+				TestEqual(Label + TEXT(" visibility"), Sparkle->IsVisible(), BentAfter.bSparkleVisible[Index]);
 				if (!Sparkle->IsVisible())
 				{
 					continue;
 				}
 				bSawVisibleSparkle = true;
-				const FVector ExpectedOffset = SKKBExhaustShape::ToUe(FVector3d(Bent.SparkleOffsetP[Index]),
+				const FVector ExpectedOffset = SKKBExhaustShape::ToUe(FVector3d(BentAfter.SparkleOffsetP[Index]),
 					Exhaust->GetUnitsToCm());
 				TestEqual(Label + TEXT(" uses its bent roll position"), Sparkle->GetRelativeLocation(),
 					ExpectedOffset, 1e-3f);
@@ -552,7 +577,7 @@ void FSKKBExhaustComponentSpec::Define()
 						Distance + HalfDiagonal <= Bounds->Bounds.SphereRadius + 1e-3);
 				}
 			}
-			TestTrue(TEXT("the burner reveals at least one sparkle between rebuilds"), bSawVisibleSparkle);
+			TestTrue(TEXT("the burner reveals at least one sparkle on the rebuilt frame"), bSawVisibleSparkle);
 		});
 
 		It("bends up in a pitch-up", [this]()
@@ -902,7 +927,7 @@ void FSKKBExhaustComponentSpec::Define()
 		}
 	});
 
-	It("rebuilds only on a step", [this]()
+	It("rebuilds on every advanced frame, not on a frozen one", [this]()
 	{
 		if (!Ship || !Exhaust || !Numbers)
 		{
@@ -911,18 +936,22 @@ void FSKKBExhaustComponentSpec::Define()
 		Begin();
 		Run(MakeInput(0.5f), 1.f / 30.f, 1.f);
 		const int32 Before = Exhaust->GetRebuildCountForTest();
+		const FVector TipBefore = PieceVertices(0).Last();
 		Step(MakeInput(0.5f), 0.04f);
-		TestEqual(TEXT("a step rebuilds the 7 visible pieces and the root glow"),
+		TestEqual(TEXT("an advanced frame rebuilds the 7 visible pieces and the root glow"),
 			Exhaust->GetRebuildCountForTest(), Before + 8);
+		TestFalse(TEXT("the central tip moves with the motion time"), TipBefore.Equals(PieceVertices(0).Last()));
 
-		const FVector VertexBefore = Exhaust->GetPiece(0)->GetProcMeshSection(0)->ProcVertexBuffer[0].Position;
-		const float IntensityBefore = Scalar(PieceMid(0), SKKBExhaustMaterialParams::Intensity);
-		Step(MakeInput(1.f), 0.01f);
-		TestEqual(TEXT("no step boundary, no rebuild"), Exhaust->GetRebuildCountForTest(), Before + 8);
-		const FVector VertexAfter = Exhaust->GetPiece(0)->GetProcMeshSection(0)->ProcVertexBuffer[0].Position;
-		TestTrue(TEXT("the sections keep their vertices"), VertexBefore.Equals(VertexAfter));
-		TestTrue(TEXT("the piece's live intensity still moves"),
-			!FMath::IsNearlyEqual(Scalar(PieceMid(0), SKKBExhaustMaterialParams::Intensity), IntensityBefore, 1e-6f));
+		Step(MakeInput(0.5f), 0.01f);
+		TestEqual(TEXT("the next advanced frame rebuilds them again"), Exhaust->GetRebuildCountForTest(), Before + 16);
+
+		const FVector TipDrawn = PieceVertices(0).Last();
+		const float IntensityDrawn = Scalar(PieceMid(0), SKKBExhaustMaterialParams::Intensity);
+		Step(MakeInput(1.f), 0.f);
+		TestEqual(TEXT("a zero-delta frame rebuilds nothing"), Exhaust->GetRebuildCountForTest(), Before + 16);
+		TestTrue(TEXT("the sections keep their vertices"), TipDrawn.Equals(PieceVertices(0).Last()));
+		TestEqual(TEXT("the materials keep their values"),
+			Scalar(PieceMid(0), SKKBExhaustMaterialParams::Intensity), IntensityDrawn, 1e-6f);
 	});
 
 	It("drives the thruster by the old rule", [this]()
@@ -1380,11 +1409,12 @@ void FSKKBExhaustComponentSpec::Define()
 			return;
 		}
 		Begin();
-		// Let the drive reach a non-zero step, then hold exactly at that step: a reset keeps the drive's step, so the
-		// reset draws rest at the same step the hold will draw next.
+		// Let the drive reach a non-zero step and time, then hold exactly there: a reset keeps both, so the reset
+		// draws rest at the same motion time the hold will draw next.
 		Run(MakeInput(0.f), 1.f / 30.f, 0.5f);
 		const uint32 LiveStep = Exhaust->GetLevels().Step;
-		HoldLevels(LiveStep, 1.f, 1.f, 0.f, 0.f);
+		const double LiveTimeS = Exhaust->GetLevels().MotionTimeS;
+		HoldLevels(LiveStep, 1.f, 1.f, 0.f, 0.f, LiveTimeS);
 		TestEqual(TEXT("the held flame shows before the reset"), VisiblePieceCount(), 13);
 		TestTrue(TEXT("the held root glow shows before the reset"), Exhaust->GetRootGlow()->IsVisible());
 
@@ -1392,7 +1422,7 @@ void FSKKBExhaustComponentSpec::Define()
 		TestEqual(TEXT("the reset is dark at once"), VisiblePieceCount(), 0);
 		TestFalse(TEXT("the reset hides the root glow at once"), Exhaust->GetRootGlow()->IsVisible());
 
-		// The next tick restores the hold; its step equals the step the reset drew, so the held draw must invalidate.
+		// The next tick restores the hold; its motion time equals the time the reset drew, so the held draw must invalidate.
 		Step(MakeInput(0.f), 1.f / 60.f);
 		TestEqual(TEXT("the held flame returns on the next tick"), VisiblePieceCount(), 13);
 		TestTrue(TEXT("the held root glow returns"), Exhaust->GetRootGlow()->IsVisible());
@@ -1407,7 +1437,8 @@ void FSKKBExhaustComponentSpec::Define()
 		Begin();
 		Run(MakeInput(0.f), 1.f / 30.f, 0.5f);
 		const uint32 LiveStep = Exhaust->GetLevels().Step;
-		HoldLevels(LiveStep, 1.f, 1.f, 0.f, 0.f);
+		const double LiveTimeS = Exhaust->GetLevels().MotionTimeS;
+		HoldLevels(LiveStep, 1.f, 1.f, 0.f, 0.f, LiveTimeS);
 		TestEqual(TEXT("the held flame shows before the reset"), VisiblePieceCount(), 13);
 
 		Exhaust->ResetExhaust();
@@ -1415,7 +1446,7 @@ void FSKKBExhaustComponentSpec::Define()
 		TestFalse(TEXT("the reset hides the root glow at once"), Exhaust->GetRootGlow()->IsVisible());
 
 		// The same hold again, with no tick in between: the setter itself must draw the pending redraw.
-		HoldLevels(LiveStep, 1.f, 1.f, 0.f, 0.f);
+		HoldLevels(LiveStep, 1.f, 1.f, 0.f, 0.f, LiveTimeS);
 		TestEqual(TEXT("the repeated hold shows the flame at once"), VisiblePieceCount(), 13);
 		TestTrue(TEXT("and the root glow"), Exhaust->GetRootGlow()->IsVisible());
 		UMaterialInstanceDynamic* Thruster = ThrusterMid();
@@ -1478,7 +1509,7 @@ void FSKKBExhaustComponentSpec::Define()
 			return;
 		}
 		Begin();
-		// One visible state at one step; the held draw is the only step that has advanced.
+		// One hold; nothing advances its motion time afterwards.
 		HoldLevels(5, 1.f, 1.f, 0.f, 0.f);
 		UProceduralMeshComponent* Piece = Exhaust->GetPiece(0);
 		const FProcMeshSection* Before = Piece ? Piece->GetProcMeshSection(0) : nullptr;
@@ -1489,14 +1520,14 @@ void FSKKBExhaustComponentSpec::Define()
 		const float ExtentBefore = SKKBExhaustComponentSpecDetail::SectionExtentX(*Before);
 		const int32 UploadsBefore = Exhaust->GetRebuildCountForTest();
 
-		// The same tuning object records an edit; the hold does not change and no step advances.
+		// The same tuning object records an edit; the hold does not change.
 		Numbers->ExhaustLengthFull *= 2.f;
 		Numbers->NotifyEdited();
 		HoldLevels(5, 1.f, 1.f, 0.f, 0.f);
 
-		// The edit-version trigger alone must submit every visible section again before the next step, and the central
-		// piece's tail must follow the edited length.
-		TestEqual(TEXT("the edit uploads the visible sections before the next step"),
+		// The edit-version trigger alone must submit every visible section again, and the central piece's tail must
+		// follow the edited length.
+		TestEqual(TEXT("the edit uploads the visible sections under the same hold"),
 			Exhaust->GetRebuildCountForTest(), UploadsBefore + 14);
 		const FProcMeshSection* After = Piece->GetProcMeshSection(0);
 		if (TestNotNull(TEXT("the held section after the edit"), After))
@@ -1800,6 +1831,104 @@ void FSKKBExhaustComponentSpec::Define()
 		Exhaust->SetHold(TOptional<FSKKBExhaustLevels>());
 		Step(MakeInput(1.f), 0.1f);
 		TestEqual(TEXT("the live input is back"), Exhaust->GetLevels().Throttle, 0.22f, 1e-3f);
+	});
+
+	It("draws the held motion time", [this]()
+	{
+		if (!Ship || !Exhaust || !Numbers)
+		{
+			return;
+		}
+		Begin();
+		const double TimesS[2] = { 11.0 / 60.0, 12.0 / 60.0 };
+		const int32 SampledPieces[2] = { 0, 1 };
+		TArray<FVector> Drawn[2][2];
+		for (int32 TimeIndex = 0; TimeIndex < 2; ++TimeIndex)
+		{
+			HoldLevels(0, 1.f, 0.f, 0.f, 0.f, TimesS[TimeIndex]);
+			const FSKKBExhaustFrame Expected = SKKBExhaustShape::Scale(
+				SKKBExhaustShape::LifecycleRoll(TimesS[TimeIndex]), 1.f, 0.f, *Numbers);
+			for (int32 SampleIndex = 0; SampleIndex < 2; ++SampleIndex)
+			{
+				const int32 PieceIndex = SampledPieces[SampleIndex];
+				const FString Label = FString::Printf(TEXT("piece %d at %.4f s"), PieceIndex, TimesS[TimeIndex]);
+				const TArray<FVector> Vertices = PieceVertices(PieceIndex);
+				Drawn[TimeIndex][SampleIndex] = Vertices;
+				FSKKBExhaustMeshData Mesh;
+				SKKBExhaustShape::BuildPiece(Expected.Pieces[PieceIndex], Exhaust->GetUnitsToCm(), Mesh);
+				if (!TestEqual(Label + TEXT(" vertex count"), Vertices.Num(), Mesh.Positions.Num()))
+				{
+					continue;
+				}
+				const int32 Last = Vertices.Num() - 1;
+				for (const int32 VertexIndex : { 0, Last / 4, Last / 2, 3 * Last / 4, Last })
+				{
+					TestTrue(FString::Printf(TEXT("%s vertex %d is the lifecycle's"), *Label, VertexIndex),
+						Vertices[VertexIndex].Equals(Mesh.Positions[VertexIndex], 1e-4));
+				}
+			}
+		}
+		for (int32 SampleIndex = 0; SampleIndex < 2; ++SampleIndex)
+		{
+			TestTrue(*FString::Printf(TEXT("piece %d differs between the two motion times"), SampledPieces[SampleIndex]),
+				Drawn[0][SampleIndex] != Drawn[1][SampleIndex]);
+		}
+	});
+
+	It("draws the same mesh for the same hold", [this]()
+	{
+		if (!Ship || !Exhaust || !Numbers)
+		{
+			return;
+		}
+		Begin();
+		HoldLevels(3, 1.f, 0.f, 0.f, 0.f, 0.25);
+		const TArray<FVector> First = PieceVertices(1);
+		HoldLevels(7, 1.f, 0.f, 0.f, 0.f, 0.5);
+		const TArray<FVector> Other = PieceVertices(1);
+		HoldLevels(3, 1.f, 0.f, 0.f, 0.f, 0.25);
+		TestTrue(TEXT("the other hold drew another mesh"), Other != First);
+		TestTrue(TEXT("the same hold draws the same vertices"), PieceVertices(1) == First);
+	});
+
+	It("keeps re-rolling the sparkles on the step", [this]()
+	{
+		if (!Ship || !Exhaust || !Numbers)
+		{
+			return;
+		}
+		Numbers->bExhaustBurnerSparkles = true;
+		Begin();
+		const uint32 Steps[2] = { 3, 4 };
+		TArray<FVector> Vertices[2];
+		FVector Locations[2][SKKBExhaustShape::SparkleCount];
+		for (int32 StepIndex = 0; StepIndex < 2; ++StepIndex)
+		{
+			HoldLevels(Steps[StepIndex], 1.f, 1.f, 0.f, 0.f, 0.25);
+			Vertices[StepIndex] = PieceVertices(1);
+			const FSKKBExhaustRoll Stepped = SKKBExhaustShape::Roll(Steps[StepIndex]);
+			for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
+			{
+				const FString Label = FString::Printf(TEXT("step %u sparkle %d"), Steps[StepIndex], Index);
+				const UMaterialBillboardComponent* Sparkle = Exhaust->GetSparkle(Index);
+				if (!TestNotNull(*Label, Sparkle))
+				{
+					continue;
+				}
+				Locations[StepIndex][Index] = Sparkle->GetRelativeLocation();
+				const FSKKBExhaustRolledSparkle& Rolled = Stepped.Sparkles[Index];
+				TestEqual(Label + TEXT(" location follows the step's roll"), Locations[StepIndex][Index],
+					SKKBExhaustShape::ToUe(FVector3d(Rolled.X, Rolled.Y, Rolled.Z), Exhaust->GetUnitsToCm()), 1e-3f);
+				TestEqual(Label + TEXT(" visibility follows the step's roll"), Sparkle->IsVisible(), Rolled.bActive);
+			}
+		}
+		bool bAnySparkleMoved = false;
+		for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
+		{
+			bAnySparkleMoved |= !Locations[0][Index].Equals(Locations[1][Index], 1e-3);
+		}
+		TestTrue(TEXT("the sparkles change with the step"), bAnySparkleMoved);
+		TestTrue(TEXT("the piece keeps its vertices at the same motion time"), Vertices[0] == Vertices[1]);
 	});
 
 	It("ticks from the ship", [this]()

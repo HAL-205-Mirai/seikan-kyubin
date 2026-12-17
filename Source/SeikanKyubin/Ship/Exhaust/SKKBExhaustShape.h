@@ -27,6 +27,12 @@ private:
 	uint32 State = 0;
 };
 
+/** A tongue's travelling span along its length (Start, End as fractions of the piece) and its opacity over its life. */
+struct FSKKBExhaustPacket
+{
+	double Start = 0, End = 0, Fade = 0;
+};
+
 /** One flame piece as rollStep() draws it (candidateH.js:722-794): the shared 13-slot piece list. */
 struct FSKKBExhaustRolledPiece
 {
@@ -35,6 +41,10 @@ struct FSKKBExhaustRolledPiece
 	double PhiCenter = 0, HalfArc = 0, LenJitter = 0, FlareJitter = 0, ThickMult = 0, ArchDepth = 0, LeanX = 0, LeanY = 0;
 	FVector3d SpikeA = FVector3d::ZeroVector, SpikeB = FVector3d::ZeroVector;
 	double Seed = 0;
+	/** Set only by LifecycleRoll; Roll leaves it unset. */
+	TOptional<FSKKBExhaustPacket> Packet;
+	/** The tip's flow phase and amount, set only by LifecycleRoll. */
+	double FlowPhase = 0, FlowAmount = 0;
 };
 
 /** One burner sparkle as rollStep() draws it (candidateH.js:797-809). */
@@ -65,6 +75,10 @@ struct FSKKBExhaustPiece
 	FVector2f Lean = FVector2f::ZeroVector;
 	FVector3f SpikeA = FVector3f::ZeroVector, SpikeB = FVector3f::ZeroVector;
 	float Seed = 0.f, SkirtIndex = 0.f, TeethAmp = 0.f, PieceFade = 0.f, Intensity = 0.f;
+	/** The tongue's travelling span; unset for a piece that is not a moving tongue. */
+	TOptional<FSKKBExhaustPacket> Packet;
+	/** The flow wave's phase and strength; a zero FlowAmount means no flow. */
+	float FlowPhase = 0.f, FlowAmount = 0.f;
 };
 
 /**
@@ -84,8 +98,8 @@ struct FSKKBExhaustFrame
 };
 
 /**
- * A built mesh, UE cm relative to the nozzle exit. UV0 = (u, s), UV1 = (alpha, thickness), UV2 = (spike, 0); for
- * the root glow UV0 = (local z, 0).
+ * A built mesh, UE cm relative to the nozzle exit. UV0 = (u, s), UV1 = (alpha, thickness), UV2 = (spike, flow
+ * displacement); for the root glow UV0 = (local z, 0).
  */
 struct FSKKBExhaustMeshData
 {
@@ -107,6 +121,12 @@ namespace SKKBExhaustShape
 	/** rollStep() for one step: the same 13 pieces and 5 sparkles the prototype draws at that step. */
 	SEIKANKYUBIN_API FSKKBExhaustRoll Roll(uint32 Step);
 
+	/**
+	 * The M7 v1 Refined motion as a pure function of time (motion.ts lifecycle): every tongue is born, travels, forks
+	 * and fades over 13 frames at 60 Hz. The same time always gives the same roll; the sparkles are step 0's.
+	 */
+	SEIKANKYUBIN_API FSKKBExhaustRoll LifecycleRoll(double MotionTimeS);
+
 	/** The prototype's update() shape uniforms for the given levels (0..1, not ramped here) and tuning. */
 	SEIKANKYUBIN_API FSKKBExhaustFrame Scale(const FSKKBExhaustRoll& Rolled, float Throttle, float Burner,
 		const USKKBShipTuning& Tuning);
@@ -114,9 +134,12 @@ namespace SKKBExhaustShape
 	/** Adds turn lean to the pieces and moves the sparkles. A zero bend leaves the frame untouched. */
 	SEIKANKYUBIN_API void ApplyTurnBend(FSKKBExhaustFrame& Frame, const FVector2f& BendDeg);
 
-	/** Piece-local P, the vertex shader's evalSurface; Alpha as the shader passes it (radians). */
+	/**
+	 * Piece-local P, the vertex shader's evalSurface; Alpha as the shader passes it (radians). OutDisplacement is
+	 * the flow wave's push, 0 for a piece without flow.
+	 */
 	SEIKANKYUBIN_API FVector3d EvalSurface(const FSKKBExhaustPiece& Piece, double U, double Alpha,
-		double& OutThickness, double& OutSpike);
+		double& OutThickness, double& OutSpike, double& OutDisplacement);
 
 	/** P (prototype axes) -> UE cm: (z, -x, y) * UnitsToCm. Also used for normals with UnitsToCm 1. */
 	SEIKANKYUBIN_API FVector ToUe(const FVector3d& P, double UnitsToCm);

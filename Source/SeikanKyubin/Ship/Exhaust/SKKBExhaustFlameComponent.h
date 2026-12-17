@@ -22,8 +22,8 @@ class USKKBShipTuning;
  * The scout's exhaust, ported from Candidate H (PORTING-H.md): the 13 flame pieces, the recessed root glow, the
  * nozzle glow billboard, five burner sparkles and one point light, all hanging under one hidden bounds sphere at
  * the ExhaustNozzle attach point. The component drives the levels with FSKKBExhaustDrive, takes the colours from
- * SKKBExhaustColour, builds the per-step shape with SKKBExhaustShape and writes the materials' parameters every
- * frame. Only a hull whose mesh has an M_Thruster slot gets it: the engine-cube fallback and editor previews do
+ * SKKBExhaustColour, builds the flame shape with SKKBExhaustShape whenever the drive's motion clock advances and
+ * writes the materials' parameters every frame. Only a hull whose mesh has an M_Thruster slot gets it: the engine-cube fallback and editor previews do
  * not.
  */
 UCLASS(ClassGroup = Ship)
@@ -51,7 +51,7 @@ public:
 	 */
 	void RefreshFromShip();
 
-	/** Fixed levels and step for captures; unset = live input. Setting or clearing it redraws at once. */
+	/** Fixed levels, step and motion time for captures; unset = live input. Setting or clearing it redraws at once. */
 	void SetHold(const TOptional<FSKKBExhaustLevels>& Hold);
 
 	/** 1 flame pieces + root glow, 2 nozzle glow, 4 sparkles, 8 light; default 15. Masked-out parts are hidden. */
@@ -113,7 +113,7 @@ private:
 	void GrowBounds(const USKKBShipTuning& Tuning, float UnitsToCm,
 		const FSKKBExhaustMeshData* PieceMeshes, const FSKKBExhaustMeshData* RootGlowMesh);
 
-	/** Re-rolls and rebuilds the step's geometry when the step, the hold, the tuning or UnitsToCm changed. */
+	/** Rebuilds the geometry when the motion time, the hold, the tuning or UnitsToCm changed; re-rolls the sparkles on a new step. */
 	void UpdateRender(const USKKBShipTuning& Tuning, float UnitsToCm);
 
 	/** Builds and uploads the visible pieces (ParallelFor) and the root glow, then keeps the shared bounds. Returns
@@ -121,12 +121,10 @@ private:
 	bool RebuildGeometry(const FSKKBExhaustFrame& Frame, const USKKBShipTuning& Tuning, float UnitsToCm);
 
 	/** Writes every part's live material parameters for this frame. */
-	void ApplyMaterials(const FSKKBExhaustFrame& Frame, const FSKKBExhaustFrame& GeometryFrame,
-		const USKKBShipTuning& Tuning, float UnitsToCm);
+	void ApplyMaterials(const FSKKBExhaustFrame& Frame, const USKKBShipTuning& Tuning, float UnitsToCm);
 
-	/** Shows the parts this frame's geometry and the capture mask allow, and hides the rest. */
-	void ApplyVisibility(const FSKKBExhaustFrame& GeometryFrame, const FSKKBExhaustFrame& Frame,
-		const USKKBShipTuning& Tuning);
+	/** Shows the parts this frame and the capture mask allow, and hides the rest. */
+	void ApplyVisibility(const FSKKBExhaustFrame& Frame, const USKKBShipTuning& Tuning);
 
 	/** Hides every part and turns the light off. */
 	void HideAllParts();
@@ -149,7 +147,7 @@ private:
 	/** The prototype's draw rank of piece Index: 2, then tiers 2, 3, 1, 0 (Global Constraints, "Draw order"). */
 	static int32 PieceRank(int32 Index);
 
-	/** The drive's smoothed levels and its discrete shape step. */
+	/** The drive's smoothed levels, its motion clock and its 30 Hz sparkle step. */
 	FSKKBExhaustDrive Drive;
 	FSKKBExhaustLevels Levels;
 
@@ -158,17 +156,16 @@ private:
 	FQuat PreviousNozzleRotation = FQuat::Identity;
 	bool bHasPreviousNozzleRotation = false;
 
-	/** Fixed levels and step for captures, when set. */
+	/** Fixed levels, step and motion time for captures, when set. */
 	TOptional<FSKKBExhaustLevels> Hold;
 
-	/** The last roll, and the frame the materials and geometry were last built from. */
-	FSKKBExhaustRoll Rolled;
-	FSKKBExhaustFrame StepFrame;
-	FSKKBExhaustFrame LiveFrame;
+	/** The 30 Hz roll whose sparkles every frame uses, and the frame the geometry and materials were last built from. */
+	FSKKBExhaustRoll SparkleRoll;
+	FSKKBExhaustFrame DrawnFrame;
 	FSKKBExhaustColours Colours;
-	bool bHasRoll = false;
 
-	uint32 LastRenderedStep = MAX_uint32;
+	double LastRenderedMotionTimeS = -1.0;
+	uint32 LastSparkleStep = MAX_uint32;
 	/**
 	 * The tuning object the geometry was built from: a replacement with the same version and units must redraw. Weak
 	 * (index and serial), not an address: a collected tuning's slot can be reused by a new one, and a stale or

@@ -76,6 +76,7 @@ const FSKKBExhaustLevels& FSKKBExhaustDrive::Advance(const FSKKBExhaustInput& In
 	const double WholePeriods = FMath::FloorToDouble(StepRemainderS / PeriodS);
 	StepRemainderS = FMath::Fmod(StepRemainderS, PeriodS);
 	Levels.Step += static_cast<uint32>(FMath::Min(WholePeriods, static_cast<double>(MAX_uint32)));
+	Levels.MotionTimeS += static_cast<double>(DeltaSeconds);
 
 	return Levels;
 }

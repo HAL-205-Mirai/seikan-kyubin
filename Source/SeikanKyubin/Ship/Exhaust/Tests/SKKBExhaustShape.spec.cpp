@@ -8,6 +8,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Ship/Exhaust/SKKBExhaustNozzle.h"
 #include "Ship/Exhaust/SKKBExhaustShape.h"
+#include "Ship/Exhaust/Tests/Golden/SKKBExhaustGoldenMotion.h"
 #include "Ship/Exhaust/Tests/Golden/SKKBExhaustGoldenParams.h"
 #include "Ship/Exhaust/Tests/Golden/SKKBExhaustGoldenShape.h"
 #include "Ship/Exhaust/Tests/SKKBExhaustTestTuning.h"
@@ -72,6 +73,10 @@ namespace SKKBExhaustShapeSpecValues
 BEGIN_DEFINE_SPEC(FSKKBExhaustShapeSpec, "SKKB.Ship.Exhaust.Shape",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
+	/** Compares a rolled piece's shape fields with a golden rolled piece. */
+	void CheckRolledPiece(const FString& Prefix, const FSKKBExhaustRolledPiece& Actual,
+		const SKKBExhaustGolden::FRolledPiece& Expected);
+
 	/** Compares a built piece with a golden scale row's piece (visible pieces only; the central piece's material-default uniforms are skipped). */
 	void CheckPiece(const FString& Prefix, const FSKKBExhaustPiece& Actual, const SKKBExhaustGolden::FPieceUniforms& Expected);
 
@@ -89,6 +94,28 @@ BEGIN_DEFINE_SPEC(FSKKBExhaustShapeSpec, "SKKB.Ship.Exhaust.Shape",
 	void TestMeshFaces(const FString& Label, const SKKBExhaustShapeSpecValues::FMeshFaceCounts& Counts);
 
 END_DEFINE_SPEC(FSKKBExhaustShapeSpec)
+
+void FSKKBExhaustShapeSpec::CheckRolledPiece(const FString& Prefix, const FSKKBExhaustRolledPiece& Actual,
+	const SKKBExhaustGolden::FRolledPiece& Expected)
+{
+	TestEqual(*FString::Printf(TEXT("%s: bCentral"), *Prefix), Actual.bCentral ? 1 : 0, Expected.bCentral ? 1 : 0);
+	TestEqual(*FString::Printf(TEXT("%s: Tier"), *Prefix), Actual.Tier, Expected.Tier);
+	TestEqual(*FString::Printf(TEXT("%s: PhiCenter"), *Prefix), Actual.PhiCenter, Expected.PhiCenter, 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: HalfArc"), *Prefix), Actual.HalfArc, Expected.HalfArc, 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: LenJitter"), *Prefix), Actual.LenJitter, Expected.LenJitter, 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: FlareJitter"), *Prefix), Actual.FlareJitter, Expected.FlareJitter, 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: ThickMult"), *Prefix), Actual.ThickMult, Expected.ThickMult, 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: ArchDepth"), *Prefix), Actual.ArchDepth, Expected.ArchDepth, 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: LeanX"), *Prefix), Actual.LeanX, Expected.LeanX, 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: LeanY"), *Prefix), Actual.LeanY, Expected.LeanY, 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: SpikeA.x"), *Prefix), Actual.SpikeA.X, Expected.SpikeA[0], 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: SpikeA.y"), *Prefix), Actual.SpikeA.Y, Expected.SpikeA[1], 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: SpikeA.z"), *Prefix), Actual.SpikeA.Z, Expected.SpikeA[2], 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: SpikeB.x"), *Prefix), Actual.SpikeB.X, Expected.SpikeB[0], 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: SpikeB.y"), *Prefix), Actual.SpikeB.Y, Expected.SpikeB[1], 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: SpikeB.z"), *Prefix), Actual.SpikeB.Z, Expected.SpikeB[2], 1e-9);
+	TestEqual(*FString::Printf(TEXT("%s: Seed"), *Prefix), Actual.Seed, Expected.Seed, 1e-9);
+}
 
 void FSKKBExhaustShapeSpec::CheckPiece(const FString& Prefix, const FSKKBExhaustPiece& Actual,
 	const SKKBExhaustGolden::FPieceUniforms& Expected)
@@ -306,26 +333,8 @@ void FSKKBExhaustShapeSpec::Define()
 			const FSKKBExhaustRoll Rolled = SKKBExhaustShape::Roll(Row.Step);
 			for (int32 PieceIndex = 0; PieceIndex < SKKBExhaustShape::PieceCount; ++PieceIndex)
 			{
-				const FSKKBExhaustRolledPiece& Actual = Rolled.Pieces[PieceIndex];
-				const SKKBExhaustGolden::FRolledPiece& Expected = Row.Pieces[PieceIndex];
-				const FString Prefix = FString::Printf(TEXT("step %u piece %d"), Row.Step, PieceIndex);
-				TestEqual(*FString::Printf(TEXT("%s: bCentral"), *Prefix), Actual.bCentral ? 1 : 0, Expected.bCentral ? 1 : 0);
-				TestEqual(*FString::Printf(TEXT("%s: Tier"), *Prefix), Actual.Tier, Expected.Tier);
-				TestEqual(*FString::Printf(TEXT("%s: PhiCenter"), *Prefix), Actual.PhiCenter, Expected.PhiCenter, 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: HalfArc"), *Prefix), Actual.HalfArc, Expected.HalfArc, 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: LenJitter"), *Prefix), Actual.LenJitter, Expected.LenJitter, 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: FlareJitter"), *Prefix), Actual.FlareJitter, Expected.FlareJitter, 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: ThickMult"), *Prefix), Actual.ThickMult, Expected.ThickMult, 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: ArchDepth"), *Prefix), Actual.ArchDepth, Expected.ArchDepth, 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: LeanX"), *Prefix), Actual.LeanX, Expected.LeanX, 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: LeanY"), *Prefix), Actual.LeanY, Expected.LeanY, 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: SpikeA.x"), *Prefix), Actual.SpikeA.X, Expected.SpikeA[0], 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: SpikeA.y"), *Prefix), Actual.SpikeA.Y, Expected.SpikeA[1], 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: SpikeA.z"), *Prefix), Actual.SpikeA.Z, Expected.SpikeA[2], 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: SpikeB.x"), *Prefix), Actual.SpikeB.X, Expected.SpikeB[0], 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: SpikeB.y"), *Prefix), Actual.SpikeB.Y, Expected.SpikeB[1], 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: SpikeB.z"), *Prefix), Actual.SpikeB.Z, Expected.SpikeB[2], 1e-9);
-				TestEqual(*FString::Printf(TEXT("%s: Seed"), *Prefix), Actual.Seed, Expected.Seed, 1e-9);
+				CheckRolledPiece(FString::Printf(TEXT("step %u piece %d"), Row.Step, PieceIndex),
+					Rolled.Pieces[PieceIndex], Row.Pieces[PieceIndex]);
 			}
 			for (int32 SparkleIndex = 0; SparkleIndex < SKKBExhaustShape::SparkleCount; ++SparkleIndex)
 			{
@@ -338,6 +347,98 @@ void FSKKBExhaustShapeSpec::Define()
 				TestEqual(*FString::Printf(TEXT("%s: Z"), *Prefix), Actual.Z, Expected.Z, 1e-9);
 				TestEqual(*FString::Printf(TEXT("%s: Size"), *Prefix), Actual.Size, Expected.Size, 1e-9);
 				TestEqual(*FString::Printf(TEXT("%s: Alpha"), *Prefix), Actual.Alpha, Expected.Alpha, 1e-9);
+			}
+		}
+	});
+
+	It("moves the pieces like the prototype's refined lifecycle", [this]()
+	{
+		for (const SKKBExhaustGolden::FMotionRollRow& Row : SKKBExhaustGolden::MotionRollRows)
+		{
+			const FSKKBExhaustRoll Rolled = SKKBExhaustShape::LifecycleRoll(Row.TimeS);
+			for (int32 PieceIndex = 0; PieceIndex < SKKBExhaustShape::PieceCount; ++PieceIndex)
+			{
+				const FSKKBExhaustRolledPiece& Actual = Rolled.Pieces[PieceIndex];
+				const SKKBExhaustGolden::FMotionRolledPiece& Expected = Row.Pieces[PieceIndex];
+				const FString Prefix = FString::Printf(TEXT("t %.4f s piece %d"), Row.TimeS, PieceIndex);
+				CheckRolledPiece(Prefix, Actual, Expected.Rolled);
+				TestEqual(*FString::Printf(TEXT("%s: has a packet"), *Prefix), Actual.Packet.IsSet() ? 1 : 0,
+					Expected.bHasPacket ? 1 : 0);
+				if (Actual.Packet.IsSet() && Expected.bHasPacket)
+				{
+					TestEqual(*FString::Printf(TEXT("%s: Packet.Start"), *Prefix), Actual.Packet->Start, Expected.PacketStart, 1e-9);
+					TestEqual(*FString::Printf(TEXT("%s: Packet.End"), *Prefix), Actual.Packet->End, Expected.PacketEnd, 1e-9);
+					TestEqual(*FString::Printf(TEXT("%s: Packet.Fade"), *Prefix), Actual.Packet->Fade, Expected.PacketFade, 1e-9);
+				}
+				TestEqual(*FString::Printf(TEXT("%s: FlowPhase"), *Prefix), Actual.FlowPhase, Expected.FlowPhase, 1e-9);
+				TestEqual(*FString::Printf(TEXT("%s: FlowAmount"), *Prefix), Actual.FlowAmount, Expected.FlowAmount, 1e-9);
+			}
+		}
+	});
+
+	It("hands the downward tongue over late", [this]()
+	{
+		constexpr int32 HandoffPiece = 6;
+		const auto Tongue = [](const double Frame)
+		{
+			return SKKBExhaustShape::LifecycleRoll(Frame / 60.0).Pieces[HandoffPiece];
+		};
+		TestEqual(TEXT("frame 11: the packet has not detached"), Tongue(11.0).Packet->Start, 0.0, 1e-9);
+		TestTrue(TEXT("frame 12: the packet has detached"), Tongue(12.0).Packet->Start > 0.0);
+		TestTrue(TEXT("frame 12: the tongue is still visible"), Tongue(12.0).Packet->Fade > 0.25);
+		TestEqual(TEXT("just before frame 13: the tongue is invisible"), Tongue(13.0 - 0.42).Packet->Fade, 0.0, 1e-9);
+		TestTrue(TEXT("frame 13: the tongue has turned"),
+			!FMath::IsNearlyEqual(Tongue(13.0).PhiCenter, Tongue(12.0).PhiCenter, 1e-9));
+	});
+
+	It("turns a tongue only while it is invisible", [this]()
+	{
+		constexpr int32 LastStep = 520;
+		FSKKBExhaustRoll Previous = SKKBExhaustShape::LifecycleRoll(0.0);
+		for (int32 Step = 1; Step <= LastStep; ++Step)
+		{
+			const double Frame = Step * 0.25;
+			const FSKKBExhaustRoll Next = SKKBExhaustShape::LifecycleRoll(Frame / 60.0);
+			for (int32 PieceIndex = 1; PieceIndex < SKKBExhaustShape::PieceCount; ++PieceIndex)
+			{
+				const FSKKBExhaustRolledPiece& Before = Previous.Pieces[PieceIndex];
+				const FSKKBExhaustRolledPiece& After = Next.Pieces[PieceIndex];
+				if (FMath::Abs(After.PhiCenter - Before.PhiCenter) > 1e-6)
+				{
+					TestTrue(*FString::Printf(TEXT("piece %d turns between frames %.2f and %.2f while visible (fade %.3f, %.3f)"),
+						PieceIndex, Frame - 0.25, Frame, Before.Packet->Fade, After.Packet->Fade),
+						Before.Packet->Fade < 0.05 && After.Packet->Fade < 0.05);
+				}
+			}
+			Previous = Next;
+		}
+	});
+
+	It("gives the same roll for the same time", [this]()
+	{
+		const auto Flatten = [](const FSKKBExhaustRolledPiece& Piece)
+		{
+			return TArray<double>{ Piece.PhiCenter, Piece.HalfArc, Piece.LenJitter, Piece.FlareJitter, Piece.ThickMult,
+				Piece.ArchDepth, Piece.LeanX, Piece.LeanY, Piece.SpikeA.X, Piece.SpikeA.Y, Piece.SpikeA.Z, Piece.SpikeB.X,
+				Piece.SpikeB.Y, Piece.SpikeB.Z, Piece.Seed, Piece.FlowPhase, Piece.FlowAmount,
+				Piece.Packet.IsSet() ? 1.0 : 0.0, Piece.Packet.IsSet() ? Piece.Packet->Start : 0.0,
+				Piece.Packet.IsSet() ? Piece.Packet->End : 0.0, Piece.Packet.IsSet() ? Piece.Packet->Fade : 0.0 };
+		};
+		constexpr double Time = 37.0 / 60.0;
+		const FSKKBExhaustRoll First = SKKBExhaustShape::LifecycleRoll(Time);
+		for (const double OtherTime : { 0.3, 1.7, 0.0 })
+		{
+			SKKBExhaustShape::LifecycleRoll(OtherTime);
+		}
+		const FSKKBExhaustRoll Second = SKKBExhaustShape::LifecycleRoll(Time);
+		for (int32 PieceIndex = 0; PieceIndex < SKKBExhaustShape::PieceCount; ++PieceIndex)
+		{
+			const TArray<double> FirstValues = Flatten(First.Pieces[PieceIndex]);
+			const TArray<double> SecondValues = Flatten(Second.Pieces[PieceIndex]);
+			for (int32 ValueIndex = 0; ValueIndex < FirstValues.Num(); ++ValueIndex)
+			{
+				TestEqual(*FString::Printf(TEXT("piece %d value %d"), PieceIndex, ValueIndex),
+					FirstValues[ValueIndex], SecondValues[ValueIndex], 0.0);
 			}
 		}
 	});
@@ -362,6 +463,44 @@ void FSKKBExhaustShapeSpec::Define()
 			{
 				CheckPiece(FString::Printf(TEXT("%s piece %d"), *Prefix, PieceIndex), Frame.Pieces[PieceIndex],
 					Row.Pieces[PieceIndex]);
+			}
+		}
+	});
+
+	It("scales the moving pieces like the prototype", [this]()
+	{
+		USKKBShipTuning* Tuning = MakeSKKBExhaustProtoTuning();
+		if (!TestNotNull(TEXT("a transient prototype tuning"), Tuning))
+		{
+			return;
+		}
+		for (const SKKBExhaustGolden::FMotionScaleRow& Row : SKKBExhaustGolden::MotionScaleRows)
+		{
+			const FSKKBExhaustFrame Frame = SKKBExhaustShape::Scale(SKKBExhaustShape::LifecycleRoll(Row.TimeS),
+				static_cast<float>(Row.Throttle), static_cast<float>(Row.Burner), *Tuning);
+			for (int32 PieceIndex = 0; PieceIndex < SKKBExhaustShape::PieceCount; ++PieceIndex)
+			{
+				const FSKKBExhaustPiece& Actual = Frame.Pieces[PieceIndex];
+				const SKKBExhaustGolden::FMotionPieceUniforms& Expected = Row.Pieces[PieceIndex];
+				const FString Prefix = FString::Printf(TEXT("t %.4f s (throttle %.3f, burner %.3f) piece %d"),
+					Row.TimeS, Row.Throttle, Row.Burner, PieceIndex);
+				CheckPiece(Prefix, Actual, Expected.Uniforms);
+				if (!Expected.Uniforms.bVisible || !Actual.bVisible)
+				{
+					continue;
+				}
+				TestEqual(*FString::Printf(TEXT("%s: has a packet"), *Prefix), Actual.Packet.IsSet() ? 1 : 0,
+					Expected.bHasPacket ? 1 : 0);
+				if (Actual.Packet.IsSet() && Expected.bHasPacket)
+				{
+					TestEqual(*FString::Printf(TEXT("%s: Packet.Start"), *Prefix), Actual.Packet->Start, Expected.PacketStart, 1e-5);
+					TestEqual(*FString::Printf(TEXT("%s: Packet.End"), *Prefix), Actual.Packet->End, Expected.PacketEnd, 1e-5);
+					TestEqual(*FString::Printf(TEXT("%s: Packet.Fade"), *Prefix), Actual.Packet->Fade, Expected.PacketFade, 1e-5);
+				}
+				TestEqual(*FString::Printf(TEXT("%s: FlowPhase"), *Prefix), static_cast<double>(Actual.FlowPhase),
+					Expected.FlowPhase, 1e-5);
+				TestEqual(*FString::Printf(TEXT("%s: FlowAmount"), *Prefix), static_cast<double>(Actual.FlowAmount),
+					Expected.FlowAmount, 1e-5);
 			}
 		}
 	});
@@ -562,20 +701,26 @@ void FSKKBExhaustShapeSpec::Define()
 			float Throttle;
 			float Burner;
 			const TCHAR* Label;
+			bool bMoving = false;
 		};
-		const FState States[4] = {
+		const FState States[6] = {
 			{ 0, 0.5f, 0.0f, TEXT("half") },
 			{ 0, 1.0f, 0.0f, TEXT("full") },
 			{ 0, 1.0f, 1.0f, TEXT("burner") },
 			{ 123, 1.0f, 1.0f, TEXT("step 123 burner") },
+			{ 0, 1.0f, 0.0f, TEXT("moving"), true },
+			{ 0, 1.0f, 1.0f, TEXT("moving burner"), true },
 		};
+		// Frame 12: the downward tongue has started to detach, so a packet with a non-zero start is covered.
+		constexpr double MovingTimeS = 12.0 / 60.0;
 
 		double WorstPosition = 0.0;
 		double WorstNormalDot = 1.0;
 		double WorstUV = 0.0;
 		for (const FState& State : States)
 		{
-			const FSKKBExhaustRoll Rolled = SKKBExhaustShape::Roll(State.Step);
+			const FSKKBExhaustRoll Rolled = State.bMoving
+				? SKKBExhaustShape::LifecycleRoll(MovingTimeS) : SKKBExhaustShape::Roll(State.Step);
 			const FSKKBExhaustFrame Frame = SKKBExhaustShape::Scale(Rolled, State.Throttle, State.Burner, *Tuning);
 			for (int32 PieceIndex = 0; PieceIndex < SKKBExhaustShape::PieceCount; ++PieceIndex)
 			{
@@ -598,19 +743,21 @@ void FSKKBExhaustShapeSpec::Define()
 
 						double Thickness = 0.0;
 						double Spike = 0.0;
-						const FVector3d P0 = SKKBExhaustShape::EvalSurface(Piece, U, Alpha, Thickness, Spike);
+						double Displacement = 0.0;
+						const FVector3d P0 = SKKBExhaustShape::EvalSurface(Piece, U, Alpha, Thickness, Spike, Displacement);
 
 						// The reference normal: the direct path's five evaluations with the same clamps and fallback.
 						double DummyThickness = 0.0;
 						double DummySpike = 0.0;
+						double DummyDisplacement = 0.0;
 						const FVector3d PU1 = SKKBExhaustShape::EvalSurface(Piece, FMath::Min(1.0, U + 0.012), Alpha,
-							DummyThickness, DummySpike);
+							DummyThickness, DummySpike, DummyDisplacement);
 						const FVector3d PU0 = SKKBExhaustShape::EvalSurface(Piece, FMath::Max(0.0, U - 0.012), Alpha,
-							DummyThickness, DummySpike);
+							DummyThickness, DummySpike, DummyDisplacement);
 						const FVector3d PA1 = SKKBExhaustShape::EvalSurface(Piece, U, Alpha + 0.025,
-							DummyThickness, DummySpike);
+							DummyThickness, DummySpike, DummyDisplacement);
 						const FVector3d PA0 = SKKBExhaustShape::EvalSurface(Piece, U, Alpha - 0.025,
-							DummyThickness, DummySpike);
+							DummyThickness, DummySpike, DummyDisplacement);
 						const FVector3d NRaw = FVector3d::CrossProduct(PA1 - PA0, PU1 - PU0);
 						const double NLen = NRaw.Size();
 						const FVector3d ReferenceNormal = NLen > 1e-5
@@ -650,6 +797,87 @@ void FSKKBExhaustShapeSpec::Define()
 		AddInfo(FString::Printf(
 			TEXT("Hoisted-path equivalence: worst position diff %.3e P, worst normal dot %.15f, worst UV/varying diff %.3e"),
 			WorstPosition, WorstNormalDot, WorstUV));
+	});
+
+	It("builds the moving pieces like the prototype", [this]()
+	{
+		USKKBShipTuning* Tuning = MakeSKKBExhaustProtoTuning();
+		if (!TestNotNull(TEXT("a transient prototype tuning"), Tuning))
+		{
+			return;
+		}
+
+		constexpr int32 ScaleRowCount = UE_ARRAY_COUNT(SKKBExhaustGolden::MotionScaleRows);
+		TArray<FSKKBExhaustFrame> Frames;
+		TArray<TArray<FSKKBExhaustMeshData>> Meshes;
+		Frames.SetNum(ScaleRowCount);
+		Meshes.SetNum(ScaleRowCount);
+		for (int32 RowIndex = 0; RowIndex < ScaleRowCount; ++RowIndex)
+		{
+			const SKKBExhaustGolden::FMotionScaleRow& Row = SKKBExhaustGolden::MotionScaleRows[RowIndex];
+			Frames[RowIndex] = SKKBExhaustShape::Scale(SKKBExhaustShape::LifecycleRoll(Row.TimeS),
+				static_cast<float>(Row.Throttle), static_cast<float>(Row.Burner), *Tuning);
+			BuildVisiblePieces(Frames[RowIndex], 1.0f, Meshes[RowIndex]);
+		}
+
+		for (const SKKBExhaustGolden::FMotionVertexSample& Sample : SKKBExhaustGolden::MotionVertexRows)
+		{
+			const FString Prefix = FString::Printf(TEXT("sample %d (piece %d, IU %d, IA %d)"),
+				Sample.Sample, Sample.Piece, Sample.IU, Sample.IA);
+			if (!Frames.IsValidIndex(Sample.Sample) || !Frames[Sample.Sample].Pieces[Sample.Piece].bVisible)
+			{
+				TestTrue(*FString::Printf(TEXT("%s: the piece is visible"), *Prefix), false);
+				continue;
+			}
+
+			const FSKKBExhaustMeshData& Mesh = Meshes[Sample.Sample][Sample.Piece];
+			const int32 VertexIndex = Sample.IU * (SKKBExhaustShape::SegAlpha + 1) + Sample.IA;
+			if (!Mesh.Positions.IsValidIndex(VertexIndex))
+			{
+				TestTrue(*FString::Printf(TEXT("%s: the vertex is built"), *Prefix), false);
+				continue;
+			}
+			TestEqual(*FString::Printf(TEXT("%s: position"), *Prefix), Mesh.Positions[VertexIndex],
+				SKKBExhaustShapeSpecValues::ToUe(Sample.Position), 1e-3);
+			const double NormalDot = FVector::DotProduct(Mesh.Normals[VertexIndex],
+				SKKBExhaustShapeSpecValues::ToUe(Sample.Normal));
+			TestTrue(*FString::Printf(TEXT("%s: normal dot %.9f >= 0.999"), *Prefix, NormalDot), NormalDot >= 0.999);
+			TestEqual(*FString::Printf(TEXT("%s: UV0.x"), *Prefix), Mesh.UV0[VertexIndex].X, Sample.U, 1e-3);
+			TestEqual(*FString::Printf(TEXT("%s: UV0.y"), *Prefix), Mesh.UV0[VertexIndex].Y, Sample.S, 1e-3);
+			TestEqual(*FString::Printf(TEXT("%s: UV1.x"), *Prefix), Mesh.UV1[VertexIndex].X, Sample.Alpha, 1e-3);
+			TestEqual(*FString::Printf(TEXT("%s: UV1.y"), *Prefix), Mesh.UV1[VertexIndex].Y, Sample.Thickness, 1e-3);
+			TestEqual(*FString::Printf(TEXT("%s: UV2.x"), *Prefix), Mesh.UV2[VertexIndex].X, Sample.Spike, 1e-3);
+			TestEqual(*FString::Printf(TEXT("%s: UV2.y"), *Prefix), Mesh.UV2[VertexIndex].Y, Sample.Displacement, 1e-3);
+		}
+	});
+
+	It("leaves a piece with no motion data unchanged", [this]()
+	{
+		USKKBShipTuning* Tuning = MakeSKKBExhaustProtoTuning();
+		if (!TestNotNull(TEXT("a transient prototype tuning"), Tuning))
+		{
+			return;
+		}
+		const FSKKBExhaustFrame Frame = SKKBExhaustShape::Scale(SKKBExhaustShape::Roll(0), 1.f, 0.f, *Tuning);
+		const double Points[3][2] = { { 0.25, 0.7 }, { 0.6, 2.4 }, { 1.0, 5.1 } };
+		for (int32 PieceIndex = 0; PieceIndex < SKKBExhaustShape::PieceCount; ++PieceIndex)
+		{
+			const FSKKBExhaustPiece& Piece = Frame.Pieces[PieceIndex];
+			if (!Piece.bVisible)
+			{
+				continue;
+			}
+			TestFalse(*FString::Printf(TEXT("piece %d: no packet"), PieceIndex), Piece.Packet.IsSet());
+			for (const double (&Point)[2] : Points)
+			{
+				double Thickness = 0.0;
+				double Spike = 0.0;
+				double Displacement = 1.0;
+				SKKBExhaustShape::EvalSurface(Piece, Point[0], Point[1], Thickness, Spike, Displacement);
+				TestEqual(*FString::Printf(TEXT("piece %d (u %.2f, alpha %.2f): displacement"), PieceIndex, Point[0], Point[1]),
+					Displacement, 0.0, 0.0);
+			}
+		}
 	});
 
 	It("bakes the root glow like the prototype", [this]()

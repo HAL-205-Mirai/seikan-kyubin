@@ -36,6 +36,8 @@ struct FSKKBExhaustLevels
 	float WarpPhase = 0.f;
 	/** The shape re-roll counter; the piece roll is seeded by this value. */
 	uint32 Step = 0;
+	/** The flame motion's clock, s; it runs whenever the drive advances. */
+	double MotionTimeS = 0.0;
 
 	/** The throttle the flame is drawn at: the greater of the throttle and burner ramps (the prototype's effThH). */
 	float EffTh() const { return FMath::Max(Throttle, Burner); }
@@ -51,7 +53,7 @@ struct FSKKBExhaustLevels
  * The exhaust's drive, ported from Candidate H (PORTING-H.md sections 3 and 9): the throttle, burner and warp ramps,
  * the warp's conditions, the rainbow's phase and the 30 Hz shape step. It owns the smoothed state; Advance is called
  * once a frame with the flight telemetry's input, and Reset returns the flame to rest on a pawn reset without losing
- * the step counter or the fractional period it carries. Pure logic, no engine world and no rendering.
+ * the step counter, the motion clock or the fractional period it carries. Pure logic, no engine world and no rendering.
  */
 struct SEIKANKYUBIN_API FSKKBExhaustDrive
 {
@@ -59,14 +61,15 @@ struct SEIKANKYUBIN_API FSKKBExhaustDrive
 	static FSKKBExhaustInput InputFrom(const FFlightTelemetry& Telemetry, bool bRiding);
 
 	/**
-	 * Advances the ramps, the warp phase and the step counter by DeltaSeconds, and returns the levels. A step of 0 or
-	 * less, or one that is not finite, changes nothing (the prototype's frozen case). Inputs outside 0..1 are clamped.
+	 * Advances the ramps, the warp phase, the motion clock and the step counter by DeltaSeconds, and returns the
+	 * levels. A step of 0 or less, or one that is not finite, changes nothing (the prototype's frozen case). Inputs
+	 * outside 0..1 are clamped.
 	 */
 	const FSKKBExhaustLevels& Advance(const FSKKBExhaustInput& Input, float DeltaSeconds, const USKKBShipTuning& Tuning);
 
 	/**
-	 * Returns the flame to rest: Throttle, Burner and WarpMix to 0. Step, WarpPhase and the step remainder stay, so a
-	 * reset in mid-burn goes dark at once but the shape cadence carries on where it was.
+	 * Returns the flame to rest: Throttle, Burner and WarpMix to 0. Step, WarpPhase, MotionTimeS and the step
+	 * remainder stay, so a reset in mid-burn goes dark at once but the shape cadence carries on where it was.
 	 */
 	void Reset();
 

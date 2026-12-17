@@ -410,13 +410,14 @@ keep theirs.
 
 **Exhaust.** Every SKKB ship carries the component, but it makes parts only on a hull whose mesh has the
 `M_Thruster` slot (the scout). It hangs one hidden bounds sphere on `ExhaustNozzle` and builds the 13 flame pieces,
-the recessed root glow, one nozzle glow, five burner sparkles and one point light under it; the pieces re-roll at
-`ExhaustRerollHz` and the materials take their live values every frame. A hull without the slot (the engine-cube
+the recessed root glow, one nozzle glow, five burner sparkles and one point light under it; the pieces move every
+frame, the sparkles re-roll at `ExhaustRerollHz`, and the materials take their live values every frame. A hull without the slot (the engine-cube
 fallback) gets no parts and no log, and a live hull swap to one hides everything until a hull with the slot returns.
 The flame is visual only: no collision and no shadows, and the light lights only the ship's model (channel 1).
 The flame bends toward the inside of a turn by up to `ExhaustTurnBendMaxDeg`, reaching full bend at `ExhaustTurnBendFullRateDegS`.
-The shape and its length change only at `ExhaustRerollHz` (30 Hz); colours and fades follow every frame.
-Debug: `skkb.Exhaust.Hold <step> <throttle> <burner> <warpMix> <warpPhase> | off`, `skkb.Exhaust.CaptureParts <mask>`
+Each tongue of the flame is born, travels, forks and fades over 13/60 s, on a clock that runs in seconds, so the
+motion does not depend on the frame rate. Only the burner sparkles change at `ExhaustRerollHz` (30 Hz).
+Debug: `skkb.Exhaust.Hold <step> <throttle> <burner> <warpMix> <warpPhase> <motionTimeS> | off`, `skkb.Exhaust.CaptureParts <mask>`
 and `skkb.Exhaust.Coverage 1|0` (non-shipping).
 `SKKB.Ship.Exhaust.*` pins the geometry, the colours and the material names.
 The design and plan are `unreal-proj-docs/seikan-kyubin/work/2026-11-18-issue74-exhaust-flame/2026-12-11-issue74-exhaust-flame-h-design.md`
@@ -484,7 +485,7 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 - 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。ただし推進器の色はプレイ中だけ噴射（Exhaust）が持ち、停止時の色（`ExhaustThrusterIdleColour`）から炎の色へ変わります。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
 - 噴射（Exhaust）は炎の形（`ExhaustLengthFull` などの形状値）、昇降の速さ、色、ノズルの光、バーナーの火花、光源、推進器の明るさをまとめて変えます。噴射は機体のノズル（`ExhaustNozzle`）から出て、`M_Thruster` スロットを持つ船体でのみ動きます。色の確認は PIE で行ってください。ノズルの位置はサイズ変更後に数センチずれるので、翼端と同じく `skkb.NudgeAttachPoint` で置き直してください。
   旋回すると炎が内側へ最大 `ExhaustTurnBendMaxDeg` 度曲がります。旋回速度が `ExhaustTurnBendFullRateDegS` に達すると最大まで曲がります。
-  炎の形と長さは `ExhaustRerollHz`（30 Hz）ごとにだけ変わります。色と明るさは毎フレーム変わります。
+  炎は毎フレーム動きます。炎の舌は約0.22秒で生まれ、流れ、分かれて消えます。`ExhaustRerollHz`（30 Hz）で変わるのはバーナーの火花だけです。
 - スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
 - まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。
 - 「原点から船底までの距離」の項目は編集できません。衝突半径に連動しています。

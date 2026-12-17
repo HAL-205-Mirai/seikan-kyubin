@@ -42,6 +42,12 @@ BEGIN_DEFINE_SPEC(FSKKBExhaustDriveSpec, "SKKB.Ship.Exhaust.Drive",
 		TestEqual(What, Actual, Expected, 1e-5f);
 	}
 
+	/** TestEqual for the motion clock, at 1e-9 s. */
+	void TestMotionTime(const TCHAR* What, const FSKKBExhaustLevels& Levels, const double Expected)
+	{
+		TestEqual(What, Levels.MotionTimeS, Expected, 1e-9);
+	}
+
 	/** TestEqual for the step counter. */
 	void TestStep(const TCHAR* What, const FSKKBExhaustLevels& Levels, const int32 Expected)
 	{
@@ -281,6 +287,33 @@ void FSKKBExhaustDriveSpec::Define()
 		TestStep(TEXT("0 Hz clamps to 1: 1.1 s"), SlowDrive.GetLevels(), 1);
 	});
 
+	It("advances the motion time by the sum of the steps", [this]()
+	{
+		USKKBShipTuning* Tuning = MakeDriveTuning();
+		FSKKBExhaustInput Input;
+
+		// Every step is a power-of-two fraction, so the float steps add up exactly in double.
+		FSKKBExhaustDrive UnevenDrive;
+		Run(UnevenDrive, Input, *Tuning, { 0.5f, 0.25f, 0.1875f });
+		TestMotionTime(TEXT("motion time after three uneven steps"), UnevenDrive.GetLevels(), 0.9375);
+
+		TArray<float> SmallSteps;
+		SmallSteps.Init(0.015625f, 60);
+		FSKKBExhaustDrive SmallDrive;
+		Run(SmallDrive, Input, *Tuning, SmallSteps);
+		TestMotionTime(TEXT("motion time after 60 small steps"), SmallDrive.GetLevels(), 0.9375);
+
+		Tuning->ExhaustRerollHz = 120.f;
+		FSKKBExhaustDrive FastCadenceDrive;
+		Run(FastCadenceDrive, Input, *Tuning, SmallSteps);
+		TestMotionTime(TEXT("motion time at 120 Hz"), FastCadenceDrive.GetLevels(), 0.9375);
+
+		Tuning->ExhaustRerollHz = 0.f;
+		FSKKBExhaustDrive SlowCadenceDrive;
+		Run(SlowCadenceDrive, Input, *Tuning, SmallSteps);
+		TestMotionTime(TEXT("motion time at 0 Hz"), SlowCadenceDrive.GetLevels(), 0.9375);
+	});
+
 	It("does nothing on a zero step", [this]()
 	{
 		FSKKBExhaustDrive Drive;
@@ -303,6 +336,7 @@ void FSKKBExhaustDriveSpec::Define()
 		TestLevel(TEXT("warp mix on a zero step"), Drive.GetLevels().WarpMix, Before.WarpMix);
 		TestLevel(TEXT("warp phase on a zero step"), Drive.GetLevels().WarpPhase, Before.WarpPhase);
 		TestStep(TEXT("step on a zero step"), Drive.GetLevels(), static_cast<int32>(Before.Step));
+		TestMotionTime(TEXT("motion time on a zero step"), Drive.GetLevels(), Before.MotionTimeS);
 
 		Drive.Advance(Input, -1.f, *Tuning);
 		TestLevel(TEXT("throttle on a negative step"), Drive.GetLevels().Throttle, Before.Throttle);
@@ -310,6 +344,7 @@ void FSKKBExhaustDriveSpec::Define()
 		TestLevel(TEXT("warp mix on a negative step"), Drive.GetLevels().WarpMix, Before.WarpMix);
 		TestLevel(TEXT("warp phase on a negative step"), Drive.GetLevels().WarpPhase, Before.WarpPhase);
 		TestStep(TEXT("step on a negative step"), Drive.GetLevels(), static_cast<int32>(Before.Step));
+		TestMotionTime(TEXT("motion time on a negative step"), Drive.GetLevels(), Before.MotionTimeS);
 	});
 
 	It("ignores a non-finite step", [this]()
@@ -341,6 +376,7 @@ void FSKKBExhaustDriveSpec::Define()
 			TestLevel(TEXT("warp mix on a non-finite step"), Drive.GetLevels().WarpMix, Before.WarpMix);
 			TestLevel(TEXT("warp phase on a non-finite step"), Drive.GetLevels().WarpPhase, Before.WarpPhase);
 			TestStep(TEXT("step on a non-finite step"), Drive.GetLevels(), static_cast<int32>(Before.Step));
+			TestMotionTime(TEXT("motion time on a non-finite step"), Drive.GetLevels(), Before.MotionTimeS);
 		}
 	});
 
@@ -358,6 +394,7 @@ void FSKKBExhaustDriveSpec::Define()
 			static_cast<int64>(MAX_uint32));
 		TestTrue(TEXT("the warp phase stays finite"), FMath::IsFinite(AfterHuge.WarpPhase));
 		TestTrue(TEXT("the warp phase stays a fraction"), AfterHuge.WarpPhase >= 0.f && AfterHuge.WarpPhase < 1.f);
+		TestTrue(TEXT("the motion time stays finite"), FMath::IsFinite(AfterHuge.MotionTimeS));
 
 		const uint32 StepAfterHuge = AfterHuge.Step;
 		Drive.Advance(Input, 0.04f, *Tuning);
@@ -405,6 +442,7 @@ void FSKKBExhaustDriveSpec::Define()
 		TestLevel(TEXT("warp mix after the reset"), Levels.WarpMix, 0.f);
 		TestStep(TEXT("step after the reset"), Levels, static_cast<int32>(Before.Step));
 		TestLevel(TEXT("warp phase after the reset"), Levels.WarpPhase, Before.WarpPhase);
+		TestMotionTime(TEXT("motion time after the reset"), Levels, Before.MotionTimeS);
 	});
 
 	It("smoothsteps the off fade", [this]()

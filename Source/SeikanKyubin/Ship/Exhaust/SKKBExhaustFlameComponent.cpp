@@ -271,8 +271,8 @@ void USKKBExhaustFlameComponent::ResetExhaust()
 			bDrew = true;
 		}
 	}
-	// The reset drew rest at the drive's step, which carries on. A hold restores its levels on the next tick and its
-	// step can equal that one, so force that single held draw; without a hold the next draw is the same rest.
+	// The reset drew rest at the drive's motion time, which carries on. A hold restores its levels on the next tick and
+	// its time can equal that one, so force that single held draw; without a hold the next draw is the same rest.
 	if (bDrew)
 	{
 		bForceRebuild = Hold.IsSet();
@@ -322,7 +322,7 @@ void USKKBExhaustFlameComponent::SetHold(const TOptional<FSKKBExhaustLevels>& Ne
 	const auto SameLevels = [](const FSKKBExhaustLevels& A, const FSKKBExhaustLevels& B)
 	{
 		return A.Step == B.Step && A.Throttle == B.Throttle && A.Burner == B.Burner
-			&& A.WarpMix == B.WarpMix && A.WarpPhase == B.WarpPhase;
+			&& A.WarpMix == B.WarpMix && A.WarpPhase == B.WarpPhase && A.MotionTimeS == B.MotionTimeS;
 	};
 	// Re-applying the same hold must not force another upload: only a changed hold invalidates the geometry. The
 	// redraw below still runs on every eligible call, so a pending one (after a reset, or an edit) is not skipped.
@@ -359,7 +359,7 @@ void USKKBExhaustFlameComponent::SetCaptureParts(const int32 Mask)
 	{
 		if (const USKKBShipTuning* Tuning = GetTuning())
 		{
-			ApplyVisibility(StepFrame, LiveFrame, *Tuning);
+			ApplyVisibility(DrawnFrame, *Tuning);
 		}
 	}
 }
@@ -578,7 +578,7 @@ void USKKBExhaustFlameComponent::UpdateRender(const USKKBShipTuning& Tuning, con
 {
 	const bool bForce = bForceRebuild;
 	bForceRebuild = false;
-	const bool bStepChanged = Levels.Step != LastRenderedStep;
+	const bool bTimeChanged = Levels.MotionTimeS != LastRenderedMotionTimeS;
 	// The tuning's identity as well as its version: a same-size, same-version replacement is a different tuning. The
 	// weak pointer reads null once the built-from tuning is collected, so a new object in its freed slot still counts.
 	const bool bTuningReplaced = LastTuning.Get() != &Tuning;
@@ -586,40 +586,33 @@ void USKKBExhaustFlameComponent::UpdateRender(const USKKBShipTuning& Tuning, con
 		|| !FMath::IsNearlyEqual(UnitsToCm, LastUnitsToCm, 0.001f);
 
 	bool bUploaded = false;
-	if (bStepChanged || bOtherChanged)
+	if (bTimeChanged || bOtherChanged)
 	{
-		if (!bHasRoll || bStepChanged)
+		if (Levels.Step != LastSparkleStep)
 		{
-			Rolled = SKKBExhaustShape::Roll(Levels.Step);
-			bHasRoll = true;
+			SparkleRoll = SKKBExhaustShape::Roll(Levels.Step);
+			LastSparkleStep = Levels.Step;
 		}
-		StepFrame = SKKBExhaustShape::Scale(Rolled, Levels.Throttle, Levels.Burner, Tuning);
+		FSKKBExhaustRoll Rolled = SKKBExhaustShape::LifecycleRoll(Levels.MotionTimeS);
+		for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
+		{
+			Rolled.Sparkles[Index] = SparkleRoll.Sparkles[Index];
+		}
+		DrawnFrame = SKKBExhaustShape::Scale(Rolled, Levels.Throttle, Levels.Burner, Tuning);
 		AppliedTurnBendDeg = Hold.IsSet() ? FVector2f::ZeroVector : TurnBend.GetBendDeg();
-		if (!AppliedTurnBendDeg.IsZero())
-		{
-			// Sparkle visibility follows the live levels, so a sparkle may appear before the next rebuild.
-			for (int32 Index = 0; Index < SKKBExhaustShape::SparkleCount; ++Index)
-			{
-				const FSKKBExhaustRolledSparkle& Sparkle = Rolled.Sparkles[Index];
-				StepFrame.SparkleOffsetP[Index] = FVector3f(static_cast<float>(Sparkle.X),
-					static_cast<float>(Sparkle.Y), static_cast<float>(Sparkle.Z));
-			}
-			SKKBExhaustShape::ApplyTurnBend(StepFrame, AppliedTurnBendDeg);
-		}
-		bUploaded = RebuildGeometry(StepFrame, Tuning, UnitsToCm);
-		LastRenderedStep = Levels.Step;
+		SKKBExhaustShape::ApplyTurnBend(DrawnFrame, AppliedTurnBendDeg);
+		bUploaded = RebuildGeometry(DrawnFrame, Tuning, UnitsToCm);
+		LastRenderedMotionTimeS = Levels.MotionTimeS;
 		LastTuning = &Tuning;
 		LastTuningEditVersion = Tuning.GetEditVersion();
 		LastUnitsToCm = UnitsToCm;
 	}
 
-	// The live frame only feeds the materials and the billboards; the geometry is the step's.
-	LiveFrame = SKKBExhaustShape::Scale(Rolled, Levels.Throttle, Levels.Burner, Tuning);
 	Colours = SKKBExhaustColour::Evaluate(Levels.Throttle, Levels.Burner, Levels.WarpMix, Levels.WarpPhase, Tuning);
 
 	ResizeBillboards(Tuning, UnitsToCm);
-	ApplyMaterials(LiveFrame, StepFrame, Tuning, UnitsToCm);
-	ApplyVisibility(StepFrame, LiveFrame, Tuning);
+	ApplyMaterials(DrawnFrame, Tuning, UnitsToCm);
+	ApplyVisibility(DrawnFrame, Tuning);
 
 	// Max: a refresh earlier in the frame may have submitted a mesh, and this later call must not clear that marker.
 	// The value is also written every call, because an unwritten frame keeps the previous value.
@@ -691,7 +684,7 @@ bool USKKBExhaustFlameComponent::RebuildGeometry(const FSKKBExhaustFrame& Frame,
 	FSKKBExhaustMeshData RootMesh;
 	bool bUploaded = false;
 
-	// An empty pass (a rest frame at a new step) submits nothing, so it must not time or mark a rebuild.
+	// An empty pass (a rest frame) submits nothing, so it must not time or mark a rebuild.
 	if (bHasWork)
 	{
 		{
@@ -719,12 +712,12 @@ bool USKKBExhaustFlameComponent::RebuildGeometry(const FSKKBExhaustFrame& Frame,
 		{
 			continue;
 		}
-		const FSKKBExhaustRolledSparkle& Sparkle = Rolled.Sparkles[Index];
+		const FSKKBExhaustRolledSparkle& Sparkle = SparkleRoll.Sparkles[Index];
 		const FVector3d Offset = bBent ? FVector3d(Frame.SparkleOffsetP[Index]) : FVector3d(Sparkle.X, Sparkle.Y, Sparkle.Z);
 		SparkleComponents[Index]->SetRelativeLocation(SKKBExhaustShape::ToUe(Offset, UnitsToCm));
 	}
 
-	// The parents' bounds must already cover this step's geometry when the child meshes are submitted, so the shared
+	// The parents' bounds must already cover this frame's geometry when the child meshes are submitted, so the shared
 	// sphere and the sparkles' reach are updated after the CPU build and before the uploads.
 	GrowBounds(Tuning, UnitsToCm, PieceMeshes, bBuildRoot ? &RootMesh : nullptr);
 
@@ -827,8 +820,8 @@ void USKKBExhaustFlameComponent::GrowBounds(const USKKBShipTuning& Tuning,
 	}
 }
 
-void USKKBExhaustFlameComponent::ApplyMaterials(const FSKKBExhaustFrame& Frame, const FSKKBExhaustFrame& GeometryFrame,
-	const USKKBShipTuning& Tuning, const float UnitsToCm)
+void USKKBExhaustFlameComponent::ApplyMaterials(const FSKKBExhaustFrame& Frame, const USKKBShipTuning& Tuning,
+	const float UnitsToCm)
 {
 	for (int32 Index = 0; Index < PieceMids.Num(); ++Index)
 	{
@@ -837,15 +830,13 @@ void USKKBExhaustFlameComponent::ApplyMaterials(const FSKKBExhaustFrame& Frame, 
 		{
 			continue;
 		}
-		const FSKKBExhaustPiece& Live = Frame.Pieces[Index];
-		const FSKKBExhaustPiece& Geometry = GeometryFrame.Pieces[Index];
-		// The geometry parameters are the step's (they only change with the roll); the fade and brightness are live.
-		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::IsCentral, Geometry.IsCentral);
-		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::Seed, Geometry.Seed);
-		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::SkirtIndex, Geometry.SkirtIndex);
-		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::TeethAmp, Geometry.TeethAmp);
-		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::PieceFade, Live.PieceFade);
-		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::Intensity, Live.Intensity);
+		const FSKKBExhaustPiece& Piece = Frame.Pieces[Index];
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::IsCentral, Piece.IsCentral);
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::Seed, Piece.Seed);
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::SkirtIndex, Piece.SkirtIndex);
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::TeethAmp, Piece.TeethAmp);
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::PieceFade, Piece.PieceFade);
+		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::Intensity, Piece.Intensity);
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::ThickWhiteThresh, Tuning.ExhaustThickWhiteThresh);
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::EdgeSoftness, Tuning.ExhaustEdgeSoftness);
 		Mid->SetScalarParameterValue(SKKBExhaustMaterialParams::TailOpacity, Tuning.ExhaustTailOpacity);
@@ -907,20 +898,19 @@ void USKKBExhaustFlameComponent::ApplyMaterials(const FSKKBExhaustFrame& Frame, 
 	}
 }
 
-void USKKBExhaustFlameComponent::ApplyVisibility(const FSKKBExhaustFrame& GeometryFrame,
-	const FSKKBExhaustFrame& Frame, const USKKBShipTuning& Tuning)
+void USKKBExhaustFlameComponent::ApplyVisibility(const FSKKBExhaustFrame& Frame, const USKKBShipTuning& Tuning)
 {
 	const bool bFlameMask = (CaptureMask & 1) != 0;
 	for (int32 Index = 0; Index < PieceComponents.Num(); ++Index)
 	{
 		if (PieceComponents[Index])
 		{
-			PieceComponents[Index]->SetVisibility(bFlameMask && GeometryFrame.Pieces[Index].bVisible, false);
+			PieceComponents[Index]->SetVisibility(bFlameMask && Frame.Pieces[Index].bVisible, false);
 		}
 	}
 	if (RootGlowComponent)
 	{
-		RootGlowComponent->SetVisibility(bFlameMask && GeometryFrame.bRootGlowVisible, false);
+		RootGlowComponent->SetVisibility(bFlameMask && Frame.bRootGlowVisible, false);
 	}
 
 	// The nozzle glow hides below the prototype's visibility threshold; its strength is folded on the CPU.
@@ -1028,10 +1018,10 @@ namespace SKKBExhaustConsoleDetail
 			});
 			return;
 		}
-		if (Args.Num() != 5)
+		if (Args.Num() != 6)
 		{
 			UE_LOG(LogSKKBShip, Warning,
-				TEXT("usage: skkb.Exhaust.Hold <step> <throttle> <burner> <warpMix> <warpPhase> | off"));
+				TEXT("usage: skkb.Exhaust.Hold <step> <throttle> <burner> <warpMix> <warpPhase> <motionTimeS> | off"));
 			return;
 		}
 		FSKKBExhaustLevels Held;
@@ -1040,6 +1030,7 @@ namespace SKKBExhaustConsoleDetail
 		Held.Burner = FMath::Clamp(FCString::Atof(*Args[2]), 0.f, 1.f);
 		Held.WarpMix = FMath::Clamp(FCString::Atof(*Args[3]), 0.f, 1.f);
 		Held.WarpPhase = FCString::Atof(*Args[4]);
+		Held.MotionTimeS = FMath::Max(0.0, FCString::Atod(*Args[5]));
 		const TOptional<FSKKBExhaustLevels> NewHold(Held);
 		ForEachExhaust(World, [&NewHold](USKKBExhaustFlameComponent& Exhaust)
 		{
@@ -1076,7 +1067,7 @@ namespace SKKBExhaustConsoleDetail
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs ConsoleHold(TEXT("skkb.Exhaust.Hold"),
-		TEXT("Holds the exhaust at a step and levels for captures: <step> <throttle> <burner> <warpMix> <warpPhase>, or off."),
+		TEXT("Holds the exhaust at a step, levels and motion time for captures: <step> <throttle> <burner> <warpMix> <warpPhase> <motionTimeS>, or off."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Hold));
 	FAutoConsoleCommandWithWorldAndArgs ConsoleCaptureParts(TEXT("skkb.Exhaust.CaptureParts"),
 		TEXT("Shows only the masked exhaust parts: 1 flame pieces and root glow, 2 nozzle glow, 4 sparkles, 8 light."),

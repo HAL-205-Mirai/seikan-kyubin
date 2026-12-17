@@ -9,6 +9,15 @@ namespace SKKBExhaustShapeDetail
 	/** The vertex shader's literal 6.2831853 (a GLSL float), kept in double here. */
 	constexpr double TwoPi = 6.2831853;
 
+	/** The lifecycle motion's timing (motion.ts:124-151): frames at 60 Hz, a tongue's life, its half-life stagger and the core's pulse. */
+	constexpr double FramesPerSecond = 60.0;
+	constexpr double TongueLifeFrames = 13.0;
+	constexpr double TongueStaggerFrames = TongueLifeFrames / 2.0;
+	constexpr double CorePulseFrames = 6.5;
+
+	/** The downward mid-tier tongue that hands over to the long one below the core (motion.ts:144). */
+	constexpr int32 HandoffPieceIndex = 6;
+
 	/** evalHemProfile()'s two outputs (candidateH.js:221-246). */
 	struct FHemProfile
 	{
@@ -48,6 +57,18 @@ namespace SKKBExhaustShapeDetail
 				static_cast<double>(FMath::Max(Piece.SpikeA.Y, Piece.SpikeB.Y))), 0.0, 1.0);
 		}
 		return Out;
+	}
+
+	/** The flow wave's push along a piece (shape.ts:197-201); exactly 0 without flow. */
+	double EvalFlowDisplacement(const FSKKBExhaustPiece& Piece, const double UC, const double CosAlpha)
+	{
+		if (Piece.FlowAmount == 0.f)
+		{
+			return 0.0;
+		}
+		const double Phase = UC * 9.0 - Piece.FlowPhase + Piece.Seed;
+		return Piece.FlowAmount * SKKBExhaustMath::Smoothstep(0.05, 0.95, UC)
+			* (0.7 * FMath::Sin(Phase + CosAlpha * 2.0) + 0.3 * FMath::Sin(Phase * 1.6 - CosAlpha * 3.0));
 	}
 
 	/** The finite-difference half steps of hEvaluateVertex (candidateH.js:331-332). */
@@ -113,6 +134,8 @@ namespace SKKBExhaustShapeDetail
 		double RProf = 0.0, RProfPow = 0.0, FluteSmooth = 0.0, SpikeOut = 0.0;
 		// Skirt branch (candidateH.js:288-313).
 		double BellCurve = 0.0, SpikeFlareSmooth = 0.0, SpikeThinSmooth = 0.0, AlongThin = 0.0, TipClosure = 0.0;
+		// A moving tongue's coordinates (shape.ts:230-237); a piece without a packet keeps Distance = uc, PhiScale = 1.
+		double Distance = 0.0, PhiScale = 1.0;
 	};
 
 	FUTerms MakeUTerms(const FSKKBExhaustPiece& Piece, const double U)
@@ -145,7 +168,14 @@ namespace SKKBExhaustShapeDetail
 		}
 		else
 		{
-			Out.BellCurve = FMath::Pow(FMath::Max(0.0001, UC), 0.82)
+			Out.Distance = UC;
+			if (Piece.Packet.IsSet())
+			{
+				Out.Distance = FMath::Lerp(Piece.Packet->Start, Piece.Packet->End, UC);
+				Out.PhiScale = 0.2 + 0.86 * FMath::Sin(UC * 2.68);
+				Out.LeanScale = Out.Distance * Out.Distance * Piece.Length;
+			}
+			Out.BellCurve = FMath::Pow(FMath::Max(0.0001, Out.Distance), 0.82)
 				* (1.0 - 0.08 * SKKBExhaustMath::Smoothstep(0.70, 1.0, UC));
 			Out.SpikeFlareSmooth = SKKBExhaustMath::Smoothstep(0.25, 0.98, UC);
 			Out.SpikeThinSmooth = SKKBExhaustMath::Smoothstep(0.32, 0.88, UC);
@@ -161,13 +191,14 @@ namespace SKKBExhaustShapeDetail
 	 * EvalSurface's up to double rounding.
 	 */
 	FVector3d CombineSurface(const FSKKBExhaustPiece& Piece, const FUTerms& U, const FAlphaTerms& A,
-		double& OutThickness, double& OutSpike)
+		double& OutThickness, double& OutSpike, double& OutDisplacement)
 	{
+		OutDisplacement = EvalFlowDisplacement(Piece, U.UC, A.CosAlpha);
 		if (Piece.IsCentral > 0.5f)
 		{
 			const double ZLen = Piece.Length * A.ReachMult;
 			const double Flute = 1.0 + A.FluteWave * U.FluteSmooth;
-			const double R = Piece.RootRadius * U.RProf * Flute;
+			const double R = Piece.RootRadius * U.RProf * (Flute + OutDisplacement * 0.18);
 			OutThickness = FMath::Clamp(U.RProfPow * (0.92 + 0.16 * A.FluteWave), 0.0, 1.0);
 			OutSpike = U.SpikeOut;
 			const double OffsetX = Piece.Lean.X * U.LeanScale;
@@ -175,17 +206,32 @@ namespace SKKBExhaustShapeDetail
 			return FVector3d(A.CosAC * R + OffsetX, A.SinAC * R + OffsetY, -U.UC * ZLen);
 		}
 
-		const double ZPos = -U.UC * Piece.Length * A.ReachMult;
+		const bool bPacket = Piece.Packet.IsSet();
+		const double ZPos = bPacket
+			? -Piece.Length * (Piece.Packet->Start + (U.Distance - Piece.Packet->Start) * A.ReachMult
+				+ U.UC * OutDisplacement * 0.035)
+			: -U.UC * Piece.Length * (A.ReachMult + OutDisplacement * 0.035);
 		const double SpikeFlare = 1.0 + 0.28 * A.SpikeMask * U.SpikeFlareSmooth;
 		const double RCenter = Piece.RootRadius + Piece.Length * Piece.FlareSlope * U.BellCurve * SpikeFlare;
 		const double SpikeThin = FMath::Lerp(1.0, 0.56, A.SpikeMask * U.SpikeThinSmooth);
 		const double HalfThick = (Piece.MinTipThick + (Piece.RootThick * 0.5 - Piece.MinTipThick) * U.AlongThin)
 			* SpikeThin * U.TipClosure;
-		const double R = FMath::Max(0.04, RCenter + A.DepthSign * HalfThick);
-		OutThickness = FMath::Clamp(U.AlongThin * SpikeThin * A.ArcEdgeFade, 0.0, 1.0);
+		const double R = FMath::Max(0.04, RCenter + A.DepthSign * HalfThick + OutDisplacement * Piece.RootRadius * 0.18);
+		OutThickness = FMath::Clamp(U.AlongThin * SpikeThin * A.ArcEdgeFade, 0.0, 1.0)
+			* (1.0 - (bPacket ? Piece.Packet->Start : 0.0));
 		OutSpike = A.SpikeMask;
-		return FVector3d(A.CosPhi * R + Piece.Lean.X * U.LeanScale,
-			A.SinPhi * R + Piece.Lean.Y * U.LeanScale, ZPos);
+
+		// A packet's arc narrows along its length, so its phi depends on u and cannot come from the alpha cache.
+		double CosPhi = A.CosPhi;
+		double SinPhi = A.SinPhi;
+		if (bPacket)
+		{
+			const double Phi = Piece.PhiCenter + A.S * Piece.HalfArc * U.PhiScale;
+			CosPhi = FMath::Cos(Phi);
+			SinPhi = FMath::Sin(Phi);
+		}
+		return FVector3d(CosPhi * R + Piece.Lean.X * U.LeanScale,
+			SinPhi * R + Piece.Lean.Y * U.LeanScale, ZPos);
 	}
 }
 
@@ -294,6 +340,60 @@ namespace SKKBExhaustShape
 		return Out;
 	}
 
+	FSKKBExhaustRoll LifecycleRoll(const double MotionTimeS)
+	{
+		// lifecycle() of motion.ts:124-151 with mode M7v1R, shapeSpeed 1 and tipTurbulence 1 folded in.
+		using namespace SKKBExhaustShapeDetail;
+		FSKKBExhaustRoll Out = Roll(0);
+		const double Frame = MotionTimeS * FramesPerSecond;
+
+		const double CorePhase = Frame * 2.0 * UE_DOUBLE_PI / CorePulseFrames;
+		FSKKBExhaustRolledPiece& Core = Out.Pieces[0];
+		Core.LenJitter *= 0.86 + 0.09 * FMath::Sin(CorePhase);
+		Core.FlowPhase = CorePhase;
+		Core.FlowAmount = 0.65;
+
+		for (int32 PieceIndex = 1; PieceIndex < PieceCount; ++PieceIndex)
+		{
+			FSKKBExhaustRolledPiece& Piece = Out.Pieces[PieceIndex];
+			const double Clock = (Frame + (PieceIndex % 2) * TongueStaggerFrames + (PieceIndex % 3) * 1.35
+				+ Piece.Tier * 0.42) / TongueLifeFrames;
+			const double Generation = FMath::FloorToDouble(Clock);
+			const double Age = Clock - Generation;
+			FSKKBExhaustRng Rng(static_cast<uint32>(Generation), static_cast<uint32>(PieceIndex));
+			const double Swell = FMath::Sin(UE_DOUBLE_PI * Age);
+			const double Fork = SKKBExhaustMath::Smoothstep(0.32, 0.78, Age);
+
+			// One draw per statement: the prototype's evaluation order fixes which number each field gets.
+			const double PhiDraw = Rng.Next();
+			Piece.PhiCenter = ((PieceIndex + Piece.Tier) % 3 - 1) * 1.85 - UE_DOUBLE_PI / 2.0 + (PhiDraw - 0.5) * 1.26;
+			const double HalfArcDraw = Rng.Next();
+			Piece.HalfArc *= (0.32 + 0.82 * Swell) * (0.8 + 0.4 * HalfArcDraw);
+			Piece.LeanX = FMath::Cos(Piece.PhiCenter) * 0.06;
+			Piece.LeanY = FMath::Sin(Piece.PhiCenter) * 0.06;
+			const double FlareDraw = Rng.Next();
+			Piece.FlareJitter *= 0.9 + 0.35 * FlareDraw;
+			Piece.ArchDepth *= Fork;
+			const double SpikeAXDraw = Rng.Next();
+			const double SpikeAYDraw = Rng.Next();
+			const double SpikeAZDraw = Rng.Next();
+			Piece.SpikeA = FVector3d(-0.34 - SpikeAXDraw * 0.4, (0.35 + 0.28 * SpikeAYDraw) * Fork, 4.0 + 3.0 * SpikeAZDraw);
+			const double SpikeBXDraw = Rng.Next();
+			const double SpikeBYDraw = Rng.Next();
+			const double SpikeBZDraw = Rng.Next();
+			Piece.SpikeB = FVector3d(0.3 + SpikeBXDraw * 0.45, (0.15 + 0.3 * SpikeBYDraw) * Fork, 5.0 + 3.0 * SpikeBZDraw);
+			Piece.FlowPhase = Age * 10.0;
+			Piece.FlowAmount = 1.0;
+
+			const bool bHandoff = PieceIndex == HandoffPieceIndex;
+			const double Detach = bHandoff ? 0.92 : 0.81;
+			Piece.Packet = FSKKBExhaustPacket{ 0.84 * SKKBExhaustMath::Smoothstep(Detach, 1.0, Age),
+				Age * 1.08 + 0.38 * Swell,
+				SKKBExhaustMath::Smoothstep(0.0, 0.24, Age) * SKKBExhaustMath::Smoothstep(1.0, bHandoff ? 0.88 : 0.62, Age) };
+		}
+		return Out;
+	}
+
 	FSKKBExhaustFrame Scale(const FSKKBExhaustRoll& Rolled, const float Throttle, const float Burner,
 		const USKKBShipTuning& Tuning)
 	{
@@ -376,6 +476,8 @@ namespace SKKBExhaustShape
 			Piece.TeethAmp = Tuning.ExhaustTeethAmp;
 			Piece.PieceFade = static_cast<float>(OffFade);
 			Piece.Intensity = static_cast<float>(PowerBright);
+			Piece.FlowPhase = static_cast<float>(D.FlowPhase);
+			Piece.FlowAmount = static_cast<float>(D.FlowAmount);
 		}
 
 		// The 12 staggered skirt pieces, in roll order; the tier counter feeds the draw order.
@@ -399,7 +501,8 @@ namespace SKKBExhaustShape
 			Piece.AnchorDz = static_cast<float>(0.12 - Tier * 0.015);
 			const double LenGrow = FMath::Lerp(0.18, 1.0, Grow);
 			const double ThickGrow = FMath::Lerp(0.45, 1.0, Grow);
-			const double Fade = OffFade * SKKBExhaustMath::Smoothstep(0.0, 0.55, Grow);
+			const double Fade = OffFade * SKKBExhaustMath::Smoothstep(0.0, 0.55, Grow)
+				* (D.Packet.IsSet() ? D.Packet->Fade : 1.0);
 
 			Piece.IsCentral = 0.0f;
 			Piece.PhiCenter = static_cast<float>(D.PhiCenter);
@@ -420,6 +523,9 @@ namespace SKKBExhaustShape
 			Piece.TeethAmp = Tuning.ExhaustTeethAmp;
 			Piece.PieceFade = static_cast<float>(Fade);
 			Piece.Intensity = static_cast<float>(PowerBright);
+			Piece.Packet = D.Packet;
+			Piece.FlowPhase = static_cast<float>(D.FlowPhase);
+			Piece.FlowAmount = static_cast<float>(D.FlowAmount);
 		}
 
 		// The recessed root glow in the inner bore (candidateH.js:184-197).
@@ -491,13 +597,14 @@ namespace SKKBExhaustShape
 	}
 
 	FVector3d EvalSurface(const FSKKBExhaustPiece& Piece, const double U, const double Alpha,
-		double& OutThickness, double& OutSpike)
+		double& OutThickness, double& OutSpike, double& OutDisplacement)
 	{
-		// evalSurface() of the vertex shader (candidateH.js:248-318), in double.
+		// evalSurface() of the vertex shader (candidateH.js:248-318, shape.ts:194-243), in double.
 		const double UC = FMath::Clamp(U, 0.0, 1.0);
 
 		if (Piece.IsCentral > 0.5f)
 		{
+			OutDisplacement = SKKBExhaustShapeDetail::EvalFlowDisplacement(Piece, UC, FMath::Cos(Alpha));
 			// The central pointed clump: a solid 3D flame body tapering to a long narrow pointed tip.
 			const SKKBExhaustShapeDetail::FHemProfile Hem = SKKBExhaustShapeDetail::EvalHemProfile(Piece, 0.0, Alpha);
 			const double ZLen = Piece.Length * Hem.ReachMult;
@@ -520,7 +627,7 @@ namespace SKKBExhaustShape
 			const double FluteWave = 0.22 * FMath::Sin(Alpha * 4.0 + Piece.Seed * 6.2831)
 				+ 0.12 * FMath::Cos(Alpha * 7.0 - Piece.Seed * 3.71);
 			const double Flute = 1.0 + FluteWave * SKKBExhaustMath::Smoothstep(0.05, 0.45, UC);
-			const double R = Piece.RootRadius * RProf * Flute;
+			const double R = Piece.RootRadius * RProf * (Flute + OutDisplacement * 0.18);
 
 			OutThickness = FMath::Clamp(FMath::Pow(FMath::Max(0.0, RProf), 0.88) * (0.92 + 0.16 * FluteWave), 0.0, 1.0);
 			OutSpike = SKKBExhaustMath::Smoothstep(0.42, 0.95, UC);
@@ -537,12 +644,18 @@ namespace SKKBExhaustShape
 		const double DepthSign = FMath::Sin(Alpha);
 		const SKKBExhaustShapeDetail::FHemProfile Hem = SKKBExhaustShapeDetail::EvalHemProfile(Piece, S, Alpha);
 		OutSpike = Hem.SpikeMask;
+		OutDisplacement = SKKBExhaustShapeDetail::EvalFlowDisplacement(Piece, UC, S);
 
-		const double ZPos = -UC * Piece.Length * Hem.ReachMult;
-		const double Phi = Piece.PhiCenter + S * Piece.HalfArc;
+		const bool bPacket = Piece.Packet.IsSet();
+		const double Distance = bPacket ? FMath::Lerp(Piece.Packet->Start, Piece.Packet->End, UC) : UC;
+		const double ZPos = bPacket
+			? -Piece.Length * (Piece.Packet->Start + (Distance - Piece.Packet->Start) * Hem.ReachMult
+				+ UC * OutDisplacement * 0.035)
+			: -UC * Piece.Length * (Hem.ReachMult + OutDisplacement * 0.035);
+		const double Phi = Piece.PhiCenter + S * Piece.HalfArc * (bPacket ? 0.2 + 0.86 * FMath::Sin(UC * 2.68) : 1.0);
 
 		// The skirt body keeps the sleek bell curve; only the drawn-out spike teeth extend along the flaring jet.
-		const double BellCurve = FMath::Pow(FMath::Max(0.0001, UC), 0.82)
+		const double BellCurve = FMath::Pow(FMath::Max(0.0001, Distance), 0.82)
 			* (1.0 - 0.08 * SKKBExhaustMath::Smoothstep(0.70, 1.0, UC));
 		const double SpikeFlare = 1.0 + 0.28 * Hem.SpikeMask * SKKBExhaustMath::Smoothstep(0.25, 0.98, UC);
 		const double RCenter = Piece.RootRadius + Piece.Length * Piece.FlareSlope * BellCurve * SpikeFlare;
@@ -555,12 +668,13 @@ namespace SKKBExhaustShape
 			* SpikeThin * TipClosure;
 
 		// Outer wall (+halfThick) vs inner wall (-halfThick), closed at the arc ends.
-		const double R = FMath::Max(0.04, RCenter + DepthSign * HalfThick);
+		const double R = FMath::Max(0.04, RCenter + DepthSign * HalfThick + OutDisplacement * Piece.RootRadius * 0.18);
 
 		const double ArcEdgeFade = FMath::Sqrt(FMath::Max(0.0, 1.0 - 0.64 * S * S));
-		OutThickness = FMath::Clamp(AlongThin * SpikeThin * ArcEdgeFade, 0.0, 1.0);
+		OutThickness = FMath::Clamp(AlongThin * SpikeThin * ArcEdgeFade, 0.0, 1.0)
+			* (1.0 - (bPacket ? Piece.Packet->Start : 0.0));
 
-		const double LeanScale = UC * UC * Piece.Length;
+		const double LeanScale = bPacket ? Distance * Distance * Piece.Length : UC * UC * Piece.Length;
 		return FVector3d(FMath::Cos(Phi) * R + Piece.Lean.X * LeanScale,
 			FMath::Sin(Phi) * R + Piece.Lean.Y * LeanScale, ZPos);
 	}
@@ -622,17 +736,19 @@ namespace SKKBExhaustShape
 
 				double Thickness = 0.0;
 				double Spike = 0.0;
+				double Displacement = 0.0;
 				double DummyThickness = 0.0;
 				double DummySpike = 0.0;
-				const FVector3d P0 = SKKBExhaustShapeDetail::CombineSurface(Piece, U0, A0, Thickness, Spike);
+				double DummyDisplacement = 0.0;
+				const FVector3d P0 = SKKBExhaustShapeDetail::CombineSurface(Piece, U0, A0, Thickness, Spike, Displacement);
 				const FVector3d PU1 = SKKBExhaustShapeDetail::CombineSurface(Piece, UTerms[IU * 3 + 2], A0,
-					DummyThickness, DummySpike);
+					DummyThickness, DummySpike, DummyDisplacement);
 				const FVector3d PU0 = SKKBExhaustShapeDetail::CombineSurface(Piece, UTerms[IU * 3 + 0], A0,
-					DummyThickness, DummySpike);
+					DummyThickness, DummySpike, DummyDisplacement);
 				const FVector3d PA1 = SKKBExhaustShapeDetail::CombineSurface(Piece, U0, AlphaTerms[IA * 3 + 2],
-					DummyThickness, DummySpike);
+					DummyThickness, DummySpike, DummyDisplacement);
 				const FVector3d PA0 = SKKBExhaustShapeDetail::CombineSurface(Piece, U0, AlphaTerms[IA * 3 + 0],
-					DummyThickness, DummySpike);
+					DummyThickness, DummySpike, DummyDisplacement);
 
 				const FVector3d DU = PU1 - PU0;
 				const FVector3d DA = PA1 - PA0;
@@ -650,7 +766,7 @@ namespace SKKBExhaustShape
 				Out.Normals.Add(ToUe(Normal, 1.0));
 				Out.UV0.Add(FVector2D(U, A0.CosAlpha));
 				Out.UV1.Add(FVector2D(Alpha, Thickness));
-				Out.UV2.Add(FVector2D(Spike, 0.0));
+				Out.UV2.Add(FVector2D(Spike, Displacement));
 			}
 		}
 	}
