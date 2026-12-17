@@ -7,6 +7,7 @@
 #include "Delivery/Presentation/CargoShotPath.h"
 #include "Delivery/Presentation/CargoShotVisualComponent.h"
 #include "Delivery/Presentation/CargoHandoverMotionComponent.h"
+#include "Delivery/Presentation/SlowMotionPreset.h"
 #include "Delivery/Presentation/SpinHandoverMotion.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Ship/CargoHoldComponent.h"
@@ -23,6 +24,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "GameFramework/PlayerController.h"
+#include "Ship/GateBubble/SKKBGateBubbleComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipReasons.h"
 #include "Stellar/Planet.h"
@@ -1299,6 +1301,46 @@ void FShootingGateSpec::Define()
 			UseShipWithoutCarrierVisual();
 			LaunchShotAndRefresh();
 			TestEqual(TEXT("no launch"), GameState->GetCargoShotVisual()->GetLaunchesPlayed(), 0);
+		});
+
+		It("starts the ship's bubble with the cargo type's slow motion length when the ship hands the shot over", [this]()
+		{
+			if (!Ship || !Gate)
+			{
+				return;
+			}
+			USlowMotionPreset* Preset = NewObject<USlowMotionPreset>(GetTransientPackage());
+			Preset->TimeScale = 0.15f;
+			Preset->EaseInS = 0.1f;
+			Preset->HoldS = 0.3f;
+			Preset->EaseOutS = 0.2f;
+			GateCargo->LaunchSlowMotion = Preset;
+			if (!TestNotNull(TEXT("carried mesh"), PickUpGateCargo()))
+			{
+				return;
+			}
+			CrossGate(GateLocation - FVector(1000.0, 0.0, 0.0), GateLocation + FVector(1000.0, 0.0, 0.0));
+			USKKBGateBubbleComponent* Bubble = Ship->GateBubble;
+			if (!TestNotNull(TEXT("the ship's gate bubble component"), Bubble))
+			{
+				return;
+			}
+			TestTrue(TEXT("the hand-over starts the bubble"), Bubble->IsPlaying());
+			World->DeltaRealTimeSeconds = 0.01;
+			Bubble->TickComponent(0.01f, LEVELTICK_All, nullptr);
+			TestEqual(TEXT("the play frame does not advance the age"), Bubble->GetAgeS(), 0.0, 1e-9);
+			while (Bubble->GetAgeS() < 0.55)
+			{
+				World->DeltaRealTimeSeconds = 0.01;
+				Bubble->TickComponent(0.01f, LEVELTICK_All, nullptr);
+			}
+			TestTrue(TEXT("active before the 0.6 s slow motion ends"), Bubble->GetState().bActive);
+			while (Bubble->GetAgeS() < 0.72)
+			{
+				World->DeltaRealTimeSeconds = 0.01;
+				Bubble->TickComponent(0.01f, LEVELTICK_All, nullptr);
+			}
+			TestFalse(TEXT("gone after the pop of the 0.6 s slow motion"), Bubble->GetState().bActive);
 		});
 
 		It("starts at the ship's speed with LaunchEaseExponent 3 and still reaches the path's end", [this]()

@@ -32,6 +32,7 @@ class USKKBShipSfxComponent;
 class USKKBExhaustFlameComponent;
 class USKKBDriftBoostComponent;
 class USKKBDriftChargeComponent;
+class USKKBGateBubbleComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class USceneComponent;
@@ -140,6 +141,10 @@ public:
 	/** The sphere with a windward airflow that surrounds the ship while a drift charges, and the explosion events of its level ups and releases. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
 	TObjectPtr<USKKBDriftChargeComponent> DriftCharge;
+
+	/** The gate shot's bubble: the film and lens quads around the ship from the launch hand-over to the end of the pop. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ship")
+	TObjectPtr<USKKBGateBubbleComponent> GateBubble;
 
 	/**
 	 * The scout's glow slots: one dynamic material instance per slot, lit with the tuning's Glow intensities whenever

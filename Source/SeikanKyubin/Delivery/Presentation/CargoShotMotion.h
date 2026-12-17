@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Ship/GateBubble/SKKBGateBubbleLook.h"
 #include "CargoShotMotion.generated.h"
 
 class UNiagaraSystem;
@@ -48,6 +49,9 @@ public:
 	/** The launch's User.Color. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Launch")
 	FLinearColor LaunchColor = FLinearColor::White;
+	/** The bubble that wraps the ship at the hand-over; both materials null draws nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Launch")
+	FSKKBGateBubbleLook Bubble;
 
 	/** Plays on the cargo for the whole flight; null plays nothing. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Trail")

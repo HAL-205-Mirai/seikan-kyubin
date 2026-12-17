@@ -4,12 +4,15 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Presentation/CargoShotMotion.h"
 #include "Delivery/Presentation/CargoShotPath.h"
+#include "Delivery/Presentation/SlowMotionPreset.h"
 #include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "GameFramework/Actor.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "Ship/GateBubble/SKKBGateBubbleComponent.h"
+#include "Ship/SKKBShipPawn.h"
 #include "Stellar/Planet.h"
 #include "Stellar/StellarSystemActor.h"
 
@@ -112,6 +115,7 @@ void UCargoShotVisualComponent::AdoptCargoMesh(FOrderId OrderId, UStaticMeshComp
 	DestroyDrawing(Drawing);
 	Drawing = FCargoShotDrawing();
 	USceneComponent* PlaceOnShip = Mesh->GetAttachParent();
+	ASKKBShipPawn* Ship = Cast<ASKKBShipPawn>(Mesh->GetOwner());
 	const FVector LocationOnShip = Mesh->GetRelativeLocation();
 	Mesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	Drawing.Mesh = Mesh;
@@ -141,6 +145,12 @@ void UCargoShotVisualComponent::AdoptCargoMesh(FOrderId OrderId, UStaticMeshComp
 		Launch->Activate(true);
 		LastLaunch = Launch;
 		++LaunchesPlayed;
+	}
+	if (PlaceOnShip && Ship && Ship->GateBubble)
+	{
+		const USlowMotionPreset* SlowMotion = Shot->CargoType ? Shot->CargoType->LaunchSlowMotion.Get() : nullptr;
+		const double PopStartS = SlowMotion ? SlowMotion->GetTotalDurationS() : 1.0;
+		Ship->GateBubble->Play(Motion ? Motion->Bubble : FSKKBGateBubbleLook(), PopStartS);
 	}
 }
 

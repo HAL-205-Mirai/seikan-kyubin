@@ -38,6 +38,7 @@
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/DriftCharge/SKKBDriftChargeComponent.h"
 #include "Ship/Exhaust/SKKBDriftBoostComponent.h"
+#include "Ship/GateBubble/SKKBGateBubbleComponent.h"
 #include "Ship/Exhaust/SKKBExhaustFlameComponent.h"
 #include "Ship/SKKBPlanetContact.h"
 #include "Ship/SKKBShipContactCallback.h"
@@ -231,6 +232,7 @@ ASKKBShipPawn::ASKKBShipPawn()
 	Exhaust = CreateDefaultSubobject<USKKBExhaustFlameComponent>(TEXT("Exhaust"));
 	DriftBoost = CreateDefaultSubobject<USKKBDriftBoostComponent>(TEXT("DriftBoost"));
 	DriftCharge = CreateDefaultSubobject<USKKBDriftChargeComponent>(TEXT("DriftCharge"));
+	GateBubble = CreateDefaultSubobject<USKKBGateBubbleComponent>(TEXT("GateBubble"));
 }
 
 void ASKKBShipPawn::BeginPlay()
@@ -523,6 +525,10 @@ void ASKKBShipPawn::OnFlightRelocated()
 	if (DriftCharge)
 	{
 		DriftCharge->Clear();
+	}
+	if (GateBubble)
+	{
+		GateBubble->Clear();
 	}
 	Super::OnFlightRelocated();
 	// The pose is queued by now: a new generation reaches the physics side with it, so no contact or history from before
