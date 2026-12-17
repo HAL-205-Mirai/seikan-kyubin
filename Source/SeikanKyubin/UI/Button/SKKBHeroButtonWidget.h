@@ -18,6 +18,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Button")
 	bool bShowAccents = true;
 
+	/** The style role of the label: ActionLarge for a full-width button, Action for a button that shares its row. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Button")
+	ESKKBTextRole LabelRole = ESKKBTextRole::ActionLarge;
+
 	/** The theme palette name of the ring's bar. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Fill Ring", meta=(GetOptions="GetThemeTokenOptions"))
 	FName RingColorToken = TEXT("pop");

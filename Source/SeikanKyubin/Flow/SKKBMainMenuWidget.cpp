@@ -1,9 +1,14 @@
 #include "Flow/SKKBMainMenuWidget.h"
+#include "Flow/SKKBCreditPanelWidget.h"
 
 #include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
+#include "Engine/GameInstance.h"
 #include "Flow/SKKBSettingsPanelWidget.h"
+#include "GeneralProjectSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Record/SKKBRecordSubsystem.h"
 #include "UI/Box/SKKBBox.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
 #include "ViewFlowTiltBox.h"
@@ -13,6 +18,7 @@ namespace
 	const FName StartFillTarget(TEXT("start"));
 	constexpr int32 HomePage = 0;
 	constexpr int32 SettingsPage = 1;
+	constexpr int32 CreditPage = 2;
 }
 
 void USKKBMainMenuWidget::SetFlowFill_Implementation(FName Target, float Progress)
@@ -25,7 +31,12 @@ void USKKBMainMenuWidget::SetFlowFill_Implementation(FName Target, float Progres
 
 UWidget* USKKBMainMenuWidget::GetFlowDefaultFocus_Implementation()
 {
-	return GetShownPage() == SettingsPage ? Panel_Settings->GetInitialFocus() : Btn_Start->GetHit();
+	switch (GetShownPage())
+	{
+	case SettingsPage: return Panel_Settings->GetInitialFocus();
+	case CreditPage: return Panel_Credit->GetInitialFocus();
+	default: return Btn_Start->GetHit();
+	}
 }
 
 void USKKBMainMenuWidget::SetFlowReveal_Implementation(float Progress, bool bInteractive)
@@ -49,14 +60,21 @@ void USKKBMainMenuWidget::NativeConstruct()
 
 	UButton* StartHit = Btn_Start->GetHit();
 	UButton* SettingHit = Btn_Setting->GetHit();
+	UButton* CreditHit = Btn_Credit->GetHit();
 	UButton* ExitHit = Btn_Exit->GetHit();
 	StartHit->SetNavigationRuleExplicit(EUINavigation::Up, ExitHit);
 	StartHit->SetNavigationRuleExplicit(EUINavigation::Down, SettingHit);
 	SettingHit->SetNavigationRuleExplicit(EUINavigation::Up, StartHit);
-	SettingHit->SetNavigationRuleExplicit(EUINavigation::Down, ExitHit);
+	SettingHit->SetNavigationRuleExplicit(EUINavigation::Down, CreditHit);
+	CreditHit->SetNavigationRuleExplicit(EUINavigation::Up, SettingHit);
+	CreditHit->SetNavigationRuleExplicit(EUINavigation::Down, StartHit);
+	CreditHit->SetNavigationRuleExplicit(EUINavigation::Left, ExitHit);
+	CreditHit->SetNavigationRuleExplicit(EUINavigation::Right, ExitHit);
 	ExitHit->SetNavigationRuleExplicit(EUINavigation::Up, SettingHit);
 	ExitHit->SetNavigationRuleExplicit(EUINavigation::Down, StartHit);
-	for (UButton* Hit : { StartHit, SettingHit, ExitHit })
+	ExitHit->SetNavigationRuleExplicit(EUINavigation::Left, CreditHit);
+	ExitHit->SetNavigationRuleExplicit(EUINavigation::Right, CreditHit);
+	for (UButton* Hit : { StartHit, SettingHit })
 	{
 		Hit->SetNavigationRuleBase(EUINavigation::Left, EUINavigationRule::Stop);
 		Hit->SetNavigationRuleBase(EUINavigation::Right, EUINavigationRule::Stop);
@@ -64,8 +82,64 @@ void USKKBMainMenuWidget::NativeConstruct()
 
 	Btn_Start->OnClicked.AddUniqueDynamic(this, &USKKBMainMenuWidget::HandleStartClicked);
 	Btn_Setting->OnClicked.AddUniqueDynamic(this, &USKKBMainMenuWidget::HandleSettingClicked);
+	Btn_Credit->OnClicked.AddUniqueDynamic(this, &USKKBMainMenuWidget::HandleCreditClicked);
 	Btn_Exit->OnClicked.AddUniqueDynamic(this, &USKKBMainMenuWidget::HandleExitClicked);
 	Panel_Settings->OnBackRequested.AddUObject(this, &USKKBMainMenuWidget::HandleSettingsBack);
+	Panel_Credit->OnBackRequested.AddUObject(this, &USKKBMainMenuWidget::HandleCreditBack);
+	BindRecordSubsystem();
+}
+
+void USKKBMainMenuWidget::NativeDestruct()
+{
+	UnbindRecordSubsystem();
+	Super::NativeDestruct();
+}
+
+void USKKBMainMenuWidget::UpdateVersionText()
+{
+	if (!Txt_Version)
+	{
+		return;
+	}
+	const FString Version = GetDefault<UGeneralProjectSettings>()->ProjectVersion;
+	Txt_Version->SetText(FText::FromString(Version + (IsRecordOnline() ? TEXT("-ON") : TEXT("-OFF"))));
+}
+
+USKKBRecordSubsystem* USKKBMainMenuWidget::FindRecordSubsystem() const
+{
+	const UGameInstance* MenuGameInstance = GetGameInstance();
+	return MenuGameInstance ? MenuGameInstance->GetSubsystem<USKKBRecordSubsystem>() : nullptr;
+}
+
+bool USKKBMainMenuWidget::IsRecordOnline() const
+{
+	const USKKBRecordSubsystem* Record = BoundRecord.Get();
+	return Record && Record->GetOnlineState() == ESKKBOnlineState::Online;
+}
+
+void USKKBMainMenuWidget::BindRecordSubsystem()
+{
+	UnbindRecordSubsystem();
+	if (USKKBRecordSubsystem* Record = FindRecordSubsystem())
+	{
+		Record->OnOnlineStateChanged.AddUniqueDynamic(this, &USKKBMainMenuWidget::HandleOnlineStateChanged);
+		BoundRecord = Record;
+	}
+	UpdateVersionText();
+}
+
+void USKKBMainMenuWidget::UnbindRecordSubsystem()
+{
+	if (USKKBRecordSubsystem* Record = BoundRecord.Get())
+	{
+		Record->OnOnlineStateChanged.RemoveDynamic(this, &USKKBMainMenuWidget::HandleOnlineStateChanged);
+	}
+	BoundRecord.Reset();
+}
+
+void USKKBMainMenuWidget::HandleOnlineStateChanged(ESKKBOnlineState State)
+{
+	UpdateVersionText();
 }
 
 void USKKBMainMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -90,12 +164,22 @@ void USKKBMainMenuWidget::HandleSettingClicked()
 	FadeToPage(SettingsPage);
 }
 
+void USKKBMainMenuWidget::HandleCreditClicked()
+{
+	FadeToPage(CreditPage);
+}
+
 void USKKBMainMenuWidget::HandleExitClicked()
 {
 	QuitGame();
 }
 
 void USKKBMainMenuWidget::HandleSettingsBack()
+{
+	FadeToPage(HomePage);
+}
+
+void USKKBMainMenuWidget::HandleCreditBack()
 {
 	FadeToPage(HomePage);
 }
@@ -128,6 +212,7 @@ void USKKBMainMenuWidget::AdvancePageFade(float DeltaSeconds)
 	{
 		return;
 	}
+	const int32 PreviousPage = GetShownPage();
 	Switcher_Title->SetActiveWidgetIndex(TargetPage);
 	Switcher_Deck->SetActiveWidgetIndex(TargetPage);
 	if (TargetPage == SettingsPage)
@@ -135,9 +220,14 @@ void USKKBMainMenuWidget::AdvancePageFade(float DeltaSeconds)
 		Panel_Settings->OnOpened();
 		FocusFlowWidget(Panel_Settings->GetInitialFocus());
 	}
+	else if (TargetPage == CreditPage)
+	{
+		Panel_Credit->OnOpened();
+		FocusFlowWidget(Panel_Credit->GetInitialFocus());
+	}
 	else
 	{
-		FocusFlowWidget(Btn_Setting->GetHit());
+		FocusFlowWidget(PreviousPage == CreditPage ? Btn_Credit->GetHit() : Btn_Setting->GetHit());
 	}
 }
 

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Flow/SKKBFlowViewWidget.h"
+#include "Record/SKKBRecordTypes.h"
 #include "UI/Motion/SKKBMotionProfile.h"
 #include "UI/Style/SKKBStyleProfile.h"
 #include "SKKBMainMenuWidget.generated.h"
@@ -9,8 +10,11 @@
 class UButton;
 class USKKBBox;
 class USKKBButtonWidget;
+class USKKBCreditPanelWidget;
 class USKKBHeroButtonWidget;
+class USKKBRecordSubsystem;
 class USKKBSettingsPanelWidget;
+class UTextBlock;
 class UViewFlowTiltBox;
 class UWidgetSwitcher;
 
@@ -64,12 +68,31 @@ protected:
 	TObjectPtr<USKKBSettingsPanelWidget> Panel_Settings;
 
 	UPROPERTY(BlueprintReadOnly, Category="Menu", meta=(BindWidget))
+	TObjectPtr<USKKBCreditPanelWidget> Panel_Credit;
+
+	UPROPERTY(BlueprintReadOnly, Category="Menu", meta=(BindWidget))
+	TObjectPtr<USKKBButtonWidget> Btn_Credit;
+
+	UPROPERTY(BlueprintReadOnly, Category="Menu", meta=(BindWidget))
 	TObjectPtr<UViewFlowTiltBox> TiltBox;
 
 	UPROPERTY(BlueprintReadOnly, Category="Menu", meta=(BindWidget))
 	TObjectPtr<UWidget> TiltContent;
 
+	/** Bottom-left corner: the project version and the online suffix. */
+	UPROPERTY(BlueprintReadOnly, Category="Menu", meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_Version;
+
 	virtual TArray<UWidget*> GetRevealContents() const override { return { TiltContent }; }
+
+	/** The version text with its online suffix; the record subsystem's state changes rewrite it. */
+	void UpdateVersionText();
+
+	/** Test seam: the owning game instance's record subsystem; null without one. */
+	virtual USKKBRecordSubsystem* FindRecordSubsystem() const;
+
+	/** Test seam for the suffix: true only while the record client is Online. */
+	virtual bool IsRecordOnline() const;
 
 	/** Moves the page fade on by DeltaSeconds; the pages change when the old one is gone. */
 	void AdvancePageFade(float DeltaSeconds);
@@ -80,8 +103,12 @@ protected:
 	virtual void QuitGame();
 
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual FReply NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+
+	UFUNCTION()
+	void HandleOnlineStateChanged(ESKKBOnlineState State);
 
 	/** Goes to the action view. */
 	UFUNCTION()
@@ -91,11 +118,19 @@ protected:
 	UFUNCTION()
 	void HandleSettingClicked();
 
+	/** Fades to the credit page. */
+	UFUNCTION()
+	void HandleCreditClicked();
+
 	UFUNCTION()
 	void HandleExitClicked();
 
 private:
 	void HandleSettingsBack();
+	void HandleCreditBack();
+
+	void BindRecordSubsystem();
+	void UnbindRecordSubsystem();
 
 	/** Starts the fade to the buttons (page 0) or the settings page (page 1); nothing can be clicked until it ends. */
 	void FadeToPage(int32 Page);
@@ -111,4 +146,6 @@ private:
 
 	/** The share of the shown page's fade: 0 is gone, 1 is fully shown. */
 	float PageShare = 1.f;
+
+	TWeakObjectPtr<USKKBRecordSubsystem> BoundRecord;
 };

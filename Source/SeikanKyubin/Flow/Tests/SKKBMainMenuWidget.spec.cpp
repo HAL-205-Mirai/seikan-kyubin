@@ -2,9 +2,12 @@
 
 #include "Blueprint/WidgetNavigation.h"
 #include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
+#include "GeneralProjectSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Flow/Tests/SKKBMainMenuWidgetTestDouble.h"
+#include "Flow/Tests/SKKBCreditPanelWidgetTestDouble.h"
 #include "Flow/Tests/SKKBSettingsPanelWidgetTestDouble.h"
 #include "Audio/SKKBAudioSettings.h"
 #include "UI/Components/SKKBSettingLevelRowWidget.h"
@@ -84,12 +87,13 @@ void FSKKBMainMenuWidgetSpec::Define()
 
 	Describe("construct", [this]()
 	{
-		It("moves Start, Setting and Exit in a ring, with Left and Right stopped", [this]()
+		It("moves Start, Setting, Credit and Exit in a ring, with the row of Credit and Exit side by side", [this]()
 		{
 			USKKBMainMenuWidgetTestDouble* Menu = MakeMenu();
 			Menu->RunConstruct();
 			UButton* Start = Menu->Btn_Start->GetHit();
 			UButton* Setting = Menu->Btn_Setting->GetHit();
+			UButton* Credit = Menu->Btn_Credit->GetHit();
 			UButton* Exit = Menu->Btn_Exit->GetHit();
 			const auto ExpectExplicit = [this](UButton* From, EUINavigation Direction, UButton* To, const TCHAR* What)
 			{
@@ -101,25 +105,36 @@ void FSKKBMainMenuWidgetSpec::Define()
 				const FWidgetNavigationData& Data = Direction == EUINavigation::Up ? Navigation->Up : Navigation->Down;
 				TestTrue(What, Data.Rule == EUINavigationRule::Explicit && Data.Widget.Get() == To);
 			};
+			const auto ExpectLeftRight = [this](UButton* From, UButton* To, const TCHAR* What)
+			{
+				TestTrue(What, From->Navigation && From->Navigation->Left.Rule == EUINavigationRule::Explicit
+					&& From->Navigation->Left.Widget.Get() == To && From->Navigation->Right.Rule == EUINavigationRule::Explicit
+					&& From->Navigation->Right.Widget.Get() == To);
+			};
 			ExpectExplicit(Start, EUINavigation::Down, Setting, TEXT("Start down"));
 			ExpectExplicit(Start, EUINavigation::Up, Exit, TEXT("Start up wraps to Exit"));
 			ExpectExplicit(Setting, EUINavigation::Up, Start, TEXT("Setting up"));
-			ExpectExplicit(Setting, EUINavigation::Down, Exit, TEXT("Setting down"));
+			ExpectExplicit(Setting, EUINavigation::Down, Credit, TEXT("Setting down"));
+			ExpectExplicit(Credit, EUINavigation::Up, Setting, TEXT("Credit up"));
+			ExpectExplicit(Credit, EUINavigation::Down, Start, TEXT("Credit down wraps to Start"));
 			ExpectExplicit(Exit, EUINavigation::Up, Setting, TEXT("Exit up"));
 			ExpectExplicit(Exit, EUINavigation::Down, Start, TEXT("Exit down wraps to Start"));
-			for (UButton* Hit : { Start, Setting, Exit })
+			ExpectLeftRight(Credit, Exit, TEXT("Credit left and right go to Exit"));
+			ExpectLeftRight(Exit, Credit, TEXT("Exit left and right go to Credit"));
+			for (UButton* Hit : { Start, Setting })
 			{
 				TestTrue(TEXT("left stops"), Hit->Navigation->Left.Rule == EUINavigationRule::Stop);
 				TestTrue(TEXT("right stops"), Hit->Navigation->Right.Rule == EUINavigationRule::Stop);
 			}
 		});
 
-		It("binds the click of Start, Setting and Exit", [this]()
+		It("binds the click of Start, Setting, Credit and Exit", [this]()
 		{
 			USKKBMainMenuWidgetTestDouble* Menu = MakeMenu();
 			Menu->RunConstruct();
 			TestTrue(TEXT("Start is bound"), Menu->StartClickIsBound());
 			TestTrue(TEXT("Setting is bound"), Menu->Btn_Setting->OnClicked.IsBound());
+			TestTrue(TEXT("Credit is bound"), Menu->Btn_Credit->OnClicked.IsBound());
 			TestTrue(TEXT("Exit is bound"), Menu->Btn_Exit->OnClicked.IsBound());
 		});
 
@@ -208,6 +223,59 @@ void FSKKBMainMenuWidgetSpec::Define()
 			Menu->FinishPageFade();
 			IViewFlowRevealable::Execute_SetFlowReveal(Menu, 0.8f, true);
 			TestEqual(TEXT("deck"), Menu->Switcher_Deck->GetActiveWidgetIndex(), 1);
+		});
+	});
+
+	Describe("credit page", [this]()
+	{
+		It("opens the credit page and focuses Back when Credit is clicked", [this]()
+		{
+			USKKBMainMenuWidgetTestDouble* Menu = MakeMenu();
+			Menu->RunConstruct();
+			Menu->Btn_Credit->OnClicked.Broadcast();
+			Menu->FinishPageFade();
+			TestEqual(TEXT("title"), Menu->Switcher_Title->GetActiveWidgetIndex(), 2);
+			TestEqual(TEXT("deck"), Menu->Switcher_Deck->GetActiveWidgetIndex(), 2);
+			TestTrue(TEXT("focus"), Menu->FocusedWidget.Get() == Menu->GetCreditPanel()->GetInitialFocus());
+			TestTrue(TEXT("default focus is the credit page"), IViewFlowRevealable::Execute_GetFlowDefaultFocus(Menu) == Menu->GetCreditPanel()->GetInitialFocus());
+		});
+
+		It("goes back to the buttons and focuses Credit when the credit page asks to go back", [this]()
+		{
+			USKKBMainMenuWidgetTestDouble* Menu = MakeMenu();
+			Menu->RunConstruct();
+			Menu->Btn_Credit->OnClicked.Broadcast();
+			Menu->FinishPageFade();
+			Menu->GetCreditPanel()->OnBackRequested.Broadcast();
+			Menu->FinishPageFade();
+			TestEqual(TEXT("title"), Menu->Switcher_Title->GetActiveWidgetIndex(), 0);
+			TestEqual(TEXT("deck"), Menu->Switcher_Deck->GetActiveWidgetIndex(), 0);
+			TestTrue(TEXT("focus"), Menu->FocusedWidget.Get() == Menu->Btn_Credit->GetHit());
+			TestTrue(TEXT("default focus is Start again"), IViewFlowRevealable::Execute_GetFlowDefaultFocus(Menu) == Menu->Btn_Start->GetHit());
+		});
+	});
+
+	Describe("version text", [this]()
+	{
+		It("shows the project version with the offline suffix when the record is not online", [this]()
+		{
+			USKKBMainMenuWidgetTestDouble* Menu = MakeMenu();
+			Menu->RunConstruct();
+			const FString Expected = GetDefault<UGeneralProjectSettings>()->ProjectVersion + TEXT("-OFF");
+			TestEqualSensitive(TEXT("version"), Menu->Txt_Version->GetText().ToString(), Expected);
+		});
+
+		It("shows -ON while the record is online and -OFF when it drops", [this]()
+		{
+			USKKBMainMenuWidgetTestDouble* Menu = MakeMenu();
+			Menu->RunConstruct();
+			const FString Version = GetDefault<UGeneralProjectSettings>()->ProjectVersion;
+			Menu->bRecordOnline = true;
+			Menu->UpdateVersionText();
+			TestEqualSensitive(TEXT("online"), Menu->Txt_Version->GetText().ToString(), Version + TEXT("-ON"));
+			Menu->bRecordOnline = false;
+			Menu->UpdateVersionText();
+			TestEqualSensitive(TEXT("offline"), Menu->Txt_Version->GetText().ToString(), Version + TEXT("-OFF"));
 		});
 	});
 
