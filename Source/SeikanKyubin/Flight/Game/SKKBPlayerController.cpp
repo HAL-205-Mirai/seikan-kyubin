@@ -1,17 +1,23 @@
 #include "Flight/Game/SKKBPlayerController.h"
 
+#include "Audio/SKKBAudioSettings.h"
 #include "Audio/SKKBSfx.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameInstance.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Flight/Game/SKKBGameState.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/Graphics/FlightGraphicsSettings.h"
 #include "Flight/UI/PauseMenuWidget.h"
 #include "InputAction.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "InputMappingContext.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipReasons.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
+#include "ViewFlowDirector.h"
+#include "ViewFlowLibrary.h"
 
 namespace
 {
@@ -25,14 +31,9 @@ namespace
 	}
 }
 
-ASKKBPlayerController::ASKKBPlayerController()
-{
-	PauseMenuClass = UPauseMenuWidget::StaticClass();
-}
-
 bool ASKKBPlayerController::IsPauseMenuOpen() const
 {
-	return PauseMenu && PauseMenu->IsInViewport();
+	return PauseMenu && PauseMenu->IsInViewport() && !PauseMenu->IsClosing();
 }
 
 UFlightInputSettings* ASKKBPlayerController::GetFlightInputSettings() const
@@ -57,6 +58,13 @@ void ASKKBPlayerController::BeginPlay()
 	if (UFlightGraphicsSettings* Graphics = GetFlightGraphicsSettings())
 	{
 		Graphics->EnsureApplied();
+	}
+	if (const UGameInstance* GameInstance = GetGameInstance())
+	{
+		if (USKKBAudioSettings* Audio = GameInstance->GetSubsystem<USKKBAudioSettings>())
+		{
+			Audio->EnsureApplied();
+		}
 	}
 	if (!PauseAction || !GlobalContext)
 	{
@@ -138,6 +146,14 @@ void ASKKBPlayerController::TogglePauseMenu()
 	}
 }
 
+bool ASKKBPlayerController::IsRoundOnScreen() const
+{
+	const UWorld* World = GetWorld();
+	const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
+	const AViewFlowDirector* Director = GameState ? GameState->GetRunningFlowDirector() : nullptr;
+	return !Director || (!Director->IsTransitioning() && Director->GetCurrentView() == GameplayView);
+}
+
 void ASKKBPlayerController::OpenPauseMenu()
 {
 	// The menu takes the cursor, so IA_Aim's release may never reach the action.
@@ -146,16 +162,29 @@ void ASKKBPlayerController::OpenPauseMenu()
 	{
 		return;
 	}
+	if (!PauseMenuClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("%s: PauseMenuClass is not assigned (see BP_SKKBPlayerController); the pause menu cannot be opened."), *GetName());
+		return;
+	}
+	if (!IsRoundOnScreen())
+	{
+		return;
+	}
 	if (!PauseMenu)
 	{
-		PauseMenu = CreateWidget<UPauseMenuWidget>(this, PauseMenuClass ? PauseMenuClass.Get() : UPauseMenuWidget::StaticClass());
+		PauseMenu = CreateWidget<UPauseMenuWidget>(this, PauseMenuClass);
 		if (!PauseMenu)
 		{
 			return;
 		}
 	}
 	PauseMenu->OnOpened();
-	PauseMenu->AddToViewport(PauseMenuZOrder);
+	// Opened again during its fade-out, the menu is still in the viewport.
+	if (!PauseMenu->IsInViewport())
+	{
+		PauseMenu->AddToViewport(PauseMenuZOrder);
+	}
 	SetPause(true);
 	SKKB_SFX_PLAY_UI(this, USKKBSfxProfile::Get(), Round, Pause);
 	// Game and UI rather than UI only: if a click moves focus off the menu, Esc / P still reach IA_Pause,
@@ -177,9 +206,28 @@ void ASKKBPlayerController::ClosePauseMenu()
 	{
 		return;
 	}
-	PauseMenu->RemoveFromParent();
+	PauseMenu->OnClosed();
 	SetPause(false);
 	SKKB_SFX_PLAY_UI(this, USKKBSfxProfile::Get(), Round, Resume);
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
+}
+
+void ASKKBPlayerController::QuitRound()
+{
+	ClosePauseMenu();
+	ASKKBGameState* GameState = GetWorld() ? GetWorld()->GetGameState<ASKKBGameState>() : nullptr;
+	if (GameState)
+	{
+		GameState->ResetRound();
+	}
+	if (UViewFlowLibrary::GoToView(this, QuitView))
+	{
+		SKKBUISound::Play(this, ESKKBUISound::ViewTransition);
+	}
+	else if (GameState && GameState->GetGameRoundClock())
+	{
+		// ResetRound left the round waiting; without a view change nothing else starts it.
+		GameState->GetGameRoundClock()->BeginRound();
+	}
 }

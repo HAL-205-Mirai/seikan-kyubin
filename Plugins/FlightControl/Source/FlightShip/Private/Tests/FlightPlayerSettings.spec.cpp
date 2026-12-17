@@ -51,6 +51,26 @@ void FFlightPlayerSettingsSpec::Define()
 		TestEqual(TEXT("stick"), C.FreeLookStickRate, Tuned.FreeLookStickRate);
 	});
 
+	It("multiplies the steer exponent scale and leaves the default unchanged", [this]()
+	{
+		FFlightControlParams Untouched;
+		Settings->ApplyTo(Untouched);
+		TestEqual(TEXT("default"), Untouched.SteerExponentScale, 1.f);
+		FFlightControlParams C;
+		Settings->SetSteerExponentScale(0.5f);
+		Settings->ApplyTo(C);
+		TestEqual(TEXT("scaled"), C.SteerExponentScale, 0.5f);
+		TestEqual(TEXT("mouse untouched"), C.FreeLookSensitivity, FFlightControlParams().FreeLookSensitivity);
+	});
+
+	It("clamps the steer exponent scale between 0.1 and 10", [this]()
+	{
+		Settings->SetSteerExponentScale(0.f);
+		TestEqual(TEXT("low"), Settings->GetSteerExponentScale(), 0.1f);
+		Settings->SetSteerExponentScale(50.f);
+		TestEqual(TEXT("high"), Settings->GetSteerExponentScale(), 10.f);
+	});
+
 	It("clamps the mouse scale to [0.1, 10]", [this]()
 	{
 		Settings->SetMouseSensitivityScale(0.f);

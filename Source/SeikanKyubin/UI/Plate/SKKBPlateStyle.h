@@ -50,6 +50,11 @@ struct SEIKANKYUBIN_API FSKKBPlateBorder : public FSKKBPlateLayer
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer", meta=(EditCondition="bEnabled", EditConditionHides))
 	ESKKBLineWeight Weight = ESKKBLineWeight::Regular;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer", meta=(InlineEditConditionToggle)) bool bOverrideThickness = false;
+	/** Replaces the thickness of the line weight, for this box only. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer", meta=(EditCondition="bOverrideThickness", ClampMin="0"))
+	float Thickness = 2.f;
+
 	/** 0 draws a solid line. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Layer", meta=(ClampMin="0", EditCondition="bEnabled", EditConditionHides))
 	float DashLength = 0.f;

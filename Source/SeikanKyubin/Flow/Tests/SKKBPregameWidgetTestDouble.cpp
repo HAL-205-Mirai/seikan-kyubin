@@ -3,9 +3,13 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/VerticalBox.h"
+#include "Engine/Engine.h"
+#include "Engine/LocalPlayer.h"
+#include "Flight/Input/FlightInputSettings.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
 #include "UI/Button/Tests/SKKBButtonWidgetTestDouble.h"
 #include "UI/Button/Tests/SKKBHeroButtonWidgetTestDouble.h"
+#include "UI/Components/Tests/SKKBSettingRowWidgetTestDouble.h"
 
 void USKKBPregameWidgetTestDouble::Assemble()
 {
@@ -23,12 +27,21 @@ void USKKBPregameWidgetTestDouble::Assemble()
 	Back->RunInitialized();
 	Btn_Back = Back;
 
-	Content = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Content"));
+	USKKBSettingRowWidgetTestDouble* Row = WidgetTree->ConstructWidget<USKKBSettingRowWidgetTestDouble>(USKKBSettingRowWidgetTestDouble::StaticClass(), TEXT("Row_InvertY"));
+	Row->Assemble({ FText::FromString(TEXT("Inverted")), FText::FromString(TEXT("Normal")) });
+	Row_InvertY = Row;
 
-	for (UWidget* Part : TArray<UWidget*>{ Btn_Start, Btn_Back, Content })
+	LeftContent = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LeftContent"));
+	RightContent = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RightContent"));
+	Buttons = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Buttons"));
+
+	for (UWidget* Part : TArray<UWidget*>{ Btn_Start, Btn_Back, Row_InvertY, LeftContent, RightContent, Buttons })
 	{
 		Column->AddChild(Part);
 	}
+
+	ULocalPlayer* Player = NewObject<ULocalPlayer>(GEngine, ULocalPlayer::StaticClass());
+	Settings = NewObject<UFlightInputSettings>(Player);
 }
 
 bool USKKBPregameWidgetTestDouble::StartClickIsBound() const
@@ -39,4 +52,9 @@ bool USKKBPregameWidgetTestDouble::StartClickIsBound() const
 bool USKKBPregameWidgetTestDouble::BackClickIsBound() const
 {
 	return Btn_Back->OnClicked.Contains(const_cast<USKKBPregameWidgetTestDouble*>(this), TEXT("HandleBackClicked"));
+}
+
+USKKBSettingRowWidgetTestDouble* USKKBPregameWidgetTestDouble::GetRow() const
+{
+	return Cast<USKKBSettingRowWidgetTestDouble>(Row_InvertY);
 }

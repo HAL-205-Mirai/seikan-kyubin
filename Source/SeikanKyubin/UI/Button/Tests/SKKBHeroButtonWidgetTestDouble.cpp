@@ -5,6 +5,7 @@
 #include "Components/Image.h"
 #include "Components/VerticalBox.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UI/Box/SKKBBox.h"
 
 void USKKBHeroButtonWidgetTestDouble::Assemble()
 {
@@ -15,7 +16,9 @@ void USKKBHeroButtonWidgetTestDouble::Assemble()
 	Hit = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("Hit"));
 	Img_FillRing = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_FillRing"));
 	Img_Chevrons = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_Chevrons"));
-	for (UWidget* Part : TArray<UWidget*>{ Hit, Img_FillRing, Img_Chevrons })
+	Box = WidgetTree->ConstructWidget<USKKBBox>(USKKBBox::StaticClass(), TEXT("Box"));
+	Box->Look.Underline.bEnabled = true;
+	for (UWidget* Part : TArray<UWidget*>{ Hit, Img_FillRing, Img_Chevrons, Box })
 	{
 		Column->AddChild(Part);
 	}

@@ -116,3 +116,14 @@ private:
 	FVector2D WrittenSize = FVector2D::ZeroVector;
 	TOptional<ESlateVisibility> VisibilityBeforeCollapse;
 };
+
+class UWidgetTree;
+
+namespace SKKBBoxState
+{
+	/** Shows the state's look at once on every SKKB Box in the tree. */
+	SEIKANKYUBIN_API void SnapTree(const UWidgetTree& Tree, ESKKBUIState State);
+
+	/** The same for Root, its children and, when Root is a user widget, its own tree. */
+	SEIKANKYUBIN_API void SnapSubtree(UWidget& Root, ESKKBUIState State);
+}

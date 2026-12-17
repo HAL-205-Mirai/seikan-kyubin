@@ -12,7 +12,10 @@ enum class ESKKBPadKey : uint8
 	RS,
 	RT,
 	B,
-	A
+	A,
+	/** Appended last: the values above are saved in assets. */
+	LB,
+	RB
 };
 
 /** What the pad does right now, fed by key and axis reports. Plain data, no UObject. */
@@ -30,7 +33,7 @@ struct SEIKANKYUBIN_API FSKKBPadState
 	void Reset();
 
 private:
-	static constexpr int32 KeyCount = 5;
+	static constexpr int32 KeyCount = 7;
 
 	bool bHeld[KeyCount] = {};
 	FVector2D LeftRaw = FVector2D::ZeroVector;

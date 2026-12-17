@@ -5,6 +5,8 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "FlightGraphicsSettings.generated.h"
 
+class UGameUserSettings;
+
 UENUM(BlueprintType)
 enum class EFlightGraphicsPreset : uint8
 {
@@ -14,29 +16,44 @@ enum class EFlightGraphicsPreset : uint8
 	High,
 };
 
-/** Only the player's choice is saved; transient console commands are never captured. */
+/** Only the player's choices are saved; transient console commands are never captured. */
 UCLASS()
 class SEIKANKYUBIN_API UFlightGraphicsSettingsSave : public USaveGame
 {
 	GENERATED_BODY()
 
 public:
+	/** Written as CurrentVersion; version 1 held only the preset and loads with the defaults for the rest. */
+	static constexpr int32 CurrentVersion = 2;
+
 	UPROPERTY()
-	int32 Version = 1;
+	int32 Version = CurrentVersion;
 
 	UPROPERTY()
 	EFlightGraphicsPreset Preset = EFlightGraphicsPreset::Auto;
+
+	/** Frames per second; 0 = no limit. */
+	UPROPERTY()
+	int32 FrameLimit = 60;
+
+	UPROPERTY()
+	bool bVSync = true;
+
+	UPROPERTY()
+	bool bMotionBlur = true;
 };
 
-/** One graphics choice per game instance, retained across respawns and map travel. */
+/** The graphics choices of the game instance, retained across respawns and map travel. */
 UCLASS()
 class SEIKANKYUBIN_API UFlightGraphicsSettings : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
 
 public:
-	/** Save slot of the graphics preset. */
+	/** Save slot of the graphics choices. */
 	static const FString GraphicsSaveSlot;
+
+	static constexpr int32 DefaultFrameLimit = 60;
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
@@ -58,17 +75,52 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Flight|Graphics")
 	bool SetPreset(EFlightGraphicsPreset NewPreset);
 
+	/** Frames per second: 30, 60, 120 or 0 for no limit. */
+	UFUNCTION(BlueprintPure, Category = "Flight|Graphics")
+	int32 GetFrameLimit() const { return FrameLimit; }
+
+	/** Ignores a value other than 30, 60, 120 and 0; applies and saves otherwise. */
+	UFUNCTION(BlueprintCallable, Category = "Flight|Graphics")
+	void SetFrameLimit(int32 NewLimit);
+
+	UFUNCTION(BlueprintPure, Category = "Flight|Graphics")
+	bool IsVSyncEnabled() const { return bVSync; }
+
+	UFUNCTION(BlueprintCallable, Category = "Flight|Graphics")
+	void SetVSyncEnabled(bool bEnable);
+
+	UFUNCTION(BlueprintPure, Category = "Flight|Graphics")
+	bool IsMotionBlurEnabled() const { return bMotionBlur; }
+
+	UFUNCTION(BlueprintCallable, Category = "Flight|Graphics")
+	void SetMotionBlurEnabled(bool bEnable);
+
 	/** Memory is a conservative starting point, not a frame-rate benchmark. */
 	UFUNCTION(BlueprintPure, Category = "Flight|Graphics")
 	static EFlightGraphicsPreset ResolveAutoPreset(int64 VideoMemoryMB);
 
+	/** Takes the values of a loaded save (null: the defaults); an invalid value falls back to its default. Public for the spec. */
+	void ReadFrom(const UFlightGraphicsSettingsSave* Saved);
+
+	/** Copies the choices into Save, as the saving writes them (public for the spec, which must not touch the slot). */
+	void WriteTo(UFlightGraphicsSettingsSave& Save) const;
+
 private:
 	void ReadDedicatedVideoMemory();
 	bool ApplyPreset();
-	void SavePreset() const;
+	/** Frame limit and vertical sync, the engine's apply, then the motion blur that the apply resets. */
+	void ApplyDisplay(UGameUserSettings& Settings) const;
+	void ApplyMotionBlur() const;
+	void ApplyDisplayChange() const;
+	void SaveSettings() const;
 
 	EFlightGraphicsPreset Preset = EFlightGraphicsPreset::Auto;
 	EFlightGraphicsPreset EffectivePreset = EFlightGraphicsPreset::Medium;
+	int32 FrameLimit = DefaultFrameLimit;
+	bool bVSync = true;
+	bool bMotionBlur = true;
 	int64 DedicatedVideoMemoryMB = -1;
 	bool bApplied = false;
+	/** Set by Initialize: only a subsystem the engine created touches the save slot and the engine settings (a bare object in a test does not). */
+	bool bPersistent = false;
 };

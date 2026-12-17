@@ -7,6 +7,7 @@
 #include "SKKBSfxProfile.generated.h"
 
 class USoundAttenuation;
+class USoundClass;
 
 /** One one-shot sound. An empty Sound means silence; the request is still made. A looping sound is refused. */
 USTRUCT(BlueprintType)
@@ -241,6 +242,8 @@ public:
 	/** Gameplay sounds are requested only while the view flow's target view is this one. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sfx") FName GameplayView = TEXT("gameplay");
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sfx") TObjectPtr<USoundAttenuation> Attenuation3D;
+	/** The sound class that the sound effect volume setting drives; every sound of this profile and of the UI sound profile belongs to it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundClass> SoundClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBShipSfx Ship;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact") FSKKBContactSfx Contact;

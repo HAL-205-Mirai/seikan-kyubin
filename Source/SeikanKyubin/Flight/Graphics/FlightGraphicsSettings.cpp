@@ -3,6 +3,7 @@
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "RHIStats.h"
 
@@ -11,31 +12,57 @@ const FString UFlightGraphicsSettings::GraphicsSaveSlot = TEXT("SKKBGraphics");
 namespace
 {
 	constexpr int32 GraphicsSaveUserIndex = 0;
-	constexpr int32 GraphicsSaveVersion = 1;
+
+	/** The saved tiers: the oldest version had the preset only. */
+	constexpr int32 OldestReadableVersion = 1;
+
+	/** What r.MotionBlurQuality gets when the blur is on; the scalability groups of the three tiers set at most this. */
+	constexpr int32 MotionBlurOnQuality = 3;
 
 	bool IsValidPreset(EFlightGraphicsPreset Value)
 	{
 		return static_cast<uint8>(Value) <= static_cast<uint8>(EFlightGraphicsPreset::High);
+	}
+
+	bool IsValidFrameLimit(int32 Value)
+	{
+		return Value == 0 || Value == 30 || Value == 60 || Value == 120;
 	}
 }
 
 void UFlightGraphicsSettings::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	bPersistent = true;
 	if (!UGameplayStatics::DoesSaveGameExist(GraphicsSaveSlot, GraphicsSaveUserIndex))
 	{
 		return;
 	}
 	const UFlightGraphicsSettingsSave* Saved = Cast<UFlightGraphicsSettingsSave>(
 		UGameplayStatics::LoadGameFromSlot(GraphicsSaveSlot, GraphicsSaveUserIndex));
-	if (Saved && Saved->Version == GraphicsSaveVersion && IsValidPreset(Saved->Preset))
+	if (!Saved)
 	{
-		Preset = Saved->Preset;
+		UE_LOG(LogTemp, Warning, TEXT("Graphics settings could not be loaded; using the defaults."));
 	}
-	else
-	{
-		UE_LOG(LogTemp, Warning, TEXT("Graphics settings could not be loaded; using Auto."));
-	}
+	ReadFrom(Saved);
+}
+
+void UFlightGraphicsSettings::ReadFrom(const UFlightGraphicsSettingsSave* Saved)
+{
+	const bool bReadable = Saved && Saved->Version >= OldestReadableVersion && Saved->Version <= UFlightGraphicsSettingsSave::CurrentVersion;
+	Preset = bReadable && IsValidPreset(Saved->Preset) ? Saved->Preset : EFlightGraphicsPreset::Auto;
+	FrameLimit = bReadable && IsValidFrameLimit(Saved->FrameLimit) ? Saved->FrameLimit : DefaultFrameLimit;
+	bVSync = bReadable ? Saved->bVSync : true;
+	bMotionBlur = bReadable ? Saved->bMotionBlur : true;
+}
+
+void UFlightGraphicsSettings::WriteTo(UFlightGraphicsSettingsSave& Save) const
+{
+	Save.Version = UFlightGraphicsSettingsSave::CurrentVersion;
+	Save.Preset = Preset;
+	Save.FrameLimit = FrameLimit;
+	Save.bVSync = bVSync;
+	Save.bMotionBlur = bMotionBlur;
 }
 
 EFlightGraphicsPreset UFlightGraphicsSettings::ResolveAutoPreset(int64 VideoMemoryMB)
@@ -79,10 +106,71 @@ bool UFlightGraphicsSettings::SetPreset(EFlightGraphicsPreset NewPreset)
 		return false;
 	}
 	Preset = NewPreset;
+	if (!bPersistent)
+	{
+		return true;
+	}
 	ReadDedicatedVideoMemory();
 	const bool bSucceeded = ApplyPreset();
-	SavePreset();
+	SaveSettings();
 	return bSucceeded;
+}
+
+void UFlightGraphicsSettings::SetFrameLimit(int32 NewLimit)
+{
+	if (!IsValidFrameLimit(NewLimit))
+	{
+		return;
+	}
+	FrameLimit = NewLimit;
+	ApplyDisplayChange();
+	SaveSettings();
+}
+
+void UFlightGraphicsSettings::SetVSyncEnabled(bool bEnable)
+{
+	bVSync = bEnable;
+	ApplyDisplayChange();
+	SaveSettings();
+}
+
+void UFlightGraphicsSettings::SetMotionBlurEnabled(bool bEnable)
+{
+	bMotionBlur = bEnable;
+	ApplyMotionBlur();
+	SaveSettings();
+}
+
+void UFlightGraphicsSettings::ApplyDisplayChange() const
+{
+	UGameUserSettings* Settings = bPersistent && GEngine && GEngine->IsInitialized() ? GEngine->GetGameUserSettings() : nullptr;
+	if (Settings)
+	{
+		ApplyDisplay(*Settings);
+	}
+}
+
+void UFlightGraphicsSettings::ApplyDisplay(UGameUserSettings& Settings) const
+{
+	// In the editor the limit would throttle the editor itself; only the value changes there.
+	if (!GIsEditor)
+	{
+		Settings.SetFrameRateLimit(static_cast<float>(FrameLimit));
+		Settings.SetVSyncEnabled(bVSync);
+	}
+	Settings.ApplyNonResolutionSettings();
+	// The apply sets r.MotionBlurQuality from the scalability group again.
+	ApplyMotionBlur();
+}
+
+void UFlightGraphicsSettings::ApplyMotionBlur() const
+{
+	IConsoleVariable* Quality = bPersistent ? IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionBlurQuality")) : nullptr;
+	if (Quality)
+	{
+		const int32 Target = bMotionBlur ? FMath::Max(Quality->GetInt(), MotionBlurOnQuality) : 0;
+		Quality->Set(Target, ECVF_SetByScalability);
+	}
 }
 
 bool UFlightGraphicsSettings::ApplyPreset()
@@ -106,16 +194,20 @@ bool UFlightGraphicsSettings::ApplyPreset()
 	Settings->SetReflectionQuality(Quality);
 	Settings->SetShadowQuality(Quality);
 	Settings->SetResolutionScaleValueEx(Quality == 0 ? 75.f : Quality == 1 ? 85.f : 100.f);
-	Settings->ApplyNonResolutionSettings();
-	// Persist only our enum, never Scalability::SaveState: editor screenshot console overrides are transient.
+	ApplyDisplay(*Settings);
+	// Persist only our own values, never Scalability::SaveState: editor screenshot console overrides are transient.
 	bApplied = true;
 	UE_LOG(LogTemp, Log, TEXT("Graphics preset %d applied as tier %d (dedicated video memory: %lld MB)."),
 		static_cast<int32>(Preset), Quality, DedicatedVideoMemoryMB);
 	return true;
 }
 
-void UFlightGraphicsSettings::SavePreset() const
+void UFlightGraphicsSettings::SaveSettings() const
 {
+	if (!bPersistent)
+	{
+		return;
+	}
 	UFlightGraphicsSettingsSave* Saved = Cast<UFlightGraphicsSettingsSave>(
 		UGameplayStatics::CreateSaveGameObject(UFlightGraphicsSettingsSave::StaticClass()));
 	if (!Saved)
@@ -123,8 +215,7 @@ void UFlightGraphicsSettings::SavePreset() const
 		UE_LOG(LogTemp, Warning, TEXT("Graphics settings could not be created for saving."));
 		return;
 	}
-	Saved->Version = GraphicsSaveVersion;
-	Saved->Preset = Preset;
+	WriteTo(*Saved);
 	if (!UGameplayStatics::SaveGameToSlot(Saved, GraphicsSaveSlot, GraphicsSaveUserIndex))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Graphics settings could not be saved; the selection remains active this session."));

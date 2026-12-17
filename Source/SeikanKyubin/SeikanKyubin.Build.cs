@@ -20,7 +20,7 @@ public class SeikanKyubin : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Niagara", "EngineCameras","FlightCore", "FlightShip", "ViewFlow", "GameplayTags", "ModelViewViewModel", "FieldNotification" });
 
 		// Chaos: async physics tick body handle. PhysicsCore: runtime physical material.
-		// Slate/SlateCore: the pause menu's C++-built widget tree.
+		// Slate/SlateCore: FSlateApplication in the pause menu.
 		// DeveloperSettings: the FlightInputSettings spec's EnhancedInputDeveloperSettings.h include.
 		// HTTP/Json/JsonUtilities: the record server client's requests and responses (Record/).
 		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "DeveloperSettings", "RHI", "ProceduralMeshComponent", "InGameUI", "HTTP", "Json", "JsonUtilities" });

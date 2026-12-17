@@ -1,5 +1,7 @@
 #include "UI/Box/SKKBBox.h"
 
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
 #include "Engine/GameInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -263,3 +265,34 @@ void USKKBBox::PostEditChangeChainProperty(FPropertyChangedChainEvent& PropertyC
 #endif
 
 #undef LOCTEXT_NAMESPACE
+
+void SKKBBoxState::SnapTree(const UWidgetTree& Tree, ESKKBUIState State)
+{
+	Tree.ForEachWidget([State](UWidget* Widget)
+	{
+		if (USKKBBox* Box = Cast<USKKBBox>(Widget))
+		{
+			Box->SnapToState(State);
+		}
+	});
+}
+
+void SKKBBoxState::SnapSubtree(UWidget& Root, ESKKBUIState State)
+{
+	const auto Snap = [State](UWidget* Widget)
+	{
+		if (USKKBBox* Box = Cast<USKKBBox>(Widget))
+		{
+			Box->SnapToState(State);
+		}
+		else if (const UUserWidget* User = Cast<UUserWidget>(Widget))
+		{
+			if (User->WidgetTree)
+			{
+				SnapTree(*User->WidgetTree, State);
+			}
+		}
+	};
+	Snap(&Root);
+	UWidgetTree::ForWidgetAndChildren(&Root, Snap);
+}

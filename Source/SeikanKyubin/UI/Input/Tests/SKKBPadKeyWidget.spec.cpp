@@ -26,7 +26,8 @@ void FSKKBPadKeyWidgetSpec::Define()
 	{
 		const TPair<ESKKBPadKey, const TCHAR*> Names[] = {
 			{ ESKKBPadKey::LS, TEXT("LS") }, { ESKKBPadKey::RS, TEXT("RS") }, { ESKKBPadKey::RT, TEXT("RT") },
-			{ ESKKBPadKey::B, TEXT("B") }, { ESKKBPadKey::A, TEXT("A") } };
+			{ ESKKBPadKey::B, TEXT("B") }, { ESKKBPadKey::A, TEXT("A") },
+			{ ESKKBPadKey::LB, TEXT("LB") }, { ESKKBPadKey::RB, TEXT("RB") } };
 		for (const TPair<ESKKBPadKey, const TCHAR*>& Entry : Names)
 		{
 			TestEqual(Entry.Value, MakeKey(Entry.Key, 0.f)->Txt_Key->GetText().ToString(), FString(Entry.Value));

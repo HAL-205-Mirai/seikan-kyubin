@@ -6,6 +6,7 @@
 #include "FlightShipPawn.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/UnrealType.h"
 
@@ -125,18 +126,34 @@ void FSKKBPlayerControllerSpec::Define()
 		TestTrue(TEXT("aiming sets the override"), Ship->GetFOVOverride(FOVDeg));
 		TestTrue(TEXT("aiming holds framing"), Ship->IsCameraFramingHeld());
 
-		// A bare world has no local player, so the menu widget is refused after the aim is released.
-		// The engine words that error in the editor's language: expect its own text (UserWidget.cpp, UMG/NotLocalPlayer).
-		FFormatNamedArguments NotLocalPlayerArgs;
-		NotLocalPlayerArgs.Add(TEXT("PlayerController"), FText::FromName(Controller->GetFName()));
-		const FText NotLocalPlayerError = FText::Format(FText::AsLocalizable_Advanced(TEXT("UMG"), TEXT("NotLocalPlayer"),
-			TEXT("Only Local Player Controllers can be assigned to widgets. {PlayerController} is not a Local Player Controller.")),
-			NotLocalPlayerArgs);
-		AddExpectedErrorPlain(NotLocalPlayerError.ToString(), EAutomationExpectedErrorFlags::Contains, 1);
+		// A bare controller has no menu class, so the menu does not open; the aim is released first.
 		Controller->OpenPauseMenu();
 		TestFalse(TEXT("aim released"), Controller->IsAimHeld());
 		TestFalse(TEXT("override cleared"), Ship->GetFOVOverride(FOVDeg));
 		TestFalse(TEXT("framing released"), Ship->IsCameraFramingHeld());
+	});
+
+	It("does not open the menu without a menu class", [this]()
+	{
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		ASKKBPlayerController* Controller = World->SpawnActor<ASKKBPlayerController>();
+		if (TestNotNull(TEXT("controller"), Controller))
+		{
+			Controller->OpenPauseMenu();
+			TestFalse(TEXT("open"), Controller->IsPauseMenuOpen());
+			TestFalse(TEXT("paused"), UGameplayStatics::IsGamePaused(World));
+		}
+	});
+
+	It("assigns the pause menu class on the player controller blueprint", [this]()
+	{
+		const UClass* PCClass = LoadClass<ASKKBPlayerController>(nullptr, TEXT("/Game/Flight/BP_SKKBPlayerController.BP_SKKBPlayerController_C"));
+		const FClassProperty* Property = FindFProperty<FClassProperty>(ASKKBPlayerController::StaticClass(), TEXT("PauseMenuClass"));
+		if (TestNotNull(TEXT("controller class"), PCClass) && TestNotNull(TEXT("menu class property"), Property))
+		{
+			TestNotNull(TEXT("pause menu class"), Property->GetObjectPropertyValue_InContainer(PCClass->GetDefaultObject()));
+		}
 	});
 
 	It("aims at 88 degrees and holds the camera's framing", [this]()

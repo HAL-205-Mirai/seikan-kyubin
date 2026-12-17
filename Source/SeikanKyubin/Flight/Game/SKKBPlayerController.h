@@ -20,8 +20,6 @@ class SEIKANKYUBIN_API ASKKBPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
-    ASKKBPlayerController();
-
 	/** Pauses the game and shows the menu. Does nothing if it is already open. */
 	UFUNCTION(BlueprintCallable, Category = "Pause")
 	void OpenPauseMenu();
@@ -37,7 +35,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Pause")
 	UPauseMenuWidget* GetPauseMenu() const { return PauseMenu; }
 
-	/** This player's input settings (the language); null without a local player. */
+	/** Ends the round and goes to QuitView; the round starts again when the flow refuses the view. */
+	UFUNCTION(BlueprintCallable, Category = "Pause")
+	void QuitRound();
+
+	/** This player's input settings (the Y-axis inversion); null without a local player. */
 	UFUNCTION(BlueprintPure, Category = "Flight|Settings")
 	UFlightInputSettings* GetFlightInputSettings() const;
 
@@ -81,11 +83,23 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> GlobalContext;
 
+	/** WBP_PauseMenu, assigned on BP_SKKBPlayerController. Without it the menu does not open. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pause")
 	TSubclassOf<UPauseMenuWidget> PauseMenuClass;
 
+	/** The flow view of the round: the menu opens only on it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pause")
+	FName GameplayView = TEXT("gameplay");
+
+	/** The flow view that QuitRound goes to. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pause")
+	FName QuitView = TEXT("main");
+
 private:
 	void TogglePauseMenu();
+
+	/** True without a running flow, or when the flow shows the round and does not transition. */
+	bool IsRoundOnScreen() const;
 
 	bool bAimHeld = false;
 

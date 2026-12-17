@@ -150,6 +150,18 @@ void FSKKBPlateSpec::Define()
 			TestEqual(TEXT("override off keeps the size"), Resolve(Look, *Profile).CornerCut.X, 3.5f);
 		});
 
+		It("takes the border thickness of the box over the line weight only while the override is on", [this]()
+		{
+			FSKKBBoxLook Look;
+			const USKKBStyleProfile* Profile = MakeProfile();
+			Look.Border.bEnabled = true;
+			Look.Border.Thickness = 2.5f;
+			const float WeightThickness = Profile->Shape.Line.Get(Look.Border.Weight);
+			TestEqual(TEXT("override off"), Resolve(Look, *Profile).Scalar(ESKKBPlateScalar::BorderThickness), WeightThickness);
+			Look.Border.bOverrideThickness = true;
+			TestEqual(TEXT("override on"), Resolve(Look, *Profile).Scalar(ESKKBPlateScalar::BorderThickness), 2.5f);
+		});
+
 		It("takes the slant of the look when it overrides the style profile, and none when not slanted", [this]()
 		{
 			FSKKBBoxLook Look;

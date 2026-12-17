@@ -2,132 +2,104 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Components/Button.h"
-#include "Flight/Graphics/FlightGraphicsSettings.h"
-#include "Flight/UI/FlightText.h"
 #include "Flight/UI/PauseMenuInput.h"
-#include "InputCoreTypes.h"
+#include "UI/Motion/SKKBMotionProfile.h"
 #include "PauseMenuWidget.generated.h"
 
 class UFlightInputSettings;
-class UTextBlock;
+class USKKBButtonWidget;
+class USKKBSettingRowWidget;
 
 /**
- * The pause menu: choose the language and the graphics quality, then resume. Builds its widget tree in C++
- * (no widget Blueprint). Opened and closed by ASKKBPlayerController.
+ * The pause menu: the Y-axis and full screen rows, Resume and Quit. The layout is WBP_PauseMenu; this class holds the
+ * logic. Opened and closed by ASKKBPlayerController.
  */
-UCLASS()
+UCLASS(Abstract)
 class SEIKANKYUBIN_API UPauseMenuWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
 public:
-	/** Call when the menu is shown: forgets presses from before and refreshes it. */
+	/** The option of a row that means on (inverted, full screen); the other option means off. */
+	static constexpr int32 OnOptionIndex = 0;
+	static constexpr int32 OffOptionIndex = 1;
+
+	/** Call when the menu is shown: forgets presses from before, starts the open guard and shows the current values. */
 	void OnOpened();
 
-	/** Re-reads the settings: highlights and texts. Safe before the tree is built. */
-	void Refresh();
+	/** Call when the menu is dismissed: it stops taking clicks, fades out and then leaves the viewport. */
+	void OnClosed();
 
-	/** The widget to focus on open: the active language's button (null before the tree is built). */
+	/** True from OnClosed until the next OnOpened. */
+	bool IsClosing() const { return bClosing; }
+
+	/** The widget to focus on open: the hit button of Resume. */
 	UWidget* GetInitialFocus() const;
 
-	/** The label of the menu button the owning player has focused, or "" when focus is elsewhere (for the PIE smoke). */
-	UFUNCTION(BlueprintPure, Category = "Pause")
-	FString GetFocusedLabel() const;
-
-	/**
-	 * Presses the d-pad button for Direction (Up / Down / Left / Right) as the owning player, through Slate's input
-	 * pipeline, and returns GetFocusedLabel() afterwards (for the PIE smoke).
-	 */
-	UFUNCTION(BlueprintCallable, Category = "Pause")
-	FString NavigateFocus(EUINavigation Direction);
-
 protected:
-	virtual void NativeOnInitialized() override;
-	virtual void NativeOnFocusChanging(const FWeakWidgetPath& PreviousFocusPath, const FWidgetPath& NewWidgetPath, const FFocusEvent& InFocusEvent) override;
+	/** The fade of the whole menu, in and out, in real time (the world is paused). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Pause")
+	FSKKBTransition Fade{ .Duration = ESKKBDurationToken::Medium, .Easing = ESKKBEasingToken::Out };
+
+	UPROPERTY(BlueprintReadOnly, Category="Pause", meta=(BindWidget))
+	TObjectPtr<USKKBSettingRowWidget> Row_InvertY;
+
+	UPROPERTY(BlueprintReadOnly, Category="Pause", meta=(BindWidget))
+	TObjectPtr<USKKBSettingRowWidget> Row_Fullscreen;
+
+	UPROPERTY(BlueprintReadOnly, Category="Pause", meta=(BindWidget))
+	TObjectPtr<USKKBButtonWidget> Btn_Resume;
+
+	UPROPERTY(BlueprintReadOnly, Category="Pause", meta=(BindWidget))
+	TObjectPtr<USKKBButtonWidget> Btn_Quit;
+
+	/** The saved settings of the owning player; null without a local player or its subsystem. */
+	virtual UFlightInputSettings* GetInputSettings() const;
+
+	virtual bool ReadFullscreen() const;
+	virtual void WriteFullscreen(bool bFullscreen);
+
+	/** Moves the fade on by DeltaSeconds; a closing menu leaves the viewport at the end of it. */
+	void AdvanceFade(float DeltaSeconds);
+
+	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual FReply NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
-
-private:
-	UFUNCTION()
-	void HandleEnglishClicked();
-
-	UFUNCTION()
-	void HandleJapaneseClicked();
-
-	UFUNCTION()
-	void HandleGraphicsAutoClicked();
-
-	UFUNCTION()
-	void HandleGraphicsLowClicked();
-
-	UFUNCTION()
-	void HandleGraphicsMediumClicked();
-
-	UFUNCTION()
-	void HandleGraphicsHighClicked();
+	virtual FReply NativeOnPreviewMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 	UFUNCTION()
 	void HandleResumeClicked();
 
-	void Resume();
-	void SelectLanguage(EFlightLanguage Language);
-	void SelectGraphicsPreset(EFlightGraphicsPreset Preset);
-	EFlightLanguage CurrentLanguage() const;
-	UFlightInputSettings* GetSettings() const;
-	UFlightGraphicsSettings* GetGraphicsSettings() const;
-	UButton* MakeButton(const FString& Label, UTextBlock** OutLabel = nullptr);
-	UTextBlock* MakeText(const FString& Text, int32 Size, const FLinearColor& Color = FLinearColor::White);
+	UFUNCTION()
+	void HandleQuitClicked();
 
-	/** Restores the tracked button's frame and tracks Button, whose frame takes the focus colour; nullptr restores and tracks nothing. */
-	void SetFocusedButton(UButton* Button);
+	UFUNCTION()
+	void HandleInvertChanged(int32 NewIndex);
 
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> TitleText;
+	UFUNCTION()
+	void HandleFullscreenChanged(int32 NewIndex);
 
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> LanguageCaption;
+private:
+	// Up and Down keep the column: the On options are above Resume, the Off options above Quit.
+	UFUNCTION() UWidget* HandleInvertDown(EUINavigation Direction);
+	UFUNCTION() UWidget* HandleFullscreenUp(EUINavigation Direction);
+	UFUNCTION() UWidget* HandleFullscreenDown(EUINavigation Direction);
+	UFUNCTION() UWidget* HandleResumeUp(EUINavigation Direction);
+	UFUNCTION() UWidget* HandleQuitUp(EUINavigation Direction);
 
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> EnglishButton;
+	void ShowCurrentValues();
+	void ShowFade();
 
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> JapaneseButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> GraphicsCaption;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> GraphicsAutoButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> GraphicsLowButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> GraphicsMediumButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> GraphicsHighButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> GraphicsAutoText;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> GraphicsLowText;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> GraphicsMediumText;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> GraphicsHighText;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> ResumeButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> ResumeText;
-
-	TWeakObjectPtr<UButton> FocusedButton;
+	/** Handles a click that must press nothing and keeps the focus in the menu. */
+	FReply HandledOnResume() const;
 
 	PauseMenuInput::FCloseKeyLatch CloseKeys;
+	PauseMenuInput::FOpenGuard OpenGuard;
+
+	/** The share of the fade that is shown: 0 is gone, 1 is fully shown. */
+	float FadeShare = 0.f;
+	bool bClosing = false;
 };

@@ -22,6 +22,8 @@ void FSKKBPadStateSpec::Define()
 			{ EKeys::Gamepad_RightTrigger, ESKKBPadKey::RT },
 			{ EKeys::Gamepad_FaceButton_Right, ESKKBPadKey::B },
 			{ EKeys::Gamepad_FaceButton_Bottom, ESKKBPadKey::A },
+			{ EKeys::Gamepad_LeftShoulder, ESKKBPadKey::LB },
+			{ EKeys::Gamepad_RightShoulder, ESKKBPadKey::RB },
 		};
 		for (const TPair<FKey, ESKKBPadKey>& Entry : Keys)
 		{
@@ -32,11 +34,11 @@ void FSKKBPadStateSpec::Define()
 		}
 	});
 
-	It("ignores a key that is not one of the five", [this]()
+	It("ignores a key that is not one of the seven", [this]()
 	{
 		State.ReportButton(EKeys::Gamepad_FaceButton_Left, true);
 		State.ReportButton(EKeys::SpaceBar, true);
-		for (const ESKKBPadKey PadKey : { ESKKBPadKey::LS, ESKKBPadKey::RS, ESKKBPadKey::RT, ESKKBPadKey::B, ESKKBPadKey::A })
+		for (const ESKKBPadKey PadKey : { ESKKBPadKey::LS, ESKKBPadKey::RS, ESKKBPadKey::RT, ESKKBPadKey::B, ESKKBPadKey::A, ESKKBPadKey::LB, ESKKBPadKey::RB })
 		{
 			TestFalse(TEXT("inactive"), State.IsActive(PadKey));
 		}
@@ -78,6 +80,7 @@ void FSKKBPadStateSpec::Define()
 		State.ReportAxis(EKeys::Gamepad_LeftX, 1.f);
 		TestTrue(TEXT("RT"), State.GetStick(ESKKBPadKey::RT).IsZero());
 		TestTrue(TEXT("A"), State.GetStick(ESKKBPadKey::A).IsZero());
+		TestTrue(TEXT("LB"), State.GetStick(ESKKBPadKey::LB).IsZero());
 	});
 
 	It("activates RT by its axis past the trigger dead zone", [this]()
@@ -96,7 +99,7 @@ void FSKKBPadStateSpec::Define()
 		State.ReportAxis(EKeys::Gamepad_LeftX, 1.f);
 		State.ReportAxis(EKeys::Gamepad_RightTriggerAxis, 1.f);
 		State.Reset();
-		for (const ESKKBPadKey PadKey : { ESKKBPadKey::LS, ESKKBPadKey::RS, ESKKBPadKey::RT, ESKKBPadKey::B, ESKKBPadKey::A })
+		for (const ESKKBPadKey PadKey : { ESKKBPadKey::LS, ESKKBPadKey::RS, ESKKBPadKey::RT, ESKKBPadKey::B, ESKKBPadKey::A, ESKKBPadKey::LB, ESKKBPadKey::RB })
 		{
 			TestFalse(TEXT("inactive"), State.IsActive(PadKey));
 		}

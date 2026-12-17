@@ -14,6 +14,8 @@ namespace
 		if (Key == EKeys::Gamepad_RightTrigger) { OutPadKey = ESKKBPadKey::RT; return true; }
 		if (Key == EKeys::Gamepad_FaceButton_Right) { OutPadKey = ESKKBPadKey::B; return true; }
 		if (Key == EKeys::Gamepad_FaceButton_Bottom) { OutPadKey = ESKKBPadKey::A; return true; }
+		if (Key == EKeys::Gamepad_LeftShoulder) { OutPadKey = ESKKBPadKey::LB; return true; }
+		if (Key == EKeys::Gamepad_RightShoulder) { OutPadKey = ESKKBPadKey::RB; return true; }
 		return false;
 	}
 }

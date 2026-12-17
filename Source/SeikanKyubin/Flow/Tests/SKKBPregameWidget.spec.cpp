@@ -3,8 +3,11 @@
 #include "Blueprint/WidgetNavigation.h"
 #include "Components/Button.h"
 #include "Engine/World.h"
+#include "Flight/Input/FlightInputSettings.h"
 #include "Flow/Tests/SKKBPregameWidgetTestDouble.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
+#include "UI/Components/Tests/SKKBSettingOptionWidgetTestDouble.h"
+#include "UI/Components/Tests/SKKBSettingRowWidgetTestDouble.h"
 #include "UI/Motion/Tests/SKKBMotionProfileTestGuard.h"
 #include "UI/Palette/ThemePaletteAsset.h"
 #include "UI/Sound/SKKBUISoundProfile.h"
@@ -155,11 +158,106 @@ void FSKKBPregameWidgetSpec::Define()
 
 	Describe("reveal", [this]()
 	{
-		It("writes the reveal to Content", [this]()
+		It("writes the reveal to the left content, the right content and the buttons", [this]()
 		{
 			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
 			IViewFlowRevealable::Execute_SetFlowReveal(Pregame, 0.5f, false);
-			TestEqual(TEXT("content opacity"), Pregame->Content->GetRenderOpacity(), 0.875f, 1e-4f);
+			TestEqual(TEXT("left opacity"), Pregame->LeftContent->GetRenderOpacity(), 0.875f, 1e-4f);
+			TestEqual(TEXT("right opacity"), Pregame->RightContent->GetRenderOpacity(), 0.875f, 1e-4f);
+			TestEqual(TEXT("buttons opacity"), Pregame->Buttons->GetRenderOpacity(), 0.875f, 1e-4f);
+		});
+	});
+
+	Describe("navigation rules", [this]()
+	{
+		const auto TestRule = [this](const TCHAR* What, const FWidgetNavigationData& Data, EUINavigationRule Rule, const UWidget* Target)
+		{
+			TestTrue(What, Data.Rule == Rule && Data.Widget.Get() == Target);
+		};
+
+		It("goes up from Start to the row and down from the row to Start", [this, TestRule]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			UButton* RowHit = Pregame->GetRow()->Hit;
+			TestRule(TEXT("Start up"), Pregame->Btn_Start->GetHit()->Navigation->Up, EUINavigationRule::Explicit, RowHit);
+			TestRule(TEXT("row down"), RowHit->Navigation->Down, EUINavigationRule::Explicit, Pregame->Btn_Start->GetHit());
+		});
+
+		It("stops up from the row", [this, TestRule]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			TestRule(TEXT("row up"), Pregame->GetRow()->Hit->Navigation->Up, EUINavigationRule::Stop, nullptr);
+		});
+
+		It("stops left and right on Start and Back", [this, TestRule]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			const UWidgetNavigation* Start = Pregame->Btn_Start->GetHit()->Navigation;
+			const UWidgetNavigation* Back = Pregame->Btn_Back->GetHit()->Navigation;
+			TestRule(TEXT("Start left"), Start->Left, EUINavigationRule::Stop, nullptr);
+			TestRule(TEXT("Start right"), Start->Right, EUINavigationRule::Stop, nullptr);
+			TestRule(TEXT("Back left"), Back->Left, EUINavigationRule::Stop, nullptr);
+			TestRule(TEXT("Back right"), Back->Right, EUINavigationRule::Stop, nullptr);
+		});
+
+		It("keeps the left and right steps of the row", [this]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			const UWidgetNavigation* Row = Pregame->GetRow()->Hit->Navigation;
+			TestTrue(TEXT("left"), Row->Left.Rule == EUINavigationRule::Custom);
+			TestTrue(TEXT("right"), Row->Right.Rule == EUINavigationRule::Custom);
+		});
+	});
+
+	Describe("inversion row", [this]()
+	{
+		It("shows the saved inversion when the pregame is constructed", [this]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			TestEqual(TEXT("not inverted"), Pregame->GetRow()->SelectedIndex, USKKBPregameWidget::NormalOptionIndex);
+
+			USKKBPregameWidgetTestDouble* Inverted = MakePregame();
+			Inverted->Settings->SetInvertPitch(true);
+			Inverted->RunConstruct();
+			TestEqual(TEXT("inverted"), Inverted->GetRow()->SelectedIndex, USKKBPregameWidget::InvertedOptionIndex);
+		});
+
+		It("saves the inversion the player picks", [this]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			Pregame->GetRow()->GetOption(USKKBPregameWidget::InvertedOptionIndex)->Btn_Hit->OnClicked.Broadcast();
+			TestTrue(TEXT("inverted"), Pregame->Settings->IsPitchInverted());
+			Pregame->GetRow()->GetOption(USKKBPregameWidget::NormalOptionIndex)->Btn_Hit->OnClicked.Broadcast();
+			TestFalse(TEXT("normal"), Pregame->Settings->IsPitchInverted());
+		});
+
+		It("does not write the setting when it only shows it", [this]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->Settings->SetInvertPitch(true);
+			Pregame->RunConstruct();
+			TestTrue(TEXT("still inverted"), Pregame->Settings->IsPitchInverted());
+		});
+
+		It("reads the setting again each time the panel starts to show", [this]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			Pregame->Settings->SetInvertPitch(true);
+			IViewFlowRevealable::Execute_SetFlowReveal(Pregame, 0.f, false);
+			TestEqual(TEXT("hidden"), Pregame->GetRow()->SelectedIndex, USKKBPregameWidget::NormalOptionIndex);
+			IViewFlowRevealable::Execute_SetFlowReveal(Pregame, 0.2f, false);
+			TestEqual(TEXT("starts to show"), Pregame->GetRow()->SelectedIndex, USKKBPregameWidget::InvertedOptionIndex);
+
+			Pregame->Settings->SetInvertPitch(false);
+			IViewFlowRevealable::Execute_SetFlowReveal(Pregame, 0.6f, false);
+			TestEqual(TEXT("while showing"), Pregame->GetRow()->SelectedIndex, USKKBPregameWidget::InvertedOptionIndex);
 		});
 	});
 }

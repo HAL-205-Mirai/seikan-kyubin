@@ -6,7 +6,7 @@
 
 class UMaterialInstanceDynamic;
 
-/** A hero button with a widget tree built in C++: Hit, the fill ring (with a material instance of M_UIRing) and the chevrons. */
+/** A hero button with a widget tree built in C++: Hit, the plate box, the fill ring (with a material instance of M_UIRing) and the chevrons. */
 UCLASS()
 class USKKBHeroButtonWidgetTestDouble : public USKKBHeroButtonWidget
 {
@@ -16,6 +16,7 @@ public:
 	using USKKBHeroButtonWidget::Hit;
 	using USKKBHeroButtonWidget::Img_FillRing;
 	using USKKBHeroButtonWidget::Img_Chevrons;
+	using USKKBHeroButtonWidget::Box;
 
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RingMaterial;
 

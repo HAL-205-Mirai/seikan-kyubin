@@ -3,6 +3,7 @@
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UI/Box/SKKBBox.h"
 #include "UI/Button/Tests/SKKBHeroButtonWidgetTestDouble.h"
 #include "UI/Motion/Tests/SKKBMotionProfileTestGuard.h"
 #include "UI/Palette/ThemePaletteAsset.h"
@@ -105,6 +106,20 @@ void FSKKBHeroButtonWidgetSpec::Define()
 		Hero->SetFill(0.5f);
 		Hero->ApplyTheme();
 		TestTrue(TEXT("no crash"), true);
+	});
+
+	It("shows the chevrons and the underline only with accents", [this]()
+	{
+		USKKBHeroButtonWidgetTestDouble* Main = MakeHero();
+		Main->RunPreConstruct();
+		TestTrue(TEXT("underline by default"), Main->Box->Look.Underline.bEnabled);
+		TestNotEqual(TEXT("chevrons by default"), Main->Img_Chevrons->GetVisibility(), ESlateVisibility::Collapsed);
+
+		USKKBHeroButtonWidgetTestDouble* Plain = MakeHero();
+		Plain->bShowAccents = false;
+		Plain->RunPreConstruct();
+		TestFalse(TEXT("no underline"), Plain->Box->Look.Underline.bEnabled);
+		TestEqual(TEXT("no chevrons"), Plain->Img_Chevrons->GetVisibility(), ESlateVisibility::Collapsed);
 	});
 
 	It("nudges the chevrons to the right while the button has focus, and back when it has not", [this]()

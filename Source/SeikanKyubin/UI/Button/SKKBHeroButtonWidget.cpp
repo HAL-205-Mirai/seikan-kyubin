@@ -3,6 +3,7 @@
 #include "Components/Image.h"
 #include "Engine/GameInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UI/Box/SKKBBox.h"
 #include "UI/Palette/ThemePaletteLibrary.h"
 #include "UI/Palette/ThemePaletteSubsystem.h"
 #include "UI/Plate/SKKBPlateStyle.h"
@@ -31,6 +32,18 @@ void USKKBHeroButtonWidget::ApplyTheme()
 
 void USKKBHeroButtonWidget::NativePreConstruct()
 {
+	if (!bShowAccents)
+	{
+		if (Img_Chevrons)
+		{
+			Img_Chevrons->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		if (Box)
+		{
+			Box->Look.Underline.bEnabled = false;
+			Box->SnapToState(Box->GetState());
+		}
+	}
 	Super::NativePreConstruct();
 	ApplyTheme();
 }

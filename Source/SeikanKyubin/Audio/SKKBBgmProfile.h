@@ -5,6 +5,8 @@
 #include "Sound/SoundBase.h"
 #include "SKKBBgmProfile.generated.h"
 
+class USoundClass;
+
 UENUM(BlueprintType)
 enum class ESKKBBgmLoop : uint8
 {
@@ -43,6 +45,9 @@ class SEIKANKYUBIN_API USKKBBgmProfile : public UPrimaryDataAsset
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Music", meta=(ClampMin="0")) float Volume = 1.f;
+
+	/** The sound class that the music volume setting drives; every sound of this profile belongs to it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Music") TObjectPtr<USoundClass> SoundClass;
 
 	/** Off = the view's track keeps playing while the game is paused. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Pause", meta=(DisplayName="Switch To Pause Music")) bool bSwitchToPauseMusic = false;

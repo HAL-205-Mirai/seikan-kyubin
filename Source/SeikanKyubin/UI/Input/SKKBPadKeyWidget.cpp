@@ -21,6 +21,8 @@ namespace
 		case ESKKBPadKey::RT: return TEXT("RT");
 		case ESKKBPadKey::B: return TEXT("B");
 		case ESKKBPadKey::A: return TEXT("A");
+		case ESKKBPadKey::LB: return TEXT("LB");
+		case ESKKBPadKey::RB: return TEXT("RB");
 		}
 		return TEXT("");
 	}
