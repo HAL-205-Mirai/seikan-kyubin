@@ -16,6 +16,7 @@ USoundBase* FSKKBUISounds::Get(ESKKBUISound Event) const
 	case ESKKBUISound::ClickDisabled: return ClickDisabled;
 	case ESKKBUISound::ClickInvalid: return ClickInvalid;
 	case ESKKBUISound::ViewTransition: return ViewTransition;
+	case ESKKBUISound::RecordStamp: return RecordStamp;
 	default: return nullptr;
 	}
 }

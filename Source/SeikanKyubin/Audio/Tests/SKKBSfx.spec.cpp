@@ -534,6 +534,40 @@ void FSKKBSfxSpec::Define()
 		});
 	});
 
+	It("follows handover flight state and suppresses suction while rising", [this]()
+	{
+		SpawnShip();
+		FSKKBShipLoopInput Input = ViewInput();
+		Input.bRising = Input.bAbsorbing = true;
+		Sfx()->StepLoopsForTest(Input);
+		Sfx()->StepLoopsForTest(Input);
+		TestEqual(TEXT("one pickup"), CountId(TEXT("Handover.PickupSpinLoop on")), 1);
+		TestEqual(TEXT("no double suction"), CountId(TEXT("Cargo.AbsorbLoop on")), 0);
+		Input.bRising = false;
+		Input.bToSurface = true;
+		Sfx()->StepLoopsForTest(Input);
+		TestEqual(TEXT("mounted"), CountId(TEXT("Handover.PickupSpinLoop off")), 1);
+		TestEqual(TEXT("one delivery"), CountId(TEXT("Handover.DeliverySpinLoop on")), 1);
+		Input.bInGameplayView = false;
+		Sfx()->StepLoopsForTest(Input);
+		TestEqual(TEXT("off outside gameplay"), CountId(TEXT("Handover.DeliverySpinLoop off")), 1);
+	});
+
+	It("combines slot pitch with clamped drift semitones", [this]()
+	{
+		FSKKBShipSfx ShipSounds;
+		TestEqual(TEXT("neutral"), ShipSounds.DriftBoost.PlaybackPitch(1.f), 1.f);
+		ShipSounds.DriftBoost.Pitch = 0.f;
+		TestEqual(TEXT("invalid"), ShipSounds.DriftBoost.PlaybackPitch(0.8f), 0.8f);
+		ShipSounds.DriftBoost.Pitch = 0.5f;
+		TestEqual(TEXT("stacked"), ShipSounds.DriftBoost.PlaybackPitch(2.f), 1.f);
+		const float Expected[] = {1.f, 1.f, 1.05946f, 1.12246f, 1.12246f};
+		for (int32 Level = 0; Level <= 4; ++Level)
+		{
+			TestTrue(TEXT("boost"), FMath::IsNearlyEqual(ShipSounds.BoostPitch(Level), Expected[Level], 0.00001f));
+		}
+	});
+
 	Describe("cargo type facts", [this]()
 	{
 		BeforeEach([this]()
@@ -550,6 +584,32 @@ void FSKKBSfxSpec::Define()
 			Fact(DeliveryTags::CargoPickedUp);
 			Fact(DeliveryTags::CargoDelivered);
 			ExpectIds(TEXT("type slots"), {TEXT("CargoType.Frozen.Pickup"), TEXT("CargoType.Frozen.Delivered")});
+		});
+
+		It("plays seed growth only on progress and replaces the last growth with bloom", [this]()
+		{
+			AddTypeEntry(DeliveryTags::CargoTypeNormal);
+			FSKKBRulePhase Phase;
+			Phase.SeedCount = 1;
+			StepCarry(Phase, 0.1f);
+			ExpectIds(TEXT("sample"), {TEXT("CargoType.Frozen.CarryLoop on")});
+			Phase.SeedCount++;
+			StepCarry(Phase, 0.1f);
+			StepCarry(Phase, 0.1f);
+			Phase.SeedCount++;
+			Phase.bSeedReady = true;
+			StepCarry(Phase, 0.1f);
+			StepCarry(Phase, 0.1f);
+			ExpectIds(TEXT("progress"), {TEXT("Cargo.SeedGrow"), TEXT("Cargo.SeedFullGrown")});
+		});
+
+		It("inherits missing slots from Normal while keeping the real cargo id", [this]()
+		{
+			AddTypeEntry(DeliveryTags::CargoTypeNormal).Pickup.Sound = MakeWave(false);
+			Fact(DeliveryTags::CargoPickedUp);
+			AddTypeEntry(DeliveryTags::CargoTypeFrozen);
+			Fact(DeliveryTags::CargoPickedUp);
+			ExpectIds(TEXT("shared pickup"), {TEXT("CargoType.Frozen.Pickup"), TEXT("CargoType.Frozen.Pickup")});
 		});
 
 		It("requests the general sound when the type's slot is empty", [this]()
@@ -1465,6 +1525,22 @@ void FSKKBSfxSpec::Define()
 			AddTypeEntry(DeliveryTags::CargoTypeFrozen);
 			Fact(DeliveryTags::CargoLaunched);
 			ExpectIds(TEXT("entry"), {TEXT("CargoType.Frozen.Launched")});
+		});
+
+		It("delays delivery after contact without advancing during pause", [this]()
+		{
+			Guard->Profile->Cargo.DeliveredAfterContactS = 0.42f;
+			AddTypeEntry(DeliveryTags::CargoTypeFrozen);
+			PublishDelivered(EDestinationKind::GateShot);
+			ExpectIds(TEXT("hit first"), {TEXT("CargoType.Frozen.ShotHit")});
+			RoundSfx->AdvanceCargoForTest(0.2f);
+			PublishDelivered(EDestinationKind::ShipArrival);
+			RoundSfx->AdvanceCargoForTest(0.f);
+			ExpectIds(TEXT("paused"), {});
+			RoundSfx->AdvanceCargoForTest(0.22f);
+			ExpectIds(TEXT("gate"), {TEXT("Cargo.Delivered")});
+			RoundSfx->AdvanceCargoForTest(0.2f);
+			ExpectIds(TEXT("direct"), {TEXT("Cargo.Delivered")});
 		});
 
 		It("requests the hit sound with the delivery of a gate shot only", [this]()

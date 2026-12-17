@@ -39,6 +39,8 @@ struct FSKKBShipLoopInput
 	bool bNearBoundary = false;
 	/** The ship's cargo ring is absorbing its cargo. */
 	bool bAbsorbing = false;
+	bool bRising = false;
+	bool bToSurface = false;
 	/** The ship is inside a fog area. */
 	bool bInFog = false;
 };
@@ -71,6 +73,8 @@ struct FSKKBShipLoopVoices
 	UPROPERTY(Transient) FSKKBSfxLoopVoice ExpresswayRide;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice BoundaryWarning;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice CargoAbsorb;
+	UPROPERTY(Transient) FSKKBSfxLoopVoice PickupSpin;
+	UPROPERTY(Transient) FSKKBSfxLoopVoice DeliverySpin;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Fog;
 };
 

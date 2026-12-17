@@ -14,6 +14,8 @@ enum class EHudSound : uint8
 	RoundEndTitleSlamLand,
 	SettleGhostLand,
 	ToastShow,
+	RoundEndCardLand,
+	RoundEndStampLand,
 };
 
 /** The slot that supplies a HUD sound, and the Id its request carries. */

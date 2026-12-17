@@ -33,6 +33,9 @@ struct SEIKANKYUBIN_API FSKKBHudToastMessage
 	/** Shown at once: goes to the front of the queue and the shown message starts its fade out now; other waiting messages keep their order. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Toast")
 	bool bShowNow = false;
+
+	UPROPERTY(Transient)
+	bool bPlaySound = true;
 };
 
 /** A message on one of the two cards. */

@@ -1,4 +1,5 @@
 #include "UI/Hud/SKKBHudCargoRowWidget.h"
+#include "Audio/SKKBSfx.h"
 
 #include "Components/PanelWidget.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
@@ -59,7 +60,10 @@ void USKKBHudCargoRowWidget::NativeTick(const FGeometry& MyGeometry, float InDel
 			EntryLight = FSKKBHudRewardLight();
 		}
 		WasUnlocked[Index] = bUnlocked;
-		EntryLight.Advance(DeltaS, FlashDelayS(Entry), Light);
+		if (EntryLight.Advance(DeltaS, FlashDelayS(Entry), Light))
+		{
+			SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Reward, Unlock);
+		}
 
 		const FSKKBHudRewardLightLook Look = EntryLight.GetLook(Light);
 		SideSlot->Show(Entry.Icon, {}, bUnlocked ? FMath::Max(1.f - Look.FadeIn, Look.Ink) : 1.f);

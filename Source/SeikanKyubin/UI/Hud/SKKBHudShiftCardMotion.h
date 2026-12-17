@@ -89,6 +89,8 @@ struct SEIKANKYUBIN_API FSKKBHudShiftCardAge
 
 	/** The hero's pop ends, PopDurationS after the card starts. */
 	bool HasTitleJustLanded(const FSKKBHudShiftCardTuning& Tuning) const;
+	bool HasCardJustLanded(const FSKKBHudShiftCardTuning& Tuning) const;
+	bool HasStampJustLanded(const FSKKBHudShiftCardTuning& Tuning) const;
 };
 
 namespace SKKBHudShiftCardMotion

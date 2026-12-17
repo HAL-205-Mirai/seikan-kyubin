@@ -47,6 +47,21 @@ void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, USta
 	OnSpinStarted.Broadcast(Motion, SpinPlan, Planet);
 }
 
+bool UCargoHandoverMotionComponent::IsPickingUp() const
+{
+	return CurrentMotion && CurrentMotion->CargoTravel == ECargoTravel::FromSurface && !bCargoTravelDone;
+}
+
+bool UCargoHandoverMotionComponent::IsCargoRising() const
+{
+	return IsPickingUp() && CargoTravelStartS.IsSet();
+}
+
+int32 UCargoHandoverMotionComponent::PendingSurfaceCount() const
+{
+	return FlightsToSurface.Num() + (CurrentMotion && CurrentMotion->CargoTravel == ECargoTravel::ToSurface && Cargo ? 1 : 0);
+}
+
 void UCargoHandoverMotionComponent::EndSpin()
 {
 	if (CurrentMotion && CurrentMotion->CargoTravel == ECargoTravel::ToSurface && IsValid(Cargo) && TargetPlanet.IsValid())

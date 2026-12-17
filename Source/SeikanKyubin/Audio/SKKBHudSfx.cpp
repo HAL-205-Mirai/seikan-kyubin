@@ -36,6 +36,14 @@ FSKKBHudSfxSlot SKKBHudSfx::FindSlot(const USKKBSfxProfile& Profile, EHudSound S
 		Own = &Hud.SettleGhostLand;
 		Id = SKKB_SFX_ID(Hud, SettleGhostLand);
 		break;
+	case EHudSound::RoundEndCardLand:
+		Own = &Hud.RoundEndCardLand;
+		Id = SKKB_SFX_ID(Hud, RoundEndCardLand);
+		break;
+	case EHudSound::RoundEndStampLand:
+		Own = &Hud.RoundEndStampLand;
+		Id = SKKB_SFX_ID(Hud, RoundEndStampLand);
+		break;
 	case EHudSound::ToastShow:
 		Own = &Hud.ToastShow;
 		Id = SKKB_SFX_ID(Hud, ToastShow);

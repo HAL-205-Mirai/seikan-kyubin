@@ -134,7 +134,7 @@ struct SEIKANKYUBIN_API FSKKBHudRewardLight
 	void Start();
 
 	/** FlashDelayS is the time left until the reward effect ends: the flashes start once the fade is done and it is 0 or less. */
-	void Advance(float DeltaS, float FlashDelayS, const FSKKBHudRewardLightTuning& Tuning);
+	bool Advance(float DeltaS, float FlashDelayS, const FSKKBHudRewardLightTuning& Tuning);
 
 	bool IsActive() const { return bActive; }
 	bool IsWaitingForFlash() const { return bActive && !SinceFlashS.IsSet(); }

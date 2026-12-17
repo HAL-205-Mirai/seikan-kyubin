@@ -1,4 +1,5 @@
 #include "Audio/SKKBShipSfxComponent.h"
+#include "Delivery/Presentation/CargoHandoverMotionComponent.h"
 
 #include "Audio/SKKBSfx.h"
 #include "Cargo/CargoRing.h"
@@ -125,6 +126,11 @@ void USKKBShipSfxComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	Input.bInGameplayView = State.bInGameplayView = SKKBSfx::IsInGameplayView(this, ViewGate);
 	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetOwner()))
 	{
+		if (const auto* Motion = Ship->FindComponentByClass<UCargoHandoverMotionComponent>())
+		{
+			Input.bRising = Motion->IsCargoRising();
+			Input.bToSurface = Motion->HasCargoFlyingToSurface();
+		}
 		const FFlightTelemetry Telemetry = Ship->GetTelemetry();
 		FFlightControlParams Control;
 		Ship->GetEffectiveControlParams(Control);
@@ -182,7 +188,9 @@ void USKKBShipSfxComponent::StepLoops(const FSKKBShipLoopInput& Input)
 	SKKB_SFX_LOOP(this, Profile, Score, ComboLowLoop, Voices.ComboLow, bView && Input.bComboLow, 1.f);
 	SKKB_SFX_LOOP(this, Profile, Expressway, RideLoop, Voices.ExpresswayRide, bView && Input.bRiding, 1.f);
 	SKKB_SFX_LOOP(this, Profile, Contact, BoundaryWarningLoop, Voices.BoundaryWarning, bView && Input.bNearBoundary, 1.f);
-	SKKB_SFX_LOOP(this, Profile, Cargo, AbsorbLoop, Voices.CargoAbsorb, bView && Input.bAbsorbing, 1.f);
+	SKKB_SFX_LOOP(this, Profile, Cargo, AbsorbLoop, Voices.CargoAbsorb, bView && Input.bAbsorbing && !Input.bRising, 1.f);
+	SKKB_SFX_LOOP(this, Profile, Handover, PickupSpinLoop, Voices.PickupSpin, bView && Input.bRising, 1.f);
+	SKKB_SFX_LOOP(this, Profile, Handover, DeliverySpinLoop, Voices.DeliverySpin, bView && Input.bToSurface, 1.f);
 	SKKB_SFX_LOOP(this, Profile, Environment, FogLoop, Voices.Fog, bView && Input.bInFog, 1.f);
 }
 
@@ -433,6 +441,8 @@ void USKKBShipSfxComponent::StopAllLoopsAtEndPlay()
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Expressway, RideLoop), Voices.ExpresswayRide);
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Contact, BoundaryWarningLoop), Voices.BoundaryWarning);
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Cargo, AbsorbLoop), Voices.CargoAbsorb);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Handover, PickupSpinLoop), Voices.PickupSpin);
+	SKKBSfx::StopLoop(SKKB_SFX_ID(Handover, DeliverySpinLoop), Voices.DeliverySpin);
 	SKKBSfx::StopLoop(SKKB_SFX_ID(Environment, FogLoop), Voices.Fog);
 	StopWorldLoopSet(SKKB_SFX_ID(GateShot, GateHumLoop), WorldLoops.ShootingGate);
 	StopWorldLoopSet(SKKB_SFX_ID(Expressway, GateHumLoop), WorldLoops.ExpresswayGate);
@@ -557,7 +567,8 @@ void USKKBShipSfxComponent::HandleDriftChanged(bool bDrifting)
 
 void USKKBShipSfxComponent::HandleDriftBoost(int32 Level)
 {
-	SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Ship, DriftBoost);
+	const USKKBSfxProfile& Profile = USKKBSfxProfile::Get();
+	SKKB_SFX_PLAY_PITCH(this, Profile, Ship, DriftBoost, Profile.Ship.BoostPitch(Level));
 }
 
 void USKKBShipSfxComponent::HandleReset()

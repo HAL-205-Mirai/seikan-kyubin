@@ -88,7 +88,10 @@ void USKKBHudToastWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 	for (const FSKKBHudToastCard& Started : Events.Started)
 	{
 		CardAt(Started.Slot)->ShowMessage(Started.Message);
-		SKKBHudSfx::Play(this, EHudSound::ToastShow);
+		if (Started.Message.bPlaySound)
+		{
+			SKKBHudSfx::Play(this, EHudSound::ToastShow);
+		}
 	}
 	FSKKBHudToastCardFrame Frames[2];
 	for (const TOptional<FSKKBHudToastCard>* Card : { &Queue.GetCurrent(), &Queue.GetLeaving() })

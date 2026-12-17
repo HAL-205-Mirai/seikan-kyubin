@@ -1,4 +1,5 @@
 #include "Progression/SKKBRewardFxComponent.h"
+#include "Audio/SKKBSfx.h"
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -218,6 +219,7 @@ void USKKBRewardFxComponent::AdvanceRun(FSKKBRewardFxRun& Run)
 
 void USKKBRewardFxComponent::PlayBurst(FSKKBRewardFxRun& Run) const
 {
+	SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Reward, Burst);
 	Run.bBurstPlayed = true;
 	const APlanet* Planet = Run.Planet.Get();
 	if (!Planet)
@@ -306,6 +308,7 @@ void USKKBRewardFxComponent::MoveOrb(FSKKBRewardFxRun& Run)
 
 void USKKBRewardFxComponent::ArriveOrb(FSKKBRewardFxRun& Run) const
 {
+	SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Reward, OrbArrive);
 	if (UNiagaraComponent* Orb = Run.OrbEffect)
 	{
 		// The head goes at once; the ribbon trail finishes on its own.

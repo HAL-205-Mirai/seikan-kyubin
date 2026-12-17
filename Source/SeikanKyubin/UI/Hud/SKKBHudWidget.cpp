@@ -1,4 +1,5 @@
 #include "UI/Hud/SKKBHudWidget.h"
+#include "Audio/SKKBSfx.h"
 
 #include "Audio/SKKBHudSfx.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
@@ -203,12 +204,16 @@ void USKKBHudWidget::HandleUpgradeRaised(EShipUpgrade Upgrade, int32 NewLevel)
 		return;
 	}
 	const FShipUpgradeHudLook& Look = Upgrades->GetHudLook(Upgrade);
-	PushToast(SKKBHudRewardToast::ForUpgrade(UpgradeToastFormat, Look.DisplayName, UpgradeToastNameColour, Look.Icon, NewLevel));
+	FSKKBHudToastMessage Message = SKKBHudRewardToast::ForUpgrade(UpgradeToastFormat, Look.DisplayName, UpgradeToastNameColour, Look.Icon, NewLevel);
+	Message.bPlaySound = !USKKBSfxProfile::Get().Reward.Upgrade.Sound;
+	PushToast(Message);
 }
 
 void USKKBHudWidget::HandleCargoUnlocked(const UCargoTypeDefinition& Cargo)
 {
-	PushToast(SKKBHudRewardToast::ForUnlock(UnlockToastFormat, Cargo.DisplayName, Cargo.HudColour, Cargo.HudIcon));
+	FSKKBHudToastMessage Message = SKKBHudRewardToast::ForUnlock(UnlockToastFormat, Cargo.DisplayName, Cargo.HudColour, Cargo.HudIcon);
+	Message.bPlaySound = !USKKBSfxProfile::Get().Reward.Unlock.Sound;
+	PushToast(Message);
 }
 
 void USKKBHudWidget::HandleToastDismissed(const FSKKBHudToastMessage& Message)
@@ -400,6 +405,14 @@ void USKKBHudWidget::FeedShiftCards()
 		}
 		ShiftEnd->Apply(EndAgeS, Clock ? Clock->GetRoundDurationS() : 0.f);
 		RequestTitleSounds(*ShiftEnd, EHudSound::RoundEndTitleSlamStart, EHudSound::RoundEndTitleSlamLand);
+		if (ShiftEnd->HasCardJustLanded())
+		{
+			SKKBHudSfx::Play(this, EHudSound::RoundEndCardLand);
+		}
+		if (ShiftEnd->HasStampJustLanded())
+		{
+			SKKBHudSfx::Play(this, EHudSound::RoundEndStampLand);
+		}
 	}
 }
 
@@ -472,6 +485,7 @@ void USKKBHudWidget::PushRuleToasts(const UDeliveryOrder& Carried, const FSKKBHu
 	{
 		FSKKBHudToastMessage Ready = MakeSpecialOrderToast(Carried, *Frame.ReadyToast);
 		Ready.bShowNow = true;
+		Ready.bPlaySound = !USKKBSfxProfile::Get().Cargo.SeedFullGrown.Sound;
 		PushToast(Ready);
 	}
 	if (Frame.HintToast)

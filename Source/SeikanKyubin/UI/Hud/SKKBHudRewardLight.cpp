@@ -94,11 +94,11 @@ void FSKKBHudRewardLight::Start()
 	bActive = true;
 }
 
-void FSKKBHudRewardLight::Advance(const float DeltaS, const float InFlashDelayS, const FSKKBHudRewardLightTuning& Tuning)
+bool FSKKBHudRewardLight::Advance(const float DeltaS, const float InFlashDelayS, const FSKKBHudRewardLightTuning& Tuning)
 {
 	if (!bActive)
 	{
-		return;
+		return false;
 	}
 	SinceGainS += DeltaS;
 	FlashDelayS = InFlashDelayS;
@@ -110,7 +110,9 @@ void FSKKBHudRewardLight::Advance(const float DeltaS, const float InFlashDelayS,
 	else if (SinceGainS >= Tuning.FadeInS && FlashDelayS <= 0.f)
 	{
 		SinceFlashS = 0.f;
+		return true;
 	}
+	return false;
 }
 
 FSKKBHudRewardLightLook FSKKBHudRewardLight::GetLook(const FSKKBHudRewardLightTuning& Tuning) const

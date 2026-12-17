@@ -16,7 +16,7 @@ void FSKKBUISoundSpec::Define()
 	{
 		It("has one slot for every event", [this]()
 		{
-			TestEqual(TEXT("event count"), StaticEnum<ESKKBUISound>()->NumEnums() - 1, 7);
+			TestEqual(TEXT("event count"), StaticEnum<ESKKBUISound>()->NumEnums() - 1, 8);
 		});
 
 		It("maps every event to its own field", [this]()
@@ -36,6 +36,9 @@ void FSKKBUISoundSpec::Define()
 			Sounds.ClickDisabled = ClickDisabled;
 			Sounds.ClickInvalid = ClickInvalid;
 			Sounds.ViewTransition = ViewTransition;
+			USoundBase* RecordStamp = NewObject<USoundWave>();
+			Sounds.RecordStamp = RecordStamp;
+			TestTrue(TEXT("record stamp"), Sounds.Get(ESKKBUISound::RecordStamp) == RecordStamp);
 
 			TestTrue(TEXT("focus move"), Sounds.Get(ESKKBUISound::FocusMove) == FocusMove);
 			TestTrue(TEXT("confirm"), Sounds.Get(ESKKBUISound::Confirm) == Confirm);
