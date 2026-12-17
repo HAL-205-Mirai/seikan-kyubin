@@ -10,6 +10,7 @@ class UFlightInputSettings;
 class UWidgetSwitcher;
 class USKKBAudioSettings;
 class USKKBButtonWidget;
+class USKKBRoundTimeSettings;
 class USKKBSettingLevelRowWidget;
 class USKKBSettingRowWidget;
 
@@ -74,6 +75,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Settings Panel", meta=(BindWidget))
 	TObjectPtr<USKKBSettingRowWidget> Row_MotionBlur;
 
+	/** Its options are USKKBRoundTimeSettings::MinuteOptions. */
+	UPROPERTY(BlueprintReadOnly, Category="Settings Panel", meta=(BindWidget))
+	TObjectPtr<USKKBSettingRowWidget> Row_RoundTime;
+
 	UPROPERTY(BlueprintReadOnly, Category="Settings Panel", meta=(BindWidget))
 	TObjectPtr<USKKBSettingRowWidget> Row_InvertY;
 
@@ -99,6 +104,7 @@ protected:
 	virtual UFlightInputSettings* GetInputSettings() const;
 	virtual UFlightGraphicsSettings* GetGraphicsSettings() const;
 	virtual USKKBAudioSettings* GetAudioSettings() const;
+	virtual USKKBRoundTimeSettings* GetRoundTimeSettings() const;
 
 	virtual bool ReadFullscreen() const;
 	virtual void WriteFullscreen(bool bFullscreen);
@@ -118,6 +124,7 @@ protected:
 	UFUNCTION() void HandleFrameLimitChanged(int32 NewIndex);
 	UFUNCTION() void HandleVSyncChanged(int32 NewIndex);
 	UFUNCTION() void HandleMotionBlurChanged(int32 NewIndex);
+	UFUNCTION() void HandleRoundTimeChanged(int32 NewIndex);
 	UFUNCTION() void HandleInvertChanged(int32 NewIndex);
 	UFUNCTION() void HandleSensitivityChanged(int32 NewValue);
 	UFUNCTION() void HandleMasterVolumeChanged(int32 NewValue);

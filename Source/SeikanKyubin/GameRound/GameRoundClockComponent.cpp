@@ -1,18 +1,20 @@
 #include "GameRound/GameRoundClockComponent.h"
 
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameRound/SKKBGameRoundSettings.h"
+#include "GameRound/SKKBRoundTimeSettings.h"
 #include "HAL/IConsoleManager.h"
 
 DEFINE_LOG_CATEGORY(LogGameRound);
 
 namespace
 {
-	TAutoConsoleVariable<int32> CVarGameRoundEnabled(
-		TEXT("skkb.Round.Enabled"),
-		-1,
-		TEXT("Game round countdown, read when a round starts: -1 follows Project Settings > Game > SKKB Game Round, ")
-		TEXT("0 forces it off, 1 forces it on."),
+	TAutoConsoleVariable<float> CVarGameRoundDurationS(
+		TEXT("skkb.Round.DurationS"),
+		0.f,
+		TEXT("Length of the round in seconds, read when a round starts: 0 follows the player's round time setting."),
 		ECVF_Default);
 }
 
@@ -29,7 +31,7 @@ void UGameRoundClockComponent::BeginPlay()
 	Super::BeginPlay();
 
 	// The HUD shows the full time until the countdown starts.
-	RoundDurationS = GetDefault<USKKBGameRoundSettings>()->RoundDurationS;
+	RoundDurationS = ResolveRoundDurationS();
 	Clock.TimeLeftS = RoundDurationS;
 }
 
@@ -39,17 +41,15 @@ bool UGameRoundClockComponent::IsRoundInPlayOn(const AActor& Holder)
 	return !RoundClock || RoundClock->IsInPlay();
 }
 
-void UGameRoundClockComponent::BeginRound()
+void UGameRoundClockComponent::BeginRound(bool bViewFlowRunning)
 {
-	const USKKBGameRoundSettings* Settings = GetDefault<USKKBGameRoundSettings>();
-	BeginRoundWith(GameRoundClock::ResolveEnabled(CVarGameRoundEnabled.GetValueOnGameThread(), Settings->bRoundEnabled),
-		Settings->IntroDurationS);
+	BeginRoundWith(bViewFlowRunning, GetDefault<USKKBGameRoundSettings>()->IntroDurationS);
 }
 
 void UGameRoundClockComponent::ResetRound()
 {
 	bWaitingForRound = true;
-	RoundDurationS = GetDefault<USKKBGameRoundSettings>()->RoundDurationS;
+	RoundDurationS = ResolveRoundDurationS();
 	Clock = FGameRoundClockState();
 	Clock.TimeLeftS = RoundDurationS;
 	Intro = FGameRoundIntroState();
@@ -67,7 +67,7 @@ void UGameRoundClockComponent::BeginRoundWith(bool bEnabled, float IntroDuration
 {
 	bWaitingForRound = false;
 	bRoundEnabled = bEnabled;
-	RoundDurationS = GetDefault<USKKBGameRoundSettings>()->RoundDurationS;
+	RoundDurationS = ResolveRoundDurationS();
 	Clock.TimeLeftS = RoundDurationS;
 	if (!bEnabled || IntroDurationS <= 0.f)
 	{
@@ -76,6 +76,19 @@ void UGameRoundClockComponent::BeginRoundWith(bool bEnabled, float IntroDuration
 	}
 	GameRoundClock::BeginIntro(Intro, IntroDurationS);
 	UE_LOG(LogGameRound, Log, TEXT("Round opening: %.1f s."), IntroDurationS);
+}
+
+float UGameRoundClockComponent::ResolveRoundDurationS() const
+{
+	const float ForcedDurationS = CVarGameRoundDurationS.GetValueOnGameThread();
+	if (ForcedDurationS > 0.f)
+	{
+		return ForcedDurationS;
+	}
+	const UWorld* World = GetWorld();
+	const UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
+	const USKKBRoundTimeSettings* RoundTime = GameInstance ? GameInstance->GetSubsystem<USKKBRoundTimeSettings>() : nullptr;
+	return RoundTime ? RoundTime->GetDurationS() : USKKBRoundTimeSettings::DefaultDurationS;
 }
 
 void UGameRoundClockComponent::StartCountdown()

@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flow/Tests/SKKBPregameWidgetTestDouble.h"
+#include "GameRound/SKKBRoundTimeSettings.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
 #include "UI/Components/Tests/SKKBSettingOptionWidgetTestDouble.h"
 #include "UI/Components/Tests/SKKBSettingRowWidgetTestDouble.h"
@@ -184,11 +185,15 @@ void FSKKBPregameWidgetSpec::Define()
 			TestRule(TEXT("row down"), RowHit->Navigation->Down, EUINavigationRule::Explicit, Pregame->Btn_Start->GetHit());
 		});
 
-		It("stops up from the row", [this, TestRule]()
+		It("goes up from the inversion row to the round time row, which stops up", [this, TestRule]()
 		{
 			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
 			Pregame->RunConstruct();
-			TestRule(TEXT("row up"), Pregame->GetRow()->Hit->Navigation->Up, EUINavigationRule::Stop, nullptr);
+			UButton* InvertHit = Pregame->GetRow()->Hit;
+			UButton* RoundTimeHit = Pregame->GetRoundTimeRow()->Hit;
+			TestRule(TEXT("inversion up"), InvertHit->Navigation->Up, EUINavigationRule::Explicit, RoundTimeHit);
+			TestRule(TEXT("round time down"), RoundTimeHit->Navigation->Down, EUINavigationRule::Explicit, InvertHit);
+			TestRule(TEXT("round time up"), RoundTimeHit->Navigation->Up, EUINavigationRule::Stop, nullptr);
 		});
 
 		It("stops left and right on Start and Back", [this, TestRule]()
@@ -210,6 +215,27 @@ void FSKKBPregameWidgetSpec::Define()
 			const UWidgetNavigation* Row = Pregame->GetRow()->Hit->Navigation;
 			TestTrue(TEXT("left"), Row->Left.Rule == EUINavigationRule::Custom);
 			TestTrue(TEXT("right"), Row->Right.Rule == EUINavigationRule::Custom);
+		});
+	});
+
+	Describe("round time row", [this]()
+	{
+		It("shows 3 minutes by default and saves the time the player picks", [this]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			TestEqual(TEXT("3 minutes"), Pregame->GetRoundTimeRow()->SelectedIndex, 1);
+			Pregame->GetRoundTimeRow()->GetOption(2)->Btn_Hit->OnClicked.Broadcast();
+			TestEqual(TEXT("saved"), Pregame->RoundTimeSettings->GetMinutes(), 5);
+		});
+
+		It("reads the time again when the panel starts to show", [this]()
+		{
+			USKKBPregameWidgetTestDouble* Pregame = MakePregame();
+			Pregame->RunConstruct();
+			Pregame->RoundTimeSettings->SetMinutes(1);
+			IViewFlowRevealable::Execute_SetFlowReveal(Pregame, 0.2f, false);
+			TestEqual(TEXT("the time another screen saved"), Pregame->GetRoundTimeRow()->SelectedIndex, 0);
 		});
 	});
 

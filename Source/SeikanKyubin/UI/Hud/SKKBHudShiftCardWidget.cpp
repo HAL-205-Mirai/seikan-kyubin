@@ -4,7 +4,7 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
-#include "GameRound/SKKBGameRoundSettings.h"
+#include "GameRound/SKKBRoundTimeSettings.h"
 #include "UI/Palette/ThemePaletteLibrary.h"
 #include "UI/Palette/ThemePaletteSubsystem.h"
 #include "UI/Plate/SKKBPlateStyle.h"
@@ -136,7 +136,7 @@ void USKKBHudShiftCardWidget::Apply(TOptional<float> AgeS, float RoundDurationS)
 
 void USKKBHudShiftCardWidget::ApplyDesignSample()
 {
-	Apply(Motion.GetCompleteAtS(), GetDefault<USKKBGameRoundSettings>()->RoundDurationS);
+	Apply(Motion.GetCompleteAtS(), USKKBRoundTimeSettings::DefaultDurationS);
 }
 
 void USKKBHudShiftCardWidget::UpdateVisibility(bool bShown)

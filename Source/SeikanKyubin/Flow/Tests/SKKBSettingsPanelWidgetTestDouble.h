@@ -21,6 +21,7 @@ public:
 	using USKKBSettingsPanelWidget::Row_FrameLimit;
 	using USKKBSettingsPanelWidget::Row_VSync;
 	using USKKBSettingsPanelWidget::Row_MotionBlur;
+	using USKKBSettingsPanelWidget::Row_RoundTime;
 	using USKKBSettingsPanelWidget::Row_InvertY;
 	using USKKBSettingsPanelWidget::Row_Sensitivity;
 	using USKKBSettingsPanelWidget::Row_MasterVolume;
@@ -32,6 +33,7 @@ public:
 	UPROPERTY() TObjectPtr<UFlightInputSettings> InputSettings;
 	UPROPERTY() TObjectPtr<UFlightGraphicsSettings> GraphicsSettings;
 	UPROPERTY() TObjectPtr<USKKBAudioSettings> AudioSettings;
+	UPROPERTY() TObjectPtr<USKKBRoundTimeSettings> RoundTimeSettings;
 
 	/** Stands in for the window mode, so a spec never changes the editor's window. */
 	bool bFullscreen = false;
@@ -52,6 +54,7 @@ protected:
 	virtual UFlightInputSettings* GetInputSettings() const override { return InputSettings; }
 	virtual UFlightGraphicsSettings* GetGraphicsSettings() const override { return GraphicsSettings; }
 	virtual USKKBAudioSettings* GetAudioSettings() const override { return AudioSettings; }
+	virtual USKKBRoundTimeSettings* GetRoundTimeSettings() const override { return RoundTimeSettings; }
 	virtual bool ReadFullscreen() const override { return bFullscreen; }
 	virtual void WriteFullscreen(bool bInFullscreen) override { bFullscreen = bInFullscreen; }
 	virtual bool IsFocusOnTabs() const override { return bTabsFocused; }

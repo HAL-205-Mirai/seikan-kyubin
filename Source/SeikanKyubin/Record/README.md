@@ -284,12 +284,13 @@ reaches zero, and clears the previous result when the next round starts. It foll
   broadcast (for example a skip issued in the same frame, after the hook's tick) is not detected and the play is
   submitted. An ending transition started by the countdown itself is not a debug skip; the hook skips only when a
   running director is in another view or is already transitioning at the sampled tick.
-- It **clears instead of submitting** when the player's ship or its score component is gone (Warning), or when the
-  next round has already started by the time the next tick reads the snapshot.
+- It **clears instead of submitting** when the round was not 3 minutes long (the ranking compares rounds of one length;
+  the player can choose 1, 3 or 5 minutes), when the player's ship or its score component is gone (Warning), or when
+  the next round has already started by the time the next tick reads the snapshot.
 - A new round's `IsInPlay()` turning true clears the last play, so a skipped round never shows the previous play's
   result.
-- The countdown is off by default (`USKKBGameRoundSettings::bRoundEnabled`). Only a round that runs the countdown
-  broadcasts `OnRoundEnded`, so start the session with `skkb.Round.Enabled 1` to exercise the hook. The console
-  variable is read when a round starts.
+- Only a round that runs the countdown broadcasts `OnRoundEnded`. The countdown runs when a view flow runs: always in a
+  packaged game, and in the editor with `viewflow.BootToStart 1`. `skkb.Round.DurationS` forces a length in
+  seconds; it is read when a round starts.
 - For the result screen (#151): bind `OnPlayRecorded`, or read `GetLastPlayRecord()` and check
   `IsPlayRecordPending()` when the screen opens after the round has ended, since the submission may still be running.

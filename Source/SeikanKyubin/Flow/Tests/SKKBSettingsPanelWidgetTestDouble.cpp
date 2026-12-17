@@ -9,6 +9,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Flight/Graphics/FlightGraphicsSettings.h"
 #include "Flight/Input/FlightInputSettings.h"
+#include "GameRound/SKKBRoundTimeSettings.h"
 #include "Input/Events.h"
 #include "UI/Button/Tests/SKKBButtonWidgetTestDouble.h"
 #include "UI/Components/Tests/SKKBSettingLevelRowWidgetTestDouble.h"
@@ -51,6 +52,7 @@ void USKKBSettingsPanelWidgetTestDouble::Assemble()
 	Row_FrameLimit = MakeOptionRow(*WidgetTree, TEXT("Row_FrameLimit"), 4);
 	Row_VSync = MakeOptionRow(*WidgetTree, TEXT("Row_VSync"), 2);
 	Row_MotionBlur = MakeOptionRow(*WidgetTree, TEXT("Row_MotionBlur"), 2);
+	Row_RoundTime = MakeOptionRow(*WidgetTree, TEXT("Row_RoundTime"), UE_ARRAY_COUNT(USKKBRoundTimeSettings::MinuteOptions));
 	Row_InvertY = MakeOptionRow(*WidgetTree, TEXT("Row_InvertY"), 2);
 	Row_Sensitivity = MakeLevelRow(*WidgetTree, TEXT("Row_Sensitivity"), 1, 10, 1);
 	Row_MasterVolume = MakeLevelRow(*WidgetTree, TEXT("Row_MasterVolume"), 0, 100, 10);
@@ -65,7 +67,7 @@ void USKKBSettingsPanelWidgetTestDouble::Assemble()
 	Switcher_Pages = WidgetTree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(), TEXT("Switcher_Pages"));
 	const TArray<TArray<UWidget*>> Pages = {
 		{ Row_Fullscreen, Row_Quality, Row_FrameLimit, Row_VSync, Row_MotionBlur },
-		{ Row_InvertY, Row_Sensitivity },
+		{ Row_RoundTime, Row_InvertY, Row_Sensitivity },
 		{ Row_MasterVolume, Row_BgmVolume, Row_SfxVolume },
 	};
 	for (const TArray<UWidget*>& Rows : Pages)
@@ -86,6 +88,7 @@ void USKKBSettingsPanelWidgetTestDouble::Assemble()
 	UGameInstance* GameInstance = NewObject<UGameInstance>(GEngine);
 	GraphicsSettings = NewObject<UFlightGraphicsSettings>(GameInstance);
 	AudioSettings = NewObject<USKKBAudioSettings>(GameInstance);
+	RoundTimeSettings = NewObject<USKKBRoundTimeSettings>(GameInstance);
 }
 
 FReply USKKBSettingsPanelWidgetTestDouble::PressKey(const FKey& Key, bool bRepeat)

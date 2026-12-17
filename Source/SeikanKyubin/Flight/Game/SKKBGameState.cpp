@@ -57,8 +57,13 @@ void ASKKBGameState::BeginPlay()
 	}
 	else
 	{
-		GameRoundClock->BeginRound();
+		BeginRound();
 	}
+}
+
+void ASKKBGameState::BeginRound()
+{
+	GameRoundClock->BeginRound(IsViewFlowRunning());
 }
 
 AViewFlowDirector* ASKKBGameState::FindRunningFlowDirector() const

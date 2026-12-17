@@ -4,8 +4,10 @@
 #include "Components/Border.h"
 #include "Components/VerticalBox.h"
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Flight/Input/FlightInputSettings.h"
+#include "GameRound/SKKBRoundTimeSettings.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
 #include "UI/Button/Tests/SKKBButtonWidgetTestDouble.h"
 #include "UI/Button/Tests/SKKBHeroButtonWidgetTestDouble.h"
@@ -31,17 +33,22 @@ void USKKBPregameWidgetTestDouble::Assemble()
 	Row->Assemble({ FText::FromString(TEXT("Inverted")), FText::FromString(TEXT("Normal")) });
 	Row_InvertY = Row;
 
+	USKKBSettingRowWidgetTestDouble* RoundTimeRow = WidgetTree->ConstructWidget<USKKBSettingRowWidgetTestDouble>(USKKBSettingRowWidgetTestDouble::StaticClass(), TEXT("Row_RoundTime"));
+	RoundTimeRow->Assemble({ FText::FromString(TEXT("1")), FText::FromString(TEXT("3")), FText::FromString(TEXT("5")) });
+	Row_RoundTime = RoundTimeRow;
+
 	LeftContent = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LeftContent"));
 	RightContent = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RightContent"));
 	Buttons = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Buttons"));
 
-	for (UWidget* Part : TArray<UWidget*>{ Btn_Start, Btn_Back, Row_InvertY, LeftContent, RightContent, Buttons })
+	for (UWidget* Part : TArray<UWidget*>{ Btn_Start, Btn_Back, Row_RoundTime, Row_InvertY, LeftContent, RightContent, Buttons })
 	{
 		Column->AddChild(Part);
 	}
 
 	ULocalPlayer* Player = NewObject<ULocalPlayer>(GEngine, ULocalPlayer::StaticClass());
 	Settings = NewObject<UFlightInputSettings>(Player);
+	RoundTimeSettings = NewObject<USKKBRoundTimeSettings>(NewObject<UGameInstance>(GEngine));
 }
 
 bool USKKBPregameWidgetTestDouble::StartClickIsBound() const
@@ -57,4 +64,9 @@ bool USKKBPregameWidgetTestDouble::BackClickIsBound() const
 USKKBSettingRowWidgetTestDouble* USKKBPregameWidgetTestDouble::GetRow() const
 {
 	return Cast<USKKBSettingRowWidgetTestDouble>(Row_InvertY);
+}
+
+USKKBSettingRowWidgetTestDouble* USKKBPregameWidgetTestDouble::GetRoundTimeRow() const
+{
+	return Cast<USKKBSettingRowWidgetTestDouble>(Row_RoundTime);
 }

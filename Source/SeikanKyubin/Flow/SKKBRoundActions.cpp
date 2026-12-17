@@ -2,7 +2,6 @@
 
 #include "Engine/World.h"
 #include "Flight/Game/SKKBGameState.h"
-#include "GameRound/GameRoundClockComponent.h"
 #include "ViewFlowDirector.h"
 
 namespace
@@ -32,8 +31,8 @@ void USKKBAbsorbCargoAction::Execute_Implementation(const FViewFlowActionContext
 
 void USKKBBeginRoundAction::Execute_Implementation(const FViewFlowActionContext& Context)
 {
-	if (const ASKKBGameState* GameState = GameStateOf(Context))
+	if (ASKKBGameState* GameState = GameStateOf(Context))
 	{
-		GameState->GetGameRoundClock()->BeginRound();
+		GameState->BeginRound();
 	}
 }

@@ -11,7 +11,6 @@
 #include "Flight/Graphics/FlightGraphicsSettings.h"
 #include "Flight/UI/PauseMenuWidget.h"
 #include "InputAction.h"
-#include "GameRound/GameRoundClockComponent.h"
 #include "InputMappingContext.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipReasons.h"
@@ -225,9 +224,9 @@ void ASKKBPlayerController::QuitRound()
 	{
 		SKKBUISound::Play(this, ESKKBUISound::ViewTransition);
 	}
-	else if (GameState && GameState->GetGameRoundClock())
+	else if (GameState)
 	{
 		// ResetRound left the round waiting; without a view change nothing else starts it.
-		GameState->GetGameRoundClock()->BeginRound();
+		GameState->BeginRound();
 	}
 }

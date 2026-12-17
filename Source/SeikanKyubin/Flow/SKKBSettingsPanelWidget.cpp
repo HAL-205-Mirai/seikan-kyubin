@@ -7,6 +7,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Flight/Graphics/FlightWindowMode.h"
 #include "Flight/Input/FlightInputSettings.h"
+#include "GameRound/SKKBRoundTimeSettings.h"
 #include "UI/Button/SKKBButtonWidget.h"
 #include "UI/Components/SKKBSettingLevelRowWidget.h"
 #include "UI/Components/SKKBSettingRowWidget.h"
@@ -73,6 +74,12 @@ USKKBAudioSettings* USKKBSettingsPanelWidget::GetAudioSettings() const
 	return GameInstance ? GameInstance->GetSubsystem<USKKBAudioSettings>() : nullptr;
 }
 
+USKKBRoundTimeSettings* USKKBSettingsPanelWidget::GetRoundTimeSettings() const
+{
+	const UGameInstance* GameInstance = GetGameInstance();
+	return GameInstance ? GameInstance->GetSubsystem<USKKBRoundTimeSettings>() : nullptr;
+}
+
 bool USKKBSettingsPanelWidget::ReadFullscreen() const
 {
 	return FlightWindowMode::IsFullscreen();
@@ -102,7 +109,7 @@ TArray<UButton*> USKKBSettingsPanelWidget::RowHitsOf(int32 Tab) const
 	switch (Tab)
 	{
 	case 0: return { Row_Fullscreen->GetHit(), Row_Quality->GetHit(), Row_FrameLimit->GetHit(), Row_VSync->GetHit(), Row_MotionBlur->GetHit() };
-	case 1: return { Row_InvertY->GetHit(), Row_Sensitivity->GetHit() };
+	case 1: return { Row_RoundTime->GetHit(), Row_InvertY->GetHit(), Row_Sensitivity->GetHit() };
 	default: return { Row_MasterVolume->GetHit(), Row_BgmVolume->GetHit(), Row_SfxVolume->GetHit() };
 	}
 }
@@ -119,6 +126,7 @@ void USKKBSettingsPanelWidget::NativeConstruct()
 	Row_FrameLimit->OnValueChanged.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleFrameLimitChanged);
 	Row_VSync->OnValueChanged.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleVSyncChanged);
 	Row_MotionBlur->OnValueChanged.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleMotionBlurChanged);
+	Row_RoundTime->OnValueChanged.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleRoundTimeChanged);
 	Row_InvertY->OnValueChanged.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleInvertChanged);
 	Row_Sensitivity->OnValueChanged.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleSensitivityChanged);
 	Row_MasterVolume->OnValueChanged.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleMasterVolumeChanged);
@@ -203,6 +211,10 @@ void USKKBSettingsPanelWidget::ShowCurrentValues()
 		Row_BgmVolume->SetValue(Audio->GetBgmVolume());
 		Row_SfxVolume->SetValue(Audio->GetSfxVolume());
 	}
+	if (const USKKBRoundTimeSettings* RoundTime = GetRoundTimeSettings())
+	{
+		Row_RoundTime->SetSelectedIndex(USKKBRoundTimeSettings::IndexForMinutes(RoundTime->GetMinutes()));
+	}
 	Row_Fullscreen->SetSelectedIndex(ReadFullscreen() ? OnOptionIndex : OffOptionIndex);
 }
 
@@ -250,6 +262,14 @@ void USKKBSettingsPanelWidget::HandleMotionBlurChanged(int32 NewIndex)
 	if (UFlightGraphicsSettings* Graphics = GetGraphicsSettings())
 	{
 		Graphics->SetMotionBlurEnabled(NewIndex == OnOptionIndex);
+	}
+}
+
+void USKKBSettingsPanelWidget::HandleRoundTimeChanged(int32 NewIndex)
+{
+	if (USKKBRoundTimeSettings* RoundTime = GetRoundTimeSettings())
+	{
+		RoundTime->SetMinutes(USKKBRoundTimeSettings::MinutesForIndex(NewIndex));
 	}
 }
 

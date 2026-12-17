@@ -9,7 +9,6 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "GameRound/GameRoundClockComponent.h"
-#include "GameRound/SKKBGameRoundSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Record/SKKBRecordRoundHook.h"
 #include "Record/Tests/SKKBRecordLogCapture.h"
@@ -78,7 +77,7 @@ BEGIN_DEFINE_SPEC(FSKKBRecordRoundHookSpec, "SKKB.Record.RoundHook",
 	{
 		if (UGameRoundClockComponent* RecordClock = RecordRoundClock())
 		{
-			RecordClock->AdvanceForTest(GetDefault<USKKBGameRoundSettings>()->RoundDurationS + 1.f);
+			RecordClock->AdvanceForTest(RecordClock->GetRoundDurationS() + 1.f);
 		}
 	}
 
@@ -218,6 +217,34 @@ void FSKKBRecordRoundHookSpec::Define()
 		TestEqual(TEXT("pending"), RecordBeginPendingCalls, 1);
 		RecordHook->Tick(0.1f);
 		TestEqual(TEXT("one submit"), RecordSubmitCalls, 1);
+	});
+
+	It("clears instead of submitting when the round was not 3 minutes long", [this]()
+	{
+		if (!RecordSpawnPlayWorld())
+		{
+			return;
+		}
+		IConsoleVariable* RecordDuration = IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Round.DurationS"));
+		if (!TestNotNull(TEXT("skkb.Round.DurationS"), RecordDuration))
+		{
+			return;
+		}
+		const float RecordDurationBefore = RecordDuration->GetFloat();
+		for (const float RecordLengthS : { 60.f, 300.f })
+		{
+			RecordGameState->ResetRound();
+			RecordDuration->Set(RecordLengthS, ECVF_SetByCode);
+			RecordRoundClock()->BeginRoundForTest(true, 0.f);
+			RecordHook->Tick(0.1f);
+			const int32 RecordClearCallsBefore = RecordClearCalls;
+			RecordRunRoundToEnd();
+			TestEqual(TEXT("cleared at the end"), RecordClearCalls, RecordClearCallsBefore + 1);
+			RecordHook->Tick(0.1f);
+			TestEqual(TEXT("no pending record"), RecordBeginPendingCalls, 0);
+			TestEqual(TEXT("no submit"), RecordSubmitCalls, 0);
+		}
+		RecordDuration->Set(RecordDurationBefore, ECVF_SetByCode);
 	});
 
 	It("does not submit when the flow was transitioning away at the last tick", [this]()

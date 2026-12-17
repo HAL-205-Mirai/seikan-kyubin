@@ -7,6 +7,7 @@
 #include "Flight/Graphics/FlightGraphicsSettings.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flow/Tests/SKKBSettingsPanelWidgetTestDouble.h"
+#include "GameRound/SKKBRoundTimeSettings.h"
 #include "UI/Button/SKKBButtonWidget.h"
 #include "UI/Components/Tests/SKKBSettingLevelRowWidgetTestDouble.h"
 #include "UI/Components/Tests/SKKBSettingOptionWidgetTestDouble.h"
@@ -122,6 +123,7 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 			TestEqual(TEXT("60 fps"), Panel->Row_FrameLimit->SelectedIndex, 1);
 			TestEqual(TEXT("vsync on"), Panel->Row_VSync->SelectedIndex, USKKBSettingsPanelWidget::OnOptionIndex);
 			TestEqual(TEXT("blur on"), Panel->Row_MotionBlur->SelectedIndex, USKKBSettingsPanelWidget::OnOptionIndex);
+			TestEqual(TEXT("3 minutes"), Panel->Row_RoundTime->SelectedIndex, 1);
 			TestEqual(TEXT("not inverted"), Panel->Row_InvertY->SelectedIndex, USKKBSettingsPanelWidget::OffOptionIndex);
 			TestEqual(TEXT("sensitivity"), Panel->Row_Sensitivity->Value, 5);
 			TestEqual(TEXT("master"), Panel->Row_MasterVolume->Value, 100);
@@ -136,6 +138,7 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 			Panel->GraphicsSettings->SetFrameLimit(0);
 			Panel->GraphicsSettings->SetVSyncEnabled(false);
 			Panel->GraphicsSettings->SetMotionBlurEnabled(false);
+			Panel->RoundTimeSettings->SetMinutes(5);
 			Panel->InputSettings->SetInvertPitch(true);
 			Panel->InputSettings->SetStickSensitivity(8);
 			Panel->AudioSettings->SetMasterVolume(30);
@@ -150,6 +153,7 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 			TestEqual(TEXT("no limit"), Panel->Row_FrameLimit->SelectedIndex, 3);
 			TestEqual(TEXT("vsync off"), Panel->Row_VSync->SelectedIndex, USKKBSettingsPanelWidget::OffOptionIndex);
 			TestEqual(TEXT("blur off"), Panel->Row_MotionBlur->SelectedIndex, USKKBSettingsPanelWidget::OffOptionIndex);
+			TestEqual(TEXT("5 minutes"), Panel->Row_RoundTime->SelectedIndex, 2);
 			TestEqual(TEXT("inverted"), Panel->Row_InvertY->SelectedIndex, USKKBSettingsPanelWidget::OnOptionIndex);
 			TestEqual(TEXT("sensitivity"), Panel->Row_Sensitivity->Value, 8);
 			TestEqual(TEXT("master"), Panel->Row_MasterVolume->Value, 30);
@@ -174,6 +178,8 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 			TestFalse(TEXT("vsync"), Panel->GraphicsSettings->IsVSyncEnabled());
 			PickOption(*Panel, Panel->Row_MotionBlur, USKKBSettingsPanelWidget::OffOptionIndex);
 			TestFalse(TEXT("blur"), Panel->GraphicsSettings->IsMotionBlurEnabled());
+			PickOption(*Panel, Panel->Row_RoundTime, 0);
+			TestEqual(TEXT("round time"), Panel->RoundTimeSettings->GetMinutes(), 1);
 			PickOption(*Panel, Panel->Row_InvertY, USKKBSettingsPanelWidget::OnOptionIndex);
 			TestTrue(TEXT("inverted"), Panel->InputSettings->IsPitchInverted());
 		});
@@ -226,7 +232,7 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 			Panel->RunConstruct();
 			Panel->PressKey(EKeys::Gamepad_RightShoulder);
 			TestEqual(TEXT("RB"), Panel->GetShownTab(), 1);
-			TestTrue(TEXT("first row of the gameplay tab"), Panel->FocusedWidget.Get() == Panel->Row_InvertY->GetHit());
+			TestTrue(TEXT("first row of the gameplay tab"), Panel->FocusedWidget.Get() == Panel->Row_RoundTime->GetHit());
 			Panel->PressKey(EKeys::E);
 			TestEqual(TEXT("E"), Panel->GetShownTab(), 2);
 			Panel->PressKey(EKeys::E);
@@ -303,7 +309,7 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 			TestTrue(TEXT("graphics first"), CustomTarget(TabsHit, EUINavigation::Down) == Panel->Row_Fullscreen->GetHit());
 			TestTrue(TEXT("graphics last"), CustomTarget(BackHit, EUINavigation::Up) == Panel->Row_MotionBlur->GetHit());
 			Panel->PressKey(EKeys::E);
-			TestTrue(TEXT("gameplay first"), CustomTarget(TabsHit, EUINavigation::Down) == Panel->Row_InvertY->GetHit());
+			TestTrue(TEXT("gameplay first"), CustomTarget(TabsHit, EUINavigation::Down) == Panel->Row_RoundTime->GetHit());
 			TestTrue(TEXT("gameplay last"), CustomTarget(BackHit, EUINavigation::Up) == Panel->Row_Sensitivity->GetHit());
 			Panel->PressKey(EKeys::E);
 			TestTrue(TEXT("audio first"), CustomTarget(TabsHit, EUINavigation::Down) == Panel->Row_MasterVolume->GetHit());
@@ -322,7 +328,8 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 			}
 			TestTrue(TEXT("first row up to the tabs"), Rule(Graphics[0], EUINavigation::Up).Widget.Get() == Panel->Row_Tabs->GetHit());
 			TestTrue(TEXT("last row down to Back"), Rule(Graphics[4], EUINavigation::Down).Widget.Get() == Panel->Btn_Back->GetHit());
-			TestTrue(TEXT("gameplay: first up to the tabs"), Rule(Panel->Row_InvertY->GetHit(), EUINavigation::Up).Widget.Get() == Panel->Row_Tabs->GetHit());
+			TestTrue(TEXT("gameplay: first up to the tabs"), Rule(Panel->Row_RoundTime->GetHit(), EUINavigation::Up).Widget.Get() == Panel->Row_Tabs->GetHit());
+			TestTrue(TEXT("gameplay: round time down to the inversion"), Rule(Panel->Row_RoundTime->GetHit(), EUINavigation::Down).Widget.Get() == Panel->Row_InvertY->GetHit());
 			TestTrue(TEXT("gameplay: last down to Back"), Rule(Panel->Row_Sensitivity->GetHit(), EUINavigation::Down).Widget.Get() == Panel->Btn_Back->GetHit());
 			TestTrue(TEXT("audio: middle down"), Rule(Panel->Row_BgmVolume->GetHit(), EUINavigation::Down).Widget.Get() == Panel->Row_SfxVolume->GetHit());
 		});

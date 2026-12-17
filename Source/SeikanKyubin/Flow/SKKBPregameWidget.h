@@ -7,9 +7,10 @@
 class UFlightInputSettings;
 class USKKBButtonWidget;
 class USKKBHeroButtonWidget;
+class USKKBRoundTimeSettings;
 class USKKBSettingRowWidget;
 
-/** The screen logic of the pregame: navigation between the Y-axis row, Start and Back, the two actions and the saved inversion. */
+/** The screen logic of the pregame: navigation between the two setting rows, Start and Back, the two actions and the saved settings. */
 UCLASS(Abstract)
 class SEIKANKYUBIN_API USKKBPregameWidget : public USKKBFlowViewWidget
 {
@@ -38,6 +39,10 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Pregame", meta=(BindWidget))
 	TObjectPtr<USKKBButtonWidget> Btn_Back;
 
+	/** Its options are USKKBRoundTimeSettings::MinuteOptions. */
+	UPROPERTY(BlueprintReadOnly, Category="Pregame", meta=(BindWidget))
+	TObjectPtr<USKKBSettingRowWidget> Row_RoundTime;
+
 	UPROPERTY(BlueprintReadOnly, Category="Pregame", meta=(BindWidget))
 	TObjectPtr<USKKBSettingRowWidget> Row_InvertY;
 
@@ -58,6 +63,9 @@ protected:
 	/** The saved settings of the owning player; null without a local player or its subsystem. */
 	virtual UFlightInputSettings* GetInputSettings() const;
 
+	/** The saved round time of the game instance; null without one. */
+	virtual USKKBRoundTimeSettings* GetRoundTimeSettings() const;
+
 	virtual void NativeConstruct() override;
 
 	/** Goes to the action view. */
@@ -68,10 +76,14 @@ protected:
 	UFUNCTION()
 	void HandleBackClicked();
 
+	/** Saves the round time the player chose; the round that Start begins reads it. */
+	UFUNCTION()
+	void HandleRoundTimeChanged(int32 NewIndex);
+
 	/** Saves the inversion the player chose. */
 	UFUNCTION()
 	void HandleInvertChanged(int32 NewIndex);
 
 private:
-	void ShowSavedInversion();
+	void ShowSavedSettings();
 };

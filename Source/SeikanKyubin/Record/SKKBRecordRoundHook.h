@@ -22,7 +22,8 @@ struct FSKKBRecordRoundSink
 };
 
 /**
- * Submits the round's play when the round clock ends, unless the view flow already skipped away from the round view.
+ * Submits the round's play when the round clock ends, unless the view flow already skipped away from the round view or
+ * the round was not 3 minutes long.
  * A world subsystem: it exists in game and PIE worlds, ticks itself, and follows the game state's round clock, so a
  * replaced game state gets a fresh subscription. The game instance's record subsystem receives the play; a test world
  * without a game instance makes the default sink do nothing.
@@ -58,7 +59,7 @@ private:
 	/** Unsubscribes from the round clock, if subscribed. */
 	void UnsubscribeFromRoundClock();
 
-	/** The round clock's OnRoundEnded: begins the pending record when the sampled view allows the submission. */
+	/** The round clock's OnRoundEnded: begins the pending record when the sampled view and the round's length allow the submission. */
 	void HandleRoundEnded();
 
 	/** The tick after a round end: submits the play, or clears it when the round cannot be submitted. */

@@ -5,6 +5,7 @@
 #include "EngineUtils.h"
 #include "Flight/Game/SKKBGameState.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "GameRound/SKKBRoundTimeSettings.h"
 #include "Record/SKKBRecordProtocol.h"
 #include "Record/SKKBRecordSettings.h"
 #include "Record/SKKBRecordSubsystem.h"
@@ -12,6 +13,12 @@
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
 #include "ViewFlowDirector.h"
+
+namespace
+{
+	/** The ranking compares rounds of one length only. */
+	constexpr float RankedRoundDurationS = USKKBRoundTimeSettings::DefaultDurationS;
+}
 
 bool USKKBRecordRoundHook::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
@@ -136,6 +143,15 @@ void USKKBRecordRoundHook::HandleRoundEnded()
 				TEXT("Round end: the flow showed view '%s' (transitioning), not '%s'; the play was not submitted."),
 				*SampledViewName.ToString(), *RoundViewName.ToString());
 		}
+		return;
+	}
+
+	const float RecordDurationS = RoundClock.IsValid() ? RoundClock->GetRoundDurationS() : 0.f;
+	if (!FMath::IsNearlyEqual(RecordDurationS, RankedRoundDurationS))
+	{
+		Sink.Clear();
+		UE_LOG(LogSKKBRecord, Log, TEXT("Round end: the round was %.0f s long, not %.0f s; the play was not submitted."),
+			RecordDurationS, RankedRoundDurationS);
 		return;
 	}
 
