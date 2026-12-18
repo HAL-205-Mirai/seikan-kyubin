@@ -18,6 +18,8 @@ enum class ESKKBAttachPoint : uint8
 	WingTipRight,
 	/** The centre of the held cargo ring. On the visual root: the ring follows the model's bank and extra pitch. */
 	CargoRing,
+	/** The nozzle exit's centre, for the exhaust (#74). On the visual root; re-nudge after a ModelRadiusM change, like the wing tips. */
+	ExhaustNozzle,
 
 	Count UMETA(Hidden)
 };

@@ -74,6 +74,81 @@ namespace
 		{ TEXT("GlowNoseLensIntensity"), TEXT("Effects"), TEXT("Glow") },
 		{ TEXT("GlowCanopyIntensity"), TEXT("Effects"), TEXT("Glow") },
 		{ TEXT("GlowFeedBallIntensity"), TEXT("Effects"), TEXT("Glow") },
+		// The exhaust flame (#74), in declaration order: the ramps and timings, the roll rate, the shape, the
+		// colours, then the nozzle glow, the thruster and the light. They all go into Effects' Exhaust subgroup.
+		{ TEXT("ExhaustThrottleRiseRate"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrottleFallRate"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerRampS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpFadeS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpCycleS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpMinSpeedMs"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustRerollHz"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLengthFull"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustCentralLenMult"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerLenMult"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerFlareMult"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFlareSlope"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustNormalFlareMult"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustRootThick"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMinTipThick"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustShortFrac"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustMidFrac"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustSpikeBoost"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThickWhiteThresh"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTeethAmp"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustEdgeSoftness"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTailOpacity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustRootGlow"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("bExhaustBurnerSparkles"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLowEndThrottle"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFullThrottle"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpBandFreq"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustWarpSaturation"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLowCoreColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLowTeethColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLowDeepColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFullCoreColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFullTeethColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustFullDeepColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerCoreColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerTeethColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustBurnerDeepColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustNozzleGlowStrength"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustNozzleGlowRadius"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterIdleColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterIdleIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterBurnerIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterPreheatColour"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterPreheatIntensityMin"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterPreheatIntensityMax"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustThrusterPreheatPeriodS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLightIntensity"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustLightRadius"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTurnBendMaxDeg"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTurnBendFullRateDegS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("ExhaustTurnBendLagS"), TEXT("Effects"), TEXT("Exhaust") },
+		{ TEXT("DriftBoostBlueBodyColour"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostBlueEdgeColour"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostYellowBodyColour"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostYellowEdgeColour"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostRedBodyColour"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostRedEdgeColour"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostFlashStrength"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostBurstScale"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostBurstPeakS"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostBurstDecayS"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostCameraPullbackM"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftBoostRefractionPx"), TEXT("Effects"), TEXT("DriftBoost") },
+		{ TEXT("DriftChargeBlueColour"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeYellowColour"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeRedColour"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeShellDiameter"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeAirflowOpacity"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeExplosionStrength"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeIntakeOpacity"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeHullFlashStrength"), TEXT("Effects"), TEXT("DriftCharge") },
+		{ TEXT("DriftChargeHullFlashPeriodS"), TEXT("Effects"), TEXT("DriftCharge") },
 	};
 
 	/** Every field of FFlightControlParams, in the groups the layout puts it in. */
@@ -85,13 +160,15 @@ namespace
 		{ TEXT("AfterburnerMultiplier"), TEXT("FlightAndCamera"), TEXT("Speed") },
 		{ TEXT("AlignGain"), TEXT("FlightAndCamera"), TEXT("Speed") },
 		{ TEXT("ContactGripLossSeconds"), TEXT("FlightAndCamera"), TEXT("Speed") },
-		{ TEXT("DriftTurnMultiplier"), TEXT("FlightAndCamera"), TEXT("Drift") },
-		{ TEXT("DriftSteerRate"), TEXT("FlightAndCamera"), TEXT("Drift") },
-		{ TEXT("DriftAlignGain"), TEXT("FlightAndCamera"), TEXT("Drift") },
 		{ TEXT("DriftSecondsPerLevel"), TEXT("FlightAndCamera"), TEXT("Drift") },
 		{ TEXT("DriftMinSpeed"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftHoldSpeed"), TEXT("FlightAndCamera"), TEXT("Drift") },
 		{ TEXT("DriftMaxSpeed"), TEXT("FlightAndCamera"), TEXT("Drift") },
-		{ TEXT("DriftMinSlip"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftAngleDeg"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftArcRateNeutral"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftArcRateTight"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftArcRateWide"), TEXT("FlightAndCamera"), TEXT("Drift") },
+		{ TEXT("DriftSwitchSeconds"), TEXT("FlightAndCamera"), TEXT("Drift") },
 		{ TEXT("DriftBoostSeconds"), TEXT("FlightAndCamera"), TEXT("Drift") },
 		{ TEXT("DriftBoostAccel"), TEXT("FlightAndCamera"), TEXT("Drift") },
 		{ TEXT("DriftBoostSpeed"), TEXT("FlightAndCamera"), TEXT("Drift") },
@@ -526,6 +603,9 @@ void FSKKBTuningLayoutSpec::Define()
 		Check(TEXT("DustWidthM"), NAME_None, TEXT("Effects"), TEXT("SpeedLines"));
 		Check(TEXT("SparkleValue"), NAME_None, TEXT("Effects"), TEXT("Other"));
 		Check(TEXT("GlowTestValue"), NAME_None, TEXT("Effects"), TEXT("Glow"));
+		Check(TEXT("ExhaustTestValue"), NAME_None, TEXT("Effects"), TEXT("Exhaust"));
+		Check(TEXT("DriftBoostTestValue"), NAME_None, TEXT("Effects"), TEXT("DriftBoost"));
+		Check(TEXT("DriftChargeTestValue"), NAME_None, TEXT("Effects"), TEXT("DriftCharge"));
 		Check(TEXT("WingSwingTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("WingSwing"));
 		Check(TEXT("DishTestValue"), NAME_None, TEXT("ModelMotion"), TEXT("Radar"));
 		Check(TEXT("ModelMotionUnlistedValue"), NAME_None, TEXT("ModelMotion"), TEXT("Other"));
@@ -551,7 +631,8 @@ void FSKKBTuningLayoutSpec::Define()
 		const TArrayView<const FName> EffectsSubgroups =
 			SKKBTuningLayout::GetShipSubgroups(SKKBTuningLayout::EffectsCategory);
 		const FName ExpectedEffectsSubgroups[] = {
-			FName(TEXT("Trail")), FName(TEXT("SpeedLines")), FName(TEXT("Glow"))
+			FName(TEXT("Trail")), FName(TEXT("SpeedLines")), FName(TEXT("Glow")), FName(TEXT("Exhaust")),
+			FName(TEXT("DriftBoost")), FName(TEXT("DriftCharge"))
 		};
 		TestEqual(TEXT("the Effects subgroup count"), EffectsSubgroups.Num(),
 			static_cast<int32>(UE_ARRAY_COUNT(ExpectedEffectsSubgroups)));
@@ -785,6 +866,19 @@ void FSKKBTuningLayoutSpec::Define()
 		CheckField(TEXT("GlowNoseLensIntensity"), TEXT("Effects"), TEXT("Glow"));
 		CheckField(TEXT("GlowCanopyIntensity"), TEXT("Effects"), TEXT("Glow"));
 		CheckField(TEXT("GlowFeedBallIntensity"), TEXT("Effects"), TEXT("Glow"));
+
+		// The exhaust flame's rows go into Effects' Exhaust subgroup, after Glow.
+		CheckField(TEXT("ExhaustLengthFull"), TEXT("Effects"), TEXT("Exhaust"));
+		CheckField(TEXT("ExhaustLowCoreColour"), TEXT("Effects"), TEXT("Exhaust"));
+		CheckField(TEXT("bExhaustBurnerSparkles"), TEXT("Effects"), TEXT("Exhaust"));
+
+		// The drift boost's tint rows go into Effects' Drift Boost subgroup, after Exhaust.
+		CheckField(TEXT("DriftBoostBlueBodyColour"), TEXT("Effects"), TEXT("DriftBoost"));
+		CheckField(TEXT("DriftBoostFlashStrength"), TEXT("Effects"), TEXT("DriftBoost"));
+
+		// The drift charge's rows go into Effects' Drift Charge subgroup, after Drift Boost.
+		CheckField(TEXT("DriftChargeBlueColour"), TEXT("Effects"), TEXT("DriftCharge"));
+		CheckField(TEXT("DriftChargeAirflowOpacity"), TEXT("Effects"), TEXT("DriftCharge"));
 	});
 
 	It("keeps the Combo category when a field's original Category is Combo", [this]()

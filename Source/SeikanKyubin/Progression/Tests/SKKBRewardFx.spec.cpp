@@ -301,6 +301,60 @@ void FSKKBRewardFxSpec::Define()
 			}
 			TestEqual(TEXT("dark before the arrival"), SKKBRewardFx::HullGlowAt(ArrivalS - Frame, ArrivalS, false, Ship).Rim, 0.f);
 		});
+
+		It("flashes in the original flash gold unless a source names a colour", [this]()
+		{
+			const SKKBRewardFx::FHullGlow Plain;
+			TestTrue(TEXT("the default is the flash gold"), Plain.FlashColour.Equals(SKKBRewardFx::HullFlashGold, 1e-5f));
+			TestTrue(TEXT("the flash gold is the colour the material's flash had"), SKKBRewardFx::HullFlashGold.Equals(FLinearColor(1.f, 0.539f, 0.041f), 1e-5f));
+			TestTrue(TEXT("the reward's flash is the flash gold"), SKKBRewardFx::HullGlowAt(Frame, 0.3f, false, Ship).FlashColour.Equals(SKKBRewardFx::HullFlashGold, 1e-5f));
+			const SKKBRewardFx::FHullGlow Merged = SKKBRewardFx::MergeHullGlows({});
+			TestEqual(TEXT("nothing lit: rim"), Merged.Rim, 0.f);
+			TestEqual(TEXT("nothing lit: flash"), Merged.Flash, 0.f);
+			TestTrue(TEXT("nothing lit: flash gold"), Merged.FlashColour.Equals(SKKBRewardFx::HullFlashGold, 1e-5f));
+		});
+
+		It("merges the sources: the largest rim and flash, and the colour of the source that flashes most", [this]()
+		{
+			const FLinearColor Blue(0.f, 0.f, 1.f);
+			const FLinearColor Red(1.f, 0.f, 0.f);
+			const SKKBRewardFx::FHullGlow Sources[] = {
+				{ 0.9f, 0.2f, FLinearColor::Green },
+				{ 0.1f, 0.7f, Blue },
+				{ 0.4f, 0.3f, Red },
+			};
+			const SKKBRewardFx::FHullGlow Merged = SKKBRewardFx::MergeHullGlows(Sources);
+			TestEqual(TEXT("the largest rim"), Merged.Rim, 0.9f);
+			TestEqual(TEXT("the largest flash"), Merged.Flash, 0.7f);
+			TestTrue(TEXT("the strongest flash is blue, not the strongest rim"), Merged.FlashColour.Equals(Blue, 1e-5f));
+		});
+
+		It("keeps the flash gold when no source flashes, and the first source wins a tie", [this]()
+		{
+			const FLinearColor Blue(0.f, 0.f, 1.f);
+			const SKKBRewardFx::FHullGlow RimOnly[] = {
+				{ 0.2f, 0.f, FLinearColor::Green },
+				{ 0.6f, 0.f, Blue },
+			};
+			TestTrue(TEXT("a rim names no colour"), SKKBRewardFx::MergeHullGlows(RimOnly).FlashColour.Equals(SKKBRewardFx::HullFlashGold, 1e-5f));
+			const SKKBRewardFx::FHullGlow Tie[] = {
+				{ 0.f, 0.5f, Blue },
+				{ 0.f, 0.5f, FLinearColor::Green },
+			};
+			TestTrue(TEXT("a tie keeps the first"), SKKBRewardFx::MergeHullGlows(Tie).FlashColour.Equals(Blue, 1e-5f));
+			const SKKBRewardFx::FHullGlow FlashBeatsRim[] = {
+				{ 5.f, 0.f, FLinearColor::Green },
+				{ 0.f, 0.01f, Blue },
+			};
+			TestTrue(TEXT("a flash beats a larger rim"), SKKBRewardFx::MergeHullGlows(FlashBeatsRim).FlashColour.Equals(Blue, 1e-5f));
+		});
+
+		It("reads the flash colour from three indices after the rim and the flash", [this]()
+		{
+			TestEqual(TEXT("rim"), SKKBRewardFx::HullRimDataIndex, 0);
+			TestEqual(TEXT("flash"), SKKBRewardFx::HullFlashDataIndex, 1);
+			TestEqual(TEXT("red at 2, green at 3, blue at 4"), SKKBRewardFx::HullFlashColourDataIndex, 2);
+		});
 	});
 
 	Describe("the pop", [this]()
@@ -453,6 +507,11 @@ void FSKKBRewardFxSpec::Define()
 				if (TestNotNull(FString::Printf(TEXT("part %d"), Index), Part))
 				{
 					TestTrue(FString::Printf(TEXT("part %d rim lit"), Index), DataAt(*Part, SKKBRewardFx::HullRimDataIndex) > 0.f);
+					for (int32 Channel = 0; Channel < 3; ++Channel)
+					{
+						TestEqual(FString::Printf(TEXT("part %d flash gold channel %d"), Index, Channel),
+							DataAt(*Part, SKKBRewardFx::HullFlashColourDataIndex + Channel), SKKBRewardFx::HullFlashGold.Component(Channel), 1e-5f);
+					}
 				}
 			}
 			Fx->StopAll();
@@ -492,6 +551,37 @@ void FSKKBRewardFxSpec::Define()
 			TestEqual(TEXT("the stop clears only the reward's glow"), RimOf(), 0.0001f);
 			PlayerShip->SetHullGlow(TEXT("Dimmer"), {});
 			TestEqual(TEXT("dark"), RimOf(), 0.f);
+		});
+
+		It("colours the flash by the source that flashes most, leaves it gold for a rim, and goes back to gold when it ends", [this]()
+		{
+			ASKKBShipPawn* PlayerShip = SpawnPlayerShipBesidePlanet();
+			if (!PlayUntilTheOrbArrives())
+			{
+				return;
+			}
+			Fx->Advance(Frame);
+			const auto ColourOf = [PlayerShip](const ESKKBShipPart Part)
+			{
+				const TArray<float>& Data = PlayerShip->GetPartComponent(Part)->GetCustomPrimitiveData().Data;
+				const int32 First = SKKBRewardFx::HullFlashColourDataIndex;
+				return Data.IsValidIndex(First + 2) ? FLinearColor(Data[First], Data[First + 1], Data[First + 2]) : FLinearColor(-1.f, -1.f, -1.f);
+			};
+			const FLinearColor Blue(0.f, 0.f, 1.f);
+			PlayerShip->SetHullGlow(TEXT("BlueRim"), { 50.f, 0.f, Blue });
+			TestTrue(TEXT("a rim does not recolour the flash"), ColourOf(ESKKBShipPart::Hull).Equals(SKKBRewardFx::HullFlashGold, 1e-5f));
+			PlayerShip->SetHullGlow(TEXT("BlueRim"), {});
+			PlayerShip->SetHullGlow(TEXT("Blue"), { 0.f, 5.f, Blue });
+			for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+			{
+				TestTrue(FString::Printf(TEXT("part %d is blue"), Index), ColourOf(static_cast<ESKKBShipPart>(Index)).Equals(Blue, 1e-5f));
+			}
+			PlayerShip->SetHullGlow(TEXT("Blue"), {});
+			for (int32 Index = 0; Index < static_cast<int32>(ESKKBShipPart::Count); ++Index)
+			{
+				TestTrue(FString::Printf(TEXT("part %d is flash gold again"), Index),
+					ColourOf(static_cast<ESKKBShipPart>(Index)).Equals(SKKBRewardFx::HullFlashGold, 1e-5f));
+			}
 		});
 
 		It("gives the ship effect the camera in the effect's own frame and the pixel scale", [this]()

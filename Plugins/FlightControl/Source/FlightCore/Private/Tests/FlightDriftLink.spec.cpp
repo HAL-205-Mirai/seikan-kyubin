@@ -441,6 +441,42 @@ void FFlightDriftLinkSpec::Define()
 		TestEqual(TEXT("transitions played"), Rep.SeenTransitions, 2);
 		TestEqual(TEXT("boosts played"), Rep.SeenBoosts, 1);
 	});
+
+	It("keeps the latest slide of its generation, plays no event for a switch of sides and clears it with a reset", [this]()
+	{
+		FFlightDriftState S;
+		uint32 StateGen = 0;
+		FFlightDriftSnapshot Snap;
+		FFlightDriftReporter Rep;
+		TArray<FFlightDriftEvent> Events;
+
+		S.bDrifting = true;
+		S.Direction = 1;
+		S.DriftTransitions = 1;
+		S.Slide = 0.5f;
+		FlightDriftLink::EndStep(S, StateGen, Snap);
+		Rep.Collect(Snap, Events);
+		TestEqual(TEXT("drift start"), Events.Num(), 1);
+		TestEqual(TEXT("slide to the right"), Rep.Slide, 0.5f);
+
+		// The sides switch: the slide passes 0 and goes negative, and the transition count stays.
+		S.Direction = -1;
+		S.Slide = -0.25f;
+		FlightDriftLink::EndStep(S, StateGen, Snap);
+		Rep.Collect(Snap, Events);
+		TestEqual(TEXT("no event for the switch"), Events.Num(), 1);
+		TestEqual(TEXT("slide to the left"), Rep.Slide, -0.25f);
+
+		// A snapshot of another generation changes nothing.
+		FFlightDriftSnapshot Stale = Snap;
+		Stale.Generation = 7;
+		Stale.State.Slide = 0.9f;
+		Rep.Collect(Stale, Events);
+		TestEqual(TEXT("the other generation's slide is ignored"), Rep.Slide, -0.25f);
+
+		Rep.Reset(1);
+		TestEqual(TEXT("the reset clears the slide"), Rep.Slide, 0.f);
+	});
 }
 
 #endif

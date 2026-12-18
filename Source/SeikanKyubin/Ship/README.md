@@ -39,9 +39,10 @@ The ship also carries the score and combo system: `GetScoreComponent()` returns 
 - `GetDistanceToSystemCentreM()` — the distance from the ship to the nearest stellar system's centre in metres: the
   closest `AStellarSystemActor` (`GetNearestStellarSystem()`), or the world origin in a level without one. Intended
   for the HUD's RAD readout (#7; whether #7's "height" means this is still open).
-- The handbrake and the drift: `bHandbrake` is the handbrake held, `bDrifting` says the ship is drifting (its speed
-  and slip are past the drift thresholds) and `DriftCharge` is the boost charge a released handbrake grants (0–1, in
-  three levels of `DriftSecondsPerLevel`, 1 s, each; a boost needs level 1 and the throttle held); `SlipDeg` is the
+- The handbrake and the drift: `bHandbrake` is the handbrake held, `bDrifting` says the ship is in the drift mode (the
+  handbrake is held and the stick has picked a side), `DriftSlide` is the side it slides to (-1 to 1, + = right,
+  passing 0 during a side switch) and `DriftCharge` is the boost charge a released handbrake grants (0–1, in
+  three levels of `DriftSecondsPerLevel`, 1 s, each; a boost needs level 1, with or without the throttle); `SlipDeg` is the
   angle between the
   velocity and the nose; `BoostRemaining` (s) and `BoostPower` (0–1) describe the running release boost;
   `CameraRollDeg` is the camera's roll, + = the camera's right side down, the way `VisualRollDeg` is the model's.
@@ -75,9 +76,8 @@ The plugin's hooks, used as they are:
 - `OnDriftBoost(int32 Level)` — releasing the handbrake granted a release boost, with its charge level (1–3). It fires
   once for that boost, even when the boost began and ended within the same frame.
 - `SuspendGrip(Seconds)` — asks the flight to do without grip for at least `Seconds`: while the wait lasts, the
-  grip pulls stop (`AlignGain`, `DriftAlignGain`, and the backward split's sideways turn), and the velocity keeps its
-  outgoing heading — except that a held handbrake's own slide steering keeps working during the wait and still
-  bends the path toward the nose. It shares the impact's own timer: the two merge into one wait, the
+  grip pulls stop (`AlignGain` and the backward split's sideways turn), and the velocity keeps its outgoing heading,
+  also in a drift: the drift stays on, its charge pauses, and the slide is formed again when the wait ends. It shares the impact's own timer: the two merge into one wait, the
   larger wins (an impact asks for `ContactGripLossSeconds`); passing time shortens it, and `ResetTo` clears it (both
   the waiting request and the running wait). Call it for gameplay knock-backs and bounce-offs so the ship keeps its
   outgoing velocity.
@@ -203,8 +203,10 @@ failure you did not mean.
 - **Size** — `ModelRadiusM`, `ModelYawDeg`, `CollisionRadiusM`.
 - **Flight and Camera** — the plugin's `Control.*` values, in the subgroups Speed, Turning, Drift, Visual Tilt and
   Camera.
-- **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`), and the
-  scout's glow in Glow (`Glow*`).
+- **Effects** — the speed effects, in Trail (the wing tip trails, `Trail*`) and Speed Lines (`Dust*`), the
+  scout's glow in Glow (`Glow*`), the exhaust in Exhaust (`Exhaust*`): the flame's shape, its ramps, the
+  colours, the nozzle glow, the burner sparkles, the light and the thruster plate's brightness; the released boost in
+  Drift Boost (`DriftBoost*`) and the charge around the ship in Drift Charge (`DriftCharge*`).
 - **Part Motion** — the scout model's own motion: the wings' swing (`WingSwing*`) and the radar (`Dish*`).
 - **Body** — the plugin's `Body.*` values, in the subgroups Frame, Input, Camera Probe and Contact, and the
   planet and star contact's five numbers (`Planet*`) in Planet Collision.
@@ -218,10 +220,13 @@ In a game world, a ship with an empty `Tuning` (a pure C++ ship) flies the `USKK
 warns once in PIE. A plain `UFlightControlTuning` asset, the plugin's own class, is flown for `Body` and `Control`
 while the size (and, later, the effects) stay the class defaults; the ship warns once about that too.
 
-The drift values are the prototype's (decision 2 of #3): `DriftMinSpeed` 8, `DriftMaxSpeed` 40, `DriftBoostAccel`
-180 and `DriftBoostSpeed` 120. With the ship's 60 m/s top speed the plugin's ×2 defaults would be wrong: the drift
-speed cap would sit above it, so entering a drift would speed the ship up. They are ordinary `Control.*` values,
-so a PIE edit reaches them like any other, e.g. `skkb.Tune DriftMaxSpeed 45`.
+The drift values are `DriftMinSpeed` 8, `DriftHoldSpeed` 30, `DriftMaxSpeed` 40, `DriftBoostAccel` 180 and
+`DriftBoostSpeed` 120 (all but `DriftHoldSpeed` are the prototype's, decision 2 of #3). The handbrake alone holds 30 m/s
+and the handbrake with the full throttle holds 40 m/s. With the ship's 60 m/s top speed the plugin's defaults (hold 60,
+max 80) would be wrong: the drift speed would sit at or above it, so entering a drift would speed the ship up. The
+slide angle, the arc rates and the switch time keep the plugin's defaults (`DriftAngleDeg` 35, `DriftArcRateTight`
+60, `DriftArcRateNeutral` 35, `DriftArcRateWide` 15 and `DriftSwitchSeconds` 0.7). They are ordinary `Control.*`
+values, so a PIE edit reaches them like any other, e.g. `skkb.Tune DriftMaxSpeed 45`.
 
 The chase camera frames the ship by speed: at rest 11 m and 100° (measured wingspan 15.8% of screen width at 16:9),
 at cruise 60 m/s 12 m and 110° (12.1%), at afterburner 100 m/s 13 m and 120° (9.3%), and at the 432 m/s star gate key
@@ -400,6 +405,64 @@ the material instances' own preview intensity, and a ship placed in a map is lit
 Judge the colours and glow in PIE. The instances are C++-only today: `Glow->GetGlowMaterial(SlotName)` returns a
 slot's material instance (it is not a `UFUNCTION`), for future glow work.
 
+**The thruster in play is the exhaust's.** On a ship whose hull has the `M_Thruster` slot, the exhaust component
+(`USKKBExhaustFlameComponent`) takes the thruster slot over after `ApplyShipTuning`: its `Intensity` follows the
+flame's throttle and burner levels from `ExhaustThrusterIdleIntensity` through `GlowThrusterIntensity` to
+`ExhaustThrusterBurnerIntensity`, and its `Color` fades from `ExhaustThrusterIdleColour` to the active flame colour.
+At full rest (throttle, burner and warp all exactly 0) it shows the preheat instead: `ExhaustThrusterPreheatColour`,
+pulsing between `ExhaustThrusterPreheatIntensityMin` and `ExhaustThrusterPreheatIntensityMax` once every
+`ExhaustThrusterPreheatPeriodS`.
+So for that slot the colour does not live on the material instance while the ship plays; the other three glow slots
+keep theirs.
+
+**Exhaust.** Every SKKB ship carries the component, but it makes parts only on a hull whose mesh has the
+`M_Thruster` slot (the scout). It hangs one hidden bounds sphere on `ExhaustNozzle` and builds the 13 flame pieces,
+the recessed root glow, one nozzle glow, five burner sparkles and one point light under it; the pieces move every
+frame, the sparkles re-roll at `ExhaustRerollHz`, and the materials take their live values every frame. A hull without the slot (the engine-cube
+fallback) gets no parts and no log, and a live hull swap to one hides everything until a hull with the slot returns.
+The flame is visual only: no collision and no shadows, and the light lights only the ship's model (channel 1).
+The flame bends toward the inside of a turn by up to `ExhaustTurnBendMaxDeg`, reaching full bend at `ExhaustTurnBendFullRateDegS`.
+Each tongue of the flame is born, travels, forks and fades over 13/60 s, on a clock that runs in seconds, so the
+motion does not depend on the frame rate. Only the burner sparkles change at `ExhaustRerollHz` (30 Hz).
+The drive keeps two burner levels: `Burner` (the afterburner or a drift boost) drives the length, flare, brightness, sparkles
+and light, and `AfterburnerMix` (the afterburner alone, same ramp `ExhaustBurnerRampS`) picks the colours. Each colour family goes
+linearly from low to full by the throttle (or `AfterburnerMix`, whichever is higher), then through white to the burner colours as
+`AfterburnerMix` rises. A drift boost takes its colours from its level instead (see Drift boost below). In normal flight the outer pieces' flare is multiplied by
+`ExhaustNormalFlareMult` (0.75); the factor returns to 1 as `Burner` or the warp rainbow comes in.
+Debug: `skkb.Exhaust.Hold <step> <throttle> <burner> <afterburnerMix> <warpMix> <warpPhase> <motionTimeS> | off`, `skkb.Exhaust.CaptureParts <mask>`
+and `skkb.Exhaust.Coverage 1|0` (non-shipping).
+`SKKB.Ship.Exhaust.*` pins the geometry, the colours and the material names.
+The design and plan are `unreal-proj-docs/seikan-kyubin/work/2026-11-18-issue74-exhaust-flame/2026-12-11-issue74-exhaust-flame-h-design.md`
+and `unreal-proj-docs/seikan-kyubin/work/2026-11-18-issue74-exhaust-flame/2026-12-11-issue74-exhaust-flame-h.md`.
+How to reimport the display LUT or edit the four materials safely is in
+`unreal-proj-docs/seikan-kyubin/work/2026-11-18-issue74-exhaust-flame/2026-12-13-issue74-exhaust-assets-recipe.md`.
+
+**Drift charge and drift boost.** Both show a gameplay value and change none. The colour is the level:
+
+| Level | While it charges | Completing the next level | Releasing at this level |
+|---|---|---|---|
+| 0 | blue | blue explosion | nothing |
+| 1 | yellow | yellow explosion | blue explosion and boost |
+| 2 | red | red explosion | yellow-to-red boost, yellow explosion |
+| 3 | rainbow | - | rainbow explosion and boost |
+
+- *Drift charge* (`USKKBDriftChargeComponent`, rules in `SKKBDriftCharge`, shards in `SKKBDriftShards`) shows exactly while the ship
+  drifts, with no throttle needed: a sphere lit on the windward side, shards that fly in, and a one-frame hull flash every
+  `DriftChargeHullFlashPeriodS`. It fades in 0.1 s when the drift stops.
+  The windward side is the side the ship slides toward (left for a drift to the right), derived from `DriftSlide` and the
+  camera's right, not from the velocity; in a side switch the airflow crosses the middle continuously. It keeps its last
+  side while the sphere fades or explodes.
+  An explosion lasts 8 frames at 60 fps; a release hides the sphere at once. The hull
+  flash goes through `ASKKBShipPawn::SetHullGlow`, where the strongest flash picks the colour.
+- *Drift boost* (`USKKBDriftBoostComponent`, rules in `SKKBDriftBoost`) starts on `OnDriftBoost` only. The flame tint
+  stays while the boost accelerates the ship; the nozzle burst plays 17 frames. Levels 2 and 3 also pull the camera back
+  (up to `DriftBoostCameraPullbackM`) and refract the background behind the nozzle. The expressway's warp ends all of it.
+- Both run in game time, so a pause stops them, and a relocation clears them.
+
+Debug (non-shipping): `skkb.DriftBoost.Hold <level 1-3> <ageFrames> | off` and
+`skkb.DriftCharge.Hold <level 0-3> <clockFrames> <side -1|1> [<explosionLevel 1-3> <explosionFrame> <release 0|1>] | off`.
+`SKKB.Ship.Exhaust.DriftBoost`, `SKKB.Ship.Exhaust.DriftBurst` and `SKKB.Ship.DriftCharge` pin the rules and the assets.
+
 **Surface materials.** Every other slot uses an instance of `M_SKKBScoutSurface`. The model carries no colour: the base
 colour is the instance's `Tint` alone (the meshes keep their vertex colours, unused), and `Metallic`, `Roughness` and
 `Specular` are per instance. A child instance inherits its parent's surface values and sets its own `Tint`:
@@ -455,9 +518,15 @@ Content Browser の検索でアセット名を入力すると開けます。数�
 
 ### 項目の並び
 
-- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。機体（Body）は、機体基準（Frame）、入力（Input）、カメラの衝突判定（Camera Probe）、接触（Contact）、惑星衝突（Planet Collision）に分かれます。
+- 船のアセットは、上から **サイズ（Size）→ 飛行とカメラ（Flight and Camera）→ エフェクト（Effects）→ パーツの動き（Part Motion）→ 機体（Body）** の順です。エフェクトは、翼端の軌跡（Trail）、スピードライン（Speed Lines）、発光（Glow）、噴射（Exhaust）、ドリフトブースト（Drift Boost）、ドリフトチャージ（Drift Charge）に分かれます。パーツの動きは、翼（Wings）とレーダー（Radar）に分かれます。機体（Body）は、機体基準（Frame）、入力（Input）、カメラの衝突判定（Camera Probe）、接触（Contact）、惑星衝突（Planet Collision）に分かれます。
 - 惑星衝突（Planet Collision）は、惑星や恒星にぶつかったときの跳ね返りと滑りの5項目です（バウンス係数、表面速度保持率、バウンス最低速度、バウンス最大速度、バウンス間隔）。数値は割合（0～1）、m/s、秒で、ゲームを遊んで手触りを確かめながら変えてください。
-- 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
+- 発光（Glow）は4つの明るさ（推進器・機首のライト・キャノピー・レーダーの先端）です。色はマテリアルインスタンス側で、明るさだけをこのアセットで変えます。ただし推進器の色はプレイ中だけ噴射（Exhaust）が持ち、動き出した直後の色（`ExhaustThrusterIdleColour`）から炎の色へ変わります。完全に止まっている間は予熱の色（`ExhaustThrusterPreheatColour`）でゆっくり明滅します。エディタの画面（PIE でないとき）はマテリアルインスタンスのプレビュー値が出るので、見た目の確認は PIE で行ってください。
+- 噴射（Exhaust）は炎の形（`ExhaustLengthFull` などの形状値）、昇降の速さ、色、ノズルの光、バーナーの火花、光源、推進器の明るさをまとめて変えます。噴射は機体のノズル（`ExhaustNozzle`）から出て、`M_Thruster` スロットを持つ船体でのみ動きます。色の確認は PIE で行ってください。ノズルの位置はサイズ変更後に数センチずれるので、翼端と同じく `skkb.NudgeAttachPoint` で置き直してください。
+  旋回すると炎が内側へ最大 `ExhaustTurnBendMaxDeg` 度曲がります。旋回速度が `ExhaustTurnBendFullRateDegS` に達すると最大まで曲がります。
+  炎は毎フレーム動きます。炎の舌は約0.22秒で生まれ、流れ、分かれて消えます。`ExhaustRerollHz`（30 Hz）で変わるのはバーナーの火花だけです。
+  通常飛行では外側の炎の広がりに `ExhaustNormalFlareMult` が掛かります。バーナーや虹色のワープが入るほど1に戻ります。アフターバーナーは炎をバーナーの色へ変え、ドリフトブースト中は炎が放ったレベルの色になります。
+- ドリフトチャージ（Drift Charge）は、ドリフトしている間（スロットルは不要）に機体を包む球、吸い込まれる破片、機体の点滅、レベルアップと解放時の爆発です。色はレベル0から順に青、黄、赤、虹です。
+- ドリフトブースト（Drift Boost）は、解放したときの炎の色、ノズルの噴き出し、カメラの引き、背景のゆがみです。レベル1は青、レベル2は黄から赤、レベル3は虹です。カメラの引きと背景のゆがみはレベル2と3だけです。
 - スコアのアセットは、**コンボ（Combo）→ 速度に応じた獲得量（Speed Income）→ ニアミス（Near Miss）→ シャープターン（Sharp Turn）→ ドリフト（Drift）→ 配送（Delivery）→ エネルギー（Energy）** の順です。
 - まだ分類されていない項目は「その他（Other）」に入ります。船では各グループの中、スコアでは最後のグループに表示されます。
 - 「原点から船底までの距離」の項目は編集できません。衝突半径に連動しています。
@@ -479,6 +548,10 @@ dropdown. Attach your effects to the component, or spawn things at its transform
 - `CargoMuzzle` — on the body, 0.4 m ahead of the model's nose (about 1.8 m forward of the ship's centre; the nose
   itself is about 1.4 m from the pivot). Cargo does not leave from it: cargo leaves from its slot on the `ACargoRing`
   (the slot's world transform). The muzzle follows the flight direction, not the model's bank.
+- `ExhaustNozzle` — the nozzle exit's centre, on the visual root (it follows the model's bank and extra pitch). The
+  exhaust hangs its bounds sphere and every part here, so effects can too. The offset is fixed metres measured at
+  `ModelRadiusM` 2.6: after a size change the point sits a few centimetres off the exit, so re-place it with
+  `skkb.NudgeAttachPoint`, like the wing tips.
 - `WingTipLeft` / `WingTipRight` — on their wings (`WingLeft` / `WingRight`), at the model's sides, read with
   `GetAttachPoint(ESKKBAttachPoint::WingTipLeft / WingTipRight)`. They follow the model's bank and extra pitch and
   the wing's own swing, so trails and speed effects leave from the visible wing tips; on a ship whose wing mesh is

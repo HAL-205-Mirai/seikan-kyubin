@@ -320,7 +320,7 @@ assets without updating the script that makes them.
 
 All of the look text is editor text like the rest: every number and switch above has a Japanese display name and
 tooltip for planners, as do the `SetShowGravityRange` function and the shape tool's undo label, Drag Expressway
-Shape, while the asset and material slots, the components and the class text stay English (the Task 16 ruling). The
+Shape, while the asset and material slots, the components and the class text stay English. The
 strict editor-text test (`Source/SeikanKyubinEditor/Private/Tests/SKKBEditorText.spec.cpp`) covers the actor's 26
 planner fields, its asset slots and components, and its one callable function.
 

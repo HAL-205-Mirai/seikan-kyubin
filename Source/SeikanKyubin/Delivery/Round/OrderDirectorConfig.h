@@ -36,7 +36,11 @@ struct FSystemOrderSettings
 	UPROPERTY(EditAnywhere, Category="Orders", meta=(ClampMin="0"))
 	int32 MinOfferedOrders = 1;
 
-	/** Each order comes from an entry picked by weight; when the picked entry makes no order, the others are tried. */
+	/** On: an order picked up in System may ask for a shooting gate delivery to another system, when its cargo allows it. */
+	UPROPERTY(EditAnywhere, Category="Orders")
+	bool bOffersShootingGate = false;
+
+	/** The cargos of System and their ship routes; when the picked entry makes no order, the others are tried. */
 	UPROPERTY(EditAnywhere, Category="Orders")
 	TArray<FWeightedOrderStrategy> Strategies;
 };
@@ -53,8 +57,8 @@ public:
 	TArray<FSystemOrderSettings> Systems;
 
 	/**
-	 * 0 turns the objective off. Every objective that is on has the same chance for a cargo whose route can serve it;
-	 * Normal orders its ordinary ship route.
+	 * 0 turns the objective off. Every objective that is on and that the order can serve has the same chance; Normal
+	 * asks for nothing beyond the delivery.
 	 */
 	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0"))
 	float NormalWeight = 1.f;
@@ -63,7 +67,7 @@ public:
 	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0"))
 	float MaxSpeedWeight = 1.f;
 
-	/** 0 turns it off; the order may be served by the world's shooting gate. */
+	/** 0 turns it off; the order may be served by the world's shooting gate. Needs a system that offers it and a cargo that allows it. */
 	UPROPERTY(EditAnywhere, Category="Special Delivery", meta=(ClampMin="0"))
 	float ShootingGateWeight = 1.f;
 

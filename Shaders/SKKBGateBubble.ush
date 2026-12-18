@@ -1,0 +1,293 @@
+// The gate shot's ship bubble, ported from the gate-shot prototype (src/effects/gate-shot/draw.ts class Bubble and
+// BubbleRefraction, model.ts bubble() and draw.ts lit(), preset ship-bubble). Include it from a Custom node as
+// "/Project/SKKBGateBubble.ush".
+//
+// Film: a premultiplied float4 (rgb light, a dark edge alpha) over a quad of 1.36 radii (the pop ring reaches 1.28).
+// Lens: the 2D Offset of the refraction material, a disc of one radius with the prototype's lens profile and wobble.
+// The colour constants are the prototype's lit(hex, level): three.js linear RGB scaled so that the linear luminance is
+// the level in bloom thresholds (1.0).
+#pragma once
+
+/** Half size of both quads in radii: 1 + coronaExpand (0.28) + 0.08. */
+static const float SKKBGateBubbleReach = 1.36;
+
+/** model.ts BUBBLE_FRAG_FULL: fragment half length in ribbon half-span shares once the materialize is complete. */
+static const float SKKBGateBubbleFragFull = 2.2;
+
+/** The view-space light direction: upper left, slightly toward the viewer (model.ts BUBBLE_LIGHT, normalised). */
+static const float3 SKKBGateBubbleLight = float3(-0.49965, 0.54962, 0.66953);
+
+// lit('#fff5da', level): core colour at the ribbon, hot spot, Fresnel and corona levels.
+static const float3 SKKBGateBubbleRibbonCol = float3(1.855353, 1.694120, 1.300791);
+static const float3 SKKBGateBubbleHotCol = float3(1.637076, 1.494812, 1.147757);
+static const float3 SKKBGateBubbleFresCol = float3(0.982246, 0.896887, 0.688654);
+static const float3 SKKBGateBubbleCoronaCol = float3(1.964491, 1.793774, 1.377309);
+// lit('#a8f3ff', 0.3) and lit('#ffc7d8', 0.3): the ribbon edge tint; at level 1 the iridescent band colours.
+static const float3 SKKBGateBubbleCool = float3(0.147492, 0.337595, 0.376667);
+static const float3 SKKBGateBubbleWarm = float3(0.447329, 0.255481, 0.307174);
+static const float3 SKKBGateBubbleIriCool = float3(0.491641, 1.125316, 1.255556);
+static const float3 SKKBGateBubbleIriWarm = float3(1.491097, 0.851603, 1.023914);
+
+/** model.ts BUBBLE_IRI_CYCLES: iridescent bands per turn. BUBBLE_IRI_TRAVEL: radians the bands travel over the hue. */
+static const float SKKBGateBubbleIriCycles = 2.0;
+static const float SKKBGateBubbleIriTravel = 6.911504;
+/** params.ts bubble.hueShift and model.ts bubbleHueAmount's smooth ramp: share of cream replaced by the band colour. */
+static const float SKKBGateBubbleHueShift = 0.6;
+
+/** params.ts bubble.ribbonWidth and the three BUBBLE_RIBBONS: azDeg*RAD, gz, width, halfSpanDeg*RAD. */
+static const float4 SKKBGateBubbleRibbon[3] = {
+	float4(2.303835, 0.78, 0.065000, 0.523599),
+	float4(0.523599, 0.72, 0.054600, 0.418879),
+	float4(2.722714, 0.82, 0.045500, 0.139626),
+};
+static const float SKKBGateBubbleRibbonPhase[3] = { 0.4, 2.1, 4.0 };
+static const float SKKBGateBubbleRibbonLevel[3] = { 1.0, 0.78, 0.54 };
+
+/** The two BUBBLE_HOT spots: azDeg*RAD, radiusR, size (hotSize 0.055 times relSize), level. */
+static const float4 SKKBGateBubbleHot[2] = {
+	float4(2.234021, 0.80, 0.055000, 1.0),
+	float4(0.383972, 0.74, 0.046200, 0.82),
+};
+
+/** BUBBLE_RING_LOBES: azDeg*RAD and weight. */
+static const float SKKBGateBubbleLobeAz[3] = { 2.268928, 4.363323, 0.174533 };
+static const float SKKBGateBubbleLobeW[3] = { 1.0, 0.3, 0.3 };
+
+/**
+ * The 10 dashes of the materialize's fragments, from the prototype's own bubbleFragments(10): ribbon, q, delay, half0.
+ * The half length at Form is lerp(half0, 2.2, smoother(clamp01((Form - delay * 0.55) / (1 - delay * 0.55)))).
+ */
+static const float4 SKKBGateBubbleFragments[10] = {
+	float4(0.0, -0.578070, 0.623681, 0.129734),
+	float4(0.0, -0.354682, 0.190853, 0.075301),
+	float4(0.0, -0.259562, 0.066654, 0.083782),
+	float4(0.0, 0.581122, 0.726286, 0.074636),
+	float4(0.0, -0.257887, 0.726328, 0.090278),
+	float4(1.0, -0.566266, 0.597255, 0.063649),
+	float4(1.0, -0.620685, 0.336420, 0.122391),
+	float4(1.0, -0.592626, 0.789364, 0.117884),
+	float4(1.0, 0.247491, 0.247394, 0.064280),
+	float4(2.0, -0.551514, 0.119090, 0.129582),
+};
+
+/**
+ * Soft skirt around the ribbon cores, the hot spots and the pop ring, as a share of the layer's own light. The project's
+ * bloom (0.25) is weaker than the prototype's (0.7), so the halo is drawn here instead; the lens and the dark edge do
+ * not use it.
+ */
+static const float SKKBGateBubbleRibbonSkirt = 0.22;
+static const float SKKBGateBubbleHotSkirt = 0.30;
+static const float SKKBGateBubbleRingSkirt = 0.22;
+
+float SKKBGateBubbleGauss(float Value, float Width)
+{
+	const float X = Value / max(Width, 1e-4);
+	return exp(-X * X);
+}
+
+float SKKBGateBubbleSmoother(float Progress)
+{
+	const float X = saturate(Progress);
+	return X * X * X * (X * (6.0 * X - 15.0) + 10.0);
+}
+
+/** The patchy field over the unit-sphere view disc, 0 to 1 (model.ts bubbleNoise). */
+float SKKBGateBubbleNoise(float2 P)
+{
+	const float A = pow(max(0.5 + 0.5 * sin(P.x * 4.7 + P.y * 1.9 + 0.8), 0.0), 2.0);
+	const float B = pow(max(0.5 + 0.5 * sin(P.x * 7.3 - P.y * 5.1 + 3.1), 0.0), 2.0);
+	const float C = pow(max(0.5 + 0.5 * sin(-P.x * 3.4 + P.y * 8.2 + 5.3), 0.0), 2.0);
+	return 0.4 * A + 0.35 * B + 0.25 * C;
+}
+
+/** The film erosion mask: Erosion 1 hides the shell, 0 leaves full coverage. P is in radii, y up. */
+float SKKBGateBubbleFilmMask(float2 P, float Erosion)
+{
+	const float Edge = 0.14;
+	const float Threshold = Erosion * (1.0 + 2.0 * Edge) - Edge;
+	return smoothstep(Threshold - Edge, Threshold + Edge, SKKBGateBubbleNoise(P));
+}
+
+/** The cream base turns to the cool/warm band colour of the same luminance by the hue amount; mirrors draw.ts irid(). */
+float3 SKKBGateBubbleIrid(float3 Base, float Ang, float Hue)
+{
+	const float Amount = SKKBGateBubbleHueShift * smoothstep(0.0, 0.45, Hue);
+	if (Amount <= 0.0001)
+	{
+		return Base;
+	}
+	const float Band = 0.5 + 0.5 * sin(SKKBGateBubbleIriCycles * Ang + Hue * SKKBGateBubbleIriTravel);
+	float3 C = lerp(SKKBGateBubbleIriCool, SKKBGateBubbleIriWarm, Band);
+	const float Lum = dot(Base, float3(0.2126, 0.7152, 0.0722));
+	C *= Lum / max(dot(C, float3(0.2126, 0.7152, 0.0722)), 1e-4);
+	return lerp(Base, C, Amount);
+}
+
+/**
+ * The film: premultiplied colour and the dark edge alpha. QuadUV is the quad's UV (V down); the returned rgb is the
+ * light and a the dark edge alpha, so an AlphaComposite material takes rgb as Emissive and a as Opacity.
+ */
+float4 SKKBGateBubbleFilm(float2 QuadUV, float Form, float Erosion, float BuildGain, float FilmGain, float Shell,
+	float RingRadius, float RingLevel, float Drift, float Hue, float Intensity)
+{
+	const float2 P = float2(QuadUV.x - 0.5, 0.5 - QuadUV.y) * (2.0 * SKKBGateBubbleReach);
+	const float RR = length(P);
+	if (RR > SKKBGateBubbleReach)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float3 Col = float3(0.0, 0.0, 0.0);
+	float Alpha = 0.0;
+	const float Ang = atan2(P.y, P.x);
+	const float FilmMask = SKKBGateBubbleFilmMask(P, Erosion);
+
+	if (RR < 1.0)
+	{
+		const float Z = sqrt(max(1.0 - RR * RR, 0.0));
+		const float3 N = float3(P, Z);
+		const float Fres = pow(max(1.0 - Z, 0.0), 2.2);
+		const float Facing = max(dot(N, SKKBGateBubbleLight), 0.0);
+		const float LimbW = 0.35 + 0.65 * Fres;
+		const float WLight = 0.3 + 0.7 * pow(Facing, 1.15);
+
+		float RibbonCore = 0.0;
+		float RibbonBody = 0.0;
+		float RibbonSkirt = 0.0;
+		float TintCool = 0.0;
+		float TintWarm = 0.0;
+		for (int i = 0; i < 3; ++i)
+		{
+			const float Az = SKKBGateBubbleRibbon[i].x + Drift;
+			const float Gz = SKKBGateBubbleRibbon[i].y;
+			const float W0 = SKKBGateBubbleRibbon[i].z;
+			const float Span = SKKBGateBubbleRibbon[i].w;
+			const float Ph = SKKBGateBubbleRibbonPhase[i];
+			const float Level = SKKBGateBubbleRibbonLevel[i];
+			const float L = sqrt(max(1.0 - Gz * Gz, 1e-4));
+			const float2 CA = float2(cos(Az), sin(Az));
+			const float3 G = float3(-L * CA.x, -L * CA.y, Gz);
+			const float3 A = float3(Gz * CA.x, Gz * CA.y, L);
+			const float3 B = cross(G, A);
+			const float D = dot(N, G);
+			const float Phi = atan2(dot(N, B), dot(N, A));
+			const float Arc = 1.0 - smoothstep(Span * 0.55, Span, abs(Phi));
+
+			float BuildMask = Form >= 0.999 ? 1.0 : 0.0;
+			if (Form < 0.999)
+			{
+				for (int k = 0; k < 10; ++k)
+				{
+					const float4 Frag = SKKBGateBubbleFragments[k];
+					if (abs(Frag.x - float(i)) > 0.5)
+					{
+						continue;
+					}
+					const float Delay = Frag.z;
+					const float Local = saturate((Form - Delay * 0.55) / (1.0 - Delay * 0.55));
+					const float HalfLen = lerp(Frag.w, SKKBGateBubbleFragFull, SKKBGateBubbleSmoother(Local));
+					const float Dq = abs(Phi / Span - Frag.y);
+					BuildMask = max(BuildMask, 1.0 - smoothstep(HalfLen - 0.075, HalfLen + 0.075, Dq));
+				}
+			}
+
+			const float Wv = W0 * (0.7 + 0.4 * sin(Phi * 3.2 + Ph));
+			const float Band = SKKBGateBubbleGauss(D, Wv) * Arc;
+			const float Core = SKKBGateBubbleGauss(D, Wv * 0.38) * Arc;
+			const float Lobe = 0.12 + 0.88 * pow(0.5 + 0.5 * cos(Phi * 2.1 + Ph * 1.3), 1.8);
+			const float Ripple = 0.6 + 0.4 * sin(Phi * 4.6 + Ph * 2.1 + 0.7);
+			const float Built = Lobe * Ripple * Level * max(BuildMask * BuildGain, FilmMask * FilmGain);
+			RibbonCore += Core * 0.9 * Built;
+			RibbonBody += Band * 0.4 * Built;
+			RibbonSkirt += SKKBGateBubbleGauss(D, Wv * 1.1) * Arc * Lobe * Ripple * Level
+				* max(BuildMask * BuildGain, FilmMask * FilmGain);
+			const float WvSafe = max(Wv, 1e-4);
+			const float Edge = SKKBGateBubbleGauss(D, WvSafe * 1.9) * (1.0 - exp(-pow(D / (WvSafe * 0.6), 2.0)))
+				* Arc * Lobe * Level * smoothstep(0.15, 0.9, Facing);
+			const float PhaseTint = sin(Phi * 3.7 + Ph * 1.7 + 0.9);
+			TintCool += Edge * max(0.0, PhaseTint);
+			TintWarm += Edge * max(0.0, -PhaseTint);
+		}
+
+		float Hot = 0.0;
+		float HotSkirt = 0.0;
+		for (int j = 0; j < 2; ++j)
+		{
+			const float HA = SKKBGateBubbleHot[j].x + Drift;
+			const float HR = SKKBGateBubbleHot[j].y;
+			const float HSize = SKKBGateBubbleHot[j].z;
+			const float HLevel = SKKBGateBubbleHot[j].w;
+			const float2 HCA = float2(cos(HA), sin(HA));
+			const float3 Dir = float3(HR * HCA.x, HR * HCA.y, sqrt(max(1.0 - HR * HR, 0.0)));
+			const float Towards = 1.0 - dot(N, Dir);
+			Hot += HLevel * exp(-Towards / max(HSize * HSize, 1e-4));
+			HotSkirt += HLevel * exp(-Towards / max(HSize * HSize * 4.0, 1e-4));
+		}
+
+		const float Inner = smoothstep(0.5, 0.75, RR);
+		const float FresLimb = Fres * smoothstep(0.22, 0.78, Facing) * smoothstep(0.5, 0.86, RR)
+			* (1.0 - smoothstep(0.97, 1.0, RR));
+		Col += Inner * (SKKBGateBubbleRibbonCol * RibbonCore
+			+ SKKBGateBubbleIrid(SKKBGateBubbleRibbonCol, Ang, Hue) * RibbonBody) * LimbW * WLight;
+		Col += Inner * SKKBGateBubbleRibbonCol * RibbonSkirt * SKKBGateBubbleRibbonSkirt * LimbW * WLight;
+		Col += Inner * SKKBGateBubbleHotCol * (Hot + HotSkirt * SKKBGateBubbleHotSkirt) * (0.55 + 0.45 * LimbW)
+			* FilmMask * FilmGain;
+		Col += Inner * (SKKBGateBubbleCool * TintCool + SKKBGateBubbleWarm * TintWarm) * LimbW * FilmMask * FilmGain;
+		Col += SKKBGateBubbleIrid(SKKBGateBubbleFresCol, Ang, Hue) * FresLimb * FilmMask * FilmGain;
+		// Dark edge: a thin band just inside the limb, zero from r 0.78 inward; peak 0.7 * 0.3 = 0.21 at full shell.
+		Alpha = 0.7 * 0.3 * Shell * smoothstep(0.78, 0.93, RR) * (1.0 - smoothstep(0.95, 1.0, RR)) * FilmMask;
+	}
+
+	if (RingLevel > 0.001)
+	{
+		const float CR = RR - RingRadius;
+		const float Ring = SKKBGateBubbleGauss(CR, 0.032);
+		const float RingSkirt = SKKBGateBubbleGauss(CR, 0.095);
+		float Lobes = 0.0;
+		for (int m = 0; m < 3; ++m)
+		{
+			const float D = Ang - SKKBGateBubbleLobeAz[m] - Drift;
+			const float Wrapped = atan2(sin(D), cos(D));
+			if (abs(Wrapped) < 1.0471976)
+			{
+				Lobes += SKKBGateBubbleLobeW[m] * pow(0.5 + 0.5 * cos(3.0 * Wrapped), 3.0);
+			}
+		}
+		const float Wob = 0.75 + 0.25 * cos(7.0 * (Ang - SKKBGateBubbleLobeAz[0] - Drift));
+		const float3 CoronaCol = SKKBGateBubbleIrid(SKKBGateBubbleCoronaCol, Ang, Hue);
+		// The skirt fades to zero before the quad's edge, so no square shows.
+		const float EdgeFade = 1.0 - smoothstep(SKKBGateBubbleReach - 0.06, SKKBGateBubbleReach, RR);
+		Col += CoronaCol * (Ring + RingSkirt * SKKBGateBubbleRingSkirt) * EdgeFade * Lobes * Wob * RingLevel;
+	}
+
+	return float4(Col * Intensity, Alpha);
+}
+
+/**
+ * The lens: the 2D Offset of one quad pixel that bends the picture behind the shell outward, from the prototype's
+ * BubbleRefraction pass without the red/blue split. QuadUV is the quad's UV (V down); Push in pixels is
+ * Strength * view height * Shell * profile * wobble * mask. PixelDepthCm is the pixel's view depth, ViewSize the view in
+ * pixels and ViewToClipX the projection's X scale, as SKKBDriftWave.ush takes them.
+ */
+float2 SKKBGateBubbleLensOffset(float2 QuadUV, float Shell, float Erosion, float Phase, float Strength,
+	float PixelDepthCm, float2 ViewSize, float ViewToClipX)
+{
+	const float2 Q = float2(QuadUV.x - 0.5, 0.5 - QuadUV.y) * (2.0 * SKKBGateBubbleReach);
+	const float R = length(Q);
+	if (R >= 1.0 || Shell <= 1e-5 || Strength <= 1e-7)
+	{
+		return float2(0.0, 0.0);
+	}
+	const float2 Unit = Q / max(R, 1e-4);
+	const float Ang = atan2(Q.y, Q.x);
+	const float Mask = SKKBGateBubbleFilmMask(Q, Erosion);
+	// Lens profile: zero at the centre, strongest near the limb, feathered to zero at the silhouette (refractPower 2.4).
+	const float Profile = pow(R, 2.4) * (1.0 - smoothstep(0.88, 1.0, R));
+	const float Wob = 0.35 * sin(Phase + R * 5.5 + Ang * 2.0);
+	const float Bend = Profile * Strength * Shell * (1.0 + 0.35 * Wob) * Mask;
+	const float2 Push = Unit * Bend + float2(-Unit.y, Unit.x) * Bend * Wob * 0.25;
+	const float CmPerPixel = 2.0 * PixelDepthCm / (ViewToClipX * ViewSize.x);
+	const float2 PushCm = Push * ViewSize.y * CmPerPixel;
+	// DistortionCommon.ush scales a 2D offset by 0.00023 * view size * projection; this cancels it, so PushCm is in cm at the pixel's depth.
+	const float2 OffsetPerCm = 0.5 / (0.00023 * PixelDepthCm * ViewSize);
+	return -Push * ViewSize.y * CmPerPixel * OffsetPerCm;
+}

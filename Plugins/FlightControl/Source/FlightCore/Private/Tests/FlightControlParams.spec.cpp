@@ -26,13 +26,15 @@ void FFlightControlParamsSpec::Define()
 	It("defaults to the design's drift, release-boost and grip-loss values", [this]()
 	{
 		const FFlightControlParams C;
-		TestEqual(TEXT("DriftTurnMultiplier"), C.DriftTurnMultiplier, 1.5f);
-		TestEqual(TEXT("DriftSteerRate"), C.DriftSteerRate, 40.f);
-		TestEqual(TEXT("DriftAlignGain"), C.DriftAlignGain, 0.f);
 		TestEqual(TEXT("DriftSecondsPerLevel"), C.DriftSecondsPerLevel, 1.f);
 		TestEqual(TEXT("DriftMinSpeed"), C.DriftMinSpeed, 16.f);
+		TestEqual(TEXT("DriftHoldSpeed"), C.DriftHoldSpeed, 60.f);
 		TestEqual(TEXT("DriftMaxSpeed"), C.DriftMaxSpeed, 80.f);
-		TestEqual(TEXT("DriftMinSlip"), C.DriftMinSlip, 10.f);
+		TestEqual(TEXT("DriftAngleDeg"), C.DriftAngleDeg, 35.f);
+		TestEqual(TEXT("DriftArcRateNeutral"), C.DriftArcRateNeutral, 35.f);
+		TestEqual(TEXT("DriftArcRateTight"), C.DriftArcRateTight, 60.f);
+		TestEqual(TEXT("DriftArcRateWide"), C.DriftArcRateWide, 15.f);
+		TestEqual(TEXT("DriftSwitchSeconds"), C.DriftSwitchSeconds, 0.7f);
 		TestEqual(TEXT("DriftBoostSeconds"), C.DriftBoostSeconds, 0.6f);
 		TestEqual(TEXT("DriftBoostAccel"), C.DriftBoostAccel, 360.f);
 		TestEqual(TEXT("DriftBoostSpeed"), C.DriftBoostSpeed, 240.f);
@@ -126,19 +128,21 @@ void FFlightControlParamsSpec::Define()
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, BaseFOV), TEXT("ClampMax"), FlightCoreLimits::MaxCameraFOV);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, FreeLookYawLimit), TEXT("ClampMax"), FlightCoreLimits::MaxFreeLookYaw);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, FreeLookPitchLimit), TEXT("ClampMax"), FlightCoreLimits::MaxFreeLookPitch);
-		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSlip), TEXT("ClampMax"), FlightCoreLimits::MaxDriftMinSlip);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollMax), TEXT("ClampMax"), FlightCoreLimits::MaxCameraRoll);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraSpeedTiltDeg), TEXT("ClampMax"), FlightCoreLimits::MaxCameraSpeedTilt);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollDeadzone), TEXT("ClampMax"), 1.f);
-		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSlip), TEXT("ClampMin"), 0.f);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollMax), TEXT("ClampMin"), 0.f);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, CameraRollDeadzone), TEXT("ClampMin"), 0.f);
-		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftTurnMultiplier), TEXT("ClampMin"), 0.f);
-		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftSteerRate), TEXT("ClampMin"), 0.f);
-		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftAlignGain), TEXT("ClampMin"), 0.f);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftSecondsPerLevel), TEXT("ClampMin"), FlightCoreLimits::MinDriftSecondsPerLevel);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMinSpeed), TEXT("ClampMin"), 0.f);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftMaxSpeed), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftHoldSpeed), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftAngleDeg), TEXT("ClampMin"), FlightCoreLimits::MinDriftAngle);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftAngleDeg), TEXT("ClampMax"), FlightCoreLimits::MaxDriftAngle);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftArcRateNeutral), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftArcRateTight), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftArcRateWide), TEXT("ClampMin"), 0.f);
+		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftSwitchSeconds), TEXT("ClampMin"), FlightCoreLimits::MinDriftSwitchSeconds);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostSeconds), TEXT("ClampMin"), 0.f);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostAccel), TEXT("ClampMin"), 0.f);
 		ExpectMeta(GET_MEMBER_NAME_CHECKED(FFlightControlParams, DriftBoostSpeed), TEXT("ClampMin"), 0.f);

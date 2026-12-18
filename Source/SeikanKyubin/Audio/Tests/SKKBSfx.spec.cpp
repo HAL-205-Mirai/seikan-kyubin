@@ -26,6 +26,7 @@
 #include "Engine/World.h"
 #include "Expressway/Tests/SKKBExpresswayTestWorld.h"
 #include "Flight/Game/SKKBGameState.h"
+#include "FlightControlParams.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PawnMovementComponent.h"
@@ -1797,6 +1798,22 @@ void FSKKBSfxSpec::Define()
 				Sfx()->StepLoopsForTest(ViewInput());
 			}
 			ExpectIds(TEXT("in the view"), {TEXT("Ship.EngineLoop on"), TEXT("Ship.WindLoop on")});
+		});
+
+		It("wants the brake loop only while the held drift button really slows the ship", [this]()
+		{
+			FFlightControlParams Control;
+			Control.DriftHoldSpeed = 30.f;
+			Control.DriftMaxSpeed = 40.f;
+			using FShip = USKKBShipSfxComponent;
+			TestTrue(TEXT("held, above the button-only speed by more than 1 m/s"), FShip::IsBrakeLoopWanted(true, false, 31.5f, 0.f, Control));
+			TestFalse(TEXT("held, within 1 m/s of the target"), FShip::IsBrakeLoopWanted(true, false, 30.5f, 0.f, Control));
+			TestFalse(TEXT("held, under the target (it speeds up)"), FShip::IsBrakeLoopWanted(true, false, 10.f, 0.f, Control));
+			TestFalse(TEXT("not held"), FShip::IsBrakeLoopWanted(false, false, 60.f, 0.f, Control));
+			TestFalse(TEXT("drifting"), FShip::IsBrakeLoopWanted(true, true, 60.f, 0.f, Control));
+			TestFalse(TEXT("full throttle raises the target to 40"), FShip::IsBrakeLoopWanted(true, false, 35.f, 1.f, Control));
+			TestTrue(TEXT("full throttle, above 41"), FShip::IsBrakeLoopWanted(true, false, 41.5f, 1.f, Control));
+			TestFalse(TEXT("half throttle: target 35"), FShip::IsBrakeLoopWanted(true, false, 35.5f, 0.5f, Control));
 		});
 
 		for (const FLoopCase& Case : Cases)

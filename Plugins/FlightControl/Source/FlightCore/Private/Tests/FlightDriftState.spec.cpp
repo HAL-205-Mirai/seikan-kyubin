@@ -19,6 +19,10 @@ BEGIN_DEFINE_SPEC(FFlightDriftStateSpec, "FlightControl.Core.FlightDriftState",
 		TestEqual(*(Name + TEXT("DriftTransitions")), S.DriftTransitions, 0);
 		TestEqual(*(Name + TEXT("BoostCount")), S.BoostCount, 0);
 		TestEqual(*(Name + TEXT("LastBoostLevel")), S.LastBoostLevel, 0);
+		TestEqual(*(Name + TEXT("Direction")), S.Direction, 0);
+		TestEqual(*(Name + TEXT("Slide")), S.Slide, 0.f);
+		TestEqual(*(Name + TEXT("SlideRate")), S.SlideRate, 0.f);
+		TestFalse(*(Name + TEXT("bSlideBroken")), S.bSlideBroken);
 	}
 
 END_DEFINE_SPEC(FFlightDriftStateSpec)
@@ -42,6 +46,10 @@ void FFlightDriftStateSpec::Define()
 		S.DriftTransitions = 3;
 		S.BoostCount = 2;
 		S.LastBoostLevel = 3;
+		S.Direction = -1;
+		S.Slide = -0.4f;
+		S.SlideRate = 2.f;
+		S.bSlideBroken = true;
 		S.Reset();
 		ExpectZeroed(TEXT("after Reset"), S);
 	});

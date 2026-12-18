@@ -42,7 +42,7 @@ void FCargoHoldSpec::Define()
 	BeforeEach([this]()
 	{
 		SpecialCargo = MakeCargoType(DeliveryTags::CargoSlotSpecial);
-		UnslottedCargo = MakeCargoType(DeliveryTags::CargoTypeSpecial);
+		UnslottedCargo = MakeCargoType(DeliveryTags::CargoTypeNormal);
 		World = UWorld::CreateWorld(EWorldType::Game, false);
 		Owner = World ? World->SpawnActor<ADefaultPawn>(ADefaultPawn::StaticClass(), FTransform::Identity) : nullptr;
 		OtherShip = World ? World->SpawnActor<ADefaultPawn>(ADefaultPawn::StaticClass(), FTransform::Identity) : nullptr;

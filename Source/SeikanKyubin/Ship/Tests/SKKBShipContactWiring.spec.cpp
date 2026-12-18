@@ -578,7 +578,7 @@ void FSKKBShipContactWiringSpec::Define()
 		// The time at the end of this game frame on the clock the physics side counts: what the solver has already
 		// consumed, plus its fixed-step remainder, plus this frame. A bare solver has consumed nothing and has no
 		// remainder, so this proves the plumbing (the solver, the frame time, the tokens, the numbers, the CVar), not the
-		// clock itself: the PIE spec of Task 6 checks that against the trace's sample age.
+		// clock itself: the other PIE contact spec checks that against the trace's sample age.
 		const double ExpectedSampleTime = Solver->GetMarshallingManager().GetExternalTime_External() + Solver->GetAccumulatedTime() + FrameS;
 		BroadcastPreTick(FrameS);
 		Callback->ApplyProducerInputForTest();

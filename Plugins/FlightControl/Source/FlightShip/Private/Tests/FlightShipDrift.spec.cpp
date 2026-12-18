@@ -610,6 +610,7 @@ void FFlightShipDriftSpec::Define()
 			TestFalse(*FString::Printf(TEXT("handbrake off %s"), What), T.bHandbrake);
 			TestFalse(*FString::Printf(TEXT("not drifting %s"), What), T.bDrifting);
 			TestEqual(*FString::Printf(TEXT("no charge %s"), What), T.DriftCharge, 0.f);
+			TestEqual(*FString::Printf(TEXT("no drift slide %s"), What), T.DriftSlide, 0.f);
 			TestEqual(*FString::Printf(TEXT("no slip %s"), What), T.SlipDeg, 0.f);
 			TestEqual(*FString::Printf(TEXT("no boost seconds %s"), What), T.BoostRemaining, 0.f);
 			TestEqual(*FString::Printf(TEXT("no boost power %s"), What), T.BoostPower, 0.f);
@@ -639,6 +640,51 @@ void FFlightShipDriftSpec::Define()
 			TickShip(0.016f);
 			TestEqual(*FString::Printf(TEXT("charge at %.0f levels"), Case.Key), Ship->GetTelemetry().DriftCharge, Case.Value, 1e-5f);
 		}
+	});
+
+	It("the drift telemetry's slide is the reported slide, and a switch of sides sends no OnDriftChanged", [this]()
+	{
+		if (!Ship || !Listener)
+		{
+			return;
+		}
+		FFlightDriftState State;
+		State.bDrifting = true;
+		State.Direction = 1;
+		State.DriftTransitions = 1;
+		State.Slide = 0.4f;
+		InjectSnapshot(State, 0);
+		TickShip(0.016f);
+		TestEqual(TEXT("slide to the right"), Ship->GetTelemetry().DriftSlide, 0.4f, 1e-6f);
+		TestEqual(TEXT("one drift event so far"), Listener->DriftCount, 1);
+
+		State.Direction = -1;
+		State.Slide = -0.3f;
+		InjectSnapshot(State, 0);
+		TickShip(0.016f);
+		TestEqual(TEXT("slide to the left"), Ship->GetTelemetry().DriftSlide, -0.3f, 1e-6f);
+		TestTrue(TEXT("still reported drifting"), Ship->GetTelemetry().bDrifting);
+		TestEqual(TEXT("the switch sent no event"), Listener->DriftCount, 1);
+	});
+
+	It("ResetTo clears the drift telemetry's slide", [this]()
+	{
+		if (!Ship || !Listener)
+		{
+			return;
+		}
+		FFlightDriftState State;
+		State.bDrifting = true;
+		State.Direction = 1;
+		State.DriftTransitions = 1;
+		State.Slide = 0.6f;
+		InjectSnapshot(State, 0);
+		TickShip(0.016f);
+		TestEqual(TEXT("slide before the reset"), Ship->GetTelemetry().DriftSlide, 0.6f, 1e-6f);
+		Ship->ResetTo(FTransform::Identity);
+		TestEqual(TEXT("slide after the reset"), Ship->GetTelemetry().DriftSlide, 0.f);
+		TickShip(0.016f);
+		TestEqual(TEXT("slide after the next tick"), Ship->GetTelemetry().DriftSlide, 0.f);
 	});
 
 	It("the telemetry's handbrake follows a blocked handbrake", [this]()

@@ -1,0 +1,30 @@
+// The drift boost's ripple, ported from the exhaust prototype (src/exhaust/shaders.ts, Wave in the display pass). Include
+// it from a Custom node as "/Project/SKKBDriftWave.ush". The node sits in a translucent material whose Refraction Method
+// is 2D Offset, on a camera-facing quad centred on the nozzle exit; its result goes to the Refraction input.
+#pragma once
+
+/** The view height the push in pixels is given for; the push scales with the real view height from here. */
+static const float SKKBDriftWaveReferenceHeightPx = 720.0;
+
+/**
+ * The 2D Offset of one quad pixel. QuadUV is the sprite's UV (V grows downward); HalfExtentCm is the quad's half size, so
+ * the pixel's place in the quad's plane is in cm. A band about RadiusCm (width 0.24 radii, at least 4 px) on the lower
+ * half of the screen pushes the picture outward by PushPx pixels (at a 720 px view height).
+ * PixelDepthCm is the pixel's view depth, ViewSize the view in pixels and ViewToClipX the projection's X scale.
+ */
+float2 SKKBDriftWaveOffset(float2 QuadUV, float HalfExtentCm, float RadiusCm, float PushPx,
+	float PixelDepthCm, float2 ViewSize, float ViewToClipX)
+{
+	const float2 Delta = float2(QuadUV.x - 0.5, 0.5 - QuadUV.y) * 2.0 * HalfExtentCm;
+	const float Distance = length(Delta);
+	const float CmPerPixel = 2.0 * PixelDepthCm / (ViewToClipX * ViewSize.x);
+	const float BandCm = max(4.0 * CmPerPixel, 0.24 * RadiusCm);
+	const float Band = 1.0 - smoothstep(0.0, BandCm, abs(Distance - RadiusCm));
+	const float2 Direction = Delta / max(Distance, CmPerPixel);
+	const float Aft = 1.0 - smoothstep(-0.2, 0.1, Direction.y);
+
+	const float PushCm = PushPx * (ViewSize.y / SKKBDriftWaveReferenceHeightPx) * CmPerPixel * Band * Aft;
+	// DistortionCommon.ush scales a 2D offset by 0.00023 * view size * projection; this cancels it, so PushCm is in cm at the pixel's depth.
+	const float2 OffsetPerCm = 0.5 / (0.00023 * PixelDepthCm * ViewSize);
+	return -Direction * PushCm * OffsetPerCm;
+}

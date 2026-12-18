@@ -1,12 +1,11 @@
 #include "Delivery/Presentation/CargoHandoverFxComponent.h"
 
 #include "Algo/Count.h"
-#include "Camera/PlayerCameraManager.h"
 #include "Delivery/Presentation/CargoHandoverMotionComponent.h"
+#include "Delivery/Presentation/CargoShotRealTime.h"
 #include "Delivery/Presentation/SpinHandoverMotion.h"
 #include "Engine/World.h"
 #include "FlightCoreMath.h"
-#include "GameFramework/PlayerController.h"
 #include "Math/RotationMatrix.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
@@ -15,28 +14,7 @@
 
 namespace
 {
-	/** The first player's camera location; unset without one. */
-	TOptional<FVector> GetPlayerCameraLocation(const UWorld& World)
-	{
-		const APlayerController* Player = World.GetFirstPlayerController();
-		const APlayerCameraManager* Camera = Player ? Player->PlayerCameraManager.Get() : nullptr;
-		if (!Camera)
-		{
-			return {};
-		}
-		return Camera->GetCameraLocation();
-	}
-
-	/**
-	 * The custom time dilation that turns this frame's dilated delta back into real seconds. Read from the frame's own two
-	 * deltas: the world's dilation setting is already the next frame's while the dilation ramps in or out.
-	 */
-	float RealTimeDilation(const UWorld& World)
-	{
-		const float FrameDeltaS = World.GetDeltaSeconds();
-		const float FrameRealDeltaS = World.DeltaRealTimeSeconds;
-		return FrameDeltaS > UE_KINDA_SMALL_NUMBER && FrameRealDeltaS > UE_KINDA_SMALL_NUMBER ? FrameRealDeltaS / FrameDeltaS : 1.f;
-	}
+	using SKKBShotRealTime::RealTimeDilation;
 
 	void PlayEffect(UNiagaraComponent& Effect)
 	{
@@ -48,13 +26,13 @@ namespace
 	/** An effect nearer the camera than the ship gets a share below 1; 1 without a camera. */
 	float ViewDistanceShare(const UWorld& World, const FVector& ShipLocation, const FVector& EffectLocation)
 	{
-		const TOptional<FVector> Camera = GetPlayerCameraLocation(World);
-		const double ShipDistance = Camera ? FVector::Dist(*Camera, ShipLocation) : 0.0;
+		const SKKBShotRealTime::FPlayerView View = SKKBShotRealTime::PlayerView(World);
+		const double ShipDistance = View.bValid ? FVector::Dist(View.LocationCm, ShipLocation) : 0.0;
 		if (ShipDistance <= UE_KINDA_SMALL_NUMBER)
 		{
 			return 1.f;
 		}
-		return static_cast<float>(FMath::Min(1.0, FVector::Dist(*Camera, EffectLocation) / ShipDistance));
+		return static_cast<float>(FMath::Min(1.0, FVector::Dist(View.LocationCm, EffectLocation) / ShipDistance));
 	}
 }
 
@@ -257,9 +235,9 @@ void UCargoHandoverFxComponent::UpdateSpinEffect()
 	// The model's own turn is taken off, so the ring's zero angle stays where the far side is before the spin.
 	const FQuat RestControlFrame = Motion->IsSpinning() ? ControlFrame * FQuat(SpinAxis, -FMath::DegreesToRadians(SpinAngleDeg)) : ControlFrame;
 	const FVector ZeroAngleDirection = SpinFarSide.IsNearlyZero() ? RestControlFrame.GetUpVector() : RestControlFrame.RotateVector(SpinFarSide);
-	const TOptional<FVector> Camera = GetPlayerCameraLocation(*GetWorld());
+	const SKKBShotRealTime::FPlayerView View = SKKBShotRealTime::PlayerView(*GetWorld());
 	// Without a camera the plane stays as it is.
-	const FVector DirectionToViewer = Camera ? (*Camera - VisualRoot->GetComponentLocation()).GetSafeNormal() : SpinAxisWorld;
+	const FVector DirectionToViewer = View.bValid ? (View.LocationCm - VisualRoot->GetComponentLocation()).GetSafeNormal() : SpinAxisWorld;
 	Effect->SetWorldRotation(HandoverMotion::RingRotation(SpinAxisWorld, ZeroAngleDirection, DirectionToViewer, RingMinFacing));
 }
 

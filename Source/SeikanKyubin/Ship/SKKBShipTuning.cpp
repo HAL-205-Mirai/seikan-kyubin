@@ -14,6 +14,7 @@ USKKBShipTuning::USKKBShipTuning()
 	// The drift's prototype numbers (game.ts ship.driftMinSpeed / driftMaxSpeed / driftBoostAccel / driftBoostSpeed;
 	// decision 2 of #3, design 15.1 item 2: the game ship keeps the prototype's drift values).
 	Control.DriftMinSpeed = 8.f;
+	Control.DriftHoldSpeed = 30.f;
 	Control.DriftMaxSpeed = 40.f;
 	Control.DriftBoostAccel = 180.f;
 	Control.DriftBoostSpeed = 120.f;
@@ -95,6 +96,89 @@ USKKBShipTuning::USKKBShipTuning()
 	GlowNoseLensIntensity = 2.f;
 	GlowCanopyIntensity = 1.f;
 	GlowFeedBallIntensity = 2.f;
+	// The exhaust flame (#74): the approved three.js Candidate H's numbers from the prototype's params.js. The nozzle
+	// glow, the light and the thruster's idle and burner brightness are matched to the approved look in the game view.
+	ExhaustThrottleRiseRate = 2.2f;
+	ExhaustThrottleFallRate = 1.8f;
+	ExhaustBurnerRampS = 0.3f;
+	ExhaustWarpFadeS = 0.5f;
+	ExhaustWarpCycleS = 1.5f;
+	ExhaustWarpMinSpeedMs = 200.f;
+	ExhaustRerollHz = 30.f;
+	ExhaustLengthFull = 4.72f;
+	ExhaustCentralLenMult = 1.32f;
+	ExhaustBurnerLenMult = 1.40f;
+	ExhaustBurnerFlareMult = 1.16f;
+	ExhaustFlareSlope = 0.31f;
+	ExhaustNormalFlareMult = 0.75f;
+	ExhaustRootThick = 0.50f;
+	ExhaustMinTipThick = 0.058f;
+	ExhaustShortFrac = 0.40f;
+	ExhaustMidFrac = 0.62f;
+	ExhaustSpikeBoost = 1.28f;
+	ExhaustThickWhiteThresh = 0.37f;
+	ExhaustTeethAmp = 0.27f;
+	ExhaustEdgeSoftness = 0.20f;
+	ExhaustTailOpacity = 0.95f;
+	ExhaustIntensity = 1.15f;
+	ExhaustRootGlow = 0.80f;
+	bExhaustBurnerSparkles = true;
+	ExhaustLowEndThrottle = 0.70f;
+	ExhaustFullThrottle = 1.00f;
+	ExhaustWarpBandFreq = 0.85f;
+	ExhaustWarpSaturation = 0.60f;
+	// The colour families, sRGB bytes with alpha 255; the golden headers carry the same bytes for the low family only.
+	// Never build these with FColor(uint32).
+	ExhaustLowCoreColour = FLinearColor(FColor(0xB8, 0xEC, 0xFF, 255));
+	ExhaustLowTeethColour = FLinearColor(FColor(0x73, 0xF3, 0xFF, 255));
+	ExhaustLowDeepColour = FLinearColor(FColor(0x66, 0xE0, 0xFF, 255));
+	ExhaustFullCoreColour = FLinearColor(FColor(0xFF, 0xFF, 0xFF, 255));
+	ExhaustFullTeethColour = FLinearColor(FColor(0x26, 0x84, 0xFF, 255));
+	ExhaustFullDeepColour = FLinearColor(FColor(0x63, 0xE7, 0xFF, 255));
+	ExhaustBurnerCoreColour = FLinearColor(FColor(0xFF, 0xFF, 0xFF, 255));
+	ExhaustBurnerTeethColour = FLinearColor(FColor(0xFF, 0xD5, 0x2E, 255));
+	ExhaustBurnerDeepColour = FLinearColor(FColor(0xFF, 0x34, 0x3C, 255));
+	ExhaustNozzleGlowStrength = 0.21f;
+	ExhaustNozzleGlowRadius = 1.3f;
+	ExhaustThrusterIdleColour = FLinearColor(FColor(0x22, 0x60, 0x78, 255)); // the prototype's #226078
+	ExhaustThrusterIdleIntensity = 0.2f;
+	ExhaustThrusterBurnerIntensity = 2.5f;
+	ExhaustThrusterPreheatColour = FLinearColor(FColor(0xFF, 0xB6, 0x50, 255)); // amber #FFB650
+	ExhaustThrusterPreheatIntensityMin = 0.2f;
+	ExhaustThrusterPreheatIntensityMax = 0.6f;
+	ExhaustThrusterPreheatPeriodS = 2.f;
+	ExhaustLightIntensity = 0.4f;
+	ExhaustLightRadius = 9.5f;
+
+	ExhaustTurnBendMaxDeg = 20.f;
+	ExhaustTurnBendFullRateDegS = 90.f;
+	ExhaustTurnBendLagS = 0.15f;
+
+	// The drift boost's flame colours, sRGB bytes with alpha 255 (the exhaust prototype's boost palette).
+	DriftBoostBlueBodyColour = FLinearColor(FColor(0x26, 0x84, 0xFF, 255));
+	DriftBoostBlueEdgeColour = FLinearColor(FColor(0x63, 0xE7, 0xFF, 255));
+	DriftBoostYellowBodyColour = FLinearColor(FColor(0xFF, 0xD5, 0x2E, 255));
+	DriftBoostYellowEdgeColour = FLinearColor(FColor(0xFF, 0x95, 0x1F, 255));
+	DriftBoostRedBodyColour = FLinearColor(FColor(0xFF, 0x34, 0x3C, 255));
+	DriftBoostRedEdgeColour = FLinearColor(FColor(0xD9, 0x09, 0x42, 255));
+	DriftBoostFlashStrength = 1.f;
+	DriftBoostBurstScale = 0.6667f;
+	DriftBoostBurstPeakS = 0.1667f;
+	DriftBoostBurstDecayS = 0.1167f;
+	DriftBoostCameraPullbackM = 0.40f;
+	DriftBoostRefractionPx = 2.4f;
+
+	// The drift charge's sphere: sRGB bytes with alpha 255 (the drift shell prototype's palette).
+	DriftChargeBlueColour = FLinearColor(FColor(0x25, 0x8A, 0xFF, 255));
+	DriftChargeYellowColour = FLinearColor(FColor(0xFF, 0xCE, 0x13, 255));
+	DriftChargeRedColour = FLinearColor(FColor(0xFF, 0x23, 0x3C, 255));
+	DriftChargeShellDiameter = 1.15f;
+	DriftChargeAirflowOpacity = 0.22f;
+	DriftChargeExplosionStrength = 1.50f;
+	DriftChargeIntakeOpacity = 0.45f;
+	DriftChargeHullFlashStrength = 0.55f;
+	DriftChargeHullFlashPeriodS = 0.10f;
+
 	// The scout model's bounds are scaled to a 2.6 m radius; its nose is +Y, turned onto +X.
 	ModelRadiusM = 2.6f;
 	ModelYawDeg = -90.f;

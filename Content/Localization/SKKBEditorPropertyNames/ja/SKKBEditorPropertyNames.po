@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-12-11 01:23\n"
-"PO-Revision-Date: 2026-12-11 01:23\n"
+"POT-Creation-Date: 2026-12-16 14:19\n"
+"PO-Revision-Date: 2026-12-16 14:19\n"
 "Language-Team: \n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
@@ -236,6 +236,13 @@ msgstr "旋回時に視線を先回りさせる"
 msgctxt "UObjectDisplayNames,FlightControlParams:bChaseCamera"
 msgid "Chase Camera"
 msgstr "追尾カメラ"
+
+#. Key:	SKKBShipTuning:bExhaustBurnerSparkles
+#. SourceLocation:	Meta-data for key DisplayName of member bExhaustBurnerSparkles in SKKBShipTuning (type: BoolProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member bExhaustBurnerSparkles in SKKBShipTuning (type: BoolProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:bExhaustBurnerSparkles"
+msgid "Exhaust Burner Sparkles"
+msgstr "アフターバーナーのきらめき"
 
 #. Key:	FlightControlParams:bInvertFreeLookPitch
 #. SourceLocation:	Meta-data for key DisplayName of member bInvertFreeLookPitch in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -510,12 +517,33 @@ msgctxt "UObjectDisplayNames,SKKBScoreParams:Drift"
 msgid "Drift"
 msgstr "ドリフト"
 
-#. Key:	FlightControlParams:DriftAlignGain
-#. SourceLocation:	Meta-data for key DisplayName of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftAlignGain in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftAlignGain"
-msgid "Drift Align Gain"
-msgstr "ドリフト時の進行補正"
+#. Key:	FlightControlParams:DriftAngleDeg
+#. SourceLocation:	Meta-data for key DisplayName of member DriftAngleDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftAngleDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftAngleDeg"
+msgid "Drift Angle Deg"
+msgstr "ドリフト角度"
+
+#. Key:	FlightControlParams:DriftArcRateNeutral
+#. SourceLocation:	Meta-data for key DisplayName of member DriftArcRateNeutral in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftArcRateNeutral in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftArcRateNeutral"
+msgid "Drift Arc Rate Neutral"
+msgstr "ドリフト旋回速度（スティック中立）"
+
+#. Key:	FlightControlParams:DriftArcRateTight
+#. SourceLocation:	Meta-data for key DisplayName of member DriftArcRateTight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftArcRateTight in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftArcRateTight"
+msgid "Drift Arc Rate Tight"
+msgstr "ドリフト旋回速度（ドリフト側へ倒す）"
+
+#. Key:	FlightControlParams:DriftArcRateWide
+#. SourceLocation:	Meta-data for key DisplayName of member DriftArcRateWide in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftArcRateWide in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftArcRateWide"
+msgid "Drift Arc Rate Wide"
+msgstr "ドリフト旋回速度（逆側へ倒す）"
 
 #. Key:	FlightControlParams:DriftBoostAccel
 #. SourceLocation:	Meta-data for key DisplayName of member DriftBoostAccel in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -523,6 +551,76 @@ msgstr "ドリフト時の進行補正"
 msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostAccel"
 msgid "Drift Boost Accel"
 msgstr "ブースト加速度"
+
+#. Key:	SKKBShipTuning:DriftBoostBlueBodyColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostBlueBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostBlueBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostBlueBodyColour"
+msgid "Drift Boost Blue Body Colour"
+msgstr "レベル1の炎の本体の色"
+
+#. Key:	SKKBShipTuning:DriftBoostBlueEdgeColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostBlueEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostBlueEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostBlueEdgeColour"
+msgid "Drift Boost Blue Edge Colour"
+msgstr "レベル1の炎の縁の色"
+
+#. Key:	SKKBShipTuning:DriftBoostBurstDecayS
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostBurstDecayS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostBurstDecayS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostBurstDecayS"
+msgid "Drift Boost Burst Decay S"
+msgstr "バーストが消えるまでの時間"
+
+#. Key:	SKKBShipTuning:DriftBoostBurstPeakS
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostBurstPeakS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostBurstPeakS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostBurstPeakS"
+msgid "Drift Boost Burst Peak S"
+msgstr "バーストが最大になるまでの時間"
+
+#. Key:	SKKBShipTuning:DriftBoostBurstScale
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostBurstScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostBurstScale in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostBurstScale"
+msgid "Drift Boost Burst Scale"
+msgstr "ノズルバーストの大きさ"
+
+#. Key:	SKKBShipTuning:DriftBoostCameraPullbackM
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostCameraPullbackM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostCameraPullbackM in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostCameraPullbackM"
+msgid "Drift Boost Camera Pullback M"
+msgstr "カメラが引く距離"
+
+#. Key:	SKKBShipTuning:DriftBoostFlashStrength
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostFlashStrength"
+msgid "Drift Boost Flash Strength"
+msgstr "レベル1の閃光の強さ"
+
+#. Key:	SKKBShipTuning:DriftBoostRedBodyColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostRedBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostRedBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostRedBodyColour"
+msgid "Drift Boost Red Body Colour"
+msgstr "レベル3の炎の本体の色"
+
+#. Key:	SKKBShipTuning:DriftBoostRedEdgeColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostRedEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostRedEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostRedEdgeColour"
+msgid "Drift Boost Red Edge Colour"
+msgstr "レベル3の炎の縁の色"
+
+#. Key:	SKKBShipTuning:DriftBoostRefractionPx
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostRefractionPx in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostRefractionPx in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostRefractionPx"
+msgid "Drift Boost Refraction Px"
+msgstr "ノズル後方の屈折の強さ"
 
 #. Key:	FlightControlParams:DriftBoostSeconds
 #. SourceLocation:	Meta-data for key DisplayName of member DriftBoostSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -538,19 +636,96 @@ msgctxt "UObjectDisplayNames,FlightControlParams:DriftBoostSpeed"
 msgid "Drift Boost Speed"
 msgstr "ブースト最高速度"
 
+#. Key:	SKKBShipTuning:DriftBoostYellowBodyColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostYellowBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostYellowBodyColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostYellowBodyColour"
+msgid "Drift Boost Yellow Body Colour"
+msgstr "レベル2の炎の本体の色"
+
+#. Key:	SKKBShipTuning:DriftBoostYellowEdgeColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftBoostYellowEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftBoostYellowEdgeColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftBoostYellowEdgeColour"
+msgid "Drift Boost Yellow Edge Colour"
+msgstr "レベル2の炎の縁の色"
+
+#. Key:	SKKBShipTuning:DriftChargeAirflowOpacity
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeAirflowOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeAirflowOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeAirflowOpacity"
+msgid "Drift Charge Airflow Opacity"
+msgstr "チャージ球の気流の最大の濃さ"
+
+#. Key:	SKKBShipTuning:DriftChargeBlueColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeBlueColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeBlueColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeBlueColour"
+msgid "Drift Charge Blue Colour"
+msgstr "レベル0のチャージ球の色"
+
+#. Key:	SKKBShipTuning:DriftChargeExplosionStrength
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeExplosionStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeExplosionStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeExplosionStrength"
+msgid "Drift Charge Explosion Strength"
+msgstr "チャージ球の爆発の強さ"
+
+#. Key:	SKKBShipTuning:DriftChargeHullFlashPeriodS
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeHullFlashPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeHullFlashPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeHullFlashPeriodS"
+msgid "Drift Charge Hull Flash Period S"
+msgstr "チャージ中の機体フラッシュの間隔"
+
+#. Key:	SKKBShipTuning:DriftChargeHullFlashStrength
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeHullFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeHullFlashStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeHullFlashStrength"
+msgid "Drift Charge Hull Flash Strength"
+msgstr "チャージ中の機体フラッシュの強さ"
+
+#. Key:	SKKBShipTuning:DriftChargeIntakeOpacity
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeIntakeOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeIntakeOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeIntakeOpacity"
+msgid "Drift Charge Intake Opacity"
+msgstr "チャージ中に吸い込まれる破片の不透明度"
+
+#. Key:	SKKBShipTuning:DriftChargeRedColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeRedColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeRedColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeRedColour"
+msgid "Drift Charge Red Colour"
+msgstr "レベル2のチャージ球の色"
+
+#. Key:	SKKBShipTuning:DriftChargeShellDiameter
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeShellDiameter in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeShellDiameter in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeShellDiameter"
+msgid "Drift Charge Shell Diameter"
+msgstr "チャージ球の直径"
+
+#. Key:	SKKBShipTuning:DriftChargeYellowColour
+#. SourceLocation:	Meta-data for key DisplayName of member DriftChargeYellowColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member DriftChargeYellowColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:DriftChargeYellowColour"
+msgid "Drift Charge Yellow Colour"
+msgstr "レベル1のチャージ球の色"
+
+#. Key:	FlightControlParams:DriftHoldSpeed
+#. SourceLocation:	Meta-data for key DisplayName of member DriftHoldSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftHoldSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftHoldSpeed"
+msgid "Drift Hold Speed"
+msgstr "ドリフト維持速度"
+
 #. Key:	FlightControlParams:DriftMaxSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member DriftMaxSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectDisplayNames,FlightControlParams:DriftMaxSpeed"
 msgid "Drift Max Speed"
 msgstr "ドリフト最高速度"
-
-#. Key:	FlightControlParams:DriftMinSlip
-#. SourceLocation:	Meta-data for key DisplayName of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftMinSlip in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftMinSlip"
-msgid "Drift Min Slip"
-msgstr "ドリフト最小スリップ角"
 
 #. Key:	FlightControlParams:DriftMinSpeed
 #. SourceLocation:	Meta-data for key DisplayName of member DriftMinSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -566,19 +741,12 @@ msgctxt "UObjectDisplayNames,FlightControlParams:DriftSecondsPerLevel"
 msgid "Drift Seconds Per Level"
 msgstr "1段階あたりのドリフト秒数"
 
-#. Key:	FlightControlParams:DriftSteerRate
-#. SourceLocation:	Meta-data for key DisplayName of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftSteerRate in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftSteerRate"
-msgid "Drift Steer Rate"
-msgstr "ドリフト旋回速度"
-
-#. Key:	FlightControlParams:DriftTurnMultiplier
-#. SourceLocation:	Meta-data for key DisplayName of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-#: Meta-data for key DisplayName of member DriftTurnMultiplier in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
-msgctxt "UObjectDisplayNames,FlightControlParams:DriftTurnMultiplier"
-msgid "Drift Turn Multiplier"
-msgstr "ドリフト旋回倍率"
+#. Key:	FlightControlParams:DriftSwitchSeconds
+#. SourceLocation:	Meta-data for key DisplayName of member DriftSwitchSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member DriftSwitchSeconds in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:DriftSwitchSeconds"
+msgid "Drift Switch Seconds"
+msgstr "ドリフト切り替え時間"
 
 #. Key:	SKKBShipTuning:DustAlpha
 #. SourceLocation:	Meta-data for key DisplayName of member DustAlpha in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
@@ -691,6 +859,363 @@ msgstr "スコアイベントの種類"
 msgctxt "UObjectDisplayNames,ESKKBSettleKind"
 msgid "ESKKBSettle Kind"
 msgstr "コンボ確定の理由"
+
+#. Key:	SKKBShipTuning:ExhaustBurnerCoreColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustBurnerCoreColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustBurnerCoreColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustBurnerCoreColour"
+msgid "Exhaust Burner Core Colour"
+msgstr "アフターバーナー時の炎の芯の色"
+
+#. Key:	SKKBShipTuning:ExhaustBurnerDeepColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustBurnerDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustBurnerDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustBurnerDeepColour"
+msgid "Exhaust Burner Deep Colour"
+msgstr "アフターバーナー時の炎の縁の濃い色"
+
+#. Key:	SKKBShipTuning:ExhaustBurnerFlareMult
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustBurnerFlareMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustBurnerFlareMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustBurnerFlareMult"
+msgid "Exhaust Burner Flare Mult"
+msgstr "アフターバーナー時の広がり倍率"
+
+#. Key:	SKKBShipTuning:ExhaustBurnerLenMult
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustBurnerLenMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustBurnerLenMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustBurnerLenMult"
+msgid "Exhaust Burner Len Mult"
+msgstr "アフターバーナー時の長さ倍率"
+
+#. Key:	SKKBShipTuning:ExhaustBurnerRampS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustBurnerRampS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustBurnerRampS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustBurnerRampS"
+msgid "Exhaust Burner Ramp S"
+msgstr "アフターバーナーの切り替え時間"
+
+#. Key:	SKKBShipTuning:ExhaustBurnerTeethColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustBurnerTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustBurnerTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustBurnerTeethColour"
+msgid "Exhaust Burner Teeth Colour"
+msgstr "アフターバーナー時の炎の縁の色"
+
+#. Key:	SKKBShipTuning:ExhaustCentralLenMult
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustCentralLenMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustCentralLenMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustCentralLenMult"
+msgid "Exhaust Central Len Mult"
+msgstr "中心の炎の長さ倍率"
+
+#. Key:	SKKBShipTuning:ExhaustEdgeSoftness
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustEdgeSoftness in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustEdgeSoftness in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustEdgeSoftness"
+msgid "Exhaust Edge Softness"
+msgstr "輪郭のぼかし"
+
+#. Key:	SKKBShipTuning:ExhaustFlareSlope
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustFlareSlope in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustFlareSlope in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustFlareSlope"
+msgid "Exhaust Flare Slope"
+msgstr "炎の広がり"
+
+#. Key:	SKKBShipTuning:ExhaustFullCoreColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustFullCoreColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustFullCoreColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustFullCoreColour"
+msgid "Exhaust Full Core Colour"
+msgstr "全開時の炎の芯の色"
+
+#. Key:	SKKBShipTuning:ExhaustFullDeepColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustFullDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustFullDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustFullDeepColour"
+msgid "Exhaust Full Deep Colour"
+msgstr "全開時の炎の縁の濃い色"
+
+#. Key:	SKKBShipTuning:ExhaustFullTeethColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustFullTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustFullTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustFullTeethColour"
+msgid "Exhaust Full Teeth Colour"
+msgstr "全開時の炎の縁の色"
+
+#. Key:	SKKBShipTuning:ExhaustFullThrottle
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustFullThrottle in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustFullThrottle in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustFullThrottle"
+msgid "Exhaust Full Throttle"
+msgstr "炎が黄色になりきる出力"
+
+#. Key:	SKKBShipTuning:ExhaustIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustIntensity"
+msgid "Exhaust Intensity"
+msgstr "炎の明るさ"
+
+#. Key:	SKKBShipTuning:ExhaustLengthFull
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustLengthFull in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustLengthFull in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustLengthFull"
+msgid "Exhaust Length Full"
+msgstr "全開時の炎の長さ"
+
+#. Key:	SKKBShipTuning:ExhaustLightIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustLightIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustLightIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustLightIntensity"
+msgid "Exhaust Light Intensity"
+msgstr "噴射の照り返しの強さ"
+
+#. Key:	SKKBShipTuning:ExhaustLightRadius
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustLightRadius in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustLightRadius in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustLightRadius"
+msgid "Exhaust Light Radius"
+msgstr "噴射の照り返しの届く距離"
+
+#. Key:	SKKBShipTuning:ExhaustLowCoreColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustLowCoreColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustLowCoreColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustLowCoreColour"
+msgid "Exhaust Low Core Colour"
+msgstr "低出力時の炎の芯の色"
+
+#. Key:	SKKBShipTuning:ExhaustLowDeepColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustLowDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustLowDeepColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustLowDeepColour"
+msgid "Exhaust Low Deep Colour"
+msgstr "低出力時の炎の縁の濃い色"
+
+#. Key:	SKKBShipTuning:ExhaustLowEndThrottle
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustLowEndThrottle in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustLowEndThrottle in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustLowEndThrottle"
+msgid "Exhaust Low End Throttle"
+msgstr "青い炎のままの出力上限"
+
+#. Key:	SKKBShipTuning:ExhaustLowTeethColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustLowTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustLowTeethColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustLowTeethColour"
+msgid "Exhaust Low Teeth Colour"
+msgstr "低出力時の炎の縁の色"
+
+#. Key:	SKKBShipTuning:ExhaustMidFrac
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMidFrac in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMidFrac in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMidFrac"
+msgid "Exhaust Mid Frac"
+msgstr "中くらいの炎の長さの割合"
+
+#. Key:	SKKBShipTuning:ExhaustMinTipThick
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustMinTipThick in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustMinTipThick in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustMinTipThick"
+msgid "Exhaust Min Tip Thick"
+msgstr "先端の最小の厚み"
+
+#. Key:	SKKBShipTuning:ExhaustNormalFlareMult
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNormalFlareMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNormalFlareMult in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNormalFlareMult"
+msgid "Exhaust Normal Flare Mult"
+msgstr "通常飛行時の広がり倍率"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleGlowRadius
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleGlowRadius in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleGlowRadius in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleGlowRadius"
+msgid "Exhaust Nozzle Glow Radius"
+msgstr "噴射口の光の大きさ"
+
+#. Key:	SKKBShipTuning:ExhaustNozzleGlowStrength
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustNozzleGlowStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustNozzleGlowStrength in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustNozzleGlowStrength"
+msgid "Exhaust Nozzle Glow Strength"
+msgstr "噴射口の光の強さ"
+
+#. Key:	SKKBShipTuning:ExhaustRerollHz
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustRerollHz in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustRerollHz in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustRerollHz"
+msgid "Exhaust Reroll Hz"
+msgstr "炎の形を変える頻度"
+
+#. Key:	SKKBShipTuning:ExhaustRootGlow
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustRootGlow in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustRootGlow in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustRootGlow"
+msgid "Exhaust Root Glow"
+msgstr "噴射口の奥の光"
+
+#. Key:	SKKBShipTuning:ExhaustRootThick
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustRootThick in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustRootThick in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustRootThick"
+msgid "Exhaust Root Thick"
+msgstr "根元の厚み"
+
+#. Key:	SKKBShipTuning:ExhaustShortFrac
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustShortFrac in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustShortFrac in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustShortFrac"
+msgid "Exhaust Short Frac"
+msgstr "短い炎の長さの割合"
+
+#. Key:	SKKBShipTuning:ExhaustSpikeBoost
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustSpikeBoost in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustSpikeBoost in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustSpikeBoost"
+msgid "Exhaust Spike Boost"
+msgstr "炎の先の伸び"
+
+#. Key:	SKKBShipTuning:ExhaustTailOpacity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustTailOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustTailOpacity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustTailOpacity"
+msgid "Exhaust Tail Opacity"
+msgstr "炎の縁の不透明度"
+
+#. Key:	SKKBShipTuning:ExhaustTeethAmp
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustTeethAmp in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustTeethAmp in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustTeethAmp"
+msgid "Exhaust Teeth Amp"
+msgstr "炎の縁のギザギザ"
+
+#. Key:	SKKBShipTuning:ExhaustThickWhiteThresh
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThickWhiteThresh in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThickWhiteThresh in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThickWhiteThresh"
+msgid "Exhaust Thick White Thresh"
+msgstr "芯の色になる厚み"
+
+#. Key:	SKKBShipTuning:ExhaustThrottleFallRate
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThrottleFallRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThrottleFallRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThrottleFallRate"
+msgid "Exhaust Throttle Fall Rate"
+msgstr "噴射の収まる速度"
+
+#. Key:	SKKBShipTuning:ExhaustThrottleRiseRate
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThrottleRiseRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThrottleRiseRate in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThrottleRiseRate"
+msgid "Exhaust Throttle Rise Rate"
+msgstr "噴射の立ち上がり速度"
+
+#. Key:	SKKBShipTuning:ExhaustThrusterBurnerIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThrusterBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThrusterBurnerIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThrusterBurnerIntensity"
+msgid "Exhaust Thruster Burner Intensity"
+msgstr "アフターバーナー時の推進器の発光"
+
+#. Key:	SKKBShipTuning:ExhaustThrusterIdleColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThrusterIdleColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThrusterIdleColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThrusterIdleColour"
+msgid "Exhaust Thruster Idle Colour"
+msgstr "待機時の推進器の色"
+
+#. Key:	SKKBShipTuning:ExhaustThrusterIdleIntensity
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThrusterIdleIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThrusterIdleIntensity in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThrusterIdleIntensity"
+msgid "Exhaust Thruster Idle Intensity"
+msgstr "待機時の推進器の発光"
+
+#. Key:	SKKBShipTuning:ExhaustThrusterPreheatColour
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThrusterPreheatColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThrusterPreheatColour in SKKBShipTuning (type: StructProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThrusterPreheatColour"
+msgid "Exhaust Thruster Preheat Colour"
+msgstr "予熱時の推進器の色"
+
+#. Key:	SKKBShipTuning:ExhaustThrusterPreheatIntensityMax
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThrusterPreheatIntensityMax in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThrusterPreheatIntensityMax in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThrusterPreheatIntensityMax"
+msgid "Exhaust Thruster Preheat Intensity Max"
+msgstr "予熱時の推進器の最大発光"
+
+#. Key:	SKKBShipTuning:ExhaustThrusterPreheatIntensityMin
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThrusterPreheatIntensityMin in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThrusterPreheatIntensityMin in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThrusterPreheatIntensityMin"
+msgid "Exhaust Thruster Preheat Intensity Min"
+msgstr "予熱時の推進器の最小発光"
+
+#. Key:	SKKBShipTuning:ExhaustThrusterPreheatPeriodS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustThrusterPreheatPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustThrusterPreheatPeriodS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustThrusterPreheatPeriodS"
+msgid "Exhaust Thruster Preheat Period S"
+msgstr "予熱の明滅周期"
+
+#. Key:	SKKBShipTuning:ExhaustTurnBendFullRateDegS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustTurnBendFullRateDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustTurnBendFullRateDegS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustTurnBendFullRateDegS"
+msgid "Exhaust Turn Bend Full Rate Deg S"
+msgstr "最大まで曲がる旋回速度"
+
+#. Key:	SKKBShipTuning:ExhaustTurnBendLagS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustTurnBendLagS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustTurnBendLagS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustTurnBendLagS"
+msgid "Exhaust Turn Bend Lag S"
+msgstr "曲がりの遅れ"
+
+#. Key:	SKKBShipTuning:ExhaustTurnBendMaxDeg
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustTurnBendMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustTurnBendMaxDeg in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustTurnBendMaxDeg"
+msgid "Exhaust Turn Bend Max Deg"
+msgstr "旋回時の最大曲がり角"
+
+#. Key:	SKKBShipTuning:ExhaustWarpBandFreq
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustWarpBandFreq in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustWarpBandFreq in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustWarpBandFreq"
+msgid "Exhaust Warp Band Freq"
+msgstr "虹色の巡り回数"
+
+#. Key:	SKKBShipTuning:ExhaustWarpCycleS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustWarpCycleS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustWarpCycleS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustWarpCycleS"
+msgid "Exhaust Warp Cycle S"
+msgstr "虹色が一周する時間"
+
+#. Key:	SKKBShipTuning:ExhaustWarpFadeS
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustWarpFadeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustWarpFadeS in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustWarpFadeS"
+msgid "Exhaust Warp Fade S"
+msgstr "虹色のフェード時間"
+
+#. Key:	SKKBShipTuning:ExhaustWarpMinSpeedMs
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustWarpMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustWarpMinSpeedMs in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustWarpMinSpeedMs"
+msgid "Exhaust Warp Min Speed Ms"
+msgstr "虹色になる最低速度"
+
+#. Key:	SKKBShipTuning:ExhaustWarpSaturation
+#. SourceLocation:	Meta-data for key DisplayName of member ExhaustWarpSaturation in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+#: Meta-data for key DisplayName of member ExhaustWarpSaturation in SKKBShipTuning (type: FloatProperty, owner: SKKBShipTuning)
+msgctxt "UObjectDisplayNames,SKKBShipTuning:ExhaustWarpSaturation"
+msgid "Exhaust Warp Saturation"
+msgstr "虹色の濃さ"
 
 #. Key:	SKKBExpresswayTuning:ExitGlideRateMs2
 #. SourceLocation:	Meta-data for key DisplayName of member ExitGlideRateMs2 in SKKBExpresswayTuning (type: FloatProperty, owner: SKKBExpresswayTuning)

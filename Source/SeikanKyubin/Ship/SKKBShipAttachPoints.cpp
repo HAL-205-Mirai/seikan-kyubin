@@ -15,6 +15,10 @@ TConstArrayView<FSKKBAttachPointSpec> SKKBAttachPoints::GetTable()
 		// is fixed metres measured at ModelRadiusM 2.6; after a size change, re-nudge the row to the new corners.
 		{ ESKKBAttachPoint::WingTipRight, ESKKBAttachParent::WingRight, ESKKBAttachAnchor::Right, FVector(-0.4714, 0.0, -0.2977), ESKKBAttachPoint::WingTipLeft },
 		{ ESKKBAttachPoint::CargoRing, ESKKBAttachParent::Visual, ESKKBAttachAnchor::Origin, FVector(0.0, 0.0, 0.0) },
+		// The nozzle exit at the M_Thruster plate's rear face (#74): the plate's measured centre moved 0.26 prototype
+		// units aft (ProtoPlateToExit x plate diameter / ProtoPlateDiameter), at ModelRadiusM 2.6. The offset is fixed
+		// metres measured at ModelRadiusM 2.6; after a size change, re-nudge the row to the new plate.
+		{ ESKKBAttachPoint::ExhaustNozzle, ESKKBAttachParent::Visual, ESKKBAttachAnchor::Tail, FVector(0.004748, 0.0, -0.242036) },
 	};
 	return Table;
 }

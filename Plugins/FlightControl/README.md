@@ -134,7 +134,7 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
 - **Control** (`FFlightControlParams`) — speed (`Acceleration`, `Deceleration`, `TopSpeed`,
   `AfterburnerMultiplier`, `AlignGain`, `ContactGripLossSeconds`), turn (`TurnRate`, `PitchRate`, `bInvertPitch`,
   `ControlInterpSpeed`, `MaxAngularAccel`, `AutoLevelGain`, `MaxPitch`, `PitchLimitGain`), the drift (the `Drift…`
-  values: turn multiplier, steer rate, align gain, seconds per level, min and max speed, min slip, boost seconds,
+  values: seconds per level, min, hold and max speed, slide angle, arc rates, switch seconds, boost seconds,
   acceleration and speed — listed in [Drift](#drift)), the model tilt (`MaxVisualRoll`, `MaxVisualPitch`,
   `VisualTiltSpeed`) and the camera (arm length, height, lag, FOV, afterburner FOV bonus, free look, the chase
   camera: `bChaseCamera`, the inertia (`CameraPositionDamping`, `CameraLookLagSpeed`, `CameraLookDamping`,
@@ -207,34 +207,57 @@ frame and keeps no save — the game's own settings screen owns persistence:
 ## Drift
 
 The handbrake — **C** on the keyboard, **B** on the pad; both keys are rebindable as `Flight_Handbrake_KBM` /
-`Flight_Handbrake_Pad` — makes the ship slide. Holding it acts at once, drifting or not: the nose turns
-`DriftTurnMultiplier` (1.5) times faster than the stick's `TurnRate`, the velocity swings toward the nose at up to
-`DriftSteerRate` (40 deg/s with the stick at full turn), and the speed is capped at `DriftMaxSpeed` (80 m/s),
-braking down to the cap when the ship is over it. The thrust follows the velocity, not the nose, while the handbrake
-is held: it speeds the slide up along its path (from a standstill, along the nose). The ship counts as *drifting* on top of all that once it moves
-faster than `DriftMinSpeed` (16 m/s) and slips at least `DriftMinSlip` (10 deg); drifting is what fires
-`OnDriftChanged` and fills the charge.
+`Flight_Handbrake_Pad` — is the drift button. Holding it has three stages:
 
-Thrusting (the trigger, or the pad's A) while drifting charges the release boost by time: every
-`DriftSecondsPerLevel` (1 s) of drift (handbrake held, slipping, thrusting) adds one charge level, up to three
-levels. Slip angle and speed do not change the rate. Releasing the handbrake with at least level 1 reached and thrust
-still held (the trigger, or the pad's A) starts the release boost with power level / 3 (1/3, 2/3 or 1):
+- *Ready*: the button is held and no side is picked. The ship flies as in normal flight (thrust along the nose, the
+  stick turns at `TurnRate`) with the drift's speed rule below. Nothing charges.
+- *Drifting*: the button is held, the stick is at least 0.1 to one side (the shaped input) and the ship is faster than
+  `DriftMinSpeed` (16 m/s). That side is the drift direction. `OnDriftChanged(true)` fires and the charge runs. The
+  drift ends only when the button is released, cancelled (see below) or reset; a speed under `DriftMinSpeed` does not
+  end it.
+- *Boost*: the button is released at charge level 1 or more (see below).
+
+While the button is held, the speed moves toward lerp(`DriftHoldSpeed`, `DriftMaxSpeed`, throttle): `DriftHoldSpeed`
+(60 m/s) with no throttle, `DriftMaxSpeed` (80 m/s) at full throttle (the pad's A counts as full). Under the target
+the ship speeds up at `Acceleration`, over it the ship brakes at `Deceleration`. The afterburner never lights while the
+button is held, and it does not raise the drift's speed either.
+
+While drifting, the nose and the path are flown together. The nose is held `DriftAngleDeg` (35 deg) off the path, to
+the drift side, so the ship always slides: at 40 m/s that is 33 m/s forward and 23 m/s sideways. The path turns toward
+the drift, at a rate the stick sets:
+
+| Stick | Path turn rate |
+| --- | --- |
+| Fully toward the drift | `DriftArcRateTight` (60 deg/s) |
+| Centred | `DriftArcRateNeutral` (35 deg/s) |
+| Half way against the drift | `DriftArcRateWide` (15 deg/s) |
+
+Between these points the rate is interpolated. A stick past half against the drift (A / D always) switches the drift
+direction: the slide swings through 0 to the other side in `DriftSwitchSeconds` (0.7 s). The drift stays on, and the
+charge keeps its level and keeps running. The angle is horizontal only: the stick's pitch works as in normal flight,
+and the velocity follows the nose up and down.
+
+The drift charges the release boost by time, with or without throttle: every `DriftSecondsPerLevel` (1 s) of drift
+(drifting, with grip) adds one charge level, up to three levels. The charge pauses while the grip is lost. Slip angle
+and speed do not change the rate. Releasing the handbrake with at least level 1 reached starts the release boost with
+power level / 3 (1/3, 2/3 or 1), whether the throttle is held or not:
 `DriftBoostAccel` (360 m/s²) toward `DriftBoostSpeed` (240 m/s) for `DriftBoostSeconds` (0.6 s),
-and `OnDriftBoost` carries the level it was granted with (1-3). A release below level 1 or without thrust
+and `OnDriftBoost` carries the level it was granted with (1-3). A release below level 1
 grants nothing (speed is not a release condition), and neither does any release while gameplay keeps the handbrake blocked:
 as long as a block holds `EFlightInputMask::Handbrake`, every release — the block's or the player's — cancels the
-drift and drops its charge, so no boost can follow. The afterburner
-never lights while the handbrake is held, and it does not raise the drift's speed cap either.
+drift and drops its charge, so no boost can follow.
 
 | Param | Value |
 | --- | --- |
-| `DriftTurnMultiplier` | 1.5 |
-| `DriftSteerRate` | 40 deg/s |
-| `DriftAlignGain` | 0 /s |
 | `DriftSecondsPerLevel` | 1 s |
 | `DriftMinSpeed` | 16 m/s |
+| `DriftHoldSpeed` | 60 m/s |
 | `DriftMaxSpeed` | 80 m/s |
-| `DriftMinSlip` | 10 deg |
+| `DriftAngleDeg` | 35 deg |
+| `DriftArcRateTight` | 60 deg/s |
+| `DriftArcRateNeutral` | 35 deg/s |
+| `DriftArcRateWide` | 15 deg/s |
+| `DriftSwitchSeconds` | 0.7 s |
 | `DriftBoostSeconds` | 0.6 s |
 | `DriftBoostAccel` | 360 m/s² |
 | `DriftBoostSpeed` | 240 m/s |
@@ -243,21 +266,21 @@ never lights while the handbrake is held, and it does not raise the drift's spee
 | `CameraRollDeadzone` | 0.1 |
 | `CameraRollInterpSpeed` | 3 /s |
 
-`DriftAlignGain` 0 means a drift keeps its slip: without the handbrake the grip turns the velocity onto the nose
-at `AlignGain`. Grip keeps the speed in every turn now: a full-stick thrust turn holds its speed while the
+Outside the drift mode the grip turns the velocity onto the nose at `AlignGain`. In it the nose and the path are flown
+together, so the slide holds; `AlignGain` only forms the slide again after a knock. Grip keeps the speed in every turn: a full-stick thrust turn holds its speed while the
 velocity swings onto the nose, and braking is the trigger's job, not the turn's. A backward velocity without
 the handbrake is split instead (design 15.5): its backward part brakes to a stop and its sideways part turns onto
 the nose keeping its speed — no thrust and no boost accelerate through a backward slip.
 
 `SuspendGrip(Seconds)` (a knockback, a bounce, ice) asks the physics thread for Seconds of lost grip: for that long
-the turns that pull the velocity onto the nose stop (`AlignGain` and `DriftAlignGain`, and the backward split's
-sideways turn), while the drift detection, the charge, a running boost and the held handbrake's own slide steering
-(`DriftSteerRate`) keep working. The wait is shared with a
+the turns that pull the velocity onto the nose stop (`AlignGain` and the backward split's sideways turn), the
+drift's path keeps its heading and its charge pauses, while the drift direction and a running boost keep working. When the wait ends,
+the slide is formed again. The wait is shared with a
 hull impact's own `ContactGripLossSeconds` (0.35 s); whichever asked for longer, lasts longer, and a `ResetTo` ends
 the shared wait.
 
 The camera banks with a flat turn now: its roll eases (`CameraRollInterpSpeed`, 3 /s) toward the world yaw rate's
-share of `TurnRate` times `CameraRollMax` (15 deg at the full 60 deg/s turn, and a drift's 90 deg/s pins it there),
+share of `TurnRate` times `CameraRollMax` (15 deg at the full 60 deg/s turn, and a tight drift's 60 deg/s pins it there),
 staying level inside `CameraRollDeadzone` (0.1). + is the right side down, like the model's `VisualRollDeg`.
 With the free look turned, the picture banks the way the ship does: the roll is scaled by how far the view looks
 along the ship's nose (`FlightLookMath::CameraRollShare`), so it is whole looking forward, none looking straight
@@ -267,7 +290,8 @@ tick: the roll, otherwise level); a ship that wants a camera pitch or yaw sets i
 camera on, the arm's own rotation is not used: the camera looks at the ship). `ResetTo` / `TeleportTo` level the camera
 at once.
 
-The drift state is on the telemetry too: `bHandbrake` (held, after input blocks), `bDrifting`, `DriftCharge`
+The drift state is on the telemetry too: `bHandbrake` (held, after input blocks), `bDrifting`, `DriftSlide`
+(-1 to 1, + = the ship slides to the right, passing 0 during a switch), `DriftCharge`
 (0-1, charge seconds / (3 × `DriftSecondsPerLevel`)), `SlipDeg` (the velocity's angle against the nose), `BoostRemaining` / `BoostPower` (the running release
 boost) and `CameraRollDeg`. The events are `OnDriftChanged(bool bDrifting)` on every drift start and end and
 `OnDriftBoost(int32 Level)` when the release boost fires. `ResetTo` closes a running drift as part of the reset:
@@ -279,7 +303,7 @@ an `OnDriftChanged(false)` before `OnReset`, and never a boost.
 
 - `GetTelemetry()` — `FFlightTelemetry`: speed, horizontal and vertical speed, altitude, pitch, roll and heading, body
   rates, landed, throttle, afterburner, free look, max pitch rate, the model tilt and the active input device, the
-  handbrake and the drift (held, drifting, the charge, the slip, the boost left and its power) and the camera's roll.
+  handbrake and the drift (held, drifting, the slide side, the charge, the slip, the boost left and its power) and the camera's roll.
 - `HeadingDeg` — the nose's world yaw, deg: 0 = world +X, 90 = world +Y, turning right is positive, range [0, 360);
   a nearly vertical nose keeps the last heading.
 - `GetFlightForward()` — the control frame's nose in world space (the mesh yawed by `MeshYawOffsetDeg`).

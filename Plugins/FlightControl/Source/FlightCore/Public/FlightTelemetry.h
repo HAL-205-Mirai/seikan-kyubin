@@ -87,9 +87,13 @@ struct FLIGHTCORE_API FFlightTelemetry
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	bool bHandbrake = false;
 
-	/** The ship is drifting (the handbrake has it over the speed and slip thresholds). */
+	/** The ship is in the drift mode: the handbrake is held and a side is picked. */
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
 	bool bDrifting = false;
+
+	/** The side the ship drifts to, -1 to 1: + = right, passing 0 while the sides switch. */
+	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")
+	float DriftSlide = 0.f;
 
 	/** The drift charge fraction, 0-1: ChargeSeconds / (3 x DriftSecondsPerLevel). */
 	UPROPERTY(BlueprintReadOnly, Category = "Telemetry")

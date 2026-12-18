@@ -13,7 +13,7 @@ struct FLIGHTCORE_API FFlightControlParams
 {
 	GENERATED_BODY()
 
-	/** Thrust at full trigger pull, m/s^2; the pull scales it linearly. Along the nose; along the velocity with the handbrake held. */
+	/** Thrust at full trigger pull, m/s^2; the pull scales it linearly. Along the nose. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
 	float Acceleration = 20.f;
 
@@ -21,7 +21,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
 	float Deceleration = 20.f;
 
-	/** Cap on the speed (the velocity's length), m/s; the afterburner multiplies it. With the handbrake held DriftMaxSpeed caps instead. */
+	/** Cap on the speed (the velocity's length), m/s; the afterburner multiplies it. With the handbrake held DriftHoldSpeed and DriftMaxSpeed set the speed instead. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
 	float TopSpeed = 120.f;
 
@@ -37,33 +37,41 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Speed", meta = (ClampMin = "0"))
 	float ContactGripLossSeconds = 0.35f;
 
-	/** Yaw rate multiplier with the handbrake held: 60 x 1.5 = 90 deg/s at the defaults. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
-	float DriftTurnMultiplier = 1.5f;
-
-	/** Rate the velocity's heading swings toward the nose with the handbrake at full turn, deg/s. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
-	float DriftSteerRate = 40.f;
-
-	/** Grip that turns the velocity back onto the nose while the handbrake is held, 1/s (0 = the drift keeps its slip). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
-	float DriftAlignGain = 0.f;
-
-	/** Seconds of drift (handbrake held, slipping, thrusting) per charge level; three levels, the release boost's power is level / 3. */
+	/** Seconds of drift (drift mode on, grip held) per charge level; three levels, the release boost's power is level / 3. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0.05"))
 	float DriftSecondsPerLevel = 1.f;
 
-	/** Drifting needs more than this, m/s. */
+	/** The drift mode starts only above this speed, m/s. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
 	float DriftMinSpeed = 16.f;
 
-	/** Speed cap with the handbrake held; the afterburner does not raise it, m/s. */
+	/** Speed with the drift button alone, without throttle, m/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftHoldSpeed = 60.f;
+
+	/** Speed with the drift button and full throttle, m/s; the afterburner does not raise it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
 	float DriftMaxSpeed = 80.f;
 
-	/** Sideslip angle at which the held handbrake counts as a drift, deg. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0", ClampMax = "90"))
-	float DriftMinSlip = 10.f;
+	/** Angle the slide holds between the nose and the path, deg. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "5", ClampMax = "60"))
+	float DriftAngleDeg = 35.f;
+
+	/** Turn rate of the path in a drift with the stick centred, deg/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftArcRateNeutral = 35.f;
+
+	/** Turn rate of the path in a drift with the stick fully toward the drift, deg/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftArcRateTight = 60.f;
+
+	/** Turn rate of the path in a drift with the stick half way against the drift, deg/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))
+	float DriftArcRateWide = 15.f;
+
+	/** Time the slide takes to swing from one side to the other, s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0.1"))
+	float DriftSwitchSeconds = 0.7f;
 
 	/** How long a release boost runs, s. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drift", meta = (ClampMin = "0"))

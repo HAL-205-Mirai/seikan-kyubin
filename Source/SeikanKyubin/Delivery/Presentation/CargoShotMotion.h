@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Ship/GateBubble/SKKBGateBubbleLook.h"
 #include "CargoShotMotion.generated.h"
 
 class UNiagaraSystem;
@@ -48,6 +49,12 @@ public:
 	/** The launch's User.Color. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Launch")
 	FLinearColor LaunchColor = FLinearColor::White;
+	/** The hull rim level on the crossing; it fades over 0.20 s real. 0 disables the rim. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Launch", meta=(ClampMin="0"))
+	float LaunchHullRim = 0.4f;
+	/** The bubble that wraps the ship at the hand-over; both materials null draws nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Launch")
+	FSKKBGateBubbleLook Bubble;
 
 	/** Plays on the cargo for the whole flight; null plays nothing. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Trail")
@@ -55,6 +62,16 @@ public:
 	/** The trail's User.Color. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Trail")
 	FLinearColor TrailColor = FLinearColor::White;
+
+	/** Plays on the target planet from launch until the cargo lands (delivered or not, or cancelled); null plays nothing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Capture")
+	TObjectPtr<UNiagaraSystem> CaptureEffect;
+	/** The capture's User.Color (the prototype's #ffbf33). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Capture")
+	FLinearColor CaptureColor = FLinearColor(1.f, 0.520996f, 0.033105f, 1.f);
+	/** Real seconds before arrival over which the shell closes onto the surface; 0 keeps it closed from the start. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Capture", meta=(ClampMin="0", Units="s"))
+	float CaptureClosingS = 0.2f;
 
 	/** Plays once at the planet when the cargo lands; null plays nothing. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Impact")

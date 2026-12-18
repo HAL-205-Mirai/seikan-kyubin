@@ -16,6 +16,7 @@ class AWorldBoundaryActor;
 enum class EDeliverySiteDismissal : uint8;
 enum class EDeliverySitePurpose : uint8;
 enum class EGateCrossing : int8;
+struct FFlightControlParams;
 struct FSKKBScoreSnapshot;
 
 /** What one tick decides the ship's loops from. */
@@ -28,6 +29,7 @@ struct FSKKBShipLoopInput
 	float SpeedShare = 0.f;
 	bool bAfterburner = false;
 	bool bDrifting = false;
+	/** The held drift button really slows the ship (IsBrakeLoopWanted), not just that it is held. */
 	bool bHandbrake = false;
 	bool bSliding = false;
 	/** The combo window has less than the profile's ComboLowFraction left. */
@@ -104,6 +106,9 @@ class SEIKANKYUBIN_API USKKBShipSfxComponent : public UActorComponent
 
 public:
 	USKKBShipSfxComponent();
+
+	/** True while the held drift button really slows the ship: held, not in the drift mode, and over the button's speed for this throttle by more than 1 m/s. */
+	static bool IsBrakeLoopWanted(bool bHandbrake, bool bDrifting, float SpeedMs, float Throttle, const FFlightControlParams& Control);
 
 	/** True while the combo is open and its window has less than Fraction of its length left. */
 	static bool IsComboLow(const FSKKBScoreSnapshot& Snapshot, float Fraction);

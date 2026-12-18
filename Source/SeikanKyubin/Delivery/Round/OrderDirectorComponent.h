@@ -10,11 +10,13 @@ class UOrderDirectorConfig;
 class UStellarSystemDefinition;
 struct FSystemOrderSettings;
 
-/** One route entry the director may draw, with the objective its mode gives. */
+/** One order the director may make: a cargo, what its delivery asks, and the ship route that serves it. */
 struct FOrderChoice
 {
-	int32 EntryIndex = INDEX_NONE;
+	const UCargoTypeDefinition* CargoType = nullptr;
 	EOrderObjective Objective = EOrderObjective::None;
+	/** INDEX_NONE for a Shooting Gate order, which needs no ship route entry. */
+	int32 EntryIndex = INDEX_NONE;
 };
 
 /**
@@ -63,9 +65,9 @@ private:
 	bool TryOfferOrderFrom(const FOrderCandidates& Candidates, UOrderBoardComponent& Board, const FSystemOrderSettings& Settings);
 
 	/**
-	 * Settings' route entries and objectives in draw order, first choice first: a cargo uniformly among those that can
-	 * reach a destination, then one of its objectives uniformly, then one of that objective's entries by weight. The
-	 * debug first order comes first. A drawn entry that makes no order is spent for this draw.
+	 * Settings' possible orders in draw order, first choice first: a cargo uniformly among those that can reach a
+	 * destination, then one of the objectives it can serve uniformly, then one of its ship routes by weight. The debug
+	 * first order comes first. A choice that makes no order is spent for this draw.
 	 */
 	TArray<FOrderChoice> PickOrderChoices(const FOrderCandidates& Candidates, const FSystemOrderSettings& Settings) const;
 

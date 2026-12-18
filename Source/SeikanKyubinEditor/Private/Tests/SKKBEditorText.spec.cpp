@@ -666,6 +666,280 @@ void FSKKBEditorTextSpec::Define()
 			FString(TEXT("Planet Collision")));
 	});
 
+	It("shows Japanese for the exhaust flame rows and the Exhaust title", [this]()
+	{
+		// A hard check for the fields the exhaust flame adds (#74: the ramps, the shape, the colour families, the
+		// nozzle glow, the thruster and the light) and the Exhaust subgroup title: a missing Japanese entry fails
+		// here, where the completeness test below only warns. Every field in the Ship|Exhaust category is checked by
+		// enumeration, so a field added without a new row is caught without editing this list; bExhaustBurnerSparkles
+		// is included because the category filter does not care about the type.
+		FSKKBJapaneseTargets Targets;
+		Targets.Load(FPaths::ProjectContentDir());
+		TestTrue(TEXT("the Japanese property-name resource loads"), Targets.bPropertyNameTargetLoaded);
+		TestTrue(TEXT("the Japanese tooltip resource loads"), Targets.bToolTipTargetLoaded);
+		TestTrue(TEXT("the Japanese editor-text resource loads"), Targets.bEditorTextTargetLoaded);
+
+		FInternationalization& I18N = FInternationalization::Get();
+		const bool bUseLocalizedPropertyNames = SKKBShouldUseLocalizedPropertyNames();
+
+		// Every field in the category, in declaration order. The count matches the exhaust rows in the defaults
+		// tripwire (SKKBShipTuningDefaults.spec.cpp); a new field must move both.
+		TArray<const FProperty*> ExhaustFields;
+		for (TFieldIterator<FProperty> FieldIt(USKKBShipTuning::StaticClass()); FieldIt; ++FieldIt)
+		{
+			if (FieldIt->GetMetaData(TEXT("Category")) == TEXT("Ship|Exhaust"))
+			{
+				ExhaustFields.Add(*FieldIt);
+			}
+		}
+		TestEqual(TEXT("the Ship|Exhaust fields match the defaults tripwire's 52 exhaust rows"),
+			ExhaustFields.Num(), 52);
+
+		// Each SetCurrentCulture costs about 0.3 s (measured), so read all English first, then switch to ja once.
+		I18N.SetCurrentCulture(TEXT("en"));
+		TArray<FString> EnglishNames;
+		TArray<FString> EnglishToolTips;
+		for (const FProperty* Property : ExhaustFields)
+		{
+			EnglishNames.Add(Property->GetDisplayNameText().ToString());
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(Property);
+			EnglishToolTips.Add((Override.IsEmpty() ? Property->GetToolTipText() : Override).ToString());
+		}
+		const FString EnglishExhaustTitle = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::EffectsCategory, FName(TEXT("Exhaust"))).ToString();
+
+		const FProperty* Thruster = USKKBShipTuning::StaticClass()->FindPropertyByName(TEXT("GlowThrusterIntensity"));
+		const auto ShownToolTipOf = [](const FProperty& Property)
+		{
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(&Property);
+			return Override.IsEmpty() ? Property.GetToolTipText() : Override;
+		};
+		const FString EnglishThrusterToolTip = Thruster ? ShownToolTipOf(*Thruster).ToString() : FString();
+
+		I18N.SetCurrentCulture(TEXT("ja"));
+		for (int32 Index = 0; Index < ExhaustFields.Num(); ++Index)
+		{
+			const FProperty* Property = ExhaustFields[Index];
+			const FString PropertyName = Property->GetName();
+			const TCHAR* const FieldName = *PropertyName;
+			const FText NameText = Property->GetDisplayNameText();
+			const FString Name = NameText.ToString();
+
+			FString Translation;
+			TestTrue(*FString::Printf(TEXT("%s has a compiled Japanese name"), FieldName),
+				Targets.FindTranslation(NameText, Translation));
+			if (bUseLocalizedPropertyNames)
+			{
+				TestNotEqual(*FString::Printf(TEXT("%s shows its Japanese name"), FieldName),
+					Name, EnglishNames[Index]);
+				if (!Translation.IsEmpty())
+				{
+					TestEqualSensitive(*FString::Printf(TEXT("%s shows the .po name"), FieldName),
+						Name, Translation);
+				}
+			}
+			else
+			{
+				// Documented behaviour of the switch: the name stays English; the compiled entry is checked above.
+				TestEqual(*FString::Printf(
+					TEXT("%s stays English while localized property names are off"), FieldName),
+					Name, EnglishNames[Index]);
+			}
+
+			// The panel shows the customization's LOCTEXT override for a row that has one, not the metadata tooltip.
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(Property);
+			const FText ShownToolTip = Override.IsEmpty() ? Property->GetToolTipText() : Override;
+			Translation.Reset();
+			TestTrue(*FString::Printf(TEXT("%s tooltip has a compiled Japanese translation"), FieldName),
+				Targets.FindTranslation(ShownToolTip, Translation));
+			TestNotEqual(*FString::Printf(TEXT("%s tooltip is Japanese"), FieldName),
+				ShownToolTip.ToString(), EnglishToolTips[Index]);
+			if (!Translation.IsEmpty())
+			{
+				TestEqualSensitive(*FString::Printf(TEXT("%s tooltip shows the .po translation"), FieldName),
+					ShownToolTip.ToString(), Translation);
+			}
+		}
+
+		// Two rows pinned exactly, name and tooltip: any other Japanese would still pass the loop above (it compares
+		// against the compiled .po entry, not against the chosen text). The shipped text itself lives in the .po files.
+		const auto CheckExactRow = [this, &Targets](
+			const TCHAR* FieldName, const TCHAR* JapaneseName, const TCHAR* JapaneseToolTip)
+		{
+			const FProperty* Property = USKKBShipTuning::StaticClass()->FindPropertyByName(FName(FieldName));
+			if (!TestNotNull(*FString::Printf(TEXT("%s exists"), FieldName), Property))
+			{
+				return;
+			}
+			FString Translation;
+			if (TestTrue(*FString::Printf(TEXT("%s has a compiled Japanese name"), FieldName),
+				Targets.FindTranslation(Property->GetDisplayNameText(), Translation)))
+			{
+				TestEqualSensitive(*FString::Printf(TEXT("%s: the compiled Japanese name"), FieldName),
+					Translation, FString(JapaneseName));
+			}
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(Property);
+			const FText ShownToolTip = Override.IsEmpty() ? Property->GetToolTipText() : Override;
+			if (TestTrue(*FString::Printf(TEXT("%s has a compiled Japanese tooltip"), FieldName),
+				Targets.FindTranslation(ShownToolTip, Translation)))
+			{
+				TestEqualSensitive(*FString::Printf(TEXT("%s: the compiled Japanese tooltip"), FieldName),
+					Translation, FString(JapaneseToolTip));
+			}
+		};
+		CheckExactRow(TEXT("ExhaustLengthFull"), TEXT("全開時の炎の長さ"),
+			TEXT("噴射：全開時の炎の長さ。噴射口の外径を 2.12 とした長さ。"));
+		CheckExactRow(TEXT("ExhaustLowCoreColour"), TEXT("低出力時の炎の芯の色"),
+			TEXT("噴射：低出力時の炎の芯の色。"));
+
+		// The subgroup the rows sit in, under Effects: English "Exhaust", Japanese the two-kanji word for a jet.
+		const FText JapaneseExhaustTitle = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::EffectsCategory, FName(TEXT("Exhaust")));
+		TestEqualSensitive(TEXT("the Exhaust subgroup is titled Exhaust"),
+			EnglishExhaustTitle, FString(TEXT("Exhaust")));
+		TestEqualSensitive(TEXT("the Exhaust subgroup's Japanese title is the chosen text"),
+			JapaneseExhaustTitle.ToString(), FString(TEXT("噴射")));
+		FString TitleTranslation;
+		TestTrue(TEXT("the Exhaust title has a compiled Japanese translation"),
+			Targets.FindTranslation(JapaneseExhaustTitle, TitleTranslation));
+		TestNotEqual(TEXT("the Exhaust title is Japanese"),
+			JapaneseExhaustTitle.ToString(), EnglishExhaustTitle);
+		if (!TitleTranslation.IsEmpty())
+		{
+			TestEqualSensitive(TEXT("the Exhaust title shows the .po translation"),
+				JapaneseExhaustTitle.ToString(), TitleTranslation);
+		}
+
+		// The thruster's tooltip now points at the idle and afterburner fields: it must keep its Japanese too.
+		if (TestNotNull(TEXT("GlowThrusterIntensity exists"), Thruster))
+		{
+			const FText ShownToolTip = ShownToolTipOf(*Thruster);
+			FString Translation;
+			TestTrue(TEXT("GlowThrusterIntensity tooltip has a compiled Japanese translation"),
+				Targets.FindTranslation(ShownToolTip, Translation));
+			TestNotEqual(TEXT("GlowThrusterIntensity tooltip is Japanese"),
+				ShownToolTip.ToString(), EnglishThrusterToolTip);
+		}
+	});
+
+	It("shows Japanese for the drift boost rows and the Drift Boost title", [this]()
+	{
+		FSKKBJapaneseTargets Targets;
+		Targets.Load(FPaths::ProjectContentDir());
+		TestTrue(TEXT("the Japanese property-name resource loads"), Targets.bPropertyNameTargetLoaded);
+		TestTrue(TEXT("the Japanese tooltip resource loads"), Targets.bToolTipTargetLoaded);
+		TestTrue(TEXT("the Japanese editor-text resource loads"), Targets.bEditorTextTargetLoaded);
+
+		TArray<const FProperty*> DriftBoostFields;
+		for (TFieldIterator<FProperty> FieldIt(USKKBShipTuning::StaticClass()); FieldIt; ++FieldIt)
+		{
+			if (FieldIt->GetMetaData(TEXT("Category")) == TEXT("Ship|DriftBoost"))
+			{
+				DriftBoostFields.Add(*FieldIt);
+			}
+		}
+		TestEqual(TEXT("the Ship|DriftBoost fields match the defaults tripwire's 12 drift boost rows"),
+			DriftBoostFields.Num(), 12);
+
+		FInternationalization& I18N = FInternationalization::Get();
+		I18N.SetCurrentCulture(TEXT("en"));
+		TArray<FString> EnglishToolTips;
+		for (const FProperty* Property : DriftBoostFields)
+		{
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(Property);
+			EnglishToolTips.Add((Override.IsEmpty() ? Property->GetToolTipText() : Override).ToString());
+		}
+		const FString EnglishTitle = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::EffectsCategory, FName(TEXT("DriftBoost"))).ToString();
+
+		I18N.SetCurrentCulture(TEXT("ja"));
+		for (int32 Index = 0; Index < DriftBoostFields.Num(); ++Index)
+		{
+			const FProperty* Property = DriftBoostFields[Index];
+			const FString PropertyName = Property->GetName();
+			FString Translation;
+			TestTrue(*FString::Printf(TEXT("%s has a compiled Japanese name"), *PropertyName),
+				Targets.FindTranslation(Property->GetDisplayNameText(), Translation));
+			TestFalse(*FString::Printf(TEXT("%s's Japanese name is not empty"), *PropertyName), Translation.IsEmpty());
+
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(Property);
+			const FText ShownToolTip = Override.IsEmpty() ? Property->GetToolTipText() : Override;
+			Translation.Reset();
+			TestTrue(*FString::Printf(TEXT("%s tooltip has a compiled Japanese translation"), *PropertyName),
+				Targets.FindTranslation(ShownToolTip, Translation));
+			TestNotEqual(*FString::Printf(TEXT("%s tooltip is Japanese"), *PropertyName),
+				ShownToolTip.ToString(), EnglishToolTips[Index]);
+		}
+
+		const FText JapaneseTitle = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::EffectsCategory, FName(TEXT("DriftBoost")));
+		TestEqualSensitive(TEXT("the Drift Boost subgroup is titled Drift Boost"), EnglishTitle, FString(TEXT("Drift Boost")));
+		TestEqualSensitive(TEXT("the Drift Boost subgroup's Japanese title is the chosen text"),
+			JapaneseTitle.ToString(), FString(TEXT("ドリフトブースト")));
+		FString TitleTranslation;
+		TestTrue(TEXT("the Drift Boost title has a compiled Japanese translation"),
+			Targets.FindTranslation(JapaneseTitle, TitleTranslation));
+	});
+
+	It("shows Japanese for the drift charge rows and the Drift Charge title", [this]()
+	{
+		FSKKBJapaneseTargets Targets;
+		Targets.Load(FPaths::ProjectContentDir());
+		TestTrue(TEXT("the Japanese property-name resource loads"), Targets.bPropertyNameTargetLoaded);
+		TestTrue(TEXT("the Japanese tooltip resource loads"), Targets.bToolTipTargetLoaded);
+		TestTrue(TEXT("the Japanese editor-text resource loads"), Targets.bEditorTextTargetLoaded);
+
+		TArray<const FProperty*> DriftChargeFields;
+		for (TFieldIterator<FProperty> FieldIt(USKKBShipTuning::StaticClass()); FieldIt; ++FieldIt)
+		{
+			if (FieldIt->GetMetaData(TEXT("Category")) == TEXT("Ship|DriftCharge"))
+			{
+				DriftChargeFields.Add(*FieldIt);
+			}
+		}
+		TestEqual(TEXT("the Ship|DriftCharge fields match the defaults tripwire's 9 drift charge rows"),
+			DriftChargeFields.Num(), 9);
+
+		FInternationalization& I18N = FInternationalization::Get();
+		I18N.SetCurrentCulture(TEXT("en"));
+		TArray<FString> EnglishToolTips;
+		for (const FProperty* Property : DriftChargeFields)
+		{
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(Property);
+			EnglishToolTips.Add((Override.IsEmpty() ? Property->GetToolTipText() : Override).ToString());
+		}
+		const FString EnglishTitle = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::EffectsCategory, FName(TEXT("DriftCharge"))).ToString();
+
+		I18N.SetCurrentCulture(TEXT("ja"));
+		for (int32 Index = 0; Index < DriftChargeFields.Num(); ++Index)
+		{
+			const FProperty* Property = DriftChargeFields[Index];
+			const FString PropertyName = Property->GetName();
+			FString Translation;
+			TestTrue(*FString::Printf(TEXT("%s has a compiled Japanese name"), *PropertyName),
+				Targets.FindTranslation(Property->GetDisplayNameText(), Translation));
+			TestFalse(*FString::Printf(TEXT("%s's Japanese name is not empty"), *PropertyName), Translation.IsEmpty());
+
+			const FText Override = SKKBTuningLayout::GetShipFieldToolTipOverride(Property);
+			const FText ShownToolTip = Override.IsEmpty() ? Property->GetToolTipText() : Override;
+			Translation.Reset();
+			TestTrue(*FString::Printf(TEXT("%s tooltip has a compiled Japanese translation"), *PropertyName),
+				Targets.FindTranslation(ShownToolTip, Translation));
+			TestNotEqual(*FString::Printf(TEXT("%s tooltip is Japanese"), *PropertyName),
+				ShownToolTip.ToString(), EnglishToolTips[Index]);
+		}
+
+		const FText JapaneseTitle = SKKBTuningLayout::GetShipSubgroupTitle(
+			SKKBTuningLayout::EffectsCategory, FName(TEXT("DriftCharge")));
+		TestEqualSensitive(TEXT("the Drift Charge subgroup is titled Drift Charge"), EnglishTitle, FString(TEXT("Drift Charge")));
+		TestEqualSensitive(TEXT("the Drift Charge subgroup's Japanese title is the chosen text"),
+			JapaneseTitle.ToString(), FString(TEXT("ドリフトチャージ")));
+		FString TitleTranslation;
+		TestTrue(TEXT("the Drift Charge title has a compiled Japanese translation"),
+			Targets.FindTranslation(JapaneseTitle, TitleTranslation));
+	});
+
 	It("warns about every tuning field without Japanese", [this]()
 	{
 		// Check the compiled ja targets, not the live table: the property-name target is loaded only when

@@ -46,6 +46,18 @@ struct FSKKBTuningLayoutTestParams
 	/** The scout model's glow: goes to Effects / Glow. */
 	UPROPERTY(EditAnywhere, Category = "Ship|Glow")
 	float GlowTestValue = 1.f;
+
+	/** The exhaust flame (#74): goes to Effects / Exhaust. */
+	UPROPERTY(EditAnywhere, Category = "Ship|Exhaust")
+	float ExhaustTestValue = 1.f;
+
+	/** The drift boost's flame tint (#74): goes to Effects / DriftBoost. */
+	UPROPERTY(EditAnywhere, Category = "Ship|DriftBoost")
+	float DriftBoostTestValue = 1.f;
+
+	/** The drift charge's sphere (#74): goes to Effects / DriftCharge. */
+	UPROPERTY(EditAnywhere, Category = "Ship|DriftCharge")
+	float DriftChargeTestValue = 1.f;
 };
 
 /**

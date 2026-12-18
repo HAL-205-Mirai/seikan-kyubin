@@ -61,11 +61,24 @@ namespace SKKBRewardFx
 	constexpr int32 HullRimDataIndex = 0;
 	constexpr int32 HullFlashDataIndex = 1;
 
+	/** The flash colour's red, green and blue (linear) sit in three consecutive indices from here; the rim has its own constant. */
+	constexpr int32 HullFlashColourDataIndex = 2;
+
+	/** The flash colour of a glow that names none: the gold M_SKKBScoutSurface's flash had before its colour became primitive data. */
+	inline const FLinearColor HullFlashGold(1.f, 0.539f, 0.041f);
+
 	struct FHullGlow
 	{
 		float Rim = 0.f;
 		float Flash = 0.f;
+		FLinearColor FlashColour = HullFlashGold;
 	};
+
+	/**
+	 * What the hull shows for all sources at once: the largest Rim and the largest Flash, with the flash in the colour of the
+	 * source with the strongest Flash (the first source wins a tie). With no flash the colour stays HullFlashGold.
+	 */
+	SEIKANKYUBIN_API FHullGlow MergeHullGlows(TConstArrayView<FHullGlow> Sources);
 
 	/**
 	 * The hull's glow SinceShotS after the shot. ArrivalS is unset until the orb arrives; bCue plays the answer to the
