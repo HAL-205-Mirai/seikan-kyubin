@@ -284,8 +284,8 @@ reaches zero, and clears the previous result when the next round starts. It foll
   broadcast (for example a skip issued in the same frame, after the hook's tick) is not detected and the play is
   submitted. An ending transition started by the countdown itself is not a debug skip; the hook skips only when a
   running director is in another view or is already transitioning at the sampled tick.
-- It **clears instead of submitting** when the round was not 3 minutes long (the ranking compares rounds of one length;
-  the player can choose 1, 3 or 5 minutes), when the player's ship or its score component is gone (Warning), or when
+- All durations use the same submission endpoint. The ranking badge only indicates the three-minute preset in the UI.
+- It **clears instead of submitting** when the player's ship or its score component is gone (Warning), or when
   the next round has already started by the time the next tick reads the snapshot.
 - A new round's `IsInPlay()` turning true clears the last play, so a skipped round never shows the previous play's
   result.

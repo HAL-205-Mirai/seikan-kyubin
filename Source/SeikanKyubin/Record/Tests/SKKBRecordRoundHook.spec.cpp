@@ -219,7 +219,7 @@ void FSKKBRecordRoundHookSpec::Define()
 		TestEqual(TEXT("one submit"), RecordSubmitCalls, 1);
 	});
 
-	It("clears instead of submitting when the round was not 3 minutes long", [this]()
+	It("submits once for each round duration including consecutive changes", [this]()
 	{
 		if (!RecordSpawnPlayWorld())
 		{
@@ -231,18 +231,20 @@ void FSKKBRecordRoundHookSpec::Define()
 			return;
 		}
 		const float RecordDurationBefore = RecordDuration->GetFloat();
-		for (const float RecordLengthS : { 60.f, 300.f })
+		int32 ExpectedPlays = 0;
+		for (const float RecordLengthS : { 300.f, 60.f, 180.f })
 		{
 			RecordGameState->ResetRound();
 			RecordDuration->Set(RecordLengthS, ECVF_SetByCode);
 			RecordRoundClock()->BeginRoundForTest(true, 0.f);
 			RecordHook->Tick(0.1f);
-			const int32 RecordClearCallsBefore = RecordClearCalls;
+			TestEqual(TEXT("applied duration"), RecordRoundClock()->GetRoundDurationS(), RecordLengthS);
 			RecordRunRoundToEnd();
-			TestEqual(TEXT("cleared at the end"), RecordClearCalls, RecordClearCallsBefore + 1);
+			++ExpectedPlays;
+			TestEqual(TEXT("pending record"), RecordBeginPendingCalls, ExpectedPlays);
 			RecordHook->Tick(0.1f);
-			TestEqual(TEXT("no pending record"), RecordBeginPendingCalls, 0);
-			TestEqual(TEXT("no submit"), RecordSubmitCalls, 0);
+			RecordHook->Tick(0.1f);
+			TestEqual(TEXT("one submission per play"), RecordSubmitCalls, ExpectedPlays);
 		}
 		RecordDuration->Set(RecordDurationBefore, ECVF_SetByCode);
 	});
