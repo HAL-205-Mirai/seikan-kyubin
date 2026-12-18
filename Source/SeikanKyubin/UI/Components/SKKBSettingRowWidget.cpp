@@ -6,8 +6,17 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "UI/Button/SKKBButtonWidget.h"
+#include "UI/Components/SKKBRankingBadgeWidget.h"
 #include "UI/Components/SKKBSettingOptionWidget.h"
 #include "UI/Sound/SKKBUISoundProfile.h"
+
+void USKKBSettingRowWidget::ShowRankingBadge(float DurationSeconds)
+{
+	if (RankingBadge)
+	{
+		RankingBadge->ShowDuration(DurationSeconds);
+	}
+}
 
 void USKKBSettingRowWidget::SetSelectedIndex(int32 NewIndex)
 {

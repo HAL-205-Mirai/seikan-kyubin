@@ -8,6 +8,7 @@ class UButton;
 class UHorizontalBox;
 class UTextBlock;
 class USKKBSettingOptionWidget;
+class USKKBRankingBadgeWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSKKBSettingRowValueChanged, int32, NewIndex);
 
@@ -44,6 +45,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Setting Row")
 	void SetSelectedIndex(int32 NewIndex);
 
+	void ShowRankingBadge(float DurationSeconds);
+
 	/** The focus target, for a view that sets a navigation rule or a default focus. */
 	UFUNCTION(BlueprintPure, Category="Setting Row")
 	UButton* GetHit() const { return Hit; }
@@ -70,6 +73,9 @@ protected:
 	virtual void NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusEvent) override;
 
 private:
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<USKKBRankingBadgeWidget> RankingBadge;
+
 	UFUNCTION() UWidget* HandleNavigateLeft(EUINavigation Direction);
 	UFUNCTION() UWidget* HandleNavigateRight(EUINavigation Direction);
 	UFUNCTION() void HandleHitPressed();

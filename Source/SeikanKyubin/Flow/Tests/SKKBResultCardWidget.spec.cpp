@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Components/HorizontalBox.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
@@ -12,6 +13,48 @@
 #include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+
+#if WITH_EDITOR
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSKKBResultRankingTest, "SKKB.Result.Ranking",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FSKKBResultRankingTest::RunTest(const FString& Parameters)
+{
+	UClass* CardClass = LoadClass<USKKBResultCardWidget>(nullptr, TEXT("/Game/Flow/UI/WBP_Result_Card.WBP_Result_Card_C"));
+	if (!TestNotNull(TEXT("card class"), CardClass))
+	{
+		return false;
+	}
+	USKKBResultCardWidget* Card = NewObject<USKKBResultCardWidget>(GetTransientPackage(), CardClass);
+	Card->Initialize();
+	UHorizontalBox* Row = Cast<UHorizontalBox>(Card->GetWidgetFromName(TEXT("ScoreRow")));
+	if (!TestNotNull(TEXT("score row"), Row))
+	{
+		return false;
+	}
+	TestEqual(TEXT("score and badge"), Row->GetChildrenCount(), 2);
+	UUserWidget* Badge = Cast<UUserWidget>(Card->GetWidgetFromName(TEXT("RankingBadge")));
+	UTextBlock* Label = Badge ? Cast<UTextBlock>(Badge->GetWidgetFromName(TEXT("Txt_Ranking"))) : nullptr;
+	UTextBlock* Code = Cast<UTextBlock>(Card->GetWidgetFromName(TEXT("Txt_CodeValue")));
+	UImage* Qr = Cast<UImage>(Card->GetWidgetFromName(TEXT("Img_Qr")));
+	if (!TestNotNull(TEXT("badge label"), Label) || !TestNotNull(TEXT("play code"), Code) || !TestNotNull(TEXT("QR"), Qr))
+	{
+		return false;
+	}
+	for (const float Seconds : { 60.f, 180.f, 300.f })
+	{
+		Card->StampRoundDuration(Seconds);
+		Card->StampPreview(TEXT("7Q3R4G"), TEXT("https://example.org/7Q3R4G"), false);
+		TestEqual(TEXT("ranking follows the round"), Label->GetText().ToString(), FString(Seconds == 180.f
+			? TEXT("\u30e9\u30f3\u30ad\u30f3\u30b0\u5bfe\u8c61") : TEXT("\u30e9\u30f3\u30ad\u30f3\u30b0\u7121\u52b9")));
+		TestEqual(TEXT("play code"), Code->GetText().ToString(), FString(TEXT("7Q3R4G")));
+		TestNotNull(TEXT("QR texture"), Qr->GetBrush().GetResourceObject());
+		Card->StampPlayRecord(FSKKBPlayRecord());
+		TestNull(TEXT("previous QR cleared"), Qr->GetBrush().GetResourceObject());
+	}
+	return true;
+}
+#endif
 
 namespace SKKBResultCardWidgetTest
 {

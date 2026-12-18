@@ -7,6 +7,7 @@
 class UFlightInputSettings;
 class USKKBButtonWidget;
 class USKKBHeroButtonWidget;
+class USKKBRankingBadgeWidget;
 class USKKBRoundTimeSettings;
 class USKKBSettingRowWidget;
 
@@ -38,6 +39,9 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Pregame", meta=(BindWidget))
 	TObjectPtr<USKKBButtonWidget> Btn_Back;
+
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<USKKBRankingBadgeWidget> HeaderRankingBadge;
 
 	/** Its options are USKKBRoundTimeSettings::MinuteOptions. */
 	UPROPERTY(BlueprintReadOnly, Category="Pregame", meta=(BindWidget))

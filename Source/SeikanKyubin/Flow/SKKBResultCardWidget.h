@@ -7,6 +7,7 @@
 #include "SKKBResultCardWidget.generated.h"
 
 class UImage;
+class USKKBRankingBadgeWidget;
 class UTextBlock;
 
 /**
@@ -36,6 +37,8 @@ public:
 	/** Writes the score in the flight HUD's format into the score text. */
 	void StampScore(double TotalScore);
 
+	void StampRoundDuration(float DurationSeconds);
+
 	/** Shown in the code text while the record is still being sent. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Card")
 	FText PendingCodeText = NSLOCTEXT("SKKBResultCard", "PendingCode", "SENDING\u2026");
@@ -55,6 +58,9 @@ public:
 	void ApplyTheme();
 
 protected:
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<USKKBRankingBadgeWidget> RankingBadge;
+
 	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_ScoreValue;
 

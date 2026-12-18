@@ -5,6 +5,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "Record/SKKBQrCode.h"
+#include "UI/Components/SKKBRankingBadgeWidget.h"
 #include "UI/Palette/ThemePaletteLibrary.h"
 #include "UI/Palette/ThemePaletteSubsystem.h"
 #include "UI/Plate/SKKBPlateStyle.h"
@@ -36,6 +37,14 @@ void USKKBResultCardWidget::StampScore(double TotalScore)
 	if (Txt_ScoreValue)
 	{
 		Txt_ScoreValue->SetText(USKKBTextLibrary::FormatScore(TotalScore));
+	}
+}
+
+void USKKBResultCardWidget::StampRoundDuration(float DurationSeconds)
+{
+	if (RankingBadge)
+	{
+		RankingBadge->ShowDuration(DurationSeconds);
 	}
 }
 

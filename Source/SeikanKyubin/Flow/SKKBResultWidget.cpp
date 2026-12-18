@@ -2,7 +2,10 @@
 
 #include "Components/Button.h"
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Flight/Game/SKKBGameState.h"
 #include "Flow/SKKBResultCardWidget.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "Record/SKKBRecordSubsystem.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Ship/SKKBShipPawn.h"
@@ -26,6 +29,10 @@ void USKKBResultWidget::SetFlowReveal_Implementation(float Progress, bool bInter
 	if (bRevealStarts)
 	{
 		Card->StampTime();
+		const UWorld* World = GetWorld();
+		const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
+		const UGameRoundClockComponent* Clock = GameState ? GameState->GetGameRoundClock() : nullptr;
+		Card->StampRoundDuration(Clock ? Clock->GetRoundDurationS() : 0.f);
 		if (const ASKKBShipPawn* Ship = ASKKBShipPawn::GetPlayerShip(this))
 		{
 			Card->StampScore(Ship->GetScoreComponent()->GetSnapshot().TotalScore);

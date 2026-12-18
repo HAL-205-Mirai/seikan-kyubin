@@ -214,6 +214,7 @@ void USKKBSettingsPanelWidget::ShowCurrentValues()
 	if (const USKKBRoundTimeSettings* RoundTime = GetRoundTimeSettings())
 	{
 		Row_RoundTime->SetSelectedIndex(USKKBRoundTimeSettings::IndexForMinutes(RoundTime->GetMinutes()));
+		Row_RoundTime->ShowRankingBadge(RoundTime->GetDurationS());
 	}
 	Row_Fullscreen->SetSelectedIndex(ReadFullscreen() ? OnOptionIndex : OffOptionIndex);
 }
@@ -270,6 +271,7 @@ void USKKBSettingsPanelWidget::HandleRoundTimeChanged(int32 NewIndex)
 	if (USKKBRoundTimeSettings* RoundTime = GetRoundTimeSettings())
 	{
 		RoundTime->SetMinutes(USKKBRoundTimeSettings::MinutesForIndex(NewIndex));
+		Row_RoundTime->ShowRankingBadge(RoundTime->GetDurationS());
 	}
 }
 

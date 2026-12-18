@@ -6,6 +6,7 @@
 #include "Flight/Input/FlightInputSettings.h"
 #include "GameRound/SKKBRoundTimeSettings.h"
 #include "UI/Button/SKKBHeroButtonWidget.h"
+#include "UI/Components/SKKBRankingBadgeWidget.h"
 #include "UI/Components/SKKBSettingRowWidget.h"
 
 UWidget* USKKBPregameWidget::GetFlowDefaultFocus_Implementation()
@@ -82,6 +83,10 @@ void USKKBPregameWidget::HandleRoundTimeChanged(int32 NewIndex)
 	if (USKKBRoundTimeSettings* RoundTime = GetRoundTimeSettings())
 	{
 		RoundTime->SetMinutes(USKKBRoundTimeSettings::MinutesForIndex(NewIndex));
+		if (HeaderRankingBadge)
+		{
+			HeaderRankingBadge->ShowDuration(RoundTime->GetDurationS());
+		}
 	}
 }
 
@@ -98,6 +103,10 @@ void USKKBPregameWidget::ShowSavedSettings()
 	if (const USKKBRoundTimeSettings* RoundTime = GetRoundTimeSettings())
 	{
 		Row_RoundTime->SetSelectedIndex(USKKBRoundTimeSettings::IndexForMinutes(RoundTime->GetMinutes()));
+		if (HeaderRankingBadge)
+		{
+			HeaderRankingBadge->ShowDuration(RoundTime->GetDurationS());
+		}
 	}
 	if (const UFlightInputSettings* Settings = GetInputSettings())
 	{
