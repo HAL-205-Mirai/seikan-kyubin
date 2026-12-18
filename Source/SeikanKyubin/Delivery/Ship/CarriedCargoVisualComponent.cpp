@@ -180,7 +180,7 @@ void UCarriedCargoVisualComponent::AttachCargo(const FCargoItem& Item, const FDe
 		ShareLightingChannels(*Cargo);
 	}
 	CargoByItem.Add(Item.Id.Value, FCarriedCargoMesh{ Cargo, CargoType, Effect, Item.OrderId });
-	PlayHandoverMotion(CargoType->PickupMotion, Cargo, At);
+	PlayHandoverMotion(CargoType->PickupMotion, Cargo, At, CargoType->TypeId);
 }
 
 void UCarriedCargoVisualComponent::DetachCargo(FCargoItemId ItemId, ECargoDetachReason Reason, const FDeliveryPlaceRef& At)
@@ -202,7 +202,7 @@ void UCarriedCargoVisualComponent::DetachCargo(FCargoItemId ItemId, ECargoDetach
 		return;
 	}
 	const FCarriedCargoMesh* Carried = CargoByItem.Find(ItemId.Value);
-	if (Carried && Carried->Mesh && Carried->Type && PlayHandoverMotion(Carried->Type->DeliveryMotion, Carried->Mesh, At))
+	if (Carried && Carried->Mesh && Carried->Type && PlayHandoverMotion(Carried->Type->DeliveryMotion, Carried->Mesh, At, Carried->Type->TypeId))
 	{
 		EndEffect(*Carried);
 		CargoByItem.Remove(ItemId.Value);
@@ -236,7 +236,7 @@ bool UCarriedCargoVisualComponent::HandMeshToCargoShotVisual(FCargoItemId ItemId
 }
 
 bool UCarriedCargoVisualComponent::PlayHandoverMotion(const USpinHandoverMotion* Motion, UStaticMeshComponent* Mesh,
-	const FDeliveryPlaceRef& At) const
+	const FDeliveryPlaceRef& At, FGameplayTag CargoTypeId) const
 {
 	UCargoHandoverMotionComponent* MotionComponent = GetOwner()->FindComponentByClass<UCargoHandoverMotionComponent>();
 	APlanet* Planet = Motion && MotionComponent ? AStellarSystemActor::FindPlanetInWorld(GetWorld(), At.SystemId, At.PlanetId) : nullptr;
@@ -244,7 +244,7 @@ bool UCarriedCargoVisualComponent::PlayHandoverMotion(const USpinHandoverMotion*
 	{
 		return false;
 	}
-	MotionComponent->Play(*Motion, Mesh, Planet);
+	MotionComponent->Play(*Motion, Mesh, Planet, CargoTypeId);
 	return true;
 }
 

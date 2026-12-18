@@ -253,6 +253,37 @@ BEGIN_DEFINE_SPEC(FSKKBSfxSpec, "SKKB.Sfx",
 		return Shot;
 	}
 
+	UCargoTypeDefinition* MakeCargoType(const FGameplayTag& TypeId) const
+	{
+		UCargoTypeDefinition* Type = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		Type->TypeId = TypeId;
+		return Type;
+	}
+
+	/** A planet 50 m ahead of the ship, for cargo that flies to a surface. */
+	APlanet* SpawnHandoverPlanet()
+	{
+		AddExpectedError(TEXT("planet contact disabled"), EAutomationExpectedMessageFlags::Contains, -1);
+		const FVector ShipLocation = Ship->GetVisualRoot()->GetComponentLocation();
+		return SKKBScoreTest::SpawnScoreTestPlanet(World, ShipLocation + FVector(5000.0, 0.0, 0.0), 400.f);
+	}
+
+	UStaticMeshComponent* MakeCargoMesh() const
+	{
+		UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Ship);
+		Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Mesh->SetupAttachment(Ship->GetVisualRoot());
+		Mesh->RegisterComponent();
+		return Mesh;
+	}
+
+	void PublishShipArrival(const UCargoTypeDefinition* Type)
+	{
+		FDeliveryFact Delivered = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, Ship, FOrderId(), Type, DeliveryTest::MakePlace(TEXT("PlanetA")));
+		Delivered.DeliveryMethod = EDestinationKind::ShipArrival;
+		Events->Publish(Delivered);
+	}
+
 	static FSKKBRoundInput GuideRound(const TCHAR* PlanetId)
 	{
 		FSKKBRoundInput Input = WaitingRound();
@@ -511,6 +542,16 @@ void FSKKBSfxSpec::Define()
 	{
 		BeforeEach([this]() { SpawnRound(); });
 
+		It("skips only the initial offer cue even when a gameplay offer follows in the same frame", [this]()
+		{
+			FDeliveryFact Offer = MakeDeliveryFact(World, DeliveryTags::OrderOffered, nullptr, FOrderId(), CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")));
+			Offer.bInitialRoundOffer = true;
+			Events->Publish(Offer);
+			ExpectIds(TEXT("initial offer"), {});
+			Fact(DeliveryTags::OrderOffered);
+			ExpectIds(TEXT("gameplay offer"), {TEXT("Order.Offered")});
+		});
+
 		It("requests the sound of each delivery fact", [this]()
 		{
 			Fact(DeliveryTags::OrderOffered);
@@ -630,13 +671,13 @@ void FSKKBSfxSpec::Define()
 			Publish(DeliveryTags::CargoPickedUp);
 			ExpectIds(TEXT("wait for hold"), {});
 			Motion->OnCargoLeft.Broadcast(*Spin, FVector::ZeroVector, Planet);
-			Motion->OnCargoArrived.Broadcast(*Spin, FVector::ZeroVector, Planet, FVector::UpVector, {});
+			Motion->OnCargoArrived.Broadcast(*Spin, FVector::ZeroVector, Planet, FVector::UpVector, {}, CargoType->TypeId);
 			ExpectIds(TEXT("mount"), {TEXT("Handover.PickupPopOut"), TEXT("Handover.PickupMount"), TEXT("Cargo.Pickup")});
 			Guard->Profile->Cargo.DeliveredAfterContactS = 0.42f;
 			Spin->CargoTravel = ECargoTravel::ToSurface;
 			Publish(DeliveryTags::CargoDelivered);
 			Motion->OnCargoLeft.Broadcast(*Spin, FVector::ZeroVector, Planet);
-			Motion->OnCargoArrived.Broadcast(*Spin, FVector::ZeroVector, Planet, FVector::UpVector, {});
+			Motion->OnCargoArrived.Broadcast(*Spin, FVector::ZeroVector, Planet, FVector::UpVector, {}, CargoType->TypeId);
 			ExpectIds(TEXT("contact"), {TEXT("Handover.DeliveryRelease"), TEXT("Handover.DeliveryContact")});
 			RoundSfx->AdvanceCargoForTest(0.42f);
 			ExpectIds(TEXT("delivered"), {TEXT("Cargo.Delivered")});
@@ -668,35 +709,17 @@ void FSKKBSfxSpec::Define()
 		{
 			SpawnShip();
 			auto* Motion = Ship->FindComponentByClass<UCargoHandoverMotionComponent>();
-			if (!TestNotNull(TEXT("handover"), Motion))
+			APlanet* Planet = Motion ? SpawnHandoverPlanet() : nullptr;
+			if (!TestNotNull(TEXT("handover"), Motion) || !TestNotNull(TEXT("planet"), Planet))
 			{
 				return;
 			}
-			AddExpectedError(TEXT("planet contact disabled"), EAutomationExpectedMessageFlags::Contains, -1);
-			const FVector ShipLocation = Ship->GetVisualRoot()->GetComponentLocation();
-			APlanet* Planet = SKKBScoreTest::SpawnScoreTestPlanet(World, ShipLocation + FVector(5000.0, 0.0, 0.0), 400.f);
-			if (!TestNotNull(TEXT("planet"), Planet))
-			{
-				return;
-			}
-			const auto MakeCargoMesh = [this]()
-			{
-				UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Ship);
-				Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-				Mesh->SetupAttachment(Ship->GetVisualRoot());
-				Mesh->RegisterComponent();
-				return Mesh;
-			};
 			Guard->Profile->Cargo.DeliveredAfterContactS = 0.42f;
-			for (int32 Delivery = 0; Delivery < 2; ++Delivery)
-			{
-				FDeliveryFact Delivered = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, Ship, FOrderId(), CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")));
-				Delivered.DeliveryMethod = EDestinationKind::ShipArrival;
-				Events->Publish(Delivered);
-			}
-			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet);
-			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet);
-			TestEqual(TEXT("one flying and one spinning"), Motion->PendingSurfaceCount(), 2);
+			PublishShipArrival(CargoType);
+			PublishShipArrival(CargoType);
+			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet, CargoType->TypeId);
+			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet, CargoType->TypeId);
+			TestEqual(TEXT("one flying and one spinning"), Motion->PendingSurfaceCount(CargoType->TypeId), 2);
 			RoundSfx->AdvanceCargoForTest(0.f);
 			TestEqual(TEXT("no delivery while both are pending"), CountId(TEXT("Cargo.Delivered")), 0);
 			for (int32 Step = 0; Step < 40 && Motion->IsPlaying(); ++Step)
@@ -708,6 +731,66 @@ void FSKKBSfxSpec::Define()
 			TestEqual(TEXT("two releases"), CountId(TEXT("Handover.DeliveryRelease")), 2);
 			TestEqual(TEXT("two contacts"), CountId(TEXT("Handover.DeliveryContact")), 2);
 			TestEqual(TEXT("two deliveries"), CountId(TEXT("Cargo.Delivered")), 2);
+		});
+
+		It("pairs each landing with its own cargo type when a later cargo lands first", [this]()
+		{
+			SpawnShip();
+			auto* Motion = Ship->FindComponentByClass<UCargoHandoverMotionComponent>();
+			APlanet* Planet = Motion ? SpawnHandoverPlanet() : nullptr;
+			if (!TestNotNull(TEXT("handover"), Motion) || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			const UCargoTypeDefinition* Express = MakeCargoType(DeliveryTags::CargoTypeExpress);
+			AddTypeEntry(DeliveryTags::CargoTypeFrozen).Delivered.Sound = MakeWave(false);
+			AddTypeEntry(DeliveryTags::CargoTypeExpress).Delivered.Sound = MakeWave(false);
+			Guard->Profile->Cargo.DeliveredAfterContactS = 0.f;
+			USpinHandoverMotion* Slow = DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface);
+			Slow->CargoTravelDurationS = 3.f;
+			PublishShipArrival(CargoType);
+			PublishShipArrival(Express);
+			Motion->Play(*Slow, MakeCargoMesh(), Planet, CargoType->TypeId);
+			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet, Express->TypeId);
+			Motion->EndSpin();
+			Ids.Reset();
+			Motion->Advance(1.f);
+			RoundSfx->AdvanceCargoForTest(0.f);
+			TestEqual(TEXT("the fast cargo is delivered"), CountId(TEXT("CargoType.Express.Delivered")), 1);
+			TestEqual(TEXT("the slow cargo still flies"), CountId(TEXT("CargoType.Frozen.Delivered")), 0);
+			Motion->Advance(3.f);
+			RoundSfx->AdvanceCargoForTest(0.f);
+			TestEqual(TEXT("the slow cargo at its landing"), CountId(TEXT("CargoType.Frozen.Delivered")), 1);
+			TestEqual(TEXT("the fast cargo once"), CountId(TEXT("CargoType.Express.Delivered")), 1);
+		});
+
+		It("delivers a cargo that never flies while another type is on its way", [this]()
+		{
+			SpawnShip();
+			auto* Motion = Ship->FindComponentByClass<UCargoHandoverMotionComponent>();
+			APlanet* Planet = Motion ? SpawnHandoverPlanet() : nullptr;
+			if (!TestNotNull(TEXT("handover"), Motion) || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			const UCargoTypeDefinition* Express = MakeCargoType(DeliveryTags::CargoTypeExpress);
+			AddTypeEntry(DeliveryTags::CargoTypeFrozen).Delivered.Sound = MakeWave(false);
+			AddTypeEntry(DeliveryTags::CargoTypeExpress).Delivered.Sound = MakeWave(false);
+			Guard->Profile->Cargo.DeliveredAfterContactS = 0.f;
+			PublishShipArrival(Express);
+			PublishShipArrival(CargoType);
+			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet, Express->TypeId);
+			Ids.Reset();
+			RoundSfx->AdvanceCargoForTest(0.f);
+			TestEqual(TEXT("the cargo without a flight"), CountId(TEXT("CargoType.Frozen.Delivered")), 1);
+			TestEqual(TEXT("not the flying cargo"), CountId(TEXT("CargoType.Express.Delivered")), 0);
+			for (int32 Step = 0; Step < 40 && Motion->IsPlaying(); ++Step)
+			{
+				Motion->Advance(0.1f);
+				RoundSfx->AdvanceCargoForTest(0.f);
+			}
+			TestEqual(TEXT("the flying cargo at its landing"), CountId(TEXT("CargoType.Express.Delivered")), 1);
+			TestEqual(TEXT("the cargo without a flight once"), CountId(TEXT("CargoType.Frozen.Delivered")), 1);
 		});
 
 		It("hears the seed full grown cue only when the carried type resolves to an entry", [this]()

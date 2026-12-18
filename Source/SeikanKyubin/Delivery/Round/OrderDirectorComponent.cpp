@@ -254,7 +254,7 @@ bool UOrderDirectorComponent::ReplaceNearestOffer(const UCargoTypeDefinition& Ca
 		return false;
 	}
 	Board->Withdraw(Nearest->GetId());
-	return TryOfferOrderIn(*Board, *NearestSettings);
+	return TryOfferOrderIn(*Board, *NearestSettings, false);
 }
 
 bool UOrderDirectorComponent::AddOrderOfCargo(const UCargoTypeDefinition& Cargo, FOrderId& OutOrderId)
@@ -320,6 +320,7 @@ int32 UOrderDirectorComponent::TryOfferOrders()
 		return 0;
 	}
 
+	const bool bInitialRoundOffer = bInitialOfferPending && Board->GetOrders().IsEmpty();
 	int32 AddedCount = 0;
 	for (const FSystemOrderSettings& Settings : Config->Systems)
 	{
@@ -328,20 +329,22 @@ int32 UOrderDirectorComponent::TryOfferOrders()
 			continue;
 		}
 		int32 OfferedCount = CountOfferedPickupsIn(*Board, Settings.System->GetFName());
-		while (OfferedCount < Settings.MinOfferedOrders && TryOfferOrderIn(*Board, Settings))
+		while (OfferedCount < Settings.MinOfferedOrders && TryOfferOrderIn(*Board, Settings, bInitialRoundOffer))
 		{
 			++OfferedCount;
 			++AddedCount;
 		}
 	}
+	bInitialOfferPending = bInitialRoundOffer && AddedCount == 0;
 	return AddedCount;
 }
 
-bool UOrderDirectorComponent::TryOfferOrderIn(UOrderBoardComponent& Board, const FSystemOrderSettings& Settings)
+bool UOrderDirectorComponent::TryOfferOrderIn(UOrderBoardComponent& Board, const FSystemOrderSettings& Settings,
+	bool bInitialRoundOffer)
 {
 	const FOrderCandidates Candidates = CollectCandidates(Board, *Settings.System);
-	if (TryOfferOrderFrom(OrderDirectorPrivate::WithoutBusyPlaces(Candidates, Board), Board, Settings)
-		|| TryOfferOrderFrom(Candidates, Board, Settings))
+	if (TryOfferOrderFrom(OrderDirectorPrivate::WithoutBusyPlaces(Candidates, Board), Board, Settings, bInitialRoundOffer)
+		|| TryOfferOrderFrom(Candidates, Board, Settings, bInitialRoundOffer))
 	{
 		return true;
 	}
@@ -350,7 +353,7 @@ bool UOrderDirectorComponent::TryOfferOrderIn(UOrderBoardComponent& Board, const
 }
 
 bool UOrderDirectorComponent::TryOfferOrderFrom(const FOrderCandidates& Candidates, UOrderBoardComponent& Board,
-	const FSystemOrderSettings& Settings)
+	const FSystemOrderSettings& Settings, bool bInitialRoundOffer)
 {
 	for (const FOrderChoice& Choice : PickOrderChoices(Candidates, Settings))
 	{
@@ -379,7 +382,7 @@ bool UOrderDirectorComponent::TryOfferOrderFrom(const FOrderCandidates& Candidat
 		{
 			ForcedCargo = nullptr;
 		}
-		Board.Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination, Draft->Objective, Draft->TargetSpeedMs);
+		Board.Add(Draft->CargoType, Draft->PickupPlace, Draft->Destination, Draft->Objective, Draft->TargetSpeedMs, bInitialRoundOffer);
 		return true;
 	}
 	return false;

@@ -6,13 +6,13 @@
 #include "GameRound/GameRoundClockComponent.h"
 
 FOrderId UOrderBoardComponent::Add(const UCargoTypeDefinition* CargoType, const FDeliveryPlaceRef& PickupPlace,
-	const FDeliveryDestination& Destination, EOrderObjective Objective, float TargetSpeedMs)
+	const FDeliveryDestination& Destination, EOrderObjective Objective, float TargetSpeedMs, bool bInitialRoundOffer)
 {
 	const FOrderId Id{ NextOrderValue++ };
 	UDeliveryOrder* Order = NewObject<UDeliveryOrder>(this);
 	Order->Initialize(Id, CargoType, PickupPlace, Destination, Objective, TargetSpeedMs);
 	Orders.Add(Order);
-	Publish(DeliveryTags::OrderOffered, nullptr, *Order, PickupPlace);
+	Publish(DeliveryTags::OrderOffered, nullptr, *Order, PickupPlace, bInitialRoundOffer);
 	return Id;
 }
 
@@ -91,10 +91,12 @@ UDeliveryOrder* UOrderBoardComponent::FindOrder(FOrderId OrderId) const
 }
 
 void UOrderBoardComponent::Publish(const FGameplayTag& Type, APawn* Ship, const UDeliveryOrder& Order,
-	const FDeliveryPlaceRef& Place) const
+	const FDeliveryPlaceRef& Place, bool bInitialRoundOffer) const
 {
 	if (UDeliveryEventsComponent* Events = GetOwner()->FindComponentByClass<UDeliveryEventsComponent>())
 	{
-		Events->Publish(MakeDeliveryFact(GetWorld(), Type, Ship, Order.GetId(), Order.GetCargoType(), Place));
+		FDeliveryFact Fact = MakeDeliveryFact(GetWorld(), Type, Ship, Order.GetId(), Order.GetCargoType(), Place);
+		Fact.bInitialRoundOffer = bInitialRoundOffer;
+		Events->Publish(Fact);
 	}
 }

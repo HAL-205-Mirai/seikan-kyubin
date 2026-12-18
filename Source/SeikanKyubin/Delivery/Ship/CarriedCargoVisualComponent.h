@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Delivery/Ship/CargoCarrierVisual.h"
+#include "GameplayTagContainer.h"
 #include "CarriedCargoVisualComponent.generated.h"
 
 class UCargoTypeDefinition;
@@ -94,7 +95,7 @@ private:
 	bool HandMeshToCargoShotVisual(FCargoItemId ItemId);
 
 	/** Plays Motion on the owner's handover motion component; false without a motion, a planet or the component. */
-	bool PlayHandoverMotion(const USpinHandoverMotion* Motion, UStaticMeshComponent* Mesh, const FDeliveryPlaceRef& At) const;
+	bool PlayHandoverMotion(const USpinHandoverMotion* Motion, UStaticMeshComponent* Mesh, const FDeliveryPlaceRef& At, FGameplayTag CargoTypeId) const;
 
 	UPROPERTY(Transient)
 	TMap<int32, FCarriedCargoMesh> CargoByItem;

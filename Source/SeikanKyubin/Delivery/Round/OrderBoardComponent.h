@@ -23,7 +23,7 @@ class SEIKANKYUBIN_API UOrderBoardComponent : public UActorComponent
 
 public:
 	FOrderId Add(const UCargoTypeDefinition* CargoType, const FDeliveryPlaceRef& PickupPlace, const FDeliveryDestination& Destination,
-		EOrderObjective Objective = EOrderObjective::None, float TargetSpeedMs = 0.f);
+		EOrderObjective Objective = EOrderObjective::None, float TargetSpeedMs = 0.f, bool bInitialRoundOffer = false);
 	/** Refused while another order is carried: one order at a time. */
 	bool TryPickup(FOrderId OrderId, APawn* Ship);
 	bool ReturnToOffered(FOrderId OrderId, APawn* Ship);
@@ -39,7 +39,8 @@ public:
 	const TOptional<FDeliveryPlaceRef>& GetLastDeliveryPlace() const { return LastDeliveryPlace; }
 
 private:
-	void Publish(const FGameplayTag& Type, APawn* Ship, const UDeliveryOrder& Order, const FDeliveryPlaceRef& Place) const;
+	void Publish(const FGameplayTag& Type, APawn* Ship, const UDeliveryOrder& Order, const FDeliveryPlaceRef& Place,
+		bool bInitialRoundOffer = false) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Delivery")
 	TArray<TObjectPtr<UDeliveryOrder>> Orders;

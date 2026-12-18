@@ -1,5 +1,6 @@
 #include "Audio/SKKBRoundSfxComponent.h"
 
+#include "Algo/Count.h"
 #include "Audio/SKKBSfx.h"
 #include "Cargo/CargoReceiverComponent.h"
 #include "Cargo/CargoReceiverSubsystem.h"
@@ -460,7 +461,8 @@ void USKKBRoundSfxComponent::BindHandover(APawn* Ship)
 			SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Handover, DeliveryRelease);
 		}
 	});
-	Handover->OnCargoArrived.AddWeakLambda(this, [this](const USpinHandoverMotion& Motion, const FVector& At, APlanet*, const FVector&, TOptional<float>)
+	Handover->OnCargoArrived.AddWeakLambda(this, [this](const USpinHandoverMotion& Motion, const FVector& At, APlanet*, const FVector&, TOptional<float>,
+		FGameplayTag ArrivedType)
 	{
 		if (Motion.CargoTravel == ECargoTravel::FromSurface && PendingPickup)
 		{
@@ -468,11 +470,10 @@ void USKKBRoundSfxComponent::BindHandover(APawn* Ship)
 			PlayCargoCue(*PendingPickup, false);
 			PendingPickup.Reset();
 		}
-		else if (Motion.CargoTravel == ECargoTravel::ToSurface && !ToSurface.IsEmpty())
+		else if (Motion.CargoTravel == ECargoTravel::ToSurface && ToSurface.RemoveSingle(ArrivedType) > 0)
 		{
 			SKKB_SFX_PLAY_AT(this, USKKBSfxProfile::Get(), Handover, DeliveryContact, TOptional<FVector>(At));
-			ScheduleDelivery(ToSurface[0]);
-			ToSurface.RemoveAt(0);
+			ScheduleDelivery(ArrivedType);
 		}
 	});
 }
@@ -535,11 +536,20 @@ void USKKBRoundSfxComponent::AdvanceCargo(float RealSeconds)
 		PlayCargoCue(*PendingPickup, false);
 		PendingPickup.Reset();
 	}
-	const int32 InFlight = Handover.IsValid() ? Handover->PendingSurfaceCount() : 0;
-	while (ToSurface.Num() > InFlight)
+	// A queued cargo of a type with fewer pending flights never flew or was cancelled: deliver its oldest at once.
+	for (int32 Index = 0; Index < ToSurface.Num();)
 	{
-		ScheduleDelivery(ToSurface[0]);
-		ToSurface.RemoveAt(0);
+		const FGameplayTag Type = ToSurface[Index];
+		const int32 InFlight = Handover.IsValid() ? Handover->PendingSurfaceCount(Type) : 0;
+		if (Algo::Count(ToSurface, Type) > InFlight)
+		{
+			ScheduleDelivery(Type);
+			ToSurface.RemoveAt(Index);
+		}
+		else
+		{
+			++Index;
+		}
 	}
 }
 
@@ -553,7 +563,7 @@ void USKKBRoundSfxComponent::HandleFact(const FDeliveryFact& Fact)
 	{
 		PendingPickup.Reset();
 	}
-	if (Fact.Type == DeliveryTags::OrderOffered)
+	if (Fact.Type == DeliveryTags::OrderOffered && !Fact.bInitialRoundOffer)
 	{
 		SKKB_SFX_PLAY(this, Profile, Order, Offered);
 	}
