@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #include "Audio/SKKBSfxProfile.h"
+#include "Misc/DataValidation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
 #include "UI/Sound/SKKBUISoundProfile.h"
@@ -34,6 +35,42 @@ void FSKKBUISoundSpec::Define()
 			TestTrue(TEXT("Capture"), Profile->GateShot.Capture.Sound == nullptr);
 			TestTrue(TEXT("Impact"), Profile->GateShot.Impact.Sound == nullptr);
 		});
+
+		It("plays no looping wave in any slot", [this]()
+		{
+			FSKKBUISounds Sounds;
+			USoundWave* Looping = NewObject<USoundWave>();
+			Looping->bLooping = true;
+			Sounds.Confirm = Looping;
+			Sounds.RecordStamp = Looping;
+			Sounds.TabChange = Looping;
+			TestNull(TEXT("legacy slot"), Sounds.GetPlayable(ESKKBUISound::Confirm));
+			TestNull(TEXT("record stamp"), Sounds.GetPlayable(ESKKBUISound::RecordStamp));
+			TestNull(TEXT("new slot"), Sounds.GetPlayable(ESKKBUISound::TabChange));
+			USoundWave* OneShot = NewObject<USoundWave>();
+			Sounds.Confirm = OneShot;
+			TestTrue(TEXT("one-shot"), Sounds.GetPlayable(ESKKBUISound::Confirm) == OneShot);
+		});
+
+#if WITH_EDITOR
+		It("names a looping wave in any slot as invalid data", [this]()
+		{
+			USKKBUISoundProfile* Profile = NewObject<USKKBUISoundProfile>(GetTransientPackage());
+			FDataValidationContext Empty;
+			TestEqual(TEXT("empty"), static_cast<int32>(Profile->IsDataValid(Empty)), static_cast<int32>(EDataValidationResult::Valid));
+			USoundWave* Looping = NewObject<USoundWave>();
+			Looping->bLooping = true;
+			Profile->Sounds.Confirm = Looping;
+			FDataValidationContext Context;
+			TestEqual(TEXT("invalid"), static_cast<int32>(Profile->IsDataValid(Context)), static_cast<int32>(EDataValidationResult::Invalid));
+			FString Messages;
+			for (const FDataValidationContext::FIssue& Issue : Context.GetIssues())
+			{
+				Messages += Issue.Message.ToString();
+			}
+			TestTrue(TEXT("slot named"), Messages.Contains(TEXT("Confirm")));
+		});
+#endif
 
 		It("maps every event to its own field", [this]()
 		{

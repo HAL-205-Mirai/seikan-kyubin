@@ -1,6 +1,9 @@
 #include "UI/Sound/SKKBUISoundProfile.h"
 
 #include "Kismet/GameplayStatics.h"
+#if WITH_EDITOR
+#include "Misc/DataValidation.h"
+#endif
 #include "UI/Palette/ThemePaletteSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSKKBUISound, Log, All);
@@ -26,6 +29,31 @@ USoundBase* FSKKBUISounds::Get(ESKKBUISound Event) const
 	}
 }
 
+USoundBase* FSKKBUISounds::GetPlayable(ESKKBUISound Event) const
+{
+	USoundBase* Sound = Get(Event);
+	return Sound && Sound->IsLooping() ? nullptr : Sound;
+}
+
+#if WITH_EDITOR
+EDataValidationResult USKKBUISoundProfile::IsDataValid(FDataValidationContext& Context) const
+{
+	EDataValidationResult Result = Super::IsDataValid(Context);
+	const UEnum* Events = StaticEnum<ESKKBUISound>();
+	for (int32 Index = 0; Index < Events->NumEnums() - 1; ++Index)
+	{
+		const USoundBase* Sound = Sounds.Get(static_cast<ESKKBUISound>(Events->GetValueByIndex(Index)));
+		if (Sound && Sound->IsLooping())
+		{
+			Context.AddError(FText::FromString(FString::Printf(TEXT("%s: a looping sound is in a UI slot; UI sounds are one-shots"),
+				*Events->GetNameStringByIndex(Index))));
+			Result = EDataValidationResult::Invalid;
+		}
+	}
+	return Result == EDataValidationResult::NotValidated ? EDataValidationResult::Valid : Result;
+}
+#endif
+
 const USKKBUISoundProfile& USKKBUISoundProfile::Get()
 {
 	const USKKBUISoundProfile* Profile = GetDefault<UThemePaletteSettings>()->UISoundProfile.LoadSynchronous();
@@ -42,12 +70,8 @@ void SKKBUISound::Play(const UObject* WorldContext, ESKKBUISound Event)
 {
 	OnRequested().Broadcast(Event);
 
-	USoundBase* Sound = USKKBUISoundProfile::Get().Sounds.Get(Event);
+	USoundBase* Sound = USKKBUISoundProfile::Get().Sounds.GetPlayable(Event);
 	UE_LOG(LogSKKBUISound, Verbose, TEXT("%s: %s"), *UEnum::GetValueAsString(Event), *GetNameSafe(Sound));
-	if (Sound && Event >= ESKKBUISound::PageTransition && Sound->IsLooping())
-	{
-		return;
-	}
 	if (Sound && WorldContext)
 	{
 		UGameplayStatics::PlaySound2D(WorldContext, Sound);

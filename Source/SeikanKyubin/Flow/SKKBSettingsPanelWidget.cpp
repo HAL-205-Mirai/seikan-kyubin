@@ -120,6 +120,8 @@ void USKKBSettingsPanelWidget::NativeConstruct()
 	Super::NativeConstruct();
 	ConstructNavigation();
 
+	// A tab change plays TabChange in HandleTabChanged, so the tab row plays no Confirm for it.
+	Row_Tabs->bConfirmOnChange = false;
 	Row_Tabs->OnValueChanged.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleTabChanged);
 	Btn_Back->OnClicked.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleBackClicked);
 	Row_Fullscreen->OnValueChanged.AddUniqueDynamic(this, &USKKBSettingsPanelWidget::HandleFullscreenChanged);

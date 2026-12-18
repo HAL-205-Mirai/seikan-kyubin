@@ -793,6 +793,13 @@ void FSKKBSfxSpec::Define()
 			TestEqual(TEXT("the cargo without a flight once"), CountId(TEXT("CargoType.Frozen.Delivered")), 1);
 		});
 
+		It("hears no seed full grown cue from a looping wave", [this]()
+		{
+			Guard->Profile->Cargo.SeedFullGrown.Sound = MakeWave(true);
+			AddTypeEntry(DeliveryTags::CargoTypeNormal);
+			TestFalse(TEXT("looping"), Guard->Profile->HasSeedFullGrownCue(DeliveryTags::CargoTypeFrozen));
+		});
+
 		It("hears the seed full grown cue only when the carried type resolves to an entry", [this]()
 		{
 			Guard->Profile->Cargo.SeedFullGrown.Sound = MakeWave(false);
@@ -2735,6 +2742,16 @@ void FSKKBSfxSpec::Define()
 			FSKKBHudSfx& Hud = Guard->Profile->Hud;
 			TestTrue(TEXT("round intro title"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::RoundIntroTitleSlamStart).Slot == &Hud.RoundIntroTitleSlamStart);
 			TestTrue(TEXT("round end title land"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::RoundEndTitleSlamLand).Slot == &Hud.RoundEndTitleSlamLand);
+		});
+
+		It("counts only a one-shot wave as the cue that replaces the toast sound", [this]()
+		{
+			FSKKBSfx& Upgrade = Guard->Profile->Reward.Upgrade;
+			TestFalse(TEXT("empty"), Upgrade.CanPlayOneShot());
+			Upgrade.Sound = MakeWave(true);
+			TestFalse(TEXT("looping"), Upgrade.CanPlayOneShot());
+			Upgrade.Sound = MakeWave(false);
+			TestTrue(TEXT("one-shot"), Upgrade.CanPlayOneShot());
 		});
 	});
 

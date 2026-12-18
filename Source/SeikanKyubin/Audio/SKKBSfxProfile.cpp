@@ -52,9 +52,14 @@ TOptional<FSKKBCargoTypeSfx> USKKBSfxProfile::ResolveCargoSounds(FGameplayTag Ty
 	return Result;
 }
 
+bool FSKKBSfx::CanPlayOneShot() const
+{
+	return Sound && !Sound->IsLooping();
+}
+
 bool USKKBSfxProfile::HasSeedFullGrownCue(FGameplayTag Type) const
 {
-	return Cargo.SeedFullGrown.Sound != nullptr && ResolveCargoSounds(Type).IsSet();
+	return Cargo.SeedFullGrown.CanPlayOneShot() && ResolveCargoSounds(Type).IsSet();
 }
 
 #if WITH_EDITOR

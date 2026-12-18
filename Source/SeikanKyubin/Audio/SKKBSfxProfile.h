@@ -20,6 +20,8 @@ struct SEIKANKYUBIN_API FSKKBSfx
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sfx", meta=(ClampMin="0.1")) float Pitch = 1.f;
 
 	float PlaybackPitch(float Multiplier) const { return (Pitch > 0.f ? Pitch : 1.f) * Multiplier; }
+	/** A sound that this one-shot slot plays: set and not looping. */
+	bool CanPlayOneShot() const;
 };
 
 /** One looping sound that may follow a value from 0 to 1. The defaults make a plain loop. A non-looping sound is refused. */

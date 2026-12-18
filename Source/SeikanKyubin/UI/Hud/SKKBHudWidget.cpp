@@ -209,14 +209,14 @@ void USKKBHudWidget::HandleUpgradeRaised(EShipUpgrade Upgrade, int32 NewLevel)
 	}
 	const FShipUpgradeHudLook& Look = Upgrades->GetHudLook(Upgrade);
 	FSKKBHudToastMessage Message = SKKBHudRewardToast::ForUpgrade(UpgradeToastFormat, Look.DisplayName, UpgradeToastNameColour, Look.Icon, NewLevel);
-	Message.bPlaySound = !USKKBSfxProfile::Get().Reward.Upgrade.Sound;
+	Message.bPlaySound = !USKKBSfxProfile::Get().Reward.Upgrade.CanPlayOneShot();
 	PushToast(Message);
 }
 
 void USKKBHudWidget::HandleCargoUnlocked(const UCargoTypeDefinition& Cargo)
 {
 	FSKKBHudToastMessage Message = SKKBHudRewardToast::ForUnlock(UnlockToastFormat, Cargo.DisplayName, Cargo.HudColour, Cargo.HudIcon);
-	Message.bPlaySound = !USKKBSfxProfile::Get().Reward.Unlock.Sound;
+	Message.bPlaySound = !USKKBSfxProfile::Get().Reward.Unlock.CanPlayOneShot();
 	PushToast(Message);
 }
 

@@ -158,7 +158,10 @@ void USKKBSettingRowWidget::SelectByPlayer(int32 Index)
 	HighlightedIndex = Index;
 	ShowOptionStates();
 	OptionWidgets[Index]->PlayReleased();
-	SKKBUISound::Play(this, ESKKBUISound::Confirm);
+	if (!bChanged || bConfirmOnChange)
+	{
+		SKKBUISound::Play(this, ESKKBUISound::Confirm);
+	}
 	if (bChanged)
 	{
 		OnValueChanged.Broadcast(Index);
