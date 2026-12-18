@@ -100,6 +100,30 @@ void FSKKBRecordClientSpec::Define()
 		RecordHttp.Reset();
 	});
 
+	It("posts integer durations for each preset and both API limits", [this]()
+	{
+		for (int32 DurationS : {1, 60, 180, 300, 3600})
+		{
+			const int32 Index = RecordHttp->Requests.Num();
+			RecordClient->Submit(50, 3, DurationS);
+			if (!CheckRequests(Index + 1)) return;
+			TestTrue(TEXT("integer duration"), RecordHttp->Requests[Index].Request.Body.Contains(
+				FString::Printf(TEXT("\"duration_s\":%d,"), DurationS)));
+			RecordHttp->Complete(Index, RecordSuccess());
+		}
+	});
+
+	It("rejects durations outside the API range before sending", [this]()
+	{
+		AddExpectedErrorPlain(TEXT("Rejecting invalid duration_s="), EAutomationExpectedErrorFlags::Contains, 2);
+		for (int32 DurationS : {0, 3601})
+		{
+			RecordClient->Submit(50, 3, DurationS);
+			TestTrue(TEXT("failed"), RecordClient->GetLastRecord().Status == ESKKBPlayRecordStatus::Failed);
+		}
+		CheckRequests(0);
+	});
+
 	It("posts one authenticated score and publishes the created record once", [this]()
 	{
 		RecordClient->Submit(50, 3);
@@ -116,7 +140,7 @@ void FSKKBRecordClientSpec::Define()
 		TestEqualSensitive(TEXT("type"), RecordRequest.Headers.FindRef(TEXT("Content-Type")), TEXT("application/json"));
 		TestEqual(TEXT("headers"), RecordRequest.Headers.Num(), 4);
 		TestEqual(TEXT("timeout"), RecordRequest.TimeoutS, 10.f);
-		TestTrue(TEXT("score body"), RecordRequest.Body.StartsWith(TEXT(R"({"score":50,"max_combo":3,"request_id":")")));
+		TestTrue(TEXT("score body"), RecordRequest.Body.StartsWith(TEXT(R"({"score":50,"max_combo":3,"duration_s":180,"request_id":")")));
 		RecordHttp->Complete(0, RecordSuccess());
 		RecordHttp->ForceComplete(0, FRecordFake::TimedOut());
 		TickAt(16);

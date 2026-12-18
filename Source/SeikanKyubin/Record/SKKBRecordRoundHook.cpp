@@ -38,11 +38,11 @@ void USKKBRecordRoundHook::Initialize(FSubsystemCollectionBase& Collection)
 			RecordSubsystem->BeginPendingRecord();
 		}
 	};
-	Sink.Submit = [this](int32 RecordScore, int32 RecordMaxCombo)
+	Sink.Submit = [this](int32 RecordScore, int32 RecordMaxCombo, int32 DurationS)
 	{
 		if (USKKBRecordSubsystem* RecordSubsystem = GetRecordSubsystem())
 		{
-			RecordSubsystem->SubmitScore(RecordScore, RecordMaxCombo);
+			RecordSubsystem->SubmitScore(RecordScore, RecordMaxCombo, DurationS);
 		}
 	};
 }
@@ -163,8 +163,10 @@ void USKKBRecordRoundHook::SubmitPendingPlay()
 	}
 
 	const FSKKBScoreSnapshot RecordSnapshot = RecordScore->GetSnapshot();
+	const float DurationS = RoundClock->GetRoundDurationS();
+	const bool bWholeSeconds = DurationS >= 1.f && DurationS <= 3600.f && FMath::TruncToFloat(DurationS) == DurationS;
 	Sink.Submit(SKKBRecordProtocol::ToApiInt(RecordSnapshot.TotalScore),
-		SKKBRecordProtocol::ToApiInt(RecordSnapshot.BestComboScore));
+		SKKBRecordProtocol::ToApiInt(RecordSnapshot.BestComboScore), bWholeSeconds ? static_cast<int32>(DurationS) : 0);
 }
 
 void USKKBRecordRoundHook::SampleRoundView()

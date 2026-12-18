@@ -389,6 +389,30 @@ void FSKKBRecordQueueSpec::Define()
 		});
 	});
 
+	It("defaults absent and null durations to the server's legacy value", [this]()
+	{
+		for (const FString& Payload : {Json(), Json().Replace(TEXT("\"score\":"), TEXT("\"duration_s\":null,\"score\":"))})
+		{
+			Seed(1, Payload);
+			const auto Plays = FRecordStore(RecordRoot, RecordEnv).LoadPending();
+			if (!TestEqual(TEXT("loaded"), Plays.Num(), 1)) return;
+			TestEqual(TEXT("default seconds"), Plays[0].DurationS, 180);
+		}
+	});
+
+	It("rejects corrupt durations instead of changing a replay to 180", [this]()
+	{
+		int32 Sequence = 0;
+		for (const TCHAR* Token : {TEXT("0"), TEXT("3601"), TEXT("\"60\""), TEXT("60.5")})
+		{
+			Seed(++Sequence, Json().Replace(TEXT("\"score\":"), *FString::Printf(TEXT("\"duration_s\":%s,\"score\":"), Token)));
+		}
+		Logs(TEXT("invalid queue file"), ELogVerbosity::Error, 4, [this]()
+		{
+			TestTrue(TEXT("none"), FRecordStore(RecordRoot, RecordEnv).LoadPending().IsEmpty());
+		});
+	});
+
 	It("keeps malformed numbers and missing codes beside a valid version", [this]()
 	{
 		Seed(1, Json(TEXT("done")));

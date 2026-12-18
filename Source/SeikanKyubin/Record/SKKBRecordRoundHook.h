@@ -17,8 +17,8 @@ struct FSKKBRecordRoundSink
 	/** Begins a pending record while the score is being finalized. */
 	TFunction<void()> BeginPending;
 
-	/** Submits the play's final score and max combo. */
-	TFunction<void(int32 Score, int32 MaxCombo)> Submit;
+	/** Submits the play's final score, max combo and configured length. */
+	TFunction<void(int32 Score, int32 MaxCombo, int32 DurationS)> Submit;
 };
 
 /**

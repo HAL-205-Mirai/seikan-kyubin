@@ -38,7 +38,7 @@ public:
 #endif
 
 	UFUNCTION(BlueprintCallable, Category="Record")
-	void SubmitScore(int32 Score, int32 MaxCombo);
+	void SubmitScore(int32 Score, int32 MaxCombo, int32 DurationS = 180);
 
 	UFUNCTION(BlueprintCallable, Category="Record")
 	void BeginPendingRecord();

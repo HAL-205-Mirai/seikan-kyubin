@@ -76,7 +76,9 @@ at the start of the **next PIE session**. Set it back to `0` for local play.
 
 ### Blueprint results
 
-- Call `SubmitScore(Score, MaxCombo)` once per play. Each submission gets a new request ID.
+- Call `SubmitScore(Score, MaxCombo, DurationS)` once per play. Each submission gets a new request ID.
+  The optional third argument defaults to 180. Both online and venue POSTs to `/api/scores` include
+  `duration_s` as an integer from 1 to 3600. Retries preserve that value even when settings change.
 - Bind `OnPlayRecorded` before submitting because some outcomes are immediate. A screen that opens later
   can read `GetLastPlayRecord()` and check `IsPlayRecordPending()`.
 - Use `BeginPendingRecord()` to clear the old result while the score is being finalized.
@@ -111,7 +113,8 @@ retry. An API rejection or a blocked or missing submission route ends the attemp
 
 In PIE or a development game, `skkb.Record.Status` prints the environment, base URL, enabled state,
 reason if disabled and last play. `skkb.Record.Submit 50 3` submits a score of 50 and a max combo of 3
-through the same path as Blueprint. This writes a real record when enabled, so check the environment first.
+through the same path as Blueprint. Append the duration in seconds, e.g. `skkb.Record.Submit 50 3 60`
+for one minute. This writes a real record when enabled, so check the environment first.
 
 ## Online state
 
@@ -179,7 +182,8 @@ across pending and dropped files for that ID, counting unreadable or invalid fil
 in this process. Each load warns once about legacy unnumbered files and their staging copies and
 leaves them untouched. Unrelated names are ignored.
 
-Each version includes `request_id`, `env`, `state`, `score`, `max_combo`, `datetime` (UTC play time),
+Old files with missing or null `duration_s` replay as 180 seconds. Invalid values follow the corrupt-file policy.
+Each new version includes `request_id`, `env`, `state`, `score`, `max_combo`, `duration_s`, `datetime` (UTC play time),
 `created_utc`, upload `attempts` and `last_error`. Each save writes and flushes a new UTF-8 file
 before removing older copies. A complete valid file counts even if the flush reported failure.
 
@@ -275,7 +279,8 @@ reaches zero, and clears the previous result when the next round starts. It foll
 
 - On `OnRoundEnded` it begins the pending record at once, which clears the previous play's display. On the next tick
   it reads the player ship's `USKKBScoreComponent` snapshot, after `SettleMatchEnd` has settled the open combo, and
-  calls `SubmitScore(ToApiInt(TotalScore), ToApiInt(BestComboScore))`. `BestComboScore` is the round's best single
+  calls `SubmitScore(ToApiInt(TotalScore), ToApiInt(BestComboScore), DurationS)` with the clock's configured
+  round length. `BestComboScore` is the round's best single
   combo payout (issue #149). The conversion is the same floor-to-int used by the result card.
 - It does **not** submit when the play is a debug skip: a running `AViewFlowDirector` was not in the round view
   (`USKKBRecordSettings::RoundViewName`, `gameplay`) at the hook's last tick before the end, including while the flow

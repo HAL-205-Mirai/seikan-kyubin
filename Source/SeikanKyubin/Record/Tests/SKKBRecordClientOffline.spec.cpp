@@ -93,7 +93,7 @@ BEGIN_DEFINE_SPEC(FSKKBRecordOfflineSpec, "SKKB.Record.Offline",
 	}
 
 	FString Seed(int32 RecordNumber = 1, const FString& RecordCode = TEXT("Y2A3B4"), int32 RecordMinute = 0,
-		ESKKBPlayState RecordState = ESKKBPlayState::Queued)
+		ESKKBPlayState RecordState = ESKKBPlayState::Queued, int32 DurationS = 180)
 	{
 		FSKKBPlayData RecordPlay;
 		RecordPlay.Environment = RecordConfig.Endpoint.Environment;
@@ -102,6 +102,7 @@ BEGIN_DEFINE_SPEC(FSKKBRecordOfflineSpec, "SKKB.Record.Offline",
 		RecordPlay.State = RecordState;
 		RecordPlay.Score = 80;
 		RecordPlay.MaxCombo = 2;
+		RecordPlay.DurationS = DurationS;
 		RecordPlay.CreatedUtc = RecordPlay.PlayedAtUtc = FDateTime(2026, 7, 2, 10, RecordMinute);
 		FSKKBRecordQueue RecordStore(RecordConfig.QueueRoot, RecordPlay.Environment);
 		TestTrue(TEXT("seed pending"), RecordStore.SavePending(RecordPlay));
@@ -231,11 +232,12 @@ void FSKKBRecordOfflineSpec::Define()
 	{
 		Start();
 		Probe();
-		RecordClient->Submit(50, 3);
+		RecordClient->Submit(50, 3, 300);
 		const FString RecordId = Field(Body(1), TEXT("request_id"));
 		for (int32 RecordAttempt = 1; RecordAttempt <= 3; ++RecordAttempt)
 		{
 			if (!Requests(RecordAttempt + 1)) return;
+			TestTrue(TEXT("unchanged duration"), Body(RecordAttempt).Contains(TEXT("\"duration_s\":300,")));
 			RecordHttp->Complete(RecordAttempt, FRecordFake::Json(503, TEXT("{}")));
 			RecordNow = RecordAttempt;
 			RecordClient->Tick();
@@ -250,6 +252,7 @@ void FSKKBRecordOfflineSpec::Define()
 		RecordClient->Flush();
 		if (!Requests(6)) return;
 		const FString RecordBody = Body(5);
+		TestTrue(TEXT("original duration"), RecordBody.Contains(TEXT("\"duration_s\":300,")));
 		TestEqualSensitive(TEXT("same id"), Field(RecordBody, TEXT("request_id")), RecordId);
 		TestEqualSensitive(TEXT("same code"), Field(RecordBody, TEXT("player_id")), RecordPlay.PlayCode);
 		TestEqualSensitive(TEXT("original time"), Field(RecordBody, TEXT("datetime")), TEXT("2026-07-02T12:00:00.000Z"));
@@ -405,7 +408,7 @@ void FSKKBRecordOfflineSpec::Define()
 
 	It("recovers an interrupted submission silently and uploads its new code", [this]()
 	{
-		const FString RecordId = Seed(1, TEXT(""), 0, ESKKBPlayState::Submitting);
+		const FString RecordId = Seed(1, TEXT(""), 0, ESKKBPlayState::Submitting, 60);
 		Start();
 		const FString RecordCode = Field(Read(Path(RecordId)), TEXT("player_id"));
 		CheckQueued(RecordId, RecordCode);
@@ -414,6 +417,7 @@ void FSKKBRecordOfflineSpec::Define()
 		Probe();
 		if (!Requests(2)) return;
 		TestEqualSensitive(TEXT("recovered code"), Field(Body(1), TEXT("player_id")), RecordCode);
+		TestTrue(TEXT("recovered duration"), Body(1).Contains(TEXT("\"duration_s\":60,")));
 		RecordHttp->Complete(1, Success(RecordCode));
 		TestTrue(TEXT("silent"), RecordEvents.IsEmpty());
 		TestEqual(TEXT("empty"), RecordClient->GetQueuedCount(), 0);

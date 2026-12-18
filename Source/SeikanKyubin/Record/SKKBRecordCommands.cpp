@@ -1,5 +1,6 @@
 #include "Record/SKKBRecordSubsystem.h"
 
+#include "Algo/AllOf.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -38,13 +39,18 @@ namespace
 			return;
 		}
 		int32 RecordScore, RecordCombo;
-		if (RecordArgs.Num() != 2 || !LexTryParseString(RecordScore, *RecordArgs[0])
+		int32 DurationS = FSKKBPlayData::DefaultDurationS;
+		const bool bValidDuration = RecordArgs.Num() == 2 || (RecordArgs.Num() == 3 && RecordArgs[2].Len() <= 4
+			&& Algo::AllOf(RecordArgs[2], [](TCHAR Digit) { return FChar::IsDigit(Digit); })
+			&& LexTryParseString(DurationS, *RecordArgs[2]) && FSKKBPlayData::IsValidDuration(DurationS));
+		if (!bValidDuration
+			|| !LexTryParseString(RecordScore, *RecordArgs[0])
 			|| !LexTryParseString(RecordCombo, *RecordArgs[1]) || RecordScore < 0 || RecordCombo < 0)
 		{
-			RecordOut.Log(TEXT("Usage: skkb.Record.Submit <score> <maxCombo>"));
+			RecordOut.Log(TEXT("Usage: skkb.Record.Submit <score> <maxCombo> [duration_s: 1-3600]"));
 			return;
 		}
-		RecordSub->SubmitScore(RecordScore, RecordCombo);
+		RecordSub->SubmitScore(RecordScore, RecordCombo, DurationS);
 	}
 
 	void SKKBRecordFlush(const TArray<FString>&, UWorld* RecordWorld, FOutputDevice& RecordOut)
@@ -81,7 +87,7 @@ namespace
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&SKKBRecordStatus));
 
 	FAutoConsoleCommandWithWorldArgsAndOutputDevice SKKBRecordSubmitCommand(
-		TEXT("skkb.Record.Submit"), TEXT("skkb.Record.Submit <score> <maxCombo> submits one play."),
+		TEXT("skkb.Record.Submit"), TEXT("skkb.Record.Submit <score> <maxCombo> [duration_s] submits one play (default 180)."),
 		FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(&SKKBRecordSubmit));
 #endif
 }

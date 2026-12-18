@@ -34,6 +34,7 @@ BEGIN_DEFINE_SPEC(FSKKBRecordRoundHookSpec, "SKKB.Record.RoundHook",
 	int32 RecordSubmitCalls = 0;
 	int32 RecordSubmitScoreValue = 0;
 	int32 RecordSubmitMaxComboValue = 0;
+	int32 RecordSubmitDurationS = 0;
 
 	/** A director with a Flow asset, not begun; viewflow.BootToStart decides whether it will run. */
 	void RecordSpawnDirector(int32 RecordBootToStartValue)
@@ -105,11 +106,12 @@ void FSKKBRecordRoundHookSpec::Define()
 				FSKKBRecordRoundSink RecordSink;
 				RecordSink.Clear = [this]() { ++RecordClearCalls; };
 				RecordSink.BeginPending = [this]() { ++RecordBeginPendingCalls; };
-				RecordSink.Submit = [this](int32 RecordScore, int32 RecordMaxCombo)
+				RecordSink.Submit = [this](int32 RecordScore, int32 RecordMaxCombo, int32 DurationS)
 				{
 					++RecordSubmitCalls;
 					RecordSubmitScoreValue = RecordScore;
 					RecordSubmitMaxComboValue = RecordMaxCombo;
+					RecordSubmitDurationS = DurationS;
 				};
 				RecordHook->SetSinkForTest(MoveTemp(RecordSink));
 			}
@@ -245,6 +247,7 @@ void FSKKBRecordRoundHookSpec::Define()
 			RecordHook->Tick(0.1f);
 			RecordHook->Tick(0.1f);
 			TestEqual(TEXT("one submission per play"), RecordSubmitCalls, ExpectedPlays);
+			TestEqual(TEXT("submitted clock duration"), RecordSubmitDurationS, static_cast<int32>(RecordLengthS));
 		}
 		RecordDuration->Set(RecordDurationBefore, ECVF_SetByCode);
 	});

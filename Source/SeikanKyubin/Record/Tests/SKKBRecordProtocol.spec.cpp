@@ -24,11 +24,11 @@ void FSKKBRecordProtocolSpec::Define()
 		RecordPlay.PlayedAtUtc = FDateTime(2026, 7, 2, 12, 0, 0, 123);
 		const FString RecordOnline = ScoreBody(RecordPlay);
 		TestEqualSensitive(TEXT("online"), RecordOnline,
-			TEXT(R"({"score":50,"max_combo":3,"request_id":"baec340b-dd47-44f1-9ddb-005286ecd05f"})"));
+			TEXT(R"({"score":50,"max_combo":3,"duration_s":180,"request_id":"baec340b-dd47-44f1-9ddb-005286ecd05f"})"));
 		RecordPlay.PlayerId = TEXT("X2A3B4");
 		const FString RecordVenue = ScoreBody(RecordPlay);
 		TestEqualSensitive(TEXT("venue"), RecordVenue,
-			TEXT(R"({"score":50,"max_combo":3,"request_id":"baec340b-dd47-44f1-9ddb-005286ecd05f","player_id":"X2A3B4","datetime":"2026-07-02T12:00:00.123Z"})"));
+			TEXT(R"({"score":50,"max_combo":3,"duration_s":180,"request_id":"baec340b-dd47-44f1-9ddb-005286ecd05f","player_id":"X2A3B4","datetime":"2026-07-02T12:00:00.123Z"})"));
 		TestFalse(TEXT("no decimal suffix"), RecordOnline.Contains(TEXT(".0")) || RecordVenue.Contains(TEXT(".0")));
 	});
 
