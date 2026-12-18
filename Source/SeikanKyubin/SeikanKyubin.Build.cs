@@ -15,15 +15,15 @@ public class SeikanKyubin : ModuleRules
 		PublicIncludePaths.Add(ModuleDirectory);
 
 		// FlightCore/FlightShip: the ship's public header includes FlightShipPawn.h, so the flight plugin's modules are
-		// part of this module's public interface. FlightHUD: UFlightHudDataSource feeds the HUD. GameplayTags: the
-		// delivery facts' type tags.
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Niagara", "EngineCameras","FlightCore", "FlightShip", "FlightHUD", "ViewFlow", "GameplayTags", "ModelViewViewModel", "FieldNotification" });
+		// part of this module's public interface. GameplayTags: the delivery facts' type
+		// tags.
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "UMG", "Niagara", "EngineCameras","FlightCore", "FlightShip", "ViewFlow", "GameplayTags", "ModelViewViewModel", "FieldNotification" });
 
 		// Chaos: async physics tick body handle. PhysicsCore: runtime physical material.
-		// Slate/SlateCore: the pause menu's C++-built widget tree.
+		// Slate/SlateCore: FSlateApplication in the pause menu.
 		// DeveloperSettings: the FlightInputSettings spec's EnhancedInputDeveloperSettings.h include.
 		// HTTP/Json/JsonUtilities: the record server client's requests and responses (Record/).
-		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "DeveloperSettings", "RHI", "ProceduralMeshComponent", "InGameUI", "HTTP", "Json", "JsonUtilities" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Chaos", "PhysicsCore", "Slate", "SlateCore", "DeveloperSettings", "EngineSettings", "RHI", "ProceduralMeshComponent", "InGameUI", "HTTP", "Json", "JsonUtilities" });
 
 		// UnrealEd: the ship's PIE automation tests (SKKBShipModulePIE and SKKBShipPauseMenuPIE) end their play session
 		// (FEndPlayMapCommand, Tests/AutomationEditorCommon.h), and skkb.Tune records an editor undo step

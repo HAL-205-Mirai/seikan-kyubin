@@ -34,7 +34,6 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/DataValidation.h"
-#include "UI/Style/SKKBFlightHUDWidget.h"
 #include "Score/SKKBScoreComponent.h"
 #include "Score/Tests/ScoreTestWorld.h"
 #include "SeparatorFog/SeparatorFogAreaActor.h"
@@ -2297,10 +2296,9 @@ void FSKKBSfxSpec::Define()
 	{
 		It("requests the Id of a sound played by the HUD, also for an empty slot", [this]()
 		{
-			const USKKBFlightHUDWidget* Widget = NewObject<USKKBFlightHUDWidget>(World);
-			Widget->PlayHudSound(EHudSound::BannerSlamStart);
-			Widget->PlayHudSound(EHudSound::PerfectDeliveryBannerSlamLand);
-			ExpectIds(TEXT("hud"), {TEXT("Hud.BannerSlamStart"), TEXT("Hud.PerfectDeliveryBannerSlamLand")});
+			SKKBHudSfx::Play(World, EHudSound::RoundIntroTitleSlamStart);
+			SKKBHudSfx::Play(World, EHudSound::SettleGhostLand);
+			ExpectIds(TEXT("hud"), {TEXT("Hud.RoundIntroTitleSlamStart"), TEXT("Hud.SettleGhostLand")});
 		});
 
 		It("gives every sound the Id of the slot with its own name", [this]()
@@ -2310,10 +2308,6 @@ void FSKKBSfxSpec::Define()
 				{EHudSound::RoundIntroTitleSlamLand, TEXT("Hud.RoundIntroTitleSlamLand")},
 				{EHudSound::RoundEndTitleSlamStart, TEXT("Hud.RoundEndTitleSlamStart")},
 				{EHudSound::RoundEndTitleSlamLand, TEXT("Hud.RoundEndTitleSlamLand")},
-				{EHudSound::BannerSlamStart, TEXT("Hud.BannerSlamStart")},
-				{EHudSound::BannerSlamLand, TEXT("Hud.BannerSlamLand")},
-				{EHudSound::PerfectDeliveryBannerSlamStart, TEXT("Hud.PerfectDeliveryBannerSlamStart")},
-				{EHudSound::PerfectDeliveryBannerSlamLand, TEXT("Hud.PerfectDeliveryBannerSlamLand")},
 				{EHudSound::SettleGhostLand, TEXT("Hud.SettleGhostLand")},
 				{EHudSound::ToastShow, TEXT("Hud.ToastShow")},
 			};
@@ -2340,22 +2334,12 @@ void FSKKBSfxSpec::Define()
 			TestEqual(TEXT("own Id"), Found.Id, FName(TEXT("Hud.RoundEndTitleSlamLand")));
 		});
 
-		It("lets the perfect delivery banner fall back to the banner, then to the general slot", [this]()
-		{
-			FSKKBHudSfx& Hud = Guard->Profile->Hud;
-			Hud.SlamLand.Sound = MakeWave(false);
-			TestTrue(TEXT("general slot"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::PerfectDeliveryBannerSlamLand).Slot == &Hud.SlamLand);
-			Hud.BannerSlamLand.Sound = MakeWave(false);
-			TestTrue(TEXT("banner slot"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::PerfectDeliveryBannerSlamLand).Slot == &Hud.BannerSlamLand);
-		});
-
 		It("never lets a start sound fall back to a land slot", [this]()
 		{
 			FSKKBHudSfx& Hud = Guard->Profile->Hud;
 			Hud.SlamLand.Sound = MakeWave(false);
-			Hud.BannerSlamLand.Sound = MakeWave(false);
-			TestTrue(TEXT("banner start"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::BannerSlamStart).Slot == &Hud.BannerSlamStart);
-			TestTrue(TEXT("perfect start"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::PerfectDeliveryBannerSlamStart).Slot == &Hud.PerfectDeliveryBannerSlamStart);
+			TestTrue(TEXT("intro start"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::RoundIntroTitleSlamStart).Slot == &Hud.RoundIntroTitleSlamStart);
+			TestTrue(TEXT("end start"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::RoundEndTitleSlamStart).Slot == &Hud.RoundEndTitleSlamStart);
 		});
 
 		It("gives the settle ghost landing no fallback", [this]()
@@ -2378,8 +2362,7 @@ void FSKKBSfxSpec::Define()
 		{
 			FSKKBHudSfx& Hud = Guard->Profile->Hud;
 			TestTrue(TEXT("round intro title"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::RoundIntroTitleSlamStart).Slot == &Hud.RoundIntroTitleSlamStart);
-			TestTrue(TEXT("banner land"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::BannerSlamLand).Slot == &Hud.BannerSlamLand);
-			TestTrue(TEXT("perfect land"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::PerfectDeliveryBannerSlamLand).Slot == &Hud.PerfectDeliveryBannerSlamLand);
+			TestTrue(TEXT("round end title land"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::RoundEndTitleSlamLand).Slot == &Hud.RoundEndTitleSlamLand);
 		});
 	});
 

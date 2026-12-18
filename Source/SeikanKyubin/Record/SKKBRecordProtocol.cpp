@@ -38,6 +38,7 @@ namespace SKKBRecordProtocol
 		RecordWriter->WriteObjectStart();
 		RecordWriter->WriteValue(TEXT("score"), Play.Score);
 		RecordWriter->WriteValue(TEXT("max_combo"), Play.MaxCombo);
+		RecordWriter->WriteValue(TEXT("duration_s"), Play.DurationS);
 		RecordWriter->WriteValue(TEXT("request_id"), Play.RequestId);
 		if (!Play.PlayerId.IsEmpty())
 		{

@@ -1,14 +1,12 @@
 #include "UI/Hud/SKKBHudShiftCardMotion.h"
 
-#include "UI/HudState.h"
-
 namespace
 {
 	constexpr float LandUnderAt = 0.48f;
 	constexpr float PopOpacityShare = 0.6f;
 	constexpr float ContactPeakOpacity = 0.9f;
 
-	float EaseOutCubic(float X)
+	float ShiftCardEaseOutCubic(float X)
 	{
 		return 1.f - FMath::Cube(1.f - FMath::Clamp(X, 0.f, 1.f));
 	}
@@ -23,7 +21,7 @@ namespace
 	float Land(float X, float From, float Under)
 	{
 		return X < LandUnderAt
-			? FMath::Lerp(From, Under, EaseOutCubic(X / LandUnderAt))
+			? FMath::Lerp(From, Under, ShiftCardEaseOutCubic(X / LandUnderAt))
 			: FMath::Lerp(Under, 1.f, Smoothstep((X - LandUnderAt) / (1.f - LandUnderAt)));
 	}
 
@@ -32,8 +30,19 @@ namespace
 		const float X = FMath::Clamp((AgeS - RootIndex * Tuning.PopStaggerS) / Tuning.PopDurationS, 0.f, 1.f);
 		FSKKBHudShiftCardRootFrame Frame;
 		Frame.Scale = Land(X, Tuning.PopFromScale, Tuning.PopUnderScale);
-		Frame.Opacity = EaseOutCubic(X / PopOpacityShare) * ExitFade;
+		Frame.Opacity = ShiftCardEaseOutCubic(X / PopOpacityShare) * ExitFade;
 		return Frame;
+	}
+
+	/** True on the one Update in which Age passed Time, for a sound request. A card first seen 0.25 s or more after Time requests nothing: a late sound is worse than silence. */
+	bool HasJustPassed(const TOptional<float>& Age, const TOptional<float>& LastAge, float Time)
+	{
+		constexpr float LateStartLimitS = 0.25f;
+		if (!Age || *Age < Time)
+		{
+			return false;
+		}
+		return LastAge ? *LastAge < Time : *Age - Time < LateStartLimitS;
 	}
 }
 
@@ -61,7 +70,7 @@ FSKKBHudShiftCardSample SKKBHudShiftCardMotion::Sample(TOptional<float> AgeS, co
 	Sample.bStamped = Stamp01 > 0.f;
 	Sample.StampScale = Land(Stamp01, Tuning.StampFromScale, Tuning.StampUnderScale);
 	Sample.ContactOpacity = Stamp01 > 0.f && Stamp01 < 1.f ? ContactPeakOpacity * FMath::Sin(UE_PI * Stamp01) : 0.f;
-	Sample.StatusOpacity = EaseOutCubic((Age - (Tuning.StampStartS + Tuning.StampDurationS)) / Tuning.StatusFadeS);
+	Sample.StatusOpacity = ShiftCardEaseOutCubic((Age - (Tuning.StampStartS + Tuning.StampDurationS)) / Tuning.StatusFadeS);
 	return Sample;
 }
 
@@ -92,10 +101,10 @@ void FSKKBHudShiftCardAge::Update(TOptional<float> NewAgeS)
 
 bool FSKKBHudShiftCardAge::HasTitleJustStarted() const
 {
-	return HudHasJustPassed(AgeS, LastAgeS, 0.f);
+	return HasJustPassed(AgeS, LastAgeS, 0.f);
 }
 
 bool FSKKBHudShiftCardAge::HasTitleJustLanded(const FSKKBHudShiftCardTuning& Tuning) const
 {
-	return HudHasJustPassed(AgeS, LastAgeS, Tuning.PopDurationS);
+	return HasJustPassed(AgeS, LastAgeS, Tuning.PopDurationS);
 }

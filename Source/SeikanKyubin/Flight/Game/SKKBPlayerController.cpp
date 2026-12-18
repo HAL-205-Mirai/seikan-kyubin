@@ -1,29 +1,23 @@
 #include "Flight/Game/SKKBPlayerController.h"
 
+#include "Audio/SKKBAudioSettings.h"
 #include "Audio/SKKBSfx.h"
-#include "Delivery/Orders/CargoRule.h"
-#include "Delivery/Orders/DeliveryOrder.h"
-#include "Delivery/Presentation/DeliveryHudBanner.h"
-#include "Delivery/Presentation/DeliveryHudObjective.h"
-#include "Delivery/Round/DeliveryEventsComponent.h"
-#include "Delivery/Round/OrderRuleComponent.h"
-#include "Flight/Game/SKKBGameState.h"
-#include "GameRound/GameRoundClockComponent.h"
 #include "Engine/LocalPlayer.h"
-#include "GameFramework/GameStateBase.h"
 #include "Engine/GameInstance.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Flight/Game/SKKBGameState.h"
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/Graphics/FlightGraphicsSettings.h"
 #include "Flight/UI/PauseMenuWidget.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
-#include "Score/SKKBScoreComponent.h"
-#include "Score/SKKBScoreHud.h"
-#include "Cargo/CargoRing.h"
 #include "Ship/SKKBShipPawn.h"
 #include "Ship/SKKBShipReasons.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
+#include "ViewFlowDirector.h"
+#include "ViewFlowLibrary.h"
 
 namespace
 {
@@ -37,14 +31,9 @@ namespace
 	}
 }
 
-ASKKBPlayerController::ASKKBPlayerController()
-{
-	PauseMenuClass = UPauseMenuWidget::StaticClass();
-}
-
 bool ASKKBPlayerController::IsPauseMenuOpen() const
 {
-	return PauseMenu && PauseMenu->IsInViewport();
+	return PauseMenu && PauseMenu->IsInViewport() && !PauseMenu->IsClosing();
 }
 
 UFlightInputSettings* ASKKBPlayerController::GetFlightInputSettings() const
@@ -66,15 +55,20 @@ void ASKKBPlayerController::BeginPlay()
 	{
 		return;
 	}
-	const AGameStateBase* GameState = GetWorld()->GetGameState();
-	if (UDeliveryEventsComponent* Events = GameState ? GameState->FindComponentByClass<UDeliveryEventsComponent>() : nullptr)
-	{
-		DeliveryEvents = Events;
-		DeliveryFactHandle = Events->OnFact.AddUObject(this, &ASKKBPlayerController::HandleDeliveryFact);
-	}
 	if (UFlightGraphicsSettings* Graphics = GetFlightGraphicsSettings())
 	{
 		Graphics->EnsureApplied();
+	}
+	if (const UGameInstance* GameInstance = GetGameInstance())
+	{
+		if (USKKBAudioSettings* Audio = GameInstance->GetSubsystem<USKKBAudioSettings>())
+		{
+			Audio->EnsureApplied();
+		}
+	}
+	if (UFlightInputSettings* InputSettings = GetFlightInputSettings())
+	{
+		InputSettings->EnsureApplied();
 	}
 	if (!PauseAction || !GlobalContext)
 	{
@@ -84,23 +78,6 @@ void ASKKBPlayerController::BeginPlay()
 	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
 		Subsystem->AddMappingContext(GlobalContext, InputPriority::Global);
-	}
-}
-
-void ASKKBPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	if (UDeliveryEventsComponent* Events = DeliveryEvents.Get())
-	{
-		Events->OnFact.Remove(DeliveryFactHandle);
-	}
-	Super::EndPlay(EndPlayReason);
-}
-
-void ASKKBPlayerController::HandleDeliveryFact(const FDeliveryFact& Fact)
-{
-	if (const TOptional<FHudBannerRequest> Banner = DeliveryHudBanner::ForFact(Fact, GetPawn()))
-	{
-		PendingHudBanners.Add(*Banner);
 	}
 }
 
@@ -161,70 +138,6 @@ void ASKKBPlayerController::SetupInputComponent()
 	}
 }
 
-namespace SKKBPlayerControllerHud
-{
-	/** The rule of the cargo Ship carries, as the HUD bar shows it; inactive without one. */
-	FHudSpeedRequirement SpeedRequirementOf(const APawn& Ship)
-	{
-		const ASKKBGameState* GameState = Ship.GetWorld()->GetGameState<ASKKBGameState>();
-		const UOrderRuleComponent* Rules = GameState ? GameState->GetOrderRules() : nullptr;
-		const UCargoRule* Carried = Rules ? Rules->FindCarriedRule(Ship) : nullptr;
-		return Carried ? Carried->HudRequirement() : FHudSpeedRequirement();
-	}
-
-	/** The special objective of the order Ship carries; hidden without one. */
-	FHudObjectiveText ObjectiveTextOf(const APawn& Ship)
-	{
-		const ASKKBGameState* GameState = Ship.GetWorld()->GetGameState<ASKKBGameState>();
-		const UOrderRuleComponent* Rules = GameState ? GameState->GetOrderRules() : nullptr;
-		const UDeliveryOrder* Carried = Rules ? Rules->FindCarriedOrder(Ship) : nullptr;
-		return Carried ? DeliveryHudObjective::ForOrder(*Carried) : FHudObjectiveText();
-	}
-}
-
-void ASKKBPlayerController::GatherHudFrame(FHudFrameInput& Out)
-{
-	Out.Mode = bAimHeld ? EHudMode::Aiming : EHudMode::Flight;
-	Out.NewBanners = MoveTemp(PendingHudBanners);
-	if (const ASKKBGameState* GameState = GetWorld()->GetGameState<ASKKBGameState>())
-	{
-		const UGameRoundClockComponent& RoundClock = *GameState->GetGameRoundClock();
-		Out.RoundTimeLeftS = RoundClock.GetTimeLeftS();
-		Out.RoundDurationS = RoundClock.GetRoundDurationS();
-		Out.RoundIntroAgeS = RoundClock.GetIntroAgeS();
-		Out.RoundIntroDurationS = RoundClock.GetIntroDurationS();
-		Out.RoundEndAgeS = RoundClock.GetEndAgeS();
-		Out.bRoundWaiting = RoundClock.IsWaitingForRound();
-		Out.bRoundEndHoldsHudHidden = GameState->IsViewFlowRunning();
-	}
-	if (const AFlightShipPawn* Ship = Cast<AFlightShipPawn>(GetPawn()))
-	{
-		const FFlightTelemetry Telemetry = Ship->GetTelemetry();
-		Out.HeadingDeg = Telemetry.HeadingDeg;
-		Out.Speed = Telemetry.SpeedMs;
-		Out.ShipWorldZM = float(Ship->GetActorLocation().Z / 100.0);
-	}
-	if (const APawn* PlayerShip = GetPawn())
-	{
-		Out.SpeedRequirement = SKKBPlayerControllerHud::SpeedRequirementOf(*PlayerShip);
-		Out.Objective = SKKBPlayerControllerHud::ObjectiveTextOf(*PlayerShip);
-	}
-	if (const ASKKBShipPawn* SKKBShip = Cast<ASKKBShipPawn>(GetPawn()))
-	{
-		Out.DistanceToSystemCentreM = SKKBShip->GetDistanceToSystemCentreM();
-		if (USKKBScoreComponent* Score = SKKBShip->GetScoreComponent())
-		{
-			// The snapshot only: the notice queue belongs to USKKBHudWidget. A ship without a score component keeps the defaults.
-			SKKBScoreHud::FillFrame(*Score, Out);
-		}
-		if (const ACargoRing* Ring = SKKBShip->GetCargoRing())
-		{
-			Out.CargoCount = Ring->GetHeldCount();
-			Out.CargoMax = Ring->GetCapacity();
-		}
-	}
-}
-
 void ASKKBPlayerController::TogglePauseMenu()
 {
 	if (IsPauseMenuOpen())
@@ -237,6 +150,23 @@ void ASKKBPlayerController::TogglePauseMenu()
 	}
 }
 
+bool ASKKBPlayerController::IsRoundOnScreen() const
+{
+	const UWorld* World = GetWorld();
+	const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
+	const AViewFlowDirector* Director = GameState ? GameState->GetRunningFlowDirector() : nullptr;
+	if (!Director)
+	{
+		return true;
+	}
+	if (Director->IsTransitioning() || Director->GetCurrentView() != GameplayView)
+	{
+		return false;
+	}
+	const UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+	return !RoundClock || !RoundClock->HasEnded();
+}
+
 void ASKKBPlayerController::OpenPauseMenu()
 {
 	// The menu takes the cursor, so IA_Aim's release may never reach the action.
@@ -245,16 +175,29 @@ void ASKKBPlayerController::OpenPauseMenu()
 	{
 		return;
 	}
+	if (!PauseMenuClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("%s: PauseMenuClass is not assigned (see BP_SKKBPlayerController); the pause menu cannot be opened."), *GetName());
+		return;
+	}
+	if (!IsRoundOnScreen())
+	{
+		return;
+	}
 	if (!PauseMenu)
 	{
-		PauseMenu = CreateWidget<UPauseMenuWidget>(this, PauseMenuClass ? PauseMenuClass.Get() : UPauseMenuWidget::StaticClass());
+		PauseMenu = CreateWidget<UPauseMenuWidget>(this, PauseMenuClass);
 		if (!PauseMenu)
 		{
 			return;
 		}
 	}
 	PauseMenu->OnOpened();
-	PauseMenu->AddToViewport(PauseMenuZOrder);
+	// Opened again during its fade-out, the menu is still in the viewport.
+	if (!PauseMenu->IsInViewport())
+	{
+		PauseMenu->AddToViewport(PauseMenuZOrder);
+	}
 	SetPause(true);
 	SKKB_SFX_PLAY_UI(this, USKKBSfxProfile::Get(), Round, Pause);
 	// Game and UI rather than UI only: if a click moves focus off the menu, Esc / P still reach IA_Pause,
@@ -276,9 +219,28 @@ void ASKKBPlayerController::ClosePauseMenu()
 	{
 		return;
 	}
-	PauseMenu->RemoveFromParent();
+	PauseMenu->OnClosed();
 	SetPause(false);
 	SKKB_SFX_PLAY_UI(this, USKKBSfxProfile::Get(), Round, Resume);
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
+}
+
+void ASKKBPlayerController::QuitRound()
+{
+	ClosePauseMenu();
+	ASKKBGameState* GameState = GetWorld() ? GetWorld()->GetGameState<ASKKBGameState>() : nullptr;
+	if (GameState)
+	{
+		GameState->ResetRound();
+	}
+	if (UViewFlowLibrary::GoToView(this, QuitView))
+	{
+		SKKBUISound::Play(this, ESKKBUISound::ViewTransition);
+	}
+	else if (GameState)
+	{
+		// ResetRound left the round waiting; without a view change nothing else starts it.
+		GameState->BeginRound();
+	}
 }

@@ -2,8 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "UI/HudState.h"
 #include "UI/Hud/SKKBHudComboFrame.h"
+#include "UI/Hud/SKKBHudComboState.h"
 #include "SKKBHudComboWidget.generated.h"
 
 class UHorizontalBox;

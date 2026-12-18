@@ -22,6 +22,21 @@ ESKKBUIState ResolveUIState(bool bDisabled, bool bFocused, bool bPressed)
 	return bFocused ? ESKKBUIState::Focus : ESKKBUIState::Default;
 }
 
+FButtonStyle MakeFlatButtonStyle()
+{
+	FSlateBrush FlatBrush;
+	FlatBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+
+	FButtonStyle FlatStyle;
+	FlatStyle.Normal = FlatBrush;
+	FlatStyle.Hovered = FlatBrush;
+	FlatStyle.Pressed = FlatBrush;
+	FlatStyle.Disabled = FlatBrush;
+	FlatStyle.NormalPadding = FMargin(0.f);
+	FlatStyle.PressedPadding = FMargin(0.f);
+	return FlatStyle;
+}
+
 ESKKBElevation FSKKBButtonElevations::Get(ESKKBUIState State) const
 {
 	switch (State)
@@ -98,18 +113,7 @@ UViewFlowTiltBox* USKKBButtonWidget::FindTiltBox() const
 void USKKBButtonWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-
-	FSlateBrush FlatBrush;
-	FlatBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
-
-	FButtonStyle FlatStyle;
-	FlatStyle.Normal = FlatBrush;
-	FlatStyle.Hovered = FlatBrush;
-	FlatStyle.Pressed = FlatBrush;
-	FlatStyle.Disabled = FlatBrush;
-	FlatStyle.NormalPadding = FMargin(0.f);
-	FlatStyle.PressedPadding = FMargin(0.f);
-	Hit->SetStyle(FlatStyle);
+	Hit->SetStyle(MakeFlatButtonStyle());
 
 	Hit->OnClicked.AddUniqueDynamic(this, &USKKBButtonWidget::HandleHitClicked);
 	Hit->OnPressed.AddUniqueDynamic(this, &USKKBButtonWidget::HandleHitPressed);

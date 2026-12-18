@@ -61,11 +61,15 @@ enum class ESKKBPlayState : uint8 { Submitting, Queued, Done };
 /** One play: what is sent, and what the offline queue stores. */
 struct FSKKBPlayData
 {
+	static constexpr int32 DefaultDurationS = 180;
+	static constexpr bool IsValidDuration(int32 Seconds) { return Seconds >= 1 && Seconds <= 3600; }
+
 	FString RequestId;
 	ESKKBRecordEnvironment Environment = ESKKBRecordEnvironment::Dev;
 	ESKKBPlayState State = ESKKBPlayState::Submitting;
 	int32 Score = 0;
 	int32 MaxCombo = 0;
+	int32 DurationS = DefaultDurationS;
 	FDateTime PlayedAtUtc;
 	FDateTime CreatedUtc;
 	FString PlayerId;   // empty while Submitting

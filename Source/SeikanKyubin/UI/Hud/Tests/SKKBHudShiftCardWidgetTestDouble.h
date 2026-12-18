@@ -9,4 +9,13 @@ UCLASS()
 class USKKBHudShiftCardWidgetTestDouble : public USKKBHudShiftCardWidget
 {
 	GENERATED_BODY()
+
+public:
+	void SetFooterAndGuide(UWidget* InFooter, UWidget* InGuide)
+	{
+		Footer = InFooter;
+		Guide = InGuide;
+	}
+
+	void RunPreConstruct() { NativePreConstruct(); }
 };

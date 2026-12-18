@@ -10,6 +10,9 @@ namespace
 	/** Bounds of the mouse sensitivity multiplier (the tuning's value is 1). */
 	constexpr float MinMouseSensitivityScale = 0.1f;
 	constexpr float MaxMouseSensitivityScale = 10.f;
+	/** Bounds of the left stick exponent multiplier (the tuning's value is 1). */
+	constexpr float MinSteerExponentScale = 0.1f;
+	constexpr float MaxSteerExponentScale = 10.f;
 }
 
 /**
@@ -93,8 +96,14 @@ void UFlightPlayerSettings::SetMouseSensitivityScale(float Scale)
 	MouseSensitivityScale = FMath::Clamp(Scale, MinMouseSensitivityScale, MaxMouseSensitivityScale);
 }
 
+void UFlightPlayerSettings::SetSteerExponentScale(float Scale)
+{
+	SteerExponentScale = FMath::Clamp(Scale, MinSteerExponentScale, MaxSteerExponentScale);
+}
+
 void UFlightPlayerSettings::ApplyTo(FFlightControlParams& C) const
 {
+	C.SteerExponentScale *= SteerExponentScale;
 	C.bInvertPitch = C.bInvertPitch != bInvertPitch;
 	C.bInvertFreeLookPitch = C.bInvertFreeLookPitch != bInvertFreeLook;
 	C.FreeLookSensitivity *= MouseSensitivityScale;

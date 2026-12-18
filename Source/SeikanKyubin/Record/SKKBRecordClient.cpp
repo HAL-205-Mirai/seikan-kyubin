@@ -95,16 +95,23 @@ void FSKKBRecordClient::BeginPending()
 	LastRecord.Status = ESKKBPlayRecordStatus::Pending;
 }
 
-void FSKKBRecordClient::Submit(int32 Score, int32 MaxCombo)
+void FSKKBRecordClient::Submit(int32 Score, int32 MaxCombo, int32 DurationS)
 {
-	if (Score < 0 || MaxCombo < 0)
+	if (Score < 0 || MaxCombo < 0 || !FSKKBPlayData::IsValidDuration(DurationS))
 	{
 		// The shared boundary used by Blueprint, the console path and the round hook: refuse before a UUID,
 		// a queue write or a POST can happen.
 		BeginPending();
 		LastRecord.Score = Score;
 		LastRecord.MaxCombo = MaxCombo;
-		UE_LOG(LogSKKBRecord, Error, TEXT("Rejecting negative score=%d max_combo=%d"), Score, MaxCombo);
+		if (!FSKKBPlayData::IsValidDuration(DurationS))
+		{
+			UE_LOG(LogSKKBRecord, Error, TEXT("Rejecting invalid duration_s=%d"), DurationS);
+		}
+		else
+		{
+			UE_LOG(LogSKKBRecord, Error, TEXT("Rejecting negative score=%d max_combo=%d"), Score, MaxCombo);
+		}
 		FRecordSubmit RecordRejected;
 		RecordRejected.Generation = DisplayGeneration;
 		RecordRejected.Play.Score = Score;
@@ -132,6 +139,7 @@ void FSKKBRecordClient::Submit(int32 Score, int32 MaxCombo)
 	RecordSubmit.Play.Environment = Config.Endpoint.Environment;
 	RecordSubmit.Play.Score = Score;
 	RecordSubmit.Play.MaxCombo = MaxCombo;
+	RecordSubmit.Play.DurationS = DurationS;
 	RecordSubmit.Play.PlayedAtUtc = RecordSubmit.Play.CreatedUtc = Clock.UtcNow();
 	if (RecordQueue && !RecordQueue->SavePending(RecordSubmit.Play))
 	{

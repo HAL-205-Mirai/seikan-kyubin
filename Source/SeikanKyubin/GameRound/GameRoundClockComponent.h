@@ -22,8 +22,11 @@ class SEIKANKYUBIN_API UGameRoundClockComponent : public UActorComponent
 public:
 	UGameRoundClockComponent();
 
-	/** Reads the flag and the lengths once and starts the opening, or the countdown when there is none. Ends the wait. */
-	void BeginRound();
+	/**
+	 * Reads the lengths once and starts the opening, or the countdown when there is none. Ends the wait. The round counts
+	 * down only when bViewFlowRunning. Game code calls ASKKBGameState::BeginRound.
+	 */
+	void BeginRound(bool bViewFlowRunning);
 
 	/** Waits for the next BeginRound with the full time, no opening and no end, out of play. Broadcasts nothing. */
 	void ResetRound();
@@ -54,7 +57,7 @@ public:
 	FOnGameRoundEnded OnRoundEnded;
 
 #if WITH_DEV_AUTOMATION_TESTS
-	/** BeginRound with the flag and the opening's length given, and the round length from the settings. */
+	/** BeginRound with the flag and the opening's length given. */
 	void BeginRoundForTest(bool bEnabled, float IntroDurationS);
 
 	void AdvanceForTest(float Dt) { Advance(Dt); }
@@ -67,6 +70,8 @@ protected:
 
 private:
 	void BeginRoundWith(bool bEnabled, float IntroDurationS);
+	/** The length of the next round: skkb.Round.DurationS when it is above 0, else the player's round time. */
+	float ResolveRoundDurationS() const;
 	void StartCountdown();
 	void Advance(float Dt);
 

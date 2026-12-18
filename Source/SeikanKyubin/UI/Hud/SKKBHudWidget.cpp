@@ -4,6 +4,7 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
+#include "Components/RetainerBox.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UI/Hud/SKKBHudSideSlotWidget.h"
 #include "Engine/Texture2D.h"
@@ -16,11 +17,10 @@
 #include "MVVMSubsystem.h"
 #include "View/MVVMView.h"
 #include "Score/SKKBScoreComponent.h"
-#include "UI/FlightHUDWidget.h"
-#include "UI/PlayerUISubsystem.h"
 #include "Ship/SKKBShipPawn.h"
 #include "UI/Hud/SKKBHudComboFrame.h"
 #include "UI/Hud/SKKBHudComboWidget.h"
+#include "UI/Hud/SKKBHudControlHintsWidget.h"
 #include "UI/Hud/SKKBHudDestinationArrowWidget.h"
 #include "UI/Hud/SKKBHudMissionBarWidget.h"
 #include "UI/Hud/SKKBHudOrderTicketWidget.h"
@@ -135,7 +135,7 @@ void USKKBHudWidget::NativeConstruct()
 	}
 	TArray<UWidget*> Avoided;
 	for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
-		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(MissionBar), static_cast<UWidget*>(SpeedMeter), static_cast<UWidget*>(DestinationArrow) })
+		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(MissionBar), static_cast<UWidget*>(SpeedMeter), static_cast<UWidget*>(DestinationArrow), static_cast<UWidget*>(ControlHints) })
 	{
 		if (Panel)
 		{
@@ -228,17 +228,7 @@ void USKKBHudWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		return;
 	}
-	// Temporary link: the round intro and round end still live in the old HUD.
-	if (const ULocalPlayer* LocalPlayer = GetOwningLocalPlayer())
-	{
-		if (const UPlayerUISubsystem* UISubsystem = LocalPlayer->GetSubsystem<UPlayerUISubsystem>())
-		{
-			if (const UFlightHUDWidget* FlightHud = UISubsystem->GetFlightHud())
-			{
-				ApplyReveal(FlightHud->GetHudReveal());
-			}
-		}
-	}
+	ApplyReveal(GetRoundReveal(GetWorld() ? GetWorld()->GetGameState<ASKKBGameState>() : nullptr));
 	FeedShiftCards();
 	if (DestinationArrow)
 	{
@@ -290,12 +280,42 @@ bool USKKBHudWidget::PushToast(const FSKKBHudToastMessage& Message)
 	return Toast && Toast->Push(Message);
 }
 
-void USKKBHudWidget::ApplyReveal(float Reveal)
+void USKKBHudWidget::SetFlowReveal_Implementation(float Progress, bool bInteractive)
+{
+	SetRenderOpacity(Progress);
+	SetVisibility(Progress > 0.f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+}
+
+void USKKBHudWidget::SetFlowIrisActive_Implementation(bool bActive)
+{
+	if (IrisRetainer)
+	{
+		IrisRetainer->SetRetainRendering(bActive);
+	}
+}
+
+float USKKBHudWidget::GetRoundReveal(const ASKKBGameState* GameState) const
+{
+	const UGameRoundClockComponent* Clock = GameState ? GameState->GetGameRoundClock() : nullptr;
+	if (!Clock)
+	{
+		return 1.f;
+	}
+	FSKKBHudRoundPhase Phase;
+	Phase.bWaiting = Clock->IsWaitingForRound();
+	Phase.IntroAgeS = Clock->GetIntroAgeS();
+	Phase.IntroDurationS = Clock->GetIntroDurationS();
+	Phase.EndAgeS = Clock->GetEndAgeS();
+	Phase.bEndingViewFollows = GameState->IsViewFlowRunning();
+	return SKKBHudReveal::At(Phase, Reveal);
+}
+
+void USKKBHudWidget::ApplyReveal(float Opacity)
 {
 	// The speed meter is the tilt box's content: a retainer applies an inherited opacity twice (SRetainerWidget), so the fade goes on the content.
 	if (MissionBar)
 	{
-		MissionBar->HudReveal = Reveal;
+		MissionBar->HudReveal = Opacity;
 	}
 	for (UWidget* Panel : { static_cast<UWidget*>(Score), static_cast<UWidget*>(Time), static_cast<UWidget*>(Combo),
 		static_cast<UWidget*>(OrderTicket), static_cast<UWidget*>(WaypointLayer), static_cast<UWidget*>(DestinationArrow), static_cast<UWidget*>(PlanetTag), static_cast<UWidget*>(SpeedMeter),
@@ -303,8 +323,12 @@ void USKKBHudWidget::ApplyReveal(float Reveal)
 	{
 		if (Panel)
 		{
-			Panel->SetRenderOpacity(Reveal);
+			Panel->SetRenderOpacity(Opacity);
 		}
+	}
+	if (ControlHints)
+	{
+		ControlHints->SetReveal(Opacity);
 	}
 }
 

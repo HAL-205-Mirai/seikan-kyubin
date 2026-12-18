@@ -196,6 +196,22 @@ void FFlightControlMathSpec::Define()
 			Raw.Throttle = -1.f;
 			TestEqual(TEXT("no reverse"), FlightControlMath::ShapeInput(Raw, P, C).Thrust, 0.f);
 		});
+		It("responds more at half stick with a smaller steer exponent scale, and not at all different at full deflection", [this]()
+		{
+			FFlightRawInput Raw;
+			Raw.Pitch = 0.5f;
+			Raw.Turn = 0.5f;
+			const FFlightCommand Default = FlightControlMath::ShapeInput(Raw, P, C);
+			C.SteerExponentScale = 0.5f;
+			const FFlightCommand Quick = FlightControlMath::ShapeInput(Raw, P, C);
+			TestTrue(TEXT("pitch quicker"), Quick.Pitch > Default.Pitch);
+			TestTrue(TEXT("turn quicker"), Quick.Turn > Default.Turn);
+			Raw.Pitch = 1.f;
+			Raw.Turn = 1.f;
+			const FFlightCommand Full = FlightControlMath::ShapeInput(Raw, P, C);
+			TestEqual(TEXT("full pitch"), Full.Pitch, 1.f, 1e-6f);
+			TestEqual(TEXT("full turn"), Full.Turn, 1.f, 1e-6f);
+		});
 		It("reverses the pitch with its own bInvertPitch", [this]()
 		{
 			FFlightRawInput Raw;

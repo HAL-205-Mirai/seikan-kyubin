@@ -48,6 +48,9 @@ public:
 	 */
 	void ResetRound();
 
+	/** Begins the next round. It counts down while a view flow runs; without one the player flies freely. */
+	void BeginRound();
+
 	/** Draws the cargo on the player's ship's ring into the ship (ACargoRing::AbsorbAll): when the countdown ends, and from the flow on its way to the ending view. */
 	void AbsorbShipCargo();
 

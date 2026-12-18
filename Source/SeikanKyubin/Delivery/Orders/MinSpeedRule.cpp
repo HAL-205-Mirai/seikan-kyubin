@@ -48,30 +48,18 @@ bool MinSpeedRule::Step(FState& State, float SpeedMs, float DeltaS, const FParam
 
 UMinSpeedRule::UMinSpeedRule()
 {
-	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "MinSpeedPickupBanner", "冷凍便 配達開始");
-	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "MinSpeedFailedDeliveryBanner", "冷凍便：溶けちゃった！");
-	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedIntro", "{0} km/h以上を維持");
 	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedTitle", "冷凍便：{0} km/h以上を維持");
-	Hud.FailedText = NSLOCTEXT("SeikanKyubin", "MinSpeedFailed", "冷凍便：溶けちゃった！");
-	AlertFormat = NSLOCTEXT("SeikanKyubin", "MinSpeedAlert", "残り{0}秒");
 }
 
 FHudSpeedRequirement UMinSpeedRule::HudRequirement() const
 {
 	FHudSpeedRequirement Requirement;
-	Requirement.bActive = true;
-	Requirement.bArming = State.Phase == MinSpeedRule::EPhase::Arming;
-	Requirement.ThresholdSpeed = MinSpeedMs;
 	Requirement.bFailed = State.Phase == MinSpeedRule::EPhase::Failed;
 	if (State.Phase == MinSpeedRule::EPhase::Below)
 	{
 		Requirement.GraceLeftS = MinSpeedRule::GraceLeftS(State, GetParams());
 	}
-	const FText Threshold = FText::AsNumber(FMath::RoundToInt(MinSpeedMs));
-	Requirement.IntroText = FText::Format(Hud.IntroFormat, Threshold);
-	Requirement.TitleText = FText::Format(Hud.TitleFormat, Threshold);
-	Requirement.FailedText = Hud.FailedText;
-	Requirement.AlertFormat = AlertFormat;
+	Requirement.TitleText = FText::Format(Hud.TitleFormat, FText::AsNumber(FMath::RoundToInt(MinSpeedMs)));
 	return Requirement;
 }
 

@@ -4,7 +4,7 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
-#include "GameRound/SKKBGameRoundSettings.h"
+#include "GameRound/SKKBRoundTimeSettings.h"
 #include "UI/Palette/ThemePaletteLibrary.h"
 #include "UI/Palette/ThemePaletteSubsystem.h"
 #include "UI/Plate/SKKBPlateStyle.h"
@@ -75,6 +75,7 @@ void USKKBHudShiftCardWidget::NativePreConstruct()
 			Turned->SetRenderTransformAngle(StampAngleDeg);
 		}
 	}
+	SetShown(Guide, Kind == ESKKBHudShiftKind::Start);
 	ApplyTexts();
 	ApplyColours();
 	if (IsDesignTime())
@@ -128,13 +129,14 @@ void USKKBHudShiftCardWidget::Apply(TOptional<float> AgeS, float RoundDurationS)
 	ApplyRootFrame(Hero, Sample.Hero);
 	ApplyRootFrame(Card, Sample.Card);
 	ApplyRootFrame(Footer, Sample.Footer);
+	ApplyRootFrame(Guide, Sample.Footer);
 	ApplyScan(Sample);
 	ApplyStamp(Sample);
 }
 
 void USKKBHudShiftCardWidget::ApplyDesignSample()
 {
-	Apply(Motion.GetCompleteAtS(), GetDefault<USKKBGameRoundSettings>()->RoundDurationS);
+	Apply(Motion.GetCompleteAtS(), USKKBRoundTimeSettings::DefaultDurationS);
 }
 
 void USKKBHudShiftCardWidget::UpdateVisibility(bool bShown)

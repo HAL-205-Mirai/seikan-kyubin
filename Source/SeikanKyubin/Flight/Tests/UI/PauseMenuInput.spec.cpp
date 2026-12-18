@@ -39,6 +39,19 @@ void FPauseMenuInputSpec::Define()
 		Latch.Reset();
 		TestFalse(TEXT("forgotten after reset"), Latch.OnKeyUp(EKeys::Gamepad_FaceButton_Right));
 	});
+
+	It("swallows a confirm for 0.3 s after it opens, and every repeat", [this]()
+	{
+		PauseMenuInput::FOpenGuard Guard;
+		TestFalse(TEXT("inactive before it opens"), Guard.IsActive(100.0));
+		Guard.Start(100.0);
+		TestTrue(TEXT("active at once"), Guard.SwallowsAccept(100.0, false));
+		TestTrue(TEXT("active within 0.3 s"), Guard.SwallowsAccept(100.29, false));
+		TestFalse(TEXT("over after 0.3 s"), Guard.SwallowsAccept(100.31, false));
+		TestTrue(TEXT("a repeat is swallowed after it"), Guard.SwallowsAccept(105.0, true));
+		Guard.Start(200.0);
+		TestTrue(TEXT("opening again restarts it"), Guard.IsActive(200.1));
+	});
 }
 
 #endif

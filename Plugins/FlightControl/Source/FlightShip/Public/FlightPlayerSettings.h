@@ -37,10 +37,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Flight|Settings")
 	float GetMouseSensitivityScale() const { return MouseSensitivityScale; }
 
+	/** Multiplies the left stick's response exponent (pitch and turn); clamped to [0.1, 10]; 1 = the tuning's value, below 1 = a quicker response. */
+	UFUNCTION(BlueprintCallable, Category = "Flight|Settings")
+	void SetSteerExponentScale(float Scale);
+
+	UFUNCTION(BlueprintPure, Category = "Flight|Settings")
+	float GetSteerExponentScale() const { return SteerExponentScale; }
+
 	UFUNCTION(BlueprintPure, Category = "Flight|Settings")
 	EFlightInputDevice GetActiveDevice() const { return ActiveDevice; }
 
-	/** Flips bInvertPitch / bInvertFreeLookPitch when the switches are on; scales FreeLookSensitivity (not FreeLookStickRate). */
+	/** Flips bInvertPitch / bInvertFreeLookPitch when the switches are on; scales FreeLookSensitivity (not FreeLookStickRate) and multiplies SteerExponentScale. */
 	void ApplyTo(FFlightControlParams& C) const;
 
 	/** Registers an IInputProcessor that feeds FlightInputDevice::Update, only when FSlateApplication::IsInitialized(). */
@@ -58,6 +65,7 @@ private:
 	bool bInvertPitch = false;
 	bool bInvertFreeLook = false;
 	float MouseSensitivityScale = 1.f;
+	float SteerExponentScale = 1.f;
 	EFlightInputDevice ActiveDevice = EFlightInputDevice::KeyboardMouse;
 	/** The Slate input processor that feeds ReportInput; set by Initialize, cleared by Deinitialize. */
 	TSharedPtr<IInputProcessor> InputProcessor;

@@ -1,5 +1,6 @@
 #include "Misc/AutomationTest.h"
 
+#include "Components/HorizontalBox.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
@@ -12,6 +13,48 @@
 #include "UI/Style/Tests/SKKBStyleProfileTestGuard.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+
+#if WITH_EDITOR
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSKKBResultRankingTest, "SKKB.Result.Ranking",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FSKKBResultRankingTest::RunTest(const FString& Parameters)
+{
+	UClass* CardClass = LoadClass<USKKBResultCardWidget>(nullptr, TEXT("/Game/Flow/UI/WBP_Result_Card.WBP_Result_Card_C"));
+	if (!TestNotNull(TEXT("card class"), CardClass))
+	{
+		return false;
+	}
+	USKKBResultCardWidget* Card = NewObject<USKKBResultCardWidget>(GetTransientPackage(), CardClass);
+	Card->Initialize();
+	UHorizontalBox* Row = Cast<UHorizontalBox>(Card->GetWidgetFromName(TEXT("ScoreRow")));
+	if (!TestNotNull(TEXT("score row"), Row))
+	{
+		return false;
+	}
+	TestEqual(TEXT("score and badge"), Row->GetChildrenCount(), 2);
+	UUserWidget* Badge = Cast<UUserWidget>(Card->GetWidgetFromName(TEXT("RankingBadge")));
+	UTextBlock* Label = Badge ? Cast<UTextBlock>(Badge->GetWidgetFromName(TEXT("Txt_Ranking"))) : nullptr;
+	UTextBlock* Code = Cast<UTextBlock>(Card->GetWidgetFromName(TEXT("Txt_CodeValue")));
+	UImage* Qr = Cast<UImage>(Card->GetWidgetFromName(TEXT("Img_Qr")));
+	if (!TestNotNull(TEXT("badge label"), Label) || !TestNotNull(TEXT("play code"), Code) || !TestNotNull(TEXT("QR"), Qr))
+	{
+		return false;
+	}
+	for (const float Seconds : { 60.f, 180.f, 300.f })
+	{
+		Card->StampRoundDuration(Seconds);
+		Card->StampPreview(TEXT("7Q3R4G"), TEXT("https://example.org/7Q3R4G"), false);
+		TestEqual(TEXT("ranking follows the round"), Label->GetText().ToString(), FString(Seconds == 180.f
+			? TEXT("\u30e9\u30f3\u30ad\u30f3\u30b0\u5bfe\u8c61") : TEXT("\u30e9\u30f3\u30ad\u30f3\u30b0\u7121\u52b9")));
+		TestEqual(TEXT("play code"), Code->GetText().ToString(), FString(TEXT("7Q3R4G")));
+		TestNotNull(TEXT("QR texture"), Qr->GetBrush().GetResourceObject());
+		Card->StampPlayRecord(FSKKBPlayRecord());
+		TestNull(TEXT("previous QR cleared"), Qr->GetBrush().GetResourceObject());
+	}
+	return true;
+}
+#endif
 
 namespace SKKBResultCardWidgetTest
 {
@@ -94,6 +137,14 @@ BEGIN_DEFINE_SPEC(FSKKBResultCardWidgetSpec, "SKKB.ResultCard",
 	void ExpectCodeText(USKKBResultCardWidgetTestDouble& Card, const FString& Expected)
 	{
 		TestEqualSensitive(TEXT("code text"), Card.Txt_CodeValue->GetText().ToString(), Expected);
+	}
+
+	/** The whole code row is hidden in place, with no code and no QR left in it. */
+	void ExpectCodeRowHidden(USKKBResultCardWidgetTestDouble& Card)
+	{
+		TestEqual(TEXT("code row is hidden"), int32(Card.CodeRow->GetVisibility()), int32(ESlateVisibility::Hidden));
+		ExpectCodeText(Card, FString());
+		ExpectQrHidden(Card);
 	}
 END_DEFINE_SPEC(FSKKBResultCardWidgetSpec)
 
@@ -205,6 +256,7 @@ void FSKKBResultCardWidgetSpec::Define()
 			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Online, TEXT("7Q3R4G"), Url));
 			ExpectCodeText(*Card, TEXT("7Q3R4G"));
 			ExpectQrShown(*Card, Url);
+			TestEqual(TEXT("code row shows"), int32(Card->CodeRow->GetVisibility()), int32(ESlateVisibility::SelfHitTestInvisible));
 			if (UTexture2D* Texture = Card->QrTexture())
 			{
 				TestEqual(TEXT("width"), Texture->GetSizeX(), 37);
@@ -212,21 +264,18 @@ void FSKKBResultCardWidgetSpec::Define()
 			}
 		});
 
-		It("shows the venue code and its QR for an offline record", [this]()
+		It("hides the code row for an offline record, with a venue code too, and shows it again for an online one", [this]()
 		{
 			USKKBResultCardWidgetTestDouble* Card = MakeCard();
-			const FString Url = CardUrlFor(TEXT("Y8E6W7"));
-			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Offline, TEXT("Y8E6W7"), Url));
-			ExpectCodeText(*Card, TEXT("Y8E6W7"));
-			ExpectQrShown(*Card, Url);
-		});
+			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Pending));
+			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Offline, TEXT("Y8E6W7"), CardUrlFor(TEXT("Y8E6W7"))));
+			ExpectCodeRowHidden(*Card);
 
-		It("shows no code and no QR for an offline record without a venue code", [this]()
-		{
-			USKKBResultCardWidgetTestDouble* Card = MakeCard();
-			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Offline));
-			ExpectCodeText(*Card, TEXT("------"));
-			ExpectQrHidden(*Card);
+			const FString Url = CardUrlFor(TEXT("7Q3R4G"));
+			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Online, TEXT("7Q3R4G"), Url));
+			TestEqual(TEXT("code row shows"), int32(Card->CodeRow->GetVisibility()), int32(ESlateVisibility::SelfHitTestInvisible));
+			ExpectCodeText(*Card, TEXT("7Q3R4G"));
+			ExpectQrShown(*Card, Url);
 		});
 
 		It("shows the pending text and no QR while the record is being sent, even with a code", [this]()
@@ -241,15 +290,14 @@ void FSKKBResultCardWidgetSpec::Define()
 			ExpectQrHidden(*Card);
 		});
 
-		It("shows no code and no QR for a failed, disabled or empty record", [this]()
+		It("hides the code row for a failed, disabled or empty record", [this]()
 		{
 			for (const ESKKBPlayRecordStatus Status : { ESKKBPlayRecordStatus::Failed, ESKKBPlayRecordStatus::Disabled, ESKKBPlayRecordStatus::None })
 			{
 				USKKBResultCardWidgetTestDouble* Card = MakeCard();
 				Card->Txt_CodeValue->SetText(FText::FromString(TEXT("placeholder")));
 				Card->StampPlayRecord(MakeRecord(Status));
-				ExpectCodeText(*Card, TEXT("------"));
-				ExpectQrHidden(*Card);
+				ExpectCodeRowHidden(*Card);
 			}
 		});
 
@@ -273,7 +321,7 @@ void FSKKBResultCardWidgetSpec::Define()
 			TestTrue(TEXT("the codes differ"), PixelsA != PixelsB);
 		});
 
-		It("follows the record's own URL when only the URL changes: the same offline code, two routes of the same length", [this]()
+		It("follows the record's own URL when only the URL changes: the same code, two routes of the same length", [this]()
 		{
 			// The backend path is not final. The card must encode the URL the record carries, never a link built from the code.
 			USKKBResultCardWidgetTestDouble* Card = MakeCard();
@@ -281,13 +329,13 @@ void FSKKBResultCardWidgetSpec::Define()
 			const FString UrlB = TEXT("https://cards.invalid/m/Y8E6W7?src=b");
 			TestEqual(TEXT("same length"), UrlA.Len(), UrlB.Len());
 
-			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Offline, TEXT("Y8E6W7"), UrlA));
+			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Online, TEXT("Y8E6W7"), UrlA));
 			ExpectCodeText(*Card, TEXT("Y8E6W7"));
 			ExpectQrShown(*Card, UrlA);
 			TArray<FColor> PixelsA;
 			TestTrue(TEXT("pixels A"), Card->ReadQrPixels(PixelsA));
 
-			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Offline, TEXT("Y8E6W7"), UrlB));
+			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Online, TEXT("Y8E6W7"), UrlB));
 			ExpectCodeText(*Card, TEXT("Y8E6W7"));
 			ExpectQrShown(*Card, UrlB);
 			TArray<FColor> PixelsB;
@@ -296,21 +344,16 @@ void FSKKBResultCardWidgetSpec::Define()
 			TestTrue(TEXT("the codes differ"), PixelsA != PixelsB);
 		});
 
-		It("shows no code and removes the QR for a record without a play code, even with a valid URL", [this]()
+		It("hides the code row for an online record without a play code, even with a valid URL", [this]()
 		{
 			// Unlike the plain no-code case, the URL stays valid here, so only the code gate can hide the QR.
-			for (const ESKKBPlayRecordStatus Status : { ESKKBPlayRecordStatus::Online, ESKKBPlayRecordStatus::Offline })
-			{
-				USKKBResultCardWidgetTestDouble* Card = MakeCard();
-				const FString Url = TEXT("https://cards.invalid/m/Y8E6W7?src=a");
-				Card->StampPlayRecord(MakeRecord(Status, TEXT("Y8E6W7"), Url));
-				ExpectCodeText(*Card, TEXT("Y8E6W7"));
-				ExpectQrShown(*Card, Url);
+			USKKBResultCardWidgetTestDouble* Card = MakeCard();
+			const FString Url = TEXT("https://cards.invalid/m/Y8E6W7?src=a");
+			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Online, TEXT("Y8E6W7"), Url));
+			ExpectQrShown(*Card, Url);
 
-				Card->StampPlayRecord(MakeRecord(Status, TEXT(""), Url));
-				ExpectCodeText(*Card, TEXT("------"));
-				ExpectQrHidden(*Card);
-			}
+			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Online, TEXT(""), Url));
+			ExpectCodeRowHidden(*Card);
 		});
 
 		It("removes a shown QR for a new record whose URL is too long, with one warning", [this]()
@@ -339,15 +382,12 @@ void FSKKBResultCardWidgetSpec::Define()
 			TestEqual(TEXT("no error"), Capture.Count(ELogVerbosity::Error, TEXT("QR")), 0);
 		});
 
-		It("uses the customised pending and no-code texts", [this]()
+		It("uses the customised pending text", [this]()
 		{
 			USKKBResultCardWidgetTestDouble* Card = MakeCard();
 			Card->PendingCodeText = FText::FromString(TEXT("WAIT"));
-			Card->NoCodeText = FText::FromString(TEXT("none"));
 			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Pending));
 			ExpectCodeText(*Card, TEXT("WAIT"));
-			Card->StampPlayRecord(MakeRecord(ESKKBPlayRecordStatus::Failed));
-			ExpectCodeText(*Card, TEXT("none"));
 		});
 
 		It("gives the designer's visibility back after the QR was hidden", [this]()

@@ -9,7 +9,6 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "GameRound/GameRoundClockComponent.h"
-#include "GameRound/SKKBGameRoundSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Record/SKKBRecordRoundHook.h"
 #include "Record/Tests/SKKBRecordLogCapture.h"
@@ -35,6 +34,7 @@ BEGIN_DEFINE_SPEC(FSKKBRecordRoundHookSpec, "SKKB.Record.RoundHook",
 	int32 RecordSubmitCalls = 0;
 	int32 RecordSubmitScoreValue = 0;
 	int32 RecordSubmitMaxComboValue = 0;
+	int32 RecordSubmitDurationS = 0;
 
 	/** A director with a Flow asset, not begun; viewflow.BootToStart decides whether it will run. */
 	void RecordSpawnDirector(int32 RecordBootToStartValue)
@@ -78,7 +78,7 @@ BEGIN_DEFINE_SPEC(FSKKBRecordRoundHookSpec, "SKKB.Record.RoundHook",
 	{
 		if (UGameRoundClockComponent* RecordClock = RecordRoundClock())
 		{
-			RecordClock->AdvanceForTest(GetDefault<USKKBGameRoundSettings>()->RoundDurationS + 1.f);
+			RecordClock->AdvanceForTest(RecordClock->GetRoundDurationS() + 1.f);
 		}
 	}
 
@@ -106,11 +106,12 @@ void FSKKBRecordRoundHookSpec::Define()
 				FSKKBRecordRoundSink RecordSink;
 				RecordSink.Clear = [this]() { ++RecordClearCalls; };
 				RecordSink.BeginPending = [this]() { ++RecordBeginPendingCalls; };
-				RecordSink.Submit = [this](int32 RecordScore, int32 RecordMaxCombo)
+				RecordSink.Submit = [this](int32 RecordScore, int32 RecordMaxCombo, int32 DurationS)
 				{
 					++RecordSubmitCalls;
 					RecordSubmitScoreValue = RecordScore;
 					RecordSubmitMaxComboValue = RecordMaxCombo;
+					RecordSubmitDurationS = DurationS;
 				};
 				RecordHook->SetSinkForTest(MoveTemp(RecordSink));
 			}
@@ -218,6 +219,37 @@ void FSKKBRecordRoundHookSpec::Define()
 		TestEqual(TEXT("pending"), RecordBeginPendingCalls, 1);
 		RecordHook->Tick(0.1f);
 		TestEqual(TEXT("one submit"), RecordSubmitCalls, 1);
+	});
+
+	It("submits once for each round duration including consecutive changes", [this]()
+	{
+		if (!RecordSpawnPlayWorld())
+		{
+			return;
+		}
+		IConsoleVariable* RecordDuration = IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Round.DurationS"));
+		if (!TestNotNull(TEXT("skkb.Round.DurationS"), RecordDuration))
+		{
+			return;
+		}
+		const float RecordDurationBefore = RecordDuration->GetFloat();
+		int32 ExpectedPlays = 0;
+		for (const float RecordLengthS : { 300.f, 60.f, 180.f })
+		{
+			RecordGameState->ResetRound();
+			RecordDuration->Set(RecordLengthS, ECVF_SetByCode);
+			RecordRoundClock()->BeginRoundForTest(true, 0.f);
+			RecordHook->Tick(0.1f);
+			TestEqual(TEXT("applied duration"), RecordRoundClock()->GetRoundDurationS(), RecordLengthS);
+			RecordRunRoundToEnd();
+			++ExpectedPlays;
+			TestEqual(TEXT("pending record"), RecordBeginPendingCalls, ExpectedPlays);
+			RecordHook->Tick(0.1f);
+			RecordHook->Tick(0.1f);
+			TestEqual(TEXT("one submission per play"), RecordSubmitCalls, ExpectedPlays);
+			TestEqual(TEXT("submitted clock duration"), RecordSubmitDurationS, static_cast<int32>(RecordLengthS));
+		}
+		RecordDuration->Set(RecordDurationBefore, ECVF_SetByCode);
 	});
 
 	It("does not submit when the flow was transitioning away at the last tick", [this]()

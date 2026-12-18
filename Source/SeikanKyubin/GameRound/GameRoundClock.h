@@ -28,9 +28,6 @@ namespace GameRoundClock
 	/** Ages a started intro by Dt. True only on the step that ends it. */
 	SEIKANKYUBIN_API bool StepIntro(FGameRoundIntroState& Intro, float Dt);
 
-	/** The round's flag: the console override when it is 0 or 1, the project setting when it is negative. */
-	SEIKANKYUBIN_API bool ResolveEnabled(int32 ConsoleOverride, bool bSettingEnabled);
-
 	/** Fills the clock to DurationS; it counts down only when bEnabled, else it holds the full time. */
 	SEIKANKYUBIN_API void Start(FGameRoundClockState& State, float DurationS, bool bEnabled);
 

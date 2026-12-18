@@ -7,6 +7,7 @@
 #include "SKKBResultCardWidget.generated.h"
 
 class UImage;
+class USKKBRankingBadgeWidget;
 class UTextBlock;
 
 /**
@@ -36,18 +37,16 @@ public:
 	/** Writes the score in the flight HUD's format into the score text. */
 	void StampScore(double TotalScore);
 
+	void StampRoundDuration(float DurationSeconds);
+
 	/** Shown in the code text while the record is still being sent. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Card")
 	FText PendingCodeText = NSLOCTEXT("SKKBResultCard", "PendingCode", "SENDING\u2026");
 
-	/** Shown in the code text when the record has no play code (failed, disabled, none, or offline without a venue code). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Card")
-	FText NoCodeText = NSLOCTEXT("SKKBResultCard", "NoCode", "------");
-
 	/**
-	 * Writes the record's play code into the code text, and a QR of its card URL into the QR image. The QR shows only
-	 * for a record that is not Pending, has a play code, and whose card URL encodes; otherwise the image is hidden
-	 * (it keeps its layout space) and a QR shown before is removed.
+	 * Shows the play code and a QR of its card URL for a record the server confirmed, and the pending text for one that is
+	 * still being sent. Any other record hides the code row, which keeps its layout space: the card page of a play that did
+	 * not reach the server does not exist yet.
 	 */
 	void StampPlayRecord(const FSKKBPlayRecord& Record);
 
@@ -59,6 +58,9 @@ public:
 	void ApplyTheme();
 
 protected:
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<USKKBRankingBadgeWidget> RankingBadge;
+
 	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_ScoreValue;
 
@@ -70,6 +72,10 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_SlipValue;
+
+	/** The code label, the barcode, the code and the QR. */
+	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
+	TObjectPtr<UWidget> CodeRow;
 
 	UPROPERTY(BlueprintReadOnly, Category="Card", meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_CodeValue;

@@ -76,7 +76,9 @@ at the start of the **next PIE session**. Set it back to `0` for local play.
 
 ### Blueprint results
 
-- Call `SubmitScore(Score, MaxCombo)` once per play. Each submission gets a new request ID.
+- Call `SubmitScore(Score, MaxCombo, DurationS)` once per play. Each submission gets a new request ID.
+  The optional third argument defaults to 180. Both online and venue POSTs to `/api/scores` include
+  `duration_s` as an integer from 1 to 3600. Retries preserve that value even when settings change.
 - Bind `OnPlayRecorded` before submitting because some outcomes are immediate. A screen that opens later
   can read `GetLastPlayRecord()` and check `IsPlayRecordPending()`.
 - Use `BeginPendingRecord()` to clear the old result while the score is being finalized.
@@ -91,7 +93,7 @@ at the start of the **next PIE session**. Set it back to `0` for local play.
 | None | No result yet or the display was cleared. |
 | Pending | Waiting for the score or the submission result. |
 | Online | The server confirmed the play. Use `PlayCode`, `CardUrl`, `Rank` and `Total`. |
-| Offline | No confirmed server result. Rank and total are zero. Check for a code before showing a card. |
+| Offline | No confirmed server result. Rank and total are zero. The result screen hides the code and the QR: the card page does not exist until the play is uploaded. |
 | Failed | This attempt did not confirm the play: the server rejected it, the venue code could not be allocated, or the submitted score or max combo was negative. The client logs the request ID and the server error when there is one. A play whose rejection could not be archived can be retried on restart. |
 | Disabled | Recording is off. The submitted score and max combo are still available. |
 
@@ -111,7 +113,8 @@ retry. An API rejection or a blocked or missing submission route ends the attemp
 
 In PIE or a development game, `skkb.Record.Status` prints the environment, base URL, enabled state,
 reason if disabled and last play. `skkb.Record.Submit 50 3` submits a score of 50 and a max combo of 3
-through the same path as Blueprint. This writes a real record when enabled, so check the environment first.
+through the same path as Blueprint. Append the duration in seconds, e.g. `skkb.Record.Submit 50 3 60`
+for one minute. This writes a real record when enabled, so check the environment first.
 
 ## Online state
 
@@ -179,14 +182,15 @@ across pending and dropped files for that ID, counting unreadable or invalid fil
 in this process. Each load warns once about legacy unnumbered files and their staging copies and
 leaves them untouched. Unrelated names are ignored.
 
-Each version includes `request_id`, `env`, `state`, `score`, `max_combo`, `datetime` (UTC play time),
+Old files with missing or null `duration_s` replay as 180 seconds. Invalid values follow the corrupt-file policy.
+Each new version includes `request_id`, `env`, `state`, `score`, `max_combo`, `duration_s`, `datetime` (UTC play time),
 `created_utc`, upload `attempts` and `last_error`. Each save writes and flushes a new UTF-8 file
 before removing older copies. A complete valid file counts even if the flush reported failure.
 
 | State | What happens |
 | --- | --- |
 | `submitting` | Saved before POST without a code. On restart the game silently issues a venue code and queues the play. |
-| `queued` | The venue code is stored as `player_id`. The current result screen shows Offline, the code and the card URL. |
+| `queued` | The venue code is stored as `player_id`. The play record is Offline and carries the code and the card URL; the result screen does not show them. |
 | `done` | The server confirmed `player_id`. Cleanup removes siblings first, checks the directory again and deletes the remaining marker last. |
 
 A failed or truncated directory listing on Win64 is detected and affects the scan that hit it; other
@@ -275,7 +279,8 @@ reaches zero, and clears the previous result when the next round starts. It foll
 
 - On `OnRoundEnded` it begins the pending record at once, which clears the previous play's display. On the next tick
   it reads the player ship's `USKKBScoreComponent` snapshot, after `SettleMatchEnd` has settled the open combo, and
-  calls `SubmitScore(ToApiInt(TotalScore), ToApiInt(BestComboScore))`. `BestComboScore` is the round's best single
+  calls `SubmitScore(ToApiInt(TotalScore), ToApiInt(BestComboScore), DurationS)` with the clock's configured
+  round length. `BestComboScore` is the round's best single
   combo payout (issue #149). The conversion is the same floor-to-int used by the result card.
 - It does **not** submit when the play is a debug skip: a running `AViewFlowDirector` was not in the round view
   (`USKKBRecordSettings::RoundViewName`, `gameplay`) at the hook's last tick before the end, including while the flow
@@ -284,12 +289,13 @@ reaches zero, and clears the previous result when the next round starts. It foll
   broadcast (for example a skip issued in the same frame, after the hook's tick) is not detected and the play is
   submitted. An ending transition started by the countdown itself is not a debug skip; the hook skips only when a
   running director is in another view or is already transitioning at the sampled tick.
-- It **clears instead of submitting** when the player's ship or its score component is gone (Warning), or when the
-  next round has already started by the time the next tick reads the snapshot.
+- All durations use the same submission endpoint. The ranking badge only indicates the three-minute preset in the UI.
+- It **clears instead of submitting** when the player's ship or its score component is gone (Warning), or when
+  the next round has already started by the time the next tick reads the snapshot.
 - A new round's `IsInPlay()` turning true clears the last play, so a skipped round never shows the previous play's
   result.
-- The countdown is off by default (`USKKBGameRoundSettings::bRoundEnabled`). Only a round that runs the countdown
-  broadcasts `OnRoundEnded`, so start the session with `skkb.Round.Enabled 1` to exercise the hook. The console
-  variable is read when a round starts.
+- Only a round that runs the countdown broadcasts `OnRoundEnded`. The countdown runs when a view flow runs: always in a
+  packaged game, and in the editor with `viewflow.BootToStart 1`. `skkb.Round.DurationS` forces a length in
+  seconds; it is read when a round starts.
 - For the result screen (#151): bind `OnPlayRecorded`, or read `GetLastPlayRecord()` and check
   `IsPlayRecordPending()` when the screen opens after the round has ended, since the submission may still be running.

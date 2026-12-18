@@ -320,4 +320,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	/** How fast the camera roll eases toward its target, 1/s (0 = at once). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraRollInterpSpeed = 3.f;
+
+	/** The player's setting, not a tuning value (so not a UPROPERTY): multiplies FFlightBodyParams::StickExponent for pitch and turn only. */
+	float SteerExponentScale = 1.f;
 };

@@ -8,6 +8,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
 #include "UI/Box/SKKBBox.h"
+#include "UI/Hud/SKKBHudFormat.h"
 #include "UI/Palette/ThemePaletteLibrary.h"
 #include "UI/Plate/SKKBPlateStyle.h"
 

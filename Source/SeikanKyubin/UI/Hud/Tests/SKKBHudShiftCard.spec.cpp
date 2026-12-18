@@ -1,5 +1,7 @@
 #include "Misc/AutomationTest.h"
 
+#include "Components/Spacer.h"
+
 #include "GameRound/SKKBGameRoundSettings.h"
 #include "UI/Hud/SKKBHudShiftCardMotion.h"
 #include "UI/Hud/SKKBHudWidget.h"
@@ -197,6 +199,48 @@ void FSKKBHudShiftCardWidgetSpec::Define()
 		TestEqual(TEXT("shown"), Card->GetVisibility(), ESlateVisibility::HitTestInvisible);
 		Card->Apply(Card->Motion.GetTotalS(), 60.f);
 		TestEqual(TEXT("at the total"), Card->GetVisibility(), ESlateVisibility::Collapsed);
+	});
+
+	It("gives the guide the footer's scale and opacity during the pop and the fade", [this]()
+	{
+		USKKBHudShiftCardWidgetTestDouble* Card = NewObject<USKKBHudShiftCardWidgetTestDouble>(GetTransientPackage());
+		UWidget* Footer = NewObject<USpacer>(GetTransientPackage());
+		UWidget* Guide = NewObject<USpacer>(GetTransientPackage());
+		Card->SetFooterAndGuide(Footer, Guide);
+		for (const float AgeS : { 0.55f, 0.62f, 3.f, 5.125f })
+		{
+			Card->Apply(AgeS, 60.f);
+			TestEqual(*FString::Printf(TEXT("scale at %.3f"), AgeS), Guide->GetRenderTransform().Scale.X, Footer->GetRenderTransform().Scale.X);
+			TestEqual(*FString::Printf(TEXT("opacity at %.3f"), AgeS), Guide->GetRenderOpacity(), Footer->GetRenderOpacity());
+		}
+		Card->Apply(0.55f, 60.f);
+		TestTrue(TEXT("the pop scales above 1"), Guide->GetRenderTransform().Scale.X > 1.f);
+		Card->Apply(5.125f, 60.f);
+		TestEqual(TEXT("half opacity in the fade"), Guide->GetRenderOpacity(), 0.5f, 1e-3f);
+	});
+
+	It("shows the guide on a Start card and collapses it on an End card", [this]()
+	{
+		USKKBHudShiftCardWidgetTestDouble* Start = NewObject<USKKBHudShiftCardWidgetTestDouble>(GetTransientPackage());
+		UWidget* StartGuide = NewObject<USpacer>(GetTransientPackage());
+		Start->SetFooterAndGuide(nullptr, StartGuide);
+		Start->RunPreConstruct();
+		TestEqual(TEXT("start"), StartGuide->GetVisibility(), ESlateVisibility::HitTestInvisible);
+
+		USKKBHudShiftCardWidgetTestDouble* End = NewObject<USKKBHudShiftCardWidgetTestDouble>(GetTransientPackage());
+		End->Kind = ESKKBHudShiftKind::End;
+		UWidget* EndGuide = NewObject<USpacer>(GetTransientPackage());
+		End->SetFooterAndGuide(nullptr, EndGuide);
+		End->RunPreConstruct();
+		TestEqual(TEXT("end"), EndGuide->GetVisibility(), ESlateVisibility::Collapsed);
+	});
+
+	It("works on a card without a guide", [this]()
+	{
+		USKKBHudShiftCardWidgetTestDouble* Card = NewObject<USKKBHudShiftCardWidgetTestDouble>(GetTransientPackage());
+		Card->RunPreConstruct();
+		Card->Apply(1.f, 60.f);
+		TestEqual(TEXT("shown"), Card->GetVisibility(), ESlateVisibility::HitTestInvisible);
 	});
 }
 

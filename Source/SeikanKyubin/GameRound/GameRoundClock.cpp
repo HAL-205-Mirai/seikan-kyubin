@@ -1,10 +1,5 @@
 #include "GameRound/GameRoundClock.h"
 
-bool GameRoundClock::ResolveEnabled(int32 ConsoleOverride, bool bSettingEnabled)
-{
-	return ConsoleOverride >= 0 ? ConsoleOverride != 0 : bSettingEnabled;
-}
-
 void GameRoundClock::BeginIntro(FGameRoundIntroState& Intro, float DurationS)
 {
 	Intro.bStarted = true;

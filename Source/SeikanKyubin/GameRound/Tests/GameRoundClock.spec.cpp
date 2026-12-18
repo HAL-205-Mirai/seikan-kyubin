@@ -4,6 +4,7 @@
 
 #include "GameRound/GameRoundClock.h"
 #include "GameRound/GameRoundClockComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "UObject/Package.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -11,6 +12,8 @@
 BEGIN_DEFINE_SPEC(FGameRoundClockSpec, "SKKB.GameRound.Clock",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 	FGameRoundClockState State;
+	IConsoleVariable* Duration = nullptr;
+	float DurationBefore = 0.f;
 END_DEFINE_SPEC(FGameRoundClockSpec)
 
 void FGameRoundClockSpec::Define()
@@ -18,21 +21,6 @@ void FGameRoundClockSpec::Define()
 	BeforeEach([this]()
 	{
 		State = FGameRoundClockState();
-	});
-
-	Describe("ResolveEnabled", [this]()
-	{
-		It("follows the project setting while the console override is -1", [this]()
-		{
-			TestTrue(TEXT("setting on"), GameRoundClock::ResolveEnabled(-1, true));
-			TestFalse(TEXT("setting off"), GameRoundClock::ResolveEnabled(-1, false));
-		});
-
-		It("lets 0 and 1 override the project setting", [this]()
-		{
-			TestFalse(TEXT("0 over setting on"), GameRoundClock::ResolveEnabled(0, true));
-			TestTrue(TEXT("1 over setting off"), GameRoundClock::ResolveEnabled(1, false));
-		});
 	});
 
 	It("does not count before Start", [this]()
@@ -125,6 +113,36 @@ void FGameRoundClockSpec::Define()
 			GameRoundClock::StepIntro(Intro, 0.f);
 			GameRoundClock::StepIntro(Intro, -1.f);
 			TestEqual(TEXT("age"), Intro.AgeS, 0.f);
+		});
+	});
+
+	Describe("the component's round length", [this]()
+	{
+		BeforeEach([this]()
+		{
+			Duration = IConsoleManager::Get().FindConsoleVariable(TEXT("skkb.Round.DurationS"));
+			TestNotNull(TEXT("skkb.Round.DurationS"), Duration);
+			DurationBefore = Duration ? Duration->GetFloat() : 0.f;
+		});
+
+		AfterEach([this]()
+		{
+			if (Duration)
+			{
+				Duration->Set(DurationBefore, ECVF_SetByCode);
+			}
+		});
+
+		It("is skkb.Round.DurationS while that is above 0, else 3 minutes without a player setting", [this]()
+		{
+			UGameRoundClockComponent* RoundClock = NewObject<UGameRoundClockComponent>(GetTransientPackage());
+			Duration->Set(10.f, ECVF_SetByCode);
+			RoundClock->BeginRoundForTest(true, 0.f);
+			TestEqual(TEXT("forced"), RoundClock->GetRoundDurationS(), 10.f);
+			Duration->Set(0.f, ECVF_SetByCode);
+			TestEqual(TEXT("a running round keeps its length"), RoundClock->GetRoundDurationS(), 10.f);
+			RoundClock->ResetRound();
+			TestEqual(TEXT("the default for the next round"), RoundClock->GetRoundDurationS(), 180.f);
 		});
 	});
 

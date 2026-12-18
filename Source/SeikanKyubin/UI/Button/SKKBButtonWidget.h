@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Styling/SlateTypes.h"
 #include "UI/Box/SKKBBoxLook.h"
 #include "UI/Motion/SKKBMotionProfile.h"
 #include "UI/Sound/SKKBUISoundProfile.h"
@@ -17,6 +18,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FSKKBButtonClicked);
 
 /** Disabled wins; then pressed, then focused. */
 SEIKANKYUBIN_API ESKKBUIState ResolveUIState(bool bDisabled, bool bFocused, bool bPressed);
+
+/** The style of a hit-only button: it draws nothing and has no padding. */
+SEIKANKYUBIN_API FButtonStyle MakeFlatButtonStyle();
 
 /** The elevation token of each state. */
 USTRUCT(BlueprintType)

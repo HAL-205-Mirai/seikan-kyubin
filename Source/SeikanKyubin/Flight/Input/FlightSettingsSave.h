@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Flight/UI/FlightText.h"
 #include "GameFramework/SaveGame.h"
 #include "FlightSettingsSave.generated.h"
 
@@ -13,11 +12,15 @@ class SEIKANKYUBIN_API UFlightSettingsSave : public USaveGame
 
 public:
 	/** Written as CurrentVersion; a save made before versions existed reads 0. */
-	static constexpr int32 CurrentVersion = 1;
+	static constexpr int32 CurrentVersion = 3;
 
 	UPROPERTY()
 	int32 SaveVersion = 0;
 
 	UPROPERTY()
-	EFlightLanguage Language = EFlightLanguage::English;
+	bool bInvertPitch = false;
+
+	/** A save older than version 3 has no such tag and keeps the default. */
+	UPROPERTY()
+	int32 StickSensitivity = 5;
 };

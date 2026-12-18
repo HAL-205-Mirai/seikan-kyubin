@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
-#include "UI/HudTypes.h"
 #include "SKKBPlayerController.generated.h"
 
 class UFlightInputSettings;
@@ -10,8 +9,6 @@ class UFlightGraphicsSettings;
 class UInputAction;
 class UInputMappingContext;
 class UPauseMenuWidget;
-class UDeliveryEventsComponent;
-struct FDeliveryFact;
 
 /**
  * Owns the pause menu. IA_Pause (in IMC_Global, above the ship's contexts) toggles it; while it is open
@@ -23,14 +20,6 @@ class SEIKANKYUBIN_API ASKKBPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
-    ASKKBPlayerController();
-
-	/**
-	 * This frame's HUD values: ship telemetry, aim and, when the ship has a score component, its snapshot and
-	 * notices. UFlightHudDataSource calls it.
-	 */
-	void GatherHudFrame(FHudFrameInput& Out);
-
 	/** Pauses the game and shows the menu. Does nothing if it is already open. */
 	UFUNCTION(BlueprintCallable, Category = "Pause")
 	void OpenPauseMenu();
@@ -46,7 +35,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Pause")
 	UPauseMenuWidget* GetPauseMenu() const { return PauseMenu; }
 
-	/** This player's input settings (the language); null without a local player. */
+	/** Ends the round and goes to QuitView; the round starts again when the flow refuses the view. */
+	UFUNCTION(BlueprintCallable, Category = "Pause")
+	void QuitRound();
+
+	/** This player's input settings (the Y-axis inversion); null without a local player. */
 	UFUNCTION(BlueprintPure, Category = "Flight|Settings")
 	UFlightInputSettings* GetFlightInputSettings() const;
 
@@ -55,6 +48,9 @@ public:
 
 	const UInputAction* GetPauseAction() const { return PauseAction; }
 	const UInputMappingContext* GetGlobalContext() const { return GlobalContext; }
+
+	/** True without a running flow, or when the flow shows the round view, does not transition and the round clock has not ended. */
+	bool IsRoundOnScreen() const;
 
 	/**
 	 * IA_Aim is held (right mouse, LT): the HUD shows aiming, the view narrows to AimFOVDeg, the chase camera loses its
@@ -70,7 +66,6 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
@@ -91,20 +86,22 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> GlobalContext;
 
+	/** WBP_PauseMenu, assigned on BP_SKKBPlayerController. Without it the menu does not open. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pause")
 	TSubclassOf<UPauseMenuWidget> PauseMenuClass;
+
+	/** The flow view of the round: the menu opens only on it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pause")
+	FName GameplayView = TEXT("gameplay");
+
+	/** The flow view that QuitRound goes to. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pause")
+	FName QuitView = TEXT("main");
 
 private:
 	void TogglePauseMenu();
 
-	/** Queues the HUD banner of this player's pickups and deliveries until the next GatherHudFrame. */
-	void HandleDeliveryFact(const FDeliveryFact& Fact);
-
 	bool bAimHeld = false;
-
-	TWeakObjectPtr<UDeliveryEventsComponent> DeliveryEvents;
-	FDelegateHandle DeliveryFactHandle;
-	TArray<FHudBannerRequest> PendingHudBanners;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPauseMenuWidget> PauseMenu;

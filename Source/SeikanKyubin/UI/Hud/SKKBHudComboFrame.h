@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Misc/Optional.h"
-#include "UI/HudTypes.h"
+#include "UI/Hud/SKKBHudComboState.h"
 
 struct FSKKBScoreDrain;
 

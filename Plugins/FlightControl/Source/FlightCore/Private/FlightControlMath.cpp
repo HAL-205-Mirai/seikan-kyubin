@@ -18,8 +18,9 @@ namespace FlightControlMath
 	FFlightCommand ShapeInput(const FFlightRawInput& Raw, const FFlightBodyParams& P, const FFlightControlParams& C)
 	{
 		FFlightCommand Out;
-		Out.Pitch = FlightCoreMath::ShapeAxis(Raw.Pitch, P.StickDeadzone, P.StickExponent) * (C.bInvertPitch ? -1.f : 1.f);
-		Out.Turn = FlightCoreMath::ShapeAxis(Raw.Turn, P.StickDeadzone, P.StickExponent);
+		const float SteerExponent = P.StickExponent * C.SteerExponentScale;
+		Out.Pitch = FlightCoreMath::ShapeAxis(Raw.Pitch, P.StickDeadzone, SteerExponent) * (C.bInvertPitch ? -1.f : 1.f);
+		Out.Turn = FlightCoreMath::ShapeAxis(Raw.Turn, P.StickDeadzone, SteerExponent);
 		// The pad's A button gives full thrust. The afterburner still needs the trigger (or Shift) itself, so A alone
 		// flies at full thrust without it. This is decided here rather than with an input chord: UE's chord blocker
 		// would silence the button whenever the trigger is touched.

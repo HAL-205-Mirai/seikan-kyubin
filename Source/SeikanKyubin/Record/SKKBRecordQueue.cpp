@@ -44,6 +44,7 @@ namespace
 		}
 		RecordWriter->WriteValue(TEXT("score"), Play.Score);
 		RecordWriter->WriteValue(TEXT("max_combo"), Play.MaxCombo);
+		RecordWriter->WriteValue(TEXT("duration_s"), Play.DurationS);
 		RecordWriter->WriteValue(TEXT("datetime"), Play.PlayedAtUtc.ToIso8601());
 		RecordWriter->WriteValue(TEXT("created_utc"), Play.CreatedUtc.ToIso8601());
 		RecordWriter->WriteValue(TEXT("attempts"), Play.Attempts);
@@ -147,7 +148,7 @@ namespace
 	bool RecordValidPlay(const FSKKBPlayData& RecordPlay)
 	{
 		if (!RecordValidId(RecordPlay.RequestId) || RecordPlay.Score < 0 || RecordPlay.MaxCombo < 0
-			|| RecordPlay.Attempts < 0) return false;
+			|| !FSKKBPlayData::IsValidDuration(RecordPlay.DurationS) || RecordPlay.Attempts < 0) return false;
 		switch (RecordPlay.State)
 		{
 		case ESKKBPlayState::Submitting: return RecordPlay.PlayerId.IsEmpty();
@@ -178,6 +179,10 @@ namespace
 		FString RecordEnvText, RecordStateText, RecordError;
 		FDateTime RecordDropped;
 		RecordPlay.Environment = RecordEnv;
+		// Old queue files predate duration_s. Match the server's missing/null default on replay.
+		RecordPlay.DurationS = FSKKBPlayData::DefaultDurationS;
+		if (RecordObject->HasField(TEXT("duration_s")) && !RecordObject->HasTypedField<EJson::Null>(TEXT("duration_s"))
+			&& !RecordTryGetNonNegativeInt(RecordObject, TEXT("duration_s"), RecordPlay.DurationS)) return false;
 		return RecordStringField(TEXT("request_id"), RecordPlay.RequestId)
 			&& RecordPlay.RequestId.Equals(RecordId, ESearchCase::CaseSensitive)
 			&& RecordStringField(TEXT("env"), RecordEnvText)

@@ -7,6 +7,7 @@
 #include "SKKBSfxProfile.generated.h"
 
 class USoundAttenuation;
+class USoundClass;
 
 /** One one-shot sound. An empty Sound means silence; the request is still made. A looping sound is refused. */
 USTRUCT(BlueprintType)
@@ -199,12 +200,6 @@ struct SEIKANKYUBIN_API FSKKBHudSfx
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx RoundIntroTitleSlamLand;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx RoundEndTitleSlamStart;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx RoundEndTitleSlamLand;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx BannerSlamStart;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx BannerSlamLand;
-	/** With no sound, the BannerSlamStart sound plays, then the SlamStart sound. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx PerfectDeliveryBannerSlamStart;
-	/** With no sound, the BannerSlamLand sound plays, then the SlamLand sound. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx PerfectDeliveryBannerSlamLand;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx SettleGhostLand;
 	/** A toast starts its fade in. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx ToastShow;
@@ -247,6 +242,8 @@ public:
 	/** Gameplay sounds are requested only while the view flow's target view is this one. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sfx") FName GameplayView = TEXT("gameplay");
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sfx") TObjectPtr<USoundAttenuation> Attenuation3D;
+	/** The sound class that the sound effect volume setting drives; every sound of this profile and of the UI sound profile belongs to it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundClass> SoundClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBShipSfx Ship;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact") FSKKBContactSfx Contact;

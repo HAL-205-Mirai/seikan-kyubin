@@ -24,7 +24,6 @@ public:
 	virtual bool Sample(float SpeedMs, float DeltaS) override;
 	virtual bool HasFailed() const override;
 	virtual FHudSpeedRequirement HudRequirement() const override;
-	virtual EHudBannerKind PickupBannerKind() const override { return EHudBannerKind::TimeLimitPickup; }
 
 	/** True until the arm delay has passed; the countdown does not run meanwhile. */
 	bool IsArming() const;

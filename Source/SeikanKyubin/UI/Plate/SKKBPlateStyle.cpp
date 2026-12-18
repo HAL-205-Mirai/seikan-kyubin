@@ -69,7 +69,7 @@ namespace
 		Params.Scalar(ESKKBPlateScalar::StripesSpacing) = Shape.Stripes.Spacing;
 		Params.Scalar(ESKKBPlateScalar::StripesThickness) = Shape.Stripes.Thickness;
 		Params.Scalar(ESKKBPlateScalar::StripesAngleDeg) = Shape.Stripes.AngleDeg;
-		Params.Scalar(ESKKBPlateScalar::BorderThickness) = Shape.Line.Get(Look.Border.Weight);
+		Params.Scalar(ESKKBPlateScalar::BorderThickness) = Look.Border.bOverrideThickness ? Look.Border.Thickness : Shape.Line.Get(Look.Border.Weight);
 		Params.Scalar(ESKKBPlateScalar::BorderDashLength) = Look.Border.DashLength;
 		Params.Scalar(ESKKBPlateScalar::BorderDashGap) = Look.Border.DashGap;
 		Params.Scalar(ESKKBPlateScalar::OuterGlowRadius) = Look.OuterGlow.Radius;

@@ -2,23 +2,14 @@
 
 UNoContactRule::UNoContactRule()
 {
-	Hud.PickupBannerText = NSLOCTEXT("SeikanKyubin", "NoContactPickupBanner", "グルメ便 配達開始");
-	Hud.FailedDeliveryBannerText = NSLOCTEXT("SeikanKyubin", "NoContactFailedDeliveryBanner", "グルメ便：こぼれちゃった！");
-	Hud.IntroFormat = NSLOCTEXT("SeikanKyubin", "NoContactIntro", "衝突厳禁");
 	Hud.TitleFormat = NSLOCTEXT("SeikanKyubin", "NoContactTitle", "ぶつからずに届けよう！");
-	Hud.FailedText = NSLOCTEXT("SeikanKyubin", "NoContactFailed", "グルメ便：こぼれちゃった！");
 }
 
 FHudSpeedRequirement UNoContactRule::HudRequirement() const
 {
 	FHudSpeedRequirement Requirement;
-	Requirement.bActive = true;
-	Requirement.bArming = IsArming();
 	Requirement.bFailed = HasFailed();
-	Requirement.bTextOnly = true;
-	Requirement.IntroText = Hud.IntroFormat;
 	Requirement.TitleText = Hud.TitleFormat;
-	Requirement.FailedText = Hud.FailedText;
 	return Requirement;
 }
 

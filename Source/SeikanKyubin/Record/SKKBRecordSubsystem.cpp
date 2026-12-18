@@ -91,11 +91,11 @@ void USKKBRecordSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
-void USKKBRecordSubsystem::SubmitScore(int32 Score, int32 MaxCombo)
+void USKKBRecordSubsystem::SubmitScore(int32 Score, int32 MaxCombo, int32 DurationS)
 {
 	if (Client)
 	{
-		Client->Submit(Score, MaxCombo);
+		Client->Submit(Score, MaxCombo, DurationS);
 		return;
 	}
 	DisabledRecord = {};

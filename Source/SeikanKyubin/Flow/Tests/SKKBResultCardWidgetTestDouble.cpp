@@ -22,6 +22,8 @@ void USKKBResultCardWidgetTestDouble::Assemble()
 	Img_Barcode = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_Barcode"));
 	Img_Qr = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_Qr"));
 	Img_TearLine = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_TearLine"));
+	UVerticalBox* Row = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CodeRow"));
+	CodeRow = Row;
 	FSlateBrush DesignBrush;
 	DesignBrush.DrawAs = ESlateBrushDrawType::Box;
 	DesignBrush.Tiling = ESlateBrushTileType::Both;
@@ -30,9 +32,13 @@ void USKKBResultCardWidgetTestDouble::Assemble()
 	Img_Qr->SetBrush(DesignBrush);
 	Img_Qr->SetVisibility(QrDesignVisibility());
 
-	for (UWidget* Part : TArray<UWidget*>{ Txt_DateValue, Txt_TimeValue, Txt_SlipValue, Txt_ScoreValue, Txt_CodeValue, Img_Barcode, Img_Qr, Img_TearLine })
+	for (UWidget* Part : TArray<UWidget*>{ Txt_DateValue, Txt_TimeValue, Txt_SlipValue, Txt_ScoreValue, Row, Img_TearLine })
 	{
 		Column->AddChild(Part);
+	}
+	for (UWidget* Part : TArray<UWidget*>{ Txt_CodeValue, Img_Barcode, Img_Qr })
+	{
+		Row->AddChild(Part);
 	}
 }
 

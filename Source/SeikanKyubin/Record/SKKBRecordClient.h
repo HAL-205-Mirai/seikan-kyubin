@@ -38,7 +38,7 @@ public:
 	FSKKBRecordClient& operator=(const FSKKBRecordClient&) = delete;
 
 	void Tick();
-	void Submit(int32 Score, int32 MaxCombo);
+	void Submit(int32 Score, int32 MaxCombo, int32 DurationS = FSKKBPlayData::DefaultDurationS);
 	void BeginPending();
 	void ClearLastRecord();
 	const FSKKBPlayRecord& GetLastRecord() const { return LastRecord; }

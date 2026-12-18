@@ -1,7 +1,6 @@
 #include "Misc/AutomationTest.h"
 
 #include "HAL/IConsoleManager.h"
-#include "Modules/ModuleManager.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -13,9 +12,6 @@ void FSKKBConsoleCommandsSpec::Define()
 {
 	It("registers the skkb commands and no seikan ones", [this]()
 	{
-		// FlightHUD registers skkb.HudDemo; load it first in case this test runs before anything asks for it.
-		TestNotNull(TEXT("the FlightHUD module"), FModuleManager::Get().LoadModule(TEXT("FlightHUD")));
-
 		const TCHAR* Commands[] =
 		{
 			TEXT("skkb.Cargo.ShowPickupSphere"),
@@ -24,7 +20,6 @@ void FSKKBConsoleCommandsSpec::Define()
 			TEXT("skkb.CargoSources.ShowOrbits"),
 			TEXT("skkb.CargoRemoveAt"),
 			TEXT("skkb.Delivery.AddOrder"),
-			TEXT("skkb.HudDemo"),
 			TEXT("skkb.Light.Debug"),
 			TEXT("skkb.Light.Solo"),
 			TEXT("skkb.NudgeAttachPoint"),

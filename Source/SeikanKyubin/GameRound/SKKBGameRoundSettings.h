@@ -5,8 +5,8 @@
 #include "SKKBGameRoundSettings.generated.h"
 
 /**
- * Project Settings > Game > SKKB Game Round, saved to DefaultGame.ini. The console variable skkb.Round.Enabled
- * overrides bRoundEnabled for one session. Both are read once, when a round starts.
+ * Project Settings > Game > SKKB Game Round, saved to DefaultGame.ini. The round time is the player's choice
+ * (USKKBRoundTimeSettings), and the countdown runs when a view flow runs (ASKKBGameState::BeginRound).
  */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "SKKB Game Round"))
 class SEIKANKYUBIN_API USKKBGameRoundSettings : public UDeveloperSettings
@@ -15,14 +15,6 @@ class SEIKANKYUBIN_API USKKBGameRoundSettings : public UDeveloperSettings
 
 public:
 	USKKBGameRoundSettings();
-
-	/** Off: the round has no countdown and the HUD holds the full time. */
-	UPROPERTY(Config, EditAnywhere, Category = "Round")
-	bool bRoundEnabled = false;
-
-	/** The design target is 180 s; 60 s while the round is in development. */
-	UPROPERTY(Config, EditAnywhere, Category = "Round", meta = (ClampMin = "1", Units = "s"))
-	float RoundDurationS = 60.f;
 
 	/** The opening before the countdown, while the HUD shows the shift title; no orders and no score during it. 0 skips it. */
 	UPROPERTY(Config, EditAnywhere, Category = "Round", meta = (ClampMin = "0", Units = "s"))

@@ -18,10 +18,9 @@ END_DEFINE_SPEC(FFlightInputSettingsSpec)
 
 void FFlightInputSettingsSpec::Define()
 {
-	// A save written by UE 5.7 (++UE5+Release-5.7) with Language = Japanese and every field this cleanup removed set
+	// A save written by UE 5.7 (++UE5+Release-5.7) with Language = Japanese and every field since removed set
 	// to a non-default value (the overlay off, every invert switch on, mouse sensitivity 2.5x, SaveVersion 1).
-	// Language is serialized before the removed fields, so the case below shows that an old save whose trailing tags
-	// are unknown still loads its language.
+	// The case below shows that an old save whose tags are unknown still loads.
 	// SHA-1 of the 2327 save bytes: B642AC5999427EDA413170C0B41812E2F17020ED.
 	const TCHAR* const RemovedFieldsSaveBase64 =
 		TEXT("R1ZBUwMAAAAKAgAA+gMAAAUABwAEAEbAEQMSAAAAKytVRTUrUmVsZWFzZS01LjcAAwAAAFQAAAAi1VScvk8mqEYHIZTQgrRhLAAAAKNckWL3S44cxxIOo/ed")
@@ -58,40 +57,103 @@ void FFlightInputSettingsSpec::Define()
 		Settings = NewObject<UFlightInputSettings>(Player);
 	});
 
-	It("reads the language from a settings save that still has the removed fields", [this, RemovedFieldsSaveBase64]()
+	It("loads an old save with the inversion off", [this, RemovedFieldsSaveBase64]()
 	{
 		TArray<uint8> Bytes;
 		TestTrue(TEXT("the fixture decodes"), FBase64::Decode(FString(RemovedFieldsSaveBase64), Bytes));
 		UFlightSettingsSave* Save = Cast<UFlightSettingsSave>(UGameplayStatics::LoadGameFromMemory(Bytes));
 		if (TestNotNull(TEXT("the save loads"), Save))
 		{
-			TestTrue(TEXT("japanese"), Save->Language == EFlightLanguage::Japanese);
+			TestFalse(TEXT("inversion off"), Save->bInvertPitch);
+			TestEqual(TEXT("an old save has no sensitivity tag"), Save->StickSensitivity, UFlightInputSettings::DefaultStickSensitivity);
+			Settings->ReadFrom(Save);
+			TestEqual(TEXT("loads the default level"), Settings->GetStickSensitivity(), 5);
 		}
 	});
 
-	It("writes the language and the current version", [this]()
+	It("does not invert the pitch by default", [this]()
 	{
-		Settings->SetLanguage(EFlightLanguage::Japanese);
+		TestFalse(TEXT("inverted"), Settings->IsPitchInverted());
+	});
+
+	It("changes the inversion and writes it", [this]()
+	{
+		Settings->SetInvertPitch(true);
+		TestTrue(TEXT("inverted"), Settings->IsPitchInverted());
 		UFlightSettingsSave* Save = NewObject<UFlightSettingsSave>();
 		Settings->WriteTo(*Save);
-		TestEqual(TEXT("language"), Save->Language, EFlightLanguage::Japanese);
+		TestTrue(TEXT("written"), Save->bInvertPitch);
+		TestEqual(TEXT("version"), Save->SaveVersion, 3);
+	});
+
+	It("keeps the inversion through a save in memory", [this]()
+	{
+		Settings->SetInvertPitch(true);
+		UFlightSettingsSave* Save = Cast<UFlightSettingsSave>(UGameplayStatics::CreateSaveGameObject(UFlightSettingsSave::StaticClass()));
+		Settings->WriteTo(*Save);
+		TArray<uint8> Bytes;
+		TestTrue(TEXT("saves"), UGameplayStatics::SaveGameToMemory(Save, Bytes));
+		UFlightSettingsSave* Loaded = Cast<UFlightSettingsSave>(UGameplayStatics::LoadGameFromMemory(Bytes));
+		if (TestNotNull(TEXT("loads"), Loaded))
+		{
+			TestTrue(TEXT("inverted"), Loaded->bInvertPitch);
+		}
+	});
+
+	It("defaults the stick sensitivity to 5 and clamps it to 1..10", [this]()
+	{
+		TestEqual(TEXT("default"), Settings->GetStickSensitivity(), 5);
+		Settings->SetStickSensitivity(0);
+		TestEqual(TEXT("low"), Settings->GetStickSensitivity(), 1);
+		Settings->SetStickSensitivity(11);
+		TestEqual(TEXT("high"), Settings->GetStickSensitivity(), 10);
+	});
+
+	It("keeps the stick sensitivity through a save in memory", [this]()
+	{
+		Settings->SetStickSensitivity(8);
+		UFlightSettingsSave* Save = Cast<UFlightSettingsSave>(UGameplayStatics::CreateSaveGameObject(UFlightSettingsSave::StaticClass()));
+		Settings->WriteTo(*Save);
+		TArray<uint8> Bytes;
+		TestTrue(TEXT("saves"), UGameplayStatics::SaveGameToMemory(Save, Bytes));
+		UFlightSettingsSave* Loaded = Cast<UFlightSettingsSave>(UGameplayStatics::LoadGameFromMemory(Bytes));
+		if (TestNotNull(TEXT("loads"), Loaded))
+		{
+			TestEqual(TEXT("level"), Loaded->StickSensitivity, 8);
+		}
+	});
+
+	It("clamps a saved sensitivity on load", [this]()
+	{
+		UFlightSettingsSave* Save = NewObject<UFlightSettingsSave>();
+		Save->StickSensitivity = 99;
+		Settings->ReadFrom(Save);
+		TestEqual(TEXT("high"), Settings->GetStickSensitivity(), 10);
+		Save->StickSensitivity = -3;
+		Settings->ReadFrom(Save);
+		TestEqual(TEXT("low"), Settings->GetStickSensitivity(), 1);
+		Settings->ReadFrom(nullptr);
+		TestEqual(TEXT("no save"), Settings->GetStickSensitivity(), 5);
+	});
+
+	It("maps level 5 to the tuned exponent and a higher level to a smaller one", [this]()
+	{
+		TestEqual(TEXT("level 5"), UFlightInputSettings::SteerExponentScaleFor(5), 1.f, 1e-6f);
+		TestTrue(TEXT("level 10 is smaller"), UFlightInputSettings::SteerExponentScaleFor(10) < 1.f);
+		TestTrue(TEXT("level 1 is larger"), UFlightInputSettings::SteerExponentScaleFor(1) > 1.f);
+		TestEqual(TEXT("level 10"), UFlightInputSettings::SteerExponentScaleFor(10), 0.5f, 1e-6f);
+	});
+
+	It("writes the current version", [this]()
+	{
+		UFlightSettingsSave* Save = NewObject<UFlightSettingsSave>();
+		Settings->WriteTo(*Save);
 		TestEqual(TEXT("version"), Save->SaveVersion, UFlightSettingsSave::CurrentVersion);
 	});
 
 	It("turns on Enhanced Input user settings for the project", [this]()
 	{
 		TestTrue(TEXT("bEnableUserSettings"), GetDefault<UEnhancedInputDeveloperSettings>()->bEnableUserSettings != 0);
-	});
-
-	It("starts in English", [this]()
-	{
-		TestTrue(TEXT("english"), Settings->GetLanguage() == EFlightLanguage::English);
-	});
-
-	It("changes the language", [this]()
-	{
-		Settings->SetLanguage(EFlightLanguage::Japanese);
-		TestTrue(TEXT("japanese"), Settings->GetLanguage() == EFlightLanguage::Japanese);
 	});
 }
 

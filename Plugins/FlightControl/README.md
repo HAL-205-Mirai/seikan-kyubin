@@ -202,6 +202,8 @@ frame and keeps no save — the game's own settings screen owns persistence:
 - `SetInvertFreeLook` / `IsFreeLookInverted` — flips the free-look pitch.
 - `SetMouseSensitivityScale` (clamped to 0.1–10) / `GetMouseSensitivityScale` — scales the mouse free look, not the
   stick rate.
+- `SetSteerExponentScale` (clamped to 0.1–10) / `GetSteerExponentScale` — multiplies the left stick's response
+  exponent (pitch and turn); below 1 responds quicker, full deflection and the right stick do not change.
 - `GetActiveDevice` — `KeyboardMouse` or `Gamepad`, the device the player used last (for a key overlay).
 
 ## Drift

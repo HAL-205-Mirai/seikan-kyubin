@@ -5,6 +5,7 @@
 #include "SKKBHeroButtonWidget.generated.h"
 
 class UImage;
+class USKKBBox;
 
 /** The large button of a screen: an icon with a fill ring over it, a label and chevrons that nudge while the button has focus. */
 UCLASS(Abstract)
@@ -13,6 +14,14 @@ class SEIKANKYUBIN_API USKKBHeroButtonWidget : public USKKBButtonWidget
 	GENERATED_BODY()
 
 public:
+	/** Shows the chevrons and the underline of the plate, the marks of a screen's main action. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Button")
+	bool bShowAccents = true;
+
+	/** The style role of the label: ActionLarge for a full-width button, Action for a button that shares its row. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Button")
+	ESKKBTextRole LabelRole = ESKKBTextRole::ActionLarge;
+
 	/** The theme palette name of the ring's bar. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Fill Ring", meta=(GetOptions="GetThemeTokenOptions"))
 	FName RingColorToken = TEXT("pop");
@@ -52,6 +61,9 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category="Hero", meta=(BindWidgetOptional))
 	TObjectPtr<UImage> Img_Chevrons;
+
+	UPROPERTY(BlueprintReadOnly, Category="Hero", meta=(BindWidgetOptional))
+	TObjectPtr<USKKBBox> Box;
 
 	virtual void NativePreConstruct() override;
 	virtual void NativeConstruct() override;

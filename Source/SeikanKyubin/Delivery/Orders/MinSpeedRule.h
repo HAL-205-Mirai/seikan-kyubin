@@ -66,10 +66,6 @@ public:
 	UPROPERTY(EditAnywhere, Category="Rule", meta=(ClampMin=0, Units="s"))
 	float GraceSeconds = 5.f;
 
-	/** Under the bar while the carrier is too slow; {0} is the seconds left before the failure. */
-	UPROPERTY(EditAnywhere, Category="Hud")
-	FText AlertFormat;
-
 private:
 	MinSpeedRule::FState State;
 };

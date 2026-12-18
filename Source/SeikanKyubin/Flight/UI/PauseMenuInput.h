@@ -28,4 +28,29 @@ namespace PauseMenuInput
 	private:
 		FKey Pressed;
 	};
+
+	/**
+	 * The first moments after the menu opens: a confirm does nothing, so the press that was held in flight cannot
+	 * press a button. Navigation stays allowed.
+	 */
+	struct SEIKANKYUBIN_API FOpenGuard
+	{
+		static constexpr double DurationSeconds = 0.3;
+
+		/** Call when the menu opens, with the wall-clock time (the world is paused). */
+		void Start(double NowSeconds)
+		{
+			OpenedAtSeconds = NowSeconds;
+			bStarted = true;
+		}
+
+		bool IsActive(double NowSeconds) const { return bStarted && NowSeconds - OpenedAtSeconds < DurationSeconds; }
+
+		/** True when a confirm key press must be swallowed: during the guard, and for every repeat (a key held from before). */
+		bool SwallowsAccept(double NowSeconds, bool bRepeat) const { return bRepeat || IsActive(NowSeconds); }
+
+	private:
+		double OpenedAtSeconds = 0.0;
+		bool bStarted = false;
+	};
 }

@@ -114,12 +114,16 @@ void FSKKBRoundResetSpec::Define()
 			}
 		});
 
-		It("begins the round when no ViewFlow director will run", [this]()
+		It("begins the round with no opening and no countdown when no ViewFlow director will run", [this]()
 		{
 			SpawnDirector(0);
 			if (SpawnPlayWorld())
 			{
-				TestFalse(TEXT("not waiting"), GameState->GetGameRoundClock()->IsWaitingForRound());
+				const UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+				TestFalse(TEXT("not waiting"), RoundClock->IsWaitingForRound());
+				TestFalse(TEXT("no opening"), RoundClock->IsIntroPlaying());
+				TestFalse(TEXT("no countdown"), RoundClock->IsRunning());
+				TestTrue(TEXT("in play"), RoundClock->IsInPlay());
 			}
 		});
 	});
@@ -190,6 +194,8 @@ void FSKKBRoundResetSpec::Define()
 
 		NewObject<USKKBBeginRoundAction>(Director)->Execute(Context);
 		TestFalse(TEXT("not waiting after the begin action"), RoundClock->IsWaitingForRound());
+		RoundClock->AdvanceForTest(GetDefault<USKKBGameRoundSettings>()->IntroDurationS);
+		TestTrue(TEXT("a round of the flow counts down"), RoundClock->IsRunning());
 	});
 
 	Describe("ring cargo", [this]()
