@@ -6,6 +6,7 @@
 #include "Delivery/Orders/OrderStrategy.h"
 #include "Delivery/Round/OrderDirectorComponent.h"
 #include "Delivery/Round/OrderDirectorConfig.h"
+#include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Tests/DeliveryTestWorld.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
@@ -38,6 +39,16 @@ BEGIN_DEFINE_SPEC(FOrderDirectorSpec, "SKKB.Delivery.OrderDirector",
 	/** HomeSystem's index in Config->Systems, for the specs with several strategies. */
 	int32 Home = INDEX_NONE;
 	TUniquePtr<FStellarScopedPlanetVisual> PlanetVisual;
+	TArray<FDeliveryFact> Offers;
+
+	void RecordOffers()
+	{
+		Offers.Reset();
+		Round.Events->OnFact.AddLambda([this](const FDeliveryFact& Fact)
+		{
+			if (Fact.Type == DeliveryTags::OrderOffered) Offers.Add(Fact);
+		});
+	}
 
 	UStellarSystemDefinition* MakeDefinition(int32 PlanetCount) const
 	{
@@ -226,6 +237,65 @@ void FOrderDirectorSpec::Define()
 		OtherSystem = nullptr;
 		Home = INDEX_NONE;
 		PlanetVisual.Reset();
+	});
+
+	It("marks every initial offer across systems once per round and preserves refill events", [this]()
+	{
+		RecordOffers();
+		AddStrategy(AddSystem(SpawnSystem(3), 1), MakePairStrategy(CargoType), 1.f);
+		AddStrategy(AddSystem(SpawnSystem(4), 2), MakePairStrategy(CargoType), 1.f);
+		UGameRoundClockComponent* Clock = DeliveryTest::AddComponent<UGameRoundClockComponent>(*Round.Board->GetOwner());
+		for (int32 RoundIndex = 0; RoundIndex < 2; ++RoundIndex)
+		{
+			Director->BeginRound();
+			Clock->BeginRoundForTest(true, 5.f);
+			TestEqual(TEXT("intro"), Director->TryOfferOrders(), 0);
+			Clock->AdvanceForTest(5.f);
+			Offers.Reset();
+			if (!TestEqual(TEXT("initial orders"), Director->TryOfferOrders(), 3)) return;
+			if (!TestEqual(TEXT("all events published"), Offers.Num(), 3)) return;
+			for (int32 Index = 0; Index < Offers.Num(); ++Index)
+			{
+				TestTrue(TEXT("initial offer"), Offers[Index].bInitialRoundOffer);
+				TestEqual(TEXT("order preserved"), Offers[Index].OrderId.Value, Orders()[Index]->GetId().Value);
+			}
+			Round.Board->WithdrawAll();
+			Offers.Reset();
+			TestEqual(TEXT("refill"), Director->TryOfferOrders(), 3);
+			TestEqual(TEXT("refill events"), Offers.Num(), 3);
+			for (const FDeliveryFact& Offer : Offers) TestFalse(TEXT("ordinary refill"), Offer.bInitialRoundOffer);
+			Round.Board->WithdrawAll();
+		}
+	});
+
+	It("retries an empty initial fill but treats a later partial top up as gameplay", [this]()
+	{
+		RecordOffers();
+		Director->BeginRound();
+		const int32 First = AddSystem(SpawnSystem(3), 1);
+		const int32 Second = AddSystem(SpawnSystem(3), 1);
+		TestEqual(TEXT("no strategy yet"), Director->TryOfferOrders(), 0);
+		AddStrategy(First, MakePairStrategy(CargoType), 1.f);
+		TestEqual(TEXT("partial"), Director->TryOfferOrders(), 1);
+		AddStrategy(Second, MakePairStrategy(CargoType), 1.f);
+		TestEqual(TEXT("top up"), Director->TryOfferOrders(), 1);
+		if (!TestEqual(TEXT("two events"), Offers.Num(), 2)) return;
+		TestTrue(TEXT("first success"), Offers[0].bInitialRoundOffer);
+		TestFalse(TEXT("next fill"), Offers[1].bInitialRoundOffer);
+	});
+
+	It("keeps explicit orders, prefilled boards and unlock replacements audible", [this]()
+	{
+		RecordOffers();
+		SpawnHomeWithBothCargos(6, 2);
+		Director->BeginRound();
+		FOrderId Id;
+		TestTrue(TEXT("explicit order"), Director->AddOrderOfCargo(*CargoType, Id));
+		TestEqual(TEXT("prefilled board"), Director->TryOfferOrders(), 1);
+		Progression->Unlock(*LockedCargo);
+		TestTrue(TEXT("replacement"), Director->ReplaceNearestOffer(*LockedCargo, FVector::ZeroVector));
+		TestEqual(TEXT("three offers"), Offers.Num(), 3);
+		for (const FDeliveryFact& Offer : Offers) TestFalse(TEXT("ordinary offer"), Offer.bInitialRoundOffer);
 	});
 
 	It("tops every system up to its MinOfferedOrders with pickups in that system", [this]()

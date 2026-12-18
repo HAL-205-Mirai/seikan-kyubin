@@ -108,3 +108,13 @@ bool FSKKBHudShiftCardAge::HasTitleJustLanded(const FSKKBHudShiftCardTuning& Tun
 {
 	return HasJustPassed(AgeS, LastAgeS, Tuning.PopDurationS);
 }
+
+bool FSKKBHudShiftCardAge::HasCardJustLanded(const FSKKBHudShiftCardTuning& Tuning) const
+{
+	return HasJustPassed(AgeS, LastAgeS, Tuning.PopStaggerS + Tuning.PopDurationS);
+}
+
+bool FSKKBHudShiftCardAge::HasStampJustLanded(const FSKKBHudShiftCardTuning& Tuning) const
+{
+	return HasJustPassed(AgeS, LastAgeS, Tuning.StampStartS + Tuning.StampDurationS);
+}

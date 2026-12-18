@@ -28,6 +28,7 @@ struct FDeliveryFact
 	/** Set on Cargo.Launched to identify the exact shot and the item it took from the hold. */
 	uint64 ShotId = 0;
 	FCargoItemId CargoItemId;
+	bool bInitialRoundOffer = false;
 
 	/** A failed cargo rule wins over a perfect delivery. */
 	EDeliveryOutcome GetOutcome() const

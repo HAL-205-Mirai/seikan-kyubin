@@ -1,6 +1,7 @@
 #include "Audio/SKKBSfxProfile.h"
 
 #include "UI/Palette/ThemePaletteSettings.h"
+#include "Delivery/Round/DeliveryTags.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -11,6 +12,54 @@ const USKKBSfxProfile& USKKBSfxProfile::Get()
 {
 	const USKKBSfxProfile* Profile = GetDefault<UThemePaletteSettings>()->SfxProfile.LoadSynchronous();
 	return Profile ? *Profile : *GetDefault<USKKBSfxProfile>();
+}
+
+TOptional<FSKKBCargoTypeSfx> USKKBSfxProfile::ResolveCargoSounds(FGameplayTag Type) const
+{
+	if (!Type.IsValid())
+	{
+		return {};
+	}
+	const FSKKBCargoTypeSfx* Own = CargoTypes.Find(Type);
+	const FSKKBCargoTypeSfx* Shared = CargoTypes.Find(DeliveryTags::CargoTypeNormal);
+	if (!Own && !Shared)
+	{
+		return {};
+	}
+	FSKKBCargoTypeSfx Result = Own ? *Own : *Shared;
+	if (Own && Shared && Own != Shared)
+	{
+		const auto Inherit = [&](auto Member)
+		{
+			if (!(Result.*Member).Sound)
+			{
+				Result.*Member = Shared->*Member;
+			}
+		};
+		Inherit(&FSKKBCargoTypeSfx::Pickup);
+		Inherit(&FSKKBCargoTypeSfx::CarryLoop);
+		Inherit(&FSKKBCargoTypeSfx::RuleArmed);
+		Inherit(&FSKKBCargoTypeSfx::WarningStart);
+		Inherit(&FSKKBCargoTypeSfx::WarningTick);
+		Inherit(&FSKKBCargoTypeSfx::WarningClear);
+		Inherit(&FSKKBCargoTypeSfx::Failed);
+		Inherit(&FSKKBCargoTypeSfx::Delivered);
+		Inherit(&FSKKBCargoTypeSfx::Launched);
+		Inherit(&FSKKBCargoTypeSfx::ShotFlightLoop);
+		Inherit(&FSKKBCargoTypeSfx::ShotHit);
+		Inherit(&FSKKBCargoTypeSfx::ShotMissed);
+	}
+	return Result;
+}
+
+bool FSKKBSfx::CanPlayOneShot() const
+{
+	return Sound && !Sound->IsLooping();
+}
+
+bool USKKBSfxProfile::HasSeedFullGrownCue(FGameplayTag Type) const
+{
+	return Cargo.SeedFullGrown.CanPlayOneShot() && ResolveCargoSounds(Type).IsSet();
 }
 
 #if WITH_EDITOR

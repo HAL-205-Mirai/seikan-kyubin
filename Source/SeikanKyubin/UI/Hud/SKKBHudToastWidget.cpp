@@ -2,6 +2,7 @@
 
 #include "Audio/SKKBHudSfx.h"
 #include "Components/Image.h"
+#include "Engine/Texture2D.h"
 #include "HAL/IConsoleManager.h"
 #include "UI/Box/SKKBBox.h"
 #include "UI/Style/SKKBRichText.h"
@@ -67,11 +68,43 @@ bool USKKBHudToastWidget::Push(const FSKKBHudToastMessage& Message)
 	return Queue.Push(Message);
 }
 
+void USKKBHudToastWidget::SetBoundaryWarningActive(bool bActive, const FText& Text, UTexture2D* Icon)
+{
+	if (Queue.IsBoundaryWarningActive() == bActive) return;
+
+	Queue.SetBoundaryWarningActive(bActive);
+	if (bActive)
+	{
+		FSKKBHudToastMessage Warning;
+		Warning.Message = Text;
+		Warning.Icon = Icon;
+		Warning.bIconOwnColours = true;
+		Warning.bPlaySound = false;
+		CardA->ShowMessage(Warning);
+		CardA->ApplyFrame({ 1.f, 0.f });
+		CardB->ApplyFrame({});
+		return;
+	}
+
+	CardA->ApplyFrame({});
+	CardB->ApplyFrame({});
+	for (const TOptional<FSKKBHudToastCard>* Card : { &Queue.GetCurrent(), &Queue.GetLeaving() })
+	{
+		if (Card->IsSet())
+		{
+			USKKBHudToastCardWidget* Widget = CardAt((*Card)->Slot);
+			Widget->ShowMessage((*Card)->Message);
+			Widget->ApplyFrame(FSKKBHudToastQueue::Sample(**Card, SlideY));
+		}
+	}
+}
+
 void USKKBHudToastWidget::NativePreConstruct()
 {
 	Super::NativePreConstruct();
 	if (CardA && CardB)
 	{
+		Queue.SetBoundaryWarningActive(false);
 		CardA->SetVisibility(IsDesignTime() ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 		CardB->SetVisibility(ESlateVisibility::Collapsed);
 	}
@@ -85,10 +118,15 @@ void USKKBHudToastWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 		return;
 	}
 	const FSKKBHudToastEvents Events = Queue.Advance(InDeltaTime * CVarToastTimeScale.GetValueOnGameThread());
+	if (Queue.IsBoundaryWarningActive()) return;
+
 	for (const FSKKBHudToastCard& Started : Events.Started)
 	{
 		CardAt(Started.Slot)->ShowMessage(Started.Message);
-		SKKBHudSfx::Play(this, EHudSound::ToastShow);
+		if (Started.Message.bPlaySound)
+		{
+			SKKBHudSfx::Play(this, EHudSound::ToastShow);
+		}
 	}
 	FSKKBHudToastCardFrame Frames[2];
 	for (const TOptional<FSKKBHudToastCard>* Card : { &Queue.GetCurrent(), &Queue.GetLeaving() })

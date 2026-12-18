@@ -95,7 +95,7 @@ BEGIN_DEFINE_SPEC(FCargoHandoverMotionSpec, "SKKB.Delivery.CargoHandoverMotion",
 		{
 			Events.Add({ TEXT("CargoLeft"), &Motion, HandoverMotion::FSpinPlan(), Location, Planet, FVector::ZeroVector });
 		});
-		MotionComponent->OnCargoArrived.AddLambda([this](const USpinHandoverMotion& Motion, const FVector& Location, APlanet* Planet, const FVector& Normal, TOptional<float>)
+		MotionComponent->OnCargoArrived.AddLambda([this](const USpinHandoverMotion& Motion, const FVector& Location, APlanet* Planet, const FVector& Normal, TOptional<float>, FGameplayTag)
 		{
 			Events.Add({ TEXT("CargoArrived"), &Motion, HandoverMotion::FSpinPlan(), Location, Planet, Normal });
 		});

@@ -37,6 +37,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Setting Row")
 	int32 SelectedIndex = 0;
 
+	/** Whether a player's change plays Confirm; false where the owner plays its own sound for the change. A pick of the selected option always plays Confirm. */
+	bool bConfirmOnChange = true;
+
 	/** Fires once per change by the player, never from SetSelectedIndex. */
 	UPROPERTY(BlueprintAssignable, Category="Setting Row")
 	FSKKBSettingRowValueChanged OnValueChanged;

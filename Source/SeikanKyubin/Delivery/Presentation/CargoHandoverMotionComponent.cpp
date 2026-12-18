@@ -1,5 +1,6 @@
 #include "Delivery/Presentation/CargoHandoverMotionComponent.h"
 
+#include "Algo/Count.h"
 #include "Components/StaticMeshComponent.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Presentation/SpinHandoverMotion.h"
@@ -16,7 +17,8 @@ UCargoHandoverMotionComponent::UCargoHandoverMotionComponent()
 	PrimaryComponentTick.bTickEvenWhenPaused = false;
 }
 
-void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, UStaticMeshComponent* CargoMesh, APlanet* Planet)
+void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, UStaticMeshComponent* CargoMesh, APlanet* Planet,
+	FGameplayTag InCargoTypeId)
 {
 	EndSpin();
 	const AFlightShipPawn* Ship = GetShip();
@@ -29,6 +31,7 @@ void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, USta
 	CurrentMotion = &Motion;
 	Cargo = CargoMesh;
 	TargetPlanet = Planet;
+	CargoTypeId = InCargoTypeId;
 	++PlaySerial;
 	ElapsedRealS = 0.f;
 	LastSpinAngleDeg = 0.f;
@@ -45,6 +48,23 @@ void UCargoHandoverMotionComponent::Play(const USpinHandoverMotion& Motion, USta
 	UE_LOG(LogSpecialCargo, Log, TEXT("Handover motion %s started at %s: control axis %s, wind-up %.0f deg, trigger at %.0f deg (%.2f s), cargo travels from %.2f s"),
 		*Motion.GetName(), *Planet->GetName(), *SpinPlan.Axis.ToCompactString(), Motion.WindUpDeg, SpinPlan.TriggerAngleDeg, TriggerS, CargoTravelDueS);
 	OnSpinStarted.Broadcast(Motion, SpinPlan, Planet);
+}
+
+bool UCargoHandoverMotionComponent::IsPickingUp() const
+{
+	return CurrentMotion && CurrentMotion->CargoTravel == ECargoTravel::FromSurface && !bCargoTravelDone;
+}
+
+bool UCargoHandoverMotionComponent::IsCargoRising() const
+{
+	return IsPickingUp() && CargoTravelStartS.IsSet();
+}
+
+int32 UCargoHandoverMotionComponent::PendingSurfaceCount(const FGameplayTag& InCargoTypeId) const
+{
+	const int32 Flying = Algo::CountIf(FlightsToSurface, [&InCargoTypeId](const FCargoFlightToSurface& Flight) { return Flight.CargoTypeId == InCargoTypeId; });
+	const bool bOnSpinningShip = CurrentMotion && CurrentMotion->CargoTravel == ECargoTravel::ToSurface && Cargo && CargoTypeId == InCargoTypeId;
+	return Flying + (bOnSpinningShip ? 1 : 0);
 }
 
 void UCargoHandoverMotionComponent::EndSpin()
@@ -173,7 +193,7 @@ void UCargoHandoverMotionComponent::AdvanceFlightsToSurface(float RealDeltaS)
 			}
 			Planet->PlayImpulse(HitDirection);
 			const TOptional<float> SinceSpinStartS = Flight.PlaySerial == PlaySerial ? Flight.LaunchedAtSpinS + Flight.ElapsedRealS : TOptional<float>();
-			OnCargoArrived.Broadcast(*Flight.Motion, Centre + HitDirection * Planet->GetBodyRadiusCm(), Planet, HitDirection, SinceSpinStartS);
+			OnCargoArrived.Broadcast(*Flight.Motion, Centre + HitDirection * Planet->GetBodyRadiusCm(), Planet, HitDirection, SinceSpinStartS, Flight.CargoTypeId);
 		}
 		if (IsValid(Flight.Mesh))
 		{
@@ -230,6 +250,7 @@ void UCargoHandoverMotionComponent::LaunchCargoToSurface()
 	Flight.StartLocation = Cargo->GetComponentLocation();
 	Flight.PlaySerial = PlaySerial;
 	Flight.LaunchedAtSpinS = ElapsedRealS;
+	Flight.CargoTypeId = CargoTypeId;
 	Cargo->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	Cargo = nullptr;
 	OnCargoLeft.Broadcast(*Flight.Motion, Flight.StartLocation, TargetPlanet.Get());
@@ -245,7 +266,7 @@ void UCargoHandoverMotionComponent::RaiseCargoFromSurface(const APlanet& Planet,
 		Cargo->SetRelativeTransform(CargoAttachTransform);
 		bCargoTravelDone = true;
 		const FVector ShipLocation = GetShip()->GetVisualRoot()->GetComponentLocation();
-		OnCargoArrived.Broadcast(*CurrentMotion, AttachLocation, TargetPlanet.Get(), (ShipLocation - Planet.GetActorLocation()).GetSafeNormal(), ElapsedRealS);
+		OnCargoArrived.Broadcast(*CurrentMotion, AttachLocation, TargetPlanet.Get(), (ShipLocation - Planet.GetActorLocation()).GetSafeNormal(), ElapsedRealS, CargoTypeId);
 	}
 }
 

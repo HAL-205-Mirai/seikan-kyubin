@@ -26,6 +26,15 @@ void FSKKBHudRewardLightSpec::Define()
 {
 	using namespace HudRewardLightSpec;
 
+	It("signals the first flash once after the orb arrives", [this]()
+	{
+		FSKKBHudRewardLight Light;
+		Light.Start();
+		TestFalse(TEXT("waiting"), Light.Advance(Tuning.FadeInS, FarFlash, Tuning));
+		TestTrue(TEXT("arrived"), Light.Advance(Frame, 0.f, Tuning));
+		TestFalse(TEXT("already flashing"), Light.Advance(Frame, 0.f, Tuning));
+	});
+
 	Describe("LookAt", [this]()
 	{
 		It("starts dark at the gain and keeps the old level", [this]()

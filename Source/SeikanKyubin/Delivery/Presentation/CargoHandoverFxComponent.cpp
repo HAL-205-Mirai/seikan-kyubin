@@ -164,7 +164,7 @@ void UCargoHandoverFxComponent::HandleCargoLeft(const USpinHandoverMotion& Motio
 }
 
 void UCargoHandoverFxComponent::HandleCargoArrived(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet,
-	const FVector& SurfaceNormal, TOptional<float> SinceSpinStartRealS)
+	const FVector& SurfaceNormal, TOptional<float> SinceSpinStartRealS, FGameplayTag)
 {
 	StartHullRimAccent(CargoArrivedRim, Motion.HullRimOnCargoArrived, Motion.HullRimFadeS);
 	const bool bOnPlanet = Motion.CargoTravel == ECargoTravel::ToSurface;

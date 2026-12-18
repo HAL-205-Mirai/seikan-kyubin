@@ -1,4 +1,5 @@
 #include "Flow/SKKBResultWidget.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 
 #include "Components/Button.h"
 #include "Engine/GameInstance.h"
@@ -28,6 +29,8 @@ void USKKBResultWidget::SetFlowReveal_Implementation(float Progress, bool bInter
 	}
 	if (bRevealStarts)
 	{
+		bStampPlayed = false;
+		bStampReady = false;
 		Card->StampTime();
 		const UWorld* World = GetWorld();
 		const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
@@ -42,6 +45,23 @@ void USKKBResultWidget::SetFlowReveal_Implementation(float Progress, bool bInter
 	else if (Progress > 0.f)
 	{
 		RefreshPendingRecord();
+	}
+	TryPlayStamp();
+}
+
+void USKKBResultWidget::StampRecord(const FSKKBPlayRecord& Record)
+{
+	Card->StampPlayRecord(Record);
+	bStampReady = Record.Status == ESKKBPlayRecordStatus::Online || Record.Status == ESKKBPlayRecordStatus::Offline;
+	TryPlayStamp();
+}
+
+void USKKBResultWidget::TryPlayStamp()
+{
+	if (!bStampPlayed && bStampReady && GetFlowReveal() >= 1.f)
+	{
+		bStampPlayed = true;
+		SKKBUISound::Play(this, ESKKBUISound::RecordStamp);
 	}
 }
 
@@ -77,7 +97,7 @@ void USKKBResultWidget::HandlePlayRecorded(const FSKKBPlayRecord& Record)
 {
 	if (Card)
 	{
-		Card->StampPlayRecord(Record);
+		StampRecord(Record);
 	}
 	UnbindPendingRecord();
 }
@@ -86,7 +106,7 @@ void USKKBResultWidget::ShowPlayRecord()
 {
 	UnbindPendingRecord();
 	USKKBRecordSubsystem* Subsystem = FindRecordSubsystem();
-	Card->StampPlayRecord(Subsystem ? Subsystem->GetLastPlayRecord() : FSKKBPlayRecord());
+	StampRecord(Subsystem ? Subsystem->GetLastPlayRecord() : FSKKBPlayRecord());
 	if (Subsystem && Subsystem->IsPlayRecordPending())
 	{
 		Subsystem->OnPlayRecorded.AddUniqueDynamic(this, &USKKBResultWidget::HandlePlayRecorded);
@@ -108,7 +128,7 @@ void USKKBResultWidget::RefreshPendingRecord()
 	}
 	// The record left Pending without a broadcast (it was cleared), or its subsystem is gone: without this the card
 	// would stay at the pending text.
-	Card->StampPlayRecord(Subsystem ? Subsystem->GetLastPlayRecord() : FSKKBPlayRecord());
+	StampRecord(Subsystem ? Subsystem->GetLastPlayRecord() : FSKKBPlayRecord());
 	UnbindPendingRecord();
 }
 

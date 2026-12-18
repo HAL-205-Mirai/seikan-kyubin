@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 
 #include "Blueprint/WidgetNavigation.h"
 #include "Components/Button.h"
@@ -185,6 +186,11 @@ void FSKKBMainMenuWidgetSpec::Define()
 		{
 			USKKBMainMenuWidgetTestDouble* Menu = MakeMenu();
 			Menu->RunConstruct();
+			int32 Requests = 0;
+			const FDelegateHandle Handle = SKKBUISound::OnRequested().AddLambda([&Requests](ESKKBUISound Event)
+			{
+				Requests += Event == ESKKBUISound::PageTransition ? 1 : 0;
+			});
 			const float HalfFade = USKKBMotionProfile::Get().Duration.Fast / 2.f;
 			Menu->Btn_Setting->OnClicked.Broadcast();
 			Menu->AdvancePageFade(HalfFade);
@@ -196,7 +202,10 @@ void FSKKBMainMenuWidgetSpec::Define()
 			TestEqual(TEXT("new page"), Menu->Switcher_Deck->GetActiveWidgetIndex(), 1);
 			TestEqual(TEXT("not visible yet"), Menu->Switcher_Deck->GetRenderOpacity(), 0.f);
 			TestTrue(TEXT("still fading"), Menu->IsPageFading());
+			TestEqual(TEXT("silent until visible"), Requests, 0);
 			Menu->AdvancePageFade(HalfFade * 2.f);
+			SKKBUISound::OnRequested().Remove(Handle);
+			TestEqual(TEXT("one transition"), Requests, 1);
 			TestEqual(TEXT("fully shown"), Menu->Switcher_Deck->GetRenderOpacity(), 1.f);
 			TestFalse(TEXT("done"), Menu->IsPageFading());
 			TestEqual(TEXT("takes clicks again"), Menu->Switcher_Deck->GetVisibility(), ESlateVisibility::SelfHitTestInvisible);

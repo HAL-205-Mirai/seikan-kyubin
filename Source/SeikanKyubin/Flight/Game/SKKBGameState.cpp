@@ -63,6 +63,7 @@ void ASKKBGameState::BeginPlay()
 
 void ASKKBGameState::BeginRound()
 {
+	OrderDirector->BeginRound();
 	GameRoundClock->BeginRound(IsViewFlowRunning());
 }
 

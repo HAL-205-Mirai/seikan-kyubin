@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "UI/Sound/SKKBUISoundProfile.h"
 
 #include "Audio/SKKBAudioSettings.h"
 #include "Blueprint/WidgetNavigation.h"
@@ -226,6 +227,38 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 			TestNull(TEXT("no focus move"), Panel->FocusedWidget.Get());
 		});
 
+		It("plays only the tab change for a click on another tab, and the confirm for the shown tab", [this]()
+		{
+			USKKBSettingsPanelWidgetTestDouble* Panel = MakePanel();
+			Panel->RunConstruct();
+			TArray<ESKKBUISound> Requested;
+			const FDelegateHandle Handle = SKKBUISound::OnRequested().AddLambda([&Requested](ESKKBUISound Event)
+			{
+				Requested.Add(Event);
+			});
+			PickOption(*Panel, Panel->Row_Tabs, 1);
+			const TArray<ESKKBUISound> AnotherTab = Requested;
+			Requested.Reset();
+			PickOption(*Panel, Panel->Row_Tabs, 1);
+			SKKBUISound::OnRequested().Remove(Handle);
+			TestTrue(TEXT("another tab: tab change only"), AnotherTab == TArray<ESKKBUISound>{ESKKBUISound::TabChange});
+			TestTrue(TEXT("shown tab: confirm only"), Requested == TArray<ESKKBUISound>{ESKKBUISound::Confirm});
+		});
+
+		It("keeps the confirm for a changed option in a row that is not the tabs", [this]()
+		{
+			USKKBSettingsPanelWidgetTestDouble* Panel = MakePanel();
+			Panel->RunConstruct();
+			int32 Confirms = 0;
+			const FDelegateHandle Handle = SKKBUISound::OnRequested().AddLambda([&Confirms](ESKKBUISound Event)
+			{
+				Confirms += Event == ESKKBUISound::Confirm ? 1 : 0;
+			});
+			PickOption(*Panel, Panel->Row_Fullscreen, USKKBSettingsPanelWidget::OnOptionIndex);
+			SKKBUISound::OnRequested().Remove(Handle);
+			TestEqual(TEXT("confirm"), Confirms, 1);
+		});
+
 		It("goes to the next and the previous tab on RB / E and LB / Q, wrapping, with the focus on the first row", [this]()
 		{
 			USKKBSettingsPanelWidgetTestDouble* Panel = MakePanel();
@@ -249,12 +282,19 @@ void FSKKBSettingsPanelWidgetSpec::Define()
 		{
 			USKKBSettingsPanelWidgetTestDouble* Panel = MakePanel();
 			Panel->RunConstruct();
+			int32 Requests = 0;
+			const FDelegateHandle Handle = SKKBUISound::OnRequested().AddLambda([&Requests](ESKKBUISound Event)
+			{
+				Requests += Event == ESKKBUISound::TabChange ? 1 : 0;
+			});
 			Panel->bTabsFocused = true;
 			Panel->PressKey(EKeys::E);
 			TestEqual(TEXT("tab"), Panel->GetShownTab(), 1);
 			TestNull(TEXT("focus stays"), Panel->FocusedWidget.Get());
 			Panel->PressKey(EKeys::E, true);
 			TestEqual(TEXT("a repeat does nothing"), Panel->GetShownTab(), 1);
+			SKKBUISound::OnRequested().Remove(Handle);
+			TestEqual(TEXT("one tab change"), Requests, 1);
 		});
 	});
 

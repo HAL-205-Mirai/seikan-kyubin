@@ -1,4 +1,5 @@
 #include "UI/Hud/SKKBHudUpgradeRowWidget.h"
+#include "Audio/SKKBSfx.h"
 
 #include "Components/PanelWidget.h"
 #include "Progression/SKKBProgressionComponent.h"
@@ -46,7 +47,10 @@ void USKKBHudUpgradeRowWidget::NativeTick(const FGeometry& MyGeometry, float InD
 	const float DeltaS = SKKBHudRewardLight::WorldDeltaS(GetWorld());
 	for (int32 Kind = 0; Kind < ShipUpgrade::Count; ++Kind)
 	{
-		Lights[Kind].Advance(DeltaS, FlashDelayS(static_cast<EShipUpgrade>(Kind)), Light);
+		if (Lights[Kind].Advance(DeltaS, FlashDelayS(static_cast<EShipUpgrade>(Kind)), Light))
+		{
+			SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Reward, Upgrade);
+		}
 	}
 
 	const UShipUpgradeDefinition* Upgrades = Progression->GetUpgrades();

@@ -1,6 +1,7 @@
 #include "Cargo/CargoRing.h"
 
 #include "Algo/Count.h"
+#include "Audio/SKKBSfx.h"
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoInstances.h"
@@ -108,6 +109,7 @@ bool ACargoRing::PickUp(const FCargoPickup& Pickup)
 	// The joined cargo appears at its angle; the arcs after it slide one slot on.
 	Slots[JoinIndex].FromDeg = Slots[JoinIndex].ToDeg;
 	DrawCargo();
+	SKKB_SFX_PLAY(this, USKKBSfxProfile::Get(), Cargo, SpacePickup);
 	return true;
 }
 

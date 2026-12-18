@@ -14,7 +14,13 @@ enum class ESKKBUISound : uint8
 	Back,
 	ClickDisabled,
 	ClickInvalid,
-	ViewTransition
+	ViewTransition,
+	RecordStamp,
+	PageTransition,
+	ScrollStep,
+	ScrollBoundary,
+	TabChange,
+	ValueStep
 };
 
 USTRUCT(BlueprintType)
@@ -29,8 +35,16 @@ struct SEIKANKYUBIN_API FSKKBUISounds
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ClickDisabled;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ClickInvalid;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ViewTransition;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> RecordStamp;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> PageTransition;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ScrollStep;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ScrollBoundary;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> TabChange;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sound") TObjectPtr<USoundBase> ValueStep;
 
 	USoundBase* Get(ESKKBUISound Event) const;
+	/** The event's sound, or null when it is empty or loops: every UI sound is a one-shot. */
+	USoundBase* GetPlayable(ESKKBUISound Event) const;
 };
 
 /** The sound of each UI event. An empty slot plays nothing. */
@@ -44,6 +58,11 @@ public:
 
 	/** The profile of the project settings; without one, the defaults of this class (every slot empty). */
 	static const USKKBUISoundProfile& Get();
+
+#if WITH_EDITOR
+	/** Names every slot that holds a looping sound. */
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FSKKBUISoundRequested, ESKKBUISound);

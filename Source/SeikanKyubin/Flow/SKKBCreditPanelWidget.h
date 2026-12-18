@@ -45,6 +45,7 @@ protected:
 
 private:
 	void ScrollBy(float Delta);
+	float ScrollCooldownS = 0.f;
 
 	/** The back key whose press the panel saw; it acts on its release. */
 	FKey PressedBackKey;

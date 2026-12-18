@@ -1,6 +1,7 @@
 #include "Ship/SKKBShipPawn.h"
 
 #include "Audio/SKKBShipSfxComponent.h"
+#include "Audio/SKKBSfx.h"
 #include "Camera/CameraComponent.h"
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoRing.h"
@@ -249,6 +250,7 @@ void ASKKBShipPawn::BeginPlay()
 	// the same actor carried over from an editor world (as the placed-ship test does) keeps its record and would not.
 	// A second apply on a ship whose construction already applied the numbers is an idempotent pass.
 	ApplyShipTuning();
+	OnReset.AddDynamic(this, &ASKKBShipPawn::ResetBoundaryWarning);
 	RefreshWorldBoundary();
 	SpawnCargoRing();
 	SpawnTransform = GetActorTransform();
@@ -361,9 +363,23 @@ bool ASKKBShipPawn::GetCollisionSphere(Chaos::FPhysicsObjectHandle& OutObject, S
 	return true;
 }
 
+bool ASKKBShipPawn::ShouldPresentBoundaryWarning() const
+{
+	return bBoundaryWarningActive && SKKBSfx::IsInGameplayView(this);
+}
+
+void ASKKBShipPawn::ResetBoundaryWarning()
+{
+	bBoundaryWarningActive = false;
+}
+
 void ASKKBShipPawn::RefreshWorldBoundary()
 {
-	if (!EnsureContactCallback()) return;
+	if (!EnsureContactCallback())
+	{
+		bBoundaryWarningActive = false;
+		return;
+	}
 
 	// The ship's sphere: both stages of the contact callback act on it, so the callback has the ship whenever the sphere
 	// is usable, with or without a boundary actor.
@@ -402,6 +418,7 @@ void ASKKBShipPawn::RefreshWorldBoundary()
 	{
 		if (BoundaryVisual) BoundaryVisual->DestroyComponent();
 		BoundaryVisual = nullptr;
+		bBoundaryWarningActive = false;
 		BoundaryOwner.Reset();
 		ActiveBoundaryMaterial.Reset();
 		if (ContactCallback->HasBoundary())
@@ -446,6 +463,13 @@ void ASKKBShipPawn::RefreshWorldBoundary()
 		DisableBoundary();
 		return;
 	}
+	constexpr double HysteresisCm = 2500.0;
+	const double EnterCm = USKKBSfxProfile::Get().Contact.BoundaryWarningDistanceM * 100.0;
+	const double ClearanceCm = WorldBoundaryMath::DistanceToBoundaryCm(Boundary, GetActorLocation());
+	bBoundaryWarningActive = bBoundaryWarningActive && BoundaryOwner.Get() == BoundaryActor
+		? ClearanceCm < EnterCm + HysteresisCm
+		: ClearanceCm <= EnterCm;
+
 	const TOptional<WorldBoundaryMath::FBoundary> NewBoundary(Boundary);
 	const bool bBoundaryChanged = !ContactCallback->MatchesBoundary(NewBoundary) || BoundaryOwner.Get() != BoundaryActor;
 	ContactCallback->SetBoundary(NewBoundary);
@@ -473,6 +497,7 @@ void ASKKBShipPawn::RefreshWorldBoundary()
 
 void ASKKBShipPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	OnReset.RemoveDynamic(this, &ASKKBShipPawn::ResetBoundaryWarning);
 	if (BoundaryVisual) BoundaryVisual->DestroyComponent();
 	BoundaryVisual = nullptr;
 	if (ContactCallback || PhysScenePreTickHandle.IsValid())

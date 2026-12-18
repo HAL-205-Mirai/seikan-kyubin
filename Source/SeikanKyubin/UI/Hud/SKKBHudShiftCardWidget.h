@@ -35,6 +35,8 @@ public:
 
 	/** True on the Apply in which the hero title lands. */
 	bool HasTitleJustLanded() const { return Age.HasTitleJustLanded(Motion); }
+	bool HasCardJustLanded() const { return Age.HasCardJustLanded(Motion); }
+	bool HasStampJustLanded() const { return Age.HasStampJustLanded(Motion); }
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shift Card")
 	ESKKBHudShiftKind Kind = ESKKBHudShiftKind::Start;

@@ -1,5 +1,7 @@
 #include "Misc/AutomationTest.h"
 
+#include "Algo/Count.h"
+#include "Audio/SKKBSfx.h"
 #include "Cargo/CargoActor.h"
 #include "Cargo/CargoDefinition.h"
 #include "Cargo/CargoLaunchModule.h"
@@ -1041,6 +1043,20 @@ void FCargoRingSpec::Define()
 		{
 			return Ring->PickUp(MakeFreePickup(FVector(3000.0, 0.0, 0.0), NewKind(FLinearColor::White, Colour)));
 		};
+
+		It("requests one space pickup cue per accepted colour and none on refusal", [this, PickUpColour]()
+		{
+			TArray<FName> Requests;
+			const FDelegateHandle Handle = SKKBSfx::OnRequested().AddLambda([&Requests](FName Id) { Requests.Add(Id); });
+			ACargoRing* Ring = SpawnRing(0, 3);
+			TestTrue(TEXT("red"), PickUpColour(Ring, EPlanetColour::Red));
+			TestTrue(TEXT("green"), PickUpColour(Ring, EPlanetColour::Green));
+			TestTrue(TEXT("blue"), PickUpColour(Ring, EPlanetColour::Blue));
+			TestEqual(TEXT("three common cues"), static_cast<int32>(Algo::Count(Requests, FName(TEXT("Cargo.SpacePickup")))), 3);
+			TestFalse(TEXT("full"), PickUpColour(Ring, EPlanetColour::Red));
+			SKKBSfx::OnRequested().Remove(Handle);
+			TestEqual(TEXT("no extra cues"), Requests.Num(), 3);
+		});
 
 		It("caps one colour at 2/5 of the capacity and still takes the other colours", [this, SpawnSharedRing, PickUpColour]()
 		{

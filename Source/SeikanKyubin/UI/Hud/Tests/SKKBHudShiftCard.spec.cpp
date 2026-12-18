@@ -109,11 +109,15 @@ void FSKKBHudShiftCardMotionSpec::Define()
 		FSKKBHudShiftCardAge Age;
 		TArray<float> Starts;
 		TArray<float> Lands;
+		int32 Cards = 0;
+		int32 Stamps = 0;
 		Age.Update(TOptional<float>());
 		for (int32 Tick = 0; Tick * 0.05f < Tuning.GetTotalS(); ++Tick)
 		{
 			const float AgeS = Tick * 0.05f;
 			Age.Update(AgeS);
+			Cards += Age.HasCardJustLanded(Tuning);
+			Stamps += Age.HasStampJustLanded(Tuning);
 			if (Age.HasTitleJustStarted())
 			{
 				Starts.Add(AgeS);
@@ -123,6 +127,8 @@ void FSKKBHudShiftCardMotionSpec::Define()
 				Lands.Add(AgeS);
 			}
 		}
+		TestEqual(TEXT("one card landing"), Cards, 1);
+		TestEqual(TEXT("one stamp landing"), Stamps, 1);
 		if (TestEqual(TEXT("one start"), Starts.Num(), 1))
 		{
 			TestEqual(TEXT("start on the first tick"), Starts[0], 0.f, Tolerance);

@@ -31,6 +31,8 @@ class SEIKANKYUBIN_API UOrderDirectorComponent : public UActorComponent
 public:
 	UOrderDirectorComponent();
 
+	void BeginRound() { bInitialOfferPending = true; }
+
 	void SetConfig(UOrderDirectorConfig* InConfig) { Config = InConfig; }
 	const UOrderDirectorConfig* GetConfig() const { return Config; }
 
@@ -61,8 +63,9 @@ protected:
 
 private:
 	/** Keeps pickups away from deliveries; a system too small for that uses every free pickup. */
-	bool TryOfferOrderIn(UOrderBoardComponent& Board, const FSystemOrderSettings& Settings);
-	bool TryOfferOrderFrom(const FOrderCandidates& Candidates, UOrderBoardComponent& Board, const FSystemOrderSettings& Settings);
+	bool TryOfferOrderIn(UOrderBoardComponent& Board, const FSystemOrderSettings& Settings, bool bInitialRoundOffer);
+	bool TryOfferOrderFrom(const FOrderCandidates& Candidates, UOrderBoardComponent& Board,
+		const FSystemOrderSettings& Settings, bool bInitialRoundOffer);
 
 	/**
 	 * Settings' possible orders in draw order, first choice first: a cargo uniformly among those that can reach a
@@ -88,6 +91,7 @@ private:
 	TObjectPtr<const UCargoTypeDefinition> ForcedCargo;
 
 	FRandomStream Stream;
+	bool bInitialOfferPending = false;
 	bool bOfferedFirstOrder = false;
 	bool bWarnedNoSystems = false;
 	TSet<FName> SystemsWarnedNoDraft;

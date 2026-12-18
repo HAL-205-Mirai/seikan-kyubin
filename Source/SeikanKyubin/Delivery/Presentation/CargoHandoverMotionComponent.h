@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Delivery/Presentation/HandoverMotion.h"
+#include "GameplayTagContainer.h"
 #include "CargoHandoverMotionComponent.generated.h"
 
 class AFlightShipPawn;
@@ -16,9 +17,10 @@ DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnHandoverSpinStarted, const USpinHandov
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnHandoverCargoLeft, const USpinHandoverMotion&, const FVector&, APlanet*);
 /**
  * The cargo arrives: the surface (ToSurface) or its place on the ship (FromSurface). Parameters: motion, world location, planet,
- * outward surface normal, real seconds from the latest spin's start to this arrival (unset for a cargo an earlier Play launched).
+ * outward surface normal, real seconds from the latest spin's start to this arrival (unset for a cargo an earlier Play launched),
+ * the cargo type the Play named.
  */
-DECLARE_MULTICAST_DELEGATE_FiveParams(FOnHandoverCargoArrived, const USpinHandoverMotion&, const FVector&, APlanet*, const FVector&, TOptional<float>);
+DECLARE_MULTICAST_DELEGATE_SixParams(FOnHandoverCargoArrived, const USpinHandoverMotion&, const FVector&, APlanet*, const FVector&, TOptional<float>, FGameplayTag);
 /** Everything ended at once. */
 DECLARE_MULTICAST_DELEGATE(FOnHandoverCancelled);
 
@@ -41,6 +43,7 @@ struct FCargoFlightToSurface
 	/** The Play that launched it, and that spin's elapsed real time at the launch. */
 	int32 PlaySerial = 0;
 	float LaunchedAtSpinS = 0.f;
+	FGameplayTag CargoTypeId;
 };
 
 /**
@@ -61,8 +64,9 @@ public:
 	/**
 	 * Starts Motion with CargoMesh, attached to the ship as it is carried, and Planet. A running spin ends first, as
 	 * EndSpin. ToSurface takes CargoMesh over and destroys it on the surface; FromSurface hides it until it starts to rise.
+	 * CargoTypeId names the cargo in the arrival and in PendingSurfaceCount.
 	 */
-	void Play(const USpinHandoverMotion& Motion, UStaticMeshComponent* CargoMesh, APlanet* Planet);
+	void Play(const USpinHandoverMotion& Motion, UStaticMeshComponent* CargoMesh, APlanet* Planet, FGameplayTag CargoTypeId = FGameplayTag());
 	/**
 	 * Ends a running spin at once, the model level: its ToSurface cargo leaves for the surface, its FromSurface cargo
 	 * goes back on the ship. Cargo already on its way to a surface flies on.
@@ -73,6 +77,11 @@ public:
 	/** Moves the motion on by real seconds; TickComponent calls it with the undilated frame time. */
 	void Advance(float RealDeltaS);
 	bool IsPlaying() const { return CurrentMotion != nullptr || !FlightsToSurface.IsEmpty(); }
+	bool IsCargoRising() const;
+	bool IsPickingUp() const;
+	/** The cargo of CargoTypeId still on its way to a surface: in flight, or on the ship of a running ToSurface spin. */
+	int32 PendingSurfaceCount(const FGameplayTag& CargoTypeId) const;
+	bool HasCargoFlyingToSurface() const { return !FlightsToSurface.IsEmpty(); }
 	/** Whether a spin is running; unlike IsPlaying, not while only a cargo is in flight. */
 	bool IsSpinning() const { return CurrentMotion != nullptr; }
 	/** The last spin angle, deg: it stays at the final value after the spin ends, and is 0 before the first spin and after Cancel. */
@@ -118,6 +127,8 @@ private:
 	TWeakObjectPtr<APlanet> TargetPlanet;
 	/** The spin's axis in the control frame and its trigger angle. */
 	HandoverMotion::FSpinPlan SpinPlan;
+	/** The cargo type the running spin's Play named; its arrival carries it. */
+	FGameplayTag CargoTypeId;
 	/** Counts the Plays, so a cargo in flight knows whether the latest spin launched it. */
 	int32 PlaySerial = 0;
 	float ElapsedRealS = 0.f;

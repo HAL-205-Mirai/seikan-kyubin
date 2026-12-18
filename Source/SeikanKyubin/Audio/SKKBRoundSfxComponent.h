@@ -8,6 +8,8 @@
 #include "SKKBRoundSfxComponent.generated.h"
 
 class APawn;
+class UCargoHandoverMotionComponent;
+class AFlightShipPawn;
 class UCargoReceiverComponent;
 struct FCargoShot;
 class UCargoRule;
@@ -24,6 +26,8 @@ struct FSKKBRulePhase
 	/** 1 when the warning has just begun, 0 when nothing is left. */
 	float WarningLeft01 = 0.f;
 	bool bFailed = false;
+	int32 SeedCount = INDEX_NONE;
+	bool bSeedReady = false;
 };
 
 /** What one tick decides the carried cargo's sounds from. An invalid CargoType means nothing is carried. */
@@ -71,6 +75,8 @@ public:
 	USKKBRoundSfxComponent();
 
 #if WITH_DEV_AUTOMATION_TESTS
+	void AdvanceCargoForTest(float Seconds) { AdvanceCargo(Seconds); }
+	void AdvanceShotsForTest(double RealSeconds) { AdvanceShots(RealSeconds); }
 	void StepRoundForTest(const FSKKBRoundInput& Input) { StepRound(Input); }
 	FSKKBRoundInput ReadRoundForTest(bool bInGameplayView, const APawn* Ship) const { return ReadRound(bInGameplayView, Ship); }
 	void StepCarryForTest(const FSKKBCarryInput& Input, float DeltaTime) { StepCarry(Input, DeltaTime); }
@@ -88,6 +94,32 @@ protected:
 
 private:
 	void HandleFact(const FDeliveryFact& Fact);
+	void BindHandover(APawn* Ship);
+	void PlayCargoCue(FGameplayTag Type, bool bDelivery);
+	void ScheduleDelivery(FGameplayTag Type);
+	void AdvanceCargo(float RealSeconds);
+	UFUNCTION()
+	void ResetCargoSounds();
+
+	struct FPendingDelivery
+	{
+		FGameplayTag Type;
+		float SecondsLeft;
+	};
+	TWeakObjectPtr<AFlightShipPawn> AudioShip;
+	TWeakObjectPtr<UCargoHandoverMotionComponent> Handover;
+	TOptional<FGameplayTag> PendingPickup;
+	int32 PickupOrder = INDEX_NONE;
+	TArray<FGameplayTag> ToSurface;
+	TArray<FPendingDelivery> AfterContact;
+	struct FShotAudio
+	{
+		uint64 Id;
+		double PopLeftS;
+		bool bCaptured = false;
+	};
+	TMap<int32, FShotAudio> ShotsByOrder;
+	void AdvanceShots(double RealSeconds);
 	void HandleRoundEnded();
 	void HandleShotEndedUndelivered(const FCargoShot& Shot);
 	void HandleCargoReceived(const UCargoReceiverComponent& Receiver, const FVector& HitDirection);
@@ -112,6 +144,12 @@ private:
 
 	UPROPERTY(Transient)
 	FSKKBSfxLoopVoice CarryVoice;
+
+	UPROPERTY(Transient)
+	FSKKBSfxLoopVoice LeakVoice;
+
+	UPROPERTY(Transient)
+	FSKKBSfxLoopVoice FrostVoice;
 
 	/** The type whose carry slot started the voice, so the same slot ends it. */
 	FGameplayTag CarryVoiceType;

@@ -6,13 +6,11 @@
 #include "Audio/SKKBSfx.h"
 #include "Expressway/SKKBExpresswayRiderComponent.h"
 #include "Score/ScoreComboParams.h"
-#include "World/WorldBoundaryMath.h"
 #include "SKKBShipSfxComponent.generated.h"
 
 class AShootingGate;
 class ADeliverySite;
 class ASeparatorFogArea;
-class AWorldBoundaryActor;
 enum class EDeliverySiteDismissal : uint8;
 enum class EDeliverySitePurpose : uint8;
 enum class EGateCrossing : int8;
@@ -29,6 +27,7 @@ struct FSKKBShipLoopInput
 	float SpeedShare = 0.f;
 	bool bAfterburner = false;
 	bool bDrifting = false;
+	float DriftCharge = 0.f;
 	/** The held drift button really slows the ship (IsBrakeLoopWanted), not just that it is held. */
 	bool bHandbrake = false;
 	bool bSliding = false;
@@ -39,6 +38,8 @@ struct FSKKBShipLoopInput
 	bool bNearBoundary = false;
 	/** The ship's cargo ring is absorbing its cargo. */
 	bool bAbsorbing = false;
+	bool bRising = false;
+	bool bToSurface = false;
 	/** The ship is inside a fog area. */
 	bool bInFog = false;
 };
@@ -65,12 +66,15 @@ struct FSKKBShipLoopVoices
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Wind;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Afterburner;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Drift;
+	UPROPERTY(Transient) FSKKBSfxLoopVoice Charge;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Brake;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Slide;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice ComboLow;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice ExpresswayRide;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice BoundaryWarning;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice CargoAbsorb;
+	UPROPERTY(Transient) FSKKBSfxLoopVoice PickupSpin;
+	UPROPERTY(Transient) FSKKBSfxLoopVoice DeliverySpin;
 	UPROPERTY(Transient) FSKKBSfxLoopVoice Fog;
 };
 
@@ -112,9 +116,6 @@ public:
 
 	/** True while the combo is open and its window has less than Fraction of its length left. */
 	static bool IsComboLow(const FSKKBScoreSnapshot& Snapshot, float Fraction);
-
-	/** Distance from Location to the boundary's surface, cm; negative beyond it. The ship's own radius is ignored. */
-	static double DistanceToBoundaryCm(const WorldBoundaryMath::FBoundary& Boundary, const FVector& Location);
 
 #if WITH_DEV_AUTOMATION_TESTS
 	void StepStatesForTest(const FSKKBShipStateInput& Input) { StepStates(Input); }
@@ -184,14 +185,15 @@ private:
 
 	/** Requests SnapEnter for each gate whose field the ship has just entered; a gate's first sample only records. */
 	void StepGateFields(const FVector& ShipLocation, bool bInGameplayView);
-	bool IsShipNearBoundary(const FVector& ShipLocation);
 
 	void ForgetMultiplier();
 
 	/** Requests the one-shot of each state edge against the last input; the first input only records. Outside the gameplay view it records only. */
 	void StepStates(const FSKKBShipStateInput& Input);
 
-	/** Switches the eleven loops by the input; a loop outside the gameplay view is off. */
+	float PreviousCharge = 0.f;
+	bool bBoostReleased = false;
+
 	void StepLoops(const FSKKBShipLoopInput& Input);
 	void StopLoops() { StepLoops(FSKKBShipLoopInput()); }
 	bool IsSlidingAt(double NowSeconds) const;
@@ -222,7 +224,4 @@ private:
 
 	TArray<TWeakObjectPtr<ASeparatorFogArea>> FogAreas;
 	TOptional<bool> WasInFog;
-
-	TWeakObjectPtr<AWorldBoundaryActor> BoundaryActor;
-	double NextBoundarySearchSeconds = 0.0;
 };

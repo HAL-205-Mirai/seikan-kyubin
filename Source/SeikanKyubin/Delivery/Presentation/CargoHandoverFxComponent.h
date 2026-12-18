@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Delivery/Presentation/HandoverMotion.h"
+#include "GameplayTagContainer.h"
 #include "CargoHandoverFxComponent.generated.h"
 
 class APlanet;
@@ -83,7 +84,7 @@ private:
 	void HandleSpinStarted(const USpinHandoverMotion& Motion, const HandoverMotion::FSpinPlan& Plan, APlanet* Planet);
 	void HandleCargoLeft(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet);
 	void HandleCargoArrived(const USpinHandoverMotion& Motion, const FVector& WorldLocation, APlanet* Planet, const FVector& SurfaceNormal,
-		TOptional<float> SinceSpinStartRealS);
+		TOptional<float> SinceSpinStartRealS, FGameplayTag CargoTypeId);
 
 	ASKKBShipPawn* GetShip() const;
 	/** Built by hand, as UCargoShotVisualComponent does: the library's spawn helpers return null without a renderer. */

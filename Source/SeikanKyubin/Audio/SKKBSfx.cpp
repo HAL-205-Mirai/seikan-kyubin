@@ -259,6 +259,7 @@ void SKKBSfx::Play(const UObject* WorldContext, const FSKKBSfx& Slot, FName Id, 
 	}
 	LastPlayedFrame = GFrameCounter;
 	++StartedSoundCount;
+	PitchMultiplier = Slot.PlaybackPitch(PitchMultiplier);
 
 	if (Location.IsSet())
 	{

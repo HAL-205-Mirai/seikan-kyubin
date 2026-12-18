@@ -17,6 +17,11 @@ struct SEIKANKYUBIN_API FSKKBSfx
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sfx") TObjectPtr<USoundBase> Sound;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sfx", meta=(ClampMin="0")) float Volume = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sfx", meta=(ClampMin="0.1")) float Pitch = 1.f;
+
+	float PlaybackPitch(float Multiplier) const { return (Pitch > 0.f ? Pitch : 1.f) * Multiplier; }
+	/** A sound that this one-shot slot plays: set and not looping. */
+	bool CanPlayOneShot() const;
 };
 
 /** One looping sound that may follow a value from 0 to 1. The defaults make a plain loop. A non-looping sound is refused. */
@@ -49,6 +54,19 @@ struct SEIKANKYUBIN_API FSKKBShipSfx
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfx DriftStart;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfxLoop DriftLoop;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfx DriftBoost;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfx DriftChargeStart;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfxLoop DriftChargeLoop;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfx DriftChargeLevelUp;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfx DriftChargeMax;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfx DriftChargeEnd;
+
+	FSKKBShipSfx() { DriftChargeLoop.PitchAtOne = 1.2f; }
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship", meta=(ClampMin="0")) float DriftBoostSemitonesPerLevel = 1.f;
+
+	float BoostPitch(int32 Level) const
+	{
+		return FMath::Pow(2.f, (FMath::Clamp(Level, 1, 3) - 1) * DriftBoostSemitonesPerLevel / 12.f);
+	}
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfx SharpTurn;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfxLoop BrakeLoop;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBSfx Reset;
@@ -72,7 +90,7 @@ struct SEIKANKYUBIN_API FSKKBContactSfx
 
 	/** An impact at or above this approach speed is heavy. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact", meta=(ClampMin="0", Units="m/s")) float HeavyImpactSpeedMs = 60.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact", meta=(ClampMin="0", Units="m")) float BoundaryWarningDistanceM = 500.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact", meta=(ClampMin="0", Units="m")) float BoundaryWarningDistanceM = 150.f;
 	/** The slide loop stays on this long after the last continuing contact. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact", meta=(ClampMin="0", Units="s")) float SlideReleaseSeconds = 0.15f;
 };
@@ -85,9 +103,17 @@ struct SEIKANKYUBIN_API FSKKBCargoSfx
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx SiteEnter;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx Pickup;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx SpacePickup;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx SlowMotionIn;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx SlowMotionOut;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx Delivered;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo", meta=(ClampMin="0", Units="s")) float DeliveredAfterContactS = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx SeedGrow;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx SeedFullGrown;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx FoodSpill;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfxLoop FoodLeakLoop;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfxLoop FrozenFrostLoop;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx ExpressExpired;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx Dropped;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfx HoldFull;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBSfxLoop AbsorbLoop;
@@ -103,6 +129,10 @@ struct SEIKANKYUBIN_API FSKKBGateShotSfx
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gate Shot") FSKKBSfx GatePass;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gate Shot") FSKKBSfx GateFlash;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gate Shot") FSKKBSfxLoop GateHumLoop;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gate Shot") FSKKBSfx BubbleForm;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gate Shot") FSKKBSfx BubblePop;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gate Shot") FSKKBSfx Capture;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gate Shot") FSKKBSfx Impact;
 };
 
 USTRUCT(BlueprintType)
@@ -203,6 +233,8 @@ struct SEIKANKYUBIN_API FSKKBHudSfx
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx SettleGhostLand;
 	/** A toast starts its fade in. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx ToastShow;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx RoundEndCardLand;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBSfx RoundEndStampLand;
 };
 
 /** The sounds of one cargo type. They replace the general cargo sounds for that type. */
@@ -232,6 +264,30 @@ struct SEIKANKYUBIN_API FSKKBCargoTypeSfx
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo Type", meta=(ClampMin="0", Units="s")) float WarningLeadSeconds = 10.f;
 };
 
+USTRUCT(BlueprintType)
+struct SEIKANKYUBIN_API FSKKBHandoverSfx
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Handover") FSKKBSfx PickupPopOut;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Handover") FSKKBSfxLoop PickupSpinLoop;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Handover") FSKKBSfx PickupMount;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Handover") FSKKBSfx DeliveryRelease;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Handover") FSKKBSfxLoop DeliverySpinLoop;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Handover") FSKKBSfx DeliveryContact;
+};
+
+USTRUCT(BlueprintType)
+struct SEIKANKYUBIN_API FSKKBRewardSfx
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reward") FSKKBSfx Burst;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reward") FSKKBSfx OrbArrive;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reward") FSKKBSfx Upgrade;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reward") FSKKBSfx Unlock;
+};
+
 /** Every gameplay sound of the game. A slot with no sound is silent; the request for it is still made. */
 UCLASS(BlueprintType)
 class SEIKANKYUBIN_API USKKBSfxProfile : public UPrimaryDataAsset
@@ -248,6 +304,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ship") FSKKBShipSfx Ship;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Contact") FSKKBContactSfx Contact;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo") FSKKBCargoSfx Cargo;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Handover") FSKKBHandoverSfx Handover;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reward") FSKKBRewardSfx Reward;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gate Shot") FSKKBGateShotSfx GateShot;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Order") FSKKBOrderSfx Order;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Score") FSKKBScoreSfx Score;
@@ -256,11 +314,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Environment") FSKKBEnvironmentSfx Environment;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hud") FSKKBHudSfx Hud;
 
-	/** Cargo type tag -> its sounds. A type that is not in the map uses the general cargo sounds. */
+	/** Cargo type tag -> its sounds. Empty slots inherit Normal before general pickup and delivery. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cargo Types", meta=(Categories="Cargo.Type")) TMap<FGameplayTag, FSKKBCargoTypeSfx> CargoTypes;
 
 	/** The profile of the project settings; without one, the defaults of this class (silence). */
 	static const USKKBSfxProfile& Get();
+	TOptional<FSKKBCargoTypeSfx> ResolveCargoSounds(FGameplayTag Type) const;
+	/** Whether the seed-ready cue is heard for Type: the slot has a sound and the carry rules resolve an entry for the type. */
+	bool HasSeedFullGrownCue(FGameplayTag Type) const;
 
 #if WITH_EDITOR
 	/** Reports a looping sound in a one-shot slot and a non-looping sound in a loop slot, by slot. */

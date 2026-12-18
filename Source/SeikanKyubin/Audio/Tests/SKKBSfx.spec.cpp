@@ -1,4 +1,6 @@
 #include "Misc/AutomationTest.h"
+#include "Delivery/Presentation/CargoHandoverMotionComponent.h"
+#include "Delivery/Presentation/SpinHandoverMotion.h"
 
 #include "Audio/SKKBHudSfx.h"
 #include "Audio/SKKBRoundSfxComponent.h"
@@ -8,12 +10,17 @@
 #include "Cargo/CargoReceiverComponent.h"
 #include "Cargo/CargoRing.h"
 #include "Components/AudioComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/MinSpeedRule.h"
 #include "Delivery/Orders/NoContactRule.h"
+#include "Delivery/Orders/SeedRule.h"
 #include "Delivery/Orders/TimeLimitRule.h"
+#include "Delivery/Presentation/CargoShotMotion.h"
 #include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
+#include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
@@ -29,6 +36,7 @@
 #include "FlightControlParams.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/DefaultPawn.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PawnMovementComponent.h"
 #include "GameRound/GameRoundClockComponent.h"
 #include "HAL/IConsoleManager.h"
@@ -247,6 +255,37 @@ BEGIN_DEFINE_SPEC(FSKKBSfxSpec, "SKKB.Sfx",
 		FCargoShot Shot;
 		Shot.CargoType = CargoType;
 		return Shot;
+	}
+
+	UCargoTypeDefinition* MakeCargoType(const FGameplayTag& TypeId) const
+	{
+		UCargoTypeDefinition* Type = NewObject<UCargoTypeDefinition>(GetTransientPackage());
+		Type->TypeId = TypeId;
+		return Type;
+	}
+
+	/** A planet 50 m ahead of the ship, for cargo that flies to a surface. */
+	APlanet* SpawnHandoverPlanet()
+	{
+		AddExpectedError(TEXT("planet contact disabled"), EAutomationExpectedMessageFlags::Contains, -1);
+		const FVector ShipLocation = Ship->GetVisualRoot()->GetComponentLocation();
+		return SKKBScoreTest::SpawnScoreTestPlanet(World, ShipLocation + FVector(5000.0, 0.0, 0.0), 400.f);
+	}
+
+	UStaticMeshComponent* MakeCargoMesh() const
+	{
+		UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Ship);
+		Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Mesh->SetupAttachment(Ship->GetVisualRoot());
+		Mesh->RegisterComponent();
+		return Mesh;
+	}
+
+	void PublishShipArrival(const UCargoTypeDefinition* Type)
+	{
+		FDeliveryFact Delivered = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, Ship, FOrderId(), Type, DeliveryTest::MakePlace(TEXT("PlanetA")));
+		Delivered.DeliveryMethod = EDestinationKind::ShipArrival;
+		Events->Publish(Delivered);
 	}
 
 	static FSKKBRoundInput GuideRound(const TCHAR* PlanetId)
@@ -507,6 +546,16 @@ void FSKKBSfxSpec::Define()
 	{
 		BeforeEach([this]() { SpawnRound(); });
 
+		It("skips only the initial offer cue even when a gameplay offer follows in the same frame", [this]()
+		{
+			FDeliveryFact Offer = MakeDeliveryFact(World, DeliveryTags::OrderOffered, nullptr, FOrderId(), CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")));
+			Offer.bInitialRoundOffer = true;
+			Events->Publish(Offer);
+			ExpectIds(TEXT("initial offer"), {});
+			Fact(DeliveryTags::OrderOffered);
+			ExpectIds(TEXT("gameplay offer"), {TEXT("Order.Offered")});
+		});
+
 		It("requests the sound of each delivery fact", [this]()
 		{
 			Fact(DeliveryTags::OrderOffered);
@@ -534,6 +583,40 @@ void FSKKBSfxSpec::Define()
 		});
 	});
 
+	It("follows handover flight state and suppresses suction while rising", [this]()
+	{
+		SpawnShip();
+		FSKKBShipLoopInput Input = ViewInput();
+		Input.bRising = Input.bAbsorbing = true;
+		Sfx()->StepLoopsForTest(Input);
+		Sfx()->StepLoopsForTest(Input);
+		TestEqual(TEXT("one pickup"), CountId(TEXT("Handover.PickupSpinLoop on")), 1);
+		TestEqual(TEXT("no double suction"), CountId(TEXT("Cargo.AbsorbLoop on")), 0);
+		Input.bRising = false;
+		Input.bToSurface = true;
+		Sfx()->StepLoopsForTest(Input);
+		TestEqual(TEXT("mounted"), CountId(TEXT("Handover.PickupSpinLoop off")), 1);
+		TestEqual(TEXT("one delivery"), CountId(TEXT("Handover.DeliverySpinLoop on")), 1);
+		Input.bInGameplayView = false;
+		Sfx()->StepLoopsForTest(Input);
+		TestEqual(TEXT("off outside gameplay"), CountId(TEXT("Handover.DeliverySpinLoop off")), 1);
+	});
+
+	It("combines slot pitch with clamped drift semitones", [this]()
+	{
+		FSKKBShipSfx ShipSounds;
+		TestEqual(TEXT("neutral"), ShipSounds.DriftBoost.PlaybackPitch(1.f), 1.f);
+		ShipSounds.DriftBoost.Pitch = 0.f;
+		TestEqual(TEXT("invalid"), ShipSounds.DriftBoost.PlaybackPitch(0.8f), 0.8f);
+		ShipSounds.DriftBoost.Pitch = 0.5f;
+		TestEqual(TEXT("stacked"), ShipSounds.DriftBoost.PlaybackPitch(2.f), 1.f);
+		const float Expected[] = {1.f, 1.f, 1.05946f, 1.12246f, 1.12246f};
+		for (int32 Level = 0; Level <= 4; ++Level)
+		{
+			TestTrue(TEXT("boost"), FMath::IsNearlyEqual(ShipSounds.BoostPitch(Level), Expected[Level], 0.00001f));
+		}
+	});
+
 	Describe("cargo type facts", [this]()
 	{
 		BeforeEach([this]()
@@ -550,6 +633,195 @@ void FSKKBSfxSpec::Define()
 			Fact(DeliveryTags::CargoPickedUp);
 			Fact(DeliveryTags::CargoDelivered);
 			ExpectIds(TEXT("type slots"), {TEXT("CargoType.Frozen.Pickup"), TEXT("CargoType.Frozen.Delivered")});
+		});
+
+		It("plays seed growth only on progress and replaces the last growth with bloom", [this]()
+		{
+			AddTypeEntry(DeliveryTags::CargoTypeNormal);
+			FSKKBRulePhase Phase;
+			Phase.SeedCount = 1;
+			StepCarry(Phase, 0.1f);
+			ExpectIds(TEXT("sample"), {TEXT("CargoType.Frozen.CarryLoop on")});
+			Phase.SeedCount++;
+			StepCarry(Phase, 0.1f);
+			StepCarry(Phase, 0.1f);
+			Phase.SeedCount++;
+			Phase.bSeedReady = true;
+			StepCarry(Phase, 0.1f);
+			StepCarry(Phase, 0.1f);
+			ExpectIds(TEXT("progress"), {TEXT("Cargo.SeedGrow"), TEXT("Cargo.SeedFullGrown")});
+		});
+
+		It("follows motion arrivals and cancels pending pickup on drop or reset", [this]()
+		{
+			SpawnShip();
+			auto* Motion = Ship->FindComponentByClass<UCargoHandoverMotionComponent>();
+			if (!TestNotNull(TEXT("handover"), Motion))
+			{
+				return;
+			}
+			APlanet* Planet = World->SpawnActor<APlanet>(FVector(100, 200, 300), FRotator::ZeroRotator);
+			if (!TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			auto* Spin = NewObject<USpinHandoverMotion>();
+			const auto Publish = [this](FGameplayTag Event)
+			{
+				Events->Publish(MakeDeliveryFact(World, Event, Ship, FOrderId(), CargoType, DeliveryTest::MakePlace(TEXT("PlanetA"))));
+			};
+			Ids.Reset();
+			Spin->CargoTravel = ECargoTravel::FromSurface;
+			Publish(DeliveryTags::CargoPickedUp);
+			ExpectIds(TEXT("wait for hold"), {});
+			Motion->OnCargoLeft.Broadcast(*Spin, FVector::ZeroVector, Planet);
+			Motion->OnCargoArrived.Broadcast(*Spin, FVector::ZeroVector, Planet, FVector::UpVector, {}, CargoType->TypeId);
+			ExpectIds(TEXT("mount"), {TEXT("Handover.PickupPopOut"), TEXT("Handover.PickupMount"), TEXT("Cargo.Pickup")});
+			Guard->Profile->Cargo.DeliveredAfterContactS = 0.42f;
+			Spin->CargoTravel = ECargoTravel::ToSurface;
+			Publish(DeliveryTags::CargoDelivered);
+			Motion->OnCargoLeft.Broadcast(*Spin, FVector::ZeroVector, Planet);
+			Motion->OnCargoArrived.Broadcast(*Spin, FVector::ZeroVector, Planet, FVector::UpVector, {}, CargoType->TypeId);
+			ExpectIds(TEXT("contact"), {TEXT("Handover.DeliveryRelease"), TEXT("Handover.DeliveryContact")});
+			RoundSfx->AdvanceCargoForTest(0.42f);
+			ExpectIds(TEXT("delivered"), {TEXT("Cargo.Delivered")});
+			Publish(DeliveryTags::CargoPickedUp);
+			Publish(DeliveryTags::CargoDropped);
+			RoundSfx->AdvanceCargoForTest(1.f);
+			ExpectIds(TEXT("dropped"), {TEXT("Cargo.Dropped")});
+			Publish(DeliveryTags::CargoPickedUp);
+			Ship->OnReset.Broadcast();
+			RoundSfx->AdvanceCargoForTest(1.f);
+			TestEqual(TEXT("reset"), CountId(TEXT("Cargo.Pickup")), 0);
+		});
+
+		It("plays a queued delivery at the next tick when no handover motion runs", [this]()
+		{
+			SpawnShip();
+			Guard->Profile->Cargo.DeliveredAfterContactS = 0.42f;
+			FDeliveryFact Delivered = MakeDeliveryFact(World, DeliveryTags::CargoDelivered, Ship, FOrderId(), CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")));
+			Delivered.DeliveryMethod = EDestinationKind::ShipArrival;
+			Events->Publish(Delivered);
+			ExpectIds(TEXT("waits for the motion"), {});
+			RoundSfx->AdvanceCargoForTest(0.f);
+			ExpectIds(TEXT("waits for the contact delay"), {});
+			RoundSfx->AdvanceCargoForTest(0.42f);
+			ExpectIds(TEXT("delivered"), {TEXT("Cargo.Delivered")});
+		});
+
+		It("keeps one queued delivery for each cargo on its way to the surface", [this]()
+		{
+			SpawnShip();
+			auto* Motion = Ship->FindComponentByClass<UCargoHandoverMotionComponent>();
+			APlanet* Planet = Motion ? SpawnHandoverPlanet() : nullptr;
+			if (!TestNotNull(TEXT("handover"), Motion) || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			Guard->Profile->Cargo.DeliveredAfterContactS = 0.42f;
+			PublishShipArrival(CargoType);
+			PublishShipArrival(CargoType);
+			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet, CargoType->TypeId);
+			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet, CargoType->TypeId);
+			TestEqual(TEXT("one flying and one spinning"), Motion->PendingSurfaceCount(CargoType->TypeId), 2);
+			RoundSfx->AdvanceCargoForTest(0.f);
+			TestEqual(TEXT("no delivery while both are pending"), CountId(TEXT("Cargo.Delivered")), 0);
+			for (int32 Step = 0; Step < 40 && Motion->IsPlaying(); ++Step)
+			{
+				Motion->Advance(0.1f);
+				RoundSfx->AdvanceCargoForTest(0.f);
+			}
+			RoundSfx->AdvanceCargoForTest(1.f);
+			TestEqual(TEXT("two releases"), CountId(TEXT("Handover.DeliveryRelease")), 2);
+			TestEqual(TEXT("two contacts"), CountId(TEXT("Handover.DeliveryContact")), 2);
+			TestEqual(TEXT("two deliveries"), CountId(TEXT("Cargo.Delivered")), 2);
+		});
+
+		It("pairs each landing with its own cargo type when a later cargo lands first", [this]()
+		{
+			SpawnShip();
+			auto* Motion = Ship->FindComponentByClass<UCargoHandoverMotionComponent>();
+			APlanet* Planet = Motion ? SpawnHandoverPlanet() : nullptr;
+			if (!TestNotNull(TEXT("handover"), Motion) || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			const UCargoTypeDefinition* Express = MakeCargoType(DeliveryTags::CargoTypeExpress);
+			AddTypeEntry(DeliveryTags::CargoTypeFrozen).Delivered.Sound = MakeWave(false);
+			AddTypeEntry(DeliveryTags::CargoTypeExpress).Delivered.Sound = MakeWave(false);
+			Guard->Profile->Cargo.DeliveredAfterContactS = 0.f;
+			USpinHandoverMotion* Slow = DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface);
+			Slow->CargoTravelDurationS = 3.f;
+			PublishShipArrival(CargoType);
+			PublishShipArrival(Express);
+			Motion->Play(*Slow, MakeCargoMesh(), Planet, CargoType->TypeId);
+			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet, Express->TypeId);
+			Motion->EndSpin();
+			Ids.Reset();
+			Motion->Advance(1.f);
+			RoundSfx->AdvanceCargoForTest(0.f);
+			TestEqual(TEXT("the fast cargo is delivered"), CountId(TEXT("CargoType.Express.Delivered")), 1);
+			TestEqual(TEXT("the slow cargo still flies"), CountId(TEXT("CargoType.Frozen.Delivered")), 0);
+			Motion->Advance(3.f);
+			RoundSfx->AdvanceCargoForTest(0.f);
+			TestEqual(TEXT("the slow cargo at its landing"), CountId(TEXT("CargoType.Frozen.Delivered")), 1);
+			TestEqual(TEXT("the fast cargo once"), CountId(TEXT("CargoType.Express.Delivered")), 1);
+		});
+
+		It("delivers a cargo that never flies while another type is on its way", [this]()
+		{
+			SpawnShip();
+			auto* Motion = Ship->FindComponentByClass<UCargoHandoverMotionComponent>();
+			APlanet* Planet = Motion ? SpawnHandoverPlanet() : nullptr;
+			if (!TestNotNull(TEXT("handover"), Motion) || !TestNotNull(TEXT("planet"), Planet))
+			{
+				return;
+			}
+			const UCargoTypeDefinition* Express = MakeCargoType(DeliveryTags::CargoTypeExpress);
+			AddTypeEntry(DeliveryTags::CargoTypeFrozen).Delivered.Sound = MakeWave(false);
+			AddTypeEntry(DeliveryTags::CargoTypeExpress).Delivered.Sound = MakeWave(false);
+			Guard->Profile->Cargo.DeliveredAfterContactS = 0.f;
+			PublishShipArrival(Express);
+			PublishShipArrival(CargoType);
+			Motion->Play(*DeliveryTest::MakeSpinMotion(ECargoTravel::ToSurface), MakeCargoMesh(), Planet, Express->TypeId);
+			Ids.Reset();
+			RoundSfx->AdvanceCargoForTest(0.f);
+			TestEqual(TEXT("the cargo without a flight"), CountId(TEXT("CargoType.Frozen.Delivered")), 1);
+			TestEqual(TEXT("not the flying cargo"), CountId(TEXT("CargoType.Express.Delivered")), 0);
+			for (int32 Step = 0; Step < 40 && Motion->IsPlaying(); ++Step)
+			{
+				Motion->Advance(0.1f);
+				RoundSfx->AdvanceCargoForTest(0.f);
+			}
+			TestEqual(TEXT("the flying cargo at its landing"), CountId(TEXT("CargoType.Express.Delivered")), 1);
+			TestEqual(TEXT("the cargo without a flight once"), CountId(TEXT("CargoType.Frozen.Delivered")), 1);
+		});
+
+		It("hears no seed full grown cue from a looping wave", [this]()
+		{
+			Guard->Profile->Cargo.SeedFullGrown.Sound = MakeWave(true);
+			AddTypeEntry(DeliveryTags::CargoTypeNormal);
+			TestFalse(TEXT("looping"), Guard->Profile->HasSeedFullGrownCue(DeliveryTags::CargoTypeFrozen));
+		});
+
+		It("hears the seed full grown cue only when the carried type resolves to an entry", [this]()
+		{
+			Guard->Profile->Cargo.SeedFullGrown.Sound = MakeWave(false);
+			TestFalse(TEXT("no entry"), Guard->Profile->HasSeedFullGrownCue(DeliveryTags::CargoTypeFrozen));
+			AddTypeEntry(DeliveryTags::CargoTypeNormal);
+			TestTrue(TEXT("shared entry"), Guard->Profile->HasSeedFullGrownCue(DeliveryTags::CargoTypeFrozen));
+			TestFalse(TEXT("no cargo type"), Guard->Profile->HasSeedFullGrownCue(FGameplayTag()));
+			Guard->Profile->Cargo.SeedFullGrown.Sound = nullptr;
+			TestFalse(TEXT("empty slot"), Guard->Profile->HasSeedFullGrownCue(DeliveryTags::CargoTypeFrozen));
+		});
+
+		It("inherits missing slots from Normal while keeping the real cargo id", [this]()
+		{
+			AddTypeEntry(DeliveryTags::CargoTypeNormal).Pickup.Sound = MakeWave(false);
+			Fact(DeliveryTags::CargoPickedUp);
+			AddTypeEntry(DeliveryTags::CargoTypeFrozen);
+			Fact(DeliveryTags::CargoPickedUp);
+			ExpectIds(TEXT("shared pickup"), {TEXT("CargoType.Frozen.Pickup"), TEXT("CargoType.Frozen.Pickup")});
 		});
 
 		It("requests the general sound when the type's slot is empty", [this]()
@@ -665,6 +937,21 @@ void FSKKBSfxSpec::Define()
 			const FSKKBRulePhase Phase = SKKBCarryRules::FromRule(nullptr, 10.f);
 			TestTrue(TEXT("all false"), !Phase.bArming && !Phase.bWarning && !Phase.bFailed && Phase.WarningLeft01 == 0.f);
 		});
+
+		It("maps the seed rule to its count and readiness", [this]()
+		{
+			USeedRule* Rule = NewObject<USeedRule>(GetTransientPackage());
+			Rule->RequiredCargoCount = 2;
+			Rule->Begin();
+			Rule->NotifyCargoReceived();
+			FSKKBRulePhase Phase = SKKBCarryRules::FromRule(Rule, 10.f);
+			TestEqual(TEXT("one seed"), Phase.SeedCount, 1);
+			TestFalse(TEXT("growing"), Phase.bSeedReady);
+			Rule->NotifyCargoReceived();
+			Phase = SKKBCarryRules::FromRule(Rule, 10.f);
+			TestEqual(TEXT("two seeds"), Phase.SeedCount, 2);
+			TestTrue(TEXT("grown"), Phase.bSeedReady);
+		});
 	});
 
 	Describe("rule sounds", [this]()
@@ -681,6 +968,39 @@ void FSKKBSfxSpec::Define()
 			ExpectIds(TEXT("first sample"), {TEXT("CargoType.Frozen.CarryLoop on")});
 		});
 
+		It("adds food and express cues to failure and stops the leak on removal", [this]()
+		{
+			CargoType->TypeId = DeliveryTags::CargoTypeFood;
+			Fact(DeliveryTags::OrderRuleFailed);
+			StepCarry(MakePhase(false, false, 0.f, true), 0.f, DeliveryTags::CargoTypeFood);
+			StepCarry(MakePhase(false, false, 0.f, true), 0.f, DeliveryTags::CargoTypeFood);
+			StepCarry({}, 0.f, FGameplayTag());
+			CargoType->TypeId = DeliveryTags::CargoTypeExpress;
+			Fact(DeliveryTags::OrderRuleFailed);
+			ExpectIds(TEXT("special"), {TEXT("Order.RuleFailed"), TEXT("Cargo.FoodSpill"), TEXT("Cargo.FoodLeakLoop on"),
+				TEXT("Cargo.FoodLeakLoop off"), TEXT("Order.RuleFailed"), TEXT("Cargo.ExpressExpired")});
+		});
+
+		It("inherits every Normal sound for an empty Seed entry", [this]()
+		{
+			AddTypeEntry(DeliveryTags::CargoTypeSeed);
+			FSKKBCargoTypeSfx& Normal = AddTypeEntry(DeliveryTags::CargoTypeNormal);
+			Normal.Pickup.Sound = MakeWave(false);
+			Normal.CarryLoop.Sound = MakeWave(true);
+			Normal.RuleArmed.Sound = MakeWave(false);
+			Normal.WarningStart.Sound = MakeWave(false);
+			Normal.WarningTick.Sound = MakeWave(false);
+			Normal.WarningClear.Sound = MakeWave(false);
+			Normal.Failed.Sound = MakeWave(false);
+			Normal.Delivered.Sound = MakeWave(false);
+			Normal.Launched.Sound = MakeWave(false);
+			Normal.ShotFlightLoop.Sound = MakeWave(true);
+			Normal.ShotHit.Sound = MakeWave(false);
+			Normal.ShotMissed.Sound = MakeWave(false);
+			const auto Seed = Guard->Profile->ResolveCargoSounds(DeliveryTags::CargoTypeSeed);
+			TestTrue(TEXT("all twelve"), Seed.IsSet() && FSKKBCargoTypeSfx::StaticStruct()->CompareScriptStruct(&Normal, &Seed.GetValue(), 0));
+		});
+
 		It("requests the armed sound when arming ends, once", [this]()
 		{
 			StepCarry(MakePhase(true, false, 1.f, false), 0.1f);
@@ -695,7 +1015,7 @@ void FSKKBSfxSpec::Define()
 		It("does not request a warning start for a cargo first seen in its warning", [this]()
 		{
 			StepCarry(MakePhase(false, true, 1.f, false), 0.1f);
-			ExpectIds(TEXT("first sample"), {TEXT("CargoType.Frozen.CarryLoop on")});
+			ExpectIds(TEXT("first sample"), {TEXT("CargoType.Frozen.CarryLoop on"), TEXT("Cargo.FrozenFrostLoop on")});
 		});
 
 		It("requests the warning start on the edge, then ticks at the interval of the time left", [this]()
@@ -703,7 +1023,7 @@ void FSKKBSfxSpec::Define()
 			StepCarry(MakePhase(false, false, 1.f, false), 0.1f);
 			Ids.Reset();
 			StepCarry(MakePhase(false, true, 1.f, false), 0.25f);
-			ExpectIds(TEXT("start"), {TEXT("CargoType.Frozen.WarningStart")});
+			ExpectIds(TEXT("start"), {TEXT("Cargo.FrozenFrostLoop on"), TEXT("CargoType.Frozen.WarningStart")});
 			StepCarry(MakePhase(false, true, 1.f, false), 0.5f);
 			ExpectIds(TEXT("half of the long interval"), {});
 			StepCarry(MakePhase(false, true, 1.f, false), 0.5f);
@@ -730,7 +1050,7 @@ void FSKKBSfxSpec::Define()
 			StepCarry(MakePhase(false, true, 1.f, false), 0.1f);
 			Ids.Reset();
 			StepCarry(MakePhase(false, false, 1.f, false), 0.1f);
-			ExpectIds(TEXT("cleared"), {TEXT("CargoType.Frozen.WarningClear")});
+			ExpectIds(TEXT("cleared"), {TEXT("Cargo.FrozenFrostLoop off"), TEXT("CargoType.Frozen.WarningClear")});
 			StepCarry(MakePhase(false, false, 1.f, false), 0.1f);
 			ExpectIds(TEXT("once"), {});
 		});
@@ -741,7 +1061,7 @@ void FSKKBSfxSpec::Define()
 			StepCarry(MakePhase(false, true, 0.f, false), 0.1f);
 			Ids.Reset();
 			StepCarry(MakePhase(false, false, 0.f, true), 0.1f);
-			ExpectIds(TEXT("failed"), {TEXT("CargoType.Frozen.CarryLoop off")});
+			ExpectIds(TEXT("failed"), {TEXT("CargoType.Frozen.CarryLoop off"), TEXT("Cargo.FrozenFrostLoop off")});
 			StepCarry(MakePhase(false, false, 0.f, true), 5.f);
 			ExpectIds(TEXT("silent after"), {});
 		});
@@ -866,12 +1186,13 @@ void FSKKBSfxSpec::Define()
 
 			TestTrue(TEXT("opens with the pickup, the loop, the armed and the warning sound"),
 				Ids.Num() > 5 && Ids[1] == TEXT("CargoType.Frozen.Pickup") && Ids[2] == TEXT("CargoType.Frozen.CarryLoop on")
-					&& Ids[3] == TEXT("CargoType.Frozen.RuleArmed") && Ids[4] == TEXT("CargoType.Frozen.WarningStart"));
+					&& Ids[3] == TEXT("Cargo.FrozenFrostLoop on") && Ids[4] == TEXT("CargoType.Frozen.RuleArmed") && Ids[5] == TEXT("CargoType.Frozen.WarningStart"));
 			TestTrue(TEXT("at least three ticks"), CountId(TEXT("CargoType.Frozen.WarningTick")) >= 3);
 			TestEqual(TEXT("one type failure"), CountId(TEXT("CargoType.Frozen.Failed")), 1);
 			TestEqual(TEXT("one order failure"), CountId(TEXT("Order.RuleFailed")), 1);
 			TestEqual(TEXT("no clear"), CountId(TEXT("CargoType.Frozen.WarningClear")), 0);
-			TestTrue(TEXT("ends with the loop off"), Ids.Num() > 0 && Ids.Last() == TEXT("CargoType.Frozen.CarryLoop off"));
+			TestEqual(TEXT("carry stopped"), CountId(TEXT("CargoType.Frozen.CarryLoop off")), 1);
+			TestEqual(TEXT("frost stopped"), CountId(TEXT("Cargo.FrozenFrostLoop off")), 1);
 			Ids.Reset();
 		});
 	});
@@ -1363,17 +1684,17 @@ void FSKKBSfxSpec::Define()
 		{
 			WorldBoundaryMath::FBoundary Sphere;
 			Sphere.Extent = 1000.0;
-			TestEqual(TEXT("sphere inside"), USKKBShipSfxComponent::DistanceToBoundaryCm(Sphere, FVector(900.0, 0.0, 0.0)), 100.0);
-			TestEqual(TEXT("sphere beyond"), USKKBShipSfxComponent::DistanceToBoundaryCm(Sphere, FVector(1100.0, 0.0, 0.0)), -100.0);
+			TestEqual(TEXT("sphere inside"), WorldBoundaryMath::DistanceToBoundaryCm(Sphere, FVector(900.0, 0.0, 0.0)), 100.0);
+			TestEqual(TEXT("sphere beyond"), WorldBoundaryMath::DistanceToBoundaryCm(Sphere, FVector(1100.0, 0.0, 0.0)), -100.0);
 
 			WorldBoundaryMath::FBoundary Box = Sphere;
 			Box.Shape = EWorldBoundaryShape::Box;
-			TestEqual(TEXT("box"), USKKBShipSfxComponent::DistanceToBoundaryCm(Box, FVector(900.0, 200.0, -300.0)), 100.0);
+			TestEqual(TEXT("box"), WorldBoundaryMath::DistanceToBoundaryCm(Box, FVector(900.0, 200.0, -300.0)), 100.0);
 
 			WorldBoundaryMath::FBoundary Spheroid = Sphere;
 			Spheroid.Shape = EWorldBoundaryShape::Spheroid;
 			Spheroid.Height = 500.0;
-			TestEqual(TEXT("spheroid pole"), USKKBShipSfxComponent::DistanceToBoundaryCm(Spheroid, FVector(0.0, 0.0, 400.0)), 200.0);
+			TestEqual(TEXT("spheroid pole"), WorldBoundaryMath::DistanceToBoundaryCm(Spheroid, FVector(0.0, 0.0, 400.0)), 200.0);
 		});
 
 		It("requests the impact sound at the contact point", [this]()
@@ -1386,20 +1707,36 @@ void FSKKBSfxSpec::Define()
 		It("turns the warning loop on within the warning distance and off away from it", [this]()
 		{
 			SpawnShip();
+			Ship->GetBody()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Ship/SM_SKKBShipCollision.SM_SKKBShipCollision")));
 			AWorldBoundaryActor* Boundary = World->SpawnActor<AWorldBoundaryActor>();
 			Boundary->ExtentCm = 100000.f;
-			const double WarningCm = USKKBSfxProfile::Get().Contact.BoundaryWarningDistanceM * 100.0;
-			MoveShip(FVector(Boundary->ExtentCm - WarningCm * 2.0, 0.0, 0.0));
+			Boundary->DispatchBeginPlay();
+			const auto Sample = [this, Boundary](double ClearanceM)
+			{
+				MoveShip(FVector(Boundary->ExtentCm - ClearanceM * 100.0, 0.0, 0.0));
+				static_cast<AActor*>(Ship)->Tick(0.016f);
+				Sfx()->TickForTest();
+			};
+			Sample(300);
+			ExpectIds(TEXT("delivery route"), {TEXT("Ship.EngineLoop on"), TEXT("Ship.WindLoop on")});
+			Sample(160);
+			ExpectIds(TEXT("approaching"), {});
+			Sample(150);
+			ExpectIds(TEXT("enter"), {TEXT("Contact.BoundaryWarningLoop on")});
+			Sample(149);
+			Sample(160);
+			ExpectIds(TEXT("hysteresis"), {});
+			Sample(175);
+			ExpectIds(TEXT("exit"), {TEXT("Contact.BoundaryWarningLoop off")});
+			Sample(176);
+			ExpectIds(TEXT("safe"), {});
+			Sample(100);
+			ExpectIds(TEXT("re-enter"), {TEXT("Contact.BoundaryWarningLoop on")});
+			Ship->ResetToSpawn();
+			static_cast<AActor*>(Ship)->Tick(0.016f);
 			Sfx()->TickForTest();
-			ExpectIds(TEXT("far"), {TEXT("Ship.EngineLoop on"), TEXT("Ship.WindLoop on")});
-			MoveShip(FVector(Boundary->ExtentCm - WarningCm * 0.5, 0.0, 0.0));
-			Sfx()->TickForTest();
-			ExpectIds(TEXT("near"), {TEXT("Contact.BoundaryWarningLoop on")});
-			Sfx()->TickForTest();
-			ExpectIds(TEXT("still near"), {});
-			MoveShip(FVector::ZeroVector);
-			Sfx()->TickForTest();
-			ExpectIds(TEXT("away"), {TEXT("Contact.BoundaryWarningLoop off")});
+			ExpectIds(TEXT("reset"), {TEXT("Ship.EngineLoop off"), TEXT("Ship.WindLoop off"), TEXT("Contact.BoundaryWarningLoop off"),
+				TEXT("Ship.Reset"), TEXT("Ship.EngineLoop on"), TEXT("Ship.WindLoop on")});
 		});
 
 		It("makes no warning request in a level without a boundary", [this]()
@@ -1458,6 +1795,25 @@ void FSKKBSfxSpec::Define()
 			CargoType->TypeId = DeliveryTags::CargoTypeFrozen;
 		});
 
+		It("completes skipped shot cues once and discards cancelled cues", [this]()
+		{
+			FDeliveryFact Launch = MakeDeliveryFact(World, DeliveryTags::CargoLaunched, nullptr, FOrderId(), CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")));
+			Launch.ShotId = 12;
+			Events->Publish(Launch);
+			Events->Publish(Launch);
+			ExpectIds(TEXT("form once"), {TEXT("GateShot.BubbleForm")});
+			FCargoShot Cancelled = MakeShot();
+			Cancelled.ShotId = 12;
+			Shots()->OnShotCancelled.Broadcast(Cancelled);
+			PublishDelivered(EDestinationKind::ShipArrival);
+			ExpectIds(TEXT("no success"), {TEXT("Cargo.Delivered")});
+			Launch.ShotId++;
+			Events->Publish(Launch);
+			PublishDelivered(EDestinationKind::GateShot);
+			ExpectIds(TEXT("short flight"), {TEXT("GateShot.BubbleForm"), TEXT("Cargo.Delivered"),
+				TEXT("GateShot.BubblePop"), TEXT("GateShot.Capture"), TEXT("GateShot.Impact")});
+		});
+
 		It("requests the type's launch sound for a launched cargo, none without an entry", [this]()
 		{
 			Fact(DeliveryTags::CargoLaunched);
@@ -1467,11 +1823,25 @@ void FSKKBSfxSpec::Define()
 			ExpectIds(TEXT("entry"), {TEXT("CargoType.Frozen.Launched")});
 		});
 
+		It("delays each delivery after its contact by the real seconds that pass", [this]()
+		{
+			Guard->Profile->Cargo.DeliveredAfterContactS = 0.42f;
+			AddTypeEntry(DeliveryTags::CargoTypeFrozen);
+			PublishDelivered(EDestinationKind::GateShot);
+			ExpectIds(TEXT("hit first"), {TEXT("CargoType.Frozen.ShotHit"), TEXT("GateShot.Impact")});
+			RoundSfx->AdvanceCargoForTest(0.2f);
+			PublishDelivered(EDestinationKind::ShipArrival);
+			RoundSfx->AdvanceCargoForTest(0.22f);
+			ExpectIds(TEXT("gate"), {TEXT("Cargo.Delivered")});
+			RoundSfx->AdvanceCargoForTest(0.2f);
+			ExpectIds(TEXT("direct"), {TEXT("Cargo.Delivered")});
+		});
+
 		It("requests the hit sound with the delivery of a gate shot only", [this]()
 		{
 			AddTypeEntry(DeliveryTags::CargoTypeFrozen);
 			PublishDelivered(EDestinationKind::GateShot);
-			ExpectIds(TEXT("gate shot"), {TEXT("Cargo.Delivered"), TEXT("CargoType.Frozen.ShotHit")});
+			ExpectIds(TEXT("gate shot"), {TEXT("Cargo.Delivered"), TEXT("CargoType.Frozen.ShotHit"), TEXT("GateShot.Impact")});
 			PublishDelivered(EDestinationKind::ShipArrival);
 			ExpectIds(TEXT("ship arrival"), {TEXT("Cargo.Delivered")});
 		});
@@ -1521,6 +1891,71 @@ void FSKKBSfxSpec::Define()
 		It("reads no shot type while nothing flies", [this]()
 		{
 			TestFalse(TEXT("no shot"), RoundSfx->ReadFirstShotTypeForTest().IsValid());
+		});
+	});
+
+	Describe("gate shot timing", [this]()
+	{
+		It("pops the bubble after its time and captures once inside the closing window", [this]()
+		{
+			// The ship's hold hears pickups from the game state, so the round components live there.
+			AGameStateBase* GameState = World->SpawnActor<AGameStateBase>();
+			World->SetGameState(GameState);
+			RoundHolder = GameState;
+			Events = DeliveryTest::AddComponent<UDeliveryEventsComponent>(*RoundHolder);
+			UOrderBoardComponent* Board = DeliveryTest::AddComponent<UOrderBoardComponent>(*RoundHolder);
+			UDeliveryRouterComponent* Router = DeliveryTest::AddComponent<UDeliveryRouterComponent>(*RoundHolder);
+			DeliveryTest::AddComponent<UCargoShotComponent>(*RoundHolder);
+			RoundSfx = DeliveryTest::AddComponent<USKKBRoundSfxComponent>(*RoundHolder);
+			RoundHolder->DispatchBeginPlay();
+			SpawnShip();
+
+			const FDeliveryPlaceRef Target = DeliveryTest::MakePlace(TEXT("planet-0"));
+			UStellarSystemDefinition* Definition = NewObject<UStellarSystemDefinition>(World, Target.SystemId);
+			Definition->Orbits.AddDefaulted();
+			Definition->Planets.AddDefaulted_GetRef().PlanetClass = APlanet::StaticClass();
+			Definition->AssignMissingIds();
+			const FTransform Where(FVector(0.0, 0.0, -5000.0));
+			AStellarSystemActor* System = World->SpawnActorDeferred<AStellarSystemActor>(AStellarSystemActor::StaticClass(), Where);
+			System->Definition = Definition;
+			System->FinishSpawning(Where);
+
+			UCargoShotMotion* ShotMotion = NewObject<UCargoShotMotion>(GetTransientPackage());
+			ShotMotion->SpeedCmS = 1000000.f;
+			ShotMotion->MinDurationS = 1.f;
+			ShotMotion->MaxDurationS = 1.f;
+			ShotMotion->CaptureClosingS = 0.3f;
+			CargoType->TypeId = DeliveryTags::CargoTypeFrozen;
+			CargoType->SlotTag = DeliveryTags::CargoSlotSpecial;
+			CargoType->ShotMotion = ShotMotion;
+			const FOrderId Id = Board->Add(CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")), DeliveryTest::MakeGateShot(Target.SystemId, Target.PlanetId));
+			Board->TryPickup(Id, Ship);
+			Ids.Reset();
+			if (!TestTrue(TEXT("launched"), Router->ReportGatePass(Ship, FVector(5000.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0))))
+			{
+				return;
+			}
+			TestEqual(TEXT("bubble formed"), CountId(TEXT("GateShot.BubbleForm")), 1);
+			TestEqual(TEXT("no capture at launch"), CountId(TEXT("GateShot.Capture")), 0);
+
+			Shots()->Advance(0.5f);
+			RoundSfx->AdvanceShotsForTest(0.5);
+			TestEqual(TEXT("no pop half way"), CountId(TEXT("GateShot.BubblePop")), 0);
+			TestEqual(TEXT("no capture before the closing window"), CountId(TEXT("GateShot.Capture")), 0);
+
+			Shots()->Advance(0.3f);
+			RoundSfx->AdvanceShotsForTest(0.3);
+			TestEqual(TEXT("no pop before its time"), CountId(TEXT("GateShot.BubblePop")), 0);
+			TestEqual(TEXT("capture inside the closing window"), CountId(TEXT("GateShot.Capture")), 1);
+
+			RoundSfx->AdvanceShotsForTest(0.25);
+			TestEqual(TEXT("pop at its time"), CountId(TEXT("GateShot.BubblePop")), 1);
+			TestEqual(TEXT("one capture"), CountId(TEXT("GateShot.Capture")), 1);
+
+			Shots()->Advance(0.3f);
+			TestEqual(TEXT("impact"), CountId(TEXT("GateShot.Impact")), 1);
+			TestEqual(TEXT("one pop in all"), CountId(TEXT("GateShot.BubblePop")), 1);
+			TestEqual(TEXT("one capture in all"), CountId(TEXT("GateShot.Capture")), 1);
 		});
 	});
 
@@ -1607,11 +2042,11 @@ void FSKKBSfxSpec::Define()
 		const TArray<FString> WithoutTypeEntry = {TEXT("GateShot.GatePass"), TEXT("GateShot.GateFlash"), TEXT("Cargo.SiteEnter"), TEXT("Cargo.HoldFull"),
 			TEXT("Contact.BoundaryImpact"), TEXT("Cargo.HoldFull"), TEXT("Ship.EngineLoop on"), TEXT("Ship.WindLoop on"), TEXT("Contact.BoundaryWarningLoop on"),
 			TEXT("Cargo.AbsorbLoop on"), TEXT("Ship.EngineLoop off"), TEXT("Ship.WindLoop off"), TEXT("Contact.BoundaryWarningLoop off"),
-			TEXT("Cargo.AbsorbLoop off"), TEXT("Cargo.Delivered"), TEXT("Cargo.Received"), TEXT("Order.GuideTargetChanged")};
+			TEXT("Cargo.AbsorbLoop off"), TEXT("Cargo.Delivered"), TEXT("GateShot.Impact"), TEXT("Cargo.Received"), TEXT("Order.GuideTargetChanged")};
 		const TArray<FString> WithTypeEntry = {TEXT("GateShot.GatePass"), TEXT("GateShot.GateFlash"), TEXT("Cargo.SiteEnter"), TEXT("Cargo.HoldFull"),
 			TEXT("Contact.BoundaryImpact"), TEXT("Cargo.HoldFull"), TEXT("Ship.EngineLoop on"), TEXT("Ship.WindLoop on"), TEXT("Contact.BoundaryWarningLoop on"),
 			TEXT("Cargo.AbsorbLoop on"), TEXT("Ship.EngineLoop off"), TEXT("Ship.WindLoop off"), TEXT("Contact.BoundaryWarningLoop off"),
-			TEXT("Cargo.AbsorbLoop off"), TEXT("CargoType.Frozen.Launched"), TEXT("Cargo.Delivered"), TEXT("CargoType.Frozen.ShotHit"),
+			TEXT("Cargo.AbsorbLoop off"), TEXT("CargoType.Frozen.Launched"), TEXT("Cargo.Delivered"), TEXT("CargoType.Frozen.ShotHit"), TEXT("GateShot.Impact"),
 			TEXT("CargoType.Frozen.ShotMissed"), TEXT("CargoType.Frozen.ShotMissed"), TEXT("CargoType.Frozen.ShotFlightLoop on"),
 			TEXT("CargoType.Frozen.ShotFlightLoop off"), TEXT("Cargo.Received"), TEXT("Order.GuideTargetChanged")};
 
@@ -1787,6 +2222,30 @@ void FSKKBSfxSpec::Define()
 		};
 
 		BeforeEach([this]() { SpawnShip(); });
+
+		It("tracks charge edges, skipped levels, release priority and cancellation", [this]()
+		{
+			FSKKBShipLoopInput Input = ViewInput();
+			Input.bDrifting = true;
+			Sfx()->StepLoopsForTest(Input);
+			Ids.Reset();
+			Input.DriftCharge = 0.1f;
+			Sfx()->StepLoopsForTest(Input);
+			ExpectIds(TEXT("start"), {TEXT("Ship.DriftChargeStart"), TEXT("Ship.DriftChargeLoop on")});
+			Input.DriftCharge = 1.f;
+			Sfx()->StepLoopsForTest(Input);
+			Sfx()->StepLoopsForTest(Input);
+			ExpectIds(TEXT("max fallback"), {TEXT("Ship.DriftChargeLevelUp")});
+			Ship->OnDriftBoost.Broadcast(3);
+			Sfx()->StepLoopsForTest(Input);
+			ExpectIds(TEXT("release"), {TEXT("Ship.DriftBoost"), TEXT("Ship.DriftChargeLoop off")});
+			Guard->Profile->Ship.DriftChargeMax.Sound = MakeWave(false);
+			Sfx()->StepLoopsForTest(Input);
+			ExpectIds(TEXT("max"), {TEXT("Ship.DriftChargeStart"), TEXT("Ship.DriftChargeMax"), TEXT("Ship.DriftChargeLoop on")});
+			Input.DriftCharge = 0.f;
+			Sfx()->StepLoopsForTest(Input);
+			ExpectIds(TEXT("cancel"), {TEXT("Ship.DriftChargeEnd"), TEXT("Ship.DriftChargeLoop off")});
+		});
 
 		It("starts the engine and the wind loop on entering the gameplay view, once", [this]()
 		{
@@ -2308,6 +2767,8 @@ void FSKKBSfxSpec::Define()
 				{EHudSound::RoundIntroTitleSlamLand, TEXT("Hud.RoundIntroTitleSlamLand")},
 				{EHudSound::RoundEndTitleSlamStart, TEXT("Hud.RoundEndTitleSlamStart")},
 				{EHudSound::RoundEndTitleSlamLand, TEXT("Hud.RoundEndTitleSlamLand")},
+				{EHudSound::RoundEndCardLand, TEXT("Hud.RoundEndCardLand")},
+				{EHudSound::RoundEndStampLand, TEXT("Hud.RoundEndStampLand")},
 				{EHudSound::SettleGhostLand, TEXT("Hud.SettleGhostLand")},
 				{EHudSound::ToastShow, TEXT("Hud.ToastShow")},
 			};
@@ -2363,6 +2824,37 @@ void FSKKBSfxSpec::Define()
 			FSKKBHudSfx& Hud = Guard->Profile->Hud;
 			TestTrue(TEXT("round intro title"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::RoundIntroTitleSlamStart).Slot == &Hud.RoundIntroTitleSlamStart);
 			TestTrue(TEXT("round end title land"), &SKKBHudSfx::FindSlot(*Guard->Profile, EHudSound::RoundEndTitleSlamLand).Slot == &Hud.RoundEndTitleSlamLand);
+		});
+
+		It("counts only a one-shot wave as the cue that replaces the toast sound", [this]()
+		{
+			FSKKBSfx& Upgrade = Guard->Profile->Reward.Upgrade;
+			TestFalse(TEXT("empty"), Upgrade.CanPlayOneShot());
+			Upgrade.Sound = MakeWave(true);
+			TestFalse(TEXT("looping"), Upgrade.CanPlayOneShot());
+			Upgrade.Sound = MakeWave(false);
+			TestTrue(TEXT("one-shot"), Upgrade.CanPlayOneShot());
+		});
+	});
+
+	Describe("class defaults", [this]()
+	{
+		It("leaves the gameplay slots of the candidate sounds empty", [this]()
+		{
+			const USKKBSfxProfile* Profile = GetDefault<USKKBSfxProfile>();
+			TestTrue(TEXT("DriftChargeStart"), Profile->Ship.DriftChargeStart.Sound == nullptr);
+			TestTrue(TEXT("DriftChargeLoop"), Profile->Ship.DriftChargeLoop.Sound == nullptr);
+			TestTrue(TEXT("DriftChargeLevelUp"), Profile->Ship.DriftChargeLevelUp.Sound == nullptr);
+			TestTrue(TEXT("DriftChargeMax"), Profile->Ship.DriftChargeMax.Sound == nullptr);
+			TestTrue(TEXT("DriftChargeEnd"), Profile->Ship.DriftChargeEnd.Sound == nullptr);
+			TestTrue(TEXT("FoodSpill"), Profile->Cargo.FoodSpill.Sound == nullptr);
+			TestTrue(TEXT("FoodLeakLoop"), Profile->Cargo.FoodLeakLoop.Sound == nullptr);
+			TestTrue(TEXT("FrozenFrostLoop"), Profile->Cargo.FrozenFrostLoop.Sound == nullptr);
+			TestTrue(TEXT("ExpressExpired"), Profile->Cargo.ExpressExpired.Sound == nullptr);
+			TestTrue(TEXT("BubbleForm"), Profile->GateShot.BubbleForm.Sound == nullptr);
+			TestTrue(TEXT("BubblePop"), Profile->GateShot.BubblePop.Sound == nullptr);
+			TestTrue(TEXT("Capture"), Profile->GateShot.Capture.Sound == nullptr);
+			TestTrue(TEXT("Impact"), Profile->GateShot.Impact.Sound == nullptr);
 		});
 	});
 

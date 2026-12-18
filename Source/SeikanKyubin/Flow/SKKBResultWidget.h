@@ -74,4 +74,8 @@ private:
 	/** The subsystem whose OnPlayRecorded is bound to HandlePlayRecorded while bPendingRecordBound. */
 	TWeakObjectPtr<USKKBRecordSubsystem> PendingRecordSubsystem;
 	bool bPendingRecordBound = false;
+	bool bStampPlayed = false;
+	bool bStampReady = false;
+	void StampRecord(const FSKKBPlayRecord& Record);
+	void TryPlayStamp();
 };
