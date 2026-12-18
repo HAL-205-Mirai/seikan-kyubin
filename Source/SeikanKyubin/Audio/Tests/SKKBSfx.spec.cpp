@@ -15,9 +15,12 @@
 #include "Delivery/Orders/CargoTypeDefinition.h"
 #include "Delivery/Orders/MinSpeedRule.h"
 #include "Delivery/Orders/NoContactRule.h"
+#include "Delivery/Orders/SeedRule.h"
 #include "Delivery/Orders/TimeLimitRule.h"
+#include "Delivery/Presentation/CargoShotMotion.h"
 #include "Delivery/Round/CargoShotComponent.h"
 #include "Delivery/Round/DeliveryEventsComponent.h"
+#include "Delivery/Round/DeliveryRouterComponent.h"
 #include "Delivery/Round/DeliveryTags.h"
 #include "Delivery/Round/OrderBoardComponent.h"
 #include "Delivery/Round/OrderRuleComponent.h"
@@ -33,6 +36,7 @@
 #include "FlightControlParams.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/DefaultPawn.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PawnMovementComponent.h"
 #include "GameRound/GameRoundClockComponent.h"
 #include "HAL/IConsoleManager.h"
@@ -933,6 +937,21 @@ void FSKKBSfxSpec::Define()
 			const FSKKBRulePhase Phase = SKKBCarryRules::FromRule(nullptr, 10.f);
 			TestTrue(TEXT("all false"), !Phase.bArming && !Phase.bWarning && !Phase.bFailed && Phase.WarningLeft01 == 0.f);
 		});
+
+		It("maps the seed rule to its count and readiness", [this]()
+		{
+			USeedRule* Rule = NewObject<USeedRule>(GetTransientPackage());
+			Rule->RequiredCargoCount = 2;
+			Rule->Begin();
+			Rule->NotifyCargoReceived();
+			FSKKBRulePhase Phase = SKKBCarryRules::FromRule(Rule, 10.f);
+			TestEqual(TEXT("one seed"), Phase.SeedCount, 1);
+			TestFalse(TEXT("growing"), Phase.bSeedReady);
+			Rule->NotifyCargoReceived();
+			Phase = SKKBCarryRules::FromRule(Rule, 10.f);
+			TestEqual(TEXT("two seeds"), Phase.SeedCount, 2);
+			TestTrue(TEXT("grown"), Phase.bSeedReady);
+		});
 	});
 
 	Describe("rule sounds", [this]()
@@ -1804,7 +1823,7 @@ void FSKKBSfxSpec::Define()
 			ExpectIds(TEXT("entry"), {TEXT("CargoType.Frozen.Launched")});
 		});
 
-		It("delays delivery after contact without advancing during pause", [this]()
+		It("delays each delivery after its contact by the real seconds that pass", [this]()
 		{
 			Guard->Profile->Cargo.DeliveredAfterContactS = 0.42f;
 			AddTypeEntry(DeliveryTags::CargoTypeFrozen);
@@ -1812,8 +1831,6 @@ void FSKKBSfxSpec::Define()
 			ExpectIds(TEXT("hit first"), {TEXT("CargoType.Frozen.ShotHit"), TEXT("GateShot.Impact")});
 			RoundSfx->AdvanceCargoForTest(0.2f);
 			PublishDelivered(EDestinationKind::ShipArrival);
-			RoundSfx->AdvanceCargoForTest(0.f);
-			ExpectIds(TEXT("paused"), {});
 			RoundSfx->AdvanceCargoForTest(0.22f);
 			ExpectIds(TEXT("gate"), {TEXT("Cargo.Delivered")});
 			RoundSfx->AdvanceCargoForTest(0.2f);
@@ -1874,6 +1891,71 @@ void FSKKBSfxSpec::Define()
 		It("reads no shot type while nothing flies", [this]()
 		{
 			TestFalse(TEXT("no shot"), RoundSfx->ReadFirstShotTypeForTest().IsValid());
+		});
+	});
+
+	Describe("gate shot timing", [this]()
+	{
+		It("pops the bubble after its time and captures once inside the closing window", [this]()
+		{
+			// The ship's hold hears pickups from the game state, so the round components live there.
+			AGameStateBase* GameState = World->SpawnActor<AGameStateBase>();
+			World->SetGameState(GameState);
+			RoundHolder = GameState;
+			Events = DeliveryTest::AddComponent<UDeliveryEventsComponent>(*RoundHolder);
+			UOrderBoardComponent* Board = DeliveryTest::AddComponent<UOrderBoardComponent>(*RoundHolder);
+			UDeliveryRouterComponent* Router = DeliveryTest::AddComponent<UDeliveryRouterComponent>(*RoundHolder);
+			DeliveryTest::AddComponent<UCargoShotComponent>(*RoundHolder);
+			RoundSfx = DeliveryTest::AddComponent<USKKBRoundSfxComponent>(*RoundHolder);
+			RoundHolder->DispatchBeginPlay();
+			SpawnShip();
+
+			const FDeliveryPlaceRef Target = DeliveryTest::MakePlace(TEXT("planet-0"));
+			UStellarSystemDefinition* Definition = NewObject<UStellarSystemDefinition>(World, Target.SystemId);
+			Definition->Orbits.AddDefaulted();
+			Definition->Planets.AddDefaulted_GetRef().PlanetClass = APlanet::StaticClass();
+			Definition->AssignMissingIds();
+			const FTransform Where(FVector(0.0, 0.0, -5000.0));
+			AStellarSystemActor* System = World->SpawnActorDeferred<AStellarSystemActor>(AStellarSystemActor::StaticClass(), Where);
+			System->Definition = Definition;
+			System->FinishSpawning(Where);
+
+			UCargoShotMotion* ShotMotion = NewObject<UCargoShotMotion>(GetTransientPackage());
+			ShotMotion->SpeedCmS = 1000000.f;
+			ShotMotion->MinDurationS = 1.f;
+			ShotMotion->MaxDurationS = 1.f;
+			ShotMotion->CaptureClosingS = 0.3f;
+			CargoType->TypeId = DeliveryTags::CargoTypeFrozen;
+			CargoType->SlotTag = DeliveryTags::CargoSlotSpecial;
+			CargoType->ShotMotion = ShotMotion;
+			const FOrderId Id = Board->Add(CargoType, DeliveryTest::MakePlace(TEXT("PlanetA")), DeliveryTest::MakeGateShot(Target.SystemId, Target.PlanetId));
+			Board->TryPickup(Id, Ship);
+			Ids.Reset();
+			if (!TestTrue(TEXT("launched"), Router->ReportGatePass(Ship, FVector(5000.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0))))
+			{
+				return;
+			}
+			TestEqual(TEXT("bubble formed"), CountId(TEXT("GateShot.BubbleForm")), 1);
+			TestEqual(TEXT("no capture at launch"), CountId(TEXT("GateShot.Capture")), 0);
+
+			Shots()->Advance(0.5f);
+			RoundSfx->AdvanceShotsForTest(0.5);
+			TestEqual(TEXT("no pop half way"), CountId(TEXT("GateShot.BubblePop")), 0);
+			TestEqual(TEXT("no capture before the closing window"), CountId(TEXT("GateShot.Capture")), 0);
+
+			Shots()->Advance(0.3f);
+			RoundSfx->AdvanceShotsForTest(0.3);
+			TestEqual(TEXT("no pop before its time"), CountId(TEXT("GateShot.BubblePop")), 0);
+			TestEqual(TEXT("capture inside the closing window"), CountId(TEXT("GateShot.Capture")), 1);
+
+			RoundSfx->AdvanceShotsForTest(0.25);
+			TestEqual(TEXT("pop at its time"), CountId(TEXT("GateShot.BubblePop")), 1);
+			TestEqual(TEXT("one capture"), CountId(TEXT("GateShot.Capture")), 1);
+
+			Shots()->Advance(0.3f);
+			TestEqual(TEXT("impact"), CountId(TEXT("GateShot.Impact")), 1);
+			TestEqual(TEXT("one pop in all"), CountId(TEXT("GateShot.BubblePop")), 1);
+			TestEqual(TEXT("one capture in all"), CountId(TEXT("GateShot.Capture")), 1);
 		});
 	});
 
@@ -2752,6 +2834,27 @@ void FSKKBSfxSpec::Define()
 			TestFalse(TEXT("looping"), Upgrade.CanPlayOneShot());
 			Upgrade.Sound = MakeWave(false);
 			TestTrue(TEXT("one-shot"), Upgrade.CanPlayOneShot());
+		});
+	});
+
+	Describe("class defaults", [this]()
+	{
+		It("leaves the gameplay slots of the candidate sounds empty", [this]()
+		{
+			const USKKBSfxProfile* Profile = GetDefault<USKKBSfxProfile>();
+			TestTrue(TEXT("DriftChargeStart"), Profile->Ship.DriftChargeStart.Sound == nullptr);
+			TestTrue(TEXT("DriftChargeLoop"), Profile->Ship.DriftChargeLoop.Sound == nullptr);
+			TestTrue(TEXT("DriftChargeLevelUp"), Profile->Ship.DriftChargeLevelUp.Sound == nullptr);
+			TestTrue(TEXT("DriftChargeMax"), Profile->Ship.DriftChargeMax.Sound == nullptr);
+			TestTrue(TEXT("DriftChargeEnd"), Profile->Ship.DriftChargeEnd.Sound == nullptr);
+			TestTrue(TEXT("FoodSpill"), Profile->Cargo.FoodSpill.Sound == nullptr);
+			TestTrue(TEXT("FoodLeakLoop"), Profile->Cargo.FoodLeakLoop.Sound == nullptr);
+			TestTrue(TEXT("FrozenFrostLoop"), Profile->Cargo.FrozenFrostLoop.Sound == nullptr);
+			TestTrue(TEXT("ExpressExpired"), Profile->Cargo.ExpressExpired.Sound == nullptr);
+			TestTrue(TEXT("BubbleForm"), Profile->GateShot.BubbleForm.Sound == nullptr);
+			TestTrue(TEXT("BubblePop"), Profile->GateShot.BubblePop.Sound == nullptr);
+			TestTrue(TEXT("Capture"), Profile->GateShot.Capture.Sound == nullptr);
+			TestTrue(TEXT("Impact"), Profile->GateShot.Impact.Sound == nullptr);
 		});
 	});
 

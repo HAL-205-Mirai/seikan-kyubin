@@ -76,6 +76,7 @@ public:
 
 #if WITH_DEV_AUTOMATION_TESTS
 	void AdvanceCargoForTest(float Seconds) { AdvanceCargo(Seconds); }
+	void AdvanceShotsForTest(double RealSeconds) { AdvanceShots(RealSeconds); }
 	void StepRoundForTest(const FSKKBRoundInput& Input) { StepRound(Input); }
 	FSKKBRoundInput ReadRoundForTest(bool bInGameplayView, const APawn* Ship) const { return ReadRound(bInGameplayView, Ship); }
 	void StepCarryForTest(const FSKKBCarryInput& Input, float DeltaTime) { StepCarry(Input, DeltaTime); }

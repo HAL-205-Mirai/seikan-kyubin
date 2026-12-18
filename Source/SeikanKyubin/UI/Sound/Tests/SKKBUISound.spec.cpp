@@ -1,6 +1,5 @@
 #include "Misc/AutomationTest.h"
 
-#include "Audio/SKKBSfxProfile.h"
 #include "Misc/DataValidation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundWave.h"
@@ -20,20 +19,6 @@ void FSKKBUISoundSpec::Define()
 		{
 			TestEqual(TEXT("event count"), StaticEnum<ESKKBUISound>()->NumEnums() - 1, 13);
 			TestEqual(TEXT("legacy ordinal"), static_cast<int32>(ESKKBUISound::RecordStamp), 7);
-			const USKKBSfxProfile* Profile = GetDefault<USKKBSfxProfile>();
-			TestTrue(TEXT("DriftChargeStart"), Profile->Ship.DriftChargeStart.Sound == nullptr);
-			TestTrue(TEXT("DriftChargeLoop"), Profile->Ship.DriftChargeLoop.Sound == nullptr);
-			TestTrue(TEXT("DriftChargeLevelUp"), Profile->Ship.DriftChargeLevelUp.Sound == nullptr);
-			TestTrue(TEXT("DriftChargeMax"), Profile->Ship.DriftChargeMax.Sound == nullptr);
-			TestTrue(TEXT("DriftChargeEnd"), Profile->Ship.DriftChargeEnd.Sound == nullptr);
-			TestTrue(TEXT("FoodSpill"), Profile->Cargo.FoodSpill.Sound == nullptr);
-			TestTrue(TEXT("FoodLeakLoop"), Profile->Cargo.FoodLeakLoop.Sound == nullptr);
-			TestTrue(TEXT("FrozenFrostLoop"), Profile->Cargo.FrozenFrostLoop.Sound == nullptr);
-			TestTrue(TEXT("ExpressExpired"), Profile->Cargo.ExpressExpired.Sound == nullptr);
-			TestTrue(TEXT("BubbleForm"), Profile->GateShot.BubbleForm.Sound == nullptr);
-			TestTrue(TEXT("BubblePop"), Profile->GateShot.BubblePop.Sound == nullptr);
-			TestTrue(TEXT("Capture"), Profile->GateShot.Capture.Sound == nullptr);
-			TestTrue(TEXT("Impact"), Profile->GateShot.Impact.Sound == nullptr);
 		});
 
 		It("plays no looping wave in any slot", [this]()
