@@ -49,6 +49,9 @@ public:
 	const UInputAction* GetPauseAction() const { return PauseAction; }
 	const UInputMappingContext* GetGlobalContext() const { return GlobalContext; }
 
+	/** True without a running flow, or when the flow shows the round view, does not transition and the round clock has not ended. */
+	bool IsRoundOnScreen() const;
+
 	/**
 	 * IA_Aim is held (right mouse, LT): the HUD shows aiming, the view narrows to AimFOVDeg, the chase camera loses its
 	 * inertia, its framing is held, and a cargo launch aims at the camera's centre.
@@ -97,9 +100,6 @@ protected:
 
 private:
 	void TogglePauseMenu();
-
-	/** True without a running flow, or when the flow shows the round and does not transition. */
-	bool IsRoundOnScreen() const;
 
 	bool bAimHeld = false;
 

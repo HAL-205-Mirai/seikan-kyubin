@@ -10,6 +10,7 @@
 #include "Flight/Input/FlightInputSettings.h"
 #include "Flight/Graphics/FlightGraphicsSettings.h"
 #include "Flight/UI/PauseMenuWidget.h"
+#include "GameRound/GameRoundClockComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Ship/SKKBShipPawn.h"
@@ -154,7 +155,16 @@ bool ASKKBPlayerController::IsRoundOnScreen() const
 	const UWorld* World = GetWorld();
 	const ASKKBGameState* GameState = World ? World->GetGameState<ASKKBGameState>() : nullptr;
 	const AViewFlowDirector* Director = GameState ? GameState->GetRunningFlowDirector() : nullptr;
-	return !Director || (!Director->IsTransitioning() && Director->GetCurrentView() == GameplayView);
+	if (!Director)
+	{
+		return true;
+	}
+	if (Director->IsTransitioning() || Director->GetCurrentView() != GameplayView)
+	{
+		return false;
+	}
+	const UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+	return !RoundClock || !RoundClock->HasEnded();
 }
 
 void ASKKBPlayerController::OpenPauseMenu()

@@ -3,12 +3,17 @@
 #include "EnhancedActionKeyMapping.h"
 #include "Engine/World.h"
 #include "Flight/Game/SKKBPlayerController.h"
+#include "Flight/Game/SKKBGameState.h"
 #include "FlightShipPawn.h"
+#include "GameRound/GameRoundClockComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/UnrealType.h"
+#include "ViewFlowAsset.h"
+#include "ViewFlowDirector.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -131,6 +136,65 @@ void FSKKBPlayerControllerSpec::Define()
 		TestFalse(TEXT("aim released"), Controller->IsAimHeld());
 		TestFalse(TEXT("override cleared"), Ship->GetFOVOverride(FOVDeg));
 		TestFalse(TEXT("framing released"), Ship->IsCameraFramingHeld());
+	});
+
+	It("blocks the pause menu once the round clock has ended", [this]()
+	{
+		IConsoleVariable* BootToStart = IConsoleManager::Get().FindConsoleVariable(TEXT("viewflow.BootToStart"));
+		if (!TestNotNull(TEXT("viewflow.BootToStart"), BootToStart))
+		{
+			return;
+		}
+		const int32 BootToStartBefore = BootToStart->GetInt();
+		BootToStart->Set(1, ECVF_SetByCode);
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+		if (!TestNotNull(TEXT("world"), World))
+		{
+			BootToStart->Set(BootToStartBefore, ECVF_SetByCode);
+			return;
+		}
+		ON_SCOPE_EXIT
+		{
+			BootToStart->Set(BootToStartBefore, ECVF_SetByCode);
+			World->DestroyWorld(false);
+		};
+		World->InitializeActorsForPlay(FURL());
+		AViewFlowDirector* Director = World->SpawnActor<AViewFlowDirector>(AViewFlowDirector::StaticClass(), FTransform::Identity);
+		if (!TestNotNull(TEXT("director"), Director))
+		{
+			return;
+		}
+		Director->Flow = NewObject<UViewFlowAsset>(Director);
+		FViewFlowView& Gameplay = Director->Flow->Views.AddDefaulted_GetRef();
+		Gameplay.Id = TEXT("gameplay");
+		Gameplay.NextView = TEXT("ending");
+		Director->Flow->Views.AddDefaulted_GetRef().Id = TEXT("ending");
+		ASKKBGameState* GameState = World->SpawnActor<ASKKBGameState>(ASKKBGameState::StaticClass(), FTransform::Identity);
+		if (!TestNotNull(TEXT("game state"), GameState))
+		{
+			return;
+		}
+		World->SetGameState(GameState);
+		GameState->DispatchBeginPlay();
+		Director->Snap(TEXT("gameplay"));
+		ASKKBPlayerController* Controller = World->SpawnActor<ASKKBPlayerController>();
+		if (!TestNotNull(TEXT("controller"), Controller))
+		{
+			return;
+		}
+
+		TestTrue(TEXT("pause allowed before the round"), Controller->IsRoundOnScreen());
+		UGameRoundClockComponent* RoundClock = GameState->GetGameRoundClock();
+		if (TestNotNull(TEXT("round clock"), RoundClock))
+		{
+			RoundClock->BeginRoundForTest(true, 0.f);
+			TestTrue(TEXT("pause allowed while the clock runs"), Controller->IsRoundOnScreen());
+			RoundClock->AdvanceForTest(RoundClock->GetRoundDurationS() + 0.1f);
+			TestTrue(TEXT("the clock ended"), RoundClock->HasEnded());
+			TestFalse(TEXT("pause blocked after the clock ended"), Controller->IsRoundOnScreen());
+			GameState->ResetRound();
+			TestTrue(TEXT("pause allowed after the reset"), Controller->IsRoundOnScreen());
+		}
 	});
 
 	It("does not open the menu without a menu class", [this]()
