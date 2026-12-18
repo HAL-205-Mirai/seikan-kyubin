@@ -65,6 +65,10 @@ void ASKKBPlayerController::BeginPlay()
 			Audio->EnsureApplied();
 		}
 	}
+	if (UFlightInputSettings* InputSettings = GetFlightInputSettings())
+	{
+		InputSettings->EnsureApplied();
+	}
 	if (!PauseAction || !GlobalContext)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("%s: PauseAction or GlobalContext is not assigned (see BP_SKKBPlayerController); the pause menu cannot be opened."), *GetName());

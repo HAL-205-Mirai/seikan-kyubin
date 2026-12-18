@@ -16,12 +16,15 @@ namespace
 void UFlightInputSettings::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	Collection.InitializeDependency<UFlightPlayerSettings>();
 	bPersistent = true;
 	const UFlightSettingsSave* Saved = UGameplayStatics::DoesSaveGameExist(SaveSlot, SaveUserIndex)
 		? Cast<UFlightSettingsSave>(UGameplayStatics::LoadGameFromSlot(SaveSlot, SaveUserIndex))
 		: nullptr;
 	ReadFrom(Saved);
+}
+
+void UFlightInputSettings::EnsureApplied() const
+{
 	ApplyInvertPitch();
 	ApplyStickSensitivity();
 }

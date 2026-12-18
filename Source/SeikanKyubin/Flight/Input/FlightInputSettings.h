@@ -20,8 +20,11 @@ public:
 	static constexpr int32 MaxStickSensitivity = 10;
 	static constexpr int32 DefaultStickSensitivity = 5;
 
-	/** Loads the saved settings and applies them. */
+	/** Loads the saved settings; the game's player controller applies them with EnsureApplied. */
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
+	/** Applies the saved inversion and stick sensitivity to the flight player settings after the game's controller starts. */
+	void EnsureApplied() const;
 
 	/** False: stick forward raises the nose. True: stick forward lowers it. */
 	UFUNCTION(BlueprintPure, Category = "Flight|Settings")
