@@ -26,12 +26,66 @@ namespace
 		return Rate > 0.0 ? 1.0 - FMath::Exp(-Rate * Dt) : 1.0;
 	}
 
-	FVector StepChaseLeadRate(const FVector& Lead, const FVector& Previous, const FVector& Heading, double Dt, const FFlightControlParams& C)
+	/** The heading's turn rate over the step, rad/s; false when it turned faster than a ship can (a contact or a flip). */
+	bool SampleChaseHeadingRate(const FVector& Previous, const FVector& Heading, double Dt, FVector& OutRate)
 	{
-		if ((Previous | Heading) < FMath::Cos(FMath::Min(ChaseMaxHeadingRateRadS * Dt, PI))) return Lead;
-		const FVector Rate = (Previous ^ Heading) / Dt;
+		if ((Previous | Heading) < FMath::Cos(FMath::Min(ChaseMaxHeadingRateRadS * Dt, PI))) return false;
+		OutRate = (Previous ^ Heading) / Dt;
+		return true;
+	}
+
+	FVector EaseChaseLeadRate(const FVector& Lead, const FVector& Rate, double Dt, const FFlightControlParams& C)
+	{
 		const double EaseRate = Rate.SizeSquared() > Lead.SizeSquared() ? C.CameraLookAheadBuildRate : C.CameraLookAheadReleaseRate;
 		return FMath::Lerp(Lead, Rate, EaseAlpha(FMath::Max(EaseRate, 0.0), Dt));
+	}
+
+	FVector StepChaseLeadRate(const FVector& Lead, const FVector& Previous, const FVector& Heading, double Dt, const FFlightControlParams& C)
+	{
+		FVector Rate;
+		return SampleChaseHeadingRate(Previous, Heading, Dt, Rate) ? EaseChaseLeadRate(Lead, Rate, Dt, C) : Lead;
+	}
+
+	/**
+	 * Bounds the rate along the nose's world-yaw axis by the drift's full-slide arc rate: a lead already into the
+	 * drift never drops below the smaller of itself and the arc, and the rate never rises above the larger. The pitch
+	 * component is left as it is.
+	 */
+	FVector BoundChaseDriftLead(const FVector& Rate, const FVector& Lead, const FVector& Nose, double ArcDegS)
+	{
+		if (!FMath::IsFinite(ArcDegS) || ArcDegS == 0.0) return Rate;
+		const FVector ZPerp = FVector::UpVector - (FVector::UpVector | Nose) * Nose;
+		const double ZLen = ZPerp.Size();
+		if (ZLen <= UE_DOUBLE_KINDA_SMALL_NUMBER) return Rate;
+		const FVector Axis = ZPerp / ZLen * (ArcDegS > 0.0 ? 1.0 : -1.0);
+		const double Arc = FMath::DegreesToRadians(FMath::Abs(ArcDegS)) * ZLen;
+		const double LeadAlong = Lead | Axis;
+		const double RateAlong = Rate | Axis;
+		double Bounded = FMath::Min(RateAlong, FMath::Max(LeadAlong, Arc));
+		if (LeadAlong > 0.0) Bounded = FMath::Max(Bounded, FMath::Min(LeadAlong, Arc));
+		return Rate + (Bounded - RateAlong) * Axis;
+	}
+
+	/**
+	 * The slower of the nose's and the velocity's turns: a drift's slide building turns the nose alone and ending turns
+	 * the velocity alone, so neither shows here. Opposite turns give none; a sample that jumped gives way to the other.
+	 * With both samples valid the drift's arc bounds the slower rate (BoundChaseDriftLead).
+	 */
+	FVector StepChaseSlowerLeadRate(const FVector& Lead, const FVector& PreviousNose, const FVector& Nose,
+		const FVector& PreviousVelocity, const FVector& Velocity, double ArcDegS, double Dt, const FFlightControlParams& C)
+	{
+		FVector NoseRate, VelocityRate;
+		const bool bNose = SampleChaseHeadingRate(PreviousNose, Nose, Dt, NoseRate);
+		const bool bVelocity = SampleChaseHeadingRate(PreviousVelocity, Velocity, Dt, VelocityRate);
+		if (!bNose && !bVelocity) return Lead;
+		FVector Rate = bNose ? NoseRate : VelocityRate;
+		if (bNose && bVelocity)
+		{
+			Rate = (NoseRate | VelocityRate) <= 0.0 ? FVector::ZeroVector
+				: NoseRate.SizeSquared() <= VelocityRate.SizeSquared() ? NoseRate : VelocityRate;
+			Rate = BoundChaseDriftLead(Rate, Lead, Nose, ArcDegS);
+		}
+		return EaseChaseLeadRate(Lead, Rate, Dt, C);
 	}
 
 	/**
@@ -192,29 +246,37 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 		View = Boom.Vector();
 	}
 	const FVector ToShip = View.GetSafeNormal();
-	const bool bFromVelocity = C.bCameraLookAheadFromVelocity && ShipVelocityCmS.SizeSquared() >= FMath::Square(ChaseVelocityHeadingThresholdCmS);
-	const FVector Heading = bFromVelocity ? ShipVelocityCmS.GetSafeNormal() : Nose.GetSafeNormal();
+	// With the slower heading above 2 m/s the source is both headings together; the nose alone under 2 m/s. A change
+	// of source (nose, velocity, or both headings) is a switch: release toward zero and reseed the history.
+	const bool bVelocityHeading = ShipVelocityCmS.SizeSquared() >= FMath::Square(ChaseVelocityHeadingThresholdCmS);
+	const bool bSlower = C.bCameraLookAheadSlowerHeading;
+	const bool bFromVelocity = (bSlower || C.bCameraLookAheadFromVelocity) && bVelocityHeading;
+	const bool bBothHeadings = bSlower && bFromVelocity;
+	const FVector NoseHeading = Nose.GetSafeNormal();
+	const FVector VelocityHeading = bVelocityHeading ? ShipVelocityCmS.GetSafeNormal() : NoseHeading;
+	const FVector Heading = bFromVelocity && !bSlower ? VelocityHeading : NoseHeading;
 	if (bSnapNow) LeadRate = FVector::ZeroVector;
 	else if (Dt > 0.f)
 	{
-		LeadRate = bFromVelocity == bPreviousHeadingFromVelocity
-			? StepChaseLeadRate(LeadRate, PreviousHeading, Heading, Dt, C)
-			: FMath::Lerp(LeadRate, FVector::ZeroVector, EaseAlpha(FMath::Max<double>(C.CameraLookAheadReleaseRate, 0.0), Dt));
+		if (bFromVelocity != bPreviousHeadingFromVelocity || bBothHeadings != bPreviousHeadingSlower)
+		{
+			LeadRate = FMath::Lerp(LeadRate, FVector::ZeroVector, EaseAlpha(FMath::Max<double>(C.CameraLookAheadReleaseRate, 0.0), Dt));
+		}
+		else if (bBothHeadings)
+		{
+			LeadRate = StepChaseSlowerLeadRate(LeadRate, PreviousHeading, Heading, PreviousVelocityHeading, VelocityHeading,
+				DriftArcRateDegS, Dt, C);
+		}
+		else LeadRate = StepChaseLeadRate(LeadRate, PreviousHeading, Heading, Dt, C);
 	}
 	if (bEffective)
 	{
 		PreviousHeading = Heading;
+		PreviousVelocityHeading = VelocityHeading;
 		bPreviousHeadingFromVelocity = bFromVelocity;
+		bPreviousHeadingSlower = bBothHeadings;
 	}
-	FVector Target = ToShip;
-	const double LeadSpeed = LeadRate.Size();
-	if (C.CameraLookAheadSec > 0.f && LeadSpeed > UE_DOUBLE_SMALL_NUMBER)
-	{
-		const double Angle = FMath::Min(LeadSpeed * C.CameraLookAheadSec,
-			FMath::DegreesToRadians(FMath::Max<double>(C.CameraLookMaxOffsetDeg, 0.0)));
-		Target = FQuat(LeadRate / LeadSpeed, Angle).RotateVector(ToShip);
-	}
-	UpdateLook(ToShip, Target, Dt, bSnapNow, C);
+	UpdateLook(ToShip, Dt, bSnapNow, C);
 	// Leading is the trail mirrored across the line to the ship: as far ahead of the turn as the trail is behind it.
 	const FVector Shown = C.bCameraLookLeads && C.CameraLookAheadSec <= 0.f
 		? (ToShip * (2.0 * (LookDirection | ToShip)) - LookDirection).GetSafeNormal()
@@ -246,12 +308,28 @@ FQuat FFlightChaseCamera::Update(const FVector& ShipCm, const FVector& Nose, con
 		Frame = FRotator(FMath::Clamp(ViewPitchDeg + LookDownDeg, -MaxBoomPitchDeg, MaxBoomPitchDeg),
 			FMath::RadiansToDegrees(FMath::Atan2(ViewDir.Y, ViewDir.X)), 0.0);
 	}
+	// The drift's slide: the camera trails the ship's sideways speed along the nose's level right, the way the spring
+	// arm's world lag shows a drift, and the view keeps its aim, so the ship slides out across a steady background. The
+	// speed is capped at the drift's top speed (the larger of DriftHoldSpeed and DriftMaxSpeed, since the drift's own
+	// speed lerps between them), so a boosted drift or one entered from a faster glide shows at most the slide of a
+	// drift at that speed. It is gated on the healthy drift's side (DriftSide), not on the arc rate; grip loss and a
+	// broken slide stop it on purpose, so a contact's bounce does not show as a slide.
+	const FVector SlideAxis = (FVector::UpVector ^ Nose).GetSafeNormal();
+	const bool bSlideShown = DriftSide != 0 && !bInertiaBlocked;
+	const double DriftSlideTopSpeedMs = FMath::Max<double>(FMath::Max(C.DriftHoldSpeed, C.DriftMaxSpeed), 0.0);
+	const double SlideCapCmS = DriftSlideTopSpeedMs * FlightCoreMath::CmPerMeter;
+	const double SlideTarget = bSlideShown && !SlideAxis.IsZero()
+		? -(ShipVelocityCmS.GetSafeNormal() | SlideAxis) * FMath::Min<double>(ShipVelocityCmS.Size(), SlideCapCmS)
+			* FMath::Max<double>(C.CameraDriftSlideLagSec, 0.0)
+		: 0.0;
+	if (bSnapNow) DriftSlideOffsetCm = SlideTarget;
+	else if (Dt > 0.f) DriftSlideOffsetCm += (SlideTarget - DriftSlideOffsetCm) * EaseAlpha(LagSpeed, Dt);
 	const FQuat Turn = FreeLookTurn(Frame, FreeLook);
-	CameraLocationCm = ShipCm + Turn.RotateVector(LocationCm - ShipCm);
+	CameraLocationCm = ShipCm + Turn.RotateVector(LocationCm + SlideAxis * DriftSlideOffsetCm - ShipCm);
 	return Turn * Look * FRotator(TiltDeg, 0.0, 0.0).Quaternion();
 }
 
-void FFlightChaseCamera::UpdateLook(const FVector& ToShip, const FVector& Target, float Dt, bool bSnapNow, const FFlightControlParams& C)
+void FFlightChaseCamera::UpdateLook(const FVector& ToShip, float Dt, bool bSnapNow, const FFlightControlParams& C)
 {
 	const double LagSpeed = FMath::Max<double>(C.CameraLookLagSpeed, 0.0);
 	const double MaxOffsetRad = FMath::DegreesToRadians(FMath::Max<double>(C.CameraLookMaxOffsetDeg, 0.0));
@@ -273,12 +351,27 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, const FVector& Target
 		return;
 	}
 
-	// Blocking the inertia shrinks the limit rather than cutting it, so the view swings back onto the ship instead of
-	// jumping there, and grows it again after.
+	// Blocking the inertia eases the offset back to the ship instead of jumping there, and grows it again after.
 	LookOffsetScale += (ScaleTarget - LookOffsetScale) * EaseAlpha(LagSpeed, Dt);
-	const double LimitRad = MaxOffsetRad * LookOffsetScale;
 
-	StepFollow(LookDirection, LookVelocity, PreviousLookTarget, Target, LagSpeed, C.CameraLookDamping, Dt);
+	if (C.CameraLookAheadSec > 0.f)
+	{
+		const FVector PreviousLook = LookDirection;
+		const double LeadSpeed = LeadRate.Size();
+		const double Angle = LeadSpeed > UE_DOUBLE_SMALL_NUMBER
+			? FMath::Min(LeadSpeed * C.CameraLookAheadSec, MaxOffsetRad) * LookOffsetScale
+			: 0.0;
+		const FVector Rotated = Angle > 0.0 ? FQuat(LeadRate / LeadSpeed, Angle).RotateVector(ToShip) : ToShip;
+		const FVector Unit = Rotated.GetSafeNormal();
+		LookDirection = Unit.IsZero() ? ToShip : Unit;
+		LookVelocity = (LookDirection - PreviousLook) / Dt;
+		PreviousToShip = ToShip;
+		PreviousLookTarget = ToShip;
+		return;
+	}
+
+	const double LimitRad = MaxOffsetRad * LookOffsetScale;
+	StepFollow(LookDirection, LookVelocity, PreviousLookTarget, ToShip, LagSpeed, C.CameraLookDamping, Dt);
 	const FVector Unit = LookDirection.GetSafeNormal();
 	LookDirection = Unit.IsZero() ? ToShip : Unit;
 
@@ -291,7 +384,7 @@ void FFlightChaseCamera::UpdateLook(const FVector& ToShip, const FVector& Target
 		LookVelocity = (ToShip - PreviousToShip) / Dt;
 	}
 	PreviousToShip = ToShip;
-	PreviousLookTarget = Target;
+	PreviousLookTarget = ToShip;
 }
 
 FRotator FFlightChaseCamera::BoomRotation(const FVector& Nose)

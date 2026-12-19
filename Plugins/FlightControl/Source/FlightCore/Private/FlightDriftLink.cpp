@@ -31,10 +31,11 @@ namespace FlightDriftLink
 		R.PendingGripLossSeconds = 0.f;
 	}
 
-	void EndStep(const FFlightDriftState& S, uint32 StateGeneration, FFlightDriftSnapshot& Out)
+	void EndStep(const FFlightDriftState& S, uint32 StateGeneration, FFlightDriftSnapshot& Out, float TargetArcRateDegS)
 	{
 		Out.State = S;
 		Out.Generation = StateGeneration;
+		Out.TargetArcRateDegS = TargetArcRateDegS;
 	}
 }
 

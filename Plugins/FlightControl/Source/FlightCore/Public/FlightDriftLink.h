@@ -24,6 +24,12 @@ struct FFlightDriftSnapshot
 
 	/** The generation the state belongs to; a reporter of another generation ignores it. */
 	uint32 Generation = 0;
+
+	/**
+	 * The drift's full-slide arc rate for the step's stick (FlightDriftMode::TargetArcRateDeg), deg/s, + = right; the
+	 * chase camera's look-ahead reads it.
+	 */
+	float TargetArcRateDegS = 0.f;
 };
 
 /** One drift or boost event for the pawn's delegates. */
@@ -102,6 +108,9 @@ namespace FlightDriftLink
 	 */
 	FLIGHTCORE_API void BeginStep(FFlightDriftState& S, uint32& StateGeneration, FFlightDriftRequests& R);
 
-	/** Physics thread: copies the post-step state and its generation into the game thread's snapshot. */
-	FLIGHTCORE_API void EndStep(const FFlightDriftState& S, uint32 StateGeneration, FFlightDriftSnapshot& Out);
+	/**
+	 * Physics thread: copies the post-step state, its generation and the step's full-slide arc rate into the game
+	 * thread's snapshot.
+	 */
+	FLIGHTCORE_API void EndStep(const FFlightDriftState& S, uint32 StateGeneration, FFlightDriftSnapshot& Out, float TargetArcRateDegS = 0.f);
 }

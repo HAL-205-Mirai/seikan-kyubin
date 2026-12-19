@@ -170,16 +170,18 @@ struct FLIGHTCORE_API FFlightControlParams
 
 	/**
 	 * Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's
-	 * centre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship; look-ahead requires a value above 0.
+	 * centre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship
+	 * apart from the drift slide (CameraDriftSlideLagSec). With CameraLookAheadSec above 0, must be above 0 and sets how
+	 * fast aiming eases the offset back to centre.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraLookLagSpeed = 0.f;
 
-	/** Chase camera: the view direction's damping ratio, 0-1: like CameraPositionDamping, at CameraLookLagSpeed. 0 = a plain exponential lag, no overshoot. */
+	/** Chase camera: the view direction's damping ratio, 0-1: like CameraPositionDamping, at CameraLookLagSpeed. 0 = a plain exponential lag, no overshoot. Ignored while CameraLookAheadSec is above 0. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "1"))
 	float CameraLookDamping = 0.f;
 
-	/** Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship. */
+	/** Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship apart from the drift slide (CameraDriftSlideLagSec). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "45"))
 	float CameraLookMaxOffsetDeg = 0.f;
 
@@ -239,7 +241,7 @@ struct FLIGHTCORE_API FFlightControlParams
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraFollowInShipFrame = false;
 
-	/** Chase camera: look ahead along the heading's turn rate, seconds; 0 disables it. */
+	/** Chase camera: look ahead directly along the smoothed heading turn rate, seconds (no look spring); 0 disables it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float CameraLookAheadSec = 0.f;
 
@@ -254,6 +256,22 @@ struct FLIGHTCORE_API FFlightControlParams
 	/** Chase camera: use velocity heading when moving at least 2 m/s, otherwise the nose. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraLookAheadFromVelocity = true;
+
+	/**
+	 * Chase camera: look ahead by the slower of the nose's and the velocity's turn rates (velocity at least 2 m/s), so a
+	 * drift's slide building or ending does not swing the view. Overrides bCameraLookAheadFromVelocity.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
+	bool bCameraLookAheadSlowerHeading = false;
+
+	/**
+	 * Chase camera: in a healthy drift, the camera trails the ship's sideways speed by this many seconds without turning
+	 * to it, so the ship slides out across a steady background (the spring arm's world lag shows a drift that way). The
+	 * speed is capped at the drift's top speed (DriftMaxSpeed), so a faster drift shows at most that slide, and grip
+	 * loss or a broken slide stops it. It eases in and out at CameraLagSpeed. 0 = off.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0", ClampMax = "0.2"))
+	float CameraDriftSlideLagSec = 0.f;
 
 	/** Chase camera: the slow shake along the view's right and up at the afterburner's top speed, m, scaled by the speed's share of it. 0 = none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))

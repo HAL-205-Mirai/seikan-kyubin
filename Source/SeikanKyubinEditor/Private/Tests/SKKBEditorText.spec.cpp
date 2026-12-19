@@ -1113,6 +1113,8 @@ void FSKKBEditorTextSpec::Define()
 			TEXT("CameraLookAheadBuildRate"),
 			TEXT("CameraLookAheadReleaseRate"),
 			TEXT("bCameraLookAheadFromVelocity"),
+			TEXT("bCameraLookAheadSlowerHeading"),
+			TEXT("CameraDriftSlideLagSec"),
 		};
 		TArray<FSKKBEnglishRow> Rows;
 		for (const TCHAR* FieldName : Fields)

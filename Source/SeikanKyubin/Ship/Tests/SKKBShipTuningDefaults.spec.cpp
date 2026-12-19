@@ -210,6 +210,7 @@ namespace
 		{ TEXT("Control.CameraLookLagSpeed"), 10.0 },
 		{ TEXT("Control.CameraLookDamping"), 0.6 },
 		{ TEXT("Control.CameraLookMaxOffsetDeg"), 12.0 },
+		{ TEXT("Control.CameraDriftSlideLagSec"), 0.0 },
 		{ TEXT("Control.CameraShakeAmplitude"), 0.0125 },
 		{ TEXT("Control.CameraBurnShakeAmplitude"), 0.021 },
 		{ TEXT("Control.CameraLagSpeed"), 10.0 },
@@ -238,6 +239,7 @@ namespace
 		{ TEXT("Control.bCameraFramingCurve"), true },
 		{ TEXT("Control.bCameraFollowInShipFrame"), true },
 		{ TEXT("Control.bCameraLookAheadFromVelocity"), true },
+		{ TEXT("Control.bCameraLookAheadSlowerHeading"), false },
 		{ TEXT("Control.bCameraCollisionTest"), false },
 		{ TEXT("Control.bInvertFreeLookPitch"), false },
 		// The exhaust flame's burner sparkle switch (#74), in declaration order with the fields above it.

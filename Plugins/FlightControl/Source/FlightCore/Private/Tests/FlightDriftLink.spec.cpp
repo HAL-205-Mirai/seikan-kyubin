@@ -477,6 +477,32 @@ void FFlightDriftLinkSpec::Define()
 		Rep.Reset(1);
 		TestEqual(TEXT("the reset clears the slide"), Rep.Slide, 0.f);
 	});
+
+	It("publishes the step's full-slide arc rate with the state and generation", [this]()
+	{
+		FFlightDriftState S;
+		FFlightDriftSnapshot DriftArcSnap;
+		DriftArcSnap.TargetArcRateDegS = 99.f;
+
+		S.Direction = 1;
+		S.Slide = 0.25f;
+		FlightDriftLink::EndStep(S, 3u, DriftArcSnap, 47.5f);
+
+		TestEqual(TEXT("arc rate"), DriftArcSnap.TargetArcRateDegS, 47.5f);
+		TestEqual(TEXT("state copied"), DriftArcSnap.State.Slide, 0.25f);
+		TestEqual(TEXT("generation copied"), DriftArcSnap.Generation, 3u);
+	});
+
+	It("writes 0 over a previous arc rate from the 3-argument form", [this]()
+	{
+		FFlightDriftState S;
+		FFlightDriftSnapshot DriftArcSnap;
+		FlightDriftLink::EndStep(S, 0u, DriftArcSnap, 35.f);
+		TestEqual(TEXT("the arc is published"), DriftArcSnap.TargetArcRateDegS, 35.f);
+
+		FlightDriftLink::EndStep(S, 0u, DriftArcSnap);
+		TestEqual(TEXT("the 3-argument form clears it"), DriftArcSnap.TargetArcRateDegS, 0.f);
+	});
 }
 
 #endif

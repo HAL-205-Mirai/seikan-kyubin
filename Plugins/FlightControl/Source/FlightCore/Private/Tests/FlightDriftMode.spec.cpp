@@ -291,6 +291,84 @@ void FFlightDriftModeSpec::Define()
 		});
 	});
 
+	Describe("HealthyDriftSide", [this]()
+	{
+		It("is the drift's direction on either side", [this]()
+		{
+			TestEqual(TEXT("right"), FlightDriftMode::HealthyDriftSide(MakeState(1, 1.f)), 1);
+			TestEqual(TEXT("left"), FlightDriftMode::HealthyDriftSide(MakeState(-1, -1.f)), -1);
+		});
+
+		It("is 0 outside the drift mode, under grip loss and while the slide is broken", [this]()
+		{
+			TestEqual(TEXT("no direction"), FlightDriftMode::HealthyDriftSide(MakeState(0, 0.f)), 0);
+			for (const int32 DriftSideDirection : { 1, -1 })
+			{
+				FFlightDriftState DriftSideLoss = MakeState(DriftSideDirection, static_cast<float>(DriftSideDirection));
+				DriftSideLoss.GripLossRemaining = 0.2f;
+				TestEqual(*FString::Printf(TEXT("grip loss, direction %d"), DriftSideDirection),
+					FlightDriftMode::HealthyDriftSide(DriftSideLoss), 0);
+				FFlightDriftState DriftSideBroken = MakeState(DriftSideDirection, static_cast<float>(DriftSideDirection));
+				DriftSideBroken.bSlideBroken = true;
+				TestEqual(*FString::Printf(TEXT("slide broken, direction %d"), DriftSideDirection),
+					FlightDriftMode::HealthyDriftSide(DriftSideBroken), 0);
+			}
+		});
+	});
+
+	Describe("TargetArcRateDeg", [this]()
+	{
+		It("is the settled arc rate, independent of the slide, signed by the direction", [this]()
+		{
+			const FFlightControlParams Control;
+			for (const int32 DriftArcDirection : { 1, -1 })
+			{
+				for (const float DriftArcTurn : { -1.f, -0.5f, 0.f, 0.5f, 1.f })
+				{
+					const double DriftArcSettled = FlightDriftMode::ArcRateDeg(MakeState(DriftArcDirection, static_cast<float>(DriftArcDirection)), DriftArcTurn, Control);
+					for (const float DriftArcSlideShare : { 0.f, 0.3f, 1.f })
+					{
+						const float DriftArcSlide = DriftArcSlideShare * DriftArcDirection;
+						const double DriftArcTarget = FlightDriftMode::TargetArcRateDeg(MakeState(DriftArcDirection, DriftArcSlide), DriftArcTurn, Control);
+						const FString DriftArcWhat = FString::Printf(TEXT("direction %d, turn %.2f, slide %.2f"), DriftArcDirection, DriftArcTurn, DriftArcSlide);
+						TestEqual(*(DriftArcWhat + TEXT(" equals the settled slide's arc")), DriftArcTarget, DriftArcSettled, 1e-6);
+						TestTrue(*(DriftArcWhat + TEXT(" carries the direction's sign")), DriftArcTarget * DriftArcDirection > 0.0);
+					}
+				}
+			}
+		});
+
+		It("reads the neutral, tight and wide rates from the params", [this]()
+		{
+			const FFlightControlParams Control;
+			const FFlightDriftState DriftArcState = MakeState(1, 0.4f);
+			TestEqual(TEXT("neutral"), FlightDriftMode::TargetArcRateDeg(DriftArcState, 0.f, Control), static_cast<double>(Control.DriftArcRateNeutral), 1e-6);
+			TestEqual(TEXT("tight"), FlightDriftMode::TargetArcRateDeg(DriftArcState, 1.f, Control), static_cast<double>(Control.DriftArcRateTight), 1e-6);
+			TestEqual(TEXT("wide"), FlightDriftMode::TargetArcRateDeg(DriftArcState, -0.5f, Control), static_cast<double>(Control.DriftArcRateWide), 1e-6);
+		});
+
+		It("is 0 outside the drift mode, under grip loss and while the slide is broken", [this]()
+		{
+			const FFlightControlParams Control;
+			TestEqual(TEXT("no direction"), FlightDriftMode::TargetArcRateDeg(MakeState(0, 0.f), 1.f, Control), 0.0, 1e-6);
+			FFlightDriftState DriftArcLoss = MakeState(1, 1.f);
+			DriftArcLoss.GripLossRemaining = 0.2f;
+			TestEqual(TEXT("grip loss"), FlightDriftMode::TargetArcRateDeg(DriftArcLoss, 1.f, Control), 0.0, 1e-6);
+			TestEqual(TEXT("grip loss keeps ArcRateDeg's slide-scaled rate"), FlightDriftMode::ArcRateDeg(DriftArcLoss, 1.f, Control), static_cast<double>(Control.DriftArcRateTight), 1e-6);
+			FFlightDriftState DriftArcBroken = MakeState(-1, -1.f);
+			DriftArcBroken.bSlideBroken = true;
+			TestEqual(TEXT("slide broken"), FlightDriftMode::TargetArcRateDeg(DriftArcBroken, -1.f, Control), 0.0, 1e-6);
+			TestEqual(TEXT("slide broken keeps ArcRateDeg's slide-scaled rate"), FlightDriftMode::ArcRateDeg(DriftArcBroken, -1.f, Control), -static_cast<double>(Control.DriftArcRateTight), 1e-6);
+		});
+
+		It("reads a negative tuning rate as 0", [this]()
+		{
+			FFlightControlParams Control;
+			Control.DriftArcRateTight = -5.f;
+			TestEqual(TEXT("tight"), FlightDriftMode::TargetArcRateDeg(MakeState(1, 1.f), 1.f, Control), 0.0, 1e-6);
+		});
+	});
+
 	Describe("SignedSlipDeg", [this]()
 	{
 		It("is + with the nose right of the path and - with it left", [this]()

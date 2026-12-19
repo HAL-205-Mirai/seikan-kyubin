@@ -211,6 +211,8 @@ namespace
 		{ TEXT("CameraLookAheadBuildRate"), TEXT("FlightAndCamera"), TEXT("Camera") },
 		{ TEXT("CameraLookAheadReleaseRate"), TEXT("FlightAndCamera"), TEXT("Camera") },
 		{ TEXT("bCameraLookAheadFromVelocity"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("bCameraLookAheadSlowerHeading"), TEXT("FlightAndCamera"), TEXT("Camera") },
+		{ TEXT("CameraDriftSlideLagSec"), TEXT("FlightAndCamera"), TEXT("Camera") },
 		{ TEXT("bCameraCollisionTest"), TEXT("FlightAndCamera"), TEXT("Camera") },
 		{ TEXT("BaseFOV"), TEXT("FlightAndCamera"), TEXT("Camera") },
 		{ TEXT("AfterburnerFOVBonus"), TEXT("FlightAndCamera"), TEXT("Camera") },

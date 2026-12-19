@@ -75,6 +75,8 @@ void FFlightControlParamsSpec::Define()
 		TestEqual(TEXT("CameraLookAheadBuildRate"), C.CameraLookAheadBuildRate, 3.f);
 		TestEqual(TEXT("CameraLookAheadReleaseRate"), C.CameraLookAheadReleaseRate, 10.f);
 		TestTrue(TEXT("bCameraLookAheadFromVelocity"), C.bCameraLookAheadFromVelocity);
+		TestFalse(TEXT("bCameraLookAheadSlowerHeading"), C.bCameraLookAheadSlowerHeading);
+		TestEqual(TEXT("CameraDriftSlideLagSec"), C.CameraDriftSlideLagSec, 0.f);
 		TestFalse(TEXT("bCameraLookLeads"), C.bCameraLookLeads);
 		TestEqual(TEXT("CameraSpeedTiltDeg"), C.CameraSpeedTiltDeg, 2.f);
 		TestEqual(TEXT("CameraTiltInterpSpeed"), C.CameraTiltInterpSpeed, 6.f);

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorToolTips\n"
-"POT-Creation-Date: 2026-12-16 14:19\n"
-"PO-Revision-Date: 2026-12-16 14:19\n"
+"POT-Creation-Date: 2026-12-19 09:24\n"
+"PO-Revision-Date: 2026-12-19 09:24\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -160,6 +160,13 @@ msgctxt "UObjectToolTips,FlightControlParams:bCameraLookAheadFromVelocity"
 msgid "Chase camera: use velocity heading when moving at least 2 m/s, otherwise the nose."
 msgstr "Chase camera: use velocity heading when moving at least 2 m/s, otherwise the nose."
 
+#. Key:	FlightControlParams:bCameraLookAheadSlowerHeading
+#. SourceLocation:	Meta-data for key ToolTip of member bCameraLookAheadSlowerHeading in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member bCameraLookAheadSlowerHeading in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:bCameraLookAheadSlowerHeading"
+msgid "Chase camera: look ahead by the slower of the nose's and the velocity's turn rates (velocity at least 2 m/s), so a\ndrift's slide building or ending does not swing the view. Overrides bCameraLookAheadFromVelocity."
+msgstr "Chase camera: look ahead by the slower of the nose's and the velocity's turn rates (velocity at least 2 m/s), so a\ndrift's slide building or ending does not swing the view. Overrides bCameraLookAheadFromVelocity."
+
 #. Key:	FlightControlParams:bCameraLookLeads
 #. SourceLocation:	Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -223,6 +230,13 @@ msgctxt "UObjectToolTips,FlightControlParams:CameraBurnShakeAmplitude"
 msgid "Chase camera: the fast buzz along the view's right and up at the afterburner's top speed, m, scaled by how far the speed is from TopSpeed to there. 0 = none."
 msgstr "Chase camera: the fast buzz along the view's right and up at the afterburner's top speed, m, scaled by how far the speed is from TopSpeed to there. 0 = none."
 
+#. Key:	FlightControlParams:CameraDriftSlideLagSec
+#. SourceLocation:	Meta-data for key ToolTip of member CameraDriftSlideLagSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key ToolTip of member CameraDriftSlideLagSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectToolTips,FlightControlParams:CameraDriftSlideLagSec"
+msgid "Chase camera: in a healthy drift, the camera trails the ship's sideways speed by this many seconds without turning\nto it, so the ship slides out across a steady background (the spring arm's world lag shows a drift that way). The\nspeed is capped at the drift's top speed (DriftMaxSpeed), so a faster drift shows at most that slide, and grip\nloss or a broken slide stops it. It eases in and out at CameraLagSpeed. 0 = off."
+msgstr "Chase camera: in a healthy drift, the camera trails the ship's sideways speed by this many seconds without turning\nto it, so the ship slides out across a steady background (the spring arm's world lag shows a drift that way). The\nspeed is capped at the drift's top speed (DriftMaxSpeed), so a faster drift shows at most that slide, and grip\nloss or a broken slide stops it. It eases in and out at CameraLagSpeed. 0 = off."
+
 #. Key:	FlightControlParams:CameraFramingGateSpeedMs
 #. SourceLocation:	Meta-data for key ToolTip of member CameraFramingGateSpeedMs in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraFramingGateSpeedMs in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
@@ -262,29 +276,29 @@ msgstr "Chase camera: look-ahead rate ease while releasing, 1/s; 0 is immediate.
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookAheadSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraLookAheadSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraLookAheadSec"
-msgid "Chase camera: look ahead along the heading's turn rate, seconds; 0 disables it."
-msgstr "Chase camera: look ahead along the heading's turn rate, seconds; 0 disables it."
+msgid "Chase camera: look ahead directly along the smoothed heading turn rate, seconds (no look spring); 0 disables it."
+msgstr "Chase camera: look ahead directly along the smoothed heading turn rate, seconds (no look spring); 0 disables it."
 
 #. Key:	FlightControlParams:CameraLookDamping
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraLookDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraLookDamping"
-msgid "Chase camera: the view direction's damping ratio, 0-1: like CameraPositionDamping, at CameraLookLagSpeed. 0 = a plain exponential lag, no overshoot."
-msgstr "Chase camera: the view direction's damping ratio, 0-1: like CameraPositionDamping, at CameraLookLagSpeed. 0 = a plain exponential lag, no overshoot."
+msgid "Chase camera: the view direction's damping ratio, 0-1: like CameraPositionDamping, at CameraLookLagSpeed. 0 = a plain exponential lag, no overshoot. Ignored while CameraLookAheadSec is above 0."
+msgstr "Chase camera: the view direction's damping ratio, 0-1: like CameraPositionDamping, at CameraLookLagSpeed. 0 = a plain exponential lag, no overshoot. Ignored while CameraLookAheadSec is above 0."
 
 #. Key:	FlightControlParams:CameraLookLagSpeed
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraLookLagSpeed in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraLookLagSpeed"
-msgid "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship; look-ahead requires a value above 0."
-msgstr "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship; look-ahead requires a value above 0."
+msgid "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship\napart from the drift slide (CameraDriftSlideLagSec). With CameraLookAheadSec above 0, must be above 0 and sets how\nfast aiming eases the offset back to centre."
+msgstr "Chase camera: how fast the view's direction follows the ship, 1/s: while the view turns, the ship leads the view's\ncentre by the turn rate / this, and it returns to the centre once the turn ends. 0 = the view is always on the ship\napart from the drift slide (CameraDriftSlideLagSec). With CameraLookAheadSec above 0, must be above 0 and sets how\nfast aiming eases the offset back to centre."
 
 #. Key:	FlightControlParams:CameraLookMaxOffsetDeg
 #. SourceLocation:	Meta-data for key ToolTip of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 #: Meta-data for key ToolTip of member CameraLookMaxOffsetDeg in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
 msgctxt "UObjectToolTips,FlightControlParams:CameraLookMaxOffsetDeg"
-msgid "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship."
-msgstr "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship."
+msgid "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship apart from the drift slide (CameraDriftSlideLagSec)."
+msgstr "Chase camera: the furthest the view may trail the ship, deg, so the ship stays near the centre however hard it turns. Also caps the look-ahead angle. 0 = the view is always on the ship apart from the drift slide (CameraDriftSlideLagSec)."
 
 #. Key:	FlightControlParams:CameraPositionDamping
 #. SourceLocation:	Meta-data for key ToolTip of member CameraPositionDamping in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
