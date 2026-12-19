@@ -41,16 +41,20 @@ USKKBShipTuning::USKKBShipTuning()
 	// mouse and the pad; the prototype stopped at 170 and 80).
 	Control.FreeLookYawLimit = 180.f;
 	Control.FreeLookPitchLimit = 180.f;
-	// Ship-frame inertia and a slowly building, quickly releasing look-ahead shape the turn's swing.
-	Control.CameraPositionDamping = 0.6f;
+	// A critically damped ship-frame position spring and a direct look-ahead along the slower of the nose and the path
+	// keep turns, drift entries and drift releases free of bounce.
+	Control.CameraPositionDamping = 1.f;
 	Control.CameraLookLagSpeed = 10.f;
-	Control.CameraLookDamping = 0.6f;
+	Control.CameraLookDamping = 1.f;
 	Control.CameraLookMaxOffsetDeg = 12.f;
 	Control.bCameraLookLeads = true; // ignored while look-ahead is enabled
-	Control.CameraLookAheadSec = 0.28f;
-	Control.CameraLookAheadBuildRate = 3.f;
-	Control.CameraLookAheadReleaseRate = 10.f;
-	Control.bCameraLookAheadFromVelocity = true;
+	Control.CameraLookAheadSec = 0.10f;
+	Control.CameraLookAheadBuildRate = 6.f;
+	Control.CameraLookAheadReleaseRate = 12.f;
+	Control.bCameraLookAheadFromVelocity = false; // ignored with the slower heading
+	Control.bCameraLookAheadSlowerHeading = true;
+	// A drift shows its slide: the ship slides out across the background, a third of what the spring arm showed.
+	Control.CameraDriftSlideLagSec = 0.03f;
 	// Reduce shake for the closer view.
 	Control.CameraShakeAmplitude = 0.0125f;
 	Control.CameraBurnShakeAmplitude = 0.021f;
