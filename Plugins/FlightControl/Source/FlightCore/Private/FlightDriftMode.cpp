@@ -29,6 +29,18 @@ namespace
 		return FMath::Clamp(Control.DriftAngleDeg, FlightCoreLimits::MinDriftAngle, FlightCoreLimits::MaxDriftAngle);
 	}
 
+	/** The stick's path rate, deg/s, without the slide: neutral, tight toward the drift, wide half way against it. */
+	double DriftPathRateDeg(int32 Direction, float Turn, const FFlightControlParams& Control)
+	{
+		const double Neutral = FMath::Max(Control.DriftArcRateNeutral, 0.f);
+		const double Tight = FMath::Max(Control.DriftArcRateTight, 0.f);
+		const double Wide = FMath::Max(Control.DriftArcRateWide, 0.f);
+		const double TowardDrift = FMath::Clamp(Turn * Direction, -1.f, 1.f);
+		return TowardDrift >= 0.0
+			? FMath::Lerp(Neutral, Tight, TowardDrift)
+			: FMath::Lerp(Neutral, Wide, FMath::Min(1.0, -TowardDrift / FlightDriftMode::FlipTurnThreshold));
+	}
+
 	/** The slide's acceleration, 1/s^2; 0 holds the slide still. */
 	double SlideAcceleration(const FFlightControlParams& Control)
 	{
@@ -102,14 +114,26 @@ namespace FlightDriftMode
 		{
 			return 0.0;
 		}
-		const double Neutral = FMath::Max(Control.DriftArcRateNeutral, 0.f);
-		const double Tight = FMath::Max(Control.DriftArcRateTight, 0.f);
-		const double Wide = FMath::Max(Control.DriftArcRateWide, 0.f);
-		const double TowardDrift = FMath::Clamp(Turn * State.Direction, -1.f, 1.f);
-		const double PathRate = TowardDrift >= 0.0
-			? FMath::Lerp(Neutral, Tight, TowardDrift)
-			: FMath::Lerp(Neutral, Wide, FMath::Min(1.0, -TowardDrift / FlipTurnThreshold));
-		return PathRate * State.Slide;
+		return DriftPathRateDeg(State.Direction, Turn, Control) * State.Slide;
+	}
+
+	int32 HealthyDriftSide(const FFlightDriftState& State)
+	{
+		if (State.Direction == 0 || State.GripLossRemaining > 0.f || State.bSlideBroken)
+		{
+			return 0;
+		}
+		return State.Direction;
+	}
+
+	double TargetArcRateDeg(const FFlightDriftState& State, float Turn, const FFlightControlParams& Control)
+	{
+		const int32 DriftHealthySide = HealthyDriftSide(State);
+		if (DriftHealthySide == 0)
+		{
+			return 0.0;
+		}
+		return DriftHealthySide * DriftPathRateDeg(DriftHealthySide, Turn, Control);
 	}
 
 	void AdvanceSlide(FFlightDriftState& State, const FFlightControlParams& Control, float Dt)

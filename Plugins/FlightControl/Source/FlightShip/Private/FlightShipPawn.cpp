@@ -13,6 +13,7 @@
 #include "FlightChaseCamera.h"
 #include "FlightControlMath.h"
 #include "FlightCoreMath.h"
+#include "FlightDriftMode.h"
 #include "FlightLookMath.h"
 #include "FlightPlayerSettings.h"
 #include "FlightShipConfig.h"
@@ -147,6 +148,18 @@ FVector AFlightShipPawn::GetFlightForward() const
 FVector AFlightShipPawn::GetFlightVelocity() const
 {
 	return Body->GetPhysicsLinearVelocity();
+}
+
+double AFlightShipPawn::GetDriftArcRateDegS() const
+{
+	FScopeLock Lock(&CommandLock);
+	return DriftSnapshot.Generation == DriftRequests.Generation ? DriftSnapshot.TargetArcRateDegS : 0.0;
+}
+
+int32 AFlightShipPawn::GetDriftSide() const
+{
+	FScopeLock Lock(&CommandLock);
+	return DriftSnapshot.Generation == DriftRequests.Generation ? FlightDriftMode::HealthyDriftSide(DriftSnapshot.State) : 0;
 }
 
 bool AFlightShipPawn::GetUnblockedStick(float& OutTurn, float& OutPitch) const
@@ -691,11 +704,12 @@ void AFlightShipPawn::AsyncPhysicsTickActor(float DeltaTime, float SimTime)
 	}
 	const FQuat InertiaWorld = MeshWorld * Handle->RotationOfMass();
 	Handle->AddTorque(FlightCoreMath::TorqueForAngularAccel(InertiaWorld, FVector(Handle->I()), AngularAccel));
-	// After the law, under the lock: publish the post-step drift state and the carried velocities with their
-	// generations for the game thread.
+	// After the law, under the lock: publish the post-step drift state, its full-slide arc rate for the step's own
+	// stick (the camera's look-ahead reads it) and the carried velocities with their generations for the game thread.
 	{
 		FScopeLock Lock(&CommandLock);
-		FlightDriftLink::EndStep(DriftState, DriftStateGeneration, DriftSnapshot);
+		FlightDriftLink::EndStep(DriftState, DriftStateGeneration, DriftSnapshot,
+			static_cast<float>(FlightDriftMode::TargetArcRateDeg(DriftState, Cmd.Command.Turn, Cmd.ControlParams)));
 		CarrySnapshot.Generation = CarryStateGeneration;
 		CarrySnapshot.States = CarryStates;
 	}

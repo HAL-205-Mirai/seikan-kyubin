@@ -5,7 +5,9 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "FlightChaseArmComponent.h"
 #include "FlightControlMath.h"
+#include "FlightControlTuning.h"
 #include "FlightCoreMath.h"
 #include "FlightDriftLink.h"
 #include "FlightShipEvents.h"
@@ -33,12 +35,20 @@ BEGIN_DEFINE_SPEC(FFlightShipDriftSpec, "FlightControl.Ship.Drift",
 		FlightShipTest::Input(Ship, Raw, Seconds);
 	}
 
-	/** Writes State into the pawn's snapshot as Generation, exactly as a physics step's EndStep would. */
-	void InjectSnapshot(const FFlightDriftState& State, uint32 Generation)
+	/** Writes State into the pawn's snapshot as Generation, with ArcRateDegS as the step's arc, as EndStep would. */
+	void InjectSnapshot(const FFlightDriftState& State, uint32 Generation, float ArcRateDegS = 0.f)
 	{
 		FScopeLock Lock(&Ship->CommandLock);
 		Ship->DriftSnapshot.State = State;
 		Ship->DriftSnapshot.Generation = Generation;
+		Ship->DriftSnapshot.TargetArcRateDegS = ArcRateDegS;
+	}
+
+	/** The flight generation the pawn asks the physics thread for, read under the command lock. */
+	uint32 RequestGeneration()
+	{
+		FScopeLock Lock(&Ship->CommandLock);
+		return Ship->DriftRequests.Generation;
 	}
 
 	/** A snapshot counting DriftEdges drift edges and Boosts boosts of BoostLevel, as Generation. */
@@ -809,6 +819,280 @@ void FFlightShipDriftSpec::Define()
 		const double BackBankDeg = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Back.Z, -1.0, 1.0)));
 		TestTrue(*FString::Printf(TEXT("looking back, the picture's right side goes up by about the whole roll: %.2f deg"), BackBankDeg),
 			BackBankDeg > 12.5);
+	});
+
+	It("GetDriftArcRateDegS returns the snapshot's arc while the snapshot's generation matches", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		TestEqual(TEXT("no arc before any step"), Ship->GetDriftArcRateDegS(), 0.0);
+		FFlightDriftState State;
+		State.Direction = 1;
+		State.Slide = 1.f;
+		InjectSnapshot(State, RequestGeneration(), 42.f);
+		TestEqual(TEXT("the step's published arc"), Ship->GetDriftArcRateDegS(), 42.0);
+	});
+
+	It("ResetTo hides the old generation's arc until a snapshot of the new generation is written", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		FFlightDriftState State;
+		State.Direction = 1;
+		State.Slide = 1.f;
+		const uint32 OldGeneration = RequestGeneration();
+		InjectSnapshot(State, OldGeneration, 42.f);
+		TestEqual(TEXT("arc before the reset"), Ship->GetDriftArcRateDegS(), 42.0);
+
+		Ship->ResetTo(FTransform::Identity);
+		TestEqual(TEXT("zero right after the reset"), Ship->GetDriftArcRateDegS(), 0.0);
+
+		// A snapshot of the old generation, written after the reset, is still ignored.
+		InjectSnapshot(State, OldGeneration, 42.f);
+		TestEqual(TEXT("the stale generation is ignored"), Ship->GetDriftArcRateDegS(), 0.0);
+
+		// Once physics steps the new generation, its arc is read again.
+		const uint32 NewGeneration = RequestGeneration();
+		TestTrue(TEXT("the reset bumped the generation"), NewGeneration != OldGeneration);
+		InjectSnapshot(State, NewGeneration, 35.f);
+		TestEqual(TEXT("the new generation's arc"), Ship->GetDriftArcRateDegS(), 35.0);
+	});
+
+	It("GetDriftSide returns the snapshot's healthy drift side while the snapshot's generation matches", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		TestEqual(TEXT("no side before any step"), Ship->GetDriftSide(), 0);
+		FFlightDriftState State;
+		State.Direction = 1;
+		State.Slide = 1.f;
+		InjectSnapshot(State, RequestGeneration(), 42.f);
+		TestEqual(TEXT("the step's published right side"), Ship->GetDriftSide(), 1);
+		State.Direction = -1;
+		State.Slide = -1.f;
+		InjectSnapshot(State, RequestGeneration(), -42.f);
+		TestEqual(TEXT("the step's published left side"), Ship->GetDriftSide(), -1);
+		State.GripLossRemaining = 0.2f;
+		InjectSnapshot(State, RequestGeneration());
+		TestEqual(TEXT("grip loss hides the side"), Ship->GetDriftSide(), 0);
+		State.GripLossRemaining = 0.f;
+		State.bSlideBroken = true;
+		InjectSnapshot(State, RequestGeneration());
+		TestEqual(TEXT("a broken slide hides the side"), Ship->GetDriftSide(), 0);
+	});
+
+	It("ResetTo hides the old generation's drift side until a snapshot of the new generation is written", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		FFlightDriftState State;
+		State.Direction = -1;
+		State.Slide = -1.f;
+		const uint32 OldGeneration = RequestGeneration();
+		InjectSnapshot(State, OldGeneration, -42.f);
+		TestEqual(TEXT("side before the reset"), Ship->GetDriftSide(), -1);
+
+		Ship->ResetTo(FTransform::Identity);
+		TestEqual(TEXT("zero right after the reset"), Ship->GetDriftSide(), 0);
+
+		// A snapshot of the old generation, written after the reset, is still ignored.
+		InjectSnapshot(State, OldGeneration, -42.f);
+		TestEqual(TEXT("the stale generation is ignored"), Ship->GetDriftSide(), 0);
+
+		// Once physics steps the new generation, its side is read again.
+		const uint32 NewGeneration = RequestGeneration();
+		TestTrue(TEXT("the reset bumped the generation"), NewGeneration != OldGeneration);
+		InjectSnapshot(State, NewGeneration, -35.f);
+		TestEqual(TEXT("the new generation's side"), Ship->GetDriftSide(), -1);
+	});
+
+	It("a new stick ticked without a physics step keeps the previous step's arc", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		FFlightDriftState State;
+		State.Direction = 1;
+		State.Slide = 1.f;
+		InjectSnapshot(State, RequestGeneration(), 42.f);
+		FFlightRawInput Raw;
+		Raw.Turn = -1.f;
+		Raw.Throttle = 1.f;
+		Raw.bHandbrake = true;
+		Input(Raw, 0.1f);
+		TestEqual(TEXT("the tick did not overwrite the step's arc"), Ship->GetDriftArcRateDegS(), 42.0);
+		TestEqual(TEXT("the tick did not overwrite the step's side"), Ship->GetDriftSide(), 1);
+	});
+
+	It("the chase arm hands the pawn's drift arc rate to the chase camera", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		if (!TestNotNull(TEXT("chase arm"), Arm))
+		{
+			return;
+		}
+		UFlightControlTuning* Tuning = NewObject<UFlightControlTuning>();
+		Tuning->Control.bChaseCamera = true;
+		FObjectProperty* TuningProperty = FindFProperty<FObjectProperty>(AFlightShipPawn::StaticClass(), TEXT("Tuning"));
+		if (!TestNotNull(TEXT("tuning property"), TuningProperty))
+		{
+			return;
+		}
+		TuningProperty->SetObjectPropertyValue_InContainer(Ship, Tuning);
+
+		// Ticks the ship, then its arm, as the camera spec drives them.
+		const auto TickShipAndArm = [this, Arm](float Dt)
+		{
+			TickShip(Dt);
+			Arm->TickComponent(Dt, LEVELTICK_All, nullptr);
+		};
+		TickShipAndArm(1.f / 60.f);
+		TestTrue(TEXT("chasing"), Arm->IsChasing());
+		TestEqual(TEXT("no drift: the camera gets zero"), Arm->GetChaseCamera().DriftArcRateDegS, 0.0);
+		TestEqual(TEXT("no drift: the camera gets no side"), Arm->GetChaseCamera().DriftSide, 0);
+
+		FFlightDriftState State;
+		State.Direction = 1;
+		State.Slide = 1.f;
+		// The pawn ticks before the snapshot is written: its Tick could not have seen this arc, so only the arm's
+		// post-physics update reading the pawn's query now can put it on the camera.
+		TickShip(1.f / 60.f);
+		InjectSnapshot(State, RequestGeneration(), 42.f);
+		Arm->TickComponent(1.f / 60.f, LEVELTICK_All, nullptr);
+		TestEqual(TEXT("the camera gets the pawn's arc"), Arm->GetChaseCamera().DriftArcRateDegS, 42.0);
+		TestEqual(TEXT("it equals the pawn's query"), Arm->GetChaseCamera().DriftArcRateDegS, Ship->GetDriftArcRateDegS());
+		TestEqual(TEXT("the camera gets the pawn's side"), Arm->GetChaseCamera().DriftSide, 1);
+		TestEqual(TEXT("it equals the pawn's side query"), Arm->GetChaseCamera().DriftSide, Ship->GetDriftSide());
+
+		Ship->ResetTo(FTransform::Identity);
+		TickShipAndArm(1.f / 60.f);
+		TestEqual(TEXT("after the reset the camera gets zero"), Arm->GetChaseCamera().DriftArcRateDegS, 0.0);
+		TestEqual(TEXT("after the reset the camera gets no side"), Arm->GetChaseCamera().DriftSide, 0);
+	});
+
+	It("the chase arm puts the pawn's drift values on the chase camera before its update", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		if (!TestNotNull(TEXT("chase arm"), Arm))
+		{
+			return;
+		}
+		UFlightControlTuning* Tuning = NewObject<UFlightControlTuning>();
+		Tuning->Control.bChaseCamera = true;
+		Tuning->Control.CameraDriftSlideLagSec = 0.03f;
+		FObjectProperty* TuningProperty = FindFProperty<FObjectProperty>(AFlightShipPawn::StaticClass(), TEXT("Tuning"));
+		if (!TestNotNull(TEXT("tuning property"), TuningProperty) || !GiveBodyPhysics())
+		{
+			return;
+		}
+		TuningProperty->SetObjectPropertyValue_InContainer(Ship, Tuning);
+
+		// The first arm tick snaps the chase camera; the ship at rest shows no slide.
+		const float Dt = 1.f / 60.f;
+		TickShip(Dt);
+		Arm->TickComponent(Dt, LEVELTICK_All, nullptr);
+		TestTrue(TEXT("chasing"), Arm->IsChasing());
+		TestEqual(TEXT("no drift: no slide"), Arm->GetChaseCamera().DriftSlideOffsetCm, 0.0);
+
+		// The body moves 20 m/s to the left of the nose (+X): the slide's target is -(-2000 cm/s) x 0.03 s = +60 cm to
+		// the right, the right drift's side, eased by 1 - e^(-CameraLagSpeed x Dt) on the first step.
+		Ship->GetBody()->SetPhysicsLinearVelocity(FVector(0.0, -2000.0, 0.0));
+		FFlightDriftState State;
+		State.Direction = 1;
+		State.Slide = 1.f;
+		// Written after the pawn's tick: the pawn's Tick could not have seen it, so only the arm's own post-physics
+		// update reading the pawn's query now can put the side into this Chase.Update.
+		TickShip(Dt);
+		InjectSnapshot(State, RequestGeneration(), 42.f);
+		Arm->TickComponent(Dt, LEVELTICK_All, nullptr);
+		const FFlightChaseCamera& Chase = Arm->GetChaseCamera();
+		const double SlideTargetCm = 2000.0 * static_cast<double>(Tuning->Control.CameraDriftSlideLagSec);
+		const double SlideFirstCm = SlideTargetCm * (1.0 - FMath::Exp(-static_cast<double>(Tuning->Control.CameraLagSpeed) * static_cast<double>(Dt)));
+		AddInfo(FString::Printf(TEXT("first tick after injection: side %d, slide %.4f cm (expected %.4f cm)"),
+			Chase.DriftSide, Chase.DriftSlideOffsetCm, SlideFirstCm));
+		TestEqual(TEXT("the camera gets the pawn's side"), Chase.DriftSide, 1);
+		TestEqual(TEXT("the first tick eases the slide toward +60 cm"), Chase.DriftSlideOffsetCm, SlideFirstCm, 1e-3);
+
+		// After a reset the generation is stale and the camera drops the side and the slide.
+		Ship->ResetTo(FTransform::Identity);
+		TickShip(Dt);
+		Arm->TickComponent(Dt, LEVELTICK_All, nullptr);
+		TestEqual(TEXT("after the reset the camera gets no side"), Chase.DriftSide, 0);
+		TestEqual(TEXT("after the reset the slide snaps to 0"), Chase.DriftSlideOffsetCm, 0.0);
+	});
+
+	It("the chase arm bounds the look-ahead with the drift arc injected before its update", [this]()
+	{
+		if (!Ship)
+		{
+			return;
+		}
+		UFlightChaseArmComponent* Arm = Ship->FindComponentByClass<UFlightChaseArmComponent>();
+		if (!TestNotNull(TEXT("chase arm"), Arm))
+		{
+			return;
+		}
+		UFlightControlTuning* DriftTuning = NewObject<UFlightControlTuning>();
+		DriftTuning->Control.bChaseCamera = true;
+		DriftTuning->Control.bCameraLookAheadSlowerHeading = true;
+		DriftTuning->Control.CameraLookAheadBuildRate = 0.f;
+		DriftTuning->Control.CameraLookAheadSec = 0.10f;
+		DriftTuning->Control.CameraLookMaxOffsetDeg = 12.f;
+		DriftTuning->Control.CameraLookLagSpeed = 10.f;
+		FObjectProperty* DriftTuningProperty = FindFProperty<FObjectProperty>(AFlightShipPawn::StaticClass(), TEXT("Tuning"));
+		if (!TestNotNull(TEXT("tuning property"), DriftTuningProperty) || !GiveBodyPhysics())
+		{
+			return;
+		}
+		DriftTuningProperty->SetObjectPropertyValue_InContainer(Ship, DriftTuning);
+
+		// The first arm tick snaps the chase camera at 60 m/s along the nose (+X), seeding both heading histories.
+		const float ChaseDt = 1.f / 60.f;
+		const double DriftSpeedCmS = 6000.0;
+		Ship->GetBody()->SetPhysicsLinearVelocity(FVector(DriftSpeedCmS, 0.0, 0.0));
+		TickShip(ChaseDt);
+		Arm->TickComponent(ChaseDt, LEVELTICK_All, nullptr);
+		TestTrue(TEXT("chasing"), Arm->IsChasing());
+		TestTrue(TEXT("the snap leaves no lead"), Arm->GetChaseCamera().LeadRate.IsNearlyZero());
+
+		// One 60 Hz step turns the nose and the velocity 1.5 deg right together, 90 deg/s for both headings.
+		const FRotator ChaseTurn(0.0, 1.5, 0.0);
+		Ship->SetActorRotation(ChaseTurn);
+		Ship->GetBody()->SetPhysicsLinearVelocity(ChaseTurn.Vector() * DriftSpeedCmS);
+		TickShip(ChaseDt);
+		FFlightDriftState DriftState;
+		DriftState.Direction = 1;
+		DriftState.Slide = 1.f;
+		// Written after the pawn's tick: only the arm's post-physics update reading the pawn's query now can put the arc
+		// into this Chase.Update. The 90 deg/s turn alone would build a 90 deg/s lead; the 42 deg/s arc injected for
+		// this tick bounds it to 42, so an arc assigned after the update leaves the lead near 90.
+		InjectSnapshot(DriftState, RequestGeneration(), 42.f);
+		Arm->TickComponent(ChaseDt, LEVELTICK_All, nullptr);
+		const FFlightChaseCamera& ChaseCamera = Arm->GetChaseCamera();
+		const double DriftLeadDegS = FMath::RadiansToDegrees(ChaseCamera.LeadRate.Z);
+		AddInfo(FString::Printf(TEXT("turn tick: arc %.1f deg/s, lead rate %.4f deg/s about world up, velocity %s cm/s"),
+			ChaseCamera.DriftArcRateDegS, DriftLeadDegS, *ChaseCamera.ShipVelocityCmS.ToString()));
+		TestTrue(TEXT("the arm read the turned 60 m/s velocity"),
+			ChaseCamera.ShipVelocityCmS.Equals(ChaseTurn.Vector() * DriftSpeedCmS, 1e-3));
+		TestEqual(TEXT("the camera gets the arc injected before its update"), ChaseCamera.DriftArcRateDegS, 42.0);
+		TestEqual(TEXT("the lead rate along world up is bounded by the injected 42 deg/s arc"), DriftLeadDegS, 42.0, 0.05);
 	});
 }
 

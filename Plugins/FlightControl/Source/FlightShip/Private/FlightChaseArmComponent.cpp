@@ -3,6 +3,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Camera/CameraComponent.h"
 #include "FlightCoreMath.h"
+#include "FlightShipPawn.h"
 
 void UFlightChaseArmComponent::SetChase(bool bInChase, const FFlightBodyParams& InBody, const FFlightControlParams& InControl,
 	const FQuat& InFreeLook)
@@ -44,13 +45,16 @@ void UFlightChaseArmComponent::UpdateDesiredArmLocation(bool bDoTrace, bool bDoL
 	bWasChasing = true;
 
 	// The ship is the arm's parent, the body: its location, its nose (the control frame's, as GetFlightForward reads
-	// it) and its speed, all as physics left them this frame.
+	// it), its speed and the arc rate and healthy side of its latest drift step, all as physics left them this frame.
 	USceneComponent* Parent = GetAttachParent();
 	const FTransform ShipTransform = Parent ? Parent->GetComponentTransform() : GetComponentTransform();
 	const FVector Nose = FlightCoreMath::ControlToWorld(ShipTransform.GetRotation(), Body).GetForwardVector();
 	UPrimitiveComponent* Primitive = Cast<UPrimitiveComponent>(Parent);
 	Chase.ShipVelocityCmS = Primitive ? Primitive->GetPhysicsLinearVelocity() : FVector::ZeroVector;
 	const double SpeedMs = Chase.ShipVelocityCmS.Size() / FlightCoreMath::CmPerMeter;
+	const AFlightShipPawn* DriftShip = Cast<AFlightShipPawn>(GetOwner());
+	Chase.DriftArcRateDegS = DriftShip ? DriftShip->GetDriftArcRateDegS() : 0.0;
+	Chase.DriftSide = DriftShip ? DriftShip->GetDriftSide() : 0;
 	const FQuat Rotation = Chase.Update(ShipTransform.GetLocation(), Nose, FreeLook, SpeedMs, DeltaTime, !bDoLocationLag, Control);
 	if (UCameraComponent* Camera = FOVCamera.Get())
 	{

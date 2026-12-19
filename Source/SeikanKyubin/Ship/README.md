@@ -231,9 +231,13 @@ values, so a PIE edit reaches them like any other, e.g. `skkb.Tune DriftMaxSpeed
 The chase camera frames the ship by speed: at rest 11 m and 100° (measured wingspan 15.8% of screen width at 16:9),
 at cruise 60 m/s 12 m and 110° (12.1%), at afterburner 100 m/s 13 m and 120° (9.3%), and at the 432 m/s star gate key
 14 m and 140° (5.5%). Height starts at 2.75 m and scales with distance. The 12.6° base tilt plus up to 2.2°
-speed tilt puts the ship below the crosshair. The ship-frame spring smooths turns and distance changes without
-trailing straight flight. Look-ahead is 0.28 s, capped at 12°, with a 10/s look spring and 0.6 damping; it builds
-at 3/s and releases at 10/s, making the ship swing inside then outside the turn. Try `skkb.Tune CameraLookAheadSec 0` for plain lead.
+speed tilt puts the ship below the crosshair. The ship-frame spring (`CameraLagSpeed` 10, `CameraPositionDamping` 1.0) smooths turns and distance changes without
+trailing straight flight or overshooting. Direct look-ahead is 0.10 s along the slower of the nose's and the path's
+turns (`bCameraLookAheadSlowerHeading`), capped at 12°, building at 6/s and releasing at 12/s so the ship shifts
+smoothly to the outside of a turn and returns straight to centre when a turn ends; a drift's entry and release do
+not swing it. In a drift the camera also slides with the ship's sideways speed for 0.03 s (`CameraDriftSlideLagSec`),
+capped at the drift's top speed (`DriftMaxSpeed`, 40 m/s), so a full-stick drift at full thrust puts the ship about 9°
+off centre against a full turn's 6°. Try `skkb.Tune CameraLookAheadSec 0` in straight flight for the lagged lead spring.
 Aiming (right mouse, LT) removes inertia and holds the current framing distance even through speed changes;
 release returns smoothly to the speed curve. Try `skkb.Tune ArmLengthGate 15` in PIE, or the spring arm with
 `skkb.Tune bChaseCamera false`. The plugin README's Camera section has the details.

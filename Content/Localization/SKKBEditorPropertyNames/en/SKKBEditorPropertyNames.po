@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: SKKBEditorPropertyNames\n"
-"POT-Creation-Date: 2026-12-16 14:19\n"
-"PO-Revision-Date: 2026-12-16 14:19\n"
+"POT-Creation-Date: 2026-12-19 04:35\n"
+"PO-Revision-Date: 2026-12-19 04:35\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -223,6 +223,13 @@ msgctxt "UObjectDisplayNames,FlightControlParams:bCameraLookAheadFromVelocity"
 msgid "Camera Look Ahead from Velocity"
 msgstr "Camera Look Ahead from Velocity"
 
+#. Key:	FlightControlParams:bCameraLookAheadSlowerHeading
+#. SourceLocation:	Meta-data for key DisplayName of member bCameraLookAheadSlowerHeading in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member bCameraLookAheadSlowerHeading in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:bCameraLookAheadSlowerHeading"
+msgid "Camera Look Ahead Slower Heading"
+msgstr "Camera Look Ahead Slower Heading"
+
 #. Key:	FlightControlParams:bCameraLookLeads
 #. SourceLocation:	Meta-data for key DisplayName of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
 #: Meta-data for key DisplayName of member bCameraLookLeads in FlightControlParams (type: BoolProperty, owner: FlightControlParams)
@@ -299,6 +306,13 @@ msgstr "Camera Base Tilt Deg"
 msgctxt "UObjectDisplayNames,FlightControlParams:CameraBurnShakeAmplitude"
 msgid "Camera Burn Shake Amplitude"
 msgstr "Camera Burn Shake Amplitude"
+
+#. Key:	FlightControlParams:CameraDriftSlideLagSec
+#. SourceLocation:	Meta-data for key DisplayName of member CameraDriftSlideLagSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+#: Meta-data for key DisplayName of member CameraDriftSlideLagSec in FlightControlParams (type: FloatProperty, owner: FlightControlParams)
+msgctxt "UObjectDisplayNames,FlightControlParams:CameraDriftSlideLagSec"
+msgid "Camera Drift Slide Lag Sec"
+msgstr "Camera Drift Slide Lag Sec"
 
 #. Key:	FlightControlParams:CameraFramingGateSpeedMs
 #. SourceLocation:	Meta-data for key DisplayName of member CameraFramingGateSpeedMs in FlightControlParams (type: FloatProperty, owner: FlightControlParams)

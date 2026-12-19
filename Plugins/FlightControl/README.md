@@ -142,7 +142,7 @@ half-height — the sample hull is 1 m tall and uses `0.5`. The related contact 
   `CameraBurnShakeAmplitude`), framing (`bCameraFramingCurve`, `ArmLengthCruise`, `FOVCruise`, `ArmLengthBurn`,
   `FOVBurn`, `ArmLengthGate`, `FOVGate`, `CameraFramingGateSpeedMs`, `CameraBaseTiltDeg`, `bCameraFollowInShipFrame`)
   and look-ahead (`CameraLookAheadSec`, `CameraLookAheadBuildRate`, `CameraLookAheadReleaseRate`,
-  `bCameraLookAheadFromVelocity`), and the camera roll: `CameraRollMax`, `CameraRollDeadzone`,
+  `bCameraLookAheadFromVelocity`, `bCameraLookAheadSlowerHeading`), the drift slide (`CameraDriftSlideLagSec`), and the camera roll: `CameraRollMax`, `CameraRollDeadzone`,
   `CameraRollInterpSpeed`).
 
 `TurnRate` (flat turn) and `PitchRate` are fixed rates in degrees per second, independent of speed; only the pitch
@@ -505,12 +505,32 @@ along the arm. With `bChaseCamera` it flies the prototype's chase camera instead
   damping ratio, as for the position; 0 is a plain lag with no overshoot. With `bCameraLookLeads` the view runs as far
   ahead of the turn instead, so the ship swings to the outside, as if its inertia carried it on. A wide view shows
   little of either: at a 128° FOV, 8° is 7 percent of the way from the centre to the screen's edge.
-- `CameraLookAheadSec` above 0 instead aims the look spring ahead by the smoothed heading turn rate times those
-  seconds, capped by `CameraLookMaxOffsetDeg`. Heading uses velocity at or above 2 m/s when
-  `bCameraLookAheadFromVelocity` is enabled, otherwise the nose. A slow `CameraLookAheadBuildRate` and fast
-  `CameraLookAheadReleaseRate` let the ship swing inside first, then settle outside, and return after the turn;
-  immediate look-ahead makes the initial inside swing much smaller. A zero rate is immediate. Look-ahead takes
-  precedence over `bCameraLookLeads` and defaults off.
+- `CameraLookAheadSec` above 0 instead rotates the view directly ahead of the ship by the smoothed heading turn rate
+  times those seconds, capped by `CameraLookMaxOffsetDeg` and scaled by the inertia-block ease, without the look
+  spring. Heading uses velocity at or above 2 m/s when `bCameraLookAheadFromVelocity` is enabled, otherwise the nose.
+  `bCameraLookAheadSlowerHeading` instead takes the slower of the nose's and the velocity's turn rates each step (the
+  nose alone under 2 m/s, none when they turn opposite ways): a drift's slide building turns only the nose and ending
+  turns only the velocity, so with either heading alone the view swings out on the drift's entry or its release.
+  In a drift the owner passes the drift's full-slide arc rate in `DriftArcRateDegS` (deg/s, positive to the right);
+  the lead then neither drops below the smaller of itself and that arc (so a drift started mid-turn keeps its
+  look-ahead while the slide forms) nor rises above the larger. The arc rate bounds the look-ahead only; the drift
+  slide is gated on `DriftSide` instead.
+  `CameraLookAheadBuildRate` and `CameraLookAheadReleaseRate` smooth how fast the turn rate builds and decays (0 is
+  immediate), so the ship shifts smoothly to the outside of a turn and returns straight to centre without bouncing when
+  the turn ends. `CameraLookLagSpeed` must still be above 0 (and sets how fast blocking inertia eases the offset to
+  centre); `CameraLookDamping` and `bCameraLookLeads` are ignored while look-ahead is enabled. Defaults off. Switching
+  it on or off mid-turn moves the view in one step; in straight flight the switch is seamless.
+- `CameraDriftSlideLagSec` above 0 shows a drift's slide: while the drift is healthy (its side in `DriftSide` is not
+  0: in the drift mode, grip held and slide not broken) and inertia is not blocked, the camera moves along the nose's
+  level right by the ship's sideways speed times those seconds, toward the turn's inside, easing in and out at
+  `CameraLagSpeed`. The speed is capped at the drift's top speed, the larger of `DriftHoldSpeed` and `DriftMaxSpeed`
+  (the drift's own speed lies between them), so a boosted drift or one entered from a faster glide slides no further
+  than a drift at that speed. Grip loss and a broken slide stop it on purpose, so a contact's bounce does not show as a
+  slide.
+  The view keeps its aim, so the ship slides out of the turn across a steady background, as the spring arm's world lag
+  shows it, while a plain turn looks the same as without it. It moves only `CameraLocationCm` (the lagged `LocationCm`
+  plus the slide along the nose's level right, turned about the ship by the free look), never `LocationCm` or the view.
+  Defaults off.
 - The camera shakes continuously along the view's right and up: slow sines at `CameraShakeAmplitude` × the speed's
   share of the afterburner's top speed, and fast ones at `CameraBurnShakeAmplitude` × how far the speed is from
   `TopSpeed` to there. Both are 0 by default, so the plugin's own ships do not shake. The offset moves only what the
@@ -560,9 +580,9 @@ Ship->UnblockCameraInertia(TEXT("Aim"));  // the inertia comes back
 ```
 
 While blocked, the position follows with the plain lag whatever `CameraPositionDamping`, and the view's offset from
-the ship eases back to the centre: its limit shrinks from `CameraLookMaxOffsetDeg` by e^(-`CameraLookLagSpeed` × t),
-about 0.25 s to 5 percent at 12, rather than jumping there, and grows back the same way once the block ends. Blocking
-a reason twice still takes one unblock; `ResetTo` and `TeleportTo` keep the blocks. Unblocking a reason that is not
+the ship eases back to the centre: its limit shrinks from `CameraLookMaxOffsetDeg` (with look-ahead, the offset
+itself shrinks) by e^(-`CameraLookLagSpeed` × t), about 0.25 s to 5 percent at 12, rather than jumping there, and
+grows back the same way once the block ends. Blocking a reason twice still takes one unblock; `ResetTo` and `TeleportTo` keep the blocks. Unblocking a reason that is not
 set logs `UnblockCameraInertia: no camera inertia block for reason '<Reason>'` once per reason per process, as for
 `ClearFOVOverride`. The spring arm has no inertia of its own, so a block changes nothing without `bChaseCamera`.
 

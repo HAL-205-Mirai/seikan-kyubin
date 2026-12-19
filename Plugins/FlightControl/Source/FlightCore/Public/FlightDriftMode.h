@@ -28,6 +28,20 @@ namespace FlightDriftMode
 	FLIGHTCORE_API double ArcRateDeg(const FFlightDriftState& State, float Turn, const FFlightControlParams& Control);
 
 	/**
+	 * The drift's side while the drift is healthy: State.Direction (+1 right, -1 left) when Direction is not 0, the
+	 * grip is held and the slide is not broken, else 0. Grip loss is excluded on purpose: a contact's bounce must not
+	 * show as a slide. The chase camera's drift slide is gated on it.
+	 */
+	FLIGHTCORE_API int32 HealthyDriftSide(const FFlightDriftState& State);
+
+	/**
+	 * The path's turn rate once the slide has fully formed, deg/s, + = right: the arc rate for the stick against the
+	 * drift (neutral, tight toward it, wide half way against it), signed by Direction. 0 outside a healthy drift (see
+	 * HealthyDriftSide): no direction, lost grip or a broken slide (recovering); a negative tuning rate reads as 0.
+	 */
+	FLIGHTCORE_API double TargetArcRateDeg(const FFlightDriftState& State, float Turn, const FFlightControlParams& Control);
+
+	/**
 	 * Moves the slide to Direction with a limited acceleration and brakes in time to stop on it, without passing +-1.
 	 * The acceleration swings the slide in DriftSwitchSeconds and stays under the nose's angular acceleration limit.
 	 * Dt <= 0 or not finite changes nothing; Direction 0 zeroes the slide, its rate and its acceleration at once. The

@@ -52,6 +52,19 @@ public:
 	FVector GetFlightVelocity() const;
 
 	/**
+	 * The latest physics step's drift arc rate (FlightDriftMode::TargetArcRateDeg), deg/s, + = right; 0 when the snapshot
+	 * belongs to an older flight generation (after ResetTo, before physics steps the new one).
+	 */
+	double GetDriftArcRateDegS() const;
+
+	/**
+	 * The latest physics step's drift side while the drift is healthy (FlightDriftMode::HealthyDriftSide), +1 right
+	 * and -1 left, 0 outside a drift, under grip loss or while the slide is broken; 0 when the snapshot belongs to an
+	 * older flight generation (after ResetTo, before physics steps the new one).
+	 */
+	int32 GetDriftSide() const;
+
+	/**
 	 * The player's stick as the flight shapes it (dead zone, curve, pitch inversion), from the current Tick and before
 	 * any input block: + = turn right, + = nose up. It is set before OnBeforeCommand fires, so a handler reads this
 	 * frame's stick, the first frame's included; between Ticks it holds the last Tick's. False before the first Tick.
